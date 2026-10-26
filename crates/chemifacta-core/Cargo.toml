@@ -1,0 +1,11 @@
+[package]
+name = "chemifacta-core"
+version = "0.1.0"
+edition.workspace = true
+description = "Deterministic, engine-independent chemistry foundations for CHEMIFACTA"
+publish = false
+
+[dependencies]
+serde.workspace = true
+toml.workspace = true
+thiserror.workspace = true

@@ -1,0 +1,11 @@
+[workspace]
+members = ["crates/chemifacta-core"]
+resolver = "2"
+
+[workspace.package]
+edition = "2024"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+toml = { version = "0.8", default-features = false, features = ["parse"] }
+thiserror = "2.0"
