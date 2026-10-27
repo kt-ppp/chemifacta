@@ -20,3 +20,7 @@ run_checked() {
 run_checked "$log_dir/import.log" "$PROJECT_ROOT/tools/import-godot.sh"
 run_checked "$log_dir/test.log" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/smoke_test.gd
 grep -q 'M2-G PASS' "$log_dir/test.log"
+run_checked "$log_dir/lab.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/lab_smoke_test.gd
+grep -q 'M5 PASS' "$log_dir/lab.log"
+run_checked "$log_dir/notebook.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/notebook_smoke_test.gd
+grep -Fq 'M5.2 PASS' "$log_dir/notebook.log"

@@ -60,7 +60,12 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	header.add_child(_label("PHASE 0  /  M2-G", "MonoLabel"))
+	for destination in [["実験台", "lab_bench"], ["研究ノート", "research_notebook"]]:
+		var navigation := Button.new()
+		navigation.text = destination[0]
+		navigation.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/" + str(destination[1]) + ".tscn"))
+		header.add_child(navigation)
+	header.add_child(_label("M2-G", "MonoLabel"))
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 16)

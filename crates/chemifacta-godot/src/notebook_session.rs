@@ -1,0 +1,529 @@
+//! Player knowledge only. No replay archive, hidden bench or truth API is exposed.
+use std::collections::BTreeMap;
+
+use chemifacta_research::{
+    ClaimId, Evidence, GraphQuery, Notebook, NotebookRecord, Prediction, Quantity, RecordId,
+    RecordMetadata, ResearchError, SampleId, TemplateId, UnknownSample,
+};
+use godot::prelude::*;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::{Map, Value, json};
+
+use crate::lab_session::LabSession;
+
+const FORMAT: &str = "chemifacta-m52-notebook-v1";
+const MAX_JSON_BYTES: usize = 8 * 1024 * 1024;
+const MAX_DEPTH: usize = 64;
+const MAX_VALUES: usize = 250_000;
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RecordAssociation {
+    sample_id: Option<SampleId>,
+    template_id: Option<TemplateId>,
+}
+
+#[derive(Deserialize)]
+struct MetadataInput {
+    #[serde(flatten)]
+    metadata: RecordMetadata,
+    sample_id: Option<SampleId>,
+    template_id: Option<TemplateId>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NotebookFile {
+    format: String,
+    notebook: Notebook,
+    associations: BTreeMap<RecordId, RecordAssociation>,
+}
+
+impl Default for NotebookFile {
+    fn default() -> Self {
+        Self {
+            format: FORMAT.into(),
+            notebook: Notebook::default(),
+            associations: BTreeMap::new(),
+        }
+    }
+}
+
+impl NotebookFile {
+    fn validate(&self) -> Result<(), BoundaryError> {
+        if self.format != FORMAT {
+            return Err(BoundaryError::new(
+                "format",
+                "研究ノートの保存形式に対応していません。",
+            ));
+        }
+        self.notebook.validate()?;
+        for (id, association) in &self.associations {
+            if id.0 > i64::MAX as u64 || self.notebook.record(*id).is_none() {
+                return Err(BoundaryError::association());
+            }
+            self.validate_association(association)?;
+        }
+        // Check integer values before Godot conversion, including nested IDs,
+        // references and event counters. Never silently coerce them into f64.
+        checked_value(self)?;
+        Ok(())
+    }
+
+    fn validate_association(&self, association: &RecordAssociation) -> Result<(), BoundaryError> {
+        if association
+            .sample_id
+            .is_some_and(|id| self.notebook.sample(id).is_none())
+            || association
+                .template_id
+                .is_some_and(|id| self.notebook.template(id).is_none())
+        {
+            return Err(BoundaryError::association());
+        }
+        Ok(())
+    }
+
+    fn record_value(&self, record: &NotebookRecord) -> Result<Value, BoundaryError> {
+        let association = self.associations.get(&record.metadata.id);
+        record_value(record, association)
+    }
+
+    fn state(&self) -> Result<Value, BoundaryError> {
+        let records = self
+            .notebook
+            .records()
+            .map(|record| self.record_value(record))
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut assessments = Vec::new();
+        for claim in self.notebook.claims() {
+            assessments.push(json!({
+                "claim_id": claim.id,
+                "assessment": self.notebook.assess_claim(claim.id)?,
+            }));
+        }
+        checked_value(&json!({
+            "ok": true,
+            "records": records,
+            "templates": self.notebook.templates().collect::<Vec<_>>(),
+            "claims": self.notebook.claims().collect::<Vec<_>>(),
+            "samples": self.notebook.samples().collect::<Vec<_>>(),
+            "assessments": assessments,
+        }))
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted)]
+struct NotebookSession {
+    file: NotebookFile,
+    base: Base<RefCounted>,
+}
+
+#[godot_api]
+impl IRefCounted for NotebookSession {
+    fn init(base: Base<RefCounted>) -> Self {
+        Self {
+            file: NotebookFile::default(),
+            base,
+        }
+    }
+}
+
+#[godot_api]
+impl NotebookSession {
+    #[func]
+    fn insert_record(&mut self, lab: Gd<LabSession>, metadata: VarDictionary) -> VarDictionary {
+        response((|| {
+            let input: MetadataInput = from_dictionary(metadata)?;
+            let association = RecordAssociation {
+                sample_id: input.sample_id,
+                template_id: input.template_id,
+            };
+            self.file.validate_association(&association)?;
+            let source = lab.bind().live_record().ok_or_else(|| {
+                BoundaryError::new("session", "実験シナリオを先に読み込んでください。")
+            })?;
+            let record = NotebookRecord::from_lab(&source, input.metadata)?;
+            let id = record.metadata.id;
+            let value = record_value(&record, Some(&association))?;
+            self.file.notebook.insert_record(record)?;
+            self.file.associations.insert(id, association);
+            Ok(json!({"ok": true, "record": value}))
+        })())
+    }
+
+    #[func]
+    fn get_state(&self) -> VarDictionary {
+        response(self.file.state())
+    }
+
+    #[func]
+    fn graph_series(&self, record_ids: Array<i64>, query: VarDictionary) -> VarDictionary {
+        response((|| {
+            let ids = record_ids
+                .iter_shared()
+                .map(|id| identifier(id).map(RecordId))
+                .collect::<Result<Vec<_>, _>>()?;
+            let query: GraphQuery = from_dictionary(query)?;
+            let series = self.file.notebook.graph_series(&ids, &query)?;
+            Ok(json!({"ok": true, "series": series}))
+        })())
+    }
+
+    #[func]
+    fn save_template(&mut self, id: i64, record_id: i64, title: GString) -> VarDictionary {
+        response((|| {
+            self.file.notebook.save_template(
+                TemplateId(identifier(id)?),
+                RecordId(identifier(record_id)?),
+                title.to_string(),
+            )?;
+            Ok(json!({"ok": true}))
+        })())
+    }
+
+    #[func]
+    fn derive_template(
+        &mut self,
+        id: i64,
+        parent: i64,
+        title: GString,
+        condition: GString,
+        quantity: VarDictionary,
+    ) -> VarDictionary {
+        response((|| {
+            let quantity: Quantity = from_dictionary(quantity)?;
+            self.file.notebook.derive_template(
+                TemplateId(identifier(id)?),
+                TemplateId(identifier(parent)?),
+                title.to_string(),
+                &condition.to_string(),
+                quantity,
+            )?;
+            Ok(json!({"ok": true}))
+        })())
+    }
+
+    #[func]
+    fn run_template(&self, id: i64, mut lab: Gd<LabSession>) -> VarDictionary {
+        let operations = (|| {
+            let template = self
+                .file
+                .notebook
+                .template(TemplateId(identifier(id)?))
+                .ok_or_else(|| BoundaryError::new("missing", "指定した手順が見つかりません。"))?;
+            Ok::<_, BoundaryError>(template.procedure.lab_operations()?)
+        })();
+        match operations {
+            Ok(operations) => lab.bind_mut().replay_template_operations(operations),
+            Err(error) => error.dictionary(),
+        }
+    }
+
+    #[func]
+    fn add_claim(&mut self, id: i64, statement: GString) -> VarDictionary {
+        response((|| {
+            self.file
+                .notebook
+                .add_claim(ClaimId(identifier(id)?), statement.to_string())?;
+            Ok(json!({"ok": true}))
+        })())
+    }
+
+    #[func]
+    fn set_hypothesis(&mut self, id: i64, text: GString) -> VarDictionary {
+        response((|| {
+            let text = text.to_string();
+            let hypothesis = if text.trim().is_empty() {
+                None
+            } else {
+                Some(text)
+            };
+            self.file
+                .notebook
+                .set_hypothesis(ClaimId(identifier(id)?), hypothesis)?;
+            Ok(json!({"ok": true}))
+        })())
+    }
+
+    #[func]
+    fn register_prediction(&mut self, claim_id: i64, prediction: VarDictionary) -> VarDictionary {
+        response((|| {
+            let prediction: Prediction = from_dictionary(prediction)?;
+            self.file
+                .notebook
+                .register_prediction(ClaimId(identifier(claim_id)?), prediction)?;
+            Ok(json!({"ok": true}))
+        })())
+    }
+
+    #[func]
+    fn link_evidence(&mut self, claim_id: i64, evidence: VarDictionary) -> VarDictionary {
+        response((|| {
+            let evidence: Evidence = from_dictionary(evidence)?;
+            self.file
+                .notebook
+                .link_evidence(ClaimId(identifier(claim_id)?), evidence)?;
+            Ok(json!({"ok": true}))
+        })())
+    }
+
+    #[func]
+    fn assess_claim(&self, id: i64) -> VarDictionary {
+        response((|| {
+            let assessment = self.file.notebook.assess_claim(ClaimId(identifier(id)?))?;
+            Ok(json!({"ok": true, "assessment": assessment}))
+        })())
+    }
+
+    #[func]
+    fn set_sample(&mut self, sample: VarDictionary) -> VarDictionary {
+        response((|| {
+            let sample: UnknownSample = from_dictionary(sample)?;
+            self.file.notebook.set_sample(sample)?;
+            Ok(json!({"ok": true}))
+        })())
+    }
+
+    #[func]
+    fn export_json(&self) -> VarDictionary {
+        response((|| {
+            let json =
+                serde_json::to_string(&self.file).map_err(|_| BoundaryError::serialization())?;
+            if json.len() > MAX_JSON_BYTES {
+                return Err(BoundaryError::limit());
+            }
+            Ok(json!({"ok": true, "json": json}))
+        })())
+    }
+
+    #[func]
+    fn restore_json(&mut self, json: GString) -> VarDictionary {
+        response((|| {
+            let json = json.to_string();
+            if json.len() > MAX_JSON_BYTES {
+                return Err(BoundaryError::limit());
+            }
+            let file: NotebookFile = serde_json::from_str(&json).map_err(|_| {
+                BoundaryError::new(
+                    "restore",
+                    "研究ノートを読み取れません。形式・数値・参照関係を確認してください。",
+                )
+            })?;
+            file.validate()?;
+            let state = file.state()?;
+            self.file = file;
+            Ok(json!({"ok": true, "state": state}))
+        })())
+    }
+}
+
+fn record_value(
+    record: &NotebookRecord,
+    association: Option<&RecordAssociation>,
+) -> Result<Value, BoundaryError> {
+    let mut value = checked_value(record)?;
+    if let Some(association) = association {
+        if let Some(id) = association.sample_id {
+            value["metadata"]["sample_id"] = json!(id);
+        }
+        if let Some(id) = association.template_id {
+            value["metadata"]["template_id"] = json!(id);
+        }
+    }
+    Ok(value)
+}
+
+fn identifier(id: i64) -> Result<u64, BoundaryError> {
+    u64::try_from(id)
+        .map_err(|_| BoundaryError::new("id", "ID は 0 以上の整数を指定してください。"))
+}
+
+struct BoundaryError {
+    kind: &'static str,
+    message: &'static str,
+}
+
+impl BoundaryError {
+    fn new(kind: &'static str, message: &'static str) -> Self {
+        Self { kind, message }
+    }
+    fn input() -> Self {
+        Self::new("input", "入力の形式・値・単位を確認してください。")
+    }
+    fn limit() -> Self {
+        Self::new("limit", "研究ノートの入力または保存データが大きすぎます。")
+    }
+    fn association() -> Self {
+        Self::new("association", "関連する記録・試料・手順が見つかりません。")
+    }
+    fn serialization() -> Self {
+        Self::new(
+            "serialization",
+            "研究ノートを変換できません。数値とデータ量を確認してください。",
+        )
+    }
+    fn dictionary(self) -> VarDictionary {
+        dictionary(json!({"ok": false, "error": {"kind": self.kind, "message": self.message}}))
+    }
+}
+
+impl From<ResearchError> for BoundaryError {
+    fn from(error: ResearchError) -> Self {
+        match error {
+            ResearchError::Invalid(_) => Self::new(
+                "invalid",
+                "研究データの条件・数値・参照関係を確認してください。",
+            ),
+            ResearchError::Missing(_) => Self::new(
+                "missing",
+                "指定した記録・手順・主張・証拠が見つかりません。",
+            ),
+            ResearchError::Duplicate(_) => Self::new(
+                "duplicate",
+                "同じ ID の項目が既に登録されています。別の ID を指定してください。",
+            ),
+            ResearchError::MixedUnits(_) => Self::new(
+                "mixed_units",
+                "比較する条件または測定の単位が揃っていません。",
+            ),
+            ResearchError::NoMeasurements => Self::new(
+                "no_measurements",
+                "指定した条件に一致する測定値がありません。",
+            ),
+        }
+    }
+}
+
+fn response(value: Result<Value, BoundaryError>) -> VarDictionary {
+    match value {
+        Ok(value) => dictionary(value),
+        Err(error) => error.dictionary(),
+    }
+}
+
+fn from_dictionary<T: DeserializeOwned>(input: VarDictionary) -> Result<T, BoundaryError> {
+    let mut remaining = MAX_VALUES;
+    let value = input_value(&input.to_variant(), 0, &mut remaining)?;
+    if serde_json::to_vec(&value)
+        .map_err(|_| BoundaryError::input())?
+        .len()
+        > MAX_JSON_BYTES
+    {
+        return Err(BoundaryError::limit());
+    }
+    serde_json::from_value(value).map_err(|_| BoundaryError::input())
+}
+
+/// Do not use Godot JSON: integer IDs must survive beyond f64's exact range.
+/// A depth/node limit also rejects cyclic Godot arrays and dictionaries safely.
+fn input_value(
+    input: &Variant,
+    depth: usize,
+    remaining: &mut usize,
+) -> Result<Value, BoundaryError> {
+    if depth > MAX_DEPTH || *remaining == 0 {
+        return Err(BoundaryError::limit());
+    }
+    *remaining -= 1;
+    match input.get_type() {
+        VariantType::NIL => Ok(Value::Null),
+        VariantType::BOOL => Ok(json!(
+            input.try_to::<bool>().map_err(|_| BoundaryError::input())?
+        )),
+        VariantType::INT => Ok(json!(
+            input.try_to::<i64>().map_err(|_| BoundaryError::input())?
+        )),
+        VariantType::FLOAT => {
+            let number = input.try_to::<f64>().map_err(|_| BoundaryError::input())?;
+            serde_json::Number::from_f64(number)
+                .map(Value::Number)
+                .ok_or_else(BoundaryError::input)
+        }
+        VariantType::STRING => Ok(Value::String(
+            input
+                .try_to::<GString>()
+                .map_err(|_| BoundaryError::input())?
+                .to_string(),
+        )),
+        VariantType::ARRAY => {
+            let array = input
+                .try_to::<VarArray>()
+                .map_err(|_| BoundaryError::input())?;
+            let values = array
+                .iter_shared()
+                .map(|value| input_value(&value, depth + 1, remaining))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(Value::Array(values))
+        }
+        VariantType::DICTIONARY => {
+            let dictionary = input
+                .try_to::<VarDictionary>()
+                .map_err(|_| BoundaryError::input())?;
+            let mut object = Map::new();
+            for (key, value) in dictionary.iter_shared() {
+                if key.get_type() != VariantType::STRING {
+                    return Err(BoundaryError::input());
+                }
+                let key = key
+                    .try_to::<GString>()
+                    .map_err(|_| BoundaryError::input())?
+                    .to_string();
+                object.insert(key, input_value(&value, depth + 1, remaining)?);
+            }
+            Ok(Value::Object(object))
+        }
+        _ => Err(BoundaryError::input()),
+    }
+}
+
+fn checked_value<T: Serialize>(input: &T) -> Result<Value, BoundaryError> {
+    let value = serde_json::to_value(input).map_err(|_| BoundaryError::serialization())?;
+    check_integers(&value)?;
+    Ok(value)
+}
+
+fn check_integers(value: &Value) -> Result<(), BoundaryError> {
+    match value {
+        Value::Number(number) if number.as_u64().is_some_and(|n| n > i64::MAX as u64) => Err(
+            BoundaryError::new("id", "ID または整数値が Godot の整数範囲を超えています。"),
+        ),
+        Value::Array(values) => values.iter().try_for_each(check_integers),
+        Value::Object(object) => object.values().try_for_each(check_integers),
+        _ => Ok(()),
+    }
+}
+
+fn dictionary(value: Value) -> VarDictionary {
+    let mut result = VarDictionary::new();
+    if let Value::Object(object) = value {
+        for (key, value) in object {
+            result.set(key.as_str(), &variant(value));
+        }
+    }
+    result
+}
+
+fn variant(value: Value) -> Variant {
+    match value {
+        Value::Null => Variant::nil(),
+        Value::Bool(value) => value.to_variant(),
+        Value::String(value) => value.to_variant(),
+        Value::Number(value) => value.as_i64().map_or_else(
+            || {
+                value
+                    .as_f64()
+                    .map_or_else(Variant::nil, |value| value.to_variant())
+            },
+            |value| value.to_variant(),
+        ),
+        Value::Array(values) => {
+            let mut array = VarArray::new();
+            for value in values {
+                array.push(&variant(value));
+            }
+            array.to_variant()
+        }
+        Value::Object(_) => dictionary(value).to_variant(),
+    }
+}

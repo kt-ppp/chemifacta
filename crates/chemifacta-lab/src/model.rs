@@ -161,6 +161,11 @@ pub enum Selection {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Operation {
+    /// Per-vessel selection for the opt-in M3c adapter. Recorded and replayed.
+    ConfigureEquilibrium {
+        vessel: String,
+        settings: crate::EquilibriumSettings,
+    },
     Transfer {
         from: String,
         to: String,
@@ -195,6 +200,14 @@ pub enum Operation {
         vessel: String,
         water_kg: f64,
     },
+    /// Timed, prescribed-power evaporation, stopped automatically at seconds.
+    /// A temporary heater advances all vessels; no boiling/rate prediction.
+    /// Surplus power becomes sensible heat after solvent exhaustion.
+    EvaporateFor {
+        vessel: String,
+        seconds: f64,
+        power_w: f64,
+    },
     Dry {
         vessel: String,
     },
@@ -203,6 +216,23 @@ pub enum Operation {
         from: String,
         filtrate: String,
         paper: String,
+    },
+    /// Game simplification: retain this fraction of the feed's homogeneous
+    /// liquid on the cake, together with all solids. Filter remains ideal.
+    FilterWet {
+        from: String,
+        filtrate: String,
+        paper: String,
+        retained_liquid_fraction: f64,
+    },
+    /// Replace part of the cake's retained liquid with a finite wash solution.
+    /// wash_water_kg is solvent water in the dose, not total solution mass.
+    WashCrystals {
+        paper: String,
+        wash: String,
+        waste: String,
+        wash_water_kg: f64,
+        displacement_fraction: f64,
     },
     Measure {
         vessel: String,
@@ -218,6 +248,10 @@ pub enum Operation {
         indicator: Indicator,
     },
     Observe {
+        vessel: String,
+    },
+    /// Non-consuming flame-color probe; thresholds are scenario assumptions.
+    FlameTest {
         vessel: String,
     },
 }
@@ -241,6 +275,8 @@ pub enum Color {
     Green,
     Blue,
     RedViolet,
+    Violet,
+    OrangeRed,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -260,16 +296,35 @@ pub struct Observation {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ObservationKind {
-    PrecipitateAppeared { color: Color },
+    PrecipitateAppeared {
+        color: Color,
+    },
     SolidDisappeared,
-    Turbid { color: Color },
-    SolidPresent { color: Color },
+    Turbid {
+        color: Color,
+    },
+    SolidPresent {
+        color: Color,
+    },
     SolventLevelFell,
     NoVisibleChange,
+    FlameColor {
+        color: Color,
+    },
+    /// Bright emission prevents resolving weaker colors; no hidden identities.
+    FlameMasked,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Warning {
+    /// Backend-only solver diagnostics, redacted by player_view.
+    EquilibriumEvaluation(crate::EquilibriumEvaluation),
+    /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
+    UncalibratedBrineCaloricProxy {
+        missing_species: Vec<String>,
+    },
+    /// Dissolution/crystallization/reaction heat is not evaluated.
+    ReactionHeatUnevaluated,
     GasReactionsNotModeled,
     InstantEquilibriumNoKinetics,
     DiluteSolventApproximation,
@@ -279,11 +334,28 @@ pub enum Warning {
     AdditiveVolumeAndSolidDensityApproximation,
     IdealDispensing,
     IdealFilterNoEntrainedLiquid,
+    RetainedMotherLiquorApproximation,
+    WashDisplacementApproximation,
+    FlameProbeApproximation,
+    /// Backend diagnostic, with safe, nonnumeric player notice below.
+    M2DaviesFallback {
+        ionic_strength_mol_per_kg: f64,
+    },
+    ConcentratedSolutionExtrapolation,
     PrescribedEvaporationNoGasEquilibrium,
     DryResidueSpeciationUnavailable,
-    EquilibriumOutsideRange { vessel: String, temperature_k: f64 },
-    EquilibriumUnavailable { vessel: String, reason: String },
-    PhUnavailable { vessel: String },
+    DryResidueCaloricProxy,
+    EquilibriumOutsideRange {
+        vessel: String,
+        temperature_k: f64,
+    },
+    EquilibriumUnavailable {
+        vessel: String,
+        reason: String,
+    },
+    PhUnavailable {
+        vessel: String,
+    },
     UncalibratedInstrument,
     IndicatorIsNonPerturbingProbe,
     IndicatorOutsideColorModel,
@@ -392,15 +464,26 @@ pub struct PlayerIndicatorReading {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum PlayerNotice {
+    /// Game simplification: dissolution, crystallization and reaction heat unevaluated.
+    ReactionHeatUnevaluated,
     ApproximateModel,
     NoKinetics,
     GasReactionsNotModeled,
     DryResidueUnidentified,
     IdealFilter,
+    RetainedMotherLiquorApproximation,
+    WashDisplacementApproximation,
+    FlameProbeApproximation,
+    /// Concentrated-solution extrapolation: quantitative values unreliable.
+    ConcentratedSolutionExtrapolation,
     EvaporationApproximation,
     IndicatorProbeApproximation,
-    EquilibriumUnavailable { vessel: String },
-    PhUnavailable { vessel: String },
+    EquilibriumUnavailable {
+        vessel: String,
+    },
+    PhUnavailable {
+        vessel: String,
+    },
     UncalibratedInstrument,
     ColorModelUnavailable,
 }
@@ -410,10 +493,21 @@ impl StepResult {
         let mut notices = Vec::new();
         for warning in &self.warnings {
             let notice = match warning {
+                Warning::ReactionHeatUnevaluated => PlayerNotice::ReactionHeatUnevaluated,
                 Warning::InstantEquilibriumNoKinetics => PlayerNotice::NoKinetics,
                 Warning::GasReactionsNotModeled => PlayerNotice::GasReactionsNotModeled,
                 Warning::DryResidueSpeciationUnavailable => PlayerNotice::DryResidueUnidentified,
                 Warning::IdealFilterNoEntrainedLiquid => PlayerNotice::IdealFilter,
+                Warning::RetainedMotherLiquorApproximation => {
+                    PlayerNotice::RetainedMotherLiquorApproximation
+                }
+                Warning::WashDisplacementApproximation => {
+                    PlayerNotice::WashDisplacementApproximation
+                }
+                Warning::FlameProbeApproximation => PlayerNotice::FlameProbeApproximation,
+                Warning::ConcentratedSolutionExtrapolation => {
+                    PlayerNotice::ConcentratedSolutionExtrapolation
+                }
                 Warning::PrescribedEvaporationNoGasEquilibrium => {
                     PlayerNotice::EvaporationApproximation
                 }

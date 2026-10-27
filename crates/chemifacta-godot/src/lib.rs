@@ -6,6 +6,10 @@ use chemifacta_core::{
 };
 use godot::prelude::*;
 
+mod lab_session;
+mod notebook_session;
+mod scenario;
+
 struct ChemifactaExtension;
 
 // SAFETY: registration uses godot-rust's generated entry point and lifecycle.

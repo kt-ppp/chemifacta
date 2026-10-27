@@ -1,0 +1,155 @@
+extends Node
+## Shared player workspace. The save bundle contains replay inputs, never a Bench.
+
+const SAVE_PATH := "user://research-workspace.json"
+const MAX_BYTES := 32 * 1024 * 1024
+var lab: RefCounted
+var notebook: RefCounted
+var record_links: Dictionary = {}
+var active_template := 0
+var active_sample := 0
+var day := 1
+
+
+func ensure_sessions() -> void:
+	if notebook == null and ClassDB.class_exists("NotebookSession"):
+		notebook = ClassDB.instantiate("NotebookSession")
+	if lab == null and ClassDB.class_exists("LabSession"):
+		lab = ClassDB.instantiate("LabSession")
+		lab.load_scenario("free-bench-v1", 12345)
+
+
+func next_id(items: Array) -> int:
+	var result := 1
+	for item: Dictionary in items:
+		var id := int(item.get("id", item.get("metadata", {}).get("id", 0)))
+		result = maxi(result, id + 1)
+	return result
+
+
+func record_current(metadata: Dictionary, sample_id: int = 0) -> Dictionary:
+	ensure_sessions()
+	if notebook == null or lab == null:
+		return failure("実験と研究ノートに接続できません。")
+	metadata = metadata.duplicate(true)
+	metadata["sample_id"] = sample_id if sample_id > 0 else null
+	metadata["template_id"] = active_template if active_template > 0 else null
+	var response: Dictionary = notebook.insert_record(lab, metadata)
+	if response.get("ok", false):
+		record_links[str(int(metadata.id))] = {"sample_id": sample_id, "template_id": active_template}
+		active_sample = sample_id
+		day = int(metadata.date.day)
+	return response
+
+
+func save_workspace(path: String = SAVE_PATH) -> Dictionary:
+	ensure_sessions()
+	if notebook == null or lab == null:
+		return failure("保存するセッションがありません。")
+	var note: Dictionary = notebook.export_json()
+	var experiment: Dictionary = lab.export_record_json()
+	if not note.get("ok", false):
+		return note
+	if not experiment.get("ok", false):
+		return experiment
+	# Godot JSON parses numbers as doubles. Store sidecar IDs as decimal strings;
+	# research JSON itself is round-tripped by Rust and retains integer precision.
+	var saved_links: Dictionary = {}
+	for key: String in record_links:
+		saved_links[key] = {"sample_id": str(record_links[key].sample_id), "template_id": str(record_links[key].template_id)}
+	var payload := JSON.stringify({"schema": 1, "notebook_json": note.json, "lab_json": experiment.json,
+		"record_links": saved_links, "active_template": str(active_template),
+		"active_sample": str(active_sample), "day": str(day)})
+	if payload.to_utf8_buffer().size() > MAX_BYTES:
+		return failure("保存サイズの上限を超えています。")
+	var temporary := path + ".tmp"
+	var file := FileAccess.open(temporary, FileAccess.WRITE)
+	if file == null:
+		return failure("保存先を開けません。")
+	file.store_string(payload)
+	file.flush()
+	var result := file.get_error()
+	file.close()
+	if result != OK:
+		return failure("研究ノートを書き込めませんでした。")
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary), ProjectSettings.globalize_path(path)) != OK:
+		return failure("保存ファイルを置き換えられませんでした。")
+	return {"ok": true, "path": path}
+
+
+func load_workspace(path: String = SAVE_PATH) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return failure("保存された研究ノートがありません。")
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return failure("保存された研究ノートを開けません。")
+	if file.get_length() > MAX_BYTES:
+		return failure("保存サイズの上限を超えています。")
+	var payload: Variant = JSON.parse_string(file.get_as_text())
+	var read_error := file.get_error()
+	file.close()
+	if read_error != OK and read_error != ERR_FILE_EOF:
+		return failure("研究ノートを読み込めませんでした。")
+	if not payload is Dictionary or payload.get("schema") != 1 or not payload.get("notebook_json") is String or not payload.get("lab_json") is String:
+		return failure("保存形式が対応していません。")
+	var candidate_note: RefCounted = ClassDB.instantiate("NotebookSession")
+	var candidate_lab: RefCounted = ClassDB.instantiate("LabSession")
+	var restored: Dictionary = candidate_note.restore_json(payload.notebook_json)
+	if not restored.get("ok", false):
+		return restored
+	var replayed: Dictionary = candidate_lab.replay_record_json(payload.lab_json)
+	if not replayed.get("ok", false):
+		return replayed
+	var links: Variant = payload.get("record_links", {})
+	if not links is Dictionary or not _valid_links(links, candidate_note.get_state()):
+		return failure("試料・テンプレートの関連付けが不正です。")
+	var normalized_links: Dictionary = {}
+	for key: String in links:
+		normalized_links[key] = {"sample_id": _read_id(links[key].get("sample_id", 0)), "template_id": _read_id(links[key].get("template_id", 0))}
+	var template_id := _read_id(payload.get("active_template", 0))
+	var sample_id := _read_id(payload.get("active_sample", 0))
+	var saved_day := _read_id(payload.get("day", 1))
+	var state: Dictionary = candidate_note.get_state()
+	if not _has_id(state.templates, template_id) or not _has_id(state.samples, sample_id) or saved_day < 1:
+		return failure("保存された実験条件が不正です。")
+	# Commit only after both independent Rust restores and all references pass.
+	notebook = candidate_note
+	lab = candidate_lab
+	record_links = normalized_links
+	active_template = template_id
+	active_sample = sample_id
+	day = saved_day
+	return {"ok": true, "state": state}
+
+
+func _valid_links(links: Dictionary, state: Dictionary) -> bool:
+	for key: Variant in links:
+		var link: Variant = links[key]
+		if _read_id(key) < 1 or not link is Dictionary:
+			return false
+		if not _has_id(state.records, _read_id(key), true) or not _has_id(state.samples, _read_id(link.get("sample_id", 0))) or not _has_id(state.templates, _read_id(link.get("template_id", 0))):
+			return false
+	return true
+
+
+func _read_id(value: Variant) -> int:
+	if value is String:
+		return int(value) if value.is_valid_int() and str(int(value)) == value and int(value) >= 0 else -1
+	if value is int:
+		return value if value >= 0 else -1
+	if value is float and is_finite(value) and value >= 0 and value <= 9007199254740991.0 and floor(value) == value:
+		return int(value)
+	return -1
+
+
+func _has_id(items: Array, id: int, record: bool = false) -> bool:
+	if id == 0:
+		return true
+	for item: Dictionary in items:
+		if int(item.metadata.id if record else item.id) == id:
+			return true
+	return false
+
+
+func failure(message: String) -> Dictionary:
+	return {"ok": false, "error": {"kind": "WorkspaceError", "message": message}}

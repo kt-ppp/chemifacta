@@ -48,7 +48,40 @@ fn mixture(db: &ThermoDatabase, amounts: &[(&str, f64)]) -> Mixture {
 #[test]
 fn all_requested_species_have_evaluated_h_s_and_explicit_missing_cp() {
     let db = ThermoDatabase::builtin().unwrap();
-    assert_eq!(db.iter().count(), 30);
+    assert_eq!(db.iter().count(), 45);
+    // Keep the original M2 30-species contract independent of M3c additions.
+    let requested = [
+        "H2O(l)",
+        "H2O(g)",
+        "H+(aq)",
+        "OH-(aq)",
+        "Na+(aq)",
+        "K+(aq)",
+        "Ca2+(aq)",
+        "Mg2+(aq)",
+        "Ba2+(aq)",
+        "Ag+(aq)",
+        "Cl-(aq)",
+        "SO4--(aq)",
+        "CO3--(aq)",
+        "HCO3-(aq)",
+        "CO2(g)",
+        "CO2(aq)",
+        "NO3-(aq)",
+        "NH3(aq)",
+        "NH4+(aq)",
+        "NaCl(s)",
+        "AgCl(s)",
+        "BaSO4(s)",
+        "CaCO3(calcite)",
+        "CaO(s)",
+        "Ca(OH)2(s)",
+        "CaCl2(s)",
+        "Na2CO3(s)",
+        "NaHCO3(s)",
+        "Mg(OH)2(s)",
+        "NH4Cl(s)",
+    ];
     let missing = [
         "Ca2+(aq)",
         "Mg2+(aq)",
@@ -58,7 +91,8 @@ fn all_requested_species_have_evaluated_h_s_and_explicit_missing_cp() {
         "CO2(aq)",
         "NH3(aq)",
     ];
-    for entry in db.iter() {
+    for id in requested {
+        let entry = db.by_id(id).expect("required M2 species");
         assert_eq!(
             entry.heat_capacity.is_none(),
             missing.contains(&entry.id.as_str())

@@ -1,0 +1,17 @@
+[package]
+name = "chemifacta-challenge"
+version = "0.1.0"
+edition.workspace = true
+description = "Data-driven research requests and bounded client inspections for CHEMIFACTA"
+publish = false
+
+[dependencies]
+chemifacta-core = { path = "../chemifacta-core" }
+chemifacta-lab = { path = "../chemifacta-lab" }
+chemifacta-research = { path = "../chemifacta-research" }
+serde.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+serde_json = { version = "1.0", features = ["float_roundtrip"] }

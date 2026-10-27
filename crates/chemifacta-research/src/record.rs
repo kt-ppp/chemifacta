@@ -1,0 +1,236 @@
+use std::collections::BTreeMap;
+
+use chemifacta_lab::{ExperimentRecord, Lab, LabError, PlayerReport, Unit};
+use serde::{Deserialize, Serialize};
+
+use crate::{PlayerOperation, Procedure, RecordId, ResearchError, SampleId, require};
+
+/// Units are exact labels: graph extraction never silently converts units.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum QuantityUnit {
+    Kilogram,
+    Kelvin,
+    CubicMetre,
+    Ph,
+    Second,
+    Watt,
+    Fraction,
+    Percent,
+}
+
+impl From<Unit> for QuantityUnit {
+    fn from(unit: Unit) -> Self {
+        match unit {
+            Unit::Kilogram => Self::Kilogram,
+            Unit::Kelvin => Self::Kelvin,
+            Unit::CubicMetre => Self::CubicMetre,
+            Unit::Ph => Self::Ph,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Quantity {
+    pub value: f64,
+    pub unit: QuantityUnit,
+    pub standard_uncertainty: f64,
+    /// Conservative comparison interval, not a statistical confidence interval.
+    pub maximum_error: f64,
+}
+
+impl Quantity {
+    pub fn exact(value: f64, unit: QuantityUnit) -> Self {
+        Self {
+            value,
+            unit,
+            standard_uncertainty: 0.0,
+            maximum_error: 0.0,
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), ResearchError> {
+        require(
+            self.value.is_finite()
+                && self.standard_uncertainty.is_finite()
+                && self.maximum_error.is_finite()
+                && self.standard_uncertainty >= 0.0
+                && self.maximum_error >= self.standard_uncertainty
+                && (self.value - self.maximum_error).is_finite()
+                && (self.value + self.maximum_error).is_finite(),
+            "quantity must have finite value and nonnegative, bounded uncertainties",
+        )
+    }
+
+    pub(crate) fn overlaps(&self, other: &Self) -> bool {
+        self.unit == other.unit
+            && self.value - self.maximum_error <= other.value + other.maximum_error
+            && other.value - other.maximum_error <= self.value + self.maximum_error
+    }
+}
+
+impl From<&chemifacta_lab::Measurement> for Quantity {
+    fn from(value: &chemifacta_lab::Measurement) -> Self {
+        Self {
+            value: value.value,
+            unit: value.unit.into(),
+            standard_uncertainty: value.standard_uncertainty,
+            maximum_error: value.maximum_error,
+        }
+    }
+}
+
+/// A provisional game calendar; no wall-clock or locale dependence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct GameDateTime {
+    pub day: u64,
+    pub second_of_day: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RecordMetadata {
+    pub id: RecordId,
+    pub date: GameDateTime,
+    pub purpose: String,
+    /// Player-declared method and physical aliquot identity, never chemical IDs.
+    pub method: String,
+    pub aliquot: String,
+    /// Player-known conditions (e.g. prescribed added volume), not inferred
+    /// from hidden inventory or the transfer fraction and a true volume.
+    pub conditions: BTreeMap<String, Quantity>,
+    pub notes: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NotebookStep {
+    pub operation: PlayerOperation,
+    pub report: PlayerReport,
+}
+
+/// An allowlist projection. There is no Bench, species, seed, true composition,
+/// true pH, solver result, or ExperimentRecord field in this type.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NotebookRecord {
+    pub metadata: RecordMetadata,
+    pub procedure: Procedure,
+    pub steps: Vec<NotebookStep>,
+}
+
+impl NotebookRecord {
+    pub fn from_lab(
+        source: &ExperimentRecord,
+        metadata: RecordMetadata,
+    ) -> Result<Self, ResearchError> {
+        // This adapter intentionally never reads initial/final_state/manifest/seed.
+        Self::from_player_steps(
+            metadata,
+            source
+                .steps
+                .iter()
+                .map(|step| NotebookStep {
+                    operation: PlayerOperation::from(&step.operation),
+                    report: step.result.player_view(),
+                })
+                .collect(),
+        )
+    }
+
+    pub fn from_player_steps(
+        metadata: RecordMetadata,
+        steps: Vec<NotebookStep>,
+    ) -> Result<Self, ResearchError> {
+        let procedure = Procedure::new(
+            steps.iter().map(|step| step.operation.clone()).collect(),
+            metadata.conditions.clone(),
+        )?;
+        let record = Self {
+            metadata,
+            procedure,
+            steps,
+        };
+        record.validate()?;
+        Ok(record)
+    }
+
+    pub fn validate(&self) -> Result<(), ResearchError> {
+        require(
+            self.metadata.date.second_of_day < 86_400,
+            "invalid game time",
+        )?;
+        require(!self.metadata.method.trim().is_empty(), "method is empty")?;
+        require(!self.metadata.aliquot.trim().is_empty(), "aliquot is empty")?;
+        self.procedure.validate()?;
+        let expected = Procedure::new(
+            self.steps
+                .iter()
+                .map(|step| step.operation.clone())
+                .collect(),
+            self.metadata.conditions.clone(),
+        )?;
+        require(
+            self.procedure == expected,
+            "record procedure/steps disagree",
+        )?;
+        let mut previous = 0.0;
+        for step in &self.steps {
+            let r = &step.report;
+            require(
+                r.time_s.is_finite() && r.time_s >= previous,
+                "invalid report time",
+            )?;
+            previous = r.time_s;
+            for m in &r.measurements {
+                Quantity::from(m).validate()?;
+                require(
+                    m.resolution.is_finite() && m.resolution > 0.0,
+                    "invalid resolution",
+                )?;
+                require(
+                    m.time_s.is_finite() && m.time_s == r.time_s,
+                    "measurement time disagrees",
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn independent_of(&self, other: &Self) -> bool {
+        self.metadata.id != other.metadata.id
+            && (self.metadata.date.day != other.metadata.date.day
+                || self.metadata.aliquot != other.metadata.aliquot)
+    }
+}
+
+/// Labels and the player's guesses are the entire unknown-sample model.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnknownSample {
+    pub id: SampleId,
+    pub label: String,
+    pub identification_candidates: Vec<String>,
+}
+
+/// Backend-only storage. Never embed this in Notebook or a UI response.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ReplayArchive {
+    records: BTreeMap<RecordId, ExperimentRecord>,
+}
+
+impl ReplayArchive {
+    pub fn insert(&mut self, id: RecordId, record: ExperimentRecord) -> Result<(), ResearchError> {
+        if self.records.contains_key(&id) {
+            return Err(ResearchError::Duplicate(format!("replay {id:?}")));
+        }
+        self.records.insert(id, record);
+        Ok(())
+    }
+
+    pub fn record(&self, id: RecordId) -> Option<&ExperimentRecord> {
+        self.records.get(&id)
+    }
+
+    pub fn replay(&self, id: RecordId) -> Result<Lab, LabError> {
+        let record = self
+            .record(id)
+            .ok_or_else(|| LabError::Replay(format!("missing {id:?}")))?;
+        Lab::replay(record)
+    }
+}

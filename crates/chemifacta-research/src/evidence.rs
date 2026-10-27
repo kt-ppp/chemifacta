@@ -1,0 +1,490 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use chemifacta_lab::{Calibration, Color, ObservationKind};
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    ClaimId, EvidenceId, Notebook, PredictionId, Quantity, RecordId, ResearchError, require,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum KnowledgeStage {
+    Unobserved,
+    Observed,
+    Candidate,
+    Verified,
+    Reproducible,
+    IndustrialEstablished,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Stance {
+    Related,
+    Supports,
+    Contradicts,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DatumRef {
+    Observation(usize),
+    Measurement(usize),
+    Indicator,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EvidenceRef {
+    pub record: RecordId,
+    pub step: usize,
+    pub datum: DatumRef,
+}
+
+/// Predictions are about observables, never internal composition.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ExpectedOutcome {
+    Observation(ObservationKind),
+    Measurement(Quantity),
+    IndicatorColor(Color),
+}
+
+impl ExpectedOutcome {
+    pub(crate) fn validate(&self) -> Result<(), ResearchError> {
+        if let Self::Measurement(q) = self {
+            q.validate()?;
+        }
+        Ok(())
+    }
+
+    fn matches(&self, datum: Observable<'_>) -> bool {
+        match (self, datum) {
+            (Self::Observation(expected), Observable::Observation(actual)) => expected == actual,
+            (Self::Measurement(expected), Observable::Measurement(actual)) => {
+                expected.overlaps(&Quantity::from(actual))
+            }
+            (Self::IndicatorColor(expected), Observable::Indicator(actual)) => *expected == actual,
+            _ => false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Prediction {
+    pub id: PredictionId,
+    pub statement: String,
+    pub expected: ExpectedOutcome,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ControlCheck {
+    pub source: EvidenceRef,
+    pub expected: ExpectedOutcome,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum IndustrialRunKind {
+    Pilot,
+    Industrial,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum EvidenceRole {
+    Observation,
+    Validation {
+        prediction: PredictionId,
+        baseline: EvidenceId,
+        control: Option<ControlCheck>,
+    },
+    Reproduction {
+        baseline: EvidenceId,
+    },
+    /// Reserved transition: M4 cannot authenticate pilot/industrial operation
+    /// records and therefore never promotes a claim using this variant.
+    Industrial {
+        kind: IndustrialRunKind,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Evidence {
+    pub id: EvidenceId,
+    pub source: EvidenceRef,
+    pub stance: Stance,
+    pub rationale: String,
+    pub role: EvidenceRole,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct RegisteredPrediction {
+    pub prediction: Prediction,
+    pub event: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Claim {
+    pub id: ClaimId,
+    pub statement: String,
+    pub hypothesis: Option<String>,
+    pub(crate) evidence: BTreeMap<EvidenceId, Evidence>,
+    pub(crate) predictions: BTreeMap<PredictionId, RegisteredPrediction>,
+}
+
+impl Claim {
+    pub fn evidence(&self) -> impl Iterator<Item = &Evidence> {
+        self.evidence.values()
+    }
+    pub fn predictions(&self) -> impl Iterator<Item = &Prediction> {
+        self.predictions.values().map(|p| &p.prediction)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Contribution {
+    RelevantObservable,
+    SupportsHypothesis,
+    ContradictsClaim,
+    IndependentPredictedValidation,
+    IndependentAgreementWithinUncertainty,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EvidenceLimitation {
+    NoHypothesis,
+    NotSupporting,
+    PredictionNotPrior,
+    BaselineNotPrior,
+    PredictionMismatch,
+    NotIndependent,
+    SameMethodWithoutValidControl,
+    InvalidControl,
+    UncalibratedMeasurement,
+    BaselineNotSupporting,
+    BaselineNotValidated,
+    ConditionsDiffer,
+    ObservableMismatch,
+    QuantitativeComparisonRequired,
+    UnitMismatch,
+    OutsideUncertainty,
+    IndustrialAdapterRequired,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EvidenceExplanation {
+    pub evidence: EvidenceId,
+    pub source: EvidenceRef,
+    pub contributions: Vec<Contribution>,
+    pub limitations: Vec<EvidenceLimitation>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClaimAssessment {
+    pub stage: KnowledgeStage,
+    /// Any unresolved contradiction caps the stage at Observed. Reassessing
+    /// after unlinking/reinterpreting evidence recomputes the complete result.
+    pub contradictions: Vec<EvidenceId>,
+    pub explanations: Vec<EvidenceExplanation>,
+}
+
+pub(crate) enum Observable<'a> {
+    Observation(&'a ObservationKind),
+    Measurement(&'a chemifacta_lab::Measurement),
+    Indicator(Color),
+}
+
+impl Observable<'_> {
+    fn calibrated(&self) -> bool {
+        !matches!(self, Self::Measurement(m) if m.calibration != Calibration::Calibrated)
+    }
+}
+
+impl Notebook {
+    pub(crate) fn observable(&self, source: EvidenceRef) -> Result<Observable<'_>, ResearchError> {
+        let record = self
+            .record(source.record)
+            .ok_or_else(|| ResearchError::Missing(format!("record {:?}", source.record)))?;
+        let step = record
+            .steps
+            .get(source.step)
+            .ok_or_else(|| ResearchError::Missing("evidence step".into()))?;
+        match source.datum {
+            DatumRef::Observation(index) => step
+                .report
+                .observations
+                .get(index)
+                .map(|o| Observable::Observation(&o.kind)),
+            DatumRef::Measurement(index) => step
+                .report
+                .measurements
+                .get(index)
+                .map(Observable::Measurement),
+            DatumRef::Indicator => step
+                .report
+                .indicator
+                .as_ref()
+                .map(|i| Observable::Indicator(i.color)),
+        }
+        .ok_or_else(|| ResearchError::Missing("observable datum".into()))
+    }
+
+    pub(crate) fn check_evidence(&self, claim: &Claim, e: &Evidence) -> Result<(), ResearchError> {
+        require(
+            !e.rationale.trim().is_empty(),
+            "evidence rationale is empty",
+        )?;
+        self.observable(e.source)?;
+        match &e.role {
+            EvidenceRole::Validation {
+                prediction,
+                baseline,
+                control,
+            } => {
+                require(
+                    claim.predictions.contains_key(prediction),
+                    "missing prediction",
+                )?;
+                require(
+                    claim.evidence.contains_key(baseline) && *baseline != e.id,
+                    "missing/self baseline",
+                )?;
+                if let Some(control) = control {
+                    self.observable(control.source)?;
+                    control.expected.validate()?;
+                }
+            }
+            EvidenceRole::Reproduction { baseline } => {
+                require(
+                    claim.evidence.contains_key(baseline) && *baseline != e.id,
+                    "missing/self baseline",
+                )?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Explicit, deterministic rules; no chemistry solver or replay archive is
+    /// consulted. Player-declared relevance can support an incorrect conclusion.
+    pub fn assess_claim(&self, id: ClaimId) -> Result<ClaimAssessment, ResearchError> {
+        let claim = self
+            .claim(id)
+            .ok_or_else(|| ResearchError::Missing(format!("claim {id:?}")))?;
+        let mut explanations = BTreeMap::new();
+        let mut validated = BTreeSet::new();
+        let mut contradictions = Vec::new();
+        let mut supporting = false;
+        for evidence in claim.evidence.values() {
+            let mut explanation = EvidenceExplanation {
+                evidence: evidence.id,
+                source: evidence.source,
+                contributions: vec![Contribution::RelevantObservable],
+                limitations: Vec::new(),
+            };
+            if claim.hypothesis.is_none() {
+                explanation
+                    .limitations
+                    .push(EvidenceLimitation::NoHypothesis);
+            }
+            match evidence.stance {
+                Stance::Supports => {
+                    supporting = true;
+                    explanation
+                        .contributions
+                        .push(Contribution::SupportsHypothesis);
+                }
+                Stance::Contradicts => {
+                    contradictions.push(evidence.id);
+                    explanation
+                        .contributions
+                        .push(Contribution::ContradictsClaim);
+                }
+                Stance::Related => {}
+            }
+            if let EvidenceRole::Validation {
+                prediction,
+                baseline,
+                control,
+            } = &evidence.role
+            {
+                self.validation_limits(
+                    claim,
+                    evidence,
+                    *prediction,
+                    *baseline,
+                    control.as_ref(),
+                    &mut explanation.limitations,
+                )?;
+                // NoHypothesis is a gate on the claim, not on the experiment.
+                if explanation
+                    .limitations
+                    .iter()
+                    .all(|l| *l == EvidenceLimitation::NoHypothesis)
+                {
+                    validated.insert(evidence.source.record);
+                    explanation
+                        .contributions
+                        .push(Contribution::IndependentPredictedValidation);
+                }
+            }
+            if matches!(evidence.role, EvidenceRole::Industrial { .. }) {
+                explanation
+                    .limitations
+                    .push(EvidenceLimitation::IndustrialAdapterRequired);
+            }
+            explanations.insert(evidence.id, explanation);
+        }
+        let mut reproducible = false;
+        for evidence in claim.evidence.values() {
+            if let EvidenceRole::Reproduction { baseline } = evidence.role {
+                let mut limits = Vec::new();
+                self.reproduction_limits(claim, evidence, baseline, &validated, &mut limits)?;
+                let entry = explanations
+                    .get_mut(&evidence.id)
+                    .ok_or_else(|| ResearchError::Missing("assessment entry".into()))?;
+                if limits.is_empty() {
+                    reproducible = true;
+                    entry
+                        .contributions
+                        .push(Contribution::IndependentAgreementWithinUncertainty);
+                }
+                entry.limitations.extend(limits);
+            }
+        }
+        let stage = if claim.evidence.is_empty() {
+            KnowledgeStage::Unobserved
+        } else if claim.hypothesis.is_none() || !supporting || !contradictions.is_empty() {
+            KnowledgeStage::Observed
+        } else if !validated.is_empty() && reproducible {
+            KnowledgeStage::Reproducible
+        } else if !validated.is_empty() {
+            KnowledgeStage::Verified
+        } else {
+            KnowledgeStage::Candidate
+        };
+        Ok(ClaimAssessment {
+            stage,
+            contradictions,
+            explanations: explanations.into_values().collect(),
+        })
+    }
+
+    fn validation_limits(
+        &self,
+        claim: &Claim,
+        evidence: &Evidence,
+        prediction: PredictionId,
+        baseline: EvidenceId,
+        control: Option<&ControlCheck>,
+        limits: &mut Vec<EvidenceLimitation>,
+    ) -> Result<(), ResearchError> {
+        use EvidenceLimitation as L;
+        let prediction = claim
+            .predictions
+            .get(&prediction)
+            .ok_or_else(|| ResearchError::Missing("prediction".into()))?;
+        let baseline = claim
+            .evidence
+            .get(&baseline)
+            .ok_or_else(|| ResearchError::Missing("baseline".into()))?;
+        let current = self.stored_record(evidence.source.record)?;
+        let original = self.stored_record(baseline.source.record)?;
+        if evidence.stance != Stance::Supports {
+            limits.push(L::NotSupporting);
+        }
+        if baseline.stance != Stance::Supports {
+            limits.push(L::BaselineNotSupporting);
+        }
+        if prediction.event >= current.event {
+            limits.push(L::PredictionNotPrior);
+        }
+        if original.event >= prediction.event {
+            limits.push(L::BaselineNotPrior);
+        }
+        let actual = self.observable(evidence.source)?;
+        if !actual.calibrated() {
+            limits.push(L::UncalibratedMeasurement);
+        }
+        if !prediction.prediction.expected.matches(actual) {
+            limits.push(L::PredictionMismatch);
+        }
+        if !current.record.independent_of(&original.record) {
+            limits.push(L::NotIndependent);
+        }
+        let mut valid_control = false;
+        if let Some(control) = control {
+            let record = self.stored_record(control.source.record)?;
+            let actual = self.observable(control.source)?;
+            valid_control = control.source.record != evidence.source.record
+                && control.source.record != baseline.source.record
+                && record.event > prediction.event
+                && record.record.metadata.method == current.record.metadata.method
+                && actual.calibrated()
+                && control.expected.matches(actual);
+            if !valid_control {
+                limits.push(L::InvalidControl);
+            }
+        }
+        if current.record.metadata.method == original.record.metadata.method && !valid_control {
+            limits.push(L::SameMethodWithoutValidControl);
+        }
+        Ok(())
+    }
+
+    fn reproduction_limits(
+        &self,
+        claim: &Claim,
+        evidence: &Evidence,
+        baseline: EvidenceId,
+        validated: &BTreeSet<RecordId>,
+        limits: &mut Vec<EvidenceLimitation>,
+    ) -> Result<(), ResearchError> {
+        use EvidenceLimitation as L;
+        let baseline = claim
+            .evidence
+            .get(&baseline)
+            .ok_or_else(|| ResearchError::Missing("baseline".into()))?;
+        let a = self.stored_record(evidence.source.record)?;
+        let b = self.stored_record(baseline.source.record)?;
+        if evidence.stance != Stance::Supports {
+            limits.push(L::NotSupporting);
+        }
+        if baseline.stance != Stance::Supports {
+            limits.push(L::BaselineNotSupporting);
+        }
+        if !validated.contains(&baseline.source.record) {
+            limits.push(L::BaselineNotValidated);
+        }
+        if !a.record.independent_of(&b.record) {
+            limits.push(L::NotIndependent);
+        }
+        if a.record.procedure != b.record.procedure
+            || a.record.metadata.method != b.record.metadata.method
+        {
+            limits.push(L::ConditionsDiffer);
+        }
+        if evidence.source.step != baseline.source.step
+            || evidence.source.datum != baseline.source.datum
+        {
+            limits.push(L::ObservableMismatch);
+        }
+        match (
+            self.observable(evidence.source)?,
+            self.observable(baseline.source)?,
+        ) {
+            (Observable::Measurement(a), Observable::Measurement(b)) => {
+                if a.vessel != b.vessel || a.instrument != b.instrument {
+                    limits.push(L::ObservableMismatch);
+                }
+                if a.calibration != Calibration::Calibrated
+                    || b.calibration != Calibration::Calibrated
+                {
+                    limits.push(L::UncalibratedMeasurement);
+                }
+                if a.unit != b.unit {
+                    limits.push(L::UnitMismatch);
+                } else if !Quantity::from(a).overlaps(&Quantity::from(b)) {
+                    limits.push(L::OutsideUncertainty);
+                }
+            }
+            _ => limits.push(L::QuantitativeComparisonRequired),
+        }
+        Ok(())
+    }
+}

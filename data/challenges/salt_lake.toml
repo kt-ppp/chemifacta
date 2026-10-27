@@ -1,0 +1,89 @@
+# M6 scenario assumptions; these are provisional game conditions, not food standards.
+schema_version = 1
+id = "salt_lake"
+title = "塩湖の鹹水"
+client = "交易都市の塩商組合"
+request = "この鹹水から、苦みの少ない良質な塩を、安定して作る方法を見つけてほしい。何が苦みの原因なのかも知りたい。製法は問わないので、乾燥した結晶を提出してほしい。"
+provisional_note = "97質量%・提出量・検査精度・報酬はM6の暫定ゲーム設定。依頼主のCa/Mg/K/硫酸成分・その他残分の分析値から、明示した塩換算規約でNaCl純度を推定する。食品としての安全性や規格適合を保証する基準ではない。"
+
+[conditions]
+minimum_nacl_mass_fraction = 0.97
+minimum_mass_kg = 0.001
+
+# Independent, seeded bounded errors. The inspection is a simplified selective
+# NaCl assay, not an inference that all chloride is NaCl and not a real method.
+[inspection]
+component_formula = "NaCl"
+
+[inspection.assay]
+mode = "salt_convention"
+convention_note = "乾燥提出物の水溶性対象にCa/Mg/K/SO4分析を行い、負の測定値を0としてCaをCaSO4、残りSO4とMgの少ない方をMgSO4、残りMgをMgCl2、KをKCl、残りSO4をNa2SO4へ順に換算する。不溶・未分類残分と結晶水も不純物へ含め、1−合計不純物質量分率を0〜1へ制限する。これは依頼主の分析換算規約であり、提出物の相変換や実在の分析法・食品規格の完全再現ではない。"
+soluble_components = [
+  { formula = "Na+", sulfate_groups = 0, hydration_water = 0 },
+  { formula = "Cl-", sulfate_groups = 0, hydration_water = 0 },
+  { formula = "Ca^2+", sulfate_groups = 0, hydration_water = 0 },
+  { formula = "Mg^2+", sulfate_groups = 0, hydration_water = 0 },
+  { formula = "K+", sulfate_groups = 0, hydration_water = 0 },
+  { formula = "SO4^2-", sulfate_groups = 1, hydration_water = 0 },
+  { formula = "NaCl", sulfate_groups = 0, hydration_water = 0 },
+  { formula = "KCl", sulfate_groups = 0, hydration_water = 0 },
+  { formula = "CaCl2", sulfate_groups = 0, hydration_water = 0 },
+  { formula = "MgCl2", sulfate_groups = 0, hydration_water = 0 },
+  { formula = "MgCl2·H2O", sulfate_groups = 0, hydration_water = 1 },
+  { formula = "MgCl2·2H2O", sulfate_groups = 0, hydration_water = 2 },
+  { formula = "MgCl2·4H2O", sulfate_groups = 0, hydration_water = 4 },
+  { formula = "MgCl2·6H2O", sulfate_groups = 0, hydration_water = 6 },
+  { formula = "KMgCl3·6H2O", sulfate_groups = 0, hydration_water = 6 },
+  { formula = "CaSO4", sulfate_groups = 1, hydration_water = 0 },
+  { formula = "CaSO4·2H2O", sulfate_groups = 1, hydration_water = 2 },
+  { formula = "MgSO4", sulfate_groups = 1, hydration_water = 0 },
+  { formula = "MgSO4·7H2O", sulfate_groups = 1, hydration_water = 7 },
+  { formula = "Na2SO4", sulfate_groups = 1, hydration_water = 0 },
+  { formula = "Na2SO4·10H2O", sulfate_groups = 1, hydration_water = 10 },
+  { formula = "K2SO4", sulfate_groups = 1, hydration_water = 0 },
+]
+
+[inspection.assay.conversions]
+calcium_salt = "CaSO4"
+magnesium_sulfate = "MgSO4"
+magnesium_remainder = "MgCl2"
+potassium_salt = "KCl"
+sulfate_remainder = "Na2SO4"
+
+# Mass fractions: elemental Ca/Mg/K, SO4 groups, or other dry residue per kg.
+[inspection.assay.errors.calcium]
+resolution = 0.00001
+random_half_width = 0.00001
+systematic_bias = 0.0
+[inspection.assay.errors.magnesium]
+resolution = 0.00001
+random_half_width = 0.00001
+systematic_bias = 0.0
+[inspection.assay.errors.potassium]
+resolution = 0.00001
+random_half_width = 0.00001
+systematic_bias = 0.0
+[inspection.assay.errors.sulfate]
+resolution = 0.00001
+random_half_width = 0.00001
+systematic_bias = 0.0
+[inspection.assay.errors.insoluble_and_other]
+resolution = 0.00001
+random_half_width = 0.00001
+systematic_bias = 0.0
+
+[inspection.mass_kg]
+resolution = 0.00001
+random_half_width = 0.00001
+systematic_bias = 0.0
+
+[inspection.nacl_mass_fraction]
+resolution = 0.001
+random_half_width = 0.002
+systematic_bias = 0.0
+
+[rewards]
+accepted = 100
+candidate = 150
+verified = 250
+reproducible = 400

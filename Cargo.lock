@@ -3,6 +3,19 @@
 version = 4
 
 [[package]]
+name = "chemifacta-challenge"
+version = "0.1.0"
+dependencies = [
+ "chemifacta-core",
+ "chemifacta-lab",
+ "chemifacta-research",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "toml",
+]
+
+[[package]]
 name = "chemifacta-core"
 version = "0.1.0"
 dependencies = [
@@ -16,7 +29,11 @@ name = "chemifacta-godot"
 version = "0.1.0"
 dependencies = [
  "chemifacta-core",
+ "chemifacta-lab",
+ "chemifacta-research",
  "godot",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -24,6 +41,16 @@ name = "chemifacta-lab"
 version = "0.1.0"
 dependencies = [
  "chemifacta-core",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "chemifacta-research"
+version = "0.1.0"
+dependencies = [
+ "chemifacta-lab",
  "serde",
  "serde_json",
  "thiserror",

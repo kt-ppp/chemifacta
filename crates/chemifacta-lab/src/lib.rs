@@ -1,8 +1,14 @@
 //! Display-independent, transactional LAB simulation. See docs/lab/M3b.md.
 #![doc = include_str!("../../../docs/lab/M3b.md")]
+mod brine_adapter;
 mod chemistry;
+pub use brine_adapter::*;
 mod instruments;
+mod salt_operations;
+pub use salt_operations::FLAME_ASSUMPTIONS;
 pub mod model;
+pub mod salt_lake;
+pub mod samples;
 
 use chemifacta_core::{
     aqueous::{AqueousInput, SolverOptions, equilibrate},
@@ -42,6 +48,9 @@ pub enum LabError {
 
 /// True state is backend-only. Use StepResult::player_view for M5 presentation.
 pub struct Lab {
+    formation_offset_j: f64,
+    brine_mode: bool,
+    equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
     state: Bench,
@@ -55,18 +64,42 @@ impl Lab {
     /// Initialization does not secretly run reactions, consume RNG, or change T.
     /// Initial compositions may be un-equilibrated until Mix/Advance is called.
     pub fn new(mut bench: Bench, seed: u64) -> Result<Self, LabError> {
-        let chemistry = Chemistry::builtin()?;
+        Self::initialize(&mut bench, seed, false)
+    }
+
+    /// Opt-in M3c molal equilibrium; see M3c.md for the caloric approximation.
+    /// Existing new()/record()/replay() signatures and M3b behavior are retained.
+    pub fn new_brine(mut bench: Bench, seed: u64) -> Result<Self, LabError> {
+        Self::initialize(&mut bench, seed, true)
+    }
+
+    fn initialize(bench: &mut Bench, seed: u64, brine_mode: bool) -> Result<Self, LabError> {
+        let mut chemistry = Chemistry::builtin()?;
+        chemistry.brine_mode = brine_mode;
         for v in bench.vessels.values_mut() {
             v.inventory = chemistry.normalize(&v.inventory)?;
             // Deserialized pH is not trusted as a measurement truth source.
             v.equilibrium_ph = None;
         }
         bench.escaped = chemistry.normalize(&bench.escaped)?;
-        let manifest = chemistry.manifest();
+        let mut manifest = chemistry.manifest();
+        if brine_mode {
+            manifest.model_version = "chemifacta-lab/0.1.0/model-2-brine".into();
+            manifest
+                .models
+                .retain(|m| m != "M2-ideal-aqueous-298.15K-1bar");
+            manifest
+                .models
+                .push("M3a-molal-auto-Ideal-Davies-Pitzer".into());
+            manifest.models.push("M3c-brine-caloric-proxy".into());
+        }
         let lab = Self {
             chemistry,
             initial: bench.clone(),
-            state: bench,
+            state: bench.clone(),
+            brine_mode,
+            formation_offset_j: 0.0,
+            equilibrium_settings: Default::default(),
             seed,
             rng: seed,
             steps: Vec::new(),
@@ -86,6 +119,22 @@ impl Lab {
         self.chemistry.totals(&self.state)
     }
 
+    /// Signed cumulative CO2 input. The external atmosphere changes by -n.
+    /// Vessel totals alone are intentionally open when gas exchange is enabled.
+    pub fn atmosphere_co2_exchange_mol(&self) -> f64 {
+        self.steps
+            .iter()
+            .flat_map(|s| &s.result.warnings)
+            .filter_map(|w| {
+                if let Warning::EquilibriumEvaluation(e) = w {
+                    Some(e.co2_exchange_mol)
+                } else {
+                    None
+                }
+            })
+            .sum()
+    }
+
     pub fn record(&self) -> ExperimentRecord {
         ExperimentRecord {
             initial: self.initial.clone(),
@@ -101,7 +150,7 @@ impl Lab {
         let mut next = self.state.clone();
         let mut rng = self.rng;
         let before = self.chemistry.totals(&next)?;
-        let initial_h = self.chemistry.bench_enthalpy(&next)?;
+        let initial_h = self.chemistry.bench_enthalpy(&next)? + self.formation_offset_j;
         let mut result = StepResult {
             time_s: next.elapsed_s,
             measurements: Vec::new(),
@@ -120,12 +169,45 @@ impl Lab {
             before: before.clone(),
             after: before,
         };
+        if self.brine_mode {
+            result
+                .warnings
+                .retain(|w| *w != Warning::GasReactionsNotModeled);
+            for vessel in next.vessels.values() {
+                if self.chemistry.water_mol(&vessel.inventory)? == 0.0
+                    && vessel.inventory.iter().any(|a| a.phase == Phase::Aqueous)
+                {
+                    result.warnings.push(Warning::DryResidueCaloricProxy);
+                    result
+                        .warnings
+                        .push(Warning::DryResidueSpeciationUnavailable);
+                }
+                let missing_species = self.chemistry.missing_caloric_data(&vessel.inventory)?;
+                if !missing_species.is_empty() || !(288.15..=308.15).contains(&vessel.temperature_k)
+                {
+                    result
+                        .warnings
+                        .push(Warning::UncalibratedBrineCaloricProxy { missing_species });
+                    result.warnings.push(Warning::ReactionHeatUnevaluated);
+                }
+            }
+        }
         self.apply(&mut next, &operation, &mut result, &mut rng)?;
         self.validate(&next)?;
         result.after = self.chemistry.totals(&next)?;
-        check_conservation(&result.before, &result.after)?;
+        let mut expected = result.before.clone();
+        let mut formation_delta = 0.0;
+        for warning in &result.warnings {
+            if let Warning::EquilibriumEvaluation(e) = warning {
+                *expected.elements_mol.entry("C".into()).or_default() += e.co2_exchange_mol;
+                *expected.elements_mol.entry("O".into()).or_default() += 2.0 * e.co2_exchange_mol;
+                formation_delta += e.reaction_enthalpy_change_j.unwrap_or(0.0);
+            }
+        }
+        check_conservation(&expected, &result.after, self.brine_mode)?;
         let heat = &mut result.heat;
-        heat.after_j = self.chemistry.bench_enthalpy(&next)?;
+        heat.after_j =
+            self.chemistry.bench_enthalpy(&next)? + self.formation_offset_j + formation_delta;
         heat.residual_j = heat.after_j
             - heat.before_j
             - heat.heater_j
@@ -141,11 +223,16 @@ impl Lab {
             )));
         }
         result.time_s = next.elapsed_s;
+        if let Operation::ConfigureEquilibrium { vessel, settings } = &operation {
+            self.equilibrium_settings
+                .insert(vessel.clone(), settings.clone());
+        }
         self.steps.push(RecordedStep {
             operation,
             result: result.clone(),
         });
         self.state = next;
+        self.formation_offset_j += formation_delta;
         self.rng = rng;
         Ok(result)
     }
@@ -153,7 +240,16 @@ impl Lab {
     /// Replay compares every result and final state; serializer must preserve f64
     /// round trips. Same build/CPU is the scope of bit reproducibility.
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
-        let mut lab = Self::new(record.initial.clone(), record.seed)?;
+        let mut lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|m| m == "M3c-brine-caloric-proxy")
+        {
+            Self::new_brine(record.initial.clone(), record.seed)?
+        } else {
+            Self::new(record.initial.clone(), record.seed)?
+        };
         if record.manifest != lab.manifest {
             return Err(LabError::Replay("model manifest".into()));
         }
@@ -177,7 +273,11 @@ impl Lab {
     }
 
     fn validate(&self, bench: &Bench) -> Result<(), LabError> {
-        thermal_range("ambient", bench.ambient_temperature_k, 308.15)?;
+        self.temperature_range(
+            "ambient",
+            bench.ambient_temperature_k,
+            if self.brine_mode { 500.0 } else { 308.15 },
+        )?;
         nonnegative(bench.elapsed_s, "elapsed seconds")?;
         finite(bench.escaped_enthalpy_j, "escaped enthalpy")?;
         // Escaped phase inventory is a material sink, not an active gas reactor.
@@ -205,14 +305,14 @@ impl Lab {
             nonnegative(v.spec.tare_kg, "tare mass")?;
             nonnegative(v.spec.ambient_conductance_w_per_k, "conductance")?;
             finite(v.spec.maximum_temperature_k, "material temperature limit")?;
-            if v.spec.maximum_temperature_k < 288.15 {
+            if v.spec.maximum_temperature_k < if self.brine_mode { 200.0 } else { 288.15 } {
                 return Err(LabError::Invalid(
                     "material temperature limit is below the model range".into(),
                 ));
             }
-            thermal_range(id, v.temperature_k, v.spec.maximum_temperature_k)?;
+            self.temperature_range(id, v.temperature_k, v.spec.maximum_temperature_k)?;
             if let Some(t) = v.bath_k {
-                thermal_range(id, t, v.spec.maximum_temperature_k)?;
+                self.temperature_range(id, t, v.spec.maximum_temperature_k)?;
                 if t != v.temperature_k {
                     return Err(LabError::Invalid(
                         "bath and vessel temperature differ".into(),
@@ -273,6 +373,17 @@ impl Lab {
         rng: &mut u64,
     ) -> Result<(), LabError> {
         match op {
+            Operation::ConfigureEquilibrium { vessel, settings } => {
+                if !self.brine_mode {
+                    return Err(LabError::Invalid(
+                        "use Lab::new_brine for M3c equilibrium settings".into(),
+                    ));
+                }
+                settings.validate(&self.chemistry)?;
+                let mut v = self.vessel(b, vessel)?.clone();
+                v.equilibrium_ph = None;
+                b.vessels.insert(vessel.clone(), v);
+            }
             Operation::Transfer {
                 from,
                 to,
@@ -320,7 +431,7 @@ impl Lab {
             } => {
                 let mut v = self.vessel(b, vessel)?.clone();
                 if let Some(t) = temperature_k {
-                    thermal_range(vessel, *t, v.spec.maximum_temperature_k)?;
+                    self.temperature_range(vessel, *t, v.spec.maximum_temperature_k)?;
                     r.heat.bath_j += (self.chemistry.cp(&v.inventory)?
                         + v.spec.heat_capacity_j_per_k)
                         * (t - v.temperature_k);
@@ -373,6 +484,13 @@ impl Lab {
                 self.evaporate(b, vessel, water_kg / WATER_MOLAR_KG, true, r)?;
                 self.equilibrium(b, vessel, r)?;
             }
+            Operation::EvaporateFor {
+                vessel,
+                seconds,
+                power_w,
+            } => {
+                self.evaporate_for(b, vessel, *seconds, *power_w, r)?;
+            }
             Operation::Dry { vessel } => {
                 let n = self
                     .chemistry
@@ -416,6 +534,32 @@ impl Lab {
                 }
                 self.equilibrium(b, filtrate, r)?;
             }
+            Operation::FilterWet {
+                from,
+                filtrate,
+                paper,
+                retained_liquid_fraction,
+            } => {
+                self.filter_wet(b, from, filtrate, paper, *retained_liquid_fraction, r)?;
+            }
+            Operation::WashCrystals {
+                paper,
+                wash,
+                waste,
+                wash_water_kg,
+                displacement_fraction,
+            } => {
+                self.wash_crystals(
+                    b,
+                    paper,
+                    wash,
+                    waste,
+                    *wash_water_kg,
+                    *displacement_fraction,
+                    r,
+                )?;
+            }
+            Operation::FlameTest { vessel } => self.flame_test(b, vessel, r)?,
             Operation::Measure {
                 vessel,
                 instrument,
@@ -567,6 +711,9 @@ impl Lab {
     }
 
     fn equilibrium(&self, b: &mut Bench, id: &str, r: &mut StepResult) -> Result<(), LabError> {
+        if self.brine_mode && !self.needs_m2(b, id)? {
+            return self.brine_equilibrium(b, id, r);
+        }
         let mut v = self.vessel(b, id)?.clone();
         v.equilibrium_ph = None;
         if self.chemistry.water_mol(&v.inventory)? == 0.0 {
@@ -586,7 +733,11 @@ impl Lab {
             return Ok(());
         }
         let input = AqueousInput {
-            inventory: self.chemistry.mixture(&v.inventory)?,
+            inventory: self.chemistry.mixture(&if self.brine_mode {
+                self.m2_inventory(&v.inventory)?
+            } else {
+                v.inventory.clone()
+            })?,
             volume: Volume(self.chemistry.volume(&v.inventory)?),
             temperature: Temperature(v.temperature_k),
             pressure: Pressure(100000.0),
@@ -595,7 +746,14 @@ impl Lab {
             &input,
             &self.chemistry.equilibrium,
             &self.chemistry.elements,
-            &SolverOptions::default(),
+            &SolverOptions {
+                activity_model: if self.brine_mode {
+                    chemifacta_core::aqueous::ActivityModel::Davies
+                } else {
+                    chemifacta_core::aqueous::ActivityModel::Ideal
+                },
+                ..Default::default()
+            },
         ) {
             Ok(result) => result,
             Err(error) => {
@@ -607,14 +765,35 @@ impl Lab {
                 return Ok(());
             }
         };
-        r.warnings
-            .extend([Warning::DiluteSolventApproximation, Warning::IdealActivity]);
+        r.warnings.push(Warning::DiluteSolventApproximation);
+        if self.brine_mode {
+            r.warnings.push(Warning::M2DaviesFallback {
+                ionic_strength_mol_per_kg: result.ionic_strength_mol_per_kg,
+            });
+            if result.ionic_strength_mol_per_kg > 0.5 {
+                r.warnings.push(Warning::ConcentratedSolutionExtrapolation);
+            }
+        } else {
+            r.warnings.push(Warning::IdealActivity);
+        }
         let before_solid = self.solid_info(&v.inventory)?;
         let before_h = self.chemistry.enthalpy(&v.inventory, REFERENCE_K)?;
         let new_inventory = from_mixture(&result.inventory);
         let after_h = self.chemistry.enthalpy(&new_inventory, REFERENCE_K)?;
-        let release = before_h - after_h;
-        r.heat.reaction_release_j += release;
+        let mut release = before_h - after_h;
+        if self.brine_mode {
+            let delta = self.brine_heat_delta(
+                &v,
+                &new_inventory,
+                REFERENCE_K,
+                &EquilibriumSettings::default(),
+            );
+            release -= delta.unwrap_or(0.0);
+            self.record_m2_evaluation(id, &v, &result, delta, r)?;
+            r.heat.reaction_release_j -= delta.unwrap_or(0.0);
+        } else {
+            r.heat.reaction_release_j += release;
+        }
         v.inventory = new_inventory;
         let after_solid = self.solid_info(&v.inventory)?;
         if after_solid.0 - before_solid.0 > 1e-8 {
@@ -649,7 +828,26 @@ impl Lab {
     }
 
     fn solid_info(&self, inventory: &[ChemicalAmount]) -> Result<(f64, Color), LabError> {
-        let agcl = self.chemistry.species("AgCl", Phase::Solid)?;
+        let white = [
+            "AgCl",
+            "BaSO4",
+            "Mg(OH)2",
+            "Ca(OH)2",
+            "CaCO3",
+            "NaCl",
+            "KCl",
+            "CaSO4",
+            "CaSO4.2H2O",
+            "Na2SO4",
+            "Na2SO4.10H2O",
+            "MgSO4.7H2O",
+            "KMgCl3.6H2O",
+            "NaHCO3",
+            "Na2CO3.10H2O",
+        ]
+        .iter()
+        .map(|f| self.chemistry.species(f, Phase::Solid))
+        .collect::<Result<Vec<_>, _>>()?;
         let mut n = 0.0;
         let mut all_white = true;
         for a in inventory
@@ -657,7 +855,7 @@ impl Lab {
             .filter(|a| a.phase == Phase::Solid && a.mol > 1e-8)
         {
             n += a.mol;
-            all_white &= self.chemistry.species(&a.formula, a.phase)? == agcl;
+            all_white &= white.contains(&self.chemistry.species(&a.formula, a.phase)?);
         }
         Ok((
             n,
@@ -667,6 +865,169 @@ impl Lab {
                 Color::Unspecified
             },
         ))
+    }
+
+    fn brine_equilibrium(
+        &self,
+        b: &mut Bench,
+        id: &str,
+        r: &mut StepResult,
+    ) -> Result<(), LabError> {
+        let mut v = self.vessel(b, id)?.clone();
+        v.equilibrium_ph = None;
+        if self.chemistry.water_mol(&v.inventory)? == 0.0 {
+            if v.inventory.iter().any(|a| a.phase == Phase::Aqueous) {
+                r.warnings.push(Warning::DryResidueSpeciationUnavailable);
+            }
+            b.vessels.insert(id.into(), v);
+            return Ok(());
+        }
+        let settings = self
+            .equilibrium_settings
+            .get(id)
+            .cloned()
+            .unwrap_or_default();
+        let (mut evaluation, solved) = brine_adapter::evaluate(&self.chemistry, id, &v, &settings)?;
+        let mut solved = match solved {
+            Ok(solution) => solution,
+            Err(reason) => {
+                if v.temperature_k < evaluation.temperature_range_k[0]
+                    || v.temperature_k > evaluation.temperature_range_k[1]
+                {
+                    r.warnings.push(Warning::EquilibriumOutsideRange {
+                        vessel: id.into(),
+                        temperature_k: v.temperature_k,
+                    });
+                }
+                evaluation.warnings.push(reason.clone());
+                r.warnings.push(Warning::EquilibriumUnavailable {
+                    vessel: id.into(),
+                    reason,
+                });
+                r.warnings.push(Warning::EquilibriumEvaluation(evaluation));
+                b.vessels.insert(id.into(), v);
+                return Ok(());
+            }
+        };
+        if v.bath_k.is_none() {
+            // Re-solve composition at the temperature implied by the modeled
+            // energy, always using the original material/gas inventory. Bound
+            // work, and invalidate pH if this fixed point cannot be reached.
+            let incoming = self.chemistry.enthalpy(&v.inventory, v.temperature_k)?
+                + v.spec.heat_capacity_j_per_k * (v.temperature_k - REFERENCE_K);
+            for _ in 0..40 {
+                let inventory = from_mixture(&solved.inventory);
+                let delta =
+                    self.brine_heat_delta(&v, &inventory, evaluation.temperature_k, &settings);
+                let cp = self.chemistry.cp(&inventory)? + v.spec.heat_capacity_j_per_k;
+                if cp <= 0.0 {
+                    return Err(LabError::Invalid("nonpositive brine heat capacity".into()));
+                }
+                let next_t = REFERENCE_K + (incoming - delta.unwrap_or(0.0)) / cp;
+                if (next_t - evaluation.temperature_k).abs() <= 1e-10 {
+                    break;
+                }
+                if self
+                    .temperature_range(id, next_t, v.spec.maximum_temperature_k)
+                    .is_err()
+                {
+                    break;
+                }
+                let mut trial = v.clone();
+                trial.temperature_k = next_t;
+                let (next_evaluation, next_solution) =
+                    brine_adapter::evaluate(&self.chemistry, id, &trial, &settings)?;
+                let Ok(next_solution) = next_solution else {
+                    break;
+                };
+                evaluation = next_evaluation;
+                solved = next_solution;
+            }
+        }
+        r.warnings.push(Warning::InstantEquilibriumNoKinetics);
+        let before_solid = self.solid_info(&v.inventory)?;
+        let new_inventory = from_mixture(&solved.inventory);
+        let missing_species = self.chemistry.missing_caloric_data(&new_inventory)?;
+        if !missing_species.is_empty() || !(288.15..=308.15).contains(&v.temperature_k) {
+            r.warnings
+                .push(Warning::UncalibratedBrineCaloricProxy { missing_species });
+        }
+        // Chemical H is evaluated only when both inventories have source data
+        // and the local thermal envelope applies. Gas flow H is not guessed.
+        let chemical_delta =
+            self.brine_heat_delta(&v, &new_inventory, evaluation.temperature_k, &settings);
+        evaluation.reaction_enthalpy_change_j = chemical_delta;
+        if chemical_delta.is_none() {
+            evaluation.unevaluated_heat_terms.push(
+                "Dissolution, crystallization and reaction heat unevaluated (game simplification)"
+                    .into(),
+            );
+            if settings.atmosphere != AtmosphereBoundary::NoExchange {
+                evaluation
+                    .unevaluated_heat_terms
+                    .push("Open-reservoir gas enthalpy and absorption heat unevaluated".into());
+            }
+            r.warnings.push(Warning::ReactionHeatUnevaluated);
+        }
+        let old_sensible = self.chemistry.enthalpy(&v.inventory, v.temperature_k)?;
+        let new_sensible = self.chemistry.enthalpy(&new_inventory, v.temperature_k)?;
+        let thermal_release = old_sensible - new_sensible - chemical_delta.unwrap_or(0.0);
+        r.heat.reaction_release_j -= chemical_delta.unwrap_or(0.0);
+        v.inventory = new_inventory;
+        let after_solid = self.solid_info(&v.inventory)?;
+        if after_solid.0 - before_solid.0 > 1e-8 {
+            r.observations.push(Observation {
+                vessel: id.into(),
+                kind: ObservationKind::PrecipitateAppeared {
+                    color: after_solid.1,
+                },
+            });
+        } else if before_solid.0 > 1e-8 && after_solid.0 <= 1e-8 {
+            r.observations.push(Observation {
+                vessel: id.into(),
+                kind: ObservationKind::SolidDisappeared,
+            });
+        }
+        let evaluated_temperature = evaluation.temperature_k;
+        if v.bath_k.is_some() {
+            r.heat.bath_j -= thermal_release;
+        } else {
+            v.temperature_k +=
+                thermal_release / (self.chemistry.cp(&v.inventory)? + v.spec.heat_capacity_j_per_k);
+        }
+        if (v.temperature_k - evaluated_temperature).abs() <= 1e-10 {
+            v.equilibrium_ph = Some(solved.ph);
+        } else {
+            evaluation.evaluated = false;
+            evaluation.warnings.push("Composition evaluated at preceding temperature; thermal shift invalidated current equilibrium/pH".into());
+            r.warnings.push(Warning::EquilibriumUnavailable {
+                vessel: id.into(),
+                reason: "thermal shift requires a new equilibrium evaluation".into(),
+            });
+        }
+        r.warnings.push(Warning::EquilibriumEvaluation(evaluation));
+        b.vessels.insert(id.into(), v);
+        Ok(())
+    }
+
+    fn brine_heat_delta(
+        &self,
+        source: &Vessel,
+        inventory: &[ChemicalAmount],
+        target_k: f64,
+        settings: &EquilibriumSettings,
+    ) -> Option<f64> {
+        if settings.atmosphere == AtmosphereBoundary::NoExchange
+            && (288.15..=308.15).contains(&source.temperature_k)
+            && (288.15..=308.15).contains(&target_k)
+        {
+            self.chemistry
+                .reference_formation_h(&source.inventory)
+                .zip(self.chemistry.reference_formation_h(inventory))
+                .map(|(before, after)| after - before)
+        } else {
+            None
+        }
     }
 
     fn evaporate(
@@ -680,6 +1041,7 @@ impl Lab {
         nonnegative(mol, "evaporation mol")?;
         let mut v = self.vessel(b, id)?.clone();
         let mut inventory = self.chemistry.mixture(&v.inventory)?;
+        let before_content_h = self.chemistry.enthalpy(&v.inventory, v.temperature_k)?;
         let water = self.chemistry.species("H2O", Phase::Liquid)?;
         let available = inventory.amount(&water).0;
         if mol > available {
@@ -713,6 +1075,22 @@ impl Lab {
         b.escaped = self.chemistry.normalize(&b.escaped)?;
         b.escaped_enthalpy_j += gas_h;
         v.inventory = from_mixture(&inventory);
+        if self.brine_mode
+            && mol == available
+            && v.inventory.iter().any(|a| a.phase == Phase::Aqueous)
+        {
+            r.warnings.push(Warning::DryResidueCaloricProxy);
+            let after_content_h = self.chemistry.enthalpy(&v.inventory, v.temperature_k)?;
+            let caloric_shift = after_content_h + gas_h - before_content_h - latent;
+            if external {
+                // Prescribed isothermal Dry: external source also compensates
+                // the explicitly unevaluated dry-residue caloric-model switch.
+                r.heat.external_evaporation_j += caloric_shift;
+            } else {
+                v.temperature_k -= caloric_shift
+                    / (self.chemistry.cp(&v.inventory)? + v.spec.heat_capacity_j_per_k);
+            }
+        }
         v.equilibrium_ph = None;
         b.vessels.insert(id.into(), v);
         r.heat.latent_j += latent;
@@ -782,11 +1160,27 @@ impl Lab {
             }
             v.temperature_k = t;
             v.equilibrium_ph = None;
-            thermal_range(&id, t, v.spec.maximum_temperature_k)?;
+            self.temperature_range(&id, t, v.spec.maximum_temperature_k)?;
             b.vessels.insert(id.clone(), v);
             self.equilibrium(b, &id, r)?;
         }
         Ok(())
+    }
+
+    fn temperature_range(&self, id: &str, t: f64, maximum: f64) -> Result<(), LabError> {
+        if self.brine_mode {
+            // Numerical/material guard for the explicitly uncalibrated caloric
+            // proxy, independent of the narrower chemical-data validity.
+            if t.is_finite() && maximum.is_finite() && (200.0..=500.0).contains(&t) && t <= maximum
+            {
+                return Ok(());
+            }
+            return Err(LabError::Temperature {
+                vessel: id.into(),
+                temperature_k: t,
+            });
+        }
+        thermal_range(id, t, maximum)
     }
 }
 
@@ -820,11 +1214,20 @@ fn thermal_range(id: &str, t: f64, maximum: f64) -> Result<(), LabError> {
     }
 }
 
-fn check_conservation(before: &ConservedTotals, after: &ConservedTotals) -> Result<(), LabError> {
+fn check_conservation(
+    before: &ConservedTotals,
+    after: &ConservedTotals,
+    brine: bool,
+) -> Result<(), LabError> {
     for key in before.elements_mol.keys().chain(after.elements_mol.keys()) {
         let a = before.elements_mol.get(key).copied().unwrap_or(0.0);
         let b = after.elements_mol.get(key).copied().unwrap_or(0.0);
-        if (a - b).abs() > 1e-10 + 2e-10 * a.abs().max(b.abs()) {
+        let tolerance = if brine {
+            2e-9 + 2e-9 * a.abs().max(b.abs())
+        } else {
+            1e-10 + 2e-10 * a.abs().max(b.abs())
+        };
+        if (a - b).abs() > tolerance {
             return Err(LabError::Conservation(key.clone()));
         }
     }
