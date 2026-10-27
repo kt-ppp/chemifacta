@@ -2,6 +2,7 @@
 use chemifacta_lab::*;
 
 pub const SCENARIO_ID: &str = "free-bench-v1";
+pub const SALT_LAKE_ID: &str = "salt-lake-v1";
 
 pub struct ContainerDefinition {
     pub id: &'static str,
@@ -11,8 +12,10 @@ pub struct ContainerDefinition {
 }
 
 pub struct Scenario {
+    pub id: &'static str,
     pub containers: Vec<ContainerDefinition>,
     pub instruments: Vec<(&'static str, &'static str, Instrument)>,
+    pub heaters: std::collections::BTreeMap<String, Heater>,
 }
 
 impl Scenario {
@@ -26,17 +29,80 @@ impl Scenario {
         for (id, _, instrument) in &self.instruments {
             bench.instruments.insert((*id).into(), instrument.clone());
         }
-        bench.heaters.insert(
-            "heater-1".into(),
-            Heater {
-                maximum_power_w: 100.0,
-                vessel: None,
-                power_w: 0.0,
-                evaporation_fraction: 0.0,
-            },
-        );
+        bench.heaters = self.heaters.clone();
         bench
     }
+
+    pub fn laboratory(&self, seed: u64) -> Result<Lab, LabError> {
+        if self.id == SALT_LAKE_ID {
+            salt_lake::laboratory(seed)
+        } else {
+            Lab::new(self.bench(), seed)
+        }
+    }
+}
+
+pub fn load(id: &str) -> Result<Scenario, LabError> {
+    match id {
+        SCENARIO_ID => Ok(free_bench()),
+        SALT_LAKE_ID => salt_lake_scenario(),
+        _ => Err(LabError::Invalid("scenario".into())),
+    }
+}
+
+fn salt_lake_scenario() -> Result<Scenario, LabError> {
+    let bench = salt_lake::bench()?;
+    let definitions = [
+        ("unknown-a", "塩湖の未知試料 A", "reagent"),
+        ("barium-chloride", "塩化バリウム水溶液 / BaCl₂", "reagent"),
+        (
+            "sodium-carbonate",
+            "炭酸ナトリウム水溶液 / Na₂CO₃",
+            "reagent",
+        ),
+        (
+            "sodium-hydroxide",
+            "水酸化ナトリウム水溶液 / NaOH",
+            "reagent",
+        ),
+        ("silver-nitrate", "硝酸銀水溶液 / AgNO₃", "reagent"),
+        ("saturated-brine", "飽和食塩水相当 / NaCl", "reagent"),
+        ("water", "純水 / H₂O", "reagent"),
+        ("beaker", "ビーカー", "bench"),
+        ("filtrate", "ろ液容器", "bench"),
+        ("waste", "排液容器", "bench"),
+        ("test-a", "試験容器 A", "bench"),
+        ("test-b", "試験容器 B", "bench"),
+        ("test-c", "試験容器 C", "bench"),
+        ("paper", "ろ紙 / 捕集物", "paper"),
+        ("gypsum-paper", "予備ろ紙 / 捕集物", "paper"),
+    ];
+    Ok(Scenario {
+        id: SALT_LAKE_ID,
+        containers: definitions
+            .into_iter()
+            .map(|(id, label, role)| ContainerDefinition {
+                id,
+                label,
+                role,
+                vessel: bench.vessels[id].clone(),
+            })
+            .collect(),
+        instruments: vec![("balance", "秤", bench.instruments["balance"].clone())],
+        heaters: bench.heaters,
+    })
+}
+
+fn free_heaters() -> std::collections::BTreeMap<String, Heater> {
+    std::collections::BTreeMap::from([(
+        "heater-1".into(),
+        Heater {
+            maximum_power_w: 100.0,
+            vessel: None,
+            power_w: 0.0,
+            evaporation_fraction: 0.0,
+        },
+    )])
 }
 
 /// Volumes, stock concentrations and apparatus errors are scenario assumptions.
@@ -142,7 +208,9 @@ pub fn free_bench() -> Scenario {
     })
     .collect();
     Scenario {
+        id: SCENARIO_ID,
         containers,
         instruments,
+        heaters: free_heaters(),
     }
 }

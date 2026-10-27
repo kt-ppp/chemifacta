@@ -9,7 +9,9 @@ use godot::prelude::*;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value, json};
 
-use crate::lab_session::LabSession;
+use crate::challenge_session::ChallengeSession;
+use crate::lab_session::{LabSession, TemplateContext};
+use chemifacta_challenge::InspectionReport;
 
 const FORMAT: &str = "chemifacta-m52-notebook-v1";
 const MAX_JSON_BYTES: usize = 8 * 1024 * 1024;
@@ -37,6 +39,10 @@ struct NotebookFile {
     format: String,
     notebook: Notebook,
     associations: BTreeMap<RecordId, RecordAssociation>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    record_contexts: BTreeMap<RecordId, TemplateContext>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    template_contexts: BTreeMap<TemplateId, TemplateContext>,
 }
 
 impl Default for NotebookFile {
@@ -45,6 +51,8 @@ impl Default for NotebookFile {
             format: FORMAT.into(),
             notebook: Notebook::default(),
             associations: BTreeMap::new(),
+            record_contexts: BTreeMap::new(),
+            template_contexts: BTreeMap::new(),
         }
     }
 }
@@ -63,6 +71,20 @@ impl NotebookFile {
                 return Err(BoundaryError::association());
             }
             self.validate_association(association)?;
+        }
+        for (id, context) in &self.record_contexts {
+            let record = self
+                .notebook
+                .record(*id)
+                .ok_or_else(BoundaryError::association)?;
+            context.validate(&record.procedure)?;
+        }
+        for (id, context) in &self.template_contexts {
+            let template = self
+                .notebook
+                .template(*id)
+                .ok_or_else(BoundaryError::association)?;
+            context.validate(&template.procedure)?;
         }
         // Check integer values before Godot conversion, including nested IDs,
         // references and event counters. Never silently coerce them into f64.
@@ -114,7 +136,7 @@ impl NotebookFile {
 
 #[derive(GodotClass)]
 #[class(base=RefCounted)]
-struct NotebookSession {
+pub(crate) struct NotebookSession {
     file: NotebookFile,
     base: Base<RefCounted>,
 }
@@ -148,8 +170,25 @@ impl NotebookSession {
             let value = record_value(&record, Some(&association))?;
             self.file.notebook.insert_record(record)?;
             self.file.associations.insert(id, association);
+            if let Some(context) = lab.bind().template_context() {
+                self.file.record_contexts.insert(id, context);
+            }
             Ok(json!({"ok": true, "record": value}))
         })())
+    }
+
+    #[func]
+    fn insert_challenge_record(
+        &mut self,
+        challenge: Gd<ChallengeSession>,
+        attempt: i64,
+        metadata: VarDictionary,
+    ) -> VarDictionary {
+        let Some(report) = challenge.bind().inspection(attempt) else {
+            return BoundaryError::new("missing", "指定した依頼主検査が見つかりません。")
+                .dictionary();
+        };
+        self.insert_inspection(&report, metadata)
     }
 
     #[func]
@@ -178,6 +217,15 @@ impl NotebookSession {
                 RecordId(identifier(record_id)?),
                 title.to_string(),
             )?;
+            if let Some(context) = self
+                .file
+                .record_contexts
+                .get(&RecordId(identifier(record_id)?))
+            {
+                self.file
+                    .template_contexts
+                    .insert(TemplateId(identifier(id)?), context.clone());
+            }
             Ok(json!({"ok": true}))
         })())
     }
@@ -193,6 +241,22 @@ impl NotebookSession {
     ) -> VarDictionary {
         response((|| {
             let quantity: Quantity = from_dictionary(quantity)?;
+            let derived_context = self
+                .file
+                .template_contexts
+                .get(&TemplateId(identifier(parent)?))
+                .map(|context| {
+                    let parent = self
+                        .file
+                        .notebook
+                        .template(TemplateId(identifier(parent)?))
+                        .ok_or_else(BoundaryError::association)?;
+                    let (procedure, _) = parent
+                        .procedure
+                        .with_condition(&condition.to_string(), quantity)?;
+                    Ok::<_, BoundaryError>(context.derive(&procedure)?)
+                })
+                .transpose()?;
             self.file.notebook.derive_template(
                 TemplateId(identifier(id)?),
                 TemplateId(identifier(parent)?),
@@ -200,6 +264,11 @@ impl NotebookSession {
                 &condition.to_string(),
                 quantity,
             )?;
+            if let Some(context) = derived_context {
+                self.file
+                    .template_contexts
+                    .insert(TemplateId(identifier(id)?), context);
+            }
             Ok(json!({"ok": true}))
         })())
     }
@@ -212,10 +281,17 @@ impl NotebookSession {
                 .notebook
                 .template(TemplateId(identifier(id)?))
                 .ok_or_else(|| BoundaryError::new("missing", "指定した手順が見つかりません。"))?;
-            Ok::<_, BoundaryError>(template.procedure.lab_operations()?)
+            let context = self.file.template_contexts.get(&template.id);
+            let operations = match context {
+                Some(context) => context.operations_for(&template.procedure)?,
+                None => template.procedure.lab_operations()?,
+            };
+            Ok::<_, BoundaryError>((operations, context))
         })();
         match operations {
-            Ok(operations) => lab.bind_mut().replay_template_operations(operations),
+            Ok((operations, context)) => lab
+                .bind_mut()
+                .replay_template_operations(operations, context),
             Err(error) => error.dictionary(),
         }
     }
@@ -318,6 +394,35 @@ impl NotebookSession {
     }
 }
 
+impl NotebookSession {
+    pub(crate) fn notebook(&self) -> &Notebook {
+        &self.file.notebook
+    }
+
+    pub(crate) fn insert_inspection(
+        &mut self,
+        report: &InspectionReport,
+        metadata: VarDictionary,
+    ) -> VarDictionary {
+        response((|| {
+            let input: MetadataInput = from_dictionary(metadata)?;
+            let association = RecordAssociation {
+                sample_id: input.sample_id,
+                template_id: input.template_id,
+            };
+            self.file.validate_association(&association)?;
+            let record = report
+                .to_notebook_record(input.metadata)
+                .map_err(|_| BoundaryError::input())?;
+            let id = record.metadata.id;
+            let value = record_value(&record, Some(&association))?;
+            self.file.notebook.insert_record(record)?;
+            self.file.associations.insert(id, association);
+            Ok(json!({"ok": true, "record": value}))
+        })())
+    }
+}
+
 fn record_value(
     record: &NotebookRecord,
     association: Option<&RecordAssociation>,
@@ -339,7 +444,7 @@ fn identifier(id: i64) -> Result<u64, BoundaryError> {
         .map_err(|_| BoundaryError::new("id", "ID は 0 以上の整数を指定してください。"))
 }
 
-struct BoundaryError {
+pub(crate) struct BoundaryError {
     kind: &'static str,
     message: &'static str,
 }
@@ -363,7 +468,7 @@ impl BoundaryError {
             "研究ノートを変換できません。数値とデータ量を確認してください。",
         )
     }
-    fn dictionary(self) -> VarDictionary {
+    pub(crate) fn dictionary(self) -> VarDictionary {
         dictionary(json!({"ok": false, "error": {"kind": self.kind, "message": self.message}}))
     }
 }
@@ -402,7 +507,9 @@ fn response(value: Result<Value, BoundaryError>) -> VarDictionary {
     }
 }
 
-fn from_dictionary<T: DeserializeOwned>(input: VarDictionary) -> Result<T, BoundaryError> {
+pub(crate) fn from_dictionary<T: DeserializeOwned>(
+    input: VarDictionary,
+) -> Result<T, BoundaryError> {
     let mut remaining = MAX_VALUES;
     let value = input_value(&input.to_variant(), 0, &mut remaining)?;
     if serde_json::to_vec(&value)
@@ -477,7 +584,7 @@ fn input_value(
     }
 }
 
-fn checked_value<T: Serialize>(input: &T) -> Result<Value, BoundaryError> {
+pub(crate) fn checked_value<T: Serialize>(input: &T) -> Result<Value, BoundaryError> {
     let value = serde_json::to_value(input).map_err(|_| BoundaryError::serialization())?;
     check_integers(&value)?;
     Ok(value)

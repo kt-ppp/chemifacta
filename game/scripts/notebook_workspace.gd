@@ -5,6 +5,9 @@ const SAVE_PATH := "user://research-workspace.json"
 const MAX_BYTES := 32 * 1024 * 1024
 var lab: RefCounted
 var notebook: RefCounted
+var challenge: RefCounted
+var intro_page := 0
+var hints_closed := false
 var record_links: Dictionary = {}
 var active_template := 0
 var active_sample := 0
@@ -17,6 +20,42 @@ func ensure_sessions() -> void:
 	if lab == null and ClassDB.class_exists("LabSession"):
 		lab = ClassDB.instantiate("LabSession")
 		lab.load_scenario("free-bench-v1", 12345)
+
+
+func start_challenge(seed: int = 12345) -> Dictionary:
+	var candidate_lab: RefCounted = ClassDB.instantiate("LabSession")
+	var candidate_challenge: RefCounted = ClassDB.instantiate("ChallengeSession")
+	var loaded: Dictionary = candidate_lab.load_scenario("salt-lake-v1", seed)
+	if not loaded.get("ok", false):
+		return loaded
+	var started: Dictionary = candidate_challenge.start(seed)
+	if not started.get("ok", false):
+		return started
+	lab = candidate_lab
+	challenge = candidate_challenge
+	notebook = ClassDB.instantiate("NotebookSession")
+	record_links = {}
+	active_template = 0
+	active_sample = 0
+	day = 1
+	intro_page = 0
+	hints_closed = false
+	return {"ok": true}
+
+
+func start_free() -> void:
+	lab = null
+	notebook = null
+	challenge = null
+	record_links = {}
+	active_template = 0
+	active_sample = 0
+	day = 1
+	ensure_sessions()
+
+
+func is_challenge() -> bool:
+	return challenge != null
 
 
 func next_id(items: Array) -> int:
@@ -48,6 +87,9 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 		return failure("保存するセッションがありません。")
 	var note: Dictionary = notebook.export_json()
 	var experiment: Dictionary = lab.export_record_json()
+	var quest: Dictionary = challenge.export_json() if challenge != null else {"ok": true, "json": ""}
+	if not quest.get("ok", false):
+		return quest
 	if not note.get("ok", false):
 		return note
 	if not experiment.get("ok", false):
@@ -58,6 +100,7 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 	for key: String in record_links:
 		saved_links[key] = {"sample_id": str(record_links[key].sample_id), "template_id": str(record_links[key].template_id)}
 	var payload := JSON.stringify({"schema": 1, "notebook_json": note.json, "lab_json": experiment.json,
+		"challenge_json": quest.json, "intro_page": intro_page, "hints_closed": hints_closed,
 		"record_links": saved_links, "active_template": str(active_template),
 		"active_sample": str(active_sample), "day": str(day)})
 	if payload.to_utf8_buffer().size() > MAX_BYTES:
@@ -100,6 +143,18 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var replayed: Dictionary = candidate_lab.replay_record_json(payload.lab_json)
 	if not replayed.get("ok", false):
 		return replayed
+	var candidate_challenge: RefCounted
+	var quest_json: Variant = payload.get("challenge_json", "")
+	if not quest_json is String:
+		return failure("課題の保存形式が不正です。")
+	if not quest_json.is_empty():
+		candidate_challenge = ClassDB.instantiate("ChallengeSession")
+		var quest_restored: Dictionary = candidate_challenge.restore_json(quest_json)
+		if not quest_restored.get("ok", false):
+			return quest_restored
+	var saved_intro := _read_id(payload.get("intro_page", 3))
+	if saved_intro < 0 or saved_intro > 3 or not payload.get("hints_closed", false) is bool:
+		return failure("導入の保存形式が不正です。")
 	var links: Variant = payload.get("record_links", {})
 	if not links is Dictionary or not _valid_links(links, candidate_note.get_state()):
 		return failure("試料・テンプレートの関連付けが不正です。")
@@ -115,6 +170,9 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	# Commit only after both independent Rust restores and all references pass.
 	notebook = candidate_note
 	lab = candidate_lab
+	challenge = candidate_challenge
+	intro_page = saved_intro
+	hints_closed = payload.get("hints_closed", false)
 	record_links = normalized_links
 	active_template = template_id
 	active_sample = sample_id

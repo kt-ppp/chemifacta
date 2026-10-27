@@ -6,6 +6,7 @@ use chemifacta_core::{
 };
 use godot::prelude::*;
 
+mod challenge_session;
 mod lab_session;
 mod notebook_session;
 mod scenario;

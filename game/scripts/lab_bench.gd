@@ -14,7 +14,7 @@ const COLORS := {
 const COLOR_NAMES := {
 	"White": "白色", "Colorless": "無色", "Unspecified": "色は未判定",
 	"Red": "赤色", "Orange": "橙色", "YellowOrange": "黄橙色",
-	"Yellow": "黄色", "Green": "緑色", "Blue": "青色", "RedViolet": "赤紫色",
+	"Yellow": "黄色", "Green": "緑色", "Blue": "青色", "RedViolet": "赤紫色", "Violet": "紫色", "OrangeRed": "橙赤色", "PaleGreen": "淡緑色",
 }
 const NOTICE_TEXT := {
 	"ApproximateModel": "近似モデルを使用。物性・体積・装置条件には簡略化があります。",
@@ -29,6 +29,10 @@ const NOTICE_TEXT := {
 	"UncalibratedInstrument": "未校正の計器です。測定の偏りに注意してください。",
 	"ColorModelUnavailable": "この条件では指示薬の色を判定できません。",
 	"ReactionHeatUnevaluated": "溶解・結晶化・反応熱は未評価（ゲーム上の簡略化）",
+	"RetainedMotherLiquorApproximation": "湿式ろ過の付着母液量は装置設定による近似です。実ろ過の速度・粒径は未再現。",
+	"WashDisplacementApproximation": "洗浄による母液の置換は近似です。結晶の内包物は未再現。",
+	"FlameProbeApproximation": "炎色は非消費の定性プローブ。検出限界・強度・遮蔽比は暫定のゲーム設定です。",
+	"ConcentratedSolutionExtrapolation": "濃厚溶液への外挿。定量値はモデルの有効範囲に注意してください。",
 }
 
 # Public integration/capture surface.
@@ -70,6 +74,19 @@ var _expanded_log: Dictionary = {}
 var _bath: SpinBox
 var _power: SpinBox
 var _tare: SpinBox
+var _paper: OptionButton
+var _filter_mode: OptionButton
+var _wash_source: OptionButton
+var _wash_waste: OptionButton
+var _wash_amount: SpinBox
+var _evap_seconds: SpinBox
+var _evap_power: SpinBox
+var _evap_water: SpinBox
+var _heat_mode: OptionButton
+var _heat_note: Label
+var _bath_actions: HBoxContainer
+var _stop_heat: Button
+var _hint_band: HBoxContainer
 var _actions: Array[Button] = []
 var _ready_for_operations := false
 var _notebook_forms: Node
@@ -137,7 +154,7 @@ func _ready() -> void:
 	_ready_for_operations = true
 	_set_actions_enabled(true)
 	_accept_state(session.get_player_state())
-	_set_status("自由実験を開始できます")
+	_set_status("課題の試料を調べられます" if NotebookWorkspace.is_challenge() else "自由実験を開始できます")
 
 
 func _build_ui() -> void:
@@ -149,6 +166,14 @@ func _build_ui() -> void:
 	var shell := VBoxContainer.new()
 	margin.add_child(shell)
 	_build_header(shell)
+	if NotebookWorkspace.is_challenge() and not NotebookWorkspace.hints_closed:
+		_hint_band = HBoxContainer.new()
+		shell.add_child(_hint_band)
+		var hint := _wrapped("操作のヒント：少量を別容器へ取り分け、必要なら水で薄めて試薬を加え、観察・測定を記録します。", "NoteLabel")
+		_hint_band.add_child(hint)
+		_compact(_button(_hint_band, "閉じる", func():
+			NotebookWorkspace.hints_closed = true
+			_hint_band.hide()))
 	var status_row := HBoxContainer.new()
 	status_row.custom_minimum_size.y = 28
 	shell.add_child(status_row)
@@ -178,13 +203,39 @@ func _build_header(parent: Control) -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
+	var quest_nav := _button(row, "課題", func(): get_tree().change_scene_to_file("res://scenes/challenge.tscn"))
+	_actions.erase(quest_nav)
+	var current := _button(row, "実験台", func(): pass)
+	_actions.erase(current)
+	current.disabled = true
 	var notebook_nav := _button(row, "研究ノート", func(): get_tree().change_scene_to_file("res://scenes/research_notebook.tscn"))
 	_actions.erase(notebook_nav)
-	_button(row, "実験を保存", func(): save_experiment(), false, "SaveExperiment")
-	_button(row, "保存を再実行", func(): load_experiment(), false, "LoadExperiment")
-	_button(row, "初期化", _reset_experiment, false, "ResetExperiment")
 	var navigation := _button(row, "化学式ラボ", func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
 	_actions.erase(navigation)
+	_button(row, "保存", func():
+		if NotebookWorkspace.is_challenge():
+			var result: Dictionary = NotebookWorkspace.save_workspace()
+			if result.get("ok", false):
+				_set_status("✓ 課題・実験・ノートを保存しました")
+			else:
+				_show_result_error(result)
+		else:
+			save_experiment(), false, "SaveExperiment")
+	_button(row, "読込", func():
+		if NotebookWorkspace.is_challenge():
+			var result: Dictionary = NotebookWorkspace.load_workspace()
+			if result.get("ok", false):
+				session = NotebookWorkspace.lab
+				_expanded_log.clear()
+				refresh_state()
+				_set_status("✓ 課題・実験・ノートを読み込みました")
+			else:
+				_show_result_error(result)
+		else:
+			load_experiment(), false, "LoadExperiment")
+	_button(row, "初期化", _reset_experiment, false, "ResetExperiment")
+	var title_nav := _button(row, "タイトル", func(): get_tree().change_scene_to_file("res://scenes/title.tscn"))
+	_actions.erase(title_nav)
 
 
 func _build_library(parent: Control) -> void:
@@ -272,8 +323,19 @@ func _build_operations(parent: Control) -> void:
 	filter_fields.visible = false
 	filter_fields.add_theme_constant_override("separation", 4)
 	_filtrate = _option(filter_fields, "ろ液の受け先", "FiltrateVessel")
+	_paper = _option(filter_fields, "使用するろ紙", "FilterPaper")
+	_filter_mode = _option(filter_fields, "ろ過方式", "FilterMode")
+	_add_option(_filter_mode, "湿式ろ過（付着母液あり）", "wet")
+	_add_option(_filter_mode, "理想ろ過（付着液なし）", "ideal")
+	if not NotebookWorkspace.is_challenge():
+		_filter_mode.select(1)
 	_compact(_button(filter_fields, "選択中の容器をろ過", _filter, false, "FilterButton"))
-	filter_fields.add_child(_wrapped("固体はろ紙へ。理想ろ過の近似です。", "WarningLabel"))
+	filter_fields.add_child(_wrapped("△ 付着母液5%・洗浄の置換98%は暫定の装置近似。固体・母液・排液は保持します。", "WarningLabel"))
+	filter_fields.add_child(_wrapped("洗浄液に固体があるときは、液相を別容器へ分取して使用します。", "NoteLabel"))
+	_wash_source = _option(filter_fields, "洗浄液", "WashSource")
+	_wash_waste = _option(filter_fields, "洗浄の排液先", "WashWaste")
+	_wash_amount = _spin(filter_fields, "洗浄液量（溶媒基準）", "mL", 0.01, 100, 0.01, 4, "WashAmount")
+	_compact(_button(filter_fields, "ろ紙の結晶を洗う", _wash, false, "WashCrystalsButton"))
 	var transfer_actions := HBoxContainer.new()
 	_operation_pages[0].add_child(transfer_actions)
 	var transfer_button := _button(transfer_actions, "指定量を移す", _transfer, true, "TransferButton")
@@ -281,17 +343,28 @@ func _build_operations(parent: Control) -> void:
 	_compact(transfer_button)
 	_compact(_button(transfer_actions, "▸ ろ過", _toggle_filter, false, "FilterToggle"))
 	var heat := _operation_page(pages, "HeatingPage")
+	_heat_mode = _option(heat, "操作", "HeatingMode")
+	for entry in [["ヒーターの設定", "heater"], ["時間指定の蒸発", "evaporate"], ["溶媒量指定の蒸発", "evaporate_amount"], ["選択容器を乾燥", "dry"]]:
+		_add_option(_heat_mode, entry[0], entry[1])
+	_heat_mode.item_selected.connect(func(_index: int): _sync_heat_mode())
+	_evap_water = _spin(heat, "取り除く溶媒量（水基準）", "mL", 0.01, 5000, 0.01, 10, "EvaporationWater")
+	_evap_seconds = _spin(heat, "蒸発の時間", "s", 0.01, 86400, 1, 60, "EvaporationSeconds")
+	_evap_power = _spin(heat, "蒸発の出力", "W", 0.01, 100000, 1, 1000, "EvaporationPower")
 	_bath = _spin(heat, "恒温槽", "°C", 15, 35, 0.1, 25, "BathTemperature")
 	var bath_row := HBoxContainer.new()
+	_bath_actions = bath_row
 	heat.add_child(bath_row)
 	_compact(_button(bath_row, "温度を設定", func(): perform({"SetBath": {"vessel": selected_id, "temperature_k": _bath.value + 273.15}})))
 	_compact(_button(bath_row, "槽を外す", func(): perform({"SetBath": {"vessel": selected_id, "temperature_k": null}})))
 	_power = _spin(heat, "ヒーター", "W", 0, 100, 1, 10, "HeaterPower")
-	heat.add_child(_wrapped("下の時間操作で加熱が進みます。\n熱モデル：15–35 °C ／ 蒸発への熱配分 0 %。", "NoteLabel"))
+	_heat_note = _wrapped("", "NoteLabel")
+	heat.add_child(_heat_note)
 	var heat_row := HBoxContainer.new()
 	_operation_pages[1].add_child(heat_row)
-	_compact(_button(heat_row, "加熱を設定", func(): _set_heater(_power.value), true, "SetHeaterButton"))
-	_compact(_button(heat_row, "停止", func(): _set_heater(0), false, "StopHeaterButton"))
+	_compact(_button(heat_row, "加熱を設定", _heat_action, true, "SetHeaterButton"))
+	_stop_heat = _button(heat_row, "停止", func(): _set_heater(0), false, "StopHeaterButton")
+	_compact(_stop_heat)
+	_sync_heat_mode()
 	var measure := _operation_page(pages, "MeasurementPage")
 	_instrument = _option(measure, "計器", "Instrument")
 	_tare = _spin(measure, "天秤の風袋", "g", 0, 10000, 0.01, 0, "MeasurementTare")
@@ -299,6 +372,7 @@ func _build_operations(parent: Control) -> void:
 	_indicator = _option(measure, "指示薬", "Indicator")
 	_compact(_button(measure, "指示薬の色を調べる", _indicate, false, "IndicateButton"))
 	measure.add_child(_wrapped("指示薬は非摂動の定性プローブです。", "WarningLabel"))
+	_compact(_button(measure, "炎色反応を観察", func(): perform({"FlameTest": {"vessel": selected_id}}), false, "FlameTestButton"))
 	_compact(_button(_operation_pages[2], "選択中の容器を測定", _measure, true, "MeasureButton"))
 	_history_toggle = _button(content, "▸ 測定履歴（未測定）", _toggle_history, false, "MeasurementHistoryToggle")
 	_compact(_history_toggle)
@@ -353,10 +427,15 @@ func _toggle_filter() -> void:
 
 
 func _reveal_filter(fields: Control) -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	var tree := get_tree()
+	await tree.process_frame
+	await tree.process_frame
+	if not is_inside_tree() or not is_instance_valid(fields):
+		return
 	var scroll: ScrollContainer = fields.get_parent().get_parent()
-	scroll.ensure_control_visible(fields)
+	scroll.ensure_control_visible(find_child("FilterButton", true, false))
 
 
 func _build_notebook(parent: Control) -> void:
@@ -405,10 +484,13 @@ func perform(operation: Dictionary) -> Dictionary:
 
 
 func _scroll_log_to_end() -> void:
-	# Newly built rows need a layout pass before the scrollbar knows its range.
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if is_instance_valid(_log_scroll):
+	# The player can navigate away before the deferred layout pass runs.
+	if not is_inside_tree():
+		return
+	var tree := get_tree()
+	await tree.process_frame
+	await tree.process_frame
+	if is_inside_tree() and is_instance_valid(_log_scroll):
 		_log_scroll.scroll_vertical = int(_log_scroll.get_v_scroll_bar().max_value)
 
 
@@ -434,7 +516,7 @@ func select_vessel(id: String) -> void:
 	_select_option(_destination, id)
 	if str(_vessels[id].get("role", "")) == "reagent":
 		_select_option(_source, id)
-		_select_option(_destination, "beaker-1")
+		_select_option(_destination, "beaker" if NotebookWorkspace.is_challenge() else "beaker-1")
 
 
 func save_experiment() -> Dictionary:
@@ -489,18 +571,18 @@ func load_experiment() -> Dictionary:
 func _reset_experiment() -> void:
 	if session == null:
 		return
-	last_result = session.load_scenario(SCENARIO, SEED)
+	last_result = session.load_scenario("salt-lake-v1" if NotebookWorkspace.is_challenge() else SCENARIO, SEED)
 	if not last_result.get("ok", false):
 		_show_result_error(last_result)
 		_set_actions_enabled(false)
 		return
-	selected_id = "beaker-1"
+	selected_id = "unknown-a" if NotebookWorkspace.is_challenge() else "beaker-1"
 	NotebookWorkspace.active_template = 0
 	_expanded_log.clear()
 	_ready_for_operations = true
 	_set_actions_enabled(true)
 	_accept_state(last_result)
-	_set_status("自由実験を開始できます")
+	_set_status("課題の試料を調べられます" if NotebookWorkspace.is_challenge() else "自由実験を開始できます")
 
 
 func _accept_state(response: Dictionary) -> void:
@@ -509,11 +591,14 @@ func _accept_state(response: Dictionary) -> void:
 		_show_error("容器の状態を取得できませんでした。実験台を初期化してください。")
 		return
 	player_state = state
+	var heaters: Array = state.get("heaters", [])
+	if not heaters.is_empty():
+		_power.max_value = float(heaters[0].maximum_power_w)
 	_vessels.clear()
 	for vessel: Dictionary in state.get("vessels", []):
 		_vessels[str(vessel.id)] = vessel
 	if not _vessels.has(selected_id):
-		selected_id = "beaker-1"
+		selected_id = "unknown-a" if _vessels.has("unknown-a") else "beaker-1"
 	_render_library()
 	_render_cards()
 	_render_options()
@@ -636,6 +721,14 @@ func _render_options() -> void:
 	_select_option(_source, previous_source if not previous_source.is_empty() else "silver")
 	_select_option(_destination, previous_destination if not previous_destination.is_empty() else "beaker-1")
 	_select_option(_filtrate, previous_filtrate if not previous_filtrate.is_empty() else "beaker-2")
+	for pair in [[_paper, "paper", "paper"], [_wash_source, "reagent", "saturated-brine"], [_wash_waste, "bench", "waste"]]:
+		var option: OptionButton = pair[0]
+		var previous := _option_value(option)
+		option.clear()
+		for vessel: Dictionary in player_state.get("vessels", []):
+			if str(vessel.get("role", "")) == pair[1] or (option == _wash_source and str(vessel.get("role", "")) == "bench"):
+				_add_option(option, str(vessel.label), str(vessel.id))
+		_select_option(option, previous if not previous.is_empty() else pair[2])
 	var previous_instrument := _option_value(_instrument)
 	_instrument.clear()
 	for instrument: Dictionary in player_state.get("instruments", []):
@@ -811,7 +904,9 @@ func _weigh_add() -> void:
 
 
 func _set_heater(power: float) -> void:
-	perform({"SetHeater": {"heater": "heater-1", "vessel": selected_id, "power_w": power, "evaporation_fraction": 0.0}})
+	var heaters: Array = player_state.get("heaters", [])
+	var heater_id: String = str(heaters[0].id) if not heaters.is_empty() else "heater-1"
+	perform({"SetHeater": {"heater": heater_id, "vessel": selected_id, "power_w": power, "evaporation_fraction": 0.0}})
 
 
 func _advance(seconds: int) -> void:
@@ -819,7 +914,45 @@ func _advance(seconds: int) -> void:
 
 
 func _filter() -> void:
-	perform({"Filter": {"from": selected_id, "filtrate": _option_value(_filtrate), "paper": "filter-paper"}})
+	var fields := {"from": selected_id, "filtrate": _option_value(_filtrate), "paper": _option_value(_paper)}
+	if _option_value(_filter_mode) == "wet":
+		fields["retained_liquid_fraction"] = 0.05
+		perform({"FilterWet": fields})
+	else:
+		perform({"Filter": fields})
+
+
+func _wash() -> void:
+	perform({"WashCrystals": {"paper": _option_value(_paper), "wash": _option_value(_wash_source), "waste": _option_value(_wash_waste), "wash_water_kg": _wash_amount.value / 1000.0, "displacement_fraction": 0.98}})
+
+
+func _heat_action() -> void:
+	match _option_value(_heat_mode):
+		"evaporate": perform({"EvaporateFor": {"vessel": selected_id, "seconds": _evap_seconds.value, "power_w": _evap_power.value}})
+		"evaporate_amount": perform({"Evaporate": {"vessel": selected_id, "water_kg": _evap_water.value / 1000.0}})
+		"dry": perform({"Dry": {"vessel": selected_id}})
+		_: _set_heater(_power.value)
+
+
+func _sync_heat_mode() -> void:
+	var mode := _option_value(_heat_mode)
+	_evap_water.get_parent().visible = mode == "evaporate_amount"
+	_evap_seconds.get_parent().visible = mode == "evaporate"
+	_evap_power.get_parent().visible = mode == "evaporate"
+	_bath.get_parent().visible = mode == "heater"
+	_power.get_parent().visible = mode == "heater"
+	_bath_actions.visible = mode == "heater"
+	_stop_heat.visible = mode == "heater"
+	_heat_note.theme_type_variation = "NoteLabel" if mode == "heater" else "WarningLabel"
+	_heat_note.text = {
+		"heater": "下の時間操作で加熱が進みます。\n熱モデル：15–35 °C ／ 蒸発への熱配分 0 %。",
+		"evaporate": "△ 指定時間、全容器・他の加熱器も進みます。蒸発は潜熱に出力を配分する近似。反応熱は未評価です。",
+		"evaporate_amount": "△ 水基準の溶媒量を除きます。気液平衡・反応熱は未評価の近似です。",
+		"dry": "△ 自由水を除いた残渣。結晶水の脱離・物相同定は未対応です。",
+	}.get(mode, "")
+	var execute: Button = find_child("SetHeaterButton", true, false)
+	if execute != null:
+		execute.text = {"heater": "加熱を設定", "evaporate": "指定時間の蒸発", "evaporate_amount": "指定量の蒸発", "dry": "乾燥する"}.get(mode, "実行")
 
 
 func _measure() -> void:
@@ -869,6 +1002,18 @@ func _operation_text(operation: Dictionary, transfer_volume: Variant = null) -> 
 			return "%s → %s + ろ紙 / ろ過" % [_vessel_name(str(data.get("from", ""))), _vessel_name(str(data.get("filtrate", "")))]
 		"Measure":
 			return vessel + " / " + _instrument_name(str(data.get("instrument", "")))
+		"FlameTest":
+			return vessel + " / 炎色反応"
+		"FilterWet":
+			return _vessel_name(str(data.get("from", ""))) + " / 湿式ろ過（付着母液あり）"
+		"WashCrystals":
+			return "%s / %s %.1f mLで洗浄" % [_vessel_name(str(data.get("paper", ""))), _vessel_name(str(data.get("wash", ""))), float(data.get("wash_water_kg", 0)) * 1000]
+		"EvaporateFor":
+			return "%s / 蒸発 %.0f s · %.0f W" % [vessel, float(data.get("seconds", 0)), float(data.get("power_w", 0))]
+		"Evaporate":
+			return "%s / 水基準 %.1f mL を蒸発" % [vessel, float(data.get("water_kg", 0)) * 1000]
+		"Dry":
+			return vessel + " / 乾燥"
 		"Indicate":
 			return vessel + " / " + _indicator_name(str(data.get("indicator", "")))
 	return "記録された操作"
@@ -938,6 +1083,8 @@ func _observation_text(observation: Dictionary) -> String:
 		"Turbid": text = "濁りが見られる（%s）" % _color_name(str(details.get("color", "Unspecified")))
 		"SolidPresent": text = "固体が見られる（%s）" % _color_name(str(details.get("color", "Unspecified")))
 		"SolventLevelFell": text = "液面が下がった"
+		"FlameColor": text = "炎色：" + _color_name(str(details.get("color", "Unspecified")))
+		"FlameMasked": text = "強い黄色のため、他の弱い色の有無は判定できません"
 	return _vessel_name(str(observation.get("vessel", ""))) + " / " + text
 
 

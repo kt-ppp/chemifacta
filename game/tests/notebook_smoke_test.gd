@@ -3,6 +3,7 @@ extends SceneTree
 ## boundary and the research workspace. Run with tools/test-godot.sh.
 
 const Fixture := preload("res://tests/notebook_fixture.gd")
+const Graph := preload("res://scripts/notebook_graph.gd")
 const NOTE_PATH := "user://m52-notebook-integration.json"
 const WORKSPACE_PATH := "user://m52-workspace-integration.json"
 var checks := 0
@@ -102,6 +103,13 @@ func _test_records_and_assessments() -> void:
 
 
 func _test_graph() -> void:
+	for bounds: Array in [[0.0, 4.0, 1.0], [3.94, 16.06, 5.0], [1.58, 12.18, 5.0], [-0.31, 0.42, 0.2], [0.0011, 0.0026, 0.0005], [298.14, 298.16, 0.005]]:
+		var axis := Graph.nice_axis(bounds[0], bounds[1])
+		check(not axis.is_empty() and is_equal_approx(axis.step, bounds[2]), "Axis uses a readable 1/2/5 interval for " + str(bounds))
+		check(not axis.is_empty() and axis.minimum <= bounds[0] and axis.maximum >= bounds[1] and axis.intervals <= 6, "Nice axis encloses the full padded measurement range with bounded tick count")
+	check(Graph.tick_label(10.0, 5.0) == "10" and Graph.tick_label(0.0015, 0.0005) == "0.0015", "Tick precision keeps integers concise and small fractional ticks distinct")
+	check(Graph.tick_label(-1e-16, 0.2) == "0", "Zero tick has no negative rounding artifact")
+	check(Graph.nice_axis(1.0, 1.0).is_empty() and Graph.nice_axis(-1e308, 1e308).is_empty(), "Degenerate and overflowing axis ranges fail safely")
 	var response: Dictionary = notebook.graph_series(fixture.graph_record_ids, fixture.graph_query)
 	check(response.ok and response.series == fixture.series, "Graph extraction is deterministic")
 	var series: Dictionary = response.series
@@ -314,6 +322,7 @@ func _test_ui() -> void:
 	view.update_graph()
 	for frame in range(4):
 		await process_frame
+	await _test_claim_layout(view)
 	_check_layout(view)
 	var note_before: String = workspace.notebook.export_json().json
 	var lab_before: Dictionary = workspace.lab.get_player_state()
@@ -334,6 +343,46 @@ func _test_ui() -> void:
 	check(workspace.notebook.export_json().json == note_before and workspace.lab.get_player_state() == lab_before, "Canceling all forms preserves notebook, experiment and event ordering")
 	bench_view.queue_free()
 	await process_frame
+
+
+func _test_claim_layout(view) -> void:
+	var controls: ScrollContainer = view.find_child("ClaimControlsScroll", true, false)
+	check(controls != null and controls.size.y > 0, "Claims and evidence have a usable scroll viewport")
+	if controls == null:
+		return
+	var fields: VBoxContainer = controls.get_child(0)
+	check(view._claim_rows.get_parent() == fields and view._hypothesis.get_parent() == fields, "Claim list, add action and evidence fields share one vertical scroll flow")
+	check(_button_with_text(view, "課題") != null and _button_with_text(view, "タイトル") != null, "Notebook header exposes challenge and title navigation")
+	var before: String = view.notebook.export_json().json
+	for id in range(100, 108):
+		check(view.notebook.add_claim(id, "長い主張の全文を保持し、一覧の追加と仮説・証拠の入力が重ならずスクロールできることを確認する #%d" % id).ok, "Add long claim for notebook overflow regression")
+	view.refresh()
+	for frame in range(4):
+		await process_frame
+	var claim: Button = view.find_child("Claim_100", true, false)
+	check(claim != null and claim.text.contains("\n") and claim.tooltip_text == view.claim_by_id(100).statement, "Long claim has a separate statement line and an unabridged tooltip")
+	var previous_bottom := -INF
+	for child: Control in fields.get_children():
+		var rect := child.get_global_rect()
+		check(rect.position.y >= previous_bottom, "Right panel vertical content does not overlap: " + str(child.name))
+		previous_bottom = rect.end.y
+	var add_claim: Button = _button_with_text(view, "＋ 主張を追加")
+	check(add_claim != null and add_claim.get_global_rect().position.y >= view._claim_rows.get_global_rect().end.y, "Add-claim button follows the complete list even when claims overflow")
+	controls.ensure_control_visible(view._hypothesis)
+	for frame in range(2):
+		await process_frame
+	var viewport: Rect2 = controls.get_global_rect()
+	check(controls.scroll_vertical > 0 and view._hypothesis.get_global_rect().position.y >= viewport.position.y and view._hypothesis.get_global_rect().end.y <= viewport.end.y, "Hypothesis input remains reachable below an overflowing claim list at 1280x720")
+	var link_button: Button = _button_with_text(view, "証拠を紐付ける")
+	controls.ensure_control_visible(link_button)
+	for frame in range(2):
+		await process_frame
+	check(link_button.get_global_rect().position.y >= viewport.position.y and link_button.get_global_rect().end.y <= viewport.end.y, "Evidence action remains reachable by scrolling")
+	check(view.notebook.restore_json(before).ok, "Restore notebook after layout stress test")
+	view.refresh()
+	controls.scroll_vertical = 0
+	for frame in range(4):
+		await process_frame
 
 
 func _test_dialog(owner: Node, open_form: Callable, description: String) -> void:

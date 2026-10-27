@@ -24,3 +24,5 @@ run_checked "$log_dir/lab.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary"
 grep -q 'M5 PASS' "$log_dir/lab.log"
 run_checked "$log_dir/notebook.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/notebook_smoke_test.gd
 grep -Fq 'M5.2 PASS' "$log_dir/notebook.log"
+run_checked "$log_dir/challenge.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/challenge_smoke_test.gd
+grep -Fq 'M6-UI PASS' "$log_dir/challenge.log"

@@ -69,14 +69,25 @@ func _draw() -> void:
 	if not is_finite(x_max - x_min) or not is_finite(y_max - y_min) or x_max <= x_min or y_max <= y_min:
 		draw_string(get_theme_default_font(), Vector2(16, 52), "条件の範囲を絞って表示してください。", HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, 14, Color("F0B44A"))
 		return
-	for tick in range(5):
-		var fraction := float(tick) / 4
-		var x := plot.position.x + fraction * plot.size.x
-		var y := plot.end.y - fraction * plot.size.y
+	var x_axis := nice_axis(x_min, x_max)
+	var y_axis := nice_axis(y_min, y_max)
+	if x_axis.is_empty() or y_axis.is_empty():
+		draw_string(get_theme_default_font(), Vector2(16, 52), "条件の範囲を絞って表示してください。", HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, 14, Color("F0B44A"))
+		return
+	x_min = x_axis.minimum
+	x_max = x_axis.maximum
+	y_min = y_axis.minimum
+	y_max = y_axis.maximum
+	for tick in range(x_axis.intervals + 1):
+		var value: float = x_min + tick * x_axis.step
+		var x := plot.position.x + inverse_lerp(x_min, x_max, value) * plot.size.x
 		draw_line(Vector2(x, plot.position.y), Vector2(x, plot.end.y), border, 1)
+		draw_string(_font, Vector2(x - 30, plot.end.y + 20), tick_label(value, x_axis.step), HORIZONTAL_ALIGNMENT_CENTER, 60, 12, muted)
+	for tick in range(y_axis.intervals + 1):
+		var value: float = y_min + tick * y_axis.step
+		var y := plot.end.y - inverse_lerp(y_min, y_max, value) * plot.size.y
 		draw_line(Vector2(plot.position.x, y), Vector2(plot.end.x, y), border, 1)
-		draw_string(_font, Vector2(x - 30, plot.end.y + 20), "%.2f" % lerpf(x_min, x_max, fraction), HORIZONTAL_ALIGNMENT_CENTER, 60, 12, muted)
-		draw_string(_font, Vector2(0, y + 4), "%.2f" % lerpf(y_min, y_max, fraction), HORIZONTAL_ALIGNMENT_RIGHT, 60, 12, muted)
+		draw_string(_font, Vector2(0, y + 4), tick_label(value, y_axis.step), HORIZONTAL_ALIGNMENT_RIGHT, 60, 12, muted)
 	draw_rect(plot, border, false, 1)
 	var y_label := "pH" if y_unit == "Ph" else y_title + " / " + str(UNITS.get(y_unit, y_unit))
 	draw_string(get_theme_default_font(), Vector2(plot.position.x, 18), y_label, HORIZONTAL_ALIGNMENT_LEFT, plot.size.x, 14, Color("E4EAF1"))
@@ -111,3 +122,34 @@ func _get_tooltip(at_position: Vector2) -> String:
 
 static func display_value(value: float, unit: String) -> float:
 	return value * 1000000.0 if unit == "CubicMetre" else value
+
+
+static func nice_axis(minimum: float, maximum: float) -> Dictionary:
+	# Expand the padded range outwards; never crop measurements or error bars.
+	var raw_step := (maximum - minimum) / 4.0
+	if not is_finite(raw_step) or raw_step <= 0.0:
+		return {}
+	var magnitude := pow(10.0, floorf(log(raw_step) / log(10.0)))
+	if magnitude <= 0.0 or not is_finite(magnitude):
+		return {}
+	var fraction := raw_step / magnitude
+	var multiple := 10.0
+	for candidate: float in [1.0, 2.0, 5.0]:
+		if fraction <= candidate or is_equal_approx(fraction, candidate):
+			multiple = candidate
+			break
+	var step := multiple * magnitude
+	var lower := floorf(minimum / step) * step
+	var upper := ceilf(maximum / step) * step
+	var span := upper - lower
+	if not is_finite(lower) or not is_finite(upper) or not is_finite(span) or span <= 0.0:
+		return {}
+	return {"minimum": lower, "maximum": upper, "step": step, "intervals": int(round(span / step))}
+
+
+static func tick_label(value: float, step: float) -> String:
+	# Decimal precision follows the interval so fractional ticks remain distinct.
+	if absf(value) < step * 0.001:
+		return "0"
+	var decimals := clampi(-int(floor(log(step) / log(10.0))), 0, 14)
+	return String.num(value, decimals)

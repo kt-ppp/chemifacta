@@ -74,6 +74,8 @@ func _build_ui() -> void:
 	var current := button(header, "研究ノート", func(): pass)
 	current.disabled = true
 	button(header, "化学式ラボ", func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
+	button(header, "課題", func(): get_tree().change_scene_to_file("res://scenes/challenge.tscn"))
+	button(header, "タイトル", func(): get_tree().change_scene_to_file("res://scenes/title.tscn"))
 	button(header, "全体を保存", func(): _result(NotebookWorkspace.save_workspace(), "✓ 実験とノートを保存しました"))
 	button(header, "読み込み", _load_workspace)
 	status_label = label("実験 → 記録 → 比較 → 仮説 → 事前予測 → 検証", "MutedLabel")
@@ -121,14 +123,11 @@ func _build_ui() -> void:
 	_sample_rows = column(samples_scroll)
 	button(center, "未知試料・同定候補を編集", _sample_dialog)
 	var right := panel(body, "主張と証拠", 336)
-	var claims_scroll := scrollbox(right)
-	claims_scroll.custom_minimum_size.y = 72
-	claims_scroll.size_flags_vertical = Control.SIZE_FILL
-	_claim_rows = column(claims_scroll)
-	button(right, "＋ 主張を追加", _claim_dialog)
 	var controls := scrollbox(right)
 	controls.name = "ClaimControlsScroll"
 	var fields := column(controls)
+	_claim_rows = column(fields)
+	button(fields, "＋ 主張を追加", _claim_dialog)
 	fields.add_child(label("仮説", "SectionTitle"))
 	_hypothesis = edit(fields, "説明・検証したい仮説")
 	button(fields, "仮説を更新", func():
@@ -306,7 +305,7 @@ func _render_axes() -> void:
 	for key: String in conditions:
 		add_option(_x_axis, condition_label(key) + " / " + str(UNITS.get(conditions[key].quantity.unit, "")), key)
 	for key: String in measurements:
-		add_option(_y_axis, key.replace("beaker-", "容器 ").replace("ph-meter", "pH計").replace("balance", "天秤").replace("thermometer", "温度計"), measurements[key])
+		add_option(_y_axis, vessel_name(str(measurements[key].vessel)) + " / " + instrument_name(str(measurements[key].instrument)), measurements[key])
 	choose(_x_axis, old_x)
 	choose(_y_axis, old_y)
 
@@ -340,7 +339,7 @@ func _render_claims() -> void:
 	for claim: Dictionary in state.claims:
 		var response: Dictionary = notebook.assess_claim(int(claim.id))
 		var stage := str(response.get("assessment", {}).get("stage", "Unobserved"))
-		var entry := button(_claim_rows, str(STAGES.get(stage, stage)) + "  " + str(claim.statement), select_claim.bind(int(claim.id)))
+		var entry := button(_claim_rows, str(STAGES.get(stage, stage)) + "\n" + str(claim.statement), select_claim.bind(int(claim.id)))
 		entry.name = "Claim_%d" % int(claim.id)
 		entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		entry.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -561,12 +560,16 @@ static func operation_text(operation: Variant) -> String:
 		"Transfer": return "%s → %s / 分取 %.4f" % [data.get("from", "容器"), data.get("to", "容器"), float(data.get("fraction", 0))]
 		"SetBath": return "恒温槽 / %s K" % str(data.get("temperature_k", "解除"))
 		"Calibrate": return "%s / 校正" % data.get("instrument", "計器")
-		"Measure": return "%s / 測定 %s" % [data.get("vessel", "容器"), data.get("instrument", "計器")]
+		"Measure": return "%s / 測定 %s" % [vessel_name(str(data.get("vessel", ""))), instrument_name(str(data.get("instrument", "")))]
 		"Observe": return "%s / 観察" % data.get("vessel", "容器")
 		"Mix": return "%s / 混合" % data.get("vessel", "容器")
 		"Advance": return "%.0f s 経過" % float(data.get("seconds", 0))
 		"SetHeater": return "加熱 %.2f W" % float(data.get("power_w", 0))
 		"WeighAdd": return "秤量分取 %.4f kg" % float(data.get("mass_kg", 0))
+		"FlameTest": return vessel_name(str(data.get("vessel", ""))) + " / 炎色反応"
+		"FilterWet": return "湿式ろ過（付着母液あり）"
+		"WashCrystals": return "結晶の洗浄 / 水基準 %.1f mL" % (float(data.get("wash_water_kg", 0)) * 1000)
+		"EvaporateFor": return "蒸発 %.0f s / %.0f W" % [float(data.get("seconds", 0)), float(data.get("power_w", 0))]
 		"Filter": return "ろ過"
 		"Indicate": return "指示薬で観測"
 		"Evaporate": return "蒸発 %.4f kg" % float(data.get("water_kg", 0))
@@ -581,11 +584,19 @@ static func observation_text(kind: Variant) -> String:
 		name = str(kind.keys()[0])
 		if kind[name] is Dictionary and kind[name].has("color"):
 			color = "（" + color_name(str(kind[name].color)) + "）"
-	return str({"PrecipitateAppeared": "沈殿が現れた", "SolidPresent": "固体を観測", "Turbid": "濁りを観測", "SolidDisappeared": "固体が消えた", "NoVisibleChange": "目立った変化なし", "SolventLevelFell": "液面が下がった"}.get(name, "観察（表示未対応）")) + color
+	return str({"PrecipitateAppeared": "沈殿が現れた", "SolidPresent": "固体を観測", "Turbid": "濁りを観測", "SolidDisappeared": "固体が消えた", "NoVisibleChange": "目立った変化なし", "SolventLevelFell": "液面が下がった", "FlameColor": "炎色を観測", "FlameMasked": "強い黄色のため他の弱い色の有無は判定できません"}.get(name, "観察（表示未対応）")) + color
 
 
 static func color_name(color: String) -> String:
-	return str({"White": "白色", "Colorless": "無色", "Red": "赤色", "Orange": "橙色", "YellowOrange": "黄橙色", "Yellow": "黄色", "Green": "緑色", "Blue": "青色", "RedViolet": "赤紫色"}.get(color, "色は未判定"))
+	return str({"White": "白色", "Colorless": "無色", "Red": "赤色", "Orange": "橙色", "YellowOrange": "黄橙色", "Yellow": "黄色", "Green": "緑色", "Blue": "青色", "RedViolet": "赤紫色", "Violet": "紫色", "OrangeRed": "橙赤色"}.get(color, "色は未判定"))
+
+
+static func vessel_name(id: String) -> String:
+	return str({"paper": "ろ紙 / 捕集物", "gypsum-paper": "予備ろ紙 / 捕集物", "unknown-a": "未知試料 A", "unknown-b": "未知試料 B", "beaker": "ビーカー", "filtrate": "ろ液容器", "waste": "排液容器", "test-a": "試験容器 A", "test-b": "試験容器 B", "test-c": "試験容器 C"}.get(id, id.replace("beaker-", "容器 ")))
+
+
+static func instrument_name(id: String) -> String:
+	return str({"client-inspection-mass": "依頼主の天秤", "balance": "天秤", "ph-meter": "pH計", "thermometer": "温度計", "cylinder": "メスシリンダー"}.get(id, id))
 
 
 static func notice_text(notices: Array) -> String:

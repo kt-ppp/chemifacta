@@ -17,5 +17,7 @@ cd "$PROJECT_ROOT"
 "$CARGO_BIN" build --locked --target-dir "$PROJECT_ROOT/target" -p chemifacta-godot "${build_flags[@]}"
 destination="$PROJECT_ROOT/game/bin/linux/$architecture/$profile"
 mkdir -p "$destination"
-cp "$PROJECT_ROOT/target/$profile/libchemifacta_godot.so" "$destination/"
+# Replace the inode atomically: existing Godot processes may still map the old library.
+cp "$PROJECT_ROOT/target/$profile/libchemifacta_godot.so" "$destination/libchemifacta_godot.so.tmp"
+mv "$destination/libchemifacta_godot.so.tmp" "$destination/libchemifacta_godot.so"
 printf 'Extension: %s/libchemifacta_godot.so\n' "$destination"

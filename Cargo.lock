@@ -28,6 +28,7 @@ dependencies = [
 name = "chemifacta-godot"
 version = "0.1.0"
 dependencies = [
+ "chemifacta-challenge",
  "chemifacta-core",
  "chemifacta-lab",
  "chemifacta-research",

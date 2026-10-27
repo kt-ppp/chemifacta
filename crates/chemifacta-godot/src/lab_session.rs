@@ -3,11 +3,12 @@ use std::collections::BTreeMap;
 
 use chemifacta_lab::Color;
 use chemifacta_lab::*;
+use chemifacta_research::{PlayerOperation, Procedure, ResearchError};
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::scenario::{SCENARIO_ID, Scenario, free_bench};
+use crate::scenario::{self, SCENARIO_ID, Scenario};
 
 const MAX_RECORD_BYTES: usize = 8 * 1024 * 1024;
 const MAX_STEPS: usize = 5000;
@@ -25,28 +26,30 @@ struct ReplayFile {
     verification: String,
 }
 
-struct Session {
+pub(crate) struct Session {
     lab: Lab,
     seed: u64,
     scenario: Scenario,
     transfer_volumes_ml: Vec<Option<f64>>,
+    setup_steps: usize,
 }
 
 impl Session {
-    fn new(seed: u64) -> Result<Self, LabError> {
-        let scenario = free_bench();
-        let lab = Lab::new(scenario.bench(), seed)?;
+    pub(crate) fn new(id: &str, seed: u64) -> Result<Self, LabError> {
+        let scenario = scenario::load(id)?;
+        let lab = scenario.laboratory(seed)?;
+        let setup_steps = lab.record().steps.len();
         Ok(Self {
             lab,
             seed,
             scenario,
             transfer_volumes_ml: Vec::new(),
+            setup_steps,
         })
     }
 
     fn replay(file: ReplayFile) -> Result<Self, LabError> {
         if file.format != "chemifacta-m5-replay-v1"
-            || file.scenario != SCENARIO_ID
             || file.operations.len() > MAX_STEPS
             || file.operations.len() != file.reports.len()
         {
@@ -56,7 +59,7 @@ impl Session {
             .seed
             .parse()
             .map_err(|_| LabError::Replay("seed".into()))?;
-        let mut session = Self::new(seed)?;
+        let mut session = Self::new(&file.scenario, seed)?;
         if &file.manifest != session.lab.manifest()
             || file.scenario_fingerprint != fingerprint(&session.scenario.bench())?
         {
@@ -75,7 +78,13 @@ impl Session {
         Ok(session)
     }
 
-    fn execute(&mut self, operation: Operation) -> Result<StepResult, LabError> {
+    pub(crate) fn execute(&mut self, operation: Operation) -> Result<StepResult, LabError> {
+        if matches!(
+            PlayerOperation::from(&operation),
+            PlayerOperation::ModelConfiguration
+        ) {
+            return Err(LabError::Invalid("backend configuration".into()));
+        }
         // Display-only solvent-level convention, identical to the vessel DTO.
         // Capture before transfer so the notebook retains mL after stock depletion
         // and rebuild it through the same path on replay. Never disclose solutes.
@@ -98,22 +107,24 @@ impl Session {
         Ok(result)
     }
 
-    fn export(&self) -> Result<String, LabError> {
+    pub(crate) fn export(&self) -> Result<String, LabError> {
         let record = self.lab.record();
         let file = ReplayFile {
             format: "chemifacta-m5-replay-v1".into(),
-            scenario: SCENARIO_ID.into(),
+            scenario: self.scenario.id.into(),
             seed: self.seed.to_string(),
             manifest: record.manifest.clone(),
             scenario_fingerprint: fingerprint(&self.scenario.bench())?,
             operations: record
                 .steps
                 .iter()
+                .skip(self.setup_steps)
                 .map(|step| step.operation.clone())
                 .collect(),
             reports: record
                 .steps
                 .iter()
+                .skip(self.setup_steps)
                 .map(|step| step.result.player_view())
                 .collect(),
             verification: fingerprint(&record)?,
@@ -124,17 +135,22 @@ impl Session {
     fn player_state(&self) -> Result<Value, LabError> {
         // Observe is evaluated by LAB in a disposable state copy. It does not
         // advance the live clock, consume its RNG, or add hidden UI operations.
-        let mut observer = Lab::new(self.lab.state().clone(), 0)?;
+        let mut observer = if self.scenario.id == scenario::SALT_LAKE_ID {
+            Lab::new_brine(self.lab.state().clone(), 0)?
+        } else {
+            Lab::new(self.lab.state().clone(), 0)?
+        };
         let mut colors: BTreeMap<String, Color> = BTreeMap::new();
         let record = self.lab.record();
         let mut log = Vec::new();
-        for (index, step) in record.steps.iter().enumerate() {
+        for (index, step) in record.steps.iter().skip(self.setup_steps).enumerate() {
             if !matches!(
                 step.operation,
                 Operation::Measure { .. }
                     | Operation::Observe { .. }
                     | Operation::Indicate { .. }
                     | Operation::Calibrate { .. }
+                    | Operation::FlameTest { .. }
             ) {
                 // A color probe is an instantaneous observation, not persistent dye.
                 colors.clear();
@@ -143,7 +159,7 @@ impl Session {
                 colors.insert(indicator.vessel.clone(), indicator.color);
             }
             log.push(
-                json!({"operation": step.operation, "report": step.result.player_view(),
+                json!({"operation": PlayerOperation::from(&step.operation), "report": step.result.player_view(),
                 "transfer_volume_ml": self.transfer_volumes_ml[index]}),
             );
         }
@@ -197,14 +213,103 @@ impl Session {
             .iter()
             .map(|(id, label, _)| json!({"id": id, "label": label}))
             .collect();
+        let heaters: Vec<_> = self
+            .scenario
+            .heaters
+            .iter()
+            .map(|(id, heater)| json!({"id": id, "maximum_power_w": heater.maximum_power_w}))
+            .collect();
         Ok(
-            json!({"ok": true, "scenario": SCENARIO_ID, "elapsed_s": self.lab.state().elapsed_s,
+            json!({"ok": true, "scenario": self.scenario.id, "elapsed_s": self.lab.state().elapsed_s,
             "vessels": vessels, "instruments": instruments,
+            "heaters": heaters,
             "indicators": [
                 {"id": "Phenolphthalein", "label": "フェノールフタレイン"},
                 {"id": "MethylOrange", "label": "メチルオレンジ"},
                 {"id": "BromothymolBlue", "label": "BTB"}], "log": log}),
         )
+    }
+
+    pub(crate) fn from_json(input: &str) -> Result<Self, LabError> {
+        if input.len() > MAX_RECORD_BYTES {
+            return Err(LabError::Replay("record limit".into()));
+        }
+        let file = serde_json::from_str(input).map_err(|_| LabError::Replay("record".into()))?;
+        Self::replay(file)
+    }
+
+    pub(crate) fn vessel(&self, id: &str) -> Option<&Vessel> {
+        self.lab.state().vessels.get(id)
+    }
+
+    fn player_record(&self) -> ExperimentRecord {
+        let mut record = self.lab.record();
+        record.steps.drain(..self.setup_steps);
+        record
+    }
+}
+
+/// Replay-only apparatus context, stored separately from public notebook records.
+/// Contains player inputs and model coefficients, never inventories or solver data.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TemplateContext {
+    scenario: String,
+    operations: Vec<Operation>,
+}
+
+impl TemplateContext {
+    pub(crate) fn derive(&self, procedure: &Procedure) -> Result<Self, ResearchError> {
+        Ok(Self {
+            scenario: self.scenario.clone(),
+            operations: self.operations_for(procedure)?,
+        })
+    }
+
+    pub(crate) fn validate(&self, procedure: &Procedure) -> Result<(), ResearchError> {
+        if scenario::load(&self.scenario).is_err()
+            || self.operations.len() > MAX_STEPS
+            || self
+                .operations
+                .iter()
+                .map(PlayerOperation::from)
+                .collect::<Vec<_>>()
+                != procedure.operations()
+        {
+            return Err(ResearchError::Invalid("template apparatus context".into()));
+        }
+        self.operations_for(procedure).map(|_| ())
+    }
+
+    pub(crate) fn operations_for(
+        &self,
+        procedure: &Procedure,
+    ) -> Result<Vec<Operation>, ResearchError> {
+        if self.operations.len() != procedure.operations().len() {
+            return Err(ResearchError::Invalid("template apparatus steps".into()));
+        }
+        procedure
+            .operations()
+            .iter()
+            .zip(&self.operations)
+            .map(|(public, source)| match (public, source) {
+                (
+                    PlayerOperation::FilterWet { .. },
+                    Operation::FilterWet {
+                        retained_liquid_fraction,
+                        ..
+                    },
+                ) => public.to_lab_with_separation_model(*retained_liquid_fraction, 0.0),
+                (
+                    PlayerOperation::WashCrystals { .. },
+                    Operation::WashCrystals {
+                        displacement_fraction,
+                        ..
+                    },
+                ) => public.to_lab_with_separation_model(0.0, *displacement_fraction),
+                _ => public.to_lab(),
+            })
+            .collect()
     }
 }
 
@@ -229,13 +334,17 @@ impl IRefCounted for LabSession {
 impl LabSession {
     #[func]
     fn load_scenario(&mut self, id: GString, seed: i64) -> VarDictionary {
-        if id != SCENARIO_ID || seed < 0 {
+        if !matches!(
+            id.to_string().as_str(),
+            SCENARIO_ID | scenario::SALT_LAKE_ID
+        ) || seed < 0
+        {
             return failure(
                 "scenario",
                 "シナリオ ID または乱数シードを確認してください。",
             );
         }
-        match Session::new(seed as u64) {
+        match Session::new(&id.to_string(), seed as u64) {
             Ok(session) => {
                 self.session = Some(session);
                 self.state_response()
@@ -260,7 +369,7 @@ impl LabSession {
         let Some(session) = &mut self.session else {
             return no_session();
         };
-        if session.lab.record().steps.len() >= MAX_STEPS {
+        if session.transfer_volumes_ml.len() >= MAX_STEPS {
             return failure(
                 "limit",
                 "操作記録が上限に達しました。実験を保存して新しい実験を開始してください。",
@@ -324,7 +433,23 @@ impl LabSession {
 impl LabSession {
     /// Backend-only handoff to NotebookRecord::from_lab; never a Godot method.
     pub(crate) fn live_record(&self) -> Option<ExperimentRecord> {
-        self.session.as_ref().map(|session| session.lab.record())
+        self.session.as_ref().map(Session::player_record)
+    }
+
+    pub(crate) fn live_session(&self) -> Option<&Session> {
+        self.session.as_ref()
+    }
+
+    pub(crate) fn template_context(&self) -> Option<TemplateContext> {
+        self.session.as_ref().map(|session| TemplateContext {
+            scenario: session.scenario.id.into(),
+            operations: session
+                .player_record()
+                .steps
+                .into_iter()
+                .map(|step| step.operation)
+                .collect(),
+        })
     }
 
     /// Reuse replay's scenario/execute path in isolation, committing only after
@@ -332,13 +457,18 @@ impl LabSession {
     pub(crate) fn replay_template_operations(
         &mut self,
         operations: Vec<Operation>,
+        context: Option<&TemplateContext>,
     ) -> VarDictionary {
         if operations.len() > MAX_STEPS {
             return failure("limit", "手順の操作数が上限を超えています。");
         }
         let seed = self.session.as_ref().map_or(0, |session| session.seed);
+        let scenario = context.map_or_else(
+            || self.session.as_ref().map_or(SCENARIO_ID, |s| s.scenario.id),
+            |context| context.scenario.as_str(),
+        );
         let result = (|| {
-            let mut session = Session::new(seed)?;
+            let mut session = Session::new(scenario, seed)?;
             for operation in operations {
                 session.execute(operation)?;
             }
@@ -372,7 +502,7 @@ fn no_session() -> VarDictionary {
     failure("session", "実験シナリオを先に読み込んでください。")
 }
 
-fn failure(kind: &str, message: &str) -> VarDictionary {
+pub(crate) fn failure(kind: &str, message: &str) -> VarDictionary {
     dictionary(json!({"ok": false, "error": {"kind": kind, "message": message}}))
 }
 
@@ -392,7 +522,7 @@ fn lab_failure(error: &LabError) -> VarDictionary {
         }
         LabError::Invalid(_) => (
             "input",
-            "操作条件を確認してください。量は在庫以内、出力は 0〜100 W です。懸濁液は先に撹拌し、移送先は別の容器を選んでください。",
+            "操作条件を確認してください。量は在庫以内、出力は器具の上限以内です。懸濁液は先に撹拌し、移送先は別の容器を選んでください。",
         ),
         LabError::Replay(_) => (
             "replay",
@@ -438,7 +568,7 @@ fn solvent_volume_ml(vessel: &Vessel) -> f64 {
         .max(0.0)
 }
 
-fn fingerprint<T: Serialize>(value: &T) -> Result<String, LabError> {
+pub(crate) fn fingerprint<T: Serialize>(value: &T) -> Result<String, LabError> {
     let bytes = serde_json::to_vec(value).map_err(|_| LabError::Replay("serialization".into()))?;
     let hash = bytes
         .into_iter()
@@ -448,7 +578,7 @@ fn fingerprint<T: Serialize>(value: &T) -> Result<String, LabError> {
     Ok(format!("{hash:016x}"))
 }
 
-fn dictionary(value: Value) -> VarDictionary {
+pub(crate) fn dictionary(value: Value) -> VarDictionary {
     let mut result = VarDictionary::new();
     if let Value::Object(object) = value {
         for (key, value) in object {
@@ -479,5 +609,228 @@ fn variant(value: Value) -> Variant {
             array.to_variant()
         }
         Value::Object(_) => dictionary(value).to_variant(),
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use chemifacta_research::{
+        GameDateTime, NotebookRecord, Quantity, QuantityUnit, RecordId, RecordMetadata,
+    };
+
+    pub(crate) fn metadata(id: u64) -> RecordMetadata {
+        RecordMetadata {
+            id: RecordId(id),
+            date: GameDateTime {
+                day: 1,
+                second_of_day: 0,
+            },
+            purpose: "検証".into(),
+            method: "分別".into(),
+            aliquot: "paper".into(),
+            conditions: BTreeMap::new(),
+            notes: String::new(),
+        }
+    }
+
+    pub(crate) fn salt_lake_product() -> Session {
+        let mut session = Session::new(scenario::SALT_LAKE_ID, 2).unwrap();
+        session
+            .execute(Operation::FlameTest {
+                vessel: "unknown-a".into(),
+            })
+            .unwrap();
+        session
+            .execute(Operation::Mix {
+                vessel: "unknown-a".into(),
+            })
+            .unwrap();
+        evaporate_to(&mut session, "unknown-a", 0.095);
+        session
+            .execute(Operation::Filter {
+                from: "unknown-a".into(),
+                filtrate: "filtrate".into(),
+                paper: "gypsum-paper".into(),
+            })
+            .unwrap();
+        evaporate_to(&mut session, "filtrate", 0.075);
+        session
+            .execute(Operation::FilterWet {
+                from: "filtrate".into(),
+                filtrate: "beaker".into(),
+                paper: "paper".into(),
+                retained_liquid_fraction: 0.05,
+            })
+            .unwrap();
+        session
+            .execute(Operation::WashCrystals {
+                paper: "paper".into(),
+                wash: "saturated-brine".into(),
+                waste: "waste".into(),
+                wash_water_kg: 0.004,
+                displacement_fraction: 0.98,
+            })
+            .unwrap();
+        session
+            .execute(Operation::Dry {
+                vessel: "paper".into(),
+            })
+            .unwrap();
+        session
+            .execute(Operation::EvaporateFor {
+                vessel: "waste".into(),
+                seconds: 0.1,
+                power_w: 100.0,
+            })
+            .unwrap();
+        session
+    }
+
+    fn evaporate_to(session: &mut Session, vessel: &str, water_kg: f64) {
+        let current = solvent_volume_ml(session.vessel(vessel).unwrap()) / 1000.0;
+        session
+            .execute(Operation::Evaporate {
+                vessel: vessel.into(),
+                water_kg: current - water_kg,
+            })
+            .unwrap();
+    }
+
+    #[test]
+    fn initial_salt_lake_state_is_public_and_setup_free() {
+        let session = Session::new(scenario::SALT_LAKE_ID, 2).unwrap();
+        let state = session.player_state().unwrap();
+        assert!(state["log"].as_array().unwrap().is_empty());
+        assert_eq!(state["scenario"], scenario::SALT_LAKE_ID);
+        assert_eq!(state["vessels"].as_array().unwrap().len(), 15);
+        assert_eq!(state["heaters"][0]["maximum_power_w"], 1000.0);
+        for forbidden in [
+            "inventory",
+            "equilibrium_ph",
+            "enabled_solids",
+            "Na+",
+            "Mg^2+",
+        ] {
+            assert!(!state.to_string().contains(forbidden), "leaked {forbidden}");
+            assert!(
+                !session.export().unwrap().contains(forbidden),
+                "archive leaked {forbidden}"
+            );
+        }
+    }
+
+    #[test]
+    fn salt_lake_new_operations_and_measurement_rng_replay_exactly() {
+        let mut session = salt_lake_product();
+        let state = session.player_state().unwrap();
+        for forbidden in [
+            "retained_liquid_fraction",
+            "displacement_fraction",
+            "enabled_solids",
+            "inventory",
+        ] {
+            assert!(!state.to_string().contains(forbidden), "leaked {forbidden}");
+        }
+        let saved = session.export().unwrap();
+        let mut restored = Session::from_json(&saved).unwrap();
+        assert_eq!(restored.player_state().unwrap(), state);
+        assert_eq!(restored.export().unwrap(), saved);
+        let measure = Operation::Measure {
+            vessel: "paper".into(),
+            instrument: "balance".into(),
+            tare_kg: 0.0,
+        };
+        assert_eq!(
+            restored.execute(measure.clone()).unwrap().player_view(),
+            session.execute(measure).unwrap().player_view()
+        );
+    }
+
+    #[test]
+    fn template_context_keeps_each_separation_model_and_derived_condition() {
+        let session = salt_lake_product();
+        let source = session.player_record();
+        let record = NotebookRecord::from_lab(&source, metadata(1)).unwrap();
+        let context = TemplateContext {
+            scenario: session.scenario.id.into(),
+            operations: source
+                .steps
+                .iter()
+                .map(|step| step.operation.clone())
+                .collect(),
+        };
+        context.validate(&record.procedure).unwrap();
+        assert!(
+            !record
+                .steps
+                .iter()
+                .any(|step| matches!(step.operation, PlayerOperation::ModelConfiguration))
+        );
+        let (derived, _) = record
+            .procedure
+            .with_condition(
+                "step.6.wash_water_kg",
+                Quantity::exact(0.005, QuantityUnit::Kilogram),
+            )
+            .unwrap();
+        let derived_context = context.derive(&derived).unwrap();
+        derived_context.validate(&derived).unwrap();
+        let operations = derived_context.operations_for(&derived).unwrap();
+        assert!(matches!(
+            operations[5],
+            Operation::FilterWet {
+                retained_liquid_fraction: 0.05,
+                ..
+            }
+        ));
+        assert!(matches!(
+            operations[6],
+            Operation::WashCrystals {
+                displacement_fraction: 0.98,
+                wash_water_kg: 0.005,
+                ..
+            }
+        ));
+        let mut replay = Session::new(&derived_context.scenario, session.seed).unwrap();
+        for operation in operations {
+            replay.execute(operation).unwrap();
+        }
+        let serialized = serde_json::to_string(&derived_context).unwrap();
+        serde_json::from_str::<TemplateContext>(&serialized)
+            .unwrap()
+            .validate(&derived)
+            .unwrap();
+        assert_eq!(replay.scenario.id, scenario::SALT_LAKE_ID);
+    }
+
+    #[test]
+    fn free_bench_replay_stays_compatible_and_backend_configuration_is_rejected() {
+        let mut session = Session::new(SCENARIO_ID, 10).unwrap();
+        session
+            .execute(Operation::Transfer {
+                from: "water".into(),
+                to: "beaker-1".into(),
+                fraction: 0.02,
+                selection: Selection::Liquid,
+            })
+            .unwrap();
+        let before = session.export().unwrap();
+        assert!(
+            session
+                .execute(Operation::ConfigureEquilibrium {
+                    vessel: "beaker-1".into(),
+                    settings: Default::default()
+                })
+                .is_err()
+        );
+        assert_eq!(session.export().unwrap(), before);
+        assert_eq!(
+            Session::from_json(&before).unwrap().player_state().unwrap(),
+            session.player_state().unwrap()
+        );
+        let mut tampered: Value = serde_json::from_str(&before).unwrap();
+        tampered["scenario"] = json!(scenario::SALT_LAKE_ID);
+        assert!(Session::from_json(&tampered.to_string()).is_err());
     }
 }
