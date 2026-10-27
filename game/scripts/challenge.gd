@@ -33,6 +33,7 @@ func _ready() -> void:
 	View.button(header, "課題", func(): pass).disabled = true
 	View.button(header, "実験台", func(): get_tree().change_scene_to_file("res://scenes/lab_bench.tscn"))
 	View.button(header, "研究ノート", func(): get_tree().change_scene_to_file("res://scenes/research_notebook.tscn"))
+	View.button(header, "施設", func(): get_tree().change_scene_to_file("res://scenes/facility.tscn"))
 	View.button(header, "化学式ラボ", func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
 	View.button(header, "全体を保存", save_game)
 	View.button(header, "タイトル", func(): get_tree().change_scene_to_file("res://scenes/title.tscn"))

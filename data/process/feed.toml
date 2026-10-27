@@ -1,0 +1,16 @@
+# Same reduced reference composition as M3c samples.rs; facts only.
+source = "Feistel (2008) Tables15-16 / Millero et al. (2008), https://www.teos-10.org/pubs/Feistel_2008.pdf; see docs/lab/M3c.md"
+classification = "reduced_reference_composition"
+salt_mass_fraction = 0.03516504
+reference_salt_molar_kg = 0.0314038218
+# mole-fraction numerators in 1e-7; omitted species balanced by chloride.
+solutes = [
+ { formula = "Na+", numerator = 4188071 },
+ { formula = "Mg^2+", numerator = 471678 },
+ { formula = "Ca^2+", numerator = 91823 },
+ { formula = "K+", numerator = 91159 },
+ { formula = "SO4^2-", numerator = 252152 },
+ { formula = "HCO3-", numerator = 15340 },
+ { formula = "CO3^2-", numerator = 2134 },
+ { formula = "CO2", numerator = 86 },
+]

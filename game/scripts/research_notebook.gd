@@ -73,6 +73,7 @@ func _build_ui() -> void:
 	button(header, "実験台", func(): get_tree().change_scene_to_file("res://scenes/lab_bench.tscn"))
 	var current := button(header, "研究ノート", func(): pass)
 	current.disabled = true
+	button(header, "施設", func(): get_tree().change_scene_to_file("res://scenes/facility.tscn"))
 	button(header, "化学式ラボ", func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
 	button(header, "課題", func(): get_tree().change_scene_to_file("res://scenes/challenge.tscn"))
 	button(header, "タイトル", func(): get_tree().change_scene_to_file("res://scenes/title.tscn"))

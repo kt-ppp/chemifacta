@@ -48,6 +48,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "chemifacta-process"
+version = "0.1.0"
+dependencies = [
+ "chemifacta-core",
+ "serde",
+ "thiserror",
+ "toml",
+]
+
+[[package]]
 name = "chemifacta-research"
 version = "0.1.0"
 dependencies = [

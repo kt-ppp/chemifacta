@@ -210,6 +210,8 @@ func _build_header(parent: Control) -> void:
 	current.disabled = true
 	var notebook_nav := _button(row, "研究ノート", func(): get_tree().change_scene_to_file("res://scenes/research_notebook.tscn"))
 	_actions.erase(notebook_nav)
+	var facility_nav := _button(row, "施設", func(): get_tree().change_scene_to_file("res://scenes/facility.tscn"))
+	_actions.erase(facility_nav)
 	var navigation := _button(row, "化学式ラボ", func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
 	_actions.erase(navigation)
 	_button(row, "保存", func():

@@ -1,0 +1,400 @@
+extends RefCounted
+## M8 layout/result boundary. This class performs no chemistry simulation.
+## Coordinates are metres; rotation is 0/90/180/270 degrees about local Y.
+
+const GRID_M := 10.0
+const MIN_X := -40.0
+const MAX_X := 150.0
+const MIN_Z := -140.0
+const MAX_Z := 140.0
+const OVERLAYS := ["normal", "flow", "temperature", "energy"]
+const TYPES := {
+	"intake": {
+		"label": "鹹水の取水", "color": Color(0.40, 0.55, 0.59),
+		"ports": {
+			"in": {"direction": "in", "kind": "material", "offset": Vector3(-8, 2, 0)},
+			"out": {"direction": "out", "kind": "material", "offset": Vector3(8, 2, 0)},
+			# UI-only placeholder for an external fuel/heat utility, not heat from brine.
+			"heat": {"direction": "out", "kind": "heat", "offset": Vector3(0, 2, 8)},
+		},
+	},
+	"clarifier": {
+		"label": "沈殿槽（清澄）", "color": Color(0.48, 0.55, 0.48),
+		"ports": {
+			"in": {"direction": "in", "kind": "material", "offset": Vector3(-8, 2, 0)},
+			"out": {"direction": "out", "kind": "material", "offset": Vector3(8, 2, 0)},
+		},
+	},
+	"evaporator": {
+		"label": "蒸発缶", "color": Color(0.61, 0.51, 0.39),
+		"ports": {
+			"in": {"direction": "in", "kind": "material", "offset": Vector3(-8, 2, 0)},
+			"out": {"direction": "out", "kind": "material", "offset": Vector3(8, 2, 0)},
+			"recycle": {"direction": "in", "kind": "material", "offset": Vector3(-8, 2, -6)},
+			"heat": {"direction": "in", "kind": "heat", "offset": Vector3(0, 2, -8)},
+		},
+	},
+	"crystallizer": {
+		"label": "晶析槽", "color": Color(0.49, 0.57, 0.62),
+		"ports": {
+			"in": {"direction": "in", "kind": "material", "offset": Vector3(-8, 2, 0)},
+			"out": {"direction": "out", "kind": "material", "offset": Vector3(8, 2, 0)},
+		},
+	},
+	"centrifuge": {
+		"label": "遠心分離機", "color": Color(0.56, 0.53, 0.61),
+		"ports": {
+			"in": {"direction": "in", "kind": "material", "offset": Vector3(-8, 2, 0)},
+			"out": {"direction": "out", "kind": "material", "offset": Vector3(8, 2, 0)},
+			"mother_liquor": {"direction": "out", "kind": "material", "offset": Vector3(8, 2, 6)},
+		},
+	},
+	"washer": {
+		"label": "洗浄槽", "color": Color(0.43, 0.58, 0.55),
+		"ports": {
+			"in": {"direction": "in", "kind": "material", "offset": Vector3(-8, 2, 0)},
+			"out": {"direction": "out", "kind": "material", "offset": Vector3(8, 2, 0)},
+		},
+	},
+	"dryer": {
+		"label": "乾燥機", "color": Color(0.63, 0.53, 0.44),
+		"ports": {
+			"in": {"direction": "in", "kind": "material", "offset": Vector3(-8, 2, 0)},
+			"out": {"direction": "out", "kind": "material", "offset": Vector3(8, 2, 0)},
+			"heat": {"direction": "in", "kind": "heat", "offset": Vector3(0, 2, -8)},
+		},
+	},
+	"purge": {
+		"label": "パージ（にがり）", "color": Color(0.57, 0.47, 0.43),
+		"ports": {
+			"in": {"direction": "in", "kind": "material", "offset": Vector3(-8, 2, 0)},
+			"out": {"direction": "out", "kind": "material", "offset": Vector3(8, 2, 0)},
+		},
+	},
+}
+
+var layout: Dictionary = {"schema_version": 1, "units": [], "pipes": []}
+var results: Dictionary = {}
+var overlay: String = "normal"
+var _next_unit := 1
+var _next_pipe := 1
+
+
+func add_unit(type: String, x: float, z: float, rotation: int = 0) -> Dictionary:
+	if not TYPES.has(type):
+		return _error("未知の設備タイプです")
+	if not _in_bounds(x, z):
+		return _error("配置座標が建設区画外または非有限値です")
+	if rotation not in [0, 90, 180, 270]:
+		return _error("回転角は0/90/180/270度で指定してください")
+	var snapped_x := snappedf(x, GRID_M)
+	var snapped_z := snappedf(z, GRID_M)
+	for unit: Dictionary in layout.units:
+		if maxf(absf(unit.x - snapped_x), absf(unit.z - snapped_z)) < 20:
+			return _error("設備の外形が重なります（中心間20m以上）")
+	var id := "u%d" % _next_unit
+	while _id_exists(id):
+		_next_unit += 1
+		id = "u%d" % _next_unit
+	_next_unit += 1
+	layout.units.append({"id": id, "type": type, "x": snapped_x, "z": snapped_z, "rotation": rotation})
+	results = {}
+	return {"ok": true, "id": id}
+
+
+func remove_unit(id: String) -> Dictionary:
+	for index in range(layout.units.size()):
+		if layout.units[index].id != id:
+			continue
+		layout.units.remove_at(index)
+		for pipe_index in range(layout.pipes.size() - 1, -1, -1):
+			var pipe: Dictionary = layout.pipes[pipe_index]
+			if pipe.from_unit == id or pipe.to_unit == id:
+				layout.pipes.remove_at(pipe_index)
+		results = {}
+		return {"ok": true, "id": id}
+	return _error("設備IDが見つかりません")
+
+
+func rotate_unit(id: String) -> Dictionary:
+	for unit: Dictionary in layout.units:
+		if unit.id == id:
+			unit.rotation = (int(unit.rotation) + 90) % 360
+			results = {}
+			return {"ok": true, "id": id}
+	return _error("設備IDが見つかりません")
+
+
+func connect_ports(from_id: String, from_port: String, to_id: String, to_port: String) -> Dictionary:
+	var id := "p%d" % _next_pipe
+	while _id_exists(id):
+		_next_pipe += 1
+		id = "p%d" % _next_pipe
+	var pipe := {"id": id, "from_unit": from_id, "from_port": from_port, "to_unit": to_id, "to_port": to_port}
+	var units_by_id := {}
+	for unit: Dictionary in layout.units:
+		units_by_id[unit.id] = unit
+	var checked := _validate_pipe(pipe, units_by_id, layout.pipes)
+	if not checked.ok:
+		return checked
+	_next_pipe += 1
+	layout.pipes.append(pipe)
+	results = {}
+	return {"ok": true, "id": id}
+
+
+func get_unit(id: String) -> Dictionary:
+	for unit: Dictionary in layout.units:
+		if unit.id == id:
+			return unit.duplicate(true)
+	return {}
+
+
+func set_overlay(value: String) -> Dictionary:
+	if value not in OVERLAYS:
+		return _error("未知のオーバーレイです")
+	overlay = value
+	return {"ok": true}
+
+
+func export_json() -> String:
+	# Presentation preference round-trips, but transient results never do.
+	var payload: Dictionary = layout.duplicate(true)
+	payload["overlay"] = overlay
+	return JSON.stringify(payload)
+
+
+func restore_json(text: String) -> Dictionary:
+	var json := JSON.new()
+	if json.parse(text) != OK:
+		return _error("配置JSONを解析できません")
+	var checked := _validate_layout(json.data)
+	if not checked.ok:
+		return checked
+	layout = checked.layout
+	overlay = checked.overlay
+	results = {}
+	_next_unit = 1
+	_next_pipe = 1
+	return {"ok": true}
+
+
+func save_layout(path: String) -> Dictionary:
+	var temporary := path + ".tmp"
+	var file := FileAccess.open(temporary, FileAccess.WRITE)
+	if file == null:
+		return _error("配置ファイルを開けません: %s" % error_string(FileAccess.get_open_error()))
+	file.store_string(export_json())
+	file.flush()
+	var error := file.get_error()
+	file.close()
+	if error != OK:
+		return _error("配置を保存できません: %s" % error_string(error))
+	var renamed := DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary), ProjectSettings.globalize_path(path))
+	if renamed != OK:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary))
+		return _error("配置ファイルを置き換えられません: %s" % error_string(renamed))
+	return {"ok": true}
+
+
+func load_layout(path: String) -> Dictionary:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return _error("配置ファイルを読めません: %s" % error_string(FileAccess.get_open_error()))
+	var text := file.get_as_text()
+	file.close()
+	return restore_json(text)
+
+
+func apply_results(snapshot: Dictionary) -> Dictionary:
+	if not _keys_match(snapshot, ["source", "streams", "units", "metrics"]):
+		return _error("結果の必須フィールドが不正です")
+	if snapshot.source not in ["mock", "simulation"]:
+		return _error("結果のsourceはmockまたはsimulationが必要です")
+	if not snapshot.streams is Dictionary or not snapshot.units is Dictionary or not snapshot.metrics is Dictionary:
+		return _error("結果のstreams/units/metricsは辞書が必要です")
+	var pipe_ids := {}
+	for pipe: Dictionary in layout.pipes:
+		pipe_ids[pipe.id] = true
+	for id: Variant in snapshot.streams:
+		var stream: Variant = snapshot.streams[id]
+		if not pipe_ids.has(id) or not stream is Dictionary:
+			return _error("結果に未知の配管IDまたは不正なストリームがあります")
+		if not _keys_match(stream, ["flow_kg_s", "temperature_k", "main_component", "heat_kw"]):
+			return _error("ストリーム結果のフィールドが不正です")
+		if not _valid_text(stream.main_component) or not _nonnegative_fields(stream, ["flow_kg_s", "temperature_k", "heat_kw"]):
+			return _error("ストリーム結果は主成分名と有限な非負数が必要です")
+	for id: Variant in snapshot.units:
+		var unit_result: Variant = snapshot.units[id]
+		if not id is String or get_unit(id).is_empty() or not unit_result is Dictionary:
+			return _error("結果に未知の設備IDまたは不正な設備結果があります")
+		if not _keys_match(unit_result, ["temperature_k", "state", "throughput_kg_s", "heat_kw"]):
+			return _error("設備結果のフィールドが不正です")
+		if not _valid_text(unit_result.state) or not _nonnegative_fields(unit_result, ["temperature_k", "throughput_kg_s", "heat_kw"]):
+			return _error("設備結果は状態名と有限な非負数が必要です")
+	if not _keys_match(snapshot.metrics, ["product_kg_h", "fuel_kw", "purge_kg_h"]) or not _nonnegative_fields(snapshot.metrics, ["product_kg_h", "fuel_kw", "purge_kg_h"]):
+		return _error("工程指標は有限な非負数が必要です")
+	# Commit only after every field was checked, with no aliases to the caller.
+	results = snapshot.duplicate(true)
+	return {"ok": true}
+
+
+func mock_results() -> Dictionary:
+	# Fixed illustration values for overlay/UI testing only. They do not solve
+	# a process or assert chemistry, mass balance, energy balance or convergence.
+	var snapshot := {"source": "mock", "streams": {}, "units": {}, "metrics": {"product_kg_h": 0.0, "fuel_kw": 0.0, "purge_kg_h": 0.0}}
+	var temperatures := [293.15, 295.15, 363.15, 313.15, 308.15, 298.15, 343.15, 303.15]
+	for unit: Dictionary in layout.units:
+		var index: int = TYPES.keys().find(unit.type)
+		var heat := 180.0 if unit.type == "evaporator" else (45.0 if unit.type == "dryer" else 0.0)
+		snapshot.units[unit.id] = {"temperature_k": temperatures[index], "state": "表示用モック", "throughput_kg_s": 0.8 + index * 0.15, "heat_kw": heat}
+		if unit.type == "dryer":
+			snapshot.metrics.product_kg_h += 180.0
+		if unit.type == "purge":
+			snapshot.metrics.purge_kg_h += 36.0
+		snapshot.metrics.fuel_kw += heat
+	for pipe: Dictionary in layout.pipes:
+		var from_unit := get_unit(pipe.from_unit)
+		var heat_pipe: bool = TYPES[from_unit.type].ports[pipe.from_port].kind == "heat"
+		var component := "heat" if heat_pipe else ("bittern" if pipe.from_port == "mother_liquor" else ("brine" if from_unit.type in ["intake", "clarifier", "evaporator"] else "NaCl"))
+		var flow := 0.3 if component == "bittern" else (2.4 if from_unit.type in ["intake", "clarifier"] else (1.5 if from_unit.type == "evaporator" else 0.8))
+		snapshot.streams[pipe.id] = {"flow_kg_s": 0.0 if heat_pipe else flow, "temperature_k": 393.15 if heat_pipe else snapshot.units[pipe.from_unit].temperature_k, "main_component": component, "heat_kw": 60.0 if heat_pipe else 0.0}
+	return snapshot
+
+
+func create_demo() -> void:
+	layout = {"schema_version": 1, "units": [], "pipes": []}
+	results = {}
+	overlay = "normal"
+	_next_unit = 1
+	_next_pipe = 1
+	var positions := [Vector2(-30, -20), Vector2(0, -20), Vector2(40, -20), Vector2(80, -20), Vector2(80, 20), Vector2(40, 20), Vector2(0, 20), Vector2(120, 30)]
+	var ids: Array[String] = []
+	for index in range(TYPES.size()):
+		var position: Vector2 = positions[index]
+		ids.append(add_unit(TYPES.keys()[index], position.x, position.y, 180 if index in [4, 5, 6] else 0).id)
+	for index in range(6):
+		connect_ports(ids[index], "out", ids[index + 1], "in")
+	connect_ports(ids[4], "mother_liquor", ids[7], "in")
+	connect_ports(ids[4], "mother_liquor", ids[2], "recycle")
+	connect_ports(ids[0], "heat", ids[2], "heat")
+	connect_ports(ids[0], "heat", ids[6], "heat")
+
+
+func _validate_layout(candidate: Variant) -> Dictionary:
+	if not candidate is Dictionary or not candidate.has_all(["schema_version", "units", "pipes"]):
+		return _error("配置の必須フィールドが不足しています")
+	for key: Variant in candidate:
+		if key not in ["schema_version", "units", "pipes", "overlay"]:
+			return _error("配置に未知のフィールドがあります")
+	if not _number(candidate.schema_version) or candidate.schema_version != 1:
+		return _error("未対応の配置schema_versionです")
+	if not candidate.units is Array or not candidate.pipes is Array:
+		return _error("設備と配管は配列が必要です")
+	var candidate_overlay: Variant = candidate.get("overlay", "normal")
+	if candidate_overlay not in OVERLAYS:
+		return _error("未知のオーバーレイです")
+	var validated := {"schema_version": 1, "units": [], "pipes": []}
+	var units_by_id := {}
+	var ids := {}
+	var cells := {}
+	for raw: Variant in candidate.units:
+		if not raw is Dictionary or not _keys_match(raw, ["id", "type", "x", "z", "rotation"]):
+			return _error("設備のフィールドが不正です")
+		if not _valid_text(raw.id) or ids.has(raw.id):
+			return _error("設備IDが不正または重複しています")
+		if not raw.type is String or not TYPES.has(raw.type):
+			return _error("未知の設備タイプです")
+		if not _number(raw.x) or not _number(raw.z) or not _in_bounds(float(raw.x), float(raw.z)):
+			return _error("設備座標が不正または建設区画外です")
+		if fmod(float(raw.x), GRID_M) != 0.0 or fmod(float(raw.z), GRID_M) != 0.0:
+			return _error("設備座標は10mグリッドが必要です")
+		# JSON parses all numbers as floats; compare against float enum values.
+		if not _number(raw.rotation) or float(raw.rotation) not in [0.0, 90.0, 180.0, 270.0]:
+			return _error("設備の回転角が不正です")
+		var cell := Vector2i(int(raw.x), int(raw.z))
+		if cells.has(cell):
+			return _error("設備の配置セルが重複しています")
+		for existing: Dictionary in validated.units:
+			if maxf(absf(existing.x - raw.x), absf(existing.z - raw.z)) < 20:
+				return _error("設備の外形が重なっています")
+		var unit := {"id": raw.id, "type": raw.type, "x": float(raw.x), "z": float(raw.z), "rotation": int(raw.rotation)}
+		validated.units.append(unit)
+		units_by_id[unit.id] = unit
+		ids[unit.id] = true
+		cells[cell] = true
+	for raw: Variant in candidate.pipes:
+		if not raw is Dictionary or not _keys_match(raw, ["id", "from_unit", "from_port", "to_unit", "to_port"]):
+			return _error("配管のフィールドが不正です")
+		if not _valid_text(raw.id) or ids.has(raw.id):
+			return _error("配管IDが不正または重複しています")
+		var checked := _validate_pipe(raw, units_by_id, validated.pipes)
+		if not checked.ok:
+			return checked
+		validated.pipes.append(raw.duplicate(true))
+		ids[raw.id] = true
+	return {"ok": true, "layout": validated, "overlay": candidate_overlay}
+
+
+func _validate_pipe(pipe: Dictionary, units_by_id: Dictionary, existing: Array) -> Dictionary:
+	for key: String in ["from_unit", "from_port", "to_unit", "to_port"]:
+		if not _valid_text(pipe[key]):
+			return _error("配管の端点IDが不正です")
+	if pipe.from_unit == pipe.to_unit:
+		return _error("同じ設備への接続はできません")
+	if not units_by_id.has(pipe.from_unit) or not units_by_id.has(pipe.to_unit):
+		return _error("配管の設備IDが見つかりません")
+	var from_ports: Dictionary = TYPES[units_by_id[pipe.from_unit].type].ports
+	var to_ports: Dictionary = TYPES[units_by_id[pipe.to_unit].type].ports
+	if not from_ports.has(pipe.from_port) or not to_ports.has(pipe.to_port):
+		return _error("配管のポートIDが見つかりません")
+	var from: Dictionary = from_ports[pipe.from_port]
+	var to: Dictionary = to_ports[pipe.to_port]
+	if from.direction != "out" or to.direction != "in":
+		return _error("出力ポートから入力ポートへ接続してください")
+	if from.kind != to.kind:
+		return _error("物質と熱のポートは接続できません")
+	for previous: Dictionary in existing:
+		if previous.to_unit == pipe.to_unit and previous.to_port == pipe.to_port:
+			return _error("入力ポートは接続済みです（重複接続不可）")
+	return {"ok": true}
+
+
+func _id_exists(id: String) -> bool:
+	for entries: Array in [layout.units, layout.pipes]:
+		for entry: Dictionary in entries:
+			if entry.id == id:
+				return true
+	return false
+
+
+func _in_bounds(x: float, z: float) -> bool:
+	return is_finite(x) and is_finite(z) and x >= MIN_X and x <= MAX_X and z >= MIN_Z and z <= MAX_Z
+
+
+func _number(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value))
+
+
+func _nonnegative_fields(value: Dictionary, fields: Array) -> bool:
+	for key: String in fields:
+		if not _number(value[key]) or float(value[key]) < 0.0:
+			return false
+	return true
+
+
+func _keys_match(value: Dictionary, keys: Array) -> bool:
+	return value.size() == keys.size() and value.has_all(keys)
+
+
+func _valid_text(value: Variant) -> bool:
+	if not value is String or value.is_empty() or value.strip_edges() != value:
+		return false
+	for index in range(value.length()):
+		if value.unicode_at(index) < 32:
+			return false
+	return true
+
+
+func _error(message: String) -> Dictionary:
+	return {"ok": false, "error": message}

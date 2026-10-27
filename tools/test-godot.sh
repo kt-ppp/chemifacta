@@ -26,3 +26,7 @@ run_checked "$log_dir/notebook.log" env XDG_DATA_HOME="$log_dir/data" "$godot_bi
 grep -Fq 'M5.2 PASS' "$log_dir/notebook.log"
 run_checked "$log_dir/challenge.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/challenge_smoke_test.gd
 grep -Fq 'M6-UI PASS' "$log_dir/challenge.log"
+run_checked "$log_dir/facility-data.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/facility_test.gd
+grep -Fq 'M8 DATA PASS' "$log_dir/facility-data.log"
+run_checked "$log_dir/facility-view.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/facility_view_test.gd
+grep -Fq 'M8 VIEW PASS' "$log_dir/facility-view.log"

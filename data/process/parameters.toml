@@ -1,0 +1,41 @@
+schema_version = 1
+classification = "game_simplification"
+source = "data/process/README.md; core M3a for equilibrium; coefficients below are provisional apparatus assumptions"
+reference_temperature_k = 298.15
+heat_capacity_j_kg_k = 4180.0
+latent_heat_j_kg = 2442000.0
+water_density_kg_m3 = 1000.0
+heat_transfer_w_m2_k = 250.0
+settling_velocity_m_s = 0.0001
+reference_cost = 1000.0
+reference_volume_m3 = 1.0
+cost_exponent = 0.6
+product_price_per_kg = 1.0
+operating_cost_per_s = 0.001
+
+[[fuels]]
+id = "wood"
+lower_heating_value_j_kg = 15600000.0
+carbon_mass_fraction = 0.50
+hydrogen_mass_fraction = 0.06
+oxygen_mass_fraction = 0.44
+price_per_kg = 0.05
+source = "IPCC 2006 Vol2 Table1.2 wood/wood waste NCV; dry CHO surrogate is a game assumption, not measured fuel composition"
+
+[[fuels]]
+id = "charcoal"
+lower_heating_value_j_kg = 29500000.0
+carbon_mass_fraction = 1.0
+hydrogen_mass_fraction = 0.0
+oxygen_mass_fraction = 0.0
+price_per_kg = 0.12
+source = "IPCC 2006 Vol2 Table1.2 charcoal NCV; pure-carbon surrogate is a game simplification"
+
+[[fuels]]
+id = "coal"
+lower_heating_value_j_kg = 25800000.0
+carbon_mass_fraction = 0.80
+hydrogen_mass_fraction = 0.05
+oxygen_mass_fraction = 0.15
+price_per_kg = 0.08
+source = "IPCC 2006 Vol2 Table1.2 other bituminous coal NCV; dry ash-free CHO surrogate is a game assumption"
