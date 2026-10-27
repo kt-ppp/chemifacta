@@ -37,3 +37,9 @@ b2fe5e8987594e9ffd1d2ca52a2f5d73eb8335243893c5d6254b5ad69269591d  assets/license
 ## M8: 3D施設
 
 塩湖・湖岸の塩・地形/丘・道路・岩・8種設備・配管は `game/scripts/facility_world.gd` の手続き生成とGodotの基本形状だけで制作した。外部3Dモデル・画像・テクスチャ・効果音・CC0素材を取得しておらず、追加ライセンス・クレジット・有料物はない。UIと3Dラベルは上記の既存OFLフォントを再利用する。スクリーンショット `docs/godot/screenshots/m8-*.png` はこのシーンの実描画。
+
+## M8.1: 塩湖岸の材質・照明
+
+`game/assets/shaders/salt_ground.gdshader` と `salt_water.gdshader` は本プロジェクト用に記述した手続き生成シェーダー。地表の色むら・塩のひび割れ・微細法線、水深に応じた湖色・小さな波を、Godot の `FastNoiseLite` / 512×512 `NoiseTexture2D` と数式で生成する。外部画像・CC0テクスチャ・3Dモデル・画像生成サービスは使用せず、追加の第三者素材ライセンス・出典URL・購入はない。法線と塩帯は美術上の簡略化であり、地質・蒸発・水理の数値モデルではない。
+
+タンクの継ぎ目・梯子、レンガ目地、木造建屋の桟・窓、コンクリート基礎、低木・岩も `facility_world.gd` の基本形状による独自制作。3Dラベルは既存の Noto Sans JP（上記 SIL OFL 1.1）を複製して実行時に MSDF 描画するもので、フォント本体ファイルは変更していない。スクリーンショット `docs/godot/screenshots/m81-*.png` は Godot による実描画である。

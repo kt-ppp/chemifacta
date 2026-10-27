@@ -31,6 +31,7 @@ dependencies = [
  "chemifacta-challenge",
  "chemifacta-core",
  "chemifacta-lab",
+ "chemifacta-process",
  "chemifacta-research",
  "godot",
  "serde",

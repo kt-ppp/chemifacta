@@ -14,7 +14,7 @@ mkdir -p "$PROJECT_ROOT/docs/godot/screenshots"
 capture_log="$(mktemp)"
 capture_data="$(mktemp -d)"
 trap 'rm -f "$capture_log"; rm -rf "$capture_data"' EXIT
-if ! XDG_DATA_HOME="$capture_data" LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}" timeout 120 "$godot_binary" \
+if ! XDG_DATA_HOME="$capture_data" LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}" timeout 240 "$godot_binary" \
   --path "$PROJECT_ROOT/game" --audio-driver Dummy --rendering-method "$rendering" \
   --script res://scripts/facility_capture.gd -- "$PROJECT_ROOT/docs/godot/screenshots" "$capture_suffix" >"$capture_log" 2>&1; then
   cat "$capture_log"
@@ -22,4 +22,4 @@ if ! XDG_DATA_HOME="$capture_data" LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWAR
 fi
 cat "$capture_log"
 if grep -Eq 'SCRIPT ERROR:|ERROR:|FAIL:' "$capture_log"; then exit 1; fi
-grep -q 'M8 CAPTURE PASS' "$capture_log"
+grep -q 'M81 CAPTURE PASS' "$capture_log"

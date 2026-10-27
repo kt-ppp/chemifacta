@@ -30,3 +30,7 @@ run_checked "$log_dir/facility-data.log" env XDG_DATA_HOME="$log_dir/data" "$god
 grep -Fq 'M8 DATA PASS' "$log_dir/facility-data.log"
 run_checked "$log_dir/facility-view.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/facility_view_test.gd
 grep -Fq 'M8 VIEW PASS' "$log_dir/facility-view.log"
+run_checked "$log_dir/process.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/process_test.gd
+grep -Fq 'M9 PROCESS PASS' "$log_dir/process.log"
+run_checked "$log_dir/process-view.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/process_view_test.gd
+grep -Fq 'M9 VIEW PASS' "$log_dir/process-view.log"

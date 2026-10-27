@@ -14,6 +14,11 @@ func check(ok: bool, context: String) -> void:
 
 func run() -> void:
 	root.size = Vector2i(1280,720)
+	# M8 editor regression deliberately uses the legacy mock fixture.
+	var legacy = load("res://scripts/facility_data.gd").new()
+	legacy.create_demo()
+	legacy.apply_results(legacy.mock_results())
+	root.get_node("FacilityWorkspace").data = legacy
 	view = load("res://scenes/facility.tscn").instantiate()
 	root.add_child(view)
 	await process_frame

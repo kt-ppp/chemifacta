@@ -1,7 +1,8 @@
 extends RefCounted
-## M8 layout/result boundary. This class performs no chemistry simulation.
+## Layout/result boundary. Chemistry is calculated only by Rust ProcessSession.
 ## Coordinates are metres; rotation is 0/90/180/270 degrees about local Y.
 
+const Conditions = preload("res://scripts/process_conditions.gd")
 const GRID_M := 10.0
 const MIN_X := -40.0
 const MAX_X := 150.0
@@ -76,6 +77,9 @@ const TYPES := {
 var layout: Dictionary = {"schema_version": 1, "units": [], "pipes": []}
 var results: Dictionary = {}
 var overlay: String = "normal"
+var operating_conditions: Dictionary = {}
+var process_report: Dictionary = {}
+var process_session: RefCounted
 var _next_unit := 1
 var _next_pipe := 1
 
@@ -98,7 +102,7 @@ func add_unit(type: String, x: float, z: float, rotation: int = 0) -> Dictionary
 		id = "u%d" % _next_unit
 	_next_unit += 1
 	layout.units.append({"id": id, "type": type, "x": snapped_x, "z": snapped_z, "rotation": rotation})
-	results = {}
+	invalidate_results()
 	return {"ok": true, "id": id}
 
 
@@ -107,11 +111,12 @@ func remove_unit(id: String) -> Dictionary:
 		if layout.units[index].id != id:
 			continue
 		layout.units.remove_at(index)
+		operating_conditions.get("units", {}).erase(id)
 		for pipe_index in range(layout.pipes.size() - 1, -1, -1):
 			var pipe: Dictionary = layout.pipes[pipe_index]
 			if pipe.from_unit == id or pipe.to_unit == id:
 				layout.pipes.remove_at(pipe_index)
-		results = {}
+		invalidate_results()
 		return {"ok": true, "id": id}
 	return _error("設備IDが見つかりません")
 
@@ -120,7 +125,7 @@ func rotate_unit(id: String) -> Dictionary:
 	for unit: Dictionary in layout.units:
 		if unit.id == id:
 			unit.rotation = (int(unit.rotation) + 90) % 360
-			results = {}
+			invalidate_results()
 			return {"ok": true, "id": id}
 	return _error("設備IDが見つかりません")
 
@@ -139,7 +144,7 @@ func connect_ports(from_id: String, from_port: String, to_id: String, to_port: S
 		return checked
 	_next_pipe += 1
 	layout.pipes.append(pipe)
-	results = {}
+	invalidate_results()
 	return {"ok": true, "id": id}
 
 
@@ -161,6 +166,8 @@ func export_json() -> String:
 	# Presentation preference round-trips, but transient results never do.
 	var payload: Dictionary = layout.duplicate(true)
 	payload["overlay"] = overlay
+	if not operating_conditions.is_empty():
+		payload["operating_conditions"] = operating_conditions.duplicate(true)
 	return JSON.stringify(payload)
 
 
@@ -172,8 +179,9 @@ func restore_json(text: String) -> Dictionary:
 	if not checked.ok:
 		return checked
 	layout = checked.layout
+	operating_conditions = checked.operating_conditions
 	overlay = checked.overlay
-	results = {}
+	invalidate_results()
 	_next_unit = 1
 	_next_pipe = 1
 	return {"ok": true}
@@ -235,6 +243,7 @@ func apply_results(snapshot: Dictionary) -> Dictionary:
 	if not _keys_match(snapshot.metrics, ["product_kg_h", "fuel_kw", "purge_kg_h"]) or not _nonnegative_fields(snapshot.metrics, ["product_kg_h", "fuel_kw", "purge_kg_h"]):
 		return _error("工程指標は有限な非負数が必要です")
 	# Commit only after every field was checked, with no aliases to the caller.
+	invalidate_results()
 	results = snapshot.duplicate(true)
 	return {"ok": true}
 
@@ -263,8 +272,9 @@ func mock_results() -> Dictionary:
 
 
 func create_demo() -> void:
+	operating_conditions = {}
 	layout = {"schema_version": 1, "units": [], "pipes": []}
-	results = {}
+	invalidate_results()
 	overlay = "normal"
 	_next_unit = 1
 	_next_pipe = 1
@@ -285,7 +295,7 @@ func _validate_layout(candidate: Variant) -> Dictionary:
 	if not candidate is Dictionary or not candidate.has_all(["schema_version", "units", "pipes"]):
 		return _error("配置の必須フィールドが不足しています")
 	for key: Variant in candidate:
-		if key not in ["schema_version", "units", "pipes", "overlay"]:
+		if key not in ["schema_version", "units", "pipes", "overlay", "operating_conditions"]:
 			return _error("配置に未知のフィールドがあります")
 	if not _number(candidate.schema_version) or candidate.schema_version != 1:
 		return _error("未対応の配置schema_versionです")
@@ -333,7 +343,14 @@ func _validate_layout(candidate: Variant) -> Dictionary:
 			return checked
 		validated.pipes.append(raw.duplicate(true))
 		ids[raw.id] = true
-	return {"ok": true, "layout": validated, "overlay": candidate_overlay}
+	var settings: Variant = candidate.get("operating_conditions", {})
+	if not settings is Dictionary:
+		return _error("運転条件は辞書が必要です")
+	if not settings.is_empty():
+		var condition_check := Conditions.validate(settings, validated)
+		if not condition_check.ok:
+			return condition_check
+	return {"ok": true, "layout": validated, "overlay": candidate_overlay, "operating_conditions": settings.duplicate(true)}
 
 
 func _validate_pipe(pipe: Dictionary, units_by_id: Dictionary, existing: Array) -> Dictionary:
@@ -398,3 +415,133 @@ func _valid_text(value: Variant) -> bool:
 
 func _error(message: String) -> Dictionary:
 	return {"ok": false, "error": message}
+
+
+func invalidate_results() -> void:
+	process_session = null
+	results = {}
+	process_report = {}
+
+
+func settings() -> Dictionary:
+	return Conditions.defaults() if operating_conditions.is_empty() else operating_conditions.duplicate(true)
+
+
+func unit_settings(id: String) -> Dictionary:
+	var unit := get_unit(id)
+	if unit.is_empty():
+		return {}
+	var config := settings()
+	var value := Conditions.unit_defaults(unit.type, config.scale)
+	value.merge(config.units.get(id, {}), true)
+	return value
+
+
+func set_condition(id: String, key: String, value: Variant) -> Dictionary:
+	var candidate := settings()
+	if not candidate.units.has(id):
+		candidate.units[id] = {}
+	candidate.units[id][key] = value
+	var checked := Conditions.validate(candidate, layout)
+	if not checked.ok:
+		return checked
+	operating_conditions = candidate
+	invalidate_results()
+	return {"ok": true}
+
+
+func set_scale(scale: String) -> Dictionary:
+	if scale not in Conditions.SCALES:
+		return _error("未対応の規模です")
+	var candidate := settings()
+	var ratio: float = Conditions.LENGTH[scale] / Conditions.LENGTH[candidate.scale]
+	candidate.fresh_water_kg_h *= pow(ratio, 3)
+	# Volume-scaled feeds/fuel and area-scaled heat surfaces use the same physics.
+	for id: String in candidate.units:
+		for key: String in candidate.units[id]:
+			if key.ends_with("kg_h"):
+				candidate.units[id][key] *= pow(ratio, 3)
+			elif key == "area_m2":
+				candidate.units[id][key] *= pow(ratio, 2)
+	candidate.scale = scale
+	var checked := Conditions.validate(candidate, layout)
+	if not checked.ok:
+		return checked
+	operating_conditions = candidate
+	invalidate_results()
+	return {"ok": true}
+
+
+func accept_process(response: Dictionary) -> Dictionary:
+	if not response.get("ok", false):
+		invalidate_results()
+		return response
+	var snapshot: Variant = response.get("snapshot")
+	if not snapshot is Dictionary or not snapshot.get("metrics") is Dictionary or not snapshot.get("streams") is Dictionary or not snapshot.get("units") is Dictionary:
+		invalidate_results()
+		return _error("工程結果の形式が不正です")
+	var metrics: Dictionary = snapshot.metrics
+	var positive := ["product_kg_h", "fuel_kw", "purge_kg_h", "fuel_kg_h", "wastewater_kg_h", "co2_kg_h", "equipment_cost", "fuel_cost_h"]
+	if not metrics.has_all(positive) or not _nonnegative_fields(metrics,positive):
+		invalidate_results()
+		return _error("工程の流量・費用指標が不正です")
+	for key: String in ["purity", "recovery", "specific_energy_mj_kg", "revenue_h", "margin_h"]:
+		if not metrics.has(key) or (metrics[key] != null and (not _number(metrics[key]) or (key != "margin_h" and metrics[key] < 0))):
+			invalidate_results()
+			return _error("工程の品質・経済指標が不正です")
+	if not response.get("balances") is Dictionary or not response.balances.get("overall") is Dictionary or not response.balances.get("units") is Dictionary or not response.get("warnings") is Array or not response.get("boundary_streams") is Dictionary:
+		invalidate_results()
+		return _error("収支・近似情報が不足しています")
+	# Keep M8's renderer DTO strict; additional public metrics stay in the report.
+	var display: Dictionary = snapshot.duplicate(true)
+	for pipe: Dictionary in layout.pipes:
+		if not display.streams.has(pipe.id):
+			continue
+		var stream: Dictionary = display.streams[pipe.id]
+		var actual: String = str(stream.main_component)
+		# M8 main_component is a palette key. Exact dominant species remains
+		# in process_report.snapshot, displayed in the selected pipe details.
+		if actual.begins_with("NaCl"):
+			stream.main_component = "NaCl"
+		elif get_unit(pipe.from_unit).type == "purge" or pipe.from_port == "mother_liquor":
+			stream.main_component = "bittern"
+		elif actual.begins_with("H2O"):
+			stream.main_component = "brine" if get_unit(pipe.from_unit).type in ["intake", "clarifier", "evaporator", "crystallizer"] else "water"
+	display.metrics = {}
+	for key: String in ["product_kg_h", "fuel_kw", "purge_kg_h"]:
+		display.metrics[key] = snapshot.metrics.get(key, -1)
+	var checked := apply_results(display)
+	if checked.ok:
+		process_report = response.duplicate(true)
+	else:
+		invalidate_results()
+	return checked
+
+
+func solve_process() -> Dictionary:
+	if not ClassDB.class_exists("ProcessSession"):
+		return _error("ProcessSession が未登録です")
+	var session: RefCounted = ClassDB.instantiate("ProcessSession")
+	var response: Dictionary = session.solve_layout(JSON.stringify(layout), JSON.stringify(settings()))
+	var accepted := accept_process(response)
+	if accepted.ok:
+		process_session = session
+	return response if accepted.ok else accepted
+
+
+func create_standard() -> void:
+	create_demo()
+	layout = {"schema_version": 1, "units": [], "pipes": []}
+	_next_unit = 1
+	_next_pipe = 1
+	var types := ["intake", "clarifier", "evaporator", "crystallizer", "centrifuge", "evaporator", "crystallizer", "centrifuge", "washer", "dryer", "purge"]
+	var positions := [Vector2(-30,-40), Vector2(0,-40), Vector2(40,-40), Vector2(80,-40), Vector2(120,-40), Vector2(120,0), Vector2(80,0), Vector2(40,0), Vector2(0,0), Vector2(-30,0), Vector2(80,40)]
+	for index in range(types.size()):
+		add_unit(types[index], positions[index].x, positions[index].y, 180 if index in [6,7,8,9] else 0)
+	for index in range(1, 10):
+		connect_ports("u%d" % index, "mother_liquor" if index == 5 else "out", "u%d" % (index+1), "in")
+	connect_ports("u8", "mother_liquor", "u11", "in")
+	connect_ports("u11", "out", "u6", "recycle")
+	operating_conditions = Conditions.defaults()
+	operating_conditions.units = {"u3": {"water_removal_fraction": 0.9}, "u5": {"retained_liquid_fraction": 0.001}}
+	invalidate_results()

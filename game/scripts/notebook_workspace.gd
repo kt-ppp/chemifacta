@@ -99,7 +99,8 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var saved_links: Dictionary = {}
 	for key: String in record_links:
 		saved_links[key] = {"sample_id": str(record_links[key].sample_id), "template_id": str(record_links[key].template_id)}
-	var payload := JSON.stringify({"schema": 1, "notebook_json": note.json, "lab_json": experiment.json,
+	var facility_json: String = FacilityWorkspace.ensure_data().export_json()
+	var payload := JSON.stringify({"facility_json": facility_json, "schema": 1, "notebook_json": note.json, "lab_json": experiment.json,
 		"challenge_json": quest.json, "intro_page": intro_page, "hints_closed": hints_closed,
 		"record_links": saved_links, "active_template": str(active_template),
 		"active_sample": str(active_sample), "day": str(day)})
@@ -167,7 +168,19 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var state: Dictionary = candidate_note.get_state()
 	if not _has_id(state.templates, template_id) or not _has_id(state.samples, sample_id) or saved_day < 1:
 		return failure("保存された実験条件が不正です。")
-	# Commit only after both independent Rust restores and all references pass.
+	# Validate facility data before committing any of the independent sessions.
+	var candidate_facility: RefCounted = null
+	if payload.has("facility_json"):
+		if not payload.facility_json is String:
+			return failure("施設の保存形式が不正です。")
+		candidate_facility = load("res://scripts/facility_data.gd").new()
+		var facility_restored: Dictionary = candidate_facility.restore_json(payload.facility_json)
+		if not facility_restored.get("ok", false):
+			return failure("施設を復元できません: " + str(facility_restored.get("error", "不正な配置")))
+	# Old bundles omit facility_json and retain the currently open facility.
+	# Commit only after every independent restore and reference check passes.
+	if candidate_facility != null:
+		FacilityWorkspace.data = candidate_facility
 	notebook = candidate_note
 	lab = candidate_lab
 	challenge = candidate_challenge
@@ -211,3 +224,17 @@ func _has_id(items: Array, id: int, record: bool = false) -> bool:
 
 func failure(message: String) -> Dictionary:
 	return {"ok": false, "error": {"kind": "WorkspaceError", "message": message}}
+
+
+func record_process(data: RefCounted) -> Dictionary:
+	ensure_sessions()
+	if data.process_session == null or data.process_report.is_empty():
+		return failure("現在の配置・条件で計算してから記録してください。")
+	var state: Dictionary = notebook.get_state()
+	var id := next_id(state.records)
+	var metadata := {"id": id, "date": {"day": day, "second_of_day": 0},
+		"purpose": "塩精製 / " + str(data.settings().scale) + " 運転比較",
+		"method": "工程定常計算（近似・未校正）", "aliquot": "process-%d" % id,
+		"conditions": {}, "notes": "プレイヤーが表示した工程計算結果。実測ではない。",
+		"sample_id": null, "template_id": null}
+	return notebook.insert_process_record(data.process_session, metadata)

@@ -1,0 +1,121 @@
+{
+	"adapter": "llvmpipe (LLVM 20.1.2, 256 bits)",
+	"cpu": "AMD Ryzen 9 9950X3D 16-Core Processor",
+	"note": "Wall frame intervals after 8 warmup frames; includes software renderer, present and OS scheduling; not hardware GPU timings or Web measurements.",
+	"renderer": "gl_compatibility",
+	"samples_per_view": 24,
+	"views": [
+		{
+			"draw_calls": 192,
+			"mean_frame_ms": 79.86,
+			"median_frame_ms": 83.27,
+			"objects": 192,
+			"p95_frame_ms": 86.54,
+			"view": "normal",
+			"viewport_px": [
+				1256,
+				431
+			]
+		},
+		{
+			"draw_calls": 169,
+			"mean_frame_ms": 82.14,
+			"median_frame_ms": 84.96,
+			"objects": 169,
+			"p95_frame_ms": 92.54,
+			"view": "close",
+			"viewport_px": [
+				1256,
+				431
+			]
+		},
+		{
+			"draw_calls": 182,
+			"mean_frame_ms": 71.78,
+			"median_frame_ms": 75.26,
+			"objects": 182,
+			"p95_frame_ms": 78.27,
+			"view": "top",
+			"viewport_px": [
+				1256,
+				431
+			]
+		},
+		{
+			"draw_calls": 191,
+			"mean_frame_ms": 69.24,
+			"median_frame_ms": 74.58,
+			"objects": 191,
+			"p95_frame_ms": 78.68,
+			"view": "flow",
+			"viewport_px": [
+				948,
+				431
+			]
+		},
+		{
+			"draw_calls": 168,
+			"mean_frame_ms": 69.12,
+			"median_frame_ms": 73.01,
+			"objects": 168,
+			"p95_frame_ms": 77.58,
+			"view": "temperature",
+			"viewport_px": [
+				948,
+				431
+			]
+		},
+		{
+			"draw_calls": 184,
+			"mean_frame_ms": 63.14,
+			"median_frame_ms": 64.99,
+			"objects": 184,
+			"p95_frame_ms": 73.45,
+			"view": "selected",
+			"viewport_px": [
+				948,
+				431
+			]
+		},
+		{
+			"draw_calls": 182,
+			"mean_frame_ms": 56.62,
+			"median_frame_ms": 58.94,
+			"objects": 182,
+			"p95_frame_ms": 61.14,
+			"view": "energy",
+			"viewport_px": [
+				948,
+				431
+			]
+		},
+		{
+			"draw_calls": 184,
+			"mean_frame_ms": 56.19,
+			"median_frame_ms": 58.41,
+			"objects": 184,
+			"p95_frame_ms": 60.48,
+			"view": "evening",
+			"viewport_px": [
+				948,
+				431
+			]
+		},
+		{
+			"draw_calls": 160,
+			"mean_frame_ms": 79.53,
+			"median_frame_ms": 82.64,
+			"objects": 160,
+			"p95_frame_ms": 88.04,
+			"view": "landscape",
+			"viewport_px": [
+				1256,
+				431
+			]
+		}
+	],
+	"window_px": [
+		1280,
+		720
+	]
+}

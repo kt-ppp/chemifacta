@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json};
 
 use crate::challenge_session::ChallengeSession;
 use crate::lab_session::{LabSession, TemplateContext};
+use crate::process_session::ProcessSession;
 use chemifacta_challenge::InspectionReport;
 
 const FORMAT: &str = "chemifacta-m52-notebook-v1";
@@ -153,6 +154,38 @@ impl IRefCounted for NotebookSession {
 
 #[godot_api]
 impl NotebookSession {
+    /// Public calculated notes only; never fabricate calibrated measurements or
+    /// automatically promote an industrial claim from a deterministic solve.
+    #[func]
+    fn insert_process_record(
+        &mut self,
+        process: Gd<ProcessSession>,
+        metadata: VarDictionary,
+    ) -> VarDictionary {
+        response((|| {
+            let input: MetadataInput = from_dictionary(metadata)?;
+            let association = RecordAssociation {
+                sample_id: input.sample_id,
+                template_id: input.template_id,
+            };
+            self.file.validate_association(&association)?;
+            let record = process
+                .bind()
+                .notebook_record(input.metadata)
+                .map_err(|_| {
+                    BoundaryError::new(
+                        "process",
+                        "工程を先に正常に計算し、記録条件を確認してください。",
+                    )
+                })?;
+            let id = record.metadata.id;
+            let value = record_value(&record, Some(&association))?;
+            self.file.notebook.insert_record(record)?;
+            self.file.associations.insert(id, association);
+            Ok(json!({"ok": true, "record": value}))
+        })())
+    }
+
     #[func]
     fn insert_record(&mut self, lab: Gd<LabSession>, metadata: VarDictionary) -> VarDictionary {
         response((|| {

@@ -1,7 +1,7 @@
 extends Camera3D
 ## Metres in world space; independent of facility data and renderer.
 var focus := Vector3(38, 0, 0)
-var distance := 175.0
+var distance := 160.0
 var yaw := 0.24
 var pitch := deg_to_rad(36.0)
 var input_enabled := false
