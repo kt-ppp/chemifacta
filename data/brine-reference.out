@@ -1,0 +1,474 @@
+   Input file: /home/ktppp/projects/mygames/chemifacta/data/brine-reference.pqi
+  Output file: /tmp/chemifacta-brine-reference/brine-reference.out
+Database file: /home/ktppp/projects/mygames/chemifacta/data/pitzer.dat
+
+------------------
+Reading data base.
+------------------
+
+WARNING: Unknown input, no keyword has been specified.
+	SOLUTION_MASTER_SPECIES
+	SOLUTION_SPECIES
+	PHASES
+	PITZER
+	GAS_BINARY_PARAMETERS
+	EXCHANGE_MASTER_SPECIES
+	EXCHANGE_SPECIES
+	SURFACE_MASTER_SPECIES
+	SURFACE_SPECIES
+	MEAN_GAMMAS
+	END
+------------------------------------
+Reading input data for simulation 1.
+------------------------------------
+
+	SELECTED_OUTPUT 1
+	    file brine-reference.tsv
+	    high_precision true
+	    reset false
+	    simulation true
+	    state true
+	    solution true
+	    ph true
+	    water true
+	    totals C Na Cl
+	    molalities CO2 HCO3- CO3-2 Na+ Cl-
+	    activities H+ Na+ Cl- H2O
+	    saturation_indices CO2(g) Halite
+	    equilibrium_phases Halite
+	TITLE Pure water equilibrated with CO2 at log10 fugacity(atm)=-3.5
+	SOLUTION 1
+	    temp 25
+	    pH 7 charge
+	    water 1
+	EQUILIBRIUM_PHASES 1
+	    CO2(g) -3.5 10
+	END
+-----
+TITLE
+-----
+
+ Pure water equilibrated with CO2 at log10 fugacity(atm)=-3.5
+
+-------------------------------------------
+Beginning of initial solution calculations.
+-------------------------------------------
+
+Initial solution 1.	
+
+-----------------------------Solution composition------------------------------
+
+	Elements           Molality       Moles
+
+	Pure water     
+
+----------------------------Description of solution----------------------------
+
+                                       pH  =   6.997      Charge balance
+                                       pe  =   4.000    
+      Specific Conductance (µS/cm,  25°C)  = 0
+                          Density (g/cm³)  =   0.99704
+                               Volume (L)  =   1.00297
+                        Viscosity (mPa s)  =   0.89002
+                        Activity of water  =   1.000
+                 Ionic strength (mol/kgw)  =   1.006e-07
+                       Mass of water (kg)  =   1.000e+00
+                 Total alkalinity (eq/kg)  =   2.118e-22
+                         Temperature (°C)  =  25.00
+                  Electrical balance (eq)  =  -2.118e-22
+ Percent error, 100*(Cat-|An|)/(Cat+|An|)  =  -0.00
+                               Iterations  =   5
+                         Gamma iterations  =   2
+                      Osmotic coefficient  =   0.99988
+                         Density of water  =   0.99704
+                                  Total H  = 1.110124e+02
+                                  Total O  = 5.550622e+01
+
+----------------------------Distribution of species----------------------------
+
+                                                    MacInnes  MacInnes
+                                MacInnes       Log       Log       Log    mole V
+   Species          Molality    Activity  Molality  Activity     Gamma   cm³/mol
+
+   OH-             1.006e-07   1.006e-07    -6.997    -6.997    -0.000     -4.14
+   H+              1.006e-07   1.006e-07    -6.997    -6.997    -0.000      0.00
+   H2O             5.551e+01   1.000e+00     1.744    -0.000     0.000     18.07
+
+------------------------------Saturation indices-------------------------------
+
+  Phase               SI** log IAP   log K(298 K,   1 atm)
+
+  H2O(g)           -1.50     -0.00    1.50  H2O
+
+**For a gas, SI = log10(fugacity). Fugacity = pressure * phi / 1 atm.
+  For ideal gases, phi = 1.
+
+-----------------------------------------
+Beginning of batch-reaction calculations.
+-----------------------------------------
+
+Reaction step 1.
+
+Using solution 1.	
+Using pure phase assemblage 1.	
+
+-------------------------------Phase assemblage--------------------------------
+
+                                                      Moles in assemblage
+Phase               SI  log IAP  log K(T, P)   Initial       Final       Delta
+
+CO2(g)           -3.50    -4.97     -1.47    1.000e+01   1.000e+01  -1.306e-05
+
+-----------------------------Solution composition------------------------------
+
+	Elements           Molality       Moles
+
+	C                 1.306e-05   1.306e-05
+
+----------------------------Description of solution----------------------------
+
+                                       pH  =   5.653      Charge balance
+                                       pe  =   4.000      Adjusted to redox equilibrium
+      Specific Conductance (µS/cm,  25°C)  = 0
+                          Density (g/cm³)  =   0.99704
+                               Volume (L)  =   1.00297
+                        Viscosity (mPa s)  =   0.89003
+                        Activity of water  =   1.000
+                 Ionic strength (mol/kgw)  =   2.228e-06
+                       Mass of water (kg)  =   1.000e+00
+                 Total alkalinity (eq/kg)  =   5.720e-21
+                       Total CO2 (mol/kg)  =   1.306e-05
+                         Temperature (°C)  =  25.00
+                  Electrical balance (eq)  =  -5.720e-21
+ Percent error, 100*(Cat-|An|)/(Cat+|An|)  =  -0.00
+                               Iterations  =  12
+                         Gamma iterations  =   3
+                      Osmotic coefficient  =   0.99983
+                         Density of water  =   0.99704
+                                  Total H  = 1.110124e+02
+                                  Total O  = 5.550624e+01
+
+----------------------------Distribution of species----------------------------
+
+                                                    MacInnes  MacInnes
+                                MacInnes       Log       Log       Log    mole V
+   Species          Molality    Activity  Molality  Activity     Gamma   cm³/mol
+
+   H+              2.228e-06   2.224e-06    -5.652    -5.653    -0.001      0.00
+   OH-             4.559e-09   4.551e-09    -8.341    -8.342    -0.001     -4.14
+   H2O             5.551e+01   1.000e+00     1.744    -0.000     0.000     18.07
+C(4)          1.306e-05
+   CO2             1.083e-05   1.083e-05    -4.965    -4.965    -0.000     34.79
+   HCO3-           2.223e-06   2.219e-06    -5.653    -5.654    -0.001     22.46
+   CO3-2           4.601e-11   4.569e-11   -10.337   -10.340    -0.003     -5.04
+
+------------------------------Saturation indices-------------------------------
+
+  Phase               SI** log IAP   log K(298 K,   1 atm)
+
+  CO2(g)           -3.50     -4.97   -1.47  CO2	 Pressure   0.0 atm, phi 1.000
+  H2O(g)           -1.50     -0.00    1.50  H2O
+
+**For a gas, SI = log10(fugacity). Fugacity = pressure * phi / 1 atm.
+  For ideal gases, phi = 1.
+
+------------------
+End of simulation.
+------------------
+
+------------------------------------
+Reading input data for simulation 2.
+------------------------------------
+
+	TITLE Halite 1 mol in 1 kg water: insufficient solid to saturate
+	SOLUTION 2
+	    temp 25
+	    pH 7 charge
+	    water 1
+	EQUILIBRIUM_PHASES 2
+	    Halite 0 1
+	END
+-----
+TITLE
+-----
+
+ Halite 1 mol in 1 kg water: insufficient solid to saturate
+
+-------------------------------------------
+Beginning of initial solution calculations.
+-------------------------------------------
+
+Initial solution 2.	
+
+-----------------------------Solution composition------------------------------
+
+	Elements           Molality       Moles
+
+	Pure water     
+
+----------------------------Description of solution----------------------------
+
+                                       pH  =   6.997      Charge balance
+                                       pe  =   4.000    
+      Specific Conductance (µS/cm,  25°C)  = 0
+                          Density (g/cm³)  =   0.99704
+                               Volume (L)  =   1.00297
+                        Viscosity (mPa s)  =   0.89002
+                        Activity of water  =   1.000
+                 Ionic strength (mol/kgw)  =   1.006e-07
+                       Mass of water (kg)  =   1.000e+00
+                 Total alkalinity (eq/kg)  =   2.118e-22
+                         Temperature (°C)  =  25.00
+                  Electrical balance (eq)  =  -2.118e-22
+ Percent error, 100*(Cat-|An|)/(Cat+|An|)  =  -0.00
+                               Iterations  =   5
+                         Gamma iterations  =   2
+                      Osmotic coefficient  =   0.99988
+                         Density of water  =   0.99704
+                                  Total H  = 1.110124e+02
+                                  Total O  = 5.550622e+01
+
+----------------------------Distribution of species----------------------------
+
+                                                    MacInnes  MacInnes
+                                MacInnes       Log       Log       Log    mole V
+   Species          Molality    Activity  Molality  Activity     Gamma   cm³/mol
+
+   OH-             1.006e-07   1.006e-07    -6.997    -6.997    -0.000     -4.14
+   H+              1.006e-07   1.006e-07    -6.997    -6.997    -0.000      0.00
+   H2O             5.551e+01   1.000e+00     1.744    -0.000     0.000     18.07
+
+------------------------------Saturation indices-------------------------------
+
+  Phase               SI** log IAP   log K(298 K,   1 atm)
+
+  H2O(g)           -1.50     -0.00    1.50  H2O
+
+**For a gas, SI = log10(fugacity). Fugacity = pressure * phi / 1 atm.
+  For ideal gases, phi = 1.
+
+-----------------------------------------
+Beginning of batch-reaction calculations.
+-----------------------------------------
+
+Reaction step 1.
+
+Using solution 2.	
+Using pure phase assemblage 2.	
+
+-------------------------------Phase assemblage--------------------------------
+
+                                                      Moles in assemblage
+Phase               SI  log IAP  log K(T, P)   Initial       Final       Delta
+
+Halite           -1.95    -0.36      1.58    1.000e+00           0  -1.000e+00
+
+-----------------------------Solution composition------------------------------
+
+	Elements           Molality       Moles
+
+	Cl                1.000e+00   1.000e+00
+	Na                1.000e+00   1.000e+00
+
+----------------------------Description of solution----------------------------
+
+                                       pH  =   6.886      Charge balance
+                                       pe  =   4.000      Adjusted to redox equilibrium
+      Specific Conductance (µS/cm,  25°C)  = 84318
+                          Density (g/cm³)  =   1.03606
+                               Volume (L)  =   1.02160
+                        Viscosity (mPa s)  =   0.97321
+                        Activity of water  =   0.967
+                 Ionic strength (mol/kgw)  =   1.000e+00
+                       Mass of water (kg)  =   1.000e+00
+                 Total alkalinity (eq/kg)  =   8.089e-17
+                         Temperature (°C)  =  25.00
+                  Electrical balance (eq)  =  -1.359e-16
+ Percent error, 100*(Cat-|An|)/(Cat+|An|)  =  -0.00
+                               Iterations  =  18
+                         Gamma iterations  =   5
+                      Osmotic coefficient  =   0.93636
+                         Density of water  =   0.99704
+                                  Total H  = 1.110124e+02
+                                  Total O  = 5.550622e+01
+
+----------------------------Distribution of species----------------------------
+
+                                                    MacInnes  MacInnes
+                                MacInnes       Log       Log       Log    mole V
+   Species          Molality    Activity  Molality  Activity     Gamma   cm³/mol
+
+   OH-             1.371e-07   7.533e-08    -6.863    -7.123    -0.260     -2.10
+   H+              1.371e-07   1.299e-07    -6.863    -6.886    -0.023      0.00
+   H2O             5.551e+01   9.668e-01     1.744    -0.015     0.000     18.07
+Cl            1.000e+00
+   Cl-             1.000e+00   6.043e-01     0.000    -0.219    -0.219     18.94
+Na            1.000e+00
+   Na+             1.000e+00   7.147e-01     0.000    -0.146    -0.146     -0.31
+
+------------------------------Saturation indices-------------------------------
+
+  Phase               SI** log IAP   log K(298 K,   1 atm)
+
+  H2O(g)           -1.52     -0.01    1.50  H2O
+  Halite           -1.95     -0.36    1.58  NaCl
+
+**For a gas, SI = log10(fugacity). Fugacity = pressure * phi / 1 atm.
+  For ideal gases, phi = 1.
+
+------------------
+End of simulation.
+------------------
+
+------------------------------------
+Reading input data for simulation 3.
+------------------------------------
+
+	TITLE Halite 10 mol in 1 kg water: saturated solution with residual solid
+	SOLUTION 3
+	    temp 25
+	    pH 7 charge
+	    water 1
+	EQUILIBRIUM_PHASES 3
+	    Halite 0 10
+	END
+-----
+TITLE
+-----
+
+ Halite 10 mol in 1 kg water: saturated solution with residual solid
+
+-------------------------------------------
+Beginning of initial solution calculations.
+-------------------------------------------
+
+Initial solution 3.	
+
+-----------------------------Solution composition------------------------------
+
+	Elements           Molality       Moles
+
+	Pure water     
+
+----------------------------Description of solution----------------------------
+
+                                       pH  =   6.997      Charge balance
+                                       pe  =   4.000    
+      Specific Conductance (µS/cm,  25°C)  = 0
+                          Density (g/cm³)  =   0.99704
+                               Volume (L)  =   1.00297
+                        Viscosity (mPa s)  =   0.89002
+                        Activity of water  =   1.000
+                 Ionic strength (mol/kgw)  =   1.006e-07
+                       Mass of water (kg)  =   1.000e+00
+                 Total alkalinity (eq/kg)  =   2.118e-22
+                         Temperature (°C)  =  25.00
+                  Electrical balance (eq)  =  -2.118e-22
+ Percent error, 100*(Cat-|An|)/(Cat+|An|)  =  -0.00
+                               Iterations  =   5
+                         Gamma iterations  =   2
+                      Osmotic coefficient  =   0.99988
+                         Density of water  =   0.99704
+                                  Total H  = 1.110124e+02
+                                  Total O  = 5.550622e+01
+
+----------------------------Distribution of species----------------------------
+
+                                                    MacInnes  MacInnes
+                                MacInnes       Log       Log       Log    mole V
+   Species          Molality    Activity  Molality  Activity     Gamma   cm³/mol
+
+   OH-             1.006e-07   1.006e-07    -6.997    -6.997    -0.000     -4.14
+   H+              1.006e-07   1.006e-07    -6.997    -6.997    -0.000      0.00
+   H2O             5.551e+01   1.000e+00     1.744    -0.000     0.000     18.07
+
+------------------------------Saturation indices-------------------------------
+
+  Phase               SI** log IAP   log K(298 K,   1 atm)
+
+  H2O(g)           -1.50     -0.00    1.50  H2O
+
+**For a gas, SI = log10(fugacity). Fugacity = pressure * phi / 1 atm.
+  For ideal gases, phi = 1.
+
+-----------------------------------------
+Beginning of batch-reaction calculations.
+-----------------------------------------
+
+Reaction step 1.
+
+Using solution 3.	
+Using pure phase assemblage 3.	
+
+-------------------------------Phase assemblage--------------------------------
+
+                                                      Moles in assemblage
+Phase               SI  log IAP  log K(T, P)   Initial       Final       Delta
+
+Halite           -0.00     1.58      1.58    1.000e+01   3.871e+00  -6.129e+00
+
+-----------------------------Solution composition------------------------------
+
+	Elements           Molality       Moles
+
+	Cl                6.129e+00   6.129e+00
+	Na                6.129e+00   6.129e+00
+
+----------------------------Description of solution----------------------------
+
+                                       pH  =   6.378      Charge balance
+                                       pe  =   4.000      Adjusted to redox equilibrium
+      Specific Conductance (µS/cm,  25°C)  = 250788
+                          Density (g/cm³)  =   1.19761
+                               Volume (L)  =   1.13410
+                        Viscosity (mPa s)  =   1.76422
+                        Activity of water  =   0.753
+                 Ionic strength (mol/kgw)  =   6.129e+00
+                       Mass of water (kg)  =   1.000e+00
+                 Total alkalinity (eq/kg)  =   3.658e-16
+                         Temperature (°C)  =  25.00
+                  Electrical balance (eq)  =   2.033e-16
+ Percent error, 100*(Cat-|An|)/(Cat+|An|)  =   0.00
+                               Iterations  =  20
+                         Gamma iterations  =   6
+                      Osmotic coefficient  =   1.28532
+                         Density of water  =   0.99704
+                                  Total H  = 1.110124e+02
+                                  Total O  = 5.550622e+01
+
+----------------------------Distribution of species----------------------------
+
+                                                    MacInnes  MacInnes
+                                MacInnes       Log       Log       Log    mole V
+   Species          Molality    Activity  Molality  Activity     Gamma   cm³/mol
+
+   OH-             5.471e-08   1.819e-08    -7.262    -7.740    -0.478      4.88
+   H+              5.471e-08   4.190e-07    -7.262    -6.378     0.884      0.00
+   H2O             5.551e+01   7.529e-01     1.744    -0.123     0.000     18.07
+Cl            6.129e+00
+   Cl-             6.129e+00   3.772e+00     0.787     0.577    -0.211     20.11
+Na            6.129e+00
+   Na+             6.129e+00   1.012e+01     0.787     1.005     0.218      1.28
+
+------------------------------Saturation indices-------------------------------
+
+  Phase               SI** log IAP   log K(298 K,   1 atm)
+
+  H2O(g)           -1.63     -0.12    1.50  H2O
+  Halite           -0.00      1.58    1.58  NaCl
+
+**For a gas, SI = log10(fugacity). Fugacity = pressure * phi / 1 atm.
+  For ideal gases, phi = 1.
+
+------------------
+End of simulation.
+------------------
+
+------------------------------------
+Reading input data for simulation 4.
+------------------------------------
+
+----------------------------------
+End of Run after 0.004284 Seconds.
+----------------------------------
+

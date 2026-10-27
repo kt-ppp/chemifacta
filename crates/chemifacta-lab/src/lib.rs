@@ -1,0 +1,835 @@
+//! Display-independent, transactional LAB simulation. See docs/lab/M3b.md.
+#![doc = include_str!("../../../docs/lab/M3b.md")]
+mod chemistry;
+mod instruments;
+pub mod model;
+
+use chemifacta_core::{
+    aqueous::{AqueousInput, SolverOptions, equilibrate},
+    units::{Pressure, Temperature, Volume},
+};
+use chemistry::{
+    Chemistry, REFERENCE_K, WATER_MOLAR_KG, core_error, finite, from_mixture, nonnegative,
+};
+pub use model::*;
+use thiserror::Error;
+
+#[derive(Debug, Error, PartialEq)]
+pub enum LabError {
+    #[error("invalid laboratory input: {0}")]
+    Invalid(String),
+    #[error("container does not exist: {0}")]
+    MissingVessel(String),
+    #[error("instrument or heater does not exist: {0}")]
+    MissingEquipment(String),
+    #[error("container {vessel} capacity exceeded: {volume_m3} m3 > {capacity_m3} m3")]
+    Capacity {
+        vessel: String,
+        volume_m3: f64,
+        capacity_m3: f64,
+    },
+    #[error(
+        "container {vessel} temperature {temperature_k} K outside thermal model/material limits"
+    )]
+    Temperature { vessel: String, temperature_k: f64 },
+    #[error("chemistry data/model error: {0}")]
+    Chemistry(String),
+    #[error("element, charge or heat conservation failed: {0}")]
+    Conservation(String),
+    #[error("replay model/data mismatch or step divergence: {0}")]
+    Replay(String),
+}
+
+/// True state is backend-only. Use StepResult::player_view for M5 presentation.
+pub struct Lab {
+    chemistry: Chemistry,
+    initial: Bench,
+    state: Bench,
+    seed: u64,
+    rng: u64,
+    steps: Vec<RecordedStep>,
+    manifest: ModelManifest,
+}
+
+impl Lab {
+    /// Initialization does not secretly run reactions, consume RNG, or change T.
+    /// Initial compositions may be un-equilibrated until Mix/Advance is called.
+    pub fn new(mut bench: Bench, seed: u64) -> Result<Self, LabError> {
+        let chemistry = Chemistry::builtin()?;
+        for v in bench.vessels.values_mut() {
+            v.inventory = chemistry.normalize(&v.inventory)?;
+            // Deserialized pH is not trusted as a measurement truth source.
+            v.equilibrium_ph = None;
+        }
+        bench.escaped = chemistry.normalize(&bench.escaped)?;
+        let manifest = chemistry.manifest();
+        let lab = Self {
+            chemistry,
+            initial: bench.clone(),
+            state: bench,
+            seed,
+            rng: seed,
+            steps: Vec::new(),
+            manifest,
+        };
+        lab.validate(&lab.state)?;
+        Ok(lab)
+    }
+
+    pub fn state(&self) -> &Bench {
+        &self.state
+    }
+    pub fn manifest(&self) -> &ModelManifest {
+        &self.manifest
+    }
+    pub fn totals(&self) -> Result<ConservedTotals, LabError> {
+        self.chemistry.totals(&self.state)
+    }
+
+    pub fn record(&self) -> ExperimentRecord {
+        ExperimentRecord {
+            initial: self.initial.clone(),
+            seed: self.seed,
+            manifest: self.manifest.clone(),
+            steps: self.steps.clone(),
+            final_state: self.state.clone(),
+        }
+    }
+
+    /// Errors roll back material, temperature, clock, RNG, and history together.
+    pub fn execute(&mut self, operation: Operation) -> Result<StepResult, LabError> {
+        let mut next = self.state.clone();
+        let mut rng = self.rng;
+        let before = self.chemistry.totals(&next)?;
+        let initial_h = self.chemistry.bench_enthalpy(&next)?;
+        let mut result = StepResult {
+            time_s: next.elapsed_s,
+            measurements: Vec::new(),
+            indicator: None,
+            observations: Vec::new(),
+            warnings: vec![
+                Warning::ConstantCpLocalApproximation,
+                Warning::ApparatusParametersAssumed,
+                Warning::AdditiveVolumeAndSolidDensityApproximation,
+                Warning::GasReactionsNotModeled,
+            ],
+            heat: HeatLedger {
+                before_j: initial_h,
+                ..HeatLedger::default()
+            },
+            before: before.clone(),
+            after: before,
+        };
+        self.apply(&mut next, &operation, &mut result, &mut rng)?;
+        self.validate(&next)?;
+        result.after = self.chemistry.totals(&next)?;
+        check_conservation(&result.before, &result.after)?;
+        let heat = &mut result.heat;
+        heat.after_j = self.chemistry.bench_enthalpy(&next)?;
+        heat.residual_j = heat.after_j
+            - heat.before_j
+            - heat.heater_j
+            - heat.ambient_j
+            - heat.bath_j
+            - heat.external_evaporation_j;
+        finite(heat.residual_j, "heat residual")?;
+        // Absolute formation enthalpies can be large; account for cancellation.
+        if heat.residual_j.abs() > 2e-6 + 2e-12 * initial_h.abs().max(heat.after_j.abs()) {
+            return Err(LabError::Conservation(format!(
+                "heat residual {} J",
+                heat.residual_j
+            )));
+        }
+        result.time_s = next.elapsed_s;
+        self.steps.push(RecordedStep {
+            operation,
+            result: result.clone(),
+        });
+        self.state = next;
+        self.rng = rng;
+        Ok(result)
+    }
+
+    /// Replay compares every result and final state; serializer must preserve f64
+    /// round trips. Same build/CPU is the scope of bit reproducibility.
+    pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
+        let mut lab = Self::new(record.initial.clone(), record.seed)?;
+        if record.manifest != lab.manifest {
+            return Err(LabError::Replay("model manifest".into()));
+        }
+        for (index, step) in record.steps.iter().enumerate() {
+            let actual = lab.execute(step.operation.clone())?;
+            if actual != step.result {
+                return Err(LabError::Replay(format!("step {index}")));
+            }
+        }
+        if lab.state != record.final_state {
+            return Err(LabError::Replay("final state".into()));
+        }
+        Ok(lab)
+    }
+
+    fn vessel<'a>(&self, bench: &'a Bench, id: &str) -> Result<&'a Vessel, LabError> {
+        bench
+            .vessels
+            .get(id)
+            .ok_or_else(|| LabError::MissingVessel(id.into()))
+    }
+
+    fn validate(&self, bench: &Bench) -> Result<(), LabError> {
+        thermal_range("ambient", bench.ambient_temperature_k, 308.15)?;
+        nonnegative(bench.elapsed_s, "elapsed seconds")?;
+        finite(bench.escaped_enthalpy_j, "escaped enthalpy")?;
+        // Escaped phase inventory is a material sink, not an active gas reactor.
+        for a in &bench.escaped {
+            if a.phase != Phase::Gas
+                || self.chemistry.species(&a.formula, a.phase)?
+                    != self.chemistry.species("H2O", Phase::Gas)?
+            {
+                return Err(LabError::Invalid(
+                    "escaped inventory only supports water vapor".into(),
+                ));
+            }
+        }
+        for (id, v) in &bench.vessels {
+            if id.is_empty() {
+                return Err(LabError::Invalid("empty vessel ID".into()));
+            }
+            if nonnegative(v.spec.capacity_m3, "capacity")? == 0.0
+                || nonnegative(v.spec.heat_capacity_j_per_k, "apparatus heat capacity")? == 0.0
+            {
+                return Err(LabError::Invalid(
+                    "capacity and apparatus heat capacity must be positive".into(),
+                ));
+            }
+            nonnegative(v.spec.tare_kg, "tare mass")?;
+            nonnegative(v.spec.ambient_conductance_w_per_k, "conductance")?;
+            finite(v.spec.maximum_temperature_k, "material temperature limit")?;
+            if v.spec.maximum_temperature_k < 288.15 {
+                return Err(LabError::Invalid(
+                    "material temperature limit is below the model range".into(),
+                ));
+            }
+            thermal_range(id, v.temperature_k, v.spec.maximum_temperature_k)?;
+            if let Some(t) = v.bath_k {
+                thermal_range(id, t, v.spec.maximum_temperature_k)?;
+                if t != v.temperature_k {
+                    return Err(LabError::Invalid(
+                        "bath and vessel temperature differ".into(),
+                    ));
+                }
+            }
+            if v.inventory.iter().any(|a| a.phase == Phase::Gas) {
+                return Err(LabError::Invalid(
+                    "open LAB vessels do not retain gas; gas reactions unsupported".into(),
+                ));
+            }
+            for a in v.inventory.iter().filter(|a| a.phase == Phase::Liquid) {
+                if self.chemistry.species(&a.formula, a.phase)?
+                    != self.chemistry.species("H2O", Phase::Liquid)?
+                {
+                    return Err(LabError::Invalid("only water solvent is supported".into()));
+                }
+            }
+            let volume = self.chemistry.occupied_volume(&v.inventory)?;
+            if volume > v.spec.capacity_m3 {
+                return Err(LabError::Capacity {
+                    vessel: id.clone(),
+                    volume_m3: volume,
+                    capacity_m3: v.spec.capacity_m3,
+                });
+            }
+            let cp = self.chemistry.cp(&v.inventory)? + v.spec.heat_capacity_j_per_k;
+            if finite(cp, "heat capacity")? <= 0.0 {
+                return Err(LabError::Invalid("nonpositive total heat capacity".into()));
+            }
+            self.chemistry.enthalpy(&v.inventory, v.temperature_k)?;
+        }
+        for i in bench.instruments.values() {
+            instruments::validate(i)?;
+        }
+        for h in bench.heaters.values() {
+            nonnegative(h.maximum_power_w, "maximum heater power")?;
+            nonnegative(h.power_w, "heater power")?;
+            fraction(h.evaporation_fraction)?;
+            if h.power_w > h.maximum_power_w {
+                return Err(LabError::Invalid("heater exceeds rated power".into()));
+            }
+            if let Some(id) = &h.vessel {
+                self.vessel(bench, id)?;
+            } else if h.power_w != 0.0 {
+                return Err(LabError::Invalid("powered heater has no vessel".into()));
+            }
+        }
+        self.chemistry.totals(bench)?;
+        Ok(())
+    }
+
+    fn apply(
+        &self,
+        b: &mut Bench,
+        op: &Operation,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        match op {
+            Operation::Transfer {
+                from,
+                to,
+                fraction: f,
+                selection,
+            } => {
+                self.transfer(b, from, to, *f, *selection, r)?;
+                self.equilibrium(b, from, r)?;
+                self.equilibrium(b, to, r)?;
+            }
+            Operation::WeighAdd {
+                from,
+                to,
+                mass_kg,
+                selection,
+            } => {
+                nonnegative(*mass_kg, "dose mass")?;
+                let source = self.vessel(b, from)?;
+                let selected: Vec<_> = source
+                    .inventory
+                    .iter()
+                    .filter(|a| selected(a.phase, *selection))
+                    .cloned()
+                    .collect();
+                let available = self.chemistry.mass(&selected)?;
+                if available <= 0.0 || *mass_kg > available {
+                    return Err(LabError::Invalid(
+                        "requested mass exceeds selected stock".into(),
+                    ));
+                }
+                r.warnings.push(Warning::IdealDispensing);
+                self.transfer(b, from, to, mass_kg / available, *selection, r)?;
+                self.equilibrium(b, from, r)?;
+                self.equilibrium(b, to, r)?;
+            }
+            Operation::Mix { vessel } => {
+                let mut v = self.vessel(b, vessel)?.clone();
+                v.mixed = true;
+                b.vessels.insert(vessel.clone(), v);
+                self.equilibrium(b, vessel, r)?;
+            }
+            Operation::SetBath {
+                vessel,
+                temperature_k,
+            } => {
+                let mut v = self.vessel(b, vessel)?.clone();
+                if let Some(t) = temperature_k {
+                    thermal_range(vessel, *t, v.spec.maximum_temperature_k)?;
+                    r.heat.bath_j += (self.chemistry.cp(&v.inventory)?
+                        + v.spec.heat_capacity_j_per_k)
+                        * (t - v.temperature_k);
+                    v.temperature_k = *t;
+                }
+                v.bath_k = *temperature_k;
+                v.equilibrium_ph = None;
+                b.vessels.insert(vessel.clone(), v);
+                self.equilibrium(b, vessel, r)?;
+            }
+            Operation::SetHeater {
+                heater,
+                vessel,
+                power_w,
+                evaporation_fraction,
+            } => {
+                self.vessel(b, vessel)?;
+                let h = b
+                    .heaters
+                    .get_mut(heater)
+                    .ok_or_else(|| LabError::MissingEquipment(heater.clone()))?;
+                nonnegative(*power_w, "heater power")?;
+                fraction(*evaporation_fraction)?;
+                if *power_w > h.maximum_power_w {
+                    return Err(LabError::Invalid("heater exceeds rated power".into()));
+                }
+                h.vessel = Some(vessel.clone());
+                h.power_w = *power_w;
+                h.evaporation_fraction = *evaporation_fraction;
+            }
+            Operation::Advance { seconds } => {
+                nonnegative(*seconds, "advance seconds")?;
+                // Bounded work, 1-s maximum fixed step plus a final remainder.
+                if *seconds > 86400.0 {
+                    return Err(LabError::Invalid(
+                        "advance is limited to 86400 s per operation".into(),
+                    ));
+                }
+                let mut remaining = *seconds;
+                while remaining > 0.0 {
+                    let dt = remaining.min(1.0);
+                    self.tick(b, dt, r)?;
+                    b.elapsed_s += dt;
+                    finite(b.elapsed_s, "clock")?;
+                    remaining -= dt;
+                }
+            }
+            Operation::Evaporate { vessel, water_kg } => {
+                nonnegative(*water_kg, "evaporated water mass")?;
+                self.evaporate(b, vessel, water_kg / WATER_MOLAR_KG, true, r)?;
+                self.equilibrium(b, vessel, r)?;
+            }
+            Operation::Dry { vessel } => {
+                let n = self
+                    .chemistry
+                    .water_mol(&self.vessel(b, vessel)?.inventory)?;
+                self.evaporate(b, vessel, n, true, r)?;
+                self.equilibrium(b, vessel, r)?;
+            }
+            Operation::Filter {
+                from,
+                filtrate,
+                paper,
+            } => {
+                if from == filtrate || from == paper || filtrate == paper {
+                    return Err(LabError::Invalid(
+                        "filter requires three distinct containers".into(),
+                    ));
+                }
+                self.vessel(b, from)?;
+                self.vessel(b, filtrate)?;
+                if self.vessel(b, paper)?.spec.kind != VesselKind::FilterPaper {
+                    return Err(LabError::Invalid(
+                        "residue destination must be filter paper".into(),
+                    ));
+                }
+                r.warnings.push(Warning::IdealFilterNoEntrainedLiquid);
+                if self
+                    .vessel(b, from)?
+                    .inventory
+                    .iter()
+                    .any(|a| selected(a.phase, Selection::Solid))
+                {
+                    self.transfer(b, from, paper, 1.0, Selection::Solid, r)?;
+                }
+                if self
+                    .vessel(b, from)?
+                    .inventory
+                    .iter()
+                    .any(|a| selected(a.phase, Selection::Liquid))
+                {
+                    self.transfer(b, from, filtrate, 1.0, Selection::Liquid, r)?;
+                }
+                self.equilibrium(b, filtrate, r)?;
+            }
+            Operation::Measure {
+                vessel,
+                instrument,
+                tare_kg,
+            } => {
+                let v = self.vessel(b, vessel)?;
+                let i = b
+                    .instruments
+                    .get(instrument)
+                    .ok_or_else(|| LabError::MissingEquipment(instrument.clone()))?;
+                finite(*tare_kg, "tare")?;
+                if i.kind != InstrumentKind::Balance && *tare_kg != 0.0 {
+                    return Err(LabError::Invalid("tare only applies to a balance".into()));
+                }
+                let (truth, unit) = match i.kind {
+                    InstrumentKind::Balance => (
+                        self.chemistry.mass(&v.inventory)? + v.spec.tare_kg - tare_kg,
+                        Unit::Kilogram,
+                    ),
+                    InstrumentKind::Thermometer => (v.temperature_k, Unit::Kelvin),
+                    InstrumentKind::Volume => {
+                        (self.chemistry.volume(&v.inventory)?, Unit::CubicMetre)
+                    }
+                    InstrumentKind::PhMeter => match v.equilibrium_ph {
+                        Some(ph) => (ph, Unit::Ph),
+                        None => {
+                            r.warnings.push(Warning::PhUnavailable {
+                                vessel: vessel.clone(),
+                            });
+                            return Ok(());
+                        }
+                    },
+                };
+                if i.calibration == Calibration::Uncalibrated {
+                    r.warnings.push(Warning::UncalibratedInstrument);
+                }
+                r.measurements.push(instruments::measure(
+                    truth,
+                    unit,
+                    vessel,
+                    instrument,
+                    b.elapsed_s,
+                    i,
+                    rng,
+                )?);
+            }
+            Operation::Calibrate {
+                instrument,
+                systematic_bias,
+            } => {
+                finite(*systematic_bias, "calibration residual bias")?;
+                let i = b
+                    .instruments
+                    .get_mut(instrument)
+                    .ok_or_else(|| LabError::MissingEquipment(instrument.clone()))?;
+                i.systematic_bias = *systematic_bias;
+                i.calibration = Calibration::Calibrated;
+            }
+            Operation::Indicate { vessel, indicator } => {
+                let v = self.vessel(b, vessel)?;
+                r.warnings.push(Warning::IndicatorIsNonPerturbingProbe);
+                if let Some(ph) = v.equilibrium_ph {
+                    if let Some(reading) = instruments::indicate(ph, vessel, *indicator) {
+                        r.indicator = Some(reading);
+                    } else {
+                        r.warnings.push(Warning::IndicatorOutsideColorModel);
+                    }
+                } else {
+                    r.warnings.push(Warning::PhUnavailable {
+                        vessel: vessel.clone(),
+                    });
+                }
+            }
+            Operation::Observe { vessel } => {
+                let v = self.vessel(b, vessel)?;
+                let solids = self.solid_info(&v.inventory)?;
+                let kind = if solids.0 > 1e-8 {
+                    if self.chemistry.water_mol(&v.inventory)? > 0.0 && v.mixed {
+                        ObservationKind::Turbid { color: solids.1 }
+                    } else {
+                        ObservationKind::SolidPresent { color: solids.1 }
+                    }
+                } else {
+                    ObservationKind::NoVisibleChange
+                };
+                r.observations.push(Observation {
+                    vessel: vessel.clone(),
+                    kind,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn transfer(
+        &self,
+        b: &mut Bench,
+        from: &str,
+        to: &str,
+        f: f64,
+        selection: Selection,
+        r: &mut StepResult,
+    ) -> Result<(), LabError> {
+        fraction(f)?;
+        if from == to {
+            return Err(LabError::Invalid(
+                "source and destination must differ".into(),
+            ));
+        }
+        let mut source = self.vessel(b, from)?.clone();
+        let mut dest = self.vessel(b, to)?.clone();
+        if selection == Selection::Suspension && !source.mixed {
+            return Err(LabError::Invalid(
+                "mix before transferring a homogeneous suspension".into(),
+            ));
+        }
+        let mut moved = Vec::new();
+        for a in &mut source.inventory {
+            if selected(a.phase, selection) {
+                let n = a.mol * f;
+                moved.push(ChemicalAmount {
+                    mol: n,
+                    ..a.clone()
+                });
+                a.mol -= n;
+            }
+        }
+        if moved.iter().all(|a| a.mol == 0.0) {
+            return Err(LabError::Invalid("no material in selected phase".into()));
+        }
+        let old_cp = self.chemistry.cp(&dest.inventory)? + dest.spec.heat_capacity_j_per_k;
+        let sensible = old_cp * (dest.temperature_k - REFERENCE_K)
+            + self.chemistry.cp(&moved)? * (source.temperature_k - REFERENCE_K);
+        dest.inventory.extend(moved);
+        dest.inventory = self.chemistry.normalize(&dest.inventory)?;
+        let new_cp = self.chemistry.cp(&dest.inventory)? + dest.spec.heat_capacity_j_per_k;
+        let mixed_t = REFERENCE_K + sensible / new_cp;
+        if let Some(t) = dest.bath_k {
+            r.heat.bath_j += new_cp * (t - mixed_t);
+        }
+        dest.temperature_k = dest.bath_k.unwrap_or(mixed_t);
+        dest.equilibrium_ph = None;
+        dest.mixed = selection == Selection::Suspension;
+        source.inventory = self.chemistry.normalize(&source.inventory)?;
+        source.equilibrium_ph = None;
+        b.vessels.insert(from.into(), source);
+        b.vessels.insert(to.into(), dest);
+        Ok(())
+    }
+
+    fn equilibrium(&self, b: &mut Bench, id: &str, r: &mut StepResult) -> Result<(), LabError> {
+        let mut v = self.vessel(b, id)?.clone();
+        v.equilibrium_ph = None;
+        if self.chemistry.water_mol(&v.inventory)? == 0.0 {
+            if v.inventory.iter().any(|a| a.phase == Phase::Aqueous) {
+                r.warnings.push(Warning::DryResidueSpeciationUnavailable);
+            }
+            b.vessels.insert(id.into(), v);
+            return Ok(());
+        }
+        r.warnings.push(Warning::InstantEquilibriumNoKinetics);
+        if v.temperature_k != REFERENCE_K {
+            r.warnings.push(Warning::EquilibriumOutsideRange {
+                vessel: id.into(),
+                temperature_k: v.temperature_k,
+            });
+            b.vessels.insert(id.into(), v);
+            return Ok(());
+        }
+        let input = AqueousInput {
+            inventory: self.chemistry.mixture(&v.inventory)?,
+            volume: Volume(self.chemistry.volume(&v.inventory)?),
+            temperature: Temperature(v.temperature_k),
+            pressure: Pressure(100000.0),
+        };
+        let result = match equilibrate(
+            &input,
+            &self.chemistry.equilibrium,
+            &self.chemistry.elements,
+            &SolverOptions::default(),
+        ) {
+            Ok(result) => result,
+            Err(error) => {
+                r.warnings.push(Warning::EquilibriumUnavailable {
+                    vessel: id.into(),
+                    reason: error.to_string(),
+                });
+                b.vessels.insert(id.into(), v);
+                return Ok(());
+            }
+        };
+        r.warnings
+            .extend([Warning::DiluteSolventApproximation, Warning::IdealActivity]);
+        let before_solid = self.solid_info(&v.inventory)?;
+        let before_h = self.chemistry.enthalpy(&v.inventory, REFERENCE_K)?;
+        let new_inventory = from_mixture(&result.inventory);
+        let after_h = self.chemistry.enthalpy(&new_inventory, REFERENCE_K)?;
+        let release = before_h - after_h;
+        r.heat.reaction_release_j += release;
+        v.inventory = new_inventory;
+        let after_solid = self.solid_info(&v.inventory)?;
+        if after_solid.0 - before_solid.0 > 1e-8 {
+            r.observations.push(Observation {
+                vessel: id.into(),
+                kind: ObservationKind::PrecipitateAppeared {
+                    color: after_solid.1,
+                },
+            });
+        } else if before_solid.0 > 1e-8 && after_solid.0 <= 1e-8 {
+            r.observations.push(Observation {
+                vessel: id.into(),
+                kind: ObservationKind::SolidDisappeared,
+            });
+        }
+        if v.bath_k.is_some() {
+            r.heat.bath_j -= release;
+        } else {
+            v.temperature_k +=
+                release / (self.chemistry.cp(&v.inventory)? + v.spec.heat_capacity_j_per_k);
+        }
+        if v.temperature_k == REFERENCE_K {
+            v.equilibrium_ph = Some(result.ph);
+        } else {
+            r.warnings.push(Warning::EquilibriumOutsideRange {
+                vessel: id.into(),
+                temperature_k: v.temperature_k,
+            });
+        }
+        b.vessels.insert(id.into(), v);
+        Ok(())
+    }
+
+    fn solid_info(&self, inventory: &[ChemicalAmount]) -> Result<(f64, Color), LabError> {
+        let agcl = self.chemistry.species("AgCl", Phase::Solid)?;
+        let mut n = 0.0;
+        let mut all_white = true;
+        for a in inventory
+            .iter()
+            .filter(|a| a.phase == Phase::Solid && a.mol > 1e-8)
+        {
+            n += a.mol;
+            all_white &= self.chemistry.species(&a.formula, a.phase)? == agcl;
+        }
+        Ok((
+            n,
+            if all_white && n > 0.0 {
+                Color::White
+            } else {
+                Color::Unspecified
+            },
+        ))
+    }
+
+    fn evaporate(
+        &self,
+        b: &mut Bench,
+        id: &str,
+        mol: f64,
+        external: bool,
+        r: &mut StepResult,
+    ) -> Result<f64, LabError> {
+        nonnegative(mol, "evaporation mol")?;
+        let mut v = self.vessel(b, id)?.clone();
+        let mut inventory = self.chemistry.mixture(&v.inventory)?;
+        let water = self.chemistry.species("H2O", Phase::Liquid)?;
+        let available = inventory.amount(&water).0;
+        if mol > available {
+            return Err(LabError::Invalid(
+                "evaporation exceeds solvent inventory".into(),
+            ));
+        }
+        if mol == 0.0 {
+            return Ok(0.0);
+        }
+        inventory
+            .set_amount(
+                water,
+                chemifacta_core::units::AmountOfSubstance(available - mol),
+            )
+            .map_err(core_error)?;
+        let liquid = vec![ChemicalAmount {
+            formula: "H2O".into(),
+            phase: Phase::Liquid,
+            mol,
+        }];
+        let gas = vec![ChemicalAmount {
+            formula: "H2O".into(),
+            phase: Phase::Gas,
+            mol,
+        }];
+        let gas_h = self.chemistry.enthalpy(&gas, v.temperature_k)?;
+        let latent = gas_h - self.chemistry.enthalpy(&liquid, v.temperature_k)?;
+        finite(latent, "latent heat")?;
+        b.escaped.extend(gas);
+        b.escaped = self.chemistry.normalize(&b.escaped)?;
+        b.escaped_enthalpy_j += gas_h;
+        v.inventory = from_mixture(&inventory);
+        v.equilibrium_ph = None;
+        b.vessels.insert(id.into(), v);
+        r.heat.latent_j += latent;
+        if external {
+            r.heat.external_evaporation_j += latent;
+        }
+        r.warnings
+            .push(Warning::PrescribedEvaporationNoGasEquilibrium);
+        r.observations.push(Observation {
+            vessel: id.into(),
+            kind: ObservationKind::SolventLevelFell,
+        });
+        Ok(latent)
+    }
+
+    fn tick(&self, b: &mut Bench, dt: f64, r: &mut StepResult) -> Result<(), LabError> {
+        let ids: Vec<_> = b.vessels.keys().cloned().collect();
+        for id in ids {
+            let mut heater_power = 0.0;
+            let mut latent_power = 0.0;
+            for h in b
+                .heaters
+                .values()
+                .filter(|h| h.vessel.as_ref() == Some(&id))
+            {
+                heater_power += h.power_w;
+                latent_power += h.power_w * h.evaporation_fraction;
+            }
+            let old = self.vessel(b, &id)?.clone();
+            let unit_liquid = vec![ChemicalAmount {
+                formula: "H2O".into(),
+                phase: Phase::Liquid,
+                mol: 1.0,
+            }];
+            let unit_gas = vec![ChemicalAmount {
+                phase: Phase::Gas,
+                ..unit_liquid[0].clone()
+            }];
+            let latent_per_mol = self.chemistry.enthalpy(&unit_gas, old.temperature_k)?
+                - self.chemistry.enthalpy(&unit_liquid, old.temperature_k)?;
+            let n =
+                (latent_power * dt / latent_per_mol).min(self.chemistry.water_mol(&old.inventory)?);
+            let latent = self.evaporate(b, &id, n, false, r)?;
+            let mut v = self.vessel(b, &id)?.clone();
+            let cp = self.chemistry.cp(&v.inventory)? + v.spec.heat_capacity_j_per_k;
+            let sensible_power = heater_power - latent / dt;
+            let ua = v.spec.ambient_conductance_w_per_k;
+            let t = if let Some(bath) = v.bath_k {
+                bath
+            } else if ua == 0.0 {
+                v.temperature_k + sensible_power * dt / cp
+            } else {
+                let decay = -(-ua * dt / cp).exp_m1();
+                v.temperature_k
+                    + ((b.ambient_temperature_k - v.temperature_k) + sensible_power / ua) * decay
+            };
+            let sensible_change = cp * (t - v.temperature_k);
+            let ambient = if v.bath_k.is_some() {
+                ua * (b.ambient_temperature_k - v.temperature_k) * dt
+            } else {
+                sensible_change - sensible_power * dt
+            };
+            r.heat.heater_j += heater_power * dt;
+            r.heat.ambient_j += ambient;
+            if v.bath_k.is_some() {
+                r.heat.bath_j += sensible_change - sensible_power * dt - ambient;
+            }
+            v.temperature_k = t;
+            v.equilibrium_ph = None;
+            thermal_range(&id, t, v.spec.maximum_temperature_k)?;
+            b.vessels.insert(id.clone(), v);
+            self.equilibrium(b, &id, r)?;
+        }
+        Ok(())
+    }
+}
+
+fn selected(phase: Phase, selection: Selection) -> bool {
+    match selection {
+        Selection::Liquid => matches!(phase, Phase::Liquid | Phase::Aqueous),
+        Selection::Solid => phase == Phase::Solid,
+        Selection::Suspension => phase != Phase::Gas,
+    }
+}
+
+fn fraction(value: f64) -> Result<(), LabError> {
+    finite(value, "fraction")?;
+    if (0.0..=1.0).contains(&value) {
+        Ok(())
+    } else {
+        Err(LabError::Invalid(
+            "fraction must be between zero and one".into(),
+        ))
+    }
+}
+
+fn thermal_range(id: &str, t: f64, maximum: f64) -> Result<(), LabError> {
+    if t.is_finite() && maximum.is_finite() && (288.15..=308.15).contains(&t) && t <= maximum {
+        Ok(())
+    } else {
+        Err(LabError::Temperature {
+            vessel: id.into(),
+            temperature_k: t,
+        })
+    }
+}
+
+fn check_conservation(before: &ConservedTotals, after: &ConservedTotals) -> Result<(), LabError> {
+    for key in before.elements_mol.keys().chain(after.elements_mol.keys()) {
+        let a = before.elements_mol.get(key).copied().unwrap_or(0.0);
+        let b = after.elements_mol.get(key).copied().unwrap_or(0.0);
+        if (a - b).abs() > 1e-10 + 2e-10 * a.abs().max(b.abs()) {
+            return Err(LabError::Conservation(key.clone()));
+        }
+    }
+    if (before.charge_c - after.charge_c).abs() > 2e-7 {
+        return Err(LabError::Conservation("charge".into()));
+    }
+    Ok(())
+}

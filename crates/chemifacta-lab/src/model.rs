@@ -1,0 +1,453 @@
+//! Serializable boundary types. Quantities use SI except explicitly named pH.
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+/// Stable within this model version; core's composition identity is not an
+/// eventual isomer/polymorph ID. Inventories are backend data, not UI disclosure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Phase {
+    Solid,
+    Liquid,
+    Gas,
+    Aqueous,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChemicalAmount {
+    pub formula: String,
+    pub phase: Phase,
+    pub mol: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum VesselKind {
+    Beaker,
+    Flask,
+    TestTube,
+    EvaporatingDish,
+    FilterPaper,
+    GraduatedCylinder,
+    ReagentBottle,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Material {
+    Borosilicate,
+    Porcelain,
+    Paper,
+    Polymer,
+}
+
+/// Apparatus parameters are explicit scenario assumptions, not certified specs.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VesselSpec {
+    pub kind: VesselKind,
+    pub material: Material,
+    pub capacity_m3: f64,
+    pub maximum_temperature_k: f64,
+    pub tare_kg: f64,
+    pub heat_capacity_j_per_k: f64,
+    /// Lumped UA (W/K), not the area-normalized heat-transfer coefficient.
+    pub ambient_conductance_w_per_k: f64,
+}
+
+impl VesselSpec {
+    pub fn beaker(capacity_m3: f64) -> Self {
+        Self {
+            kind: VesselKind::Beaker,
+            material: Material::Borosilicate,
+            capacity_m3,
+            maximum_temperature_k: 308.15,
+            tare_kg: 0.05,
+            heat_capacity_j_per_k: 40.0,
+            ambient_conductance_w_per_k: 0.2,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Vessel {
+    pub spec: VesselSpec,
+    pub inventory: Vec<ChemicalAmount>,
+    pub temperature_k: f64,
+    /// Ideal external bath; supplied/removed heat is recorded. None = free.
+    pub bath_k: Option<f64>,
+    pub mixed: bool,
+    /// Invalidated by any physical change; never reuse at another temperature.
+    pub equilibrium_ph: Option<f64>,
+}
+
+impl Vessel {
+    pub fn empty(spec: VesselSpec) -> Self {
+        Self {
+            spec,
+            inventory: Vec::new(),
+            temperature_k: 298.15,
+            bath_k: None,
+            mixed: false,
+            equilibrium_ph: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum InstrumentKind {
+    Balance,
+    Thermometer,
+    PhMeter,
+    Volume,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Calibration {
+    Calibrated,
+    Uncalibrated,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Instrument {
+    pub kind: InstrumentKind,
+    pub resolution: f64,
+    /// Uniform random error in [-half_width, +half_width]. Not Gaussian.
+    pub random_half_width: f64,
+    pub systematic_bias: f64,
+    pub calibration: Calibration,
+    /// Additional pH offset when uncalibrated; no hidden random drift.
+    pub uncalibrated_bias: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Heater {
+    pub maximum_power_w: f64,
+    pub vessel: Option<String>,
+    pub power_w: f64,
+    /// Prescribed share of power spent on evaporation, not a boiling model.
+    pub evaporation_fraction: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Bench {
+    pub vessels: BTreeMap<String, Vessel>,
+    pub instruments: BTreeMap<String, Instrument>,
+    pub heaters: BTreeMap<String, Heater>,
+    pub ambient_temperature_k: f64,
+    pub elapsed_s: f64,
+    pub escaped: Vec<ChemicalAmount>,
+    /// Enthalpy of escaped steam at each emission temperature, not ambient T.
+    pub escaped_enthalpy_j: f64,
+}
+
+impl Default for Bench {
+    fn default() -> Self {
+        Self {
+            vessels: BTreeMap::new(),
+            instruments: BTreeMap::new(),
+            heaters: BTreeMap::new(),
+            ambient_temperature_k: 298.15,
+            elapsed_s: 0.0,
+            escaped: Vec::new(),
+            escaped_enthalpy_j: 0.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Selection {
+    Liquid,
+    Solid,
+    Suspension,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Operation {
+    Transfer {
+        from: String,
+        to: String,
+        fraction: f64,
+        selection: Selection,
+    },
+    /// Ideal mass dispensing from a finite stock; use Measure to read a balance.
+    WeighAdd {
+        from: String,
+        to: String,
+        mass_kg: f64,
+        selection: Selection,
+    },
+    Mix {
+        vessel: String,
+    },
+    SetBath {
+        vessel: String,
+        temperature_k: Option<f64>,
+    },
+    SetHeater {
+        heater: String,
+        vessel: String,
+        power_w: f64,
+        evaporation_fraction: f64,
+    },
+    Advance {
+        seconds: f64,
+    },
+    /// Ideal externally heated evaporation, with explicit latent heat input.
+    Evaporate {
+        vessel: String,
+        water_kg: f64,
+    },
+    Dry {
+        vessel: String,
+    },
+    /// Perfect phase separation: all solids on paper, all liquid in filtrate.
+    Filter {
+        from: String,
+        filtrate: String,
+        paper: String,
+    },
+    Measure {
+        vessel: String,
+        instrument: String,
+        tare_kg: f64,
+    },
+    Calibrate {
+        instrument: String,
+        systematic_bias: f64,
+    },
+    Indicate {
+        vessel: String,
+        indicator: Indicator,
+    },
+    Observe {
+        vessel: String,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Indicator {
+    Phenolphthalein,
+    MethylOrange,
+    BromothymolBlue,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Color {
+    White,
+    Unspecified,
+    Colorless,
+    Red,
+    Orange,
+    YellowOrange,
+    Yellow,
+    Green,
+    Blue,
+    RedViolet,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct IndicatorReading {
+    pub vessel: String,
+    pub indicator: Indicator,
+    pub color: Color,
+    /// Qualitative interpolation in the published transition interval.
+    pub transition_fraction: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Observation {
+    pub vessel: String,
+    pub kind: ObservationKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ObservationKind {
+    PrecipitateAppeared { color: Color },
+    SolidDisappeared,
+    Turbid { color: Color },
+    SolidPresent { color: Color },
+    SolventLevelFell,
+    NoVisibleChange,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Warning {
+    GasReactionsNotModeled,
+    InstantEquilibriumNoKinetics,
+    DiluteSolventApproximation,
+    IdealActivity,
+    ConstantCpLocalApproximation,
+    ApparatusParametersAssumed,
+    AdditiveVolumeAndSolidDensityApproximation,
+    IdealDispensing,
+    IdealFilterNoEntrainedLiquid,
+    PrescribedEvaporationNoGasEquilibrium,
+    DryResidueSpeciationUnavailable,
+    EquilibriumOutsideRange { vessel: String, temperature_k: f64 },
+    EquilibriumUnavailable { vessel: String, reason: String },
+    PhUnavailable { vessel: String },
+    UncalibratedInstrument,
+    IndicatorIsNonPerturbingProbe,
+    IndicatorOutsideColorModel,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Unit {
+    Kilogram,
+    Kelvin,
+    CubicMetre,
+    Ph,
+}
+
+/// No true value or species identity is included in a measurement.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Measurement {
+    pub vessel: String,
+    pub instrument: String,
+    pub time_s: f64,
+    pub value: f64,
+    pub unit: Unit,
+    pub resolution: f64,
+    /// Combined standard uncertainty sqrt(a²/3 + r²/12 + b²).
+    pub standard_uncertainty: f64,
+    /// Conservative error bound a + r/2 + |b| for acceptance comparisons.
+    pub maximum_error: f64,
+    pub calibration: Calibration,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct HeatLedger {
+    pub before_j: f64,
+    pub after_j: f64,
+    pub heater_j: f64,
+    /// Positive into the bench; negative = heat lost to the surroundings.
+    pub ambient_j: f64,
+    pub bath_j: f64,
+    pub external_evaporation_j: f64,
+    /// Informational terms, already included in enthalpy, never added twice.
+    pub latent_j: f64,
+    pub reaction_release_j: f64,
+    pub residual_j: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ConservedTotals {
+    pub elements_mol: BTreeMap<String, f64>,
+    pub charge_c: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StepResult {
+    pub time_s: f64,
+    pub measurements: Vec<Measurement>,
+    pub indicator: Option<IndicatorReading>,
+    pub observations: Vec<Observation>,
+    pub warnings: Vec<Warning>,
+    pub heat: HeatLedger,
+    pub before: ConservedTotals,
+    pub after: ConservedTotals,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModelManifest {
+    pub model_version: String,
+    pub core_data_fingerprint: String,
+    pub models: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RecordedStep {
+    pub operation: Operation,
+    pub result: StepResult,
+}
+
+/// Backend replay artifact: identities in this structure must be access-controlled
+/// by M4. Only StepResult is intended for direct presentation to the player.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExperimentRecord {
+    pub initial: Bench,
+    pub seed: u64,
+    pub manifest: ModelManifest,
+    pub steps: Vec<RecordedStep>,
+    pub final_state: Bench,
+}
+
+/// Safe M4/M5 presentation boundary. No formulas, elemental totals, true pH,
+/// solver error strings, inventories, or replay inputs are exposed here.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlayerReport {
+    pub time_s: f64,
+    pub measurements: Vec<Measurement>,
+    pub indicator: Option<PlayerIndicatorReading>,
+    pub observations: Vec<Observation>,
+    pub notices: Vec<PlayerNotice>,
+}
+
+/// The internal linear fraction is omitted: inverting it would disclose the
+/// true pH more precisely than this qualitative color probe can measure.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlayerIndicatorReading {
+    pub vessel: String,
+    pub indicator: Indicator,
+    pub color: Color,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum PlayerNotice {
+    ApproximateModel,
+    NoKinetics,
+    GasReactionsNotModeled,
+    DryResidueUnidentified,
+    IdealFilter,
+    EvaporationApproximation,
+    IndicatorProbeApproximation,
+    EquilibriumUnavailable { vessel: String },
+    PhUnavailable { vessel: String },
+    UncalibratedInstrument,
+    ColorModelUnavailable,
+}
+
+impl StepResult {
+    pub fn player_view(&self) -> PlayerReport {
+        let mut notices = Vec::new();
+        for warning in &self.warnings {
+            let notice = match warning {
+                Warning::InstantEquilibriumNoKinetics => PlayerNotice::NoKinetics,
+                Warning::GasReactionsNotModeled => PlayerNotice::GasReactionsNotModeled,
+                Warning::DryResidueSpeciationUnavailable => PlayerNotice::DryResidueUnidentified,
+                Warning::IdealFilterNoEntrainedLiquid => PlayerNotice::IdealFilter,
+                Warning::PrescribedEvaporationNoGasEquilibrium => {
+                    PlayerNotice::EvaporationApproximation
+                }
+                Warning::IndicatorIsNonPerturbingProbe => PlayerNotice::IndicatorProbeApproximation,
+                Warning::EquilibriumUnavailable { vessel, .. }
+                | Warning::EquilibriumOutsideRange { vessel, .. } => {
+                    PlayerNotice::EquilibriumUnavailable {
+                        vessel: vessel.clone(),
+                    }
+                }
+                Warning::PhUnavailable { vessel } => PlayerNotice::PhUnavailable {
+                    vessel: vessel.clone(),
+                },
+                Warning::UncalibratedInstrument => PlayerNotice::UncalibratedInstrument,
+                Warning::IndicatorOutsideColorModel => PlayerNotice::ColorModelUnavailable,
+                _ => PlayerNotice::ApproximateModel,
+            };
+            if !notices.contains(&notice) {
+                notices.push(notice);
+            }
+        }
+        PlayerReport {
+            time_s: self.time_s,
+            measurements: self.measurements.clone(),
+            indicator: self
+                .indicator
+                .as_ref()
+                .map(|reading| PlayerIndicatorReading {
+                    vessel: reading.vessel.clone(),
+                    indicator: reading.indicator,
+                    color: reading.color,
+                }),
+            observations: self.observations.clone(),
+            notices,
+        }
+    }
+}

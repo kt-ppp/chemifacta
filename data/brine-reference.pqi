@@ -1,0 +1,46 @@
+# CHEMIFACTA independent PHREEQC validation inputs, 2026-10-27.
+# Release asset: 3.9.0-17591; executable runtime banner: PHREEQC_3.8.9.
+# Original input authored by Codex; unmodified pinned data/pitzer.dat is supplied
+# as the third command-line argument. See M3a-thermodynamic-sources.md.
+# Output filename is relative to the CLI working directory.
+SELECTED_OUTPUT 1
+    -file brine-reference.tsv
+    -high_precision true
+    -reset false
+    -simulation true
+    -state true
+    -solution true
+    -pH true
+    -water true
+    -totals C Na Cl
+    -molalities CO2 HCO3- CO3-2 Na+ Cl-
+    -activities H+ Na+ Cl- H2O
+    -saturation_indices CO2(g) Halite
+    -equilibrium_phases Halite
+
+TITLE Pure water equilibrated with CO2 at log10 fugacity(atm)=-3.5
+SOLUTION 1
+    temp 25
+    pH 7 charge
+    -water 1
+EQUILIBRIUM_PHASES 1
+    CO2(g) -3.5 10
+END
+
+TITLE Halite 1 mol in 1 kg water: insufficient solid to saturate
+SOLUTION 2
+    temp 25
+    pH 7 charge
+    -water 1
+EQUILIBRIUM_PHASES 2
+    Halite 0 1
+END
+
+TITLE Halite 10 mol in 1 kg water: saturated solution with residual solid
+SOLUTION 3
+    temp 25
+    pH 7 charge
+    -water 1
+EQUILIBRIUM_PHASES 3
+    Halite 0 10
+END

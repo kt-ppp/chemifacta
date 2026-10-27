@@ -1,0 +1,14 @@
+[package]
+name = "chemifacta-lab"
+version = "0.1.0"
+edition.workspace = true
+description = "Deterministic, engine-independent laboratory operations for CHEMIFACTA"
+publish = false
+
+[dependencies]
+chemifacta-core = { path = "../chemifacta-core" }
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json = { version = "1.0", features = ["float_roundtrip"] }

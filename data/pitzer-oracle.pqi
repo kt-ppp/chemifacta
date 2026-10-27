@@ -1,0 +1,51 @@
+# CHEMIFACTA verification input, authored 2026-10-27.
+# Execute with the pinned data/pitzer.dat; expected output: pitzer-oracle.tsv.
+PITZER
+ -macinnes false
+SOLUTION 1 NaCl 1m
+ temp 25
+ pH 7
+ units mol/kgw
+ Na 1
+ Cl 1
+SOLUTION 2 NaCl 6m
+ temp 25
+ pH 7
+ units mol/kgw
+ Na 6
+ Cl 6
+SOLUTION 3 mixed 25C
+ temp 25
+ pH 7
+ units mol/kgw
+ Na 3
+ K 0.1
+ Mg 0.2
+ Ca 0.05
+ Cl 3.5
+ S(6) 0.05
+ C(4) 0.002
+SOLUTION 4 mixed 75C
+ temp 75
+ pH 7
+ units mol/kgw
+ Na 3
+ K 0.1
+ Mg 0.2
+ Ca 0.05
+ Cl 3.5
+ S(6) 0.05
+ C(4) 0.002
+SELECTED_OUTPUT
+ -file pitzer-oracle-output.tsv
+ -reset false
+ -high_precision true
+USER_PUNCH
+ -headings T I aw Na K Mg Ca H Cl SO4 OH HCO3 CO3 CO2 HSO4 MgOH MgCO3 gNa gK gMg gCa gH gCl gSO4 gOH gHCO3 gCO3 gCO2 gHSO4 gMgOH gMgCO3 DH_A eps rho
+ -start
+ 10 PUNCH TK, MU, ACT("H2O")
+ 20 PUNCH MOL("Na+"), MOL("K+"), MOL("Mg+2"), MOL("Ca+2"), MOL("H+"), MOL("Cl-"), MOL("SO4-2"), MOL("OH-"), MOL("HCO3-"), MOL("CO3-2"), MOL("CO2"), MOL("HSO4-"), MOL("MgOH+"), MOL("MgCO3")
+ 30 PUNCH LA("Na+")-LM("Na+"), LA("K+")-LM("K+"), LA("Mg+2")-LM("Mg+2"), LA("Ca+2")-LM("Ca+2"), LA("H+")-LM("H+"), LA("Cl-")-LM("Cl-"), LA("SO4-2")-LM("SO4-2"), LA("OH-")-LM("OH-"), LA("HCO3-")-LM("HCO3-"), LA("CO3-2")-LM("CO3-2"), LA("CO2")-LM("CO2"), LA("HSO4-")-LM("HSO4-"), LA("MgOH+")-LM("MgOH+"), LA("MgCO3")-LM("MgCO3")
+ 40 PUNCH DH_A, EPS_R, RHO_0
+ -end
+END
