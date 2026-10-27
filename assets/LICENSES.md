@@ -1,0 +1,35 @@
+# M2-G: フォント・外部依存の出典
+
+確認日: 2026-10-27。有料物の購入・契約なし。フォント本体は変更・サブセット化せず、配置時にファイル名だけ短縮した。
+
+## 同梱するフォント
+
+公式 [Google Fonts リポジトリ](https://github.com/google/fonts) のコミット `e7db6ca603fd4862010383ff17ffd6cc4ffac1c0` から取得した。
+
+| 素材・用途 | 配置 | 公式配布元 | ライセンス全文 |
+| --- | --- | --- | --- |
+| Noto Sans JP 可変フォント / 日本語・本文・見出し | `game/assets/fonts/NotoSansJP.ttf` | [NotoSansJP[wght].ttf](https://github.com/google/fonts/blob/e7db6ca603fd4862010383ff17ffd6cc4ffac1c0/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf) | [NotoSansJP-OFL.txt](licenses/NotoSansJP-OFL.txt) |
+| JetBrains Mono 可変フォント / 数値・化学式・入力 | `game/assets/fonts/JetBrainsMono.ttf` | [JetBrainsMono[wght].ttf](https://github.com/google/fonts/blob/e7db6ca603fd4862010383ff17ffd6cc4ffac1c0/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf) | [JetBrainsMono-OFL.txt](licenses/JetBrainsMono-OFL.txt) |
+
+どちらも SIL Open Font License 1.1。商用ゲームへの同梱・埋込み・再配布を許可し、フォント単体の販売は禁止する。再配布時は著作権表示と OFL 全文を添付し、フォントのライセンスを維持する。改変時は Reserved Font Name 等の条件にも従う。アプリ本体への OFL 適用は要求しない。
+
+- Noto の配布元著作権表示: Copyright 2014–2021 Adobe、Reserved Font Name `Source`。Google Fonts に添付された表記をそのまま保持した。
+- JetBrains Mono: Copyright 2020 The JetBrains Mono Project Authors。
+- リリースの `.pck` / `.exe` を作る際にも、このファイルと `assets/licenses/*` を読める形で配布物に含めること。現時点では公開配布物・export preset を作成していない。
+
+SHA-256:
+
+```text
+c2f3b4d463500a2ddcd3849cded1fceeb9fd6d1c32e6cbecd568453ba50fc68f  game/assets/fonts/NotoSansJP.ttf
+48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda  game/assets/fonts/JetBrainsMono.ttf
+1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9  assets/licenses/NotoSansJP-OFL.txt
+b2fe5e8987594e9ffd1d2ca52a2f5d73eb8335243893c5d6254b5ad69269591d  assets/licenses/JetBrainsMono-OFL.txt
+```
+
+## ツール・ライブラリ
+
+- [Godot Engine 4.7.2](https://github.com/godotengine/godot/releases/tag/4.7.2-stable): MIT。取得スクリプトでユーザー領域へ置き、エンジン本体はリポジトリに含めない。[エンジンの著作権・第三者ライセンス一覧](https://github.com/godotengine/godot/blob/4.7.2-stable/COPYRIGHT.txt) は製品配布時にも確認する。
+- [`godot` / gdext 0.5.5](https://github.com/godot-rust/gdext/tree/v0.5.5): MPL-2.0。未改変の依存クレートとして利用。配布時は対象ソースとライセンスへの案内を含め、MPL 対象ファイルを変更した場合は当該ファイルのソース提供条件に従う。今回の独自コード全体を MPL に変更したものではない。
+- 依存解決はルート `Cargo.lock` に記録。化学データ・既存中核依存の出典と条件は [M1](../docs/core/M1.md) を参照。CIAAW データの商用利用条件確認は引き続き未完了であり、フォントの OFL 許諾とは別である。
+
+追加の画像・3Dモデル・効果音・有料素材は使用していない。M2-G の実行に必要な未取得アセットはない。

@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Complete fresh-checkout pipeline: download -> build -> import -> GDScript tests.
+set -euo pipefail
+source "$(dirname "$0")/common.sh"
+godot_binary="$("$PROJECT_ROOT/tools/get-godot.sh")"
+"$PROJECT_ROOT/tools/build-godot.sh"
+log_dir="$(mktemp -d)"
+trap 'rm -rf "$log_dir"' EXIT
+run_checked() {
+  local log_file="$1"
+  shift
+  # Godot can return 0 even after a GDScript parse error; inspect both signals.
+  if ! timeout 90 "$@" >"$log_file" 2>&1; then
+    cat "$log_file"
+    return 1
+  fi
+  cat "$log_file"
+  if grep -Eq 'SCRIPT ERROR:|ERROR:|FAIL:' "$log_file"; then return 1; fi
+}
+run_checked "$log_dir/import.log" "$PROJECT_ROOT/tools/import-godot.sh"
+run_checked "$log_dir/test.log" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/smoke_test.gd
+grep -q 'M2-G PASS' "$log_dir/test.log"

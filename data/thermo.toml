@@ -1,0 +1,651 @@
+# CHEMIFACTA subset, transcribed 2026-10-27 from the NIST corrected NBS CSV.
+# Source: Wagman et al. (1982), JPCRD 11 Suppl. 2; erratum (1989).
+# Data citation: https://doi.org/10.18434/M32124
+# Numeric values are converted kJ/mol -> J/mol only; entropy/Cp retain J/(mol K).
+# Missing fields mean absent, never zero. Uncertainty is absent in this source.
+schema_version = 1
+dataset = "NBS Tables 1982 with 1989 erratum; NIST digitized subset of 30 species"
+source = "https://data.nist.gov/od/ds/mds2-2124/NBS_Tables_with_ErratumValues.csv"
+accessed = "2026-10-27"
+license_note = "NIST data license: https://www.nist.gov/open/license ; NIST source acknowledged; AS IS, no warranty. Modified by CHEMIFACTA 2026-10-27: selected subset, formula/phase normalization and SI conversion. See docs/core/M2.md for attribution and SRD caveat."
+approximation_notes = "CHEMIFACTA simplification, not an NBS validated temperature interval: local 288.15-308.15 K, fixed phase, p=1 bar and standard infinite-dilution aqueous quantities (I=0). Constant H assumes reaction delta Cp=0; constant Cp holds tabulated Cp at 298.15 K. No mixing/dilution excess enthalpy, phase transitions or pressure correction."
+[approximation_validity]
+temperature_k = { min = 288.15, max = 308.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+ionic_strength_mol_kg = { min = 0.0, max = 0.0 }
+
+[[species]]
+id = "H2O(l)"
+name = "water liquid"
+formula = "H2O"
+phase = "l"
+standard_state = "pure substance at standard pressure"
+[species.enthalpy]
+value = -285830.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 41 (1-based csv.reader row), H2O, l; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.entropy]
+value = 69.910
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 41 (1-based csv.reader row), H2O, l; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.heat_capacity]
+value = 75.291
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 41 (1-based csv.reader row), H2O, l; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+
+[[species]]
+id = "H2O(g)"
+name = "water vapor"
+formula = "H2O"
+phase = "g"
+standard_state = "ideal gas at standard pressure"
+[species.enthalpy]
+value = -241818.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 42 (1-based csv.reader row), H2O, g; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.entropy]
+value = 188.825
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 42 (1-based csv.reader row), H2O, g; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.heat_capacity]
+value = 33.577
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 42 (1-based csv.reader row), H2O, g; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+
+[[species]]
+id = "H+(aq)"
+name = "hydrogen ion"
+formula = "H+"
+phase = "aq"
+standard_state = "hypothetical ideal unit molality aqueous standard state, infinite-dilution reference; conventional single-ion H+(aq)=0"
+notes = "Zero H, S and Cp are single-ion reference conventions, not independently measured absolute ionic values."
+[species.enthalpy]
+value = 0.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 25 (1-based csv.reader row), H<sup>+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "conventional"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.entropy]
+value = 0.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 25 (1-based csv.reader row), H<sup>+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "conventional"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.heat_capacity]
+value = 0.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 25 (1-based csv.reader row), H<sup>+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "conventional"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+
+[[species]]
+id = "OH-(aq)"
+name = "hydroxide ion"
+formula = "OH-"
+phase = "aq"
+standard_state = "hypothetical ideal unit molality aqueous standard state, infinite-dilution reference; conventional single-ion H+(aq)=0"
+[species.enthalpy]
+value = -229994.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 35 (1-based csv.reader row), OH<sup>-</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.entropy]
+value = -10.750
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 35 (1-based csv.reader row), OH<sup>-</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.heat_capacity]
+value = -148.500
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 35 (1-based csv.reader row), OH<sup>-</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+
+[[species]]
+id = "Na+(aq)"
+name = "sodium ion"
+formula = "Na+"
+phase = "aq"
+standard_state = "hypothetical ideal unit molality aqueous standard state, infinite-dilution reference; conventional single-ion H+(aq)=0"
+[species.enthalpy]
+value = -240120.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 10732 (1-based csv.reader row), Na<sup>+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.entropy]
+value = 59.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 10732 (1-based csv.reader row), Na<sup>+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.heat_capacity]
+value = 46.400
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 10732 (1-based csv.reader row), Na<sup>+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+
+[[species]]
+id = "K+(aq)"
+name = "potassium ion"
+formula = "K+"
+phase = "aq"
+standard_state = "hypothetical ideal unit molality aqueous standard state, infinite-dilution reference; conventional single-ion H+(aq)=0"
+[species.enthalpy]
+value = -252380.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 12095 (1-based csv.reader row), K<sup>+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.entropy]
+value = 102.500
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 12095 (1-based csv.reader row), K<sup>+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.heat_capacity]
+value = 21.800
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 12095 (1-based csv.reader row), K<sup>+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+
+[[species]]
+id = "Ca2+(aq)"
+name = "calcium ion"
+formula = "Ca^2+"
+phase = "aq"
+standard_state = "hypothetical ideal unit molality aqueous standard state, infinite-dilution reference; conventional single-ion H+(aq)=0"
+notes = "Cp absent in the evaluated source; no substitute value is supplied."
+[species.enthalpy]
+value = -542830.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9196 (1-based csv.reader row), Ca<sup>2+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.entropy]
+value = -53.100
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9196 (1-based csv.reader row), Ca<sup>2+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+
+[[species]]
+id = "Mg2+(aq)"
+name = "magnesium ion"
+formula = "Mg^2+"
+phase = "aq"
+standard_state = "hypothetical ideal unit molality aqueous standard state, infinite-dilution reference; conventional single-ion H+(aq)=0"
+notes = "Cp absent in the evaluated source; no substitute value is supplied."
+[species.enthalpy]
+value = -466850.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 8864 (1-based csv.reader row), Mg<sup>2+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.entropy]
+value = -138.100
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 8864 (1-based csv.reader row), Mg<sup>2+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+
+[[species]]
+id = "Ba2+(aq)"
+name = "barium ion"
+formula = "Ba^2+"
+phase = "aq"
+standard_state = "hypothetical ideal unit molality aqueous standard state, infinite-dilution reference; conventional single-ion H+(aq)=0"
+notes = "Cp absent in the evaluated source; no substitute value is supplied."
+[species.enthalpy]
+value = -537640.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9932 (1-based csv.reader row), Ba<sup>2+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.entropy]
+value = 9.600
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9932 (1-based csv.reader row), Ba<sup>2+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+
+[[species]]
+id = "Ag+(aq)"
+name = "silver ion"
+formula = "Ag+"
+phase = "aq"
+standard_state = "hypothetical ideal unit molality aqueous standard state, infinite-dilution reference; conventional single-ion H+(aq)=0"
+[species.enthalpy]
+value = 105579.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 5046 (1-based csv.reader row), Ag<sup>+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.entropy]
+value = 72.680
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 5046 (1-based csv.reader row), Ag<sup>+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.heat_capacity]
+value = 21.800
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 5046 (1-based csv.reader row), Ag<sup>+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+
+[[species]]
+id = "Cl-(aq)"
+name = "chloride ion"
+formula = "Cl-"
+phase = "aq"
+standard_state = "hypothetical ideal unit molality aqueous standard state, infinite-dilution reference; conventional single-ion H+(aq)=0"
+[species.enthalpy]
+value = -167159.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 174 (1-based csv.reader row), Cl<sup>-</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.entropy]
+value = 56.500
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 174 (1-based csv.reader row), Cl<sup>-</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.heat_capacity]
+value = -136.400
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 174 (1-based csv.reader row), Cl<sup>-</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+
+[[species]]
+id = "SO4--(aq)"
+name = "sulfate ion"
+formula = "SO4^2-"
+phase = "aq"
+standard_state = "hypothetical ideal unit molality aqueous standard state, infinite-dilution reference; conventional single-ion H+(aq)=0"
+[species.enthalpy]
+value = -909270.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 574 (1-based csv.reader row), SO4<sup>2-</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.entropy]
+value = 20.100
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 574 (1-based csv.reader row), SO4<sup>2-</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.heat_capacity]
+value = -293.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 574 (1-based csv.reader row), SO4<sup>2-</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+
+[[species]]
+id = "CO3--(aq)"
+name = "carbonate ion"
+formula = "CO3^2-"
+phase = "aq"
+standard_state = "hypothetical ideal unit molality aqueous standard state, infinite-dilution reference; conventional single-ion H+(aq)=0"
+notes = "Cp absent in the evaluated source; no substitute value is supplied."
+[species.enthalpy]
+value = -677140.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 1661 (1-based csv.reader row), CO3<sup>2-</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.entropy]
+value = -56.900
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 1661 (1-based csv.reader row), CO3<sup>2-</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+
+[[species]]
+id = "HCO3-(aq)"
+name = "bicarbonate ion"
+formula = "HCO3-"
+phase = "aq"
+standard_state = "hypothetical ideal unit molality aqueous standard state, infinite-dilution reference; conventional single-ion H+(aq)=0"
+notes = "Cp absent in the evaluated source; no substitute value is supplied."
+[species.enthalpy]
+value = -691990.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 1673 (1-based csv.reader row), HCO3<sup>-</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.entropy]
+value = 91.200
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 1673 (1-based csv.reader row), HCO3<sup>-</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+
+[[species]]
+id = "CO2(g)"
+name = "carbon dioxide gas"
+formula = "CO2"
+phase = "g"
+standard_state = "ideal gas at standard pressure"
+[species.enthalpy]
+value = -393509.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 1652 (1-based csv.reader row), CO2, g; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.entropy]
+value = 213.740
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 1652 (1-based csv.reader row), CO2, g; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.heat_capacity]
+value = 37.110
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 1652 (1-based csv.reader row), CO2, g; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+
+[[species]]
+id = "CO2(aq)"
+name = "carbon dioxide aqueous"
+formula = "CO2"
+phase = "aq"
+standard_state = "hypothetical ideal unit molality aqueous standard state, infinite-dilution reference; conventional single-ion H+(aq)=0"
+notes = "Cp absent in the evaluated source; no substitute value is supplied."
+[species.enthalpy]
+value = -413800.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 1653 (1-based csv.reader row), CO2, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.entropy]
+value = 117.600
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 1653 (1-based csv.reader row), CO2, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+
+[[species]]
+id = "NO3-(aq)"
+name = "nitrate ion"
+formula = "NO3-"
+phase = "aq"
+standard_state = "hypothetical ideal unit molality aqueous standard state, infinite-dilution reference; conventional single-ion H+(aq)=0"
+notes = "Formation enthalpy includes the 1989 erratum (asterisk in corrected CSV)."
+[species.enthalpy]
+value = -207360.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 845 (1-based csv.reader row), NO3<sup>-</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.entropy]
+value = 146.400
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 845 (1-based csv.reader row), NO3<sup>-</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.heat_capacity]
+value = -86.600
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 845 (1-based csv.reader row), NO3<sup>-</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+
+[[species]]
+id = "NH3(aq)"
+name = "ammonia aqueous"
+formula = "NH3"
+phase = "aq"
+standard_state = "hypothetical ideal unit molality aqueous standard state, infinite-dilution reference; conventional single-ion H+(aq)=0"
+notes = "Cp absent in the evaluated source; no substitute value is supplied."
+[species.enthalpy]
+value = -80290.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 861 (1-based csv.reader row), NH3, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.entropy]
+value = 111.300
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 861 (1-based csv.reader row), NH3, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+
+[[species]]
+id = "NH4+(aq)"
+name = "ammonium ion"
+formula = "NH4+"
+phase = "aq"
+standard_state = "hypothetical ideal unit molality aqueous standard state, infinite-dilution reference; conventional single-ion H+(aq)=0"
+[species.enthalpy]
+value = -132510.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 877 (1-based csv.reader row), NH4<sup>+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.entropy]
+value = 113.400
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 877 (1-based csv.reader row), NH4<sup>+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+[species.heat_capacity]
+value = 79.900
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 877 (1-based csv.reader row), NH4<sup>+</sup>, ao; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 }, ionic_strength_mol_kg = { min = 0.0, max = 0.0 } }
+
+[[species]]
+id = "NaCl(s)"
+name = "sodium chloride"
+formula = "NaCl"
+phase = "s"
+standard_state = "pure substance at standard pressure"
+[species.enthalpy]
+value = -411153.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 10820 (1-based csv.reader row), NaCl, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.entropy]
+value = 72.130
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 10820 (1-based csv.reader row), NaCl, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.heat_capacity]
+value = 50.500
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 10820 (1-based csv.reader row), NaCl, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+
+[[species]]
+id = "AgCl(s)"
+name = "silver chloride"
+formula = "AgCl"
+phase = "s"
+standard_state = "pure substance at standard pressure"
+[species.enthalpy]
+value = -127068.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 5073 (1-based csv.reader row), AgCl, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.entropy]
+value = 96.200
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 5073 (1-based csv.reader row), AgCl, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.heat_capacity]
+value = 50.790
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 5073 (1-based csv.reader row), AgCl, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+
+[[species]]
+id = "BaSO4(s)"
+name = "barium sulfate"
+formula = "BaSO4"
+phase = "s"
+standard_state = "pure substance at standard pressure"
+[species.enthalpy]
+value = -1473200.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 10057 (1-based csv.reader row), BaSO4, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.entropy]
+value = 132.200
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 10057 (1-based csv.reader row), BaSO4, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.heat_capacity]
+value = 101.750
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 10057 (1-based csv.reader row), BaSO4, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+
+[[species]]
+id = "CaCO3(calcite)"
+name = "calcium carbonate calcite"
+formula = "CaCO3"
+phase = "s"
+standard_state = "pure crystalline calcite; only this CaCO3 polymorph is represented by M1"
+[species.enthalpy]
+value = -1206920.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9452 (1-based csv.reader row), CaCO3, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.entropy]
+value = 92.900
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9452 (1-based csv.reader row), CaCO3, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.heat_capacity]
+value = 81.880
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9452 (1-based csv.reader row), CaCO3, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+
+[[species]]
+id = "CaO(s)"
+name = "calcium oxide"
+formula = "CaO"
+phase = "s"
+standard_state = "pure substance at standard pressure"
+[species.enthalpy]
+value = -635090.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9197 (1-based csv.reader row), CaO, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.entropy]
+value = 39.750
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9197 (1-based csv.reader row), CaO, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.heat_capacity]
+value = 42.800
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9197 (1-based csv.reader row), CaO, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+
+[[species]]
+id = "Ca(OH)2(s)"
+name = "calcium hydroxide"
+formula = "Ca(OH)2"
+phase = "s"
+standard_state = "pure substance at standard pressure"
+[species.enthalpy]
+value = -986090.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9206 (1-based csv.reader row), Ca(OH)2, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.entropy]
+value = 83.390
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9206 (1-based csv.reader row), Ca(OH)2, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.heat_capacity]
+value = 87.490
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9206 (1-based csv.reader row), Ca(OH)2, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+
+[[species]]
+id = "CaCl2(s)"
+name = "calcium chloride anhydrous"
+formula = "CaCl2"
+phase = "s"
+standard_state = "pure substance at standard pressure"
+[species.enthalpy]
+value = -795800.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9215 (1-based csv.reader row), CaCl2, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.entropy]
+value = 104.600
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9215 (1-based csv.reader row), CaCl2, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.heat_capacity]
+value = 72.590
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9215 (1-based csv.reader row), CaCl2, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+
+[[species]]
+id = "Na2CO3(s)"
+name = "sodium carbonate anhydrous"
+formula = "Na2CO3"
+phase = "s"
+standard_state = "pure substance at standard pressure"
+notes = "G-H-S constraint has been relaxed; see Introduction."
+[species.enthalpy]
+value = -1130680.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 11429 (1-based csv.reader row), Na2CO3, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.entropy]
+value = 134.980
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 11429 (1-based csv.reader row), Na2CO3, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.heat_capacity]
+value = 112.300
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 11429 (1-based csv.reader row), Na2CO3, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+
+[[species]]
+id = "NaHCO3(s)"
+name = "sodium bicarbonate"
+formula = "NaHCO3"
+phase = "s"
+standard_state = "pure substance at standard pressure"
+notes = "G-H-S constraint has been relaxed; see Introduction."
+[species.enthalpy]
+value = -950810.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 11468 (1-based csv.reader row), NaHCO3, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.entropy]
+value = 101.700
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 11468 (1-based csv.reader row), NaHCO3, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.heat_capacity]
+value = 87.610
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 11468 (1-based csv.reader row), NaHCO3, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+
+[[species]]
+id = "Mg(OH)2(s)"
+name = "magnesium hydroxide"
+formula = "Mg(OH)2"
+phase = "s"
+standard_state = "pure substance at standard pressure"
+[species.enthalpy]
+value = -924540.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 8871 (1-based csv.reader row), Mg(OH)2, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.entropy]
+value = 63.180
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 8871 (1-based csv.reader row), Mg(OH)2, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.heat_capacity]
+value = 77.030
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 8871 (1-based csv.reader row), Mg(OH)2, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+
+[[species]]
+id = "NH4Cl(s)"
+name = "ammonium chloride"
+formula = "NH4Cl"
+phase = "s"
+standard_state = "pure substance at standard pressure"
+[species.enthalpy]
+value = -314430.000
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 1039 (1-based csv.reader row), NH4Cl, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.entropy]
+value = 94.600
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 1039 (1-based csv.reader row), NH4Cl, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }
+[species.heat_capacity]
+value = 84.100
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 1039 (1-based csv.reader row), NH4Cl, cr; Wagman et al. 1982 + 1989 erratum"
+classification = "evaluated"
+validity = { temperature_k = { min = 298.15, max = 298.15 }, pressure_pa = { min = 100000.0, max = 100000.0 } }

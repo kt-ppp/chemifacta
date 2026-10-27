@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/chemifacta-core"]
+members = ["crates/chemifacta-core", "crates/chemifacta-godot"]
 resolver = "2"
 
 [workspace.package]

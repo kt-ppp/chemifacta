@@ -1,0 +1,21 @@
+; CHEMIFACTA — Godot 4 + engine-independent Rust chemistry.
+config_version=5
+
+[application]
+config/name="CHEMIFACTA — 化学式ラボ"
+run/main_scene="res://scenes/formula_lab.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/size/min_width=1280
+window/size/min_height=720
+window/stretch/mode="canvas_items"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.066667, 0.082353, 0.105882, 1)

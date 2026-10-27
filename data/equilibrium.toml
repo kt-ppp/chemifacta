@@ -1,0 +1,79 @@
+# CHEMIFACTA M2: selected 25 degC thermodynamic equilibrium constants.
+# Extracted and reaction-normalized by Codex on 2026-10-27; this is not an
+# original USGS database or a complete PHREEQC thermodynamic model.
+# USGS PHREEQC database commit: a7414b402658942ec706e8f751ac0878229add67.
+# Aqueous activities: a_i = gamma_i * m_i / (1 mol/kg water).
+# Source pressure reference is 1 atm; use at model pressure 1 bar is an
+# explicit uncorrected approximation, not a new measurement at 1 bar.
+# Pure-solid activity = 1; solvent-water activity is retained in Kw's definition.
+# log10_k is dimensionless log10(K), for the reaction stated in each notes field.
+# See docs/core/M2.md for conventions, source limitations,
+# retrieval hashes, carbonic-acid grouping, and the USGS User Rights Notice.
+# No uncertainty is asserted where the selected database entry provides none.
+schema_version = 1
+
+[[constants]]
+id = "kw"
+log10_k = -13.997
+source = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/minteq.v4.dat#L534-L541 ; SOLUTION_SPECIES H2O = OH- + H+; Id 3300020; log K source NIST46.4; source condition text: 0.00 25.0."
+notes = "298.15 K. H2O(l) = H+(aq) + OH-(aq); K = a_H+ * a_OH- / a_H2O. The dilute-water approximation a_H2O=1 gives the usual ion activity product. Original log_k=-13.997, delta_h=55.81 kJ/mol. This entry has no analytical temperature expression. The original condition label and its interpretation are documented in M2.md."
+
+[[constants]]
+id = "ka_acetic"
+log10_k = -4.757
+source = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/minteq.v4.dat#L8720-L8727 ; SOLUTION_SPECIES H+ + Acetate- = H(Acetate); Id 3309921; log K source NIST46.4; source condition text: 0.00 25.0."
+notes = "298.15 K. CH3COOH(aq) = H+(aq) + CH3COO-(aq); K = a_H+ * a_acetate / a_acetic_acid. Reverse the original association reaction, log_k=4.757 (delta_h=0.41 kJ/mol in the source direction). Acetate-/H(Acetate) are the source identifiers."
+
+[[constants]]
+id = "ka_carbonic_1"
+log10_k = -6.352
+source = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/phreeqc.dat#L225-L238 ; SOLUTION_SPECIES CO3-2 + H+ = HCO3-, log_k=10.329; CO3-2 + 2 H+ = CO2 + H2O, log_k=16.681; no entry-specific log-K literature citation."
+notes = "298.15 K, dilute water with a_H2O=1. Apparent carbonic-acid group H2CO3* denotes dissolved CO2(aq)+H2CO3(aq), not pure molecular H2CO3 and not CO2(g). K1* = a_H+ * a_HCO3- / a_H2CO3*. The source uses aqueous CO2 and the balanced overall reaction CO2(aq)+H2O(l)=H+(aq)+HCO3-(aq). Subtract the two explicit protonation log_k values: 10.329-16.681=-6.352. The grouping and hydration convention are explained in M2.md; the temperature-expression value differs slightly."
+
+[[constants]]
+id = "ka_carbonic_2"
+log10_k = -10.329
+source = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/phreeqc.dat#L225-L231 ; SOLUTION_SPECIES CO3-2 + H+ = HCO3-; explicit log_k=10.329; delta_h=-3.561 kcal/mol; no entry-specific log-K literature citation."
+notes = "298.15 K. HCO3-(aq) = H+(aq) + CO3^2-(aq); K = a_H+ * a_CO3^2- / a_HCO3-. Reverse the source protonation reaction. Uses the explicit 25 degC log_k, not a recomputation of the analytical temperature expression."
+
+[[constants]]
+id = "ka_ammonium"
+log10_k = -9.244
+source = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/minteq.v4.dat#L3416-L3423 ; SOLUTION_SPECIES NH4+ = NH3 + H+; Id 3304900; log K source NIST46.3; source condition text: 0.00 25.0."
+notes = "298.15 K. NH4+(aq) = H+(aq) + NH3(aq); K = a_H+ * a_NH3 / a_NH4+. Original log_k=-9.244, delta_h=52 kJ/mol. Chosen for its explicit NIST evaluation annotation; phreeqc.dat and wateq4f.dat instead list -9.252. Neither ammonia gas equilibrium nor volatilization is included."
+
+[[constants]]
+id = "ksp_agcl"
+log10_k = -9.75
+source = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/minteq.v4.dat#L11405-L11408 ; PHASES Cerargyrite; AgCl = Ag+ + Cl-; log_k=-9.75; delta_h=65.2 kJ/mol; no entry-specific literature citation."
+notes = "298.15 K. AgCl(s, cerargyrite) = Ag+(aq) + Cl-(aq); Ksp = a_Ag+ * a_Cl-. Pure solid activity=1. WATEQ4F Cerargyrite 439 independently has the same explicit log_k. This is a free-ion activity product, not total dissolved silver or total chloride solubility."
+
+[[constants]]
+id = "ksp_baso4"
+log10_k = -9.88
+source = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/phreeqc.dat#L1019-L1023 ; PHASES Barite; BaSO4 = Ba+2 + SO4-2; log_k=-9.88; analytical-expression comment: Blount 1977; Templeton 1960."
+notes = "298.15 K. BaSO4(s, barite) = Ba^2+(aq) + SO4^2-(aq); Ksp = a_Ba^2+ * a_SO4^2-. Pure solid activity=1. Uses the explicit 25 degC log_k, not the overriding analytical expression (about -9.887061 at 298.15 K). Older phreeqc.dat and current wateq4f.dat explicitly list -9.970; current minteq.v4.dat lists -9.98. These are alternate evaluations, not uncertainties; see M2.md."
+
+[[constants]]
+id = "ksp_calcite"
+log10_k = -8.45
+source = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/phreeqc.dat#L964-L968 ; PHASES Calcite; CaCO3 = CO3-2 + Ca+2; log_k=-8.45; analytical-expression comment: 0-300 degC, Ellis 1959, Plummer and Busenberg 1982."
+notes = "298.15 K. CaCO3(s, calcite) = Ca^2+(aq) + CO3^2-(aq); Ksp = a_Ca^2+ * a_CO3^2-. Pure calcite activity=1; not aragonite or amorphous calcium carbonate. Uses the explicit 25 degC log_k; its temperature expression gives about -8.447934 at 298.15 K. Older phreeqc.dat and current minteq.v4.dat/wateq4f.dat instead list -8.480; keep the pinned source to distinguish these evaluations."
+
+[[constants]]
+id = "ksp_portlandite"
+log10_k = -5.190
+source = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/minteq.v4.dat#L11109-L11112 ; PHASES Portlandite; Ca(OH)2 + 2 H+ = Ca+2 + 2 H2O; log_k=22.804; delta_h=-128.62 kJ/mol; combine with same-file H2O dissociation Id 3300020, log_k=-13.997."
+notes = "298.15 K. Ca(OH)2(s, portlandite) = Ca^2+(aq) + 2 OH-(aq); Ksp = a_Ca^2+ * a_OH-^2. Pure solid activity=1. Algebraic reaction conversion: log10(Ksp)=22.804+2*(-13.997)=-5.190. The source's acid-dissolution constant is not itself Ksp. No entry-specific original literature or uncertainty is supplied for the solid."
+
+[[constants]]
+id = "ksp_brucite"
+log10_k = -11.150
+source = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/minteq.v4.dat#L11093-L11096 ; PHASES Brucite; Mg(OH)2 + 2 H+ = Mg+2 + 2 H2O; log_k=16.844; delta_h=-113.996 kJ/mol; combine with same-file H2O dissociation Id 3300020, log_k=-13.997."
+notes = "298.15 K. Mg(OH)2(s, brucite) = Mg^2+(aq) + 2 OH-(aq); Ksp = a_Mg^2+ * a_OH-^2. Pure solid activity=1. Algebraic reaction conversion: log10(Ksp)=16.844+2*(-13.997)=-11.150. This is crystalline Brucite, not the distinct Mg(OH)2(active) entry. No entry-specific original literature or uncertainty is supplied for the solid."
+
+[[constants]]
+id = "ka_bisulfate"
+log10_k = -1.988
+source = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/phreeqc.dat#L251-L256 ; SOLUTION_SPECIES SO4-2 + H+ = HSO4-; log_k=1.988; delta_h=3.85 kcal/mol; no entry-specific log-K literature citation."
+notes = "298.15 K. HSO4-(aq) = H+(aq) + SO4^2-(aq); K = a_H+ * a_SO4^2- / a_HSO4-. Reverse the explicit source association constant. Its analytical temperature expression gives log10(association K)=1.987775 at 298.15 K. Covers sulfate protonation only; not the first dissociation of molecular sulfuric acid."
