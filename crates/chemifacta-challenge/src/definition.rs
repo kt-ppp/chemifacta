@@ -1,7 +1,7 @@
 use chemifacta_core::{element::ElementTable, formula::Formula};
 use serde::{Deserialize, Deserializer, Serialize, de::Error};
 
-use crate::{AssayModel, ChallengeError, require};
+use crate::{AssayModel, ChallengeError, QualitySettings, require};
 
 /// Scenario assumptions, not chemical laws or a certified assay specification.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -64,6 +64,8 @@ pub struct InspectionSettings {
     /// Publicly requested component, matched only against identified solid phases.
     pub component_formula: String,
     pub assay: AssayModel,
+    #[serde(default)]
+    pub quality: Option<QualitySettings>,
     pub mass_kg: ErrorModel,
     /// Historical M6 field name: error for the configured component's fraction.
     pub nacl_mass_fraction: ErrorModel,
@@ -156,6 +158,9 @@ impl ChallengeDefinition {
         component
             .molar_mass(&elements)
             .map_err(|e| ChallengeError::Invalid(e.to_string()))?;
+        if let Some(quality) = &self.inspection.quality {
+            quality.validate(&elements)?;
+        }
         if let AssayModel::SaltConvention(settings) = &self.inspection.assay {
             require(
                 component

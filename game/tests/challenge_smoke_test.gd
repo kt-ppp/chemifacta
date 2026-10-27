@@ -2,6 +2,8 @@ extends SceneTree
 ## M6 full Godot boundary: challenge, wet separation, assays, notebook and save.
 const Fixture = preload("res://tests/challenge_fixture.gd")
 const WORKSPACE_PATH := "user://m6-workspace-test.json"
+const FINDING_TEXT := {"bitter": "苦みがある", "hygroscopic": "湿気を吸って固まりやすい", "cloudy_when_dissolved": "水に溶かすと濁る"}
+const PRIVATE_ASSAY_TEXT := ["components", "analyte", "calcium", "magnesium", "potassium", "sulfate", "insoluble_and_other", "依頼主成分分析", "カルシウム", "マグネシウム", "カリウム", "硫酸", "不溶・その他", "Ca ", "Mg ", "K ", "SO₄"]
 var failures := 0
 var checks := 0
 var workspace: Node
@@ -22,7 +24,7 @@ func check(condition: bool, message: String) -> void:
 func safe_keys(value: Variant) -> bool:
 	if value is Dictionary:
 		for key: Variant in value:
-			if str(key) in ["inventory", "composition", "truth", "equilibrium_ph", "elements_mol", "enabled_solids", "rng_state", "submissions"]:
+			if str(key) in ["inventory", "composition", "truth", "equilibrium_ph", "elements_mol", "enabled_solids", "rng_state", "submissions", "components", "analyte", "mass_fraction", "calcium", "magnesium", "potassium", "sulfate", "insoluble_and_other"]:
 				return false
 			if not safe_keys(value[key]):
 				return false
@@ -53,10 +55,14 @@ func _run() -> void:
 	if failures:
 		quit(1)
 		return
+	check(not FileAccess.file_exists(workspace.SAVE_PATH), "Test starts without a workspace save")
 	var title := new_view("title")
 	await frames()
 	_check_layout(title)
 	check(title.find_child("StartChallenge", true, false) != null, "Title exposes new challenge")
+	check(title.find_child("ContinueGame", true, false).disabled, "Continue disabled without a save")
+	var missing_save := title.find_child("NoSaveNotice", true, false) as Label
+	check(missing_save != null and missing_save.text == "保存がありません" and missing_save.is_visible_in_tree(), "Title explains why continuation is unavailable")
 	title.start_new()
 	await frames()
 	check(title.intro and workspace.intro_page == 0 and workspace.is_challenge(), "New game enters request scene")
@@ -83,10 +89,16 @@ func _run() -> void:
 	var failed: Dictionary = challenge.submit_vessel("unknown-a")
 	check(failed.get("ok", false) and not failed.report.passed, "Whole dried brine fails client assay")
 	check(failed.report.reasons.has("MeasuredNaclFractionBelowMinimum"), "Failure states measured purity deficit")
+	check(not failed.report.get("quality_findings", []).is_empty(), "Whole dried brine produces merchant quality findings")
+	_check_public_report(failed.report)
+	_check_private_assay_text(workspace.notebook.get_state().records[0], "Failed inspection notebook")
+	for finding: String in failed.report.get("quality_findings", []):
+		check(str(workspace.notebook.get_state().records[0].metadata.notes).contains(str(FINDING_TEXT.get(finding, "untranslated finding"))), "Notebook keeps merchant quality finding " + finding)
 	check(workspace.notebook.get_state().records.size() == 1, "Failed assay saved in research notebook")
 	check(safe_keys(challenge.state), "Client view excludes hidden composition")
 	await frames()
 	_check_layout(challenge)
+	_check_report_display(challenge, failed.report)
 	challenge.queue_free()
 	check(workspace.start_challenge(12345).ok, "Start clean challenge")
 	workspace.intro_page = 3
@@ -147,6 +159,8 @@ func _run() -> void:
 	var passed: Dictionary = {"ok": challenge.state.completed, "report": challenge.state.inspections[-1]}
 	check(passed.get("ok", false) and passed.report.passed, "Fractionated filtered washed dried salt passes")
 	check(passed.report.nacl_mass_fraction.value >= 0.97 and passed.report.mass_kg.value >= 0.001, "Acceptance uses client measurements")
+	_check_public_report(passed.report)
+	_check_private_assay_text(workspace.notebook.get_state().records[0], "Passed inspection notebook")
 	check(workspace.notebook.get_state().records.size() == 2 and workspace.notebook.get_state().templates.size() == 1, "Assay and successful procedure kept in notebook")
 	check(challenge.state.completed, "Completion shown")
 	for step: Dictionary in workspace.notebook.get_state().records[-1].steps:
@@ -156,6 +170,16 @@ func _run() -> void:
 	check(challenge._vessel.get_item_metadata(challenge._vessel.selected) == "paper", "Submitted vessel remains selected after refresh")
 	await frames()
 	_check_layout(challenge)
+	_check_report_display(challenge, passed.report)
+	# Render all public findings without any component-assay field.
+	var all_findings: Dictionary = passed.report.duplicate(true)
+	all_findings.attempt = 999
+	all_findings.quality_findings = FINDING_TEXT.keys()
+	challenge._render_report(all_findings)
+	await frames()
+	_check_report_display(challenge, all_findings)
+	challenge.refresh()
+	await frames()
 	var duplicate: Dictionary = challenge.submit_vessel("paper")
 	check(duplicate.get("ok", false) and duplicate.report.reward.credited_funds == 0, "Repeat submission does not duplicate reward")
 	# Relevant public claim can be attached; no text-to-truth grading occurs.
@@ -169,6 +193,7 @@ func _run() -> void:
 	var saved_file := FileAccess.get_file_as_string(WORKSPACE_PATH)
 	var saved_payload: Dictionary = JSON.parse_string(saved_file)
 	check(safe_keys(JSON.parse_string(saved_payload.challenge_json)), "Challenge replay file exposes no hidden inventories")
+	_check_private_assay_text(JSON.parse_string(saved_payload.challenge_json), "Challenge replay archive")
 	workspace.start_free()
 	check(workspace.load_workspace(WORKSPACE_PATH).ok, "Combined restore")
 	check(workspace.lab.export_record_json().json == saved_lab and workspace.notebook.export_json().json == saved_note and workspace.challenge.get_player_state() == saved_quest and workspace.hints_closed and workspace.intro_page == 3, "All three sessions and hints restored exactly")
@@ -193,6 +218,13 @@ func _run() -> void:
 	check(bench._observation_text({"vessel": "unknown-a", "kind": {"FlameColor": {"color": "Yellow"}}}).contains("黄色"), "Flame uses color words")
 	check(bench._observation_text({"vessel": "unknown-a", "kind": "FlameMasked"}).contains("判定できません"), "Masking does not reveal hidden species")
 	check(bench._notice_text("RetainedMotherLiquorApproximation").contains("近似"), "Wet filter warning localized")
+	await frames()
+	await _check_measurement_layout(bench)
+	# Let the automatic end scroll settle before expanding a tall first entry.
+	bench._toggle_log_entry(0)
+	await frames()
+	_check_log_heading(bench, 0)
+	_check_layout(bench)
 	bench._show_operation_tab(1)
 	bench._select_option(bench._heat_mode, "evaporate")
 	bench._sync_heat_mode()
@@ -206,6 +238,7 @@ func _run() -> void:
 	check(change_scene_to_file("res://scenes/title.tscn") == OK, "Open actual title scene")
 	await frames()
 	check(not current_scene.find_child("ContinueGame", true, false).disabled, "Continue enabled for saved bundle")
+	check(current_scene.find_child("NoSaveNotice", true, false) == null, "Saved title does not claim save is missing")
 	current_scene.find_child("ContinueGame", true, false).pressed.emit()
 	await frames()
 	check(current_scene.scene_file_path == "res://scenes/challenge.tscn" and workspace.challenge.get_player_state() == saved_quest, "Continue button restores challenge and navigates")
@@ -215,6 +248,74 @@ func _run() -> void:
 	if failures == 0:
 		print("M6-UI PASS / %d checks" % checks)
 	quit(0 if failures == 0 else 1)
+
+
+func _check_private_assay_text(value: Variant, context: String) -> void:
+	var text := JSON.stringify(value)
+	for token: String in PRIVATE_ASSAY_TEXT:
+		check(not text.contains(token), context + " excludes " + token)
+
+
+func _check_public_report(report: Dictionary) -> void:
+	check(safe_keys(report), "Public inspection excludes internal component measurements")
+	check(report.get("quality_findings") is Array, "Quality findings use a public string array")
+	for finding: Variant in report.get("quality_findings", []):
+		check(finding is String and FINDING_TEXT.has(finding), "Quality finding is a supported snake_case observation")
+	_check_private_assay_text(report, "Public inspection")
+
+
+func _control_text(node: Node) -> String:
+	var text := ""
+	if node is Label or node is Button:
+		text = node.text + "\n" + node.tooltip_text
+	for child: Node in node.get_children():
+		text += "\n" + _control_text(child)
+	return text
+
+
+func _check_report_display(challenge: Control, report: Dictionary) -> void:
+	var card := challenge.find_child("InspectionReport%d" % int(report.attempt), true, false)
+	check(card != null, "Client report card exists")
+	if card == null:
+		return
+	var text := _control_text(card)
+	check(text.contains("商人の所見") and text.contains("標準不確かさ u") and text.contains("提出量"), "Client report shows quality, uncertainty and submitted quantity")
+	check(text.contains("NaCl 純度（乾燥物基準）"), "Client purity explicitly states its dry-submission basis")
+	_check_private_assay_text(text, "Client report labels and tooltips")
+	for finding: String in report.get("quality_findings", []):
+		check(text.contains(str(FINDING_TEXT.get(finding, "untranslated finding"))), "Merchant finding localized: " + finding)
+	if report.get("quality_findings", []).is_empty():
+		check(text.contains("特に気になる点はありません"), "Empty findings have readable merchant response")
+	_check_vertical_children(card)
+
+
+func _check_vertical_children(container: Control) -> void:
+	var previous: Control
+	for child: Node in container.get_children():
+		if child is Control and child.is_visible_in_tree():
+			if previous != null:
+				check(previous.get_global_rect().end.y <= child.get_global_rect().position.y + 1, "Report rows do not overlap")
+			previous = child
+
+
+func _check_measurement_layout(bench: Control) -> void:
+	var note := bench.find_child("IndicatorProbeNote", true, false) as Label
+	var measure := bench.find_child("MeasureButton", true, false) as Button
+	var page: Control = bench._operation_pages[2]
+	check(note != null and page.get_global_rect().encloses(note.get_global_rect()), "Indicator explanation is fully visible on measurement tab")
+	check(note.get_global_rect().position.y >= page.get_child(0).get_global_rect().end.y, "Indicator explanation stays below scrollable fields")
+	check(note.get_global_rect().end.y <= measure.get_global_rect().position.y, "Indicator explanation does not overlap measure button")
+	check(note.size.y >= note.get_minimum_size().y, "Indicator explanation keeps its full line height")
+	for history_open: bool in [true, false]:
+		bench._history_scroll.visible = history_open
+		await frames()
+		check(page.get_global_rect().encloses(note.get_global_rect()) and note.get_global_rect().end.y <= measure.get_global_rect().position.y, "Indicator explanation remains readable with history toggled")
+
+
+func _check_log_heading(bench: Control, index: int) -> void:
+	var heading := bench.find_child("LogEntry%d" % index, true, false) as Button
+	check(heading != null and bench._log_scroll.get_global_rect().encloses(heading.get_global_rect()), "Expanded notebook heading is fully inside its scroll viewport")
+	check(heading.size.y >= heading.get_minimum_size().y, "Expanded notebook heading keeps its font and padding height")
 
 
 func _check_layout(node: Node) -> void:

@@ -23,10 +23,11 @@
 履歴の各検査に公開測定だけから作った `failure_messages:Array[String]` を追加する。
 
 `InspectionReport` は
-`{attempt,component,mass_kg,nacl_mass_fraction,components,passed,reasons,reward}`。
+`{attempt,component,mass_kg,nacl_mass_fraction,quality_findings,passed,reasons,reward}`。
 測定値は `{value,resolution,standard_uncertainty,maximum_error}`。
-質量はkg、分率は無次元。`components` は
-`{analyte,mass_fraction:測定値}` の配列。
+質量はkg、純度は乾燥物基準の無次元分率。`quality_findings` は
+`bitter` / `hygroscopic` / `cloudy_when_dissolved` の文字列配列で、商人の定性的所見だけを表す。
+成分別の分析値・原因成分名・判定閾値は公開DTO、ノート、Godotの再生アーカイブに含めない。
 `reward` は `{credited_funds,total_funds,knowledge_stage}`。
 `reasons` は公開の `MeasuredMassBelowMinimum` /
 `MeasuredNaclFractionBelowMinimum`。既存challenge crateのserde表記を維持する。
@@ -68,13 +69,13 @@ metadataは既存 `insert_record` と共通：
 ```json
 {
   "id":1,"date":{"day":1,"second_of_day":0},
-  "purpose":"依頼主検査","method":"依頼主の塩換算分析","aliquot":"paper",
+  "purpose":"依頼主検査","method":"依頼主の品質検査","aliquot":"paper",
   "conditions":{},"notes":"",
   "sample_id":null,"template_id":null
 }
 ```
 
-公表された質量だけをkgの測定として登録する。純度・成分分率・不確かさは
+公表された質量だけをkgの測定として登録する。純度・不確かさ・合否と原因名を含まない所見は
 `InspectionReport.to_notebook_record` により数値付きノートに保持し、pH単位等へ偽装しない。
 
 `save_template` / `derive_template` / `run_template` は署名を維持する。
@@ -98,8 +99,9 @@ backendの `ChallengeSession`、提出在庫、真の純度、真の質量、RNG
 課題の無効な提出・不正復元・保存上限エラーは乱数・資金・履歴を変更しない。
 復元保証は同じモデル・ビルド・実行環境。チェックサムは不正防止機能ではない。
 
-時間蒸発は全容器を更新するため、飽和洗浄液に微量結晶が生じ得る。
-その場合は液相を空容器に分取して洗浄液に使う。LABモデルをUI独自の計算で補正しない。
+M6.1では飽和洗浄液を調製時に実験台と同じ25℃ Auto/Pitzer平衡で準備する。
+時間蒸発は全容器の周囲熱交換と既存加熱器を進めるが、非加熱容器から水は蒸発しない。
+自然蒸発は未実装。LABモデルをUI独自の計算で補正しない。
 
 検証コマンド：`cargo test -p chemifacta-godot`（7件）、
 `cargo clippy -p chemifacta-godot --all-targets -- -D warnings`、

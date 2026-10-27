@@ -36,6 +36,7 @@ fn precise_definition() -> ChallengeDefinition {
     d.inspection = InspectionSettings {
         component_formula: "NaCl".into(),
         assay: AssayModel::DirectSolid,
+        quality: None,
         mass_kg: model,
         nacl_mass_fraction: model,
     };
@@ -219,6 +220,13 @@ fn public_projection_never_copies_submitted_inventory_or_seed() {
         "true_mass",
         "seed",
         "systematic_bias",
+        "components",
+        "analyte",
+        "calcium",
+        "magnesium",
+        "potassium",
+        "sulfate",
+        "Ca/Mg",
     ] {
         assert!(!visible.contains(hidden), "leaked {hidden}");
     }
@@ -720,8 +728,9 @@ fn salt_assay_recognizes_pure_nacl_dry_ions_without_changing_their_phases() {
     let r = client.submit(&dry).unwrap();
     assert!(r.passed);
     assert!((r.nacl_mass_fraction.value - 1.0).abs() <= r.nacl_mass_fraction.maximum_error);
-    assert_eq!(r.components.len(), 5);
-    for c in &r.components {
+    let components = backend_components(&client);
+    assert_eq!(components.len(), 5);
+    for c in &components {
         assert_eq!(c.mass_fraction.value, 0.0);
     }
     assert_eq!(dry, before);
@@ -776,9 +785,9 @@ fn salt_assay_independent_stoichiometric_oracle_includes_sulfates_hydrates_and_i
         report.nacl_mass_fraction.maximum_error
     );
     let expected_ca = 0.001 * 40.078 / 1000.0 / total;
-    assert!((report.components[0].mass_fraction.value - expected_ca).abs() < 1e-10);
+    assert!((backend_components(&s)[0].mass_fraction.value - expected_ca).abs() < 1e-10);
     let expected_other = (silica + 0.001 * 2.0 * (2.0 * 1.008 + 15.999) / 1000.0) / total;
-    assert!((report.components[4].mass_fraction.value - expected_other).abs() < 1e-10);
+    assert!((backend_components(&s)[4].mass_fraction.value - expected_other).abs() < 1e-10);
     assert!(!report.passed);
 }
 
@@ -802,7 +811,7 @@ fn salt_assay_errors_propagate_and_remain_seeded_bounded_and_public() {
             (r.nacl_mass_fraction.value - expected).abs()
                 <= r.nacl_mass_fraction.maximum_error + 1e-12
         );
-        let measured_mg = &r.components[1].mass_fraction;
+        let measured_mg = backend_components(&s)[1].mass_fraction;
         assert!(
             (measured_mg.value - 0.01 * 0.024305 / total).abs()
                 <= measured_mg.maximum_error + 1e-12
@@ -836,6 +845,163 @@ fn invalid_salt_registry_conventions_and_component_models_are_rejected() {
             3 => settings.errors.calcium.random_half_width = -1.0,
             4 => settings.convention_note.clear(),
             _ => settings.conversions.magnesium_sulfate = "MgS4294967295O".into(),
+        }
+        assert!(d.validate().is_err());
+        assert!(
+            serde_json::from_value::<ChallengeDefinition>(serde_json::to_value(d).unwrap())
+                .is_err()
+        );
+    }
+}
+
+// Backend archive inspection is confined to tests; no production API exposes
+// per-component readings to Godot or the public notebook.
+fn backend_components(session: &ChallengeSession) -> Vec<ClientComponentReading> {
+    let backend = serde_json::to_value(session).unwrap();
+    serde_json::from_value(
+        backend["submissions"].as_array().unwrap().last().unwrap()["components"].clone(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn merchant_findings_follow_salt_categories_without_identifying_the_cause() {
+    for (formula, expected) in [
+        ("NaCl", vec![]),
+        ("KCl", vec![]),
+        (
+            "MgCl2",
+            vec![QualityFinding::Bitter, QualityFinding::Hygroscopic],
+        ),
+        ("MgSO4", vec![QualityFinding::Bitter]),
+        ("MgSO4·7H2O", vec![QualityFinding::Bitter]),
+        (
+            "MgCl2·6H2O",
+            vec![QualityFinding::Bitter, QualityFinding::Hygroscopic],
+        ),
+        ("CaCl2", vec![QualityFinding::Hygroscopic]),
+        ("CaSO4·2H2O", vec![QualityFinding::CloudyWhenDissolved]),
+        ("CaCO3", vec![QualityFinding::CloudyWhenDissolved]),
+        // Unclassified substances are not automatically called insoluble.
+        ("CuSO4", vec![]),
+    ] {
+        let report = session(1)
+            .submit(&vessel(vec![amount(formula, Phase::Solid, 0.1)]))
+            .unwrap();
+        assert_eq!(report.quality_findings, expected, "{formula}");
+        let record = report
+            .to_notebook_record(record(101, "依頼主検査", 1).metadata)
+            .unwrap();
+        let visible = serde_json::to_string(&(report, record)).unwrap();
+        for hidden in [
+            "components",
+            "analyte",
+            "calcium",
+            "magnesium",
+            "potassium",
+            "sulfate",
+            "依頼主成分分析",
+            "MgCl2",
+            "MgSO4",
+            "CaCl2",
+            "CaSO4",
+            "CaCO3",
+        ] {
+            assert!(!visible.contains(hidden), "leaked {hidden} for {formula}");
+        }
+    }
+}
+
+#[test]
+fn merchant_thresholds_are_configurable_strict_dry_mass_fractions() {
+    let material = vessel(vec![
+        amount("NaCl", Phase::Solid, 0.1),
+        amount("MgCl2", Phase::Solid, 0.001),
+    ]);
+    let fraction = 0.001 * 0.095205 / (0.1 * 0.05844 + 0.001 * 0.095205);
+    for (threshold, expected) in [(fraction - 1e-8, true), (fraction + 1e-8, false)] {
+        let mut d = ChallengeDefinition::builtin_salt_lake().unwrap();
+        for rule in &mut d.inspection.quality.as_mut().unwrap().rules {
+            rule.mass_fraction_threshold = threshold;
+        }
+        let report = ChallengeSession::new(d, 1)
+            .unwrap()
+            .submit(&material)
+            .unwrap();
+        assert_eq!(
+            report.quality_findings.contains(&QualityFinding::Bitter),
+            expected
+        );
+        assert_eq!(
+            report
+                .quality_findings
+                .contains(&QualityFinding::Hygroscopic),
+            expected
+        );
+        assert!(
+            !report
+                .quality_findings
+                .contains(&QualityFinding::CloudyWhenDissolved)
+        );
+    }
+    let mut d = ChallengeDefinition::builtin_salt_lake().unwrap();
+    for rule in &mut d.inspection.quality.as_mut().unwrap().rules {
+        rule.mass_fraction_threshold = 1.0;
+    }
+    assert!(
+        ChallengeSession::new(d, 1)
+            .unwrap()
+            .submit(&vessel(vec![amount("MgCl2", Phase::Solid, 0.1)]))
+            .unwrap()
+            .quality_findings
+            .is_empty()
+    );
+}
+
+#[test]
+fn merchant_findings_cover_dry_ions_and_replay_without_rng_or_inventory_changes() {
+    let material = vessel(vec![
+        amount("Na+", Phase::Aqueous, 0.1),
+        amount("Cl-", Phase::Aqueous, 0.12),
+        amount("Mg^2+", Phase::Aqueous, 0.01),
+    ]);
+    let before = material.clone();
+    let mut s = session(123);
+    let report = s.submit(&material).unwrap();
+    assert_eq!(
+        report.quality_findings,
+        vec![QualityFinding::Bitter, QualityFinding::Hygroscopic]
+    );
+    assert_eq!(material, before);
+    let mut d = ChallengeDefinition::builtin_salt_lake().unwrap();
+    d.inspection.quality = None;
+    let plain = ChallengeSession::new(d, 123)
+        .unwrap()
+        .submit(&material)
+        .unwrap();
+    assert_eq!(plain.mass_kg, report.mass_kg);
+    assert_eq!(plain.nacl_mass_fraction, report.nacl_mass_fraction);
+    let saved = serde_json::to_string(&s).unwrap();
+    let restored: ChallengeSession = serde_json::from_str(&saved).unwrap();
+    assert_eq!(s.player_view(), restored.player_view());
+    let mut broken: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    broken["submissions"][0]["components"][0]["mass_fraction"]["value"] = serde_json::json!(0.9);
+    assert!(serde_json::from_value::<ChallengeSession>(broken).is_err());
+}
+
+#[test]
+fn malformed_quality_data_is_rejected() {
+    for mutation in 0..7 {
+        let mut d = ChallengeDefinition::builtin_salt_lake().unwrap();
+        let settings = d.inspection.quality.as_mut().unwrap();
+        match mutation {
+            0 => settings.note.clear(),
+            1 => settings.rules[0].mass_fraction_threshold = -0.1,
+            2 => settings.rules[0].mass_fraction_threshold = 1.1,
+            3 => settings.rules[0].formulas.push("Na+".into()),
+            4 => settings.rules[0].formulas.push("NotAFormula".into()),
+            5 => settings.rules.push(settings.rules[0].clone()),
+            _ => settings.rules[0].formulas.push("MgCl2".into()),
         }
         assert!(d.validate().is_err());
         assert!(

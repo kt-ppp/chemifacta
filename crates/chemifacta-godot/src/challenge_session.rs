@@ -393,6 +393,27 @@ mod tests {
     use crate::lab_session::tests::{metadata, salt_lake_product};
     use chemifacta_lab::Operation;
 
+    fn assert_no_component_breakdown(value: &Value) {
+        let visible = value.to_string();
+        for hidden in [
+            "\"components\"",
+            "\"analyte\"",
+            "calcium",
+            "magnesium",
+            "potassium",
+            "sulfate",
+            "依頼主成分分析",
+            "MgCl2",
+            "CaCl2",
+            "CaSO4",
+        ] {
+            assert!(
+                !visible.contains(hidden),
+                "component breakdown leaked: {hidden}"
+            );
+        }
+    }
+
     #[test]
     fn invalid_submissions_preserve_rng_rewards_and_archive() {
         let mut session = SessionState::new(123).unwrap();
@@ -419,8 +440,10 @@ mod tests {
         let mut session = SessionState::new(123).unwrap();
         let result = session.submit(&lab, "paper", None).unwrap();
         assert_eq!(result["report"]["passed"], true);
+        assert_no_component_breakdown(&result);
         let report = session.client.player_view().inspections[0].clone();
         let record = report.to_notebook_record(metadata(1)).unwrap();
+        assert_no_component_breakdown(&serde_json::to_value(&record).unwrap());
         let mut notebook = Notebook::default();
         notebook.insert_record(record).unwrap();
         notebook
@@ -437,6 +460,7 @@ mod tests {
             )
             .unwrap();
         let saved = session.export().unwrap();
+        assert_no_component_breakdown(&serde_json::from_str(&saved).unwrap());
         for forbidden in [
             "inventory",
             "rng_state",
@@ -474,6 +498,17 @@ mod tests {
         let mut session = SessionState::new(123).unwrap();
         let result = session.submit(&lab, "unknown-a", None).unwrap();
         assert_eq!(result["report"]["passed"], false);
+        assert_no_component_breakdown(&result);
+        let findings = result["report"]["quality_findings"].as_array().unwrap();
+        assert!(findings.contains(&json!("bitter")));
+        assert!(findings.contains(&json!("hygroscopic")));
+        assert!(findings.contains(&json!("cloudy_when_dissolved")));
+        let report = session.client.player_view().inspections[0].clone();
+        let record = report.to_notebook_record(metadata(1)).unwrap();
+        assert_no_component_breakdown(&serde_json::to_value(&record).unwrap());
+        assert!(record.metadata.notes.contains("苦みがある"));
+        assert!(record.metadata.notes.contains("湿気を吸って固まりやすい"));
+        assert!(record.metadata.notes.contains("水に溶かすと濁る"));
         assert!(!result["failure_messages"].as_array().unwrap().is_empty());
         let saved = session.export().unwrap();
         let mut tampered: Value = serde_json::from_str(&saved).unwrap();

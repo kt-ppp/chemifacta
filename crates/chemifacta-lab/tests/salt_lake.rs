@@ -73,6 +73,154 @@ fn mol(lab: &Lab, id: &str, formula: &str, phase: Phase) -> f64 {
         .sum()
 }
 
+fn water_mol(vessel: &Vessel) -> f64 {
+    vessel
+        .inventory
+        .iter()
+        .filter(|a| a.phase == Phase::Liquid && a.formula == "H2O")
+        .map(|a| a.mol)
+        .sum()
+}
+
+#[test]
+fn saturated_brine_stays_at_equilibrium_without_crystals_after_an_hour_at_25_c() {
+    let stock = salt_lake::reagent(salt_lake::Reagent::SaturatedBrine, 0.1).unwrap();
+    assert!(stock.inventory.iter().all(|a| a.phase != Phase::Solid));
+    let initial_water = water_mol(&stock);
+    let mut b = Bench::default();
+    b.vessels.insert("stock".into(), stock);
+    let mut lab = Lab::new_brine(b, 16).unwrap();
+    let before = lab.totals().unwrap();
+    let initial_na = mol(&lab, "stock", "Na+", Phase::Aqueous);
+    let result = lab.execute(Operation::Advance { seconds: 3600.0 }).unwrap();
+    assert_eq!(lab.state().elapsed_s, 3600.0);
+    assert_eq!(lab.state().vessels["stock"].temperature_k, 298.15);
+    assert!(lab.state().escaped.is_empty());
+    assert!(mol(&lab, "stock", "NaCl", Phase::Solid) < 1e-10);
+    assert!((mol(&lab, "stock", "Na+", Phase::Aqueous) - initial_na).abs() < 1e-9);
+    assert!((water_mol(&lab.state().vessels["stock"]) - initial_water).abs() < 1e-9);
+    assert!(!result.observations.iter().any(|o| matches!(
+        o.kind,
+        ObservationKind::PrecipitateAppeared { .. } | ObservationKind::SolventLevelFell
+    )));
+    assert!(!result.warnings.iter().any(|w| matches!(
+        w,
+        Warning::EquilibriumUnavailable { .. } | Warning::EquilibriumOutsideRange { .. }
+    )));
+    assert!(result.heat.heater_j == 0.0 && result.heat.latent_j == 0.0);
+    assert!(result.heat.residual_j.abs() < 1e-6);
+    conserved(&before, &lab.totals().unwrap());
+    replay(&lab);
+}
+
+#[test]
+fn saturated_brine_is_saturated_rather_than_arbitrarily_diluted() {
+    for water_kg in [0.001, 0.1, 1.0] {
+        let mut stock = salt_lake::reagent(salt_lake::Reagent::SaturatedBrine, water_kg).unwrap();
+        let mut b = Bench::default();
+        stock
+            .inventory
+            .push(amount("NaCl", Phase::Solid, 0.1 * water_kg));
+        b.vessels.insert("stock".into(), stock);
+        let mut lab = Lab::new_brine(b, 17).unwrap();
+        let initial_na = mol(&lab, "stock", "Na+", Phase::Aqueous);
+        let r = lab
+            .execute(Operation::Mix {
+                vessel: "stock".into(),
+            })
+            .unwrap();
+        assert!((mol(&lab, "stock", "Na+", Phase::Aqueous) - initial_na).abs() < 1e-8 * water_kg);
+        assert!(
+            (mol(&lab, "stock", "NaCl", Phase::Solid) - 0.1 * water_kg).abs() < 1e-8 * water_kg
+        );
+        assert!(r.warnings.iter().any(|w| matches!(w,
+            Warning::EquilibriumEvaluation(e) if e.evaluated && e.selected_model == LabActivityModel::Pitzer
+        )));
+    }
+}
+
+#[test]
+fn evaporation_and_heating_only_remove_water_from_the_powered_vessel() {
+    for timed in [false, true] {
+        let mut b = pure_bench();
+        for (id, water_kg) in [("beaker", 0.01), ("waste", 0.02)] {
+            let v = b.vessels.get_mut(id).unwrap();
+            v.inventory = vec![amount("H2O", Phase::Liquid, water_kg / 0.018015)];
+            v.temperature_k = 303.15;
+            v.bath_k = None;
+        }
+        let mut lab = Lab::new_brine(b, 18).unwrap();
+        // Establish reagent speciation before comparing solvent quantities.
+        lab.execute(Operation::Advance { seconds: 1.0 }).unwrap();
+        let initial = lab.state().clone();
+        let before = lab.totals().unwrap();
+        let seconds = 12.5;
+        let power_w = 500.0;
+        let evaporation_fraction = if timed { 1.0 } else { 0.4 };
+        let result = if timed {
+            lab.execute(Operation::EvaporateFor {
+                vessel: "unknown-a".into(),
+                seconds,
+                power_w,
+            })
+            .unwrap()
+        } else {
+            lab.execute(Operation::SetHeater {
+                heater: "heater".into(),
+                vessel: "unknown-a".into(),
+                power_w,
+                evaporation_fraction,
+            })
+            .unwrap();
+            lab.execute(Operation::Advance { seconds }).unwrap()
+        };
+        // Bundled NBS Hf at 25 C: -241818 (gas) - (-285830) (liquid), J/mol.
+        let expected_loss = seconds * power_w * evaporation_fraction / 44012.0;
+        let actual_loss =
+            water_mol(&initial.vessels["unknown-a"]) - water_mol(&lab.state().vessels["unknown-a"]);
+        assert!(
+            (actual_loss - expected_loss).abs() < 1e-8,
+            "timed={timed}: expected {expected_loss}, actual {actual_loss}"
+        );
+        for (id, vessel) in &initial.vessels {
+            if id != "unknown-a" {
+                assert!(
+                    (water_mol(vessel) - water_mol(&lab.state().vessels[id])).abs() < 1e-9,
+                    "unheated {id}, timed={timed}"
+                );
+            }
+        }
+        for (id, kg) in [("beaker", 0.01), ("waste", 0.02)] {
+            let cp = kg / 0.018015 * 75.291 + initial.vessels[id].spec.heat_capacity_j_per_k;
+            let expected = 298.15
+                + (initial.vessels[id].temperature_k - 298.15)
+                    * (-initial.vessels[id].spec.ambient_conductance_w_per_k * seconds / cp).exp();
+            // The analytical water Cp omits the tiny autoionization correction.
+            assert!(
+                (lab.state().vessels[id].temperature_k - expected).abs() < 1e-7,
+                "timed={timed} {id}: expected {expected}, actual {}",
+                lab.state().vessels[id].temperature_k
+            );
+        }
+        assert_eq!(lab.state().elapsed_s, initial.elapsed_s + seconds);
+        assert!((result.heat.heater_j - seconds * power_w).abs() < 1e-9);
+        assert!((result.heat.latent_j - seconds * power_w * evaporation_fraction).abs() < 1e-9);
+        assert!(result.heat.ambient_j < 0.0);
+        assert!(result.heat.residual_j.abs() < 1e-6);
+        assert!(
+            result
+                .observations
+                .iter()
+                .filter(|o| o.kind == ObservationKind::SolventLevelFell)
+                .all(|o| o.vessel == "unknown-a")
+        );
+        assert!(mol(&lab, "saturated-brine", "NaCl", Phase::Solid) < 1e-10);
+        assert_eq!(lab.state().heaters.len(), initial.heaters.len());
+        conserved(&before, &lab.totals().unwrap());
+        replay(&lab);
+    }
+}
+
 #[test]
 fn barium_and_hydroxide_precipitate_on_ordinary_addition_in_brine_but_not_nacl() {
     for stock in ["barium-chloride", "sodium-hydroxide"] {

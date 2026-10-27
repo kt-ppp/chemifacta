@@ -6,6 +6,7 @@
 mod assay;
 mod definition;
 mod notebook;
+mod quality;
 
 use chemifacta_core::{element::ElementTable, formula::Formula};
 use chemifacta_lab::{ChemicalAmount, Phase, Vessel};
@@ -16,6 +17,7 @@ use thiserror::Error;
 pub use assay::*;
 pub use definition::*;
 pub use notebook::*;
+pub use quality::*;
 
 #[derive(Debug, Error)]
 pub enum ChallengeError {
@@ -90,7 +92,7 @@ pub struct InspectionReport {
     pub mass_kg: InspectionValue,
     /// M6-compatible name: purity inferred by the configured client assay.
     pub nacl_mass_fraction: InspectionValue,
-    pub components: Vec<ClientComponentReading>,
+    pub quality_findings: Vec<QualityFinding>,
     pub passed: bool,
     pub reasons: Vec<FailureReason>,
     pub reward: RewardGrant,
@@ -100,13 +102,10 @@ impl InspectionReport {
     pub fn validate(&self) -> Result<(), ChallengeError> {
         self.mass_kg.validate()?;
         self.nacl_mass_fraction.validate()?;
-        for (index, component) in self.components.iter().enumerate() {
-            component.mass_fraction.validate()?;
+        for (index, finding) in self.quality_findings.iter().enumerate() {
             require(
-                !self.components[..index]
-                    .iter()
-                    .any(|prior| prior.analyte == component.analyte),
-                "duplicate client assay component",
+                !self.quality_findings[..index].contains(finding),
+                "duplicate quality finding",
             )?;
         }
         require(
@@ -175,6 +174,8 @@ struct NotebookSubmission {
 struct Submission {
     inventory: Vec<ChemicalAmount>,
     notebook: Option<NotebookSubmission>,
+    /// Backend-only readings used to calculate purity, never a public report.
+    components: Vec<ClientComponentReading>,
     report: InspectionReport,
 }
 
@@ -309,7 +310,15 @@ impl ChallengeSession {
             component: self.data.definition.inspection.component_formula.clone(),
             mass_kg,
             nacl_mass_fraction,
-            components,
+            quality_findings: self
+                .data
+                .definition
+                .inspection
+                .quality
+                .as_ref()
+                .map(|settings| settings.inspect(inventory, mass))
+                .transpose()?
+                .unwrap_or_default(),
             passed,
             reasons,
             reward: RewardGrant {
@@ -321,6 +330,7 @@ impl ChallengeSession {
         self.data.submissions.push(Submission {
             inventory: inventory.to_vec(),
             notebook,
+            components,
             report: report.clone(),
         });
         self.data.rng_state = rng;
@@ -355,10 +365,9 @@ impl ChallengeSession {
         require(self.data.schema_version == 1, "unsupported session schema")?;
         let mut replay = Self::new(self.data.definition.clone(), self.data.seed)?;
         for submission in &self.data.submissions {
-            let report =
-                replay.submit_inventory(&submission.inventory, submission.notebook.clone())?;
+            replay.submit_inventory(&submission.inventory, submission.notebook.clone())?;
             require(
-                report == submission.report,
+                replay.data.submissions.last() == Some(submission),
                 "stored inspection differs from replay",
             )?;
         }

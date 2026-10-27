@@ -1,6 +1,7 @@
 extends SceneTree
 const Fixture = preload("res://tests/challenge_fixture.gd")
 var output := ""
+var prefix := "m6"
 var view: Control
 var workspace: Node
 var failed := false
@@ -29,7 +30,7 @@ func capture(name: String) -> void:
 	for frame in range(6):
 		await process_frame
 	await RenderingServer.frame_post_draw
-	var path := output.path_join("m6-" + name + ".png")
+	var path := output.path_join(prefix + "-" + name + ".png")
 	if root.get_texture().get_image().save_png(path) != OK:
 		printerr("FAIL: PNG save " + path)
 		failed = true
@@ -44,11 +45,13 @@ func _capture() -> void:
 		quit(1)
 		return
 	output = arguments[0]
+	if arguments.size() > 1:
+		prefix = arguments[1]
 	root.size = Vector2i(1280, 720)
 	Input.warp_mouse(Vector2(1270, 710))
 	workspace = root.get_node("NotebookWorkspace")
 	show("title")
-	await capture("title")
+	await capture("title-no-save" if prefix == "m61" else "title")
 	view.start_new()
 	await capture("request")
 	view.advance_intro()
@@ -63,6 +66,13 @@ func _capture() -> void:
 	check(view.perform({"FlameTest": {"vessel": "unknown-a"}}))
 	view._toggle_log_entry(0)
 	await capture("flame-test")
+	if prefix == "m61":
+		view._toggle_log_entry(0)
+		view._toggle_history()
+		await capture("measurement-tab")
+		view._toggle_history()
+		view._toggle_log_entry(0)
+		await capture("bench-notebook-expanded")
 	check(Fixture.execute(workspace.lab, {"Mix": {"vessel": "unknown-a"}}))
 	check(Fixture.execute(workspace.lab, {"Dry": {"vessel": "unknown-a"}}))
 	show("challenge")

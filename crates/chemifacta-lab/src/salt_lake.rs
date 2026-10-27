@@ -2,6 +2,25 @@
 //! Unknown sample provenance and omissions are those of samples::standard_seawater_unknown.
 use crate::*;
 
+fn equilibrium_settings() -> EquilibriumSettings {
+    EquilibriumSettings {
+        enabled_solids: [
+            "halite",
+            "sylvite",
+            "gypsum",
+            "anhydrite",
+            "epsomite",
+            "carnallite",
+            "mirabilite",
+            "thenardite",
+            "calcite",
+        ]
+        .map(str::to_owned)
+        .to_vec(),
+        ..Default::default()
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reagent {
     BariumChloride,
@@ -12,8 +31,10 @@ pub enum Reagent {
     Water,
 }
 
-/// Finite stock, at 25 C. Concentrations except the NaCl reference are scenario
-/// choices in mol/kg solvent, not measured molarity. No external material source.
+/// Finite stock, at 25 C. Concentrations are scenario choices in mol/kg solvent,
+/// not measured molarity. Saturated brine is the liquid equilibrated with excess
+/// halite using the same Auto/Pitzer model and phase candidates as laboratory().
+/// This describes initial stock preparation, not a material source during play.
 pub fn reagent(reagent: Reagent, water_kg: f64) -> Result<Vessel, LabError> {
     if !water_kg.is_finite() || water_kg <= 0.0 {
         return Err(LabError::Invalid(
@@ -25,8 +46,8 @@ pub fn reagent(reagent: Reagent, water_kg: f64) -> Result<Vessel, LabError> {
         Reagent::SodiumCarbonate => (0.5, &[("Na+", 2.0), ("CO3^2-", 1.0)]),
         Reagent::SodiumHydroxide => (1.0, &[("Na+", 1.0), ("OH-", 1.0)]),
         Reagent::SilverNitrate => (0.1, &[("Ag+", 1.0), ("NO3-", 1.0)]),
-        // M3a PHREEQC/Pitzer 25 C saturation, brine_laboratory.rs reference.
-        Reagent::SaturatedBrine => (6.129_227_565, &[("Na+", 1.0), ("Cl-", 1.0)]),
+        // Excess halite is removed after equilibrium during stock preparation.
+        Reagent::SaturatedBrine => (8.0, &[("NaCl", 1.0)]),
         Reagent::Water => (0.0, &[]),
     };
     let mut v = Vessel::empty(VesselSpec::beaker(0.005));
@@ -40,11 +61,35 @@ pub fn reagent(reagent: Reagent, water_kg: f64) -> Result<Vessel, LabError> {
     v.inventory
         .extend(species.iter().map(|(f, n)| ChemicalAmount {
             formula: (*f).into(),
-            phase: Phase::Aqueous,
+            phase: if reagent == Reagent::SaturatedBrine {
+                Phase::Solid
+            } else {
+                Phase::Aqueous
+            },
             mol: n * concentration * water_kg,
         }));
     if v.inventory.iter().any(|a| !a.mol.is_finite()) {
         return Err(LabError::Invalid("stock amount overflow".into()));
+    }
+    if reagent == Reagent::SaturatedBrine {
+        let chemistry = chemistry::Chemistry::builtin()?;
+        let (_, solution) =
+            brine_adapter::evaluate(&chemistry, "saturated-brine", &v, &equilibrium_settings())?;
+        let prepared = chemistry::from_mixture(&solution.map_err(LabError::Chemistry)?.inventory);
+        if !prepared
+            .iter()
+            .any(|a| a.phase == Phase::Solid && a.mol > 0.0)
+        {
+            return Err(LabError::Chemistry(
+                "saturated stock preparation requires excess halite".into(),
+            ));
+        }
+        // Bottle the clear mother liquor, with the solver's water/speciation.
+        // No empirical saturation value is imposed on a different model.
+        v.inventory = prepared
+            .into_iter()
+            .filter(|a| a.phase != Phase::Solid)
+            .collect();
     }
     Ok(v)
 }
@@ -110,22 +155,7 @@ pub fn laboratory(seed: u64) -> Result<Lab, LabError> {
     for vessel in ids {
         lab.execute(Operation::ConfigureEquilibrium {
             vessel,
-            settings: EquilibriumSettings {
-                enabled_solids: [
-                    "halite",
-                    "sylvite",
-                    "gypsum",
-                    "anhydrite",
-                    "epsomite",
-                    "carnallite",
-                    "mirabilite",
-                    "thenardite",
-                    "calcite",
-                ]
-                .map(str::to_owned)
-                .to_vec(),
-                ..Default::default()
-            },
+            settings: equilibrium_settings(),
         })?;
     }
     Ok(lab)

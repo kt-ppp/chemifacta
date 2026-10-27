@@ -45,7 +45,12 @@ func show_title() -> void:
 	start.theme_type_variation = "AccentButton"
 	var resume := View.button(actions, "つづきから", continue_game)
 	resume.name = "ContinueGame"
-	resume.disabled = not FileAccess.file_exists(NotebookWorkspace.SAVE_PATH)
+	var has_save := FileAccess.file_exists(NotebookWorkspace.SAVE_PATH)
+	resume.disabled = not has_save
+	if not has_save:
+		var missing_save := View.label("保存がありません", "NoteLabel")
+		missing_save.name = "NoSaveNotice"
+		actions.add_child(missing_save)
 	View.button(actions, "自由実験", func():
 		NotebookWorkspace.start_free()
 		get_tree().change_scene_to_file("res://scenes/lab_bench.tscn"))

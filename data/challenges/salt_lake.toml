@@ -4,7 +4,7 @@ id = "salt_lake"
 title = "塩湖の鹹水"
 client = "交易都市の塩商組合"
 request = "この鹹水から、苦みの少ない良質な塩を、安定して作る方法を見つけてほしい。何が苦みの原因なのかも知りたい。製法は問わないので、乾燥した結晶を提出してほしい。"
-provisional_note = "97質量%・提出量・検査精度・報酬はM6の暫定ゲーム設定。依頼主のCa/Mg/K/硫酸成分・その他残分の分析値から、明示した塩換算規約でNaCl純度を推定する。食品としての安全性や規格適合を保証する基準ではない。"
+provisional_note = "97質量%・提出量・検査精度・報酬はM6の暫定ゲーム設定。依頼主は乾燥物基準のNaCl推定純度・提出量・合否と商人としての品質所見を返す。品質所見の閾値はゲーム上の簡略化。食品としての安全性や規格適合を保証する基準ではない。"
 
 [conditions]
 minimum_nacl_mass_fraction = 0.97
@@ -87,3 +87,24 @@ accepted = 100
 candidate = 150
 verified = 250
 reproducible = 400
+
+# Qualitative merchant checks. These provisional cutoffs are game simplifications,
+# not measured taste thresholds, humidity curves, or a full dissolution model.
+[inspection.quality]
+classification = "game_simplification"
+note = "ゲーム上の簡略化。乾燥提出物に対する対象塩の合計質量分率が閾値を超えた場合の定性的所見。結晶水を含む対象塩は全質量を用いる。無水イオン残渣は硫酸をCa→Mg、残る塩化物をCa→Mgに割り当てた塩相当量で評価し、実際の化学種同定とは区別する。官能検査・湿度応答・溶解時の濃度依存性は再現しない。"
+
+[[inspection.quality.rules]]
+finding = "bitter"
+mass_fraction_threshold = 0.005
+formulas = ["MgCl2", "MgCl2·H2O", "MgCl2·2H2O", "MgCl2·4H2O", "MgCl2·6H2O", "MgSO4", "MgSO4·7H2O", "KMgCl3·6H2O"]
+
+[[inspection.quality.rules]]
+finding = "hygroscopic"
+mass_fraction_threshold = 0.005
+formulas = ["MgCl2", "MgCl2·H2O", "MgCl2·2H2O", "MgCl2·4H2O", "MgCl2·6H2O", "CaCl2", "CaCl2·2H2O", "CaCl2·6H2O", "KMgCl3·6H2O"]
+
+[[inspection.quality.rules]]
+finding = "cloudy_when_dissolved"
+mass_fraction_threshold = 0.001
+formulas = ["CaSO4", "CaSO4·2H2O", "CaCO3", "SiO2"]

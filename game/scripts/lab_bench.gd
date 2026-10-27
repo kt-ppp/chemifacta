@@ -371,8 +371,11 @@ func _build_operations(parent: Control) -> void:
 	_instrument.item_selected.connect(func(_index: int): _sync_tare())
 	_indicator = _option(measure, "指示薬", "Indicator")
 	_compact(_button(measure, "指示薬の色を調べる", _indicate, false, "IndicateButton"))
-	measure.add_child(_wrapped("指示薬は非摂動の定性プローブです。", "WarningLabel"))
 	_compact(_button(measure, "炎色反応を観察", func(): perform({"FlameTest": {"vessel": selected_id}}), false, "FlameTestButton"))
+	# Keep the explanation outside the scrolling fields so it stays fully readable.
+	var indicator_note := _wrapped("指示薬は非摂動の定性プローブです。", "WarningLabel")
+	indicator_note.name = "IndicatorProbeNote"
+	_operation_pages[2].add_child(indicator_note)
 	_compact(_button(_operation_pages[2], "選択中の容器を測定", _measure, true, "MeasureButton"))
 	_history_toggle = _button(content, "▸ 測定履歴（未測定）", _toggle_history, false, "MeasurementHistoryToggle")
 	_compact(_history_toggle)
@@ -859,6 +862,21 @@ func _toggle_log_entry(index: int) -> void:
 	var scroll_position := _log_scroll.scroll_vertical
 	_render_log()
 	_log_scroll.set_deferred("scroll_vertical", scroll_position)
+	if _expanded_log.has(index):
+		_reveal_log_heading.call_deferred(index)
+
+
+func _reveal_log_heading(index: int) -> void:
+	if not is_inside_tree():
+		return
+	var tree := get_tree()
+	await tree.process_frame
+	await tree.process_frame
+	if not is_inside_tree():
+		return
+	var heading := find_child("LogEntry%d" % index, true, false) as Button
+	if is_instance_valid(heading) and _expanded_log.has(index):
+		_log_scroll.ensure_control_visible(heading)
 
 
 func _entry_summary(entry: Dictionary) -> String:

@@ -31,7 +31,7 @@ impl InspectionReport {
             .collect::<Vec<_>>()
             .join("、");
         let summary = format!(
-            "依頼主検査 #{}: 提出質量 {} kg（分解能 {} kg、標準不確かさ {} kg、最大誤差 ±{} kg）。{}測定質量分率 {}（分解能 {}、標準不確かさ {}、最大誤差 ±{}）。判定: {}。不合格理由: {}。",
+            "依頼主検査 #{}: 提出質量 {} kg（分解能 {} kg、標準不確かさ {} kg、最大誤差 ±{} kg）。{}測定質量分率 {}（乾燥物基準）（分解能 {}、標準不確かさ {}、最大誤差 ±{}）。判定: {}。不合格理由: {}。",
             self.attempt,
             self.mass_kg.value,
             self.mass_kg.resolution,
@@ -49,12 +49,10 @@ impl InspectionReport {
             metadata.notes.push('\n');
         }
         metadata.notes.push_str(&summary);
-        for component in &self.components {
-            let m = component.mass_fraction;
-            metadata.notes.push_str(&format!(
-                "\n依頼主成分分析 {}: 質量分率 {}（分解能 {}、標準不確かさの保守的評価 {}、最大誤差 ±{}）。",
-                component.analyte.label(), m.value, m.resolution, m.standard_uncertainty, m.maximum_error,
-            ));
+        for finding in &self.quality_findings {
+            metadata.notes.push_str("\n商人の品質所見: ");
+            metadata.notes.push_str(finding.label());
+            metadata.notes.push('。');
         }
         let vessel = metadata.aliquot.clone();
         let instrument = "client-inspection-mass".to_string();

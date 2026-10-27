@@ -1,6 +1,11 @@
 extends Control
 ## Client request and measured assay history, using only ChallengeView.
 const View = preload("res://scripts/research_notebook.gd")
+const QUALITY_FINDINGS := {
+	"bitter": "苦みがある。",
+	"hygroscopic": "湿気を吸って固まりやすい。",
+	"cloudy_when_dissolved": "水に溶かすと濁る。",
+}
 var state: Dictionary = {}
 var status_label: Label
 var _request: VBoxContainer
@@ -39,7 +44,7 @@ func _ready() -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_request = View.column(View.scrollbox(View.panel(body, "依頼と条件", 320)))
 	_submission = View.column(View.scrollbox(View.panel(body, "提出する", 280)))
-	var results := View.panel(body, "依頼主の検査結果")
+	var results := View.panel(body, "依頼主の品質検査")
 	results.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_history = View.column(View.scrollbox(results))
 	refresh()
@@ -107,18 +112,20 @@ func refresh() -> void:
 
 func _render_report(report: Dictionary) -> void:
 	var box := View.panel(_history, "#%03d  %s" % [int(report.attempt), "✓ 合格" if report.passed else "× 不合格"])
+	box.name = "InspectionReport%d" % int(report.attempt)
 	box.get_child(0).theme_type_variation = "SuccessLabel" if report.passed else "DangerLabel"
-	var purity := View.label("依頼主の推定 NaCl 純度\n" + _reading(report.nacl_mass_fraction, 100, "質量%", 2), "MonoLabel", true)
+	var purity := View.label("依頼主の推定 NaCl 純度（乾燥物基準）\n" + _reading(report.nacl_mass_fraction, 100, "質量%", 2), "MonoLabel", true)
 	purity.tooltip_text = _reading_details(report.nacl_mass_fraction, 100, "質量%")
 	box.add_child(purity)
 	var mass := View.label("提出量  " + _reading(report.mass_kg, 1000, "g", 3), "MonoLabel", true)
 	mass.tooltip_text = _reading_details(report.mass_kg, 1000, "g")
 	box.add_child(mass)
-	for component: Dictionary in report.components:
-		var names := {"calcium": "Ca", "magnesium": "Mg", "potassium": "K", "sulfate": "SO₄", "insoluble_and_other": "不溶・その他"}
-		var reading := View.label(str(names.get(str(component.analyte), component.analyte)) + "  " + _reading(component.mass_fraction, 100, "質量%", 3), "NoteLabel", true)
-		reading.tooltip_text = _reading_details(component.mass_fraction, 100, "質量%")
-		box.add_child(reading)
+	box.add_child(View.label("商人の所見", "SectionTitle"))
+	var findings: Array = report.get("quality_findings", [])
+	if findings.is_empty():
+		box.add_child(View.label("特に気になる点はありません。", "MutedLabel", true))
+	for finding: String in findings:
+		box.add_child(View.label("・" + str(QUALITY_FINDINGS.get(finding, "品質について追加の所見があります。")), "MutedLabel", true))
 	if not report.passed:
 		for reason: String in report.reasons:
 			var text := "提出量不足：%.3f g（必要 %.2f g 以上）。" % [float(report.mass_kg.value) * 1000, float(state.conditions.minimum_mass_kg) * 1000] if reason == "MeasuredMassBelowMinimum" else "NaCl純度不足：%.2f 質量%%（必要 %.1f 質量%% 以上）。" % [float(report.nacl_mass_fraction.value) * 100, float(state.conditions.minimum_nacl_mass_fraction) * 100]
@@ -155,7 +162,7 @@ func submit_vessel(vessel: String, claim_id: int = 0) -> Dictionary:
 		return response
 	var report: Dictionary = response.report
 	var id: int = workspace.next_id(workspace.notebook.get_state().records)
-	var metadata := {"id": id, "date": {"day": workspace.day, "second_of_day": 0}, "purpose": "依頼主の検査 #%d" % int(report.attempt), "method": "塩商組合の検査", "aliquot": vessel, "conditions": {}, "notes": "依頼主から受け取った測定値。", "sample_id": null, "template_id": null}
+	var metadata := {"id": id, "date": {"day": workspace.day, "second_of_day": 0}, "purpose": "依頼主の品質検査 #%d" % int(report.attempt), "method": "塩商組合の品質検査", "aliquot": vessel, "conditions": {}, "notes": "依頼主から受け取った測定値と品質所見。", "sample_id": null, "template_id": null}
 	var recorded: Dictionary = workspace.notebook.insert_challenge_record(workspace.challenge, int(report.attempt), metadata)
 	if not recorded.get("ok", false):
 		_result(recorded)
