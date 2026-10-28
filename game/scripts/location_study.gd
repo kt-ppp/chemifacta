@@ -33,12 +33,14 @@ var map_title: Label
 var legend: Label
 var stage_buttons: Dictionary = {}
 var debounce: Timer
+var build_button: Button
+var construction_quote: Dictionary = {}
 
 func _ready() -> void:
 	session = ClassDB.instantiate("IndustrySession")
 	_build_ui()
 	# Explicit isolated demo: never writes RegionWorkspace or player surveys.
-	var started: Dictionary = session.start_demo(DEMO_SEED)
+	var started: Dictionary = session.call("start_comparison", RegionWorkspace.session) if SandboxWorkspace.active else session.start_demo(DEMO_SEED)
 	if not started.get("ok", false):
 		_show_error(started)
 		return
@@ -108,7 +110,7 @@ func _build_controls(parent: Node) -> void:
 	var rows := View.column(scroll)
 	route = View.option(rows, "製法")
 	route.name = "LocationRoute"
-	for entry in [["両方比較（安い方）","both"],["旧来法のみ","leblanc"],["改良法のみ","solvay"]]: View.add_option(route,entry[0],entry[1])
+	for entry in [["両方比較（安い方）","both"],["硫酸塩法","leblanc"],["アンモニア法","solvay"]]: View.add_option(route,entry[0],entry[1])
 	rows.add_child(View.label("NH₃ 回収率 / 研究後", "SectionTitle"))
 	recovery_value = View.label("", "MonoLabel")
 	rows.add_child(recovery_value)
@@ -134,7 +136,7 @@ func _build_controls(parent: Node) -> void:
 	var note := View.label("NH₃回収の対応実績は未接続。\n現在は仮値（実測ではない）。", "WarningLabel", true)
 	note.tooltip_text = "研究ノートに %d 件の記録があります。塩精製の収率を NH₃回収率へ流用しません。" % notes.get("records",[]).size()
 	rows.add_child(note)
-	acid = View.option(rows,"旧来法の硫酸")
+	acid = View.option(rows,"硫酸塩法の硫酸")
 	for entry in [["安い供給方法を選択","auto"],["硫酸を購入","purchased"],["硫黄から現地製酸","onsite"]]: View.add_option(acid,entry[0],entry[1])
 	disposal = View.option(rows,"廃棄物の扱い")
 	for entry in [["敷地内処分（容量未評価）","onsite"],["都市へ搬出","city"]]: View.add_option(disposal,entry[0],entry[1])
@@ -156,6 +158,10 @@ func _build_details(parent: Node) -> void:
 	var rows := View.column(scroll)
 	selected_title = View.label("", "", true)
 	rows.add_child(selected_title)
+	build_button = View.button(rows, "この場所に建てる", request_construction)
+	build_button.name = "BuildRegionalFactory"
+	build_button.visible = SandboxWorkspace.active
+	build_button.theme_type_variation = "AccentButton"
 	selected_total = View.label("", "PanelTitle")
 	selected_total.name = "LocationTotal"
 	rows.add_child(selected_total)
@@ -184,11 +190,11 @@ func _build_sensitivity(parent: Node) -> void:
 	var controls := View.column(line)
 	controls.custom_minimum_size.x = 252
 	controls.add_child(View.label("NH₃ 単価の損益分岐", "SectionTitle"))
-	price = View.number(controls,"単価 / 通貨 kg⁻¹",0,200,0.5,6)
+	price = View.number(controls,"単価 / 銀 kg⁻¹",0,200,0.5,6)
 	price.name = "LocationAmmoniaPrice"
 	price.custom_minimum_size.x = 92
 	price.value_changed.connect(func(_value): schedule_refresh())
-	controls.add_child(View.label("紫：前 / 青緑：後 / 黄：旧法 / 白：単価", "NoteLabel"))
+	controls.add_child(View.label("紫：前 / 青緑：後 / 黄：硫酸塩法 / 白：単価", "NoteLabel"))
 	price_chart = PriceChart.new()
 	price_chart.name = "LocationPriceChart"
 	price_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -221,7 +227,7 @@ func refresh() -> void:
 	_render_stage()
 	_render_comparison()
 	_render_branches()
-	status.text = "比較シナリオ / %d 可行・%d 候補 / %.1f t/日を製品1 tへ換算 / 計算 %d ms  ·  費用は仮の通貨、実市場価格ではありません" % [stage.get("candidates",[]).size(),result.map.get("candidates",[]).size(),0.1,Time.get_ticks_msec()-started]
+	status.text = "比較シナリオ / %d 可行・%d 候補 / %.1f t/日を製品1 tへ換算 / 計算 %d ms  ·  費用は仮の銀、実市場価格ではありません" % [stage.get("candidates",[]).size(),result.map.get("candidates",[]).size(),0.1,Time.get_ticks_msec()-started]
 
 func _best_id(stage: Dictionary) -> int:
 	return int(stage.best_id) if stage.get("best_id") != null else -1
@@ -251,6 +257,7 @@ func _render_stage() -> void:
 	map.set_study(stage,selected_id)
 	map_title.text = "回収 %.1f%%" % (float(stage.get("recovery",0))*100)
 	var item := selected()
+	build_button.disabled = item.is_empty()
 	if item.is_empty():
 		selected_title.text = "調査済み原料が不足しています。"
 		selected_total.text = "評価不可"
@@ -260,18 +267,17 @@ func _render_stage() -> void:
 		legend.text = "灰＝供給不足 / 数値・最適地は算出不可。石灰石の調査報告を使用すると比較できます。"
 		return
 	selected_title.text = "候補 #%d  /  %s%s\n東 %.2f km · 南 %.2f km" % [int(item.id),_route_name(item)," / 最安" if int(item.id)==_best_id(stage) else "",float(item.x_m)/1000,float(item.z_m)/1000]
-	selected_total.text = "%.3f 通貨/t" % float(item.total_cost_per_t)
+	selected_total.text = "%.3f 銀/t" % float(item.total_cost_per_t)
 	chart.set_costs(item)
 	energy.text = "エネルギー %.3f GJ/t\n工程 CO₂ %.2f kg/t（輸送排出は未算入）" % [float(item.energy_gj_per_t),float(item.co2_kg_per_t)]
 	var lines := PackedStringArray()
 	for flow: Dictionary in item.get("flows",[]):
-		lines.append("%s  %.1f kg/t\n  %.2f km · %.3f 通貨/t" % [_material_name(str(flow.get("material",""))),float(flow.get("kg_per_t",0)),float(flow.get("distance_km",0)),float(flow.get("cost_per_t",0))])
+		lines.append("%s  %.1f kg/t\n  %.2f km · %.3f 銀/t" % [_material_name(str(flow.get("material",""))),float(flow.get("kg_per_t",0)),float(flow.get("distance_km",0)),float(flow.get("cost_per_t",0))])
 	flow_details.text = "\n".join(lines)
-	legend.text = "低費用 ◀ 青緑 — 桃 ▶ 高費用  /  %.0f–%.0f 通貨/t\n黄枠＝最安 / 白枠＝選択 / ×＝経路・供給不足 · 数値をクリック" % [map.minimum_cost,map.maximum_cost]
+	legend.text = "低費用 ◀ 青緑 — 桃 ▶ 高費用  /  %.0f–%.0f 銀/t\n黄枠＝最安 / 白枠＝選択 / ×＝経路・供給不足 · 数値をクリック" % [map.minimum_cost,map.maximum_cost]
 
 func _route_name(item: Dictionary) -> String:
-	if item.get("route") == "solvay": return "改良法"
-	return "旧来法・" + ("現地製酸" if item.get("acid") == "onsite" else "購入酸")
+	return "アンモニア法" if item.get("route") == "solvay" else "硫酸塩法"
 
 func _render_comparison() -> void:
 	var before: Dictionary = result.get("before",{}).get("best",{}) if result.get("before",{}).get("best") != null else {}
@@ -279,7 +285,7 @@ func _render_comparison() -> void:
 	if before.is_empty() or after.is_empty():
 		comparison.text = "研究前後の最適地：評価不可"
 	else:
-		comparison.text = "研究前 #%d → 研究後 #%d\n%s → %s\n%.3f → %.3f 通貨/t（差 %+.3f）" % [before.id,after.id,_route_name(before),_route_name(after),before.total_cost_per_t,after.total_cost_per_t,float(after.total_cost_per_t)-float(before.total_cost_per_t)]
+		comparison.text = "研究前 #%d → 研究後 #%d\n%s → %s\n%.3f → %.3f 銀/t（差 %+.3f）" % [before.id,after.id,_route_name(before),_route_name(after),before.total_cost_per_t,after.total_cost_per_t,float(after.total_cost_per_t)-float(before.total_cost_per_t)]
 	explanation.text = str(result.get("explanation","調査済み供給点が不足しています。"))
 
 func _render_branches() -> void:
@@ -288,9 +294,9 @@ func _render_branches() -> void:
 	var lines := PackedStringArray()
 	for item: Dictionary in items:
 		var threshold: Variant = item.get("ammonia_price_per_kg")
-		lines.append("回収 %.1f%%：%s 通貨/kg" % [float(item.recovery)*100,"%.3f" % float(threshold) if threshold != null else "分岐なし"])
+		lines.append("回収 %.1f%%：%s 銀/kg" % [float(item.recovery)*100,"%.3f" % float(threshold) if threshold != null else "分岐なし"])
 	if lines.is_empty(): lines.append("比較できる製法がありません。")
-	lines.append("分岐より安い → 改良法が有利\n△ 量・経路固定。市場・設備費は未評価。")
+	lines.append("分岐より安い → アンモニア法が有利\n△ 量・経路固定。市場・設備費は未評価。")
 	branches.text = "\n".join(lines)
 
 func _show_error(value: Dictionary) -> void:
@@ -299,3 +305,44 @@ func _show_error(value: Dictionary) -> void:
 
 func _material_name(key: String) -> String:
 	return str({"salt":"食塩","brine":"鹹水","limestone":"石灰石","fuel_carbon":"燃料炭素","reducing_carbon":"還元炭素","sulfur":"硫黄","ammonia":"NH₃補給","water":"水","product":"製品","sulfuric_acid":"硫酸","solid_waste":"固体残渣","liquid_waste":"廃液","recovered_acid":"回収塩酸","carbon_dioxide":"CO₂"}.get(key,key))
+
+func request_construction() -> Dictionary:
+	var item := selected()
+	if item.is_empty(): return {"ok": false}
+	var method := str(item.get("route", "solvay"))
+	var rate := float(result.get(stage_key, {}).get("recovery", recovery.value))
+	construction_quote = SandboxWorkspace.quote_factory(selected_id, method, rate)
+	if not construction_quote.get("ok", false):
+		_show_error(construction_quote)
+		return construction_quote
+	var quote := construction_quote
+	var sources: Dictionary = {}
+	for source: Variant in quote.get("sources", []):
+		if not source is Dictionary: continue
+		var material := str(source.get("material", ""))
+		var coordinates := "東 %.2f km・南 %.2f km" % [float(source.get("x_m", 0))/1000.0, float(source.get("z_m", 0))/1000.0]
+		if not sources.has(material): sources[material] = []
+		if coordinates not in sources[material]: sources[material].append(coordinates)
+	var source_lines := PackedStringArray(["原料の調達先："])
+	for material: String in sources:
+		source_lines.append(material + "：" + "、".join(sources[material]))
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "FactoryConstructionConfirmation"
+	dialog.title = "この場所に建てる"
+	dialog.dialog_autowrap = true
+	dialog.max_size = Vector2i(760, 480)
+	dialog.dialog_text = "%sの工場を 東 %.2f km・南 %.2f km に建てます。建設費 %s 銀。\n%s" % [_route_name(item), float(quote.get("x_m", item.x_m))/1000.0, float(quote.get("z_m", item.z_m))/1000.0, str(int(quote.get("construction_cost", 0))), "\n".join(source_lines)]
+	dialog.get_ok_button().text = "この場所に建てる"
+	dialog.get_cancel_button().text = "閉じる"
+	View.style_dialog(dialog, theme)
+	var candidate := selected_id
+	dialog.confirmed.connect(func():
+		var built := SandboxWorkspace.build_factory(candidate, method, rate)
+		if built.get("ok", false):
+			status.text = "%s の工場を建てました。第 %d 日から運転を始めます。" % [_route_name(item), int(built.get("start_day", SandboxWorkspace.state().day + 1))]
+		else: _show_error(built)
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640, 220))
+	return quote

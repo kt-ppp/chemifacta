@@ -4,6 +4,7 @@ const Data = preload("res://scripts/facility_data.gd")
 const World = preload("res://scripts/facility_world.gd")
 const View = preload("res://scripts/research_notebook.gd")
 const Runner = preload("res://scripts/process_runner.gd")
+const Inventory = preload("res://scripts/regional_inventory.gd")
 const SAVE_PATH := "user://facility-layout.json"
 const OVERLAYS := {"normal":"通常", "flow":"物質流", "temperature":"温度", "energy":"エネルギー"}
 var data: RefCounted
@@ -114,6 +115,8 @@ func _build_ui() -> void:
 	source_note = View.label("", "NoteLabel",true)
 	right_rows.add_child(source_note)
 	details = View.column(right_rows)
+	if SandboxWorkspace.active:
+		right_rows.add_child(Inventory.new())
 	right_rows.add_child(HSeparator.new())
 	legend = View.column(right_rows)
 	var build_panel := View.panel(shell,"配置・接続",0)

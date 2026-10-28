@@ -4,7 +4,8 @@ extends Control
 
 signal point_selected(position: Vector2)
 
-const MODES := ["terrain", "geology", "water", "resources", "cities"]
+const MODES := ["terrain", "geology", "water", "resources", "cities", "environment"]
+const ENVIRONMENT_NOTE := "目安の基準：飲み水の塩化物 250 mg/L（WHO の味の目安）、空気の塩化水素 20 µg/m³（米国 EPA の長期の目安）。値は簡略モデルによる推定です。"
 const Formula = preload("res://scripts/formula_display.gd")
 const SITE_NAMES := {"CentralLaboratory":"中央研究所","FieldStation":"現地研究支所","PilotPlant":"パイロットプラント","IndustrialPlant":"工業プラント"}
 const GEOLOGY := {
@@ -45,6 +46,9 @@ var _raster_heights := PackedFloat32Array()
 var _raster_side := 0
 var _selection := Vector2.INF
 var _label_boxes: Array[Rect2] = []
+var environment_data: Dictionary = {}
+var environment_mode := "water"
+var water_scale_max := 250.0
 
 
 func _ready() -> void:
@@ -97,6 +101,15 @@ func set_data(dto: Dictionary) -> void:
 func set_mode(next_mode: String) -> void:
 	mode = next_mode
 
+func set_environment(dto: Dictionary, key: String) -> void:
+	environment_data = dto.duplicate(true)
+	environment_mode = key
+	water_scale_max = 250.0
+	for point: Dictionary in environment_data.get("points", []):
+		if not point.get("is_lake", false) and point.get("chloride_mg_l") != null:
+			water_scale_max = maxf(water_scale_max, float(point.chloride_mg_l))
+	queue_redraw()
+
 
 func select_position(pos: Vector2) -> void:
 	_selection = _clamp_position(pos) if pos.is_finite() and _extent > 0.0 else Vector2.INF
@@ -105,6 +118,8 @@ func select_position(pos: Vector2) -> void:
 
 func legend_text() -> String:
 	match mode:
+		"environment":
+			return ("処分場の堆積量（kg）\n" if environment_mode == "land" else "") + ENVIRONMENT_NOTE
 		"geology":
 			return "地質区分（創作地域の地質モデル）\n砂白：蒸発岩 / 緑灰：沖積層 / 青灰：炭酸塩岩の丘\n暗褐：夾炭堆積層 / 黄褐：砂岩 / 紫灰：火山岩\n岩相から鉱床の品位・埋蔵量は確定できません。"
 		"water":
@@ -123,6 +138,13 @@ func location_text(pos: Vector2) -> String:
 			and pos != _clamp_position(pos):
 		return "地域の範囲外です。"
 	var lines := PackedStringArray(["東 %.2f km / 南 %.2f km" % [pos.x / 1000.0, pos.y / 1000.0]])
+	if mode == "environment":
+		var point := environment_point(pos)
+		if point.is_empty():
+			lines.append("この地点の推定値はありません。")
+		else:
+			lines.append(environment_text(point))
+		return "\n".join(lines)
 	if mode == "resources":
 		var reports := _reports_near(pos)
 		if reports.is_empty():
@@ -149,9 +171,11 @@ func location_text(pos: Vector2) -> String:
 		if _near_position(pos, _position(city)):
 			lines.append(_city_text(city))
 	for site: Dictionary in _data.get("sites", []):
+		if _regional_factory_at(_position(site)): continue
 		if _near_position(pos, _position(site)):
 			lines.append("研究拠点 #%s / %s" % [str(site.get("id", "—")), str(SITE_NAMES.get(site.get("kind", ""),"研究拠点"))])
 	for facility: Variant in _data.get("facilities", []):
+		if _regional_factory_at(_position(facility)): continue
 		if _near_position(pos, _position(facility)):
 			lines.append("設備（工程の操作は設備画面で行います）")
 	if _near_position(pos, _position(_data.get("facility_marker"))):
@@ -321,6 +345,7 @@ func _draw() -> void:
 		_draw_reports()
 	else:
 		_draw_settlements()
+	if mode == "environment": _draw_environment()
 	_draw_selection()
 	_draw_frame(map)
 
@@ -384,6 +409,7 @@ func _draw_settlements() -> void:
 		_place_label(center, label, WARNING)
 	for site: Dictionary in _data.get("sites", []):
 		var pos := _position(site)
+		if _regional_factory_at(pos): continue
 		if pos == facility_marker:
 			continue
 		if not _on_map(pos):
@@ -394,12 +420,17 @@ func _draw_settlements() -> void:
 		_place_label(center, "研究拠点 #%s" % str(site.get("id", "—")), ACCENT)
 	for facility: Variant in _data.get("facilities", []):
 		var pos := _position(facility)
+		if _regional_factory_at(pos): continue
 		if pos == facility_marker:
 			continue
 		if _on_map(pos):
 			_draw_diamond(_screen(pos), TEXT)
-			if mode == "cities":
-				_place_label(_screen(pos), "設備", TEXT)
+			if mode == "cities": _place_label(_screen(pos), "設備", TEXT)
+	for factory: Dictionary in _data.get("regional_factories", []):
+		var pos := _position(factory)
+		if _on_map(pos):
+			_draw_diamond(_screen(pos), ACCENT)
+			_place_label(_screen(pos), "工場 · " + ("アンモニア法" if factory.get("method") in ["solvay", "アンモニア法"] else "硫酸塩法"), ACCENT)
 
 
 func _draw_reports() -> void:
@@ -533,6 +564,7 @@ func _pick_position(screen_pos: Vector2) -> Vector2:
 		candidates.append_array(_data.get("facilities", []))
 		candidates.append(_data.get("facility_marker"))
 	var closest := 12.0
+	if mode == "environment": candidates.append_array(environment_data.get("points", []))
 	for candidate: Variant in candidates:
 		var candidate_pos := _position(candidate)
 		if not _on_map(candidate_pos):
@@ -613,3 +645,112 @@ func _number(value: float) -> String:
 	if absf(value) >= 1000000.0 or absf(value) < 0.01:
 		return "%.3e" % value
 	return ("%.2f" % value).trim_suffix("0").trim_suffix("0").trim_suffix(".")
+
+func environment_point(pos: Vector2) -> Dictionary:
+	var closest: Dictionary = {}
+	var distance := INF
+	# Select only a displayed model sample/cell; never invent a value by interpolation.
+	for point: Dictionary in environment_data.get("points", []):
+		var at := _position(point)
+		var gap := pos.distance_to(at)
+		if at.is_finite() and gap < distance:
+			distance = gap
+			closest = point
+	return closest if distance <= maxf(_spacing, 1.0) * 0.75 else {}
+
+func _regional_factory_at(pos: Vector2) -> bool:
+	for factory: Dictionary in _data.get("regional_factories", []):
+		if pos.distance_to(_position(factory)) < 1.0: return true
+	return false
+
+func environment_text(point: Dictionary) -> String:
+	var lines := PackedStringArray()
+	if environment_mode == "water":
+		var chloride: Variant = point.get("chloride_mg_l")
+		var is_lake := bool(point.get("is_lake", false))
+		if is_lake:
+			lines.append("塩湖（天然の鹹水）")
+		if chloride == null:
+			lines.append("塩化物は推定できません（この地点には川や湖がありません）。")
+		elif is_lake:
+			lines.append("塩化物 %s mg/L（天然の塩湖のため、飲み水の目安は適用しません）" % _number(float(chloride)))
+		else: lines.append("塩化物 %s mg/L（目安 250）" % _number(float(chloride)))
+		var ph: Variant = point.get("ph")
+		lines.append("pH %s" % _number(float(ph)) if ph != null else "pH は推定できません（この水は簡略モデルの適用範囲外です）")
+		if not is_lake and chloride != null and float(chloride) > 250.0: lines.append("目安を超えています")
+	elif environment_mode == "air":
+		var hcl: Variant = point.get("hcl_ug_m3")
+		lines.append("塩化水素 %s µg/m³（目安 20）" % _number(float(hcl)) if hcl != null else "塩化水素は推定できません（排出源から遠いか、モデルの範囲外です）。")
+		if hcl != null and float(hcl) > 20.0: lines.append("目安を超えています")
+	else:
+		lines.append("処分場の堆積 %.3f kg" % float(point.get("mass_kg", 0)))
+	return "\n".join(lines)
+
+func _draw_environment() -> void:
+	if environment_mode == "water":
+		_draw_water_environment()
+		return
+	for point: Dictionary in environment_data.get("points", []):
+		var pos := _position(point)
+		if not _on_map(pos): continue
+		var value: Variant = point.get("chloride_mg_l") if environment_mode == "water" else point.get("hcl_ug_m3")
+		var threshold := 250.0 if environment_mode == "water" else 20.0
+		var color := UNKNOWN
+		if environment_mode == "land":
+			if float(point.get("mass_kg", 0)) <= 0: continue
+			color = WARNING
+		elif value != null:
+			color = ACCENT if float(value) <= threshold else WARNING
+		draw_circle(_screen(pos), 3.0 if environment_mode == "water" else 5.0, color, true, -1, true)
+
+func _water_color(value: float) -> Color:
+	# One continuous sequential scale, shared by every river and the legend.
+	return Color("5FB4F0").lerp(Color("A8D46F"), clampf(value / water_scale_max, 0.0, 1.0))
+
+func _draw_water_environment() -> void:
+	var by_position: Dictionary = {}
+	for point: Dictionary in environment_data.get("points", []): by_position[_position(point)] = point
+	var river_positions: Dictionary = {}
+	for river: Dictionary in _data.get("rivers", []):
+		var path: Array = river.get("path", [])
+		for index in range(1, path.size()):
+			var a := _position(path[index - 1])
+			var b := _position(path[index])
+			if not by_position.has(a) or not by_position.has(b): continue
+			var upstream: Dictionary = by_position[a]
+			var downstream: Dictionary = by_position[b]
+			if upstream.get("is_lake", false) or downstream.get("is_lake", false): continue
+			river_positions[a] = true
+			river_positions[b] = true
+			var ca: Variant = upstream.get("chloride_mg_l")
+			var cb: Variant = downstream.get("chloride_mg_l")
+			if ca == null or cb == null:
+				draw_line(_screen(a), _screen(b), UNKNOWN, 3.0, true)
+				continue
+			if maxf(float(ca), float(cb)) > 250.0:
+				draw_line(_screen(a), _screen(b), WARNING, 7.0, true)
+			draw_line(_screen(a), _screen(b), _water_color((float(ca) + float(cb)) * 0.5), 3.0, true)
+	for point: Dictionary in environment_data.get("points", []):
+		var at := _position(point)
+		if not _on_map(at) or river_positions.has(at): continue
+		var chloride: Variant = point.get("chloride_mg_l")
+		var is_lake := bool(point.get("is_lake", false))
+		var color := WATER if is_lake else (_water_color(float(chloride)) if chloride != null else UNKNOWN)
+		if not is_lake and chloride != null and float(chloride) > 250.0:
+			draw_circle(_screen(at), 5, WARNING, false, 2.0, true)
+		draw_circle(_screen(at), 3, color, true, -1, true)
+	_draw_water_legend()
+
+func _draw_water_legend() -> void:
+	var map := _map_rect()
+	var bar := Rect2(map.position + Vector2(12, map.size.y - 34), Vector2(minf(180, map.size.x - 24), 8))
+	draw_rect(Rect2(bar.position - Vector2(6, 19), bar.size + Vector2(12, 39)), Color("1A2029"))
+	for index in range(128):
+		var t := float(index) / 127.0
+		draw_rect(Rect2(bar.position + Vector2(bar.size.x * t, 0), Vector2(bar.size.x / 127.0 + 1, bar.size.y)), _water_color(water_scale_max * t))
+	var font := get_theme_default_font()
+	draw_string(font, bar.position + Vector2(0, -5), "川の塩化物 / mg/L", HORIZONTAL_ALIGNMENT_LEFT, bar.size.x, 12, TEXT)
+	for tick in [0.0, 0.5, 1.0]:
+		var x: float = bar.position.x + bar.size.x * tick
+		draw_line(Vector2(x, bar.end.y), Vector2(x, bar.end.y + 3), TEXT, 1.0)
+		draw_string(font, Vector2(x - 20, bar.end.y + 15), _number(water_scale_max * tick), HORIZONTAL_ALIGNMENT_CENTER, 40, 11, TEXT)

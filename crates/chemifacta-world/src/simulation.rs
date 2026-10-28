@@ -12,6 +12,11 @@ const MAX_SAVE_BYTES: usize = 32 * 1024 * 1024;
 pub struct Region {
     truth: RegionTruth,
     knowledge: PlayerKnowledge,
+    /// Water-only render projection; physical lake inventory is owned externally.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    delegated_water: Option<WaterLiters>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    delegated_initial_water: Option<WaterLiters>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -62,6 +67,8 @@ impl Region {
         let mut result = Self {
             truth: crate::generation::generate(seed, config)?,
             knowledge: PlayerKnowledge::default(),
+            delegated_water: None,
+            delegated_initial_water: None,
         };
         result.validate()?;
         Ok(result)
@@ -70,6 +77,38 @@ impl Region {
     /// terrain geometry and PlayerKnowledge until a measurement is available.
     pub fn truth(&self) -> &RegionTruth {
         &self.truth
+    }
+    /// Transfer physical ownership once. The caller must first initialize its
+    /// environment from this region and persist the two states together.
+    pub fn delegate_water(&mut self) -> Result<(), WorldError> {
+        require(self.delegated_water.is_none(), "lake already delegated")?;
+        self.delegated_water = Some(self.truth.lakes[0].stock.water);
+        self.delegated_initial_water = Some(self.truth.lakes[0].initial_stock.water);
+        for lake in &mut self.truth.lakes {
+            lake.stock = WaterParcel::default();
+            lake.initial_stock = WaterParcel::default();
+        }
+        self.truth.ledger.water_in = WaterLiters(0);
+        self.truth.ledger.water_evaporated = WaterLiters(0);
+        self.truth.ledger.water_extracted = WaterLiters(0);
+        self.truth.ledger.water_spilled = WaterLiters(0);
+        self.truth.ledger.salts_in = MassInventory::default();
+        self.truth.ledger.salts_extracted = MassInventory::default();
+        self.truth.ledger.salts_spilled = MassInventory::default();
+        Ok(())
+    }
+    pub fn water_is_delegated(&self) -> bool {
+        self.delegated_water.is_some()
+    }
+    pub fn lake_water_projection(&self) -> WaterLiters {
+        self.delegated_water
+            .unwrap_or(self.truth.lakes[0].stock.water)
+    }
+    pub fn project_lake_water(&mut self, water: WaterLiters) -> Result<(), WorldError> {
+        require(self.water_is_delegated(), "lake not delegated")?;
+        self.truth.terrain.lake_geometry(water)?;
+        self.delegated_water = Some(water);
+        Ok(())
     }
     pub fn knowledge(&self) -> &PlayerKnowledge {
         &self.knowledge
@@ -105,6 +144,10 @@ impl Region {
         id: LakeId,
         amount: WaterLiters,
     ) -> Result<WaterParcel, WorldError> {
+        require(
+            !self.water_is_delegated(),
+            "lake inventory delegated to environment",
+        )?;
         let index = self
             .truth
             .lakes
@@ -210,13 +253,13 @@ impl Region {
             .terrain
             .elevation_mm(cell)
             .ok_or(WorldError::Missing("position height"))?;
-        for lake in &self.truth.lakes {
+        for _lake in &self.truth.lakes {
             require(
                 height
                     >= self
                         .truth
                         .terrain
-                        .lake_geometry(lake.stock.water)?
+                        .lake_geometry(self.lake_water_projection())?
                         .surface_elevation_mm,
                 "position underwater",
             )?;
@@ -229,6 +272,14 @@ impl Region {
     /// Failure leaves the whole state unchanged.
     pub fn advance_day(&mut self) -> Result<DayReport, WorldError> {
         let day = add(self.truth.day, 1)?;
+        if self.water_is_delegated() {
+            self.truth.day = day;
+            return Ok(DayReport {
+                day,
+                temperature_millikelvin: self.truth.climate.temperature_millikelvin(day),
+                lakes: Vec::new(),
+            });
+        }
         let mut rivers = self.truth.rivers.clone();
         let mut lakes = self.truth.lakes.clone();
         let mut ledger = self.truth.ledger.clone();
@@ -486,8 +537,23 @@ impl Region {
             river.last_daily_flow.validate()?;
             catchment = add(catchment, river.catchment_area_m2)?;
         }
+        require(
+            self.delegated_water.is_some() == self.delegated_initial_water.is_some(),
+            "delegated initial lake geometry",
+        )?;
+        if let Some(water) = self.delegated_water {
+            terrain.lake_geometry(water)?;
+            require(
+                lake.stock == WaterParcel::default()
+                    && lake.initial_stock == WaterParcel::default(),
+                "delegated lake must not retain physical stock",
+            )?;
+        }
         let initial_lake_area = terrain
-            .lake_geometry(lake.initial_stock.water)?
+            .lake_geometry(
+                self.delegated_initial_water
+                    .unwrap_or(lake.initial_stock.water),
+            )?
             .surface_area_m2;
         require(
             catchment

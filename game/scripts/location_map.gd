@@ -125,5 +125,5 @@ func _get_tooltip(at_position: Vector2) -> String:
 		if not hit.rect.has_point(at_position): continue
 		for item: Dictionary in candidates:
 			if int(item.id) == int(hit.id):
-				return "候補 #%d / %s\n%.3f 通貨/t-Na₂CO₃\n東 %.2f km / 南 %.2f km\n△ 暫定・ゲーム上の簡略化" % [int(item.id), "旧来法" if item.route == "leblanc" else "改良法",float(item.total_cost_per_t),float(item.x_m)/1000.0,float(item.z_m)/1000.0]
+				return "候補 #%d / %s\n%.3f 銀/t-Na₂CO₃\n東 %.2f km / 南 %.2f km\n△ 暫定・ゲーム上の簡略化" % [int(item.id), "硫酸塩法" if item.route == "leblanc" else "アンモニア法",float(item.total_cost_per_t),float(item.x_m)/1000.0,float(item.z_m)/1000.0]
 	return "候補の数値ラベルをクリックして内訳と調達経路を表示"

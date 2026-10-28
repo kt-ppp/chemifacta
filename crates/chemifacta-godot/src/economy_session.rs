@@ -5,7 +5,7 @@ use crate::{
     world_session::WorldSession,
 };
 use chemifacta_core::{element::ElementTable, formula::Formula};
-use chemifacta_economy::{Economy, EconomyError};
+use chemifacta_economy::{Economy, EconomyError, regional::RegionalIndustry};
 use chemifacta_lab::{Operation, Vessel, VesselSpec};
 use chemifacta_logistics::{FreightRequest, Grams, LogisticsState, NodeId, RouteMetric};
 use godot::prelude::*;
@@ -23,6 +23,17 @@ struct State {
     to: Option<NodeId>,
     #[serde(default)]
     market_receipts: Vec<MarketReceipt>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    regional_json: Option<String>,
+    #[serde(default)]
+    regional_market_freight: Vec<MarketFreight>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MarketFreight {
+    logistics_json: String,
+    material: Vessel,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -37,18 +48,21 @@ struct MarketReceipt {
 impl State {
     fn new(seed: u64) -> Result<Self, String> {
         Ok(Self {
-            version: 1,
+            version: 2,
             economy: Economy::new(seed).map_err(econ_error)?,
             product: Vessel::empty(VesselSpec::beaker(1e6)),
             logistics_json: None,
             from: None,
             to: None,
             market_receipts: Vec::new(),
+            regional_json: None,
+            regional_market_freight: Vec::new(),
         })
     }
     fn view(&self) -> Result<Value, String> {
         let mut view = serde_json::to_value(self.economy.player_view()).map_err(err)?;
         view["market"] = serde_json::to_value(self.economy.market_view()).map_err(err)?;
+        view["loan_quotes"] = serde_json::to_value(self.economy.loan_quotes()).map_err(err)?;
         view["ok"] = json!(true);
         view["today_balance"] = view["today_net"].clone();
         view["month_income"] = view["month"]["income"].clone();
@@ -69,10 +83,25 @@ impl State {
             view["logistics_day"] = json!(transport.day());
             view["shipments_in_transit"] = json!(transport.shipments().len());
         }
+        let outbound = self
+            .regional_market_freight
+            .iter()
+            .try_fold(0usize, |sum, f| {
+                Ok::<_, String>(
+                    sum + LogisticsState::load_json(f.logistics_json.as_bytes())
+                        .map_err(err)?
+                        .shipments()
+                        .len(),
+                )
+            })?;
+        if outbound > 0 {
+            view["shipments_in_transit"] =
+                json!(view["shipments_in_transit"].as_u64().unwrap_or(0) + outbound as u64);
+        }
         Ok(view)
     }
     fn validate(&self) -> Result<(), String> {
-        if self.version != 1 {
+        if ![1, 2].contains(&self.version) || (self.version == 1 && self.regional_json.is_some()) {
             return Err("この保存データは、このバージョンでは開けません。".into());
         }
         self.economy.validate().map_err(econ_error)?;
@@ -97,6 +126,19 @@ impl State {
                 return Err("経済と物流の日付が一致しません。".into());
             }
         }
+        for freight in &self.regional_market_freight {
+            let transport =
+                LogisticsState::load_json(freight.logistics_json.as_bytes()).map_err(err)?;
+            if transport.day() + 1 != self.economy.player_view().day
+                || freight
+                    .material
+                    .inventory
+                    .iter()
+                    .any(|n| !n.mol.is_finite() || n.mol < 0.0)
+            {
+                return Err("経済と物流の日付が一致しません。".into());
+            }
+        }
         self.view()?;
         Ok(())
     }
@@ -106,12 +148,19 @@ impl State {
 #[class(base=RefCounted)]
 pub(crate) struct EconomySession {
     state: Option<State>,
+    regional: Option<RegionalIndustry>,
+    regional_map: Option<crate::regional_view::RegionalMap>,
     base: Base<RefCounted>,
 }
 #[godot_api]
 impl IRefCounted for EconomySession {
     fn init(base: Base<RefCounted>) -> Self {
-        Self { state: None, base }
+        Self {
+            state: None,
+            regional: None,
+            regional_map: None,
+            base,
+        }
     }
 }
 #[godot_api]
@@ -122,11 +171,13 @@ impl EconomySession {
             let state = State::new(u64::try_from(seed).map_err(err)?)?;
             let view = state.view()?;
             self.state = Some(state);
+            self.regional = None;
+            self.regional_map = None;
             Ok(view)
         })())
     }
     #[func]
-    fn configure_transport(&mut self, world: Gd<WorldSession>) -> VarDictionary {
+    fn configure_transport(&mut self, mut world: Gd<WorldSession>) -> VarDictionary {
         response((|| {
             let (transport, from, to) = world.bind().sandbox_logistics()?;
             let population = world.bind().sandbox_market_population()?;
@@ -144,14 +195,45 @@ impl EconomySession {
             s.from = Some(from);
             s.to = Some(to);
             s.validate()?;
-            let view = s.view()?;
+            let mut candidate_world = world.bind().world_snapshot()?;
+            let runtime =
+                RegionalIndustry::new(&mut candidate_world.region).map_err(regional_error)?;
+            self.regional_map = Some(crate::regional_view::RegionalMap::new(
+                &candidate_world.region,
+            ));
+            world.bind_mut().replace_world(candidate_world);
+            self.regional = Some(runtime);
             self.state = Some(next);
-            Ok(view)
+            self.player_view()
         })())
     }
     #[func]
     fn get_state(&self) -> VarDictionary {
-        response(self.live().and_then(State::view))
+        response(self.player_view())
+    }
+    #[func]
+    fn borrow_loan(&mut self, kind: GString) -> VarDictionary {
+        response((|| {
+            let loan = self
+                .live_mut()?
+                .economy
+                .borrow(&kind.to_string())
+                .map_err(econ_error)?;
+            Ok(json!({"ok":true,"loan":loan,"state":self.player_view()?}))
+        })())
+    }
+    #[func]
+    fn repay_loan(&mut self, kind: GString) -> VarDictionary {
+        response((|| {
+            let report = self
+                .live_mut()?
+                .economy
+                .repay_loan(&kind.to_string())
+                .map_err(econ_error)?;
+            Ok(
+                json!({"ok":report.paid,"report":report,"error":{"kind":"sandbox","message":report.message},"state":self.player_view()?}),
+            )
+        })())
     }
     #[func]
     fn accept_order(&mut self, id: GString) -> VarDictionary {
@@ -183,14 +265,40 @@ impl EconomySession {
         response((|| {
             let mut next = self.live()?.clone();
             let warehouse = vessel == "warehouse";
+            let mut runtime = self.regional.clone();
             let report;
             let lab_candidate = if warehouse {
+                let component = next
+                    .economy
+                    .player_view()
+                    .orders
+                    .into_iter()
+                    .find(|o| o.id == id.to_string())
+                    .ok_or("品目・数量・発注の状態を確かめてください。")?
+                    .component;
+                let material = if component == "Na2CO3" {
+                    crate::regional_view::warehouse_vessel(runtime.as_ref().ok_or(
+                        "納品できる容器がありません。実験台か倉庫に品物を用意してください。",
+                    )?)?
+                } else {
+                    next.product.clone()
+                };
                 report = next
                     .economy
-                    .submit_order(&id.to_string(), &next.product)
+                    .submit_order(&id.to_string(), &material)
                     .map_err(econ_error)?;
                 if report.consume_submission {
-                    next.product.inventory.clear();
+                    if component == "Na2CO3" {
+                        if let Some(runtime) = &mut runtime {
+                            for id in runtime.warehouse().keys().copied().collect::<Vec<_>>() {
+                                if !runtime.warehouse()[&id].entries().is_empty() {
+                                    runtime.consume_warehouse(id).map_err(regional_error)?;
+                                }
+                            }
+                        }
+                    } else {
+                        next.product.inventory.clear();
+                    }
                 }
                 None
             } else {
@@ -232,6 +340,7 @@ impl EconomySession {
                 lab.bind_mut().replace_session(candidate);
             }
             self.state = Some(next);
+            self.regional = runtime;
             Ok(result)
         })())
     }
@@ -422,9 +531,19 @@ impl EconomySession {
                 .economy
                 .market_quote("NaCl", &s.product)
                 .map_err(econ_error)?;
-            let (_, days) = transport_quote(s, quote.mass_kg.value)?;
+            let (request, days) = transport_quote(s, quote.mass_kg.value)?;
+            let transport =
+                LogisticsState::load_json(s.logistics_json.as_ref().ok_or("transport")?.as_bytes())
+                    .map_err(err)?;
+            let cost = transport
+                .network()
+                .route(transport.catalog(), &request)
+                .map_err(err)?
+                .cost_microcredits
+                .div_ceil(1_000_000);
             let mut value = serde_json::to_value(quote).map_err(err)?;
             value["transport_days"] = json!(days);
+            value["transport_cost"] = json!(cost);
             value["ok"] = json!(true);
             Ok(value)
         })())
@@ -446,6 +565,15 @@ impl EconomySession {
                 .deposit(request.from, &request.cargo, request.amount)
                 .map_err(err)?;
             let shipment = transport.dispatch(&request).map_err(err)?;
+            let cost = transport.shipments()[&shipment]
+                .quote
+                .cost_microcredits
+                .div_ceil(1_000_000);
+            if cost > 0 {
+                next.economy
+                    .expense(chemifacta_economy::LedgerCategory::Transport, cost, "輸送")
+                    .map_err(econ_error)?;
+            }
             let sale = next
                 .economy
                 .sell_to_market_with_transport_days("NaCl", &next.product, days)
@@ -466,16 +594,351 @@ impl EconomySession {
         })())
     }
     #[func]
+    fn bind_regional_world(&mut self, mut world: Gd<WorldSession>) -> VarDictionary {
+        response((|| {
+            let mut snapshot = world.bind().world_snapshot()?;
+            let mut regional = self.regional.clone();
+            if regional.is_none() {
+                if let Some(saved) = &self.live()?.regional_json {
+                    regional = Some(
+                        RegionalIndustry::load_json(saved.as_bytes(), &snapshot.region)
+                            .map_err(regional_error)?,
+                    );
+                } else if snapshot.region.water_is_delegated() {
+                    return Err("この保存データは、このバージョンでは開けません。".into());
+                } else if self.live()?.version == 1 {
+                    regional =
+                        Some(RegionalIndustry::new(&mut snapshot.region).map_err(regional_error)?);
+                }
+            }
+            if let Some(runtime) = &regional {
+                runtime.validate(&snapshot.region).map_err(regional_error)?;
+                if runtime.industrial_ore_extracted() != &snapshot.industrial_ore {
+                    return Err("操作または保存データの形式を確認してください。".into());
+                }
+            }
+            snapshot.validate_samples()?;
+            self.regional_map = Some(crate::regional_view::RegionalMap::new(&snapshot.region));
+            world.bind_mut().replace_world(snapshot);
+            self.regional = regional;
+            self.live_mut()?.version = 2;
+            self.player_view()
+        })())
+    }
+    #[func]
+    fn get_regional_state(&self) -> VarDictionary {
+        response(crate::regional_view::industry_view(
+            self.regional.as_ref(),
+            &self
+                .live()
+                .map(|s| s.product.clone())
+                .unwrap_or_else(|_| Vessel::empty(VesselSpec::beaker(1e6))),
+        ))
+    }
+    #[func]
+    fn quote_factory(
+        &self,
+        world: Gd<WorldSession>,
+        candidate: i64,
+        method: GString,
+        recovery: f64,
+    ) -> VarDictionary {
+        response((|| {
+            let mut snapshot = world.bind().world_snapshot()?;
+            let runtime = match &self.regional {
+                Some(runtime) => runtime.clone(),
+                None => RegionalIndustry::new(&mut snapshot.region).map_err(regional_error)?,
+            };
+            let (route, settings) = factory_settings(&method.to_string(), recovery)?;
+            let quote = runtime
+                .quote_build(
+                    &snapshot.region,
+                    NodeId(u32::try_from(candidate).map_err(err)?),
+                    route,
+                    settings,
+                )
+                .map_err(regional_error)?;
+            Ok(crate::regional_view::quote_view(
+                &quote,
+                self.live()?.economy.player_view().day,
+                &snapshot.region,
+            ))
+        })())
+    }
+    #[func]
+    fn build_factory(
+        &mut self,
+        mut world: Gd<WorldSession>,
+        candidate: i64,
+        method: GString,
+        recovery: f64,
+    ) -> VarDictionary {
+        response((|| {
+            let mut snapshot = world.bind().world_snapshot()?;
+            let mut next = self.live()?.clone();
+            let mut runtime = match &self.regional {
+                Some(runtime) => runtime.clone(),
+                None => RegionalIndustry::new(&mut snapshot.region).map_err(regional_error)?,
+            };
+            let (route, settings) = factory_settings(&method.to_string(), recovery)?;
+            let id = runtime
+                .build(
+                    &mut snapshot.region,
+                    NodeId(u32::try_from(candidate).map_err(err)?),
+                    route,
+                    settings,
+                    &mut next.economy,
+                )
+                .map_err(regional_error)?;
+            let start_day = runtime.factories()[&id].start_day;
+            snapshot.industrial_ore = runtime.industrial_ore_extracted().clone();
+            snapshot.validate_samples()?;
+            world.bind_mut().replace_world(snapshot);
+            self.state = Some(next);
+            self.regional = Some(runtime);
+            Ok(json!({"ok":true,"factory_id":id,"start_day":start_day,"state":self.player_view()?}))
+        })())
+    }
+    #[func]
+    fn request_regional_survey(
+        &mut self,
+        mut world: Gd<WorldSession>,
+        x_m: i64,
+        z_m: i64,
+    ) -> VarDictionary {
+        response((|| {
+            let mut snapshot = world.bind().world_snapshot()?;
+            let mut next = self.live()?.clone();
+            let mut runtime = self
+                .regional
+                .clone()
+                .ok_or("この保存データは、このバージョンでは開けません。")?;
+            snapshot.request_survey_with(x_m, z_m, true, |region, id, liters| {
+                let parcel = runtime
+                    .extract_brine(region, id, liters)
+                    .map_err(regional_error)?;
+                crate::world_session::WorldState::brine_sample(region, id, parcel)
+            })?;
+            if let Some(ore) = snapshot.last_sample_ore()? {
+                runtime.record_ore_survey(&ore).map_err(regional_error)?;
+            }
+            next.economy.charge_survey().map_err(econ_error)?;
+            runtime.validate(&snapshot.region).map_err(regional_error)?;
+            snapshot.validate_samples()?;
+            world.bind_mut().replace_world(snapshot);
+            self.state = Some(next);
+            self.regional = Some(runtime);
+            world.bind().public_view()
+        })())
+    }
+    #[func]
+    fn advance_regional_day(
+        &mut self,
+        mut world: Gd<WorldSession>,
+        process: Option<Gd<ProcessSession>>,
+        equipment_count: i64,
+    ) -> VarDictionary {
+        response((|| {
+            let mut snapshot = world.bind().world_snapshot()?;
+            let mut next = self.live()?.clone();
+            let mut runtime = self
+                .regional
+                .clone()
+                .ok_or("この保存データは、このバージョンでは開けません。")?;
+            let equipment = u64::try_from(equipment_count).map_err(err)?;
+            let production = process.map(|p| p.bind().daily_product()).transpose()?;
+            // Check the old explicit pilot boundary before reserving its labor.
+            let mut reserve = next.economy.clone();
+            let can_run = if let Some(p) = &production {
+                reserve
+                    .advance_day(equipment)
+                    .map_err(econ_error)?
+                    .labor_paid
+                    && charge_pilot(&mut reserve, p).is_ok()
+            } else {
+                false
+            };
+            let mut freight_states = Vec::new();
+            if let Some(saved) = &next.logistics_json {
+                freight_states.push(LogisticsState::load_json(saved.as_bytes()).map_err(err)?);
+            }
+            for freight in &next.regional_market_freight {
+                freight_states.push(
+                    LogisticsState::load_json(freight.logistics_json.as_bytes()).map_err(err)?,
+                );
+            }
+            let report = runtime
+                .advance_day_with_logistics(
+                    &mut snapshot.region,
+                    &mut next.economy,
+                    equipment,
+                    &mut freight_states,
+                )
+                .map_err(regional_error)?;
+            let mut produced = !report.produced.is_empty();
+            if can_run
+                && report.economy.labor_paid
+                && let Some(p) = &production
+            {
+                let mut paid = next.economy.clone();
+                if charge_pilot(&mut paid, p).is_ok() {
+                    merge(&mut next.product, &p.product)?;
+                    next.economy = paid;
+                    produced = true;
+                }
+            }
+            let mut freight_states = freight_states.into_iter();
+            if next.logistics_json.is_some() {
+                let freight = freight_states
+                    .next()
+                    .ok_or("操作または保存データの形式を確認してください。")?;
+                next.logistics_json =
+                    Some(String::from_utf8(freight.save_json().map_err(err)?).map_err(err)?);
+            }
+            for freight in &mut next.regional_market_freight {
+                let transport = freight_states
+                    .next()
+                    .ok_or("操作または保存データの形式を確認してください。")?;
+                freight.logistics_json =
+                    String::from_utf8(transport.save_json().map_err(err)?).map_err(err)?;
+                if transport.shipments().is_empty() {
+                    freight.material.inventory.clear();
+                }
+            }
+            snapshot.industrial_ore = runtime.industrial_ore_extracted().clone();
+            snapshot.publish_surveys()?;
+            snapshot.validate_samples()?;
+            if next.economy.player_view().day != snapshot.region.truth().day() + 1 {
+                return Err("経済と物流の日付が一致しません。".into());
+            }
+            world.bind_mut().replace_world(snapshot);
+            self.state = Some(next);
+            self.regional = Some(runtime);
+            Ok(json!({"ok":true,"produced":produced,"state":self.player_view()?}))
+        })())
+    }
+    #[func]
+    fn environment_view(&self, mode: GString) -> VarDictionary {
+        response((|| {
+            let runtime = self
+                .regional
+                .as_ref()
+                .ok_or("この保存データは、このバージョンでは開けません。")?;
+            crate::regional_view::environment_view(
+                runtime,
+                self.regional_map
+                    .as_ref()
+                    .ok_or("操作または保存データの形式を確認してください。")?,
+                &mode.to_string(),
+            )
+        })())
+    }
+    #[func]
+    fn market_quote_component(&self, component: GString) -> VarDictionary {
+        if component == "NaCl" {
+            return self.market_quote();
+        }
+        response((|| {
+            let runtime = self
+                .regional
+                .as_ref()
+                .ok_or("条件に合う品がありません。乾いた結晶を倉庫か容器に用意してください。")?;
+            let material = crate::regional_view::warehouse_vessel(runtime)?;
+            let quote = self
+                .live()?
+                .economy
+                .market_quote(&component.to_string(), &material)
+                .map_err(econ_error)?;
+            let (_, requests, days, cost) = regional_transport(
+                runtime,
+                self.regional_map
+                    .as_ref()
+                    .ok_or("操作または保存データの形式を確認してください。")?,
+            )?;
+            let _ = requests;
+            let mut value = serde_json::to_value(quote).map_err(err)?;
+            value["transport_days"] = json!(days);
+            value["transport_cost"] = json!(cost);
+            value["ok"] = json!(true);
+            Ok(value)
+        })())
+    }
+    #[func]
+    fn sell_market_component(&mut self, component: GString) -> VarDictionary {
+        if component == "NaCl" {
+            return self.sell_market();
+        }
+        response((|| {
+            let mut runtime = self
+                .regional
+                .clone()
+                .ok_or("条件に合う品がありません。乾いた結晶を倉庫か容器に用意してください。")?;
+            let mut next = self.live()?.clone();
+            let material = crate::regional_view::warehouse_vessel(&runtime)?;
+            let (mut transport, requests, days, cost) = regional_transport(
+                &runtime,
+                self.regional_map
+                    .as_ref()
+                    .ok_or("操作または保存データの形式を確認してください。")?,
+            )?;
+            if cost > 0 {
+                next.economy
+                    .expense(chemifacta_economy::LedgerCategory::Transport, cost, "輸送")
+                    .map_err(econ_error)?;
+            }
+            let mut shipments = Vec::new();
+            for request in requests {
+                transport
+                    .deposit(request.from, &request.cargo, request.amount)
+                    .map_err(err)?;
+                shipments.push(transport.dispatch(&request).map_err(err)?);
+            }
+            let sale = next
+                .economy
+                .sell_to_market_with_transport_days(&component.to_string(), &material, days)
+                .map_err(econ_error)?;
+            for id in runtime.warehouse().keys().copied().collect::<Vec<_>>() {
+                if !runtime.warehouse()[&id].entries().is_empty() {
+                    runtime.consume_warehouse(id).map_err(regional_error)?;
+                }
+            }
+            next.regional_market_freight.push(MarketFreight {
+                logistics_json: String::from_utf8(transport.save_json().map_err(err)?)
+                    .map_err(err)?,
+                material,
+            });
+            next.market_receipts.push(MarketReceipt {
+                component: sale.quote.component.clone(),
+                mass_kg: sale.quote.mass_kg.value,
+                amount: sale.quote.amount,
+                arrival_day: sale.settlement_day,
+            });
+            let result =
+                json!({"ok":true,"quote":sale.quote,"shipments":shipments,"state":next.view()?});
+            self.state = Some(next);
+            self.regional = Some(runtime);
+            Ok(result)
+        })())
+    }
+
+    #[func]
     fn export_json(&self) -> VarDictionary {
         response((|| {
-            Ok(json!({"ok":true,"json":serde_json::to_string(self.live()?).map_err(err)?}))
+            let mut state = self.live()?.clone();
+            state.validate()?;
+            if let Some(runtime) = &self.regional {
+                state.regional_json = Some(
+                    String::from_utf8(runtime.save_json().map_err(regional_error)?).map_err(err)?,
+                );
+            }
+            Ok(json!({"ok":true,"json":serde_json::to_string(&state).map_err(err)?}))
         })())
     }
     #[func]
     fn restore_json(&mut self, input: GString) -> VarDictionary {
         response((|| {
             let input = input.to_string();
-            if input.len() > 32 * 1024 * 1024 {
+            if input.len() > 128 * 1024 * 1024 {
                 return Err("保存サイズの上限を超えています。".into());
             }
             let next: State = serde_json::from_str(&input)
@@ -483,11 +946,24 @@ impl EconomySession {
             next.validate()?;
             let view = next.view()?;
             self.state = Some(next);
+            self.regional = None;
+            self.regional_map = None;
             Ok(view)
         })())
     }
 }
 impl EconomySession {
+    fn player_view(&self) -> Result<Value, String> {
+        let mut view = self.live()?.view()?;
+        let industry =
+            crate::regional_view::industry_view(self.regional.as_ref(), &self.live()?.product)?;
+        view["regional_enabled"] =
+            json!(self.regional.is_some() || self.live()?.regional_json.is_some());
+        view["warehouse"] = industry["warehouse"].clone();
+        view["warehouse_available"] =
+            json!(!industry["warehouse"].as_array().is_none_or(Vec::is_empty));
+        Ok(view)
+    }
     fn live(&self) -> Result<&State, String> {
         self.state
             .as_ref()
@@ -646,7 +1122,8 @@ fn response(r: Result<Value, String>) -> VarDictionary {
                     | "倉庫に入りきりません。"
                     | "これ以上の設備は置けません。"
                     | "この規模の設備は建てられません。"
-            ) || e.starts_with("資金が足りません（必要 ");
+            ) || e.starts_with("資金が足りません（必要 ")
+                || e.starts_with("この場所では ");
             if player_can_act {
                 failure("sandbox", &e)
             } else {
@@ -658,6 +1135,110 @@ fn response(r: Result<Value, String>) -> VarDictionary {
             }
         }
     }
+}
+
+fn regional_error(error: chemifacta_economy::regional::RegionalError) -> String {
+    match error {
+        chemifacta_economy::regional::RegionalError::MissingSource(s) => format!(
+            "この場所では {s} の調達先が見つかっていません。地図で調査してから建ててください。"
+        ),
+        chemifacta_economy::regional::RegionalError::Economy(e) => econ_error(e),
+        other => {
+            godot_warn!("Regional diagnostic: {other}");
+            "データに問題が見つかりました。直前の保存から再開してください。".into()
+        }
+    }
+}
+fn factory_settings(
+    method: &str,
+    recovery: f64,
+) -> Result<
+    (
+        chemifacta_process::soda::SodaRoute,
+        chemifacta_process::soda::SodaSettings,
+    ),
+    String,
+> {
+    use chemifacta_process::soda::{SodaRoute, SodaSettings};
+    if !recovery.is_finite() || !(0.0..=1.0).contains(&recovery) {
+        return Err("操作または保存データの形式を確認してください。".into());
+    }
+    let route = match method {
+        "leblanc" | "硫酸塩法" => SodaRoute::Leblanc,
+        "solvay" | "アンモニア法" => SodaRoute::Solvay,
+        _ => return Err("操作または保存データの形式を確認してください。".into()),
+    };
+    Ok((
+        route,
+        SodaSettings {
+            ammonia_recovery: recovery,
+            ..SodaSettings::default()
+        },
+    ))
+}
+fn charge_pilot(
+    economy: &mut Economy,
+    p: &crate::process_session::DailyProduction,
+) -> Result<(), String> {
+    if p.fuel_kg > 0.0 {
+        economy
+            .charge_operating("fuel", p.fuel_kg)
+            .map_err(econ_error)?;
+    }
+    economy
+        .charge_operating("brine", p.brine_kg)
+        .map_err(econ_error)?;
+    if p.water_kg > 0.0 {
+        economy
+            .charge_operating("water", p.water_kg)
+            .map_err(econ_error)?;
+    }
+    Ok(())
+}
+fn regional_transport(
+    runtime: &RegionalIndustry,
+    map: &crate::regional_view::RegionalMap,
+) -> Result<(LogisticsState, Vec<FreightRequest>, u64, u64), String> {
+    let mut transport = LogisticsState::new(
+        runtime.logistics().catalog().clone(),
+        runtime.logistics().network().clone(),
+    )
+    .map_err(err)?;
+    for _ in 0..runtime.day() {
+        transport.advance_day().map_err(err)?;
+    }
+    let mut quoted = transport.clone();
+    let mut requests = Vec::new();
+    let mut days = 1;
+    let mut cost = 0u64;
+    for (&id, stock) in runtime.warehouse() {
+        if stock.entries().is_empty() {
+            continue;
+        }
+        let request = FreightRequest {
+            from: runtime.factories()[&id].site,
+            to: map.market_node,
+            cargo: "soda_ash".into(),
+            amount: Grams(
+                u64::try_from(stock.total().map_err(err)?.0.div_ceil(1_000_000)).map_err(err)?,
+            ),
+            metric: RouteMetric::Cost,
+        };
+        quoted
+            .deposit(request.from, &request.cargo, request.amount)
+            .map_err(err)?;
+        let shipment = quoted.dispatch(&request).map_err(err)?;
+        let shipment = &quoted.shipments()[&shipment];
+        days = days.max(shipment.arrival_day - quoted.day());
+        cost = cost
+            .checked_add(shipment.quote.cost_microcredits.div_ceil(1_000_000))
+            .ok_or("操作または保存データの形式を確認してください。")?;
+        requests.push(request);
+    }
+    if requests.is_empty() {
+        return Err("条件に合う品がありません。乾いた結晶を倉庫か容器に用意してください。".into());
+    }
+    Ok((transport, requests, days, cost))
 }
 
 #[cfg(test)]

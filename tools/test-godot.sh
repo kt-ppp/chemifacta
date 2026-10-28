@@ -46,3 +46,5 @@ run_checked "$log_dir/location.log" env XDG_DATA_HOME="$log_dir/data" "$godot_bi
 grep -Fq 'M12UI PASS' "$log_dir/location.log"
 GODOT_TEST_TIMEOUT_SECONDS=300 run_checked "$log_dir/sandbox.log" env XDG_DATA_HOME="$log_dir/sandbox-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/sandbox_smoke_test.gd
 grep -Fq 'S SANDBOX PASS' "$log_dir/sandbox.log"
+GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/m14.log" env XDG_DATA_HOME="$log_dir/m14-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/m14_smoke_test.gd
+grep -Fq 'M14 PASS' "$log_dir/m14.log"

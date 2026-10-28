@@ -2,7 +2,7 @@ extends Node
 ## Shared player workspace. The save bundle contains replay inputs, never a Bench.
 
 const SAVE_PATH := "user://research-workspace.json"
-const MAX_BYTES := 32 * 1024 * 1024
+const MAX_BYTES := 128 * 1024 * 1024
 var lab: RefCounted
 var notebook: RefCounted
 var challenge: RefCounted
@@ -200,6 +200,8 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		if not economy_restored.get("ok", false): return economy_restored
 		var world_restored: Dictionary = candidate_world.load_json(payload.world_json)
 		if not world_restored.get("ok", false): return world_restored
+		var bound: Dictionary = candidate_economy.call("bind_regional_world", candidate_world)
+		if not bound.get("ok", false): return bound
 		var economy_state: Dictionary = candidate_economy.get_state()
 		if sandbox_active and (int(economy_state.day) != int(world_restored.day) + 1):
 			return failure("経済と地域の日付が一致しません。")

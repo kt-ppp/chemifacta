@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 use chemifacta_logistics::{
@@ -15,7 +16,7 @@ use chemifacta_world::{
 
 use crate::{AcidSupply, AcidSynthesis, Costs, IndustryError, require};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Material {
     Salt,
     Brine,
@@ -60,7 +61,7 @@ impl Material {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Origin {
     /// Only assayed principal-component content makes a deposit eligible.
     Deposit(DepositId),
@@ -69,14 +70,14 @@ pub enum Origin {
     /// A mapped river intake or a publicly known city/treatment terminal.
     Public,
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Terminal {
     pub material: Material,
     pub node: NodeId,
     pub origin: Origin,
 }
 impl Terminal {
-    fn known(&self, knowledge: &PlayerKnowledge) -> bool {
+    pub fn known(&self, knowledge: &PlayerKnowledge) -> bool {
         let (target, substance) = match self.origin {
             Origin::Public => {
                 return !matches!(
@@ -233,7 +234,7 @@ impl ProcessPlan {
     }
 }
 
-fn classify(route: SodaRoute, load: &LocationLoad) -> Result<Material, IndustryError> {
+pub fn classify(route: SodaRoute, load: &LocationLoad) -> Result<Material, IndustryError> {
     let port = load.port.as_str();
     let material = if load.incoming {
         if port.ends_with(":fuel") {

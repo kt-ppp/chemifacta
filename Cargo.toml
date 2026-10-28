@@ -9,3 +9,14 @@ edition = "2024"
 serde = { version = "1.0", features = ["derive"] }
 toml = { version = "0.8", default-features = false, features = ["parse"] }
 thiserror = "2.0"
+
+# Daily regional simulation validates tens of thousands of chemical stocks.
+# Keep debug symbols/assertions while avoiding unoptimized per-cell parsing.
+[profile.dev.package.chemifacta-core]
+opt-level = 1
+[profile.dev.package.chemifacta-process]
+opt-level = 1
+[profile.dev.package.chemifacta-environment]
+opt-level = 1
+[profile.dev.package.chemifacta-economy]
+opt-level = 1

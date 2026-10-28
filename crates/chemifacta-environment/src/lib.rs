@@ -219,6 +219,31 @@ impl Environment {
         state.validate()?;
         Ok(state)
     }
+    /// Immediate conservative extraction before production. This is a transfer
+    /// to a caller-owned parcel, recorded as water export in this subsystem.
+    pub fn extract_water(&mut self, node: u32, liters: u64) -> Result<Stock> {
+        let mut stock = self
+            .nodes
+            .get(&node)
+            .ok_or_else(|| Error::Invalid("missing extraction node".into()))?
+            .stock
+            .clone();
+        let parcel = stock.withdraw_water(u128::from(liters) * 1_000_000_000)?;
+        let mut exported = self.ledger.water_exports.clone();
+        exported.add(&parcel)?;
+        self.nodes
+            .get_mut(&node)
+            .expect("checked extraction node")
+            .stock = stock;
+        self.ledger.water_exports = exported;
+        Ok(parcel)
+    }
+    pub fn lake_node(&self) -> Option<u32> {
+        self.nodes
+            .values()
+            .find(|n| matches!(n.kind, WaterKind::Lake { .. }))
+            .map(|n| n.id)
+    }
     pub fn day(&self) -> u64 {
         self.day
     }

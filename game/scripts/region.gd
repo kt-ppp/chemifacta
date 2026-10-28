@@ -3,7 +3,9 @@ extends Control
 const View = preload("res://scripts/research_notebook.gd")
 const World = preload("res://scripts/region_world.gd")
 const Map = preload("res://scripts/region_map.gd")
-const MODES := {"terrain":"地形","geology":"地質","water":"水系","resources":"資源知識","cities":"都市・需要"}
+const Inventory = preload("res://scripts/regional_inventory.gd")
+const MODES := {"terrain":"地形","geology":"地質","water":"水系","resources":"資源知識","cities":"都市・需要","environment":"環境"}
+const ENVIRONMENT_MODES := {"water":"川の塩化物", "air":"空気の塩化水素", "land":"処分場"}
 @export var show_map := false
 var world: Node3D
 var viewport: SubViewport
@@ -23,6 +25,10 @@ var mode_buttons: Dictionary = {}
 var nav_buttons: Dictionary = {}
 var lightweight := false
 var pointer_inside := false
+var environment_tools: HBoxContainer
+var environment_mode := "water"
+var environment_buttons: Dictionary = {}
+var inventory: VBoxContainer
 
 func _ready() -> void:
 	RegionWorkspace.ensure_data()
@@ -63,6 +69,12 @@ func _build_ui() -> void:
 		button.toggle_mode = true
 		button.name = "MapMode_"+key
 		mode_buttons[key] = button
+	environment_tools = View.row(shell)
+	for key in ENVIRONMENT_MODES:
+		var button := View.button(environment_tools, ENVIRONMENT_MODES[key], set_environment_mode.bind(key))
+		button.name = "EnvironmentMode_" + key
+		button.toggle_mode = true
+		environment_buttons[key] = button
 	region_tools = View.row(shell)
 	View.button(region_tools,"地域全景",overview).name = "RegionOverview"
 	View.button(region_tools,"塩湖施設へ",focus_facility).name = "FocusSaltFacility"
@@ -126,6 +138,9 @@ func _build_ui() -> void:
 	legend = View.label("", "NoteLabel",true)
 	rows.add_child(legend)
 	rows.add_child(HSeparator.new())
+	inventory = Inventory.new()
+	rows.add_child(inventory)
+	rows.add_child(HSeparator.new())
 	rows.add_child(View.label("△ 地理・気候は創作の暫定モデル。\n地質は既存の概略地質図。資源量を示しません。調査の範囲は採取点のみ。", "WarningLabel",true))
 	status = View.label("地域の地点を選んで試料採取を指示できます。", "MutedLabel")
 	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -158,13 +173,23 @@ func set_mode(key: String) -> void:
 func refresh() -> void:
 	if map == null: return
 	var dto: Dictionary = RegionWorkspace.dto
+	if SandboxWorkspace.active: dto["regional_factories"] = SandboxWorkspace.regional_state().get("factories", [])
+	if not world.chunks.is_empty(): world.update_public_state(dto)
 	day_label.text = "第 %d 日" % int(dto.day)
 	var sandbox := get_node_or_null("/root/SandboxWorkspace")
 	day_label.visible = sandbox == null or not bool(sandbox.get("active"))
 	map.set_data(dto)
+	environment_tools.visible = show_map and map.mode == "environment"
+	if map.mode == "environment":
+		map.set_environment(SandboxWorkspace.environment_view(environment_mode) if SandboxWorkspace.active else {}, environment_mode)
+	for key in environment_buttons: environment_buttons[key].set_pressed_no_signal(key == environment_mode)
 	map.select_position(RegionWorkspace.selected)
 	details.text = map.location_text(RegionWorkspace.selected)
 	legend.text = map.legend_text() if show_map else "40 km 四方 / 北: −Z・東: +X\n白: 塩湖岸の析出帯（表示）\n青緑: 湖・河道\n建物群: 交易都市\n青緑の施設表示: M8/M9 へ\n\nWASD・ドラッグ: 移動\nホイール: ズーム\n右ドラッグ・Q/E: 回転\nPgUp・PgDn: 傾き"
+	legend.theme_type_variation = "WarningLabel" if map.mode == "environment" else "NoteLabel"
+	details.theme_type_variation = "WarningLabel" if map.mode == "environment" else ""
+	inventory.visible = SandboxWorkspace.active
+	if SandboxWorkspace.active: inventory.refresh()
 	pending.text = ""
 	for item in dto.pending_surveys:
 		pending.text += "採取・分析中 #%d\n完了: 第%d日（あと%d日）\n" % [item.id,int(item.due_day) + (1 if SandboxWorkspace.active else 0),int(item.due_day)-int(dto.day)]
@@ -174,8 +199,17 @@ func refresh() -> void:
 	facility_button.visible = RegionWorkspace.selected.distance_to(p)<800
 	for key in mode_buttons: mode_buttons[key].set_pressed_no_signal(map.mode==key)
 
+func set_environment_mode(key: String) -> void:
+	if not ENVIRONMENT_MODES.has(key): return
+	environment_mode = key
+	refresh()
+
 func select_position(position_m: Vector2) -> void:
 	RegionWorkspace.selected = position_m.clamp(Vector2.ZERO,Vector2.ONE*float(RegionWorkspace.dto.extent_m))
+	if SandboxWorkspace.active:
+		for factory: Dictionary in SandboxWorkspace.regional_state().get("factories", []):
+			if RegionWorkspace.selected.distance_to(Vector2(float(factory.x_m), float(factory.z_m))) < 500:
+				inventory.selected_factory = int(factory.id)
 	refresh()
 
 func _result(result: Dictionary, message: String) -> void:

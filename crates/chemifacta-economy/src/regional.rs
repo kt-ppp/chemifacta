@@ -1,0 +1,1726 @@
+//! Integrated regional production. Physical water belongs exclusively to M13;
+//! M11 inventories are freight mass proxies for the exact chemical lots here.
+//! All prices, 10 kg/day capacity and equipment dimensions are game settings.
+use crate::{Economy, EconomyError, LedgerCategory};
+use chemifacta_environment::{
+    Chemical, DayForcing, Emission, Environment, Micrograms, Phase, Point, Release, Stock,
+};
+use chemifacta_industry::{
+    Costs, Evaluator, Material, Origin, ProcessPlan, Terminal, classify, public::PublicScenario,
+};
+use chemifacta_logistics::{
+    FreightRequest, Grams as FreightGrams, LogisticsState, NodeId, RouteMetric, RouteQuote,
+};
+use chemifacta_process::{
+    ProcessModel,
+    soda::{SodaRoute, SodaSettings},
+};
+use chemifacta_world::{
+    Facility, Grams, LakeId, MassInventory, Position, Region, Site, SiteId, SiteKind, Substance,
+    SurveyReport, WaterLiters, WaterParcel,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+pub type Result<T> = std::result::Result<T, RegionalError>;
+#[derive(Debug, thiserror::Error)]
+pub enum RegionalError {
+    #[error("{0}")]
+    Invalid(String),
+    #[error("この場所では {0} の調達先が見つかっていません。地図で調査してから建ててください。")]
+    MissingSource(String),
+    #[error("source unavailable: {0}")]
+    Unavailable(String),
+    #[error(transparent)]
+    Economy(#[from] EconomyError),
+    #[error(transparent)]
+    World(#[from] chemifacta_world::WorldError),
+    #[error(transparent)]
+    Environment(#[from] chemifacta_environment::Error),
+    #[error(transparent)]
+    Industry(#[from] chemifacta_industry::IndustryError),
+    #[error(transparent)]
+    Logistics(#[from] chemifacta_logistics::LogisticsError),
+    #[error(transparent)]
+    Process(#[from] chemifacta_process::ProcessError),
+}
+fn ensure(ok: bool, text: &str) -> Result<()> {
+    if ok {
+        Ok(())
+    } else {
+        Err(RegionalError::Invalid(text.into()))
+    }
+}
+fn error(e: impl std::fmt::Display) -> RegionalError {
+    RegionalError::Invalid(e.to_string())
+}
+fn checked(a: u128, b: u128) -> Result<u128> {
+    a.checked_add(b).ok_or_else(|| error("mass overflow"))
+}
+fn merge(a: &mut Stock, b: &Stock) -> Result<()> {
+    *a = Stock::new(
+        a.entries()
+            .iter()
+            .chain(b.entries())
+            .map(|(c, m)| (c.clone(), *m)),
+    )?;
+    Ok(())
+}
+fn subtract(a: &mut Stock, b: &Stock) -> Result<()> {
+    let mut entries = a.entries().clone();
+    for (c, m) in b.entries() {
+        let n = entries
+            .get(c)
+            .copied()
+            .unwrap_or_default()
+            .0
+            .checked_sub(m.0)
+            .ok_or_else(|| error("insufficient chemical stock"))?;
+        entries.insert(c.clone(), Micrograms(n));
+    }
+    *a = Stock::new(entries.into_iter().filter(|(_, m)| m.0 > 0))?;
+    Ok(())
+}
+fn portion(a: &Stock, n: u128, d: u128) -> Result<Stock> {
+    ensure(d > 0 && n <= d, "stock fraction")?;
+    Ok(Stock::new(
+        a.entries()
+            .iter()
+            .map(|(c, m)| {
+                Ok((
+                    c.clone(),
+                    Micrograms(
+                        m.0.checked_mul(n)
+                            .ok_or_else(|| error("fraction overflow"))?
+                            / d,
+                    ),
+                ))
+            })
+            .collect::<Result<Vec<_>>>()?,
+    )?)
+}
+fn mass(a: &Stock) -> Result<u128> {
+    Ok(a.total()?.0)
+}
+fn kg_stock(entries: impl IntoIterator<Item = (Chemical, f64)>) -> Result<Stock> {
+    Ok(Stock::new(
+        entries
+            .into_iter()
+            .map(|(c, kg)| {
+                ensure(
+                    kg.is_finite() && (0.0..1e12).contains(&kg),
+                    "invalid process mass",
+                )?;
+                Ok((c, Micrograms((kg * 1e9).round() as u128)))
+            })
+            .collect::<Result<Vec<_>>>()?,
+    )?)
+}
+fn charge_value(value: f64) -> Result<u64> {
+    ensure(
+        value.is_finite() && value >= 0.0 && value < crate::MAX_MONEY as f64,
+        "invalid cost",
+    )?;
+    Ok(value.ceil() as u64)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FactoryMethod {
+    Sulfate,
+    Ammonia,
+}
+impl FactoryMethod {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Sulfate => "硫酸塩法",
+            Self::Ammonia => "アンモニア法",
+        }
+    }
+    pub fn route(self) -> SodaRoute {
+        match self {
+            Self::Sulfate => SodaRoute::Leblanc,
+            Self::Ammonia => SodaRoute::Solvay,
+        }
+    }
+}
+impl From<SodaRoute> for FactoryMethod {
+    fn from(v: SodaRoute) -> Self {
+        match v {
+            SodaRoute::Leblanc => Self::Sulfate,
+            SodaRoute::Solvay => Self::Ammonia,
+        }
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FactoryStatus {
+    Running,
+    Waiting,
+    Stopped,
+}
+impl FactoryStatus {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Running => "運転中",
+            Self::Waiting => "原料待ち",
+            Self::Stopped => "停止中",
+        }
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Feed {
+    pub port: String,
+    pub material: Material,
+    pub source: Terminal,
+    pub daily_stock: Stock,
+    pub route: RouteQuote,
+    pub stock: Stock,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Factory {
+    pub id: u64,
+    pub site: NodeId,
+    pub position: Position,
+    pub method: FactoryMethod,
+    pub start_day: u64,
+    pub status: FactoryStatus,
+    pub waiting_days: u64,
+    pub product_kg_per_day: f64,
+    pub operating_silver_per_day: u64,
+    pub feeds: Vec<Feed>,
+    pub outputs: BTreeMap<String, Stock>,
+    pub byproducts: Stock,
+    pub produced_days: u64,
+    pub enabled: bool,
+    settings: [f64; 11],
+    equipment_count: u64,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct FactoryQuote {
+    pub candidate: NodeId,
+    pub position: Position,
+    pub method: FactoryMethod,
+    pub construction_silver: u64,
+    pub product_kg_per_day: f64,
+    pub equipment_count: u64,
+    pub feeds: Vec<Feed>,
+    pub outputs: BTreeMap<String, Stock>,
+    pub operating_silver_per_day: u64,
+    pub settings: SodaSettings,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct RegionalDayReport {
+    pub day: u64,
+    pub produced: Vec<u64>,
+    pub arrived_shipments: Vec<u64>,
+    pub environment: chemifacta_environment::DayReport,
+    pub economy: crate::DayReport,
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MaterialAudit {
+    pub balanced: bool,
+    pub initial: Micrograms,
+    pub external_inputs: Micrograms,
+    pub present: Micrograms,
+    pub exported: Micrograms,
+    pub process_rounding_ug: i128,
+    pub world_balanced: bool,
+    pub environment_balanced: bool,
+    pub logistics_balanced: bool,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Transit {
+    factory: u64,
+    port: String,
+    stock: Stock,
+}
+/// Region and Economy are borrowed so the existing world survey owner stays
+/// canonical. Save these three objects as one transaction in the host.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegionalIndustry {
+    seed: u64,
+    day: u64,
+    #[serde(with = "environment_save")]
+    environment: Environment,
+    #[serde(with = "logistics_save")]
+    logistics: LogisticsState,
+    factories: BTreeMap<u64, Factory>,
+    warehouse: BTreeMap<u64, Stock>,
+    transit: BTreeMap<u64, Transit>,
+    next_id: u64,
+    initial_mass: Micrograms,
+    external_inputs: Stock,
+    product_exports: Stock,
+    internal_water: Stock,
+    industrial_ore: MassInventory,
+    process_rounding_ug: i128,
+}
+const PRODUCT_T_DAY: f64 = 0.01;
+fn stored(s: &SodaSettings) -> [f64; 11] {
+    [
+        s.flow_scale,
+        s.hcl_capture_fraction,
+        s.leach_recovery,
+        s.black_ash_approach,
+        s.ammonia_recovery,
+        s.carbonation_temperature_k,
+        s.bicarbonate_calcination_temperature_k,
+        s.limestone_calcination_temperature_k,
+        s.leblanc_furnace_efficiency,
+        s.solvay_furnace_efficiency,
+        0.0,
+    ]
+}
+fn settings(a: [f64; 11]) -> SodaSettings {
+    SodaSettings {
+        flow_scale: a[0],
+        hcl_capture_fraction: a[1],
+        leach_recovery: a[2],
+        black_ash_approach: a[3],
+        ammonia_recovery: a[4],
+        carbonation_temperature_k: a[5],
+        bicarbonate_calcination_temperature_k: a[6],
+        limestone_calcination_temperature_k: a[7],
+        leblanc_furnace_efficiency: a[8],
+        solvay_furnace_efficiency: a[9],
+    }
+}
+impl RegionalIndustry {
+    pub fn new(region: &mut Region) -> Result<Self> {
+        ensure(
+            !region.water_is_delegated(),
+            "regional runtime required for delegated world",
+        )?;
+        let topology = PublicScenario::build(region, region.knowledge()).map_err(error)?;
+        let environment = Environment::from_region(region.truth())?;
+        let mut logistics = LogisticsState::new(topology.catalog, topology.network)?;
+        for _ in 0..region.truth().day() {
+            logistics.advance_day()?;
+        }
+        let mut initial = mass(&environment.conservation_audit()?.present)?;
+        for d in region.truth().deposits() {
+            initial = checked(initial, u128::from(d.remaining()?.0) * 1_000_000)?;
+        }
+        let mut result = Self {
+            seed: region.truth().seed(),
+            day: region.truth().day(),
+            environment,
+            logistics,
+            factories: BTreeMap::new(),
+            warehouse: BTreeMap::new(),
+            transit: BTreeMap::new(),
+            next_id: 1,
+            initial_mass: Micrograms(initial),
+            external_inputs: Stock::default(),
+            product_exports: Stock::default(),
+            internal_water: Stock::default(),
+            industrial_ore: MassInventory::default(),
+            process_rounding_ug: 0,
+        };
+        region.delegate_water()?;
+        result.sync_projection(region)?;
+        result.validate(region)?;
+        Ok(result)
+    }
+    pub fn day(&self) -> u64 {
+        self.day
+    }
+    pub fn environment(&self) -> &Environment {
+        &self.environment
+    }
+    pub fn logistics(&self) -> &LogisticsState {
+        &self.logistics
+    }
+    pub fn factories(&self) -> &BTreeMap<u64, Factory> {
+        &self.factories
+    }
+    /// Pair this with a successful world sample debit, exactly once.
+    pub fn record_ore_survey(&mut self, ore: &MassInventory) -> Result<()> {
+        merge(&mut self.product_exports, &world_stock(ore, Phase::Solid)?)
+    }
+    pub fn industrial_ore_extracted(&self) -> &MassInventory {
+        &self.industrial_ore
+    }
+    pub fn warehouse(&self) -> &BTreeMap<u64, Stock> {
+        &self.warehouse
+    }
+    pub fn apply_survey(&mut self, region: &mut Region, report: SurveyReport) -> Result<()> {
+        region.apply_survey(report)?;
+        Ok(())
+    }
+    fn check_region(&self, region: &Region) -> Result<()> {
+        ensure(
+            region.truth().seed() == self.seed
+                && region.truth().day() == self.day
+                && region.water_is_delegated(),
+            "regional world identity/day/ownership mismatch",
+        )
+    }
+    fn sync_projection(&mut self, region: &mut Region) -> Result<()> {
+        let id = self
+            .environment
+            .lake_node()
+            .ok_or_else(|| error("missing environmental lake"))?;
+        let liters = self.environment.water_nodes()[&id].stock.water_mass().0 / 1_000_000_000;
+        region.project_lake_water(WaterLiters(u64::try_from(liters).map_err(error)?))?;
+        Ok(())
+    }
+    pub fn quote_build(
+        &self,
+        region: &Region,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+    ) -> Result<FactoryQuote> {
+        self.check_region(region)?;
+        let topology = PublicScenario::build(region, region.knowledge()).map_err(error)?;
+        ensure(
+            topology.candidates.contains(&candidate),
+            "unknown public candidate",
+        )?;
+        let model = ProcessModel::soda()?;
+        let plan = ProcessPlan::solve(&model, route, settings.clone())?;
+        for demand in &plan.demands {
+            if matches!(
+                demand.material,
+                Material::Product
+                    | Material::SolidWaste
+                    | Material::LiquidWaste
+                    | Material::RecoveredAcid
+            ) {
+                continue;
+            }
+            if !topology
+                .terminals
+                .iter()
+                .any(|t| t.material == demand.material && t.known(region.knowledge()))
+            {
+                return Err(RegionalError::MissingSource(
+                    material_label(demand.material).into(),
+                ));
+            }
+        }
+        let costs = Costs::bundled()?;
+        let eval = Evaluator {
+            network: &topology.network,
+            catalog: &topology.catalog,
+            knowledge: region.knowledge(),
+            terminals: &topology.terminals,
+            costs: &costs,
+            product_t_per_day: PRODUCT_T_DAY,
+        }
+        .evaluate(&plan, &[candidate])?;
+        let chosen = eval
+            .candidates
+            .first()
+            .ok_or_else(|| error("no compatible surveyed transport route"))?;
+        let mut feeds = Vec::new();
+        let mut outputs = BTreeMap::new();
+        for load in &plan.metrics.location_loads {
+            let stock = kg_stock(
+                load.species_kg_per_t_product
+                    .iter()
+                    .map(|(s, kg)| Ok((Chemical::from_species(s)?, kg * PRODUCT_T_DAY)))
+                    .collect::<Result<Vec<_>>>()?,
+            )?;
+            if mass(&stock)? == 0 {
+                continue;
+            }
+            if !load.incoming {
+                outputs.insert(load.port.clone(), stock);
+                continue;
+            }
+            if !load.transport_required {
+                continue;
+            }
+            let material = classify(route, load)?;
+            let contribution = chosen
+                .transport
+                .iter()
+                .find(|c| c.demand.material == material)
+                .ok_or_else(|| error("missing process freight"))?;
+            let source = topology
+                .terminals
+                .iter()
+                .find(|t| {
+                    t.material == material
+                        && t.node == contribution.counterparty
+                        && t.known(region.knowledge())
+                })
+                .ok_or_else(|| error("missing surveyed source"))?
+                .clone();
+            let request = FreightRequest {
+                from: source.node,
+                to: candidate,
+                cargo: material.cargo().into(),
+                amount: FreightGrams(
+                    u64::try_from(mass(&stock)?.div_ceil(1_000_000)).map_err(error)?,
+                ),
+                metric: RouteMetric::Cost,
+            };
+            let route = topology.network.route(&topology.catalog, &request)?;
+            feeds.push(Feed {
+                port: load.port.clone(),
+                material,
+                source,
+                daily_stock: stock,
+                route,
+                stock: Stock::default(),
+            });
+        }
+        let graph = settings.flowsheet(&model, route)?;
+        // Respect the actual M12b flowsheet dimensions. The standard train uses
+        // PILOT vessels; applying LAB dimensions here underpriced construction.
+        let construction = graph
+            .nodes
+            .iter()
+            .map(|node| node.dimensions.equipment_cost(&model))
+            .collect::<std::result::Result<Vec<_>, _>>()?
+            .iter()
+            .sum::<f64>();
+        let mut operating =
+            graph.nodes.len() as u64 * crate::EconomyConfig::bundled()?.labor_per_equipment_day;
+        for feed in &feeds {
+            operating = operating
+                .checked_add(purchase_cost(feed, &costs)?)
+                .and_then(|n| n.checked_add(feed.route.cost_microcredits.div_ceil(1_000_000)))
+                .ok_or_else(|| error("operating cost overflow"))?;
+        }
+        let disposal = disposal_cost(&outputs, &costs)?;
+        operating = operating
+            .checked_add(disposal)
+            .and_then(|n| {
+                n.checked_add(
+                    charge_value(
+                        plan.metrics.external_heating_gj_per_t
+                            * PRODUCT_T_DAY
+                            * costs.external_heat_per_gj,
+                    )
+                    .ok()?,
+                )
+            })
+            .ok_or_else(|| error("operating cost overflow"))?;
+        Ok(FactoryQuote {
+            candidate,
+            position: chosen.position,
+            method: route.into(),
+            construction_silver: charge_value(construction)?,
+            product_kg_per_day: 10.0,
+            equipment_count: graph.nodes.len() as u64,
+            feeds,
+            outputs,
+            operating_silver_per_day: operating,
+            settings,
+        })
+    }
+    pub fn build(
+        &mut self,
+        region: &mut Region,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        economy: &mut Economy,
+    ) -> Result<u64> {
+        let quote = self.quote_build(region, candidate, route, settings)?;
+        let mut next = self.clone();
+        let mut world = region.clone();
+        let mut account = economy.clone();
+        let topology = PublicScenario::build(&world, world.knowledge()).map_err(error)?;
+        // Add surveyed links without replacing active reservations or stock.
+        next.refresh_network(topology)?;
+        let id = world
+            .truth()
+            .facilities()
+            .iter()
+            .map(|f| f.id)
+            .max()
+            .unwrap_or(0)
+            .max(next.next_id)
+            .checked_add(1)
+            .ok_or_else(|| error("facility id overflow"))?;
+        let site = SiteId(
+            world
+                .truth()
+                .sites()
+                .iter()
+                .map(|s| s.id.0)
+                .max()
+                .unwrap_or(0)
+                .checked_add(1)
+                .ok_or_else(|| error("site id overflow"))?,
+        );
+        world.place_site(Site {
+            id: site,
+            position: quote.position,
+            kind: SiteKind::IndustrialPlant,
+            facility_ids: vec![],
+        })?;
+        world.place_facility(Facility {
+            id,
+            site,
+            position: quote.position,
+        })?;
+        account.expense(
+            LedgerCategory::Construction,
+            quote.construction_silver,
+            quote.method.label(),
+        )?;
+        next.factories.insert(
+            id,
+            Factory {
+                id,
+                site: candidate,
+                position: quote.position,
+                method: quote.method,
+                start_day: account.player_view().day + 1,
+                status: FactoryStatus::Waiting,
+                waiting_days: 0,
+                product_kg_per_day: quote.product_kg_per_day,
+                operating_silver_per_day: quote.operating_silver_per_day,
+                feeds: quote.feeds,
+                outputs: quote.outputs,
+                byproducts: Stock::default(),
+                produced_days: 0,
+                enabled: true,
+                settings: stored(&quote.settings),
+                equipment_count: quote.equipment_count,
+            },
+        );
+        next.next_id = id + 1;
+        next.warehouse.insert(id, Stock::default());
+        next.validate(&world)?;
+        *self = next;
+        *region = world;
+        *economy = account;
+        Ok(id)
+    }
+    fn refresh_network(&mut self, topology: PublicScenario) -> Result<()> {
+        // M11 state has intentionally no mutable network API. Rebuild through
+        // its validated save format, preserving every stock/reservation/ledger.
+        let mut value: serde_json::Value =
+            serde_json::from_slice(&self.logistics.save_json()?).map_err(error)?;
+        let old = self.logistics.network();
+        let mut merged = serde_json::to_value(&topology.network).map_err(error)?;
+        // Existing link IDs and traces remain canonical for in-flight shipments.
+        let old_json = serde_json::to_value(old).map_err(error)?;
+        for key in ["nodes", "links"] {
+            if let (Some(new), Some(previous)) =
+                (merged[key].as_object_mut(), old_json[key].as_object())
+            {
+                for (id, item) in previous {
+                    new.insert(id.clone(), item.clone());
+                }
+            }
+        }
+        value["state"]["network"] = merged;
+        self.logistics = LogisticsState::load_json(&serde_json::to_vec(&value).map_err(error)?)?;
+        Ok(())
+    }
+    pub fn set_enabled(&mut self, id: u64, enabled: bool) -> Result<()> {
+        let f = self
+            .factories
+            .get_mut(&id)
+            .ok_or_else(|| error("missing factory"))?;
+        f.enabled = enabled;
+        if !enabled {
+            f.status = FactoryStatus::Stopped;
+        }
+        Ok(())
+    }
+    pub fn advance_day(
+        &mut self,
+        region: &mut Region,
+        economy: &mut Economy,
+    ) -> Result<RegionalDayReport> {
+        self.advance_day_with_equipment(region, economy, 0)
+    }
+    pub fn advance_day_with_equipment(
+        &mut self,
+        region: &mut Region,
+        economy: &mut Economy,
+        extra_equipment_count: u64,
+    ) -> Result<RegionalDayReport> {
+        self.advance_day_with_logistics(region, economy, extra_equipment_count, &mut [])
+    }
+    /// Advance host-owned legacy/outgoing freight in the same fixed stage.
+    /// Separate M11 states retain their own reservations, not shared capacity.
+    pub fn advance_day_with_logistics(
+        &mut self,
+        region: &mut Region,
+        economy: &mut Economy,
+        extra_equipment_count: u64,
+        external: &mut [LogisticsState],
+    ) -> Result<RegionalDayReport> {
+        self.check_region(region)?;
+        ensure(
+            economy.player_view().day == self.day + 1,
+            "regional/economy calendar mismatch",
+        )?;
+        let mut next = self.clone();
+        let mut world = region.clone();
+        let mut account = economy.clone();
+        let mut freight = external.to_vec();
+        let report = next.advance_inner(
+            &mut world,
+            &mut account,
+            extra_equipment_count,
+            &mut freight,
+        )?;
+        next.validate_daily(&world)?;
+        *self = next;
+        *region = world;
+        *economy = account;
+        external.clone_from_slice(&freight);
+        Ok(report)
+    }
+    fn advance_inner(
+        &mut self,
+        region: &mut Region,
+        economy: &mut Economy,
+        extra: u64,
+        external: &mut [LogisticsState],
+    ) -> Result<RegionalDayReport> {
+        // Fixed order: world -> production -> M11 -> M13 -> economy ledger.
+        region.advance_day()?;
+        let next_day = self.day + 1;
+        let mut emissions = Vec::new();
+        let mut charges = Vec::new();
+        let mut produced = Vec::new();
+        let model = ProcessModel::soda()?;
+        let costs = Costs::bundled()?;
+        let labor_rate = economy.labor_quote(1)?;
+        let extra_labor = extra
+            .checked_mul(labor_rate)
+            .ok_or_else(|| error("labor overflow"))?;
+        let mut funds = economy
+            .player_view()
+            .funds
+            .saturating_sub(economy.next_repayment_due())
+            .saturating_sub(extra_labor);
+        for id in self.factories.keys().copied().collect::<Vec<_>>() {
+            let mut factory = self.factories.remove(&id).expect("factory id");
+            if !factory.enabled {
+                factory.status = FactoryStatus::Stopped;
+                self.factories.insert(id, factory);
+                continue;
+            }
+            let ready = factory
+                .feeds
+                .iter()
+                .all(|f| contains(&f.stock, &f.daily_stock));
+            let mut operating = operation_charges(&factory, &costs)?;
+            let plan =
+                ProcessPlan::solve(&model, factory.method.route(), settings(factory.settings))?;
+            let heat = charge_value(
+                plan.metrics.external_heating_gj_per_t * PRODUCT_T_DAY * costs.external_heat_per_gj,
+            )?;
+            if heat > 0 {
+                operating.push((
+                    LedgerCategory::FuelAndRawMaterial,
+                    heat,
+                    factory.method.label().into(),
+                ));
+            }
+            let running_cost = operating.iter().map(|(_, v, _)| *v).sum::<u64>();
+            let factory_labor = factory
+                .equipment_count
+                .checked_mul(labor_rate)
+                .ok_or_else(|| error("labor overflow"))?;
+            if ready && running_cost.saturating_add(factory_labor) <= funds {
+                for feed in &mut factory.feeds {
+                    subtract(&mut feed.stock, &feed.daily_stock)?;
+                }
+                let plan =
+                    ProcessPlan::solve(&model, factory.method.route(), settings(factory.settings))?;
+                let mut incoming = Stock::default();
+                for load in &plan.metrics.location_loads {
+                    if load.incoming {
+                        let stock = load_stock(load)?;
+                        merge(&mut incoming, &stock)?;
+                        if !load.transport_required {
+                            merge(&mut self.external_inputs, &stock)?;
+                        }
+                    }
+                }
+                let mut outgoing = Stock::default();
+                for (port, stock) in &factory.outputs {
+                    merge(&mut outgoing, stock)?;
+                    if port == "product" {
+                        merge(self.warehouse.entry(id).or_default(), stock)?;
+                    } else if port == "hydrochloric-acid" {
+                        merge(&mut factory.byproducts, stock)?;
+                    } else {
+                        emissions.push(self.emission(&factory, port, stock.clone(), next_day)?);
+                    }
+                }
+                let delta = i128::try_from(mass(&outgoing)?).map_err(error)?
+                    - i128::try_from(mass(&incoming)?).map_err(error)?;
+                ensure(
+                    delta.abs() <= 1000,
+                    "process mass residual exceeds boundary quantization",
+                )?;
+                self.process_rounding_ug = self
+                    .process_rounding_ug
+                    .checked_add(delta)
+                    .ok_or_else(|| error("rounding overflow"))?;
+                funds -= running_cost + factory_labor;
+                charges.extend(operating);
+                factory.produced_days += 1;
+                factory.status = FactoryStatus::Running;
+                factory.waiting_days = 0;
+                produced.push(id);
+            } else {
+                factory.status = if ready {
+                    FactoryStatus::Stopped
+                } else {
+                    FactoryStatus::Waiting
+                };
+                factory.waiting_days += 1;
+            }
+            // Replenish one full lot per port. Freight stays physically owned in
+            // transit until arrival; factories cannot use tomorrow's delivery.
+            for index in 0..factory.feeds.len() {
+                let feed = factory.feeds[index].clone();
+                if contains(&feed.stock, &feed.daily_stock)
+                    || self
+                        .transit
+                        .values()
+                        .any(|t| t.factory == id && t.port == feed.port)
+                {
+                    continue;
+                }
+                let before = self.clone();
+                let before_world = region.clone();
+                let before_emissions = emissions.len();
+                match self.procure(region, &factory, index, next_day, &mut emissions) {
+                    Ok((cost, transport, disposal))
+                        if cost.saturating_add(transport).saturating_add(disposal) <= funds =>
+                    {
+                        funds -= cost + transport + disposal;
+                        if cost > 0 {
+                            charges.push((
+                                LedgerCategory::FuelAndRawMaterial,
+                                cost,
+                                material_label(feed.material).into(),
+                            ));
+                        }
+                        if transport > 0 {
+                            charges.push((LedgerCategory::Transport, transport, "輸送".into()));
+                        }
+                        if disposal > 0 {
+                            charges.push((LedgerCategory::Disposal, disposal, "処分".into()));
+                        }
+                        // Same-node deliveries arrive after production today.
+                        if feed.source.node == factory.site {
+                            merge(&mut factory.feeds[index].stock, &feed.daily_stock)?;
+                        }
+                    }
+                    Ok(_)
+                    | Err(RegionalError::Unavailable(_))
+                    | Err(RegionalError::World(chemifacta_world::WorldError::Insufficient))
+                    | Err(RegionalError::Logistics(
+                        chemifacta_logistics::LogisticsError::Capacity,
+                    ))
+                    | Err(RegionalError::Environment(_)) => {
+                        *self = before;
+                        *region = before_world;
+                        emissions.truncate(before_emissions);
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+            self.factories.insert(id, factory);
+        }
+        let pending = self.logistics.shipments().clone();
+        let arrivals = self.logistics.advance_day()?;
+        for id in &arrivals {
+            let transit = self
+                .transit
+                .remove(id)
+                .ok_or_else(|| error("arrival has no physical lot"))?;
+            let shipment = &pending[id];
+            let request = &shipment.quote.request;
+            let lost = portion(
+                &transit.stock,
+                u128::from(shipment.quote.handling_residue_grams),
+                u128::from(request.amount.0),
+            )?;
+            let mut delivered = transit.stock;
+            subtract(&mut delivered, &lost)?;
+            self.logistics.withdraw(
+                request.to,
+                &request.cargo,
+                FreightGrams(request.amount.0 - shipment.quote.handling_residue_grams),
+            )?;
+            let factory = &self.factories[&transit.factory];
+            if mass(&lost)? > 0 {
+                emissions.push(self.emission(
+                    factory,
+                    &format!("handling:{id}"),
+                    lost,
+                    next_day,
+                )?);
+            }
+            let factory = self
+                .factories
+                .get_mut(&transit.factory)
+                .expect("destination");
+            merge(
+                &mut factory
+                    .feeds
+                    .iter_mut()
+                    .find(|f| f.port == transit.port)
+                    .ok_or_else(|| error("arrival port"))?
+                    .stock,
+                &delivered,
+            )?;
+        }
+        for freight in external {
+            ensure(freight.day() == self.day, "host freight calendar mismatch")?;
+            freight.advance_day()?;
+        }
+        let rain = f64::from(region.truth().climate().annual_precipitation_mm) / 365.0;
+        let environment = self.environment.advance_day(DayForcing {
+            day: next_day,
+            emissions,
+            rain_mm_day: rain,
+            withdrawals_liters: BTreeMap::new(),
+        })?;
+        self.day = next_day;
+        self.sync_projection(region)?;
+        let equipment = self
+            .factories
+            .values()
+            .filter(|f| f.status == FactoryStatus::Running)
+            .try_fold(extra, |n, f| {
+                n.checked_add(f.equipment_count)
+                    .ok_or_else(|| error("equipment count overflow"))
+            })?;
+        // Expenses are booked in the new day's account after all physical stages.
+        // Reserve committed material costs before deciding whether labor is paid.
+        let labor = economy.labor_quote(equipment)?;
+        let charge_sum = charges.iter().try_fold(0u64, |s, (_, v, _)| {
+            s.checked_add(*v).ok_or_else(|| error("expense overflow"))
+        })?;
+        let labor_equipment = if charge_sum.saturating_add(labor) <= economy.player_view().funds {
+            equipment
+        } else {
+            0
+        };
+        let mut account_report = economy.advance_day(labor_equipment)?;
+        for (category, amount, description) in charges {
+            if amount > 0 {
+                economy.expense(category, amount, &description)?;
+            }
+        }
+        account_report.total_funds = economy.player_view().funds;
+        Ok(RegionalDayReport {
+            day: economy.player_view().day,
+            produced,
+            arrived_shipments: arrivals,
+            environment,
+            economy: account_report,
+        })
+    }
+    fn emission(&self, f: &Factory, port: &str, stock: Stock, day: u64) -> Result<Emission> {
+        let grid = self
+            .environment
+            .world_grid()
+            .ok_or_else(|| error("missing environmental grid"))?;
+        let release = if stock.entries().keys().all(|c| c.phase() == Phase::Gas) {
+            Release::Air
+        } else if stock.water_mass().0 > 0 {
+            Release::Water(
+                grid.water_node_at(f.position)
+                    .ok_or_else(|| error("release water node"))?,
+            )
+        } else {
+            Release::Land(
+                grid.land_cell_at(f.position)
+                    .ok_or_else(|| error("release land cell"))?,
+            )
+        };
+        Ok(Emission {
+            day,
+            facility_id: f.id,
+            port: port.into(),
+            position: Point {
+                x_m: i64::from(f.position.x_m),
+                z_m: i64::from(f.position.z_m),
+            },
+            release,
+            stock,
+        })
+    }
+    fn procure(
+        &mut self,
+        region: &mut Region,
+        factory: &Factory,
+        index: usize,
+        day: u64,
+        emissions: &mut Vec<Emission>,
+    ) -> Result<(u64, u64, u64)> {
+        let feed = &factory.feeds[index];
+        let target = &feed.daily_stock;
+        // M12b ammonia brine expresses NaCl as charge-balanced Na+/Cl-.
+        // Source purification transfers the same total mass of neutral NaCl;
+        // dissociation preserves atoms/charge apart from <=1ug quantization.
+        let ionic_salt = feed.material == Material::Brine
+            && target.entries().keys().any(|c| c.formula() == "Na^+");
+        let supply_target = if ionic_salt {
+            Stock::new([(
+                Chemical::new("NaCl", Phase::Aqueous)?,
+                Micrograms(mass(target)?),
+            )])?
+        } else {
+            target.clone()
+        };
+        let sourcing = &supply_target;
+        let mut raw = match feed.source.origin {
+            Origin::Public if feed.material == Material::Water => {
+                let node = self
+                    .environment
+                    .world_grid()
+                    .and_then(|g| {
+                        g.water_node_at(
+                            self.logistics.network().nodes()[&feed.source.node].position,
+                        )
+                    })
+                    .ok_or_else(|| error("mapped water intake"))?;
+                let liters = u64::try_from(sourcing.water_mass().0.div_ceil(1_000_000_000))
+                    .map_err(error)?;
+                let stock = self.environment.extract_water(node, liters)?;
+                merge(&mut self.internal_water, &stock)?;
+                stock
+            }
+            Origin::Public => {
+                merge(&mut self.external_inputs, target)?;
+                target.clone()
+            }
+            Origin::Lake(_) => {
+                let node = self
+                    .environment
+                    .lake_node()
+                    .ok_or_else(|| error("lake source"))?;
+                let source = &self.environment.water_nodes()[&node].stock;
+                if source.water_mass().0 == 0 {
+                    return Err(RegionalError::Unavailable(
+                        material_label(feed.material).into(),
+                    ));
+                }
+                let mut liters = sourcing.water_mass().0.div_ceil(1_000_000_000);
+                for (c, m) in sourcing.entries() {
+                    if c.formula() == "H2O" {
+                        continue;
+                    }
+                    let available = source
+                        .entries()
+                        .iter()
+                        .filter(|(x, _)| x.formula() == c.formula())
+                        .map(|(_, m)| m.0)
+                        .sum::<u128>();
+                    if available == 0 {
+                        return Err(RegionalError::Unavailable(
+                            material_label(feed.material).into(),
+                        ));
+                    }
+                    let required =
+                        m.0.checked_mul(source.water_mass().0)
+                            .ok_or_else(|| error("lake demand overflow"))?
+                            .div_ceil(available)
+                            .div_ceil(1_000_000_000);
+                    liters = liters.max(required);
+                }
+                let stock = self
+                    .environment
+                    .extract_water(node, u64::try_from(liters).map_err(error)?)?;
+                merge(&mut self.internal_water, &stock)?;
+                stock
+            }
+            Origin::Deposit(id) => {
+                let deposit = region
+                    .truth()
+                    .deposits()
+                    .iter()
+                    .find(|d| d.id == id)
+                    .ok_or_else(|| error("surveyed deposit missing"))?;
+                let substance = deposit.mineral.principal_component();
+                let demand = sourcing
+                    .entries()
+                    .iter()
+                    .filter(|(c, _)| {
+                        c.formula()
+                            == Chemical::new(substance.formula(), Phase::Solid)
+                                .expect("substance")
+                                .formula()
+                    })
+                    .map(|(_, m)| m.0)
+                    .sum::<u128>();
+                let available = u128::from(deposit.stock.amount(substance).0) * 1_000_000;
+                if available == 0 {
+                    return Err(RegionalError::Unavailable(
+                        material_label(feed.material).into(),
+                    ));
+                }
+                let grams = demand
+                    .checked_mul(u128::from(deposit.remaining()?.0))
+                    .ok_or_else(|| error("ore demand overflow"))?
+                    .div_ceil(available)
+                    + 2;
+                let ore = region.extract_ore(id, Grams(u64::try_from(grams).map_err(error)?))?;
+                self.industrial_ore = MassInventory::new(
+                    self.industrial_ore
+                        .components()
+                        .iter()
+                        .chain(ore.components())
+                        .map(|(s, m)| (*s, *m)),
+                )?;
+                world_stock(&ore, Phase::Solid)?
+            }
+        };
+        // Upstream purification is a complete-separation game approximation.
+        // Every impurity and excess water returns to M13; none is discarded.
+        let mut cleaned = Vec::new();
+        for (c, m) in sourcing.entries() {
+            let mut left = m.0;
+            for (r, have) in raw.entries().clone() {
+                if r.formula() == c.formula() {
+                    let amount = left.min(have.0);
+                    let part = Stock::new([(r, Micrograms(amount))])?;
+                    subtract(&mut raw, &part)?;
+                    left -= amount;
+                    if left == 0 {
+                        break;
+                    }
+                }
+            }
+            ensure(
+                left == 0,
+                &format!(
+                    "source cannot supply required composition: {} {} missing {}ug",
+                    feed.port,
+                    c.formula(),
+                    left
+                ),
+            )?;
+            cleaned.push((c.clone(), *m));
+        }
+        let lot = if ionic_salt {
+            target.clone()
+        } else {
+            Stock::new(cleaned)?
+        };
+        let costs = Costs::bundled()?;
+        let upstream_disposal = charge_value(
+            mass(&raw)? as f64 / 1e9
+                * if raw.water_mass().0 > 0 {
+                    costs.liquid_waste_per_kg
+                } else {
+                    costs.solid_waste_per_kg
+                },
+        )?;
+        if mass(&raw)? > 0 {
+            let mut source_factory = factory.clone();
+            source_factory.position = self.logistics.network().nodes()[&feed.source.node].position;
+            emissions.push(self.emission(
+                &source_factory,
+                &format!("upstream:{}", feed.port),
+                raw,
+                day,
+            )?);
+        }
+        let raw_cost = purchase_cost(feed, &costs)?;
+        if feed.source.node == factory.site {
+            return Ok((raw_cost, 0, upstream_disposal));
+        }
+        let mut request = feed.route.request.clone();
+        // Replace handling residue with an additional source lot on subsequent
+        // days; the full chemical loss is emitted to the environment on arrival.
+        request.amount =
+            FreightGrams(u64::try_from(mass(&lot)?.div_ceil(1_000_000)).map_err(error)?);
+        self.logistics
+            .deposit(request.from, &request.cargo, request.amount)?;
+        let shipment = self.logistics.dispatch(&request)?;
+        let transport = self.logistics.shipments()[&shipment]
+            .quote
+            .cost_microcredits
+            .div_ceil(1_000_000);
+        self.transit.insert(
+            shipment,
+            Transit {
+                factory: factory.id,
+                port: feed.port.clone(),
+                stock: lot,
+            },
+        );
+        Ok((raw_cost, transport, upstream_disposal))
+    }
+    /// Returns an independently owned product lot and debits the warehouse once.
+    /// Caller must consume this transfer on market/order success, or retain it.
+    pub fn take_warehouse(
+        &mut self,
+        factory: u64,
+        component: &str,
+    ) -> Result<chemifacta_lab::Vessel> {
+        ensure(component == "Na2CO3", "warehouse component")?;
+        let stock = self
+            .warehouse
+            .get(&factory)
+            .ok_or_else(|| error("missing warehouse"))?
+            .clone();
+        ensure(mass(&stock)? > 0, "empty warehouse")?;
+        let vessel = stock_vessel(&stock)?;
+        merge(&mut self.product_exports, &stock)?;
+        self.warehouse.insert(factory, Stock::default());
+        Ok(vessel)
+    }
+    pub fn warehouse_vessel(&self, factory: u64) -> Result<chemifacta_lab::Vessel> {
+        stock_vessel(
+            self.warehouse
+                .get(&factory)
+                .ok_or_else(|| error("missing warehouse"))?,
+        )
+    }
+    /// Consume only after the host's existing client inspection has succeeded.
+    pub fn consume_warehouse(&mut self, factory: u64) -> Result<()> {
+        self.take_warehouse(factory, "Na2CO3")?;
+        Ok(())
+    }
+    /// Exact environmental extraction. The returned world parcel is an assay
+    /// projection quantized to grams, not a second physical lake inventory.
+    pub fn extract_brine(
+        &mut self,
+        region: &mut Region,
+        id: LakeId,
+        liters: WaterLiters,
+    ) -> Result<WaterParcel> {
+        self.check_region(region)?;
+        ensure(
+            region.truth().lakes().iter().any(|l| l.id == id),
+            "unknown lake",
+        )?;
+        let node = self
+            .environment
+            .lake_node()
+            .ok_or_else(|| error("missing lake"))?;
+        let mut next = self.clone();
+        let mut world = region.clone();
+        let stock = next.environment.extract_water(node, liters.0)?;
+        let mut entries = Vec::new();
+        for s in [
+            Substance::NaCl,
+            Substance::MgCl2,
+            Substance::CaCl2,
+            Substance::Na2SO4,
+        ] {
+            let c = Chemical::new(s.formula(), Phase::Aqueous)?;
+            let n = stock.mass(&c).0 / 1_000_000;
+            if n > 0 {
+                entries.push((s, Grams(u64::try_from(n).map_err(error)?)));
+            }
+        }
+        next.sync_projection(&mut world)?;
+        *self = next;
+        *region = world;
+        Ok(WaterParcel {
+            water: liters,
+            salts: MassInventory::new(entries)?,
+        })
+    }
+    pub fn conservation_audit(&self, region: &Region) -> Result<MaterialAudit> {
+        let env = self.environment.conservation_audit()?;
+        let mut present = mass(&env.present)?;
+        for d in region.truth().deposits() {
+            present = checked(present, u128::from(d.remaining()?.0) * 1_000_000)?;
+        }
+        for f in self.factories.values() {
+            for feed in &f.feeds {
+                present = checked(present, mass(&feed.stock)?)?;
+            }
+            present = checked(present, mass(&f.byproducts)?)?;
+        }
+        for t in self.transit.values() {
+            present = checked(present, mass(&t.stock)?)?;
+        }
+        for s in self.warehouse.values() {
+            present = checked(present, mass(s)?)?;
+        }
+        let exported = mass(&env.exported)?
+            .checked_sub(mass(&self.internal_water)?)
+            .ok_or_else(|| error("water ownership ledger"))?;
+        let exported = checked(exported, mass(&self.product_exports)?)?;
+        let inputs = checked(mass(&env.natural_inputs)?, mass(&self.external_inputs)?)?;
+        let mut lhs = checked(self.initial_mass.0, inputs)?;
+        let mut rhs = checked(present, exported)?;
+        if self.process_rounding_ug >= 0 {
+            lhs = checked(lhs, self.process_rounding_ug as u128)?;
+        } else {
+            rhs = checked(rhs, self.process_rounding_ug.unsigned_abs())?;
+        }
+        let world_balanced = region.conservation_audit()?.is_balanced();
+        let logistics_balanced = self
+            .logistics
+            .conservation_audit()?
+            .values()
+            .all(|b| b.is_balanced());
+        Ok(MaterialAudit {
+            balanced: lhs == rhs && env.balanced && world_balanced && logistics_balanced,
+            initial: self.initial_mass,
+            external_inputs: Micrograms(inputs),
+            present: Micrograms(present),
+            exported: Micrograms(exported),
+            process_rounding_ug: self.process_rounding_ug,
+            world_balanced,
+            environment_balanced: env.balanced,
+            logistics_balanced,
+        })
+    }
+    // All daily mutation paths preserve validated chemical/template structure.
+    // Reparse/rebuild complete immutable definitions only at build/save/load;
+    // every day still audits all physical mass and all subsystem balances.
+    fn validate_daily(&self, region: &Region) -> Result<()> {
+        self.check_region(region)?;
+        ensure(
+            self.environment.day() == self.day && self.logistics.day() == self.day,
+            "subsystem day mismatch",
+        )?;
+        let node = self
+            .environment
+            .lake_node()
+            .ok_or_else(|| error("missing lake"))?;
+        ensure(
+            u128::from(region.lake_water_projection().0)
+                == self.environment.water_nodes()[&node].stock.water_mass().0 / 1_000_000_000,
+            "lake read projection mismatch",
+        )?;
+        ensure(
+            self.conservation_audit(region)?.balanced,
+            "integrated daily material conservation",
+        )
+    }
+    pub fn validate(&self, region: &Region) -> Result<()> {
+        self.check_region(region)?;
+        self.environment.validate()?;
+        let lake_node = self
+            .environment
+            .lake_node()
+            .ok_or_else(|| error("missing lake"))?;
+        ensure(
+            u128::from(region.lake_water_projection().0)
+                == self.environment.water_nodes()[&lake_node]
+                    .stock
+                    .water_mass()
+                    .0
+                    / 1_000_000_000,
+            "lake read projection mismatch",
+        )?;
+        ensure(
+            self.environment.day() == self.day && self.logistics.day() == self.day,
+            "subsystem day mismatch",
+        )?;
+        ensure(
+            self.transit.len() == self.logistics.shipments().len(),
+            "physical freight count",
+        )?;
+        ensure(
+            self.next_id > self.factories.keys().max().copied().unwrap_or(0),
+            "factory next id",
+        )?;
+        let model = ProcessModel::soda()?;
+        for (id, f) in &self.factories {
+            ensure(
+                *id == f.id
+                    && region
+                        .truth()
+                        .facilities()
+                        .iter()
+                        .any(|x| x.id == *id && x.position == f.position),
+                "world factory reference",
+            )?;
+            ensure(self.warehouse.contains_key(id), "factory warehouse")?;
+            let plan = ProcessPlan::solve(&model, f.method.route(), settings(f.settings))?;
+            ensure(
+                f.product_kg_per_day == 10.0
+                    && f.equipment_count
+                        == settings(f.settings)
+                            .flowsheet(&model, f.method.route())?
+                            .nodes
+                            .len() as u64
+                    && stored(&settings(f.settings)) == f.settings,
+                "factory scale/settings",
+            )?;
+            let mut ports = std::collections::BTreeSet::new();
+            ensure(
+                f.feeds.iter().all(|f| ports.insert(&f.port)),
+                "duplicate factory input",
+            )?;
+            ensure(
+                f.feeds.len()
+                    == plan
+                        .metrics
+                        .location_loads
+                        .iter()
+                        .filter(|l| {
+                            l.incoming && l.transport_required && l.mass_kg_per_t_product > 0.0
+                        })
+                        .count(),
+                "missing factory input",
+            )?;
+            let expected = plan
+                .metrics
+                .location_loads
+                .iter()
+                .filter(|l| !l.incoming)
+                .map(|l| Ok((l.port.clone(), load_stock(l)?)))
+                .filter(|x| {
+                    x.as_ref()
+                        .map_or(true, |(_, s)| s.total().map_or(true, |m| m.0 > 0))
+                })
+                .collect::<Result<BTreeMap<_, _>>>()?;
+            ensure(expected == f.outputs, "factory output templates")?;
+            for feed in &f.feeds {
+                ensure(
+                    feed.source.known(region.knowledge()),
+                    "factory source is not surveyed",
+                )?;
+                ensure(
+                    feed.route.request.from == feed.source.node
+                        && feed.route.request.to == f.site
+                        && feed.route.request.cargo == feed.material.cargo(),
+                    "factory freight endpoints",
+                )?;
+                let load = plan
+                    .metrics
+                    .location_loads
+                    .iter()
+                    .find(|l| l.incoming && l.port == feed.port)
+                    .ok_or_else(|| error("factory input template"))?;
+                ensure(
+                    load_stock(load)? == feed.daily_stock,
+                    "factory feed template",
+                )?;
+            }
+        }
+        for (id, t) in &self.transit {
+            let shipment = self
+                .logistics
+                .shipments()
+                .get(id)
+                .ok_or_else(|| error("physical shipment reference"))?;
+            let factory = self
+                .factories
+                .get(&t.factory)
+                .ok_or_else(|| error("shipment factory"))?;
+            ensure(
+                factory.feeds.iter().any(|f| f.port == t.port)
+                    && shipment.quote.request.to == factory.site,
+                "shipment destination",
+            )?;
+        }
+        ensure(
+            self.conservation_audit(region)?.balanced,
+            "integrated material conservation",
+        )
+    }
+    pub fn save_json(&self) -> Result<Vec<u8>> {
+        #[derive(Serialize)]
+        struct Save<'a> {
+            version: u32,
+            runtime: &'a RegionalIndustry,
+        }
+        let bytes = serde_json::to_vec(&Save {
+            version: 1,
+            runtime: self,
+        })
+        .map_err(error)?;
+        ensure(bytes.len() <= 128 * 1024 * 1024, "regional save too large")?;
+        Ok(bytes)
+    }
+    /// Missing/old runtime data is rejected; legacy migration must be explicit.
+    pub fn load_json(bytes: &[u8], region: &Region) -> Result<Self> {
+        ensure(bytes.len() <= 128 * 1024 * 1024, "regional save too large")?;
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Save {
+            version: u32,
+            runtime: RegionalIndustry,
+        }
+        let save: Save = serde_json::from_slice(bytes).map_err(error)?;
+        ensure(save.version == 1, "unsupported regional save version")?;
+        save.runtime.validate(region)?;
+        Ok(save.runtime)
+    }
+}
+fn load_stock(load: &chemifacta_process::soda::LocationLoad) -> Result<Stock> {
+    kg_stock(
+        load.species_kg_per_t_product
+            .iter()
+            .map(|(s, kg)| Ok((Chemical::from_species(s)?, kg * PRODUCT_T_DAY)))
+            .collect::<Result<Vec<_>>>()?,
+    )
+}
+fn contains(stock: &Stock, target: &Stock) -> bool {
+    target.entries().iter().all(|(c, m)| stock.mass(c).0 >= m.0)
+}
+fn world_stock(stock: &MassInventory, phase: Phase) -> Result<Stock> {
+    Ok(Stock::new(
+        stock
+            .components()
+            .iter()
+            .map(|(s, m)| {
+                Ok((
+                    Chemical::new(s.formula(), phase)?,
+                    Micrograms(u128::from(m.0) * 1_000_000),
+                ))
+            })
+            .collect::<Result<Vec<_>>>()?,
+    )?)
+}
+fn stock_vessel(stock: &Stock) -> Result<chemifacta_lab::Vessel> {
+    let table = chemifacta_core::element::ElementTable::builtin().map_err(error)?;
+    let mut vessel = chemifacta_lab::Vessel::empty(chemifacta_lab::VesselSpec::beaker(1e6));
+    for (c, m) in stock.entries() {
+        let formula =
+            chemifacta_core::formula::Formula::parse(c.formula(), &table).map_err(error)?;
+        let molar_mass = formula.molar_mass(&table).map_err(error)?.0;
+        vessel.inventory.push(chemifacta_lab::ChemicalAmount {
+            formula: c.formula().into(),
+            phase: match c.phase() {
+                Phase::Solid => chemifacta_lab::Phase::Solid,
+                Phase::Liquid => chemifacta_lab::Phase::Liquid,
+                Phase::Gas => chemifacta_lab::Phase::Gas,
+                Phase::Aqueous => chemifacta_lab::Phase::Aqueous,
+            },
+            mol: m.0 as f64 / 1e9 / molar_mass,
+        });
+    }
+    Ok(vessel)
+}
+fn material_price(m: Material, c: &Costs) -> f64 {
+    match m {
+        Material::Salt => c.salt_per_kg,
+        Material::Brine => c.water_per_kg,
+        Material::Limestone => c.limestone_per_kg,
+        Material::ReducingCarbon | Material::FuelCarbon => c.carbon_per_kg,
+        Material::Water => c.water_per_kg,
+        Material::SulfuricAcid => c.sulfuric_acid_per_kg,
+        Material::Sulfur => c.sulfur_per_kg,
+        Material::Ammonia => c.ammonia_per_kg,
+        Material::CarbonDioxide => c.co2_per_kg,
+        _ => 0.0,
+    }
+}
+fn disposal_cost(outputs: &BTreeMap<String, Stock>, c: &Costs) -> Result<u64> {
+    let mut value = 0.0;
+    for (port, s) in outputs {
+        value += mass(s)? as f64 / 1e9
+            * match port.as_str() {
+                "product" | "hydrochloric-acid" => 0.0,
+                "cas-residue" | "crystallizer-residue" => c.solid_waste_per_kg,
+                "cacl2-effluent" | "calciner-water" => c.liquid_waste_per_kg,
+                "hcl-emission" => c.hcl_emission_per_kg,
+                _ => 0.0,
+            };
+    }
+    charge_value(value)
+}
+fn purchase_cost(feed: &Feed, c: &Costs) -> Result<u64> {
+    if feed.material == Material::Brine {
+        let value = feed
+            .daily_stock
+            .entries()
+            .iter()
+            .map(|(chemical, m)| {
+                m.0 as f64 / 1e9
+                    * if chemical.formula() == "H2O" {
+                        c.water_per_kg
+                    } else {
+                        c.salt_per_kg
+                    }
+            })
+            .sum();
+        charge_value(value)
+    } else {
+        charge_value(mass(&feed.daily_stock)? as f64 / 1e9 * material_price(feed.material, c))
+    }
+}
+fn operation_charges(f: &Factory, c: &Costs) -> Result<Vec<(LedgerCategory, u64, String)>> {
+    Ok(vec![(
+        LedgerCategory::Disposal,
+        disposal_cost(&f.outputs, c)?,
+        f.method.label().into(),
+    )])
+}
+
+pub fn material_label(m: Material) -> &'static str {
+    match m {
+        Material::Salt => "食塩",
+        Material::Brine => "鹹水",
+        Material::Limestone => "石灰石",
+        Material::FuelCarbon | Material::ReducingCarbon => "炭",
+        Material::Water => "水",
+        Material::SulfuricAcid => "硫酸",
+        Material::Sulfur => "硫黄",
+        Material::Ammonia => "アンモニア",
+        Material::CarbonDioxide => "炭酸ガス",
+        Material::Product => "ソーダ灰",
+        Material::SolidWaste => "残渣",
+        Material::LiquidWaste => "廃液",
+        Material::RecoveredAcid => "回収した塩酸",
+    }
+}
+
+/// Canonical sub-archives are JSON strings. Accept the first M14 development
+/// wrapper (byte arrays) without resetting any physical state.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ArchivedJson {
+    Text(String),
+    LegacyBytes(Vec<u8>),
+}
+impl ArchivedJson {
+    fn bytes(self) -> Vec<u8> {
+        match self {
+            Self::Text(s) => s.into_bytes(),
+            Self::LegacyBytes(b) => b,
+        }
+    }
+}
+mod environment_save {
+    use super::*;
+    pub fn serialize<S: serde::Serializer>(
+        s: &Environment,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        String::from_utf8(s.save_json().map_err(serde::ser::Error::custom)?)
+            .map_err(serde::ser::Error::custom)?
+            .serialize(serializer)
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(
+        d: D,
+    ) -> std::result::Result<Environment, D::Error> {
+        Environment::load_json(&ArchivedJson::deserialize(d)?.bytes())
+            .map_err(serde::de::Error::custom)
+    }
+}
+mod logistics_save {
+    use super::*;
+    pub fn serialize<S: serde::Serializer>(
+        s: &LogisticsState,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        String::from_utf8(s.save_json().map_err(serde::ser::Error::custom)?)
+            .map_err(serde::ser::Error::custom)?
+            .serialize(serializer)
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(
+        d: D,
+    ) -> std::result::Result<LogisticsState, D::Error> {
+        LogisticsState::load_json(&ArchivedJson::deserialize(d)?.bytes())
+            .map_err(serde::de::Error::custom)
+    }
+}
+
+#[cfg(test)]
+mod integration_boundaries {
+    use super::*;
+    #[test]
+    fn archive_wrapper_keeps_legacy_bytes() {
+        let canonical = br#"{"version":1}"#;
+        let text = serde_json::to_vec(std::str::from_utf8(canonical).unwrap()).unwrap();
+        let legacy = serde_json::to_vec(&canonical.to_vec()).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<ArchivedJson>(&text)
+                .unwrap()
+                .bytes(),
+            canonical
+        );
+        assert_eq!(
+            serde_json::from_slice::<ArchivedJson>(&legacy)
+                .unwrap()
+                .bytes(),
+            canonical
+        );
+    }
+    #[test]
+    fn long_transit_survives_new_survey_second_build_and_save() {
+        let mut region = Region::generate(0x4348454d).unwrap();
+        let sulfur = region
+            .truth()
+            .deposits()
+            .iter()
+            .find(|d| d.mineral == chemifacta_world::Mineral::NativeSulfur)
+            .unwrap()
+            .id;
+        let reports = chemifacta_industry::scenario::fully_surveyed_knowledge(&region)
+            .unwrap()
+            .reports()
+            .to_vec();
+        let late = reports
+            .iter()
+            .find(|r| r.target == chemifacta_world::SurveyTarget::Deposit(sulfur))
+            .unwrap()
+            .clone();
+        for r in reports {
+            if r.id != late.id {
+                region.apply_survey(r).unwrap();
+            }
+        }
+        let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+        let mut catalog = runtime.logistics.catalog().clone();
+        for mode in &mut catalog.modes {
+            mode.speed_m_per_hour = 500;
+        }
+        runtime.logistics =
+            LogisticsState::new(catalog, runtime.logistics.network().clone()).unwrap();
+        let city = region.truth().cities()[0].position;
+        let site = runtime
+            .logistics
+            .network()
+            .nodes()
+            .values()
+            .find(|n| n.position == city)
+            .unwrap()
+            .id;
+        let mut account = Economy::new(10).unwrap();
+        account.borrow("medium").unwrap();
+        account.borrow("large").unwrap();
+        runtime
+            .build(
+                &mut region,
+                site,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                &mut account,
+            )
+            .unwrap();
+        runtime.advance_day(&mut region, &mut account).unwrap();
+        assert!(!runtime.transit.is_empty());
+        assert!(runtime.conservation_audit(&region).unwrap().balanced);
+        region.apply_survey(late).unwrap();
+        runtime
+            .build(
+                &mut region,
+                site,
+                SodaRoute::Leblanc,
+                SodaSettings::default(),
+                &mut account,
+            )
+            .unwrap();
+        let restored = RegionalIndustry::load_json(&runtime.save_json().unwrap(), &region).unwrap();
+        assert_eq!(runtime, restored);
+        let mut other = restored;
+        let mut world = region.clone();
+        let mut money = account.clone();
+        for _ in 0..5 {
+            runtime.advance_day(&mut region, &mut account).unwrap();
+            other.advance_day(&mut world, &mut money).unwrap();
+        }
+        assert_eq!(runtime, other);
+        assert_eq!(region, world);
+        assert_eq!(account, money);
+    }
+}

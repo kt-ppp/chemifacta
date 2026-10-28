@@ -17,6 +17,7 @@ chemifacta-world = { path = "../chemifacta-world" }
 chemifacta-industry = { path = "../chemifacta-industry" }
 chemifacta-logistics = { path = "../chemifacta-logistics" }
 chemifacta-economy = { path = "../chemifacta-economy" }
+chemifacta-environment = { path = "../chemifacta-environment" }
 serde.workspace = true
 serde_json = { version = "1.0", features = ["float_roundtrip"] }
 godot = { version = "=0.5.5", default-features = false, features = ["api-4-7"] }

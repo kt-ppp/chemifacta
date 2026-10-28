@@ -29,9 +29,10 @@ fn assay() -> AssayProtocol {
 }
 
 #[derive(Clone)]
-struct WorldState {
-    region: Region,
+pub(crate) struct WorldState {
+    pub(crate) region: Region,
     samples: Vec<HeldSample>,
+    pub(crate) industrial_ore: MassInventory,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -42,6 +43,8 @@ struct HeldSample {
     requested_day: u64,
     due_day: u64,
     completed: bool,
+    #[serde(default)]
+    component_assay: bool,
     #[serde(with = "sample_serde")]
     sample: FieldSample,
 }
@@ -54,6 +57,8 @@ struct Save {
     // Region::load_json. Region's private serde representation is never trusted.
     region: Value,
     samples: Vec<HeldSample>,
+    #[serde(default)]
+    industrial_ore: MassInventory,
 }
 
 // FieldSample has intentionally private fields. A strict wire mirror lets the
@@ -102,6 +107,31 @@ impl HeldSample {
 
     fn report(&self) -> Result<SurveyReport, String> {
         let mut report = self.sample.analyse(self.id, assay()).map_err(reason)?;
+        if self.component_assay
+            && let Some(water) = self.data()?.water
+        {
+            // Identification is an explicit assay of the held sample, never
+            // a read of the lake truth. Same integer quantization as ore.
+            let total = u128::from(water.water.0) * 1000
+                + u128::from(water.salts.total().map_err(reason)?.0);
+            if let Some(ppm) =
+                (u128::from(water.salts.amount(Substance::NaCl).0) * 1_000_000).checked_div(total)
+            {
+                let resolution = u64::from(assay().grade_resolution_ppm);
+                let rounded = if ppm == 0 {
+                    0
+                } else {
+                    ((ppm as u64 / resolution) * resolution + resolution / 2).min(1_000_000)
+                };
+                report.measurements.push(Measurement {
+                    property: Property::MassFractionPpm(Substance::NaCl),
+                    estimate: chemifacta_world::Estimate {
+                        value: rounded,
+                        absolute_uncertainty: resolution / 2 + 1,
+                    },
+                });
+            }
+        }
         // The sample was already debited on requested_day. Only the result's
         // availability date changes; analysis never queries current stock.
         report.day = self.due_day;
@@ -156,10 +186,27 @@ impl WorldState {
         Ok(Self {
             region,
             samples: Vec::new(),
+            industrial_ore: MassInventory::default(),
         })
     }
 
     fn request_survey(&mut self, x_m: i64, z_m: i64) -> Result<SurveyId, String> {
+        self.request_survey_with(x_m, z_m, false, |region, id, amount| {
+            region.sample_brine(id, amount).map_err(reason)
+        })
+    }
+
+    pub(crate) fn request_survey_with(
+        &mut self,
+        x_m: i64,
+        z_m: i64,
+        component_assay: bool,
+        mut extract: impl FnMut(
+            &mut Region,
+            chemifacta_world::LakeId,
+            WaterLiters,
+        ) -> Result<FieldSample, String>,
+    ) -> Result<SurveyId, String> {
         ensure(
             self.samples.len() < MAX_SAMPLES,
             "保存できる調査は1024件までです。",
@@ -185,7 +232,9 @@ impl WorldState {
         ensure(due_day <= i64::MAX as u64, "調査日付が上限を超えます。")?;
         let mut lake_id = None;
         for lake in truth.lakes() {
-            let geometry = terrain.lake_geometry(lake.stock.water).map_err(reason)?;
+            let geometry = terrain
+                .lake_geometry(self.region.lake_water_projection())
+                .map_err(reason)?;
             if geometry.surface_area_m2 > 0 && elevation < geometry.surface_elevation_mm {
                 lake_id = Some(lake.id);
                 break;
@@ -209,16 +258,17 @@ impl WorldState {
         };
         let mut region = self.region.clone();
         let sample = if let Some(id) = lake_id {
-            region.sample_brine(id, WaterLiters(BRINE_SAMPLE_LITERS))
+            extract(&mut region, id, WaterLiters(BRINE_SAMPLE_LITERS))
         } else if let Some(id) = deposit_id {
-            region.sample_ore(id, Grams(ORE_SAMPLE_GRAMS))
+            region
+                .sample_ore(id, Grams(ORE_SAMPLE_GRAMS))
+                .map_err(reason)
         } else {
             return Err(
                 "この地点では採取できません。湖内の鹹水か、採取点付近の鉱石を選んでください。"
                     .into(),
             );
-        }
-        .map_err(reason)?;
+        }?;
         let id = SurveyId(self.samples.len() as u64 + 1);
         let held = HeldSample {
             id,
@@ -226,6 +276,7 @@ impl WorldState {
             requested_day: day,
             due_day,
             completed: false,
+            component_assay,
             sample,
         };
         held.report()?;
@@ -247,16 +298,53 @@ impl WorldState {
         let mut next = self.clone();
         for _ in 0..days {
             next.region.advance_day().map_err(reason)?;
-            let day = next.region.truth().day();
-            for held in &mut next.samples {
-                if !held.completed && held.due_day <= day {
-                    next.region.apply_survey(held.report()?).map_err(reason)?;
-                    held.completed = true;
-                }
-            }
+            next.publish_surveys()?;
         }
         *self = next;
         Ok(())
+    }
+
+    pub(crate) fn publish_surveys(&mut self) -> Result<(), String> {
+        let day = self.region.truth().day();
+        for held in &mut self.samples {
+            if !held.completed && held.due_day <= day {
+                self.region.apply_survey(held.report()?).map_err(reason)?;
+                held.completed = true;
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn brine_sample(
+        region: &Region,
+        id: chemifacta_world::LakeId,
+        parcel: chemifacta_world::WaterParcel,
+    ) -> Result<FieldSample, String> {
+        let lake = region
+            .truth()
+            .lakes()
+            .iter()
+            .find(|l| l.id == id)
+            .ok_or("塩湖がありません。")?;
+        let position = region
+            .truth()
+            .terrain()
+            .position(lake.minimum)
+            .ok_or("湖座標が不正です。")?;
+        serde_json::from_value(
+            serde_json::to_value(SampleData {
+                target: SurveyTarget::Lake(id),
+                position,
+                day: region.truth().day(),
+                ore: None,
+                water: Some(SampleWater {
+                    water: parcel.water,
+                    salts: parcel.salts,
+                }),
+            })
+            .map_err(reason)?,
+        )
+        .map_err(reason)
     }
 
     fn save_json(&self) -> Result<String, String> {
@@ -266,6 +354,7 @@ impl WorldState {
             version: SAVE_VERSION,
             region,
             samples: self.samples.clone(),
+            industrial_ore: self.industrial_ore.clone(),
         })
         .map_err(reason)?;
         ensure(
@@ -286,6 +375,7 @@ impl WorldState {
         let state = Self {
             region: Region::load_json(&region_json).map_err(reason)?,
             samples: saved.samples,
+            industrial_ore: saved.industrial_ore,
         };
         state.validate_samples()?;
         // Reject values that Godot cannot represent before replacing any state.
@@ -293,7 +383,15 @@ impl WorldState {
         Ok(state)
     }
 
-    fn validate_samples(&self) -> Result<(), String> {
+    pub(crate) fn last_sample_ore(&self) -> Result<Option<MassInventory>, String> {
+        self.samples
+            .last()
+            .map(HeldSample::data)
+            .transpose()
+            .map(|sample| sample.and_then(|s| s.ore))
+    }
+
+    pub(crate) fn validate_samples(&self) -> Result<(), String> {
         ensure(
             self.samples.len() <= MAX_SAMPLES,
             "調査記録の件数が上限を超えています。",
@@ -411,10 +509,11 @@ impl WorldState {
             "保存試料のない調査報告があります。",
         )?;
         let ledger = truth.ledger();
+        tally(&mut ore, &self.industrial_ore)?;
+        let water_matches = self.region.water_is_delegated()
+            || (water == ledger.water_extracted.0 && salts == *ledger.salts_extracted.components());
         ensure(
-            water == ledger.water_extracted.0
-                && ore == *ledger.ore_extracted.components()
-                && salts == *ledger.salts_extracted.components(),
+            water_matches && ore == *ledger.ore_extracted.components(),
             "保持試料と採取済み在庫台帳が一致しません。",
         )?;
         Ok(())
@@ -428,7 +527,9 @@ impl WorldState {
             .iter()
             .map(|lake| {
                 let position = terrain.position(lake.minimum).ok_or("湖座標が不正です。")?;
-                let geometry = terrain.lake_geometry(lake.stock.water).map_err(reason)?;
+                let geometry = terrain
+                    .lake_geometry(self.region.lake_water_projection())
+                    .map_err(reason)?;
                 Ok(json!({"id":lake.id.0,"x_m":position.x_m,"z_m":position.z_m,
                 "surface_elevation_m":f64::from(geometry.surface_elevation_mm)/1000.0,
                 "surface_area_m2":geometry.surface_area_m2}))
@@ -733,6 +834,22 @@ fn no_region() -> String {
 }
 
 impl WorldSession {
+    pub(crate) fn public_view(&self) -> Result<Value, String> {
+        self.state.as_ref().ok_or_else(no_region)?.view()
+    }
+
+    pub(crate) fn world_snapshot(&self) -> Result<WorldState, String> {
+        self.state.clone().ok_or_else(no_region)
+    }
+
+    pub(crate) fn replace_world(&mut self, world: WorldState) {
+        self.state = Some(world);
+    }
+
+    pub(crate) fn region_snapshot(&self) -> Result<Region, String> {
+        Ok(self.state.as_ref().ok_or_else(no_region)?.region.clone())
+    }
+
     pub(crate) fn sandbox_market_population(&self) -> Result<u64, String> {
         self.state
             .as_ref()
@@ -1111,5 +1228,123 @@ mod tests {
         state.validate_samples().unwrap();
         assert!(WorldState::load_json(&" ".repeat(MAX_SAVE_BYTES + 1)).is_err());
         assert!(check_godot_numbers(&json!({"nested":[u64::MAX]})).is_err());
+    }
+    #[test]
+    fn integrated_survey_owns_samples_outside_the_single_lake_and_replays() {
+        use chemifacta_economy::{Economy, regional::RegionalIndustry};
+        let mut state = WorldState::generate(8141).unwrap();
+        let lake = state.region.truth().lakes()[0].clone();
+        let position = state
+            .region
+            .truth()
+            .terrain()
+            .position(lake.minimum)
+            .unwrap();
+        let mut runtime = RegionalIndustry::new(&mut state.region).unwrap();
+        let node = runtime.environment().lake_node().unwrap();
+        let before = runtime.environment().water_nodes()[&node]
+            .stock
+            .water_mass()
+            .0;
+        state
+            .request_survey_with(
+                i64::from(position.x_m),
+                i64::from(position.z_m),
+                true,
+                |region, id, liters| {
+                    let parcel = runtime
+                        .extract_brine(region, id, liters)
+                        .map_err(|e| e.to_string())?;
+                    WorldState::brine_sample(region, id, parcel)
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            before
+                - runtime.environment().water_nodes()[&node]
+                    .stock
+                    .water_mass()
+                    .0,
+            10_000_000_000
+        );
+        let deposit = state.region.truth().deposits()[0].position;
+        state
+            .request_survey_with(
+                i64::from(deposit.x_m),
+                i64::from(deposit.z_m),
+                true,
+                |_, _, _| unreachable!(),
+            )
+            .unwrap();
+        runtime
+            .record_ore_survey(&state.last_sample_ore().unwrap().unwrap())
+            .unwrap();
+        runtime.validate(&state.region).unwrap();
+        let mut economy = Economy::new(123).unwrap();
+        for _ in 0..2 {
+            runtime
+                .advance_day(&mut state.region, &mut economy)
+                .unwrap();
+            state.publish_surveys().unwrap();
+        }
+        let report = &state.region.knowledge().reports()[0];
+        assert!(
+            report
+                .measurements
+                .iter()
+                .any(|m| m.property == Property::MassFractionPpm(Substance::NaCl)
+                    && m.estimate.value > 0)
+        );
+        assert!(
+            report
+                .measurements
+                .iter()
+                .any(|m| m.property == Property::BulkSaltMgPerWaterLiter)
+        );
+        assert!(runtime.conservation_audit(&state.region).unwrap().balanced);
+        state.validate_samples().unwrap();
+        let restored = WorldState::load_json(&state.save_json().unwrap()).unwrap();
+        let resumed =
+            RegionalIndustry::load_json(&runtime.save_json().unwrap(), &restored.region).unwrap();
+        assert_eq!(resumed, runtime);
+        assert_eq!(restored.view().unwrap(), state.view().unwrap());
+        let mut corrupt: Value = serde_json::from_str(&state.save_json().unwrap()).unwrap();
+        corrupt["industrial_ore"] =
+            serde_json::to_value(state.last_sample_ore().unwrap().unwrap()).unwrap();
+        assert!(WorldState::load_json(&serde_json::to_string(&corrupt).unwrap()).is_err());
+    }
+    #[test]
+    fn component_assay_cannot_turn_absent_nacl_into_a_source() {
+        let sample = serde_json::from_value(
+            serde_json::to_value(SampleData {
+                target: SurveyTarget::Lake(chemifacta_world::LakeId(1)),
+                position: Position { x_m: 1, z_m: 1 },
+                day: 0,
+                ore: None,
+                water: Some(SampleWater {
+                    water: WaterLiters(10),
+                    salts: MassInventory::new([(Substance::MgCl2, Grams(1000))]).unwrap(),
+                }),
+            })
+            .unwrap(),
+        )
+        .unwrap();
+        let held = HeldSample {
+            id: SurveyId(1),
+            requested_position: Position { x_m: 1, z_m: 1 },
+            requested_day: 0,
+            due_day: 2,
+            completed: false,
+            component_assay: true,
+            sample,
+        };
+        let report = held.report().unwrap();
+        let measured = report
+            .measurements
+            .iter()
+            .find(|m| m.property == Property::MassFractionPpm(Substance::NaCl))
+            .unwrap();
+        assert_eq!(measured.estimate.value, 0);
+        assert!(measured.estimate.absolute_uncertainty > 0);
     }
 }

@@ -74,16 +74,6 @@ func advance_days(days: int) -> Dictionary:
 	ensure_session()
 	RegionWorkspace.ensure_data()
 	for index in range(days):
-		# Restore into candidates first. Any failure leaves both live domains alone.
-		var next_world := WorldSession.new()
-		var result: Dictionary = next_world.load_json(RegionWorkspace.session.save_json())
-		if not result.get("ok", false): return result
-		result = next_world.advance_days(1)
-		if not result.get("ok", false): return result
-		var next_economy: RefCounted = ClassDB.instantiate("EconomySession")
-		var saved: Dictionary = session.export_json()
-		var restored: Dictionary = next_economy.restore_json(saved.json)
-		if not restored.get("ok", false): return restored
 		var data: RefCounted = FacilityWorkspace.ensure_data()
 		# Re-solve after loading a layout; never substitute stale values. The
 		# same native model is used even while another screen is visible.
@@ -93,18 +83,50 @@ func advance_days(days: int) -> Dictionary:
 			if solved.get("ok", false):
 				data.accept_process(solved)
 				data.process_session = process
-		var tick: Dictionary = next_economy.advance_day(data.process_session, data.layout.units.size())
+		# The native boundary stages world, economy, freight and environment as
+		# one transaction. Do not independently tick the same physical lake.
+		var tick: Dictionary = session.call("advance_regional_day", RegionWorkspace.session, data.process_session, data.layout.units.size())
 		if not tick.get("ok", false): return tick
-		RegionWorkspace.session = next_world
-		RegionWorkspace.accept(result)
-		session = next_economy
+		RegionWorkspace.accept(RegionWorkspace.session.get_view())
 		NotebookWorkspace.day = int(state().day)
 	changed.emit()
 	return {"ok": true, "state": state()}
 
+func regional_state() -> Dictionary:
+	ensure_session()
+	if session == null or not session.has_method("get_regional_state"): return {}
+	return session.call("get_regional_state")
+
+func quote_factory(candidate: int, method: String, recovery: float) -> Dictionary:
+	ensure_session()
+	RegionWorkspace.ensure_data()
+	return session.call("quote_factory", RegionWorkspace.session, candidate, method, recovery)
+
+func build_factory(candidate: int, method: String, recovery: float) -> Dictionary:
+	var result: Dictionary = session.call("build_factory", RegionWorkspace.session, candidate, method, recovery)
+	if result.get("ok", false):
+		RegionWorkspace.accept(RegionWorkspace.session.get_view())
+		changed.emit()
+	return result
+
+func environment_view(mode: String) -> Dictionary:
+	ensure_session()
+	if session == null or not session.has_method("environment_view"): return {}
+	return session.call("environment_view", mode)
+
 func accept_order(id: String) -> Dictionary:
 	ensure_session()
 	var result: Dictionary = session.accept_order(id)
+	changed.emit()
+	return result
+
+func borrow_loan(kind: String) -> Dictionary:
+	var result: Dictionary = session.call("borrow_loan", kind)
+	changed.emit()
+	return result
+
+func repay_loan(kind: String) -> Dictionary:
+	var result: Dictionary = session.call("repay_loan", kind)
 	changed.emit()
 	return result
 
@@ -165,14 +187,8 @@ func _dimensions(data: RefCounted) -> Array:
 func survey(position: Vector2) -> Dictionary:
 	RegionWorkspace.ensure_data()
 	if not active: return RegionWorkspace.session.request_survey(roundi(position.x), roundi(position.y))
-	var world := WorldSession.new()
-	var result: Dictionary = world.load_json(RegionWorkspace.session.save_json())
+	var result: Dictionary = session.call("request_regional_survey", RegionWorkspace.session, roundi(position.x), roundi(position.y))
 	if not result.get("ok", false): return result
-	result = world.request_survey(roundi(position.x), roundi(position.y))
-	if not result.get("ok", false): return result
-	var paid: Dictionary = session.charge_survey()
-	if not paid.get("ok", false): return paid
-	RegionWorkspace.session = world
 	changed.emit()
 	return result
 

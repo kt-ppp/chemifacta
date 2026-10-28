@@ -4,6 +4,7 @@
 
 mod acid;
 mod evaluation;
+pub mod public;
 mod research;
 pub mod scenario;
 

@@ -5,7 +5,10 @@
 
 mod config;
 pub use config::*;
+mod loan;
+pub use loan::{LoanQuote, LoanRepaymentReport, LoanView};
 mod market;
+pub mod regional;
 use market::MarketState;
 pub use market::{MarketSettings, MarketView, ProductDemand};
 
@@ -58,6 +61,11 @@ pub enum LedgerCategory {
     Labor,
     Reagent,
     Survey,
+    Transport,
+    Disposal,
+    Loan,
+    Repayment,
+    Interest,
 }
 
 impl LedgerCategory {
@@ -70,10 +78,18 @@ impl LedgerCategory {
             Self::Labor => "人件費",
             Self::Reagent => "試薬",
             Self::Survey => "調査",
+            Self::Transport => "輸送",
+            Self::Disposal => "処分",
+            Self::Loan => "借入",
+            Self::Repayment => "返済",
+            Self::Interest => "利息",
         }
     }
     fn income(self) -> bool {
-        matches!(self, Self::Sale | Self::OrderReward)
+        matches!(self, Self::Sale | Self::OrderReward | Self::Loan)
+    }
+    fn loan_only(self) -> bool {
+        matches!(self, Self::Loan | Self::Repayment | Self::Interest)
     }
 }
 
@@ -148,6 +164,12 @@ pub struct EconomyView {
     pub month: LedgerTotals,
     pub ledger: Vec<LedgerEntry>,
     pub orders: Vec<OrderView>,
+    #[serde(default)]
+    pub loans: Vec<LoanView>,
+    #[serde(default)]
+    pub arrears_total: u64,
+    #[serde(default)]
+    pub loan_status_message: Option<String>,
     pub provisional_note: String,
 }
 
@@ -194,6 +216,8 @@ pub struct DayReport {
     pub labor_paid: bool,
     pub total_funds: u64,
     pub expired_orders: Vec<String>,
+    #[serde(default)]
+    pub loan_payments: Vec<LoanRepaymentReport>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -264,11 +288,20 @@ struct State {
     pending_sales: Vec<PendingSale>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     market: Option<MarketState>,
+    // Missing on pre-loan archives; never infer debt from old ledger balances.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    loans: Vec<loan::Loan>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Command {
+    Borrow {
+        kind: String,
+    },
+    RepayLoan {
+        kind: String,
+    },
     MarketPopulation {
         population: u64,
     },
@@ -333,6 +366,8 @@ enum ResultData {
     Day(DayReport),
     Entry(LedgerEntry),
     Sale(MarketSaleReport),
+    Loan(LoanView),
+    LoanRepayment(LoanRepaymentReport),
 }
 
 impl Economy {
@@ -376,6 +411,7 @@ impl Economy {
             },
             pending_sales: vec![],
             market: config.market.as_ref().map(MarketState::new),
+            loans: vec![],
         };
         Ok(Self {
             data: SaveData {
@@ -400,6 +436,9 @@ impl Economy {
             month: totals(&s.ledger, month_start),
             ledger: s.ledger.clone(),
             orders: s.orders.iter().map(|order| order.view(s.day)).collect(),
+            loans: self.loan_views(),
+            arrears_total: self.arrears_total(),
+            loan_status_message: (self.arrears_total() > 0).then(|| "返済が滞っています".into()),
             provisional_note: self.data.config.provisional_note.clone(),
         }
     }
@@ -442,6 +481,13 @@ impl Economy {
             ResultData::Submission(v) => Ok(v),
             _ => unreachable!(),
         }
+    }
+
+    pub fn labor_quote(&self, equipment_count: u64) -> Result<u64, EconomyError> {
+        equipment_count
+            .checked_mul(self.data.config.labor_per_equipment_day)
+            .filter(|n| *n <= MAX_MONEY)
+            .ok_or(EconomyError::Overflow)
     }
 
     pub fn advance_day(&mut self, equipment_count: u64) -> Result<DayReport, EconomyError> {
@@ -633,6 +679,8 @@ fn order_index(data: &SaveData, id: &str, required: OrderState) -> Result<usize,
 
 fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyError> {
     match command {
+        Command::Borrow { kind } => Ok(ResultData::Loan(loan::borrow(data, kind)?)),
+        Command::RepayLoan { kind } => Ok(ResultData::LoanRepayment(loan::repay(data, kind)?)),
         Command::MarketPopulation { population } => {
             require(
                 *population > 0 && *population <= 1_000_000_000,
@@ -701,13 +749,19 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             amount,
             description,
             income,
-        } => Ok(ResultData::Entry(post(
-            &mut data.state,
-            *category,
-            *amount,
-            description,
-            *income,
-        )?)),
+        } => {
+            require(
+                !category.loan_only(),
+                "loan ledger categories require a loan command",
+            )?;
+            Ok(ResultData::Entry(post(
+                &mut data.state,
+                *category,
+                *amount,
+                description,
+                *income,
+            )?))
+        }
         Command::AdvanceDay { equipment_count } => {
             let day = data
                 .state
@@ -734,6 +788,7 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
                 }
             }
             data.state.pending_sales = still_pending;
+            let loan_payments = loan::advance(data)?;
             let labor_paid = labor_cost <= data.state.funds;
             if labor_paid && labor_cost > 0 {
                 post(
@@ -761,6 +816,7 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
                 labor_paid,
                 total_funds: data.state.funds,
                 expired_orders,
+                loan_payments,
             }))
         }
         Command::Sell {

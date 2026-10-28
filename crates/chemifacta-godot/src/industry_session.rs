@@ -952,8 +952,8 @@ fn acid_name(acid: AcidSupply) -> &'static str {
 }
 fn route_label(route: SodaRoute) -> &'static str {
     match route {
-        SodaRoute::Leblanc => "旧法（ルブラン法）",
-        SodaRoute::Solvay => "改良法（ソルベー法）",
+        SodaRoute::Leblanc => "硫酸塩法",
+        SodaRoute::Solvay => "アンモニア法",
     }
 }
 fn acid_label(acid: AcidSupply) -> &'static str {
@@ -1044,6 +1044,19 @@ impl IndustrySession {
     #[func]
     fn start_demo(&mut self, seed: i64) -> VarDictionary {
         self.start(seed, true)
+    }
+
+    /// The comparison remains isolated, but uses the active region seed so a
+    /// candidate always identifies the same map cell when construction is quoted.
+    #[func]
+    fn start_comparison(&mut self, world: Gd<crate::world_session::WorldSession>) -> VarDictionary {
+        response((|| {
+            let seed = world.bind().region_snapshot()?.truth().seed();
+            let state = IndustryState::generate(i64::from_le_bytes(seed.to_le_bytes()), true)?;
+            let view = state.evaluate(&Options::default())?;
+            self.state = Some(state);
+            Ok(view)
+        })())
     }
 
     /// An uninformed player cannot use a resource merely because it exists.
@@ -1596,8 +1609,8 @@ mod tests {
             "硫黄",
             "実経路",
             "輸送費",
-            "ルブラン法",
-            "ソルベー法",
+            "硫酸塩法",
+            "アンモニア法",
         ] {
             assert!(explanation.contains(label));
         }

@@ -11,6 +11,7 @@ var current_screen := ""
 var navigation_buttons: Dictionary = {}
 var _day: Label
 var _funds: Label
+var _arrears: Label
 var _balance: Label
 var _speeds: Dictionary = {}
 var _previous_funds: Variant = null
@@ -83,6 +84,10 @@ func _ready() -> void:
 	_day = _label(line, "SandboxDay")
 	line.add_child(VSeparator.new())
 	_funds = _label(line, "SandboxFunds")
+	_arrears = _label(line, "SandboxArrears")
+	_arrears.text = "返済が滞っています"
+	_arrears.add_theme_color_override("font_color", Color("E3564C"))
+	_arrears.visible = false
 	line.add_child(VSeparator.new())
 	_balance = _label(line, "SandboxTodayBalance")
 	var speeds := HBoxContainer.new()
@@ -127,6 +132,7 @@ func refresh() -> void:
 	var balance := int(data.get("today_balance", 0))
 	_day.text = "第 %d 日" % int(data.get("day", 1))
 	_funds.text = "資金 " + money(funds)
+	_arrears.visible = int(data.get("arrears_total", 0)) > 0
 	_balance.text = "本日の収支 " + money(balance, true)
 	_balance.add_theme_color_override("font_color", Color("E3564C") if balance < 0 else (Color("6CC96B") if balance > 0 else Color("93A1B0")))
 	if _previous_funds != null and funds != int(_previous_funds):
