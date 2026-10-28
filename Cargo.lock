@@ -30,7 +30,9 @@ version = "0.1.0"
 dependencies = [
  "chemifacta-challenge",
  "chemifacta-core",
+ "chemifacta-industry",
  "chemifacta-lab",
+ "chemifacta-logistics",
  "chemifacta-process",
  "chemifacta-research",
  "chemifacta-world",

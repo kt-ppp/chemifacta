@@ -1,0 +1,303 @@
+extends Control
+## M12 industry study. Research parameters change physical flows, never bonuses.
+const View = preload("res://scripts/research_notebook.gd")
+const MapView = preload("res://scripts/location_map.gd")
+const CostChart = preload("res://scripts/location_cost_chart.gd")
+const PriceChart = preload("res://scripts/location_price_chart.gd")
+const BASELINE := 0.80
+const DEMO_SEED := 0x4348454d
+var session: RefCounted
+var result: Dictionary = {}
+var stage_key := "after"
+var selected_id := -1
+var route: OptionButton
+var acid: OptionButton
+var disposal: OptionButton
+var notebook_source: OptionButton
+var recovery: HSlider
+var recovery_value: Label
+var knowledge: CheckBox
+var price: SpinBox
+var map: Control
+var chart: Control
+var price_chart: Control
+var selected_title: Label
+var selected_total: Label
+var energy: Label
+var flow_details: Label
+var comparison: Label
+var explanation: Label
+var branches: Label
+var status: Label
+var map_title: Label
+var legend: Label
+var stage_buttons: Dictionary = {}
+var debounce: Timer
+
+func _ready() -> void:
+	session = ClassDB.instantiate("IndustrySession")
+	_build_ui()
+	# Explicit isolated demo: never writes RegionWorkspace or player surveys.
+	var started: Dictionary = session.start_demo(DEMO_SEED)
+	if not started.get("ok", false):
+		_show_error(started)
+		return
+	refresh()
+
+func _build_ui() -> void:
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for edge in ["left","top","right","bottom"]: margin.add_theme_constant_override("margin_" + edge, 12)
+	add_child(margin)
+	var shell := View.column(margin)
+	shell.add_theme_constant_override("separation", 8)
+	var header := View.row(shell)
+	header.add_child(View.label("CHEMIFACTA", "PanelTitle"))
+	header.add_child(View.label(" / 立地比較", "ScreenTitle"))
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(spacer)
+	for entry in [["地域","region"],["地図","region_map"],["立地","location_study"],["研究ノート","research_notebook"],["施設","facility"],["タイトル","title"]]:
+		var button := View.button(header,entry[0],func(): get_tree().change_scene_to_file("res://scenes/" + entry[1] + ".tscn"))
+		button.disabled = entry[1] == "location_study"
+	var notice := View.label("△ 全数値は暫定・ゲーム上の簡略化  /  調査済み比較シナリオ（実地域・在庫とは独立）  /  製品 1 t-Na₂CO₃ 当たり", "WarningLabel")
+	notice.name = "LocationApproximation"
+	shell.add_child(notice)
+	var body := View.row(shell)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",12)
+	_build_controls(body)
+	var center := View.column(body)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tabs := View.row(center)
+	for entry in [["before","研究前"],["after","研究後"]]:
+		var button := View.button(tabs, entry[1], set_stage.bind(entry[0]))
+		button.toggle_mode = true
+		button.name = "LocationStage_" + entry[0]
+		stage_buttons[entry[0]] = button
+	map_title = View.label("", "MonoLabel")
+	tabs.add_child(map_title)
+	var route_filter := OptionButton.new()
+	route_filter.name = "LocationFlowFilter"
+	route_filter.custom_minimum_size.x = 128
+	for entry in [["経路：すべて","all"],["経路：鹹水","brine"],["経路：石灰石","limestone"],["経路：硫黄","sulfur"],["経路：燃料","fuel_carbon"]]: View.add_option(route_filter,entry[0],entry[1])
+	route_filter.item_selected.connect(func(_index): map.set_flow_filter(str(View.value(route_filter))))
+	tabs.add_child(route_filter)
+	map = MapView.new()
+	map.name = "LocationMap"
+	map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map.custom_minimum_size = Vector2(380,320)
+	center.add_child(map)
+	map.candidate_selected.connect(select_candidate)
+	legend = View.label("", "NoteLabel", true)
+	center.add_child(legend)
+	_build_details(body)
+	_build_sensitivity(shell)
+	status = View.label("", "NoteLabel")
+	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	shell.add_child(status)
+	debounce = Timer.new()
+	debounce.one_shot = true
+	debounce.wait_time = 0.16
+	debounce.timeout.connect(refresh)
+	add_child(debounce)
+
+func _build_controls(parent: Node) -> void:
+	var panel := View.panel(parent, "比較条件", 224)
+	panel.get_parent().custom_minimum_size.x = 224
+	var scroll := View.scrollbox(panel)
+	var rows := View.column(scroll)
+	route = View.option(rows, "製法")
+	route.name = "LocationRoute"
+	for entry in [["両方比較（安い方）","both"],["旧来法のみ","leblanc"],["改良法のみ","solvay"]]: View.add_option(route,entry[0],entry[1])
+	rows.add_child(View.label("NH₃ 回収率 / 研究後", "SectionTitle"))
+	recovery_value = View.label("", "MonoLabel")
+	rows.add_child(recovery_value)
+	recovery = HSlider.new()
+	recovery.name = "LocationRecovery"
+	recovery.min_value = 0.5
+	recovery.max_value = 0.999
+	recovery.step = 0.001
+	recovery.value = 0.995
+	recovery.custom_minimum_size.y = 24
+	rows.add_child(recovery)
+	var presets := View.row(rows)
+	View.button(presets, "80.0%", func(): recovery.value = 0.8)
+	View.button(presets, "99.5%", func(): recovery.value = 0.995)
+	notebook_source = View.option(rows,"研究ノートの運転実績")
+	notebook_source.name = "LocationNotebookSource"
+	# Current notebook stores the M9 salt pilot, not an NH3 recovery run.
+	# Do not reinterpret salt yield or declared conditions as measured recovery.
+	NotebookWorkspace.ensure_sessions()
+	var notes: Dictionary = NotebookWorkspace.notebook.get_state()
+	View.add_option(notebook_source,"対応記録なし / 仮の値",null)
+	notebook_source.disabled = true
+	var note := View.label("NH₃回収の対応実績は未接続。\n現在は仮値（実測ではない）。", "WarningLabel", true)
+	note.tooltip_text = "研究ノートに %d 件の記録があります。塩精製の収率を NH₃回収率へ流用しません。" % notes.get("records",[]).size()
+	rows.add_child(note)
+	acid = View.option(rows,"旧来法の硫酸")
+	for entry in [["安い供給方法を選択","auto"],["硫酸を購入","purchased"],["硫黄から現地製酸","onsite"]]: View.add_option(acid,entry[0],entry[1])
+	disposal = View.option(rows,"廃棄物の扱い")
+	for entry in [["敷地内処分（容量未評価）","onsite"],["都市へ搬出","city"]]: View.add_option(disposal,entry[0],entry[1])
+	rows.add_child(View.label("知識の感度（比較専用）", "SectionTitle"))
+	knowledge = CheckBox.new()
+	knowledge.name = "LocationKnownLimestone"
+	knowledge.text = "石灰石の調査報告を使用"
+	knowledge.button_pressed = true
+	rows.add_child(knowledge)
+	rows.add_child(View.label("未調査の原料は調達不可。\n資源の真の量は表示しません。", "NoteLabel", true))
+	for control: OptionButton in [route,acid,disposal]: control.item_selected.connect(func(_index): schedule_refresh())
+	recovery.value_changed.connect(func(_value): schedule_refresh())
+	knowledge.toggled.connect(func(_pressed): schedule_refresh())
+
+func _build_details(parent: Node) -> void:
+	var panel := View.panel(parent,"選択地点の費用内訳",320)
+	panel.get_parent().custom_minimum_size.x = 320
+	var scroll := View.scrollbox(panel)
+	var rows := View.column(scroll)
+	selected_title = View.label("", "", true)
+	rows.add_child(selected_title)
+	selected_total = View.label("", "PanelTitle")
+	selected_total.name = "LocationTotal"
+	rows.add_child(selected_total)
+	chart = CostChart.new()
+	chart.name = "LocationCostChart"
+	rows.add_child(chart)
+	energy = View.label("", "NoteLabel", true)
+	rows.add_child(energy)
+	rows.add_child(HSeparator.new())
+	comparison = View.label("", "", true)
+	comparison.name = "LocationComparison"
+	rows.add_child(comparison)
+	explanation = View.label("", "NoteLabel", true)
+	explanation.name = "LocationExplanation"
+	rows.add_child(explanation)
+	rows.add_child(HSeparator.new())
+	rows.add_child(View.label("調達・出荷 / 地図の線", "SectionTitle"))
+	flow_details = View.label("", "NoteLabel", true)
+	rows.add_child(flow_details)
+
+func _build_sensitivity(parent: Node) -> void:
+	var panel := PanelContainer.new()
+	parent.add_child(panel)
+	var line := View.row(panel)
+	line.add_theme_constant_override("separation",16)
+	var controls := View.column(line)
+	controls.custom_minimum_size.x = 252
+	controls.add_child(View.label("NH₃ 単価の損益分岐", "SectionTitle"))
+	price = View.number(controls,"単価 / 通貨 kg⁻¹",0,200,0.5,6)
+	price.name = "LocationAmmoniaPrice"
+	price.custom_minimum_size.x = 92
+	price.value_changed.connect(func(_value): schedule_refresh())
+	controls.add_child(View.label("紫：前 / 青緑：後 / 黄：旧法 / 白：単価", "NoteLabel"))
+	price_chart = PriceChart.new()
+	price_chart.name = "LocationPriceChart"
+	price_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(price_chart)
+	branches = View.label("", "WarningLabel", true)
+	branches.name = "LocationBreakEven"
+	branches.custom_minimum_size.x = 286
+	branches.size_flags_horizontal = 0
+	line.add_child(branches)
+
+func options() -> Dictionary:
+	return {"recovery_before":BASELINE,"recovery_after":recovery.value,"route":View.value(route),"acid":View.value(acid),"disposal":View.value(disposal),"ammonia_price":price.value,"known_limestone":knowledge.button_pressed}
+
+func schedule_refresh() -> void:
+	recovery_value.text = "%.1f%%  ← 基準 %.1f%%" % [recovery.value*100, BASELINE*100]
+	if debounce != null: debounce.start()
+
+func refresh() -> void:
+	if debounce != null: debounce.stop()
+	var started := Time.get_ticks_msec()
+	var next: Dictionary = session.evaluate(options())
+	if not next.get("ok",false):
+		_show_error(next)
+		return
+	result = next
+	recovery_value.text = "%.1f%%  ← 基準 %.1f%%" % [recovery.value*100,BASELINE*100]
+	map.set_data(result.map)
+	var stage: Dictionary = result.get(stage_key,{})
+	if not _has_candidate(stage,selected_id): selected_id = _best_id(stage)
+	_render_stage()
+	_render_comparison()
+	_render_branches()
+	status.text = "比較シナリオ / %d 可行・%d 候補 / %.1f t/日を製品1 tへ換算 / 計算 %d ms  ·  費用は仮の通貨、実市場価格ではありません" % [stage.get("candidates",[]).size(),result.map.get("candidates",[]).size(),0.1,Time.get_ticks_msec()-started]
+
+func _best_id(stage: Dictionary) -> int:
+	return int(stage.best_id) if stage.get("best_id") != null else -1
+
+func _has_candidate(stage: Dictionary, id: int) -> bool:
+	for item: Dictionary in stage.get("candidates",[]):
+		if int(item.id) == id: return true
+	return false
+
+func set_stage(key: String) -> void:
+	stage_key = key
+	selected_id = _best_id(result.get(key,{}))
+	_render_stage()
+
+func select_candidate(id: int) -> void:
+	selected_id = id
+	_render_stage()
+
+func selected() -> Dictionary:
+	for item: Dictionary in result.get(stage_key,{}).get("candidates",[]):
+		if int(item.id) == selected_id: return item
+	return {}
+
+func _render_stage() -> void:
+	var stage: Dictionary = result.get(stage_key,{})
+	for key in stage_buttons: stage_buttons[key].set_pressed_no_signal(key == stage_key)
+	map.set_study(stage,selected_id)
+	map_title.text = "回収 %.1f%%" % (float(stage.get("recovery",0))*100)
+	var item := selected()
+	if item.is_empty():
+		selected_title.text = "調査済み原料が不足しています。"
+		selected_total.text = "評価不可"
+		energy.text = "真の資源の有無から供給を補いません。"
+		flow_details.text = "調達経路はありません。"
+		chart.set_costs({})
+		legend.text = "灰＝供給不足 / 数値・最適地は算出不可。石灰石の調査報告を使用すると比較できます。"
+		return
+	selected_title.text = "候補 #%d  /  %s%s\n東 %.2f km · 南 %.2f km" % [int(item.id),_route_name(item)," / 最安" if int(item.id)==_best_id(stage) else "",float(item.x_m)/1000,float(item.z_m)/1000]
+	selected_total.text = "%.3f 通貨/t" % float(item.total_cost_per_t)
+	chart.set_costs(item)
+	energy.text = "エネルギー %.3f GJ/t\n工程 CO₂ %.2f kg/t（輸送排出は未算入）" % [float(item.energy_gj_per_t),float(item.co2_kg_per_t)]
+	var lines := PackedStringArray()
+	for flow: Dictionary in item.get("flows",[]):
+		lines.append("%s  %.1f kg/t\n  %.2f km · %.3f 通貨/t" % [_material_name(str(flow.get("material",""))),float(flow.get("kg_per_t",0)),float(flow.get("distance_km",0)),float(flow.get("cost_per_t",0))])
+	flow_details.text = "\n".join(lines)
+	legend.text = "低費用 ◀ 青緑 — 桃 ▶ 高費用  /  %.0f–%.0f 通貨/t\n黄枠＝最安 / 白枠＝選択 / ×＝経路・供給不足 · 数値をクリック" % [map.minimum_cost,map.maximum_cost]
+
+func _route_name(item: Dictionary) -> String:
+	if item.get("route") == "solvay": return "改良法"
+	return "旧来法・" + ("現地製酸" if item.get("acid") == "onsite" else "購入酸")
+
+func _render_comparison() -> void:
+	var before: Dictionary = result.get("before",{}).get("best",{}) if result.get("before",{}).get("best") != null else {}
+	var after: Dictionary = result.get("after",{}).get("best",{}) if result.get("after",{}).get("best") != null else {}
+	if before.is_empty() or after.is_empty():
+		comparison.text = "研究前後の最適地：評価不可"
+	else:
+		comparison.text = "研究前 #%d → 研究後 #%d\n%s → %s\n%.3f → %.3f 通貨/t（差 %+.3f）" % [before.id,after.id,_route_name(before),_route_name(after),before.total_cost_per_t,after.total_cost_per_t,float(after.total_cost_per_t)-float(before.total_cost_per_t)]
+	explanation.text = str(result.get("explanation","調査済み供給点が不足しています。"))
+
+func _render_branches() -> void:
+	var items: Array = result.get("break_even",[])
+	price_chart.set_sensitivity(items,price.value)
+	var lines := PackedStringArray()
+	for item: Dictionary in items:
+		var threshold: Variant = item.get("ammonia_price_per_kg")
+		lines.append("回収 %.1f%%：%s 通貨/kg" % [float(item.recovery)*100,"%.3f" % float(threshold) if threshold != null else "分岐なし"])
+	if lines.is_empty(): lines.append("比較できる製法がありません。")
+	lines.append("分岐より安い → 改良法が有利\n△ 量・経路固定。市場・設備費は未評価。")
+	branches.text = "\n".join(lines)
+
+func _show_error(value: Dictionary) -> void:
+	status.text = str(value.get("error",{}).get("message","立地評価に失敗しました。"))
+	status.theme_type_variation = "DangerLabel"
+
+func _material_name(key: String) -> String:
+	return str({"salt":"食塩","brine":"鹹水","limestone":"石灰石","fuel_carbon":"燃料炭素","reducing_carbon":"還元炭素","sulfur":"硫黄","ammonia":"NH₃補給","water":"水","product":"製品","sulfuric_acid":"硫酸","solid_waste":"固体残渣","liquid_waste":"廃液","recovered_acid":"回収塩酸","carbon_dioxide":"CO₂"}.get(key,key))

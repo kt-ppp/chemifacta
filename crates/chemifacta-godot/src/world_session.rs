@@ -808,16 +808,20 @@ mod tests {
         let view = state.view().unwrap();
         assert_eq!(view["seed"], -42);
         assert_eq!(view["day"], 0);
-        assert_eq!(view["terrain"]["side"], 161);
-        assert_eq!(view["terrain"]["spacing_m"], 250);
-        assert_eq!(view["terrain"]["extent_m"], 40_000);
+        // Cartography follows the current region configuration. Terrain
+        // resolution is independently developed and is not an adapter contract.
+        let terrain = state.region.truth().terrain();
+        assert_eq!(view["terrain"]["side"], terrain.side());
+        assert_eq!(view["terrain"]["spacing_m"], terrain.spacing_m());
+        assert_eq!(view["terrain"]["extent_m"], terrain.extent_m());
+        let grid_len = terrain.side() as usize * terrain.side() as usize;
         assert_eq!(
             view["terrain"]["elevations_m"].as_array().unwrap().len(),
-            161 * 161
+            grid_len
         );
         assert_eq!(
             view["terrain"]["geology"].as_array().unwrap().len(),
-            161 * 161
+            grid_len
         );
         assert!(
             view["terrain"]["geology_source"]

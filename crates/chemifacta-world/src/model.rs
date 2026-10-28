@@ -297,9 +297,11 @@ pub struct River {
     pub id: u32,
     pub path: Vec<Cell>,
     pub destination: LakeId,
-    /// Last tributary cell before the basin minimum; identifies a disjoint
-    /// drainage-tree branch. `last_daily_flow` is its mouth discharge.
+    /// Last cell before the basin minimum. Several channel paths can share
+    /// this outlet; only the path owning the catchment budget reports discharge.
     pub catchment_outlet: Cell,
+    /// Disjoint runoff budget. Zero means an additional merging channel whose
+    /// area/flow is already counted by another river with the same outlet.
     pub catchment_area_m2: u64,
     pub runoff_per_mille: u32,
     /// Fictional weathering flux, mg neutral salts per litre of runoff.

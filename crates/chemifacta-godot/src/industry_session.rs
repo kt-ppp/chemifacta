@@ -1,0 +1,1628 @@
+//! M12 UI boundary: explicit public cartography, measured supply points and
+//! calculated engineering alternatives. Never serialize Region/RegionTruth.
+//! The omniscient fixture is isolated behind the explicitly named start_demo.
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+use chemifacta_industry::{
+    AcidSupply, CandidateEvaluation, Costs, Evaluator, Material, Origin, ProcessPlan, Terminal,
+    scenario::fully_surveyed_knowledge,
+};
+use chemifacta_logistics::{
+    CargoDefinition, CargoState, Catalog, FlowDirection, LinkId, LinkPlan, LogisticsError, Network,
+    Node, NodeId, RouteQuote, TransportMode,
+};
+use chemifacta_process::{
+    ProcessModel,
+    soda::{SodaRoute, SodaSettings},
+};
+use chemifacta_world::{
+    Cell, Geology, PlayerKnowledge, Position, Property, Region, Substance, SurveyTarget, Terrain,
+};
+use godot::prelude::*;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+const STRIDE: u32 = 40;
+const PRODUCT_T_PER_DAY: f64 = 0.1;
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+struct Options {
+    recovery_before: f64,
+    recovery_after: f64,
+    route: String,
+    acid: String,
+    disposal: String,
+    ammonia_price: f64,
+    known_limestone: bool,
+    known_coal: bool,
+    known_sulfur: bool,
+    known_brine: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            recovery_before: 0.8,
+            recovery_after: 0.995,
+            route: "both".into(),
+            acid: "auto".into(),
+            disposal: "onsite".into(),
+            ammonia_price: 6.0,
+            known_limestone: true,
+            known_coal: true,
+            known_sulfur: true,
+            known_brine: true,
+        }
+    }
+}
+
+impl Options {
+    fn validate(&self) -> Result<(), String> {
+        ensure(
+            [self.recovery_before, self.recovery_after]
+                .into_iter()
+                .all(|r| r.is_finite() && (0.0..=1.0).contains(&r)),
+            "NH3回収率は0〜1の有限数で指定してください。",
+        )?;
+        ensure(
+            ["both", "leblanc", "solvay"].contains(&self.route.as_str()),
+            "製法の指定が不正です。",
+        )?;
+        ensure(
+            ["auto", "purchased", "onsite"].contains(&self.acid.as_str()),
+            "硫酸供給の指定が不正です。",
+        )?;
+        ensure(
+            ["onsite", "city"].contains(&self.disposal.as_str()),
+            "処分先の指定が不正です。",
+        )?;
+        ensure(
+            self.ammonia_price.is_finite() && (0.0..=1e9).contains(&self.ammonia_price),
+            "NH3単価は0〜10億の有限数で指定してください。",
+        )
+    }
+
+    fn allows(&self, material: Material) -> bool {
+        match material {
+            Material::Limestone => self.known_limestone,
+            Material::FuelCarbon | Material::ReducingCarbon => self.known_coal,
+            Material::Sulfur => self.known_sulfur,
+            Material::Salt | Material::Brine => self.known_brine,
+            _ => true,
+        }
+    }
+}
+
+struct IndustryState {
+    region: Region,
+    // A separate, immutable fixture. Never applied to region.knowledge().
+    demo_knowledge: Option<PlayerKnowledge>,
+    model: ProcessModel,
+}
+
+impl IndustryState {
+    fn generate(seed: i64, demo: bool) -> Result<Self, String> {
+        let region = Region::generate(u64::from_le_bytes(seed.to_le_bytes())).map_err(reason)?;
+        let demo_knowledge = demo
+            .then(|| fully_surveyed_knowledge(&region))
+            .transpose()
+            .map_err(reason)?;
+        Ok(Self {
+            region,
+            demo_knowledge,
+            model: ProcessModel::soda().map_err(reason)?,
+        })
+    }
+
+    fn knowledge(&self, options: &Options) -> Result<PlayerKnowledge, String> {
+        let source = self
+            .demo_knowledge
+            .as_ref()
+            .unwrap_or_else(|| self.region.knowledge());
+        let mut knowledge = PlayerKnowledge::default();
+        for report in source.reports() {
+            let mut report = report.clone();
+            // Remove only observations whose source kind the caller disabled.
+            // No filter can manufacture knowledge or mutate the source record.
+            report
+                .measurements
+                .retain(|m| match (report.target, m.property) {
+                    (SurveyTarget::Deposit(_), Property::MassFractionPpm(Substance::CaCO3)) => {
+                        options.known_limestone
+                    }
+                    (SurveyTarget::Deposit(_), Property::MassFractionPpm(Substance::C)) => {
+                        options.known_coal
+                    }
+                    (SurveyTarget::Deposit(_), Property::MassFractionPpm(Substance::S)) => {
+                        options.known_sulfur
+                    }
+                    (SurveyTarget::Lake(_), _) => options.known_brine,
+                    _ => true,
+                });
+            if !report.measurements.is_empty() {
+                knowledge.apply(report).map_err(reason)?;
+            }
+        }
+        Ok(knowledge)
+    }
+
+    fn evaluate(&self, options: &Options) -> Result<Value, String> {
+        options.validate()?;
+        let knowledge = self.knowledge(options)?;
+        let scenario = PublicScenario::build(&self.region, &knowledge, options)?;
+        let mut costs = Costs::bundled().map_err(reason)?;
+        costs.ammonia_per_kg = options.ammonia_price;
+        let evaluator = Evaluator {
+            network: &scenario.network,
+            catalog: &scenario.catalog,
+            knowledge: &knowledge,
+            terminals: &scenario.terminals,
+            costs: &costs,
+            product_t_per_day: PRODUCT_T_PER_DAY,
+        };
+        let before = Stage::evaluate(
+            &self.model,
+            &evaluator,
+            &scenario.candidates,
+            options,
+            options.recovery_before,
+        )?;
+        let after = Stage::evaluate(
+            &self.model,
+            &evaluator,
+            &scenario.candidates,
+            options,
+            options.recovery_after,
+        )?;
+        let (explanation, changes) = explain(&before, &after, options);
+        let break_even: Vec<_> = [&before, &after]
+            .into_iter()
+            .filter_map(|s| s.break_even(&costs))
+            .collect();
+        Ok(json!({
+            "ok": true, "schema_version": 1,
+            "scope": if self.demo_knowledge.is_some() {"demo_full_survey"} else {"player_knowledge"},
+            "demo": self.demo_knowledge.is_some(), "options": options,
+            "map": scenario.map_view(&self.region)?,
+            "before": before.view(&scenario.network)?, "after": after.view(&scenario.network)?,
+            "break_even": break_even, "explanation": explanation, "changes": changes,
+            "product_t_per_day": PRODUCT_T_PER_DAY,
+            "limitations": [
+                "候補の列挙比較です。全域の大域最適解ではありません。",
+                "価格と道路は暫定の比較シナリオです。建設費・需給・有限在庫の更新は未接続です。",
+                "原料の精製は上流境界外です。分析値は供給可否に使い、実品位からの採掘・精製費は未評価です。",
+                "敷地内処分は全候補で同単価の境界サービスです。容量・排水の環境影響は未評価です。",
+                "CO2は工程の排出量です。輸送排出係数は未設定のため輸送CO2を含みません。",
+                "現地製酸は完全転化の総括近似です。排熱上限を燃料・費用から控除していません。"
+            ]
+        }))
+    }
+}
+
+/// Public road/candidate topology depends on terrain and mapped surface features
+/// only. Extra resource spurs are built exclusively from retained survey areas.
+/// Deliberately does not call omniscient_demo_scenario or read deposits().
+struct PublicScenario {
+    network: Network,
+    catalog: Catalog,
+    terminals: Vec<Terminal>,
+    candidates: Vec<NodeId>,
+}
+
+impl PublicScenario {
+    fn build(
+        region: &Region,
+        knowledge: &PlayerKnowledge,
+        options: &Options,
+    ) -> Result<Self, String> {
+        let world = region.truth();
+        let terrain = world.terrain();
+        let level = lake_level(region)?;
+        let dry = |cell| terrain.elevation_mm(cell).is_some_and(|h| h >= level);
+        let node_id = |cell: Cell| NodeId(cell.z * terrain.side() + cell.x);
+        let mut catalog = Catalog::bundled().map_err(reason)?;
+        for (id, state, corrosive) in [
+            (
+                "recovered_hydrochloric_acid",
+                CargoState::CorrosiveLiquid,
+                true,
+            ),
+            ("soda_residue", CargoState::BulkSolid, false),
+            ("soda_effluent", CargoState::CorrosiveLiquid, true),
+        ] {
+            catalog.cargo.push(CargoDefinition {
+                id: id.into(),
+                state,
+                corrosive,
+                temperature_mk: 298150,
+                pressure_pa: 101325,
+            });
+        }
+        let mut cells = BTreeMap::new();
+        for z in (0..terrain.side()).step_by(STRIDE as usize) {
+            for x in (0..terrain.side()).step_by(STRIDE as usize) {
+                let cell = Cell { x, z };
+                if dry(cell) {
+                    cells.insert(node_id(cell), cell);
+                }
+            }
+        }
+        let grid = cells.clone();
+        ensure(!grid.is_empty(), "公開地図に候補点がありません。")?;
+        let mut candidates: BTreeSet<_> = grid.keys().copied().collect();
+        let mut terminals = Vec::new();
+        let mut shores = BTreeMap::new();
+        // A mapped shoreline is public whether its NaCl composition is known.
+        for lake in world.lakes() {
+            let center = terrain.position(lake.minimum).ok_or("湖座標が不正です。")?;
+            let shore = terrain
+                .cells()
+                .filter(|&c| dry(c))
+                .min_by_key(|&c| (distance2(terrain.position(c).unwrap(), center), c))
+                .ok_or("湖岸がありません。")?;
+            cells.insert(node_id(shore), shore);
+            candidates.insert(node_id(shore));
+            shores.insert(lake.id, shore);
+        }
+        for city in world.cities() {
+            let cell = terrain
+                .cell_at(city.position)
+                .ok_or("都市座標が不正です。")?;
+            if !dry(cell) {
+                continue;
+            }
+            cells.insert(node_id(cell), cell);
+            candidates.insert(node_id(cell));
+            for material in [
+                Material::Product,
+                Material::Ammonia,
+                Material::SulfuricAcid,
+                Material::CarbonDioxide,
+                Material::RecoveredAcid,
+            ] {
+                terminals.push(Terminal {
+                    material,
+                    node: node_id(cell),
+                    origin: Origin::Public,
+                });
+            }
+            if options.disposal == "city" {
+                for material in [Material::SolidWaste, Material::LiquidWaste] {
+                    terminals.push(Terminal {
+                        material,
+                        node: node_id(cell),
+                        origin: Origin::Public,
+                    });
+                }
+            }
+        }
+        let river_cells: BTreeSet<_> = world
+            .rivers()
+            .iter()
+            .flat_map(|r| r.path.iter().copied())
+            .filter(|&c| dry(c))
+            .collect();
+        let intakes: BTreeSet<_> = grid
+            .values()
+            .filter_map(|&cell| {
+                river_cells
+                    .iter()
+                    .min_by_key(|&&c| {
+                        (
+                            distance2(
+                                terrain.position(c).unwrap(),
+                                terrain.position(cell).unwrap(),
+                            ),
+                            c,
+                        )
+                    })
+                    .copied()
+            })
+            .collect();
+        for cell in intakes {
+            cells.insert(node_id(cell), cell);
+            terminals.push(Terminal {
+                material: Material::Water,
+                node: node_id(cell),
+                origin: Origin::Public,
+            });
+        }
+        let public_cells = cells.clone();
+        let mut pipes = BTreeSet::new();
+        let mut latest = BTreeMap::new();
+        for report in knowledge.reports() {
+            latest.insert(report.target, report);
+        }
+        for (&target, report) in &latest {
+            let cell = terrain
+                .cell_at(report.area.center)
+                .ok_or("調査座標が地域外です。")?;
+            match target {
+                SurveyTarget::Deposit(id) if dry(cell) => {
+                    for (substance, materials) in [
+                        (Substance::CaCO3, &[Material::Limestone][..]),
+                        (
+                            Substance::C,
+                            &[Material::FuelCarbon, Material::ReducingCarbon][..],
+                        ),
+                        (Substance::S, &[Material::Sulfur][..]),
+                    ] {
+                        if knowledge
+                            .estimate(target, Property::MassFractionPpm(substance))
+                            .is_some_and(|e| e.value > 0)
+                        {
+                            for &material in materials {
+                                if options.allows(material) {
+                                    cells.insert(node_id(cell), cell);
+                                    terminals.push(Terminal {
+                                        material,
+                                        node: node_id(cell),
+                                        origin: Origin::Deposit(id),
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
+                SurveyTarget::Lake(id) if options.known_brine => {
+                    let known = knowledge
+                        .estimate(target, Property::MassFractionPpm(Substance::NaCl))
+                        .is_some_and(|e| e.value > 0)
+                        && knowledge
+                            .estimate(target, Property::BulkSaltMgPerWaterLiter)
+                            .is_some_and(|e| e.value > 0);
+                    if !known {
+                        continue;
+                    }
+                    if let Some(&shore) = shores.get(&id) {
+                        cells.insert(node_id(cell), cell);
+                        terminals.push(Terminal {
+                            material: Material::Brine,
+                            node: node_id(cell),
+                            origin: Origin::Lake(id),
+                        });
+                        terminals.push(Terminal {
+                            material: Material::Salt,
+                            node: node_id(shore),
+                            origin: Origin::Lake(id),
+                        });
+                        if cell != shore && !dry(cell) {
+                            pipes.insert((cell, shore));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        if options.disposal == "onsite" {
+            for &node in &candidates {
+                for material in [Material::SolidWaste, Material::LiquidWaste] {
+                    terminals.push(Terminal {
+                        material,
+                        node,
+                        origin: Origin::Public,
+                    });
+                }
+            }
+        }
+        let mut network = Network::default();
+        for (&id, &cell) in &cells {
+            network
+                .add_node(Node {
+                    id,
+                    position: terrain.position(cell).ok_or("経路座標が不正です。")?,
+                })
+                .map_err(reason)?;
+        }
+        let mut public_pairs = BTreeSet::new();
+        for &cell in grid.values() {
+            for other in [
+                Cell {
+                    x: cell.x + STRIDE,
+                    z: cell.z,
+                },
+                Cell {
+                    x: cell.x,
+                    z: cell.z + STRIDE,
+                },
+            ] {
+                if other.x < terrain.side()
+                    && other.z < terrain.side()
+                    && grid.contains_key(&node_id(other))
+                {
+                    public_pairs.insert((cell, other));
+                }
+            }
+        }
+        for (&id, &cell) in &public_cells {
+            if !grid.contains_key(&id) {
+                connect_to_grid(terrain, cell, &grid, &mut public_pairs);
+            }
+        }
+        let mut next = 0;
+        // Keep the public link IDs stable when observations change.
+        add_roads(
+            region,
+            &catalog,
+            &mut network,
+            &public_pairs,
+            level,
+            &mut next,
+        )?;
+        let mut resource_pairs = BTreeSet::new();
+        for (&id, &cell) in &cells {
+            if !public_cells.contains_key(&id) && dry(cell) {
+                connect_to_grid(terrain, cell, &grid, &mut resource_pairs);
+            }
+        }
+        add_roads(
+            region,
+            &catalog,
+            &mut network,
+            &resource_pairs,
+            level,
+            &mut next,
+        )?;
+        for (a, b) in pipes {
+            let path =
+                land_path(terrain.side(), a, b, |_| true).ok_or("取水管路を構築できません。")?;
+            network
+                .add_link(
+                    world,
+                    &catalog,
+                    LinkPlan {
+                        id: LinkId(next),
+                        a: node_id(a),
+                        b: node_id(b),
+                        mode: TransportMode::Pipeline,
+                        path,
+                    },
+                )
+                .map_err(reason)?;
+            next += 1;
+        }
+        Ok(Self {
+            network,
+            catalog,
+            terminals,
+            candidates: candidates.into_iter().collect(),
+        })
+    }
+
+    fn map_view(&self, region: &Region) -> Result<Value, String> {
+        let world = region.truth();
+        let terrain = world.terrain();
+        let point = |cell| -> Result<Value, String> {
+            let p = terrain.position(cell).ok_or("地図座標が不正です。")?;
+            Ok(
+                json!({"x_m":p.x_m,"z_m":p.z_m,"elevation_m":f64::from(terrain.elevation_mm(cell).ok_or("標高が不正です。")?)/1000.0}),
+            )
+        };
+        let rivers = world.rivers().iter().map(|r| Ok(json!({"id":r.id,"path":r.path.iter().map(|&c| point(c)).collect::<Result<Vec<_>,String>>()?}))).collect::<Result<Vec<_>, String>>()?;
+        let lakes = world.lakes().iter().map(|l| {
+            let p = terrain.position(l.minimum).ok_or("湖座標が不正です。")?;
+            let g = terrain.lake_geometry(l.stock.water).map_err(reason)?;
+            Ok(json!({"id":l.id.0,"x_m":p.x_m,"z_m":p.z_m,"surface_elevation_m":f64::from(g.surface_elevation_mm)/1000.0,"surface_area_m2":g.surface_area_m2}))
+        }).collect::<Result<Vec<_>,String>>()?;
+        let nodes: Vec<_> = self
+            .network
+            .nodes()
+            .values()
+            .map(|n| json!({"id":n.id.0,"x_m":n.position.x_m,"z_m":n.position.z_m}))
+            .collect();
+        let candidates: Vec<_> = self
+            .candidates
+            .iter()
+            .map(|id| {
+                let p = self.network.nodes()[id].position;
+                json!({"id":id.0,"x_m":p.x_m,"z_m":p.z_m})
+            })
+            .collect();
+        let roads: Vec<_> = self.network.links().values().map(|l| json!({"id":l.id.0,"from":l.a.0,"to":l.b.0,"mode":mode_name(l.mode),"length_km":l.length_mm as f64/1e6,"points":l.trace.iter().map(|p| json!({"x_m":p.position.x_m,"z_m":p.position.z_m,"elevation_m":f64::from(p.elevation_mm)/1000.0})).collect::<Vec<_>>()})).collect();
+        let supplies: Vec<_> = self.terminals.iter().filter(|t| !matches!(t.material, Material::SolidWaste|Material::LiquidWaste)).map(|t| {
+            let p = self.network.nodes()[&t.node].position;
+            json!({"id":t.node.0,"material":material_name(t.material),"x_m":p.x_m,"z_m":p.z_m,"source_kind":match t.origin { Origin::Public=>"public",Origin::Deposit(_)=>"surveyed_deposit",Origin::Lake(_)=>"surveyed_lake" }})
+        }).collect();
+        Ok(json!({
+            "side":terrain.side(),"spacing_m":terrain.spacing_m(),"extent_m":terrain.extent_m(),
+            "elevations_m":terrain.elevations_mm().iter().map(|&h|f64::from(h)/1000.0).collect::<Vec<_>>(),
+            "geology":terrain.geology_grid().iter().map(|&g|geology_name(g)).collect::<Vec<_>>(),
+            "lakes":lakes,"lake_level_m":f64::from(lake_level(region)?)/1000.0,"rivers":rivers,
+            "cities":world.cities().iter().map(|c|json!({"id":c.id,"x_m":c.position.x_m,"z_m":c.position.z_m,"population":c.population})).collect::<Vec<_>>(),
+            "nodes":nodes,"roads":roads,"candidates":candidates,"supplies":supplies,
+            "topology_source":"公開地形・湖岸・都市・河川に基づく比較用仮設道路。資源支線は保持している調査報告の地点のみ。"
+        }))
+    }
+}
+
+fn connect_to_grid(
+    terrain: &Terrain,
+    cell: Cell,
+    grid: &BTreeMap<NodeId, Cell>,
+    pairs: &mut BTreeSet<(Cell, Cell)>,
+) {
+    let mut nearest: Vec<_> = grid.values().copied().collect();
+    nearest.sort_by_key(|&c| {
+        (
+            distance2(
+                terrain.position(c).unwrap(),
+                terrain.position(cell).unwrap(),
+            ),
+            c,
+        )
+    });
+    for other in nearest.into_iter().take(2) {
+        if cell != other {
+            pairs.insert((cell.min(other), cell.max(other)));
+        }
+    }
+}
+
+fn add_roads(
+    region: &Region,
+    catalog: &Catalog,
+    network: &mut Network,
+    pairs: &BTreeSet<(Cell, Cell)>,
+    level: u32,
+    next: &mut u32,
+) -> Result<(), String> {
+    let world = region.truth();
+    let terrain = world.terrain();
+    for &(a, b) in pairs {
+        if let Some(path) = land_path(terrain.side(), a, b, |c| {
+            terrain.elevation_mm(c).is_some_and(|h| h >= level)
+        }) {
+            let id = |c: Cell| NodeId(c.z * terrain.side() + c.x);
+            match network.add_link(
+                world,
+                catalog,
+                LinkPlan {
+                    id: LinkId(*next),
+                    a: id(a),
+                    b: id(b),
+                    mode: TransportMode::Road,
+                    path,
+                },
+            ) {
+                Ok(()) => *next += 1,
+                // A terrain grade outside the provisional road model leaves no
+                // fabricated straight-line fallback. Evaluator may reject it.
+                Err(LogisticsError::Invalid(_)) => {}
+                Err(e) => return Err(reason(e)),
+            }
+        }
+    }
+    Ok(())
+}
+
+fn land_path(side: u32, from: Cell, to: Cell, allowed: impl Fn(Cell) -> bool) -> Option<Vec<Cell>> {
+    if !allowed(from) || !allowed(to) {
+        return None;
+    }
+    let index = |c: Cell| (c.z * side + c.x) as usize;
+    let mut previous = vec![None; (side * side) as usize];
+    previous[index(from)] = Some(from);
+    let mut queue = VecDeque::from([from]);
+    while let Some(c) = queue.pop_front() {
+        if c == to {
+            break;
+        }
+        for (dx, dz) in [(-1, 0), (0, -1), (0, 1), (1, 0)] {
+            let (x, z) = (i64::from(c.x) + dx, i64::from(c.z) + dz);
+            if x < 0 || z < 0 || x >= i64::from(side) || z >= i64::from(side) {
+                continue;
+            }
+            let n = Cell {
+                x: x as u32,
+                z: z as u32,
+            };
+            if previous[index(n)].is_none() && allowed(n) {
+                previous[index(n)] = Some(c);
+                queue.push_back(n);
+            }
+        }
+    }
+    previous[index(to)]?;
+    let mut path = vec![to];
+    while *path.last()? != from {
+        path.push(previous[index(*path.last()?)]?);
+    }
+    path.reverse();
+    Some(path)
+}
+
+struct Stage {
+    recovery: f64,
+    alternatives: Vec<CandidateEvaluation>,
+    rejected: Vec<Value>,
+}
+
+impl Stage {
+    fn evaluate(
+        model: &ProcessModel,
+        evaluator: &Evaluator<'_>,
+        candidates: &[NodeId],
+        options: &Options,
+        recovery: f64,
+    ) -> Result<Self, String> {
+        let settings = SodaSettings {
+            ammonia_recovery: recovery,
+            ..SodaSettings::default()
+        };
+        let mut plans = Vec::new();
+        if options.route != "solvay" {
+            let purchased =
+                ProcessPlan::solve(model, SodaRoute::Leblanc, settings.clone()).map_err(reason)?;
+            if options.acid != "onsite" {
+                plans.push(purchased.clone());
+            }
+            if options.acid != "purchased" {
+                plans.push(purchased.with_onsite_acid(model).map_err(reason)?);
+            }
+        }
+        if options.route != "leblanc" {
+            plans.push(ProcessPlan::solve(model, SodaRoute::Solvay, settings).map_err(reason)?);
+        }
+        let mut result = Self {
+            recovery,
+            alternatives: Vec::new(),
+            rejected: Vec::new(),
+        };
+        for plan in plans {
+            let set = evaluator.evaluate(&plan, candidates).map_err(reason)?;
+            let missing: Vec<_> = plan
+                .demands
+                .iter()
+                .filter(|d| !evaluator.terminals.iter().any(|t| t.material == d.material))
+                .map(|d| material_name(d.material))
+                .collect();
+            result.rejected.extend(set.rejected.iter().map(|r|json!({"id":r.site.0,"route":route_name(plan.route),"acid":acid_name(plan.acid_supply),"reason":r.reason,"missing_sources":missing})));
+            result.alternatives.extend(set.candidates);
+        }
+        result.alternatives.sort_by(|a, b| {
+            a.total_cost_per_t
+                .total_cmp(&b.total_cost_per_t)
+                .then(a.site.cmp(&b.site))
+        });
+        Ok(result)
+    }
+
+    fn best(&self) -> Option<&CandidateEvaluation> {
+        self.alternatives.first()
+    }
+
+    fn view(&self, network: &Network) -> Result<Value, String> {
+        let mut seen = BTreeSet::new();
+        let candidates = self
+            .alternatives
+            .iter()
+            .filter(|e| seen.insert(e.site))
+            .map(|e| candidate_view(e, network))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(json!({"recovery":self.recovery,"candidates":candidates,
+            "best_id":self.best().map(|b|b.site.0),"best":self.best().map(|b|candidate_view(b,network)).transpose()?,
+            // Alternatives retain every route/acid result, but omit the heavy
+            // flow traces already available on the displayed site winners.
+            "alternatives":self.alternatives.iter().map(candidate_summary).collect::<Vec<_>>(),"rejected":self.rejected}))
+    }
+
+    fn break_even(&self, costs: &Costs) -> Option<Value> {
+        let old = self
+            .alternatives
+            .iter()
+            .find(|e| e.route == SodaRoute::Leblanc)?;
+        let new = self
+            .alternatives
+            .iter()
+            .find(|e| e.route == SodaRoute::Solvay)?;
+        let nh3 = new
+            .transport
+            .iter()
+            .find(|t| t.demand.material == Material::Ammonia)
+            .map_or(0.0, |t| t.demand.mass_kg_per_t);
+        let intercept = new.total_cost_per_t - nh3 * costs.ammonia_per_kg;
+        Some(
+            json!({"recovery":self.recovery,"ammonia_kg_per_t":nh3,"ammonia_price_per_kg":(nh3>1e-8).then(||(old.total_cost_per_t-intercept)/nh3),"solvay_cost_without_ammonia":intercept,"leblanc_cost_per_t":old.total_cost_per_t}),
+        )
+    }
+}
+
+fn cost_groups(costs: &BTreeMap<String, f64>) -> BTreeMap<&'static str, f64> {
+    let mut groups = BTreeMap::from([
+        ("raw", 0.0),
+        ("fuel", 0.0),
+        ("makeup", 0.0),
+        ("waste", 0.0),
+        ("other", 0.0),
+        ("transport", 0.0),
+    ]);
+    for (key, &value) in costs {
+        let group = match key.split_once(':').map(|(g, _)| g) {
+            Some("raw") => "raw",
+            Some("fuel") => "fuel",
+            Some("makeup") => "makeup",
+            Some("waste") => "waste",
+            Some("transport") => "transport",
+            _ => "other",
+        };
+        *groups.get_mut(group).unwrap() += value;
+    }
+    groups
+}
+
+fn candidate_summary(e: &CandidateEvaluation) -> Value {
+    json!({"id":e.site.0,"x_m":e.position.x_m,"z_m":e.position.z_m,"route":route_name(e.route),"acid":acid_name(e.acid_supply),
+        "total_cost_per_t":e.total_cost_per_t,"cost_groups":cost_groups(&e.costs),"cost_ledger":e.costs,
+        "energy_gj_per_t":e.total_energy_gj_per_t,"co2_kg_per_t":e.process_byproducts_kg_per_t.get("CO2-total").copied().unwrap_or(0.0),
+        "energy":{"fuel_gj_per_t":e.fuel_energy_gj_per_t,"external_heat_gj_per_t":e.external_heating_gj_per_t,"transport_gj_per_t":e.transport_energy_gj_per_t,
+            "acid_rejected_heat_upper_bound_gj_per_t":e.acid_rejected_heat_upper_bound_gj_per_t,
+            "transport_by_source_gj_per_t":e.logistics.energy_by_source_joules_per_day.iter().map(|(k,&v)|(k.clone(),v as f64/1e9/e.product_t_per_day)).collect::<BTreeMap<_,_>>()},
+        "byproducts":e.process_byproducts_kg_per_t,"product_t_per_day":e.product_t_per_day})
+}
+
+fn candidate_view(e: &CandidateEvaluation, network: &Network) -> Result<Value, String> {
+    let mut row = candidate_summary(e);
+    let flows=e.transport.iter().map(|t| {
+        let quote=e.logistics.routes.get(&t.flow.id).ok_or("輸送見積りがありません。")?;
+        let points=route_points(network,quote)?;
+        Ok(json!({"material":material_name(t.demand.material),"cargo":t.flow.cargo,"kg_per_t":t.demand.mass_kg_per_t,"grams_per_day":t.flow.grams_per_day.0,
+            "direction":match t.flow.direction{FlowDirection::Procurement=>"incoming",FlowDirection::Shipment=>"outgoing"},
+            "from":quote.request.from.0,"to":quote.request.to.0,"distance_km":t.distance_km,"cost_per_t":t.cost_per_t,"energy_gj_per_t":t.energy_gj_per_t,
+            "duration_seconds":quote.duration_seconds,"handling_residue_grams_per_day":quote.handling_residue_grams,
+            "boundary_ports":t.demand.boundary_ports,"link_ids":quote.legs.iter().map(|l|l.link.0).collect::<Vec<_>>(),"points":points}))
+    }).collect::<Result<Vec<_>,String>>()?;
+    row["flows"] = json!(flows);
+    Ok(row)
+}
+
+/// Polyline follows each *quoted* route leg, including reversed traces and the
+/// full terrain profile. Never draw a straight chord to a resource instead.
+fn route_points(network: &Network, quote: &RouteQuote) -> Result<Vec<Value>, String> {
+    let mut points = Vec::new();
+    for leg in &quote.legs {
+        let link = network
+            .links()
+            .get(&leg.link)
+            .ok_or("輸送リンクがありません。")?;
+        ensure(
+            link.other(leg.from) == Some(leg.to),
+            "輸送リンクの向きが不正です。",
+        )?;
+        let trace: Box<dyn Iterator<Item = _>> = if link.a == leg.from {
+            Box::new(link.trace.iter())
+        } else {
+            Box::new(link.trace.iter().rev())
+        };
+        for p in trace {
+            let value = json!({"x_m":p.position.x_m,"z_m":p.position.z_m,"elevation_m":f64::from(p.elevation_mm)/1000.0});
+            if points.last() != Some(&value) {
+                points.push(value);
+            }
+        }
+    }
+    if points.is_empty() {
+        let p = network
+            .nodes()
+            .get(&quote.request.from)
+            .ok_or("輸送始点がありません。")?
+            .position;
+        points.push(json!({"x_m":p.x_m,"z_m":p.z_m}));
+    }
+    Ok(points)
+}
+
+fn explain(before: &Stage, after: &Stage, options: &Options) -> (String, Value) {
+    let Some((a, b)) = before.best().zip(after.best()) else {
+        return ("既知の供給点と適合する輸送経路が不足し、両段階の最安解を比較できません。未調査の供給源は利用しません。".into(),Value::Null);
+    };
+    let keys: BTreeSet<_> = a.costs.keys().chain(b.costs.keys()).collect();
+    let changes: BTreeMap<_, _> = keys
+        .into_iter()
+        .map(|k| {
+            (
+                k.clone(),
+                b.costs.get(k).copied().unwrap_or(0.0) - a.costs.get(k).copied().unwrap_or(0.0),
+            )
+        })
+        .collect();
+    let materials: BTreeSet<_> = a
+        .transport
+        .iter()
+        .chain(&b.transport)
+        .map(|t| t.demand.material)
+        .collect();
+    let flows:Vec<_>=materials.into_iter().map(|m| {
+        let left=a.transport.iter().find(|t|t.demand.material==m);
+        let right=b.transport.iter().find(|t|t.demand.material==m);
+        json!({"material":material_name(m),"before_kg_per_t":left.map_or(0.0,|t|t.demand.mass_kg_per_t),"after_kg_per_t":right.map_or(0.0,|t|t.demand.mass_kg_per_t),
+            "before_distance_km":left.map(|t|t.distance_km),"after_distance_km":right.map(|t|t.distance_km),"cost_change_per_t":right.map_or(0.0,|t|t.cost_per_t)-left.map_or(0.0,|t|t.cost_per_t)})
+    }).collect();
+    let mut text = format!(
+        "NH3回収率 {:.3} → {:.3}。最安案は {}・{}（候補{}）→ {}・{}（候補{}）、費用 {:.3} → {:.3}/t、燃料 {:.3} → {:.3} GJ/t。NH3補給購入費 {:.3} → {:.3}/t。{}",
+        options.recovery_before,
+        options.recovery_after,
+        route_label(a.route),
+        acid_label(a.acid_supply),
+        a.site.0,
+        route_label(b.route),
+        acid_label(b.acid_supply),
+        b.site.0,
+        a.total_cost_per_t,
+        b.total_cost_per_t,
+        a.fuel_energy_gj_per_t,
+        b.fuel_energy_gj_per_t,
+        a.costs["makeup:ammonia"],
+        b.costs["makeup:ammonia"],
+        if a.site == b.site {
+            "この条件では最安候補の移転はありません。"
+        } else {
+            "この条件では最安候補が変わります。"
+        }
+    );
+    for material in [
+        Material::Brine,
+        Material::Limestone,
+        Material::Sulfur,
+        Material::Ammonia,
+    ] {
+        let describe = |e: &CandidateEvaluation| {
+            e.transport
+                .iter()
+                .find(|t| t.demand.material == material)
+                .map_or_else(
+                    || "搬入なし（0 kg/t、輸送費0/t）".to_string(),
+                    |t| {
+                        format!(
+                            "{:.3} kg/t・実経路{:.3} km・輸送費{:.3}/t",
+                            t.demand.mass_kg_per_t, t.distance_km, t.cost_per_t
+                        )
+                    },
+                )
+        };
+        text.push_str(&format!(
+            "\n{}：{} → {}。",
+            material_label(material),
+            describe(a),
+            describe(b)
+        ));
+    }
+    let freight_before: f64 = a.transport.iter().map(|t| t.cost_per_t).sum();
+    let freight_after: f64 = b.transport.iter().map(|t| t.cost_per_t).sum();
+    let increased: Vec<_> = b
+        .transport
+        .iter()
+        .filter(|right| {
+            let old = a
+                .transport
+                .iter()
+                .find(|left| left.demand.material == right.demand.material)
+                .map_or(0.0, |left| left.cost_per_t);
+            right.cost_per_t > old + 1e-8
+        })
+        .map(|t| material_label(t.demand.material))
+        .collect();
+    text.push_str(&format!(
+        "\n全輸送費は{freight_before:.3} → {freight_after:.3}/t。"
+    ));
+    if !increased.is_empty() {
+        text.push_str(&format!(
+            "トレードオフとして、{}の輸送費は増えます。",
+            increased.join("・")
+        ));
+    }
+    text.push_str("原料・湿潤廃棄物・製品の量、実経路、購入・処分単価を合算した結果です。");
+    (
+        text,
+        json!({"from_id":a.site.0,"to_id":b.site.0,"cost_change_per_t":b.total_cost_per_t-a.total_cost_per_t,"cost_changes":changes,"cost_group_changes":cost_groups(&changes),"flows":flows}),
+    )
+}
+
+fn lake_level(region: &Region) -> Result<u32, String> {
+    region
+        .truth()
+        .lakes()
+        .iter()
+        .map(|l| {
+            region
+                .truth()
+                .terrain()
+                .lake_geometry(l.stock.water)
+                .map(|g| g.surface_elevation_mm)
+                .map_err(reason)
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(|levels| levels.into_iter().max().unwrap_or(0))
+}
+fn distance2(a: Position, b: Position) -> u64 {
+    u64::from(a.x_m.abs_diff(b.x_m)).pow(2) + u64::from(a.z_m.abs_diff(b.z_m)).pow(2)
+}
+fn route_name(route: SodaRoute) -> &'static str {
+    match route {
+        SodaRoute::Leblanc => "leblanc",
+        SodaRoute::Solvay => "solvay",
+    }
+}
+fn acid_name(acid: AcidSupply) -> &'static str {
+    match acid {
+        AcidSupply::Purchased => "purchased",
+        AcidSupply::OnsiteSulfur => "onsite",
+        AcidSupply::NotRequired => "none",
+    }
+}
+fn route_label(route: SodaRoute) -> &'static str {
+    match route {
+        SodaRoute::Leblanc => "旧法（ルブラン法）",
+        SodaRoute::Solvay => "改良法（ソルベー法）",
+    }
+}
+fn acid_label(acid: AcidSupply) -> &'static str {
+    match acid {
+        AcidSupply::Purchased => "購入硫酸",
+        AcidSupply::OnsiteSulfur => "現地製酸",
+        AcidSupply::NotRequired => "硫酸不要",
+    }
+}
+fn mode_name(mode: TransportMode) -> &'static str {
+    match mode {
+        TransportMode::Road => "road",
+        TransportMode::Rail => "rail",
+        TransportMode::Waterway => "waterway",
+        TransportMode::Pipeline => "pipeline",
+    }
+}
+fn material_name(m: Material) -> &'static str {
+    match m {
+        Material::Salt => "salt",
+        Material::Brine => "brine",
+        Material::Limestone => "limestone",
+        Material::ReducingCarbon => "reducing_carbon",
+        Material::FuelCarbon => "fuel_carbon",
+        Material::Water => "water",
+        Material::SulfuricAcid => "sulfuric_acid",
+        Material::Sulfur => "sulfur",
+        Material::Ammonia => "ammonia",
+        Material::CarbonDioxide => "carbon_dioxide",
+        Material::Product => "product",
+        Material::SolidWaste => "solid_waste",
+        Material::LiquidWaste => "liquid_waste",
+        Material::RecoveredAcid => "recovered_acid",
+    }
+}
+fn material_label(material: Material) -> &'static str {
+    match material {
+        Material::Salt => "乾燥食塩",
+        Material::Brine => "全湿潤鹹水",
+        Material::Limestone => "石灰石",
+        Material::ReducingCarbon => "還元炭素",
+        Material::FuelCarbon => "燃料炭素",
+        Material::Water => "別途供給水",
+        Material::SulfuricAcid => "購入硫酸",
+        Material::Sulfur => "硫黄",
+        Material::Ammonia => "NH3補給",
+        Material::CarbonDioxide => "CO2補給",
+        Material::Product => "製品出荷",
+        Material::SolidWaste => "固体残渣",
+        Material::LiquidWaste => "湿潤廃液",
+        Material::RecoveredAcid => "回収塩酸",
+    }
+}
+fn geology_name(g: Geology) -> &'static str {
+    match g {
+        Geology::Evaporite => "Evaporite",
+        Geology::Alluvium => "Alluvium",
+        Geology::CarbonateHills => "CarbonateHills",
+        Geology::CoalBearingSediments => "CoalBearingSediments",
+        Geology::Sandstone => "Sandstone",
+        Geology::Volcanic => "Volcanic",
+    }
+}
+fn reason(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+fn ensure(ok: bool, message: &str) -> Result<(), String> {
+    if ok { Ok(()) } else { Err(message.into()) }
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted)]
+pub(crate) struct IndustrySession {
+    state: Option<IndustryState>,
+    base: Base<RefCounted>,
+}
+
+#[godot_api]
+impl IRefCounted for IndustrySession {
+    fn init(base: Base<RefCounted>) -> Self {
+        Self { state: None, base }
+    }
+}
+
+#[godot_api]
+impl IndustrySession {
+    /// Explicit, isolated fully surveyed comparison scenario, never player truth.
+    #[func]
+    fn start_demo(&mut self, seed: i64) -> VarDictionary {
+        self.start(seed, true)
+    }
+
+    /// An uninformed player cannot use a resource merely because it exists.
+    #[func]
+    fn start_unsurveyed(&mut self, seed: i64) -> VarDictionary {
+        self.start(seed, false)
+    }
+
+    #[func]
+    fn evaluate(&self, options: VarDictionary) -> VarDictionary {
+        response((|| {
+            let options = parse_options(options)?;
+            self.state
+                .as_ref()
+                .ok_or("比較シナリオを開始してください。")?
+                .evaluate(&options)
+        })())
+    }
+}
+
+impl IndustrySession {
+    fn start(&mut self, seed: i64, demo: bool) -> VarDictionary {
+        response((|| {
+            let state = IndustryState::generate(seed, demo)?;
+            let view = state.evaluate(&Options::default())?;
+            self.state = Some(state);
+            Ok(view)
+        })())
+    }
+}
+
+fn parse_options(input: VarDictionary) -> Result<Options, String> {
+    let mut values = serde_json::Map::new();
+    for (key, value) in input.iter_shared() {
+        let key = key
+            .try_to::<GString>()
+            .map_err(|_| "オプション名は文字列で指定してください。")?
+            .to_string();
+        let value = match value.get_type() {
+            VariantType::BOOL => json!(value.try_to::<bool>().map_err(reason)?),
+            VariantType::INT => json!(value.try_to::<i64>().map_err(reason)?),
+            VariantType::FLOAT => {
+                let number = value.try_to::<f64>().map_err(reason)?;
+                ensure(
+                    number.is_finite(),
+                    "オプションの数値は有限数で指定してください。",
+                )?;
+                json!(number)
+            }
+            VariantType::STRING => json!(value.try_to::<GString>().map_err(reason)?.to_string()),
+            _ => return Err(format!("オプション {key} の型が不正です。")),
+        };
+        values.insert(key, value);
+    }
+    let options: Options = serde_json::from_value(Value::Object(values)).map_err(reason)?;
+    options.validate()?;
+    Ok(options)
+}
+
+fn response(result: Result<Value, String>) -> VarDictionary {
+    dictionary(result.unwrap_or_else(|message|json!({"ok":false,"reason":message,"error":{"kind":"industry","message":message}})))
+}
+
+// Convert only the explicitly assembled public DTO above. No serde reflection
+// over a world, knowledge, network, process model or hidden sample is allowed.
+fn dictionary(value: Value) -> VarDictionary {
+    let mut result = VarDictionary::new();
+    if let Value::Object(values) = value {
+        for (key, value) in values {
+            result.set(key.as_str(), &variant(value));
+        }
+    }
+    result
+}
+fn variant(value: Value) -> Variant {
+    match value {
+        Value::Null => Variant::nil(),
+        Value::Bool(v) => v.to_variant(),
+        Value::String(v) => v.to_variant(),
+        Value::Number(v) => v.as_i64().map_or_else(
+            || v.as_f64().map_or_else(Variant::nil, |n| n.to_variant()),
+            |n| n.to_variant(),
+        ),
+        Value::Array(values) => {
+            let mut a = VarArray::new();
+            for v in values {
+                a.push(&variant(v));
+            }
+            a.to_variant()
+        }
+        Value::Object(_) => dictionary(value).to_variant(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::OnceLock;
+
+    const SEED: i64 = 0x4348454d;
+
+    fn demo() -> &'static IndustryState {
+        static DEMO: OnceLock<IndustryState> = OnceLock::new();
+        DEMO.get_or_init(|| IndustryState::generate(SEED, true).unwrap())
+    }
+
+    fn scenario(options: &Options) -> (PublicScenario, PlayerKnowledge) {
+        let knowledge = demo().knowledge(options).unwrap();
+        let scenario = PublicScenario::build(&demo().region, &knowledge, options).unwrap();
+        (scenario, knowledge)
+    }
+
+    fn assert_near(left: f64, right: f64) {
+        assert!(
+            (left - right).abs() <= 1e-8 * left.abs().max(right.abs()).max(1.0),
+            "{left} != {right}"
+        );
+    }
+
+    fn value_sum(value: &Value) -> f64 {
+        value
+            .as_object()
+            .unwrap()
+            .values()
+            .map(|n| n.as_f64().unwrap())
+            .sum()
+    }
+
+    #[test]
+    fn process_and_acid_conserve_atoms_mass_charge_and_energy() {
+        for recovery in [0.0, 0.8, 0.995, 1.0] {
+            for route in [SodaRoute::Leblanc, SodaRoute::Solvay] {
+                let plan = ProcessPlan::solve(
+                    &demo().model,
+                    route,
+                    SodaSettings {
+                        ammonia_recovery: recovery,
+                        ..SodaSettings::default()
+                    },
+                )
+                .unwrap();
+                assert!(plan.balance.closes(1e-8, 1e-8));
+                assert!(plan.all_unit_balances_close);
+                if route == SodaRoute::Leblanc {
+                    let local = plan.with_onsite_acid(&demo().model).unwrap();
+                    assert!(local.acid_synthesis.as_ref().unwrap().closes());
+                    assert!(
+                        !local
+                            .demands
+                            .iter()
+                            .any(|d| d.material == Material::SulfuricAcid)
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn public_dto_preserves_cost_energy_and_actual_freight_accounting() {
+        let value = demo().evaluate(&Options::default()).unwrap();
+        assert_eq!(value["ok"], true);
+        assert_eq!(value["scope"], "demo_full_survey");
+        for stage in ["before", "after"] {
+            let rows = value[stage]["candidates"].as_array().unwrap();
+            assert!(!rows.is_empty());
+            let mut ids = BTreeSet::new();
+            for row in rows {
+                assert!(ids.insert(row["id"].as_u64().unwrap()));
+                let total = row["total_cost_per_t"].as_f64().unwrap();
+                assert_near(total, value_sum(&row["cost_groups"]));
+                assert_near(total, value_sum(&row["cost_ledger"]));
+                let energy = &row["energy"];
+                assert_near(
+                    row["energy_gj_per_t"].as_f64().unwrap(),
+                    energy["fuel_gj_per_t"].as_f64().unwrap()
+                        + energy["external_heat_gj_per_t"].as_f64().unwrap()
+                        + energy["transport_gj_per_t"].as_f64().unwrap(),
+                );
+                assert_near(
+                    energy["transport_gj_per_t"].as_f64().unwrap(),
+                    value_sum(&energy["transport_by_source_gj_per_t"]),
+                );
+                let flows = row["flows"].as_array().unwrap();
+                assert_near(
+                    row["cost_groups"]["transport"].as_f64().unwrap(),
+                    flows
+                        .iter()
+                        .map(|f| f["cost_per_t"].as_f64().unwrap())
+                        .sum(),
+                );
+                assert_near(
+                    row["co2_kg_per_t"].as_f64().unwrap(),
+                    row["byproducts"]["CO2-total"].as_f64().unwrap(),
+                );
+                for flow in flows {
+                    let exact_g = flow["kg_per_t"].as_f64().unwrap() * 1000.0 * PRODUCT_T_PER_DAY;
+                    let actual_g = flow["grams_per_day"].as_u64().unwrap() as f64;
+                    assert!(actual_g >= exact_g && actual_g - exact_g < 1.0);
+                    assert!(!flow["points"].as_array().unwrap().is_empty());
+                }
+            }
+        }
+        let delta = &value["changes"];
+        assert_near(
+            delta["cost_change_per_t"].as_f64().unwrap(),
+            value_sum(&delta["cost_changes"]),
+        );
+        assert_near(
+            delta["cost_change_per_t"].as_f64().unwrap(),
+            value_sum(&delta["cost_group_changes"]),
+        );
+        assert_eq!(value["break_even"].as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn route_polylines_are_oriented_quoted_link_profiles() {
+        let options = Options {
+            route: "solvay".into(),
+            ..Options::default()
+        };
+        let (scenario, knowledge) = scenario(&options);
+        let costs = Costs::bundled().unwrap();
+        let evaluator = Evaluator {
+            network: &scenario.network,
+            catalog: &scenario.catalog,
+            knowledge: &knowledge,
+            terminals: &scenario.terminals,
+            costs: &costs,
+            product_t_per_day: PRODUCT_T_PER_DAY,
+        };
+        let stage = Stage::evaluate(
+            &demo().model,
+            &evaluator,
+            &scenario.candidates,
+            &options,
+            0.995,
+        )
+        .unwrap();
+        let best = stage.best().unwrap();
+        let mut saw_road = false;
+        let mut saw_pipe = false;
+        let mut saw_reversed = false;
+        for quote in best.logistics.routes.values() {
+            let points = route_points(&scenario.network, quote).unwrap();
+            let mut expected = Vec::new();
+            for leg in &quote.legs {
+                let link = &scenario.network.links()[&leg.link];
+                saw_road |= link.mode == TransportMode::Road;
+                saw_pipe |= link.mode == TransportMode::Pipeline;
+                saw_reversed |= link.a != leg.from;
+                let indices: Vec<_> = if link.a == leg.from {
+                    (0..link.trace.len()).collect()
+                } else {
+                    (0..link.trace.len()).rev().collect()
+                };
+                for i in indices {
+                    let p = &link.trace[i];
+                    let value = json!({"x_m":p.position.x_m,"z_m":p.position.z_m,"elevation_m":f64::from(p.elevation_mm)/1000.0});
+                    if expected.last() != Some(&value) {
+                        expected.push(value);
+                    }
+                }
+            }
+            if quote.legs.is_empty() {
+                assert_eq!(points.len(), 1);
+            } else {
+                assert_eq!(points, expected);
+            }
+            assert_eq!(
+                points.first().unwrap()["x_m"],
+                scenario.network.nodes()[&quote.request.from].position.x_m
+            );
+            assert_eq!(
+                points.last().unwrap()["z_m"],
+                scenario.network.nodes()[&quote.request.to].position.z_m
+            );
+        }
+        assert!(saw_road && saw_pipe && saw_reversed);
+    }
+
+    #[test]
+    fn unsurveyed_and_disabled_sources_have_identical_public_topology() {
+        let unknown = IndustryState::generate(SEED, false).unwrap();
+        let options = Options {
+            known_limestone: false,
+            known_coal: false,
+            known_sulfur: false,
+            known_brine: false,
+            ..Options::default()
+        };
+        let no_fixture = unknown.evaluate(&Options::default()).unwrap();
+        let filtered = demo().evaluate(&options).unwrap();
+        assert_eq!(no_fixture["scope"], "player_knowledge");
+        assert_eq!(no_fixture["map"], filtered["map"]);
+        for stage in ["before", "after"] {
+            assert!(
+                no_fixture[stage]["candidates"]
+                    .as_array()
+                    .unwrap()
+                    .is_empty()
+            );
+            assert!(no_fixture[stage]["best_id"].is_null());
+            assert!(no_fixture[stage]["best"].is_null());
+            assert!(!no_fixture[stage]["rejected"].as_array().unwrap().is_empty());
+        }
+        assert!(
+            no_fixture["map"]["supplies"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|s| s["source_kind"] == "public")
+        );
+        assert!(no_fixture["changes"].is_null());
+        assert!(no_fixture["break_even"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn source_restrictions_never_modify_player_or_fixture_knowledge() {
+        let state = demo();
+        let saved = state.region.save_json().unwrap();
+        let fixture = state.demo_knowledge.as_ref().unwrap().clone();
+        let options = Options {
+            known_limestone: false,
+            ..Options::default()
+        };
+        let missing = state.evaluate(&options).unwrap();
+        for stage in ["before", "after"] {
+            assert!(missing[stage]["best"].is_null());
+        }
+        assert_eq!(saved, state.region.save_json().unwrap());
+        assert_eq!(state.demo_knowledge.as_ref().unwrap(), &fixture);
+        assert!(state.region.knowledge().reports().is_empty());
+        let restored = state.evaluate(&Options::default()).unwrap();
+        assert!(!restored["after"]["best"].is_null());
+    }
+
+    #[test]
+    fn missing_sulfur_keeps_purchased_acid_viable_and_onsite_infeasible() {
+        let options = Options {
+            route: "leblanc".into(),
+            known_sulfur: false,
+            acid: "auto".into(),
+            ..Options::default()
+        };
+        let value = demo().evaluate(&options).unwrap();
+        for stage in ["before", "after"] {
+            assert_eq!(value[stage]["best"]["acid"], "purchased");
+            assert!(
+                value[stage]["candidates"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|c| c["acid"] == "purchased")
+            );
+            assert!(
+                value[stage]["rejected"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|r| r["acid"] == "onsite"
+                        && r["missing_sources"]
+                            .as_array()
+                            .unwrap()
+                            .contains(&json!("sulfur")))
+            );
+        }
+        let onsite = demo()
+            .evaluate(&Options {
+                acid: "onsite".into(),
+                ..options
+            })
+            .unwrap();
+        assert!(onsite["before"]["best_id"].is_null());
+    }
+
+    #[test]
+    fn salinity_without_nacl_identification_cannot_supply_salt_or_brine() {
+        let mut knowledge = PlayerKnowledge::default();
+        for report in demo().demo_knowledge.as_ref().unwrap().reports() {
+            let mut report = report.clone();
+            if matches!(report.target, SurveyTarget::Lake(_)) {
+                report
+                    .measurements
+                    .retain(|m| m.property != Property::MassFractionPpm(Substance::NaCl));
+            }
+            knowledge.apply(report).unwrap();
+        }
+        let options = Options::default();
+        let map = PublicScenario::build(&demo().region, &knowledge, &options).unwrap();
+        assert!(
+            !map.terminals
+                .iter()
+                .any(|t| matches!(t.material, Material::Salt | Material::Brine))
+        );
+        let costs = Costs::bundled().unwrap();
+        let evaluator = Evaluator {
+            network: &map.network,
+            catalog: &map.catalog,
+            knowledge: &knowledge,
+            terminals: &map.terminals,
+            costs: &costs,
+            product_t_per_day: PRODUCT_T_PER_DAY,
+        };
+        let stage =
+            Stage::evaluate(&demo().model, &evaluator, &map.candidates, &options, 0.995).unwrap();
+        assert!(stage.best().is_none());
+    }
+
+    #[test]
+    fn before_after_filters_prices_and_disposal_are_honored() {
+        let options = Options {
+            route: "solvay".into(),
+            disposal: "city".into(),
+            ammonia_price: 0.5,
+            recovery_before: 0.9,
+            recovery_after: 0.99,
+            ..Options::default()
+        };
+        let value = demo().evaluate(&options).unwrap();
+        let cities: BTreeSet<_> = value["map"]["cities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| (c["x_m"].as_u64().unwrap(), c["z_m"].as_u64().unwrap()))
+            .collect();
+        for stage in ["before", "after"] {
+            for row in value[stage]["candidates"].as_array().unwrap() {
+                assert_eq!(row["route"], "solvay");
+                let mut ammonia_kg = 0.0;
+                for flow in row["flows"].as_array().unwrap() {
+                    if flow["material"] == "ammonia" {
+                        ammonia_kg = flow["kg_per_t"].as_f64().unwrap();
+                    }
+                    if matches!(
+                        flow["material"].as_str(),
+                        Some("solid_waste" | "liquid_waste")
+                    ) {
+                        let end = flow["points"].as_array().unwrap().last().unwrap();
+                        assert!(cities.contains(&(
+                            end["x_m"].as_u64().unwrap(),
+                            end["z_m"].as_u64().unwrap()
+                        )));
+                    }
+                }
+                assert_near(
+                    row["cost_ledger"]["makeup:ammonia"].as_f64().unwrap(),
+                    ammonia_kg * options.ammonia_price,
+                );
+            }
+        }
+        assert_eq!(value["before"]["recovery"], 0.9);
+        assert_eq!(value["after"]["recovery"], 0.99);
+        assert!(
+            value["after"]["best"]["cost_ledger"]["makeup:ammonia"]
+                .as_f64()
+                .unwrap()
+                < value["before"]["best"]["cost_ledger"]["makeup:ammonia"]
+                    .as_f64()
+                    .unwrap()
+        );
+    }
+
+    #[test]
+    fn invalid_options_are_rejected_before_evaluation() {
+        for invalid in [
+            json!({"unknown":1}),
+            json!({"known_coal":1}),
+            json!({"route":17}),
+        ] {
+            assert!(serde_json::from_value::<Options>(invalid).is_err());
+        }
+        for invalid in [
+            Options {
+                recovery_before: f64::NAN,
+                ..Options::default()
+            },
+            Options {
+                recovery_after: 1.01,
+                ..Options::default()
+            },
+            Options {
+                recovery_before: -0.1,
+                ..Options::default()
+            },
+            Options {
+                ammonia_price: f64::INFINITY,
+                ..Options::default()
+            },
+            Options {
+                ammonia_price: -1.0,
+                ..Options::default()
+            },
+            Options {
+                route: "recipe_unlock".into(),
+                ..Options::default()
+            },
+            Options {
+                acid: "free".into(),
+                ..Options::default()
+            },
+            Options {
+                disposal: "vanish".into(),
+                ..Options::default()
+            },
+        ] {
+            assert!(demo().evaluate(&invalid).is_err());
+        }
+    }
+
+    #[test]
+    fn explanation_break_even_and_grouping_follow_the_same_evaluations() {
+        let options = Options::default();
+        let value = demo().evaluate(&options).unwrap();
+        // Diagnostic evidence for the comparison UI, without pinning the
+        // evolving public terrain or resource coordinates in assertions.
+        println!(
+            "current industry demo: candidates={}, before={} / {} / id={} / cost={}, after={} / {} / id={} / cost={}, break_even={}",
+            value["map"]["candidates"].as_array().unwrap().len(),
+            value["before"]["best"]["route"],
+            value["before"]["best"]["acid"],
+            value["before"]["best_id"],
+            value["before"]["best"]["total_cost_per_t"],
+            value["after"]["best"]["route"],
+            value["after"]["best"]["acid"],
+            value["after"]["best_id"],
+            value["after"]["best"]["total_cost_per_t"],
+            value["break_even"]
+        );
+        for row in value["break_even"].as_array().unwrap() {
+            let nh3 = row["ammonia_kg_per_t"].as_f64().unwrap();
+            let threshold = row["ammonia_price_per_kg"].as_f64().unwrap();
+            assert_near(
+                row["solvay_cost_without_ammonia"].as_f64().unwrap() + nh3 * threshold,
+                row["leblanc_cost_per_t"].as_f64().unwrap(),
+            );
+        }
+        let delta = &value["changes"];
+        assert_near(
+            delta["cost_change_per_t"].as_f64().unwrap(),
+            value["after"]["best"]["total_cost_per_t"].as_f64().unwrap()
+                - value["before"]["best"]["total_cost_per_t"]
+                    .as_f64()
+                    .unwrap(),
+        );
+        assert!(value["explanation"].as_str().unwrap().contains("NH3回収率"));
+        let explanation = value["explanation"].as_str().unwrap();
+        for label in [
+            "全湿潤鹹水",
+            "石灰石",
+            "硫黄",
+            "実経路",
+            "輸送費",
+            "ルブラン法",
+            "ソルベー法",
+        ] {
+            assert!(explanation.contains(label));
+        }
+        assert!(!explanation.contains("leblanc") && !explanation.contains("onsite"));
+        for material in ["brine", "limestone", "sulfur"] {
+            for stage in ["before", "after"] {
+                if let Some(flow) = value[stage]["best"]["flows"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|f| f["material"] == material)
+                {
+                    for number in ["kg_per_t", "distance_km", "cost_per_t"] {
+                        assert!(
+                            explanation.contains(&format!("{:.3}", flow[number].as_f64().unwrap()))
+                        );
+                    }
+                }
+            }
+        }
+        let groups = cost_groups(&BTreeMap::from([
+            ("future:cost".into(), 2.0),
+            ("heat:external".into(), 3.0),
+            ("emission:HCl".into(), 4.0),
+        ]));
+        assert_eq!(groups["other"], 9.0);
+    }
+}

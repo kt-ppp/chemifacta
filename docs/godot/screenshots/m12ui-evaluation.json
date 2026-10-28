@@ -1,0 +1,153 @@
+{
+	"adapter": "llvmpipe (LLVM 20.1.2, 256 bits)",
+	"after": {
+		"acid": "none",
+		"byproducts": {
+			"CO2-total": 1089.15826133006,
+			"CaCl2-equivalent": 1144.31803906575,
+			"CaS": 0.0,
+			"HCl-emitted": 0.0,
+			"HCl-recovered": 0.0,
+			"NH3-lost": 1.75995018263368
+		},
+		"co2_kg_per_t": 1089.15826133006,
+		"cost_groups": {
+			"fuel": 27.329641125599,
+			"makeup": 10.559701291689,
+			"other": 0.0000000000000461957043589321,
+			"raw": 88.9582594364198,
+			"transport": 10.1076,
+			"waste": 12.3861334042402
+		},
+		"cost_ledger": {
+			"emission:HCl": 0.0,
+			"fuel:carbon": 27.329641125599,
+			"heat:external": 0.0000000000000461957043589321,
+			"makeup:ammonia": 10.559701291689,
+			"makeup:co2": 0.0,
+			"raw:limestone": 26.4772894948286,
+			"raw:reducing-carbon": 0.0,
+			"raw:salt": 57.9751213235785,
+			"raw:sulfuric-acid": 0.0,
+			"raw:water": 4.50584861801277,
+			"transport:Ammonia": 0.01744,
+			"transport:Brine": 0.064,
+			"transport:FuelCarbon": 0.94225,
+			"transport:Limestone": 6.12199,
+			"transport:LiquidWaste": 0.0,
+			"transport:Product": 2.91312,
+			"transport:Water": 0.0488,
+			"waste:liquid": 12.3861334042402,
+			"waste:solid": 0.0
+		},
+		"energy": {
+			"acid_rejected_heat_upper_bound_gj_per_t": 0.0,
+			"external_heat_gj_per_t": 0.000000000000015398568119644,
+			"fuel_gj_per_t": 8.95384210281687,
+			"transport_by_source_gj_per_t": {
+				"animal_feed_mechanical_equivalent": 0.05021779,
+				"pump_work_input_equivalent": 0.00025597
+			},
+			"transport_gj_per_t": 0.05047376
+		},
+		"energy_gj_per_t": 9.00431586281689,
+		"id": 12800,
+		"product_t_per_day": 0.1,
+		"route": "solvay",
+		"total_cost_per_t": 149.341335257948,
+		"x_m": 20250,
+		"z_m": 19750
+	},
+	"before": {
+		"acid": "onsite",
+		"byproducts": {
+			"CO2-total": 4511.61011604208,
+			"CaCl2-equivalent": 0.0,
+			"CaS": 717.463010181844,
+			"HCl-emitted": 740.000781529553,
+			"HCl-recovered": 0.0,
+			"NH3-lost": 0.0
+		},
+		"co2_kg_per_t": 4511.61011604208,
+		"cost_groups": {
+			"fuel": 99.2238746281676,
+			"makeup": 0.0,
+			"other": 15.7234098573008,
+			"raw": 134.993178116736,
+			"transport": 9.5297,
+			"waste": 15.1578340342762
+		},
+		"cost_ledger": {
+			"emission:HCl": 14.8000156305911,
+			"fuel:carbon": 99.2238746281676,
+			"heat:external": 0.92339422670971,
+			"makeup:ammonia": 0.0,
+			"makeup:co2": 0.0,
+			"raw:limestone": 22.3462861490437,
+			"raw:reducing-carbon": 26.8170616206226,
+			"raw:salt": 49.8194393068368,
+			"raw:sulfur": 32.5366518402511,
+			"raw:sulfuric-acid": 0.0,
+			"raw:water": 3.47373919998139,
+			"transport:FuelCarbon": 0.96398,
+			"transport:Limestone": 2.73925,
+			"transport:Product": 0.0,
+			"transport:ReducingCarbon": 0.26054,
+			"transport:Salt": 3.62821,
+			"transport:SolidWaste": 0.0,
+			"transport:Sulfur": 1.93772,
+			"transport:Water": 0.0,
+			"waste:liquid": 0.0,
+			"waste:solid": 15.1578340342762
+		},
+		"energy": {
+			"acid_rejected_heat_upper_bound_gj_per_t": 5.36011400477079,
+			"external_heat_gj_per_t": 0.307798075569903,
+			"fuel_gj_per_t": 32.508107302519,
+			"transport_by_source_gj_per_t": {
+				"animal_feed_mechanical_equivalent": 0.04764838
+			},
+			"transport_gj_per_t": 0.04764838
+		},
+		"energy_gj_per_t": 32.8635537580889,
+		"id": 19400,
+		"product_t_per_day": 0.1,
+		"route": "leblanc",
+		"total_cost_per_t": 274.62799663648,
+		"x_m": 20000,
+		"z_m": 30000
+	},
+	"break_even": [
+		{
+			"ammonia_kg_per_t": 70.3980073315959,
+			"ammonia_price_per_kg": 1.92758869642449,
+			"leblanc_cost_per_t": 274.62799663648,
+			"recovery": 0.8,
+			"solvay_cost_without_ammonia": 138.929593453288
+		},
+		{
+			"ammonia_kg_per_t": 1.7599502152815,
+			"ammonia_price_per_kg": 77.1876167238586,
+			"leblanc_cost_per_t": 274.62799663648,
+			"recovery": 0.995,
+			"solvay_cost_without_ammonia": 138.781633966259
+		}
+	],
+	"candidate_count": 26,
+	"explanation": "NH3回収率 0.800 → 0.995。最安案は 旧法（ルブラン法）・現地製酸（候補19400）→ 改良法（ソルベー法）・硫酸不要（候補12800）、費用 274.628 → 149.341/t、燃料 32.508 → 8.954 GJ/t。NH3補給購入費 0.000 → 10.560/t。この条件では最安候補が変わります。\n全湿潤鹹水：搬入なし（0 kg/t、輸送費0/t） → 5582.900 kg/t・実経路0.750 km・輸送費0.064/t。\n石灰石：1117.314 kg/t・実経路16.751 km・輸送費2.739/t → 1323.864 kg/t・実経路19.254 km・輸送費6.122/t。\n硫黄：325.367 kg/t・実経路31.253 km・輸送費1.938/t → 搬入なし（0 kg/t、輸送費0/t）。\nNH3補給：搬入なし（0 kg/t、輸送費0/t） → 1.760 kg/t・実経路10.501 km・輸送費0.017/t。\n全輸送費は9.530 → 10.108/t。トレードオフとして、全湿潤鹹水・石灰石・別途供給水・NH3補給・製品出荷の輸送費は増えます。原料・湿潤廃棄物・製品の量、実経路、購入・処分単価を合算した結果です。",
+	"feasible_count": 26,
+	"note": "暫定・ゲーム上の簡略化。明示的な調査済み比較シナリオ。",
+	"options": {
+		"acid": "auto",
+		"ammonia_price": 6.0,
+		"disposal": "onsite",
+		"known_brine": true,
+		"known_coal": true,
+		"known_limestone": true,
+		"known_sulfur": true,
+		"recovery_after": 0.995,
+		"recovery_before": 0.8,
+		"route": "both"
+	},
+	"renderer": "gl_compatibility"
+}

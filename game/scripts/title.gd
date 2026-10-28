@@ -57,6 +57,7 @@ func show_title() -> void:
 	View.button(actions, "化学式ラボ", func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
 	View.button(actions, "地域", func(): get_tree().change_scene_to_file("res://scenes/region.tscn"))
 	View.button(actions, "地図", func(): get_tree().change_scene_to_file("res://scenes/region_map.tscn"))
+	View.button(actions, "立地", func(): get_tree().change_scene_to_file("res://scenes/location_study.tscn"))
 	status_label = View.label("保存枠は1つです。全体を保存すると置き換わります。", "NoteLabel", true)
 	actions.add_child(status_label)
 	var bottom := Control.new()

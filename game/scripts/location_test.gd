@@ -1,0 +1,101 @@
+extends SceneTree
+var checks := 0
+var failures := 0
+var view: Control
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		printerr("FAIL: M12UI " + message)
+
+func settle() -> void:
+	for index in range(8): await process_frame
+
+func run() -> void:
+	root.size = Vector2i(1280,720)
+	var session: RefCounted = ClassDB.instantiate("IndustrySession")
+	var started: Dictionary = session.start_demo(0x4348454d)
+	check(started.get("ok",false),"explicit isolated demo starts")
+	if not started.get("ok",false):
+		printerr(started)
+		quit(1)
+		return
+	var result: Dictionary = session.evaluate({"recovery_before":0.8,"recovery_after":0.995})
+	check(result.ok,"evaluate physical recovery change")
+	check(result.before.best != null and result.after.best != null,"both stages feasible")
+	check(result.before.best_id != result.after.best_id,"recovery changes optimal location without fixed coordinates")
+	check(result.after.best.total_cost_per_t < result.before.best.total_cost_per_t,"research reduces selected cost")
+	for stage: Dictionary in [result.before,result.after]:
+		for candidate: Dictionary in stage.candidates:
+			var sum := 0.0
+			for value: Variant in candidate.cost_groups.values(): sum += float(value)
+			check(absf(sum - float(candidate.total_cost_per_t)) < 1e-7,"cost groups sum to total")
+			var ledger_sum := 0.0
+			for value: Variant in candidate.cost_ledger.values(): ledger_sum += float(value)
+			check(absf(ledger_sum - float(candidate.total_cost_per_t)) < 1e-7,"complete ledger sums to total")
+			for flow: Dictionary in candidate.flows:
+				check(float(flow.distance_km) >= 0 and float(flow.kg_per_t) >= 0,"route lengths and quantities are nonnegative")
+	check(not result.explanation.is_empty(),"API explains movement")
+	check(result.break_even.size()==2,"two research-stage price crossings")
+	for branch: Dictionary in result.break_even:
+		if branch.ammonia_price_per_kg != null:
+			var intersection := float(branch.solvay_cost_without_ammonia) + float(branch.ammonia_kg_per_t)*float(branch.ammonia_price_per_kg)
+			check(absf(intersection-float(branch.leblanc_cost_per_t))<1e-7,"branch price reproduces old route cost")
+	var unavailable: Dictionary = session.evaluate({"known_limestone":false})
+	check(unavailable.ok and unavailable.before.candidates.is_empty() and unavailable.after.candidates.is_empty(),"unobserved limestone cannot supply either route")
+	check(unavailable.before.best_id == null and unavailable.after.best_id == null,"no fabricated best without knowledge")
+	var blank: Dictionary = session.start_unsurveyed(0x4348454d)
+	check(blank.ok and blank.before.candidates.is_empty() and blank.after.candidates.is_empty(),"unsurveyed session cannot use hidden resources")
+	var private_names := JSON.stringify(blank)
+	for forbidden in ["resource_mass_grams","grade_ppm","stock","deposits","depth_mm"]:
+		check(not private_names.contains('"'+forbidden+'"'),"no hidden field " + forbidden)
+	check(not session.evaluate({"recovery_after":1.01}).get("ok",true),"invalid recovery rejected")
+	# Public screen and navigation must leave actual player world knowledge intact.
+	var region := root.get_node("RegionWorkspace")
+	region.ensure_data()
+	var knowledge_before: String = region.session.save_json()
+	view = load("res://scenes/location_study.tscn").instantiate()
+	root.add_child(view)
+	await settle()
+	check(not view.result.is_empty(),"new screen calculates actual industry result")
+	check(view.result.before.best_id != view.result.after.best_id,"screen displays research relocation")
+	check(view.map.size.x >= 380 and view.map.size.y >= 320,"map retains readable minimum")
+	check(view.map.get_global_rect().end.x <= 1280.1 and view.map.get_global_rect().end.y <= 720.1,"map fits 1280x720")
+	check(view.price_chart.get_global_rect().end.y<=720.1,"sensitivity chart fits minimum resolution")
+	check(view.find_child("LocationApproximation",true,false).text.contains("暫定・ゲーム上の簡略化"),"global warning covers displayed numbers")
+	check(view.notebook_source.disabled and view.notebook_source.get_item_text(0).contains("仮"),"absent compatible pilot record explicitly uses provisional recovery")
+	view.set_stage("before")
+	check(view.selected_id == view.result.before.best_id,"before tab selects before optimum")
+	view.set_stage("after")
+	check(view.selected_id == view.result.after.best_id,"after tab selects after optimum")
+	check(absf(view.chart.total - float(view.selected().total_cost_per_t))<1e-7,"selected chart is actual candidate ledger")
+	var other_id := -1
+	for candidate: Dictionary in view.result.after.candidates:
+		if candidate.id != view.selected_id:
+			other_id = int(candidate.id)
+			break
+	view.select_candidate(other_id)
+	check(view.selected_id==other_id and not view.selected().is_empty(),"map selection changes candidate detail")
+	view.recovery.value = 0.8
+	view.refresh()
+	check(view.result.before.best_id == view.result.after.best_id,"identical recovery produces identical optimum")
+	view.recovery.value = 0.995
+	view.refresh()
+	view.knowledge.button_pressed = false
+	view.refresh()
+	check(view.selected().is_empty() and view.selected_total.text=="評価不可","knowledge removal clears stale costs/routes")
+	view.knowledge.button_pressed = true
+	view.refresh()
+	check(not view.selected().is_empty(),"knowledge restoration re-evaluates")
+	check(region.session.save_json()==knowledge_before,"demo cannot mutate real player world or surveys")
+	# Wider desktop layout is supported by the same containers.
+	root.size = Vector2i(1600,900)
+	await settle()
+	check(view.map.size.x > 380 and view.map.get_global_rect().end.x <= 1600.1,"responsive wider desktop")
+	view.free()
+	print("M12UI PASS %d checks" % checks if failures==0 else "FAIL: M12UI %d / %d" % [failures,checks])
+	quit(0 if failures==0 else 1)

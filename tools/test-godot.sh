@@ -42,3 +42,5 @@ for shutdown_case in ref-release runner-close node-free scene-switch app-quit; d
 done
 run_checked "$log_dir/region.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/region_test.gd
 grep -Fq 'M10G PASS' "$log_dir/region.log"
+run_checked "$log_dir/location.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/location_test.gd
+grep -Fq 'M12UI PASS' "$log_dir/location.log"

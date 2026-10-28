@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::*;
 
-const SAVE_VERSION: u32 = 1;
+const SAVE_VERSION: u32 = 2;
 const MAX_SAVE_BYTES: usize = 32 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -414,7 +414,7 @@ impl Region {
         )?;
         require(
             self.truth.lakes.len() == 1,
-            "v1 supports one closed basin lake",
+            "supports one closed basin lake",
         )?;
         let lake = self
             .truth

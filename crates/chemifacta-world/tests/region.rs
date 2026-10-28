@@ -708,3 +708,129 @@ fn complete_evaporation_preserves_nonvolatile_salts() {
     );
     assert!(region.conservation_audit().unwrap().is_balanced());
 }
+
+#[test]
+fn landscape_has_fault_relief_branching_channels_and_a_wide_dry_playa() {
+    let region = Region::generate(8141).unwrap();
+    let t = region.truth().terrain();
+    let min = *t.elevations_mm().iter().min().unwrap();
+    let max = *t.elevations_mm().iter().max().unwrap();
+    assert!((1_000_000..3_000_000).contains(&(max - min)));
+    let lake = t
+        .lake_geometry(region.truth().lakes()[0].stock.water)
+        .unwrap();
+    let dry_playa = t
+        .cells()
+        .filter(|&c| {
+            t.geology_at(c) == Some(Geology::Evaporite)
+                && t.elevation_mm(c).unwrap() >= lake.surface_elevation_mm
+        })
+        .count() as u64
+        * u64::from(t.spacing_m()).pow(2);
+    assert!(dry_playa > lake.surface_area_m2 * 10);
+    let edges: std::collections::BTreeSet<_> = region
+        .truth()
+        .rivers()
+        .iter()
+        .flat_map(|r| r.path.windows(2).map(|p| (p[0], p[1])))
+        .collect();
+    assert!(edges.len() as u64 * u64::from(t.spacing_m()) > 300_000);
+    let mut junctions = std::collections::BTreeMap::<Cell, u32>::new();
+    for (_, to) in edges {
+        *junctions.entry(to).or_default() += 1;
+    }
+    assert!(junctions.values().filter(|&&n| n > 1).count() >= 10);
+    // At least one hundred model cells have >20% slopes: broad visible relief,
+    // rather than only a distant high point and display-only noise.
+    let scarps = t
+        .cells()
+        .filter(|&c| {
+            t.downstream(c).is_some_and(|n| {
+                t.elevation_mm(c).unwrap() - t.elevation_mm(n).unwrap() > t.spacing_m() * 200
+            })
+        })
+        .count();
+    assert!(scarps > 100);
+    let city = region.truth().cities()[0].position;
+    let nearest_river = region
+        .truth()
+        .rivers()
+        .iter()
+        .flat_map(|r| &r.path)
+        .map(|&c| t.position(c).unwrap())
+        .map(|p| {
+            u64::from(p.x_m.abs_diff(city.x_m)).pow(2) + u64::from(p.z_m.abs_diff(city.z_m)).pow(2)
+        })
+        .min()
+        .unwrap();
+    assert!(
+        nearest_river <= 1500 * 1500,
+        "aggregated town centre must remain near a real river"
+    );
+}
+
+#[test]
+fn initial_lake_footprint_matches_the_annual_water_budget() {
+    let mut region = Region::generate(8141).unwrap();
+    let t = region.truth().terrain();
+    let area = t
+        .lake_geometry(region.truth().lakes()[0].stock.water)
+        .unwrap()
+        .surface_area_m2;
+    let climate = region.truth().climate();
+    let p = u64::from(climate.annual_precipitation_mm);
+    let e = u64::from(climate.annual_evaporation_mm);
+    let r = u64::from(GenerationConfig::bundled().unwrap().runoff_per_mille);
+    let equilibrium = u64::from(t.extent_m()).pow(2) * p * r / ((e - p) * 1000 + p * r);
+    assert!(area.abs_diff(equilibrium) <= 4 * u64::from(t.spacing_m()).pow(2));
+    let initial = region.truth().lakes()[0].stock.water.0;
+    for _ in 0..365 {
+        region.advance_day().unwrap();
+    }
+    let after = region.truth().lakes()[0].stock.water.0;
+    assert!(
+        after.abs_diff(initial) < initial / 20,
+        "initial={initial}, after={after}"
+    );
+    assert!(region.conservation_audit().unwrap().is_balanced());
+}
+
+#[test]
+fn v1_regions_are_rejected_without_implicitly_regenerating() {
+    let region = world();
+    let mut saved: serde_json::Value =
+        serde_json::from_slice(&region.save_json().unwrap()).unwrap();
+    assert_eq!(saved["version"], 2);
+    saved["version"] = 1.into();
+    assert_eq!(
+        Region::load_json(&serde_json::to_vec(&saved).unwrap()),
+        Err(WorldError::SaveVersion)
+    );
+}
+
+#[test]
+fn optional_125_m_sampling_keeps_the_same_extent_and_basin_location() {
+    let coarse = Region::generate(8141).unwrap();
+    let config = GenerationConfig {
+        side: 321,
+        spacing_m: 125,
+        ..GenerationConfig::bundled().unwrap()
+    };
+    let fine = Region::generate_with(8141, &config).unwrap();
+    let a = coarse.truth().terrain();
+    let b = fine.truth().terrain();
+    assert_eq!(a.extent_m(), b.extent_m());
+    assert_eq!(
+        a.position(a.minimum().unwrap()),
+        b.position(b.minimum().unwrap())
+    );
+    assert!(
+        a.elevations_mm()
+            .iter()
+            .max()
+            .unwrap()
+            .abs_diff(*b.elevations_mm().iter().max().unwrap())
+            < 150_000
+    );
+    assert!(fine.conservation_audit().unwrap().is_balanced());
+}

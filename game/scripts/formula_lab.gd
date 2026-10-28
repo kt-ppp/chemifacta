@@ -60,7 +60,7 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	for destination in [["地域", "region"], ["地図", "region_map"], ["課題", "challenge"], ["実験台", "lab_bench"], ["研究ノート", "research_notebook"], ["施設", "facility"], ["タイトル", "title"]]:
+	for destination in [["地域", "region"], ["地図", "region_map"], ["立地", "location_study"], ["課題", "challenge"], ["実験台", "lab_bench"], ["研究ノート", "research_notebook"], ["施設", "facility"], ["タイトル", "title"]]:
 		var navigation := Button.new()
 		navigation.text = destination[0]
 		navigation.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/" + str(destination[1]) + ".tscn"))

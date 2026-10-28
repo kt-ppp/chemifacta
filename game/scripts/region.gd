@@ -46,7 +46,7 @@ func _build_ui() -> void:
 		var button := View.button(header,entry[0],set_display.bind(entry[1]))
 		button.name = "Nav"+("Map" if entry[1] else "Region")
 		nav_buttons[entry[0]] = button
-	for entry in [["施設","facility"],["実験台","lab_bench"],["研究ノート","research_notebook"],["課題","challenge"],["タイトル","title"]]:
+	for entry in [["立地","location_study"],["施設","facility"],["実験台","lab_bench"],["研究ノート","research_notebook"],["課題","challenge"],["タイトル","title"]]:
 		View.button(header,entry[0],func(): get_tree().change_scene_to_file("res://scenes/"+entry[1]+".tscn"))
 	var toolbar := View.row(shell)
 	day_label = View.label("", "MonoLabel")

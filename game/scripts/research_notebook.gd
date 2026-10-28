@@ -72,6 +72,7 @@ func _build_ui() -> void:
 	header.add_child(spacer)
 	button(header, "地域", func(): get_tree().change_scene_to_file("res://scenes/region.tscn"))
 	button(header, "地図", func(): get_tree().change_scene_to_file("res://scenes/region_map.tscn"))
+	button(header, "立地", func(): get_tree().change_scene_to_file("res://scenes/location_study.tscn"))
 	button(header, "実験台", func(): get_tree().change_scene_to_file("res://scenes/lab_bench.tscn"))
 	var current := button(header, "研究ノート", func(): pass)
 	current.disabled = true

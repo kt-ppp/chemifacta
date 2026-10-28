@@ -4,6 +4,7 @@
 
 mod generation;
 mod knowledge;
+mod landscape;
 mod material;
 mod model;
 mod simulation;
