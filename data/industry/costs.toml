@@ -1,0 +1,21 @@
+schema_version = 1
+classification = "game_simplification"
+source = "M12c scenario economy; scarce recovered ammonia before synthetic supply; prices are assumptions, not historical or current market data"
+# Era-setting economic assumption: ammonia is recovered in small quantities
+# from distillation/by-product liquors, with no bulk synthetic supply here.
+# This is a fictional economy assumption, not a historical price quotation.
+# Identical at every site, for every process and recovery setting. Currency/kg.
+salt_per_kg = 0.04
+limestone_per_kg = 0.02
+sulfuric_acid_per_kg = 0.12
+sulfur_per_kg = 0.10
+carbon_per_kg = 0.10
+ammonia_per_kg = 6.0
+water_per_kg = 0.001
+co2_per_kg = 0.03
+# Treatment of actual full wet boundary mass; no free disappearance of waste.
+solid_waste_per_kg = 0.015
+liquid_waste_per_kg = 0.002
+hcl_emission_per_kg = 0.02
+# Purchased external heat is distinct from carbon combustion, currency/GJ.
+external_heat_per_gj = 3.0
