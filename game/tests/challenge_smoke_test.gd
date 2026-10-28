@@ -1,4 +1,5 @@
 extends SceneTree
+const Archive = preload("res://scripts/workspace_archive.gd")
 ## M6 full Godot boundary: challenge, wet separation, assays, notebook and save.
 const Fixture = preload("res://tests/challenge_fixture.gd")
 const WORKSPACE_PATH := "user://m6-workspace-test.json"
@@ -188,7 +189,7 @@ func _run() -> void:
 	workspace.hints_closed = true
 	check(workspace.save_workspace(WORKSPACE_PATH).ok, "Combined save")
 	var saved_file := FileAccess.get_file_as_string(WORKSPACE_PATH)
-	var saved_payload: Dictionary = JSON.parse_string(saved_file)
+	var saved_payload: Dictionary = Archive.decode(saved_file).payload
 	check(safe_keys(JSON.parse_string(saved_payload.challenge_json)), "Challenge replay file exposes no hidden inventories")
 	_check_private_assay_text(JSON.parse_string(saved_payload.challenge_json), "Challenge replay archive")
 	workspace.start_free()

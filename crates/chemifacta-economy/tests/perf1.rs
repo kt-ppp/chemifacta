@@ -1,0 +1,146 @@
+//! Full pre-optimization state fixtures, not rounded metrics or hashes.
+//! Generated from the frozen pre-PERF1 source with docs/perf/profile_perf1.py.
+//! Test-only lossless LZ keeps the original JSON (including all float digits)
+//! reviewable/reproducible without adding a production compression dependency.
+use chemifacta_economy::{Economy, LedgerCategory, regional::RegionalIndustry};
+use chemifacta_industry::{public::PublicScenario, scenario::fully_surveyed_knowledge};
+use chemifacta_process::soda::{SodaRoute, SodaSettings};
+use chemifacta_world::Region;
+
+fn unpack(packed: &[u8], base: &[u8]) -> Vec<u8> {
+    assert_eq!(&packed[..6], b"PF1LZ1");
+    let size = usize::try_from(u64::from_le_bytes(packed[6..14].try_into().unwrap())).unwrap();
+    assert!(size <= 128 * 1024 * 1024);
+    let mut result = Vec::with_capacity(base.len() + size);
+    result.extend_from_slice(base);
+    let mut cursor = 14;
+    while cursor < packed.len() {
+        let tag = packed[cursor];
+        cursor += 1;
+        if tag < 128 {
+            let count = usize::from(tag) + 1;
+            result.extend_from_slice(&packed[cursor..cursor + count]);
+            cursor += count;
+        } else {
+            let count = usize::from(tag & 127) + 3;
+            let offset =
+                u32::from_le_bytes(packed[cursor..cursor + 4].try_into().unwrap()) as usize;
+            cursor += 4;
+            assert!(offset > 0 && offset <= result.len());
+            for _ in 0..count {
+                result.push(result[result.len() - offset]);
+            }
+        }
+        assert!(result.len() <= base.len() + size);
+    }
+    assert_eq!(result.len(), base.len() + size);
+    result.drain(..base.len());
+    result
+}
+fn fixture(component: &str, count: usize) -> Vec<u8> {
+    let (base, delta): (&[u8], &[u8]) = match component {
+        "world" => (
+            include_bytes!("fixtures/perf1/world-1.json.pf1"),
+            include_bytes!("fixtures/perf1/world-10.json.pf1"),
+        ),
+        "runtime" => (
+            include_bytes!("fixtures/perf1/runtime-1.json.pf1"),
+            include_bytes!("fixtures/perf1/runtime-10.json.pf1"),
+        ),
+        "economy" => (
+            include_bytes!("fixtures/perf1/economy-1.json.pf1"),
+            include_bytes!("fixtures/perf1/economy-10.json.pf1"),
+        ),
+        _ => panic!("unknown fixture"),
+    };
+    let decoded = unpack(base, &[]);
+    if count == 1 {
+        decoded
+    } else {
+        unpack(delta, &decoded)
+    }
+}
+fn same_bytes(component: &str, actual: &[u8], expected: &[u8]) {
+    if actual != expected {
+        let first = actual.iter().zip(expected).position(|(a, b)| a != b);
+        panic!(
+            "{component} differs from pre-PERF1 bytes: actual {}, expected {}, first {first:?}",
+            actual.len(),
+            expected.len()
+        );
+    }
+}
+fn run(count: usize) {
+    let mut region = Region::generate(0x4348454d).unwrap();
+    for report in fully_surveyed_knowledge(&region).unwrap().reports() {
+        region.apply_survey(report.clone()).unwrap();
+    }
+    let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+    let topology = PublicScenario::build(&region, region.knowledge()).unwrap();
+    let city = region.truth().cities()[0].position;
+    let node = topology
+        .network
+        .nodes()
+        .values()
+        .find(|n| n.position == city)
+        .unwrap()
+        .id;
+    let mut account = Economy::new(12).unwrap();
+    account.borrow("medium").unwrap();
+    if count > 1 {
+        account
+            .credit(LedgerCategory::Sale, 1_000_000, "PERF1 benchmark capital")
+            .unwrap();
+    }
+    for _ in 0..count {
+        runtime
+            .build(
+                &mut region,
+                node,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                &mut account,
+            )
+            .unwrap();
+    }
+    for day in 1..=13 {
+        runtime.advance_day(&mut region, &mut account).unwrap();
+        assert!(runtime.conservation_audit(&region).unwrap().balanced);
+        if count == 1 && day == 6 {
+            // Cover an empty process cache after validated save/load, followed
+            // by a cache miss and cache hits against the untouched reference.
+            region = Region::load_json(&region.save_json().unwrap()).unwrap();
+            runtime = RegionalIndustry::load_json(&runtime.save_json().unwrap(), &region).unwrap();
+        }
+    }
+    let expected_world = Region::load_json(&fixture("world", count)).unwrap();
+    let expected_runtime =
+        RegionalIndustry::load_json(&fixture("runtime", count), &expected_world).unwrap();
+    let expected_account: Economy = serde_json::from_slice(&fixture("economy", count)).unwrap();
+    // Canonicalize only the archive version through the validated migration;
+    // then compare every saved byte, including exact u128s and f64 bit strings.
+    same_bytes(
+        "world",
+        &region.save_json().unwrap(),
+        &expected_world.save_json().unwrap(),
+    );
+    same_bytes(
+        "runtime",
+        &runtime.save_json().unwrap(),
+        &expected_runtime.save_json().unwrap(),
+    );
+    same_bytes(
+        "economy",
+        &serde_json::to_vec(&account).unwrap(),
+        &serde_json::to_vec(&expected_account).unwrap(),
+    );
+    assert_eq!(runtime, expected_runtime);
+}
+#[test]
+fn one_factory_all_state_matches_pre_optimization_and_cold_restore() {
+    run(1);
+}
+#[test]
+fn ten_factories_all_state_matches_pre_optimization() {
+    run(10);
+}

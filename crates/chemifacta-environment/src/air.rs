@@ -113,7 +113,7 @@ impl AirModel {
         let sy = self.sigma_y_intercept_m + self.sigma_y_slope * x;
         let sz = self.sigma_z_intercept_m + self.sigma_z_slope * x;
         let mut concentration = 0.0;
-        for (c, m) in plume.emitted.entries() {
+        for (c, m) in plume.emitted.iter() {
             if c.is(formula) {
                 let k = self.removal(c, plume.rain_mm_day, true);
                 concentration += (m.0 as f64 / 86400.0)
@@ -131,7 +131,7 @@ impl AirModel {
     ) -> Result<(Vec<(SurfaceTarget, Stock)>, Stock)> {
         let mut deposited = Vec::new();
         let mut remaining = plume.emitted.clone();
-        for (c, m) in plume.emitted.entries() {
+        for (c, m) in plume.emitted.iter() {
             if !c.is("HCl") && !c.is("SO2") {
                 continue;
             }
@@ -162,7 +162,7 @@ impl AirModel {
                 let amount = ((m.0 as f64 * weight / sum.max(1.0)).floor() as u128).min(budget);
                 if amount != 0 {
                     let mut stock = Stock::default();
-                    stock.add_one(Chemical::new(c.formula(), Phase::Aqueous)?, amount)?;
+                    stock.add_one(c.with_phase(Phase::Aqueous), amount)?;
                     deposited.push((target, stock));
                     remaining.remove(c, amount)?;
                     budget -= amount;
@@ -201,8 +201,8 @@ impl Plume {
         self.emitted.validate()?;
         ensure(
             self.emitted
-                .entries()
-                .keys()
+                .iter()
+                .map(|(c, _)| c)
                 .all(|c| c.phase() == Phase::Gas),
             "nongas plume",
         )?;

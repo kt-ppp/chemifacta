@@ -116,6 +116,42 @@ fn kg_stock(entries: impl IntoIterator<Item = (Chemical, f64)>) -> Result<Stock>
             .collect::<Result<Vec<_>>>()?,
     )?)
 }
+fn preview_water(environment: &Environment, node: u32, liters: u64) -> Result<Stock> {
+    let source = &environment
+        .water_nodes()
+        .get(&node)
+        .ok_or_else(|| chemifacta_environment::Error::Invalid("missing extraction node".into()))?
+        .stock;
+    let water = u128::from(liters) * 1_000_000_000;
+    let available = source.water_mass().0;
+    if water > available {
+        return Err(chemifacta_environment::Error::Invalid(
+            "water withdrawal exceeds stock".into(),
+        )
+        .into());
+    }
+    if water == 0 {
+        return Ok(Stock::default());
+    }
+    // Preserve Environment::extract_water's typed overflow: procurement treats
+    // it as an unavailable port, while unrelated daily production can continue.
+    let entries = source
+        .entries()
+        .iter()
+        .map(|(chemical, mass)| {
+            Ok((
+                chemical.clone(),
+                Micrograms(
+                    mass.0
+                        .checked_mul(water)
+                        .ok_or(chemifacta_environment::Error::Overflow)?
+                        / available,
+                ),
+            ))
+        })
+        .collect::<chemifacta_environment::Result<Vec<_>>>()?;
+    Ok(Stock::new(entries)?)
+}
 fn charge_value(value: f64) -> Result<u64> {
     ensure(
         value.is_finite() && value >= 0.0 && value < crate::MAX_MONEY as f64,
@@ -195,6 +231,57 @@ pub struct Factory {
     pub enabled: bool,
     settings: [f64; 11],
     equipment_count: u64,
+    // Derived from immutable process inputs; never a physical/saved inventory.
+    #[serde(skip)]
+    process_cache: ProcessCache,
+}
+// Cache equality deliberately ignores derived state (including cold loads).
+#[derive(Debug, Clone, Default)]
+struct ProcessCache(Option<std::sync::Arc<CachedProcess>>);
+impl PartialEq for ProcessCache {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+#[derive(Debug)]
+struct CachedProcess {
+    method: FactoryMethod,
+    settings: [u64; 11],
+    heat_gj_per_t: f64,
+    incoming: Stock,
+    external_inputs: Stock,
+}
+impl Factory {
+    fn process(&mut self, model: &ProcessModel) -> Result<std::sync::Arc<CachedProcess>> {
+        let key = self.settings.map(f64::to_bits);
+        if let Some(cache) = &self.process_cache.0
+            && cache.method == self.method
+            && cache.settings == key
+        {
+            return Ok(cache.clone());
+        }
+        let plan = ProcessPlan::solve(model, self.method.route(), settings(self.settings))?;
+        let mut incoming = Stock::default();
+        let mut external_inputs = Stock::default();
+        for load in &plan.metrics.location_loads {
+            if load.incoming {
+                let stock = load_stock(load)?;
+                merge(&mut incoming, &stock)?;
+                if !load.transport_required {
+                    merge(&mut external_inputs, &stock)?;
+                }
+            }
+        }
+        let cache = std::sync::Arc::new(CachedProcess {
+            method: self.method,
+            settings: key,
+            heat_gj_per_t: plan.metrics.external_heating_gj_per_t,
+            incoming,
+            external_inputs,
+        });
+        self.process_cache.0 = Some(cache.clone());
+        Ok(cache)
+    }
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct FactoryQuote {
@@ -257,6 +344,26 @@ pub struct RegionalIndustry {
     internal_water: Stock,
     industrial_ore: MassInventory,
     process_rounding_ug: i128,
+}
+// Bundled model and prices are immutable compiled inputs. Cache only successful
+// construction; invalid bundled inputs still return the original typed error.
+fn process_model() -> Result<&'static ProcessModel> {
+    static MODEL: std::sync::OnceLock<ProcessModel> = std::sync::OnceLock::new();
+    if let Some(model) = MODEL.get() {
+        return Ok(model);
+    }
+    let model = ProcessModel::soda()?;
+    let _ = MODEL.set(model);
+    Ok(MODEL.get().expect("initialized model"))
+}
+fn bundled_costs() -> Result<&'static Costs> {
+    static COSTS: std::sync::OnceLock<Costs> = std::sync::OnceLock::new();
+    if let Some(costs) = COSTS.get() {
+        return Ok(costs);
+    }
+    let costs = Costs::bundled()?;
+    let _ = COSTS.set(costs);
+    Ok(COSTS.get().expect("initialized costs"))
 }
 const PRODUCT_T_DAY: f64 = 0.01;
 fn stored(s: &SodaSettings) -> [f64; 11] {
@@ -587,6 +694,7 @@ impl RegionalIndustry {
                 enabled: true,
                 settings: stored(&quote.settings),
                 equipment_count: quote.equipment_count,
+                process_cache: ProcessCache::default(),
             },
         );
         next.next_id = id + 1;
@@ -689,8 +797,8 @@ impl RegionalIndustry {
         let mut emissions = Vec::new();
         let mut charges = Vec::new();
         let mut produced = Vec::new();
-        let model = ProcessModel::soda()?;
-        let costs = Costs::bundled()?;
+        let model = process_model()?;
+        let costs = bundled_costs()?;
         let labor_rate = economy.labor_quote(1)?;
         let extra_labor = extra
             .checked_mul(labor_rate)
@@ -711,12 +819,10 @@ impl RegionalIndustry {
                 .feeds
                 .iter()
                 .all(|f| contains(&f.stock, &f.daily_stock));
-            let mut operating = operation_charges(&factory, &costs)?;
-            let plan =
-                ProcessPlan::solve(&model, factory.method.route(), settings(factory.settings))?;
-            let heat = charge_value(
-                plan.metrics.external_heating_gj_per_t * PRODUCT_T_DAY * costs.external_heat_per_gj,
-            )?;
+            let mut operating = operation_charges(&factory, costs)?;
+            let process = factory.process(model)?;
+            let heat =
+                charge_value(process.heat_gj_per_t * PRODUCT_T_DAY * costs.external_heat_per_gj)?;
             if heat > 0 {
                 operating.push((
                     LedgerCategory::FuelAndRawMaterial,
@@ -733,18 +839,7 @@ impl RegionalIndustry {
                 for feed in &mut factory.feeds {
                     subtract(&mut feed.stock, &feed.daily_stock)?;
                 }
-                let plan =
-                    ProcessPlan::solve(&model, factory.method.route(), settings(factory.settings))?;
-                let mut incoming = Stock::default();
-                for load in &plan.metrics.location_loads {
-                    if load.incoming {
-                        let stock = load_stock(load)?;
-                        merge(&mut incoming, &stock)?;
-                        if !load.transport_required {
-                            merge(&mut self.external_inputs, &stock)?;
-                        }
-                    }
-                }
+                merge(&mut self.external_inputs, &process.external_inputs)?;
                 let mut outgoing = Stock::default();
                 for (port, stock) in &factory.outputs {
                     merge(&mut outgoing, stock)?;
@@ -757,7 +852,7 @@ impl RegionalIndustry {
                     }
                 }
                 let delta = i128::try_from(mass(&outgoing)?).map_err(error)?
-                    - i128::try_from(mass(&incoming)?).map_err(error)?;
+                    - i128::try_from(mass(&process.incoming)?).map_err(error)?;
                 ensure(
                     delta.abs() <= 1000,
                     "process mass residual exceeds boundary quantization",
@@ -792,13 +887,8 @@ impl RegionalIndustry {
                 {
                     continue;
                 }
-                let before = self.clone();
-                let before_world = region.clone();
-                let before_emissions = emissions.len();
-                match self.procure(region, &factory, index, next_day, &mut emissions) {
-                    Ok((cost, transport, disposal))
-                        if cost.saturating_add(transport).saturating_add(disposal) <= funds =>
-                    {
+                match self.procure(region, &factory, index, next_day, &mut emissions, funds) {
+                    Ok(Some((cost, transport, disposal))) => {
                         funds -= cost + transport + disposal;
                         if cost > 0 {
                             charges.push((
@@ -818,17 +908,13 @@ impl RegionalIndustry {
                             merge(&mut factory.feeds[index].stock, &feed.daily_stock)?;
                         }
                     }
-                    Ok(_)
+                    Ok(None)
                     | Err(RegionalError::Unavailable(_))
                     | Err(RegionalError::World(chemifacta_world::WorldError::Insufficient))
                     | Err(RegionalError::Logistics(
                         chemifacta_logistics::LogisticsError::Capacity,
                     ))
-                    | Err(RegionalError::Environment(_)) => {
-                        *self = before;
-                        *region = before_world;
-                        emissions.truncate(before_emissions);
-                    }
+                    | Err(RegionalError::Environment(_)) => {}
                     Err(e) => return Err(e),
                 }
             }
@@ -962,7 +1048,8 @@ impl RegionalIndustry {
         index: usize,
         day: u64,
         emissions: &mut Vec<Emission>,
-    ) -> Result<(u64, u64, u64)> {
+        funds: u64,
+    ) -> Result<Option<(u64, u64, u64)>> {
         let feed = &factory.feeds[index];
         let target = &feed.daily_stock;
         // M12b ammonia brine expresses NaCl as charge-balanced Na+/Cl-.
@@ -979,6 +1066,13 @@ impl RegionalIndustry {
             target.clone()
         };
         let sourcing = &supply_target;
+        // Prepare on small local values. A rejected port must not copy or mutate
+        // unrelated factories, environmental nodes, or the whole regional state.
+        let mut water_debit = None;
+        let mut ore_world = None;
+        let mut external_inputs = self.external_inputs.clone();
+        let mut internal_water = self.internal_water.clone();
+        let mut industrial_ore = self.industrial_ore.clone();
         let mut raw = match feed.source.origin {
             Origin::Public if feed.material == Material::Water => {
                 let node = self
@@ -992,12 +1086,13 @@ impl RegionalIndustry {
                     .ok_or_else(|| error("mapped water intake"))?;
                 let liters = u64::try_from(sourcing.water_mass().0.div_ceil(1_000_000_000))
                     .map_err(error)?;
-                let stock = self.environment.extract_water(node, liters)?;
-                merge(&mut self.internal_water, &stock)?;
+                let stock = preview_water(&self.environment, node, liters)?;
+                water_debit = Some((node, liters));
+                merge(&mut internal_water, &stock)?;
                 stock
             }
             Origin::Public => {
-                merge(&mut self.external_inputs, target)?;
+                merge(&mut external_inputs, target)?;
                 target.clone()
             }
             Origin::Lake(_) => {
@@ -1034,10 +1129,10 @@ impl RegionalIndustry {
                             .div_ceil(1_000_000_000);
                     liters = liters.max(required);
                 }
-                let stock = self
-                    .environment
-                    .extract_water(node, u64::try_from(liters).map_err(error)?)?;
-                merge(&mut self.internal_water, &stock)?;
+                let liters = u64::try_from(liters).map_err(error)?;
+                let stock = preview_water(&self.environment, node, liters)?;
+                water_debit = Some((node, liters));
+                merge(&mut internal_water, &stock)?;
                 stock
             }
             Origin::Deposit(id) => {
@@ -1070,9 +1165,12 @@ impl RegionalIndustry {
                     .ok_or_else(|| error("ore demand overflow"))?
                     .div_ceil(available)
                     + 2;
-                let ore = region.extract_ore(id, Grams(u64::try_from(grams).map_err(error)?))?;
-                self.industrial_ore = MassInventory::new(
-                    self.industrial_ore
+                let mut prospective = region.clone();
+                let ore =
+                    prospective.extract_ore(id, Grams(u64::try_from(grams).map_err(error)?))?;
+                ore_world = Some(prospective);
+                industrial_ore = MassInventory::new(
+                    industrial_ore
                         .components()
                         .iter()
                         .chain(ore.components())
@@ -1113,7 +1211,7 @@ impl RegionalIndustry {
         } else {
             Stock::new(cleaned)?
         };
-        let costs = Costs::bundled()?;
+        let costs = bundled_costs()?;
         let upstream_disposal = charge_value(
             mass(&raw)? as f64 / 1e9
                 * if raw.water_mass().0 > 0 {
@@ -1122,41 +1220,72 @@ impl RegionalIndustry {
                     costs.solid_waste_per_kg
                 },
         )?;
+        let mut upstream_emission = None;
         if mass(&raw)? > 0 {
             let mut source_factory = factory.clone();
             source_factory.position = self.logistics.network().nodes()[&feed.source.node].position;
-            emissions.push(self.emission(
+            upstream_emission = Some(self.emission(
                 &source_factory,
                 &format!("upstream:{}", feed.port),
                 raw,
                 day,
             )?);
         }
-        let raw_cost = purchase_cost(feed, &costs)?;
-        if feed.source.node == factory.site {
-            return Ok((raw_cost, 0, upstream_disposal));
+        let raw_cost = purchase_cost(feed, costs)?;
+        let mut prospective_logistics = None;
+        let mut new_transit = None;
+        let transport = if feed.source.node == factory.site {
+            0
+        } else {
+            let mut logistics = self.logistics.clone();
+            let mut request = feed.route.request.clone();
+            request.amount =
+                FreightGrams(u64::try_from(mass(&lot)?.div_ceil(1_000_000)).map_err(error)?);
+            logistics.deposit(request.from, &request.cargo, request.amount)?;
+            let shipment = logistics.dispatch(&request)?;
+            let transport = logistics.shipments()[&shipment]
+                .quote
+                .cost_microcredits
+                .div_ceil(1_000_000);
+            new_transit = Some((
+                shipment,
+                Transit {
+                    factory: factory.id,
+                    port: feed.port.clone(),
+                    stock: lot,
+                },
+            ));
+            prospective_logistics = Some(logistics);
+            transport
+        };
+        if raw_cost
+            .saturating_add(transport)
+            .saturating_add(upstream_disposal)
+            > funds
+        {
+            return Ok(None);
         }
-        let mut request = feed.route.request.clone();
-        // Replace handling residue with an additional source lot on subsequent
-        // days; the full chemical loss is emitted to the environment on arrival.
-        request.amount =
-            FreightGrams(u64::try_from(mass(&lot)?.div_ceil(1_000_000)).map_err(error)?);
-        self.logistics
-            .deposit(request.from, &request.cargo, request.amount)?;
-        let shipment = self.logistics.dispatch(&request)?;
-        let transport = self.logistics.shipments()[&shipment]
-            .quote
-            .cost_microcredits
-            .div_ceil(1_000_000);
-        self.transit.insert(
-            shipment,
-            Transit {
-                factory: factory.id,
-                port: feed.port.clone(),
-                stock: lot,
-            },
-        );
-        Ok((raw_cost, transport, upstream_disposal))
+        // Every expected refusal happened above. Later errors abort the outer
+        // day transaction; they must not be swallowed after a partial commit.
+        if let Some((node, liters)) = water_debit {
+            self.environment.extract_water(node, liters)?;
+        }
+        if let Some(world) = ore_world {
+            *region = world;
+        }
+        if let Some(logistics) = prospective_logistics {
+            self.logistics = logistics;
+        }
+        if let Some((id, transit)) = new_transit {
+            self.transit.insert(id, transit);
+        }
+        self.external_inputs = external_inputs;
+        self.internal_water = internal_water;
+        self.industrial_ore = industrial_ore;
+        if let Some(emission) = upstream_emission {
+            emissions.push(emission);
+        }
+        Ok(Some((raw_cost, transport, upstream_disposal)))
     }
     /// Returns an independently owned product lot and debits the warehouse once.
     /// Caller must consume this transfer on market/order success, or retain it.
@@ -1432,7 +1561,7 @@ impl RegionalIndustry {
             runtime: &'a RegionalIndustry,
         }
         let bytes = serde_json::to_vec(&Save {
-            version: 1,
+            version: 2,
             runtime: self,
         })
         .map_err(error)?;
@@ -1449,7 +1578,10 @@ impl RegionalIndustry {
             runtime: RegionalIndustry,
         }
         let save: Save = serde_json::from_slice(bytes).map_err(error)?;
-        ensure(save.version == 1, "unsupported regional save version")?;
+        ensure(
+            matches!(save.version, 1 | 2),
+            "unsupported regional save version",
+        )?;
         save.runtime.validate(region)?;
         Ok(save.runtime)
     }
@@ -1573,19 +1705,21 @@ pub fn material_label(m: Material) -> &'static str {
     }
 }
 
-/// Canonical sub-archives are JSON strings. Accept the first M14 development
+/// Canonical sub-archives are nested JSON. Accept M14 JSON strings and its first development
 /// wrapper (byte arrays) without resetting any physical state.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum ArchivedJson {
     Text(String),
     LegacyBytes(Vec<u8>),
+    Object(serde_json::Value),
 }
 impl ArchivedJson {
     fn bytes(self) -> Vec<u8> {
         match self {
             Self::Text(s) => s.into_bytes(),
             Self::LegacyBytes(b) => b,
+            Self::Object(value) => serde_json::to_vec(&value).expect("JSON value"),
         }
     }
 }
@@ -1595,9 +1729,10 @@ mod environment_save {
         s: &Environment,
         serializer: S,
     ) -> std::result::Result<S::Ok, S::Error> {
-        String::from_utf8(s.save_json().map_err(serde::ser::Error::custom)?)
-            .map_err(serde::ser::Error::custom)?
-            .serialize(serializer)
+        let value: serde_json::Value =
+            serde_json::from_slice(&s.save_json().map_err(serde::ser::Error::custom)?)
+                .map_err(serde::ser::Error::custom)?;
+        value.serialize(serializer)
     }
     pub fn deserialize<'de, D: serde::Deserializer<'de>>(
         d: D,
@@ -1612,9 +1747,10 @@ mod logistics_save {
         s: &LogisticsState,
         serializer: S,
     ) -> std::result::Result<S::Ok, S::Error> {
-        String::from_utf8(s.save_json().map_err(serde::ser::Error::custom)?)
-            .map_err(serde::ser::Error::custom)?
-            .serialize(serializer)
+        let value: serde_json::Value =
+            serde_json::from_slice(&s.save_json().map_err(serde::ser::Error::custom)?)
+                .map_err(serde::ser::Error::custom)?;
+        value.serialize(serializer)
     }
     pub fn deserialize<'de, D: serde::Deserializer<'de>>(
         d: D,
@@ -1627,6 +1763,94 @@ mod logistics_save {
 #[cfg(test)]
 mod integration_boundaries {
     use super::*;
+    #[test]
+    fn procurement_preview_preserves_environment_overflow_refusal() {
+        use chemifacta_environment::{AirModel, WaterKind, WaterNode};
+        let environment = Environment::new(
+            0,
+            vec![WaterNode {
+                id: 1,
+                position: Point { x_m: 0, z_m: 0 },
+                downstream: None,
+                kind: WaterKind::Reach,
+                stock: Stock::new([
+                    (
+                        Chemical::new("H2O", Phase::Liquid).unwrap(),
+                        Micrograms(1_000_000_000),
+                    ),
+                    (
+                        Chemical::new("CaS", Phase::Solid).unwrap(),
+                        Micrograms(u128::MAX / 2),
+                    ),
+                ])
+                .unwrap(),
+                annual_input: Stock::default(),
+            }],
+            vec![],
+            vec![],
+            vec![],
+            AirModel::bundled().unwrap(),
+        )
+        .unwrap();
+        assert!(matches!(
+            preview_water(&environment, 1, 1),
+            Err(RegionalError::Environment(
+                chemifacta_environment::Error::Overflow
+            ))
+        ));
+        let mut original = environment.clone();
+        assert!(matches!(
+            original.extract_water(1, 1),
+            Err(chemifacta_environment::Error::Overflow)
+        ));
+        assert_eq!(original, environment);
+    }
+    #[test]
+    fn cached_process_invalidates_settings_method_and_invalid_input() {
+        let model = process_model().unwrap();
+        let mut factory = Factory {
+            id: 1,
+            site: NodeId(1),
+            position: Position { x_m: 0, z_m: 0 },
+            method: FactoryMethod::Ammonia,
+            start_day: 1,
+            status: FactoryStatus::Stopped,
+            waiting_days: 0,
+            product_kg_per_day: 10.0,
+            operating_silver_per_day: 0,
+            feeds: vec![],
+            outputs: BTreeMap::new(),
+            byproducts: Stock::default(),
+            produced_days: 0,
+            enabled: true,
+            settings: stored(&SodaSettings::default()),
+            equipment_count: 0,
+            process_cache: ProcessCache::default(),
+        };
+        let first = factory.process(model).unwrap();
+        assert!(std::sync::Arc::ptr_eq(
+            &first,
+            &factory.process(model).unwrap()
+        ));
+        factory.settings[4] = 0.8;
+        let changed = factory.process(model).unwrap();
+        assert!(!std::sync::Arc::ptr_eq(&first, &changed));
+        assert_ne!(first.external_inputs, changed.external_inputs);
+        factory.process_cache = ProcessCache::default();
+        let fresh = factory.process(model).unwrap();
+        assert_eq!(changed.incoming, fresh.incoming);
+        assert_eq!(changed.external_inputs, fresh.external_inputs);
+        assert_eq!(
+            changed.heat_gj_per_t.to_bits(),
+            fresh.heat_gj_per_t.to_bits()
+        );
+        factory.method = FactoryMethod::Sulfate;
+        let sulfate = factory.process(model).unwrap();
+        assert!(!std::sync::Arc::ptr_eq(&fresh, &sulfate));
+        assert_ne!(fresh.incoming, sulfate.incoming);
+        factory.settings[4] = f64::NAN;
+        assert!(factory.process(model).is_err());
+    }
     #[test]
     fn archive_wrapper_keeps_legacy_bytes() {
         let canonical = br#"{"version":1}"#;

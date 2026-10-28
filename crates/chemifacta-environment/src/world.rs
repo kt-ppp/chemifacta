@@ -5,16 +5,19 @@ use crate::{
 use chemifacta_world::{Cell, Position, RegionTruth};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 /// Stable initial shoreline and drainage mapping, stored with Environment.
 /// Water/land geometry does not follow a moving shoreline in this first model.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorldGrid {
-    side: u32,
-    spacing_m: u32,
-    water_nodes: Vec<u32>,
-    land_cells: Vec<Option<u32>>,
+    pub(crate) side: u32,
+    pub(crate) spacing_m: u32,
+    #[serde(with = "crate::shared")]
+    pub(crate) water_nodes: Arc<Vec<u32>>,
+    #[serde(with = "crate::shared")]
+    pub(crate) land_cells: Arc<Vec<Option<u32>>>,
 }
 impl WorldGrid {
     pub fn side(&self) -> u32 {
@@ -155,7 +158,7 @@ impl Environment {
             let mut allocated = Stock::default();
             for i in &members {
                 let stock = annual_inputs.entry(*i).or_default();
-                for (c, m) in annual.entries() {
+                for (c, m) in annual.iter() {
                     let share = m.0.checked_mul(quarter_area(*i)).ok_or(Error::Overflow)? / area;
                     stock.add_one(c.clone(), share)?;
                     allocated.add_one(c.clone(), share)?;
@@ -163,7 +166,7 @@ impl Environment {
             }
             // Assign the small integer partition residual to a fixed cell.
             let first = annual_inputs.entry(members[0]).or_default();
-            for (c, m) in annual.entries() {
+            for (c, m) in annual.iter() {
                 first.add_one(c.clone(), m.0 - allocated.mass(c).0)?;
             }
         }
@@ -191,15 +194,15 @@ impl Environment {
         let mut grid = WorldGrid {
             side,
             spacing_m: terrain.spacing_m(),
-            water_nodes: Vec::with_capacity(len),
-            land_cells: Vec::with_capacity(len),
+            water_nodes: Arc::new(Vec::with_capacity(len)),
+            land_cells: Arc::new(Vec::with_capacity(len)),
         };
         for i in 0..lake_id {
             let position = point(cell(i));
             let area_m2 = u64::try_from(quarter_area(i) / 4).map_err(|_| Error::Overflow)?;
             if wet(i) {
-                grid.water_nodes.push(lake_id);
-                grid.land_cells.push(None);
+                Arc::make_mut(&mut grid.water_nodes).push(lake_id);
+                Arc::make_mut(&mut grid.land_cells).push(None);
                 surfaces.push(Surface {
                     position,
                     area_m2: area_m2.max(1),
@@ -208,13 +211,13 @@ impl Environment {
                 });
                 continue;
             }
-            grid.water_nodes.push(i);
-            grid.land_cells.push(Some(i));
+            Arc::make_mut(&mut grid.water_nodes).push(i);
+            Arc::make_mut(&mut grid.land_cells).push(Some(i));
             let mut stock = Stock::default();
             // Provisional one-day mixed channel/overland storage, initialized
             // with the same background composition as the contributing runoff.
             // This is explicit additional INITIAL stock, not copied lake water.
-            for (chemical, mass) in accumulated[i as usize].entries() {
+            for (chemical, mass) in accumulated[i as usize].iter() {
                 stock.add_one(chemical.clone(), mass.0 / 365)?;
             }
             let next = terrain

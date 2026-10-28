@@ -66,7 +66,7 @@ pub fn water_indicators(stock: &Stock) -> Result<WaterIndicators> {
     let mut ph_supported = true;
     let mut chloride_supported = true;
     let mut notes = vec!["Modelled dissolved equivalents per solvent-water L; not an instrument measurement. Solubility/activity and solute volume are omitted.".into()];
-    for (c, m) in stock.entries() {
+    for (c, m) in stock.iter() {
         if c.phase() == Phase::Solid {
             ph_supported = false;
             notes.push("Solid/suspended inventory is retained; dissolution, precipitation and sorption are unmodelled.".into());
@@ -205,7 +205,7 @@ impl Environment {
         let mut concentration = 0.0;
         let mut unavailable = false;
         for plume in &self.last_plumes {
-            if !plume.emitted.entries().keys().any(|c| c.is("HCl")) {
+            if !plume.emitted.iter().map(|(c, _)| c).any(|c| c.is("HCl")) {
                 continue;
             }
             match self.air.ground_ug_m3(plume, position, "HCl")? {

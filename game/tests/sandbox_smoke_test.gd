@@ -1,4 +1,5 @@
 extends SceneTree
+const Archive = preload("res://scripts/workspace_archive.gd")
 const Fixture = preload("res://tests/challenge_fixture.gd")
 const SAVE := "user://s-test.json"
 var checks := 0
@@ -83,17 +84,44 @@ func run() -> void:
 	check(sandbox.state().funds == 8000 + sum, "ledger reconciles funds")
 	sandbox.elapsed_hours = 25.0 # A frame may leave bounded catch-up work queued.
 	check(workspace.save_workspace(SAVE).ok, "save all domains including queued clock time")
-	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	var saved_file := FileAccess.get_file_as_string(SAVE)
+	var saved: Dictionary = Archive.decode(saved_file).payload
 	check(saved.schema == 2 and saved.has("economy_json") and saved.has("world_json"), "economic and world save bundle")
+	var saved_world: String = saved.world_json
+	var saved_economy: String = saved.economy_json
 	check(sandbox.advance_days(2).ok, "advance while ledger visible")
+	var replay_world: String = root.get_node("RegionWorkspace").session.save_json()
+	var replay_economy: String = sandbox.session.export_json().json
 	check(sandbox.state().day == 3 and root.get_node("RegionWorkspace").dto.day == 2 and sandbox.state().logistics_day == 2, "single clock for world logistics economy")
 	check(workspace.load_workspace(SAVE).ok, "restore all domains")
 	check(sandbox.state().day == 1 and sandbox.state().orders[0].state == "delivered", "money orders clock restored")
 	check(sandbox.elapsed_hours == 25.0, "pending catch-up time survives save and restore")
+	check(root.get_node("RegionWorkspace").session.save_json() == saved_world and sandbox.session.export_json().json == saved_economy, "Compressed save restores every world/economy bit through exact canonical JSON")
+	check(sandbox.advance_days(2).ok, "replay identical days from restored workspace")
+	check(root.get_node("RegionWorkspace").session.save_json() == replay_world and sandbox.session.export_json().json == replay_economy, "Compressed restore replays world, environment, logistics and economy byte for byte")
+	check(workspace.load_workspace(SAVE).ok, "restore initial workspace after replay comparison")
+	var region: Node = root.get_node("RegionWorkspace")
+	var facility: Node = root.get_node("FacilityWorkspace")
+	var sessions := [workspace.lab, workspace.notebook, workspace.challenge, facility.data, sandbox.session, region.session]
+	var invalid_envelope: Dictionary = JSON.parse_string(saved_file)
+	invalid_envelope.sha256 = "0".repeat(64)
+	var corrupt_file := FileAccess.open(SAVE, FileAccess.WRITE)
+	corrupt_file.store_string(JSON.stringify(invalid_envelope))
+	corrupt_file.close()
+	check(not workspace.load_workspace(SAVE).ok, "damaged compressed workspace rejected")
+	check(sessions == [workspace.lab, workspace.notebook, workspace.challenge, facility.data, sandbox.session, region.session] and region.session.save_json() == saved_world and sandbox.session.export_json().json == saved_economy and sandbox.elapsed_hours == 25.0, "damaged envelope leaves all live sessions and clock atomically untouched")
+	# A sparse file exercises the disk limit before parsing/allocation, without
+	# constructing a 128 MiB test string or depending on compressibility.
+	corrupt_file = FileAccess.open(SAVE, FileAccess.WRITE)
+	corrupt_file.seek(Archive.MAX_BYTES)
+	corrupt_file.store_8(0)
+	corrupt_file.close()
+	check(not workspace.load_workspace(SAVE).ok, "oversized disk save rejected before reading")
+	check(sessions == [workspace.lab, workspace.notebook, workspace.challenge, facility.data, sandbox.session, region.session] and sandbox.elapsed_hours == 25.0, "oversized save preserves all live sessions and clock")
 	var exported: String = sandbox.session.export_json().json
 	saved.economy_json = "{}"
 	var file := FileAccess.open(SAVE, FileAccess.WRITE)
-	file.store_string(JSON.stringify(saved))
+	file.store_string(Archive.encode(JSON.stringify(saved)).json)
 	file.close()
 	check(not workspace.load_workspace(SAVE).ok, "corrupt economy rejected atomically")
 	check(sandbox.session.export_json().json == exported, "failed load leaves economy intact")

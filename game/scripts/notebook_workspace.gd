@@ -3,6 +3,7 @@ extends Node
 
 const SAVE_PATH := "user://research-workspace.json"
 const MAX_BYTES := 128 * 1024 * 1024
+const Archive = preload("res://scripts/workspace_archive.gd")
 var lab: RefCounted
 var notebook: RefCounted
 var challenge: RefCounted
@@ -114,11 +115,14 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 		"active_sample": str(active_sample), "day": str(day)})
 	if payload.to_utf8_buffer().size() > MAX_BYTES:
 		return failure("保存サイズの上限を超えています。")
+	var archive := Archive.encode(payload)
+	if not archive.get("ok", false):
+		return archive
 	var temporary := path + ".tmp"
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
 		return failure("保存先を開けません。")
-	file.store_string(payload)
+	file.store_string(archive.json)
 	file.flush()
 	var result := file.get_error()
 	file.close()
@@ -137,12 +141,16 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		return failure("保存された研究ノートを開けません。")
 	if file.get_length() > MAX_BYTES:
 		return failure("保存サイズの上限を超えています。")
-	var payload: Variant = JSON.parse_string(file.get_as_text())
+	var text := file.get_as_text()
 	var read_error := file.get_error()
 	file.close()
 	if read_error != OK and read_error != ERR_FILE_EOF:
 		return failure("研究ノートを読み込めませんでした。")
-	if not payload is Dictionary or (payload.get("schema") != 1 and payload.get("schema") != 2) or not payload.get("notebook_json") is String or not payload.get("lab_json") is String:
+	var archive := Archive.decode(text)
+	if not archive.get("ok", false):
+		return archive
+	var payload: Dictionary = archive.payload
+	if not payload.get("notebook_json") is String or not payload.get("lab_json") is String:
 		return failure("保存形式が対応していません。")
 	var candidate_note: RefCounted = ClassDB.instantiate("NotebookSession")
 	var candidate_lab: RefCounted = ClassDB.instantiate("LabSession")

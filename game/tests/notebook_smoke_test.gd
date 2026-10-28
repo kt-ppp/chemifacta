@@ -1,4 +1,5 @@
 extends SceneTree
+const Archive = preload("res://scripts/workspace_archive.gd")
 ## Exercises the real LabSession -> NotebookRecord::from_lab -> NotebookSession
 ## boundary and the research workspace. Run with tools/test-godot.sh.
 
@@ -542,13 +543,15 @@ func _first_edit(node: Node) -> LineEdit:
 
 
 func _test_workspace(workspace: Node) -> void:
+	_test_archive_codec()
 	var note_before: String = workspace.notebook.export_json().json
 	var lab_before: Dictionary = workspace.lab.get_player_state()
 	var links_before: Dictionary = workspace.record_links.duplicate(true)
 	var day_before: int = workspace.day
 	check(workspace.save_workspace(WORKSPACE_PATH).ok, "Workspace saves notebook, replay and associations together")
 	var saved := FileAccess.get_file_as_string(WORKSPACE_PATH)
-	var payload: Dictionary = JSON.parse_string(saved)
+	check(JSON.parse_string(saved).schema == 3, "New disk saves use compressed schema 3")
+	var payload: Dictionary = Archive.decode(saved).payload
 	check(safe_keys(JSON.parse_string(payload.notebook_json)), "Workspace notebook payload contains no truth keys")
 	workspace.notebook.add_claim(99, "保存後の変更")
 	workspace.lab.execute_json(JSON.stringify({"Advance": {"seconds": 1.0}}))
@@ -584,6 +587,13 @@ func _test_workspace(workspace: Node) -> void:
 	if file != null:
 		file.store_string(saved)
 		file.close()
+	# Reusing the unwrapped payload also exercises historical schema 2 loading.
+	file = FileAccess.open(WORKSPACE_PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify(payload))
+	file.close()
+	check(workspace.load_workspace(WORKSPACE_PATH).ok, "Legacy uncompressed schema 2 still loads")
+	check(workspace.notebook.export_json().json == note_before, "Legacy schema 2 preserves notebook JSON exactly")
+	check(workspace.save_workspace(WORKSPACE_PATH).ok and JSON.parse_string(FileAccess.get_file_as_string(WORKSPACE_PATH)).schema == 3, "Legacy schema 2 migrates to schema 3 on next save")
 
 
 func _reject_workspace(workspace: Node, payload: Dictionary, message: String) -> void:
@@ -597,11 +607,60 @@ func _reject_workspace(workspace: Node, payload: Dictionary, message: String) ->
 	check(file != null, "Open corrupt-workspace test file")
 	if file == null:
 		return
-	file.store_string(JSON.stringify(payload))
+	file.store_string(Archive.encode(JSON.stringify(payload)).json)
 	file.close()
 	var result: Dictionary = workspace.load_workspace(WORKSPACE_PATH)
 	check(not result.get("ok", true), message + " rejected")
 	check(workspace.notebook == note and workspace.lab == lab and note.export_json().json == note_before and lab.get_player_state() == lab_before and workspace.record_links == links_before and workspace.day == day_before and workspace.active_template == 1 and workspace.active_sample == 1, message + " preserves both live sessions and associations atomically")
+
+
+func _test_archive_codec() -> void:
+	# These numerals must stay inside opaque Rust JSON strings, never be parsed
+	# and reserialized as Godot doubles (u64, i64 and adjacent f64 values).
+	var truth := '{"u64":18446744073709551615,"id":9007199254740993,"i64":-9223372036854775808,"f64":1.0000000000000002,"tiny":5e-324,"negative_zero":-0.0,"label":"研究ノート"}'
+	var document := JSON.stringify({"schema": 2, "world_json": truth, "economy_json": truth})
+	var encoded := Archive.encode(document)
+	check(encoded.ok, "Archive encodes UTF-8 workspace")
+	var decoded := Archive.decode(encoded.json)
+	check(decoded.ok and decoded.payload.world_json == truth and decoded.payload.economy_json == truth, "Archive preserves opaque integers, f64 numerals and Unicode byte for byte")
+	var envelope: Dictionary = JSON.parse_string(encoded.json)
+	var compressed := Marshalls.base64_to_raw(envelope.data)
+	check(compressed.decompress(int(envelope.uncompressed_bytes), FileAccess.COMPRESSION_ZSTD) == document.to_utf8_buffer(), "Decompressed document is the original UTF-8 bytes")
+	for schema in [1, 2]:
+		check(Archive.decode(JSON.stringify({"schema": schema})).ok, "Archive accepts legacy schema %d" % schema)
+	for invalid in ["", "{bad", "[]", '{"schema":99}']:
+		check(not Archive.decode(invalid).ok, "Archive rejects malformed/unknown root " + invalid)
+	var changes := {"schema": 4, "codec": "gzip-base64", "data": "!bad", "sha256": "bad", "uncompressed_bytes": 0}
+	for field: String in changes:
+		var bad := envelope.duplicate(true)
+		bad[field] = changes[field]
+		check(not Archive.decode(JSON.stringify(bad)).ok, "Archive rejects invalid " + field)
+	for field: String in envelope:
+		for value: Variant in [null, true, false, "3", [], {}]:
+			var bad := envelope.duplicate(true)
+			bad[field] = value
+			check(not Archive.decode(JSON.stringify(bad)).ok, "Archive rejects foreign metadata type for " + field)
+	for size: Variant in [-1, 1.5, "100", true, Archive.MAX_BYTES + 1, 1, int(envelope.uncompressed_bytes) + 1]:
+		var bad := envelope.duplicate(true)
+		bad.uncompressed_bytes = size
+		check(not Archive.decode(JSON.stringify(bad)).ok, "Archive rejects invalid or mismatched decompression length " + str(size))
+	for data in ["", "a===", "AB==", "AAA\n", "AAAA\n", "!!!!", Marshalls.raw_to_base64(compressed.slice(0, compressed.size() - 1)), Marshalls.raw_to_base64("not zstd".to_utf8_buffer())]:
+		var bad := envelope.duplicate(true)
+		bad.data = data
+		check(not Archive.decode(JSON.stringify(bad)).ok, "Archive rejects invalid Base64 or truncated/corrupt compressed frame")
+	var bad := envelope.duplicate(true)
+	bad.sha256 = "0".repeat(64)
+	check(not Archive.decode(JSON.stringify(bad)).ok, "Archive rejects checksum mismatch")
+	bad = envelope.duplicate(true)
+	bad.unexpected = true
+	check(not Archive.decode(JSON.stringify(bad)).ok, "Archive rejects unknown envelope fields")
+	for invalid in ['{"schema":1}', '{"schema":true}', '{"schema":"2"}', '{"schema":[]}', '{"schema":{}}', encoded.json, '{bad', '[]']:
+		check(not Archive.decode(Archive.encode(invalid).json).ok, "Archive rejects nested wrapper or invalid inner workspace")
+	# The decoded payload itself may be much larger than the claimed output.
+	# This exercises the actual decompressor's bound, not only header checks.
+	var bomb: Dictionary = JSON.parse_string(Archive.encode(JSON.stringify({"schema": 2, "padding": "x".repeat(1024 * 1024)})).json)
+	bomb.uncompressed_bytes = 16
+	check(not Archive.decode(JSON.stringify(bomb)).ok, "Compression bomb cannot exceed its validated output allocation")
 
 
 func _button_with_text(node: Node, text: String) -> Button:

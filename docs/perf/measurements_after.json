@@ -1,0 +1,204 @@
+[
+  {
+    "label": "after",
+    "median": {
+      "clone_commit_drop_ms_per_day": 2.349264699999999,
+      "conservation_balanced": true,
+      "economy_save_bytes": 68865,
+      "environment_canonical_bytes": 2707390,
+      "environment_encoded_bytes": 2707390,
+      "factories": 1,
+      "logistics_encoded_bytes": 156278,
+      "measured_days": 10,
+      "produced_factory_days": 10,
+      "runtime_other_bytes": 10471,
+      "runtime_save_bytes": 2874139,
+      "stages_ms_per_day": {
+        "audits": 2.3258897000000003,
+        "economy": 0.46182159999999994,
+        "environment": 16.8799477,
+        "logistics": 0.0119823,
+        "production": 1.2930903,
+        "world": 0.0003303
+      },
+      "total_ms_per_day": 23.2979257,
+      "warmup_days": 3,
+      "world_save_bytes": 1069809
+    },
+    "runs": [
+      {
+        "clone_commit_drop_ms_per_day": 2.349264699999999,
+        "conservation_balanced": true,
+        "economy_save_bytes": 68865,
+        "environment_canonical_bytes": 2707390,
+        "environment_encoded_bytes": 2707390,
+        "factories": 1,
+        "logistics_encoded_bytes": 156278,
+        "measured_days": 10,
+        "produced_factory_days": 10,
+        "runtime_other_bytes": 10471,
+        "runtime_save_bytes": 2874139,
+        "stages_ms_per_day": {
+          "audits": 2.3258897000000003,
+          "economy": 0.4375426,
+          "environment": 16.8799477,
+          "logistics": 0.0118757,
+          "production": 1.2930903,
+          "world": 0.000315
+        },
+        "total_ms_per_day": 23.2979257,
+        "warmup_days": 3,
+        "world_save_bytes": 1069809
+      },
+      {
+        "clone_commit_drop_ms_per_day": 2.605176199999999,
+        "conservation_balanced": true,
+        "economy_save_bytes": 68865,
+        "environment_canonical_bytes": 2707390,
+        "environment_encoded_bytes": 2707390,
+        "factories": 1,
+        "logistics_encoded_bytes": 156278,
+        "measured_days": 10,
+        "produced_factory_days": 10,
+        "runtime_other_bytes": 10471,
+        "runtime_save_bytes": 2874139,
+        "stages_ms_per_day": {
+          "audits": 2.5949921,
+          "economy": 0.4959422,
+          "environment": 18.3307197,
+          "logistics": 0.0123993,
+          "production": 1.3837327,
+          "world": 0.00034920000000000003
+        },
+        "total_ms_per_day": 25.423311399999996,
+        "warmup_days": 3,
+        "world_save_bytes": 1069809
+      },
+      {
+        "clone_commit_drop_ms_per_day": 2.2059795000000015,
+        "conservation_balanced": true,
+        "economy_save_bytes": 68865,
+        "environment_canonical_bytes": 2707390,
+        "environment_encoded_bytes": 2707390,
+        "factories": 1,
+        "logistics_encoded_bytes": 156278,
+        "measured_days": 10,
+        "produced_factory_days": 10,
+        "runtime_other_bytes": 10471,
+        "runtime_save_bytes": 2874139,
+        "stages_ms_per_day": {
+          "audits": 2.2860492,
+          "economy": 0.46182159999999994,
+          "environment": 16.189915399999997,
+          "logistics": 0.0119823,
+          "production": 1.0891299,
+          "world": 0.0003303
+        },
+        "total_ms_per_day": 22.2452082,
+        "warmup_days": 3,
+        "world_save_bytes": 1069809
+      }
+    ]
+  },
+  {
+    "label": "after",
+    "median": {
+      "clone_commit_drop_ms_per_day": 3.4013728000000043,
+      "conservation_balanced": true,
+      "economy_save_bytes": 568890,
+      "environment_canonical_bytes": 2709403,
+      "environment_encoded_bytes": 2709403,
+      "factories": 10,
+      "logistics_encoded_bytes": 156287,
+      "measured_days": 10,
+      "produced_factory_days": 100,
+      "runtime_other_bytes": 92687,
+      "runtime_save_bytes": 2958377,
+      "stages_ms_per_day": {
+        "audits": 3.6706729000000005,
+        "economy": 26.0866604,
+        "environment": 18.6223705,
+        "logistics": 0.060092900000000005,
+        "production": 4.7837613,
+        "world": 0.0004517999999999999
+      },
+      "total_ms_per_day": 56.86507039999999,
+      "warmup_days": 3,
+      "world_save_bytes": 1071133
+    },
+    "runs": [
+      {
+        "clone_commit_drop_ms_per_day": 3.3816355999999885,
+        "conservation_balanced": true,
+        "economy_save_bytes": 568890,
+        "environment_canonical_bytes": 2709403,
+        "environment_encoded_bytes": 2709403,
+        "factories": 10,
+        "logistics_encoded_bytes": 156287,
+        "measured_days": 10,
+        "produced_factory_days": 100,
+        "runtime_other_bytes": 92687,
+        "runtime_save_bytes": 2958377,
+        "stages_ms_per_day": {
+          "audits": 3.6706729000000005,
+          "economy": 26.0866604,
+          "environment": 18.881795500000003,
+          "logistics": 0.060092900000000005,
+          "production": 4.7837613,
+          "world": 0.0004517999999999999
+        },
+        "total_ms_per_day": 56.86507039999999,
+        "warmup_days": 3,
+        "world_save_bytes": 1071133
+      },
+      {
+        "clone_commit_drop_ms_per_day": 3.4013728000000043,
+        "conservation_balanced": true,
+        "economy_save_bytes": 568890,
+        "environment_canonical_bytes": 2709403,
+        "environment_encoded_bytes": 2709403,
+        "factories": 10,
+        "logistics_encoded_bytes": 156287,
+        "measured_days": 10,
+        "produced_factory_days": 100,
+        "runtime_other_bytes": 92687,
+        "runtime_save_bytes": 2958377,
+        "stages_ms_per_day": {
+          "audits": 3.6321616,
+          "economy": 26.064167700000002,
+          "environment": 18.5001213,
+          "logistics": 0.05859679999999999,
+          "production": 4.735140299999999,
+          "world": 0.000486
+        },
+        "total_ms_per_day": 56.392046500000006,
+        "warmup_days": 3,
+        "world_save_bytes": 1071133
+      },
+      {
+        "clone_commit_drop_ms_per_day": 3.434990600000006,
+        "conservation_balanced": true,
+        "economy_save_bytes": 568890,
+        "environment_canonical_bytes": 2709403,
+        "environment_encoded_bytes": 2709403,
+        "factories": 10,
+        "logistics_encoded_bytes": 156287,
+        "measured_days": 10,
+        "produced_factory_days": 100,
+        "runtime_other_bytes": 92687,
+        "runtime_save_bytes": 2958377,
+        "stages_ms_per_day": {
+          "audits": 3.7596786,
+          "economy": 27.150966099999998,
+          "environment": 18.6223705,
+          "logistics": 0.0603546,
+          "production": 4.93834,
+          "world": 0.000405
+        },
+        "total_ms_per_day": 57.967105399999994,
+        "warmup_days": 3,
+        "world_save_bytes": 1071133
+      }
+    ]
+  }
+]

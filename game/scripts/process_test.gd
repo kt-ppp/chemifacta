@@ -1,4 +1,5 @@
 extends SceneTree
+const Archive = preload("res://scripts/workspace_archive.gd")
 ## Acceptance across GDScript -> gdext -> deterministic process -> public notebook/save.
 const Data = preload("res://scripts/facility_data.gd")
 const PATH := "user://m9-workspace.json"
@@ -88,7 +89,7 @@ func run() -> void:
 		check(record.steps.all(func(step): return step.report.measurements.is_empty()),"no fabricated calibrated measurements")
 	check(ws.save_workspace(PATH).ok,"bundle saves notebook and facility")
 	var saved: String = FileAccess.get_file_as_string(PATH)
-	var payload: Dictionary = JSON.parse_string(saved)
+	var payload: Dictionary = Archive.decode(saved).payload
 	check(payload.has("facility_json") and payload.facility_json == before,"bundle contains layout and operating settings")
 	data.set_condition("u11","purge_fraction",0.1)
 	check(ws.load_workspace(PATH).ok and fw.data.export_json() == before,"bundle restores process settings")
@@ -99,7 +100,7 @@ func run() -> void:
 	write(JSON.stringify(payload))
 	check(not ws.load_workspace(PATH).ok,"reject corrupt bundled facility")
 	check(ws.notebook.get_state() == note_before and fw.data.export_json() == facility_before,"whole bundle restore atomic")
-	payload = JSON.parse_string(saved)
+	payload = Archive.decode(saved).payload
 	payload.erase("facility_json")
 	write(JSON.stringify(payload))
 	check(ws.load_workspace(PATH).ok,"legacy bundle without facility loads")

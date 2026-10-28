@@ -1,4 +1,5 @@
 extends SceneTree
+const Archive = preload("res://scripts/workspace_archive.gd")
 const Fixture = preload("res://tests/m14_fixture.gd")
 const SAVE := "user://m14-test.json"
 var failures := 0
@@ -111,10 +112,23 @@ func run() -> void:
 	var archive := FileAccess.open(SAVE, FileAccess.READ)
 	if archive != null:
 		print("M14 SAVE BYTES workspace=", archive.get_length(), " economy_runtime=", str(sandbox.session.export_json().json).to_utf8_buffer().size(), " world=", region.session.save_json().to_utf8_buffer().size())
+		check(archive.get_length() <= 5_000_000, "early factory workspace stays within 5 MB disk budget")
 		archive.close()
+	var saved_archive := Archive.decode(FileAccess.get_file_as_string(SAVE))
+	check(saved_archive.get("ok", false), "compressed factory workspace decodes")
+	var saved_world: String = region.session.save_json()
+	var saved_economy: String = sandbox.session.export_json().json
+	check(saved_archive.payload.world_json == saved_world and saved_archive.payload.economy_json == saved_economy, "compressed factory workspace keeps original Rust JSON bytes")
 	var saved_funds := int(sandbox.state().funds)
 	var saved_mass := Fixture.warehouse_mass(sandbox)
-	check(sandbox.advance_days(1).ok and notebook.load_workspace(SAVE).ok, "integrated restore")
+	check(sandbox.advance_days(1).ok, "advance factory before restore")
+	var next_world: String = region.session.save_json()
+	var next_economy: String = sandbox.session.export_json().json
+	check(notebook.load_workspace(SAVE).ok, "integrated restore")
+	check(region.session.save_json() == saved_world and sandbox.session.export_json().json == saved_economy, "factory restore preserves world/environment/chemical/financial state byte for byte")
+	check(sandbox.advance_days(1).ok, "replay factory day after compressed restore")
+	check(region.session.save_json() == next_world and sandbox.session.export_json().json == next_economy, "factory day replay is byte identical after compressed restore")
+	check(notebook.load_workspace(SAVE).ok, "restore factory inventory before delivery")
 	check(int(sandbox.state().funds) == saved_funds and is_equal_approx(Fixture.warehouse_mass(sandbox), saved_mass), "restore factory inventory and ledger")
 	await screen("orders")
 	current_scene.select_order("soda_ash")
