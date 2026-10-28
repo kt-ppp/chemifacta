@@ -1,4 +1,9 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::OnceLock,
+};
+
+use crate::routing::RoutingIndex;
 
 use chemifacta_world::{Cell, Position, RegionTruth};
 use serde::{Deserialize, Serialize};
@@ -102,13 +107,23 @@ impl Link {
     }
 }
 
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Network {
     pub(crate) nodes: BTreeMap<NodeId, Node>,
     pub(crate) links: BTreeMap<LinkId, Link>,
     #[serde(skip)]
     adjacency: BTreeMap<NodeId, Vec<LinkId>>,
+    #[serde(skip)]
+    pub(crate) routing_index: OnceLock<RoutingIndex>,
 }
+
+// Derived routing data must not change value equality or serialized state.
+impl PartialEq for Network {
+    fn eq(&self, other: &Self) -> bool {
+        self.nodes == other.nodes && self.links == other.links && self.adjacency == other.adjacency
+    }
+}
+impl Eq for Network {}
 
 impl Network {
     pub fn nodes(&self) -> &BTreeMap<NodeId, Node> {
@@ -119,6 +134,7 @@ impl Network {
     }
     pub fn add_node(&mut self, node: Node) -> Result<(), LogisticsError> {
         require(!self.nodes.contains_key(&node.id), "duplicate node")?;
+        self.routing_index.take();
         self.adjacency.insert(node.id, Vec::new());
         self.nodes.insert(node.id, node);
         Ok(())
@@ -221,6 +237,7 @@ impl Network {
             construction_microcredits: 0,
         };
         link.derive(catalog)?;
+        self.routing_index.take();
         self.links.insert(id, link);
         for node in [a, b] {
             let edges = self.adjacency.entry(node).or_default();
@@ -229,10 +246,8 @@ impl Network {
         }
         Ok(())
     }
-    pub(crate) fn outgoing(&self, node: NodeId) -> &[LinkId] {
-        self.adjacency.get(&node).map_or(&[], Vec::as_slice)
-    }
     pub(crate) fn rebuild(&mut self, catalog: &Catalog) -> Result<(), LogisticsError> {
+        self.routing_index.take();
         self.adjacency = self.nodes.keys().map(|&id| (id, Vec::new())).collect();
         for (&id, node) in &self.nodes {
             require(id == node.id, "node key")?;

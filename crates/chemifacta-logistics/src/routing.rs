@@ -1,13 +1,14 @@
 use std::{
     cmp::Reverse,
-    collections::{BTreeMap, BinaryHeap},
+    collections::{BTreeMap, BinaryHeap, VecDeque},
+    sync::{Arc, Mutex},
 };
 
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Catalog, Container, Grams, Link, LinkId, LogisticsError, Network, NodeId, TransportRule, add,
-    ceil, require,
+    Catalog, Container, Grams, LinkId, LogisticsError, Network, NodeId, TransportMode,
+    TransportRule, add, ceil, require,
 };
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,16 +43,6 @@ pub struct RouteLeg {
     pub energy_joules: u64,
     pub energy_source: String,
     pub handling_residue_grams: u64,
-}
-impl RouteLeg {
-    fn weight(&self, metric: RouteMetric) -> u64 {
-        match metric {
-            RouteMetric::Distance => self.length_mm,
-            RouteMetric::Time => self.duration_seconds,
-            RouteMetric::Cost => self.cost_microcredits,
-            RouteMetric::Energy => self.energy_joules,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -96,15 +87,58 @@ impl RouteQuote {
     }
 }
 
-pub(crate) fn quote_leg(
-    link: &Link,
-    from: NodeId,
+#[derive(Debug, Clone, Copy)]
+struct LegValues {
+    container: Container,
+    load_grams: u64,
+    duration_seconds: u64,
+    cost_microcredits: u64,
+    energy_joules: u64,
+    handling_residue_grams: u64,
+}
+impl LegValues {
+    fn weight(self, metric: RouteMetric, length_mm: u64) -> u64 {
+        match metric {
+            RouteMetric::Distance => length_mm,
+            RouteMetric::Time => self.duration_seconds,
+            RouteMetric::Cost => self.cost_microcredits,
+            RouteMetric::Energy => self.energy_joules,
+        }
+    }
+    fn materialize(
+        self,
+        link: &IndexedLink,
+        from: NodeId,
+        to: NodeId,
+        catalog: &Catalog,
+    ) -> Result<RouteLeg, LogisticsError> {
+        Ok(RouteLeg {
+            link: link.id,
+            from,
+            to,
+            container: self.container,
+            load_grams: self.load_grams,
+            length_mm: link.length_mm,
+            duration_seconds: self.duration_seconds,
+            cost_microcredits: self.cost_microcredits,
+            energy_joules: self.energy_joules,
+            energy_source: catalog.mode(link.mode)?.energy_source.clone(),
+            handling_residue_grams: self.handling_residue_grams,
+        })
+    }
+}
+
+fn quote_values(
+    link: &IndexedLink,
     amount: Grams,
     rule: &TransportRule,
     catalog: &Catalog,
-) -> Result<RouteLeg, LogisticsError> {
+) -> Result<LegValues, LogisticsError> {
     let mode = catalog.mode(link.mode)?;
-    let factor = u128::from(link.terrain_factor_ppm(catalog)?);
+    let factor = u128::from(add(
+        1_000_000,
+        u64::from(link.max_grade_ppm) * u64::from(mode.grade_cost_coefficient),
+    )?);
     let load = ceil(
         u128::from(amount.0) * 1_000_000,
         u128::from(rule.load_factor_ppm),
@@ -114,15 +148,9 @@ pub(crate) fn quote_leg(
         .checked_mul(u128::from(link.length_mm))
         .and_then(|n| n.checked_mul(factor))
         .ok_or(LogisticsError::Overflow)?;
-    Ok(RouteLeg {
-        link: link.id,
-        from,
-        to: link
-            .other(from)
-            .ok_or(LogisticsError::Missing("leg endpoint"))?,
+    Ok(LegValues {
         container: rule.container,
         load_grams: load,
-        length_mm: link.length_mm,
         duration_seconds: ceil(
             u128::from(link.length_mm) * 3600 * factor,
             u128::from(mode.speed_m_per_hour) * 1_000_000_000,
@@ -137,13 +165,153 @@ pub(crate) fn quote_leg(
                 .ok_or(LogisticsError::Overflow)?,
             1_000_000_000_000_000,
         )?,
-        energy_source: mode.energy_source.clone(),
         handling_residue_grams: ceil(
             u128::from(amount.0) * u128::from(link.length_mm) * u128::from(rule.loss_ppm_per_km),
             1_000_000_000_000,
         )?
         .min(amount.0),
     })
+}
+
+// Bounded memoization of numerical edge quotes, never of route/capacity choices.
+// A catalog value snapshot is necessary because its public fields can be edited.
+const COST_CACHE_ENTRIES: usize = 4;
+#[derive(Debug, Default)]
+struct CostCache(Mutex<VecDeque<Arc<PreparedCosts>>>);
+impl Clone for CostCache {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+#[derive(Debug)]
+struct PreparedCosts {
+    catalog: Catalog,
+    cargo: String,
+    amount: Grams,
+    offsets: Vec<usize>,
+    values: Vec<LegValues>,
+    errors: BTreeMap<usize, LogisticsError>,
+}
+impl PreparedCosts {
+    fn new(index: &RoutingIndex, catalog: &Catalog, request: &FreightRequest) -> Self {
+        let cargo = catalog.cargo(&request.cargo).expect("validated cargo");
+        let compatible: [Vec<_>; 4] = [
+            crate::TransportMode::Road,
+            crate::TransportMode::Rail,
+            crate::TransportMode::Waterway,
+            crate::TransportMode::Pipeline,
+        ]
+        .map(|mode| catalog.compatible_rules(cargo, mode).collect());
+        let mut result = Self {
+            catalog: catalog.clone(),
+            cargo: request.cargo.clone(),
+            amount: request.amount,
+            offsets: Vec::with_capacity(index.links.len() + 1),
+            values: Vec::with_capacity(index.links.len()),
+            errors: BTreeMap::new(),
+        };
+        for (i, link) in index.links.iter().enumerate() {
+            result.offsets.push(result.values.len());
+            for rule in &compatible[link.mode as usize] {
+                match quote_values(link, request.amount, rule, catalog) {
+                    Ok(values) => result.values.push(values),
+                    Err(error) => {
+                        result.errors.insert(i, error);
+                        break;
+                    }
+                }
+            }
+        }
+        result.offsets.push(result.values.len());
+        result
+    }
+}
+
+#[derive(Debug, Clone)]
+struct IndexedLink {
+    id: LinkId,
+    mode: TransportMode,
+    length_mm: u64,
+    max_grade_ppm: u32,
+    capacity_grams_per_day: u64,
+}
+
+/// Compact, catalog-independent topology. Node and link indices are sorted by
+/// stable public IDs, preserving the original heap and adjacency tie order.
+#[derive(Debug, Clone)]
+pub(crate) struct RoutingIndex {
+    node_ids: Vec<NodeId>,
+    links: Vec<IndexedLink>,
+    offsets: Vec<usize>,
+    edges: Vec<(usize, usize)>, // (link index, destination node index)
+    costs: CostCache,
+}
+impl RoutingIndex {
+    fn new(network: &Network) -> Self {
+        let node_ids: Vec<_> = network.nodes.keys().copied().collect();
+        let indices: BTreeMap<_, _> = node_ids
+            .iter()
+            .enumerate()
+            .map(|(i, &id)| (id, i))
+            .collect();
+        let links: Vec<_> = network
+            .links
+            .values()
+            .map(|link| IndexedLink {
+                id: link.id,
+                mode: link.mode,
+                length_mm: link.length_mm,
+                max_grade_ppm: link.max_grade_ppm,
+                capacity_grams_per_day: link.capacity_grams_per_day,
+            })
+            .collect();
+        let mut offsets = vec![0; node_ids.len() + 1];
+        for link in network.links.values() {
+            offsets[indices[&link.a] + 1] += 1;
+            offsets[indices[&link.b] + 1] += 1;
+        }
+        for i in 1..offsets.len() {
+            offsets[i] += offsets[i - 1];
+        }
+        let mut edges = vec![(0, 0); links.len() * 2];
+        let mut next = offsets.clone();
+        // LinkId order, exactly like the original BTreeMap adjacency.
+        for (i, link) in network.links.values().enumerate() {
+            let a = indices[&link.a];
+            let b = indices[&link.b];
+            for (from, to) in [(a, b), (b, a)] {
+                edges[next[from]] = (i, to);
+                next[from] += 1;
+            }
+        }
+        Self {
+            node_ids,
+            links,
+            offsets,
+            edges,
+            costs: CostCache::default(),
+        }
+    }
+    fn costs(&self, catalog: &Catalog, request: &FreightRequest) -> Arc<PreparedCosts> {
+        let mut cache = self
+            .costs
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(i) = cache.iter().position(|c| {
+            c.amount == request.amount && c.cargo == request.cargo && &c.catalog == catalog
+        }) {
+            let costs = cache.remove(i).expect("cache index");
+            cache.push_front(Arc::clone(&costs));
+            return costs;
+        }
+        let costs = Arc::new(PreparedCosts::new(self, catalog, request));
+        if cache.len() == COST_CACHE_ENTRIES {
+            cache.pop_back();
+        }
+        cache.push_front(Arc::clone(&costs));
+        costs
+    }
 }
 
 impl Network {
@@ -171,57 +339,94 @@ impl Network {
             self.nodes.contains_key(&request.from) && self.nodes.contains_key(&request.to),
             "route endpoints",
         )?;
-        let cargo = catalog.cargo(&request.cargo)?;
-        let mut best = BTreeMap::from([(request.from, 0_u64)]);
-        let mut previous: BTreeMap<NodeId, RouteLeg> = BTreeMap::new();
-        let mut queue = BinaryHeap::from([Reverse((0_u64, request.from))]);
+        catalog.cargo(&request.cargo)?;
+        if request.from == request.to {
+            return RouteQuote::from_legs(request.clone(), Vec::new());
+        }
+        let index = self.routing_index.get_or_init(|| RoutingIndex::new(self));
+        let from = index
+            .node_ids
+            .binary_search(&request.from)
+            .expect("validated node");
+        let to = index
+            .node_ids
+            .binary_search(&request.to)
+            .expect("validated node");
+        let mut best = vec![u64::MAX; index.node_ids.len()];
+        let mut reached = vec![false; index.node_ids.len()];
+        best[from] = 0;
+        reached[from] = true;
+        // Indices fit u32: public IDs are u32 and unique. Quote offsets remain
+        // usize because several compatible containers may exist per link.
+        let mut previous = vec![(0_u32, 0_u32, 0_usize); index.node_ids.len()];
+        let costs = index.costs(catalog, request);
+        let mut queue = BinaryHeap::from([Reverse((0_u64, from))]);
         while let Some(Reverse((weight, node))) = queue.pop() {
-            if best.get(&node) != Some(&weight) {
+            if best[node] != weight {
                 continue;
             }
-            if node == request.to {
+            if node == to {
                 break;
             }
-            for id in self.outgoing(node) {
-                let link = &self.links[id];
-                let mut chosen: Option<RouteLeg> = None;
-                for rule in catalog.compatible_rules(cargo, link.mode) {
-                    let leg = quote_leg(link, node, request.amount, rule, catalog)?;
-                    if u128::from(usage.get(id).copied().unwrap_or_default().0)
-                        + u128::from(leg.load_grams)
+            for &(link_index, destination) in
+                &index.edges[index.offsets[node]..index.offsets[node + 1]]
+            {
+                let link = &index.links[link_index];
+                // Delay a cached edge error until the same edge is visited by
+                // Dijkstra. Unreachable/unused overflow must not fail a route.
+                if let Some(error) = costs.errors.get(&link_index) {
+                    return Err(error.clone());
+                }
+                let used = usage.get(&link.id).copied().unwrap_or_default().0;
+                let mut chosen: Option<usize> = None;
+                for i in costs.offsets[link_index]..costs.offsets[link_index + 1] {
+                    let leg = costs.values[i];
+                    if u128::from(used) + u128::from(leg.load_grams)
                         > u128::from(link.capacity_grams_per_day)
                     {
                         continue;
                     }
-                    if chosen.as_ref().is_none_or(|old| {
-                        (leg.weight(request.metric), leg.container)
-                            < (old.weight(request.metric), old.container)
+                    if chosen.is_none_or(|old| {
+                        (leg.weight(request.metric, link.length_mm), leg.container)
+                            < (
+                                costs.values[old].weight(request.metric, link.length_mm),
+                                costs.values[old].container,
+                            )
                     }) {
-                        chosen = Some(leg);
+                        chosen = Some(i);
                     }
                 }
-                let Some(leg) = chosen else {
+                let Some(chosen) = chosen else {
                     continue;
                 };
-                let total = add(weight, leg.weight(request.metric))?;
-                if best.get(&leg.to).is_none_or(|&old| total < old) {
-                    best.insert(leg.to, total);
-                    queue.push(Reverse((total, leg.to)));
-                    previous.insert(leg.to, leg);
+                let total = add(
+                    weight,
+                    costs.values[chosen].weight(request.metric, link.length_mm),
+                )?;
+                if !reached[destination] || total < best[destination] {
+                    best[destination] = total;
+                    reached[destination] = true;
+                    queue.push(Reverse((total, destination)));
+                    previous[destination] = (node as u32, link_index as u32, chosen);
                 }
             }
         }
-        if !best.contains_key(&request.to) {
+        if !reached[to] {
             return Err(LogisticsError::NoRoute);
         }
-        let mut cursor = request.to;
+        let mut cursor = to;
         let mut legs = Vec::new();
-        while cursor != request.from {
-            let leg = previous
-                .remove(&cursor)
-                .ok_or(LogisticsError::Missing("route predecessor"))?;
-            cursor = leg.from;
-            legs.push(leg);
+        while cursor != from {
+            let (parent, link_index, values) = previous[cursor];
+            let parent = parent as usize;
+            let link_index = link_index as usize;
+            legs.push(costs.values[values].materialize(
+                &index.links[link_index],
+                index.node_ids[parent],
+                index.node_ids[cursor],
+                catalog,
+            )?);
+            cursor = parent;
         }
         legs.reverse();
         RouteQuote::from_legs(request.clone(), legs)
