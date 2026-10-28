@@ -9,6 +9,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 [autoload]
 NotebookWorkspace="*res://scripts/notebook_workspace.gd"
 FacilityWorkspace="*res://scripts/facility_workspace.gd"
+RegionWorkspace="*res://scripts/region_workspace.gd"
 
 [display]
 window/size/viewport_width=1280

@@ -26,8 +26,8 @@ pub struct Combustion {
     pub oxygen_from_air: MolarFlow,
     pub co2: MassFlow,
     pub lower_heating_power: Power,
-    /// LHV + reference water-vapor enthalpy, to use the SAME stream energy zero.
-    /// This is a reference conversion, not independently measured fuel HHV.
+    /// M7: LHV + reference water-vapor enthalpy, a reference conversion (not HHV).
+    /// M12b standard formation-H streams already carry chemical energy: 0 W.
     pub chemical_power: Power,
     pub fuel_cost_per_s: f64,
 }
@@ -56,6 +56,10 @@ impl Fuel {
         )
     }
     pub fn burn(&self, model: &ProcessModel, rate: MassFlow) -> Result<Combustion, ProcessError> {
+        require(
+            model.thermochemistry.is_none(),
+            "M7 surrogate combustion requires caloric proxy; use ChemicalUnit::Fired for standard enthalpy",
+        )?;
         self.validate()?;
         require(nonnegative(rate.0), "invalid fuel rate")?;
         let carbon = rate.0 * self.carbon_mass_fraction / model.molar_mass("C")?;

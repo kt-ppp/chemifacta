@@ -30,6 +30,8 @@ func _ready() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
+	View.button(header, "地域", func(): get_tree().change_scene_to_file("res://scenes/region.tscn"))
+	View.button(header, "地図", func(): get_tree().change_scene_to_file("res://scenes/region_map.tscn"))
 	View.button(header, "課題", func(): pass).disabled = true
 	View.button(header, "実験台", func(): get_tree().change_scene_to_file("res://scenes/lab_bench.tscn"))
 	View.button(header, "研究ノート", func(): get_tree().change_scene_to_file("res://scenes/research_notebook.tscn"))

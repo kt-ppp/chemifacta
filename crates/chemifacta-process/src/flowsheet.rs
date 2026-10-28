@@ -213,9 +213,6 @@ impl Flowsheet {
         let mut outputs = Vec::new();
         let mut power = 0.0;
         for node in &self.nodes {
-            if let Unit::Intake(feed) = &node.unit {
-                inputs.push(feed.clone());
-            }
             for id in &node.outputs {
                 if !consumed.contains(id) {
                     outputs.push(
@@ -229,6 +226,9 @@ impl Flowsheet {
             let result = units
                 .get(&node.id)
                 .ok_or_else(|| ProcessError::Invalid("missing unit result".into()))?;
+            if let Some(feed) = &result.source_feed {
+                inputs.push(feed.clone());
+            }
             power += result.external_heat.0 - result.rejected_heat.0;
             if let Some(burn) = &result.combustion {
                 inputs.push(burn.reactants.clone());

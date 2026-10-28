@@ -15,6 +15,7 @@ pub struct Heater {
 }
 #[derive(Debug, Clone, PartialEq)]
 pub enum Unit {
+    Chemical(crate::chemical_unit::ChemicalUnit),
     Intake(Stream),
     Mix,
     Clarify {
@@ -154,6 +155,7 @@ impl Balance {
 impl Unit {
     pub fn port_counts(&self) -> (usize, usize) {
         match self {
+            Self::Chemical(unit) => unit.port_counts(),
             Self::Intake(_) => (0, 1),
             Self::Mix => (usize::MAX, 1),
             Self::Crystallize { .. } => (1, 1),
@@ -168,6 +170,9 @@ impl Unit {
         inputs: &[Stream],
     ) -> Result<UnitResult, ProcessError> {
         dimensions.validate()?;
+        if let Self::Chemical(unit) = self {
+            return unit.evaluate(model, inputs);
+        }
         let (nin, _) = self.port_counts();
         require(
             if nin == usize::MAX {
@@ -181,9 +186,16 @@ impl Unit {
             s.validate()?;
         }
         let mut r = UnitResult {
-            outputs: vec![], source_feed: None, external_heat: Power(0.0), rejected_heat: Power(0.0),
+            outputs: vec![],
+            source_feed: None,
+            external_heat: Power(0.0),
+            rejected_heat: Power(0.0),
             combustion: None,
-            warnings: vec!["M7 caloric proxy: common Cp; no heats of solution/crystallization; see data/process/README.md".into()],
+            warnings: vec![if model.thermochemistry.is_some() {
+                "M12b standard formation/sensible enthalpy; no excess solution heat".into()
+            } else {
+                "M7 caloric proxy: common Cp; no heats of solution/crystallization; see data/process/README.md".into()
+            }],
             residence_time_s: None,
         };
         // Intake owns its source boundary and has no artificial material creation:
@@ -198,6 +210,9 @@ impl Unit {
             .first()
             .ok_or_else(|| ProcessError::Invalid("empty unit input".into()))?;
         match self {
+            Self::Chemical(_) => {
+                return Err(ProcessError::Invalid("chemical unit dispatch".into()));
+            }
             Self::Intake(_) => {}
             Self::Mix => r.outputs.push(mix(model, inputs)?),
             Self::Split { purge_fraction } => {

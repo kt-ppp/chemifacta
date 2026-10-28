@@ -34,3 +34,5 @@ run_checked "$log_dir/process.log" env XDG_DATA_HOME="$log_dir/data" "$godot_bin
 grep -Fq 'M9 PROCESS PASS' "$log_dir/process.log"
 run_checked "$log_dir/process-view.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/process_view_test.gd
 grep -Fq 'M9 VIEW PASS' "$log_dir/process-view.log"
+run_checked "$log_dir/region.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/region_test.gd
+grep -Fq 'M10G PASS' "$log_dir/region.log"

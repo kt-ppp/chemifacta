@@ -203,6 +203,9 @@ func _build_header(parent: Control) -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
+	for destination in [["地域", "region"], ["地図", "region_map"]]:
+		var region_nav := _button(row, destination[0], func(): get_tree().change_scene_to_file("res://scenes/"+destination[1]+".tscn"))
+		_actions.erase(region_nav)
 	var quest_nav := _button(row, "課題", func(): get_tree().change_scene_to_file("res://scenes/challenge.tscn"))
 	_actions.erase(quest_nav)
 	var current := _button(row, "実験台", func(): pass)

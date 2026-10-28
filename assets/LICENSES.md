@@ -43,3 +43,7 @@ b2fe5e8987594e9ffd1d2ca52a2f5d73eb8335243893c5d6254b5ad69269591d  assets/license
 `game/assets/shaders/salt_ground.gdshader` と `salt_water.gdshader` は本プロジェクト用に記述した手続き生成シェーダー。地表の色むら・塩のひび割れ・微細法線、水深に応じた湖色・小さな波を、Godot の `FastNoiseLite` / 512×512 `NoiseTexture2D` と数式で生成する。外部画像・CC0テクスチャ・3Dモデル・画像生成サービスは使用せず、追加の第三者素材ライセンス・出典URL・購入はない。法線と塩帯は美術上の簡略化であり、地質・蒸発・水理の数値モデルではない。
 
 タンクの継ぎ目・梯子、レンガ目地、木造建屋の桟・窓、コンクリート基礎、低木・岩も `facility_world.gd` の基本形状による独自制作。3Dラベルは既存の Noto Sans JP（上記 SIL OFL 1.1）を複製して実行時に MSDF 描画するもので、フォント本体ファイルは変更していない。スクリーンショット `docs/godot/screenshots/m81-*.png` は Godot による実描画である。
+
+## M10-G: 地域の地形・地図
+
+`region_world.gd`、`region_map.gd` と `region_ground.gdshader` / `region_water.gdshader` は独自の手続き描画。地形は `chemifacta-world` が生成した架空地域の250 m格子を読み、補間と表示専用ノイズで詳細化する。都市・塩湖施設の概略模型は Godot の基本形状と MultiMesh、地図の陰影・地質色・記号もコードで作成した。外部地形・モデル・テクスチャ・CC0素材・画像生成サービスの取得、有料物の購入はない。既存OFLフォントを継続使用し、追加ライセンスはない。`docs/godot/screenshots/m10g-*.png` は実際のGodot画面の撮影。

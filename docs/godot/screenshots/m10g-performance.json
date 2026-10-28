@@ -1,0 +1,133 @@
+{
+	"adapter": "llvmpipe (LLVM 20.1.2, 256 bits)",
+	"cpu": "AMD Ryzen 9 9950X3D 16-Core Processor",
+	"note": "Wall intervals after 8 warmup frames; software rasterizer/present/OS included. RSS is whole process, tracked_static_bytes Godot allocator, mesh_cpu_bytes vertex/index lower bound. Web not measured.",
+	"renderer": "gl_compatibility",
+	"samples_per_view": 24,
+	"views": [
+		{
+			"draw_calls": 80,
+			"mean_frame_ms": 22.06,
+			"median_frame_ms": 23.1,
+			"mesh": {
+				"chunks": 64,
+				"mesh_cpu_bytes": 7961088,
+				"mesh_generation_ms": 292.073,
+				"mesh_vertices": 179392
+			},
+			"p95_frame_ms": 23.79,
+			"rss_kib": 450704,
+			"tracked_static_bytes": 56787588,
+			"view": "overview"
+		},
+		{
+			"draw_calls": 47,
+			"mean_frame_ms": 25.41,
+			"median_frame_ms": 26.73,
+			"mesh": {
+				"chunks": 64,
+				"mesh_cpu_bytes": 7961088,
+				"mesh_generation_ms": 292.073,
+				"mesh_vertices": 179392
+			},
+			"p95_frame_ms": 27.47,
+			"rss_kib": 459920,
+			"tracked_static_bytes": 56996712,
+			"view": "salt-close"
+		},
+		{
+			"draw_calls": 57,
+			"mean_frame_ms": 27.93,
+			"median_frame_ms": 29.2,
+			"mesh": {
+				"chunks": 64,
+				"mesh_cpu_bytes": 7961088,
+				"mesh_generation_ms": 292.073,
+				"mesh_vertices": 179392
+			},
+			"p95_frame_ms": 30.76,
+			"rss_kib": 463504,
+			"tracked_static_bytes": 57009856,
+			"view": "landscape"
+		},
+		{
+			"draw_calls": 0,
+			"mean_frame_ms": 5.44,
+			"median_frame_ms": 5.65,
+			"mesh": {
+				"chunks": 64,
+				"mesh_cpu_bytes": 7961088,
+				"mesh_generation_ms": 292.073,
+				"mesh_vertices": 179392
+			},
+			"p95_frame_ms": 6.35,
+			"rss_kib": 466832,
+			"tracked_static_bytes": 57306326,
+			"view": "map-terrain"
+		},
+		{
+			"draw_calls": 0,
+			"mean_frame_ms": 5.64,
+			"median_frame_ms": 5.72,
+			"mesh": {
+				"chunks": 64,
+				"mesh_cpu_bytes": 7961088,
+				"mesh_generation_ms": 292.073,
+				"mesh_vertices": 179392
+			},
+			"p95_frame_ms": 6.63,
+			"rss_kib": 469904,
+			"tracked_static_bytes": 57327898,
+			"view": "map-geology"
+		},
+		{
+			"draw_calls": 0,
+			"mean_frame_ms": 5.83,
+			"median_frame_ms": 6.01,
+			"mesh": {
+				"chunks": 64,
+				"mesh_cpu_bytes": 7961088,
+				"mesh_generation_ms": 292.073,
+				"mesh_vertices": 179392
+			},
+			"p95_frame_ms": 6.72,
+			"rss_kib": 471440,
+			"tracked_static_bytes": 57522646,
+			"view": "map-water"
+		},
+		{
+			"draw_calls": 0,
+			"mean_frame_ms": 5.01,
+			"median_frame_ms": 5.27,
+			"mesh": {
+				"chunks": 64,
+				"mesh_cpu_bytes": 7961088,
+				"mesh_generation_ms": 292.073,
+				"mesh_vertices": 179392
+			},
+			"p95_frame_ms": 5.77,
+			"rss_kib": 471440,
+			"tracked_static_bytes": 57571122,
+			"view": "map-resources"
+		},
+		{
+			"draw_calls": 0,
+			"mean_frame_ms": 6.47,
+			"median_frame_ms": 6.37,
+			"mesh": {
+				"chunks": 64,
+				"mesh_cpu_bytes": 7961088,
+				"mesh_generation_ms": 292.073,
+				"mesh_vertices": 179392
+			},
+			"p95_frame_ms": 8.33,
+			"rss_kib": 462608,
+			"tracked_static_bytes": 58484150,
+			"view": "map-cities"
+		}
+	],
+	"window_px": [
+		1280,
+		720
+	]
+}

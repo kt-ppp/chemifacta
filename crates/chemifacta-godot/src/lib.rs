@@ -11,6 +11,7 @@ mod lab_session;
 mod notebook_session;
 mod process_session;
 mod scenario;
+mod world_session;
 
 struct ChemifactaExtension;
 

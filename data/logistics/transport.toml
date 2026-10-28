@@ -1,0 +1,240 @@
+# All numerical rates are provisional game simplifications; see docs/logistics/M11.md.
+provenance = "game_simplification: M11 provisional transport model v1; no empirical calibration"
+
+[[modes]]
+mode = "road"
+speed_m_per_hour = 4000
+capacity_grams_per_day = 20000000
+construction_microcredits_per_m = 30000
+cost_microcredits_per_kg_km = 120
+energy_joules_per_kg_km = 600
+energy_source = "animal_feed_mechanical_equivalent"
+max_grade_ppm = 300000
+grade_cost_coefficient = 12
+
+[[modes]]
+mode = "rail"
+speed_m_per_hour = 15000
+capacity_grams_per_day = 500000000
+construction_microcredits_per_m = 150000
+cost_microcredits_per_kg_km = 40
+energy_joules_per_kg_km = 180
+energy_source = "fuel_input_equivalent"
+max_grade_ppm = 100000
+grade_cost_coefficient = 8
+
+[[modes]]
+mode = "waterway"
+speed_m_per_hour = 6000
+capacity_grams_per_day = 200000000
+construction_microcredits_per_m = 10000
+cost_microcredits_per_kg_km = 25
+energy_joules_per_kg_km = 100
+energy_source = "tow_or_fuel_input_equivalent"
+max_grade_ppm = 50000
+grade_cost_coefficient = 4
+
+[[modes]]
+mode = "pipeline"
+speed_m_per_hour = 3000
+capacity_grams_per_day = 1000000000
+construction_microcredits_per_m = 100000
+cost_microcredits_per_kg_km = 15
+energy_joules_per_kg_km = 60
+energy_source = "pump_work_input_equivalent"
+max_grade_ppm = 1000000
+grade_cost_coefficient = 6
+
+[[rules]]
+state = "bulk_solid"
+modes = ["road", "rail", "waterway"]
+container = "bulk"
+corrosion_protected = false
+min_temperature_mk = 270000
+max_temperature_mk = 330000
+max_pressure_pa = 200000
+load_factor_ppm = 1000000
+loss_ppm_per_km = 0
+
+[[rules]]
+state = "bagged_solid"
+modes = ["road", "rail", "waterway"]
+container = "sack"
+corrosion_protected = false
+min_temperature_mk = 270000
+max_temperature_mk = 330000
+max_pressure_pa = 200000
+load_factor_ppm = 850000
+loss_ppm_per_km = 0
+
+[[rules]]
+state = "liquid"
+modes = ["road", "rail", "waterway"]
+container = "barrel"
+corrosion_protected = false
+min_temperature_mk = 270000
+max_temperature_mk = 330000
+max_pressure_pa = 200000
+load_factor_ppm = 700000
+loss_ppm_per_km = 0
+
+[[rules]]
+state = "liquid"
+modes = ["pipeline"]
+container = "pipe"
+corrosion_protected = false
+min_temperature_mk = 270000
+max_temperature_mk = 330000
+max_pressure_pa = 200000
+load_factor_ppm = 1000000
+loss_ppm_per_km = 0
+
+[[rules]]
+state = "corrosive_liquid"
+modes = ["road", "rail", "waterway"]
+container = "lined_tank"
+corrosion_protected = true
+min_temperature_mk = 270000
+max_temperature_mk = 330000
+max_pressure_pa = 200000
+load_factor_ppm = 500000
+loss_ppm_per_km = 0
+
+[[rules]]
+state = "corrosive_liquid"
+modes = ["pipeline"]
+container = "lined_pipe"
+corrosion_protected = true
+min_temperature_mk = 270000
+max_temperature_mk = 330000
+max_pressure_pa = 200000
+load_factor_ppm = 800000
+loss_ppm_per_km = 0
+
+[[rules]]
+state = "gas"
+modes = ["road", "rail", "waterway"]
+container = "gas_vessel"
+corrosion_protected = true
+min_temperature_mk = 270000
+max_temperature_mk = 330000
+max_pressure_pa = 200000
+load_factor_ppm = 100000
+loss_ppm_per_km = 0
+
+[[rules]]
+state = "gas"
+modes = ["pipeline"]
+container = "lined_pipe"
+corrosion_protected = true
+min_temperature_mk = 270000
+max_temperature_mk = 330000
+max_pressure_pa = 200000
+load_factor_ppm = 500000
+loss_ppm_per_km = 0
+
+[[rules]]
+state = "pressurized_gas"
+modes = ["road", "rail", "waterway"]
+container = "pressure_vessel"
+corrosion_protected = true
+min_temperature_mk = 270000
+max_temperature_mk = 330000
+max_pressure_pa = 3000000
+load_factor_ppm = 250000
+loss_ppm_per_km = 0
+
+[[rules]]
+state = "pressurized_gas"
+modes = ["pipeline"]
+container = "pressure_pipe"
+corrosion_protected = true
+min_temperature_mk = 270000
+max_temperature_mk = 330000
+max_pressure_pa = 3000000
+load_factor_ppm = 650000
+loss_ppm_per_km = 0
+
+[[cargo]]
+id = "limestone"
+state = "bulk_solid"
+corrosive = false
+temperature_mk = 293150
+pressure_pa = 101325
+
+[[cargo]]
+id = "coal"
+state = "bulk_solid"
+corrosive = false
+temperature_mk = 293150
+pressure_pa = 101325
+
+[[cargo]]
+id = "sulfur"
+state = "bagged_solid"
+corrosive = false
+temperature_mk = 293150
+pressure_pa = 101325
+
+[[cargo]]
+id = "salt"
+state = "bagged_solid"
+corrosive = false
+temperature_mk = 293150
+pressure_pa = 101325
+
+[[cargo]]
+id = "soda_ash"
+state = "bagged_solid"
+corrosive = false
+temperature_mk = 293150
+pressure_pa = 101325
+
+[[cargo]]
+id = "sodium_sulfate"
+state = "bagged_solid"
+corrosive = false
+temperature_mk = 293150
+pressure_pa = 101325
+
+[[cargo]]
+id = "brine"
+state = "liquid"
+corrosive = false
+temperature_mk = 293150
+pressure_pa = 101325
+
+[[cargo]]
+id = "water"
+state = "liquid"
+corrosive = false
+temperature_mk = 293150
+pressure_pa = 101325
+
+[[cargo]]
+id = "sulfuric_acid"
+state = "corrosive_liquid"
+corrosive = true
+temperature_mk = 293150
+pressure_pa = 101325
+
+[[cargo]]
+id = "hydrogen_chloride"
+state = "gas"
+corrosive = true
+temperature_mk = 293150
+pressure_pa = 101325
+
+[[cargo]]
+id = "carbon_dioxide"
+state = "gas"
+corrosive = false
+temperature_mk = 293150
+pressure_pa = 101325
+
+[[cargo]]
+id = "ammonia_pressure"
+state = "pressurized_gas"
+corrosive = true
+temperature_mk = 293150
+pressure_pa = 500000

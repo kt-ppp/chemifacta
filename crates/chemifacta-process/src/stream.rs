@@ -27,7 +27,7 @@ impl Stream {
     pub fn validate(&self) -> Result<(), ProcessError> {
         require(
             self.temperature.0.is_finite()
-                && (273.15..=373.15).contains(&self.temperature.0)
+                && (273.15..=6000.0).contains(&self.temperature.0)
                 && self.pressure.0.is_finite()
                 && self.pressure.0 > 0.0,
             "stream T/P outside supported range",
@@ -52,9 +52,27 @@ impl Stream {
     pub fn water_kg_s(&self, model: &ProcessModel) -> Result<f64, ProcessError> {
         Ok(self.rates.amount(&model.species("H2O", Phase::Liquid)?).0 * model.molar_mass("H2O")?)
     }
-    /// Model reference h=0 at Tref for all condensed material; free H2O(g)
-    /// additionally carries L. No solution/crystallization excess enthalpy.
+    /// M7: condensed h=0 at Tref, vapor additionally carries proxy L.
+    /// Opt-in M12b: standard formation H plus source-bounded sensible H.
+    /// Neither mode supplies solution excess/dilution enthalpy.
     pub fn enthalpy_flow(&self, model: &ProcessModel) -> Result<Power, ProcessError> {
+        self.validate()?;
+        if let Some(database) = &model.thermochemistry {
+            let mut h = 0.0;
+            for (species, n) in self.rates.amounts() {
+                h += n.0
+                    * database
+                        .state(species, self.temperature)
+                        .map_err(chemistry)?
+                        .h_j_per_mol;
+            }
+            require(h.is_finite(), "standard enthalpy overflow")?;
+            return Ok(Power(h));
+        }
+        require(
+            (273.15..=373.15).contains(&self.temperature.0),
+            "M7 caloric proxy temperature range",
+        )?;
         let cp = model.parameters.heat_capacity_j_kg_k;
         let sensible = self.mass_flow(model)?.0
             * cp
@@ -78,15 +96,24 @@ impl Stream {
 
 /// Adiabatic mixing with common Cp; pressure letdown is ignored energetically.
 /// Different port pressures are rejected (no implicit pump/compressor).
+/// In standard-enthalpy mode only equal-temperature mixing is supported here;
+/// use ChemicalUnit::MixAt for explicitly controlled, heated/cooled mixing.
 pub fn mix(model: &ProcessModel, inputs: &[Stream]) -> Result<Stream, ProcessError> {
     let mut out = model.empty_stream();
     let mut weighted_t = 0.0;
     let mut mass = 0.0;
     if let Some(first) = inputs.first() {
         out.pressure = first.pressure;
+        if model.thermochemistry.is_some() {
+            out.temperature = first.temperature;
+        }
     }
     for input in inputs {
         input.validate()?;
+        require(
+            model.thermochemistry.is_none() || input.temperature == out.temperature,
+            "standard enthalpy mixing requires equal T or ChemicalUnit::MixAt",
+        )?;
         require(
             (input.pressure.0 - out.pressure.0).abs() < 1e-6,
             "mixer pressure mismatch",

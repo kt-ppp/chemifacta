@@ -1,0 +1,615 @@
+extends Control
+## M10 map presentation only. Coordinates are metres: +x east, +z south.
+## Terrain is row-major (z * side + x); resource overlays read reports only.
+
+signal point_selected(position: Vector2)
+
+const MODES := ["terrain", "geology", "water", "resources", "cities"]
+const Formula = preload("res://scripts/formula_display.gd")
+const SITE_NAMES := {"CentralLaboratory":"中央研究所","FieldStation":"現地研究支所","PilotPlant":"パイロットプラント","IndustrialPlant":"工業プラント"}
+const GEOLOGY := {
+	"Evaporite": ["蒸発岩", Color("C6BE9A")],
+	"Alluvium": ["沖積層", Color("8F9A72")],
+	"CarbonateHills": ["炭酸塩岩の丘", Color("AAB6AB")],
+	"CoalBearingSediments": ["夾炭堆積層", Color("817461")],
+	"Sandstone": ["砂岩", Color("BA946B")],
+	"Volcanic": ["火山岩", Color("817D8F")],
+}
+const TEXT := Color("E4EAF1")
+const MUTED := Color("93A1B0")
+const ACCENT := Color("3BC4B0")
+const WARNING := Color("F0B44A")
+const WATER := Color("5FB4F0")
+const UNKNOWN := Color("51575E")
+
+var mode: String = "terrain":
+	set(value):
+		if value in MODES:
+			mode = value
+			queue_redraw()
+
+var _data: Dictionary = {}
+var _side := 0
+var _spacing := 1.0
+var _extent := 0.0
+var _elevations := PackedFloat32Array()
+var _geology := PackedStringArray()
+var _minimum := 0.0
+var _maximum := 0.0
+var _lake_level := NAN
+var _has_lake := false
+var _terrain_texture: ImageTexture
+var _geology_texture: ImageTexture
+var _lake_texture: ImageTexture
+var _raster_heights := PackedFloat32Array()
+var _raster_side := 0
+var _selection := Vector2.INF
+var _label_boxes: Array[Rect2] = []
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	clip_contents = true
+	resized.connect(queue_redraw)
+
+
+func set_data(dto: Dictionary) -> void:
+	# Keep a snapshot: parent refreshes cannot mutate a cached map behind our back.
+	_data = dto.duplicate(true)
+	var next_side := int(dto.get("side", 0))
+	var next_spacing := float(dto.get("spacing_m", 0.0))
+	var next_extent := float(dto.get("extent_m", 0.0))
+	var heights := PackedFloat32Array(dto.get("elevations_m", []))
+	var rocks := PackedStringArray(dto.get("geology", []))
+	if next_side < 2 or next_side > 2048 or heights.size() != next_side * next_side \
+			or not is_finite(next_spacing) or next_spacing <= 0.0 \
+			or not is_finite(next_extent) or next_extent <= 0.0:
+		_clear_map()
+		return
+	for height in heights:
+		if not is_finite(height):
+			_clear_map()
+			return
+	var terrain_changed := next_side != _side or next_spacing != _spacing \
+		or next_extent != _extent or heights != _elevations
+	var geology_changed := terrain_changed or rocks != _geology
+	_side = next_side
+	_spacing = next_spacing
+	_extent = next_extent
+	_elevations = heights
+	_geology = rocks
+	if terrain_changed:
+		_build_relief()
+	if geology_changed:
+		_build_geology()
+	var next_level := float(dto.get("lake_level_m", NAN))
+	var next_has_lake: bool = not dto.get("lakes", []).is_empty()
+	if terrain_changed or next_level != _lake_level or next_has_lake != _has_lake:
+		_lake_level = next_level
+		_has_lake = next_has_lake
+		_build_lake()
+	if _selection.is_finite():
+		_selection = _clamp_position(_selection)
+	queue_redraw()
+
+
+func set_mode(next_mode: String) -> void:
+	mode = next_mode
+
+
+func select_position(pos: Vector2) -> void:
+	_selection = _clamp_position(pos) if pos.is_finite() and _extent > 0.0 else Vector2.INF
+	queue_redraw()
+
+
+func legend_text() -> String:
+	match mode:
+		"geology":
+			return "地質区分（創作地域の地質モデル）\n砂白：蒸発岩 / 緑灰：沖積層 / 青灰：炭酸塩岩の丘\n暗褐：夾炭堆積層 / 黄褐：砂岩 / 紫灰：火山岩\n岩相から鉱床の品位・埋蔵量は確定できません。"
+		"water":
+			return "青：湖・河道 / 矢印：下流方向\n湖岸は地形標高と現在の湖面から補間した表示です。\n流量は河口での集約値。河道の各区間の流量は未計算です。"
+		"resources":
+			return "灰：未調査 / ●：観測報告 / ◇：調査予定\n試料分析は採取点のみ（半径 0 m）。周辺へ外挿しません。\n値 ± 絶対不確かさは区間幅で、統計的な信頼区間ではありません。\n鉱床の全量・深さは、その測定報告がなければ不明です。"
+		"cities":
+			return "○：都市 / □：研究拠点 / ◇：設備\n塩湖施設：地域のパイロット区画。クリックして施設画面へ。\n人口と需要は暫定シナリオ値。需要は kg/日で表示します。\n需要の充足・工程生産・輸送はこの地図では計算しません。"
+	return "標高 %.0f–%.0f m / 明：高地、暗：低地\n乾燥盆地の段彩と陰影（陰影のみ高さを強調）。\n青：水系 / ○：都市 / □：研究拠点 / ◇：設備\nグリッドは地域内距離 km。地図をクリックして地点を選択。" % [_minimum, _maximum]
+
+
+func location_text(pos: Vector2) -> String:
+	if _side < 2 or not pos.is_finite():
+		return "地域データがありません。"
+	if not Rect2(Vector2.ZERO, Vector2.ONE * _extent).has_point(pos) \
+			and pos != _clamp_position(pos):
+		return "地域の範囲外です。"
+	var lines := PackedStringArray(["東 %.2f km / 南 %.2f km" % [pos.x / 1000.0, pos.y / 1000.0]])
+	if mode == "resources":
+		var reports := _reports_near(pos)
+		if reports.is_empty():
+			lines.append("未調査：この地点の資源測定値はありません。")
+			lines.append("灰色は資源が存在しないという意味ではありません。")
+		for report: Dictionary in reports:
+			lines.append(_report_text(report))
+		for pending: Variant in _data.get("pending_surveys", []):
+			if _near_position(pos, _position(pending)):
+				lines.append("調査予定（結果はまだありません）")
+		return "\n".join(lines)
+	var height := _height_at(pos)
+	lines.append("地表標高 %.1f m（地形グリッドの補間値）" % height)
+	if mode == "geology":
+		lines.append("地質区分：" + _geology_name(_rock_at(pos)))
+		lines.append("地質モデルの表示。資源の量・品位の測定ではありません。")
+	if mode == "water":
+		if is_finite(_lake_level) and height <= _lake_level:
+			lines.append("湖面 %.1f m / 地形からの水深 約 %.1f m" % [_lake_level, _lake_level - height])
+		else:
+			lines.append("湖面より高い地形。河道の水深は未モデル化です。")
+		lines.append("河道の矢印は下流方向。区間ごとの流量は未計算です。")
+	for city: Dictionary in _data.get("cities", []):
+		if _near_position(pos, _position(city)):
+			lines.append(_city_text(city))
+	for site: Dictionary in _data.get("sites", []):
+		if _near_position(pos, _position(site)):
+			lines.append("研究拠点 #%s / %s" % [str(site.get("id", "—")), str(SITE_NAMES.get(site.get("kind", ""),"研究拠点"))])
+	for facility: Variant in _data.get("facilities", []):
+		if _near_position(pos, _position(facility)):
+			lines.append("設備（工程の操作は設備画面で行います）")
+	if _near_position(pos, _position(_data.get("facility_marker"))):
+		lines.append("塩湖施設 / パイロットプラント")
+	return "\n".join(lines)
+
+
+func _clear_map() -> void:
+	_side = 0
+	_extent = 0.0
+	_has_lake = false
+	_terrain_texture = null
+	_geology_texture = null
+	_lake_texture = null
+	_raster_heights.clear()
+	_selection = Vector2.INF
+	queue_redraw()
+
+
+func _build_relief() -> void:
+	_minimum = _elevations[0]
+	_maximum = _minimum
+	var shades := PackedFloat32Array()
+	shades.resize(_elevations.size())
+	var light := Vector3(-0.6, -0.7, 1.0).normalized()
+	for z in range(_side):
+		for x in range(_side):
+			var index := z * _side + x
+			_minimum = minf(_minimum, _elevations[index])
+			_maximum = maxf(_maximum, _elevations[index])
+			var west := maxi(0, x - 1)
+			var east := mini(_side - 1, x + 1)
+			var north := maxi(0, z - 1)
+			var south := mini(_side - 1, z + 1)
+			var dx := (_elevations[z * _side + east] - _elevations[z * _side + west]) / ((east - west) * _spacing)
+			var dz := (_elevations[south * _side + x] - _elevations[north * _side + x]) / ((south - north) * _spacing)
+			# Cartographic exaggeration changes light only, never the terrain data.
+			shades[index] = clampf(0.54 + Vector3(-dx * 8.0, -dz * 8.0, 1.0).normalized().dot(light) * 0.54, 0.40, 1.08)
+	_raster_side = clampi((_side - 1) * 2 + 1, 129, 513)
+	_raster_heights.resize(_raster_side * _raster_side)
+	var image := Image.create(_raster_side, _raster_side, false, Image.FORMAT_RGB8)
+	var span := maxf(_maximum - _minimum, 1.0)
+	for y in range(_raster_side):
+		for x in range(_raster_side):
+			var grid := Vector2(x, y) * float(_side - 1) / float(_raster_side - 1)
+			var height := _interpolate(_elevations, grid)
+			_raster_heights[y * _raster_side + x] = height
+			var color := _hypsometric((height - _minimum) / span)
+			var shade := _interpolate(shades, grid)
+			image.set_pixel(x, y, Color(color.r * shade, color.g * shade, color.b * shade))
+	_terrain_texture = ImageTexture.create_from_image(image)
+
+
+func _build_geology() -> void:
+	var image := Image.create(_side, _side, false, Image.FORMAT_RGB8)
+	for z in range(_side):
+		for x in range(_side):
+			var index := z * _side + x
+			var rock := _geology[index] if index < _geology.size() else ""
+			var color: Color = GEOLOGY[rock][1] if GEOLOGY.has(rock) else UNKNOWN
+			image.set_pixel(x, z, color)
+	_geology_texture = ImageTexture.create_from_image(image)
+
+
+func _build_lake() -> void:
+	_lake_texture = null
+	if not is_finite(_lake_level) or _data.get("lakes", []).is_empty() or _raster_heights.is_empty():
+		return
+	# M10 is one closed basin, with a scalar current lake level. This mask is a
+	# visual interpolation, not a replacement for Rust's cell-volume accounting.
+	var image := Image.create(_raster_side, _raster_side, false, Image.FORMAT_RGBA8)
+	for y in range(_raster_side):
+		for x in range(_raster_side):
+			var depth := _lake_level - _raster_heights[y * _raster_side + x]
+			if depth >= 0.0:
+				var color := Color("6CA5AF").lerp(Color("294F67"), clampf(depth / 40.0, 0.0, 1.0))
+				image.set_pixel(x, y, color)
+	_lake_texture = ImageTexture.create_from_image(image)
+
+
+func _hypsometric(t: float) -> Color:
+	if t < 0.18:
+		return Color("ADB59A").lerp(Color("C0B894"), t / 0.18)
+	if t < 0.52:
+		return Color("C0B894").lerp(Color("B69D78"), (t - 0.18) / 0.34)
+	if t < 0.80:
+		return Color("B69D78").lerp(Color("92846E"), (t - 0.52) / 0.28)
+	return Color("92846E").lerp(Color("C0BFB4"), (t - 0.80) / 0.20)
+
+
+func _interpolate(values: PackedFloat32Array, grid: Vector2) -> float:
+	var x := clampi(int(grid.x), 0, _side - 2)
+	var z := clampi(int(grid.y), 0, _side - 2)
+	var tx := clampf(grid.x - x, 0.0, 1.0)
+	var tz := clampf(grid.y - z, 0.0, 1.0)
+	return lerpf(lerpf(values[z * _side + x], values[z * _side + x + 1], tx),
+		lerpf(values[(z + 1) * _side + x], values[(z + 1) * _side + x + 1], tx), tz)
+
+
+func _height_at(pos: Vector2) -> float:
+	return _interpolate(_elevations, _clamp_position(pos) / _extent * float(_side - 1))
+
+
+func _rock_at(pos: Vector2) -> String:
+	var grid := _clamp_position(pos) / _extent * float(_side - 1)
+	var index := clampi(roundi(grid.y), 0, _side - 1) * _side + clampi(roundi(grid.x), 0, _side - 1)
+	return _geology[index] if index < _geology.size() else ""
+
+
+func _geology_name(rock: String) -> String:
+	return str(GEOLOGY[rock][0]) if GEOLOGY.has(rock) else "区分データなし"
+
+
+func _map_rect() -> Rect2:
+	var available := Vector2(maxf(size.x - 76.0, 0.0), maxf(size.y - 92.0, 0.0))
+	var edge := minf(available.x, available.y)
+	return Rect2(Vector2(52.0, 32.0) + (available - Vector2.ONE * edge) * 0.5, Vector2.ONE * edge)
+
+
+func _screen(pos: Vector2) -> Vector2:
+	var map := _map_rect()
+	return map.position + pos / _extent * map.size
+
+
+func _clamp_position(pos: Vector2) -> Vector2:
+	return Vector2(clampf(pos.x, 0.0, _extent), clampf(pos.y, 0.0, _extent))
+
+
+func _position(value: Variant) -> Vector2:
+	if value is Vector2:
+		return value
+	if value is Dictionary:
+		if value.has("x_m") and value.has("z_m"):
+			return Vector2(float(value.x_m), float(value.z_m))
+		if value.has("position"):
+			return _position(value.position)
+	return Vector2.INF
+
+
+func _on_map(pos: Vector2) -> bool:
+	return pos.is_finite() and pos.x >= 0.0 and pos.y >= 0.0 and pos.x <= _extent and pos.y <= _extent
+
+
+func _near_position(pos: Vector2, other: Vector2) -> bool:
+	return other.is_finite() and pos.distance_to(other) <= maxf(_extent / maxf(_map_rect().size.x, 1.0) * 12.0, 0.01)
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color("11151B"))
+	_label_boxes.clear()
+	if _side < 2 or _map_rect().size.x < 64.0:
+		draw_string(get_theme_default_font(), Vector2(16, 32), "地域データを待っています。", HORIZONTAL_ALIGNMENT_LEFT, maxf(size.x - 32, 0), 14, MUTED)
+		return
+	var map := _map_rect()
+	if mode == "resources":
+		draw_rect(map, UNKNOWN)
+	else:
+		var base: ImageTexture = _geology_texture if mode == "geology" else _terrain_texture
+		if base != null:
+			draw_texture_rect(base, map, false, Color("87959D") if mode == "water" else Color.WHITE)
+		_draw_rivers()
+		if _lake_texture != null:
+			draw_texture_rect(_lake_texture, map, false)
+	_draw_grid(map)
+	_label_boxes.append(Rect2(map.position + Vector2(map.size.x - 43, 14), Vector2(30, 55)))
+	if mode == "resources":
+		_draw_reports()
+	else:
+		_draw_settlements()
+	_draw_selection()
+	_draw_frame(map)
+
+
+func _draw_grid(map: Rect2) -> void:
+	var step := _nice_step(_extent / 5.0)
+	var distance := 0.0
+	while distance <= _extent + 0.001:
+		var fraction := distance / _extent
+		var x := map.position.x + map.size.x * fraction
+		var y := map.position.y + map.size.y * fraction
+		var grid_color := Color(0.08, 0.12, 0.16, 0.22)
+		draw_line(Vector2(x, map.position.y), Vector2(x, map.end.y), grid_color, 1.0)
+		draw_line(Vector2(map.position.x, y), Vector2(map.end.x, y), grid_color, 1.0)
+		var text := String.num(distance / 1000.0, 1).trim_suffix(".0")
+		draw_string(get_theme_default_font(), Vector2(x - 20, map.position.y - 10), text, HORIZONTAL_ALIGNMENT_CENTER, 40, 12, MUTED)
+		draw_string(get_theme_default_font(), Vector2(map.position.x - 48, y + 4), text, HORIZONTAL_ALIGNMENT_RIGHT, 36, 12, MUTED)
+		distance += step
+
+
+func _draw_rivers() -> void:
+	for river: Dictionary in _data.get("rivers", []):
+		var points := PackedVector2Array()
+		for raw: Variant in river.get("path", []):
+			var pos := _position(raw)
+			if _on_map(pos):
+				points.append(_screen(pos))
+		if points.size() < 2:
+			continue
+		draw_polyline(points, Color("244457"), 4.0, true)
+		draw_polyline(points, WATER if mode == "water" else Color("7DB2C3"), 2.0, true)
+		if mode == "water":
+			var travelled := 0.0
+			for index in range(1, points.size()):
+				var delta := points[index] - points[index - 1]
+				travelled += delta.length()
+				if travelled >= 60.0 and delta.length() > 0.1:
+					var tip := points[index]
+					var direction := delta.normalized()
+					var wing := direction.orthogonal() * 4.0
+					draw_line(tip, tip - direction * 8.0 + wing, TEXT, 1.5, true)
+					draw_line(tip, tip - direction * 8.0 - wing, TEXT, 1.5, true)
+					travelled = 0.0
+
+
+func _draw_settlements() -> void:
+	var facility_marker := _position(_data.get("facility_marker"))
+	if _on_map(facility_marker):
+		_draw_diamond(_screen(facility_marker), ACCENT)
+		_place_label(_screen(facility_marker), "塩湖施設", ACCENT)
+	for city: Dictionary in _data.get("cities", []):
+		var pos := _position(city)
+		if not _on_map(pos):
+			continue
+		var center := _screen(pos)
+		draw_circle(center, 7, Color("11151B"), true, -1, true)
+		draw_circle(center, 5, WARNING, false, 2.0, true)
+		var label := "都市 #%s" % str(city.get("id", "—"))
+		if mode == "cities":
+			label += "  %s 人" % str(city.get("population", 0))
+		_place_label(center, label, WARNING)
+	for site: Dictionary in _data.get("sites", []):
+		var pos := _position(site)
+		if pos == facility_marker:
+			continue
+		if not _on_map(pos):
+			continue
+		var center := _screen(pos)
+		draw_rect(Rect2(center - Vector2(6, 6), Vector2(12, 12)), Color("11151B"))
+		draw_rect(Rect2(center - Vector2(4, 4), Vector2(8, 8)), ACCENT, false, 2.0)
+		_place_label(center, "研究拠点 #%s" % str(site.get("id", "—")), ACCENT)
+	for facility: Variant in _data.get("facilities", []):
+		var pos := _position(facility)
+		if pos == facility_marker:
+			continue
+		if _on_map(pos):
+			_draw_diamond(_screen(pos), TEXT)
+			if mode == "cities":
+				_place_label(_screen(pos), "設備", TEXT)
+
+
+func _draw_reports() -> void:
+	for report: Dictionary in _data.get("knowledge", []):
+		var pos := _position(report)
+		if not _on_map(pos):
+			continue
+		var center := _screen(pos)
+		var radius := maxf(float(report.get("radius_m", 0.0)), 0.0)
+		if radius > 0.0:
+			# An outline shows the explicit report area, never an invented deposit.
+			var screen_radius := radius / _extent * _map_rect().size.x
+			for index in range(64):
+				var start := center + Vector2.from_angle(TAU * index / 64.0) * screen_radius
+				var end := center + Vector2.from_angle(TAU * (index + 1) / 64.0) * screen_radius
+				if _map_rect().has_point(start) and _map_rect().has_point(end):
+					draw_line(start, end, Color(0.23, 0.77, 0.69, 0.6), 1.0, true)
+		draw_circle(center, 7, Color("11151B"), true, -1, true)
+		draw_circle(center, 4, ACCENT, true, -1, true)
+		var label := "報告 #%s · 半径 %s m" % [str(report.get("id", "—")), _number(radius)]
+		var measurements: Array = report.get("measurements", [])
+		if not measurements.is_empty():
+			label += "\n" + _measurement_text(measurements[0])
+		_place_label(center, label, ACCENT)
+	for pending: Variant in _data.get("pending_surveys", []):
+		var pos := _position(pending)
+		if _on_map(pos):
+			_draw_diamond(_screen(pos), WARNING)
+			_place_label(_screen(pos), "調査予定", WARNING)
+
+
+func _draw_diamond(center: Vector2, color: Color) -> void:
+	var points := PackedVector2Array([center + Vector2(0, -6), center + Vector2(6, 0),
+		center + Vector2(0, 6), center + Vector2(-6, 0), center + Vector2(0, -6)])
+	draw_polyline(points, Color("11151B"), 5.0, true)
+	draw_polyline(points, color, 2.0, true)
+
+
+func _place_label(center: Vector2, text: String, color: Color) -> void:
+	var font := get_theme_default_font()
+	var lines := text.split("\n")
+	var width := 0.0
+	for line in lines:
+		width = maxf(width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
+	width = minf(width + 12, _map_rect().size.x - 8)
+	var box_size := Vector2(width, 18 * lines.size() + 8)
+	var offsets := [Vector2(12, -box_size.y * 0.5), Vector2(-width - 12, -box_size.y * 0.5),
+		Vector2(12, 12), Vector2(-width - 12, -box_size.y - 12)]
+	for offset: Vector2 in offsets:
+		var box := Rect2(center + offset, box_size)
+		var map := _map_rect().grow(-3)
+		if not map.encloses(box):
+			continue
+		var collision := false
+		for previous in _label_boxes:
+			if previous.grow(4).intersects(box):
+				collision = true
+				break
+		if collision:
+			continue
+		_label_boxes.append(box)
+		draw_rect(box, Color(0.067, 0.082, 0.106, 0.94))
+		draw_line(box.position, box.position + Vector2(0, box.size.y), color, 2.0)
+		for index in range(lines.size()):
+			draw_string(font, box.position + Vector2(6, 17 + 18 * index), lines[index], HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 12, 12, TEXT)
+		return
+
+
+func _draw_selection() -> void:
+	if not _on_map(_selection):
+		return
+	var center := _screen(_selection)
+	draw_arc(center, 12.0, 0, TAU, 48, Color("11151B"), 4.0, true)
+	draw_arc(center, 12.0, 0, TAU, 48, ACCENT, 2.0, true)
+	for offset: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		draw_line(center + offset * 15, center + offset * 21, ACCENT, 2.0, true)
+
+
+func _draw_frame(map: Rect2) -> void:
+	draw_rect(map.grow(4), Color("56616B"), false, 1.0)
+	draw_rect(map, Color("A0A8AA"), false, 1.0)
+	var font := get_theme_default_font()
+	draw_string(font, Vector2(map.position.x - 46, map.position.y - 10), "km", HORIZONTAL_ALIGNMENT_LEFT, 40, 12, MUTED)
+	var north := map.position + Vector2(map.size.x - 28, 44)
+	draw_rect(Rect2(north - Vector2(15, 30), Vector2(30, 55)), Color(0.067, 0.082, 0.106, 0.88))
+	draw_string(font, north + Vector2(-10, -10), "N", HORIZONTAL_ALIGNMENT_CENTER, 20, 14, TEXT)
+	draw_line(north + Vector2(0, 16), north + Vector2(0, -4), TEXT, 2.0, true)
+	draw_colored_polygon(PackedVector2Array([north + Vector2(0, -7), north + Vector2(-4, 2), north + Vector2(4, 2)]), TEXT)
+	var scale_m := _nice_step(_extent / 5.0)
+	var scale_width := scale_m / _extent * map.size.x
+	var origin := map.position + Vector2(0, map.size.y + 28)
+	draw_line(origin, origin + Vector2(scale_width, 0), TEXT, 2.0)
+	for x: float in [0.0, scale_width * 0.5, scale_width]:
+		draw_line(origin + Vector2(x, -4), origin + Vector2(x, 4), TEXT, 1.0)
+	draw_string(font, origin + Vector2(-4, 21), "0", HORIZONTAL_ALIGNMENT_LEFT, 20, 12, MUTED)
+	draw_string(font, origin + Vector2(scale_width - 32, 21), "%s km" % _number(scale_m / 1000.0), HORIZONTAL_ALIGNMENT_CENTER, 64, 12, MUTED)
+	draw_string(font, Vector2(map.end.x - 160, origin.y + 4), "東 →  /  南 ↓", HORIZONTAL_ALIGNMENT_RIGHT, 160, 12, MUTED)
+
+
+func _nice_step(value: float) -> float:
+	var magnitude := pow(10.0, floorf(log(maxf(value, 0.001)) / log(10.0)))
+	for multiple: float in [1.0, 2.0, 5.0, 10.0]:
+		if value <= magnitude * multiple:
+			return magnitude * multiple
+	return magnitude * 10.0
+
+
+func _gui_input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var mouse := event as InputEventMouseButton
+	var map := _map_rect()
+	if _side < 2 or map.size.x < 64 or not map.has_point(mouse.position):
+		return
+	select_position(_pick_position(mouse.position))
+	point_selected.emit(_selection)
+	accept_event()
+
+
+func _pick_position(screen_pos: Vector2) -> Vector2:
+	var map := _map_rect()
+	var pos := (screen_pos - map.position) / map.size * _extent
+	# Clicking a visible marker selects its actual point, not a surrounding area.
+	var candidates: Array = []
+	if mode == "resources":
+		candidates.append_array(_data.get("knowledge", []))
+		candidates.append_array(_data.get("pending_surveys", []))
+	else:
+		candidates.append_array(_data.get("cities", []))
+		candidates.append_array(_data.get("sites", []))
+		candidates.append_array(_data.get("facilities", []))
+		candidates.append(_data.get("facility_marker"))
+	var closest := 12.0
+	for candidate: Variant in candidates:
+		var candidate_pos := _position(candidate)
+		if not _on_map(candidate_pos):
+			continue
+		var distance := screen_pos.distance_to(_screen(candidate_pos))
+		if distance <= closest:
+			closest = distance
+			pos = candidate_pos
+	return pos
+
+
+func _get_tooltip(at_position: Vector2) -> String:
+	var map := _map_rect()
+	if _side < 2 or map.size.x < 64 or not map.has_point(at_position):
+		return ""
+	return location_text(_pick_position(at_position))
+
+
+func _reports_near(pos: Vector2) -> Array:
+	var result: Array = []
+	for report: Dictionary in _data.get("knowledge", []):
+		var center := _position(report)
+		var radius := maxf(float(report.get("radius_m", 0.0)), 0.0)
+		# Marker picking may snap to this point, but nearby unsampled coordinates
+		# remain unknown. In particular, a zero-radius sample creates no coverage.
+		if center.is_finite() and pos.distance_to(center) <= maxf(radius, 0.001):
+			result.append(report)
+	# Preserve every observation; newest first, without averaging conflicting data.
+	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if int(a.get("day", 0)) != int(b.get("day", 0)):
+			return int(a.get("day", 0)) > int(b.get("day", 0))
+		return int(a.get("id", 0)) > int(b.get("id", 0)))
+	return result
+
+
+func _report_text(report: Dictionary) -> String:
+	var center := _position(report)
+	var lines := PackedStringArray(["報告 #%s / %s 日 / 観測範囲：半径 %s m" % [
+		str(report.get("id", "—")), str(report.get("day", 0)), _number(float(report.get("radius_m", 0.0)))],
+		"採取・計測点：東 %.2f km / 南 %.2f km" % [center.x / 1000.0, center.y / 1000.0]])
+	for measurement: Dictionary in report.get("measurements", []):
+		lines.append(_measurement_text(measurement))
+	lines.append("± は絶対不確かさの区間幅。周辺の資源量・深さへ外挿しません。")
+	return "\n".join(lines)
+
+
+func _measurement_text(measurement: Dictionary) -> String:
+	var property := str(measurement.get("property", "測定値"))
+	property = str({"mass_fraction_ppm": "試料の質量分率", "bulk_salt_mg_per_water_liter": "全保持塩類 / 溶媒水",
+		"depth_mm": "深さの推定", "resource_mass_grams": "資源量の推定", "elevation_mm": "標高"}.get(property, property))
+	property = property.replace("BulkSaltMgPerWaterLiter", "全保持塩類 / 溶媒水")
+	property = property.replace("ResourceMassGrams", "資源量の推定")
+	property = property.replace("DepthMm", "深さの推定").replace("ElevationMm", "標高")
+	property = property.replace("MassFractionPpm", "試料の質量分率")
+	var substance := str(measurement.get("substance", ""))
+	if not substance.is_empty():
+		property += " (" + Formula.format_formula(substance,0) + ")"
+	var unit := str(measurement.get("unit", "")).replace("mg/L solvent water", "mg/L 溶媒水")
+	return "%s：%s ± %s %s" % [property, _number(float(measurement.get("value", 0.0))),
+		_number(float(measurement.get("uncertainty", 0.0))), unit]
+
+
+func _city_text(city: Dictionary) -> String:
+	var lines := PackedStringArray(["都市 #%s / 人口 %s 人" % [str(city.get("id", "—")), str(city.get("population", 0))]])
+	var demand: Dictionary = city.get("demand", {})
+	var formulas := demand.keys()
+	formulas.sort()
+	for formula: Variant in formulas:
+		lines.append("%s 需要：%s kg/日" % [Formula.format_formula(str(formula),0), _number(float(demand[formula]) / 1000.0)])
+	return "\n".join(lines)
+
+
+func _number(value: float) -> String:
+	if not is_finite(value):
+		return "不明"
+	if value == 0.0:
+		return "0"
+	if absf(value) >= 1000000.0 or absf(value) < 0.01:
+		return "%.3e" % value
+	return ("%.2f" % value).trim_suffix("0").trim_suffix("0").trim_suffix(".")

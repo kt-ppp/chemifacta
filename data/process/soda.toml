@@ -1,0 +1,12 @@
+schema_version = 1
+classification = "game_simplification"
+source = "M12b illustrative equipment/price assumptions; not market quotations or measured plant yields; docs/process/M12b.md"
+# Arbitrary game currency / kg, dry chemical equivalent (water separately).
+salt_price_per_kg = 0.04
+limestone_price_per_kg = 0.02
+sulfuric_acid_price_per_kg = 0.12
+carbon_price_per_kg = 0.10
+ammonia_price_per_kg = 0.50
+water_price_per_kg = 0.001
+co2_price_per_kg = 0.03
+hcl_credit_per_kg = 0.05

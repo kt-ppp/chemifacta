@@ -1,0 +1,379 @@
+extends Node3D
+## Presentation only. Never generates/changes authoritative terrain or inventory.
+const Rig = preload("res://scripts/region_camera.gd")
+const FONT = preload("res://assets/fonts/NotoSansJP.ttf")
+const SITE_NAMES := {"CentralLaboratory":"中央研究所","FieldStation":"現地研究支所","PilotPlant":"パイロットプラント","IndustrialPlant":"工業プラント"}
+var camera: Camera3D
+var data: Dictionary
+var chunks: Array = []
+var markers: Node3D
+var water: MeshInstance3D
+var low_quality := true
+var lake_level := 320.0
+var extent := 40000.0
+var side := 161
+var spacing := 250.0
+var heights := PackedFloat32Array()
+var detail := FastNoiseLite.new()
+var material: ShaderMaterial
+var environment: Environment
+var metrics := {"mesh_generation_ms":0.0,"mesh_cpu_bytes":0,"mesh_vertices":0,"chunks":0}
+var site_position := Vector3.INF
+var _last_camera := Vector3.INF
+var _last_distance := -1.0
+var _water_level := -1.0
+
+func _ready() -> void:
+	detail.seed = 104729
+	detail.frequency = 0.003
+	detail.fractal_octaves = 3
+	_environment()
+	camera = Rig.new()
+	add_child(camera)
+	markers = Node3D.new()
+	add_child(markers)
+
+func _environment() -> void:
+	var world := WorldEnvironment.new()
+	environment = Environment.new()
+	environment.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var atmosphere := ProceduralSkyMaterial.new()
+	atmosphere.sky_top_color = Color("3d709d")
+	atmosphere.sky_horizon_color = Color("b6c8cf")
+	atmosphere.ground_horizon_color = Color("b6c8cf")
+	atmosphere.ground_bottom_color = Color("65533c")
+	atmosphere.sky_energy_multiplier = 0.65
+	sky.sky_material = atmosphere
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("91afd0")
+	environment.ambient_light_energy = 0.26
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.fog_enabled = true
+	environment.fog_mode = Environment.FOG_MODE_DEPTH
+	environment.fog_light_color = Color("6d91b2")
+	environment.fog_light_energy = 0.50
+	environment.fog_depth_begin = 16000
+	environment.fog_depth_end = 72000
+	environment.fog_sky_affect = 0.12
+	world.environment = environment
+	add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-28,-42,0)
+	sun.light_color = Color("ffe0ad")
+	sun.light_energy = 1.1
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 5000
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.shadow_normal_bias = 0.7
+	add_child(sun)
+
+func build(dto: Dictionary, lightweight: bool = true) -> void:
+	data = dto
+	low_quality = lightweight
+	heights = dto.elevations_m
+	side = int(dto.side)
+	spacing = float(dto.spacing_m)
+	extent = float(dto.extent_m)
+	lake_level = float(dto.lake_level_m)
+	var started := Time.get_ticks_usec()
+	for chunk in chunks:
+		remove_child(chunk.node)
+		chunk.node.free()
+	chunks.clear()
+	metrics = {"mesh_generation_ms":0.0,"mesh_cpu_bytes":0,"mesh_vertices":0,"chunks":64}
+	material = ShaderMaterial.new()
+	material.shader = preload("res://assets/shaders/region_ground.gdshader")
+	material.set_shader_parameter("lake_level",lake_level)
+	var chunk_size := extent / 8.0
+	# Store three independently bounded meshes per chunk; distance only changes display.
+	for z in range(8):
+		for x in range(8):
+			var instance := MeshInstance3D.new()
+			instance.name = "Terrain_%d_%d" % [x,z]
+			instance.material_override = material
+			add_child(instance)
+			var meshes: Array[ArrayMesh] = []
+			for segments in ([20,10,5] if lightweight else [40,20,10]):
+				meshes.append(_chunk_mesh(Vector2(x,z)*chunk_size,chunk_size,segments))
+			chunks.append({"node":instance,"meshes":meshes,"center":Vector3((x+0.5)*chunk_size,0,(z+0.5)*chunk_size),"lod":-1})
+	metrics.mesh_generation_ms = (Time.get_ticks_usec()-started)/1000.0
+	_build_water()
+	_build_markers()
+	camera.extent_m = extent
+	camera.ground_height = height_at
+	camera.focus = Vector3(extent*0.5,0,extent*0.5)
+	camera.distance = extent * 1.18
+	camera.update_pose()
+	_last_distance = -1
+	update_lod()
+
+func height_at(x: float, z: float, visual: bool = true) -> float:
+	if heights.is_empty():
+		return 0
+	var gx := clampf(x / spacing,0,side-1.00001)
+	var gz := clampf(z / spacing,0,side-1.00001)
+	var ix := int(gx)
+	var iz := int(gz)
+	var h := lerpf(lerpf(heights[iz*side+ix],heights[iz*side+ix+1],gx-ix),lerpf(heights[(iz+1)*side+ix],heights[(iz+1)*side+ix+1],gx-ix),gz-iz)
+	if visual:
+		# Visual-only, zero at simulation grid vertices and lake margin.
+		var envelope := sin((gx-ix)*PI) * sin((gz-iz)*PI)
+		h += detail.get_noise_2d(x,z) * 5.0 * envelope * smoothstep(lake_level+2,lake_level+24,h)
+	return h
+
+func _chunk_mesh(origin: Vector2, width: float, segments: int) -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var step := width / segments
+	for z in range(segments+1):
+		for x in range(segments+1):
+			var p := origin + Vector2(x,z) * step
+			vertices.append(Vector3(p.x,height_at(p.x,p.y),p.y))
+			normals.append(Vector3(height_at(p.x-8,p.y)-height_at(p.x+8,p.y),16,height_at(p.x,p.y-8)-height_at(p.x,p.y+8)).normalized())
+	for z in range(segments):
+		for x in range(segments):
+			var i := z*(segments+1)+x
+			# Godot front faces wind clockwise as seen from above.
+			indices.append_array(PackedInt32Array([i,i+1,i+segments+1,i+1,i+segments+2,i+segments+1]))
+	# Downward skirts cover T junctions where neighbouring LOD edge heights differ.
+	var edge: Array[int] = []
+	for x in range(segments+1): edge.append(x)
+	for z in range(1,segments+1): edge.append(z*(segments+1)+segments)
+	for x in range(segments-1,-1,-1): edge.append(segments*(segments+1)+x)
+	for z in range(segments-1,0,-1): edge.append(z*(segments+1))
+	for j in range(edge.size()):
+		var a := edge[j]
+		var b := edge[(j+1)%edge.size()]
+		var v := vertices.size()
+		vertices.append(vertices[a]-Vector3.UP*80)
+		vertices.append(vertices[b]-Vector3.UP*80)
+		normals.append(normals[a])
+		normals.append(normals[b])
+		indices.append_array(PackedInt32Array([a,v,b,b,v,v+1]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	metrics.mesh_vertices += vertices.size()
+	metrics.mesh_cpu_bytes += vertices.size()*24 + indices.size()*4
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	return mesh
+
+func update_lod() -> void:
+	for chunk in chunks:
+		var at: Vector3 = chunk.center
+		at.y = height_at(at.x,at.z,false)
+		var distance: float = camera.position.distance_to(at)
+		var lod := 0 if distance < 6500 else (1 if distance < 22000 else 2)
+		if lod != chunk.lod:
+			chunk.node.mesh = chunk.meshes[lod]
+			chunk.lod = lod
+	_last_camera = camera.position
+	_last_distance = camera.distance
+
+func _process(_delta: float) -> void:
+	if not chunks.is_empty() and (camera.position.distance_squared_to(_last_camera)>40000 or absf(camera.distance-_last_distance)>100):
+		update_lod()
+	if camera != null:
+		# Same near clarity / distant blue atmosphere as M8.1, scaled to region.
+		environment.fog_depth_begin = maxf(2500,camera.distance*0.6)
+		environment.fog_depth_end = maxf(22000,camera.distance*2.8)
+
+func _build_water() -> void:
+	if water != null:
+		remove_child(water)
+		water.free()
+	var vertices := PackedVector3Array()
+	# Clip every simulation triangle against actual lake elevation; no circular lake proxy.
+	for z in range(side-1):
+		for x in range(side-1):
+			var a := Vector3(x*spacing,heights[z*side+x],z*spacing)
+			var b := Vector3((x+1)*spacing,heights[z*side+x+1],z*spacing)
+			var c := Vector3(x*spacing,heights[(z+1)*side+x],(z+1)*spacing)
+			var d := Vector3((x+1)*spacing,heights[(z+1)*side+x+1],(z+1)*spacing)
+			for triangle in [[a,b,c],[b,d,c]]:
+				var clipped: Array[Vector3] = []
+				for i in range(3):
+					var p: Vector3 = triangle[i]
+					var q: Vector3 = triangle[(i+1)%3]
+					if p.y <= lake_level: clipped.append(p)
+					if (p.y <= lake_level) != (q.y <= lake_level):
+						clipped.append(p.lerp(q,(lake_level-p.y)/(q.y-p.y)))
+				for i in range(1,clipped.size()-1):
+					for p in [clipped[0],clipped[i],clipped[i+1]]:
+						vertices.append(Vector3(p.x,lake_level+0.4,p.z))
+	water = MeshInstance3D.new()
+	water.name = "LakeSurface"
+	if not vertices.is_empty():
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		var normals := PackedVector3Array()
+		normals.resize(vertices.size())
+		normals.fill(Vector3.UP)
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		water.mesh = mesh
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/shaders/region_water.gdshader")
+	water.material_override = mat
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
+	_water_level = lake_level
+
+func update_public_state(dto: Dictionary) -> void:
+	data = dto
+	lake_level = float(dto.lake_level_m)
+	material.set_shader_parameter("lake_level",lake_level)
+	if not is_equal_approx(_water_level,lake_level):
+		_build_water()
+
+func _mat(color: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.85
+	return mat
+
+func _box(at: Vector3, size: Vector3, color: Color) -> void:
+	var instance := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	instance.mesh = mesh
+	instance.position = at
+	instance.material_override = _mat(color)
+	markers.add_child(instance)
+
+func _label(at: Vector3, text: String, tint: Color, offset: Vector2 = Vector2.ZERO) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.font = FONT
+	label.font_size = 26
+	label.outline_size = 8
+	label.modulate = tint
+	label.no_depth_test = true
+	label.fixed_size = true
+	label.pixel_size = 0.001
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = at
+	label.offset = offset
+	markers.add_child(label)
+
+func _build_markers() -> void:
+	for node in markers.get_children():
+		markers.remove_child(node)
+		node.free()
+	# Rivers use public paths. Width is cartographic, not an inferred discharge.
+	var river_mesh := SurfaceTool.new()
+	river_mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var river_vertices := 0
+	for river in data.rivers:
+		var path: Array = river.path
+		for i in range(path.size()-1):
+			var a2: Vector2 = path[i]
+			var b2: Vector2 = path[i+1]
+			if height_at(a2.x,a2.y,false)<=lake_level and height_at(b2.x,b2.y,false)<=lake_level:
+				continue
+			var offset := (b2-a2).orthogonal().normalized() * 17.0
+			var points: Array[Vector3] = []
+			for p in [a2+offset,b2+offset,a2-offset,b2-offset]:
+				points.append(Vector3(p.x,maxf(lake_level,height_at(p.x,p.y,false))+1.0,p.y))
+			for j in [0,1,2,1,3,2]:
+				river_mesh.add_vertex(points[j])
+				river_vertices += 1
+	if river_vertices > 0:
+		river_mesh.generate_normals()
+		var river := MeshInstance3D.new()
+		river.mesh = river_mesh.commit()
+		var mat := _mat(Color("438b99"))
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		river.material_override = mat
+		markers.add_child(river)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8191
+	for city in data.cities:
+		var center := Vector2(city.x_m,city.z_m)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		var building := BoxMesh.new()
+		building.size = Vector3.ONE
+		mm.mesh = building
+		mm.instance_count = 240 if not low_quality else 120
+		var instance := MultiMeshInstance3D.new()
+		instance.multimesh = mm
+		instance.material_override = _mat(Color("9c8870"))
+		markers.add_child(instance)
+		for i in range(mm.instance_count):
+			var p := center + Vector2(rng.randf_range(-480,480),rng.randf_range(-480,480))
+			var h := rng.randf_range(6,24)
+			var scale := Vector3(rng.randf_range(10,30),h,rng.randf_range(12,32))
+			mm.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(scale),Vector3(p.x,height_at(p.x,p.y)+h*0.5,p.y)))
+		_label(Vector3(center.x,height_at(center.x,center.y)+70,center.y),"交易都市 / %s 人" % city.population,Color("f0d19c"),Vector2(0,24))
+	for site in data.sites:
+		if int(site.id)==2 and data.facility_marker.is_finite():
+			continue # The pilot site's model/label is the M8/M9 facility below.
+		var at := Vector3(site.x_m,height_at(site.x_m,site.z_m),site.z_m)
+		_box(at+Vector3.UP*10,Vector3(38,20,28),Color("a6ae9c"))
+		_label(at+Vector3.UP*60,str(SITE_NAMES.get(site.kind,"研究拠点")),Color("a4d5cd"))
+	for facility in data.facilities:
+		if int(facility.id)==1 and int(facility.site_id)==2:
+			continue
+		var at := Vector3(facility.x_m,height_at(facility.x_m,facility.z_m),facility.z_m)
+		_box(at+Vector3.UP*6,Vector3(18,12,18),Color("859996"))
+		_label(at+Vector3.UP*30,"設備 #%s" % facility.id,Color("a4d5cd"))
+	# Location is the saved Rust facility; local operating contents stay in M8/M9.
+	var p: Vector2 = data.facility_marker
+	if not p.is_finite():
+		site_position = Vector3.INF
+		return
+	site_position = Vector3(p.x,height_at(p.x,p.y),p.y)
+	_box(site_position+Vector3(0,1,0),Vector3(210,2,300),Color("474337"))
+	_box(site_position+Vector3(25,12,0),Vector3(36,24,22),Color("9a775b"))
+	_box(site_position+Vector3(-20,3,40),Vector3(46,6,28),Color("9aa3a2"))
+	for dx in [-45,0,45]:
+		var tank := MeshInstance3D.new()
+		var cylinder := CylinderMesh.new()
+		cylinder.top_radius = 10
+		cylinder.bottom_radius = 10
+		cylinder.height = 18
+		tank.mesh = cylinder
+		tank.position = site_position+Vector3(dx,10,-60)
+		tank.material_override = _mat(Color("748d8e"))
+		markers.add_child(tank)
+	_label(site_position+Vector3.UP*45,"塩湖施設  ↗",Color("63e2cc"),Vector2(0,24))
+
+func focus_facility() -> void:
+	if not site_position.is_finite(): return
+	camera.focus = site_position
+	camera.distance = 950
+	camera.pitch = deg_to_rad(35)
+	camera.yaw = 0.5
+	camera.update_pose()
+	update_lod()
+
+func pick(position: Vector2) -> Vector2:
+	var origin := camera.project_ray_origin(position)
+	var direction := camera.project_ray_normal(position)
+	var last := origin
+	# Bounded raymarch followed by bisection; picks visual terrain only.
+	for i in range(1,241):
+		var at := origin + direction * (camera.far * i / 240.0)
+		if at.x >= 0 and at.z >= 0 and at.x <= extent and at.z <= extent and at.y <= maxf(lake_level,height_at(at.x,at.z)):
+			for j in range(18):
+				var mid := (last+at)*0.5
+				if mid.y > maxf(lake_level,height_at(mid.x,mid.z)):
+					last = mid
+				else:
+					at = mid
+			return Vector2(at.x,at.z)
+		last = at
+	return Vector2(-1,-1)
+
+func facility_hit(position: Vector2) -> bool:
+	return site_position.is_finite() and not camera.is_position_behind(site_position) and camera.unproject_position(site_position+Vector3.UP*30).distance_to(position)<30

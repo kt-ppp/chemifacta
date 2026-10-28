@@ -2,6 +2,7 @@ use chemifacta_core::{
     brine::{BrineInput, BrineOptions, GasBoundary, equilibrate},
     brine_data::BrineDatabase,
     element::ElementTable,
+    high_temperature::HighTemperatureDatabase,
     mixture::Mixture,
     pitzer::PitzerDatabase,
     species::{Phase, Species},
@@ -68,6 +69,8 @@ pub struct ProcessModel {
     pub equilibrium_data: BrineDatabase,
     pub pitzer: PitzerDatabase,
     pub parameters: Parameters,
+    /// Opt-in standard formation + sensible enthalpy. None retains M7's proxy.
+    pub thermochemistry: Option<HighTemperatureDatabase>,
 }
 
 impl ProcessModel {
@@ -114,7 +117,14 @@ impl ProcessModel {
             equilibrium_data: BrineDatabase::builtin().map_err(chemistry)?,
             pitzer: PitzerDatabase::builtin().map_err(chemistry)?,
             parameters: p,
+            thermochemistry: None,
         })
+    }
+    /// Same chemistry for either soda route; no process/technology unlock flag.
+    pub fn soda() -> Result<Self, ProcessError> {
+        let mut model = Self::builtin()?;
+        model.thermochemistry = Some(HighTemperatureDatabase::builtin().map_err(chemistry)?);
+        Ok(model)
     }
     pub fn species(&self, formula: &str, phase: Phase) -> Result<Species, ProcessError> {
         Species::parse(formula, phase, &self.elements).map_err(chemistry)

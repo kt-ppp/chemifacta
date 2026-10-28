@@ -1,0 +1,907 @@
+//! Two presets assembled from the same generic operations and chemistry.
+//! Location-independent dry-equivalent demands AND complete wet boundary loads.
+use crate::{
+    Dimensions, Flowsheet, MolarFlow, Node, ProcessError, ProcessModel, Scale, SolveOptions,
+    SteadyState, Stream, Unit,
+    chemical_unit::ChemicalUnit as C,
+    model::{chemistry, fraction, nonnegative, require},
+};
+use chemifacta_core::{
+    reaction::{Reaction, Term},
+    species::{Phase, Species},
+    units::Temperature,
+};
+use serde::Deserialize;
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SodaRoute {
+    Leblanc,
+    Solvay,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SodaSettings {
+    /// All preset flow rates scale together. 1 is a small demonstration train.
+    pub flow_scale: f64,
+    pub hcl_capture_fraction: f64,
+    pub leach_recovery: f64,
+    pub black_ash_approach: f64,
+    pub ammonia_recovery: f64,
+    pub carbonation_temperature_k: f64,
+    pub bicarbonate_calcination_temperature_k: f64,
+    pub limestone_calcination_temperature_k: f64,
+    pub leblanc_furnace_efficiency: f64,
+    pub solvay_furnace_efficiency: f64,
+}
+impl Default for SodaSettings {
+    fn default() -> Self {
+        Self {
+            flow_scale: 1.0,
+            hcl_capture_fraction: 0.0,
+            leach_recovery: 0.95,
+            black_ash_approach: 0.98,
+            ammonia_recovery: 0.98,
+            carbonation_temperature_k: 298.15,
+            bicarbonate_calcination_temperature_k: 450.0,
+            limestone_calcination_temperature_k: 1200.0,
+            leblanc_furnace_efficiency: 0.45,
+            solvay_furnace_efficiency: 0.65,
+        }
+    }
+}
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SodaPrices {
+    pub schema_version: u32,
+    pub classification: String,
+    pub source: String,
+    pub salt_price_per_kg: f64,
+    pub limestone_price_per_kg: f64,
+    pub sulfuric_acid_price_per_kg: f64,
+    pub carbon_price_per_kg: f64,
+    pub ammonia_price_per_kg: f64,
+    pub water_price_per_kg: f64,
+    pub co2_price_per_kg: f64,
+    pub hcl_credit_per_kg: f64,
+}
+impl SodaPrices {
+    pub fn builtin() -> Result<Self, ProcessError> {
+        let p: Self =
+            toml::from_str(include_str!("../../../data/process/soda.toml")).map_err(chemistry)?;
+        require(
+            p.schema_version == 1
+                && p.classification == "game_simplification"
+                && !p.source.is_empty(),
+            "soda price provenance",
+        )?;
+        p.validate()?;
+        Ok(p)
+    }
+    pub fn validate(&self) -> Result<(), ProcessError> {
+        require(
+            [
+                self.salt_price_per_kg,
+                self.limestone_price_per_kg,
+                self.sulfuric_acid_price_per_kg,
+                self.carbon_price_per_kg,
+                self.ammonia_price_per_kg,
+                self.water_price_per_kg,
+                self.co2_price_per_kg,
+                self.hcl_credit_per_kg,
+            ]
+            .into_iter()
+            .all(nonnegative),
+            "soda price must be nonnegative finite",
+        )
+    }
+}
+
+/// Complete boundary port, with dry/aqueous/gas phases retained for an M11
+/// adapter. `mass_kg_per_t_product` includes water and entrained/residual solutes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LocationLoad {
+    pub port: String,
+    pub incoming: bool,
+    /// False for atmosphere-derived O2 and vented gases/vapor. Retained in
+    /// the full mass ledger, excluded from default transported cargo demands.
+    pub transport_required: bool,
+    pub mass_kg_per_t_product: f64,
+    pub species_kg_per_t_product: BTreeMap<Species, f64>,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct SodaMetrics {
+    pub product_kg_s: f64,
+    pub raw_materials_kg_per_t: BTreeMap<String, f64>,
+    /// Dry chemical equivalents, not total mass of dilute effluent.
+    pub byproducts_kg_per_t: BTreeMap<String, f64>,
+    pub fuel_energy_gj_per_t: f64,
+    pub external_heating_gj_per_t: f64,
+    pub cooling_and_rejected_heat_gj_per_t: f64,
+    pub provisional_cost_per_t: f64,
+    pub location_loads: Vec<LocationLoad>,
+}
+
+impl SodaSettings {
+    fn validate(&self) -> Result<(), ProcessError> {
+        require(
+            self.flow_scale.is_finite() && self.flow_scale > 0.0,
+            "soda flow scale must be positive finite",
+        )?;
+        require(
+            [
+                self.hcl_capture_fraction,
+                self.leach_recovery,
+                self.black_ash_approach,
+                self.ammonia_recovery,
+                self.leblanc_furnace_efficiency,
+                self.solvay_furnace_efficiency,
+            ]
+            .into_iter()
+            .all(fraction)
+                && self.leach_recovery > 0.0
+                && self.black_ash_approach > 0.0
+                && self.leblanc_furnace_efficiency > 0.0
+                && self.solvay_furnace_efficiency > 0.0,
+            "invalid soda conversion/recovery/efficiency",
+        )?;
+        require(
+            (288.15..=308.15).contains(&self.carbonation_temperature_k)
+                && (298.15..=500.0).contains(&self.bicarbonate_calcination_temperature_k)
+                && (298.15..=1200.0).contains(&self.limestone_calcination_temperature_k),
+            "soda temperature outside explicitly supported data",
+        )
+    }
+    pub fn flowsheet(
+        &self,
+        model: &ProcessModel,
+        route: SodaRoute,
+    ) -> Result<Flowsheet, ProcessError> {
+        self.validate()?;
+        require(
+            model.thermochemistry.is_some(),
+            "soda preset requires ProcessModel::soda()",
+        )?;
+        let prices = SodaPrices::builtin()?;
+        let mut b = Builder {
+            model,
+            nodes: Vec::new(),
+            scale: self.flow_scale,
+        };
+        let ref_t = Temperature(298.15);
+        let reaction =
+            |a: &[(&str, Phase, u32)], z: &[(&str, Phase, u32)]| make_reaction(model, a, z);
+        let (s, aq, g, l) = (Phase::Solid, Phase::Aqueous, Phase::Gas, Phase::Liquid);
+        let fired = |operation: C, efficiency| C::Fired {
+            operation: Box::new(operation),
+            efficiency,
+            carbon_price_per_kg: prices.carbon_price_per_kg,
+        };
+        match route {
+            SodaRoute::Leblanc => {
+                b.feed("salt", &[("NaCl", s, 2.1)])?;
+                b.feed("sulfuric-acid", &[("H2SO4", l, 1.0)])?;
+                b.op(
+                    "salt-cake-charge",
+                    C::MixAt { temperature: ref_t },
+                    &["salt", "sulfuric-acid"],
+                    &["salt-cake-feed"],
+                );
+                let stage1 = reaction(
+                    &[("NaCl", s, 1), ("H2SO4", l, 1)],
+                    &[("NaHSO4", s, 1), ("HCl", g, 1)],
+                )?;
+                let stage2 = reaction(
+                    &[("NaCl", s, 1), ("NaHSO4", s, 1)],
+                    &[("Na2SO4", s, 1), ("HCl", g, 1)],
+                )?;
+                b.op(
+                    "salt-cake-furnace",
+                    fired(
+                        C::React {
+                            reactions: vec![stage1, stage2],
+                            conversion: 1.0,
+                            temperature: Temperature(800.0),
+                        },
+                        self.leblanc_furnace_efficiency,
+                    ),
+                    &["salt-cake-feed"],
+                    &["salt-cake-hot"],
+                );
+                b.select(
+                    "hcl-offtake",
+                    "HCl",
+                    g,
+                    1.0,
+                    &["salt-cake-hot"],
+                    &["hot-hcl", "hot-salt-cake"],
+                )?;
+                b.op(
+                    "hcl-cooler",
+                    C::MixAt { temperature: ref_t },
+                    &["hot-hcl"],
+                    &["hcl-gas"],
+                );
+                b.select(
+                    "hcl-capture",
+                    "HCl",
+                    g,
+                    self.hcl_capture_fraction,
+                    &["hcl-gas"],
+                    &["captured-hcl", "hcl-emission"],
+                )?;
+                b.feed(
+                    "hcl-water",
+                    &[(
+                        "H2O",
+                        l,
+                        self.hcl_capture_fraction * 0.2 / model.molar_mass("H2O")?,
+                    )],
+                )?;
+                b.op(
+                    "hcl-wet-contact",
+                    C::MixAt { temperature: ref_t },
+                    &["captured-hcl", "hcl-water"],
+                    &["hcl-contact"],
+                );
+                b.op(
+                    "hcl-absorber",
+                    C::React {
+                        reactions: vec![reaction(
+                            &[("HCl", g, 1)],
+                            &[("H+", aq, 1), ("Cl-", aq, 1)],
+                        )?],
+                        conversion: 1.0,
+                        temperature: ref_t,
+                    },
+                    &["hcl-contact"],
+                    &["hydrochloric-acid"],
+                );
+                b.feed("limestone", &[("CaCO3", s, 1.1)])?;
+                b.feed("reducing-carbon", &[("C", s, 2.2)])?;
+                b.op(
+                    "black-ash-charge",
+                    C::MixAt { temperature: ref_t },
+                    &["hot-salt-cake", "limestone", "reducing-carbon"],
+                    &["black-ash-feed"],
+                );
+                b.op(
+                    "black-ash-furnace",
+                    fired(
+                        C::GasSolid {
+                            reaction: reaction(
+                                &[("Na2SO4", s, 1), ("CaCO3", s, 1), ("C", s, 2)],
+                                &[("Na2CO3", s, 1), ("CaS", s, 1), ("CO2", g, 2)],
+                            )?,
+                            temperature: Temperature(1000.0),
+                            approach: self.black_ash_approach,
+                        },
+                        self.leblanc_furnace_efficiency,
+                    ),
+                    &["black-ash-feed"],
+                    &["black-ash-hot"],
+                );
+                b.select(
+                    "black-ash-offgas",
+                    "CO2",
+                    g,
+                    1.0,
+                    &["black-ash-hot"],
+                    &["process-co2-hot", "ash-hot"],
+                )?;
+                b.op(
+                    "co2-cooler",
+                    C::MixAt { temperature: ref_t },
+                    &["process-co2-hot"],
+                    &["process-co2-emission"],
+                );
+                b.feed("leach-water", &[("H2O", l, 18.0)])?;
+                b.op(
+                    "leach-contact",
+                    C::MixAt { temperature: ref_t },
+                    &["ash-hot", "leach-water"],
+                    &["leach-feed"],
+                );
+                b.op(
+                    "leacher",
+                    C::React {
+                        reactions: vec![reaction(
+                            &[("Na2CO3", s, 1)],
+                            &[("Na+", aq, 2), ("CO3^2-", aq, 1)],
+                        )?],
+                        conversion: self.leach_recovery,
+                        temperature: ref_t,
+                    },
+                    &["leach-feed"],
+                    &["leached"],
+                );
+                let solids = ["CaS", "CaCO3", "C", "Na2SO4", "NaCl", "Na2CO3"]
+                    .into_iter()
+                    .map(|f| model.species(f, s).map(|sp| (sp, 1.0)))
+                    .collect::<Result<BTreeMap<_, _>, _>>()?;
+                b.op(
+                    "residue-separator",
+                    C::Select {
+                        fractions: solids,
+                        otherwise: 0.0,
+                    },
+                    &["leached"],
+                    &["cas-residue", "soda-liquor"],
+                );
+                b.op(
+                    "leach-liquor-equilibrium",
+                    C::AqueousEquilibrium {
+                        temperature: ref_t,
+                        enabled_solids: vec!["natron".into(), "nahcolite".into()],
+                    },
+                    &["soda-liquor"],
+                    &["equilibrated-soda-liquor"],
+                );
+                b.op(
+                    "evaporative-crystallization",
+                    C::React {
+                        reactions: vec![
+                            reaction(
+                                &[("Na2CO3·10H2O", s, 1)],
+                                &[("Na2CO3", s, 1), ("H2O", l, 10)],
+                            )?,
+                            reaction(&[("Na+", aq, 2), ("CO3^2-", aq, 1)], &[("Na2CO3", s, 1)])?,
+                            reaction(
+                                &[("Na+", aq, 2), ("HCO3-", aq, 2)],
+                                &[("Na2CO3", s, 1), ("CO2", g, 1), ("H2O", l, 1)],
+                            )?,
+                        ],
+                        conversion: 1.0,
+                        temperature: ref_t,
+                    },
+                    &["equilibrated-soda-liquor"],
+                    &["crystal-slurry"],
+                );
+                b.op(
+                    "evaporator",
+                    fired(
+                        C::EvaporateWater {
+                            removal_fraction: 1.0,
+                            vapor_temperature: Temperature(373.15),
+                        },
+                        self.leblanc_furnace_efficiency,
+                    ),
+                    &["crystal-slurry"],
+                    &["dried-soda", "evaporated-water"],
+                );
+                b.select(
+                    "crystallizer-offgas",
+                    "CO2",
+                    g,
+                    1.0,
+                    &["dried-soda"],
+                    &["crystallizer-co2-emission", "dried-solids"],
+                )?;
+                b.select(
+                    "soda-product-separator",
+                    "Na2CO3",
+                    s,
+                    1.0,
+                    &["dried-solids"],
+                    &["product", "crystallizer-residue"],
+                )?;
+            }
+            SodaRoute::Solvay => {
+                b.feed("salt", &[("Na+", aq, 6.0), ("Cl-", aq, 6.0)])?;
+                b.feed("brine-water", &[("H2O", l, 1.0 / model.molar_mass("H2O")?)])?;
+                b.op(
+                    "purified-brine",
+                    C::MixAt { temperature: ref_t },
+                    &["salt", "brine-water"],
+                    &["brine"],
+                );
+                b.op(
+                    "ammonia-makeup",
+                    C::Makeup {
+                        species: model.species("NH3", g)?,
+                        target_mol_s: 5.0 * self.flow_scale,
+                    },
+                    &["ammonia-recycle"],
+                    &["ammonia-supply", "ammonia-surplus"],
+                );
+                b.op(
+                    "ammoniation-contact",
+                    C::MixAt { temperature: ref_t },
+                    &["brine", "ammonia-supply"],
+                    &["ammoniation-feed"],
+                );
+                b.op(
+                    "ammonia-absorber",
+                    C::React {
+                        reactions: vec![reaction(&[("NH3", g, 1)], &[("NH3", aq, 1)])?],
+                        conversion: 1.0,
+                        temperature: ref_t,
+                    },
+                    &["ammoniation-feed"],
+                    &["ammoniated-brine"],
+                );
+                b.op(
+                    "co2-makeup",
+                    C::Makeup {
+                        species: model.species("CO2", g)?,
+                        target_mol_s: 5.0 * self.flow_scale,
+                    },
+                    &["co2-recycle"],
+                    &["co2-supply", "process-co2-emission"],
+                );
+                b.op(
+                    "carbonation-contact",
+                    C::MixAt { temperature: ref_t },
+                    &["ammoniated-brine", "co2-supply"],
+                    &["carbonation-feed"],
+                );
+                b.op(
+                    "co2-absorber",
+                    C::React {
+                        reactions: vec![reaction(&[("CO2", g, 1)], &[("CO2", aq, 1)])?],
+                        conversion: 1.0,
+                        temperature: ref_t,
+                    },
+                    &["carbonation-feed"],
+                    &["carbonated-input"],
+                );
+                b.op(
+                    "carbonation-tower",
+                    C::AqueousEquilibrium {
+                        temperature: Temperature(self.carbonation_temperature_k),
+                        enabled_solids: vec!["nahcolite".into(), "halite".into()],
+                    },
+                    &["carbonated-input"],
+                    &["carbonation-slurry"],
+                );
+                b.select(
+                    "bicarbonate-filter",
+                    "NaHCO3",
+                    s,
+                    1.0,
+                    &["carbonation-slurry"],
+                    &["bicarbonate-cake", "mother-liquor"],
+                )?;
+                b.op(
+                    "bicarbonate-kiln",
+                    fired(
+                        C::GasSolid {
+                            reaction: reaction(
+                                &[("NaHCO3", s, 2)],
+                                &[("Na2CO3", s, 1), ("CO2", g, 1), ("H2O", g, 1)],
+                            )?,
+                            temperature: Temperature(self.bicarbonate_calcination_temperature_k),
+                            approach: 1.0,
+                        },
+                        self.solvay_furnace_efficiency,
+                    ),
+                    &["bicarbonate-cake"],
+                    &["calcined-hot"],
+                );
+                b.select(
+                    "product-separator",
+                    "Na2CO3",
+                    s,
+                    1.0,
+                    &["calcined-hot"],
+                    &["product-hot", "calciner-offgas"],
+                )?;
+                b.op(
+                    "product-cooler",
+                    C::MixAt { temperature: ref_t },
+                    &["product-hot"],
+                    &["product"],
+                );
+                b.select(
+                    "calciner-co2",
+                    "CO2",
+                    g,
+                    1.0,
+                    &["calciner-offgas"],
+                    &["calciner-co2-hot", "calciner-water-hot"],
+                )?;
+                b.op(
+                    "calciner-co2-cooler",
+                    C::MixAt { temperature: ref_t },
+                    &["calciner-co2-hot"],
+                    &["calciner-co2"],
+                );
+                b.op(
+                    "calciner-water-cooler",
+                    C::React {
+                        reactions: vec![reaction(&[("H2O", g, 1)], &[("H2O", l, 1)])?],
+                        conversion: 1.0,
+                        temperature: ref_t,
+                    },
+                    &["calciner-water-hot"],
+                    &["calciner-water"],
+                );
+                b.feed("limestone", &[("CaCO3", s, 3.2)])?;
+                b.op(
+                    "lime-kiln",
+                    fired(
+                        C::GasSolid {
+                            reaction: reaction(
+                                &[("CaCO3", s, 1)],
+                                &[("CaO", s, 1), ("CO2", g, 1)],
+                            )?,
+                            temperature: Temperature(self.limestone_calcination_temperature_k),
+                            approach: 1.0,
+                        },
+                        self.solvay_furnace_efficiency,
+                    ),
+                    &["limestone"],
+                    &["lime-hot"],
+                );
+                b.select(
+                    "lime-co2",
+                    "CO2",
+                    g,
+                    1.0,
+                    &["lime-hot"],
+                    &["lime-co2-hot", "quicklime-hot"],
+                )?;
+                b.op(
+                    "lime-co2-cooler",
+                    C::MixAt { temperature: ref_t },
+                    &["lime-co2-hot"],
+                    &["lime-co2-cooled"],
+                );
+                b.op(
+                    "co2-recycle-mixer",
+                    C::MixAt { temperature: ref_t },
+                    &["calciner-co2", "lime-co2-cooled"],
+                    &["co2-recycle"],
+                );
+                b.feed("slaking-water", &[("H2O", l, 5.0)])?;
+                b.op(
+                    "slaking-contact",
+                    C::MixAt { temperature: ref_t },
+                    &["quicklime-hot", "slaking-water"],
+                    &["slaking-feed"],
+                );
+                b.op(
+                    "slaker",
+                    C::React {
+                        reactions: vec![reaction(
+                            &[("CaO", s, 1), ("H2O", l, 1)],
+                            &[("Ca(OH)2", s, 1)],
+                        )?],
+                        conversion: 1.0,
+                        temperature: ref_t,
+                    },
+                    &["slaking-feed"],
+                    &["slaked-lime"],
+                );
+                b.op(
+                    "ammonia-recovery-contact",
+                    C::MixAt { temperature: ref_t },
+                    &["slaked-lime", "mother-liquor"],
+                    &["recovery-feed"],
+                );
+                b.op(
+                    "ammonium-basification",
+                    C::React {
+                        reactions: vec![reaction(
+                            &[("NH4+", aq, 2), ("Ca(OH)2", s, 1)],
+                            &[("NH3", aq, 2), ("Ca^2+", aq, 1), ("H2O", l, 2)],
+                        )?],
+                        conversion: 1.0,
+                        temperature: ref_t,
+                    },
+                    &["recovery-feed"],
+                    &["basified-liquor"],
+                );
+                b.op(
+                    "ammonia-stripper",
+                    fired(
+                        C::React {
+                            reactions: vec![reaction(&[("NH3", aq, 1)], &[("NH3", g, 1)])?],
+                            conversion: self.ammonia_recovery,
+                            temperature: ref_t,
+                        },
+                        self.solvay_furnace_efficiency,
+                    ),
+                    &["basified-liquor"],
+                    &["stripped"],
+                );
+                b.select(
+                    "ammonia-recycle-separator",
+                    "NH3",
+                    g,
+                    1.0,
+                    &["stripped"],
+                    &["ammonia-recycle", "cacl2-effluent"],
+                )?;
+            }
+        }
+        Ok(Flowsheet { nodes: b.nodes })
+    }
+    pub fn solve(
+        &self,
+        model: &ProcessModel,
+        route: SodaRoute,
+    ) -> Result<(Flowsheet, SteadyState, SodaMetrics), ProcessError> {
+        let graph = self.flowsheet(model, route)?;
+        let state = graph.solve(model, SolveOptions::default())?;
+        let metrics = metrics(model, &graph, &state, route, &SodaPrices::builtin()?)?;
+        Ok((graph, state, metrics))
+    }
+}
+struct Builder<'a> {
+    model: &'a ProcessModel,
+    nodes: Vec<Node>,
+    scale: f64,
+}
+impl Builder<'_> {
+    fn op(&mut self, id: &str, unit: C, inputs: &[&str], outputs: &[&str]) {
+        self.nodes.push(Node {
+            id: id.into(),
+            unit: Unit::Chemical(unit),
+            dimensions: Dimensions::preset(Scale::Pilot),
+            inputs: inputs.iter().map(|s| s.to_string()).collect(),
+            outputs: outputs.iter().map(|s| s.to_string()).collect(),
+        });
+    }
+    fn feed(&mut self, id: &str, terms: &[(&str, Phase, f64)]) -> Result<(), ProcessError> {
+        let mut stream = self.model.empty_stream();
+        for (f, p, n) in terms {
+            stream.set_flow(self.model.species(f, *p)?, MolarFlow(n * self.scale))?;
+        }
+        self.nodes.push(Node {
+            id: format!("{id}-intake"),
+            unit: Unit::Intake(stream),
+            dimensions: Dimensions::preset(Scale::Pilot),
+            inputs: vec![],
+            outputs: vec![id.into()],
+        });
+        Ok(())
+    }
+    fn select(
+        &mut self,
+        id: &str,
+        f: &str,
+        phase: Phase,
+        capture: f64,
+        inputs: &[&str],
+        outputs: &[&str],
+    ) -> Result<(), ProcessError> {
+        self.op(
+            id,
+            C::Select {
+                fractions: BTreeMap::from([(self.model.species(f, phase)?, capture)]),
+                otherwise: 0.0,
+            },
+            inputs,
+            outputs,
+        );
+        Ok(())
+    }
+}
+pub fn make_reaction(
+    model: &ProcessModel,
+    reactants: &[(&str, Phase, u32)],
+    products: &[(&str, Phase, u32)],
+) -> Result<Reaction, ProcessError> {
+    let terms = |rows: &[(&str, Phase, u32)]| {
+        rows.iter()
+            .map(|(f, p, c)| model.species(f, *p).map(|s| Term::new(s, *c)))
+            .collect::<Result<Vec<_>, _>>()
+    };
+    let r = Reaction::new(terms(reactants)?, terms(products)?).map_err(chemistry)?;
+    r.validate_balance().map_err(chemistry)?;
+    Ok(r)
+}
+
+pub fn metrics(
+    model: &ProcessModel,
+    graph: &Flowsheet,
+    state: &SteadyState,
+    route: SodaRoute,
+    prices: &SodaPrices,
+) -> Result<SodaMetrics, ProcessError> {
+    prices.validate()?;
+    let sp = |f: &str, p: Phase| model.species(f, p);
+    let product_species = sp("Na2CO3", Phase::Solid)?;
+    let product = state
+        .streams
+        .get("product")
+        .ok_or_else(|| ProcessError::Invalid("missing soda product".into()))?;
+    let product_kg_s = product.rates.amount(&product_species).0 * model.molar_mass("Na2CO3")?;
+    require(
+        product_kg_s.is_finite() && product_kg_s > 0.0,
+        "soda product is zero",
+    )?;
+    let per_t = 1000.0 / product_kg_s;
+    let mass_in = |f: &str, p: Phase| -> Result<f64, ProcessError> {
+        let species = sp(f, p)?;
+        Ok(state
+            .boundary_inputs
+            .iter()
+            .map(|s| s.rates.amount(&species).0)
+            .sum::<f64>()
+            * model.molar_mass(f)?
+            * per_t)
+    };
+    let mut raw = BTreeMap::new();
+    let salt = match route {
+        SodaRoute::Leblanc => mass_in("NaCl", Phase::Solid)?,
+        SodaRoute::Solvay => {
+            mass_in("Na+", Phase::Aqueous)? * model.molar_mass("NaCl")? / model.molar_mass("Na+")?
+        }
+    };
+    raw.insert("NaCl".into(), salt);
+    raw.insert("CaCO3".into(), mass_in("CaCO3", Phase::Solid)?);
+    raw.insert("H2SO4".into(), mass_in("H2SO4", Phase::Liquid)?);
+    raw.insert("NH3-makeup".into(), mass_in("NH3", Phase::Gas)?);
+    raw.insert("CO2-makeup".into(), mass_in("CO2", Phase::Gas)?);
+    raw.insert("water".into(), mass_in("H2O", Phase::Liquid)?);
+    let carbon_species = sp("C", Phase::Solid)?;
+    let fuel_carbon = state
+        .units
+        .values()
+        .filter_map(|u| u.combustion.as_ref())
+        .map(|u| u.reactants.rates.amount(&carbon_species).0)
+        .sum::<f64>()
+        * model.molar_mass("C")?
+        * per_t;
+    raw.insert("fuel-carbon".into(), fuel_carbon);
+    raw.insert(
+        "reducing-carbon".into(),
+        (mass_in("C", Phase::Solid)? - fuel_carbon).max(0.0),
+    );
+    let amount_out = |port: &str, f: &str, phase: Phase| -> Result<f64, ProcessError> {
+        let species = sp(f, phase)?;
+        Ok(state
+            .streams
+            .get(port)
+            .map_or(0.0, |s| s.rates.amount(&species).0))
+    };
+    let mut by = BTreeMap::new();
+    by.insert(
+        "HCl-emitted".into(),
+        amount_out("hcl-emission", "HCl", Phase::Gas)? * model.molar_mass("HCl")? * per_t,
+    );
+    by.insert(
+        "HCl-recovered".into(),
+        amount_out("hydrochloric-acid", "Cl-", Phase::Aqueous)? * model.molar_mass("HCl")? * per_t,
+    );
+    by.insert(
+        "CaS".into(),
+        amount_out("cas-residue", "CaS", Phase::Solid)? * model.molar_mass("CaS")? * per_t,
+    );
+    by.insert(
+        "CaCl2-equivalent".into(),
+        amount_out("cacl2-effluent", "Ca^2+", Phase::Aqueous)? * model.molar_mass("CaCl2")? * per_t,
+    );
+    by.insert(
+        "NH3-lost".into(),
+        amount_out("cacl2-effluent", "NH3", Phase::Aqueous)? * model.molar_mass("NH3")? * per_t,
+    );
+    let co2_sp = sp("CO2", Phase::Gas)?;
+    let co2 = state
+        .boundary_outputs
+        .iter()
+        .map(|s| s.rates.amount(&co2_sp).0)
+        .sum::<f64>()
+        * model.molar_mass("CO2")?
+        * per_t;
+    by.insert("CO2-total".into(), co2);
+    let fuel_energy_gj_per_t = state
+        .units
+        .values()
+        .filter_map(|u| u.combustion.as_ref())
+        .map(|u| u.lower_heating_power.0)
+        .sum::<f64>()
+        * per_t
+        / 1e9;
+    let external_heating_gj_per_t = state
+        .units
+        .values()
+        .map(|u| u.external_heat.0.max(0.0))
+        .sum::<f64>()
+        * per_t
+        / 1e9;
+    let cooling_and_rejected_heat_gj_per_t = state
+        .units
+        .values()
+        .map(|u| (-u.external_heat.0).max(0.0) + u.rejected_heat.0)
+        .sum::<f64>()
+        * per_t
+        / 1e9;
+    let value = |map: &BTreeMap<String, f64>, k: &str| map.get(k).copied().unwrap_or(0.0);
+    let provisional_cost_per_t = value(&raw, "NaCl") * prices.salt_price_per_kg
+        + value(&raw, "CaCO3") * prices.limestone_price_per_kg
+        + value(&raw, "H2SO4") * prices.sulfuric_acid_price_per_kg
+        + (value(&raw, "fuel-carbon") + value(&raw, "reducing-carbon"))
+            * prices.carbon_price_per_kg
+        + value(&raw, "NH3-makeup") * prices.ammonia_price_per_kg
+        + value(&raw, "water") * prices.water_price_per_kg
+        + value(&raw, "CO2-makeup") * prices.co2_price_per_kg
+        - value(&by, "HCl-recovered") * prices.hcl_credit_per_kg;
+    let consumed: std::collections::BTreeSet<_> =
+        graph.nodes.iter().flat_map(|n| &n.inputs).collect();
+    let mut location_loads = Vec::new();
+    for node in &graph.nodes {
+        let unit = state
+            .units
+            .get(&node.id)
+            .ok_or_else(|| ProcessError::Invalid("missing soda unit".into()))?;
+        if let Some(feed) = &unit.source_feed {
+            location_loads.push(load(model, format!("{}:feed", node.id), true, feed, per_t)?);
+        }
+        if let Some(burn) = &unit.combustion {
+            let mut fuel = burn.reactants.scaled(0.0)?;
+            let mut air = fuel.clone();
+            for (species, n) in burn.reactants.rates.amounts() {
+                if species.phase() == Phase::Gas {
+                    air.set_flow(species.clone(), MolarFlow(n.0))?;
+                } else {
+                    fuel.set_flow(species.clone(), MolarFlow(n.0))?;
+                }
+            }
+            location_loads.push(load(
+                model,
+                format!("{}:fuel", node.id),
+                true,
+                &fuel,
+                per_t,
+            )?);
+            location_loads.push(load(model, format!("{}:air", node.id), true, &air, per_t)?);
+            location_loads.push(load(
+                model,
+                format!("{}:flue", node.id),
+                false,
+                &burn.flue,
+                per_t,
+            )?);
+        }
+        for id in &node.outputs {
+            if !consumed.contains(id) {
+                let stream = state
+                    .streams
+                    .get(id)
+                    .ok_or_else(|| ProcessError::Invalid("missing soda boundary".into()))?;
+                location_loads.push(load(model, id.clone(), false, stream, per_t)?);
+            }
+        }
+    }
+    require(provisional_cost_per_t.is_finite(), "soda metrics overflow")?;
+    Ok(SodaMetrics {
+        product_kg_s,
+        raw_materials_kg_per_t: raw,
+        byproducts_kg_per_t: by,
+        fuel_energy_gj_per_t,
+        external_heating_gj_per_t,
+        cooling_and_rejected_heat_gj_per_t,
+        provisional_cost_per_t,
+        location_loads,
+    })
+}
+fn load(
+    model: &ProcessModel,
+    port: String,
+    incoming: bool,
+    stream: &Stream,
+    per_t: f64,
+) -> Result<LocationLoad, ProcessError> {
+    let mut species_kg_per_t_product = BTreeMap::new();
+    for (s, n) in stream.rates.amounts() {
+        let mw = s
+            .formula()
+            .molar_mass(&model.elements)
+            .map_err(chemistry)?
+            .0;
+        species_kg_per_t_product.insert(s.clone(), n.0 * mw * per_t);
+    }
+    Ok(LocationLoad {
+        transport_required: !port.ends_with(":air")
+            && !port.ends_with(":flue")
+            && !port.ends_with("emission")
+            && port != "evaporated-water",
+        port,
+        incoming,
+        mass_kg_per_t_product: stream.mass_flow(model)?.0 * per_t,
+        species_kg_per_t_product,
+    })
+}
