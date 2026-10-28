@@ -49,13 +49,17 @@ func _facility_marker(view: Dictionary) -> Vector2:
 
 func survey(position_m: Vector2) -> Dictionary:
 	ensure_data()
-	return accept(session.request_survey(roundi(position_m.x),roundi(position_m.y)))
+	return accept(SandboxWorkspace.survey(position_m))
 
 func advance(days: int) -> Dictionary:
 	ensure_data()
+	if SandboxWorkspace.active:
+		var result: Dictionary = SandboxWorkspace.advance_days(days)
+		return result if not result.get("ok", false) else session.get_view()
 	return accept(session.advance_days(days))
 
 func save_world() -> Dictionary:
+	if SandboxWorkspace.active: return NotebookWorkspace.save_workspace()
 	ensure_data()
 	var serialized := session.save_json()
 	if serialized.is_empty(): return {"ok":false,"error":{"message":"地域の保存データを作成できません"}}
@@ -70,6 +74,9 @@ func save_world() -> Dictionary:
 	return {"ok":renamed==OK,"error":{"message":"地域の保存ファイルを置換できません"}}
 
 func load_world() -> Dictionary:
+	if SandboxWorkspace.active:
+		var restored: Dictionary = NotebookWorkspace.load_workspace()
+		return session.get_view() if restored.get("ok", false) else restored
 	ensure_data()
 	var file := FileAccess.open(SAVE_PATH,FileAccess.READ)
 	if file == null: return {"ok":false,"error":{"message":"地域の保存がありません"}}

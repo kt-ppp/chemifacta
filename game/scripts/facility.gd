@@ -34,6 +34,7 @@ var scale_label: Label
 func _ready() -> void:
 	data = FacilityWorkspace.ensure_data()
 	_build_ui()
+	SandboxWorkspace.changed.connect(_market_result)
 	refresh()
 	if data.results.is_empty():
 		call_deferred("calculate_process")
@@ -48,6 +49,7 @@ func _build_ui() -> void:
 	for side in ["left","top","right","bottom"]:
 		margin.add_theme_constant_override("margin_"+side,12)
 	add_child(margin)
+	View.add_sandbox_bar(self, "facility", margin)
 	var shell := View.column(margin)
 	var header := View.row(shell)
 	header.add_child(View.label("CHEMIFACTA", "PanelTitle"))
@@ -55,9 +57,6 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	for destination in [["地域","region"],["地図","region_map"],["立地","location_study"],["課題","challenge"],["実験台","lab_bench"],["研究ノート","research_notebook"],["化学式ラボ","formula_lab"],["施設","facility"],["タイトル","title"]]:
-		var button := View.button(header,destination[0],func(): get_tree().change_scene_to_file("res://scenes/"+str(destination[1])+".tscn"))
-		button.disabled = destination[1] == "facility"
 	var toolbar := View.row(shell)
 	scale_label = View.label("塩湖岸 / PILOT", "MonoLabel")
 	toolbar.add_child(scale_label)
@@ -79,6 +78,7 @@ func _build_ui() -> void:
 	record_button.name = "RecordProcess"
 	View.button(toolbar,"標準配置",restore_standard)
 	View.button(toolbar,"収支",show_balances)
+	View.button(toolbar,"市場で売る",sell_market).name = "SellMarket"
 	var body := View.row(shell)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation",12)
@@ -341,7 +341,7 @@ func _viewport_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and world.camera.drag_distance < 5:
 		if not placing.is_empty():
 			var at: Variant = world.ground_at(event.position)
-			if at != null and _result(data.add_unit(placing,at.x,at.z,placement_rotation),"ユニットを配置しました"):
+			if at != null and _result(_place_paid_unit(at),"ユニットを配置しました"):
 				_layout_changed()
 		else:
 			select_unit(world.pick_unit(event.position,data))
@@ -406,7 +406,7 @@ func _render_operating(unit: Dictionary) -> void:
 	View.choose(scales,data.settings().scale)
 	scales.name = "ProcessScale"
 	scales.item_selected.connect(func(index: int):
-		if _result(data.set_scale(scales.get_item_metadata(index)),"規模と面積・供給・燃料を寸法則で変更しました。再計算してください。"):
+		if _result(_change_scale(scales.get_item_metadata(index)),"規模と面積・供給・燃料を寸法則で変更しました。再計算してください。"):
 			refresh())
 	var values: Dictionary = data.unit_settings(unit.id)
 	match unit.type:
@@ -454,10 +454,26 @@ func _condition_number(id: String, key: String, title: String, minimum: float, m
 
 
 func _condition_changed(id: String, key: String, value: Variant) -> void:
-	if _result(data.set_condition(id,key,value),"条件を変更しました。「計算」で比較してください。"):
+	var candidate: RefCounted = Data.new()
+	candidate.restore_json(data.export_json())
+	var checked: Dictionary = candidate.set_condition(id, key, value)
+	if checked.get("ok", false):
+		checked = SandboxWorkspace.equipment_change(data, candidate)
+	if checked.get("ok", false): checked = data.set_condition(id, key, value)
+	if _result(checked,"条件を変更しました。「計算」で比較してください。"):
 		world.rebuild(data)
 		world.select_unit(data.get_unit(selected))
 		_render_metrics()
+
+func _change_scale(scale: String) -> Dictionary:
+	var candidate: RefCounted = Data.new()
+	candidate.restore_json(data.export_json())
+	var checked: Dictionary = candidate.set_scale(scale)
+	if not checked.get("ok", false): return checked
+	checked = SandboxWorkspace.equipment_change(data, candidate)
+	if not checked.get("ok", false):
+		return {"ok": false, "error": checked.get("error", {}).get("message", "")}
+	return data.set_scale(scale)
 
 
 func calculate_process() -> void:
@@ -479,12 +495,57 @@ func record_process() -> void:
 
 
 func restore_standard() -> void:
+	if SandboxWorkspace.active:
+		var saved: Dictionary = SandboxWorkspace.session.export_json()
+		for index in range(11):
+			var paid: Dictionary = SandboxWorkspace.construction("PILOT")
+			if not paid.get("ok", false):
+				SandboxWorkspace.session.restore_json(saved.json)
+				SandboxWorkspace.changed.emit()
+				status.text = str(paid.get("error", {}).get("message", ""))
+				return
 	data.create_standard()
 	selected = ""
 	pending_port = {}
 	placing = ""
 	refresh()
 	calculate_process()
+
+func _place_paid_unit(at: Vector3) -> Dictionary:
+	var candidate: RefCounted = Data.new()
+	candidate.restore_json(data.export_json())
+	var checked: Dictionary = candidate.add_unit(placing, at.x, at.z, placement_rotation)
+	if not checked.get("ok", false): return checked
+	var paid: Dictionary = SandboxWorkspace.construction(str(data.settings().scale))
+	if not paid.get("ok", false):
+		return {"ok": false, "error": paid.get("error", {}).get("message", "")}
+	return data.add_unit(placing, at.x, at.z, placement_rotation)
+
+func sell_market() -> void:
+	SandboxWorkspace.ensure_session()
+	var quote: Dictionary = SandboxWorkspace.session.market_quote()
+	if not quote.get("ok", false):
+		status.text = str(quote.get("error", {}).get("message", ""))
+		return
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "市場で売る"
+	dialog.dialog_text = "%s %s を交易都市の市場で売ります。推定価格 %s 銀（品質 %s）。輸送に %d 日かかります。" % [quote.component, "%.3f kg" % float(quote.mass_kg.value), str(int(quote.amount)), "%.2f%%" % (float(quote.purity.value) * 100), int(quote.transport_days)]
+	dialog.get_ok_button().text = "市場で売る"
+	dialog.get_cancel_button().text = "閉じる"
+	View.style_dialog(dialog, theme)
+	dialog.confirmed.connect(func():
+		var sale: Dictionary = SandboxWorkspace.session.sell_market()
+		if not sale.get("ok", false):
+			status.text = str(sale.get("error", {}).get("message", ""))
+		SandboxWorkspace.changed.emit())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered()
+
+func _market_result() -> void:
+	var sale: Variant = SandboxWorkspace.state().get("latest_market_sale")
+	if sale is Dictionary:
+		status.text = "%s %s を %s 銀で売りました。" % [sale.component, "%.3f kg" % float(sale.mass_kg), str(int(sale.amount))]
 
 
 func show_balances() -> void:

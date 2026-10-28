@@ -25,11 +25,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "chemifacta-economy"
+version = "0.1.0"
+dependencies = [
+ "chemifacta-challenge",
+ "chemifacta-core",
+ "chemifacta-lab",
+ "chemifacta-process",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "toml",
+]
+
+[[package]]
 name = "chemifacta-godot"
 version = "0.1.0"
 dependencies = [
  "chemifacta-challenge",
  "chemifacta-core",
+ "chemifacta-economy",
  "chemifacta-industry",
  "chemifacta-lab",
  "chemifacta-logistics",

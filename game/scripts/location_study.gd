@@ -49,6 +49,7 @@ func _build_ui() -> void:
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for edge in ["left","top","right","bottom"]: margin.add_theme_constant_override("margin_" + edge, 12)
 	add_child(margin)
+	View.add_sandbox_bar(self, "location_study", margin)
 	var shell := View.column(margin)
 	shell.add_theme_constant_override("separation", 8)
 	var header := View.row(shell)
@@ -57,9 +58,6 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	for entry in [["地域","region"],["地図","region_map"],["立地","location_study"],["研究ノート","research_notebook"],["施設","facility"],["タイトル","title"]]:
-		var button := View.button(header,entry[0],func(): get_tree().change_scene_to_file("res://scenes/" + entry[1] + ".tscn"))
-		button.disabled = entry[1] == "location_study"
 	var notice := View.label("△ 全数値は暫定・ゲーム上の簡略化  /  調査済み比較シナリオ（実地域・在庫とは独立）  /  製品 1 t-Na₂CO₃ 当たり", "WarningLabel")
 	notice.name = "LocationApproximation"
 	shell.add_child(notice)

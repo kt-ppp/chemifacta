@@ -163,6 +163,7 @@ func _build_ui() -> void:
 	for side in ["left", "top", "right", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 12)
 	add_child(margin)
+	preload("res://scripts/sandbox_bar.gd").install(self, "lab_bench", margin)
 	var shell := VBoxContainer.new()
 	margin.add_child(shell)
 	_build_header(shell)
@@ -203,18 +204,6 @@ func _build_header(parent: Control) -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
-	for destination in [["地域", "region"], ["地図", "region_map"], ["立地", "location_study"]]:
-		var region_nav := _button(row, destination[0], func(): get_tree().change_scene_to_file("res://scenes/"+destination[1]+".tscn"))
-		_actions.erase(region_nav)
-	var quest_nav := _button(row, "課題", func(): get_tree().change_scene_to_file("res://scenes/challenge.tscn"))
-	_actions.erase(quest_nav)
-	var current := _button(row, "実験台", func(): pass)
-	_actions.erase(current)
-	current.disabled = true
-	var notebook_nav := _button(row, "研究ノート", func(): get_tree().change_scene_to_file("res://scenes/research_notebook.tscn"))
-	_actions.erase(notebook_nav)
-	var facility_nav := _button(row, "施設", func(): get_tree().change_scene_to_file("res://scenes/facility.tscn"))
-	_actions.erase(facility_nav)
 	var navigation := _button(row, "化学式ラボ", func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
 	_actions.erase(navigation)
 	_button(row, "保存", func():
@@ -239,8 +228,6 @@ func _build_header(parent: Control) -> void:
 		else:
 			load_experiment(), false, "LoadExperiment")
 	_button(row, "初期化", _reset_experiment, false, "ResetExperiment")
-	var title_nav := _button(row, "タイトル", func(): get_tree().change_scene_to_file("res://scenes/title.tscn"))
-	_actions.erase(title_nav)
 
 
 func _build_library(parent: Control) -> void:
@@ -481,7 +468,7 @@ func _build_notebook(parent: Control) -> void:
 func perform(operation: Dictionary) -> Dictionary:
 	if session == null or not _ready_for_operations:
 		return _failure("実験シミュレーションに接続していません。")
-	last_result = session.execute_json(JSON.stringify(operation))
+	last_result = SandboxWorkspace.perform_lab(operation)
 	if not last_result.get("ok", false):
 		_show_result_error(last_result)
 		return last_result
@@ -579,7 +566,8 @@ func load_experiment() -> Dictionary:
 func _reset_experiment() -> void:
 	if session == null:
 		return
-	last_result = session.load_scenario("salt-lake-v1" if NotebookWorkspace.is_challenge() else SCENARIO, SEED)
+	var scenario_id: String = "sandbox-lab-v1" if SandboxWorkspace.active else ("salt-lake-v1" if NotebookWorkspace.is_challenge() else SCENARIO)
+	last_result = session.load_scenario(scenario_id, SEED)
 	if not last_result.get("ok", false):
 		_show_result_error(last_result)
 		_set_actions_enabled(false)
@@ -590,7 +578,7 @@ func _reset_experiment() -> void:
 	_ready_for_operations = true
 	_set_actions_enabled(true)
 	_accept_state(last_result)
-	_set_status("課題の試料を調べられます" if NotebookWorkspace.is_challenge() else "自由実験を開始できます")
+	_set_status("" if SandboxWorkspace.active else ("課題の試料を調べられます" if NotebookWorkspace.is_challenge() else "自由実験を開始できます"))
 
 
 func _accept_state(response: Dictionary) -> void:

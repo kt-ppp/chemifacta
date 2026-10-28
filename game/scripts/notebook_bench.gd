@@ -127,7 +127,8 @@ func derive_dialog() -> void:
 		if not derived.get("ok", false):
 			_dialog_error(dialog, str(derived.error.message))
 			return
-		var rerun: Dictionary = notebook.run_template(template_id, bench.session)
+		var rerun: Dictionary = SandboxWorkspace.session.run_template(notebook, template_id, bench.session) if SandboxWorkspace.active else notebook.run_template(template_id, bench.session)
+		if SandboxWorkspace.active: SandboxWorkspace.changed.emit()
 		if not rerun.get("ok", false):
 			_dialog_error(dialog, str(rerun.error.message))
 			return

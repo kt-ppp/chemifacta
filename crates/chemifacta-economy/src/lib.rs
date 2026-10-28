@@ -1,0 +1,932 @@
+//! Sandbox finances and optional special orders, independent of Godot.
+//! Serialize [`Economy`] only for backend saves; use [`Economy::player_view`]
+//! for presentation. Saves contain submitted inventories and replay inputs.
+#![forbid(unsafe_code)]
+
+mod config;
+pub use config::*;
+
+use chemifacta_challenge::{ChallengeSession, InspectionReport, InspectionValue};
+use chemifacta_lab::{ChemicalAmount, Vessel, VesselSpec};
+use chemifacta_process::{Dimensions, ProcessModel};
+use serde::{Deserialize, Deserializer, Serialize, de::Error};
+use thiserror::Error;
+
+// Also bounds lifetime gross credits/debits so every public signed total fits.
+pub const MAX_MONEY: u64 = i64::MAX as u64;
+
+#[derive(Debug, Error)]
+pub enum EconomyError {
+    #[error("invalid economy data: {0}")]
+    Invalid(String),
+    #[error("insufficient funds: required {required}, available {available}")]
+    InsufficientFunds { required: u64, available: u64 },
+    #[error("unknown order: {0}")]
+    UnknownOrder(String),
+    #[error("order {id} cannot perform this action from {state:?}")]
+    InvalidOrderState { id: String, state: OrderState },
+    #[error("unknown market item or reagent: {0}")]
+    UnknownPrice(String),
+    #[error("monetary or date overflow")]
+    Overflow,
+    #[error("invalid economy TOML: {0}")]
+    Toml(#[from] toml::de::Error),
+    #[error("client inspection: {0}")]
+    Inspection(#[from] chemifacta_challenge::ChallengeError),
+    #[error("equipment cost: {0}")]
+    Process(#[from] chemifacta_process::ProcessError),
+}
+
+fn require(ok: bool, message: &str) -> Result<(), EconomyError> {
+    if ok {
+        Ok(())
+    } else {
+        Err(EconomyError::Invalid(message.into()))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LedgerCategory {
+    Sale,
+    OrderReward,
+    Construction,
+    FuelAndRawMaterial,
+    Labor,
+    Reagent,
+    Survey,
+}
+
+impl LedgerCategory {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Sale => "販売",
+            Self::OrderReward => "発注報酬",
+            Self::Construction => "建設",
+            Self::FuelAndRawMaterial => "燃料・原料",
+            Self::Labor => "人件費",
+            Self::Reagent => "試薬",
+            Self::Survey => "調査",
+        }
+    }
+    fn income(self) -> bool {
+        matches!(self, Self::Sale | Self::OrderReward)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LedgerEntry {
+    pub day: u64,
+    pub category: LedgerCategory,
+    pub description: String,
+    /// Signed whole silver, positive for receipts and negative for payments.
+    pub amount: i64,
+    pub balance: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LedgerTotals {
+    pub income: u64,
+    pub expenses: u64,
+    pub net: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OrderState {
+    Offered,
+    Accepted,
+    Delivered,
+    Expired,
+    Declined,
+}
+
+impl OrderState {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Offered => "募集中",
+            Self::Accepted => "受注中",
+            Self::Delivered => "納品済み",
+            Self::Expired => "期限切れ",
+            Self::Declined => "辞退",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OrderView {
+    pub id: String,
+    pub title: String,
+    pub client: String,
+    pub request: String,
+    pub component: String,
+    pub quality_condition: String,
+    pub quantity_condition: String,
+    pub minimum_mass_fraction: f64,
+    pub minimum_mass_kg: f64,
+    pub deadline_days: u64,
+    pub reward: u64,
+    pub state: OrderState,
+    pub accepted_day: Option<u64>,
+    pub deadline_day: Option<u64>,
+    pub remaining_days: Option<u64>,
+    pub inspections: Vec<InspectionReport>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EconomyView {
+    pub day: u64,
+    pub funds: u64,
+    pub today_net: i64,
+    pub month: LedgerTotals,
+    pub ledger: Vec<LedgerEntry>,
+    pub orders: Vec<OrderView>,
+    pub provisional_note: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OrderSubmissionReport {
+    pub order_id: String,
+    pub inspection: InspectionReport,
+    /// On success the caller must consume the entire submitted lot atomically
+    /// with this economy state, including storage persistence. False on failure.
+    pub consume_submission: bool,
+    pub credited_funds: u64,
+    pub total_funds: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MarketQuote {
+    pub component: String,
+    pub mass_kg: InspectionValue,
+    pub purity: InspectionValue,
+    pub quality_coefficient: f64,
+    pub base_price_per_kg: f64,
+    pub amount: u64,
+    pub transport_days: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MarketSaleReport {
+    pub quote: MarketQuote,
+    pub consume_submission: bool,
+    pub credited_funds: u64,
+    pub total_funds: u64,
+    pub settlement_day: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DayReport {
+    pub day: u64,
+    pub labor_cost: u64,
+    pub labor_paid: bool,
+    pub total_funds: u64,
+    pub expired_orders: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Order {
+    definition: OrderDefinition,
+    state: OrderState,
+    accepted_day: Option<u64>,
+    deadline_day: Option<u64>,
+    session: ChallengeSession,
+}
+
+impl Order {
+    fn view(&self, day: u64) -> OrderView {
+        let d = &self.definition;
+        OrderView {
+            id: d.id.clone(),
+            title: d.title.clone(),
+            client: d.client.clone(),
+            request: d.request.clone(),
+            component: d.component.clone(),
+            quality_condition: d.quality_condition.clone(),
+            quantity_condition: d.quantity_condition.clone(),
+            minimum_mass_fraction: d.minimum_mass_fraction,
+            minimum_mass_kg: d.minimum_mass_kg,
+            deadline_days: d.deadline_days,
+            reward: d.reward,
+            state: self.state,
+            accepted_day: self.accepted_day,
+            deadline_day: self.deadline_day,
+            remaining_days: if self.state == OrderState::Accepted {
+                self.deadline_day
+                    .map(|deadline| deadline.saturating_sub(day))
+            } else {
+                None
+            },
+            inspections: self.session.player_view().inspections,
+        }
+    }
+}
+
+/// Seed and day checkpoint only. No additional request text or balance is
+/// invented in S1/S2; a future generator may consume this saved seed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OrderGenerator {
+    seed: u64,
+    last_processed_day: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PendingSale {
+    arrival_day: u64,
+    amount: u64,
+    component: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct State {
+    day: u64,
+    funds: u64,
+    gross_income: u64,
+    gross_expenses: u64,
+    ledger: Vec<LedgerEntry>,
+    orders: Vec<Order>,
+    generator: OrderGenerator,
+    pending_sales: Vec<PendingSale>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+enum Command {
+    Accept {
+        id: String,
+    },
+    Decline {
+        id: String,
+    },
+    Submit {
+        id: String,
+        inventory: Vec<ChemicalAmount>,
+    },
+    AdvanceDay {
+        equipment_count: u64,
+    },
+    Post {
+        category: LedgerCategory,
+        amount: u64,
+        description: String,
+        income: bool,
+    },
+    Sell {
+        component: String,
+        inventory: Vec<ChemicalAmount>,
+        transport_days: Option<u64>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SaveData {
+    schema_version: u32,
+    seed: u64,
+    config: EconomyConfig,
+    definitions: Vec<OrderDefinition>,
+    state: State,
+    commands: Vec<Command>,
+}
+
+/// Backend archive with validated deterministic replay, never a public DTO.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(transparent)]
+pub struct Economy {
+    data: SaveData,
+}
+
+impl<'de> Deserialize<'de> for Economy {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let economy = Self {
+            data: SaveData::deserialize(deserializer)?,
+        };
+        economy.validate().map_err(D::Error::custom)?;
+        Ok(economy)
+    }
+}
+
+enum ResultData {
+    Order(OrderView),
+    Submission(OrderSubmissionReport),
+    Day(DayReport),
+    Entry(LedgerEntry),
+    Sale(MarketSaleReport),
+}
+
+impl Economy {
+    pub fn new(seed: u64) -> Result<Self, EconomyError> {
+        Self::with_config(seed, EconomyConfig::bundled()?, OrderDefinition::bundled()?)
+    }
+
+    pub fn with_config(
+        seed: u64,
+        config: EconomyConfig,
+        definitions: Vec<OrderDefinition>,
+    ) -> Result<Self, EconomyError> {
+        config.validate()?;
+        config::validate_orders(&definitions)?;
+        let orders = definitions
+            .iter()
+            .enumerate()
+            .map(|(index, d)| {
+                Ok(Order {
+                    definition: d.clone(),
+                    state: OrderState::Offered,
+                    accepted_day: None,
+                    deadline_day: None,
+                    session: ChallengeSession::new(
+                        d.inspection_definition()?,
+                        seed.wrapping_add(index as u64),
+                    )?,
+                })
+            })
+            .collect::<Result<Vec<_>, EconomyError>>()?;
+        let state = State {
+            day: 1,
+            funds: config.starting_funds,
+            gross_income: 0,
+            gross_expenses: 0,
+            ledger: vec![],
+            orders,
+            generator: OrderGenerator {
+                seed,
+                last_processed_day: 1,
+            },
+            pending_sales: vec![],
+        };
+        Ok(Self {
+            data: SaveData {
+                schema_version: 1,
+                seed,
+                config,
+                definitions,
+                state,
+                commands: vec![],
+            },
+        })
+    }
+
+    pub fn player_view(&self) -> EconomyView {
+        let s = &self.data.state;
+        let month_start =
+            (s.day - 1) / self.data.config.days_per_month * self.data.config.days_per_month + 1;
+        EconomyView {
+            day: s.day,
+            funds: s.funds,
+            today_net: totals(&s.ledger, s.day).net,
+            month: totals(&s.ledger, month_start),
+            ledger: s.ledger.clone(),
+            orders: s.orders.iter().map(|order| order.view(s.day)).collect(),
+            provisional_note: self.data.config.provisional_note.clone(),
+        }
+    }
+
+    pub fn accept_order(&mut self, id: &str) -> Result<OrderView, EconomyError> {
+        match self.commit(Command::Accept { id: id.into() })? {
+            ResultData::Order(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
+    pub fn decline_order(&mut self, id: &str) -> Result<OrderView, EconomyError> {
+        match self.commit(Command::Decline { id: id.into() })? {
+            ResultData::Order(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
+    /// Assesses the whole dry lot. Success rewards once and tells the caller to
+    /// consume it; caller owns inventory and must commit both states together.
+    pub fn submit_order(
+        &mut self,
+        id: &str,
+        material: &Vessel,
+    ) -> Result<OrderSubmissionReport, EconomyError> {
+        match self.commit(Command::Submit {
+            id: id.into(),
+            inventory: material.inventory.clone(),
+        })? {
+            ResultData::Submission(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
+    pub fn advance_day(&mut self, equipment_count: u64) -> Result<DayReport, EconomyError> {
+        match self.commit(Command::AdvanceDay { equipment_count })? {
+            ResultData::Day(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
+    pub fn expense(
+        &mut self,
+        category: LedgerCategory,
+        amount: u64,
+        description: &str,
+    ) -> Result<LedgerEntry, EconomyError> {
+        self.post_command(category, amount, description, false)
+    }
+
+    pub fn credit(
+        &mut self,
+        category: LedgerCategory,
+        amount: u64,
+        description: &str,
+    ) -> Result<LedgerEntry, EconomyError> {
+        self.post_command(category, amount, description, true)
+    }
+
+    fn post_command(
+        &mut self,
+        category: LedgerCategory,
+        amount: u64,
+        description: &str,
+        income: bool,
+    ) -> Result<LedgerEntry, EconomyError> {
+        match self.commit(Command::Post {
+            category,
+            amount,
+            description: description.into(),
+            income,
+        })? {
+            ResultData::Entry(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
+    pub fn construction_quote(
+        &self,
+        dimensions: &Dimensions,
+        model: &ProcessModel,
+    ) -> Result<u64, EconomyError> {
+        // No separate cost formula or scale multiplier: directly use M7 API.
+        rounded_cost(dimensions.equipment_cost(model)?)
+    }
+
+    pub fn charge_construction(
+        &mut self,
+        dimensions: &Dimensions,
+        model: &ProcessModel,
+        description: &str,
+    ) -> Result<LedgerEntry, EconomyError> {
+        let amount = self.construction_quote(dimensions, model)?;
+        self.expense(LedgerCategory::Construction, amount, description)
+    }
+
+    pub fn charge_operating(&mut self, item: &str, kg: f64) -> Result<LedgerEntry, EconomyError> {
+        let price = self
+            .data
+            .config
+            .operating_prices
+            .iter()
+            .find(|p| p.item == item)
+            .ok_or_else(|| EconomyError::UnknownPrice(item.into()))?
+            .silver_per_kg;
+        let amount = quantity_cost(kg, price)?;
+        self.expense(LedgerCategory::FuelAndRawMaterial, amount, item)
+    }
+
+    pub fn charge_reagent(&mut self, formula: &str, mol: f64) -> Result<LedgerEntry, EconomyError> {
+        let target = config::parse_formula(formula)?;
+        let mut price = None;
+        for p in &self.data.config.reagent_prices {
+            if config::parse_formula(&p.formula)? == target {
+                price = Some(p.silver_per_mol);
+                break;
+            }
+        }
+        let amount = quantity_cost(
+            mol,
+            price.ok_or_else(|| EconomyError::UnknownPrice(formula.into()))?,
+        )?;
+        self.expense(LedgerCategory::Reagent, amount, formula)
+    }
+
+    pub fn charge_survey(&mut self) -> Result<LedgerEntry, EconomyError> {
+        self.expense(LedgerCategory::Survey, self.data.config.survey_fee, "調査")
+    }
+
+    /// Non-mutating, reproducible client-assay quote. Only measured mass and
+    /// measured requested-component purity contribute to the provisional price.
+    pub fn market_quote(
+        &self,
+        component: &str,
+        material: &Vessel,
+    ) -> Result<MarketQuote, EconomyError> {
+        quote(&self.data, component, &material.inventory)
+    }
+
+    /// Caller consumes the whole lot on success. Payment is scheduled for its
+    /// configured arrival day; it is not credited before transport completes.
+    pub fn sell_to_market(
+        &mut self,
+        component: &str,
+        material: &Vessel,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        self.sell_command(component, material, None)
+    }
+
+    /// Uses the caller's actual route duration, stored in the replay command.
+    pub fn sell_to_market_with_transport_days(
+        &mut self,
+        component: &str,
+        material: &Vessel,
+        days: u64,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        self.sell_command(component, material, Some(days))
+    }
+
+    fn sell_command(
+        &mut self,
+        component: &str,
+        material: &Vessel,
+        transport_days: Option<u64>,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        match self.commit(Command::Sell {
+            component: component.into(),
+            inventory: material.inventory.clone(),
+            transport_days,
+        })? {
+            ResultData::Sale(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), EconomyError> {
+        require(
+            self.data.schema_version == 1,
+            "unsupported economy save schema",
+        )?;
+        let mut replay = Self::with_config(
+            self.data.seed,
+            self.data.config.clone(),
+            self.data.definitions.clone(),
+        )?;
+        for command in &self.data.commands {
+            replay.commit(command.clone())?;
+        }
+        require(
+            replay == *self,
+            "saved economy state differs from deterministic replay",
+        )
+    }
+
+    fn commit(&mut self, command: Command) -> Result<ResultData, EconomyError> {
+        // Atomic on every failure, including assay RNG, overflow, and ledger.
+        let mut next = self.data.clone();
+        let result = apply(&mut next, &command)?;
+        next.commands.push(command);
+        self.data = next;
+        Ok(result)
+    }
+}
+
+fn order_index(data: &SaveData, id: &str, required: OrderState) -> Result<usize, EconomyError> {
+    let index = data
+        .state
+        .orders
+        .iter()
+        .position(|o| o.definition.id == id)
+        .ok_or_else(|| EconomyError::UnknownOrder(id.into()))?;
+    let state = data.state.orders[index].state;
+    if state != required {
+        return Err(EconomyError::InvalidOrderState {
+            id: id.into(),
+            state,
+        });
+    }
+    Ok(index)
+}
+
+fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyError> {
+    match command {
+        Command::Accept { id } => {
+            let index = order_index(data, id, OrderState::Offered)?;
+            let order = &mut data.state.orders[index];
+            let deadline = data
+                .state
+                .day
+                .checked_add(order.definition.deadline_days)
+                .ok_or(EconomyError::Overflow)?;
+            order.state = OrderState::Accepted;
+            order.accepted_day = Some(data.state.day);
+            order.deadline_day = Some(deadline);
+            Ok(ResultData::Order(order.view(data.state.day)))
+        }
+        Command::Decline { id } => {
+            let index = order_index(data, id, OrderState::Offered)?;
+            let order = &mut data.state.orders[index];
+            order.state = OrderState::Declined;
+            Ok(ResultData::Order(order.view(data.state.day)))
+        }
+        Command::Submit { id, inventory } => {
+            let index = order_index(data, id, OrderState::Accepted)?;
+            let inspection = data.state.orders[index]
+                .session
+                .submit(&vessel(inventory))?;
+            let mut credited_funds = 0;
+            if inspection.passed {
+                credited_funds = data.state.orders[index].definition.reward;
+                let title = data.state.orders[index].definition.title.clone();
+                post(
+                    &mut data.state,
+                    LedgerCategory::OrderReward,
+                    credited_funds,
+                    &title,
+                    true,
+                )?;
+                data.state.orders[index].state = OrderState::Delivered;
+            }
+            Ok(ResultData::Submission(OrderSubmissionReport {
+                order_id: id.clone(),
+                consume_submission: inspection.passed,
+                inspection,
+                credited_funds,
+                total_funds: data.state.funds,
+            }))
+        }
+        Command::Post {
+            category,
+            amount,
+            description,
+            income,
+        } => Ok(ResultData::Entry(post(
+            &mut data.state,
+            *category,
+            *amount,
+            description,
+            *income,
+        )?)),
+        Command::AdvanceDay { equipment_count } => {
+            let day = data
+                .state
+                .day
+                .checked_add(1)
+                .ok_or(EconomyError::Overflow)?;
+            let labor_cost = equipment_count
+                .checked_mul(data.config.labor_per_equipment_day)
+                .filter(|v| *v <= MAX_MONEY)
+                .ok_or(EconomyError::Overflow)?;
+            data.state.day = day;
+            let mut still_pending = Vec::new();
+            for sale in std::mem::take(&mut data.state.pending_sales) {
+                if sale.arrival_day <= day {
+                    post(
+                        &mut data.state,
+                        LedgerCategory::Sale,
+                        sale.amount,
+                        &sale.component,
+                        true,
+                    )?;
+                } else {
+                    still_pending.push(sale);
+                }
+            }
+            data.state.pending_sales = still_pending;
+            let labor_paid = labor_cost <= data.state.funds;
+            if labor_paid && labor_cost > 0 {
+                post(
+                    &mut data.state,
+                    LedgerCategory::Labor,
+                    labor_cost,
+                    "人件費",
+                    false,
+                )?;
+            }
+            let mut expired_orders = vec![];
+            for order in &mut data.state.orders {
+                if order.state == OrderState::Accepted
+                    && order.deadline_day.is_some_and(|d| day > d)
+                {
+                    order.state = OrderState::Expired;
+                    expired_orders.push(order.definition.id.clone());
+                }
+            }
+            data.state.generator.last_processed_day = day;
+            Ok(ResultData::Day(DayReport {
+                day,
+                labor_cost,
+                labor_paid,
+                total_funds: data.state.funds,
+                expired_orders,
+            }))
+        }
+        Command::Sell {
+            component,
+            inventory,
+            transport_days,
+        } => {
+            let mut quote = quote(data, component, inventory)?;
+            if let Some(days) = transport_days {
+                quote.transport_days = *days;
+            }
+            require(quote.amount > 0, "market quote rounds to zero")?;
+            let settlement_day = data
+                .state
+                .day
+                .checked_add(quote.transport_days)
+                .ok_or(EconomyError::Overflow)?;
+            // Reserve gross credit capacity at dispatch so arrival cannot overflow.
+            let reserved = data
+                .state
+                .pending_sales
+                .iter()
+                .try_fold(data.state.gross_income, |sum, sale| {
+                    sum.checked_add(sale.amount).ok_or(EconomyError::Overflow)
+                })?;
+            let pending = reserved - data.state.gross_income;
+            require(
+                reserved
+                    .checked_add(quote.amount)
+                    .is_some_and(|n| n <= MAX_MONEY)
+                    && data
+                        .state
+                        .funds
+                        .checked_add(pending)
+                        .and_then(|n| n.checked_add(quote.amount))
+                        .is_some_and(|n| n <= MAX_MONEY),
+                "market receipt would exceed monetary range",
+            )?;
+            let credited_funds = if quote.transport_days == 0 {
+                post(
+                    &mut data.state,
+                    LedgerCategory::Sale,
+                    quote.amount,
+                    component,
+                    true,
+                )?;
+                quote.amount
+            } else {
+                data.state.pending_sales.push(PendingSale {
+                    arrival_day: settlement_day,
+                    amount: quote.amount,
+                    component: component.clone(),
+                });
+                0
+            };
+            Ok(ResultData::Sale(MarketSaleReport {
+                quote,
+                consume_submission: true,
+                credited_funds,
+                total_funds: data.state.funds,
+                settlement_day,
+            }))
+        }
+    }
+}
+
+fn post(
+    state: &mut State,
+    category: LedgerCategory,
+    amount: u64,
+    description: &str,
+    income: bool,
+) -> Result<LedgerEntry, EconomyError> {
+    require(
+        category.income() == income,
+        "ledger category has wrong income/expense direction",
+    )?;
+    require(!description.trim().is_empty(), "empty ledger description")?;
+    require(amount > 0 && amount <= MAX_MONEY, "invalid ledger amount")?;
+    if income {
+        let reserved = state.pending_sales.iter().try_fold(0_u64, |sum, sale| {
+            sum.checked_add(sale.amount).ok_or(EconomyError::Overflow)
+        })?;
+        // Other credits cannot consume capacity promised to in-transit sales.
+        for used in [state.funds, state.gross_income] {
+            used.checked_add(reserved)
+                .and_then(|n| n.checked_add(amount))
+                .filter(|n| *n <= MAX_MONEY)
+                .ok_or(EconomyError::Overflow)?;
+        }
+    }
+    let balance = if income {
+        state
+            .funds
+            .checked_add(amount)
+            .filter(|n| *n <= MAX_MONEY)
+            .ok_or(EconomyError::Overflow)?
+    } else {
+        state
+            .funds
+            .checked_sub(amount)
+            .ok_or(EconomyError::InsufficientFunds {
+                required: amount,
+                available: state.funds,
+            })?
+    };
+    let gross = if income {
+        state.gross_income
+    } else {
+        state.gross_expenses
+    }
+    .checked_add(amount)
+    .filter(|n| *n <= MAX_MONEY)
+    .ok_or(EconomyError::Overflow)?;
+    if income {
+        state.gross_income = gross;
+    } else {
+        state.gross_expenses = gross;
+    }
+    state.funds = balance;
+    let entry = LedgerEntry {
+        day: state.day,
+        category,
+        description: description.into(),
+        amount: if income {
+            amount as i64
+        } else {
+            -(amount as i64)
+        },
+        balance,
+    };
+    state.ledger.push(entry.clone());
+    Ok(entry)
+}
+
+fn totals(entries: &[LedgerEntry], start_day: u64) -> LedgerTotals {
+    let mut totals = LedgerTotals::default();
+    for entry in entries.iter().filter(|e| e.day >= start_day) {
+        if entry.amount >= 0 {
+            totals.income += entry.amount as u64;
+        } else {
+            totals.expenses += entry.amount.unsigned_abs();
+        }
+    }
+    totals.net = totals.income as i64 - totals.expenses as i64;
+    totals
+}
+
+fn vessel(inventory: &[ChemicalAmount]) -> Vessel {
+    let mut vessel = Vessel::empty(VesselSpec::beaker(0.001));
+    vessel.inventory = inventory.to_vec();
+    vessel
+}
+
+fn quote(
+    data: &SaveData,
+    component: &str,
+    inventory: &[ChemicalAmount],
+) -> Result<MarketQuote, EconomyError> {
+    let base_price_per_kg = data
+        .config
+        .market_prices
+        .iter()
+        .find(|p| p.component == component)
+        .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?
+        .silver_per_kg;
+    let definition = data
+        .definitions
+        .iter()
+        .find(|d| d.component == component)
+        .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?;
+    let mut client = ChallengeSession::new(
+        definition.inspection_definition()?,
+        data.seed.wrapping_add(data.state.day),
+    )?;
+    let report = client.submit(&vessel(inventory))?;
+    let quality_coefficient = report.nacl_mass_fraction.value.clamp(0.0, 1.0);
+    let value = base_price_per_kg * report.mass_kg.value.max(0.0) * quality_coefficient;
+    require(
+        value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,
+        "invalid market valuation",
+    )?;
+    Ok(MarketQuote {
+        component: component.into(),
+        mass_kg: report.mass_kg,
+        purity: report.nacl_mass_fraction,
+        quality_coefficient,
+        base_price_per_kg,
+        amount: value.floor() as u64,
+        transport_days: data.config.market_transport_days,
+    })
+}
+
+fn rounded_cost(value: f64) -> Result<u64, EconomyError> {
+    require(
+        value.is_finite() && value > 0.0 && value.ceil() < MAX_MONEY as f64,
+        "invalid cost",
+    )?;
+    Ok(value.ceil() as u64)
+}
+
+fn quantity_cost(quantity: f64, price: f64) -> Result<u64, EconomyError> {
+    require(
+        quantity.is_finite() && quantity > 0.0,
+        "quantity must be positive and finite",
+    )?;
+    rounded_cost(quantity * price)
+}

@@ -1,0 +1,60 @@
+# All values are provisional game settings, not historical/market observations.
+schema_version = 1
+provisional_note = "価格・報酬・条件は暫定のゲーム設定です。"
+starting_funds = 8000
+lab_sample_count = 10
+labor_per_equipment_day = 5
+survey_fee = 100
+days_per_month = 30
+market_transport_days = 1
+
+[[market_prices]]
+component = "NaCl"
+silver_per_kg = 20.0
+[[market_prices]]
+component = "Na2CO3"
+silver_per_kg = 50.0
+
+[[operating_prices]]
+item = "fuel"
+silver_per_kg = 2.0
+[[operating_prices]]
+item = "brine"
+silver_per_kg = 0.1
+[[operating_prices]]
+item = "water"
+silver_per_kg = 0.01
+[[operating_prices]]
+item = "limestone"
+silver_per_kg = 1.0
+[[operating_prices]]
+item = "ammonia"
+silver_per_kg = 5.0
+
+[[reagent_prices]]
+formula = "NaCl"
+silver_per_mol = 1.0
+[[reagent_prices]]
+formula = "Na2CO3"
+silver_per_mol = 3.0
+[[reagent_prices]]
+formula = "CaCO3"
+silver_per_mol = 2.0
+[[reagent_prices]]
+formula = "NH3"
+silver_per_mol = 2.0
+[[reagent_prices]]
+formula = "HCl"
+silver_per_mol = 2.0
+[[reagent_prices]]
+formula = "NaOH"
+silver_per_mol = 2.0
+[[reagent_prices]]
+formula = "H2O"
+silver_per_mol = 0.01
+[[reagent_prices]]
+formula = "BaCl2"
+silver_per_mol = 8.0
+[[reagent_prices]]
+formula = "AgNO3"
+silver_per_mol = 12.0

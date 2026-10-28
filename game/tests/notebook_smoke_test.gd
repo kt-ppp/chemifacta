@@ -352,7 +352,7 @@ func _test_claim_layout(view) -> void:
 		return
 	var fields: VBoxContainer = controls.get_child(0)
 	check(view._claim_rows.get_parent() == fields and view._hypothesis.get_parent() == fields, "Claim list, add action and evidence fields share one vertical scroll flow")
-	check(_button_with_text(view, "課題") != null and _button_with_text(view, "タイトル") != null, "Notebook header exposes challenge and title navigation")
+	check(_button_with_text(view, "発注") != null and _button_with_text(view, "タイトル") != null, "Notebook header exposes orders and title navigation")
 	var before: String = view.notebook.export_json().json
 	for id in range(100, 108):
 		check(view.notebook.add_claim(id, "長い主張の全文を保持し、一覧の追加と仮説・証拠の入力が重ならずスクロールできることを確認する #%d" % id).ok, "Add long claim for notebook overflow regression")

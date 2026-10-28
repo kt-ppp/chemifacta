@@ -3,6 +3,7 @@ use chemifacta_lab::*;
 
 pub const SCENARIO_ID: &str = "free-bench-v1";
 pub const SALT_LAKE_ID: &str = "salt-lake-v1";
+pub const SANDBOX_LAB_ID: &str = "sandbox-lab-v1";
 
 pub struct ContainerDefinition {
     pub id: &'static str,
@@ -34,11 +35,57 @@ impl Scenario {
     }
 
     pub fn laboratory(&self, seed: u64) -> Result<Lab, LabError> {
-        if self.id == SALT_LAKE_ID {
-            salt_lake::laboratory(seed)
-        } else {
-            Lab::new(self.bench(), seed)
+        // Preserve the byte-for-byte legacy replay initial state. External
+        // custody exists only in the new sandbox scenario.
+        if self.id != SANDBOX_LAB_ID {
+            return if self.id == SALT_LAKE_ID {
+                salt_lake::laboratory(seed)
+            } else {
+                Lab::new(self.bench(), seed)
+            };
         }
+        let mut bench = self.bench();
+        // External custody account: submitted material remains conserved but
+        // cannot be selected or transferred back by the player.
+        let mut spec = chemifacta_lab::VesselSpec::beaker(1e6);
+        spec.maximum_temperature_k = 2000.0;
+        spec.ambient_conductance_w_per_k = 0.0;
+        bench
+            .vessels
+            .insert("__delivered__".into(), chemifacta_lab::Vessel::empty(spec));
+        let mut lab = if self.id == SALT_LAKE_ID || self.id == SANDBOX_LAB_ID {
+            Lab::new_brine(bench, seed)?
+        } else {
+            Lab::new(bench, seed)?
+        };
+        if self.id == SALT_LAKE_ID || self.id == SANDBOX_LAB_ID {
+            let steps = salt_lake::laboratory(seed)?.record().steps;
+            let extra_settings = steps
+                .iter()
+                .find_map(|s| match &s.operation {
+                    Operation::ConfigureEquilibrium { vessel, settings }
+                        if vessel == "unknown-a" =>
+                    {
+                        Some(settings.clone())
+                    }
+                    _ => None,
+                })
+                .ok_or_else(|| LabError::Invalid("sandbox sample configuration".into()))?;
+            for step in steps {
+                lab.execute(step.operation)?;
+            }
+            for c in self
+                .containers
+                .iter()
+                .filter(|c| c.id.starts_with("unknown-") && c.id != "unknown-a")
+            {
+                lab.execute(Operation::ConfigureEquilibrium {
+                    vessel: c.id.into(),
+                    settings: extra_settings.clone(),
+                })?;
+            }
+        }
+        Ok(lab)
     }
 }
 
@@ -46,6 +93,41 @@ pub fn load(id: &str) -> Result<Scenario, LabError> {
     match id {
         SCENARIO_ID => Ok(free_bench()),
         SALT_LAKE_ID => salt_lake_scenario(),
+        SANDBOX_LAB_ID => {
+            let mut scenario = salt_lake_scenario()?;
+            scenario.id = SANDBOX_LAB_ID;
+            let config = chemifacta_economy::EconomyConfig::bundled()
+                .map_err(|_| LabError::Invalid("sandbox stock settings".into()))?;
+            let sample = scenario
+                .containers
+                .iter()
+                .find(|c| c.id == "unknown-a")
+                .ok_or_else(|| LabError::Invalid("sandbox sample".into()))?
+                .vessel
+                .clone();
+            for (id, label) in [
+                ("unknown-b", "塩湖の鹹水 B"),
+                ("unknown-c", "塩湖の鹹水 C"),
+                ("unknown-d", "塩湖の鹹水 D"),
+                ("unknown-e", "塩湖の鹹水 E"),
+                ("unknown-f", "塩湖の鹹水 F"),
+                ("unknown-g", "塩湖の鹹水 G"),
+                ("unknown-h", "塩湖の鹹水 H"),
+                ("unknown-i", "塩湖の鹹水 I"),
+                ("unknown-j", "塩湖の鹹水 J"),
+            ]
+            .into_iter()
+            .take(config.lab_sample_count as usize - 1)
+            {
+                scenario.containers.push(ContainerDefinition {
+                    id,
+                    label,
+                    role: "reagent",
+                    vessel: sample.clone(),
+                });
+            }
+            Ok(scenario)
+        }
         _ => Err(LabError::Invalid("scenario".into())),
     }
 }
@@ -53,7 +135,7 @@ pub fn load(id: &str) -> Result<Scenario, LabError> {
 fn salt_lake_scenario() -> Result<Scenario, LabError> {
     let bench = salt_lake::bench()?;
     let definitions = [
-        ("unknown-a", "塩湖の未知試料 A", "reagent"),
+        ("unknown-a", "塩湖の鹹水 A", "reagent"),
         ("barium-chloride", "塩化バリウム水溶液 / BaCl₂", "reagent"),
         (
             "sodium-carbonate",

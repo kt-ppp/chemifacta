@@ -1,0 +1,186 @@
+extends Node
+## Scene-independent clock. One daily transaction advances all four domains.
+signal changed
+const SAVE_PATH := "user://research-workspace.json"
+var session: RefCounted
+var active := false
+var speed := 0
+var elapsed_hours := 0.0
+var last_error := ""
+
+func ensure_session() -> void:
+	if session == null and ClassDB.class_exists("EconomySession"):
+		session = ClassDB.instantiate("EconomySession")
+		session.start(123)
+
+func state() -> Dictionary:
+	ensure_session()
+	if session == null:
+		return {"ok": false}
+	var result: Dictionary = session.get_state()
+	result["speed"] = speed
+	return result
+
+func start_new(seed: int = 123) -> Dictionary:
+	var candidate: RefCounted = ClassDB.instantiate("EconomySession")
+	var result: Dictionary = candidate.start(seed)
+	if not result.get("ok", false): return result
+	result = NotebookWorkspace.start_challenge(seed)
+	if not result.get("ok", false): return result
+	result = NotebookWorkspace.lab.load_scenario("sandbox-lab-v1", seed)
+	if not result.get("ok", false): return result
+	var world := WorldSession.new()
+	result = world.generate_region(8141)
+	if not result.get("ok", false): return result
+	var transport: Dictionary = candidate.configure_transport(world)
+	if not transport.get("ok", false): return transport
+	RegionWorkspace.session = world
+	RegionWorkspace.accept(result)
+	# The player owns an empty lakeside plot. The old steady-state standard
+	# layout remains a tool/fixture, and may be placed explicitly later.
+	FacilityWorkspace.data = load("res://scripts/facility_data.gd").new()
+	FacilityWorkspace.data.set_scale("LAB")
+	session = candidate
+	active = true
+	speed = 0
+	elapsed_hours = 0.0
+	NotebookWorkspace.intro_page = 3
+	changed.emit()
+	return {"ok": true}
+
+func set_speed(value: int) -> Dictionary:
+	if value not in [0, 1, 2, 4]: return {"ok": false}
+	speed = value
+	changed.emit()
+	return {"ok": true}
+
+func _process(delta: float) -> void:
+	if not active or speed == 0: return
+	elapsed_hours += delta * speed
+	# Bound catch-up work without dropping accumulated simulation time.
+	var count := 0
+	while elapsed_hours >= 24.0 and count < 4:
+		var result := advance_days(1)
+		if not result.get("ok", false):
+			last_error = str(result.get("error", {}).get("message", ""))
+			speed = 0
+			changed.emit()
+			return
+		elapsed_hours -= 24.0
+		count += 1
+
+func advance_days(days: int) -> Dictionary:
+	if days < 0 or days > 3650: return {"ok": false}
+	ensure_session()
+	RegionWorkspace.ensure_data()
+	for index in range(days):
+		# Restore into candidates first. Any failure leaves both live domains alone.
+		var next_world := WorldSession.new()
+		var result: Dictionary = next_world.load_json(RegionWorkspace.session.save_json())
+		if not result.get("ok", false): return result
+		result = next_world.advance_days(1)
+		if not result.get("ok", false): return result
+		var next_economy: RefCounted = ClassDB.instantiate("EconomySession")
+		var saved: Dictionary = session.export_json()
+		var restored: Dictionary = next_economy.restore_json(saved.json)
+		if not restored.get("ok", false): return restored
+		var data: RefCounted = FacilityWorkspace.ensure_data()
+		# Re-solve after loading a layout; never substitute stale values. The
+		# same native model is used even while another screen is visible.
+		if data.process_session == null and not data.layout.units.is_empty():
+			var process: RefCounted = ClassDB.instantiate("ProcessSession")
+			var solved: Dictionary = process.solve_layout(JSON.stringify(data.layout), JSON.stringify(data.settings()))
+			if solved.get("ok", false):
+				data.accept_process(solved)
+				data.process_session = process
+		var tick: Dictionary = next_economy.advance_day(data.process_session, data.layout.units.size())
+		if not tick.get("ok", false): return tick
+		RegionWorkspace.session = next_world
+		RegionWorkspace.accept(result)
+		session = next_economy
+		NotebookWorkspace.day = int(state().day)
+	changed.emit()
+	return {"ok": true, "state": state()}
+
+func accept_order(id: String) -> Dictionary:
+	ensure_session()
+	var result: Dictionary = session.accept_order(id)
+	changed.emit()
+	return result
+
+func decline_order(id: String) -> Dictionary:
+	ensure_session()
+	var result: Dictionary = session.decline_order(id)
+	changed.emit()
+	return result
+
+func submit_order(id: String, vessel: String) -> Dictionary:
+	ensure_session()
+	NotebookWorkspace.ensure_sessions()
+	var result: Dictionary = session.submit_order(id, NotebookWorkspace.lab, vessel)
+	changed.emit()
+	return result
+
+func delivery_sources(_order_id: Variant) -> Array:
+	var sources: Array = []
+	if state().get("warehouse_available", false):
+		sources.append({"id": "warehouse", "label": "倉庫"})
+	NotebookWorkspace.ensure_sessions()
+	var lab: Dictionary = NotebookWorkspace.lab.get_player_state()
+	for vessel: Dictionary in lab.get("vessels", []):
+		if vessel.role != "reagent" or vessel.id == "unknown-a":
+			sources.append({"id": vessel.id, "label": vessel.label})
+	return sources
+
+func perform_lab(operation: Dictionary) -> Dictionary:
+	if not active: return NotebookWorkspace.lab.execute_json(JSON.stringify(operation))
+	var source: String = str(operation.get("Transfer", operation.get("WeighAdd", {})).get("from", ""))
+	if not operation.has("WashCrystals") and source not in ["water", "saturated-brine", "sodium-carbonate", "sodium-hydroxide", "barium-chloride", "silver-nitrate"]:
+		return NotebookWorkspace.lab.execute_json(JSON.stringify(operation))
+	var result: Dictionary = session.execute_lab(NotebookWorkspace.lab, JSON.stringify(operation))
+	changed.emit()
+	return result
+
+func construction(scale: String) -> Dictionary:
+	if not active: return {"ok": true}
+	var result: Dictionary = session.charge_construction(scale)
+	changed.emit()
+	return result
+
+func equipment_change(before: RefCounted, after: RefCounted) -> Dictionary:
+	if not active: return {"ok": true}
+	var result: Dictionary = session.charge_equipment_change(JSON.stringify(_dimensions(before)), JSON.stringify(_dimensions(after)))
+	changed.emit()
+	return result
+
+func _dimensions(data: RefCounted) -> Array:
+	var result: Array = []
+	var length: float = data.Conditions.LENGTH[data.settings().scale]
+	for unit: Dictionary in data.layout.units:
+		var settings: Dictionary = data.unit_settings(unit.id)
+		var diameter: float = sqrt(float(settings.area_m2) * 4.0 / PI) if settings.has("area_m2") else length
+		result.append([diameter, length])
+	return result
+
+func survey(position: Vector2) -> Dictionary:
+	RegionWorkspace.ensure_data()
+	if not active: return RegionWorkspace.session.request_survey(roundi(position.x), roundi(position.y))
+	var world := WorldSession.new()
+	var result: Dictionary = world.load_json(RegionWorkspace.session.save_json())
+	if not result.get("ok", false): return result
+	result = world.request_survey(roundi(position.x), roundi(position.y))
+	if not result.get("ok", false): return result
+	var paid: Dictionary = session.charge_survey()
+	if not paid.get("ok", false): return paid
+	RegionWorkspace.session = world
+	changed.emit()
+	return result
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+func save_workspace() -> Dictionary:
+	return NotebookWorkspace.save_workspace()
+
+func load_workspace() -> Dictionary:
+	return NotebookWorkspace.load_workspace()

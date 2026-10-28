@@ -308,19 +308,7 @@ impl NotebookSession {
 
     #[func]
     fn run_template(&self, id: i64, mut lab: Gd<LabSession>) -> VarDictionary {
-        let operations = (|| {
-            let template = self
-                .file
-                .notebook
-                .template(TemplateId(identifier(id)?))
-                .ok_or_else(|| BoundaryError::new("missing", "指定した手順が見つかりません。"))?;
-            let context = self.file.template_contexts.get(&template.id);
-            let operations = match context {
-                Some(context) => context.operations_for(&template.procedure)?,
-                None => template.procedure.lab_operations()?,
-            };
-            Ok::<_, BoundaryError>((operations, context))
-        })();
+        let operations = self.template_execution(id);
         match operations {
             Ok((operations, context)) => lab
                 .bind_mut()
@@ -338,7 +326,6 @@ impl NotebookSession {
             Ok(json!({"ok": true}))
         })())
     }
-
     #[func]
     fn set_hypothesis(&mut self, id: i64, text: GString) -> VarDictionary {
         response((|| {
@@ -428,6 +415,22 @@ impl NotebookSession {
 }
 
 impl NotebookSession {
+    pub(crate) fn template_execution(
+        &self,
+        id: i64,
+    ) -> Result<(Vec<chemifacta_lab::Operation>, Option<&TemplateContext>), BoundaryError> {
+        let template = self
+            .file
+            .notebook
+            .template(TemplateId(identifier(id)?))
+            .ok_or_else(|| BoundaryError::new("missing", "指定した手順が見つかりません。"))?;
+        let context = self.file.template_contexts.get(&template.id);
+        let operations = match context {
+            Some(context) => context.operations_for(&template.procedure)?,
+            None => template.procedure.lab_operations()?,
+        };
+        Ok((operations, context))
+    }
     pub(crate) fn notebook(&self) -> &Notebook {
         &self.file.notebook
     }

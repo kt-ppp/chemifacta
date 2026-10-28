@@ -10,7 +10,7 @@ run_checked() {
   local log_file="$1"
   shift
   # Godot can return 0 even after a GDScript parse error; inspect both signals.
-  if ! timeout 90 "$@" >"$log_file" 2>&1; then
+  if ! timeout "${GODOT_TEST_TIMEOUT_SECONDS:-90}" "$@" >"$log_file" 2>&1; then
     cat "$log_file"
     return 1
   fi
@@ -44,3 +44,5 @@ run_checked "$log_dir/region.log" env XDG_DATA_HOME="$log_dir/data" "$godot_bina
 grep -Fq 'M10G PASS' "$log_dir/region.log"
 run_checked "$log_dir/location.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/location_test.gd
 grep -Fq 'M12UI PASS' "$log_dir/location.log"
+GODOT_TEST_TIMEOUT_SECONDS=300 run_checked "$log_dir/sandbox.log" env XDG_DATA_HOME="$log_dir/sandbox-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/sandbox_smoke_test.gd
+grep -Fq 'S SANDBOX PASS' "$log_dir/sandbox.log"

@@ -132,10 +132,13 @@ impl Session {
         serde_json::to_string(&file).map_err(|_| LabError::Replay("serialization".into()))
     }
 
-    fn player_state(&self) -> Result<Value, LabError> {
+    pub(crate) fn player_state(&self) -> Result<Value, LabError> {
         // Observe is evaluated by LAB in a disposable state copy. It does not
         // advance the live clock, consume its RNG, or add hidden UI operations.
-        let mut observer = if self.scenario.id == scenario::SALT_LAKE_ID {
+        let mut observer = if matches!(
+            self.scenario.id,
+            scenario::SALT_LAKE_ID | scenario::SANDBOX_LAB_ID
+        ) {
             Lab::new_brine(self.lab.state().clone(), 0)?
         } else {
             Lab::new(self.lab.state().clone(), 0)?
@@ -144,6 +147,9 @@ impl Session {
         let record = self.lab.record();
         let mut log = Vec::new();
         for (index, step) in record.steps.iter().skip(self.setup_steps).enumerate() {
+            if matches!(&step.operation, Operation::Transfer { to, .. } if to == "__delivered__") {
+                continue;
+            }
             if !matches!(
                 step.operation,
                 Operation::Measure { .. }
@@ -239,12 +245,34 @@ impl Session {
     }
 
     pub(crate) fn vessel(&self, id: &str) -> Option<&Vessel> {
-        self.lab.state().vessels.get(id)
+        if id.starts_with("__") {
+            None
+        } else {
+            self.lab.state().vessels.get(id)
+        }
+    }
+
+    pub(crate) fn delivery_candidate(&self, vessel: &str) -> Result<Self, LabError> {
+        if self.vessel(vessel).is_none() {
+            return Err(LabError::Invalid("delivery vessel".into()));
+        }
+        let mut candidate = Self::from_json(&self.export()?)?;
+        candidate.execute(Operation::Mix {
+            vessel: vessel.into(),
+        })?;
+        candidate.execute(Operation::Transfer {
+            from: vessel.into(),
+            to: "__delivered__".into(),
+            fraction: 1.0,
+            selection: Selection::Suspension,
+        })?;
+        Ok(candidate)
     }
 
     fn player_record(&self) -> ExperimentRecord {
         let mut record = self.lab.record();
         record.steps.drain(..self.setup_steps);
+        record.steps.retain(|step| !matches!(&step.operation, Operation::Transfer { to, .. } if to == "__delivered__"));
         record
     }
 }
@@ -336,7 +364,7 @@ impl LabSession {
     fn load_scenario(&mut self, id: GString, seed: i64) -> VarDictionary {
         if !matches!(
             id.to_string().as_str(),
-            SCENARIO_ID | scenario::SALT_LAKE_ID
+            SCENARIO_ID | scenario::SALT_LAKE_ID | scenario::SANDBOX_LAB_ID
         ) || seed < 0
         {
             return failure(
@@ -383,6 +411,10 @@ impl LabSession {
             Ok(operation) => operation,
             Err(_) => return failure("operation", "操作の形式・値・対象を確認してください。"),
         };
+        // External custody is a one-way boundary owned by the economy adapter.
+        if input.contains("__delivered__") {
+            return failure("operation", "この品はすでに納めたため、扱えません。");
+        }
         match session.execute(operation) {
             Ok(result) => match session.player_state() {
                 Ok(state) => {
@@ -440,6 +472,14 @@ impl LabSession {
         self.session.as_ref()
     }
 
+    pub(crate) fn live_session_mut(&mut self) -> Option<&mut Session> {
+        self.session.as_mut()
+    }
+
+    pub(crate) fn replace_session(&mut self, session: Session) {
+        self.session = Some(session);
+    }
+
     pub(crate) fn template_context(&self) -> Option<TemplateContext> {
         self.session.as_ref().map(|session| TemplateContext {
             scenario: session.scenario.id.into(),
@@ -450,6 +490,18 @@ impl LabSession {
                 .map(|step| step.operation)
                 .collect(),
         })
+    }
+
+    pub(crate) fn fresh_for_template(
+        &self,
+        context: Option<&TemplateContext>,
+    ) -> Result<Session, LabError> {
+        let seed = self.session.as_ref().map_or(0, |s| s.seed);
+        let scenario = context.map_or_else(
+            || self.session.as_ref().map_or(SCENARIO_ID, |s| s.scenario.id),
+            |c| c.scenario.as_str(),
+        );
+        Session::new(scenario, seed)
     }
 
     /// Reuse replay's scenario/execute path in isolation, committing only after

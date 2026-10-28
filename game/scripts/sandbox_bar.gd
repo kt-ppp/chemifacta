@@ -1,0 +1,175 @@
+extends PanelContainer
+## Shared economic status and navigation. All simulation changes stay in the workspace.
+const NAVIGATION := [
+	["地域", "region"], ["地図", "region_map"], ["立地", "location_study"],
+	["施設", "facility"], ["実験台", "lab_bench"], ["研究ノート", "research_notebook"],
+	["発注", "orders"], ["帳簿", "ledger"], ["タイトル", "title"],
+]
+const SPEEDS := [0, 1, 2, 4]
+const SPEED_LABELS := ["⏸", "▶", "▶▶", "▶▶▶"]
+var current_screen := ""
+var navigation_buttons: Dictionary = {}
+var _day: Label
+var _funds: Label
+var _balance: Label
+var _speeds: Dictionary = {}
+var _previous_funds: Variant = null
+var _flash: Tween
+var _speed := 0
+
+
+static func workspace(context: Node) -> Node:
+	return context.get_node_or_null("/root/SandboxWorkspace")
+
+
+static func read_state(context: Node) -> Dictionary:
+	var source := workspace(context)
+	if source == null or not source.has_method("state"):
+		return {}
+	var response: Variant = source.call("state")
+	if not response is Dictionary or not response.get("ok", true):
+		return {}
+	return response.get("state", response)
+
+
+static func invoke(context: Node, method: StringName, arguments: Array = []) -> Dictionary:
+	var source := workspace(context)
+	if source == null or not source.has_method(method):
+		push_warning("Sandbox data diagnostic: サンドボックスに接続できません。")
+		return {"ok": false, "error": {"message": "データに問題が見つかりました。直前の保存から再開してください。"}}
+	var response: Variant = source.callv(method, arguments)
+	return response if response is Dictionary else {"ok": true}
+
+
+static func money(amount: int, signed: bool = false) -> String:
+	var digits := str(absi(amount))
+	var grouped := ""
+	for index in range(digits.length()):
+		if index > 0 and (digits.length() - index) % 3 == 0:
+			grouped += ","
+		grouped += digits[index]
+	return ("-" if amount < 0 else ("+" if signed else "")) + grouped + " 銀"
+
+
+static func install(screen: Control, active: String, margin: MarginContainer = null) -> Control:
+	var existing := screen.get_node_or_null("SandboxBar")
+	if existing != null:
+		return existing
+	var bar: Control = load("res://scripts/sandbox_bar.gd").new()
+	bar.name = "SandboxBar"
+	bar.current_screen = active
+	screen.add_child(bar)
+	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	bar.offset_bottom = 36
+	if margin != null:
+		margin.add_theme_constant_override("margin_top", 48)
+	return bar
+
+
+func _ready() -> void:
+	custom_minimum_size.y = 36
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color("1A2029")
+	panel.border_color = Color("2E3A48")
+	panel.border_width_bottom = 1
+	panel.content_margin_left = 12
+	panel.content_margin_right = 12
+	panel.content_margin_top = 4
+	panel.content_margin_bottom = 4
+	add_theme_stylebox_override("panel", panel)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 8)
+	add_child(line)
+	_day = _label(line, "SandboxDay")
+	line.add_child(VSeparator.new())
+	_funds = _label(line, "SandboxFunds")
+	line.add_child(VSeparator.new())
+	_balance = _label(line, "SandboxTodayBalance")
+	var speeds := HBoxContainer.new()
+	speeds.add_theme_constant_override("separation", 4)
+	line.add_child(speeds)
+	for index in range(SPEEDS.size()):
+		var speed: int = SPEEDS[index]
+		var button := _button(speeds, SPEED_LABELS[index], _set_speed.bind(speed))
+		if speed == 0:
+			# The bundled Japanese font lacks U+23F8. Draw the same pause mark
+			# as a code-native icon, keeping its accessible tooltip.
+			var pause := Image.new()
+			pause.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><path fill="#E4EAF1" d="M2 1h3v10H2zM7 1h3v10H7z"/></svg>')
+			button.icon = ImageTexture.create_from_image(pause)
+			button.text = ""
+			button.tooltip_text = SPEED_LABELS[index]
+		button.name = "SandboxSpeed%d" % speed
+		button.toggle_mode = true
+		_speeds[speed] = button
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(spacer)
+	var navigation := HBoxContainer.new()
+	navigation.add_theme_constant_override("separation", 4)
+	line.add_child(navigation)
+	for entry: Array in NAVIGATION:
+		var destination: String = entry[1]
+		var button := _button(navigation, entry[0], func(): get_tree().change_scene_to_file("res://scenes/" + destination + ".tscn"))
+		button.name = "SandboxNav_" + destination
+		button.toggle_mode = true
+		button.set_pressed_no_signal(destination == current_screen)
+		navigation_buttons[destination] = button
+	var source := workspace(self)
+	if source != null and source.has_signal("changed"):
+		source.connect("changed", refresh)
+	refresh()
+
+
+func refresh() -> void:
+	var data := read_state(self)
+	var funds := int(data.get("funds", 0))
+	var balance := int(data.get("today_balance", 0))
+	_day.text = "第 %d 日" % int(data.get("day", 1))
+	_funds.text = "資金 " + money(funds)
+	_balance.text = "本日の収支 " + money(balance, true)
+	_balance.add_theme_color_override("font_color", Color("E3564C") if balance < 0 else (Color("6CC96B") if balance > 0 else Color("93A1B0")))
+	if _previous_funds != null and funds != int(_previous_funds):
+		if _flash != null:
+			_flash.kill()
+		_funds.modulate = Color("6CC96B") if funds > int(_previous_funds) else Color("E3564C")
+		_flash = create_tween()
+		_flash.tween_property(_funds, "modulate", Color.WHITE, 0.15)
+	_previous_funds = funds
+	_speed = int(data.get("speed", _speed))
+	for speed: int in _speeds:
+		_speeds[speed].set_pressed_no_signal(speed == _speed)
+
+
+func _set_speed(multiplier: int) -> void:
+	var response := invoke(self, "set_speed", [multiplier])
+	if response.get("ok", false):
+		_speed = multiplier
+	refresh()
+
+
+func _label(parent: Node, node_name: String) -> Label:
+	var control := Label.new()
+	control.name = node_name
+	control.theme_type_variation = "MonoLabel"
+	control.add_theme_font_size_override("font_size", 12)
+	parent.add_child(control)
+	return control
+
+
+func _button(parent: Node, text: String, action: Callable) -> Button:
+	var control := Button.new()
+	control.text = text
+	control.add_theme_font_size_override("font_size", 12)
+	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	control.custom_minimum_size.y = 28
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var style: StyleBox = get_theme_stylebox(state, "Button").duplicate()
+		style.content_margin_left = 6
+		style.content_margin_right = 6
+		style.content_margin_top = 2
+		style.content_margin_bottom = 2
+		control.add_theme_stylebox_override(state, style)
+	control.pressed.connect(action)
+	parent.add_child(control)
+	return control

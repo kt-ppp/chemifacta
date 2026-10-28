@@ -732,6 +732,52 @@ fn no_region() -> String {
     "地域を生成または読み込んでください。".into()
 }
 
+impl WorldSession {
+    /// A transport state built from this region's actual map. No duplicate world
+    /// generation or camera-dependent route is used by the sandbox economy.
+    pub(crate) fn sandbox_logistics(
+        &self,
+    ) -> Result<
+        (
+            chemifacta_logistics::LogisticsState,
+            chemifacta_logistics::NodeId,
+            chemifacta_logistics::NodeId,
+        ),
+        String,
+    > {
+        use chemifacta_logistics::{Catalog, LogisticsState, Network};
+        let state = self.state.as_ref().ok_or_else(no_region)?;
+        let truth = state.region.truth();
+        let catalog = Catalog::bundled().map_err(reason)?;
+        let network = Network::regional_roads(truth, &catalog).map_err(reason)?;
+        let source = truth
+            .facilities()
+            .first()
+            .ok_or("施設がまだありません。「施設」の画面で建ててください。")?
+            .position;
+        let target = truth
+            .cities()
+            .first()
+            .ok_or("この地域には取引できる都市がありません。")?
+            .position;
+        let nearest = |position: Position| {
+            network
+                .nodes()
+                .values()
+                .min_by_key(|n| distance_squared(position, n.position))
+                .map(|n| n.id)
+                .ok_or("運ぶ道がありません。道路をつないでください。".to_string())
+        };
+        let from = nearest(source)?;
+        let to = nearest(target)?;
+        let mut logistics = LogisticsState::new(catalog, network).map_err(reason)?;
+        for _ in 0..truth.day() {
+            logistics.advance_day().map_err(reason)?;
+        }
+        Ok((logistics, from, to))
+    }
+}
+
 fn response(result: Result<Value, String>) -> VarDictionary {
     dictionary(result.unwrap_or_else(
         |message| json!({"ok":false,"reason":message,"error":{"kind":"world","message":message}}),

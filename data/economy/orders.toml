@@ -1,0 +1,26 @@
+# Verbatim initial requests from docs/design/sandbox.md; game balance only.
+[[orders]]
+id = "salt"
+client = "交易都市の塩商組合"
+title = "苦みのない塩"
+request = "湖の鹹水を煮詰めた塩は、苦くて湿気を吸いやすい。苦みの少ない、さらさらした塩を作れないだろうか。作り方は問わない。乾いた結晶で納めてほしい。"
+component = "NaCl"
+minimum_mass_fraction = 0.97
+minimum_mass_kg = 0.05
+quality_condition = "NaCl 純度 97% 以上（乾燥物基準）"
+quantity_condition = "数量 50 g 以上"
+deadline_days = 60
+reward = 1200
+
+[[orders]]
+id = "soda_ash"
+client = "交易都市のガラス工房組合"
+title = "ガラス用のソーダ灰"
+request = "ガラスを溶かすには、灰からとる炭酸ソーダが欠かせない。だが草木の灰では量も質も安定しない。まとまった量の、質のそろったソーダ灰がほしい。"
+component = "Na2CO3"
+minimum_mass_fraction = 0.95
+minimum_mass_kg = 200.0
+quality_condition = "Na2CO3 純度 95% 以上（乾燥物基準）"
+quantity_condition = "数量 200 kg 以上"
+deadline_days = 180
+reward = 14000

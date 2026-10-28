@@ -2,6 +2,7 @@ extends Control
 ## Player-authored records, evidence and predictions; no simulation truth reads.
 
 const Graph = preload("res://scripts/notebook_graph.gd")
+const SandboxBar = preload("res://scripts/sandbox_bar.gd")
 const STAGES := {
 	"Unobserved": "· 未観測", "Observed": "◉ 観測済み", "Candidate": "○ 候補",
 	"Verified": "◎ 検証済み", "Reproducible": "★ 再現性確認済み", "IndustrialEstablished": "▣ 工業的に確立済み",
@@ -63,6 +64,7 @@ func _build_ui() -> void:
 	for side in ["left", "top", "right", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 12)
 	add_child(margin)
+	add_sandbox_bar(self, "research_notebook", margin)
 	var shell := column(margin)
 	var header := row(shell)
 	header.add_child(label("CHEMIFACTA", "PanelTitle"))
@@ -70,16 +72,7 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	button(header, "地域", func(): get_tree().change_scene_to_file("res://scenes/region.tscn"))
-	button(header, "地図", func(): get_tree().change_scene_to_file("res://scenes/region_map.tscn"))
-	button(header, "立地", func(): get_tree().change_scene_to_file("res://scenes/location_study.tscn"))
-	button(header, "実験台", func(): get_tree().change_scene_to_file("res://scenes/lab_bench.tscn"))
-	var current := button(header, "研究ノート", func(): pass)
-	current.disabled = true
-	button(header, "施設", func(): get_tree().change_scene_to_file("res://scenes/facility.tscn"))
 	button(header, "化学式ラボ", func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
-	button(header, "課題", func(): get_tree().change_scene_to_file("res://scenes/challenge.tscn"))
-	button(header, "タイトル", func(): get_tree().change_scene_to_file("res://scenes/title.tscn"))
 	button(header, "全体を保存", func(): _result(NotebookWorkspace.save_workspace(), "✓ 実験とノートを保存しました"))
 	button(header, "読み込み", _load_workspace)
 	status_label = label("実験 → 記録 → 比較 → 仮説 → 事前予測 → 検証", "MutedLabel")
@@ -596,6 +589,8 @@ static func color_name(color: String) -> String:
 
 
 static func vessel_name(id: String) -> String:
+	if (SandboxWorkspace.active or NotebookWorkspace.is_challenge()) and id.begins_with("unknown-"):
+		return "塩湖の鹹水 " + id.trim_prefix("unknown-").to_upper()
 	return str({"paper": "ろ紙 / 捕集物", "gypsum-paper": "予備ろ紙 / 捕集物", "unknown-a": "未知試料 A", "unknown-b": "未知試料 B", "beaker": "ビーカー", "filtrate": "ろ液容器", "waste": "排液容器", "test-a": "試験容器 A", "test-b": "試験容器 B", "test-c": "試験容器 C"}.get(id, id.replace("beaker-", "容器 ")))
 
 
@@ -647,6 +642,10 @@ static func label(text: String, variation: String = "", wrap: bool = false) -> L
 		control.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return control
+
+
+static func add_sandbox_bar(screen: Control, active: String, margin: MarginContainer = null) -> Control:
+	return SandboxBar.install(screen, active, margin)
 
 
 static func column(parent: Node) -> VBoxContainer:

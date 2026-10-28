@@ -7,6 +7,7 @@ use chemifacta_core::{
 use godot::prelude::*;
 
 mod challenge_session;
+mod economy_session;
 mod industry_session;
 mod lab_session;
 mod notebook_session;

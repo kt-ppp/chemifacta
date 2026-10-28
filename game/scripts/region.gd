@@ -27,6 +27,7 @@ var pointer_inside := false
 func _ready() -> void:
 	RegionWorkspace.ensure_data()
 	_build_ui()
+	SandboxWorkspace.changed.connect(_sandbox_changed)
 	set_display(show_map)
 	refresh()
 
@@ -35,6 +36,7 @@ func _build_ui() -> void:
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for edge in ["left","top","right","bottom"]: margin.add_theme_constant_override("margin_"+edge,12)
 	add_child(margin)
+	View.add_sandbox_bar(self, "region_map" if show_map else "region", margin)
 	var shell := View.column(margin)
 	var header := View.row(shell)
 	header.add_child(View.label("CHEMIFACTA", "PanelTitle"))
@@ -46,8 +48,6 @@ func _build_ui() -> void:
 		var button := View.button(header,entry[0],set_display.bind(entry[1]))
 		button.name = "Nav"+("Map" if entry[1] else "Region")
 		nav_buttons[entry[0]] = button
-	for entry in [["立地","location_study"],["施設","facility"],["実験台","lab_bench"],["研究ノート","research_notebook"],["課題","challenge"],["タイトル","title"]]:
-		View.button(header,entry[0],func(): get_tree().change_scene_to_file("res://scenes/"+entry[1]+".tscn"))
 	var toolbar := View.row(shell)
 	day_label = View.label("", "MonoLabel")
 	toolbar.add_child(day_label)
@@ -144,6 +144,10 @@ func set_display(value: bool) -> void:
 		world.build(RegionWorkspace.dto,lightweight)
 	nav_buttons["地域"].disabled = not value
 	nav_buttons["地図"].disabled = value
+	var bar := get_node_or_null("SandboxBar")
+	if bar != null:
+		bar.navigation_buttons["region"].set_pressed_no_signal(not value)
+		bar.navigation_buttons["region_map"].set_pressed_no_signal(value)
 	refresh()
 
 func set_mode(key: String) -> void:
@@ -155,13 +159,15 @@ func refresh() -> void:
 	if map == null: return
 	var dto: Dictionary = RegionWorkspace.dto
 	day_label.text = "第 %d 日" % int(dto.day)
+	var sandbox := get_node_or_null("/root/SandboxWorkspace")
+	day_label.visible = sandbox == null or not bool(sandbox.get("active"))
 	map.set_data(dto)
 	map.select_position(RegionWorkspace.selected)
 	details.text = map.location_text(RegionWorkspace.selected)
 	legend.text = map.legend_text() if show_map else "40 km 四方 / 北: −Z・東: +X\n白: 塩湖岸の析出帯（表示）\n青緑: 湖・河道\n建物群: 交易都市\n青緑の施設表示: M8/M9 へ\n\nWASD・ドラッグ: 移動\nホイール: ズーム\n右ドラッグ・Q/E: 回転\nPgUp・PgDn: 傾き"
 	pending.text = ""
 	for item in dto.pending_surveys:
-		pending.text += "採取・分析中 #%d\n完了: 第%d日（あと%d日）\n" % [item.id,item.due_day,int(item.due_day)-int(dto.day)]
+		pending.text += "採取・分析中 #%d\n完了: 第%d日（あと%d日）\n" % [item.id,int(item.due_day) + (1 if SandboxWorkspace.active else 0),int(item.due_day)-int(dto.day)]
 	survey_button.disabled = dto.pending_surveys.size()>=16
 	var p: Vector2 = dto.facility_marker
 	find_child("FocusSaltFacility",true,false).disabled = not p.is_finite()
@@ -186,13 +192,18 @@ func advance(days: int) -> void:
 	_result(RegionWorkspace.advance(days),"%d 日進めました。水収支と調査を更新しました。" % days)
 
 func save_world() -> void:
-	_result(RegionWorkspace.save_world(),"地域・調査・採取試料を保存しました。実験・施設の全体保存とは別の保存枠です。")
+	_result(RegionWorkspace.save_world(),("保存しました（第 %d 日）。" % int(SandboxWorkspace.state().day)) if SandboxWorkspace.active else "地域・調査・採取試料を保存しました。実験・施設の全体保存とは別の保存枠です。")
 
 func load_world() -> void:
 	var result: Dictionary = RegionWorkspace.load_world()
 	if result.get("ok",false) and not world.chunks.is_empty():
 		world.build(RegionWorkspace.dto,lightweight)
-	_result(result,"地域と調査を復元しました。")
+	_result(result,("第 %d 日の保存から再開しました。" % int(SandboxWorkspace.state().day)) if SandboxWorkspace.active else "地域と調査を復元しました。")
+
+func _sandbox_changed() -> void:
+	if SandboxWorkspace.active and is_inside_tree():
+		if not world.chunks.is_empty(): world.update_public_state(RegionWorkspace.dto)
+		refresh()
 
 func overview() -> void:
 	world.camera.focus = Vector3.ONE*float(RegionWorkspace.dto.extent_m)*0.5

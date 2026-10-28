@@ -44,6 +44,8 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 
 
 func start_free() -> void:
+	SandboxWorkspace.active = false
+	SandboxWorkspace.set_speed(0)
 	lab = null
 	notebook = null
 	challenge = null
@@ -77,7 +79,7 @@ func record_current(metadata: Dictionary, sample_id: int = 0) -> Dictionary:
 	if response.get("ok", false):
 		record_links[str(int(metadata.id))] = {"sample_id": sample_id, "template_id": active_template}
 		active_sample = sample_id
-		day = int(metadata.date.day)
+		day = int(SandboxWorkspace.state().day) if SandboxWorkspace.active else int(metadata.date.day)
 	return response
 
 
@@ -100,7 +102,13 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 	for key: String in record_links:
 		saved_links[key] = {"sample_id": str(record_links[key].sample_id), "template_id": str(record_links[key].template_id)}
 	var facility_json: String = FacilityWorkspace.ensure_data().export_json()
-	var payload := JSON.stringify({"facility_json": facility_json, "schema": 1, "notebook_json": note.json, "lab_json": experiment.json,
+	SandboxWorkspace.ensure_session()
+	var economy: Dictionary = SandboxWorkspace.session.export_json()
+	if not economy.get("ok", false): return economy
+	RegionWorkspace.ensure_data()
+	var payload := JSON.stringify({"facility_json": facility_json, "schema": 2, "notebook_json": note.json, "lab_json": experiment.json,
+		"economy_json": economy.json, "world_json": RegionWorkspace.session.save_json(),
+		"sandbox_active": SandboxWorkspace.active, "speed": SandboxWorkspace.speed, "elapsed_hours": SandboxWorkspace.elapsed_hours,
 		"challenge_json": quest.json, "intro_page": intro_page, "hints_closed": hints_closed,
 		"record_links": saved_links, "active_template": str(active_template),
 		"active_sample": str(active_sample), "day": str(day)})
@@ -134,7 +142,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	file.close()
 	if read_error != OK and read_error != ERR_FILE_EOF:
 		return failure("研究ノートを読み込めませんでした。")
-	if not payload is Dictionary or payload.get("schema") != 1 or not payload.get("notebook_json") is String or not payload.get("lab_json") is String:
+	if not payload is Dictionary or (payload.get("schema") != 1 and payload.get("schema") != 2) or not payload.get("notebook_json") is String or not payload.get("lab_json") is String:
 		return failure("保存形式が対応していません。")
 	var candidate_note: RefCounted = ClassDB.instantiate("NotebookSession")
 	var candidate_lab: RefCounted = ClassDB.instantiate("LabSession")
@@ -178,6 +186,39 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		if not facility_restored.get("ok", false):
 			return failure("施設を復元できません: " + str(facility_restored.get("error", "不正な配置")))
 	# Old bundles omit facility_json and retain the currently open facility.
+	# Validate economics and world as candidates before any live state changes.
+	var candidate_economy: RefCounted = ClassDB.instantiate("EconomySession")
+	var candidate_world := WorldSession.new()
+	var sandbox_active := true
+	var saved_speed := 0
+	var saved_hours := 0.0
+	if payload.schema == 2:
+		if not payload.get("economy_json") is String or not payload.get("world_json") is String or not payload.get("sandbox_active") is bool:
+			return failure("経済・地域の保存形式が不正です。")
+		sandbox_active = payload.sandbox_active
+		var economy_restored: Dictionary = candidate_economy.restore_json(payload.economy_json)
+		if not economy_restored.get("ok", false): return economy_restored
+		var world_restored: Dictionary = candidate_world.load_json(payload.world_json)
+		if not world_restored.get("ok", false): return world_restored
+		var economy_state: Dictionary = candidate_economy.get_state()
+		if sandbox_active and (int(economy_state.day) != int(world_restored.day) + 1):
+			return failure("経済と地域の日付が一致しません。")
+		if not payload.get("speed") is float and not payload.get("speed") is int:
+			return failure("保存された速度が不正です。")
+		if not payload.get("elapsed_hours") is float and not payload.get("elapsed_hours") is int:
+			return failure("保存された時間が不正です。")
+		saved_speed = int(payload.speed)
+		saved_hours = float(payload.get("elapsed_hours", -1))
+		if float(saved_speed) != float(payload.speed) or saved_speed not in [0, 1, 2, 4] or not is_finite(saved_hours) or saved_hours < 0:
+			return failure("保存された時間が不正です。")
+	else:
+		# Schema 1 is migrated: experiments/notes/layout remain, the new economy
+		# starts at day 1 with 8,000 silver and both optional offers.
+		candidate_economy.start(123)
+		candidate_world.generate_region(8141)
+		var transport: Dictionary = candidate_economy.configure_transport(candidate_world)
+		if not transport.get("ok", false): return transport
+		saved_day = 1
 	# Commit only after every independent restore and reference check passes.
 	if candidate_facility != null:
 		FacilityWorkspace.data = candidate_facility
@@ -190,6 +231,13 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	active_template = template_id
 	active_sample = sample_id
 	day = saved_day
+	SandboxWorkspace.session = candidate_economy
+	SandboxWorkspace.active = sandbox_active
+	SandboxWorkspace.speed = saved_speed
+	SandboxWorkspace.elapsed_hours = saved_hours
+	RegionWorkspace.session = candidate_world
+	RegionWorkspace.accept(candidate_world.get_view())
+	SandboxWorkspace.changed.emit()
 	return {"ok": true, "state": state}
 
 
@@ -223,6 +271,9 @@ func _has_id(items: Array, id: int, record: bool = false) -> bool:
 
 
 func failure(message: String) -> Dictionary:
+	if message in ["サンドボックスに接続できません。", "実験台に接続できません。", "保存された時間が不正です。", "保存された速度が不正です。", "保存サイズの上限を超えています。", "倉庫の保存形式が不正です。", "経済の保存形式が不正です。", "経済・地域の保存形式が不正です。", "経済と地域の日付が一致しません。", "経済と物流の日付が一致しません。", "操作または保存データの形式を確認してください。"]:
+		push_warning("Sandbox data diagnostic: " + message)
+		message = "データに問題が見つかりました。直前の保存から再開してください。"
 	return {"ok": false, "error": {"kind": "WorkspaceError", "message": message}}
 
 

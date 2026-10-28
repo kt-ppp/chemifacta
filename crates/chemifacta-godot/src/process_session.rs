@@ -19,6 +19,13 @@ use serde_json::{Value, json};
 
 const MAX_JSON_BYTES: usize = 1024 * 1024;
 const INTERNAL: &str = "__m9:";
+
+pub(crate) struct DailyProduction {
+    pub product: chemifacta_lab::Vessel,
+    pub fuel_kg: f64,
+    pub brine_kg: f64,
+    pub water_kg: f64,
+}
 /// A worker must finish before its owning session (and this cdylib) goes away.
 /// Dropping a bare JoinHandle detaches it, allowing code to execute after the
 /// GDExtension library has been unloaded even though it uses no Godot objects.
@@ -138,6 +145,36 @@ impl IRefCounted for ProcessSession {
 
 #[godot_api]
 impl ProcessSession {
+    pub(crate) fn daily_product(&self) -> Result<DailyProduction, String> {
+        let value = self
+            .last
+            .as_ref()
+            .ok_or("配置を変えたので、「計算」を押して運転の状態を更新してください。")?;
+        let inventory =
+            serde_json::from_value(value["__daily_product"].clone()).map_err(|e| e.to_string())?;
+        let mut vessel = chemifacta_lab::Vessel::empty(chemifacta_lab::VesselSpec::beaker(1e6));
+        vessel.inventory = inventory;
+        let boundary_mass = |role: &str| {
+            value["boundary_streams"]
+                .as_object()
+                .into_iter()
+                .flat_map(|o| o.values())
+                .filter(|s| s["role"] == role && s["direction"] == "in")
+                .filter_map(|s| s["flow_kg_s"].as_f64())
+                .sum::<f64>()
+                * 86400.0
+        };
+        Ok(DailyProduction {
+            product: vessel,
+            fuel_kg: value["snapshot"]["metrics"]["fuel_kg_h"]
+                .as_f64()
+                .ok_or("fuel")?
+                * 24.0,
+            brine_kg: boundary_mass("fresh"),
+            water_kg: boundary_mass("wash_water"),
+        })
+    }
+
     /// Synchronous test/small-graph entry. Invoke gdext APIs on the main thread;
     /// interactive UIs should use start_solve/poll_solve instead.
     #[func]
@@ -858,6 +895,12 @@ fn snapshot(
         }
     }
     let product_stream = mix(model, &product).map_err(|e| e.to_string())?;
+    let daily_product = product_stream.rates.amounts().iter().map(|(species, amount)| {
+        let mut formula = species.formula().composition().iter().map(|(e,n)| if *n == 1 { e.clone() } else { format!("{e}{n}") }).collect::<String>();
+        let charge = species.formula().charge_number();
+        if charge != 0 { formula.push_str(&format!("^{}{}", charge.unsigned_abs(), if charge > 0 { '+' } else { '-' })); }
+        json!({"formula": formula, "mol": amount.0 * 86400.0, "phase": match species.phase() { Phase::Solid => "Solid", Phase::Aqueous => "Aqueous", Phase::Liquid => "Liquid", Phase::Gas => "Gas" }})
+    }).collect::<Vec<_>>();
     let product_mass = product_stream
         .mass_flow(model)
         .map_err(|e| e.to_string())?
@@ -909,6 +952,7 @@ fn snapshot(
     )?;
     Ok(json!({
         "ok": true,
+        "__daily_product": daily_product,
         "snapshot": {"source": "simulation", "streams": streams, "units": units, "metrics": {
             "product_kg_h": product_mass * 3600.0, "fuel_kw": lhv / 1000.0, "purge_kg_h": bittern * 3600.0,
             "purity": purity, "recovery": recovery, "fuel_kg_h": fuel * 3600.0,
@@ -934,6 +978,9 @@ fn dictionary(value: Value) -> VarDictionary {
     let mut result = VarDictionary::new();
     if let Value::Object(object) = value {
         for (key, value) in object {
+            if key.starts_with("__") {
+                continue;
+            }
             result.set(key.as_str(), &variant(value));
         }
     }

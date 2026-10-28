@@ -50,8 +50,9 @@ func _build_ui() -> void:
 	for side in ["left", "top", "right", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 12)
 	add_child(margin)
+	preload("res://scripts/sandbox_bar.gd").install(self, "formula_lab", margin)
 	var shell := VBoxContainer.new()
-	shell.add_theme_constant_override("separation", 16)
+	shell.add_theme_constant_override("separation", 8)
 	margin.add_child(shell)
 	var header := HBoxContainer.new()
 	shell.add_child(header)
@@ -60,11 +61,6 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	for destination in [["地域", "region"], ["地図", "region_map"], ["立地", "location_study"], ["課題", "challenge"], ["実験台", "lab_bench"], ["研究ノート", "research_notebook"], ["施設", "facility"], ["タイトル", "title"]]:
-		var navigation := Button.new()
-		navigation.text = destination[0]
-		navigation.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/" + str(destination[1]) + ".tscn"))
-		header.add_child(navigation)
 	header.add_child(_label("M2-G", "MonoLabel"))
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -195,6 +191,7 @@ func _build_results(parent: Control) -> void:
 
 func _build_footer(parent: Control) -> void:
 	var content := _panel(parent, "出典・モデルの適用範囲")
+	content.add_theme_constant_override("separation", 4)
 	provenance_label = _label("", "NoteLabel")
 	provenance_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(provenance_label)
