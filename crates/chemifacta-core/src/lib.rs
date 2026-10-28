@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod alkali;
 pub mod aqueous;
 pub mod brine;
 pub mod brine_data;
@@ -11,6 +12,8 @@ pub mod element;
 pub mod energy;
 pub mod equilibrium;
 pub mod formula;
+pub mod gas_solid;
+pub mod high_temperature;
 pub mod mixture;
 pub mod pitzer;
 pub mod provenance;

@@ -1,0 +1,795 @@
+# M12a source-bounded thermochemistry; factual source extraction, not fitted game data.
+schema_version = 1
+source = "NIST Chemistry WebBook SRD 69 / JANAF SRD 13 (Chase 1998); corrected NBS Tables (Wagman et al. 1982 + 1989 erratum); USGS Bulletin 2131 (Robie and Hemingway 1995). See data/M12a-sources.md."
+accessed = "2026-10-27"
+license_note = "NIST SRD compilation copyright is reserved; public access does not establish redistribution permission. NBS landing page points to NIST licensing policy. USGS-authored information is US public domain with credit requested, subject to third-party notices. Attribution and unresolved NIST redistribution limitations are recorded in M12a-sources.md; this file is not a blanket open-data license."
+
+[[species]]
+id = "Na2SO4(s)"
+name = "sodium sulfate, phase V"
+formula = "Na2SO4"
+phase = "s"
+h_ref = -1387080.0
+s_ref = 149.58
+cp_ref = 128.2
+source_s_ref = 150.12934967147623
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 11097 (1-based csv.reader row), Na2SO4, cr; Wagman et al. 1982 + 1989 erratum ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7757826&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "Exact 298.15 K Hf/S/Cp references preserved from data/thermo.toml; native profile values differ (see M12a-sources.md). source_s_ref is the native published Shomate polynomial evaluated at 298.15 K, not a new measurement; coefficients and published ranges are unchanged. Only phase V Shomate column selected; other polymorph columns overlap and are not sequential segments. JANAF Na-025 has V→IV at 458 K, IV→I at 514 K and melting at 1157 K. The published V fit 298–1000 K is a polymorph continuation, not equilibrium-phase thermodynamics above the transition; transition-aware high-temperature Na2SO4 remains unavailable in this single-phase profile."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 1000.0
+coefficients = [96.97466, 149.5454, -44.51148, 14.24313, -0.8749, -1425.698, 219.8286, -1387.561]
+
+[[species]]
+id = "NaHSO4(s)"
+name = "sodium hydrogen sulfate"
+formula = "NaHSO4"
+phase = "s"
+h_ref = -1125500.0
+s_ref = 113.0
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 11186 (1-based csv.reader row), NaHSO4, cr ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7681381&Units=SI&Mask=3 (no matching phase temperature profile found)"
+notes = "NBS Cp298 is missing; cp_ref intentionally omitted. No verified Shomate or JANAF high-temperature profile found in this sourcing pass. Reference-only species; do not use a constant-Cp extrapolation."
+
+[[species]]
+id = "H2SO4(l)"
+name = "sulfuric acid, pure liquid"
+formula = "H2SO4"
+phase = "l"
+h_ref = -813989.0
+s_ref = 156.895
+cp_ref = 138.584
+source_s_ref = 156.895
+source = "https://janaf.nist.gov/tables/H-075.html ; JANAF 298.15 K row"
+notes = "Only published JANAF rows copied; H-H298 converted from kJ/mol to J/mol. Linear table interpolation is a numerical approximation; no invented Shomate coefficients. Only the liquid branch at/above 298.15 K is included; crystal and fusion rows omitted. Pure-liquid standard-state continuation to 1000 K is not a claim of stable liquid at 1 bar or of chemical stability."
+
+[[species.table]]
+temperature_k = 298.15
+cp_j_per_mol_k = 138.584
+h_increment_j_per_mol = 0.0
+s_j_per_mol_k = 156.895
+
+[[species.table]]
+temperature_k = 300.0
+cp_j_per_mol_k = 138.94
+h_increment_j_per_mol = 257.0
+s_j_per_mol_k = 157.753
+
+[[species.table]]
+temperature_k = 400.0
+cp_j_per_mol_k = 158.205
+h_increment_j_per_mol = 15112.0
+s_j_per_mol_k = 200.356
+
+[[species.table]]
+temperature_k = 500.0
+cp_j_per_mol_k = 177.619
+h_increment_j_per_mol = 31903.0
+s_j_per_mol_k = 237.744
+
+[[species.table]]
+temperature_k = 600.0
+cp_j_per_mol_k = 197.033
+h_increment_j_per_mol = 50636.0
+s_j_per_mol_k = 271.844
+
+[[species.table]]
+temperature_k = 700.0
+cp_j_per_mol_k = 216.447
+h_increment_j_per_mol = 71310.0
+s_j_per_mol_k = 303.674
+
+[[species.table]]
+temperature_k = 800.0
+cp_j_per_mol_k = 235.86
+h_increment_j_per_mol = 93925.0
+s_j_per_mol_k = 333.844
+
+[[species.table]]
+temperature_k = 900.0
+cp_j_per_mol_k = 255.274
+h_increment_j_per_mol = 118482.0
+s_j_per_mol_k = 362.745
+
+[[species.table]]
+temperature_k = 1000.0
+cp_j_per_mol_k = 274.688
+h_increment_j_per_mol = 144980.0
+s_j_per_mol_k = 390.646
+
+[[species]]
+id = "HCl(g)"
+name = "hydrogen chloride"
+formula = "HCl"
+phase = "g"
+h_ref = -92307.0
+s_ref = 186.908
+cp_ref = 29.12
+source_s_ref = 186.90097536923938
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 194 (1-based csv.reader row), HCl, g ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7647010&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "source_s_ref is the native published Shomate polynomial evaluated at 298.15 K, not a new measurement; coefficients and published ranges are unchanged."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 1200.0
+coefficients = [32.12392, -13.45805, 19.86852, -6.853936, -0.049672, -101.6206, 228.6866, -92.31201]
+
+[[species.shomate]]
+min_k = 1200.0
+max_k = 6000.0
+coefficients = [31.91923, 3.203184, -0.541539, 0.035925, -3.438525, -108.015, 218.2768, -92.31201]
+
+[[species]]
+id = "CaS(s)"
+name = "calcium sulfide"
+formula = "CaS"
+phase = "s"
+h_ref = -473210.0
+s_ref = 56.601
+cp_ref = 47.442
+source_s_ref = 56.542494851079944
+source = "https://janaf.nist.gov/tables/Ca-031.html ; JANAF 298.15 K row ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C20548543&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "source_s_ref is the native published Shomate polynomial evaluated at 298.15 K, not a new measurement; coefficients and published ranges are unchanged. JANAF Ca-031 reference used; NBS 1982 Hf298=-482400 J/mol differs from JANAF -473210 J/mol. WebBook Ssolid=56.54 differs from JANAF S298=56.601; retain raw Shomate and anchor to selected JANAF reference, see report."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 3000.0
+coefficients = [48.6026, 7.280161, -1.933724, 0.329739, -0.289224, -488.9966, 111.645, -473.2104]
+
+[[species]]
+id = "CaCl2(s)"
+name = "calcium chloride, anhydrous"
+formula = "CaCl2"
+phase = "s"
+h_ref = -795800.0
+s_ref = 104.6
+cp_ref = 72.59
+source_s_ref = 104.61926215857592
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9215 (1-based csv.reader row), CaCl2, cr; Wagman et al. 1982 + 1989 erratum ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C10043524&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "Exact 298.15 K Hf/S/Cp references preserved from data/thermo.toml; native profile values differ (see M12a-sources.md). source_s_ref is the native published Shomate polynomial evaluated at 298.15 K, not a new measurement; coefficients and published ranges are unchanged."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 1045.0
+coefficients = [87.29581, -35.07644, 44.12781, -9.848049, -0.674264, -822.9008, 215.0522, -795.7968]
+
+[[species]]
+id = "CaO(s)"
+name = "calcium oxide"
+formula = "CaO"
+phase = "s"
+h_ref = -635090.0
+s_ref = 39.75
+cp_ref = 42.8
+source_s_ref = 38.19168920558968
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9197 (1-based csv.reader row), CaO, cr; Wagman et al. 1982 + 1989 erratum ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C1305788&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "Exact 298.15 K Hf/S/Cp references preserved from data/thermo.toml; native profile values differ (see M12a-sources.md). source_s_ref is the native published Shomate polynomial evaluated at 298.15 K, not a new measurement; coefficients and published ranges are unchanged."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 3200.0
+coefficients = [49.95403, 4.887916, -0.352056, 0.046187, -0.825097, -652.9718, 92.56096, -635.0894]
+
+[[species]]
+id = "Ca(OH)2(s)"
+name = "calcium hydroxide"
+formula = "Ca(OH)2"
+phase = "s"
+h_ref = -986090.0
+s_ref = 83.39
+cp_ref = 87.49
+source_s_ref = 83.35888871812594
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9206 (1-based csv.reader row), Ca(OH)2, cr; Wagman et al. 1982 + 1989 erratum ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C1305620&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "Exact 298.15 K Hf/S/Cp references preserved from data/thermo.toml; native profile values differ (see M12a-sources.md). source_s_ref is the native published Shomate polynomial evaluated at 298.15 K, not a new measurement; coefficients and published ranges are unchanged. Temperature functions, where supplied, do not suppress possible decomposition reactions or assert chemical stability."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 1000.0
+coefficients = [130.8253, -82.69216, 122.769, -50.3921, -2.513146, -1030.841, 247.1857, -986.0851]
+
+[[species]]
+id = "CaCO3(calcite)"
+name = "calcium carbonate, calcite"
+formula = "CaCO3"
+phase = "s"
+h_ref = -1206920.0
+s_ref = 92.9
+cp_ref = 81.88
+source_s_ref = 91.71
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9452 (1-based csv.reader row), CaCO3, cr; Wagman et al. 1982 + 1989 erratum ; https://pubs.usgs.gov/bul/2131/report.pdf#page=274 ; Robie and Hemingway (1995), USGS Bulletin 2131, printed p.268, calcite 298.15–1200 K"
+notes = "Exact 298.15 K Hf/S/Cp references preserved from data/thermo.toml; native profile values differ (see M12a-sources.md). USGS calcite table, rhombohedral crystal, 298.15–1200 K. Published enthalpy column is (H(T)-H298)/T in J/mol/K: multiply by each row T to obtain h_increment_j_per_mol. Source Hf298=-1207400 J/mol, S298=91.71, Cp298=83.47; compatibility references above remain unchanged. At ~1170 K interpolate only between sourced 1100 and 1200 K points; do not extrapolate. This is a pure-calcite function; decomposition equilibrium requires CaO and CO2, not a phase substitution."
+
+[[species.table]]
+temperature_k = 298.15
+cp_j_per_mol_k = 83.47
+h_increment_j_per_mol = 0.0
+s_j_per_mol_k = 91.71
+
+[[species.table]]
+temperature_k = 300.0
+cp_j_per_mol_k = 83.82
+h_increment_j_per_mol = 156.0
+s_j_per_mol_k = 92.23
+
+[[species.table]]
+temperature_k = 400.0
+cp_j_per_mol_k = 97.0
+h_increment_j_per_mol = 9272.0
+s_j_per_mol_k = 118.36
+
+[[species.table]]
+temperature_k = 500.0
+cp_j_per_mol_k = 104.55
+h_increment_j_per_mol = 19375.0
+s_j_per_mol_k = 140.88
+
+[[species.table]]
+temperature_k = 600.0
+cp_j_per_mol_k = 109.88
+h_increment_j_per_mol = 30108.0
+s_j_per_mol_k = 160.43
+
+[[species.table]]
+temperature_k = 700.0
+cp_j_per_mol_k = 114.16
+h_increment_j_per_mol = 41314.0
+s_j_per_mol_k = 177.7
+
+[[species.table]]
+temperature_k = 800.0
+cp_j_per_mol_k = 117.88
+h_increment_j_per_mol = 52920.0
+s_j_per_mol_k = 193.19
+
+[[species.table]]
+temperature_k = 900.0
+cp_j_per_mol_k = 121.28
+h_increment_j_per_mol = 64881.0
+s_j_per_mol_k = 207.28
+
+[[species.table]]
+temperature_k = 1000.0
+cp_j_per_mol_k = 124.48
+h_increment_j_per_mol = 77170.0
+s_j_per_mol_k = 220.22
+
+[[species.table]]
+temperature_k = 1100.0
+cp_j_per_mol_k = 127.55
+h_increment_j_per_mol = 89771.0
+s_j_per_mol_k = 232.23
+
+[[species.table]]
+temperature_k = 1200.0
+cp_j_per_mol_k = 130.53
+h_increment_j_per_mol = 102684.0
+s_j_per_mol_k = 243.46
+
+[[species]]
+id = "Na2CO3(s)"
+name = "sodium carbonate, anhydrous"
+formula = "Na2CO3"
+phase = "s"
+h_ref = -1130680.0
+s_ref = 134.98
+cp_ref = 112.3
+source_s_ref = 138.78624991835943
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 11429 (1-based csv.reader row), Na2CO3, cr; Wagman et al. 1982 + 1989 erratum ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C497198&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "Exact 298.15 K Hf/S/Cp references preserved from data/thermo.toml; native profile values differ (see M12a-sources.md). source_s_ref is the native published Shomate polynomial evaluated at 298.15 K, not a new measurement; coefficients and published ranges are unchanged. Published solid ranges are 298–723 and 723–1123 K, preserved exactly; JANAF phase transition is 723.150 K and melting is 1123.150 K. Do not use this solid profile above 1123 K; liquid data not assigned to solid species."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 723.0
+coefficients = [175.201, -348.058, 743.072, -305.551, -1.634221, -1178.98, 415.061, -1130.77]
+
+[[species.shomate]]
+min_k = 723.0
+max_k = 1123.0
+coefficients = [-1067.0, 2469.34, -1829.06, 505.748, 100.182, -607.124, -1356.44, -1130.77]
+
+[[species]]
+id = "NaHCO3(s)"
+name = "sodium hydrogen carbonate"
+formula = "NaHCO3"
+phase = "s"
+h_ref = -950810.0
+s_ref = 101.7
+cp_ref = 87.61
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 11468 (1-based csv.reader row), NaHCO3, cr; Wagman et al. 1982 + 1989 erratum ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C144558&Units=SI&Mask=3 (no matching phase temperature profile found)"
+notes = "Exact 298.15 K Hf/S/Cp references preserved from data/thermo.toml; native profile values differ (see M12a-sources.md). No verified Shomate or JANAF high-temperature profile found in this sourcing pass. Coordinator-authorized estimated constant-Cp model only over 298.15–500 K, using the verified NBS Cp298=87.61 J/mol/K. This is a game-model approximation, not primary high-temperature data; H increment=Cp298*(T-298.15), S increment=Cp298*ln(T/298.15). Do not extrapolate beyond 500 K. Temperature functions, where supplied, do not suppress possible decomposition reactions or assert chemical stability."
+constant_cp_range = { min = 298.15, max = 500.0 }
+
+[[species]]
+id = "NH3(g)"
+name = "ammonia"
+formula = "NH3"
+phase = "g"
+h_ref = -46110.0
+s_ref = 192.45
+cp_ref = 35.06
+source_s_ref = 192.77000836132999
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 860 (1-based csv.reader row), NH3, g; Wagman et al. 1982 + 1989 erratum ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7664417&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "Exact 298.15 K Hf/S/Cp references preserved from data/thermo.toml; native profile values differ (see M12a-sources.md). source_s_ref is the native published Shomate polynomial evaluated at 298.15 K, not a new measurement; coefficients and published ranges are unchanged."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 1400.0
+coefficients = [19.99563, 49.77119, -15.37599, 1.921168, 0.189174, -53.30667, 203.8591, -45.89806]
+
+[[species.shomate]]
+min_k = 1400.0
+max_k = 6000.0
+coefficients = [52.02427, 18.48801, -3.765128, 0.248541, -12.45799, -85.53895, 223.8022, -45.89806]
+
+[[species]]
+id = "NH4Cl(s)"
+name = "ammonium chloride"
+formula = "NH4Cl"
+phase = "s"
+h_ref = -314430.0
+s_ref = 94.6
+cp_ref = 84.1
+source_s_ref = 94.84929086007378
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 1039 (1-based csv.reader row), NH4Cl, cr; Wagman et al. 1982 + 1989 erratum ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C12125029&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "Exact 298.15 K Hf/S/Cp references preserved from data/thermo.toml; native profile values differ (see M12a-sources.md). source_s_ref is the native published Shomate polynomial evaluated at 298.15 K, not a new measurement; coefficients and published ranges are unchanged. Native solid segments include the 458 K polymorphic transition; same-phase standard-state profile is not a prediction of stability against dissociation to NH3(g)+HCl(g)."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 458.0
+coefficients = [2101.47, -11194.4, 23342.3, -16996.7, -26.8353, -706.201, 4937.3, -314.553]
+
+[[species.shomate]]
+min_k = 458.0
+max_k = 1500.0
+coefficients = [-64.4364, 327.227, -149.346, 24.3964, 6.43283, -281.064, -24.4126, -314.553]
+
+[[species]]
+id = "NH4HCO3(s)"
+name = "ammonium hydrogen carbonate"
+formula = "NH4HCO3"
+phase = "s"
+h_ref = -849400.0
+s_ref = 120.9
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 2002 (1-based csv.reader row), NH4HCO3, cr ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C1066337&Units=SI&Mask=3 (no matching phase temperature profile found)"
+notes = "NBS Cp298 is missing; cp_ref intentionally omitted. No verified Shomate or JANAF high-temperature profile found in this sourcing pass. Reference-only species; do not use a constant-Cp extrapolation. Temperature functions, where supplied, do not suppress possible decomposition reactions or assert chemical stability."
+
+[[species]]
+id = "CO2(g)"
+name = "carbon dioxide"
+formula = "CO2"
+phase = "g"
+h_ref = -393509.0
+s_ref = 213.74
+cp_ref = 37.11
+source_s_ref = 213.78763413722717
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 1652 (1-based csv.reader row), CO2, g; Wagman et al. 1982 + 1989 erratum ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C124389&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "Exact 298.15 K Hf/S/Cp references preserved from data/thermo.toml; native profile values differ (see M12a-sources.md). source_s_ref is the native published Shomate polynomial evaluated at 298.15 K, not a new measurement; coefficients and published ranges are unchanged."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 1200.0
+coefficients = [24.99735, 55.18696, -33.69137, 7.948387, -0.136638, -403.6075, 228.2431, -393.5224]
+
+[[species.shomate]]
+min_k = 1200.0
+max_k = 6000.0
+coefficients = [58.16639, 2.720074, -0.492289, 0.038844, -6.447293, -425.9186, 263.6125, -393.5224]
+
+[[species]]
+id = "CO(g)"
+name = "carbon monoxide"
+formula = "CO"
+phase = "g"
+h_ref = -110525.0
+s_ref = 197.674
+cp_ref = 29.142
+source_s_ref = 197.66288408714843
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 1647 (1-based csv.reader row), CO, g ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C630080&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "source_s_ref is the native published Shomate polynomial evaluated at 298.15 K, not a new measurement; coefficients and published ranges are unchanged."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 1300.0
+coefficients = [25.56759, 6.09613, 4.054656, -2.671301, 0.131021, -118.0089, 227.3665, -110.5271]
+
+[[species.shomate]]
+min_k = 1300.0
+max_k = 6000.0
+coefficients = [35.1507, 1.300095, -0.205921, 0.01355, -3.28278, -127.8375, 231.712, -110.5271]
+
+[[species]]
+id = "O2(g)"
+name = "oxygen"
+formula = "O2"
+phase = "g"
+h_ref = 0.0
+s_ref = 205.138
+cp_ref = 29.355
+source_s_ref = 205.14727865389926
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 15 (1-based csv.reader row), O2, g ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7782447&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "source_s_ref is the native published Shomate polynomial evaluated at 298.15 K, not a new measurement; coefficients and published ranges are unchanged."
+
+[[species.shomate]]
+min_k = 100.0
+max_k = 700.0
+coefficients = [31.32234, -20.23531, 57.86644, -36.50624, -0.007374, -8.903471, 246.7945, 0.0]
+
+[[species.shomate]]
+min_k = 700.0
+max_k = 2000.0
+coefficients = [30.03235, 8.772972, -3.988133, 0.788313, -0.741599, -11.32468, 236.1663, 0.0]
+
+[[species.shomate]]
+min_k = 2000.0
+max_k = 6000.0
+coefficients = [20.91111, 10.72071, -2.020498, 0.146449, 9.245722, 5.337651, 237.6185, 0.0]
+
+[[species]]
+id = "N2(g)"
+name = "nitrogen"
+formula = "N2"
+phase = "g"
+h_ref = 0.0
+s_ref = 191.61
+cp_ref = 29.125
+source_s_ref = 191.60892092684617
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 835 (1-based csv.reader row), N2, g ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7727379&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "source_s_ref is the native published Shomate polynomial evaluated at 298.15 K, not a new measurement; coefficients and published ranges are unchanged."
+
+[[species.shomate]]
+min_k = 100.0
+max_k = 500.0
+coefficients = [28.98641, 1.853978, -9.647459, 16.63537, 0.000117, -8.671914, 226.4168, 0.0]
+
+[[species.shomate]]
+min_k = 500.0
+max_k = 2000.0
+coefficients = [19.50583, 19.88705, -8.598535, 1.369784, 0.527601, -4.935202, 212.39, 0.0]
+
+[[species.shomate]]
+min_k = 2000.0
+max_k = 6000.0
+coefficients = [35.51872, 1.128728, -0.196103, 0.014662, -4.55376, -18.97091, 224.981, 0.0]
+
+[[species]]
+id = "SO2(g)"
+name = "sulfur dioxide"
+formula = "SO2"
+phase = "g"
+h_ref = -296830.0
+s_ref = 248.22
+cp_ref = 39.87
+source_s_ref = 248.21040240573984
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 548 (1-based csv.reader row), SO2, g ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7446095&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "source_s_ref is the native published Shomate polynomial evaluated at 298.15 K, not a new measurement; coefficients and published ranges are unchanged."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 1200.0
+coefficients = [21.43049, 74.35094, -57.75217, 16.35534, 0.086731, -305.7688, 254.8872, -296.8422]
+
+[[species.shomate]]
+min_k = 1200.0
+max_k = 6000.0
+coefficients = [57.48188, 1.009328, -0.07629, 0.005174, -4.045401, -324.414, 302.7798, -296.8422]
+
+[[species]]
+id = "H2O(g)"
+name = "water vapor"
+formula = "H2O"
+phase = "g"
+h_ref = -241818.0
+s_ref = 188.825
+cp_ref = 33.577
+source_s_ref = 188.834
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 42 (1-based csv.reader row), H2O, g; Wagman et al. 1982 + 1989 erratum ; https://janaf.nist.gov/tables/H-064.html (native source S298 anchor) ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "Exact 298.15 K Hf/S/Cp references preserved from data/thermo.toml; native profile values differ (see M12a-sources.md). Gas Shomate starts at 500 K; published JANAF table rows cover 298.15–500 K separately without extrapolating the Shomate fit. source_s_ref is JANAF H-064 S298, not an out-of-range polynomial evaluation. Mixed profile: JANAF H-064 table points 298.15, 300, 400, 500 K, followed by published Shomate from 500 K. The shared boundary retains source fit/table rounding differences; do not refit or manufacture intermediate points."
+
+[[species.shomate]]
+min_k = 500.0
+max_k = 1700.0
+coefficients = [30.092, 6.832514, 6.793435, -2.53448, 0.082139, -250.881, 223.3967, -241.8264]
+
+[[species.shomate]]
+min_k = 1700.0
+max_k = 6000.0
+coefficients = [41.96426, 8.622053, -1.49978, 0.098119, -11.15764, -272.1797, 219.7809, -241.8264]
+
+[[species.table]]
+temperature_k = 298.15
+cp_j_per_mol_k = 33.59
+h_increment_j_per_mol = 0.0
+s_j_per_mol_k = 188.834
+
+[[species.table]]
+temperature_k = 300.0
+cp_j_per_mol_k = 33.596
+h_increment_j_per_mol = 62.0
+s_j_per_mol_k = 189.042
+
+[[species.table]]
+temperature_k = 400.0
+cp_j_per_mol_k = 34.262
+h_increment_j_per_mol = 3452.0
+s_j_per_mol_k = 198.788
+
+[[species.table]]
+temperature_k = 500.0
+cp_j_per_mol_k = 35.226
+h_increment_j_per_mol = 6925.0
+s_j_per_mol_k = 206.534
+
+[[species]]
+id = "H2O(l)"
+name = "water, liquid"
+formula = "H2O"
+phase = "l"
+h_ref = -285830.0
+s_ref = 69.91
+cp_ref = 75.291
+source_s_ref = 69.95364324026224
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 41 (1-based csv.reader row), H2O, l; Wagman et al. 1982 + 1989 erratum ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "Exact 298.15 K Hf/S/Cp references preserved from data/thermo.toml; native profile values differ (see M12a-sources.md). source_s_ref is the native published Shomate polynomial evaluated at 298.15 K, not a new measurement; coefficients and published ranges are unchanged."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 500.0
+coefficients = [-203.606, 1523.29, -3196.413, 2474.455, 3.855326, -256.5478, -488.7163, -285.8304]
+
+[[species]]
+id = "C(graphite)"
+name = "carbon, graphite reference state"
+formula = "C"
+phase = "s"
+h_ref = 0.0
+s_ref = 5.74
+cp_ref = 8.517
+source_s_ref = 5.74
+source = "https://janaf.nist.gov/tables/C-002.html ; JANAF 298.15 K row"
+notes = "Only published JANAF rows copied; H-H298 converted from kJ/mol to J/mol. Linear table interpolation is a numerical approximation; no invented Shomate coefficients. JANAF C-002 carbon reference function used as graphite, subset 298.15–3000 K; no extrapolation beyond retained points."
+
+[[species.table]]
+temperature_k = 298.15
+cp_j_per_mol_k = 8.517
+h_increment_j_per_mol = 0.0
+s_j_per_mol_k = 5.74
+
+[[species.table]]
+temperature_k = 300.0
+cp_j_per_mol_k = 8.581
+h_increment_j_per_mol = 16.0
+s_j_per_mol_k = 5.793
+
+[[species.table]]
+temperature_k = 350.0
+cp_j_per_mol_k = 10.241
+h_increment_j_per_mol = 487.0
+s_j_per_mol_k = 7.242
+
+[[species.table]]
+temperature_k = 400.0
+cp_j_per_mol_k = 11.817
+h_increment_j_per_mol = 1039.0
+s_j_per_mol_k = 8.713
+
+[[species.table]]
+temperature_k = 450.0
+cp_j_per_mol_k = 13.289
+h_increment_j_per_mol = 1667.0
+s_j_per_mol_k = 10.191
+
+[[species.table]]
+temperature_k = 500.0
+cp_j_per_mol_k = 14.623
+h_increment_j_per_mol = 2365.0
+s_j_per_mol_k = 11.662
+
+[[species.table]]
+temperature_k = 600.0
+cp_j_per_mol_k = 16.844
+h_increment_j_per_mol = 3943.0
+s_j_per_mol_k = 14.533
+
+[[species.table]]
+temperature_k = 700.0
+cp_j_per_mol_k = 18.537
+h_increment_j_per_mol = 5716.0
+s_j_per_mol_k = 17.263
+
+[[species.table]]
+temperature_k = 800.0
+cp_j_per_mol_k = 19.827
+h_increment_j_per_mol = 7637.0
+s_j_per_mol_k = 19.826
+
+[[species.table]]
+temperature_k = 900.0
+cp_j_per_mol_k = 20.824
+h_increment_j_per_mol = 9672.0
+s_j_per_mol_k = 22.221
+
+[[species.table]]
+temperature_k = 1000.0
+cp_j_per_mol_k = 21.61
+h_increment_j_per_mol = 11795.0
+s_j_per_mol_k = 24.457
+
+[[species.table]]
+temperature_k = 1100.0
+cp_j_per_mol_k = 22.244
+h_increment_j_per_mol = 13989.0
+s_j_per_mol_k = 26.548
+
+[[species.table]]
+temperature_k = 1200.0
+cp_j_per_mol_k = 22.766
+h_increment_j_per_mol = 16239.999999999998
+s_j_per_mol_k = 28.506
+
+[[species.table]]
+temperature_k = 1300.0
+cp_j_per_mol_k = 23.204
+h_increment_j_per_mol = 18539.0
+s_j_per_mol_k = 30.346
+
+[[species.table]]
+temperature_k = 1400.0
+cp_j_per_mol_k = 23.578
+h_increment_j_per_mol = 20879.0
+s_j_per_mol_k = 32.08
+
+[[species.table]]
+temperature_k = 1500.0
+cp_j_per_mol_k = 23.904
+h_increment_j_per_mol = 23253.0
+s_j_per_mol_k = 33.718
+
+[[species.table]]
+temperature_k = 1600.0
+cp_j_per_mol_k = 24.191
+h_increment_j_per_mol = 25658.0
+s_j_per_mol_k = 35.27
+
+[[species.table]]
+temperature_k = 1700.0
+cp_j_per_mol_k = 24.448
+h_increment_j_per_mol = 28090.0
+s_j_per_mol_k = 36.744
+
+[[species.table]]
+temperature_k = 1800.0
+cp_j_per_mol_k = 24.681
+h_increment_j_per_mol = 30547.0
+s_j_per_mol_k = 38.149
+
+[[species.table]]
+temperature_k = 1900.0
+cp_j_per_mol_k = 24.895
+h_increment_j_per_mol = 33026.0
+s_j_per_mol_k = 39.489
+
+[[species.table]]
+temperature_k = 2000.0
+cp_j_per_mol_k = 25.094
+h_increment_j_per_mol = 35525.0
+s_j_per_mol_k = 40.771
+
+[[species.table]]
+temperature_k = 2100.0
+cp_j_per_mol_k = 25.278
+h_increment_j_per_mol = 38044.0
+s_j_per_mol_k = 42.0
+
+[[species.table]]
+temperature_k = 2200.0
+cp_j_per_mol_k = 25.453
+h_increment_j_per_mol = 40581.0
+s_j_per_mol_k = 43.18
+
+[[species.table]]
+temperature_k = 2300.0
+cp_j_per_mol_k = 25.618
+h_increment_j_per_mol = 43134.0
+s_j_per_mol_k = 44.315
+
+[[species.table]]
+temperature_k = 2400.0
+cp_j_per_mol_k = 25.775
+h_increment_j_per_mol = 45704.0
+s_j_per_mol_k = 45.408
+
+[[species.table]]
+temperature_k = 2500.0
+cp_j_per_mol_k = 25.926
+h_increment_j_per_mol = 48289.0
+s_j_per_mol_k = 46.464
+
+[[species.table]]
+temperature_k = 2600.0
+cp_j_per_mol_k = 26.071
+h_increment_j_per_mol = 50889.0
+s_j_per_mol_k = 47.483
+
+[[species.table]]
+temperature_k = 2700.0
+cp_j_per_mol_k = 26.212
+h_increment_j_per_mol = 53503.0
+s_j_per_mol_k = 48.47
+
+[[species.table]]
+temperature_k = 2800.0
+cp_j_per_mol_k = 26.348
+h_increment_j_per_mol = 56131.0
+s_j_per_mol_k = 49.426
+
+[[species.table]]
+temperature_k = 2900.0
+cp_j_per_mol_k = 26.481
+h_increment_j_per_mol = 58773.0
+s_j_per_mol_k = 50.353
+
+[[species.table]]
+temperature_k = 3000.0
+cp_j_per_mol_k = 26.611
+h_increment_j_per_mol = 61427.0
+s_j_per_mol_k = 51.253
+
+[[species]]
+id = "NaCl(s)"
+name = "sodium chloride"
+formula = "NaCl"
+phase = "s"
+h_ref = -411153.0
+s_ref = 72.13
+cp_ref = 50.5
+source_s_ref = 72.10929900343154
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 10820 (1-based csv.reader row), NaCl, cr; Wagman et al. 1982 + 1989 erratum ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7647145&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+notes = "Exact 298.15 K Hf/S/Cp references preserved from data/thermo.toml; native profile values differ (see M12a-sources.md). source_s_ref is the native published Shomate polynomial evaluated at 298.15 K, not a new measurement; coefficients and published ranges are unchanged."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 1073.0
+coefficients = [50.72389, 6.672267, -2.517167, 10.15934, -0.200675, -427.2115, 130.3973, -411.1203]
+
+[[species]]
+id = "HCl(aq)"
+name = "hydrogen chloride, aqueous analytical electrolyte reference"
+formula = "HCl"
+phase = "aq"
+h_ref = -167159.0
+s_ref = 56.5
+cp_ref = -136.4
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 195 (1-based csv.reader row), HCl, ai"
+notes = "NBS ai = aqueous electrolyte at infinite dilution, standard 1 bar, 298.15 K only. Analytical total-electrolyte reference representing the stoichiometric sum of ionic references; not an undissociated molecular equilibrium species or a finite-concentration acid/salt-solution model. No high-temperature profile; missing Cp stays omitted."
+
+[[species]]
+id = "CaCl2(aq)"
+name = "calcium chloride, aqueous analytical electrolyte reference"
+formula = "CaCl2"
+phase = "aq"
+h_ref = -877130.0
+s_ref = 59.8
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 9217 (1-based csv.reader row), CaCl2, ai"
+notes = "NBS ai = aqueous electrolyte at infinite dilution, standard 1 bar, 298.15 K only. Analytical total-electrolyte reference representing the stoichiometric sum of ionic references; not an undissociated molecular equilibrium species or a finite-concentration acid/salt-solution model. No high-temperature profile; missing Cp stays omitted."
+
+[[species]]
+id = "NH4Cl(aq)"
+name = "ammonium chloride, aqueous analytical electrolyte reference"
+formula = "NH4Cl"
+phase = "aq"
+h_ref = -299660.0
+s_ref = 169.9
+cp_ref = -56.5
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 1040 (1-based csv.reader row), NH4Cl, ai"
+notes = "NBS ai = aqueous electrolyte at infinite dilution, standard 1 bar, 298.15 K only. Analytical total-electrolyte reference representing the stoichiometric sum of ionic references; not an undissociated molecular equilibrium species or a finite-concentration acid/salt-solution model. No high-temperature profile; missing Cp stays omitted."
+
+[[species]]
+id = "H2SO4(aq)"
+name = "sulfuric acid, aqueous analytical electrolyte reference"
+formula = "H2SO4"
+phase = "aq"
+h_ref = -909270.0
+s_ref = 20.1
+cp_ref = -293.0
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 621 (1-based csv.reader row), H2SO4, ai"
+notes = "NBS ai = aqueous electrolyte at infinite dilution, standard 1 bar, 298.15 K only. Analytical total-electrolyte reference representing the stoichiometric sum of ionic references; not an undissociated molecular equilibrium species or a finite-concentration acid/salt-solution model. No high-temperature profile; missing Cp stays omitted."

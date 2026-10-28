@@ -1,0 +1,47 @@
+//! Integer, display-independent regional state. See `docs/world/M10.md` for
+//! fictional geology, model limits, units, conservation boundaries and APIs.
+#![forbid(unsafe_code)]
+
+mod generation;
+mod knowledge;
+mod material;
+mod model;
+mod simulation;
+
+pub use generation::GenerationConfig;
+pub use knowledge::*;
+pub use material::*;
+pub use model::*;
+pub use simulation::*;
+
+use thiserror::Error;
+
+#[derive(Debug, Error, Clone, PartialEq, Eq)]
+pub enum WorldError {
+    #[error("invalid world data: {0}")]
+    Invalid(String),
+    #[error("unknown world object: {0}")]
+    Missing(&'static str),
+    #[error("insufficient resource")]
+    Insufficient,
+    #[error("integer quantity overflow")]
+    Overflow,
+    #[error("unsupported save version")]
+    SaveVersion,
+}
+
+pub(crate) fn require(condition: bool, message: &str) -> Result<(), WorldError> {
+    if condition {
+        Ok(())
+    } else {
+        Err(WorldError::Invalid(message.into()))
+    }
+}
+
+pub(crate) fn add(a: u64, b: u64) -> Result<u64, WorldError> {
+    a.checked_add(b).ok_or(WorldError::Overflow)
+}
+
+pub(crate) fn narrow(value: u128) -> Result<u64, WorldError> {
+    u64::try_from(value).map_err(|_| WorldError::Overflow)
+}

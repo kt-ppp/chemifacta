@@ -1,0 +1,207 @@
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::{WorldError, add, narrow, require};
+
+macro_rules! unit {
+    ($name:ident, $doc:literal) => {
+        #[doc = $doc]
+        #[derive(
+            Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize,
+        )]
+        pub struct $name(pub u64);
+    };
+}
+unit!(
+    Grams,
+    "Integer mass in grams; convert to core SI kg at an adapter boundary."
+);
+unit!(
+    WaterLiters,
+    "Solvent-water equivalent litres (1 litre = 1000 g in this approximate hydrology model), not total brine volume."
+);
+unit!(DepositId, "Stable deposit identifier within a region.");
+unit!(LakeId, "Stable lake identifier within a region.");
+unit!(SiteId, "Stable site identifier within a region.");
+unit!(
+    SurveyId,
+    "Unique survey/analysis record identifier within player knowledge."
+);
+
+/// Neutral formula-unit mass bookkeeping, not aqueous speciation or a reaction
+/// model. Coal is represented by fixed carbon + explicit gangue, not pure coal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Substance {
+    NaCl,
+    MgCl2,
+    CaCl2,
+    Na2SO4,
+    CaCO3,
+    SiO2,
+    C,
+    S,
+}
+
+impl Substance {
+    pub fn formula(self) -> &'static str {
+        match self {
+            Self::NaCl => "NaCl",
+            Self::MgCl2 => "MgCl2",
+            Self::CaCl2 => "CaCl2",
+            Self::Na2SO4 => "Na2SO4",
+            Self::CaCO3 => "CaCO3",
+            Self::SiO2 => "SiO2",
+            Self::C => "C",
+            Self::S => "S",
+        }
+    }
+    pub(crate) fn is_salt(self) -> bool {
+        matches!(self, Self::NaCl | Self::MgCl2 | Self::CaCl2 | Self::Na2SO4)
+    }
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MassInventory(BTreeMap<Substance, Grams>);
+
+impl MassInventory {
+    pub fn new(entries: impl IntoIterator<Item = (Substance, Grams)>) -> Result<Self, WorldError> {
+        let mut result = Self::default();
+        for (substance, amount) in entries {
+            result.credit_one(substance, amount)?;
+        }
+        result.total()?;
+        Ok(result)
+    }
+    pub fn components(&self) -> &BTreeMap<Substance, Grams> {
+        &self.0
+    }
+    pub fn amount(&self, substance: Substance) -> Grams {
+        self.0.get(&substance).copied().unwrap_or_default()
+    }
+    pub fn total(&self) -> Result<Grams, WorldError> {
+        self.0
+            .values()
+            .try_fold(Grams(0), |n, m| Ok(Grams(add(n.0, m.0)?)))
+    }
+    pub fn fraction_ppm(&self, substance: Substance) -> Result<u32, WorldError> {
+        let total = self.total()?.0;
+        if total == 0 {
+            return Ok(0);
+        }
+        Ok((u128::from(self.amount(substance).0) * 1_000_000 / u128::from(total)) as u32)
+    }
+    pub(crate) fn credit_one(
+        &mut self,
+        substance: Substance,
+        amount: Grams,
+    ) -> Result<(), WorldError> {
+        if amount.0 != 0 {
+            self.0
+                .insert(substance, Grams(add(self.amount(substance).0, amount.0)?));
+        }
+        Ok(())
+    }
+    pub(crate) fn credit(&mut self, other: &Self) -> Result<(), WorldError> {
+        let mut result = self.clone();
+        for (&substance, &mass) in &other.0 {
+            result.credit_one(substance, mass)?;
+        }
+        result.total()?;
+        *self = result;
+        Ok(())
+    }
+    /// Proportional withdrawal with deterministic remainder distribution in
+    /// enum order. Every gram is owned by exactly one resulting inventory.
+    pub(crate) fn withdraw(&mut self, amount: Grams) -> Result<Self, WorldError> {
+        let total = self.total()?.0;
+        if amount.0 > total {
+            return Err(WorldError::Insufficient);
+        }
+        if amount.0 == 0 {
+            return Ok(Self::default());
+        }
+        let mut taken = Self::default();
+        for (&substance, &mass) in &self.0 {
+            let share = narrow(u128::from(mass.0) * u128::from(amount.0) / u128::from(total))?;
+            taken.credit_one(substance, Grams(share))?;
+        }
+        let mut remainder = amount.0 - taken.total()?.0;
+        for (&substance, &mass) in &self.0 {
+            if remainder != 0 && taken.amount(substance).0 < mass.0 {
+                taken.credit_one(substance, Grams(1))?;
+                remainder -= 1;
+            }
+        }
+        require(remainder == 0, "mass apportionment")?;
+        for (&substance, &mass) in &taken.0 {
+            let left = self.amount(substance).0 - mass.0;
+            self.0.insert(substance, Grams(left));
+        }
+        self.0.retain(|_, value| value.0 != 0);
+        Ok(taken)
+    }
+    pub(crate) fn validate(&self) -> Result<(), WorldError> {
+        require(self.0.values().all(|m| m.0 != 0), "zero inventory entry")?;
+        self.total()?;
+        Ok(())
+    }
+}
+
+/// Nonvolatile salt stock includes dry salts when solvent evaporates. This
+/// does not claim all stock is dissolved; M10 has no solubility calculation.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WaterParcel {
+    pub water: WaterLiters,
+    pub salts: MassInventory,
+}
+
+impl WaterParcel {
+    pub fn total_mass(&self) -> Result<Grams, WorldError> {
+        Ok(Grams(narrow(
+            u128::from(self.water.0) * 1000 + u128::from(self.salts.total()?.0),
+        )?))
+    }
+    pub(crate) fn validate(&self) -> Result<(), WorldError> {
+        self.salts.validate()?;
+        require(
+            self.salts.components().keys().all(|s| s.is_salt()),
+            "non-salt water component",
+        )?;
+        self.total_mass()?;
+        Ok(())
+    }
+    pub(crate) fn credit(&mut self, other: &Self) -> Result<(), WorldError> {
+        let water = WaterLiters(add(self.water.0, other.water.0)?);
+        let mut salts = self.salts.clone();
+        salts.credit(&other.salts)?;
+        let result = Self { water, salts };
+        result.validate()?;
+        *self = result;
+        Ok(())
+    }
+    pub(crate) fn withdraw(&mut self, amount: WaterLiters) -> Result<Self, WorldError> {
+        if amount.0 > self.water.0 {
+            return Err(WorldError::Insufficient);
+        }
+        if amount.0 == 0 {
+            return Ok(Self::default());
+        }
+        let mut salts = MassInventory::default();
+        for (&s, &mass) in self.salts.components() {
+            let share =
+                narrow(u128::from(mass.0) * u128::from(amount.0) / u128::from(self.water.0))?;
+            salts.credit_one(s, Grams(share))?;
+        }
+        for (&s, &mass) in salts.components() {
+            let left = self.salts.amount(s).0 - mass.0;
+            self.salts.0.insert(s, Grams(left));
+        }
+        self.salts.0.retain(|_, value| value.0 != 0);
+        self.water.0 -= amount.0;
+        Ok(Self {
+            water: amount,
+            salts,
+        })
+    }
+}
