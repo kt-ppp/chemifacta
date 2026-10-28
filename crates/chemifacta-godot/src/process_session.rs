@@ -19,7 +19,43 @@ use serde_json::{Value, json};
 
 const MAX_JSON_BYTES: usize = 1024 * 1024;
 const INTERNAL: &str = "__m9:";
-type SolveWorker = JoinHandle<Result<Value, String>>;
+/// A worker must finish before its owning session (and this cdylib) goes away.
+/// Dropping a bare JoinHandle detaches it, allowing code to execute after the
+/// GDExtension library has been unloaded even though it uses no Godot objects.
+struct SolveWorker {
+    handle: Option<JoinHandle<Result<Value, String>>>,
+}
+
+impl SolveWorker {
+    fn new(handle: JoinHandle<Result<Value, String>>) -> Self {
+        Self {
+            handle: Some(handle),
+        }
+    }
+
+    fn is_finished(&self) -> bool {
+        self.handle.as_ref().is_none_or(JoinHandle::is_finished)
+    }
+
+    fn join(mut self) -> Result<Value, String> {
+        self.handle
+            .take()
+            .ok_or("工程計算ハンドルがありません。")?
+            .join()
+            .map_err(|_| "工程計算スレッドが異常終了しました。結果は破棄されました。".to_string())?
+    }
+}
+
+impl Drop for SolveWorker {
+    fn drop(&mut self) {
+        if let Some(handle) = self.handle.take() {
+            // Called by ProcessSession's field Drop, including engine shutdown.
+            // The worker owns only Rust data and never waits for the main
+            // thread. Discard both results and panics; never unwind into Godot.
+            let _ = handle.join();
+        }
+    }
+}
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -190,6 +226,7 @@ fn spawn_solve(layout: String, conditions: String) -> Result<SolveWorker, String
             let model = ProcessModel::builtin().map_err(|e| e.to_string())?;
             solve_json(&model, &layout, &conditions)
         })
+        .map(SolveWorker::new)
         .map_err(|e| format!("工程計算スレッドを開始できません: {e}"))
 }
 
@@ -199,10 +236,7 @@ fn poll_worker(worker: &mut Option<SolveWorker>) -> Result<Option<Value>, String
         return Ok(None);
     }
     let handle = worker.take().ok_or("工程計算ハンドルがありません。")?;
-    handle
-        .join()
-        .map_err(|_| "工程計算スレッドが異常終了しました。結果は破棄されました。".to_string())?
-        .map(Some)
+    handle.join().map(Some)
 }
 
 impl ProcessSession {
@@ -947,7 +981,9 @@ mod tests {
     #[test]
     fn asynchronous_pending_completion_and_panic_are_recovered_without_godot() {
         let (send, receive) = std::sync::mpsc::channel();
-        let mut worker = Some(std::thread::spawn(move || receive.recv().unwrap()));
+        let mut worker = Some(SolveWorker::new(std::thread::spawn(move || {
+            receive.recv().unwrap()
+        })));
         assert_eq!(poll_worker(&mut worker).unwrap(), None);
         send.send(Ok(json!({"ok": true, "marker": "owned Rust result"})))
             .unwrap();
@@ -957,9 +993,54 @@ mod tests {
         );
         assert!(worker.is_none());
         assert!(poll_worker(&mut worker).is_err());
-        worker = Some(std::thread::spawn(|| panic!("simulated worker panic")));
+        worker = Some(SolveWorker::new(std::thread::spawn(|| {
+            panic!("simulated worker panic")
+        })));
         assert!(finish_worker(&mut worker).unwrap_err().contains("異常終了"));
         assert!(worker.is_none());
+    }
+
+    #[test]
+    fn dropping_worker_waits_for_completion_and_discards_unpublished_results() {
+        let (release, wait_for_release) = std::sync::mpsc::channel();
+        let (completed, completion) = std::sync::mpsc::channel();
+        let worker = SolveWorker::new(std::thread::spawn(move || {
+            wait_for_release.recv().unwrap();
+            completed.send(()).unwrap();
+            Ok(json!({"ok": true, "unpublished": true}))
+        }));
+        let (dropping, drop_started) = std::sync::mpsc::channel();
+        let (dropped, drop_finished) = std::sync::mpsc::channel();
+        let owner = std::thread::spawn(move || {
+            dropping.send(()).unwrap();
+            drop(worker);
+            // A detached worker can still be blocked at this point. Joining
+            // guarantees its final message was sent before Drop returned.
+            completion.try_recv().unwrap();
+            dropped.send(()).unwrap();
+        });
+        drop_started.recv().unwrap();
+        let before_release = drop_finished.recv_timeout(std::time::Duration::from_millis(50));
+        release.send(()).unwrap();
+        owner.join().unwrap();
+        assert_eq!(
+            before_release,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+        );
+        drop_finished.recv().unwrap();
+    }
+
+    #[test]
+    fn dropping_finished_or_panicked_worker_does_not_unwind() {
+        for handle in [
+            std::thread::spawn(|| Ok(json!({"ok": true}))),
+            std::thread::spawn(|| panic!("unpublished worker panic during shutdown")),
+        ] {
+            while !handle.is_finished() {
+                std::thread::yield_now();
+            }
+            drop(SolveWorker::new(handle));
+        }
     }
 
     #[test]

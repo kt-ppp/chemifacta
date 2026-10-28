@@ -34,5 +34,11 @@ run_checked "$log_dir/process.log" env XDG_DATA_HOME="$log_dir/data" "$godot_bin
 grep -Fq 'M9 PROCESS PASS' "$log_dir/process.log"
 run_checked "$log_dir/process-view.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/process_view_test.gd
 grep -Fq 'M9 VIEW PASS' "$log_dir/process-view.log"
+# Verify process exit as well as the marker: the old detached worker could
+# segfault after printing PASS while the GDExtension library was unloading.
+for shutdown_case in ref-release runner-close node-free scene-switch app-quit; do
+  run_checked "$log_dir/process-shutdown-$shutdown_case.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/process_shutdown_test.gd -- "--case=$shutdown_case"
+  grep -Fq "M9.1 SHUTDOWN PASS $shutdown_case " "$log_dir/process-shutdown-$shutdown_case.log"
+done
 run_checked "$log_dir/region.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/region_test.gd
 grep -Fq 'M10G PASS' "$log_dir/region.log"

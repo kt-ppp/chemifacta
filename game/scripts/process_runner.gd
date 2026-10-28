@@ -27,7 +27,7 @@ func finish() -> Dictionary:
 	return response
 
 func close() -> void:
-	# The Rust worker contains only owned strings/models. Releasing the session
-	# discards its future output without calling the scene tree from a worker.
+	# Releasing the last session reference joins the owned Rust worker before
+	# the extension can unload. Its unpublished output is discarded in Drop.
 	active = false
 	session = null
