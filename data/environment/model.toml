@@ -1,0 +1,12 @@
+# Game simplifications, NOT measured local meteorology / calibrated deposition.
+wind_x_m_s = 2.0
+wind_z_m_s = 0.0
+minimum_distance_m = 50.0
+maximum_distance_m = 50000.0
+sigma_y_intercept_m = 25.0
+sigma_y_slope = 0.10
+sigma_z_intercept_m = 15.0
+sigma_z_slope = 0.06
+hcl_dry_removal_s = 0.00002
+so2_dry_removal_s = 0.000005
+wet_removal_per_mm_day_s = 0.00001

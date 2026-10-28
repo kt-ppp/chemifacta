@@ -39,6 +39,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "chemifacta-environment"
+version = "0.1.0"
+dependencies = [
+ "chemifacta-core",
+ "chemifacta-process",
+ "chemifacta-world",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "toml",
+]
+
+[[package]]
 name = "chemifacta-godot"
 version = "0.1.0"
 dependencies = [

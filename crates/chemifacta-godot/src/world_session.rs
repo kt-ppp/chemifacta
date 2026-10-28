@@ -733,6 +733,18 @@ fn no_region() -> String {
 }
 
 impl WorldSession {
+    pub(crate) fn sandbox_market_population(&self) -> Result<u64, String> {
+        self.state
+            .as_ref()
+            .ok_or_else(no_region)?
+            .region
+            .truth()
+            .cities()
+            .first()
+            .map(|city| city.population)
+            .ok_or_else(no_region)
+    }
+
     /// A transport state built from this region's actual map. No duplicate world
     /// generation or camera-dependent route is used by the sandbox economy.
     pub(crate) fn sandbox_logistics(

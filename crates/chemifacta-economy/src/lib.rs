@@ -5,6 +5,9 @@
 
 mod config;
 pub use config::*;
+mod market;
+use market::MarketState;
+pub use market::{MarketSettings, MarketView, ProductDemand};
 
 use chemifacta_challenge::{ChallengeSession, InspectionReport, InspectionValue};
 use chemifacta_lab::{ChemicalAmount, Vessel, VesselSpec};
@@ -168,6 +171,7 @@ pub struct MarketQuote {
     pub purity: InspectionValue,
     pub quality_coefficient: f64,
     pub base_price_per_kg: f64,
+    pub demand_price_coefficient: f64,
     pub amount: u64,
     pub transport_days: u64,
 }
@@ -231,8 +235,7 @@ impl Order {
     }
 }
 
-/// Seed and day checkpoint only. No additional request text or balance is
-/// invented in S1/S2; a future generator may consume this saved seed.
+/// Seed and day checkpoint for deterministic demand-driven requests.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct OrderGenerator {
@@ -259,11 +262,16 @@ struct State {
     orders: Vec<Order>,
     generator: OrderGenerator,
     pending_sales: Vec<PendingSale>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    market: Option<MarketState>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Command {
+    MarketPopulation {
+        population: u64,
+    },
     Accept {
         id: String,
     },
@@ -319,6 +327,7 @@ impl<'de> Deserialize<'de> for Economy {
 }
 
 enum ResultData {
+    Updated,
     Order(OrderView),
     Submission(OrderSubmissionReport),
     Day(DayReport),
@@ -366,6 +375,7 @@ impl Economy {
                 last_processed_day: 1,
             },
             pending_sales: vec![],
+            market: config.market.as_ref().map(MarketState::new),
         };
         Ok(Self {
             data: SaveData {
@@ -392,6 +402,16 @@ impl Economy {
             orders: s.orders.iter().map(|order| order.view(s.day)).collect(),
             provisional_note: self.data.config.provisional_note.clone(),
         }
+    }
+
+    /// Bind the trading city's actual population; persisted as a replay input.
+    pub fn set_market_population(&mut self, population: u64) -> Result<(), EconomyError> {
+        self.commit(Command::MarketPopulation { population })?;
+        Ok(())
+    }
+
+    pub fn market_view(&self) -> Vec<MarketView> {
+        market::views(&self.data)
     }
 
     pub fn accept_order(&mut self, id: &str) -> Result<OrderView, EconomyError> {
@@ -613,6 +633,17 @@ fn order_index(data: &SaveData, id: &str, required: OrderState) -> Result<usize,
 
 fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyError> {
     match command {
+        Command::MarketPopulation { population } => {
+            require(
+                *population > 0 && *population <= 1_000_000_000,
+                "invalid city population",
+            )?;
+            let market = data.state.market.as_mut().ok_or_else(|| {
+                EconomyError::Invalid("legacy market has no population model".into())
+            })?;
+            market.population = *population;
+            Ok(ResultData::Updated)
+        }
         Command::Accept { id } => {
             let index = order_index(data, id, OrderState::Offered)?;
             let order = &mut data.state.orders[index];
@@ -649,6 +680,13 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
                     true,
                 )?;
                 data.state.orders[index].state = OrderState::Delivered;
+                let component = data.state.orders[index].definition.component.clone();
+                market::record_supply(
+                    data,
+                    &component,
+                    inspection.mass_kg.value.max(0.0)
+                        * inspection.nacl_mass_fraction.value.clamp(0.0, 1.0),
+                )?;
             }
             Ok(ResultData::Submission(OrderSubmissionReport {
                 order_id: id.clone(),
@@ -715,6 +753,7 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
                     expired_orders.push(order.definition.id.clone());
                 }
             }
+            market::advance(data)?;
             data.state.generator.last_processed_day = day;
             Ok(ResultData::Day(DayReport {
                 day,
@@ -777,6 +816,11 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
                 });
                 0
             };
+            market::record_supply(
+                data,
+                component,
+                quote.mass_kg.value.max(0.0) * quote.quality_coefficient,
+            )?;
             Ok(ResultData::Sale(MarketSaleReport {
                 quote,
                 consume_submission: true,
@@ -899,7 +943,13 @@ fn quote(
     )?;
     let report = client.submit(&vessel(inventory))?;
     let quality_coefficient = report.nacl_mass_fraction.value.clamp(0.0, 1.0);
-    let value = base_price_per_kg * report.mass_kg.value.max(0.0) * quality_coefficient;
+    let quantity = report.mass_kg.value.max(0.0) * quality_coefficient;
+    let demand_price_coefficient = market::price_coefficient(data, component, quantity)?;
+    // Keep the original multiplication order for bit-exact legacy replay.
+    let value = base_price_per_kg
+        * report.mass_kg.value.max(0.0)
+        * quality_coefficient
+        * demand_price_coefficient;
     require(
         value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,
         "invalid market valuation",
@@ -910,6 +960,7 @@ fn quote(
         purity: report.nacl_mass_fraction,
         quality_coefficient,
         base_price_per_kg,
+        demand_price_coefficient,
         amount: value.floor() as u64,
         transport_days: data.config.market_transport_days,
     })

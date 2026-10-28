@@ -21,6 +21,9 @@ pub struct EconomyConfig {
     pub survey_fee: u64,
     pub days_per_month: u64,
     pub market_transport_days: u64,
+    /// Absent in S1/S2 archives: replay those archives with their original rules.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub market: Option<crate::MarketSettings>,
     pub market_prices: Vec<MarketPrice>,
     pub operating_prices: Vec<OperatingPrice>,
     pub reagent_prices: Vec<ReagentPrice>,
@@ -112,6 +115,9 @@ impl EconomyConfig {
             components.len() == 2,
             "both initial market products require prices",
         )?;
+        if let Some(market) = &self.market {
+            market.validate()?;
+        }
         let mut items = BTreeSet::new();
         for price in &self.operating_prices {
             require(

@@ -48,6 +48,7 @@ impl State {
     }
     fn view(&self) -> Result<Value, String> {
         let mut view = serde_json::to_value(self.economy.player_view()).map_err(err)?;
+        view["market"] = serde_json::to_value(self.economy.market_view()).map_err(err)?;
         view["ok"] = json!(true);
         view["today_balance"] = view["today_net"].clone();
         view["month_income"] = view["month"]["income"].clone();
@@ -128,13 +129,24 @@ impl EconomySession {
     fn configure_transport(&mut self, world: Gd<WorldSession>) -> VarDictionary {
         response((|| {
             let (transport, from, to) = world.bind().sandbox_logistics()?;
-            let s = self.live_mut()?;
+            let population = world.bind().sandbox_market_population()?;
+            let mut next = self.live()?.clone();
+            let s = &mut next;
+            // S1/S2 archives retain their original rules; new sessions bind the
+            // market to this same trading city rather than a second world.
+            if !s.economy.market_view().is_empty() {
+                s.economy
+                    .set_market_population(population)
+                    .map_err(econ_error)?;
+            }
             s.logistics_json =
                 Some(String::from_utf8(transport.save_json().map_err(err)?).map_err(err)?);
             s.from = Some(from);
             s.to = Some(to);
             s.validate()?;
-            s.view()
+            let view = s.view()?;
+            self.state = Some(next);
+            Ok(view)
         })())
     }
     #[func]

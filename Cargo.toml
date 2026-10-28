@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/chemifacta-core", "crates/chemifacta-godot", "crates/chemifacta-lab", "crates/chemifacta-research", "crates/chemifacta-challenge", "crates/chemifacta-process", "crates/chemifacta-world", "crates/chemifacta-logistics", "crates/chemifacta-industry", "crates/chemifacta-economy"]
+members = ["crates/chemifacta-core", "crates/chemifacta-godot", "crates/chemifacta-lab", "crates/chemifacta-research", "crates/chemifacta-challenge", "crates/chemifacta-process", "crates/chemifacta-world", "crates/chemifacta-logistics", "crates/chemifacta-industry", "crates/chemifacta-economy", "crates/chemifacta-environment"]
 resolver = "2"
 
 [workspace.package]

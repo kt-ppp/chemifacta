@@ -103,23 +103,23 @@ fn every_receipt_and_payment_has_category_date_balance_and_correct_totals() {
         view.month,
         LedgerTotals {
             income: 350,
-            expenses: 222,
-            net: 128
+            expenses: 203,
+            net: 147
         }
     );
-    assert_eq!(view.today_net, 128);
-    assert_eq!(view.funds, 8128);
+    assert_eq!(view.today_net, 147);
+    assert_eq!(view.funds, 8147);
     assert_eq!(
         view.ledger.iter().map(|e| e.amount).collect::<Vec<_>>(),
-        vec![350, -100, -20, -2, -100]
+        vec![350, -100, -1, -2, -100]
     );
     assert_eq!(view.ledger.last().unwrap().balance, view.funds);
     assert!(view.ledger.iter().all(|e| e.day == 1));
     let day = e.advance_day(2).unwrap();
     assert!(day.labor_paid);
-    assert_eq!((day.day, day.labor_cost, day.total_funds), (2, 10, 8118));
-    assert_eq!(e.player_view().today_net, -10);
-    assert_eq!(e.player_view().month.net, 118);
+    assert_eq!((day.day, day.labor_cost, day.total_funds), (2, 6, 8141));
+    assert_eq!(e.player_view().today_net, -6);
+    assert_eq!(e.player_view().month.net, 141);
     e.validate().unwrap();
 }
 
@@ -172,14 +172,14 @@ fn unpaid_labor_does_not_create_debt_or_freeze_dates_and_expiration() {
     for _ in 0..61 {
         let day = e.advance_day(1).unwrap();
         assert!(!day.labor_paid);
-        assert_eq!((day.labor_cost, day.total_funds), (5, 0));
+        assert_eq!((day.labor_cost, day.total_funds), (3, 0));
     }
     assert_eq!(e.player_view().day, 62);
     assert_eq!(order(&e, SALT_ORDER_ID).state, OrderState::Expired);
     assert_eq!(e.player_view().ledger.len(), 1);
     e.credit(LedgerCategory::Sale, 8, "販売").unwrap();
     assert!(e.advance_day(1).unwrap().labor_paid);
-    assert_eq!(e.player_view().funds, 3);
+    assert_eq!(e.player_view().funds, 5);
 }
 
 #[test]
@@ -405,14 +405,18 @@ fn market_quote_uses_measured_dry_mass_and_quality_and_is_read_only() {
     let material = sample(&[("NaCl", 10.0)]);
     let quote = e.market_quote("NaCl", &material).unwrap();
     assert_eq!(quote, e.market_quote("NaCl", &material).unwrap());
-    assert_eq!(quote.base_price_per_kg, 20.0);
+    assert_eq!(quote.base_price_per_kg, 2.0);
     assert_eq!(
         quote.quality_coefficient,
         quote.purity.value.clamp(0.0, 1.0)
     );
     assert_eq!(
         quote.amount,
-        (quote.mass_kg.value * quote.base_price_per_kg * quote.quality_coefficient).floor() as u64
+        (quote.mass_kg.value
+            * quote.base_price_per_kg
+            * quote.quality_coefficient
+            * quote.demand_price_coefficient)
+            .floor() as u64
     );
     let impure = e
         .market_quote("NaCl", &sample(&[("NaCl", 5.0), ("KCl", 5.0)]))
@@ -640,14 +644,275 @@ fn config_rejects_invalid_prices_formulas_duplicates_schemas_and_conditions() {
 }
 
 #[test]
-fn generator_seed_framework_does_not_invent_new_unapproved_requests() {
+fn generator_preserves_initial_requests_and_caps_the_board() {
     let mut e = economy();
     for _ in 0..200 {
         e.advance_day(0).unwrap();
     }
-    assert_eq!(e.player_view().orders.len(), 2);
+    assert_eq!(e.player_view().orders.len(), 6);
+    assert_eq!(e.player_view().orders[0].title, "苦みのない塩");
+    assert_eq!(e.player_view().orders[1].title, "ガラス用のソーダ灰");
     let state = snapshot(&e);
     assert_eq!(state["state"]["generator"]["seed"], 42);
     assert_eq!(state["state"]["generator"]["last_processed_day"], 201);
     e.validate().unwrap();
+}
+
+#[test]
+fn population_controls_each_daily_demand_and_invalid_changes_are_atomic() {
+    let mut e = economy();
+    let original = e.market_view();
+    assert_eq!(original[0].population, 25000);
+    assert!((original[0].demand_kg_per_day - 25000.0 * 5.0 / 365.0).abs() < 1e-12);
+    assert!((original[1].demand_kg_per_day - 25000.0 * 2.0 / 365.0).abs() < 1e-12);
+    e.set_market_population(50000).unwrap();
+    assert_eq!(
+        e.market_view()[0].demand_kg_per_day,
+        2.0 * original[0].demand_kg_per_day
+    );
+    let before = snapshot(&e);
+    for n in [0, u64::MAX] {
+        assert!(e.set_market_population(n).is_err());
+    }
+    assert_eq!(snapshot(&e), before);
+    e.validate().unwrap();
+}
+
+#[test]
+fn overselling_lowers_whole_lot_and_following_day_prices_then_recovers() {
+    let mut e = economy();
+    let lot = sample(&[("NaCl", 300.0)]);
+    let first = e.market_quote("NaCl", &lot).unwrap();
+    assert!(first.demand_price_coefficient < 0.85);
+    e.sell_to_market("NaCl", &lot).unwrap();
+    let second = e.market_quote("NaCl", &lot).unwrap();
+    assert!(second.amount < first.amount);
+    assert!(e.market_view()[0].supplied_today_kg > 299.0);
+    e.advance_day(0).unwrap();
+    assert_eq!(e.market_view()[0].supplied_today_kg, 0.0);
+    assert!(e.market_quote("NaCl", &lot).unwrap().amount < first.amount);
+    e.advance_day(0).unwrap();
+    assert!(
+        (e.market_quote("NaCl", &lot)
+            .unwrap()
+            .demand_price_coefficient
+            - first.demand_price_coefficient)
+            .abs()
+            < 0.001
+    );
+    assert!(
+        e.market_quote("NaCl", &sample(&[("NaCl", 1e6)]))
+            .unwrap()
+            .demand_price_coefficient
+            < 0.01
+    );
+    e.validate().unwrap();
+}
+
+#[test]
+fn filled_demand_suppresses_generation_without_forcing_an_order() {
+    let mut e = economy();
+    for _ in 1..14 {
+        e.advance_day(0).unwrap();
+    }
+    for v in e.market_view() {
+        e.sell_to_market(
+            &v.component,
+            &sample(&[(&v.component, 2.0 * v.demand_kg_per_day)]),
+        )
+        .unwrap();
+    }
+    e.advance_day(0).unwrap();
+    assert_eq!(e.player_view().orders.len(), 2);
+    assert!(
+        e.market_view()
+            .iter()
+            .all(|v| v.unmet_previous_day_kg == 0.0)
+    );
+    for _ in 0..14 {
+        e.advance_day(0).unwrap();
+    }
+    assert_eq!(e.player_view().orders.len(), 3);
+}
+
+#[test]
+fn generated_requests_use_authored_templates_and_scale_with_population() {
+    let mut small = economy();
+    let mut large = economy();
+    large.set_market_population(50000).unwrap();
+    for _ in 1..15 {
+        small.advance_day(0).unwrap();
+        large.advance_day(0).unwrap();
+    }
+    let a = &small.player_view().orders[2];
+    let b = &large.player_view().orders[2];
+    assert_eq!(a.component, b.component);
+    assert!(b.minimum_mass_kg > a.minimum_mass_kg);
+    assert!(b.reward > a.reward);
+    assert_eq!(a.deadline_days, b.deadline_days);
+    assert!(a.request.contains(&format!("{:.0} kg", a.minimum_mass_kg)));
+    assert!(a.request.contains(&format!("{}日以内", a.deadline_days)));
+    assert!(!a.request.contains('{'));
+    assert!(
+        a.title == format!("{}の塩", a.client) || a.title == format!("{}向けのソーダ灰", a.client)
+    );
+    assert_eq!(a.state, OrderState::Offered);
+    assert!(a.deadline_day.is_none());
+    small.accept_order(&a.id).unwrap();
+    assert_eq!(
+        order(&small, &a.id).deadline_day,
+        Some(15 + a.deadline_days)
+    );
+    let material = sample(&[(&a.component, a.minimum_mass_kg * 1.01)]);
+    let result = small.submit_order(&a.id, &material).unwrap();
+    assert!(result.inspection.passed);
+    assert_eq!(result.credited_funds, a.reward);
+    assert!(
+        small
+            .market_view()
+            .iter()
+            .find(|v| v.component == a.component)
+            .unwrap()
+            .supplied_today_kg
+            > 0.0
+    );
+    assert!(small.submit_order(&a.id, &material).is_err());
+    small.validate().unwrap();
+}
+
+#[test]
+fn smaller_shortage_reduces_quantity_quality_deadline_and_reward() {
+    let mut full = economy();
+    let mut partial = economy();
+    for _ in 1..14 {
+        full.advance_day(0).unwrap();
+        partial.advance_day(0).unwrap();
+    }
+    for v in partial.market_view() {
+        partial
+            .sell_to_market(
+                &v.component,
+                &sample(&[(&v.component, v.demand_kg_per_day * 0.5)]),
+            )
+            .unwrap();
+    }
+    full.advance_day(0).unwrap();
+    partial.advance_day(0).unwrap();
+    let a = &full.player_view().orders[2];
+    let b = &partial.player_view().orders[2];
+    assert_eq!(a.component, b.component);
+    assert!(a.minimum_mass_kg > b.minimum_mass_kg);
+    assert!(a.minimum_mass_fraction > b.minimum_mass_fraction);
+    assert!(a.deadline_days > b.deadline_days);
+    assert!(a.reward > b.reward);
+}
+
+#[test]
+fn malformed_demand_settings_are_rejected_before_starting() {
+    for index in 0..9 {
+        let mut config = EconomyConfig::bundled().unwrap();
+        let m = config.market.as_mut().unwrap();
+        match index {
+            0 => m.default_population = 0,
+            1 => m.days_per_year = 0,
+            2 => m.elasticity = f64::NAN,
+            3 => m.order_interval_days = 0,
+            4 => m.maximum_active_orders = 0,
+            5 => m.maximum_order_history = usize::MAX,
+            6 => m.products[0].kg_per_person_year = -1.0,
+            7 => m.products[1].component = "NaCl".into(),
+            _ => m.products[0].kg_per_person_year = f64::INFINITY,
+        }
+        assert!(Economy::with_config(42, config, OrderDefinition::bundled().unwrap()).is_err());
+    }
+}
+
+#[test]
+fn generation_is_seeded_reproducible_and_history_is_bounded() {
+    let mut a = economy();
+    let mut b = economy();
+    let mut other = Economy::new(43).unwrap();
+    for _ in 1..29 {
+        a.advance_day(0).unwrap();
+        b.advance_day(0).unwrap();
+        other.advance_day(0).unwrap();
+    }
+    assert_eq!(a, b);
+    assert_ne!(
+        snapshot(&a)["state"]["orders"],
+        snapshot(&other)["state"]["orders"]
+    );
+    for _ in 0..500 {
+        for o in a
+            .player_view()
+            .orders
+            .into_iter()
+            .skip(2)
+            .filter(|o| o.state == OrderState::Offered)
+        {
+            a.decline_order(&o.id).unwrap();
+        }
+        a.advance_day(0).unwrap();
+    }
+    assert!(a.player_view().orders.len() <= 2 + 24 + 6);
+    assert_eq!(a.player_view().orders[0].id, SALT_ORDER_ID);
+    a.validate().unwrap();
+}
+
+#[test]
+fn generated_orders_market_books_population_and_resume_are_replay_validated() {
+    let mut e = economy();
+    e.set_market_population(42000).unwrap();
+    for _ in 1..15 {
+        e.advance_day(0).unwrap();
+    }
+    e.sell_to_market("NaCl", &sample(&[("NaCl", 5.0)])).unwrap();
+    let saved = snapshot(&e);
+    let mut resumed: Economy = serde_json::from_slice(&serde_json::to_vec(&e).unwrap()).unwrap();
+    for _ in 0..20 {
+        assert_eq!(e.advance_day(0).unwrap(), resumed.advance_day(0).unwrap());
+    }
+    assert_eq!(e, resumed);
+    for pointer in [
+        "/state/market/population",
+        "/state/market/supply/NaCl/today_kg",
+        "/state/orders/2/definition/reward",
+    ] {
+        let mut corrupt = saved.clone();
+        *corrupt.pointer_mut(pointer).unwrap() = json!(123);
+        assert!(
+            serde_json::from_value::<Economy>(corrupt).is_err(),
+            "{pointer}"
+        );
+    }
+}
+
+#[test]
+fn legacy_saves_without_market_configuration_keep_original_rules() {
+    let mut config = EconomyConfig::bundled().unwrap();
+    config.market = None;
+    config.market_prices[0].silver_per_kg = 20.0;
+    config.market_prices[1].silver_per_kg = 50.0;
+    config.labor_per_equipment_day = 5;
+    let mut legacy = Economy::with_config(42, config, OrderDefinition::bundled().unwrap()).unwrap();
+    for _ in 0..40 {
+        legacy.advance_day(0).unwrap();
+    }
+    legacy
+        .sell_to_market("NaCl", &sample(&[("NaCl", 2.0)]))
+        .unwrap();
+    let saved = snapshot(&legacy);
+    assert!(saved["config"].get("market").is_none());
+    assert!(saved["state"].get("market").is_none());
+    let restored: Economy = serde_json::from_value(saved).unwrap();
+    assert_eq!(legacy, restored);
+    assert_eq!(restored.player_view().orders.len(), 2);
+    assert!(restored.market_view().is_empty());
+    assert_eq!(
+        restored
+            .market_quote("NaCl", &sample(&[("NaCl", 2.0)]))
+            .unwrap()
+            .demand_price_coefficient,
+        1.0
+    );
 }

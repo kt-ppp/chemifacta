@@ -3,33 +3,47 @@ schema_version = 1
 provisional_note = "価格・報酬・条件は暫定のゲーム設定です。"
 starting_funds = 8000
 lab_sample_count = 10
-labor_per_equipment_day = 5
+labor_per_equipment_day = 3
 survey_fee = 100
 days_per_month = 30
 market_transport_days = 1
 
 [[market_prices]]
 component = "NaCl"
-silver_per_kg = 20.0
+silver_per_kg = 2.0
 [[market_prices]]
 component = "Na2CO3"
-silver_per_kg = 50.0
+silver_per_kg = 8.0
 
 [[operating_prices]]
 item = "fuel"
-silver_per_kg = 2.0
+silver_per_kg = 0.06
 [[operating_prices]]
 item = "brine"
-silver_per_kg = 0.1
+silver_per_kg = 0.001
 [[operating_prices]]
 item = "water"
 silver_per_kg = 0.01
 [[operating_prices]]
 item = "limestone"
-silver_per_kg = 1.0
+silver_per_kg = 0.02
 [[operating_prices]]
 item = "ammonia"
-silver_per_kg = 5.0
+silver_per_kg = 0.5
+
+[market]
+default_population = 25000
+days_per_year = 365
+elasticity = 0.5
+order_interval_days = 14
+maximum_active_orders = 6
+maximum_order_history = 24
+[[market.products]]
+component = "NaCl"
+kg_per_person_year = 5.0
+[[market.products]]
+component = "Na2CO3"
+kg_per_person_year = 2.0
 
 [[reagent_prices]]
 formula = "NaCl"

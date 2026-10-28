@@ -38,6 +38,7 @@ func run() -> void:
 	check(sandbox.active and sandbox.state().funds == 8000 and sandbox.state().day == 1, "free start funds and first day")
 	check(root.get_node("FacilityWorkspace").data.layout.units.is_empty(), "free start owns an empty plot")
 	check(sandbox.state().orders.size() == 2 and sandbox.state().orders[0].state == "offered", "two optional offers")
+	check(sandbox.state().market[0].population == root.get_node("RegionWorkspace").dto.cities[0].population, "market demand uses the real trading city population")
 	await navigate("orders")
 	current_scene.select_order("salt")
 	check(current_scene.accept_selected().ok, "order 1 accepted through UI")
@@ -127,7 +128,7 @@ func run() -> void:
 		check(sandbox.state().shipments_in_transit == 0, "shipment arrives offscreen")
 	var idle: RefCounted = ClassDB.instantiate("EconomySession")
 	idle.start(123)
-	check(idle.advance_day(null, 2).ok and idle.get_state().funds == 7990, "installed idle equipment still incurs daily labor")
+	check(idle.advance_day(null, 2).ok and idle.get_state().funds == 7994, "installed idle equipment still incurs daily labor")
 	# Re-experiments use the same purchasing boundary as manual bench actions.
 	var template_lab: RefCounted = ClassDB.instantiate("LabSession")
 	template_lab.load_scenario("salt-lake-v1", 123)
@@ -140,6 +141,17 @@ func run() -> void:
 	check(sandbox.state().funds == balance_before - 1, "template replay pays reagent charge")
 	var unchanged: String = sandbox.session.export_json().json
 	check(not sandbox.session.run_template(template_note, 999, template_lab).ok and sandbox.session.export_json().json == unchanged, "invalid template preserves economy")
+	# The generated request uses the existing card/detail UI and survives replay.
+	check(sandbox.start_new().ok and sandbox.advance_days(14).ok, "daily clock generates a demand order")
+	await navigate("orders")
+	check(sandbox.state().orders.size() == 3, "one generated request after fourteen days")
+	var generated: Dictionary = sandbox.state().orders[2]
+	current_scene.select_order(generated.id)
+	check(current_scene.state.title == generated.title and generated.request.contains("日以内"), "generated request renders through existing details")
+	check(sandbox.session.accept_order(generated.id).ok, "generated request can be accepted")
+	var generated_saved: String = sandbox.session.export_json().json
+	var generated_restored: RefCounted = ClassDB.instantiate("EconomySession")
+	check(generated_restored.restore_json(generated_saved).ok and generated_restored.get_state().orders[2].state == "accepted", "generated request and demand survive save replay")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	if failures == 0: print("S SANDBOX PASS / %d checks" % checks)
 	quit(0 if failures == 0 else 1)
