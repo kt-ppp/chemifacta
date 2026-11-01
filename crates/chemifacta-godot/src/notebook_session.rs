@@ -142,6 +142,16 @@ pub(crate) struct NotebookSession {
     base: Base<RefCounted>,
 }
 
+impl NotebookSession {
+    pub(crate) fn recovery_notebook(&self) -> &Notebook {
+        &self.file.notebook
+    }
+
+    pub(crate) fn commit_recovery_notebook(&mut self, notebook: Notebook) {
+        self.file.notebook = notebook;
+    }
+}
+
 #[godot_api]
 impl IRefCounted for NotebookSession {
     fn init(base: Base<RefCounted>) -> Self {

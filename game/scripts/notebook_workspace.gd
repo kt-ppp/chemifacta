@@ -6,6 +6,7 @@ const MAX_BYTES := 128 * 1024 * 1024
 const Archive = preload("res://scripts/workspace_archive.gd")
 var lab: RefCounted
 var notebook: RefCounted
+var recovery: RefCounted
 var challenge: RefCounted
 var intro_page := 0
 var hints_closed := false
@@ -23,6 +24,13 @@ func ensure_sessions() -> void:
 		lab.load_scenario("free-bench-v1", 12345)
 
 
+func ensure_recovery() -> RefCounted:
+	ensure_sessions()
+	if recovery == null:
+		recovery = ClassDB.instantiate("RecoverySession")
+	return recovery
+
+
 func start_challenge(seed: int = 12345) -> Dictionary:
 	var candidate_lab: RefCounted = ClassDB.instantiate("LabSession")
 	var candidate_challenge: RefCounted = ClassDB.instantiate("ChallengeSession")
@@ -35,6 +43,7 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 	lab = candidate_lab
 	challenge = candidate_challenge
 	notebook = ClassDB.instantiate("NotebookSession")
+	recovery = null
 	record_links = {}
 	active_template = 0
 	active_sample = 0
@@ -49,6 +58,7 @@ func start_free() -> void:
 	SandboxWorkspace.set_speed(0)
 	lab = null
 	notebook = null
+	recovery = null
 	challenge = null
 	record_links = {}
 	active_template = 0
@@ -107,7 +117,10 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var economy: Dictionary = SandboxWorkspace.session.export_json()
 	if not economy.get("ok", false): return economy
 	RegionWorkspace.ensure_data()
-	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json,
+	var recovery_json: String = ensure_recovery().export_json()
+	if recovery_json.is_empty() or recovery_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
+		return failure("保存サイズの上限を超えています。")
+	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "recovery_json": recovery_json,
 		"economy_json": economy.json, "world_json": RegionWorkspace.session.save_json(),
 		"sandbox_active": SandboxWorkspace.active, "speed": SandboxWorkspace.speed, "elapsed_hours": SandboxWorkspace.elapsed_hours,
 		"challenge_json": quest.json, "intro_page": intro_page, "hints_closed": hints_closed,
@@ -229,10 +242,16 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		var transport: Dictionary = candidate_economy.configure_transport(candidate_world)
 		if not transport.get("ok", false): return transport
 		saved_day = 1
+	var candidate_recovery: RefCounted = ClassDB.instantiate("RecoverySession")
+	if payload.has("recovery_json"):
+		if not payload.recovery_json is String: return failure("操作または保存データの形式を確認してください。")
+		var recovery_restored: Dictionary = candidate_recovery.restore_json(payload.recovery_json, candidate_note)
+		if not recovery_restored.get("ok", false): return recovery_restored
 	# Commit only after every independent restore and reference check passes.
 	if candidate_facility != null:
 		FacilityWorkspace.data = candidate_facility
 	notebook = candidate_note
+	recovery = candidate_recovery
 	lab = candidate_lab
 	challenge = candidate_challenge
 	intro_page = saved_intro

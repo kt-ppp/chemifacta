@@ -107,6 +107,10 @@ pub struct CapacityEvaluation {
     pub thermal_bottleneck: String,
     /// All positive unit heat loads, including fired and external heating.
     pub unit_heat_limits: Vec<UnitHeatCapacity>,
+    /// R1: each installed stripping-stage cylinder must retain its liquid
+    /// input for the selected contact time. No constraint is added in legacy mode.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery_volume_limit_kg_per_day: Option<f64>,
 }
 impl CapacitySettings {
     pub fn from_toml(text: &str) -> Result<Self> {
@@ -157,7 +161,38 @@ impl CapacitySettings {
     ) -> Result<CapacityEvaluation> {
         self.validate()?;
         let (graph, state, metrics) = settings.solve(model, route)?;
-        self.evaluate_solved(model, route, size, &graph, &state, &metrics)
+        let mut capacity = self.evaluate_solved(model, route, size, &graph, &state, &metrics)?;
+        if route == SodaRoute::Solvay
+            && let Some(c) = &settings.ammonia_recovery_conditions
+            && c.stages > 0
+            && c.contact_time_s > 0.0
+        {
+            let wet_mass = state
+                .streams
+                .get("recovery-feed")
+                .ok_or_else(|| error("missing recovery capacity feed"))?
+                .mass_flow(model)?
+                .0;
+            let limit = size.dimensions().working_volume_m3()
+                * model.parameters.water_density_kg_m3
+                / (c.contact_time_s * wet_mass)
+                * metrics.product_kg_s
+                * 86400.0;
+            ensure(
+                limit.is_finite() && limit > 0.0,
+                "invalid recovery contact capacity",
+            )?;
+            capacity.recovery_volume_limit_kg_per_day = Some(limit);
+            if limit < capacity.volume_limit_kg_per_day {
+                capacity.volume_limit_kg_per_day = limit;
+                capacity.wet_bottleneck = "ammonia-stripper".into();
+            }
+            capacity.product_kg_per_day = capacity
+                .volume_limit_kg_per_day
+                .min(capacity.heat_limit_kg_per_day);
+            capacity.design_limit_kg_per_day = capacity.product_kg_per_day;
+        }
+        Ok(capacity)
     }
     pub fn evaluate_scaled(
         &self,
@@ -173,6 +208,9 @@ impl CapacitySettings {
         capacity.design_limit_kg_per_day = capacity.product_kg_per_day * factor;
         capacity.volume_limit_kg_per_day *=
             dimensions.working_volume_m3() / base_dimensions.working_volume_m3();
+        if let Some(limit) = &mut capacity.recovery_volume_limit_kg_per_day {
+            *limit *= dimensions.working_volume_m3() / base_dimensions.working_volume_m3();
+        }
         let area_ratio = dimensions.heating_area_m2() / base_dimensions.heating_area_m2();
         capacity.heat_limit_kg_per_day *= area_ratio;
         for unit in &mut capacity.unit_heat_limits {
@@ -264,6 +302,7 @@ impl CapacitySettings {
             wet_bottleneck: wet_bottleneck.clone(),
             thermal_bottleneck,
             unit_heat_limits,
+            recovery_volume_limit_kg_per_day: None,
         })
     }
 }

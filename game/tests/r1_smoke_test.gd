@@ -1,0 +1,175 @@
+extends SceneTree
+const Fixture = preload("res://tests/m14_fixture.gd")
+var checks := 0
+var failures := 0
+var notes: Node
+var sandbox: Node
+var region: Node
+var panel: Control
+var capture_dir := ""
+var captured_distillation := false
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(value: bool, message: String) -> bool:
+	checks += 1
+	if not value:
+		failures += 1
+		printerr("FAIL: R1 " + message)
+	return value
+
+func screen(scene: String, context: String) -> void:
+	check(change_scene_to_file("res://scenes/" + scene + ".tscn") == OK, "open " + scene)
+	for index in range(6): await process_frame
+	panel = load("res://scripts/recovery_panel.gd").open(current_scene, context)
+	for index in range(4): await process_frame
+
+func capture(name: String) -> void:
+	if capture_dir.is_empty(): return
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_dir.path_join("r1-" + name + ".png")) == OK, "capture " + name)
+
+func reveal(scroll: ScrollContainer) -> void:
+	for index in range(3): await process_frame
+	scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
+	for index in range(3): await process_frame
+	scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
+
+func experiment(conditions: Dictionary, is_blank: bool) -> bool:
+	panel.load_conditions(conditions)
+	panel.blank.button_pressed = is_blank
+	if not check(panel.distill().get("ok", false), "finite distillation with selected settings"): return false
+	check(notes.ensure_recovery().get_state().measured_recovery == null, "distillation does not reveal recovery before analytical measurement")
+	if not captured_distillation:
+		await capture("lab-distillation")
+		captured_distillation = true
+	var ph := 0.0
+	var count := 0
+	while ph < 3.8 and count < 120:
+		panel.dose.value = 10.0 if ph < 2.4 else (1.0 if ph < 3.0 else 0.05)
+		if not check(panel.titrate().get("ok", false), "finite dose and actual burette/pH readings"): return false
+		ph = float(notes.ensure_recovery().get_state().ph)
+		count += 1
+		if count % 10 == 0:
+			print("R1 titration ", count, " pH ", ph)
+			await process_frame
+	if not check(ph >= 3.8 and ph <= 5.5, "find endpoint from observed pH only"): return false
+	panel.endpoint.value = float(notes.ensure_recovery().get_state().used_ml)
+	if not check(panel.calculate_recovery().get("ok", false), "calculate from entered observed endpoint"): return false
+	if not check(panel.record_lab().get("ok", false), "record real analytical observation in shared notebook"): return false
+	return true
+
+func run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if not args.is_empty(): capture_dir = args[0]
+	root.size = Vector2i(1280,720)
+	notes = root.get_node("NotebookWorkspace")
+	sandbox = root.get_node("SandboxWorkspace")
+	region = root.get_node("RegionWorkspace")
+	if not check(sandbox.start_new().get("ok", false), "new sandbox"): quit(1); return
+	await screen("lab_bench", "lab")
+	print("R1: sandbox and laboratory ready")
+	var native: RefCounted = notes.ensure_recovery()
+	var conditions: Dictionary = JSON.parse_string(native.improved_conditions())
+	# The laboratory is the real one-stage instrument, independently of the
+	# pilot stage count; its reported conditions retain that distinction.
+	if not await experiment(conditions, false): quit(1); return
+	var measured := float(native.get_state().measured_recovery)
+	check(measured > 0 and measured <= 1.005, "measurement has a physical fraction")
+	await reveal(panel.center_scroll)
+	await capture("lab-titration")
+	await screen("research_notebook", "notebook")
+	panel.claim.text = "消石灰を過剰に加えて加熱すると、アンモニアのほとんどを回収できる"
+	if not check(panel.create_claim().get("ok", false), "player authors claim from observation"): quit(1); return
+	check(native.study_state(notes.notebook).stage == "Candidate", "baseline creates candidate only")
+	panel.expected.value = measured*100
+	panel.tolerance.value = 1
+	if not check(panel.predict().get("ok", false), "prospective laboratory prediction"): quit(1); return
+	# A separate actual blank after the prediction supplies the M4 control.
+	await screen("lab_bench", "lab")
+	if not await experiment(conditions, true): quit(1); return
+	if not await experiment(conditions, false): quit(1); return
+	panel.role.select(1)
+	if not check(panel.link_evidence().get("ok", false), "link independent predicted validation"): quit(1); return
+	check(native.study_state(notes.notebook).stage == "Verified", "actual independent validation reaches verified")
+	if not await experiment(conditions, false): quit(1); return
+	panel.role.select(2)
+	if not check(panel.link_evidence().get("ok", false), "link same-condition independent reproduction"): quit(1); return
+	check(native.study_state(notes.notebook).stage == "Reproducible", "quantitative reproduction reaches reproducible")
+	# The prospective pilot prediction refers to the combined process; the
+	# neutral-water absorber differs from the analytical acid trap.
+	await screen("facility", "pilot")
+	panel.load_conditions(conditions)
+	if not check(panel.run_pilot().get("ok", false), "pilot before new prediction is visible"): quit(1); return
+	var unrecorded_pilot: String = native.get_state().pilot_text
+	panel.expected.value = 90
+	panel.tolerance.value = 10
+	if not check(panel.predict().get("ok", false), "prospective pilot prediction"): quit(1); return
+	check(not panel.record_pilot().get("ok",true), "prediction made after observing actual pilot cannot establish claim")
+	check(native.study_state(notes.notebook).stage == "Reproducible", "late pilot prediction keeps earlier reproducibility only")
+	if not check(panel.run_pilot().get("ok", false), "new finite pilot follows the prediction"): quit(1); return
+	check(native.get_state().pilot_text == unrecorded_pilot, "prediction/knowledge state never changes chemistry for same feed and conditions")
+	await reveal(panel.right_scroll)
+	await capture("pilot-recovery-tower")
+	if not check(panel.record_pilot().get("ok", false), "record authenticated pilot evidence"): quit(1); return
+	check(native.study_state(notes.notebook).stage == "IndustrialEstablished", "pilot evidence reaches industrially established")
+	check(native.get_state().pilot_text == unrecorded_pilot, "industrial establishment does not grant chemical recovery bonus")
+	await screen("research_notebook", "notebook")
+	check(panel.study_result.text == "工業的に確立済み", "research notebook displays established state")
+	await reveal(panel.right_scroll)
+	await capture("notebook-established")
+	var choices: Dictionary = native.operating_choices(notes.notebook)
+	check(choices.choices.size() >= 3, "default, verified lab and pilot operating conditions offered")
+	var saved: String = native.export_json()
+	var restored: RefCounted = ClassDB.instantiate("RecoverySession")
+	check(restored.restore_json(saved, notes.notebook).get("ok", false), "backend recovery archive restores")
+	check(restored.export_json() == saved and restored.study_state(notes.notebook).stage == "IndustrialEstablished", "all evidence and operations survive byte-identical restore")
+	await screen("location_study", "notebook")
+	# Close the shared recovery panel to inspect the actual location selector.
+	panel.get_parent().queue_free()
+	for index in range(3): await process_frame
+	var view: Control = current_scene
+	check(view.notebook_source.item_count >= 3, "location screen consumes actual study/pilot records")
+	view.notebook_source.select(view.notebook_source.item_count-1)
+	view.refresh()
+	check(view.options().after_conditions == JSON.stringify(choices.choices[-1].conditions), "selected factory conditions are full pilot conditions")
+	check(view.recovery_value.text.contains("モデルによる推定"), "computed recovery is labeled as model estimate")
+	check(view.find_child("LocationRecovery",true,false) == null, "recovery slider removed")
+	await capture("location-operating-conditions")
+	# Build from the actual selected pilot settings, then run and restore it.
+	check(sandbox.borrow_loan("long").get("ok",false), "borrow a real configured factory loan")
+	var study := Fixture.comparison(region)
+	check(study.get("ok",false), "build comparison for actual region")
+	var candidate := Fixture.shore_candidate(study)
+	check(Fixture.survey_sources(sandbox, region, study).get("ok",false), "pay for actual delayed raw-material surveys")
+	var unsupported_water: Dictionary = conditions.duplicate(true)
+	unsupported_water.absorber.water_ratio_kg_per_kg_feed_water = 2.0
+	var exploratory: RefCounted = ClassDB.instantiate("RecoverySession")
+	check(exploratory.run_pilot(JSON.stringify(unsupported_water),int(notes.day)).get("ok",false), "pilot can explore a real larger finite absorber-water charge")
+	var rejected: Dictionary = sandbox.quote_factory_conditions(candidate,"solvay",unsupported_water,0.1)
+	check(not rejected.get("ok",true) and str(rejected.get("error",{}).get("message", "")).contains("供給液の水量の 1 倍"), "unsupported factory water charge is rejected with approved design boundary")
+	view.route.select(2)
+	view.refresh()
+	view.select_candidate(candidate)
+	view.capacity_factor = 0.1
+	var quote: Dictionary = view.request_construction()
+	if not check(quote.get("ok",false), "quote selected pilot conditions at feasible tenth-size design"): quit(1); return
+	var confirmation := view.find_child("FactoryConstructionConfirmation",true,false) as ConfirmationDialog
+	if not check(confirmation != null, "actual factory construction confirmation"): quit(1); return
+	confirmation.confirmed.emit()
+	for index in range(3): await process_frame
+	var factories: Array = sandbox.regional_state().factories
+	if not check(factories.size() == 1, "confirmed real factory exists"): quit(1); return
+	check(factories[0].ammonia_recovery_conditions == choices.choices[-1].conditions, "factory retains complete selected pilot conditions")
+	check(sandbox.advance_days(4).get("ok",false), "actual shared clock procures and runs selected conditions")
+	check(Fixture.warehouse_mass(sandbox)>0, "factory produces a real finite product lot")
+	check(notes.save_workspace("user://r1-workspace.json").get("ok",false), "save integrated research and factory")
+	var saved_economy: String = sandbox.session.export_json().json
+	var saved_note: String = notes.notebook.export_json().json
+	check(notes.load_workspace("user://r1-workspace.json").get("ok",false), "restore integrated research and factory")
+	check(sandbox.session.export_json().json == saved_economy and notes.notebook.export_json().json == saved_note, "integrated restore preserves factory and notebook bytes")
+	check(notes.ensure_recovery().study_state(notes.notebook).stage == "IndustrialEstablished", "restored factory still refers to established study")
+	print("R1 PASS %d checks" % checks if failures == 0 else "FAIL: R1 %d/%d" % [failures, checks])
+	quit(0 if failures == 0 else 1)

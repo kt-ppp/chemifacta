@@ -55,6 +55,14 @@ func run() -> void:
 	for forbidden in ["resource_mass_grams","grade_ppm","stock","deposits","depth_mm"]:
 		check(not private_names.contains('"'+forbidden+'"'),"no hidden field " + forbidden)
 	check(not session.evaluate({"recovery_after":1.01}).get("ok",true),"invalid recovery rejected")
+	var recovery: RefCounted = ClassDB.instantiate("RecoverySession")
+	var defaults: Dictionary = recovery.get_state().default_conditions
+	var improved: Dictionary = JSON.parse_string(recovery.improved_conditions())
+	session.start_demo(0x4348454d)
+	var operating: Dictionary = session.evaluate({"before_conditions":JSON.stringify(defaults), "after_conditions":JSON.stringify(improved)})
+	check(operating.get("ok",false),"shared chemical operating conditions evaluate")
+	check(operating.before.recovery < operating.after.recovery,"operating conditions produce recovery without research flag")
+	check(operating.before.best_id != operating.after.best_id,"actual modeled conditions move best candidate")
 	# Public screen and navigation must leave actual player world knowledge intact.
 	var region := root.get_node("RegionWorkspace")
 	region.ensure_data()
@@ -64,12 +72,12 @@ func run() -> void:
 	await settle()
 	check(not view.result.is_empty(),"new screen calculates actual industry result")
 	check(is_equal_approx(view.price.value, float(started.options.ammonia_price)),"screen initializes ammonia price from the native configured comparison")
-	check(view.result.before.best_id != view.result.after.best_id,"screen displays research relocation")
+	check(view.result.before.best_id == view.result.after.best_id,"without a record both screen stages use identical default conditions")
 	check(view.map.size.x >= 380 and view.map.size.y >= 320,"map retains readable minimum")
 	check(view.map.get_global_rect().end.x <= 1280.1 and view.map.get_global_rect().end.y <= 720.1,"map fits 1280x720")
 	check(view.price_chart.get_global_rect().end.y<=720.1,"sensitivity chart fits minimum resolution")
 	check(view.find_child("LocationApproximation",true,false).text.contains("暫定・ゲーム上の簡略化"),"global warning covers displayed numbers")
-	check(view.notebook_source.disabled and view.notebook_source.get_item_text(0).contains("仮"),"absent compatible pilot record explicitly uses provisional recovery")
+	check(not view.notebook_source.disabled and view.notebook_source.get_item_text(0) == "既定の条件（記録なし）","absent compatible pilot record uses explicit default operating conditions")
 	view.set_stage("before")
 	check(view.selected_id == view.result.before.best_id,"before tab selects before optimum")
 	view.set_stage("after")
@@ -82,10 +90,10 @@ func run() -> void:
 			break
 	view.select_candidate(other_id)
 	check(view.selected_id==other_id and not view.selected().is_empty(),"map selection changes candidate detail")
-	view.recovery.value = 0.8
+	view.notebook_source.select(0)
 	view.refresh()
-	check(view.result.before.best_id == view.result.after.best_id,"identical recovery produces identical optimum")
-	view.recovery.value = 0.995
+	check(view.result.before.best_id == view.result.after.best_id,"identical operating conditions produce identical optimum")
+	view.notebook_source.select(0)
 	view.refresh()
 	view.knowledge.button_pressed = false
 	view.refresh()

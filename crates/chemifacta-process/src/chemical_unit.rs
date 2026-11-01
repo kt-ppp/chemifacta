@@ -8,6 +8,7 @@ use crate::{
     model::{chemistry, fraction, nonnegative, require},
 };
 use chemifacta_core::{
+    ammonia_recovery::{AmmoniaRecoveryModel, RecoveryConditions},
     brine::{BrineInput, BrineOptions, GasBoundary, equilibrate},
     brine_data::BrineDatabase,
     gas_solid::{self, GasConstraint, GasSolidOptions},
@@ -18,6 +19,9 @@ use chemifacta_core::{
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChemicalUnit {
+    /// Shared R1 core model. Outputs: recovered NH3 gas, residual liquor,
+    /// NH3/steam vent. Fresh boiler water is an explicit source feed.
+    AmmoniaRecovery { conditions: RecoveryConditions },
     /// Controlled outlet temperature; heat is accounted, not an adiabatic mixer.
     MixAt { temperature: Temperature },
     /// Finite single-reaction gas/solid equilibrium, then a fractional approach
@@ -65,6 +69,7 @@ pub enum ChemicalUnit {
 impl ChemicalUnit {
     pub fn port_counts(&self) -> (usize, usize) {
         match self {
+            Self::AmmoniaRecovery { .. } => (1, 3),
             Self::MixAt { .. } => (usize::MAX, 1),
             Self::Select { .. } | Self::Makeup { .. } | Self::EvaporateWater { .. } => (1, 2),
             Self::Fired { operation, .. } => operation.port_counts(),
@@ -130,7 +135,7 @@ impl ChemicalUnit {
                 let mut flue = model.empty_stream();
                 flue.set_flow(co2, MolarFlow(n))?;
                 let lhv = n * -dh;
-                r.rejected_heat = Power(lhv - r.external_heat.0);
+                r.rejected_heat.0 += lhv - r.external_heat.0;
                 r.external_heat = Power(0.0);
                 r.combustion = Some(Combustion {
                     reactants,
@@ -153,6 +158,31 @@ impl ChemicalUnit {
         };
         let input = &inputs[0];
         match self {
+            Self::AmmoniaRecovery { conditions } => {
+                require(
+                    (input.temperature.0 - 298.15).abs() < 1e-10
+                        && (input.pressure.0 - 101325.0).abs() < 1e-6,
+                    "ammonia recovery requires 298.15 K, 1 atm input boundary",
+                )?;
+                let result = AmmoniaRecoveryModel::builtin()
+                    .map_err(chemistry)?
+                    .recover(&input.rates, conditions)
+                    .map_err(chemistry)?;
+                let boundary = |rates, temperature| Stream {
+                    rates,
+                    temperature: Temperature(temperature),
+                    pressure: input.pressure,
+                };
+                r.outputs = vec![
+                    boundary(result.recovered, 298.15),
+                    boundary(result.residual, 298.15),
+                    boundary(result.vent, result.vent_temperature_k),
+                ];
+                r.source_feed = Some(boundary(result.steam_feed, 298.15));
+                r.rejected_heat = Power(result.rejected_heat_j);
+                r.residence_time_s = Some(conditions.contact_time_s * f64::from(conditions.stages));
+                r.warnings.extend(result.warnings);
+            }
             Self::MixAt { temperature } => {
                 let mut out = model.empty_stream();
                 out.temperature = *temperature;
@@ -333,7 +363,7 @@ impl ChemicalUnit {
             + r.source_feed
                 .as_ref()
                 .map_or(Ok(0.0), |s| s.enthalpy_flow(model).map(|h| h.0))?;
-        r.external_heat = Power(enthalpy(model, &r.outputs)? - hin);
+        r.external_heat = Power(enthalpy(model, &r.outputs)? - hin + r.rejected_heat.0);
         check(model, inputs, &r)?;
         Ok(r)
     }

@@ -21,6 +21,7 @@ pub enum QuantityUnit {
 impl From<Unit> for QuantityUnit {
     fn from(unit: Unit) -> Self {
         match unit {
+            Unit::Fraction => Self::Fraction,
             Unit::Kilogram => Self::Kilogram,
             Unit::Kelvin => Self::Kelvin,
             Unit::CubicMetre => Self::CubicMetre,

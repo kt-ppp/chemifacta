@@ -251,7 +251,8 @@ pub fn classify(route: SodaRoute, load: &LocationLoad) -> Result<Material, Indus
                 "co2-makeup:feed" => Material::CarbonDioxide,
                 "hcl-water-intake:feed"
                 | "leach-water-intake:feed"
-                | "slaking-water-intake:feed" => Material::Water,
+                | "slaking-water-intake:feed"
+                | "ammonia-stripper:feed" => Material::Water,
                 _ => {
                     return Err(IndustryError::Invalid(format!(
                         "unmapped incoming boundary: {port}"

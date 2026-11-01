@@ -7,6 +7,7 @@ use crate::{
     model::{chemistry, fraction, nonnegative, require},
 };
 use chemifacta_core::{
+    ammonia_recovery::RecoveryConditions,
     reaction::{Reaction, Term},
     species::{Phase, Species},
     units::Temperature,
@@ -28,6 +29,9 @@ pub struct SodaSettings {
     pub leach_recovery: f64,
     pub black_ash_approach: f64,
     pub ammonia_recovery: f64,
+    /// None preserves M12b fixture behavior; gameplay opts into Some(default).
+    /// When present, the legacy ammonia_recovery scalar is ignored.
+    pub ammonia_recovery_conditions: Option<RecoveryConditions>,
     pub carbonation_temperature_k: f64,
     pub bicarbonate_calcination_temperature_k: f64,
     pub limestone_calcination_temperature_k: f64,
@@ -42,6 +46,7 @@ impl Default for SodaSettings {
             leach_recovery: 0.95,
             black_ash_approach: 0.98,
             ammonia_recovery: 0.98,
+            ammonia_recovery_conditions: None,
             carbonation_temperature_k: 298.15,
             bicarbonate_calcination_temperature_k: 450.0,
             limestone_calcination_temperature_k: 1200.0,
@@ -111,6 +116,10 @@ pub struct LocationLoad {
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct SodaMetrics {
+    /// Actual finite mother-liquor recovery; None for legacy scalar mode.
+    pub ammonia_recovery_fraction: Option<f64>,
+    /// Same feed basis as total recovery, before downstream absorber losses.
+    pub ammonia_stripping_recovery_fraction: Option<f64>,
     pub product_kg_s: f64,
     pub raw_materials_kg_per_t: BTreeMap<String, f64>,
     /// Dry chemical equivalents, not total mass of dilute effluent.
@@ -124,6 +133,9 @@ pub struct SodaMetrics {
 
 impl SodaSettings {
     fn validate(&self) -> Result<(), ProcessError> {
+        if let Some(conditions) = self.ammonia_recovery_conditions {
+            conditions.validate().map_err(chemistry)?;
+        }
         require(
             self.flow_scale.is_finite() && self.flow_scale > 0.0,
             "soda flow scale must be positive finite",
@@ -133,7 +145,11 @@ impl SodaSettings {
                 self.hcl_capture_fraction,
                 self.leach_recovery,
                 self.black_ash_approach,
-                self.ammonia_recovery,
+                if self.ammonia_recovery_conditions.is_some() {
+                    0.0
+                } else {
+                    self.ammonia_recovery
+                },
                 self.leblanc_furnace_efficiency,
                 self.solvay_furnace_efficiency,
             ]
@@ -516,7 +532,10 @@ impl SodaSettings {
                     &["calciner-water-hot"],
                     &["calciner-water"],
                 );
-                b.feed("limestone", &[("CaCO3", s, 3.2)])?;
+                let lime_charge = self
+                    .ammonia_recovery_conditions
+                    .map_or(1.0, |c| c.lime_stoichiometric_ratio);
+                b.feed("limestone", &[("CaCO3", s, 3.2 * lime_charge)])?;
                 b.op(
                     "lime-kiln",
                     fired(
@@ -579,40 +598,52 @@ impl SodaSettings {
                     &["slaked-lime", "mother-liquor"],
                     &["recovery-feed"],
                 );
-                b.op(
-                    "ammonium-basification",
-                    C::React {
-                        reactions: vec![reaction(
-                            &[("NH4+", aq, 2), ("Ca(OH)2", s, 1)],
-                            &[("NH3", aq, 2), ("Ca^2+", aq, 1), ("H2O", l, 2)],
-                        )?],
-                        conversion: 1.0,
-                        temperature: ref_t,
-                    },
-                    &["recovery-feed"],
-                    &["basified-liquor"],
-                );
-                b.op(
-                    "ammonia-stripper",
-                    fired(
+                if let Some(conditions) = self.ammonia_recovery_conditions {
+                    b.op(
+                        "ammonia-stripper",
+                        fired(
+                            C::AmmoniaRecovery { conditions },
+                            self.solvay_furnace_efficiency,
+                        ),
+                        &["recovery-feed"],
+                        &["ammonia-recycle", "cacl2-effluent", "ammonia-vent"],
+                    );
+                } else {
+                    b.op(
+                        "ammonium-basification",
                         C::React {
-                            reactions: vec![reaction(&[("NH3", aq, 1)], &[("NH3", g, 1)])?],
-                            conversion: self.ammonia_recovery,
+                            reactions: vec![reaction(
+                                &[("NH4+", aq, 2), ("Ca(OH)2", s, 1)],
+                                &[("NH3", aq, 2), ("Ca^2+", aq, 1), ("H2O", l, 2)],
+                            )?],
+                            conversion: 1.0,
                             temperature: ref_t,
                         },
-                        self.solvay_furnace_efficiency,
-                    ),
-                    &["basified-liquor"],
-                    &["stripped"],
-                );
-                b.select(
-                    "ammonia-recycle-separator",
-                    "NH3",
-                    g,
-                    1.0,
-                    &["stripped"],
-                    &["ammonia-recycle", "cacl2-effluent"],
-                )?;
+                        &["recovery-feed"],
+                        &["basified-liquor"],
+                    );
+                    b.op(
+                        "ammonia-stripper",
+                        fired(
+                            C::React {
+                                reactions: vec![reaction(&[("NH3", aq, 1)], &[("NH3", g, 1)])?],
+                                conversion: self.ammonia_recovery,
+                                temperature: ref_t,
+                            },
+                            self.solvay_furnace_efficiency,
+                        ),
+                        &["basified-liquor"],
+                        &["stripped"],
+                    );
+                    b.select(
+                        "ammonia-recycle-separator",
+                        "NH3",
+                        g,
+                        1.0,
+                        &["stripped"],
+                        &["ammonia-recycle", "cacl2-effluent"],
+                    )?;
+                }
             }
         }
         Ok(Flowsheet { nodes: b.nodes })
@@ -776,8 +807,25 @@ pub fn metrics(
     );
     by.insert(
         "NH3-lost".into(),
-        amount_out("cacl2-effluent", "NH3", Phase::Aqueous)? * model.molar_mass("NH3")? * per_t,
+        (amount_out("cacl2-effluent", "NH3", Phase::Aqueous)?
+            + amount_out("cacl2-effluent", "NH4+", Phase::Aqueous)?
+            + amount_out("ammonia-vent", "NH3", Phase::Gas)?)
+            * model.molar_mass("NH3")?
+            * per_t,
     );
+    if state.streams.contains_key("ammonia-vent") {
+        by.insert(
+            "NH3-residual".into(),
+            (amount_out("cacl2-effluent", "NH3", Phase::Aqueous)?
+                + amount_out("cacl2-effluent", "NH4+", Phase::Aqueous)?)
+                * model.molar_mass("NH3")?
+                * per_t,
+        );
+        by.insert(
+            "NH3-vent".into(),
+            amount_out("ammonia-vent", "NH3", Phase::Gas)? * model.molar_mass("NH3")? * per_t,
+        );
+    }
     let co2_sp = sp("CO2", Phase::Gas)?;
     let co2 = state
         .boundary_outputs
@@ -868,6 +916,30 @@ pub fn metrics(
     }
     require(provisional_cost_per_t.is_finite(), "soda metrics overflow")?;
     Ok(SodaMetrics {
+        ammonia_stripping_recovery_fraction: if state.streams.contains_key("ammonia-vent") {
+            let feed = amount_out("recovery-feed", "NH4+", Phase::Aqueous)?
+                + amount_out("recovery-feed", "NH3", Phase::Aqueous)?;
+            Some(if feed > 0.0 {
+                (amount_out("ammonia-recycle", "NH3", Phase::Gas)?
+                    + amount_out("ammonia-vent", "NH3", Phase::Gas)?)
+                    / feed
+            } else {
+                0.0
+            })
+        } else {
+            None
+        },
+        ammonia_recovery_fraction: if state.streams.contains_key("ammonia-vent") {
+            let feed = amount_out("recovery-feed", "NH4+", Phase::Aqueous)?
+                + amount_out("recovery-feed", "NH3", Phase::Aqueous)?;
+            Some(if feed > 0.0 {
+                amount_out("ammonia-recycle", "NH3", Phase::Gas)? / feed
+            } else {
+                0.0
+            })
+        } else {
+            None
+        },
         product_kg_s,
         raw_materials_kg_per_t: raw,
         byproducts_kg_per_t: by,
@@ -898,7 +970,8 @@ fn load(
         transport_required: !port.ends_with(":air")
             && !port.ends_with(":flue")
             && !port.ends_with("emission")
-            && port != "evaporated-water",
+            && port != "evaporated-water"
+            && port != "ammonia-vent",
         port,
         incoming,
         mass_kg_per_t_product: stream.mass_flow(model)?.0 * per_t,

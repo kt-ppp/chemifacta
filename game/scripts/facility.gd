@@ -59,6 +59,7 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
+	View.button(header, "アンモニアの回収", func(): load("res://scripts/recovery_panel.gd").open(self, "pilot")).name = "OpenAmmoniaRecovery"
 	var toolbar := View.row(shell)
 	scale_label = View.label("塩湖岸 / PILOT", "MonoLabel")
 	toolbar.add_child(scale_label)

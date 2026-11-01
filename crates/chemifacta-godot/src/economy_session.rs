@@ -734,6 +734,78 @@ impl EconomySession {
         })())
     }
     #[func]
+    fn quote_factory_conditions(
+        &self,
+        world: Gd<WorldSession>,
+        candidate: i64,
+        method: GString,
+        conditions_json: GString,
+        capacity_factor: f64,
+    ) -> VarDictionary {
+        response((|| {
+            let mut snapshot = world.bind().world_snapshot()?;
+            let runtime = match &self.regional {
+                Some(runtime) => runtime.clone(),
+                None => RegionalIndustry::new(&mut snapshot.region).map_err(regional_error)?,
+            };
+            let (route, settings) =
+                factory_conditions(&method.to_string(), &conditions_json.to_string())?;
+            let quote = runtime
+                .quote_build_scaled(
+                    &snapshot.region,
+                    NodeId(u32::try_from(candidate).map_err(err)?),
+                    route,
+                    settings,
+                    chemifacta_economy::regional::FactorySize::Pilot,
+                    capacity_factor,
+                )
+                .map_err(regional_error)?;
+            Ok(crate::regional_view::quote_view(
+                &quote,
+                self.live()?.economy.player_view().day,
+                &snapshot.region,
+            ))
+        })())
+    }
+    #[func]
+    fn build_factory_conditions(
+        &mut self,
+        mut world: Gd<WorldSession>,
+        candidate: i64,
+        method: GString,
+        conditions_json: GString,
+        capacity_factor: f64,
+    ) -> VarDictionary {
+        response((|| {
+            let mut snapshot = world.bind().world_snapshot()?;
+            let mut next = self.live()?.clone();
+            let mut runtime = match &self.regional {
+                Some(runtime) => runtime.clone(),
+                None => RegionalIndustry::new(&mut snapshot.region).map_err(regional_error)?,
+            };
+            let (route, settings) =
+                factory_conditions(&method.to_string(), &conditions_json.to_string())?;
+            let id = runtime
+                .build_scaled(
+                    &mut snapshot.region,
+                    NodeId(u32::try_from(candidate).map_err(err)?),
+                    route,
+                    settings,
+                    chemifacta_economy::regional::FactorySize::Pilot,
+                    capacity_factor,
+                    &mut next.economy,
+                )
+                .map_err(regional_error)?;
+            let start_day = runtime.factories()[&id].start_day;
+            snapshot.industrial_ore = runtime.industrial_ore_extracted().clone();
+            snapshot.validate_samples()?;
+            world.bind_mut().replace_world(snapshot);
+            self.state = Some(next);
+            self.regional = Some(runtime);
+            Ok(json!({"ok":true,"factory_id":id,"start_day":start_day,"state":self.player_view()?}))
+        })())
+    }
+    #[func]
     fn request_regional_survey(
         &mut self,
         mut world: Gd<WorldSession>,
@@ -1236,6 +1308,7 @@ fn response(r: Result<Value, String>) -> VarDictionary {
             let player_can_act = matches!(
                 e.as_str(),
                 "ここは調査できません。"
+                    | "この運転条件の吸収水の量には、工場の設計がまだ対応していません（対応しているのは 供給液の水量の 1 倍）。"
                     | "タイトル画面の「はじめから」で研究機関を立ち上げてください。"
                     | "この地域には取引できる都市がありません。"
                     | "市場まで品物を運ぶ道がありません。施設と都市を道路でつないでください。"
@@ -1275,6 +1348,9 @@ fn response(r: Result<Value, String>) -> VarDictionary {
 
 fn regional_error(error: chemifacta_economy::regional::RegionalError) -> String {
     match error {
+        chemifacta_economy::regional::RegionalError::UnsupportedAbsorberWater => {
+            chemifacta_economy::regional::RegionalError::UnsupportedAbsorberWater.to_string()
+        }
         chemifacta_economy::regional::RegionalError::MissingSource(s) => format!(
             "この場所では {s} の調達先が見つかっていません。地図で調査してから建ててください。"
         ),
@@ -1284,6 +1360,21 @@ fn regional_error(error: chemifacta_economy::regional::RegionalError) -> String 
             "データに問題が見つかりました。直前の保存から再開してください。".into()
         }
     }
+}
+fn factory_conditions(
+    method: &str,
+    input: &str,
+) -> Result<
+    (
+        chemifacta_process::soda::SodaRoute,
+        chemifacta_process::soda::SodaSettings,
+    ),
+    String,
+> {
+    let conditions = crate::recovery_session::parse_conditions(input)?;
+    let (route, mut settings) = factory_settings(method, 0.0)?;
+    settings.ammonia_recovery_conditions = Some(conditions);
+    Ok((route, settings))
 }
 fn factory_settings(
     method: &str,

@@ -8,6 +8,7 @@ const STAGES := {
 	"Verified": "◎ 検証済み", "Reproducible": "★ 再現性確認済み", "IndustrialEstablished": "▣ 工業的に確立済み",
 }
 const REASONS := {
+	"PredictedPilotAgreement": "工業的に確立済み", "PilotRecordRequired": "この運転を研究ノートに記録", "ReproducibilityRequired": "再現性確認済み",
 	"NoHypothesis": "仮説が未登録", "NotSupporting": "支持として登録されていません",
 	"PredictionNotPrior": "予測は結果の記録前に登録が必要", "BaselineNotPrior": "基準の記録が予測より後です",
 	"PredictionMismatch": "事前予測と一致しません", "NotIndependent": "別日または別分取が必要",
@@ -72,6 +73,7 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
+	button(header, "アンモニアの回収", func(): load("res://scripts/recovery_panel.gd").open(self, "notebook")).name = "OpenAmmoniaRecovery"
 	button(header, "化学式ラボ", func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
 	button(header, "全体を保存", func(): _result(NotebookWorkspace.save_workspace(), "✓ 実験とノートを保存しました"))
 	button(header, "読み込み", _load_workspace)
@@ -554,6 +556,9 @@ static func operation_text(operation: Variant) -> String:
 	var kind := str(operation.keys()[0])
 	var data: Dictionary = operation[kind] if operation[kind] is Dictionary else {}
 	match kind:
+		"DistillAmmonia": return "蒸留して気体を吸収瓶へ"
+		"RecoverAmmoniaPilot": return "アンモニアの回収"
+		"CalculateAmmoniaRecovery": return "回収率を計算する"
 		"Transfer": return "%s → %s / 分取 %.4f" % [data.get("from", "容器"), data.get("to", "容器"), float(data.get("fraction", 0))]
 		"SetBath": return "恒温槽 / %s K" % str(data.get("temperature_k", "解除"))
 		"Calibrate": return "%s / 校正" % data.get("instrument", "計器")
@@ -581,7 +586,7 @@ static func observation_text(kind: Variant) -> String:
 		name = str(kind.keys()[0])
 		if kind[name] is Dictionary and kind[name].has("color"):
 			color = "（" + color_name(str(kind[name].color)) + "）"
-	return str({"PrecipitateAppeared": "沈殿が現れた", "SolidPresent": "固体を観測", "Turbid": "濁りを観測", "SolidDisappeared": "固体が消えた", "NoVisibleChange": "目立った変化なし", "SolventLevelFell": "液面が下がった", "FlameColor": "炎色を観測", "FlameMasked": "強い黄色のため他の弱い色の有無は判定できません"}.get(name, "観察（表示未対応）")) + color
+	return str({"PungentGasEvolving": "刺激臭のある気体が出ている", "GasEvolutionStopped": "気体が出なくなった", "PrecipitateAppeared": "沈殿が現れた", "SolidPresent": "固体を観測", "Turbid": "濁りを観測", "SolidDisappeared": "固体が消えた", "NoVisibleChange": "目立った変化なし", "SolventLevelFell": "液面が下がった", "FlameColor": "炎色を観測", "FlameMasked": "強い黄色のため他の弱い色の有無は判定できません"}.get(name, "観察（表示未対応）")) + color
 
 
 static func color_name(color: String) -> String:
@@ -591,18 +596,18 @@ static func color_name(color: String) -> String:
 static func vessel_name(id: String) -> String:
 	if (SandboxWorkspace.active or NotebookWorkspace.is_challenge()) and id.begins_with("unknown-"):
 		return "塩湖の鹹水 " + id.trim_prefix("unknown-").to_upper()
-	return str({"paper": "ろ紙 / 捕集物", "gypsum-paper": "予備ろ紙 / 捕集物", "unknown-a": "未知試料 A", "unknown-b": "未知試料 B", "beaker": "ビーカー", "filtrate": "ろ液容器", "waste": "排液容器", "test-a": "試験容器 A", "test-b": "試験容器 B", "test-c": "試験容器 C"}.get(id, id.replace("beaker-", "容器 ")))
+	return str({"recovery-flask": "蒸留装置", "recovery-absorber": "吸収瓶", "recovery-lime": "消石灰（水酸化カルシウム）", "recovery-titrant": "滴定に使う試薬 NaOH", "paper": "ろ紙 / 捕集物", "gypsum-paper": "予備ろ紙 / 捕集物", "unknown-a": "未知試料 A", "unknown-b": "未知試料 B", "beaker": "ビーカー", "filtrate": "ろ液容器", "waste": "排液容器", "test-a": "試験容器 A", "test-b": "試験容器 B", "test-c": "試験容器 C"}.get(id, id.replace("beaker-", "容器 ")))
 
 
 static func instrument_name(id: String) -> String:
-	return str({"client-inspection-mass": "依頼主の天秤", "balance": "天秤", "ph-meter": "pH計", "thermometer": "温度計", "cylinder": "メスシリンダー"}.get(id, id))
+	return str({"recovery-volume": "終点までの滴下量", "recovery-ph": "pH計", "recovery-back-titration": "回収率", "client-inspection-mass": "依頼主の天秤", "balance": "天秤", "ph-meter": "pH計", "thermometer": "温度計", "cylinder": "メスシリンダー"}.get(id, id))
 
 
 static func notice_text(notices: Array) -> String:
 	var texts: Array[String] = []
 	for notice: Variant in notices:
 		var key := str(notice.keys()[0]) if notice is Dictionary and not notice.is_empty() else str(notice)
-		texts.append(str({"ApproximateModel": "近似モデルを使用", "NoKinetics": "平衡は即時計算。反応速度は未再現", "ReactionHeatUnevaluated": "溶解・結晶化・反応熱は未評価", "UncalibratedInstrument": "未校正の計器", "PhUnavailable": "この条件では pH 測定不可", "EquilibriumUnavailable": "平衡計算の適用範囲外", "IdealFilter": "理想ろ過の近似", "ColorModelUnavailable": "指示薬の色を判定不可", "IndicatorProbeApproximation": "指示薬は系を変化させない色のプローブ", "GasReactionsNotModeled": "気体の反応はモデルの対象外", "DryResidueUnidentified": "乾燥残留物の化学種は未同定", "EvaporationApproximation": "蒸発は指定した熱配分による近似", "RetainedMotherLiquorApproximation": "付着する母液量は近似", "WashDisplacementApproximation": "洗浄による液の置換は近似", "FlameProbeApproximation": "炎色は定性的なプローブ", "ConcentratedSolutionExtrapolation": "濃厚溶液への外挿。定量値は信頼性の範囲外"}.get(key, "モデルの注意事項あり（詳細表示は未対応）")))
+		texts.append(str({"QuantitativeAcidTrapStrippingRecovery": "酸で全量を捕集して測った、追い出し側の回収率です。", "ApproximateModel": "近似モデルを使用", "NoKinetics": "平衡は即時計算。反応速度は未再現", "ReactionHeatUnevaluated": "溶解・結晶化・反応熱は未評価", "UncalibratedInstrument": "未校正の計器", "PhUnavailable": "この条件では pH 測定不可", "EquilibriumUnavailable": "平衡計算の適用範囲外", "IdealFilter": "理想ろ過の近似", "ColorModelUnavailable": "指示薬の色を判定不可", "IndicatorProbeApproximation": "指示薬は系を変化させない色のプローブ", "GasReactionsNotModeled": "気体の反応はモデルの対象外", "DryResidueUnidentified": "乾燥残留物の化学種は未同定", "EvaporationApproximation": "蒸発は指定した熱配分による近似", "RetainedMotherLiquorApproximation": "付着する母液量は近似", "WashDisplacementApproximation": "洗浄による液の置換は近似", "FlameProbeApproximation": "炎色は定性的なプローブ", "ConcentratedSolutionExtrapolation": "濃厚溶液への外挿。定量値は信頼性の範囲外"}.get(key, "モデルの注意事項あり（詳細表示は未対応）")))
 	return "\n".join(texts)
 
 

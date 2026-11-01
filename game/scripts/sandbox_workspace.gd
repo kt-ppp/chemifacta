@@ -97,6 +97,18 @@ func regional_state() -> Dictionary:
 	if session == null or not session.has_method("get_regional_state"): return {}
 	return session.call("get_regional_state")
 
+func quote_factory_conditions(candidate: int, method: String, conditions: Dictionary, capacity_factor: float = 1.0) -> Dictionary:
+	ensure_session()
+	RegionWorkspace.ensure_data()
+	return session.call("quote_factory_conditions", RegionWorkspace.session, candidate, method, JSON.stringify(conditions), capacity_factor)
+
+func build_factory_conditions(candidate: int, method: String, conditions: Dictionary, capacity_factor: float = 1.0) -> Dictionary:
+	var result: Dictionary = session.call("build_factory_conditions", RegionWorkspace.session, candidate, method, JSON.stringify(conditions), capacity_factor)
+	if result.get("ok", false):
+		RegionWorkspace.accept(RegionWorkspace.session.get_view())
+		changed.emit()
+	return result
+
 func quote_factory(candidate: int, method: String, recovery: float, capacity_factor: float = 1.0) -> Dictionary:
 	ensure_session()
 	RegionWorkspace.ensure_data()

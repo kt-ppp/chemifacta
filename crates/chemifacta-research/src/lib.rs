@@ -1,6 +1,7 @@
 //! Display-independent research. Only player-visible data enters the notebook.
 //! Backend replay artifacts live in the separate [`ReplayArchive`].
 #![doc = include_str!("../../../docs/research/M4.md")]
+pub mod ammonia_recovery;
 mod evidence;
 mod notebook;
 mod operation;

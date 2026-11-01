@@ -1,6 +1,7 @@
 use crate::{
     CandidateEvaluation, EvaluationSet, Evaluator, IndustryError, Material, ProcessPlan, require,
 };
+use chemifacta_core::ammonia_recovery::RecoveryConditions;
 use chemifacta_logistics::NodeId;
 use chemifacta_process::{
     ProcessModel,
@@ -68,8 +69,8 @@ pub struct ResearchComparison {
     pub plans: Vec<ProcessPlan>,
 }
 
-/// Recovery is a measured engineering parameter, not a reaction-unlock flag.
-/// Both routes are evaluated before AND after. Nothing guarantees a relocation.
+/// Legacy numerical-recovery comparison for frozen M12c/BAL2 fixtures only.
+/// New gameplay must use `compare_operating_conditions`.
 pub fn compare_recovery(
     evaluator: &Evaluator<'_>,
     model: &ProcessModel,
@@ -84,6 +85,42 @@ pub fn compare_recovery(
             .all(|r| r.is_finite() && (0.0..=1.0).contains(&r)),
         "recovery range",
     )?;
+    require(
+        settings.ammonia_recovery_conditions.is_none(),
+        "legacy comparison requires legacy settings",
+    )?;
+    let mut before = settings.clone();
+    before.ammonia_recovery = before_recovery;
+    let mut after = settings.clone();
+    after.ammonia_recovery = after_recovery;
+    compare_settings(evaluator, model, candidates, settings, [before, after])
+}
+
+/// Evaluate finite operating conditions through the shared chemical model.
+/// Knowledge/evidence is deliberately absent: identical inputs work before
+/// research too. Both routes and all wet boundaries are reevaluated.
+pub fn compare_operating_conditions(
+    evaluator: &Evaluator<'_>,
+    model: &ProcessModel,
+    candidates: &[NodeId],
+    settings: &SodaSettings,
+    before_conditions: &RecoveryConditions,
+    after_conditions: &RecoveryConditions,
+) -> Result<ResearchComparison, IndustryError> {
+    let mut before = settings.clone();
+    before.ammonia_recovery_conditions = Some(*before_conditions);
+    let mut after = settings.clone();
+    after.ammonia_recovery_conditions = Some(*after_conditions);
+    compare_settings(evaluator, model, candidates, settings, [before, after])
+}
+
+fn compare_settings(
+    evaluator: &Evaluator<'_>,
+    model: &ProcessModel,
+    candidates: &[NodeId],
+    settings: &SodaSettings,
+    solvay_settings: [SodaSettings; 2],
+) -> Result<ResearchComparison, IndustryError> {
     let leblanc = ProcessPlan::solve(model, SodaRoute::Leblanc, settings.clone())?;
     let local_acid = leblanc.clone().with_onsite_acid(model)?;
     let purchased = evaluator.evaluate(&leblanc, candidates)?;
@@ -92,10 +129,15 @@ pub fn compare_recovery(
     let mut stages = Vec::new();
     let mut plans = vec![leblanc, local_acid];
     let mut break_even = Vec::new();
-    for recovery in [before_recovery, after_recovery] {
-        let mut s = settings.clone();
-        s.ammonia_recovery = recovery;
+    for s in solvay_settings {
         let plan = ProcessPlan::solve(model, SodaRoute::Solvay, s)?;
+        let recovery = if plan.settings.ammonia_recovery_conditions.is_some() {
+            plan.metrics.ammonia_recovery_fraction.ok_or_else(|| {
+                IndustryError::Invalid("missing operating-condition recovery result".into())
+            })?
+        } else {
+            plan.settings.ammonia_recovery
+        };
         let solvay = evaluator.evaluate(&plan, candidates)?;
         if let (Some(a), Some(b)) = (old.best(), solvay.best()) {
             let nh3 = plan.metrics.raw_materials_kg_per_t["NH3-makeup"];
@@ -121,14 +163,20 @@ pub fn compare_recovery(
     if let Some(change) = &mut movement {
         change.explanation = format!(
             "NH3回収率 {:.3} → {:.3} により、改良製法の補給量 {:.3} → {:.3} kg/t、補給購入費 {:.3} → {:.3}/t。{}",
-            before_recovery,
-            after_recovery,
+            before.ammonia_recovery,
+            after.ammonia_recovery,
             plans[2].metrics.raw_materials_kg_per_t["NH3-makeup"],
             plans[3].metrics.raw_materials_kg_per_t["NH3-makeup"],
             plans[2].metrics.raw_materials_kg_per_t["NH3-makeup"] * evaluator.costs.ammonia_per_kg,
             plans[3].metrics.raw_materials_kg_per_t["NH3-makeup"] * evaluator.costs.ammonia_per_kg,
             change.explanation
         );
+        if plans[2].settings.ammonia_recovery_conditions.is_some() {
+            change.explanation = format!(
+                "運転条件から求めたモデル回収率 {:.3} → {:.3}。必要な石灰・水蒸気・燃料と全湿潤境界を再計算した比較。{}",
+                before.ammonia_recovery, after.ammonia_recovery, change.explanation
+            );
+        }
     }
     Ok(ResearchComparison {
         before,

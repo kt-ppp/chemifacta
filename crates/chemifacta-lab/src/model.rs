@@ -22,6 +22,8 @@ pub struct ChemicalAmount {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VesselKind {
+    DistillationFlask,
+    AbsorptionBottle,
     Beaker,
     Flask,
     TestTube,
@@ -161,6 +163,31 @@ pub enum Selection {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Operation {
+    RecoverAmmoniaPilot {
+        vessel: String,
+        lime_stock: String,
+        steam_stock: String,
+        absorber: String,
+        conditions: crate::ammonia_recovery::RecoveryConditions,
+    },
+    /// Finite lime and boiler-water stocks feed the shared recovery model.
+    DistillAmmonia {
+        vessel: String,
+        lime_stock: String,
+        steam_stock: String,
+        absorber: String,
+        conditions: crate::ammonia_recovery::RecoveryConditions,
+    },
+    /// Analytical calculation from recorded burette readings, never inventory.
+    CalculateAmmoniaRecovery {
+        absorber: String,
+        titrant: String,
+        initial_ammonium_mol: f64,
+        initial_acid_mol: f64,
+        titrant_mol_per_m3: f64,
+        endpoint_tolerance_mol: f64,
+        endpoint_volume_m3: f64,
+    },
     /// Per-vessel selection for the opt-in M3c adapter. Recorded and replayed.
     ConfigureEquilibrium {
         vessel: String,
@@ -296,6 +323,8 @@ pub struct Observation {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ObservationKind {
+    PungentGasEvolving,
+    GasEvolutionStopped,
     PrecipitateAppeared {
         color: Color,
     },
@@ -317,6 +346,9 @@ pub enum ObservationKind {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Warning {
+    QuantitativeAcidTrapStrippingRecovery,
+    /// Backend model result; this is an estimate, not an instrument reading.
+    AmmoniaRecovery(crate::ammonia_recovery::RecoveryEvaluation),
     /// Backend-only solver diagnostics, redacted by player_view.
     EquilibriumEvaluation(crate::EquilibriumEvaluation),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
@@ -363,6 +395,7 @@ pub enum Warning {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Unit {
+    Fraction,
     Kilogram,
     Kelvin,
     CubicMetre,
@@ -464,6 +497,8 @@ pub struct PlayerIndicatorReading {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum PlayerNotice {
+    /// 酸で全量を捕集して測った、追い出し側の回収率です。
+    QuantitativeAcidTrapStrippingRecovery,
     /// Game simplification: dissolution, crystallization and reaction heat unevaluated.
     ReactionHeatUnevaluated,
     ApproximateModel,
@@ -493,6 +528,9 @@ impl StepResult {
         let mut notices = Vec::new();
         for warning in &self.warnings {
             let notice = match warning {
+                Warning::QuantitativeAcidTrapStrippingRecovery => {
+                    PlayerNotice::QuantitativeAcidTrapStrippingRecovery
+                }
                 Warning::ReactionHeatUnevaluated => PlayerNotice::ReactionHeatUnevaluated,
                 Warning::InstantEquilibriumNoKinetics => PlayerNotice::NoKinetics,
                 Warning::GasReactionsNotModeled => PlayerNotice::GasReactionsNotModeled,

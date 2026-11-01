@@ -5,7 +5,6 @@ const View = preload("res://scripts/research_notebook.gd")
 const MapView = preload("res://scripts/location_map.gd")
 const CostChart = preload("res://scripts/location_cost_chart.gd")
 const PriceChart = preload("res://scripts/location_price_chart.gd")
-const BASELINE := 0.80
 const DEMO_SEED := 0x4348454d
 var session: RefCounted
 var result: Dictionary = {}
@@ -15,7 +14,6 @@ var route: OptionButton
 var acid: OptionButton
 var disposal: OptionButton
 var notebook_source: OptionButton
-var recovery: HSlider
 var recovery_value: Label
 var knowledge: CheckBox
 var price: SpinBox
@@ -115,31 +113,16 @@ func _build_controls(parent: Node) -> void:
 	route = View.option(rows, "製法")
 	route.name = "LocationRoute"
 	for entry in [["両方比較（安い方）","both"],["硫酸塩法","leblanc"],["アンモニア法","solvay"]]: View.add_option(route,entry[0],entry[1])
-	rows.add_child(View.label("NH₃ 回収率 / 研究後", "SectionTitle"))
-	recovery_value = View.label("", "MonoLabel")
-	rows.add_child(recovery_value)
-	recovery = HSlider.new()
-	recovery.name = "LocationRecovery"
-	recovery.min_value = 0.5
-	recovery.max_value = 0.999
-	recovery.step = 0.001
-	recovery.value = 0.995
-	recovery.custom_minimum_size.y = 24
-	rows.add_child(recovery)
-	var presets := View.row(rows)
-	View.button(presets, "80.0%", func(): recovery.value = 0.8)
-	View.button(presets, "99.5%", func(): recovery.value = 0.995)
-	notebook_source = View.option(rows,"研究ノートの運転実績")
+	notebook_source = View.option(rows,"アンモニア回収の運転条件")
 	notebook_source.name = "LocationNotebookSource"
-	# Current notebook stores the M9 salt pilot, not an NH3 recovery run.
-	# Do not reinterpret salt yield or declared conditions as measured recovery.
-	NotebookWorkspace.ensure_sessions()
-	var notes: Dictionary = NotebookWorkspace.notebook.get_state()
-	View.add_option(notebook_source,"対応記録なし / 仮の値",null)
-	notebook_source.disabled = true
-	var note := View.label("NH₃回収の対応実績は未接続。\n現在は仮値（実測ではない）。", "WarningLabel", true)
-	note.tooltip_text = "研究ノートに %d 件の記録があります。塩精製の収率を NH₃回収率へ流用しません。" % notes.get("records",[]).size()
-	rows.add_child(note)
+	var recovery_session: RefCounted = NotebookWorkspace.ensure_recovery()
+	var choices: Dictionary = recovery_session.operating_choices(NotebookWorkspace.notebook)
+	for entry: Dictionary in choices.get("choices", []):
+		View.add_option(notebook_source, str(entry.label), entry.conditions)
+	recovery_value = View.label("", "MonoLabel", true)
+	rows.add_child(recovery_value)
+	rows.add_child(View.label("回収率は運転条件から化学モデルで求めた推定です。", "WarningLabel", true))
+	notebook_source.item_selected.connect(func(_index): schedule_refresh())
 	acid = View.option(rows,"硫酸塩法の硫酸")
 	for entry in [["安い供給方法を選択","auto"],["硫酸を購入","purchased"],["硫黄から現地製酸","onsite"]]: View.add_option(acid,entry[0],entry[1])
 	disposal = View.option(rows,"廃棄物の扱い")
@@ -152,7 +135,6 @@ func _build_controls(parent: Node) -> void:
 	rows.add_child(knowledge)
 	rows.add_child(View.label("未調査の原料は調達不可。\n資源の真の量は表示しません。", "NoteLabel", true))
 	for control: OptionButton in [route,acid,disposal]: control.item_selected.connect(func(_index): schedule_refresh())
-	recovery.value_changed.connect(func(_value): schedule_refresh())
 	knowledge.toggled.connect(func(_pressed): schedule_refresh())
 
 func _build_details(parent: Node) -> void:
@@ -209,11 +191,15 @@ func _build_sensitivity(parent: Node) -> void:
 	branches.size_flags_horizontal = 0
 	line.add_child(branches)
 
+func selected_conditions() -> Dictionary:
+	if stage_key == "before": return NotebookWorkspace.ensure_recovery().get_state().default_conditions
+	return View.value(notebook_source)
+
 func options() -> Dictionary:
-	return {"recovery_before":BASELINE,"recovery_after":recovery.value,"route":View.value(route),"acid":View.value(acid),"disposal":View.value(disposal),"ammonia_price":price.value,"known_limestone":knowledge.button_pressed}
+	var defaults: Dictionary = NotebookWorkspace.ensure_recovery().get_state().default_conditions
+	return {"before_conditions":JSON.stringify(defaults),"after_conditions":JSON.stringify(View.value(notebook_source)),"route":View.value(route),"acid":View.value(acid),"disposal":View.value(disposal),"ammonia_price":price.value,"known_limestone":knowledge.button_pressed}
 
 func schedule_refresh() -> void:
-	recovery_value.text = "%.1f%%  ← 基準 %.1f%%" % [recovery.value*100, BASELINE*100]
 	if debounce != null: debounce.start()
 
 func refresh() -> void:
@@ -224,7 +210,7 @@ func refresh() -> void:
 		_show_error(next)
 		return
 	result = next
-	recovery_value.text = "%.1f%%  ← 基準 %.1f%%" % [recovery.value*100,BASELINE*100]
+	recovery_value.text = "この条件での回収率 %.2f%%（モデルによる推定）" % (float(result.after.recovery)*100)
 	map.set_data(result.map)
 	var stage: Dictionary = result.get(stage_key,{})
 	if not _has_candidate(stage,selected_id): selected_id = _best_id(stage)
@@ -314,8 +300,8 @@ func request_construction() -> Dictionary:
 	var item := selected()
 	if item.is_empty(): return {"ok": false}
 	var method := str(item.get("route", "solvay"))
-	var rate := float(result.get(stage_key, {}).get("recovery", recovery.value))
-	construction_quote = SandboxWorkspace.quote_factory(selected_id, method, rate, capacity_factor)
+	var adopted := selected_conditions()
+	construction_quote = SandboxWorkspace.quote_factory_conditions(selected_id, method, adopted, capacity_factor)
 	if not construction_quote.get("ok", false):
 		_show_error(construction_quote)
 		return construction_quote
@@ -338,7 +324,7 @@ func request_construction() -> Dictionary:
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(picker)
 	for factor: float in CAPACITY_FACTORS:
-		var variant: Dictionary = SandboxWorkspace.quote_factory(selected_id, method, rate, factor)
+		var variant: Dictionary = SandboxWorkspace.quote_factory_conditions(selected_id, method, adopted, factor)
 		if not variant.get("ok", false):
 			dialog.queue_free()
 			_show_error(variant)
@@ -349,7 +335,7 @@ func request_construction() -> Dictionary:
 		if is_equal_approx(factor, capacity_factor): picker.select(index)
 	var update_quote := func(index: int):
 		capacity_factor = float(picker.get_item_metadata(index))
-		construction_quote = SandboxWorkspace.quote_factory(selected_id, method, rate, capacity_factor)
+		construction_quote = SandboxWorkspace.quote_factory_conditions(selected_id, method, adopted, capacity_factor)
 		dialog.get_ok_button().disabled = not construction_quote.get("ok", false)
 		if not construction_quote.get("ok", false):
 			_show_error(construction_quote)
@@ -363,7 +349,7 @@ func request_construction() -> Dictionary:
 	View.style_dialog(dialog, theme)
 	var candidate := selected_id
 	dialog.confirmed.connect(func():
-		var built := SandboxWorkspace.build_factory(candidate, method, rate, float(picker.get_item_metadata(picker.selected)))
+		var built := SandboxWorkspace.build_factory_conditions(candidate, method, adopted, float(picker.get_item_metadata(picker.selected)))
 		if built.get("ok", false):
 			status.text = "%s の工場を建てました。第 %d 日から運転を始めます。" % [_route_name(item), int(built.get("start_day", SandboxWorkspace.state().day + 1))]
 		else: _show_error(built)

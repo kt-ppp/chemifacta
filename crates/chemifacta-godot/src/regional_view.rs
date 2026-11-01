@@ -88,6 +88,7 @@ pub(crate) fn industry_view(
                 "method":factory.method.label(),"status":factory.status.label(),"product_kg_per_day":factory.product_kg_per_day,
                 "operating_cost_per_day":factory.operating_silver_per_day,"inputs":inputs,"emissions":emissions,
                 "size":factory.size,"capacity_factor":factory.capacity_factor,
+                "ammonia_recovery_conditions":factory.ammonia_recovery_conditions,
                 "waiting_days":factory.waiting_days,"missing_materials":missing,"start_day":factory.start_day}));
         }
     }

@@ -7,6 +7,29 @@ use crate::ResearchError;
 /// stored here: enabled solid identities and solver settings are not observations.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum PlayerOperation {
+    RecoverAmmoniaPilot {
+        vessel: String,
+        lime_stock: String,
+        steam_stock: String,
+        absorber: String,
+        conditions: chemifacta_lab::ammonia_recovery::RecoveryConditions,
+    },
+    DistillAmmonia {
+        vessel: String,
+        lime_stock: String,
+        steam_stock: String,
+        absorber: String,
+        conditions: chemifacta_lab::ammonia_recovery::RecoveryConditions,
+    },
+    CalculateAmmoniaRecovery {
+        absorber: String,
+        titrant: String,
+        initial_ammonium_mol: f64,
+        initial_acid_mol: f64,
+        titrant_mol_per_m3: f64,
+        endpoint_tolerance_mol: f64,
+        endpoint_volume_m3: f64,
+    },
     Transfer {
         from: String,
         to: String,
@@ -92,6 +115,49 @@ pub enum PlayerOperation {
 impl From<&Operation> for PlayerOperation {
     fn from(op: &Operation) -> Self {
         match op {
+            Operation::RecoverAmmoniaPilot {
+                vessel,
+                lime_stock,
+                steam_stock,
+                absorber,
+                conditions,
+            } => Self::RecoverAmmoniaPilot {
+                vessel: vessel.clone(),
+                lime_stock: lime_stock.clone(),
+                steam_stock: steam_stock.clone(),
+                absorber: absorber.clone(),
+                conditions: *conditions,
+            },
+            Operation::DistillAmmonia {
+                vessel,
+                lime_stock,
+                steam_stock,
+                absorber,
+                conditions,
+            } => Self::DistillAmmonia {
+                vessel: vessel.clone(),
+                lime_stock: lime_stock.clone(),
+                steam_stock: steam_stock.clone(),
+                absorber: absorber.clone(),
+                conditions: *conditions,
+            },
+            Operation::CalculateAmmoniaRecovery {
+                absorber,
+                titrant,
+                initial_ammonium_mol,
+                initial_acid_mol,
+                titrant_mol_per_m3,
+                endpoint_tolerance_mol,
+                endpoint_volume_m3,
+            } => Self::CalculateAmmoniaRecovery {
+                absorber: absorber.clone(),
+                titrant: titrant.clone(),
+                initial_ammonium_mol: *initial_ammonium_mol,
+                initial_acid_mol: *initial_acid_mol,
+                titrant_mol_per_m3: *titrant_mol_per_m3,
+                endpoint_tolerance_mol: *endpoint_tolerance_mol,
+                endpoint_volume_m3: *endpoint_volume_m3,
+            },
             Operation::Transfer {
                 from,
                 to,
@@ -267,6 +333,49 @@ impl PlayerOperation {
     /// settings require the app's separate replay/configuration store.
     pub fn to_lab(&self) -> Result<Operation, ResearchError> {
         Ok(match self {
+            Self::RecoverAmmoniaPilot {
+                vessel,
+                lime_stock,
+                steam_stock,
+                absorber,
+                conditions,
+            } => Operation::RecoverAmmoniaPilot {
+                vessel: vessel.clone(),
+                lime_stock: lime_stock.clone(),
+                steam_stock: steam_stock.clone(),
+                absorber: absorber.clone(),
+                conditions: *conditions,
+            },
+            Self::DistillAmmonia {
+                vessel,
+                lime_stock,
+                steam_stock,
+                absorber,
+                conditions,
+            } => Operation::DistillAmmonia {
+                vessel: vessel.clone(),
+                lime_stock: lime_stock.clone(),
+                steam_stock: steam_stock.clone(),
+                absorber: absorber.clone(),
+                conditions: *conditions,
+            },
+            Self::CalculateAmmoniaRecovery {
+                absorber,
+                titrant,
+                initial_ammonium_mol,
+                initial_acid_mol,
+                titrant_mol_per_m3,
+                endpoint_tolerance_mol,
+                endpoint_volume_m3,
+            } => Operation::CalculateAmmoniaRecovery {
+                absorber: absorber.clone(),
+                titrant: titrant.clone(),
+                initial_ammonium_mol: *initial_ammonium_mol,
+                initial_acid_mol: *initial_acid_mol,
+                titrant_mol_per_m3: *titrant_mol_per_m3,
+                endpoint_tolerance_mol: *endpoint_tolerance_mol,
+                endpoint_volume_m3: *endpoint_volume_m3,
+            },
             Self::Transfer {
                 from,
                 to,

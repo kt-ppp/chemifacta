@@ -31,6 +31,8 @@ const PRODUCT_T_PER_DAY: f64 = 0.1;
 struct Options {
     recovery_before: f64,
     recovery_after: f64,
+    before_conditions: Option<chemifacta_core::ammonia_recovery::RecoveryConditions>,
+    after_conditions: Option<chemifacta_core::ammonia_recovery::RecoveryConditions>,
     route: String,
     acid: String,
     disposal: String,
@@ -46,6 +48,8 @@ impl Default for Options {
         Self {
             recovery_before: 0.8,
             recovery_after: 0.995,
+            before_conditions: None,
+            after_conditions: None,
             route: "both".into(),
             acid: "auto".into(),
             disposal: "onsite".into(),
@@ -150,6 +154,12 @@ impl IndustryState {
 
     fn evaluate(&self, options: &Options) -> Result<Value, String> {
         options.validate()?;
+        for conditions in [options.before_conditions, options.after_conditions]
+            .into_iter()
+            .flatten()
+        {
+            conditions.validate().map_err(reason)?;
+        }
         let knowledge = self.knowledge(options)?;
         let scenario = PublicScenario::build(&self.region, &knowledge, options)?;
         let mut costs = Costs::bundled().map_err(reason)?;
@@ -168,6 +178,7 @@ impl IndustryState {
             &scenario.candidates,
             options,
             options.recovery_before,
+            options.before_conditions,
         )?;
         let after = Stage::evaluate(
             &self.model,
@@ -175,6 +186,7 @@ impl IndustryState {
             &scenario.candidates,
             options,
             options.recovery_after,
+            options.after_conditions,
         )?;
         let (explanation, changes) = explain(&before, &after, options);
         let break_even: Vec<_> = [&before, &after]
@@ -646,9 +658,11 @@ impl Stage {
         candidates: &[NodeId],
         options: &Options,
         recovery: f64,
+        conditions: Option<chemifacta_core::ammonia_recovery::RecoveryConditions>,
     ) -> Result<Self, String> {
         let settings = SodaSettings {
             ammonia_recovery: recovery,
+            ammonia_recovery_conditions: conditions,
             ..SodaSettings::default()
         };
         let mut plans = Vec::new();
@@ -662,11 +676,22 @@ impl Stage {
                 plans.push(purchased.with_onsite_acid(model).map_err(reason)?);
             }
         }
-        if options.route != "leblanc" {
-            plans.push(ProcessPlan::solve(model, SodaRoute::Solvay, settings).map_err(reason)?);
+        let solvay = if options.route != "leblanc" || conditions.is_some() {
+            Some(ProcessPlan::solve(model, SodaRoute::Solvay, settings).map_err(reason)?)
+        } else {
+            None
+        };
+        let effective_recovery = solvay
+            .as_ref()
+            .and_then(|p| p.metrics.ammonia_recovery_fraction)
+            .unwrap_or(recovery);
+        if options.route != "leblanc"
+            && let Some(plan) = solvay
+        {
+            plans.push(plan);
         }
         let mut result = Self {
-            recovery,
+            recovery: effective_recovery,
             alternatives: Vec::new(),
             rejected: Vec::new(),
         };
@@ -1100,6 +1125,15 @@ fn parse_options(input: VarDictionary) -> Result<Options, String> {
             .try_to::<GString>()
             .map_err(|_| "オプション名は文字列で指定してください。")?
             .to_string();
+        if key == "before_conditions" || key == "after_conditions" {
+            let source = value.try_to::<GString>().map_err(reason)?.to_string();
+            values.insert(
+                key,
+                serde_json::to_value(crate::recovery_session::parse_conditions(&source)?)
+                    .map_err(reason)?,
+            );
+            continue;
+        }
         let value = match value.get_type() {
             VariantType::BOOL => json!(value.try_to::<bool>().map_err(reason)?),
             VariantType::INT => json!(value.try_to::<i64>().map_err(reason)?),
@@ -1298,6 +1332,7 @@ mod tests {
             &scenario.candidates,
             &options,
             0.995,
+            None,
         )
         .unwrap();
         let best = stage.best().unwrap();
@@ -1465,8 +1500,15 @@ mod tests {
             costs: &costs,
             product_t_per_day: PRODUCT_T_PER_DAY,
         };
-        let stage =
-            Stage::evaluate(&demo().model, &evaluator, &map.candidates, &options, 0.995).unwrap();
+        let stage = Stage::evaluate(
+            &demo().model,
+            &evaluator,
+            &map.candidates,
+            &options,
+            0.995,
+            None,
+        )
+        .unwrap();
         assert!(stage.best().is_none());
     }
 

@@ -83,7 +83,7 @@ func run() -> void:
 	funds = int(sandbox.state().funds)
 	var quote: Dictionary = current_scene.request_construction()
 	if not check(quote.get("ok", false), "build confirmation quote"): quit(1); return
-	var native_quote: Dictionary = sandbox.quote_factory(id, "solvay", 0.995)
+	var native_quote: Dictionary = sandbox.quote_factory_conditions(id, "solvay", current_scene.selected_conditions())
 	check(quote.get("size") == "Pilot" and int(quote.get("equipment_count", 0)) > 1 and int(quote.construction_cost) > 0 and int(quote.construction_cost) == int(native_quote.construction_cost), "PILOT graph uses actual calibrated construction quote")
 	var confirmation := current_scene.find_child("FactoryConstructionConfirmation", true, false) as ConfirmationDialog
 	check(confirmation != null and confirmation.dialog_text.contains("アンモニア法の工場を 東") and confirmation.dialog_text.contains("建設費 " + Bar.money(int(quote.construction_cost))) and confirmation.dialog_text.contains("原料の調達先："), "approved construction confirmation")

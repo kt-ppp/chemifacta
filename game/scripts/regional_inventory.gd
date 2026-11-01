@@ -51,6 +51,10 @@ func refresh() -> void:
 			factory_details.add_child(View.label("原料 %s %s/日" % [stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
 		for stream: Dictionary in factory.get("emissions", []):
 			factory_details.add_child(View.label("排出 %s %s/日" % [stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
+		if factory.get("ammonia_recovery_conditions") is Dictionary:
+			var conditions: Dictionary = factory.ammonia_recovery_conditions
+			factory_details.add_child(View.label("アンモニア回収の運転条件", "SectionTitle"))
+			factory_details.add_child(View.label("消石灰 化学量論の %.2f 倍\n温度 %.1f ℃\n段数 %d" % [float(conditions.lime_stoichiometric_ratio), float(conditions.temperature_k)-273.15, int(conditions.stages)], "NoteLabel", true))
 		factory_details.add_child(View.label("運転費 %s/日" % Bar.money(int(factory.get("operating_cost_per_day", 0))), "MonoLabel", true))
 		for missing: Variant in factory.get("missing_materials", []):
 			factory_details.add_child(View.label("%s が届いていません（%d 日）。輸送路と調達先を確かめてください。" % [str(missing), int(factory.get("waiting_days", 0))], "WarningLabel", true))

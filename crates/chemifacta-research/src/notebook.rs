@@ -18,6 +18,8 @@ pub(crate) struct StoredRecord {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct NotebookData {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    recovery_runs: BTreeMap<RecordId, crate::ammonia_recovery::RecoveryRun>,
     schema_version: u32,
     next_event: u64,
     records: BTreeMap<RecordId, StoredRecord>,
@@ -47,6 +49,7 @@ impl Default for Notebook {
     fn default() -> Self {
         Self {
             data: NotebookData {
+                recovery_runs: BTreeMap::new(),
                 schema_version: SCHEMA_VERSION,
                 next_event: 0,
                 records: BTreeMap::new(),
@@ -59,6 +62,16 @@ impl Default for Notebook {
 }
 
 impl Notebook {
+    pub(crate) fn recovery_runs(
+        &self,
+    ) -> &BTreeMap<RecordId, crate::ammonia_recovery::RecoveryRun> {
+        &self.data.recovery_runs
+    }
+    pub(crate) fn recovery_runs_mut(
+        &mut self,
+    ) -> &mut BTreeMap<RecordId, crate::ammonia_recovery::RecoveryRun> {
+        &mut self.data.recovery_runs
+    }
     pub fn records(&self) -> impl Iterator<Item = &NotebookRecord> {
         self.data.records.values().map(|r| &r.record)
     }
@@ -261,6 +274,7 @@ impl Notebook {
         require(
             !claim.evidence.values().any(|e| match e.role {
                 crate::EvidenceRole::Validation { baseline, .. }
+                | crate::EvidenceRole::RecoveryPilot { baseline, .. }
                 | crate::EvidenceRole::Reproduction { baseline } => baseline == evidence,
                 _ => false,
             }),
@@ -283,6 +297,7 @@ impl Notebook {
     /// Also called by Deserialize: dangling references, forged differences,
     /// incompatible schema versions and invalid floats fail restoration.
     pub fn validate(&self) -> Result<(), ResearchError> {
+        self.validate_recovery_runs()?;
         require(
             self.data.schema_version == SCHEMA_VERSION,
             "unsupported notebook schema",

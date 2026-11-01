@@ -4,6 +4,9 @@
 pub mod capacity;
 use crate::{Economy, EconomyError, LedgerCategory};
 pub use capacity::{CapacityEvaluation, CapacitySettings, FactorySize};
+use chemifacta_core::ammonia_recovery::{
+    ABSORBER_STAGE_EFFICIENCY, RecoveryConditions, STRIPPER_STAGE_EFFICIENCY,
+};
 use chemifacta_environment::{
     Chemical, DayForcing, Emission, Environment, Micrograms, Phase, Point, Release, Stock,
 };
@@ -27,6 +30,10 @@ use std::collections::BTreeMap;
 pub type Result<T> = std::result::Result<T, RegionalError>;
 #[derive(Debug, thiserror::Error)]
 pub enum RegionalError {
+    #[error(
+        "この運転条件の吸収水の量には、工場の設計がまだ対応していません（対応しているのは 供給液の水量の 1 倍）。"
+    )]
+    UnsupportedAbsorberWater,
     #[error("{0}")]
     Invalid(String),
     #[error("この場所では {0} の調達先が見つかっていません。地図で調査してから建ててください。")]
@@ -238,6 +245,10 @@ pub struct Factory {
     pub produced_days: u64,
     pub enabled: bool,
     settings: [f64; 11],
+    /// None retains the frozen BAL2/SX1 process for old fixtures and saves.
+    /// New gameplay supplies explicit conditions through SodaSettings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ammonia_recovery_conditions: Option<RecoveryConditions>,
     equipment_count: u64,
     // Derived from immutable process inputs; never a physical/saved inventory.
     #[serde(skip)]
@@ -258,6 +269,7 @@ struct CachedProcess {
     capacity_factor: u64,
     product_kg_per_day: u64,
     settings: [u64; 11],
+    ammonia_recovery_conditions: Option<RecoveryConditions>,
     heat_gj_per_day: f64,
     expected_mass_residual_ug: f64,
     boundary_quantization_bound_ug: f64,
@@ -265,8 +277,15 @@ struct CachedProcess {
     external_inputs: Stock,
 }
 impl Factory {
+    pub fn soda_settings(&self) -> SodaSettings {
+        SodaSettings {
+            ammonia_recovery_conditions: self.ammonia_recovery_conditions,
+            ..settings(self.settings)
+        }
+    }
     fn process(&mut self, model: &ProcessModel) -> Result<std::sync::Arc<CachedProcess>> {
         capacity::validate_capacity_factor(self.capacity_factor)?;
+        validate_recovery_hardware(self.ammonia_recovery_conditions.as_ref())?;
         let key = self.settings.map(f64::to_bits);
         if let Some(cache) = &self.process_cache.0
             && cache.method == self.method
@@ -274,10 +293,11 @@ impl Factory {
             && cache.capacity_factor == self.capacity_factor.to_bits()
             && cache.product_kg_per_day == self.product_kg_per_day.to_bits()
             && cache.settings == key
+            && cache.ammonia_recovery_conditions == self.ammonia_recovery_conditions
         {
             return Ok(cache.clone());
         }
-        let plan = ProcessPlan::solve(model, self.method.route(), settings(self.settings))?;
+        let plan = ProcessPlan::solve(model, self.method.route(), self.soda_settings())?;
         // The validated steady-state residual is a rate. Scale by the actual
         // equivalent processing time; a fixed microgram/day ceiling would be
         // an implicit small-plant limit. Audit integer rounding separately.
@@ -327,6 +347,7 @@ impl Factory {
             capacity_factor: self.capacity_factor.to_bits(),
             product_kg_per_day: self.product_kg_per_day.to_bits(),
             settings: key,
+            ammonia_recovery_conditions: self.ammonia_recovery_conditions,
             heat_gj_per_day: plan.metrics.external_heating_gj_per_t * self.product_kg_per_day
                 / 1000.0,
             expected_mass_residual_ug,
@@ -454,7 +475,21 @@ fn settings(a: [f64; 11]) -> SodaSettings {
         limestone_calcination_temperature_k: a[7],
         leblanc_furnace_efficiency: a[8],
         solvay_furnace_efficiency: a[9],
+        ammonia_recovery_conditions: None,
     }
+}
+fn validate_recovery_hardware(conditions: Option<&RecoveryConditions>) -> Result<()> {
+    if let Some(c) = conditions {
+        if c.absorber.water_ratio_kg_per_kg_feed_water != 1.0 {
+            return Err(RegionalError::UnsupportedAbsorberWater);
+        }
+        ensure(
+            c.stage_efficiency == STRIPPER_STAGE_EFFICIENCY
+                && c.absorber.stage_efficiency == ABSORBER_STAGE_EFFICIENCY,
+            "recovery stage efficiencies are fixed apparatus properties",
+        )?;
+    }
+    Ok(())
 }
 impl RegionalIndustry {
     pub fn new(region: &mut Region) -> Result<Self> {
@@ -566,6 +601,7 @@ impl RegionalIndustry {
         design_factor: f64,
     ) -> Result<FactoryQuote> {
         let dimensions = size.dimensions_scaled(design_factor)?;
+        validate_recovery_hardware(settings.ammonia_recovery_conditions.as_ref())?;
         self.check_region(region)?;
         let topology = PublicScenario::build(region, region.knowledge()).map_err(error)?;
         ensure(
@@ -667,9 +703,13 @@ impl RegionalIndustry {
         let graph = settings.flowsheet(&model, route)?;
         // The standard train uses PILOT cylinders; sized trains apply the
         // existing M7 cylinder preset to the same computational flowsheet.
-        let construction = graph
-            .nodes
-            .iter()
+        let equipment_count = chemifacta_industry::capital::installed_equipment_count(
+            graph.nodes.len() as u64,
+            route,
+            &settings,
+        )?;
+        // Keep the original summation order, including legacy fixture bits.
+        let construction = (0..equipment_count)
             .map(|_| dimensions.equipment_cost(&model))
             .collect::<std::result::Result<Vec<_>, _>>()?
             .iter()
@@ -710,7 +750,7 @@ impl RegionalIndustry {
             crew_per_shift: crew.crew_per_shift,
             shifts_per_day: crew.shifts_per_day,
             crew_count,
-            equipment_count: graph.nodes.len() as u64,
+            equipment_count,
             feeds,
             outputs,
             operating_silver_per_day: operating,
@@ -825,6 +865,7 @@ impl RegionalIndustry {
                 produced_days: 0,
                 enabled: true,
                 settings: stored(&quote.settings),
+                ammonia_recovery_conditions: quote.settings.ammonia_recovery_conditions,
                 equipment_count: quote.equipment_count,
                 process_cache: ProcessCache::default(),
             },
@@ -1702,11 +1743,13 @@ impl RegionalIndustry {
                 "world factory reference",
             )?;
             ensure(self.warehouse.contains_key(id), "factory warehouse")?;
-            let plan = ProcessPlan::solve(&model, f.method.route(), settings(f.settings))?;
+            let settings = f.soda_settings();
+            validate_recovery_hardware(settings.ammonia_recovery_conditions.as_ref())?;
+            let plan = ProcessPlan::solve(&model, f.method.route(), settings.clone())?;
             let capacity = capacity_settings.evaluate_scaled(
                 &model,
                 f.method.route(),
-                &settings(f.settings),
+                &settings,
                 f.size,
                 f.capacity_factor,
             )?;
@@ -1718,11 +1761,12 @@ impl RegionalIndustry {
                     && f.shifts_per_day == crew.shifts_per_day
                     && f.crew_count == crew.crew_count()?
                     && f.equipment_count
-                        == settings(f.settings)
-                            .flowsheet(&model, f.method.route())?
-                            .nodes
-                            .len() as u64
-                    && stored(&settings(f.settings)) == f.settings,
+                        == chemifacta_industry::capital::installed_equipment_count(
+                            settings.flowsheet(&model, f.method.route())?.nodes.len() as u64,
+                            f.method.route(),
+                            &settings,
+                        )?
+                    && stored(&settings) == f.settings,
                 "factory scale/settings",
             )?;
             let mut ports = std::collections::BTreeSet::new();
@@ -2101,6 +2145,7 @@ mod integration_boundaries {
             produced_days: 0,
             enabled: true,
             settings: stored(&SodaSettings::default()),
+            ammonia_recovery_conditions: None,
             equipment_count: 0,
             process_cache: ProcessCache::default(),
         };
@@ -2142,6 +2187,25 @@ mod integration_boundaries {
         assert!(!std::sync::Arc::ptr_eq(&fresh, &sulfate));
         assert_ne!(fresh.incoming, sulfate.incoming);
         factory.settings[4] = f64::NAN;
+        assert!(factory.process(model).is_err());
+        factory.settings[4] = 0.98;
+        factory.method = FactoryMethod::Ammonia;
+        factory.ammonia_recovery_conditions = Some(RecoveryConditions::default());
+        let conditions = factory.process(model).unwrap();
+        assert!(!std::sync::Arc::ptr_eq(&conditions, &fresh));
+        assert!(std::sync::Arc::ptr_eq(
+            &conditions,
+            &factory.process(model).unwrap()
+        ));
+        factory.ammonia_recovery_conditions = Some(RecoveryConditions::improved());
+        let improved = factory.process(model).unwrap();
+        assert!(!std::sync::Arc::ptr_eq(&conditions, &improved));
+        assert_ne!(conditions.incoming, improved.incoming);
+        factory
+            .ammonia_recovery_conditions
+            .as_mut()
+            .unwrap()
+            .temperature_k = 500.0;
         assert!(factory.process(model).is_err());
     }
     #[test]

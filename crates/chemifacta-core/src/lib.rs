@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod alkali;
+pub mod ammonia_recovery;
 pub mod aqueous;
 pub mod brine;
 pub mod brine_data;

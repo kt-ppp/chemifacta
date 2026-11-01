@@ -8,6 +8,10 @@ use crate::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OperationParameter {
+    LimeRatio,
+    Stages,
+    SteamRatio,
+    EndpointVolumeM3,
     Fraction,
     MassKg,
     TemperatureK,
@@ -22,6 +26,10 @@ pub enum OperationParameter {
 impl OperationParameter {
     fn name(self) -> &'static str {
         match self {
+            Self::LimeRatio => "lime_ratio",
+            Self::Stages => "stages",
+            Self::SteamRatio => "steam_ratio",
+            Self::EndpointVolumeM3 => "endpoint_volume_m3",
             Self::Fraction => "fraction",
             Self::MassKg => "mass_kg",
             Self::TemperatureK => "temperature_k",
@@ -190,6 +198,49 @@ pub struct ExperimentTemplate {
 fn parameters(op: &Operation) -> Result<Vec<(OperationParameter, Quantity)>, ResearchError> {
     use OperationParameter as P;
     let list = match op {
+        Operation::DistillAmmonia { conditions, .. }
+        | Operation::RecoverAmmoniaPilot { conditions, .. } => {
+            conditions
+                .validate()
+                .map_err(|e| ResearchError::Invalid(e.to_string()))?;
+            vec![
+                (
+                    P::LimeRatio,
+                    conditions.lime_stoichiometric_ratio,
+                    U::Fraction,
+                ),
+                (P::TemperatureK, conditions.temperature_k, U::Kelvin),
+                (P::Stages, f64::from(conditions.stages), U::Fraction),
+                (
+                    P::SteamRatio,
+                    conditions.steam_ratio_kg_per_kg_water,
+                    U::Fraction,
+                ),
+                (P::Seconds, conditions.contact_time_s, U::Second),
+            ]
+        }
+        Operation::CalculateAmmoniaRecovery {
+            initial_ammonium_mol,
+            initial_acid_mol,
+            titrant_mol_per_m3,
+            endpoint_tolerance_mol,
+            endpoint_volume_m3,
+            ..
+        } => {
+            require(
+                [
+                    *initial_ammonium_mol,
+                    *initial_acid_mol,
+                    *titrant_mol_per_m3,
+                ]
+                .into_iter()
+                .all(|v| v.is_finite() && v > 0.0)
+                    && endpoint_tolerance_mol.is_finite()
+                    && *endpoint_tolerance_mol >= 0.0,
+                "invalid analytical method inputs",
+            )?;
+            vec![(P::EndpointVolumeM3, *endpoint_volume_m3, U::CubicMetre)]
+        }
         Operation::Transfer { fraction, .. } => {
             require(
                 (0.0..=1.0).contains(fraction),
@@ -259,6 +310,44 @@ fn set_parameter(
 ) -> Result<(), ResearchError> {
     use OperationParameter as P;
     let target = match (op, parameter) {
+        (
+            Operation::DistillAmmonia { conditions, .. }
+            | Operation::RecoverAmmoniaPilot { conditions, .. },
+            P::LimeRatio,
+        ) => &mut conditions.lime_stoichiometric_ratio,
+        (
+            Operation::DistillAmmonia { conditions, .. }
+            | Operation::RecoverAmmoniaPilot { conditions, .. },
+            P::TemperatureK,
+        ) => &mut conditions.temperature_k,
+        (
+            Operation::DistillAmmonia { conditions, .. }
+            | Operation::RecoverAmmoniaPilot { conditions, .. },
+            P::SteamRatio,
+        ) => &mut conditions.steam_ratio_kg_per_kg_water,
+        (
+            Operation::DistillAmmonia { conditions, .. }
+            | Operation::RecoverAmmoniaPilot { conditions, .. },
+            P::Seconds,
+        ) => &mut conditions.contact_time_s,
+        (
+            Operation::DistillAmmonia { conditions, .. }
+            | Operation::RecoverAmmoniaPilot { conditions, .. },
+            P::Stages,
+        ) => {
+            require(
+                value.is_finite() && (0.0..=128.0).contains(&value) && value.fract() == 0.0,
+                "stage count must be an integer in 0..128",
+            )?;
+            conditions.stages = value as u32;
+            return Ok(());
+        }
+        (
+            Operation::CalculateAmmoniaRecovery {
+                endpoint_volume_m3, ..
+            },
+            P::EndpointVolumeM3,
+        ) => endpoint_volume_m3,
         (Operation::Transfer { fraction, .. }, P::Fraction) => fraction,
         (Operation::WeighAdd { mass_kg, .. }, P::MassKg) => mass_kg,
         (

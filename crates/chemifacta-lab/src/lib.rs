@@ -1,5 +1,6 @@
 //! Display-independent, transactional LAB simulation. See docs/lab/M3b.md.
 #![doc = include_str!("../../../docs/lab/M3b.md")]
+pub mod ammonia_recovery;
 mod brine_adapter;
 mod chemistry;
 pub use brine_adapter::*;
@@ -285,6 +286,9 @@ impl Lab {
             if a.phase != Phase::Gas
                 || self.chemistry.species(&a.formula, a.phase)?
                     != self.chemistry.species("H2O", Phase::Gas)?
+                    && !(self.brine_mode
+                        && self.chemistry.species(&a.formula, a.phase)?
+                            == self.chemistry.species("NH3", Phase::Gas)?)
             {
                 return Err(LabError::Invalid(
                     "escaped inventory only supports water vapor".into(),
@@ -373,6 +377,62 @@ impl Lab {
         rng: &mut u64,
     ) -> Result<(), LabError> {
         match op {
+            Operation::RecoverAmmoniaPilot {
+                vessel,
+                lime_stock,
+                steam_stock,
+                absorber,
+                conditions,
+            } => {
+                self.distill_ammonia(
+                    b,
+                    vessel,
+                    lime_stock,
+                    steam_stock,
+                    absorber,
+                    conditions,
+                    false,
+                    r,
+                )?;
+            }
+            Operation::DistillAmmonia {
+                vessel,
+                lime_stock,
+                steam_stock,
+                absorber,
+                conditions,
+            } => {
+                self.distill_ammonia(
+                    b,
+                    vessel,
+                    lime_stock,
+                    steam_stock,
+                    absorber,
+                    conditions,
+                    true,
+                    r,
+                )?;
+            }
+            Operation::CalculateAmmoniaRecovery {
+                absorber,
+                titrant,
+                initial_ammonium_mol,
+                initial_acid_mol,
+                titrant_mol_per_m3,
+                endpoint_tolerance_mol,
+                endpoint_volume_m3,
+            } => {
+                r.measurements.push(self.calculate_ammonia_recovery(
+                    b,
+                    absorber,
+                    titrant,
+                    *initial_ammonium_mol,
+                    *initial_acid_mol,
+                    *titrant_mol_per_m3,
+                    *endpoint_tolerance_mol,
+                    *endpoint_volume_m3,
+                )?);
+            }
             Operation::ConfigureEquilibrium { vessel, settings } => {
                 if !self.brine_mode {
                     return Err(LabError::Invalid(

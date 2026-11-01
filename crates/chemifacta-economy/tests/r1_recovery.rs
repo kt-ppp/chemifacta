@@ -1,0 +1,186 @@
+use chemifacta_core::ammonia_recovery::RecoveryConditions;
+use chemifacta_economy::{
+    Economy,
+    regional::{FactorySize, RegionalIndustry},
+};
+use chemifacta_industry::{public::PublicScenario, scenario::fully_surveyed_knowledge};
+use chemifacta_process::soda::{SodaRoute, SodaSettings};
+use chemifacta_world::Region;
+
+fn fixture() -> (Region, RegionalIndustry, chemifacta_logistics::NodeId) {
+    let mut region = Region::generate(8141).unwrap();
+    for report in fully_surveyed_knowledge(&region).unwrap().reports() {
+        region.apply_survey(report.clone()).unwrap();
+    }
+    let runtime = RegionalIndustry::new(&mut region).unwrap();
+    let map = PublicScenario::build(&region, region.knowledge()).unwrap();
+    let city = region.truth().cities()[0].position;
+    let node = map
+        .network
+        .nodes()
+        .values()
+        .find(|n| n.position == city)
+        .unwrap()
+        .id;
+    (region, runtime, node)
+}
+
+#[test]
+fn new_factory_conditions_survive_cold_restore_and_daily_conservation() {
+    let (mut region, mut runtime, node) = fixture();
+    let mut economy = Economy::new(8141).unwrap();
+    economy.borrow("large").unwrap();
+    let conditions = RecoveryConditions::improved();
+    let settings = SodaSettings {
+        ammonia_recovery_conditions: Some(conditions),
+        ..Default::default()
+    };
+    let id = runtime
+        .build_scaled(
+            &mut region,
+            node,
+            SodaRoute::Solvay,
+            settings.clone(),
+            FactorySize::Pilot,
+            0.25,
+            &mut economy,
+        )
+        .unwrap();
+    assert_eq!(runtime.factories()[&id].soda_settings(), settings);
+    for _ in 0..5 {
+        runtime.advance_day(&mut region, &mut economy).unwrap();
+        assert!(runtime.conservation_audit(&region).unwrap().balanced);
+    }
+    assert!(runtime.factories()[&id].produced_days > 0);
+    let saved = runtime.save_json().unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&saved).unwrap();
+    assert_eq!(
+        json["runtime"]["factories"][id.to_string()]["ammonia_recovery_conditions"],
+        serde_json::to_value(conditions).unwrap()
+    );
+    let mut cold_region = Region::load_json(&region.save_json().unwrap()).unwrap();
+    let mut cold_runtime = RegionalIndustry::load_json(&saved, &cold_region).unwrap();
+    let mut cold_economy: Economy =
+        serde_json::from_slice(&serde_json::to_vec(&economy).unwrap()).unwrap();
+    assert_eq!(cold_runtime.save_json().unwrap(), saved);
+    for _ in 0..3 {
+        runtime.advance_day(&mut region, &mut economy).unwrap();
+        cold_runtime
+            .advance_day(&mut cold_region, &mut cold_economy)
+            .unwrap();
+        assert_eq!(
+            runtime.save_json().unwrap(),
+            cold_runtime.save_json().unwrap()
+        );
+        assert_eq!(
+            region.save_json().unwrap(),
+            cold_region.save_json().unwrap()
+        );
+        assert_eq!(economy, cold_economy);
+    }
+    let current = runtime.save_json().unwrap();
+    assert!(RegionalIndustry::load_json(&current, &region).is_ok());
+    let mut corrupt: serde_json::Value = serde_json::from_slice(&current).unwrap();
+    corrupt["runtime"]["factories"][id.to_string()]["ammonia_recovery_conditions"]["temperature_k"] =
+        serde_json::json!(500.0);
+    assert!(RegionalIndustry::load_json(&serde_json::to_vec(&corrupt).unwrap(), &region).is_err());
+}
+
+#[test]
+fn condition_cost_and_heat_capacity_are_shared_with_the_quote_at_every_size() {
+    let (region, runtime, node) = fixture();
+    let default = SodaSettings {
+        ammonia_recovery_conditions: Some(RecoveryConditions::default()),
+        ..Default::default()
+    };
+    let improved = SodaSettings {
+        ammonia_recovery_conditions: Some(RecoveryConditions::improved()),
+        ..Default::default()
+    };
+    let mut unsupported = improved.clone();
+    unsupported
+        .ammonia_recovery_conditions
+        .as_mut()
+        .unwrap()
+        .absorber
+        .water_ratio_kg_per_kg_feed_water = 2.0;
+    assert!(matches!(
+        runtime.quote_build_scaled(
+            &region,
+            node,
+            SodaRoute::Solvay,
+            unsupported,
+            FactorySize::Pilot,
+            0.25
+        ),
+        Err(chemifacta_economy::regional::RegionalError::UnsupportedAbsorberWater)
+    ));
+    let quote = |settings: SodaSettings, factor| {
+        runtime
+            .quote_build_scaled(
+                &region,
+                node,
+                SodaRoute::Solvay,
+                settings,
+                FactorySize::Pilot,
+                factor,
+            )
+            .unwrap()
+    };
+    let base = quote(default, 0.25);
+    let good = quote(improved.clone(), 0.25);
+    assert!(good.construction_silver > base.construction_silver);
+    assert!(good.equipment_count > base.equipment_count);
+    let mut old_scalar_changed = improved.clone();
+    old_scalar_changed.ammonia_recovery = 0.0;
+    let same = quote(old_scalar_changed, 0.25);
+    assert_eq!(good.feeds, same.feeds);
+    assert_eq!(good.outputs, same.outputs);
+    assert_eq!(good.capacity, same.capacity);
+    assert_eq!(good.construction_silver, same.construction_silver);
+    assert_eq!(good.operating_silver_per_day, same.operating_silver_per_day);
+    for factor in [0.1, 0.25, 0.5, 1.0] {
+        let q = quote(improved.clone(), factor);
+        assert_eq!(q.crew_count, 6);
+        assert!(q.product_kg_per_day <= q.capacity.heat_limit_kg_per_day);
+        assert!(q.product_kg_per_day <= q.capacity.volume_limit_kg_per_day);
+        assert!(q.product_kg_per_day <= q.capacity.recovery_volume_limit_kg_per_day.unwrap());
+        assert!(
+            q.capacity
+                .unit_heat_limits
+                .iter()
+                .any(|u| u.unit == "ammonia-stripper")
+        );
+        for limit in &q.capacity.unit_heat_limits {
+            assert!(q.product_kg_per_day <= limit.product_kg_per_day);
+        }
+    }
+    // At very long contact times the physical hold-up, not a chemistry flag,
+    // constrains throughput. Each extra stage paid above is its own cylinder.
+    let mut long_contact = improved;
+    long_contact
+        .ammonia_recovery_conditions
+        .as_mut()
+        .unwrap()
+        .contact_time_s = 1e8;
+    let slow = quote(long_contact, 0.25);
+    assert!(slow.product_kg_per_day < good.product_kg_per_day);
+    assert_eq!(slow.capacity.wet_bottleneck, "ammonia-stripper");
+    let mut invented_hardware = RecoveryConditions::improved();
+    invented_hardware.stage_efficiency = 0.99;
+    assert!(
+        runtime
+            .quote_build_scaled(
+                &region,
+                node,
+                SodaRoute::Solvay,
+                SodaSettings {
+                    ammonia_recovery_conditions: Some(invented_hardware),
+                    ..Default::default()
+                },
+                FactorySize::Pilot,
+                0.25
+            )
+            .is_err()
+    );
+}

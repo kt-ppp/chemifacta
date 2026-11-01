@@ -26,6 +26,8 @@ pub enum Stance {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DatumRef {
+    /// Explicit model estimate from a replay-validated pilot, not a measurement.
+    PilotRecovery,
     Observation(usize),
     Measurement(usize),
     Indicator,
@@ -60,6 +62,9 @@ impl ExpectedOutcome {
             (Self::Measurement(expected), Observable::Measurement(actual)) => {
                 expected.overlaps(&Quantity::from(actual))
             }
+            (Self::Measurement(expected), Observable::Estimate(actual)) => {
+                expected.overlaps(&actual)
+            }
             (Self::IndicatorColor(expected), Observable::Indicator(actual)) => *expected == actual,
             _ => false,
         }
@@ -87,6 +92,12 @@ pub enum IndustrialRunKind {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum EvidenceRole {
+    /// R1 adapter: legacy Industrial remains inert; only an authenticated pilot
+    /// with prospective prediction and laboratory prerequisites can promote.
+    RecoveryPilot {
+        prediction: PredictionId,
+        baseline: EvidenceId,
+    },
     Observation,
     Validation {
         prediction: PredictionId,
@@ -138,6 +149,7 @@ impl Claim {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Contribution {
+    PredictedPilotAgreement,
     RelevantObservable,
     SupportsHypothesis,
     ContradictsClaim,
@@ -147,6 +159,8 @@ pub enum Contribution {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EvidenceLimitation {
+    PilotRecordRequired,
+    ReproducibilityRequired,
     NoHypothesis,
     NotSupporting,
     PredictionNotPrior,
@@ -184,6 +198,7 @@ pub struct ClaimAssessment {
 }
 
 pub(crate) enum Observable<'a> {
+    Estimate(Quantity),
     Observation(&'a ObservationKind),
     Measurement(&'a chemifacta_lab::Measurement),
     Indicator(Color),
@@ -191,7 +206,11 @@ pub(crate) enum Observable<'a> {
 
 impl Observable<'_> {
     fn calibrated(&self) -> bool {
-        !matches!(self, Self::Measurement(m) if m.calibration != Calibration::Calibrated)
+        match self {
+            Self::Estimate(_) => false,
+            Self::Measurement(m) => m.calibration == Calibration::Calibrated,
+            _ => true,
+        }
     }
 }
 
@@ -205,6 +224,12 @@ impl Notebook {
             .get(source.step)
             .ok_or_else(|| ResearchError::Missing("evidence step".into()))?;
         match source.datum {
+            DatumRef::PilotRecovery => self.recovery_pilot(source.record).map(|p| {
+                Observable::Estimate(Quantity::exact(
+                    p.recovery_fraction,
+                    crate::QuantityUnit::Fraction,
+                ))
+            }),
             DatumRef::Observation(index) => step
                 .report
                 .observations
@@ -231,10 +256,14 @@ impl Notebook {
         )?;
         self.observable(e.source)?;
         match &e.role {
-            EvidenceRole::Validation {
+            EvidenceRole::RecoveryPilot {
                 prediction,
                 baseline,
-                control,
+            }
+            | EvidenceRole::Validation {
+                prediction,
+                baseline,
+                control: _,
             } => {
                 require(
                     claim.predictions.contains_key(prediction),
@@ -244,7 +273,11 @@ impl Notebook {
                     claim.evidence.contains_key(baseline) && *baseline != e.id,
                     "missing/self baseline",
                 )?;
-                if let Some(control) = control {
+                if let EvidenceRole::Validation {
+                    control: Some(control),
+                    ..
+                } = &e.role
+                {
                     self.observable(control.source)?;
                     control.expected.validate()?;
                 }
@@ -331,6 +364,7 @@ impl Notebook {
             explanations.insert(evidence.id, explanation);
         }
         let mut reproducible = false;
+        let mut reproduced = BTreeMap::<RecordId, u64>::new();
         for evidence in claim.evidence.values() {
             if let EvidenceRole::Reproduction { baseline } = evidence.role {
                 let mut limits = Vec::new();
@@ -340,9 +374,45 @@ impl Notebook {
                     .ok_or_else(|| ResearchError::Missing("assessment entry".into()))?;
                 if limits.is_empty() {
                     reproducible = true;
+                    if let Some(base) = claim.evidence.get(&baseline) {
+                        let event = self.stored_record(evidence.source.record)?.event;
+                        reproduced
+                            .entry(base.source.record)
+                            .and_modify(|e| *e = (*e).min(event))
+                            .or_insert(event);
+                    }
                     entry
                         .contributions
                         .push(Contribution::IndependentAgreementWithinUncertainty);
+                }
+                entry.limitations.extend(limits);
+            }
+        }
+        let mut industrial = false;
+        for evidence in claim.evidence.values() {
+            if let EvidenceRole::RecoveryPilot {
+                prediction,
+                baseline,
+            } = evidence.role
+            {
+                let mut limits = Vec::new();
+                self.pilot_limits(
+                    claim,
+                    evidence,
+                    prediction,
+                    baseline,
+                    &reproduced,
+                    &validated,
+                    &mut limits,
+                )?;
+                let entry = explanations
+                    .get_mut(&evidence.id)
+                    .ok_or_else(|| ResearchError::Missing("assessment entry".into()))?;
+                if limits.is_empty() {
+                    industrial = true;
+                    entry
+                        .contributions
+                        .push(Contribution::PredictedPilotAgreement);
                 }
                 entry.limitations.extend(limits);
             }
@@ -351,6 +421,8 @@ impl Notebook {
             KnowledgeStage::Unobserved
         } else if claim.hypothesis.is_none() || !supporting || !contradictions.is_empty() {
             KnowledgeStage::Observed
+        } else if !validated.is_empty() && reproducible && industrial {
+            KnowledgeStage::IndustrialEstablished
         } else if !validated.is_empty() && reproducible {
             KnowledgeStage::Reproducible
         } else if !validated.is_empty() {
@@ -363,6 +435,84 @@ impl Notebook {
             contradictions,
             explanations: explanations.into_values().collect(),
         })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn pilot_limits(
+        &self,
+        claim: &Claim,
+        evidence: &Evidence,
+        prediction: PredictionId,
+        baseline: EvidenceId,
+        reproduced: &BTreeMap<RecordId, u64>,
+        validated: &BTreeSet<RecordId>,
+        limits: &mut Vec<EvidenceLimitation>,
+    ) -> Result<(), ResearchError> {
+        use EvidenceLimitation as L;
+        let predicted = claim
+            .predictions
+            .get(&prediction)
+            .ok_or_else(|| ResearchError::Missing("pilot prediction".into()))?;
+        let baseline = claim
+            .evidence
+            .get(&baseline)
+            .ok_or_else(|| ResearchError::Missing("pilot laboratory baseline".into()))?;
+        let current = self.stored_record(evidence.source.record)?;
+        let original = self.stored_record(baseline.source.record)?;
+        if !reproduced
+            .get(&baseline.source.record)
+            .is_some_and(|event| *event < predicted.event)
+        {
+            limits.push(L::ReproducibilityRequired);
+        }
+        if !validated.contains(&baseline.source.record) {
+            limits.push(L::BaselineNotValidated);
+        }
+        if evidence.stance != Stance::Supports {
+            limits.push(L::NotSupporting);
+        }
+        if baseline.stance != Stance::Supports {
+            limits.push(L::BaselineNotSupporting);
+        }
+        if predicted.event >= current.event {
+            limits.push(L::PredictionNotPrior);
+        }
+        if original.event >= predicted.event {
+            limits.push(L::BaselineNotPrior);
+        }
+        if !current.record.independent_of(&original.record) {
+            limits.push(L::NotIndependent);
+        }
+        if self.recovery_pilot(evidence.source.record).is_none()
+            || evidence.source.datum != DatumRef::PilotRecovery
+        {
+            limits.push(L::PilotRecordRequired);
+        }
+        if !self
+            .recovery_conditions(evidence.source.record)
+            .zip(self.recovery_conditions(baseline.source.record))
+            .is_some_and(|(a, b)| crate::ammonia_recovery::same_operating_conditions(a, b))
+        {
+            limits.push(L::ConditionsDiffer);
+        }
+        let actual = self.observable(evidence.source)?;
+        if !predicted.prediction.expected.matches(actual) {
+            limits.push(L::PredictionMismatch);
+        }
+        // Hardware stage counts differ between LAB and PILOT. The analytical
+        // acid trap establishes stripping behaviour; the pilot prediction
+        // tests the different, combined stripping + water-absorption boundary.
+        if let (Observable::Estimate(_), Observable::Measurement(measured)) = (
+            self.observable(evidence.source)?,
+            self.observable(baseline.source)?,
+        ) {
+            if measured.unit != chemifacta_lab::Unit::Fraction {
+                limits.push(L::UnitMismatch);
+            }
+        } else {
+            limits.push(L::QuantitativeComparisonRequired);
+        }
+        Ok(())
     }
 
     fn validation_limits(

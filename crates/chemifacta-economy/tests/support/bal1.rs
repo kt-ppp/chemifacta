@@ -255,6 +255,24 @@ pub fn measure_scaled(
         ammonia_recovery: recovery,
         ..SodaSettings::default()
     };
+    measure_settings(
+        region, runtime, map, site, candidate, route, settings, factor,
+    )
+}
+
+/// R1 reuses the SX1 accounting and physical operation with explicit settings.
+/// The legacy wrapper above deliberately retains its original numerical path.
+#[allow(clippy::too_many_arguments)]
+pub fn measure_settings(
+    region: &Region,
+    runtime: &RegionalIndustry,
+    map: &PublicScenario,
+    site: &str,
+    candidate: NodeId,
+    route: SodaRoute,
+    settings: SodaSettings,
+    factor: f64,
+) -> Result<Case> {
     let quote = runtime.quote_build_scaled(
         region,
         candidate,
@@ -265,6 +283,10 @@ pub fn measure_scaled(
     )?;
     let costs = Costs::bundled()?;
     let plan = ProcessPlan::solve(&ProcessModel::soda()?, route, settings)?;
+    let recovery = plan
+        .metrics
+        .ammonia_recovery_fraction
+        .unwrap_or(plan.settings.ammonia_recovery);
     let mut expenses = Expenses {
         labor: Economy::new(SEED)?.labor_quote(quote.crew_count)?,
         heat: ceil(
@@ -299,7 +321,16 @@ pub fn measure_scaled(
     // Its Disposal ledger measures upstream purification omitted from the quote.
     let mut r = region.clone();
     let mut sim = runtime.clone();
-    let mut account = Economy::new(SEED)?;
+    let mut account = if plan.settings.ammonia_recovery_conditions.is_some() {
+        // R1's many-stage demonstration can exceed the available loan. This
+        // treasury is only for verifying one real procurement day; the cash
+        // forecast below still uses the player's actual funds and loan limits.
+        let mut config = EconomyConfig::bundled()?;
+        config.starting_funds = 100_000_000;
+        Economy::with_config(SEED, config, OrderDefinition::bundled()?)?
+    } else {
+        Economy::new(SEED)?
+    };
     account.borrow("medium")?;
     sim.build_scaled(
         &mut r,

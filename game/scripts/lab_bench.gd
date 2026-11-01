@@ -17,6 +17,7 @@ const COLOR_NAMES := {
 	"Yellow": "黄色", "Green": "緑色", "Blue": "青色", "RedViolet": "赤紫色", "Violet": "紫色", "OrangeRed": "橙赤色", "PaleGreen": "淡緑色",
 }
 const NOTICE_TEXT := {
+	"QuantitativeAcidTrapStrippingRecovery": "酸で全量を捕集して測った、追い出し側の回収率です。",
 	"ApproximateModel": "近似モデルを使用。物性・体積・装置条件には簡略化があります。",
 	"NoKinetics": "平衡を即時に計算。反応速度・到達時間は再現しません。",
 	"GasReactionsNotModeled": "気体の反応はモデルの対象外です。",
@@ -204,6 +205,7 @@ func _build_header(parent: Control) -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
+	_button(row, "アンモニアの回収", func(): load("res://scripts/recovery_panel.gd").open(self, "lab"), false, "OpenAmmoniaRecovery")
 	var navigation := _button(row, "化学式ラボ", func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
 	_actions.erase(navigation)
 	_button(row, "保存", func():
@@ -1088,6 +1090,8 @@ func _observation_text(observation: Dictionary) -> String:
 			details = kind[name]
 	var text := "観察（詳細表示は未対応）"
 	match name:
+		"PungentGasEvolving": text = "刺激臭のある気体が出ている"
+		"GasEvolutionStopped": text = "気体が出なくなった"
 		"NoVisibleChange": text = "目立った変化なし"
 		"PrecipitateAppeared": text = "沈殿が現れた（%s）" % _color_name(str(details.get("color", "Unspecified")))
 		"SolidDisappeared": text = "固体が見えなくなった"
