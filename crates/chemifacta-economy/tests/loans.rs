@@ -27,14 +27,15 @@ fn spend_all(economy: &mut Economy) {
 }
 
 #[test]
-fn approved_three_contracts_have_stable_order_one_active_each_and_separate_liabilities() {
+fn approved_four_contracts_have_stable_order_one_active_each_and_separate_liabilities() {
     let mut e = economy();
     let quotes = e.loan_quotes();
-    assert_eq!(quotes.len(), 3);
+    assert_eq!(quotes.len(), 4);
     for (quote, (kind, name, principal, rate, years)) in quotes.iter().zip([
-        ("small", "小口", 10_000, 5, 2),
-        ("medium", "中口", 25_000, 7, 2),
-        ("large", "大口", 50_000, 9, 3),
+        ("small", "小口", 1_000_000, 5, 2),
+        ("medium", "中口", 3_000_000, 7, 2),
+        ("large", "大口", 6_000_000, 9, 3),
+        ("long", "長期借入", 3_000_000, 7, 10),
     ]) {
         assert_eq!(quote.kind, kind);
         assert_eq!(quote.name, name);
@@ -49,7 +50,7 @@ fn approved_three_contracts_have_stable_order_one_active_each_and_separate_liabi
             quote.daily_principal + quote.daily_interest
         );
     }
-    for kind in ["large", "small", "medium"] {
+    for kind in ["large", "small", "medium", "long"] {
         let loan = e.borrow(kind).unwrap();
         assert_eq!(loan.remaining_balance, loan.principal);
         assert_eq!(loan.remaining_principal, loan.principal);
@@ -61,14 +62,14 @@ fn approved_three_contracts_have_stable_order_one_active_each_and_separate_liabi
         assert!(e.borrow(kind).is_err());
         assert_eq!(snapshot(&e), before);
     }
-    assert_eq!(e.player_view().funds, 93_000);
-    assert_eq!(category_sum(&e, LedgerCategory::Loan), 85_000);
+    assert_eq!(e.player_view().funds, 13_180_000);
+    assert_eq!(category_sum(&e, LedgerCategory::Loan), 13_000_000);
     assert_eq!(
         e.loan_views()
             .iter()
             .map(|l| l.kind.as_str())
             .collect::<Vec<_>>(),
-        ["small", "medium", "large"]
+        ["small", "medium", "large", "long"]
     );
     assert!(e.loan_quotes().iter().all(|q| !q.can_borrow));
     assert_eq!(e.player_view().loans, e.loan_views());
@@ -113,6 +114,12 @@ fn each_full_annuity_term_balances_exactly_and_cumulative_rounding_preserves_int
     for quote in economy().loan_quotes() {
         let mut e = economy();
         e.borrow(&quote.kind).unwrap();
+        e.credit(
+            LedgerCategory::Sale,
+            quote.total_interest,
+            "明示的な利息試験資金",
+        )
+        .unwrap();
         // Independent analytical annuity; production code uses only integers.
         let rate = quote.annual_interest_percent as f64 / 100.0 / 365.0;
         let annuity =
@@ -159,7 +166,7 @@ fn each_full_annuity_term_balances_exactly_and_cumulative_rounding_preserves_int
             category_sum(&e, LedgerCategory::Interest),
             quote.total_interest
         );
-        assert_eq!(e.player_view().funds, 8000 - quote.total_interest);
+        assert_eq!(e.player_view().funds, 180000);
         let entries = e.player_view().ledger.len();
         assert!(e.advance_day(0).unwrap().loan_payments.is_empty());
         assert_eq!(e.player_view().ledger.len(), entries);
@@ -211,8 +218,8 @@ fn same_day_prepayment_has_no_interest_and_can_reborrow_atomically() {
         e.borrow("small").unwrap();
         let report = e.repay_loan("small").unwrap();
         assert!(report.paid);
-        assert_eq!((report.required, report.interest), (10_000, 0));
-        assert_eq!(e.player_view().funds, 8000);
+        assert_eq!((report.required, report.interest), (1_000_000, 0));
+        assert_eq!(e.player_view().funds, 180000);
     }
     assert_eq!(category_sum(&e, LedgerCategory::Interest), 0);
     e.validate().unwrap();
@@ -226,11 +233,11 @@ fn insufficient_cash_advances_time_carries_debt_and_returns_approved_public_mess
     let before = snapshot(&e);
     let report = e.repay_loan("small").unwrap();
     assert!(!report.paid);
-    assert_eq!(report.required, 10_000);
+    assert_eq!(report.required, 1_000_000);
     assert_eq!(report.available, 0);
     assert_eq!(
         report.message.as_deref(),
-        Some("返済に必要な資金が足りません（必要 10000 銀／現在 0 銀）。")
+        Some("返済に必要な資金が足りません（必要 1,000,000 銀／現在 0 銀）。")
     );
     assert_eq!(snapshot(&e), before);
     let entries = e.player_view().ledger.len();
@@ -249,7 +256,8 @@ fn insufficient_cash_advances_time_carries_debt_and_returns_approved_public_mess
         assert_eq!(
             report.loan_payments[0].message,
             Some(format!(
-                "返済に必要な資金が足りません（必要 {due} 銀／現在 0 銀）。"
+                "返済に必要な資金が足りません（必要 {} 銀／現在 0 銀）。",
+                chemifacta_economy::format_silver(due)
             ))
         );
         assert_eq!(e.player_view().ledger.len(), entries);
@@ -259,10 +267,19 @@ fn insufficient_cash_advances_time_carries_debt_and_returns_approved_public_mess
             view.loan_status_message.as_deref(),
             Some("返済が滞っています")
         );
-        assert_eq!(view.loans[0].message, Some(format!("未払 {arrears} 銀")));
+        assert_eq!(
+            view.loans[0].message,
+            Some(format!(
+                "未払 {} 銀",
+                chemifacta_economy::format_silver(arrears)
+            ))
+        );
         assert_eq!(view.loans[0].arrears_interest, accrued_interest);
-        assert_eq!(view.loans[0].remaining_principal, 10_000);
-        assert_eq!(view.loans[0].remaining_balance, 10_000 + accrued_interest);
+        assert_eq!(view.loans[0].remaining_principal, 1_000_000);
+        assert_eq!(
+            view.loans[0].remaining_balance,
+            1_000_000 + accrued_interest
+        );
         let before = snapshot(&e);
         assert!(e.borrow("medium").is_err());
         assert!(e.loan_quotes().iter().all(|q| !q.can_borrow));
@@ -366,7 +383,7 @@ fn identical_cashflow_and_save_resume_replay_identical_loan_states_and_ledgers()
         for _ in 0..5 {
             e.advance_day(0).unwrap();
         }
-        e.credit(LedgerCategory::Sale, 2000, "販売").unwrap();
+        e.credit(LedgerCategory::Sale, 200000, "販売").unwrap();
         e.advance_day(0).unwrap();
     }
     assert_eq!(a, b);
@@ -400,7 +417,7 @@ fn loan_overflow_and_corrupted_state_or_commands_are_rejected_atomically() {
         ("/state/loans/0/principal_paid", json!(u64::MAX)),
         ("/state/loans/0/interest_paid", json!(0)),
         ("/commands/0/kind", json!("large")),
-        ("/state/ledger/0/amount", json!(10_001)),
+        ("/state/ledger/0/amount", json!(1_000_001)),
         ("/state/ledger/1/category", json!("interest")),
     ] {
         let mut corrupt = saved.clone();
@@ -425,7 +442,7 @@ fn loan_overflow_and_corrupted_state_or_commands_are_rejected_atomically() {
     assert!(serde_json::from_value::<Economy>(unknown).is_err());
 
     let mut full = economy();
-    full.credit(LedgerCategory::Sale, MAX_MONEY - 8000, "販売")
+    full.credit(LedgerCategory::Sale, MAX_MONEY - 180000, "販売")
         .unwrap();
     let before = snapshot(&full);
     assert!(full.borrow("small").is_err());
@@ -433,7 +450,7 @@ fn loan_overflow_and_corrupted_state_or_commands_are_rejected_atomically() {
 }
 
 #[test]
-fn legacy_archives_keep_their_old_balances_and_need_no_loan_state() {
+fn current_revision_archives_can_omit_an_empty_loan_state() {
     for legacy_market in [false, true] {
         let mut config = chemifacta_economy::EconomyConfig::bundled().unwrap();
         if legacy_market {
@@ -453,11 +470,11 @@ fn legacy_archives_keep_their_old_balances_and_need_no_loan_state() {
         assert!(saved["state"].get("loans").is_none());
         let mut restored: Economy = serde_json::from_value(saved.clone()).unwrap();
         assert_eq!(snapshot(&restored), saved);
-        assert_eq!(restored.player_view().funds, 7087);
+        assert_eq!(restored.player_view().funds, 179087);
         assert!(restored.loan_views().is_empty());
         assert_eq!(restored.next_repayment_due(), 0);
         restored.borrow("medium").unwrap();
-        assert_eq!(restored.player_view().funds, 32_087);
+        assert_eq!(restored.player_view().funds, 3_179_087);
         restored.validate().unwrap();
     }
 }

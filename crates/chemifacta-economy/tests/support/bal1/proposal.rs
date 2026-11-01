@@ -2,15 +2,6 @@
 //! No apparatus rating or new physical law is asserted by this calculation.
 use super::*;
 
-pub struct CapacityProposal {
-    pub case: Case,
-    pub volume_limit_kg_day: f64,
-    pub heat_limit_kg_day: f64,
-    pub thermal_bottleneck: String,
-    pub residence_hours: f64,
-    pub workers: u64,
-}
-
 /// Use M14's source inventories, whole-litre withdrawals and integer-gram
 /// ore extraction, holding initial composition fixed. Cross-checked against
 /// actual first-day M14 procurement ledger for every baseline case.
@@ -134,78 +125,6 @@ pub fn upstream_disposal(
     ))
 }
 
-/// Proposal: 2 operators per 8h shift, 3 shifts. Volume uses existing 70% fill
-/// and 1000 kg/m3 density proxy, with explicit uncalibrated residence time.
-/// Thermal limit uses actual unit heat, existing bottom area/U proxy and a
-/// stated 200 K driving difference, which is NOT validated kiln UA data.
-pub fn measure(
-    base: &Case,
-    region: &Region,
-    runtime: &RegionalIndustry,
-    map: &PublicScenario,
-    residence_hours: f64,
-) -> Result<CapacityProposal> {
-    let model = ProcessModel::soda()?;
-    let (graph, state, metrics) = base.quote.settings.solve(&model, base.route)?;
-    assert!(state.balance.closes(1e-8, 1e-8));
-    let wet_unit = if base.route == SodaRoute::Solvay {
-        "carbonation-tower"
-    } else {
-        "leacher"
-    };
-    let wet = graph
-        .nodes
-        .iter()
-        .find(|n| n.id == wet_unit)
-        .ok_or("wet unit")?;
-    let mass_s = wet
-        .inputs
-        .iter()
-        .map(|id| state.streams[id].mass_flow(&model).map(|m| m.0))
-        .collect::<std::result::Result<Vec<_>, _>>()?
-        .iter()
-        .sum::<f64>();
-    let volume_limit_kg_day = wet.dimensions.working_volume_m3()
-        * model.parameters.water_density_kg_m3
-        / (residence_hours * 3600.0 * mass_s)
-        * metrics.product_kg_s
-        * 86400.0;
-    let mut heat_limit_kg_day = f64::INFINITY;
-    let mut thermal_bottleneck = String::new();
-    for node in &graph.nodes {
-        let result = &state.units[&node.id];
-        let heat = if let Some(burn) = &result.combustion {
-            burn.lower_heating_power.0 - result.rejected_heat.0
-        } else {
-            result.external_heat.0.max(0.0)
-        };
-        if heat <= 0.0 {
-            continue;
-        }
-        let limit =
-            model.parameters.heat_transfer_w_m2_k * node.dimensions.heating_area_m2() * 200.0
-                / heat
-                * metrics.product_kg_s
-                * 86400.0;
-        if limit < heat_limit_kg_day {
-            heat_limit_kg_day = limit;
-            thermal_bottleneck = node.id.clone();
-        }
-    }
-    assert!(matches!(wet.unit, chemifacta_process::Unit::Chemical(_)));
-    assert!(state.units[wet_unit].residence_time_s.is_none());
-    let q = volume_limit_kg_day.min(heat_limit_kg_day);
-    let case = at_output(base, region, runtime, map, q, base.population)?;
-    Ok(CapacityProposal {
-        case,
-        volume_limit_kg_day,
-        heat_limit_kg_day,
-        thermal_bottleneck,
-        residence_hours,
-        workers: 6,
-    })
-}
-
 /// Same train operated at a stated daily output (e.g. demand-limited turndown).
 /// Caller verifies it does not exceed the independent capacity estimate.
 pub fn at_output(
@@ -231,7 +150,7 @@ pub fn at_output(
     let costs = Costs::bundled()?;
     let workers = 2 * 3;
     let mut expenses = Expenses {
-        labor: workers * 3,
+        labor: workers * EconomyConfig::bundled()?.labor_per_equipment_day,
         heat: ceil(metrics.external_heating_gj_per_t * q / 1000.0 * costs.external_heat_per_gj),
         ..Expenses::default()
     };

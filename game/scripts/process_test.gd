@@ -97,11 +97,15 @@ func run() -> void:
 	var note_before: Dictionary = ws.notebook.get_state()
 	var facility_before: String = fw.data.export_json()
 	payload.facility_json = "{bad"
-	write(JSON.stringify(payload))
+	write(Archive.encode(JSON.stringify(payload)).json)
 	check(not ws.load_workspace(PATH).ok,"reject corrupt bundled facility")
 	check(ws.notebook.get_state() == note_before and fw.data.export_json() == facility_before,"whole bundle restore atomic")
 	payload = Archive.decode(saved).payload
 	payload.erase("facility_json")
+	payload.erase("economy_json")
+	payload.erase("world_json")
+	payload.erase("economic_revision")
+	payload.schema = 1 # Historical scientific-only bundles carry no old money.
 	write(JSON.stringify(payload))
 	check(ws.load_workspace(PATH).ok,"legacy bundle without facility loads")
 	check(fw.data.export_json() == facility_before,"legacy load retains facility")

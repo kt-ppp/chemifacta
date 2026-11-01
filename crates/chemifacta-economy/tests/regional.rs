@@ -3,6 +3,18 @@ use chemifacta_industry::{public::PublicScenario, scenario::fully_surveyed_knowl
 use chemifacta_process::soda::{SodaRoute, SodaSettings};
 use chemifacta_world::{Region, WaterLiters};
 
+fn city_candidate(region: &Region) -> chemifacta_logistics::NodeId {
+    let topology = PublicScenario::build(region, region.knowledge()).unwrap();
+    let city = region.truth().cities()[0].position;
+    topology
+        .network
+        .nodes()
+        .values()
+        .find(|n| n.position == city)
+        .unwrap()
+        .id
+}
+
 fn surveyed() -> Region {
     let mut region = Region::generate(0x4348454d).unwrap();
     for report in fully_surveyed_knowledge(&region).unwrap().reports() {
@@ -146,7 +158,7 @@ fn freight_delays_production_source_depletion_waste_and_ledger() {
             .any(|e| e.category == LedgerCategory::Disposal)
     );
     assert_eq!(
-        8000i64
+        Economy::new(99).unwrap().player_view().funds as i64
             + account
                 .player_view()
                 .ledger
@@ -301,9 +313,16 @@ fn factory_can_fulfill_the_200kg_soda_order() {
         runtime.advance_day(&mut region, &mut account).unwrap();
     }
     let lot = runtime.warehouse_vessel(id).unwrap();
+    let expected_reward = account
+        .player_view()
+        .orders
+        .iter()
+        .find(|order| order.id == "soda_ash")
+        .unwrap()
+        .reward;
     let report = account.submit_order("soda_ash", &lot).unwrap();
     assert!(report.consume_submission, "{:?}", report.inspection);
-    assert_eq!(report.credited_funds, 14000);
+    assert_eq!(report.credited_funds, expected_reward);
     runtime.consume_warehouse(id).unwrap();
     assert!(runtime.conservation_audit(&region).unwrap().balanced);
 }
@@ -388,7 +407,16 @@ fn pilot_quote_uses_actual_flowsheet_dimensions_and_requires_financing() {
     // Twenty-nine standard 1 m cylinders: 1000*(pi/4)^0.6 silver each.
     // This guards the former accidental 0.1 m LAB replacement (398 silver).
     assert_eq!(quote.equipment_count, 29);
-    assert_eq!(quote.construction_silver, 25_088);
+    let raw_m7 = 29.0 * (std::f64::consts::PI / 4.0).powf(0.6) * 1000.0;
+    let calibrated = chemifacta_industry::capital::CapitalSettings::bundled()
+        .unwrap()
+        .cost(raw_m7)
+        .unwrap()
+        .ceil() as u64;
+    assert_eq!(quote.construction_silver, calibrated);
+    assert_eq!(quote.crew_per_shift, 2);
+    assert_eq!(quote.shifts_per_day, 3);
+    assert_eq!(quote.crew_count, 6);
     assert!(quote.construction_silver > Economy::new(1).unwrap().player_view().funds);
 }
 
@@ -412,4 +440,299 @@ fn loan_service_is_reserved_without_stopping_the_world_on_arrears() {
     assert!(account.arrears_total() > 0);
     assert!(account.borrow("small").is_err());
     assert!(runtime.conservation_audit(&region).unwrap().balanced);
+}
+
+#[test]
+fn sized_quotes_use_evaluated_capacity_for_every_chemical_and_crew() {
+    let mut region = surveyed();
+    let runtime = RegionalIndustry::new(&mut region).unwrap();
+    let candidate = city_candidate(&region);
+    let model = chemifacta_process::ProcessModel::soda().unwrap();
+    for route in [SodaRoute::Leblanc, SodaRoute::Solvay] {
+        let settings = SodaSettings {
+            ammonia_recovery: 0.995,
+            ..Default::default()
+        };
+        let (_, _, metrics) = settings.solve(&model, route).unwrap();
+        for size in [FactorySize::Pilot, FactorySize::Industry] {
+            let result =
+                runtime.quote_build_sized(&region, candidate, route, settings.clone(), size);
+            if size == FactorySize::Industry {
+                // The current standard road network is smaller than an
+                // INDUSTRY train. Capacity must not bypass actual freight.
+                assert!(
+                    result
+                        .unwrap_err()
+                        .to_string()
+                        .contains("no compatible surveyed transport route")
+                );
+                continue;
+            }
+            let quote = result.unwrap();
+            assert_eq!(quote.product_kg_per_day, quote.capacity.product_kg_per_day);
+            assert_eq!(
+                quote.crew_count,
+                quote.crew_per_shift * quote.shifts_per_day
+            );
+            assert_eq!(
+                quote.crew_count,
+                if size == FactorySize::Pilot { 6 } else { 12 }
+            );
+            for load in &metrics.location_loads {
+                if load.incoming && !load.transport_required {
+                    continue;
+                }
+                if load
+                    .species_kg_per_t_product
+                    .values()
+                    .all(|kg| (kg * quote.product_kg_per_day / 1000.0 * 1e9).round() == 0.0)
+                {
+                    continue;
+                }
+                let stock = if load.incoming {
+                    &quote
+                        .feeds
+                        .iter()
+                        .find(|f| f.port == load.port)
+                        .unwrap()
+                        .daily_stock
+                } else {
+                    // Zero boundary lots are deliberately omitted.
+                    if !quote.outputs.contains_key(&load.port) {
+                        assert!(load.species_kg_per_t_product.values().all(|kg| {
+                            (kg * quote.product_kg_per_day / 1000.0 * 1e9).round() == 0.0
+                        }));
+                        continue;
+                    }
+                    &quote.outputs[&load.port]
+                };
+                for (species, kg_per_t) in &load.species_kg_per_t_product {
+                    let chemical = chemifacta_environment::Chemical::from_species(species).unwrap();
+                    assert_eq!(
+                        stock.mass(&chemical).0,
+                        (kg_per_t * quote.product_kg_per_day / 1000.0 * 1e9).round() as u128
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn sized_runtime_pays_crew_keeps_lab_charge_and_roundtrips_all_mass() {
+    for (size, factor) in [
+        (FactorySize::Pilot, 0.1),
+        (FactorySize::Pilot, 0.25),
+        (FactorySize::Pilot, 0.5),
+        (FactorySize::Pilot, 1.0),
+        (FactorySize::Industry, 1.0),
+    ] {
+        let mut region = surveyed();
+        let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+        let candidate = city_candidate(&region);
+        let mut account = Economy::new(17).unwrap();
+        // Explicit test capital, not evidence of ordinary player financing.
+        account
+            .credit(LedgerCategory::Sale, 1_000_000_000, "capacity test capital")
+            .unwrap();
+        let settings = SodaSettings {
+            ammonia_recovery: 0.995,
+            carbonation_temperature_k: 303.15,
+            ..Default::default()
+        };
+        let (_, _, metrics) = settings
+            .solve(
+                &chemifacta_process::ProcessModel::soda().unwrap(),
+                SodaRoute::Solvay,
+            )
+            .unwrap();
+        let before = (region.clone(), runtime.clone(), account.clone());
+        let built = runtime.build_scaled(
+            &mut region,
+            candidate,
+            SodaRoute::Solvay,
+            settings,
+            size,
+            factor,
+            &mut account,
+        );
+        if size == FactorySize::Industry {
+            assert!(
+                built
+                    .unwrap_err()
+                    .to_string()
+                    .contains("no compatible surveyed transport route")
+            );
+            assert_eq!(before, (region, runtime, account));
+            continue;
+        }
+        let id = built.unwrap();
+        assert_eq!(runtime.factories()[&id].capacity_factor, factor);
+        let mut active_days = 0;
+        for _ in 0..12 {
+            let before = runtime.warehouse()[&id].total().unwrap().0;
+            let report = runtime
+                .advance_day_with_equipment(&mut region, &mut account, 11)
+                .unwrap();
+            let crew = if report.produced.contains(&id) {
+                active_days += 1;
+                let product = runtime.factories()[&id].outputs["product"]
+                    .total()
+                    .unwrap()
+                    .0;
+                assert_eq!(
+                    runtime.warehouse()[&id].total().unwrap().0 - before,
+                    product
+                );
+                runtime.factories()[&id].crew_count
+            } else {
+                0
+            };
+            assert_eq!(
+                report.economy.labor_cost,
+                account.labor_quote(11 + crew).unwrap()
+            );
+            let expected_heat = if crew > 0 {
+                (metrics.external_heating_gj_per_t * runtime.factories()[&id].product_kg_per_day
+                    / 1000.0
+                    * chemifacta_industry::Costs::bundled()
+                        .unwrap()
+                        .external_heat_per_gj)
+                    .ceil() as i64
+            } else {
+                0
+            };
+            let billed_heat = account
+                .player_view()
+                .ledger
+                .iter()
+                .filter(|e| {
+                    e.day == report.day
+                        && e.category == LedgerCategory::FuelAndRawMaterial
+                        && e.description == FactoryMethod::Ammonia.label()
+                })
+                .map(|e| -e.amount)
+                .sum::<i64>();
+            assert_eq!(billed_heat, expected_heat);
+            assert!(runtime.conservation_audit(&region).unwrap().balanced);
+        }
+        assert!(active_days > 0, "{size:?} did not run");
+        let bytes = runtime.save_json().unwrap();
+        let mut restored = RegionalIndustry::load_json(&bytes, &region).unwrap();
+        assert_eq!(restored, runtime);
+        let mut other_world = region.clone();
+        let mut other_account = account.clone();
+        runtime
+            .advance_day_with_equipment(&mut region, &mut account, 11)
+            .unwrap();
+        restored
+            .advance_day_with_equipment(&mut other_world, &mut other_account, 11)
+            .unwrap();
+        assert_eq!(runtime, restored);
+        assert_eq!(region, other_world);
+        assert_eq!(account, other_account);
+    }
+}
+
+#[test]
+fn design_factor_quotes_apply_the_same_dimensional_construction_law() {
+    let mut region = surveyed();
+    let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+    let candidate = city_candidate(&region);
+    let mut account = Economy::new(17).unwrap();
+    for route in [SodaRoute::Solvay, SodaRoute::Leblanc] {
+        let settings = SodaSettings::default();
+        let base = runtime
+            .quote_build(&region, candidate, route, settings.clone())
+            .unwrap();
+        for factor in capacity::CAPACITY_FACTORS {
+            let quote = runtime
+                .quote_build_scaled(
+                    &region,
+                    candidate,
+                    route,
+                    settings.clone(),
+                    FactorySize::Pilot,
+                    factor,
+                )
+                .unwrap();
+            assert_eq!(quote.capacity_factor, factor);
+            assert!((quote.product_kg_per_day / base.product_kg_per_day - factor).abs() < 1e-12);
+            // Both quotes independently ceil the same calibrated M7 law.
+            assert!(
+                (quote.construction_silver as f64
+                    - base.construction_silver as f64 * factor.powf(0.6))
+                .abs()
+                    < 2.0
+            );
+            assert_eq!(quote.crew_count, base.crew_count);
+            let incoming = quote
+                .feeds
+                .iter()
+                .map(|f| f.daily_stock.total().unwrap().0)
+                .sum::<u128>();
+            let base_incoming = base
+                .feeds
+                .iter()
+                .map(|f| f.daily_stock.total().unwrap().0)
+                .sum::<u128>();
+            assert!((incoming as f64 / base_incoming as f64 - factor).abs() < 1e-9);
+        }
+        for factor in [0.0, -0.1, 0.2, 1.1, f64::NAN] {
+            let before = (region.clone(), runtime.clone(), account.clone());
+            assert!(
+                runtime
+                    .build_scaled(
+                        &mut region,
+                        candidate,
+                        route,
+                        settings.clone(),
+                        FactorySize::Pilot,
+                        factor,
+                        &mut account
+                    )
+                    .is_err()
+            );
+            assert_eq!(before, (region.clone(), runtime.clone(), account.clone()));
+        }
+    }
+}
+
+#[test]
+fn load_rejects_old_capacity_staffing_and_changed_boundary_templates() {
+    let (region, runtime, _, id) = setup(SodaRoute::Solvay);
+    let source: serde_json::Value = serde_json::from_slice(&runtime.save_json().unwrap()).unwrap();
+    for version in [1, 2] {
+        let mut old = source.clone();
+        old["version"] = version.into();
+        let error =
+            RegionalIndustry::load_json(&serde_json::to_vec(&old).unwrap(), &region).unwrap_err();
+        assert!(error.to_string().contains("pre-BAL2"));
+    }
+    for key in [
+        "product_kg_per_day",
+        "crew_count",
+        "crew_per_shift",
+        "shifts_per_day",
+    ] {
+        let mut corrupt = source.clone();
+        corrupt["runtime"]["factories"][id.to_string()][key] = 1.into();
+        assert!(
+            RegionalIndustry::load_json(&serde_json::to_vec(&corrupt).unwrap(), &region).is_err()
+        );
+    }
+    let mut resized = source.clone();
+    resized["runtime"]["factories"][id.to_string()]["size"] = "Industry".into();
+    assert!(RegionalIndustry::load_json(&serde_json::to_vec(&resized).unwrap(), &region).is_err());
+    for factor in [0.1, 0.2] {
+        let mut rerated = source.clone();
+        rerated["runtime"]["factories"][id.to_string()]["capacity_factor"] = factor.into();
+        assert!(
+            RegionalIndustry::load_json(&serde_json::to_vec(&rerated).unwrap(), &region).is_err()
+        );
+    }
+    let mut capacity = source;
+    capacity["runtime"]["factories"][id.to_string()]["capacity"]["volume_limit_kg_per_day"] =
+        10.0.into();
+    assert!(RegionalIndustry::load_json(&serde_json::to_vec(&capacity).unwrap(), &region).is_err());
 }

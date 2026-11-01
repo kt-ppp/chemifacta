@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 mod acid;
+pub mod capital;
 mod evaluation;
 pub mod public;
 mod research;

@@ -54,6 +54,7 @@ pub(crate) fn quote_view(quote: &FactoryQuote, day: u64, region: &Region) -> Val
     let sources: Vec<_> = supplies.into_values().collect();
     json!({"ok":true,"candidate_id":quote.candidate.0,"x_m":quote.position.x_m,"z_m":quote.position.z_m,
         "method":quote.method.label(),"construction_cost":quote.construction_silver,"sources":sources,
+        "size":quote.size,"equipment_count":quote.equipment_count,"capacity_factor":quote.capacity_factor,
         "start_day":day+1,"product_kg_per_day":quote.product_kg_per_day})
 }
 pub(crate) fn industry_view(
@@ -86,6 +87,7 @@ pub(crate) fn industry_view(
             factories.push(json!({"id":factory.id,"x_m":factory.position.x_m,"z_m":factory.position.z_m,
                 "method":factory.method.label(),"status":factory.status.label(),"product_kg_per_day":factory.product_kg_per_day,
                 "operating_cost_per_day":factory.operating_silver_per_day,"inputs":inputs,"emissions":emissions,
+                "size":factory.size,"capacity_factor":factory.capacity_factor,
                 "waiting_days":factory.waiting_days,"missing_materials":missing,"start_day":factory.start_day}));
         }
     }

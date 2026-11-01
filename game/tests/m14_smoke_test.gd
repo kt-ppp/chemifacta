@@ -1,4 +1,5 @@
 extends SceneTree
+const Bar = preload("res://scripts/sandbox_bar.gd")
 const Archive = preload("res://scripts/workspace_archive.gd")
 const Fixture = preload("res://tests/m14_fixture.gd")
 const SAVE := "user://m14-test.json"
@@ -28,23 +29,36 @@ func run() -> void:
 	region = root.get_node("RegionWorkspace")
 	check(sandbox.start_new().ok, "new sandbox")
 	print("M14: free start initialized")
+	var salt_reward := int(Fixture.order(sandbox.state(), "salt").reward)
 	var salt := Fixture.finish_salt_order(sandbox)
-	if not check(salt.get("ok", false) and salt.get("report", {}).get("passed", false) and int(salt.get("credited_funds", 0)) == 1200, "order1 real salt preparation and1200 reward"): quit(1); return
+	if not check(salt.get("ok", false) and salt.get("report", {}).get("passed", false) and int(salt.get("credited_funds", 0)) == salt_reward, "order1 real salt preparation and configured reward"): quit(1); return
 	await screen("ledger")
 	var initial_funds := int(sandbox.state().funds)
+	var small_principal := int(Fixture.loan_quote(sandbox.state(), "small").principal)
+	var medium_principal := int(Fixture.loan_quote(sandbox.state(), "medium").principal)
 	check(current_scene.request_loan("small").get("ok", false), "small loan confirmation for early repayment")
 	current_scene.find_child("LoanBorrowConfirmation", true, false).confirmed.emit()
 	for index in range(3): await process_frame
-	check(int(sandbox.state().funds) == initial_funds + 10000, "small loan credits real cash")
+	check(int(sandbox.state().funds) == initial_funds + small_principal, "small loan credits configured real cash")
 	check(current_scene.request_loan("small", true).get("ok", false), "early repayment confirmation")
 	current_scene.find_child("LoanRepaymentConfirmation", true, false).confirmed.emit()
 	for index in range(3): await process_frame
 	check(int(sandbox.state().funds) == initial_funds and sandbox.state().loans.is_empty(), "same-day early repayment consumes principal without future interest")
+	var long_quote := Fixture.loan_quote(sandbox.state(), "long")
+	check(not long_quote.is_empty() and int(long_quote.repayment_years) == 10, "configured long factory loan is offered")
+	check(current_scene.request_loan("long").get("ok", false), "long loan confirmation")
+	current_scene.find_child("LoanBorrowConfirmation", true, false).confirmed.emit()
+	for index in range(3): await process_frame
+	check(int(sandbox.state().funds) == initial_funds + int(long_quote.principal), "long loan credits configured principal")
+	check(current_scene.request_loan("long", true).get("ok", false), "long loan early repayment confirmation")
+	current_scene.find_child("LoanRepaymentConfirmation", true, false).confirmed.emit()
+	for index in range(3): await process_frame
+	check(int(sandbox.state().funds) == initial_funds and sandbox.state().loans.is_empty(), "long loan same-day repayment preserves initial funds")
 	if not check(current_scene.request_loan("medium").get("ok", false), "medium loan confirmation"): quit(1); return
 	check(int(sandbox.state().funds) == initial_funds, "loan quote does not credit funds")
 	current_scene.find_child("LoanBorrowConfirmation", true, false).confirmed.emit()
 	for index in range(3): await process_frame
-	check(int(sandbox.state().funds) == initial_funds + 25000 and sandbox.state().loans.size() == 1, "medium loan credits exactly25000 and records debt")
+	check(int(sandbox.state().funds) == initial_funds + medium_principal and sandbox.state().loans.size() == 1, "medium loan credits configured principal and records debt")
 	check(not sandbox.borrow_loan("medium").get("ok", true), "same loan cannot be borrowed twice")
 	var study := Fixture.comparison(region)
 	if not check(study.get("ok", false), "comparison on actual region"): quit(1); return
@@ -69,27 +83,47 @@ func run() -> void:
 	funds = int(sandbox.state().funds)
 	var quote: Dictionary = current_scene.request_construction()
 	if not check(quote.get("ok", false), "build confirmation quote"): quit(1); return
-	check(int(quote.construction_cost) > 25000 and int(quote.construction_cost) < 26000, "PILOT graph equipment cost instead of LAB proxy")
+	var native_quote: Dictionary = sandbox.quote_factory(id, "solvay", 0.995)
+	check(quote.get("size") == "Pilot" and int(quote.get("equipment_count", 0)) > 1 and int(quote.construction_cost) > 0 and int(quote.construction_cost) == int(native_quote.construction_cost), "PILOT graph uses actual calibrated construction quote")
 	var confirmation := current_scene.find_child("FactoryConstructionConfirmation", true, false) as ConfirmationDialog
-	check(confirmation != null and confirmation.dialog_text.contains("アンモニア法の工場を 東") and confirmation.dialog_text.contains("建設費") and confirmation.dialog_text.contains("原料の調達先："), "approved construction confirmation")
+	check(confirmation != null and confirmation.dialog_text.contains("アンモニア法の工場を 東") and confirmation.dialog_text.contains("建設費 " + Bar.money(int(quote.construction_cost))) and confirmation.dialog_text.contains("原料の調達先："), "approved construction confirmation")
 	check(int(sandbox.state().funds) == funds and sandbox.regional_state().factories.is_empty(), "confirmation is read-only until accepted")
+	var picker := confirmation.find_child("FactoryCapacity", true, false) as OptionButton
+	check(picker != null and picker.item_count == 4 and is_equal_approx(float(picker.get_item_metadata(picker.selected)), 1.0), "capacity picker defaults to the full reference design")
+	var previous_cost := 0
+	for index in range(picker.item_count):
+		picker.select(index)
+		picker.item_selected.emit(index)
+		var factor := float(picker.get_item_metadata(index))
+		var selected_quote: Dictionary = current_scene.construction_quote
+		check(selected_quote.ok and is_equal_approx(float(selected_quote.capacity_factor), factor) and is_equal_approx(float(selected_quote.product_kg_per_day), float(quote.product_kg_per_day) * factor), "capacity choice uses the actual scaled design quote")
+		check(int(selected_quote.construction_cost) > previous_cost and confirmation.dialog_text.contains(Bar.money(int(selected_quote.construction_cost))), "capacity change updates the grouped construction charge")
+		previous_cost = int(selected_quote.construction_cost)
+	check(int(sandbox.state().funds) == funds and sandbox.regional_state().factories.is_empty(), "all capacity quotes remain read-only")
+	check(not sandbox.quote_factory(id, "solvay", 0.995, 0.2).get("ok", true), "unsupported capacity factor is rejected")
+	picker.select(1)
+	picker.item_selected.emit(1)
+	quote = current_scene.construction_quote
 	confirmation.confirmed.emit()
 	for index in range(3): await process_frame
 	check(sandbox.regional_state().factories.size() == 1, "confirmed factory registered")
+	check(is_equal_approx(float(sandbox.regional_state().factories[0].capacity_factor), 0.25), "confirmed factory retains the selected quarter-size design")
 	check(int(sandbox.state().funds) == funds - int(quote.construction_cost), "one construction charge")
 	check(region.dto.facilities.size() >= 2, "world building marker")
 	check(sandbox.accept_order("soda_ash").ok, "optional order2 accepted")
 	print("M14: shore factory built; advancing production")
 	var before := Fixture.chlorides(sandbox)
 	await screen("ledger")
+	var soda_order := Fixture.order(sandbox.state(), "soda_ash")
+	var required_mass := float(soda_order.minimum_mass_kg) * 1.01 # Leave room for real client measurement error.
 	var days := 0
-	while Fixture.warehouse_mass(sandbox) < 200.0 and days < 100:
+	while Fixture.warehouse_mass(sandbox) < required_mass and days < int(soda_order.deadline_days):
 		if not check(sandbox.advance_days(1).ok, "offscreen integrated day"): break
 		if not check(control.call("advance_regional_day", control_world, null, 0).get("ok", false), "control integrated day"): break
 		days += 1
 		if days % 10 == 0: print("M14: day ", sandbox.state().day, " warehouse ", Fixture.warehouse_mass(sandbox), " kg")
-	check(Fixture.warehouse_mass(sandbox) >= 200.0, "warehouse holds actual 200kg soda ash")
-	check(int(sandbox.state().loans[0].remaining_principal) < 25000, "loan principal repaid during common daily update")
+	check(Fixture.warehouse_mass(sandbox) >= required_mass, "warehouse holds the actual required soda lot with measurement margin")
+	check(int(sandbox.state().loans[0].remaining_principal) < medium_principal, "loan principal repaid during common daily update")
 	check(Fixture.chloride_rose(before, Fixture.chlorides(sandbox)), "factory raises chloride in common environment")
 	check(Fixture.chloride_rose(Fixture.chlorides_in_view(control.call("environment_view", "water")), Fixture.chlorides(sandbox)), "chloride exceeds no-factory control under identical weather")
 	check(int(sandbox.state().day) == int(region.dto.day) + 1 and int(sandbox.state().logistics_day) == int(region.dto.day), "no duplicate world tick")
@@ -136,7 +170,7 @@ func run() -> void:
 	funds = int(sandbox.state().funds)
 	var delivery: Dictionary = current_scene.submit_vessel("warehouse")
 	check(delivery.get("ok", false) and delivery.get("report", {}).get("passed", false), "order2 dry solid inspection passes")
-	check(int(sandbox.state().funds) == funds + 14000, "exactly 14000 silver reward")
+	check(int(sandbox.state().funds) == funds + int(soda_order.reward), "exact configured order2 reward")
 	check(Fixture.warehouse_mass(sandbox) == 0.0, "delivered physical lot consumed")
 	check(not sandbox.submit_order("soda_ash", "warehouse").get("ok", true), "no duplicate order reward")
 	check(sandbox.advance_days(3).ok, "production continues after delivery")
@@ -186,7 +220,8 @@ func arrears_ui() -> void:
 func compatibility() -> void:
 	# Exercise historical files independently of the scientific notebook.
 	var old: RefCounted = ClassDB.instantiate("EconomySession")
-	check(old.start(123).ok, "legacy economy fixture")
+	check(old.start(123).ok, "legacy adapter fixture with current economy rules")
+	var initial_funds := int(old.get_state().funds)
 	var archive := without_regional_json(str(old.export_json().json))
 	# Preserve every u64 numeral; Godot's JSON parser uses doubles.
 	archive = '{"version":1,' + archive.trim_prefix('{"version":2,')
@@ -196,7 +231,7 @@ func compatibility() -> void:
 	check(old_world.generate_region(8141).ok, "legacy nondelegated region")
 	check(restored.call("bind_regional_world", old_world).get("ok", false), "explicit migration binds legacy world")
 	var migrated: Dictionary = restored.get_state()
-	check(int(migrated.get("funds", -1)) == 8000 and int(migrated.get("day", -1)) == 1 and migrated.get("regional_enabled", false), "migration preserves balance and day while enabling regional owner")
+	check(int(migrated.get("funds", -1)) == initial_funds and int(migrated.get("day", -1)) == 1 and migrated.get("regional_enabled", false), "migration preserves balance and day while enabling regional owner")
 	check(restored.call("advance_regional_day", old_world, null, 0).get("ok", false), "migrated world advances through single owner")
 	var modern: RefCounted = ClassDB.instantiate("EconomySession")
 	modern.start(123)

@@ -1,5 +1,6 @@
 extends Control
 ## M12 industry study. Research parameters change physical flows, never bonuses.
+const Bar = preload("res://scripts/sandbox_bar.gd")
 const View = preload("res://scripts/research_notebook.gd")
 const MapView = preload("res://scripts/location_map.gd")
 const CostChart = preload("res://scripts/location_cost_chart.gd")
@@ -35,6 +36,8 @@ var stage_buttons: Dictionary = {}
 var debounce: Timer
 var build_button: Button
 var construction_quote: Dictionary = {}
+var capacity_factor := 1.0
+const CAPACITY_FACTORS := [0.1, 0.25, 0.5, 1.0]
 
 func _ready() -> void:
 	session = ClassDB.instantiate("IndustrySession")
@@ -44,6 +47,7 @@ func _ready() -> void:
 	if not started.get("ok", false):
 		_show_error(started)
 		return
+	price.set_value_no_signal(float(started.options.ammonia_price))
 	refresh()
 
 func _build_ui() -> void:
@@ -190,7 +194,7 @@ func _build_sensitivity(parent: Node) -> void:
 	var controls := View.column(line)
 	controls.custom_minimum_size.x = 252
 	controls.add_child(View.label("NH₃ 単価の損益分岐", "SectionTitle"))
-	price = View.number(controls,"単価 / 銀 kg⁻¹",0,200,0.5,6)
+	price = View.number(controls,"単価 / 銀 kg⁻¹",0,200,0.5,0)
 	price.name = "LocationAmmoniaPrice"
 	price.custom_minimum_size.x = 92
 	price.value_changed.connect(func(_value): schedule_refresh())
@@ -267,14 +271,14 @@ func _render_stage() -> void:
 		legend.text = "灰＝供給不足 / 数値・最適地は算出不可。石灰石の調査報告を使用すると比較できます。"
 		return
 	selected_title.text = "候補 #%d  /  %s%s\n東 %.2f km · 南 %.2f km" % [int(item.id),_route_name(item)," / 最安" if int(item.id)==_best_id(stage) else "",float(item.x_m)/1000,float(item.z_m)/1000]
-	selected_total.text = "%.3f 銀/t" % float(item.total_cost_per_t)
+	selected_total.text = "%s 銀/t" % Bar.grouped("%.3f" % float(item.total_cost_per_t))
 	chart.set_costs(item)
 	energy.text = "エネルギー %.3f GJ/t\n工程 CO₂ %.2f kg/t（輸送排出は未算入）" % [float(item.energy_gj_per_t),float(item.co2_kg_per_t)]
 	var lines := PackedStringArray()
 	for flow: Dictionary in item.get("flows",[]):
-		lines.append("%s  %.1f kg/t\n  %.2f km · %.3f 銀/t" % [_material_name(str(flow.get("material",""))),float(flow.get("kg_per_t",0)),float(flow.get("distance_km",0)),float(flow.get("cost_per_t",0))])
+		lines.append("%s  %.1f kg/t\n  %.2f km · %s 銀/t" % [_material_name(str(flow.get("material",""))),float(flow.get("kg_per_t",0)),float(flow.get("distance_km",0)),Bar.grouped("%.3f" % float(flow.get("cost_per_t",0)))])
 	flow_details.text = "\n".join(lines)
-	legend.text = "低費用 ◀ 青緑 — 桃 ▶ 高費用  /  %.0f–%.0f 銀/t\n黄枠＝最安 / 白枠＝選択 / ×＝経路・供給不足 · 数値をクリック" % [map.minimum_cost,map.maximum_cost]
+	legend.text = "低費用 ◀ 青緑 — 桃 ▶ 高費用  /  %s–%s 銀/t\n黄枠＝最安 / 白枠＝選択 / ×＝経路・供給不足 · 数値をクリック" % [Bar.grouped("%.0f" % map.minimum_cost),Bar.grouped("%.0f" % map.maximum_cost)]
 
 func _route_name(item: Dictionary) -> String:
 	return "アンモニア法" if item.get("route") == "solvay" else "硫酸塩法"
@@ -285,7 +289,7 @@ func _render_comparison() -> void:
 	if before.is_empty() or after.is_empty():
 		comparison.text = "研究前後の最適地：評価不可"
 	else:
-		comparison.text = "研究前 #%d → 研究後 #%d\n%s → %s\n%.3f → %.3f 銀/t（差 %+.3f）" % [before.id,after.id,_route_name(before),_route_name(after),before.total_cost_per_t,after.total_cost_per_t,float(after.total_cost_per_t)-float(before.total_cost_per_t)]
+		comparison.text = "研究前 #%d → 研究後 #%d\n%s → %s\n%s → %s 銀/t（差 %s）" % [before.id,after.id,_route_name(before),_route_name(after),Bar.grouped("%.3f" % float(before.total_cost_per_t)),Bar.grouped("%.3f" % float(after.total_cost_per_t)),Bar.grouped("%+.3f" % (float(after.total_cost_per_t)-float(before.total_cost_per_t)))]
 	explanation.text = str(result.get("explanation","調査済み供給点が不足しています。"))
 
 func _render_branches() -> void:
@@ -294,7 +298,7 @@ func _render_branches() -> void:
 	var lines := PackedStringArray()
 	for item: Dictionary in items:
 		var threshold: Variant = item.get("ammonia_price_per_kg")
-		lines.append("回収 %.1f%%：%s 銀/kg" % [float(item.recovery)*100,"%.3f" % float(threshold) if threshold != null else "分岐なし"])
+		lines.append("回収 %.1f%%：%s 銀/kg" % [float(item.recovery)*100,Bar.grouped("%.3f" % float(threshold)) if threshold != null else "分岐なし"])
 	if lines.is_empty(): lines.append("比較できる製法がありません。")
 	lines.append("分岐より安い → アンモニア法が有利\n△ 量・経路固定。市場・設備費は未評価。")
 	branches.text = "\n".join(lines)
@@ -311,11 +315,65 @@ func request_construction() -> Dictionary:
 	if item.is_empty(): return {"ok": false}
 	var method := str(item.get("route", "solvay"))
 	var rate := float(result.get(stage_key, {}).get("recovery", recovery.value))
-	construction_quote = SandboxWorkspace.quote_factory(selected_id, method, rate)
+	construction_quote = SandboxWorkspace.quote_factory(selected_id, method, rate, capacity_factor)
 	if not construction_quote.get("ok", false):
 		_show_error(construction_quote)
 		return construction_quote
 	var quote := construction_quote
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "FactoryConstructionConfirmation"
+	dialog.title = "この場所に建てる"
+	dialog.dialog_autowrap = true
+	dialog.max_size = Vector2i(760, 480)
+	# Keep dialog_text for accessibility, while the custom column adds a scale
+	# selector below the same approved confirmation text.
+	dialog.get_label().hide()
+	var content := View.column(dialog)
+	content.custom_minimum_size = Vector2(600, 240)
+	var message := View.label("", "", true)
+	content.add_child(message)
+	message.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var picker := OptionButton.new()
+	picker.name = "FactoryCapacity"
+	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(picker)
+	for factor: float in CAPACITY_FACTORS:
+		var variant: Dictionary = SandboxWorkspace.quote_factory(selected_id, method, rate, factor)
+		if not variant.get("ok", false):
+			dialog.queue_free()
+			_show_error(variant)
+			return variant
+		var index := picker.item_count
+		picker.add_item("規模 / 基準の %s 倍（設計能力 %.1f kg/日）" % [str(factor), float(variant.product_kg_per_day)])
+		picker.set_item_metadata(index, factor)
+		if is_equal_approx(factor, capacity_factor): picker.select(index)
+	var update_quote := func(index: int):
+		capacity_factor = float(picker.get_item_metadata(index))
+		construction_quote = SandboxWorkspace.quote_factory(selected_id, method, rate, capacity_factor)
+		dialog.get_ok_button().disabled = not construction_quote.get("ok", false)
+		if not construction_quote.get("ok", false):
+			_show_error(construction_quote)
+			return
+		dialog.dialog_text = _construction_text(item, construction_quote)
+		message.text = dialog.dialog_text
+	picker.item_selected.connect(update_quote)
+	update_quote.call(picker.selected)
+	dialog.get_ok_button().text = "この場所に建てる"
+	dialog.get_cancel_button().text = "閉じる"
+	View.style_dialog(dialog, theme)
+	var candidate := selected_id
+	dialog.confirmed.connect(func():
+		var built := SandboxWorkspace.build_factory(candidate, method, rate, float(picker.get_item_metadata(picker.selected)))
+		if built.get("ok", false):
+			status.text = "%s の工場を建てました。第 %d 日から運転を始めます。" % [_route_name(item), int(built.get("start_day", SandboxWorkspace.state().day + 1))]
+		else: _show_error(built)
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640, 360))
+	return quote
+
+func _construction_text(item: Dictionary, quote: Dictionary) -> String:
 	var sources: Dictionary = {}
 	for source: Variant in quote.get("sources", []):
 		if not source is Dictionary: continue
@@ -326,23 +384,4 @@ func request_construction() -> Dictionary:
 	var source_lines := PackedStringArray(["原料の調達先："])
 	for material: String in sources:
 		source_lines.append(material + "：" + "、".join(sources[material]))
-	var dialog := ConfirmationDialog.new()
-	dialog.name = "FactoryConstructionConfirmation"
-	dialog.title = "この場所に建てる"
-	dialog.dialog_autowrap = true
-	dialog.max_size = Vector2i(760, 480)
-	dialog.dialog_text = "%sの工場を 東 %.2f km・南 %.2f km に建てます。建設費 %s 銀。\n%s" % [_route_name(item), float(quote.get("x_m", item.x_m))/1000.0, float(quote.get("z_m", item.z_m))/1000.0, str(int(quote.get("construction_cost", 0))), "\n".join(source_lines)]
-	dialog.get_ok_button().text = "この場所に建てる"
-	dialog.get_cancel_button().text = "閉じる"
-	View.style_dialog(dialog, theme)
-	var candidate := selected_id
-	dialog.confirmed.connect(func():
-		var built := SandboxWorkspace.build_factory(candidate, method, rate)
-		if built.get("ok", false):
-			status.text = "%s の工場を建てました。第 %d 日から運転を始めます。" % [_route_name(item), int(built.get("start_day", SandboxWorkspace.state().day + 1))]
-		else: _show_error(built)
-		dialog.queue_free())
-	dialog.canceled.connect(dialog.queue_free)
-	add_child(dialog)
-	dialog.popup_centered(Vector2i(640, 220))
-	return quote
+	return "%sの工場を 東 %.2f km・南 %.2f km に建てます。建設費 %s。\n%s" % [_route_name(item), float(quote.get("x_m", item.x_m))/1000.0, float(quote.get("z_m", item.z_m))/1000.0, Bar.money(int(quote.get("construction_cost", 0))), "\n".join(source_lines)]

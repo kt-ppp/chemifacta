@@ -1,0 +1,435 @@
+//! Explicit BAL1 engineering estimates around the unchanged soda chemistry.
+use super::{Result, ensure, error};
+use chemifacta_process::{
+    Dimensions, Flowsheet, ProcessModel, Scale, SteadyState,
+    soda::{SodaMetrics, SodaRoute, SodaSettings},
+};
+use serde::{Deserialize, Serialize};
+
+pub const CAPACITY_FACTORS: [f64; 4] = [0.1, 0.25, 0.5, 1.0];
+pub fn validate_capacity_factor(factor: f64) -> Result<()> {
+    ensure(
+        CAPACITY_FACTORS.contains(&factor),
+        "unsupported factory capacity factor",
+    )
+}
+
+/// Regional continuous trains. LAB experiments retain their existing charging.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FactorySize {
+    Pilot,
+    Industry,
+}
+
+impl FactorySize {
+    pub fn scale(self) -> Scale {
+        match self {
+            Self::Pilot => Scale::Pilot,
+            Self::Industry => Scale::Industry,
+        }
+    }
+    pub fn dimensions(self) -> Dimensions {
+        Dimensions::preset(self.scale())
+    }
+    /// Geometrically similar cylinders: working volume scales by factor and
+    /// bottom heating area by factor^(2/3). Chemistry stays in the base solve.
+    pub fn dimensions_scaled(self, factor: f64) -> Result<Dimensions> {
+        validate_capacity_factor(factor)?;
+        let mut dimensions = self.dimensions();
+        let length_ratio = factor.cbrt();
+        dimensions.diameter_m *= length_ratio;
+        dimensions.height_m *= length_ratio;
+        dimensions.validate()?;
+        Ok(dimensions)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CrewSettings {
+    pub crew_per_shift: u64,
+    pub shifts_per_day: u64,
+    pub note: String,
+}
+impl CrewSettings {
+    pub fn crew_count(&self) -> Result<u64> {
+        self.crew_per_shift
+            .checked_mul(self.shifts_per_day)
+            .ok_or_else(|| error("crew count overflow"))
+    }
+    fn validate(&self) -> Result<()> {
+        ensure(
+            (1..=1000).contains(&self.crew_per_shift)
+                && (1..=24).contains(&self.shifts_per_day)
+                && !self.note.trim().is_empty(),
+            "invalid capacity crew assumption",
+        )?;
+        self.crew_count()?;
+        Ok(())
+    }
+}
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WetBottlenecks {
+    pub ammonia: String,
+    pub sulfate: String,
+}
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CapacitySettings {
+    pub schema_version: u32,
+    pub classification: String,
+    pub source: String,
+    pub limitations: String,
+    pub wet_residence_time_s: f64,
+    pub heat_driving_difference_k: f64,
+    pub wet_bottlenecks: WetBottlenecks,
+    pub pilot: CrewSettings,
+    pub industry: CrewSettings,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UnitHeatCapacity {
+    pub unit: String,
+    pub required_watts_at_reference_flow: f64,
+    pub available_watts: f64,
+    pub product_kg_per_day: f64,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CapacityEvaluation {
+    pub product_kg_per_day: f64,
+    /// Deliberate design rating, bounded by the resized physical envelope.
+    pub design_limit_kg_per_day: f64,
+    pub volume_limit_kg_per_day: f64,
+    pub heat_limit_kg_per_day: f64,
+    pub wet_bottleneck: String,
+    pub thermal_bottleneck: String,
+    /// All positive unit heat loads, including fired and external heating.
+    pub unit_heat_limits: Vec<UnitHeatCapacity>,
+}
+impl CapacitySettings {
+    pub fn from_toml(text: &str) -> Result<Self> {
+        let settings: Self = toml::from_str(text).map_err(error)?;
+        settings.validate()?;
+        Ok(settings)
+    }
+    pub fn bundled() -> Result<&'static Self> {
+        static SETTINGS: std::sync::OnceLock<CapacitySettings> = std::sync::OnceLock::new();
+        if let Some(settings) = SETTINGS.get() {
+            return Ok(settings);
+        }
+        let settings = Self::from_toml(include_str!("../../../../data/industry/capacity.toml"))?;
+        let _ = SETTINGS.set(settings);
+        Ok(SETTINGS.get().expect("initialized capacity settings"))
+    }
+    pub fn validate(&self) -> Result<()> {
+        ensure(
+            self.schema_version == 1
+                && self.classification == "engineering_estimate"
+                && !self.source.trim().is_empty()
+                && !self.limitations.trim().is_empty(),
+            "invalid capacity provenance/schema",
+        )?;
+        ensure(
+            [self.wet_residence_time_s, self.heat_driving_difference_k]
+                .into_iter()
+                .all(|v| v.is_finite() && v > 0.0)
+                && self.wet_bottlenecks.ammonia == "carbonation-tower"
+                && self.wet_bottlenecks.sulfate == "leacher",
+            "invalid capacity residence/heat/bottleneck assumption",
+        )?;
+        self.pilot.validate()?;
+        self.industry.validate()
+    }
+    pub fn crew(&self, size: FactorySize) -> &CrewSettings {
+        match size {
+            FactorySize::Pilot => &self.pilot,
+            FactorySize::Industry => &self.industry,
+        }
+    }
+    pub fn evaluate(
+        &self,
+        model: &ProcessModel,
+        route: SodaRoute,
+        settings: &SodaSettings,
+        size: FactorySize,
+    ) -> Result<CapacityEvaluation> {
+        self.validate()?;
+        let (graph, state, metrics) = settings.solve(model, route)?;
+        self.evaluate_solved(model, route, size, &graph, &state, &metrics)
+    }
+    pub fn evaluate_scaled(
+        &self,
+        model: &ProcessModel,
+        route: SodaRoute,
+        settings: &SodaSettings,
+        size: FactorySize,
+        factor: f64,
+    ) -> Result<CapacityEvaluation> {
+        let dimensions = size.dimensions_scaled(factor)?;
+        let base_dimensions = size.dimensions();
+        let mut capacity = self.evaluate(model, route, settings, size)?;
+        capacity.design_limit_kg_per_day = capacity.product_kg_per_day * factor;
+        capacity.volume_limit_kg_per_day *=
+            dimensions.working_volume_m3() / base_dimensions.working_volume_m3();
+        let area_ratio = dimensions.heating_area_m2() / base_dimensions.heating_area_m2();
+        capacity.heat_limit_kg_per_day *= area_ratio;
+        for unit in &mut capacity.unit_heat_limits {
+            unit.available_watts *= area_ratio;
+            unit.product_kg_per_day *= area_ratio;
+        }
+        capacity.product_kg_per_day = capacity
+            .volume_limit_kg_per_day
+            .min(capacity.heat_limit_kg_per_day)
+            .min(capacity.design_limit_kg_per_day);
+        Ok(capacity)
+    }
+    fn evaluate_solved(
+        &self,
+        model: &ProcessModel,
+        route: SodaRoute,
+        size: FactorySize,
+        graph: &Flowsheet,
+        state: &SteadyState,
+        metrics: &SodaMetrics,
+    ) -> Result<CapacityEvaluation> {
+        ensure(state.balance.closes(1e-8, 1e-8), "capacity process balance")?;
+        let wet_bottleneck = match route {
+            SodaRoute::Solvay => &self.wet_bottlenecks.ammonia,
+            SodaRoute::Leblanc => &self.wet_bottlenecks.sulfate,
+        };
+        let wet = graph
+            .nodes
+            .iter()
+            .find(|n| n.id == *wet_bottleneck)
+            .ok_or_else(|| error("missing capacity wet unit"))?;
+        let wet_mass_kg_s = wet
+            .inputs
+            .iter()
+            .map(|p| state.streams[p].mass_flow(model).map(|m| m.0))
+            .collect::<std::result::Result<Vec<_>, _>>()?
+            .into_iter()
+            .sum::<f64>();
+        let dimensions = size.dimensions();
+        let reference_product_kg_per_day = metrics.product_kg_s * 86400.0;
+        let volume_limit_kg_per_day = dimensions.working_volume_m3()
+            * model.parameters.water_density_kg_m3
+            / (self.wet_residence_time_s * wet_mass_kg_s)
+            * reference_product_kg_per_day;
+        let available_watts = model.parameters.heat_transfer_w_m2_k
+            * dimensions.heating_area_m2()
+            * self.heat_driving_difference_k;
+        let mut unit_heat_limits = Vec::new();
+        for node in &graph.nodes {
+            let result = &state.units[&node.id];
+            let required = if let Some(burn) = &result.combustion {
+                burn.lower_heating_power.0 - result.rejected_heat.0
+            } else {
+                result.external_heat.0.max(0.0)
+            };
+            ensure(
+                required.is_finite() && required >= 0.0,
+                "invalid unit capacity heat",
+            )?;
+            if required > 0.0 {
+                let limit = available_watts / required * reference_product_kg_per_day;
+                ensure(
+                    limit.is_finite() && limit > 0.0,
+                    "invalid unit heat capacity",
+                )?;
+                unit_heat_limits.push(UnitHeatCapacity {
+                    unit: node.id.clone(),
+                    required_watts_at_reference_flow: required,
+                    available_watts,
+                    product_kg_per_day: limit,
+                });
+            }
+        }
+        let limiting = unit_heat_limits
+            .iter()
+            .min_by(|a, b| a.product_kg_per_day.total_cmp(&b.product_kg_per_day))
+            .ok_or_else(|| error("missing capacity heat load"))?;
+        let heat_limit_kg_per_day = limiting.product_kg_per_day;
+        let thermal_bottleneck = limiting.unit.clone();
+        ensure(
+            volume_limit_kg_per_day.is_finite() && volume_limit_kg_per_day > 0.0,
+            "invalid volume capacity",
+        )?;
+        Ok(CapacityEvaluation {
+            product_kg_per_day: volume_limit_kg_per_day.min(heat_limit_kg_per_day),
+            design_limit_kg_per_day: volume_limit_kg_per_day.min(heat_limit_kg_per_day),
+            volume_limit_kg_per_day,
+            heat_limit_kg_per_day,
+            wet_bottleneck: wet_bottleneck.clone(),
+            thermal_bottleneck,
+            unit_heat_limits,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn close(a: f64, b: f64) {
+        assert!(
+            (a - b).abs() <= 1e-7 * a.abs().max(b.abs()).max(1.0),
+            "{a} != {b}"
+        );
+    }
+    #[test]
+    fn bundled_estimates_validate_and_bad_assumptions_are_rejected() {
+        let bundled = CapacitySettings::bundled().unwrap();
+        assert_eq!(bundled.pilot.crew_count().unwrap(), 6);
+        assert_eq!(bundled.industry.crew_count().unwrap(), 12);
+        for value in [0.0, -1.0, f64::INFINITY, f64::NAN] {
+            let mut bad = bundled.clone();
+            bad.wet_residence_time_s = value;
+            assert!(bad.validate().is_err());
+            let mut bad = bundled.clone();
+            bad.heat_driving_difference_k = value;
+            assert!(bad.validate().is_err());
+        }
+        let mut bad = bundled.clone();
+        bad.pilot.crew_per_shift = 0;
+        assert!(bad.validate().is_err());
+        bad = bundled.clone();
+        bad.industry.shifts_per_day = 0;
+        assert!(bad.validate().is_err());
+        bad = bundled.clone();
+        bad.wet_bottlenecks.ammonia = "missing".into();
+        assert!(bad.validate().is_err());
+        bad = bundled.clone();
+        bad.classification = "measured".into();
+        assert!(bad.validate().is_err());
+        assert!(CapacitySettings::from_toml("schema_version = 1").is_err());
+        let source = include_str!("../../../../data/industry/capacity.toml");
+        assert!(CapacitySettings::from_toml(&format!("unexpected = 1\n{source}")).is_err());
+    }
+    #[test]
+    fn capacity_reproduces_bal1_and_obeys_every_heat_unit_and_geometry() {
+        let model = ProcessModel::soda().unwrap();
+        let assumptions = CapacitySettings::bundled().unwrap();
+        for (route, expected, bottleneck) in [
+            (SodaRoute::Leblanc, 398.996, "evaporator"),
+            (SodaRoute::Solvay, 953.936, "lime-kiln"),
+        ] {
+            let settings = SodaSettings {
+                ammonia_recovery: 0.995,
+                ..Default::default()
+            };
+            let pilot = assumptions
+                .evaluate(&model, route, &settings, FactorySize::Pilot)
+                .unwrap();
+            assert!((pilot.product_kg_per_day - expected).abs() < 0.001);
+            assert_eq!(pilot.thermal_bottleneck, bottleneck);
+            assert_eq!(
+                pilot.product_kg_per_day,
+                pilot
+                    .volume_limit_kg_per_day
+                    .min(pilot.heat_limit_kg_per_day)
+            );
+            for heat in &pilot.unit_heat_limits {
+                assert!(pilot.product_kg_per_day <= heat.product_kg_per_day);
+                assert!(heat.required_watts_at_reference_flow > 0.0);
+            }
+            let industry = assumptions
+                .evaluate(&model, route, &settings, FactorySize::Industry)
+                .unwrap();
+            close(
+                industry.volume_limit_kg_per_day,
+                pilot.volume_limit_kg_per_day * 1000.0,
+            );
+            close(
+                industry.heat_limit_kg_per_day,
+                pilot.heat_limit_kg_per_day * 100.0,
+            );
+            close(
+                industry.product_kg_per_day,
+                pilot.product_kg_per_day * 100.0,
+            );
+            // Residence time and driving temperature change the appropriate
+            // physical bound, rather than introducing a capacity multiplier.
+            let mut long_residence = assumptions.clone();
+            long_residence.wet_residence_time_s *= 100.0;
+            let slow = long_residence
+                .evaluate(&model, route, &settings, FactorySize::Pilot)
+                .unwrap();
+            close(
+                slow.volume_limit_kg_per_day,
+                pilot.volume_limit_kg_per_day / 100.0,
+            );
+            assert_eq!(slow.product_kg_per_day, slow.volume_limit_kg_per_day);
+            let mut lower_heat = assumptions.clone();
+            lower_heat.heat_driving_difference_k /= 2.0;
+            let cool = lower_heat
+                .evaluate(&model, route, &settings, FactorySize::Pilot)
+                .unwrap();
+            close(
+                cool.heat_limit_kg_per_day,
+                pilot.heat_limit_kg_per_day / 2.0,
+            );
+            let scaled_settings = SodaSettings {
+                flow_scale: 2.0,
+                ..settings
+            };
+            let scaled = assumptions
+                .evaluate(&model, route, &scaled_settings, FactorySize::Pilot)
+                .unwrap();
+            close(scaled.product_kg_per_day, pilot.product_kg_per_day);
+        }
+    }
+    #[test]
+    fn selectable_design_factors_resize_physical_envelopes_without_reducing_crew() {
+        let model = ProcessModel::soda().unwrap();
+        let assumptions = CapacitySettings::bundled().unwrap();
+        for route in [SodaRoute::Solvay, SodaRoute::Leblanc] {
+            for size in [FactorySize::Pilot, FactorySize::Industry] {
+                let settings = SodaSettings::default();
+                let base = assumptions
+                    .evaluate(&model, route, &settings, size)
+                    .unwrap();
+                for factor in CAPACITY_FACTORS {
+                    let scaled = assumptions
+                        .evaluate_scaled(&model, route, &settings, size, factor)
+                        .unwrap();
+                    close(scaled.product_kg_per_day, base.product_kg_per_day * factor);
+                    close(
+                        scaled.volume_limit_kg_per_day,
+                        base.volume_limit_kg_per_day * factor,
+                    );
+                    close(
+                        scaled.heat_limit_kg_per_day,
+                        base.heat_limit_kg_per_day * factor.powf(2.0 / 3.0),
+                    );
+                    assert!(scaled.product_kg_per_day <= scaled.design_limit_kg_per_day);
+                    assert!(scaled.product_kg_per_day <= scaled.volume_limit_kg_per_day);
+                    assert!(scaled.product_kg_per_day <= scaled.heat_limit_kg_per_day);
+                    let dimensions = size.dimensions_scaled(factor).unwrap();
+                    close(
+                        dimensions.equipment_cost(&model).unwrap()
+                            / size.dimensions().equipment_cost(&model).unwrap(),
+                        factor.powf(0.6),
+                    );
+                    assert_eq!(
+                        assumptions.crew(size).crew_count().unwrap(),
+                        if size == FactorySize::Pilot { 6 } else { 12 }
+                    );
+                }
+            }
+        }
+        for invalid in [0.0, 0.2, 1.1, -0.1, f64::NAN, f64::INFINITY] {
+            assert!(
+                assumptions
+                    .evaluate_scaled(
+                        &model,
+                        SodaRoute::Solvay,
+                        &SodaSettings::default(),
+                        FactorySize::Pilot,
+                        invalid
+                    )
+                    .is_err()
+            );
+        }
+    }
+}

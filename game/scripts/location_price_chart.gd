@@ -1,7 +1,8 @@
 extends Control
+const Bar = preload("res://scripts/sandbox_bar.gd")
 ## Fixed quantities/routes: intersection of affine cost lines, not market data.
 var branches: Array = []
-var current_price := 6.0
+var current_price := 0.0
 var x_max := 100.0
 var y_max := 1000.0
 
@@ -23,7 +24,11 @@ func set_sensitivity(items: Array, price: float) -> void:
 	queue_redraw()
 
 func plot() -> Rect2:
-	return Rect2(48, 10, maxf(size.x - 64, 1), maxf(size.y - 38, 1))
+	var left := 48.0
+	if not branches.is_empty():
+		var label := Bar.grouped("%.0f" % float(branches[0].leblanc_cost_per_t))
+		left = maxf(left, get_theme_default_font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 6)
+	return Rect2(left, 10, maxf(size.x - left - 16, 1), maxf(size.y - 38, 1))
 
 func _point(price: float, cost: float) -> Vector2:
 	var box := plot()
@@ -38,7 +43,9 @@ func _draw() -> void:
 		var price := x_max * index / 5.0
 		var x := _point(price, 0).x
 		draw_line(Vector2(x,box.position.y), Vector2(x,box.end.y), Color("2E3A48"))
-		draw_string(font, Vector2(x-14,box.end.y+17), "%.0f" % price, HORIZONTAL_ALIGNMENT_CENTER, 28, 12, Color("93A1B0"))
+		var label := Bar.grouped("%.0f" % price)
+		var width := maxf(28, font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
+		draw_string(font, Vector2(x-width/2,box.end.y+17), label, HORIZONTAL_ALIGNMENT_CENTER, width, 12, Color("93A1B0"))
 	for index in range(branches.size()):
 		var branch: Dictionary = branches[index]
 		var color := Color("8E9CFF") if index == 0 else Color("3BC4B0")
@@ -52,6 +59,6 @@ func _draw() -> void:
 	if not branches.is_empty():
 		var old_cost := float(branches[0].leblanc_cost_per_t)
 		draw_line(_point(0,old_cost),_point(x_max,old_cost),Color("F0B44A"),2,true)
-		draw_string(font, Vector2(0,_point(0,old_cost).y+4), "%.0f" % old_cost, HORIZONTAL_ALIGNMENT_RIGHT, 42,12,Color("F0B44A"))
+		draw_string(font, Vector2(0,_point(0,old_cost).y+4), Bar.grouped("%.0f" % old_cost), HORIZONTAL_ALIGNMENT_RIGHT, box.position.x - 6,12,Color("F0B44A"))
 	var x := _point(current_price,0).x
 	draw_dashed_line(Vector2(x,box.position.y),Vector2(x,box.end.y),Color("E4EAF1"),1,3)

@@ -86,7 +86,9 @@ pub fn measure(improved: bool) -> Result<Calculation, Box<dyn std::error::Error>
     // Sustainable daily sales: yesterday's identical lot already weighs on
     // today's price, not a one-time sale into an empty market.
     let mut selling = economy.clone();
-    selling.sell_to_market_with_transport_days("NaCl", &lot, 0)?;
+    if selling.market_quote("NaCl", &lot)?.amount > 0 {
+        selling.sell_to_market_with_transport_days("NaCl", &lot, 0)?;
+    }
     selling.advance_day(0)?;
     let revenue = selling.market_quote("NaCl", &lot)?.amount;
     let fuel_kg_day = m.fuel.0 * 86400.0;
@@ -108,11 +110,11 @@ pub fn measure(improved: bool) -> Result<Calculation, Box<dyn std::error::Error>
         };
     let labor_cost = 11 * config.labor_per_equipment_day;
     // The UI charges ceil(sum(after) - sum(before)) for the whole layout.
-    let construction = (11.0
-        * settings.flowsheet(&model)?.nodes[0]
+    let construction = economy.construction_cost(
+        11.0 * settings.flowsheet(&model)?.nodes[0]
             .dimensions
-            .equipment_cost(&model)?)
-    .ceil() as u64;
+            .equipment_cost(&model)?,
+    )?;
     let net = revenue as i64 - fuel_cost as i64 - raw_cost as i64 - labor_cost as i64;
     Ok(Calculation {
         product_kg_day: m.product.0 * 86400.0,

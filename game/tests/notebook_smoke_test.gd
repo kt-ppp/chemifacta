@@ -550,7 +550,7 @@ func _test_workspace(workspace: Node) -> void:
 	var day_before: int = workspace.day
 	check(workspace.save_workspace(WORKSPACE_PATH).ok, "Workspace saves notebook, replay and associations together")
 	var saved := FileAccess.get_file_as_string(WORKSPACE_PATH)
-	check(JSON.parse_string(saved).schema == 3, "New disk saves use compressed schema 3")
+	check(JSON.parse_string(saved).schema == Archive.SCHEMA, "New disk saves use compressed BAL2 schema 4")
 	var payload: Dictionary = Archive.decode(saved).payload
 	check(safe_keys(JSON.parse_string(payload.notebook_json)), "Workspace notebook payload contains no truth keys")
 	workspace.notebook.add_claim(99, "保存後の変更")
@@ -587,13 +587,23 @@ func _test_workspace(workspace: Node) -> void:
 	if file != null:
 		file.store_string(saved)
 		file.close()
-	# Reusing the unwrapped payload also exercises historical schema 2 loading.
-	file = FileAccess.open(WORKSPACE_PATH, FileAccess.WRITE)
-	file.store_string(JSON.stringify(payload))
-	file.close()
-	check(workspace.load_workspace(WORKSPACE_PATH).ok, "Legacy uncompressed schema 2 still loads")
-	check(workspace.notebook.export_json().json == note_before, "Legacy schema 2 preserves notebook JSON exactly")
-	check(workspace.save_workspace(WORKSPACE_PATH).ok and JSON.parse_string(FileAccess.get_file_as_string(WORKSPACE_PATH)).schema == 3, "Legacy schema 2 migrates to schema 3 on next save")
+	# Historical full workspaces must never replay BAL1 money at BAL2 prices.
+	for old_schema in [1, 2, 3]:
+		var old_payload := payload.duplicate(true)
+		old_payload.schema = old_schema
+		old_payload.erase("economic_revision")
+		var old_file := JSON.stringify(old_payload)
+		if old_schema == 3:
+			old_payload.schema = 2
+			var envelope: Dictionary = JSON.parse_string(Archive.encode(JSON.stringify(old_payload)).json)
+			envelope.schema = 3
+			old_file = JSON.stringify(envelope)
+		file = FileAccess.open(WORKSPACE_PATH, FileAccess.WRITE)
+		file.store_string(old_file)
+		file.close()
+		var result: Dictionary = workspace.load_workspace(WORKSPACE_PATH)
+		check(not result.ok and result.error.message == Archive.UNSUPPORTED, "BAL1 workspace schema %d uses exact unsupported-save message" % old_schema)
+		check(workspace.notebook.export_json().json == note_before and workspace.lab.get_player_state() == lab_before, "BAL1 rejection preserves scientific sessions")
 
 
 func _reject_workspace(workspace: Node, payload: Dictionary, message: String) -> void:
@@ -615,22 +625,34 @@ func _reject_workspace(workspace: Node, payload: Dictionary, message: String) ->
 
 
 func _test_archive_codec() -> void:
+	var Bar = load("res://scripts/sandbox_bar.gd")
+	for example: Array in [[0, "0 銀"], [999, "999 銀"], [1000, "1,000 銀"], [1240000, "1,240,000 銀"], [-1240000, "-1,240,000 銀"], [-9223372036854775808, "-9,223,372,036,854,775,808 銀"]]:
+		check(Bar.money(example[0]) == example[1], "Monetary grouping retains integer boundaries and sign")
+	check(Bar.money(1240000, true) == "+1,240,000 銀" and Bar.money(0, true) == "+0 銀", "Ledger grouping retains explicit positive sign")
+	check(Bar.grouped("+1240000.005") == "+1,240,000.005", "Decimal cost grouping retains fractional precision")
 	# These numerals must stay inside opaque Rust JSON strings, never be parsed
 	# and reserialized as Godot doubles (u64, i64 and adjacent f64 values).
 	var truth := '{"u64":18446744073709551615,"id":9007199254740993,"i64":-9223372036854775808,"f64":1.0000000000000002,"tiny":5e-324,"negative_zero":-0.0,"label":"研究ノート"}'
-	var document := JSON.stringify({"schema": 2, "world_json": truth, "economy_json": truth})
+	var document := JSON.stringify({"schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "world_json": truth, "economy_json": truth})
 	var encoded := Archive.encode(document)
 	check(encoded.ok, "Archive encodes UTF-8 workspace")
 	var decoded := Archive.decode(encoded.json)
 	check(decoded.ok and decoded.payload.world_json == truth and decoded.payload.economy_json == truth, "Archive preserves opaque integers, f64 numerals and Unicode byte for byte")
+	for marker: Variant in [null, true, [], {}, "BAL1", ""]:
+		var wrong_revision: Dictionary = decoded.payload.duplicate(true)
+		wrong_revision.economic_revision = marker
+		var refused := Archive.decode(Archive.encode(JSON.stringify(wrong_revision)).json)
+		check(not refused.ok and refused.error.message == Archive.UNSUPPORTED, "Foreign economic revision is rejected before restoring domains")
 	var envelope: Dictionary = JSON.parse_string(encoded.json)
 	var compressed := Marshalls.base64_to_raw(envelope.data)
 	check(compressed.decompress(int(envelope.uncompressed_bytes), FileAccess.COMPRESSION_ZSTD) == document.to_utf8_buffer(), "Decompressed document is the original UTF-8 bytes")
-	for schema in [1, 2]:
-		check(Archive.decode(JSON.stringify({"schema": schema})).ok, "Archive accepts legacy schema %d" % schema)
+	check(Archive.decode(JSON.stringify({"schema": 1})).ok, "Archive retains notebook-only migration without economic state")
+	for schema in [1, 2, 3]:
+		var old := Archive.decode(JSON.stringify({"schema": schema, "economy_json": "{}"}))
+		check(not old.ok and old.error.message == Archive.UNSUPPORTED, "Archive refuses old economic schema %d before domain restore" % schema)
 	for invalid in ["", "{bad", "[]", '{"schema":99}']:
 		check(not Archive.decode(invalid).ok, "Archive rejects malformed/unknown root " + invalid)
-	var changes := {"schema": 4, "codec": "gzip-base64", "data": "!bad", "sha256": "bad", "uncompressed_bytes": 0}
+	var changes := {"schema": 5, "codec": "gzip-base64", "data": "!bad", "sha256": "bad", "uncompressed_bytes": 0}
 	for field: String in changes:
 		var bad := envelope.duplicate(true)
 		bad[field] = changes[field]
@@ -658,7 +680,7 @@ func _test_archive_codec() -> void:
 		check(not Archive.decode(Archive.encode(invalid).json).ok, "Archive rejects nested wrapper or invalid inner workspace")
 	# The decoded payload itself may be much larger than the claimed output.
 	# This exercises the actual decompressor's bound, not only header checks.
-	var bomb: Dictionary = JSON.parse_string(Archive.encode(JSON.stringify({"schema": 2, "padding": "x".repeat(1024 * 1024)})).json)
+	var bomb: Dictionary = JSON.parse_string(Archive.encode(JSON.stringify({"schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "padding": "x".repeat(1024 * 1024)})).json)
 	bomb.uncompressed_bytes = 16
 	check(not Archive.decode(JSON.stringify(bomb)).ok, "Compression bomb cannot exceed its validated output allocation")
 

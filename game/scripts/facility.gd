@@ -4,6 +4,7 @@ const Data = preload("res://scripts/facility_data.gd")
 const World = preload("res://scripts/facility_world.gd")
 const View = preload("res://scripts/research_notebook.gd")
 const Runner = preload("res://scripts/process_runner.gd")
+const Bar = preload("res://scripts/sandbox_bar.gd")
 const Inventory = preload("res://scripts/regional_inventory.gd")
 const SAVE_PATH := "user://facility-layout.json"
 const OVERLAYS := {"normal":"通常", "flow":"物質流", "temperature":"温度", "energy":"エネルギー"}
@@ -389,11 +390,11 @@ func _render_metrics() -> void:
 	var totals: Dictionary = data.process_report.snapshot.metrics
 	var balance: Dictionary = data.process_report.get("balances", {}).get("overall", {})
 	var energy: Variant = totals.get("specific_energy_mj_kg")
-	metrics.text = "製品 %.4f kg/h  NaCl規約純度 %s  収率 %s  | %s  燃料 %.4f kg/h・%.2f kW  比エネ %s MJ/kg\n排出 kg/h: にがり %.4f / 排水 %.4f / CO₂ %.4f  | △ 暫定経済: 設備 %.1f  燃料 %.4f/h  売上 %s/h  差引 %s/h（償却なし）" % [totals.product_kg_h, _percent(totals.get("purity")), _percent(totals.get("recovery")), "収支 OK（代理モデル）" if balance.get("closes", false) else "収支未確認", totals.fuel_kg_h, totals.fuel_kw, "—" if energy == null else "%.2f" % float(energy), totals.purge_kg_h, totals.wastewater_kg_h, totals.co2_kg_h, totals.equipment_cost, totals.fuel_cost_h, _value_text(totals.get("revenue_h")), _value_text(totals.get("margin_h"))]
+	metrics.text = "製品 %.4f kg/h  NaCl規約純度 %s  収率 %s  | %s  燃料 %.4f kg/h・%.2f kW  比エネ %s MJ/kg\n排出 kg/h: にがり %.4f / 排水 %.4f / CO₂ %.4f  | △ 暫定経済: 設備 %s  燃料 %s/h  売上 %s/h  差引 %s/h（償却なし）" % [totals.product_kg_h, _percent(totals.get("purity")), _percent(totals.get("recovery")), "収支 OK（代理モデル）" if balance.get("closes", false) else "収支未確認", totals.fuel_kg_h, totals.fuel_kw, "—" if energy == null else "%.2f" % float(energy), totals.purge_kg_h, totals.wastewater_kg_h, totals.co2_kg_h, Bar.grouped("%.1f" % float(totals.equipment_cost)), Bar.grouped("%.4f" % float(totals.fuel_cost_h)), _value_text(totals.get("revenue_h")), _value_text(totals.get("margin_h"))]
 
 
 func _value_text(value: Variant) -> String:
-	return "未確定" if value == null else "%.4f" % float(value)
+	return "未確定" if value == null else Bar.grouped("%.4f" % float(value))
 
 
 func _percent(value: Variant) -> String:
@@ -532,7 +533,7 @@ func sell_market() -> void:
 		return
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "市場で売る"
-	dialog.dialog_text = "%s %s を交易都市の市場で売ります。推定価格 %s 銀（品質 %s）。輸送に %d 日かかります。" % [quote.component, "%.3f kg" % float(quote.mass_kg.value), str(int(quote.amount)), "%.2f%%" % (float(quote.purity.value) * 100), int(quote.transport_days)]
+	dialog.dialog_text = "%s %s を交易都市の市場で売ります。推定価格 %s（品質 %s）。輸送に %d 日かかります。" % [quote.component, "%.3f kg" % float(quote.mass_kg.value), Bar.money(int(quote.amount)), "%.2f%%" % (float(quote.purity.value) * 100), int(quote.transport_days)]
 	dialog.get_ok_button().text = "市場で売る"
 	dialog.get_cancel_button().text = "閉じる"
 	View.style_dialog(dialog, theme)
@@ -548,7 +549,7 @@ func sell_market() -> void:
 func _market_result() -> void:
 	var sale: Variant = SandboxWorkspace.state().get("latest_market_sale")
 	if sale is Dictionary:
-		status.text = "%s %s を %s 銀で売りました。" % [sale.component, "%.3f kg" % float(sale.mass_kg), str(int(sale.amount))]
+		status.text = "%s %s を %sで売りました。" % [sale.component, "%.3f kg" % float(sale.mass_kg), Bar.money(int(sale.amount))]
 
 
 func show_balances() -> void:

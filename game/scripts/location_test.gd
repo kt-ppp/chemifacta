@@ -26,6 +26,7 @@ func run() -> void:
 		return
 	var result: Dictionary = session.evaluate({"recovery_before":0.8,"recovery_after":0.995})
 	check(result.ok,"evaluate physical recovery change")
+	check(result.options.ammonia_price == started.options.ammonia_price,"comparison retains the configured initial ammonia price")
 	check(result.before.best != null and result.after.best != null,"both stages feasible")
 	check(result.before.best_id != result.after.best_id,"recovery changes optimal location without fixed coordinates")
 	check(result.after.best.total_cost_per_t < result.before.best.total_cost_per_t,"research reduces selected cost")
@@ -62,6 +63,7 @@ func run() -> void:
 	root.add_child(view)
 	await settle()
 	check(not view.result.is_empty(),"new screen calculates actual industry result")
+	check(is_equal_approx(view.price.value, float(started.options.ammonia_price)),"screen initializes ammonia price from the native configured comparison")
 	check(view.result.before.best_id != view.result.after.best_id,"screen displays research relocation")
 	check(view.map.size.x >= 380 and view.map.size.y >= 320,"map retains readable minimum")
 	check(view.map.get_global_rect().end.x <= 1280.1 and view.map.get_global_rect().end.y <= 720.1,"map fits 1280x720")

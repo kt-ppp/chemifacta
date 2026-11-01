@@ -1,6 +1,7 @@
 //! M12 UI boundary: explicit public cartography, measured supply points and
 //! calculated engineering alternatives. Never serialize Region/RegionTruth.
 //! The omniscient fixture is isolated behind the explicitly named start_demo.
+use crate::economy_session::grouped_money;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use chemifacta_industry::{
@@ -48,7 +49,7 @@ impl Default for Options {
             route: "both".into(),
             acid: "auto".into(),
             disposal: "onsite".into(),
-            ammonia_price: 6.0,
+            ammonia_price: Costs::bundled().map_or(f64::NAN, |costs| costs.ammonia_per_kg),
             known_limestone: true,
             known_coal: true,
             known_sulfur: true,
@@ -839,7 +840,7 @@ fn explain(before: &Stage, after: &Stage, options: &Options) -> (String, Value) 
             "before_distance_km":left.map(|t|t.distance_km),"after_distance_km":right.map(|t|t.distance_km),"cost_change_per_t":right.map_or(0.0,|t|t.cost_per_t)-left.map_or(0.0,|t|t.cost_per_t)})
     }).collect();
     let mut text = format!(
-        "NH3回収率 {:.3} → {:.3}。最安案は {}・{}（候補{}）→ {}・{}（候補{}）、費用 {:.3} → {:.3}/t、燃料 {:.3} → {:.3} GJ/t。NH3補給購入費 {:.3} → {:.3}/t。{}",
+        "NH3回収率 {:.3} → {:.3}。最安案は {}・{}（候補{}）→ {}・{}（候補{}）、費用 {} → {}/t、燃料 {:.3} → {:.3} GJ/t。NH3補給購入費 {} → {}/t。{}",
         options.recovery_before,
         options.recovery_after,
         route_label(a.route),
@@ -848,12 +849,12 @@ fn explain(before: &Stage, after: &Stage, options: &Options) -> (String, Value) 
         route_label(b.route),
         acid_label(b.acid_supply),
         b.site.0,
-        a.total_cost_per_t,
-        b.total_cost_per_t,
+        grouped_money(format!("{:.3}", a.total_cost_per_t)),
+        grouped_money(format!("{:.3}", b.total_cost_per_t)),
         a.fuel_energy_gj_per_t,
         b.fuel_energy_gj_per_t,
-        a.costs["makeup:ammonia"],
-        b.costs["makeup:ammonia"],
+        grouped_money(format!("{:.3}", a.costs["makeup:ammonia"])),
+        grouped_money(format!("{:.3}", b.costs["makeup:ammonia"])),
         if a.site == b.site {
             "この条件では最安候補の移転はありません。"
         } else {
@@ -874,8 +875,10 @@ fn explain(before: &Stage, after: &Stage, options: &Options) -> (String, Value) 
                     || "搬入なし（0 kg/t、輸送費0/t）".to_string(),
                     |t| {
                         format!(
-                            "{:.3} kg/t・実経路{:.3} km・輸送費{:.3}/t",
-                            t.demand.mass_kg_per_t, t.distance_km, t.cost_per_t
+                            "{:.3} kg/t・実経路{:.3} km・輸送費{}/t",
+                            t.demand.mass_kg_per_t,
+                            t.distance_km,
+                            grouped_money(format!("{:.3}", t.cost_per_t))
                         )
                     },
                 )
@@ -903,7 +906,9 @@ fn explain(before: &Stage, after: &Stage, options: &Options) -> (String, Value) 
         .map(|t| material_label(t.demand.material))
         .collect();
     text.push_str(&format!(
-        "\n全輸送費は{freight_before:.3} → {freight_after:.3}/t。"
+        "\n全輸送費は{} → {}/t。",
+        grouped_money(format!("{freight_before:.3}")),
+        grouped_money(format!("{freight_after:.3}"))
     ));
     if !increased.is_empty() {
         text.push_str(&format!(
@@ -1624,9 +1629,11 @@ mod tests {
                     .find(|f| f["material"] == material)
                 {
                     for number in ["kg_per_t", "distance_km", "cost_per_t"] {
-                        assert!(
-                            explanation.contains(&format!("{:.3}", flow[number].as_f64().unwrap()))
-                        );
+                        assert!(explanation.contains(&if number == "cost_per_t" {
+                            grouped_money(format!("{:.3}", flow[number].as_f64().unwrap()))
+                        } else {
+                            format!("{:.3}", flow[number].as_f64().unwrap())
+                        }));
                     }
                 }
             }

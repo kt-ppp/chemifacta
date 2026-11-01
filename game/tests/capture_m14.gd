@@ -71,11 +71,11 @@ func run() -> void:
 	var salt := Fixture.finish_salt_order(sandbox)
 	if not check(salt.get("ok", false) and salt.get("report", {}).get("passed", false), "order1 salt delivery"): quit(1); return
 	await screen("ledger")
-	if not check(current_scene.request_loan("medium").get("ok", false), "medium loan quote"): quit(1); return
+	if not check(current_scene.request_loan("long").get("ok", false), "long factory loan quote"): quit(1); return
 	await capture("loan-confirmation")
 	current_scene.find_child("LoanBorrowConfirmation", true, false).confirmed.emit()
 	await frames()
-	check(sandbox.state().loans.size() == 1, "medium loan recorded")
+	check(sandbox.state().loans.size() == 1, "long factory loan recorded")
 	var study := Fixture.comparison(region)
 	if not check(study.get("ok", false), "actual region comparison"): quit(1); return
 	var id := Fixture.shore_candidate(study)
@@ -85,17 +85,23 @@ func run() -> void:
 	current_scene.refresh()
 	current_scene.select_candidate(id)
 	if not check(current_scene.request_construction().get("ok", false), "construction quote"): quit(1); return
+	var picker := current_scene.find_child("FactoryCapacity", true, false) as OptionButton
+	check(picker != null and picker.item_count == 4, "four design capacities")
+	picker.select(1)
+	picker.item_selected.emit(1)
 	await capture("construction-confirmation")
 	current_scene.find_child("FactoryConstructionConfirmation", true, false).confirmed.emit()
 	await frames()
 	check(sandbox.accept_order("soda_ash").ok, "accept order2")
 	# Keep another screen visible while all regional simulation continues.
 	await screen("ledger")
+	var soda_order := Fixture.order(sandbox.state(), "soda_ash")
+	var required_mass := float(soda_order.minimum_mass_kg) * 1.01
 	var days := 0
-	while Fixture.warehouse_mass(sandbox) < 200.0 and days < 100:
+	while Fixture.warehouse_mass(sandbox) < required_mass and days < int(soda_order.deadline_days):
 		if not check(sandbox.advance_days(1).ok, "daily regional production"): quit(1); return
 		days += 1
-	if not check(Fixture.warehouse_mass(sandbox) >= 200.0, "warehouse 200kg"): quit(1); return
+	if not check(Fixture.warehouse_mass(sandbox) >= required_mass, "warehouse required order quantity"): quit(1); return
 	await screen("region")
 	var factory: Dictionary = sandbox.regional_state().factories[0]
 	current_scene.world.camera.focus = Vector3(float(factory.x_m), 0, float(factory.z_m))
@@ -129,7 +135,7 @@ func run() -> void:
 	var funds := int(sandbox.state().funds)
 	var delivered: Dictionary = current_scene.submit_vessel("warehouse")
 	check(delivered.get("ok", false) and delivered.get("report", {}).get("passed", false), "order2 inspection passes")
-	check(int(sandbox.state().funds) == funds + 14000, "14000 reward")
+	check(int(sandbox.state().funds) == funds + int(soda_order.reward), "configured order2 reward")
 	await capture("delivery-result")
 	var original: RefCounted = sandbox.session
 	var independent := Fixture.arrears_session()

@@ -1,8 +1,11 @@
 extends RefCounted
 ## Disk envelope only. Rust JSON strings remain opaque, preserving every numeral.
-## Schema 3 wraps the complete schema 2 UTF-8 document; schemas 1/2 still load.
+## BAL2 schema 4 wraps the complete schema 4 UTF-8 document.
 const MAX_BYTES := 128 * 1024 * 1024
 const CODEC := "zstd-base64"
+const SCHEMA := 4
+const ECONOMIC_REVISION := "BAL2"
+const UNSUPPORTED := "この保存データは、このバージョンでは開けません。"
 
 
 static func encode(document: String) -> Dictionary:
@@ -12,7 +15,7 @@ static func encode(document: String) -> Dictionary:
 	var compressed := raw.compress(FileAccess.COMPRESSION_ZSTD)
 	if compressed.is_empty():
 		return _failure()
-	var archive := JSON.stringify({"schema": 3, "codec": CODEC,
+	var archive := JSON.stringify({"schema": SCHEMA, "codec": CODEC,
 		"uncompressed_bytes": raw.size(), "sha256": _sha256(raw),
 		"data": Marshalls.raw_to_base64(compressed)})
 	if archive.to_utf8_buffer().size() > MAX_BYTES:
@@ -30,7 +33,13 @@ static func decode(archive: String) -> Dictionary:
 	if not payload is Dictionary:
 		return _failure()
 	var schema := _schema(payload)
-	if schema == 3:
+	# A historical notebook-only bundle has no money to reinterpret. An old
+	# economic workspace must be refused before constructing any sessions.
+	if schema == 1 and not payload.has("economy_json") and not payload.has("world_json"):
+		return {"ok": true, "payload": payload}
+	if schema in [1, 2, 3]:
+		return _failure(UNSUPPORTED)
+	if schema == SCHEMA:
 		if payload.size() != 5 or not payload.get("codec") is String or payload.codec != CODEC or not payload.get("data") is String or not payload.get("sha256") is String:
 			return _failure()
 		var size: Variant = payload.get("uncompressed_bytes")
@@ -62,12 +71,16 @@ static func decode(archive: String) -> Dictionary:
 		payload = parser.data
 		# A wrapper contains exactly one full workspace, never another wrapper
 		# or a notebook-only archive that would silently initialize a world.
-		if not payload is Dictionary or _schema(payload) != 2:
+		if not payload is Dictionary:
 			return _failure()
-		schema = 2
-	if schema not in [1, 2]:
-		return _failure()
-	return {"ok": true, "payload": payload}
+		if _schema(payload) in [1, 2, 3] or not payload.get("economic_revision") is String:
+			return _failure(UNSUPPORTED)
+		if payload.economic_revision != ECONOMIC_REVISION:
+			return _failure(UNSUPPORTED)
+		if _schema(payload) != SCHEMA:
+			return _failure()
+		return {"ok": true, "payload": payload}
+	return _failure()
 
 
 static func _schema(payload: Dictionary) -> int:
@@ -76,7 +89,7 @@ static func _schema(payload: Dictionary) -> int:
 	# Array == int. Reject foreign types before comparing version numbers.
 	if not (value is int or value is float):
 		return 0
-	if not is_finite(float(value)) or value < 1 or value > 3 or floor(float(value)) != float(value):
+	if not is_finite(float(value)) or value < 1 or value > SCHEMA or floor(float(value)) != float(value):
 		return 0
 	return int(value)
 
@@ -88,5 +101,5 @@ static func _sha256(bytes: PackedByteArray) -> String:
 	return hash.finish().hex_encode()
 
 
-static func _failure() -> Dictionary:
-	return {"ok": false, "error": {"kind": "WorkspaceError", "message": "保存形式が対応していないか、保存データが破損しています。"}}
+static func _failure(message: String = "保存形式が対応していないか、保存データが破損しています。") -> Dictionary:
+	return {"ok": false, "error": {"kind": "WorkspaceError", "message": message}}

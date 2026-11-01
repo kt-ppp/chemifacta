@@ -1,4 +1,5 @@
 extends SceneTree
+const Bar = preload("res://scripts/sandbox_bar.gd")
 const Archive = preload("res://scripts/workspace_archive.gd")
 const Fixture = preload("res://tests/challenge_fixture.gd")
 const SAVE := "user://s-test.json"
@@ -32,11 +33,14 @@ func run() -> void:
 	root.size = Vector2i(1280, 720)
 	sandbox = root.get_node("SandboxWorkspace")
 	workspace = root.get_node("NotebookWorkspace")
+	var reference: RefCounted = ClassDB.instantiate("EconomySession")
+	check(reference.start(123).ok, "reference economy loads configured BAL2 prices")
+	var starting_funds := int(reference.get_state().funds)
 	await navigate("title")
 	current_scene.find_child("StartChallenge", true, false).pressed.emit()
 	await frames()
 	check(current_scene.scene_file_path == "res://scenes/region.tscn", "new game goes straight to region")
-	check(sandbox.active and sandbox.state().funds == 8000 and sandbox.state().day == 1, "free start funds and first day")
+	check(sandbox.active and sandbox.state().funds == starting_funds and sandbox.state().day == 1, "free start funds and first day")
 	check(root.get_node("FacilityWorkspace").data.layout.units.is_empty(), "free start owns an empty plot")
 	check(sandbox.state().orders.size() == 2 and sandbox.state().orders[0].state == "offered", "two optional offers")
 	check(sandbox.state().market[0].population == root.get_node("RegionWorkspace").dto.cities[0].population, "market demand uses the real trading city population")
@@ -58,12 +62,18 @@ func run() -> void:
 	for op: Dictionary in Fixture.sandbox_operations():
 		check(current_scene.perform(op).ok, "bench operation " + str(op.keys()))
 	var funds_before := int(sandbox.state().funds)
-	check(funds_before == 7993, "seven metered wash doses cost seven silver")
+	var reagent_cost := 0
+	var reagent_entries := 0
+	for entry: Dictionary in sandbox.state().ledger:
+		if entry.category == "reagent":
+			reagent_cost -= int(entry.amount)
+			reagent_entries += 1
+	check(reagent_entries == 7 and reagent_cost > 0 and funds_before == starting_funds - reagent_cost, "seven metered wash doses charge the actual reagent prices")
 	await navigate("orders")
 	current_scene.select_order("salt")
 	var delivered: Dictionary = current_scene.submit_vessel("test-c")
 	check(delivered.ok and delivered.report.passed, "order 1 inspection passes")
-	check(sandbox.state().funds == funds_before + 1200, "passing order credits exactly 1200 silver")
+	check(sandbox.state().funds == funds_before + int(sandbox.state().orders[0].reward), "passing order credits the configured reward exactly")
 	check(sandbox.state().orders[0].state == "delivered", "order completed")
 	var public_text := JSON.stringify(delivered)
 	for hidden in ["\"components\"", "analyte", "inventory", "MgCl2", "CaCl2", "sulfate"]:
@@ -79,14 +89,15 @@ func run() -> void:
 	check(sandbox.session.export_json().json == before, "rejected enlargement preserves funds")
 	await navigate("ledger")
 	check(current_scene.state.ledger.size() >= 2, "ledger contains reagent and reward")
+	check(current_scene.get_node("SandboxBar").find_child("SandboxFunds", true, false).text == "資金 " + Bar.money(int(sandbox.state().funds)), "status bar renders the exact grouped balance")
 	var sum := 0
 	for row: Dictionary in sandbox.state().ledger: sum += int(row.amount)
-	check(sandbox.state().funds == 8000 + sum, "ledger reconciles funds")
+	check(sandbox.state().funds == starting_funds + sum, "ledger reconciles funds")
 	sandbox.elapsed_hours = 25.0 # A frame may leave bounded catch-up work queued.
 	check(workspace.save_workspace(SAVE).ok, "save all domains including queued clock time")
 	var saved_file := FileAccess.get_file_as_string(SAVE)
 	var saved: Dictionary = Archive.decode(saved_file).payload
-	check(saved.schema == 2 and saved.has("economy_json") and saved.has("world_json"), "economic and world save bundle")
+	check(saved.schema == Archive.SCHEMA and saved.economic_revision == Archive.ECONOMIC_REVISION and saved.has("economy_json") and saved.has("world_json"), "economic and world save bundle")
 	var saved_world: String = saved.world_json
 	var saved_economy: String = saved.economy_json
 	check(sandbox.advance_days(2).ok, "advance while ledger visible")
@@ -110,6 +121,22 @@ func run() -> void:
 	corrupt_file.close()
 	check(not workspace.load_workspace(SAVE).ok, "damaged compressed workspace rejected")
 	check(sessions == [workspace.lab, workspace.notebook, workspace.challenge, facility.data, sandbox.session, region.session] and region.session.save_json() == saved_world and sandbox.session.export_json().json == saved_economy and sandbox.elapsed_hours == 25.0, "damaged envelope leaves all live sessions and clock atomically untouched")
+	for old_schema in [1, 2, 3]:
+		var old_payload := saved.duplicate(true)
+		old_payload.schema = old_schema
+		old_payload.erase("economic_revision")
+		var old_text := JSON.stringify(old_payload)
+		if old_schema == 3:
+			old_payload.schema = 2
+			var old_wrapper: Dictionary = JSON.parse_string(Archive.encode(JSON.stringify(old_payload)).json)
+			old_wrapper.schema = 3
+			old_text = JSON.stringify(old_wrapper)
+		corrupt_file = FileAccess.open(SAVE, FileAccess.WRITE)
+		corrupt_file.store_string(old_text)
+		corrupt_file.close()
+		var refused: Dictionary = workspace.load_workspace(SAVE)
+		check(not refused.ok and refused.error.message == Archive.UNSUPPORTED, "BAL1-price workspace schema %d uses exact unsupported message" % old_schema)
+		check(sessions == [workspace.lab, workspace.notebook, workspace.challenge, facility.data, sandbox.session, region.session] and region.session.save_json() == saved_world and sandbox.session.export_json().json == saved_economy and sandbox.elapsed_hours == 25.0, "old-price refusal preserves every session and queued clock atomically")
 	# A sparse file exercises the disk limit before parsing/allocation, without
 	# constructing a 128 MiB test string or depending on compressibility.
 	corrupt_file = FileAccess.open(SAVE, FileAccess.WRITE)
@@ -128,12 +155,13 @@ func run() -> void:
 	# Schema 1 migration retains old scientific state and adds the new economy.
 	saved.erase("economy_json")
 	saved.erase("world_json")
+	saved.erase("economic_revision")
 	saved.schema = 1
 	file = FileAccess.open(SAVE, FileAccess.WRITE)
 	file.store_string(JSON.stringify(saved))
 	file.close()
 	check(workspace.load_workspace(SAVE).ok, "schema 1 migration")
-	check(sandbox.state().funds == 8000 and sandbox.state().day == 1, "migrated economy initialized explicitly")
+	check(sandbox.state().funds == starting_funds and sandbox.state().day == 1, "migrated economy initialized explicitly")
 	# An existing valid steady-state layout is a fixture; production must run
 	# from the clock even on the ledger screen, then real logistics settles sales.
 	var data: RefCounted = root.get_node("FacilityWorkspace").ensure_data()
@@ -143,7 +171,15 @@ func run() -> void:
 	for row: Dictionary in sandbox.state().ledger:
 		check(int(row.day) == int(sandbox.state().day), "daily operating costs use the updated day")
 	var quote: Dictionary = sandbox.session.market_quote()
+	# Integer silver may round a small real salt lot down to zero. Accumulate
+	# actual daily production until the client quote is payable, retaining freight.
+	var market_days := 0
+	while quote.get("ok", false) and int(quote.get("amount", 0)) == 0 and market_days < 30:
+		check(sandbox.advance_days(1).ok, "accumulate a payable physical market lot")
+		market_days += 1
+		quote = sandbox.session.market_quote()
 	check(quote.ok and quote.transport_days >= 1, "market uses real transport route")
+	check(int(quote.get("amount", 0)) > 0, "market lot receives positive configured silver value")
 	if quote.ok:
 		var balance := int(sandbox.state().funds)
 		var sale: Dictionary = sandbox.session.sell_market()
@@ -157,7 +193,8 @@ func run() -> void:
 		check(sandbox.state().shipments_in_transit == 0, "shipment arrives offscreen")
 	var idle: RefCounted = ClassDB.instantiate("EconomySession")
 	idle.start(123)
-	check(idle.advance_day(null, 2).ok and idle.get_state().funds == 7994, "installed idle equipment still incurs daily labor")
+	var labor := int(idle.get_state().labor_per_equipment_day)
+	check(labor > 0 and idle.advance_day(null, 2).ok and idle.get_state().funds == starting_funds - 2 * labor, "installed idle equipment incurs the configured daily labor")
 	# Re-experiments use the same purchasing boundary as manual bench actions.
 	var template_lab: RefCounted = ClassDB.instantiate("LabSession")
 	template_lab.load_scenario("salt-lake-v1", 123)
@@ -167,7 +204,8 @@ func run() -> void:
 	check(template_note.insert_record(template_lab, metadata).ok and template_note.save_template(1, 1, "replay").ok, "record metered template")
 	var balance_before := int(sandbox.state().funds)
 	check(sandbox.session.run_template(template_note, 1, template_lab).ok, "funded template replay")
-	check(sandbox.state().funds == balance_before - 1, "template replay pays reagent charge")
+	var reagent_entry: Dictionary = sandbox.state().ledger.back()
+	check(reagent_entry.category == "reagent" and int(reagent_entry.amount) < 0 and sandbox.state().funds == balance_before + int(reagent_entry.amount), "template replay pays actual reagent charge")
 	var unchanged: String = sandbox.session.export_json().json
 	check(not sandbox.session.run_template(template_note, 999, template_lab).ok and sandbox.session.export_json().json == unchanged, "invalid template preserves economy")
 	# The generated request uses the existing card/detail UI and survives replay.

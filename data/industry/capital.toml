@@ -1,0 +1,8 @@
+# BAL2: estimated installed cost from a historical industry capital/output anchor.
+# Source and extrapolation limits: docs/economy/BAL2.md. Not a physical parameter.
+schema_version = 1
+classification = "estimate"
+source = "BAL2 historical capital intensity; see docs/economy/BAL2.md"
+reference_installed_silver = 2830828.889966068789
+# 29 PILOT nodes, each pi/4 m3, original M7 reference=1000 and exponent=0.6.
+reference_m7_cost = 25087.184669711227

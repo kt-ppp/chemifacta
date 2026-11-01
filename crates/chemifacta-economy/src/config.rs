@@ -21,7 +21,8 @@ pub struct EconomyConfig {
     pub survey_fee: u64,
     pub days_per_month: u64,
     pub market_transport_days: u64,
-    /// Absent in S1/S2 archives: replay those archives with their original rules.
+    /// Current-revision custom configurations may omit demand pricing. Archives
+    /// from the pre-BAL2 monetary revision are rejected by the schema check.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub market: Option<crate::MarketSettings>,
     pub market_prices: Vec<MarketPrice>,
@@ -83,7 +84,7 @@ impl EconomyConfig {
             "invalid initial laboratory sample count",
         )?;
         require(
-            self.schema_version == 1,
+            self.schema_version == 2,
             "unsupported economy config schema",
         )?;
         require(

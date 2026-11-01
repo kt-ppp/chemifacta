@@ -43,13 +43,25 @@ static func invoke(context: Node, method: StringName, arguments: Array = []) -> 
 
 
 static func money(amount: int, signed: bool = false) -> String:
-	var digits := str(absi(amount))
+	return grouped(str(amount), signed) + " 銀"
+
+
+## Group an already formatted number, retaining signs and fractional precision.
+static func grouped(value: String, signed: bool = false) -> String:
+	var sign := ""
+	if value.begins_with("-") or value.begins_with("+"):
+		sign = value.left(1)
+		value = value.substr(1)
+	elif signed:
+		sign = "+"
+	var parts := value.split(".", true, 1)
+	var digits := parts[0]
 	var grouped := ""
 	for index in range(digits.length()):
 		if index > 0 and (digits.length() - index) % 3 == 0:
 			grouped += ","
 		grouped += digits[index]
-	return ("-" if amount < 0 else ("+" if signed else "")) + grouped + " 銀"
+	return sign + grouped + ("." + parts[1] if parts.size() > 1 else "")
 
 
 static func install(screen: Control, active: String, margin: MarginContainer = null) -> Control:

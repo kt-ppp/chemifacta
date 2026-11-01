@@ -2,12 +2,12 @@
 mod pilot;
 
 #[test]
-fn pilot_can_repay_construction_in_one_to_two_years_by_operating_changes() {
+fn legacy_salt_layout_reports_bal2_cost_limit_without_fitting_prices() {
     let standard = pilot::measure(false).unwrap();
     let improved = pilot::measure(true).unwrap();
     assert!(standard.net < 0 && standard.payback_years.is_none());
-    assert!(improved.net > 0);
-    assert!((1.0..=2.0).contains(&improved.payback_years.unwrap()));
+    // BAL2 historical prices expose the old salt train's labor/scale limit.
+    assert!(improved.net < 0 && improved.payback_years.is_none());
     assert_eq!(standard.construction, improved.construction);
     assert!(improved.purity >= 0.97 && standard.purity < 0.97);
     assert!(improved.product_kg_day > standard.product_kg_day);

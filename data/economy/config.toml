@@ -1,35 +1,51 @@
-# All values are provisional game settings, not historical/market observations.
-schema_version = 1
+# BAL2: wage-normalized historical prices and explicit estimates; see docs/economy/BAL2.md.
+schema_version = 2
 provisional_note = "価格・報酬・条件は暫定のゲーム設定です。"
-starting_funds = 8000
+# Starting endowment: 10 worker equivalents x 180 days x100 silver (estimate).
+starting_funds = 180000
 lab_sample_count = 10
-labor_per_equipment_day = 3
-survey_fee = 100
+labor_per_equipment_day = 100
+survey_fee = 1000
 days_per_month = 30
 market_transport_days = 1
 
 [[market_prices]]
 component = "NaCl"
-silver_per_kg = 2.0
+silver_per_kg = 0.8
 [[market_prices]]
 component = "Na2CO3"
-silver_per_kg = 8.0
+silver_per_kg = 9.0
 
 [[operating_prices]]
 item = "fuel"
-silver_per_kg = 0.06
+silver_per_kg = 0.22
 [[operating_prices]]
 item = "brine"
-silver_per_kg = 0.001
+silver_per_kg = 0.00025
 [[operating_prices]]
 item = "water"
-silver_per_kg = 0.01
+silver_per_kg = 0.001
 [[operating_prices]]
 item = "limestone"
-silver_per_kg = 0.02
+silver_per_kg = 0.2
 [[operating_prices]]
 item = "ammonia"
-silver_per_kg = 0.5
+silver_per_kg = 50
+
+# Additional price identities for explicit fuel/material purchases. Existing M9
+# aggregate production still uses fuel as a coal-equivalent proxy.
+[[operating_prices]]
+item = "coal"
+silver_per_kg = 0.22
+[[operating_prices]]
+item = "wood"
+silver_per_kg = 0.20
+[[operating_prices]]
+item = "charcoal"
+silver_per_kg = 3.15
+[[operating_prices]]
+item = "hydrochloric_acid"
+silver_per_kg = 2.0
 
 [market]
 default_population = 25000
@@ -40,35 +56,35 @@ maximum_active_orders = 6
 maximum_order_history = 24
 [[market.products]]
 component = "NaCl"
-kg_per_person_year = 5.0
+kg_per_person_year = 11.3
 [[market.products]]
 component = "Na2CO3"
-kg_per_person_year = 2.0
+kg_per_person_year = 2.5
 
 [[reagent_prices]]
 formula = "NaCl"
-silver_per_mol = 1.0
+silver_per_mol = 0.23377108000000002
 [[reagent_prices]]
 formula = "Na2CO3"
-silver_per_mol = 3.0
+silver_per_mol = 4.769496
 [[reagent_prices]]
 formula = "CaCO3"
-silver_per_mol = 2.0
+silver_per_mol = 0.1000869
 [[reagent_prices]]
 formula = "NH3"
-silver_per_mol = 2.0
+silver_per_mol = 4.25763
 [[reagent_prices]]
 formula = "HCl"
-silver_per_mol = 2.0
+silver_per_mol = 0.3646094
 [[reagent_prices]]
 formula = "NaOH"
-silver_per_mol = 2.0
+silver_per_mol = 0.79994
 [[reagent_prices]]
 formula = "H2O"
-silver_per_mol = 0.01
+silver_per_mol = 9.007640000000001e-05
 [[reagent_prices]]
 formula = "BaCl2"
-silver_per_mol = 8.0
+silver_per_mol = 50
 [[reagent_prices]]
 formula = "AgNO3"
-silver_per_mol = 12.0
+silver_per_mol = 200

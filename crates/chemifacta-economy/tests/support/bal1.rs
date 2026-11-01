@@ -1,9 +1,9 @@
-//! BAL1 diagnosis only. No production coefficients or physical rules are changed.
+//! BAL2 acceptance calculations use actual regional capacity, crew and calibrated prices.
 //! Cash forecasts hold source composition and daily operation constant; negative
 //! cash is an external financing requirement, not a playable negative balance.
 use chemifacta_economy::{
     Economy, EconomyConfig, LedgerCategory, OrderDefinition,
-    regional::{FactoryQuote, Feed, RegionalIndustry},
+    regional::{FactoryQuote, FactorySize, Feed, RegionalIndustry},
 };
 use chemifacta_environment::{Phase, Stock};
 use chemifacta_industry::{
@@ -169,11 +169,13 @@ pub fn actual_trace(
     let mut runtime = runtime.clone();
     let mut economy = Economy::new(SEED)?;
     economy.borrow("medium")?;
-    runtime.build(
+    runtime.build_scaled(
         &mut region,
         case.quote.candidate,
         case.route,
         case.quote.settings.clone(),
+        case.quote.size,
+        case.quote.capacity_factor,
         &mut economy,
     )?;
     let mut trace = Vec::new();
@@ -233,15 +235,36 @@ pub fn measure(
     route: SodaRoute,
     recovery: f64,
 ) -> Result<Case> {
+    measure_scaled(region, runtime, map, site, candidate, route, recovery, 1.0)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn measure_scaled(
+    region: &Region,
+    runtime: &RegionalIndustry,
+    map: &PublicScenario,
+    site: &str,
+    candidate: NodeId,
+    route: SodaRoute,
+    recovery: f64,
+    factor: f64,
+) -> Result<Case> {
     let settings = SodaSettings {
         ammonia_recovery: recovery,
         ..SodaSettings::default()
     };
-    let quote = runtime.quote_build(region, candidate, route, settings.clone())?;
+    let quote = runtime.quote_build_scaled(
+        region,
+        candidate,
+        route,
+        settings.clone(),
+        FactorySize::Pilot,
+        factor,
+    )?;
     let costs = Costs::bundled()?;
     let plan = ProcessPlan::solve(&ProcessModel::soda()?, route, settings)?;
     let mut expenses = Expenses {
-        labor: Economy::new(SEED)?.labor_quote(quote.equipment_count)?,
+        labor: Economy::new(SEED)?.labor_quote(quote.crew_count)?,
         heat: ceil(
             plan.metrics.external_heating_gj_per_t * quote.product_kg_per_day / 1000.0
                 * costs.external_heat_per_gj,
@@ -276,11 +299,13 @@ pub fn measure(
     let mut sim = runtime.clone();
     let mut account = Economy::new(SEED)?;
     account.borrow("medium")?;
-    sim.build(
+    sim.build_scaled(
         &mut r,
         candidate,
         route,
         quote.settings.clone(),
+        quote.size,
+        quote.capacity_factor,
         &mut account,
     )?;
     let day = sim.advance_day(&mut r, &mut account)?;
@@ -365,6 +390,8 @@ pub fn measure(
 }
 
 pub struct CashForecast {
+    pub borrowed_principal: u64,
+    pub remaining_principal: u64,
     pub checkpoints: Vec<(u64, i64)>,
     pub first_shortfall: Option<u64>,
     pub principal: u64,
@@ -380,6 +407,10 @@ pub struct CashForecast {
 /// once the first input deliveries arrive. It stops representing playable cash
 /// at the first shortfall; the signed continuation quantifies funding required.
 pub fn forecast(case: &Case) -> Result<CashForecast> {
+    forecast_with_loan(case, "medium")
+}
+
+pub fn forecast_with_loan(case: &Case, loan_kind: &str) -> Result<CashForecast> {
     let config = EconomyConfig::bundled()?;
     let definitions = OrderDefinition::bundled()?;
     let salt_reward = definitions
@@ -387,19 +418,26 @@ pub fn forecast(case: &Case) -> Result<CashForecast> {
         .find(|d| d.id == "salt")
         .ok_or("salt")?
         .reward;
-    let mut balance = (config.starting_funds + salt_reward + 25_000) as i64
+    let loan = Economy::new(SEED)?
+        .loan_quotes()
+        .into_iter()
+        .find(|q| q.kind == loan_kind)
+        .ok_or("loan kind")?;
+    let mut balance = (config.starting_funds + salt_reward + loan.principal) as i64
         - case.quote.construction_silver as i64;
     // The large test-only treasury lets public market/loan APIs quote all 730
     // days even after the separate player-budget projection has become negative.
     let mut funded = config;
-    funded.starting_funds = 1_000_000;
+    funded.starting_funds = 100_000_000;
     let mut economy = Economy::with_config(SEED, funded, definitions)?;
     economy.set_market_population(case.population)?;
-    economy.borrow("medium")?;
+    economy.borrow(loan_kind)?;
     economy.accept_order("soda_ash")?;
     let mut forecast = CashForecast {
+        borrowed_principal: loan.principal,
+        remaining_principal: loan.principal,
         checkpoints: vec![(0, balance)],
-        first_shortfall: None,
+        first_shortfall: (balance < 0).then_some(0),
         principal: 0,
         interest: 0,
         order_day: 0,
@@ -409,7 +447,7 @@ pub fn forecast(case: &Case) -> Result<CashForecast> {
     };
     let mut order_lots = 0;
     // Avoid the client measurement uncertainty at precisely 200 kg.
-    let required_lots = (201.0 / case.quote.product_kg_per_day).ceil() as u64;
+    let required_lots = ((201.0 / case.quote.product_kg_per_day).ceil() as u64).max(1);
     for elapsed in 1..=DAYS as u64 {
         let before = economy.player_view().funds;
         let day = economy.advance_day(0)?;
@@ -462,5 +500,6 @@ pub fn forecast(case: &Case) -> Result<CashForecast> {
         }
     }
     forecast.end = balance;
+    forecast.remaining_principal = forecast.borrowed_principal - forecast.principal;
     Ok(forecast)
 }

@@ -88,7 +88,9 @@ func run() -> void:
 	check(view.scene_file_path == "res://scenes/region.tscn", "new game goes directly to region")
 	check_bar()
 	check_bounds(view)
-	check(sandbox.state().funds == 8000 and sandbox.state().day == 1, "native starting funds and date")
+	var reference: RefCounted = ClassDB.instantiate("EconomySession")
+	reference.start(123)
+	check(sandbox.state().funds == reference.get_state().funds and sandbox.state().day == 1, "native configured starting funds and date")
 	await capture("bar")
 	await show_screen("orders")
 	check(view.state.id == "salt" and view.state.state == "offered", "initial salt order offered")
@@ -110,7 +112,7 @@ func run() -> void:
 	await capture("inspection")
 	await show_screen("ledger")
 	check(view.state.ledger.size() > 0, "native account entries displayed")
-	check(view.state.month_income == 1200, "native reward credited")
+	check(view.state.month_income == sandbox.state().orders[0].reward, "native reward credited")
 	await capture("ledger")
 	# Every navigation destination and the supplementary formula lab is rendered.
 	for scene in ["region_map", "location_study", "facility", "lab_bench", "research_notebook", "formula_lab"]:

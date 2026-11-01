@@ -1,21 +1,20 @@
+# BAL2 uniform pure-component prices; see docs/economy/BAL2.md for sources,
+# ranges and estimates. All sites and methods use the same prices.
 schema_version = 1
 classification = "game_simplification"
-source = "M12c scenario economy; scarce recovered ammonia before synthetic supply; prices are assumptions, not historical or current market data"
-# Era-setting economic assumption: ammonia is recovered in small quantities
-# from distillation/by-product liquors, with no bulk synthetic supply here.
-# This is a fictional economy assumption, not a historical price quotation.
-# Identical at every site, for every process and recovery setting. Currency/kg.
-salt_per_kg = 0.04
-limestone_per_kg = 0.02
-sulfuric_acid_per_kg = 0.12
-sulfur_per_kg = 0.10
-carbon_per_kg = 0.10
-ammonia_per_kg = 6.0
+source = "BAL2 wage100/day; historical 1850-1861 relative prices and marked estimates, all pure-component kg; docs/economy/BAL2.md"
+# NH3: Anderson1860 contained ammonia value ~63 GBP/long ton -> ~49.6 silver/kg.
+salt_per_kg = 0.8
+limestone_per_kg = 0.2
+sulfuric_acid_per_kg = 6
+sulfur_per_kg = 6.3
+carbon_per_kg = 0.22
+ammonia_per_kg = 50
 water_per_kg = 0.001
-co2_per_kg = 0.03
+co2_per_kg = 0.1
 # Treatment of actual full wet boundary mass; no free disappearance of waste.
 solid_waste_per_kg = 0.015
 liquid_waste_per_kg = 0.002
 hcl_emission_per_kg = 0.02
 # Purchased external heat is distinct from carbon combustion, currency/GJ.
-external_heat_per_gj = 3.0
+external_heat_per_gj = 10.0

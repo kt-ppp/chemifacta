@@ -45,7 +45,7 @@ fn order(economy: &Economy, id: &str) -> OrderView {
 fn starts_freely_on_day_one_with_exact_initial_requests() {
     let e = economy();
     let view = e.player_view();
-    assert_eq!((view.day, view.funds, view.today_net), (1, 8000, 0));
+    assert_eq!((view.day, view.funds, view.today_net), (1, 180000, 0));
     assert!(view.ledger.is_empty());
     assert_eq!(view.orders.len(), 2);
     let salt = order(&e, SALT_ORDER_ID);
@@ -62,7 +62,7 @@ fn starts_freely_on_day_one_with_exact_initial_requests() {
             salt.deadline_days,
             salt.reward
         ),
-        (0.97, 0.05, 60, 1200)
+        (0.97, 0.05, 60, 30000)
     );
     let soda = order(&e, SODA_ORDER_ID);
     assert_eq!(soda.title, "ガラス用のソーダ灰");
@@ -78,7 +78,7 @@ fn starts_freely_on_day_one_with_exact_initial_requests() {
             soda.deadline_days,
             soda.reward
         ),
-        (0.95, 200.0, 180, 14000)
+        (0.95, 200.0, 180, 61800)
     );
     for order in view.orders {
         assert_eq!(order.state, OrderState::Offered);
@@ -99,27 +99,55 @@ fn every_receipt_and_payment_has_category_date_balance_and_correct_totals() {
     e.charge_reagent("NaCl", 2.0).unwrap();
     e.charge_survey().unwrap();
     let view = e.player_view();
+    let config = EconomyConfig::bundled().unwrap();
+    let fuel = (10.0
+        * config
+            .operating_prices
+            .iter()
+            .find(|p| p.item == "fuel")
+            .unwrap()
+            .silver_per_kg)
+        .ceil() as u64;
+    let reagent = (2.0
+        * config
+            .reagent_prices
+            .iter()
+            .find(|p| p.formula == "NaCl")
+            .unwrap()
+            .silver_per_mol)
+        .ceil() as u64;
+    let expenses = 100 + fuel + reagent + config.survey_fee;
+    let net = 350 - expenses as i64;
     assert_eq!(
         view.month,
         LedgerTotals {
             income: 350,
-            expenses: 203,
-            net: 147
+            expenses,
+            net
         }
     );
-    assert_eq!(view.today_net, 147);
-    assert_eq!(view.funds, 8147);
+    assert_eq!(view.today_net, net);
+    assert_eq!(view.funds, (config.starting_funds as i64 + net) as u64);
     assert_eq!(
         view.ledger.iter().map(|e| e.amount).collect::<Vec<_>>(),
-        vec![350, -100, -1, -2, -100]
+        vec![
+            350,
+            -100,
+            -(fuel as i64),
+            -(reagent as i64),
+            -(config.survey_fee as i64)
+        ]
     );
     assert_eq!(view.ledger.last().unwrap().balance, view.funds);
     assert!(view.ledger.iter().all(|e| e.day == 1));
     let day = e.advance_day(2).unwrap();
     assert!(day.labor_paid);
-    assert_eq!((day.day, day.labor_cost, day.total_funds), (2, 6, 8141));
-    assert_eq!(e.player_view().today_net, -6);
-    assert_eq!(e.player_view().month.net, 141);
+    assert_eq!(
+        (day.day, day.labor_cost, day.total_funds),
+        (2, 200, (config.starting_funds as i64 + net - 200) as u64)
+    );
+    assert_eq!(e.player_view().today_net, -200);
+    assert_eq!(e.player_view().month.net, net - 200);
     e.validate().unwrap();
 }
 
@@ -144,10 +172,10 @@ fn insufficient_funds_and_wrong_categories_reject_atomically() {
     let mut e = economy();
     let before = snapshot(&e);
     assert!(matches!(
-        e.expense(LedgerCategory::Construction, 8001, "設備"),
+        e.expense(LedgerCategory::Construction, 11800001, "設備"),
         Err(EconomyError::InsufficientFunds {
-            required: 8001,
-            available: 8000
+            required: 11800001,
+            available: 180000
         })
     ));
     assert!(e.expense(LedgerCategory::Sale, 1, "不正").is_err());
@@ -156,7 +184,7 @@ fn insufficient_funds_and_wrong_categories_reject_atomically() {
     assert!(e.credit(LedgerCategory::Sale, MAX_MONEY, "過大").is_err());
     assert!(e.credit(LedgerCategory::Sale, 1, " ").is_err());
     assert_eq!(snapshot(&e), before);
-    e.expense(LedgerCategory::Construction, 8000, "設備")
+    e.expense(LedgerCategory::Construction, 180000, "設備")
         .unwrap();
     assert_eq!(e.player_view().funds, 0);
     assert!(e.charge_survey().is_err());
@@ -167,30 +195,34 @@ fn insufficient_funds_and_wrong_categories_reject_atomically() {
 fn unpaid_labor_does_not_create_debt_or_freeze_dates_and_expiration() {
     let mut e = economy();
     e.accept_order(SALT_ORDER_ID).unwrap();
-    e.expense(LedgerCategory::Construction, 8000, "設備")
+    e.expense(LedgerCategory::Construction, 180000, "設備")
         .unwrap();
     for _ in 0..61 {
         let day = e.advance_day(1).unwrap();
         assert!(!day.labor_paid);
-        assert_eq!((day.labor_cost, day.total_funds), (3, 0));
+        assert_eq!((day.labor_cost, day.total_funds), (100, 0));
     }
     assert_eq!(e.player_view().day, 62);
     assert_eq!(order(&e, SALT_ORDER_ID).state, OrderState::Expired);
     assert_eq!(e.player_view().ledger.len(), 1);
-    e.credit(LedgerCategory::Sale, 8, "販売").unwrap();
+    e.credit(LedgerCategory::Sale, 108, "販売").unwrap();
     assert!(e.advance_day(1).unwrap().labor_paid);
-    assert_eq!(e.player_view().funds, 5);
+    assert_eq!(e.player_view().funds, 8);
 }
 
 #[test]
-fn construction_cost_calls_existing_m7_power_law_without_an_extra_multiplier() {
+fn construction_cost_calibrates_existing_m7_power_law_from_economic_data() {
     let mut e = economy();
     let model = ProcessModel::builtin().unwrap();
     for scale in [Scale::Lab, Scale::Pilot, Scale::Industry] {
         let dimensions = Dimensions::preset(scale);
         assert_eq!(
             e.construction_quote(&dimensions, &model).unwrap(),
-            dimensions.equipment_cost(&model).unwrap().ceil() as u64
+            chemifacta_industry::capital::CapitalSettings::bundled()
+                .unwrap()
+                .cost(dimensions.equipment_cost(&model).unwrap())
+                .unwrap()
+                .ceil() as u64
         );
     }
     let dimensions = Dimensions::preset(Scale::Lab);
@@ -199,7 +231,7 @@ fn construction_cost_calls_existing_m7_power_law_without_an_extra_multiplier() {
         .charge_construction(&dimensions, &model, "実験装置")
         .unwrap();
     assert_eq!(entry.amount, -(cost as i64));
-    assert_eq!(e.player_view().funds, 8000 - cost);
+    assert_eq!(e.player_view().funds, 180000 - cost);
     let invalid = Dimensions {
         diameter_m: -1.0,
         ..dimensions
@@ -212,11 +244,11 @@ fn construction_cost_calls_existing_m7_power_law_without_an_extra_multiplier() {
 #[test]
 fn provisional_purchase_prices_validate_quantities_and_known_identities() {
     let mut e = economy();
-    assert_eq!(e.charge_reagent("ClNa", 2.2).unwrap().amount, -3);
-    assert_eq!(e.charge_reagent("BaCl2", 1.0).unwrap().amount, -8);
-    assert_eq!(e.charge_reagent("AgNO3", 1.0).unwrap().amount, -12);
+    assert_eq!(e.charge_reagent("ClNa", 2.2).unwrap().amount, -1);
+    assert_eq!(e.charge_reagent("BaCl2", 1.0).unwrap().amount, -50);
+    assert_eq!(e.charge_reagent("AgNO3", 1.0).unwrap().amount, -200);
     assert_eq!(e.charge_operating("brine", 0.01).unwrap().amount, -1);
-    assert_eq!(e.charge_operating("water", 1000.0).unwrap().amount, -10);
+    assert_eq!(e.charge_operating("water", 1000.0).unwrap().amount, -1);
     let before = snapshot(&e);
     for quantity in [-1.0, 0.0, f64::NAN, f64::INFINITY, f64::MAX] {
         assert!(e.charge_reagent("NaCl", quantity).is_err());
@@ -269,7 +301,7 @@ fn expiration_after_deadline_is_terminal_and_has_no_penalty() {
         expired.extend(e.advance_day(0).unwrap().expired_orders);
     }
     assert_eq!(expired, vec![SALT_ORDER_ID]);
-    assert_eq!(e.player_view().funds, 8000);
+    assert_eq!(e.player_view().funds, 180000);
     assert!(e.player_view().ledger.is_empty());
     let before = snapshot(&e);
     assert!(
@@ -302,7 +334,7 @@ fn offered_accepted_and_declined_transitions_reject_invalid_actions() {
     e.accept_order(SALT_ORDER_ID).unwrap();
     assert!(e.accept_order(SALT_ORDER_ID).is_err());
     assert!(e.decline_order(SALT_ORDER_ID).is_err());
-    assert_eq!(e.player_view().funds, 8000);
+    assert_eq!(e.player_view().funds, 180000);
 }
 
 #[test]
@@ -319,7 +351,7 @@ fn failed_inspection_can_retry_without_consumption_and_pass_rewards_exactly_once
     let original = good.clone();
     let passed = e.submit_order(SALT_ORDER_ID, &good).unwrap();
     assert!(passed.inspection.passed && passed.consume_submission);
-    assert_eq!((passed.credited_funds, passed.total_funds), (1200, 9200));
+    assert_eq!((passed.credited_funds, passed.total_funds), (30000, 210000));
     // The existing inspection does not credit money itself.
     assert_eq!(passed.inspection.reward.credited_funds, 0);
     assert_eq!(good, original); // Caller must consume exactly this lot.
@@ -365,7 +397,7 @@ fn soda_uses_existing_direct_solid_assay_and_large_delivery_rewards_once() {
     assert!(passed.inspection.passed);
     assert_eq!(passed.inspection.component, "Na2CO3");
     assert!(passed.inspection.nacl_mass_fraction.value >= 0.95);
-    assert_eq!((passed.credited_funds, passed.total_funds), (14000, 22000));
+    assert_eq!((passed.credited_funds, passed.total_funds), (61800, 241800));
     assert!(
         e.submit_order(SODA_ORDER_ID, &sample(&[("Na2CO3", 201.0)]))
             .is_err()
@@ -405,7 +437,7 @@ fn market_quote_uses_measured_dry_mass_and_quality_and_is_read_only() {
     let material = sample(&[("NaCl", 10.0)]);
     let quote = e.market_quote("NaCl", &material).unwrap();
     assert_eq!(quote, e.market_quote("NaCl", &material).unwrap());
-    assert_eq!(quote.base_price_per_kg, 2.0);
+    assert_eq!(quote.base_price_per_kg, 0.8);
     assert_eq!(
         quote.quality_coefficient,
         quote.purity.value.clamp(0.0, 1.0)
@@ -438,18 +470,18 @@ fn market_sale_consumes_at_dispatch_and_pays_once_after_transport() {
     assert!(sale.consume_submission);
     assert_eq!(
         (sale.credited_funds, sale.total_funds, sale.settlement_day),
-        (0, 8000, 4)
+        (0, 180000, 4)
     );
     assert_eq!(sale.quote.transport_days, 3);
     assert_eq!(material, original);
     for _ in 0..2 {
-        assert_eq!(e.advance_day(0).unwrap().total_funds, 8000);
+        assert_eq!(e.advance_day(0).unwrap().total_funds, 180000);
     }
     let bytes = serde_json::to_vec(&e).unwrap();
     let mut restored: Economy = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(
         restored.advance_day(0).unwrap().total_funds,
-        8000 + sale.quote.amount
+        180000 + sale.quote.amount
     );
     restored.advance_day(0).unwrap();
     assert_eq!(restored.player_view().ledger.len(), 1);
@@ -464,11 +496,11 @@ fn immediate_market_sale_and_invalid_transport_or_zero_quote_are_atomic() {
         .sell_to_market_with_transport_days("Na2CO3", &sample(&[("Na2CO3", 1.0)]), 0)
         .unwrap();
     assert_eq!(sale.credited_funds, sale.quote.amount);
-    assert_eq!(sale.total_funds, 8000 + sale.quote.amount);
+    assert_eq!(sale.total_funds, 180000 + sale.quote.amount);
     assert_eq!(sale.settlement_day, 1);
     let before = snapshot(&e);
     assert!(
-        e.sell_to_market_with_transport_days("NaCl", &sample(&[("NaCl", 1.0)]), u64::MAX)
+        e.sell_to_market_with_transport_days("NaCl", &sample(&[("NaCl", 10.0)]), u64::MAX)
             .is_err()
     );
     assert!(
@@ -486,13 +518,13 @@ fn transit_receipts_reserve_headroom_and_overflow_does_not_block_future_arrival(
         .unwrap();
     let before = snapshot(&e);
     assert!(
-        e.credit(LedgerCategory::Sale, MAX_MONEY - 8000, "過大")
+        e.credit(LedgerCategory::Sale, MAX_MONEY - 180000, "過大")
             .is_err()
     );
     assert_eq!(snapshot(&e), before);
     e.credit(
         LedgerCategory::Sale,
-        MAX_MONEY - 8000 - sale.quote.amount,
+        MAX_MONEY - 180000 - sale.quote.amount,
         "上限直前",
     )
     .unwrap();
@@ -542,7 +574,8 @@ fn deterministic_history_save_restore_and_permuted_inventory_have_equal_public_r
         e.accept_order(SALT_ORDER_ID).unwrap();
         e.submit_order(SALT_ORDER_ID, &material).unwrap();
         e.advance_day(2).unwrap();
-        e.sell_to_market("NaCl", &sample(&[("NaCl", 1.0)])).unwrap();
+        e.sell_to_market("NaCl", &sample(&[("NaCl", 10.0)]))
+            .unwrap();
     }
     assert_eq!(snapshot(&a), snapshot(&b));
     let bytes = serde_json::to_vec(&a).unwrap();
@@ -570,10 +603,11 @@ fn save_validation_rejects_corrupted_balances_ledger_dates_states_rng_and_receip
     e.accept_order(SALT_ORDER_ID).unwrap();
     e.submit_order(SALT_ORDER_ID, &sample(&[("NaCl", 0.06)]))
         .unwrap();
-    e.sell_to_market("NaCl", &sample(&[("NaCl", 1.0)])).unwrap();
+    e.sell_to_market("NaCl", &sample(&[("NaCl", 10.0)]))
+        .unwrap();
     let original = snapshot(&e);
     for (pointer, value) in [
-        ("/schema_version", json!(2)),
+        ("/schema_version", json!(1)),
         ("/state/funds", json!(0)),
         ("/state/funds", json!(-1)),
         ("/state/day", json!(20)),
@@ -621,7 +655,7 @@ fn config_rejects_invalid_prices_formulas_duplicates_schemas_and_conditions() {
                 formula: "ClNa".into(),
                 silver_per_mol: 1.0,
             }),
-            5 => config.schema_version = 2,
+            5 => config.schema_version = 1,
             6 => config.starting_funds = u64::MAX,
             _ => config
                 .operating_prices
@@ -663,8 +697,8 @@ fn population_controls_each_daily_demand_and_invalid_changes_are_atomic() {
     let mut e = economy();
     let original = e.market_view();
     assert_eq!(original[0].population, 25000);
-    assert!((original[0].demand_kg_per_day - 25000.0 * 5.0 / 365.0).abs() < 1e-12);
-    assert!((original[1].demand_kg_per_day - 25000.0 * 2.0 / 365.0).abs() < 1e-12);
+    assert!((original[0].demand_kg_per_day - 25000.0 * 11.3 / 365.0).abs() < 1e-12);
+    assert!((original[1].demand_kg_per_day - 25000.0 * 2.5 / 365.0).abs() < 1e-12);
     e.set_market_population(50000).unwrap();
     assert_eq!(
         e.market_view()[0].demand_kg_per_day,
@@ -681,13 +715,13 @@ fn population_controls_each_daily_demand_and_invalid_changes_are_atomic() {
 #[test]
 fn overselling_lowers_whole_lot_and_following_day_prices_then_recovers() {
     let mut e = economy();
-    let lot = sample(&[("NaCl", 300.0)]);
+    let lot = sample(&[("NaCl", e.market_view()[0].demand_kg_per_day)]);
     let first = e.market_quote("NaCl", &lot).unwrap();
     assert!(first.demand_price_coefficient < 0.85);
     e.sell_to_market("NaCl", &lot).unwrap();
     let second = e.market_quote("NaCl", &lot).unwrap();
     assert!(second.amount < first.amount);
-    assert!(e.market_view()[0].supplied_today_kg > 299.0);
+    assert!(e.market_view()[0].supplied_today_kg > 0.99 * 25000.0 * 11.3 / 365.0);
     e.advance_day(0).unwrap();
     assert_eq!(e.market_view()[0].supplied_today_kg, 0.0);
     assert!(e.market_quote("NaCl", &lot).unwrap().amount < first.amount);
@@ -701,7 +735,7 @@ fn overselling_lowers_whole_lot_and_following_day_prices_then_recovers() {
             < 0.001
     );
     assert!(
-        e.market_quote("NaCl", &sample(&[("NaCl", 1e6)]))
+        e.market_quote("NaCl", &sample(&[("NaCl", 1e7)]))
             .unwrap()
             .demand_price_coefficient
             < 0.01
@@ -888,7 +922,7 @@ fn generated_orders_market_books_population_and_resume_are_replay_validated() {
 }
 
 #[test]
-fn legacy_saves_without_market_configuration_keep_original_rules() {
+fn current_revision_custom_configs_without_market_keep_fixed_price_rules() {
     let mut config = EconomyConfig::bundled().unwrap();
     config.market = None;
     config.market_prices[0].silver_per_kg = 20.0;

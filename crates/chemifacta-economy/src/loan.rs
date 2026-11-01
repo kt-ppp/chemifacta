@@ -17,22 +17,58 @@ use crate::{Command, Economy, EconomyError, LedgerCategory, ResultData, SaveData
 const UNITS: u128 = 1_000_000_000;
 const RATE_DENOMINATOR: u128 = 36_500;
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LoanSettings {
+    schema_version: u32,
+    source: String,
+    loans: Vec<LoanTerms>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LoanTerms {
+    kind: String,
+    principal: u64,
+    annual_percent: u64,
+    years: u64,
+}
+
+fn settings() -> &'static LoanSettings {
+    static SETTINGS: OnceLock<LoanSettings> = OnceLock::new();
+    SETTINGS.get_or_init(|| {
+        let settings: LoanSettings =
+            toml::from_str(include_str!("../../../data/economy/loans.toml"))
+                .expect("bundled BAL2 loan data must parse");
+        assert!(settings.schema_version == 1 && !settings.source.is_empty());
+        assert_eq!(settings.loans.len(), 4);
+        for (terms, kind) in settings.loans.iter().zip(LoanKind::ALL) {
+            assert_eq!(terms.kind, kind.id());
+            assert!(terms.principal > 0 && terms.principal <= crate::MAX_MONEY / 10);
+            assert!((1..=100).contains(&terms.annual_percent) && (1..=10).contains(&terms.years));
+        }
+        settings
+    })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum LoanKind {
     Small,
     Medium,
     Large,
+    Long,
 }
 
 impl LoanKind {
-    const ALL: [Self; 3] = [Self::Small, Self::Medium, Self::Large];
+    const ALL: [Self; 4] = [Self::Small, Self::Medium, Self::Large, Self::Long];
 
     fn parse(kind: &str) -> Result<Self, EconomyError> {
         match kind {
             "small" => Ok(Self::Small),
             "medium" => Ok(Self::Medium),
             "large" => Ok(Self::Large),
+            "long" => Ok(Self::Long),
             _ => Err(EconomyError::Invalid(format!("unknown loan kind: {kind}"))),
         }
     }
@@ -42,6 +78,7 @@ impl LoanKind {
             Self::Small => "small",
             Self::Medium => "medium",
             Self::Large => "large",
+            Self::Long => "long",
         }
     }
 
@@ -50,30 +87,20 @@ impl LoanKind {
             Self::Small => "小口",
             Self::Medium => "中口",
             Self::Large => "大口",
+            Self::Long => "長期借入",
         }
     }
 
     fn principal(self) -> u64 {
-        match self {
-            Self::Small => 10_000,
-            Self::Medium => 25_000,
-            Self::Large => 50_000,
-        }
+        settings().loans[self as usize].principal
     }
 
     fn annual_percent(self) -> u64 {
-        match self {
-            Self::Small => 5,
-            Self::Medium => 7,
-            Self::Large => 9,
-        }
+        settings().loans[self as usize].annual_percent
     }
 
     fn years(self) -> u64 {
-        match self {
-            Self::Small | Self::Medium => 2,
-            Self::Large => 3,
-        }
+        settings().loans[self as usize].years
     }
 
     fn term_days(self) -> u64 {
@@ -81,7 +108,7 @@ impl LoanKind {
     }
 
     fn schedule(self) -> &'static [Installment] {
-        static SCHEDULES: OnceLock<[Vec<Installment>; 3]> = OnceLock::new();
+        static SCHEDULES: OnceLock<[Vec<Installment>; 4]> = OnceLock::new();
         let schedules = SCHEDULES.get_or_init(|| Self::ALL.map(build_schedule));
         &schedules[self as usize]
     }
@@ -270,7 +297,8 @@ impl Loan {
             arrears: arrears.total(),
             arrears_principal: arrears.principal,
             arrears_interest: arrears.interest,
-            message: (arrears.total() > 0).then(|| format!("未払 {} 銀", arrears.total())),
+            message: (arrears.total() > 0)
+                .then(|| format!("未払 {} 銀", crate::format_silver(arrears.total()))),
         }
     }
 }
@@ -408,7 +436,11 @@ fn repayment_report(
         available,
         remaining_balance: loan.balance() - if paid { required } else { 0 },
         message: (!paid).then(|| {
-            format!("返済に必要な資金が足りません（必要 {required} 銀／現在 {available} 銀）。")
+            format!(
+                "返済に必要な資金が足りません（必要 {} 銀／現在 {} 銀）。",
+                crate::format_silver(required),
+                crate::format_silver(available)
+            )
         }),
     }
 }

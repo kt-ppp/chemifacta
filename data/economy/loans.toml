@@ -1,0 +1,27 @@
+# BAL2 financing policy, estimates in wage-days (100 silver/day), not historical
+# credit quotations. Rates/terms retain the approved M14 game policy.
+schema_version = 1
+source = "docs/economy/BAL2.md: 10000/30000/60000 worker-day credit limits"
+[[loans]]
+kind = "small"
+principal = 1000000
+annual_percent = 5
+years = 2
+[[loans]]
+kind = "medium"
+principal = 3000000
+annual_percent = 7
+years = 2
+[[loans]]
+kind = "large"
+principal = 6000000
+annual_percent = 9
+years = 3
+
+# Factory credit: same estimated credit-risk rate as medium, longer amortization.
+# 1861 Bank rate 6% is context only, not a quotation for a chemical factory.
+[[loans]]
+kind = "long"
+principal = 3000000
+annual_percent = 7
+years = 10

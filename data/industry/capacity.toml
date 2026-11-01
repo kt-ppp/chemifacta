@@ -1,0 +1,28 @@
+schema_version = 1
+classification = "engineering_estimate"
+source = "BAL1 section 4 dimensional sensitivity; uncalibrated engineering assumptions, not measured plant ratings or historical staffing statistics"
+limitations = "Outer capacity envelope only. Chemistry and per-product quantities are unchanged. Cooling, gas-liquid transfer, filtration, solids residence and pressure loss are not rated. Size uses existing M7 cylinder presets, 70% fill, water-density and bottom-area heat-transfer proxies. No leave cover, maintenance, administration or night premium is included."
+
+# Representative wet bottleneck: Vwork * existing density / residence time.
+# Two hours is an uncalibrated assumption, not fitted to a financial target.
+# Selectable design factors 0.1/0.25/0.5/1 resize similar cylinders (V*f,
+# area*f^(2/3)) and cap output at base_rating*f. Crew is unchanged within size.
+# This is a design-size option, not an operating turndown or chemical modifier.
+wet_residence_time_s = 7200.0
+# Per-unit heat envelope: existing U * bottom area * driving difference.
+# Existing U=250 W/(m² K) is a pan proxy, not validated kiln UA.
+heat_driving_difference_k = 200.0
+
+[wet_bottlenecks]
+ammonia = "carbonation-tower"
+sulfate = "leacher"
+
+[pilot]
+crew_per_shift = 2
+shifts_per_day = 3
+note = "Estimate: one heating/calcination operator and one wet-operation/recovery/separation operator, three 8-hour shifts for one continuous train. Computational nodes do not each require an operator."
+
+[industry]
+crew_per_shift = 4
+shifts_per_day = 3
+note = "Estimate: heating/calcination, wet reaction/recovery, separation/solids handling, and feed/utilities supervision, each covered in three 8-hour shifts. Four shared roles per train, not one person per computational node; not a historical plant census."

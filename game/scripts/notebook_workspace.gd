@@ -107,7 +107,7 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var economy: Dictionary = SandboxWorkspace.session.export_json()
 	if not economy.get("ok", false): return economy
 	RegionWorkspace.ensure_data()
-	var payload := JSON.stringify({"facility_json": facility_json, "schema": 2, "notebook_json": note.json, "lab_json": experiment.json,
+	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json,
 		"economy_json": economy.json, "world_json": RegionWorkspace.session.save_json(),
 		"sandbox_active": SandboxWorkspace.active, "speed": SandboxWorkspace.speed, "elapsed_hours": SandboxWorkspace.elapsed_hours,
 		"challenge_json": quest.json, "intro_page": intro_page, "hints_closed": hints_closed,
@@ -200,7 +200,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var sandbox_active := true
 	var saved_speed := 0
 	var saved_hours := 0.0
-	if payload.schema == 2:
+	if payload.schema == Archive.SCHEMA:
 		if not payload.get("economy_json") is String or not payload.get("world_json") is String or not payload.get("sandbox_active") is bool:
 			return failure("経済・地域の保存形式が不正です。")
 		sandbox_active = payload.sandbox_active
@@ -223,7 +223,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 			return failure("保存された時間が不正です。")
 	else:
 		# Schema 1 is migrated: experiments/notes/layout remain, the new economy
-		# starts at day 1 with 8,000 silver and both optional offers.
+		# starts at day 1 with the current economy's configured funds/offers.
 		candidate_economy.start(123)
 		candidate_world.generate_region(8141)
 		var transport: Dictionary = candidate_economy.configure_transport(candidate_world)

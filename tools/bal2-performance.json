@@ -1,0 +1,84 @@
+[
+  {
+    "factories": 1,
+    "median_ms": 33.691085,
+    "target_ms": 30,
+    "passed": false,
+    "runs": [
+      {
+        "capacity_factor": 1.0,
+        "conservation_balanced": true,
+        "factories": 1,
+        "mean_ms": 34.290486099999995,
+        "measured_days": 10,
+        "platform": "linux x86_64",
+        "produced_factory_days": 10,
+        "terrain_side": 161,
+        "warmup_days": 3
+      },
+      {
+        "capacity_factor": 1.0,
+        "conservation_balanced": true,
+        "factories": 1,
+        "mean_ms": 32.9312296,
+        "measured_days": 10,
+        "platform": "linux x86_64",
+        "produced_factory_days": 10,
+        "terrain_side": 161,
+        "warmup_days": 3
+      },
+      {
+        "capacity_factor": 1.0,
+        "conservation_balanced": true,
+        "factories": 1,
+        "mean_ms": 33.691085,
+        "measured_days": 10,
+        "platform": "linux x86_64",
+        "produced_factory_days": 10,
+        "terrain_side": 161,
+        "warmup_days": 3
+      }
+    ]
+  },
+  {
+    "factories": 10,
+    "median_ms": 66.7775357,
+    "target_ms": 150,
+    "passed": true,
+    "runs": [
+      {
+        "capacity_factor": 0.1,
+        "conservation_balanced": true,
+        "factories": 10,
+        "mean_ms": 66.7775357,
+        "measured_days": 10,
+        "platform": "linux x86_64",
+        "produced_factory_days": 100,
+        "terrain_side": 161,
+        "warmup_days": 3
+      },
+      {
+        "capacity_factor": 0.1,
+        "conservation_balanced": true,
+        "factories": 10,
+        "mean_ms": 64.11268279999999,
+        "measured_days": 10,
+        "platform": "linux x86_64",
+        "produced_factory_days": 100,
+        "terrain_side": 161,
+        "warmup_days": 3
+      },
+      {
+        "capacity_factor": 0.1,
+        "conservation_balanced": true,
+        "factories": 10,
+        "mean_ms": 68.77896080000001,
+        "measured_days": 10,
+        "platform": "linux x86_64",
+        "produced_factory_days": 100,
+        "terrain_side": 161,
+        "warmup_days": 3
+      }
+    ]
+  }
+]

@@ -1,4 +1,4 @@
-# Verbatim initial requests from docs/design/sandbox.md; game balance only.
+# Request wording unchanged. BAL2 research/demonstration grants in worker-days; see docs/economy/BAL2.md.
 [[orders]]
 id = "salt"
 client = "交易都市の塩商組合"
@@ -10,7 +10,7 @@ minimum_mass_kg = 0.05
 quality_condition = "NaCl 純度 97% 以上（乾燥物基準）"
 quantity_condition = "数量 50 g 以上"
 deadline_days = 60
-reward = 1200
+reward = 30000
 
 [[orders]]
 id = "soda_ash"
@@ -23,4 +23,4 @@ minimum_mass_kg = 200.0
 quality_condition = "Na2CO3 純度 95% 以上（乾燥物基準）"
 quantity_condition = "数量 200 kg 以上"
 deadline_days = 180
-reward = 14000
+reward = 61800

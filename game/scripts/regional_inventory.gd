@@ -68,7 +68,7 @@ func refresh() -> void:
 	var receipt: Variant = SandboxWorkspace.state().get("latest_market_sale") if SandboxWorkspace.active else null
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)
-		status.text = "%s %s を %s 銀で売りました。" % [receipt.component, quantity(float(receipt.mass_kg)), str(int(receipt.amount))]
+		status.text = "%s %s を %sで売りました。" % [receipt.component, quantity(float(receipt.mass_kg)), Bar.money(int(receipt.amount))]
 
 func select_factory(id: int) -> void:
 	selected_factory = id
@@ -84,7 +84,7 @@ func sell_market(component: String) -> Dictionary:
 	dialog.title = "市場で売る"
 	dialog.dialog_autowrap = true
 	dialog.max_size = Vector2i(760, 480)
-	dialog.dialog_text = "%s %s を交易都市の市場で売ります。推定価格 %s 銀（品質 %s）。輸送に %d 日かかります。" % [quote.component, quantity(float(quote.mass_kg.value)), str(int(quote.amount)), "%.2f%%" % (float(quote.purity.value)*100), int(quote.transport_days)]
+	dialog.dialog_text = "%s %s を交易都市の市場で売ります。推定価格 %s（品質 %s）。輸送に %d 日かかります。" % [quote.component, quantity(float(quote.mass_kg.value)), Bar.money(int(quote.amount)), "%.2f%%" % (float(quote.purity.value)*100), int(quote.transport_days)]
 	dialog.get_ok_button().text = "市場で売る"
 	dialog.get_cancel_button().text = "閉じる"
 	View.style_dialog(dialog, theme)

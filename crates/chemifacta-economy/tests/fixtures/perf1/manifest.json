@@ -1,38 +1,38 @@
 {
   "runtime-1.json": {
-    "original_bytes": 30680489,
-    "packed_bytes": 4050090,
-    "sha256": "50badfe403d23f0704881880fb329eb5aea8e88a673f60e762e70b92907c9de4",
+    "original_bytes": 2876790,
+    "packed_bytes": 1551139,
+    "sha256": "29dfa84e7497f7e324cfc532647ea1daa42f07b358bf06872429bdb6fb5f135b",
     "base": null
   },
   "world-1.json": {
-    "original_bytes": 1069809,
-    "packed_bytes": 437205,
-    "sha256": "a7e7149a9d073980558a1c58b4a835b4e1dce293f62de0ad2474936d0b6ea2bd",
+    "original_bytes": 1069815,
+    "packed_bytes": 437221,
+    "sha256": "998d99137b300ccdc3a55cd3bbf7aaf0bb0b6e62f84e49c647d4c3199d72fa68",
     "base": null
   },
   "economy-1.json": {
-    "original_bytes": 68865,
-    "packed_bytes": 12414,
-    "sha256": "5ba24bb1f3f01312b6da50fe13ec584ee0d3475ef100184f31d1f9d8733f0d06",
+    "original_bytes": 70152,
+    "packed_bytes": 14910,
+    "sha256": "ad911a1d473bb1f82aa2fa74faba619fa08414b43882729cdcf8946e882fed22",
     "base": null
   },
   "runtime-10.json": {
-    "original_bytes": 30770803,
-    "packed_bytes": 2513225,
-    "sha256": "22f987ec173b19852aa0dd88da6dfa79b8d028c951207eef7f078c02b981410e",
+    "original_bytes": 2970065,
+    "packed_bytes": 500227,
+    "sha256": "0f3c1114962451bcd2bd14c8f59c49da005d2001a7c1df3eff5d8767b5d71914",
     "base": "runtime-1.json"
   },
   "world-10.json": {
-    "original_bytes": 1071133,
-    "packed_bytes": 150889,
-    "sha256": "08926d2017b5fbbbea625197dc7aab68bdf1edba748b00c8188da217b6eb76e6",
+    "original_bytes": 1071136,
+    "packed_bytes": 150897,
+    "sha256": "f0a17724576b85ac80caa9e74bbf6f360126d1fed63723a98cc595336efcc68c",
     "base": "world-1.json"
   },
   "economy-10.json": {
-    "original_bytes": 568890,
-    "packed_bytes": 55433,
-    "sha256": "f5bb51c44fa4f1dcf8b035786101426f39b9c4092813282291ecb20a7254bc09",
+    "original_bytes": 576293,
+    "packed_bytes": 64426,
+    "sha256": "67710764455da5872382f75b3534c4cc698359cc8a7493f4a82f357ba16524ae",
     "base": "economy-1.json"
   }
 }

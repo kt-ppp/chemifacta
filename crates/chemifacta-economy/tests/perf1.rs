@@ -1,8 +1,11 @@
-//! Full pre-optimization state fixtures, not rounded metrics or hashes.
-//! Generated from the frozen pre-PERF1 source with docs/perf/profile_perf1.py.
+//! Full BAL2 state fixtures after intentional economic/capacity revision.
+//! Generated with tools/profile-bal2.py; retains full byte comparison and audits.
 //! Test-only lossless LZ keeps the original JSON (including all float digits)
 //! reviewable/reproducible without adding a production compression dependency.
-use chemifacta_economy::{Economy, LedgerCategory, regional::RegionalIndustry};
+use chemifacta_economy::{
+    Economy, LedgerCategory,
+    regional::{FactorySize, RegionalIndustry},
+};
 use chemifacta_industry::{public::PublicScenario, scenario::fully_surveyed_knowledge};
 use chemifacta_process::soda::{SodaRoute, SodaSettings};
 use chemifacta_world::Region;
@@ -64,7 +67,7 @@ fn same_bytes(component: &str, actual: &[u8], expected: &[u8]) {
     if actual != expected {
         let first = actual.iter().zip(expected).position(|(a, b)| a != b);
         panic!(
-            "{component} differs from pre-PERF1 bytes: actual {}, expected {}, first {first:?}",
+            "{component} differs from BAL2 reference bytes: actual {}, expected {}, first {first:?}",
             actual.len(),
             expected.len()
         );
@@ -89,16 +92,18 @@ fn run(count: usize) {
     account.borrow("medium").unwrap();
     if count > 1 {
         account
-            .credit(LedgerCategory::Sale, 1_000_000, "PERF1 benchmark capital")
+            .credit(LedgerCategory::Sale, 100_000_000, "BAL2 benchmark capital")
             .unwrap();
     }
     for _ in 0..count {
         runtime
-            .build(
+            .build_scaled(
                 &mut region,
                 node,
                 SodaRoute::Solvay,
                 SodaSettings::default(),
+                FactorySize::Pilot,
+                if count > 1 { 0.1 } else { 1.0 },
                 &mut account,
             )
             .unwrap();
@@ -117,8 +122,8 @@ fn run(count: usize) {
     let expected_runtime =
         RegionalIndustry::load_json(&fixture("runtime", count), &expected_world).unwrap();
     let expected_account: Economy = serde_json::from_slice(&fixture("economy", count)).unwrap();
-    // Canonicalize only the archive version through the validated migration;
-    // then compare every saved byte, including exact u128s and f64 bit strings.
+    // Validate both current-revision archives, then compare every saved byte,
+    // including exact u128s and f64 bit strings; no rounded metric comparison.
     same_bytes(
         "world",
         &region.save_json().unwrap(),
@@ -137,10 +142,10 @@ fn run(count: usize) {
     assert_eq!(runtime, expected_runtime);
 }
 #[test]
-fn one_factory_all_state_matches_pre_optimization_and_cold_restore() {
+fn one_factory_all_state_matches_bal2_reference_and_cold_restore() {
     run(1);
 }
 #[test]
-fn ten_factories_all_state_matches_pre_optimization() {
+fn ten_factories_all_state_matches_bal2_reference() {
     run(10);
 }

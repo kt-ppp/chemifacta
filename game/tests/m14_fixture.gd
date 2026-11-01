@@ -16,11 +16,33 @@ static func arrears_session() -> RefCounted:
 	var economy: RefCounted = ClassDB.instantiate("EconomySession")
 	if not economy.start(123).get("ok", false): return null
 	if not economy.call("borrow_loan", "large").get("ok", false): return null
-	if not economy.charge_equipment_change("[]", "[[10,10]]").get("ok", false): return null
-	for day in range(365):
+	# Purchase actual equipment quoted in BAL2 silver, leaving less than one
+	# daily installment. No fabricated ledger or serialized balance is used.
+	var funds := int(economy.get_state().funds)
+	var low := 0.001
+	var high := 100.0
+	for attempt in range(48):
+		var middle := (low + high) / 2.0
+		var quote: Dictionary = economy.call("quote_equipment_change", "[]", JSON.stringify([[middle, middle]]))
+		if not quote.get("ok", false): return null
+		if int(quote.amount) <= funds: low = middle
+		else: high = middle
+	if not economy.charge_equipment_change("[]", JSON.stringify([[low, low]])).get("ok", false): return null
+	for day in range(10):
 		if int(economy.get_state().get("arrears_total", 0)) > 0: return economy
 		if not economy.advance_day(null, 0).get("ok", false): return null
 	return null
+
+static func order(state: Dictionary, id: String) -> Dictionary:
+	for item: Dictionary in state.get("orders", []):
+		if item.id == id: return item
+	return {}
+
+static func loan_quote(state: Dictionary, kind: String) -> Dictionary:
+	for item: Dictionary in state.get("loan_quotes", []):
+		if item.kind == kind: return item
+	return {}
+
 
 static func comparison(region: Node) -> Dictionary:
 	var industry: RefCounted = ClassDB.instantiate("IndustrySession")

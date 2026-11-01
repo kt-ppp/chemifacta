@@ -63,6 +63,7 @@ impl State {
         let mut view = serde_json::to_value(self.economy.player_view()).map_err(err)?;
         view["market"] = serde_json::to_value(self.economy.market_view()).map_err(err)?;
         view["loan_quotes"] = serde_json::to_value(self.economy.loan_quotes()).map_err(err)?;
+        view["labor_per_equipment_day"] = json!(self.economy.labor_quote(1).map_err(econ_error)?);
         view["ok"] = json!(true);
         view["today_balance"] = view["today_net"].clone();
         view["month_income"] = view["month"]["income"].clone();
@@ -424,38 +425,30 @@ impl EconomySession {
         })())
     }
     #[func]
+    fn quote_equipment_change(&self, before: GString, after: GString) -> VarDictionary {
+        response((|| {
+            let amount = equipment_change_cost(
+                &self.live()?.economy,
+                &before.to_string(),
+                &after.to_string(),
+            )?;
+            Ok(json!({"ok":true,"amount":amount}))
+        })())
+    }
+    #[func]
     fn charge_equipment_change(&mut self, before: GString, after: GString) -> VarDictionary {
         response((|| {
-            let model = chemifacta_process::ProcessModel::builtin().map_err(err)?;
-            let cost = |input: GString| -> Result<f64, String> {
-                let values: Vec<[f64; 2]> =
-                    serde_json::from_str(&input.to_string()).map_err(err)?;
-                if values.len() > 256 {
-                    return Err("これ以上の設備は置けません。".into());
-                }
-                values
-                    .into_iter()
-                    .try_fold(0.0, |sum, [diameter_m, height_m]| {
-                        Ok(sum
-                            + chemifacta_process::Dimensions {
-                                diameter_m,
-                                height_m,
-                                fill_fraction: 0.7,
-                            }
-                            .equipment_cost(&model)
-                            .map_err(err)?)
-                    })
-            };
-            let difference = (cost(after)? - cost(before)?).max(0.0).ceil();
-            if !difference.is_finite() || difference > chemifacta_economy::MAX_MONEY as f64 {
-                return Err("この規模の設備は建てられません。".into());
-            }
-            if difference > 0.0 {
+            let difference = equipment_change_cost(
+                &self.live()?.economy,
+                &before.to_string(),
+                &after.to_string(),
+            )?;
+            if difference > 0 {
                 self.live_mut()?
                     .economy
                     .expense(
                         chemifacta_economy::LedgerCategory::Construction,
-                        difference as u64,
+                        difference,
                         "建設",
                     )
                     .map_err(econ_error)?;
@@ -643,6 +636,17 @@ impl EconomySession {
         method: GString,
         recovery: f64,
     ) -> VarDictionary {
+        self.quote_factory_scaled(world, candidate, method, recovery, 1.0)
+    }
+    #[func]
+    fn quote_factory_scaled(
+        &self,
+        world: Gd<WorldSession>,
+        candidate: i64,
+        method: GString,
+        recovery: f64,
+        capacity_factor: f64,
+    ) -> VarDictionary {
         response((|| {
             let mut snapshot = world.bind().world_snapshot()?;
             let runtime = match &self.regional {
@@ -651,11 +655,13 @@ impl EconomySession {
             };
             let (route, settings) = factory_settings(&method.to_string(), recovery)?;
             let quote = runtime
-                .quote_build(
+                .quote_build_scaled(
                     &snapshot.region,
                     NodeId(u32::try_from(candidate).map_err(err)?),
                     route,
                     settings,
+                    chemifacta_economy::regional::FactorySize::Pilot,
+                    capacity_factor,
                 )
                 .map_err(regional_error)?;
             Ok(crate::regional_view::quote_view(
@@ -668,10 +674,21 @@ impl EconomySession {
     #[func]
     fn build_factory(
         &mut self,
+        world: Gd<WorldSession>,
+        candidate: i64,
+        method: GString,
+        recovery: f64,
+    ) -> VarDictionary {
+        self.build_factory_scaled(world, candidate, method, recovery, 1.0)
+    }
+    #[func]
+    fn build_factory_scaled(
+        &mut self,
         mut world: Gd<WorldSession>,
         candidate: i64,
         method: GString,
         recovery: f64,
+        capacity_factor: f64,
     ) -> VarDictionary {
         response((|| {
             let mut snapshot = world.bind().world_snapshot()?;
@@ -682,11 +699,13 @@ impl EconomySession {
             };
             let (route, settings) = factory_settings(&method.to_string(), recovery)?;
             let id = runtime
-                .build(
+                .build_scaled(
                     &mut snapshot.region,
                     NodeId(u32::try_from(candidate).map_err(err)?),
                     route,
                     settings,
+                    chemifacta_economy::regional::FactorySize::Pilot,
+                    capacity_factor,
                     &mut next.economy,
                 )
                 .map_err(regional_error)?;
@@ -1083,14 +1102,64 @@ fn charge_reagents(
     }
     Ok(())
 }
+fn equipment_change_cost(economy: &Economy, before: &str, after: &str) -> Result<u64, String> {
+    let model = chemifacta_process::ProcessModel::builtin().map_err(err)?;
+    let cost = |input: &str| -> Result<f64, String> {
+        let values: Vec<[f64; 2]> = serde_json::from_str(input).map_err(err)?;
+        if values.len() > 256 {
+            return Err("これ以上の設備は置けません。".into());
+        }
+        values
+            .into_iter()
+            .try_fold(0.0, |sum, [diameter_m, height_m]| {
+                Ok(sum
+                    + chemifacta_process::Dimensions {
+                        diameter_m,
+                        height_m,
+                        fill_fraction: 0.7,
+                    }
+                    .equipment_cost(&model)
+                    .map_err(err)?)
+            })
+    };
+    economy
+        .construction_cost((cost(after)? - cost(before)?).max(0.0))
+        .map_err(econ_error)
+}
 fn econ_error(e: EconomyError) -> String {
     match e {
         EconomyError::InsufficientFunds {
             required,
             available,
-        } => format!("資金が足りません（必要 {required} 銀／現在 {available} 銀）。"),
+        } => format!(
+            "資金が足りません（必要 {} 銀／現在 {} 銀）。",
+            grouped_money(required),
+            grouped_money(available)
+        ),
         _ => "品目・数量・発注の状態を確かめてください。".into(),
     }
+}
+pub(crate) fn grouped_money(amount: impl std::fmt::Display) -> String {
+    let value = amount.to_string();
+    let (digits, fraction) = value.split_once('.').unwrap_or((&value, ""));
+    let (sign, digits) = if digits.starts_with(['-', '+']) {
+        digits.split_at(1)
+    } else {
+        ("", digits)
+    };
+    let mut grouped = String::with_capacity(digits.len() + digits.len() / 3);
+    grouped.push_str(sign);
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    if !fraction.is_empty() {
+        grouped.push('.');
+        grouped.push_str(fraction);
+    }
+    grouped
 }
 fn err(_e: impl std::fmt::Display) -> String {
     "操作または保存データの形式を確認してください。".into()
@@ -1304,14 +1373,21 @@ mod tests {
             }
         }
         let mut state = State::new(123).unwrap();
+        let order = state
+            .economy
+            .player_view()
+            .orders
+            .into_iter()
+            .find(|o| o.id == "salt")
+            .unwrap();
         state.economy.accept_order("salt").unwrap();
         let report = state
             .economy
             .submit_order("salt", lab.vessel("test-c").unwrap())
             .unwrap();
         assert!(report.inspection.passed);
-        assert!(report.inspection.mass_kg.value >= 0.05);
-        assert_eq!(report.credited_funds, 1200);
+        assert!(report.inspection.mass_kg.value >= order.minimum_mass_kg);
+        assert_eq!(report.credited_funds, order.reward);
         let consumed = lab.delivery_candidate("test-c").unwrap();
         assert!(
             consumed
@@ -1336,5 +1412,26 @@ mod tests {
         for hidden in ["inventory", "analyte", "components", "__delivered__"] {
             assert!(!state.view().unwrap().to_string().contains(hidden));
         }
+    }
+
+    #[test]
+    fn monetary_presenter_keeps_sign_fraction_and_integer_boundaries() {
+        for (value, expected) in [
+            ("0", "0"),
+            ("999", "999"),
+            ("1000", "1,000"),
+            ("+1240000.005", "+1,240,000.005"),
+            ("-9223372036854775808", "-9,223,372,036,854,775,808"),
+            ("18446744073709551615", "18,446,744,073,709,551,615"),
+        ] {
+            assert_eq!(grouped_money(value), expected);
+        }
+        assert_eq!(
+            econ_error(EconomyError::InsufficientFunds {
+                required: 1240000,
+                available: 1000
+            }),
+            "資金が足りません（必要 1,240,000 銀／現在 1,000 銀）。"
+        );
     }
 }

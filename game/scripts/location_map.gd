@@ -1,4 +1,5 @@
 extends "res://scripts/region_map.gd"
+const Bar = preload("res://scripts/sandbox_bar.gd")
 ## Same public terrain projection as M10-G; overlay contains known routes only.
 signal candidate_selected(id: int)
 const LOW := Color("3BC4B0")
@@ -81,10 +82,12 @@ func _draw() -> void:
 		var center := _screen(_position(item))
 		var fraction := inverse_lerp(minimum_cost, maximum_cost, float(item.total_cost_per_t)) if maximum_cost > minimum_cost else 0.0
 		var color := LOW.lerp(HIGH, fraction)
-		var box := Rect2(center - Vector2(18, 10), Vector2(36, 20))
+		var amount := Bar.grouped("%.0f" % float(item.total_cost_per_t))
+		var label_width := maxf(36, get_theme_default_font().get_string_size(amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 6)
+		var box := Rect2(center - Vector2(label_width / 2, 10), Vector2(label_width, 20))
 		var label_found := false
 		for offset: Vector2 in [Vector2(-18,-10),Vector2(-18,-34),Vector2(-18,14),Vector2(8,-10),Vector2(-44,-10),Vector2(-18,-58),Vector2(-18,38),Vector2(26,-34),Vector2(-62,14)]:
-			var proposed := Rect2(center + offset,Vector2(36,20))
+			var proposed := Rect2(center + offset,Vector2(label_width,20))
 			if not _map_rect().grow(10).encloses(proposed): continue
 			var collision := false
 			for previous in used:
@@ -95,7 +98,7 @@ func _draw() -> void:
 				break
 		if not label_found:
 			# Every feasible candidate keeps a number; rare congestion remains visible.
-			box = Rect2(center - Vector2(18,10),Vector2(36,20))
+			box = Rect2(center - Vector2(label_width / 2,10),Vector2(label_width,20))
 		used.append(box)
 		if box.get_center().distance_to(center) > 12:
 			draw_line(center,box.get_center(),color,1,true)
@@ -106,7 +109,7 @@ func _draw() -> void:
 			draw_rect(box.grow(7), Color("E4EAF1"), false, 2.0)
 		draw_rect(box, Color("11151B"))
 		draw_rect(box, color, false, 2.0)
-		draw_string(get_theme_default_font(), box.position + Vector2(1, 15), "%.0f" % float(item.total_cost_per_t), HORIZONTAL_ALIGNMENT_CENTER, 34, 12, color)
+		draw_string(get_theme_default_font(), box.position + Vector2(1, 15), amount, HORIZONTAL_ALIGNMENT_CENTER, label_width - 2, 12, color)
 		label_hits.append({"rect":box.grow(4),"id":int(item.id)})
 	if candidates.is_empty():
 		draw_rect(Rect2(_map_rect().position + Vector2(8, 60), Vector2(_map_rect().size.x - 16, 76)), Color("1A2029"))
@@ -125,5 +128,5 @@ func _get_tooltip(at_position: Vector2) -> String:
 		if not hit.rect.has_point(at_position): continue
 		for item: Dictionary in candidates:
 			if int(item.id) == int(hit.id):
-				return "候補 #%d / %s\n%.3f 銀/t-Na₂CO₃\n東 %.2f km / 南 %.2f km\n△ 暫定・ゲーム上の簡略化" % [int(item.id), "硫酸塩法" if item.route == "leblanc" else "アンモニア法",float(item.total_cost_per_t),float(item.x_m)/1000.0,float(item.z_m)/1000.0]
+				return "候補 #%d / %s\n%s 銀/t-Na₂CO₃\n東 %.2f km / 南 %.2f km\n△ 暫定・ゲーム上の簡略化" % [int(item.id), "硫酸塩法" if item.route == "leblanc" else "アンモニア法",Bar.grouped("%.3f" % float(item.total_cost_per_t)),float(item.x_m)/1000.0,float(item.z_m)/1000.0]
 	return "候補の数値ラベルをクリックして内訳と調達経路を表示"

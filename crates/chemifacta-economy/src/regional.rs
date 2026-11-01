@@ -1,7 +1,9 @@
 //! Integrated regional production. Physical water belongs exclusively to M13;
 //! M11 inventories are freight mass proxies for the exact chemical lots here.
-//! All prices, 10 kg/day capacity and equipment dimensions are game settings.
+//! Capacity/staffing are explicit engineering estimates, separate from chemistry.
+pub mod capacity;
 use crate::{Economy, EconomyError, LedgerCategory};
+pub use capacity::{CapacityEvaluation, CapacitySettings, FactorySize};
 use chemifacta_environment::{
     Chemical, DayForcing, Emission, Environment, Micrograms, Phase, Point, Release, Stock,
 };
@@ -223,6 +225,12 @@ pub struct Factory {
     pub status: FactoryStatus,
     pub waiting_days: u64,
     pub product_kg_per_day: f64,
+    pub size: FactorySize,
+    pub capacity_factor: f64,
+    pub capacity: CapacityEvaluation,
+    pub crew_per_shift: u64,
+    pub shifts_per_day: u64,
+    pub crew_count: u64,
     pub operating_silver_per_day: u64,
     pub feeds: Vec<Feed>,
     pub outputs: BTreeMap<String, Stock>,
@@ -246,26 +254,67 @@ impl PartialEq for ProcessCache {
 #[derive(Debug)]
 struct CachedProcess {
     method: FactoryMethod,
+    size: FactorySize,
+    capacity_factor: u64,
+    product_kg_per_day: u64,
     settings: [u64; 11],
-    heat_gj_per_t: f64,
+    heat_gj_per_day: f64,
+    expected_mass_residual_ug: f64,
+    boundary_quantization_bound_ug: f64,
     incoming: Stock,
     external_inputs: Stock,
 }
 impl Factory {
     fn process(&mut self, model: &ProcessModel) -> Result<std::sync::Arc<CachedProcess>> {
+        capacity::validate_capacity_factor(self.capacity_factor)?;
         let key = self.settings.map(f64::to_bits);
         if let Some(cache) = &self.process_cache.0
             && cache.method == self.method
+            && cache.size == self.size
+            && cache.capacity_factor == self.capacity_factor.to_bits()
+            && cache.product_kg_per_day == self.product_kg_per_day.to_bits()
             && cache.settings == key
         {
             return Ok(cache.clone());
         }
         let plan = ProcessPlan::solve(model, self.method.route(), settings(self.settings))?;
+        // The validated steady-state residual is a rate. Scale by the actual
+        // equivalent processing time; a fixed microgram/day ceiling would be
+        // an implicit small-plant limit. Audit integer rounding separately.
+        let expected_mass_residual_ug = -plan.balance.mass_residual_kg_s
+            * (self.product_kg_per_day / plan.metrics.product_kg_s)
+            * 1e9;
+        let boundary_terms = plan
+            .metrics
+            .location_loads
+            .iter()
+            .map(|load| load.species_kg_per_t_product.len())
+            .sum::<usize>() as f64;
+        let boundary_ug = plan
+            .metrics
+            .location_loads
+            .iter()
+            .flat_map(|load| load.species_kg_per_t_product.values())
+            .map(|kg| kg * self.product_kg_per_day / 1000.0 * 1e9)
+            .sum::<f64>();
+        // Half a microgram for every independently rounded boundary species.
+        // gamma(n) bounds floating point accumulation/normalization roundoff;
+        // eight operations per term conservatively cover molar-mass conversion,
+        // summation, per-ton normalization and conversion to a daily lot.
+        let roundoff = 8.0 * boundary_terms * f64::EPSILON;
+        let boundary_quantization_bound_ug =
+            boundary_terms * 0.5 + roundoff / (1.0 - roundoff) * boundary_ug;
+        ensure(
+            expected_mass_residual_ug.is_finite()
+                && boundary_quantization_bound_ug.is_finite()
+                && boundary_quantization_bound_ug >= 0.0,
+            "invalid process residual bound",
+        )?;
         let mut incoming = Stock::default();
         let mut external_inputs = Stock::default();
         for load in &plan.metrics.location_loads {
             if load.incoming {
-                let stock = load_stock(load)?;
+                let stock = load_stock(load, self.product_kg_per_day)?;
                 merge(&mut incoming, &stock)?;
                 if !load.transport_required {
                     merge(&mut external_inputs, &stock)?;
@@ -274,8 +323,14 @@ impl Factory {
         }
         let cache = std::sync::Arc::new(CachedProcess {
             method: self.method,
+            size: self.size,
+            capacity_factor: self.capacity_factor.to_bits(),
+            product_kg_per_day: self.product_kg_per_day.to_bits(),
             settings: key,
-            heat_gj_per_t: plan.metrics.external_heating_gj_per_t,
+            heat_gj_per_day: plan.metrics.external_heating_gj_per_t * self.product_kg_per_day
+                / 1000.0,
+            expected_mass_residual_ug,
+            boundary_quantization_bound_ug,
             incoming,
             external_inputs,
         });
@@ -290,6 +345,12 @@ pub struct FactoryQuote {
     pub method: FactoryMethod,
     pub construction_silver: u64,
     pub product_kg_per_day: f64,
+    pub size: FactorySize,
+    pub capacity_factor: f64,
+    pub capacity: CapacityEvaluation,
+    pub crew_per_shift: u64,
+    pub shifts_per_day: u64,
+    pub crew_count: u64,
     pub equipment_count: u64,
     pub feeds: Vec<Feed>,
     pub outputs: BTreeMap<String, Stock>,
@@ -311,6 +372,7 @@ pub struct MaterialAudit {
     pub external_inputs: Micrograms,
     pub present: Micrograms,
     pub exported: Micrograms,
+    /// Signed validated solver residual plus boundary integer quantization.
     pub process_rounding_ug: i128,
     pub world_balanced: bool,
     pub environment_balanced: bool,
@@ -365,7 +427,6 @@ fn bundled_costs() -> Result<&'static Costs> {
     let _ = COSTS.set(costs);
     Ok(COSTS.get().expect("initialized costs"))
 }
-const PRODUCT_T_DAY: f64 = 0.01;
 fn stored(s: &SodaSettings) -> [f64; 11] {
     [
         s.flow_scale,
@@ -482,6 +543,29 @@ impl RegionalIndustry {
         route: SodaRoute,
         settings: SodaSettings,
     ) -> Result<FactoryQuote> {
+        self.quote_build_sized(region, candidate, route, settings, FactorySize::Pilot)
+    }
+    pub fn quote_build_sized(
+        &self,
+        region: &Region,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+    ) -> Result<FactoryQuote> {
+        self.quote_build_scaled(region, candidate, route, settings, size, 1.0)
+    }
+    #[allow(clippy::too_many_arguments)] // Explicit public quote inputs; existing wrappers stay compatible.
+    pub fn quote_build_scaled(
+        &self,
+        region: &Region,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+    ) -> Result<FactoryQuote> {
+        let dimensions = size.dimensions_scaled(design_factor)?;
         self.check_region(region)?;
         let topology = PublicScenario::build(region, region.knowledge()).map_err(error)?;
         ensure(
@@ -490,6 +574,13 @@ impl RegionalIndustry {
         )?;
         let model = ProcessModel::soda()?;
         let plan = ProcessPlan::solve(&model, route, settings.clone())?;
+        let capacity_settings = CapacitySettings::bundled()?;
+        let capacity =
+            capacity_settings.evaluate_scaled(&model, route, &settings, size, design_factor)?;
+        let product_kg_per_day = capacity.product_kg_per_day;
+        let product_t_per_day = product_kg_per_day / 1000.0;
+        let crew = capacity_settings.crew(size);
+        let crew_count = crew.crew_count()?;
         for demand in &plan.demands {
             if matches!(
                 demand.material,
@@ -517,7 +608,7 @@ impl RegionalIndustry {
             knowledge: region.knowledge(),
             terminals: &topology.terminals,
             costs: &costs,
-            product_t_per_day: PRODUCT_T_DAY,
+            product_t_per_day,
         }
         .evaluate(&plan, &[candidate])?;
         let chosen = eval
@@ -527,12 +618,7 @@ impl RegionalIndustry {
         let mut feeds = Vec::new();
         let mut outputs = BTreeMap::new();
         for load in &plan.metrics.location_loads {
-            let stock = kg_stock(
-                load.species_kg_per_t_product
-                    .iter()
-                    .map(|(s, kg)| Ok((Chemical::from_species(s)?, kg * PRODUCT_T_DAY)))
-                    .collect::<Result<Vec<_>>>()?,
-            )?;
+            let stock = load_stock(load, product_kg_per_day)?;
             if mass(&stock)? == 0 {
                 continue;
             }
@@ -579,17 +665,20 @@ impl RegionalIndustry {
             });
         }
         let graph = settings.flowsheet(&model, route)?;
-        // Respect the actual M12b flowsheet dimensions. The standard train uses
-        // PILOT vessels; applying LAB dimensions here underpriced construction.
+        // The standard train uses PILOT cylinders; sized trains apply the
+        // existing M7 cylinder preset to the same computational flowsheet.
         let construction = graph
             .nodes
             .iter()
-            .map(|node| node.dimensions.equipment_cost(&model))
+            .map(|_| dimensions.equipment_cost(&model))
             .collect::<std::result::Result<Vec<_>, _>>()?
             .iter()
             .sum::<f64>();
-        let mut operating =
-            graph.nodes.len() as u64 * crate::EconomyConfig::bundled()?.labor_per_equipment_day;
+        let construction =
+            chemifacta_industry::capital::CapitalSettings::bundled()?.cost(construction)?;
+        let mut operating = crew_count
+            .checked_mul(crate::EconomyConfig::bundled()?.labor_per_equipment_day)
+            .ok_or_else(|| error("labor overflow"))?;
         for feed in &feeds {
             operating = operating
                 .checked_add(purchase_cost(feed, &costs)?)
@@ -602,8 +691,7 @@ impl RegionalIndustry {
             .and_then(|n| {
                 n.checked_add(
                     charge_value(
-                        plan.metrics.external_heating_gj_per_t
-                            * PRODUCT_T_DAY
+                        plan.metrics.external_heating_gj_per_t * product_kg_per_day / 1000.0
                             * costs.external_heat_per_gj,
                     )
                     .ok()?,
@@ -615,7 +703,13 @@ impl RegionalIndustry {
             position: chosen.position,
             method: route.into(),
             construction_silver: charge_value(construction)?,
-            product_kg_per_day: 10.0,
+            product_kg_per_day,
+            size,
+            capacity_factor: design_factor,
+            capacity,
+            crew_per_shift: crew.crew_per_shift,
+            shifts_per_day: crew.shifts_per_day,
+            crew_count,
             equipment_count: graph.nodes.len() as u64,
             feeds,
             outputs,
@@ -631,7 +725,39 @@ impl RegionalIndustry {
         settings: SodaSettings,
         economy: &mut Economy,
     ) -> Result<u64> {
-        let quote = self.quote_build(region, candidate, route, settings)?;
+        self.build_sized(
+            region,
+            candidate,
+            route,
+            settings,
+            FactorySize::Pilot,
+            economy,
+        )
+    }
+    pub fn build_sized(
+        &mut self,
+        region: &mut Region,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        economy: &mut Economy,
+    ) -> Result<u64> {
+        self.build_scaled(region, candidate, route, settings, size, 1.0, economy)
+    }
+    #[allow(clippy::too_many_arguments)] // Mirror the quote API plus its transactional account.
+    pub fn build_scaled(
+        &mut self,
+        region: &mut Region,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        economy: &mut Economy,
+    ) -> Result<u64> {
+        let quote =
+            self.quote_build_scaled(region, candidate, route, settings, size, design_factor)?;
         let mut next = self.clone();
         let mut world = region.clone();
         let mut account = economy.clone();
@@ -682,10 +808,16 @@ impl RegionalIndustry {
                 site: candidate,
                 position: quote.position,
                 method: quote.method,
-                start_day: account.player_view().day + 1,
+                start_day: account.day() + 1,
                 status: FactoryStatus::Waiting,
                 waiting_days: 0,
                 product_kg_per_day: quote.product_kg_per_day,
+                size: quote.size,
+                capacity_factor: quote.capacity_factor,
+                capacity: quote.capacity,
+                crew_per_shift: quote.crew_per_shift,
+                shifts_per_day: quote.shifts_per_day,
+                crew_count: quote.crew_count,
                 operating_silver_per_day: quote.operating_silver_per_day,
                 feeds: quote.feeds,
                 outputs: quote.outputs,
@@ -764,7 +896,7 @@ impl RegionalIndustry {
     ) -> Result<RegionalDayReport> {
         self.check_region(region)?;
         ensure(
-            economy.player_view().day == self.day + 1,
+            economy.day() == self.day + 1,
             "regional/economy calendar mismatch",
         )?;
         let mut next = self.clone();
@@ -804,8 +936,7 @@ impl RegionalIndustry {
             .checked_mul(labor_rate)
             .ok_or_else(|| error("labor overflow"))?;
         let mut funds = economy
-            .player_view()
-            .funds
+            .funds()
             .saturating_sub(economy.next_repayment_due())
             .saturating_sub(extra_labor);
         for id in self.factories.keys().copied().collect::<Vec<_>>() {
@@ -821,8 +952,7 @@ impl RegionalIndustry {
                 .all(|f| contains(&f.stock, &f.daily_stock));
             let mut operating = operation_charges(&factory, costs)?;
             let process = factory.process(model)?;
-            let heat =
-                charge_value(process.heat_gj_per_t * PRODUCT_T_DAY * costs.external_heat_per_gj)?;
+            let heat = charge_value(process.heat_gj_per_day * costs.external_heat_per_gj)?;
             if heat > 0 {
                 operating.push((
                     LedgerCategory::FuelAndRawMaterial,
@@ -832,7 +962,7 @@ impl RegionalIndustry {
             }
             let running_cost = operating.iter().map(|(_, v, _)| *v).sum::<u64>();
             let factory_labor = factory
-                .equipment_count
+                .crew_count
                 .checked_mul(labor_rate)
                 .ok_or_else(|| error("labor overflow"))?;
             if ready && running_cost.saturating_add(factory_labor) <= funds {
@@ -854,8 +984,9 @@ impl RegionalIndustry {
                 let delta = i128::try_from(mass(&outgoing)?).map_err(error)?
                     - i128::try_from(mass(&process.incoming)?).map_err(error)?;
                 ensure(
-                    delta.abs() <= 1000,
-                    "process mass residual exceeds boundary quantization",
+                    (delta as f64 - process.expected_mass_residual_ug).abs()
+                        <= process.boundary_quantization_bound_ug,
+                    "process mass residual differs from solver residual/boundary quantization",
                 )?;
                 self.process_rounding_ug = self
                     .process_rounding_ug
@@ -977,34 +1108,36 @@ impl RegionalIndustry {
         })?;
         self.day = next_day;
         self.sync_projection(region)?;
-        let equipment = self
+        let paid_people = self
             .factories
             .values()
             .filter(|f| f.status == FactoryStatus::Running)
             .try_fold(extra, |n, f| {
-                n.checked_add(f.equipment_count)
-                    .ok_or_else(|| error("equipment count overflow"))
+                n.checked_add(f.crew_count)
+                    .ok_or_else(|| error("crew count overflow"))
             })?;
         // Expenses are booked in the new day's account after all physical stages.
         // Reserve committed material costs before deciding whether labor is paid.
-        let labor = economy.labor_quote(equipment)?;
+        let labor = economy.labor_quote(paid_people)?;
         let charge_sum = charges.iter().try_fold(0u64, |s, (_, v, _)| {
             s.checked_add(*v).ok_or_else(|| error("expense overflow"))
         })?;
-        let labor_equipment = if charge_sum.saturating_add(labor) <= economy.player_view().funds {
-            equipment
+        let labor_people = if charge_sum.saturating_add(labor) <= economy.funds() {
+            paid_people
         } else {
             0
         };
-        let mut account_report = economy.advance_day(labor_equipment)?;
+        // Regional crew totals and the host's existing LAB equipment charge
+        // share the wage API; only regional trains change staffing semantics.
+        let mut account_report = economy.advance_day(labor_people)?;
         for (category, amount, description) in charges {
             if amount > 0 {
                 economy.expense(category, amount, &description)?;
             }
         }
-        account_report.total_funds = economy.player_view().funds;
+        account_report.total_funds = economy.funds();
         Ok(RegionalDayReport {
-            day: economy.player_view().day,
+            day: economy.day(),
             produced,
             arrived_shipments: arrivals,
             environment,
@@ -1012,6 +1145,16 @@ impl RegionalIndustry {
         })
     }
     fn emission(&self, f: &Factory, port: &str, stock: Stock, day: u64) -> Result<Emission> {
+        self.emission_at(f.id, f.position, port, stock, day)
+    }
+    fn emission_at(
+        &self,
+        id: u64,
+        position: Position,
+        port: &str,
+        stock: Stock,
+        day: u64,
+    ) -> Result<Emission> {
         let grid = self
             .environment
             .world_grid()
@@ -1020,22 +1163,22 @@ impl RegionalIndustry {
             Release::Air
         } else if stock.water_mass().0 > 0 {
             Release::Water(
-                grid.water_node_at(f.position)
+                grid.water_node_at(position)
                     .ok_or_else(|| error("release water node"))?,
             )
         } else {
             Release::Land(
-                grid.land_cell_at(f.position)
+                grid.land_cell_at(position)
                     .ok_or_else(|| error("release land cell"))?,
             )
         };
         Ok(Emission {
             day,
-            facility_id: f.id,
+            facility_id: id,
             port: port.into(),
             position: Point {
-                x_m: i64::from(f.position.x_m),
-                z_m: i64::from(f.position.z_m),
+                x_m: i64::from(position.x_m),
+                z_m: i64::from(position.z_m),
             },
             release,
             stock,
@@ -1222,10 +1365,10 @@ impl RegionalIndustry {
         )?;
         let mut upstream_emission = None;
         if mass(&raw)? > 0 {
-            let mut source_factory = factory.clone();
-            source_factory.position = self.logistics.network().nodes()[&feed.source.node].position;
-            upstream_emission = Some(self.emission(
-                &source_factory,
+            let source_position = self.logistics.network().nodes()[&feed.source.node].position;
+            upstream_emission = Some(self.emission_at(
+                factory.id,
+                source_position,
                 &format!("upstream:{}", feed.port),
                 raw,
                 day,
@@ -1459,6 +1602,7 @@ impl RegionalIndustry {
             "factory next id",
         )?;
         let model = ProcessModel::soda()?;
+        let capacity_settings = CapacitySettings::bundled()?;
         for (id, f) in &self.factories {
             ensure(
                 *id == f.id
@@ -1471,8 +1615,20 @@ impl RegionalIndustry {
             )?;
             ensure(self.warehouse.contains_key(id), "factory warehouse")?;
             let plan = ProcessPlan::solve(&model, f.method.route(), settings(f.settings))?;
+            let capacity = capacity_settings.evaluate_scaled(
+                &model,
+                f.method.route(),
+                &settings(f.settings),
+                f.size,
+                f.capacity_factor,
+            )?;
+            let crew = capacity_settings.crew(f.size);
             ensure(
-                f.product_kg_per_day == 10.0
+                f.product_kg_per_day == capacity.product_kg_per_day
+                    && f.capacity == capacity
+                    && f.crew_per_shift == crew.crew_per_shift
+                    && f.shifts_per_day == crew.shifts_per_day
+                    && f.crew_count == crew.crew_count()?
                     && f.equipment_count
                         == settings(f.settings)
                             .flowsheet(&model, f.method.route())?
@@ -1503,7 +1659,7 @@ impl RegionalIndustry {
                 .location_loads
                 .iter()
                 .filter(|l| !l.incoming)
-                .map(|l| Ok((l.port.clone(), load_stock(l)?)))
+                .map(|l| Ok((l.port.clone(), load_stock(l, f.product_kg_per_day)?)))
                 .filter(|x| {
                     x.as_ref()
                         .map_or(true, |(_, s)| s.total().map_or(true, |m| m.0 > 0))
@@ -1518,7 +1674,9 @@ impl RegionalIndustry {
                 ensure(
                     feed.route.request.from == feed.source.node
                         && feed.route.request.to == f.site
-                        && feed.route.request.cargo == feed.material.cargo(),
+                        && feed.route.request.cargo == feed.material.cargo()
+                        && u128::from(feed.route.request.amount.0)
+                            == mass(&feed.daily_stock)?.div_ceil(1_000_000),
                     "factory freight endpoints",
                 )?;
                 let load = plan
@@ -1528,7 +1686,7 @@ impl RegionalIndustry {
                     .find(|l| l.incoming && l.port == feed.port)
                     .ok_or_else(|| error("factory input template"))?;
                 ensure(
-                    load_stock(load)? == feed.daily_stock,
+                    load_stock(load, f.product_kg_per_day)? == feed.daily_stock,
                     "factory feed template",
                 )?;
             }
@@ -1561,7 +1719,7 @@ impl RegionalIndustry {
             runtime: &'a RegionalIndustry,
         }
         let bytes = serde_json::to_vec(&Save {
-            version: 2,
+            version: 3,
             runtime: self,
         })
         .map_err(error)?;
@@ -1575,22 +1733,30 @@ impl RegionalIndustry {
         #[serde(deny_unknown_fields)]
         struct Save {
             version: u32,
-            runtime: RegionalIndustry,
+            runtime: serde_json::Value,
         }
         let save: Save = serde_json::from_slice(bytes).map_err(error)?;
         ensure(
-            matches!(save.version, 1 | 2),
-            "unsupported regional save version",
+            save.version == 3,
+            "unsupported regional save version; pre-BAL2 factory capacity/staffing requires explicit migration",
         )?;
-        save.runtime.validate(region)?;
-        Ok(save.runtime)
+        let runtime: Self = serde_json::from_value(save.runtime).map_err(error)?;
+        runtime.validate(region)?;
+        Ok(runtime)
     }
 }
-fn load_stock(load: &chemifacta_process::soda::LocationLoad) -> Result<Stock> {
+fn load_stock(
+    load: &chemifacta_process::soda::LocationLoad,
+    product_kg_per_day: f64,
+) -> Result<Stock> {
+    ensure(
+        product_kg_per_day.is_finite() && product_kg_per_day > 0.0,
+        "invalid factory capacity",
+    )?;
     kg_stock(
         load.species_kg_per_t_product
             .iter()
-            .map(|(s, kg)| Ok((Chemical::from_species(s)?, kg * PRODUCT_T_DAY)))
+            .map(|(s, kg)| Ok((Chemical::from_species(s)?, kg * product_kg_per_day / 1000.0)))
             .collect::<Result<Vec<_>>>()?,
     )
 }
@@ -1816,7 +1982,30 @@ mod integration_boundaries {
             start_day: 1,
             status: FactoryStatus::Stopped,
             waiting_days: 0,
-            product_kg_per_day: 10.0,
+            product_kg_per_day: CapacitySettings::bundled()
+                .unwrap()
+                .evaluate(
+                    model,
+                    SodaRoute::Solvay,
+                    &SodaSettings::default(),
+                    FactorySize::Pilot,
+                )
+                .unwrap()
+                .product_kg_per_day,
+            size: FactorySize::Pilot,
+            capacity_factor: 1.0,
+            capacity: CapacitySettings::bundled()
+                .unwrap()
+                .evaluate(
+                    model,
+                    SodaRoute::Solvay,
+                    &SodaSettings::default(),
+                    FactorySize::Pilot,
+                )
+                .unwrap(),
+            crew_per_shift: 2,
+            shifts_per_day: 3,
+            crew_count: 6,
             operating_silver_per_day: 0,
             feeds: vec![],
             outputs: BTreeMap::new(),
@@ -1841,9 +2030,25 @@ mod integration_boundaries {
         assert_eq!(changed.incoming, fresh.incoming);
         assert_eq!(changed.external_inputs, fresh.external_inputs);
         assert_eq!(
-            changed.heat_gj_per_t.to_bits(),
-            fresh.heat_gj_per_t.to_bits()
+            changed.heat_gj_per_day.to_bits(),
+            fresh.heat_gj_per_day.to_bits()
         );
+        factory.size = FactorySize::Industry;
+        let resized = factory.process(model).unwrap();
+        assert!(!std::sync::Arc::ptr_eq(&fresh, &resized));
+        factory.capacity_factor = 0.5;
+        let rerated = factory.process(model).unwrap();
+        assert!(!std::sync::Arc::ptr_eq(&resized, &rerated));
+        factory.product_kg_per_day *= 2.0;
+        let doubled = factory.process(model).unwrap();
+        assert!(!std::sync::Arc::ptr_eq(&rerated, &doubled));
+        assert!(
+            (mass(&doubled.incoming).unwrap() as f64 / mass(&resized.incoming).unwrap() as f64
+                - 2.0)
+                .abs()
+                < 1e-8
+        );
+        assert_eq!(doubled.heat_gj_per_day, resized.heat_gj_per_day * 2.0);
         factory.method = FactoryMethod::Sulfate;
         let sulfate = factory.process(model).unwrap();
         assert!(!std::sync::Arc::ptr_eq(&fresh, &sulfate));
@@ -1868,6 +2073,141 @@ mod integration_boundaries {
                 .bytes(),
             canonical
         );
+    }
+    #[test]
+    fn prestocked_industry_train_keeps_mass_staffing_and_cold_save_consistent() {
+        // Isolated runtime fixture: standard regional roads cannot supply an
+        // INDUSTRY train. Seed three explicitly accounted external feed lots
+        // so this tests production, not fictitious freight capacity/financing.
+        let mut region = Region::generate(0x4348454d).unwrap();
+        for report in chemifacta_industry::scenario::fully_surveyed_knowledge(&region)
+            .unwrap()
+            .reports()
+        {
+            region.apply_survey(report.clone()).unwrap();
+        }
+        let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+        let site = runtime
+            .logistics
+            .network()
+            .nodes()
+            .values()
+            .find(|n| n.position == region.truth().cities()[0].position)
+            .unwrap()
+            .id;
+        let mut account = Economy::new(17).unwrap();
+        account
+            .credit(LedgerCategory::Sale, 1_000_000_000, "capacity test capital")
+            .unwrap();
+        let settings = SodaSettings {
+            ammonia_recovery: 0.995,
+            ..Default::default()
+        };
+        let id = runtime
+            .build(
+                &mut region,
+                site,
+                SodaRoute::Solvay,
+                settings.clone(),
+                &mut account,
+            )
+            .unwrap();
+        let model = process_model().unwrap();
+        let capacity_settings = CapacitySettings::bundled().unwrap();
+        let capacity = capacity_settings
+            .evaluate(model, SodaRoute::Solvay, &settings, FactorySize::Industry)
+            .unwrap();
+        let plan = ProcessPlan::solve(model, SodaRoute::Solvay, settings).unwrap();
+        let f = runtime.factories.get_mut(&id).unwrap();
+        f.size = FactorySize::Industry;
+        f.product_kg_per_day = capacity.product_kg_per_day;
+        f.capacity = capacity;
+        f.crew_per_shift = capacity_settings.industry.crew_per_shift;
+        f.shifts_per_day = capacity_settings.industry.shifts_per_day;
+        f.crew_count = capacity_settings.industry.crew_count().unwrap();
+        f.outputs.clear();
+        for load in &plan.metrics.location_loads {
+            let stock = load_stock(load, f.product_kg_per_day).unwrap();
+            if mass(&stock).unwrap() == 0 {
+                continue;
+            }
+            if !load.incoming {
+                f.outputs.insert(load.port.clone(), stock);
+            } else if load.transport_required {
+                let feed = f
+                    .feeds
+                    .iter_mut()
+                    .find(|feed| feed.port == load.port)
+                    .unwrap();
+                feed.daily_stock = stock;
+                feed.route.request.amount =
+                    FreightGrams(mass(&feed.daily_stock).unwrap().div_ceil(1_000_000) as u64);
+                for _ in 0..3 {
+                    merge(&mut feed.stock, &feed.daily_stock).unwrap();
+                    merge(&mut runtime.external_inputs, &feed.daily_stock).unwrap();
+                }
+            }
+        }
+        runtime.validate(&region).unwrap();
+        let mut corrupt = runtime.clone();
+        merge(
+            corrupt
+                .factories
+                .get_mut(&id)
+                .unwrap()
+                .outputs
+                .get_mut("product")
+                .unwrap(),
+            &Stock::new([(
+                Chemical::new("Na2CO3", Phase::Solid).unwrap(),
+                Micrograms(1_000_000),
+            )])
+            .unwrap(),
+        )
+        .unwrap();
+        let mut corrupt_world = region.clone();
+        let mut corrupt_account = account.clone();
+        let before = (
+            corrupt.clone(),
+            corrupt_world.clone(),
+            corrupt_account.clone(),
+        );
+        let rejected = corrupt
+            .advance_day_with_equipment(&mut corrupt_world, &mut corrupt_account, 11)
+            .unwrap_err();
+        assert!(
+            rejected
+                .to_string()
+                .contains("solver residual/boundary quantization")
+        );
+        assert_eq!(before, (corrupt, corrupt_world, corrupt_account));
+        let report = runtime
+            .advance_day_with_equipment(&mut region, &mut account, 11)
+            .unwrap();
+        assert_eq!(report.produced, vec![id]);
+        assert_eq!(
+            report.economy.labor_cost,
+            account.labor_quote(12 + 11).unwrap()
+        );
+        assert_eq!(
+            runtime.warehouse[&id],
+            runtime.factories[&id].outputs["product"]
+        );
+        assert!(runtime.conservation_audit(&region).unwrap().balanced);
+        let mut restored =
+            RegionalIndustry::load_json(&runtime.save_json().unwrap(), &region).unwrap();
+        let mut other_world = region.clone();
+        let mut other_account = account.clone();
+        runtime
+            .advance_day_with_equipment(&mut region, &mut account, 11)
+            .unwrap();
+        restored
+            .advance_day_with_equipment(&mut other_world, &mut other_account, 11)
+            .unwrap();
+        assert_eq!(runtime, restored);
+        assert_eq!(region, other_world);
+        assert_eq!(account, other_account);
+        assert!(runtime.conservation_audit(&region).unwrap().balanced);
     }
     #[test]
     fn long_transit_survives_new_survey_second_build_and_save() {

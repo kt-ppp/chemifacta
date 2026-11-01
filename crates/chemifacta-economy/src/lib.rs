@@ -21,6 +21,19 @@ use thiserror::Error;
 // Also bounds lifetime gross credits/debits so every public signed total fits.
 pub const MAX_MONEY: u64 = i64::MAX as u64;
 
+/// Whole silver for public messages. Keep separators at the presentation edge.
+pub fn format_silver(value: u64) -> String {
+    let digits = value.to_string();
+    let mut result = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            result.push(',');
+        }
+        result.push(digit);
+    }
+    result
+}
+
 #[derive(Debug, Error)]
 pub enum EconomyError {
     #[error("invalid economy data: {0}")]
@@ -415,7 +428,7 @@ impl Economy {
         };
         Ok(Self {
             data: SaveData {
-                schema_version: 1,
+                schema_version: 2,
                 seed,
                 config,
                 definitions,
@@ -441,6 +454,16 @@ impl Economy {
             loan_status_message: (self.arrears_total() > 0).then(|| "返済が滞っています".into()),
             provisional_note: self.data.config.provisional_note.clone(),
         }
+    }
+
+    /// Cheap internal integration reads; avoid cloning the complete public
+    /// ledger and order board at every regional bookkeeping boundary.
+    pub fn day(&self) -> u64 {
+        self.data.state.day
+    }
+
+    pub fn funds(&self) -> u64 {
+        self.data.state.funds
     }
 
     /// Bind the trading city's actual population; persisted as a replay input.
@@ -538,8 +561,19 @@ impl Economy {
         dimensions: &Dimensions,
         model: &ProcessModel,
     ) -> Result<u64, EconomyError> {
-        // No separate cost formula or scale multiplier: directly use M7 API.
-        rounded_cost(dimensions.equipment_cost(model)?)
+        self.construction_cost(dimensions.equipment_cost(model)?)
+    }
+
+    /// BAL2 calibrates M7's dimensional power law in economic data; physical
+    /// parameters and the process model's legacy diagnostic currency stay intact.
+    pub fn construction_cost(&self, raw_m7_cost: f64) -> Result<u64, EconomyError> {
+        let calibration = chemifacta_industry::capital::CapitalSettings::bundled()
+            .map_err(|e| EconomyError::Invalid(e.to_string()))?;
+        rounded_cost(
+            calibration
+                .cost(raw_m7_cost)
+                .map_err(|e| EconomyError::Invalid(e.to_string()))?,
+        )
     }
 
     pub fn charge_construction(
@@ -633,7 +667,7 @@ impl Economy {
 
     pub fn validate(&self) -> Result<(), EconomyError> {
         require(
-            self.data.schema_version == 1,
+            self.data.schema_version == 2,
             "unsupported economy save schema",
         )?;
         let mut replay = Self::with_config(

@@ -1,4 +1,5 @@
 extends Control
+const Bar = preload("res://scripts/sandbox_bar.gd")
 ## Additive ledger: five requested categories plus explicit heat/emissions.
 const KEYS := ["raw", "fuel", "makeup", "waste", "other", "transport"]
 const NAMES := ["原料", "燃料", "NH₃補給", "処分", "熱・排出", "輸送"]
@@ -29,4 +30,4 @@ func _draw() -> void:
 		var column_width := size.x * 0.5 - 6
 		draw_rect(Rect2(left, y - 9, 6, 6), COLORS[index])
 		draw_string(font, Vector2(left + 10, y), NAMES[index], HORIZONTAL_ALIGNMENT_LEFT, 58, 12, Color("E4EAF1"))
-		draw_string(font, Vector2(left + 66, y), "%.2f" % float(groups.get(KEYS[index],0.0)), HORIZONTAL_ALIGNMENT_RIGHT, column_width - 66, 12, Color("E4EAF1"))
+		draw_string(font, Vector2(left + 66, y), Bar.grouped("%.2f" % float(groups.get(KEYS[index],0.0))), HORIZONTAL_ALIGNMENT_RIGHT, column_width - 66, 12, Color("E4EAF1"))
