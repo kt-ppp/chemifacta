@@ -1,0 +1,158 @@
+use chemifacta_core::{element::ElementTable, formula::Formula};
+use chemifacta_economy::{Economy, EconomyError, ExportSettings, LedgerCategory};
+use chemifacta_lab::{ChemicalAmount, Phase, Vessel, VesselSpec};
+
+fn soda(kg: f64) -> Vessel {
+    let elements = ElementTable::builtin().unwrap();
+    let mut lot = Vessel::empty(VesselSpec::beaker(1000.0));
+    lot.inventory.push(ChemicalAmount {
+        formula: "Na2CO3".into(),
+        phase: Phase::Solid,
+        mol: kg
+            / Formula::parse("Na2CO3", &elements)
+                .unwrap()
+                .molar_mass(&elements)
+                .unwrap()
+                .0,
+    });
+    lot
+}
+
+#[test]
+fn price_is_remote_less_freight_and_margin_without_regional_price_pressure() {
+    let mut e = Economy::new(42).unwrap();
+    let v = e.export_view().remove(0);
+    assert_eq!(v.export_price_per_kg, 9.0 - 2.0 - 1.0);
+    let lot = soda(100.0);
+    let q = e.export_quote("Na2CO3", &lot).unwrap();
+    assert_eq!(q.base_price_per_kg, v.export_price_per_kg);
+    assert_eq!(q.demand_price_coefficient, 1.0);
+    assert_eq!(
+        q.amount,
+        (6.0 * q.mass_kg.value * q.quality_coefficient).floor() as u64
+    );
+    let local = e.market_view();
+    e.sell_to_export_with_transport_days("Na2CO3", &lot, 2)
+        .unwrap();
+    assert_eq!(e.market_view(), local);
+    assert_eq!(e.export_quote("Na2CO3", &lot).unwrap(), q);
+}
+
+#[test]
+fn finite_monthly_cap_is_reserved_at_dispatch_and_failure_is_atomic() {
+    let mut e = Economy::new(42).unwrap();
+    let lot = soda(100.0);
+    let quantity = {
+        let q = e.export_quote("Na2CO3", &lot).unwrap();
+        q.mass_kg.value * q.quality_coefficient
+    };
+    let mut settings = ExportSettings::bundled().unwrap();
+    settings.products[0].monthly_cap_kg = quantity * 2.0;
+    e.set_export_settings(settings).unwrap();
+    for _ in 0..2 {
+        e.sell_to_export_with_transport_days("Na2CO3", &lot, 40)
+            .unwrap();
+    }
+    assert_eq!(e.export_view()[0].remaining_kg, 0.0);
+    assert_eq!(e.funds(), 180_000);
+    let before = serde_json::to_vec(&e).unwrap();
+    assert!(matches!(
+        e.sell_to_export_with_transport_days("Na2CO3", &lot, 1),
+        Err(EconomyError::ExportCapacity {
+            remaining_kg: 0.0,
+            ..
+        })
+    ));
+    assert_eq!(serde_json::to_vec(&e).unwrap(), before);
+}
+
+#[test]
+fn month_reset_does_not_erase_old_transit_and_export_ledger_pays_once() {
+    let mut e = Economy::new(42).unwrap();
+    let sale = e
+        .sell_to_export_with_transport_days("Na2CO3", &soda(100.0), 32)
+        .unwrap();
+    for _ in 0..29 {
+        e.advance_day(0).unwrap();
+    }
+    assert_eq!(e.day(), 30);
+    assert!(e.export_view()[0].committed_this_month_kg > 0.0);
+    e.advance_day(0).unwrap();
+    let v = e.export_view().remove(0);
+    assert_eq!(
+        (v.month_start_day, v.committed_this_month_kg, v.remaining_kg),
+        (31, 0.0, 20_000.0)
+    );
+    assert_eq!(e.funds(), 180_000);
+    let bytes = serde_json::to_vec(&e).unwrap();
+    let mut restored: Economy = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(serde_json::to_vec(&restored).unwrap(), bytes);
+    for _ in 0..3 {
+        e.advance_day(0).unwrap();
+        restored.advance_day(0).unwrap();
+    }
+    assert_eq!(e, restored);
+    assert_eq!(e.funds(), 180_000 + sale.quote.amount);
+    let ledger = e.player_view().ledger;
+    assert_eq!(ledger.len(), 1);
+    assert_eq!(ledger[0].category, LedgerCategory::Export);
+    assert_eq!(ledger[0].day, sale.settlement_day);
+    assert_eq!(ledger[0].amount, sale.quote.amount as i64);
+    e.validate().unwrap();
+}
+
+#[test]
+fn configurable_assumptions_preserve_committed_cap_and_pending_price() {
+    let mut e = Economy::new(42).unwrap();
+    let sale = e
+        .sell_to_export_with_transport_days("Na2CO3", &soda(100.0), 1)
+        .unwrap();
+    let used = e.export_view()[0].committed_this_month_kg;
+    let mut settings = ExportSettings::bundled().unwrap();
+    settings.products[0].remote_freight_per_kg = 3.0;
+    e.set_export_settings(settings.clone()).unwrap();
+    assert_eq!(e.export_view()[0].committed_this_month_kg, used);
+    assert_eq!(e.export_view()[0].export_price_per_kg, 5.0);
+    settings.products[0].monthly_cap_kg = used / 2.0;
+    let before = serde_json::to_vec(&e).unwrap();
+    assert!(e.set_export_settings(settings).is_err());
+    assert_eq!(serde_json::to_vec(&e).unwrap(), before);
+    e.advance_day(0).unwrap();
+    assert_eq!(e.funds(), 180_000 + sale.quote.amount);
+    e.validate().unwrap();
+}
+
+#[test]
+fn invalid_price_and_overflow_do_not_mutate_or_capture_defaults() {
+    let mut e = Economy::new(42).unwrap();
+    let before = serde_json::to_vec(&e).unwrap();
+    let mut settings = ExportSettings::bundled().unwrap();
+    settings.products[0].remote_price_per_kg = 20.0;
+    assert!(e.set_export_settings(settings.clone()).is_err());
+    settings.products[0].remote_price_per_kg = f64::NAN;
+    assert!(e.set_export_settings(settings).is_err());
+    assert!(
+        e.sell_to_export_with_transport_days("Na2CO3", &soda(1.0), u64::MAX)
+            .is_err()
+    );
+    assert!(
+        e.sell_to_export_with_transport_days("Na2CO3", &soda(0.000001), 0)
+            .is_err()
+    );
+    assert_eq!(serde_json::to_vec(&e).unwrap(), before);
+    assert!(
+        serde_json::from_slice::<serde_json::Value>(&before).unwrap()["state"]
+            .get("exports")
+            .is_none()
+    );
+}
+
+#[test]
+fn saved_usage_and_contract_assumptions_are_replay_validated() {
+    let mut e = Economy::new(42).unwrap();
+    e.sell_to_export_with_transport_days("Na2CO3", &soda(100.0), 1)
+        .unwrap();
+    let mut saved = serde_json::to_value(e).unwrap();
+    saved["state"]["exports"]["committed"]["Na2CO3"] = serde_json::json!(0.0);
+    assert!(serde_json::from_value::<Economy>(saved).is_err());
+}

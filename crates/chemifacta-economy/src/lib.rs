@@ -7,6 +7,8 @@ mod config;
 pub use config::*;
 mod loan;
 pub use loan::{LoanQuote, LoanRepaymentReport, LoanView};
+mod export;
+pub use export::{ExportProduct, ExportSettings, ExportView};
 mod market;
 pub mod regional;
 use market::MarketState;
@@ -46,6 +48,14 @@ pub enum EconomyError {
     InvalidOrderState { id: String, state: OrderState },
     #[error("unknown market item or reagent: {0}")]
     UnknownPrice(String),
+    #[error(
+        "export capacity for {component}: {remaining_kg} kg left of {monthly_cap_kg} kg this month"
+    )]
+    ExportCapacity {
+        component: String,
+        monthly_cap_kg: f64,
+        remaining_kg: f64,
+    },
     #[error("monetary or date overflow")]
     Overflow,
     #[error("invalid economy TOML: {0}")]
@@ -68,6 +78,7 @@ fn require(ok: bool, message: &str) -> Result<(), EconomyError> {
 #[serde(rename_all = "snake_case")]
 pub enum LedgerCategory {
     Sale,
+    Export,
     OrderReward,
     Construction,
     FuelAndRawMaterial,
@@ -85,6 +96,7 @@ impl LedgerCategory {
     pub fn label(self) -> &'static str {
         match self {
             Self::Sale => "販売",
+            Self::Export => "輸出",
             Self::OrderReward => "発注報酬",
             Self::Construction => "建設",
             Self::FuelAndRawMaterial => "燃料・原料",
@@ -99,7 +111,10 @@ impl LedgerCategory {
         }
     }
     fn income(self) -> bool {
-        matches!(self, Self::Sale | Self::OrderReward | Self::Loan)
+        matches!(
+            self,
+            Self::Sale | Self::Export | Self::OrderReward | Self::Loan
+        )
     }
     fn loan_only(self) -> bool {
         matches!(self, Self::Loan | Self::Repayment | Self::Interest)
@@ -286,6 +301,15 @@ struct PendingSale {
     arrival_day: u64,
     amount: u64,
     component: String,
+    #[serde(default = "sale_category", skip_serializing_if = "is_sale_category")]
+    category: LedgerCategory,
+}
+
+fn sale_category() -> LedgerCategory {
+    LedgerCategory::Sale
+}
+fn is_sale_category(category: &LedgerCategory) -> bool {
+    *category == LedgerCategory::Sale
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -301,6 +325,8 @@ struct State {
     pending_sales: Vec<PendingSale>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     market: Option<MarketState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    exports: Option<export::ExportState>,
     // Missing on pre-loan archives; never infer debt from old ledger balances.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     loans: Vec<loan::Loan>,
@@ -309,6 +335,16 @@ struct State {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Command {
+    ConfigureExports {
+        settings: ExportSettings,
+    },
+    Export {
+        component: String,
+        inventory: Vec<ChemicalAmount>,
+        transport_days: u64,
+        /// Capture the assumptions on first use; replay never reads new defaults.
+        settings: Option<ExportSettings>,
+    },
     Borrow {
         kind: String,
     },
@@ -424,6 +460,7 @@ impl Economy {
             },
             pending_sales: vec![],
             market: config.market.as_ref().map(MarketState::new),
+            exports: None,
             loans: vec![],
         };
         Ok(Self {
@@ -474,6 +511,50 @@ impl Economy {
 
     pub fn market_view(&self) -> Vec<MarketView> {
         market::views(&self.data)
+    }
+
+    pub fn export_view(&self) -> Vec<ExportView> {
+        export::views(&self.data)
+    }
+
+    /// Persist new merchant assumptions without resetting this month's usage.
+    pub fn set_export_settings(&mut self, settings: ExportSettings) -> Result<(), EconomyError> {
+        self.commit(Command::ConfigureExports { settings })?;
+        Ok(())
+    }
+
+    /// Same reproducible buyer assay as the market. The whole offered lot must
+    /// fit the remaining cap; callers can retain and re-quote a partial lot.
+    pub fn export_quote(
+        &self,
+        component: &str,
+        material: &Vessel,
+    ) -> Result<MarketQuote, EconomyError> {
+        export_quote(&self.data, component, &material.inventory)
+    }
+
+    /// Reserves merchant capacity at dispatch; pays once at regional city
+    /// arrival. The host owns the matching M11 cargo and transport expenditure.
+    pub fn sell_to_export_with_transport_days(
+        &mut self,
+        component: &str,
+        material: &Vessel,
+        days: u64,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        match self.commit(Command::Export {
+            component: component.into(),
+            inventory: material.inventory.clone(),
+            transport_days: days,
+            settings: self
+                .data
+                .state
+                .exports
+                .is_none()
+                .then(|| export::settings(&self.data)),
+        })? {
+            ResultData::Sale(v) => Ok(v),
+            _ => unreachable!(),
+        }
     }
 
     pub fn accept_order(&mut self, id: &str) -> Result<OrderView, EconomyError> {
@@ -713,6 +794,36 @@ fn order_index(data: &SaveData, id: &str, required: OrderState) -> Result<usize,
 
 fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyError> {
     match command {
+        Command::ConfigureExports { settings } => {
+            export::configure(data, settings.clone())?;
+            Ok(ResultData::Updated)
+        }
+        Command::Export {
+            component,
+            inventory,
+            transport_days,
+            settings,
+        } => {
+            if let Some(settings) = settings {
+                require(
+                    data.state.exports.is_none(),
+                    "export settings already captured",
+                )?;
+                export::configure(data, settings.clone())?;
+            }
+            require(
+                data.state.exports.is_some(),
+                "missing captured export settings",
+            )?;
+            let mut quote = export_quote(data, component, inventory)?;
+            quote.transport_days = *transport_days;
+            export::reserve(
+                data,
+                component,
+                quote.mass_kg.value.max(0.0) * quote.quality_coefficient,
+            )?;
+            settle_sale(data, quote, LedgerCategory::Export)
+        }
         Command::Borrow { kind } => Ok(ResultData::Loan(loan::borrow(data, kind)?)),
         Command::RepayLoan { kind } => Ok(ResultData::LoanRepayment(loan::repay(data, kind)?)),
         Command::MarketPopulation { population } => {
@@ -812,7 +923,7 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
                 if sale.arrival_day <= day {
                     post(
                         &mut data.state,
-                        LedgerCategory::Sale,
+                        sale.category,
                         sale.amount,
                         &sale.component,
                         true,
@@ -843,6 +954,7 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
                 }
             }
             market::advance(data)?;
+            export::advance(data);
             data.state.generator.last_processed_day = day;
             Ok(ResultData::Day(DayReport {
                 day,
@@ -862,64 +974,73 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             if let Some(days) = transport_days {
                 quote.transport_days = *days;
             }
-            require(quote.amount > 0, "market quote rounds to zero")?;
-            let settlement_day = data
-                .state
-                .day
-                .checked_add(quote.transport_days)
-                .ok_or(EconomyError::Overflow)?;
-            // Reserve gross credit capacity at dispatch so arrival cannot overflow.
-            let reserved = data
-                .state
-                .pending_sales
-                .iter()
-                .try_fold(data.state.gross_income, |sum, sale| {
-                    sum.checked_add(sale.amount).ok_or(EconomyError::Overflow)
-                })?;
-            let pending = reserved - data.state.gross_income;
-            require(
-                reserved
-                    .checked_add(quote.amount)
-                    .is_some_and(|n| n <= MAX_MONEY)
-                    && data
-                        .state
-                        .funds
-                        .checked_add(pending)
-                        .and_then(|n| n.checked_add(quote.amount))
-                        .is_some_and(|n| n <= MAX_MONEY),
-                "market receipt would exceed monetary range",
-            )?;
-            let credited_funds = if quote.transport_days == 0 {
-                post(
-                    &mut data.state,
-                    LedgerCategory::Sale,
-                    quote.amount,
-                    component,
-                    true,
-                )?;
-                quote.amount
-            } else {
-                data.state.pending_sales.push(PendingSale {
-                    arrival_day: settlement_day,
-                    amount: quote.amount,
-                    component: component.clone(),
-                });
-                0
-            };
             market::record_supply(
                 data,
                 component,
                 quote.mass_kg.value.max(0.0) * quote.quality_coefficient,
             )?;
-            Ok(ResultData::Sale(MarketSaleReport {
-                quote,
-                consume_submission: true,
-                credited_funds,
-                total_funds: data.state.funds,
-                settlement_day,
-            }))
+            settle_sale(data, quote, LedgerCategory::Sale)
         }
     }
+}
+
+fn settle_sale(
+    data: &mut SaveData,
+    quote: MarketQuote,
+    category: LedgerCategory,
+) -> Result<ResultData, EconomyError> {
+    require(quote.amount > 0, "market quote rounds to zero")?;
+    let settlement_day = data
+        .state
+        .day
+        .checked_add(quote.transport_days)
+        .ok_or(EconomyError::Overflow)?;
+    // Reserve gross credit capacity at dispatch so arrival cannot overflow.
+    let reserved = data
+        .state
+        .pending_sales
+        .iter()
+        .try_fold(data.state.gross_income, |sum, sale| {
+            sum.checked_add(sale.amount).ok_or(EconomyError::Overflow)
+        })?;
+    let pending = reserved - data.state.gross_income;
+    require(
+        reserved
+            .checked_add(quote.amount)
+            .is_some_and(|n| n <= MAX_MONEY)
+            && data
+                .state
+                .funds
+                .checked_add(pending)
+                .and_then(|n| n.checked_add(quote.amount))
+                .is_some_and(|n| n <= MAX_MONEY),
+        "market receipt would exceed monetary range",
+    )?;
+    let credited_funds = if quote.transport_days == 0 {
+        post(
+            &mut data.state,
+            category,
+            quote.amount,
+            &quote.component,
+            true,
+        )?;
+        quote.amount
+    } else {
+        data.state.pending_sales.push(PendingSale {
+            arrival_day: settlement_day,
+            amount: quote.amount,
+            component: quote.component.clone(),
+            category,
+        });
+        0
+    };
+    Ok(ResultData::Sale(MarketSaleReport {
+        quote,
+        consume_submission: true,
+        credited_funds,
+        total_funds: data.state.funds,
+        settlement_day,
+    }))
 }
 
 fn post(
@@ -1054,6 +1175,26 @@ fn quote(
         amount: value.floor() as u64,
         transport_days: data.config.market_transport_days,
     })
+}
+
+fn export_quote(
+    data: &SaveData,
+    component: &str,
+    inventory: &[ChemicalAmount],
+) -> Result<MarketQuote, EconomyError> {
+    let view = export::view(data, component)?;
+    let mut quote = quote(data, component, inventory)?;
+    let quantity = quote.mass_kg.value.max(0.0) * quote.quality_coefficient;
+    export::check_capacity(&view, quantity)?;
+    quote.base_price_per_kg = view.export_price_per_kg;
+    quote.demand_price_coefficient = 1.0;
+    let value = quote.base_price_per_kg * quote.mass_kg.value.max(0.0) * quote.quality_coefficient;
+    require(
+        value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,
+        "invalid export valuation",
+    )?;
+    quote.amount = value.floor() as u64;
+    Ok(quote)
 }
 
 fn rounded_cost(value: f64) -> Result<u64, EconomyError> {

@@ -47,6 +47,119 @@ fn setup(route: SodaRoute) -> (Region, RegionalIndustry, Economy, u64) {
         .unwrap();
     (region, runtime, account, id)
 }
+
+#[test]
+fn partial_warehouse_export_travels_to_the_city_and_settles_in_export_ledger() {
+    use chemifacta_logistics::{FreightRequest, Grams, LogisticsState, RouteMetric};
+    let mut region = surveyed();
+    let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+    let map = PublicScenario::build(&region, region.knowledge()).unwrap();
+    let city = city_candidate(&region);
+    let shore = map.candidates.iter().copied().find(|n| *n != city).unwrap();
+    let mut account = Economy::new(99).unwrap();
+    account.borrow("medium").unwrap();
+    let factory = runtime
+        .build_scaled(
+            &mut region,
+            shore,
+            SodaRoute::Solvay,
+            SodaSettings::default(),
+            FactorySize::Pilot,
+            0.1,
+            &mut account,
+        )
+        .unwrap();
+    for _ in 0..10 {
+        runtime.advance_day(&mut region, &mut account).unwrap();
+        if runtime.warehouse()[&factory].total().unwrap().0 > 1_000_000_000 {
+            break;
+        }
+    }
+    let original = runtime.warehouse()[&factory].total().unwrap().0;
+    assert!(original > 1_000_000_000);
+    let first = runtime
+        .take_warehouse_fraction(factory, "Na2CO3", 0.25)
+        .unwrap();
+    let after_first = runtime.warehouse()[&factory].total().unwrap().0;
+    assert_eq!(original - after_first, original / 4);
+    let lot = runtime
+        .take_warehouse_amount(factory, "Na2CO3", 1.0)
+        .unwrap();
+    let after_second = runtime.warehouse()[&factory].total().unwrap().0;
+    assert_eq!(after_first - after_second, 1_000_000_000);
+    assert!(!first.inventory.is_empty());
+    assert!(runtime.conservation_audit(&region).unwrap().balanced);
+    let request = FreightRequest {
+        from: shore,
+        to: city,
+        cargo: "soda_ash".into(),
+        amount: Grams(1000),
+        metric: RouteMetric::Cost,
+    };
+    let route = map.network.route(&map.catalog, &request).unwrap();
+    assert!(!route.legs.is_empty());
+    let days = route.duration_seconds.div_ceil(86400).max(1);
+    let cost = route.cost_microcredits.div_ceil(1_000_000);
+    let mut transport = LogisticsState::new(map.catalog.clone(), map.network.clone()).unwrap();
+    while transport.day() < runtime.day() {
+        transport.advance_day().unwrap();
+    }
+    transport
+        .deposit(shore, "soda_ash", request.amount)
+        .unwrap();
+    let shipment = transport.dispatch(&request).unwrap();
+    if cost > 0 {
+        account
+            .expense(LedgerCategory::Transport, cost, "輸送")
+            .unwrap();
+    }
+    let funds_at_dispatch = account.funds();
+    let sale = account
+        .sell_to_export_with_transport_days("Na2CO3", &lot, days)
+        .unwrap();
+    assert_eq!(sale.credited_funds, 0);
+    assert_eq!(account.funds(), funds_at_dispatch);
+    // Cold restore physical and monetary transit before continuing the common clock.
+    transport = LogisticsState::load_json(&transport.save_json().unwrap()).unwrap();
+    account = serde_json::from_slice(&serde_json::to_vec(&account).unwrap()).unwrap();
+    runtime = RegionalIndustry::load_json(&runtime.save_json().unwrap(), &region).unwrap();
+    for elapsed in 1..=days {
+        runtime
+            .advance_day_with_logistics(
+                &mut region,
+                &mut account,
+                0,
+                std::slice::from_mut(&mut transport),
+            )
+            .unwrap();
+        let exports: Vec<_> = account
+            .player_view()
+            .ledger
+            .into_iter()
+            .filter(|e| e.category == LedgerCategory::Export)
+            .collect();
+        assert_eq!(exports.len(), usize::from(elapsed == days));
+    }
+    assert!(!transport.shipments().contains_key(&shipment));
+    let exports: Vec<_> = account
+        .player_view()
+        .ledger
+        .into_iter()
+        .filter(|e| e.category == LedgerCategory::Export)
+        .collect();
+    assert_eq!(
+        (exports[0].day, exports[0].amount),
+        (sale.settlement_day, sale.quote.amount as i64)
+    );
+    assert!(
+        transport
+            .conservation_audit()
+            .unwrap()
+            .values()
+            .all(|a| a.is_balanced())
+    );
+    assert!(runtime.conservation_audit(&region).unwrap().balanced);
+}
 #[test]
 fn unknown_resources_never_build_and_do_not_mutate() {
     let mut region = Region::generate(0x4348454d).unwrap();

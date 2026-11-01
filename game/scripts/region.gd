@@ -18,6 +18,7 @@ var legend: Label
 var day_label: Label
 var status: Label
 var pending: Label
+var survey_result: Label
 var survey_button: Button
 var facility_button: Button
 var quality_button: CheckButton
@@ -126,6 +127,9 @@ func _build_ui() -> void:
 	var scroll := View.scrollbox(panel)
 	var rows := View.column(scroll)
 	details = View.label("", "",true)
+	survey_result = View.label("", "", true)
+	survey_result.name = "RegionSurveyResult"
+	rows.add_child(survey_result)
 	rows.add_child(details)
 	survey_button = View.button(rows,"試料採取を指示（2日）",survey)
 	survey_button.name = "RequestRegionSurvey"
@@ -185,6 +189,11 @@ func refresh() -> void:
 	for key in environment_buttons: environment_buttons[key].set_pressed_no_signal(key == environment_mode)
 	map.select_position(RegionWorkspace.selected)
 	details.text = map.location_text(RegionWorkspace.selected)
+	survey_result.text = ""
+	for report: Dictionary in map._reports_near(RegionWorkspace.selected):
+		if not str(report.get("summary", "")).is_empty():
+			survey_result.text = str(report.summary)
+			break
 	legend.text = map.legend_text() if show_map else "40 km 四方 / 北: −Z・東: +X\n白: 塩湖岸の析出帯（表示）\n青緑: 湖・河道\n建物群: 交易都市\n青緑の施設表示: M8/M9 へ\n\nWASD・ドラッグ: 移動\nホイール: ズーム\n右ドラッグ・Q/E: 回転\nPgUp・PgDn: 傾き"
 	legend.theme_type_variation = "WarningLabel" if map.mode == "environment" else "NoteLabel"
 	details.theme_type_variation = "WarningLabel" if map.mode == "environment" else ""
@@ -220,7 +229,8 @@ func _result(result: Dictionary, message: String) -> void:
 		refresh()
 
 func survey() -> void:
-	_result(RegionWorkspace.survey(RegionWorkspace.selected),"試料採取を指示しました。2日後に推定値と不確かさが記録されます。")
+	var at := RegionWorkspace.selected
+	_result(RegionWorkspace.survey(at), "東 %.2f km・南 %.2f km で試料を採取します。結果は 2 日後に届きます。" % [at.x / 1000.0, at.y / 1000.0])
 
 func advance(days: int) -> void:
 	_result(RegionWorkspace.advance(days),"%d 日進めました。水収支と調査を更新しました。" % days)

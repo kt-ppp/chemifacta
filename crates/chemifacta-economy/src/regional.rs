@@ -19,7 +19,7 @@ use chemifacta_process::{
 };
 use chemifacta_world::{
     Facility, Grams, LakeId, MassInventory, Position, Region, Site, SiteId, SiteKind, Substance,
-    SurveyReport, WaterLiters, WaterParcel,
+    SurveyReport, SurveyTarget, WaterLiters, WaterParcel,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -1437,16 +1437,73 @@ impl RegionalIndustry {
         factory: u64,
         component: &str,
     ) -> Result<chemifacta_lab::Vessel> {
-        ensure(component == "Na2CO3", "warehouse component")?;
+        self.take_warehouse_fraction(factory, component, 1.0)
+    }
+    /// Transfer a proportional lot, retaining each component's integer-µg
+    /// remainder in the warehouse. The caller commits the enclosing sale.
+    pub fn take_warehouse_fraction(
+        &mut self,
+        factory: u64,
+        component: &str,
+        fraction: f64,
+    ) -> Result<chemifacta_lab::Vessel> {
+        ensure(
+            fraction.is_finite() && fraction > 0.0 && fraction <= 1.0,
+            "warehouse fraction",
+        )?;
         let stock = self
+            .warehouse
+            .get(&factory)
+            .ok_or_else(|| error("missing warehouse"))?;
+        let total = mass(stock)?;
+        let amount = if fraction == 1.0 {
+            total
+        } else {
+            (total as f64 * fraction).floor() as u128
+        };
+        self.take_warehouse_micrograms(factory, component, amount.min(total))
+    }
+    /// max_kg bounds the total physical dry lot, not the buyer's measured purity.
+    pub fn take_warehouse_amount(
+        &mut self,
+        factory: u64,
+        component: &str,
+        max_kg: f64,
+    ) -> Result<chemifacta_lab::Vessel> {
+        ensure(max_kg.is_finite() && max_kg > 0.0, "warehouse amount")?;
+        let stock = self
+            .warehouse
+            .get(&factory)
+            .ok_or_else(|| error("missing warehouse"))?;
+        let amount = ((max_kg * 1e9).floor() as u128).min(mass(stock)?);
+        self.take_warehouse_micrograms(factory, component, amount)
+    }
+    fn take_warehouse_micrograms(
+        &mut self,
+        factory: u64,
+        component: &str,
+        amount: u128,
+    ) -> Result<chemifacta_lab::Vessel> {
+        ensure(component == "Na2CO3", "warehouse component")?;
+        let mut remaining = self
             .warehouse
             .get(&factory)
             .ok_or_else(|| error("missing warehouse"))?
             .clone();
-        ensure(mass(&stock)? > 0, "empty warehouse")?;
+        ensure(amount > 0, "empty warehouse transfer")?;
+        let total = mass(&remaining)?;
+        let stock = if amount == total {
+            remaining.clone()
+        } else {
+            portion(&remaining, amount, total)?
+        };
+        ensure(mass(&stock)? > 0, "warehouse transfer rounds to zero")?;
         let vessel = stock_vessel(&stock)?;
-        merge(&mut self.product_exports, &stock)?;
-        self.warehouse.insert(factory, Stock::default());
+        subtract(&mut remaining, &stock)?;
+        let mut exports = self.product_exports.clone();
+        merge(&mut exports, &stock)?;
+        self.warehouse.insert(factory, remaining);
+        self.product_exports = exports;
         Ok(vessel)
     }
     pub fn warehouse_vessel(&self, factory: u64) -> Result<chemifacta_lab::Vessel> {
@@ -1469,15 +1526,45 @@ impl RegionalIndustry {
         id: LakeId,
         liters: WaterLiters,
     ) -> Result<WaterParcel> {
+        let lake = region
+            .truth()
+            .lakes()
+            .iter()
+            .find(|l| l.id == id)
+            .ok_or_else(|| error("unknown lake"))?;
+        let position = region
+            .truth()
+            .terrain()
+            .position(lake.minimum)
+            .ok_or_else(|| error("missing lake position"))?;
+        self.extract_surface_water(region, position, liters)
+    }
+    /// Physical water remains owned by Environment, including river samples.
+    /// The gram-quantized returned parcel is only the retained assay projection.
+    pub fn extract_surface_water(
+        &mut self,
+        region: &mut Region,
+        position: Position,
+        liters: WaterLiters,
+    ) -> Result<WaterParcel> {
         self.check_region(region)?;
-        ensure(
-            region.truth().lakes().iter().any(|l| l.id == id),
-            "unknown lake",
-        )?;
-        let node = self
-            .environment
-            .lake_node()
-            .ok_or_else(|| error("missing lake"))?;
+        let node = match region.surface_target(position)? {
+            SurveyTarget::Lake(id) => {
+                ensure(
+                    region.truth().lakes().iter().any(|l| l.id == id),
+                    "unknown lake",
+                )?;
+                self.environment
+                    .lake_node()
+                    .ok_or_else(|| error("missing lake"))?
+            }
+            SurveyTarget::River(_) => self
+                .environment
+                .world_grid()
+                .and_then(|g| g.water_node_at(position))
+                .ok_or_else(|| error("missing river water node"))?,
+            _ => return Err(error("surface water target")),
+        };
         let mut next = self.clone();
         let mut world = region.clone();
         let stock = next.environment.extract_water(node, liters.0)?;
@@ -1494,13 +1581,14 @@ impl RegionalIndustry {
                 entries.push((s, Grams(u64::try_from(n).map_err(error)?)));
             }
         }
+        let parcel = WaterParcel {
+            water: liters,
+            salts: MassInventory::new(entries)?,
+        };
         next.sync_projection(&mut world)?;
         *self = next;
         *region = world;
-        Ok(WaterParcel {
-            water: liters,
-            salts: MassInventory::new(entries)?,
-        })
+        Ok(parcel)
     }
     pub fn conservation_audit(&self, region: &Region) -> Result<MaterialAudit> {
         let env = self.environment.conservation_audit()?;

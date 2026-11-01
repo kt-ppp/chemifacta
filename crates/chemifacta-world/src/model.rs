@@ -247,9 +247,37 @@ pub struct Deposit {
     /// Provisional engineering inputs, not a fixed location efficiency bonus.
     pub overburden_mm: u32,
     pub hardness_mpa: u32,
+    /// Fictional circular surface indication footprint, not a measured reserve
+    /// boundary. Old v2 saves retain the former 125 m sampling reach.
+    #[serde(
+        default = "default_surface_radius_m",
+        skip_serializing_if = "is_default_surface_radius_m"
+    )]
+    pub surface_radius_m: u32,
+}
+
+pub(crate) fn default_surface_radius_m() -> u32 {
+    125
+}
+
+fn is_default_surface_radius_m(radius: &u32) -> bool {
+    *radius == default_surface_radius_m()
+}
+
+fn empty_mass(inventory: &MassInventory) -> bool {
+    inventory.components().is_empty()
+}
+
+fn empty_water(parcel: &WaterParcel) -> bool {
+    parcel.water.0 == 0 && empty_mass(&parcel.salts)
 }
 
 impl Deposit {
+    pub fn contains_surface(&self, position: Position) -> bool {
+        u128::from(self.position.x_m.abs_diff(position.x_m)).pow(2)
+            + u128::from(self.position.z_m.abs_diff(position.z_m)).pow(2)
+            <= u128::from(self.surface_radius_m).pow(2)
+    }
     pub fn remaining(&self) -> Result<Grams, WorldError> {
         self.stock.total()
     }
@@ -354,6 +382,18 @@ pub struct BoundaryLedger {
     pub salts_extracted: MassInventory,
     pub salts_spilled: MassInventory,
     pub ore_extracted: MassInventory,
+    /// Background rock/soil is outside the finite deposit model. Sampling
+    /// imports a small aliquot and immediately transfers it to the caller.
+    #[serde(default, skip_serializing_if = "empty_mass")]
+    pub surface_solids_in: MassInventory,
+    #[serde(default, skip_serializing_if = "empty_mass")]
+    pub surface_solids_extracted: MassInventory,
+    /// Standalone-world river water is a throughflow, not a second stored lake.
+    /// These matched boundaries account for aliquots taken from that throughflow.
+    #[serde(default, skip_serializing_if = "empty_water")]
+    pub river_samples_in: WaterParcel,
+    #[serde(default, skip_serializing_if = "empty_water")]
+    pub river_samples_extracted: WaterParcel,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

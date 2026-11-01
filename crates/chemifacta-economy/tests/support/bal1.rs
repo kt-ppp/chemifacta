@@ -23,6 +23,8 @@ pub const SEED: u64 = 8141;
 pub const DAYS: usize = 730;
 #[path = "bal1/proposal.rs"]
 pub mod proposal;
+#[path = "bal1/sx1.rs"]
+pub mod sx1;
 type Fixture = (
     Region,
     RegionalIndustry,
@@ -411,6 +413,22 @@ pub fn forecast(case: &Case) -> Result<CashForecast> {
 }
 
 pub fn forecast_with_loan(case: &Case, loan_kind: &str) -> Result<CashForecast> {
+    forecast_with_sales(case, loan_kind, None)
+}
+
+pub fn forecast_with_exports(
+    case: &Case,
+    loan_kind: &str,
+    sales: &sx1::SalesPlan,
+) -> Result<CashForecast> {
+    forecast_with_sales(case, loan_kind, Some(sales))
+}
+
+fn forecast_with_sales(
+    case: &Case,
+    loan_kind: &str,
+    exports: Option<&sx1::SalesPlan>,
+) -> Result<CashForecast> {
     let config = EconomyConfig::bundled()?;
     let definitions = OrderDefinition::bundled()?;
     let salt_reward = definitions
@@ -466,11 +484,12 @@ pub fn forecast_with_loan(case: &Case, loan_kind: &str) -> Result<CashForecast> 
                 + case.expenses.upstream_disposal) as i64;
         }
         if elapsed >= case.first_production_day {
-            balance -= case.expenses.total() as i64;
+            let outbound = exports.map_or(case.expenses.outbound_transport, |p| p.outbound_cost);
+            balance -= (case.expenses.total() - case.expenses.outbound_transport + outbound) as i64;
             if forecast.order_day == 0 {
                 // No product freight while accumulating for the on-site client
                 // submission, matching the current M14 delivery boundary.
-                balance += case.expenses.outbound_transport as i64;
+                balance += outbound as i64;
                 order_lots += 1;
                 if order_lots == required_lots {
                     let report = economy.submit_order(
@@ -483,12 +502,16 @@ pub fn forecast_with_loan(case: &Case, loan_kind: &str) -> Result<CashForecast> 
                     forecast.order_reward = report.credited_funds;
                 }
             } else {
-                let report = economy.sell_to_market_with_transport_days(
-                    "Na2CO3",
-                    &case.product,
-                    case.transport_days,
-                )?;
-                assert_eq!(report.credited_funds, 0);
+                if let Some(sales) = exports {
+                    sales.dispatch(&mut economy, case.transport_days)?;
+                } else {
+                    let report = economy.sell_to_market_with_transport_days(
+                        "Na2CO3",
+                        &case.product,
+                        case.transport_days,
+                    )?;
+                    assert_eq!(report.credited_funds, 0);
+                }
             }
         }
         if balance < 0 && forecast.first_shortfall.is_none() {

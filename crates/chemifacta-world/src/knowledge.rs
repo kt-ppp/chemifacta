@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Cell, DepositId, LakeId, MassInventory, Position, Substance, SurveyId, WaterParcel, WorldError,
-    narrow, require,
+    Cell, DepositId, Geology, LakeId, MassInventory, Mineral, Position, Substance, SurveyId,
+    WaterParcel, WorldError, narrow, require,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -13,6 +13,7 @@ pub enum SurveyTarget {
     Surface(Cell),
     Deposit(DepositId),
     Lake(LakeId),
+    River(u32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -20,6 +21,10 @@ pub enum Property {
     MassFractionPpm(Substance),
     /// Bulk retained salts / solvent water, not dissolved concentration.
     BulkSaltMgPerWaterLiter,
+    /// Dissolved-equivalent screening under SX1's explicit complete-dissolution
+    /// assumption; not a solubility/speciation calculation or a drinking test.
+    DissolvedSaltMgPerWaterLiter,
+    DissolvedComponentMgPerWaterLiter(Substance),
     DepthMm,
     ResourceMassGrams,
     ElevationMm,
@@ -59,6 +64,15 @@ pub enum SurveyMethod {
     DrillingEstimate,
 }
 
+/// Observed classification of the held surface aliquot, never a regional
+/// resource map. Mineral identification does not reveal depth or reserves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SurfaceObservation {
+    Ground(Geology),
+    Ore(Mineral),
+    Water,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SurveyReport {
     pub id: SurveyId,
@@ -67,6 +81,8 @@ pub struct SurveyReport {
     pub day: u64,
     pub method: SurveyMethod,
     pub measurements: Vec<Measurement>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<SurfaceObservation>,
 }
 
 impl SurveyReport {
@@ -76,6 +92,7 @@ impl SurveyReport {
             "survey measurements",
         )?;
         require(self.area.radius_m <= 1_000_000, "survey coverage radius")?;
+        validate_surface(self.target, self.surface)?;
         let mut seen = BTreeSet::new();
         for measurement in &self.measurements {
             require(
@@ -95,6 +112,32 @@ impl SurveyReport {
                     measurement.estimate.value <= 1_000_000
                         && measurement.estimate.absolute_uncertainty <= 1_000_000,
                     "grade ppm bounds",
+                )?;
+            }
+            if let Property::DissolvedComponentMgPerWaterLiter(substance) = measurement.property {
+                require(substance.is_salt(), "non-salt dissolved component")?;
+            }
+            if self.surface.is_some() {
+                require(
+                    self.method == SurveyMethod::SampleAnalysis && self.area.radius_m == 0,
+                    "surface observation requires point sample analysis",
+                )?;
+                let appropriate = match self.surface {
+                    Some(SurfaceObservation::Ground(_) | SurfaceObservation::Ore(_)) => {
+                        matches!(measurement.property, Property::MassFractionPpm(_))
+                    }
+                    Some(SurfaceObservation::Water) => matches!(
+                        measurement.property,
+                        Property::BulkSaltMgPerWaterLiter
+                            | Property::DissolvedSaltMgPerWaterLiter
+                            | Property::DissolvedComponentMgPerWaterLiter(_)
+                            | Property::MassFractionPpm(_)
+                    ),
+                    None => true,
+                };
+                require(
+                    appropriate,
+                    "surface sample reports only measured composition",
                 )?;
             }
         }
@@ -163,12 +206,61 @@ impl PlayerKnowledge {
 /// Backend sample: extraction is already debited before this is returned. Raw
 /// composition is deliberately private; UI receives only analyse() output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "FieldSampleData")]
 pub struct FieldSample {
     pub(crate) target: SurveyTarget,
     pub(crate) position: Position,
     pub(crate) day: u64,
     pub(crate) ore: Option<MassInventory>,
     pub(crate) water: Option<WaterParcel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) surface: Option<SurfaceObservation>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FieldSampleData {
+    target: SurveyTarget,
+    position: Position,
+    day: u64,
+    ore: Option<MassInventory>,
+    water: Option<WaterParcel>,
+    #[serde(default)]
+    surface: Option<SurfaceObservation>,
+}
+
+impl TryFrom<FieldSampleData> for FieldSample {
+    type Error = WorldError;
+
+    fn try_from(data: FieldSampleData) -> Result<Self, Self::Error> {
+        let sample = Self {
+            target: data.target,
+            position: data.position,
+            day: data.day,
+            ore: data.ore,
+            water: data.water,
+            surface: data.surface,
+        };
+        sample.validate()?;
+        Ok(sample)
+    }
+}
+
+fn validate_surface(
+    target: SurveyTarget,
+    surface: Option<SurfaceObservation>,
+) -> Result<(), WorldError> {
+    require(
+        match surface {
+            None => true,
+            Some(SurfaceObservation::Ground(_)) => matches!(target, SurveyTarget::Surface(_)),
+            Some(SurfaceObservation::Ore(_)) => matches!(target, SurveyTarget::Deposit(_)),
+            Some(SurfaceObservation::Water) => {
+                matches!(target, SurveyTarget::Lake(_) | SurveyTarget::River(_))
+            }
+        },
+        "surface observation target",
+    )
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -178,11 +270,46 @@ pub struct AssayProtocol {
 }
 
 impl FieldSample {
+    /// Structural validation for privately retained/serde-restored aliquots.
+    /// Raw composition has no public getter; only analyse() produces knowledge.
+    /// ```compile_fail
+    /// use chemifacta_world::{Region, Position, Grams, WaterLiters};
+    /// let mut region = Region::generate(1).unwrap();
+    /// let sample = region.sample_surface(Position { x_m: 0, z_m: 0 }, Grams(1000), WaterLiters(10)).unwrap();
+    /// let hidden = sample.ore;
+    /// ```
+    pub fn validate(&self) -> Result<(), WorldError> {
+        validate_surface(self.target, self.surface)?;
+        match (&self.ore, &self.water, self.target) {
+            (Some(ore), None, SurveyTarget::Deposit(_) | SurveyTarget::Surface(_)) => {
+                ore.validate()?;
+                require(ore.total()?.0 > 0, "empty solid sample")?;
+                if matches!(self.target, SurveyTarget::Surface(_)) {
+                    require(
+                        matches!(self.surface, Some(SurfaceObservation::Ground(_))),
+                        "missing ground observation",
+                    )?;
+                }
+            }
+            (None, Some(water), SurveyTarget::Lake(_) | SurveyTarget::River(_)) => {
+                water.validate()?;
+                require(water.water.0 > 0, "dry water sample")?;
+            }
+            _ => {
+                return Err(WorldError::Invalid(
+                    "sample material/target mismatch".into(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
     pub fn analyse(
         &self,
         id: SurveyId,
         protocol: AssayProtocol,
     ) -> Result<SurveyReport, WorldError> {
+        self.validate()?;
         require(
             (1..=1_000_000).contains(&protocol.grade_resolution_ppm)
                 && protocol.salinity_resolution_mg_per_water_liter > 0,
@@ -224,6 +351,50 @@ impl FieldSample {
                     protocol.salinity_resolution_mg_per_water_liter,
                 )?,
             });
+            if self.surface == Some(SurfaceObservation::Water) {
+                // All recorded neutral salts are treated as dissolved for this
+                // screening model. Keep the original bulk property for older
+                // procurement code; do not call this a phase equilibrium result.
+                // One component can lose <1 g at the integer aliquot boundary.
+                // The total can accumulate that loss across all four salts.
+                let concentration_uncertainty = 1000_u64.div_ceil(water.water.0);
+                let mut estimate = quantize(
+                    concentration,
+                    protocol.salinity_resolution_mg_per_water_liter,
+                )?;
+                if concentration == 0 {
+                    estimate.value = 0;
+                }
+                estimate.absolute_uncertainty =
+                    crate::add(estimate.absolute_uncertainty, concentration_uncertainty * 4)?;
+                measurements.push(Measurement {
+                    property: Property::DissolvedSaltMgPerWaterLiter,
+                    estimate,
+                });
+                for substance in [
+                    Substance::NaCl,
+                    Substance::MgCl2,
+                    Substance::CaCl2,
+                    Substance::Na2SO4,
+                ] {
+                    let mass = water.salts.amount(substance);
+                    let concentration =
+                        narrow(u128::from(mass.0) * 1000 / u128::from(water.water.0))?;
+                    let mut estimate = quantize(
+                        concentration,
+                        protocol.salinity_resolution_mg_per_water_liter,
+                    )?;
+                    if concentration == 0 {
+                        estimate.value = 0;
+                    }
+                    estimate.absolute_uncertainty =
+                        crate::add(estimate.absolute_uncertainty, concentration_uncertainty)?;
+                    measurements.push(Measurement {
+                        property: Property::DissolvedComponentMgPerWaterLiter(substance),
+                        estimate,
+                    });
+                }
+            }
         }
         let result = SurveyReport {
             id,
@@ -235,6 +406,7 @@ impl FieldSample {
             day: self.day,
             method: SurveyMethod::SampleAnalysis,
             measurements,
+            surface: self.surface,
         };
         result.validate()?;
         Ok(result)

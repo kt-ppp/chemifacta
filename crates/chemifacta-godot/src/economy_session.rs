@@ -43,6 +43,12 @@ struct MarketReceipt {
     mass_kg: f64,
     amount: u64,
     arrival_day: u64,
+    #[serde(default, skip_serializing_if = "is_false")]
+    exported: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
 }
 
 impl State {
@@ -62,6 +68,7 @@ impl State {
     fn view(&self) -> Result<Value, String> {
         let mut view = serde_json::to_value(self.economy.player_view()).map_err(err)?;
         view["market"] = serde_json::to_value(self.economy.market_view()).map_err(err)?;
+        view["exports"] = serde_json::to_value(self.economy.export_view()).map_err(err)?;
         view["loan_quotes"] = serde_json::to_value(self.economy.loan_quotes()).map_err(err)?;
         view["labor_per_equipment_day"] = json!(self.economy.labor_quote(1).map_err(econ_error)?);
         view["ok"] = json!(true);
@@ -76,7 +83,14 @@ impl State {
             self.market_receipts
                 .iter()
                 .rev()
-                .find(|r| r.arrival_day <= self.economy.player_view().day),
+                .find(|r| !r.exported && r.arrival_day <= self.economy.day()),
+        )
+        .map_err(err)?;
+        view["latest_export_sale"] = serde_json::to_value(
+            self.market_receipts
+                .iter()
+                .rev()
+                .find(|r| r.exported && r.arrival_day <= self.economy.day()),
         )
         .map_err(err)?;
         if let Some(saved) = &self.logistics_json {
@@ -576,6 +590,7 @@ impl EconomySession {
                 mass_kg: sale.quote.mass_kg.value,
                 amount: sale.quote.amount,
                 arrival_day: sale.settlement_day,
+                exported: false,
             });
             next.logistics_json =
                 Some(String::from_utf8(transport.save_json().map_err(err)?).map_err(err)?);
@@ -732,11 +747,11 @@ impl EconomySession {
                 .regional
                 .clone()
                 .ok_or("この保存データは、このバージョンでは開けません。")?;
-            snapshot.request_survey_with(x_m, z_m, true, |region, id, liters| {
+            snapshot.request_survey_with(x_m, z_m, true, |region, position, liters| {
                 let parcel = runtime
-                    .extract_brine(region, id, liters)
+                    .extract_surface_water(region, position, liters)
                     .map_err(regional_error)?;
-                crate::world_session::WorldState::brine_sample(region, id, parcel)
+                region.surface_water_sample(position, parcel).map_err(err)
             })?;
             if let Some(ore) = snapshot.last_sample_ore()? {
                 runtime.record_ore_survey(&ore).map_err(regional_error)?;
@@ -887,6 +902,42 @@ impl EconomySession {
         if component == "NaCl" {
             return self.sell_market();
         }
+        self.sell_regional_component(component, false)
+    }
+
+    #[func]
+    fn export_quote_component(&self, component: GString) -> VarDictionary {
+        response((|| {
+            let runtime = self
+                .regional
+                .as_ref()
+                .ok_or("条件に合う品がありません。乾いた結晶を倉庫か容器に用意してください。")?;
+            let material = crate::regional_view::warehouse_vessel(runtime)?;
+            let quote = self
+                .live()?
+                .economy
+                .export_quote(&component.to_string(), &material)
+                .map_err(econ_error)?;
+            let (_, _, days, cost) = regional_transport(
+                runtime,
+                self.regional_map
+                    .as_ref()
+                    .ok_or("操作または保存データの形式を確認してください。")?,
+            )?;
+            let mut value = serde_json::to_value(quote).map_err(err)?;
+            value["transport_days"] = json!(days);
+            value["transport_cost"] = json!(cost);
+            value["ok"] = json!(true);
+            Ok(value)
+        })())
+    }
+
+    #[func]
+    fn sell_export_component(&mut self, component: GString) -> VarDictionary {
+        self.sell_regional_component(component, true)
+    }
+
+    fn sell_regional_component(&mut self, component: GString, exported: bool) -> VarDictionary {
         response((|| {
             let mut runtime = self
                 .regional
@@ -912,10 +963,20 @@ impl EconomySession {
                     .map_err(err)?;
                 shipments.push(transport.dispatch(&request).map_err(err)?);
             }
-            let sale = next
-                .economy
-                .sell_to_market_with_transport_days(&component.to_string(), &material, days)
-                .map_err(econ_error)?;
+            let sale = if exported {
+                next.economy.sell_to_export_with_transport_days(
+                    &component.to_string(),
+                    &material,
+                    days,
+                )
+            } else {
+                next.economy.sell_to_market_with_transport_days(
+                    &component.to_string(),
+                    &material,
+                    days,
+                )
+            }
+            .map_err(econ_error)?;
             for id in runtime.warehouse().keys().copied().collect::<Vec<_>>() {
                 if !runtime.warehouse()[&id].entries().is_empty() {
                     runtime.consume_warehouse(id).map_err(regional_error)?;
@@ -931,6 +992,7 @@ impl EconomySession {
                 mass_kg: sale.quote.mass_kg.value,
                 amount: sale.quote.amount,
                 arrival_day: sale.settlement_day,
+                exported,
             });
             let result =
                 json!({"ok":true,"quote":sale.quote,"shipments":shipments,"state":next.view()?});
@@ -1128,6 +1190,9 @@ fn equipment_change_cost(economy: &Economy, before: &str, after: &str) -> Result
 }
 fn econ_error(e: EconomyError) -> String {
     match e {
+        EconomyError::ExportCapacity { monthly_cap_kg, .. } => {
+            format!("輸出商はこれ以上買い取れません（今月の上限 {monthly_cap_kg:.3} kg）。")
+        }
         EconomyError::InsufficientFunds {
             required,
             available,
@@ -1170,7 +1235,8 @@ fn response(r: Result<Value, String>) -> VarDictionary {
         Err(e) => {
             let player_can_act = matches!(
                 e.as_str(),
-                "タイトル画面の「はじめから」で研究機関を立ち上げてください。"
+                "ここは調査できません。"
+                    | "タイトル画面の「はじめから」で研究機関を立ち上げてください。"
                     | "この地域には取引できる都市がありません。"
                     | "市場まで品物を運ぶ道がありません。施設と都市を道路でつないでください。"
                     | "運ぶ道がありません。道路をつないでください。"
@@ -1192,6 +1258,7 @@ fn response(r: Result<Value, String>) -> VarDictionary {
                     | "これ以上の設備は置けません。"
                     | "この規模の設備は建てられません。"
             ) || e.starts_with("資金が足りません（必要 ")
+                || e.starts_with("輸出商はこれ以上買い取れません（今月の上限 ")
                 || e.starts_with("この場所では ");
             if player_can_act {
                 failure("sandbox", &e)

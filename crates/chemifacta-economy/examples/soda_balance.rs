@@ -5,10 +5,14 @@ use chemifacta_process::soda::SodaRoute;
 
 fn main() -> bal1::Result<()> {
     let seed = std::env::args()
-        .nth(1)
+        .skip(1)
+        .find(|s| !s.starts_with("--"))
         .map(|s| s.parse())
         .transpose()?
         .unwrap_or(bal1::SEED);
+    if std::env::args().any(|s| s == "--sx1") {
+        return sx1(seed);
+    }
     let (region, runtime, map, sites) = bal1::fixture(seed)?;
     println!(
         "BAL2: actual capacity/crew, input composition held constant for signed 730-day financing projection; negative funds quantify additional finance, not playable debt"
@@ -125,6 +129,66 @@ fn main() -> bal1::Result<()> {
                             c.net,
                             c.payback_years()
                                 .map_or("never".into(), |y| format!("{y:.3}")),
+                            loan,
+                            f.borrowed_principal,
+                            cash(0),
+                            cash(30),
+                            cash(90),
+                            cash(180),
+                            cash(365),
+                            cash(730),
+                            f.principal,
+                            f.interest,
+                            f.remaining_principal,
+                            f.first_shortfall
+                        );
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn sx1(seed: u64) -> bal1::Result<()> {
+    let (region, runtime, map, sites) = bal1::fixture(seed)?;
+    println!(
+        "site,method,recovery,factor,kg_day,capital,bal2_sales,bal2_cost,bal2_net,bal2_payback_years,regional_kg_day,export_kg_day,regional_sales,export_sales,sales,cost,net,payback_years,loan,borrowed,cash0,cash30,cash90,cash180,cash365,cash730,principal_paid,interest_paid,remaining_principal,first_shortfall"
+    );
+    for (site, node) in sites {
+        for route in [SodaRoute::Leblanc, SodaRoute::Solvay] {
+            for recovery in [0.80, 0.995] {
+                for factor in [0.1, 0.25, 0.5, 1.0] {
+                    let case = bal1::measure_scaled(
+                        &region, &runtime, &map, &site, node, route, recovery, factor,
+                    )?;
+                    let sales = bal1::sx1::plan(&case, &region, &map)?;
+                    for loan in ["small", "medium", "large", "long"] {
+                        let f = bal1::forecast_with_exports(&case, loan, &sales)?;
+                        let cash = |day| f.checkpoints.iter().find(|(d, _)| *d == day).unwrap().1;
+                        println!(
+                            "{},{},{},{},{:.6},{},{},{},{},{},{:.6},{:.6},{:.6},{:.6},{:.6},{},{:.6},{},{},{},{},{},{},{},{},{},{},{},{},{:?}",
+                            case.site,
+                            case.method(),
+                            recovery,
+                            factor,
+                            case.quote.product_kg_per_day,
+                            case.quote.construction_silver,
+                            case.revenue,
+                            case.expenses.total(),
+                            case.net,
+                            case.payback_years()
+                                .map_or("never".into(), |y| format!("{y:.6}")),
+                            sales.local_kg,
+                            sales.export_kg,
+                            sales.regional_revenue,
+                            sales.export_revenue,
+                            sales.total_revenue(),
+                            sales.total_cost(&case),
+                            sales.net(&case),
+                            sales
+                                .payback_years(&case)
+                                .map_or("never".into(), |y| format!("{y:.6}")),
                             loan,
                             f.borrowed_principal,
                             cash(0),

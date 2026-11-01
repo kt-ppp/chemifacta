@@ -7,6 +7,7 @@ mod knowledge;
 mod landscape;
 mod material;
 mod model;
+mod sampling;
 mod simulation;
 
 pub use generation::GenerationConfig;

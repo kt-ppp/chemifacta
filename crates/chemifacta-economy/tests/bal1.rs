@@ -196,3 +196,41 @@ fn selectable_scale_changes_real_construction_and_long_credit_keeps_its_liabilit
         }
     }
 }
+
+#[test]
+fn exports_use_the_same_physical_case_and_keep_finance_separate_from_payback() {
+    let (region, runtime, map, sites) = calculation::fixture(calculation::SEED).unwrap();
+    let (site, node) = &sites[1];
+    let case = calculation::measure(
+        &region,
+        &runtime,
+        &map,
+        site,
+        *node,
+        SodaRoute::Solvay,
+        0.995,
+    )
+    .unwrap();
+    let sales = calculation::sx1::plan(&case, &region, &map).unwrap();
+    assert!((sales.local_kg + sales.export_kg - case.quote.product_kg_per_day).abs() < 1e-9);
+    assert!(sales.export_kg > 0.0);
+    assert!(sales.regional_revenue > 0.0 && sales.export_revenue > 0.0);
+    assert_eq!(
+        sales.total_cost(&case),
+        case.expenses.total() - case.expenses.outbound_transport + sales.outbound_cost
+    );
+    assert_eq!(
+        sales.net(&case),
+        sales.total_revenue() - sales.total_cost(&case) as f64
+    );
+    assert_eq!(
+        sales.payback_years(&case),
+        Some(case.quote.construction_silver as f64 / (sales.net(&case) * 365.0))
+    );
+    let forecast = calculation::forecast_with_exports(&case, "long", &sales).unwrap();
+    assert!(forecast.remaining_principal > 0);
+    assert_eq!(
+        forecast.borrowed_principal,
+        forecast.principal + forecast.remaining_principal
+    );
+}

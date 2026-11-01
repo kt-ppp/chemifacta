@@ -606,6 +606,7 @@ func _report_text(report: Dictionary) -> String:
 		str(report.get("id", "—")), str(report.get("day", 0)), _number(float(report.get("radius_m", 0.0)))],
 		"採取・計測点：東 %.2f km / 南 %.2f km" % [center.x / 1000.0, center.y / 1000.0]])
 	for measurement: Dictionary in report.get("measurements", []):
+		if str(measurement.get("property", "")) == "dissolved_salt_mg_per_water_liter": continue
 		lines.append(_measurement_text(measurement))
 	lines.append("± は絶対不確かさの区間幅。周辺の資源量・深さへ外挿しません。")
 	return "\n".join(lines)
@@ -613,6 +614,8 @@ func _report_text(report: Dictionary) -> String:
 
 func _measurement_text(measurement: Dictionary) -> String:
 	var property := str(measurement.get("property", "測定値"))
+	if property == "dissolved_component_mg_per_water_liter":
+		return "%s %s mg/L（±%s）" % [Formula.format_formula(str(measurement.get("substance", "")), 0), _number(float(measurement.get("value", 0))), _number(float(measurement.get("uncertainty", 0)))]
 	property = str({"mass_fraction_ppm": "試料の質量分率", "bulk_salt_mg_per_water_liter": "全保持塩類 / 溶媒水",
 		"depth_mm": "深さの推定", "resource_mass_grams": "資源量の推定", "elevation_mm": "標高"}.get(property, property))
 	property = property.replace("BulkSaltMgPerWaterLiter", "全保持塩類 / 溶媒水")

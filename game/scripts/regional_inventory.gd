@@ -9,6 +9,7 @@ var factory_rows: VBoxContainer
 var factory_details: VBoxContainer
 var warehouse_rows: VBoxContainer
 var _market_receipt := ""
+var _export_receipt := ""
 
 func _ready() -> void:
 	name = "RegionalInventory"
@@ -65,10 +66,41 @@ func refresh() -> void:
 		warehouse_rows.add_child(View.label("%s  %s  %s" % [Formula.format_formula(component, 0), quantity(float(lot.get("mass_kg", 0))), quality], "MonoLabel", true))
 		var button := View.button(warehouse_rows, "市場で売る", sell_market.bind(component))
 		button.name = "WarehouseSell_" + component
+		if component == "Na2CO3":
+			var export_button := View.button(warehouse_rows, "輸出商に売る", sell_export.bind(component))
+			export_button.name = "WarehouseExport_" + component
 	var receipt: Variant = SandboxWorkspace.state().get("latest_market_sale") if SandboxWorkspace.active else null
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)
 		status.text = "%s %s を %sで売りました。" % [receipt.component, quantity(float(receipt.mass_kg)), Bar.money(int(receipt.amount))]
+	var export_receipt: Variant = SandboxWorkspace.state().get("latest_export_sale") if SandboxWorkspace.active else null
+	if export_receipt is Dictionary and JSON.stringify(export_receipt) != _export_receipt:
+		_export_receipt = JSON.stringify(export_receipt)
+		status.text = "%s %s を %s 銀で輸出商に売りました。" % [export_receipt.component, quantity(float(export_receipt.mass_kg)), Bar.grouped(str(int(export_receipt.amount)))]
+
+func sell_export(component: String) -> Dictionary:
+	var quote: Dictionary = SandboxWorkspace.session.call("export_quote_component", component)
+	if not quote.get("ok", false):
+		status.text = str(quote.get("error", {}).get("message", ""))
+		return quote
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "WarehouseExportConfirmation"
+	dialog.title = "輸出商に売る"
+	dialog.dialog_autowrap = true
+	dialog.max_size = Vector2i(760, 480)
+	dialog.dialog_text = "%s %s を輸出商に売ります。買い取り価格 %s 銀/kg（地域の市場より安くなります）。" % [quote.component, quantity(float(quote.mass_kg.value)), str(float(quote.base_price_per_kg)).trim_suffix(".0")]
+	dialog.get_ok_button().text = "輸出商に売る"
+	dialog.get_cancel_button().text = "閉じる"
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(func():
+		var sale: Dictionary = SandboxWorkspace.session.call("sell_export_component", component)
+		status.text = "" if sale.get("ok", false) else str(sale.get("error", {}).get("message", ""))
+		SandboxWorkspace.changed.emit()
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640, 200))
+	return quote
 
 func select_factory(id: int) -> void:
 	selected_factory = id
@@ -87,7 +119,7 @@ func sell_market(component: String) -> Dictionary:
 	dialog.dialog_text = "%s %s を交易都市の市場で売ります。推定価格 %s（品質 %s）。輸送に %d 日かかります。" % [quote.component, quantity(float(quote.mass_kg.value)), Bar.money(int(quote.amount)), "%.2f%%" % (float(quote.purity.value)*100), int(quote.transport_days)]
 	dialog.get_ok_button().text = "市場で売る"
 	dialog.get_cancel_button().text = "閉じる"
-	View.style_dialog(dialog, theme)
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
 	dialog.confirmed.connect(func():
 		var sale: Dictionary = SandboxWorkspace.session.call("sell_market_component", component)
 		status.text = "" if sale.get("ok", false) else str(sale.get("error", {}).get("message", "この操作はいまはできません。"))

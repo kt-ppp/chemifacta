@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use chemifacta_world::{
     AssayProtocol, Cell, Facility, FieldSample, Geology, Grams, MassInventory, Measurement,
-    Position, Property, Region, Site, SiteId, SiteKind, Substance, SurveyId, SurveyMethod,
-    SurveyReport, SurveyTarget, WaterLiters,
+    Position, Property, Region, Site, SiteId, SiteKind, Substance, SurfaceObservation, SurveyId,
+    SurveyMethod, SurveyReport, SurveyTarget, WaterLiters,
 };
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -71,6 +71,8 @@ struct SampleData {
     day: u64,
     ore: Option<MassInventory>,
     water: Option<SampleWater>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    surface: Option<SurfaceObservation>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -135,7 +137,10 @@ impl HeldSample {
         // The sample was already debited on requested_day. Only the result's
         // availability date changes; analysis never queries current stock.
         report.day = self.due_day;
-        if matches!(report.target, SurveyTarget::Lake(_)) {
+        if matches!(
+            report.target,
+            SurveyTarget::Lake(_) | SurveyTarget::River(_)
+        ) {
             report.area.center = self.requested_position;
         }
         Ok(report)
@@ -191,8 +196,10 @@ impl WorldState {
     }
 
     fn request_survey(&mut self, x_m: i64, z_m: i64) -> Result<SurveyId, String> {
-        self.request_survey_with(x_m, z_m, false, |region, id, amount| {
-            region.sample_brine(id, amount).map_err(reason)
+        self.request_survey_with(x_m, z_m, false, |region, position, amount| {
+            region
+                .sample_surface(position, Grams(ORE_SAMPLE_GRAMS), amount)
+                .map_err(reason)
         })
     }
 
@@ -201,11 +208,7 @@ impl WorldState {
         x_m: i64,
         z_m: i64,
         component_assay: bool,
-        mut extract: impl FnMut(
-            &mut Region,
-            chemifacta_world::LakeId,
-            WaterLiters,
-        ) -> Result<FieldSample, String>,
+        mut extract: impl FnMut(&mut Region, Position, WaterLiters) -> Result<FieldSample, String>,
     ) -> Result<SurveyId, String> {
         ensure(
             self.samples.len() < MAX_SAMPLES,
@@ -216,58 +219,30 @@ impl WorldState {
             "同時に進められる調査は16件までです。",
         )?;
         let position = Position {
-            x_m: u32::try_from(x_m).map_err(|_| "調査X座標が範囲外です。".to_string())?,
-            z_m: u32::try_from(z_m).map_err(|_| "調査Z座標が範囲外です。".to_string())?,
+            x_m: u32::try_from(x_m).map_err(|_| "ここは調査できません。".to_string())?,
+            z_m: u32::try_from(z_m).map_err(|_| "ここは調査できません。".to_string())?,
         };
         let truth = self.region.truth();
-        let terrain = truth.terrain();
-        let cell = terrain
-            .cell_at(position)
-            .ok_or("調査地点が地域の外です。")?;
-        let elevation = terrain.elevation_mm(cell).ok_or("調査地点が不正です。")?;
+        let target = self
+            .region
+            .surface_target(position)
+            .map_err(|_| "ここは調査できません。".to_string())?;
         let day = truth.day();
         let due_day = day
             .checked_add(SURVEY_DAYS)
             .ok_or("調査日付が上限を超えます。")?;
         ensure(due_day <= i64::MAX as u64, "調査日付が上限を超えます。")?;
-        let mut lake_id = None;
-        for lake in truth.lakes() {
-            let geometry = terrain
-                .lake_geometry(self.region.lake_water_projection())
-                .map_err(reason)?;
-            if geometry.surface_area_m2 > 0 && elevation < geometry.surface_elevation_mm {
-                lake_id = Some(lake.id);
-                break;
-            }
-        }
-        // A click never redirects to an arbitrary distant resource. The
-        // provisional ore sampling tool can only reach 125 m from its point.
-        let deposit_id = if lake_id.is_none() {
-            truth
-                .deposits()
-                .iter()
-                .filter_map(|deposit| {
-                    let distance = distance_squared(position, deposit.position);
-                    (distance <= u128::from(SURVEY_RADIUS_M).pow(2))
-                        .then_some((distance, deposit.id))
-                })
-                .min()
-                .map(|(_, id)| id)
-        } else {
-            None
-        };
         let mut region = self.region.clone();
-        let sample = if let Some(id) = lake_id {
-            extract(&mut region, id, WaterLiters(BRINE_SAMPLE_LITERS))
-        } else if let Some(id) = deposit_id {
-            region
-                .sample_ore(id, Grams(ORE_SAMPLE_GRAMS))
-                .map_err(reason)
+        let sample = if matches!(target, SurveyTarget::Lake(_) | SurveyTarget::River(_)) {
+            extract(&mut region, position, WaterLiters(BRINE_SAMPLE_LITERS))
         } else {
-            return Err(
-                "この地点では採取できません。湖内の鹹水か、採取点付近の鉱石を選んでください。"
-                    .into(),
-            );
+            region
+                .sample_surface(
+                    position,
+                    Grams(ORE_SAMPLE_GRAMS),
+                    WaterLiters(BRINE_SAMPLE_LITERS),
+                )
+                .map_err(reason)
         }?;
         let id = SurveyId(self.samples.len() as u64 + 1);
         let held = HeldSample {
@@ -315,38 +290,6 @@ impl WorldState {
         Ok(())
     }
 
-    pub(crate) fn brine_sample(
-        region: &Region,
-        id: chemifacta_world::LakeId,
-        parcel: chemifacta_world::WaterParcel,
-    ) -> Result<FieldSample, String> {
-        let lake = region
-            .truth()
-            .lakes()
-            .iter()
-            .find(|l| l.id == id)
-            .ok_or("塩湖がありません。")?;
-        let position = region
-            .truth()
-            .terrain()
-            .position(lake.minimum)
-            .ok_or("湖座標が不正です。")?;
-        serde_json::from_value(
-            serde_json::to_value(SampleData {
-                target: SurveyTarget::Lake(id),
-                position,
-                day: region.truth().day(),
-                ore: None,
-                water: Some(SampleWater {
-                    water: parcel.water,
-                    salts: parcel.salts,
-                }),
-            })
-            .map_err(reason)?,
-        )
-        .map_err(reason)
-    }
-
     fn save_json(&self) -> Result<String, String> {
         let region =
             serde_json::from_slice(&self.region.save_json().map_err(reason)?).map_err(reason)?;
@@ -388,7 +331,13 @@ impl WorldState {
             .last()
             .map(HeldSample::data)
             .transpose()
-            .map(|sample| sample.and_then(|s| s.ore))
+            .map(|sample| {
+                sample.and_then(|s| {
+                    matches!(s.target, SurveyTarget::Deposit(_))
+                        .then_some(s.ore)
+                        .flatten()
+                })
+            })
     }
 
     pub(crate) fn validate_samples(&self) -> Result<(), String> {
@@ -405,6 +354,9 @@ impl WorldState {
         let mut ore = BTreeMap::new();
         let mut salts = BTreeMap::new();
         let mut water = 0_u64;
+        let mut surface_solids = BTreeMap::new();
+        let mut river_salts = BTreeMap::new();
+        let mut river_water = 0_u64;
         let reports = self.region.knowledge().reports();
         let mut completed = 0;
         let mut previous_day = 0;
@@ -441,13 +393,14 @@ impl WorldState {
                         .find(|d| d.id == id)
                         .ok_or("試料の鉱石採取元が存在しません。")?;
                     ensure(
-                        data.position == source.position
+                        (data.position == source.position
+                            || data.position == held.requested_position)
                             && distance_squared(held.requested_position, source.position)
-                                <= u128::from(SURVEY_RADIUS_M).pow(2),
+                                <= u128::from(source.surface_radius_m).pow(2),
                         "鉱石試料の採取位置が一致しません。",
                     )?;
                     ensure(
-                        sample.total().map_err(reason)?.0 == ORE_SAMPLE_GRAMS,
+                        (1..=ORE_SAMPLE_GRAMS).contains(&sample.total().map_err(reason)?.0),
                         "鉱石試料量が不正です。",
                     )?;
                     ensure(
@@ -466,7 +419,8 @@ impl WorldState {
                         .find(|l| l.id == id)
                         .ok_or("試料の鹹水採取元が存在しません。")?;
                     ensure(
-                        terrain.position(source.minimum) == Some(data.position),
+                        terrain.position(source.minimum) == Some(data.position)
+                            || data.position == held.requested_position,
                         "鹹水試料の採取元位置が不正です。",
                     )?;
                     ensure(
@@ -490,6 +444,29 @@ impl WorldState {
                         .ok_or("試料水量が上限を超えています。")?;
                     tally(&mut salts, &sample.salts)?;
                 }
+                (SurveyTarget::Surface(cell), Some(sample), None) => {
+                    ensure(
+                        terrain.cell_at(held.requested_position) == Some(cell)
+                            && data.position == held.requested_position
+                            && matches!(data.surface, Some(SurfaceObservation::Ground(_)))
+                            && sample.total().map_err(reason)?.0 == ORE_SAMPLE_GRAMS,
+                        "試料の種類と内容が一致しません。",
+                    )?;
+                    tally(&mut surface_solids, &sample)?;
+                }
+                (SurveyTarget::River(id), None, Some(sample)) => {
+                    ensure(
+                        truth.rivers().iter().any(|r| r.id == id)
+                            && data.position == held.requested_position
+                            && data.surface == Some(SurfaceObservation::Water)
+                            && sample.water.0 == BRINE_SAMPLE_LITERS,
+                        "試料の種類と内容が一致しません。",
+                    )?;
+                    river_water = river_water
+                        .checked_add(sample.water.0)
+                        .ok_or("試料水量が上限を超えています。")?;
+                    tally(&mut river_salts, &sample.salts)?;
+                }
                 _ => return Err("試料の種類と内容が一致しません。".into()),
             }
             let expected = held.report()?;
@@ -511,9 +488,14 @@ impl WorldState {
         let ledger = truth.ledger();
         tally(&mut ore, &self.industrial_ore)?;
         let water_matches = self.region.water_is_delegated()
-            || (water == ledger.water_extracted.0 && salts == *ledger.salts_extracted.components());
+            || (water == ledger.water_extracted.0
+                && salts == *ledger.salts_extracted.components()
+                && river_water == ledger.river_samples_extracted.water.0
+                && river_salts == *ledger.river_samples_extracted.salts.components());
         ensure(
-            water_matches && ore == *ledger.ore_extracted.components(),
+            water_matches
+                && ore == *ledger.ore_extracted.components()
+                && surface_solids == *ledger.surface_solids_extracted.components(),
             "保持試料と採取済み在庫台帳が一致しません。",
         )?;
         Ok(())
@@ -592,7 +574,8 @@ impl WorldState {
             reports.push(json!({"id":report.id.0,"target":target_name(report.target),
                 "x_m":report.area.center.x_m,"z_m":report.area.center.z_m,
                 "radius_m":report.area.radius_m,"day":report.day,
-                "method":method_name(report.method),"measurements":measurements}));
+                "method":method_name(report.method),"measurements":measurements,
+                "surface":report.surface,"summary":survey_summary(report)}));
             for measurement in &report.measurements {
                 let mut estimate = measurement_view(measurement);
                 estimate["target"] = json!(target_name(report.target));
@@ -612,7 +595,7 @@ impl WorldState {
                 Ok(json!({"id":sample.id.0,"x_m":sample.requested_position.x_m,
                 "z_m":sample.requested_position.z_m,"requested_day":sample.requested_day,
                 "due_day":sample.due_day,"status":"pending",
-                "sample_kind":if sample.data()?.water.is_some() {"brine"} else {"ore"}}))
+                "sample_kind":"surface"}))
             })
             .collect::<Result<_, String>>()?;
         let view = json!({
@@ -630,7 +613,6 @@ impl WorldState {
                 "地理・地質・都市需要は創作シナリオの暫定モデルです。",
                 "地表地質は初期踏査による公開地図です。地質だけで鉱床の存在を確定しません。",
                 "採取命令時に鉱石1000 gまたは溶媒水換算10 Lの鹹水を実在庫から払い出し、試料を保持します。",
-                "調査は2日後に完了します。鉱石は採取点から125 m以内のみ採取でき、掘削工程は未実装です。",
                 "分析範囲は試料採取点のみ（半径0 m）です。周囲の資源量や深さを示しません。",
                 "鉱石質量分率の分解能は1000 ppm、全保持塩類/溶媒水の分解能は100 mg/Lです。",
                 "不確かさは量子化幅のみで、地質の不均質性・校正誤差・標本偏りは未対応です。",
@@ -669,6 +651,7 @@ fn target_name(target: SurveyTarget) -> String {
         SurveyTarget::Lake(id) => format!("lake:{}", id.0),
         SurveyTarget::Deposit(id) => format!("deposit:{}", id.0),
         SurveyTarget::Surface(cell) => format!("surface:{}:{}", cell.x, cell.z),
+        SurveyTarget::River(id) => format!("river:{id}"),
     }
 }
 
@@ -686,6 +669,12 @@ fn measurement_view(measurement: &Measurement) -> Value {
         Property::BulkSaltMgPerWaterLiter => {
             ("bulk_salt_mg_per_water_liter", "", "mg/L solvent water")
         }
+        Property::DissolvedSaltMgPerWaterLiter => ("dissolved_salt_mg_per_water_liter", "", "mg/L"),
+        Property::DissolvedComponentMgPerWaterLiter(s) => (
+            "dissolved_component_mg_per_water_liter",
+            s.formula(),
+            "mg/L",
+        ),
         Property::DepthMm => ("depth_mm", "", "mm"),
         Property::ResourceMassGrams => ("resource_mass_grams", "", "g"),
         Property::ElevationMm => ("elevation_mm", "", "mm"),
@@ -695,6 +684,68 @@ fn measurement_view(measurement: &Measurement) -> Value {
     json!({"property":property,"substance":substance,"unit":unit,
         "value":estimate.value,"absolute_uncertainty":estimate.absolute_uncertainty,
         "lower":lower,"upper":upper})
+}
+
+// This formatter accepts observed knowledge only, never RegionTruth or samples.
+fn survey_summary(report: &SurveyReport) -> String {
+    let measurement = |property| report.measurements.iter().find(|m| m.property == property);
+    match report.surface {
+        Some(SurfaceObservation::Ore(mineral)) => {
+            let component = mineral.principal_component();
+            let Some(m) = measurement(Property::MassFractionPpm(component)) else {
+                return String::new();
+            };
+            let name = match mineral {
+                chemifacta_world::Mineral::Limestone => "石灰岩",
+                chemifacta_world::Mineral::Coal => "石炭",
+                chemifacta_world::Mineral::NativeSulfur => "自然硫黄",
+            };
+            format!(
+                "{name}の鉱石を見つけました。主成分 {} {:.2}%（±{:.2}）。",
+                component.formula(),
+                m.estimate.value as f64 / 10_000.0,
+                m.estimate.absolute_uncertainty as f64 / 10_000.0
+            )
+        }
+        Some(SurfaceObservation::Ground(geology)) => {
+            let name = match geology {
+                Geology::Evaporite => "蒸発岩",
+                Geology::Alluvium => "沖積層",
+                Geology::CarbonateHills => "炭酸塩岩",
+                Geology::CoalBearingSediments => "夾炭堆積層",
+                Geology::Sandstone => "砂岩",
+                Geology::Volcanic => "火山岩",
+            };
+            let components = report
+                .measurements
+                .iter()
+                .filter_map(|m| {
+                    if let Property::MassFractionPpm(s) = m.property {
+                        Some(format!(
+                            "{} {:.2}%（±{:.2}）",
+                            s.formula(),
+                            m.estimate.value as f64 / 10_000.0,
+                            m.estimate.absolute_uncertainty as f64 / 10_000.0
+                        ))
+                    } else {
+                        None
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("、");
+            format!("地表は{name}です。主な成分：{components}。")
+        }
+        Some(SurfaceObservation::Water) => {
+            let Some(m) = measurement(Property::DissolvedSaltMgPerWaterLiter) else {
+                return String::new();
+            };
+            format!(
+                "水の試料：塩分 {} mg/L（±{}）。",
+                m.estimate.value, m.estimate.absolute_uncertainty
+            )
+        }
+        None => String::new(),
+    }
 }
 
 fn geology_name(geology: Geology) -> &'static str {
@@ -1079,10 +1130,18 @@ mod tests {
         assert_eq!(state.samples.len(), 1, "completed samples remain owned");
         let view = state.view().unwrap();
         assert!(view["pending_surveys"].as_array().unwrap().is_empty());
-        assert_eq!(view["knowledge"]["estimates"].as_array().unwrap().len(), 1);
-        assert_eq!(
-            view["knowledge"]["estimates"][0]["property"],
-            "bulk_salt_mg_per_water_liter"
+        assert!(
+            view["knowledge"]["estimates"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|m| m["property"] == "bulk_salt_mg_per_water_liter")
+        );
+        assert!(
+            view["knowledge"]["reports"][0]["summary"]
+                .as_str()
+                .unwrap()
+                .starts_with("水の試料：塩分 ")
         );
         assert!(state.region.conservation_audit().unwrap().is_balanced());
         state.validate_samples().unwrap();
@@ -1093,13 +1152,13 @@ mod tests {
         let mut state = WorldState::generate(42).unwrap();
         let deposit = state.region.truth().deposits()[0].clone();
         let p = deposit.position;
-        let original = state.save_json().unwrap();
-        assert!(
-            state
-                .request_survey(i64::from(p.x_m) + 126, i64::from(p.z_m))
-                .is_err()
-        );
-        assert_eq!(state.save_json().unwrap(), original);
+        state
+            .request_survey(i64::from(p.x_m) + 126, i64::from(p.z_m))
+            .unwrap();
+        assert!(matches!(
+            state.samples[0].data().unwrap().target,
+            SurveyTarget::Surface(_)
+        ));
         state
             .request_survey(i64::from(p.x_m) + 100, i64::from(p.z_m))
             .unwrap();
@@ -1108,8 +1167,15 @@ mod tests {
             deposit.remaining().unwrap().0 - ORE_SAMPLE_GRAMS
         );
         state.advance_days(2).unwrap();
-        let report = &state.region.knowledge().reports()[0];
-        assert_eq!(report.area.center, p, "coverage is the actual ore point");
+        let report = &state.region.knowledge().reports()[1];
+        assert_eq!(
+            report.area.center,
+            Position {
+                x_m: p.x_m + 100,
+                z_m: p.z_m
+            },
+            "coverage is the selected ore point"
+        );
         assert_eq!(report.area.radius_m, 0);
         assert!(
             report
@@ -1119,6 +1185,57 @@ mod tests {
         );
         assert!(state.region.conservation_audit().unwrap().is_balanced());
         state.validate_samples().unwrap();
+    }
+
+    #[test]
+    fn arbitrary_surface_surveys_keep_private_samples_and_restore_their_ownership() {
+        let mut state = WorldState::generate(42).unwrap();
+        let at = Position {
+            x_m: 1000,
+            z_m: 1000,
+        };
+        assert!(matches!(
+            state.region.surface_target(at).unwrap(),
+            SurveyTarget::Surface(_)
+        ));
+        state
+            .request_survey(i64::from(at.x_m), i64::from(at.z_m))
+            .unwrap();
+        assert!(state.last_sample_ore().unwrap().is_none());
+        assert!(
+            state.view().unwrap()["knowledge"]["reports"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            state.view().unwrap()["pending_surveys"][0]["sample_kind"],
+            "surface"
+        );
+        let saved = state.save_json().unwrap();
+        let mut restored = WorldState::load_json(&saved).unwrap();
+        assert_eq!(restored.save_json().unwrap(), saved);
+        let mut lost: Value = serde_json::from_str(&saved).unwrap();
+        lost["samples"] = json!([]);
+        assert!(
+            WorldState::load_json(&lost.to_string()).is_err(),
+            "background aliquots cannot disappear on restore"
+        );
+        state.advance_days(2).unwrap();
+        restored.advance_days(2).unwrap();
+        assert_eq!(state.save_json().unwrap(), restored.save_json().unwrap());
+        let view = state.view().unwrap();
+        let report = &view["knowledge"]["reports"][0];
+        assert!(report["summary"].as_str().unwrap().starts_with("地表は"));
+        assert!(report["summary"].as_str().unwrap().contains("主な成分："));
+        assert!(
+            report["measurements"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|m| m["absolute_uncertainty"].as_u64().unwrap() > 0)
+        );
+        assert!(state.region.conservation_audit().unwrap().is_balanced());
     }
 
     #[test]
@@ -1251,11 +1368,13 @@ mod tests {
                 i64::from(position.x_m),
                 i64::from(position.z_m),
                 true,
-                |region, id, liters| {
+                |region, position, liters| {
                     let parcel = runtime
-                        .extract_brine(region, id, liters)
+                        .extract_surface_water(region, position, liters)
                         .map_err(|e| e.to_string())?;
-                    WorldState::brine_sample(region, id, parcel)
+                    region
+                        .surface_water_sample(position, parcel)
+                        .map_err(reason)
                 },
             )
             .unwrap();
@@ -1325,6 +1444,7 @@ mod tests {
                     water: WaterLiters(10),
                     salts: MassInventory::new([(Substance::MgCl2, Grams(1000))]).unwrap(),
                 }),
+                surface: None,
             })
             .unwrap(),
         )

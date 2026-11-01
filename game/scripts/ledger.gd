@@ -3,6 +3,7 @@ extends Control
 const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const CATEGORIES := {
+	"export": "輸出", "Export": "輸出",
 	"transport": "輸送", "Transport": "輸送", "disposal": "処分", "Disposal": "処分",
 	"loan": "借入", "Loan": "借入", "loan_principal": "返済", "LoanPrincipal": "返済",
 	"loan_interest": "利息", "LoanInterest": "利息", "repayment": "返済", "Repayment": "返済", "interest": "利息", "Interest": "利息",

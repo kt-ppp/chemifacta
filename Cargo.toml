@@ -20,3 +20,7 @@ opt-level = 1
 opt-level = 1
 [profile.dev.package.chemifacta-economy]
 opt-level = 1
+
+# Cross-crate inlining for shipping builds (measured in docs/perf/PERF2.md).
+[profile.release]
+lto = "thin"

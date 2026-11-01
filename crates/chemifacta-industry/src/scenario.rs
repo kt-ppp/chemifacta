@@ -417,6 +417,7 @@ pub fn fully_surveyed_knowledge(region: &Region) -> Result<PlayerKnowledge, Indu
     }
     for (i, (target, center, measurements)) in reports.into_iter().enumerate() {
         knowledge.apply(SurveyReport {
+            surface: None,
             id: SurveyId(i as u64 + 1),
             target,
             area: SurveyArea {

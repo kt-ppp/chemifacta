@@ -31,6 +31,7 @@ fn report(id: u64, value: u64, uncertainty: u64) -> SurveyReport {
                 absolute_uncertainty: uncertainty,
             },
         }],
+        surface: None,
     }
 }
 

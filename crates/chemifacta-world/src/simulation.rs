@@ -10,7 +10,7 @@ const MAX_SAVE_BYTES: usize = 32 * 1024 * 1024;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Region {
-    truth: RegionTruth,
+    pub(crate) truth: RegionTruth,
     knowledge: PlayerKnowledge,
     /// Water-only render projection; physical lake inventory is owned externally.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -114,6 +114,7 @@ impl Region {
         &self.knowledge
     }
     pub fn apply_survey(&mut self, report: SurveyReport) -> Result<(), WorldError> {
+        self.validate_survey_location(&report)?;
         self.knowledge.apply(report)
     }
 
@@ -180,6 +181,7 @@ impl Region {
             day: self.truth.day,
             ore: Some(ore),
             water: None,
+            surface: None,
         })
     }
     pub fn sample_brine(
@@ -207,6 +209,7 @@ impl Region {
             day: self.truth.day,
             ore: None,
             water: Some(water),
+            surface: None,
         })
     }
 
@@ -375,11 +378,14 @@ impl Region {
             .iter()
             .try_fold(0, |v, l| add(v, l.stock.water.0))?;
         let ledger = &self.truth.ledger;
-        let water_balanced = u128::from(initial_water) + u128::from(ledger.water_in.0)
+        let water_balanced = u128::from(initial_water)
+            + u128::from(ledger.water_in.0)
+            + u128::from(ledger.river_samples_in.water.0)
             == u128::from(current_water)
                 + u128::from(ledger.water_evaporated.0)
                 + u128::from(ledger.water_extracted.0)
-                + u128::from(ledger.water_spilled.0);
+                + u128::from(ledger.water_spilled.0)
+                + u128::from(ledger.river_samples_extracted.water.0);
         let mut salts_balanced = true;
         let mut ore_balanced = true;
         for substance in [
@@ -404,10 +410,13 @@ impl Region {
                 .iter()
                 .map(|l| u128::from(l.stock.salts.amount(substance).0))
                 .sum();
-            salts_balanced &= initial + u128::from(ledger.salts_in.amount(substance).0)
+            salts_balanced &= initial
+                + u128::from(ledger.salts_in.amount(substance).0)
+                + u128::from(ledger.river_samples_in.salts.amount(substance).0)
                 == current
                     + u128::from(ledger.salts_extracted.amount(substance).0)
-                    + u128::from(ledger.salts_spilled.amount(substance).0);
+                    + u128::from(ledger.salts_spilled.amount(substance).0)
+                    + u128::from(ledger.river_samples_extracted.salts.amount(substance).0);
             let initial: u128 = self
                 .truth
                 .deposits
@@ -420,8 +429,10 @@ impl Region {
                 .iter()
                 .map(|d| u128::from(d.stock.amount(substance).0))
                 .sum();
-            ore_balanced &=
-                initial == current + u128::from(ledger.ore_extracted.amount(substance).0);
+            ore_balanced &= initial + u128::from(ledger.surface_solids_in.amount(substance).0)
+                == current
+                    + u128::from(ledger.ore_extracted.amount(substance).0)
+                    + u128::from(ledger.surface_solids_extracted.amount(substance).0);
         }
         Ok(ConservationAudit {
             initial_water: WaterLiters(initial_water),
@@ -584,6 +595,7 @@ impl Region {
             require(
                 deposit.model_uncertainty_ppm <= 1_000_000
                     && deposit.overburden_mm <= deposit.depth_mm
+                    && (1..=10_000).contains(&deposit.surface_radius_m)
                     && deposit.hardness_mpa > 0,
                 "deposit engineering/model inputs",
             )?;
@@ -645,13 +657,26 @@ impl Region {
             &self.truth.ledger.salts_extracted,
             &self.truth.ledger.salts_spilled,
             &self.truth.ledger.ore_extracted,
+            &self.truth.ledger.surface_solids_in,
+            &self.truth.ledger.surface_solids_extracted,
         ] {
             inventory.validate()?;
         }
+        self.truth.ledger.river_samples_in.validate()?;
+        self.truth.ledger.river_samples_extracted.validate()?;
+        require(
+            self.truth.ledger.surface_solids_in == self.truth.ledger.surface_solids_extracted
+                && self.truth.ledger.river_samples_in == self.truth.ledger.river_samples_extracted,
+            "surface sample boundary transfers",
+        )?;
         require(
             self.conservation_audit()?.is_balanced(),
             "world conservation ledger",
         )?;
-        self.knowledge.validate()
+        self.knowledge.validate()?;
+        for report in self.knowledge.reports() {
+            self.validate_survey_location(report)?;
+        }
+        Ok(())
     }
 }

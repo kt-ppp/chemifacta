@@ -24,15 +24,20 @@ pub enum Phase {
 
 /// Composition/charge/phase identity. Formula spelling is canonical Hill order;
 /// it is not a molecular structure, aqueous speciation, or proof of solubility.
-#[derive(Debug, Clone, Serialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone)]
 pub struct Chemical {
-    #[serde(serialize_with = "serialize_formula")]
-    formula: Arc<str>,
+    // Builtin identities already determine the full canonical formula. Keep
+    // those strings static so cloning a parcel does not touch an atomic string
+    // reference count for every component; arbitrary chemicals still share Arc.
+    formula: Option<Arc<str>>,
     phase: Phase,
-    #[serde(skip)]
     model_identity: u8,
 }
+
+const MODEL_FORMULAS: [&str; 19] = [
+    "", "H2O", "ClH", "O2S", "CaS", "ClNa", "ClK", "Cl2Mg", "ClH4N", "HNaO", "HKO", "Cl^-", "H^+",
+    "HO^-", "Na^+", "K^+", "CaCl2", "Mg^2+", "Ca^2+",
+];
 
 #[inline(always)]
 fn model_identity(formula: &str) -> u8 {
@@ -64,7 +69,7 @@ impl PartialEq for Chemical {
             && (if self.model_identity != 0 {
                 self.model_identity == other.model_identity
             } else {
-                self.formula == other.formula
+                self.formula() == other.formula()
             })
     }
 }
@@ -79,16 +84,24 @@ impl Ord for Chemical {
         if self.model_identity != 0 && self.model_identity == other.model_identity {
             self.phase.cmp(&other.phase)
         } else {
-            (&self.formula, self.phase).cmp(&(&other.formula, other.phase))
+            (self.formula(), self.phase).cmp(&(other.formula(), other.phase))
         }
     }
 }
 
-fn serialize_formula<S: Serializer>(
-    formula: &Arc<str>,
-    s: S,
-) -> std::result::Result<S::Ok, S::Error> {
-    s.serialize_str(formula)
+impl Serialize for Chemical {
+    fn serialize<S: Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        #[derive(Serialize)]
+        struct Wire<'a> {
+            formula: &'a str,
+            phase: Phase,
+        }
+        Wire {
+            formula: self.formula(),
+            phase: self.phase,
+        }
+        .serialize(s)
+    }
 }
 
 // Validate at the only untrusted construction boundary. Once constructed,
@@ -142,9 +155,10 @@ impl Chemical {
             }
             normalized.push(if charge > 0 { '+' } else { '-' });
         }
+        let model_identity = model_identity(&normalized);
         Ok(Self {
-            model_identity: model_identity(&normalized),
-            formula: normalized.into(),
+            model_identity,
+            formula: (model_identity == 0).then(|| normalized.into()),
             phase,
         })
     }
@@ -176,7 +190,9 @@ impl Chemical {
         )
     }
     pub fn formula(&self) -> &str {
-        &self.formula
+        self.formula
+            .as_deref()
+            .unwrap_or(MODEL_FORMULAS[self.model_identity as usize])
     }
     pub fn phase(&self) -> Phase {
         self.phase
@@ -189,7 +205,7 @@ impl Chemical {
         }
     }
     pub(crate) fn parsed(&self) -> Formula {
-        Formula::parse(&self.formula, elements()).expect("validated formula")
+        Formula::parse(self.formula(), elements()).expect("validated formula")
     }
     #[inline(always)]
     pub(crate) fn is(&self, formula: &str) -> bool {
@@ -199,10 +215,10 @@ impl Chemical {
         if identity != 0 {
             self.model_identity == identity
         } else {
-            self.formula
+            self.formula()
                 == Self::new(formula, self.phase)
                     .expect("model formula")
-                    .formula
+                    .formula()
         }
     }
     pub(crate) fn molar_mass_kg(&self) -> f64 {
@@ -217,7 +233,7 @@ impl Chemical {
     fn water_ref() -> &'static Self {
         static WATER: OnceLock<Chemical> = OnceLock::new();
         WATER.get_or_init(|| Self {
-            formula: "H2O".into(),
+            formula: None,
             phase: Phase::Liquid,
             model_identity: 1,
         })
@@ -259,6 +275,7 @@ struct StockData {
     entries: Vec<(Chemical, Micrograms)>,
     map: OnceLock<BTreeMap<Chemical, Micrograms>>,
     fingerprint: OnceLock<u64>,
+    water: OnceLock<Micrograms>,
 }
 impl Clone for StockData {
     fn clone(&self) -> Self {
@@ -266,6 +283,7 @@ impl Clone for StockData {
             entries: self.entries.clone(),
             map: OnceLock::new(),
             fingerprint: OnceLock::new(),
+            water: OnceLock::new(),
         }
     }
 }
@@ -273,6 +291,11 @@ impl Clone for StockData {
 pub struct Stock(Option<Arc<StockData>>);
 impl PartialEq for Stock {
     fn eq(&self, other: &Self) -> bool {
+        if let (Some(left), Some(right)) = (&self.0, &other.0)
+            && Arc::ptr_eq(left, right)
+        {
+            return true;
+        }
         self.items() == other.items()
     }
 }
@@ -362,6 +385,92 @@ impl From<Stock> for Vec<Material> {
     }
 }
 impl Stock {
+    /// The same two checked additions and complete-mixing division as a reach
+    /// update, keeping temporary arrival/mixed entries off the Arc heap.
+    pub(crate) fn mix_reach(
+        &self,
+        upstream: &Self,
+        natural: &Self,
+    ) -> Result<(Self, Self, Micrograms)> {
+        let arrival_total = upstream
+            .total()?
+            .0
+            .checked_add(natural.total()?.0)
+            .ok_or(Error::Overflow)?;
+        self.total()?
+            .0
+            .checked_add(arrival_total)
+            .ok_or(Error::Overflow)?;
+        let water = upstream
+            .water_mass()
+            .0
+            .checked_add(natural.water_mass().0)
+            .ok_or(Error::Overflow)?;
+        let available = self
+            .water_mass()
+            .0
+            .checked_add(water)
+            .ok_or(Error::Overflow)?;
+        let mut remaining = self.items().to_vec();
+        for (c, m) in upstream.iter().chain(natural.iter()) {
+            match remaining.binary_search_by(|(key, _)| key.cmp(c)) {
+                Ok(i) => {
+                    remaining[i].1.0 = remaining[i].1.0.checked_add(m.0).ok_or(Error::Overflow)?
+                }
+                Err(i) => remaining.insert(i, (c.clone(), *m)),
+            }
+        }
+        let mut discharged = Vec::new();
+        if water != 0 {
+            discharged.reserve(remaining.len());
+            for (c, m) in &mut remaining {
+                let amount = m.0.checked_mul(water).ok_or(Error::Overflow)? / available;
+                if amount != 0 {
+                    discharged.push((c.clone(), Micrograms(amount)));
+                    m.0 -= amount;
+                }
+            }
+            remaining.retain(|(_, m)| m.0 != 0);
+        }
+        Ok((
+            Self::from_sorted(remaining),
+            Self::from_sorted(discharged),
+            Micrograms(water),
+        ))
+    }
+    /// Sum every component for a full inventory audit, without creating and
+    /// invalidating an Arc-backed stock for each input compartment.
+    pub(crate) fn sum<'a>(stocks: impl Iterator<Item = &'a Self>) -> Result<Self> {
+        let mut entries: Vec<(Chemical, Micrograms)> = Vec::new();
+        // Validated model identities include composition and are unique; phase
+        // keeps liquid/gas/aqueous equivalents in separate physical accounts.
+        let mut known: [Option<(Chemical, Micrograms)>; 19 * 4] = std::array::from_fn(|_| None);
+        for stock in stocks {
+            for (chemical, mass) in stock.iter() {
+                if chemical.model_identity != 0 {
+                    let index = usize::from(chemical.model_identity) * 4 + chemical.phase as usize;
+                    if let Some((_, sum)) = &mut known[index] {
+                        sum.0 = sum.0.checked_add(mass.0).ok_or(Error::Overflow)?;
+                    } else {
+                        known[index] = Some((chemical.clone(), *mass));
+                    }
+                    continue;
+                }
+                match entries.binary_search_by(|(c, _)| c.cmp(chemical)) {
+                    Ok(i) => {
+                        entries[i].1.0 =
+                            entries[i].1.0.checked_add(mass.0).ok_or(Error::Overflow)?;
+                    }
+                    Err(i) => entries.insert(i, (chemical.clone(), *mass)),
+                }
+            }
+        }
+        entries.extend(known.into_iter().flatten());
+        entries.sort_by(|(a, _), (b, _)| a.cmp(b));
+        let result = Self::from_sorted(entries);
+        result.total()?;
+        Ok(result)
+    }
     fn from_sorted(entries: Vec<(Chemical, Micrograms)>) -> Self {
         if entries.is_empty() {
             Self::default()
@@ -370,6 +479,7 @@ impl Stock {
                 entries,
                 map: OnceLock::new(),
                 fingerprint: OnceLock::new(),
+                water: OnceLock::new(),
             })))
         }
     }
@@ -386,6 +496,7 @@ impl Stock {
         let data = Arc::make_mut(self.0.get_or_insert_with(|| Arc::new(StockData::default())));
         data.map.take();
         data.fingerprint.take();
+        data.water.take();
         &mut data.entries
     }
     pub fn new(entries: impl IntoIterator<Item = (Chemical, Micrograms)>) -> Result<Self> {
@@ -427,7 +538,10 @@ impl Stock {
         })?))
     }
     pub fn water_mass(&self) -> Micrograms {
-        self.mass(Chemical::water_ref())
+        self.0
+            .as_ref()
+            .map(|data| *data.water.get_or_init(|| self.mass(Chemical::water_ref())))
+            .unwrap_or_default()
     }
     pub fn water_liters(&self) -> f64 {
         self.water_mass().0 as f64 / 1e9
@@ -458,6 +572,15 @@ impl Stock {
                 Ok(i) => entries[i].1.0 = entries[i].1.0.checked_add(m.0).ok_or(Error::Overflow)?,
                 Err(i) => entries.insert(i, (c.clone(), *m)),
             }
+        }
+        self.total().map(|_| ())
+    }
+    pub(crate) fn add_scaled(&mut self, other: &Self, count: usize) -> Result<()> {
+        for (c, m) in other.iter() {
+            self.add_one(
+                c.clone(),
+                m.0.checked_mul(count as u128).ok_or(Error::Overflow)?,
+            )?;
         }
         self.total().map(|_| ())
     }
@@ -536,6 +659,10 @@ mod tests {
         ];
         for left in formulas {
             let chemical = Chemical::new(left, Phase::Aqueous).unwrap();
+            assert_eq!(
+                Formula::parse(chemical.formula(), elements()).unwrap(),
+                Formula::parse(left, elements()).unwrap()
+            );
             for right in formulas {
                 let other = Chemical::new(right, Phase::Aqueous).unwrap();
                 let expected = Formula::parse(left, elements()).unwrap()
@@ -559,11 +686,101 @@ mod tests {
         let map = HashMap::from([(before.clone(), 1)]);
         assert_eq!(before.entries().len(), 1);
         let mut after = before.clone();
+        assert_eq!(before.water_mass(), Micrograms(5_000_000_000));
         after.add(&Stock::water(2)).unwrap();
+        assert_eq!(after.water_mass(), Micrograms(7_000_000_000));
+        assert_eq!(before.water_mass(), Micrograms(5_000_000_000));
         assert_eq!(after.entries(), Stock::water(7).entries());
         assert_eq!(map.get(&Stock::water(5)), Some(&1));
         assert_eq!(map.get(&after), None);
         after.remove(&Chemical::water(), 2_000_000_000).unwrap();
+        assert_eq!(after.water_mass(), Micrograms(5_000_000_000));
         assert_eq!(map.get(&after), Some(&1));
+        let taken = after.withdraw_water(1_000_000_000).unwrap();
+        assert_eq!(taken.water_mass(), Micrograms(1_000_000_000));
+        assert_eq!(after.water_mass(), Micrograms(4_000_000_000));
+    }
+
+    #[test]
+    fn fused_reach_matches_original_checked_operations_at_integer_boundaries() {
+        let species = [
+            Chemical::water(),
+            Chemical::new("NaCl", Phase::Aqueous).unwrap(),
+            Chemical::new("CaS", Phase::Solid).unwrap(),
+            Chemical::new("C2H5Cl", Phase::Aqueous).unwrap(),
+            Chemical::new("Na^+", Phase::Aqueous).unwrap(),
+        ];
+        let amounts = [0, 1, 999_999_999, 1 << 35, 1 << 60, 1 << 100, u128::MAX / 8];
+        let mut seed = 0x4348454d_u64;
+        for case in 0..2048 {
+            let mut sample = || {
+                Stock::new(species.iter().map(|c| {
+                    seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    (
+                        c.clone(),
+                        Micrograms(if case < 1024 {
+                            u128::from(seed) % 1_000_000_000_000
+                        } else {
+                            amounts[(seed >> 32) as usize % amounts.len()]
+                        }),
+                    )
+                }))
+                .unwrap()
+            };
+            let before = sample();
+            let upstream = sample();
+            let natural = sample();
+            let original = (|| {
+                let mut arrival = upstream.clone();
+                arrival.add(&natural)?;
+                let water = arrival.water_mass();
+                let mut remaining = before.clone();
+                remaining.add(&arrival)?;
+                let discharged = remaining.withdraw_water(water.0)?;
+                Ok((remaining, discharged, water))
+            })();
+            assert_eq!(before.mix_reach(&upstream, &natural), original);
+        }
+    }
+
+    #[test]
+    fn audit_sum_and_scaled_input_match_repeated_additions_and_overflow() {
+        let components = [
+            Chemical::water(),
+            Chemical::new("H2O", Phase::Gas).unwrap(),
+            Chemical::new("NaCl", Phase::Aqueous).unwrap(),
+            Chemical::new("NaCl", Phase::Solid).unwrap(),
+            Chemical::new("C2H5Cl", Phase::Liquid).unwrap(),
+            Chemical::new("Na2SO4", Phase::Aqueous).unwrap(),
+        ];
+        for scale in [1, 1 << 60, u128::MAX / 64] {
+            let stocks: Vec<_> = components
+                .iter()
+                .enumerate()
+                .map(|(i, c)| {
+                    Stock::new([(c.clone(), Micrograms((i as u128 + 1) * scale))]).unwrap()
+                })
+                .collect();
+            let mut expected = Stock::default();
+            let result = stocks
+                .iter()
+                .try_for_each(|s| expected.add(s))
+                .map(|_| expected);
+            assert_eq!(Stock::sum(stocks.iter()), result);
+            assert_eq!(Stock::sum(stocks.iter().rev()), result);
+            for count in [0, 1, 2, 9, 100] {
+                let mut expected = stocks[0].clone();
+                let result = (0..count)
+                    .try_for_each(|_| expected.add(&stocks[1]))
+                    .map(|_| expected);
+                let mut actual = stocks[0].clone();
+                assert_eq!(actual.add_scaled(&stocks[1], count).map(|_| actual), result);
+            }
+        }
+        let huge = Stock::new([(Chemical::water(), Micrograms(u128::MAX))]).unwrap();
+        assert_eq!(
+            Stock::sum([&huge, &Stock::water(1)].into_iter()),
+            Err(Error::Overflow)
+        );
     }
 }

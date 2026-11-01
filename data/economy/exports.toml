@@ -1,0 +1,8 @@
+# SX1 E assumptions, not historical quotes; see docs/economy/SX1.md.
+# The regional M11 trip to the merchant is charged separately.
+[[products]]
+component = "Na2CO3"
+remote_price_per_kg = 9.0
+remote_freight_per_kg = 2.0
+merchant_margin_per_kg = 1.0
+monthly_cap_kg = 20000.0

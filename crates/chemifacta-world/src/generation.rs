@@ -429,6 +429,7 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
             model_uncertainty_ppm: 100_000 + rng.below(200_001) as u32,
             overburden_mm: depth,
             hardness_mpa: hardness,
+            surface_radius_m: crate::model::default_surface_radius_m(),
         });
     }
     let city_river = terrain
