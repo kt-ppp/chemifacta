@@ -8,6 +8,7 @@ use crate::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OperationParameter {
+    PackingHeightM,
     LimeRatio,
     Stages,
     SteamRatio,
@@ -26,6 +27,7 @@ pub enum OperationParameter {
 impl OperationParameter {
     fn name(self) -> &'static str {
         match self {
+            Self::PackingHeightM => "packing_height_m",
             Self::LimeRatio => "lime_ratio",
             Self::Stages => "stages",
             Self::SteamRatio => "steam_ratio",
@@ -197,13 +199,29 @@ pub struct ExperimentTemplate {
 
 fn parameters(op: &Operation) -> Result<Vec<(OperationParameter, Quantity)>, ResearchError> {
     use OperationParameter as P;
+    if let Operation::RecordAmmoniaFactory {
+        feed_water_kg,
+        feed_ammonia_mol_per_kg_water,
+        ..
+    } = op
+    {
+        require(
+            feed_water_kg.is_finite()
+                && *feed_water_kg > 0.0
+                && feed_ammonia_mol_per_kg_water.is_finite()
+                && *feed_ammonia_mol_per_kg_water >= 0.0,
+            "invalid recorded factory feed basis",
+        )?;
+    }
     let list = match op {
-        Operation::DistillAmmonia { conditions, .. }
+        Operation::RunAmmoniaTestTower { conditions, .. }
+        | Operation::RecordAmmoniaFactory { conditions, .. }
+        | Operation::DistillAmmonia { conditions, .. }
         | Operation::RecoverAmmoniaPilot { conditions, .. } => {
             conditions
                 .validate()
                 .map_err(|e| ResearchError::Invalid(e.to_string()))?;
-            vec![
+            let mut values = vec![
                 (
                     P::LimeRatio,
                     conditions.lime_stoichiometric_ratio,
@@ -217,7 +235,13 @@ fn parameters(op: &Operation) -> Result<Vec<(OperationParameter, Quantity)>, Res
                     U::Fraction,
                 ),
                 (P::Seconds, conditions.contact_time_s, U::Second),
-            ]
+            ];
+            if let Some(chemifacta_lab::ammonia_recovery::ContactorDesign::Packed { height_m }) =
+                conditions.contactor
+            {
+                values.push((P::PackingHeightM, height_m, U::Metre));
+            }
+            values
         }
         Operation::CalculateAmmoniaRecovery {
             initial_ammonium_mol,
@@ -311,27 +335,54 @@ fn set_parameter(
     use OperationParameter as P;
     let target = match (op, parameter) {
         (
-            Operation::DistillAmmonia { conditions, .. }
+            Operation::RunAmmoniaTestTower { conditions, .. }
+            | Operation::RecordAmmoniaFactory { conditions, .. }
+            | Operation::DistillAmmonia { conditions, .. }
+            | Operation::RecoverAmmoniaPilot { conditions, .. },
+            P::PackingHeightM,
+        ) => {
+            if let Some(chemifacta_lab::ammonia_recovery::ContactorDesign::Packed { height_m }) =
+                &mut conditions.contactor
+            {
+                *height_m = value;
+                return Ok(());
+            }
+            return Err(ResearchError::Invalid(
+                "packing height requires a packed tower".into(),
+            ));
+        }
+        (
+            Operation::RunAmmoniaTestTower { conditions, .. }
+            | Operation::RecordAmmoniaFactory { conditions, .. }
+            | Operation::DistillAmmonia { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::LimeRatio,
         ) => &mut conditions.lime_stoichiometric_ratio,
         (
-            Operation::DistillAmmonia { conditions, .. }
+            Operation::RunAmmoniaTestTower { conditions, .. }
+            | Operation::RecordAmmoniaFactory { conditions, .. }
+            | Operation::DistillAmmonia { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::TemperatureK,
         ) => &mut conditions.temperature_k,
         (
-            Operation::DistillAmmonia { conditions, .. }
+            Operation::RunAmmoniaTestTower { conditions, .. }
+            | Operation::RecordAmmoniaFactory { conditions, .. }
+            | Operation::DistillAmmonia { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::SteamRatio,
         ) => &mut conditions.steam_ratio_kg_per_kg_water,
         (
-            Operation::DistillAmmonia { conditions, .. }
+            Operation::RunAmmoniaTestTower { conditions, .. }
+            | Operation::RecordAmmoniaFactory { conditions, .. }
+            | Operation::DistillAmmonia { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::Seconds,
         ) => &mut conditions.contact_time_s,
         (
-            Operation::DistillAmmonia { conditions, .. }
+            Operation::RunAmmoniaTestTower { conditions, .. }
+            | Operation::RecordAmmoniaFactory { conditions, .. }
+            | Operation::DistillAmmonia { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::Stages,
         ) => {

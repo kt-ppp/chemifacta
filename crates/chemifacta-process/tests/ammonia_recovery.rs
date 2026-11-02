@@ -15,6 +15,36 @@ fn close(a: f64, b: f64) {
 }
 
 #[test]
+fn r2_all_stripper_and_absorber_formats_drive_the_same_finite_model() {
+    use chemifacta_core::ammonia_recovery::ContactorDesign::*;
+    let m = ProcessModel::soda().unwrap();
+    let core = AmmoniaRecoveryModel::builtin().unwrap();
+    for a in [SieveTray, BubbleCapTray, Packed { height_m: 4.0 }] {
+        for b in [SieveTray, BubbleCapTray, Packed { height_m: 4.0 }] {
+            let mut c = RecoveryConditions::improved();
+            c.contactor = Some(a);
+            c.absorber.contactor = Some(b);
+            let (_, state, metrics) = SodaSettings {
+                ammonia_recovery_conditions: Some(c),
+                ..Default::default()
+            }
+            .solve(&m, SodaRoute::Solvay)
+            .unwrap();
+            assert!(state.balance.closes(1e-8, 1e-8));
+            let r = core
+                .recover(&state.streams["recovery-feed"].rates, &c)
+                .unwrap();
+            close(
+                metrics.ammonia_recovery_fraction.unwrap(),
+                r.recovery_fraction,
+            );
+            assert_eq!(state.streams["ammonia-recycle"].rates, r.recovered);
+            assert_eq!(state.streams["ammonia-vent"].rates, r.vent);
+        }
+    }
+}
+
+#[test]
 fn shared_core_drives_actual_factory_and_all_boundaries_close() {
     let m = ProcessModel::soda().unwrap();
     let core = AmmoniaRecoveryModel::builtin().unwrap();
@@ -127,6 +157,36 @@ fn legacy_fixtures_remain_reproducible_and_new_conditions_ignore_old_scalar() {
     assert_eq!(metrics_a, metrics_b);
     assert_eq!(state_a.streams, state_b.streams);
     assert_eq!(state_a.units, state_b.units);
+}
+
+#[test]
+fn explicit_r1_conditions_keep_the_published_r1_mass_and_fuel_fixtures() {
+    let model = ProcessModel::soda().unwrap();
+    // docs/r1/R1.md published precision; never regenerate/tune these to R2.
+    for (conditions, recovery, makeup, fuel) in [
+        (
+            RecoveryConditions::default(),
+            0.2379987322,
+            268.216854,
+            10.365496,
+        ),
+        (
+            RecoveryConditions::improved(),
+            0.9068433503,
+            32.790213,
+            15.579143,
+        ),
+    ] {
+        let (_, _, metrics) = SodaSettings {
+            ammonia_recovery_conditions: Some(conditions),
+            ..Default::default()
+        }
+        .solve(&model, SodaRoute::Solvay)
+        .unwrap();
+        assert!((metrics.ammonia_recovery_fraction.unwrap() - recovery).abs() < 1e-10);
+        assert!((metrics.raw_materials_kg_per_t["NH3-makeup"] - makeup).abs() < 5e-7);
+        assert!((metrics.fuel_energy_gj_per_t - fuel).abs() < 5e-7);
+    }
 }
 
 #[test]

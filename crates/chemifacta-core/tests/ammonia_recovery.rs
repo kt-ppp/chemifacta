@@ -25,6 +25,151 @@ fn feed(scale: f64, lime_mol: f64) -> Mixture {
     }
     feed
 }
+
+#[test]
+fn r2_formats_conserve_scale_and_do_not_use_legacy_efficiency_sliders() {
+    use chemifacta_core::ammonia_recovery::ContactorDesign::*;
+    let model = AmmoniaRecoveryModel::builtin().unwrap();
+    for stripper in [SieveTray, BubbleCapTray, Packed { height_m: 4.0 }] {
+        for absorber in [SieveTray, BubbleCapTray, Packed { height_m: 4.0 }] {
+            let mut c = RecoveryConditions::improved();
+            c.contactor = Some(stripper);
+            c.absorber.contactor = Some(absorber);
+            let reference = model.recover(&feed(1.0, 1.2), &c).unwrap();
+            conserves(&feed(1.0, 1.2), &reference);
+            assert_eq!(reference, model.recover(&feed(1.0, 1.2), &c).unwrap());
+            c.stage_efficiency = 0.01;
+            c.absorber.stage_efficiency = 0.02;
+            assert_eq!(reference, model.recover(&feed(1.0, 1.2), &c).unwrap());
+            for scale in [0.001, 100.0] {
+                let f = feed(scale, 1.2);
+                let result = model.recover(&f, &c).unwrap();
+                conserves(&f, &result);
+                close(reference.recovery_fraction, result.recovery_fraction);
+                close(reference.heat_required_j * scale, result.heat_required_j);
+            }
+        }
+    }
+}
+
+#[test]
+fn r2_packing_height_monotonicity_and_ignored_tray_count() {
+    use chemifacta_core::ammonia_recovery::ContactorDesign;
+    let model = AmmoniaRecoveryModel::builtin().unwrap();
+    let f = feed(1.0, 1.2);
+    let mut c = RecoveryConditions::improved();
+    let mut previous = 0.0;
+    for height in [0.0, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 20.0] {
+        c.contactor = Some(ContactorDesign::Packed { height_m: height });
+        c.absorber.contactor = c.contactor;
+        let r = model.recover(&f, &c).unwrap();
+        assert!(r.recovery_fraction + 1e-12 >= previous);
+        previous = r.recovery_fraction;
+        c.stages = 0;
+        c.absorber.stages = 128;
+        assert_eq!(r, model.recover(&f, &c).unwrap());
+    }
+    c.contactor = Some(ContactorDesign::Packed { height_m: 1e-8 });
+    assert!(model.strip(&f, &c).unwrap().recovery_fraction < 1e-6);
+    // Inspect both sides of every integer equivalent-stage transition.
+    let hetp = c.contactor_performance().unwrap().hetp_m.unwrap();
+    for n in 1..20 {
+        let mut values = Vec::new();
+        for delta in [-1e-6, 0.0, 1e-6] {
+            c.contactor = Some(ContactorDesign::Packed {
+                height_m: (f64::from(n) + delta) * hetp,
+            });
+            values.push(model.strip(&f, &c).unwrap().recovery_fraction);
+        }
+        assert!(
+            values.windows(2).all(|v| v[1] + 1e-10 >= v[0]),
+            "{values:?}"
+        );
+    }
+}
+
+#[test]
+fn r2_packing_imposed_time_is_known_geometry_and_time_improves_transfer() {
+    use chemifacta_core::ammonia_recovery::ContactorDesign;
+    let model = AmmoniaRecoveryModel::builtin().unwrap();
+    let f = feed(1.0, 1.2);
+    let mut c = RecoveryConditions::improved();
+    c.contactor = Some(ContactorDesign::Packed { height_m: 4.0 });
+    let mut previous = 0.0;
+    for seconds_per_m in [0.0, 30.0, 300.0, 900.0, 1800.0] {
+        c.contact_time_s = seconds_per_m;
+        assert_eq!(c.residence_seconds().unwrap(), 4.0 * seconds_per_m);
+        let result = model.strip(&f, &c).unwrap();
+        assert!(result.recovery_fraction >= previous);
+        previous = result.recovery_fraction;
+        // HETP changes with the gas load, but known imposed time cannot.
+        let time = c.residence_seconds().unwrap();
+        c.steam_ratio_kg_per_kg_water = 0.15;
+        assert_eq!(time, c.residence_seconds().unwrap());
+        c.stages = 128;
+        assert_eq!(time, c.residence_seconds().unwrap());
+        c.steam_ratio_kg_per_kg_water = 0.3;
+    }
+}
+
+#[test]
+fn r2_candidate_inverse_kernels_and_operating_envelope() {
+    use chemifacta_core::ammonia_recovery::ContactorDesign::*;
+    let model = AmmoniaRecoveryModel::builtin().unwrap();
+    let f = feed(1.0, 1.2);
+    let mut c = RecoveryConditions::improved();
+    c.contactor = Some(BubbleCapTray);
+    let eta = c.contactor_performance().unwrap().stage_efficiency;
+    assert_eq!(
+        model.strip(&f, &c).unwrap(),
+        model.strip_with_efficiency(&f, &c, eta).unwrap()
+    );
+    assert!(
+        model
+            .strip_with_efficiency(&f, &c, eta / 2.0)
+            .unwrap()
+            .recovery_fraction
+            < model.strip(&f, &c).unwrap().recovery_fraction
+    );
+    c.contactor = Some(Packed { height_m: 4.0 });
+    let hetp = c.contactor_performance().unwrap().hetp_m.unwrap();
+    assert_eq!(
+        model.strip(&f, &c).unwrap(),
+        model.strip_with_hetp(&f, &c, hetp).unwrap()
+    );
+    assert!(
+        model
+            .strip_with_hetp(&f, &c, 2.0 * hetp)
+            .unwrap()
+            .recovery_fraction
+            < model.strip(&f, &c).unwrap().recovery_fraction
+    );
+    for height in [-1.0, f64::NAN, 20.01] {
+        c.contactor = Some(Packed { height_m: height });
+        assert!(model.recover(&f, &c).is_err());
+    }
+    c.contactor = Some(SieveTray);
+    c.steam_ratio_kg_per_kg_water = 0.61;
+    assert!(model.recover(&f, &c).is_err());
+    c.steam_ratio_kg_per_kg_water = 0.0;
+    assert_eq!(model.recover(&f, &c).unwrap().recovery_fraction, 0.0);
+    let sieve = RecoveryConditions {
+        contactor: Some(SieveTray),
+        ..Default::default()
+    };
+    let mut cap = sieve;
+    cap.contactor = Some(BubbleCapTray);
+    assert!(
+        cap.contactor_performance().unwrap().stage_efficiency
+            > sieve.contactor_performance().unwrap().stage_efficiency
+    );
+    for c in [sieve, cap] {
+        eprintln!(
+            "R2 correlation reference: {:?}",
+            c.contactor_performance().unwrap()
+        );
+    }
+}
 fn close(a: f64, b: f64) {
     assert!(
         (a - b).abs() <= 1e-8 + 1e-11 * a.abs().max(b.abs()),

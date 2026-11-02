@@ -89,6 +89,9 @@ func advance_days(days: int) -> Dictionary:
 		if not tick.get("ok", false): return tick
 		RegionWorkspace.accept(RegionWorkspace.session.get_view())
 		NotebookWorkspace.day = int(state().day)
+		NotebookWorkspace.ensure_sessions()
+		var measured: Dictionary = session.call("record_factory_recovery", NotebookWorkspace.notebook)
+		if not measured.get("ok", false): return measured
 	changed.emit()
 	return {"ok": true, "state": state()}
 
@@ -100,7 +103,7 @@ func regional_state() -> Dictionary:
 func quote_factory_conditions(candidate: int, method: String, conditions: Dictionary, capacity_factor: float = 1.0) -> Dictionary:
 	ensure_session()
 	RegionWorkspace.ensure_data()
-	return session.call("quote_factory_conditions", RegionWorkspace.session, candidate, method, JSON.stringify(conditions), capacity_factor)
+	return session.call("quote_factory_known", RegionWorkspace.session, candidate, method, JSON.stringify(conditions), capacity_factor, NotebookWorkspace.notebook)
 
 func build_factory_conditions(candidate: int, method: String, conditions: Dictionary, capacity_factor: float = 1.0) -> Dictionary:
 	var result: Dictionary = session.call("build_factory_conditions", RegionWorkspace.session, candidate, method, JSON.stringify(conditions), capacity_factor)

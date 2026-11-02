@@ -95,6 +95,7 @@ impl Vessel {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum InstrumentKind {
+    AmmoniaConcentration,
     Balance,
     Thermometer,
     PhMeter,
@@ -163,6 +164,14 @@ pub enum Selection {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Operation {
+    /// Finite stripping test with measured inlet/outlet and inverse performance.
+    RunAmmoniaTestTower {
+        vessel: String,
+        lime_stock: String,
+        steam_stock: String,
+        absorber: String,
+        conditions: crate::ammonia_recovery::RecoveryConditions,
+    },
     RecoverAmmoniaPilot {
         vessel: String,
         lime_stock: String,
@@ -395,6 +404,8 @@ pub enum Warning {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Unit {
+    MolPerKilogramWater,
+    Metre,
     Fraction,
     Kilogram,
     Kelvin,

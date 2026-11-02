@@ -52,3 +52,6 @@ GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/sx1.log" env XDG_DATA_HOME=
 grep -Fq 'SX1 PASS' "$log_dir/sx1.log"
 GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/r1.log" env XDG_DATA_HOME="$log_dir/r1-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/r1_smoke_test.gd
 grep -Fq 'R1 PASS' "$log_dir/r1.log"
+
+GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/r2.log" env XDG_DATA_HOME="$log_dir/r2-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/r2_smoke_test.gd
+grep -Fq 'R2 PASS' "$log_dir/r2.log"

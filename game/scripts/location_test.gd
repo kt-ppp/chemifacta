@@ -79,10 +79,12 @@ func run() -> void:
 	check(view.find_child("LocationApproximation",true,false).text.contains("暫定・ゲーム上の簡略化"),"global warning covers displayed numbers")
 	check(not view.notebook_source.disabled and view.notebook_source.get_item_text(0) == "既定の条件（記録なし）","absent compatible pilot record uses explicit default operating conditions")
 	view.set_stage("before")
-	check(view.selected_id == view.result.before.best_id,"before tab selects before optimum")
+	check(view.result.before.best_id == null and view.selected_id == int(view.result.before.candidates[0].id),"before tab keeps a selectable mapped site without fabricating an unknown optimum")
 	view.set_stage("after")
-	check(view.selected_id == view.result.after.best_id,"after tab selects after optimum")
-	check(absf(view.chart.total - float(view.selected().total_cost_per_t))<1e-7,"selected chart is actual candidate ledger")
+	check(view.result.after.best_id == null and view.selected_id == int(view.result.after.candidates[0].id),"after tab keeps a selectable mapped site without fabricating an unknown optimum")
+	check(view.chart.total == 0 and not view.selected().has("total_cost_per_t"),"unmeasured operation has no fabricated cost chart or true ledger")
+	check(view.recovery_value.text == "この条件の回収率は、まだ測っていません。" and view.result.after.recovery == null,"screen does not expose true chemical recovery without measurements")
+	check(view.result.break_even.is_empty(),"dependent ammonia price crossing is withheld without observations")
 	var other_id := -1
 	for candidate: Dictionary in view.result.after.candidates:
 		if candidate.id != view.selected_id:

@@ -1,7 +1,13 @@
 //! R1: finite stock operations and an analytical calculation from real readings.
 use std::collections::BTreeSet;
 
-pub use chemifacta_core::ammonia_recovery::{AbsorberConditions, RecoveryConditions};
+pub use crate::test_tower::{
+    PILOT_TOTAL_RECOVERY, TOWER_EFFICIENCY, TOWER_HETP, TOWER_INLET_CONCENTRATION,
+    TOWER_OUTLET_CONCENTRATION, TOWER_STRIPPING_RECOVERY, run_test_tower,
+};
+pub use chemifacta_core::ammonia_recovery::{
+    AbsorberConditions, ContactorDesign, RecoveryConditions,
+};
 use chemifacta_core::{ammonia_recovery::AmmoniaRecoveryModel, units::AmountOfSubstance};
 use serde::{Deserialize, Serialize};
 
@@ -164,6 +170,11 @@ pub fn recovery_lab(seed: u64) -> Result<Lab, LabError> {
         ],
     );
     for (id, kind, resolution) in [
+        (
+            crate::test_tower::CONCENTRATION_METER,
+            InstrumentKind::AmmoniaConcentration,
+            0.0001,
+        ),
         (VOLUME_METER, InstrumentKind::Volume, 1e-8),
         (PH_METER, InstrumentKind::PhMeter, 0.01),
     ] {
@@ -172,7 +183,11 @@ pub fn recovery_lab(seed: u64) -> Result<Lab, LabError> {
             Instrument {
                 kind,
                 resolution,
-                random_half_width: 0.0,
+                random_half_width: if kind == InstrumentKind::AmmoniaConcentration {
+                    0.0001
+                } else {
+                    0.0
+                },
                 systematic_bias: 0.0,
                 calibration: Calibration::Calibrated,
                 uncalibrated_bias: 0.0,
@@ -371,6 +386,27 @@ fn amount(formula: &str, phase: Phase, mol: f64) -> ChemicalAmount {
     }
 }
 
+/// Backend projection of the known recovery-solution preparation. Parsing
+/// chemical identities avoids depending on a serializer's canonical spelling.
+pub fn recovery_feed_basis(source: &ExperimentRecord) -> Result<(f64, f64), LabError> {
+    let initial = source
+        .initial
+        .vessels
+        .get(FLASK)
+        .ok_or_else(|| LabError::MissingVessel(FLASK.into()))?;
+    let chemistry = crate::chemistry::Chemistry::builtin()?;
+    let mixture = chemistry.mixture(&initial.inventory)?;
+    let water_kg = chemistry.water_mol(&initial.inventory)? * WATER_MOLAR_KG;
+    let ammonia = mixture
+        .amount(&chemistry.species("NH4+", Phase::Aqueous)?)
+        .0
+        + mixture.amount(&chemistry.species("NH3", Phase::Aqueous)?).0;
+    if !water_kg.is_finite() || water_kg <= 0.0 {
+        return Err(LabError::Invalid("recovery feed needs water".into()));
+    }
+    Ok((water_kg, ammonia / water_kg))
+}
+
 impl Lab {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn distill_ammonia(
@@ -402,7 +438,7 @@ impl Lab {
         conditions.validate().map_err(core_error)?;
         if conditions.stage_efficiency != 0.65
             || conditions.absorber.stage_efficiency != 0.90
-            || (analytical_acid_trap && conditions.stages != 1)
+            || (analytical_acid_trap && conditions.contactor.is_none() && conditions.stages != 1)
         {
             return Err(LabError::Invalid(
                 "R1 hardware uses fixed estimated stage efficiencies 0.65/0.90 and one LAB stage"
@@ -514,7 +550,7 @@ impl Lab {
         ] {
             b.vessels.insert(id.into(), v);
         }
-        b.elapsed_s += conditions.contact_time_s * f64::from(conditions.stages);
+        b.elapsed_s += conditions.residence_seconds().map_err(core_error)?;
         // M3c's existing relative caloric proxy closes under explicit isothermal
         // service. Physical core duty is retained separately, never substituted.
         r.heat.bath_j += self.chemistry.bench_enthalpy(b)? - before_h;

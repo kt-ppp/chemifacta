@@ -1,0 +1,11 @@
+# R2 ENGINEERING ESTIMATES, normalized to the existing M7 1 m cylinder.
+# No empirical price calibration is available for a small historical NH3 plant.
+# Shell height uses the existing M7 volume exponent; internals are additive.
+# Sources for equipment distinctions only: EPA Air Pollution Control Cost
+# Manual 7th ed, wet/dry scrubbers (2021), sections 1.3.1-1.3.2.
+# These coefficients were declared before running the economic comparison.
+shell_allowance_m = 1.0
+tray_spacing_m = 0.45
+sieve_per_tray = 0.03
+bubble_cap_per_tray = 0.08
+ceramic_packing_per_m = 0.10

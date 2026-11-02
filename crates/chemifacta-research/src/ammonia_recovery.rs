@@ -1,10 +1,17 @@
 //! R1's workflow sidecar operates on the application's shared M4 notebook.
 //! Laboratory evidence is an analytical reading; pilot evidence is explicitly
 //! a model estimate authenticated by a backend replay, never a measurement.
+pub(crate) use crate::recovery_prediction::RecoveryFeed;
+pub use crate::recovery_prediction::{
+    FACTORY_RECOVERY, RecoveryPrediction, RecoveryPredictionQuery, RecoveryPredictionScope,
+};
 use crate::*;
 use chemifacta_lab::{
     ExperimentRecord, Lab, Operation, Unit,
-    ammonia_recovery::{ANALYSIS, RecoveryConditions, RecoveryPilotRecord},
+    ammonia_recovery::{
+        ANALYSIS, RecoveryConditions, RecoveryPilotRecord, TOWER_EFFICIENCY, TOWER_HETP,
+        TOWER_INLET_CONCENTRATION,
+    },
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -26,6 +33,8 @@ pub struct RecoveryPilotSummary {
 pub(crate) struct RecoveryRun {
     pub conditions: RecoveryConditions,
     pub pilot: Option<RecoveryPilotSummary>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feed: Option<RecoveryFeed>,
 }
 
 impl Notebook {
@@ -49,6 +58,7 @@ impl Notebook {
         let conditions = recorded_conditions(source)?;
         analytical_source(source, metadata.id)?;
         let id = metadata.id;
+        let feed = laboratory_feed(source)?;
         let record = NotebookRecord::from_lab(source, metadata)?;
         self.insert_record(record)?;
         self.recovery_runs_mut().insert(
@@ -56,6 +66,7 @@ impl Notebook {
             RecoveryRun {
                 conditions,
                 pilot: None,
+                feed: Some(feed),
             },
         );
         Ok(id)
@@ -75,11 +86,13 @@ impl Notebook {
         let id = metadata.id;
         let feed_water_kg = source.feed_water_kg().map_err(lab_error)?;
         let run_seconds = source.run_seconds();
+        let feed = laboratory_feed(source.record())?;
         self.insert_record(NotebookRecord::from_lab(source.record(), metadata)?)?;
         self.recovery_runs_mut().insert(
             id,
             RecoveryRun {
                 conditions: evaluation.conditions,
+                feed: Some(feed),
                 pilot: Some(RecoveryPilotSummary {
                     stripping_fraction: evaluation.stripping_fraction,
                     feed_water_kg,
@@ -106,7 +119,9 @@ impl Notebook {
                 .steps
                 .iter()
                 .filter_map(|s| {
-                    if let PlayerOperation::DistillAmmonia { conditions, .. }
+                    if let PlayerOperation::RunAmmoniaTestTower { conditions, .. }
+                    | PlayerOperation::RecordAmmoniaFactory { conditions, .. }
+                    | PlayerOperation::DistillAmmonia { conditions, .. }
                     | PlayerOperation::RecoverAmmoniaPilot { conditions, .. } = s.operation
                     {
                         Some(conditions)
@@ -119,7 +134,63 @@ impl Notebook {
                 conditions == vec![run.conditions],
                 "recovery conditions disagree with recorded operation",
             )?;
+            if let Some(feed) = run.feed {
+                feed.validate()?;
+                if let Some(inlet) = record
+                    .steps
+                    .iter()
+                    .flat_map(|s| &s.report.measurements)
+                    .find(|m| m.instrument == TOWER_INLET_CONCENTRATION)
+                {
+                    require(
+                        feed.ammonia_mol_per_kg_water == inlet.value.max(0.0)
+                            && feed.ammonia_maximum_error == inlet.maximum_error,
+                        "feed basis disagrees with recorded inlet assay",
+                    )?;
+                }
+            }
+            require(
+                record
+                    .steps
+                    .iter()
+                    .any(|s| matches!(s.operation, PlayerOperation::RecoverAmmoniaPilot { .. }))
+                    == run.pilot.is_some(),
+                "pilot operation/summary boundary disagrees",
+            )?;
+            for step in &record.steps {
+                if let PlayerOperation::RecordAmmoniaFactory {
+                    feed_water_kg,
+                    feed_ammonia_mol_per_kg_water,
+                    ..
+                } = step.operation
+                {
+                    require(
+                        run.pilot.is_none()
+                            && run.feed
+                                == Some(RecoveryFeed {
+                                    water_kg: feed_water_kg,
+                                    ammonia_mol_per_kg_water: feed_ammonia_mol_per_kg_water,
+                                    ammonia_maximum_error: 0.0,
+                                }),
+                        "factory basis disagrees with operation",
+                    )?;
+                    require(
+                        step.report.measurements.len() == 1
+                            && step.report.measurements[0].instrument == FACTORY_RECOVERY
+                            && step.report.measurements[0].unit == Unit::Fraction
+                            && step.report.measurements[0].calibration
+                                == chemifacta_lab::Calibration::Calibrated
+                            && (0.0..=1.0).contains(&step.report.measurements[0].value)
+                            && step.report.measurements[0].maximum_error > 0.0,
+                        "invalid factory total reading",
+                    )?;
+                }
+            }
             if let Some(pilot) = &run.pilot {
+                require(
+                    run.feed.is_none_or(|f| f.water_kg == pilot.feed_water_kg),
+                    "pilot water basis disagrees",
+                )?;
                 require(
                     matches!(
                         record.steps.first().map(|s| &s.operation),
@@ -136,7 +207,7 @@ impl Notebook {
                         && pilot.run_seconds.is_finite()
                         && pilot.run_seconds > 0.0
                         && pilot.run_seconds
-                            == run.conditions.contact_time_s * f64::from(run.conditions.stages)
+                            == run.conditions.residence_seconds().map_err(lab_error)?
                         && pilot.vent_nh3_mol.is_finite()
                         && pilot.vent_nh3_mol >= 0.0
                         && pilot.heat_required_j.is_finite()
@@ -161,6 +232,7 @@ pub(crate) fn same_operating_conditions(a: &RecoveryConditions, b: &RecoveryCond
         && a.stage_efficiency == b.stage_efficiency
         && a.steam_ratio_kg_per_kg_water == b.steam_ratio_kg_per_kg_water
         && a.contact_time_s == b.contact_time_s
+        && a.contactor == b.contactor
 }
 
 /// Serializable IDs only; the shared Notebook and backend Lab archive remain
@@ -186,7 +258,11 @@ impl RecoveryStudy {
             )?;
             match notebook.observable(*source)? {
                 crate::evidence::Observable::Measurement(m) => require(
-                    m.unit == Unit::Fraction && m.instrument == ANALYSIS,
+                    (m.unit == Unit::Fraction
+                        && [ANALYSIS, TOWER_EFFICIENCY].contains(&m.instrument.as_str()))
+                        || (m.unit == Unit::Metre && m.instrument == TOWER_HETP)
+                        || (m.unit == Unit::MolPerKilogramWater
+                            && m.instrument == TOWER_INLET_CONCENTRATION),
                     "invalid analytical reading association",
                 )?,
                 _ => {
@@ -236,7 +312,16 @@ impl RecoveryStudy {
         metadata: RecordMetadata,
         is_blank: bool,
     ) -> Result<RecordId, ResearchError> {
-        let reading = analytical_source(source, metadata.id)?;
+        let reading = if is_blank
+            && source
+                .steps
+                .iter()
+                .any(|s| matches!(s.operation, Operation::RunAmmoniaTestTower { .. }))
+        {
+            measurement_source(source, metadata.id, TOWER_INLET_CONCENTRATION)?
+        } else {
+            analytical_source(source, metadata.id)?
+        };
         if is_blank {
             // A declared control still needs an actual calibrated analytical
             // result compatible with zero; no label manufactures a blank.
@@ -282,7 +367,11 @@ impl RecoveryStudy {
                 id: evidence,
                 source,
                 stance: Stance::Supports,
-                rationale: "吸収液を逆滴定して回収率を測った".into(),
+                rationale: if self.is_tower_reading(notebook, source)? {
+                    "試験塔の入口と出口の濃度から性能を求めた".into()
+                } else {
+                    "吸収液を逆滴定して回収率を測った".into()
+                },
                 role: EvidenceRole::Observation,
             },
         )?;
@@ -300,9 +389,34 @@ impl RecoveryStudy {
         low: f64,
         high: f64,
     ) -> Result<PredictionId, ResearchError> {
+        let tower = self
+            .latest
+            .map(|id| self.reading(id))
+            .transpose()?
+            .map(|source| self.is_tower_reading(notebook, source))
+            .transpose()?
+            .unwrap_or(false);
+        let unit = self
+            .latest
+            .map(|id| self.reading(id))
+            .transpose()?
+            .map(|source| notebook.observable(source))
+            .transpose()?
+            .and_then(|o| {
+                if let crate::evidence::Observable::Measurement(m) = o {
+                    Some(QuantityUnit::from(m.unit))
+                } else {
+                    None
+                }
+            })
+            .unwrap_or(QuantityUnit::Fraction);
         require(
-            low.is_finite() && high.is_finite() && 0.0 <= low && low <= high && high <= 1.0,
-            "prediction interval must be within 0..1",
+            low.is_finite()
+                && high.is_finite()
+                && 0.0 <= low
+                && low <= high
+                && (unit == QuantityUnit::Metre || high <= 1.0),
+            "invalid performance prediction interval",
         )?;
         let claim = self.claim()?;
         let c = notebook
@@ -313,10 +427,24 @@ impl RecoveryStudy {
             claim,
             Prediction {
                 id,
-                statement: "選んだ運転条件での回収率を、測る前に予測した".into(),
+                statement: if tower && unit == QuantityUnit::Metre {
+                    format!(
+                        "等価段の高さ {:.4} m（±{:.4}）",
+                        0.5 * (low + high),
+                        0.5 * (high - low)
+                    )
+                } else if tower {
+                    format!(
+                        "段効率 {:.4}（±{:.4}）",
+                        0.5 * (low + high),
+                        0.5 * (high - low)
+                    )
+                } else {
+                    "選んだ運転条件での回収率を、測る前に予測した".into()
+                },
                 expected: ExpectedOutcome::Measurement(Quantity {
                     value: 0.5 * (low + high),
-                    unit: QuantityUnit::Fraction,
+                    unit,
                     standard_uncertainty: 0.0,
                     maximum_error: 0.5 * (high - low),
                 }),
@@ -338,14 +466,23 @@ impl RecoveryStudy {
         let control = self
             .control
             .map(|id| {
-                self.reading(id).map(|source| ControlCheck {
-                    source,
-                    expected: ExpectedOutcome::Measurement(Quantity {
-                        value: 0.0,
-                        unit: QuantityUnit::Fraction,
-                        standard_uncertainty: 0.0,
-                        maximum_error: 0.005,
-                    }),
+                self.reading(id).and_then(|source| {
+                    let crate::evidence::Observable::Measurement(m) =
+                        notebook.observable(source)?
+                    else {
+                        return Err(ResearchError::Invalid(
+                            "blank requires a measurement".into(),
+                        ));
+                    };
+                    Ok(ControlCheck {
+                        source,
+                        expected: ExpectedOutcome::Measurement(Quantity {
+                            value: 0.0,
+                            unit: m.unit.into(),
+                            standard_uncertainty: 0.0,
+                            maximum_error: m.maximum_error.max(0.005),
+                        }),
+                    })
                 })
             })
             .transpose()?;
@@ -408,6 +545,12 @@ impl RecoveryStudy {
         let id = self.next_evidence(notebook)?;
         let mut next = notebook.clone();
         let record = next.insert_recovery_pilot(source, metadata)?;
+        let baseline_source = next
+            .claim(claim)
+            .and_then(|c| c.evidence().find(|e| e.id == baseline))
+            .map(|e| e.source)
+            .ok_or_else(|| ResearchError::Missing("pilot baseline".into()))?;
+        let tower = self.is_tower_reading(&next, baseline_source)?;
         next.link_evidence(
             claim,
             Evidence {
@@ -415,7 +558,11 @@ impl RecoveryStudy {
                 source: EvidenceRef {
                     record,
                     step: 0,
-                    datum: DatumRef::PilotRecovery,
+                    datum: if tower {
+                        DatumRef::PilotTowerPerformance
+                    } else {
+                        DatumRef::PilotRecovery
+                    },
                 },
                 stance: Stance::Supports,
                 rationale: "物質と熱の収支を確かめたパイロット運転と、研究室の記録を比べた".into(),
@@ -436,11 +583,21 @@ impl RecoveryStudy {
         self.claim
             .ok_or_else(|| ResearchError::Missing("recovery claim".into()))
     }
-    fn reading(&self, record: RecordId) -> Result<EvidenceRef, ResearchError> {
+    pub fn reading(&self, record: RecordId) -> Result<EvidenceRef, ResearchError> {
         self.readings
             .get(&record)
             .copied()
             .ok_or_else(|| ResearchError::Missing("recorded back titration".into()))
+    }
+    fn is_tower_reading(
+        &self,
+        notebook: &Notebook,
+        source: EvidenceRef,
+    ) -> Result<bool, ResearchError> {
+        Ok(
+            matches!(notebook.observable(source)?,crate::evidence::Observable::Measurement(m)
+            if [TOWER_EFFICIENCY,TOWER_HETP].contains(&m.instrument.as_str())),
+        )
     }
     fn next_evidence(&self, notebook: &Notebook) -> Result<EvidenceId, ResearchError> {
         let c = notebook
@@ -464,7 +621,9 @@ fn recorded_conditions(source: &ExperimentRecord) -> Result<RecoveryConditions, 
         .steps
         .iter()
         .filter_map(|s| {
-            if let Operation::DistillAmmonia { conditions, .. } = s.operation {
+            if let Operation::DistillAmmonia { conditions, .. }
+            | Operation::RunAmmoniaTestTower { conditions, .. } = s.operation
+            {
                 Some(conditions)
             } else {
                 None
@@ -481,6 +640,15 @@ fn analytical_source(
     source: &ExperimentRecord,
     id: RecordId,
 ) -> Result<EvidenceRef, ResearchError> {
+    if source
+        .steps
+        .iter()
+        .any(|s| matches!(s.operation, Operation::RunAmmoniaTestTower { .. }))
+    {
+        return measurement_source(source, id, TOWER_EFFICIENCY)
+            .or_else(|_| measurement_source(source, id, TOWER_HETP))
+            .or_else(|_| measurement_source(source, id, TOWER_INLET_CONCENTRATION));
+    }
     source
         .steps
         .iter()
@@ -503,4 +671,50 @@ fn analytical_source(
             }
         })
         .ok_or_else(|| ResearchError::Missing("actual calculated back titration reading".into()))
+}
+
+fn measurement_source(
+    source: &ExperimentRecord,
+    id: RecordId,
+    instrument: &str,
+) -> Result<EvidenceRef, ResearchError> {
+    source
+        .steps
+        .iter()
+        .enumerate()
+        .rev()
+        .find_map(|(step, s)| {
+            s.result
+                .measurements
+                .iter()
+                .position(|m| m.instrument == instrument)
+                .map(|index| EvidenceRef {
+                    record: id,
+                    step,
+                    datum: DatumRef::Measurement(index),
+                })
+        })
+        .ok_or_else(|| ResearchError::Missing(format!("measured {instrument}")))
+}
+
+fn laboratory_feed(source: &ExperimentRecord) -> Result<RecoveryFeed, ResearchError> {
+    // Both laboratory and pilot inputs are the declared NH4Cl preparation.
+    // Tower records carry an actual inlet assay; legacy R1 uses the known dose.
+    let (water_kg, prepared_concentration) =
+        chemifacta_lab::ammonia_recovery::recovery_feed_basis(source).map_err(lab_error)?;
+    let measured = source
+        .steps
+        .iter()
+        .flat_map(|s| &s.result.measurements)
+        .find(|m| m.instrument == TOWER_INLET_CONCENTRATION && m.unit == Unit::MolPerKilogramWater);
+    let ammonia_mol_per_kg_water = measured
+        .map(|m| m.value.max(0.0))
+        .unwrap_or(prepared_concentration);
+    let feed = RecoveryFeed {
+        water_kg,
+        ammonia_mol_per_kg_water,
+        ammonia_maximum_error: measured.map_or(0.0, |m| m.maximum_error),
+    };
+    feed.validate()?;
+    Ok(feed)
 }

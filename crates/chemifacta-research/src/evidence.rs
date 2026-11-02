@@ -26,6 +26,8 @@ pub enum Stance {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DatumRef {
+    /// Inlet/outlet based inferred efficiency/HETP from an actual pilot run.
+    PilotTowerPerformance,
     /// Explicit model estimate from a replay-validated pilot, not a measurement.
     PilotRecovery,
     Observation(usize),
@@ -224,6 +226,23 @@ impl Notebook {
             .get(source.step)
             .ok_or_else(|| ResearchError::Missing("evidence step".into()))?;
         match source.datum {
+            DatumRef::PilotTowerPerformance => {
+                if self.recovery_pilot(source.record).is_none() {
+                    None
+                } else {
+                    step.report
+                        .measurements
+                        .iter()
+                        .find(|m| {
+                            [
+                                chemifacta_lab::ammonia_recovery::TOWER_EFFICIENCY,
+                                chemifacta_lab::ammonia_recovery::TOWER_HETP,
+                            ]
+                            .contains(&m.instrument.as_str())
+                        })
+                        .map(Observable::Measurement)
+                }
+            }
             DatumRef::PilotRecovery => self.recovery_pilot(source.record).map(|p| {
                 Observable::Estimate(Quantity::exact(
                     p.recovery_fraction,
@@ -483,15 +502,26 @@ impl Notebook {
         if !current.record.independent_of(&original.record) {
             limits.push(L::NotIndependent);
         }
+        let tower = matches!(self.observable(baseline.source)?, Observable::Measurement(m)
+            if [chemifacta_lab::ammonia_recovery::TOWER_EFFICIENCY,
+                chemifacta_lab::ammonia_recovery::TOWER_HETP].contains(&m.instrument.as_str()));
         if self.recovery_pilot(evidence.source.record).is_none()
-            || evidence.source.datum != DatumRef::PilotRecovery
+            || evidence.source.datum
+                != if tower {
+                    DatumRef::PilotTowerPerformance
+                } else {
+                    DatumRef::PilotRecovery
+                }
         {
             limits.push(L::PilotRecordRequired);
         }
         if !self
             .recovery_conditions(evidence.source.record)
             .zip(self.recovery_conditions(baseline.source.record))
-            .is_some_and(|(a, b)| crate::ammonia_recovery::same_operating_conditions(a, b))
+            .is_some_and(|(a, b)| {
+                crate::ammonia_recovery::same_operating_conditions(a, b)
+                    && (!tower || a.stages == b.stages)
+            })
         {
             limits.push(L::ConditionsDiffer);
         }
@@ -502,15 +532,32 @@ impl Notebook {
         // Hardware stage counts differ between LAB and PILOT. The analytical
         // acid trap establishes stripping behaviour; the pilot prediction
         // tests the different, combined stripping + water-absorption boundary.
-        if let (Observable::Estimate(_), Observable::Measurement(measured)) = (
+        match (
             self.observable(evidence.source)?,
             self.observable(baseline.source)?,
         ) {
-            if measured.unit != chemifacta_lab::Unit::Fraction {
-                limits.push(L::UnitMismatch);
+            (Observable::Measurement(pilot), Observable::Measurement(measured)) if tower => {
+                if pilot.unit != measured.unit {
+                    limits.push(L::UnitMismatch);
+                }
+                if pilot.instrument != measured.instrument {
+                    limits.push(L::ObservableMismatch);
+                }
+                if pilot.calibration != Calibration::Calibrated
+                    || measured.calibration != Calibration::Calibrated
+                {
+                    limits.push(L::UncalibratedMeasurement);
+                }
+                if !Quantity::from(pilot).overlaps(&Quantity::from(measured)) {
+                    limits.push(L::OutsideUncertainty);
+                }
             }
-        } else {
-            limits.push(L::QuantitativeComparisonRequired);
+            (Observable::Estimate(_), Observable::Measurement(measured)) if !tower => {
+                if measured.unit != chemifacta_lab::Unit::Fraction {
+                    limits.push(L::UnitMismatch);
+                }
+            }
+            _ => limits.push(L::QuantitativeComparisonRequired),
         }
         Ok(())
     }
@@ -550,6 +597,35 @@ impl Notebook {
         let actual = self.observable(evidence.source)?;
         if !actual.calibrated() {
             limits.push(L::UncalibratedMeasurement);
+        }
+        if let (
+            Observable::Measurement(current_reading),
+            Observable::Measurement(baseline_reading),
+        ) = (
+            self.observable(evidence.source)?,
+            self.observable(baseline.source)?,
+        ) {
+            use chemifacta_lab::ammonia_recovery::{ANALYSIS, TOWER_EFFICIENCY, TOWER_HETP};
+            let recovery_metric =
+                |instrument: &str| [ANALYSIS, TOWER_EFFICIENCY, TOWER_HETP].contains(&instrument);
+            if recovery_metric(&current_reading.instrument)
+                || recovery_metric(&baseline_reading.instrument)
+            {
+                if current_reading.instrument != baseline_reading.instrument {
+                    limits.push(L::ObservableMismatch);
+                }
+                if [TOWER_EFFICIENCY, TOWER_HETP].contains(&baseline_reading.instrument.as_str())
+                    && !self
+                        .recovery_conditions(evidence.source.record)
+                        .zip(self.recovery_conditions(baseline.source.record))
+                        .is_some_and(|(a, b)| {
+                            crate::ammonia_recovery::same_operating_conditions(a, b)
+                                && a.stages == b.stages
+                        })
+                {
+                    limits.push(L::ConditionsDiffer);
+                }
+            }
         }
         if !prediction.prediction.expected.matches(actual) {
             limits.push(L::PredictionMismatch);

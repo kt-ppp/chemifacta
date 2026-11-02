@@ -3,7 +3,7 @@ extends Control
 
 const SERIES_COLORS := ["3BC4B0", "F0B44A", "8E9CFF", "E3769C", "A8D46F", "5FB4F0"]
 const UNITS := {"Kilogram": "kg", "Kelvin": "K", "CubicMetre": "mL", "Ph": "pH",
-	"Second": "s", "Watt": "W", "Fraction": "割合", "Percent": "%"}
+	"Second": "s", "MolPerKilogramWater": "mol/kg-water", "Metre": "m", "Watt": "W", "Fraction": "割合", "Percent": "%"}
 var points: Array = []
 var x_unit := ""
 var y_unit := ""

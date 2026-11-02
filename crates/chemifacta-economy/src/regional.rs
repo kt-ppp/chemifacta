@@ -484,8 +484,9 @@ fn validate_recovery_hardware(conditions: Option<&RecoveryConditions>) -> Result
             return Err(RegionalError::UnsupportedAbsorberWater);
         }
         ensure(
-            c.stage_efficiency == STRIPPER_STAGE_EFFICIENCY
-                && c.absorber.stage_efficiency == ABSORBER_STAGE_EFFICIENCY,
+            (c.contactor.is_some() || c.stage_efficiency == STRIPPER_STAGE_EFFICIENCY)
+                && (c.absorber.contactor.is_some()
+                    || c.absorber.stage_efficiency == ABSORBER_STAGE_EFFICIENCY),
             "recovery stage efficiencies are fixed apparatus properties",
         )?;
     }
@@ -708,14 +709,13 @@ impl RegionalIndustry {
             route,
             &settings,
         )?;
-        // Keep the original summation order, including legacy fixture bits.
-        let construction = (0..equipment_count)
-            .map(|_| dimensions.equipment_cost(&model))
-            .collect::<std::result::Result<Vec<_>, _>>()?
-            .iter()
-            .sum::<f64>();
-        let construction =
-            chemifacta_industry::capital::CapitalSettings::bundled()?.cost(construction)?;
+        let construction = chemifacta_industry::capital::estimated_construction_cost(
+            graph.nodes.len() as u64,
+            route,
+            &settings,
+            dimensions,
+            &model,
+        )?;
         let mut operating = crew_count
             .checked_mul(crate::EconomyConfig::bundled()?.labor_per_equipment_day)
             .ok_or_else(|| error("labor overflow"))?;

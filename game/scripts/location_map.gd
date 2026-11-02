@@ -28,6 +28,7 @@ func set_study(stage: Dictionary, selection: int) -> void:
 	minimum_cost = INF
 	maximum_cost = -INF
 	for item: Dictionary in candidates:
+		if not item.has("total_cost_per_t"): continue
 		minimum_cost = minf(minimum_cost, float(item.total_cost_per_t))
 		maximum_cost = maxf(maximum_cost, float(item.total_cost_per_t))
 	queue_redraw()
@@ -80,9 +81,9 @@ func _draw() -> void:
 		draw_line(center-Vector2(3,-3),center+Vector2(3,-3),MUTED,1,true)
 	for item: Dictionary in ordered:
 		var center := _screen(_position(item))
-		var fraction := inverse_lerp(minimum_cost, maximum_cost, float(item.total_cost_per_t)) if maximum_cost > minimum_cost else 0.0
+		var fraction := inverse_lerp(minimum_cost, maximum_cost, float(item.get("total_cost_per_t", 0))) if maximum_cost > minimum_cost else 0.0
 		var color := LOW.lerp(HIGH, fraction)
-		var amount := Bar.grouped("%.0f" % float(item.total_cost_per_t))
+		var amount := Bar.grouped("%.0f" % float(item.total_cost_per_t)) if item.has("total_cost_per_t") else "#%d" % int(item.id)
 		var label_width := maxf(36, get_theme_default_font().get_string_size(amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 6)
 		var box := Rect2(center - Vector2(label_width / 2, 10), Vector2(label_width, 20))
 		var label_found := false
@@ -128,5 +129,7 @@ func _get_tooltip(at_position: Vector2) -> String:
 		if not hit.rect.has_point(at_position): continue
 		for item: Dictionary in candidates:
 			if int(item.id) == int(hit.id):
+				if not item.has("total_cost_per_t"):
+					return "候補 #%d\n東 %.2f km / 南 %.2f km" % [int(item.id), float(item.x_m)/1000.0, float(item.z_m)/1000.0]
 				return "候補 #%d / %s\n%s 銀/t-Na₂CO₃\n東 %.2f km / 南 %.2f km\n△ 暫定・ゲーム上の簡略化" % [int(item.id), "硫酸塩法" if item.route == "leblanc" else "アンモニア法",Bar.grouped("%.3f" % float(item.total_cost_per_t)),float(item.x_m)/1000.0,float(item.z_m)/1000.0]
 	return "候補の数値ラベルをクリックして内訳と調達経路を表示"

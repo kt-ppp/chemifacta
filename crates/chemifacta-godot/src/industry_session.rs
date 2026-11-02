@@ -2,6 +2,12 @@
 //! calculated engineering alternatives. Never serialize Region/RegionTruth.
 //! The omniscient fixture is isolated behind the explicitly named start_demo.
 use crate::economy_session::grouped_money;
+use crate::notebook_session::NotebookSession;
+use chemifacta_core::ammonia_recovery::RecoveryConditions;
+use chemifacta_research::{
+    Notebook,
+    ammonia_recovery::{RecoveryPrediction, RecoveryPredictionScope},
+};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use chemifacta_industry::{
@@ -107,6 +113,66 @@ struct IndustryState {
 }
 
 impl IndustryState {
+    /// Actual screens use notebook measurements. No process solver, hidden
+    /// recovery, cost ranking or model-derived flow enters this projection.
+    fn evaluate_known(&self, options: &Options, notebook: &Notebook) -> Result<Value, String> {
+        options.validate()?;
+        let knowledge = self.knowledge(options)?;
+        let scenario = PublicScenario::build(&self.region, &knowledge, options)?;
+        let supplies_known = [Material::Limestone, Material::FuelCarbon]
+            .into_iter()
+            .all(|material| scenario.terminals.iter().any(|t| t.material == material))
+            && scenario
+                .terminals
+                .iter()
+                .any(|t| matches!(t.material, Material::Salt | Material::Brine));
+        let mut stages = Vec::new();
+        for conditions in [options.before_conditions, options.after_conditions] {
+            let conditions = conditions.unwrap_or_default();
+            conditions.validate().map_err(reason)?;
+            let prediction = known_recovery_prediction(notebook, &conditions);
+            let candidates = scenario
+                .candidates
+                .iter()
+                .filter(|_| supplies_known)
+                .map(|id| {
+                    let node = &scenario.network.nodes()[id];
+                    let mut candidate =
+                        json!({"id":id.0,"x_m":node.position.x_m,"z_m":node.position.z_m});
+                    // An explicitly selected process is player input, not a
+                    // hidden cost ranking between the two routes.
+                    if options.route != "both" {
+                        candidate["route"] = json!(options.route);
+                    }
+                    candidate
+                })
+                .collect::<Vec<_>>();
+            stages.push(
+                json!({"recovery":prediction["fraction"],"prediction":prediction,
+                "candidates":candidates,"best":null,"best_id":null,
+                "alternatives":[],"rejected":[]}),
+            );
+        }
+        // Legacy scalar inputs are deliberately absent: their defaults are not
+        // observations and must never look like measured recovery percentages.
+        let mut public_options = serde_json::to_value(options).map_err(reason)?;
+        public_options
+            .as_object_mut()
+            .unwrap()
+            .remove("recovery_before");
+        public_options
+            .as_object_mut()
+            .unwrap()
+            .remove("recovery_after");
+        Ok(
+            json!({"ok":true,"schema_version":2,"scope":"notebook_measurements",
+            "demo":self.demo_knowledge.is_some(),"options":public_options,
+            "map":scenario.map_view(&self.region)?,"before":stages[0],"after":stages[1],
+            "break_even":[],"changes":{},"explanation":stages[1]["prediction"]["message"],
+            "product_t_per_day":PRODUCT_T_PER_DAY,"economics_available":false,"limitations":[]}),
+        )
+    }
+
     fn generate(seed: i64, demo: bool) -> Result<Self, String> {
         let region = Region::generate(u64::from_le_bytes(seed.to_le_bytes())).map_err(reason)?;
         let demo_knowledge = demo
@@ -515,7 +581,7 @@ impl PublicScenario {
         let rivers = world.rivers().iter().map(|r| Ok(json!({"id":r.id,"path":r.path.iter().map(|&c| point(c)).collect::<Result<Vec<_>,String>>()?}))).collect::<Result<Vec<_>, String>>()?;
         let lakes = world.lakes().iter().map(|l| {
             let p = terrain.position(l.minimum).ok_or("湖座標が不正です。")?;
-            let g = terrain.lake_geometry(l.stock.water).map_err(reason)?;
+            let g = terrain.lake_geometry(region.lake_water_projection()).map_err(reason)?;
             Ok(json!({"id":l.id.0,"x_m":p.x_m,"z_m":p.z_m,"surface_elevation_m":f64::from(g.surface_elevation_mm)/1000.0,"surface_area_m2":g.surface_area_m2}))
         }).collect::<Result<Vec<_>,String>>()?;
         let nodes: Vec<_> = self
@@ -951,19 +1017,12 @@ fn explain(before: &Stage, after: &Stage, options: &Options) -> (String, Value) 
 fn lake_level(region: &Region) -> Result<u32, String> {
     region
         .truth()
-        .lakes()
-        .iter()
-        .map(|l| {
-            region
-                .truth()
-                .terrain()
-                .lake_geometry(l.stock.water)
-                .map(|g| g.surface_elevation_mm)
-                .map_err(reason)
-        })
-        .collect::<Result<Vec<_>, _>>()
-        .map(|levels| levels.into_iter().max().unwrap_or(0))
+        .terrain()
+        .lake_geometry(region.lake_water_projection())
+        .map(|geometry| geometry.surface_elevation_mm)
+        .map_err(reason)
 }
+
 fn distance2(a: Position, b: Position) -> u64 {
     u64::from(a.x_m.abs_diff(b.x_m)).pow(2) + u64::from(a.z_m.abs_diff(b.z_m)).pow(2)
 }
@@ -1070,6 +1129,54 @@ impl IRefCounted for IndustrySession {
 
 #[godot_api]
 impl IndustrySession {
+    /// Refresh retained surveys while the comparison screen remains open.
+    /// The immutable process model is reused; only the backend world snapshot
+    /// changes, and evaluate_known still projects public observations only.
+    #[func]
+    fn synchronize_world(
+        &mut self,
+        world: Gd<crate::world_session::WorldSession>,
+    ) -> VarDictionary {
+        response((|| {
+            let region = world.bind().region_snapshot()?;
+            let state = self
+                .state
+                .as_mut()
+                .ok_or("比較シナリオを開始してください。")?;
+            state.region = region;
+            state.demo_knowledge = None;
+            Ok(json!({"ok":true}))
+        })())
+    }
+
+    #[func]
+    fn start_comparison_known(
+        &mut self,
+        world: Gd<crate::world_session::WorldSession>,
+        notebook: Gd<NotebookSession>,
+    ) -> VarDictionary {
+        response((|| {
+            let state = IndustryState {
+                region: world.bind().region_snapshot()?,
+                demo_knowledge: None,
+                model: ProcessModel::soda().map_err(reason)?,
+            };
+            let view = state.evaluate_known(&Options::default(), notebook.bind().notebook())?;
+            self.state = Some(state);
+            Ok(view)
+        })())
+    }
+
+    #[func]
+    fn evaluate_known(&self, input: VarDictionary, notebook: Gd<NotebookSession>) -> VarDictionary {
+        response((|| {
+            self.state
+                .as_ref()
+                .ok_or("比較シナリオを開始してください。")?
+                .evaluate_known(&parse_options(input)?, notebook.bind().notebook())
+        })())
+    }
+
     /// Explicit, isolated fully surveyed comparison scenario, never player truth.
     #[func]
     fn start_demo(&mut self, seed: i64) -> VarDictionary {
@@ -1105,6 +1212,52 @@ impl IndustrySession {
                 .evaluate(&options)
         })())
     }
+}
+
+/// Uses only publicly recorded feed/scale bases. This is an estimate on the
+/// stated measurement basis, never an unmeasured factory's hidden feed state.
+pub(crate) fn known_recovery_prediction(
+    notebook: &Notebook,
+    conditions: &RecoveryConditions,
+) -> Value {
+    let mut unsupported = false;
+    for step in notebook.records().flat_map(|record| &record.steps) {
+        let chemifacta_research::PlayerOperation::RecordAmmoniaFactory {
+            feed_water_kg,
+            feed_ammonia_mol_per_kg_water,
+            ..
+        } = step.operation
+        else {
+            continue;
+        };
+        let query = chemifacta_research::ammonia_recovery::RecoveryPredictionQuery {
+            conditions: *conditions,
+            scope: RecoveryPredictionScope::Total,
+            feed_water_kg,
+            feed_ammonia_mol_per_kg_water,
+        };
+        match notebook.predict_recovery(&query) {
+            RecoveryPrediction::Estimate {
+                fraction,
+                standard_uncertainty,
+                maximum_error,
+                records,
+            } => {
+                return json!({"status":"estimate","fraction":fraction,
+                    "standard_uncertainty":standard_uncertainty,"maximum_error":maximum_error,"records":records,
+                    "feed_water_kg":query.feed_water_kg,
+                    "feed_ammonia_mol_per_kg_water":query.feed_ammonia_mol_per_kg_water,
+                    "basis":"recorded_feed_and_scale",
+                    "message":format!("あなたの記録からの推定：回収率 {:.2}%（±{:.2}）",fraction*100.0,standard_uncertainty*100.0)});
+            }
+            RecoveryPrediction::Unsupported => unsupported = true,
+            RecoveryPrediction::Unmeasured => {}
+        }
+    }
+    json!({"status":if unsupported {"unsupported"} else {"unmeasured"},
+        "fraction":null,"standard_uncertainty":null,"maximum_error":null,"records":[],
+        "message":if unsupported {"この条件は、記録の範囲外です。推定できません。"}
+            else {"この条件の回収率は、まだ測っていません。"}})
 }
 
 impl IndustrySession {
@@ -1193,6 +1346,164 @@ fn variant(value: Value) -> Variant {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pilot_assay_is_not_silently_rebased_to_an_unmeasured_factory() {
+        use chemifacta_core::ammonia_recovery::ContactorDesign;
+        use chemifacta_research::{GameDateTime, RecordId, RecordMetadata};
+        let conditions = RecoveryConditions {
+            contactor: Some(ContactorDesign::BubbleCapTray),
+            absorber: chemifacta_core::ammonia_recovery::AbsorberConditions {
+                contactor: Some(ContactorDesign::BubbleCapTray),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let pilot = chemifacta_lab::ammonia_recovery::run_pilot(&conditions, 100.0, 123).unwrap();
+        let mut notebook = Notebook::default();
+        notebook
+            .insert_recovery_pilot(
+                &pilot,
+                RecordMetadata {
+                    id: RecordId(1),
+                    date: GameDateTime {
+                        day: 1,
+                        second_of_day: 0,
+                    },
+                    purpose: "アンモニアの回収".into(),
+                    method: "アンモニアの回収".into(),
+                    aliquot: "measured-pilot".into(),
+                    conditions: Default::default(),
+                    notes: String::new(),
+                },
+            )
+            .unwrap();
+        let queries = notebook.recovery_prediction_queries(RecoveryPredictionScope::Total);
+        assert!(!queries.is_empty());
+        assert!(matches!(
+            notebook.predict_recovery(&queries[0]),
+            RecoveryPrediction::Estimate { .. }
+        ));
+        let factory = known_recovery_prediction(&notebook, &conditions);
+        assert_eq!(factory["status"], "unmeasured");
+        assert!(factory["fraction"].is_null());
+    }
+
+    #[test]
+    fn public_unknown_estimates_retain_sites_without_hidden_performance() {
+        let state = demo();
+        let note = Notebook::default();
+        let input = Options {
+            before_conditions: Some(RecoveryConditions::default()),
+            after_conditions: Some(RecoveryConditions::improved()),
+            ..Options::default()
+        };
+        let view = state.evaluate_known(&input, &note).unwrap();
+        assert!(!view["before"]["candidates"].as_array().unwrap().is_empty());
+        for stage in ["before", "after"] {
+            assert!(view[stage]["recovery"].is_null());
+            assert!(view[stage]["best"].is_null());
+            assert!(view[stage]["alternatives"].as_array().unwrap().is_empty());
+            assert_eq!(view[stage]["prediction"]["status"], "unmeasured");
+            for candidate in view[stage]["candidates"].as_array().unwrap() {
+                assert_eq!(candidate.as_object().unwrap().len(), 3);
+                assert!(candidate.get("id").is_some());
+                assert!(candidate.get("x_m").is_some());
+                assert!(candidate.get("z_m").is_some());
+            }
+        }
+        for secret in [
+            "cost_per_t",
+            "cost_groups",
+            "flows",
+            "ammonia_kg_per_t",
+            "energy_gj_per_t",
+            "recovery_before",
+            "recovery_after",
+        ] {
+            assert!(!view.to_string().contains(secret), "{secret}");
+        }
+        assert!(view["break_even"].as_array().unwrap().is_empty());
+        let changed = Options {
+            recovery_before: 0.01,
+            recovery_after: 0.02,
+            ..input.clone()
+        };
+        assert_eq!(view, state.evaluate_known(&changed, &note).unwrap());
+        let missing = state
+            .evaluate_known(
+                &Options {
+                    known_limestone: false,
+                    ..input
+                },
+                &note,
+            )
+            .unwrap();
+        assert!(
+            missing["before"]["candidates"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn public_known_recovery_uses_only_the_recorded_measurement_basis() {
+        use chemifacta_lab::{Calibration, Measurement, Unit};
+        use chemifacta_research::{GameDateTime, RecordId, RecordMetadata};
+        let conditions = RecoveryConditions::default();
+        let mut note = Notebook::default();
+        note.insert_recovery_factory(
+            conditions,
+            10.0,
+            0.1,
+            Measurement {
+                vessel: "factory-readout".into(),
+                instrument: chemifacta_research::ammonia_recovery::FACTORY_RECOVERY.into(),
+                time_s: 86400.0,
+                value: 0.123,
+                unit: Unit::Fraction,
+                resolution: 0.001,
+                standard_uncertainty: 0.0003,
+                maximum_error: 0.0005,
+                calibration: Calibration::Calibrated,
+            },
+            RecordMetadata {
+                id: RecordId(1),
+                date: GameDateTime {
+                    day: 1,
+                    second_of_day: 0,
+                },
+                purpose: "アンモニアの回収".into(),
+                method: "アンモニアの回収".into(),
+                aliquot: "actual-factory-campaign".into(),
+                conditions: Default::default(),
+                notes: String::new(),
+            },
+        )
+        .unwrap();
+        let prediction = known_recovery_prediction(&note, &conditions);
+        assert_eq!(prediction["status"], "estimate");
+        assert_eq!(prediction["fraction"], 0.123);
+        assert_eq!(prediction["records"], json!([1]));
+        assert_eq!(prediction["feed_water_kg"], 10.0);
+        let view = demo()
+            .evaluate_known(
+                &Options {
+                    before_conditions: Some(conditions),
+                    after_conditions: Some(conditions),
+                    ..Options::default()
+                },
+                &note,
+            )
+            .unwrap();
+        assert_eq!(view["after"]["recovery"], 0.123);
+        assert_eq!(view["economics_available"], false);
+        assert!(view["after"]["best"].is_null());
+        assert!(view["break_even"].as_array().unwrap().is_empty());
+        let unsupported = known_recovery_prediction(&note, &RecoveryConditions::improved());
+        assert!(unsupported["fraction"].is_null());
+    }
     use std::sync::OnceLock;
 
     const SEED: i64 = 0x4348454d;

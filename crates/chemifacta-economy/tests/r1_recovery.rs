@@ -26,6 +26,66 @@ fn fixture() -> (Region, RegionalIndustry, chemifacta_logistics::NodeId) {
 }
 
 #[test]
+fn r2_designs_are_priced_built_run_and_restored_with_conservation() {
+    use chemifacta_core::ammonia_recovery::ContactorDesign::*;
+    for design in [SieveTray, BubbleCapTray, Packed { height_m: 4.0 }] {
+        let (mut region, mut runtime, node) = fixture();
+        let mut economy = Economy::new(8141).unwrap();
+        economy.borrow("large").unwrap();
+        let mut c = RecoveryConditions::improved();
+        c.contactor = Some(design);
+        c.absorber.contactor = Some(design);
+        let settings = SodaSettings {
+            ammonia_recovery_conditions: Some(c),
+            ..Default::default()
+        };
+        let quote = runtime
+            .quote_build_scaled(
+                &region,
+                node,
+                SodaRoute::Solvay,
+                settings.clone(),
+                FactorySize::Pilot,
+                0.25,
+            )
+            .unwrap();
+        let id = runtime
+            .build_scaled(
+                &mut region,
+                node,
+                SodaRoute::Solvay,
+                settings.clone(),
+                FactorySize::Pilot,
+                0.25,
+                &mut economy,
+            )
+            .unwrap();
+        assert_eq!(runtime.factories()[&id].soda_settings(), settings);
+        assert!(quote.equipment_count < 40);
+        for _ in 0..5 {
+            runtime.advance_day(&mut region, &mut economy).unwrap();
+            assert!(runtime.conservation_audit(&region).unwrap().balanced);
+        }
+        assert!(runtime.factories()[&id].produced_days > 0);
+        let saved = runtime.save_json().unwrap();
+        let mut restored = RegionalIndustry::load_json(&saved, &region).unwrap();
+        assert_eq!(saved, restored.save_json().unwrap());
+        let mut cold_region = Region::load_json(&region.save_json().unwrap()).unwrap();
+        let mut cold_economy = economy.clone();
+        runtime.advance_day(&mut region, &mut economy).unwrap();
+        restored
+            .advance_day(&mut cold_region, &mut cold_economy)
+            .unwrap();
+        assert_eq!(runtime.save_json().unwrap(), restored.save_json().unwrap());
+        assert_eq!(
+            region.save_json().unwrap(),
+            cold_region.save_json().unwrap()
+        );
+        assert_eq!(economy, cold_economy);
+    }
+}
+
+#[test]
 fn new_factory_conditions_survive_cold_restore_and_daily_conservation() {
     let (mut region, mut runtime, node) = fixture();
     let mut economy = Economy::new(8141).unwrap();

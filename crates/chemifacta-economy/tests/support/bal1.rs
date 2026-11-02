@@ -273,6 +273,41 @@ pub fn measure_settings(
     settings: SodaSettings,
     factor: f64,
 ) -> Result<Case> {
+    measure_settings_inner(
+        region, runtime, map, site, candidate, route, settings, factor, true,
+    )
+}
+
+/// R2 search shortcut: identical quotes and upstream-purification formula;
+/// only the selected candidates are checked by an actual procurement day.
+#[allow(dead_code, clippy::too_many_arguments)]
+pub fn measure_settings_estimate(
+    region: &Region,
+    runtime: &RegionalIndustry,
+    map: &PublicScenario,
+    site: &str,
+    candidate: NodeId,
+    route: SodaRoute,
+    settings: SodaSettings,
+    factor: f64,
+) -> Result<Case> {
+    measure_settings_inner(
+        region, runtime, map, site, candidate, route, settings, factor, false,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn measure_settings_inner(
+    region: &Region,
+    runtime: &RegionalIndustry,
+    map: &PublicScenario,
+    site: &str,
+    candidate: NodeId,
+    route: SodaRoute,
+    settings: SodaSettings,
+    factor: f64,
+    check_actual: bool,
+) -> Result<Case> {
     let quote = runtime.quote_build_scaled(
         region,
         candidate,
@@ -319,51 +354,54 @@ pub fn measure_settings(
     assert_eq!(expenses.total(), quote.operating_silver_per_day);
     // First actual day procures one lot of each port, with no ready input stock.
     // Its Disposal ledger measures upstream purification omitted from the quote.
-    let mut r = region.clone();
-    let mut sim = runtime.clone();
-    let mut account = if plan.settings.ammonia_recovery_conditions.is_some() {
-        // R1's many-stage demonstration can exceed the available loan. This
-        // treasury is only for verifying one real procurement day; the cash
-        // forecast below still uses the player's actual funds and loan limits.
-        let mut config = EconomyConfig::bundled()?;
-        config.starting_funds = 100_000_000;
-        Economy::with_config(SEED, config, OrderDefinition::bundled()?)?
-    } else {
-        Economy::new(SEED)?
-    };
-    account.borrow("medium")?;
-    sim.build_scaled(
-        &mut r,
-        candidate,
-        route,
-        quote.settings.clone(),
-        quote.size,
-        quote.capacity_factor,
-        &mut account,
-    )?;
-    let day = sim.advance_day(&mut r, &mut account)?;
-    assert!(day.produced.is_empty());
-    assert!(sim.conservation_audit(&r)?.balanced);
-    for entry in account
-        .player_view()
-        .ledger
-        .iter()
-        .filter(|e| e.day == account.player_view().day)
-    {
-        if entry.category == LedgerCategory::Disposal {
-            expenses.upstream_disposal += entry.amount.unsigned_abs();
+    if check_actual {
+        let mut r = region.clone();
+        let mut sim = runtime.clone();
+        let mut account = if plan.settings.ammonia_recovery_conditions.is_some() {
+            // R1's many-stage demonstration can exceed the available loan. This
+            // treasury is only for verifying one real procurement day; the cash
+            // forecast below still uses the player's actual funds and loan limits.
+            let mut config = EconomyConfig::bundled()?;
+            config.starting_funds = 100_000_000;
+            Economy::with_config(SEED, config, OrderDefinition::bundled()?)?
+        } else {
+            Economy::new(SEED)?
+        };
+        account.borrow("medium")?;
+        sim.build_scaled(
+            &mut r,
+            candidate,
+            route,
+            quote.settings.clone(),
+            quote.size,
+            quote.capacity_factor,
+            &mut account,
+        )?;
+        let day = sim.advance_day(&mut r, &mut account)?;
+        assert!(day.produced.is_empty());
+        assert!(sim.conservation_audit(&r)?.balanced);
+        for entry in account
+            .player_view()
+            .ledger
+            .iter()
+            .filter(|e| e.day == account.player_view().day)
+        {
+            if entry.category == LedgerCategory::Disposal {
+                expenses.upstream_disposal += entry.amount.unsigned_abs();
+            }
         }
+        let booked_raw: u64 = account
+            .player_view()
+            .ledger
+            .iter()
+            .filter(|e| {
+                e.day == account.player_view().day
+                    && e.category == LedgerCategory::FuelAndRawMaterial
+            })
+            .map(|e| e.amount.unsigned_abs())
+            .sum();
+        assert_eq!(booked_raw, expenses.raw + expenses.fuel + expenses.ammonia);
     }
-    let booked_raw: u64 = account
-        .player_view()
-        .ledger
-        .iter()
-        .filter(|e| {
-            e.day == account.player_view().day && e.category == LedgerCategory::FuelAndRawMaterial
-        })
-        .map(|e| e.amount.unsigned_abs())
-        .sum();
-    assert_eq!(booked_raw, expenses.raw + expenses.fuel + expenses.ammonia);
     let predicted_upstream: u64 = quote
         .feeds
         .iter()
@@ -371,7 +409,11 @@ pub fn measure_settings(
         .collect::<Result<Vec<_>>>()?
         .iter()
         .sum();
-    assert_eq!(predicted_upstream, expenses.upstream_disposal);
+    if check_actual {
+        assert_eq!(predicted_upstream, expenses.upstream_disposal);
+    } else {
+        expenses.upstream_disposal = predicted_upstream;
+    }
     let product = vessel(&quote.outputs["product"])?;
     let city = &region.truth().cities()[0];
     let to = map

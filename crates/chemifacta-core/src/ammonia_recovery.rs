@@ -19,6 +19,9 @@ use crate::{
     units::{AmountOfSubstance, Temperature},
 };
 
+mod contactor;
+pub use contactor::{ContactorDesign, ContactorPerformance};
+
 const REFERENCE_K: f64 = 298.15;
 /// Fixed demonstration apparatus properties, shared across lab/pilot/factory.
 /// They are uncalibrated estimates, not player sliders or research bonuses.
@@ -30,6 +33,9 @@ pub const CONTACT_TIME_SCALE_S: f64 = 300.0;
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AbsorberConditions {
+    /// None preserves the R1 apparatus and its serialized representation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contactor: Option<ContactorDesign>,
     pub temperature_k: f64,
     pub stages: u32,
     pub stage_efficiency: f64,
@@ -40,6 +46,7 @@ pub struct AbsorberConditions {
 impl Default for AbsorberConditions {
     fn default() -> Self {
         Self {
+            contactor: None,
             temperature_k: 298.15,
             stages: 2,
             stage_efficiency: ABSORBER_STAGE_EFFICIENCY,
@@ -51,6 +58,9 @@ impl Default for AbsorberConditions {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RecoveryConditions {
+    /// Physical internals, independent of research or knowledge state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contactor: Option<ContactorDesign>,
     /// Desired Ca(OH)2 / (initial NH4+ / 2); actual finite lime limits use.
     pub lime_stoichiometric_ratio: f64,
     pub temperature_k: f64,
@@ -58,13 +68,15 @@ pub struct RecoveryConditions {
     pub stage_efficiency: f64,
     /// Total fresh steam across all stripping stages / initial solvent water.
     pub steam_ratio_kg_per_kg_water: f64,
-    /// Per-stage contact time. Efficiency = eta * (1-exp(-time/300 s)).
+    /// Tray seconds per stage; packing seconds per metre (known imposed time).
+    /// Legacy/trays: eta*(1-exp(-time/300)); packing: HETP=HOG/approach.
     pub contact_time_s: f64,
     pub absorber: AbsorberConditions,
 }
 impl Default for RecoveryConditions {
     fn default() -> Self {
         Self {
+            contactor: None,
             lime_stoichiometric_ratio: 1.0,
             temperature_k: 353.15,
             stages: 2,
@@ -80,6 +92,7 @@ impl RecoveryConditions {
     /// or a guaranteed/calibrated recovery percentage.
     pub fn improved() -> Self {
         Self {
+            contactor: None,
             lime_stoichiometric_ratio: 1.1,
             temperature_k: 373.15,
             stages: 32,
@@ -122,7 +135,10 @@ impl RecoveryConditions {
             .into_iter()
             .all(|x| x.is_finite() && x >= 0.0),
             "lime, steam, time and absorber water must be finite and nonnegative",
-        )
+        )?;
+        self.contactor_performance()?;
+        self.absorber.contactor_performance()?;
+        Ok(())
     }
 }
 
@@ -195,7 +211,7 @@ impl AmmoniaRecoveryModel {
         input: &Mixture,
         conditions: &RecoveryConditions,
     ) -> Result<RecoveryResult, RecoveryError> {
-        self.calculate(input, conditions, true)
+        self.calculate(input, conditions, true, None)
     }
 
     /// Same stripping calculation, with all stripped NH3 delivered to a
@@ -207,7 +223,60 @@ impl AmmoniaRecoveryModel {
         input: &Mixture,
         conditions: &RecoveryConditions,
     ) -> Result<RecoveryResult, RecoveryError> {
-        self.calculate(input, conditions, false)
+        self.calculate(input, conditions, false, None)
+    }
+
+    /// Inversion kernel: candidate efficiency is supplied by the caller, not
+    /// read from the apparatus correlation. Intended for measured-data fitting.
+    pub fn strip_with_efficiency(
+        &self,
+        input: &Mixture,
+        conditions: &RecoveryConditions,
+        efficiency: f64,
+    ) -> Result<RecoveryResult, RecoveryError> {
+        require(
+            efficiency.is_finite() && (0.0..=1.0).contains(&efficiency),
+            "candidate efficiency must be 0..1",
+        )?;
+        require(
+            !matches!(conditions.contactor, Some(ContactorDesign::Packed { .. })),
+            "use candidate HETP for packing",
+        )?;
+        self.calculate(
+            input,
+            conditions,
+            false,
+            Some(ContactorPerformance {
+                stage_efficiency: efficiency,
+                equivalent_stages: f64::from(conditions.stages) * efficiency,
+                hetp_m: None,
+            }),
+        )
+    }
+    /// Inversion kernel with candidate HETP, independent of the true HETP.
+    pub fn strip_with_hetp(
+        &self,
+        input: &Mixture,
+        conditions: &RecoveryConditions,
+        hetp_m: f64,
+    ) -> Result<RecoveryResult, RecoveryError> {
+        let Some(ContactorDesign::Packed { height_m }) = conditions.contactor else {
+            return Err(RecoveryError::Invalid("candidate HETP requires packing"));
+        };
+        require(
+            hetp_m.is_finite() && hetp_m > 0.0 && height_m / hetp_m <= 4096.0,
+            "candidate HETP outside numerical envelope",
+        )?;
+        self.calculate(
+            input,
+            conditions,
+            false,
+            Some(ContactorPerformance {
+                stage_efficiency: 1.0,
+                equivalent_stages: height_m / hetp_m,
+                hetp_m: Some(hetp_m),
+            }),
+        )
     }
 
     fn calculate(
@@ -215,6 +284,7 @@ impl AmmoniaRecoveryModel {
         input: &Mixture,
         conditions: &RecoveryConditions,
         include_absorber: bool,
+        fitted: Option<ContactorPerformance>,
     ) -> Result<RecoveryResult, RecoveryError> {
         conditions.validate()?;
         let species = |f, phase| Species::parse(f, phase, &self.elements).map_err(chemistry);
@@ -263,9 +333,14 @@ impl AmmoniaRecoveryModel {
         residual
             .apply_extent(&basification, AmountOfSubstance(lime_consumed_mol))
             .map_err(chemistry)?;
-        let active = conditions.stages > 0
-            && conditions.contact_time_s > 0.0
-            && conditions.stage_efficiency > 0.0;
+        let stripper = fitted.unwrap_or(conditions.contactor_performance()?);
+        let absorber = conditions.absorber.contactor_performance()?;
+        let active = (if stripper.hetp_m.is_some() {
+            stripper.equivalent_stages > 0.0
+        } else {
+            conditions.stages > 0
+        }) && conditions.contact_time_s > 0.0
+            && stripper.stage_efficiency > 0.0;
         let steam_kg = if active {
             water_kg * conditions.steam_ratio_kg_per_kg_water
         } else {
@@ -279,22 +354,35 @@ impl AmmoniaRecoveryModel {
             .map_err(chemistry)?;
         let liquid_kg = residual.amount(&water).0 * water_molar_mass;
         let mut remaining = residual.amount(&ammonia).0;
-        let efficiency = conditions.stage_efficiency
-            * -(-conditions.contact_time_s / CONTACT_TIME_SCALE_S).exp_m1();
+        let efficiency = if stripper.hetp_m.is_some() {
+            // Packing approach is included in effective HETP, including fitted
+            // HETP; do not apply the finite-time correction a second time.
+            stripper.stage_efficiency
+        } else {
+            stripper.stage_efficiency
+                * -(-conditions.contact_time_s / CONTACT_TIME_SCALE_S).exp_m1()
+        };
         // Fresh carrier is split equally across cross-current stages. Henry:
         // (A-x)/W = H*x/(G+x), with ideal gas at 1 atm, gamma_NH3=1.
         if steam_mol > 0.0 {
-            let carrier = steam_mol / f64::from(conditions.stages);
-            for _ in 0..conditions.stages {
-                let b = carrier + henry * liquid_kg - remaining;
-                let root = b.hypot(2.0 * remaining.sqrt() * carrier.sqrt());
-                let equilibrium_transfer = if b >= 0.0 {
-                    remaining * (2.0 * carrier / (root + b))
-                } else {
-                    0.5 * (root - b)
-                };
-                remaining -= efficiency * equilibrium_transfer.min(remaining);
-            }
+            remaining = contactor::fractional_stages(conditions.stages, &stripper, |stages| {
+                if stages == 0 {
+                    return remaining;
+                }
+                let carrier = steam_mol / f64::from(stages);
+                let mut remaining = remaining;
+                for _ in 0..stages {
+                    let b = carrier + henry * liquid_kg - remaining;
+                    let root = b.hypot(2.0 * remaining.sqrt() * carrier.sqrt());
+                    let equilibrium_transfer = if b >= 0.0 {
+                        remaining * (2.0 * carrier / (root + b))
+                    } else {
+                        0.5 * (root - b)
+                    };
+                    remaining -= efficiency * equilibrium_transfer.min(remaining);
+                }
+                remaining
+            });
         }
         let stripped = (residual.amount(&ammonia).0 - remaining).max(0.0);
         residual
@@ -305,29 +393,36 @@ impl AmmoniaRecoveryModel {
             .henry_mol_kg_atm("nh3", Temperature(conditions.absorber.temperature_k))
             .map_err(chemistry)?;
         let mut uncaptured = if include_absorber { stripped } else { 0.0 };
-        if include_absorber && conditions.absorber.stages > 0 {
-            // Each stage has fresh/equivalent unsaturated downstream solvent.
-            let capacity =
-                absorber_h * water_kg * conditions.absorber.water_ratio_kg_per_kg_feed_water
-                    / f64::from(conditions.absorber.stages);
-            require(capacity.is_finite(), "absorber capacity overflow")?;
-            for _ in 0..conditions.absorber.stages {
-                // Exact finite gas/liquid equilibrium for NH3 with fixed carrier.
-                // u = gas NH3 remaining; u^2 + (G+C-A)u - A*G = 0.
-                let b = steam_mol + capacity - uncaptured;
-                let root = b.hypot(2.0 * uncaptured.sqrt() * steam_mol.sqrt());
-                let gas_remaining = if b >= 0.0 {
-                    if root + b == 0.0 {
-                        0.0
-                    } else {
-                        uncaptured * (2.0 * steam_mol / (root + b))
+        if include_absorber {
+            // Fixed TOTAL downstream solvent; fractional stage surrogate
+            // interpolates adjacent full finite-inventory solutions.
+            let capacity_total =
+                absorber_h * water_kg * conditions.absorber.water_ratio_kg_per_kg_feed_water;
+            require(capacity_total.is_finite(), "absorber capacity overflow")?;
+            uncaptured =
+                contactor::fractional_stages(conditions.absorber.stages, &absorber, |stages| {
+                    if stages == 0 {
+                        return uncaptured;
                     }
-                } else {
-                    0.5 * (root - b)
-                };
-                uncaptured -=
-                    conditions.absorber.stage_efficiency * (uncaptured - gas_remaining).max(0.0);
-            }
+                    let capacity = capacity_total / f64::from(stages);
+                    let mut uncaptured = uncaptured;
+                    for _ in 0..stages {
+                        let b = steam_mol + capacity - uncaptured;
+                        let root = b.hypot(2.0 * uncaptured.sqrt() * steam_mol.sqrt());
+                        let gas_remaining = if b >= 0.0 {
+                            if root + b == 0.0 {
+                                0.0
+                            } else {
+                                uncaptured * (2.0 * steam_mol / (root + b))
+                            }
+                        } else {
+                            0.5 * (root - b)
+                        };
+                        uncaptured -=
+                            absorber.stage_efficiency * (uncaptured - gas_remaining).max(0.0);
+                    }
+                    uncaptured
+                });
         }
         let recovered_nh3_mol = stripped - uncaptured;
         let mut recovered = Mixture::new();
@@ -386,6 +481,9 @@ impl AmmoniaRecoveryModel {
             "Estimated partial thermal duty: pure solvent sensible H plus standard reaction/desorption and steam vaporization H; missing solute Cp/excess H and heat integration are not supplied, so this is not a rigorous lower bound".into(),
             "M3a Henry source: pinned USGS PHREEQC phreeqc.dat NH3(g), lines 1248..1253; M12a H: existing NBS/NIST data; independent evaluations are not one consistent Gibbs dataset".into(),
         ];
+        if conditions.contactor.is_some() || conditions.absorber.contactor.is_some() {
+            warnings.push("R2 engineering estimate: AIChE-1958 tray NTU / Onda-1968 packing correlations at nominal scaled loading; pure-water transport proxies, geometry and HTU-to-HETP conversion are estimates, not calibrated ammonia/brine equipment data; cross-current equivalent stages are not a countercurrent tower solver".into());
+        }
         if !include_absorber {
             warnings.push("Analytical stripping mode: all stripped NH3 delivered to finite acid trap downstream; neutral-water absorber loss bypassed, no acid inventory or acid reaction heat supplied by core".into());
         }

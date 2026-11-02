@@ -164,7 +164,7 @@ impl CapacitySettings {
         let mut capacity = self.evaluate_solved(model, route, size, &graph, &state, &metrics)?;
         if route == SodaRoute::Solvay
             && let Some(c) = &settings.ammonia_recovery_conditions
-            && c.stages > 0
+            && c.residence_seconds().map_err(error)? > 0.0
             && c.contact_time_s > 0.0
         {
             let wet_mass = state
@@ -173,7 +173,17 @@ impl CapacitySettings {
                 .ok_or_else(|| error("missing recovery capacity feed"))?
                 .mass_flow(model)?
                 .0;
+            let packing_hold_up = match c.contactor {
+                Some(chemifacta_core::ammonia_recovery::ContactorDesign::Packed { height_m }) => {
+                    // Uniform packing liquid holdup proxy inherited from M7;
+                    // not measured ceramic packing holdup. Both holdup and
+                    // imposed residence scale with known physical height.
+                    height_m * c.contact_time_s / c.residence_seconds().map_err(error)?
+                }
+                _ => 1.0,
+            };
             let limit = size.dimensions().working_volume_m3()
+                * packing_hold_up
                 * model.parameters.water_density_kg_m3
                 / (c.contact_time_s * wet_mass)
                 * metrics.product_kg_s

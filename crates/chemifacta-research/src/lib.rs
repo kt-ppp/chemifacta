@@ -7,12 +7,16 @@ mod notebook;
 mod operation;
 mod procedure;
 mod record;
+mod recovery_prediction;
 
 pub use evidence::*;
 pub use notebook::*;
 pub use operation::*;
 pub use procedure::*;
 pub use record::*;
+pub use recovery_prediction::{
+    FACTORY_RECOVERY, RecoveryPrediction, RecoveryPredictionQuery, RecoveryPredictionScope,
+};
 
 use thiserror::Error;
 

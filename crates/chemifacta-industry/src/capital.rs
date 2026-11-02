@@ -1,6 +1,8 @@
 //! Economic calibration of the existing M7 dimensional cost law.
 //! Kept outside ProcessModel: this changes currency, not chemical physics.
+use chemifacta_core::ammonia_recovery::ContactorDesign;
 use chemifacta_process::soda::{SodaRoute, SodaSettings};
+use chemifacta_process::{ProcessModel, equipment::Dimensions};
 use serde::Deserialize;
 
 use crate::{IndustryError, require};
@@ -25,9 +27,79 @@ pub fn installed_equipment_count(
         .validate()
         .map_err(|e| IndustryError::Invalid(e.to_string()))?;
     computational_units
-        .checked_add(u64::from(conditions.stages.saturating_sub(1)))
-        .and_then(|n| n.checked_add(u64::from(conditions.absorber.stages.saturating_sub(1))))
+        .checked_add(if conditions.contactor.is_none() {
+            u64::from(conditions.stages.saturating_sub(1))
+        } else {
+            0
+        })
+        .and_then(|n| {
+            n.checked_add(if conditions.absorber.contactor.is_none() {
+                u64::from(conditions.absorber.stages.saturating_sub(1))
+            } else {
+                0
+            })
+        })
         .ok_or_else(|| IndustryError::Invalid("installed recovery equipment overflow".into()))
+}
+
+/// R2 shell and internals estimate. Existing M7/capital currency calibration is
+/// unchanged. Relative internals rates are explicitly uncalibrated estimates,
+/// not historical quotations or constants chosen to reach a payback target.
+pub fn estimated_construction_cost(
+    computational_units: u64,
+    route: SodaRoute,
+    settings: &SodaSettings,
+    dimensions: Dimensions,
+    model: &ProcessModel,
+) -> Result<f64, IndustryError> {
+    let count = installed_equipment_count(computational_units, route, settings)?;
+    let unit = dimensions
+        .equipment_cost(model)
+        .map_err(|e| IndustryError::Invalid(e.to_string()))?;
+    // Preserve legacy summation order and bits.
+    let mut raw = (0..count).map(|_| unit).sum::<f64>();
+    if route == SodaRoute::Solvay
+        && let Some(c) = settings.ammonia_recovery_conditions
+    {
+        let rates: ContactorCostSettings =
+            toml::from_str(include_str!("../../../data/industry/contactors.toml"))
+                .map_err(|e| IndustryError::Invalid(e.to_string()))?;
+        for (design, stages) in [
+            (c.contactor, c.stages),
+            (c.absorber.contactor, c.absorber.stages),
+        ] {
+            if let Some(design) = design {
+                let (height, internals) = match design {
+                    ContactorDesign::SieveTray => (
+                        rates.shell_allowance_m + rates.tray_spacing_m * f64::from(stages),
+                        rates.sieve_per_tray * f64::from(stages),
+                    ),
+                    ContactorDesign::BubbleCapTray => (
+                        rates.shell_allowance_m + rates.tray_spacing_m * f64::from(stages),
+                        rates.bubble_cap_per_tray * f64::from(stages),
+                    ),
+                    ContactorDesign::Packed { height_m } => (
+                        rates.shell_allowance_m + height_m,
+                        rates.ceramic_packing_per_m * height_m,
+                    ),
+                };
+                // Height is specified at the 1 m reference module; the normal
+                // dimensional size factor scales the whole installation.
+                raw += unit * (height.powf(model.parameters.cost_exponent) + internals - 1.0);
+            }
+        }
+    }
+    CapitalSettings::bundled()?.cost(raw)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ContactorCostSettings {
+    shell_allowance_m: f64,
+    tray_spacing_m: f64,
+    sieve_per_tray: f64,
+    bubble_cap_per_tray: f64,
+    ceramic_packing_per_m: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]

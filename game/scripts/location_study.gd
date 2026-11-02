@@ -5,6 +5,7 @@ const View = preload("res://scripts/research_notebook.gd")
 const MapView = preload("res://scripts/location_map.gd")
 const CostChart = preload("res://scripts/location_cost_chart.gd")
 const PriceChart = preload("res://scripts/location_price_chart.gd")
+const ContactorPicker = preload("res://scripts/contactor_picker.gd")
 const DEMO_SEED := 0x4348454d
 var session: RefCounted
 var result: Dictionary = {}
@@ -15,6 +16,8 @@ var acid: OptionButton
 var disposal: OptionButton
 var notebook_source: OptionButton
 var recovery_value: Label
+var stripper_design: VBoxContainer
+var absorber_design: VBoxContainer
 var knowledge: CheckBox
 var price: SpinBox
 var map: Control
@@ -35,13 +38,15 @@ var debounce: Timer
 var build_button: Button
 var construction_quote: Dictionary = {}
 var capacity_factor := 1.0
+var _source_selection := 0
 const CAPACITY_FACTORS := [0.1, 0.25, 0.5, 1.0]
 
 func _ready() -> void:
 	session = ClassDB.instantiate("IndustrySession")
 	_build_ui()
+	SandboxWorkspace.changed.connect(schedule_refresh)
 	# Explicit isolated demo: never writes RegionWorkspace or player surveys.
-	var started: Dictionary = session.call("start_comparison", RegionWorkspace.session) if SandboxWorkspace.active else session.start_demo(DEMO_SEED)
+	var started: Dictionary = session.call("start_comparison_known", RegionWorkspace.session, NotebookWorkspace.notebook) if SandboxWorkspace.active else session.start_demo(DEMO_SEED)
 	if not started.get("ok", false):
 		_show_error(started)
 		return
@@ -121,8 +126,23 @@ func _build_controls(parent: Node) -> void:
 		View.add_option(notebook_source, str(entry.label), entry.conditions)
 	recovery_value = View.label("", "MonoLabel", true)
 	rows.add_child(recovery_value)
-	rows.add_child(View.label("回収率は運転条件から化学モデルで求めた推定です。", "WarningLabel", true))
-	notebook_source.item_selected.connect(func(_index): schedule_refresh())
+	rows.add_child(View.label("アンモニアの回収", "SectionTitle"))
+	stripper_design = ContactorPicker.new()
+	stripper_design.name = "ConstructionStripperDesign"
+	rows.add_child(stripper_design)
+	stripper_design.changed.connect(schedule_refresh)
+	rows.add_child(View.label("アンモニアの吸収", "SectionTitle"))
+	absorber_design = ContactorPicker.new()
+	absorber_design.name = "ConstructionAbsorberDesign"
+	rows.add_child(absorber_design)
+	absorber_design.changed.connect(schedule_refresh)
+	stripper_design.load_design(choices.choices[0].conditions.get("contactor"))
+	absorber_design.load_design(choices.choices[0].conditions.absorber.get("contactor"))
+	notebook_source.item_selected.connect(func(_index):
+		var adopted: Dictionary = View.value(notebook_source)
+		stripper_design.load_design(adopted.get("contactor"))
+		absorber_design.load_design(adopted.absorber.get("contactor"))
+		schedule_refresh())
 	acid = View.option(rows,"硫酸塩法の硫酸")
 	for entry in [["安い供給方法を選択","auto"],["硫酸を購入","purchased"],["硫黄から現地製酸","onsite"]]: View.add_option(acid,entry[0],entry[1])
 	disposal = View.option(rows,"廃棄物の扱い")
@@ -181,6 +201,7 @@ func _build_sensitivity(parent: Node) -> void:
 	price.custom_minimum_size.x = 92
 	price.value_changed.connect(func(_value): schedule_refresh())
 	controls.add_child(View.label("紫：前 / 青緑：後 / 黄：硫酸塩法 / 白：単価", "NoteLabel"))
+	panel.visible = false
 	price_chart = PriceChart.new()
 	price_chart.name = "LocationPriceChart"
 	price_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -191,13 +212,30 @@ func _build_sensitivity(parent: Node) -> void:
 	branches.size_flags_horizontal = 0
 	line.add_child(branches)
 
+func _sync_source() -> void:
+	if _source_selection == notebook_source.selected: return
+	_source_selection = notebook_source.selected
+	var adopted: Dictionary = View.value(notebook_source)
+	stripper_design.load_design(adopted.get("contactor"))
+	absorber_design.load_design(adopted.absorber.get("contactor"))
+
 func selected_conditions() -> Dictionary:
-	if stage_key == "before": return NotebookWorkspace.ensure_recovery().get_state().default_conditions
-	return View.value(notebook_source)
+	_sync_source()
+	if stage_key == "before": return _with_design(NotebookWorkspace.ensure_recovery().get_state().default_conditions)
+	return _with_design(View.value(notebook_source))
+
+func _with_design(source: Dictionary) -> Dictionary:
+	var adopted := source.duplicate(true)
+	if stripper_design.design() == null: adopted.erase("contactor")
+	else: adopted.contactor = stripper_design.design()
+	if absorber_design.design() == null: adopted.absorber.erase("contactor")
+	else: adopted.absorber.contactor = absorber_design.design()
+	return adopted
 
 func options() -> Dictionary:
+	_sync_source()
 	var defaults: Dictionary = NotebookWorkspace.ensure_recovery().get_state().default_conditions
-	return {"before_conditions":JSON.stringify(defaults),"after_conditions":JSON.stringify(View.value(notebook_source)),"route":View.value(route),"acid":View.value(acid),"disposal":View.value(disposal),"ammonia_price":price.value,"known_limestone":knowledge.button_pressed}
+	return {"before_conditions":JSON.stringify(_with_design(defaults)),"after_conditions":JSON.stringify(_with_design(View.value(notebook_source))),"route":View.value(route),"acid":View.value(acid),"disposal":View.value(disposal),"ammonia_price":price.value,"known_limestone":knowledge.button_pressed}
 
 func schedule_refresh() -> void:
 	if debounce != null: debounce.start()
@@ -205,12 +243,17 @@ func schedule_refresh() -> void:
 func refresh() -> void:
 	if debounce != null: debounce.stop()
 	var started := Time.get_ticks_msec()
-	var next: Dictionary = session.evaluate(options())
+	if SandboxWorkspace.active:
+		var synchronized: Dictionary = session.synchronize_world(RegionWorkspace.session)
+		if not synchronized.get("ok", false):
+			_show_error(synchronized)
+			return
+	var next: Dictionary = session.evaluate_known(options(), NotebookWorkspace.notebook)
 	if not next.get("ok",false):
 		_show_error(next)
 		return
 	result = next
-	recovery_value.text = "この条件での回収率 %.2f%%（モデルによる推定）" % (float(result.after.recovery)*100)
+	recovery_value.text = str(result.get(stage_key, {}).get("prediction", {}).get("text", result.get(stage_key, {}).get("prediction", {}).get("message", "この条件の回収率は、まだ測っていません。")))
 	map.set_data(result.map)
 	var stage: Dictionary = result.get(stage_key,{})
 	if not _has_candidate(stage,selected_id): selected_id = _best_id(stage)
@@ -218,9 +261,10 @@ func refresh() -> void:
 	_render_comparison()
 	_render_branches()
 	status.text = "比較シナリオ / %d 可行・%d 候補 / %.1f t/日を製品1 tへ換算 / 計算 %d ms  ·  費用は仮の銀、実市場価格ではありません" % [stage.get("candidates",[]).size(),result.map.get("candidates",[]).size(),0.1,Time.get_ticks_msec()-started]
+	if not result.get("economics_available", true): status.text = recovery_value.text
 
 func _best_id(stage: Dictionary) -> int:
-	return int(stage.best_id) if stage.get("best_id") != null else -1
+	return int(stage.best_id) if stage.get("best_id") != null else (int(stage.candidates[0].id) if not stage.get("candidates", []).is_empty() else -1)
 
 func _has_candidate(stage: Dictionary, id: int) -> bool:
 	for item: Dictionary in stage.get("candidates",[]):
@@ -230,6 +274,7 @@ func _has_candidate(stage: Dictionary, id: int) -> bool:
 func set_stage(key: String) -> void:
 	stage_key = key
 	selected_id = _best_id(result.get(key,{}))
+	recovery_value.text = str(result.get(stage_key, {}).get("prediction", {}).get("text", result.get(stage_key, {}).get("prediction", {}).get("message", "この条件の回収率は、まだ測っていません。")))
 	_render_stage()
 
 func select_candidate(id: int) -> void:
@@ -245,7 +290,7 @@ func _render_stage() -> void:
 	var stage: Dictionary = result.get(stage_key,{})
 	for key in stage_buttons: stage_buttons[key].set_pressed_no_signal(key == stage_key)
 	map.set_study(stage,selected_id)
-	map_title.text = "回収 %.1f%%" % (float(stage.get("recovery",0))*100)
+	map_title.text = "回収 %.1f%%" % (float(stage.recovery)*100) if stage.get("recovery") != null else ""
 	var item := selected()
 	build_button.disabled = item.is_empty()
 	if item.is_empty():
@@ -254,10 +299,21 @@ func _render_stage() -> void:
 		energy.text = "真の資源の有無から供給を補いません。"
 		flow_details.text = "調達経路はありません。"
 		chart.set_costs({})
+		chart.visible = false
 		legend.text = "灰＝供給不足 / 数値・最適地は算出不可。石灰石の調査報告を使用すると比較できます。"
+		return
+	if not item.has("total_cost_per_t"):
+		selected_title.text = "候補 #%d  /  %s\n東 %.2f km · 南 %.2f km" % [int(item.id), _route_name(item), float(item.x_m)/1000, float(item.z_m)/1000]
+		selected_total.text = ""
+		energy.text = ""
+		flow_details.text = ""
+		legend.text = recovery_value.text
+		chart.set_costs({})
+		chart.visible = false
 		return
 	selected_title.text = "候補 #%d  /  %s%s\n東 %.2f km · 南 %.2f km" % [int(item.id),_route_name(item)," / 最安" if int(item.id)==_best_id(stage) else "",float(item.x_m)/1000,float(item.z_m)/1000]
 	selected_total.text = "%s 銀/t" % Bar.grouped("%.3f" % float(item.total_cost_per_t))
+	chart.visible = true
 	chart.set_costs(item)
 	energy.text = "エネルギー %.3f GJ/t\n工程 CO₂ %.2f kg/t（輸送排出は未算入）" % [float(item.energy_gj_per_t),float(item.co2_kg_per_t)]
 	var lines := PackedStringArray()
@@ -267,7 +323,7 @@ func _render_stage() -> void:
 	legend.text = "低費用 ◀ 青緑 — 桃 ▶ 高費用  /  %s–%s 銀/t\n黄枠＝最安 / 白枠＝選択 / ×＝経路・供給不足 · 数値をクリック" % [Bar.grouped("%.0f" % map.minimum_cost),Bar.grouped("%.0f" % map.maximum_cost)]
 
 func _route_name(item: Dictionary) -> String:
-	return "アンモニア法" if item.get("route") == "solvay" else "硫酸塩法"
+	return "硫酸塩法" if item.get("route", View.value(route)) == "leblanc" else "アンモニア法"
 
 func _render_comparison() -> void:
 	var before: Dictionary = result.get("before",{}).get("best",{}) if result.get("before",{}).get("best") != null else {}
@@ -299,13 +355,14 @@ func _material_name(key: String) -> String:
 func request_construction() -> Dictionary:
 	var item := selected()
 	if item.is_empty(): return {"ok": false}
-	var method := str(item.get("route", "solvay"))
+	var method := str(item.get("route", "leblanc" if View.value(route) == "leblanc" else "solvay"))
 	var adopted := selected_conditions()
 	construction_quote = SandboxWorkspace.quote_factory_conditions(selected_id, method, adopted, capacity_factor)
 	if not construction_quote.get("ok", false):
 		_show_error(construction_quote)
 		return construction_quote
 	var quote := construction_quote
+	quote["prediction_text"] = recovery_value.text
 	var dialog := ConfirmationDialog.new()
 	dialog.name = "FactoryConstructionConfirmation"
 	dialog.title = "この場所に建てる"
@@ -340,8 +397,8 @@ func request_construction() -> Dictionary:
 		if not construction_quote.get("ok", false):
 			_show_error(construction_quote)
 			return
-		dialog.dialog_text = _construction_text(item, construction_quote)
-		message.text = dialog.dialog_text
+		dialog.dialog_text = _construction_text(item, construction_quote) + "\nアンモニアの回収\n塔の形式：" + ContactorPicker.design_text(adopted.get("contactor")) + "\nアンモニアの吸収\n塔の形式：" + ContactorPicker.design_text(adopted.absorber.get("contactor"))
+		message.text = dialog.dialog_text + "\n" + recovery_value.text
 	picker.item_selected.connect(update_quote)
 	update_quote.call(picker.selected)
 	dialog.get_ok_button().text = "この場所に建てる"
@@ -367,7 +424,7 @@ func _construction_text(item: Dictionary, quote: Dictionary) -> String:
 		var coordinates := "東 %.2f km・南 %.2f km" % [float(source.get("x_m", 0))/1000.0, float(source.get("z_m", 0))/1000.0]
 		if not sources.has(material): sources[material] = []
 		if coordinates not in sources[material]: sources[material].append(coordinates)
-	var source_lines := PackedStringArray(["原料の調達先："])
+	var source_lines := PackedStringArray(["原料の調達先："]) if not sources.is_empty() else PackedStringArray()
 	for material: String in sources:
 		source_lines.append(material + "：" + "、".join(sources[material]))
 	return "%sの工場を 東 %.2f km・南 %.2f km に建てます。建設費 %s。\n%s" % [_route_name(item), float(quote.get("x_m", item.x_m))/1000.0, float(quote.get("z_m", item.z_m))/1000.0, Bar.money(int(quote.get("construction_cost", 0))), "\n".join(source_lines)]

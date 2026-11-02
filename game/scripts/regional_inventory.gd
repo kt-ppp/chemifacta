@@ -3,6 +3,7 @@ extends VBoxContainer
 const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Formula = preload("res://scripts/formula_display.gd")
+const ContactorPicker = preload("res://scripts/contactor_picker.gd")
 var selected_factory := -1
 var status: Label
 var factory_rows: VBoxContainer
@@ -30,7 +31,7 @@ func _ready() -> void:
 
 func refresh() -> void:
 	if not is_inside_tree() or warehouse_rows == null: return
-	var state := SandboxWorkspace.regional_state() if SandboxWorkspace.active else {}
+	var state: Dictionary = SandboxWorkspace.session.call("get_regional_state_known") if SandboxWorkspace.active else {}
 	View.clear(factory_rows)
 	View.clear(factory_details)
 	View.clear(warehouse_rows)
@@ -47,6 +48,11 @@ func refresh() -> void:
 		if id != selected_factory: continue
 		factory_details.add_child(View.label("東 %.2f km・南 %.2f km" % [float(factory.get("x_m", 0))/1000.0, float(factory.get("z_m", 0))/1000.0], "MonoLabel"))
 		factory_details.add_child(View.label("製品 %s %s/日" % [Formula.format_formula(str(factory.get("component", "Na2CO3")), 0), quantity(float(factory.get("product_kg_per_day", 0)))], "MonoLabel", true))
+		for history: Dictionary in state.get("recovery_history", []):
+			if int(history.factory_id) == id:
+				var actual := View.label(str(history.display), "MonoLabel", true)
+				actual.name = "FactoryRecoveryActual_%d" % id
+				factory_details.add_child(actual)
 		for stream: Dictionary in factory.get("inputs", []):
 			factory_details.add_child(View.label("原料 %s %s/日" % [stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
 		for stream: Dictionary in factory.get("emissions", []):
@@ -54,8 +60,10 @@ func refresh() -> void:
 		if factory.get("ammonia_recovery_conditions") is Dictionary:
 			var conditions: Dictionary = factory.ammonia_recovery_conditions
 			factory_details.add_child(View.label("アンモニア回収の運転条件", "SectionTitle"))
-			factory_details.add_child(View.label("消石灰 化学量論の %.2f 倍\n温度 %.1f ℃\n段数 %d" % [float(conditions.lime_stoichiometric_ratio), float(conditions.temperature_k)-273.15, int(conditions.stages)], "NoteLabel", true))
-		factory_details.add_child(View.label("運転費 %s/日" % Bar.money(int(factory.get("operating_cost_per_day", 0))), "MonoLabel", true))
+			factory_details.add_child(View.label("消石灰 化学量論の %.2f 倍\n温度 %.1f ℃\n%s" % [float(conditions.lime_stoichiometric_ratio), float(conditions.temperature_k)-273.15, ContactorPicker.design_text(conditions.get("contactor")) + ("" if conditions.get("contactor") is Dictionary else "\n段数 %d" % int(conditions.stages))], "NoteLabel", true))
+			factory_details.add_child(View.label("アンモニアの吸収\n" + ContactorPicker.design_text(conditions.absorber.get("contactor")), "NoteLabel", true))
+		if factory.get("operating_cost_per_day") != null:
+			factory_details.add_child(View.label("運転費 %s/日" % Bar.money(int(factory.get("operating_cost_per_day", 0))), "MonoLabel", true))
 		for missing: Variant in factory.get("missing_materials", []):
 			factory_details.add_child(View.label("%s が届いていません（%d 日）。輸送路と調達先を確かめてください。" % [str(missing), int(factory.get("waiting_days", 0))], "WarningLabel", true))
 	var lots: Array = state.get("warehouse", [])

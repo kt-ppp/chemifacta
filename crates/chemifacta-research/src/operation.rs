@@ -7,6 +7,19 @@ use crate::ResearchError;
 /// stored here: enabled solid identities and solver settings are not observations.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum PlayerOperation {
+    RunAmmoniaTestTower {
+        vessel: String,
+        lime_stock: String,
+        steam_stock: String,
+        absorber: String,
+        conditions: chemifacta_lab::ammonia_recovery::RecoveryConditions,
+    },
+    /// Actual factory campaign imported by the host, never executable as LAB.
+    RecordAmmoniaFactory {
+        conditions: chemifacta_lab::ammonia_recovery::RecoveryConditions,
+        feed_water_kg: f64,
+        feed_ammonia_mol_per_kg_water: f64,
+    },
     RecoverAmmoniaPilot {
         vessel: String,
         lime_stock: String,
@@ -115,6 +128,19 @@ pub enum PlayerOperation {
 impl From<&Operation> for PlayerOperation {
     fn from(op: &Operation) -> Self {
         match op {
+            Operation::RunAmmoniaTestTower {
+                vessel,
+                lime_stock,
+                steam_stock,
+                absorber,
+                conditions,
+            } => Self::RunAmmoniaTestTower {
+                vessel: vessel.clone(),
+                lime_stock: lime_stock.clone(),
+                steam_stock: steam_stock.clone(),
+                absorber: absorber.clone(),
+                conditions: *conditions,
+            },
             Operation::RecoverAmmoniaPilot {
                 vessel,
                 lime_stock,
@@ -333,6 +359,24 @@ impl PlayerOperation {
     /// settings require the app's separate replay/configuration store.
     pub fn to_lab(&self) -> Result<Operation, ResearchError> {
         Ok(match self {
+            Self::RunAmmoniaTestTower {
+                vessel,
+                lime_stock,
+                steam_stock,
+                absorber,
+                conditions,
+            } => Operation::RunAmmoniaTestTower {
+                vessel: vessel.clone(),
+                lime_stock: lime_stock.clone(),
+                steam_stock: steam_stock.clone(),
+                absorber: absorber.clone(),
+                conditions: *conditions,
+            },
+            Self::RecordAmmoniaFactory { .. } => {
+                return Err(ResearchError::Invalid(
+                    "factory observations cannot execute in the laboratory".into(),
+                ));
+            }
             Self::RecoverAmmoniaPilot {
                 vessel,
                 lime_stock,

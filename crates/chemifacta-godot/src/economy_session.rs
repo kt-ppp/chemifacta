@@ -1,13 +1,16 @@
 //! Sandbox orchestration boundary. Only public economy/assay DTOs reach screens.
 use crate::{
     lab_session::{LabSession, Session, dictionary, failure},
+    notebook_session::NotebookSession,
     process_session::ProcessSession,
     world_session::WorldSession,
 };
+use chemifacta_core::ammonia_recovery::RecoveryConditions;
 use chemifacta_core::{element::ElementTable, formula::Formula};
 use chemifacta_economy::{Economy, EconomyError, regional::RegionalIndustry};
 use chemifacta_lab::{Operation, Vessel, VesselSpec};
 use chemifacta_logistics::{FreightRequest, Grams, LogisticsState, NodeId, RouteMetric};
+use chemifacta_research::{GameDateTime, Notebook, RecordId, RecordMetadata};
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -27,6 +30,57 @@ struct State {
     regional_json: Option<String>,
     #[serde(default)]
     regional_market_freight: Vec<MarketFreight>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    factory_recovery_history: Vec<FactoryRecoveryMeasurement>,
+}
+
+/// Persisted instrument readouts from completed production days, never planned
+/// performance. Original process streams and exact recovery are not retained.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FactoryRecoveryMeasurement {
+    factory_id: u64,
+    day: u64,
+    conditions: RecoveryConditions,
+    feed_water_kg: f64,
+    feed_ammonia_mol_per_kg_water: f64,
+    recovery: chemifacta_lab::Measurement,
+}
+
+impl FactoryRecoveryMeasurement {
+    fn aliquot(&self) -> String {
+        format!("factory-{}-day-{}", self.factory_id, self.day)
+    }
+    fn view(&self) -> Value {
+        json!({"factory_id":self.factory_id,"start_day":self.day,"end_day":self.day,
+            "recovery_fraction":self.recovery.value,"maximum_error":self.recovery.maximum_error,
+            "display":format!("実績の回収率 {:.2}%（第 {} 日〜第 {} 日）",self.recovery.value*100.0,self.day,self.day)})
+    }
+    fn validate(&self, current_day: u64) -> Result<(), String> {
+        self.conditions.validate().map_err(err)?;
+        let m = &self.recovery;
+        if self.factory_id == 0
+            || self.day == 0
+            || self.day >= current_day
+            || !self.feed_water_kg.is_finite()
+            || self.feed_water_kg <= 0.0
+            || !self.feed_ammonia_mol_per_kg_water.is_finite()
+            || self.feed_ammonia_mol_per_kg_water <= 0.0
+            || m.vessel != self.aliquot()
+            || m.instrument != chemifacta_research::ammonia_recovery::FACTORY_RECOVERY
+            || m.time_s != 86400.0
+            || m.unit != chemifacta_lab::Unit::Fraction
+            || !m.value.is_finite()
+            || !(0.0..=1.0).contains(&m.value)
+            || m.resolution != 0.001
+            || m.maximum_error != 0.0005
+            || m.standard_uncertainty != 0.001 / 12.0_f64.sqrt()
+            || m.calibration != chemifacta_lab::Calibration::Calibrated
+        {
+            return Err("操作または保存データの形式を確認してください。".into());
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -63,6 +117,7 @@ impl State {
             market_receipts: Vec::new(),
             regional_json: None,
             regional_market_freight: Vec::new(),
+            factory_recovery_history: Vec::new(),
         })
     }
     fn view(&self) -> Result<Value, String> {
@@ -120,6 +175,16 @@ impl State {
             return Err("この保存データは、このバージョンでは開けません。".into());
         }
         self.economy.validate().map_err(econ_error)?;
+        let current_day = self.economy.player_view().day;
+        let mut previous = None;
+        for measurement in &self.factory_recovery_history {
+            measurement.validate(current_day)?;
+            let key = (measurement.day, measurement.factory_id);
+            if previous.is_some_and(|old| old >= key) {
+                return Err("操作または保存データの形式を確認してください。".into());
+            }
+            previous = Some(key);
+        }
         if self
             .product
             .inventory
@@ -643,6 +708,42 @@ impl EconomySession {
                 .unwrap_or_else(|_| Vessel::empty(VesselSpec::beaker(1e6))),
         ))
     }
+
+    /// Actual UI projection: design capacity is public, planned consumption and
+    /// operating costs are withheld until this factory has really produced.
+    #[func]
+    fn get_regional_state_known(&self) -> VarDictionary {
+        response((|| {
+            let state = self.live()?;
+            let mut view =
+                crate::regional_view::industry_view(self.regional.as_ref(), &state.product)?;
+            sanitize_factory_state(
+                &mut view,
+                self.regional.as_ref(),
+                &state.factory_recovery_history,
+            );
+            Ok(view)
+        })())
+    }
+
+    #[func]
+    fn record_factory_recovery(&self, mut notebook: Gd<NotebookSession>) -> VarDictionary {
+        response((|| {
+            let mut note = notebook.bind().notebook().clone();
+            let records =
+                import_factory_measurements(&self.live()?.factory_recovery_history, &mut note)?;
+            let history: Vec<_> = self
+                .live()?
+                .factory_recovery_history
+                .iter()
+                .map(FactoryRecoveryMeasurement::view)
+                .collect();
+            notebook.bind_mut().commit_recovery_notebook(note);
+            Ok(
+                json!({"ok":true,"imported_count":records.len(),"records":records,"recovery_history":history}),
+            )
+        })())
+    }
     #[func]
     fn quote_factory(
         &self,
@@ -767,6 +868,49 @@ impl EconomySession {
             ))
         })())
     }
+
+    #[func]
+    fn quote_factory_known(
+        &self,
+        world: Gd<WorldSession>,
+        candidate: i64,
+        method: GString,
+        conditions_json: GString,
+        capacity_factor: f64,
+        notebook: Gd<NotebookSession>,
+    ) -> VarDictionary {
+        response((|| {
+            let mut snapshot = world.bind().world_snapshot()?;
+            let runtime = match &self.regional {
+                Some(runtime) => runtime.clone(),
+                None => RegionalIndustry::new(&mut snapshot.region).map_err(regional_error)?,
+            };
+            let (route, settings) =
+                factory_conditions(&method.to_string(), &conditions_json.to_string())?;
+            let conditions = settings
+                .ammonia_recovery_conditions
+                .ok_or("操作または保存データの形式を確認してください。")?;
+            let quote = runtime
+                .quote_build_scaled(
+                    &snapshot.region,
+                    NodeId(u32::try_from(candidate).map_err(err)?),
+                    route,
+                    settings,
+                    chemifacta_economy::regional::FactorySize::Pilot,
+                    capacity_factor,
+                )
+                .map_err(regional_error)?;
+            Ok(known_factory_quote(
+                &quote,
+                self.live()?.economy.player_view().day,
+                crate::industry_session::known_recovery_prediction(
+                    notebook.bind().notebook(),
+                    &conditions,
+                ),
+                &snapshot.region,
+            ))
+        })())
+    }
     #[func]
     fn build_factory_conditions(
         &mut self,
@@ -881,6 +1025,10 @@ impl EconomySession {
                     &mut freight_states,
                 )
                 .map_err(regional_error)?;
+            // This gate is essential: a quote, stopped plant or waiting day is
+            // never evidence. Readouts are acquired only for committed output.
+            next.factory_recovery_history
+                .extend(measure_factory_recovery(&runtime, &report.produced)?);
             let mut produced = !report.produced.is_empty();
             if can_run
                 && report.economy.labor_paid
@@ -1128,6 +1276,202 @@ impl EconomySession {
             .ok_or("タイトル画面の「はじめから」で研究機関を立ち上げてください。".into())
     }
 }
+fn known_factory_quote(
+    quote: &chemifacta_economy::regional::FactoryQuote,
+    day: u64,
+    prediction: Value,
+    region: &chemifacta_world::Region,
+) -> Value {
+    let public = crate::regional_view::quote_view(quote, day, region);
+    let sources: Vec<_> = public["sources"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(
+            |source| json!({"material":source["material"],"x_m":source["x_m"],"z_m":source["z_m"]}),
+        )
+        .collect();
+    // Construct an allowlist rather than removing known confidential fields:
+    // future quote extensions must not silently disclose process predictions.
+    json!({"ok":true,"candidate_id":quote.candidate.0,
+        "x_m":quote.position.x_m,"z_m":quote.position.z_m,"method":quote.method.label(),
+        "construction_cost":quote.construction_silver,"size":quote.size,
+        "equipment_count":quote.equipment_count,"capacity_factor":quote.capacity_factor,
+        "start_day":day+1,"product_kg_per_day":quote.product_kg_per_day,
+        "sources":sources,"prediction":prediction,"economics_available":false})
+}
+
+fn sanitize_factory_state(
+    view: &mut Value,
+    runtime: Option<&RegionalIndustry>,
+    history: &[FactoryRecoveryMeasurement],
+) {
+    for row in view["factories"].as_array_mut().into_iter().flatten() {
+        let factory = row["id"]
+            .as_u64()
+            .and_then(|id| runtime?.factories().get(&id));
+        let operated = factory.is_some_and(|f| f.produced_days > 0);
+        if !operated {
+            for key in ["operating_cost_per_day", "inputs", "emissions"] {
+                row.as_object_mut().unwrap().remove(key);
+            }
+        }
+        row["has_actual_operation"] = json!(operated);
+        let actual = history
+            .iter()
+            .rev()
+            .find(|h| row["id"].as_u64() == Some(h.factory_id));
+        row["actual_recovery"] = actual.map_or(Value::Null, FactoryRecoveryMeasurement::view);
+    }
+    view["recovery_history"] = json!(
+        history
+            .iter()
+            .map(FactoryRecoveryMeasurement::view)
+            .collect::<Vec<_>>()
+    );
+}
+
+fn measure_factory_recovery(
+    runtime: &RegionalIndustry,
+    produced: &[u64],
+) -> Result<Vec<FactoryRecoveryMeasurement>, String> {
+    use chemifacta_core::species::Phase;
+    use chemifacta_economy::regional::FactoryStatus;
+    use chemifacta_process::{ProcessModel, soda::SodaRoute};
+    let mut measurements = Vec::new();
+    // Empty/stopped days never invoke the chemistry model for measurement.
+    if produced.is_empty() {
+        return Ok(measurements);
+    }
+    let model = ProcessModel::soda().map_err(err)?;
+    for &id in produced {
+        let factory = runtime
+            .factories()
+            .get(&id)
+            .ok_or("操作または保存データの形式を確認してください。")?;
+        if factory.status != FactoryStatus::Running || factory.produced_days == 0 {
+            return Err("操作または保存データの形式を確認してください。".into());
+        }
+        let Some(conditions) = factory.ammonia_recovery_conditions else {
+            continue;
+        };
+        if factory.method.route() != SodaRoute::Solvay {
+            continue;
+        }
+        let (_, actual, metrics) = factory
+            .soda_settings()
+            .solve(&model, SodaRoute::Solvay)
+            .map_err(err)?;
+        let feed = actual
+            .streams
+            .get("recovery-feed")
+            .ok_or("操作または保存データの形式を確認してください。")?;
+        let water_rate = feed.water_kg_s(&model).map_err(err)?;
+        let ammonia_rate = feed
+            .rates
+            .amount(&model.species("NH4+", Phase::Aqueous).map_err(err)?)
+            .0
+            + feed
+                .rates
+                .amount(&model.species("NH3", Phase::Aqueous).map_err(err)?)
+                .0;
+        // A deterministic calibrated flow-ratio readout: resolution 0.1
+        // percentage point, rectangular quantization uncertainty. This is an
+        // explicit game instrument assumption, not an experimental validation.
+        let resolution = 0.001;
+        let fraction = metrics
+            .ammonia_recovery_fraction
+            .ok_or("操作または保存データの形式を確認してください。")?;
+        let aliquot = format!("factory-{id}-day-{}", runtime.day());
+        let measurement = FactoryRecoveryMeasurement {
+            factory_id: id,
+            day: runtime.day(),
+            conditions,
+            feed_water_kg: (water_rate * factory.product_kg_per_day / metrics.product_kg_s * 1e6)
+                .round()
+                / 1e6,
+            feed_ammonia_mol_per_kg_water: (ammonia_rate / water_rate * 1e6).round() / 1e6,
+            recovery: chemifacta_lab::Measurement {
+                vessel: aliquot,
+                instrument: chemifacta_research::ammonia_recovery::FACTORY_RECOVERY.into(),
+                time_s: 86400.0,
+                value: (fraction / resolution).round() * resolution,
+                unit: chemifacta_lab::Unit::Fraction,
+                resolution,
+                standard_uncertainty: resolution / 12.0_f64.sqrt(),
+                maximum_error: resolution / 2.0,
+                calibration: chemifacta_lab::Calibration::Calibrated,
+            },
+        };
+        measurement.validate(runtime.day() + 1)?;
+        measurements.push(measurement);
+    }
+    measurements.sort_by_key(|m| (m.day, m.factory_id));
+    Ok(measurements)
+}
+
+fn import_factory_measurements(
+    history: &[FactoryRecoveryMeasurement],
+    notebook: &mut Notebook,
+) -> Result<Vec<RecordId>, String> {
+    let mut next = notebook.clone();
+    let mut records = Vec::new();
+    for measurement in history {
+        let aliquot = measurement.aliquot();
+        if let Some(existing) = next.records().find(|r| {
+            r.metadata.aliquot == aliquot
+                && r.steps.iter().any(|s| {
+                    matches!(
+                        s.operation,
+                        chemifacta_research::PlayerOperation::RecordAmmoniaFactory { .. }
+                    )
+                })
+        }) {
+            if next.recovery_conditions(existing.metadata.id) != Some(&measurement.conditions)
+                || existing.metadata.date.day != measurement.day
+                || !existing
+                    .steps
+                    .iter()
+                    .flat_map(|s| &s.report.measurements)
+                    .any(|m| m == &measurement.recovery)
+            {
+                return Err("操作または保存データの形式を確認してください。".into());
+            }
+            continue;
+        }
+        let id = RecordId(
+            next.records()
+                .map(|r| r.metadata.id.0)
+                .max()
+                .unwrap_or(0)
+                .checked_add(1)
+                .ok_or("操作または保存データの形式を確認してください。")?,
+        );
+        next.insert_recovery_factory(
+            measurement.conditions,
+            measurement.feed_water_kg,
+            measurement.feed_ammonia_mol_per_kg_water,
+            measurement.recovery.clone(),
+            RecordMetadata {
+                id,
+                date: GameDateTime {
+                    day: measurement.day,
+                    second_of_day: 0,
+                },
+                purpose: "アンモニアの回収".into(),
+                method: "アンモニアの回収".into(),
+                aliquot,
+                conditions: Default::default(),
+                notes: String::new(),
+            },
+        )
+        .map_err(err)?;
+        records.push(id);
+    }
+    *notebook = next;
+    Ok(records)
+}
+
 fn transport_quote(s: &State, mass: f64) -> Result<(FreightRequest, u64), String> {
     let transport = LogisticsState::load_json(
         s.logistics_json
@@ -1471,6 +1815,163 @@ fn regional_transport(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn factory_measurements_require_actual_production_and_survive_save_and_notebook_import() {
+        use chemifacta_economy::{LedgerCategory, regional::FactorySize};
+        use chemifacta_industry::{public::PublicScenario, scenario::fully_surveyed_knowledge};
+        use chemifacta_process::soda::{SodaRoute, SodaSettings};
+        use chemifacta_research::ammonia_recovery::RecoveryPredictionScope;
+        let mut region = chemifacta_world::Region::generate(0x4348454d).unwrap();
+        for report in fully_surveyed_knowledge(&region).unwrap().reports() {
+            region.apply_survey(report.clone()).unwrap();
+        }
+        let topology = PublicScenario::build(&region, region.knowledge()).unwrap();
+        let city = region.truth().cities()[0].position;
+        let site = topology
+            .network
+            .nodes()
+            .values()
+            .find(|n| n.position == city)
+            .unwrap()
+            .id;
+        let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+        let mut state = State::new(9).unwrap();
+        state
+            .economy
+            .credit(LedgerCategory::Sale, 100_000_000, "instrument test capital")
+            .unwrap();
+        let conditions = RecoveryConditions::default();
+        let settings = SodaSettings {
+            ammonia_recovery_conditions: Some(conditions),
+            ..SodaSettings::default()
+        };
+        let quote = runtime
+            .quote_build_scaled(
+                &region,
+                site,
+                SodaRoute::Solvay,
+                settings.clone(),
+                FactorySize::Pilot,
+                0.1,
+            )
+            .unwrap();
+        let prediction =
+            crate::industry_session::known_recovery_prediction(&Notebook::default(), &conditions);
+        let known_quote = known_factory_quote(&quote, 1, prediction, &region);
+        assert_eq!(known_quote["construction_cost"], quote.construction_silver);
+        assert_eq!(known_quote["product_kg_per_day"], quote.product_kg_per_day);
+        assert!(!known_quote["sources"].as_array().unwrap().is_empty());
+        for source in known_quote["sources"].as_array().unwrap() {
+            assert_eq!(source.as_object().unwrap().len(), 3);
+            assert!(source.get("transport_cost").is_none());
+            assert!(source.get("kg_per_day").is_none());
+        }
+        for key in [
+            "operating_cost_per_day",
+            "feeds",
+            "outputs",
+            "transport_cost",
+            "ammonia_recovery_fraction",
+        ] {
+            assert!(known_quote.get(key).is_none(), "{key}");
+        }
+        assert!(known_quote["prediction"]["fraction"].is_null());
+        let id = runtime
+            .build_scaled(
+                &mut region,
+                site,
+                SodaRoute::Solvay,
+                settings,
+                FactorySize::Pilot,
+                0.1,
+                &mut state.economy,
+            )
+            .unwrap();
+        assert!(measure_factory_recovery(&runtime, &[]).unwrap().is_empty());
+        assert!(measure_factory_recovery(&runtime, &[id]).is_err());
+        let mut view = crate::regional_view::industry_view(Some(&runtime), &state.product).unwrap();
+        sanitize_factory_state(&mut view, Some(&runtime), &[]);
+        let row = &view["factories"][0];
+        assert_eq!(row["has_actual_operation"], false);
+        for key in ["operating_cost_per_day", "inputs", "emissions"] {
+            assert!(row.get(key).is_none());
+        }
+        for _ in 0..12 {
+            let report = runtime
+                .advance_day(&mut region, &mut state.economy)
+                .unwrap();
+            let measured = measure_factory_recovery(&runtime, &report.produced).unwrap();
+            assert_eq!(measured.len(), report.produced.len());
+            state.factory_recovery_history.extend(measured);
+            if !state.factory_recovery_history.is_empty() {
+                break;
+            }
+        }
+        assert_eq!(state.factory_recovery_history.len(), 1);
+        let actual = &state.factory_recovery_history[0];
+        assert_eq!(actual.factory_id, id);
+        assert_eq!(actual.day, runtime.day());
+        assert!(actual.recovery.maximum_error > 0.0);
+        assert!(
+            (actual.recovery.value * 1000.0 - (actual.recovery.value * 1000.0).round()).abs()
+                < 1e-10
+        );
+        assert!(
+            actual.view()["display"]
+                .as_str()
+                .unwrap()
+                .starts_with("実績の回収率 ")
+        );
+        state.validate().unwrap();
+        let saved = serde_json::to_string(&state).unwrap();
+        let restored: State = serde_json::from_str(&saved).unwrap();
+        restored.validate().unwrap();
+        assert_eq!(
+            state.factory_recovery_history,
+            restored.factory_recovery_history
+        );
+        let mut notebook = Notebook::default();
+        let imported =
+            import_factory_measurements(&restored.factory_recovery_history, &mut notebook).unwrap();
+        assert_eq!(imported.len(), 1);
+        assert_eq!(
+            notebook.record(imported[0]).unwrap().metadata.aliquot,
+            actual.aliquot()
+        );
+        assert_eq!(
+            notebook.record(imported[0]).unwrap().metadata.date.day,
+            actual.day
+        );
+        let before = serde_json::to_string(&notebook).unwrap();
+        assert!(
+            import_factory_measurements(&restored.factory_recovery_history, &mut notebook)
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(before, serde_json::to_string(&notebook).unwrap());
+        let mut conflicting = restored.factory_recovery_history.clone();
+        conflicting[0].recovery.value += 0.001;
+        assert!(import_factory_measurements(&conflicting, &mut notebook).is_err());
+        assert_eq!(before, serde_json::to_string(&notebook).unwrap());
+        assert_eq!(
+            notebook
+                .recovery_prediction_queries(RecoveryPredictionScope::Total)
+                .len(),
+            1
+        );
+        let prediction = crate::industry_session::known_recovery_prediction(&notebook, &conditions);
+        assert_eq!(prediction["fraction"], actual.recovery.value);
+        let roundtrip: Notebook = serde_json::from_str(&before).unwrap();
+        assert_eq!(
+            crate::industry_session::known_recovery_prediction(&roundtrip, &conditions),
+            prediction
+        );
+        let mut corrupt = restored;
+        corrupt.factory_recovery_history[0].day = corrupt.economy.player_view().day;
+        assert!(corrupt.validate().is_err());
+    }
+
     #[test]
     fn finite_sandbox_samples_meet_order_quantity_and_delivery_replays() {
         use chemifacta_lab::{Operation::*, Selection};

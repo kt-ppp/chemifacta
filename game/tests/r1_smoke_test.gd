@@ -135,7 +135,8 @@ func run() -> void:
 	view.notebook_source.select(view.notebook_source.item_count-1)
 	view.refresh()
 	check(view.options().after_conditions == JSON.stringify(choices.choices[-1].conditions), "selected factory conditions are full pilot conditions")
-	check(view.recovery_value.text.contains("モデルによる推定"), "computed recovery is labeled as model estimate")
+	check(not view.recovery_value.text.contains("モデルによる推定") and view.result.after.recovery == null, "legacy pilot model summaries cannot masquerade as measured recovery predictions")
+	check(view.recovery_value.text == "この条件の回収率は、まだ測っていません。", "missing measurements use approved R2 wording")
 	check(view.find_child("LocationRecovery",true,false) == null, "recovery slider removed")
 	await capture("location-operating-conditions")
 	# Build from the actual selected pilot settings, then run and restore it.

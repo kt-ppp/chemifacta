@@ -8,6 +8,8 @@ use crate::{PlayerOperation, Procedure, RecordId, ResearchError, SampleId, requi
 /// Units are exact labels: graph extraction never silently converts units.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum QuantityUnit {
+    MolPerKilogramWater,
+    Metre,
     Kilogram,
     Kelvin,
     CubicMetre,
@@ -21,6 +23,8 @@ pub enum QuantityUnit {
 impl From<Unit> for QuantityUnit {
     fn from(unit: Unit) -> Self {
         match unit {
+            Unit::MolPerKilogramWater => Self::MolPerKilogramWater,
+            Unit::Metre => Self::Metre,
             Unit::Fraction => Self::Fraction,
             Unit::Kilogram => Self::Kilogram,
             Unit::Kelvin => Self::Kelvin,

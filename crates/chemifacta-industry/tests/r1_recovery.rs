@@ -12,6 +12,44 @@ use chemifacta_process::{
 use chemifacta_world::Region;
 
 #[test]
+fn r2_single_columns_price_height_and_internals_without_research_state() {
+    use chemifacta_core::ammonia_recovery::ContactorDesign::*;
+    use chemifacta_industry::capital::estimated_construction_cost;
+    use chemifacta_process::equipment::{Dimensions, Scale};
+    let model = ProcessModel::soda().unwrap();
+    let mut conditions = RecoveryConditions::improved();
+    let quote = |c| {
+        estimated_construction_cost(
+            20,
+            SodaRoute::Solvay,
+            &SodaSettings {
+                ammonia_recovery_conditions: Some(c),
+                ..Default::default()
+            },
+            Dimensions::preset(Scale::Pilot),
+            &model,
+        )
+        .unwrap()
+    };
+    let legacy = quote(conditions);
+    conditions.contactor = Some(SieveTray);
+    conditions.absorber.contactor = Some(SieveTray);
+    let sieve = quote(conditions);
+    assert!(sieve < legacy);
+    conditions.contactor = Some(BubbleCapTray);
+    conditions.absorber.contactor = Some(BubbleCapTray);
+    assert!(quote(conditions) > sieve);
+    conditions.stages *= 2;
+    assert!(quote(conditions) > sieve);
+    conditions.contactor = Some(Packed { height_m: 2.0 });
+    conditions.absorber.contactor = conditions.contactor;
+    let low = quote(conditions);
+    conditions.contactor = Some(Packed { height_m: 4.0 });
+    conditions.absorber.contactor = conditions.contactor;
+    assert!(quote(conditions) > low);
+}
+
+#[test]
 fn conditions_control_actual_boundaries_and_scalar_recovery_cannot_override_them() {
     let model = ProcessModel::soda().unwrap();
     let settings = |c, old| SodaSettings {

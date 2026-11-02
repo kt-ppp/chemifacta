@@ -6,6 +6,7 @@ mod chemistry;
 pub use brine_adapter::*;
 mod instruments;
 mod salt_operations;
+mod test_tower;
 pub use salt_operations::FLAME_ASSUMPTIONS;
 pub mod model;
 pub mod salt_lake;
@@ -377,6 +378,23 @@ impl Lab {
         rng: &mut u64,
     ) -> Result<(), LabError> {
         match op {
+            Operation::RunAmmoniaTestTower {
+                vessel,
+                lime_stock,
+                steam_stock,
+                absorber,
+                conditions,
+            } => self.test_ammonia_tower(
+                b,
+                vessel,
+                lime_stock,
+                steam_stock,
+                absorber,
+                conditions,
+                true,
+                r,
+                rng,
+            )?,
             Operation::RecoverAmmoniaPilot {
                 vessel,
                 lime_stock,
@@ -384,16 +402,30 @@ impl Lab {
                 absorber,
                 conditions,
             } => {
-                self.distill_ammonia(
-                    b,
-                    vessel,
-                    lime_stock,
-                    steam_stock,
-                    absorber,
-                    conditions,
-                    false,
-                    r,
-                )?;
+                if conditions.contactor.is_some() || conditions.absorber.contactor.is_some() {
+                    self.test_ammonia_tower(
+                        b,
+                        vessel,
+                        lime_stock,
+                        steam_stock,
+                        absorber,
+                        conditions,
+                        false,
+                        r,
+                        rng,
+                    )?;
+                } else {
+                    self.distill_ammonia(
+                        b,
+                        vessel,
+                        lime_stock,
+                        steam_stock,
+                        absorber,
+                        conditions,
+                        false,
+                        r,
+                    )?;
+                }
             }
             Operation::DistillAmmonia {
                 vessel,
@@ -635,6 +667,11 @@ impl Lab {
                     return Err(LabError::Invalid("tare only applies to a balance".into()));
                 }
                 let (truth, unit) = match i.kind {
+                    InstrumentKind::AmmoniaConcentration => {
+                        return Err(LabError::Invalid(
+                            "use the test tower concentration assay".into(),
+                        ));
+                    }
                     InstrumentKind::Balance => (
                         self.chemistry.mass(&v.inventory)? + v.spec.tare_kg - tare_kg,
                         Unit::Kilogram,

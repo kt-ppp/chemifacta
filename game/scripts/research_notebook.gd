@@ -556,6 +556,8 @@ static func operation_text(operation: Variant) -> String:
 	var kind := str(operation.keys()[0])
 	var data: Dictionary = operation[kind] if operation[kind] is Dictionary else {}
 	match kind:
+		"RunAmmoniaTestTower": return "小型の試験塔"
+		"RecordAmmoniaFactory": return "実績の回収率"
 		"DistillAmmonia": return "蒸留して気体を吸収瓶へ"
 		"RecoverAmmoniaPilot": return "アンモニアの回収"
 		"CalculateAmmoniaRecovery": return "回収率を計算する"
@@ -600,7 +602,7 @@ static func vessel_name(id: String) -> String:
 
 
 static func instrument_name(id: String) -> String:
-	return str({"recovery-volume": "終点までの滴下量", "recovery-ph": "pH計", "recovery-back-titration": "回収率", "client-inspection-mass": "依頼主の天秤", "balance": "天秤", "ph-meter": "pH計", "thermometer": "温度計", "cylinder": "メスシリンダー"}.get(id, id))
+	return str({"test-tower-inlet-concentration": "入口の濃度", "test-tower-outlet-concentration": "出口の濃度", "test-tower-inferred-stage-efficiency": "段効率", "test-tower-inferred-hetp": "等価段の高さ", "test-tower-measured-stripping-recovery": "回収率", "pilot-measured-total-recovery": "回収率", "factory-total-ammonia-recovery": "実績の回収率", "pilot-recovered-concentration": "出口の濃度", "recovery-volume": "終点までの滴下量", "recovery-ph": "pH計", "recovery-back-titration": "回収率", "client-inspection-mass": "依頼主の天秤", "balance": "天秤", "ph-meter": "pH計", "thermometer": "温度計", "cylinder": "メスシリンダー"}.get(id, id))
 
 
 static func notice_text(notices: Array) -> String:

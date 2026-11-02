@@ -2,11 +2,13 @@
 //! Complete laboratory/pilot artifacts remain in the backend archive.
 use std::collections::BTreeMap;
 
-use chemifacta_core::ammonia_recovery::RecoveryConditions;
+use chemifacta_core::ammonia_recovery::{ContactorDesign, RecoveryConditions};
 use chemifacta_lab::{ExperimentRecord, Lab, Unit, ammonia_recovery as lab};
 use chemifacta_research::{
     GameDateTime, KnowledgeStage, Notebook, RecordId, RecordMetadata,
-    ammonia_recovery::RecoveryStudy,
+    ammonia_recovery::{
+        RecoveryPrediction, RecoveryPredictionQuery, RecoveryPredictionScope, RecoveryStudy,
+    },
 };
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -27,6 +29,10 @@ struct Pilot {
 #[serde(deny_unknown_fields)]
 struct RecoveryFile {
     conditions: RecoveryConditions,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    efficiency_study: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    hetp_study: bool,
     serial: u64,
     prediction_epoch: u64,
     experiment_prediction_epoch: u64,
@@ -108,10 +114,44 @@ impl RecoveryFile {
                 p.recovery_fraction*100.0, (p.residual_ammonia_mol+p.vent_nh3_mol)*0.01703052*86400.0/seconds,
                 p.vent_nh3_mol*0.01703052*86400.0/seconds, p.heat_required_j/seconds/1000.0))
         }).unwrap_or_default();
-        json!({"ok":true,"conditions":self.conditions,"default_conditions":RecoveryConditions::default(),
+        let measured = |instrument: &str| {
+            self.experiment.as_ref().and_then(|record| {
+                record
+                    .steps
+                    .iter()
+                    .flat_map(|s| &s.result.measurements)
+                    .find(|m| m.instrument == instrument)
+            })
+        };
+        let inlet = measured(lab::TOWER_INLET_CONCENTRATION);
+        let outlet = measured(lab::TOWER_OUTLET_CONCENTRATION);
+        let efficiency = measured(lab::TOWER_EFFICIENCY);
+        let hetp = measured(lab::TOWER_HETP);
+        let mut tower_text = String::new();
+        if let (Some(inlet), Some(outlet)) = (inlet, outlet) {
+            tower_text = format!(
+                "入口の濃度 {:.6} mol/kg-water\n出口の濃度 {:.6} mol/kg-water",
+                inlet.value, outlet.value
+            );
+        }
+        if let Some(m) = efficiency {
+            tower_text.push_str(&format!(
+                "\n段効率 {:.4}（±{:.4}）",
+                m.value, m.standard_uncertainty
+            ));
+        }
+        if let Some(m) = hetp {
+            tower_text.push_str(&format!(
+                "\n等価段の高さ {:.4} m（±{:.4}）",
+                m.value, m.standard_uncertainty
+            ));
+        }
+        json!({"ok":true,"conditions":self.conditions,"default_conditions":initial_conditions(),
             "lab_text":lab_text,"pilot_text":pilot_text,"ph":ph,"used_ml":used_ml,
             "measured_recovery":recovery.map(|m|m.value),"blank":self.blank,"last_record":self.last_record,
-            "pilot_count":self.pilots.len()})
+            "pilot_count":self.pilots.len(),"tower_text":tower_text,
+            "tower_efficiency":efficiency.map(|m| m.value), "tower_hetp_m":hetp.map(|m|m.value),
+            "efficiency_study":self.efficiency_study,"hetp_study":self.hetp_study})
     }
 }
 
@@ -127,7 +167,10 @@ pub(crate) struct RecoverySession {
 impl IRefCounted for RecoverySession {
     fn init(base: Base<RefCounted>) -> Self {
         Self {
-            file: RecoveryFile::default(),
+            file: RecoveryFile {
+                conditions: initial_conditions(),
+                ..Default::default()
+            },
             live_lab: None,
             base,
         }
@@ -194,6 +237,57 @@ impl RecoverySession {
     }
 
     #[func]
+    fn run_test_tower(&mut self, input: GString, blank: bool) -> VarDictionary {
+        response((|| {
+            let conditions = parse_conditions(&input.to_string())?;
+            let serial = self
+                .file
+                .serial
+                .checked_add(1)
+                .ok_or("experiment ID overflow")?;
+            let mut experiment = lab::recovery_lab_with_trap(
+                serial,
+                blank,
+                conditions.absorber.temperature_k,
+                100.0,
+            )
+            .map_err(reason)?;
+            lab::run_test_tower(&mut experiment, &conditions).map_err(reason)?;
+            self.file.serial = serial;
+            self.file.conditions = conditions;
+            self.file.experiment = Some(experiment.record());
+            self.live_lab = Some(experiment);
+            self.file.blank = blank;
+            self.file.experiment_prediction_epoch = self.file.prediction_epoch;
+            Ok(self.file.state())
+        })())
+    }
+
+    #[func]
+    fn prediction_view(
+        &self,
+        notebook: Gd<NotebookSession>,
+        input: GString,
+        total: bool,
+    ) -> VarDictionary {
+        response((|| {
+            let conditions = parse_conditions(&input.to_string())?;
+            let query = RecoveryPredictionQuery {
+                conditions,
+                scope: if total {
+                    RecoveryPredictionScope::Total
+                } else {
+                    RecoveryPredictionScope::Stripping
+                },
+                feed_water_kg: if total { 10.0 } else { 0.1 },
+                feed_ammonia_mol_per_kg_water: 0.1,
+            };
+            let prediction = notebook.bind().recovery_notebook().predict_recovery(&query);
+            Ok(prediction_value(prediction))
+        })())
+    }
+
+    #[func]
     fn titrate(&mut self, dose_ml: f64) -> VarDictionary {
         response((|| {
             if self.live_lab.is_none() {
@@ -224,7 +318,17 @@ impl RecoverySession {
         response((|| {
             let mut file = self.file.clone();
             let mut note = notebook.bind().recovery_notebook().clone();
-            let metadata = file.metadata(&note, u64::try_from(day).map_err(reason)?)?;
+            let mut metadata = file.metadata(&note, u64::try_from(day).map_err(reason)?)?;
+            if file.experiment.as_ref().is_some_and(|r| {
+                r.steps.iter().any(|s| {
+                    matches!(
+                        s.operation,
+                        chemifacta_lab::Operation::RunAmmoniaTestTower { .. }
+                    )
+                })
+            }) {
+                metadata.method = "小型の試験塔".into();
+            }
             let experiment = file.experiment.as_ref().ok_or("no laboratory record")?;
             let id = file
                 .study
@@ -258,6 +362,33 @@ impl RecoverySession {
                 .study
                 .add_claim(&mut note, statement.to_string())
                 .map_err(reason)?;
+            file.efficiency_study = file
+                .study
+                .latest_record()
+                .and_then(|record| file.study.reading(record).ok())
+                .and_then(|source| {
+                    note.record(source.record)
+                        .and_then(|r| r.steps.get(source.step))
+                })
+                .is_some_and(|step| {
+                    step.report.measurements.iter().any(|m| {
+                        m.instrument == lab::TOWER_EFFICIENCY || m.instrument == lab::TOWER_HETP
+                    })
+                });
+            file.hetp_study = file
+                .study
+                .latest_record()
+                .and_then(|record| file.study.reading(record).ok())
+                .and_then(|source| {
+                    note.record(source.record)
+                        .and_then(|r| r.steps.get(source.step))
+                })
+                .is_some_and(|step| {
+                    step.report
+                        .measurements
+                        .iter()
+                        .any(|m| m.instrument == lab::TOWER_HETP)
+                });
             notebook.bind_mut().commit_recovery_notebook(note);
             self.file = file;
             Ok(json!({"ok":true,"claim_id":id}))
@@ -282,7 +413,11 @@ impl RecoverySession {
                 .predict(
                     &mut note,
                     (expected - tolerance).max(0.0),
-                    (expected + tolerance).min(1.0),
+                    if file.hetp_study {
+                        expected + tolerance
+                    } else {
+                        (expected + tolerance).min(1.0)
+                    },
                 )
                 .map_err(reason)?;
             file.prediction_epoch = file
@@ -384,9 +519,8 @@ impl RecoverySession {
     fn operating_choices(&self, notebook: Gd<NotebookSession>) -> VarDictionary {
         let note = notebook.bind();
         let note = note.recovery_notebook();
-        let mut choices = vec![
-            json!({"label":"既定の条件（記録なし）","conditions":RecoveryConditions::default()}),
-        ];
+        let mut choices =
+            vec![json!({"label":"既定の条件（記録なし）","conditions":initial_conditions()})];
         for claim in note.claims() {
             if !matches!(
                 note.assess_claim(claim.id).map(|a| a.stage),
@@ -492,6 +626,17 @@ impl RecoverySession {
     }
 }
 
+fn initial_conditions() -> RecoveryConditions {
+    RecoveryConditions {
+        contactor: Some(ContactorDesign::SieveTray),
+        absorber: chemifacta_core::ammonia_recovery::AbsorberConditions {
+            contactor: Some(ContactorDesign::SieveTray),
+            ..Default::default()
+        },
+        ..Default::default()
+    }
+}
+
 pub(crate) fn parse_conditions(input: &str) -> Result<RecoveryConditions, String> {
     let mut value: Value = serde_json::from_str(input).map_err(reason)?;
     // Godot's JSON parser represents even integral JSON numbers as f64.
@@ -511,6 +656,26 @@ pub(crate) fn parse_conditions(input: &str) -> Result<RecoveryConditions, String
     conditions.validate().map_err(reason)?;
     Ok(conditions)
 }
+fn prediction_value(prediction: RecoveryPrediction) -> Value {
+    match prediction {
+        RecoveryPrediction::Unmeasured => {
+            json!({"ok":true,"status":"unmeasured","text":"この条件の回収率は、まだ測っていません。"})
+        }
+        RecoveryPrediction::Unsupported => {
+            json!({"ok":true,"status":"unsupported","text":"この条件は、記録の範囲外です。推定できません。"})
+        }
+        RecoveryPrediction::Estimate {
+            fraction,
+            standard_uncertainty,
+            maximum_error,
+            records,
+        } => json!({
+            "ok":true,"status":"estimate","fraction":fraction,"standard_uncertainty":standard_uncertainty,
+            "maximum_error":maximum_error,"records":records,
+            "text":format!("あなたの記録からの推定：回収率 {:.2}%（±{:.2}）", fraction*100.0, standard_uncertainty*100.0)
+        }),
+    }
+}
 fn reason(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
@@ -528,6 +693,12 @@ fn response(value: Result<Value, String>) -> VarDictionary {
     match value {
         Ok(value) => dictionary(value),
         Err(error) => {
+            if error.contains("R2 ") {
+                let message = "この条件は、記録の範囲外です。推定できません。";
+                return dictionary(
+                    json!({"ok":false,"status":"unsupported","text":message,"error":{"kind":"Recovery","message":message}}),
+                );
+            }
             godot_warn!("R1 diagnostic: {error}");
             dictionary(
                 json!({"ok":false,"error":{"kind":"Recovery","message":"操作または保存データの形式を確認してください。"}}),
@@ -567,6 +738,56 @@ fn variant(value: Value) -> Variant {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn new_game_uses_physical_internals_while_legacy_defaults_remain_compatible() {
+        let initial = initial_conditions();
+        assert_eq!(initial.contactor, Some(ContactorDesign::SieveTray));
+        assert_eq!(initial.absorber.contactor, Some(ContactorDesign::SieveTray));
+        assert_eq!(RecoveryConditions::default().contactor, None);
+        assert_eq!(RecoveryConditions::default().absorber.contactor, None);
+        initial.validate().unwrap();
+    }
+
+    #[test]
+    fn prediction_projection_never_fills_missing_measurements_with_model_values() {
+        for (prediction, status) in [
+            (RecoveryPrediction::Unmeasured, "unmeasured"),
+            (RecoveryPrediction::Unsupported, "unsupported"),
+        ] {
+            let public = prediction_value(prediction);
+            assert_eq!(public["status"], status);
+            assert!(public.get("fraction").is_none());
+            assert!(public.get("standard_uncertainty").is_none());
+            assert!(public.get("maximum_error").is_none());
+        }
+        let public = prediction_value(RecoveryPrediction::Estimate {
+            fraction: 0.123,
+            standard_uncertainty: 0.002,
+            maximum_error: 0.005,
+            records: vec![RecordId(17)],
+        });
+        assert_eq!(public["fraction"], 0.123);
+        assert_eq!(public["records"], json!([17]));
+        assert!(public["text"].as_str().unwrap().contains("12.30%"));
+    }
+
+    #[test]
+    fn selected_hardware_without_an_assay_exposes_no_measured_performance() {
+        let file = RecoveryFile {
+            conditions: RecoveryConditions {
+                contactor: Some(chemifacta_core::ammonia_recovery::ContactorDesign::BubbleCapTray),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let public = file.state();
+        assert!(public["tower_efficiency"].is_null());
+        assert!(public["tower_hetp_m"].is_null());
+        assert!(public["measured_recovery"].is_null());
+        assert_eq!(public["tower_text"], "");
+        assert_eq!(public["pilot_text"], "");
+    }
 
     #[test]
     fn godot_json_integer_representation_preserves_operating_conditions() {
