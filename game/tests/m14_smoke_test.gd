@@ -1,4 +1,5 @@
 extends SceneTree
+const T = preload("res://tests/text_check.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Archive = preload("res://scripts/workspace_archive.gd")
 const Fixture = preload("res://tests/m14_fixture.gd")
@@ -143,7 +144,7 @@ func run() -> void:
 	for point: Dictionary in current_scene.map.environment_data.get("points", []):
 		if point.get("is_lake", false):
 			var text: String = current_scene.map.environment_text(point)
-			check(text.contains(str(TranslationServer.translate("region_map.environment_text.text"))) and text.contains(str(TranslationServer.translate("region_map.environment_text.text_3")).substr(21, 13)) and not text.contains(str(TranslationServer.translate("region_map.environment_text.text_6"))), "natural lake excluded from drinking-water exceedance warning")
+			check(text.contains(str(TranslationServer.translate("region_map.environment_text.text"))) and T.has_all(text, "region_map.environment_text.text_3") and not text.contains(str(TranslationServer.translate("region_map.environment_text.text_6"))), "natural lake excluded from drinking-water exceedance warning")
 	check(current_scene.map.water_scale_max >= 250 and current_scene.map._water_color(0) != current_scene.map._water_color(current_scene.map.water_scale_max), "continuous river color scale covers reference")
 	var notebook: Node = root.get_node("NotebookWorkspace")
 	check(notebook.save_workspace(SAVE).ok, "integrated save")

@@ -93,7 +93,7 @@ func refresh() -> void:
 		var amount := int(entry.get("amount", 0))
 		var category := str(entry.get("category", ""))
 		var category_label := str(CATEGORIES.get(category, category if category in CATEGORIES.values() else tr("ledger.refresh.category_label")))
-		var amount_label := _cells(line, tr("ledger.refresh.amount_label") % int(entry.get("day", 1)), category_label, SavedText.display(entry.get("description", "")), Bar.money(amount, true))
+		var amount_label := _cells(line, tr("ledger.refresh.amount_label") % int(entry.get("day", 1)), category_label, SavedText.ledger(entry.get("description", "")), Bar.money(amount, true))
 		amount_label.add_theme_color_override("font_color", Color("E3564C") if amount < 0 else Color("6CC96B"))
 	_scroll.set_deferred("scroll_vertical", previous_scroll)
 
@@ -109,18 +109,23 @@ func _render_loans() -> void:
 		var text: Label
 		if active.has(kind):
 			var loan: Dictionary = active[kind]
-			text = View.label(tr("ledger.render_loans.text") % [str(loan.get("name", quote.get("name", ""))), Bar.money(int(loan.get("remaining_balance", 0))), Bar.money(int(loan.get("daily_payment", 0)))], "MonoLabel", true)
+			text = View.label(tr("ledger.render_loans.text") % [_loan_name(kind), Bar.money(int(loan.get("remaining_balance", 0))), Bar.money(int(loan.get("daily_payment", 0)))], "MonoLabel", true)
 			line.add_child(text)
 			if int(loan.get("arrears", 0)) > 0:
 				line.add_child(View.label(tr("ledger.render_loans.label") + Bar.money(int(loan.arrears)), "DangerLabel"))
 			View.button(line, tr("ledger.render_loans.button"), request_loan.bind(kind, true)).name = "RepayLoan_" + kind
 		else:
-			text = View.label(tr("ledger.render_loans.text_2") % [str(quote.get("name", "")), Bar.money(int(quote.get("principal", 0))), _rate(quote), int(quote.get("repayment_years", 0))], "MonoLabel", true)
+			text = View.label(tr("ledger.render_loans.text_2") % [_loan_name(kind), Bar.money(int(quote.get("principal", 0))), _rate(quote), int(quote.get("repayment_years", 0))], "MonoLabel", true)
 			line.add_child(text)
 			var borrow := View.button(line, tr("ledger.render_loans.button_2"), request_loan.bind(kind, false))
 			borrow.name = "BorrowLoan_" + kind
 			borrow.disabled = not quote.get("can_borrow", true) or int(state.get("arrears_total", 0)) > 0
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+func _loan_name(kind: String) -> String:
+	var key := "ledger.loan_names." + kind
+	var name := tr(key)
+	return kind if name == key else name
 
 func request_loan(kind: String, repayment: bool = false) -> Dictionary:
 	var quote: Dictionary = {}

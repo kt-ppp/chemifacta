@@ -514,7 +514,7 @@ impl HighTemperatureDatabase {
             warnings.push("Linear interpolation of tabulated H/S/Cp; interpolated derivatives need not be thermodynamically exact.".into());
         }
         if entry.constant_cp_range.is_some() {
-            warnings.push("Estimated: constant-Cp approximation (推算・Cp一定近似), not measured high-temperature thermochemistry; restricted to explicit range.".into());
+            warnings.push("Estimated: constant-Cp approximation, not measured high-temperature thermochemistry; restricted to explicit range.".into());
         }
         Ok(ThermalState {
             temperature,

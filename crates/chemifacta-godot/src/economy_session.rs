@@ -311,7 +311,7 @@ impl EconomySession {
                 .repay_loan(&kind.to_string())
                 .map_err(econ_error)?;
             Ok(
-                json!({"ok":report.paid,"report":report,"error":{"kind":"sandbox","message":report.message},"state":self.player_view()?}),
+                json!({"ok":report.paid,"report":report,"error":{"kind":"sandbox","message":repayment_message(&report)},"state":self.player_view()?}),
             )
         })())
     }
@@ -413,13 +413,13 @@ impl EconomySession {
                 .into_iter()
                 .find(|o| o.id == id.to_string())
                 .ok_or("order")?;
-            let messages =
-                report
-                    .inspection
-                    .failure_messages(chemifacta_challenge::AcceptanceConditions {
-                        minimum_nacl_mass_fraction: conditions.minimum_mass_fraction,
-                        minimum_mass_kg: conditions.minimum_mass_kg,
-                    });
+            let messages = crate::challenge_session::failure_messages(
+                &report.inspection,
+                chemifacta_challenge::AcceptanceConditions {
+                    minimum_nacl_mass_fraction: conditions.minimum_mass_fraction,
+                    minimum_mass_kg: conditions.minimum_mass_kg,
+                },
+            );
             let result = json!({"ok":true,"report":report.inspection,"credited_funds":report.credited_funds,"failure_messages":messages,"state":next.view()?});
             if let Some(candidate) = lab_candidate {
                 lab.bind_mut().replace_session(candidate);
@@ -1310,7 +1310,7 @@ fn known_factory_quote(
     // Construct an allowlist rather than removing known confidential fields:
     // future quote extensions must not silently disclose process predictions.
     json!({"ok":true,"candidate_id":quote.candidate.0,
-        "x_m":quote.position.x_m,"z_m":quote.position.z_m,"method":quote.method.label(),
+        "x_m":quote.position.x_m,"z_m":quote.position.z_m,"method":crate::regional_view::method_name(quote.method),
         "construction_cost":quote.construction_silver,"size":quote.size,
         "equipment_count":quote.equipment_count,"capacity_factor":quote.capacity_factor,
         "start_day":day+1,"product_kg_per_day":quote.product_kg_per_day,
@@ -1716,6 +1716,19 @@ fn response(r: Result<Value, String>) -> VarDictionary {
     }
 }
 
+/// Why a repayment was not made (`None` once paid): the funds it needed.
+fn repayment_message(report: &chemifacta_economy::LoanRepaymentReport) -> Option<String> {
+    (!report.paid).then(|| {
+        crate::translation::format_source(
+            "RUST_ECONOMY_LOAN_INSUFFICIENT_FUNDS",
+            &[
+                ("{}", chemifacta_economy::format_silver(report.required)),
+                ("{}", chemifacta_economy::format_silver(report.available)),
+            ],
+        )
+    })
+}
+
 fn regional_error(error: chemifacta_economy::regional::RegionalError) -> String {
     match error {
         // Classified by the error kind: the upstream Display text is never
@@ -1726,7 +1739,7 @@ fn regional_error(error: chemifacta_economy::regional::RegionalError) -> String 
         chemifacta_economy::regional::RegionalError::MissingSource(s) => {
             crate::translation::format_source(
                 "RUST_ECONOMY_ERROR_MISSING_SOURCE",
-                &[("{s}", s.to_string())],
+                &[("{s}", crate::regional_view::material_label(s).to_string())],
             )
         }
         chemifacta_economy::regional::RegionalError::Economy(e) => econ_error(e),
@@ -1766,8 +1779,8 @@ fn factory_settings(
         return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
     }
     let route = match method {
-        "leblanc" | "硫酸塩法" => SodaRoute::Leblanc,
-        "solvay" | "アンモニア法" => SodaRoute::Solvay,
+        "leblanc" | "sulfate" | "硫酸塩法" => SodaRoute::Leblanc,
+        "solvay" | "ammonia" | "アンモニア法" => SodaRoute::Solvay,
         _ => return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into()),
     };
     Ok((

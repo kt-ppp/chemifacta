@@ -3,8 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use chemifacta_core::{element::ElementTable, formula::Formula};
-use chemifacta_economy::regional::{FactoryQuote, RegionalIndustry, material_label};
+use chemifacta_economy::regional::{FactoryMethod, FactoryQuote, RegionalIndustry};
 use chemifacta_environment::{Point, Stock};
+use chemifacta_industry::Material;
 use chemifacta_lab::{ChemicalAmount, Vessel, VesselSpec};
 use chemifacta_world::Region;
 use serde_json::{Value, json};
@@ -53,12 +54,38 @@ pub(crate) fn quote_view(quote: &FactoryQuote, day: u64, region: &Region) -> Val
     }
     let sources: Vec<_> = supplies.into_values().collect();
     json!({"ok":true,"candidate_id":quote.candidate.0,"x_m":quote.position.x_m,"z_m":quote.position.z_m,
-        "method":quote.method.label(),"method_code":method_code(quote.method),"construction_cost":quote.construction_silver,"sources":sources,
+        "method":method_name(quote.method),"method_code":method_code(quote.method),"construction_cost":quote.construction_silver,"sources":sources,
         "size":quote.size,"equipment_count":quote.equipment_count,"capacity_factor":quote.capacity_factor,
         "start_day":day+1,"product_kg_per_day":quote.product_kg_per_day})
 }
-/// Stable codes for the screen to look up its own wording; the upstream
-/// Japanese labels stay only as the save-compatible `method` value.
+/// Display name of a regional feed or product (the upstream crate keeps only
+/// the ledger's stored original, `chemifacta_economy::saved::material`).
+pub(crate) fn material_label(material: Material) -> &'static str {
+    use crate::translation::source;
+    match material {
+        Material::Salt => source("RUST_REGIONAL_MATERIAL_SALT"),
+        Material::Brine => source("RUST_REGIONAL_MATERIAL_BRINE"),
+        Material::Limestone => source("RUST_REGIONAL_MATERIAL_LIMESTONE"),
+        Material::FuelCarbon | Material::ReducingCarbon => source("RUST_REGIONAL_MATERIAL_CARBON"),
+        Material::Water => source("RUST_REGIONAL_MATERIAL_WATER"),
+        Material::SulfuricAcid => source("RUST_REGIONAL_MATERIAL_ACID"),
+        Material::Sulfur => source("RUST_REGIONAL_MATERIAL_SULFUR"),
+        Material::Ammonia => source("RUST_REGIONAL_MATERIAL_AMMONIA"),
+        Material::CarbonDioxide => source("RUST_REGIONAL_MATERIAL_CO2"),
+        Material::Product => source("RUST_REGIONAL_MATERIAL_SODA"),
+        Material::SolidWaste => source("RUST_REGIONAL_MATERIAL_RESIDUE"),
+        Material::LiquidWaste => source("RUST_REGIONAL_MATERIAL_WASTE"),
+        Material::RecoveredAcid => source("RUST_REGIONAL_MATERIAL_RECOVERED_ACID"),
+    }
+}
+/// Display name of a factory method (`method`). Screens match `method_code`.
+pub(crate) fn method_name(method: FactoryMethod) -> &'static str {
+    match method {
+        FactoryMethod::Sulfate => crate::translation::source("RUST_INDUSTRY_ROUTE_SULFATE"),
+        FactoryMethod::Ammonia => crate::translation::source("RUST_INDUSTRY_ROUTE_AMMONIA"),
+    }
+}
+/// Stable codes for the screen to look up its own wording.
 fn method_code(method: chemifacta_economy::regional::FactoryMethod) -> &'static str {
     match method {
         chemifacta_economy::regional::FactoryMethod::Sulfate => "sulfate",
@@ -100,7 +127,7 @@ pub(crate) fn industry_view(
                 .map(|f| material_label(f.material))
                 .collect();
             factories.push(json!({"id":factory.id,"x_m":factory.position.x_m,"z_m":factory.position.z_m,
-                "method":factory.method.label(),"method_code":method_code(factory.method),"status":status_code(factory.status),"product_kg_per_day":factory.product_kg_per_day,
+                "method":method_name(factory.method),"method_code":method_code(factory.method),"status":status_code(factory.status),"product_kg_per_day":factory.product_kg_per_day,
                 "operating_cost_per_day":factory.operating_silver_per_day,"inputs":inputs,"emissions":emissions,
                 "size":factory.size,"capacity_factor":factory.capacity_factor,
                 "ammonia_recovery_conditions":factory.ammonia_recovery_conditions,

@@ -1,4 +1,5 @@
 extends SceneTree
+const T = preload("res://tests/text_check.gd")
 var failures := 0
 var checks := 0
 var view: Control
@@ -96,7 +97,7 @@ func run() -> void:
 	view.delete_selected()
 	var result: Dictionary = view.data.mock_results()
 	result.source = "simulation"
-	check(view.apply_results(result).ok and view.source_label.text.contains(str(TranslationServer.translate("facility.render_metrics.text")).substr(9, 4)),"simulation result boundary and provenance label")
+	check(view.apply_results(result).ok and T.has_all(view.source_label.text, "facility.render_metrics.text"),"simulation result boundary and provenance label")
 	view.find_child("Overlay_flow",true,false).pressed.emit()
 	check(view.data.overlay=="flow","overlay button emits editor action")
 	view.world.camera.distance = 175

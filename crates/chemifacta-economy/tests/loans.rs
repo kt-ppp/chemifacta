@@ -31,14 +31,13 @@ fn approved_four_contracts_have_stable_order_one_active_each_and_separate_liabil
     let mut e = economy();
     let quotes = e.loan_quotes();
     assert_eq!(quotes.len(), 4);
-    for (quote, (kind, name, principal, rate, years)) in quotes.iter().zip([
+    for (quote, (kind, _name, principal, rate, years)) in quotes.iter().zip([
         ("small", "小口", 1_000_000, 5, 2),
         ("medium", "中口", 3_000_000, 7, 2),
         ("large", "大口", 6_000_000, 9, 3),
         ("long", "長期借入", 3_000_000, 7, 10),
     ]) {
         assert_eq!(quote.kind, kind);
-        assert_eq!(quote.name, name);
         assert_eq!(quote.principal, principal);
         assert_eq!(quote.annual_interest_percent, rate);
         assert_eq!(quote.repayment_years, years);
@@ -50,14 +49,22 @@ fn approved_four_contracts_have_stable_order_one_active_each_and_separate_liabil
             quote.daily_principal + quote.daily_interest
         );
     }
+    let names = [
+        ("small", "小口"),
+        ("medium", "中口"),
+        ("large", "大口"),
+        ("long", "長期借入"),
+    ];
     for kind in ["large", "small", "medium", "long"] {
         let loan = e.borrow(kind).unwrap();
+        // The view carries no wording; the ledger keeps the stored original.
+        let name = names.iter().find(|(k, _)| *k == kind).unwrap().1;
+        assert_eq!(e.player_view().ledger.last().unwrap().description, name);
         assert_eq!(loan.remaining_balance, loan.principal);
         assert_eq!(loan.remaining_principal, loan.principal);
         assert_eq!(loan.borrowed_day, 1);
         assert_eq!(loan.remaining_days, loan.term_days);
         assert_eq!(loan.arrears, 0);
-        assert!(loan.message.is_none());
         let before = snapshot(&e);
         assert!(e.borrow(kind).is_err());
         assert_eq!(snapshot(&e), before);
@@ -74,10 +81,6 @@ fn approved_four_contracts_have_stable_order_one_active_each_and_separate_liabil
     assert!(e.loan_quotes().iter().all(|q| !q.can_borrow));
     assert_eq!(e.player_view().loans, e.loan_views());
     assert_eq!(e.player_view().arrears_total, 0);
-    assert!(e.player_view().loan_status_message.is_none());
-    assert_eq!(LedgerCategory::Loan.label(), "借入");
-    assert_eq!(LedgerCategory::Repayment.label(), "返済");
-    assert_eq!(LedgerCategory::Interest.label(), "利息");
     e.validate().unwrap();
 }
 
@@ -136,7 +139,6 @@ fn each_full_annuity_term_balances_exactly_and_cumulative_rounding_preserves_int
             assert_eq!(day.loan_payments.len(), 1);
             let payment = &day.loan_payments[0];
             assert!(payment.paid);
-            assert!(payment.message.is_none());
             assert_eq!(payment.required, before.daily_payment);
             assert_eq!(payment.principal, before.daily_principal);
             assert_eq!(payment.interest, before.daily_interest);
@@ -235,10 +237,6 @@ fn insufficient_cash_advances_time_carries_debt_and_returns_approved_public_mess
     assert!(!report.paid);
     assert_eq!(report.required, 1_000_000);
     assert_eq!(report.available, 0);
-    assert_eq!(
-        report.message.as_deref(),
-        Some("返済に必要な資金が足りません（必要 1,000,000 銀／現在 0 銀）。")
-    );
     assert_eq!(snapshot(&e), before);
     let entries = e.player_view().ledger.len();
     let mut arrears = 0;
@@ -253,27 +251,11 @@ fn insufficient_cash_advances_time_carries_debt_and_returns_approved_public_mess
         assert_eq!(report.total_funds, 0);
         assert_eq!(report.loan_payments[0].required, due);
         assert!(!report.loan_payments[0].paid);
-        assert_eq!(
-            report.loan_payments[0].message,
-            Some(format!(
-                "返済に必要な資金が足りません（必要 {} 銀／現在 0 銀）。",
-                chemifacta_economy::format_silver(due)
-            ))
-        );
+        assert_eq!(report.loan_payments[0].available, 0);
         assert_eq!(e.player_view().ledger.len(), entries);
         let view = e.player_view();
         assert_eq!(view.arrears_total, arrears);
-        assert_eq!(
-            view.loan_status_message.as_deref(),
-            Some("返済が滞っています")
-        );
-        assert_eq!(
-            view.loans[0].message,
-            Some(format!(
-                "未払 {} 銀",
-                chemifacta_economy::format_silver(arrears)
-            ))
-        );
+        assert_eq!(view.loans[0].arrears, arrears);
         assert_eq!(view.loans[0].arrears_interest, accrued_interest);
         assert_eq!(view.loans[0].remaining_principal, 1_000_000);
         assert_eq!(

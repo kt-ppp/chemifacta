@@ -10,7 +10,13 @@ Fails on:
 - Rust `format_source` calls whose placeholders differ from the catalog text
   (the catalog must keep every `{…}` of the Rust template, in order);
 - adapter save-data originals (translation.rs `mod saved`) that
-  game/scripts/saved_text.gd does not map to a catalog key.
+  game/scripts/saved_text.gd does not map to a catalog key;
+- Japanese string literals in the other crates' `src/` (outside
+  `#[cfg(test)]` modules): those crates return codes, and the only Japanese
+  they may hold is save-data originals in a `src/saved.rs`, each mapped in
+  saved_text.gd or listed with a reason in inline-exceptions.json;
+- displayed, fingerprinted data originals (data/challenges/salt_lake.toml
+  `provisional_note`) that saved_text.gd does not map.
 
 Run: python3 tools/check-ui-text.py   (tools/test-godot.sh runs it first)
 """
@@ -74,6 +80,54 @@ def saved_text_problems(entries):
     return problems
 
 
+def test_ranges(source):
+    """Spans of `#[cfg(test)] mod name { ... }` blocks (brace-matched)."""
+    spans = []
+    pattern = r"#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{"
+    for match in re.finditer(pattern, source):
+        depth, end = 1, match.end()
+        while depth and end < len(source):
+            depth += {"{": 1, "}": -1}.get(source[end], 0)
+            end += 1
+        spans.append((match.start(), end))
+    return spans
+
+
+def upstream_problems(allowed, seen):
+    """Upstream crates hold no display text, only mapped save-data originals."""
+    problems = []
+    mapped = {value for _, _, value in strings(SAVED_TEXT.read_text(encoding="utf-8"))}
+    for crate in sorted((ROOT / "crates").iterdir()):
+        if crate.name == "chemifacta-godot" or not (crate / "src").is_dir():
+            continue
+        for path in sorted((crate / "src").rglob("*.rs")):
+            name = path.relative_to(ROOT).as_posix()
+            source = path.read_text(encoding="utf-8")
+            tests = test_ranges(source)
+            for offset, _, value in strings(source, rust=True):
+                if not JAPANESE.search(value) or any(a <= offset < b for a, b in tests):
+                    continue
+                line = source.count("\n", 0, offset) + 1
+                if (name, value) in allowed:
+                    seen.add((name, value))
+                elif path.name != "saved.rs":
+                    problems.append(f"{name}:{line}: Japanese literal in an upstream crate {value!r} (return a code)")
+                elif value not in mapped:
+                    problems.append(f"{name}:{line}: save-data original {value!r} has no mapping in saved_text.gd")
+    return problems
+
+
+def data_problems():
+    """Displayed data originals that a save fingerprints must stay mapped."""
+    problems = []
+    mapped = {value for _, _, value in strings(SAVED_TEXT.read_text(encoding="utf-8"))}
+    toml = (ROOT / "data/challenges/salt_lake.toml").read_text(encoding="utf-8")
+    note = re.search(r'^provisional_note = "(.*)"$', toml, re.M)
+    if not note or note[1] not in mapped:
+        problems.append("data/challenges/salt_lake.toml: provisional_note has no mapping in saved_text.gd")
+    return problems
+
+
 def main():
     entries = catalog()
     exception_file = ROOT / "docs/text/inline-exceptions.json"
@@ -100,6 +154,8 @@ def main():
             key = match[1]
             if KEY.fullmatch(key) and key not in entries:
                 problems.append(f"{name}:{source.count(chr(10), 0, match.start()) + 1}: missing key {key}")
+    problems += upstream_problems(allowed, seen)
+    problems += data_problems()
     for name, text in allowed.keys() - seen:
         problems.append(f"{name}: stale literal exception {text!r}")
     for key, locations in references(entries).items():

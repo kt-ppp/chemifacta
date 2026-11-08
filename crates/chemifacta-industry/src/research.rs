@@ -46,7 +46,6 @@ pub struct LocationChange {
     /// after - before; summing all entries exactly explains the total delta.
     pub cost_changes: BTreeMap<String, f64>,
     pub transport_changes: Vec<TransportChange>,
-    pub explanation: String,
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct BreakEven {
@@ -159,25 +158,9 @@ fn compare_settings(
     }
     let after = stages.pop().unwrap();
     let before = stages.pop().unwrap();
-    let mut movement = before.best().zip(after.best()).map(|(a, b)| explain(a, b));
-    if let Some(change) = &mut movement {
-        change.explanation = format!(
-            "NH3回収率 {:.3} → {:.3} により、改良製法の補給量 {:.3} → {:.3} kg/t、補給購入費 {:.3} → {:.3}/t。{}",
-            before.ammonia_recovery,
-            after.ammonia_recovery,
-            plans[2].metrics.raw_materials_kg_per_t["NH3-makeup"],
-            plans[3].metrics.raw_materials_kg_per_t["NH3-makeup"],
-            plans[2].metrics.raw_materials_kg_per_t["NH3-makeup"] * evaluator.costs.ammonia_per_kg,
-            plans[3].metrics.raw_materials_kg_per_t["NH3-makeup"] * evaluator.costs.ammonia_per_kg,
-            change.explanation
-        );
-        if plans[2].settings.ammonia_recovery_conditions.is_some() {
-            change.explanation = format!(
-                "運転条件から求めたモデル回収率 {:.3} → {:.3}。必要な石灰・水蒸気・燃料と全湿潤境界を再計算した比較。{}",
-                before.ammonia_recovery, after.ammonia_recovery, change.explanation
-            );
-        }
-    }
+    // Display-free: the game words the change from these values and the
+    // stages (recovery, makeup, positions) in its own catalog.
+    let movement = before.best().zip(after.best()).map(|(a, b)| explain(a, b));
     Ok(ResearchComparison {
         before,
         after,
@@ -216,30 +199,12 @@ fn explain(a: &CandidateEvaluation, b: &CandidateEvaluation) -> LocationChange {
                 - left.map_or(0.0, |t| t.cost_per_t),
         });
     }
-    let explanation = format!(
-        "{:?} ({}, {} m) → {:?} ({}, {} m)。費用 {:.3} → {:.3}/t、燃料 {:.3} → {:.3} GJ/t。アンモニア購入費 {:.3} → {:.3}/t、湿潤境界の実輸送費 {:.3} → {:.3}/t。各原料・補給・廃棄・製品出荷の輸送量と経路が立地差を生む。",
-        a.route,
-        a.position.x_m,
-        a.position.z_m,
-        b.route,
-        b.position.x_m,
-        b.position.z_m,
-        a.total_cost_per_t,
-        b.total_cost_per_t,
-        a.fuel_energy_gj_per_t,
-        b.fuel_energy_gj_per_t,
-        a.costs["makeup:ammonia"],
-        b.costs["makeup:ammonia"],
-        a.transport.iter().map(|t| t.cost_per_t).sum::<f64>(),
-        b.transport.iter().map(|t| t.cost_per_t).sum::<f64>()
-    );
     LocationChange {
         from: a.site,
         to: b.site,
         cost_change_per_t: b.total_cost_per_t - a.total_cost_per_t,
         cost_changes,
         transport_changes,
-        explanation,
     }
 }
 

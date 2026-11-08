@@ -1,0 +1,74 @@
+//! Save-data originals written by the economy.
+//!
+//! Ledger descriptions and generated special orders are stored in the save,
+//! and loading replays every command and compares the result with the saved
+//! state. These fixed originals therefore never change, and they are never
+//! display wording: the screen shows each through
+//! `game/scripts/saved_text.gd`, which maps every original and `{name}`
+//! template below to catalog wording. Add a new original (and its mapping)
+//! rather than editing one.
+
+use crate::regional::FactoryMethod;
+use chemifacta_industry::Material;
+
+pub const LEDGER_SURVEY: &str = "調査";
+pub const LEDGER_LABOR: &str = "人件費";
+pub const LEDGER_TRANSPORT: &str = "輸送";
+pub const LEDGER_DISPOSAL: &str = "処分";
+
+/// Ledger description of a loan's borrowing and repayments.
+pub(crate) fn loan_name(kind: crate::loan::LoanKind) -> &'static str {
+    use crate::loan::LoanKind;
+    match kind {
+        LoanKind::Small => "小口",
+        LoanKind::Medium => "中口",
+        LoanKind::Large => "大口",
+        LoanKind::Long => "長期借入",
+    }
+}
+
+/// Ledger description of a factory's construction and running costs. The
+/// game also accepts these as aliases when a factory method is named.
+pub fn method(method: FactoryMethod) -> &'static str {
+    match method {
+        FactoryMethod::Sulfate => "硫酸塩法",
+        FactoryMethod::Ammonia => "アンモニア法",
+    }
+}
+
+/// Ledger description of a purchased factory feed.
+pub fn material(material: Material) -> &'static str {
+    match material {
+        Material::Salt => "食塩",
+        Material::Brine => "鹹水",
+        Material::Limestone => "石灰石",
+        Material::FuelCarbon | Material::ReducingCarbon => "炭",
+        Material::Water => "水",
+        Material::SulfuricAcid => "硫酸",
+        Material::Sulfur => "硫黄",
+        Material::Ammonia => "アンモニア",
+        Material::CarbonDioxide => "炭酸ガス",
+        Material::Product => "ソーダ灰",
+        Material::SolidWaste => "残渣",
+        Material::LiquidWaste => "廃液",
+        Material::RecoveredAcid => "回収した塩酸",
+    }
+}
+
+/// Provisional note of every order's inspection definition. It is part of
+/// the stored assay session (compared on replay) and is not shown.
+pub const ORDER_INSPECTION_NOTE: &str = "価格・報酬・条件は暫定のゲーム設定です。";
+
+// Generated special orders (client, title, request and conditions are stored
+// in the order definition; the reward ledger entry repeats the title).
+pub const CLIENT_SALT_GUILD: &str = "交易都市の塩商組合";
+pub const CLIENT_GLASS_GUILD: &str = "交易都市のガラス工房組合";
+pub const CLIENT_SOAP_GUILD: &str = "交易都市の石けん職人組合";
+pub const ORDER_SALT_TITLE: &str = "{client}の塩";
+pub const ORDER_SODA_TITLE: &str = "{client}向けのソーダ灰";
+/// `{quantity}` is "N kg" (whole kg); `{quality}` is "N%".
+pub const ORDER_SALT_REQUEST: &str = "{client}で使う塩が足りない。{quantity}を{deadline}日以内に納めてほしい。質は{quality}以上で頼む。";
+pub const ORDER_SODA_REQUEST: &str = "{client}でソーダ灰が不足している。{quantity}を{deadline}日以内に用意してほしい。純度は{quality}以上が必要だ。";
+/// `{quality}` is a whole percentage; `{quantity}` whole kg.
+pub const ORDER_QUALITY_CONDITION: &str = "{component} 純度 {quality}% 以上（乾燥物基準）";
+pub const ORDER_QUANTITY_CONDITION: &str = "数量 {quantity} kg 以上";

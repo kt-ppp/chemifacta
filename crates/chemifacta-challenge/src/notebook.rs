@@ -19,40 +19,58 @@ impl InspectionReport {
         mut metadata: RecordMetadata,
     ) -> Result<NotebookRecord, ChallengeError> {
         self.validate()?;
+        use crate::saved;
+        use chemifacta_core::saved_text::fill;
         let reasons = self
             .reasons
             .iter()
             .map(|reason| match reason {
-                crate::FailureReason::MeasuredMassBelowMinimum => "提出量不足".to_string(),
+                crate::FailureReason::MeasuredMassBelowMinimum => saved::REASON_MASS.to_string(),
                 crate::FailureReason::MeasuredNaclFractionBelowMinimum => {
-                    format!("{}純度不足", self.component)
+                    fill(saved::REASON_PURITY, &[("component", &self.component)])
                 }
             })
             .collect::<Vec<_>>()
-            .join("、");
-        let summary = format!(
-            "依頼主検査 #{}: 提出質量 {} kg（分解能 {} kg、標準不確かさ {} kg、最大誤差 ±{} kg）。{}測定質量分率 {}（乾燥物基準）（分解能 {}、標準不確かさ {}、最大誤差 ±{}）。判定: {}。不合格理由: {}。",
-            self.attempt,
-            self.mass_kg.value,
-            self.mass_kg.resolution,
-            self.mass_kg.standard_uncertainty,
-            self.mass_kg.maximum_error,
-            self.component,
-            self.nacl_mass_fraction.value,
-            self.nacl_mass_fraction.resolution,
-            self.nacl_mass_fraction.standard_uncertainty,
-            self.nacl_mass_fraction.maximum_error,
-            if self.passed { "合格" } else { "不合格" },
-            reasons,
+            .join(saved::REASON_SEPARATOR);
+        let mass = &self.mass_kg;
+        let fraction = &self.nacl_mass_fraction;
+        let summary = fill(
+            saved::INSPECTION_SUMMARY,
+            &[
+                ("attempt", &self.attempt.to_string()),
+                ("mass", &mass.value.to_string()),
+                ("mass_resolution", &mass.resolution.to_string()),
+                ("mass_uncertainty", &mass.standard_uncertainty.to_string()),
+                ("mass_error", &mass.maximum_error.to_string()),
+                ("component", &self.component),
+                ("fraction", &fraction.value.to_string()),
+                ("fraction_resolution", &fraction.resolution.to_string()),
+                (
+                    "fraction_uncertainty",
+                    &fraction.standard_uncertainty.to_string(),
+                ),
+                ("fraction_error", &fraction.maximum_error.to_string()),
+                (
+                    "result",
+                    if self.passed {
+                        saved::RESULT_PASS
+                    } else {
+                        saved::RESULT_FAIL
+                    },
+                ),
+                ("reasons", &reasons),
+            ],
         );
         if !metadata.notes.is_empty() {
             metadata.notes.push('\n');
         }
         metadata.notes.push_str(&summary);
         for finding in &self.quality_findings {
-            metadata.notes.push_str("\n商人の品質所見: ");
-            metadata.notes.push_str(finding.label());
-            metadata.notes.push('。');
+            metadata.notes.push('\n');
+            metadata.notes.push_str(&fill(
+                saved::QUALITY_LINE,
+                &[("finding", saved::finding(*finding))],
+            ));
         }
         let vessel = metadata.aliquot.clone();
         let instrument = "client-inspection-mass".to_string();

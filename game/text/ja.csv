@@ -154,6 +154,9 @@ facility.show_balances.text_8,"
 facility.show_balances.text_9,"近似と制限:
 "
 facility.show_balances.warning,計算上の注意があります（内容はこの画面では表示できません）。
+facility.show_balances.unit_name,%s %d
+facility.show_balances.unit_closes,一致
+facility.show_balances.unit_open,不一致
 facility.show_balances.role.fresh,取水した鹹水
 facility.show_balances.role.wash_water,洗浄水
 facility.show_balances.role.sludge,沈殿物
@@ -493,6 +496,10 @@ ledger.categories.fuel_materials,燃料・原料
 ledger.categories.wages,人件費
 ledger.categories.reagents,試薬
 ledger.categories.survey,調査
+ledger.loan_names.small,小口
+ledger.loan_names.medium,中口
+ledger.loan_names.large,大口
+ledger.loan_names.long,長期借入
 ledger.ready.label,帳簿
 ledger.ready.income,今月の収入
 ledger.ready.expenses,今月の支出
@@ -1315,6 +1322,8 @@ RUST_CHALLENGE_ERROR_NOT_STARTED,研究課題を先に開始してください�
 RUST_LAB_ERROR_SCENARIO_MISSING,実験台がまだ用意されていません。
 RUST_CHALLENGE_ERROR_VESSEL_MISSING,提出する容器が見つかりません。
 RUST_CHALLENGE_ERROR_LIMIT,提出の記録が上限に達したため、これ以上提出できません。
+RUST_CHALLENGE_FAILURE_MASS,量が足りません。依頼主の測定では {} kg（誤差 ±{} kg）、必要なのは {} kg 以上です。
+RUST_CHALLENGE_FAILURE_PURITY,{} の純度が足りません。依頼主の測定では {:.1}%（誤差 ±{:.1}%）、必要なのは {:.1}% 以上です。
 RUST_CHALLENGE_ERROR_REPLAY,課題の記録が現在のデータと一致しません。現在の課題はそのままです。
 RUST_CHALLENGE_ERROR_WET_SAMPLE,提出物に水分・液体・気体が残っています。乾燥させてから提出してください。
 RUST_CHALLENGE_ERROR_EMPTY_SAMPLE,容器に提出できる乾燥試料がありません。
@@ -1354,6 +1363,7 @@ RUST_LAB_ERROR_ALREADY_DELIVERED,この品はすでに納めたため、扱え�
 RUST_ECONOMY_ERROR_ORDER_LOAD,この発注の状態を読み込めませんでした。
 RUST_COMMON_ERROR_DATA,データに問題が見つかりました。直前の保存から再開してください。
 RUST_ECONOMY_ERROR_MISSING_SOURCE,この場所では {s} の調達先が見つかっていません。地図で調査してから建ててください。
+RUST_ECONOMY_LOAN_INSUFFICIENT_FUNDS,返済に必要な資金が足りません（必要 {} 銀 ／ 現在 {} 銀）。
 RUST_INDUSTRY_ROUTE_SULFATE,硫酸塩法
 RUST_INDUSTRY_ROUTE_AMMONIA,アンモニア法
 RUST_INDUSTRY_ERROR_RECOVERY,アンモニアの回収率は 0〜100% の範囲で指定してください。
@@ -1521,6 +1531,16 @@ RUST_REGIONAL_MATERIAL_SODA,ソーダ灰
 RUST_REGIONAL_MATERIAL_SALT,食塩
 RUST_REGIONAL_MATERIAL_WATER,水
 RUST_REGIONAL_MATERIAL_HYDROGEN_CHLORIDE,塩化水素
+RUST_REGIONAL_MATERIAL_BRINE,鹹水
+RUST_REGIONAL_MATERIAL_LIMESTONE,石灰石
+RUST_REGIONAL_MATERIAL_CARBON,炭
+RUST_REGIONAL_MATERIAL_ACID,硫酸
+RUST_REGIONAL_MATERIAL_SULFUR,硫黄
+RUST_REGIONAL_MATERIAL_AMMONIA,アンモニア
+RUST_REGIONAL_MATERIAL_CO2,二酸化炭素
+RUST_REGIONAL_MATERIAL_RESIDUE,残渣
+RUST_REGIONAL_MATERIAL_WASTE,廃液
+RUST_REGIONAL_MATERIAL_RECOVERED_ACID,回収した塩酸
 RUST_REGIONAL_SOURCE_LOCATION,{}：東 {:.2} km・南 {:.2} km
 RUST_ENVIRONMENT_PH_UNAVAILABLE,pH は推定できません（この水は、簡略化した計算の対象外です）
 RUST_LAB_SAMPLE_BRINE_B,塩湖の鹹水 B
@@ -1635,3 +1655,48 @@ saved_text.process.purpose,塩精製（%s）の運転比較
 saved_text.recovery.method_test_tower,小型の試験塔
 saved_text.recovery.method_titration,滴定
 saved_text.recovery.purpose,アンモニアの回収
+saved_text.challenge.inspection_summary,依頼主の検査 #{attempt}：提出した質量 {mass} kg（はかりの分解能 {mass_resolution} kg、標準不確かさ {mass_uncertainty} kg、最大誤差 ±{mass_error} kg）。{component} の割合 {fraction}%（乾燥物基準。分解能 {fraction_resolution}%、標準不確かさ {fraction_uncertainty}%、最大誤差 ±{fraction_error}%）。判定：{result}。{reasons}
+saved_text.challenge.inspection_reasons,理由：{reasons}。
+saved_text.challenge.result_pass,合格
+saved_text.challenge.result_fail,不合格
+saved_text.challenge.reason_mass,量が不足
+saved_text.challenge.reason_purity,{component} の純度が不足
+saved_text.challenge.reason_separator,、
+saved_text.challenge.quality_line,商人の所見：{finding}。
+saved_text.challenge.finding_bitter,苦みがある
+saved_text.challenge.finding_hygroscopic,湿気を吸って固まりやすい
+saved_text.challenge.finding_cloudy,水に溶かすと濁る
+saved_text.challenge.provisional_note,純度の基準・提出量・検査の精度・報酬は、ゲームのために設定した値です。依頼主は、乾燥した提出物について、食塩の純度の推定・量・合否と、商人としての所見を返します。食品としての安全性を保証する基準ではありません。
+saved_text.recovery.rationale_tower,試験塔の入口と出口の濃度から性能を求めた
+saved_text.recovery.rationale_titration,吸収液を逆滴定して回収率を測った
+saved_text.recovery.rationale_independent_sample,事前の予測と、別の試料で測った値を比べた
+saved_text.recovery.rationale_replication,同じ条件で独立に行った再実験と比べた
+saved_text.recovery.rationale_pilot,物質と熱の収支を確かめたパイロット運転と、研究室の記録を比べた
+saved_text.recovery.prediction_recovery,選んだ運転条件での回収率を、測る前に予測した
+saved_text.recovery.prediction_hetp,等価段の高さ {center} m（±{half}）
+saved_text.recovery.prediction_efficiency,段効率 {center}（±{half}）
+saved_text.ledger.survey,調査
+saved_text.ledger.labor,人件費
+saved_text.ledger.disposal,処分
+saved_text.ledger.method_sulfate,硫酸塩法
+saved_text.ledger.method_ammonia,アンモニア法
+saved_text.ledger.material_salt,食塩
+saved_text.ledger.material_brine,鹹水
+saved_text.ledger.material_limestone,石灰石
+saved_text.ledger.material_carbon,炭
+saved_text.ledger.material_water,水
+saved_text.ledger.material_sulfuric_acid,硫酸
+saved_text.ledger.material_sulfur,硫黄
+saved_text.ledger.material_ammonia,アンモニア
+saved_text.ledger.material_carbon_dioxide,二酸化炭素
+saved_text.ledger.material_soda_ash,ソーダ灰
+saved_text.ledger.material_residue,残渣
+saved_text.ledger.material_liquid_waste,廃液
+saved_text.ledger.material_recovered_acid,回収した塩酸
+saved_text.order.client_salt_guild,交易都市の塩商組合
+saved_text.order.client_glass_guild,交易都市のガラス工房組合
+saved_text.order.client_soap_guild,交易都市の石けん職人組合
+saved_text.order.salt_title,{client}向けの塩
+saved_text.order.soda_title,{client}向けのソーダ灰
+saved_text.order.salt_request,{client}で使う塩が足りない。{quantity}を{deadline}日以内に納めてほしい。質は{quality}以上で頼む。
+saved_text.order.soda_request,{client}でソーダ灰が不足している。{quantity}を{deadline}日以内に用意してほしい。純度は{quality}以上が必要だ。

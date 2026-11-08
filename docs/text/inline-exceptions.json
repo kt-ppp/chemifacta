@@ -12,34 +12,16 @@
     "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
   },
   {
-    "file": "crates/chemifacta-godot/src/challenge_session.rs",
-    "text": "苦みがある",
-    "category": "test_upstream",
-    "reason": "対象外の他クレート（chemifacta-challenge / chemifacta-economy）が生成する文言を確かめるテスト。他クレートの文言をカタログへ移す作業で置き換える（docs/text/validation.md）。"
-  },
-  {
-    "file": "crates/chemifacta-godot/src/challenge_session.rs",
-    "text": "湿気を吸って固まりやすい",
-    "category": "test_upstream",
-    "reason": "対象外の他クレート（chemifacta-challenge / chemifacta-economy）が生成する文言を確かめるテスト。他クレートの文言をカタログへ移す作業で置き換える（docs/text/validation.md）。"
-  },
-  {
-    "file": "crates/chemifacta-godot/src/challenge_session.rs",
-    "text": "水に溶かすと濁る",
-    "category": "test_upstream",
-    "reason": "対象外の他クレート（chemifacta-challenge / chemifacta-economy）が生成する文言を確かめるテスト。他クレートの文言をカタログへ移す作業で置き換える（docs/text/validation.md）。"
-  },
-  {
     "file": "crates/chemifacta-godot/src/economy_session.rs",
     "text": "硫酸塩法",
     "category": "input_alias",
-    "reason": "製法指定の受け付け：内部名（leblanc / solvay）に加え、上流 FactoryMethod::label() の値・旧データの値を別名として照合する（表示ではない）。"
+    "reason": "製法指定の受け付け：内部名（leblanc / solvay、sulfate / ammonia）に加え、上流の保存原文 chemifacta_economy::saved::method() の値・旧データの値を別名として照合する（表示ではない）。"
   },
   {
     "file": "crates/chemifacta-godot/src/economy_session.rs",
     "text": "アンモニア法",
     "category": "input_alias",
-    "reason": "製法指定の受け付け：内部名（leblanc / solvay）に加え、上流 FactoryMethod::label() の値・旧データの値を別名として照合する（表示ではない）。"
+    "reason": "製法指定の受け付け：内部名（leblanc / solvay、sulfate / ammonia）に加え、上流の保存原文 chemifacta_economy::saved::method() の値・旧データの値を別名として照合する（表示ではない）。"
   },
   {
     "file": "crates/chemifacta-godot/src/lab_session.rs",
@@ -528,15 +510,405 @@
     "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
   },
   {
-    "file": "game/tests/sandbox_smoke_test.gd",
-    "text": "日以内",
-    "category": "test_upstream",
-    "reason": "対象外の他クレート（chemifacta-challenge / chemifacta-economy）が生成する文言を確かめるテスト。他クレートの文言をカタログへ移す作業で置き換える（docs/text/validation.md）。"
-  },
-  {
     "file": "game/tests/text_catalog_test.gd",
     "text": "自由な目的",
     "category": "test_input",
     "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "試験塔の入口と出口の濃度から性能を求めた",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "吸収液を逆滴定して回収率を測った",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "事前の予測と、別の試料で測った値を比べた",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "同じ条件で独立に行った再実験と比べた",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "物質と熱の収支を確かめたパイロット運転と、研究室の記録を比べた",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "選んだ運転条件での回収率を、測る前に予測した",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "97質量%・提出量・検査精度・報酬はM6の暫定ゲーム設定。依頼主は乾燥物基準のNaCl推定純度・提出量・合否と商人としての品質所見を返す。品質所見の閾値はゲーム上の簡略化。食品としての安全性や規格適合を保証する基準ではない。",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "調査",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "人件費",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "処分",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "小口",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "中口",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "大口",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "長期借入",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "硫酸塩法",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "アンモニア法",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "食塩",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "鹹水",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "石灰石",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "炭",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "水",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "硫酸",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "硫黄",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "アンモニア",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "炭酸ガス",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "ソーダ灰",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "残渣",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "廃液",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "回収した塩酸",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "交易都市の塩商組合",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "交易都市のガラス工房組合",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "交易都市の石けん職人組合",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "合格",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "不合格",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "提出量不足",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "{component}純度不足",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "苦みがある",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "湿気を吸って固まりやすい",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "水に溶かすと濁る",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "依頼主検査 #{attempt}: 提出質量 {mass} kg（分解能 {mass_resolution} kg、標準不確かさ {mass_uncertainty} kg、最大誤差 ±{mass_error} kg）。{component}測定質量分率 {fraction}（乾燥物基準）（分解能 {fraction_resolution}、標準不確かさ {fraction_uncertainty}、最大誤差 ±{fraction_error}）。判定: {result}。不合格理由: {reasons}。",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "商人の品質所見: {finding}。",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "等価段の高さ {center} m（±{half}）",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "段効率 {center}（±{half}）",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "{client}の塩",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "{client}向けのソーダ灰",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "{client}で使う塩が足りない。{quantity}を{deadline}日以内に納めてほしい。質は{quality}以上で頼む。",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "{client}でソーダ灰が不足している。{quantity}を{deadline}日以内に用意してほしい。純度は{quality}以上が必要だ。",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "crates/chemifacta-economy/src/saved.rs",
+    "text": "価格・報酬・条件は暫定のゲーム設定です。",
+    "category": "saved_upstream",
+    "reason": "保存データの原文（発注の検査の定義に入り、読み込み時の再生で照合する）。画面には出ないため表示の対応はない。"
+  },
+  {
+    "file": "crates/chemifacta-economy/src/saved.rs",
+    "text": "{component} 純度 {quality}% 以上（乾燥物基準）",
+    "category": "saved_upstream",
+    "reason": "保存データの原文（生成した発注の条件。読み込み時の再生で照合する）。画面は数値から orders.refresh.label_2 で組み立てるため、この文は表示しない。"
+  },
+  {
+    "file": "crates/chemifacta-economy/src/saved.rs",
+    "text": "数量 {quantity} kg 以上",
+    "category": "saved_upstream",
+    "reason": "保存データの原文（生成した発注の条件。読み込み時の再生で照合する）。画面は数値から orders.refresh.label_3 で組み立てるため、この文は表示しない。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "商人の品質所見: 苦みがある。",
+    "category": "test_saved",
+    "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "交易都市の塩商組合の塩",
+    "category": "test_saved",
+    "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "依頼主検査 #1: 提出質量 0.002 kg（分解能 0.00001 kg、標準不確かさ 0.0000058 kg、最大誤差 ±0.00001 kg）。NaCl測定質量分率 0.985（乾燥物基準）（分解能 0.001、標準不確かさ 0.0012、最大誤差 ±0.002）。判定: 合格。不合格理由: 。",
+    "category": "test_saved",
+    "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "\n商人の品質所見: 苦みがある。\n商人の品質所見: 水に溶かすと濁る。",
+    "category": "test_saved",
+    "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "商人の品質所見: 甘い。",
+    "category": "test_saved",
+    "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "等価段の高さ 0.4500 m（±0.0500）",
+    "category": "test_saved",
+    "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "段効率 0.6000（±0.1000）",
+    "category": "test_saved",
+    "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "炭酸ガス",
+    "category": "test_saved",
+    "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "輸送",
+    "category": "test_saved",
+    "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "の塩",
+    "category": "test_saved",
+    "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "向けのソーダ灰",
+    "category": "test_saved",
+    "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "交易都市の塩商組合で使う塩が足りない。120 kgを21日以内に納めてほしい。質は98%以上で頼む。",
+    "category": "test_saved",
+    "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "苦みのない塩",
+    "category": "test_saved",
+    "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "見知らぬ組合の塩",
+    "category": "test_saved",
+    "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "ガラス用のソーダ灰",
+    "category": "test_saved",
+    "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "依頼主検査 #3: 提出質量 0.0005 kg（分解能 0.00001 kg、標準不確かさ 0.000006454972243679029 kg、最大誤差 ±0.000015000000000000002 kg）。NaCl測定質量分率 0.9134（乾燥物基準）（分解能 0.001、標準不確かさ 0.0012, 最大誤差 ±0.002）。判定: 不合格。不合格理由: 提出量不足、NaCl純度不足。",
+    "category": "test_saved",
+    "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
   }
 ]

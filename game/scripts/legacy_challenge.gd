@@ -65,14 +65,14 @@ func refresh() -> void:
 		_result(state)
 		return
 	state = state.get("state", state)
-	_request.add_child(View.label(str(state.title), "PanelTitle"))
-	_request.add_child(View.label(tr("legacy_challenge.refresh.label_2") + str(state.client), "MutedLabel", true))
+	_request.add_child(View.label(SavedText.order(state.title), "PanelTitle"))
+	_request.add_child(View.label(tr("legacy_challenge.refresh.label_2") + SavedText.order(state.client), "MutedLabel", true))
 	_request.add_child(View.label(str(state.request), "", true))
 	_request.add_child(HSeparator.new())
 	_request.add_child(View.label(tr("legacy_challenge.refresh.label_3"), "SectionTitle"))
 	_request.add_child(View.label(tr("legacy_challenge.refresh.label_4") % [float(state.conditions.minimum_nacl_mass_fraction) * 100, float(state.conditions.minimum_mass_kg) * 1000], "MonoLabel", true))
 	_request.add_child(View.label(tr("legacy_challenge.refresh.label_5"), "MutedLabel", true))
-	_request.add_child(View.label(tr("legacy_challenge.refresh.label_6") + str(state.provisional_note), "WarningLabel", true))
+	_request.add_child(View.label(tr("legacy_challenge.refresh.label_6") + SavedText.display(state.provisional_note), "WarningLabel", true))
 	_vessel = View.option(_submission, tr("legacy_challenge.refresh.option"))
 	_vessel.name = "SubmissionVessel"
 	var lab_state: Dictionary = NotebookWorkspace.lab.get_player_state()

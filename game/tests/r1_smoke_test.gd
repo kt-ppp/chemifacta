@@ -1,4 +1,5 @@
 extends SceneTree
+const T = preload("res://tests/text_check.gd")
 const Fixture = preload("res://tests/m14_fixture.gd")
 var checks := 0
 var failures := 0
@@ -135,7 +136,7 @@ func run() -> void:
 	view.notebook_source.select(view.notebook_source.item_count-1)
 	view.refresh()
 	check(view.options().after_conditions == JSON.stringify(choices.choices[-1].conditions), "selected factory conditions are full pilot conditions")
-	check(not view.recovery_value.text.contains(str(TranslationServer.translate("region_map.environment_note.environment_note")).substr(70, 8)) and view.result.after.recovery == null, "legacy pilot model summaries cannot masquerade as measured recovery predictions")
+	check(not view.recovery_value.text.contains(T.phrase("region_map.environment_note.environment_note")) and view.result.after.recovery == null, "legacy pilot model summaries cannot masquerade as measured recovery predictions")
 	check(view.recovery_value.text == str(TranslationServer.translate("RUST_RECOVERY_PREDICTION_UNMEASURED")), "missing measurements use approved R2 wording")
 	check(view.find_child("LocationRecovery",true,false) == null, "recovery slider removed")
 	await capture("location-operating-conditions")

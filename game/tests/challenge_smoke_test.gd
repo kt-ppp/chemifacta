@@ -1,9 +1,14 @@
 extends SceneTree
+const T = preload("res://tests/text_check.gd")
+const SavedText = preload("res://scripts/saved_text.gd")
 const Archive = preload("res://scripts/workspace_archive.gd")
 ## M6 full Godot boundary: challenge, wet separation, assays, notebook and save.
 const Fixture = preload("res://tests/challenge_fixture.gd")
 const WORKSPACE_PATH := "user://m6-workspace-test.json"
-var FINDING_TEXT := {"bitter": str(TranslationServer.translate("legacy_challenge.quality_findings.bitter")).substr(0, 5), "hygroscopic": str(TranslationServer.translate("legacy_challenge.quality_findings.hygroscopic")).substr(0, 12), "cloudy_when_dissolved": str(TranslationServer.translate("legacy_challenge.quality_findings.cloudy_when_dissolved")).substr(0, 8)}
+## Merchant findings: the report shows legacy_challenge.quality_findings.*;
+## the research notebook stores the original and shows saved_text.challenge.finding_*.
+var FINDING_TEXT := {"bitter": str(TranslationServer.translate("legacy_challenge.quality_findings.bitter")), "hygroscopic": str(TranslationServer.translate("legacy_challenge.quality_findings.hygroscopic")), "cloudy_when_dissolved": str(TranslationServer.translate("legacy_challenge.quality_findings.cloudy_when_dissolved"))}
+const NOTEBOOK_FINDING_KEYS := {"bitter": "saved_text.challenge.finding_bitter", "hygroscopic": "saved_text.challenge.finding_hygroscopic", "cloudy_when_dissolved": "saved_text.challenge.finding_cloudy"}
 const PRIVATE_ASSAY_TEXT := ["components", "analyte", "calcium", "magnesium", "potassium", "sulfate", "insoluble_and_other", "依頼主成分分析", "カルシウム", "マグネシウム", "カリウム", "硫酸", "不溶・その他", "Ca ", "Mg ", "K ", "SO₄"]
 var failures := 0
 var checks := 0
@@ -91,7 +96,9 @@ func _run() -> void:
 	_check_public_report(failed.report)
 	_check_private_assay_text(workspace.notebook.get_state().records[0], "Failed inspection notebook")
 	for finding: String in failed.report.get("quality_findings", []):
-		check(str(workspace.notebook.get_state().records[0].metadata.notes).contains(str(FINDING_TEXT.get(finding, "untranslated finding"))), "Notebook keeps merchant quality finding " + finding)
+		var shown_notes := SavedText.display_lines(workspace.notebook.get_state().records[0].metadata.notes)
+		check(shown_notes.contains(str(TranslationServer.translate(str(NOTEBOOK_FINDING_KEYS.get(finding, "untranslated finding"))))), "Notebook keeps merchant quality finding " + finding)
+		check(T.has_all(shown_notes, "saved_text.challenge.quality_line") and T.has_all(shown_notes, "saved_text.challenge.inspection_summary"), "Notebook shows the inspection in catalog wording")
 	check(workspace.notebook.get_state().records.size() == 1, "Failed assay saved in research notebook")
 	check(safe_keys(challenge.state), "Client view excludes hidden composition")
 	await frames()
@@ -162,7 +169,7 @@ func _run() -> void:
 	check(workspace.notebook.get_state().records.size() == 2 and workspace.notebook.get_state().templates.size() == 1, "Assay and successful procedure kept in notebook")
 	check(challenge.state.completed, "Completion shown")
 	for step: Dictionary in workspace.notebook.get_state().records[-1].steps:
-		check(not notebook_view.operation_text(step.operation).contains(str(TranslationServer.translate("research_notebook.operation_text.text_26")).substr(8, 3)), "M6 procedure operations readable in notebook")
+		check(not notebook_view.operation_text(step.operation).contains(T.phrase("research_notebook.operation_text.text_26")), "M6 procedure operations readable in notebook")
 	check(notebook_view.observation_text({"FlameColor": {"color": "Yellow"}}).contains(str(TranslationServer.translate("research_notebook.color_name.yellow"))), "Notebook keeps flame color observation")
 	check(notebook_view.instrument_name("client-inspection-mass") == str(TranslationServer.translate("research_notebook.instrument_name.client_inspection_mass")), "External inspection instrument has player label")
 	check(challenge._vessel.get_item_metadata(challenge._vessel.selected) == "paper", "Submitted vessel remains selected after refresh")
@@ -214,8 +221,8 @@ func _run() -> void:
 	var observed: Dictionary = bench.perform({"FlameTest": {"vessel": "unknown-a"}})
 	check(observed.get("ok", false), "Bench flame observation")
 	check(bench._observation_text({"vessel": "unknown-a", "kind": {"FlameColor": {"color": "Yellow"}}}).contains(str(TranslationServer.translate("lab_bench.color_names.yellow"))), "Flame uses color words")
-	check(bench._observation_text({"vessel": "unknown-a", "kind": "FlameMasked"}).contains(str(TranslationServer.translate("lab_bench.observation_text.text_11")).substr(17, 7)), "Masking does not reveal hidden species")
-	check(bench._notice_text("RetainedMotherLiquorApproximation").contains(str(TranslationServer.translate("lab_bench.notice_text.retained_mother_liquor_approximation")).substr(18, 2)), "Wet filter warning localized")
+	check(T.has_all(bench._observation_text({"vessel": "unknown-a", "kind": "FlameMasked"}), "lab_bench.observation_text.text_11"), "Masking does not reveal hidden species")
+	check(T.has_all(bench._notice_text("RetainedMotherLiquorApproximation"), "lab_bench.notice_text.retained_mother_liquor_approximation"), "Wet filter warning localized")
 	await frames()
 	await _check_measurement_layout(bench)
 	# Let the automatic end scroll settle before expanding a tall first entry.
@@ -226,7 +233,7 @@ func _run() -> void:
 	bench._show_operation_tab(1)
 	bench._select_option(bench._heat_mode, "evaporate")
 	bench._sync_heat_mode()
-	check(bench._heat_note.text.contains(str(TranslationServer.translate("lab_bench.sync_heat_mode.evaporate")).substr(7, 3)) and not bench._bath_actions.visible and not bench._stop_heat.visible, "Timed evaporation explains model and avoids heater-only controls")
+	check(T.has_all(bench._heat_note.text, "lab_bench.sync_heat_mode.evaporate") and not bench._bath_actions.visible and not bench._stop_heat.visible, "Timed evaporation explains model and avoids heater-only controls")
 	await frames()
 	_check_layout(bench)
 	bench.queue_free()
@@ -277,13 +284,13 @@ func _check_report_display(challenge: Control, report: Dictionary) -> void:
 	if card == null:
 		return
 	var text := _control_text(card)
-	check(text.contains(str(TranslationServer.translate("legacy_challenge.render_report.label"))) and text.contains(str(TranslationServer.translate("legacy_challenge.render_report.label_5")).substr(3, 8)) and text.contains(str(TranslationServer.translate("legacy_challenge.render_report.mass")).substr(0, 3)), "Client report shows quality, uncertainty and submitted quantity")
-	check(text.contains((str(TranslationServer.translate("legacy_challenge.render_report.purity")) % "NaCl").substr(7, 14)), "Client purity explicitly states its dry-submission basis")
+	check(text.contains(str(TranslationServer.translate("legacy_challenge.render_report.label"))) and T.has_all(text, "legacy_challenge.render_report.label_5") and T.has_all(text, "legacy_challenge.render_report.mass"), "Client report shows quality, uncertainty and submitted quantity")
+	check(text.contains((str(TranslationServer.translate("legacy_challenge.render_report.purity")) % "NaCl").strip_edges()), "Client purity explicitly states its dry-submission basis")
 	_check_private_assay_text(text, "Client report labels and tooltips")
 	for finding: String in report.get("quality_findings", []):
 		check(text.contains(str(FINDING_TEXT.get(finding, "untranslated finding"))), "Merchant finding localized: " + finding)
 	if report.get("quality_findings", []).is_empty():
-		check(text.contains(str(TranslationServer.translate("legacy_challenge.render_report.label_2")).substr(0, 13)), "Empty findings have readable merchant response")
+		check(T.has_all(text, "legacy_challenge.render_report.label_2"), "Empty findings have readable merchant response")
 	_check_vertical_children(card)
 
 

@@ -181,7 +181,7 @@ impl OrderDefinition {
         d.title.clone_from(&self.title);
         d.client.clone_from(&self.client);
         d.request.clone_from(&self.request);
-        d.provisional_note = "価格・報酬・条件は暫定のゲーム設定です。".into();
+        d.provisional_note = crate::saved::ORDER_INSPECTION_NOTE.into();
         d.conditions.minimum_mass_kg = self.minimum_mass_kg;
         d.conditions.minimum_nacl_mass_fraction = self.minimum_mass_fraction;
         d.inspection.component_formula.clone_from(&self.component);

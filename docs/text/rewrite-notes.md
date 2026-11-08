@@ -272,3 +272,6 @@
 
 ### 11.4 コーディネーターの確定（2026-11-09）
 TODO(仮) 14 件はコーディネーターが確定した（`facility.show_balances.role.*` 7 件、`facility_data.port_name.recycle`「循環（戻り）」、`research_notebook.parameter_name.*` 6 件）。`docs/text/screenshots/rewritten/` は T2b の撮影に置き換わったため削除した。
+
+### 11.5 T3 の対応（2026-11-09）
+11.4 の残課題のうち、施設の収支表の設備 ID と「OK」（設備の 3D ラベル名＋種類ごとの番号「蒸発缶 2」、判定は「一致」「不一致」。新キー `facility.show_balances.unit_name` `.unit_closes` `.unit_open`）、試料のラベル「未知試料 A」（上流はコード `sample-a`）、9 章 4（上流クレートの日本語）は T3 で対応した。詳細は [validation.md](validation.md) の 3・8・11 章。配管 ID（`p2`）・倉庫の表の見出し（9 章 12）は T3 の範囲外で残っている。

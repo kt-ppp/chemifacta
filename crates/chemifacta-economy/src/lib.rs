@@ -11,6 +11,7 @@ mod export;
 pub use export::{ExportProduct, ExportSettings, ExportView};
 mod market;
 pub mod regional;
+pub mod saved;
 use market::MarketState;
 pub use market::{MarketSettings, MarketView, ProductDemand};
 
@@ -93,23 +94,6 @@ pub enum LedgerCategory {
 }
 
 impl LedgerCategory {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Sale => "販売",
-            Self::Export => "輸出",
-            Self::OrderReward => "発注報酬",
-            Self::Construction => "建設",
-            Self::FuelAndRawMaterial => "燃料・原料",
-            Self::Labor => "人件費",
-            Self::Reagent => "試薬",
-            Self::Survey => "調査",
-            Self::Transport => "輸送",
-            Self::Disposal => "処分",
-            Self::Loan => "借入",
-            Self::Repayment => "返済",
-            Self::Interest => "利息",
-        }
-    }
     fn income(self) -> bool {
         matches!(
             self,
@@ -150,18 +134,6 @@ pub enum OrderState {
     Declined,
 }
 
-impl OrderState {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Offered => "募集中",
-            Self::Accepted => "受注中",
-            Self::Delivered => "納品済み",
-            Self::Expired => "期限切れ",
-            Self::Declined => "辞退",
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OrderView {
@@ -196,8 +168,6 @@ pub struct EconomyView {
     pub loans: Vec<LoanView>,
     #[serde(default)]
     pub arrears_total: u64,
-    #[serde(default)]
-    pub loan_status_message: Option<String>,
     pub provisional_note: String,
 }
 
@@ -488,7 +458,6 @@ impl Economy {
             orders: s.orders.iter().map(|order| order.view(s.day)).collect(),
             loans: self.loan_views(),
             arrears_total: self.arrears_total(),
-            loan_status_message: (self.arrears_total() > 0).then(|| "返済が滞っています".into()),
             provisional_note: self.data.config.provisional_note.clone(),
         }
     }
@@ -697,7 +666,11 @@ impl Economy {
     }
 
     pub fn charge_survey(&mut self) -> Result<LedgerEntry, EconomyError> {
-        self.expense(LedgerCategory::Survey, self.data.config.survey_fee, "調査")
+        self.expense(
+            LedgerCategory::Survey,
+            self.data.config.survey_fee,
+            saved::LEDGER_SURVEY,
+        )
     }
 
     /// Non-mutating, reproducible client-assay quote. Only measured mass and
@@ -940,7 +913,7 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
                     &mut data.state,
                     LedgerCategory::Labor,
                     labor_cost,
-                    "人件費",
+                    saved::LEDGER_LABOR,
                     false,
                 )?;
             }

@@ -1,4 +1,5 @@
 extends SceneTree
+const T = preload("res://tests/text_check.gd")
 var failures := 0
 var checks := 0
 var view: Control
@@ -36,7 +37,7 @@ func run() -> void:
 		check(false,"calculation error " + view.status.text)
 		quit(1)
 		return
-	check(view.metrics.text.contains(str(TranslationServer.translate("facility.render_metrics.metrics_text")).substr(14, 8)) and view.metrics.text.contains(str(TranslationServer.translate("facility.render_metrics.text_7")).substr(0, 5)),"visible quality and balances")
+	check(T.has_all(view.metrics.text, "facility.render_metrics.metrics_text") and T.has_all(view.metrics.text, "facility.render_metrics.text_7"),"visible quality and balances")
 	check(view.metrics.get_global_rect().end.y <= 720.1 and view.metrics.size.x > 600,"metrics fit desktop")
 	check(not view.record_button.disabled,"solved result recordable")
 	view.select_unit("u11")
@@ -70,6 +71,6 @@ func run() -> void:
 	view.calculate_process()
 	view.data.set_condition("u11","purge_fraction",0.6)
 	await wait_for_calculation()
-	check(view.data.results.is_empty() and view.status.text.contains(str(TranslationServer.translate("facility.process.status_text")).substr(4, 6)),"late result discarded when inputs changed")
+	check(view.data.results.is_empty() and T.has_all(view.status.text, "facility.process.status_text"),"late result discarded when inputs changed")
 	print("M9 VIEW PASS %d checks" % checks if failures == 0 else "FAIL: M9 VIEW %d" % failures)
 	quit(0 if failures == 0 else 1)

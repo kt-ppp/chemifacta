@@ -65,18 +65,6 @@ pub enum ClientAnalyte {
     InsolubleAndOther,
 }
 
-impl ClientAnalyte {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Calcium => "Ca",
-            Self::Magnesium => "Mg",
-            Self::Potassium => "K",
-            Self::Sulfate => "SO4",
-            Self::InsolubleAndOther => "不溶・その他残分",
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClientComponentReading {

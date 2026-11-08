@@ -619,14 +619,41 @@ fn client_inspection_registers_as_public_notebook_record_and_numeric_reasons() {
         .submit(&vessel(vec![amount("KCl", Phase::Solid, 0.001)]))
         .unwrap();
     let conditions = s.player_view().conditions;
-    let messages = report.failure_messages(conditions);
-    assert_eq!(messages.len(), 2);
-    assert!(messages[0].contains(&report.mass_kg.value.to_string()));
-    assert!(messages[0].contains(&conditions.minimum_mass_kg.to_string()));
-    assert!(messages[1].contains(&report.nacl_mass_fraction.value.to_string()));
-    assert!(messages[1].contains(&conditions.minimum_nacl_mass_fraction.to_string()));
+    // Reasons are codes; the game words them from the reported values.
+    assert_eq!(
+        report.reasons,
+        [
+            FailureReason::MeasuredMassBelowMinimum,
+            FailureReason::MeasuredNaclFractionBelowMinimum
+        ]
+    );
+    assert!(report.mass_kg.value < conditions.minimum_mass_kg);
+    assert!(report.nacl_mass_fraction.value < conditions.minimum_nacl_mass_fraction);
     let metadata = record(99, "依頼主検査", 4).metadata;
     let exported = report.to_notebook_record(metadata.clone()).unwrap();
+    // Save compatibility: the stored notes line is byte-identical to the
+    // original written before the wording moved to the catalog (T3).
+    let (m, f) = (&report.mass_kg, &report.nacl_mass_fraction);
+    let reasons = format!("提出量不足、{}純度不足", report.component);
+    let original = format!(
+        "依頼主検査 #{}: 提出質量 {} kg（分解能 {} kg、標準不確かさ {} kg、最大誤差 ±{} kg）。{}測定質量分率 {}（乾燥物基準）（分解能 {}、標準不確かさ {}、最大誤差 ±{}）。判定: {}。不合格理由: {}。",
+        report.attempt,
+        m.value,
+        m.resolution,
+        m.standard_uncertainty,
+        m.maximum_error,
+        report.component,
+        f.value,
+        f.resolution,
+        f.standard_uncertainty,
+        f.maximum_error,
+        "不合格",
+        reasons,
+    );
+    assert_eq!(
+        exported.metadata.notes.lines().last(),
+        Some(original.as_str())
+    );
     assert_eq!(exported.steps[0].report.measurements.len(), 1);
     assert_eq!(
         exported.steps[0].report.measurements[0].unit,
@@ -675,7 +702,10 @@ fn configured_component_selects_kcl_and_rejects_invalid_formula_data() {
     let failed = s.submit(&pure()).unwrap();
     assert!(!failed.passed);
     assert_eq!(failed.nacl_mass_fraction.value, 0.0);
-    assert!(failed.failure_messages(d.conditions)[0].contains("KCl純度不足"));
+    assert_eq!(
+        failed.reasons,
+        [FailureReason::MeasuredNaclFractionBelowMinimum]
+    );
     let exported = failed
         .to_notebook_record(record(100, "依頼主検査", 1).metadata)
         .unwrap();

@@ -79,7 +79,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     if let Some(movement) = comparison.movement {
-        eprintln!("{}", movement.explanation);
+        eprintln!(
+            "best site {:?} -> {:?}, cost change {:.3}/t",
+            movement.from, movement.to, movement.cost_change_per_t
+        );
     }
     for point in &comparison.break_even {
         eprintln!("{point:?}");

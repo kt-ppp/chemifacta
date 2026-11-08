@@ -82,8 +82,9 @@ pub const PREINDUSTRIAL_CO2_SOURCE: SampleSource = SampleSource {
     usage: "NOAA public-domain guidance, subject to third-party credits; credit NOAA GML, identify modifications, do not imply endorsement; https://www.noaa.gov/office-education/outreach-communication/faq",
 };
 
-/// The label is intentionally generic; source and approximation details are
-/// available separately for model inspection and developer documentation.
+/// The label is intentionally generic: a stable code, never display text (the
+/// game names samples from its own catalog). Source and approximation details
+/// are available separately for model inspection and developer documentation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SampleMetadata {
     pub label: &'static str,
@@ -92,7 +93,7 @@ pub struct SampleMetadata {
 }
 
 const SEAWATER_METADATA: SampleMetadata = SampleMetadata {
-    label: "未知試料 A",
+    label: "sample-a",
     source: SEAWATER_COMPOSITION_SOURCE,
     simplifications: &[
         "Reduced Reference Composition at practical salinity 35, retaining Na/K/Mg/Ca/Cl/sulfate/inorganic carbon only",
@@ -300,7 +301,7 @@ mod tests {
     fn unknown_player_view_contains_only_generic_label() {
         let sample = standard_seawater_unknown(VesselSpec::beaker(0.00025), 0.1).unwrap();
         let view = serde_json::to_value(sample.player_view()).unwrap();
-        assert_eq!(view, serde_json::json!({ "label": "未知試料 A" }));
+        assert_eq!(view, serde_json::json!({ "label": "sample-a" }));
     }
 
     #[test]

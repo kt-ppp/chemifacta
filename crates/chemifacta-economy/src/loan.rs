@@ -82,15 +82,6 @@ impl LoanKind {
         }
     }
 
-    fn name(self) -> &'static str {
-        match self {
-            Self::Small => "小口",
-            Self::Medium => "中口",
-            Self::Large => "大口",
-            Self::Long => "長期借入",
-        }
-    }
-
     fn principal(self) -> u64 {
         settings().loans[self as usize].principal
     }
@@ -188,7 +179,6 @@ fn build_schedule(kind: LoanKind) -> Vec<Installment> {
 #[serde(deny_unknown_fields)]
 pub struct LoanQuote {
     pub kind: String,
-    pub name: String,
     pub principal: u64,
     pub annual_interest_percent: u64,
     pub repayment_years: u64,
@@ -206,7 +196,6 @@ pub struct LoanQuote {
 #[serde(deny_unknown_fields)]
 pub struct LoanView {
     pub kind: String,
-    pub name: String,
     pub principal: u64,
     pub annual_interest_percent: u64,
     pub repayment_years: u64,
@@ -224,7 +213,6 @@ pub struct LoanView {
     pub arrears: u64,
     pub arrears_principal: u64,
     pub arrears_interest: u64,
-    pub message: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -238,7 +226,6 @@ pub struct LoanRepaymentReport {
     pub required: u64,
     pub available: u64,
     pub remaining_balance: u64,
-    pub message: Option<String>,
 }
 
 /// Compact replay-validated state; immutable schedules are derived from kind.
@@ -282,7 +269,6 @@ impl Loan {
         let arrears = self.arrears();
         LoanView {
             kind: self.kind.id().into(),
-            name: self.kind.name().into(),
             principal: self.kind.principal(),
             annual_interest_percent: self.kind.annual_percent(),
             repayment_years: self.kind.years(),
@@ -297,8 +283,6 @@ impl Loan {
             arrears: arrears.total(),
             arrears_principal: arrears.principal,
             arrears_interest: arrears.interest,
-            message: (arrears.total() > 0)
-                .then(|| format!("未払 {} 銀", crate::format_silver(arrears.total()))),
         }
     }
 }
@@ -344,7 +328,6 @@ impl Economy {
                 let last = *kind.schedule().last().unwrap();
                 LoanQuote {
                     kind: kind.id().into(),
-                    name: kind.name().into(),
                     principal: kind.principal(),
                     annual_interest_percent: kind.annual_percent(),
                     repayment_years: kind.years(),
@@ -403,7 +386,7 @@ pub(super) fn borrow(data: &mut SaveData, kind: &str) -> Result<LoanView, Econom
         &mut data.state,
         LedgerCategory::Loan,
         kind.principal(),
-        kind.name(),
+        crate::saved::loan_name(kind),
         true,
     )?;
     let loan = Loan {
@@ -435,13 +418,6 @@ fn repayment_report(
         required,
         available,
         remaining_balance: loan.balance() - if paid { required } else { 0 },
-        message: (!paid).then(|| {
-            format!(
-                "返済に必要な資金が足りません（必要 {} 銀／現在 {} 銀）。",
-                crate::format_silver(required),
-                crate::format_silver(available)
-            )
-        }),
     }
 }
 
@@ -451,7 +427,13 @@ fn pay(data: &mut SaveData, kind: LoanKind, amounts: Installment) -> Result<(), 
         (LedgerCategory::Interest, amounts.interest),
     ] {
         if amount > 0 {
-            post(&mut data.state, category, amount, kind.name(), false)?;
+            post(
+                &mut data.state,
+                category,
+                amount,
+                crate::saved::loan_name(kind),
+                false,
+            )?;
         }
     }
     Ok(())

@@ -1,5 +1,7 @@
 extends SceneTree
 const Bar = preload("res://scripts/sandbox_bar.gd")
+const SavedText = preload("res://scripts/saved_text.gd")
+const T = preload("res://tests/text_check.gd")
 const Archive = preload("res://scripts/workspace_archive.gd")
 const Fixture = preload("res://tests/challenge_fixture.gd")
 const SAVE := "user://s-test.json"
@@ -214,7 +216,7 @@ func run() -> void:
 	check(sandbox.state().orders.size() == 3, "one generated request after fourteen days")
 	var generated: Dictionary = sandbox.state().orders[2]
 	current_scene.select_order(generated.id)
-	check(current_scene.state.title == generated.title and generated.request.contains("日以内"), "generated request renders through existing details")
+	check(current_scene.state.title == generated.title and (T.has_all(SavedText.order(generated.request), "saved_text.order.salt_request") or T.has_all(SavedText.order(generated.request), "saved_text.order.soda_request")), "generated request renders through existing details")
 	check(sandbox.session.accept_order(generated.id).ok, "generated request can be accepted")
 	var generated_saved: String = sandbox.session.export_json().json
 	var generated_restored: RefCounted = ClassDB.instantiate("EconomySession")

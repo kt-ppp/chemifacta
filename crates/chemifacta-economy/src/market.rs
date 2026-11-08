@@ -271,21 +271,22 @@ fn generated_definition(
     let coverage_days = 1.0 + 2.0 * shortage_fraction;
     let quantity = (v.unmet_previous_day_kg * coverage_days).ceil();
     let deadline = 14 + (quantity / v.demand_kg_per_day * 7.0).ceil() as u64;
+    use crate::saved;
+    use chemifacta_core::saved_text::fill;
     let (client, title, request, base_quality) = if v.component == "NaCl" {
-        let client = "交易都市の塩商組合";
         (
-            client,
-            format!("{client}の塩"),
-            "{依頼主}で使う塩が足りない。{数量}を{期限}日以内に納めてほしい。質は{条件}以上で頼む。",
+            saved::CLIENT_SALT_GUILD,
+            saved::ORDER_SALT_TITLE,
+            saved::ORDER_SALT_REQUEST,
             97,
         )
     } else {
-        let clients = ["交易都市のガラス工房組合", "交易都市の石けん職人組合"];
+        let clients = [saved::CLIENT_GLASS_GUILD, saved::CLIENT_SOAP_GUILD];
         let client = clients[((draw >> 32) % clients.len() as u64) as usize];
         (
             client,
-            format!("{client}向けのソーダ灰"),
-            "{依頼主}でソーダ灰が不足している。{数量}を{期限}日以内に用意してほしい。純度は{条件}以上が必要だ。",
+            saved::ORDER_SODA_TITLE,
+            saved::ORDER_SODA_REQUEST,
             95,
         )
     };
@@ -306,17 +307,30 @@ fn generated_definition(
     let definition = OrderDefinition {
         id,
         client: client.into(),
-        title,
-        request: request
-            .replace("{依頼主}", client)
-            .replace("{数量}", &format!("{quantity:.0} kg"))
-            .replace("{期限}", &deadline.to_string())
-            .replace("{条件}", &format!("{quality}%")),
+        title: fill(title, &[("client", client)]),
+        request: fill(
+            request,
+            &[
+                ("client", client),
+                ("quantity", &format!("{quantity:.0} kg")),
+                ("deadline", &deadline.to_string()),
+                ("quality", &format!("{quality}%")),
+            ],
+        ),
         component: v.component.clone(),
         minimum_mass_fraction: quality as f64 / 100.0,
         minimum_mass_kg: quantity,
-        quality_condition: format!("{} 純度 {quality}% 以上（乾燥物基準）", v.component),
-        quantity_condition: format!("数量 {quantity:.0} kg 以上"),
+        quality_condition: fill(
+            saved::ORDER_QUALITY_CONDITION,
+            &[
+                ("component", &v.component),
+                ("quality", &quality.to_string()),
+            ],
+        ),
+        quantity_condition: fill(
+            saved::ORDER_QUANTITY_CONDITION,
+            &[("quantity", &format!("{quantity:.0}"))],
+        ),
         deadline_days: deadline,
         reward,
     };

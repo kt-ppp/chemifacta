@@ -1,4 +1,5 @@
 extends SceneTree
+const T = preload("res://tests/text_check.gd")
 ## Exercises the real Rust boundary from GDScript; exits nonzero on any failure.
 
 var failures := 0
@@ -69,7 +70,7 @@ func _run() -> void:
 	transfer("salt", "beaker-1", 0.04)
 	execute({"Mix": {"vessel": "beaker-1"}})
 	check(vessel("beaker-1").appearance_color == "White", "White precipitate from LAB observation")
-	check(vessel("beaker-1").appearance.contains(str(TranslationServer.translate("RUST_LAB_APPEARANCE_TURBID")).substr(3, 2)), "Visible solid is observable")
+	check(T.has_all(vessel("beaker-1").appearance, "RUST_LAB_APPEARANCE_TURBID"), "Visible solid is observable")
 	check(vessel("silver").volume_ml < 500.0 and vessel("salt").volume_ml < 500.0, "Finite stock depletion")
 	execute({"Measure": {"vessel": "beaker-1", "instrument": "balance", "tare_kg": 0.0}})
 	var result: Dictionary = execute({"Measure": {"vessel": "beaker-1", "instrument": "thermometer", "tare_kg": 0.0}})
@@ -151,9 +152,9 @@ func _test_ui() -> void:
 	check(view.session != null, "UI connects to LAB")
 	check(view.selected_id == "beaker-1", "UI starts with selected beaker")
 	check(view._notice_text("ReactionHeatUnevaluated") == str(TranslationServer.translate("lab_bench.notice_text.reaction_heat_unevaluated")), "M3c heat limitation has explicit Japanese text")
-	check(view._observation_text({"vessel": "beaker-1", "kind": {"FutureObservation": {}}}).contains(str(TranslationServer.translate("lab_bench.observation_text.text")).substr(8, 3)), "Future LAB observations are not reported as no visible change")
-	check(view._observation_text({"vessel": "beaker-1", "kind": {"FutureObservation": "Violet"}}).contains(str(TranslationServer.translate("lab_bench.observation_text.text")).substr(8, 3)), "Future observation payloads need not be dictionaries")
-	check(view._notice_text({"FutureNotice": ["opaque"]}).contains(str(TranslationServer.translate("lab_bench.notice_text.text_2")).substr(4, 4)), "Future notices have a generic safe fallback")
+	check(T.has_all(view._observation_text({"vessel": "beaker-1", "kind": {"FutureObservation": {}}}), "lab_bench.observation_text.text"), "Future LAB observations are not reported as no visible change")
+	check(T.has_all(view._observation_text({"vessel": "beaker-1", "kind": {"FutureObservation": "Violet"}}), "lab_bench.observation_text.text"), "Future observation payloads need not be dictionaries")
+	check(T.has_all(view._notice_text({"FutureNotice": ["opaque"]}), "lab_bench.notice_text.text_2"), "Future notices have a generic safe fallback")
 	view.perform({"SetBath": {"vessel": "beaker-1", "temperature_k": 298.15}})
 	view._select_option(view._source, "water")
 	view._select_option(view._destination, "beaker-1")
@@ -188,20 +189,20 @@ func _test_ui() -> void:
 	view.perform({"Measure": {"vessel": "beaker-1", "instrument": "thermometer", "tare_kg": 0.0}})
 	check(view._measurements.get_child_count() == 2, "UI renders values, units and uncertainty for two instruments")
 	for reading: Label in view._measurements.get_children():
-		check(reading.text.contains("±") and reading.text.contains(str(TranslationServer.translate("lab_bench.measurement_text.text")).substr(6, 3)) and reading.text.contains(str(TranslationServer.translate("lab_bench.measurement_parts.calibration"))), "Compact reading includes uncertainty, resolution and calibration")
-		check(reading.tooltip_text.contains(str(TranslationServer.translate("lab_bench.measurement_tooltip.text")).substr(13, 4)) and reading.tooltip_text.contains(str(TranslationServer.translate("lab_bench.measurement_tooltip.text")).substr(3, 6)), "Measurement tooltip retains error details")
+		check(reading.text.contains("±") and T.has_all(reading.text, "lab_bench.measurement_text.text") and reading.text.contains(str(TranslationServer.translate("lab_bench.measurement_parts.calibration"))), "Compact reading includes uncertainty, resolution and calibration")
+		check(T.has_all(reading.tooltip_text, "lab_bench.measurement_tooltip.text"), "Measurement tooltip retains error details")
 	view.perform({"Measure": {"vessel": "beaker-1", "instrument": "ph-meter", "tare_kg": 0.0}})
 	view.perform({"Measure": {"vessel": "beaker-1", "instrument": "volume-meter", "tare_kg": 0.0}})
 	check(view._measurements.get_child_count() == 3, "Measurement history shows latest three readings")
 	var ph_text: String = view._measurement_text(view.player_state.log[-2].report.measurements[0])
-	check(ph_text.contains("pH ") and ph_text.contains("±") and not ph_text.contains(str(TranslationServer.translate("formula_lab.build_elements.legend_tooltip_text")).substr(6, 3)), "pH notation is concise")
+	check(ph_text.contains("pH ") and ph_text.contains("±") and not ph_text.contains(T.phrase("formula_lab.build_elements.legend_tooltip_text")), "pH notation is concise")
 	var first_notice_count := 0
 	for row in view._log_rows.get_children():
 		for line: Label in row.get_node("Details").get_children():
-			if line.text.begins_with(str(TranslationServer.translate("lab_bench.render_log.text")) + str(TranslationServer.translate("lab_bench.notice_text.approximate_model")).substr(0, 5)):
+			if line.text.begins_with(str(TranslationServer.translate("lab_bench.render_log.text")) + str(TranslationServer.translate("lab_bench.notice_text.approximate_model"))):
 				first_notice_count += 1
 	check(first_notice_count == 1, "Repeated model notices have exactly one detailed first occurrence")
-	check(view._warning_band.tooltip_text.contains(str(TranslationServer.translate("lab_bench.notice_text.text")).substr(5, 4)) and view._warning_band.tooltip_text.contains(str(TranslationServer.translate("lab_bench.notice_text.gas_reactions_not_modeled")).substr(0, 2)), "Permanent warning band collects dispensing and model limitations")
+	check(T.has_all(view._warning_band.tooltip_text, "lab_bench.notice_text.text") and T.has_all(view._warning_band.tooltip_text, "lab_bench.notice_text.gas_reactions_not_modeled"), "Permanent warning band collects dispensing and model limitations")
 	view._toggle_log_entry(0)
 	check(view._log_rows.get_child(0).get_node("Details").visible, "Clicking a notebook row expands details")
 	view._toggle_log_entry(0)

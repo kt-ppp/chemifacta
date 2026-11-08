@@ -572,11 +572,11 @@ func show_balances() -> void:
 		text += tr("facility.show_balances.text_7")
 		for id: String in report.get("balances",{}).get("units",{}):
 			var row: Dictionary = report.balances.units[id]
-			text += "%s   %s   %s   %s\n" % [id,"OK" if row.get("closes",false) else tr("facility.show_balances.text_5"),_scientific(float(row.get("mass_residual_kg_s",0))),_scientific(float(row.get("energy_residual_w",0)))]
+			text += "%s   %s   %s   %s\n" % [_balance_unit_name(id),tr("facility.show_balances.unit_closes") if row.get("closes",false) else tr("facility.show_balances.unit_open"),_scientific(float(row.get("mass_residual_kg_s",0))),_scientific(float(row.get("energy_residual_w",0)))]
 		text += tr("facility.show_balances.text_8")
 		for id: String in report.get("boundary_streams",{}):
 			var stream: Dictionary = report.boundary_streams[id]
-			text += "%s %s [%s]   %.6f   %.1f\n" % [stream.get("unit_id",""),_role_name(str(stream.get("role",""))),Data.port_name(stream.get("direction","")),float(stream.get("flow_kg_s",0))*3600,float(stream.get("temperature_k",273.15))-273.15]
+			text += "%s %s [%s]   %.6f   %.1f\n" % [_balance_unit_name(str(stream.get("unit_id",""))),_role_name(str(stream.get("role",""))),Data.port_name(stream.get("direction","")),float(stream.get("flow_kg_s",0))*3600,float(stream.get("temperature_k",273.15))-273.15]
 		text += "\n"
 		# The calculation's warnings are English diagnostics: the log keeps them.
 		var shown: Array[String] = []
@@ -611,6 +611,21 @@ const ROLE_KEYS := {
 	"fuel_and_oxygen": "facility.show_balances.role.fuel_and_oxygen", "flue": "facility.show_balances.role.flue",
 	"unprocessed_feed": "facility.show_balances.role.unprocessed_feed",
 }
+
+
+## "蒸発缶 2": the unit's 3D label and its place among the units of that type
+## (in layout order), instead of the internal ID.
+func _balance_unit_name(id: String) -> String:
+	var unit: Dictionary = data.get_unit(id)
+	if unit.is_empty() or not Data.TYPES.has(unit.type):
+		return id
+	var number := 0
+	for other: Dictionary in data.layout.units:
+		if other.type == unit.type:
+			number += 1
+		if other.id == id:
+			break
+	return tr("facility.show_balances.unit_name") % [tr("facility_world.build_unit." + str(unit.type)), number]
 
 
 func _role_name(role: String) -> String:

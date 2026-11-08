@@ -122,7 +122,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     if let Some(movement) = comparison.movement {
-        println!("{}", movement.explanation);
+        println!(
+            "best site {:?} -> {:?}, cost change {:.3}/t",
+            movement.from, movement.to, movement.cost_change_per_t
+        );
     }
     Ok(())
 }

@@ -76,7 +76,7 @@ impl SessionState {
                 .iter()
                 .find(|report| report.attempt == attempt)
                 .ok_or_else(AdapterError::replay)?;
-            inspection["failure_messages"] = json!(report.failure_messages(view.conditions));
+            inspection["failure_messages"] = json!(failure_messages(report, view.conditions));
         }
         Ok(state)
     }
@@ -116,7 +116,7 @@ impl SessionState {
         });
         candidate.export()?;
         let state = candidate.state()?;
-        let failure_messages = report.failure_messages(candidate.client.player_view().conditions);
+        let failure_messages = failure_messages(&report, candidate.client.player_view().conditions);
         let response = json!({"ok": true, "report": report, "failure_messages": failure_messages, "state": state});
         *self = candidate;
         Ok(response)
@@ -179,6 +179,40 @@ impl SessionState {
 #[serde(deny_unknown_fields)]
 struct ClaimContext {
     claim_id: u64,
+}
+
+/// Player-facing explanations of a failed inspection, from the reported
+/// values and the public limits only. Mass fractions are shown as percent.
+pub(crate) fn failure_messages(
+    report: &chemifacta_challenge::InspectionReport,
+    conditions: chemifacta_challenge::AcceptanceConditions,
+) -> Vec<String> {
+    use crate::translation::format_source;
+    use chemifacta_challenge::FailureReason;
+    let percent = |fraction: f64| format!("{:.1}", fraction * 100.0);
+    report
+        .reasons
+        .iter()
+        .map(|reason| match reason {
+            FailureReason::MeasuredMassBelowMinimum => format_source(
+                "RUST_CHALLENGE_FAILURE_MASS",
+                &[
+                    ("{}", report.mass_kg.value.to_string()),
+                    ("{}", report.mass_kg.maximum_error.to_string()),
+                    ("{}", conditions.minimum_mass_kg.to_string()),
+                ],
+            ),
+            FailureReason::MeasuredNaclFractionBelowMinimum => format_source(
+                "RUST_CHALLENGE_FAILURE_PURITY",
+                &[
+                    ("{}", report.component.clone()),
+                    ("{:.1}", percent(report.nacl_mass_fraction.value)),
+                    ("{:.1}", percent(report.nacl_mass_fraction.maximum_error)),
+                    ("{:.1}", percent(conditions.minimum_nacl_mass_fraction)),
+                ],
+            ),
+        })
+        .collect()
 }
 
 #[derive(GodotClass)]
@@ -520,9 +554,19 @@ mod tests {
         let report = session.client.player_view().inspections[0].clone();
         let record = report.to_notebook_record(metadata(1)).unwrap();
         assert_no_component_breakdown(&serde_json::to_value(&record).unwrap());
-        assert!(record.metadata.notes.contains("苦みがある"));
-        assert!(record.metadata.notes.contains("湿気を吸って固まりやすい"));
-        assert!(record.metadata.notes.contains("水に溶かすと濁る"));
+        // The notes keep each finding's stored original (shown through saved_text.gd).
+        for finding in [
+            chemifacta_challenge::QualityFinding::Bitter,
+            chemifacta_challenge::QualityFinding::Hygroscopic,
+            chemifacta_challenge::QualityFinding::CloudyWhenDissolved,
+        ] {
+            assert!(
+                record
+                    .metadata
+                    .notes
+                    .contains(chemifacta_challenge::saved::finding(finding))
+            );
+        }
         assert!(!result["failure_messages"].as_array().unwrap().is_empty());
         let saved = session.export().unwrap();
         let mut tampered: Value = serde_json::from_str(&saved).unwrap();

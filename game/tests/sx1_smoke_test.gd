@@ -98,7 +98,9 @@ func run() -> void:
 	if not check(sandbox.advance_days(1).ok and region.dto.knowledge.size() == 4, "two days publish all surfaces"): quit(1); return
 	check(str(report_at(river_at).get("target", "")).begins_with("river:"), "river assay belongs to selected river rather than lake")
 	print("SX1: four surface reports ready")
-	for entry: Array in [[rock_at, "survey-rock", str(TranslationServer.translate("RUST_WORLD_SURVEY_GROUND_SUMMARY")).substr(0, 3)], [ore_at, "survey-ore", str(TranslationServer.translate("RUST_WORLD_SURVEY_ORE_SUMMARY")).replace("{name}", str(TranslationServer.translate("RUST_WORLD_MINERAL_LIMESTONE"))).replace("{}", "CaCO3").substr(0, 24)], [lake_at, "survey-water", str(TranslationServer.translate("RUST_WORLD_SURVEY_WATER_SUMMARY")).substr(0, 8)], [river_at, "survey-river", str(TranslationServer.translate("RUST_WORLD_SURVEY_WATER_SUMMARY")).substr(0, 8)]]:
+	# Each summary is its catalog wording up to the first measured value.
+	var limestone := str(TranslationServer.translate("RUST_WORLD_SURVEY_ORE_SUMMARY")).replace("{name}", str(TranslationServer.translate("RUST_WORLD_MINERAL_LIMESTONE"))).replace("{}", "CaCO3")
+	for entry: Array in [[rock_at, "survey-rock", _lead("RUST_WORLD_SURVEY_GROUND_SUMMARY")], [ore_at, "survey-ore", limestone.substr(0, limestone.find("{"))], [lake_at, "survey-water", _lead("RUST_WORLD_SURVEY_WATER_SUMMARY")], [river_at, "survey-river", _lead("RUST_WORLD_SURVEY_WATER_SUMMARY")]]:
 		var at: Vector2 = entry[0]
 		var report := report_at(at)
 		check(not report.is_empty() and str(report.get("summary", "")).begins_with(entry[2]), "observed result " + str(entry[1]))
@@ -176,3 +178,9 @@ func run() -> void:
 	await capture("export-ledger")
 	print("SX1 PASS / %d checks" % checks if failures == 0 else "FAIL: SX1 %d failures / %d checks" % [failures, checks])
 	quit(0 if failures == 0 else 1)
+
+
+## Catalog wording of `key` before its first placeholder.
+func _lead(key: String) -> String:
+	var text := str(TranslationServer.translate(key))
+	return text.substr(0, text.find("{")) if text.contains("{") else text

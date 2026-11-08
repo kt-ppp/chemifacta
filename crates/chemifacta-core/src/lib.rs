@@ -19,6 +19,7 @@ pub mod mixture;
 pub mod pitzer;
 pub mod provenance;
 pub mod reaction;
+pub mod saved_text;
 pub mod species;
 pub mod thermo;
 pub mod units;

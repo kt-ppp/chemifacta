@@ -16,16 +16,6 @@ pub enum QualityFinding {
     CloudyWhenDissolved,
 }
 
-impl QualityFinding {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Bitter => "苦みがある",
-            Self::Hygroscopic => "湿気を吸って固まりやすい",
-            Self::CloudyWhenDissolved => "水に溶かすと濁る",
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum QualityClassification {

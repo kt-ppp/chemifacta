@@ -10,6 +10,10 @@ extends RefCounted
 ##
 ## The Rust adapter writes the same kind of originals; they are listed in
 ## crates/chemifacta-godot/src/translation.rs (mod saved) and mapped here too.
+## So do the upstream crates, in their `saved` modules
+## (crates/chemifacta-challenge/src/saved.rs, crates/chemifacta-economy/src/saved.rs,
+## crates/chemifacta-research/src/saved.rs). tools/check-ui-text.py checks that
+## every one of those originals is written below.
 
 const Conditions = preload("res://scripts/process_conditions.gd")
 
@@ -38,10 +42,90 @@ const EXACT := {
 	CHALLENGE_INSPECTION_NOTES: "saved_text.challenge.inspection_notes",
 	CHALLENGE_PROCEDURE_METHOD: "saved_text.challenge.procedure_method",
 	CHALLENGE_PROCEDURE_NOTES: "saved_text.challenge.procedure_notes",
+	"試験塔の入口と出口の濃度から性能を求めた": "saved_text.recovery.rationale_tower",
+	"吸収液を逆滴定して回収率を測った": "saved_text.recovery.rationale_titration",
+	"事前の予測と、別の試料で測った値を比べた": "saved_text.recovery.rationale_independent_sample",
+	"同じ条件で独立に行った再実験と比べた": "saved_text.recovery.rationale_replication",
+	"物質と熱の収支を確かめたパイロット運転と、研究室の記録を比べた": "saved_text.recovery.rationale_pilot",
+	"選んだ運転条件での回収率を、測る前に予測した": "saved_text.recovery.prediction_recovery",
+	# data/challenges/salt_lake.toml provisional_note: part of the challenge
+	# definition whose fingerprint a challenge save must match, so it stays.
+	"97質量%・提出量・検査精度・報酬はM6の暫定ゲーム設定。依頼主は乾燥物基準のNaCl推定純度・提出量・合否と商人としての品質所見を返す。品質所見の閾値はゲーム上の簡略化。食品としての安全性や規格適合を保証する基準ではない。": "saved_text.challenge.provisional_note",
 	PROCESS_METHOD: "saved_text.process.method",
 	PROCESS_NOTES: "saved_text.process.notes",
 	PROCESS_ESTIMATE_NOTE: "saved_text.process.estimate_note",
 }
+
+## Ledger-only originals (crates/chemifacta-economy/src/saved.rs). Kept apart
+## from EXACT so that a player's notebook line "炭酸ガス" stays as typed.
+const LEDGER_EXACT := {
+	"調査": "saved_text.ledger.survey",
+	"人件費": "saved_text.ledger.labor",
+	"処分": "saved_text.ledger.disposal",
+	"小口": "ledger.loan_names.small",
+	"中口": "ledger.loan_names.medium",
+	"大口": "ledger.loan_names.large",
+	"長期借入": "ledger.loan_names.long",
+	"硫酸塩法": "saved_text.ledger.method_sulfate",
+	"アンモニア法": "saved_text.ledger.method_ammonia",
+	"食塩": "saved_text.ledger.material_salt",
+	"鹹水": "saved_text.ledger.material_brine",
+	"石灰石": "saved_text.ledger.material_limestone",
+	"炭": "saved_text.ledger.material_carbon",
+	"水": "saved_text.ledger.material_water",
+	"硫酸": "saved_text.ledger.material_sulfuric_acid",
+	"硫黄": "saved_text.ledger.material_sulfur",
+	"アンモニア": "saved_text.ledger.material_ammonia",
+	"炭酸ガス": "saved_text.ledger.material_carbon_dioxide",
+	"ソーダ灰": "saved_text.ledger.material_soda_ash",
+	"残渣": "saved_text.ledger.material_residue",
+	"廃液": "saved_text.ledger.material_liquid_waste",
+	"回収した塩酸": "saved_text.ledger.material_recovered_acid",
+}
+
+## Clients of generated special orders.
+const ORDER_CLIENTS := {
+	"交易都市の塩商組合": "saved_text.order.client_salt_guild",
+	"交易都市のガラス工房組合": "saved_text.order.client_glass_guild",
+	"交易都市の石けん職人組合": "saved_text.order.client_soap_guild",
+}
+
+## Inspection results, short failure reasons and merchant findings inside the
+## inspection notes line (crates/chemifacta-challenge/src/saved.rs).
+const INSPECTION_RESULTS := {"合格": "saved_text.challenge.result_pass", "不合格": "saved_text.challenge.result_fail"}
+const INSPECTION_REASON_MASS := "提出量不足"
+const INSPECTION_REASON_PURITY := "{component}純度不足"
+const INSPECTION_REASON_SEPARATOR := "、"
+const QUALITY_FINDINGS := {
+	"苦みがある": "saved_text.challenge.finding_bitter",
+	"湿気を吸って固まりやすい": "saved_text.challenge.finding_hygroscopic",
+	"水に溶かすと濁る": "saved_text.challenge.finding_cloudy",
+}
+
+## [stored template, catalog key, {placeholder: how its value is shown}].
+## A stored text matches when it has the template's fixed parts; each
+## placeholder's value is shown as stored ("") or converted:
+## "percent" (kg/kg -> %.1f), "number" (at most 6 significant digits, so a
+## stored 0.000015000000000000002 shows as 0.000015), "client" (ORDER_CLIENTS), "result",
+## "reasons", "finding". A value that cannot be converted means no match.
+const TEMPLATES := [
+	["依頼主検査 #{attempt}: 提出質量 {mass} kg（分解能 {mass_resolution} kg、標準不確かさ {mass_uncertainty} kg、最大誤差 ±{mass_error} kg）。{component}測定質量分率 {fraction}（乾燥物基準）（分解能 {fraction_resolution}、標準不確かさ {fraction_uncertainty}、最大誤差 ±{fraction_error}）。判定: {result}。不合格理由: {reasons}。",
+		"saved_text.challenge.inspection_summary",
+		{"mass": "number", "mass_resolution": "number", "mass_uncertainty": "number", "mass_error": "number", "fraction": "percent", "fraction_resolution": "percent", "fraction_uncertainty": "percent", "fraction_error": "percent", "result": "result", "reasons": "reasons"}],
+	["商人の品質所見: {finding}。", "saved_text.challenge.quality_line", {"finding": "finding"}],
+	["等価段の高さ {center} m（±{half}）", "saved_text.recovery.prediction_hetp", {}],
+	["段効率 {center}（±{half}）", "saved_text.recovery.prediction_efficiency", {}],
+]
+
+## Generated special orders (crates/chemifacta-economy/src/saved.rs).
+const ORDER_TEMPLATES := [
+	["{client}の塩", "saved_text.order.salt_title", {"client": "client"}],
+	["{client}向けのソーダ灰", "saved_text.order.soda_title", {"client": "client"}],
+	["{client}で使う塩が足りない。{quantity}を{deadline}日以内に納めてほしい。質は{quality}以上で頼む。", "saved_text.order.salt_request", {"client": "client"}],
+	["{client}でソーダ灰が不足している。{quantity}を{deadline}日以内に用意してほしい。純度は{quality}以上が必要だ。", "saved_text.order.soda_request", {"client": "client"}],
+]
+
+static var _patterns := {}
 
 ## [stored prefix, stored suffix, catalog key, numbered]. The catalog text has
 ## one %d (numbered) or %s for the generated part between prefix and suffix.
@@ -94,4 +178,111 @@ static func display(stored: Variant) -> String:
 			return str(TranslationServer.translate(entry[2])) % int(inner)
 		# The generated part of a process purpose is a scale code (LAB/PILOT/INDUSTRY).
 		return str(TranslationServer.translate(entry[2])) % Conditions.scale_name(inner)
+	for entry: Array in TEMPLATES:
+		var shown: Variant = _fill(text, entry)
+		if shown != null:
+			return shown
 	return text
+
+
+## A ledger description: economy originals, order titles, then display().
+static func ledger(stored: Variant) -> String:
+	var text := str(stored)
+	if LEDGER_EXACT.has(text):
+		return _tr(LEDGER_EXACT[text])
+	var shown := order(text)
+	return shown if shown != text else display(text)
+
+
+## An order's client, title or request: generated originals in catalog wording;
+## orders from data/economy/orders.toml are shown as written there.
+static func order(stored: Variant) -> String:
+	var text := str(stored)
+	if ORDER_CLIENTS.has(text):
+		return _tr(ORDER_CLIENTS[text])
+	for entry: Array in ORDER_TEMPLATES:
+		var shown: Variant = _fill(text, entry)
+		if shown != null:
+			return shown
+	return text
+
+
+static func _tr(key: String) -> String:
+	return str(TranslationServer.translate(key))
+
+
+## Catalog wording for `text` if it has the shape of the template `entry`,
+## else null. Placeholder values are taken from the stored text.
+static func _fill(text: String, entry: Array) -> Variant:
+	var template: String = entry[0]
+	if not _patterns.has(template):
+		_patterns[template] = _compile(template)
+	var found: RegExMatch = (_patterns[template] as RegEx).search(text)
+	if found == null:
+		return null
+	var values := {}
+	var kinds: Dictionary = entry[2]
+	for name: String in found.names:
+		var value: Variant = _value(found.get_string(name), str(kinds.get(name, "")))
+		if value == null:
+			return null
+		values[name] = value
+	return _tr(entry[1]).format(values)
+
+
+static func _compile(template: String) -> RegEx:
+	var pattern := "^"
+	var rest := template
+	while true:
+		var start := rest.find("{")
+		var end := rest.find("}", start)
+		if start < 0 or end < 0:
+			break
+		pattern += _escape(rest.substr(0, start)) + "(?<" + rest.substr(start + 1, end - start - 1) + ">.*?)"
+		rest = rest.substr(end + 1)
+	var regex := RegEx.new()
+	regex.compile(pattern + _escape(rest) + "$")
+	return regex
+
+
+static func _escape(literal: String) -> String:
+	var escaped := ""
+	for character in literal:
+		escaped += ("\\" + character) if "\\^$.|?*+()[]{}".contains(character) else character
+	return escaped
+
+
+static func _value(value: String, kind: String) -> Variant:
+	match kind:
+		"":
+			return value
+		"percent":
+			return "%.1f" % (float(value) * 100.0) if value.is_valid_float() else null
+		"number":
+			if not value.is_valid_float():
+				return null
+			var number := float(value)
+			if number == 0.0:
+				return "0"
+			var decimals := clampi(5 - int(floor(log(absf(number)) / log(10.0))), 0, 15)
+			return String.num(number, decimals)
+		"client":
+			return _tr(ORDER_CLIENTS[value]) if ORDER_CLIENTS.has(value) else null
+		"result":
+			return _tr(INSPECTION_RESULTS[value]) if INSPECTION_RESULTS.has(value) else null
+		"finding":
+			return _tr(QUALITY_FINDINGS[value]) if QUALITY_FINDINGS.has(value) else null
+		"reasons":
+			if value.is_empty():
+				return ""
+			var shown: Array[String] = []
+			for reason in value.split(INSPECTION_REASON_SEPARATOR):
+				if reason == INSPECTION_REASON_MASS:
+					shown.append(_tr("saved_text.challenge.reason_mass"))
+					continue
+				var purity: Variant = _fill(reason, [INSPECTION_REASON_PURITY, "saved_text.challenge.reason_purity", {}])
+				if purity == null:
+					return null
+				shown.append(purity)
+			return _tr("saved_text.challenge.inspection_reasons").format({"reasons": _tr("saved_text.challenge.reason_separator").join(shown)})
+	return null

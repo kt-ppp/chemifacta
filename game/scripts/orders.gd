@@ -86,11 +86,11 @@ func refresh() -> void:
 	for order: Dictionary in orders:
 		_render_card(order)
 	_request = View.column(_detail)
-	_request.add_child(View.label(str(state.get("title", "")), "PanelTitle", true))
-	_request.add_child(View.label(str(state.get("client", "")), "MutedLabel", true))
+	_request.add_child(View.label(SavedText.order(state.get("title", "")), "PanelTitle", true))
+	_request.add_child(View.label(SavedText.order(state.get("client", "")), "MutedLabel", true))
 	_request.add_child(View.label(_state_text(state), _state_variation(state)))
 	_request.add_child(HSeparator.new())
-	_request.add_child(View.label(str(state.get("request", "")), "", true))
+	_request.add_child(View.label(SavedText.order(state.get("request", "")), "", true))
 	_request.add_child(HSeparator.new())
 	_request.add_child(View.label(tr("orders.refresh.label_2") % [str(state.get("component", "NaCl")), _number(float(state.get("minimum_purity", 0)) * 100)], "MonoLabel", true))
 	_request.add_child(View.label(tr("orders.refresh.label_3") % quantity(float(state.get("minimum_mass_kg", 0))), "MonoLabel"))
@@ -126,7 +126,7 @@ func refresh() -> void:
 
 func _render_card(order: Dictionary) -> void:
 	var id: Variant = order.get("id")
-	var card := View.button(_cards, "%s\n%s\n%s\n%s" % [str(order.get("title", "")), str(order.get("client", "")), Bar.money(int(order.get("reward", 0))), _state_text(order)], select_order.bind(id))
+	var card := View.button(_cards, "%s\n%s\n%s\n%s" % [SavedText.order(order.get("title", "")), SavedText.order(order.get("client", "")), Bar.money(int(order.get("reward", 0))), _state_text(order)], select_order.bind(id))
 	card.name = "OrderCard_" + str(id)
 	card.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	card.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

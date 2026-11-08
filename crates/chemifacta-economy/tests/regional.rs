@@ -722,7 +722,8 @@ fn sized_runtime_pays_crew_keeps_lab_charge_and_roundtrips_all_mass() {
                 .filter(|e| {
                     e.day == report.day
                         && e.category == LedgerCategory::FuelAndRawMaterial
-                        && e.description == FactoryMethod::Ammonia.label()
+                        && e.description
+                            == chemifacta_economy::saved::method(FactoryMethod::Ammonia)
                 })
                 .map(|e| -e.amount)
                 .sum::<i64>();

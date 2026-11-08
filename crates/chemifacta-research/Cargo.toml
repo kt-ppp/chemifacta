@@ -6,6 +6,7 @@ description = "Player-visible research records and evidence for CHEMIFACTA"
 publish = false
 
 [dependencies]
+chemifacta-core = { path = "../chemifacta-core" }
 chemifacta-lab = { path = "../chemifacta-lab" }
 serde.workspace = true
 thiserror.workspace = true

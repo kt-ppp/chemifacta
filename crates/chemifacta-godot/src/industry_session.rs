@@ -1170,9 +1170,10 @@ fn geology_name(g: Geology) -> &'static str {
         Geology::Volcanic => "Volcanic",
     }
 }
-/// Upstream errors: English diagnostics go to the developer log and the
-/// screen gets the shared data-error text; Japanese upstream messages are
-/// player-facing already and pass through (docs/text/upstream-pending.json).
+/// Errors: upstream crates return English diagnostics only (no display text,
+/// checked by tools/check-ui-text.py); those go to the developer log and the
+/// screen gets the shared data-error text. Non-ASCII messages are the
+/// adapter's own catalog wording and pass through.
 fn reason(e: impl std::fmt::Display) -> String {
     let text = e.to_string();
     if text.is_ascii() {

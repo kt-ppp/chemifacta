@@ -30,16 +30,16 @@ use std::collections::BTreeMap;
 pub type Result<T> = std::result::Result<T, RegionalError>;
 #[derive(Debug, thiserror::Error)]
 pub enum RegionalError {
-    #[error(
-        "この運転条件の吸収水の量には、工場の設計がまだ対応していません（対応しているのは 供給液の水量の 1 倍）。"
-    )]
+    /// The factory design supports only absorber water equal to the feed water.
+    #[error("unsupported absorber water: the factory design supports only 1x feed water")]
     UnsupportedAbsorberWater,
     #[error("{0}")]
     Invalid(String),
-    #[error("この場所では {0} の調達先が見つかっていません。地図で調査してから建ててください。")]
-    MissingSource(String),
-    #[error("source unavailable: {0}")]
-    Unavailable(String),
+    /// No known supplier of this feed is reachable from the site: survey first.
+    #[error("no known source of {0:?} at this site")]
+    MissingSource(Material),
+    #[error("source unavailable: {0:?}")]
+    Unavailable(Material),
     #[error(transparent)]
     Economy(#[from] EconomyError),
     #[error(transparent)]
@@ -175,12 +175,6 @@ pub enum FactoryMethod {
     Ammonia,
 }
 impl FactoryMethod {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Sulfate => "硫酸塩法",
-            Self::Ammonia => "アンモニア法",
-        }
-    }
     pub fn route(self) -> SodaRoute {
         match self {
             Self::Sulfate => SodaRoute::Leblanc,
@@ -201,15 +195,6 @@ pub enum FactoryStatus {
     Running,
     Waiting,
     Stopped,
-}
-impl FactoryStatus {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Running => "運転中",
-            Self::Waiting => "原料待ち",
-            Self::Stopped => "停止中",
-        }
-    }
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -633,9 +618,7 @@ impl RegionalIndustry {
                 .iter()
                 .any(|t| t.material == demand.material && t.known(region.knowledge()))
             {
-                return Err(RegionalError::MissingSource(
-                    material_label(demand.material).into(),
-                ));
+                return Err(RegionalError::MissingSource(demand.material));
             }
         }
         let costs = Costs::bundled()?;
@@ -839,7 +822,7 @@ impl RegionalIndustry {
         account.expense(
             LedgerCategory::Construction,
             quote.construction_silver,
-            quote.method.label(),
+            crate::saved::method(quote.method),
         )?;
         next.factories.insert(
             id,
@@ -998,7 +981,7 @@ impl RegionalIndustry {
                 operating.push((
                     LedgerCategory::FuelAndRawMaterial,
                     heat,
-                    factory.method.label().into(),
+                    crate::saved::method(factory.method).into(),
                 ));
             }
             let running_cost = operating.iter().map(|(_, v, _)| *v).sum::<u64>();
@@ -1066,14 +1049,22 @@ impl RegionalIndustry {
                             charges.push((
                                 LedgerCategory::FuelAndRawMaterial,
                                 cost,
-                                material_label(feed.material).into(),
+                                crate::saved::material(feed.material).into(),
                             ));
                         }
                         if transport > 0 {
-                            charges.push((LedgerCategory::Transport, transport, "輸送".into()));
+                            charges.push((
+                                LedgerCategory::Transport,
+                                transport,
+                                crate::saved::LEDGER_TRANSPORT.into(),
+                            ));
                         }
                         if disposal > 0 {
-                            charges.push((LedgerCategory::Disposal, disposal, "処分".into()));
+                            charges.push((
+                                LedgerCategory::Disposal,
+                                disposal,
+                                crate::saved::LEDGER_DISPOSAL.into(),
+                            ));
                         }
                         // Same-node deliveries arrive after production today.
                         if feed.source.node == factory.site {
@@ -1286,9 +1277,7 @@ impl RegionalIndustry {
                     .ok_or_else(|| error("lake source"))?;
                 let source = &self.environment.water_nodes()[&node].stock;
                 if source.water_mass().0 == 0 {
-                    return Err(RegionalError::Unavailable(
-                        material_label(feed.material).into(),
-                    ));
+                    return Err(RegionalError::Unavailable(feed.material));
                 }
                 let mut liters = sourcing.water_mass().0.div_ceil(1_000_000_000);
                 for (c, m) in sourcing.entries() {
@@ -1302,9 +1291,7 @@ impl RegionalIndustry {
                         .map(|(_, m)| m.0)
                         .sum::<u128>();
                     if available == 0 {
-                        return Err(RegionalError::Unavailable(
-                            material_label(feed.material).into(),
-                        ));
+                        return Err(RegionalError::Unavailable(feed.material));
                     }
                     let required =
                         m.0.checked_mul(source.water_mass().0)
@@ -1340,9 +1327,7 @@ impl RegionalIndustry {
                     .sum::<u128>();
                 let available = u128::from(deposit.stock.amount(substance).0) * 1_000_000;
                 if available == 0 {
-                    return Err(RegionalError::Unavailable(
-                        material_label(feed.material).into(),
-                    ));
+                    return Err(RegionalError::Unavailable(feed.material));
                 }
                 let grams = demand
                     .checked_mul(u128::from(deposit.remaining()?.0))
@@ -1981,26 +1966,8 @@ fn operation_charges(f: &Factory, c: &Costs) -> Result<Vec<(LedgerCategory, u64,
     Ok(vec![(
         LedgerCategory::Disposal,
         disposal_cost(&f.outputs, c)?,
-        f.method.label().into(),
+        crate::saved::method(f.method).into(),
     )])
-}
-
-pub fn material_label(m: Material) -> &'static str {
-    match m {
-        Material::Salt => "食塩",
-        Material::Brine => "鹹水",
-        Material::Limestone => "石灰石",
-        Material::FuelCarbon | Material::ReducingCarbon => "炭",
-        Material::Water => "水",
-        Material::SulfuricAcid => "硫酸",
-        Material::Sulfur => "硫黄",
-        Material::Ammonia => "アンモニア",
-        Material::CarbonDioxide => "炭酸ガス",
-        Material::Product => "ソーダ灰",
-        Material::SolidWaste => "残渣",
-        Material::LiquidWaste => "廃液",
-        Material::RecoveredAcid => "回収した塩酸",
-    }
 }
 
 /// Canonical sub-archives are nested JSON. Accept M14 JSON strings and its first development

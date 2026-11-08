@@ -33,6 +33,7 @@ func _initialize() -> void:
 			check(str(TranslationServer.translate(row[0])) == row[1], "Imported text retains all whitespace and placeholders: " + row[0] + " / " + locale)
 	# Shared label tables must resolve after locale changes instead of caching
 	# the initial language when the script first loads.
+	_check_upstream_saved_text()
 	var probe := Translation.new()
 	probe.set_locale("fr")
 	probe.add_message("contactor_picker.labels.labels", "Catalog locale probe")
@@ -74,13 +75,61 @@ func _check_saved_text() -> void:
 	probe.add_message("saved_text.challenge.inspection_purpose", "Inspection #%d")
 	probe.add_message("saved_text.process.purpose", "Procédé %s")
 	probe.add_message("process_conditions.scale_name.pilot", "pilote")
+	probe.add_message("saved_text.challenge.quality_line", "Avis : {finding}.")
+	probe.add_message("saved_text.challenge.finding_bitter", "amer")
+	probe.add_message("saved_text.order.salt_title", "Sel pour {client}")
 	TranslationServer.add_translation(probe)
 	TranslationServer.set_locale("fr")
 	check(SavedText.display(SavedText.EXACT.find_key("saved_text.recovery.method_titration")) == "Titrage", "Rewritten catalog text reaches stored originals")
 	check(SavedText.display(SavedText.challenge_inspection_purpose(7)) == "Inspection #7", "Numbered originals keep their number")
 	check(SavedText.display(SavedText.process_purpose("PILOT")) == "Procédé pilote", "Process purpose keeps its scale")
+	check(SavedText.display("商人の品質所見: 苦みがある。") == "Avis : amer.", "Rewritten catalog text reaches upstream originals")
+	check(SavedText.order("交易都市の塩商組合の塩") == "Sel pour " + _t("saved_text.order.client_salt_guild"), "Rewritten catalog text reaches generated order titles")
 	TranslationServer.remove_translation(probe)
 	TranslationServer.set_locale(previous_locale)
+
+
+func _t(key: String) -> String:
+	return str(TranslationServer.translate(key))
+
+
+## Originals written by the upstream crates (their src/saved.rs) and data, as
+## stored by saves before and after T3, shown in catalog wording.
+func _check_upstream_saved_text() -> void:
+	# A failed inspection line exactly as chemifacta-challenge writes it.
+	var failed := "依頼主検査 #3: 提出質量 0.0005 kg（分解能 0.00001 kg、標準不確かさ 0.000006454972243679029 kg、最大誤差 ±0.000015000000000000002 kg）。NaCl測定質量分率 0.9134（乾燥物基準）（分解能 0.001、標準不確かさ 0.0012, 最大誤差 ±0.002）。判定: 不合格。不合格理由: 提出量不足、NaCl純度不足。"
+	check(SavedText.display(failed) == failed, "A near-miss of the inspection template (a comma) stays as stored")
+	failed = failed.replace("0.0012, ", "0.0012、")
+	var reasons := _t("saved_text.challenge.inspection_reasons").format({"reasons": _t("saved_text.challenge.reason_mass") + _t("saved_text.challenge.reason_separator") + _t("saved_text.challenge.reason_purity").format({"component": "NaCl"})})
+	var expected := _t("saved_text.challenge.inspection_summary").format({"attempt": "3", "mass": "0.0005", "mass_resolution": "0.00001", "mass_uncertainty": "0.00000645497", "mass_error": "0.000015", "component": "NaCl", "fraction": "91.3", "fraction_resolution": "0.1", "fraction_uncertainty": "0.1", "fraction_error": "0.2", "result": _t("saved_text.challenge.result_fail"), "reasons": reasons})
+	check(SavedText.display(failed) == expected, "Stored inspection line shows the catalog wording with percentages")
+	check(not SavedText.display(failed).contains("{"), "Every inspection placeholder is filled")
+	var passed := "依頼主検査 #1: 提出質量 0.002 kg（分解能 0.00001 kg、標準不確かさ 0.0000058 kg、最大誤差 ±0.00001 kg）。NaCl測定質量分率 0.985（乾燥物基準）（分解能 0.001、標準不確かさ 0.0012、最大誤差 ±0.002）。判定: 合格。不合格理由: 。"
+	var shown := SavedText.display(passed)
+	check(shown.ends_with(_t("saved_text.challenge.result_pass") + "。") and shown.contains("98.5%"), "A passed inspection shows no empty reason")
+	var notes := SavedText.CHALLENGE_INSPECTION_NOTES + "\n" + passed + "\n商人の品質所見: 苦みがある。\n商人の品質所見: 水に溶かすと濁る。"
+	check(SavedText.display_lines(notes) == "\n".join([_t("saved_text.challenge.inspection_notes"), shown, _t("saved_text.challenge.quality_line").format({"finding": _t("saved_text.challenge.finding_bitter")}), _t("saved_text.challenge.quality_line").format({"finding": _t("saved_text.challenge.finding_cloudy")})]), "Inspection notes show every line in catalog wording")
+	check(SavedText.display("商人の品質所見: 甘い。") == "商人の品質所見: 甘い。", "An unknown finding stays as stored")
+	# Research predictions and evidence rationales.
+	check(SavedText.display("等価段の高さ 0.4500 m（±0.0500）") == _t("saved_text.recovery.prediction_hetp").format({"center": "0.4500", "half": "0.0500"}), "Tower prediction shows its catalog wording")
+	check(SavedText.display("段効率 0.6000（±0.1000）") == _t("saved_text.recovery.prediction_efficiency").format({"center": "0.6000", "half": "0.1000"}), "Stage-efficiency prediction shows its catalog wording")
+	# Ledger descriptions: only on the ledger; a notebook line stays as typed.
+	for original: String in SavedText.LEDGER_EXACT:
+		check(SavedText.ledger(original) == _t(SavedText.LEDGER_EXACT[original]), "Ledger original maps to its catalog text: " + original)
+	check(SavedText.ledger("炭酸ガス") == _t("saved_text.ledger.material_carbon_dioxide") and SavedText.display("炭酸ガス") == "炭酸ガス", "Ledger material names are scoped to the ledger")
+	check(SavedText.ledger("輸送") == _t("saved_text.ledger.transport") and SavedText.ledger("NaCl") == "NaCl", "Ledger falls back to shared originals and keeps formulas")
+	# Generated orders; orders from data/economy/orders.toml stay as written.
+	for client: String in SavedText.ORDER_CLIENTS:
+		check(SavedText.order(client) == _t(SavedText.ORDER_CLIENTS[client]), "Generated client maps to its catalog text: " + client)
+		check(SavedText.order(client + "の塩") == _t("saved_text.order.salt_title").format({"client": _t(SavedText.ORDER_CLIENTS[client])}), "Generated salt title shows its catalog wording: " + client)
+		check(SavedText.ledger(client + "向けのソーダ灰") == _t("saved_text.order.soda_title").format({"client": _t(SavedText.ORDER_CLIENTS[client])}), "Order reward entry shows the order title wording: " + client)
+	var request := "交易都市の塩商組合で使う塩が足りない。120 kgを21日以内に納めてほしい。質は98%以上で頼む。"
+	check(SavedText.order(request) == _t("saved_text.order.salt_request").format({"client": _t("saved_text.order.client_salt_guild"), "quantity": "120 kg", "deadline": "21", "quality": "98%"}), "Generated request shows its catalog wording")
+	for typed in ["苦みのない塩", "見知らぬ組合の塩", "ガラス用のソーダ灰"]:
+		check(SavedText.order(typed) == typed and SavedText.ledger(typed) == typed, "Data order text is shown as written: " + typed)
+	# Fingerprinted data note of the salt-lake challenge.
+	check(SavedText.display(SavedText.EXACT.find_key("saved_text.challenge.provisional_note")) == _t("saved_text.challenge.provisional_note"), "Salt-lake note shows its catalog wording")
+	# tools/check-ui-text.py checks that the mapped note equals the data file.
 
 
 func check(condition: bool, message: String) -> void:

@@ -387,8 +387,8 @@ func _render_claim_detail() -> void:
 			add_option(_baseline, tr("research_notebook.render_claim_detail.option") % [int(evidence.id), int(evidence.source.record)], evidence.id)
 	for registered: Dictionary in claim.predictions.values():
 		var prediction: Dictionary = registered.prediction
-		add_option(_prediction, "#%d %s" % [int(prediction.id), prediction.statement], prediction.id)
-		_prediction_rows.add_child(label(tr("research_notebook.render_claim_detail.label") % [int(prediction.id), prediction.statement], "NoteLabel", true))
+		add_option(_prediction, "#%d %s" % [int(prediction.id), SavedText.display(prediction.statement)], prediction.id)
+		_prediction_rows.add_child(label(tr("research_notebook.render_claim_detail.label") % [int(prediction.id), SavedText.display(prediction.statement)], "NoteLabel", true))
 	var result: Dictionary = notebook.assess_claim(selected_claim)
 	var assessment: Dictionary = result.get("assessment", {})
 	var lines: Array[String] = [str(STAGES.get(str(assessment.get("stage", "")), ""))]

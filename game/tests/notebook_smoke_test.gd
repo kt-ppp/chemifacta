@@ -1,4 +1,5 @@
 extends SceneTree
+const T = preload("res://tests/text_check.gd")
 const Archive = preload("res://scripts/workspace_archive.gd")
 ## Exercises the real LabSession -> NotebookRecord::from_lab -> NotebookSession
 ## boundary and the research workspace. Run with tools/test-godot.sh.
@@ -279,7 +280,7 @@ func _test_ui() -> void:
 	check(view.graph.points == fixture.series.points and view.graph.x_unit == "CubicMetre" and view.graph.y_unit == "Ph", "Comparison UI plots the exact three measured GraphPoints")
 	check(view._legend.get_child_count() == 3, "Each compared record has a legend entry")
 	check(view.graph.display_value(1e-6, "CubicMetre") == 1.0 and view.graph.display_value(7.0, "Ph") == 7.0, "Graph converts m³ to mL for display and keeps pH unchanged")
-	check(view.graph._get_tooltip(Vector2(-1, -1)).contains(str(TranslationServer.translate("notebook_graph.get_tooltip.text_2")).substr(4, 6)), "Graph describes its error-bar convention")
+	check(T.has_all(view.graph._get_tooltip(Vector2(-1, -1)), "notebook_graph.get_tooltip.text_2"), "Graph describes its error-bar convention")
 	var include: CheckBox = view._record_rows.get_child(0).get_child(0)
 	include.button_pressed = false
 	check(not view.selected_records.has(1) and view.graph.points.size() == 2, "Comparison checkbox removes a record from the real graph query")
@@ -295,9 +296,9 @@ func _test_ui() -> void:
 	view.choose(view._template_filter, 0)
 	view._render_records()
 	view.select_claim(1)
-	check(view._assessment.text.contains(str(TranslationServer.translate("research_notebook.stages.reproducible")).substr(2, 7)) and view._assessment.text.contains(str(TranslationServer.translate("research_notebook.reasons.independent_predicted_validation")).substr(0, 10)) and view._assessment.text.contains(str(TranslationServer.translate("research_notebook.reasons.independent_agreement_within_uncertainty")).substr(10, 4)), "Claim UI explains verification and reproduction in Japanese")
+	check(T.has_all(view._assessment.text, "research_notebook.stages.reproducible") and T.has_all(view._assessment.text, "research_notebook.reasons.independent_predicted_validation") and T.has_all(view._assessment.text, "research_notebook.reasons.independent_agreement_within_uncertainty"), "Claim UI explains verification and reproduction in Japanese")
 	view.select_claim(2)
-	check(view._assessment.text.contains(str(TranslationServer.translate("research_notebook.stages.observed")).substr(2, 4)) and view._assessment.text.contains(str(TranslationServer.translate("research_notebook.reasons.contradicts_claim")).substr(4, 2)) and view._assessment.text.contains((str(TranslationServer.translate("research_notebook.render_claim_detail.text")).substr(9, 6) % 4)), "Contradiction UI identifies the conflicting record")
+	check(T.has_all(view._assessment.text, "research_notebook.stages.observed") and T.has_all(view._assessment.text, "research_notebook.reasons.contradicts_claim") and view._assessment.text.contains(T.parts("research_notebook.render_claim_detail.text")[1] + "4"), "Contradiction UI identifies the conflicting record")
 	view._hypothesis.text = "画面から修正した仮説"
 	var update_button: Button = _button_with_text(view, str(TranslationServer.translate("research_notebook.build_ui.text_8")))
 	check(update_button != null, "Hypothesis update action exists")
@@ -315,7 +316,7 @@ func _test_ui() -> void:
 	check(notebook.export_json().json == before and not view.status_label.text.is_empty(), "Evidence form reports missing rationale without changing the notebook")
 	view._rationale.text = "過剰な塩基では中性の範囲を超えたため、主張の適用条件を再検討する"
 	view.link_selected_evidence()
-	check(notebook.assess_claim(1).assessment.stage == "Observed" and view._assessment.text.contains(str(TranslationServer.translate("research_notebook.reasons.contradicts_claim")).substr(4, 2)), "Evidence form links the actual measurement and displays the downgraded claim")
+	check(notebook.assess_claim(1).assessment.stage == "Observed" and T.has_all(view._assessment.text, "research_notebook.reasons.contradicts_claim"), "Evidence form links the actual measurement and displays the downgraded claim")
 	view.selected_records = []
 	view.update_graph()
 	check(view.graph.points.is_empty() and not view.graph.message.is_empty(), "Empty comparison has explanatory feedback")

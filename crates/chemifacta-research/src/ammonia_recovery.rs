@@ -368,9 +368,9 @@ impl RecoveryStudy {
                 source,
                 stance: Stance::Supports,
                 rationale: if self.is_tower_reading(notebook, source)? {
-                    "試験塔の入口と出口の濃度から性能を求めた".into()
+                    crate::saved::RATIONALE_TOWER.into()
                 } else {
-                    "吸収液を逆滴定して回収率を測った".into()
+                    crate::saved::RATIONALE_TITRATION.into()
                 },
                 role: EvidenceRole::Observation,
             },
@@ -428,19 +428,11 @@ impl RecoveryStudy {
             Prediction {
                 id,
                 statement: if tower && unit == QuantityUnit::Metre {
-                    format!(
-                        "等価段の高さ {:.4} m（±{:.4}）",
-                        0.5 * (low + high),
-                        0.5 * (high - low)
-                    )
+                    crate::saved::tower_prediction(crate::saved::PREDICTION_HETP, low, high)
                 } else if tower {
-                    format!(
-                        "段効率 {:.4}（±{:.4}）",
-                        0.5 * (low + high),
-                        0.5 * (high - low)
-                    )
+                    crate::saved::tower_prediction(crate::saved::PREDICTION_EFFICIENCY, low, high)
                 } else {
-                    "選んだ運転条件での回収率を、測る前に予測した".into()
+                    crate::saved::PREDICTION_RECOVERY.into()
                 },
                 expected: ExpectedOutcome::Measurement(Quantity {
                     value: 0.5 * (low + high),
@@ -493,7 +485,7 @@ impl RecoveryStudy {
                 id,
                 source: self.reading(record)?,
                 stance: Stance::Supports,
-                rationale: "事前の予測と、別の試料で測った値を比べた".into(),
+                rationale: crate::saved::RATIONALE_INDEPENDENT_SAMPLE.into(),
                 role: EvidenceRole::Validation {
                     prediction,
                     baseline: self
@@ -519,7 +511,7 @@ impl RecoveryStudy {
                 id,
                 source: self.reading(record)?,
                 stance: Stance::Supports,
-                rationale: "同じ条件で独立に行った再実験と比べた".into(),
+                rationale: crate::saved::RATIONALE_REPLICATION.into(),
                 role: EvidenceRole::Reproduction {
                     baseline: self
                         .validation
@@ -565,7 +557,7 @@ impl RecoveryStudy {
                     },
                 },
                 stance: Stance::Supports,
-                rationale: "物質と熱の収支を確かめたパイロット運転と、研究室の記録を比べた".into(),
+                rationale: crate::saved::RATIONALE_PILOT.into(),
                 role: EvidenceRole::RecoveryPilot {
                     prediction,
                     baseline,

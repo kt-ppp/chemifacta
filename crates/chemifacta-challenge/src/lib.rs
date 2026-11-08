@@ -7,6 +7,7 @@ mod assay;
 mod definition;
 mod notebook;
 mod quality;
+pub mod saved;
 
 use chemifacta_core::{element::ElementTable, formula::Formula};
 use chemifacta_lab::{ChemicalAmount, Phase, Vessel};
@@ -123,26 +124,6 @@ impl InspectionReport {
             )?;
         }
         Ok(())
-    }
-
-    /// Player-facing explanations use only the reported values and public limits.
-    pub fn failure_messages(&self, conditions: AcceptanceConditions) -> Vec<String> {
-        self.reasons
-            .iter()
-            .map(|reason| match reason {
-                FailureReason::MeasuredMassBelowMinimum => format!(
-                    "提出量不足: 依頼主の測定値 {} kg（最大誤差 ±{} kg）、必要量 {} kg以上。",
-                    self.mass_kg.value, self.mass_kg.maximum_error, conditions.minimum_mass_kg,
-                ),
-                FailureReason::MeasuredNaclFractionBelowMinimum => format!(
-                    "{}純度不足: 依頼主の測定質量分率 {}（最大誤差 ±{}）、必要質量分率 {}以上。",
-                    self.component,
-                    self.nacl_mass_fraction.value,
-                    self.nacl_mass_fraction.maximum_error,
-                    conditions.minimum_nacl_mass_fraction,
-                ),
-            })
-            .collect()
     }
 }
 

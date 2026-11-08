@@ -66,18 +66,20 @@ impl PublicScenario {
             }
         }
         let grid = cells.clone();
-        ensure(!grid.is_empty(), "公開地図に候補点がありません。")?;
+        ensure(!grid.is_empty(), "public map has no candidate points")?;
         let mut candidates: BTreeSet<_> = grid.keys().copied().collect();
         let mut terminals = Vec::new();
         let mut shores = BTreeMap::new();
         // A mapped shoreline is public whether its NaCl composition is known.
         for lake in world.lakes() {
-            let center = terrain.position(lake.minimum).ok_or("湖座標が不正です。")?;
+            let center = terrain
+                .position(lake.minimum)
+                .ok_or("invalid lake position")?;
             let shore = terrain
                 .cells()
                 .filter(|&c| dry(c))
                 .min_by_key(|&c| (distance2(terrain.position(c).unwrap(), center), c))
-                .ok_or("湖岸がありません。")?;
+                .ok_or("lake has no shore")?;
             cells.insert(node_id(shore), shore);
             candidates.insert(node_id(shore));
             shores.insert(lake.id, shore);
@@ -85,7 +87,7 @@ impl PublicScenario {
         for city in world.cities() {
             let cell = terrain
                 .cell_at(city.position)
-                .ok_or("都市座標が不正です。")?;
+                .ok_or("invalid city position")?;
             if !dry(cell) {
                 continue;
             }
@@ -145,7 +147,7 @@ impl PublicScenario {
         for (&target, report) in &latest {
             let cell = terrain
                 .cell_at(report.area.center)
-                .ok_or("調査座標が地域外です。")?;
+                .ok_or("survey position outside the region")?;
             match target {
                 SurveyTarget::Deposit(id) if dry(cell) => {
                     for (substance, materials) in [
@@ -217,7 +219,7 @@ impl PublicScenario {
             network
                 .add_node(Node {
                     id,
-                    position: terrain.position(cell).ok_or("経路座標が不正です。")?,
+                    position: terrain.position(cell).ok_or("invalid route position")?,
                 })
                 .map_err(reason)?;
         }
@@ -256,8 +258,8 @@ impl PublicScenario {
         }
         add_roads(region, &catalog, &mut network, &resource_pairs, level)?;
         for (a, b) in pipes {
-            let path =
-                land_path(terrain.side(), a, b, |_| true).ok_or("取水管路を構築できません。")?;
+            let path = land_path(terrain.side(), a, b, |_| true)
+                .ok_or("cannot build the intake pipeline")?;
             network
                 .add_link(
                     world,
