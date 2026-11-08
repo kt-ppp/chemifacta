@@ -74,6 +74,16 @@ pub(crate) fn lead(key: &'static str) -> &'static str {
     text.find('{').map_or(text, |index| &text[..index])
 }
 
+/// Developer-facing detail of a failure whose on-screen text is a catalog
+/// message: written to the Godot log (`push_warning`), never to the screen.
+/// Unit tests run without the engine, so they only drop the detail.
+pub(crate) fn diagnostic(context: &str, detail: &dyn std::fmt::Display) {
+    #[cfg(not(test))]
+    godot::global::godot_warn!("{context}: {detail}");
+    #[cfg(test)]
+    let _ = (context, detail.to_string());
+}
+
 /// Fixed wording between the placeholders of `key` (empty pieces omitted).
 #[cfg(test)]
 pub(crate) fn segments(key: &'static str) -> Vec<&'static str> {
@@ -235,7 +245,7 @@ mod tests {
         assert_eq!(lead("RUST_ECONOMY_ERROR_FUNDS"), "資金が足りません（必要 ");
         assert_eq!(
             segments("RUST_ECONOMY_ERROR_FUNDS"),
-            ["資金が足りません（必要 ", " 銀／現在 ", " 銀）。"]
+            ["資金が足りません（必要 ", " 銀 ／ 現在 ", " 銀）。"]
         );
         assert_eq!(
             lead("RUST_LAB_ERROR_SCENARIO_MISSING"),
@@ -254,10 +264,15 @@ mod tests {
 
     #[test]
     fn catalogued_wording_matches_the_csv() {
-        assert_eq!(
-            source("RUST_LAB_ERROR_SCENARIO_MISSING"),
-            "実験シナリオを先に読み込んでください。"
-        );
+        // Read the CSV line directly (independent of `records`) so the test
+        // follows catalog rewrites instead of pinning the wording here.
+        let line = CATALOG
+            .lines()
+            .find_map(|line| line.strip_prefix("RUST_LAB_ERROR_SCENARIO_MISSING,"))
+            .unwrap();
+        assert_eq!(source("RUST_LAB_ERROR_SCENARIO_MISSING"), line);
+        let pieces = segments("RUST_ECONOMY_RECOVERY_HISTORY");
+        assert_eq!(pieces.len(), 4, "{pieces:?}");
         assert_eq!(
             format_source(
                 "RUST_ECONOMY_RECOVERY_HISTORY",
@@ -267,7 +282,10 @@ mod tests {
                     ("{}", "4".into())
                 ]
             ),
-            "実績の回収率 12.35%（第 3 日〜第 4 日）"
+            format!(
+                "{}12.35{}3{}4{}",
+                pieces[0], pieces[1], pieces[2], pieces[3]
+            )
         );
     }
 

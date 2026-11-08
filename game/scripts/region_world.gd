@@ -341,7 +341,7 @@ func _build_markers() -> void:
 		_box(at+Vector3.UP*4, Vector3(120, 8, 100), Color("474337"))
 		_box(at+Vector3.UP*20, Vector3(50, 40, 32), Color("859996"))
 		_box(at+Vector3(35, 30, 0), Vector3(12, 60, 12), Color("9a775b"))
-		_label(at+Vector3.UP*80, tr("region_world.build_markers.label_4") + (tr("region_world.build_markers.label_5") if factory.get("method") in ["solvay", "アンモニア法"] else tr("region_world.build_markers.label_6")), Color("63e2cc"))
+		_label(at+Vector3.UP*80, tr("region_world.build_markers.label_4") + (tr("region_world.build_markers.label_5") if factory.get("method_code", factory.get("method")) in ["solvay", "ammonia"] else tr("region_world.build_markers.label_6")), Color("63e2cc"))
 	# Location is the saved Rust facility; local operating contents stay in M8/M9.
 	var p: Vector2 = data.facility_marker
 	if not p.is_finite():

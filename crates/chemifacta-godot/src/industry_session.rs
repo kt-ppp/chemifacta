@@ -950,11 +950,13 @@ fn explain(before: &Stage, after: &Stage, options: &Options) -> (String, Value) 
         json!({"material":material_name(m),"before_kg_per_t":left.map_or(0.0,|t|t.demand.mass_kg_per_t),"after_kg_per_t":right.map_or(0.0,|t|t.demand.mass_kg_per_t),
             "before_distance_km":left.map(|t|t.distance_km),"after_distance_km":right.map(|t|t.distance_km),"cost_change_per_t":right.map_or(0.0,|t|t.cost_per_t)-left.map_or(0.0,|t|t.cost_per_t)})
     }).collect();
+    // Recovery fractions [0, 1] are shown as percentages, like the input
+    // error RUST_INDUSTRY_ERROR_RECOVERY (0 to 100 %).
     let mut text = crate::translation::format_source(
         "RUST_INDUSTRY_COMPARISON_SUMMARY",
         &[
-            ("{:.3}", format!("{:.3}", options.recovery_before)),
-            ("{:.3}", format!("{:.3}", options.recovery_after)),
+            ("{:.1}", format!("{:.1}", options.recovery_before * 100.0)),
+            ("{:.1}", format!("{:.1}", options.recovery_after * 100.0)),
             ("{}", route_label(a.route).to_string()),
             ("{}", acid_label(a.acid_supply).to_string()),
             ("{}", format!("{}", a.site.0)),
@@ -1168,8 +1170,17 @@ fn geology_name(g: Geology) -> &'static str {
         Geology::Volcanic => "Volcanic",
     }
 }
+/// Upstream errors: English diagnostics go to the developer log and the
+/// screen gets the shared data-error text; Japanese upstream messages are
+/// player-facing already and pass through (docs/text/upstream-pending.json).
 fn reason(e: impl std::fmt::Display) -> String {
-    e.to_string()
+    let text = e.to_string();
+    if text.is_ascii() {
+        crate::translation::diagnostic("Industry diagnostic", &text);
+        crate::translation::source("RUST_COMMON_ERROR_DATA").into()
+    } else {
+        text
+    }
 }
 fn ensure(ok: bool, message: &str) -> Result<(), String> {
     if ok { Ok(()) } else { Err(message.into()) }

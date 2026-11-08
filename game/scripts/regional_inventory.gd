@@ -4,6 +4,8 @@ const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Formula = preload("res://scripts/formula_display.gd")
 const ContactorPicker = preload("res://scripts/contactor_picker.gd")
+## Factory status codes from the regional view -> catalog keys.
+const STATUS_KEYS := {"running": "regional_inventory.refresh.running", "waiting": "regional_inventory.refresh.waiting", "stopped": "regional_inventory.refresh.stopped"}
 var selected_factory := -1
 var status: Label
 var factory_rows: VBoxContainer
@@ -39,8 +41,8 @@ func refresh() -> void:
 	if selected_factory < 0 and not factories.is_empty(): selected_factory = int(factories[0].id)
 	for factory: Dictionary in factories:
 		var id := int(factory.id)
-		var method := method_name(str(factory.get("method", "")))
-		var condition := str({"running":tr("regional_inventory.refresh.running"), "waiting":tr("regional_inventory.refresh.waiting"), "waiting_materials":tr("regional_inventory.refresh.waiting"), "stopped":tr("regional_inventory.refresh.stopped"), tr("regional_inventory.refresh.running"):tr("regional_inventory.refresh.running"), tr("regional_inventory.refresh.waiting"):tr("regional_inventory.refresh.waiting"), tr("regional_inventory.refresh.stopped"):tr("regional_inventory.refresh.stopped")}.get(factory.get("status", ""), tr("regional_inventory.refresh.stopped")))
+		var method := method_name(str(factory.get("method_code", "")))
+		var condition := tr(STATUS_KEYS.get(str(factory.get("status", "")), "regional_inventory.refresh.stopped"))
 		var button := View.button(factory_rows, "%s · %s" % [method, condition], select_factory.bind(id))
 		button.name = "RegionalFactory_%d" % id
 		button.toggle_mode = true
@@ -84,11 +86,11 @@ func refresh() -> void:
 	var receipt: Variant = SandboxWorkspace.state().get("latest_market_sale") if SandboxWorkspace.active else null
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)
-		status.text = tr("regional_inventory.refresh.status_text") % [receipt.component, quantity(float(receipt.mass_kg)), Bar.money(int(receipt.amount))]
+		status.text = tr("regional_inventory.refresh.status_text") % [Formula.format_formula(str(receipt.component), 0), quantity(float(receipt.mass_kg)), Bar.money(int(receipt.amount))]
 	var export_receipt: Variant = SandboxWorkspace.state().get("latest_export_sale") if SandboxWorkspace.active else null
 	if export_receipt is Dictionary and JSON.stringify(export_receipt) != _export_receipt:
 		_export_receipt = JSON.stringify(export_receipt)
-		status.text = tr("regional_inventory.refresh.status_text_2") % [export_receipt.component, quantity(float(export_receipt.mass_kg)), Bar.grouped(str(int(export_receipt.amount)))]
+		status.text = tr("regional_inventory.refresh.status_text_2") % [Formula.format_formula(str(export_receipt.component), 0), quantity(float(export_receipt.mass_kg)), Bar.grouped(str(int(export_receipt.amount)))]
 
 func sell_export(component: String) -> Dictionary:
 	var quote: Dictionary = SandboxWorkspace.session.call("export_quote_component", component)
@@ -100,7 +102,7 @@ func sell_export(component: String) -> Dictionary:
 	dialog.title = tr("regional_inventory.refresh.button_2")
 	dialog.dialog_autowrap = true
 	dialog.max_size = Vector2i(760, 480)
-	dialog.dialog_text = tr("regional_inventory.sell_export.dialog_dialog_text") % [quote.component, quantity(float(quote.mass_kg.value)), str(float(quote.base_price_per_kg)).trim_suffix(".0")]
+	dialog.dialog_text = tr("regional_inventory.sell_export.dialog_dialog_text") % [Formula.format_formula(str(quote.component), 0), quantity(float(quote.mass_kg.value)), str(float(quote.base_price_per_kg)).trim_suffix(".0")]
 	dialog.get_ok_button().text = tr("regional_inventory.refresh.button_2")
 	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
 	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
@@ -128,7 +130,7 @@ func sell_market(component: String) -> Dictionary:
 	dialog.title = tr("regional_inventory.refresh.button")
 	dialog.dialog_autowrap = true
 	dialog.max_size = Vector2i(760, 480)
-	dialog.dialog_text = tr("regional_inventory.sell_market.dialog_dialog_text") % [quote.component, quantity(float(quote.mass_kg.value)), Bar.money(int(quote.amount)), "%.2f%%" % (float(quote.purity.value)*100), int(quote.transport_days)]
+	dialog.dialog_text = tr("regional_inventory.sell_market.dialog_dialog_text") % [Formula.format_formula(str(quote.component), 0), quantity(float(quote.mass_kg.value)), Bar.money(int(quote.amount)), "%.2f%%" % (float(quote.purity.value)*100), int(quote.transport_days)]
 	dialog.get_ok_button().text = tr("regional_inventory.refresh.button")
 	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
 	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
@@ -143,7 +145,7 @@ func sell_market(component: String) -> Dictionary:
 	return quote
 
 static func method_name(method: String) -> String:
-	return str(TranslationServer.translate("regional_inventory.method_name.text")) if method in ["solvay", "Solvay", "ammonia", "アンモニア法"] else str(TranslationServer.translate("regional_inventory.method_name.text_2"))
+	return str(TranslationServer.translate("regional_inventory.method_name.text")) if method in ["solvay", "Solvay", "ammonia"] else str(TranslationServer.translate("regional_inventory.method_name.text_2"))
 
 static func quantity(kg: float) -> String:
 	return "%.3f kg" % kg

@@ -204,8 +204,7 @@ func _build_ui() -> void:
 func _build_header(parent: Control) -> void:
 	var row := HBoxContainer.new()
 	parent.add_child(row)
-	row.add_child(_label("CHEMIFACTA", "PanelTitle"))
-	row.add_child(_label(tr("lab_bench.build_header.label"), "ScreenTitle"))
+	NotebookBench.View.screen_title(row, tr("lab_bench.build_header.label"))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
@@ -623,7 +622,8 @@ func _render_library() -> void:
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.custom_minimum_size.y = 68
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		# Long reagent names wrap onto a second line instead of being trimmed.
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.toggle_mode = true
 		button.set_pressed_no_signal(id == selected_id)
 		button.set_meta("vessel_id", id)
@@ -689,13 +689,13 @@ func _render_cards() -> void:
 		var bath := tr("lab_bench.render_cards.bath")
 		if vessel.get("bath_k") != null:
 			bath = tr("lab_bench.render_cards.bath_2") % (float(vessel.bath_k) - 273.15)
-		var heating := _label("%s / %.0f W" % [bath, _clean_zero(float(vessel.get("heater_w", 0)))], "MonoLabel")
+		var heating := _label("%s ／ %.0f W" % [bath, _clean_zero(float(vessel.get("heater_w", 0)))], "MonoLabel")
 		heating.add_theme_font_size_override("font_size", 12)
 		values.add_child(heating)
 		var appearance_text := str(vessel.get("appearance", tr("lab_bench.render_cards.appearance_text")))
 		var appearance_color := str(vessel.get("appearance_color", "Unspecified"))
 		if appearance_color != "Unspecified":
-			appearance_text += " / " + _color_name(appearance_color)
+			appearance_text += " ／ " + _color_name(appearance_color)
 		if vessel.get("indicator_color") != null:
 			appearance_text += tr("lab_bench.render_cards.text") + _color_name(str(vessel.indicator_color))
 		var appearance := _label(appearance_text, "NoteLabel")
@@ -887,7 +887,7 @@ func _entry_summary(entry: Dictionary) -> String:
 	elif report.get("indicator") is Dictionary:
 		text += " → " + _color_name(str(report.indicator.get("color", "Unspecified")))
 	elif not report.get("observations", []).is_empty():
-		text += " → " + _observation_text(report.observations[0]).get_slice(" / ", 1)
+		text += " → " + _observation_text(report.observations[0]).get_slice(" ／ ", 1)
 	return text
 
 
@@ -1018,7 +1018,7 @@ func _operation_text(operation: Dictionary, transfer_volume: Variant = null) -> 
 		"Filter":
 			return tr("lab_bench.operation_text.text_10") % [_vessel_name(str(data.get("from", ""))), _vessel_name(str(data.get("filtrate", "")))]
 		"Measure":
-			return vessel + " / " + _instrument_name(str(data.get("instrument", "")))
+			return vessel + " ／ " + _instrument_name(str(data.get("instrument", "")))
 		"FlameTest":
 			return vessel + tr("lab_bench.operation_text.text_11")
 		"FilterWet":
@@ -1032,7 +1032,7 @@ func _operation_text(operation: Dictionary, transfer_volume: Variant = null) -> 
 		"Dry":
 			return vessel + tr("lab_bench.operation_text.text_16")
 		"Indicate":
-			return vessel + " / " + _indicator_name(str(data.get("indicator", "")))
+			return vessel + " ／ " + _indicator_name(str(data.get("indicator", "")))
 	return tr("lab_bench.operation_text.text_17")
 
 
@@ -1104,7 +1104,7 @@ func _observation_text(observation: Dictionary) -> String:
 		"SolventLevelFell": text = tr("lab_bench.observation_text.text_9")
 		"FlameColor": text = tr("lab_bench.observation_text.text_10") + _color_name(str(details.get("color", "Unspecified")))
 		"FlameMasked": text = tr("lab_bench.observation_text.text_11")
-	return _vessel_name(str(observation.get("vessel", ""))) + " / " + text
+	return _vessel_name(str(observation.get("vessel", ""))) + " ／ " + text
 
 
 func _notice_text(notice: Variant) -> String:
@@ -1113,7 +1113,7 @@ func _notice_text(notice: Variant) -> String:
 	if notice is Dictionary and not notice.is_empty():
 		var key := str(notice.keys()[0])
 		var details: Dictionary = notice[key] if notice[key] is Dictionary else {}
-		return _vessel_name(str(details.get("vessel", ""))) + " / " + str(NOTICE_TEXT.get(key, tr("lab_bench.notice_text.text_2")))
+		return _vessel_name(str(details.get("vessel", ""))) + " ／ " + str(NOTICE_TEXT.get(key, tr("lab_bench.notice_text.text_2")))
 	return str(NOTICE_TEXT.get(str(notice), tr("lab_bench.notice_text.text_2")))
 
 

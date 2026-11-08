@@ -436,7 +436,7 @@ func _draw_settlements() -> void:
 		var pos := _position(factory)
 		if _on_map(pos):
 			_draw_diamond(_screen(pos), ACCENT)
-			_place_label(_screen(pos), tr("region_map.draw_settlements.label_5") + (tr("region_map.draw_settlements.label_6") if factory.get("method") in ["solvay", "アンモニア法"] else tr("region_map.draw_settlements.label_7")), ACCENT)
+			_place_label(_screen(pos), tr("region_map.draw_settlements.label_5") + (tr("region_map.draw_settlements.label_6") if factory.get("method_code", factory.get("method")) in ["solvay", "ammonia"] else tr("region_map.draw_settlements.label_7")), ACCENT)
 
 
 func _draw_reports() -> void:

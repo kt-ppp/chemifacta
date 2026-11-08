@@ -142,12 +142,17 @@ func _ready() -> void:
 	record_button.name = "RecordRecoveryExperiment"
 	record_button.visible = mode != "pilot"
 	right_scroll = View.scrollbox(body)
+	# Take the remaining width: the claim example needs more than 350 px.
+	right_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var right := View.column(right_scroll)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.custom_minimum_size.x = 370
 	right.add_child(View.label(tr("recovery_panel.ready.label_10"), "SectionTitle"))
 	claim = LineEdit.new()
 	claim.placeholder_text = tr("recovery_panel.ready.claim_placeholder_text") if mode == "tower" else tr("recovery_panel.ready.text_2")
 	claim.custom_minimum_size.x = 350
+	# The example may be wider than the field: the tooltip shows all of it.
+	claim.tooltip_text = claim.placeholder_text
 	right.add_child(claim)
 	View.button(right, tr("recovery_panel.ready.button_7"), create_claim).name = "RecoveryClaim"
 	var efficiency_claim: bool = mode == "tower" or session.get_state().get("efficiency_study", false)
@@ -161,7 +166,7 @@ func _ready() -> void:
 	study_result = View.label("", "", true)
 	right.add_child(study_result)
 	right.add_child(HSeparator.new())
-	var pilot_button := View.button(center, tr("recovery_panel.ready.button_2"), run_pilot)
+	var pilot_button := View.button(center, tr("recovery_panel.ready.run_pilot"), run_pilot)
 	pilot_button.name = "RunRecoveryPilot"
 	pilot_button.visible = mode == "pilot"
 	pilot_result = View.label("", "MonoLabel", true)

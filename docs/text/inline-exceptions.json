@@ -97,25 +97,13 @@
   },
   {
     "file": "crates/chemifacta-godot/src/translation.rs",
-    "text": " 銀／現在 ",
+    "text": " 銀 ／ 現在 ",
     "category": "rs_test_translation",
     "reason": "translation.rs の単体テスト：埋め込んだ CSV の読み取り結果を原文で照合する期待値。"
   },
   {
     "file": "crates/chemifacta-godot/src/translation.rs",
     "text": " 銀）。",
-    "category": "rs_test_translation",
-    "reason": "translation.rs の単体テスト：埋め込んだ CSV の読み取り結果を原文で照合する期待値。"
-  },
-  {
-    "file": "crates/chemifacta-godot/src/translation.rs",
-    "text": "実験シナリオを先に読み込んでください。",
-    "category": "rs_test_translation",
-    "reason": "translation.rs の単体テスト：埋め込んだ CSV の読み取り結果を原文で照合する期待値。"
-  },
-  {
-    "file": "crates/chemifacta-godot/src/translation.rs",
-    "text": "実績の回収率 12.35%（第 3 日〜第 4 日）",
     "category": "rs_test_translation",
     "reason": "translation.rs の単体テスト：埋め込んだ CSV の読み取り結果を原文で照合する期待値。"
   },
@@ -172,24 +160,6 @@
     "text": "{不確かさ}",
     "category": "placeholder",
     "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
-  },
-  {
-    "file": "game/scripts/region_map.gd",
-    "text": "アンモニア法",
-    "category": "upstream_match",
-    "reason": "chemifacta-economy の FactoryMethod::label() が返す値との照合（表示ではない）。カタログを書き換えても上流の値は変わらないため原文で比較する。"
-  },
-  {
-    "file": "game/scripts/region_world.gd",
-    "text": "アンモニア法",
-    "category": "upstream_match",
-    "reason": "chemifacta-economy の FactoryMethod::label() が返す値との照合（表示ではない）。カタログを書き換えても上流の値は変わらないため原文で比較する。"
-  },
-  {
-    "file": "game/scripts/regional_inventory.gd",
-    "text": "アンモニア法",
-    "category": "upstream_match",
-    "reason": "chemifacta-economy の FactoryMethod::label() が返す値との照合（表示ではない）。カタログを書き換えても上流の値は変わらないため原文で比較する。"
   },
   {
     "file": "game/scripts/sandbox_bar.gd",

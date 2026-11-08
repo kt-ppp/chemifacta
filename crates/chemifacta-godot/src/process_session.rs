@@ -332,10 +332,8 @@ fn parse_json<T: for<'de> Deserialize<'de>>(text: &str) -> Result<T, String> {
         return Err(crate::translation::source("RUST_PROCESS_ERROR_JSON_LIMIT").into());
     }
     serde_json::from_str(text).map_err(|e| {
-        crate::translation::format_source(
-            "RUST_PROCESS_ERROR_JSON_FORMAT",
-            &[("{e}", format!("{e}"))],
-        )
+        crate::translation::diagnostic("Process JSON", &e);
+        crate::translation::source("RUST_PROCESS_ERROR_JSON_FORMAT").into()
     })
 }
 
@@ -969,10 +967,9 @@ fn snapshot(
     let feed_equivalent = sodium * model.molar_mass("NaCl").map_err(|e| e.to_string())?;
     let assay = salt_assay(&product_stream.rates, &model.elements);
     if let Err(reason) = &assay {
-        warnings.insert(crate::translation::format_source(
-            "RUST_PROCESS_WARNING_UNCONFIRMED",
-            &[("{reason}", reason.to_string())],
-        ));
+        // The reason is an English diagnostic: log it, show the catalog text.
+        crate::translation::diagnostic("Process assay", reason);
+        warnings.insert(crate::translation::source("RUST_PROCESS_WARNING_UNCONFIRMED").into());
     }
     let purity = assay.as_ref().ok().map(|a| a.purity);
     let recovery = assay
@@ -1164,7 +1161,10 @@ mod tests {
         assert!(boundaries.values().any(|v| v["direction"] == "in"));
         assert!(boundaries.values().any(|v| v["direction"] == "out"));
         worker = Some(spawn_solve("not JSON".into(), "{}".into()).unwrap());
-        assert!(finish_worker(&mut worker).unwrap_err().contains("JSON"));
+        assert_eq!(
+            finish_worker(&mut worker).unwrap_err(),
+            crate::translation::source("RUST_PROCESS_ERROR_JSON_FORMAT")
+        );
         assert!(spawn_solve(" ".repeat(MAX_JSON_BYTES + 1), "{}".into()).is_err());
     }
 
@@ -1271,7 +1271,7 @@ mod tests {
         assert!(
             solve_json(&model, &invalid.to_string(), &conditions.to_string())
                 .unwrap_err()
-                .contains("fanout")
+                .contains(crate::translation::source("RUST_PROCESS_ERROR_FANOUT"))
         );
         invalid = layout.clone();
         invalid["pipes"][0]["from_port"] = json!("heat");

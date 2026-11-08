@@ -75,8 +75,7 @@ func _build_ui() -> void:
 	add_sandbox_bar(self, "research_notebook", margin)
 	var shell := column(margin)
 	var header := row(shell)
-	header.add_child(label("CHEMIFACTA", "PanelTitle"))
-	header.add_child(label(tr("research_notebook.build_ui.label"), "ScreenTitle"))
+	screen_title(header, tr("research_notebook.build_ui.label"))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
@@ -224,7 +223,8 @@ func _render_records() -> void:
 		entry.name = "Record_%d" % int(meta.id)
 		entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		entry.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		# Wrap instead of trimming: the sample and step count end the last line.
+		entry.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		entry.tooltip_text = tr("research_notebook.render_records.entry_tooltip_text") % [SavedText.display(meta.purpose), SavedText.display(meta.method), meta.aliquot]
 		entry.toggle_mode = true
 		entry.set_pressed_no_signal(selected_record == int(meta.id))
@@ -259,7 +259,7 @@ func _render_detail() -> void:
 		for datum_index in range(report.measurements.size()):
 			var reading: Dictionary = report.measurements[datum_index]
 			var reading_text := quantity_text(reading)
-			details.append(reading_text + " / " + (tr("research_notebook.render_detail.text") if reading.calibration == "Calibrated" else tr("research_notebook.render_detail.text_2")))
+			details.append(reading_text + " ／ " + (tr("research_notebook.render_detail.text") if reading.calibration == "Calibrated" else tr("research_notebook.render_detail.text_2")))
 			details.append(tr("research_notebook.render_detail.text_3") % [float(reading.resolution), float(reading.maximum_error), str(UNITS.get(reading.unit, reading.unit))])
 			add_option(_datum, "%02d %s" % [index + 1, reading_text], {"record": meta.id, "step": index, "datum": {"Measurement": datum_index}})
 		for datum_index in range(report.observations.size()):
@@ -278,7 +278,7 @@ func _render_detail() -> void:
 		var step_button := button(_detail_rows, text, toggle_step.bind(index))
 		step_button.name = "NotebookStep_%d" % index
 		step_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		step_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		step_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		step_button.tooltip_text = "\n".join(details) + "\n" + notice_text(notices)
 		if _expanded_steps.has(index):
 			_detail_rows.add_child(label("\n".join(details), "MonoLabel", true))
@@ -311,7 +311,7 @@ func _render_axes() -> void:
 	for key: String in conditions:
 		add_option(_x_axis, condition_label(key) + " / " + str(UNITS.get(conditions[key].quantity.unit, "")), key)
 	for key: String in measurements:
-		add_option(_y_axis, vessel_name(str(measurements[key].vessel)) + " / " + instrument_name(str(measurements[key].instrument)), measurements[key])
+		add_option(_y_axis, vessel_name(str(measurements[key].vessel)) + " ／ " + instrument_name(str(measurements[key].instrument)), measurements[key])
 	choose(_x_axis, old_x)
 	choose(_y_axis, old_y)
 
@@ -348,7 +348,8 @@ func _render_claims() -> void:
 		var entry := button(_claim_rows, str(STAGES.get(stage, stage)) + "\n" + str(claim.statement), select_claim.bind(int(claim.id)))
 		entry.name = "Claim_%d" % int(claim.id)
 		entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		entry.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		# Wrap instead of trimming: the sample and step count end the last line.
+		entry.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		entry.tooltip_text = str(claim.statement)
 		entry.toggle_mode = true
 		entry.set_pressed_no_signal(selected_claim == int(claim.id))
@@ -539,10 +540,37 @@ func sample_label(metadata: Dictionary) -> String:
 	return tr("research_notebook.sample_label.text")
 
 
+## Procedure parameter names (`step.<index>.<name>` and declared conditions).
+const PARAMETER_KEYS := {
+	"packing_height_m": "research_notebook.parameter_name.packing_height_m",
+	"lime_ratio": "research_notebook.parameter_name.lime_ratio",
+	"stages": "research_notebook.parameter_name.stages",
+	"steam_ratio": "research_notebook.parameter_name.steam_ratio",
+	"endpoint_volume_m3": "research_notebook.parameter_name.endpoint_volume_m3",
+	"fraction": "research_notebook.condition_label.text_2",
+	"mass_kg": "research_notebook.parameter_name.mass_kg",
+	"temperature_k": "research_notebook.condition_label.text_3",
+	"power_w": "research_notebook.parameter_name.power_w",
+	"evaporation_fraction": "research_notebook.parameter_name.evaporation_fraction",
+	"seconds": "research_notebook.parameter_name.seconds",
+	"water_kg": "research_notebook.parameter_name.water_kg",
+	"wash_water_kg": "research_notebook.parameter_name.wash_water_kg",
+	"tare_kg": "research_notebook.condition_label.text_4",
+}
+
+
 static func condition_label(key: String) -> String:
 	if key in ["base_volume", "added_volume"]:
 		return str(TranslationServer.translate("research_notebook.condition_label.text"))
-	return key.replace("fraction", str(TranslationServer.translate("research_notebook.condition_label.text_2"))).replace("temperature_k", str(TranslationServer.translate("research_notebook.condition_label.text_3"))).replace("tare_kg", str(TranslationServer.translate("research_notebook.condition_label.text_4"))).replace("step.", str(TranslationServer.translate("research_notebook.condition_label.text_5")))
+	var parts := key.split(".")
+	if parts.size() == 3 and parts[0] == "step" and parts[1].is_valid_int():
+		# Steps are listed from 1 in the record details ("01", "02", …).
+		return str(TranslationServer.translate("research_notebook.condition_label.text_5")) % [int(parts[1]) + 1, parameter_name(parts[2])]
+	return parameter_name(key)
+
+
+static func parameter_name(name: String) -> String:
+	return str(TranslationServer.translate(PARAMETER_KEYS[name])) if PARAMETER_KEYS.has(name) else name
 
 
 static func quantity(value_number: float, unit: String, uncertainty: float = 0, bound: float = 0) -> Dictionary:
@@ -568,12 +596,16 @@ static func operation_text(operation: Variant) -> String:
 		"DistillAmmonia": return str(TranslationServer.translate("research_notebook.operation_text.text_4"))
 		"RecoverAmmoniaPilot": return str(TranslationServer.translate("research_notebook.build_ui.text"))
 		"CalculateAmmoniaRecovery": return str(TranslationServer.translate("research_notebook.operation_text.text_5"))
-		"Transfer": return str(TranslationServer.translate("research_notebook.operation_text.text_6")) % [data.get("from", str(TranslationServer.translate("research_notebook.operation_text.text_7"))), data.get("to", str(TranslationServer.translate("research_notebook.operation_text.text_7"))), float(data.get("fraction", 0))]
-		"SetBath": return str(TranslationServer.translate("research_notebook.operation_text.text_8")) % str(data.get("temperature_k", str(TranslationServer.translate("research_notebook.operation_text.text_9"))))
-		"Calibrate": return str(TranslationServer.translate("research_notebook.operation_text.text_10")) % data.get("instrument", str(TranslationServer.translate("research_notebook.operation_text.text_11")))
+		"Transfer": return str(TranslationServer.translate("research_notebook.operation_text.text_6")) % [_vessel_or_default(data, "from"), _vessel_or_default(data, "to"), float(data.get("fraction", 0))]
+		"SetBath":
+			# Without a temperature the bath was removed: a sentence of its own.
+			if data.get("temperature_k") == null:
+				return str(TranslationServer.translate("research_notebook.operation_text.text_9"))
+			return str(TranslationServer.translate("research_notebook.operation_text.text_8")) % str(data.temperature_k)
+		"Calibrate": return str(TranslationServer.translate("research_notebook.operation_text.text_10")) % (instrument_name(str(data.instrument)) if data.has("instrument") else str(TranslationServer.translate("research_notebook.operation_text.text_11")))
 		"Measure": return str(TranslationServer.translate("research_notebook.operation_text.text_12")) % [vessel_name(str(data.get("vessel", ""))), instrument_name(str(data.get("instrument", "")))]
-		"Observe": return str(TranslationServer.translate("research_notebook.operation_text.text_13")) % data.get("vessel", str(TranslationServer.translate("research_notebook.operation_text.text_7")))
-		"Mix": return str(TranslationServer.translate("research_notebook.operation_text.text_14")) % data.get("vessel", str(TranslationServer.translate("research_notebook.operation_text.text_7")))
+		"Observe": return str(TranslationServer.translate("research_notebook.operation_text.text_13")) % _vessel_or_default(data, "vessel")
+		"Mix": return str(TranslationServer.translate("research_notebook.operation_text.text_14")) % _vessel_or_default(data, "vessel")
 		"Advance": return str(TranslationServer.translate("research_notebook.operation_text.text_15")) % float(data.get("seconds", 0))
 		"SetHeater": return str(TranslationServer.translate("research_notebook.operation_text.text_16")) % float(data.get("power_w", 0))
 		"WeighAdd": return str(TranslationServer.translate("research_notebook.operation_text.text_17")) % float(data.get("mass_kg", 0))
@@ -586,6 +618,10 @@ static func operation_text(operation: Variant) -> String:
 		"Evaporate": return str(TranslationServer.translate("research_notebook.operation_text.text_24")) % float(data.get("water_kg", 0))
 		"Dry": return str(TranslationServer.translate("research_notebook.operation_text.text_25"))
 	return str(TranslationServer.translate("research_notebook.operation_text.text_26"))
+
+
+static func _vessel_or_default(data: Dictionary, field: String) -> String:
+	return vessel_name(str(data[field])) if data.has(field) else str(TranslationServer.translate("research_notebook.operation_text.text_7"))
 
 
 static func observation_text(kind: Variant) -> String:
@@ -605,11 +641,11 @@ static func color_name(color: String) -> String:
 static func vessel_name(id: String) -> String:
 	if (SandboxWorkspace.active or NotebookWorkspace.is_challenge()) and id.begins_with("unknown-"):
 		return str(TranslationServer.translate("research_notebook.vessel_name.text")) + id.trim_prefix("unknown-").to_upper()
-	return str({"recovery-flask": str(TranslationServer.translate("research_notebook.vessel_name.recovery_flask")), "recovery-absorber": str(TranslationServer.translate("research_notebook.vessel_name.recovery_absorber")), "recovery-lime": str(TranslationServer.translate("research_notebook.vessel_name.recovery_lime")), "recovery-titrant": str(TranslationServer.translate("research_notebook.vessel_name.recovery_titrant")), "paper": str(TranslationServer.translate("research_notebook.vessel_name.paper")), "gypsum-paper": str(TranslationServer.translate("research_notebook.vessel_name.gypsum_paper")), "unknown-a": str(TranslationServer.translate("research_notebook.vessel_name.unknown_a")), "unknown-b": str(TranslationServer.translate("research_notebook.vessel_name.unknown_b")), "beaker": str(TranslationServer.translate("research_notebook.vessel_name.beaker")), "filtrate": str(TranslationServer.translate("research_notebook.vessel_name.filtrate")), "waste": str(TranslationServer.translate("research_notebook.vessel_name.waste")), "test-a": str(TranslationServer.translate("research_notebook.vessel_name.test_a")), "test-b": str(TranslationServer.translate("research_notebook.vessel_name.test_b")), "test-c": str(TranslationServer.translate("research_notebook.vessel_name.test_c"))}.get(id, id.replace("beaker-", str(TranslationServer.translate("research_notebook.vessel_name.text_2")))))
+	return str({"recovery-flask": str(TranslationServer.translate("research_notebook.vessel_name.recovery_flask")), "recovery-absorber": str(TranslationServer.translate("research_notebook.vessel_name.recovery_absorber")), "recovery-lime": str(TranslationServer.translate("research_notebook.vessel_name.recovery_lime")), "recovery-titrant": str(TranslationServer.translate("research_notebook.vessel_name.recovery_titrant")), "paper": str(TranslationServer.translate("research_notebook.vessel_name.paper")), "gypsum-paper": str(TranslationServer.translate("research_notebook.vessel_name.gypsum_paper")), "unknown-a": str(TranslationServer.translate("research_notebook.vessel_name.unknown_a")), "unknown-b": str(TranslationServer.translate("research_notebook.vessel_name.unknown_b")), "beaker": str(TranslationServer.translate("research_notebook.vessel_name.beaker")), "filtrate": str(TranslationServer.translate("research_notebook.vessel_name.filtrate")), "waste": str(TranslationServer.translate("research_notebook.vessel_name.waste")), "test-a": str(TranslationServer.translate("research_notebook.vessel_name.test_a")), "test-b": str(TranslationServer.translate("research_notebook.vessel_name.test_b")), "test-c": str(TranslationServer.translate("research_notebook.vessel_name.test_c")), "filter-paper": str(TranslationServer.translate("RUST_LAB_VESSEL_FILTER")), "acid": str(TranslationServer.translate("RUST_LAB_REAGENT_ACID")), "base": str(TranslationServer.translate("RUST_LAB_REAGENT_SODIUM_HYDROXIDE")), "water": str(TranslationServer.translate("RUST_LAB_REAGENT_WATER")), "salt": str(TranslationServer.translate("RUST_LAB_REAGENT_SALT")), "silver": str(TranslationServer.translate("RUST_LAB_REAGENT_SILVER_NITRATE")), "barium-chloride": str(TranslationServer.translate("RUST_LAB_REAGENT_BARIUM_CHLORIDE")), "sodium-carbonate": str(TranslationServer.translate("RUST_LAB_REAGENT_SODIUM_CARBONATE")), "sodium-hydroxide": str(TranslationServer.translate("RUST_LAB_REAGENT_SODIUM_HYDROXIDE_SOLUTION")), "silver-nitrate": str(TranslationServer.translate("RUST_LAB_REAGENT_SILVER_NITRATE")), "saturated-brine": str(TranslationServer.translate("RUST_LAB_REAGENT_SATURATED_BRINE"))}.get(id, str(TranslationServer.translate("research_notebook.vessel_name.text_2")) % id.trim_prefix("beaker-") if id.begins_with("beaker-") else id))
 
 
 static func instrument_name(id: String) -> String:
-	return str({"test-tower-inlet-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inlet_concentration")), "test-tower-outlet-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_outlet_concentration")), "test-tower-inferred-stage-efficiency": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inferred_stage_efficiency")), "test-tower-inferred-hetp": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inferred_hetp")), "test-tower-measured-stripping-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "pilot-measured-total-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "factory-total-ammonia-recovery": str(TranslationServer.translate("research_notebook.operation_text.text_3")), "pilot-recovered-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_outlet_concentration")), "recovery-volume": str(TranslationServer.translate("research_notebook.instrument_name.recovery_volume")), "recovery-ph": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")), "recovery-back-titration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "client-inspection-mass": str(TranslationServer.translate("research_notebook.instrument_name.client_inspection_mass")), "balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "ph-meter": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")), "thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")), "cylinder": str(TranslationServer.translate("research_notebook.instrument_name.cylinder"))}.get(id, id))
+	return str({"test-tower-inlet-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inlet_concentration")), "test-tower-outlet-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_outlet_concentration")), "test-tower-inferred-stage-efficiency": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inferred_stage_efficiency")), "test-tower-inferred-hetp": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inferred_hetp")), "test-tower-measured-stripping-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "pilot-measured-total-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "factory-total-ammonia-recovery": str(TranslationServer.translate("research_notebook.operation_text.text_3")), "pilot-recovered-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_outlet_concentration")), "recovery-volume": str(TranslationServer.translate("research_notebook.instrument_name.recovery_volume")), "recovery-ph": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")), "recovery-back-titration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "client-inspection-mass": str(TranslationServer.translate("research_notebook.instrument_name.client_inspection_mass")), "balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "ph-meter": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")), "thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")), "cylinder": str(TranslationServer.translate("research_notebook.instrument_name.cylinder")), "volume-meter": str(TranslationServer.translate("RUST_LAB_INSTRUMENT_VOLUME"))}.get(id, id))
 
 
 static func notice_text(notices: Array) -> String:
@@ -646,6 +682,17 @@ static func style_dialog(dialog: AcceptDialog, ui_theme: Theme) -> void:
 	frame.expand_margin_top = 32
 	dialog.add_theme_stylebox_override("embedded_border", frame)
 	dialog.add_theme_color_override("title_color", Color("E4EAF1"))
+
+
+## Screen heading "CHEMIFACTA／<title>": one row, no space around "／".
+static func screen_title(parent: Control, title: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "ScreenHeading"
+	row.add_theme_constant_override("separation", 0)
+	row.add_child(label("CHEMIFACTA", "PanelTitle"))
+	row.add_child(label(str(TranslationServer.translate("research_notebook.screen_title.separator")) + title, "ScreenTitle"))
+	parent.add_child(row)
+	return row
 
 
 static func label(text: String, variation: String = "", wrap: bool = false) -> Label:

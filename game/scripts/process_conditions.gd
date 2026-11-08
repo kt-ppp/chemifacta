@@ -2,6 +2,15 @@ extends RefCounted
 ## Public operating settings. Display units are kg/h, m² and fractions [0,1].
 const SCALES := ["LAB", "PILOT", "INDUSTRY"]
 const LENGTH := {"LAB": 0.1, "PILOT": 1.0, "INDUSTRY": 10.0}
+## Screen names of the condition fields (the same labels as the facility panel).
+const FIELD_KEYS := {
+	"area_m2": "facility.render_operating.text_6", "fuel_id": "facility_data.port_name.fuel",
+	"fuel_kg_h": "facility.render_operating.text_10", "water_removal_fraction": "facility.render_operating.text_11",
+	"retained_liquid_fraction": "facility.render_operating.text_12", "wash_water_kg_h": "facility.render_operating.text_4",
+	"purge_fraction": "facility.render_operating.text_2",
+}
+## Screen names of the stored scale codes (the codes stay in save data).
+const SCALE_KEYS := {"LAB": "process_conditions.scale_name.lab", "PILOT": "process_conditions.scale_name.pilot", "INDUSTRY": "process_conditions.scale_name.industry"}
 const FIELDS := {
 	"intake": [], "clarifier": [],
 	"evaporator": ["area_m2", "fuel_id", "fuel_kg_h", "water_removal_fraction"],
@@ -9,6 +18,10 @@ const FIELDS := {
 	"washer": ["wash_water_kg_h"], "dryer": ["area_m2", "fuel_id", "fuel_kg_h"],
 	"purge": ["purge_fraction"],
 }
+
+static func scale_name(scale: Variant) -> String:
+	var code := str(scale)
+	return str(TranslationServer.translate(SCALE_KEYS[code])) if SCALE_KEYS.has(code) else code
 
 static func defaults() -> Dictionary:
 	return {"scale": "PILOT", "fresh_water_kg_h": 3.6, "units": {}}
@@ -38,7 +51,9 @@ static func validate(value: Variant, layout: Dictionary) -> Dictionary:
 			return error(str(TranslationServer.translate("process_conditions.validate.error_3")))
 		for key: Variant in value.units[id]:
 			if key not in FIELDS[types[id]]:
-				return error(str(TranslationServer.translate("process_conditions.validate.error_4")) + str(key))
+				if not FIELD_KEYS.has(str(key)):
+					return error(str(TranslationServer.translate("process_conditions.validate.error")))
+				return error(str(TranslationServer.translate("process_conditions.validate.error_4")) + str(TranslationServer.translate(FIELD_KEYS[str(key)])))
 			var setting: Variant = value.units[id][key]
 			if key == "fuel_id":
 				if setting not in ["wood", "charcoal", "coal"]:

@@ -56,8 +56,7 @@ func _build_ui() -> void:
 	margin.add_child(shell)
 	var header := HBoxContainer.new()
 	shell.add_child(header)
-	header.add_child(_label("CHEMIFACTA", "PanelTitle"))
-	header.add_child(_label(tr("formula_lab.build_ui.label"), "ScreenTitle"))
+	preload("res://scripts/research_notebook.gd").screen_title(header, tr("formula_lab.build_ui.label"))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)

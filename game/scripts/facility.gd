@@ -56,8 +56,7 @@ func _build_ui() -> void:
 	View.add_sandbox_bar(self, "facility", margin)
 	var shell := View.column(margin)
 	var header := View.row(shell)
-	header.add_child(View.label("CHEMIFACTA", "PanelTitle"))
-	header.add_child(View.label(tr("facility.build_ui.label"), "ScreenTitle"))
+	View.screen_title(header, tr("facility.build_ui.label"))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
@@ -200,14 +199,14 @@ func _render_details() -> void:
 	var state: Dictionary = data.results.get("units",{}).get(unit.id,{})
 	details.add_child(View.label(tr("facility.render_details.label_4")+str(state.get("state",tr("facility.render_details.label_5"))),"MutedLabel"))
 	if state.has("temperature_k"):
-		details.add_child(View.label("%.1f °C / %.4f kg/h / %.3f kW" % [float(state.temperature_k)-273.15,float(state.get("throughput_kg_s",0))*3600.0,float(state.get("heat_kw",0))],"MonoLabel"))
+		details.add_child(View.label("%.1f °C ／ %.4f kg/h ／ %.3f kW" % [float(state.temperature_k)-273.15,float(state.get("throughput_kg_s",0))*3600.0,float(state.get("heat_kw",0))],"MonoLabel"))
 	details.add_child(HSeparator.new())
 	details.add_child(View.label(tr("facility.render_details.label_6"), "SectionTitle"))
 	if not pending_port.is_empty():
-		details.add_child(View.label(tr("facility.render_details.label_7") % [pending_port.unit,pending_port.port],"WarningLabel",true))
+		details.add_child(View.label(tr("facility.render_details.label_7") % [_unit_name(pending_port.unit),Data.port_name(pending_port.port)],"WarningLabel",true))
 	for port in Data.TYPES[unit.type].ports:
 		var info: Dictionary = Data.TYPES[unit.type].ports[port]
-		var title: String = ("→ " if info.direction == "out" else "← ")+port+(tr("facility.render_details.text") if info.kind == "heat" else tr("facility.render_details.text_2"))
+		var title: String = ("→ " if info.direction == "out" else "← ")+Data.port_name(port)+(tr("facility.render_details.text") if info.kind == "heat" else tr("facility.render_details.text_2"))
 		View.button(details,title,port_clicked.bind(selected,port))
 	details.add_child(View.label(tr("facility.render_details.label_8"), "SectionTitle"))
 	for pipe in data.layout.pipes:
@@ -227,6 +226,10 @@ func _render_details() -> void:
 			text += tr("facility.render_details.text_3") + str(exact.main_component)
 		details.add_child(View.label(text,"NoteLabel",true))
 		View.button(details,tr("facility.render_details.button") % pipe.id,remove_pipe.bind(pipe.id))
+
+func _unit_name(id: String) -> String:
+	var unit: Dictionary = data.get_unit(id)
+	return str(Data.TYPES[unit.type].label) if not unit.is_empty() and Data.TYPES.has(unit.type) else id
 
 func set_overlay(value: String) -> void:
 	if _result(data.set_overlay(value),tr("facility.set_overlay.text")+str(OVERLAYS.get(value,value))):
@@ -383,7 +386,7 @@ func _render_metrics() -> void:
 	source_label.text = tr("facility.render_metrics.source_label_text") if mock else (tr("facility.render_metrics.text") if not data.results.is_empty() else tr("facility.render_metrics.text_2"))
 	source_label.theme_type_variation = "WarningLabel" if mock or data.results.is_empty() else "MutedLabel"
 	source_note.text = tr("facility.render_metrics.source_note_text") if mock else tr("facility.render_metrics.text_3")
-	scale_label.text = tr("facility.render_metrics.scale_label_text") + str(data.settings().scale)
+	scale_label.text = tr("facility.render_metrics.scale_label_text") % Data.Conditions.scale_name(data.settings().scale)
 	calculate_button.disabled = runner != null
 	record_button.disabled = data.process_session == null or not calculated
 	if not calculated:
@@ -392,11 +395,12 @@ func _render_metrics() -> void:
 	var totals: Dictionary = data.process_report.snapshot.metrics
 	var balance: Dictionary = data.process_report.get("balances", {}).get("overall", {})
 	var energy: Variant = totals.get("specific_energy_mj_kg")
-	metrics.text = tr("facility.render_metrics.metrics_text") % [totals.product_kg_h, _percent(totals.get("purity")), _percent(totals.get("recovery")), tr("facility.render_metrics.text_7") if balance.get("closes", false) else tr("facility.render_metrics.text_8"), totals.fuel_kg_h, totals.fuel_kw, "—" if energy == null else "%.2f" % float(energy), totals.purge_kg_h, totals.wastewater_kg_h, totals.co2_kg_h, Bar.grouped("%.1f" % float(totals.equipment_cost)), Bar.grouped("%.4f" % float(totals.fuel_cost_h)), _value_text(totals.get("revenue_h")), _value_text(totals.get("margin_h"))]
+	metrics.text = tr("facility.render_metrics.metrics_text") % [totals.product_kg_h, _percent(totals.get("purity")), _percent(totals.get("recovery")), tr("facility.render_metrics.text_7") if balance.get("closes", false) else tr("facility.render_metrics.text_8"), totals.fuel_kg_h, totals.fuel_kw, "—" if energy == null else "%.2f" % float(energy), totals.purge_kg_h, totals.wastewater_kg_h, totals.co2_kg_h, tr("facility.money_text.total") % Bar.grouped("%.1f" % float(totals.equipment_cost)), tr("facility.money_text.per_hour") % Bar.grouped("%.4f" % float(totals.fuel_cost_h)), _money_per_hour(totals.get("revenue_h")), _money_per_hour(totals.get("margin_h"))]
 
 
-func _value_text(value: Variant) -> String:
-	return tr("facility.value_text.text") if value == null else Bar.grouped("%.4f" % float(value))
+## Process economics are in the game currency (silver; data/process/README.md).
+func _money_per_hour(value: Variant) -> String:
+	return tr("facility.value_text.text") if value == null else tr("facility.money_text.per_hour") % Bar.grouped("%.4f" % float(value))
 
 
 func _percent(value: Variant) -> String:
@@ -408,7 +412,7 @@ func _render_operating(unit: Dictionary) -> void:
 	details.add_child(View.label(tr("facility.render_operating.label"), "SectionTitle"))
 	var scales := View.option(details,tr("facility.render_operating.option"))
 	for key: String in Data.Conditions.SCALES:
-		View.add_option(scales,key,key)
+		View.add_option(scales,Data.Conditions.scale_name(key),key)
 	View.choose(scales,data.settings().scale)
 	scales.name = "ProcessScale"
 	scales.item_selected.connect(func(index: int):
@@ -572,9 +576,20 @@ func show_balances() -> void:
 		text += tr("facility.show_balances.text_8")
 		for id: String in report.get("boundary_streams",{}):
 			var stream: Dictionary = report.boundary_streams[id]
-			text += "%s %s [%s]   %.6f   %.1f\n" % [stream.get("unit_id",""),stream.get("role",""),stream.get("direction",""),float(stream.get("flow_kg_s",0))*3600,float(stream.get("temperature_k",273.15))-273.15]
+			text += "%s %s [%s]   %.6f   %.1f\n" % [stream.get("unit_id",""),_role_name(str(stream.get("role",""))),Data.port_name(stream.get("direction","")),float(stream.get("flow_kg_s",0))*3600,float(stream.get("temperature_k",273.15))-273.15]
 		text += "\n"
-		text += tr("facility.show_balances.text_9") + "\n".join(report.get("warnings",[]))
+		# The calculation's warnings are English diagnostics: the log keeps them.
+		var shown: Array[String] = []
+		var diagnostics := false
+		for warning: Variant in report.get("warnings",[]):
+			if str(warning) == tr("RUST_PROCESS_WARNING_UNCONFIRMED"):
+				shown.append(str(warning))
+			else:
+				diagnostics = true
+				push_warning("Process balance warning: " + str(warning))
+		if diagnostics:
+			shown.append(tr("facility.show_balances.warning"))
+		text += tr("facility.show_balances.text_9") + "\n".join(shown)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(720,420)
 	dialog.add_child(scroll)
@@ -585,6 +600,21 @@ func show_balances() -> void:
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered(Vector2i(760,480))
+
+
+## Boundary-stream roles of the process calculation -> catalog keys.
+const ROLE_KEYS := {
+	"fresh": "facility.show_balances.role.fresh", "wash_water": "facility.show_balances.role.wash_water",
+	"sludge": "facility.show_balances.role.sludge", "early_solids": "facility.show_balances.role.early_solids",
+	"vapor": "facility_data.port_name.vapor", "wash_effluent": "facility.show_balances.role.wash_effluent",
+	"bittern": "facility.show_balances.role.bittern", "product": "facility_data.port_name.product",
+	"fuel_and_oxygen": "facility.show_balances.role.fuel_and_oxygen", "flue": "facility.show_balances.role.flue",
+	"unprocessed_feed": "facility.show_balances.role.unprocessed_feed",
+}
+
+
+func _role_name(role: String) -> String:
+	return tr(ROLE_KEYS[role]) if ROLE_KEYS.has(role) else role
 
 
 func _calculation_key() -> String:
@@ -601,4 +631,4 @@ func _element_residuals(elements: Dictionary) -> String:
 	var labels: Array[String] = []
 	for key: String in elements:
 		labels.append(key + " " + _scientific(float(elements[key])))
-	return "  /  ".join(labels)
+	return " ／ ".join(labels)

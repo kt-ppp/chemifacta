@@ -1718,8 +1718,10 @@ fn response(r: Result<Value, String>) -> VarDictionary {
 
 fn regional_error(error: chemifacta_economy::regional::RegionalError) -> String {
     match error {
+        // Classified by the error kind: the upstream Display text is never
+        // shown or compared, so the catalog wording can change freely.
         chemifacta_economy::regional::RegionalError::UnsupportedAbsorberWater => {
-            chemifacta_economy::regional::RegionalError::UnsupportedAbsorberWater.to_string()
+            crate::translation::source("RUST_RECOVERY_ERROR_ABSORBER_WATER").into()
         }
         chemifacta_economy::regional::RegionalError::MissingSource(s) => {
             crate::translation::format_source(

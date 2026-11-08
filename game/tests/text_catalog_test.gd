@@ -55,16 +55,16 @@ func _check_saved_text() -> void:
 	for original: String in SavedText.EXACT:
 		var key: String = SavedText.EXACT[original]
 		check(SavedText.display(original) == str(TranslationServer.translate(key)), "Saved original maps to its catalog text: " + key)
-		# The catalog starts as the original wording (T1 moved text unchanged).
-		check(SavedText.display(original) == original, "Saved original displays unchanged before any rewrite: " + key)
 	for attempt in [1, 12]:
-		for stored: String in [SavedText.challenge_inspection_purpose(attempt), SavedText.challenge_procedure_purpose(attempt), SavedText.challenge_procedure_title(attempt)]:
-			check(SavedText.display(stored) == stored, "Numbered saved text displays unchanged: " + stored)
-	for scale in ["LAB", "PILOT", "INDUSTRY"]:
-		var stored := SavedText.process_purpose(scale)
-		check(SavedText.display(stored) == stored, "Process purpose displays unchanged: " + scale)
+		for entry: Array in [[SavedText.challenge_inspection_purpose(attempt), "saved_text.challenge.inspection_purpose"], [SavedText.challenge_procedure_purpose(attempt), "saved_text.challenge.procedure_purpose"], [SavedText.challenge_procedure_title(attempt), "saved_text.challenge.procedure_title"]]:
+			check(SavedText.display(entry[0]) == str(TranslationServer.translate(entry[1])) % attempt, "Numbered saved text shows its catalog text: " + str(entry[0]))
+	# The stored scale code (LAB/PILOT/INDUSTRY) is shown by its screen name.
+	for scale: String in SavedText.Conditions.SCALES:
+		var shown := SavedText.display(SavedText.process_purpose(scale))
+		check(shown == str(TranslationServer.translate("saved_text.process.purpose")) % str(TranslationServer.translate(SavedText.Conditions.SCALE_KEYS[scale])), "Process purpose shows its catalog text and scale name: " + scale)
+		check(not shown.contains(scale), "Process purpose hides the scale code: " + scale)
 	var notes := SavedText.PROCESS_NOTES + "\n" + SavedText.PROCESS_ESTIMATE_NOTE + "\n{\"layout\":1}"
-	check(SavedText.display_lines(notes) == notes, "Generated note lines display unchanged, JSON untouched")
+	check(SavedText.display_lines(notes) == str(TranslationServer.translate("saved_text.process.notes")) + "\n" + str(TranslationServer.translate("saved_text.process.estimate_note")) + "\n{\"layout\":1}", "Generated note lines show catalog text, JSON untouched")
 	# Player-typed text is never rewritten, including near-misses of the patterns.
 	for typed in ["", "自由な目的", SavedText.CHALLENGE_INSPECTION_PURPOSE, SavedText.CHALLENGE_INSPECTION_PURPOSE + "x", SavedText.PROCESS_PURPOSE_PREFIX + SavedText.PROCESS_PURPOSE_SUFFIX]:
 		check(SavedText.display(typed) == typed, "Player text is shown as typed: " + typed)
@@ -73,11 +73,12 @@ func _check_saved_text() -> void:
 	probe.add_message("saved_text.recovery.method_titration", "Titrage")
 	probe.add_message("saved_text.challenge.inspection_purpose", "Inspection #%d")
 	probe.add_message("saved_text.process.purpose", "Procédé %s")
+	probe.add_message("process_conditions.scale_name.pilot", "pilote")
 	TranslationServer.add_translation(probe)
 	TranslationServer.set_locale("fr")
 	check(SavedText.display(SavedText.EXACT.find_key("saved_text.recovery.method_titration")) == "Titrage", "Rewritten catalog text reaches stored originals")
 	check(SavedText.display(SavedText.challenge_inspection_purpose(7)) == "Inspection #7", "Numbered originals keep their number")
-	check(SavedText.display(SavedText.process_purpose("PILOT")) == "Procédé PILOT", "Process purpose keeps its scale")
+	check(SavedText.display(SavedText.process_purpose("PILOT")) == "Procédé pilote", "Process purpose keeps its scale")
 	TranslationServer.remove_translation(probe)
 	TranslationServer.set_locale(previous_locale)
 

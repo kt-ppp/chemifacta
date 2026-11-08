@@ -62,8 +62,7 @@ func _build_ui() -> void:
 	var shell := View.column(margin)
 	shell.add_theme_constant_override("separation", 8)
 	var header := View.row(shell)
-	header.add_child(View.label("CHEMIFACTA", "PanelTitle"))
-	header.add_child(View.label(tr("location_study.build_ui.label"), "ScreenTitle"))
+	View.screen_title(header, tr("location_study.build_ui.label"))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)

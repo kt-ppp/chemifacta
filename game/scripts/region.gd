@@ -50,8 +50,7 @@ func _build_ui() -> void:
 	View.add_sandbox_bar(self, "region_map" if show_map else "region", margin)
 	var shell := View.column(margin)
 	var header := View.row(shell)
-	header.add_child(View.label("CHEMIFACTA", "PanelTitle"))
-	header.add_child(View.label(tr("region.build_ui.label"), "ScreenTitle"))
+	View.screen_title(header, tr("region.build_ui.label"))
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(space)

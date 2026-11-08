@@ -854,8 +854,17 @@ fn ensure(condition: bool, message: &str) -> Result<(), String> {
     }
 }
 
+/// Upstream errors: English diagnostics go to the developer log and the
+/// screen gets the shared data-error text; Japanese upstream messages are
+/// player-facing already and pass through (docs/text/upstream-pending.json).
 fn reason(error: impl std::fmt::Display) -> String {
-    error.to_string()
+    let text = error.to_string();
+    if text.is_ascii() {
+        crate::translation::diagnostic("World diagnostic", &text);
+        crate::translation::source("RUST_COMMON_ERROR_DATA").into()
+    } else {
+        text
+    }
 }
 
 #[derive(GodotClass)]

@@ -150,7 +150,7 @@ func run() -> void:
 	var exploratory: RefCounted = ClassDB.instantiate("RecoverySession")
 	check(exploratory.run_pilot(JSON.stringify(unsupported_water),int(notes.day)).get("ok",false), "pilot can explore a real larger finite absorber-water charge")
 	var rejected: Dictionary = sandbox.quote_factory_conditions(candidate,"solvay",unsupported_water,0.1)
-	check(not rejected.get("ok",true) and str(rejected.get("error",{}).get("message", "")).contains(str(TranslationServer.translate("RUST_RECOVERY_ERROR_ABSORBER_WATER")).substr(41, 11)), "unsupported factory water charge is rejected with approved design boundary")
+	check(not rejected.get("ok",true) and str(rejected.get("error",{}).get("message", "")) == str(TranslationServer.translate("RUST_RECOVERY_ERROR_ABSORBER_WATER")), "unsupported factory water charge is rejected with approved design boundary")
 	view.route.select(2)
 	view.refresh()
 	view.select_candidate(candidate)

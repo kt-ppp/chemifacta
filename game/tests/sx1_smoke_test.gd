@@ -1,6 +1,7 @@
 extends SceneTree
 ## The same real survey/sale transactions drive headless checks and captures.
 const Fixture = preload("res://tests/m14_fixture.gd")
+const Bar = preload("res://scripts/sandbox_bar.gd")
 var checks := 0
 var failures := 0
 var output := ""
@@ -136,7 +137,7 @@ func run() -> void:
 	if not check(quote.get("ok", false), "export quote"): quit(1); return
 	var dialog := inventory.find_child("WarehouseExportConfirmation", true, false) as ConfirmationDialog
 	if not check(dialog != null, "export confirmation"): quit(1); return
-	check(dialog.dialog_text.contains(str(TranslationServer.translate("regional_inventory.sell_export.dialog_dialog_text")).substr(6, 17)) and dialog.dialog_text.ends_with(str(TranslationServer.translate("regional_inventory.sell_export.dialog_dialog_text")).substr(25, 21)), "approved export confirmation wording")
+	check(dialog.dialog_text == str(TranslationServer.translate("regional_inventory.sell_export.dialog_dialog_text")) % [inventory.Formula.format_formula(str(quote.component), 0), inventory.quantity(float(quote.mass_kg.value)), str(float(quote.base_price_per_kg)).trim_suffix(".0")], "approved export confirmation wording")
 	check(float(quote.base_price_per_kg) < 9 and int(sandbox.state().funds) == money and Fixture.warehouse_mass(sandbox) == mass, "lower export price and read-only confirmation")
 	await capture("export-confirmation")
 	dialog.confirmed.emit()
@@ -159,7 +160,7 @@ func run() -> void:
 	if not check(receipt is Dictionary and int(receipt.amount) == int(quote.amount), "export settles at quoted amount"): quit(1); return
 	check(int(sandbox.state().month_income) == income + int(quote.amount), "one export income")
 	check(sandbox.session.export_json().json == restored.export_json().json and region.session.save_json() == restored_world.save_json(), "full in-transit replay deterministic")
-	check(inventory.status.text.ends_with(str(TranslationServer.translate("regional_inventory.refresh.status_text_2")).substr(10, 13)), "approved result wording")
+	check(inventory.status.text == str(TranslationServer.translate("regional_inventory.refresh.status_text_2")) % [inventory.Formula.format_formula(str(receipt.component), 0), inventory.quantity(float(receipt.mass_kg)), Bar.grouped(str(int(receipt.amount)))], "approved result wording")
 	await reveal(inventory.status)
 	await capture("export-result")
 	await screen("ledger")

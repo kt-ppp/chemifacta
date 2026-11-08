@@ -86,7 +86,11 @@ func run() -> void:
 	var native_quote: Dictionary = sandbox.quote_factory_conditions(id, "solvay", current_scene.selected_conditions())
 	check(quote.get("size") == "Pilot" and int(quote.get("equipment_count", 0)) > 1 and int(quote.construction_cost) > 0 and int(quote.construction_cost) == int(native_quote.construction_cost), "PILOT graph uses actual calibrated construction quote")
 	var confirmation := current_scene.find_child("FactoryConstructionConfirmation", true, false) as ConfirmationDialog
-	check(confirmation != null and confirmation.dialog_text.contains((str(TranslationServer.translate("location_study.construction_text.text")).substr(0, 8) % str(TranslationServer.translate("location_study.build_controls.text_3")))) and confirmation.dialog_text.contains(str(TranslationServer.translate("location_study.construction_text.text")).substr(33, 4) + Bar.money(int(quote.construction_cost))) and confirmation.dialog_text.contains(str(TranslationServer.translate("location_study.construction_text.source_lines"))), "approved construction confirmation")
+	# The first line of the catalog template, filled with the quoted site,
+	# route and cost (the source list follows on later lines).
+	var site: Dictionary = current_scene.selected()
+	var heading := str(TranslationServer.translate("location_study.construction_text.text")).get_slice("\n", 0) % [str(TranslationServer.translate("location_study.build_controls.text_3")), float(quote.get("x_m", site.x_m)) / 1000.0, float(quote.get("z_m", site.z_m)) / 1000.0, Bar.money(int(quote.construction_cost))]
+	check(confirmation != null and confirmation.dialog_text.begins_with(heading + "\n") and heading.count(str(TranslationServer.translate("sandbox_bar.money.text")).strip_edges()) == 1 and confirmation.dialog_text.contains(str(TranslationServer.translate("location_study.construction_text.source_lines"))), "approved construction confirmation")
 	check(int(sandbox.state().funds) == funds and sandbox.regional_state().factories.is_empty(), "confirmation is read-only until accepted")
 	var picker := confirmation.find_child("FactoryCapacity", true, false) as OptionButton
 	check(picker != null and picker.item_count == 4 and is_equal_approx(float(picker.get_item_metadata(picker.selected)), 1.0), "capacity picker defaults to the full reference design")

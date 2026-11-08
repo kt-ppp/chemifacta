@@ -3,9 +3,9 @@ contactor_picker.labels.labels,既定の条件（記録なし）
 contactor_picker.labels.labels_2,穴あき棚段
 contactor_picker.labels.labels_3,泡鐘棚段
 contactor_picker.labels.labels_4,充填塔
-contactor_picker.descriptions.descriptions,穴をあけた板を何段も重ねた塔。安く作れる。
-contactor_picker.descriptions.descriptions_2,板の穴に鐘形のふたをかぶせた塔。高価だが、気体と液体がよく触れ合う。
-contactor_picker.descriptions.descriptions_3,コークスや陶器のかけらを詰めた塔。腐食に強い。
+contactor_picker.descriptions.descriptions,穴をあけた板を何段も重ねた塔です。安く作れます。
+contactor_picker.descriptions.descriptions_2,板の穴に鐘形のふたをかぶせた塔です。高価ですが、気体と液体がよく触れ合います。
+contactor_picker.descriptions.descriptions_3,コークスや陶器のかけらを詰めた塔です。腐食に強いのが特徴です。
 contactor_picker.design_text.text,"充填塔
 充填の高さ %.1f m"
 contactor_picker.ready.option,塔の形式
@@ -14,143 +14,155 @@ facility.overlays.normal,通常
 facility.overlays.flow,物質流
 facility.overlays.temperature,温度
 facility.overlays.energy,エネルギー
-facility.build_ui.label, / 施設
+facility.build_ui.label,施設
 facility.build_ui.button,アンモニアの回収
-facility.build_ui.scale_label,塩湖岸 / PILOT
+facility.build_ui.scale_label,塩湖岸 ／ パイロット
 facility.build_ui.button_2,斜め
 facility.build_ui.button_3,真上
 facility.build_ui.button_4,グリッド
 facility.build_ui.button_5,計算
-facility.build_ui.button_6,ノートへ記録
+facility.build_ui.button_6,ノートに記録
 facility.build_ui.button_7,標準配置
 facility.build_ui.button_8,収支
 facility.build_ui.button_9,市場で売る
 facility.build_ui.right,運転情報
 facility.build_ui.build_panel,配置・接続
 facility.build_ui.button_10,配置
-facility.build_ui.button_11,選択 / Esc
+facility.build_ui.button_11,選択 ／ Esc
 facility.build_ui.button_12,回転 R
 facility.build_ui.button_13,削除 Del
-facility.build_ui.button_14,配管を接続
-facility.build_ui.button_15,全体を保存
+facility.build_ui.button_14,配管をつなぐ
+facility.build_ui.button_15,保存
 facility.build_ui.button_16,読込
-facility.build_ui.metric_warning,△ 熱物性・設備係数・経済は未校正の近似。実工場の性能保証ではありません。
-facility.build_ui.status,ユニットを選ぶと詳細を表示。ポートを選んで配管を接続できます。
-facility.build_ui.label_2,WASD / 左・中ドラッグ: 移動   ホイール: ズーム   Q/E / 右ドラッグ: 回転   右ドラッグ上下 / PgUp・PgDn: 傾き   1–4: 表示
-facility.render_legend.label,凡例 / 
-facility.render_legend.label_2,"形状で工程を識別
-青緑: 入口 / 黄緑: 出口
-橙: 燃料は運転条件で設定"
+facility.build_ui.metric_warning,△ 熱物性・設備の係数・経済は、実測で校正していない近似です。実際の工場の性能を保証するものではありません。
+facility.build_ui.status,設備を選ぶと詳細が表示されます。ポートを押すと配管をつなげます。
+facility.build_ui.label_2,WASD ／ 左・中ドラッグ: 移動   ホイール: ズーム   Q/E ／ 右ドラッグ: 回転   右ドラッグ上下 ／ PgUp・PgDn: 傾き   1〜4: 表示切り替え
+facility.render_legend.label,凡例 ／ 
+facility.render_legend.label_2,"形で工程を見分けます
+青緑: 入口 ／ 黄緑: 出口
+橙: 燃料（量は運転条件で設定）"
 facility.render_legend.text,鹹水
 facility.render_legend.text_2,塩結晶
 facility.render_legend.text_3,水
 facility.render_legend.text_4,母液・にがり
-facility.render_legend.label_3,"太さは相対流量（最大値基準）
-破線＝流量 0／未受信
-色: 工程流の分類
-主成分は配管欄 / 矢印: 流れ"
+facility.render_legend.label_3,"太さ: 流量の相対値（最大の流れが基準）
+破線: 流量 0、または未計算
+色: 流れの種類
+主成分は配管の欄に表示 ／ 矢印: 流れの向き"
 facility.render_legend.label_4,━▶ 燃料・熱 (kW)
-facility.render_legend.label_5,"橙の設備: 燃料による熱入力
-燃焼排気・廃熱も収支に含みます。
-熱配管は未対応です。"
-facility.render_details.label,ユニット未選択
-facility.render_details.label_2,"現場の設備をクリック。
-下の一覧から工程を配置できます。
-標準配置は前処理を含む11設備です。
+facility.render_legend.label_5,"橙の設備: 燃料で加熱する設備
+燃焼排気と廃熱も収支に含めています。
+熱配管は計算に含めていません。"
+facility.render_details.label,設備を選んでいません
+facility.render_details.label_2,"現場の設備をクリックすると、詳細が表示されます。
+下の一覧から設備を選んで配置できます。
+標準配置は、前処理を含む 11 設備です。
 
 区画: 210 × 300 m
 グリッド: 10 m
 
-配置は湖と遠景を避けた平地に限定しています。"
-facility.render_details.label_3,"%s  /  %.0f, %.0f m
-方向: %d°"
+配置できるのは、湖と遠景を除いた平地だけです。"
+facility.render_details.label_3,"%s ／ %.0f, %.0f m
+向き: %d°"
 facility.render_details.label_4,状態: 
-facility.render_details.label_5,未受信
-facility.render_details.label_6,ポート / 方向と媒体
-facility.render_details.label_7,"接続元: %s.%s
-入口を押すと接続します"
+facility.render_details.label_5,未計算
+facility.render_details.label_6,ポート（向きと種類）
+facility.render_details.label_7,"つなぐ元: %s ／ %s
+入口ポートを押すとつながります"
 facility.render_details.text, [熱]
 facility.render_details.text_2, [物質]
-facility.render_details.label_8,接続中の配管
+facility.render_details.label_8,つながっている配管
 facility.render_details.text_3,"
 主成分: "
 facility.render_details.button,配管 %s を外す
 facility.set_overlay.text,表示: 
-facility.layout_changed.status_text,配置を変更しました。「計算」で工程を再計算してください。
-facility.result.text,操作を完了できません
-facility.start_placing.text,を配置: 平地をクリック / Rで回転 / Escで終了
-facility.cancel_tool.status_text,選択モード
-facility.rotate_selected.status_text,配置方向: %d°
-facility.rotate_selected.text,設備を90°回転しました
-facility.delete_selected.text,設備と接続配管を削除しました
-facility.start_connection.status_text,接続元の設備を選び、右パネルの出口ポートを押してください
-facility.port_clicked.status_text,接続先の設備を選び、入口ポートを押してください
-facility.port_clicked.text,出口 → 入口を接続しました
-facility.port_clicked.status_text_2,先に接続元の出口ポートを選んでください
-facility.remove_pipe.text,配管を外しました
-facility.save_layout.text,✓ 実験・研究ノート・施設配置・運転条件を一括保存しました
-facility.load_layout.text,✓ 全体を復元しました
-facility.viewport_input.text,ユニットを配置しました
-facility.process.status_text,計算中に条件が変わりました。再計算してください。
-facility.process.text,✓ 定常解を計算しました
-facility.render_metrics.source_label_text,△ 表示検証用モック
-facility.render_metrics.text,工程計算結果 / 受信済み
-facility.render_metrics.text_2,未計算 / 条件を確認
-facility.render_metrics.source_note_text,"流量・温度・指標は仮の表示値です。
-実際の物質・熱収支は未計算です。"
-facility.render_metrics.text_3,"M7 / Pitzer + 代理熱モデル
-表示値は計算結果。実測ではありません。"
-facility.render_metrics.scale_label_text,塩湖岸 / 
-facility.render_metrics.text_4,△ 表示用モック
+facility.layout_changed.status_text,配置を変えました。「計算」を押して、工程を計算し直してください。
+facility.result.text,この操作はいまはできません。
+facility.start_placing.text,を配置します。平地をクリックしてください（R で回転、Esc で終了）。
+facility.cancel_tool.status_text,選択に戻りました。
+facility.rotate_selected.status_text,配置の向き: %d°
+facility.rotate_selected.text,設備を 90° 回転しました。
+facility.delete_selected.text,設備と、つながっていた配管を削除しました。
+facility.start_connection.status_text,つなぐ元の設備を選び、右の欄の出口ポートを押してください。
+facility.port_clicked.status_text,つなぐ先の設備を選び、入口ポートを押してください。
+facility.port_clicked.text,出口と入口をつなぎました。
+facility.port_clicked.status_text_2,先に、つなぐ元の出口ポートを押してください。
+facility.remove_pipe.text,配管を外しました。
+facility.save_layout.text,✓ 実験・研究ノート・施設の配置・運転条件をまとめて保存しました。
+facility.load_layout.text,✓ 保存から再開しました。
+facility.viewport_input.text,設備を配置しました。
+facility.process.status_text,計算中に条件が変わりました。「計算」を押し直してください。
+facility.process.text,✓ 定常状態を計算しました。
+facility.render_metrics.source_label_text,△ 表示確認用の仮の値
+facility.render_metrics.text,工程の計算結果を表示中
+facility.render_metrics.text_2,未計算（「計算」で実行）
+facility.render_metrics.source_note_text,"流量・温度・指標は仮の値です。
+物質収支・熱収支は計算していません。"
+facility.render_metrics.text_3,"塩水の性質はピツァー式で推算、熱は一定の比熱・蒸発熱で近似
+表示値は計算結果です。実測値ではありません。"
+facility.render_metrics.scale_label_text,塩湖岸 ／ %s
+facility.render_metrics.text_4,△ 表示用の仮の値
 facility.render_metrics.text_5,未計算
-facility.render_metrics.text_6,  |  %d 設備 / %d 配管  |  配置・条件変更後は「計算」
-facility.render_metrics.metrics_text,"製品 %.4f kg/h  NaCl規約純度 %s  収率 %s  | %s  燃料 %.4f kg/h・%.2f kW  比エネ %s MJ/kg
-排出 kg/h: にがり %.4f / 排水 %.4f / CO₂ %.4f  | △ 暫定経済: 設備 %s  燃料 %s/h  売上 %s/h  差引 %s/h（償却なし）"
-facility.render_metrics.text_7,収支 OK（代理モデル）
-facility.render_metrics.text_8,収支未確認
-facility.value_text.text,未確定
-facility.render_operating.label,運転条件 / 変更後に計算
-facility.render_operating.option,規模プリセット（全設備）
-facility.render_operating.text,規模と面積・供給・燃料を寸法則で変更しました。再計算してください。
+facility.render_metrics.text_6,  |  %d 設備 ／ %d 配管  |  配置や条件を変えたら「計算」
+facility.render_metrics.metrics_text,"製品 %.4f kg/h  NaCl換算の純度 %s  収率 %s  | %s  燃料 %.4f kg/h・%.2f kW  比エネルギー %s MJ/kg
+排出 kg/h: にがり %.4f ／ 排水 %.4f ／ CO₂ %.4f  | △ 経済は概算: 設備 %s  燃料 %s  売上 %s  差引 %s（設備の償却は含まず）"
+facility.render_metrics.text_7,収支が合っています（簡易式の範囲）
+facility.render_metrics.text_8,収支は未確認
+facility.value_text.text,未算出
+facility.money_text.total,%s 銀
+facility.money_text.per_hour,%s 銀/h
+facility.render_operating.label,運転条件（変更後は「計算」）
+facility.render_operating.option,規模の一括設定（全設備）
+facility.render_operating.text,規模を変え、面積・供給量・燃料を相似則で合わせました。「計算」を押してください。
 facility.render_operating.text_2,母液のパージ率
-facility.render_operating.text_3,out は循環。にがりは系外へ。増やすと純度と回収率が変わります。
-facility.render_operating.text_4,洗浄水 (kg/h)
-facility.render_operating.text_5,接触・溶解を計算。洗浄水も排液も系外収支へ含みます。
+facility.render_operating.text_3,「出口」ポートは循環に戻り、にがりは系の外へ出ます。割合を増やすと、純度と回収率が変わります。
+facility.render_operating.text_4,洗浄水の量 (kg/h)
+facility.render_operating.text_5,洗浄水が結晶に触れて溶かす分も計算します。洗浄水と排液も、系の外の収支に含めます。
 facility.render_operating.text_6,伝熱面積 (m²)
-facility.render_operating.option_2,燃料（完全燃焼の代理組成）
+facility.render_operating.option_2,燃料（完全燃焼として扱う代表組成）
 facility.render_operating.text_7,薪
 facility.render_operating.text_8,木炭
 facility.render_operating.text_9,石炭
-facility.render_operating.text_10,燃料投入 (kg/h)
-facility.render_operating.text_11,水の除去割合上限
-facility.render_operating.text_12,元母液の付着割合
-facility.render_operating.text_13,"標準鹹水の溶媒水基準: %.4f kg/h
-組成はM7の縮約標準海水。異星の実測値ではありません。"
-facility.render_operating.text_14,温度25 °Cの標準設定。核生成・粒径・沈降係数等は未校正です。
-facility.condition_changed.text,条件を変更しました。「計算」で比較してください。
-facility.calculate_process.status_text,定常解を計算中…（操作は継続できます）
-facility.record_process.text,✓ 公開した計算結果を研究ノートへ記録しました（実測・校正なし）
+facility.render_operating.text_10,燃料の投入量 (kg/h)
+facility.render_operating.text_11,水を除く割合の上限
+facility.render_operating.text_12,結晶に付いて残る母液の割合
+facility.render_operating.text_13,"標準の鹹水に含まれる水の量: %.4f kg/h
+組成は、主要な成分だけに絞った標準海水です。この惑星の塩湖で測った値ではありません。"
+facility.render_operating.text_14,温度 25 ℃の標準設定です。核生成・粒径・沈降の係数は、実測で校正していません。
+facility.condition_changed.text,条件を変えました。「計算」を押して、結果を確かめてください。
+facility.calculate_process.status_text,定常状態を計算しています…（その間も操作できます）
+facility.record_process.text,✓ 計算結果を研究ノートに記録しました（実測ではなく、校正もしていません）。
 facility.sell_market.dialog_dialog_text,%s %s を交易都市の市場で売ります。推定価格 %s（品質 %s）。輸送に %d 日かかります。
-facility.sell_market.button,閉じる
+facility.sell_market.button,やめる
 facility.market_result.status_text,%s %s を %sで売りました。
-facility.show_balances.dialog_title,工程収支 / 数値モデル内の検査
-facility.show_balances.text,未計算です。配置と条件を確認し、計算してください。
-facility.show_balances.text_2,"定常反復: %d / 規格化残差: %s（≤1で収束）
+facility.show_balances.dialog_title,工程収支（計算結果の検査）
+facility.show_balances.text,まだ計算していません。「計算」を押してください。
+facility.show_balances.text_2,"反復回数: %d ／ 規格化した残差: %s（1 以下で収束）
 "
-facility.show_balances.text_3,全系: 
-facility.show_balances.text_4,収支 OK（代理熱モデル）
+facility.show_balances.text_3,系全体: 
+facility.show_balances.text_4,収支が合っています（簡易式の範囲）
 facility.show_balances.text_5,未確認
-facility.show_balances.text_6,"Δ質量 %s kg/s   Δ熱 %s W   Δ電荷 %s C/s
-元素残差 (mol/s): %s
+facility.show_balances.text_6,"質量の差 %s kg/s   熱の差 %s W   電荷の差 %s C/s
+元素ごとの差 (mol/s): %s
 
 "
-facility.show_balances.text_7,"設備別 / 質量 kg/s / 熱 W
+facility.show_balances.text_7,"設備別: 収支 ／ 質量の差 kg/s ／ 熱の差 W
 "
 facility.show_balances.text_8,"
-境界流（燃焼・洗浄水も含む） / kg/h / °C
+系の出入りの流れ（燃焼と洗浄水を含む）: 流量 kg/h ／ 温度 ℃
 "
 facility.show_balances.text_9,"近似と制限:
 "
+facility.show_balances.warning,計算上の注意があります（内容はこの画面では表示できません）。
+facility.show_balances.role.fresh,取水した鹹水
+facility.show_balances.role.wash_water,洗浄水
+facility.show_balances.role.sludge,沈殿物
+facility.show_balances.role.wash_effluent,洗浄の排液
+facility.show_balances.role.bittern,にがり
+facility.show_balances.role.early_solids,先に析出した固体
+facility.show_balances.role.fuel_and_oxygen,燃料と空気
+facility.show_balances.role.flue,燃焼ガス
+facility.show_balances.role.unprocessed_feed,処理していない鹹水
 facility_data.types.label,鹹水の取水
 facility_data.types.label_2,沈殿槽（清澄）
 facility_data.types.label_3,蒸発缶
@@ -159,55 +171,65 @@ facility_data.types.label_5,遠心分離機
 facility_data.types.label_6,洗浄槽
 facility_data.types.label_7,乾燥機
 facility_data.types.label_8,パージ（にがり）
-facility_data.add_unit.error,未知の設備タイプです
-facility_data.add_unit.error_2,配置座標が建設区画外または非有限値です
-facility_data.add_unit.error_3,回転角は0/90/180/270度で指定してください
-facility_data.add_unit.error_4,設備の外形が重なります（中心間20m以上）
-facility_data.remove_unit.error,設備IDが見つかりません
-facility_data.set_overlay.error,未知のオーバーレイです
-facility_data.restore_json.error,配置JSONを解析できません
-facility_data.save_layout.error,配置ファイルを開けません: %s
-facility_data.save_layout.error_2,配置を保存できません: %s
-facility_data.save_layout.error_3,配置ファイルを置き換えられません: %s
-facility_data.load_layout.error,配置ファイルを読めません: %s
-facility_data.apply_results.error,結果の必須フィールドが不正です
-facility_data.apply_results.error_2,結果のsourceはmockまたはsimulationが必要です
-facility_data.apply_results.error_3,結果のstreams/units/metricsは辞書が必要です
-facility_data.apply_results.error_4,結果に未知の配管IDまたは不正なストリームがあります
-facility_data.apply_results.error_5,ストリーム結果のフィールドが不正です
-facility_data.apply_results.error_6,ストリーム結果は主成分名と有限な非負数が必要です
-facility_data.apply_results.error_7,結果に未知の設備IDまたは不正な設備結果があります
-facility_data.apply_results.error_8,設備結果のフィールドが不正です
-facility_data.apply_results.error_9,設備結果は状態名と有限な非負数が必要です
-facility_data.apply_results.error_10,工程指標は有限な非負数が必要です
-facility_data.mock_results.state,表示用モック
-facility_data.validate_layout.error,配置の必須フィールドが不足しています
-facility_data.validate_layout.error_2,配置に未知のフィールドがあります
-facility_data.validate_layout.error_3,未対応の配置schema_versionです
-facility_data.validate_layout.error_4,設備と配管は配列が必要です
-facility_data.validate_layout.error_5,設備のフィールドが不正です
-facility_data.validate_layout.error_6,設備IDが不正または重複しています
-facility_data.validate_layout.error_7,設備座標が不正または建設区画外です
-facility_data.validate_layout.error_8,設備座標は10mグリッドが必要です
-facility_data.validate_layout.error_9,設備の回転角が不正です
-facility_data.validate_layout.error_10,設備の配置セルが重複しています
-facility_data.validate_layout.error_11,設備の外形が重なっています
-facility_data.validate_layout.error_12,配管のフィールドが不正です
-facility_data.validate_layout.error_13,配管IDが不正または重複しています
-facility_data.validate_layout.error_14,運転条件は辞書が必要です
-facility_data.validate_pipe.error,配管の端点IDが不正です
-facility_data.validate_pipe.error_2,同じ設備への接続はできません
-facility_data.validate_pipe.error_3,配管の設備IDが見つかりません
-facility_data.validate_pipe.error_4,配管のポートIDが見つかりません
-facility_data.validate_pipe.error_5,出力ポートから入力ポートへ接続してください
-facility_data.validate_pipe.error_6,物質と熱のポートは接続できません
-facility_data.validate_pipe.error_7,入力ポートは接続済みです（重複接続不可）
-facility_data.set_scale.error,未対応の規模です
-facility_data.accept_process.error,工程結果の形式が不正です
-facility_data.accept_process.error_2,工程の流量・費用指標が不正です
-facility_data.accept_process.error_3,工程の品質・経済指標が不正です
-facility_data.accept_process.error_4,収支・近似情報が不足しています
-facility_data.solve_process.error,ProcessSession が未登録です
+facility_data.add_unit.error,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.add_unit.error_2,ここは区画の外です。区画の中をクリックしてください。
+facility_data.add_unit.error_3,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.add_unit.error_4,他の設備と重なります。中心を 20 m 以上離してください。
+facility_data.remove_unit.error,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.set_overlay.error,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.restore_json.error,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.save_layout.error,配置ファイルを開けませんでした（%s）。
+facility_data.save_layout.error_2,配置を保存できませんでした（%s）。
+facility_data.save_layout.error_3,配置ファイルを更新できませんでした（%s）。
+facility_data.load_layout.error,配置ファイルを読み込めませんでした（%s）。
+facility_data.apply_results.error,計算結果を受け取れませんでした。「計算」を押し直してください。
+facility_data.apply_results.error_2,計算結果を受け取れませんでした。「計算」を押し直してください。
+facility_data.apply_results.error_3,計算結果を受け取れませんでした。「計算」を押し直してください。
+facility_data.apply_results.error_4,計算結果を受け取れませんでした。「計算」を押し直してください。
+facility_data.apply_results.error_5,計算結果を受け取れませんでした。「計算」を押し直してください。
+facility_data.apply_results.error_6,計算結果を受け取れませんでした。「計算」を押し直してください。
+facility_data.apply_results.error_7,計算結果を受け取れませんでした。「計算」を押し直してください。
+facility_data.apply_results.error_8,計算結果を受け取れませんでした。「計算」を押し直してください。
+facility_data.apply_results.error_9,計算結果を受け取れませんでした。「計算」を押し直してください。
+facility_data.apply_results.error_10,計算結果を受け取れませんでした。「計算」を押し直してください。
+facility_data.mock_results.state,表示用の仮の値
+facility_data.validate_layout.error,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.validate_layout.error_2,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.validate_layout.error_3,この保存データは、このバージョンでは開けません。
+facility_data.validate_layout.error_4,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.validate_layout.error_5,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.validate_layout.error_6,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.validate_layout.error_7,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.validate_layout.error_8,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.validate_layout.error_9,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.validate_layout.error_10,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.validate_layout.error_11,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.validate_layout.error_12,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.validate_layout.error_13,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.validate_layout.error_14,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.validate_pipe.error,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.validate_pipe.error_2,同じ設備どうしは、配管でつなげません。
+facility_data.validate_pipe.error_3,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.validate_pipe.error_4,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.validate_pipe.error_5,出口ポートから入口ポートへつないでください。
+facility_data.validate_pipe.error_6,物質のポートと熱のポートはつなげません。
+facility_data.validate_pipe.error_7,この入口ポートには、すでに配管がつながっています。
+facility_data.port_name.in,入口
+facility_data.port_name.out,出口
+facility_data.port_name.mother_liquor,母液
+facility_data.port_name.heat,熱
+facility_data.port_name.steam,蒸気
+facility_data.port_name.product,製品
+facility_data.port_name.waste,排液
+facility_data.port_name.vapor,蒸気（発生）
+facility_data.port_name.fuel,燃料
+facility_data.port_name.recycle,循環（戻り）
+facility_data.set_scale.error,データに問題が見つかりました。直前の保存から再開してください。
+facility_data.accept_process.error,計算結果を受け取れませんでした。「計算」を押し直してください。
+facility_data.accept_process.error_2,計算結果を受け取れませんでした。「計算」を押し直してください。
+facility_data.accept_process.error_3,計算結果を受け取れませんでした。「計算」を押し直してください。
+facility_data.accept_process.error_4,計算結果を受け取れませんでした。「計算」を押し直してください。
+facility_data.solve_process.error,工程の計算機能を読み込めませんでした。ゲームを再起動してください。
 facility_presentation.arrange.toggle_text,運転情報 ▶
 facility_presentation.arrange.toggle_text_2,運転情報 ◀
 facility_world.build_unit.intake,取水
@@ -218,45 +240,45 @@ facility_world.build_unit.centrifuge,遠心分離
 facility_world.build_unit.washer,洗浄
 facility_world.build_unit.dryer,乾燥
 facility_world.build_unit.purge,パージ池
-formula_lab.ready.status_label_text,! 中核に接続できません
-formula_lab.ready.error_label_text,GDExtension が未読込です。tools/test-godot.sh でビルドと接続を確認してください。
-formula_lab.ready.provenance_label_text,"出典  %s  /  © CIAAW, 2024・IUPAC
+formula_lab.ready.status_label_text,! 計算を始められません
+formula_lab.ready.error_label_text,データに問題が見つかりました。直前の保存から再開してください。
+formula_lab.ready.provenance_label_text,"出典  %s ／ © CIAAW, 2024・IUPAC
 %s  ｜  取得 %s"
-formula_lab.build_ui.label, / 化学式ラボ
+formula_lab.build_ui.label,化学式ラボ
 formula_lab.build_elements.content,元素ライブラリ
-formula_lab.build_elements.label,118 元素 / クリックで入力に追加
+formula_lab.build_elements.label,118 元素 ／ クリックで入力に追加
 formula_lab.build_elements.element_search_placeholder_text,記号・英名・原子番号で検索
 formula_lab.build_elements.legend,Z    記号   英名 / 標準原子量 Aᵣ
-formula_lab.build_elements.legend_tooltip_text,標準原子量は無次元。± は原表の不確かさで、統計的な標準偏差とは限りません。
-formula_lab.build_elements.label_2,— 未定義 / △ 区間原子量の簡略値
+formula_lab.build_elements.legend_tooltip_text,標準原子量は単位のない数（無次元）です。± は出典の表にある不確かさで、統計的な標準偏差とは限りません。
+formula_lab.build_elements.label_2,— 未定義 ／ △ 区間原子量の簡略値
 formula_lab.build_workbench.content,化学式を調べる
 formula_lab.build_workbench.label,組成・電荷・モル質量の計算
-formula_lab.build_workbench.formula_input_placeholder_text,例: H2O / SO4^2-
+formula_lab.build_workbench.formula_input_placeholder_text,例：H2O、SO4^2-
 formula_lab.build_workbench.calculate_text,計算
-formula_lab.build_workbench.hint,"ASCII 入力 / 括弧・水和物・イオンに対応
-多価電荷は ^ を使用（Fe^3+）。Fe3+ は Fe₃⁺。"
-formula_lab.build_workbench.status_label,中核に接続中…
+formula_lab.build_workbench.hint,"半角英数字で入力します。括弧・水和物・イオンに対応しています。
+電荷は ^ で書きます（Fe^3+）。Fe3+ は Fe₃⁺ の意味です。"
+formula_lab.build_workbench.status_label,準備しています…
 formula_lab.build_workbench.label_2,元素組成
 formula_lab.build_workbench.label_3,元素 / 英名                                   原子数
 formula_lab.build_workbench.note,"化学式から計算した組成です。
-実在性・構造・反応性や未知試料の同定を示すものではありません。"
+実在するか・構造・反応性や、試料の同定は、この計算では分かりません。"
 formula_lab.build_results.content,計算結果
 formula_lab.build_results.label,表示用化学式
 formula_lab.build_results.label_2,モル質量 M
 formula_lab.build_results.label_3,電荷数 z
-formula_lab.build_results.charge_note,単位: 1 / 1 化学式単位あたり
+formula_lab.build_results.charge_note,単位：1 ／ 化学式単位 1 個あたり
 formula_lab.build_results.charge_note_tooltip_text,電荷 Q = z e。e は電気素量です。
 formula_lab.build_results.caution,"△ 標準原子量に基づく近似
 同位体組成が異なる試料には、別の原子量が必要です。"
-formula_lab.build_footer.content,出典・モデルの適用範囲
-formula_lab.build_footer.limits,"△ M1 近似: モル質量定数 ≈ 0.001 kg/mol。電子質量・結合の質量欠損は省略。不確かさは未伝播です。
-原子量未定義の元素は質量数で代用しません。表示桁数は計算の不確かさを保証しません。"
-formula_lab.submit_formula.status_label_text,! 入力を確認してください
-formula_lab.submit_formula.error_label_text,文字 %d（UTF-8 byte %d）: %s
-formula_lab.submit_formula.mass_note_text,入力エラーのため計算していません。
+formula_lab.build_footer.content,出典と、計算の前提
+formula_lab.build_footer.limits,"△ 近似：モル質量定数は 0.001 kg/mol。電子質量と結合の質量欠損は含めず、不確かさは伝えていません。
+原子量が定まっていない元素は、質量数で代用しません。表示桁数は計算の不確かさを保証しません。"
+formula_lab.submit_formula.status_label_text,! 化学式を読み取れません
+formula_lab.submit_formula.error_label_text,%d 文字目（UTF-8 の %d バイト目）：%s
+formula_lab.submit_formula.mass_note_text,化学式を読めないため、計算していません。
 formula_lab.submit_formula.status_label_text_2,✓ 組成を読み取りました
 formula_lab.submit_formula.mass_label_text,未定義
-formula_lab.submit_formula.mass_note_text_2,原子量の不確かさ: 未伝播
+formula_lab.submit_formula.mass_note_text_2,原子量の不確かさ：反映していません
 formula_lab.filter_elements.weight,— 未定義
 formula_lab.filter_elements.label,該当する元素がありません。
 lab_bench.color_names.white,白色
@@ -273,51 +295,51 @@ lab_bench.color_names.violet,紫色
 lab_bench.color_names.orange_red,橙赤色
 lab_bench.color_names.pale_green,淡緑色
 lab_bench.notice_text.quantitative_acid_trap_stripping_recovery,酸で全量を捕集して測った、追い出し側の回収率です。
-lab_bench.notice_text.approximate_model,近似モデルを使用。物性・体積・装置条件には簡略化があります。
-lab_bench.notice_text.no_kinetics,平衡を即時に計算。反応速度・到達時間は再現しません。
-lab_bench.notice_text.gas_reactions_not_modeled,気体の反応はモデルの対象外です。
-lab_bench.notice_text.dry_residue_unidentified,乾燥残留物の化学種は同定できません。
-lab_bench.notice_text.ideal_filter,理想ろ過：固体を完全分離し、ろ紙への液体の残留は省略します。
-lab_bench.notice_text.evaporation_approximation,蒸発は指定した熱配分による近似。気液平衡は対象外です。
-lab_bench.notice_text.indicator_probe_approximation,指示薬は系を変化させない色のプローブとして扱います。
-lab_bench.notice_text.equilibrium_unavailable,この条件では平衡計算の結果を利用できません。
+lab_bench.notice_text.approximate_model,近似で計算しています。物性・体積・装置の条件は簡略化しています。
+lab_bench.notice_text.no_kinetics,平衡の状態を即座に求めています。反応の速さや到達までの時間は含めていません。
+lab_bench.notice_text.gas_reactions_not_modeled,気体が関わる反応は、計算に含めていません。
+lab_bench.notice_text.dry_residue_unidentified,乾燥して残った固体が何の物質かは、判別できません。
+lab_bench.notice_text.ideal_filter,理想ろ過：固体を完全に分け、ろ紙に残る液体は数えません。
+lab_bench.notice_text.evaporation_approximation,蒸発は、指定した熱の配分による近似です。気液平衡は含めていません。
+lab_bench.notice_text.indicator_probe_approximation,指示薬は、試料を変化させずに色だけを調べる道具として扱います。
+lab_bench.notice_text.equilibrium_unavailable,この条件では、平衡の計算結果が得られません。
 lab_bench.notice_text.ph_unavailable,この条件では pH を測定できません。
-lab_bench.notice_text.uncalibrated_instrument,未校正の計器です。測定の偏りに注意してください。
+lab_bench.notice_text.uncalibrated_instrument,未校正の計器です。測定値が偏っている可能性があります。
 lab_bench.notice_text.color_model_unavailable,この条件では指示薬の色を判定できません。
-lab_bench.notice_text.reaction_heat_unevaluated,溶解・結晶化・反応熱は未評価（ゲーム上の簡略化）
-lab_bench.notice_text.retained_mother_liquor_approximation,湿式ろ過の付着母液量は装置設定による近似です。実ろ過の速度・粒径は未再現。
-lab_bench.notice_text.wash_displacement_approximation,洗浄による母液の置換は近似です。結晶の内包物は未再現。
-lab_bench.notice_text.flame_probe_approximation,炎色は非消費の定性プローブ。検出限界・強度・遮蔽比は暫定のゲーム設定です。
-lab_bench.notice_text.concentrated_solution_extrapolation,濃厚溶液への外挿。定量値はモデルの有効範囲に注意してください。
-lab_bench.ready.error,実験シミュレーションに接続できません。LabSession の読み込みを確認してください。
+lab_bench.notice_text.reaction_heat_unevaluated,溶解熱・結晶化熱・反応熱は含めていません（ゲーム上の簡略化）。
+lab_bench.notice_text.retained_mother_liquor_approximation,湿式ろ過で残る母液の量は、装置の設定による近似です。ろ過の速さや粒径は含めていません。
+lab_bench.notice_text.wash_displacement_approximation,洗浄で母液が入れ替わる量は近似です。結晶に取り込まれた液や不純物は含めていません。
+lab_bench.notice_text.flame_probe_approximation,炎色反応では試料を消費せず、色だけを調べます。検出限界・強度・遮蔽の比は、ゲーム上の仮の値です。
+lab_bench.notice_text.concentrated_solution_extrapolation,濃い溶液では、計算式の有効範囲の外まで延ばして推算しています。数値は目安として見てください。
+lab_bench.ready.error,データに問題が見つかりました。直前の保存から再開してください。
 lab_bench.ready.text,課題の試料を調べられます
-lab_bench.ready.text_2,自由実験を開始できます
-lab_bench.build_ui.hint,操作のヒント：少量を別容器へ取り分け、必要なら水で薄めて試薬を加え、観察・測定を記録します。
+lab_bench.ready.text_2,自由に実験を始められます
+lab_bench.build_ui.hint,ヒント：少量を別の容器に取り分け、必要なら水で薄めて試薬を加えます。観察や測定の結果は、研究ノートに記録します。
 lab_bench.build_ui.button,閉じる
 lab_bench.build_ui.status_label,実験台を準備しています…
-lab_bench.build_header.label, / 実験台
+lab_bench.build_header.label,実験台
 lab_bench.build_header.button,アンモニアの回収
 lab_bench.build_header.button_2,化学式ラボ
 lab_bench.build_header.button_3,保存
-lab_bench.build_header.text,✓ 課題・実験・ノートを保存しました
+lab_bench.build_header.text,✓ 課題・実験・研究ノートを保存しました
 lab_bench.build_header.button_4,読込
-lab_bench.build_header.text_2,✓ 課題・実験・ノートを読み込みました
+lab_bench.build_header.text_2,✓ 課題・実験・研究ノートを読み込みました
 lab_bench.build_header.button_5,初期化
 lab_bench.build_library.content,試薬・器具
-lab_bench.build_library.label,試薬を選択して状態を確認
+lab_bench.build_library.label,試薬を選ぶと、状態を確認できます
 lab_bench.build_library.label_2,試薬棚
 lab_bench.build_library.label_3,測定・操作器具
 lab_bench.build_library.label_4,指示薬
 lab_bench.build_library.text,"↕ スクロールで試薬・器具を表示
-未知試料は観察と測定で調べます。"
+正体のわからない試料は、観察と測定で調べます。"
 lab_bench.build_bench.content,実験台
 lab_bench.build_bench.button,ノートに記録
 lab_bench.build_bench.button_2,混ぜる
 lab_bench.build_bench.button_3,観察
-lab_bench.build_bench.text,"≈ は液面・温度の概算表示。測定値は計器で確認します。
-外観は物質名・純度・組成を示すものではありません。"
-lab_bench.build_bench.button_4,手順をテンプレート保存
-lab_bench.build_bench.button_5,条件を1つ変えて再実験
+lab_bench.build_bench.text,"≈ は液量と温度の概算です。正確な値は計器で測ってください。
+外観だけでは、物質名・純度・組成はわかりません。"
+lab_bench.build_bench.button_4,手順を保存
+lab_bench.build_bench.button_5,条件を 1 つ変えて再実験
 lab_bench.build_operations.content,対象と操作
 lab_bench.build_operations.button,移す・量る
 lab_bench.build_operations.button_2,加熱・恒温
@@ -333,7 +355,7 @@ lab_bench.build_operations.text_4,メスシリンダー（100 mL）
 lab_bench.build_operations.text_5,メスピペット（10 mL）
 lab_bench.build_operations.text_6,駒込ピペット（5 mL）
 lab_bench.build_operations.text_7,秤量皿（質量指定）
-lab_bench.build_operations.dispensing_tool_tooltip_text,器具の許容誤差・残液は未対応。正確な分注として扱います。体積は溶媒液量基準の近似です。
+lab_bench.build_operations.dispensing_tool_tooltip_text,器具の許容誤差と残液は数えず、正確に量り取ったものとして扱います。体積は溶媒の液量を基準にした近似です。
 lab_bench.build_operations.amount,取り出す量
 lab_bench.build_operations.option_5,ろ液の受け先
 lab_bench.build_operations.option_6,使用するろ紙
@@ -341,8 +363,8 @@ lab_bench.build_operations.option_7,ろ過方式
 lab_bench.build_operations.option_8,湿式ろ過（付着母液あり）
 lab_bench.build_operations.option_9,理想ろ過（付着液なし）
 lab_bench.build_operations.button_4,選択中の容器をろ過
-lab_bench.build_operations.text_8,△ 付着母液5%・洗浄の置換98%は暫定の装置近似。固体・母液・排液は保持します。
-lab_bench.build_operations.text_9,洗浄液に固体があるときは、液相を別容器へ分取して使用します。
+lab_bench.build_operations.text_8,△ 付着母液 5%・洗浄での置換 98% は、装置の仮の近似値です。固体・母液・排液は失われず、ろ紙か容器に残ります。
+lab_bench.build_operations.text_9,洗浄液に固体が混じっているときは、液相だけを別の容器に分取してから使います。
 lab_bench.build_operations.option_10,洗浄液
 lab_bench.build_operations.option_11,洗浄の排液先
 lab_bench.build_operations.wash_amount,洗浄液量（溶媒基準）
@@ -353,7 +375,7 @@ lab_bench.build_operations.option_12,操作
 lab_bench.build_operations.text_10,ヒーターの設定
 lab_bench.build_operations.text_11,時間指定の蒸発
 lab_bench.build_operations.text_12,溶媒量指定の蒸発
-lab_bench.build_operations.text_13,選択容器を乾燥
+lab_bench.build_operations.text_13,選択中の容器を乾燥
 lab_bench.build_operations.evap_water,取り除く溶媒量（水基準）
 lab_bench.build_operations.evap_seconds,蒸発の時間
 lab_bench.build_operations.evap_power,蒸発の出力
@@ -367,82 +389,82 @@ lab_bench.build_operations.option_13,計器
 lab_bench.build_operations.tare,天秤の風袋
 lab_bench.build_operations.button_12,指示薬の色を調べる
 lab_bench.build_operations.button_13,炎色反応を観察
-lab_bench.build_operations.indicator_note,指示薬は非摂動の定性プローブです。
+lab_bench.build_operations.indicator_note,指示薬は、試料を変化させずに色を調べるだけです。数値は測りません。
 lab_bench.build_operations.button_14,選択中の容器を測定
 lab_bench.build_operations.button_15,▸ 測定履歴（未測定）
-lab_bench.build_operations.history_toggle_tooltip_text,過去の読取値です。現在の状態は再測定してください。最新3件を表示。
+lab_bench.build_operations.history_toggle_tooltip_text,過去の読取値です。いまの状態は測り直してください。最新 3 件を表示。
 lab_bench.update_history_heading.text, 測定履歴（最新 %d 件）
 lab_bench.toggle_filter.toggle_text,▾ ろ過
 lab_bench.build_notebook.label,研究ノート
-lab_bench.build_notebook.log_count,0 操作
+lab_bench.build_notebook.log_count,操作 0 件
 lab_bench.build_notebook.label_2,時間を進める
-lab_bench.perform.error,実験シミュレーションに接続していません。
+lab_bench.perform.error,データに問題が見つかりました。直前の保存から再開してください。
 lab_bench.perform.text,✓ 操作を記録しました
-lab_bench.save_experiment.error,保存できる実験がありません。
-lab_bench.save_experiment.error_2,実験記録を取得できませんでした。
-lab_bench.save_experiment.error_3,実験記録を保存できませんでした。保存先を確認してください。
-lab_bench.save_experiment.error_4,実験記録の書き込みに失敗しました。
+lab_bench.save_experiment.error,データに問題が見つかりました。直前の保存から再開してください。
+lab_bench.save_experiment.error_2,データに問題が見つかりました。直前の保存から再開してください。
+lab_bench.save_experiment.error_3,保存できませんでした。保存先の空き容量と書き込み権限を確かめてください。
+lab_bench.save_experiment.error_4,実験記録を書き込めませんでした。保存先の空き容量を確かめてください。
 lab_bench.save_experiment.text,✓ 実験記録を保存しました
-lab_bench.load_experiment.error,保存された実験記録がありません。先に「保存」を実行してください。
+lab_bench.load_experiment.error,保存された実験記録がありません。先に「保存」を押してください。
 lab_bench.load_experiment.error_2,保存された実験記録を開けませんでした。
-lab_bench.load_experiment.error_3,実験記録の読み込みに失敗しました。
-lab_bench.load_experiment.text,✓ 保存記録を再生しました
-lab_bench.accept_state.error,容器の状態を取得できませんでした。実験台を初期化してください。
-lab_bench.render_library.label,・恒温槽 / ヒーター
+lab_bench.load_experiment.error_3,実験記録を読み込めませんでした。
+lab_bench.load_experiment.text,✓ 保存した実験記録を読み込み、操作を再現しました
+lab_bench.accept_state.error,容器の状態を読み込めませんでした。「初期化」を押してください。
+lab_bench.render_library.label,・恒温槽 ／ ヒーター
 lab_bench.render_library.label_2,・ろ紙
 lab_bench.render_library.instrument_item,・%s
-lab_bench.render_cards.volume_tooltip_text,容量 %.0f mL。液面は容量比、数値は溶媒液量基準の概算です。
+lab_bench.render_cards.volume_tooltip_text,容量 %.0f mL。液面の高さは容量に対する割合です。数値は溶媒の液量を基準にした概算です。
 lab_bench.render_cards.bath,槽なし
 lab_bench.render_cards.bath_2,槽 %.1f °C
 lab_bench.render_cards.appearance_text,未観察
-lab_bench.render_cards.text, / 指示薬 
+lab_bench.render_cards.text, ／ 指示薬 
 lab_bench.render_selection.tooltip,"
-液量・温度は概算です。指示薬は瞬時の観測値です。"
-lab_bench.render_selection.label,未測定 — 計器で調べてください
-lab_bench.render_log.log_count_text,%d 操作 / 行をクリックで詳細
-lab_bench.render_log.text,△ 初出：
+液量と温度は概算です。指示薬の色は、その時点の観測値です。"
+lab_bench.render_selection.label,まだ測っていません。計器で測ってください。
+lab_bench.render_log.log_count_text,操作 %d 件 ／ 行をクリックすると詳細を表示
+lab_bench.render_log.text,△ 注意（初回）：
 lab_bench.render_log.text_2,観察：
 lab_bench.render_log.text_3,指示薬：%s → %s
 lab_bench.render_log.label,記録はまだありません。試薬を移し、混合・観察・測定を試してください。
-lab_bench.render_log.warning_band_text,△ 平衡：25 °C ／ 熱：15–35 °C ／ 分注誤差は未対応（正確な分注） · 注意 %d 種［詳細はホバー］
-lab_bench.render_log.warning_band_tooltip_text,"体積は溶媒液量基準の近似。器具の許容誤差・残液は未対応です。
+lab_bench.render_log.warning_band_text,△ 平衡は 25 °C で計算 ／ 熱は 15〜35 °C の範囲 ／ 分注の誤差は数えていません ／ 注意 %d 種（詳細はマウスを重ねると表示）
+lab_bench.render_log.warning_band_tooltip_text,"体積は溶媒の液量を基準にした近似です。器具の許容誤差と残液は数えていません。
 "
-lab_bench.transfer.error,固相は体積で分取できません。秤量皿を選び、g で指定してください。
-lab_bench.transfer.error_2,移す元の液量が足りません。指定量と移す元を確認してください。
-lab_bench.sync_heat_mode.heater,"下の時間操作で加熱が進みます。
-熱モデル：15–35 °C ／ 蒸発への熱配分 0 %。"
-lab_bench.sync_heat_mode.evaporate,△ 指定時間、全容器・他の加熱器も進みます。蒸発は潜熱に出力を配分する近似。反応熱は未評価です。
-lab_bench.sync_heat_mode.evaporate_amount,△ 水基準の溶媒量を除きます。気液平衡・反応熱は未評価の近似です。
-lab_bench.sync_heat_mode.dry,△ 自由水を除いた残渣。結晶水の脱離・物相同定は未対応です。
+lab_bench.transfer.error,固相は体積で分取できません。分注器具で「秤量皿（質量指定）」を選び、g で量を指定してください。
+lab_bench.transfer.error_2,移す元の液量が足りません。取り出す量を減らすか、別の容器を移す元に選んでください。
+lab_bench.sync_heat_mode.heater,"下の「時間を進める」で加熱が進みます。
+熱の計算範囲は 15〜35 °C です。ヒーターの熱を蒸発に回す割合は 0% です。"
+lab_bench.sync_heat_mode.evaporate,△ 指定した時間、すべての容器と他の加熱器も進みます。蒸発は、出力を潜熱に配分する近似です。反応熱は含めていません。
+lab_bench.sync_heat_mode.evaporate_amount,△ 水を基準にした量の溶媒を取り除きます。気液平衡と反応熱は含めていません。
+lab_bench.sync_heat_mode.dry,△ 付着した水（自由水）だけを除いた、残りの固体です。結晶水の脱離と、固体の相の同定は扱っていません。
 lab_bench.sync_heat_mode.evaporate_2,指定時間の蒸発
 lab_bench.sync_heat_mode.evaporate_amount_2,指定量の蒸発
 lab_bench.sync_heat_mode.dry_2,乾燥する
 lab_bench.sync_heat_mode.text,実行
-lab_bench.choose_indicator.text,指示薬を選択しました
-lab_bench.operation_text.text,固相の分取
-lab_bench.operation_text.text_2,%s → %s / %s を移す
-lab_bench.operation_text.text_3,%s → %s / %.3f g を分取
-lab_bench.operation_text.text_4, / 混合
-lab_bench.operation_text.text_5, / 観察
-lab_bench.operation_text.text_6, / 恒温槽を外す
-lab_bench.operation_text.text_7, / 恒温槽 %.1f °C
-lab_bench.operation_text.text_8,%s / 加熱 %.0f W
-lab_bench.operation_text.text_9,時間を %.0f s 進行
-lab_bench.operation_text.text_10,%s → %s + ろ紙 / ろ過
-lab_bench.operation_text.text_11, / 炎色反応
-lab_bench.operation_text.text_12, / 湿式ろ過（付着母液あり）
-lab_bench.operation_text.text_13,%s / %s %.1f mLで洗浄
-lab_bench.operation_text.text_14,%s / 蒸発 %.0f s · %.0f W
-lab_bench.operation_text.text_15,%s / 水基準 %.1f mL を蒸発
-lab_bench.operation_text.text_16, / 乾燥
+lab_bench.choose_indicator.text,指示薬を選びました
+lab_bench.operation_text.text,固相
+lab_bench.operation_text.text_2,%s → %s ／ %s を移す
+lab_bench.operation_text.text_3,%s → %s ／ %.3f g を分取
+lab_bench.operation_text.text_4, ／ 混合
+lab_bench.operation_text.text_5, ／ 観察
+lab_bench.operation_text.text_6, ／ 恒温槽を外す
+lab_bench.operation_text.text_7, ／ 恒温槽を %.1f °C に設定
+lab_bench.operation_text.text_8,%s ／ 加熱 %.0f W
+lab_bench.operation_text.text_9,時間を %.0f s 進めた
+lab_bench.operation_text.text_10,%s → %s + ろ紙 ／ ろ過
+lab_bench.operation_text.text_11, ／ 炎色反応
+lab_bench.operation_text.text_12, ／ 湿式ろ過（付着母液あり）
+lab_bench.operation_text.text_13,%s ／ %s %.1f mL で洗浄
+lab_bench.operation_text.text_14,%s ／ 蒸発 %.0f s（出力 %.0f W）
+lab_bench.operation_text.text_15,%s ／ 水基準で %.1f mL を蒸発
+lab_bench.operation_text.text_16, ／ 乾燥
 lab_bench.operation_text.text_17,記録された操作
 lab_bench.measurement_parts.calibration,校正済み
 lab_bench.measurement_parts.text,未校正
 lab_bench.measurement_text.text,"%s：%s
-分解能 %s / %s / t = %.0f s"
-lab_bench.measurement_tooltip.text,"± は標準不確かさ（u）。誤差上限 %s %s ／ 分解能 %s %s ／ %s
-測定時刻 t = %.0f s。過去の読取値であり、現在値ではありません。"
-lab_bench.observation_text.text,観察（詳細表示は未対応）
+分解能 %s ／ %s ／ 測定時刻 t = %.0f s"
+lab_bench.measurement_tooltip.text,"± は標準不確かさ（u）です。誤差の上限 %s %s ／ 分解能 %s %s ／ %s
+測定時刻 t = %.0f s。過去の読取値で、いまの値ではありません。"
+lab_bench.observation_text.text,観察（この観察の詳細は表示できません）
 lab_bench.observation_text.text_2,刺激臭のある気体が出ている
 lab_bench.observation_text.text_3,気体が出なくなった
 lab_bench.observation_text.text_4,目立った変化なし
@@ -452,12 +474,12 @@ lab_bench.observation_text.text_7,濁りが見られる（%s）
 lab_bench.observation_text.text_8,固体が見られる（%s）
 lab_bench.observation_text.text_9,液面が下がった
 lab_bench.observation_text.text_10,炎色：
-lab_bench.observation_text.text_11,強い黄色のため、他の弱い色の有無は判定できません
-lab_bench.notice_text.text,分注器具の許容誤差・残液は未対応。正確な分注として扱います。体積は溶媒液量基準の近似です。
-lab_bench.notice_text.text_2,モデルの適用範囲に注意してください。
+lab_bench.observation_text.text_11,強い黄色の炎にかくれて、ほかの色が出ているかは判別できません
+lab_bench.notice_text.text,分注器具の許容誤差と残液は数えず、正確に量り取ったものとして扱います。体積は溶媒の液量を基準にした近似です。
+lab_bench.notice_text.text_2,この結果には、近似が含まれています。
 lab_bench.vessel_name.text,容器
-lab_bench.show_error.status_label_text,! 操作を確認してください
-lab_bench.show_result_error.error,操作を完了できませんでした。条件を確認してください。
+lab_bench.show_error.status_label_text,! 操作できませんでした
+lab_bench.show_result_error.error,この操作はいまはできません。
 ledger.categories.export,輸出
 ledger.categories.transport,輸送
 ledger.categories.disposal,処分
@@ -481,10 +503,10 @@ ledger.ready.text_3,内容
 ledger.ready.text_4,金額
 ledger.refresh.category_label,その他
 ledger.refresh.amount_label,第 %d 日
-ledger.render_loans.text,%s 残り %s・1 日 %sを返済中
-ledger.render_loans.label,未払 
+ledger.render_loans.text,%s：残り %s、1 日の返済額 %s
+ledger.render_loans.label,滞納額 
 ledger.render_loans.button,繰り上げ返済
-ledger.render_loans.text_2,%s %s・年利 %s%%・%d 年で返済
+ledger.render_loans.text_2,%s：%s ／ 年利 %s%% ／ %d 年で返済
 ledger.render_loans.button_2,借りる
 ledger.request_loan.dialog_dialog_text,残り %sをまとめて返済します。
 ledger.request_loan.dialog_dialog_text_2,%sを年利 %s%% で借ります。%d 年間、毎日 %sを返済します。
@@ -493,61 +515,61 @@ ledger.request_loan.text,この操作はいまはできません。
 legacy_challenge.quality_findings.bitter,苦みがある。
 legacy_challenge.quality_findings.hygroscopic,湿気を吸って固まりやすい。
 legacy_challenge.quality_findings.cloudy_when_dissolved,水に溶かすと濁る。
-legacy_challenge.ready.label, / 研究課題
+legacy_challenge.ready.label,研究課題
 legacy_challenge.ready.button,化学式ラボ
-legacy_challenge.ready.button_2,全体を保存
+legacy_challenge.ready.button_2,保存
 legacy_challenge.ready.status_label,依頼の条件を確かめ、実験台で調べてください。
 legacy_challenge.ready.request,依頼と条件
 legacy_challenge.ready.submission,提出する
 legacy_challenge.ready.results,依頼主の品質検査
 legacy_challenge.refresh.label,現在、研究課題はありません。タイトルの「はじめから」で依頼を受け取れます。
 legacy_challenge.refresh.button,タイトルへ
-legacy_challenge.refresh.label_2,依頼主  /  
-legacy_challenge.refresh.label_3,合格条件  /  乾燥物基準
+legacy_challenge.refresh.label_2,依頼主 ／ 
+legacy_challenge.refresh.label_3,合格条件（乾燥物基準）
 legacy_challenge.refresh.label_4,"NaCl 純度  ≥ %.1f 質量%%
 提出量  ≥ %.2f g"
-legacy_challenge.refresh.label_5,検査は依頼主の方法で行います。測定中心値で合否を判定し、誤差と不確かさを併記します。製法は指定しません。
-legacy_challenge.refresh.label_6,"△ 暫定のゲーム設定
+legacy_challenge.refresh.label_5,検査は依頼主の方法で行います。合否は測定値の中心で判定し、誤差と不確かさを併記します。製法は指定されません。
+legacy_challenge.refresh.label_6,"△ ゲーム上の設定
 "
 legacy_challenge.refresh.option,提出する固体の容器
 legacy_challenge.refresh.option_2,評価に添える主張（任意）
 legacy_challenge.refresh.option_3,主張を添えずに提出
 legacy_challenge.refresh.button_2,依頼主へ提出・検査
-legacy_challenge.refresh.label_7,乾燥した固体・残渣を選んでください。検査は非消費で、容器の中身は保持されます。
-legacy_challenge.refresh.label_8,検査結果は研究ノートにも残ります。不合格なら、測定と工程を比べて次の実験へ。
+legacy_challenge.refresh.label_7,乾燥した固体か残渣の容器を選んでください。検査で容器の中身は減りません。
+legacy_challenge.refresh.label_8,検査結果は研究ノートにも残ります。不合格のときは、測定値と工程を見比べて、次の実験を考えましょう。
 legacy_challenge.refresh.label_9,✓ 合格済み
-legacy_challenge.refresh.label_10,· 研究中 / 未合格
-legacy_challenge.refresh.label_11,累計受給  %d 資金
-legacy_challenge.refresh.label_12,同じ評価の再提出では報酬は重複しません。主張の評価は記録された証拠に基づきます。
-legacy_challenge.refresh.label_13,まだ提出されていません
-legacy_challenge.refresh.label_14,ここに依頼主が測った純度・提出量と、不合格の理由が届きます。
+legacy_challenge.refresh.label_10,・研究中（未合格）
+legacy_challenge.refresh.label_11,受け取った報酬の合計  %d 銀
+legacy_challenge.refresh.label_12,同じ評価で再び提出しても、報酬は重ねて受け取れません。主張の評価は、記録された証拠に基づきます。
+legacy_challenge.refresh.label_13,まだ提出していません
+legacy_challenge.refresh.label_14,依頼主が測った純度と提出量、不合格の理由が、ここに届きます。
 legacy_challenge.refresh.hint,操作のヒント
-legacy_challenge.refresh.label_15,少量を別容器へ → 必要なら水で薄める → 試薬を加えて観察。条件を変えるときは、比較用の分取を残しましょう。
+legacy_challenge.refresh.label_15,少量を別の容器に移し、必要なら水で薄め、試薬を加えて観察します。条件を変えるときは、比較用に分取を残しておきましょう。
 legacy_challenge.refresh.button_3,ヒントを閉じる
 legacy_challenge.render_report.box,✓ 合格
 legacy_challenge.render_report.box_2,× 不合格
-legacy_challenge.render_report.purity,"依頼主の推定 %s 純度（乾燥物基準）
+legacy_challenge.render_report.purity,"依頼主が測った %s の純度（乾燥物基準）
 "
 legacy_challenge.render_report.purity_2,質量%
 legacy_challenge.render_report.mass,提出量  
 legacy_challenge.render_report.label,商人の所見
 legacy_challenge.render_report.label_2,特に気になる点はありません。
 legacy_challenge.render_report.label_3,品質について追加の所見があります。
-legacy_challenge.render_report.text,提出量不足：%.3f %s（必要 %.2f %s 以上）。
-legacy_challenge.render_report.text_2,%s純度不足：%.2f 質量%%（必要 %.1f 質量%% 以上）。
-legacy_challenge.render_report.label_4,製法記録を研究ノートに保存しました。次は別分取で再現性の検証へ。
-legacy_challenge.render_report.label_5,± は標準不確かさ u。最大誤差・分解能は値をホバー。
+legacy_challenge.render_report.text,提出量が足りません：%.3f %s（必要量 %.2f %s 以上）。
+legacy_challenge.render_report.text_2,%s の純度が足りません：%.2f 質量%%（必要 %.1f 質量%% 以上）。
+legacy_challenge.render_report.label_4,製法を研究ノートに保存しました。次は、別の分取で再現できるか確かめましょう。
+legacy_challenge.render_report.label_5,± は標準不確かさ u です。最大誤差と分解能は、値にカーソルを合わせると表示されます。
 legacy_challenge.render_report.finding_item,・%s
-legacy_challenge.reading_details.text,分解能 %.5f %s / 標準不確かさ u %.5f %s / 最大誤差 ±%.5f %s
-legacy_challenge.submit_selected.error,提出する容器がありません。
-legacy_challenge.submit_vessel.status_label_text,✓ 検査結果をノートに記録しました。
+legacy_challenge.reading_details.text,分解能 %.5f %s ／ 標準不確かさ u %.5f %s ／ 最大誤差 ±%.5f %s
+legacy_challenge.submit_selected.error,提出できる容器がありません。実験台に固体の容器を用意してください。
+legacy_challenge.submit_vessel.status_label_text,検査結果を研究ノートに記録しました。
 legacy_challenge.submit_vessel.text,合格です。
-legacy_challenge.submit_vessel.text_2,測定値を手がかりに再検討できます。
-legacy_challenge.save_game.text,✓ 課題・実験台・研究ノートを保存しました
-legacy_challenge.result.text,操作できませんでした。
+legacy_challenge.submit_vessel.text_2,不合格でした。測定値を手がかりに、条件を見直せます。
+legacy_challenge.save_game.text,研究課題・実験台・研究ノートを保存しました。
+legacy_challenge.result.text,この操作はいまはできません。
 location_cost_chart.names.names,原料
 location_cost_chart.names.names_2,燃料
-location_cost_chart.names.names_3,NH₃補給
+location_cost_chart.names.names_3,アンモニア補給
 location_cost_chart.names.names_4,処分
 location_cost_chart.names.names_5,熱・排出
 location_cost_chart.names.names_6,輸送
@@ -558,19 +580,19 @@ location_map.draw.fuel_carbon,燃料
 location_map.draw.reducing_carbon,還元炭素
 location_map.draw.sulfur,硫黄
 location_map.draw.sulfuric_acid,硫酸
-location_map.draw.legend,評価できる既知の供給源がありません
+location_map.draw.legend,比較に使える、調べたの供給源がありません
 location_map.get_tooltip.text,"候補 #%d
-東 %.2f km / 南 %.2f km"
-location_map.get_tooltip.text_2,"候補 #%d / %s
+東 %.2f km ／ 南 %.2f km"
+location_map.get_tooltip.text_2,"候補 #%d ／ %s
 %s 銀/t-Na₂CO₃
-東 %.2f km / 南 %.2f km
-△ 暫定・ゲーム上の簡略化"
+東 %.2f km ／ 南 %.2f km
+△ 仮の値（ゲーム上の簡略化）"
 location_map.get_tooltip.text_3,硫酸塩法
 location_map.get_tooltip.text_4,アンモニア法
-location_map.get_tooltip.text_5,候補の数値ラベルをクリックして内訳と調達経路を表示
+location_map.get_tooltip.text_5,候補の数値をクリックすると、内訳と調達経路を表示します。
 location_price_chart.draw.legend,銀/t
-location_study.build_ui.label, / 立地比較
-location_study.build_ui.notice,△ 全数値は暫定・ゲーム上の簡略化  /  調査済み比較シナリオ（実地域・在庫とは独立）  /  製品 1 t-Na₂CO₃ 当たり
+location_study.build_ui.label,立地比較
+location_study.build_ui.notice,△ 価格と費用は、ゲームのために設定した値です ／ 比較のための計算で、地域の状態は変えません ／ 製品 1 t（Na₂CO₃）あたり
 location_study.build_ui.text,研究前
 location_study.build_ui.text_2,研究後
 location_study.build_ui.text_3,経路：すべて
@@ -587,114 +609,114 @@ location_study.build_controls.option_2,アンモニア回収の運転条件
 location_study.build_controls.label,アンモニアの回収
 location_study.build_controls.label_2,アンモニアの吸収
 location_study.build_controls.option_3,硫酸塩法の硫酸
-location_study.build_controls.text_4,安い供給方法を選択
+location_study.build_controls.text_4,安い方を自動で選ぶ
 location_study.build_controls.text_5,硫酸を購入
-location_study.build_controls.text_6,硫黄から現地製酸
+location_study.build_controls.text_6,硫黄から現地で製造
 location_study.build_controls.option_4,廃棄物の扱い
-location_study.build_controls.text_7,敷地内処分（容量未評価）
+location_study.build_controls.text_7,敷地内で処分（容量は数えない）
 location_study.build_controls.text_8,都市へ搬出
-location_study.build_controls.label_3,知識の感度（比較専用）
+location_study.build_controls.label_3,調査報告の有無（比較用）
 location_study.build_controls.knowledge_text,石灰石の調査報告を使用
-location_study.build_controls.label_4,"未調査の原料は調達不可。
-資源の真の量は表示しません。"
+location_study.build_controls.label_4,"調べていない原料は、調達に使えません。
+調べていない資源の実際の量は、表示しません。"
 location_study.build_details.panel,選択地点の費用内訳
 location_study.build_details.button,この場所に建てる
-location_study.build_details.label,調達・出荷 / 地図の線
-location_study.build_sensitivity.label,NH₃ 単価の損益分岐
-location_study.build_sensitivity.price,単価 / 銀 kg⁻¹
-location_study.build_sensitivity.label_2,紫：前 / 青緑：後 / 黄：硫酸塩法 / 白：単価
+location_study.build_details.label,調達と出荷（地図上の線）
+location_study.build_sensitivity.label,アンモニア（NH₃）単価の損益分岐
+location_study.build_sensitivity.price,単価（銀/kg）
+location_study.build_sensitivity.label_2,紫：研究前 ／ 青緑：研究後 ／ 黄：硫酸塩法 ／ 白：選んだ単価
 location_study.refresh.text,この条件の回収率は、まだ測っていません。
-location_study.refresh.status_text,比較シナリオ / %d 可行・%d 候補 / %.1f t/日を製品1 tへ換算 / 計算 %d ms  ·  費用は仮の銀、実市場価格ではありません
-location_study.render_stage.map_title_text,回収 %.1f%%
-location_study.render_stage.selected_title_text,調査済み原料が不足しています。
-location_study.render_stage.selected_total_text,評価不可
-location_study.render_stage.energy_text,真の資源の有無から供給を補いません。
+location_study.refresh.status_text,比較用の計算 ／ 実現可能 %d 件・候補 %d 件 ／ %.1f t/日を製品 1 t あたりに換算 ／ 計算 %d ms  ·  費用は仮の銀であり、実際の市場価格ではありません
+location_study.render_stage.map_title_text,回収率 %.1f%%
+location_study.render_stage.selected_title_text,調べたの原料が足りないため、候補がありません。
+location_study.render_stage.selected_total_text,算出できません
+location_study.render_stage.energy_text,調べていない資源は、供給に数えません。
 location_study.render_stage.flow_details_text,調達経路はありません。
-location_study.render_stage.legend_text,灰＝供給不足 / 数値・最適地は算出不可。石灰石の調査報告を使用すると比較できます。
-location_study.render_stage.selected_title_text_2,"候補 #%d  /  %s
-東 %.2f km · 南 %.2f km"
-location_study.render_stage.selected_title_text_3,"候補 #%d  /  %s%s
-東 %.2f km · 南 %.2f km"
-location_study.render_stage.text, / 最安
+location_study.render_stage.legend_text,灰色は供給が足りない場所です。数値と最適地は算出できません。「石灰石の調査報告を使用」にチェックを入れると比較できます。
+location_study.render_stage.selected_title_text_2,"候補 #%d ／ %s
+東 %.2f km・南 %.2f km"
+location_study.render_stage.selected_title_text_3,"候補 #%d ／ %s%s
+東 %.2f km・南 %.2f km"
+location_study.render_stage.text, ／ 最安
 location_study.render_stage.selected_total_text_2,%s 銀/t
 location_study.render_stage.energy_text_2,"エネルギー %.3f GJ/t
-工程 CO₂ %.2f kg/t（輸送排出は未算入）"
+工程 CO₂ %.2f kg/t（輸送の排出は含めていません）"
 location_study.render_stage.text_2,"%s  %.1f kg/t
-  %.2f km · %s 銀/t"
-location_study.render_stage.legend_text_2,"低費用 ◀ 青緑 — 桃 ▶ 高費用  /  %s–%s 銀/t
-黄枠＝最安 / 白枠＝選択 / ×＝経路・供給不足 · 数値をクリック"
-location_study.render_comparison.comparison_text,研究前後の最適地：評価不可
+  %.2f km・%s 銀/t"
+location_study.render_stage.legend_text_2,"低費用 ◀ 青緑 — 桃 ▶ 高費用 ／ %s〜%s 銀/t
+黄枠＝最安 ／ 白枠＝選択中 ／ ×＝経路か供給が足りない ／ 数値をクリックで内訳を表示"
+location_study.render_comparison.comparison_text,研究前後の最適地：算出できません
 location_study.render_comparison.comparison_text_2,"研究前 #%d → 研究後 #%d
 %s → %s
 %s → %s 銀/t（差 %s）"
-location_study.render_comparison.text,調査済み供給点が不足しています。
-location_study.render_branches.text,回収 %.1f%%：%s 銀/kg
+location_study.render_comparison.text,調べたの供給点が足りません。
+location_study.render_branches.text,回収率 %.1f%%：%s 銀/kg
 location_study.render_branches.text_2,分岐なし
 location_study.render_branches.text_3,比較できる製法がありません。
-location_study.render_branches.text_4,"分岐より安い → アンモニア法が有利
-△ 量・経路固定。市場・設備費は未評価。"
-location_study.show_error.text,立地評価に失敗しました。
+location_study.render_branches.text_4,"アンモニアの単価が分岐の値より安いとき、アンモニア法が有利です。
+△ 量と経路は固定し、市場と設備費は含めていません。"
+location_study.show_error.text,立地を比べられませんでした。条件を変えて、もう一度試してください。
 location_study.material_name.salt,食塩
 location_study.material_name.brine,鹹水
 location_study.material_name.limestone,石灰石
 location_study.material_name.fuel_carbon,燃料炭素
 location_study.material_name.reducing_carbon,還元炭素
 location_study.material_name.sulfur,硫黄
-location_study.material_name.ammonia,NH₃補給
+location_study.material_name.ammonia,アンモニア補給
 location_study.material_name.water,水
 location_study.material_name.product,製品
 location_study.material_name.sulfuric_acid,硫酸
 location_study.material_name.solid_waste,固体残渣
 location_study.material_name.liquid_waste,廃液
 location_study.material_name.recovered_acid,回収塩酸
-location_study.request_construction.text,規模 / 基準の %s 倍（設計能力 %.1f kg/日）
+location_study.request_construction.text,規模：基準の %s 倍（設計能力 %.1f kg/日）
 location_study.request_construction.dialog_text,"
 アンモニアの回収
 塔の形式："
 location_study.request_construction.dialog_text_2,"
 アンモニアの吸収
 塔の形式："
-location_study.request_construction.button,閉じる
-location_study.request_construction.status_text,%s の工場を建てました。第 %d 日から運転を始めます。
+location_study.request_construction.button,やめる
+location_study.request_construction.status_text,%sの工場を建てました。第 %d 日から運転を始めます。
 location_study.construction_text.coordinates,東 %.2f km・南 %.2f km
 location_study.construction_text.source_lines,原料の調達先：
-location_study.construction_text.text,"%sの工場を 東 %.2f km・南 %.2f km に建てます。建設費 %s。
+location_study.construction_text.text,"%s の工場を、東 %.2f km・南 %.2f km の地点に建てます。建設費 %s。
 %s"
-notebook_bench.record_dialog.error,研究ノートに接続できません。
-notebook_bench.record_dialog.dialog,手順をテンプレート保存
-notebook_bench.record_dialog.dialog_2,現在の実験をノートに記録
+notebook_bench.record_dialog.error,データに問題が見つかりました。直前の保存から再開してください。
+notebook_bench.record_dialog.dialog,手順を保存
+notebook_bench.record_dialog.dialog_2,いまの実験をノートに記録
 notebook_bench.record_dialog.purpose,実験の目的（短い自由記述）
 notebook_bench.record_dialog.option,対象試料
 notebook_bench.record_dialog.option_2,＋ 新しい試料ラベル
 notebook_bench.record_dialog.sample_name,新しい試料のラベル（例：試料 A）
 notebook_bench.record_dialog.sample_name_text,試料 A
-notebook_bench.record_dialog.method,手法名（検証・再現の比較に使います）
+notebook_bench.record_dialog.method,手法名（同じ手法かどうかの判定に使います）
 notebook_bench.record_dialog.method_text,pH測定
-notebook_bench.record_dialog.aliquot,独立した分取のID（申告値）
+notebook_bench.record_dialog.aliquot,分取の名前（申告値。別の分取かどうかの判定に使います）
 notebook_bench.record_dialog.aliquot_text,分取-%03d
-notebook_bench.record_dialog.game_day,ゲーム暦 / 日
+notebook_bench.record_dialog.game_day,日付（ゲーム内の日数）
 notebook_bench.record_dialog.volume_enabled_text,添加体積を条件として申告する
 notebook_bench.record_dialog.volume,添加体積 / mL
-notebook_bench.record_dialog.label,△ 申告条件は実際の準備と一致させてください。体積は内部組成から逆算しません。
-notebook_bench.record_dialog.title,テンプレートの名前（必須）
+notebook_bench.record_dialog.label,△ 申告した条件は、実際の準備と合わせてください。体積は、溶液の中身から逆算されません。
+notebook_bench.record_dialog.title,手順の名前（必須）
 notebook_bench.record_dialog.notes,メモ（任意）
-notebook_bench.record_dialog.error_2,目的・対象試料・手法・分取ID・テンプレート名を確認してください。
-notebook_bench.record_dialog.text,✓ 記録 #%03d を%s保存しました
-notebook_bench.record_dialog.text_2,テンプレートと共に
+notebook_bench.record_dialog.error_2,未入力の欄があります。目的・試料・手法・分取の名前（手順として保存するときは手順の名前も）を入力してください。
+notebook_bench.record_dialog.text,記録 #%03d を%s保存しました。
+notebook_bench.record_dialog.text_2,手順と一緒に
 notebook_bench.record_dialog.text_3,ノートに
-notebook_bench.derive_dialog.error,先に手順をテンプレート保存してください。
+notebook_bench.derive_dialog.error,元にする手順がありません。先に実験台の「手順を保存」で保存してください。
 notebook_bench.derive_dialog.dialog,条件を1つ変えて再実験
 notebook_bench.derive_dialog.option,元の手順
 notebook_bench.derive_dialog.option_2,変更する条件（1つ）
 notebook_bench.derive_dialog.new_value,変更後の値
-notebook_bench.derive_dialog.title,派生テンプレートの名前
-notebook_bench.derive_dialog.label,新しい実験台に元の操作列を再実行します。現在の実験はノートに記録・保存してから実行してください。
-notebook_bench.derive_dialog.text,操作に結び付く条件 / 
-notebook_bench.derive_dialog.text_2,外部準備の申告値。操作列は変わりません / 
-notebook_bench.derive_dialog.text_3, / 派生
-notebook_bench.derive_dialog.ok_button_text,派生して再実験
-notebook_bench.derive_dialog.error_2,変更できる数値条件がありません。
-notebook_bench.derive_dialog.text_4,✓ 派生手順 #%d を再実行しました。結果をノートに記録してください。
+notebook_bench.derive_dialog.title,新しい手順の名前
+notebook_bench.derive_dialog.label,新しい実験台で、元の手順の操作をもう一度行います。いまの実験が必要なら、先にノートに記録して保存してください。
+notebook_bench.derive_dialog.text,操作に結び付く条件です。単位： 
+notebook_bench.derive_dialog.text_2,外部で準備した量の申告値で、操作は変わりません。単位： 
+notebook_bench.derive_dialog.text_3, ／ 派生
+notebook_bench.derive_dialog.ok_button_text,再実験する
+notebook_bench.derive_dialog.error_2,この手順には、変えられる条件がありません。
+notebook_bench.derive_dialog.text_4,新しい手順 #%d で再実験しました。結果をノートに記録してください。
 notebook_bench.dialog.ok_button_text,登録
 notebook_bench.dialog.cancel_button_text,閉じる
 notebook_graph.units.fraction,割合
@@ -704,52 +726,52 @@ notebook_graph.message.message,記録と軸を選ぶと、測定値を比較で�
 notebook_graph.set_series.kelvin,温度
 notebook_graph.set_series.kilogram,質量
 notebook_graph.set_series.cubic_metre,体積
-notebook_graph.draw.legend,数値がグラフの表示範囲を超えています。
-notebook_graph.draw.legend_2,条件の範囲を絞って表示してください。
-notebook_graph.get_tooltip.text,"記録 #%d / 操作 %d
-X %.5f ± %.5f %s
-Y %.5f ± %.5f %s
-± は標準不確かさ u。上限誤差とは異なります。"
-notebook_graph.get_tooltip.text_2,誤差棒：標準不確かさ u。補間・平均化は行いません。
-notebook_workspace.record_current.error,実験と研究ノートに接続できません。
-notebook_workspace.save_workspace.error,保存するセッションがありません。
-notebook_workspace.save_workspace.error_2,保存サイズの上限を超えています。
-notebook_workspace.save_workspace.error_3,保存先を開けません。
-notebook_workspace.save_workspace.error_4,研究ノートを書き込めませんでした。
-notebook_workspace.save_workspace.error_5,保存ファイルを置き換えられませんでした。
-notebook_workspace.load_workspace.error,保存された研究ノートがありません。
-notebook_workspace.load_workspace.error_2,保存された研究ノートを開けません。
-notebook_workspace.load_workspace.error_3,研究ノートを読み込めませんでした。
-notebook_workspace.load_workspace.error_4,保存形式が対応していません。
-notebook_workspace.load_workspace.error_5,課題の保存形式が不正です。
-notebook_workspace.load_workspace.error_6,導入の保存形式が不正です。
-notebook_workspace.load_workspace.error_7,試料・テンプレートの関連付けが不正です。
-notebook_workspace.load_workspace.error_8,保存された実験条件が不正です。
-notebook_workspace.load_workspace.error_9,施設の保存形式が不正です。
-notebook_workspace.load_workspace.error_10,施設を復元できません: 
-notebook_workspace.load_workspace.error_11,不正な配置
-notebook_workspace.load_workspace.error_12,経済・地域の保存形式が不正です。
-notebook_workspace.load_workspace.error_13,経済と地域の日付が一致しません。
-notebook_workspace.load_workspace.error_14,保存された速度が不正です。
-notebook_workspace.load_workspace.error_15,保存された時間が不正です。
-notebook_workspace.load_workspace.error_16,操作または保存データの形式を確認してください。
-notebook_workspace.failure.text,サンドボックスに接続できません。
-notebook_workspace.failure.text_2,実験台に接続できません。
-notebook_workspace.failure.text_3,倉庫の保存形式が不正です。
-notebook_workspace.failure.text_4,経済の保存形式が不正です。
-notebook_workspace.failure.text_5,経済と物流の日付が一致しません。
+notebook_graph.draw.legend,グラフに描ける数値の範囲を超えています。
+notebook_graph.draw.legend_2,グラフに収まりません。条件の範囲を絞って選び直してください。
+notebook_graph.get_tooltip.text,"記録 #%d ／ 操作 %d
+横軸 %.5f ± %.5f %s
+縦軸 %.5f ± %.5f %s
+「±」は標準不確かさ u です。誤差上限とは異なります。"
+notebook_graph.get_tooltip.text_2,誤差棒は標準不確かさ u を表します。点の補間や平均はしていません。
+notebook_workspace.record_current.error,データに問題が見つかりました。直前の保存から再開してください。
+notebook_workspace.save_workspace.error,データに問題が見つかりました。直前の保存から再開してください。
+notebook_workspace.save_workspace.error_2,保存データが大きすぎます。
+notebook_workspace.save_workspace.error_3,保存先を開けませんでした。保存先の空き容量と書き込み権限を確かめてください。
+notebook_workspace.save_workspace.error_4,保存データを書き込めませんでした。保存先の空き容量を確かめてください。
+notebook_workspace.save_workspace.error_5,保存データを置き換えられませんでした。前の保存はそのまま残っています。
+notebook_workspace.load_workspace.error,保存データがありません。先に「保存」で保存してください。
+notebook_workspace.load_workspace.error_2,保存データを開けませんでした。
+notebook_workspace.load_workspace.error_3,保存データを読み込めませんでした。
+notebook_workspace.load_workspace.error_4,データに問題が見つかりました。直前の保存から再開してください。
+notebook_workspace.load_workspace.error_5,データに問題が見つかりました。直前の保存から再開してください。
+notebook_workspace.load_workspace.error_6,データに問題が見つかりました。直前の保存から再開してください。
+notebook_workspace.load_workspace.error_7,データに問題が見つかりました。直前の保存から再開してください。
+notebook_workspace.load_workspace.error_8,データに問題が見つかりました。直前の保存から再開してください。
+notebook_workspace.load_workspace.error_9,データに問題が見つかりました。直前の保存から再開してください。
+notebook_workspace.load_workspace.error_10,施設の配置を復元できません： 
+notebook_workspace.load_workspace.error_11,配置に問題があります
+notebook_workspace.load_workspace.error_12,経済・地域の保存データを読み取れません。
+notebook_workspace.load_workspace.error_13,経済と地域の日付が食い違っています。
+notebook_workspace.load_workspace.error_14,保存データの速度の値が正しくありません。
+notebook_workspace.load_workspace.error_15,保存データの経過時間の値が正しくありません。
+notebook_workspace.load_workspace.error_16,操作または保存データの内容を読み取れません。
+notebook_workspace.failure.text,サンドボックスを開始できません。
+notebook_workspace.failure.text_2,実験台を開けません。
+notebook_workspace.failure.text_3,倉庫の保存データを読み取れません。
+notebook_workspace.failure.text_4,経済の保存データを読み取れません。
+notebook_workspace.failure.text_5,経済と物流の日付が食い違っています。
 notebook_workspace.failure.message,データに問題が見つかりました。直前の保存から再開してください。
-notebook_workspace.record_process.error,現在の配置・条件で計算してから記録してください。
+notebook_workspace.record_process.error,先に「計算」を押してから、「ノートに記録」を押してください。
 orders.order_states.offered,募集中
 orders.order_states.accepted,受注中
 orders.order_states.delivered,納品済み
 orders.order_states.expired,期限切れ
-orders.order_states.declined,辞退
+orders.order_states.declined,辞退済み
 orders.ready.label,特別発注
-orders.ready.button,全体を保存
-orders.ready.label_2,価格・報酬・条件は暫定のゲーム設定です。
+orders.ready.button,保存
+orders.ready.label_2,価格・報酬・条件は、ゲームのために設定した値です。
 orders.refresh.label,いまは発注がありません。日数が進むと新しい発注が届きます。
-orders.refresh.label_2,%s 純度 %s%% 以上（乾燥物基準）
+orders.refresh.label_2,%s の純度 %s%% 以上（乾燥物基準）
 orders.refresh.label_3,数量 %s 以上
 orders.refresh.label_4,期限：受注から %d 日
 orders.refresh.label_5,報酬 
@@ -761,43 +783,47 @@ orders.refresh.label_6,条件に合う品がありません。乾いた結晶を
 orders.result.text,この操作はいまはできません。
 orders.state_text.text,受注中（残り %d 日）
 orders.state_text.text_2,この発注の状態を読み込めませんでした。
-process_conditions.validate.error,運転条件の形式が不正です
-process_conditions.validate.error_2,規模・供給流量・設備条件が不正です
-process_conditions.validate.error_3,条件の設備IDが見つかりません
-process_conditions.validate.error_4,設備に対応しない運転条件です: 
-process_conditions.validate.error_5,未対応の燃料です
-process_conditions.validate.error_6,条件は有限な非負数が必要です
-process_conditions.validate.error_7,割合は0〜1です
-process_conditions.validate.error_8,伝熱面積は正の値が必要です
-process_runner.start.error,計算中です
-process_runner.start.error_2,ProcessSession が未登録です。拡張をビルドしてください
-process_runner.start.error_3,工程APIが旧版です。拡張を再ビルドしてください
+process_conditions.validate.error,データに問題が見つかりました。直前の保存から再開してください。
+process_conditions.validate.error_2,データに問題が見つかりました。直前の保存から再開してください。
+process_conditions.validate.error_3,データに問題が見つかりました。直前の保存から再開してください。
+process_conditions.validate.error_4,この設備では使えない運転条件が含まれています: 
+process_conditions.validate.error_5,選べない燃料です。薪・木炭・石炭から選んでください。
+process_conditions.validate.error_6,条件は 0 以上の数で指定してください。
+process_conditions.validate.error_7,割合は 0〜1 の範囲で指定してください。
+process_conditions.validate.error_8,伝熱面積は 0 より大きい値にしてください。
+process_conditions.scale_name.lab,研究室
+process_conditions.scale_name.pilot,パイロット
+process_conditions.scale_name.industry,工場
+process_runner.start.error,計算の実行中です。終わるまでお待ちください。
+process_runner.start.error_2,工程の計算機能を読み込めませんでした。ゲームを再起動してください。
+process_runner.start.error_3,工程の計算機能が古い版のままです。ゲームを入れ直してください。
 recovery_panel.ready.label,小型の試験塔
 recovery_panel.ready.label_2,アンモニアの回収
 recovery_panel.ready.button,閉じる
 recovery_panel.ready.label_3,アンモニア回収の運転条件
-recovery_panel.ready.lime,消石灰 化学量論の {倍率} 倍
+recovery_panel.ready.lime,消石灰: 化学量論量の {倍率} 倍
 recovery_panel.ready.temperature,温度 {温度} ℃
 recovery_panel.ready.stages,段数 {段数}
 recovery_panel.ready.steam,水蒸気 {量} kg/h
 recovery_panel.ready.minutes,時間 {分} 分
-recovery_panel.ready.steam_enabled_text,水蒸気を通す（する／しない）
+recovery_panel.ready.steam_enabled_text,水蒸気を通す
 recovery_panel.ready.label_4,アンモニアの吸収
 recovery_panel.ready.label_5,吸収瓶
 recovery_panel.ready.text,吸収瓶の温度 {温度} ℃
-recovery_panel.ready.absorber_water,吸収水 供給液の水量の {倍率} 倍
+recovery_panel.ready.absorber_water,吸収水: 供給液の水の量の {倍率} 倍
 recovery_panel.ready.acid_volume,吸収液の量 {mL} mL
 recovery_panel.ready.prediction_text,この条件の回収率は、まだ測っていません。
 recovery_panel.ready.button_2,運転条件を適用
+recovery_panel.ready.run_pilot,パイロット運転を実行
 recovery_panel.ready.label_6,蒸留装置 → 吸収瓶
 recovery_panel.ready.label_7,"塩化アンモニウム水溶液
 消石灰（水酸化カルシウム）"
 recovery_panel.ready.label_8,"
 希塩酸（吸収用）"
 recovery_panel.ready.blank_text,対照
-recovery_panel.ready.tower_result_tooltip_text,理想的な1段と同じ働きをする充填の高さ。小さいほど性能が高い。
-recovery_panel.ready.button_3,蒸留して気体を吸収瓶へ
-recovery_panel.ready.label_9,滴定に使う試薬 NaOH
+recovery_panel.ready.tower_result_tooltip_text,理想的な 1 段分の働きに相当する充填の高さ。小さいほど性能が高い。
+recovery_panel.ready.button_3,蒸留して吸収瓶へ送る
+recovery_panel.ready.label_9,滴定に使う試薬: 水酸化ナトリウム（NaOH）
 recovery_panel.ready.dose,滴下量 {mL} mL
 recovery_panel.ready.button_4,滴定する
 recovery_panel.ready.endpoint,終点までの滴下量 {値} mL（±{不確かさ}）
@@ -805,77 +831,77 @@ recovery_panel.ready.button_5,回収率を計算する
 recovery_panel.ready.analytical_note,酸で全量を捕集して測った、追い出し側の回収率です。
 recovery_panel.ready.button_6,この運転を研究ノートに記録
 recovery_panel.ready.label_10,研究ノート
-recovery_panel.ready.claim_placeholder_text,泡鐘棚段は段効率 ○ 程度
+recovery_panel.ready.claim_placeholder_text,例: 泡鐘棚段の段効率は ○ 程度
 recovery_panel.ready.text_2,消石灰を過剰に加えて加熱すると、アンモニアのほとんどを回収できる
 recovery_panel.ready.button_7,＋主張を追加
 recovery_panel.ready.expected,予測値
-recovery_panel.ready.expected_2,回収率 {値}%
+recovery_panel.ready.expected_2,予測する回収率 {値}%
 recovery_panel.ready.tolerance,予測の誤差上限
 recovery_panel.ready.button_8,＋事前予測を登録
-recovery_panel.ready.option,証拠
+recovery_panel.ready.option,証拠の種類
 recovery_panel.ready.text_3,観察・測定
 recovery_panel.ready.text_4,検証
 recovery_panel.ready.text_5,再現実験
-recovery_panel.ready.button_9,証拠を紐付ける
+recovery_panel.ready.button_9,証拠を結びつける
 region.modes.terrain,地形
 region.modes.geology,地質
 region.modes.water,水系
-region.modes.resources,資源知識
+region.modes.resources,資源の調査
 region.modes.cities,都市・需要
 region.modes.environment,環境
 region.environment_modes.water,川の塩化物
 region.environment_modes.air,空気の塩化水素
 region.environment_modes.land,処分場
-region.build_ui.label, / 地域
+region.build_ui.label,地域
 region.build_ui.text,地域
 region.build_ui.text_2,地図
-region.build_ui.button,1日進める
-region.build_ui.button_2,2日進める
-region.build_ui.button_3,地域を保存
-region.build_ui.button_4,地域を読込
-region.build_ui.subtitle,40 × 40 km  /  乾燥盆地
+region.build_ui.button,1 日進める
+region.build_ui.button_2,2 日進める
+region.build_ui.button_3,保存
+region.build_ui.button_4,読込
+region.build_ui.subtitle,40 × 40 km ／ 乾燥盆地
 region.build_ui.button_5,地域全景
 region.build_ui.button_6,塩湖施設へ
 region.build_ui.button_7,真上
 region.build_ui.quality_button_text,軽量表示
-region.build_ui.quality_button_tooltip_text,細かい地形を減らす Compatibility / ブラウザ向け設定。世界の状態は同じです。
-region.build_ui.surface_tooltip_text,"WASD / 左・中ドラッグ: 移動  ホイール: ズーム
-Q/E / 右ドラッグ: 回転  PgUp・PgDn: 傾き
-クリック: 地点選択  塩湖施設の表示をクリック: 施設画面"
+region.build_ui.quality_button_tooltip_text,地形の細部を減らして軽くします。ブラウザ向けの設定です。世界の状態は変わりません。
+region.build_ui.surface_tooltip_text,"移動：WASD、または左・中ボタンのドラッグ　ズーム：ホイール
+回転：Q/E、または右ボタンのドラッグ　傾き：PgUp・PgDn
+地点の選択：クリック　施設画面を開く：塩湖施設の表示をクリック"
 region.build_ui.panel,地点と調査
-region.build_ui.button_8,試料採取を指示（2日）
+region.build_ui.button_8,試料を採取（2 日）
 region.build_ui.button_9,塩湖施設を開く
 region.build_ui.label_2,凡例
-region.build_ui.label_3,"△ 地理・気候は創作の暫定モデル。
-地質は既存の概略地質図。資源量を示しません。調査の範囲は採取点のみ。"
+region.build_ui.label_3,"△ 地理と気候は、この世界のために作った設定です。
+地質は概略の地質図です。資源の量は示していません。調査の結果は、採取した地点だけのものです。"
 region.build_ui.status,地域の地点を選んで試料採取を指示できます。
-region.build_ui.label_4,地域は画面に関係なく同じ日次更新を使用  /  地形・水系は Rust、細部と LOD は表示のみ
+region.build_ui.label_4,どの画面を見ていても、地域は同じ計算で毎日更新されます。地形の細部は表示だけの違いです。
 region.refresh.day_label_text,第 %d 日
-region.refresh.text,"40 km 四方 / 北: −Z・東: +X
-白: 塩湖岸の析出帯（表示）
-青緑: 湖・河道
-建物群: 交易都市
-青緑の施設表示: M8/M9 へ
+region.refresh.text,"40 km 四方 ／ 北は −Z 方向、東は +X 方向
+白：塩湖の岸の析出帯（表示のみ）
+青緑：湖・河道
+建物群：交易都市
+青緑の施設の表示：クリックで施設画面へ
 
-WASD・ドラッグ: 移動
-ホイール: ズーム
-右ドラッグ・Q/E: 回転
-PgUp・PgDn: 傾き"
+移動：WASD またはドラッグ
+ズーム：ホイール
+回転：右ドラッグまたは Q/E
+傾き：PgUp・PgDn"
 region.refresh.pending_text,"採取・分析中 #%d
-完了: 第%d日（あと%d日）
+完了予定：第 %d 日（あと %d 日）
 "
-region.result.text,操作に失敗しました
-region.survey.text,東 %.2f km・南 %.2f km で試料を採取します。結果は 2 日後に届きます。
+region.result.text,この操作はいまはできません。
+region.survey.text,東 %.2f km・南 %.2f km の地点で試料を採取します。結果は 2 日後に届きます。
 region.advance.text,%d 日進めました。水収支と調査を更新しました。
 region.save_world.text,保存しました（第 %d 日）。
-region.save_world.text_2,地域・調査・採取試料を保存しました。実験・施設の全体保存とは別の保存枠です。
+region.save_world.text_2,地域・調査・採取した試料を保存しました。実験と施設の保存とは別の枠です。
 region.load_world.text,第 %d 日の保存から再開しました。
-region.load_world.text_2,地域と調査を復元しました。
-region_map.environment_note.environment_note,目安の基準：飲み水の塩化物 250 mg/L（WHO の味の目安）、空気の塩化水素 20 µg/m³（米国 EPA の長期の目安）。値は簡略モデルによる推定です。
+region.load_world.text_2,地域と調査を保存した状態に戻しました。
+region_map.environment_note.environment_note,目安：飲み水の塩化物は 250 mg/L（WHO の味の目安）、空気の塩化水素は 20 µg/m³（米国 EPA の長期の目安）。値は簡単な計算による推定です。
 region_map.site_names.central_laboratory,中央研究所
 region_map.site_names.field_station,現地研究支所
 region_map.site_names.pilot_plant,パイロットプラント
-region_map.site_names.industrial_plant,工業プラント
+region_map.site_names.industrial_plant,工場
 region_map.geology.text,蒸発岩
 region_map.geology.text_2,沖積層
 region_map.geology.text_3,炭酸塩岩の丘
@@ -884,42 +910,42 @@ region_map.geology.text_5,砂岩
 region_map.geology.text_6,火山岩
 region_map.legend_text.text,"処分場の堆積量（kg）
 "
-region_map.legend_text.text_2,"地質区分（創作地域の地質モデル）
-砂白：蒸発岩 / 緑灰：沖積層 / 青灰：炭酸塩岩の丘
-暗褐：夾炭堆積層 / 黄褐：砂岩 / 紫灰：火山岩
-岩相から鉱床の品位・埋蔵量は確定できません。"
-region_map.legend_text.text_3,"青：湖・河道 / 矢印：下流方向
-湖岸は地形標高と現在の湖面から補間した表示です。
-流量は河口での集約値。河道の各区間の流量は未計算です。"
-region_map.legend_text.text_4,"灰：未調査 / ●：観測報告 / ◇：調査予定
-試料分析は採取点のみ（半径 0 m）。周辺へ外挿しません。
-値 ± 絶対不確かさは区間幅で、統計的な信頼区間ではありません。
-鉱床の全量・深さは、その測定報告がなければ不明です。"
-region_map.legend_text.text_5,"○：都市 / □：研究拠点 / ◇：設備
-塩湖施設：地域のパイロット区画。クリックして施設画面へ。
-人口と需要は暫定シナリオ値。需要は kg/日で表示します。
-需要の充足・工程生産・輸送はこの地図では計算しません。"
-region_map.legend_text.text_6,"標高 %.0f–%.0f m / 明：高地、暗：低地
-乾燥盆地の段彩と陰影（陰影のみ高さを強調）。
-青：水系 / ○：都市 / □：研究拠点 / ◇：設備
-グリッドは地域内距離 km。地図をクリックして地点を選択。"
+region_map.legend_text.text_2,"地質区分（この世界のために作った地質）
+砂白：蒸発岩 ／ 緑灰：沖積層 ／ 青灰：炭酸塩岩の丘
+暗褐：夾炭堆積層 ／ 黄褐：砂岩 ／ 紫灰：火山岩
+岩石の種類から、鉱床の品位や埋蔵量は分かりません。"
+region_map.legend_text.text_3,"青：湖・河道 ／ 矢印：下流の向き
+湖岸は、地形の標高と現在の湖面から補って描いています。
+流量は河口での合計です。河道の区間ごとの流量は、ここでは計算していません。"
+region_map.legend_text.text_4,"灰：未調査 ／ ●：観測報告 ／ ◇：調査予定
+試料の分析は、採取した点だけのものです（半径 0 m）。周囲には広げて当てはめません。
+「値 ± 絶対不確かさ」の ± は区間の幅で、統計的な信頼区間ではありません。
+鉱床の全量や深さは、測った報告がなければ分かりません。"
+region_map.legend_text.text_5,"○：都市 ／ □：研究拠点 ／ ◇：設備
+塩湖施設：地域のパイロット区画。クリックすると施設画面を開きます。
+人口と需要は、ゲームのために設定した値です。需要は kg/日で表示します。
+この地図には、需要の充足・工程の生産・輸送は含めていません。"
+region_map.legend_text.text_6,"標高 %.0f〜%.0f m ／ 明：高地、暗：低地
+乾燥盆地の標高による色分けと陰影です（陰影だけ高さを強調しています）。
+青：水系 ／ ○：都市 ／ □：研究拠点 ／ ◇：設備
+格子の目盛りは地域内の距離（km）です。地図をクリックすると地点を選べます。"
 region_map.location_text.text,地域データがありません。
 region_map.location_text.text_2,地域の範囲外です。
-region_map.location_text.lines,東 %.2f km / 南 %.2f km
+region_map.location_text.lines,東 %.2f km ／ 南 %.2f km
 region_map.location_text.text_3,この地点の推定値はありません。
 region_map.location_text.text_4,未調査：この地点の資源測定値はありません。
-region_map.location_text.text_5,灰色は資源が存在しないという意味ではありません。
+region_map.location_text.text_5,灰色は、資源がないという意味ではありません。
 region_map.location_text.text_6,調査予定（結果はまだありません）
-region_map.location_text.text_7,地表標高 %.1f m（地形グリッドの補間値）
+region_map.location_text.text_7,地表の標高 %.1f m（周囲の地形データからの補間値）
 region_map.location_text.text_8,地質区分：
-region_map.location_text.text_9,地質モデルの表示。資源の量・品位の測定ではありません。
-region_map.location_text.text_10,湖面 %.1f m / 地形からの水深 約 %.1f m
-region_map.location_text.text_11,湖面より高い地形。河道の水深は未モデル化です。
-region_map.location_text.text_12,河道の矢印は下流方向。区間ごとの流量は未計算です。
-region_map.location_text.text_13,研究拠点 #%s / %s
+region_map.location_text.text_9,地質の表示です。資源の量や品位を測ったものではありません。
+region_map.location_text.text_10,湖面 %.1f m ／ 地形から求めた水深 約 %.1f m
+region_map.location_text.text_11,湖面より高い地形です。河道の水深は、ここでは扱っていません。
+region_map.location_text.text_12,河道の矢印は下流の向きです。区間ごとの流量は、ここでは計算していません。
+region_map.location_text.text_13,研究拠点 #%s ／ %s
 region_map.location_text.text_14,研究拠点
-region_map.location_text.text_15,設備（工程の操作は設備画面で行います）
-region_map.location_text.text_16,塩湖施設 / パイロットプラント
+region_map.location_text.text_15,設備（工程の操作は「施設」の画面で行います）
+region_map.location_text.text_16,塩湖施設 ／ パイロットプラント
 region_map.geology_name.text,区分データなし
 region_map.draw.legend,地域データを待っています。
 region_map.draw_settlements.label,塩湖施設
@@ -930,44 +956,44 @@ region_map.draw_settlements.label_4,設備
 region_map.draw_settlements.label_5,工場 · 
 region_map.draw_settlements.label_6,アンモニア法
 region_map.draw_settlements.label_7,硫酸塩法
-region_map.draw_reports.label,報告 #%s · 半径 %s m
+region_map.draw_reports.label,報告 #%s ／ 半径 %s m
 region_map.draw_reports.label_2,調査予定
-region_map.draw_frame.legend,東 →  /  南 ↓
-region_map.report_text.lines,報告 #%s / %s 日 / 観測範囲：半径 %s m
-region_map.report_text.text,採取・計測点：東 %.2f km / 南 %.2f km
-region_map.report_text.text_2,± は絶対不確かさの区間幅。周辺の資源量・深さへ外挿しません。
+region_map.draw_frame.legend,東 → ／ 南 ↓
+region_map.report_text.lines,報告 #%s ／ 第 %s 日 ／ 観測範囲：半径 %s m
+region_map.report_text.text,採取・計測点：東 %.2f km ／ 南 %.2f km
+region_map.report_text.text_2,± は絶対不確かさの区間幅です。周囲の資源量や深さには広げて当てはめません。
 region_map.measurement_text.property,測定値
 region_map.measurement_text.mass_fraction_ppm,試料の質量分率
-region_map.measurement_text.bulk_salt_mg_per_water_liter,全保持塩類 / 溶媒水
+region_map.measurement_text.bulk_salt_mg_per_water_liter,塩類の総量
 region_map.measurement_text.depth_mm,深さの推定
 region_map.measurement_text.resource_mass_grams,資源量の推定
 region_map.measurement_text.elevation_mm,標高
 region_map.measurement_text.unit,mg/L 溶媒水
-region_map.city_text.lines,都市 #%s / 人口 %s 人
-region_map.city_text.text,%s 需要：%s kg/日
+region_map.city_text.lines,都市 #%s ／ 人口 %s 人
+region_map.city_text.text,%s の需要：%s kg/日
 region_map.number.text,不明
 region_map.environment_text.text,塩湖（天然の鹹水）
 region_map.environment_text.text_2,塩化物は推定できません（この地点には川や湖がありません）。
 region_map.environment_text.text_3,塩化物 %s mg/L（天然の塩湖のため、飲み水の目安は適用しません）
-region_map.environment_text.text_4,塩化物 %s mg/L（目安 250）
-region_map.environment_text.text_5,pH は推定できません（この水は簡略モデルの適用範囲外です）
-region_map.environment_text.text_6,目安を超えています
-region_map.environment_text.text_7,塩化水素 %s µg/m³（目安 20）
-region_map.environment_text.text_8,塩化水素は推定できません（排出源から遠いか、モデルの範囲外です）。
+region_map.environment_text.text_4,塩化物 %s mg/L（目安 250 mg/L）
+region_map.environment_text.text_5,pH は推定できません（この水は、簡略化した計算の対象外です）。
+region_map.environment_text.text_6,目安を超えています。
+region_map.environment_text.text_7,塩化水素 %s µg/m³（目安 20 µg/m³）
+region_map.environment_text.text_8,塩化水素は推定できません（排出源から遠いか、簡略化した計算の対象外です）。
 region_map.environment_text.text_9,処分場の堆積 %.3f kg
-region_map.draw_water_legend.legend,川の塩化物 / mg/L
-region_workspace.accept.last_error,地域の操作に失敗しました
-region_workspace.save_world.message,地域の保存データを作成できません
-region_workspace.save_world.message_2,地域の保存ファイルを開けません
-region_workspace.save_world.message_3,地域の書込みに失敗しました
-region_workspace.save_world.message_4,地域の保存ファイルを置換できません
-region_workspace.load_world.message,地域の保存がありません
-region_workspace.load_world.message_2,地域の保存が上限を超えています
+region_map.draw_water_legend.legend,川の塩化物（mg/L）
+region_workspace.accept.last_error,この操作はいまはできません。
+region_workspace.save_world.message,データに問題が見つかりました。直前の保存から再開してください。
+region_workspace.save_world.message_2,保存ファイルを開けませんでした。保存先の空き容量と書き込み権限を確かめてください。
+region_workspace.save_world.message_3,保存ファイルに書き込めませんでした。保存先の空き容量を確かめてください。
+region_workspace.save_world.message_4,保存ファイルを更新できませんでした。保存先の書き込み権限を確かめてください。
+region_workspace.load_world.message,地域の保存データがありません。
+region_workspace.load_world.message_2,データに問題が見つかりました。直前の保存から再開してください。
 region_world.site_names.central_laboratory,中央研究所
 region_world.site_names.field_station,現地研究支所
 region_world.site_names.pilot_plant,パイロットプラント
-region_world.site_names.industrial_plant,工業プラント
-region_world.build_markers.label,交易都市 / %s 人
+region_world.site_names.industrial_plant,工場
+region_world.build_markers.label,交易都市 ／ %s 人
 region_world.build_markers.label_2,研究拠点
 region_world.build_markers.label_3,設備 #%s
 region_world.build_markers.label_4,工場 · 
@@ -984,26 +1010,26 @@ regional_inventory.refresh.label_2,製品 %s %s/日
 regional_inventory.refresh.label_3,原料 %s %s/日
 regional_inventory.refresh.label_4,排出 %s %s/日
 regional_inventory.refresh.label_5,アンモニア回収の運転条件
-regional_inventory.refresh.label_6,"消石灰 化学量論の %.2f 倍
-温度 %.1f ℃
+regional_inventory.refresh.label_6,"消石灰：化学量論量の %.2f 倍
+温度：%.1f ℃
 %s"
 regional_inventory.refresh.label_7,"
 段数 %d"
 regional_inventory.refresh.label_8,"アンモニアの吸収
 "
 regional_inventory.refresh.label_9,運転費 %s/日
-regional_inventory.refresh.label_10,%s が届いていません（%d 日）。輸送路と調達先を確かめてください。
+regional_inventory.refresh.label_10,%s が届いていません（%d 日間）。道路と調達先を確かめてください。
 regional_inventory.refresh.label_11,倉庫は空です。
 regional_inventory.refresh.label_12,品目       量       品質
-regional_inventory.refresh.text,品質：未検査
+regional_inventory.refresh.text,品質：まだ測っていません
 regional_inventory.refresh.button,市場で売る
 regional_inventory.refresh.button_2,輸出商に売る
-regional_inventory.refresh.status_text,%s %s を %sで売りました。
-regional_inventory.refresh.status_text_2,%s %s を %s 銀で輸出商に売りました。
-regional_inventory.sell_export.dialog_dialog_text,%s %s を輸出商に売ります。買い取り価格 %s 銀/kg（地域の市場より安くなります）。
+regional_inventory.refresh.status_text,%s %s を市場で売りました（%s）。
+regional_inventory.refresh.status_text_2,%s %s を輸出商に %s 銀で売りました。
+regional_inventory.sell_export.dialog_dialog_text,%s %s を輸出商に売ります。買い取り価格は %s 銀/kg（地域の市場より安くなります）。
 regional_inventory.sell_export.button,閉じる
 regional_inventory.sell_market.text,この操作はいまはできません。
-regional_inventory.sell_market.dialog_dialog_text,%s %s を交易都市の市場で売ります。推定価格 %s（品質 %s）。輸送に %d 日かかります。
+regional_inventory.sell_market.dialog_dialog_text,%s %s を交易都市の市場で売ります。推定価格は %s（純度 %s）。運ぶのに %d 日かかります。
 regional_inventory.method_name.text,アンモニア法
 regional_inventory.method_name.text_2,硫酸塩法
 research_notebook.stages.unobserved,· 未観測
@@ -1012,114 +1038,115 @@ research_notebook.stages.candidate,○ 候補
 research_notebook.stages.verified,◎ 検証済み
 research_notebook.stages.reproducible,★ 再現性確認済み
 research_notebook.stages.industrial_established,▣ 工業的に確立済み
-research_notebook.reasons.predicted_pilot_agreement,工業的に確立済み
-research_notebook.reasons.pilot_record_required,この運転を研究ノートに記録
-research_notebook.reasons.reproducibility_required,再現性確認済み
-research_notebook.reasons.no_hypothesis,仮説が未登録
-research_notebook.reasons.not_supporting,支持として登録されていません
-research_notebook.reasons.prediction_not_prior,予測は結果の記録前に登録が必要
-research_notebook.reasons.baseline_not_prior,基準の記録が予測より後です
-research_notebook.reasons.prediction_mismatch,事前予測と一致しません
-research_notebook.reasons.not_independent,別日または別分取が必要
-research_notebook.reasons.same_method_without_valid_control,別手法または有効な対照が必要
-research_notebook.reasons.invalid_control,対照の条件が不適切
-research_notebook.reasons.uncalibrated_measurement,計器の校正が必要
-research_notebook.reasons.baseline_not_supporting,基準が支持証拠ではありません
-research_notebook.reasons.baseline_not_validated,基準が検証済みではありません
-research_notebook.reasons.conditions_differ,操作・条件・手法が異なります
-research_notebook.reasons.observable_mismatch,比較する観測・測定が異なります
-research_notebook.reasons.quantitative_comparison_required,定量測定が必要
-research_notebook.reasons.unit_mismatch,単位が異なります
-research_notebook.reasons.outside_uncertainty,誤差上限の区間が重なりません
-research_notebook.reasons.industrial_adapter_required,工業運転の検証は未対応
-research_notebook.reasons.relevant_observable,観測・測定を関連付け
-research_notebook.reasons.supports_hypothesis,仮説を支持
-research_notebook.reasons.contradicts_claim,主張との矛盾あり
-research_notebook.reasons.independent_predicted_validation,事前予測付き独立検証が成立
-research_notebook.reasons.independent_agreement_within_uncertainty,同条件の独立再実験が誤差範囲で一致
-research_notebook.build_ui.label, / 研究ノート
+research_notebook.reasons.predicted_pilot_agreement,パイロットの結果が、事前の予測と一致しました。
+research_notebook.reasons.pilot_record_required,パイロットの運転結果を研究ノートに記録し、その記録を証拠に選ぶ必要があります。
+research_notebook.reasons.reproducibility_required,基準にした実験を、予測を登録する前に再現しておく必要があります。
+research_notebook.reasons.no_hypothesis,仮説がまだ登録されていません。
+research_notebook.reasons.not_supporting,この証拠は、主張を支持するものとして登録されていません。
+research_notebook.reasons.prediction_not_prior,予測は、結果を記録する前に登録する必要があります。
+research_notebook.reasons.baseline_not_prior,基準の記録が、予測の登録より後になっています。
+research_notebook.reasons.prediction_mismatch,結果が、事前の予測と一致しません。
+research_notebook.reasons.not_independent,基準とは別の日、または別の分取で行う必要があります。
+research_notebook.reasons.same_method_without_valid_control,基準とは別の手法、または有効な対照が必要です。
+research_notebook.reasons.invalid_control,対照の条件が適切ではありません。
+research_notebook.reasons.uncalibrated_measurement,測定に使った計器を校正する必要があります。
+research_notebook.reasons.baseline_not_supporting,基準の証拠が、支持として登録されていません。
+research_notebook.reasons.baseline_not_validated,基準の証拠が、まだ検証済みになっていません。
+research_notebook.reasons.conditions_differ,比べる記録どうしで、操作・条件・手法が異なります。
+research_notebook.reasons.observable_mismatch,比べる観察・測定が異なります。
+research_notebook.reasons.quantitative_comparison_required,数値で測った結果どうしで比べる必要があります。
+research_notebook.reasons.unit_mismatch,測定値の単位が異なります。
+research_notebook.reasons.outside_uncertainty,誤差上限を含めた範囲が重なっていません。
+research_notebook.reasons.industrial_adapter_required,工場の運転結果は、まだ証拠として使えません。
+research_notebook.reasons.relevant_observable,観察・測定を主張に結び付けています。
+research_notebook.reasons.supports_hypothesis,仮説を支持しています。
+research_notebook.reasons.contradicts_claim,主張との矛盾があります。
+research_notebook.reasons.independent_predicted_validation,事前に予測した結果を、独立した実験で確かめられました。
+research_notebook.reasons.independent_agreement_within_uncertainty,同じ条件の独立した再実験で、誤差の範囲内で一致しました。
+research_notebook.build_ui.label,研究ノート
+research_notebook.screen_title.separator,／
 research_notebook.build_ui.text,アンモニアの回収
 research_notebook.build_ui.text_2,化学式ラボ
-research_notebook.build_ui.text_3,全体を保存
-research_notebook.build_ui.text_4,✓ 実験とノートを保存しました
-research_notebook.build_ui.text_5,読み込み
+research_notebook.build_ui.text_3,保存
+research_notebook.build_ui.text_4,実験と研究ノートを含む全体を保存しました。
+research_notebook.build_ui.text_5,読込
 research_notebook.build_ui.status_label,実験 → 記録 → 比較 → 仮説 → 事前予測 → 検証
 research_notebook.build_ui.left,実験記録
 research_notebook.build_ui.sample_filter,試料で絞り込み
-research_notebook.build_ui.template_filter,テンプレート
-research_notebook.build_ui.label_2,記録の詳細 / 行を押すと展開
+research_notebook.build_ui.template_filter,手順で絞り込み
+research_notebook.build_ui.label_2,記録の詳細（行を押すと展開）
 research_notebook.build_ui.center,条件と測定の比較
-research_notebook.build_ui.x_axis,X 条件
-research_notebook.build_ui.y_axis,Y 測定・対象
-research_notebook.build_ui.label_3,"誤差棒：標準不確かさ u。点は実測のみ。
-体積の mL 表示は m³ からの単位換算です。"
-research_notebook.build_ui.text_6,未知試料・同定候補を編集
+research_notebook.build_ui.x_axis,横軸（条件）
+research_notebook.build_ui.y_axis,縦軸（測定）
+research_notebook.build_ui.label_3,"誤差棒は標準不確かさ u を表します。点は実測値だけです。
+体積の mL 表示は、m³ の値を換算したものです。"
+research_notebook.build_ui.text_6,試料と同定候補を編集
 research_notebook.build_ui.right,主張と証拠
 research_notebook.build_ui.text_7,＋ 主張を追加
 research_notebook.build_ui.label_4,仮説
-research_notebook.build_ui.hypothesis,説明・検証したい仮説
+research_notebook.build_ui.hypothesis,検証したい仮説
 research_notebook.build_ui.text_8,仮説を更新
-research_notebook.build_ui.text_9,仮説を更新しました
+research_notebook.build_ui.text_9,仮説を更新しました。
 research_notebook.build_ui.text_10,＋ 事前予測を登録
-research_notebook.build_ui.label_5,選択した記録を証拠にする
+research_notebook.build_ui.label_5,選んだ記録の観察・測定を証拠にする
 research_notebook.build_ui.datum,観察・測定
 research_notebook.build_ui.stance,主張との関係
 research_notebook.build_ui.text_11,支持
 research_notebook.build_ui.text_12,矛盾
 research_notebook.build_ui.text_13,関連
 research_notebook.build_ui.role,証拠の役割
-research_notebook.build_ui.text_14,観測・候補
+research_notebook.build_ui.text_14,観測（候補の根拠）
 research_notebook.build_ui.text_15,事前予測付き検証
 research_notebook.build_ui.text_16,同条件の再現実験
 research_notebook.build_ui.baseline,基準の支持証拠
 research_notebook.build_ui.prediction,登録済みの予測
-research_notebook.build_ui.control,対照の測定（任意・予測と同じ期待結果）
+research_notebook.build_ui.control,対照の測定（省略可。予測と同じ結果になるはずのもの）
 research_notebook.build_ui.rationale,支持・矛盾と判断した理由（必須）
-research_notebook.build_ui.text_17,証拠を紐付ける
-research_notebook.build_ui.assessment,主張を選択してください。
-research_notebook.build_ui.label_6,△ 段階は証拠の支持状態。化学的な正解の保証ではありません。
-research_notebook.refresh.status_label_text,! NotebookSession を読み込めません。
-research_notebook.refresh.label, / 同定候補
-research_notebook.refresh.label_2,候補は未記入
+research_notebook.build_ui.text_17,証拠にする
+research_notebook.build_ui.assessment,主張を選んでください。
+research_notebook.build_ui.label_6,△ 段階は、証拠が主張をどこまで支えているかを表します。化学的な正しさの保証ではありません。
+research_notebook.refresh.status_label_text,データに問題が見つかりました。直前の保存から再開してください。
+research_notebook.refresh.label, ／ 同定候補
+research_notebook.refresh.label_2,候補はまだ記入されていません。
 research_notebook.refresh.option,すべての試料
 research_notebook.refresh.option_2,すべての手順
 research_notebook.render_records.include_tooltip_text,比較グラフに含める
-research_notebook.render_records.entry,"#%03d  第%d日 %02d:%02d
+research_notebook.render_records.entry,"#%03d  第 %d 日 %02d:%02d
 %s
-%s / %d 操作"
+%s ／ 操作 %d 回"
 research_notebook.render_records.entry_tooltip_text,"%s
-手法：%s / 分取：%s"
-research_notebook.render_records.label,"記録はありません。実験台の
-「ノートに記録」から追加します。"
-research_notebook.render_detail.label,記録を選択してください。
-research_notebook.render_detail.label_2,"%s / 手法：%s
+手法：%s ／ 分取：%s"
+research_notebook.render_records.label,"記録はまだありません。
+実験台の「ノートに記録」で追加できます。"
+research_notebook.render_detail.label,記録を選んでください。
+research_notebook.render_detail.label_2,"%s ／ 手法：%s
 分取：%s"
 research_notebook.render_detail.text,校正済み
 research_notebook.render_detail.text_2,未校正
-research_notebook.render_detail.text_3,"分解能 %.6f / 誤差上限 %.6f %s
-± は標準不確かさ u。"
+research_notebook.render_detail.text_3,"分解能 %.6f ／ 誤差上限 %.6f %s
+「±」は標準不確かさ u を表します。"
 research_notebook.render_detail.text_4,指示薬：
 research_notebook.render_detail.text_5,未判定
 research_notebook.render_detail.option,%02d 指示薬
-research_notebook.update_graph.text,記録・条件・測定を選択してください。
+research_notebook.update_graph.text,比べる記録と、横軸・縦軸を選んでください。
 research_notebook.render_controls.option,対照なし（別の手法で検証）
-research_notebook.render_controls.option_2,#%d 操作%d %s
-research_notebook.render_claim_detail.assessment_text,主張を追加し、観察・測定を紐付けます。
-research_notebook.render_claim_detail.option,証拠 #%d / 記録 #%d
+research_notebook.render_controls.option_2,#%d 操作 %d：%s
+research_notebook.render_claim_detail.assessment_text,主張を追加し、観察・測定を結び付けてください。
+research_notebook.render_claim_detail.option,証拠 #%d（記録 #%d）
 research_notebook.render_claim_detail.label,予測 #%d：%s
-research_notebook.render_claim_detail.text,証拠 #%d → 記録 #%d / 操作 %d
-research_notebook.render_claim_detail.text_2,根拠を関連付け
-research_notebook.render_claim_detail.text_3,追加の検証が必要
-research_notebook.link_selected_evidence.error,主張と証拠に使う観測・測定を選んでください。
-research_notebook.link_selected_evidence.error_2,検証には基準の支持証拠と登録済み予測が必要です。
-research_notebook.link_selected_evidence.error_3,再現実験の基準となる検証証拠を選んでください。
-research_notebook.link_selected_evidence.text,✓ 証拠を関連付け、段階を再判定しました
+research_notebook.render_claim_detail.text,証拠 #%d → 記録 #%d ／ 操作 %d
+research_notebook.render_claim_detail.text_2,根拠を結び付けています。
+research_notebook.render_claim_detail.text_3,さらに検証が必要です。
+research_notebook.link_selected_evidence.error,主張を選び、証拠にする観察・測定を選んでください。
+research_notebook.link_selected_evidence.error_2,検証には、基準にする支持証拠と、登録済みの予測を選ぶ必要があります。
+research_notebook.link_selected_evidence.error_3,再現実験では、基準にする検証済みの証拠を選んでください。
+research_notebook.link_selected_evidence.text,証拠を結び付け、段階を判定し直しました。
 research_notebook.claim_dialog.dialog,主張を追加
-research_notebook.claim_dialog.statement,例：試料Aは塩化物を含む可能性がある
-research_notebook.claim_dialog.text,主張を追加しました
+research_notebook.claim_dialog.statement,主張（例：試料 A は塩化物を含む可能性がある）
+research_notebook.claim_dialog.text,主張を追加しました。
 research_notebook.prediction_dialog.error,予測を登録する主張を選んでください。
 research_notebook.prediction_dialog.dialog,実験の前に予測を登録
-research_notebook.prediction_dialog.label,△ 結果の記録より前に登録。検証には別日・別分取と、別手法または対照が必要です。
+research_notebook.prediction_dialog.label,△ 予測は、結果を記録する前に登録します。検証には、基準と別の日または別の分取で行うことと、別の手法または有効な対照が必要です。
 research_notebook.prediction_dialog.statement,予測の説明（必須）
 research_notebook.prediction_dialog.kind,予測する結果
 research_notebook.prediction_dialog.text,測定値と誤差上限
@@ -1132,58 +1159,69 @@ research_notebook.prediction_dialog.text_6,質量 / kg
 research_notebook.prediction_dialog.text_7,体積 / m³
 research_notebook.prediction_dialog.predicted,予測値
 research_notebook.prediction_dialog.bound,予測の誤差上限
-research_notebook.prediction_dialog.text_8,✓ 事前予測を登録しました。これから検証実験を行ってください。
-research_notebook.sample_dialog.dialog,未知試料 / プレイヤーの同定候補
+research_notebook.prediction_dialog.text_8,事前予測を登録しました。この予測を確かめる実験を行ってください。
+research_notebook.sample_dialog.dialog,試料と同定候補
 research_notebook.sample_dialog.choice,試料
 research_notebook.sample_dialog.option,＋ 新しい試料
 research_notebook.sample_dialog.sample_name,試料のラベル（例：試料 A）
-research_notebook.sample_dialog.candidates,同定候補（自由記述、複数は ; で区切る）
-research_notebook.sample_dialog.label,候補はプレイヤーの仮説です。組成・純度・正体を自動同定しません。
-research_notebook.sample_dialog.text,試料ラベルと同定候補を保存しました
-research_notebook.load_workspace.text,✓ 実験と研究ノートを復元しました
-research_notebook.result.text,操作に失敗しました。
-research_notebook.sample_label.text,試料未指定
+research_notebook.sample_dialog.candidates,同定候補（自由記述。複数あるときは ; で区切ります）
+research_notebook.sample_dialog.label,候補はあなたの仮説です。組成・純度・正体は、自動では判定されません。
+research_notebook.sample_dialog.text,試料のラベルと同定候補を保存しました。
+research_notebook.load_workspace.text,保存したデータを読み込みました。
+research_notebook.result.text,この操作はいまはできません。
+research_notebook.sample_label.text,試料の指定なし
 research_notebook.condition_label.text,添加体積（申告値）
 research_notebook.condition_label.text_2,分取割合
 research_notebook.condition_label.text_3,設定温度
-research_notebook.condition_label.text_4,風袋
-research_notebook.condition_label.text_5,操作.
-research_notebook.operation_text.text,モデル設定（非公開）
-research_notebook.operation_text.text_2,小型の試験塔
-research_notebook.operation_text.text_3,実績の回収率
-research_notebook.operation_text.text_4,蒸留して気体を吸収瓶へ
+research_notebook.condition_label.text_4,風袋（容器の質量）
+research_notebook.condition_label.text_5,操作 %d ／ %s
+research_notebook.parameter_name.packing_height_m,充填の高さ
+research_notebook.parameter_name.lime_ratio,消石灰（化学量論量の倍率）
+research_notebook.parameter_name.stages,段数
+research_notebook.parameter_name.steam_ratio,水蒸気の量（供給液に対する比）
+research_notebook.parameter_name.endpoint_volume_m3,終点までの滴下量
+research_notebook.parameter_name.mass_kg,加えた質量
+research_notebook.parameter_name.power_w,加熱の出力
+research_notebook.parameter_name.evaporation_fraction,蒸発させる割合
+research_notebook.parameter_name.seconds,経過時間
+research_notebook.parameter_name.water_kg,取り除く溶媒量（水基準）
+research_notebook.parameter_name.wash_water_kg,洗浄水
+research_notebook.operation_text.text,装置の設定（内容は非公開）
+research_notebook.operation_text.text_2,小型の試験塔を運転
+research_notebook.operation_text.text_3,工場の実績（回収率）
+research_notebook.operation_text.text_4,蒸留して気体を吸収瓶へ送る
 research_notebook.operation_text.text_5,回収率を計算する
-research_notebook.operation_text.text_6,%s → %s / 分取 %.4f
+research_notebook.operation_text.text_6,%s から %s へ移す（分取割合 %.4f）
 research_notebook.operation_text.text_7,容器
-research_notebook.operation_text.text_8,恒温槽 / %s K
-research_notebook.operation_text.text_9,解除
-research_notebook.operation_text.text_10,%s / 校正
+research_notebook.operation_text.text_8,恒温槽 ／ %s K
+research_notebook.operation_text.text_9,恒温槽を解除
+research_notebook.operation_text.text_10,%s ／ 校正
 research_notebook.operation_text.text_11,計器
-research_notebook.operation_text.text_12,%s / 測定 %s
-research_notebook.operation_text.text_13,%s / 観察
-research_notebook.operation_text.text_14,%s / 混合
+research_notebook.operation_text.text_12,%s ／ 測定 %s
+research_notebook.operation_text.text_13,%s ／ 観察
+research_notebook.operation_text.text_14,%s ／ 混合
 research_notebook.operation_text.text_15,%.0f s 経過
 research_notebook.operation_text.text_16,加熱 %.2f W
-research_notebook.operation_text.text_17,秤量分取 %.4f kg
-research_notebook.operation_text.text_18, / 炎色反応
-research_notebook.operation_text.text_19,湿式ろ過（付着母液あり）
-research_notebook.operation_text.text_20,結晶の洗浄 / 水基準 %.1f mL
-research_notebook.operation_text.text_21,蒸発 %.0f s / %.0f W
+research_notebook.operation_text.text_17,%.4f kg を秤量して加える
+research_notebook.operation_text.text_18, ／ 炎色反応
+research_notebook.operation_text.text_19,ろ過（結晶に母液が付着）
+research_notebook.operation_text.text_20,結晶の洗浄（水 %.1f mL 相当）
+research_notebook.operation_text.text_21,蒸発 %.0f s、加熱 %.0f W
 research_notebook.operation_text.text_22,ろ過
 research_notebook.operation_text.text_23,指示薬で観測
 research_notebook.operation_text.text_24,蒸発 %.4f kg
 research_notebook.operation_text.text_25,乾燥
-research_notebook.operation_text.text_26,公開操作（表示は未対応）
+research_notebook.operation_text.text_26,この操作の内容は、まだ表示できません。
 research_notebook.observation_text.pungent_gas_evolving,刺激臭のある気体が出ている
 research_notebook.observation_text.gas_evolution_stopped,気体が出なくなった
 research_notebook.observation_text.precipitate_appeared,沈殿が現れた
-research_notebook.observation_text.solid_present,固体を観測
-research_notebook.observation_text.turbid,濁りを観測
+research_notebook.observation_text.solid_present,固体が見える
+research_notebook.observation_text.turbid,濁りが見える
 research_notebook.observation_text.solid_disappeared,固体が消えた
 research_notebook.observation_text.solvent_level_fell,液面が下がった
-research_notebook.observation_text.flame_color,炎色を観測
-research_notebook.observation_text.flame_masked,強い黄色のため他の弱い色の有無は判定できません
-research_notebook.observation_text.text,観察（表示未対応）
+research_notebook.observation_text.flame_color,炎の色を観察した
+research_notebook.observation_text.flame_masked,強い黄色にかくれて、ほかの弱い色の有無は判定できません
+research_notebook.observation_text.text,観察（内容を表示できません）
 research_notebook.color_name.white,白色
 research_notebook.color_name.colorless,無色
 research_notebook.color_name.red,赤色
@@ -1195,23 +1233,23 @@ research_notebook.color_name.blue,青色
 research_notebook.color_name.red_violet,赤紫色
 research_notebook.color_name.violet,紫色
 research_notebook.color_name.orange_red,橙赤色
-research_notebook.color_name.text,色は未判定
+research_notebook.color_name.text,色を判定できません
 research_notebook.vessel_name.text,塩湖の鹹水 
 research_notebook.vessel_name.recovery_flask,蒸留装置
 research_notebook.vessel_name.recovery_absorber,吸収瓶
 research_notebook.vessel_name.recovery_lime,消石灰（水酸化カルシウム）
-research_notebook.vessel_name.recovery_titrant,滴定に使う試薬 NaOH
-research_notebook.vessel_name.paper,ろ紙 / 捕集物
-research_notebook.vessel_name.gypsum_paper,予備ろ紙 / 捕集物
-research_notebook.vessel_name.unknown_a,未知試料 A
-research_notebook.vessel_name.unknown_b,未知試料 B
+research_notebook.vessel_name.recovery_titrant,滴定に使う水酸化ナトリウム（NaOH）
+research_notebook.vessel_name.paper,ろ紙（捕集物）
+research_notebook.vessel_name.gypsum_paper,予備ろ紙（捕集物）
+research_notebook.vessel_name.unknown_a,試料 A
+research_notebook.vessel_name.unknown_b,試料 B
 research_notebook.vessel_name.beaker,ビーカー
 research_notebook.vessel_name.filtrate,ろ液容器
 research_notebook.vessel_name.waste,排液容器
 research_notebook.vessel_name.test_a,試験容器 A
 research_notebook.vessel_name.test_b,試験容器 B
 research_notebook.vessel_name.test_c,試験容器 C
-research_notebook.vessel_name.text_2,容器 
+research_notebook.vessel_name.text_2,ビーカー %s
 research_notebook.instrument_name.test_tower_inlet_concentration,入口の濃度
 research_notebook.instrument_name.test_tower_outlet_concentration,出口の濃度
 research_notebook.instrument_name.test_tower_inferred_stage_efficiency,段効率
@@ -1224,23 +1262,23 @@ research_notebook.instrument_name.balance,天秤
 research_notebook.instrument_name.thermometer,温度計
 research_notebook.instrument_name.cylinder,メスシリンダー
 research_notebook.notice_text.quantitative_acid_trap_stripping_recovery,酸で全量を捕集して測った、追い出し側の回収率です。
-research_notebook.notice_text.approximate_model,近似モデルを使用
-research_notebook.notice_text.no_kinetics,平衡は即時計算。反応速度は未再現
-research_notebook.notice_text.reaction_heat_unevaluated,溶解・結晶化・反応熱は未評価
-research_notebook.notice_text.uncalibrated_instrument,未校正の計器
-research_notebook.notice_text.ph_unavailable,この条件では pH 測定不可
-research_notebook.notice_text.equilibrium_unavailable,平衡計算の適用範囲外
-research_notebook.notice_text.ideal_filter,理想ろ過の近似
-research_notebook.notice_text.color_model_unavailable,指示薬の色を判定不可
-research_notebook.notice_text.indicator_probe_approximation,指示薬は系を変化させない色のプローブ
-research_notebook.notice_text.gas_reactions_not_modeled,気体の反応はモデルの対象外
-research_notebook.notice_text.dry_residue_unidentified,乾燥残留物の化学種は未同定
-research_notebook.notice_text.evaporation_approximation,蒸発は指定した熱配分による近似
-research_notebook.notice_text.retained_mother_liquor_approximation,付着する母液量は近似
-research_notebook.notice_text.wash_displacement_approximation,洗浄による液の置換は近似
-research_notebook.notice_text.flame_probe_approximation,炎色は定性的なプローブ
-research_notebook.notice_text.concentrated_solution_extrapolation,濃厚溶液への外挿。定量値は信頼性の範囲外
-research_notebook.notice_text.text,モデルの注意事項あり（詳細表示は未対応）
+research_notebook.notice_text.approximate_model,この結果には、近似を使った計算が含まれます。
+research_notebook.notice_text.no_kinetics,反応は一瞬で平衡に達するものとして計算しています。反応速度は含めていません。
+research_notebook.notice_text.reaction_heat_unevaluated,溶解・結晶化・反応の熱は含めていません。
+research_notebook.notice_text.uncalibrated_instrument,校正していない計器を使っています。
+research_notebook.notice_text.ph_unavailable,この条件では pH を測れません。
+research_notebook.notice_text.equilibrium_unavailable,この条件は、平衡を計算できる範囲の外です。
+research_notebook.notice_text.ideal_filter,ろ過は、結晶に液が付かない理想的な場合として計算しています。
+research_notebook.notice_text.color_model_unavailable,この条件では、指示薬の色を判定できません。
+research_notebook.notice_text.indicator_probe_approximation,指示薬は、溶液を変化させずに色だけを見るものとして扱っています。
+research_notebook.notice_text.gas_reactions_not_modeled,気体の反応は計算に含めていません。
+research_notebook.notice_text.dry_residue_unidentified,乾燥した残留物の成分は、特定されていません。
+research_notebook.notice_text.evaporation_approximation,蒸発は、指定した熱の配分で決めた近似です。
+research_notebook.notice_text.retained_mother_liquor_approximation,結晶に付く母液の量は、近似で決めています。
+research_notebook.notice_text.wash_displacement_approximation,洗浄で液が入れ替わる割合は、近似で決めています。
+research_notebook.notice_text.flame_probe_approximation,炎色反応は、色を見る定性的な確認です。
+research_notebook.notice_text.concentrated_solution_extrapolation,データのある範囲を超えた濃い溶液です。計算値は定量的には信頼できません。
+research_notebook.notice_text.text,計算上の注意があります（内容はこの画面では表示できません）。
 research_notebook.form_dialog.ok_button_text,登録
 research_notebook.form_dialog.cancel_button_text,閉じる
 sandbox_bar.navigation.text,地域
@@ -1262,31 +1300,31 @@ sandbox_workspace.delivery_sources.label,倉庫
 title.show_title.button,はじめから
 title.show_title.label,研究機関を立ち上げ、自由に発展させます。
 title.show_title.button_2,つづきから
-title.show_title.missing_save,保存がありません
+title.show_title.missing_save,保存データがありません
 title.show_title.button_3,自由実験
 title.show_title.button_4,化学式ラボ
-title.show_title.label_2,科学モデルには明示した近似があります。価格・報酬は暫定のゲーム設定です。
+title.show_title.label_2,化学の計算には、画面に示した近似が含まれます。価格と報酬は、ゲームのために設定した値です。
 title.result.text,この操作はいまはできません。
 workspace_archive.unsupported.unsupported,この保存データは、このバージョンでは開けません。
-workspace_archive.failure.error,保存形式が対応していないか、保存データが破損しています。
-RUST_CHALLENGE_ERROR_SEED,乱数シードは 0 以上の整数を指定してください。
-RUST_CHALLENGE_ERROR_CLAIM_ID,主張 ID は 0 以上の整数を指定してください。
-RUST_CHALLENGE_ERROR_CLAIM_INPUT,主張 ID を {claim_id: 整数} で指定してください。
-RUST_CHALLENGE_ERROR_INSPECTION_MISSING,指定した依頼主検査が見つかりません。
+workspace_archive.failure.error,データに問題が見つかりました。直前の保存から再開してください。
+RUST_CHALLENGE_ERROR_SEED,課題を始められませんでした。
+RUST_CHALLENGE_ERROR_CLAIM_ID,提出する主張を選べませんでした。
+RUST_CHALLENGE_ERROR_CLAIM_INPUT,提出する主張の指定が正しくありません。
+RUST_CHALLENGE_ERROR_INSPECTION_MISSING,依頼主の品質検査が見つかりません。
 RUST_CHALLENGE_ERROR_NOT_STARTED,研究課題を先に開始してください。
-RUST_LAB_ERROR_SCENARIO_MISSING,実験シナリオを先に読み込んでください。
+RUST_LAB_ERROR_SCENARIO_MISSING,実験台がまだ用意されていません。
 RUST_CHALLENGE_ERROR_VESSEL_MISSING,提出する容器が見つかりません。
-RUST_CHALLENGE_ERROR_LIMIT,課題の提出数または保存データが上限に達しました。
-RUST_CHALLENGE_ERROR_REPLAY,課題記録の形式・モデル・再検査結果が一致しません。現在の課題は維持されています。
-RUST_CHALLENGE_ERROR_WET_SAMPLE,提出物に水分・液体・気体が残っています。乾燥した試料を提出してください。
+RUST_CHALLENGE_ERROR_LIMIT,提出の記録が上限に達したため、これ以上提出できません。
+RUST_CHALLENGE_ERROR_REPLAY,課題の記録が現在のデータと一致しません。現在の課題はそのままです。
+RUST_CHALLENGE_ERROR_WET_SAMPLE,提出物に水分・液体・気体が残っています。乾燥させてから提出してください。
 RUST_CHALLENGE_ERROR_EMPTY_SAMPLE,容器に提出できる乾燥試料がありません。
-RUST_CHALLENGE_ERROR_EVIDENCE,提出する主張と研究ノートの記録・証拠を確認してください。
-RUST_CHALLENGE_ERROR_MODEL,試料・課題データ・主張の条件を現在の検査モデルで評価できません。
+RUST_CHALLENGE_ERROR_EVIDENCE,主張の裏づけにする研究ノートの記録に問題があります。主張と記録の対応を見直してください。
+RUST_CHALLENGE_ERROR_MODEL,この試料と課題の条件では、検査を行えません。
 RUST_ECONOMY_RECOVERY_HISTORY,実績の回収率 {:.2}%（第 {} 日〜第 {} 日）
-RUST_COMMON_ERROR_INPUT,操作または保存データの形式を確認してください。
+RUST_COMMON_ERROR_INPUT,この操作は受け付けられませんでした。入力した値を見直してください。
 RUST_COMMON_ERROR_SAVE_VERSION,この保存データは、このバージョンでは開けません。
-RUST_ECONOMY_ERROR_WAREHOUSE_SAVE,倉庫の保存形式が不正です。
-RUST_ECONOMY_ERROR_LOGISTICS_DAY,経済と物流の日付が一致しません。
+RUST_ECONOMY_ERROR_WAREHOUSE_SAVE,倉庫の保存データに問題があります。
+RUST_ECONOMY_ERROR_LOGISTICS_DAY,経済と物流の保存データで、日付が合っていません。
 RUST_ECONOMY_ERROR_ORDER,品目・数量・発注の状態を確かめてください。
 RUST_ECONOMY_ERROR_DELIVERY_VESSEL,納品できる容器がありません。実験台か倉庫に品物を用意してください。
 RUST_ECONOMY_ERROR_LAB_CONNECTION,実験台に接続できません。
@@ -1295,7 +1333,7 @@ RUST_ECONOMY_ERROR_PROCEDURE,この手順は実行できません。手順を確
 RUST_ECONOMY_ERROR_SCALE,この規模の設備は建てられません。
 RUST_ECONOMY_ERROR_DRY_PRODUCT,条件に合う品がありません。乾いた結晶を倉庫か容器に用意してください。
 RUST_COMMON_ERROR_SAVE_LIMIT,保存サイズの上限を超えています。
-RUST_ECONOMY_ERROR_SAVE_FORMAT,経済の保存形式が不正です。
+RUST_ECONOMY_ERROR_SAVE_FORMAT,経済の保存データに問題があります。
 RUST_ECONOMY_ERROR_NOT_STARTED,タイトル画面の「はじめから」で研究機関を立ち上げてください。
 RUST_ECONOMY_ERROR_ROAD_CONNECTION,この場所は道路につながっていません。
 RUST_ECONOMY_ERROR_SALE_QUANTITY,売る量を、在庫の範囲で指定してください。
@@ -1305,9 +1343,9 @@ RUST_ECONOMY_ERROR_REAGENT_EMPTY,この試薬は残っていません。
 RUST_ECONOMY_ERROR_REAGENT_QUANTITY,使う量を、残量の範囲で指定してください。
 RUST_ECONOMY_ERROR_EQUIPMENT_LIMIT,これ以上の設備は置けません。
 RUST_ECONOMY_ERROR_EXPORT_CAPACITY,輸出商はこれ以上買い取れません（今月の上限 {monthly_cap_kg:.3} kg）。
-RUST_ECONOMY_ERROR_FUNDS,資金が足りません（必要 {} 銀／現在 {} 銀）。
+RUST_ECONOMY_ERROR_FUNDS,資金が足りません（必要 {} 銀 ／ 現在 {} 銀）。
 RUST_WORLD_ERROR_SURVEY_POSITION,ここは調査できません。
-RUST_RECOVERY_ERROR_ABSORBER_WATER,この運転条件の吸収水の量には、工場の設計がまだ対応していません（対応しているのは 供給液の水量の 1 倍）。
+RUST_RECOVERY_ERROR_ABSORBER_WATER,この吸収水の量には、工場の設計がまだ対応していません（対応しているのは、供給液の水量の 1 倍だけです）。
 RUST_ECONOMY_ERROR_CITY_MISSING,この地域には取引できる都市がありません。
 RUST_ECONOMY_ERROR_TRANSPORT_ROAD,運ぶ道がありません。道路をつないでください。
 RUST_ECONOMY_ERROR_FACILITY_MISSING,施設がまだありません。「施設」の画面で建ててください。
@@ -1318,64 +1356,64 @@ RUST_COMMON_ERROR_DATA,データに問題が見つかりました。直前の保
 RUST_ECONOMY_ERROR_MISSING_SOURCE,この場所では {s} の調達先が見つかっていません。地図で調査してから建ててください。
 RUST_INDUSTRY_ROUTE_SULFATE,硫酸塩法
 RUST_INDUSTRY_ROUTE_AMMONIA,アンモニア法
-RUST_INDUSTRY_ERROR_RECOVERY,NH3回収率は0〜1の有限数で指定してください。
-RUST_INDUSTRY_ERROR_ROUTE,製法の指定が不正です。
-RUST_INDUSTRY_ERROR_ACID,硫酸供給の指定が不正です。
-RUST_INDUSTRY_ERROR_DISPOSAL,処分先の指定が不正です。
-RUST_INDUSTRY_ERROR_AMMONIA_PRICE,NH3単価は0〜10億の有限数で指定してください。
-RUST_INDUSTRY_NOTE_CANDIDATE_COMPARISON,候補の列挙比較です。全域の大域最適解ではありません。
-RUST_INDUSTRY_NOTE_PROVISIONAL_ECONOMY,価格と道路は暫定の比較シナリオです。建設費・需給・有限在庫の更新は未接続です。
-RUST_INDUSTRY_NOTE_REFINING_BOUNDARY,原料の精製は上流境界外です。分析値は供給可否に使い、実品位からの採掘・精製費は未評価です。
-RUST_INDUSTRY_NOTE_DISPOSAL_BOUNDARY,敷地内処分は全候補で同単価の境界サービスです。容量・排水の環境影響は未評価です。
-RUST_INDUSTRY_NOTE_EMISSIONS_BOUNDARY,CO2は工程の排出量です。輸送排出係数は未設定のため輸送CO2を含みません。
-RUST_INDUSTRY_NOTE_ACID_APPROXIMATION,現地製酸は完全転化の総括近似です。排熱上限を燃料・費用から控除していません。
-RUST_INDUSTRY_ERROR_CANDIDATES_MISSING,公開地図に候補点がありません。
-RUST_WORLD_ERROR_LAKE_POSITION,湖座標が不正です。
-RUST_INDUSTRY_ERROR_SHORE_MISSING,湖岸がありません。
-RUST_WORLD_ERROR_CITY_POSITION,都市座標が不正です。
-RUST_WORLD_ERROR_SURVEY_OUTSIDE,調査座標が地域外です。
-RUST_INDUSTRY_ERROR_PATH_POSITION,経路座標が不正です。
-RUST_INDUSTRY_ERROR_WATER_PATH,取水管路を構築できません。
-RUST_WORLD_ERROR_MAP_POSITION,地図座標が不正です。
-RUST_WORLD_ERROR_ELEVATION,標高が不正です。
-RUST_INDUSTRY_TOPOLOGY_SOURCE,公開地形・湖岸・都市・河川に基づく比較用仮設道路。資源支線は保持している調査報告の地点のみ。
-RUST_INDUSTRY_ERROR_QUOTE_MISSING,輸送見積りがありません。
-RUST_INDUSTRY_ERROR_LINK_MISSING,輸送リンクがありません。
-RUST_INDUSTRY_ERROR_LINK_DIRECTION,輸送リンクの向きが不正です。
-RUST_INDUSTRY_ERROR_SOURCE_MISSING,輸送始点がありません。
-RUST_INDUSTRY_COMPARISON_UNAVAILABLE,既知の供給点と適合する輸送経路が不足し、両段階の最安解を比較できません。未調査の供給源は利用しません。
-RUST_INDUSTRY_COMPARISON_SUMMARY,NH3回収率 {:.3} → {:.3}。最安案は {}・{}（候補{}）→ {}・{}（候補{}）、費用 {} → {}/t、燃料 {:.3} → {:.3} GJ/t。NH3補給購入費 {} → {}/t。{}
-RUST_INDUSTRY_COMPARISON_NO_RELOCATION,この条件では最安候補の移転はありません。
-RUST_INDUSTRY_COMPARISON_RELOCATION,この条件では最安候補が変わります。
-RUST_INDUSTRY_FLOW_NONE,搬入なし（0 kg/t、輸送費0/t）
-RUST_INDUSTRY_FLOW_SUMMARY,{:.3} kg/t・実経路{:.3} km・輸送費{}/t
+RUST_INDUSTRY_ERROR_RECOVERY,アンモニアの回収率は 0〜100% の範囲で指定してください。
+RUST_INDUSTRY_ERROR_ROUTE,製法を選び直してください。
+RUST_INDUSTRY_ERROR_ACID,硫酸の入手方法を選び直してください。
+RUST_INDUSTRY_ERROR_DISPOSAL,処分先を選び直してください。
+RUST_INDUSTRY_ERROR_AMMONIA_PRICE,アンモニアの単価は 0〜10億の範囲で指定してください。
+RUST_INDUSTRY_NOTE_CANDIDATE_COMPARISON,ここに挙げた候補地どうしの比較です。地域のすべての場所を調べたものではありません。
+RUST_INDUSTRY_NOTE_PROVISIONAL_ECONOMY,価格と道路は、比較のために現在の状態で固定しています。建設費・需給・在庫の変化は含めていません。
+RUST_INDUSTRY_NOTE_REFINING_BOUNDARY,原料の精製は比較に含めていません。分析値は、供給できるかの判定にだけ使います。実際の品位による採掘・精製費も含めていません。
+RUST_INDUSTRY_NOTE_DISPOSAL_BOUNDARY,敷地内での処分は、すべての候補で同じ単価として扱います。処分の容量と排水の環境への影響は含めていません。
+RUST_INDUSTRY_NOTE_EMISSIONS_BOUNDARY,二酸化炭素（CO2）は工程からの排出量です。輸送の排出係数がないため、輸送で出る分は含めていません。
+RUST_INDUSTRY_NOTE_ACID_APPROXIMATION,現地での硫酸製造は、原料が完全に反応するものとして大まかに見積もっています。排熱の利用による燃料・費用の減りは含めていません。
+RUST_INDUSTRY_ERROR_CANDIDATES_MISSING,比べられる候補地がありません。
+RUST_WORLD_ERROR_LAKE_POSITION,データに問題が見つかりました。直前の保存から再開してください。
+RUST_INDUSTRY_ERROR_SHORE_MISSING,湖岸が見つかりません。
+RUST_WORLD_ERROR_CITY_POSITION,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_SURVEY_OUTSIDE,データに問題が見つかりました。直前の保存から再開してください。
+RUST_INDUSTRY_ERROR_PATH_POSITION,データに問題が見つかりました。直前の保存から再開してください。
+RUST_INDUSTRY_ERROR_WATER_PATH,取水の管を引けません。
+RUST_WORLD_ERROR_MAP_POSITION,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_ELEVATION,データに問題が見つかりました。直前の保存から再開してください。
+RUST_INDUSTRY_TOPOLOGY_SOURCE,比較のために仮に引いた道路です。公開されている地形・湖岸・都市・河川にもとづきます。資源への支線は、調査報告のある地点にだけ引いています。
+RUST_INDUSTRY_ERROR_QUOTE_MISSING,輸送費の見積りがありません。
+RUST_INDUSTRY_ERROR_LINK_MISSING,輸送の経路がありません。
+RUST_INDUSTRY_ERROR_LINK_DIRECTION,データに問題が見つかりました。直前の保存から再開してください。
+RUST_INDUSTRY_ERROR_SOURCE_MISSING,輸送の出発地がありません。
+RUST_INDUSTRY_COMPARISON_UNAVAILABLE,調べたの供給元につながる輸送経路が足りず、回収前後の最安案を比べられません。調べていない供給元は使いません。
+RUST_INDUSTRY_COMPARISON_SUMMARY,アンモニアの回収率 {:.1}% → {:.1}%。最安案は {}・{}（候補 {}）→ {}・{}（候補 {}）。費用 {} → {} 銀/t。燃料 {:.3} → {:.3} GJ/t。補給アンモニアの購入費 {} → {} 銀/t。{}
+RUST_INDUSTRY_COMPARISON_NO_RELOCATION,この条件では、最安の候補地は変わりません。
+RUST_INDUSTRY_COMPARISON_RELOCATION,この条件では、最安の候補地が変わります。
+RUST_INDUSTRY_FLOW_NONE,搬入なし（0 kg/t、輸送費 0 銀/t）
+RUST_INDUSTRY_FLOW_SUMMARY,{:.3} kg/t・実際の経路 {:.3} km・輸送費 {} 銀/t
 RUST_INDUSTRY_FREIGHT_TOTAL,"
-全輸送費は{} → {}/t。"
-RUST_INDUSTRY_FREIGHT_TRADEOFF,トレードオフとして、{}の輸送費は増えます。
-RUST_INDUSTRY_COMPARISON_BASIS,原料・湿潤廃棄物・製品の量、実経路、購入・処分単価を合算した結果です。
+輸送費の合計は {} → {} 銀/t。"
+RUST_INDUSTRY_FREIGHT_TRADEOFF,代わりに、{}の輸送費は増えます。
+RUST_INDUSTRY_COMPARISON_BASIS,原料・湿った廃棄物・製品の量と、実際の経路、購入・処分の単価から合算しています。
 RUST_INDUSTRY_ACID_PURCHASED,購入硫酸
 RUST_INDUSTRY_ACID_ONSITE,現地製酸
 RUST_INDUSTRY_ACID_NONE,硫酸不要
 RUST_INDUSTRY_MATERIAL_DRY_SALT,乾燥食塩
-RUST_INDUSTRY_MATERIAL_WET_BRINE,全湿潤鹹水
+RUST_INDUSTRY_MATERIAL_WET_BRINE,鹹水（水を含む全量）
 RUST_INDUSTRY_MATERIAL_LIMESTONE,石灰石
 RUST_INDUSTRY_MATERIAL_REDUCING_CARBON,還元炭素
 RUST_INDUSTRY_MATERIAL_FUEL_CARBON,燃料炭素
 RUST_INDUSTRY_MATERIAL_WATER,別途供給水
 RUST_INDUSTRY_MATERIAL_SULFUR,硫黄
-RUST_INDUSTRY_MATERIAL_AMMONIA_MAKEUP,NH3補給
-RUST_INDUSTRY_MATERIAL_CO2_MAKEUP,CO2補給
+RUST_INDUSTRY_MATERIAL_AMMONIA_MAKEUP,アンモニア補給
+RUST_INDUSTRY_MATERIAL_CO2_MAKEUP,二酸化炭素補給
 RUST_INDUSTRY_MATERIAL_PRODUCT,製品出荷
 RUST_INDUSTRY_MATERIAL_SOLID_WASTE,固体残渣
-RUST_INDUSTRY_MATERIAL_LIQUID_WASTE,湿潤廃液
+RUST_INDUSTRY_MATERIAL_LIQUID_WASTE,水を含む廃液
 RUST_INDUSTRY_MATERIAL_RECOVERED_ACID,回収塩酸
-RUST_INDUSTRY_ERROR_NOT_STARTED,比較シナリオを開始してください。
-RUST_RECOVERY_PREDICTION_ESTIMATE,あなたの記録からの推定：回収率 {:.2}%（±{:.2}）
+RUST_INDUSTRY_ERROR_NOT_STARTED,先に立地の比較を始めてください。
+RUST_RECOVERY_PREDICTION_ESTIMATE,あなたの記録からの推定：回収率 {:.2}%（±{:.2}%）
 RUST_RECOVERY_PREDICTION_UNSUPPORTED,この条件は、記録の範囲外です。推定できません。
 RUST_RECOVERY_PREDICTION_UNMEASURED,この条件の回収率は、まだ測っていません。
-RUST_INDUSTRY_ERROR_OPTION_NAME,オプション名は文字列で指定してください。
-RUST_INDUSTRY_ERROR_OPTION_NUMBER,オプションの数値は有限数で指定してください。
-RUST_INDUSTRY_ERROR_OPTION_TYPE,オプション {key} の型が不正です。
+RUST_INDUSTRY_ERROR_OPTION_NAME,データに問題が見つかりました。直前の保存から再開してください。
+RUST_INDUSTRY_ERROR_OPTION_NUMBER,データに問題が見つかりました。直前の保存から再開してください。
+RUST_INDUSTRY_ERROR_OPTION_TYPE,条件「{key}」の値が正しくありません。
 RUST_LAB_APPEARANCE_UNOBSERVED,未観察
 RUST_LAB_APPEARANCE_TURBID,濁り・固体あり
 RUST_LAB_APPEARANCE_SOLID,固体あり
@@ -1383,77 +1421,77 @@ RUST_LAB_APPEARANCE_NO_SOLID,目視できる固体なし
 RUST_LAB_APPEARANCE_CHANGED,外観に変化
 RUST_LAB_INDICATOR_PHENOLPHTHALEIN,フェノールフタレイン
 RUST_LAB_INDICATOR_METHYL_ORANGE,メチルオレンジ
-RUST_LAB_ERROR_SCENARIO_SEED,シナリオ ID または乱数シードを確認してください。
-RUST_LAB_ERROR_RECORD_LIMIT,操作記録が上限に達しました。実験を保存して新しい実験を開始してください。
+RUST_LAB_ERROR_SCENARIO_SEED,実験台を準備できませんでした。
+RUST_LAB_ERROR_RECORD_LIMIT,操作の記録が上限に達しました。実験を保存して、新しい実験を始めてください。
 RUST_LAB_ERROR_OPERATION_LENGTH,操作の入力が長すぎます。
-RUST_LAB_ERROR_OPERATION_INPUT,操作の形式・値・対象を確認してください。
+RUST_LAB_ERROR_OPERATION_INPUT,この操作は受け付けられません。量や対象の指定を見直してください。
 RUST_LAB_ERROR_FILE_LIMIT,記録ファイルが大きすぎます。
-RUST_LAB_ERROR_RECORD_JSON,記録 JSON を読み取れません。現在の実験は維持されています。
+RUST_LAB_ERROR_RECORD_JSON,記録ファイルを読み取れません。現在の実験はそのままです。
 RUST_LAB_ERROR_PROCEDURE_LIMIT,手順の操作数が上限を超えています。
 RUST_LAB_ERROR_CAPACITY,容器の容量を超えます。加える体積または質量を減らしてください。
-RUST_LAB_ERROR_TEMPERATURE_RANGE,温度が熱モデルの範囲（15〜35 ℃）を外れます。出力や時間を減らしてください。
+RUST_LAB_ERROR_TEMPERATURE_RANGE,温度が、この実験台で扱える範囲（15〜35 ℃）を外れます。出力か時間を減らしてください。
 RUST_LAB_ERROR_TARGET_MISSING,選択した容器・器具が見つかりません。
-RUST_LAB_ERROR_OPERATION_CONDITIONS,操作条件を確認してください。量は在庫以内、出力は器具の上限以内です。懸濁液は先に撹拌し、移送先は別の容器を選んでください。
-RUST_LAB_ERROR_REPLAY,記録と現在のシナリオ・モデル・計算結果が一致しません。現在の実験は維持されています。
-RUST_LAB_ERROR_MODEL,この操作は現在の化学モデル・データで評価できません。条件を変更してください。
-RUST_LAB_ERROR_CONSERVATION,保存則の検証に失敗したため操作を取り消しました。
-RUST_NOTEBOOK_ERROR_SAVE_FORMAT,研究ノートの保存形式に対応していません。
-RUST_NOTEBOOK_ERROR_PROCESS_RECORD,工程を先に正常に計算し、記録条件を確認してください。
-RUST_NOTEBOOK_ERROR_READ,研究ノートを読み取れません。形式・数値・参照関係を確認してください。
+RUST_LAB_ERROR_OPERATION_CONDITIONS,この操作はできません。量は在庫の範囲で、出力は器具の上限以内にしてください。懸濁液は先に撹拌し、移す先には別の容器を選んでください。
+RUST_LAB_ERROR_REPLAY,記録が、現在の実験台の設定や計算結果と一致しません。現在の実験はそのままです。
+RUST_LAB_ERROR_MODEL,この条件は、手持ちの化学データの範囲外のため計算できません。条件を変えてください。
+RUST_LAB_ERROR_CONSERVATION,計算結果が保存則を満たさなかったため、操作を取り消しました。
+RUST_NOTEBOOK_ERROR_SAVE_FORMAT,この保存データは、このバージョンでは開けません。
+RUST_NOTEBOOK_ERROR_PROCESS_RECORD,工程を記録できません。先に「計算」で工程を計算し、記録の内容も見直してください。
+RUST_NOTEBOOK_ERROR_READ,研究ノートを読み取れません。保存データに問題があります。直前の保存から再開してください。
 RUST_NOTEBOOK_ERROR_PROCEDURE_MISSING,指定した手順が見つかりません。
-RUST_NOTEBOOK_ERROR_ID,ID は 0 以上の整数を指定してください。
-RUST_NOTEBOOK_ERROR_INPUT,入力の形式・値・単位を確認してください。
+RUST_NOTEBOOK_ERROR_ID,番号は 0 以上の整数で指定してください。
+RUST_NOTEBOOK_ERROR_INPUT,入力した値を受け取れませんでした。数値と単位を見直してください。
 RUST_NOTEBOOK_ERROR_LIMIT,研究ノートの入力または保存データが大きすぎます。
 RUST_NOTEBOOK_ERROR_ASSOCIATION,関連する記録・試料・手順が見つかりません。
-RUST_NOTEBOOK_ERROR_CONVERSION,研究ノートを変換できません。数値とデータ量を確認してください。
-RUST_NOTEBOOK_ERROR_DATA,研究データの条件・数値・参照関係を確認してください。
+RUST_NOTEBOOK_ERROR_CONVERSION,研究ノートを保存データに変換できません。数値かデータの大きさに問題があります。
+RUST_NOTEBOOK_ERROR_DATA,記録の条件か数値に問題があります。入力を見直してください。
 RUST_NOTEBOOK_ERROR_ITEM_MISSING,指定した記録・手順・主張・証拠が見つかりません。
-RUST_NOTEBOOK_ERROR_DUPLICATE_ID,同じ ID の項目が既に登録されています。別の ID を指定してください。
+RUST_NOTEBOOK_ERROR_DUPLICATE_ID,同じ番号の項目がすでにあります。別の番号にしてください。
 RUST_NOTEBOOK_ERROR_UNITS,比較する条件または測定の単位が揃っていません。
 RUST_NOTEBOOK_ERROR_MEASUREMENT_MISSING,指定した条件に一致する測定値がありません。
-RUST_NOTEBOOK_ERROR_INTEGER_RANGE,ID または整数値が Godot の整数範囲を超えています。
-RUST_PROCESS_ERROR_HANDLE_MISSING,工程計算ハンドルがありません。
-RUST_PROCESS_ERROR_WORKER_PANIC,工程計算スレッドが異常終了しました。結果は破棄されました。
-RUST_PROCESS_ERROR_BUSY,工程を計算中です。poll_solveで完了を取得してください。
-RUST_PROCESS_ERROR_INTEGER_RANGE,記録IDまたは整数がGodotの整数範囲を超えています。
-RUST_PROCESS_ERROR_JSON_LIMIT,工程JSONが上限1 MiBを超えています。
-RUST_PROCESS_ERROR_THREAD_START,工程計算スレッドを開始できません: {e}
-RUST_PROCESS_ERROR_WORKER_MISSING,実行中の工程計算がありません。
-RUST_PROCESS_ERROR_NOT_SOLVED,工程を先に正常に計算してください。
-RUST_PROCESS_ERROR_JSON_FORMAT,工程JSONの形式・値が不正です: {e}
-RUST_PROCESS_ERROR_SCHEMA,未対応の配置schema_versionです。
-RUST_PROCESS_ERROR_EQUIPMENT_COUNT,設備は1〜256、配管は1024本以下が必要です。
-RUST_PROCESS_ERROR_DISPLAY_MODE,未知の表示モードです。
-RUST_PROCESS_ERROR_SCALE,scaleはLAB/PILOT/INDUSTRYで指定してください。
-RUST_PROCESS_ERROR_FRESH_WATER,fresh_water_kg_hは正の有限値が必要です。
-RUST_PROCESS_ERROR_EQUIPMENT_ID,設備IDが空・重複・長すぎるか内部予約名です。
-RUST_PROCESS_ERROR_EQUIPMENT_TYPE,未知の設備タイプ: {}
-RUST_PROCESS_ERROR_EQUIPMENT_POSITION,設備座標・回転角が不正です。
-RUST_PROCESS_ERROR_SETTINGS_ID,運転条件の設備IDが見つかりません: {id}
-RUST_PROCESS_ERROR_FRACTION,{id}: 割合は0〜1の有限値が必要です。
-RUST_PROCESS_ERROR_FLOW,{id}: 流量は非負の有限値が必要です。
-RUST_PROCESS_ERROR_AREA,{id}: 面積は正の有限値が必要です。
-RUST_PROCESS_ERROR_PIPE_ID,配管IDが空・重複・長すぎるか内部予約名です。
-RUST_PROCESS_ERROR_PIPE_SOURCE,{}: 供給元設備がありません。
-RUST_PROCESS_ERROR_PIPE_TARGET,{}: 接続先設備がありません。
-RUST_PROCESS_ERROR_HEAT_PIPE,{}: M8の仮熱配管は工程計算に使えません。各蒸発缶・乾燥機の燃料条件で熱を指定してください。
-RUST_PROCESS_ERROR_OUTPUT_PORT,{}: 無効な物質出力ポートです。
-RUST_PROCESS_ERROR_INPUT_PORT,{}: 無効な物質入力ポートです。取水は外部供給です。
-RUST_PROCESS_ERROR_MULTIPLE_INPUTS,1つの入力ポートへ複数配管は接続できません。
-RUST_PROCESS_ERROR_FANOUT,物質出力の二重使用（fanout）はできません。パージ分岐のoutから循環させてください。
-RUST_PROCESS_ERROR_INTAKE_MISSING,外部原液を供給する取水設備が必要です。
-RUST_PROCESS_ERROR_DISCONNECTED,原液供給につながっていない設備があります。
-RUST_PROCESS_ERROR_FEED_PIPE,{}: inポートに原料配管が必要です。
-RUST_PROCESS_ERROR_UNKNOWN_EQUIPMENT,未知の設備タイプです。
-RUST_PROCESS_ERROR_INVALID_EQUIPMENT,無効な設備です。
-RUST_PROCESS_ERROR_PIPE_RESULT,計算済み配管がありません。
+RUST_NOTEBOOK_ERROR_INTEGER_RANGE,番号または数値が大きすぎて扱えません。
+RUST_PROCESS_ERROR_HANDLE_MISSING,計算の実行状態を取得できませんでした。もう一度「計算」を押してください。
+RUST_PROCESS_ERROR_WORKER_PANIC,計算が途中で止まりました。結果は使われません。もう一度「計算」を押してください。
+RUST_PROCESS_ERROR_BUSY,工程を計算中です。終わるまでお待ちください。
+RUST_PROCESS_ERROR_INTEGER_RANGE,記録の番号または数値が大きすぎて扱えません。
+RUST_PROCESS_ERROR_JSON_LIMIT,工程のデータが大きすぎます（上限 1 MiB）。
+RUST_PROCESS_ERROR_THREAD_START,計算を始められませんでした（{e}）。
+RUST_PROCESS_ERROR_WORKER_MISSING,計算中の工程がありません。
+RUST_PROCESS_ERROR_NOT_SOLVED,工程がまだ計算できていません。先に「計算」を押してください。
+RUST_PROCESS_ERROR_JSON_FORMAT,工程のデータを読み取れません。
+RUST_PROCESS_ERROR_SCHEMA,この配置データは、このバージョンでは扱えません。
+RUST_PROCESS_ERROR_EQUIPMENT_COUNT,設備は 1〜256 台、配管は 1024 本以下にしてください。
+RUST_PROCESS_ERROR_DISPLAY_MODE,この表示には対応していません。
+RUST_PROCESS_ERROR_SCALE,規模は「研究室」「パイロット」「工場」のいずれかで指定してください。
+RUST_PROCESS_ERROR_FRESH_WATER,取水量（kg/h）は 0 より大きい数にしてください。
+RUST_PROCESS_ERROR_EQUIPMENT_ID,設備の名前が空、重複、長すぎる、または使えない名前です。
+RUST_PROCESS_ERROR_EQUIPMENT_TYPE,この種類の設備には対応していません（{}）。
+RUST_PROCESS_ERROR_EQUIPMENT_POSITION,設備の位置または向きが正しくありません。
+RUST_PROCESS_ERROR_SETTINGS_ID,運転条件に、存在しない設備があります（{id}）。
+RUST_PROCESS_ERROR_FRACTION,{id}：割合は 0〜1 の範囲で指定してください。
+RUST_PROCESS_ERROR_FLOW,{id}：流量は 0 以上にしてください。
+RUST_PROCESS_ERROR_AREA,{id}：面積は 0 より大きくしてください。
+RUST_PROCESS_ERROR_PIPE_ID,配管の名前が空、重複、長すぎる、または使えない名前です。
+RUST_PROCESS_ERROR_PIPE_SOURCE,{}：この配管のつなぎ元の設備がありません。
+RUST_PROCESS_ERROR_PIPE_TARGET,{}：この配管のつなぎ先の設備がありません。
+RUST_PROCESS_ERROR_HEAT_PIPE,{}：熱を運ぶ仮の配管は、工程計算に使えません。熱は、各蒸発缶・乾燥機の燃料の条件で指定してください。
+RUST_PROCESS_ERROR_OUTPUT_PORT,{}：この出口には、物質の配管をつなげません。
+RUST_PROCESS_ERROR_INPUT_PORT,{}：この入口には、物質の配管をつなげません（取水は外部から供給されます）。
+RUST_PROCESS_ERROR_MULTIPLE_INPUTS,ひとつの入口に、複数の配管はつなげません。
+RUST_PROCESS_ERROR_FANOUT,ひとつの出口から配管を二本に分けることはできません。循環させるときは、パージ分岐の「出口」からつないでください。
+RUST_PROCESS_ERROR_INTAKE_MISSING,外から原液を取り入れる取水設備が必要です。
+RUST_PROCESS_ERROR_DISCONNECTED,原液の供給につながっていない設備があります。配管でつないでください。
+RUST_PROCESS_ERROR_FEED_PIPE,{}：入口（in）に、原料の配管をつないでください。
+RUST_PROCESS_ERROR_UNKNOWN_EQUIPMENT,対応していない種類の設備です。
+RUST_PROCESS_ERROR_INVALID_EQUIPMENT,この設備は使えません。
+RUST_PROCESS_ERROR_PIPE_RESULT,配管の計算結果がありません。
 RUST_PROCESS_ERROR_EQUIPMENT_RESULT,設備の計算結果がありません。
-RUST_PROCESS_ERROR_INPUT_STREAM,入力ストリームがありません。
-RUST_PROCESS_STATE_STEADY,定常計算（未校正モデル）
+RUST_PROCESS_ERROR_INPUT_STREAM,入口に流れ込む物質の計算結果がありません。
+RUST_PROCESS_STATE_STEADY,定常計算（実測で未校正）
 RUST_PROCESS_STATE_ZERO_FLOW,流量ゼロ（計算値）
-RUST_PROCESS_ERROR_STREAM_ROLE,ストリームの役割がありません。
-RUST_PROCESS_WARNING_UNCONFIRMED,純度・回収率・売上は未確定: {reason}
-RUST_PROCESS_ERROR_NUMBER_RANGE,集計値が数値範囲を超えました。
+RUST_PROCESS_ERROR_STREAM_ROLE,物質の流れの種類が分かりません。
+RUST_PROCESS_WARNING_UNCONFIRMED,純度・回収率・売上はまだ確定していません。
+RUST_PROCESS_ERROR_NUMBER_RANGE,集計した値が大きすぎて扱えません。
 RUST_RECOVERY_OBSERVATION_GAS_STOPPED,気体が出なくなった
 RUST_RECOVERY_LAB_ENDPOINT,"
 pH {ph:.2}
@@ -1484,7 +1522,7 @@ RUST_REGIONAL_MATERIAL_SALT,食塩
 RUST_REGIONAL_MATERIAL_WATER,水
 RUST_REGIONAL_MATERIAL_HYDROGEN_CHLORIDE,塩化水素
 RUST_REGIONAL_SOURCE_LOCATION,{}：東 {:.2} km・南 {:.2} km
-RUST_ENVIRONMENT_PH_UNAVAILABLE,pH は推定できません（この水は簡略モデルの適用範囲外です）
+RUST_ENVIRONMENT_PH_UNAVAILABLE,pH は推定できません（この水は、簡略化した計算の対象外です）
 RUST_LAB_SAMPLE_BRINE_B,塩湖の鹹水 B
 RUST_LAB_SAMPLE_BRINE_C,塩湖の鹹水 C
 RUST_LAB_SAMPLE_BRINE_D,塩湖の鹹水 D
@@ -1495,79 +1533,79 @@ RUST_LAB_SAMPLE_BRINE_H,塩湖の鹹水 H
 RUST_LAB_SAMPLE_BRINE_I,塩湖の鹹水 I
 RUST_LAB_SAMPLE_BRINE_J,塩湖の鹹水 J
 RUST_LAB_SAMPLE_BRINE_A,塩湖の鹹水 A
-RUST_LAB_REAGENT_BARIUM_CHLORIDE,塩化バリウム水溶液 / BaCl₂
-RUST_LAB_REAGENT_SODIUM_CARBONATE,炭酸ナトリウム水溶液 / Na₂CO₃
-RUST_LAB_REAGENT_SODIUM_HYDROXIDE_SOLUTION,水酸化ナトリウム水溶液 / NaOH
-RUST_LAB_REAGENT_SILVER_NITRATE,硝酸銀水溶液 / AgNO₃
-RUST_LAB_REAGENT_SATURATED_BRINE,飽和食塩水相当 / NaCl
-RUST_LAB_REAGENT_WATER,純水 / H₂O
+RUST_LAB_REAGENT_BARIUM_CHLORIDE,塩化バリウム水溶液 ／ BaCl₂
+RUST_LAB_REAGENT_SODIUM_CARBONATE,炭酸ナトリウム水溶液 ／ Na₂CO₃
+RUST_LAB_REAGENT_SODIUM_HYDROXIDE_SOLUTION,水酸化ナトリウム水溶液 ／ NaOH
+RUST_LAB_REAGENT_SILVER_NITRATE,硝酸銀水溶液 ／ AgNO₃
+RUST_LAB_REAGENT_SATURATED_BRINE,飽和食塩水相当 ／ NaCl
+RUST_LAB_REAGENT_WATER,純水 ／ H₂O
 RUST_LAB_VESSEL_BEAKER,ビーカー
 RUST_LAB_VESSEL_FILTRATE,ろ液容器
 RUST_LAB_VESSEL_WASTE,排液容器
 RUST_LAB_VESSEL_TEST_A,試験容器 A
 RUST_LAB_VESSEL_TEST_B,試験容器 B
 RUST_LAB_VESSEL_TEST_C,試験容器 C
-RUST_LAB_VESSEL_FILTER,ろ紙 / 捕集物
-RUST_LAB_VESSEL_SPARE_FILTER,予備ろ紙 / 捕集物
+RUST_LAB_VESSEL_FILTER,ろ紙 ／ 捕集物
+RUST_LAB_VESSEL_SPARE_FILTER,予備ろ紙 ／ 捕集物
 RUST_LAB_INSTRUMENT_BALANCE,秤
-RUST_LAB_REAGENT_SALT,食塩水 / NaCl
-RUST_LAB_REAGENT_ACID,塩酸 / HCl
-RUST_LAB_REAGENT_SODIUM_HYDROXIDE,水酸化ナトリウム / NaOH
-RUST_LAB_SAMPLE_UNKNOWN_A,未知試料 A
-RUST_LAB_SAMPLE_UNKNOWN_B,未知試料 B
+RUST_LAB_REAGENT_SALT,食塩水 ／ NaCl
+RUST_LAB_REAGENT_ACID,塩酸 ／ HCl
+RUST_LAB_REAGENT_SODIUM_HYDROXIDE,水酸化ナトリウム ／ NaOH
+RUST_LAB_SAMPLE_UNKNOWN_A,試料 A
+RUST_LAB_SAMPLE_UNKNOWN_B,試料 B
 RUST_LAB_VESSEL_BEAKER_ONE,ビーカー 1
 RUST_LAB_VESSEL_BEAKER_TWO,ビーカー 2
 RUST_LAB_VESSEL_BEAKER_THREE,ビーカー 3
 RUST_LAB_INSTRUMENT_THERMOMETER,温度計
 RUST_LAB_INSTRUMENT_PH,pH 計
 RUST_LAB_INSTRUMENT_VOLUME,体積計
-RUST_WORLD_ERROR_LAKE_MISSING,塩湖がありません。
-RUST_WORLD_ERROR_LAKE_SHORE_MISSING,塩湖施設を置ける湖岸がありません。
-RUST_WORLD_ERROR_SURVEY_LIMIT,保存できる調査は1024件までです。
-RUST_WORLD_ERROR_PENDING_LIMIT,同時に進められる調査は16件までです。
-RUST_WORLD_ERROR_SURVEY_DAY_RANGE,調査日付が上限を超えます。
-RUST_WORLD_ERROR_DAY_INPUT,日数は0〜3650日の整数で指定してください。
-RUST_WORLD_ERROR_DAY_RANGE,日付が上限を超えます。
-RUST_WORLD_ERROR_SAVE_LIMIT,地域セーブの上限は32 MiBです。
-RUST_WORLD_ERROR_SAVE_VERSION,未対応の地域セーブ版です。
-RUST_WORLD_ERROR_REPORT_LIMIT,調査記録の件数が上限を超えています。
-RUST_WORLD_ERROR_PENDING_SAVE_LIMIT,保留調査の件数が上限を超えています。
-RUST_WORLD_ERROR_SAMPLE_ID,試料IDの順序または重複が不正です。
-RUST_WORLD_ERROR_SAMPLE_DAY,試料の採取日が不正です。
-RUST_WORLD_ERROR_SURVEY_STATUS,調査期日または保留状態が不正です。
-RUST_WORLD_ERROR_SAMPLE_POSITION,試料の調査座標が範囲外です。
-RUST_WORLD_ERROR_SAMPLE_DAY_MISMATCH,試料の採取日が一致しません。
-RUST_WORLD_ERROR_ORE_SOURCE,試料の鉱石採取元が存在しません。
-RUST_WORLD_ERROR_ORE_POSITION,鉱石試料の採取位置が一致しません。
-RUST_WORLD_ERROR_ORE_QUANTITY,鉱石試料量が不正です。
-RUST_WORLD_ERROR_ORE_COMPOSITION,鉱石試料の成分が採取元と一致しません。
-RUST_WORLD_ERROR_BRINE_SOURCE,試料の鹹水採取元が存在しません。
-RUST_WORLD_ERROR_BRINE_POSITION,鹹水試料の採取元位置が不正です。
-RUST_WORLD_ERROR_BRINE_QUANTITY,鹹水試料量が不正です。
-RUST_WORLD_ERROR_BRINE_COMPOSITION,鹹水試料の塩類成分が不正です。
-RUST_WORLD_ERROR_SAMPLE_WATER_LIMIT,試料水量が上限を超えています。
-RUST_WORLD_ERROR_SAMPLE_CONTENT,試料の種類と内容が一致しません。
-RUST_WORLD_ERROR_REPORT_SAMPLE_MISMATCH,完了調査報告と保存試料が一致しません。
-RUST_WORLD_ERROR_PREMATURE_REPORT,未完了調査の報告が先に公開されています。
-RUST_WORLD_ERROR_REPORT_SAMPLE_MISSING,保存試料のない調査報告があります。
-RUST_WORLD_ERROR_SAMPLE_LEDGER,保持試料と採取済み在庫台帳が一致しません。
-RUST_WORLD_ERROR_RIVER_POSITION,河道座標が不正です。
-RUST_WORLD_ERROR_RIVER_ELEVATION,河道標高が不正です。
-RUST_WORLD_GEOLOGY_SOURCE,シナリオの初期踏査による公開地表地質図。地下鉱床の所在・量・深さ・品位を示しません。
-RUST_WORLD_NOTE_PROVISIONAL_MODEL,地理・地質・都市需要は創作シナリオの暫定モデルです。
-RUST_WORLD_NOTE_PUBLIC_GEOLOGY,地表地質は初期踏査による公開地図です。地質だけで鉱床の存在を確定しません。
-RUST_WORLD_NOTE_SAMPLE_CUSTODY,採取命令時に鉱石1000 gまたは溶媒水換算10 Lの鹹水を実在庫から払い出し、試料を保持します。
-RUST_WORLD_NOTE_POINT_ANALYSIS,分析範囲は試料採取点のみ（半径0 m）です。周囲の資源量や深さを示しません。
-RUST_WORLD_NOTE_RESOLUTION,鉱石質量分率の分解能は1000 ppm、全保持塩類/溶媒水の分解能は100 mg/Lです。
-RUST_WORLD_NOTE_UNCERTAINTY,不確かさは量子化幅のみで、地質の不均質性・校正誤差・標本偏りは未対応です。
-RUST_WORLD_NOTE_SALT_CONVENTION,塩類値は全保持塩類/溶媒水であり、全量が溶存するとは限りません。溶解平衡・析出は未計算です。
-RUST_WORLD_NOTE_LIMITS,同時調査16件、保持試料・調査記録1024件、1回の時間更新3650日、保存/読込32 MiBが上限です。
-RUST_WORLD_ERROR_SAMPLE_COMPONENT_MASS,試料の成分質量は正数でなければなりません。
-RUST_WORLD_ERROR_SAMPLE_MASS_RANGE,試料質量が上限を超えています。
+RUST_WORLD_ERROR_LAKE_MISSING,この地域には塩湖がありません。
+RUST_WORLD_ERROR_LAKE_SHORE_MISSING,塩湖の岸に、施設を置ける場所がありません。
+RUST_WORLD_ERROR_SURVEY_LIMIT,保存できる調査は 1024 件までです。
+RUST_WORLD_ERROR_PENDING_LIMIT,同時に進められる調査は 16 件までです。
+RUST_WORLD_ERROR_SURVEY_DAY_RANGE,調査の日付が、扱える範囲を超えます。
+RUST_WORLD_ERROR_DAY_INPUT,日数は 0〜3650 日の整数で指定してください。
+RUST_WORLD_ERROR_DAY_RANGE,日付が、扱える範囲を超えます。
+RUST_WORLD_ERROR_SAVE_LIMIT,地域の保存データは 32 MiB までです。
+RUST_WORLD_ERROR_SAVE_VERSION,この保存データは、このバージョンでは開けません。
+RUST_WORLD_ERROR_REPORT_LIMIT,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_PENDING_SAVE_LIMIT,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_SAMPLE_ID,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_SAMPLE_DAY,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_SURVEY_STATUS,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_SAMPLE_POSITION,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_SAMPLE_DAY_MISMATCH,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_ORE_SOURCE,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_ORE_POSITION,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_ORE_QUANTITY,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_ORE_COMPOSITION,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_BRINE_SOURCE,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_BRINE_POSITION,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_BRINE_QUANTITY,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_BRINE_COMPOSITION,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_SAMPLE_WATER_LIMIT,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_SAMPLE_CONTENT,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_REPORT_SAMPLE_MISMATCH,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_PREMATURE_REPORT,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_REPORT_SAMPLE_MISSING,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_SAMPLE_LEDGER,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_RIVER_POSITION,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_RIVER_ELEVATION,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_GEOLOGY_SOURCE,最初の踏査で公開されている地表の地質図です。地下の鉱床の場所・量・深さ・品位は示していません。
+RUST_WORLD_NOTE_PROVISIONAL_MODEL,地理・地質・都市の需要は、この世界のために作った設定です。
+RUST_WORLD_NOTE_PUBLIC_GEOLOGY,地表の地質は、最初の踏査で公開された地図に基づきます。地質だけでは、鉱床があるとは言えません。
+RUST_WORLD_NOTE_SAMPLE_CUSTODY,調査を依頼した時点で、鉱石 1000 g、または溶媒の水に換算して 10 L の鹹水を実際の在庫から出し、試料として保管します。
+RUST_WORLD_NOTE_POINT_ANALYSIS,分析したのは試料を採った地点だけです（半径 0 m）。周囲の資源の量や深さは分かりません。
+RUST_WORLD_NOTE_RESOLUTION,鉱石の成分は質量分率で 1000 ppm 刻み、鹹水の塩類の総量は溶媒の水 1 L あたり 100 mg 刻みで測ります。
+RUST_WORLD_NOTE_UNCERTAINTY,示している不確かさは、測定の刻み幅によるものだけです。地質のむら、校正の誤差、試料の偏りは含めていません。
+RUST_WORLD_NOTE_SALT_CONVENTION,塩類の値は、保持している塩類の総量を溶媒の水で割ったものです。すべてが溶けているとは限りません。溶解平衡と析出は計算していません。
+RUST_WORLD_NOTE_LIMITS,上限：同時に進める調査 16 件、保管する試料・調査記録 1024 件、一度に進める日数 3650 日、保存・読込のデータ 32 MiB。
+RUST_WORLD_ERROR_SAMPLE_COMPONENT_MASS,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_SAMPLE_MASS_RANGE,データに問題が見つかりました。直前の保存から再開してください。
 RUST_WORLD_MINERAL_LIMESTONE,石灰岩
 RUST_WORLD_MINERAL_COAL,石炭
 RUST_WORLD_MINERAL_SULFUR,自然硫黄
-RUST_WORLD_SURVEY_ORE_SUMMARY,{name}の鉱石を見つけました。主成分 {} {:.2}%（±{:.2}）。
+RUST_WORLD_SURVEY_ORE_SUMMARY,{name}の鉱石を見つけました。主成分 {} {:.2}%（±{:.2}%）。
 RUST_WORLD_GEOLOGY_EVAPORITE,蒸発岩
 RUST_WORLD_GEOLOGY_ALLUVIUM,沖積層
 RUST_WORLD_GEOLOGY_CARBONATE,炭酸塩岩
@@ -1575,25 +1613,25 @@ RUST_WORLD_GEOLOGY_COAL_SEDIMENTS,夾炭堆積層
 RUST_WORLD_GEOLOGY_SANDSTONE,砂岩
 RUST_WORLD_GEOLOGY_VOLCANIC,火山岩
 RUST_WORLD_SURVEY_GROUND_SUMMARY,地表は{name}です。主な成分：{components}。
-RUST_WORLD_SURVEY_WATER_SUMMARY,水の試料：塩分 {} mg/L（±{}）。
-RUST_WORLD_ERROR_INTEGER_RANGE,表示値がGodotの整数範囲を超えています。
-RUST_WORLD_ERROR_NOT_STARTED,地域を生成または読み込んでください。
+RUST_WORLD_SURVEY_WATER_SUMMARY,水の試料：塩分 {} mg/L（±{} mg/L）。
+RUST_WORLD_ERROR_INTEGER_RANGE,データに問題が見つかりました。直前の保存から再開してください。
+RUST_WORLD_ERROR_NOT_STARTED,地域がまだ用意されていません。保存データを読み込むか、はじめから始めてください。
 RUST_INDUSTRY_FLOW_COMPARISON,"
 {}：{} → {}。"
 RUST_INDUSTRY_LIST_SEPARATOR,・
 saved_text.challenge.inspection_method,塩商組合の品質検査
-saved_text.challenge.inspection_notes,依頼主から受け取った測定値と品質所見。
+saved_text.challenge.inspection_notes,依頼主から受け取った、測定値と品質についての所見。
 saved_text.challenge.inspection_purpose,依頼主の品質検査 #%d
 saved_text.challenge.procedure_method,提出工程の再現記録
-saved_text.challenge.procedure_notes,依頼主の検査に合格した工程。任意の方法の正解を保証するものではありません。
-saved_text.challenge.procedure_purpose,塩の精製 / 提出工程 #%d
-saved_text.challenge.procedure_title,塩の精製 / 工程 v%d
+saved_text.challenge.procedure_notes,依頼主の検査に合格した工程です。唯一の正解という意味ではありません。
+saved_text.challenge.procedure_purpose,塩の精製 ／ 提出工程 #%d
+saved_text.challenge.procedure_title,塩の精製 ／ 工程 v%d
 saved_text.ledger.construction,建設
 saved_text.ledger.transport,輸送
-saved_text.process.method,工程定常計算（近似・未校正）
-saved_text.process.notes,プレイヤーが表示した工程計算結果。実測ではない。
-saved_text.process.estimate_note,M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。
-saved_text.process.purpose,塩精製 / %s 運転比較
+saved_text.process.method,工程の定常状態の計算（近似・未校正）
+saved_text.process.notes,あなたが表示させた、工程の計算結果です。実測値ではありません。
+saved_text.process.estimate_note,工程の定常状態の計算です。実測値でも、校正した分析の結果でもありません。純度は、計算による推定値です。
+saved_text.process.purpose,塩精製（%s）の運転比較
 saved_text.recovery.method_test_tower,小型の試験塔
-saved_text.recovery.method_titration,滴定する
+saved_text.recovery.method_titration,滴定
 saved_text.recovery.purpose,アンモニアの回収

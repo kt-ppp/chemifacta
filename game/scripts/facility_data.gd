@@ -76,6 +76,20 @@ static var TYPES: Dictionary:
 			},
 		}
 
+## Port IDs stay in layouts and save data; screens show these catalog names.
+const PORT_KEYS := {
+	"in": "facility_data.port_name.in", "out": "facility_data.port_name.out",
+	"mother_liquor": "facility_data.port_name.mother_liquor", "heat": "facility_data.port_name.heat",
+	"steam": "facility_data.port_name.steam", "product": "facility_data.port_name.product",
+	"waste": "facility_data.port_name.waste", "vapor": "facility_data.port_name.vapor",
+	"fuel": "facility_data.port_name.fuel", "recycle": "facility_data.port_name.recycle",
+}
+
+
+static func port_name(port: Variant) -> String:
+	var id := str(port)
+	return str(TranslationServer.translate(PORT_KEYS[id])) if PORT_KEYS.has(id) else id
+
 var layout: Dictionary = {"schema_version": 1, "units": [], "pipes": []}
 var results: Dictionary = {}
 var overlay: String = "normal"

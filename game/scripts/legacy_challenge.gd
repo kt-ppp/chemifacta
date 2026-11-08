@@ -29,8 +29,7 @@ func _ready() -> void:
 	View.add_sandbox_bar(self, "orders", margin)
 	var shell := View.column(margin)
 	var header := View.row(shell)
-	header.add_child(View.label("CHEMIFACTA", "PanelTitle"))
-	header.add_child(View.label(tr("legacy_challenge.ready.label"), "ScreenTitle"))
+	View.screen_title(header, tr("legacy_challenge.ready.label"))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)

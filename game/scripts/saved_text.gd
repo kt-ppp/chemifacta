@@ -11,6 +11,8 @@ extends RefCounted
 ## The Rust adapter writes the same kind of originals; they are listed in
 ## crates/chemifacta-godot/src/translation.rs (mod saved) and mapped here too.
 
+const Conditions = preload("res://scripts/process_conditions.gd")
+
 const CHALLENGE_INSPECTION_PURPOSE := "依頼主の品質検査 #"
 const CHALLENGE_INSPECTION_METHOD := "塩商組合の品質検査"
 const CHALLENGE_INSPECTION_NOTES := "依頼主から受け取った測定値と品質所見。"
@@ -90,5 +92,6 @@ static func display(stored: Variant) -> String:
 			if not inner.is_valid_int():
 				continue
 			return str(TranslationServer.translate(entry[2])) % int(inner)
-		return str(TranslationServer.translate(entry[2])) % inner
+		# The generated part of a process purpose is a scale code (LAB/PILOT/INDUSTRY).
+		return str(TranslationServer.translate(entry[2])) % Conditions.scale_name(inner)
 	return text

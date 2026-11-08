@@ -76,7 +76,7 @@ func run() -> void:
 	check(view.map.size.x >= 380 and view.map.size.y >= 320,"map retains readable minimum")
 	check(view.map.get_global_rect().end.x <= 1280.1 and view.map.get_global_rect().end.y <= 720.1,"map fits 1280x720")
 	check(view.price_chart.get_global_rect().end.y<=720.1,"sensitivity chart fits minimum resolution")
-	check(view.find_child("LocationApproximation",true,false).text.contains(str(TranslationServer.translate("location_study.build_ui.notice")).substr(6, 11)),"global warning covers displayed numbers")
+	check(view.find_child("LocationApproximation",true,false).text == str(TranslationServer.translate("location_study.build_ui.notice")),"global warning covers displayed numbers")
 	check(not view.notebook_source.disabled and view.notebook_source.get_item_text(0) == str(TranslationServer.translate("contactor_picker.labels.labels")),"absent compatible pilot record uses explicit default operating conditions")
 	view.set_stage("before")
 	check(view.result.before.best_id == null and view.selected_id == int(view.result.before.candidates[0].id),"before tab keeps a selectable mapped site without fabricating an unknown optimum")

@@ -52,9 +52,10 @@ Rust に日本語を残した箇所（すべて `docs/text/inline-exceptions.jso
 
 | 場所 | 照合の内容 | 扱い |
 |---|---|---|
+| `economy_session.rs` `regional_error` | 上流 `RegionalError` | T2b：種類（`UnsupportedAbsorberWater` など）でカタログの文を選ぶ。上流の表示文は使わない |
 | `economy_session.rs` `response`（プレイヤーが対処できるエラーか） | 完全一致の一覧は `source(key)` 同士で比べる。生成文の先頭一致は `lead(key)` | 比べる側・比べられる側とも同じカタログ文言なので、書き換えても一致する。前担当が作った先頭部分の重複キー（`*_PREFIX` 3 件）は廃止し、本体の文言から導く |
 | `economy_session.rs` `factory_settings` | 製法名の別名 | 原文のまま（2 章） |
-| `region_map.gd` `region_world.gd` `regional_inventory.gd` | 工場の `method` が「アンモニア法」か | 上流 `FactoryMethod::label()` が返す値との照合なので原文のまま（前担当が `tr()` にしていたのを戻した。書き換えると判定が外れるため） |
+| `region_map.gd` `region_world.gd` `regional_inventory.gd` | 工場の製法・運転状態 | T2b でコード化：Rust（`regional_view.rs`）が `method_code`（`sulfate`/`ammonia`）と `status`（`running`/`waiting`/`stopped`）を返し、GDScript はコードで照合してカタログを引く。日本語の照合は廃止 |
 | `recovery_panel.gd` `_number` | `{倍率}` 等の差し込み名 | 表示しない識別子なので原文のまま（前担当がカタログ化していた 7 キーを廃止） |
 | `notebook_workspace.gd` `failure` | 既知のエラー文の一覧 | 比べる両側ともカタログ文言なので `tr()` のまま |
 | Rust の単体テスト | 画面文言の確認 | `source` / `lead` / `segments` / `format_source` 経由で同じ文言を確認する（例：資金不足のエラーは桁区切りと順番まで確認） |
