@@ -5,7 +5,9 @@ const MAX_BYTES := 128 * 1024 * 1024
 const CODEC := "zstd-base64"
 const SCHEMA := 4
 const ECONOMIC_REVISION := "BAL2"
-const UNSUPPORTED := "この保存データは、このバージョンでは開けません。"
+static var UNSUPPORTED: String:
+	get:
+		return str(TranslationServer.translate("workspace_archive.unsupported.unsupported"))
 
 
 static func encode(document: String) -> Dictionary:
@@ -101,5 +103,7 @@ static func _sha256(bytes: PackedByteArray) -> String:
 	return hash.finish().hex_encode()
 
 
-static func _failure(message: String = "保存形式が対応していないか、保存データが破損しています。") -> Dictionary:
+static func _failure(message: String = "") -> Dictionary:
+	if message.is_empty():
+		message = str(TranslationServer.translate("workspace_archive.failure.error"))
 	return {"ok": false, "error": {"kind": "WorkspaceError", "message": message}}

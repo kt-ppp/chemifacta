@@ -2,14 +2,16 @@ extends Control
 ## Scatter plot of M4 GraphPoints. No interpolation or hidden-value inference.
 
 const SERIES_COLORS := ["3BC4B0", "F0B44A", "8E9CFF", "E3769C", "A8D46F", "5FB4F0"]
-const UNITS := {"Kilogram": "kg", "Kelvin": "K", "CubicMetre": "mL", "Ph": "pH",
-	"Second": "s", "MolPerKilogramWater": "mol/kg-water", "Metre": "m", "Watt": "W", "Fraction": "割合", "Percent": "%"}
+static var UNITS: Dictionary:
+	get:
+		return {"Kilogram": "kg", "Kelvin": "K", "CubicMetre": "mL", "Ph": "pH",
+			"Second": "s", "MolPerKilogramWater": "mol/kg-water", "Metre": "m", "Watt": "W", "Fraction": str(TranslationServer.translate("notebook_graph.units.fraction")), "Percent": "%"}
 var points: Array = []
 var x_unit := ""
 var y_unit := ""
-var x_title := "条件"
-var y_title := "測定値"
-var message := "記録と軸を選ぶと、測定値を比較できます。"
+var x_title := tr("notebook_graph.x_title.x_title")
+var y_title := tr("notebook_graph.y_title.y_title")
+var message := tr("notebook_graph.message.message")
 var _hit_points: Array = []
 var _font := preload("res://assets/fonts/JetBrainsMono.ttf")
 
@@ -19,7 +21,7 @@ func set_series(series: Dictionary, condition: String) -> void:
 	x_unit = str(series.get("x_unit", ""))
 	y_unit = str(series.get("y_unit", ""))
 	x_title = condition
-	y_title = {"Ph": "pH", "Kelvin": "温度", "Kilogram": "質量", "CubicMetre": "体積"}.get(y_unit, "測定値")
+	y_title = {"Ph": "pH", "Kelvin": tr("notebook_graph.set_series.kelvin"), "Kilogram": tr("notebook_graph.set_series.kilogram"), "CubicMetre": tr("notebook_graph.set_series.cubic_metre")}.get(y_unit, tr("notebook_graph.y_title.y_title"))
 	message = ""
 	queue_redraw()
 
@@ -52,7 +54,7 @@ func _draw() -> void:
 		var ux := display_value(point.x.standard_uncertainty, x_unit)
 		var uy := display_value(point.y.standard_uncertainty, y_unit)
 		if not is_finite(x) or not is_finite(y) or not is_finite(ux) or not is_finite(uy):
-			draw_string(get_theme_default_font(), Vector2(16, 52), "数値がグラフの表示範囲を超えています。", HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, 14, Color("F0B44A"))
+			draw_string(get_theme_default_font(), Vector2(16, 52), tr("notebook_graph.draw.legend"), HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, 14, Color("F0B44A"))
 			return
 		x_min = minf(x_min, x - ux)
 		x_max = maxf(x_max, x + ux)
@@ -67,12 +69,12 @@ func _draw() -> void:
 	y_min -= y_pad
 	y_max += y_pad
 	if not is_finite(x_max - x_min) or not is_finite(y_max - y_min) or x_max <= x_min or y_max <= y_min:
-		draw_string(get_theme_default_font(), Vector2(16, 52), "条件の範囲を絞って表示してください。", HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, 14, Color("F0B44A"))
+		draw_string(get_theme_default_font(), Vector2(16, 52), tr("notebook_graph.draw.legend_2"), HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, 14, Color("F0B44A"))
 		return
 	var x_axis := nice_axis(x_min, x_max)
 	var y_axis := nice_axis(y_min, y_max)
 	if x_axis.is_empty() or y_axis.is_empty():
-		draw_string(get_theme_default_font(), Vector2(16, 52), "条件の範囲を絞って表示してください。", HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, 14, Color("F0B44A"))
+		draw_string(get_theme_default_font(), Vector2(16, 52), tr("notebook_graph.draw.legend_2"), HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, 14, Color("F0B44A"))
 		return
 	x_min = x_axis.minimum
 	x_max = x_axis.maximum
@@ -113,11 +115,11 @@ func _get_tooltip(at_position: Vector2) -> String:
 	for hit: Dictionary in _hit_points:
 		if at_position.distance_to(hit.position) <= 12:
 			var point: Dictionary = hit.point
-			return "記録 #%d / 操作 %d\nX %.5f ± %.5f %s\nY %.5f ± %.5f %s\n± は標準不確かさ u。上限誤差とは異なります。" % [
+			return tr("notebook_graph.get_tooltip.text") % [
 				int(point.record), int(point.step) + 1,
 				display_value(point.x.value, x_unit), display_value(point.x.standard_uncertainty, x_unit), UNITS.get(x_unit, ""),
 				display_value(point.y.value, y_unit), display_value(point.y.standard_uncertainty, y_unit), UNITS.get(y_unit, "")]
-	return "誤差棒：標準不確かさ u。補間・平均化は行いません。"
+	return tr("notebook_graph.get_tooltip.text_2")
 
 
 static func display_value(value: float, unit: String) -> float:

@@ -25,3 +25,8 @@ window/stretch/mode="canvas_items"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.066667, 0.082353, 0.105882, 1)
+
+[internationalization]
+
+locale/translations=PackedStringArray("res://text/ja.ja.translation")
+locale/fallback="ja"

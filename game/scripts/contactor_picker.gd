@@ -2,22 +2,26 @@ extends VBoxContainer
 ## R2 hardware choice. This control contains no performance prediction.
 signal changed
 const View = preload("res://scripts/research_notebook.gd")
-const LABELS := ["既定の条件（記録なし）", "穴あき棚段", "泡鐘棚段", "充填塔"]
-const DESCRIPTIONS := ["", "穴をあけた板を何段も重ねた塔。安く作れる。", "板の穴に鐘形のふたをかぶせた塔。高価だが、気体と液体がよく触れ合う。", "コークスや陶器のかけらを詰めた塔。腐食に強い。"]
+static var LABELS: Array:
+	get:
+		return [str(TranslationServer.translate("contactor_picker.labels.labels")), str(TranslationServer.translate("contactor_picker.labels.labels_2")), str(TranslationServer.translate("contactor_picker.labels.labels_3")), str(TranslationServer.translate("contactor_picker.labels.labels_4"))]
+static var DESCRIPTIONS: Array:
+	get:
+		return ["", str(TranslationServer.translate("contactor_picker.descriptions.descriptions")), str(TranslationServer.translate("contactor_picker.descriptions.descriptions_2")), str(TranslationServer.translate("contactor_picker.descriptions.descriptions_3"))]
 var picker: OptionButton
 var description: Label
 var height_caption: Label
 var height: SpinBox
 
 static func design_text(value: Variant) -> String:
-	if value == "SieveTray": return "穴あき棚段"
-	if value == "BubbleCapTray": return "泡鐘棚段"
+	if value == "SieveTray": return str(TranslationServer.translate("contactor_picker.labels.labels_2"))
+	if value == "BubbleCapTray": return str(TranslationServer.translate("contactor_picker.labels.labels_3"))
 	if value is Dictionary and value.has("Packed"):
-		return "充填塔\n充填の高さ %.1f m" % float(value.Packed.height_m)
-	return "既定の条件（記録なし）"
+		return str(TranslationServer.translate("contactor_picker.design_text.text")) % float(value.Packed.height_m)
+	return str(TranslationServer.translate("contactor_picker.labels.labels"))
 
 func _ready() -> void:
-	picker = View.option(self, "塔の形式")
+	picker = View.option(self, tr("contactor_picker.ready.option"))
 	for label: String in LABELS: picker.add_item(label)
 	# Legacy hardware remains readable in old archives; new choices use one of
 	# the three physical designs. Loading a legacy record can still select it.
@@ -43,7 +47,7 @@ func _ready() -> void:
 
 func _render() -> void:
 	description.text = DESCRIPTIONS[picker.selected]
-	height_caption.text = "充填の高さ %.1f m" % height.value
+	height_caption.text = tr("contactor_picker.render.height_caption_text") % height.value
 	height_caption.visible = picker.selected == 3
 	height.visible = picker.selected == 3
 

@@ -177,18 +177,32 @@ impl Session {
             })?;
             let (appearance, appearance_color, appearance_kind) =
                 observation.observations.first().map_or(
-                    ("未観察", "Unspecified", "Unobserved"),
+                    (
+                        crate::translation::source("RUST_LAB_APPEARANCE_UNOBSERVED"),
+                        "Unspecified",
+                        "Unobserved",
+                    ),
                     |observation| match observation.kind {
-                        ObservationKind::Turbid { color } => {
-                            ("濁り・固体あり", color_name(color), "Turbid")
-                        }
-                        ObservationKind::SolidPresent { color } => {
-                            ("固体あり", color_name(color), "SolidPresent")
-                        }
-                        ObservationKind::NoVisibleChange => {
-                            ("目視できる固体なし", "Unspecified", "NoVisibleChange")
-                        }
-                        _ => ("外観に変化", "Unspecified", "Other"),
+                        ObservationKind::Turbid { color } => (
+                            crate::translation::source("RUST_LAB_APPEARANCE_TURBID"),
+                            color_name(color),
+                            "Turbid",
+                        ),
+                        ObservationKind::SolidPresent { color } => (
+                            crate::translation::source("RUST_LAB_APPEARANCE_SOLID"),
+                            color_name(color),
+                            "SolidPresent",
+                        ),
+                        ObservationKind::NoVisibleChange => (
+                            crate::translation::source("RUST_LAB_APPEARANCE_NO_SOLID"),
+                            "Unspecified",
+                            "NoVisibleChange",
+                        ),
+                        _ => (
+                            crate::translation::source("RUST_LAB_APPEARANCE_CHANGED"),
+                            "Unspecified",
+                            "Other",
+                        ),
                     },
                 );
             // This is the LAB solvent-level convention (1 kg/L), not a new
@@ -230,8 +244,8 @@ impl Session {
             "vessels": vessels, "instruments": instruments,
             "heaters": heaters,
             "indicators": [
-                {"id": "Phenolphthalein", "label": "フェノールフタレイン"},
-                {"id": "MethylOrange", "label": "メチルオレンジ"},
+                {"id": "Phenolphthalein", "label": crate::translation::source("RUST_LAB_INDICATOR_PHENOLPHTHALEIN")},
+                {"id": "MethylOrange", "label": crate::translation::source("RUST_LAB_INDICATOR_METHYL_ORANGE")},
                 {"id": "BromothymolBlue", "label": "BTB"}], "log": log}),
         )
     }
@@ -369,7 +383,7 @@ impl LabSession {
         {
             return failure(
                 "scenario",
-                "シナリオ ID または乱数シードを確認してください。",
+                crate::translation::source("RUST_LAB_ERROR_SCENARIO_SEED"),
             );
         }
         match Session::new(&id.to_string(), seed as u64) {
@@ -400,20 +414,31 @@ impl LabSession {
         if session.transfer_volumes_ml.len() >= MAX_STEPS {
             return failure(
                 "limit",
-                "操作記録が上限に達しました。実験を保存して新しい実験を開始してください。",
+                crate::translation::source("RUST_LAB_ERROR_RECORD_LIMIT"),
             );
         }
         let input = input.to_string();
         if input.len() > 16384 {
-            return failure("operation", "操作の入力が長すぎます。");
+            return failure(
+                "operation",
+                crate::translation::source("RUST_LAB_ERROR_OPERATION_LENGTH"),
+            );
         }
         let operation = match serde_json::from_str::<Operation>(&input) {
             Ok(operation) => operation,
-            Err(_) => return failure("operation", "操作の形式・値・対象を確認してください。"),
+            Err(_) => {
+                return failure(
+                    "operation",
+                    crate::translation::source("RUST_LAB_ERROR_OPERATION_INPUT"),
+                );
+            }
         };
         // External custody is a one-way boundary owned by the economy adapter.
         if input.contains("__delivered__") {
-            return failure("operation", "この品はすでに納めたため、扱えません。");
+            return failure(
+                "operation",
+                crate::translation::source("RUST_LAB_ERROR_ALREADY_DELIVERED"),
+            );
         }
         match session.execute(operation) {
             Ok(result) => match session.player_state() {
@@ -441,14 +466,17 @@ impl LabSession {
     fn replay_record_json(&mut self, input: GString) -> VarDictionary {
         let input = input.to_string();
         if input.len() > MAX_RECORD_BYTES {
-            return failure("record", "記録ファイルが大きすぎます。");
+            return failure(
+                "record",
+                crate::translation::source("RUST_LAB_ERROR_FILE_LIMIT"),
+            );
         }
         let file = match serde_json::from_str::<ReplayFile>(&input) {
             Ok(file) => file,
             Err(_) => {
                 return failure(
                     "record",
-                    "記録 JSON を読み取れません。現在の実験は維持されています。",
+                    crate::translation::source("RUST_LAB_ERROR_RECORD_JSON"),
                 );
             }
         };
@@ -512,7 +540,10 @@ impl LabSession {
         context: Option<&TemplateContext>,
     ) -> VarDictionary {
         if operations.len() > MAX_STEPS {
-            return failure("limit", "手順の操作数が上限を超えています。");
+            return failure(
+                "limit",
+                crate::translation::source("RUST_LAB_ERROR_PROCEDURE_LIMIT"),
+            );
         }
         let seed = self.session.as_ref().map_or(0, |session| session.seed);
         let scenario = context.map_or_else(
@@ -551,7 +582,10 @@ impl LabSession {
 }
 
 fn no_session() -> VarDictionary {
-    failure("session", "実験シナリオを先に読み込んでください。")
+    failure(
+        "session",
+        crate::translation::source("RUST_LAB_ERROR_SCENARIO_MISSING"),
+    )
 }
 
 pub(crate) fn failure(kind: &str, message: &str) -> VarDictionary {
@@ -563,30 +597,28 @@ fn lab_failure(error: &LabError) -> VarDictionary {
     let (kind, message) = match error {
         LabError::Capacity { .. } => (
             "capacity",
-            "容器の容量を超えます。加える体積または質量を減らしてください。",
+            crate::translation::source("RUST_LAB_ERROR_CAPACITY"),
         ),
         LabError::Temperature { .. } => (
             "temperature",
-            "温度が熱モデルの範囲（15〜35 ℃）を外れます。出力や時間を減らしてください。",
+            crate::translation::source("RUST_LAB_ERROR_TEMPERATURE_RANGE"),
         ),
-        LabError::MissingVessel(_) | LabError::MissingEquipment(_) => {
-            ("target", "選択した容器・器具が見つかりません。")
-        }
+        LabError::MissingVessel(_) | LabError::MissingEquipment(_) => (
+            "target",
+            crate::translation::source("RUST_LAB_ERROR_TARGET_MISSING"),
+        ),
         LabError::Invalid(_) => (
             "input",
-            "操作条件を確認してください。量は在庫以内、出力は器具の上限以内です。懸濁液は先に撹拌し、移送先は別の容器を選んでください。",
+            crate::translation::source("RUST_LAB_ERROR_OPERATION_CONDITIONS"),
         ),
         LabError::Replay(_) => (
             "replay",
-            "記録と現在のシナリオ・モデル・計算結果が一致しません。現在の実験は維持されています。",
+            crate::translation::source("RUST_LAB_ERROR_REPLAY"),
         ),
-        LabError::Chemistry(_) => (
-            "model",
-            "この操作は現在の化学モデル・データで評価できません。条件を変更してください。",
-        ),
+        LabError::Chemistry(_) => ("model", crate::translation::source("RUST_LAB_ERROR_MODEL")),
         LabError::Conservation(_) => (
             "conservation",
-            "保存則の検証に失敗したため操作を取り消しました。",
+            crate::translation::source("RUST_LAB_ERROR_CONSERVATION"),
         ),
     };
     failure(kind, message)

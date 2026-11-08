@@ -155,7 +155,11 @@ impl WorldState {
         // belongs to Region and is saved there; Godot only draws/references it.
         let position = {
             let terrain = region.truth().terrain();
-            let lake = region.truth().lakes().first().ok_or("塩湖がありません。")?;
+            let lake = region
+                .truth()
+                .lakes()
+                .first()
+                .ok_or(crate::translation::source("RUST_WORLD_ERROR_LAKE_MISSING"))?;
             let surface = terrain
                 .lake_geometry(lake.stock.water)
                 .map_err(reason)?
@@ -171,7 +175,9 @@ impl WorldState {
                         .is_some_and(|h| h > surface + 5000)
                 })
                 .and_then(|cell| terrain.position(cell))
-                .ok_or("塩湖施設を置ける湖岸がありません。")?
+                .ok_or(crate::translation::source(
+                    "RUST_WORLD_ERROR_LAKE_SHORE_MISSING",
+                ))?
         };
         region
             .place_site(Site {
@@ -212,26 +218,34 @@ impl WorldState {
     ) -> Result<SurveyId, String> {
         ensure(
             self.samples.len() < MAX_SAMPLES,
-            "保存できる調査は1024件までです。",
+            crate::translation::source("RUST_WORLD_ERROR_SURVEY_LIMIT"),
         )?;
         ensure(
             self.samples.iter().filter(|s| !s.completed).count() < MAX_PENDING,
-            "同時に進められる調査は16件までです。",
+            crate::translation::source("RUST_WORLD_ERROR_PENDING_LIMIT"),
         )?;
         let position = Position {
-            x_m: u32::try_from(x_m).map_err(|_| "ここは調査できません。".to_string())?,
-            z_m: u32::try_from(z_m).map_err(|_| "ここは調査できません。".to_string())?,
+            x_m: u32::try_from(x_m).map_err(|_| {
+                crate::translation::source("RUST_WORLD_ERROR_SURVEY_POSITION").to_string()
+            })?,
+            z_m: u32::try_from(z_m).map_err(|_| {
+                crate::translation::source("RUST_WORLD_ERROR_SURVEY_POSITION").to_string()
+            })?,
         };
         let truth = self.region.truth();
-        let target = self
-            .region
-            .surface_target(position)
-            .map_err(|_| "ここは調査できません。".to_string())?;
+        let target = self.region.surface_target(position).map_err(|_| {
+            crate::translation::source("RUST_WORLD_ERROR_SURVEY_POSITION").to_string()
+        })?;
         let day = truth.day();
         let due_day = day
             .checked_add(SURVEY_DAYS)
-            .ok_or("調査日付が上限を超えます。")?;
-        ensure(due_day <= i64::MAX as u64, "調査日付が上限を超えます。")?;
+            .ok_or(crate::translation::source(
+                "RUST_WORLD_ERROR_SURVEY_DAY_RANGE",
+            ))?;
+        ensure(
+            due_day <= i64::MAX as u64,
+            crate::translation::source("RUST_WORLD_ERROR_SURVEY_DAY_RANGE"),
+        )?;
         let mut region = self.region.clone();
         let sample = if matches!(target, SurveyTarget::Lake(_) | SurveyTarget::River(_)) {
             extract(&mut region, position, WaterLiters(BRINE_SAMPLE_LITERS))
@@ -263,12 +277,12 @@ impl WorldState {
     fn advance_days(&mut self, days: i64) -> Result<(), String> {
         ensure(
             (0..=MAX_ADVANCE_DAYS).contains(&days),
-            "日数は0〜3650日の整数で指定してください。",
+            crate::translation::source("RUST_WORLD_ERROR_DAY_INPUT"),
         )?;
         let end = self.region.truth().day().checked_add(days as u64);
         ensure(
             end.is_some_and(|day| day <= i64::MAX as u64),
-            "日付が上限を超えます。",
+            crate::translation::source("RUST_WORLD_ERROR_DAY_RANGE"),
         )?;
         let mut next = self.clone();
         for _ in 0..days {
@@ -302,7 +316,7 @@ impl WorldState {
         .map_err(reason)?;
         ensure(
             saved.len() <= MAX_SAVE_BYTES,
-            "地域セーブの上限は32 MiBです。",
+            crate::translation::source("RUST_WORLD_ERROR_SAVE_LIMIT"),
         )?;
         Ok(saved)
     }
@@ -310,10 +324,13 @@ impl WorldState {
     fn load_json(input: &str) -> Result<Self, String> {
         ensure(
             input.len() <= MAX_SAVE_BYTES,
-            "地域セーブの上限は32 MiBです。",
+            crate::translation::source("RUST_WORLD_ERROR_SAVE_LIMIT"),
         )?;
         let saved: Save = serde_json::from_str(input).map_err(reason)?;
-        ensure(saved.version == SAVE_VERSION, "未対応の地域セーブ版です。")?;
+        ensure(
+            saved.version == SAVE_VERSION,
+            crate::translation::source("RUST_WORLD_ERROR_SAVE_VERSION"),
+        )?;
         let region_json = serde_json::to_vec(&saved.region).map_err(reason)?;
         let state = Self {
             region: Region::load_json(&region_json).map_err(reason)?,
@@ -343,11 +360,11 @@ impl WorldState {
     pub(crate) fn validate_samples(&self) -> Result<(), String> {
         ensure(
             self.samples.len() <= MAX_SAMPLES,
-            "調査記録の件数が上限を超えています。",
+            crate::translation::source("RUST_WORLD_ERROR_REPORT_LIMIT"),
         )?;
         ensure(
             self.samples.iter().filter(|s| !s.completed).count() <= MAX_PENDING,
-            "保留調査の件数が上限を超えています。",
+            crate::translation::source("RUST_WORLD_ERROR_PENDING_SAVE_LIMIT"),
         )?;
         let truth = self.region.truth();
         let terrain = truth.terrain();
@@ -363,27 +380,27 @@ impl WorldState {
         for (index, held) in self.samples.iter().enumerate() {
             ensure(
                 held.id == SurveyId(index as u64 + 1),
-                "試料IDの順序または重複が不正です。",
+                crate::translation::source("RUST_WORLD_ERROR_SAMPLE_ID"),
             )?;
             ensure(
                 held.requested_day >= previous_day && held.requested_day <= truth.day(),
-                "試料の採取日が不正です。",
+                crate::translation::source("RUST_WORLD_ERROR_SAMPLE_DAY"),
             )?;
             previous_day = held.requested_day;
             ensure(
                 held.requested_day.checked_add(SURVEY_DAYS) == Some(held.due_day)
                     && held.due_day <= i64::MAX as u64
                     && held.completed == (held.due_day <= truth.day()),
-                "調査期日または保留状態が不正です。",
+                crate::translation::source("RUST_WORLD_ERROR_SURVEY_STATUS"),
             )?;
             ensure(
                 terrain.cell_at(held.requested_position).is_some(),
-                "試料の調査座標が範囲外です。",
+                crate::translation::source("RUST_WORLD_ERROR_SAMPLE_POSITION"),
             )?;
             let data = held.data()?;
             ensure(
                 data.day == held.requested_day,
-                "試料の採取日が一致しません。",
+                crate::translation::source("RUST_WORLD_ERROR_SAMPLE_DAY_MISMATCH"),
             )?;
             match (data.target, data.ore, data.water) {
                 (SurveyTarget::Deposit(id), Some(sample), None) => {
@@ -391,24 +408,24 @@ impl WorldState {
                         .deposits()
                         .iter()
                         .find(|d| d.id == id)
-                        .ok_or("試料の鉱石採取元が存在しません。")?;
+                        .ok_or(crate::translation::source("RUST_WORLD_ERROR_ORE_SOURCE"))?;
                     ensure(
                         (data.position == source.position
                             || data.position == held.requested_position)
                             && distance_squared(held.requested_position, source.position)
                                 <= u128::from(source.surface_radius_m).pow(2),
-                        "鉱石試料の採取位置が一致しません。",
+                        crate::translation::source("RUST_WORLD_ERROR_ORE_POSITION"),
                     )?;
                     ensure(
                         (1..=ORE_SAMPLE_GRAMS).contains(&sample.total().map_err(reason)?.0),
-                        "鉱石試料量が不正です。",
+                        crate::translation::source("RUST_WORLD_ERROR_ORE_QUANTITY"),
                     )?;
                     ensure(
                         sample
                             .components()
                             .keys()
                             .all(|s| source.initial_stock.components().contains_key(s)),
-                        "鉱石試料の成分が採取元と一致しません。",
+                        crate::translation::source("RUST_WORLD_ERROR_ORE_COMPOSITION"),
                     )?;
                     tally(&mut ore, &sample)?;
                 }
@@ -417,15 +434,15 @@ impl WorldState {
                         .lakes()
                         .iter()
                         .find(|l| l.id == id)
-                        .ok_or("試料の鹹水採取元が存在しません。")?;
+                        .ok_or(crate::translation::source("RUST_WORLD_ERROR_BRINE_SOURCE"))?;
                     ensure(
                         terrain.position(source.minimum) == Some(data.position)
                             || data.position == held.requested_position,
-                        "鹹水試料の採取元位置が不正です。",
+                        crate::translation::source("RUST_WORLD_ERROR_BRINE_POSITION"),
                     )?;
                     ensure(
                         sample.water.0 == BRINE_SAMPLE_LITERS,
-                        "鹹水試料量が不正です。",
+                        crate::translation::source("RUST_WORLD_ERROR_BRINE_QUANTITY"),
                     )?;
                     ensure(
                         sample.salts.components().keys().all(|s| {
@@ -437,11 +454,13 @@ impl WorldState {
                                     | Substance::Na2SO4
                             )
                         }),
-                        "鹹水試料の塩類成分が不正です。",
+                        crate::translation::source("RUST_WORLD_ERROR_BRINE_COMPOSITION"),
                     )?;
                     water = water
                         .checked_add(sample.water.0)
-                        .ok_or("試料水量が上限を超えています。")?;
+                        .ok_or(crate::translation::source(
+                            "RUST_WORLD_ERROR_SAMPLE_WATER_LIMIT",
+                        ))?;
                     tally(&mut salts, &sample.salts)?;
                 }
                 (SurveyTarget::Surface(cell), Some(sample), None) => {
@@ -450,7 +469,7 @@ impl WorldState {
                             && data.position == held.requested_position
                             && matches!(data.surface, Some(SurfaceObservation::Ground(_)))
                             && sample.total().map_err(reason)?.0 == ORE_SAMPLE_GRAMS,
-                        "試料の種類と内容が一致しません。",
+                        crate::translation::source("RUST_WORLD_ERROR_SAMPLE_CONTENT"),
                     )?;
                     tally(&mut surface_solids, &sample)?;
                 }
@@ -460,30 +479,37 @@ impl WorldState {
                             && data.position == held.requested_position
                             && data.surface == Some(SurfaceObservation::Water)
                             && sample.water.0 == BRINE_SAMPLE_LITERS,
-                        "試料の種類と内容が一致しません。",
+                        crate::translation::source("RUST_WORLD_ERROR_SAMPLE_CONTENT"),
                     )?;
-                    river_water = river_water
-                        .checked_add(sample.water.0)
-                        .ok_or("試料水量が上限を超えています。")?;
+                    river_water = river_water.checked_add(sample.water.0).ok_or(
+                        crate::translation::source("RUST_WORLD_ERROR_SAMPLE_WATER_LIMIT"),
+                    )?;
                     tally(&mut river_salts, &sample.salts)?;
                 }
-                _ => return Err("試料の種類と内容が一致しません。".into()),
+                _ => {
+                    return Err(
+                        crate::translation::source("RUST_WORLD_ERROR_SAMPLE_CONTENT").into(),
+                    );
+                }
             }
             let expected = held.report()?;
             let actual = reports.iter().find(|r| r.id == held.id);
             if held.completed {
                 ensure(
                     actual == Some(&expected),
-                    "完了調査報告と保存試料が一致しません。",
+                    crate::translation::source("RUST_WORLD_ERROR_REPORT_SAMPLE_MISMATCH"),
                 )?;
                 completed += 1;
             } else {
-                ensure(actual.is_none(), "未完了調査の報告が先に公開されています。")?;
+                ensure(
+                    actual.is_none(),
+                    crate::translation::source("RUST_WORLD_ERROR_PREMATURE_REPORT"),
+                )?;
             }
         }
         ensure(
             completed == reports.len(),
-            "保存試料のない調査報告があります。",
+            crate::translation::source("RUST_WORLD_ERROR_REPORT_SAMPLE_MISSING"),
         )?;
         let ledger = truth.ledger();
         tally(&mut ore, &self.industrial_ore)?;
@@ -496,7 +522,7 @@ impl WorldState {
             water_matches
                 && ore == *ledger.ore_extracted.components()
                 && surface_solids == *ledger.surface_solids_extracted.components(),
-            "保持試料と採取済み在庫台帳が一致しません。",
+            crate::translation::source("RUST_WORLD_ERROR_SAMPLE_LEDGER"),
         )?;
         Ok(())
     }
@@ -508,7 +534,9 @@ impl WorldState {
             .lakes()
             .iter()
             .map(|lake| {
-                let position = terrain.position(lake.minimum).ok_or("湖座標が不正です。")?;
+                let position = terrain
+                    .position(lake.minimum)
+                    .ok_or(crate::translation::source("RUST_WORLD_ERROR_LAKE_POSITION"))?;
                 let geometry = terrain
                     .lake_geometry(self.region.lake_water_projection())
                     .map_err(reason)?;
@@ -517,23 +545,29 @@ impl WorldState {
                 "surface_area_m2":geometry.surface_area_m2}))
             })
             .collect::<Result<_, String>>()?;
-        let rivers: Vec<_> = truth
-            .rivers()
-            .iter()
-            .map(|river| {
-                let path: Vec<_> = river
-                    .path
-                    .iter()
-                    .map(|&cell| {
-                        let position = terrain.position(cell).ok_or("河道座標が不正です。")?;
-                        let elevation = terrain.elevation_mm(cell).ok_or("河道標高が不正です。")?;
-                        Ok(json!({"x_m":position.x_m,"z_m":position.z_m,
+        let rivers: Vec<_> =
+            truth
+                .rivers()
+                .iter()
+                .map(|river| {
+                    let path: Vec<_> =
+                        river
+                            .path
+                            .iter()
+                            .map(|&cell| {
+                                let position = terrain.position(cell).ok_or(
+                                    crate::translation::source("RUST_WORLD_ERROR_RIVER_POSITION"),
+                                )?;
+                                let elevation = terrain.elevation_mm(cell).ok_or(
+                                    crate::translation::source("RUST_WORLD_ERROR_RIVER_ELEVATION"),
+                                )?;
+                                Ok(json!({"x_m":position.x_m,"z_m":position.z_m,
                     "elevation_m":f64::from(elevation)/1000.0}))
-                    })
-                    .collect::<Result<_, String>>()?;
-                Ok(json!({"id":river.id,"destination_lake_id":river.destination.0,"path":path}))
-            })
-            .collect::<Result<_, String>>()?;
+                            })
+                            .collect::<Result<_, String>>()?;
+                    Ok(json!({"id":river.id,"destination_lake_id":river.destination.0,"path":path}))
+                })
+                .collect::<Result<_, String>>()?;
         let cities: Vec<_> = truth
             .cities()
             .iter()
@@ -605,19 +639,19 @@ impl WorldState {
                 "extent_m":terrain.extent_m(),
                 "elevations_m":terrain.elevations_mm().iter().map(|h|f64::from(*h)/1000.0).collect::<Vec<_>>(),
                 "geology":terrain.geology_grid().iter().map(|g|geology_name(*g)).collect::<Vec<_>>(),
-                "geology_source":"シナリオの初期踏査による公開地表地質図。地下鉱床の所在・量・深さ・品位を示しません。"},
+                "geology_source":crate::translation::source("RUST_WORLD_GEOLOGY_SOURCE")},
             "lakes":lakes,"rivers":rivers,"cities":cities,"sites":sites,"facilities":facilities,
             "knowledge":{"reports":reports,"estimates":latest.into_values().collect::<Vec<_>>()},
             "pending_surveys":pending,"survey_delay_days":SURVEY_DAYS,"survey_radius_m":SURVEY_RADIUS_M,
             "limitations":[
-                "地理・地質・都市需要は創作シナリオの暫定モデルです。",
-                "地表地質は初期踏査による公開地図です。地質だけで鉱床の存在を確定しません。",
-                "採取命令時に鉱石1000 gまたは溶媒水換算10 Lの鹹水を実在庫から払い出し、試料を保持します。",
-                "分析範囲は試料採取点のみ（半径0 m）です。周囲の資源量や深さを示しません。",
-                "鉱石質量分率の分解能は1000 ppm、全保持塩類/溶媒水の分解能は100 mg/Lです。",
-                "不確かさは量子化幅のみで、地質の不均質性・校正誤差・標本偏りは未対応です。",
-                "塩類値は全保持塩類/溶媒水であり、全量が溶存するとは限りません。溶解平衡・析出は未計算です。",
-                "同時調査16件、保持試料・調査記録1024件、1回の時間更新3650日、保存/読込32 MiBが上限です。"
+                crate::translation::source("RUST_WORLD_NOTE_PROVISIONAL_MODEL"),
+                crate::translation::source("RUST_WORLD_NOTE_PUBLIC_GEOLOGY"),
+                crate::translation::source("RUST_WORLD_NOTE_SAMPLE_CUSTODY"),
+                crate::translation::source("RUST_WORLD_NOTE_POINT_ANALYSIS"),
+                crate::translation::source("RUST_WORLD_NOTE_RESOLUTION"),
+                crate::translation::source("RUST_WORLD_NOTE_UNCERTAINTY"),
+                crate::translation::source("RUST_WORLD_NOTE_SALT_CONVENTION"),
+                crate::translation::source("RUST_WORLD_NOTE_LIMITS")
             ]
         });
         check_godot_numbers(&view)?;
@@ -627,7 +661,10 @@ impl WorldState {
 
 fn tally(total: &mut BTreeMap<Substance, Grams>, sample: &MassInventory) -> Result<(), String> {
     for (&substance, &grams) in sample.components() {
-        ensure(grams.0 > 0, "試料の成分質量は正数でなければなりません。")?;
+        ensure(
+            grams.0 > 0,
+            crate::translation::source("RUST_WORLD_ERROR_SAMPLE_COMPONENT_MASS"),
+        )?;
         let previous = total.get(&substance).copied().unwrap_or_default();
         total.insert(
             substance,
@@ -635,7 +672,9 @@ fn tally(total: &mut BTreeMap<Substance, Grams>, sample: &MassInventory) -> Resu
                 previous
                     .0
                     .checked_add(grams.0)
-                    .ok_or("試料質量が上限を超えています。")?,
+                    .ok_or(crate::translation::source(
+                        "RUST_WORLD_ERROR_SAMPLE_MASS_RANGE",
+                    ))?,
             ),
         );
     }
@@ -696,25 +735,44 @@ fn survey_summary(report: &SurveyReport) -> String {
                 return String::new();
             };
             let name = match mineral {
-                chemifacta_world::Mineral::Limestone => "石灰岩",
-                chemifacta_world::Mineral::Coal => "石炭",
-                chemifacta_world::Mineral::NativeSulfur => "自然硫黄",
+                chemifacta_world::Mineral::Limestone => {
+                    crate::translation::source("RUST_WORLD_MINERAL_LIMESTONE")
+                }
+                chemifacta_world::Mineral::Coal => {
+                    crate::translation::source("RUST_WORLD_MINERAL_COAL")
+                }
+                chemifacta_world::Mineral::NativeSulfur => {
+                    crate::translation::source("RUST_WORLD_MINERAL_SULFUR")
+                }
             };
-            format!(
-                "{name}の鉱石を見つけました。主成分 {} {:.2}%（±{:.2}）。",
-                component.formula(),
-                m.estimate.value as f64 / 10_000.0,
-                m.estimate.absolute_uncertainty as f64 / 10_000.0
+            crate::translation::format_source(
+                "RUST_WORLD_SURVEY_ORE_SUMMARY",
+                &[
+                    ("{name}", name.to_string()),
+                    ("{}", component.formula().to_string()),
+                    (
+                        "{:.2}",
+                        format!("{:.2}", m.estimate.value as f64 / 10_000.0),
+                    ),
+                    (
+                        "{:.2}",
+                        format!("{:.2}", m.estimate.absolute_uncertainty as f64 / 10_000.0),
+                    ),
+                ],
             )
         }
         Some(SurfaceObservation::Ground(geology)) => {
             let name = match geology {
-                Geology::Evaporite => "蒸発岩",
-                Geology::Alluvium => "沖積層",
-                Geology::CarbonateHills => "炭酸塩岩",
-                Geology::CoalBearingSediments => "夾炭堆積層",
-                Geology::Sandstone => "砂岩",
-                Geology::Volcanic => "火山岩",
+                Geology::Evaporite => crate::translation::source("RUST_WORLD_GEOLOGY_EVAPORITE"),
+                Geology::Alluvium => crate::translation::source("RUST_WORLD_GEOLOGY_ALLUVIUM"),
+                Geology::CarbonateHills => {
+                    crate::translation::source("RUST_WORLD_GEOLOGY_CARBONATE")
+                }
+                Geology::CoalBearingSediments => {
+                    crate::translation::source("RUST_WORLD_GEOLOGY_COAL_SEDIMENTS")
+                }
+                Geology::Sandstone => crate::translation::source("RUST_WORLD_GEOLOGY_SANDSTONE"),
+                Geology::Volcanic => crate::translation::source("RUST_WORLD_GEOLOGY_VOLCANIC"),
             };
             let components = report
                 .measurements
@@ -733,15 +791,24 @@ fn survey_summary(report: &SurveyReport) -> String {
                 })
                 .collect::<Vec<_>>()
                 .join("、");
-            format!("地表は{name}です。主な成分：{components}。")
+            crate::translation::format_source(
+                "RUST_WORLD_SURVEY_GROUND_SUMMARY",
+                &[
+                    ("{name}", name.to_string()),
+                    ("{components}", components.to_string()),
+                ],
+            )
         }
         Some(SurfaceObservation::Water) => {
             let Some(m) = measurement(Property::DissolvedSaltMgPerWaterLiter) else {
                 return String::new();
             };
-            format!(
-                "水の試料：塩分 {} mg/L（±{}）。",
-                m.estimate.value, m.estimate.absolute_uncertainty
+            crate::translation::format_source(
+                "RUST_WORLD_SURVEY_WATER_SUMMARY",
+                &[
+                    ("{}", format!("{}", m.estimate.value)),
+                    ("{}", format!("{}", m.estimate.absolute_uncertainty)),
+                ],
             )
         }
         None => String::new(),
@@ -771,7 +838,7 @@ fn site_kind(kind: SiteKind) -> &'static str {
 fn check_godot_numbers(value: &Value) -> Result<(), String> {
     match value {
         Value::Number(n) if n.is_u64() && n.as_i64().is_none() => {
-            Err("表示値がGodotの整数範囲を超えています。".into())
+            Err(crate::translation::source("RUST_WORLD_ERROR_INTEGER_RANGE").into())
         }
         Value::Array(values) => values.iter().try_for_each(check_godot_numbers),
         Value::Object(values) => values.values().try_for_each(check_godot_numbers),
@@ -881,7 +948,7 @@ impl WorldSession {
 }
 
 fn no_region() -> String {
-    "地域を生成または読み込んでください。".into()
+    crate::translation::source("RUST_WORLD_ERROR_NOT_STARTED").into()
 }
 
 impl WorldSession {
@@ -933,12 +1000,16 @@ impl WorldSession {
         let source = truth
             .facilities()
             .first()
-            .ok_or("施設がまだありません。「施設」の画面で建ててください。")?
+            .ok_or(crate::translation::source(
+                "RUST_ECONOMY_ERROR_FACILITY_MISSING",
+            ))?
             .position;
         let target = truth
             .cities()
             .first()
-            .ok_or("この地域には取引できる都市がありません。")?
+            .ok_or(crate::translation::source(
+                "RUST_ECONOMY_ERROR_CITY_MISSING",
+            ))?
             .position;
         let nearest = |position: Position| {
             network
@@ -946,7 +1017,7 @@ impl WorldSession {
                 .values()
                 .min_by_key(|n| distance_squared(position, n.position))
                 .map(|n| n.id)
-                .ok_or("運ぶ道がありません。道路をつないでください。".to_string())
+                .ok_or(crate::translation::source("RUST_ECONOMY_ERROR_TRANSPORT_ROAD").to_string())
         };
         let from = nearest(source)?;
         let to = nearest(target)?;
@@ -1053,7 +1124,7 @@ mod tests {
             view["terrain"]["geology_source"]
                 .as_str()
                 .unwrap()
-                .contains("初期踏査")
+                .contains(crate::translation::source("RUST_WORLD_GEOLOGY_SOURCE"))
         );
         assert!(view["knowledge"]["reports"].as_array().unwrap().is_empty());
         assert!(
@@ -1141,7 +1212,7 @@ mod tests {
             view["knowledge"]["reports"][0]["summary"]
                 .as_str()
                 .unwrap()
-                .starts_with("水の試料：塩分 ")
+                .starts_with(crate::translation::lead("RUST_WORLD_SURVEY_WATER_SUMMARY"))
         );
         assert!(state.region.conservation_audit().unwrap().is_balanced());
         state.validate_samples().unwrap();
@@ -1226,8 +1297,11 @@ mod tests {
         assert_eq!(state.save_json().unwrap(), restored.save_json().unwrap());
         let view = state.view().unwrap();
         let report = &view["knowledge"]["reports"][0];
-        assert!(report["summary"].as_str().unwrap().starts_with("地表は"));
-        assert!(report["summary"].as_str().unwrap().contains("主な成分："));
+        let summary = report["summary"].as_str().unwrap();
+        assert!(summary.starts_with(crate::translation::lead("RUST_WORLD_SURVEY_GROUND_SUMMARY")));
+        for piece in crate::translation::segments("RUST_WORLD_SURVEY_GROUND_SUMMARY") {
+            assert!(summary.contains(piece));
+        }
         assert!(
             report["measurements"]
                 .as_array()

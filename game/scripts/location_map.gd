@@ -60,7 +60,7 @@ func _draw() -> void:
 		draw_polyline(points, color, 2.0, true)
 		var source := points[0]
 		draw_circle(source, 4.0, color, true, -1, true)
-		var source_name: String = str({"salt":"食塩","brine":"鹹水","limestone":"石灰石","fuel_carbon":"燃料","reducing_carbon":"還元炭素","sulfur":"硫黄","sulfuric_acid":"硫酸"}.get(flow.get("material"),""))
+		var source_name: String = str({"salt":tr("location_map.draw.salt"),"brine":tr("location_map.draw.brine"),"limestone":tr("location_map.draw.limestone"),"fuel_carbon":tr("location_map.draw.fuel_carbon"),"reducing_carbon":tr("location_map.draw.reducing_carbon"),"sulfur":tr("location_map.draw.sulfur"),"sulfuric_acid":tr("location_map.draw.sulfuric_acid")}.get(flow.get("material"),""))
 		if not source_name.is_empty() and flow.get("direction") == "incoming":
 			_place_label(source, source_name, color)
 		index += 1
@@ -114,7 +114,7 @@ func _draw() -> void:
 		label_hits.append({"rect":box.grow(4),"id":int(item.id)})
 	if candidates.is_empty():
 		draw_rect(Rect2(_map_rect().position + Vector2(8, 60), Vector2(_map_rect().size.x - 16, 76)), Color("1A2029"))
-		draw_string(get_theme_default_font(), _map_rect().position + Vector2(20, 86), "評価できる既知の供給源がありません", HORIZONTAL_ALIGNMENT_LEFT, _map_rect().size.x - 32, 14, WARNING)
+		draw_string(get_theme_default_font(), _map_rect().position + Vector2(20, 86), tr("location_map.draw.legend"), HORIZONTAL_ALIGNMENT_LEFT, _map_rect().size.x - 32, 14, WARNING)
 
 func _gui_input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT: return
@@ -130,6 +130,6 @@ func _get_tooltip(at_position: Vector2) -> String:
 		for item: Dictionary in candidates:
 			if int(item.id) == int(hit.id):
 				if not item.has("total_cost_per_t"):
-					return "候補 #%d\n東 %.2f km / 南 %.2f km" % [int(item.id), float(item.x_m)/1000.0, float(item.z_m)/1000.0]
-				return "候補 #%d / %s\n%s 銀/t-Na₂CO₃\n東 %.2f km / 南 %.2f km\n△ 暫定・ゲーム上の簡略化" % [int(item.id), "硫酸塩法" if item.route == "leblanc" else "アンモニア法",Bar.grouped("%.3f" % float(item.total_cost_per_t)),float(item.x_m)/1000.0,float(item.z_m)/1000.0]
-	return "候補の数値ラベルをクリックして内訳と調達経路を表示"
+					return tr("location_map.get_tooltip.text") % [int(item.id), float(item.x_m)/1000.0, float(item.z_m)/1000.0]
+				return tr("location_map.get_tooltip.text_2") % [int(item.id), tr("location_map.get_tooltip.text_3") if item.route == "leblanc" else tr("location_map.get_tooltip.text_4"),Bar.grouped("%.3f" % float(item.total_cost_per_t)),float(item.x_m)/1000.0,float(item.z_m)/1000.0]
+	return tr("location_map.get_tooltip.text_5")

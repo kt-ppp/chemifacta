@@ -3,26 +3,33 @@ extends Control
 
 const Graph = preload("res://scripts/notebook_graph.gd")
 const SandboxBar = preload("res://scripts/sandbox_bar.gd")
-const STAGES := {
-	"Unobserved": "· 未観測", "Observed": "◉ 観測済み", "Candidate": "○ 候補",
-	"Verified": "◎ 検証済み", "Reproducible": "★ 再現性確認済み", "IndustrialEstablished": "▣ 工業的に確立済み",
-}
-const REASONS := {
-	"PredictedPilotAgreement": "工業的に確立済み", "PilotRecordRequired": "この運転を研究ノートに記録", "ReproducibilityRequired": "再現性確認済み",
-	"NoHypothesis": "仮説が未登録", "NotSupporting": "支持として登録されていません",
-	"PredictionNotPrior": "予測は結果の記録前に登録が必要", "BaselineNotPrior": "基準の記録が予測より後です",
-	"PredictionMismatch": "事前予測と一致しません", "NotIndependent": "別日または別分取が必要",
-	"SameMethodWithoutValidControl": "別手法または有効な対照が必要", "InvalidControl": "対照の条件が不適切",
-	"UncalibratedMeasurement": "計器の校正が必要", "BaselineNotSupporting": "基準が支持証拠ではありません",
-	"BaselineNotValidated": "基準が検証済みではありません", "ConditionsDiffer": "操作・条件・手法が異なります",
-	"ObservableMismatch": "比較する観測・測定が異なります", "QuantitativeComparisonRequired": "定量測定が必要",
-	"UnitMismatch": "単位が異なります", "OutsideUncertainty": "誤差上限の区間が重なりません",
-	"IndustrialAdapterRequired": "工業運転の検証は未対応",
-	"RelevantObservable": "観測・測定を関連付け", "SupportsHypothesis": "仮説を支持",
-	"ContradictsClaim": "主張との矛盾あり", "IndependentPredictedValidation": "事前予測付き独立検証が成立",
-	"IndependentAgreementWithinUncertainty": "同条件の独立再実験が誤差範囲で一致",
-}
-const UNITS := Graph.UNITS
+const SavedText = preload("res://scripts/saved_text.gd")
+static var STAGES: Dictionary:
+	get:
+		return {
+			"Unobserved": str(TranslationServer.translate("research_notebook.stages.unobserved")), "Observed": str(TranslationServer.translate("research_notebook.stages.observed")), "Candidate": str(TranslationServer.translate("research_notebook.stages.candidate")),
+			"Verified": str(TranslationServer.translate("research_notebook.stages.verified")), "Reproducible": str(TranslationServer.translate("research_notebook.stages.reproducible")), "IndustrialEstablished": str(TranslationServer.translate("research_notebook.stages.industrial_established")),
+		}
+static var REASONS: Dictionary:
+	get:
+		return {
+			"PredictedPilotAgreement": str(TranslationServer.translate("research_notebook.reasons.predicted_pilot_agreement")), "PilotRecordRequired": str(TranslationServer.translate("research_notebook.reasons.pilot_record_required")), "ReproducibilityRequired": str(TranslationServer.translate("research_notebook.reasons.reproducibility_required")),
+			"NoHypothesis": str(TranslationServer.translate("research_notebook.reasons.no_hypothesis")), "NotSupporting": str(TranslationServer.translate("research_notebook.reasons.not_supporting")),
+			"PredictionNotPrior": str(TranslationServer.translate("research_notebook.reasons.prediction_not_prior")), "BaselineNotPrior": str(TranslationServer.translate("research_notebook.reasons.baseline_not_prior")),
+			"PredictionMismatch": str(TranslationServer.translate("research_notebook.reasons.prediction_mismatch")), "NotIndependent": str(TranslationServer.translate("research_notebook.reasons.not_independent")),
+			"SameMethodWithoutValidControl": str(TranslationServer.translate("research_notebook.reasons.same_method_without_valid_control")), "InvalidControl": str(TranslationServer.translate("research_notebook.reasons.invalid_control")),
+			"UncalibratedMeasurement": str(TranslationServer.translate("research_notebook.reasons.uncalibrated_measurement")), "BaselineNotSupporting": str(TranslationServer.translate("research_notebook.reasons.baseline_not_supporting")),
+			"BaselineNotValidated": str(TranslationServer.translate("research_notebook.reasons.baseline_not_validated")), "ConditionsDiffer": str(TranslationServer.translate("research_notebook.reasons.conditions_differ")),
+			"ObservableMismatch": str(TranslationServer.translate("research_notebook.reasons.observable_mismatch")), "QuantitativeComparisonRequired": str(TranslationServer.translate("research_notebook.reasons.quantitative_comparison_required")),
+			"UnitMismatch": str(TranslationServer.translate("research_notebook.reasons.unit_mismatch")), "OutsideUncertainty": str(TranslationServer.translate("research_notebook.reasons.outside_uncertainty")),
+			"IndustrialAdapterRequired": str(TranslationServer.translate("research_notebook.reasons.industrial_adapter_required")),
+			"RelevantObservable": str(TranslationServer.translate("research_notebook.reasons.relevant_observable")), "SupportsHypothesis": str(TranslationServer.translate("research_notebook.reasons.supports_hypothesis")),
+			"ContradictsClaim": str(TranslationServer.translate("research_notebook.reasons.contradicts_claim")), "IndependentPredictedValidation": str(TranslationServer.translate("research_notebook.reasons.independent_predicted_validation")),
+			"IndependentAgreementWithinUncertainty": str(TranslationServer.translate("research_notebook.reasons.independent_agreement_within_uncertainty")),
+		}
+static var UNITS: Dictionary:
+	get:
+		return Graph.UNITS
 var notebook: RefCounted
 var state: Dictionary = {}
 var selected_records: Array = []
@@ -69,25 +76,25 @@ func _build_ui() -> void:
 	var shell := column(margin)
 	var header := row(shell)
 	header.add_child(label("CHEMIFACTA", "PanelTitle"))
-	header.add_child(label(" / 研究ノート", "ScreenTitle"))
+	header.add_child(label(tr("research_notebook.build_ui.label"), "ScreenTitle"))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	button(header, "アンモニアの回収", func(): load("res://scripts/recovery_panel.gd").open(self, "notebook")).name = "OpenAmmoniaRecovery"
-	button(header, "化学式ラボ", func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
-	button(header, "全体を保存", func(): _result(NotebookWorkspace.save_workspace(), "✓ 実験とノートを保存しました"))
-	button(header, "読み込み", _load_workspace)
-	status_label = label("実験 → 記録 → 比較 → 仮説 → 事前予測 → 検証", "MutedLabel")
+	button(header, tr("research_notebook.build_ui.text"), func(): load("res://scripts/recovery_panel.gd").open(self, "notebook")).name = "OpenAmmoniaRecovery"
+	button(header, tr("research_notebook.build_ui.text_2"), func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
+	button(header, tr("research_notebook.build_ui.text_3"), func(): _result(NotebookWorkspace.save_workspace(), tr("research_notebook.build_ui.text_4")))
+	button(header, tr("research_notebook.build_ui.text_5"), _load_workspace)
+	status_label = label(tr("research_notebook.build_ui.status_label"), "MutedLabel")
 	status_label.custom_minimum_size.y = 28
 	shell.add_child(status_label)
 	var body := row(shell)
 	body.add_theme_constant_override("separation", 16)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var left := panel(body, "実験記録", 312)
+	var left := panel(body, tr("research_notebook.build_ui.left"), 312)
 	var filters := row(left)
-	_sample_filter = option(column(filters), "試料で絞り込み")
+	_sample_filter = option(column(filters), tr("research_notebook.build_ui.sample_filter"))
 	_sample_filter.name = "SampleFilter"
-	_template_filter = option(column(filters), "テンプレート")
+	_template_filter = option(column(filters), tr("research_notebook.build_ui.template_filter"))
 	_template_filter.name = "TemplateFilter"
 	_sample_filter.item_selected.connect(func(_i: int): _render_records())
 	_template_filter.item_selected.connect(func(_i: int): _render_records())
@@ -95,15 +102,15 @@ func _build_ui() -> void:
 	scroll.custom_minimum_size.y = 228
 	scroll.size_flags_stretch_ratio = 0.42
 	_record_rows = column(scroll)
-	left.add_child(label("記録の詳細 / 行を押すと展開", "SectionTitle"))
+	left.add_child(label(tr("research_notebook.build_ui.label_2"), "SectionTitle"))
 	var detail_scroll := scrollbox(left)
 	detail_scroll.name = "RecordDetailScroll"
 	_detail_rows = column(detail_scroll)
-	var center := panel(body, "条件と測定の比較")
+	var center := panel(body, tr("research_notebook.build_ui.center"))
 	center.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var axes := row(center)
-	_x_axis = option(column(axes), "X 条件")
-	_y_axis = option(column(axes), "Y 測定・対象")
+	_x_axis = option(column(axes), tr("research_notebook.build_ui.x_axis"))
+	_y_axis = option(column(axes), tr("research_notebook.build_ui.y_axis"))
 	_x_axis.item_selected.connect(func(_i: int): update_graph())
 	_y_axis.item_selected.connect(func(_i: int): update_graph())
 	graph = Graph.new()
@@ -115,48 +122,48 @@ func _build_ui() -> void:
 	legend_scroll.custom_minimum_size.y = 72
 	legend_scroll.size_flags_vertical = Control.SIZE_FILL
 	_legend = column(legend_scroll)
-	center.add_child(label("誤差棒：標準不確かさ u。点は実測のみ。\n体積の mL 表示は m³ からの単位換算です。", "NoteLabel", true))
+	center.add_child(label(tr("research_notebook.build_ui.label_3"), "NoteLabel", true))
 	var samples_scroll := scrollbox(center)
 	samples_scroll.custom_minimum_size.y = 48
 	samples_scroll.size_flags_vertical = Control.SIZE_FILL
 	_sample_rows = column(samples_scroll)
-	button(center, "未知試料・同定候補を編集", _sample_dialog)
-	var right := panel(body, "主張と証拠", 336)
+	button(center, tr("research_notebook.build_ui.text_6"), _sample_dialog)
+	var right := panel(body, tr("research_notebook.build_ui.right"), 336)
 	var controls := scrollbox(right)
 	controls.name = "ClaimControlsScroll"
 	var fields := column(controls)
 	_claim_rows = column(fields)
-	button(fields, "＋ 主張を追加", _claim_dialog)
-	fields.add_child(label("仮説", "SectionTitle"))
-	_hypothesis = edit(fields, "説明・検証したい仮説")
-	button(fields, "仮説を更新", func():
-		if _result(notebook.set_hypothesis(selected_claim, _hypothesis.text), "仮説を更新しました"):
+	button(fields, tr("research_notebook.build_ui.text_7"), _claim_dialog)
+	fields.add_child(label(tr("research_notebook.build_ui.label_4"), "SectionTitle"))
+	_hypothesis = edit(fields, tr("research_notebook.build_ui.hypothesis"))
+	button(fields, tr("research_notebook.build_ui.text_8"), func():
+		if _result(notebook.set_hypothesis(selected_claim, _hypothesis.text), tr("research_notebook.build_ui.text_9")):
 			refresh())
-	button(fields, "＋ 事前予測を登録", _prediction_dialog)
+	button(fields, tr("research_notebook.build_ui.text_10"), _prediction_dialog)
 	_prediction_rows = column(fields)
-	fields.add_child(label("選択した記録を証拠にする", "SectionTitle"))
-	_datum = option(fields, "観察・測定")
-	_stance = option(fields, "主張との関係")
-	for entry in [["支持", "Supports"], ["矛盾", "Contradicts"], ["関連", "Related"]]:
+	fields.add_child(label(tr("research_notebook.build_ui.label_5"), "SectionTitle"))
+	_datum = option(fields, tr("research_notebook.build_ui.datum"))
+	_stance = option(fields, tr("research_notebook.build_ui.stance"))
+	for entry in [[tr("research_notebook.build_ui.text_11"), "Supports"], [tr("research_notebook.build_ui.text_12"), "Contradicts"], [tr("research_notebook.build_ui.text_13"), "Related"]]:
 		add_option(_stance, entry[0], entry[1])
-	_role = option(fields, "証拠の役割")
-	for entry in [["観測・候補", "Observation"], ["事前予測付き検証", "Validation"], ["同条件の再現実験", "Reproduction"]]:
+	_role = option(fields, tr("research_notebook.build_ui.role"))
+	for entry in [[tr("research_notebook.build_ui.text_14"), "Observation"], [tr("research_notebook.build_ui.text_15"), "Validation"], [tr("research_notebook.build_ui.text_16"), "Reproduction"]]:
 		add_option(_role, entry[0], entry[1])
-	_baseline = option(fields, "基準の支持証拠")
-	_prediction = option(fields, "登録済みの予測")
-	_control = option(fields, "対照の測定（任意・予測と同じ期待結果）")
-	_rationale = edit(fields, "支持・矛盾と判断した理由（必須）")
-	button(fields, "証拠を紐付ける", link_selected_evidence)
-	_assessment = label("主張を選択してください。", "NoteLabel", true)
+	_baseline = option(fields, tr("research_notebook.build_ui.baseline"))
+	_prediction = option(fields, tr("research_notebook.build_ui.prediction"))
+	_control = option(fields, tr("research_notebook.build_ui.control"))
+	_rationale = edit(fields, tr("research_notebook.build_ui.rationale"))
+	button(fields, tr("research_notebook.build_ui.text_17"), link_selected_evidence)
+	_assessment = label(tr("research_notebook.build_ui.assessment"), "NoteLabel", true)
 	_assessment.name = "ClaimAssessment"
 	fields.add_child(_assessment)
-	right.add_child(label("△ 段階は証拠の支持状態。化学的な正解の保証ではありません。", "WarningLabel", true))
+	right.add_child(label(tr("research_notebook.build_ui.label_6"), "WarningLabel", true))
 
 
 func refresh() -> void:
 	notebook = NotebookWorkspace.notebook
 	if notebook == null:
-		status_label.text = "! NotebookSession を読み込めません。"
+		status_label.text = tr("research_notebook.refresh.status_label_text")
 		return
 	state = notebook.get_state()
 	if not state.get("ok", false):
@@ -164,18 +171,18 @@ func refresh() -> void:
 		return
 	clear(_sample_rows)
 	for sample: Dictionary in state.samples:
-		_sample_rows.add_child(label(str(sample.label) + " / 同定候補", "AccentLabel"))
-		_sample_rows.add_child(label("; ".join(sample.identification_candidates) if not sample.identification_candidates.is_empty() else "候補は未記入", "NoteLabel", true))
+		_sample_rows.add_child(label(str(sample.label) + tr("research_notebook.refresh.label"), "AccentLabel"))
+		_sample_rows.add_child(label("; ".join(sample.identification_candidates) if not sample.identification_candidates.is_empty() else tr("research_notebook.refresh.label_2"), "NoteLabel", true))
 	var sample_value: Variant = value(_sample_filter)
 	var template_value: Variant = value(_template_filter)
 	_sample_filter.clear()
 	_template_filter.clear()
-	add_option(_sample_filter, "すべての試料", 0)
-	add_option(_template_filter, "すべての手順", 0)
+	add_option(_sample_filter, tr("research_notebook.refresh.option"), 0)
+	add_option(_template_filter, tr("research_notebook.refresh.option_2"), 0)
 	for sample: Dictionary in state.samples:
 		add_option(_sample_filter, str(sample.label), sample.id)
 	for template: Dictionary in state.templates:
-		add_option(_template_filter, "#%d %s" % [int(template.id), template.title], template.id)
+		add_option(_template_filter, "#%d %s" % [int(template.id), SavedText.display(template.title)], template.id)
 	choose(_sample_filter, sample_value)
 	choose(_template_filter, template_value)
 	if selected_record == 0 and not state.records.is_empty():
@@ -203,7 +210,7 @@ func _render_records() -> void:
 		found += 1
 		var line := row(_record_rows)
 		var include := CheckBox.new()
-		include.tooltip_text = "比較グラフに含める"
+		include.tooltip_text = tr("research_notebook.render_records.include_tooltip_text")
 		include.button_pressed = selected_records.has(int(meta.id))
 		include.toggled.connect(func(enabled: bool):
 			if enabled and not selected_records.has(int(meta.id)):
@@ -213,16 +220,16 @@ func _render_records() -> void:
 			update_graph())
 		line.add_child(include)
 		var date: Dictionary = meta.date
-		var entry := button(line, "#%03d  第%d日 %02d:%02d\n%s\n%s / %d 操作" % [int(meta.id), int(date.day), int(date.second_of_day) / 3600, (int(date.second_of_day) % 3600) / 60, meta.purpose, sample_label(meta), record.steps.size()], select_record.bind(int(meta.id)))
+		var entry := button(line, tr("research_notebook.render_records.entry") % [int(meta.id), int(date.day), int(date.second_of_day) / 3600, (int(date.second_of_day) % 3600) / 60, SavedText.display(meta.purpose), sample_label(meta), record.steps.size()], select_record.bind(int(meta.id)))
 		entry.name = "Record_%d" % int(meta.id)
 		entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		entry.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		entry.tooltip_text = "%s\n手法：%s / 分取：%s" % [meta.purpose, meta.method, meta.aliquot]
+		entry.tooltip_text = tr("research_notebook.render_records.entry_tooltip_text") % [SavedText.display(meta.purpose), SavedText.display(meta.method), meta.aliquot]
 		entry.toggle_mode = true
 		entry.set_pressed_no_signal(selected_record == int(meta.id))
 	if found == 0:
-		_record_rows.add_child(label("記録はありません。実験台の\n「ノートに記録」から追加します。", "MutedLabel", true))
+		_record_rows.add_child(label(tr("research_notebook.render_records.label"), "MutedLabel", true))
 
 
 func select_record(id: int) -> void:
@@ -237,13 +244,13 @@ func _render_detail() -> void:
 	_datum.clear()
 	var record := record_by_id(selected_record)
 	if record.is_empty():
-		_detail_rows.add_child(label("記録を選択してください。", "MutedLabel"))
+		_detail_rows.add_child(label(tr("research_notebook.render_detail.label"), "MutedLabel"))
 		return
 	var meta: Dictionary = record.metadata
-	_detail_rows.add_child(label("#%03d  %s" % [int(meta.id), meta.purpose], "AccentLabel", true))
-	_detail_rows.add_child(label("%s / 手法：%s\n分取：%s" % [sample_label(meta), meta.method, meta.aliquot], "NoteLabel", true))
+	_detail_rows.add_child(label("#%03d  %s" % [int(meta.id), SavedText.display(meta.purpose)], "AccentLabel", true))
+	_detail_rows.add_child(label(tr("research_notebook.render_detail.label_2") % [sample_label(meta), SavedText.display(meta.method), meta.aliquot], "NoteLabel", true))
 	if not str(meta.notes).is_empty():
-		_detail_rows.add_child(label(str(meta.notes), "NoteLabel", true))
+		_detail_rows.add_child(label(SavedText.display_lines(meta.notes), "NoteLabel", true))
 	for index in range(record.steps.size()):
 		var step: Dictionary = record.steps[index]
 		var report: Dictionary = step.report
@@ -252,8 +259,8 @@ func _render_detail() -> void:
 		for datum_index in range(report.measurements.size()):
 			var reading: Dictionary = report.measurements[datum_index]
 			var reading_text := quantity_text(reading)
-			details.append(reading_text + " / " + ("校正済み" if reading.calibration == "Calibrated" else "未校正"))
-			details.append("分解能 %.6f / 誤差上限 %.6f %s\n± は標準不確かさ u。" % [float(reading.resolution), float(reading.maximum_error), str(UNITS.get(reading.unit, reading.unit))])
+			details.append(reading_text + " / " + (tr("research_notebook.render_detail.text") if reading.calibration == "Calibrated" else tr("research_notebook.render_detail.text_2")))
+			details.append(tr("research_notebook.render_detail.text_3") % [float(reading.resolution), float(reading.maximum_error), str(UNITS.get(reading.unit, reading.unit))])
 			add_option(_datum, "%02d %s" % [index + 1, reading_text], {"record": meta.id, "step": index, "datum": {"Measurement": datum_index}})
 		for datum_index in range(report.observations.size()):
 			var observation: Dictionary = report.observations[datum_index]
@@ -261,8 +268,8 @@ func _render_detail() -> void:
 			details.append(observed)
 			add_option(_datum, "%02d %s" % [index + 1, observed], {"record": meta.id, "step": index, "datum": {"Observation": datum_index}})
 		if report.get("indicator") is Dictionary:
-			details.append("指示薬：" + color_name(str(report.indicator.get("color", "未判定"))))
-			add_option(_datum, "%02d 指示薬" % (index + 1), {"record": meta.id, "step": index, "datum": "Indicator"})
+			details.append(tr("research_notebook.render_detail.text_4") + color_name(str(report.indicator.get("color", tr("research_notebook.render_detail.text_5")))))
+			add_option(_datum, tr("research_notebook.render_detail.option") % (index + 1), {"record": meta.id, "step": index, "datum": "Indicator"})
 		var notices: Array = report.get("notices", [])
 		if not details.is_empty():
 			text += "\n" + details[0]
@@ -312,7 +319,7 @@ func _render_axes() -> void:
 func update_graph() -> void:
 	clear(_legend)
 	if notebook == null or value(_x_axis) == null or value(_y_axis) == null or selected_records.is_empty():
-		graph.clear_plot("記録・条件・測定を選択してください。")
+		graph.clear_plot(tr("research_notebook.update_graph.text"))
 		return
 	var ids: Array[int] = []
 	for id: Variant in selected_records:
@@ -327,7 +334,7 @@ func update_graph() -> void:
 		if drawn.has(point.record):
 			continue
 		drawn.append(point.record)
-		var legend_label := label("● #%03d  %s" % [int(point.record), record_by_id(int(point.record)).metadata.purpose], "NoteLabel")
+		var legend_label := label("● #%03d  %s" % [int(point.record), SavedText.display(record_by_id(int(point.record)).metadata.purpose)], "NoteLabel")
 		legend_label.add_theme_color_override("font_color", Color(Graph.SERIES_COLORS[(drawn.size() - 1) % 6]))
 		legend_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_legend.add_child(legend_label)
@@ -352,12 +359,12 @@ func _render_claims() -> void:
 
 func _render_controls() -> void:
 	_control.clear()
-	add_option(_control, "対照なし（別の手法で検証）", null)
+	add_option(_control, tr("research_notebook.render_controls.option"), null)
 	for record: Dictionary in state.records:
 		for step in range(record.steps.size()):
 			for index in range(record.steps[step].report.measurements.size()):
 				var reading: Dictionary = record.steps[step].report.measurements[index]
-				add_option(_control, "#%d 操作%d %s" % [int(record.metadata.id), step + 1, quantity_text(reading)], {"record": record.metadata.id, "step": step, "datum": {"Measurement": index}})
+				add_option(_control, tr("research_notebook.render_controls.option_2") % [int(record.metadata.id), step + 1, quantity_text(reading)], {"record": record.metadata.id, "step": step, "datum": {"Measurement": index}})
 
 
 func select_claim(id: int) -> void:
@@ -372,36 +379,36 @@ func _render_claim_detail() -> void:
 	var claim := claim_by_id(selected_claim)
 	_hypothesis.text = str(claim.get("hypothesis", "")) if claim.get("hypothesis") != null else ""
 	if claim.is_empty():
-		_assessment.text = "主張を追加し、観察・測定を紐付けます。"
+		_assessment.text = tr("research_notebook.render_claim_detail.assessment_text")
 		return
 	for evidence: Dictionary in claim.evidence.values():
 		if evidence.stance == "Supports":
-			add_option(_baseline, "証拠 #%d / 記録 #%d" % [int(evidence.id), int(evidence.source.record)], evidence.id)
+			add_option(_baseline, tr("research_notebook.render_claim_detail.option") % [int(evidence.id), int(evidence.source.record)], evidence.id)
 	for registered: Dictionary in claim.predictions.values():
 		var prediction: Dictionary = registered.prediction
 		add_option(_prediction, "#%d %s" % [int(prediction.id), prediction.statement], prediction.id)
-		_prediction_rows.add_child(label("予測 #%d：%s" % [int(prediction.id), prediction.statement], "NoteLabel", true))
+		_prediction_rows.add_child(label(tr("research_notebook.render_claim_detail.label") % [int(prediction.id), prediction.statement], "NoteLabel", true))
 	var result: Dictionary = notebook.assess_claim(selected_claim)
 	var assessment: Dictionary = result.get("assessment", {})
 	var lines: Array[String] = [str(STAGES.get(str(assessment.get("stage", "")), ""))]
 	for explanation: Dictionary in assessment.get("explanations", []):
-		lines.append("証拠 #%d → 記録 #%d / 操作 %d" % [int(explanation.evidence), int(explanation.source.record), int(explanation.source.step) + 1])
+		lines.append(tr("research_notebook.render_claim_detail.text") % [int(explanation.evidence), int(explanation.source.record), int(explanation.source.step) + 1])
 		for contribution: String in explanation.contributions:
-			lines.append("✓ " + str(REASONS.get(contribution, "根拠を関連付け")))
+			lines.append("✓ " + str(REASONS.get(contribution, tr("research_notebook.render_claim_detail.text_2"))))
 		for limitation: String in explanation.limitations:
-			lines.append("△ " + str(REASONS.get(limitation, "追加の検証が必要")))
+			lines.append("△ " + str(REASONS.get(limitation, tr("research_notebook.render_claim_detail.text_3"))))
 	_assessment.text = "\n".join(lines)
 
 
 func link_selected_evidence() -> void:
 	var claim := claim_by_id(selected_claim)
 	if claim.is_empty() or value(_datum) == null:
-		_result(NotebookWorkspace.failure("主張と証拠に使う観測・測定を選んでください。"))
+		_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error")))
 		return
 	var role: Variant = "Observation"
 	if value(_role) == "Validation":
 		if value(_baseline) == null or value(_prediction) == null:
-			_result(NotebookWorkspace.failure("検証には基準の支持証拠と登録済み予測が必要です。"))
+			_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_2")))
 			return
 		var control: Variant = null
 		if value(_control) != null:
@@ -411,21 +418,21 @@ func link_selected_evidence() -> void:
 		role = {"Validation": {"prediction": value(_prediction), "baseline": value(_baseline), "control": control}}
 	elif value(_role) == "Reproduction":
 		if value(_baseline) == null:
-			_result(NotebookWorkspace.failure("再現実験の基準となる検証証拠を選んでください。"))
+			_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_3")))
 			return
 		role = {"Reproduction": {"baseline": value(_baseline)}}
 	var id := NotebookWorkspace.next_id(claim.evidence.values())
-	if _result(notebook.link_evidence(selected_claim, {"id": id, "source": value(_datum), "stance": value(_stance), "rationale": _rationale.text, "role": role}), "✓ 証拠を関連付け、段階を再判定しました"):
+	if _result(notebook.link_evidence(selected_claim, {"id": id, "source": value(_datum), "stance": value(_stance), "rationale": _rationale.text, "role": role}), tr("research_notebook.link_selected_evidence.text")):
 		refresh()
 
 
 func _claim_dialog() -> void:
-	var dialog := form_dialog("主張を追加")
+	var dialog := form_dialog(tr("research_notebook.claim_dialog.dialog"))
 	var content: VBoxContainer = dialog.get_meta("content")
-	var statement := edit(content, "例：試料Aは塩化物を含む可能性がある")
+	var statement := edit(content, tr("research_notebook.claim_dialog.statement"))
 	dialog.confirmed.connect(func():
 		var id := NotebookWorkspace.next_id(state.claims)
-		if _result(notebook.add_claim(id, statement.text), "主張を追加しました"):
+		if _result(notebook.add_claim(id, statement.text), tr("research_notebook.claim_dialog.text")):
 			selected_claim = id
 			refresh()
 			dialog.queue_free())
@@ -435,20 +442,20 @@ func _claim_dialog() -> void:
 func _prediction_dialog() -> void:
 	var claim := claim_by_id(selected_claim)
 	if claim.is_empty():
-		_result(NotebookWorkspace.failure("予測を登録する主張を選んでください。"))
+		_result(NotebookWorkspace.failure(tr("research_notebook.prediction_dialog.error")))
 		return
-	var dialog := form_dialog("実験の前に予測を登録")
+	var dialog := form_dialog(tr("research_notebook.prediction_dialog.dialog"))
 	var content: VBoxContainer = dialog.get_meta("content")
-	content.add_child(label("△ 結果の記録より前に登録。検証には別日・別分取と、別手法または対照が必要です。", "WarningLabel", true))
-	var statement := edit(content, "予測の説明（必須）")
-	var kind := option(content, "予測する結果")
-	for entry in [["測定値と誤差上限", "Measurement"], ["白い沈殿が現れる", "PrecipitateAppeared"], ["白い固体が見える", "SolidPresent"], ["目立った変化なし", "NoVisibleChange"]]:
+	content.add_child(label(tr("research_notebook.prediction_dialog.label"), "WarningLabel", true))
+	var statement := edit(content, tr("research_notebook.prediction_dialog.statement"))
+	var kind := option(content, tr("research_notebook.prediction_dialog.kind"))
+	for entry in [[tr("research_notebook.prediction_dialog.text"), "Measurement"], [tr("research_notebook.prediction_dialog.text_2"), "PrecipitateAppeared"], [tr("research_notebook.prediction_dialog.text_3"), "SolidPresent"], [tr("research_notebook.prediction_dialog.text_4"), "NoVisibleChange"]]:
 		add_option(kind, entry[0], entry[1])
-	var unit := option(content, "量・単位")
-	for entry in [["pH", "Ph"], ["温度 / K", "Kelvin"], ["質量 / kg", "Kilogram"], ["体積 / m³", "CubicMetre"]]:
+	var unit := option(content, tr("research_notebook.prediction_dialog.unit"))
+	for entry in [["pH", "Ph"], [tr("research_notebook.prediction_dialog.text_5"), "Kelvin"], [tr("research_notebook.prediction_dialog.text_6"), "Kilogram"], [tr("research_notebook.prediction_dialog.text_7"), "CubicMetre"]]:
 		add_option(unit, entry[0], entry[1])
-	var predicted := number(content, "予測値", -100000, 100000, 0.001, 7)
-	var bound := number(content, "予測の誤差上限", 0, 100000, 0.001, 0.1)
+	var predicted := number(content, tr("research_notebook.prediction_dialog.predicted"), -100000, 100000, 0.001, 7)
+	var bound := number(content, tr("research_notebook.prediction_dialog.bound"), 0, 100000, 0.001, 0.1)
 	dialog.confirmed.connect(func():
 		var expected: Dictionary
 		if value(kind) == "Measurement":
@@ -460,22 +467,22 @@ func _prediction_dialog() -> void:
 		var predictions: Array = []
 		for registered: Dictionary in claim.predictions.values():
 			predictions.append(registered.prediction)
-		if _result(notebook.register_prediction(selected_claim, {"id": NotebookWorkspace.next_id(predictions), "statement": statement.text, "expected": expected}), "✓ 事前予測を登録しました。これから検証実験を行ってください。"):
+		if _result(notebook.register_prediction(selected_claim, {"id": NotebookWorkspace.next_id(predictions), "statement": statement.text, "expected": expected}), tr("research_notebook.prediction_dialog.text_8")):
 			refresh()
 			dialog.queue_free())
 	dialog.popup_centered(Vector2i(560, 440))
 
 
 func _sample_dialog() -> void:
-	var dialog := form_dialog("未知試料 / プレイヤーの同定候補")
+	var dialog := form_dialog(tr("research_notebook.sample_dialog.dialog"))
 	var content: VBoxContainer = dialog.get_meta("content")
-	var choice := option(content, "試料")
-	add_option(choice, "＋ 新しい試料", 0)
+	var choice := option(content, tr("research_notebook.sample_dialog.choice"))
+	add_option(choice, tr("research_notebook.sample_dialog.option"), 0)
 	for sample: Dictionary in state.samples:
 		add_option(choice, sample.label, sample.id)
-	var sample_name := edit(content, "試料のラベル（例：試料 A）")
-	var candidates := edit(content, "同定候補（自由記述、複数は ; で区切る）")
-	content.add_child(label("候補はプレイヤーの仮説です。組成・純度・正体を自動同定しません。", "NoteLabel", true))
+	var sample_name := edit(content, tr("research_notebook.sample_dialog.sample_name"))
+	var candidates := edit(content, tr("research_notebook.sample_dialog.candidates"))
+	content.add_child(label(tr("research_notebook.sample_dialog.label"), "NoteLabel", true))
 	choice.item_selected.connect(func(_index: int):
 		for sample: Dictionary in state.samples:
 			if sample.id == value(choice):
@@ -489,14 +496,14 @@ func _sample_dialog() -> void:
 		var id := int(value(choice))
 		if id == 0:
 			id = NotebookWorkspace.next_id(state.samples)
-		if _result(notebook.set_sample({"id": id, "label": sample_name.text, "identification_candidates": guesses}), "試料ラベルと同定候補を保存しました"):
+		if _result(notebook.set_sample({"id": id, "label": sample_name.text, "identification_candidates": guesses}), tr("research_notebook.sample_dialog.text")):
 			refresh()
 			dialog.queue_free())
 	dialog.popup_centered(Vector2i(560, 280))
 
 
 func _load_workspace() -> void:
-	if _result(NotebookWorkspace.load_workspace(), "✓ 実験と研究ノートを復元しました"):
+	if _result(NotebookWorkspace.load_workspace(), tr("research_notebook.load_workspace.text")):
 		selected_record = 0
 		selected_claim = 0
 		selected_records.clear()
@@ -505,7 +512,7 @@ func _load_workspace() -> void:
 
 func _result(response: Dictionary, success: String = "") -> bool:
 	var ok := bool(response.get("ok", false))
-	status_label.text = success if ok else str(response.get("error", {}).get("message", "操作に失敗しました。"))
+	status_label.text = success if ok else str(response.get("error", {}).get("message", tr("research_notebook.result.text")))
 	status_label.theme_type_variation = "SuccessLabel" if ok else "DangerLabel"
 	status_label.tooltip_text = status_label.text
 	return ok
@@ -529,13 +536,13 @@ func sample_label(metadata: Dictionary) -> String:
 	for sample: Dictionary in state.get("samples", []):
 		if sample.id == metadata.get("sample_id"):
 			return str(sample.label)
-	return "試料未指定"
+	return tr("research_notebook.sample_label.text")
 
 
 static func condition_label(key: String) -> String:
 	if key in ["base_volume", "added_volume"]:
-		return "添加体積（申告値）"
-	return key.replace("fraction", "分取割合").replace("temperature_k", "設定温度").replace("tare_kg", "風袋").replace("step.", "操作.")
+		return str(TranslationServer.translate("research_notebook.condition_label.text"))
+	return key.replace("fraction", str(TranslationServer.translate("research_notebook.condition_label.text_2"))).replace("temperature_k", str(TranslationServer.translate("research_notebook.condition_label.text_3"))).replace("tare_kg", str(TranslationServer.translate("research_notebook.condition_label.text_4"))).replace("step.", str(TranslationServer.translate("research_notebook.condition_label.text_5")))
 
 
 static func quantity(value_number: float, unit: String, uncertainty: float = 0, bound: float = 0) -> Dictionary:
@@ -552,33 +559,33 @@ static func quantity_text(reading: Dictionary) -> String:
 
 static func operation_text(operation: Variant) -> String:
 	if not operation is Dictionary or operation.is_empty():
-		return "モデル設定（非公開）"
+		return str(TranslationServer.translate("research_notebook.operation_text.text"))
 	var kind := str(operation.keys()[0])
 	var data: Dictionary = operation[kind] if operation[kind] is Dictionary else {}
 	match kind:
-		"RunAmmoniaTestTower": return "小型の試験塔"
-		"RecordAmmoniaFactory": return "実績の回収率"
-		"DistillAmmonia": return "蒸留して気体を吸収瓶へ"
-		"RecoverAmmoniaPilot": return "アンモニアの回収"
-		"CalculateAmmoniaRecovery": return "回収率を計算する"
-		"Transfer": return "%s → %s / 分取 %.4f" % [data.get("from", "容器"), data.get("to", "容器"), float(data.get("fraction", 0))]
-		"SetBath": return "恒温槽 / %s K" % str(data.get("temperature_k", "解除"))
-		"Calibrate": return "%s / 校正" % data.get("instrument", "計器")
-		"Measure": return "%s / 測定 %s" % [vessel_name(str(data.get("vessel", ""))), instrument_name(str(data.get("instrument", "")))]
-		"Observe": return "%s / 観察" % data.get("vessel", "容器")
-		"Mix": return "%s / 混合" % data.get("vessel", "容器")
-		"Advance": return "%.0f s 経過" % float(data.get("seconds", 0))
-		"SetHeater": return "加熱 %.2f W" % float(data.get("power_w", 0))
-		"WeighAdd": return "秤量分取 %.4f kg" % float(data.get("mass_kg", 0))
-		"FlameTest": return vessel_name(str(data.get("vessel", ""))) + " / 炎色反応"
-		"FilterWet": return "湿式ろ過（付着母液あり）"
-		"WashCrystals": return "結晶の洗浄 / 水基準 %.1f mL" % (float(data.get("wash_water_kg", 0)) * 1000)
-		"EvaporateFor": return "蒸発 %.0f s / %.0f W" % [float(data.get("seconds", 0)), float(data.get("power_w", 0))]
-		"Filter": return "ろ過"
-		"Indicate": return "指示薬で観測"
-		"Evaporate": return "蒸発 %.4f kg" % float(data.get("water_kg", 0))
-		"Dry": return "乾燥"
-	return "公開操作（表示は未対応）"
+		"RunAmmoniaTestTower": return str(TranslationServer.translate("research_notebook.operation_text.text_2"))
+		"RecordAmmoniaFactory": return str(TranslationServer.translate("research_notebook.operation_text.text_3"))
+		"DistillAmmonia": return str(TranslationServer.translate("research_notebook.operation_text.text_4"))
+		"RecoverAmmoniaPilot": return str(TranslationServer.translate("research_notebook.build_ui.text"))
+		"CalculateAmmoniaRecovery": return str(TranslationServer.translate("research_notebook.operation_text.text_5"))
+		"Transfer": return str(TranslationServer.translate("research_notebook.operation_text.text_6")) % [data.get("from", str(TranslationServer.translate("research_notebook.operation_text.text_7"))), data.get("to", str(TranslationServer.translate("research_notebook.operation_text.text_7"))), float(data.get("fraction", 0))]
+		"SetBath": return str(TranslationServer.translate("research_notebook.operation_text.text_8")) % str(data.get("temperature_k", str(TranslationServer.translate("research_notebook.operation_text.text_9"))))
+		"Calibrate": return str(TranslationServer.translate("research_notebook.operation_text.text_10")) % data.get("instrument", str(TranslationServer.translate("research_notebook.operation_text.text_11")))
+		"Measure": return str(TranslationServer.translate("research_notebook.operation_text.text_12")) % [vessel_name(str(data.get("vessel", ""))), instrument_name(str(data.get("instrument", "")))]
+		"Observe": return str(TranslationServer.translate("research_notebook.operation_text.text_13")) % data.get("vessel", str(TranslationServer.translate("research_notebook.operation_text.text_7")))
+		"Mix": return str(TranslationServer.translate("research_notebook.operation_text.text_14")) % data.get("vessel", str(TranslationServer.translate("research_notebook.operation_text.text_7")))
+		"Advance": return str(TranslationServer.translate("research_notebook.operation_text.text_15")) % float(data.get("seconds", 0))
+		"SetHeater": return str(TranslationServer.translate("research_notebook.operation_text.text_16")) % float(data.get("power_w", 0))
+		"WeighAdd": return str(TranslationServer.translate("research_notebook.operation_text.text_17")) % float(data.get("mass_kg", 0))
+		"FlameTest": return vessel_name(str(data.get("vessel", ""))) + str(TranslationServer.translate("research_notebook.operation_text.text_18"))
+		"FilterWet": return str(TranslationServer.translate("research_notebook.operation_text.text_19"))
+		"WashCrystals": return str(TranslationServer.translate("research_notebook.operation_text.text_20")) % (float(data.get("wash_water_kg", 0)) * 1000)
+		"EvaporateFor": return str(TranslationServer.translate("research_notebook.operation_text.text_21")) % [float(data.get("seconds", 0)), float(data.get("power_w", 0))]
+		"Filter": return str(TranslationServer.translate("research_notebook.operation_text.text_22"))
+		"Indicate": return str(TranslationServer.translate("research_notebook.operation_text.text_23"))
+		"Evaporate": return str(TranslationServer.translate("research_notebook.operation_text.text_24")) % float(data.get("water_kg", 0))
+		"Dry": return str(TranslationServer.translate("research_notebook.operation_text.text_25"))
+	return str(TranslationServer.translate("research_notebook.operation_text.text_26"))
 
 
 static func observation_text(kind: Variant) -> String:
@@ -588,36 +595,36 @@ static func observation_text(kind: Variant) -> String:
 		name = str(kind.keys()[0])
 		if kind[name] is Dictionary and kind[name].has("color"):
 			color = "（" + color_name(str(kind[name].color)) + "）"
-	return str({"PungentGasEvolving": "刺激臭のある気体が出ている", "GasEvolutionStopped": "気体が出なくなった", "PrecipitateAppeared": "沈殿が現れた", "SolidPresent": "固体を観測", "Turbid": "濁りを観測", "SolidDisappeared": "固体が消えた", "NoVisibleChange": "目立った変化なし", "SolventLevelFell": "液面が下がった", "FlameColor": "炎色を観測", "FlameMasked": "強い黄色のため他の弱い色の有無は判定できません"}.get(name, "観察（表示未対応）")) + color
+	return str({"PungentGasEvolving": str(TranslationServer.translate("research_notebook.observation_text.pungent_gas_evolving")), "GasEvolutionStopped": str(TranslationServer.translate("research_notebook.observation_text.gas_evolution_stopped")), "PrecipitateAppeared": str(TranslationServer.translate("research_notebook.observation_text.precipitate_appeared")), "SolidPresent": str(TranslationServer.translate("research_notebook.observation_text.solid_present")), "Turbid": str(TranslationServer.translate("research_notebook.observation_text.turbid")), "SolidDisappeared": str(TranslationServer.translate("research_notebook.observation_text.solid_disappeared")), "NoVisibleChange": str(TranslationServer.translate("research_notebook.prediction_dialog.text_4")), "SolventLevelFell": str(TranslationServer.translate("research_notebook.observation_text.solvent_level_fell")), "FlameColor": str(TranslationServer.translate("research_notebook.observation_text.flame_color")), "FlameMasked": str(TranslationServer.translate("research_notebook.observation_text.flame_masked"))}.get(name, str(TranslationServer.translate("research_notebook.observation_text.text")))) + color
 
 
 static func color_name(color: String) -> String:
-	return str({"White": "白色", "Colorless": "無色", "Red": "赤色", "Orange": "橙色", "YellowOrange": "黄橙色", "Yellow": "黄色", "Green": "緑色", "Blue": "青色", "RedViolet": "赤紫色", "Violet": "紫色", "OrangeRed": "橙赤色"}.get(color, "色は未判定"))
+	return str({"White": str(TranslationServer.translate("research_notebook.color_name.white")), "Colorless": str(TranslationServer.translate("research_notebook.color_name.colorless")), "Red": str(TranslationServer.translate("research_notebook.color_name.red")), "Orange": str(TranslationServer.translate("research_notebook.color_name.orange")), "YellowOrange": str(TranslationServer.translate("research_notebook.color_name.yellow_orange")), "Yellow": str(TranslationServer.translate("research_notebook.color_name.yellow")), "Green": str(TranslationServer.translate("research_notebook.color_name.green")), "Blue": str(TranslationServer.translate("research_notebook.color_name.blue")), "RedViolet": str(TranslationServer.translate("research_notebook.color_name.red_violet")), "Violet": str(TranslationServer.translate("research_notebook.color_name.violet")), "OrangeRed": str(TranslationServer.translate("research_notebook.color_name.orange_red"))}.get(color, str(TranslationServer.translate("research_notebook.color_name.text"))))
 
 
 static func vessel_name(id: String) -> String:
 	if (SandboxWorkspace.active or NotebookWorkspace.is_challenge()) and id.begins_with("unknown-"):
-		return "塩湖の鹹水 " + id.trim_prefix("unknown-").to_upper()
-	return str({"recovery-flask": "蒸留装置", "recovery-absorber": "吸収瓶", "recovery-lime": "消石灰（水酸化カルシウム）", "recovery-titrant": "滴定に使う試薬 NaOH", "paper": "ろ紙 / 捕集物", "gypsum-paper": "予備ろ紙 / 捕集物", "unknown-a": "未知試料 A", "unknown-b": "未知試料 B", "beaker": "ビーカー", "filtrate": "ろ液容器", "waste": "排液容器", "test-a": "試験容器 A", "test-b": "試験容器 B", "test-c": "試験容器 C"}.get(id, id.replace("beaker-", "容器 ")))
+		return str(TranslationServer.translate("research_notebook.vessel_name.text")) + id.trim_prefix("unknown-").to_upper()
+	return str({"recovery-flask": str(TranslationServer.translate("research_notebook.vessel_name.recovery_flask")), "recovery-absorber": str(TranslationServer.translate("research_notebook.vessel_name.recovery_absorber")), "recovery-lime": str(TranslationServer.translate("research_notebook.vessel_name.recovery_lime")), "recovery-titrant": str(TranslationServer.translate("research_notebook.vessel_name.recovery_titrant")), "paper": str(TranslationServer.translate("research_notebook.vessel_name.paper")), "gypsum-paper": str(TranslationServer.translate("research_notebook.vessel_name.gypsum_paper")), "unknown-a": str(TranslationServer.translate("research_notebook.vessel_name.unknown_a")), "unknown-b": str(TranslationServer.translate("research_notebook.vessel_name.unknown_b")), "beaker": str(TranslationServer.translate("research_notebook.vessel_name.beaker")), "filtrate": str(TranslationServer.translate("research_notebook.vessel_name.filtrate")), "waste": str(TranslationServer.translate("research_notebook.vessel_name.waste")), "test-a": str(TranslationServer.translate("research_notebook.vessel_name.test_a")), "test-b": str(TranslationServer.translate("research_notebook.vessel_name.test_b")), "test-c": str(TranslationServer.translate("research_notebook.vessel_name.test_c"))}.get(id, id.replace("beaker-", str(TranslationServer.translate("research_notebook.vessel_name.text_2")))))
 
 
 static func instrument_name(id: String) -> String:
-	return str({"test-tower-inlet-concentration": "入口の濃度", "test-tower-outlet-concentration": "出口の濃度", "test-tower-inferred-stage-efficiency": "段効率", "test-tower-inferred-hetp": "等価段の高さ", "test-tower-measured-stripping-recovery": "回収率", "pilot-measured-total-recovery": "回収率", "factory-total-ammonia-recovery": "実績の回収率", "pilot-recovered-concentration": "出口の濃度", "recovery-volume": "終点までの滴下量", "recovery-ph": "pH計", "recovery-back-titration": "回収率", "client-inspection-mass": "依頼主の天秤", "balance": "天秤", "ph-meter": "pH計", "thermometer": "温度計", "cylinder": "メスシリンダー"}.get(id, id))
+	return str({"test-tower-inlet-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inlet_concentration")), "test-tower-outlet-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_outlet_concentration")), "test-tower-inferred-stage-efficiency": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inferred_stage_efficiency")), "test-tower-inferred-hetp": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inferred_hetp")), "test-tower-measured-stripping-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "pilot-measured-total-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "factory-total-ammonia-recovery": str(TranslationServer.translate("research_notebook.operation_text.text_3")), "pilot-recovered-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_outlet_concentration")), "recovery-volume": str(TranslationServer.translate("research_notebook.instrument_name.recovery_volume")), "recovery-ph": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")), "recovery-back-titration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "client-inspection-mass": str(TranslationServer.translate("research_notebook.instrument_name.client_inspection_mass")), "balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "ph-meter": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")), "thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")), "cylinder": str(TranslationServer.translate("research_notebook.instrument_name.cylinder"))}.get(id, id))
 
 
 static func notice_text(notices: Array) -> String:
 	var texts: Array[String] = []
 	for notice: Variant in notices:
 		var key := str(notice.keys()[0]) if notice is Dictionary and not notice.is_empty() else str(notice)
-		texts.append(str({"QuantitativeAcidTrapStrippingRecovery": "酸で全量を捕集して測った、追い出し側の回収率です。", "ApproximateModel": "近似モデルを使用", "NoKinetics": "平衡は即時計算。反応速度は未再現", "ReactionHeatUnevaluated": "溶解・結晶化・反応熱は未評価", "UncalibratedInstrument": "未校正の計器", "PhUnavailable": "この条件では pH 測定不可", "EquilibriumUnavailable": "平衡計算の適用範囲外", "IdealFilter": "理想ろ過の近似", "ColorModelUnavailable": "指示薬の色を判定不可", "IndicatorProbeApproximation": "指示薬は系を変化させない色のプローブ", "GasReactionsNotModeled": "気体の反応はモデルの対象外", "DryResidueUnidentified": "乾燥残留物の化学種は未同定", "EvaporationApproximation": "蒸発は指定した熱配分による近似", "RetainedMotherLiquorApproximation": "付着する母液量は近似", "WashDisplacementApproximation": "洗浄による液の置換は近似", "FlameProbeApproximation": "炎色は定性的なプローブ", "ConcentratedSolutionExtrapolation": "濃厚溶液への外挿。定量値は信頼性の範囲外"}.get(key, "モデルの注意事項あり（詳細表示は未対応）")))
+		texts.append(str({"QuantitativeAcidTrapStrippingRecovery": str(TranslationServer.translate("research_notebook.notice_text.quantitative_acid_trap_stripping_recovery")), "ApproximateModel": str(TranslationServer.translate("research_notebook.notice_text.approximate_model")), "NoKinetics": str(TranslationServer.translate("research_notebook.notice_text.no_kinetics")), "ReactionHeatUnevaluated": str(TranslationServer.translate("research_notebook.notice_text.reaction_heat_unevaluated")), "UncalibratedInstrument": str(TranslationServer.translate("research_notebook.notice_text.uncalibrated_instrument")), "PhUnavailable": str(TranslationServer.translate("research_notebook.notice_text.ph_unavailable")), "EquilibriumUnavailable": str(TranslationServer.translate("research_notebook.notice_text.equilibrium_unavailable")), "IdealFilter": str(TranslationServer.translate("research_notebook.notice_text.ideal_filter")), "ColorModelUnavailable": str(TranslationServer.translate("research_notebook.notice_text.color_model_unavailable")), "IndicatorProbeApproximation": str(TranslationServer.translate("research_notebook.notice_text.indicator_probe_approximation")), "GasReactionsNotModeled": str(TranslationServer.translate("research_notebook.notice_text.gas_reactions_not_modeled")), "DryResidueUnidentified": str(TranslationServer.translate("research_notebook.notice_text.dry_residue_unidentified")), "EvaporationApproximation": str(TranslationServer.translate("research_notebook.notice_text.evaporation_approximation")), "RetainedMotherLiquorApproximation": str(TranslationServer.translate("research_notebook.notice_text.retained_mother_liquor_approximation")), "WashDisplacementApproximation": str(TranslationServer.translate("research_notebook.notice_text.wash_displacement_approximation")), "FlameProbeApproximation": str(TranslationServer.translate("research_notebook.notice_text.flame_probe_approximation")), "ConcentratedSolutionExtrapolation": str(TranslationServer.translate("research_notebook.notice_text.concentrated_solution_extrapolation"))}.get(key, str(TranslationServer.translate("research_notebook.notice_text.text")))))
 	return "\n".join(texts)
 
 
 func form_dialog(title_text: String) -> ConfirmationDialog:
 	var dialog := ConfirmationDialog.new()
 	dialog.title = title_text
-	dialog.ok_button_text = "登録"
-	dialog.cancel_button_text = "閉じる"
+	dialog.ok_button_text = tr("research_notebook.form_dialog.ok_button_text")
+	dialog.cancel_button_text = tr("research_notebook.form_dialog.cancel_button_text")
 	dialog.dialog_hide_on_ok = false
 	dialog.theme = theme
 	style_dialog(dialog, theme)

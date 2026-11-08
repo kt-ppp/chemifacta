@@ -76,14 +76,14 @@ func run() -> void:
 	check(view.map.size.x >= 380 and view.map.size.y >= 320,"map retains readable minimum")
 	check(view.map.get_global_rect().end.x <= 1280.1 and view.map.get_global_rect().end.y <= 720.1,"map fits 1280x720")
 	check(view.price_chart.get_global_rect().end.y<=720.1,"sensitivity chart fits minimum resolution")
-	check(view.find_child("LocationApproximation",true,false).text.contains("暫定・ゲーム上の簡略化"),"global warning covers displayed numbers")
-	check(not view.notebook_source.disabled and view.notebook_source.get_item_text(0) == "既定の条件（記録なし）","absent compatible pilot record uses explicit default operating conditions")
+	check(view.find_child("LocationApproximation",true,false).text.contains(str(TranslationServer.translate("location_study.build_ui.notice")).substr(6, 11)),"global warning covers displayed numbers")
+	check(not view.notebook_source.disabled and view.notebook_source.get_item_text(0) == str(TranslationServer.translate("contactor_picker.labels.labels")),"absent compatible pilot record uses explicit default operating conditions")
 	view.set_stage("before")
 	check(view.result.before.best_id == null and view.selected_id == int(view.result.before.candidates[0].id),"before tab keeps a selectable mapped site without fabricating an unknown optimum")
 	view.set_stage("after")
 	check(view.result.after.best_id == null and view.selected_id == int(view.result.after.candidates[0].id),"after tab keeps a selectable mapped site without fabricating an unknown optimum")
 	check(view.chart.total == 0 and not view.selected().has("total_cost_per_t"),"unmeasured operation has no fabricated cost chart or true ledger")
-	check(view.recovery_value.text == "この条件の回収率は、まだ測っていません。" and view.result.after.recovery == null,"screen does not expose true chemical recovery without measurements")
+	check(view.recovery_value.text == str(TranslationServer.translate("RUST_RECOVERY_PREDICTION_UNMEASURED")) and view.result.after.recovery == null,"screen does not expose true chemical recovery without measurements")
 	check(view.result.break_even.is_empty(),"dependent ammonia price crossing is withheld without observations")
 	var other_id := -1
 	for candidate: Dictionary in view.result.after.candidates:
@@ -99,7 +99,7 @@ func run() -> void:
 	view.refresh()
 	view.knowledge.button_pressed = false
 	view.refresh()
-	check(view.selected().is_empty() and view.selected_total.text=="評価不可","knowledge removal clears stale costs/routes")
+	check(view.selected().is_empty() and view.selected_total.text==str(TranslationServer.translate("location_study.render_stage.selected_total_text")),"knowledge removal clears stale costs/routes")
 	view.knowledge.button_pressed = true
 	view.refresh()
 	check(not view.selected().is_empty(),"knowledge restoration re-evaluates")

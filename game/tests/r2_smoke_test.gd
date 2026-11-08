@@ -41,8 +41,8 @@ func tower(conditions: Dictionary, blank: bool) -> bool:
 	panel.blank.button_pressed = blank
 	if not check(panel.run_test_tower().get("ok", false), "finite test tower with selected internals"): return false
 	if not blank:
-		check(panel.tower_result.text.contains("入口の濃度") and panel.tower_result.text.contains("出口の濃度"), "actual inlet and outlet assays displayed")
-		check(panel.tower_result.text.contains("段効率"), "efficiency inferred from measured concentrations")
+		check(panel.tower_result.text.contains(str(TranslationServer.translate("RUST_RECOVERY_TOWER_CONCENTRATIONS")).substr(0, 5)) and panel.tower_result.text.contains(str(TranslationServer.translate("RUST_RECOVERY_TOWER_CONCENTRATIONS")).substr(25, 5)), "actual inlet and outlet assays displayed")
+		check(panel.tower_result.text.contains(str(TranslationServer.translate("RUST_RECOVERY_TOWER_EFFICIENCY")).substr(1, 3)), "efficiency inferred from measured concentrations")
 	return check(panel.record_test_tower().get("ok", false), "real tower measurements recorded")
 
 func run() -> void:
@@ -58,7 +58,7 @@ func run() -> void:
 	await screen("location_study")
 	var view: Control = current_scene
 	check(view.result.after.recovery == null, "no true recovery without records")
-	check(view.recovery_value.text == "この条件の回収率は、まだ測っていません。", "approved unmeasured message")
+	check(view.recovery_value.text == str(TranslationServer.translate("RUST_RECOVERY_PREDICTION_UNMEASURED")), "approved unmeasured message")
 	check(view.result.after.best_id == null and view.result.break_even.is_empty(), "unmeasured derived costs and best site withheld")
 	await capture("unmeasured", view.recovery_value)
 	await screen("lab_bench", "tower")
@@ -82,7 +82,7 @@ func run() -> void:
 	panel.stages.value = 91
 	check(is_equal_approx(float(panel.conditions().steam_ratio_kg_per_kg_water), float(packed_roundtrip.steam_ratio_kg_per_kg_water)), "unused tray count cannot change packed steam supply")
 	if not check(panel.run_test_tower().get("ok", false), "packed test tower measures finite flow and concentration"): quit(1); return
-	check(panel.tower_result.text.contains("等価段の高さ") and native.get_state().tower_hetp_m != null, "packed performance inferred as measured equivalent-stage height")
+	check(panel.tower_result.text.contains(str(TranslationServer.translate("RUST_RECOVERY_TOWER_HETP")).substr(1, 6)) and native.get_state().tower_hetp_m != null, "packed performance inferred as measured equivalent-stage height")
 	await capture("test-tower-packed", panel.tower_result)
 	panel.load_conditions(tray_conditions)
 	panel.claim.text = "泡鐘棚段は段効率 %.3f 程度" % efficiency
@@ -110,7 +110,7 @@ func run() -> void:
 	if not check(panel.record_pilot().get("ok", false), "authenticate pilot measurement and material/thermal balance"): quit(1); return
 	check(native.study_state(notes.notebook).stage == "IndustrialEstablished", "same internals industrially established from independent evidence")
 	print("R2 pilot and industrial evidence recorded")
-	check(panel.prediction_text.text.contains("あなたの記録からの推定"), "pilot prediction comes from notebook measurements")
+	check(panel.prediction_text.text.contains(str(TranslationServer.translate("RUST_RECOVERY_PREDICTION_ESTIMATE")).substr(0, 11)), "pilot prediction comes from notebook measurements")
 	var first_prediction: Dictionary = native.prediction_view(notes.notebook, JSON.stringify(panel.conditions()), true)
 	for repeat in range(3):
 		if not check(panel.run_pilot().get("ok", false), "independent repeated pilot measurement"): quit(1); return
@@ -156,10 +156,10 @@ func run() -> void:
 	check(sandbox.advance_days(4).get("ok", false), "actual finite factory operation with auto-recorded measurements")
 	var actual: Dictionary = sandbox.session.get_regional_state_known()
 	check(not actual.recovery_history.is_empty(), "produced factory has an actual measured history")
-	check(str(actual.recovery_history[0].display).contains("実績の回収率"), "approved actual-history text")
+	check(str(actual.recovery_history[0].display).contains(str(TranslationServer.translate("RUST_ECONOMY_RECOVERY_HISTORY")).substr(0, 6)), "approved actual-history text")
 	check(sandbox.session.record_factory_recovery(notes.notebook).get("ok", false), "idempotent import of actual measurements")
 	view.refresh()
-	check(view.result.after.recovery != null and view.recovery_value.text.contains("あなたの記録からの推定"), "location recovery estimate uses the factory measurement after real production")
+	check(view.result.after.recovery != null and view.recovery_value.text.contains(str(TranslationServer.translate("RUST_RECOVERY_PREDICTION_ESTIMATE")).substr(0, 11)), "location recovery estimate uses the factory measurement after real production")
 	check(view.result.after.prediction.records.size() > 0 and view.result.after.best_id == null, "prediction retains measurement provenance without inventing unmeasured economic intensity")
 	await capture("location-estimate", view.recovery_value)
 	await screen("facility")

@@ -2,18 +2,21 @@ extends Control
 ## Read-only account book. Amounts and monthly totals come from the economy.
 const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
-const CATEGORIES := {
-	"export": "輸出", "Export": "輸出",
-	"transport": "輸送", "Transport": "輸送", "disposal": "処分", "Disposal": "処分",
-	"loan": "借入", "Loan": "借入", "loan_principal": "返済", "LoanPrincipal": "返済",
-	"loan_interest": "利息", "LoanInterest": "利息", "repayment": "返済", "Repayment": "返済", "interest": "利息", "Interest": "利息",
-	"sale": "販売", "order_reward": "発注報酬", "construction": "建設",
-	"fuel_materials": "燃料・原料", "wages": "人件費", "reagents": "試薬", "survey": "調査",
-	"fuel_and_raw_material": "燃料・原料", "labor": "人件費", "reagent": "試薬",
-	"Sale": "販売", "OrderReward": "発注報酬", "Construction": "建設",
-	"FuelMaterials": "燃料・原料", "Wages": "人件費", "Reagents": "試薬", "Survey": "調査",
-	"FuelAndRawMaterial": "燃料・原料", "Labor": "人件費", "Reagent": "試薬",
-}
+const SavedText = preload("res://scripts/saved_text.gd")
+static var CATEGORIES: Dictionary:
+	get:
+		return {
+			"export": str(TranslationServer.translate("ledger.categories.export")), "Export": str(TranslationServer.translate("ledger.categories.export")),
+			"transport": str(TranslationServer.translate("ledger.categories.transport")), "Transport": str(TranslationServer.translate("ledger.categories.transport")), "disposal": str(TranslationServer.translate("ledger.categories.disposal")), "Disposal": str(TranslationServer.translate("ledger.categories.disposal")),
+			"loan": str(TranslationServer.translate("ledger.categories.loan")), "Loan": str(TranslationServer.translate("ledger.categories.loan")), "loan_principal": str(TranslationServer.translate("ledger.categories.loan_principal")), "LoanPrincipal": str(TranslationServer.translate("ledger.categories.loan_principal")),
+			"loan_interest": str(TranslationServer.translate("ledger.categories.loan_interest")), "LoanInterest": str(TranslationServer.translate("ledger.categories.loan_interest")), "repayment": str(TranslationServer.translate("ledger.categories.loan_principal")), "Repayment": str(TranslationServer.translate("ledger.categories.loan_principal")), "interest": str(TranslationServer.translate("ledger.categories.loan_interest")), "Interest": str(TranslationServer.translate("ledger.categories.loan_interest")),
+			"sale": str(TranslationServer.translate("ledger.categories.sale")), "order_reward": str(TranslationServer.translate("ledger.categories.order_reward")), "construction": str(TranslationServer.translate("ledger.categories.construction")),
+			"fuel_materials": str(TranslationServer.translate("ledger.categories.fuel_materials")), "wages": str(TranslationServer.translate("ledger.categories.wages")), "reagents": str(TranslationServer.translate("ledger.categories.reagents")), "survey": str(TranslationServer.translate("ledger.categories.survey")),
+			"fuel_and_raw_material": str(TranslationServer.translate("ledger.categories.fuel_materials")), "labor": str(TranslationServer.translate("ledger.categories.wages")), "reagent": str(TranslationServer.translate("ledger.categories.reagents")),
+			"Sale": str(TranslationServer.translate("ledger.categories.sale")), "OrderReward": str(TranslationServer.translate("ledger.categories.order_reward")), "Construction": str(TranslationServer.translate("ledger.categories.construction")),
+			"FuelMaterials": str(TranslationServer.translate("ledger.categories.fuel_materials")), "Wages": str(TranslationServer.translate("ledger.categories.wages")), "Reagents": str(TranslationServer.translate("ledger.categories.reagents")), "Survey": str(TranslationServer.translate("ledger.categories.survey")),
+			"FuelAndRawMaterial": str(TranslationServer.translate("ledger.categories.fuel_materials")), "Labor": str(TranslationServer.translate("ledger.categories.wages")), "Reagent": str(TranslationServer.translate("ledger.categories.reagents")),
+		}
 var state: Dictionary = {}
 var _income: Label
 var _expenses: Label
@@ -32,13 +35,13 @@ func _ready() -> void:
 	add_child(margin)
 	View.add_sandbox_bar(self, "ledger", margin)
 	var shell := View.column(margin)
-	shell.add_child(View.label("帳簿", "ScreenTitle"))
+	shell.add_child(View.label(tr("ledger.ready.label"), "ScreenTitle"))
 	var totals := View.row(shell)
 	totals.add_theme_constant_override("separation", 16)
-	_income = _summary(totals, "今月の収入", "MonthIncome")
-	_expenses = _summary(totals, "今月の支出", "MonthExpenses")
-	_net = _summary(totals, "差引", "MonthNet")
-	var loans := View.panel(shell, "借入")
+	_income = _summary(totals, tr("ledger.ready.income"), "MonthIncome")
+	_expenses = _summary(totals, tr("ledger.ready.expenses"), "MonthExpenses")
+	_net = _summary(totals, tr("ledger.ready.net"), "MonthNet")
+	var loans := View.panel(shell, tr("ledger.categories.loan"))
 	var loan_scroll := View.scrollbox(loans)
 	loan_scroll.name = "LoanScroll"
 	loan_scroll.custom_minimum_size.y = 136
@@ -52,7 +55,7 @@ func _ready() -> void:
 	var content := View.column(table)
 	var heading := View.row(content)
 	heading.custom_minimum_size.y = 28
-	_cells(heading, "日付", "項目", "内容", "金額", "MutedLabel")
+	_cells(heading, tr("ledger.ready.text"), tr("ledger.ready.text_2"), tr("ledger.ready.text_3"), tr("ledger.ready.text_4"), "MutedLabel")
 	_scroll = View.scrollbox(content)
 	_scroll.name = "LedgerScroll"
 	_rows = View.column(_scroll)
@@ -89,8 +92,8 @@ func refresh() -> void:
 		var line := View.row(row_panel)
 		var amount := int(entry.get("amount", 0))
 		var category := str(entry.get("category", ""))
-		var category_label := str(CATEGORIES.get(category, category if category in CATEGORIES.values() else "その他"))
-		var amount_label := _cells(line, "第 %d 日" % int(entry.get("day", 1)), category_label, str(entry.get("description", "")), Bar.money(amount, true))
+		var category_label := str(CATEGORIES.get(category, category if category in CATEGORIES.values() else tr("ledger.refresh.category_label")))
+		var amount_label := _cells(line, tr("ledger.refresh.amount_label") % int(entry.get("day", 1)), category_label, SavedText.display(entry.get("description", "")), Bar.money(amount, true))
 		amount_label.add_theme_color_override("font_color", Color("E3564C") if amount < 0 else Color("6CC96B"))
 	_scroll.set_deferred("scroll_vertical", previous_scroll)
 
@@ -106,15 +109,15 @@ func _render_loans() -> void:
 		var text: Label
 		if active.has(kind):
 			var loan: Dictionary = active[kind]
-			text = View.label("%s 残り %s・1 日 %sを返済中" % [str(loan.get("name", quote.get("name", ""))), Bar.money(int(loan.get("remaining_balance", 0))), Bar.money(int(loan.get("daily_payment", 0)))], "MonoLabel", true)
+			text = View.label(tr("ledger.render_loans.text") % [str(loan.get("name", quote.get("name", ""))), Bar.money(int(loan.get("remaining_balance", 0))), Bar.money(int(loan.get("daily_payment", 0)))], "MonoLabel", true)
 			line.add_child(text)
 			if int(loan.get("arrears", 0)) > 0:
-				line.add_child(View.label("未払 " + Bar.money(int(loan.arrears)), "DangerLabel"))
-			View.button(line, "繰り上げ返済", request_loan.bind(kind, true)).name = "RepayLoan_" + kind
+				line.add_child(View.label(tr("ledger.render_loans.label") + Bar.money(int(loan.arrears)), "DangerLabel"))
+			View.button(line, tr("ledger.render_loans.button"), request_loan.bind(kind, true)).name = "RepayLoan_" + kind
 		else:
-			text = View.label("%s %s・年利 %s%%・%d 年で返済" % [str(quote.get("name", "")), Bar.money(int(quote.get("principal", 0))), _rate(quote), int(quote.get("repayment_years", 0))], "MonoLabel", true)
+			text = View.label(tr("ledger.render_loans.text_2") % [str(quote.get("name", "")), Bar.money(int(quote.get("principal", 0))), _rate(quote), int(quote.get("repayment_years", 0))], "MonoLabel", true)
 			line.add_child(text)
-			var borrow := View.button(line, "借りる", request_loan.bind(kind, false))
+			var borrow := View.button(line, tr("ledger.render_loans.button_2"), request_loan.bind(kind, false))
 			borrow.name = "BorrowLoan_" + kind
 			borrow.disabled = not quote.get("can_borrow", true) or int(state.get("arrears_total", 0)) > 0
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -126,19 +129,19 @@ func request_loan(kind: String, repayment: bool = false) -> Dictionary:
 	if quote.is_empty(): return {"ok": false}
 	var dialog := ConfirmationDialog.new()
 	dialog.name = "LoanRepaymentConfirmation" if repayment else "LoanBorrowConfirmation"
-	dialog.title = "繰り上げ返済" if repayment else "借入"
+	dialog.title = tr("ledger.render_loans.button") if repayment else tr("ledger.categories.loan")
 	dialog.dialog_autowrap = true
 	dialog.max_size = Vector2i(760, 400)
 	if repayment:
-		dialog.dialog_text = "残り %sをまとめて返済します。" % Bar.money(int(quote.get("remaining_balance", 0)))
+		dialog.dialog_text = tr("ledger.request_loan.dialog_dialog_text") % Bar.money(int(quote.get("remaining_balance", 0)))
 	else:
-		dialog.dialog_text = "%sを年利 %s%% で借ります。%d 年間、毎日 %sを返済します。" % [Bar.money(int(quote.get("principal", 0))), _rate(quote), int(quote.get("repayment_years", 0)), Bar.money(int(quote.get("daily_payment", 0)))]
-	dialog.get_ok_button().text = "繰り上げ返済" if repayment else "借りる"
-	dialog.get_cancel_button().text = "閉じる"
+		dialog.dialog_text = tr("ledger.request_loan.dialog_dialog_text_2") % [Bar.money(int(quote.get("principal", 0))), _rate(quote), int(quote.get("repayment_years", 0)), Bar.money(int(quote.get("daily_payment", 0)))]
+	dialog.get_ok_button().text = tr("ledger.render_loans.button") if repayment else tr("ledger.render_loans.button_2")
+	dialog.get_cancel_button().text = tr("ledger.request_loan.button")
 	View.style_dialog(dialog, theme)
 	dialog.confirmed.connect(func():
 		var result := Bar.invoke(self, "repay_loan" if repayment else "borrow_loan", [kind])
-		_loan_status.text = "" if result.get("ok", false) else str(result.get("error", {}).get("message", "この操作はいまはできません。"))
+		_loan_status.text = "" if result.get("ok", false) else str(result.get("error", {}).get("message", tr("ledger.request_loan.text")))
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)

@@ -5,17 +5,23 @@ extends Control
 signal point_selected(position: Vector2)
 
 const MODES := ["terrain", "geology", "water", "resources", "cities", "environment"]
-const ENVIRONMENT_NOTE := "目安の基準：飲み水の塩化物 250 mg/L（WHO の味の目安）、空気の塩化水素 20 µg/m³（米国 EPA の長期の目安）。値は簡略モデルによる推定です。"
+static var ENVIRONMENT_NOTE: String:
+	get:
+		return str(TranslationServer.translate("region_map.environment_note.environment_note"))
 const Formula = preload("res://scripts/formula_display.gd")
-const SITE_NAMES := {"CentralLaboratory":"中央研究所","FieldStation":"現地研究支所","PilotPlant":"パイロットプラント","IndustrialPlant":"工業プラント"}
-const GEOLOGY := {
-	"Evaporite": ["蒸発岩", Color("C6BE9A")],
-	"Alluvium": ["沖積層", Color("8F9A72")],
-	"CarbonateHills": ["炭酸塩岩の丘", Color("AAB6AB")],
-	"CoalBearingSediments": ["夾炭堆積層", Color("817461")],
-	"Sandstone": ["砂岩", Color("BA946B")],
-	"Volcanic": ["火山岩", Color("817D8F")],
-}
+static var SITE_NAMES: Dictionary:
+	get:
+		return {"CentralLaboratory":str(TranslationServer.translate("region_map.site_names.central_laboratory")),"FieldStation":str(TranslationServer.translate("region_map.site_names.field_station")),"PilotPlant":str(TranslationServer.translate("region_map.site_names.pilot_plant")),"IndustrialPlant":str(TranslationServer.translate("region_map.site_names.industrial_plant"))}
+static var GEOLOGY: Dictionary:
+	get:
+		return {
+			"Evaporite": [str(TranslationServer.translate("region_map.geology.text")), Color("C6BE9A")],
+			"Alluvium": [str(TranslationServer.translate("region_map.geology.text_2")), Color("8F9A72")],
+			"CarbonateHills": [str(TranslationServer.translate("region_map.geology.text_3")), Color("AAB6AB")],
+			"CoalBearingSediments": [str(TranslationServer.translate("region_map.geology.text_4")), Color("817461")],
+			"Sandstone": [str(TranslationServer.translate("region_map.geology.text_5")), Color("BA946B")],
+			"Volcanic": [str(TranslationServer.translate("region_map.geology.text_6")), Color("817D8F")],
+		}
 const TEXT := Color("E4EAF1")
 const MUTED := Color("93A1B0")
 const ACCENT := Color("3BC4B0")
@@ -119,67 +125,67 @@ func select_position(pos: Vector2) -> void:
 func legend_text() -> String:
 	match mode:
 		"environment":
-			return ("処分場の堆積量（kg）\n" if environment_mode == "land" else "") + ENVIRONMENT_NOTE
+			return (tr("region_map.legend_text.text") if environment_mode == "land" else "") + ENVIRONMENT_NOTE
 		"geology":
-			return "地質区分（創作地域の地質モデル）\n砂白：蒸発岩 / 緑灰：沖積層 / 青灰：炭酸塩岩の丘\n暗褐：夾炭堆積層 / 黄褐：砂岩 / 紫灰：火山岩\n岩相から鉱床の品位・埋蔵量は確定できません。"
+			return tr("region_map.legend_text.text_2")
 		"water":
-			return "青：湖・河道 / 矢印：下流方向\n湖岸は地形標高と現在の湖面から補間した表示です。\n流量は河口での集約値。河道の各区間の流量は未計算です。"
+			return tr("region_map.legend_text.text_3")
 		"resources":
-			return "灰：未調査 / ●：観測報告 / ◇：調査予定\n試料分析は採取点のみ（半径 0 m）。周辺へ外挿しません。\n値 ± 絶対不確かさは区間幅で、統計的な信頼区間ではありません。\n鉱床の全量・深さは、その測定報告がなければ不明です。"
+			return tr("region_map.legend_text.text_4")
 		"cities":
-			return "○：都市 / □：研究拠点 / ◇：設備\n塩湖施設：地域のパイロット区画。クリックして施設画面へ。\n人口と需要は暫定シナリオ値。需要は kg/日で表示します。\n需要の充足・工程生産・輸送はこの地図では計算しません。"
-	return "標高 %.0f–%.0f m / 明：高地、暗：低地\n乾燥盆地の段彩と陰影（陰影のみ高さを強調）。\n青：水系 / ○：都市 / □：研究拠点 / ◇：設備\nグリッドは地域内距離 km。地図をクリックして地点を選択。" % [_minimum, _maximum]
+			return tr("region_map.legend_text.text_5")
+	return tr("region_map.legend_text.text_6") % [_minimum, _maximum]
 
 
 func location_text(pos: Vector2) -> String:
 	if _side < 2 or not pos.is_finite():
-		return "地域データがありません。"
+		return tr("region_map.location_text.text")
 	if not Rect2(Vector2.ZERO, Vector2.ONE * _extent).has_point(pos) \
 			and pos != _clamp_position(pos):
-		return "地域の範囲外です。"
-	var lines := PackedStringArray(["東 %.2f km / 南 %.2f km" % [pos.x / 1000.0, pos.y / 1000.0]])
+		return tr("region_map.location_text.text_2")
+	var lines := PackedStringArray([tr("region_map.location_text.lines") % [pos.x / 1000.0, pos.y / 1000.0]])
 	if mode == "environment":
 		var point := environment_point(pos)
 		if point.is_empty():
-			lines.append("この地点の推定値はありません。")
+			lines.append(tr("region_map.location_text.text_3"))
 		else:
 			lines.append(environment_text(point))
 		return "\n".join(lines)
 	if mode == "resources":
 		var reports := _reports_near(pos)
 		if reports.is_empty():
-			lines.append("未調査：この地点の資源測定値はありません。")
-			lines.append("灰色は資源が存在しないという意味ではありません。")
+			lines.append(tr("region_map.location_text.text_4"))
+			lines.append(tr("region_map.location_text.text_5"))
 		for report: Dictionary in reports:
 			lines.append(_report_text(report))
 		for pending: Variant in _data.get("pending_surveys", []):
 			if _near_position(pos, _position(pending)):
-				lines.append("調査予定（結果はまだありません）")
+				lines.append(tr("region_map.location_text.text_6"))
 		return "\n".join(lines)
 	var height := _height_at(pos)
-	lines.append("地表標高 %.1f m（地形グリッドの補間値）" % height)
+	lines.append(tr("region_map.location_text.text_7") % height)
 	if mode == "geology":
-		lines.append("地質区分：" + _geology_name(_rock_at(pos)))
-		lines.append("地質モデルの表示。資源の量・品位の測定ではありません。")
+		lines.append(tr("region_map.location_text.text_8") + _geology_name(_rock_at(pos)))
+		lines.append(tr("region_map.location_text.text_9"))
 	if mode == "water":
 		if is_finite(_lake_level) and height <= _lake_level:
-			lines.append("湖面 %.1f m / 地形からの水深 約 %.1f m" % [_lake_level, _lake_level - height])
+			lines.append(tr("region_map.location_text.text_10") % [_lake_level, _lake_level - height])
 		else:
-			lines.append("湖面より高い地形。河道の水深は未モデル化です。")
-		lines.append("河道の矢印は下流方向。区間ごとの流量は未計算です。")
+			lines.append(tr("region_map.location_text.text_11"))
+		lines.append(tr("region_map.location_text.text_12"))
 	for city: Dictionary in _data.get("cities", []):
 		if _near_position(pos, _position(city)):
 			lines.append(_city_text(city))
 	for site: Dictionary in _data.get("sites", []):
 		if _regional_factory_at(_position(site)): continue
 		if _near_position(pos, _position(site)):
-			lines.append("研究拠点 #%s / %s" % [str(site.get("id", "—")), str(SITE_NAMES.get(site.get("kind", ""),"研究拠点"))])
+			lines.append(tr("region_map.location_text.text_13") % [str(site.get("id", "—")), str(SITE_NAMES.get(site.get("kind", ""),tr("region_map.location_text.text_14")))])
 	for facility: Variant in _data.get("facilities", []):
 		if _regional_factory_at(_position(facility)): continue
 		if _near_position(pos, _position(facility)):
-			lines.append("設備（工程の操作は設備画面で行います）")
+			lines.append(tr("region_map.location_text.text_15"))
 	if _near_position(pos, _position(_data.get("facility_marker"))):
-		lines.append("塩湖施設 / パイロットプラント")
+		lines.append(tr("region_map.location_text.text_16"))
 	return "\n".join(lines)
 
 
@@ -286,7 +292,7 @@ func _rock_at(pos: Vector2) -> String:
 
 
 func _geology_name(rock: String) -> String:
-	return str(GEOLOGY[rock][0]) if GEOLOGY.has(rock) else "区分データなし"
+	return str(GEOLOGY[rock][0]) if GEOLOGY.has(rock) else tr("region_map.geology_name.text")
 
 
 func _map_rect() -> Rect2:
@@ -327,7 +333,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("11151B"))
 	_label_boxes.clear()
 	if _side < 2 or _map_rect().size.x < 64.0:
-		draw_string(get_theme_default_font(), Vector2(16, 32), "地域データを待っています。", HORIZONTAL_ALIGNMENT_LEFT, maxf(size.x - 32, 0), 14, MUTED)
+		draw_string(get_theme_default_font(), Vector2(16, 32), tr("region_map.draw.legend"), HORIZONTAL_ALIGNMENT_LEFT, maxf(size.x - 32, 0), 14, MUTED)
 		return
 	var map := _map_rect()
 	if mode == "resources":
@@ -395,7 +401,7 @@ func _draw_settlements() -> void:
 	var facility_marker := _position(_data.get("facility_marker"))
 	if _on_map(facility_marker):
 		_draw_diamond(_screen(facility_marker), ACCENT)
-		_place_label(_screen(facility_marker), "塩湖施設", ACCENT)
+		_place_label(_screen(facility_marker), tr("region_map.draw_settlements.label"), ACCENT)
 	for city: Dictionary in _data.get("cities", []):
 		var pos := _position(city)
 		if not _on_map(pos):
@@ -403,9 +409,9 @@ func _draw_settlements() -> void:
 		var center := _screen(pos)
 		draw_circle(center, 7, Color("11151B"), true, -1, true)
 		draw_circle(center, 5, WARNING, false, 2.0, true)
-		var label := "都市 #%s" % str(city.get("id", "—"))
+		var label := tr("region_map.draw_settlements.label_2") % str(city.get("id", "—"))
 		if mode == "cities":
-			label += "  %s 人" % str(city.get("population", 0))
+			label += tr("region_map.draw_settlements.text") % str(city.get("population", 0))
 		_place_label(center, label, WARNING)
 	for site: Dictionary in _data.get("sites", []):
 		var pos := _position(site)
@@ -417,7 +423,7 @@ func _draw_settlements() -> void:
 		var center := _screen(pos)
 		draw_rect(Rect2(center - Vector2(6, 6), Vector2(12, 12)), Color("11151B"))
 		draw_rect(Rect2(center - Vector2(4, 4), Vector2(8, 8)), ACCENT, false, 2.0)
-		_place_label(center, "研究拠点 #%s" % str(site.get("id", "—")), ACCENT)
+		_place_label(center, tr("region_map.draw_settlements.label_3") % str(site.get("id", "—")), ACCENT)
 	for facility: Variant in _data.get("facilities", []):
 		var pos := _position(facility)
 		if _regional_factory_at(pos): continue
@@ -425,12 +431,12 @@ func _draw_settlements() -> void:
 			continue
 		if _on_map(pos):
 			_draw_diamond(_screen(pos), TEXT)
-			if mode == "cities": _place_label(_screen(pos), "設備", TEXT)
+			if mode == "cities": _place_label(_screen(pos), tr("region_map.draw_settlements.label_4"), TEXT)
 	for factory: Dictionary in _data.get("regional_factories", []):
 		var pos := _position(factory)
 		if _on_map(pos):
 			_draw_diamond(_screen(pos), ACCENT)
-			_place_label(_screen(pos), "工場 · " + ("アンモニア法" if factory.get("method") in ["solvay", "アンモニア法"] else "硫酸塩法"), ACCENT)
+			_place_label(_screen(pos), tr("region_map.draw_settlements.label_5") + (tr("region_map.draw_settlements.label_6") if factory.get("method") in ["solvay", "アンモニア法"] else tr("region_map.draw_settlements.label_7")), ACCENT)
 
 
 func _draw_reports() -> void:
@@ -450,7 +456,7 @@ func _draw_reports() -> void:
 					draw_line(start, end, Color(0.23, 0.77, 0.69, 0.6), 1.0, true)
 		draw_circle(center, 7, Color("11151B"), true, -1, true)
 		draw_circle(center, 4, ACCENT, true, -1, true)
-		var label := "報告 #%s · 半径 %s m" % [str(report.get("id", "—")), _number(radius)]
+		var label := tr("region_map.draw_reports.label") % [str(report.get("id", "—")), _number(radius)]
 		var measurements: Array = report.get("measurements", [])
 		if not measurements.is_empty():
 			label += "\n" + _measurement_text(measurements[0])
@@ -459,7 +465,7 @@ func _draw_reports() -> void:
 		var pos := _position(pending)
 		if _on_map(pos):
 			_draw_diamond(_screen(pos), WARNING)
-			_place_label(_screen(pos), "調査予定", WARNING)
+			_place_label(_screen(pos), tr("region_map.draw_reports.label_2"), WARNING)
 
 
 func _draw_diamond(center: Vector2, color: Color) -> void:
@@ -527,7 +533,7 @@ func _draw_frame(map: Rect2) -> void:
 		draw_line(origin + Vector2(x, -4), origin + Vector2(x, 4), TEXT, 1.0)
 	draw_string(font, origin + Vector2(-4, 21), "0", HORIZONTAL_ALIGNMENT_LEFT, 20, 12, MUTED)
 	draw_string(font, origin + Vector2(scale_width - 32, 21), "%s km" % _number(scale_m / 1000.0), HORIZONTAL_ALIGNMENT_CENTER, 64, 12, MUTED)
-	draw_string(font, Vector2(map.end.x - 160, origin.y + 4), "東 →  /  南 ↓", HORIZONTAL_ALIGNMENT_RIGHT, 160, 12, MUTED)
+	draw_string(font, Vector2(map.end.x - 160, origin.y + 4), tr("region_map.draw_frame.legend"), HORIZONTAL_ALIGNMENT_RIGHT, 160, 12, MUTED)
 
 
 func _nice_step(value: float) -> float:
@@ -602,47 +608,47 @@ func _reports_near(pos: Vector2) -> Array:
 
 func _report_text(report: Dictionary) -> String:
 	var center := _position(report)
-	var lines := PackedStringArray(["報告 #%s / %s 日 / 観測範囲：半径 %s m" % [
+	var lines := PackedStringArray([tr("region_map.report_text.lines") % [
 		str(report.get("id", "—")), str(report.get("day", 0)), _number(float(report.get("radius_m", 0.0)))],
-		"採取・計測点：東 %.2f km / 南 %.2f km" % [center.x / 1000.0, center.y / 1000.0]])
+		tr("region_map.report_text.text") % [center.x / 1000.0, center.y / 1000.0]])
 	for measurement: Dictionary in report.get("measurements", []):
 		if str(measurement.get("property", "")) == "dissolved_salt_mg_per_water_liter": continue
 		lines.append(_measurement_text(measurement))
-	lines.append("± は絶対不確かさの区間幅。周辺の資源量・深さへ外挿しません。")
+	lines.append(tr("region_map.report_text.text_2"))
 	return "\n".join(lines)
 
 
 func _measurement_text(measurement: Dictionary) -> String:
-	var property := str(measurement.get("property", "測定値"))
+	var property := str(measurement.get("property", tr("region_map.measurement_text.property")))
 	if property == "dissolved_component_mg_per_water_liter":
 		return "%s %s mg/L（±%s）" % [Formula.format_formula(str(measurement.get("substance", "")), 0), _number(float(measurement.get("value", 0))), _number(float(measurement.get("uncertainty", 0)))]
-	property = str({"mass_fraction_ppm": "試料の質量分率", "bulk_salt_mg_per_water_liter": "全保持塩類 / 溶媒水",
-		"depth_mm": "深さの推定", "resource_mass_grams": "資源量の推定", "elevation_mm": "標高"}.get(property, property))
-	property = property.replace("BulkSaltMgPerWaterLiter", "全保持塩類 / 溶媒水")
-	property = property.replace("ResourceMassGrams", "資源量の推定")
-	property = property.replace("DepthMm", "深さの推定").replace("ElevationMm", "標高")
-	property = property.replace("MassFractionPpm", "試料の質量分率")
+	property = str({"mass_fraction_ppm": tr("region_map.measurement_text.mass_fraction_ppm"), "bulk_salt_mg_per_water_liter": tr("region_map.measurement_text.bulk_salt_mg_per_water_liter"),
+		"depth_mm": tr("region_map.measurement_text.depth_mm"), "resource_mass_grams": tr("region_map.measurement_text.resource_mass_grams"), "elevation_mm": tr("region_map.measurement_text.elevation_mm")}.get(property, property))
+	property = property.replace("BulkSaltMgPerWaterLiter", tr("region_map.measurement_text.bulk_salt_mg_per_water_liter"))
+	property = property.replace("ResourceMassGrams", tr("region_map.measurement_text.resource_mass_grams"))
+	property = property.replace("DepthMm", tr("region_map.measurement_text.depth_mm")).replace("ElevationMm", tr("region_map.measurement_text.elevation_mm"))
+	property = property.replace("MassFractionPpm", tr("region_map.measurement_text.mass_fraction_ppm"))
 	var substance := str(measurement.get("substance", ""))
 	if not substance.is_empty():
 		property += " (" + Formula.format_formula(substance,0) + ")"
-	var unit := str(measurement.get("unit", "")).replace("mg/L solvent water", "mg/L 溶媒水")
+	var unit := str(measurement.get("unit", "")).replace("mg/L solvent water", tr("region_map.measurement_text.unit"))
 	return "%s：%s ± %s %s" % [property, _number(float(measurement.get("value", 0.0))),
 		_number(float(measurement.get("uncertainty", 0.0))), unit]
 
 
 func _city_text(city: Dictionary) -> String:
-	var lines := PackedStringArray(["都市 #%s / 人口 %s 人" % [str(city.get("id", "—")), str(city.get("population", 0))]])
+	var lines := PackedStringArray([tr("region_map.city_text.lines") % [str(city.get("id", "—")), str(city.get("population", 0))]])
 	var demand: Dictionary = city.get("demand", {})
 	var formulas := demand.keys()
 	formulas.sort()
 	for formula: Variant in formulas:
-		lines.append("%s 需要：%s kg/日" % [Formula.format_formula(str(formula),0), _number(float(demand[formula]) / 1000.0)])
+		lines.append(tr("region_map.city_text.text") % [Formula.format_formula(str(formula),0), _number(float(demand[formula]) / 1000.0)])
 	return "\n".join(lines)
 
 
 func _number(value: float) -> String:
 	if not is_finite(value):
-		return "不明"
+		return tr("region_map.number.text")
 	if value == 0.0:
 		return "0"
 	if absf(value) >= 1000000.0 or absf(value) < 0.01:
@@ -672,21 +678,21 @@ func environment_text(point: Dictionary) -> String:
 		var chloride: Variant = point.get("chloride_mg_l")
 		var is_lake := bool(point.get("is_lake", false))
 		if is_lake:
-			lines.append("塩湖（天然の鹹水）")
+			lines.append(tr("region_map.environment_text.text"))
 		if chloride == null:
-			lines.append("塩化物は推定できません（この地点には川や湖がありません）。")
+			lines.append(tr("region_map.environment_text.text_2"))
 		elif is_lake:
-			lines.append("塩化物 %s mg/L（天然の塩湖のため、飲み水の目安は適用しません）" % _number(float(chloride)))
-		else: lines.append("塩化物 %s mg/L（目安 250）" % _number(float(chloride)))
+			lines.append(tr("region_map.environment_text.text_3") % _number(float(chloride)))
+		else: lines.append(tr("region_map.environment_text.text_4") % _number(float(chloride)))
 		var ph: Variant = point.get("ph")
-		lines.append("pH %s" % _number(float(ph)) if ph != null else "pH は推定できません（この水は簡略モデルの適用範囲外です）")
-		if not is_lake and chloride != null and float(chloride) > 250.0: lines.append("目安を超えています")
+		lines.append("pH %s" % _number(float(ph)) if ph != null else tr("region_map.environment_text.text_5"))
+		if not is_lake and chloride != null and float(chloride) > 250.0: lines.append(tr("region_map.environment_text.text_6"))
 	elif environment_mode == "air":
 		var hcl: Variant = point.get("hcl_ug_m3")
-		lines.append("塩化水素 %s µg/m³（目安 20）" % _number(float(hcl)) if hcl != null else "塩化水素は推定できません（排出源から遠いか、モデルの範囲外です）。")
-		if hcl != null and float(hcl) > 20.0: lines.append("目安を超えています")
+		lines.append(tr("region_map.environment_text.text_7") % _number(float(hcl)) if hcl != null else tr("region_map.environment_text.text_8"))
+		if hcl != null and float(hcl) > 20.0: lines.append(tr("region_map.environment_text.text_6"))
 	else:
-		lines.append("処分場の堆積 %.3f kg" % float(point.get("mass_kg", 0)))
+		lines.append(tr("region_map.environment_text.text_9") % float(point.get("mass_kg", 0)))
 	return "\n".join(lines)
 
 func _draw_environment() -> void:
@@ -752,7 +758,7 @@ func _draw_water_legend() -> void:
 		var t := float(index) / 127.0
 		draw_rect(Rect2(bar.position + Vector2(bar.size.x * t, 0), Vector2(bar.size.x / 127.0 + 1, bar.size.y)), _water_color(water_scale_max * t))
 	var font := get_theme_default_font()
-	draw_string(font, bar.position + Vector2(0, -5), "川の塩化物 / mg/L", HORIZONTAL_ALIGNMENT_LEFT, bar.size.x, 12, TEXT)
+	draw_string(font, bar.position + Vector2(0, -5), tr("region_map.draw_water_legend.legend"), HORIZONTAL_ALIGNMENT_LEFT, bar.size.x, 12, TEXT)
 	for tick in [0.0, 0.5, 1.0]:
 		var x: float = bar.position.x + bar.size.x * tick
 		draw_line(Vector2(x, bar.end.y), Vector2(x, bar.end.y + 3), TEXT, 1.0)

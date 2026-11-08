@@ -86,7 +86,7 @@ func run() -> void:
 	var native_quote: Dictionary = sandbox.quote_factory_conditions(id, "solvay", current_scene.selected_conditions())
 	check(quote.get("size") == "Pilot" and int(quote.get("equipment_count", 0)) > 1 and int(quote.construction_cost) > 0 and int(quote.construction_cost) == int(native_quote.construction_cost), "PILOT graph uses actual calibrated construction quote")
 	var confirmation := current_scene.find_child("FactoryConstructionConfirmation", true, false) as ConfirmationDialog
-	check(confirmation != null and confirmation.dialog_text.contains("アンモニア法の工場を 東") and confirmation.dialog_text.contains("建設費 " + Bar.money(int(quote.construction_cost))) and confirmation.dialog_text.contains("原料の調達先："), "approved construction confirmation")
+	check(confirmation != null and confirmation.dialog_text.contains((str(TranslationServer.translate("location_study.construction_text.text")).substr(0, 8) % str(TranslationServer.translate("location_study.build_controls.text_3")))) and confirmation.dialog_text.contains(str(TranslationServer.translate("location_study.construction_text.text")).substr(33, 4) + Bar.money(int(quote.construction_cost))) and confirmation.dialog_text.contains(str(TranslationServer.translate("location_study.construction_text.source_lines"))), "approved construction confirmation")
 	check(int(sandbox.state().funds) == funds and sandbox.regional_state().factories.is_empty(), "confirmation is read-only until accepted")
 	var picker := confirmation.find_child("FactoryCapacity", true, false) as OptionButton
 	check(picker != null and picker.item_count == 4 and is_equal_approx(float(picker.get_item_metadata(picker.selected)), 1.0), "capacity picker defaults to the full reference design")
@@ -139,7 +139,7 @@ func run() -> void:
 	for point: Dictionary in current_scene.map.environment_data.get("points", []):
 		if point.get("is_lake", false):
 			var text: String = current_scene.map.environment_text(point)
-			check(text.contains("塩湖（天然の鹹水）") and text.contains("飲み水の目安は適用しません") and not text.contains("目安を超えています"), "natural lake excluded from drinking-water exceedance warning")
+			check(text.contains(str(TranslationServer.translate("region_map.environment_text.text"))) and text.contains(str(TranslationServer.translate("region_map.environment_text.text_3")).substr(21, 13)) and not text.contains(str(TranslationServer.translate("region_map.environment_text.text_6"))), "natural lake excluded from drinking-water exceedance warning")
 	check(current_scene.map.water_scale_max >= 250 and current_scene.map._water_color(0) != current_scene.map._water_color(current_scene.map.water_scale_max), "continuous river color scale covers reference")
 	var notebook: Node = root.get_node("NotebookWorkspace")
 	check(notebook.save_workspace(SAVE).ok, "integrated save")
@@ -193,7 +193,7 @@ func run() -> void:
 func sale_income(state: Dictionary) -> int:
 	var sum := 0
 	for entry: Dictionary in state.get("ledger", []):
-		if entry.get("category") in ["sale", "Sale", "販売"]: sum += int(entry.amount)
+		if entry.get("category") in ["sale", "Sale", str(TranslationServer.translate("ledger.categories.sale"))]: sum += int(entry.amount)
 	return sum
 
 func arrears_ui() -> void:
@@ -206,9 +206,9 @@ func arrears_ui() -> void:
 	sandbox.changed.emit()
 	for index in range(4): await process_frame
 	var warning := current_scene.get_node("SandboxBar").find_child("SandboxArrears", true, false) as Label
-	check(warning.is_visible_in_tree() and warning.text == "返済が滞っています" and warning.get_theme_color("font_color") == Color("E3564C"), "arrears header uses approved danger text")
+	check(warning.is_visible_in_tree() and warning.text == str(TranslationServer.translate("sandbox_bar.ready.arrears_text")) and warning.get_theme_color("font_color") == Color("E3564C"), "arrears header uses approved danger text")
 	var loan_rect: Rect2 = current_scene.find_child("LoanScroll", true, false).get_global_rect()
-	check(current_scene.find_children("*", "Label", true, false).any(func(node): return node.text.begins_with("未払 ") and node.is_visible_in_tree() and node.get_theme_color("font_color").is_equal_approx(Color("E3564C")) and loan_rect.encloses(node.get_global_rect())), "ledger unpaid amount is visible in danger without scrolling")
+	check(current_scene.find_children("*", "Label", true, false).any(func(node): return node.text.begins_with(str(TranslationServer.translate("ledger.render_loans.label"))) and node.is_visible_in_tree() and node.get_theme_color("font_color").is_equal_approx(Color("E3564C")) and loan_rect.encloses(node.get_global_rect())), "ledger unpaid amount is visible in danger without scrolling")
 	for button: Button in current_scene.get_node("SandboxBar").navigation_buttons.values():
 		check(button.get_global_rect().end.x <= 1281, "arrears navigation within1280")
 	for button: Node in current_scene.find_children("BorrowLoan_*", "Button", true, false):

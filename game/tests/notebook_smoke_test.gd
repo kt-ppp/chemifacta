@@ -263,7 +263,7 @@ func _test_ui() -> void:
 	view.select_record(2)
 	var measurement_button: Button = view.find_child("NotebookStep_5", true, false)
 	check(measurement_button != null and measurement_button.text.contains("±") and measurement_button.text.contains("pH"), "Record details show measured pH and uncertainty")
-	check(measurement_button != null and measurement_button.tooltip_text.contains("校正済み"), "Measurement detail retains calibration")
+	check(measurement_button != null and measurement_button.tooltip_text.contains(str(TranslationServer.translate("research_notebook.render_detail.text"))), "Measurement detail retains calibration")
 	var collapsed_count: int = view._detail_rows.get_child_count()
 	view.toggle_step(5)
 	check(view._expanded_steps.has(5) and view._detail_rows.get_child_count() > collapsed_count, "Record step expands with its observations and notices")
@@ -279,7 +279,7 @@ func _test_ui() -> void:
 	check(view.graph.points == fixture.series.points and view.graph.x_unit == "CubicMetre" and view.graph.y_unit == "Ph", "Comparison UI plots the exact three measured GraphPoints")
 	check(view._legend.get_child_count() == 3, "Each compared record has a legend entry")
 	check(view.graph.display_value(1e-6, "CubicMetre") == 1.0 and view.graph.display_value(7.0, "Ph") == 7.0, "Graph converts m³ to mL for display and keeps pH unchanged")
-	check(view.graph._get_tooltip(Vector2(-1, -1)).contains("標準不確かさ"), "Graph describes its error-bar convention")
+	check(view.graph._get_tooltip(Vector2(-1, -1)).contains(str(TranslationServer.translate("notebook_graph.get_tooltip.text_2")).substr(4, 6)), "Graph describes its error-bar convention")
 	var include: CheckBox = view._record_rows.get_child(0).get_child(0)
 	include.button_pressed = false
 	check(not view.selected_records.has(1) and view.graph.points.size() == 2, "Comparison checkbox removes a record from the real graph query")
@@ -295,11 +295,11 @@ func _test_ui() -> void:
 	view.choose(view._template_filter, 0)
 	view._render_records()
 	view.select_claim(1)
-	check(view._assessment.text.contains("再現性確認済み") and view._assessment.text.contains("事前予測付き独立検証") and view._assessment.text.contains("誤差範囲"), "Claim UI explains verification and reproduction in Japanese")
+	check(view._assessment.text.contains(str(TranslationServer.translate("research_notebook.stages.reproducible")).substr(2, 7)) and view._assessment.text.contains(str(TranslationServer.translate("research_notebook.reasons.independent_predicted_validation")).substr(0, 10)) and view._assessment.text.contains(str(TranslationServer.translate("research_notebook.reasons.independent_agreement_within_uncertainty")).substr(10, 4)), "Claim UI explains verification and reproduction in Japanese")
 	view.select_claim(2)
-	check(view._assessment.text.contains("観測済み") and view._assessment.text.contains("矛盾") and view._assessment.text.contains("記録 #4"), "Contradiction UI identifies the conflicting record")
+	check(view._assessment.text.contains(str(TranslationServer.translate("research_notebook.stages.observed")).substr(2, 4)) and view._assessment.text.contains(str(TranslationServer.translate("research_notebook.reasons.contradicts_claim")).substr(4, 2)) and view._assessment.text.contains((str(TranslationServer.translate("research_notebook.render_claim_detail.text")).substr(9, 6) % 4)), "Contradiction UI identifies the conflicting record")
 	view._hypothesis.text = "画面から修正した仮説"
-	var update_button: Button = _button_with_text(view, "仮説を更新")
+	var update_button: Button = _button_with_text(view, str(TranslationServer.translate("research_notebook.build_ui.text_8")))
 	check(update_button != null, "Hypothesis update action exists")
 	if update_button != null:
 		update_button.pressed.emit()
@@ -315,7 +315,7 @@ func _test_ui() -> void:
 	check(notebook.export_json().json == before and not view.status_label.text.is_empty(), "Evidence form reports missing rationale without changing the notebook")
 	view._rationale.text = "過剰な塩基では中性の範囲を超えたため、主張の適用条件を再検討する"
 	view.link_selected_evidence()
-	check(notebook.assess_claim(1).assessment.stage == "Observed" and view._assessment.text.contains("矛盾"), "Evidence form links the actual measurement and displays the downgraded claim")
+	check(notebook.assess_claim(1).assessment.stage == "Observed" and view._assessment.text.contains(str(TranslationServer.translate("research_notebook.reasons.contradicts_claim")).substr(4, 2)), "Evidence form links the actual measurement and displays the downgraded claim")
 	view.selected_records = []
 	view.update_graph()
 	check(view.graph.points.is_empty() and not view.graph.message.is_empty(), "Empty comparison has explanatory feedback")
@@ -353,7 +353,7 @@ func _test_claim_layout(view) -> void:
 		return
 	var fields: VBoxContainer = controls.get_child(0)
 	check(view._claim_rows.get_parent() == fields and view._hypothesis.get_parent() == fields, "Claim list, add action and evidence fields share one vertical scroll flow")
-	check(_button_with_text(view, "発注") != null and _button_with_text(view, "タイトル") != null, "Notebook header exposes orders and title navigation")
+	check(_button_with_text(view, str(TranslationServer.translate("sandbox_bar.navigation.text_7"))) != null and _button_with_text(view, str(TranslationServer.translate("sandbox_bar.navigation.text_9"))) != null, "Notebook header exposes orders and title navigation")
 	var before: String = view.notebook.export_json().json
 	for id in range(100, 108):
 		check(view.notebook.add_claim(id, "長い主張の全文を保持し、一覧の追加と仮説・証拠の入力が重ならずスクロールできることを確認する #%d" % id).ok, "Add long claim for notebook overflow regression")
@@ -367,14 +367,14 @@ func _test_claim_layout(view) -> void:
 		var rect := child.get_global_rect()
 		check(rect.position.y >= previous_bottom, "Right panel vertical content does not overlap: " + str(child.name))
 		previous_bottom = rect.end.y
-	var add_claim: Button = _button_with_text(view, "＋ 主張を追加")
+	var add_claim: Button = _button_with_text(view, str(TranslationServer.translate("research_notebook.build_ui.text_7")))
 	check(add_claim != null and add_claim.get_global_rect().position.y >= view._claim_rows.get_global_rect().end.y, "Add-claim button follows the complete list even when claims overflow")
 	controls.ensure_control_visible(view._hypothesis)
 	for frame in range(2):
 		await process_frame
 	var viewport: Rect2 = controls.get_global_rect()
 	check(controls.scroll_vertical > 0 and view._hypothesis.get_global_rect().position.y >= viewport.position.y and view._hypothesis.get_global_rect().end.y <= viewport.end.y, "Hypothesis input remains reachable below an overflowing claim list at 1280x720")
-	var link_button: Button = _button_with_text(view, "証拠を紐付ける")
+	var link_button: Button = _button_with_text(view, str(TranslationServer.translate("research_notebook.build_ui.text_17")))
 	controls.ensure_control_visible(link_button)
 	for frame in range(2):
 		await process_frame
@@ -626,9 +626,9 @@ func _reject_workspace(workspace: Node, payload: Dictionary, message: String) ->
 
 func _test_archive_codec() -> void:
 	var Bar = load("res://scripts/sandbox_bar.gd")
-	for example: Array in [[0, "0 銀"], [999, "999 銀"], [1000, "1,000 銀"], [1240000, "1,240,000 銀"], [-1240000, "-1,240,000 銀"], [-9223372036854775808, "-9,223,372,036,854,775,808 銀"]]:
+	for example: Array in [[0, "0" + str(TranslationServer.translate("sandbox_bar.money.text"))], [999, "999" + str(TranslationServer.translate("sandbox_bar.money.text"))], [1000, "1,000" + str(TranslationServer.translate("sandbox_bar.money.text"))], [1240000, "1,240,000" + str(TranslationServer.translate("sandbox_bar.money.text"))], [-1240000, "-1,240,000" + str(TranslationServer.translate("sandbox_bar.money.text"))], [-9223372036854775808, "-9,223,372,036,854,775,808" + str(TranslationServer.translate("sandbox_bar.money.text"))]]:
 		check(Bar.money(example[0]) == example[1], "Monetary grouping retains integer boundaries and sign")
-	check(Bar.money(1240000, true) == "+1,240,000 銀" and Bar.money(0, true) == "+0 銀", "Ledger grouping retains explicit positive sign")
+	check(Bar.money(1240000, true) == "+1,240,000" + str(TranslationServer.translate("sandbox_bar.money.text")) and Bar.money(0, true) == "+0" + str(TranslationServer.translate("sandbox_bar.money.text")), "Ledger grouping retains explicit positive sign")
 	check(Bar.grouped("+1240000.005") == "+1,240,000.005", "Decimal cost grouping retains fractional precision")
 	# These numerals must stay inside opaque Rust JSON strings, never be parsed
 	# and reserialized as Godot doubles (u64, i64 and adjacent f64 values).

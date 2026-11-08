@@ -4,6 +4,7 @@ extends Node
 const SAVE_PATH := "user://research-workspace.json"
 const MAX_BYTES := 128 * 1024 * 1024
 const Archive = preload("res://scripts/workspace_archive.gd")
+const SavedText = preload("res://scripts/saved_text.gd")
 var lab: RefCounted
 var notebook: RefCounted
 var recovery: RefCounted
@@ -82,7 +83,7 @@ func next_id(items: Array) -> int:
 func record_current(metadata: Dictionary, sample_id: int = 0) -> Dictionary:
 	ensure_sessions()
 	if notebook == null or lab == null:
-		return failure("実験と研究ノートに接続できません。")
+		return failure(tr("notebook_workspace.record_current.error"))
 	metadata = metadata.duplicate(true)
 	metadata["sample_id"] = sample_id if sample_id > 0 else null
 	metadata["template_id"] = active_template if active_template > 0 else null
@@ -97,7 +98,7 @@ func record_current(metadata: Dictionary, sample_id: int = 0) -> Dictionary:
 func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 	ensure_sessions()
 	if notebook == null or lab == null:
-		return failure("保存するセッションがありません。")
+		return failure(tr("notebook_workspace.save_workspace.error"))
 	var note: Dictionary = notebook.export_json()
 	var experiment: Dictionary = lab.export_record_json()
 	var quest: Dictionary = challenge.export_json() if challenge != null else {"ok": true, "json": ""}
@@ -119,7 +120,7 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 	RegionWorkspace.ensure_data()
 	var recovery_json: String = ensure_recovery().export_json()
 	if recovery_json.is_empty() or recovery_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
-		return failure("保存サイズの上限を超えています。")
+		return failure(tr("notebook_workspace.save_workspace.error_2"))
 	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "recovery_json": recovery_json,
 		"economy_json": economy.json, "world_json": RegionWorkspace.session.save_json(),
 		"sandbox_active": SandboxWorkspace.active, "speed": SandboxWorkspace.speed, "elapsed_hours": SandboxWorkspace.elapsed_hours,
@@ -127,44 +128,44 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 		"record_links": saved_links, "active_template": str(active_template),
 		"active_sample": str(active_sample), "day": str(day)})
 	if payload.to_utf8_buffer().size() > MAX_BYTES:
-		return failure("保存サイズの上限を超えています。")
+		return failure(tr("notebook_workspace.save_workspace.error_2"))
 	var archive := Archive.encode(payload)
 	if not archive.get("ok", false):
 		return archive
 	var temporary := path + ".tmp"
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
-		return failure("保存先を開けません。")
+		return failure(tr("notebook_workspace.save_workspace.error_3"))
 	file.store_string(archive.json)
 	file.flush()
 	var result := file.get_error()
 	file.close()
 	if result != OK:
-		return failure("研究ノートを書き込めませんでした。")
+		return failure(tr("notebook_workspace.save_workspace.error_4"))
 	if DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary), ProjectSettings.globalize_path(path)) != OK:
-		return failure("保存ファイルを置き換えられませんでした。")
+		return failure(tr("notebook_workspace.save_workspace.error_5"))
 	return {"ok": true, "path": path}
 
 
 func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	if not FileAccess.file_exists(path):
-		return failure("保存された研究ノートがありません。")
+		return failure(tr("notebook_workspace.load_workspace.error"))
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
-		return failure("保存された研究ノートを開けません。")
+		return failure(tr("notebook_workspace.load_workspace.error_2"))
 	if file.get_length() > MAX_BYTES:
-		return failure("保存サイズの上限を超えています。")
+		return failure(tr("notebook_workspace.save_workspace.error_2"))
 	var text := file.get_as_text()
 	var read_error := file.get_error()
 	file.close()
 	if read_error != OK and read_error != ERR_FILE_EOF:
-		return failure("研究ノートを読み込めませんでした。")
+		return failure(tr("notebook_workspace.load_workspace.error_3"))
 	var archive := Archive.decode(text)
 	if not archive.get("ok", false):
 		return archive
 	var payload: Dictionary = archive.payload
 	if not payload.get("notebook_json") is String or not payload.get("lab_json") is String:
-		return failure("保存形式が対応していません。")
+		return failure(tr("notebook_workspace.load_workspace.error_4"))
 	var candidate_note: RefCounted = ClassDB.instantiate("NotebookSession")
 	var candidate_lab: RefCounted = ClassDB.instantiate("LabSession")
 	var restored: Dictionary = candidate_note.restore_json(payload.notebook_json)
@@ -176,7 +177,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var candidate_challenge: RefCounted
 	var quest_json: Variant = payload.get("challenge_json", "")
 	if not quest_json is String:
-		return failure("課題の保存形式が不正です。")
+		return failure(tr("notebook_workspace.load_workspace.error_5"))
 	if not quest_json.is_empty():
 		candidate_challenge = ClassDB.instantiate("ChallengeSession")
 		var quest_restored: Dictionary = candidate_challenge.restore_json(quest_json)
@@ -184,10 +185,10 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 			return quest_restored
 	var saved_intro := _read_id(payload.get("intro_page", 3))
 	if saved_intro < 0 or saved_intro > 3 or not payload.get("hints_closed", false) is bool:
-		return failure("導入の保存形式が不正です。")
+		return failure(tr("notebook_workspace.load_workspace.error_6"))
 	var links: Variant = payload.get("record_links", {})
 	if not links is Dictionary or not _valid_links(links, candidate_note.get_state()):
-		return failure("試料・テンプレートの関連付けが不正です。")
+		return failure(tr("notebook_workspace.load_workspace.error_7"))
 	var normalized_links: Dictionary = {}
 	for key: String in links:
 		normalized_links[key] = {"sample_id": _read_id(links[key].get("sample_id", 0)), "template_id": _read_id(links[key].get("template_id", 0))}
@@ -196,16 +197,16 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var saved_day := _read_id(payload.get("day", 1))
 	var state: Dictionary = candidate_note.get_state()
 	if not _has_id(state.templates, template_id) or not _has_id(state.samples, sample_id) or saved_day < 1:
-		return failure("保存された実験条件が不正です。")
+		return failure(tr("notebook_workspace.load_workspace.error_8"))
 	# Validate facility data before committing any of the independent sessions.
 	var candidate_facility: RefCounted = null
 	if payload.has("facility_json"):
 		if not payload.facility_json is String:
-			return failure("施設の保存形式が不正です。")
+			return failure(tr("notebook_workspace.load_workspace.error_9"))
 		candidate_facility = load("res://scripts/facility_data.gd").new()
 		var facility_restored: Dictionary = candidate_facility.restore_json(payload.facility_json)
 		if not facility_restored.get("ok", false):
-			return failure("施設を復元できません: " + str(facility_restored.get("error", "不正な配置")))
+			return failure(tr("notebook_workspace.load_workspace.error_10") + str(facility_restored.get("error", tr("notebook_workspace.load_workspace.error_11"))))
 	# Old bundles omit facility_json and retain the currently open facility.
 	# Validate economics and world as candidates before any live state changes.
 	var candidate_economy: RefCounted = ClassDB.instantiate("EconomySession")
@@ -215,7 +216,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var saved_hours := 0.0
 	if payload.schema == Archive.SCHEMA:
 		if not payload.get("economy_json") is String or not payload.get("world_json") is String or not payload.get("sandbox_active") is bool:
-			return failure("経済・地域の保存形式が不正です。")
+			return failure(tr("notebook_workspace.load_workspace.error_12"))
 		sandbox_active = payload.sandbox_active
 		var economy_restored: Dictionary = candidate_economy.restore_json(payload.economy_json)
 		if not economy_restored.get("ok", false): return economy_restored
@@ -225,15 +226,15 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		if not bound.get("ok", false): return bound
 		var economy_state: Dictionary = candidate_economy.get_state()
 		if sandbox_active and (int(economy_state.day) != int(world_restored.day) + 1):
-			return failure("経済と地域の日付が一致しません。")
+			return failure(tr("notebook_workspace.load_workspace.error_13"))
 		if not payload.get("speed") is float and not payload.get("speed") is int:
-			return failure("保存された速度が不正です。")
+			return failure(tr("notebook_workspace.load_workspace.error_14"))
 		if not payload.get("elapsed_hours") is float and not payload.get("elapsed_hours") is int:
-			return failure("保存された時間が不正です。")
+			return failure(tr("notebook_workspace.load_workspace.error_15"))
 		saved_speed = int(payload.speed)
 		saved_hours = float(payload.get("elapsed_hours", -1))
 		if float(saved_speed) != float(payload.speed) or saved_speed not in [0, 1, 2, 4] or not is_finite(saved_hours) or saved_hours < 0:
-			return failure("保存された時間が不正です。")
+			return failure(tr("notebook_workspace.load_workspace.error_15"))
 	else:
 		# Schema 1 is migrated: experiments/notes/layout remain, the new economy
 		# starts at day 1 with the current economy's configured funds/offers.
@@ -244,7 +245,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		saved_day = 1
 	var candidate_recovery: RefCounted = ClassDB.instantiate("RecoverySession")
 	if payload.has("recovery_json"):
-		if not payload.recovery_json is String: return failure("操作または保存データの形式を確認してください。")
+		if not payload.recovery_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"))
 		var recovery_restored: Dictionary = candidate_recovery.restore_json(payload.recovery_json, candidate_note)
 		if not recovery_restored.get("ok", false): return recovery_restored
 	# Commit only after every independent restore and reference check passes.
@@ -300,21 +301,21 @@ func _has_id(items: Array, id: int, record: bool = false) -> bool:
 
 
 func failure(message: String) -> Dictionary:
-	if message in ["サンドボックスに接続できません。", "実験台に接続できません。", "保存された時間が不正です。", "保存された速度が不正です。", "保存サイズの上限を超えています。", "倉庫の保存形式が不正です。", "経済の保存形式が不正です。", "経済・地域の保存形式が不正です。", "経済と地域の日付が一致しません。", "経済と物流の日付が一致しません。", "操作または保存データの形式を確認してください。"]:
+	if message in [tr("notebook_workspace.failure.text"), tr("notebook_workspace.failure.text_2"), tr("notebook_workspace.load_workspace.error_15"), tr("notebook_workspace.load_workspace.error_14"), tr("notebook_workspace.save_workspace.error_2"), tr("notebook_workspace.failure.text_3"), tr("notebook_workspace.failure.text_4"), tr("notebook_workspace.load_workspace.error_12"), tr("notebook_workspace.load_workspace.error_13"), tr("notebook_workspace.failure.text_5"), tr("notebook_workspace.load_workspace.error_16")]:
 		push_warning("Sandbox data diagnostic: " + message)
-		message = "データに問題が見つかりました。直前の保存から再開してください。"
+		message = tr("notebook_workspace.failure.message")
 	return {"ok": false, "error": {"kind": "WorkspaceError", "message": message}}
 
 
 func record_process(data: RefCounted) -> Dictionary:
 	ensure_sessions()
 	if data.process_session == null or data.process_report.is_empty():
-		return failure("現在の配置・条件で計算してから記録してください。")
+		return failure(tr("notebook_workspace.record_process.error"))
 	var state: Dictionary = notebook.get_state()
 	var id := next_id(state.records)
 	var metadata := {"id": id, "date": {"day": day, "second_of_day": 0},
-		"purpose": "塩精製 / " + str(data.settings().scale) + " 運転比較",
-		"method": "工程定常計算（近似・未校正）", "aliquot": "process-%d" % id,
-		"conditions": {}, "notes": "プレイヤーが表示した工程計算結果。実測ではない。",
+		"purpose": SavedText.process_purpose(str(data.settings().scale)),
+		"method": SavedText.PROCESS_METHOD, "aliquot": "process-%d" % id,
+		"conditions": {}, "notes": SavedText.PROCESS_NOTES,
 		"sample_id": null, "template_id": null}
 	return notebook.insert_process_record(data.process_session, metadata)

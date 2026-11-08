@@ -1,0 +1,572 @@
+[
+  {
+    "file": "crates/chemifacta-godot/src/challenge_session.rs",
+    "text": "依頼主成分分析",
+    "category": "test_leak",
+    "reason": "非公開の分析内容が画面・保存データに漏れていないことを確かめる検出用の文字列（表示しない）。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/challenge_session.rs",
+    "text": "再結晶条件の仮説",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/challenge_session.rs",
+    "text": "苦みがある",
+    "category": "test_upstream",
+    "reason": "対象外の他クレート（chemifacta-challenge / chemifacta-economy）が生成する文言を確かめるテスト。他クレートの文言をカタログへ移す作業で置き換える（docs/text/validation.md）。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/challenge_session.rs",
+    "text": "湿気を吸って固まりやすい",
+    "category": "test_upstream",
+    "reason": "対象外の他クレート（chemifacta-challenge / chemifacta-economy）が生成する文言を確かめるテスト。他クレートの文言をカタログへ移す作業で置き換える（docs/text/validation.md）。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/challenge_session.rs",
+    "text": "水に溶かすと濁る",
+    "category": "test_upstream",
+    "reason": "対象外の他クレート（chemifacta-challenge / chemifacta-economy）が生成する文言を確かめるテスト。他クレートの文言をカタログへ移す作業で置き換える（docs/text/validation.md）。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/economy_session.rs",
+    "text": "硫酸塩法",
+    "category": "input_alias",
+    "reason": "製法指定の受け付け：内部名（leblanc / solvay）に加え、上流 FactoryMethod::label() の値・旧データの値を別名として照合する（表示ではない）。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/economy_session.rs",
+    "text": "アンモニア法",
+    "category": "input_alias",
+    "reason": "製法指定の受け付け：内部名（leblanc / solvay）に加え、上流 FactoryMethod::label() の値・旧データの値を別名として照合する（表示ではない）。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/lab_session.rs",
+    "text": "検証",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/lab_session.rs",
+    "text": "分別",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/translation.rs",
+    "text": "アンモニアの回収",
+    "category": "saved_rs",
+    "reason": "保存データに書き込む固定値（原文）。研究ノートの記録・帳簿に保存され、記録の手法の同一性判定にも使うため、カタログの書き換えで変えない。表示は game/scripts/saved_text.gd が saved_text.* キーで翻訳する。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/translation.rs",
+    "text": "滴定する",
+    "category": "saved_rs",
+    "reason": "保存データに書き込む固定値（原文）。研究ノートの記録・帳簿に保存され、記録の手法の同一性判定にも使うため、カタログの書き換えで変えない。表示は game/scripts/saved_text.gd が saved_text.* キーで翻訳する。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/translation.rs",
+    "text": "小型の試験塔",
+    "category": "saved_rs",
+    "reason": "保存データに書き込む固定値（原文）。研究ノートの記録・帳簿に保存され、記録の手法の同一性判定にも使うため、カタログの書き換えで変えない。表示は game/scripts/saved_text.gd が saved_text.* キーで翻訳する。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/translation.rs",
+    "text": "建設",
+    "category": "saved_rs",
+    "reason": "保存データに書き込む固定値（原文）。研究ノートの記録・帳簿に保存され、記録の手法の同一性判定にも使うため、カタログの書き換えで変えない。表示は game/scripts/saved_text.gd が saved_text.* キーで翻訳する。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/translation.rs",
+    "text": "輸送",
+    "category": "saved_rs",
+    "reason": "保存データに書き込む固定値（原文）。研究ノートの記録・帳簿に保存され、記録の手法の同一性判定にも使うため、カタログの書き換えで変えない。表示は game/scripts/saved_text.gd が saved_text.* キーで翻訳する。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/translation.rs",
+    "text": "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。\n",
+    "category": "saved_rs",
+    "reason": "保存データに書き込む固定値（原文）。研究ノートの記録・帳簿に保存され、記録の手法の同一性判定にも使うため、カタログの書き換えで変えない。表示は game/scripts/saved_text.gd が saved_text.* キーで翻訳する。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/translation.rs",
+    "text": "資金が足りません（必要 ",
+    "category": "rs_test_translation",
+    "reason": "translation.rs の単体テスト：埋め込んだ CSV の読み取り結果を原文で照合する期待値。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/translation.rs",
+    "text": " 銀／現在 ",
+    "category": "rs_test_translation",
+    "reason": "translation.rs の単体テスト：埋め込んだ CSV の読み取り結果を原文で照合する期待値。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/translation.rs",
+    "text": " 銀）。",
+    "category": "rs_test_translation",
+    "reason": "translation.rs の単体テスト：埋め込んだ CSV の読み取り結果を原文で照合する期待値。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/translation.rs",
+    "text": "実験シナリオを先に読み込んでください。",
+    "category": "rs_test_translation",
+    "reason": "translation.rs の単体テスト：埋め込んだ CSV の読み取り結果を原文で照合する期待値。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/translation.rs",
+    "text": "実績の回収率 12.35%（第 3 日〜第 4 日）",
+    "category": "rs_test_translation",
+    "reason": "translation.rs の単体テスト：埋め込んだ CSV の読み取り結果を原文で照合する期待値。"
+  },
+  {
+    "file": "game/scripts/location_capture.gd",
+    "text": "暫定・ゲーム上の簡略化。明示的な調査済み比較シナリオ。",
+    "category": "capture",
+    "reason": "キャプチャ用ツールが書き出す検証資料（JSON）の注記。画面には出ない。"
+  },
+  {
+    "file": "game/scripts/process_test.gd",
+    "text": "計算",
+    "category": "test_saved",
+    "reason": "保存された原文（SavedText.PROCESS_NOTES）を確かめるテスト。"
+  },
+  {
+    "file": "game/scripts/recovery_panel.gd",
+    "text": "倍率",
+    "category": "placeholder",
+    "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "game/scripts/recovery_panel.gd",
+    "text": "温度",
+    "category": "placeholder",
+    "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "game/scripts/recovery_panel.gd",
+    "text": "段数",
+    "category": "placeholder",
+    "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "game/scripts/recovery_panel.gd",
+    "text": "量",
+    "category": "placeholder",
+    "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "game/scripts/recovery_panel.gd",
+    "text": "分",
+    "category": "placeholder",
+    "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "game/scripts/recovery_panel.gd",
+    "text": "値",
+    "category": "placeholder",
+    "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "game/scripts/recovery_panel.gd",
+    "text": "{不確かさ}",
+    "category": "placeholder",
+    "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "game/scripts/region_map.gd",
+    "text": "アンモニア法",
+    "category": "upstream_match",
+    "reason": "chemifacta-economy の FactoryMethod::label() が返す値との照合（表示ではない）。カタログを書き換えても上流の値は変わらないため原文で比較する。"
+  },
+  {
+    "file": "game/scripts/region_world.gd",
+    "text": "アンモニア法",
+    "category": "upstream_match",
+    "reason": "chemifacta-economy の FactoryMethod::label() が返す値との照合（表示ではない）。カタログを書き換えても上流の値は変わらないため原文で比較する。"
+  },
+  {
+    "file": "game/scripts/regional_inventory.gd",
+    "text": "アンモニア法",
+    "category": "upstream_match",
+    "reason": "chemifacta-economy の FactoryMethod::label() が返す値との照合（表示ではない）。カタログを書き換えても上流の値は変わらないため原文で比較する。"
+  },
+  {
+    "file": "game/scripts/sandbox_bar.gd",
+    "text": "Sandbox data diagnostic: サンドボックスに接続できません。",
+    "category": "devlog",
+    "reason": "開発者向けの診断ログ（push_warning）。画面には出ない。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "依頼主の品質検査 #",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "塩商組合の品質検査",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "依頼主から受け取った測定値と品質所見。",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "塩の精製 / 提出工程 #",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "提出工程の再現記録",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "依頼主の検査に合格した工程。任意の方法の正解を保証するものではありません。",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "塩の精製 / 工程 v",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "塩精製 / ",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": " 運転比較",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "工程定常計算（近似・未校正）",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "プレイヤーが表示した工程計算結果。実測ではない。",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "アンモニアの回収",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "滴定する",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "小型の試験塔",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "建設",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "輸送",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。Rust 側の同じ原文（translation.rs の mod saved）もここで対応付ける。"
+  },
+  {
+    "file": "game/tests/challenge_smoke_test.gd",
+    "text": "依頼主成分分析",
+    "category": "test_leak",
+    "reason": "非公開の分析内容が画面・保存データに漏れていないことを確かめる検出用の文字列（表示しない）。"
+  },
+  {
+    "file": "game/tests/challenge_smoke_test.gd",
+    "text": "カルシウム",
+    "category": "test_leak",
+    "reason": "非公開の分析内容が画面・保存データに漏れていないことを確かめる検出用の文字列（表示しない）。"
+  },
+  {
+    "file": "game/tests/challenge_smoke_test.gd",
+    "text": "マグネシウム",
+    "category": "test_leak",
+    "reason": "非公開の分析内容が画面・保存データに漏れていないことを確かめる検出用の文字列（表示しない）。"
+  },
+  {
+    "file": "game/tests/challenge_smoke_test.gd",
+    "text": "カリウム",
+    "category": "test_leak",
+    "reason": "非公開の分析内容が画面・保存データに漏れていないことを確かめる検出用の文字列（表示しない）。"
+  },
+  {
+    "file": "game/tests/challenge_smoke_test.gd",
+    "text": "硫酸",
+    "category": "test_leak",
+    "reason": "非公開の分析内容が画面・保存データに漏れていないことを確かめる検出用の文字列（表示しない）。"
+  },
+  {
+    "file": "game/tests/challenge_smoke_test.gd",
+    "text": "不溶・その他",
+    "category": "test_leak",
+    "reason": "非公開の分析内容が画面・保存データに漏れていないことを確かめる検出用の文字列（表示しない）。"
+  },
+  {
+    "file": "game/tests/challenge_smoke_test.gd",
+    "text": "この条件の工程で提出物が基準を満たした",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_fixture.gd",
+    "text": "塩基の添加量と中性付近の変化を比較する",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_fixture.gd",
+    "text": "25 ℃恒温槽。体積は調製時の設定値。測定と指示薬の結果から考察する。",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_fixture.gd",
+    "text": "記録された指示薬の色と不確かさ付きpH測定に基づく解釈。科学的真偽の保証ではない。",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_fixture.gd",
+    "text": "分取-%d",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_fixture.gd",
+    "text": "未知試料 A",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_fixture.gd",
+    "text": "塩化物を含む可能性（未検証）",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_fixture.gd",
+    "text": "規定量の塩基添加で酸性から中性付近に変化する",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_fixture.gd",
+    "text": "BTB比色・参考pH測定",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_fixture.gd",
+    "text": "同じ調製条件で塩基10 mLを加えるとpHは7付近になる",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_fixture.gd",
+    "text": "別分取で10 mL添加時のpHは7.00 ± 0.05となる",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_fixture.gd",
+    "text": "pH定量測定",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_fixture.gd",
+    "text": "添加量に関係なく酸性のままである",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_fixture.gd",
+    "text": "塩基を増やしてもpHは変わらないという仮説",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_fixture.gd",
+    "text": "中性付近の測定 v1",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_fixture.gd",
+    "text": "塩基の移送割合を増やす v2",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "未知試料 A",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "塩化物を含む可能性（未検証）",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "容量を超える試行",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "大きな不透明ID",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "事後予測",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "UI-分取-5",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "pH定量測定",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "画面から修正した仮説",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "過剰な塩基では中性の範囲を超えたため、主張の適用条件を再検討する",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "長い主張の全文を保持し、一覧の追加と仮説・証拠の入力が重ならずスクロールできることを確認する #%d",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "UIから測定手順を記録する",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "試料 F",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "測定手順 F v1",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "測定手順 F v2",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "派生した条件で再測定",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "UIから追加した主張",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "次の独立した実験でpH7付近を予測する",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "保存後の変更",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/notebook_smoke_test.gd",
+    "text": "{\"u64\":18446744073709551615,\"id\":9007199254740993,\"i64\":-9223372036854775808,\"f64\":1.0000000000000002,\"tiny\":5e-324,\"negative_zero\":-0.0,\"label\":\"研究ノート\"}",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/r1_smoke_test.gd",
+    "text": "消石灰を過剰に加えて加熱すると、アンモニアのほとんどを回収できる",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/r2_smoke_test.gd",
+    "text": "泡鐘棚段は段効率 %.3f 程度",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  },
+  {
+    "file": "game/tests/sandbox_smoke_test.gd",
+    "text": "日以内",
+    "category": "test_upstream",
+    "reason": "対象外の他クレート（chemifacta-challenge / chemifacta-economy）が生成する文言を確かめるテスト。他クレートの文言をカタログへ移す作業で置き換える（docs/text/validation.md）。"
+  },
+  {
+    "file": "game/tests/text_catalog_test.gd",
+    "text": "自由な目的",
+    "category": "test_input",
+    "reason": "テスト用の入力（プレイヤーの自由入力・試料名・主張・手順名の代わり）。翻訳対象外の自由文。"
+  }
+]

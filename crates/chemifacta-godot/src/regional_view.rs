@@ -26,10 +26,10 @@ fn component_name(formula: &str) -> &str {
 }
 fn component_label(formula: &str) -> &str {
     match formula {
-        "Na2CO3" => "ソーダ灰",
-        "NaCl" => "食塩",
-        "H2O" => "水",
-        "HCl" => "塩化水素",
+        "Na2CO3" => crate::translation::source("RUST_REGIONAL_MATERIAL_SODA"),
+        "NaCl" => crate::translation::source("RUST_REGIONAL_MATERIAL_SALT"),
+        "H2O" => crate::translation::source("RUST_REGIONAL_MATERIAL_WATER"),
+        "HCl" => crate::translation::source("RUST_REGIONAL_MATERIAL_HYDROGEN_CHLORIDE"),
         _ => formula,
     }
 }
@@ -46,7 +46,7 @@ pub(crate) fn quote_view(quote: &FactoryQuote, day: u64, region: &Region) -> Val
         let material = material_label(feed.material);
         supplies.entry((material,position.x_m,position.z_m)).or_insert_with(||json!({
             "material":material,"x_m":position.x_m,"z_m":position.z_m,
-            "label":format!("{}：東 {:.2} km・南 {:.2} km",material,position.x_m as f64/1000.0,position.z_m as f64/1000.0),
+            "label":crate::translation::format_source("RUST_REGIONAL_SOURCE_LOCATION", &[("{}", material.to_string()), ("{:.2}", format!("{:.2}", position.x_m as f64/1000.0)), ("{:.2}", format!("{:.2}", position.z_m as f64/1000.0))]),
             "transport_days":feed.route.duration_seconds.div_ceil(86400).max(1),
             "transport_cost":feed.route.cost_microcredits.div_ceil(1_000_000),
         }));
@@ -106,7 +106,7 @@ pub(crate) fn industry_view(
     })?;
     if legacy_mass > 0.0 {
         warehouse.push(
-            json!({"component":"NaCl","label":"食塩","mass_kg":legacy_mass,"purity":Value::Null}),
+            json!({"component":"NaCl","label":crate::translation::source("RUST_REGIONAL_MATERIAL_SALT"),"mass_kg":legacy_mass,"purity":Value::Null}),
         );
     }
     if let Some(runtime) = runtime {
@@ -115,7 +115,7 @@ pub(crate) fn industry_view(
             mass += stock.total().map_err(|e| e.to_string())?.0 as f64 / 1e9;
         }
         if mass > 0.0 {
-            warehouse.push(json!({"component":"Na2CO3","label":"ソーダ灰","mass_kg":mass,"purity":Value::Null}));
+            warehouse.push(json!({"component":"Na2CO3","label":crate::translation::source("RUST_REGIONAL_MATERIAL_SODA"),"mass_kg":mass,"purity":Value::Null}));
         }
     }
     Ok(
@@ -209,7 +209,7 @@ pub(crate) fn environment_view(
                 let is_lake = matches!(node.kind, chemifacta_environment::WaterKind::Lake { .. });
                 points.push(json!({"id":id,"x_m":node.position.x_m,"z_m":node.position.z_m,"chloride_mg_l":i.chloride.value,"ph":i.ph.value,
                     "is_lake":is_lake,"reference_applies":!is_lake,
-                    "ph_reason":if i.ph.value.is_none(){"pH は推定できません（この水は簡略モデルの適用範囲外です）"}else{""},
+                    "ph_reason":if i.ph.value.is_none(){crate::translation::source("RUST_ENVIRONMENT_PH_UNAVAILABLE")}else{""},
                     "hcl_ug_m3":Value::Null,"outside_reference":if is_lake{None}else{i.chloride.outside_reference},"mass_kg":0.0}));
             }
         }
@@ -250,7 +250,7 @@ pub(crate) fn environment_view(
                 points.push(json!({"id":id,"x_m":cell.position.x_m,"z_m":cell.position.z_m,"chloride_mg_l":Value::Null,"ph":Value::Null,"ph_reason":"","hcl_ug_m3":Value::Null,"outside_reference":Value::Null,"mass_kg":cell.stock.total().map_err(|e|e.to_string())?.0 as f64/1e9}));
             }
         }
-        _ => return Err("操作または保存データの形式を確認してください。".into()),
+        _ => return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into()),
     }
     Ok(json!({"ok":true,"mode":mode,"day":env.day(),"points":points}))
 }

@@ -89,7 +89,7 @@ func run() -> void:
 	for at: Vector2 in [rock_at, ore_at, lake_at, river_at]:
 		current_scene.select_position(at)
 		current_scene.find_child("RequestRegionSurvey", true, false).pressed.emit()
-		check(current_scene.status.text == "東 %.2f km・南 %.2f km で試料を採取します。結果は 2 日後に届きます。" % [at.x / 1000.0, at.y / 1000.0], "approved sampling status")
+		check(current_scene.status.text == str(TranslationServer.translate("region.survey.text")) % [at.x / 1000.0, at.y / 1000.0], "approved sampling status")
 	if not check(region.dto.pending_surveys.size() == 4 and region.dto.knowledge.is_empty(), "any surface queues without disclosing truth"): quit(1); return
 	for item: Dictionary in region.dto.pending_surveys:
 		check(item.sample_kind == "surface" and not item.has("target"), "pending survey hides mineral identity")
@@ -97,7 +97,7 @@ func run() -> void:
 	if not check(sandbox.advance_days(1).ok and region.dto.knowledge.size() == 4, "two days publish all surfaces"): quit(1); return
 	check(str(report_at(river_at).get("target", "")).begins_with("river:"), "river assay belongs to selected river rather than lake")
 	print("SX1: four surface reports ready")
-	for entry: Array in [[rock_at, "survey-rock", "地表は"], [ore_at, "survey-ore", "石灰岩の鉱石を見つけました。主成分 CaCO3 "], [lake_at, "survey-water", "水の試料：塩分 "], [river_at, "survey-river", "水の試料：塩分 "]]:
+	for entry: Array in [[rock_at, "survey-rock", str(TranslationServer.translate("RUST_WORLD_SURVEY_GROUND_SUMMARY")).substr(0, 3)], [ore_at, "survey-ore", str(TranslationServer.translate("RUST_WORLD_SURVEY_ORE_SUMMARY")).replace("{name}", str(TranslationServer.translate("RUST_WORLD_MINERAL_LIMESTONE"))).replace("{}", "CaCO3").substr(0, 24)], [lake_at, "survey-water", str(TranslationServer.translate("RUST_WORLD_SURVEY_WATER_SUMMARY")).substr(0, 8)], [river_at, "survey-river", str(TranslationServer.translate("RUST_WORLD_SURVEY_WATER_SUMMARY")).substr(0, 8)]]:
 		var at: Vector2 = entry[0]
 		var report := report_at(at)
 		check(not report.is_empty() and str(report.get("summary", "")).begins_with(entry[2]), "observed result " + str(entry[1]))
@@ -128,7 +128,7 @@ func run() -> void:
 	await screen("region_map")
 	var inventory: Control = current_scene.inventory
 	var button := inventory.find_child("WarehouseExport_Na2CO3", true, false) as Button
-	check(button != null and button.text == "輸出商に売る", "export merchant action")
+	check(button != null and button.text == str(TranslationServer.translate("regional_inventory.refresh.button_2")), "export merchant action")
 	await reveal(inventory.warehouse_rows)
 	var money := int(sandbox.state().funds)
 	var mass := Fixture.warehouse_mass(sandbox)
@@ -136,7 +136,7 @@ func run() -> void:
 	if not check(quote.get("ok", false), "export quote"): quit(1); return
 	var dialog := inventory.find_child("WarehouseExportConfirmation", true, false) as ConfirmationDialog
 	if not check(dialog != null, "export confirmation"): quit(1); return
-	check(dialog.dialog_text.contains("を輸出商に売ります。買い取り価格 ") and dialog.dialog_text.ends_with(" 銀/kg（地域の市場より安くなります）。"), "approved export confirmation wording")
+	check(dialog.dialog_text.contains(str(TranslationServer.translate("regional_inventory.sell_export.dialog_dialog_text")).substr(6, 17)) and dialog.dialog_text.ends_with(str(TranslationServer.translate("regional_inventory.sell_export.dialog_dialog_text")).substr(25, 21)), "approved export confirmation wording")
 	check(float(quote.base_price_per_kg) < 9 and int(sandbox.state().funds) == money and Fixture.warehouse_mass(sandbox) == mass, "lower export price and read-only confirmation")
 	await capture("export-confirmation")
 	dialog.confirmed.emit()
@@ -159,17 +159,17 @@ func run() -> void:
 	if not check(receipt is Dictionary and int(receipt.amount) == int(quote.amount), "export settles at quoted amount"): quit(1); return
 	check(int(sandbox.state().month_income) == income + int(quote.amount), "one export income")
 	check(sandbox.session.export_json().json == restored.export_json().json and region.session.save_json() == restored_world.save_json(), "full in-transit replay deterministic")
-	check(inventory.status.text.ends_with(" 銀で輸出商に売りました。"), "approved result wording")
+	check(inventory.status.text.ends_with(str(TranslationServer.translate("regional_inventory.refresh.status_text_2")).substr(10, 13)), "approved result wording")
 	await reveal(inventory.status)
 	await capture("export-result")
 	await screen("ledger")
 	var found := false
 	for entry: Dictionary in sandbox.state().ledger:
 		if str(entry.category) == "export": found = int(entry.amount) == int(quote.amount)
-	check(found and current_scene.CATEGORIES.get("export") == "輸出", "ledger export category")
+	check(found and current_scene.CATEGORIES.get("export") == str(TranslationServer.translate("ledger.categories.export")), "ledger export category")
 	var export_label: Label
 	for label: Node in current_scene.find_children("*", "Label", true, false):
-		if label.text == "輸出": export_label = label; break
+		if label.text == str(TranslationServer.translate("ledger.categories.export")): export_label = label; break
 	if check(export_label != null, "export appears in the account book"):
 		await reveal(export_label)
 	await capture("export-ledger")

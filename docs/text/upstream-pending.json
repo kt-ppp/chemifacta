@@ -1,0 +1,823 @@
+[
+  {
+    "key": "RUST_CHALLENGE_ASSAY_OTHER",
+    "text": "不溶・その他残分",
+    "file": "crates/chemifacta-challenge/src/assay.rs",
+    "line": 75,
+    "context": "Read-only upstream display mapping: crates/chemifacta-challenge/src/assay.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_CHALLENGE_FAILURE_MASS",
+    "text": "提出量不足: 依頼主の測定値 {} kg（最大誤差 ±{} kg）、必要量 {} kg以上。",
+    "file": "crates/chemifacta-challenge/src/lib.rs",
+    "line": 134,
+    "context": "Read-only upstream display mapping: crates/chemifacta-challenge/src/lib.rs",
+    "variables": [
+      "{}",
+      "{}",
+      "{}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_CHALLENGE_FAILURE_PURITY",
+    "text": "{}純度不足: 依頼主の測定質量分率 {}（最大誤差 ±{}）、必要質量分率 {}以上。",
+    "file": "crates/chemifacta-challenge/src/lib.rs",
+    "line": 138,
+    "context": "Read-only upstream display mapping: crates/chemifacta-challenge/src/lib.rs",
+    "variables": [
+      "{}",
+      "{}",
+      "{}",
+      "{}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_CHALLENGE_NOTE_MASS_FAILURE",
+    "text": "提出量不足",
+    "file": "crates/chemifacta-challenge/src/notebook.rs",
+    "line": 26,
+    "context": "Read-only upstream display mapping: crates/chemifacta-challenge/src/notebook.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_CHALLENGE_NOTE_PURITY_FAILURE",
+    "text": "{}純度不足",
+    "file": "crates/chemifacta-challenge/src/notebook.rs",
+    "line": 28,
+    "context": "Read-only upstream display mapping: crates/chemifacta-challenge/src/notebook.rs",
+    "variables": [
+      "{}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_CHALLENGE_NOTE_INSPECTION",
+    "text": "依頼主検査 #{}: 提出質量 {} kg（分解能 {} kg、標準不確かさ {} kg、最大誤差 ±{} kg）。{}測定質量分率 {}（乾燥物基準）（分解能 {}、標準不確かさ {}、最大誤差 ±{}）。判定: {}。不合格理由: {}。",
+    "file": "crates/chemifacta-challenge/src/notebook.rs",
+    "line": 34,
+    "context": "Read-only upstream display mapping: crates/chemifacta-challenge/src/notebook.rs",
+    "variables": [
+      "{}",
+      "{}",
+      "{}",
+      "{}",
+      "{}",
+      "{}",
+      "{}",
+      "{}",
+      "{}",
+      "{}",
+      "{}",
+      "{}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_CHALLENGE_RESULT_PASS",
+    "text": "合格",
+    "file": "crates/chemifacta-challenge/src/notebook.rs",
+    "line": 45,
+    "context": "Read-only upstream display mapping: crates/chemifacta-challenge/src/notebook.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_CHALLENGE_RESULT_FAIL",
+    "text": "不合格",
+    "file": "crates/chemifacta-challenge/src/notebook.rs",
+    "line": 45,
+    "context": "Read-only upstream display mapping: crates/chemifacta-challenge/src/notebook.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_CHALLENGE_NOTE_QUALITY",
+    "text": "\n商人の品質所見: ",
+    "file": "crates/chemifacta-challenge/src/notebook.rs",
+    "line": 53,
+    "context": "Read-only upstream display mapping: crates/chemifacta-challenge/src/notebook.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_CHALLENGE_QUALITY_BITTER",
+    "text": "苦みがある",
+    "file": "crates/chemifacta-challenge/src/quality.rs",
+    "line": 22,
+    "context": "Read-only upstream display mapping: crates/chemifacta-challenge/src/quality.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_CHALLENGE_QUALITY_HYGROSCOPIC",
+    "text": "湿気を吸って固まりやすい",
+    "file": "crates/chemifacta-challenge/src/quality.rs",
+    "line": 23,
+    "context": "Read-only upstream display mapping: crates/chemifacta-challenge/src/quality.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_CHALLENGE_QUALITY_CLOUDY",
+    "text": "水に溶かすと濁る",
+    "file": "crates/chemifacta-challenge/src/quality.rs",
+    "line": 24,
+    "context": "Read-only upstream display mapping: crates/chemifacta-challenge/src/quality.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_PROCESS_WARNING_CONSTANT_HEAT_CAPACITY",
+    "text": "Estimated: constant-Cp approximation (推算・Cp一定近似), not measured high-temperature thermochemistry; restricted to explicit range.",
+    "file": "crates/chemifacta-core/src/high_temperature.rs",
+    "line": 517,
+    "context": "Read-only upstream display mapping: crates/chemifacta-core/src/high_temperature.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_NOTE_PROVISIONAL",
+    "text": "価格・報酬・条件は暫定のゲーム設定です。",
+    "file": "crates/chemifacta-economy/src/config.rs",
+    "line": 184,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/config.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LEDGER_SALE",
+    "text": "販売",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 98,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LEDGER_EXPORT",
+    "text": "輸出",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 99,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LEDGER_ORDER_REWARD",
+    "text": "発注報酬",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 100,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LEDGER_MATERIALS",
+    "text": "燃料・原料",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 102,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LEDGER_LABOR",
+    "text": "人件費",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 103,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LEDGER_REAGENT",
+    "text": "試薬",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 104,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LEDGER_SURVEY",
+    "text": "調査",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 105,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LEDGER_DISPOSAL",
+    "text": "処分",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 107,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LEDGER_LOAN",
+    "text": "借入",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 108,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LEDGER_REPAYMENT",
+    "text": "返済",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 109,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LEDGER_INTEREST",
+    "text": "利息",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 110,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_ORDER_OFFERED",
+    "text": "募集中",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 156,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_ORDER_ACCEPTED",
+    "text": "受注中",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 157,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_ORDER_DELIVERED",
+    "text": "納品済み",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 158,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_ORDER_EXPIRED",
+    "text": "期限切れ",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 159,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_ORDER_DECLINED",
+    "text": "辞退",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 160,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LOAN_ARREARS",
+    "text": "返済が滞っています",
+    "file": "crates/chemifacta-economy/src/lib.rs",
+    "line": 491,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/lib.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LOAN_SMALL",
+    "text": "小口",
+    "file": "crates/chemifacta-economy/src/loan.rs",
+    "line": 87,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/loan.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LOAN_MEDIUM",
+    "text": "中口",
+    "file": "crates/chemifacta-economy/src/loan.rs",
+    "line": 88,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/loan.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LOAN_LARGE",
+    "text": "大口",
+    "file": "crates/chemifacta-economy/src/loan.rs",
+    "line": 89,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/loan.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LOAN_LONG",
+    "text": "長期借入",
+    "file": "crates/chemifacta-economy/src/loan.rs",
+    "line": 90,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/loan.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LOAN_UNPAID",
+    "text": "未払 {} 銀",
+    "file": "crates/chemifacta-economy/src/loan.rs",
+    "line": 301,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/loan.rs",
+    "variables": [
+      "{}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_LOAN_INSUFFICIENT_FUNDS",
+    "text": "返済に必要な資金が足りません（必要 {} 銀／現在 {} 銀）。",
+    "file": "crates/chemifacta-economy/src/loan.rs",
+    "line": 440,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/loan.rs",
+    "variables": [
+      "{}",
+      "{}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_CLIENT_SALT_GUILD",
+    "text": "交易都市の塩商組合",
+    "file": "crates/chemifacta-economy/src/market.rs",
+    "line": 275,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/market.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_ORDER_SALT_TITLE",
+    "text": "{client}の塩",
+    "file": "crates/chemifacta-economy/src/market.rs",
+    "line": 278,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/market.rs",
+    "variables": [
+      "{client}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_ORDER_SALT_REQUEST",
+    "text": "{依頼主}で使う塩が足りない。{数量}を{期限}日以内に納めてほしい。質は{条件}以上で頼む。",
+    "file": "crates/chemifacta-economy/src/market.rs",
+    "line": 279,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/market.rs",
+    "variables": [
+      "{依頼主}",
+      "{数量}",
+      "{期限}",
+      "{条件}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_CLIENT_GLASS_GUILD",
+    "text": "交易都市のガラス工房組合",
+    "file": "crates/chemifacta-economy/src/market.rs",
+    "line": 283,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/market.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_CLIENT_SOAP_GUILD",
+    "text": "交易都市の石けん職人組合",
+    "file": "crates/chemifacta-economy/src/market.rs",
+    "line": 283,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/market.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_ORDER_SODA_TITLE",
+    "text": "{client}向けのソーダ灰",
+    "file": "crates/chemifacta-economy/src/market.rs",
+    "line": 287,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/market.rs",
+    "variables": [
+      "{client}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_ORDER_SODA_REQUEST",
+    "text": "{依頼主}でソーダ灰が不足している。{数量}を{期限}日以内に用意してほしい。純度は{条件}以上が必要だ。",
+    "file": "crates/chemifacta-economy/src/market.rs",
+    "line": 288,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/market.rs",
+    "variables": [
+      "{依頼主}",
+      "{数量}",
+      "{期限}",
+      "{条件}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_ORDER_QUALITY_CONDITION",
+    "text": "{} 純度 {quality}% 以上（乾燥物基準）",
+    "file": "crates/chemifacta-economy/src/market.rs",
+    "line": 318,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/market.rs",
+    "variables": [
+      "{}",
+      "{quality}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_ORDER_QUANTITY_CONDITION",
+    "text": "数量 {quantity:.0} kg 以上",
+    "file": "crates/chemifacta-economy/src/market.rs",
+    "line": 319,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/market.rs",
+    "variables": [
+      "{quantity:.0}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_ERROR_SOURCE_BOUNDARY",
+    "text": "この場所では {0} の調達先が見つかっていません。地図で調査してから建ててください。",
+    "file": "crates/chemifacta-economy/src/regional.rs",
+    "line": 39,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/regional.rs",
+    "variables": [
+      "{0}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_REGIONAL_FACTORY_RUNNING",
+    "text": "運転中",
+    "file": "crates/chemifacta-economy/src/regional.rs",
+    "line": 208,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/regional.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_REGIONAL_FACTORY_WAITING",
+    "text": "原料待ち",
+    "file": "crates/chemifacta-economy/src/regional.rs",
+    "line": 209,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/regional.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_REGIONAL_FACTORY_STOPPED",
+    "text": "停止中",
+    "file": "crates/chemifacta-economy/src/regional.rs",
+    "line": 210,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/regional.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_REGIONAL_MATERIAL_BRINE",
+    "text": "鹹水",
+    "file": "crates/chemifacta-economy/src/regional.rs",
+    "line": 1991,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/regional.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_REGIONAL_MATERIAL_CARBON",
+    "text": "炭",
+    "file": "crates/chemifacta-economy/src/regional.rs",
+    "line": 1993,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/regional.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_REGIONAL_MATERIAL_ACID",
+    "text": "硫酸",
+    "file": "crates/chemifacta-economy/src/regional.rs",
+    "line": 1995,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/regional.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_REGIONAL_MATERIAL_AMMONIA",
+    "text": "アンモニア",
+    "file": "crates/chemifacta-economy/src/regional.rs",
+    "line": 1997,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/regional.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_REGIONAL_MATERIAL_CO2",
+    "text": "炭酸ガス",
+    "file": "crates/chemifacta-economy/src/regional.rs",
+    "line": 1998,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/regional.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_REGIONAL_MATERIAL_RESIDUE",
+    "text": "残渣",
+    "file": "crates/chemifacta-economy/src/regional.rs",
+    "line": 2000,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/regional.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_REGIONAL_MATERIAL_WASTE",
+    "text": "廃液",
+    "file": "crates/chemifacta-economy/src/regional.rs",
+    "line": 2001,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/regional.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_REGIONAL_MATERIAL_RECOVERED_ACID",
+    "text": "回収した塩酸",
+    "file": "crates/chemifacta-economy/src/regional.rs",
+    "line": 2002,
+    "context": "Read-only upstream display mapping: crates/chemifacta-economy/src/regional.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_INDUSTRY_RESEARCH_RECOVERY_SUMMARY",
+    "text": "NH3回収率 {:.3} → {:.3} により、改良製法の補給量 {:.3} → {:.3} kg/t、補給購入費 {:.3} → {:.3}/t。{}",
+    "file": "crates/chemifacta-industry/src/research.rs",
+    "line": 165,
+    "context": "Read-only upstream display mapping: crates/chemifacta-industry/src/research.rs",
+    "variables": [
+      "{:.3}",
+      "{:.3}",
+      "{:.3}",
+      "{:.3}",
+      "{:.3}",
+      "{:.3}",
+      "{}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_INDUSTRY_RESEARCH_CONDITIONS_SUMMARY",
+    "text": "運転条件から求めたモデル回収率 {:.3} → {:.3}。必要な石灰・水蒸気・燃料と全湿潤境界を再計算した比較。{}",
+    "file": "crates/chemifacta-industry/src/research.rs",
+    "line": 176,
+    "context": "Read-only upstream display mapping: crates/chemifacta-industry/src/research.rs",
+    "variables": [
+      "{:.3}",
+      "{:.3}",
+      "{}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_INDUSTRY_RESEARCH_LOCATION_SUMMARY",
+    "text": "{:?} ({}, {} m) → {:?} ({}, {} m)。費用 {:.3} → {:.3}/t、燃料 {:.3} → {:.3} GJ/t。アンモニア購入費 {:.3} → {:.3}/t、湿潤境界の実輸送費 {:.3} → {:.3}/t。各原料・補給・廃棄・製品出荷の輸送量と経路が立地差を生む。",
+    "file": "crates/chemifacta-industry/src/research.rs",
+    "line": 220,
+    "context": "Read-only upstream display mapping: crates/chemifacta-industry/src/research.rs",
+    "variables": [
+      "{:?}",
+      "{}",
+      "{}",
+      "{:?}",
+      "{}",
+      "{}",
+      "{:.3}",
+      "{:.3}",
+      "{:.3}",
+      "{:.3}",
+      "{:.3}",
+      "{:.3}",
+      "{:.3}",
+      "{:.3}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_RECOVERY_RATIONALE_TOWER",
+    "text": "試験塔の入口と出口の濃度から性能を求めた",
+    "file": "crates/chemifacta-research/src/ammonia_recovery.rs",
+    "line": 371,
+    "context": "Read-only upstream display mapping: crates/chemifacta-research/src/ammonia_recovery.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_RECOVERY_RATIONALE_TITRATION",
+    "text": "吸収液を逆滴定して回収率を測った",
+    "file": "crates/chemifacta-research/src/ammonia_recovery.rs",
+    "line": 373,
+    "context": "Read-only upstream display mapping: crates/chemifacta-research/src/ammonia_recovery.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_RECOVERY_EVIDENCE_HETP",
+    "text": "等価段の高さ {:.4} m（±{:.4}）",
+    "file": "crates/chemifacta-research/src/ammonia_recovery.rs",
+    "line": 432,
+    "context": "Read-only upstream display mapping: crates/chemifacta-research/src/ammonia_recovery.rs",
+    "variables": [
+      "{:.4}",
+      "{:.4}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_RECOVERY_EVIDENCE_EFFICIENCY",
+    "text": "段効率 {:.4}（±{:.4}）",
+    "file": "crates/chemifacta-research/src/ammonia_recovery.rs",
+    "line": 438,
+    "context": "Read-only upstream display mapping: crates/chemifacta-research/src/ammonia_recovery.rs",
+    "variables": [
+      "{:.4}",
+      "{:.4}"
+    ],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_RECOVERY_RATIONALE_PREDICTION",
+    "text": "選んだ運転条件での回収率を、測る前に予測した",
+    "file": "crates/chemifacta-research/src/ammonia_recovery.rs",
+    "line": 443,
+    "context": "Read-only upstream display mapping: crates/chemifacta-research/src/ammonia_recovery.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_RECOVERY_RATIONALE_INDEPENDENT_SAMPLE",
+    "text": "事前の予測と、別の試料で測った値を比べた",
+    "file": "crates/chemifacta-research/src/ammonia_recovery.rs",
+    "line": 496,
+    "context": "Read-only upstream display mapping: crates/chemifacta-research/src/ammonia_recovery.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_RECOVERY_RATIONALE_REPLICATION",
+    "text": "同じ条件で独立に行った再実験と比べた",
+    "file": "crates/chemifacta-research/src/ammonia_recovery.rs",
+    "line": 522,
+    "context": "Read-only upstream display mapping: crates/chemifacta-research/src/ammonia_recovery.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_RECOVERY_RATIONALE_PILOT",
+    "text": "物質と熱の収支を確かめたパイロット運転と、研究室の記録を比べた",
+    "file": "crates/chemifacta-research/src/ammonia_recovery.rs",
+    "line": 568,
+    "context": "Read-only upstream display mapping: crates/chemifacta-research/src/ammonia_recovery.rs",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_CHALLENGE_SALT_LAKE_TITLE",
+    "text": "塩湖の鹹水",
+    "file": "data/challenges/salt_lake.toml",
+    "line": 4,
+    "context": "Read-only upstream display mapping: data/challenges/salt_lake.toml",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_CHALLENGE_SALT_LAKE_REQUEST",
+    "text": "この鹹水から、苦みの少ない良質な塩を、安定して作る方法を見つけてほしい。何が苦みの原因なのかも知りたい。製法は問わないので、乾燥した結晶を提出してほしい。",
+    "file": "data/challenges/salt_lake.toml",
+    "line": 6,
+    "context": "Read-only upstream display mapping: data/challenges/salt_lake.toml",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_CHALLENGE_SALT_LAKE_PROVISIONAL",
+    "text": "97質量%・提出量・検査精度・報酬はM6の暫定ゲーム設定。依頼主は乾燥物基準のNaCl推定純度・提出量・合否と商人としての品質所見を返す。品質所見の閾値はゲーム上の簡略化。食品としての安全性や規格適合を保証する基準ではない。",
+    "file": "data/challenges/salt_lake.toml",
+    "line": 7,
+    "context": "Read-only upstream display mapping: data/challenges/salt_lake.toml",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_CHALLENGE_SALT_LAKE_CONVENTION",
+    "text": "乾燥提出物の水溶性対象にCa/Mg/K/SO4分析を行い、負の測定値を0としてCaをCaSO4、残りSO4とMgの少ない方をMgSO4、残りMgをMgCl2、KをKCl、残りSO4をNa2SO4へ順に換算する。不溶・未分類残分と結晶水も不純物へ含め、1−合計不純物質量分率を0〜1へ制限する。これは依頼主の分析換算規約であり、提出物の相変換や実在の分析法・食品規格の完全再現ではない。",
+    "file": "data/challenges/salt_lake.toml",
+    "line": 20,
+    "context": "Read-only upstream display mapping: data/challenges/salt_lake.toml",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_CHALLENGE_SALT_LAKE_QUALITY_MODEL",
+    "text": "ゲーム上の簡略化。乾燥提出物に対する対象塩の合計質量分率が閾値を超えた場合の定性的所見。結晶水を含む対象塩は全質量を用いる。無水イオン残渣は硫酸をCa→Mg、残る塩化物をCa→Mgに割り当てた塩相当量で評価し、実際の化学種同定とは区別する。官能検査・湿度応答・溶解時の濃度依存性は再現しない。",
+    "file": "data/challenges/salt_lake.toml",
+    "line": 95,
+    "context": "Read-only upstream display mapping: data/challenges/salt_lake.toml",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_INITIAL_SALT_TITLE",
+    "text": "苦みのない塩",
+    "file": "data/economy/orders.toml",
+    "line": 5,
+    "context": "Read-only upstream display mapping: data/economy/orders.toml",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_INITIAL_SALT_REQUEST",
+    "text": "湖の鹹水を煮詰めた塩は、苦くて湿気を吸いやすい。苦みの少ない、さらさらした塩を作れないだろうか。作り方は問わない。乾いた結晶で納めてほしい。",
+    "file": "data/economy/orders.toml",
+    "line": 6,
+    "context": "Read-only upstream display mapping: data/economy/orders.toml",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_INITIAL_SALT_QUALITY",
+    "text": "NaCl 純度 97% 以上（乾燥物基準）",
+    "file": "data/economy/orders.toml",
+    "line": 10,
+    "context": "Read-only upstream display mapping: data/economy/orders.toml",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_INITIAL_SALT_QUANTITY",
+    "text": "数量 50 g 以上",
+    "file": "data/economy/orders.toml",
+    "line": 11,
+    "context": "Read-only upstream display mapping: data/economy/orders.toml",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_INITIAL_SODA_TITLE",
+    "text": "ガラス用のソーダ灰",
+    "file": "data/economy/orders.toml",
+    "line": 18,
+    "context": "Read-only upstream display mapping: data/economy/orders.toml",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_INITIAL_SODA_REQUEST",
+    "text": "ガラスを溶かすには、灰からとる炭酸ソーダが欠かせない。だが草木の灰では量も質も安定しない。まとまった量の、質のそろったソーダ灰がほしい。",
+    "file": "data/economy/orders.toml",
+    "line": 19,
+    "context": "Read-only upstream display mapping: data/economy/orders.toml",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_INITIAL_SODA_QUALITY",
+    "text": "Na2CO3 純度 95% 以上（乾燥物基準）",
+    "file": "data/economy/orders.toml",
+    "line": 23,
+    "context": "Read-only upstream display mapping: data/economy/orders.toml",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  },
+  {
+    "key": "RUST_ECONOMY_INITIAL_SODA_QUANTITY",
+    "text": "数量 200 kg 以上",
+    "file": "data/economy/orders.toml",
+    "line": 24,
+    "context": "Read-only upstream display mapping: data/economy/orders.toml",
+    "variables": [],
+    "status": "pending: upstream crate literal, not yet routed through the catalog"
+  }
+]

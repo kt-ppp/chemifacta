@@ -74,23 +74,23 @@ impl Options {
             [self.recovery_before, self.recovery_after]
                 .into_iter()
                 .all(|r| r.is_finite() && (0.0..=1.0).contains(&r)),
-            "NH3回収率は0〜1の有限数で指定してください。",
+            crate::translation::source("RUST_INDUSTRY_ERROR_RECOVERY"),
         )?;
         ensure(
             ["both", "leblanc", "solvay"].contains(&self.route.as_str()),
-            "製法の指定が不正です。",
+            crate::translation::source("RUST_INDUSTRY_ERROR_ROUTE"),
         )?;
         ensure(
             ["auto", "purchased", "onsite"].contains(&self.acid.as_str()),
-            "硫酸供給の指定が不正です。",
+            crate::translation::source("RUST_INDUSTRY_ERROR_ACID"),
         )?;
         ensure(
             ["onsite", "city"].contains(&self.disposal.as_str()),
-            "処分先の指定が不正です。",
+            crate::translation::source("RUST_INDUSTRY_ERROR_DISPOSAL"),
         )?;
         ensure(
             self.ammonia_price.is_finite() && (0.0..=1e9).contains(&self.ammonia_price),
-            "NH3単価は0〜10億の有限数で指定してください。",
+            crate::translation::source("RUST_INDUSTRY_ERROR_AMMONIA_PRICE"),
         )
     }
 
@@ -268,12 +268,12 @@ impl IndustryState {
             "break_even": break_even, "explanation": explanation, "changes": changes,
             "product_t_per_day": PRODUCT_T_PER_DAY,
             "limitations": [
-                "候補の列挙比較です。全域の大域最適解ではありません。",
-                "価格と道路は暫定の比較シナリオです。建設費・需給・有限在庫の更新は未接続です。",
-                "原料の精製は上流境界外です。分析値は供給可否に使い、実品位からの採掘・精製費は未評価です。",
-                "敷地内処分は全候補で同単価の境界サービスです。容量・排水の環境影響は未評価です。",
-                "CO2は工程の排出量です。輸送排出係数は未設定のため輸送CO2を含みません。",
-                "現地製酸は完全転化の総括近似です。排熱上限を燃料・費用から控除していません。"
+                crate::translation::source("RUST_INDUSTRY_NOTE_CANDIDATE_COMPARISON"),
+                crate::translation::source("RUST_INDUSTRY_NOTE_PROVISIONAL_ECONOMY"),
+                crate::translation::source("RUST_INDUSTRY_NOTE_REFINING_BOUNDARY"),
+                crate::translation::source("RUST_INDUSTRY_NOTE_DISPOSAL_BOUNDARY"),
+                crate::translation::source("RUST_INDUSTRY_NOTE_EMISSIONS_BOUNDARY"),
+                crate::translation::source("RUST_INDUSTRY_NOTE_ACID_APPROXIMATION")
             ]
         }))
     }
@@ -328,18 +328,25 @@ impl PublicScenario {
             }
         }
         let grid = cells.clone();
-        ensure(!grid.is_empty(), "公開地図に候補点がありません。")?;
+        ensure(
+            !grid.is_empty(),
+            crate::translation::source("RUST_INDUSTRY_ERROR_CANDIDATES_MISSING"),
+        )?;
         let mut candidates: BTreeSet<_> = grid.keys().copied().collect();
         let mut terminals = Vec::new();
         let mut shores = BTreeMap::new();
         // A mapped shoreline is public whether its NaCl composition is known.
         for lake in world.lakes() {
-            let center = terrain.position(lake.minimum).ok_or("湖座標が不正です。")?;
+            let center = terrain
+                .position(lake.minimum)
+                .ok_or(crate::translation::source("RUST_WORLD_ERROR_LAKE_POSITION"))?;
             let shore = terrain
                 .cells()
                 .filter(|&c| dry(c))
                 .min_by_key(|&c| (distance2(terrain.position(c).unwrap(), center), c))
-                .ok_or("湖岸がありません。")?;
+                .ok_or(crate::translation::source(
+                    "RUST_INDUSTRY_ERROR_SHORE_MISSING",
+                ))?;
             cells.insert(node_id(shore), shore);
             candidates.insert(node_id(shore));
             shores.insert(lake.id, shore);
@@ -347,7 +354,7 @@ impl PublicScenario {
         for city in world.cities() {
             let cell = terrain
                 .cell_at(city.position)
-                .ok_or("都市座標が不正です。")?;
+                .ok_or(crate::translation::source("RUST_WORLD_ERROR_CITY_POSITION"))?;
             if !dry(cell) {
                 continue;
             }
@@ -416,7 +423,9 @@ impl PublicScenario {
         for (&target, report) in &latest {
             let cell = terrain
                 .cell_at(report.area.center)
-                .ok_or("調査座標が地域外です。")?;
+                .ok_or(crate::translation::source(
+                    "RUST_WORLD_ERROR_SURVEY_OUTSIDE",
+                ))?;
             match target {
                 SurveyTarget::Deposit(id) if dry(cell) => {
                     for (substance, materials) in [
@@ -490,7 +499,9 @@ impl PublicScenario {
             network
                 .add_node(Node {
                     id,
-                    position: terrain.position(cell).ok_or("経路座標が不正です。")?,
+                    position: terrain.position(cell).ok_or(crate::translation::source(
+                        "RUST_INDUSTRY_ERROR_PATH_POSITION",
+                    ))?,
                 })
                 .map_err(reason)?;
         }
@@ -544,8 +555,8 @@ impl PublicScenario {
             &mut next,
         )?;
         for (a, b) in pipes {
-            let path =
-                land_path(terrain.side(), a, b, |_| true).ok_or("取水管路を構築できません。")?;
+            let path = land_path(terrain.side(), a, b, |_| true)
+                .ok_or(crate::translation::source("RUST_INDUSTRY_ERROR_WATER_PATH"))?;
             network
                 .add_link(
                     world,
@@ -573,14 +584,16 @@ impl PublicScenario {
         let world = region.truth();
         let terrain = world.terrain();
         let point = |cell| -> Result<Value, String> {
-            let p = terrain.position(cell).ok_or("地図座標が不正です。")?;
+            let p = terrain
+                .position(cell)
+                .ok_or(crate::translation::source("RUST_WORLD_ERROR_MAP_POSITION"))?;
             Ok(
-                json!({"x_m":p.x_m,"z_m":p.z_m,"elevation_m":f64::from(terrain.elevation_mm(cell).ok_or("標高が不正です。")?)/1000.0}),
+                json!({"x_m":p.x_m,"z_m":p.z_m,"elevation_m":f64::from(terrain.elevation_mm(cell).ok_or(crate::translation::source("RUST_WORLD_ERROR_ELEVATION"))?)/1000.0}),
             )
         };
         let rivers = world.rivers().iter().map(|r| Ok(json!({"id":r.id,"path":r.path.iter().map(|&c| point(c)).collect::<Result<Vec<_>,String>>()?}))).collect::<Result<Vec<_>, String>>()?;
         let lakes = world.lakes().iter().map(|l| {
-            let p = terrain.position(l.minimum).ok_or("湖座標が不正です。")?;
+            let p = terrain.position(l.minimum).ok_or(crate::translation::source("RUST_WORLD_ERROR_LAKE_POSITION"))?;
             let g = terrain.lake_geometry(region.lake_water_projection()).map_err(reason)?;
             Ok(json!({"id":l.id.0,"x_m":p.x_m,"z_m":p.z_m,"surface_elevation_m":f64::from(g.surface_elevation_mm)/1000.0,"surface_area_m2":g.surface_area_m2}))
         }).collect::<Result<Vec<_>,String>>()?;
@@ -610,7 +623,7 @@ impl PublicScenario {
             "lakes":lakes,"lake_level_m":f64::from(lake_level(region)?)/1000.0,"rivers":rivers,
             "cities":world.cities().iter().map(|c|json!({"id":c.id,"x_m":c.position.x_m,"z_m":c.position.z_m,"population":c.population})).collect::<Vec<_>>(),
             "nodes":nodes,"roads":roads,"candidates":candidates,"supplies":supplies,
-            "topology_source":"公開地形・湖岸・都市・河川に基づく比較用仮設道路。資源支線は保持している調査報告の地点のみ。"
+            "topology_source":crate::translation::source("RUST_INDUSTRY_TOPOLOGY_SOURCE")
         }))
     }
 }
@@ -856,7 +869,7 @@ fn candidate_summary(e: &CandidateEvaluation) -> Value {
 fn candidate_view(e: &CandidateEvaluation, network: &Network) -> Result<Value, String> {
     let mut row = candidate_summary(e);
     let flows=e.transport.iter().map(|t| {
-        let quote=e.logistics.routes.get(&t.flow.id).ok_or("輸送見積りがありません。")?;
+        let quote=e.logistics.routes.get(&t.flow.id).ok_or(crate::translation::source("RUST_INDUSTRY_ERROR_QUOTE_MISSING"))?;
         let points=route_points(network,quote)?;
         Ok(json!({"material":material_name(t.demand.material),"cargo":t.flow.cargo,"kg_per_t":t.demand.mass_kg_per_t,"grams_per_day":t.flow.grams_per_day.0,
             "direction":match t.flow.direction{FlowDirection::Procurement=>"incoming",FlowDirection::Shipment=>"outgoing"},
@@ -876,10 +889,12 @@ fn route_points(network: &Network, quote: &RouteQuote) -> Result<Vec<Value>, Str
         let link = network
             .links()
             .get(&leg.link)
-            .ok_or("輸送リンクがありません。")?;
+            .ok_or(crate::translation::source(
+                "RUST_INDUSTRY_ERROR_LINK_MISSING",
+            ))?;
         ensure(
             link.other(leg.from) == Some(leg.to),
-            "輸送リンクの向きが不正です。",
+            crate::translation::source("RUST_INDUSTRY_ERROR_LINK_DIRECTION"),
         )?;
         let trace: Box<dyn Iterator<Item = _>> = if link.a == leg.from {
             Box::new(link.trace.iter())
@@ -897,7 +912,9 @@ fn route_points(network: &Network, quote: &RouteQuote) -> Result<Vec<Value>, Str
         let p = network
             .nodes()
             .get(&quote.request.from)
-            .ok_or("輸送始点がありません。")?
+            .ok_or(crate::translation::source(
+                "RUST_INDUSTRY_ERROR_SOURCE_MISSING",
+            ))?
             .position;
         points.push(json!({"x_m":p.x_m,"z_m":p.z_m}));
     }
@@ -906,7 +923,10 @@ fn route_points(network: &Network, quote: &RouteQuote) -> Result<Vec<Value>, Str
 
 fn explain(before: &Stage, after: &Stage, options: &Options) -> (String, Value) {
     let Some((a, b)) = before.best().zip(after.best()) else {
-        return ("既知の供給点と適合する輸送経路が不足し、両段階の最安解を比較できません。未調査の供給源は利用しません。".into(),Value::Null);
+        return (
+            crate::translation::source("RUST_INDUSTRY_COMPARISON_UNAVAILABLE").into(),
+            Value::Null,
+        );
     };
     let keys: BTreeSet<_> = a.costs.keys().chain(b.costs.keys()).collect();
     let changes: BTreeMap<_, _> = keys
@@ -930,27 +950,45 @@ fn explain(before: &Stage, after: &Stage, options: &Options) -> (String, Value) 
         json!({"material":material_name(m),"before_kg_per_t":left.map_or(0.0,|t|t.demand.mass_kg_per_t),"after_kg_per_t":right.map_or(0.0,|t|t.demand.mass_kg_per_t),
             "before_distance_km":left.map(|t|t.distance_km),"after_distance_km":right.map(|t|t.distance_km),"cost_change_per_t":right.map_or(0.0,|t|t.cost_per_t)-left.map_or(0.0,|t|t.cost_per_t)})
     }).collect();
-    let mut text = format!(
-        "NH3回収率 {:.3} → {:.3}。最安案は {}・{}（候補{}）→ {}・{}（候補{}）、費用 {} → {}/t、燃料 {:.3} → {:.3} GJ/t。NH3補給購入費 {} → {}/t。{}",
-        options.recovery_before,
-        options.recovery_after,
-        route_label(a.route),
-        acid_label(a.acid_supply),
-        a.site.0,
-        route_label(b.route),
-        acid_label(b.acid_supply),
-        b.site.0,
-        grouped_money(format!("{:.3}", a.total_cost_per_t)),
-        grouped_money(format!("{:.3}", b.total_cost_per_t)),
-        a.fuel_energy_gj_per_t,
-        b.fuel_energy_gj_per_t,
-        grouped_money(format!("{:.3}", a.costs["makeup:ammonia"])),
-        grouped_money(format!("{:.3}", b.costs["makeup:ammonia"])),
-        if a.site == b.site {
-            "この条件では最安候補の移転はありません。"
-        } else {
-            "この条件では最安候補が変わります。"
-        }
+    let mut text = crate::translation::format_source(
+        "RUST_INDUSTRY_COMPARISON_SUMMARY",
+        &[
+            ("{:.3}", format!("{:.3}", options.recovery_before)),
+            ("{:.3}", format!("{:.3}", options.recovery_after)),
+            ("{}", route_label(a.route).to_string()),
+            ("{}", acid_label(a.acid_supply).to_string()),
+            ("{}", format!("{}", a.site.0)),
+            ("{}", route_label(b.route).to_string()),
+            ("{}", acid_label(b.acid_supply).to_string()),
+            ("{}", format!("{}", b.site.0)),
+            (
+                "{}",
+                grouped_money(format!("{:.3}", a.total_cost_per_t)).to_string(),
+            ),
+            (
+                "{}",
+                grouped_money(format!("{:.3}", b.total_cost_per_t)).to_string(),
+            ),
+            ("{:.3}", format!("{:.3}", a.fuel_energy_gj_per_t)),
+            ("{:.3}", format!("{:.3}", b.fuel_energy_gj_per_t)),
+            (
+                "{}",
+                grouped_money(format!("{:.3}", a.costs["makeup:ammonia"])).to_string(),
+            ),
+            (
+                "{}",
+                grouped_money(format!("{:.3}", b.costs["makeup:ammonia"])).to_string(),
+            ),
+            (
+                "{}",
+                (if a.site == b.site {
+                    crate::translation::source("RUST_INDUSTRY_COMPARISON_NO_RELOCATION")
+                } else {
+                    crate::translation::source("RUST_INDUSTRY_COMPARISON_RELOCATION")
+                })
+                .to_string(),
+            ),
+        ],
     );
     for material in [
         Material::Brine,
@@ -963,22 +1001,29 @@ fn explain(before: &Stage, after: &Stage, options: &Options) -> (String, Value) 
                 .iter()
                 .find(|t| t.demand.material == material)
                 .map_or_else(
-                    || "搬入なし（0 kg/t、輸送費0/t）".to_string(),
+                    || crate::translation::source("RUST_INDUSTRY_FLOW_NONE").to_string(),
                     |t| {
-                        format!(
-                            "{:.3} kg/t・実経路{:.3} km・輸送費{}/t",
-                            t.demand.mass_kg_per_t,
-                            t.distance_km,
-                            grouped_money(format!("{:.3}", t.cost_per_t))
+                        crate::translation::format_source(
+                            "RUST_INDUSTRY_FLOW_SUMMARY",
+                            &[
+                                ("{:.3}", format!("{:.3}", t.demand.mass_kg_per_t)),
+                                ("{:.3}", format!("{:.3}", t.distance_km)),
+                                (
+                                    "{}",
+                                    grouped_money(format!("{:.3}", t.cost_per_t)).to_string(),
+                                ),
+                            ],
                         )
                     },
                 )
         };
-        text.push_str(&format!(
-            "\n{}：{} → {}。",
-            material_label(material),
-            describe(a),
-            describe(b)
+        text.push_str(&crate::translation::format_source(
+            "RUST_INDUSTRY_FLOW_COMPARISON",
+            &[
+                ("{}", material_label(material).to_string()),
+                ("{}", describe(a).to_string()),
+                ("{}", describe(b).to_string()),
+            ],
         ));
     }
     let freight_before: f64 = a.transport.iter().map(|t| t.cost_per_t).sum();
@@ -996,18 +1041,31 @@ fn explain(before: &Stage, after: &Stage, options: &Options) -> (String, Value) 
         })
         .map(|t| material_label(t.demand.material))
         .collect();
-    text.push_str(&format!(
-        "\n全輸送費は{} → {}/t。",
-        grouped_money(format!("{freight_before:.3}")),
-        grouped_money(format!("{freight_after:.3}"))
+    text.push_str(&crate::translation::format_source(
+        "RUST_INDUSTRY_FREIGHT_TOTAL",
+        &[
+            (
+                "{}",
+                grouped_money(format!("{freight_before:.3}")).to_string(),
+            ),
+            (
+                "{}",
+                grouped_money(format!("{freight_after:.3}")).to_string(),
+            ),
+        ],
     ));
     if !increased.is_empty() {
-        text.push_str(&format!(
-            "トレードオフとして、{}の輸送費は増えます。",
-            increased.join("・")
+        text.push_str(&crate::translation::format_source(
+            "RUST_INDUSTRY_FREIGHT_TRADEOFF",
+            &[(
+                "{}",
+                increased
+                    .join(crate::translation::source("RUST_INDUSTRY_LIST_SEPARATOR"))
+                    .to_string(),
+            )],
         ));
     }
-    text.push_str("原料・湿潤廃棄物・製品の量、実経路、購入・処分単価を合算した結果です。");
+    text.push_str(crate::translation::source("RUST_INDUSTRY_COMPARISON_BASIS"));
     (
         text,
         json!({"from_id":a.site.0,"to_id":b.site.0,"cost_change_per_t":b.total_cost_per_t-a.total_cost_per_t,"cost_changes":changes,"cost_group_changes":cost_groups(&changes),"flows":flows}),
@@ -1041,15 +1099,15 @@ fn acid_name(acid: AcidSupply) -> &'static str {
 }
 fn route_label(route: SodaRoute) -> &'static str {
     match route {
-        SodaRoute::Leblanc => "硫酸塩法",
-        SodaRoute::Solvay => "アンモニア法",
+        SodaRoute::Leblanc => crate::translation::source("RUST_INDUSTRY_ROUTE_SULFATE"),
+        SodaRoute::Solvay => crate::translation::source("RUST_INDUSTRY_ROUTE_AMMONIA"),
     }
 }
 fn acid_label(acid: AcidSupply) -> &'static str {
     match acid {
-        AcidSupply::Purchased => "購入硫酸",
-        AcidSupply::OnsiteSulfur => "現地製酸",
-        AcidSupply::NotRequired => "硫酸不要",
+        AcidSupply::Purchased => crate::translation::source("RUST_INDUSTRY_ACID_PURCHASED"),
+        AcidSupply::OnsiteSulfur => crate::translation::source("RUST_INDUSTRY_ACID_ONSITE"),
+        AcidSupply::NotRequired => crate::translation::source("RUST_INDUSTRY_ACID_NONE"),
     }
 }
 fn mode_name(mode: TransportMode) -> &'static str {
@@ -1080,20 +1138,24 @@ fn material_name(m: Material) -> &'static str {
 }
 fn material_label(material: Material) -> &'static str {
     match material {
-        Material::Salt => "乾燥食塩",
-        Material::Brine => "全湿潤鹹水",
-        Material::Limestone => "石灰石",
-        Material::ReducingCarbon => "還元炭素",
-        Material::FuelCarbon => "燃料炭素",
-        Material::Water => "別途供給水",
-        Material::SulfuricAcid => "購入硫酸",
-        Material::Sulfur => "硫黄",
-        Material::Ammonia => "NH3補給",
-        Material::CarbonDioxide => "CO2補給",
-        Material::Product => "製品出荷",
-        Material::SolidWaste => "固体残渣",
-        Material::LiquidWaste => "湿潤廃液",
-        Material::RecoveredAcid => "回収塩酸",
+        Material::Salt => crate::translation::source("RUST_INDUSTRY_MATERIAL_DRY_SALT"),
+        Material::Brine => crate::translation::source("RUST_INDUSTRY_MATERIAL_WET_BRINE"),
+        Material::Limestone => crate::translation::source("RUST_INDUSTRY_MATERIAL_LIMESTONE"),
+        Material::ReducingCarbon => {
+            crate::translation::source("RUST_INDUSTRY_MATERIAL_REDUCING_CARBON")
+        }
+        Material::FuelCarbon => crate::translation::source("RUST_INDUSTRY_MATERIAL_FUEL_CARBON"),
+        Material::Water => crate::translation::source("RUST_INDUSTRY_MATERIAL_WATER"),
+        Material::SulfuricAcid => crate::translation::source("RUST_INDUSTRY_ACID_PURCHASED"),
+        Material::Sulfur => crate::translation::source("RUST_INDUSTRY_MATERIAL_SULFUR"),
+        Material::Ammonia => crate::translation::source("RUST_INDUSTRY_MATERIAL_AMMONIA_MAKEUP"),
+        Material::CarbonDioxide => crate::translation::source("RUST_INDUSTRY_MATERIAL_CO2_MAKEUP"),
+        Material::Product => crate::translation::source("RUST_INDUSTRY_MATERIAL_PRODUCT"),
+        Material::SolidWaste => crate::translation::source("RUST_INDUSTRY_MATERIAL_SOLID_WASTE"),
+        Material::LiquidWaste => crate::translation::source("RUST_INDUSTRY_MATERIAL_LIQUID_WASTE"),
+        Material::RecoveredAcid => {
+            crate::translation::source("RUST_INDUSTRY_MATERIAL_RECOVERED_ACID")
+        }
     }
 }
 fn geology_name(g: Geology) -> &'static str {
@@ -1139,10 +1201,9 @@ impl IndustrySession {
     ) -> VarDictionary {
         response((|| {
             let region = world.bind().region_snapshot()?;
-            let state = self
-                .state
-                .as_mut()
-                .ok_or("比較シナリオを開始してください。")?;
+            let state = self.state.as_mut().ok_or(crate::translation::source(
+                "RUST_INDUSTRY_ERROR_NOT_STARTED",
+            ))?;
             state.region = region;
             state.demo_knowledge = None;
             Ok(json!({"ok":true}))
@@ -1172,7 +1233,9 @@ impl IndustrySession {
         response((|| {
             self.state
                 .as_ref()
-                .ok_or("比較シナリオを開始してください。")?
+                .ok_or(crate::translation::source(
+                    "RUST_INDUSTRY_ERROR_NOT_STARTED",
+                ))?
                 .evaluate_known(&parse_options(input)?, notebook.bind().notebook())
         })())
     }
@@ -1208,7 +1271,9 @@ impl IndustrySession {
             let options = parse_options(options)?;
             self.state
                 .as_ref()
-                .ok_or("比較シナリオを開始してください。")?
+                .ok_or(crate::translation::source(
+                    "RUST_INDUSTRY_ERROR_NOT_STARTED",
+                ))?
                 .evaluate(&options)
         })())
     }
@@ -1248,7 +1313,7 @@ pub(crate) fn known_recovery_prediction(
                     "feed_water_kg":query.feed_water_kg,
                     "feed_ammonia_mol_per_kg_water":query.feed_ammonia_mol_per_kg_water,
                     "basis":"recorded_feed_and_scale",
-                    "message":format!("あなたの記録からの推定：回収率 {:.2}%（±{:.2}）",fraction*100.0,standard_uncertainty*100.0)});
+                    "message":crate::translation::format_source("RUST_RECOVERY_PREDICTION_ESTIMATE", &[("{:.2}", format!("{:.2}", fraction*100.0)), ("{:.2}", format!("{:.2}", standard_uncertainty*100.0))])});
             }
             RecoveryPrediction::Unsupported => unsupported = true,
             RecoveryPrediction::Unmeasured => {}
@@ -1256,8 +1321,8 @@ pub(crate) fn known_recovery_prediction(
     }
     json!({"status":if unsupported {"unsupported"} else {"unmeasured"},
         "fraction":null,"standard_uncertainty":null,"maximum_error":null,"records":[],
-        "message":if unsupported {"この条件は、記録の範囲外です。推定できません。"}
-            else {"この条件の回収率は、まだ測っていません。"}})
+        "message":if unsupported {crate::translation::source("RUST_RECOVERY_PREDICTION_UNSUPPORTED")}
+            else {crate::translation::source("RUST_RECOVERY_PREDICTION_UNMEASURED")}})
 }
 
 impl IndustrySession {
@@ -1276,7 +1341,7 @@ fn parse_options(input: VarDictionary) -> Result<Options, String> {
     for (key, value) in input.iter_shared() {
         let key = key
             .try_to::<GString>()
-            .map_err(|_| "オプション名は文字列で指定してください。")?
+            .map_err(|_| crate::translation::source("RUST_INDUSTRY_ERROR_OPTION_NAME"))?
             .to_string();
         if key == "before_conditions" || key == "after_conditions" {
             let source = value.try_to::<GString>().map_err(reason)?.to_string();
@@ -1294,12 +1359,17 @@ fn parse_options(input: VarDictionary) -> Result<Options, String> {
                 let number = value.try_to::<f64>().map_err(reason)?;
                 ensure(
                     number.is_finite(),
-                    "オプションの数値は有限数で指定してください。",
+                    crate::translation::source("RUST_INDUSTRY_ERROR_OPTION_NUMBER"),
                 )?;
                 json!(number)
             }
             VariantType::STRING => json!(value.try_to::<GString>().map_err(reason)?.to_string()),
-            _ => return Err(format!("オプション {key} の型が不正です。")),
+            _ => {
+                return Err(crate::translation::format_source(
+                    "RUST_INDUSTRY_ERROR_OPTION_TYPE",
+                    &[("{key}", key.to_string())],
+                ));
+            }
         };
         values.insert(key, value);
     }
@@ -1370,8 +1440,8 @@ mod tests {
                         day: 1,
                         second_of_day: 0,
                     },
-                    purpose: "アンモニアの回収".into(),
-                    method: "アンモニアの回収".into(),
+                    purpose: crate::translation::saved::RECOVERY_PURPOSE.into(),
+                    method: crate::translation::saved::RECOVERY_PURPOSE.into(),
                     aliquot: "measured-pilot".into(),
                     conditions: Default::default(),
                     notes: String::new(),
@@ -1474,8 +1544,8 @@ mod tests {
                     day: 1,
                     second_of_day: 0,
                 },
-                purpose: "アンモニアの回収".into(),
-                method: "アンモニアの回収".into(),
+                purpose: crate::translation::saved::RECOVERY_PURPOSE.into(),
+                method: crate::translation::saved::RECOVERY_PURPOSE.into(),
                 aliquot: "actual-factory-campaign".into(),
                 conditions: Default::default(),
                 notes: String::new(),
@@ -1959,16 +2029,19 @@ mod tests {
                     .as_f64()
                     .unwrap(),
         );
-        assert!(value["explanation"].as_str().unwrap().contains("NH3回収率"));
         let explanation = value["explanation"].as_str().unwrap();
+        assert!(
+            explanation.starts_with(crate::translation::lead("RUST_INDUSTRY_COMPARISON_SUMMARY"))
+        );
+        let flow = crate::translation::segments("RUST_INDUSTRY_FLOW_SUMMARY");
         for label in [
-            "全湿潤鹹水",
-            "石灰石",
-            "硫黄",
-            "実経路",
-            "輸送費",
-            "硫酸塩法",
-            "アンモニア法",
+            crate::translation::source("RUST_INDUSTRY_MATERIAL_WET_BRINE"),
+            crate::translation::source("RUST_INDUSTRY_MATERIAL_LIMESTONE"),
+            crate::translation::source("RUST_INDUSTRY_MATERIAL_SULFUR"),
+            flow[0],
+            flow[1],
+            crate::translation::source("RUST_INDUSTRY_ROUTE_SULFATE"),
+            crate::translation::source("RUST_INDUSTRY_ROUTE_AMMONIA"),
         ] {
             assert!(explanation.contains(label));
         }

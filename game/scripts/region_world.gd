@@ -2,7 +2,9 @@ extends Node3D
 ## Presentation only. Never generates/changes authoritative terrain or inventory.
 const Rig = preload("res://scripts/region_camera.gd")
 const FONT = preload("res://assets/fonts/NotoSansJP.ttf")
-const SITE_NAMES := {"CentralLaboratory":"中央研究所","FieldStation":"現地研究支所","PilotPlant":"パイロットプラント","IndustrialPlant":"工業プラント"}
+static var SITE_NAMES: Dictionary:
+	get:
+		return {"CentralLaboratory":str(TranslationServer.translate("region_world.site_names.central_laboratory")),"FieldStation":str(TranslationServer.translate("region_world.site_names.field_station")),"PilotPlant":str(TranslationServer.translate("region_world.site_names.pilot_plant")),"IndustrialPlant":str(TranslationServer.translate("region_world.site_names.industrial_plant"))}
 var camera: Camera3D
 var data: Dictionary
 var chunks: Array = []
@@ -319,27 +321,27 @@ func _build_markers() -> void:
 			var h := rng.randf_range(6,24)
 			var scale := Vector3(rng.randf_range(10,30),h,rng.randf_range(12,32))
 			mm.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(scale),Vector3(p.x,height_at(p.x,p.y)+h*0.5,p.y)))
-		_label(Vector3(center.x,height_at(center.x,center.y)+70,center.y),"交易都市 / %s 人" % city.population,Color("f0d19c"),Vector2(0,24))
+		_label(Vector3(center.x,height_at(center.x,center.y)+70,center.y),tr("region_world.build_markers.label") % city.population,Color("f0d19c"),Vector2(0,24))
 	for site in data.sites:
 		if _regional_factory_at(Vector2(float(site.x_m), float(site.z_m))): continue
 		if int(site.id)==2 and data.facility_marker.is_finite():
 			continue # The pilot site's model/label is the M8/M9 facility below.
 		var at := Vector3(site.x_m,height_at(site.x_m,site.z_m),site.z_m)
 		_box(at+Vector3.UP*10,Vector3(38,20,28),Color("a6ae9c"))
-		_label(at+Vector3.UP*60,str(SITE_NAMES.get(site.kind,"研究拠点")),Color("a4d5cd"))
+		_label(at+Vector3.UP*60,str(SITE_NAMES.get(site.kind,tr("region_world.build_markers.label_2"))),Color("a4d5cd"))
 	for facility in data.facilities:
 		if _regional_factory_at(Vector2(float(facility.x_m), float(facility.z_m))): continue
 		if int(facility.id)==1 and int(facility.site_id)==2:
 			continue
 		var at := Vector3(facility.x_m,height_at(facility.x_m,facility.z_m),facility.z_m)
 		_box(at+Vector3.UP*6,Vector3(18,12,18),Color("859996"))
-		_label(at+Vector3.UP*30,"設備 #%s" % facility.id,Color("a4d5cd"))
+		_label(at+Vector3.UP*30,tr("region_world.build_markers.label_3") % facility.id,Color("a4d5cd"))
 	for factory: Dictionary in data.get("regional_factories", []):
 		var at := Vector3(float(factory.x_m), height_at(float(factory.x_m), float(factory.z_m)), float(factory.z_m))
 		_box(at+Vector3.UP*4, Vector3(120, 8, 100), Color("474337"))
 		_box(at+Vector3.UP*20, Vector3(50, 40, 32), Color("859996"))
 		_box(at+Vector3(35, 30, 0), Vector3(12, 60, 12), Color("9a775b"))
-		_label(at+Vector3.UP*80, "工場 · " + ("アンモニア法" if factory.get("method") in ["solvay", "アンモニア法"] else "硫酸塩法"), Color("63e2cc"))
+		_label(at+Vector3.UP*80, tr("region_world.build_markers.label_4") + (tr("region_world.build_markers.label_5") if factory.get("method") in ["solvay", "アンモニア法"] else tr("region_world.build_markers.label_6")), Color("63e2cc"))
 	# Location is the saved Rust facility; local operating contents stay in M8/M9.
 	var p: Vector2 = data.facility_marker
 	if not p.is_finite():
@@ -359,7 +361,7 @@ func _build_markers() -> void:
 		tank.position = site_position+Vector3(dx,10,-60)
 		tank.material_override = _mat(Color("748d8e"))
 		markers.add_child(tank)
-	_label(site_position+Vector3.UP*45,"塩湖施設  ↗",Color("63e2cc"),Vector2(0,24))
+	_label(site_position+Vector3.UP*45,tr("region_world.build_markers.label_7"),Color("63e2cc"),Vector2(0,24))
 
 func focus_facility() -> void:
 	if not site_position.is_finite(): return

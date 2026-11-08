@@ -14,7 +14,7 @@ func ensure_data() -> Dictionary:
 
 func accept(result: Dictionary) -> Dictionary:
 	if not result.get("ok",false):
-		last_error = str(result.get("error",{}).get("message","地域の操作に失敗しました"))
+		last_error = str(result.get("error",{}).get("message",tr("region_workspace.accept.last_error")))
 		return result
 	last_error = ""
 	# Explicit adapter; persistence JSON is never read to construct a map.
@@ -62,16 +62,16 @@ func save_world() -> Dictionary:
 	if SandboxWorkspace.active: return NotebookWorkspace.save_workspace()
 	ensure_data()
 	var serialized := session.save_json()
-	if serialized.is_empty(): return {"ok":false,"error":{"message":"地域の保存データを作成できません"}}
+	if serialized.is_empty(): return {"ok":false,"error":{"message":tr("region_workspace.save_world.message")}}
 	var file := FileAccess.open(SAVE_PATH+".tmp",FileAccess.WRITE)
-	if file == null: return {"ok":false,"error":{"message":"地域の保存ファイルを開けません"}}
+	if file == null: return {"ok":false,"error":{"message":tr("region_workspace.save_world.message_2")}}
 	file.store_string(serialized)
 	file.flush()
 	var write_error := file.get_error()
 	file.close()
-	if write_error != OK: return {"ok":false,"error":{"message":"地域の書込みに失敗しました"}}
+	if write_error != OK: return {"ok":false,"error":{"message":tr("region_workspace.save_world.message_3")}}
 	var renamed := DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE_PATH+".tmp"),ProjectSettings.globalize_path(SAVE_PATH))
-	return {"ok":renamed==OK,"error":{"message":"地域の保存ファイルを置換できません"}}
+	return {"ok":renamed==OK,"error":{"message":tr("region_workspace.save_world.message_4")}}
 
 func load_world() -> Dictionary:
 	if SandboxWorkspace.active:
@@ -79,6 +79,6 @@ func load_world() -> Dictionary:
 		return session.get_view() if restored.get("ok", false) else restored
 	ensure_data()
 	var file := FileAccess.open(SAVE_PATH,FileAccess.READ)
-	if file == null: return {"ok":false,"error":{"message":"地域の保存がありません"}}
-	if file.get_length()>32*1024*1024: return {"ok":false,"error":{"message":"地域の保存が上限を超えています"}}
+	if file == null: return {"ok":false,"error":{"message":tr("region_workspace.load_world.message")}}
+	if file.get_length()>32*1024*1024: return {"ok":false,"error":{"message":tr("region_workspace.load_world.message_2")}}
 	return accept(session.load_json(file.get_as_text()))

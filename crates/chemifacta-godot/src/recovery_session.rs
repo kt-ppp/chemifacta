@@ -60,8 +60,8 @@ impl RecoveryFile {
                 day: day.max(1),
                 second_of_day: 0,
             },
-            purpose: "アンモニアの回収".into(),
-            method: "滴定する".into(),
+            purpose: crate::translation::saved::RECOVERY_PURPOSE.into(),
+            method: crate::translation::saved::RECOVERY_METHOD_TITRATION.into(),
             aliquot: format!("r1-{}", self.serial),
             conditions: BTreeMap::new(),
             notes: String::new(),
@@ -96,24 +96,62 @@ impl RecoveryFile {
             .map(|(first, last)| (first - last) * 1e6);
         let mut lab_text = String::new();
         if self.experiment.is_some() {
-            lab_text.push_str("気体が出なくなった");
+            lab_text.push_str(crate::translation::source(
+                "RUST_RECOVERY_OBSERVATION_GAS_STOPPED",
+            ));
         }
         if let (Some(ph), Some(volume)) = (ph, used_ml) {
-            lab_text.push_str(&format!(
-                "\npH {ph:.2}\n終点までの滴下量 {volume:.2} mL（±0.01 mL）"
+            lab_text.push_str(&crate::translation::format_source(
+                "RUST_RECOVERY_LAB_ENDPOINT",
+                &[
+                    ("{ph:.2}", format!("{ph:.2}")),
+                    ("{volume:.2}", format!("{volume:.2}")),
+                ],
             ));
         }
         if let Some(measured) = recovery {
-            lab_text.push_str(&format!("\n回収したアンモニア {:.6} mol ／ 仕込んだ塩化アンモニウム {:.3} mol ＝ 回収率 {:.2}%",
-                measured.value*lab::INITIAL_AMMONIUM_MOL, lab::INITIAL_AMMONIUM_MOL, measured.value*100.0));
+            lab_text.push_str(&crate::translation::format_source(
+                "RUST_RECOVERY_LAB_MEASURED",
+                &[
+                    (
+                        "{:.6}",
+                        format!("{:.6}", measured.value * lab::INITIAL_AMMONIUM_MOL),
+                    ),
+                    ("{:.3}", format!("{:.3}", lab::INITIAL_AMMONIUM_MOL)),
+                    ("{:.2}", format!("{:.2}", measured.value * 100.0)),
+                ],
+            ));
         }
-        let pilot_text = self.pilots.last().and_then(|pilot| {
-            let p = pilot.artifact.evaluation().ok()?;
-            let seconds = pilot.artifact.run_seconds().max(1.0);
-            Some(format!("回収率 {:.2}%\nアンモニアの損失 {:.5} kg/日\n排ガスへの損失 {:.5} kg/日\n回収に使う熱 {:.3} kW",
-                p.recovery_fraction*100.0, (p.residual_ammonia_mol+p.vent_nh3_mol)*0.01703052*86400.0/seconds,
-                p.vent_nh3_mol*0.01703052*86400.0/seconds, p.heat_required_j/seconds/1000.0))
-        }).unwrap_or_default();
+        let pilot_text = self
+            .pilots
+            .last()
+            .and_then(|pilot| {
+                let p = pilot.artifact.evaluation().ok()?;
+                let seconds = pilot.artifact.run_seconds().max(1.0);
+                Some(crate::translation::format_source(
+                    "RUST_RECOVERY_PILOT_SUMMARY",
+                    &[
+                        ("{:.2}", format!("{:.2}", p.recovery_fraction * 100.0)),
+                        (
+                            "{:.5}",
+                            format!(
+                                "{:.5}",
+                                (p.residual_ammonia_mol + p.vent_nh3_mol) * 0.01703052 * 86400.0
+                                    / seconds
+                            ),
+                        ),
+                        (
+                            "{:.5}",
+                            format!("{:.5}", p.vent_nh3_mol * 0.01703052 * 86400.0 / seconds),
+                        ),
+                        (
+                            "{:.3}",
+                            format!("{:.3}", p.heat_required_j / seconds / 1000.0),
+                        ),
+                    ],
+                ))
+            })
+            .unwrap_or_default();
         let measured = |instrument: &str| {
             self.experiment.as_ref().and_then(|record| {
                 record
@@ -129,21 +167,30 @@ impl RecoveryFile {
         let hetp = measured(lab::TOWER_HETP);
         let mut tower_text = String::new();
         if let (Some(inlet), Some(outlet)) = (inlet, outlet) {
-            tower_text = format!(
-                "入口の濃度 {:.6} mol/kg-water\n出口の濃度 {:.6} mol/kg-water",
-                inlet.value, outlet.value
+            tower_text = crate::translation::format_source(
+                "RUST_RECOVERY_TOWER_CONCENTRATIONS",
+                &[
+                    ("{:.6}", format!("{:.6}", inlet.value)),
+                    ("{:.6}", format!("{:.6}", outlet.value)),
+                ],
             );
         }
         if let Some(m) = efficiency {
-            tower_text.push_str(&format!(
-                "\n段効率 {:.4}（±{:.4}）",
-                m.value, m.standard_uncertainty
+            tower_text.push_str(&crate::translation::format_source(
+                "RUST_RECOVERY_TOWER_EFFICIENCY",
+                &[
+                    ("{:.4}", format!("{:.4}", m.value)),
+                    ("{:.4}", format!("{:.4}", m.standard_uncertainty)),
+                ],
             ));
         }
         if let Some(m) = hetp {
-            tower_text.push_str(&format!(
-                "\n等価段の高さ {:.4} m（±{:.4}）",
-                m.value, m.standard_uncertainty
+            tower_text.push_str(&crate::translation::format_source(
+                "RUST_RECOVERY_TOWER_HETP",
+                &[
+                    ("{:.4}", format!("{:.4}", m.value)),
+                    ("{:.4}", format!("{:.4}", m.standard_uncertainty)),
+                ],
             ));
         }
         json!({"ok":true,"conditions":self.conditions,"default_conditions":initial_conditions(),
@@ -327,7 +374,7 @@ impl RecoverySession {
                     )
                 })
             }) {
-                metadata.method = "小型の試験塔".into();
+                metadata.method = crate::translation::saved::RECOVERY_METHOD_TEST_TOWER.into();
             }
             let experiment = file.experiment.as_ref().ok_or("no laboratory record")?;
             let id = file
@@ -490,7 +537,7 @@ impl RecoverySession {
                 return Err("prediction must precede the actual pilot run".into());
             }
             let mut metadata = file.metadata(&note, pilot.day)?;
-            metadata.method = "アンモニアの回収".into();
+            metadata.method = crate::translation::saved::RECOVERY_PURPOSE.into();
             let id = file
                 .study
                 .record_pilot(&mut note, &pilot.artifact, metadata)
@@ -519,8 +566,9 @@ impl RecoverySession {
     fn operating_choices(&self, notebook: Gd<NotebookSession>) -> VarDictionary {
         let note = notebook.bind();
         let note = note.recovery_notebook();
-        let mut choices =
-            vec![json!({"label":"既定の条件（記録なし）","conditions":initial_conditions()})];
+        let mut choices = vec![
+            json!({"label":crate::translation::source("RUST_RECOVERY_CONDITIONS_DEFAULT"),"conditions":initial_conditions()}),
+        ];
         for claim in note.claims() {
             if !matches!(
                 note.assess_claim(claim.id).map(|a| a.stage),
@@ -532,14 +580,14 @@ impl RecoverySession {
             }
             for evidence in claim.evidence() {
                 if let Some(conditions) = self.file.record_conditions.get(&evidence.source.record) {
-                    choices.push(json!({"label":format!("研究ノートの検証済みの条件：{}",claim.statement),"conditions":RecoveryConditions { absorber: Default::default(), ..*conditions }}));
+                    choices.push(json!({"label":crate::translation::format_source("RUST_RECOVERY_CONDITIONS_NOTEBOOK", &[("{}", claim.statement.to_string())]),"conditions":RecoveryConditions { absorber: Default::default(), ..*conditions }}));
                     break;
                 }
             }
         }
         for pilot in &self.file.pilots {
             if let Ok(evaluation) = pilot.artifact.evaluation() {
-                choices.push(json!({"label":format!("パイロットの記録：第 {} 日",pilot.day),"conditions":evaluation.conditions}));
+                choices.push(json!({"label":crate::translation::format_source("RUST_RECOVERY_CONDITIONS_PILOT", &[("{}", format!("{}", pilot.day))]),"conditions":evaluation.conditions}));
             }
         }
         dictionary(json!({"ok":true,"choices":choices}))
@@ -659,10 +707,10 @@ pub(crate) fn parse_conditions(input: &str) -> Result<RecoveryConditions, String
 fn prediction_value(prediction: RecoveryPrediction) -> Value {
     match prediction {
         RecoveryPrediction::Unmeasured => {
-            json!({"ok":true,"status":"unmeasured","text":"この条件の回収率は、まだ測っていません。"})
+            json!({"ok":true,"status":"unmeasured","text":crate::translation::source("RUST_RECOVERY_PREDICTION_UNMEASURED")})
         }
         RecoveryPrediction::Unsupported => {
-            json!({"ok":true,"status":"unsupported","text":"この条件は、記録の範囲外です。推定できません。"})
+            json!({"ok":true,"status":"unsupported","text":crate::translation::source("RUST_RECOVERY_PREDICTION_UNSUPPORTED")})
         }
         RecoveryPrediction::Estimate {
             fraction,
@@ -672,7 +720,7 @@ fn prediction_value(prediction: RecoveryPrediction) -> Value {
         } => json!({
             "ok":true,"status":"estimate","fraction":fraction,"standard_uncertainty":standard_uncertainty,
             "maximum_error":maximum_error,"records":records,
-            "text":format!("あなたの記録からの推定：回収率 {:.2}%（±{:.2}）", fraction*100.0, standard_uncertainty*100.0)
+            "text":crate::translation::format_source("RUST_RECOVERY_PREDICTION_ESTIMATE", &[("{:.2}", format!("{:.2}", fraction*100.0)), ("{:.2}", format!("{:.2}", standard_uncertainty*100.0))])
         }),
     }
 }
@@ -681,12 +729,16 @@ fn reason(error: impl std::fmt::Display) -> String {
 }
 fn stage_name(stage: KnowledgeStage) -> &'static str {
     match stage {
-        KnowledgeStage::Unobserved => "未観測",
-        KnowledgeStage::Observed => "観測済み",
-        KnowledgeStage::Candidate => "候補",
-        KnowledgeStage::Verified => "検証済み",
-        KnowledgeStage::Reproducible => "再現性確認済み",
-        KnowledgeStage::IndustrialEstablished => "工業的に確立済み",
+        KnowledgeStage::Unobserved => crate::translation::source("RUST_NOTEBOOK_STAGE_UNOBSERVED"),
+        KnowledgeStage::Observed => crate::translation::source("RUST_NOTEBOOK_STAGE_OBSERVED"),
+        KnowledgeStage::Candidate => crate::translation::source("RUST_NOTEBOOK_STAGE_CANDIDATE"),
+        KnowledgeStage::Verified => crate::translation::source("RUST_NOTEBOOK_STAGE_VERIFIED"),
+        KnowledgeStage::Reproducible => {
+            crate::translation::source("RUST_NOTEBOOK_STAGE_REPRODUCIBLE")
+        }
+        KnowledgeStage::IndustrialEstablished => {
+            crate::translation::source("RUST_NOTEBOOK_STAGE_INDUSTRIAL")
+        }
     }
 }
 fn response(value: Result<Value, String>) -> VarDictionary {
@@ -694,14 +746,14 @@ fn response(value: Result<Value, String>) -> VarDictionary {
         Ok(value) => dictionary(value),
         Err(error) => {
             if error.contains("R2 ") {
-                let message = "この条件は、記録の範囲外です。推定できません。";
+                let message = crate::translation::source("RUST_RECOVERY_PREDICTION_UNSUPPORTED");
                 return dictionary(
                     json!({"ok":false,"status":"unsupported","text":message,"error":{"kind":"Recovery","message":message}}),
                 );
             }
             godot_warn!("R1 diagnostic: {error}");
             dictionary(
-                json!({"ok":false,"error":{"kind":"Recovery","message":"操作または保存データの形式を確認してください。"}}),
+                json!({"ok":false,"error":{"kind":"Recovery","message":crate::translation::source("RUST_COMMON_ERROR_INPUT")}}),
             )
         }
     }

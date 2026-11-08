@@ -203,7 +203,10 @@ impl ChallengeSession {
     #[func]
     fn start(&mut self, seed: i64) -> VarDictionary {
         let Ok(seed) = u64::try_from(seed) else {
-            return failure("seed", "乱数シードは 0 以上の整数を指定してください。");
+            return failure(
+                "seed",
+                crate::translation::source("RUST_CHALLENGE_ERROR_SEED"),
+            );
         };
         response((|| {
             let session = SessionState::new(seed)?;
@@ -249,11 +252,19 @@ impl ChallengeSession {
                 .and_then(|id| u64::try_from(id).ok())
             {
                 Some(id) => id,
-                None => return failure("id", "主張 ID は 0 以上の整数を指定してください。"),
+                None => {
+                    return failure(
+                        "id",
+                        crate::translation::source("RUST_CHALLENGE_ERROR_CLAIM_ID"),
+                    );
+                }
             }
         } else {
             let Ok(context) = context.try_to::<VarDictionary>() else {
-                return failure("input", "主張 ID を {claim_id: 整数} で指定してください。");
+                return failure(
+                    "input",
+                    crate::translation::source("RUST_CHALLENGE_ERROR_CLAIM_INPUT"),
+                );
             };
             match from_dictionary::<ClaimContext>(context) {
                 Ok(context) => context.claim_id,
@@ -280,7 +291,10 @@ impl ChallengeSession {
         metadata: VarDictionary,
     ) -> VarDictionary {
         let Some(report) = self.inspection(attempt) else {
-            return failure("missing", "指定した依頼主検査が見つかりません。");
+            return failure(
+                "missing",
+                crate::translation::source("RUST_CHALLENGE_ERROR_INSPECTION_MISSING"),
+            );
         };
         notebook.bind_mut().insert_inspection(&report, metadata)
     }
@@ -327,31 +341,31 @@ impl AdapterError {
     fn session() -> Self {
         Self {
             kind: "session",
-            message: "研究課題を先に開始してください。",
+            message: crate::translation::source("RUST_CHALLENGE_ERROR_NOT_STARTED"),
         }
     }
     fn lab() -> Self {
         Self {
             kind: "session",
-            message: "実験シナリオを先に読み込んでください。",
+            message: crate::translation::source("RUST_LAB_ERROR_SCENARIO_MISSING"),
         }
     }
     fn target() -> Self {
         Self {
             kind: "target",
-            message: "提出する容器が見つかりません。",
+            message: crate::translation::source("RUST_CHALLENGE_ERROR_VESSEL_MISSING"),
         }
     }
     fn limit() -> Self {
         Self {
             kind: "limit",
-            message: "課題の提出数または保存データが上限に達しました。",
+            message: crate::translation::source("RUST_CHALLENGE_ERROR_LIMIT"),
         }
     }
     fn replay() -> Self {
         Self {
             kind: "replay",
-            message: "課題記録の形式・モデル・再検査結果が一致しません。現在の課題は維持されています。",
+            message: crate::translation::source("RUST_CHALLENGE_ERROR_REPLAY"),
         }
     }
 }
@@ -362,19 +376,19 @@ impl From<ChallengeError> for AdapterError {
         match error {
             ChallengeError::NotDrySolid => Self {
                 kind: "not_dry",
-                message: "提出物に水分・液体・気体が残っています。乾燥した試料を提出してください。",
+                message: crate::translation::source("RUST_CHALLENGE_ERROR_WET_SAMPLE"),
             },
             ChallengeError::EmptySubmission => Self {
                 kind: "empty",
-                message: "容器に提出できる乾燥試料がありません。",
+                message: crate::translation::source("RUST_CHALLENGE_ERROR_EMPTY_SAMPLE"),
             },
             ChallengeError::Research(_) => Self {
                 kind: "notebook",
-                message: "提出する主張と研究ノートの記録・証拠を確認してください。",
+                message: crate::translation::source("RUST_CHALLENGE_ERROR_EVIDENCE"),
             },
             ChallengeError::Invalid(_) | ChallengeError::Toml(_) => Self {
                 kind: "input",
-                message: "試料・課題データ・主張の条件を現在の検査モデルで評価できません。",
+                message: crate::translation::source("RUST_CHALLENGE_ERROR_MODEL"),
             },
         }
     }

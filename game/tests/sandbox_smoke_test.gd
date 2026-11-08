@@ -57,7 +57,7 @@ func run() -> void:
 	await navigate("lab_bench")
 	current_scene._reset_experiment()
 	check(current_scene.player_state.scenario == "sandbox-lab-v1", "bench reset preserves the sandbox stock and delivery scenario")
-	check(current_scene.player_state.vessels[0].label == "塩湖の鹹水 A", "sample A uses the approved brine label")
+	check(current_scene.player_state.vessels[0].label == str(TranslationServer.translate("RUST_LAB_SAMPLE_BRINE_A")), "sample A uses the approved brine label")
 	# Exercise real bench actions, including metered reagent purchase.
 	for op: Dictionary in Fixture.sandbox_operations():
 		check(current_scene.perform(op).ok, "bench operation " + str(op.keys()))
@@ -89,7 +89,7 @@ func run() -> void:
 	check(sandbox.session.export_json().json == before, "rejected enlargement preserves funds")
 	await navigate("ledger")
 	check(current_scene.state.ledger.size() >= 2, "ledger contains reagent and reward")
-	check(current_scene.get_node("SandboxBar").find_child("SandboxFunds", true, false).text == "資金 " + Bar.money(int(sandbox.state().funds)), "status bar renders the exact grouped balance")
+	check(current_scene.get_node("SandboxBar").find_child("SandboxFunds", true, false).text == str(TranslationServer.translate("sandbox_bar.refresh.funds_text")) + Bar.money(int(sandbox.state().funds)), "status bar renders the exact grouped balance")
 	var sum := 0
 	for row: Dictionary in sandbox.state().ledger: sum += int(row.amount)
 	check(sandbox.state().funds == starting_funds + sum, "ledger reconciles funds")
@@ -184,7 +184,7 @@ func run() -> void:
 		var balance := int(sandbox.state().funds)
 		var sale: Dictionary = sandbox.session.sell_market()
 		check(sale.ok and sandbox.state().funds == balance - int(quote.transport_cost), "market dispatch pays freight without teleporting sale payment")
-		check(sandbox.state().ledger.any(func(entry): return entry.category in ["transport", "Transport", "輸送"] and int(entry.amount) == -int(quote.transport_cost)), "market freight recorded as an actual transport expense")
+		check(sandbox.state().ledger.any(func(entry): return entry.category in ["transport", "Transport", str(TranslationServer.translate("ledger.categories.transport"))] and int(entry.amount) == -int(quote.transport_cost)), "market freight recorded as an actual transport expense")
 		check(not sandbox.state().warehouse_available and sandbox.state().shipments_in_transit == 1, "market parcel transfers to logistics")
 		data.layout.units.clear()
 		data.invalidate_results()

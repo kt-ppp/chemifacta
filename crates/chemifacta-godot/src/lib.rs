@@ -15,6 +15,7 @@ mod process_session;
 mod recovery_session;
 mod regional_view;
 mod scenario;
+mod translation;
 mod world_session;
 
 struct ChemifactaExtension;

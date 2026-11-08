@@ -60,8 +60,8 @@ func _run() -> void:
 	var initial: Dictionary = session.get_player_state()
 	check(initial.vessels.size() == 11, "Seven finite stocks, three beakers and paper")
 	check(initial.instruments.size() == 4 and initial.indicators.size() == 3, "Instruments and indicators")
-	check(vessel("unknown-a").label == "未知試料 A", "Opaque unknown A label")
-	check(vessel("unknown-b").label == "未知試料 B", "Opaque unknown B label")
+	check(vessel("unknown-a").label == str(TranslationServer.translate("RUST_LAB_SAMPLE_UNKNOWN_A")), "Opaque unknown A label")
+	check(vessel("unknown-b").label == str(TranslationServer.translate("RUST_LAB_SAMPLE_UNKNOWN_B")), "Opaque unknown B label")
 	check(safe_keys(initial), "No hidden state in initial player API")
 	check(initial.log.is_empty() and session.get_player_state() == initial, "Reading state does not change history or consume RNG")
 	execute({"SetBath": {"vessel": "beaker-1", "temperature_k": 298.15}})
@@ -69,7 +69,7 @@ func _run() -> void:
 	transfer("salt", "beaker-1", 0.04)
 	execute({"Mix": {"vessel": "beaker-1"}})
 	check(vessel("beaker-1").appearance_color == "White", "White precipitate from LAB observation")
-	check(vessel("beaker-1").appearance.contains("固体"), "Visible solid is observable")
+	check(vessel("beaker-1").appearance.contains(str(TranslationServer.translate("RUST_LAB_APPEARANCE_TURBID")).substr(3, 2)), "Visible solid is observable")
 	check(vessel("silver").volume_ml < 500.0 and vessel("salt").volume_ml < 500.0, "Finite stock depletion")
 	execute({"Measure": {"vessel": "beaker-1", "instrument": "balance", "tare_kg": 0.0}})
 	var result: Dictionary = execute({"Measure": {"vessel": "beaker-1", "instrument": "thermometer", "tare_kg": 0.0}})
@@ -150,10 +150,10 @@ func _test_ui() -> void:
 		await process_frame
 	check(view.session != null, "UI connects to LAB")
 	check(view.selected_id == "beaker-1", "UI starts with selected beaker")
-	check(view._notice_text("ReactionHeatUnevaluated") == "溶解・結晶化・反応熱は未評価（ゲーム上の簡略化）", "M3c heat limitation has explicit Japanese text")
-	check(view._observation_text({"vessel": "beaker-1", "kind": {"FutureObservation": {}}}).contains("未対応"), "Future LAB observations are not reported as no visible change")
-	check(view._observation_text({"vessel": "beaker-1", "kind": {"FutureObservation": "Violet"}}).contains("未対応"), "Future observation payloads need not be dictionaries")
-	check(view._notice_text({"FutureNotice": ["opaque"]}).contains("適用範囲"), "Future notices have a generic safe fallback")
+	check(view._notice_text("ReactionHeatUnevaluated") == str(TranslationServer.translate("lab_bench.notice_text.reaction_heat_unevaluated")), "M3c heat limitation has explicit Japanese text")
+	check(view._observation_text({"vessel": "beaker-1", "kind": {"FutureObservation": {}}}).contains(str(TranslationServer.translate("lab_bench.observation_text.text")).substr(8, 3)), "Future LAB observations are not reported as no visible change")
+	check(view._observation_text({"vessel": "beaker-1", "kind": {"FutureObservation": "Violet"}}).contains(str(TranslationServer.translate("lab_bench.observation_text.text")).substr(8, 3)), "Future observation payloads need not be dictionaries")
+	check(view._notice_text({"FutureNotice": ["opaque"]}).contains(str(TranslationServer.translate("lab_bench.notice_text.text_2")).substr(4, 4)), "Future notices have a generic safe fallback")
 	view.perform({"SetBath": {"vessel": "beaker-1", "temperature_k": 298.15}})
 	view._select_option(view._source, "water")
 	view._select_option(view._destination, "beaker-1")
@@ -188,20 +188,20 @@ func _test_ui() -> void:
 	view.perform({"Measure": {"vessel": "beaker-1", "instrument": "thermometer", "tare_kg": 0.0}})
 	check(view._measurements.get_child_count() == 2, "UI renders values, units and uncertainty for two instruments")
 	for reading: Label in view._measurements.get_children():
-		check(reading.text.contains("±") and reading.text.contains("分解能") and reading.text.contains("校正済み"), "Compact reading includes uncertainty, resolution and calibration")
-		check(reading.tooltip_text.contains("誤差上限") and reading.tooltip_text.contains("標準不確かさ"), "Measurement tooltip retains error details")
+		check(reading.text.contains("±") and reading.text.contains(str(TranslationServer.translate("lab_bench.measurement_text.text")).substr(6, 3)) and reading.text.contains(str(TranslationServer.translate("lab_bench.measurement_parts.calibration"))), "Compact reading includes uncertainty, resolution and calibration")
+		check(reading.tooltip_text.contains(str(TranslationServer.translate("lab_bench.measurement_tooltip.text")).substr(13, 4)) and reading.tooltip_text.contains(str(TranslationServer.translate("lab_bench.measurement_tooltip.text")).substr(3, 6)), "Measurement tooltip retains error details")
 	view.perform({"Measure": {"vessel": "beaker-1", "instrument": "ph-meter", "tare_kg": 0.0}})
 	view.perform({"Measure": {"vessel": "beaker-1", "instrument": "volume-meter", "tare_kg": 0.0}})
 	check(view._measurements.get_child_count() == 3, "Measurement history shows latest three readings")
 	var ph_text: String = view._measurement_text(view.player_state.log[-2].report.measurements[0])
-	check(ph_text.contains("pH ") and ph_text.contains("±") and not ph_text.contains("無次元"), "pH notation is concise")
+	check(ph_text.contains("pH ") and ph_text.contains("±") and not ph_text.contains(str(TranslationServer.translate("formula_lab.build_elements.legend_tooltip_text")).substr(6, 3)), "pH notation is concise")
 	var first_notice_count := 0
 	for row in view._log_rows.get_children():
 		for line: Label in row.get_node("Details").get_children():
-			if line.text.begins_with("△ 初出：近似モデル"):
+			if line.text.begins_with(str(TranslationServer.translate("lab_bench.render_log.text")) + str(TranslationServer.translate("lab_bench.notice_text.approximate_model")).substr(0, 5)):
 				first_notice_count += 1
 	check(first_notice_count == 1, "Repeated model notices have exactly one detailed first occurrence")
-	check(view._warning_band.tooltip_text.contains("許容誤差") and view._warning_band.tooltip_text.contains("気体"), "Permanent warning band collects dispensing and model limitations")
+	check(view._warning_band.tooltip_text.contains(str(TranslationServer.translate("lab_bench.notice_text.text")).substr(5, 4)) and view._warning_band.tooltip_text.contains(str(TranslationServer.translate("lab_bench.notice_text.gas_reactions_not_modeled")).substr(0, 2)), "Permanent warning band collects dispensing and model limitations")
 	view._toggle_log_entry(0)
 	check(view._log_rows.get_child(0).get_node("Details").visible, "Clicking a notebook row expands details")
 	view._toggle_log_entry(0)

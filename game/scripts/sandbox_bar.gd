@@ -1,10 +1,12 @@
 extends PanelContainer
 ## Shared economic status and navigation. All simulation changes stay in the workspace.
-const NAVIGATION := [
-	["地域", "region"], ["地図", "region_map"], ["立地", "location_study"],
-	["施設", "facility"], ["実験台", "lab_bench"], ["研究ノート", "research_notebook"],
-	["発注", "orders"], ["帳簿", "ledger"], ["タイトル", "title"],
-]
+static var NAVIGATION: Array:
+	get:
+		return [
+			[str(TranslationServer.translate("sandbox_bar.navigation.text")), "region"], [str(TranslationServer.translate("sandbox_bar.navigation.text_2")), "region_map"], [str(TranslationServer.translate("sandbox_bar.navigation.text_3")), "location_study"],
+			[str(TranslationServer.translate("sandbox_bar.navigation.text_4")), "facility"], [str(TranslationServer.translate("sandbox_bar.navigation.text_5")), "lab_bench"], [str(TranslationServer.translate("sandbox_bar.navigation.text_6")), "research_notebook"],
+			[str(TranslationServer.translate("sandbox_bar.navigation.text_7")), "orders"], [str(TranslationServer.translate("sandbox_bar.navigation.text_8")), "ledger"], [str(TranslationServer.translate("sandbox_bar.navigation.text_9")), "title"],
+		]
 const SPEEDS := [0, 1, 2, 4]
 const SPEED_LABELS := ["⏸", "▶", "▶▶", "▶▶▶"]
 var current_screen := ""
@@ -37,13 +39,13 @@ static func invoke(context: Node, method: StringName, arguments: Array = []) -> 
 	var source := workspace(context)
 	if source == null or not source.has_method(method):
 		push_warning("Sandbox data diagnostic: サンドボックスに接続できません。")
-		return {"ok": false, "error": {"message": "データに問題が見つかりました。直前の保存から再開してください。"}}
+		return {"ok": false, "error": {"message": str(TranslationServer.translate("sandbox_bar.invoke.message"))}}
 	var response: Variant = source.callv(method, arguments)
 	return response if response is Dictionary else {"ok": true}
 
 
 static func money(amount: int, signed: bool = false) -> String:
-	return grouped(str(amount), signed) + " 銀"
+	return grouped(str(amount), signed) + str(TranslationServer.translate("sandbox_bar.money.text"))
 
 
 ## Group an already formatted number, retaining signs and fractional precision.
@@ -97,7 +99,7 @@ func _ready() -> void:
 	line.add_child(VSeparator.new())
 	_funds = _label(line, "SandboxFunds")
 	_arrears = _label(line, "SandboxArrears")
-	_arrears.text = "返済が滞っています"
+	_arrears.text = tr("sandbox_bar.ready.arrears_text")
 	_arrears.add_theme_color_override("font_color", Color("E3564C"))
 	_arrears.visible = false
 	line.add_child(VSeparator.new())
@@ -142,10 +144,10 @@ func refresh() -> void:
 	var data := read_state(self)
 	var funds := int(data.get("funds", 0))
 	var balance := int(data.get("today_balance", 0))
-	_day.text = "第 %d 日" % int(data.get("day", 1))
-	_funds.text = "資金 " + money(funds)
+	_day.text = tr("sandbox_bar.refresh.day_text") % int(data.get("day", 1))
+	_funds.text = tr("sandbox_bar.refresh.funds_text") + money(funds)
 	_arrears.visible = int(data.get("arrears_total", 0)) > 0
-	_balance.text = "本日の収支 " + money(balance, true)
+	_balance.text = tr("sandbox_bar.refresh.balance_text") + money(balance, true)
 	_balance.add_theme_color_override("font_color", Color("E3564C") if balance < 0 else (Color("6CC96B") if balance > 0 else Color("93A1B0")))
 	if _previous_funds != null and funds != int(_previous_funds):
 		if _flash != null:

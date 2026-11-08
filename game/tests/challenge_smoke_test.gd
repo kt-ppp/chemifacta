@@ -3,7 +3,7 @@ const Archive = preload("res://scripts/workspace_archive.gd")
 ## M6 full Godot boundary: challenge, wet separation, assays, notebook and save.
 const Fixture = preload("res://tests/challenge_fixture.gd")
 const WORKSPACE_PATH := "user://m6-workspace-test.json"
-const FINDING_TEXT := {"bitter": "苦みがある", "hygroscopic": "湿気を吸って固まりやすい", "cloudy_when_dissolved": "水に溶かすと濁る"}
+var FINDING_TEXT := {"bitter": str(TranslationServer.translate("legacy_challenge.quality_findings.bitter")).substr(0, 5), "hygroscopic": str(TranslationServer.translate("legacy_challenge.quality_findings.hygroscopic")).substr(0, 12), "cloudy_when_dissolved": str(TranslationServer.translate("legacy_challenge.quality_findings.cloudy_when_dissolved")).substr(0, 8)}
 const PRIVATE_ASSAY_TEXT := ["components", "analyte", "calcium", "magnesium", "potassium", "sulfate", "insoluble_and_other", "依頼主成分分析", "カルシウム", "マグネシウム", "カリウム", "硫酸", "不溶・その他", "Ca ", "Mg ", "K ", "SO₄"]
 var failures := 0
 var checks := 0
@@ -63,7 +63,7 @@ func _run() -> void:
 	check(title.find_child("StartChallenge", true, false) != null, "Title exposes new challenge")
 	check(title.find_child("ContinueGame", true, false).disabled, "Continue disabled without a save")
 	var missing_save := title.find_child("NoSaveNotice", true, false) as Label
-	check(missing_save != null and missing_save.text == "保存がありません" and missing_save.is_visible_in_tree(), "Title explains why continuation is unavailable")
+	check(missing_save != null and missing_save.text == str(TranslationServer.translate("title.show_title.missing_save")) and missing_save.is_visible_in_tree(), "Title explains why continuation is unavailable")
 	check(not title.intro, "Title has no forced request introduction")
 	check(workspace.start_challenge(12345).ok, "Scientific challenge fixture starts independently of optional orders")
 	_check_layout(title)
@@ -162,9 +162,9 @@ func _run() -> void:
 	check(workspace.notebook.get_state().records.size() == 2 and workspace.notebook.get_state().templates.size() == 1, "Assay and successful procedure kept in notebook")
 	check(challenge.state.completed, "Completion shown")
 	for step: Dictionary in workspace.notebook.get_state().records[-1].steps:
-		check(not notebook_view.operation_text(step.operation).contains("未対応"), "M6 procedure operations readable in notebook")
-	check(notebook_view.observation_text({"FlameColor": {"color": "Yellow"}}).contains("黄色"), "Notebook keeps flame color observation")
-	check(notebook_view.instrument_name("client-inspection-mass") == "依頼主の天秤", "External inspection instrument has player label")
+		check(not notebook_view.operation_text(step.operation).contains(str(TranslationServer.translate("research_notebook.operation_text.text_26")).substr(8, 3)), "M6 procedure operations readable in notebook")
+	check(notebook_view.observation_text({"FlameColor": {"color": "Yellow"}}).contains(str(TranslationServer.translate("research_notebook.color_name.yellow"))), "Notebook keeps flame color observation")
+	check(notebook_view.instrument_name("client-inspection-mass") == str(TranslationServer.translate("research_notebook.instrument_name.client_inspection_mass")), "External inspection instrument has player label")
 	check(challenge._vessel.get_item_metadata(challenge._vessel.selected) == "paper", "Submitted vessel remains selected after refresh")
 	await frames()
 	_check_layout(challenge)
@@ -213,9 +213,9 @@ func _run() -> void:
 	bench._show_operation_tab(2)
 	var observed: Dictionary = bench.perform({"FlameTest": {"vessel": "unknown-a"}})
 	check(observed.get("ok", false), "Bench flame observation")
-	check(bench._observation_text({"vessel": "unknown-a", "kind": {"FlameColor": {"color": "Yellow"}}}).contains("黄色"), "Flame uses color words")
-	check(bench._observation_text({"vessel": "unknown-a", "kind": "FlameMasked"}).contains("判定できません"), "Masking does not reveal hidden species")
-	check(bench._notice_text("RetainedMotherLiquorApproximation").contains("近似"), "Wet filter warning localized")
+	check(bench._observation_text({"vessel": "unknown-a", "kind": {"FlameColor": {"color": "Yellow"}}}).contains(str(TranslationServer.translate("lab_bench.color_names.yellow"))), "Flame uses color words")
+	check(bench._observation_text({"vessel": "unknown-a", "kind": "FlameMasked"}).contains(str(TranslationServer.translate("lab_bench.observation_text.text_11")).substr(17, 7)), "Masking does not reveal hidden species")
+	check(bench._notice_text("RetainedMotherLiquorApproximation").contains(str(TranslationServer.translate("lab_bench.notice_text.retained_mother_liquor_approximation")).substr(18, 2)), "Wet filter warning localized")
 	await frames()
 	await _check_measurement_layout(bench)
 	# Let the automatic end scroll settle before expanding a tall first entry.
@@ -226,7 +226,7 @@ func _run() -> void:
 	bench._show_operation_tab(1)
 	bench._select_option(bench._heat_mode, "evaporate")
 	bench._sync_heat_mode()
-	check(bench._heat_note.text.contains("全容器") and not bench._bath_actions.visible and not bench._stop_heat.visible, "Timed evaporation explains model and avoids heater-only controls")
+	check(bench._heat_note.text.contains(str(TranslationServer.translate("lab_bench.sync_heat_mode.evaporate")).substr(7, 3)) and not bench._bath_actions.visible and not bench._stop_heat.visible, "Timed evaporation explains model and avoids heater-only controls")
 	await frames()
 	_check_layout(bench)
 	bench.queue_free()
@@ -277,13 +277,13 @@ func _check_report_display(challenge: Control, report: Dictionary) -> void:
 	if card == null:
 		return
 	var text := _control_text(card)
-	check(text.contains("商人の所見") and text.contains("標準不確かさ u") and text.contains("提出量"), "Client report shows quality, uncertainty and submitted quantity")
-	check(text.contains("NaCl 純度（乾燥物基準）"), "Client purity explicitly states its dry-submission basis")
+	check(text.contains(str(TranslationServer.translate("legacy_challenge.render_report.label"))) and text.contains(str(TranslationServer.translate("legacy_challenge.render_report.label_5")).substr(3, 8)) and text.contains(str(TranslationServer.translate("legacy_challenge.render_report.mass")).substr(0, 3)), "Client report shows quality, uncertainty and submitted quantity")
+	check(text.contains((str(TranslationServer.translate("legacy_challenge.render_report.purity")) % "NaCl").substr(7, 14)), "Client purity explicitly states its dry-submission basis")
 	_check_private_assay_text(text, "Client report labels and tooltips")
 	for finding: String in report.get("quality_findings", []):
 		check(text.contains(str(FINDING_TEXT.get(finding, "untranslated finding"))), "Merchant finding localized: " + finding)
 	if report.get("quality_findings", []).is_empty():
-		check(text.contains("特に気になる点はありません"), "Empty findings have readable merchant response")
+		check(text.contains(str(TranslationServer.translate("legacy_challenge.render_report.label_2")).substr(0, 13)), "Empty findings have readable merchant response")
 	_check_vertical_children(card)
 
 

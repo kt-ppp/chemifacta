@@ -6,12 +6,12 @@ var active := false
 
 func start(layout_json: String, settings_json: String) -> Dictionary:
 	if active:
-		return {"ok": false, "error": "計算中です"}
+		return {"ok": false, "error": tr("process_runner.start.error")}
 	if not ClassDB.class_exists("ProcessSession"):
-		return {"ok": false, "error": "ProcessSession が未登録です。拡張をビルドしてください"}
+		return {"ok": false, "error": tr("process_runner.start.error_2")}
 	session = ClassDB.instantiate("ProcessSession")
 	if not session.has_method("start_solve"):
-		return {"ok": false, "error": "工程APIが旧版です。拡張を再ビルドしてください"}
+		return {"ok": false, "error": tr("process_runner.start.error_3")}
 	var started: Dictionary = session.start_solve(layout_json, settings_json)
 	active = started.get("ok",false)
 	return started

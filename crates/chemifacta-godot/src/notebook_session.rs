@@ -63,7 +63,7 @@ impl NotebookFile {
         if self.format != FORMAT {
             return Err(BoundaryError::new(
                 "format",
-                "研究ノートの保存形式に対応していません。",
+                crate::translation::source("RUST_NOTEBOOK_ERROR_SAVE_FORMAT"),
             ));
         }
         self.notebook.validate()?;
@@ -185,7 +185,7 @@ impl NotebookSession {
                 .map_err(|_| {
                     BoundaryError::new(
                         "process",
-                        "工程を先に正常に計算し、記録条件を確認してください。",
+                        crate::translation::source("RUST_NOTEBOOK_ERROR_PROCESS_RECORD"),
                     )
                 })?;
             let id = record.metadata.id;
@@ -206,7 +206,10 @@ impl NotebookSession {
             };
             self.file.validate_association(&association)?;
             let source = lab.bind().live_record().ok_or_else(|| {
-                BoundaryError::new("session", "実験シナリオを先に読み込んでください。")
+                BoundaryError::new(
+                    "session",
+                    crate::translation::source("RUST_LAB_ERROR_SCENARIO_MISSING"),
+                )
             })?;
             let record = NotebookRecord::from_lab(&source, input.metadata)?;
             let id = record.metadata.id;
@@ -228,8 +231,11 @@ impl NotebookSession {
         metadata: VarDictionary,
     ) -> VarDictionary {
         let Some(report) = challenge.bind().inspection(attempt) else {
-            return BoundaryError::new("missing", "指定した依頼主検査が見つかりません。")
-                .dictionary();
+            return BoundaryError::new(
+                "missing",
+                crate::translation::source("RUST_CHALLENGE_ERROR_INSPECTION_MISSING"),
+            )
+            .dictionary();
         };
         self.insert_inspection(&report, metadata)
     }
@@ -413,7 +419,7 @@ impl NotebookSession {
             let file: NotebookFile = serde_json::from_str(&json).map_err(|_| {
                 BoundaryError::new(
                     "restore",
-                    "研究ノートを読み取れません。形式・数値・参照関係を確認してください。",
+                    crate::translation::source("RUST_NOTEBOOK_ERROR_READ"),
                 )
             })?;
             file.validate()?;
@@ -433,7 +439,12 @@ impl NotebookSession {
             .file
             .notebook
             .template(TemplateId(identifier(id)?))
-            .ok_or_else(|| BoundaryError::new("missing", "指定した手順が見つかりません。"))?;
+            .ok_or_else(|| {
+                BoundaryError::new(
+                    "missing",
+                    crate::translation::source("RUST_NOTEBOOK_ERROR_PROCEDURE_MISSING"),
+                )
+            })?;
         let context = self.file.template_contexts.get(&template.id);
         let operations = match context {
             Some(context) => context.operations_for(&template.procedure)?,
@@ -487,7 +498,7 @@ fn record_value(
 
 fn identifier(id: i64) -> Result<u64, BoundaryError> {
     u64::try_from(id)
-        .map_err(|_| BoundaryError::new("id", "ID は 0 以上の整数を指定してください。"))
+        .map_err(|_| BoundaryError::new("id", crate::translation::source("RUST_NOTEBOOK_ERROR_ID")))
 }
 
 pub(crate) struct BoundaryError {
@@ -500,18 +511,27 @@ impl BoundaryError {
         Self { kind, message }
     }
     fn input() -> Self {
-        Self::new("input", "入力の形式・値・単位を確認してください。")
+        Self::new(
+            "input",
+            crate::translation::source("RUST_NOTEBOOK_ERROR_INPUT"),
+        )
     }
     fn limit() -> Self {
-        Self::new("limit", "研究ノートの入力または保存データが大きすぎます。")
+        Self::new(
+            "limit",
+            crate::translation::source("RUST_NOTEBOOK_ERROR_LIMIT"),
+        )
     }
     fn association() -> Self {
-        Self::new("association", "関連する記録・試料・手順が見つかりません。")
+        Self::new(
+            "association",
+            crate::translation::source("RUST_NOTEBOOK_ERROR_ASSOCIATION"),
+        )
     }
     fn serialization() -> Self {
         Self::new(
             "serialization",
-            "研究ノートを変換できません。数値とデータ量を確認してください。",
+            crate::translation::source("RUST_NOTEBOOK_ERROR_CONVERSION"),
         )
     }
     pub(crate) fn dictionary(self) -> VarDictionary {
@@ -524,23 +544,23 @@ impl From<ResearchError> for BoundaryError {
         match error {
             ResearchError::Invalid(_) => Self::new(
                 "invalid",
-                "研究データの条件・数値・参照関係を確認してください。",
+                crate::translation::source("RUST_NOTEBOOK_ERROR_DATA"),
             ),
             ResearchError::Missing(_) => Self::new(
                 "missing",
-                "指定した記録・手順・主張・証拠が見つかりません。",
+                crate::translation::source("RUST_NOTEBOOK_ERROR_ITEM_MISSING"),
             ),
             ResearchError::Duplicate(_) => Self::new(
                 "duplicate",
-                "同じ ID の項目が既に登録されています。別の ID を指定してください。",
+                crate::translation::source("RUST_NOTEBOOK_ERROR_DUPLICATE_ID"),
             ),
             ResearchError::MixedUnits(_) => Self::new(
                 "mixed_units",
-                "比較する条件または測定の単位が揃っていません。",
+                crate::translation::source("RUST_NOTEBOOK_ERROR_UNITS"),
             ),
             ResearchError::NoMeasurements => Self::new(
                 "no_measurements",
-                "指定した条件に一致する測定値がありません。",
+                crate::translation::source("RUST_NOTEBOOK_ERROR_MEASUREMENT_MISSING"),
             ),
         }
     }
@@ -638,9 +658,12 @@ pub(crate) fn checked_value<T: Serialize>(input: &T) -> Result<Value, BoundaryEr
 
 fn check_integers(value: &Value) -> Result<(), BoundaryError> {
     match value {
-        Value::Number(number) if number.as_u64().is_some_and(|n| n > i64::MAX as u64) => Err(
-            BoundaryError::new("id", "ID または整数値が Godot の整数範囲を超えています。"),
-        ),
+        Value::Number(number) if number.as_u64().is_some_and(|n| n > i64::MAX as u64) => {
+            Err(BoundaryError::new(
+                "id",
+                crate::translation::source("RUST_NOTEBOOK_ERROR_INTEGER_RANGE"),
+            ))
+        }
         Value::Array(values) => values.iter().try_for_each(check_integers),
         Value::Object(object) => object.values().try_for_each(check_integers),
         _ => Ok(()),

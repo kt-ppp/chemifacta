@@ -96,7 +96,7 @@ func run() -> void:
 	view.delete_selected()
 	var result: Dictionary = view.data.mock_results()
 	result.source = "simulation"
-	check(view.apply_results(result).ok and view.source_label.text.contains("受信済み"),"simulation result boundary and provenance label")
+	check(view.apply_results(result).ok and view.source_label.text.contains(str(TranslationServer.translate("facility.render_metrics.text")).substr(9, 4)),"simulation result boundary and provenance label")
 	view.find_child("Overlay_flow",true,false).pressed.emit()
 	check(view.data.overlay=="flow","overlay button emits editor action")
 	view.world.camera.distance = 175

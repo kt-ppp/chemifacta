@@ -31,12 +31,12 @@ func _arrange() -> void:
 	help.hide()
 	toggle = Button.new()
 	toggle.name = "ToggleFacilityPanel"
-	toggle.text = "運転情報 ▶"
+	toggle.text = tr("facility_presentation.arrange.toggle_text")
 	toggle.toggle_mode = true
 	panel.hide()
 	toggle.pressed.connect(func():
 		panel.visible = toggle.button_pressed
-		toggle.text = "運転情報 ◀" if panel.visible else "運転情報 ▶")
+		toggle.text = tr("facility_presentation.arrange.toggle_text_2") if panel.visible else tr("facility_presentation.arrange.toggle_text"))
 	toolbar.add_child(toggle)
 	view.viewport.msaa_3d = Viewport.MSAA_4X
 
@@ -47,5 +47,5 @@ func _process(_delta: float) -> void:
 	if selected != last_selected and not selected.is_empty():
 		panel.show()
 		toggle.set_pressed_no_signal(true)
-		toggle.text = "運転情報 ◀"
+		toggle.text = tr("facility_presentation.arrange.toggle_text_2")
 	last_selected = selected

@@ -80,7 +80,7 @@ func _run() -> void:
 	_check(view.formula_input.caret_column == 1, "error points to offending input")
 	view.formula_input.text = "Tc"
 	view.submit_formula()
-	_check(view.mass_label.text == "未定義", "undefined mass UI")
+	_check(view.mass_label.text == str(TranslationServer.translate("formula_lab.submit_formula.mass_label_text")), "undefined mass UI")
 	for long_input: String in ["H".repeat(256), "H" + "x".repeat(512)]:
 		view.formula_input.text = long_input
 		view.submit_formula()

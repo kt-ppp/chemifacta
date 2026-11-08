@@ -54,15 +54,15 @@ func _ready() -> void:
 	var shell := View.column(self)
 	shell.add_theme_constant_override("separation", 10)
 	var header := View.row(shell)
-	header.add_child(View.label("小型の試験塔" if mode == "tower" else "アンモニアの回収", "PanelTitle"))
+	header.add_child(View.label(tr("recovery_panel.ready.label") if mode == "tower" else tr("recovery_panel.ready.label_2"), "PanelTitle"))
 	if mode != "tower":
-		View.button(header, "小型の試験塔", func():
+		View.button(header, tr("recovery_panel.ready.label"), func():
 			open(get_parent().get_parent(), "tower")
 			get_parent().queue_free()).name = "OpenTestTower"
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	View.button(header, "閉じる", func():
+	View.button(header, tr("recovery_panel.ready.button"), func():
 		var owner_screen := get_parent().get_parent()
 		if owner_screen.has_method("refresh"): owner_screen.refresh()
 		get_parent().queue_free())
@@ -72,102 +72,102 @@ func _ready() -> void:
 	body.add_theme_constant_override("separation", 20)
 	var left := View.column(View.scrollbox(body))
 	left.custom_minimum_size.x = 280
-	left.add_child(View.label("アンモニア回収の運転条件", "SectionTitle"))
-	lime = _number(left, "消石灰 化学量論の {倍率} 倍", 0, 2, 0.05, 1)
-	temperature = _number(left, "温度 {温度} ℃", 25, 100, 1, 80)
-	stages = _number(left, "段数 {段数}", 1, 128, 1, 1)
+	left.add_child(View.label(tr("recovery_panel.ready.label_3"), "SectionTitle"))
+	lime = _number(left, tr("recovery_panel.ready.lime"), 0, 2, 0.05, 1)
+	temperature = _number(left, tr("recovery_panel.ready.temperature"), 25, 100, 1, 80)
+	stages = _number(left, tr("recovery_panel.ready.stages"), 1, 128, 1, 1)
 	stages.editable = mode in ["pilot", "tower"]
 	stripper_design = ContactorPicker.new()
 	left.add_child(stripper_design)
 	stripper_design.visible = mode in ["pilot", "tower"]
 	stripper_design.changed.connect(_design_changed)
-	steam = _number(left, "水蒸気 {量} kg/h", 0, 100, 0.000001, 0.2)
-	minutes = _number(left, "時間 {分} 分", 1, 240, 1, 60)
+	steam = _number(left, tr("recovery_panel.ready.steam"), 0, 100, 0.000001, 0.2)
+	minutes = _number(left, tr("recovery_panel.ready.minutes"), 1, 240, 1, 60)
 	steam_enabled = CheckBox.new()
-	steam_enabled.text = "水蒸気を通す（する／しない）"
+	steam_enabled.text = tr("recovery_panel.ready.steam_enabled_text")
 	steam_enabled.button_pressed = true
 	left.add_child(steam_enabled)
-	left.add_child(View.label("アンモニアの吸収" if mode == "pilot" else "吸収瓶", "SectionTitle"))
-	absorber_temperature = _number(left, "温度 {温度} ℃" if mode == "pilot" else "吸収瓶の温度 {温度} ℃", 0, 100, 1, 25)
-	absorber_stages = _number(left, "段数 {段数}", 1, 128, 1, 2 if mode == "pilot" else 1)
+	left.add_child(View.label(tr("recovery_panel.ready.label_4") if mode == "pilot" else tr("recovery_panel.ready.label_5"), "SectionTitle"))
+	absorber_temperature = _number(left, tr("recovery_panel.ready.temperature") if mode == "pilot" else tr("recovery_panel.ready.text"), 0, 100, 1, 25)
+	absorber_stages = _number(left, tr("recovery_panel.ready.stages"), 1, 128, 1, 2 if mode == "pilot" else 1)
 	absorber_stages.editable = mode == "pilot"
 	absorber_design = ContactorPicker.new()
 	left.add_child(absorber_design)
 	absorber_design.visible = mode == "pilot"
 	absorber_design.changed.connect(_design_changed)
-	absorber_water = _number(left, "吸収水 供給液の水量の {倍率} 倍", 0.1, 10, 0.1, 1)
-	acid_volume = _number(left, "吸収液の量 {mL} mL", 20, 500, 1, 100)
+	absorber_water = _number(left, tr("recovery_panel.ready.absorber_water"), 0.1, 10, 0.1, 1)
+	acid_volume = _number(left, tr("recovery_panel.ready.acid_volume"), 20, 500, 1, 100)
 	absorber_water.visible = mode == "pilot"
 	absorber_water.get_parent().get_child(absorber_water.get_index()-1).visible = mode == "pilot"
 	acid_volume.visible = mode != "pilot"
 	acid_volume.get_parent().get_child(acid_volume.get_index()-1).visible = mode != "pilot"
-	prediction_text = View.label("この条件の回収率は、まだ測っていません。", "NoteLabel", true)
+	prediction_text = View.label(tr("recovery_panel.ready.prediction_text"), "NoteLabel", true)
 	prediction_text.name = "RecoveryKnowledgePrediction"
 	left.add_child(prediction_text)
 	left.move_child(prediction_text, 1)
-	View.button(left, "運転条件を適用", apply_conditions).name = "ApplyRecoveryConditions"
+	View.button(left, tr("recovery_panel.ready.button_2"), apply_conditions).name = "ApplyRecoveryConditions"
 	center_scroll = View.scrollbox(body)
 	var center := View.column(center_scroll)
 	center.custom_minimum_size.x = 330
-	center.add_child(View.label("小型の試験塔" if mode == "tower" else ("アンモニアの回収" if mode == "pilot" else "蒸留装置 → 吸収瓶"), "SectionTitle"))
-	center.add_child(View.label("塩化アンモニウム水溶液\n消石灰（水酸化カルシウム）" + ("" if mode == "pilot" else "\n希塩酸（吸収用）"), "", true))
+	center.add_child(View.label(tr("recovery_panel.ready.label") if mode == "tower" else (tr("recovery_panel.ready.label_2") if mode == "pilot" else tr("recovery_panel.ready.label_6")), "SectionTitle"))
+	center.add_child(View.label(tr("recovery_panel.ready.label_7") + ("" if mode == "pilot" else tr("recovery_panel.ready.label_8")), "", true))
 	blank = CheckBox.new()
-	blank.text = "対照"
+	blank.text = tr("recovery_panel.ready.blank_text")
 	center.add_child(blank)
 	blank.visible = mode != "pilot"
 	if mode == "tower":
-		View.button(center, "小型の試験塔", run_test_tower).name = "RunTestTower"
+		View.button(center, tr("recovery_panel.ready.label"), run_test_tower).name = "RunTestTower"
 	tower_result = View.label("", "MonoLabel", true)
 	tower_result.name = "TestTowerMeasurements"
-	tower_result.tooltip_text = "理想的な1段と同じ働きをする充填の高さ。小さいほど性能が高い。"
+	tower_result.tooltip_text = tr("recovery_panel.ready.tower_result_tooltip_text")
 	center.add_child(tower_result)
 	tower_result.visible = mode != "pilot"
-	var distill_button := View.button(center, "蒸留して気体を吸収瓶へ", distill)
+	var distill_button := View.button(center, tr("recovery_panel.ready.button_3"), distill)
 	distill_button.name = "DistillAmmonia"
 	distill_button.visible = mode not in ["tower", "pilot"]
 	var analytical_controls_start := center.get_child_count()
-	center.add_child(View.label("滴定に使う試薬 NaOH", "NoteLabel"))
-	dose = _number(center, "滴下量 {mL} mL", 0.01, 100, 0.01, 1)
-	View.button(center, "滴定する", titrate).name = "TitrateAmmonia"
-	endpoint = _number(center, "終点までの滴下量 {値} mL（±{不確かさ}）", 0, 1000, 0.01, 0)
-	View.button(center, "回収率を計算する", calculate_recovery).name = "CalculateAmmoniaRecovery"
+	center.add_child(View.label(tr("recovery_panel.ready.label_9"), "NoteLabel"))
+	dose = _number(center, tr("recovery_panel.ready.dose"), 0.01, 100, 0.01, 1)
+	View.button(center, tr("recovery_panel.ready.button_4"), titrate).name = "TitrateAmmonia"
+	endpoint = _number(center, tr("recovery_panel.ready.endpoint"), 0, 1000, 0.01, 0)
+	View.button(center, tr("recovery_panel.ready.button_5"), calculate_recovery).name = "CalculateAmmoniaRecovery"
 	lab_result = View.label("", "MonoLabel", true)
 	center.add_child(lab_result)
 	if mode in ["tower", "pilot"]:
 		for child: Control in center.get_children().slice(analytical_controls_start): child.visible = false
-	var analytical_note := View.label("酸で全量を捕集して測った、追い出し側の回収率です。", "WarningLabel", true)
+	var analytical_note := View.label(tr("recovery_panel.ready.analytical_note"), "WarningLabel", true)
 	center.add_child(analytical_note)
 	analytical_note.visible = mode != "pilot"
-	var record_button := View.button(center, "この運転を研究ノートに記録", record_test_tower if mode == "tower" else record_lab)
+	var record_button := View.button(center, tr("recovery_panel.ready.button_6"), record_test_tower if mode == "tower" else record_lab)
 	record_button.name = "RecordRecoveryExperiment"
 	record_button.visible = mode != "pilot"
 	right_scroll = View.scrollbox(body)
 	var right := View.column(right_scroll)
 	right.custom_minimum_size.x = 370
-	right.add_child(View.label("研究ノート", "SectionTitle"))
+	right.add_child(View.label(tr("recovery_panel.ready.label_10"), "SectionTitle"))
 	claim = LineEdit.new()
-	claim.placeholder_text = "泡鐘棚段は段効率 ○ 程度" if mode == "tower" else "消石灰を過剰に加えて加熱すると、アンモニアのほとんどを回収できる"
+	claim.placeholder_text = tr("recovery_panel.ready.claim_placeholder_text") if mode == "tower" else tr("recovery_panel.ready.text_2")
 	claim.custom_minimum_size.x = 350
 	right.add_child(claim)
-	View.button(right, "＋主張を追加", create_claim).name = "RecoveryClaim"
+	View.button(right, tr("recovery_panel.ready.button_7"), create_claim).name = "RecoveryClaim"
 	var efficiency_claim: bool = mode == "tower" or session.get_state().get("efficiency_study", false)
-	expected = _number(right, "予測値" if efficiency_claim else "回収率 {値}%", 0, (20 if session.get_state().get("hetp_study", false) else 1) if efficiency_claim else 100, 0.001 if efficiency_claim else 0.1, 0.5 if efficiency_claim else 95)
-	tolerance = _number(right, "予測の誤差上限", 0.001 if efficiency_claim else 0.1, 0.5 if efficiency_claim else 20, 0.001 if efficiency_claim else 0.1, 0.05 if efficiency_claim else 2)
-	View.button(right, "＋事前予測を登録", predict).name = "RecoveryPrediction"
-	role = View.option(right, "証拠")
-	for entry in [["観察・測定", "observation"], ["検証", "validation"], ["再現実験", "reproduction"]]:
+	expected = _number(right, tr("recovery_panel.ready.expected") if efficiency_claim else tr("recovery_panel.ready.expected_2"), 0, (20 if session.get_state().get("hetp_study", false) else 1) if efficiency_claim else 100, 0.001 if efficiency_claim else 0.1, 0.5 if efficiency_claim else 95)
+	tolerance = _number(right, tr("recovery_panel.ready.tolerance"), 0.001 if efficiency_claim else 0.1, 0.5 if efficiency_claim else 20, 0.001 if efficiency_claim else 0.1, 0.05 if efficiency_claim else 2)
+	View.button(right, tr("recovery_panel.ready.button_8"), predict).name = "RecoveryPrediction"
+	role = View.option(right, tr("recovery_panel.ready.option"))
+	for entry in [[tr("recovery_panel.ready.text_3"), "observation"], [tr("recovery_panel.ready.text_4"), "validation"], [tr("recovery_panel.ready.text_5"), "reproduction"]]:
 		View.add_option(role, entry[0], entry[1])
-	View.button(right, "証拠を紐付ける", link_evidence).name = "RecoveryEvidence"
+	View.button(right, tr("recovery_panel.ready.button_9"), link_evidence).name = "RecoveryEvidence"
 	study_result = View.label("", "", true)
 	right.add_child(study_result)
 	right.add_child(HSeparator.new())
-	var pilot_button := View.button(center, "運転条件を適用", run_pilot)
+	var pilot_button := View.button(center, tr("recovery_panel.ready.button_2"), run_pilot)
 	pilot_button.name = "RunRecoveryPilot"
 	pilot_button.visible = mode == "pilot"
 	pilot_result = View.label("", "MonoLabel", true)
 	center.add_child(pilot_result)
 	pilot_result.visible = mode == "pilot"
-	var record_pilot_button := View.button(center, "この運転を研究ノートに記録", record_pilot)
+	var record_pilot_button := View.button(center, tr("recovery_panel.ready.button_6"), record_pilot)
 	record_pilot_button.name = "RecordRecoveryPilot"
 	record_pilot_button.visible = mode == "pilot"
 	status = View.label("", "NoteLabel", true)
@@ -184,7 +184,7 @@ func _ready() -> void:
 func _refresh_prediction() -> void:
 	if prediction_text == null or not session.has_method("prediction_view"): return
 	var prediction: Dictionary = session.prediction_view(NotebookWorkspace.notebook, JSON.stringify(conditions()), mode == "pilot")
-	prediction_text.text = str(prediction.get("text", "この条件の回収率は、まだ測っていません。"))
+	prediction_text.text = str(prediction.get("text", tr("recovery_panel.ready.prediction_text")))
 
 func _number(parent: Node, template: String, minimum: float, maximum: float, increment: float, initial: float) -> SpinBox:
 	var text := View.label("", "NoteLabel", true)

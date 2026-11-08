@@ -2,7 +2,9 @@ extends Control
 const Bar = preload("res://scripts/sandbox_bar.gd")
 ## Additive ledger: five requested categories plus explicit heat/emissions.
 const KEYS := ["raw", "fuel", "makeup", "waste", "other", "transport"]
-const NAMES := ["原料", "燃料", "NH₃補給", "処分", "熱・排出", "輸送"]
+static var NAMES: Array:
+	get:
+		return [str(TranslationServer.translate("location_cost_chart.names.names")), str(TranslationServer.translate("location_cost_chart.names.names_2")), str(TranslationServer.translate("location_cost_chart.names.names_3")), str(TranslationServer.translate("location_cost_chart.names.names_4")), str(TranslationServer.translate("location_cost_chart.names.names_5")), str(TranslationServer.translate("location_cost_chart.names.names_6"))]
 const COLORS := [Color("3BC4B0"), Color("F0B44A"), Color("8E9CFF"), Color("E3769C"), Color("A8D46F"), Color("5FB4F0")]
 var groups: Dictionary = {}
 var total := 0.0

@@ -27,28 +27,28 @@ static func unit_defaults(type: String, scale: String) -> Dictionary:
 
 static func validate(value: Variant, layout: Dictionary) -> Dictionary:
 	if not value is Dictionary or value.size() != 3 or not value.has_all(["scale", "fresh_water_kg_h", "units"]):
-		return error("運転条件の形式が不正です")
+		return error(str(TranslationServer.translate("process_conditions.validate.error")))
 	if value.scale not in SCALES or not number(value.fresh_water_kg_h) or value.fresh_water_kg_h <= 0 or not value.units is Dictionary:
-		return error("規模・供給流量・設備条件が不正です")
+		return error(str(TranslationServer.translate("process_conditions.validate.error_2")))
 	var types := {}
 	for unit: Dictionary in layout.units:
 		types[unit.id] = unit.type
 	for id: Variant in value.units:
 		if not types.has(id) or not value.units[id] is Dictionary:
-			return error("条件の設備IDが見つかりません")
+			return error(str(TranslationServer.translate("process_conditions.validate.error_3")))
 		for key: Variant in value.units[id]:
 			if key not in FIELDS[types[id]]:
-				return error("設備に対応しない運転条件です: " + str(key))
+				return error(str(TranslationServer.translate("process_conditions.validate.error_4")) + str(key))
 			var setting: Variant = value.units[id][key]
 			if key == "fuel_id":
 				if setting not in ["wood", "charcoal", "coal"]:
-					return error("未対応の燃料です")
+					return error(str(TranslationServer.translate("process_conditions.validate.error_5")))
 			elif not number(setting) or setting < 0:
-				return error("条件は有限な非負数が必要です")
+				return error(str(TranslationServer.translate("process_conditions.validate.error_6")))
 			elif key.ends_with("fraction") and setting > 1:
-				return error("割合は0〜1です")
+				return error(str(TranslationServer.translate("process_conditions.validate.error_7")))
 			elif key == "area_m2" and setting <= 0:
-				return error("伝熱面積は正の値が必要です")
+				return error(str(TranslationServer.translate("process_conditions.validate.error_8")))
 	return {"ok": true}
 
 static func number(value: Variant) -> bool:

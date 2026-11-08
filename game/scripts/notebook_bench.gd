@@ -1,6 +1,7 @@
 extends Node
 ## Bench forms connecting the current live experiment to the research notebook.
 const View = preload("res://scripts/research_notebook.gd")
+const SavedText = preload("res://scripts/saved_text.gd")
 var bench: Control
 
 
@@ -8,37 +9,37 @@ func record_dialog(as_template: bool = false) -> void:
 	NotebookWorkspace.ensure_sessions()
 	var notebook: RefCounted = NotebookWorkspace.notebook
 	if notebook == null:
-		bench._show_error("研究ノートに接続できません。")
+		bench._show_error(tr("notebook_bench.record_dialog.error"))
 		return
 	var state: Dictionary = notebook.get_state()
 	var next := NotebookWorkspace.next_id(state.records)
-	var dialog := _dialog("手順をテンプレート保存" if as_template else "現在の実験をノートに記録")
+	var dialog := _dialog(tr("notebook_bench.record_dialog.dialog") if as_template else tr("notebook_bench.record_dialog.dialog_2"))
 	var content: VBoxContainer = dialog.get_meta("content")
-	var purpose := View.edit(content, "実験の目的（短い自由記述）")
-	var samples := View.option(content, "対象試料")
-	View.add_option(samples, "＋ 新しい試料ラベル", 0)
+	var purpose := View.edit(content, tr("notebook_bench.record_dialog.purpose"))
+	var samples := View.option(content, tr("notebook_bench.record_dialog.option"))
+	View.add_option(samples, tr("notebook_bench.record_dialog.option_2"), 0)
 	for sample: Dictionary in state.samples:
 		View.add_option(samples, str(sample.label), sample.id)
 	View.choose(samples, NotebookWorkspace.active_sample)
-	var sample_name := View.edit(content, "新しい試料のラベル（例：試料 A）")
-	sample_name.text = "試料 A" if state.samples.is_empty() else ""
-	var method := View.edit(content, "手法名（検証・再現の比較に使います）")
-	method.text = "pH測定"
-	var aliquot := View.edit(content, "独立した分取のID（申告値）")
-	aliquot.text = "分取-%03d" % next
-	var game_day := View.number(content, "ゲーム暦 / 日", 1, 1000000, 1, NotebookWorkspace.day)
+	var sample_name := View.edit(content, tr("notebook_bench.record_dialog.sample_name"))
+	sample_name.text = tr("notebook_bench.record_dialog.sample_name_text") if state.samples.is_empty() else ""
+	var method := View.edit(content, tr("notebook_bench.record_dialog.method"))
+	method.text = tr("notebook_bench.record_dialog.method_text")
+	var aliquot := View.edit(content, tr("notebook_bench.record_dialog.aliquot"))
+	aliquot.text = tr("notebook_bench.record_dialog.aliquot_text") % next
+	var game_day := View.number(content, tr("notebook_bench.record_dialog.game_day"), 1, 1000000, 1, NotebookWorkspace.day)
 	var volume_enabled := CheckBox.new()
-	volume_enabled.text = "添加体積を条件として申告する"
+	volume_enabled.text = tr("notebook_bench.record_dialog.volume_enabled_text")
 	content.add_child(volume_enabled)
-	var volume := View.number(content, "添加体積 / mL", 0, 1000000, 0.01, 10)
-	content.add_child(View.label("△ 申告条件は実際の準備と一致させてください。体積は内部組成から逆算しません。", "WarningLabel", true))
+	var volume := View.number(content, tr("notebook_bench.record_dialog.volume"), 0, 1000000, 0.01, 10)
+	content.add_child(View.label(tr("notebook_bench.record_dialog.label"), "WarningLabel", true))
 	var title: LineEdit
 	if as_template:
-		title = View.edit(content, "テンプレートの名前（必須）")
-	var notes := View.edit(content, "メモ（任意）")
+		title = View.edit(content, tr("notebook_bench.record_dialog.title"))
+	var notes := View.edit(content, tr("notebook_bench.record_dialog.notes"))
 	dialog.confirmed.connect(func():
 		if purpose.text.strip_edges().is_empty() or method.text.strip_edges().is_empty() or aliquot.text.strip_edges().is_empty() or (int(View.value(samples)) == 0 and sample_name.text.strip_edges().is_empty()) or (as_template and title.text.strip_edges().is_empty()):
-			_dialog_error(dialog, "目的・対象試料・手法・分取ID・テンプレート名を確認してください。")
+			_dialog_error(dialog, tr("notebook_bench.record_dialog.error_2"))
 			return
 		var sample_id := int(View.value(samples))
 		if sample_id == 0:
@@ -71,7 +72,7 @@ func record_dialog(as_template: bool = false) -> void:
 				_dialog_error(dialog, str(saved.error.message))
 				return
 			NotebookWorkspace.active_template = template_id
-		bench._set_status("✓ 記録 #%03d を%s保存しました" % [next, "テンプレートと共に" if as_template else "ノートに"])
+		bench._set_status(tr("notebook_bench.record_dialog.text") % [next, tr("notebook_bench.record_dialog.text_2") if as_template else tr("notebook_bench.record_dialog.text_3")])
 		dialog.queue_free())
 	dialog.popup_centered(Vector2i(560, 580 if as_template else 540))
 
@@ -81,26 +82,26 @@ func derive_dialog() -> void:
 	var notebook: RefCounted = NotebookWorkspace.notebook
 	var state: Dictionary = notebook.get_state()
 	if state.templates.is_empty():
-		bench._show_error("先に手順をテンプレート保存してください。")
+		bench._show_error(tr("notebook_bench.derive_dialog.error"))
 		return
-	var dialog := _dialog("条件を1つ変えて再実験")
+	var dialog := _dialog(tr("notebook_bench.derive_dialog.dialog"))
 	var content: VBoxContainer = dialog.get_meta("content")
-	var template_choice := View.option(content, "元の手順")
+	var template_choice := View.option(content, tr("notebook_bench.derive_dialog.option"))
 	for template: Dictionary in state.templates:
-		View.add_option(template_choice, "#%d %s" % [int(template.id), template.title], template)
-	var condition_choice := View.option(content, "変更する条件（1つ）")
+		View.add_option(template_choice, "#%d %s" % [int(template.id), SavedText.display(template.title)], template)
+	var condition_choice := View.option(content, tr("notebook_bench.derive_dialog.option_2"))
 	var condition_note := View.label("", "WarningLabel", true)
 	content.add_child(condition_note)
-	var new_value := View.number(content, "変更後の値", 0, 1000000000, 0.0001, 0)
-	var title := View.edit(content, "派生テンプレートの名前")
-	content.add_child(View.label("新しい実験台に元の操作列を再実行します。現在の実験はノートに記録・保存してから実行してください。", "NoteLabel", true))
+	var new_value := View.number(content, tr("notebook_bench.derive_dialog.new_value"), 0, 1000000000, 0.0001, 0)
+	var title := View.edit(content, tr("notebook_bench.derive_dialog.title"))
+	content.add_child(View.label(tr("notebook_bench.derive_dialog.label"), "NoteLabel", true))
 	var sync_value := func():
 		var condition: Dictionary = View.value(condition_choice) if View.value(condition_choice) is Dictionary else {}
 		if condition.is_empty():
 			return
 		new_value.max_value = 1.0 if condition.quantity.unit == "Fraction" else 1000000000.0
 		new_value.value = float(condition.quantity.value)
-		condition_note.text = ("操作に結び付く条件 / " if condition.operation_parameter != null else "外部準備の申告値。操作列は変わりません / ") + str(View.UNITS.get(condition.quantity.unit, condition.quantity.unit))
+		condition_note.text = (tr("notebook_bench.derive_dialog.text") if condition.operation_parameter != null else tr("notebook_bench.derive_dialog.text_2")) + str(View.UNITS.get(condition.quantity.unit, condition.quantity.unit))
 	var sync_template := func():
 		condition_choice.clear()
 		var template: Dictionary = View.value(template_choice)
@@ -108,16 +109,16 @@ func derive_dialog() -> void:
 			var data: Dictionary = template.procedure.conditions[key].duplicate(true)
 			data["name"] = key
 			View.add_option(condition_choice, View.condition_label(key), data)
-		title.text = str(template.title) + " / 派生"
+		title.text = SavedText.display(template.title) + tr("notebook_bench.derive_dialog.text_3")
 		sync_value.call()
 	template_choice.item_selected.connect(func(_i: int): sync_template.call())
 	condition_choice.item_selected.connect(func(_i: int): sync_value.call())
 	sync_template.call()
-	dialog.ok_button_text = "派生して再実験"
+	dialog.ok_button_text = tr("notebook_bench.derive_dialog.ok_button_text")
 	dialog.confirmed.connect(func():
 		var condition: Variant = View.value(condition_choice)
 		if not condition is Dictionary:
-			_dialog_error(dialog, "変更できる数値条件がありません。")
+			_dialog_error(dialog, tr("notebook_bench.derive_dialog.error_2"))
 			return
 		var parent: Dictionary = View.value(template_choice)
 		var template_id := NotebookWorkspace.next_id(notebook.get_state().templates)
@@ -135,7 +136,7 @@ func derive_dialog() -> void:
 		NotebookWorkspace.active_template = template_id
 		bench._expanded_log.clear()
 		bench.refresh_state()
-		bench._set_status("✓ 派生手順 #%d を再実行しました。結果をノートに記録してください。" % template_id)
+		bench._set_status(tr("notebook_bench.derive_dialog.text_4") % template_id)
 		dialog.queue_free())
 	dialog.popup_centered(Vector2i(560, 440))
 
@@ -143,8 +144,8 @@ func derive_dialog() -> void:
 func _dialog(title: String) -> ConfirmationDialog:
 	var dialog := ConfirmationDialog.new()
 	dialog.title = title
-	dialog.ok_button_text = "登録"
-	dialog.cancel_button_text = "閉じる"
+	dialog.ok_button_text = tr("notebook_bench.dialog.ok_button_text")
+	dialog.cancel_button_text = tr("notebook_bench.dialog.cancel_button_text")
 	dialog.dialog_hide_on_ok = false
 	dialog.theme = bench.theme
 	View.style_dialog(dialog, bench.theme)

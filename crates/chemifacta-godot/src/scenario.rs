@@ -106,15 +106,42 @@ pub fn load(id: &str) -> Result<Scenario, LabError> {
                 .vessel
                 .clone();
             for (id, label) in [
-                ("unknown-b", "塩湖の鹹水 B"),
-                ("unknown-c", "塩湖の鹹水 C"),
-                ("unknown-d", "塩湖の鹹水 D"),
-                ("unknown-e", "塩湖の鹹水 E"),
-                ("unknown-f", "塩湖の鹹水 F"),
-                ("unknown-g", "塩湖の鹹水 G"),
-                ("unknown-h", "塩湖の鹹水 H"),
-                ("unknown-i", "塩湖の鹹水 I"),
-                ("unknown-j", "塩湖の鹹水 J"),
+                (
+                    "unknown-b",
+                    crate::translation::source("RUST_LAB_SAMPLE_BRINE_B"),
+                ),
+                (
+                    "unknown-c",
+                    crate::translation::source("RUST_LAB_SAMPLE_BRINE_C"),
+                ),
+                (
+                    "unknown-d",
+                    crate::translation::source("RUST_LAB_SAMPLE_BRINE_D"),
+                ),
+                (
+                    "unknown-e",
+                    crate::translation::source("RUST_LAB_SAMPLE_BRINE_E"),
+                ),
+                (
+                    "unknown-f",
+                    crate::translation::source("RUST_LAB_SAMPLE_BRINE_F"),
+                ),
+                (
+                    "unknown-g",
+                    crate::translation::source("RUST_LAB_SAMPLE_BRINE_G"),
+                ),
+                (
+                    "unknown-h",
+                    crate::translation::source("RUST_LAB_SAMPLE_BRINE_H"),
+                ),
+                (
+                    "unknown-i",
+                    crate::translation::source("RUST_LAB_SAMPLE_BRINE_I"),
+                ),
+                (
+                    "unknown-j",
+                    crate::translation::source("RUST_LAB_SAMPLE_BRINE_J"),
+                ),
             ]
             .into_iter()
             .take(config.lab_sample_count as usize - 1)
@@ -135,29 +162,81 @@ pub fn load(id: &str) -> Result<Scenario, LabError> {
 fn salt_lake_scenario() -> Result<Scenario, LabError> {
     let bench = salt_lake::bench()?;
     let definitions = [
-        ("unknown-a", "塩湖の鹹水 A", "reagent"),
-        ("barium-chloride", "塩化バリウム水溶液 / BaCl₂", "reagent"),
+        (
+            "unknown-a",
+            crate::translation::source("RUST_LAB_SAMPLE_BRINE_A"),
+            "reagent",
+        ),
+        (
+            "barium-chloride",
+            crate::translation::source("RUST_LAB_REAGENT_BARIUM_CHLORIDE"),
+            "reagent",
+        ),
         (
             "sodium-carbonate",
-            "炭酸ナトリウム水溶液 / Na₂CO₃",
+            crate::translation::source("RUST_LAB_REAGENT_SODIUM_CARBONATE"),
             "reagent",
         ),
         (
             "sodium-hydroxide",
-            "水酸化ナトリウム水溶液 / NaOH",
+            crate::translation::source("RUST_LAB_REAGENT_SODIUM_HYDROXIDE_SOLUTION"),
             "reagent",
         ),
-        ("silver-nitrate", "硝酸銀水溶液 / AgNO₃", "reagent"),
-        ("saturated-brine", "飽和食塩水相当 / NaCl", "reagent"),
-        ("water", "純水 / H₂O", "reagent"),
-        ("beaker", "ビーカー", "bench"),
-        ("filtrate", "ろ液容器", "bench"),
-        ("waste", "排液容器", "bench"),
-        ("test-a", "試験容器 A", "bench"),
-        ("test-b", "試験容器 B", "bench"),
-        ("test-c", "試験容器 C", "bench"),
-        ("paper", "ろ紙 / 捕集物", "paper"),
-        ("gypsum-paper", "予備ろ紙 / 捕集物", "paper"),
+        (
+            "silver-nitrate",
+            crate::translation::source("RUST_LAB_REAGENT_SILVER_NITRATE"),
+            "reagent",
+        ),
+        (
+            "saturated-brine",
+            crate::translation::source("RUST_LAB_REAGENT_SATURATED_BRINE"),
+            "reagent",
+        ),
+        (
+            "water",
+            crate::translation::source("RUST_LAB_REAGENT_WATER"),
+            "reagent",
+        ),
+        (
+            "beaker",
+            crate::translation::source("RUST_LAB_VESSEL_BEAKER"),
+            "bench",
+        ),
+        (
+            "filtrate",
+            crate::translation::source("RUST_LAB_VESSEL_FILTRATE"),
+            "bench",
+        ),
+        (
+            "waste",
+            crate::translation::source("RUST_LAB_VESSEL_WASTE"),
+            "bench",
+        ),
+        (
+            "test-a",
+            crate::translation::source("RUST_LAB_VESSEL_TEST_A"),
+            "bench",
+        ),
+        (
+            "test-b",
+            crate::translation::source("RUST_LAB_VESSEL_TEST_B"),
+            "bench",
+        ),
+        (
+            "test-c",
+            crate::translation::source("RUST_LAB_VESSEL_TEST_C"),
+            "bench",
+        ),
+        (
+            "paper",
+            crate::translation::source("RUST_LAB_VESSEL_FILTER"),
+            "paper",
+        ),
+        (
+            "gypsum-paper",
+            crate::translation::source("RUST_LAB_VESSEL_SPARE_FILTER"),
+            "paper",
+        ),
     ];
     Ok(Scenario {
         id: SALT_LAKE_ID,
@@ -170,7 +249,11 @@ fn salt_lake_scenario() -> Result<Scenario, LabError> {
                 vessel: bench.vessels[id].clone(),
             })
             .collect(),
-        instruments: vec![("balance", "秤", bench.instruments["balance"].clone())],
+        instruments: vec![(
+            "balance",
+            crate::translation::source("RUST_LAB_INSTRUMENT_BALANCE"),
+            bench.instruments["balance"].clone(),
+        )],
         heaters: bench.heaters,
     })
 }
@@ -193,21 +276,46 @@ pub fn free_bench() -> Scenario {
     let stocks = [
         (
             "silver",
-            "硝酸銀水溶液 / AgNO₃",
+            crate::translation::source("RUST_LAB_REAGENT_SILVER_NITRATE"),
             Some(("Ag+", "NO3-")),
             0.01,
         ),
-        ("salt", "食塩水 / NaCl", Some(("Na+", "Cl-")), 0.01),
-        ("acid", "塩酸 / HCl", Some(("H+", "Cl-")), 0.01),
+        (
+            "salt",
+            crate::translation::source("RUST_LAB_REAGENT_SALT"),
+            Some(("Na+", "Cl-")),
+            0.01,
+        ),
+        (
+            "acid",
+            crate::translation::source("RUST_LAB_REAGENT_ACID"),
+            Some(("H+", "Cl-")),
+            0.01,
+        ),
         (
             "base",
-            "水酸化ナトリウム / NaOH",
+            crate::translation::source("RUST_LAB_REAGENT_SODIUM_HYDROXIDE"),
             Some(("Na+", "OH-")),
             0.01,
         ),
-        ("water", "純水 / H₂O", None, 0.0),
-        ("unknown-a", "未知試料 A", Some(("Na+", "Cl-")), 0.006),
-        ("unknown-b", "未知試料 B", Some(("H+", "Cl-")), 0.004),
+        (
+            "water",
+            crate::translation::source("RUST_LAB_REAGENT_WATER"),
+            None,
+            0.0,
+        ),
+        (
+            "unknown-a",
+            crate::translation::source("RUST_LAB_SAMPLE_UNKNOWN_A"),
+            Some(("Na+", "Cl-")),
+            0.006,
+        ),
+        (
+            "unknown-b",
+            crate::translation::source("RUST_LAB_SAMPLE_UNKNOWN_B"),
+            Some(("H+", "Cl-")),
+            0.004,
+        ),
     ];
     let mut containers = Vec::new();
     for (id, label, ions, concentration_mol_l) in stocks {
@@ -235,10 +343,22 @@ pub fn free_bench() -> Scenario {
         });
     }
     for (id, label) in [
-        ("beaker-1", "ビーカー 1"),
-        ("beaker-2", "ビーカー 2"),
-        ("beaker-3", "ビーカー 3"),
-        ("filter-paper", "ろ紙 / 捕集物"),
+        (
+            "beaker-1",
+            crate::translation::source("RUST_LAB_VESSEL_BEAKER_ONE"),
+        ),
+        (
+            "beaker-2",
+            crate::translation::source("RUST_LAB_VESSEL_BEAKER_TWO"),
+        ),
+        (
+            "beaker-3",
+            crate::translation::source("RUST_LAB_VESSEL_BEAKER_THREE"),
+        ),
+        (
+            "filter-paper",
+            crate::translation::source("RUST_LAB_VESSEL_FILTER"),
+        ),
     ] {
         let mut vessel = Vessel::empty(VesselSpec::beaker(0.00025));
         let role = if id == "filter-paper" {
@@ -256,18 +376,30 @@ pub fn free_bench() -> Scenario {
         });
     }
     let instruments = [
-        ("balance", "秤", InstrumentKind::Balance, 0.00001, 0.000005),
+        (
+            "balance",
+            crate::translation::source("RUST_LAB_INSTRUMENT_BALANCE"),
+            InstrumentKind::Balance,
+            0.00001,
+            0.000005,
+        ),
         (
             "thermometer",
-            "温度計",
+            crate::translation::source("RUST_LAB_INSTRUMENT_THERMOMETER"),
             InstrumentKind::Thermometer,
             0.1,
             0.05,
         ),
-        ("ph-meter", "pH 計", InstrumentKind::PhMeter, 0.01, 0.01),
+        (
+            "ph-meter",
+            crate::translation::source("RUST_LAB_INSTRUMENT_PH"),
+            InstrumentKind::PhMeter,
+            0.01,
+            0.01,
+        ),
         (
             "volume-meter",
-            "体積計",
+            crate::translation::source("RUST_LAB_INSTRUMENT_VOLUME"),
             InstrumentKind::Volume,
             0.000001,
             0.0000005,

@@ -47,9 +47,13 @@ impl SolveWorker {
     fn join(mut self) -> Result<Value, String> {
         self.handle
             .take()
-            .ok_or("工程計算ハンドルがありません。")?
+            .ok_or(crate::translation::source(
+                "RUST_PROCESS_ERROR_HANDLE_MISSING",
+            ))?
             .join()
-            .map_err(|_| "工程計算スレッドが異常終了しました。結果は破棄されました。".to_string())?
+            .map_err(|_| {
+                crate::translation::source("RUST_PROCESS_ERROR_WORKER_PANIC").to_string()
+            })?
     }
 }
 
@@ -146,10 +150,9 @@ impl IRefCounted for ProcessSession {
 #[godot_api]
 impl ProcessSession {
     pub(crate) fn daily_product(&self) -> Result<DailyProduction, String> {
-        let value = self
-            .last
-            .as_ref()
-            .ok_or("配置を変えたので、「計算」を押して運転の状態を更新してください。")?;
+        let value = self.last.as_ref().ok_or(crate::translation::source(
+            "RUST_PROCESS_ERROR_LAYOUT_CHANGED",
+        ))?;
         let inventory =
             serde_json::from_value(value["__daily_product"].clone()).map_err(|e| e.to_string())?;
         let mut vessel = chemifacta_lab::Vessel::empty(chemifacta_lab::VesselSpec::beaker(1e6));
@@ -180,7 +183,7 @@ impl ProcessSession {
     #[func]
     fn solve_layout(&mut self, layout_json: GString, conditions_json: GString) -> VarDictionary {
         if self.worker.is_some() {
-            return failure("工程を計算中です。poll_solveで完了を取得してください。".into());
+            return failure(crate::translation::source("RUST_PROCESS_ERROR_BUSY").into());
         }
         self.last = None;
         let result = (|| {
@@ -205,7 +208,7 @@ impl ProcessSession {
     #[func]
     fn start_solve(&mut self, layout_json: GString, conditions_json: GString) -> VarDictionary {
         if self.worker.is_some() {
-            return failure("工程を計算中です。poll_solveで完了を取得してください。".into());
+            return failure(crate::translation::source("RUST_PROCESS_ERROR_BUSY").into());
         }
         self.last = None;
         match spawn_solve(layout_json.to_string(), conditions_json.to_string()) {
@@ -241,8 +244,9 @@ impl ProcessSession {
         let result = (|| {
             let metadata = parse_json(&metadata_json.to_string())?;
             let record = self.notebook_record(metadata)?;
-            let record = crate::notebook_session::checked_value(&record)
-                .map_err(|_| "記録IDまたは整数がGodotの整数範囲を超えています。".to_string())?;
+            let record = crate::notebook_session::checked_value(&record).map_err(|_| {
+                crate::translation::source("RUST_PROCESS_ERROR_INTEGER_RANGE").to_string()
+            })?;
             Ok(json!({"ok": true, "record": record}))
         })();
         match result {
@@ -255,7 +259,7 @@ impl ProcessSession {
 fn spawn_solve(layout: String, conditions: String) -> Result<SolveWorker, String> {
     require(
         layout.len() <= MAX_JSON_BYTES && conditions.len() <= MAX_JSON_BYTES,
-        "工程JSONが上限1 MiBを超えています。",
+        crate::translation::source("RUST_PROCESS_ERROR_JSON_LIMIT"),
     )?;
     std::thread::Builder::new()
         .name("chemifacta-process".into())
@@ -264,15 +268,24 @@ fn spawn_solve(layout: String, conditions: String) -> Result<SolveWorker, String
             solve_json(&model, &layout, &conditions)
         })
         .map(SolveWorker::new)
-        .map_err(|e| format!("工程計算スレッドを開始できません: {e}"))
+        .map_err(|e| {
+            crate::translation::format_source(
+                "RUST_PROCESS_ERROR_THREAD_START",
+                &[("{e}", format!("{e}"))],
+            )
+        })
 }
 
 fn poll_worker(worker: &mut Option<SolveWorker>) -> Result<Option<Value>, String> {
-    let handle = worker.as_ref().ok_or("実行中の工程計算がありません。")?;
+    let handle = worker.as_ref().ok_or(crate::translation::source(
+        "RUST_PROCESS_ERROR_WORKER_MISSING",
+    ))?;
     if !handle.is_finished() {
         return Ok(None);
     }
-    let handle = worker.take().ok_or("工程計算ハンドルがありません。")?;
+    let handle = worker.take().ok_or(crate::translation::source(
+        "RUST_PROCESS_ERROR_HANDLE_MISSING",
+    ))?;
     handle.join().map(Some)
 }
 
@@ -284,7 +297,7 @@ impl ProcessSession {
         public_record(
             self.last
                 .as_ref()
-                .ok_or("工程を先に正常に計算してください。")?,
+                .ok_or(crate::translation::source("RUST_PROCESS_ERROR_NOT_SOLVED"))?,
             metadata,
         )
     }
@@ -297,9 +310,9 @@ fn public_record(result: &Value, mut metadata: RecordMetadata) -> Result<Noteboo
     // Notes, not Measurement/Calibration::Calibrated: M4 has no mass-flow,
     // area, economics or specific-energy measurement units. This cannot
     // promote an industrial claim through invented quantitative evidence.
-    metadata.notes.push_str(
-        "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。\n",
-    );
+    metadata
+        .notes
+        .push_str(crate::translation::saved::PROCESS_NOTE_ESTIMATED);
     metadata.notes.push_str(
         &json!({
             "conditions": result["conditions"],
@@ -316,9 +329,14 @@ fn public_record(result: &Value, mut metadata: RecordMetadata) -> Result<Noteboo
 
 fn parse_json<T: for<'de> Deserialize<'de>>(text: &str) -> Result<T, String> {
     if text.len() > MAX_JSON_BYTES {
-        return Err("工程JSONが上限1 MiBを超えています。".into());
+        return Err(crate::translation::source("RUST_PROCESS_ERROR_JSON_LIMIT").into());
     }
-    serde_json::from_str(text).map_err(|e| format!("工程JSONの形式・値が不正です: {e}"))
+    serde_json::from_str(text).map_err(|e| {
+        crate::translation::format_source(
+            "RUST_PROCESS_ERROR_JSON_FORMAT",
+            &[("{e}", format!("{e}"))],
+        )
+    })
 }
 
 fn solve_json(model: &ProcessModel, layout: &str, conditions: &str) -> Result<Value, String> {
@@ -362,25 +380,25 @@ fn output_ports(kind: &str) -> Option<&'static [&'static str]> {
 fn assemble(model: &ProcessModel, layout: &Layout, c: &Conditions) -> Result<Assembly, String> {
     require(
         layout.schema_version == 1,
-        "未対応の配置schema_versionです。",
+        crate::translation::source("RUST_PROCESS_ERROR_SCHEMA"),
     )?;
     require(
         !layout.units.is_empty() && layout.units.len() <= 256 && layout.pipes.len() <= 1024,
-        "設備は1〜256、配管は1024本以下が必要です。",
+        crate::translation::source("RUST_PROCESS_ERROR_EQUIPMENT_COUNT"),
     )?;
     require(
         layout
             .overlay
             .as_deref()
             .is_none_or(|v| ["normal", "flow", "temperature", "energy"].contains(&v)),
-        "未知の表示モードです。",
+        crate::translation::source("RUST_PROCESS_ERROR_DISPLAY_MODE"),
     )?;
     let defaults = SaltSettings::default();
     let scale = match c.scale.as_deref().unwrap_or("PILOT") {
         "LAB" => Scale::Lab,
         "PILOT" => Scale::Pilot,
         "INDUSTRY" => Scale::Industry,
-        _ => return Err("scaleはLAB/PILOT/INDUSTRYで指定してください。".into()),
+        _ => return Err(crate::translation::source("RUST_PROCESS_ERROR_SCALE").into()),
     };
     let volume_scale = match scale {
         Scale::Lab => 0.001,
@@ -392,31 +410,37 @@ fn assemble(model: &ProcessModel, layout: &Layout, c: &Conditions) -> Result<Ass
         .unwrap_or(defaults.fresh_water_kg_s * 3600.0 * volume_scale);
     require(
         fresh.is_finite() && fresh > 0.0,
-        "fresh_water_kg_hは正の有限値が必要です。",
+        crate::translation::source("RUST_PROCESS_ERROR_FRESH_WATER"),
     )?;
     let mut ids = BTreeSet::new();
     let mut by_id = BTreeMap::new();
     for unit in &layout.units {
         require(
             valid_id(&unit.id) && ids.insert(unit.id.clone()),
-            "設備IDが空・重複・長すぎるか内部予約名です。",
+            crate::translation::source("RUST_PROCESS_ERROR_EQUIPMENT_ID"),
         )?;
         require(
             output_ports(&unit.kind).is_some(),
-            format!("未知の設備タイプ: {}", unit.kind),
+            crate::translation::format_source(
+                "RUST_PROCESS_ERROR_EQUIPMENT_TYPE",
+                &[("{}", unit.kind.to_string())],
+            ),
         )?;
         require(
             unit.x.is_finite()
                 && unit.z.is_finite()
                 && [0.0, 90.0, 180.0, 270.0].contains(&unit.rotation),
-            "設備座標・回転角が不正です。",
+            crate::translation::source("RUST_PROCESS_ERROR_EQUIPMENT_POSITION"),
         )?;
         by_id.insert(unit.id.clone(), unit);
     }
     for (id, settings) in &c.units {
         require(
             by_id.contains_key(id),
-            format!("運転条件の設備IDが見つかりません: {id}"),
+            crate::translation::format_source(
+                "RUST_PROCESS_ERROR_SETTINGS_ID",
+                &[("{id}", id.to_string())],
+            ),
         )?;
         for f in [
             settings.purge_fraction,
@@ -428,7 +452,10 @@ fn assemble(model: &ProcessModel, layout: &Layout, c: &Conditions) -> Result<Ass
         {
             require(
                 f.is_finite() && (0.0..=1.0).contains(&f),
-                format!("{id}: 割合は0〜1の有限値が必要です。"),
+                crate::translation::format_source(
+                    "RUST_PROCESS_ERROR_FRACTION",
+                    &[("{id}", id.to_string())],
+                ),
             )?;
         }
         for f in [settings.fuel_kg_h, settings.wash_water_kg_h]
@@ -437,13 +464,19 @@ fn assemble(model: &ProcessModel, layout: &Layout, c: &Conditions) -> Result<Ass
         {
             require(
                 f.is_finite() && f >= 0.0,
-                format!("{id}: 流量は非負の有限値が必要です。"),
+                crate::translation::format_source(
+                    "RUST_PROCESS_ERROR_FLOW",
+                    &[("{id}", id.to_string())],
+                ),
             )?;
         }
         if let Some(area) = settings.area_m2 {
             require(
                 area.is_finite() && area > 0.0,
-                format!("{id}: 面積は正の有限値が必要です。"),
+                crate::translation::format_source(
+                    "RUST_PROCESS_ERROR_AREA",
+                    &[("{id}", id.to_string())],
+                ),
             )?;
         }
         if let Some(fuel) = &settings.fuel_id {
@@ -455,31 +488,40 @@ fn assemble(model: &ProcessModel, layout: &Layout, c: &Conditions) -> Result<Ass
     for pipe in &layout.pipes {
         require(
             valid_id(&pipe.id) && ids.insert(pipe.id.clone()),
-            "配管IDが空・重複・長すぎるか内部予約名です。",
+            crate::translation::source("RUST_PROCESS_ERROR_PIPE_ID"),
         )?;
-        let from = by_id
-            .get(&pipe.from_unit)
-            .ok_or_else(|| format!("{}: 供給元設備がありません。", pipe.id))?;
-        let to = by_id
-            .get(&pipe.to_unit)
-            .ok_or_else(|| format!("{}: 接続先設備がありません。", pipe.id))?;
+        let from = by_id.get(&pipe.from_unit).ok_or_else(|| {
+            crate::translation::format_source(
+                "RUST_PROCESS_ERROR_PIPE_SOURCE",
+                &[("{}", pipe.id.to_string())],
+            )
+        })?;
+        let to = by_id.get(&pipe.to_unit).ok_or_else(|| {
+            crate::translation::format_source(
+                "RUST_PROCESS_ERROR_PIPE_TARGET",
+                &[("{}", pipe.id.to_string())],
+            )
+        })?;
         require(
             pipe.from_port != "heat" && pipe.to_port != "heat",
-            format!(
-                "{}: M8の仮熱配管は工程計算に使えません。各蒸発缶・乾燥機の燃料条件で熱を指定してください。",
-                pipe.id
+            crate::translation::format_source(
+                "RUST_PROCESS_ERROR_HEAT_PIPE",
+                &[("{}", pipe.id.to_string())],
             ),
         )?;
         require(
             output_ports(&from.kind).is_some_and(|ports| ports.contains(&pipe.from_port.as_str())),
-            format!("{}: 無効な物質出力ポートです。", pipe.id),
+            crate::translation::format_source(
+                "RUST_PROCESS_ERROR_OUTPUT_PORT",
+                &[("{}", pipe.id.to_string())],
+            ),
         )?;
         require(
             to.kind != "intake"
                 && (pipe.to_port == "in" || (to.kind == "evaporator" && pipe.to_port == "recycle")),
-            format!(
-                "{}: 無効な物質入力ポートです。取水は外部供給です。",
-                pipe.id
+            crate::translation::format_source(
+                "RUST_PROCESS_ERROR_INPUT_PORT",
+                &[("{}", pipe.id.to_string())],
             ),
         )?;
         require(
@@ -489,7 +531,7 @@ fn assemble(model: &ProcessModel, layout: &Layout, c: &Conditions) -> Result<Ass
                     pipe.id.clone(),
                 )
                 .is_none(),
-            "1つの入力ポートへ複数配管は接続できません。",
+            crate::translation::source("RUST_PROCESS_ERROR_MULTIPLE_INPUTS"),
         )?;
         require(
             outgoing
@@ -498,7 +540,7 @@ fn assemble(model: &ProcessModel, layout: &Layout, c: &Conditions) -> Result<Ass
                     pipe.id.clone(),
                 )
                 .is_none(),
-            "物質出力の二重使用（fanout）はできません。パージ分岐のoutから循環させてください。",
+            crate::translation::source("RUST_PROCESS_ERROR_FANOUT"),
         )?;
     }
     // Every supplied operation must have a physical path from an external feed.
@@ -510,7 +552,7 @@ fn assemble(model: &ProcessModel, layout: &Layout, c: &Conditions) -> Result<Ass
         .collect();
     require(
         !reachable.is_empty(),
-        "外部原液を供給する取水設備が必要です。",
+        crate::translation::source("RUST_PROCESS_ERROR_INTAKE_MISSING"),
     )?;
     loop {
         let before = reachable.len();
@@ -525,7 +567,7 @@ fn assemble(model: &ProcessModel, layout: &Layout, c: &Conditions) -> Result<Ass
     }
     require(
         reachable.len() == layout.units.len(),
-        "原液供給につながっていない設備があります。",
+        crate::translation::source("RUST_PROCESS_ERROR_DISCONNECTED"),
     )?;
 
     // Stable topological preference; recycle edges are tears. Other cycles are
@@ -572,7 +614,12 @@ fn assemble(model: &ProcessModel, layout: &Layout, c: &Conditions) -> Result<Ass
                 incoming
                     .get(&(u.id.clone(), "in".into()))
                     .cloned()
-                    .ok_or_else(|| format!("{}: inポートに原料配管が必要です。", u.id))?,
+                    .ok_or_else(|| {
+                        crate::translation::format_source(
+                            "RUST_PROCESS_ERROR_FEED_PIPE",
+                            &[("{}", u.id.to_string())],
+                        )
+                    })?,
             ]
         };
         let mut outputs = vec![output("out")];
@@ -681,9 +728,15 @@ fn assemble(model: &ProcessModel, layout: &Layout, c: &Conditions) -> Result<Ass
                     purge_fraction: settings.purge_fraction.unwrap_or(defaults.purge_fraction),
                 }
             }
-            _ => return Err("未知の設備タイプです。".into()),
+            _ => {
+                return Err(
+                    crate::translation::source("RUST_PROCESS_ERROR_UNKNOWN_EQUIPMENT").into(),
+                );
+            }
         };
-        for port in output_ports(&u.kind).ok_or("無効な設備です。")? {
+        for port in output_ports(&u.kind).ok_or(crate::translation::source(
+            "RUST_PROCESS_ERROR_INVALID_EQUIPMENT",
+        ))? {
             let id = output(port);
             roles.entry(id).or_insert((
                 if u.kind == "centrifuge" && *port == "out" {
@@ -786,7 +839,7 @@ fn snapshot(
                 model,
                 s.streams
                     .get(&pipe.id)
-                    .ok_or("計算済み配管がありません。")?,
+                    .ok_or(crate::translation::source("RUST_PROCESS_ERROR_PIPE_RESULT"))?,
             )?,
         );
     }
@@ -804,19 +857,17 @@ fn snapshot(
     let (mut bittern, mut wastewater, mut fuel, mut lhv, mut co2, mut fuel_cost, mut equipment) =
         (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     for node in &a.graph.nodes {
-        let r = s
-            .units
-            .get(&node.id)
-            .ok_or("設備の計算結果がありません。")?;
+        let r = s.units.get(&node.id).ok_or(crate::translation::source(
+            "RUST_PROCESS_ERROR_EQUIPMENT_RESULT",
+        ))?;
         warnings.extend(r.warnings.iter().cloned());
         let inputs: Vec<_> = node
             .inputs
             .iter()
             .map(|id| {
-                s.streams
-                    .get(id)
-                    .cloned()
-                    .ok_or_else(|| "入力ストリームがありません。".to_string())
+                s.streams.get(id).cloned().ok_or_else(|| {
+                    crate::translation::source("RUST_PROCESS_ERROR_INPUT_STREAM").to_string()
+                })
             })
             .collect::<Result<_, _>>()?;
         let balance = r.balance(model, &inputs).map_err(|e| e.to_string())?;
@@ -833,7 +884,7 @@ fn snapshot(
             let heat = r.combustion.as_ref().map_or(r.external_heat.0.abs(), |b| {
                 (b.lower_heating_power.0 - r.rejected_heat.0).max(0.0)
             });
-            units.insert(node.id.clone(), json!({"temperature_k": temperature, "state": if through > 0.0 {"定常計算（未校正モデル）"} else {"流量ゼロ（計算値）"}, "throughput_kg_s": through, "heat_kw": heat / 1000.0}));
+            units.insert(node.id.clone(), json!({"temperature_k": temperature, "state": if through > 0.0 {crate::translation::source("RUST_PROCESS_STATE_STEADY")} else {crate::translation::source("RUST_PROCESS_STATE_ZERO_FLOW")}, "throughput_kg_s": through, "heat_kw": heat / 1000.0}));
             // Auxiliary supply/mixing nodes are mathematical plumbing, not
             // additional placed vessels, so they incur no equipment charge.
             equipment += node
@@ -866,7 +917,10 @@ fn snapshot(
             if !is_source && consumed.contains(id) {
                 continue;
             }
-            let (role, owner) = a.roles.get(id).ok_or("ストリームの役割がありません。")?;
+            let (role, owner) = a
+                .roles
+                .get(id)
+                .ok_or(crate::translation::source("RUST_PROCESS_ERROR_STREAM_ROLE"))?;
             let mut value = stream_value(model, stream)?;
             value["role"] = json!(role);
             value["unit_id"] = json!(owner);
@@ -915,7 +969,10 @@ fn snapshot(
     let feed_equivalent = sodium * model.molar_mass("NaCl").map_err(|e| e.to_string())?;
     let assay = salt_assay(&product_stream.rates, &model.elements);
     if let Err(reason) = &assay {
-        warnings.insert(format!("純度・回収率・売上は未確定: {reason}"));
+        warnings.insert(crate::translation::format_source(
+            "RUST_PROCESS_WARNING_UNCONFIRMED",
+            &[("{reason}", reason.to_string())],
+        ));
     }
     let purity = assay.as_ref().ok().map(|a| a.purity);
     let recovery = assay
@@ -948,7 +1005,7 @@ fn snapshot(
                 .into_iter()
                 .flatten()
                 .all(f64::is_finite),
-        "集計値が数値範囲を超えました。",
+        crate::translation::source("RUST_PROCESS_ERROR_NUMBER_RANGE"),
     )?;
     Ok(json!({
         "ok": true,
@@ -1043,7 +1100,13 @@ mod tests {
         worker = Some(SolveWorker::new(std::thread::spawn(|| {
             panic!("simulated worker panic")
         })));
-        assert!(finish_worker(&mut worker).unwrap_err().contains("異常終了"));
+        assert!(
+            finish_worker(&mut worker)
+                .unwrap_err()
+                .contains(crate::translation::source(
+                    "RUST_PROCESS_ERROR_WORKER_PANIC"
+                ))
+        );
         assert!(worker.is_none());
     }
 
@@ -1215,7 +1278,7 @@ mod tests {
         assert!(
             solve_json(&model, &invalid.to_string(), "{}")
                 .unwrap_err()
-                .contains("仮熱配管")
+                .contains(crate::translation::segments("RUST_PROCESS_ERROR_HEAT_PIPE")[0])
         );
         invalid = layout.clone();
         invalid["pipes"].as_array_mut().unwrap().remove(0);
@@ -1330,7 +1393,7 @@ mod tests {
             record
                 .metadata
                 .notes
-                .contains("実測・校正済み分析ではありません")
+                .contains(crate::translation::saved::PROCESS_NOTE_ESTIMATED)
         );
         assert!(record.metadata.notes.contains("actual-pipe"));
         record.validate().unwrap();

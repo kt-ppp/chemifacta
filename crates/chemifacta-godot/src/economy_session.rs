@@ -54,7 +54,7 @@ impl FactoryRecoveryMeasurement {
     fn view(&self) -> Value {
         json!({"factory_id":self.factory_id,"start_day":self.day,"end_day":self.day,
             "recovery_fraction":self.recovery.value,"maximum_error":self.recovery.maximum_error,
-            "display":format!("実績の回収率 {:.2}%（第 {} 日〜第 {} 日）",self.recovery.value*100.0,self.day,self.day)})
+            "display":crate::translation::format_source("RUST_ECONOMY_RECOVERY_HISTORY", &[("{:.2}", format!("{:.2}", self.recovery.value*100.0)), ("{}", format!("{}", self.day)), ("{}", format!("{}", self.day))])})
     }
     fn validate(&self, current_day: u64) -> Result<(), String> {
         self.conditions.validate().map_err(err)?;
@@ -77,7 +77,7 @@ impl FactoryRecoveryMeasurement {
             || m.standard_uncertainty != 0.001 / 12.0_f64.sqrt()
             || m.calibration != chemifacta_lab::Calibration::Calibrated
         {
-            return Err("操作または保存データの形式を確認してください。".into());
+            return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
         }
         Ok(())
     }
@@ -172,7 +172,7 @@ impl State {
     }
     fn validate(&self) -> Result<(), String> {
         if ![1, 2].contains(&self.version) || (self.version == 1 && self.regional_json.is_some()) {
-            return Err("この保存データは、このバージョンでは開けません。".into());
+            return Err(crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION").into());
         }
         self.economy.validate().map_err(econ_error)?;
         let current_day = self.economy.player_view().day;
@@ -181,7 +181,7 @@ impl State {
             measurement.validate(current_day)?;
             let key = (measurement.day, measurement.factory_id);
             if previous.is_some_and(|old| old >= key) {
-                return Err("操作または保存データの形式を確認してください。".into());
+                return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
             }
             previous = Some(key);
         }
@@ -191,7 +191,7 @@ impl State {
             .iter()
             .any(|n| !n.mol.is_finite() || n.mol < 0.0)
         {
-            return Err("倉庫の保存形式が不正です。".into());
+            return Err(crate::translation::source("RUST_ECONOMY_ERROR_WAREHOUSE_SAVE").into());
         }
         if let Some(saved) = &self.logistics_json {
             let transport = LogisticsState::load_json(saved.as_bytes()).map_err(err)?;
@@ -203,7 +203,7 @@ impl State {
                     .to
                     .is_some_and(|id| transport.network().nodes().contains_key(&id))
             {
-                return Err("経済と物流の日付が一致しません。".into());
+                return Err(crate::translation::source("RUST_ECONOMY_ERROR_LOGISTICS_DAY").into());
             }
         }
         for freight in &self.regional_market_freight {
@@ -216,7 +216,7 @@ impl State {
                     .iter()
                     .any(|n| !n.mol.is_finite() || n.mol < 0.0)
             {
-                return Err("経済と物流の日付が一致しません。".into());
+                return Err(crate::translation::source("RUST_ECONOMY_ERROR_LOGISTICS_DAY").into());
             }
         }
         self.view()?;
@@ -354,11 +354,11 @@ impl EconomySession {
                     .orders
                     .into_iter()
                     .find(|o| o.id == id.to_string())
-                    .ok_or("品目・数量・発注の状態を確かめてください。")?
+                    .ok_or(crate::translation::source("RUST_ECONOMY_ERROR_ORDER"))?
                     .component;
                 let material = if component == "Na2CO3" {
                     crate::regional_view::warehouse_vessel(runtime.as_ref().ok_or(
-                        "納品できる容器がありません。実験台か倉庫に品物を用意してください。",
+                        crate::translation::source("RUST_ECONOMY_ERROR_DELIVERY_VESSEL"),
                     )?)?
                 } else {
                     next.product.clone()
@@ -383,10 +383,15 @@ impl EconomySession {
                 None
             } else {
                 let guard = lab.bind();
-                let session = guard.live_session().ok_or("実験台に接続できません。")?;
-                let material = session
-                    .vessel(&vessel.to_string())
-                    .ok_or("納品できる容器がありません。実験台か倉庫に品物を用意してください。")?;
+                let session = guard.live_session().ok_or(crate::translation::source(
+                    "RUST_ECONOMY_ERROR_LAB_CONNECTION",
+                ))?;
+                let material =
+                    session
+                        .vessel(&vessel.to_string())
+                        .ok_or(crate::translation::source(
+                            "RUST_ECONOMY_ERROR_DELIVERY_VESSEL",
+                        ))?;
                 report = next
                     .economy
                     .submit_order(&id.to_string(), material)
@@ -429,11 +434,13 @@ impl EconomySession {
         response((|| {
             let input = input.to_string();
             if input.len() > 16384 || input.contains("__delivered__") {
-                return Err("この操作はいまはできません。".into());
+                return Err(crate::translation::source("RUST_ECONOMY_ERROR_OPERATION").into());
             }
             let operation: Operation = serde_json::from_str(&input).map_err(err)?;
             let mut guard = lab.bind_mut();
-            let current = guard.live_session_mut().ok_or("実験台に接続できません。")?;
+            let current = guard.live_session_mut().ok_or(crate::translation::source(
+                "RUST_ECONOMY_ERROR_LAB_CONNECTION",
+            ))?;
             let mut economy = self.live()?.economy.clone();
             // Meter the requested dose and authorize its price first. LAB's
             // execute is itself transactional, so a failed operation commits
@@ -455,11 +462,11 @@ impl EconomySession {
     ) -> VarDictionary {
         response((|| {
             let guard = notebook.bind();
-            let (operations, context) = guard
-                .template_execution(id)
-                .map_err(|_| "この手順は実行できません。手順を確かめてください。".to_string())?;
+            let (operations, context) = guard.template_execution(id).map_err(|_| {
+                crate::translation::source("RUST_ECONOMY_ERROR_PROCEDURE").to_string()
+            })?;
             if operations.len() > 5000 {
-                return Err("この手順は実行できません。手順を確かめてください。".into());
+                return Err(crate::translation::source("RUST_ECONOMY_ERROR_PROCEDURE").into());
             }
             let mut candidate = lab.bind().fresh_for_template(context).map_err(err)?;
             let mut economy = self.live()?.economy.clone();
@@ -490,14 +497,14 @@ impl EconomySession {
                 "LAB" => chemifacta_process::Scale::Lab,
                 "PILOT" => chemifacta_process::Scale::Pilot,
                 "INDUSTRY" => chemifacta_process::Scale::Industry,
-                _ => return Err("この規模の設備は建てられません。".into()),
+                _ => return Err(crate::translation::source("RUST_ECONOMY_ERROR_SCALE").into()),
             };
             self.live_mut()?
                 .economy
                 .charge_construction(
                     &chemifacta_process::Dimensions::preset(scale),
                     &chemifacta_process::ProcessModel::builtin().map_err(err)?,
-                    "建設",
+                    crate::translation::saved::LEDGER_CONSTRUCTION,
                 )
                 .map_err(econ_error)?;
             self.live()?.view()
@@ -528,7 +535,7 @@ impl EconomySession {
                     .expense(
                         chemifacta_economy::LedgerCategory::Construction,
                         difference,
-                        "建設",
+                        crate::translation::saved::LEDGER_CONSTRUCTION,
                     )
                     .map_err(econ_error)?;
             }
@@ -643,7 +650,11 @@ impl EconomySession {
                 .div_ceil(1_000_000);
             if cost > 0 {
                 next.economy
-                    .expense(chemifacta_economy::LedgerCategory::Transport, cost, "輸送")
+                    .expense(
+                        chemifacta_economy::LedgerCategory::Transport,
+                        cost,
+                        crate::translation::saved::LEDGER_TRANSPORT,
+                    )
                     .map_err(econ_error)?;
             }
             let sale = next
@@ -678,7 +689,7 @@ impl EconomySession {
                             .map_err(regional_error)?,
                     );
                 } else if snapshot.region.water_is_delegated() {
-                    return Err("この保存データは、このバージョンでは開けません。".into());
+                    return Err(crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION").into());
                 } else if self.live()?.version == 1 {
                     regional =
                         Some(RegionalIndustry::new(&mut snapshot.region).map_err(regional_error)?);
@@ -687,7 +698,7 @@ impl EconomySession {
             if let Some(runtime) = &regional {
                 runtime.validate(&snapshot.region).map_err(regional_error)?;
                 if runtime.industrial_ore_extracted() != &snapshot.industrial_ore {
-                    return Err("操作または保存データの形式を確認してください。".into());
+                    return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
                 }
             }
             snapshot.validate_samples()?;
@@ -889,7 +900,7 @@ impl EconomySession {
                 factory_conditions(&method.to_string(), &conditions_json.to_string())?;
             let conditions = settings
                 .ammonia_recovery_conditions
-                .ok_or("操作または保存データの形式を確認してください。")?;
+                .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
             let quote = runtime
                 .quote_build_scaled(
                     &snapshot.region,
@@ -962,7 +973,7 @@ impl EconomySession {
             let mut runtime = self
                 .regional
                 .clone()
-                .ok_or("この保存データは、このバージョンでは開けません。")?;
+                .ok_or(crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION"))?;
             snapshot.request_survey_with(x_m, z_m, true, |region, position, liters| {
                 let parcel = runtime
                     .extract_surface_water(region, position, liters)
@@ -994,7 +1005,7 @@ impl EconomySession {
             let mut runtime = self
                 .regional
                 .clone()
-                .ok_or("この保存データは、このバージョンでは開けません。")?;
+                .ok_or(crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION"))?;
             let equipment = u64::try_from(equipment_count).map_err(err)?;
             let production = process.map(|p| p.bind().daily_product()).transpose()?;
             // Check the old explicit pilot boundary before reserving its labor.
@@ -1045,14 +1056,14 @@ impl EconomySession {
             if next.logistics_json.is_some() {
                 let freight = freight_states
                     .next()
-                    .ok_or("操作または保存データの形式を確認してください。")?;
+                    .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
                 next.logistics_json =
                     Some(String::from_utf8(freight.save_json().map_err(err)?).map_err(err)?);
             }
             for freight in &mut next.regional_market_freight {
                 let transport = freight_states
                     .next()
-                    .ok_or("操作または保存データの形式を確認してください。")?;
+                    .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
                 freight.logistics_json =
                     String::from_utf8(transport.save_json().map_err(err)?).map_err(err)?;
                 if transport.shipments().is_empty() {
@@ -1063,7 +1074,7 @@ impl EconomySession {
             snapshot.publish_surveys()?;
             snapshot.validate_samples()?;
             if next.economy.player_view().day != snapshot.region.truth().day() + 1 {
-                return Err("経済と物流の日付が一致しません。".into());
+                return Err(crate::translation::source("RUST_ECONOMY_ERROR_LOGISTICS_DAY").into());
             }
             world.bind_mut().replace_world(snapshot);
             self.state = Some(next);
@@ -1077,12 +1088,12 @@ impl EconomySession {
             let runtime = self
                 .regional
                 .as_ref()
-                .ok_or("この保存データは、このバージョンでは開けません。")?;
+                .ok_or(crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION"))?;
             crate::regional_view::environment_view(
                 runtime,
                 self.regional_map
                     .as_ref()
-                    .ok_or("操作または保存データの形式を確認してください。")?,
+                    .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?,
                 &mode.to_string(),
             )
         })())
@@ -1096,7 +1107,7 @@ impl EconomySession {
             let runtime = self
                 .regional
                 .as_ref()
-                .ok_or("条件に合う品がありません。乾いた結晶を倉庫か容器に用意してください。")?;
+                .ok_or(crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT"))?;
             let material = crate::regional_view::warehouse_vessel(runtime)?;
             let quote = self
                 .live()?
@@ -1107,7 +1118,7 @@ impl EconomySession {
                 runtime,
                 self.regional_map
                     .as_ref()
-                    .ok_or("操作または保存データの形式を確認してください。")?,
+                    .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?,
             )?;
             let _ = requests;
             let mut value = serde_json::to_value(quote).map_err(err)?;
@@ -1131,7 +1142,7 @@ impl EconomySession {
             let runtime = self
                 .regional
                 .as_ref()
-                .ok_or("条件に合う品がありません。乾いた結晶を倉庫か容器に用意してください。")?;
+                .ok_or(crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT"))?;
             let material = crate::regional_view::warehouse_vessel(runtime)?;
             let quote = self
                 .live()?
@@ -1142,7 +1153,7 @@ impl EconomySession {
                 runtime,
                 self.regional_map
                     .as_ref()
-                    .ok_or("操作または保存データの形式を確認してください。")?,
+                    .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?,
             )?;
             let mut value = serde_json::to_value(quote).map_err(err)?;
             value["transport_days"] = json!(days);
@@ -1162,18 +1173,22 @@ impl EconomySession {
             let mut runtime = self
                 .regional
                 .clone()
-                .ok_or("条件に合う品がありません。乾いた結晶を倉庫か容器に用意してください。")?;
+                .ok_or(crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT"))?;
             let mut next = self.live()?.clone();
             let material = crate::regional_view::warehouse_vessel(&runtime)?;
             let (mut transport, requests, days, cost) = regional_transport(
                 &runtime,
                 self.regional_map
                     .as_ref()
-                    .ok_or("操作または保存データの形式を確認してください。")?,
+                    .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?,
             )?;
             if cost > 0 {
                 next.economy
-                    .expense(chemifacta_economy::LedgerCategory::Transport, cost, "輸送")
+                    .expense(
+                        chemifacta_economy::LedgerCategory::Transport,
+                        cost,
+                        crate::translation::saved::LEDGER_TRANSPORT,
+                    )
                     .map_err(econ_error)?;
             }
             let mut shipments = Vec::new();
@@ -1240,10 +1255,11 @@ impl EconomySession {
         response((|| {
             let input = input.to_string();
             if input.len() > 128 * 1024 * 1024 {
-                return Err("保存サイズの上限を超えています。".into());
+                return Err(crate::translation::source("RUST_COMMON_ERROR_SAVE_LIMIT").into());
             }
-            let next: State = serde_json::from_str(&input)
-                .map_err(|_| "経済の保存形式が不正です。".to_string())?;
+            let next: State = serde_json::from_str(&input).map_err(|_| {
+                crate::translation::source("RUST_ECONOMY_ERROR_SAVE_FORMAT").to_string()
+            })?;
             next.validate()?;
             let view = next.view()?;
             self.state = Some(next);
@@ -1268,12 +1284,12 @@ impl EconomySession {
     fn live(&self) -> Result<&State, String> {
         self.state
             .as_ref()
-            .ok_or("タイトル画面の「はじめから」で研究機関を立ち上げてください。".into())
+            .ok_or(crate::translation::source("RUST_ECONOMY_ERROR_NOT_STARTED").into())
     }
     fn live_mut(&mut self) -> Result<&mut State, String> {
         self.state
             .as_mut()
-            .ok_or("タイトル画面の「はじめから」で研究機関を立ち上げてください。".into())
+            .ok_or(crate::translation::source("RUST_ECONOMY_ERROR_NOT_STARTED").into())
     }
 }
 fn known_factory_quote(
@@ -1348,9 +1364,9 @@ fn measure_factory_recovery(
         let factory = runtime
             .factories()
             .get(&id)
-            .ok_or("操作または保存データの形式を確認してください。")?;
+            .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
         if factory.status != FactoryStatus::Running || factory.produced_days == 0 {
-            return Err("操作または保存データの形式を確認してください。".into());
+            return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
         }
         let Some(conditions) = factory.ammonia_recovery_conditions else {
             continue;
@@ -1365,7 +1381,7 @@ fn measure_factory_recovery(
         let feed = actual
             .streams
             .get("recovery-feed")
-            .ok_or("操作または保存データの形式を確認してください。")?;
+            .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
         let water_rate = feed.water_kg_s(&model).map_err(err)?;
         let ammonia_rate = feed
             .rates
@@ -1381,7 +1397,7 @@ fn measure_factory_recovery(
         let resolution = 0.001;
         let fraction = metrics
             .ammonia_recovery_fraction
-            .ok_or("操作または保存データの形式を確認してください。")?;
+            .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
         let aliquot = format!("factory-{id}-day-{}", runtime.day());
         let measurement = FactoryRecoveryMeasurement {
             factory_id: id,
@@ -1435,7 +1451,7 @@ fn import_factory_measurements(
                     .flat_map(|s| &s.report.measurements)
                     .any(|m| m == &measurement.recovery)
             {
-                return Err("操作または保存データの形式を確認してください。".into());
+                return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
             }
             continue;
         }
@@ -1445,7 +1461,7 @@ fn import_factory_measurements(
                 .max()
                 .unwrap_or(0)
                 .checked_add(1)
-                .ok_or("操作または保存データの形式を確認してください。")?,
+                .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?,
         );
         next.insert_recovery_factory(
             measurement.conditions,
@@ -1458,8 +1474,8 @@ fn import_factory_measurements(
                     day: measurement.day,
                     second_of_day: 0,
                 },
-                purpose: "アンモニアの回収".into(),
-                method: "アンモニアの回収".into(),
+                purpose: crate::translation::saved::RECOVERY_PURPOSE.into(),
+                method: crate::translation::saved::RECOVERY_PURPOSE.into(),
                 aliquot,
                 conditions: Default::default(),
                 notes: String::new(),
@@ -1476,12 +1492,14 @@ fn transport_quote(s: &State, mass: f64) -> Result<(FreightRequest, u64), String
     let transport = LogisticsState::load_json(
         s.logistics_json
             .as_ref()
-            .ok_or("この場所は道路につながっていません。")?
+            .ok_or(crate::translation::source(
+                "RUST_ECONOMY_ERROR_ROAD_CONNECTION",
+            ))?
             .as_bytes(),
     )
     .map_err(err)?;
     if !mass.is_finite() || mass <= 0.0 || mass > 1e9 {
-        return Err("売る量を、在庫の範囲で指定してください。".into());
+        return Err(crate::translation::source("RUST_ECONOMY_ERROR_SALE_QUANTITY").into());
     }
     let request = FreightRequest {
         from: s.from.ok_or("from")?,
@@ -1493,9 +1511,7 @@ fn transport_quote(s: &State, mass: f64) -> Result<(FreightRequest, u64), String
     let quote = transport
         .network()
         .route(transport.catalog(), &request)
-        .map_err(|_| {
-            "市場まで品物を運ぶ道がありません。施設と都市を道路でつないでください。".to_string()
-        })?;
+        .map_err(|_| crate::translation::source("RUST_ECONOMY_ERROR_MARKET_ROAD").to_string())?;
     Ok((request, quote.duration_seconds.div_ceil(86400).max(1)))
 }
 fn merge(target: &mut Vessel, source: &Vessel) -> Result<(), String> {
@@ -1507,7 +1523,7 @@ fn merge(target: &mut Vessel, source: &Vessel) -> Result<(), String> {
         {
             old.mol += amount.mol;
             if !old.mol.is_finite() {
-                return Err("倉庫に入りきりません。".into());
+                return Err(crate::translation::source("RUST_ECONOMY_ERROR_WAREHOUSE_FULL").into());
             }
         } else {
             target.inventory.push(amount.clone());
@@ -1535,7 +1551,9 @@ fn charge_reagents(
         _ => return Ok(()),
     };
     let elements = ElementTable::builtin().map_err(err)?;
-    let stock = before.vessel(source).ok_or("この試薬は残っていません。")?;
+    let stock = before.vessel(source).ok_or(crate::translation::source(
+        "RUST_ECONOMY_ERROR_REAGENT_EMPTY",
+    ))?;
     let selection = match operation {
         Operation::Transfer { selection, .. } | Operation::WeighAdd { selection, .. } => *selection,
         _ => chemifacta_lab::Selection::Liquid,
@@ -1572,7 +1590,7 @@ fn charge_reagents(
         _ => 0.0,
     };
     if !fraction.is_finite() || !(0.0..=1.0).contains(&fraction) {
-        return Err("使う量を、残量の範囲で指定してください。".into());
+        return Err(crate::translation::source("RUST_ECONOMY_ERROR_REAGENT_QUANTITY").into());
     }
     let mol = equivalents * fraction;
     if mol > 0.0 {
@@ -1585,7 +1603,7 @@ fn equipment_change_cost(economy: &Economy, before: &str, after: &str) -> Result
     let cost = |input: &str| -> Result<f64, String> {
         let values: Vec<[f64; 2]> = serde_json::from_str(input).map_err(err)?;
         if values.len() > 256 {
-            return Err("これ以上の設備は置けません。".into());
+            return Err(crate::translation::source("RUST_ECONOMY_ERROR_EQUIPMENT_LIMIT").into());
         }
         values
             .into_iter()
@@ -1606,18 +1624,21 @@ fn equipment_change_cost(economy: &Economy, before: &str, after: &str) -> Result
 }
 fn econ_error(e: EconomyError) -> String {
     match e {
-        EconomyError::ExportCapacity { monthly_cap_kg, .. } => {
-            format!("輸出商はこれ以上買い取れません（今月の上限 {monthly_cap_kg:.3} kg）。")
-        }
+        EconomyError::ExportCapacity { monthly_cap_kg, .. } => crate::translation::format_source(
+            "RUST_ECONOMY_ERROR_EXPORT_CAPACITY",
+            &[("{monthly_cap_kg:.3}", format!("{monthly_cap_kg:.3}"))],
+        ),
         EconomyError::InsufficientFunds {
             required,
             available,
-        } => format!(
-            "資金が足りません（必要 {} 銀／現在 {} 銀）。",
-            grouped_money(required),
-            grouped_money(available)
+        } => crate::translation::format_source(
+            "RUST_ECONOMY_ERROR_FUNDS",
+            &[
+                ("{}", grouped_money(required).to_string()),
+                ("{}", grouped_money(available).to_string()),
+            ],
         ),
-        _ => "品目・数量・発注の状態を確かめてください。".into(),
+        _ => crate::translation::source("RUST_ECONOMY_ERROR_ORDER").into(),
     }
 }
 pub(crate) fn grouped_money(amount: impl std::fmt::Display) -> String {
@@ -1643,47 +1664,52 @@ pub(crate) fn grouped_money(amount: impl std::fmt::Display) -> String {
     grouped
 }
 fn err(_e: impl std::fmt::Display) -> String {
-    "操作または保存データの形式を確認してください。".into()
+    crate::translation::source("RUST_COMMON_ERROR_INPUT").into()
 }
 fn response(r: Result<Value, String>) -> VarDictionary {
     match r {
         Ok(v) => dictionary(v),
         Err(e) => {
-            let player_can_act = matches!(
-                e.as_str(),
-                "ここは調査できません。"
-                    | "この運転条件の吸収水の量には、工場の設計がまだ対応していません（対応しているのは 供給液の水量の 1 倍）。"
-                    | "タイトル画面の「はじめから」で研究機関を立ち上げてください。"
-                    | "この地域には取引できる都市がありません。"
-                    | "市場まで品物を運ぶ道がありません。施設と都市を道路でつないでください。"
-                    | "運ぶ道がありません。道路をつないでください。"
-                    | "この場所は道路につながっていません。"
-                    | "施設がまだありません。「施設」の画面で建ててください。"
-                    | "配置を変えたので、「計算」を押して運転の状態を更新してください。"
-                    | "納品できる容器がありません。実験台か倉庫に品物を用意してください。"
-                    | "条件に合う品がありません。乾いた結晶を倉庫か容器に用意してください。"
-                    | "この品はすでに納めたため、扱えません。"
-                    | "この試薬は残っていません。"
-                    | "使う量を、残量の範囲で指定してください。"
-                    | "売る量を、在庫の範囲で指定してください。"
-                    | "品目・数量・発注の状態を確かめてください。"
-                    | "この手順は実行できません。手順を確かめてください。"
-                    | "この操作はいまはできません。"
-                    | "この発注の状態を読み込めませんでした。"
-                    | "この保存データは、このバージョンでは開けません。"
-                    | "倉庫に入りきりません。"
-                    | "これ以上の設備は置けません。"
-                    | "この規模の設備は建てられません。"
-            ) || e.starts_with("資金が足りません（必要 ")
-                || e.starts_with("輸出商はこれ以上買い取れません（今月の上限 ")
-                || e.starts_with("この場所では ");
+            let player_can_act = [
+                crate::translation::source("RUST_WORLD_ERROR_SURVEY_POSITION"),
+                crate::translation::source("RUST_RECOVERY_ERROR_ABSORBER_WATER"),
+                crate::translation::source("RUST_ECONOMY_ERROR_NOT_STARTED"),
+                crate::translation::source("RUST_ECONOMY_ERROR_CITY_MISSING"),
+                crate::translation::source("RUST_ECONOMY_ERROR_MARKET_ROAD"),
+                crate::translation::source("RUST_ECONOMY_ERROR_TRANSPORT_ROAD"),
+                crate::translation::source("RUST_ECONOMY_ERROR_ROAD_CONNECTION"),
+                crate::translation::source("RUST_ECONOMY_ERROR_FACILITY_MISSING"),
+                crate::translation::source("RUST_PROCESS_ERROR_LAYOUT_CHANGED"),
+                crate::translation::source("RUST_ECONOMY_ERROR_DELIVERY_VESSEL"),
+                crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT"),
+                crate::translation::source("RUST_LAB_ERROR_ALREADY_DELIVERED"),
+                crate::translation::source("RUST_ECONOMY_ERROR_REAGENT_EMPTY"),
+                crate::translation::source("RUST_ECONOMY_ERROR_REAGENT_QUANTITY"),
+                crate::translation::source("RUST_ECONOMY_ERROR_SALE_QUANTITY"),
+                crate::translation::source("RUST_ECONOMY_ERROR_ORDER"),
+                crate::translation::source("RUST_ECONOMY_ERROR_PROCEDURE"),
+                crate::translation::source("RUST_ECONOMY_ERROR_OPERATION"),
+                crate::translation::source("RUST_ECONOMY_ERROR_ORDER_LOAD"),
+                crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION"),
+                crate::translation::source("RUST_ECONOMY_ERROR_WAREHOUSE_FULL"),
+                crate::translation::source("RUST_ECONOMY_ERROR_EQUIPMENT_LIMIT"),
+                crate::translation::source("RUST_ECONOMY_ERROR_SCALE"),
+            ]
+            .contains(&e.as_str())
+                || e.starts_with(crate::translation::lead("RUST_ECONOMY_ERROR_FUNDS"))
+                || e.starts_with(crate::translation::lead(
+                    "RUST_ECONOMY_ERROR_EXPORT_CAPACITY",
+                ))
+                || e.starts_with(crate::translation::lead(
+                    "RUST_ECONOMY_ERROR_MISSING_SOURCE",
+                ));
             if player_can_act {
                 failure("sandbox", &e)
             } else {
                 godot_warn!("Sandbox data diagnostic: {e}");
                 failure(
                     "sandbox",
-                    "データに問題が見つかりました。直前の保存から再開してください。",
+                    crate::translation::source("RUST_COMMON_ERROR_DATA"),
                 )
             }
         }
@@ -1695,13 +1721,16 @@ fn regional_error(error: chemifacta_economy::regional::RegionalError) -> String 
         chemifacta_economy::regional::RegionalError::UnsupportedAbsorberWater => {
             chemifacta_economy::regional::RegionalError::UnsupportedAbsorberWater.to_string()
         }
-        chemifacta_economy::regional::RegionalError::MissingSource(s) => format!(
-            "この場所では {s} の調達先が見つかっていません。地図で調査してから建ててください。"
-        ),
+        chemifacta_economy::regional::RegionalError::MissingSource(s) => {
+            crate::translation::format_source(
+                "RUST_ECONOMY_ERROR_MISSING_SOURCE",
+                &[("{s}", s.to_string())],
+            )
+        }
         chemifacta_economy::regional::RegionalError::Economy(e) => econ_error(e),
         other => {
             godot_warn!("Regional diagnostic: {other}");
-            "データに問題が見つかりました。直前の保存から再開してください。".into()
+            crate::translation::source("RUST_COMMON_ERROR_DATA").into()
         }
     }
 }
@@ -1732,12 +1761,12 @@ fn factory_settings(
 > {
     use chemifacta_process::soda::{SodaRoute, SodaSettings};
     if !recovery.is_finite() || !(0.0..=1.0).contains(&recovery) {
-        return Err("操作または保存データの形式を確認してください。".into());
+        return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
     }
     let route = match method {
         "leblanc" | "硫酸塩法" => SodaRoute::Leblanc,
         "solvay" | "アンモニア法" => SodaRoute::Solvay,
-        _ => return Err("操作または保存データの形式を確認してください。".into()),
+        _ => return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into()),
     };
     Ok((
         route,
@@ -1803,11 +1832,11 @@ fn regional_transport(
         days = days.max(shipment.arrival_day - quoted.day());
         cost = cost
             .checked_add(shipment.quote.cost_microcredits.div_ceil(1_000_000))
-            .ok_or("操作または保存データの形式を確認してください。")?;
+            .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
         requests.push(request);
     }
     if requests.is_empty() {
-        return Err("条件に合う品がありません。乾いた結晶を倉庫か容器に用意してください。".into());
+        return Err(crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT").into());
     }
     Ok((transport, requests, days, cost))
 }
@@ -1921,7 +1950,7 @@ mod tests {
             actual.view()["display"]
                 .as_str()
                 .unwrap()
-                .starts_with("実績の回収率 ")
+                .starts_with(crate::translation::lead("RUST_ECONOMY_RECOVERY_HISTORY"))
         );
         state.validate().unwrap();
         let saved = serde_json::to_string(&state).unwrap();
@@ -2090,7 +2119,10 @@ mod tests {
                 required: 1240000,
                 available: 1000
             }),
-            "資金が足りません（必要 1,240,000 銀／現在 1,000 銀）。"
+            crate::translation::format_source(
+                "RUST_ECONOMY_ERROR_FUNDS",
+                &[("{}", "1,240,000".into()), ("{}", "1,000".into())]
+            )
         );
     }
 }

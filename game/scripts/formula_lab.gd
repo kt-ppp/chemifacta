@@ -23,9 +23,9 @@ var last_result: Dictionary = {}
 func _ready() -> void:
 	_build_ui()
 	if not ClassDB.class_exists("ChemCore"):
-		status_label.text = "! 中核に接続できません"
+		status_label.text = tr("formula_lab.ready.status_label_text")
 		status_label.theme_type_variation = "DangerLabel"
-		error_label.text = "GDExtension が未読込です。tools/test-godot.sh でビルドと接続を確認してください。"
+		error_label.text = tr("formula_lab.ready.error_label_text")
 		return
 	core = ClassDB.instantiate("ChemCore")
 	var response: Dictionary = core.list_elements()
@@ -35,7 +35,7 @@ func _ready() -> void:
 	elements = response.elements
 	for element: Dictionary in elements:
 		element_by_symbol[element.symbol] = element
-	provenance_label.text = "出典  %s  /  © CIAAW, 2024・IUPAC\n%s  ｜  取得 %s" % [response.dataset, response.source, response.accessed]
+	provenance_label.text = tr("formula_lab.ready.provenance_label_text") % [response.dataset, response.source, response.accessed]
 	provenance_label.tooltip_text = response.license_note
 	_filter_elements("")
 	formula_input.text = "H2O"
@@ -57,7 +57,7 @@ func _build_ui() -> void:
 	var header := HBoxContainer.new()
 	shell.add_child(header)
 	header.add_child(_label("CHEMIFACTA", "PanelTitle"))
-	header.add_child(_label(" / 化学式ラボ", "ScreenTitle"))
+	header.add_child(_label(tr("formula_lab.build_ui.label"), "ScreenTitle"))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
@@ -73,15 +73,15 @@ func _build_ui() -> void:
 
 
 func _build_elements(parent: Control) -> void:
-	var content := _panel(parent, "元素ライブラリ", 272)
-	content.add_child(_label("118 元素 / クリックで入力に追加", "NoteLabel"))
+	var content := _panel(parent, tr("formula_lab.build_elements.content"), 272)
+	content.add_child(_label(tr("formula_lab.build_elements.label"), "NoteLabel"))
 	element_search = LineEdit.new()
-	element_search.placeholder_text = "記号・英名・原子番号で検索"
+	element_search.placeholder_text = tr("formula_lab.build_elements.element_search_placeholder_text")
 	element_search.custom_minimum_size.y = 36
 	element_search.text_changed.connect(_filter_elements)
 	content.add_child(element_search)
-	var legend := _label("Z    記号   英名 / 標準原子量 Aᵣ", "NoteLabel")
-	legend.tooltip_text = "標準原子量は無次元。± は原表の不確かさで、統計的な標準偏差とは限りません。"
+	var legend := _label(tr("formula_lab.build_elements.legend"), "NoteLabel")
+	legend.tooltip_text = tr("formula_lab.build_elements.legend_tooltip_text")
 	content.add_child(legend)
 	var scroll := ScrollContainer.new()
 	scroll.name = "ElementScroll"
@@ -92,18 +92,18 @@ func _build_elements(parent: Control) -> void:
 	element_rows.add_theme_constant_override("separation", 0)
 	element_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(element_rows)
-	content.add_child(_label("— 未定義 / △ 区間原子量の簡略値", "WarningLabel"))
+	content.add_child(_label(tr("formula_lab.build_elements.label_2"), "WarningLabel"))
 
 
 func _build_workbench(parent: Control) -> void:
-	var content := _panel(parent, "化学式を調べる")
+	var content := _panel(parent, tr("formula_lab.build_workbench.content"))
 	content.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_child(_label("組成・電荷・モル質量の計算", "MutedLabel"))
+	content.add_child(_label(tr("formula_lab.build_workbench.label"), "MutedLabel"))
 	var input_row := HBoxContainer.new()
 	content.add_child(input_row)
 	formula_input = LineEdit.new()
 	formula_input.name = "FormulaInput"
-	formula_input.placeholder_text = "例: H2O / SO4^2-"
+	formula_input.placeholder_text = tr("formula_lab.build_workbench.formula_input_placeholder_text")
 	formula_input.max_length = 4096
 	formula_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	formula_input.custom_minimum_size = Vector2(120, 40)
@@ -112,7 +112,7 @@ func _build_workbench(parent: Control) -> void:
 	formula_input.text_changed.connect(func(_text: String): submit_formula())
 	input_row.add_child(formula_input)
 	var calculate := Button.new()
-	calculate.text = "計算"
+	calculate.text = tr("formula_lab.build_workbench.calculate_text")
 	calculate.theme_type_variation = "AccentButton"
 	calculate.custom_minimum_size.x = 64
 	calculate.pressed.connect(func(): submit_formula(true))
@@ -126,18 +126,18 @@ func _build_workbench(parent: Control) -> void:
 		button.add_theme_font_size_override("font_size", 12)
 		button.pressed.connect(_use_example.bind(example))
 		examples.add_child(button)
-	var hint := _label("ASCII 入力 / 括弧・水和物・イオンに対応\n多価電荷は ^ を使用（Fe^3+）。Fe3+ は Fe₃⁺。", "NoteLabel")
+	var hint := _label(tr("formula_lab.build_workbench.hint"), "NoteLabel")
 	content.add_child(hint)
 	content.add_child(HSeparator.new())
-	status_label = _label("中核に接続中…", "MutedLabel")
+	status_label = _label(tr("formula_lab.build_workbench.status_label"), "MutedLabel")
 	content.add_child(status_label)
 	error_label = _label("", "DangerLabel")
 	error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	error_label.max_lines_visible = 2
 	error_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	content.add_child(error_label)
-	content.add_child(_label("元素組成", "SectionTitle"))
-	content.add_child(_label("元素 / 英名                                   原子数", "NoteLabel"))
+	content.add_child(_label(tr("formula_lab.build_workbench.label_2"), "SectionTitle"))
+	content.add_child(_label(tr("formula_lab.build_workbench.label_3"), "NoteLabel"))
 	var scroll := ScrollContainer.new()
 	scroll.name = "CompositionScroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -147,14 +147,14 @@ func _build_workbench(parent: Control) -> void:
 	composition_rows.add_theme_constant_override("separation", 0)
 	composition_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(composition_rows)
-	var note := _label("化学式から計算した組成です。\n実在性・構造・反応性や未知試料の同定を示すものではありません。", "NoteLabel")
+	var note := _label(tr("formula_lab.build_workbench.note"), "NoteLabel")
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(note)
 
 
 func _build_results(parent: Control) -> void:
-	var content := _panel(parent, "計算結果", 296)
-	content.add_child(_label("表示用化学式", "MutedLabel"))
+	var content := _panel(parent, tr("formula_lab.build_results.content"), 296)
+	content.add_child(_label(tr("formula_lab.build_results.label"), "MutedLabel"))
 	formula_label = _label("—", "FormulaLabel")
 	formula_label.name = "RenderedFormula"
 	formula_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
@@ -163,7 +163,7 @@ func _build_results(parent: Control) -> void:
 	formula_label.custom_minimum_size.y = 36
 	content.add_child(formula_label)
 	content.add_child(HSeparator.new())
-	content.add_child(_label("モル質量 M", "SectionTitle"))
+	content.add_child(_label(tr("formula_lab.build_results.label_2"), "SectionTitle"))
 	mass_label = _label("—", "NumberLabel")
 	mass_label.name = "MolarMass"
 	mass_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
@@ -175,27 +175,27 @@ func _build_results(parent: Control) -> void:
 	mass_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(mass_note)
 	content.add_child(HSeparator.new())
-	content.add_child(_label("電荷数 z", "SectionTitle"))
+	content.add_child(_label(tr("formula_lab.build_results.label_3"), "SectionTitle"))
 	charge_label = _label("—", "NumberLabel")
 	content.add_child(charge_label)
-	var charge_note := _label("単位: 1 / 1 化学式単位あたり", "NoteLabel")
-	charge_note.tooltip_text = "電荷 Q = z e。e は電気素量です。"
+	var charge_note := _label(tr("formula_lab.build_results.charge_note"), "NoteLabel")
+	charge_note.tooltip_text = tr("formula_lab.build_results.charge_note_tooltip_text")
 	content.add_child(charge_note)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_child(spacer)
-	var caution := _label("△ 標準原子量に基づく近似\n同位体組成が異なる試料には、別の原子量が必要です。", "WarningLabel")
+	var caution := _label(tr("formula_lab.build_results.caution"), "WarningLabel")
 	caution.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(caution)
 
 
 func _build_footer(parent: Control) -> void:
-	var content := _panel(parent, "出典・モデルの適用範囲")
+	var content := _panel(parent, tr("formula_lab.build_footer.content"))
 	content.add_theme_constant_override("separation", 4)
 	provenance_label = _label("", "NoteLabel")
 	provenance_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(provenance_label)
-	var limits := _label("△ M1 近似: モル質量定数 ≈ 0.001 kg/mol。電子質量・結合の質量欠損は省略。不確かさは未伝播です。\n原子量未定義の元素は質量数で代用しません。表示桁数は計算の不確かさを保証しません。", "WarningLabel")
+	var limits := _label(tr("formula_lab.build_footer.limits"), "WarningLabel")
 	limits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(limits)
 
@@ -208,11 +208,11 @@ func submit_formula(focus_error: bool = false) -> void:
 	error_label.text = ""
 	error_label.tooltip_text = ""
 	if not last_result.ok:
-		status_label.text = "! 入力を確認してください"
+		status_label.text = tr("formula_lab.submit_formula.status_label_text")
 		status_label.theme_type_variation = "DangerLabel"
 		var error: Dictionary = last_result.error
 		if error.position_char != null:
-			error_label.text = "文字 %d（UTF-8 byte %d）: %s" % [int(error.position_char) + 1, error.position_byte, error.message]
+			error_label.text = tr("formula_lab.submit_formula.error_label_text") % [int(error.position_char) + 1, error.position_byte, error.message]
 			if focus_error:
 				formula_input.grab_focus()
 				formula_input.caret_column = error.position_char
@@ -225,21 +225,21 @@ func submit_formula(focus_error: bool = false) -> void:
 		mass_label.text = "—"
 		mass_label.tooltip_text = ""
 		charge_label.text = "—"
-		mass_note.text = "入力エラーのため計算していません。"
+		mass_note.text = tr("formula_lab.submit_formula.mass_note_text")
 		return
-	status_label.text = "✓ 組成を読み取りました"
+	status_label.text = tr("formula_lab.submit_formula.status_label_text_2")
 	status_label.theme_type_variation = "SuccessLabel"
 	formula_label.text = Display.format_formula(last_result.formula, last_result.charge)
 	formula_label.tooltip_text = last_result.formula
 	charge_label.text = "%+d" % int(last_result.charge) if last_result.charge != 0 else "0"
 	if last_result.molar_mass_g_mol == null:
-		mass_label.text = "未定義"
+		mass_label.text = tr("formula_lab.submit_formula.mass_label_text")
 		mass_label.tooltip_text = str(last_result.molar_mass_error)
 		mass_note.text = "! " + str(last_result.molar_mass_error)
 	else:
 		mass_label.text = "%.3f" % float(last_result.molar_mass_g_mol)
 		mass_label.tooltip_text = mass_label.text + " g/mol"
-		mass_note.text = "原子量の不確かさ: 未伝播"
+		mass_note.text = tr("formula_lab.submit_formula.mass_note_text_2")
 	var index := 0
 	for symbol: String in last_result.composition:
 		var row := _data_row(composition_rows, index)
@@ -274,7 +274,7 @@ func _filter_elements(query: String) -> void:
 		var name_label := _label(element.name, "NoteLabel")
 		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		details.add_child(name_label)
-		var weight := "— 未定義"
+		var weight := tr("formula_lab.filter_elements.weight")
 		if element.atomic_weight != null:
 			weight = "%s ± %s" % [str(element.atomic_weight), str(element.uncertainty)]
 			if element.classification == "conventional":
@@ -284,7 +284,7 @@ func _filter_elements(query: String) -> void:
 		details.add_child(weight_label)
 		index += 1
 	if index == 0:
-		element_rows.add_child(_label("該当する元素がありません。", "MutedLabel"))
+		element_rows.add_child(_label(tr("formula_lab.filter_elements.label"), "MutedLabel"))
 
 
 func _use_example(value: String) -> void:

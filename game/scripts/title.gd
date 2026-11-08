@@ -30,24 +30,24 @@ func show_title() -> void:
 	panel.custom_minimum_size.x = 400
 	center.add_child(panel)
 	var actions := View.column(panel)
-	var start := View.button(actions, "はじめから", start_new)
+	var start := View.button(actions, tr("title.show_title.button"), start_new)
 	start.name = "StartChallenge" # Retained for existing automation.
 	start.theme_type_variation = "AccentButton"
-	actions.add_child(View.label("研究機関を立ち上げ、自由に発展させます。", "MutedLabel", true))
-	var resume := View.button(actions, "つづきから", continue_game)
+	actions.add_child(View.label(tr("title.show_title.label"), "MutedLabel", true))
+	var resume := View.button(actions, tr("title.show_title.button_2"), continue_game)
 	resume.name = "ContinueGame"
 	resume.disabled = not _has_save()
 	if resume.disabled:
-		var missing_save := View.label("保存がありません", "NoteLabel")
+		var missing_save := View.label(tr("title.show_title.missing_save"), "NoteLabel")
 		missing_save.name = "NoSaveNotice"
 		actions.add_child(missing_save)
-	View.button(actions, "自由実験", func():
+	View.button(actions, tr("title.show_title.button_3"), func():
 		NotebookWorkspace.start_free()
 		get_tree().change_scene_to_file("res://scenes/lab_bench.tscn"))
-	View.button(actions, "化学式ラボ", func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
+	View.button(actions, tr("title.show_title.button_4"), func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
 	status_label = View.label("", "NoteLabel", true)
 	actions.add_child(status_label)
-	_shell.add_child(View.label("科学モデルには明示した近似があります。価格・報酬は暫定のゲーム設定です。", "WarningLabel", true))
+	_shell.add_child(View.label(tr("title.show_title.label_2"), "WarningLabel", true))
 
 
 func _has_save() -> bool:
@@ -74,7 +74,7 @@ func continue_game() -> void:
 
 func _result(response: Dictionary) -> bool:
 	if not response.get("ok", false):
-		status_label.text = str(response.get("error", {}).get("message", "この操作はいまはできません。"))
+		status_label.text = str(response.get("error", {}).get("message", tr("title.result.text")))
 		status_label.theme_type_variation = "DangerLabel"
 		return false
 	return true

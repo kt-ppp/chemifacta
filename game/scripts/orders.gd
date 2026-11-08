@@ -1,7 +1,9 @@
 extends "res://scripts/legacy_challenge.gd"
 ## Optional orders use the sandbox economy; legacy ChallengeSession is untouched.
 const Bar = preload("res://scripts/sandbox_bar.gd")
-const ORDER_STATES := {"offered": "募集中", "accepted": "受注中", "delivered": "納品済み", "expired": "期限切れ", "declined": "辞退"}
+static var ORDER_STATES: Dictionary:
+	get:
+		return {"offered": str(TranslationServer.translate("orders.order_states.offered")), "accepted": str(TranslationServer.translate("orders.order_states.accepted")), "delivered": str(TranslationServer.translate("orders.order_states.delivered")), "expired": str(TranslationServer.translate("orders.order_states.expired")), "declined": str(TranslationServer.translate("orders.order_states.declined"))}
 var selected_order: Variant = null
 var _cards: VBoxContainer
 var _detail: VBoxContainer
@@ -19,11 +21,11 @@ func _ready() -> void:
 	View.add_sandbox_bar(self, "orders", margin)
 	var shell := View.column(margin)
 	var header := View.row(shell)
-	header.add_child(View.label("特別発注", "ScreenTitle"))
+	header.add_child(View.label(tr("orders.ready.label"), "ScreenTitle"))
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(space)
-	View.button(header, "全体を保存", save_game)
+	View.button(header, tr("orders.ready.button"), save_game)
 	status_label = View.label("", "MutedLabel", true)
 	status_label.name = "OrderStatus"
 	shell.add_child(status_label)
@@ -42,7 +44,7 @@ func _ready() -> void:
 	_detail_scroll = View.scrollbox(detail_panel)
 	_detail_scroll.name = "OrderDetailScroll"
 	_detail = View.column(_detail_scroll)
-	shell.add_child(View.label("価格・報酬・条件は暫定のゲーム設定です。", "WarningLabel", true))
+	shell.add_child(View.label(tr("orders.ready.label_2"), "WarningLabel", true))
 	var source := Bar.workspace(self)
 	if source != null and source.has_signal("changed"):
 		source.connect("changed", _queue_refresh)
@@ -73,7 +75,7 @@ func refresh() -> void:
 	var data := Bar.read_state(self)
 	var orders: Array = data.get("orders", [])
 	if orders.is_empty():
-		_cards.add_child(View.label("いまは発注がありません。日数が進むと新しい発注が届きます。", "MutedLabel", true))
+		_cards.add_child(View.label(tr("orders.refresh.label"), "MutedLabel", true))
 		return
 	for order: Dictionary in orders:
 		if order.get("id") == selected_order:
@@ -90,30 +92,30 @@ func refresh() -> void:
 	_request.add_child(HSeparator.new())
 	_request.add_child(View.label(str(state.get("request", "")), "", true))
 	_request.add_child(HSeparator.new())
-	_request.add_child(View.label("%s 純度 %s%% 以上（乾燥物基準）" % [str(state.get("component", "NaCl")), _number(float(state.get("minimum_purity", 0)) * 100)], "MonoLabel", true))
-	_request.add_child(View.label("数量 %s 以上" % quantity(float(state.get("minimum_mass_kg", 0))), "MonoLabel"))
-	_request.add_child(View.label("期限：受注から %d 日" % int(state.get("deadline_days", 0)), "MonoLabel"))
-	_request.add_child(View.label("報酬 " + Bar.money(int(state.get("reward", 0))), "MonoLabel"))
+	_request.add_child(View.label(tr("orders.refresh.label_2") % [str(state.get("component", "NaCl")), _number(float(state.get("minimum_purity", 0)) * 100)], "MonoLabel", true))
+	_request.add_child(View.label(tr("orders.refresh.label_3") % quantity(float(state.get("minimum_mass_kg", 0))), "MonoLabel"))
+	_request.add_child(View.label(tr("orders.refresh.label_4") % int(state.get("deadline_days", 0)), "MonoLabel"))
+	_request.add_child(View.label(tr("orders.refresh.label_5") + Bar.money(int(state.get("reward", 0))), "MonoLabel"))
 	_submission = View.column(_detail)
 	var order_state := str(state.get("state", "offered"))
 	if order_state == "offered":
 		var actions := View.row(_submission)
-		var accept := View.button(actions, "受注する", accept_selected)
+		var accept := View.button(actions, tr("orders.refresh.button"), accept_selected)
 		accept.name = "AcceptOrder"
 		accept.theme_type_variation = "AccentButton"
-		View.button(actions, "辞退する", decline_selected).name = "DeclineOrder"
+		View.button(actions, tr("orders.refresh.button_2"), decline_selected).name = "DeclineOrder"
 	elif order_state == "accepted":
-		_vessel = View.option(_submission, "納品する品：")
+		_vessel = View.option(_submission, tr("orders.refresh.option"))
 		_vessel.name = "SubmissionVessel"
 		for item: Dictionary in _delivery_sources():
 			View.add_option(_vessel, str(item.get("label", item.get("id", ""))), item.get("id"))
 		View.choose(_vessel, previous_vessel)
-		var submit := View.button(_submission, "納品する", submit_selected)
+		var submit := View.button(_submission, tr("orders.refresh.button_3"), submit_selected)
 		submit.name = "SubmitChallenge" # Retained for M6 capture/test helpers.
 		submit.theme_type_variation = "AccentButton"
 		submit.disabled = _vessel.item_count == 0
 		if submit.disabled:
-			_submission.add_child(View.label("条件に合う品がありません。乾いた結晶を倉庫か容器に用意してください。", "MutedLabel", true))
+			_submission.add_child(View.label(tr("orders.refresh.label_6"), "MutedLabel", true))
 	_history = View.column(_detail)
 	var reports: Array = state.get("inspections", []).duplicate()
 	reports.reverse()
@@ -202,7 +204,7 @@ func save_game() -> void:
 
 
 func _result(response: Dictionary, success: String = "") -> void:
-	status_label.text = success if response.get("ok", false) else str(response.get("error", {}).get("message", "この操作はいまはできません。"))
+	status_label.text = success if response.get("ok", false) else str(response.get("error", {}).get("message", tr("orders.result.text")))
 	status_label.theme_type_variation = "MutedLabel" if response.get("ok", false) else "DangerLabel"
 
 
@@ -224,8 +226,8 @@ func _delivery_sources() -> Array:
 static func _state_text(order: Dictionary) -> String:
 	var value := str(order.get("state", "offered"))
 	if value == "accepted":
-		return "受注中（残り %d 日）" % int(order.get("remaining_days", 0))
-	return str(ORDER_STATES.get(value, "この発注の状態を読み込めませんでした。"))
+		return str(TranslationServer.translate("orders.state_text.text")) % int(order.get("remaining_days", 0))
+	return str(ORDER_STATES.get(value, str(TranslationServer.translate("orders.state_text.text_2"))))
 
 
 static func _state_variation(order: Dictionary) -> String:

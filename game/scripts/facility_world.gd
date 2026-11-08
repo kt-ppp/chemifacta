@@ -373,7 +373,7 @@ func _build_unit(unit: Dictionary, data: RefCounted) -> void:
 		# A clear measurement band over the muted physical material.
 		box(root,Vector3(0,0.94,0),Vector3(18.2,0.32,17.2),color,true)
 	var label := Label3D.new()
-	label.text = {"intake":"取水", "clarifier":"沈殿槽", "evaporator":"蒸発缶", "crystallizer":"晶析槽", "centrifuge":"遠心分離", "washer":"洗浄", "dryer":"乾燥", "purge":"パージ池"}[unit.type]
+	label.text = {"intake":tr("facility_world.build_unit.intake"), "clarifier":tr("facility_world.build_unit.clarifier"), "evaporator":tr("facility_world.build_unit.evaporator"), "crystallizer":tr("facility_world.build_unit.crystallizer"), "centrifuge":tr("facility_world.build_unit.centrifuge"), "washer":tr("facility_world.build_unit.washer"), "dryer":tr("facility_world.build_unit.dryer"), "purge":tr("facility_world.build_unit.purge")}[unit.type]
 	label.font = label_font
 	label.font_size = 64
 	label.outline_size = 8

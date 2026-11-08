@@ -37,7 +37,7 @@ func _point(price: float, cost: float) -> Vector2:
 func _draw() -> void:
 	var box := plot()
 	var font := get_theme_default_font()
-	draw_string(font, Vector2(0, 9), "銀/t", HORIZONTAL_ALIGNMENT_LEFT, 46, 12, Color("93A1B0"))
+	draw_string(font, Vector2(0, 9), tr("location_price_chart.draw.legend"), HORIZONTAL_ALIGNMENT_LEFT, 46, 12, Color("93A1B0"))
 	draw_rect(box, Color("11151B"))
 	for index in range(6):
 		var price := x_max * index / 5.0

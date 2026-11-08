@@ -161,7 +161,7 @@ func submit_order(id: String, vessel: String) -> Dictionary:
 func delivery_sources(_order_id: Variant) -> Array:
 	var sources: Array = []
 	if state().get("warehouse_available", false):
-		sources.append({"id": "warehouse", "label": "倉庫"})
+		sources.append({"id": "warehouse", "label": tr("sandbox_workspace.delivery_sources.label")})
 	NotebookWorkspace.ensure_sessions()
 	var lab: Dictionary = NotebookWorkspace.lab.get_player_state()
 	for vessel: Dictionary in lab.get("vessels", []):
