@@ -169,9 +169,11 @@ fn each_full_annuity_term_balances_exactly_and_cumulative_rounding_preserves_int
             quote.total_interest
         );
         assert_eq!(e.player_view().funds, 180000);
-        let entries = e.player_view().ledger.len();
+        // W4: the day update may merge old entries into summary rows, so
+        // check that it booked nothing instead of the row count.
         assert!(e.advance_day(0).unwrap().loan_payments.is_empty());
-        assert_eq!(e.player_view().ledger.len(), entries);
+        let today = e.day();
+        assert!(e.player_view().ledger.iter().all(|r| r.day < today));
         assert!(
             e.loan_quotes()
                 .iter()
@@ -387,10 +389,28 @@ fn identical_cashflow_and_save_resume_replay_identical_loan_states_and_ledgers()
 
 #[test]
 fn loan_overflow_and_corrupted_state_or_commands_are_rejected_atomically() {
-    let mut e = economy();
-    e.borrow("small").unwrap();
-    e.advance_day(0).unwrap();
-    let saved = snapshot(&e);
+    // W4: the ledger row pointers address the schema 2 archive; the schema 3
+    // archive (ledger columns, corrupted in tests/w4_economy.rs) has the rest.
+    for legacy in [true, false] {
+        let mut e = if legacy {
+            Economy::new_legacy_archive(42).unwrap()
+        } else {
+            economy()
+        };
+        e.borrow("small").unwrap();
+        e.advance_day(0).unwrap();
+        loan_corruptions_are_rejected(snapshot(&e), legacy);
+    }
+
+    let mut full = economy();
+    full.credit(LedgerCategory::Sale, MAX_MONEY - 180000, "販売")
+        .unwrap();
+    let before = snapshot(&full);
+    assert!(full.borrow("small").is_err());
+    assert_eq!(snapshot(&full), before);
+}
+
+fn loan_corruptions_are_rejected(saved: Value, legacy: bool) {
     for (pointer, value) in [
         ("/state/loans/0/kind", json!("unknown")),
         ("/state/loans/0/borrowed_day", json!(2)),
@@ -403,6 +423,10 @@ fn loan_overflow_and_corrupted_state_or_commands_are_rejected_atomically() {
         ("/state/ledger/1/category", json!("interest")),
     ] {
         let mut corrupt = saved.clone();
+        if !legacy && pointer.starts_with("/state/ledger/") {
+            assert!(corrupt.pointer(pointer).is_none());
+            continue;
+        }
         *corrupt.pointer_mut(pointer).unwrap() = value;
         assert!(
             serde_json::from_value::<Economy>(corrupt).is_err(),
@@ -422,13 +446,6 @@ fn loan_overflow_and_corrupted_state_or_commands_are_rejected_atomically() {
     let mut unknown = saved;
     unknown["state"]["loans"][0]["hidden_extra"] = json!(1);
     assert!(serde_json::from_value::<Economy>(unknown).is_err());
-
-    let mut full = economy();
-    full.credit(LedgerCategory::Sale, MAX_MONEY - 180000, "販売")
-        .unwrap();
-    let before = snapshot(&full);
-    assert!(full.borrow("small").is_err());
-    assert_eq!(snapshot(&full), before);
 }
 
 #[test]

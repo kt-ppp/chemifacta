@@ -74,6 +74,11 @@ fn same_bytes(component: &str, actual: &[u8], expected: &[u8]) {
     }
 }
 fn run(count: usize) {
+    run_with(count, false);
+}
+/// `legacy`: the economy keeps the pre-W4 meaning and writes schema 2, which
+/// must equal the recorded fixture byte for byte (W4).
+fn run_with(count: usize, legacy: bool) {
     let mut region = Region::generate(0x4348454d).unwrap();
     for report in fully_surveyed_knowledge(&region).unwrap().reports() {
         region.apply_survey(report.clone()).unwrap();
@@ -88,7 +93,11 @@ fn run(count: usize) {
         .find(|n| n.position == city)
         .unwrap()
         .id;
-    let mut account = Economy::new(12).unwrap();
+    let mut account = if legacy {
+        Economy::new_legacy_archive(12).unwrap()
+    } else {
+        Economy::new(12).unwrap()
+    };
     account.borrow("medium").unwrap();
     if count > 1 {
         account
@@ -121,7 +130,15 @@ fn run(count: usize) {
     let expected_world = Region::load_json(&fixture("world", count)).unwrap();
     let expected_runtime =
         RegionalIndustry::load_json(&fixture("runtime", count), &expected_world).unwrap();
+    if legacy {
+        same_bytes(
+            "legacy economy",
+            &serde_json::to_vec(&account).unwrap(),
+            &fixture("economy", count),
+        );
+    }
     let expected_account: Economy = serde_json::from_slice(&fixture("economy", count)).unwrap();
+    assert!(!expected_account.is_legacy_archive());
     // Validate both current-revision archives, then compare every saved byte,
     // including exact u128s and f64 bit strings; no rounded metric comparison.
     same_bytes(
@@ -134,11 +151,13 @@ fn run(count: usize) {
         &runtime.save_json().unwrap(),
         &expected_runtime.save_json().unwrap(),
     );
-    same_bytes(
-        "economy",
-        &serde_json::to_vec(&account).unwrap(),
-        &serde_json::to_vec(&expected_account).unwrap(),
-    );
+    if !legacy {
+        same_bytes(
+            "economy",
+            &serde_json::to_vec(&account).unwrap(),
+            &serde_json::to_vec(&expected_account).unwrap(),
+        );
+    }
     assert_eq!(runtime, expected_runtime);
 }
 #[test]
@@ -148,4 +167,8 @@ fn one_factory_all_state_matches_bal2_reference_and_cold_restore() {
 #[test]
 fn ten_factories_all_state_matches_bal2_reference() {
     run(10);
+}
+#[test]
+fn ten_factories_legacy_archive_writes_the_recorded_schema_2_bytes() {
+    run_with(10, true);
 }
