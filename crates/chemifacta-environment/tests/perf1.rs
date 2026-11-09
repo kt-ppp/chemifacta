@@ -142,6 +142,29 @@ fn frozen_full_region_states_and_reports_remain_bit_identical() {
     );
 }
 
+/// Records `fixtures/perf1-world-v1-hashes.json` (BAL3: re-recorded after the
+/// reach holdup rule; days 1-5 keep their pre-PERF1 values). Prints the
+/// fixture; with PERF1_WORLD_DUMP=<dir> also writes each day's state.
+/// Run: cargo test -p chemifacta-environment --test perf1 -- --ignored record
+#[test]
+#[ignore]
+fn record_full_region_hashes() {
+    let region = Region::generate(0x4348454d).unwrap();
+    let mut env = Environment::from_region(region.truth()).unwrap();
+    let dump = std::env::var("PERF1_WORLD_DUMP").ok();
+    let mut rows = Vec::new();
+    for day in 1..=15u64 {
+        let report = env.advance_day(forcing(&env, day)).unwrap();
+        let state = serde_json::to_vec(&env).unwrap();
+        if let Some(dir) = &dump {
+            std::fs::create_dir_all(dir).unwrap();
+            std::fs::write(format!("{dir}/state-{day}.json"), &state).unwrap();
+        }
+        rows.push((day, hash(&state), hash(&report_bytes(&report))));
+    }
+    println!("{}", serde_json::to_string(&rows).unwrap());
+}
+
 fn packed_small() -> serde_json::Value {
     let fixture: serde_json::Value =
         serde_json::from_slice(include_bytes!("fixtures/perf1-small-v1.json")).unwrap();

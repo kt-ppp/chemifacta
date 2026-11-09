@@ -395,10 +395,15 @@ impl From<Stock> for Vec<Material> {
 impl Stock {
     /// The same two checked additions and complete-mixing division as a reach
     /// update, keeping temporary arrival/mixed entries off the Arc heap.
+    /// `deficit` is the water (µg) withdrawals took from the reach's holdup
+    /// (BAL3): the arriving water first restores it, at most all of it, and
+    /// only the rest of the arriving volume flows on. With no deficit the
+    /// reach discharges exactly its arriving volume, as before.
     pub(crate) fn mix_reach(
         &self,
         upstream: &Self,
         natural: &Self,
+        deficit: u128,
     ) -> Result<(Self, Self, Micrograms)> {
         let arrival_total = upstream
             .total()?
@@ -428,11 +433,12 @@ impl Stock {
                 Err(i) => remaining.insert(i, (c.clone(), *m)),
             }
         }
+        let outflow = water - deficit.min(water);
         let mut discharged = Vec::new();
-        if water != 0 {
+        if outflow != 0 {
             discharged.reserve(remaining.len());
             for (c, m) in &mut remaining {
-                let amount = m.0.checked_mul(water).ok_or(Error::Overflow)? / available;
+                let amount = m.0.checked_mul(outflow).ok_or(Error::Overflow)? / available;
                 if amount != 0 {
                     discharged.push((c.clone(), Micrograms(amount)));
                     m.0 -= amount;
@@ -800,16 +806,29 @@ mod tests {
             let before = sample();
             let upstream = sample();
             let natural = sample();
-            let original = (|| {
-                let mut arrival = upstream.clone();
-                arrival.add(&natural)?;
-                let water = arrival.water_mass();
-                let mut remaining = before.clone();
-                remaining.add(&arrival)?;
-                let discharged = remaining.withdraw_water(water.0)?;
-                Ok((remaining, discharged, water))
-            })();
-            assert_eq!(before.mix_reach(&upstream, &natural), original);
+            // BAL3: a holdup deficit keeps up to the whole arriving water.
+            let arriving = upstream
+                .water_mass()
+                .0
+                .saturating_add(natural.water_mass().0);
+            for deficit in [
+                0,
+                arriving / 3,
+                arriving,
+                arriving.saturating_mul(2),
+                u128::MAX,
+            ] {
+                let original = (|| {
+                    let mut arrival = upstream.clone();
+                    arrival.add(&natural)?;
+                    let water = arrival.water_mass();
+                    let mut remaining = before.clone();
+                    remaining.add(&arrival)?;
+                    let discharged = remaining.withdraw_water(water.0 - deficit.min(water.0))?;
+                    Ok((remaining, discharged, water))
+                })();
+                assert_eq!(before.mix_reach(&upstream, &natural, deficit), original);
+            }
         }
     }
 

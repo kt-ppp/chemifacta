@@ -1,0 +1,231 @@
+diff --git a/crates/chemifacta-economy/src/regional.rs b/crates/chemifacta-economy/src/regional.rs
+index c151121..1b4429e 100644
+--- a/crates/chemifacta-economy/src/regional.rs
++++ b/crates/chemifacta-economy/src/regional.rs
+@@ -1367,17 +1367,9 @@ impl RegionalIndustry {
+         let annual_water = |mm: u32| u128::from(area_m2) * u128::from(mm) * 1_000_000_000;
+         let rain = slice(annual_water(annual_rain_mm))?;
+         let evaporation = slice(annual_water(annual_evaporation_mm))?;
+-        let mut arriving = 0u128;
+-        for (id, n) in self.environment.water_nodes() {
+-            if *id != node {
+-                arriving = checked(arriving, slice(n.annual_input.water_mass().0)?)?;
+-            }
+-        }
+-        for e in emissions {
+-            if matches!(e.release, Release::Water(_)) {
+-                arriving = checked(arriving, e.stock.water_mass().0)?;
+-            }
+-        }
++        // BAL3: the water today's update routes into the sea, after every
++        // reach has restored the holdup that withdrawals lowered.
++        let arriving = self.environment.arriving_water(node, day, emissions)?.0;
+         let capacity = u128::from(capacity_liters) * 1_000_000_000;
+         let end = checked(checked(sea.stock.water_mass().0, arriving)?, rain)?;
+         let end = end.saturating_sub(evaporation);
+diff --git a/crates/chemifacta-environment/src/lib.rs b/crates/chemifacta-environment/src/lib.rs
+index 91ea036..0f9585d 100644
+--- a/crates/chemifacta-environment/src/lib.rs
++++ b/crates/chemifacta-environment/src/lib.rs
+@@ -169,6 +169,10 @@ struct Routing {
+     annual_classes: Vec<Stock>,
+     annual_class: Vec<usize>,
+     annual_counts: Vec<usize>,
++    /// Holdup water (µg) of each reach slot (BAL3): one day of the natural
++    /// water of its catchment, summed through upstream reaches (0 for lakes).
++    /// This is exactly the initial holdup `from_region` gives every reach.
++    holdups: Vec<u128>,
+ }
+ 
+ /// Owns all environmental inventories. No camera, LOD, region visibility or
+@@ -241,6 +245,70 @@ impl Environment {
+         state.validate()?;
+         Ok(state)
+     }
++    /// Holdup water (µg) a reach keeps (BAL3): one day of the natural water of
++    /// its catchment. A reach below it (after withdrawals) restores it from
++    /// its arriving water before the rest flows on. None for a lake or an
++    /// unknown node.
++    pub fn reach_holdup(&self, node: u32) -> Option<Micrograms> {
++        let slot = *self.routing.slots.get(&node)?;
++        matches!(self.nodes[&node].kind, WaterKind::Reach)
++            .then(|| Micrograms(self.routing.holdups[slot]))
++    }
++    /// Water (µg) that the daily update `day` with these `emissions` routes
++    /// into `node` (BAL3): water released into the network that reaches it
++    /// and the discharge of every upstream reach after restoring its holdup,
++    /// not the node's own natural input. Uses the current inventories, so it
++    /// previews the next update. Every node upstream of `node` must be a
++    /// reach (a lake's overflow is not previewed).
++    pub fn arriving_water(&self, node: u32, day: u64, emissions: &[Emission]) -> Result<Micrograms> {
++        let target = *self
++            .routing
++            .slots
++            .get(&node)
++            .ok_or_else(|| Error::Invalid("missing arrival node".into()))?;
++        let mut incoming = vec![0u128; self.order.len()];
++        // Slots downstream of a lake, whose arrival this preview cannot give.
++        let mut unknown = vec![false; self.order.len()];
++        for e in emissions {
++            if let Release::Water(id) = e.release {
++                let slot = *self
++                    .routing
++                    .slots
++                    .get(&id)
++                    .ok_or_else(|| Error::Invalid("missing water release".into()))?;
++                incoming[slot] = incoming[slot]
++                    .checked_add(e.stock.water_mass().0)
++                    .ok_or(Error::Overflow)?;
++            }
++        }
++        let phase = u128::from((day.max(1) - 1) % 365);
++        for (slot, id) in self.order.iter().enumerate() {
++            if slot == target {
++                ensure(!unknown[slot], "arrival below a lake")?;
++                return Ok(Micrograms(incoming[slot]));
++            }
++            let Some(next) = self.routing.downstream[slot] else {
++                continue;
++            };
++            let node = &self.nodes[id];
++            if !matches!(node.kind, WaterKind::Reach) {
++                unknown[next] = true;
++                continue;
++            }
++            unknown[next] |= unknown[slot];
++            let annual = node.annual_input.water_mass().0;
++            let natural = annual.checked_mul(phase + 1).ok_or(Error::Overflow)? / 365
++                - annual.checked_mul(phase).ok_or(Error::Overflow)? / 365;
++            let arrival = incoming[slot]
++                .checked_add(natural)
++                .ok_or(Error::Overflow)?;
++            let deficit = self.routing.holdups[slot].saturating_sub(node.stock.water_mass().0);
++            incoming[next] = incoming[next]
++                .checked_add(arrival - deficit.min(arrival))
++                .ok_or(Error::Overflow)?;
++        }
++        Err(Error::Invalid("missing arrival node".into()))
++    }
+     /// Immediate conservative extraction before production. This is a transfer
+     /// to a caller-owned parcel, recorded as water export in this subsystem.
+     pub fn extract_water(&mut self, node: u32, liters: u64) -> Result<Stock> {
+@@ -355,6 +423,26 @@ impl Environment {
+             routing.annual_class.push(class);
+             routing.annual_counts[class] += 1;
+         }
++        // Reach holdups: natural annual water accumulated downstream through
++        // reaches only (a lake starts its own account), one day of it. Order
++        // is topological, so every upstream slot is final before its
++        // downstream one. Saturating: a sum beyond u128 only arises from
++        // inputs whose daily update is rejected as an overflow anyway.
++        let mut natural = vec![0u128; self.order.len()];
++        routing.holdups = vec![0; self.order.len()];
++        for (slot, id) in self.order.iter().enumerate() {
++            let node = &self.nodes[id];
++            if !matches!(node.kind, WaterKind::Reach) {
++                continue;
++            }
++            natural[slot] = natural[slot].saturating_add(node.annual_input.water_mass().0);
++            routing.holdups[slot] = natural[slot] / 365;
++            if let Some(next) = routing.downstream[slot]
++                && matches!(self.nodes[&self.order[next]].kind, WaterKind::Reach)
++            {
++                natural[next] = natural[next].saturating_add(natural[slot]);
++            }
++        }
+         self.routing = Arc::new(routing);
+         Ok(())
+     }
+@@ -611,10 +699,13 @@ impl Environment {
+             let mut evaporated_water = Micrograms(0);
+             let discharged = match node.kind {
+                 WaterKind::Reach => {
++                    // BAL3: water withdrawn from the holdup is restored from
++                    // today's arrival before the rest flows on.
++                    let deficit = self.routing.holdups[slot].saturating_sub(before_water.0);
+                     // Compare the exact pre-mix parcels before allocating an
+                     // arrival. The class identifies an immutable annual input,
+                     // and therefore the exact natural parcel on this day.
+-                    match reach_mixes.entry((node.stock.clone(), upstream, class)) {
++                    match reach_mixes.entry((node.stock.clone(), upstream, class, deficit)) {
+                         Entry::Occupied(entry) => {
+                             let (remaining, discharged, water): &(Stock, Stock, Micrograms) =
+                                 entry.get();
+@@ -624,7 +715,7 @@ impl Environment {
+                         }
+                         Entry::Vacant(entry) => {
+                             let (remaining, discharged, water) =
+-                                node.stock.mix_reach(&entry.key().1, natural)?;
++                                node.stock.mix_reach(&entry.key().1, natural, deficit)?;
+                             node.stock = remaining;
+                             incoming_water = water;
+                             entry.insert((node.stock.clone(), discharged.clone(), incoming_water));
+diff --git a/crates/chemifacta-environment/src/material.rs b/crates/chemifacta-environment/src/material.rs
+index 4a51f91..420a8cf 100644
+--- a/crates/chemifacta-environment/src/material.rs
++++ b/crates/chemifacta-environment/src/material.rs
+@@ -387,10 +387,15 @@ impl From<Stock> for Vec<Material> {
+ impl Stock {
+     /// The same two checked additions and complete-mixing division as a reach
+     /// update, keeping temporary arrival/mixed entries off the Arc heap.
++    /// `deficit` is the water (µg) withdrawals took from the reach's holdup
++    /// (BAL3): the arriving water first restores it, at most all of it, and
++    /// only the rest of the arriving volume flows on. With no deficit the
++    /// reach discharges exactly its arriving volume, as before.
+     pub(crate) fn mix_reach(
+         &self,
+         upstream: &Self,
+         natural: &Self,
++        deficit: u128,
+     ) -> Result<(Self, Self, Micrograms)> {
+         let arrival_total = upstream
+             .total()?
+@@ -420,11 +425,12 @@ impl Stock {
+                 Err(i) => remaining.insert(i, (c.clone(), *m)),
+             }
+         }
++        let outflow = water - deficit.min(water);
+         let mut discharged = Vec::new();
+-        if water != 0 {
++        if outflow != 0 {
+             discharged.reserve(remaining.len());
+             for (c, m) in &mut remaining {
+-                let amount = m.0.checked_mul(water).ok_or(Error::Overflow)? / available;
++                let amount = m.0.checked_mul(outflow).ok_or(Error::Overflow)? / available;
+                 if amount != 0 {
+                     discharged.push((c.clone(), Micrograms(amount)));
+                     m.0 -= amount;
+@@ -730,16 +736,23 @@ mod tests {
+             let before = sample();
+             let upstream = sample();
+             let natural = sample();
+-            let original = (|| {
+-                let mut arrival = upstream.clone();
+-                arrival.add(&natural)?;
+-                let water = arrival.water_mass();
+-                let mut remaining = before.clone();
+-                remaining.add(&arrival)?;
+-                let discharged = remaining.withdraw_water(water.0)?;
+-                Ok((remaining, discharged, water))
+-            })();
+-            assert_eq!(before.mix_reach(&upstream, &natural), original);
++            // BAL3: a holdup deficit keeps up to the whole arriving water.
++            let arriving = upstream
++                .water_mass()
++                .0
++                .saturating_add(natural.water_mass().0);
++            for deficit in [0, arriving / 3, arriving, arriving.saturating_mul(2), u128::MAX] {
++                let original = (|| {
++                    let mut arrival = upstream.clone();
++                    arrival.add(&natural)?;
++                    let water = arrival.water_mass();
++                    let mut remaining = before.clone();
++                    remaining.add(&arrival)?;
++                    let discharged = remaining.withdraw_water(water.0 - deficit.min(water.0))?;
++                    Ok((remaining, discharged, water))
++                })();
++                assert_eq!(before.mix_reach(&upstream, &natural, deficit), original);
++            }
+         }
+     }
+ 

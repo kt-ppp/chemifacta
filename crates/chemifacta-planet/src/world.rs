@@ -13,7 +13,7 @@ use chemifacta_economy::{
     CityMarketSettings, DayReport, DemandMultiplier, Economy, ExportSettings, LedgerCategory,
     LedgerRegion,
     regional::{
-        FactoryQuote, FactorySize, MaterialAudit, PendingStage, RegionalDayReport,
+        FactoryDay, FactoryQuote, FactorySize, MaterialAudit, PendingStage, RegionalDayReport,
         RegionalIndustry, ShipmentSource, StagedDay,
     },
     saved,
@@ -65,6 +65,9 @@ pub struct RegionDay {
     pub produced: Vec<u64>,
     pub arrived_shipments: Vec<u64>,
     pub environment: chemifacta_environment::DayReport,
+    /// What each factory did today and why it did not produce (BAL3; report
+    /// only, never saved).
+    pub factories: BTreeMap<u64, FactoryDay>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -88,6 +91,7 @@ impl PlanetDayReport {
             arrived_shipments: home.arrived_shipments.clone(),
             environment: home.environment.clone(),
             economy: self.economy.clone(),
+            factories: home.factories.clone(),
         })
     }
 }
@@ -793,6 +797,7 @@ impl World {
                             produced: d.produced,
                             arrived_shipments: d.arrived_shipments,
                             environment: d.environment,
+                            factories: d.factories,
                         },
                     )
                 })
