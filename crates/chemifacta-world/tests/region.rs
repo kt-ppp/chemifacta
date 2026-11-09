@@ -468,9 +468,37 @@ fn malformed_saves_are_errors_and_version_is_checked() {
     let mut json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     json["region"]["truth"]["lakes"][0]["stock"]["water"] = 1.into();
     assert!(Region::load_json(&serde_json::to_vec(&json).unwrap()).is_err());
-    let mut json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    // Version 2 (pre-W4) cell list: a downstream cell outside the grid.
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&region.save_json_legacy().unwrap()).unwrap();
     json["region"]["truth"]["terrain"]["downstream"][0] =
         serde_json::json!({"x":u32::MAX,"z":u32::MAX});
+    assert!(Region::load_json(&serde_json::to_vec(&json).unwrap()).is_err());
+    // Version 3 codes: a step off the grid, a nonadjacent step, a code
+    // outside the alphabet, a missing code, a wrong geology column length.
+    for (column, path, value) in [
+        ("downstream", "values", serde_json::json!([[-1, -1]])),
+        ("downstream", "values", serde_json::json!([[2, 0]])),
+        ("downstream", "text", serde_json::json!("*")),
+        ("downstream", "text", serde_json::json!("")),
+        ("geology", "text", serde_json::json!("AAA")),
+    ] {
+        let mut json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        let codes = &mut json["region"]["truth"]["terrain"][column];
+        if path == "values" {
+            codes["values"] = value;
+            codes["text"] = serde_json::json!("A".repeat(161 * 161));
+        } else {
+            codes[path] = value;
+        }
+        assert!(
+            Region::load_json(&serde_json::to_vec(&json).unwrap()).is_err(),
+            "{column} {path}"
+        );
+    }
+    // A river step that leaves its channel.
+    let mut json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    json["region"]["truth"]["rivers"][0]["path"]["steps"]["values"][0] = serde_json::json!([5, 5]);
     assert!(Region::load_json(&serde_json::to_vec(&json).unwrap()).is_err());
 }
 
@@ -806,10 +834,23 @@ fn v1_regions_are_rejected_without_implicitly_regenerating() {
     let region = world();
     let mut saved: serde_json::Value =
         serde_json::from_slice(&region.save_json().unwrap()).unwrap();
-    assert_eq!(saved["version"], 2);
+    assert_eq!(saved["version"], 3);
     saved["version"] = 1.into();
     assert_eq!(
         Region::load_json(&serde_json::to_vec(&saved).unwrap()),
+        Err(WorldError::SaveVersion)
+    );
+    // Version 2 (pre-W4 columns) still loads to the same region.
+    let legacy = region.save_json_legacy().unwrap();
+    let mut legacy_json: serde_json::Value = serde_json::from_slice(&legacy).unwrap();
+    assert_eq!(legacy_json["version"], 2);
+    let loaded = Region::load_json(&legacy).unwrap();
+    assert_eq!(loaded, region);
+    assert_eq!(loaded.save_json().unwrap(), region.save_json().unwrap());
+    assert_eq!(loaded.save_json_legacy().unwrap(), legacy);
+    legacy_json["version"] = 1.into();
+    assert_eq!(
+        Region::load_json(&serde_json::to_vec(&legacy_json).unwrap()),
         Err(WorldError::SaveVersion)
     );
 }

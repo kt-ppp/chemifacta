@@ -10,7 +10,9 @@ pub const SEED: u64 = 0x4348_454d;
 
 /// A planet with benchmark capital (not a playable balance fixture).
 pub fn planet(seed: u64) -> World {
-    let mut economy = Economy::new(12).unwrap();
+    planet_with(Economy::new(12).unwrap(), seed)
+}
+pub fn planet_with(mut economy: Economy, seed: u64) -> World {
     economy
         .credit(LedgerCategory::Sale, 100_000_000, "W1 benchmark capital")
         .unwrap();
@@ -100,6 +102,29 @@ pub fn three_regions(seed: u64) -> World {
     world
 }
 
+/// The W1.2/W4 measurement planet (`examples/measure_w1.rs` with `6`):
+/// regions 3 and 2 opened in turn, then 4-6 together (factory sites), three
+/// surveyed pilot factories in each of regions 1-3 and none in 4-6.
+pub fn six_regions(economy: Economy) -> World {
+    let mut world = planet_with(economy, SEED);
+    open(&mut world, 3, BaseKind::FactorySite);
+    open(&mut world, 2, BaseKind::FactorySite);
+    for region in [4, 5, 6] {
+        world.send_expedition(region).unwrap();
+    }
+    advance_until(&mut world, |w| {
+        (4..=6).all(|n| w.knowledge().region(n).unwrap().stage == KnowledgeStage::Surveyed)
+    });
+    for region in [4, 5, 6] {
+        world.establish(region, BaseKind::FactorySite).unwrap();
+    }
+    for region in [1, 2, 3] {
+        survey(&mut world, region);
+        build_three(&mut world, region);
+    }
+    world
+}
+
 /// Region-by-region archive bytes (M10 world, M14 runtime).
 pub fn region_bytes(world: &World, region: RegionNumber) -> (Vec<u8>, Vec<u8>) {
     let s = world.region(region).unwrap();
@@ -108,3 +133,5 @@ pub fn region_bytes(world: &World, region: RegionNumber) -> (Vec<u8>, Vec<u8>) {
         s.industry().save_json().unwrap(),
     )
 }
+
+pub mod archive_parts;

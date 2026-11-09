@@ -946,3 +946,250 @@ mod perf2_boundaries {
         }
     }
 }
+
+#[cfg(test)]
+mod w4 {
+    use super::*;
+
+    fn reach(id: u32, next: Option<u32>) -> WaterNode {
+        WaterNode {
+            id,
+            position: Point {
+                x_m: i64::from(id) * 1000,
+                z_m: 0,
+            },
+            downstream: next,
+            kind: WaterKind::Reach,
+            stock: Stock::water(1000),
+            annual_input: Stock::water(365_000),
+        }
+    }
+    /// Two reaches into a lake, two land cells (one never touched by any
+    /// release), surfaces on water and land downwind of the source.
+    fn environment() -> Environment {
+        let lake = WaterNode {
+            id: 3,
+            position: Point { x_m: 3000, z_m: 0 },
+            downstream: None,
+            kind: WaterKind::Lake {
+                area_m2: 365_000,
+                annual_rain_mm: 300,
+                annual_evaporation_mm: 1000,
+                capacity_liters: 10_000_000,
+            },
+            stock: Stock::water(5_000_000),
+            annual_input: Stock::default(),
+        };
+        let cell = |id: u32, x_m: i64| LandCell {
+            id,
+            position: Point { x_m, z_m: 0 },
+            stock: Stock::default(),
+        };
+        let surface = |x_m: i64, wet: bool, target: SurfaceTarget| Surface {
+            position: Point { x_m, z_m: 0 },
+            area_m2: 1_000_000,
+            wet,
+            target,
+        };
+        Environment::new(
+            0,
+            vec![reach(1, Some(2)), reach(2, Some(3)), lake],
+            vec![cell(1, 1500), cell(2, 9000)],
+            vec![
+                surface(1000, true, SurfaceTarget::Water(1)),
+                surface(1500, false, SurfaceTarget::Land(1)),
+                surface(3000, true, SurfaceTarget::Water(3)),
+            ],
+            vec![Intake {
+                city_id: 1,
+                water_node: 2,
+            }],
+            AirModel::bundled().unwrap(),
+        )
+        .unwrap()
+    }
+    fn gas(formula: &str, ug: u128) -> Stock {
+        Stock::new([(Chemical::new(formula, Phase::Gas).unwrap(), Micrograms(ug))]).unwrap()
+    }
+    fn forcing(env: &Environment, plume: Stock, rain: f64) -> DayForcing {
+        let day = env.day() + 1;
+        let release = |port: &str, release, stock| Emission {
+            day,
+            facility_id: 7,
+            port: port.into(),
+            position: Point { x_m: 0, z_m: 0 },
+            release,
+            stock,
+        };
+        let salt = Stock::new([
+            (Chemical::water(), Micrograms(2_000_000_000)),
+            (
+                Chemical::new("CaCl2", Phase::Aqueous).unwrap(),
+                Micrograms(3_000_000),
+            ),
+        ])
+        .unwrap();
+        let residue = Stock::new([(
+            Chemical::new("CaS", Phase::Solid).unwrap(),
+            Micrograms(5_000),
+        )])
+        .unwrap();
+        DayForcing {
+            day,
+            emissions: vec![
+                release("air", Release::Air, plume),
+                release("effluent", Release::Water(1), salt),
+                release("residue", Release::Land(1), residue),
+            ],
+            rain_mm_day: rain,
+            withdrawals_liters: BTreeMap::new(),
+        }
+    }
+
+    /// The daily audit sums the same final inventories as the full audit:
+    /// a state broken in any compartment fails the day exactly when the full
+    /// audit of that state is unbalanced, and the day leaves it unchanged.
+    #[test]
+    fn daily_audit_finds_every_corruption_the_full_audit_finds() {
+        let mut env = environment();
+        for _ in 0..3 {
+            let f = forcing(&env, gas("HCl", 1_000_000_000), 1.0);
+            env.advance_day(f).unwrap();
+            assert_eq!(
+                env.conservation_audit().unwrap(),
+                env.full_conservation_audit().unwrap()
+            );
+        }
+        let extra = Stock::new([(
+            Chemical::new("NaCl", Phase::Aqueous).unwrap(),
+            Micrograms(1),
+        )])
+        .unwrap();
+        type Corrupt = fn(&mut Environment, &Stock);
+        let corruptions: [(&str, Corrupt); 6] = [
+            ("reach", |e, s| {
+                Arc::make_mut(&mut e.nodes)
+                    .get_mut(&1)
+                    .unwrap()
+                    .stock
+                    .add(s)
+                    .unwrap()
+            }),
+            ("lake", |e, s| {
+                Arc::make_mut(&mut e.nodes)
+                    .get_mut(&3)
+                    .unwrap()
+                    .stock
+                    .add(s)
+                    .unwrap()
+            }),
+            // Land cell 2 receives nothing today: only the audit visits it.
+            ("untouched land", |e, s| {
+                Arc::make_mut(&mut e.land)
+                    .get_mut(&2)
+                    .unwrap()
+                    .stock
+                    .add(s)
+                    .unwrap()
+            }),
+            ("ledger", |e, s| e.ledger.natural_inputs.add(s).unwrap()),
+            ("exports", |e, s| e.ledger.water_exports.add(s).unwrap()),
+            ("initial", |e, s| e.initial.add(s).unwrap()),
+        ];
+        for (name, corrupt) in corruptions {
+            let mut broken = env.clone();
+            corrupt(&mut broken, &extra);
+            broken.audit = AuditCache::default();
+            assert!(
+                !broken.full_conservation_audit().unwrap().balanced,
+                "{name}"
+            );
+            assert!(!broken.conservation_audit().unwrap().balanced, "{name}");
+            let before = broken.clone();
+            let f = forcing(&broken, gas("HCl", 1_000_000_000), 1.0);
+            assert_eq!(
+                broken.advance_day(f),
+                Err(Error::Invalid("daily conservation".into())),
+                "{name}"
+            );
+            assert_eq!(broken, before, "{name}: a failed day changes nothing");
+            assert!(
+                broken.validate().is_err(),
+                "{name}: loading would refuse it"
+            );
+        }
+        // The cached audit belongs to one state: extraction clears it.
+        let before = env.conservation_audit().unwrap();
+        let parcel = env.extract_water(2, 1).unwrap();
+        assert!(parcel.water_mass().0 > 0);
+        let after = env.conservation_audit().unwrap();
+        assert_ne!(after.exported, before.exported);
+        assert_eq!(after, env.full_conservation_audit().unwrap());
+        assert!(after.balanced);
+    }
+
+    /// Reusing yesterday's deposition gives the same day as recomputing it,
+    /// and the reuse happens only for an exactly equal plume.
+    #[test]
+    fn reused_deposition_equals_recomputed_deposition() {
+        let mut cached = environment();
+        let mut fresh = environment();
+        let plumes = [
+            (gas("HCl", 1_000_000_000), 1.0),
+            (gas("HCl", 1_000_000_000), 1.0),
+            (gas("HCl", 1_000_000_001), 1.0),
+            (gas("HCl", 1_000_000_001), 0.5),
+            (gas("SO2", 2_000_000_000), 0.5),
+            (gas("SO2", 2_000_000_000), 0.5),
+        ];
+        for (plume, rain) in plumes {
+            let report = cached
+                .advance_day(forcing(&cached, plume.clone(), rain))
+                .unwrap();
+            fresh.deposits = DepositCache::default();
+            assert_eq!(
+                report,
+                fresh.advance_day(forcing(&fresh, plume, rain)).unwrap()
+            );
+            assert_eq!(cached, fresh);
+            assert_eq!(cached.save_json().unwrap(), fresh.save_json().unwrap());
+            assert_eq!(cached.deposits.0.len(), 1);
+        }
+        // An exactly equal plume takes the remembered result (poisoned here to
+        // make the reuse visible); any difference recomputes it.
+        let mut poisoned = cached.clone();
+        let memo = &poisoned.deposits.0[0];
+        let wrong = DepositMemo {
+            source: memo.source,
+            emitted: memo.emitted.clone(),
+            rain_bits: memo.rain_bits,
+            deposits: vec![],
+            exported: memo.emitted.clone(),
+        };
+        poisoned.deposits = DepositCache(Arc::new(vec![wrong]));
+        let mut other = poisoned.clone();
+        poisoned
+            .advance_day(forcing(&poisoned, gas("SO2", 2_000_000_000), 0.5))
+            .unwrap();
+        assert_eq!(poisoned.last_plumes()[0].emitted, gas("SO2", 2_000_000_000));
+        let so2 = Chemical::new("SO2", Phase::Gas).unwrap();
+        assert_eq!(
+            poisoned.ledger().air_exports.mass(&so2).0,
+            cached.ledger().air_exports.mass(&so2).0 + 2_000_000_000
+        );
+        other
+            .advance_day(forcing(&other, gas("SO2", 2_000_000_000), 0.25))
+            .unwrap();
+        cached
+            .advance_day(forcing(&cached, gas("SO2", 2_000_000_000), 0.25))
+            .unwrap();
+        assert_eq!(other, cached);
+    }
+
+    #[test]
+    fn precomputed_lake_is_the_first_lake_by_id() {
+        let env = environment();
+        assert_eq!(env.lake_node(), Some(3));
+        assert_eq!(env.routing.lakes, vec![3]);
+    }
+}
