@@ -216,12 +216,14 @@ fn dry_lake_retains_salt_and_refill_redissolves_equivalents() {
 }
 #[test]
 fn confluences_do_not_duplicate_shared_downstream_flow() {
+    // Each reach holds its holdup (one day of its catchment's natural water,
+    // BAL3), so no arriving water is kept to restore it.
     let mut e = Environment::new(
         0,
         vec![
             reach(1, Some(3), 100, 100),
-            reach(2, Some(3), 100, 200),
-            reach(3, None, 100, 0),
+            reach(2, Some(3), 200, 200),
+            reach(3, None, 300, 0),
         ],
         vec![],
         vec![],

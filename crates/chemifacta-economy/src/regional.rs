@@ -370,6 +370,8 @@ pub struct RegionalDayReport {
     pub arrived_shipments: Vec<u64>,
     pub environment: chemifacta_environment::DayReport,
     pub economy: crate::DayReport,
+    /// What each factory did today and why it did not produce (BAL3).
+    pub factories: BTreeMap<u64, FactoryDay>,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MaterialAudit {
@@ -457,6 +459,68 @@ pub struct StagedDay {
     pub charges: Vec<(LedgerCategory, u64, String)>,
     /// People whose wages the staged production assumed (crews plus extra).
     pub paid_people: u64,
+    /// What each factory did today and why it did not produce (BAL3).
+    pub factories: BTreeMap<u64, FactoryDay>,
+}
+/// One factory's day (BAL3 diagnostic): whether it produced, why not, and
+/// what each feed port's replenishment did. Report only: never saved and
+/// never read by the simulation, so it cannot change any result.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FactoryDay {
+    pub status: FactoryStatus,
+    /// Why the factory did not produce today (None when it produced).
+    pub idle: Option<IdleReason>,
+    /// Every feed port in factory order (empty for a disabled factory).
+    pub feeds: Vec<FeedDay>,
+}
+/// Why a factory did not produce on a day.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IdleReason {
+    /// Switched off by the player.
+    Disabled,
+    /// At least one feed held less than one full daily lot (see `FeedDay`).
+    Feeds,
+    /// Every feed was ready, but running costs and wages exceeded the silver
+    /// left for today's production.
+    Funds,
+}
+/// One feed port of a factory on a day.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FeedDay {
+    pub port: String,
+    /// The port held one full daily lot before production.
+    pub ready: bool,
+    /// What replenishing the port did after production.
+    pub replenishment: Replenishment,
+}
+/// The replenishment of one feed port after production.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Replenishment {
+    /// The port still holds one full lot.
+    NotNeeded,
+    /// A lot for this port is already on its way.
+    InTransit,
+    /// A new lot was bought (it arrives today at the same node, later
+    /// otherwise).
+    Procured,
+    /// The silver left today does not cover the lot, its freight and the
+    /// upstream disposal.
+    Funds,
+    /// The source refused the lot; `detail` is the model's message.
+    Refused { cause: RefusalCause, detail: String },
+}
+/// Why a source refused a lot (the refusals `advance_day` waits out).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RefusalCause {
+    /// The source holds none of the material (empty lake, exhausted deposit).
+    Unavailable,
+    /// The deposit holds less ore than one lot needs.
+    DepositInsufficient,
+    /// The freight route has no capacity left today.
+    FreightCapacity,
+    /// The environment refused (for example, a river or lake holds less water
+    /// than one lot).
+    Environment,
 }
 /// A regional day between `begin_stage` and `finish_stage` (W4).
 #[derive(Debug, Clone, PartialEq)]
@@ -468,6 +532,7 @@ pub struct PendingStage {
     produced: Vec<u64>,
     arrived_shipments: Vec<u64>,
     charges: Vec<(LedgerCategory, u64, String)>,
+    factories: BTreeMap<u64, FactoryDay>,
 }
 // Bundled model and prices are immutable compiled inputs. Cache only successful
 // construction; invalid bundled inputs still return the original typed error.
@@ -1027,6 +1092,7 @@ impl RegionalIndustry {
             arrived_shipments: staged.arrived_shipments,
             environment: staged.environment,
             economy: economy_report,
+            factories: staged.factories,
         })
     }
     /// Silver that today's production in every region may commit before any
@@ -1169,6 +1235,7 @@ impl RegionalIndustry {
         let mut emissions = Vec::new();
         let mut charges = Vec::new();
         let mut produced = Vec::new();
+        let mut days = BTreeMap::new();
         let model = process_model()?;
         let costs = bundled_costs()?;
         let labor_rate = economy.labor_quote(1)?;
@@ -1177,13 +1244,23 @@ impl RegionalIndustry {
             let mut factory = self.factories.remove(&id).expect("factory id");
             if !factory.enabled {
                 factory.status = FactoryStatus::Stopped;
+                days.insert(
+                    id,
+                    FactoryDay {
+                        status: FactoryStatus::Stopped,
+                        idle: Some(IdleReason::Disabled),
+                        feeds: Vec::new(),
+                    },
+                );
                 self.factories.insert(id, factory);
                 continue;
             }
-            let ready = factory
+            let ready_ports: Vec<bool> = factory
                 .feeds
                 .iter()
-                .all(|f| contains(&f.stock, &f.daily_stock));
+                .map(|f| contains(&f.stock, &f.daily_stock))
+                .collect();
+            let ready = ready_ports.iter().all(|r| *r);
             let mut operating = operation_charges(&factory, costs)?;
             let process = factory.process(model)?;
             let heat = charge_value(process.heat_gj_per_day * costs.external_heat_per_gj)?;
@@ -1240,20 +1317,33 @@ impl RegionalIndustry {
                 };
                 factory.waiting_days += 1;
             }
+            let mut feed_days = Vec::with_capacity(factory.feeds.len());
             // Replenish one full lot per port. Freight stays physically owned in
             // transit until arrival; factories cannot use tomorrow's delivery.
-            for index in 0..factory.feeds.len() {
+            for (index, &port_ready) in ready_ports.iter().enumerate() {
                 let feed = factory.feeds[index].clone();
-                if contains(&feed.stock, &feed.daily_stock)
-                    || self
-                        .transit
-                        .values()
-                        .any(|t| t.factory == id && t.port == feed.port)
+                let mut outcome = |replenishment| {
+                    feed_days.push(FeedDay {
+                        port: feed.port.clone(),
+                        ready: port_ready,
+                        replenishment,
+                    })
+                };
+                if contains(&feed.stock, &feed.daily_stock) {
+                    outcome(Replenishment::NotNeeded);
+                    continue;
+                }
+                if self
+                    .transit
+                    .values()
+                    .any(|t| t.factory == id && t.port == feed.port)
                 {
+                    outcome(Replenishment::InTransit);
                     continue;
                 }
                 match self.procure(region, &factory, index, next_day, &mut emissions, funds) {
                     Ok(Some((cost, transport, disposal))) => {
+                        outcome(Replenishment::Procured);
                         funds -= cost + transport + disposal;
                         if cost > 0 {
                             charges.push((
@@ -1281,16 +1371,39 @@ impl RegionalIndustry {
                             merge(&mut factory.feeds[index].stock, &feed.daily_stock)?;
                         }
                     }
-                    Ok(None)
-                    | Err(RegionalError::Unavailable(_))
-                    | Err(RegionalError::World(chemifacta_world::WorldError::Insufficient))
-                    | Err(RegionalError::Logistics(
-                        chemifacta_logistics::LogisticsError::Capacity,
-                    ))
-                    | Err(RegionalError::Environment(_)) => {}
-                    Err(e) => return Err(e),
+                    Ok(None) => outcome(Replenishment::Funds),
+                    Err(e) => {
+                        let cause = match &e {
+                            RegionalError::Unavailable(_) => RefusalCause::Unavailable,
+                            RegionalError::World(chemifacta_world::WorldError::Insufficient) => {
+                                RefusalCause::DepositInsufficient
+                            }
+                            RegionalError::Logistics(
+                                chemifacta_logistics::LogisticsError::Capacity,
+                            ) => RefusalCause::FreightCapacity,
+                            RegionalError::Environment(_) => RefusalCause::Environment,
+                            _ => return Err(e),
+                        };
+                        outcome(Replenishment::Refused {
+                            cause,
+                            detail: e.to_string(),
+                        });
+                    }
                 }
             }
+            let idle = match factory.status {
+                FactoryStatus::Running => None,
+                FactoryStatus::Waiting => Some(IdleReason::Feeds),
+                FactoryStatus::Stopped => Some(IdleReason::Funds),
+            };
+            days.insert(
+                id,
+                FactoryDay {
+                    status: factory.status,
+                    idle,
+                    feeds: feed_days,
+                },
+            );
             self.factories.insert(id, factory);
         }
         let pending = self.logistics.shipments().clone();
@@ -1361,6 +1474,7 @@ impl RegionalIndustry {
             produced,
             arrived_shipments: arrivals,
             charges,
+            factories: days,
         })
     }
     fn finish_physical(&mut self, region: &mut Region, pending: PendingStage) -> Result<StagedDay> {
@@ -1384,14 +1498,16 @@ impl RegionalIndustry {
             environment,
             charges: pending.charges,
             paid_people,
+            factories: pending.factories,
         })
     }
     /// Open-ocean boundary of a coastal region (W1): standard seawater that
     /// returns the sea exactly to its sea-level capacity at the end of today,
     /// given today's exact rain/evaporation slices and the water arriving from
-    /// every reach (the M13 reach passes its whole daily inflow volume) and
-    /// from today's water releases. The sea is net evaporative by generation
-    /// rule, so this is never negative and the sea never overflows.
+    /// every reach and from today's water releases (BAL3: what the M13
+    /// update routes into the sea, after the reaches restore their holdups).
+    /// The sea is net evaporative by generation rule, so this is never
+    /// negative and the sea never overflows.
     /// M13 has no boundary-inflow API; the parcel enters as a release into the
     /// sea node and is booked here as an ocean input, not as an emission.
     fn ocean_inflow(
@@ -1430,17 +1546,9 @@ impl RegionalIndustry {
         let annual_water = |mm: u32| u128::from(area_m2) * u128::from(mm) * 1_000_000_000;
         let rain = slice(annual_water(annual_rain_mm))?;
         let evaporation = slice(annual_water(annual_evaporation_mm))?;
-        let mut arriving = 0u128;
-        for (id, n) in self.environment.water_nodes() {
-            if *id != node {
-                arriving = checked(arriving, slice(n.annual_input.water_mass().0)?)?;
-            }
-        }
-        for e in emissions {
-            if matches!(e.release, Release::Water(_)) {
-                arriving = checked(arriving, e.stock.water_mass().0)?;
-            }
-        }
+        // BAL3: the water today's update routes into the sea, after every
+        // reach has restored the holdup that withdrawals lowered.
+        let arriving = self.environment.arriving_water(node, day, emissions)?.0;
         let capacity = u128::from(capacity_liters) * 1_000_000_000;
         let end = checked(checked(sea.stock.water_mass().0, arriving)?, rain)?;
         let end = end.saturating_sub(evaporation);

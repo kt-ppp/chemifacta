@@ -1,4 +1,8 @@
 //! BAL2 explicit fully-surveyed benchmark fixture; never a player initialization.
+//! Run: regional_day [count] [snapshot dir] [legacy]. With `legacy` (BAL3) the
+//! economy is a legacy archive and the snapshot is written by the pre-W4
+//! writers (M10 world version 2, environment version 2, economy schema 2):
+//! the formats of `chemifacta-economy/tests/fixtures/perf1`.
 use chemifacta_economy::{
     Economy, LedgerCategory,
     regional::{FactorySize, RegionalIndustry},
@@ -23,7 +27,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .find(|n| n.position == city)
         .ok_or("city route")?
         .id;
-    let mut economy = Economy::new(12)?;
+    let legacy = args.get(3).is_some_and(|a| a == "legacy");
+    let mut economy = if legacy {
+        Economy::new_legacy_archive(12)?
+    } else {
+        Economy::new(12)?
+    };
     economy.borrow("medium")?;
     if count > 1 {
         economy.credit(LedgerCategory::Sale, 100_000_000, "BAL2 benchmark capital")?;
@@ -59,8 +68,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     if let Some(dir) = args.get(2) {
         std::fs::create_dir_all(dir)?;
-        std::fs::write(format!("{dir}/world-{count}.json"), region.save_json()?)?;
-        std::fs::write(format!("{dir}/runtime-{count}.json"), engine.save_json()?)?;
+        let (world, runtime) = if legacy {
+            (region.save_json_legacy()?, engine.save_json_legacy()?)
+        } else {
+            (region.save_json()?, engine.save_json()?)
+        };
+        std::fs::write(format!("{dir}/world-{count}.json"), world)?;
+        std::fs::write(format!("{dir}/runtime-{count}.json"), runtime)?;
         std::fs::write(
             format!("{dir}/economy-{count}.json"),
             serde_json::to_vec(&economy)?,
