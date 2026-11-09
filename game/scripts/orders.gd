@@ -21,7 +21,7 @@ func _ready() -> void:
 	View.add_sandbox_bar(self, "orders", margin)
 	var shell := View.column(margin)
 	var header := View.row(shell)
-	header.add_child(View.label(tr("orders.ready.label"), "ScreenTitle"))
+	View.screen_title(header, tr("orders.ready.label"))
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(space)
@@ -248,7 +248,7 @@ static func _state_variation(order: Dictionary) -> String:
 
 
 static func quantity(mass_kg: float) -> String:
-	return _number(mass_kg) + " kg" if mass_kg >= 1.0 else _number(mass_kg * 1000) + " g"
+	return Bar.grouped(_number(mass_kg)) + " kg" if mass_kg >= 1.0 else Bar.grouped(_number(mass_kg * 1000)) + " g"
 
 
 static func _number(number: float) -> String:

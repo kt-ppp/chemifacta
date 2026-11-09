@@ -113,22 +113,38 @@ fn bases_need_a_survey_and_every_region_kind_can_be_established() {
     assert_eq!(construction.amount, -3000);
     assert_eq!(construction.region, LedgerRegion::region(3));
     assert!(world.economy().funds() < funds);
-    // A research station cannot run factories (provisional W1 rule).
+    // Outside region 1 a factory needs a factory site (W3.1, the same rule
+    // as the regional screens): neither a research station nor a pilot base
+    // can run one, of any size, and a refused build changes nothing.
     survey(&mut world, 3);
     let node = city_node(&world, 3);
-    assert!(
-        world
-            .build_factory(
-                3,
-                node,
-                chemifacta_process::soda::SodaRoute::Solvay,
-                Default::default(),
-                chemifacta_economy::regional::FactorySize::Pilot,
-                0.1,
-            )
-            .is_err()
-    );
+    let refused = |world: &mut World| {
+        for size in [
+            chemifacta_economy::regional::FactorySize::Pilot,
+            chemifacta_economy::regional::FactorySize::Industry,
+        ] {
+            let before = world.save_json().unwrap();
+            let route = chemifacta_process::soda::SodaRoute::Solvay;
+            assert!(
+                world
+                    .quote_factory(3, node, route, Default::default(), size, 0.1)
+                    .is_err()
+            );
+            assert!(matches!(
+                world.build_factory(3, node, route, Default::default(), size, 0.1),
+                Err(PlanetError::Stage {
+                    region: 3,
+                    stage: KnowledgeStage::Established
+                })
+            ));
+            assert_eq!(world.save_json().unwrap(), before);
+        }
+    };
+    refused(&mut world);
     world.establish(3, BaseKind::PilotBase).unwrap();
+    refused(&mut world);
+    assert!(world.region(3).unwrap().industry().factories().is_empty());
+    world.establish(3, BaseKind::FactorySite).unwrap();
     build_three(&mut world, 3);
 }
 

@@ -35,7 +35,7 @@ func _ready() -> void:
 	add_child(margin)
 	View.add_sandbox_bar(self, "ledger", margin)
 	var shell := View.column(margin)
-	shell.add_child(View.label(tr("ledger.ready.label"), "ScreenTitle"))
+	View.screen_title(shell, tr("ledger.ready.label"))
 	var totals := View.row(shell)
 	totals.add_theme_constant_override("separation", 16)
 	_income = _summary(totals, tr("ledger.ready.income"), "MonthIncome")

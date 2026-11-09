@@ -9,6 +9,7 @@ static var ENVIRONMENT_NOTE: String:
 	get:
 		return str(TranslationServer.translate("region_map.environment_note.environment_note"))
 const Formula = preload("res://scripts/formula_display.gd")
+const Bar = preload("res://scripts/sandbox_bar.gd")
 static var SITE_NAMES: Dictionary:
 	get:
 		return {"CentralLaboratory":str(TranslationServer.translate("region_map.site_names.central_laboratory")),"FieldStation":str(TranslationServer.translate("region_map.site_names.field_station")),"PilotPlant":str(TranslationServer.translate("region_map.site_names.pilot_plant")),"IndustrialPlant":str(TranslationServer.translate("region_map.site_names.industrial_plant"))}
@@ -411,7 +412,7 @@ func _draw_settlements() -> void:
 		draw_circle(center, 5, WARNING, false, 2.0, true)
 		var label := tr("region_map.draw_settlements.label_2") % str(city.get("id", "—"))
 		if mode == "cities":
-			label += tr("region_map.draw_settlements.text") % str(city.get("population", 0))
+			label += tr("region_map.draw_settlements.text") % Bar.grouped(str(int(city.get("population", 0))))
 		_place_label(center, label, WARNING)
 	for site: Dictionary in _data.get("sites", []):
 		var pos := _position(site)
@@ -637,7 +638,7 @@ func _measurement_text(measurement: Dictionary) -> String:
 
 
 func _city_text(city: Dictionary) -> String:
-	var lines := PackedStringArray([tr("region_map.city_text.lines") % [str(city.get("id", "—")), str(city.get("population", 0))]])
+	var lines := PackedStringArray([tr("region_map.city_text.lines") % [str(city.get("id", "—")), Bar.grouped(str(int(city.get("population", 0))))]])
 	var demand: Dictionary = city.get("demand", {})
 	var formulas := demand.keys()
 	formulas.sort()
@@ -653,7 +654,7 @@ func _number(value: float) -> String:
 		return "0"
 	if absf(value) >= 1000000.0 or absf(value) < 0.01:
 		return "%.3e" % value
-	return ("%.2f" % value).trim_suffix("0").trim_suffix("0").trim_suffix(".")
+	return Bar.grouped(("%.2f" % value).trim_suffix("0").trim_suffix("0").trim_suffix("."))
 
 func environment_point(pos: Vector2) -> Dictionary:
 	var closest: Dictionary = {}

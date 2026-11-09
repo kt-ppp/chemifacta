@@ -1,5 +1,4 @@
 extends "res://scripts/region_map.gd"
-const Bar = preload("res://scripts/sandbox_bar.gd")
 ## Same public terrain projection as M10-G; overlay contains known routes only.
 signal candidate_selected(id: int)
 const LOW := Color("3BC4B0")

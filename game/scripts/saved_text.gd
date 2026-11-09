@@ -16,6 +16,7 @@ extends RefCounted
 ## every one of those originals is written below.
 
 const Conditions = preload("res://scripts/process_conditions.gd")
+const Bar = preload("res://scripts/sandbox_bar.gd")
 
 const CHALLENGE_INSPECTION_PURPOSE := "依頼主の品質検査 #"
 const CHALLENGE_INSPECTION_METHOD := "塩商組合の品質検査"
@@ -38,7 +39,6 @@ const EXACT := {
 	"小型の試験塔": "saved_text.recovery.method_test_tower",
 	"建設": "saved_text.ledger.construction",
 	"輸送": "saved_text.ledger.transport",
-	CHALLENGE_INSPECTION_METHOD: "saved_text.challenge.inspection_method",
 	CHALLENGE_INSPECTION_NOTES: "saved_text.challenge.inspection_notes",
 	CHALLENGE_PROCEDURE_METHOD: "saved_text.challenge.procedure_method",
 	CHALLENGE_PROCEDURE_NOTES: "saved_text.challenge.procedure_notes",
@@ -83,12 +83,16 @@ const LEDGER_EXACT := {
 	"回収した塩酸": "saved_text.ledger.material_recovered_acid",
 }
 
-## Clients of generated special orders.
+## Clients of the founding region's orders (generated, data/economy/orders.toml
+## and the salt-lake challenge). W3.1: shown with the city name like the other
+## cities' clients (「セランの塩商組合」); the stored originals stay as they are.
 const ORDER_CLIENTS := {
-	"交易都市の塩商組合": "saved_text.order.client_salt_guild",
-	"交易都市のガラス工房組合": "saved_text.order.client_glass_guild",
-	"交易都市の石けん職人組合": "saved_text.order.client_soap_guild",
+	"交易都市の塩商組合": "saved_text.order.client_salt_guild_city",
+	"交易都市のガラス工房組合": "saved_text.order.client_glass_guild_city",
+	"交易都市の石けん職人組合": "saved_text.order.client_soap_guild_city",
 }
+## The salt-lake challenge's inspecting client (its notebook method line).
+const CHALLENGE_CLIENT := "交易都市の塩商組合"
 
 ## Clients of a city outside the founding region (W3): the stored original
 ## holds the planet region number; the screen shows 「{都市名}の…」.
@@ -132,8 +136,8 @@ const TEMPLATES := [
 const ORDER_TEMPLATES := [
 	["{client}の塩", "saved_text.order.salt_title", {"client": "client"}],
 	["{client}向けのソーダ灰", "saved_text.order.soda_title", {"client": "client"}],
-	["{client}で使う塩が足りない。{quantity}を{deadline}日以内に納めてほしい。質は{quality}以上で頼む。", "saved_text.order.salt_request", {"client": "client"}],
-	["{client}でソーダ灰が不足している。{quantity}を{deadline}日以内に用意してほしい。純度は{quality}以上が必要だ。", "saved_text.order.soda_request", {"client": "client"}],
+	["{client}で使う塩が足りない。{quantity}を{deadline}日以内に納めてほしい。質は{quality}以上で頼む。", "saved_text.order.salt_request", {"client": "client", "quantity": "kilograms", "deadline": "integer", "quality": "whole_percent"}],
+	["{client}でソーダ灰が不足している。{quantity}を{deadline}日以内に用意してほしい。純度は{quality}以上が必要だ。", "saved_text.order.soda_request", {"client": "client", "quantity": "kilograms", "deadline": "integer", "quality": "whole_percent"}],
 ]
 
 static var _patterns := {}
@@ -177,6 +181,8 @@ static func display(stored: Variant) -> String:
 	var text := str(stored)
 	if EXACT.has(text):
 		return str(TranslationServer.translate(EXACT[text]))
+	if text == CHALLENGE_INSPECTION_METHOD:
+		return _tr("saved_text.challenge.inspection_method").format({"client": order(CHALLENGE_CLIENT)})
 	for entry: Array in AFFIXED:
 		var prefix: String = entry[0]
 		var suffix: String = entry[1]
@@ -209,11 +215,9 @@ static func ledger(stored: Variant) -> String:
 ## orders from data/economy/orders.toml are shown as written there.
 static func order(stored: Variant) -> String:
 	var text := str(stored)
-	if ORDER_CLIENTS.has(text):
-		return _tr(ORDER_CLIENTS[text])
-	var regional: Variant = _regional_client(text)
-	if regional != null:
-		return regional
+	var client: Variant = _client(text)
+	if client != null:
+		return client
 	for entry: Array in ORDER_TEMPLATES:
 		var shown: Variant = _fill(text, entry)
 		if shown != null:
@@ -279,9 +283,19 @@ static func _value(value: String, kind: String) -> Variant:
 			if number == 0.0:
 				return "0"
 			var decimals := clampi(5 - int(floor(log(absf(number)) / log(10.0))), 0, 15)
-			return String.num(number, decimals)
+			return Bar.grouped(String.num(number, decimals))
+		"kilograms":
+			# Stored "N kg" (whole kg) -> 「1,727 kg」.
+			var amount := value.trim_suffix(" kg")
+			return Bar.grouped(amount) + " kg" if amount != value and amount.is_valid_int() else null
+		"integer":
+			return value if value.is_valid_int() else null
+		"whole_percent":
+			# Stored "N%" -> 「97%」.
+			var percent := value.trim_suffix("%")
+			return percent + "%" if percent != value and percent.is_valid_int() else null
 		"client":
-			return _tr(ORDER_CLIENTS[value]) if ORDER_CLIENTS.has(value) else _regional_client(value)
+			return _client(value)
 		"result":
 			return _tr(INSPECTION_RESULTS[value]) if INSPECTION_RESULTS.has(value) else null
 		"finding":
@@ -300,6 +314,13 @@ static func _value(value: String, kind: String) -> Variant:
 				shown.append(purity)
 			return _tr("saved_text.challenge.inspection_reasons").format({"reasons": _tr("saved_text.challenge.reason_separator").join(shown)})
 	return null
+
+
+## A client in catalog wording (「{都市名}の…組合」), or null.
+static func _client(text: String) -> Variant:
+	if ORDER_CLIENTS.has(text):
+		return _tr(ORDER_CLIENTS[text]).format({"city": _tr(REGION_CITY_KEYS[1])})
+	return _regional_client(text)
 
 
 ## A W3 city client in catalog wording, or null.

@@ -47,7 +47,20 @@ func accept(result: Dictionary) -> Dictionary:
 			measurement.uncertainty = measurement.absolute_uncertainty
 		dto.knowledge.append(item)
 	dto.facility_marker = _facility_marker(dto)
+	dto.water_body = _water_body(result)
 	return result
+
+## W3.1: {sea, salt_lake} of the shown region's water body for the 3D shore
+## band and legend. Once a base's environment owns the lake, its salinity is
+## read from the planet; display only.
+func _water_body(result: Dictionary) -> Dictionary:
+	var body: Dictionary = result.get("water_body", {})
+	var salt_lake: Variant = body.get("salt_lake")
+	if salt_lake == null and SandboxWorkspace.active and SandboxWorkspace.session != null and SandboxWorkspace.session.has_method("water_body_in"):
+		var read: Dictionary = SandboxWorkspace.session.call("water_body_in", region)
+		if read.get("ok", false):
+			salt_lake = read.get("salt_lake")
+	return {"sea": bool(body.get("sea", false)), "salt_lake": salt_lake == true}
 
 func _facility_marker(view: Dictionary) -> Vector2:
 	# WorldSession's scenario binds regional facility #1/site #2 to M8/M9.
@@ -128,6 +141,18 @@ func region_name(number: int = -1) -> String:
 func city_name(number: int = -1) -> String:
 	var key := str(region_info(number).get("city_name_key", ""))
 	return tr(key) if not key.is_empty() else ""
+
+## W3.1 subtitle of the region screen: 「{km} × {km} km ／ {地形}」.
+func subtitle() -> String:
+	var terrain: String = {1: tr("region.subtitle.salt_basin"), 2: tr("region.subtitle.coastal_port"), 3: tr("region.subtitle.coal_iron_hills"),
+		4: tr("region.subtitle.volcanic_field"), 5: tr("region.subtitle.alluvial_plain"), 6: tr("region.subtitle.arid_plateau")}.get(region, "")
+	var km := extent_km()
+	return tr("region.build_ui.subtitle") % [km, km, terrain] if not terrain.is_empty() else ""
+
+## The shown region's side in km (「40」, or 「12.5」 if not whole).
+func extent_km() -> String:
+	var km := float(dto.get("extent_m", 40000.0)) / 1000.0
+	return str(int(km)) if is_equal_approx(km, roundf(km)) else ("%.1f" % km)
 
 ## 「{画面名}（{地域名}）」 for the region-bound screens (地域・地図・立地).
 func screen_title(name: String) -> String:

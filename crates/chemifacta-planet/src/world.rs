@@ -317,14 +317,15 @@ impl World {
         Ok(value)
     }
 
-    fn factory_allowed(&self, number: RegionNumber, size: FactorySize) -> Result<()> {
+    /// W3.1 (same rule as the regional screens): outside region 1 a factory of
+    /// any size needs a factory site. A pilot base is a base for surveys; its
+    /// own facility screen comes later.
+    fn factory_allowed(&self, number: RegionNumber) -> Result<()> {
         if number == HOME_REGION {
             return Ok(());
         }
         let bases = &self.knowledge.region(number)?.bases;
-        let ok = bases.iter().any(|b| b.kind == BaseKind::FactorySite)
-            || (size == FactorySize::Pilot && bases.iter().any(|b| b.kind == BaseKind::PilotBase));
-        if ok {
+        if bases.iter().any(|b| b.kind == BaseKind::FactorySite) {
             Ok(())
         } else {
             Err(PlanetError::Stage {
@@ -343,7 +344,7 @@ impl World {
         size: FactorySize,
         design_factor: f64,
     ) -> Result<FactoryQuote> {
-        self.factory_allowed(number, size)?;
+        self.factory_allowed(number)?;
         let state = self.region(number)?;
         Ok(state.industry.quote_build_scaled(
             &state.region,
@@ -355,7 +356,7 @@ impl World {
         )?)
     }
     /// Build an M14 factory in a region. Outside region 1 this needs a
-    /// factory site (any size) or a pilot base (pilot size); provisional rule.
+    /// factory site (W3.1: a pilot base is not enough).
     #[allow(clippy::too_many_arguments)] // RegionalIndustry build inputs plus the region.
     pub fn build_factory(
         &mut self,
@@ -366,7 +367,7 @@ impl World {
         size: FactorySize,
         design_factor: f64,
     ) -> Result<u64> {
-        self.factory_allowed(number, size)?;
+        self.factory_allowed(number)?;
         self.with_region(number, |region, industry, economy| {
             Ok(industry.build_scaled_in(
                 region,

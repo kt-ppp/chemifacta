@@ -707,7 +707,8 @@ impl WorldState {
                 "elevations_m":terrain.elevations_mm().iter().map(|h|f64::from(*h)/1000.0).collect::<Vec<_>>(),
                 "geology":terrain.geology_grid().iter().map(|g|geology_name(*g)).collect::<Vec<_>>(),
                 "geology_source":crate::translation::source("RUST_WORLD_GEOLOGY_SOURCE")},
-            "lakes":lakes,"rivers":rivers,"cities":cities,"sites":sites,"facilities":facilities,
+            "lakes":lakes,"water_body":water_body(&self.region, None),
+            "rivers":rivers,"cities":cities,"sites":sites,"facilities":facilities,
             "knowledge":{"reports":reports,"estimates":latest.into_values().collect::<Vec<_>>()},
             "pending_surveys":pending,"survey_delay_days":self.analysis_days,"survey_radius_m":SURVEY_RADIUS_M,
             "limitations":[
@@ -924,6 +925,48 @@ fn site_kind(kind: SiteKind) -> &'static str {
         SiteKind::PilotPlant => "PilotPlant",
         SiteKind::IndustrialPlant => "IndustrialPlant",
     }
+}
+
+/// W3.1: a lake holding at least this much salt per litre of its water is
+/// shown as a salt lake (the white evaporite band on its shore and its legend
+/// line in the 3D region view). Display only; the simulation never reads it.
+/// 50 g/L is above seawater (about 36 g/L) and below every generated salt-basin
+/// lake (region 1 about 95 g/L, region 6 several kg/L of held salts), and far
+/// above the brackish or fresh lakes of regions 3–5 (at most about 11 g/L).
+pub(crate) const SALT_LAKE_MIN_G_PER_L: u64 = 50;
+
+/// Display class of a region's water body for the 3D view: `sea` from the
+/// terrain's open-sea boundary, `salt_lake` from the simulated lake salinity.
+/// Once the lake belongs to the environment (a base was placed) its stock is
+/// read there; without that environment `salt_lake` is null (unknown here).
+pub(crate) fn water_body(
+    region: &Region,
+    environment: Option<&chemifacta_environment::Environment>,
+) -> Value {
+    let truth = region.truth();
+    if truth.terrain().sea_level_mm().is_some() {
+        return json!({"sea":true,"salt_lake":false});
+    }
+    let salt_lake = if !region.water_is_delegated() {
+        truth.lakes().first().map(|lake| {
+            let salts = lake.stock.salts.total().map_or(0, |g| u128::from(g.0));
+            let water = u128::from(lake.stock.water.0);
+            water > 0 && salts >= water * u128::from(SALT_LAKE_MIN_G_PER_L)
+        })
+    } else {
+        environment.and_then(lake_is_salty)
+    };
+    json!({"sea":false,"salt_lake":salt_lake})
+}
+
+/// Salt-lake class of the environment's lake node (micrograms; 1 L of water
+/// is 10⁹ µg, so g/L ≥ T means solutes ≥ water × T ÷ 1000).
+pub(crate) fn lake_is_salty(environment: &chemifacta_environment::Environment) -> Option<bool> {
+    let node = environment.water_nodes().get(&environment.lake_node()?)?;
+    let total = node.stock.total().ok()?.0;
+    let water = node.stock.water_mass().0;
+    let solutes = total.checked_sub(water)?;
+    Some(water > 0 && solutes * 1000 >= water * u128::from(SALT_LAKE_MIN_G_PER_L))
 }
 
 fn check_godot_numbers(value: &Value) -> Result<(), String> {
@@ -1169,6 +1212,39 @@ fn variant(value: Value) -> Variant {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// W3.1: the salt-lake class (shore band and legend) follows the
+    /// simulated lake salinity, before and after the environment owns the
+    /// lake; the coastal port's water body is the sea.
+    #[test]
+    fn water_body_class_follows_the_simulated_lake() {
+        let config = chemifacta_planet::PlanetConfig::bundled().unwrap();
+        let expected = [
+            (1, false, true),
+            (2, true, false),
+            (3, false, false),
+            (4, false, false),
+            (5, false, false),
+            (6, false, true),
+        ];
+        for seed in [8141, 1, 12345] {
+            for (n, sea, salt_lake) in expected {
+                let class = json!({"sea":sea,"salt_lake":salt_lake});
+                let mut region = config.generate_region(seed, n).unwrap();
+                assert_eq!(water_body(&region, None), class, "seed {seed} region {n}");
+                let runtime =
+                    chemifacta_economy::regional::RegionalIndustry::new(&mut region).unwrap();
+                assert!(region.water_is_delegated());
+                let unknown = if sea { json!(false) } else { Value::Null };
+                assert_eq!(water_body(&region, None)["salt_lake"], unknown);
+                assert_eq!(
+                    water_body(&region, Some(runtime.environment())),
+                    class,
+                    "seed {seed} region {n} (environment)"
+                );
+            }
+        }
+    }
 
     fn lake_position(state: &WorldState) -> Position {
         let truth = state.region.truth();

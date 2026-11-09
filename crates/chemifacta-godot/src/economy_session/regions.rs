@@ -480,6 +480,31 @@ impl EconomySession {
         })())
     }
 
+    /// W3.1: the display class of region `n`'s water body (`sea`,
+    /// `salt_lake`) for the 3D shore band and legend, read from the
+    /// simulated lake once its water belongs to the region's environment.
+    #[func]
+    fn water_body_in(&self, region: i64) -> VarDictionary {
+        response((|| {
+            let n = region_arg(region)?;
+            if n == HOME_REGION {
+                let runtime = self
+                    .regional
+                    .as_ref()
+                    .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
+                let salt_lake = crate::world_session::lake_is_salty(runtime.environment());
+                return Ok(json!({"ok":true,"sea":false,"salt_lake":salt_lake}));
+            }
+            let state = self.planet_ref()?.region(n).map_err(planet_error)?;
+            let mut body = crate::world_session::water_body(
+                state.region(),
+                Some(state.industry().environment()),
+            );
+            body["ok"] = json!(true);
+            Ok(body)
+        })())
+    }
+
     /// Factories and warehouse of a region, with its city's market and
     /// merchant (the screen's sale dialogs and their limits).
     #[func]
@@ -497,6 +522,7 @@ impl EconomySession {
                     &mut view,
                     self.regional.as_ref(),
                     &state.factory_recovery_history,
+                    HOME_REGION,
                 );
                 view["market"] = serde_json::to_value(state.economy.market_view()).map_err(err)?;
                 view["exports"] = serde_json::to_value(state.economy.export_view()).map_err(err)?;
@@ -508,8 +534,13 @@ impl EconomySession {
             let remote = self.remote(n)?;
             let empty = Vessel::empty(VesselSpec::beaker(1e6));
             let mut view = crate::regional_view::industry_view(Some(&remote.runtime), &empty)?;
-            // Recovery readouts are recorded for region 1's factories only.
-            sanitize_factory_state(&mut view, Some(&remote.runtime), &[]);
+            // W3.1: this region's own factory recovery readouts.
+            sanitize_factory_state(
+                &mut view,
+                Some(&remote.runtime),
+                &self.live()?.factory_recovery_history,
+                n,
+            );
             let economy = &self.live()?.economy;
             view["market"] = serde_json::to_value(economy.market_view_in(n).map_err(econ_error)?)
                 .map_err(err)?;

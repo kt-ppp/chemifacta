@@ -6,7 +6,11 @@ extends SceneTree
 ## laboratory), compare sites and build a factory, produce, sell at the
 ## port's market and to its merchant (other prices and limits than region
 ## 1), deliver a port order from the region-2 warehouse (refused from region
-## 1), and save and load all regions.
+## 1), and save and load all regions. W3.1: the region screen's subtitle and
+## 3D legend per region (salt-lake band, sea beach), grouped numbers, city
+## clients of region 1, the order's request wording and warehouse source,
+## the screen headings, region-2 factory recovery readouts, and regions 4–6
+## (base → region screen → subtitle and legend → survey).
 const T = preload("res://tests/text_check.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Archive = preload("res://scripts/workspace_archive.gd")
@@ -53,17 +57,18 @@ func finish() -> void:
 			file.store_string(JSON.stringify({"shots": shots, "texts": texts, "findings": findings}, "  "))
 			file.close()
 		check(findings.is_empty(), "no internal names or placeholders on screen: %s" % JSON.stringify(findings))
-		check(shots.size() == 6, "six screenshots")
+		check(shots.size() == 6 + 8, "six W3 and eight W3.1 screenshots")
 	print("W3 PASS / %d checks" % checks if failures == 0 else "FAIL: W3 %d / %d" % [failures, checks])
 	quit(0 if failures == 0 else 1)
 
 
 ## Save a 1280×720 screenshot (capture runs only) and its visible texts.
-func shot(name: String) -> void:
+## `prefix` "w3_1" names the W3.1 review shots.
+func shot(name: String, prefix: String = "w3") -> void:
 	if output.is_empty(): return
 	for index in range(6): await process_frame
 	await RenderingServer.frame_post_draw
-	var file := "w3-%s.png" % name
+	var file := "%s-%s.png" % [prefix, name]
 	check(root.get_texture().get_image().save_png(output.path_join(file)) == OK, "save " + file)
 	shots.append(file)
 	var lines: Array[String] = []
@@ -134,7 +139,9 @@ func run() -> void:
 	if failures > 0: finish(); return
 	await port_sales()
 	await port_order()
+	await ledger_heading()
 	save_and_load()
+	await far_regions()
 	finish()
 
 
@@ -180,10 +187,22 @@ func top_bar() -> void:
 		await shot("region-choice")
 		choice.get_popup().hide()
 	check(choice.selected == 0 and heading(view) == title(tr("region.build_ui.label"), "planet.region.salt_basin"), "region 1 shown first")
+	# W3.1: region 1 is a salt lake (white band, no beach); its city label groups digits.
+	await region_view_checks(view, 1, "salt_basin", true, false)
+	var city_label := tr("region_world.build_markers.label") % [tr("planet.city.salt_basin"), Bar.grouped(str(int(region.dto.cities[0].population)))]
+	check(int(region.dto.cities[0].population) >= 1000 and city_label.contains(",") and _labels3d(view.world).has(city_label), "3D city label with grouped population: " + city_label)
+	if not output.is_empty():
+		view.overview()
+		await shot("salt-basin", "w3_1")
 	choice.select(1)
 	choice.item_selected.emit(1)
 	for index in range(8): await process_frame
 	view = current_scene
+	# W3.1: the port's water body is the sea: sand beach and blue sea in the legend.
+	await region_view_checks(view, 2, "coastal_port", false, true)
+	if not output.is_empty():
+		view.overview()
+		await shot("port-region", "w3_1")
 	check(int(region.region) == 2 and int(region.dto.region) == 2, "region 2 shown")
 	check(heading(view) == title(tr("region.build_ui.label"), "planet.region.coastal_port"), "heading: region (port)")
 	check((view.find_child("SandboxRegion", true, false) as OptionButton).selected == 1, "choice keeps region 2")
@@ -258,11 +277,20 @@ func port_factory() -> void:
 	view.selected_id = id
 	view._render_stage()
 	await shot("location")
-	var quote: Dictionary = sandbox.quote_factory(id, "solvay", 0.995, 0.25)
-	check(quote.get("ok", false) and int(quote.get("region", 0)) == 2, "port factory quote")
+	# W3.1: built with complete ammonia-recovery operating conditions (the
+	# screen's conditions path), so the factory reports actual recovery.
+	var conditions: Dictionary = JSON.parse_string(notebook.ensure_recovery().improved_conditions())
+	var factor := 0.25
+	var quote: Dictionary = sandbox.quote_factory_conditions(id, "solvay", conditions, factor)
+	if not quote.get("ok", false):
+		factor = 0.1
+		quote = sandbox.quote_factory_conditions(id, "solvay", conditions, factor)
+	check(quote.get("ok", false) and int(quote.get("region", 0)) == 2, "port factory quote: %s" % JSON.stringify(quote.get("error", {})))
+	# The recovery plant costs more than the W3 plant did: a second loan.
+	check(sandbox.borrow_loan("medium").get("ok", false), "medium loan for the recovery plant")
 	var funds := int(sandbox.state().funds)
-	var built: Dictionary = sandbox.build_factory(id, "solvay", 0.995, 0.25)
-	if not check(built.get("ok", false) and int(built.get("region", 0)) == 2, "port factory built"): return
+	var built: Dictionary = sandbox.build_factory_conditions(id, "solvay", conditions, factor)
+	if not check(built.get("ok", false) and int(built.get("region", 0)) == 2, "port factory built: %s" % JSON.stringify(built.get("error", {}))): return
 	check(int(sandbox.state().funds) == funds - int(quote.construction_cost), "construction paid")
 	var construction: Array = W2.region_entries(sandbox.state(), "construction").filter(func(e): return int(e.region.region) == 2)
 	check(construction.size() == 2, "construction booked to region 2 (site and factory)")
@@ -277,6 +305,18 @@ func port_factory() -> void:
 	print("W3 port production from day ", sandbox.state().day, " (built ", start, ")")
 	check(produced and W3.warehouse_kg(sandbox, 1) == 0.0, "soda ash in the region-2 warehouse only")
 	check(sandbox.planet_audit().get("balanced", false), "planet balance with the port factory")
+	# W3.1: the port factory's own recovery readouts (region 2 only).
+	var port_state: Dictionary = sandbox.regional_state(2)
+	var history: Array = port_state.get("recovery_history", [])
+	var factory: Dictionary = port_state.factories[0]
+	check(not history.is_empty() and history.all(func(h): return int(h.region) == 2 and int(h.factory_id) == int(factory.id)), "port recovery readouts recorded for the region-2 factory")
+	check(factory.get("ammonia_recovery_conditions") is Dictionary and factory.get("actual_recovery") is Dictionary, "port factory: recovery conditions and its actual readout")
+	if not history.is_empty():
+		var last: Dictionary = history[-1]
+		check(str(last.display) == tr("RUST_ECONOMY_RECOVERY_HISTORY").replace("{:.2}", "%.2f" % (float(last.recovery_fraction) * 100.0)).replace("{}", str(int(last.start_day))), "readout wording of the recovery history")
+	check(sandbox.regional_state(1).get("recovery_history", []).is_empty(), "region 1 shows no port readout")
+	var imported: Dictionary = sandbox.session.call("record_factory_recovery", notebook.notebook)
+	check(imported.get("ok", false) and int(imported.imported_count) == 0 and imported.recovery_history.any(func(h): return int(h.region) == 2), "port readouts already imported into the research notebook")
 
 
 ## Sell at the port: market (port price) and merchant (7 silver/kg, 60 t).
@@ -285,6 +325,20 @@ func port_sales() -> void:
 	var view: Control = current_scene
 	var inventory: Node = view.inventory
 	inventory.refresh()
+	# W3.1: the port factory's recovery panel and actual recovery in the region screen.
+	var factory_id := int(sandbox.regional_state(2).factories[0].id)
+	var readouts: Array = sandbox.regional_state(2).get("recovery_history", [])
+	var actual := inventory.find_child("FactoryRecoveryActual_%d" % factory_id, true, false) as Label
+	check(actual != null and not readouts.is_empty() and actual.text == str(readouts[0].display), "region-2 factory shows its actual recovery")
+	check(_texts(inventory).contains(tr("regional_inventory.refresh.label_5")), "region-2 factory shows its ammonia recovery conditions")
+	if not output.is_empty() and actual != null:
+		var recovery_scroll: Node = inventory.get_parent()
+		while recovery_scroll != null and not recovery_scroll is ScrollContainer:
+			recovery_scroll = recovery_scroll.get_parent()
+		if recovery_scroll != null:
+			for index in range(2): await process_frame
+			recovery_scroll.ensure_control_visible(actual)
+		await shot("port-recovery", "w3_1")
 	var sell := inventory.find_child("WarehouseSell_Na2CO3", true, false) as Button
 	if not check(sell != null, "sell button in the region-2 warehouse"): return
 	var quote: Dictionary = sandbox.quote_sale("Na2CO3", false)
@@ -344,8 +398,17 @@ func port_order() -> void:
 	check(sandbox.accept_order(str(order.id)).get("ok", false), "accept the port order")
 	await screen("orders")
 	var view: Control = current_scene
+	check(heading(view) == "CHEMIFACTA" + tr("research_notebook.screen_title.separator") + tr("orders.ready.label"), "W3.1 orders heading")
 	view.select_order(str(order.id))
 	for index in range(2): await process_frame
+	# W3.1: the request wording with a grouped quantity and a whole percentage.
+	var request := tr("saved_text.order.soda_request").format({"client": SavedText.order(order.client), "quantity": Bar.grouped("%.0f" % float(order.minimum_mass_kg)) + " kg", "deadline": str(int(order.deadline_days)), "quality": str(roundi(float(order.minimum_purity) * 100.0)) + "%"})
+	check(SavedText.order(order.request) == request and _texts(view).contains(request), "request wording: " + SavedText.order(order.request))
+	# Region 1's orders name the city (セラン), on cards and in the detail.
+	var home_orders: Array = sandbox.state().orders.filter(func(o): return int(o.get("region", 1)) == 1)
+	var home_clients: Array = ["saved_text.order.client_salt_guild_city", "saved_text.order.client_glass_guild_city", "saved_text.order.client_soap_guild_city"].map(func(k): return tr(k).format({"city": tr("planet.city.salt_basin")}))
+	check(not home_orders.is_empty() and home_orders.all(func(o): return SavedText.order(o.client) in home_clients), "region-1 clients shown with the city name")
+	check(home_clients.any(func(c): return _texts(view.find_child("OrderListScroll", true, false)).contains(c)), "a region-1 client on the order cards")
 	var destination := view.find_child("OrderDestination", true, false) as Label
 	check(destination != null and destination.text == tr("orders.refresh.destination") % [tr("planet.city.coastal_port"), tr("planet.region.coastal_port")], "destination: the port city (region 2)")
 	var texts := _texts(view)
@@ -366,6 +429,14 @@ func port_order() -> void:
 	check(region.set_region(2).get("ok", false), "show region 2 for the delivery")
 	var stock := W3.warehouse_kg(sandbox, 2)
 	view.refresh()
+	# W3.1: the warehouse source names its region (「倉庫（オルデ湾）」).
+	var source := view.find_child("SubmissionVessel", true, false) as OptionButton
+	var labelled := tr("sandbox_workspace.delivery_sources.label") % tr("planet.region.coastal_port")
+	check(source != null and range(source.item_count).any(func(i): return source.get_item_text(i) == labelled), "delivery source: " + labelled)
+	if source != null:
+		for index in range(source.item_count):
+			if source.get_item_text(index) == labelled: source.select(index)
+	await shot("order", "w3_1")
 	var delivered: Dictionary = view.submit_vessel("warehouse")
 	check(delivered.get("ok", false) and int(delivered.get("credited_funds", 0)) == int(order.reward), "delivered from the region-2 warehouse: %s" % JSON.stringify(delivered.get("failure_messages", delivered.get("error", {}))))
 	check(stock > 0.0 and W3.warehouse_kg(sandbox, 2) == 0.0, "the region-2 lot was consumed")
@@ -387,6 +458,8 @@ func save_and_load() -> void:
 	var planet := W2.comparable(sandbox.planet_state())
 	var port := JSON.stringify(sandbox.regional_state(2))
 	var view := JSON.stringify(region.dto)
+	var view_parts := {}
+	for key in region.dto: view_parts[key] = JSON.stringify(region.dto[key])
 	var funds := int(sandbox.state().funds)
 	var world: String = region.session.save_json()
 	if not check(notebook.save_workspace(SAVE).ok, "save"): return
@@ -400,7 +473,10 @@ func save_and_load() -> void:
 	if not check(notebook.load_workspace(SAVE).ok, "load"): return
 	check(int(region.region) == 2, "the shown region returns")
 	check(W2.comparable(sandbox.planet_state()) == planet and JSON.stringify(sandbox.regional_state(2)) == port and int(sandbox.state().funds) == funds and region.session.save_json() == world, "all regions, markets and the economy return")
-	check(JSON.stringify(region.dto) == view and region.dto.pending_surveys.size() == 1, "the port's map and pending sample return")
+	if not check(JSON.stringify(region.dto) == view and region.dto.pending_surveys.size() == 1, "the port's map and pending sample return"):
+		for key in region.dto:
+			if JSON.stringify(region.dto[key]) != str(view_parts.get(key, "")):
+				printerr("W3 dto differs: ", key)
 	check(sandbox.advance_days(1).ok, "advance after load")
 	check(W2.comparable(sandbox.planet_state()) == next_planet and JSON.stringify(sandbox.regional_state(2)) == next_port, "the same next day after load")
 	check(sandbox.planet_audit().get("balanced", false), "planet balance after load")
@@ -417,3 +493,83 @@ func _collect(node: Node, lines: Array) -> void:
 		lines.append(node.text)
 	for child in node.get_children():
 		_collect(child, lines)
+
+
+## W3.1: the region screen of region `number`: subtitle 「40 × 40 km ／ {地形}」
+## and a legend of only what the region has (salt-lake band, sea beach).
+func region_view_checks(view: Control, number: int, kind: String, salt_lake: bool, sea: bool) -> void:
+	for index in range(2): await process_frame
+	var subtitle := view.find_child("RegionSubtitle", true, false) as Label
+	var km := str(int(float(region.dto.extent_m) / 1000.0))
+	check(subtitle != null and subtitle.visible and subtitle.text == tr("region.build_ui.subtitle") % [km, km, tr("region.subtitle." + kind)], "region %d subtitle" % number)
+	var water: Dictionary = region.dto.get("water_body", {})
+	check(bool(water.get("salt_lake", false)) == salt_lake and bool(water.get("sea", false)) == sea, "region %d water body: salt lake %s, sea %s" % [number, salt_lake, sea])
+	var legend: String = view.legend.text
+	check(legend.begins_with(tr("region.legend.extent") % km) and legend.contains(tr("region.legend.city")) and legend.ends_with(tr("region.legend.controls")), "region %d legend frame" % number)
+	check(legend.contains(tr("region.legend.salt_shore")) == salt_lake, "region %d legend: salt-lake band only with a salt lake" % number)
+	check(legend.contains(tr("region.legend.sand_shore")) == sea and legend.contains(tr("region.legend.sea")) == sea, "region %d legend: beach and sea only with the sea" % number)
+	check(legend.contains(tr("region.legend.facility")) == (number == 1), "region %d legend: the clickable facility only in region 1" % number)
+	var shore := 2 if sea else (1 if salt_lake else 0)
+	check(int(view.world.material.get_shader_parameter("shore")) == shore, "region %d 3D shore band %d" % [number, shore])
+
+
+func _labels3d(node: Node) -> Array:
+	var found: Array = []
+	if node is Label3D:
+		found.append(node.text)
+	for child in node.get_children():
+		found.append_array(_labels3d(child))
+	return found
+
+
+## W3.1: the ledger heading has the same form as the other screens.
+func ledger_heading() -> void:
+	await screen("ledger")
+	check(heading(current_scene) == "CHEMIFACTA" + tr("research_notebook.screen_title.separator") + tr("ledger.ready.label"), "W3.1 ledger heading")
+	await shot("ledger", "w3_1")
+	# Leave the ledger: it rebuilds every row on each day the test advances.
+	# (Back to the orders screen, where W3 saved and loaded.)
+	await screen("orders")
+
+
+## W3.1 (W1.2): regions 4–6 take a base; each opens in the region screen
+## with its subtitle and legend and can be surveyed. A pilot base surveys but
+## cannot run a factory (W3.1: the planet asks for a factory site too).
+func far_regions() -> void:
+	for number in [4, 5, 6]:
+		check(sandbox.send_expedition(number).get("ok", false), "survey party to region %d" % number)
+	var latest := 0
+	for number in [4, 5, 6]:
+		latest = maxi(latest, int(W2.region(sandbox.planet_state(), number).expedition.arrival_day))
+	if not check(W2.advance_until(sandbox, latest), "reports from regions 4–6"): return
+	var plans := {4: ["research_station", "volcanic_field", false], 5: ["pilot_base", "alluvial_plain", false], 6: ["factory_site", "arid_plateau", true]}
+	for number: int in plans:
+		var plan: Array = plans[number]
+		check(sandbox.establish_base(number, plan[0]).get("ok", false), "%s in region %d" % [plan[0], number])
+	check(region.regions().map(func(r): return int(r.region)) == [1, 2, 3, 4, 5, 6], "every region has a base")
+	for number: int in plans:
+		var plan: Array = plans[number]
+		check(region.set_region(number).get("ok", false), "show region %d" % number)
+		await screen("region")
+		var view: Control = current_scene
+		check(heading(view) == title(tr("region.build_ui.label"), "planet.region." + plan[1]), "region %d heading" % number)
+		await region_view_checks(view, number, plan[1], plan[2], false)
+		if not output.is_empty():
+			view.overview()
+			await shot("region-%d" % number, "w3_1")
+		var at := Vector2(float(region.dto.cities[0].x_m) + 700.0, float(region.dto.cities[0].z_m) + 700.0)
+		var today := int(sandbox.state().day)
+		var days := int(region.region_info(number).analysis_days)
+		# Without a research station: 2 days + the fewest route days to region 1 (11, 14, 19).
+		check(days == (2 if plan[0] == "research_station" else 2 + int({4: 11, 5: 14, 6: 19}[number])), "region %d analysis days %d" % [number, days])
+		var surveyed: Dictionary = region.survey(at)
+		check(surveyed.get("ok", false) and int(surveyed.due_day) + 1 == today + days and region.dto.pending_surveys.size() == 1, "region %d survey requested (result on day %d)" % [number, today + days])
+		if plan[0] == "pilot_base":
+			var refused: Dictionary = sandbox.build_factory(0, "solvay", 0.995, 0.25)
+			check(not refused.get("ok", true) and str(refused.error.message) == tr("RUST_REGION_ERROR_FACTORY_SITE"), "a pilot base runs no factory")
+	# The research station's analysis in region 4 arrives in 2 days.
+	check(region.set_region(4).get("ok", false), "show region 4 for its result")
+	var due := int(region.dto.pending_surveys[0].due_day) + 1 if not region.dto.pending_surveys.is_empty() else -1
+	if check(due > 0 and W2.advance_until(sandbox, due), "advance to the region-4 result"):
+		check(region.dto.pending_surveys.is_empty() and region.dto.knowledge.size() == 1, "region 4 result arrives")
+	check(sandbox.planet_audit().get("balanced", false), "planet balance with six regions")

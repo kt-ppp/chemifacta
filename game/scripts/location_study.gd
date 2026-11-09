@@ -318,7 +318,7 @@ func _render_stage() -> void:
 	energy.text = tr("location_study.render_stage.energy_text_2") % [float(item.energy_gj_per_t),float(item.co2_kg_per_t)]
 	var lines := PackedStringArray()
 	for flow: Dictionary in item.get("flows",[]):
-		lines.append(tr("location_study.render_stage.text_2") % [_material_name(str(flow.get("material",""))),float(flow.get("kg_per_t",0)),float(flow.get("distance_km",0)),Bar.grouped("%.3f" % float(flow.get("cost_per_t",0)))])
+		lines.append(tr("location_study.render_stage.text_2") % [_material_name(str(flow.get("material",""))),Bar.grouped("%.1f" % float(flow.get("kg_per_t",0))),float(flow.get("distance_km",0)),Bar.grouped("%.3f" % float(flow.get("cost_per_t",0)))])
 	flow_details.text = "\n".join(lines)
 	legend.text = tr("location_study.render_stage.legend_text_2") % [Bar.grouped("%.0f" % map.minimum_cost),Bar.grouped("%.0f" % map.maximum_cost)]
 
@@ -387,7 +387,7 @@ func request_construction() -> Dictionary:
 			_show_error(variant)
 			return variant
 		var index := picker.item_count
-		picker.add_item(tr("location_study.request_construction.text") % [str(factor), float(variant.product_kg_per_day)])
+		picker.add_item(tr("location_study.request_construction.text") % [str(factor), Bar.grouped("%.1f" % float(variant.product_kg_per_day))])
 		picker.set_item_metadata(index, factor)
 		if is_equal_approx(factor, capacity_factor): picker.select(index)
 	var update_quote := func(index: int):

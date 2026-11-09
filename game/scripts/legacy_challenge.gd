@@ -92,7 +92,7 @@ func refresh() -> void:
 	_submission.add_child(View.label(tr("legacy_challenge.refresh.label_8"), "MutedLabel", true))
 	_submission.add_child(HSeparator.new())
 	_submission.add_child(View.label(tr("legacy_challenge.refresh.label_9") if state.completed else tr("legacy_challenge.refresh.label_10"), "SuccessLabel" if state.completed else "MutedLabel"))
-	_submission.add_child(View.label(tr("legacy_challenge.refresh.label_11") % int(state.total_funds), "MonoLabel"))
+	_submission.add_child(View.label(tr("legacy_challenge.refresh.label_11") % preload("res://scripts/sandbox_bar.gd").grouped(str(int(state.total_funds))), "MonoLabel"))
 	_submission.add_child(View.label(tr("legacy_challenge.refresh.label_12"), "NoteLabel", true))
 	if state.inspections.is_empty():
 		_history.add_child(View.label(tr("legacy_challenge.refresh.label_13"), "SectionTitle"))

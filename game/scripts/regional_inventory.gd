@@ -163,7 +163,7 @@ static func method_name(method: String) -> String:
 	return str(TranslationServer.translate("regional_inventory.method_name.text")) if method in ["solvay", "Solvay", "ammonia"] else str(TranslationServer.translate("regional_inventory.method_name.text_2"))
 
 static func quantity(kg: float) -> String:
-	return "%.3f kg" % kg
+	return Bar.grouped("%.3f" % kg) + " kg"
 
 static func stream_name(stream: Dictionary) -> String:
 	return Formula.format_formula(str(stream.get("component", stream.get("material", ""))), 0)

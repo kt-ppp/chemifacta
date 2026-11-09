@@ -546,7 +546,7 @@ legacy_challenge.refresh.label_7,乾燥した固体か残渣の容器を選ん�
 legacy_challenge.refresh.label_8,検査結果は研究ノートにも残ります。不合格のときは、測定値と工程を見比べて、次の実験を考えましょう。
 legacy_challenge.refresh.label_9,✓ 合格済み
 legacy_challenge.refresh.label_10,・研究中（未合格）
-legacy_challenge.refresh.label_11,受け取った報酬の合計  %d 銀
+legacy_challenge.refresh.label_11,受け取った報酬の合計  %s 銀
 legacy_challenge.refresh.label_12,同じ評価で再び提出しても、報酬は重ねて受け取れません。主張の評価は、記録された証拠に基づきます。
 legacy_challenge.refresh.label_13,まだ提出していません
 legacy_challenge.refresh.label_14,依頼主が測った純度と提出量、不合格の理由が、ここに届きます。
@@ -648,7 +648,7 @@ location_study.render_stage.text, ／ 最安
 location_study.render_stage.selected_total_text_2,%s 銀/t
 location_study.render_stage.energy_text_2,"エネルギー %.3f GJ/t
 工程 CO₂ %.2f kg/t（輸送の排出は含めていません）"
-location_study.render_stage.text_2,"%s  %.1f kg/t
+location_study.render_stage.text_2,"%s  %s kg/t
   %.2f km・%s 銀/t"
 location_study.render_stage.legend_text_2,"低費用 ◀ 青緑 — 桃 ▶ 高費用 ／ %s〜%s 銀/t
 黄枠＝最安 ／ 白枠＝選択中 ／ ×＝経路か供給が足りない ／ 数値をクリックで内訳を表示"
@@ -676,7 +676,7 @@ location_study.material_name.sulfuric_acid,硫酸
 location_study.material_name.solid_waste,固体残渣
 location_study.material_name.liquid_waste,廃液
 location_study.material_name.recovered_acid,回収塩酸
-location_study.request_construction.text,規模：基準の %s 倍（設計能力 %.1f kg/日）
+location_study.request_construction.text,規模：基準の %s 倍（設計能力 %s kg/日）
 location_study.request_construction.dialog_text,"
 アンモニアの回収
 塔の形式："
@@ -866,7 +866,13 @@ region.build_ui.button,1 日進める
 region.build_ui.button_2,2 日進める
 region.build_ui.button_3,保存
 region.build_ui.button_4,読込
-region.build_ui.subtitle,40 × 40 km ／ 乾燥盆地
+region.build_ui.subtitle,%s × %s km ／ %s
+region.subtitle.salt_basin,乾燥盆地
+region.subtitle.coastal_port,海に面した湾
+region.subtitle.coal_iron_hills,炭田と鉄鉱の丘陵
+region.subtitle.volcanic_field,火山のカルデラ
+region.subtitle.alluvial_plain,大河の流れる平野
+region.subtitle.arid_plateau,乾燥した高原の盆地
 region.build_ui.button_5,地域全景
 region.build_ui.button_6,塩湖施設へ
 region.build_ui.button_7,真上
@@ -884,13 +890,14 @@ region.build_ui.label_3,"△ 地理と気候は、この世界のために作っ
 region.build_ui.status,地域の地点を選んで試料採取を指示できます。
 region.build_ui.label_4,どの画面を見ていても、地域は同じ計算で毎日更新されます。地形の細部は表示だけの違いです。
 region.refresh.day_label_text,第 %d 日
-region.refresh.text,"40 km 四方 ／ 北は −Z 方向、東は +X 方向
-白：塩湖の岸の析出帯（表示のみ）
-青緑：湖・河道
-建物群：都市
-青緑の施設の表示：クリックで施設画面へ
-
-移動：WASD またはドラッグ
+region.legend.extent,%s km 四方 ／ 北は −Z 方向、東は +X 方向
+region.legend.salt_shore,白：塩湖の岸の析出帯（表示のみ）
+region.legend.sand_shore,砂色：海岸の砂浜（表示のみ）
+region.legend.water,青緑：湖・河道
+region.legend.sea,青：海
+region.legend.city,建物群：都市
+region.legend.facility,青緑の施設の表示：クリックで施設画面へ
+region.legend.controls,"移動：WASD またはドラッグ
 ズーム：ホイール
 回転：右ドラッグまたは Q/E
 傾き：PgUp・PgDn"
@@ -934,7 +941,7 @@ region_map.legend_text.text_5,"○：都市 ／ □：研究拠点 ／ ◇：設
 人口と需要は、ゲームのために設定した値です。需要は kg/日で表示します。
 この地図には、需要の充足・工程の生産・輸送は含めていません。"
 region_map.legend_text.text_6,"標高 %.0f〜%.0f m ／ 明：高地、暗：低地
-乾燥盆地の標高による色分けと陰影です（陰影だけ高さを強調しています）。
+標高による色分けと陰影です（陰影だけ高さを強調しています）。
 青：水系 ／ ○：都市 ／ □：研究拠点 ／ ◇：設備
 格子の目盛りは地域内の距離（km）です。地図をクリックすると地点を選べます。"
 region_map.location_text.text,地域データがありません。
@@ -1304,7 +1311,7 @@ sandbox_bar.ready.arrears_text,返済が滞っています
 sandbox_bar.refresh.day_text,第 %d 日
 sandbox_bar.refresh.funds_text,資金 
 sandbox_bar.refresh.balance_text,本日の収支 
-sandbox_workspace.delivery_sources.label,倉庫
+sandbox_workspace.delivery_sources.label,倉庫（%s）
 title.show_title.button,はじめから
 title.show_title.label,研究機関を立ち上げ、自由に発展させます。
 title.show_title.button_2,つづきから
@@ -1648,7 +1655,7 @@ RUST_WORLD_ERROR_NOT_STARTED,地域がまだ用意されていません。保存
 RUST_INDUSTRY_FLOW_COMPARISON,"
 {}：{} → {}。"
 RUST_INDUSTRY_LIST_SEPARATOR,・
-saved_text.challenge.inspection_method,塩商組合の品質検査
+saved_text.challenge.inspection_method,{client}の品質検査
 saved_text.challenge.inspection_notes,依頼主から受け取った、測定値と品質についての所見。
 saved_text.challenge.inspection_purpose,依頼主の品質検査 #%d
 saved_text.challenge.procedure_method,提出工程の再現記録
@@ -1702,16 +1709,13 @@ saved_text.ledger.material_soda_ash,ソーダ灰
 saved_text.ledger.material_residue,残渣
 saved_text.ledger.material_liquid_waste,廃液
 saved_text.ledger.material_recovered_acid,回収した塩酸
-saved_text.order.client_salt_guild,交易都市の塩商組合
-saved_text.order.client_glass_guild,交易都市のガラス工房組合
-saved_text.order.client_soap_guild,交易都市の石けん職人組合
 saved_text.order.client_salt_guild_city,{city}の塩商組合
 saved_text.order.client_glass_guild_city,{city}のガラス工房組合
 saved_text.order.client_soap_guild_city,{city}の石けん職人組合
 saved_text.order.salt_title,{client}向けの塩
 saved_text.order.soda_title,{client}向けのソーダ灰
-saved_text.order.salt_request,{client}で使う塩が足りない。{quantity}を{deadline}日以内に納めてほしい。質は{quality}以上で頼む。
-saved_text.order.soda_request,{client}でソーダ灰が不足している。{quantity}を{deadline}日以内に用意してほしい。純度は{quality}以上が必要だ。
+saved_text.order.salt_request,{client}で使う塩が足りない。{quantity} を {deadline} 日以内に納めてほしい。質は {quality} 以上で頼む。
+saved_text.order.soda_request,{client}でソーダ灰が不足している。{quantity} を {deadline} 日以内に用意してほしい。純度は {quality} 以上が必要だ。
 sandbox_bar.navigation.planet,惑星
 planet.screen.title,惑星
 planet.map.city,%s 人口 約 %d 万人

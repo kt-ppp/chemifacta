@@ -1,6 +1,7 @@
 extends Node3D
 ## Presentation only. Never generates/changes authoritative terrain or inventory.
 const Rig = preload("res://scripts/region_camera.gd")
+const Bar = preload("res://scripts/sandbox_bar.gd")
 const FONT = preload("res://assets/fonts/NotoSansJP.ttf")
 static var SITE_NAMES: Dictionary:
 	get:
@@ -90,6 +91,7 @@ func build(dto: Dictionary, lightweight: bool = true) -> void:
 	material = ShaderMaterial.new()
 	material.shader = preload("res://assets/shaders/region_ground.gdshader")
 	material.set_shader_parameter("lake_level",lake_level)
+	material.set_shader_parameter("shore",shore_kind(dto))
 	var chunk_size := extent / 8.0
 	# Store three independently bounded meshes per chunk; distance only changes display.
 	for z in range(8):
@@ -226,15 +228,24 @@ func _build_water() -> void:
 		water.mesh = mesh
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://assets/shaders/region_water.gdshader")
+	mat.set_shader_parameter("sea",bool(data.get("water_body",{}).get("sea",false)))
 	water.material_override = mat
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
 	_water_level = lake_level
 
+## W3.1: the shore band of the region's water body (display only):
+## 1 salt lake (white evaporite band), 2 sea (sand beach), 0 none.
+static func shore_kind(dto: Dictionary) -> int:
+	var water: Dictionary = dto.get("water_body", {})
+	if bool(water.get("sea", false)): return 2
+	return 1 if bool(water.get("salt_lake", false)) else 0
+
 func update_public_state(dto: Dictionary) -> void:
 	data = dto
 	lake_level = float(dto.lake_level_m)
 	material.set_shader_parameter("lake_level",lake_level)
+	material.set_shader_parameter("shore",shore_kind(dto))
 	if not is_equal_approx(_water_level,lake_level):
 		_build_water()
 	var snapshot := JSON.stringify(dto.get("regional_factories", []))
@@ -321,7 +332,7 @@ func _build_markers() -> void:
 			var h := rng.randf_range(6,24)
 			var scale := Vector3(rng.randf_range(10,30),h,rng.randf_range(12,32))
 			mm.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(scale),Vector3(p.x,height_at(p.x,p.y)+h*0.5,p.y)))
-		_label(Vector3(center.x,height_at(center.x,center.y)+70,center.y),tr("region_world.build_markers.label") % [RegionWorkspace.city_name(), str(city.population)],Color("f0d19c"),Vector2(0,24))
+		_label(Vector3(center.x,height_at(center.x,center.y)+70,center.y),tr("region_world.build_markers.label") % [RegionWorkspace.city_name(), Bar.grouped(str(int(city.population)))],Color("f0d19c"),Vector2(0,24))
 	for site in data.sites:
 		if _regional_factory_at(Vector2(float(site.x_m), float(site.z_m))): continue
 		if int(site.id)==2 and data.facility_marker.is_finite():

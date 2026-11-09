@@ -180,7 +180,8 @@ func submit_order(id: String, vessel: String) -> Dictionary:
 func delivery_sources(_order_id: Variant) -> Array:
 	var sources: Array = []
 	if not regional_state().get("warehouse", []).is_empty():
-		sources.append({"id": "warehouse", "label": tr("sandbox_workspace.delivery_sources.label")})
+		# W3.1: 「倉庫（{地域名}）」 — the shown region's warehouse.
+		sources.append({"id": "warehouse", "label": tr("sandbox_workspace.delivery_sources.label") % RegionWorkspace.region_name()})
 	NotebookWorkspace.ensure_sessions()
 	var lab: Dictionary = NotebookWorkspace.lab.get_player_state()
 	for vessel: Dictionary in lab.get("vessels", []):

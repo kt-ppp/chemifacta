@@ -67,6 +67,10 @@ fn is_home_region(region: &u32) -> bool {
 struct FactoryRecoveryMeasurement {
     factory_id: u64,
     day: u64,
+    /// W3.1: the planet region of the factory (absent: region 1, so saves
+    /// written before W3.1 keep their bytes). Factory ids are per region.
+    #[serde(default = "home_region", skip_serializing_if = "is_home_region")]
+    region: u32,
     conditions: RecoveryConditions,
     feed_water_kg: f64,
     feed_ammonia_mol_per_kg_water: f64,
@@ -75,10 +79,17 @@ struct FactoryRecoveryMeasurement {
 
 impl FactoryRecoveryMeasurement {
     fn aliquot(&self) -> String {
-        format!("factory-{}-day-{}", self.factory_id, self.day)
+        if self.region == HOME_REGION {
+            format!("factory-{}-day-{}", self.factory_id, self.day)
+        } else {
+            format!(
+                "region-{}-factory-{}-day-{}",
+                self.region, self.factory_id, self.day
+            )
+        }
     }
     fn view(&self) -> Value {
-        json!({"factory_id":self.factory_id,"start_day":self.day,"end_day":self.day,
+        json!({"factory_id":self.factory_id,"region":self.region,"start_day":self.day,"end_day":self.day,
             "recovery_fraction":self.recovery.value,"maximum_error":self.recovery.maximum_error,
             "display":crate::translation::format_source("RUST_ECONOMY_RECOVERY_HISTORY", &[("{:.2}", format!("{:.2}", self.recovery.value*100.0)), ("{}", format!("{}", self.day)), ("{}", format!("{}", self.day))])})
     }
@@ -86,6 +97,7 @@ impl FactoryRecoveryMeasurement {
         self.conditions.validate().map_err(err)?;
         let m = &self.recovery;
         if self.factory_id == 0
+            || self.region == 0
             || self.day == 0
             || self.day >= current_day
             || !self.feed_water_kg.is_finite()
@@ -239,7 +251,7 @@ impl State {
         let mut previous = None;
         for measurement in &self.factory_recovery_history {
             measurement.validate(current_day)?;
-            let key = (measurement.day, measurement.factory_id);
+            let key = (measurement.day, measurement.region, measurement.factory_id);
             if previous.is_some_and(|old| old >= key) {
                 return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
             }
@@ -847,6 +859,7 @@ impl EconomySession {
                 &mut view,
                 self.regional.as_ref(),
                 &state.factory_recovery_history,
+                HOME_REGION,
             );
             Ok(view)
         })())
@@ -1201,7 +1214,17 @@ impl EconomySession {
             // This gate is essential: a quote, stopped plant or waiting day is
             // never evidence. Readouts are acquired only for committed output.
             next.factory_recovery_history
-                .extend(measure_factory_recovery(&runtime, &report.produced)?);
+                .extend(measure_factory_recovery(
+                    &runtime,
+                    &report.produced,
+                    HOME_REGION,
+                )?);
+            // W3.1: the other regions' factories are read the same way.
+            for (&n, region_day) in day.regions.iter().filter(|(n, _)| **n != HOME_REGION) {
+                let industry = planet.region(n).map_err(planet_error)?.industry();
+                next.factory_recovery_history
+                    .extend(measure_factory_recovery(industry, &region_day.produced, n)?);
+            }
             let mut produced = !report.produced.is_empty();
             if can_run
                 && report.economy.labor_paid
@@ -1768,11 +1791,14 @@ fn known_factory_quote(
         "sources":sources,"prediction":prediction,"economics_available":false})
 }
 
+/// `history` is the whole institution's; only `region`'s readouts are shown.
 fn sanitize_factory_state(
     view: &mut Value,
     runtime: Option<&RegionalIndustry>,
     history: &[FactoryRecoveryMeasurement],
+    region: u32,
 ) {
+    let history: Vec<_> = history.iter().filter(|h| h.region == region).collect();
     for row in view["factories"].as_array_mut().into_iter().flatten() {
         let factory = row["id"]
             .as_u64()
@@ -1788,19 +1814,15 @@ fn sanitize_factory_state(
             .iter()
             .rev()
             .find(|h| row["id"].as_u64() == Some(h.factory_id));
-        row["actual_recovery"] = actual.map_or(Value::Null, FactoryRecoveryMeasurement::view);
+        row["actual_recovery"] = actual.map_or(Value::Null, |h| h.view());
     }
-    view["recovery_history"] = json!(
-        history
-            .iter()
-            .map(FactoryRecoveryMeasurement::view)
-            .collect::<Vec<_>>()
-    );
+    view["recovery_history"] = json!(history.iter().map(|h| h.view()).collect::<Vec<_>>());
 }
 
 fn measure_factory_recovery(
     runtime: &RegionalIndustry,
     produced: &[u64],
+    region: u32,
 ) -> Result<Vec<FactoryRecoveryMeasurement>, String> {
     use chemifacta_core::species::Phase;
     use chemifacta_economy::regional::FactoryStatus;
@@ -1849,17 +1871,17 @@ fn measure_factory_recovery(
         let fraction = metrics
             .ammonia_recovery_fraction
             .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
-        let aliquot = format!("factory-{id}-day-{}", runtime.day());
-        let measurement = FactoryRecoveryMeasurement {
+        let mut measurement = FactoryRecoveryMeasurement {
             factory_id: id,
             day: runtime.day(),
+            region,
             conditions,
             feed_water_kg: (water_rate * factory.product_kg_per_day / metrics.product_kg_s * 1e6)
                 .round()
                 / 1e6,
             feed_ammonia_mol_per_kg_water: (ammonia_rate / water_rate * 1e6).round() / 1e6,
             recovery: chemifacta_lab::Measurement {
-                vessel: aliquot,
+                vessel: String::new(),
                 instrument: chemifacta_research::ammonia_recovery::FACTORY_RECOVERY.into(),
                 time_s: 86400.0,
                 value: (fraction / resolution).round() * resolution,
@@ -1870,10 +1892,11 @@ fn measure_factory_recovery(
                 calibration: chemifacta_lab::Calibration::Calibrated,
             },
         };
+        measurement.recovery.vessel = measurement.aliquot();
         measurement.validate(runtime.day() + 1)?;
         measurements.push(measurement);
     }
-    measurements.sort_by_key(|m| (m.day, m.factory_id));
+    measurements.sort_by_key(|m| (m.day, m.region, m.factory_id));
     Ok(measurements)
 }
 
@@ -2537,10 +2560,14 @@ mod tests {
                 &mut state.economy,
             )
             .unwrap();
-        assert!(measure_factory_recovery(&runtime, &[]).unwrap().is_empty());
-        assert!(measure_factory_recovery(&runtime, &[id]).is_err());
+        assert!(
+            measure_factory_recovery(&runtime, &[], HOME_REGION)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(measure_factory_recovery(&runtime, &[id], HOME_REGION).is_err());
         let mut view = crate::regional_view::industry_view(Some(&runtime), &state.product).unwrap();
-        sanitize_factory_state(&mut view, Some(&runtime), &[]);
+        sanitize_factory_state(&mut view, Some(&runtime), &[], HOME_REGION);
         let row = &view["factories"][0];
         assert_eq!(row["has_actual_operation"], false);
         for key in ["operating_cost_per_day", "inputs", "emissions"] {
@@ -2550,7 +2577,8 @@ mod tests {
             let report = runtime
                 .advance_day(&mut region, &mut state.economy)
                 .unwrap();
-            let measured = measure_factory_recovery(&runtime, &report.produced).unwrap();
+            let measured =
+                measure_factory_recovery(&runtime, &report.produced, HOME_REGION).unwrap();
             assert_eq!(measured.len(), report.produced.len());
             state.factory_recovery_history.extend(measured);
             if !state.factory_recovery_history.is_empty() {
@@ -2615,6 +2643,61 @@ mod tests {
         assert_eq!(
             crate::industry_session::known_recovery_prediction(&roundtrip, &conditions),
             prediction
+        );
+        // W3.1: a region-1 readout is saved without a region (old bytes).
+        assert!(!saved.contains("\"region\":"));
+        // The same factory number in region 2 is a different readout: its own
+        // aliquot and notebook record, saved with its region, shown only on
+        // region 2's factory and ordered by (day, region, factory).
+        let mut remote = actual.clone();
+        remote.region = 2;
+        remote.recovery.vessel = remote.aliquot();
+        assert_eq!(
+            remote.aliquot(),
+            format!("region-2-factory-{id}-day-{}", remote.day)
+        );
+        let mut both = state.clone();
+        both.factory_recovery_history.push(remote.clone());
+        both.validate().unwrap();
+        let both_saved = serde_json::to_string(&both).unwrap();
+        assert!(both_saved.contains("\"region\":2"));
+        let both_restored: State = serde_json::from_str(&both_saved).unwrap();
+        assert_eq!(
+            both_restored.factory_recovery_history,
+            both.factory_recovery_history
+        );
+        let mut reversed = both.clone();
+        reversed.factory_recovery_history.reverse();
+        assert!(reversed.validate().is_err());
+        let mut wrong_vessel = both.clone();
+        wrong_vessel.factory_recovery_history[1].recovery.vessel = actual.aliquot();
+        assert!(wrong_vessel.validate().is_err());
+        let mut shown =
+            crate::regional_view::industry_view(Some(&runtime), &state.product).unwrap();
+        sanitize_factory_state(
+            &mut shown,
+            Some(&runtime),
+            &both.factory_recovery_history,
+            2,
+        );
+        assert_eq!(shown["recovery_history"].as_array().unwrap().len(), 1);
+        assert_eq!(shown["recovery_history"][0]["region"], 2);
+        assert_eq!(shown["factories"][0]["actual_recovery"]["region"], 2);
+        sanitize_factory_state(
+            &mut shown,
+            Some(&runtime),
+            &both.factory_recovery_history,
+            3,
+        );
+        assert!(shown["recovery_history"].as_array().unwrap().is_empty());
+        let mut remote_notebook = roundtrip.clone();
+        let added =
+            import_factory_measurements(&both.factory_recovery_history, &mut remote_notebook)
+                .unwrap();
+        assert_eq!(added.len(), 1);
+        assert_eq!(
+            remote_notebook.record(added[0]).unwrap().metadata.aliquot,
+            remote.aliquot()
         );
         let mut corrupt = restored;
         corrupt.factory_recovery_history[0].day = corrupt.economy.player_view().day;

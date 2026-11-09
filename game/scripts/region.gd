@@ -35,6 +35,7 @@ var environment_mode := "water"
 var environment_buttons: Dictionary = {}
 var inventory: VBoxContainer
 var title_label: Label
+var subtitle: Label
 
 func _ready() -> void:
 	RegionWorkspace.ensure_data()
@@ -66,9 +67,9 @@ func _build_ui() -> void:
 	View.button(toolbar,tr("region.build_ui.button_2"),advance.bind(2))
 	View.button(toolbar,tr("region.build_ui.button_3"),save_world).name = "SaveRegion"
 	View.button(toolbar,tr("region.build_ui.button_4"),load_world).name = "LoadRegion"
-	var subtitle := View.label(tr("region.build_ui.subtitle"), "MutedLabel")
-	# The subtitle describes the founding salt-lake basin only (W3).
-	subtitle.visible = RegionWorkspace.region == 1
+	# W3.1: 「40 × 40 km ／ {地形}」 of the shown region.
+	subtitle = View.label(RegionWorkspace.subtitle(), "MutedLabel")
+	subtitle.name = "RegionSubtitle"
 	toolbar.add_child(subtitle)
 	modes = View.row(shell)
 	for key in MODES:
@@ -204,7 +205,8 @@ func refresh() -> void:
 		if not str(report.get("summary", "")).is_empty():
 			survey_result.text = str(report.summary)
 			break
-	legend.text = map.legend_text() if show_map else tr("region.refresh.text")
+	subtitle.text = RegionWorkspace.subtitle()
+	legend.text = map.legend_text() if show_map else legend_text(dto)
 	legend.theme_type_variation = "WarningLabel" if map.mode == "environment" else "NoteLabel"
 	details.theme_type_variation = "WarningLabel" if map.mode == "environment" else ""
 	inventory.visible = SandboxWorkspace.active
@@ -219,6 +221,26 @@ func refresh() -> void:
 	find_child("FocusSaltFacility",true,false).disabled = not p.is_finite()
 	facility_button.visible = RegionWorkspace.selected.distance_to(p)<800
 	for key in mode_buttons: mode_buttons[key].set_pressed_no_signal(map.mode==key)
+
+## W3.1: the 3D view's legend lists only what the shown region has.
+func legend_text(dto: Dictionary) -> String:
+	var water: Dictionary = dto.get("water_body", {})
+	var sea := bool(water.get("sea", false))
+	var lines: Array[String] = [tr("region.legend.extent") % RegionWorkspace.extent_km()]
+	if bool(water.get("salt_lake", false)):
+		lines.append(tr("region.legend.salt_shore"))
+	if sea:
+		lines.append(tr("region.legend.sand_shore"))
+	if not dto.get("rivers", []).is_empty() or (not sea and not dto.get("lakes", []).is_empty()):
+		lines.append(tr("region.legend.water"))
+	if sea:
+		lines.append(tr("region.legend.sea"))
+	if not dto.get("cities", []).is_empty():
+		lines.append(tr("region.legend.city"))
+	var marker: Variant = dto.get("facility_marker", Vector2.INF)
+	if marker is Vector2 and (marker as Vector2).is_finite():
+		lines.append(tr("region.legend.facility"))
+	return "\n".join(lines) + "\n\n" + tr("region.legend.controls")
 
 func set_environment_mode(key: String) -> void:
 	if not ENVIRONMENT_MODES.has(key): return
