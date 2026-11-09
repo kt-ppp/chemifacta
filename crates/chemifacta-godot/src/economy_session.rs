@@ -781,16 +781,21 @@ impl EconomySession {
                 None => RegionalIndustry::new(&mut snapshot.region).map_err(regional_error)?,
             };
             let (route, settings) = factory_settings(&method.to_string(), recovery)?;
-            let quote = runtime
-                .quote_build_scaled(
-                    &snapshot.region,
+            let planet = single_region_planet(
+                snapshot.region.clone(),
+                runtime,
+                self.live()?.economy.clone(),
+            )?;
+            let quote = planet
+                .quote_factory(
+                    chemifacta_planet::HOME_REGION,
                     NodeId(u32::try_from(candidate).map_err(err)?),
                     route,
                     settings,
                     chemifacta_economy::regional::FactorySize::Pilot,
                     capacity_factor,
                 )
-                .map_err(regional_error)?;
+                .map_err(planet_error)?;
             Ok(crate::regional_view::quote_view(
                 &quote,
                 self.live()?.economy.player_view().day,
@@ -820,22 +825,26 @@ impl EconomySession {
         response((|| {
             let mut snapshot = world.bind().world_snapshot()?;
             let mut next = self.live()?.clone();
-            let mut runtime = match &self.regional {
+            let runtime = match &self.regional {
                 Some(runtime) => runtime.clone(),
                 None => RegionalIndustry::new(&mut snapshot.region).map_err(regional_error)?,
             };
             let (route, settings) = factory_settings(&method.to_string(), recovery)?;
-            let id = runtime
-                .build_scaled(
-                    &mut snapshot.region,
+            let mut planet =
+                single_region_planet(snapshot.region.clone(), runtime, next.economy.clone())?;
+            let id = planet
+                .build_factory(
+                    chemifacta_planet::HOME_REGION,
                     NodeId(u32::try_from(candidate).map_err(err)?),
                     route,
                     settings,
                     chemifacta_economy::regional::FactorySize::Pilot,
                     capacity_factor,
-                    &mut next.economy,
                 )
-                .map_err(regional_error)?;
+                .map_err(planet_error)?;
+            let (region, runtime, economy) = planet.into_single_region().map_err(planet_error)?;
+            snapshot.region = region;
+            next.economy = economy;
             let start_day = runtime.factories()[&id].start_day;
             snapshot.industrial_ore = runtime.industrial_ore_extracted().clone();
             snapshot.validate_samples()?;
@@ -862,16 +871,21 @@ impl EconomySession {
             };
             let (route, settings) =
                 factory_conditions(&method.to_string(), &conditions_json.to_string())?;
-            let quote = runtime
-                .quote_build_scaled(
-                    &snapshot.region,
+            let planet = single_region_planet(
+                snapshot.region.clone(),
+                runtime,
+                self.live()?.economy.clone(),
+            )?;
+            let quote = planet
+                .quote_factory(
+                    chemifacta_planet::HOME_REGION,
                     NodeId(u32::try_from(candidate).map_err(err)?),
                     route,
                     settings,
                     chemifacta_economy::regional::FactorySize::Pilot,
                     capacity_factor,
                 )
-                .map_err(regional_error)?;
+                .map_err(planet_error)?;
             Ok(crate::regional_view::quote_view(
                 &quote,
                 self.live()?.economy.player_view().day,
@@ -901,16 +915,21 @@ impl EconomySession {
             let conditions = settings
                 .ammonia_recovery_conditions
                 .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
-            let quote = runtime
-                .quote_build_scaled(
-                    &snapshot.region,
+            let planet = single_region_planet(
+                snapshot.region.clone(),
+                runtime,
+                self.live()?.economy.clone(),
+            )?;
+            let quote = planet
+                .quote_factory(
+                    chemifacta_planet::HOME_REGION,
                     NodeId(u32::try_from(candidate).map_err(err)?),
                     route,
                     settings,
                     chemifacta_economy::regional::FactorySize::Pilot,
                     capacity_factor,
                 )
-                .map_err(regional_error)?;
+                .map_err(planet_error)?;
             Ok(known_factory_quote(
                 &quote,
                 self.live()?.economy.player_view().day,
@@ -934,23 +953,27 @@ impl EconomySession {
         response((|| {
             let mut snapshot = world.bind().world_snapshot()?;
             let mut next = self.live()?.clone();
-            let mut runtime = match &self.regional {
+            let runtime = match &self.regional {
                 Some(runtime) => runtime.clone(),
                 None => RegionalIndustry::new(&mut snapshot.region).map_err(regional_error)?,
             };
             let (route, settings) =
                 factory_conditions(&method.to_string(), &conditions_json.to_string())?;
-            let id = runtime
-                .build_scaled(
-                    &mut snapshot.region,
+            let mut planet =
+                single_region_planet(snapshot.region.clone(), runtime, next.economy.clone())?;
+            let id = planet
+                .build_factory(
+                    chemifacta_planet::HOME_REGION,
                     NodeId(u32::try_from(candidate).map_err(err)?),
                     route,
                     settings,
                     chemifacta_economy::regional::FactorySize::Pilot,
                     capacity_factor,
-                    &mut next.economy,
                 )
-                .map_err(regional_error)?;
+                .map_err(planet_error)?;
+            let (region, runtime, economy) = planet.into_single_region().map_err(planet_error)?;
+            snapshot.region = region;
+            next.economy = economy;
             let start_day = runtime.factories()[&id].start_day;
             snapshot.industrial_ore = runtime.industrial_ore_extracted().clone();
             snapshot.validate_samples()?;
@@ -1002,7 +1025,7 @@ impl EconomySession {
         response((|| {
             let mut snapshot = world.bind().world_snapshot()?;
             let mut next = self.live()?.clone();
-            let mut runtime = self
+            let runtime = self
                 .regional
                 .clone()
                 .ok_or(crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION"))?;
@@ -1028,14 +1051,18 @@ impl EconomySession {
                     LogisticsState::load_json(freight.logistics_json.as_bytes()).map_err(err)?,
                 );
             }
-            let report = runtime
-                .advance_day_with_logistics(
-                    &mut snapshot.region,
-                    &mut next.economy,
-                    equipment,
-                    &mut freight_states,
-                )
-                .map_err(regional_error)?;
+            // W1: region 1 advances as "a planet with only region 1", in the
+            // planet's fixed daily order (regions, one economy booking, freight).
+            let mut planet =
+                single_region_planet(snapshot.region.clone(), runtime, next.economy.clone())?;
+            let report = planet
+                .advance_day_with_host(equipment, &mut freight_states)
+                .map_err(planet_error)?
+                .home_report()
+                .ok_or(crate::translation::source("RUST_COMMON_ERROR_DATA"))?;
+            let (region, runtime, economy) = planet.into_single_region().map_err(planet_error)?;
+            snapshot.region = region;
+            next.economy = economy;
             // This gate is essential: a quote, stopped plant or waiting day is
             // never evidence. Readouts are acquired only for committed output.
             next.factory_recovery_history
@@ -1729,6 +1756,44 @@ fn repayment_message(report: &chemifacta_economy::LoanRepaymentReport) -> Option
     })
 }
 
+/// Bundled planet configuration, validated once (immutable compiled input).
+fn planet_config() -> Result<&'static chemifacta_planet::PlanetConfig, String> {
+    static CONFIG: std::sync::OnceLock<chemifacta_planet::PlanetConfig> =
+        std::sync::OnceLock::new();
+    if let Some(config) = CONFIG.get() {
+        return Ok(config);
+    }
+    let config = chemifacta_planet::PlanetConfig::bundled().map_err(planet_error)?;
+    let _ = CONFIG.set(config);
+    Ok(CONFIG.get().expect("initialized planet config"))
+}
+/// W1 bridge: the session's region, runtime and economy as a one-region
+/// planet. The planet layer itself is not persisted by the screens until W2.
+fn single_region_planet(
+    region: chemifacta_world::Region,
+    runtime: RegionalIndustry,
+    economy: Economy,
+) -> Result<chemifacta_planet::World, String> {
+    chemifacta_planet::World::from_single_region(planet_config()?.clone(), region, runtime, economy)
+        .map_err(planet_error)
+}
+fn planet_error(error: chemifacta_planet::PlanetError) -> String {
+    match error {
+        chemifacta_planet::PlanetError::Regional(e) => regional_error(e),
+        chemifacta_planet::PlanetError::Economy(e) => econ_error(e),
+        chemifacta_planet::PlanetError::InsufficientFunds {
+            required,
+            available,
+        } => econ_error(EconomyError::InsufficientFunds {
+            required,
+            available,
+        }),
+        other => {
+            godot_warn!("Planet diagnostic: {other}");
+            crate::translation::source("RUST_COMMON_ERROR_DATA").into()
+        }
+    }
+}
 fn regional_error(error: chemifacta_economy::regional::RegionalError) -> String {
     match error {
         // Classified by the error kind: the upstream Display text is never

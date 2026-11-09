@@ -119,6 +119,59 @@ pub(crate) fn sculpt(terrain: &mut Terrain, center: Cell, seed: u64, c: &Generat
     }
 }
 
+/// W1 coastal port: land slopes gently south to a sea that occupies the
+/// southern third, embayed near the centre; sea floor deepens to the shelf
+/// depth at the open southern edge, where `root` (the deepest cell) lies.
+/// Fictional geography, same fixed conditioning/erosion as the basin.
+pub(crate) fn sculpt_coast(terrain: &mut Terrain, root: Cell, seed: u64, c: &GenerationConfig) {
+    let side = terrain.side as usize;
+    let sea = i64::from(c.sea_level_mm.unwrap_or(0));
+    let shelf = i64::from(c.shelf_depth_mm.unwrap_or(0));
+    for cell in terrain.cells().collect::<Vec<_>>() {
+        let x = i64::from(cell.x * 320 / (c.side - 1));
+        let z = i64::from(cell.z * 320 / (c.side - 1));
+        // Shoreline (reference units from the north edge): a bay around x=175,
+        // an eastern headland and small value-noise irregularities.
+        let bay = 35 * (2500 - (x - 175).pow(2)).max(0) / 2500;
+        let headland = 18 * (x - 215).clamp(0, 30) / 30;
+        let wiggle = i64::from(noise(seed ^ 91, x as u32, 0, 18, 12)) - 6;
+        let shore = 205 - bay + headland + wiggle;
+        let d = shore - z;
+        let h = if d >= 0 {
+            let plain = 1_500 + d * 280 + if d > 40 { 10_000 } else { 0 };
+            let ridge_height = ridge(55 - z, 30, 50, 650_000);
+            let segmentation =
+                (i64::from(noise(seed ^ 79, x as u32, z as u32, 42, 1_600_000)) - 300_000).max(0);
+            let rough = i64::from(noise(seed ^ 23, x as u32, z as u32, 24, 150_000))
+                + i64::from(noise(seed ^ 31, x as u32, z as u32, 8, 60_000))
+                + i64::from(noise(seed ^ 41, x as u32, z as u32, 3, 20_000));
+            let upland = (ridge_height * segmentation / 1_000_000 + rough) * d.clamp(0, 60) / 60;
+            // Limestone sea cliffs and plateau east of the headland.
+            let cliff = if x > 220 {
+                30_000 * d.clamp(0, 4) / 4
+            } else {
+                0
+            };
+            sea + plain + upland + cliff
+        } else {
+            let open = (320 - shore).max(1);
+            sea - 1_000 - (shelf - 1_000) * (-d).min(open) / open
+                + i64::from(noise(seed ^ 97, x as u32, z as u32, 16, 800))
+        };
+        terrain.elevations_mm.push(
+            (h + i64::from(noise(seed, x as u32, z as u32, 8, c.noise_amplitude_mm / 4))) as u32,
+        );
+    }
+    let root_index = root.z as usize * side + root.x as usize;
+    let deepest = (sea - shelf - 1_000).max(0) as u32;
+    terrain.elevations_mm[root_index] = deepest;
+    condition(terrain, root_index);
+    for _ in 0..12 {
+        erode(terrain, root_index);
+        condition(terrain, root_index);
+    }
+}
+
 /// Priority flood from the terminal lake. 1 mm fall resolves flat ties. Raised
 /// hollows represent unresolved alluvial infill; this is generation only.
 pub(crate) fn condition(t: &mut Terrain, root: usize) {
@@ -215,7 +268,9 @@ mod tests {
                 .collect(),
             downstream: vec![],
             geology: vec![],
+            sea_level_mm: None,
             sorted_bed_mm: vec![],
+            sorted_bed_q: vec![],
         };
         condition(&mut t, 40);
         let initial = t.elevations_mm.clone();

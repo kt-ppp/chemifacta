@@ -1,0 +1,22 @@
+[package]
+name = "chemifacta-planet"
+version = "0.1.0"
+edition.workspace = true
+description = "Planet layer: region slots, planet knowledge, inter-region freight and the multi-region World"
+publish = false
+
+[dependencies]
+chemifacta-world = { path = "../chemifacta-world" }
+chemifacta-logistics = { path = "../chemifacta-logistics" }
+chemifacta-environment = { path = "../chemifacta-environment" }
+chemifacta-economy = { path = "../chemifacta-economy" }
+chemifacta-process = { path = "../chemifacta-process" }
+serde.workspace = true
+toml.workspace = true
+thiserror.workspace = true
+# Already a workspace dependency; raw_value keeps embedded region archives
+# byte-exact without re-parsing them into a JSON value tree.
+serde_json = { version = "1.0", features = ["float_roundtrip", "raw_value"] }
+
+[dev-dependencies]
+chemifacta-industry = { path = "../chemifacta-industry" }

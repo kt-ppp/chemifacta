@@ -1,0 +1,198 @@
+# CHEMIFACTA planet layer (W1). docs/design/phase3-planet.md, docs/planet/W1.md.
+# Every number below is a PROVISIONAL game setting unless a source is named.
+# Geography, cities, routes and costs are original fiction; no external dataset.
+# Display names are not stored here: *_key fields are text keys for W2.
+schema_version = 1
+classification = "game_simplification"
+provenance = "W1 provisional planet settings v1; fictional geography, no empirical calibration"
+# Planet sea-level datum above the regional model datum (mm). Coastal regions
+# hold their sea at this constant surface. Provisional.
+sea_level_mm = 100000
+
+[expedition]
+# A survey party travels the shortest route from region 1 and back.
+base_cost_silver = 400
+cost_silver_per_km = 2
+speed_km_per_day = 40
+survey_days = 10
+
+# Base costs (silver), provisional. site = M10 SiteKind of the placed site.
+[[bases]]
+kind = "research_station"
+site = "FieldStation"
+cost_silver = 3000
+[[bases]]
+kind = "pilot_base"
+site = "PilotPlant"
+cost_silver = 8000
+[[bases]]
+kind = "factory_site"
+site = "IndustrialPlant"
+cost_silver = 20000
+
+# Route kinds. Container rules, freight rate per kg-km and daily nominal-load
+# capacity come from the M11 mode named by m11_mode (data/logistics/transport.toml);
+# only the travel speed is planet-specific (provisional: carts ~50 km/day,
+# sailing ships ~150 km/day). days = ceil(distance / speed).
+[[route_kinds]]
+kind = "road"
+m11_mode = "road"
+speed_km_per_day = 50
+[[route_kinds]]
+kind = "sea"
+m11_mode = "waterway"
+speed_km_per_day = 150
+
+# Inter-region routes (200..1500 km). Sea routes join regions with ports.
+[[routes]]
+id = 1
+a = 1
+b = 2
+kind = "road"
+distance_km = 460
+[[routes]]
+id = 2
+a = 1
+b = 3
+kind = "road"
+distance_km = 390
+[[routes]]
+id = 3
+a = 2
+b = 3
+kind = "road"
+distance_km = 720
+[[routes]]
+id = 4
+a = 1
+b = 4
+kind = "road"
+distance_km = 530
+[[routes]]
+id = 5
+a = 2
+b = 5
+kind = "road"
+distance_km = 520
+[[routes]]
+id = 6
+a = 2
+b = 5
+kind = "sea"
+distance_km = 600
+[[routes]]
+id = 7
+a = 1
+b = 6
+kind = "road"
+distance_km = 920
+[[routes]]
+id = 8
+a = 3
+b = 6
+kind = "road"
+distance_km = 870
+
+# Region slots. geology = planet-layer coarse composition of LAND cells (%),
+# checked against the generator for implemented kinds (within 5 points).
+# climate_zone = UNEP aridity class of P / open-water evaporation, checked.
+# resources = resource-kind codes; checked against the generation rule.
+# [slots.generation] = differences from data/world/region.toml (M10).
+[[slots]]
+number = 1
+kind = "salt_lake_basin"
+name_key = "planet.region.salt_basin"
+city_name_key = "planet.city.salt_basin"
+position_km = { x = 0, z = 0 }
+# Rumoured figure only: region 1 keeps the M10 seeded population (15k-50k).
+population = 30000
+climate_zone = "semi_arid"
+geology = [["Volcanic", 28], ["Sandstone", 21], ["Alluvium", 19], ["CoalBearingSediments", 14], ["Evaporite", 11], ["CarbonateHills", 7]]
+resources = ["lake_brine", "limestone", "coal", "native_sulfur"]
+[slots.generation]
+
+[[slots]]
+number = 2
+kind = "coastal_port"
+name_key = "planet.region.coastal_port"
+city_name_key = "planet.city.coastal_port"
+position_km = { x = 420, z = 180 }
+population = 42000
+climate_zone = "humid"
+geology = [["Sandstone", 59], ["CoalBearingSediments", 23], ["CarbonateHills", 15], ["Alluvium", 3]]
+resources = ["seawater", "limestone", "coal"]
+[slots.generation]
+shelf_depth_mm = 80000
+mean_temperature_millikelvin = 287150
+seasonal_temperature_amplitude_millikelvin = 7000
+annual_precipitation_mm = 700
+annual_evaporation_mm = 1000
+runoff_per_mille = 150
+
+[[slots]]
+number = 3
+kind = "coal_iron_hills"
+name_key = "planet.region.coal_iron_hills"
+city_name_key = "planet.city.coal_iron_hills"
+position_km = { x = -300, z = 250 }
+population = 28000
+climate_zone = "semi_arid"
+geology = [["CoalBearingSediments", 33], ["Sandstone", 26], ["Alluvium", 26], ["Evaporite", 9], ["CarbonateHills", 6]]
+resources = ["lake_brine", "limestone", "coal", "hematite", "pyrite"]
+[slots.generation]
+floor_elevation_mm = 420000
+ring_slope_mm = 2500
+mean_temperature_millikelvin = 285150
+annual_precipitation_mm = 420
+annual_evaporation_mm = 1000
+runoff_per_mille = 12
+
+# The next three kinds have configuration only; their generation rules are
+# not implemented in W1 (docs/planet/W1.md TODO list).
+[[slots]]
+number = 4
+kind = "volcanic_field"
+name_key = "planet.region.volcanic_field"
+city_name_key = "planet.city.volcanic_field"
+position_km = { x = 350, z = -400 }
+population = 9000
+climate_zone = "dry_subhumid"
+geology = [["Volcanic", 65], ["Sandstone", 20], ["Alluvium", 15]]
+resources = ["native_sulfur", "hot_spring_water", "pumice"]
+[slots.generation]
+floor_elevation_mm = 900000
+mean_temperature_millikelvin = 286150
+annual_precipitation_mm = 600
+annual_evaporation_mm = 1000
+
+[[slots]]
+number = 5
+kind = "alluvial_plain"
+name_key = "planet.region.alluvial_plain"
+city_name_key = "planet.city.alluvial_plain"
+position_km = { x = 900, z = 450 }
+population = 260000
+climate_zone = "humid"
+geology = [["Alluvium", 70], ["Sandstone", 20], ["CarbonateHills", 10]]
+resources = ["clay", "river_sand"]
+[slots.generation]
+floor_elevation_mm = 30000
+mean_temperature_millikelvin = 289150
+annual_precipitation_mm = 900
+annual_evaporation_mm = 1000
+
+[[slots]]
+number = 6
+kind = "arid_plateau"
+name_key = "planet.region.arid_plateau"
+city_name_key = "planet.city.arid_plateau"
+position_km = { x = -700, z = -600 }
+population = 12000
+climate_zone = "arid"
+geology = [["Sandstone", 45], ["Evaporite", 25], ["Volcanic", 20], ["Alluvium", 10]]
+resources = ["nitratine", "borax", "copper_ore"]
+[slots.generation]
+floor_elevation_mm = 1800000
+mean_temperature_millikelvin = 284150
+annual_precipitation_mm = 120
+annual_evaporation_mm = 1800

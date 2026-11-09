@@ -105,6 +105,55 @@ impl LedgerCategory {
     }
 }
 
+/// Planet region of a ledger item (W1). Numbers are planet region slots;
+/// slot 1 is the founding region with the central laboratory. The default
+/// (region 1, no destination) is omitted from saves, so every pre-W1 economy
+/// archive and every single-region game keeps its exact bytes. Display names
+/// belong to the screen layer; this holds numbers only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LedgerRegion {
+    pub region: u32,
+    /// Inter-region freight: the receiving region.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destination: Option<u32>,
+}
+
+impl Default for LedgerRegion {
+    fn default() -> Self {
+        Self::HOME
+    }
+}
+
+impl LedgerRegion {
+    /// Founding region (also institution-wide items: loans, labor, orders).
+    pub const HOME: Self = Self {
+        region: 1,
+        destination: None,
+    };
+    pub fn region(region: u32) -> Self {
+        Self {
+            region,
+            destination: None,
+        }
+    }
+    pub fn route(from: u32, to: u32) -> Self {
+        Self {
+            region: from,
+            destination: Some(to),
+        }
+    }
+    pub fn is_home(&self) -> bool {
+        *self == Self::HOME
+    }
+    fn validate(&self) -> Result<(), EconomyError> {
+        require(
+            self.region > 0 && self.destination.is_none_or(|d| d > 0 && d != self.region),
+            "invalid ledger region",
+        )
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LedgerEntry {
@@ -114,6 +163,8 @@ pub struct LedgerEntry {
     /// Signed whole silver, positive for receipts and negative for payments.
     pub amount: i64,
     pub balance: u64,
+    #[serde(default, skip_serializing_if = "LedgerRegion::is_home")]
+    pub region: LedgerRegion,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -342,6 +393,8 @@ enum Command {
         amount: u64,
         description: String,
         income: bool,
+        #[serde(default, skip_serializing_if = "LedgerRegion::is_home")]
+        region: LedgerRegion,
     },
     Sell {
         component: String,
@@ -588,6 +641,29 @@ impl Economy {
         self.post_command(category, amount, description, true)
     }
 
+    /// Expense attributed to a planet region (W1). `LedgerRegion::HOME` is
+    /// identical to `expense`.
+    pub fn expense_in(
+        &mut self,
+        category: LedgerCategory,
+        amount: u64,
+        description: &str,
+        region: LedgerRegion,
+    ) -> Result<LedgerEntry, EconomyError> {
+        self.post_region(category, amount, description, false, region)
+    }
+
+    /// Receipt attributed to a planet region (W1).
+    pub fn credit_in(
+        &mut self,
+        category: LedgerCategory,
+        amount: u64,
+        description: &str,
+        region: LedgerRegion,
+    ) -> Result<LedgerEntry, EconomyError> {
+        self.post_region(category, amount, description, true, region)
+    }
+
     fn post_command(
         &mut self,
         category: LedgerCategory,
@@ -595,11 +671,23 @@ impl Economy {
         description: &str,
         income: bool,
     ) -> Result<LedgerEntry, EconomyError> {
+        self.post_region(category, amount, description, income, LedgerRegion::HOME)
+    }
+
+    fn post_region(
+        &mut self,
+        category: LedgerCategory,
+        amount: u64,
+        description: &str,
+        income: bool,
+        region: LedgerRegion,
+    ) -> Result<LedgerEntry, EconomyError> {
         match self.commit(Command::Post {
             category,
             amount,
             description: description.into(),
             income,
+            region,
         })? {
             ResultData::Entry(v) => Ok(v),
             _ => unreachable!(),
@@ -666,10 +754,16 @@ impl Economy {
     }
 
     pub fn charge_survey(&mut self) -> Result<LedgerEntry, EconomyError> {
-        self.expense(
+        self.charge_survey_in(LedgerRegion::HOME)
+    }
+
+    /// Regional survey fee booked to a planet region (W1).
+    pub fn charge_survey_in(&mut self, region: LedgerRegion) -> Result<LedgerEntry, EconomyError> {
+        self.expense_in(
             LedgerCategory::Survey,
             self.data.config.survey_fee,
             saved::LEDGER_SURVEY,
+            region,
         )
     }
 
@@ -867,17 +961,20 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             amount,
             description,
             income,
+            region,
         } => {
             require(
                 !category.loan_only(),
                 "loan ledger categories require a loan command",
             )?;
-            Ok(ResultData::Entry(post(
+            region.validate()?;
+            Ok(ResultData::Entry(post_in(
                 &mut data.state,
                 *category,
                 *amount,
                 description,
                 *income,
+                *region,
             )?))
         }
         Command::AdvanceDay { equipment_count } => {
@@ -1023,6 +1120,24 @@ fn post(
     description: &str,
     income: bool,
 ) -> Result<LedgerEntry, EconomyError> {
+    post_in(
+        state,
+        category,
+        amount,
+        description,
+        income,
+        LedgerRegion::HOME,
+    )
+}
+
+fn post_in(
+    state: &mut State,
+    category: LedgerCategory,
+    amount: u64,
+    description: &str,
+    income: bool,
+    region: LedgerRegion,
+) -> Result<LedgerEntry, EconomyError> {
     require(
         category.income() == income,
         "ledger category has wrong income/expense direction",
@@ -1080,6 +1195,7 @@ fn post(
             -(amount as i64)
         },
         balance,
+        region,
     };
     state.ledger.push(entry.clone());
     Ok(entry)

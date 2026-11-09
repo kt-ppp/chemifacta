@@ -139,10 +139,7 @@ fn quote_values(
         1_000_000,
         u64::from(link.max_grade_ppm) * u64::from(mode.grade_cost_coefficient),
     )?);
-    let load = ceil(
-        u128::from(amount.0) * 1_000_000,
-        u128::from(rule.load_factor_ppm),
-    )?;
+    let load = rule.nominal_load(amount)?.0;
     // A mass in g times a distance in mm gives kg km after division by 1e9.
     let work = u128::from(load)
         .checked_mul(u128::from(link.length_mm))
@@ -165,11 +162,7 @@ fn quote_values(
                 .ok_or(LogisticsError::Overflow)?,
             1_000_000_000_000_000,
         )?,
-        handling_residue_grams: ceil(
-            u128::from(amount.0) * u128::from(link.length_mm) * u128::from(rule.loss_ppm_per_km),
-            1_000_000_000_000,
-        )?
-        .min(amount.0),
+        handling_residue_grams: rule.handling_residue(amount, link.length_mm)?.0,
     })
 }
 

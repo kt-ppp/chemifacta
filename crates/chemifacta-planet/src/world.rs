@@ -1,0 +1,901 @@
+//! The multi-region `World`: every established region's M14 integration
+//! (`RegionalIndustry`) advances by the same rules whether or not it is shown,
+//! one institution economy pays for all of them, and lots travel between
+//! regions over planet routes. Fixed daily order (phase3-planet.md):
+//! planet date -> each region in number order (world -> factories -> regional
+//! freight -> environment) -> one economy booking for all regions -> inter-
+//! region freight (arrivals) -> expeditions -> planet market (W3, none yet)
+//! -> conservation audit of all regions plus lots in transit.
+use std::collections::BTreeMap;
+
+use chemifacta_economy::{
+    DayReport, Economy, LedgerCategory, LedgerRegion,
+    regional::{
+        FactoryQuote, FactorySize, MaterialAudit, RegionalDayReport, RegionalIndustry,
+        ShipmentSource, StagedDay,
+    },
+    saved,
+};
+use chemifacta_environment::{Chemical, Micrograms, Stock};
+use chemifacta_logistics::{LogisticsState, NodeId};
+use chemifacta_process::soda::{SodaRoute, SodaSettings};
+use chemifacta_world::{Region, RegionKind, Site, SiteId};
+use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
+
+use crate::{
+    Arrival, BaseKind, EstablishedBase, Expedition, HOME_REGION, InterRegionNetwork,
+    KnowledgeStage, PlanetConfig, PlanetError, PlanetKnowledge, RegionNumber, RegionSummary,
+    Result, RouteKind, ShipmentQuote, ensure,
+};
+
+const SAVE_VERSION: u32 = 1;
+const MAX_SAVE_BYTES: usize = 512 * 1024 * 1024;
+
+/// Ledger attribution of a region (slot 1 is the default home attribution).
+pub fn ledger_region(number: RegionNumber) -> LedgerRegion {
+    if number == HOME_REGION {
+        LedgerRegion::HOME
+    } else {
+        LedgerRegion::region(number)
+    }
+}
+
+/// One established region: its M10 world and its M14 integration.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RegionState {
+    region: Region,
+    industry: RegionalIndustry,
+}
+
+impl RegionState {
+    pub fn region(&self) -> &Region {
+        &self.region
+    }
+    pub fn industry(&self) -> &RegionalIndustry {
+        &self.industry
+    }
+}
+
+/// Physical day results of one region (economy booked once for all regions).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RegionDay {
+    pub produced: Vec<u64>,
+    pub arrived_shipments: Vec<u64>,
+    pub environment: chemifacta_environment::DayReport,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlanetDayReport {
+    /// Economy day after the update (the new "today").
+    pub day: u64,
+    pub regions: BTreeMap<RegionNumber, RegionDay>,
+    pub economy: DayReport,
+    pub arrivals: Vec<Arrival>,
+    /// Regions whose expedition report arrived today.
+    pub surveyed: Vec<RegionNumber>,
+}
+
+impl PlanetDayReport {
+    /// The M14 report of the founding region, as a single-region host sees it.
+    pub fn home_report(&self) -> Option<RegionalDayReport> {
+        let home = self.regions.get(&HOME_REGION)?;
+        Some(RegionalDayReport {
+            day: self.day,
+            produced: home.produced.clone(),
+            arrived_shipments: home.arrived_shipments.clone(),
+            environment: home.environment.clone(),
+            economy: self.economy.clone(),
+        })
+    }
+}
+
+/// Planet material balance: every region's M14 audit plus lots in transit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlanetAudit {
+    pub balanced: bool,
+    pub regions: BTreeMap<RegionNumber, MaterialAudit>,
+    /// Σ lots sent = Σ lots received + Σ lots in transit, chemical by chemical.
+    pub transit_closed: bool,
+    pub sent: Micrograms,
+    pub received: Micrograms,
+    pub in_transit: Micrograms,
+    /// Whole planet: initial + inputs (natural, purchased, ocean) [+ rounding]
+    /// = present (regions + transit) + exports [+ |negative rounding|],
+    /// with inter-region transfers cancelled out.
+    pub initial: Micrograms,
+    pub inputs: Micrograms,
+    pub present: Micrograms,
+    pub exported: Micrograms,
+    pub process_rounding_ug: i128,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct World {
+    config: PlanetConfig,
+    seed: u64,
+    knowledge: PlanetKnowledge,
+    regions: BTreeMap<RegionNumber, RegionState>,
+    economy: Economy,
+    network: InterRegionNetwork,
+    /// Screen state only: which region the player is looking at. No
+    /// simulation step reads it.
+    displayed: Option<RegionNumber>,
+}
+
+fn sum_stock(a: &Stock, b: &Stock) -> Result<Stock> {
+    Ok(Stock::new(
+        a.entries()
+            .iter()
+            .chain(b.entries())
+            .map(|(c, m)| (c.clone(), *m)),
+    )?)
+}
+fn total(stock: &Stock) -> Result<u128> {
+    Ok(stock.total()?.0)
+}
+fn add(a: u128, b: u128) -> Result<u128> {
+    a.checked_add(b).ok_or(PlanetError::Overflow)
+}
+fn kg_micrograms(kg: f64) -> Result<u128> {
+    ensure(kg.is_finite() && kg > 0.0 && kg < 1e15, "shipment amount")?;
+    Ok((kg * 1e9).floor() as u128)
+}
+
+impl World {
+    /// A new planet: region 1 is the M10 salt-lake basin of `seed` (exactly
+    /// `Region::generate(seed)`), established with the central laboratory.
+    pub fn new(config: PlanetConfig, seed: u64, economy: Economy) -> Result<Self> {
+        config.validate()?;
+        ensure(economy.day() == 1, "a new planet starts on economy day 1")?;
+        let mut region = config.generate_region(seed, HOME_REGION)?;
+        let industry = RegionalIndustry::new(&mut region)?;
+        let knowledge = PlanetKnowledge::new(&config);
+        let world = Self {
+            config,
+            seed,
+            knowledge,
+            regions: BTreeMap::from([(HOME_REGION, RegionState { region, industry })]),
+            economy,
+            network: InterRegionNetwork::default(),
+            displayed: Some(HOME_REGION),
+        };
+        world.check_calendar()?;
+        Ok(world)
+    }
+    /// Wrap an existing single-region game (M14/PERF1/BAL2 state, Workspace
+    /// schema 3) as "a planet with only region 1". The planet seed is the
+    /// region's seed. Cheap: the parts are trusted as validated by their
+    /// owners; use `validate` (or `migrate_single_region_json`) for archives.
+    pub fn from_single_region(
+        config: PlanetConfig,
+        region: Region,
+        industry: RegionalIndustry,
+        economy: Economy,
+    ) -> Result<Self> {
+        ensure(
+            region.truth().kind() == RegionKind::SaltLakeBasin
+                && config.slot(HOME_REGION)?.kind == RegionKind::SaltLakeBasin
+                && region.water_is_delegated(),
+            "single-region game must be the delegated M14 salt-lake basin",
+        )?;
+        let seed = region.truth().seed();
+        let knowledge = PlanetKnowledge::new(&config);
+        let world = Self {
+            config,
+            seed,
+            knowledge,
+            regions: BTreeMap::from([(HOME_REGION, RegionState { region, industry })]),
+            economy,
+            network: InterRegionNetwork::default(),
+            displayed: Some(HOME_REGION),
+        };
+        world.check_calendar()?;
+        Ok(world)
+    }
+    /// Return the parts of a planet that still has only region 1 and no
+    /// planet-level state beyond the initial rumours (the W1 Godot bridge).
+    pub fn into_single_region(self) -> Result<(Region, RegionalIndustry, Economy)> {
+        ensure(
+            self.regions.len() == 1
+                && self.network.shipments().is_empty()
+                && self.knowledge == PlanetKnowledge::new(&self.config),
+            "planet has more than the founding region",
+        )?;
+        let mut regions = self.regions;
+        let state = regions
+            .remove(&HOME_REGION)
+            .ok_or(PlanetError::Missing("region 1"))?;
+        Ok((state.region, state.industry, self.economy))
+    }
+    /// Validated migration of the three pre-W1 archives (M10 Region save,
+    /// RegionalIndustry save version 3, Economy save) into a one-region planet.
+    pub fn migrate_single_region_json(
+        config: PlanetConfig,
+        region_json: &[u8],
+        runtime_json: &[u8],
+        economy_json: &[u8],
+    ) -> Result<Self> {
+        let region = Region::load_json(region_json)?;
+        let industry = RegionalIndustry::load_json(runtime_json, &region)?;
+        let economy: Economy = serde_json::from_slice(economy_json)
+            .map_err(|e| PlanetError::Invalid(e.to_string()))?;
+        let world = Self::from_single_region(config, region, industry, economy)?;
+        world.validate()?;
+        Ok(world)
+    }
+
+    pub fn config(&self) -> &PlanetConfig {
+        &self.config
+    }
+    pub fn seed(&self) -> u64 {
+        self.seed
+    }
+    /// Completed planet days (every region's M10/M14 day).
+    pub fn day(&self) -> u64 {
+        self.economy.day() - 1
+    }
+    /// The economy's current day: the player's "第 {日} 日".
+    pub fn today(&self) -> u64 {
+        self.economy.day()
+    }
+    pub fn economy(&self) -> &Economy {
+        &self.economy
+    }
+    /// Institution-level economy commands (loans, orders, markets).
+    pub fn economy_mut(&mut self) -> &mut Economy {
+        &mut self.economy
+    }
+    pub fn knowledge(&self) -> &PlanetKnowledge {
+        &self.knowledge
+    }
+    pub fn network(&self) -> &InterRegionNetwork {
+        &self.network
+    }
+    pub fn regions(&self) -> &BTreeMap<RegionNumber, RegionState> {
+        &self.regions
+    }
+    pub fn region(&self, number: RegionNumber) -> Result<&RegionState> {
+        self.regions
+            .get(&number)
+            .ok_or_else(|| self.stage_error(number))
+    }
+    pub fn summaries(&self) -> Result<Vec<RegionSummary>> {
+        self.knowledge.summaries(&self.config)
+    }
+    pub fn displayed(&self) -> Option<RegionNumber> {
+        self.displayed
+    }
+    /// Change only what the screen shows. Simulation results never depend on it.
+    pub fn set_displayed(&mut self, region: Option<RegionNumber>) -> Result<()> {
+        if let Some(n) = region {
+            self.region(n)?;
+        }
+        self.displayed = region;
+        Ok(())
+    }
+
+    fn stage_error(&self, number: RegionNumber) -> PlanetError {
+        match self.knowledge.region(number) {
+            Ok(k) => PlanetError::Stage {
+                region: number,
+                stage: k.stage,
+            },
+            Err(e) => e,
+        }
+    }
+    fn check_calendar(&self) -> Result<()> {
+        for (n, s) in &self.regions {
+            ensure(
+                s.region.truth().day() == self.day() && s.industry.day() == self.day(),
+                &format!("region {n} calendar differs from the planet"),
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Atomic operation inside one region with the shared economy (W2 uses
+    /// this for M10 surveys, sales and other regional commands).
+    pub fn with_region<T>(
+        &mut self,
+        number: RegionNumber,
+        f: impl FnOnce(&mut Region, &mut RegionalIndustry, &mut Economy) -> Result<T>,
+    ) -> Result<T> {
+        let mut state = self.region(number)?.clone();
+        let mut economy = self.economy.clone();
+        let value = f(&mut state.region, &mut state.industry, &mut economy)?;
+        ensure(
+            state.region.truth().day() == self.day()
+                && state.industry.day() == self.day()
+                && economy.day() == self.economy.day(),
+            "regional operation changed the planet calendar",
+        )?;
+        self.regions.insert(number, state);
+        self.economy = economy;
+        Ok(value)
+    }
+
+    fn factory_allowed(&self, number: RegionNumber, size: FactorySize) -> Result<()> {
+        if number == HOME_REGION {
+            return Ok(());
+        }
+        let bases = &self.knowledge.region(number)?.bases;
+        let ok = bases.iter().any(|b| b.kind == BaseKind::FactorySite)
+            || (size == FactorySize::Pilot && bases.iter().any(|b| b.kind == BaseKind::PilotBase));
+        if ok {
+            Ok(())
+        } else {
+            Err(PlanetError::Stage {
+                region: number,
+                stage: KnowledgeStage::Established,
+            })
+        }
+    }
+    #[allow(clippy::too_many_arguments)] // RegionalIndustry quote inputs plus the region.
+    pub fn quote_factory(
+        &self,
+        number: RegionNumber,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+    ) -> Result<FactoryQuote> {
+        self.factory_allowed(number, size)?;
+        let state = self.region(number)?;
+        Ok(state.industry.quote_build_scaled(
+            &state.region,
+            candidate,
+            route,
+            settings,
+            size,
+            design_factor,
+        )?)
+    }
+    /// Build an M14 factory in a region. Outside region 1 this needs a
+    /// factory site (any size) or a pilot base (pilot size); provisional rule.
+    #[allow(clippy::too_many_arguments)] // RegionalIndustry build inputs plus the region.
+    pub fn build_factory(
+        &mut self,
+        number: RegionNumber,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+    ) -> Result<u64> {
+        self.factory_allowed(number, size)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_scaled_in(
+                region,
+                candidate,
+                route,
+                settings,
+                size,
+                design_factor,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+
+    /// Survey party cost and dates for a rumoured region (not sent).
+    pub fn quote_expedition(&self, number: RegionNumber) -> Result<Expedition> {
+        let k = self.knowledge.region(number)?;
+        if k.stage != KnowledgeStage::Rumor || k.expedition.is_some() {
+            return Err(PlanetError::Stage {
+                region: number,
+                stage: k.stage,
+            });
+        }
+        let distance = self
+            .config
+            .route_distance_km(HOME_REGION, number)
+            .ok_or(PlanetError::Unreachable(number))?;
+        let e = &self.config.expedition;
+        let days = 2 * distance.div_ceil(u64::from(e.speed_km_per_day)) + u64::from(e.survey_days);
+        let cost = distance
+            .checked_mul(e.cost_silver_per_km)
+            .and_then(|n| n.checked_add(e.base_cost_silver))
+            .ok_or(PlanetError::Overflow)?;
+        Ok(Expedition {
+            departure_day: self.today(),
+            arrival_day: self.today() + days.max(1),
+            cost_silver: cost,
+            distance_km: distance,
+        })
+    }
+    /// 踏査隊を送る: pay now, receive the coarse report on the arrival day.
+    pub fn send_expedition(&mut self, number: RegionNumber) -> Result<Expedition> {
+        let expedition = self.quote_expedition(number)?;
+        let mut economy = self.economy.clone();
+        economy.expense_in(
+            LedgerCategory::Survey,
+            expedition.cost_silver,
+            saved::LEDGER_SURVEY,
+            ledger_region(number),
+        )?;
+        self.knowledge.region_mut(number)?.expedition = Some(expedition.clone());
+        self.economy = economy;
+        Ok(expedition)
+    }
+
+    pub fn quote_base(&self, number: RegionNumber, kind: BaseKind) -> Result<u64> {
+        let k = self.knowledge.region(number)?;
+        let slot = self.config.slot(number)?;
+        if k.stage == KnowledgeStage::Rumor {
+            return Err(PlanetError::Stage {
+                region: number,
+                stage: k.stage,
+            });
+        }
+        if !slot.kind.generation_implemented() {
+            return Err(PlanetError::Unsupported(slot.kind.code()));
+        }
+        Ok(self.config.base(kind)?.cost_silver)
+    }
+    /// 拠点を置く. The first base generates the region deterministically from
+    /// the planet seed and slot number (never from earlier commands), lets its
+    /// natural M10 hydrology run to today, and starts its daily M14 update.
+    pub fn establish(&mut self, number: RegionNumber, kind: BaseKind) -> Result<EstablishedBase> {
+        let cost = self.quote_base(number, kind)?;
+        let definition = self.config.base(kind)?.clone();
+        let mut state = match self.regions.get(&number) {
+            Some(state) => state.clone(),
+            None => {
+                let mut region = self.config.generate_region(self.seed, number)?;
+                for _ in 0..self.day() {
+                    region.advance_day()?;
+                }
+                let industry = RegionalIndustry::new(&mut region)?;
+                RegionState { region, industry }
+            }
+        };
+        let site = state
+            .region
+            .truth()
+            .sites()
+            .iter()
+            .map(|s| s.id.0)
+            .max()
+            .unwrap_or(0)
+            .checked_add(1)
+            .ok_or(PlanetError::Overflow)?;
+        let position = state
+            .region
+            .truth()
+            .cities()
+            .first()
+            .ok_or(PlanetError::Missing("region city"))?
+            .position;
+        state.region.place_site(Site {
+            id: SiteId(site),
+            position,
+            kind: definition.site,
+            facility_ids: Vec::new(),
+        })?;
+        let mut economy = self.economy.clone();
+        economy.expense_in(
+            LedgerCategory::Construction,
+            cost,
+            saved::LEDGER_CONSTRUCTION,
+            ledger_region(number),
+        )?;
+        let base = EstablishedBase {
+            kind,
+            day: self.today(),
+            site,
+        };
+        let k = self.knowledge.region_mut(number)?;
+        k.stage = KnowledgeStage::Established;
+        k.bases.push(base.clone());
+        self.regions.insert(number, state);
+        self.economy = economy;
+        Ok(base)
+    }
+
+    fn lot_size(&self, from: RegionNumber, source: &ShipmentSource, max_kg: f64) -> Result<u128> {
+        let (_, stock) = self.region(from)?.industry.shipment_stock(source)?;
+        let amount = kg_micrograms(max_kg)?.min(total(&stock)?);
+        ensure(amount > 0, "nothing to ship")?;
+        Ok(amount)
+    }
+    fn quote_lot(
+        &self,
+        from: RegionNumber,
+        to: RegionNumber,
+        kind: RouteKind,
+        cargo: &str,
+        micrograms: u128,
+    ) -> Result<ShipmentQuote> {
+        ensure(from != to, "inter-region shipment needs two regions")?;
+        self.region(to)?;
+        let grams =
+            u64::try_from(micrograms.div_ceil(1_000_000)).map_err(|_| PlanetError::Overflow)?;
+        self.network.quote(
+            &self.config,
+            self.region(from)?.industry.logistics().catalog(),
+            from,
+            to,
+            kind,
+            cargo,
+            grams,
+            self.today(),
+        )
+    }
+    /// Estimate for 「{日数} 日で届きます。輸送費 {費用} 銀。」 (not sent).
+    pub fn quote_shipment(
+        &self,
+        from: RegionNumber,
+        to: RegionNumber,
+        kind: RouteKind,
+        source: &ShipmentSource,
+        max_kg: f64,
+    ) -> Result<ShipmentQuote> {
+        let amount = self.lot_size(from, source, max_kg)?;
+        let (cargo, _) = self.region(from)?.industry.shipment_stock(source)?;
+        self.quote_lot(from, to, kind, &cargo, amount)
+    }
+    /// 別の地域へ送る: the lot leaves the source warehouse today, travels
+    /// `days`, and enters the destination region's depot on its arrival day.
+    /// The freight charge is booked now as 「輸送（{地域名} → {地域名}）」.
+    pub fn send(
+        &mut self,
+        from: RegionNumber,
+        to: RegionNumber,
+        kind: RouteKind,
+        source: ShipmentSource,
+        max_kg: f64,
+    ) -> Result<u64> {
+        let amount = self.lot_size(from, &source, max_kg)?;
+        let mut industry = self.region(from)?.industry.clone();
+        let (cargo, lot) = industry.dispatch_interregion(&source, amount)?;
+        let quote = self.quote_lot(from, to, kind, &cargo, total(&lot)?)?;
+        let mut economy = self.economy.clone();
+        if quote.cost_silver > 0 {
+            economy.expense_in(
+                LedgerCategory::Transport,
+                quote.cost_silver,
+                saved::LEDGER_TRANSPORT,
+                LedgerRegion::route(from, to),
+            )?;
+        }
+        let mut network = self.network.clone();
+        let id = network.insert(quote, source, lot)?;
+        self.regions
+            .get_mut(&from)
+            .ok_or(PlanetError::Missing("source region"))?
+            .industry = industry;
+        self.economy = economy;
+        self.network = network;
+        Ok(id)
+    }
+
+    pub fn advance_day(&mut self) -> Result<PlanetDayReport> {
+        self.advance_day_with_host(0, &mut [])
+    }
+    /// One planet day in the fixed order. `extra_equipment_count` and
+    /// `external` are the host's LAB wages and legacy freight, both in region 1
+    /// (as `RegionalIndustry::advance_day_with_logistics`). Atomic.
+    pub fn advance_day_with_host(
+        &mut self,
+        extra_equipment_count: u64,
+        external: &mut [LogisticsState],
+    ) -> Result<PlanetDayReport> {
+        let mut next = self.clone();
+        let mut freight = external.to_vec();
+        let report = next.advance_inner(extra_equipment_count, &mut freight)?;
+        *self = next;
+        external.clone_from_slice(&freight);
+        Ok(report)
+    }
+    fn advance_inner(
+        &mut self,
+        extra: u64,
+        external: &mut [LogisticsState],
+    ) -> Result<PlanetDayReport> {
+        self.check_calendar()?;
+        // Regions in number order share one budget of committable silver.
+        let mut budget = RegionalIndustry::day_budget(&self.economy, extra)?;
+        let mut staged: BTreeMap<RegionNumber, StagedDay> = BTreeMap::new();
+        for (&number, state) in &mut self.regions {
+            let (people, freight): (u64, &mut [LogisticsState]) = if number == HOME_REGION {
+                (extra, &mut *external)
+            } else {
+                (0, &mut [])
+            };
+            let day = state.industry.stage_day(
+                &mut state.region,
+                &self.economy,
+                people,
+                freight,
+                &mut budget,
+            )?;
+            staged.insert(number, day);
+        }
+        let booking: Vec<_> = staged.iter().map(|(n, d)| (ledger_region(*n), d)).collect();
+        let economy = RegionalIndustry::book_days(&mut self.economy, &booking)?;
+        let today = self.economy.day();
+        let mut arrivals = Vec::new();
+        for shipment in self.network.take_arrivals(today) {
+            let q = &shipment.quote;
+            self.regions
+                .get_mut(&q.to)
+                .ok_or(PlanetError::Missing("destination region"))?
+                .industry
+                .receive_interregion(&q.cargo, &shipment.lot)?;
+            arrivals.push(Arrival {
+                shipment: shipment.id,
+                from: q.from,
+                to: q.to,
+                cargo: q.cargo.clone(),
+                micrograms: total(&shipment.lot)?,
+            });
+        }
+        let mut surveyed = Vec::new();
+        let numbers: Vec<_> = self.knowledge.regions().keys().copied().collect();
+        for number in numbers {
+            let k = self.knowledge.region_mut(number)?;
+            if let Some(e) = k.expedition.clone()
+                && e.arrival_day <= today
+            {
+                k.expedition = None;
+                k.stage = KnowledgeStage::Surveyed;
+                k.report = Some(PlanetKnowledge::report_for(
+                    &self.config,
+                    number,
+                    e.arrival_day,
+                )?);
+                surveyed.push(number);
+            }
+        }
+        // Planet demand and markets by region are W3; nothing to update yet.
+        ensure(
+            self.conservation_audit()?.balanced,
+            "planet material conservation",
+        )?;
+        Ok(PlanetDayReport {
+            day: today,
+            regions: staged
+                .into_iter()
+                .map(|(n, d)| {
+                    (
+                        n,
+                        RegionDay {
+                            produced: d.produced,
+                            arrived_shipments: d.arrived_shipments,
+                            environment: d.environment,
+                        },
+                    )
+                })
+                .collect(),
+            economy,
+            arrivals,
+            surveyed,
+        })
+    }
+
+    pub fn conservation_audit(&self) -> Result<PlanetAudit> {
+        let mut regions = BTreeMap::new();
+        let mut sent = Stock::default();
+        let mut received = Stock::default();
+        let mut balanced = true;
+        let (mut initial, mut inputs, mut present, mut exported) = (0u128, 0u128, 0u128, 0u128);
+        let mut rounding = 0i128;
+        for (&n, s) in &self.regions {
+            let audit = s.industry.conservation_audit(&s.region)?;
+            balanced &= audit.balanced;
+            sent = sum_stock(&sent, s.industry.interregion_out())?;
+            received = sum_stock(&received, s.industry.interregion_in())?;
+            initial = add(initial, audit.initial.0)?;
+            inputs = add(
+                inputs,
+                audit
+                    .external_inputs
+                    .0
+                    .checked_sub(audit.interregion_in.0)
+                    .ok_or(PlanetError::Overflow)?,
+            )?;
+            present = add(present, audit.present.0)?;
+            exported = add(
+                exported,
+                audit
+                    .exported
+                    .0
+                    .checked_sub(audit.interregion_out.0)
+                    .ok_or(PlanetError::Overflow)?,
+            )?;
+            rounding = rounding
+                .checked_add(audit.process_rounding_ug)
+                .ok_or(PlanetError::Overflow)?;
+            regions.insert(n, audit);
+        }
+        let mut transit = Stock::default();
+        for shipment in self.network.shipments().values() {
+            transit = sum_stock(&transit, &shipment.lot)?;
+        }
+        let arrived_or_moving = sum_stock(&received, &transit)?;
+        let by_chemical = |s: &Stock| -> BTreeMap<Chemical, Micrograms> { s.entries().clone() };
+        let transit_closed = by_chemical(&sent) == by_chemical(&arrived_or_moving);
+        let in_transit = total(&transit)?;
+        let present = add(present, in_transit)?;
+        let (mut lhs, mut rhs) = (add(initial, inputs)?, add(present, exported)?);
+        if rounding >= 0 {
+            lhs = add(lhs, rounding as u128)?;
+        } else {
+            rhs = add(rhs, rounding.unsigned_abs())?;
+        }
+        Ok(PlanetAudit {
+            balanced: balanced && transit_closed && lhs == rhs,
+            regions,
+            transit_closed,
+            sent: Micrograms(total(&sent)?),
+            received: Micrograms(total(&received)?),
+            in_transit: Micrograms(in_transit),
+            initial: Micrograms(initial),
+            inputs: Micrograms(inputs),
+            present: Micrograms(present),
+            exported: Micrograms(exported),
+            process_rounding_ug: rounding,
+        })
+    }
+
+    /// Full validation (archives): configuration, every region archive,
+    /// planet knowledge, shipments, bases and the planet material balance.
+    pub fn validate(&self) -> Result<()> {
+        self.config.validate()?;
+        self.economy.validate()?;
+        self.check_calendar()?;
+        ensure(self.regions.contains_key(&HOME_REGION), "region 1")?;
+        for (&n, s) in &self.regions {
+            let slot = self.config.slot(n)?;
+            ensure(
+                s.region.truth().seed() == PlanetConfig::region_seed(self.seed, n)
+                    && s.region.truth().kind() == slot.kind,
+                "region seed/kind differs from its planet slot",
+            )?;
+            s.industry.validate(&s.region)?;
+            for base in &self.knowledge.region(n)?.bases {
+                let site = self.config.base(base.kind)?.site;
+                ensure(
+                    s.region
+                        .truth()
+                        .sites()
+                        .iter()
+                        .any(|x| x.id.0 == base.site && x.kind == site),
+                    "planet base site",
+                )?;
+            }
+        }
+        self.knowledge.validate(&self.config, self.today())?;
+        for (&n, k) in self.knowledge.regions() {
+            ensure(
+                (k.stage == KnowledgeStage::Established) == self.regions.contains_key(&n),
+                "established regions are exactly the simulated regions",
+            )?;
+        }
+        self.network.validate(&self.config, self.today())?;
+        for s in self.network.shipments().values() {
+            ensure(
+                self.regions.contains_key(&s.quote.from) && self.regions.contains_key(&s.quote.to),
+                "shipment regions",
+            )?;
+        }
+        ensure(
+            self.displayed.is_none_or(|n| self.regions.contains_key(&n)),
+            "displayed region",
+        )?;
+        ensure(
+            self.conservation_audit()?.balanced,
+            "planet material conservation",
+        )
+    }
+
+    /// Whole planet: configuration, knowledge, every region (M10 world and
+    /// M14 runtime archives, embedded byte-exact), shipments in transit and
+    /// the economy.
+    pub fn save_json(&self) -> Result<Vec<u8>> {
+        #[derive(Serialize)]
+        struct RegionOut {
+            number: RegionNumber,
+            world: Box<RawValue>,
+            runtime: Box<RawValue>,
+        }
+        #[derive(Serialize)]
+        struct Out<'a> {
+            version: u32,
+            seed: u64,
+            config: &'a PlanetConfig,
+            knowledge: &'a PlanetKnowledge,
+            network: &'a InterRegionNetwork,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            displayed: Option<RegionNumber>,
+            economy: Box<RawValue>,
+            regions: Vec<RegionOut>,
+        }
+        let raw = |bytes: Vec<u8>| -> Result<Box<RawValue>> {
+            RawValue::from_string(
+                String::from_utf8(bytes).map_err(|e| PlanetError::Invalid(e.to_string()))?,
+            )
+            .map_err(|e| PlanetError::Invalid(e.to_string()))
+        };
+        let regions = self
+            .regions
+            .iter()
+            .map(|(&number, s)| {
+                Ok(RegionOut {
+                    number,
+                    world: raw(s.region.save_json()?)?,
+                    runtime: raw(s.industry.save_json()?)?,
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let bytes = serde_json::to_vec(&Out {
+            version: SAVE_VERSION,
+            seed: self.seed,
+            config: &self.config,
+            knowledge: &self.knowledge,
+            network: &self.network,
+            displayed: self.displayed,
+            economy: raw(serde_json::to_vec(&self.economy)
+                .map_err(|e| PlanetError::Invalid(e.to_string()))?)?,
+            regions,
+        })
+        .map_err(|e| PlanetError::Invalid(e.to_string()))?;
+        ensure(bytes.len() <= MAX_SAVE_BYTES, "planet save too large")?;
+        Ok(bytes)
+    }
+    pub fn load_json(bytes: &[u8]) -> Result<Self> {
+        ensure(bytes.len() <= MAX_SAVE_BYTES, "planet save too large")?;
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct RegionIn {
+            number: RegionNumber,
+            world: Box<RawValue>,
+            runtime: Box<RawValue>,
+        }
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct In {
+            version: u32,
+            seed: u64,
+            config: PlanetConfig,
+            knowledge: PlanetKnowledge,
+            network: InterRegionNetwork,
+            #[serde(default)]
+            displayed: Option<RegionNumber>,
+            economy: Box<RawValue>,
+            regions: Vec<RegionIn>,
+        }
+        let save: In =
+            serde_json::from_slice(bytes).map_err(|e| PlanetError::Invalid(e.to_string()))?;
+        if save.version != SAVE_VERSION {
+            return Err(PlanetError::SaveVersion);
+        }
+        save.config.validate()?;
+        let economy: Economy = serde_json::from_str(save.economy.get())
+            .map_err(|e| PlanetError::Invalid(e.to_string()))?;
+        let mut regions = BTreeMap::new();
+        for r in save.regions {
+            let region = Region::load_json(r.world.get().as_bytes())?;
+            let industry = RegionalIndustry::load_json(r.runtime.get().as_bytes(), &region)?;
+            ensure(
+                regions
+                    .insert(r.number, RegionState { region, industry })
+                    .is_none(),
+                "duplicate region",
+            )?;
+        }
+        let world = Self {
+            config: save.config,
+            seed: save.seed,
+            knowledge: save.knowledge,
+            regions,
+            economy,
+            network: save.network,
+            displayed: save.displayed,
+        };
+        world.validate()?;
+        Ok(world)
+    }
+}

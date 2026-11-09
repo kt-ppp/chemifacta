@@ -1,0 +1,431 @@
+//! Planet configuration (`data/planet/planet.toml`): region slots, routes,
+//! expedition and base costs. All values are provisional game settings.
+use std::collections::{BTreeMap, BTreeSet};
+
+use chemifacta_logistics::{Catalog, TransportMode};
+use chemifacta_world::{GenerationConfig, Geology, Mineral, Region, RegionKind, SiteKind};
+use serde::{Deserialize, Serialize};
+
+use crate::{PlanetError, Result, ensure};
+
+/// Planet region slot number (1-based). Slot 1 is the founding region.
+pub type RegionNumber = u32;
+pub const HOME_REGION: RegionNumber = 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BaseKind {
+    /// 研究支所: sampling and analysis.
+    ResearchStation,
+    /// パイロット拠点: small test plant.
+    PilotBase,
+    /// 工場用地: factory land and warehouse.
+    FactorySite,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RouteKind {
+    /// 街道 (carts).
+    Road,
+    /// 海路 (sailing ships between regions with ports).
+    Sea,
+}
+
+/// UNEP aridity classes of P / PET (World Atlas of Desertification, 1992),
+/// with open-water evaporation standing in for PET (an approximation).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ClimateZone {
+    HyperArid,
+    Arid,
+    SemiArid,
+    DrySubhumid,
+    Humid,
+}
+
+impl ClimateZone {
+    /// Thresholds 0.05 / 0.20 / 0.50 / 0.65 on P / E (integer per-mille).
+    pub fn from_climate(precipitation_mm: u32, evaporation_mm: u32) -> Result<Self> {
+        ensure(evaporation_mm > 0, "climate evaporation")?;
+        let index = u64::from(precipitation_mm) * 1000 / u64::from(evaporation_mm);
+        Ok(match index {
+            0..50 => Self::HyperArid,
+            50..200 => Self::Arid,
+            200..500 => Self::SemiArid,
+            500..650 => Self::DrySubhumid,
+            _ => Self::Humid,
+        })
+    }
+}
+
+/// Coarse resource kinds reported by a survey party (codes, no display text).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ResourceKind {
+    LakeBrine,
+    Seawater,
+    Limestone,
+    Coal,
+    NativeSulfur,
+    Hematite,
+    Pyrite,
+    HotSpringWater,
+    Pumice,
+    Clay,
+    RiverSand,
+    Nitratine,
+    Borax,
+    CopperOre,
+}
+
+impl ResourceKind {
+    fn of_mineral(mineral: Mineral) -> Self {
+        match mineral {
+            Mineral::Limestone => Self::Limestone,
+            Mineral::Coal => Self::Coal,
+            Mineral::NativeSulfur => Self::NativeSulfur,
+            Mineral::Hematite => Self::Hematite,
+            Mineral::Pyrite => Self::Pyrite,
+        }
+    }
+    /// Resource kinds a generation rule produces: its water body and the
+    /// minerals of its finite deposits. `None` without a generation rule.
+    pub fn of_region_kind(kind: RegionKind) -> Option<Vec<Self>> {
+        if !kind.generation_implemented() {
+            return None;
+        }
+        let water = if kind == RegionKind::CoastalPort {
+            Self::Seawater
+        } else {
+            Self::LakeBrine
+        };
+        let mut result = vec![water];
+        result.extend(kind.deposit_minerals().into_iter().map(Self::of_mineral));
+        Some(result)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExpeditionSettings {
+    pub base_cost_silver: u64,
+    pub cost_silver_per_km: u64,
+    pub speed_km_per_day: u32,
+    pub survey_days: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BaseDefinition {
+    pub kind: BaseKind,
+    pub site: SiteKind,
+    pub cost_silver: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RouteKindDefinition {
+    pub kind: RouteKind,
+    /// M11 mode whose container rules, rate and capacity this kind uses.
+    pub m11_mode: TransportMode,
+    pub speed_km_per_day: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RouteDefinition {
+    pub id: u32,
+    pub a: RegionNumber,
+    pub b: RegionNumber,
+    pub kind: RouteKind,
+    pub distance_km: u32,
+}
+
+impl RouteDefinition {
+    pub fn joins(&self, x: RegionNumber, y: RegionNumber) -> bool {
+        (self.a == x && self.b == y) || (self.a == y && self.b == x)
+    }
+}
+
+/// Planet-map coordinates in km (a flat planet-layer projection).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlanetPosition {
+    pub x: i32,
+    pub z: i32,
+}
+
+/// Differences from `data/world/region.toml`. Kind, population and sea level
+/// come from the slot and the planet; everything else defaults to M10.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GenerationOverrides {
+    pub side: Option<u32>,
+    pub spacing_m: Option<u32>,
+    pub floor_elevation_mm: Option<u32>,
+    pub ring_slope_mm: Option<u32>,
+    pub quadratic_slope_mm: Option<u32>,
+    pub noise_amplitude_mm: Option<u32>,
+    pub initial_lake_depth_mm: Option<u32>,
+    pub mean_temperature_millikelvin: Option<u32>,
+    pub annual_precipitation_mm: Option<u32>,
+    pub annual_evaporation_mm: Option<u32>,
+    pub seasonal_temperature_amplitude_millikelvin: Option<u32>,
+    pub runoff_per_mille: Option<u32>,
+    pub shelf_depth_mm: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegionSlot {
+    pub number: RegionNumber,
+    pub kind: RegionKind,
+    pub name_key: String,
+    pub city_name_key: String,
+    pub position_km: PlanetPosition,
+    /// Trading-city population used by the generator (slots 2..). For slot 1
+    /// this is the rumoured figure only; M10 keeps its seeded draw.
+    pub population: u64,
+    pub climate_zone: ClimateZone,
+    /// Coarse composition of land cells, percent, descending.
+    pub geology: Vec<(Geology, u32)>,
+    pub resources: Vec<ResourceKind>,
+    #[serde(default)]
+    pub generation: GenerationOverrides,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlanetConfig {
+    pub schema_version: u32,
+    pub classification: String,
+    pub provenance: String,
+    pub sea_level_mm: u32,
+    pub expedition: ExpeditionSettings,
+    pub bases: Vec<BaseDefinition>,
+    pub route_kinds: Vec<RouteKindDefinition>,
+    pub routes: Vec<RouteDefinition>,
+    pub slots: Vec<RegionSlot>,
+}
+
+/// SplitMix64 finaliser (same constants as the M10 generator).
+fn mix(mut value: u64) -> u64 {
+    value = value.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    value = (value ^ (value >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    value = (value ^ (value >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    value ^ (value >> 31)
+}
+
+impl PlanetConfig {
+    pub fn bundled() -> Result<Self> {
+        Self::from_toml(include_str!("../../../data/planet/planet.toml"))
+    }
+    pub fn from_toml(text: &str) -> Result<Self> {
+        let config: Self = toml::from_str(text).map_err(|e| PlanetError::Invalid(e.to_string()))?;
+        config.validate()?;
+        Ok(config)
+    }
+    pub fn validate(&self) -> Result<()> {
+        ensure(
+            self.schema_version == 1
+                && !self.classification.is_empty()
+                && !self.provenance.is_empty(),
+            "planet provenance",
+        )?;
+        let e = &self.expedition;
+        ensure(
+            e.speed_km_per_day > 0 && e.survey_days <= 3650 && e.base_cost_silver > 0,
+            "expedition settings",
+        )?;
+        let kinds: BTreeSet<_> = self.bases.iter().map(|b| b.kind).collect();
+        ensure(
+            kinds.len() == 3
+                && self.bases.len() == 3
+                && self.bases.iter().all(|b| {
+                    b.cost_silver > 0
+                        && matches!(
+                            b.site,
+                            SiteKind::FieldStation
+                                | SiteKind::PilotPlant
+                                | SiteKind::IndustrialPlant
+                        )
+                }),
+            "base definitions",
+        )?;
+        let catalog = Catalog::bundled()?;
+        let mut route_kinds = BTreeSet::new();
+        for k in &self.route_kinds {
+            catalog.mode(k.m11_mode)?;
+            ensure(
+                route_kinds.insert(k.kind)
+                    && (1..=2000).contains(&k.speed_km_per_day)
+                    && k.m11_mode != TransportMode::Pipeline,
+                "route kinds",
+            )?;
+        }
+        let numbers: Vec<_> = self.slots.iter().map(|s| s.number).collect();
+        ensure(
+            !numbers.is_empty()
+                && numbers.len() <= 64
+                && numbers.iter().enumerate().all(|(i, n)| *n == i as u32 + 1),
+            "region slots must be numbered 1..N",
+        )?;
+        let mut route_ids = BTreeSet::new();
+        for r in &self.routes {
+            ensure(
+                route_ids.insert(r.id)
+                    && r.a != r.b
+                    && numbers.contains(&r.a)
+                    && numbers.contains(&r.b)
+                    && route_kinds.contains(&r.kind)
+                    && (200..=1500).contains(&r.distance_km),
+                "inter-region route",
+            )?;
+        }
+        ensure(
+            self.slots[0].kind == RegionKind::SaltLakeBasin
+                && self.slots[0].generation == GenerationOverrides::default()
+                && self.generation_config(HOME_REGION)? == GenerationConfig::bundled()?,
+            "slot 1 must be the M10 salt-lake basin",
+        )?;
+        for slot in &self.slots {
+            ensure(
+                !slot.name_key.is_empty()
+                    && !slot.city_name_key.is_empty()
+                    && (1_000..=10_000_000).contains(&slot.population),
+                "slot keys/population",
+            )?;
+            let total: u32 = slot.geology.iter().map(|g| g.1).sum();
+            let unique: BTreeSet<_> = slot.geology.iter().map(|g| g.0).collect();
+            ensure(
+                total == 100
+                    && unique.len() == slot.geology.len()
+                    && slot.geology.windows(2).all(|w| w[0].1 >= w[1].1),
+                "slot geology composition must be descending percent summing to 100",
+            )?;
+            let config = self.generation_config(slot.number)?;
+            ensure(
+                ClimateZone::from_climate(
+                    config.annual_precipitation_mm,
+                    config.annual_evaporation_mm,
+                )? == slot.climate_zone,
+                "slot climate zone differs from its climate",
+            )?;
+            let unique: BTreeSet<_> = slot.resources.iter().collect();
+            ensure(
+                !slot.resources.is_empty() && unique.len() == slot.resources.len(),
+                "slot resources",
+            )?;
+            if let Some(resources) = ResourceKind::of_region_kind(slot.kind) {
+                ensure(
+                    resources == slot.resources,
+                    "slot resources differ from the generation rule",
+                )?;
+                config.validate()?;
+            }
+        }
+        Ok(())
+    }
+    pub fn slot(&self, number: RegionNumber) -> Result<&RegionSlot> {
+        self.slots
+            .iter()
+            .find(|s| s.number == number)
+            .ok_or(PlanetError::Missing("region slot"))
+    }
+    pub fn base(&self, kind: BaseKind) -> Result<&BaseDefinition> {
+        self.bases
+            .iter()
+            .find(|b| b.kind == kind)
+            .ok_or(PlanetError::Missing("base kind"))
+    }
+    pub fn route_kind(&self, kind: RouteKind) -> Result<&RouteKindDefinition> {
+        self.route_kinds
+            .iter()
+            .find(|k| k.kind == kind)
+            .ok_or(PlanetError::Missing("route kind"))
+    }
+    /// The slot's M10 generation configuration (bundled + differences).
+    pub fn generation_config(&self, number: RegionNumber) -> Result<GenerationConfig> {
+        let slot = self.slot(number)?;
+        let o = &slot.generation;
+        let base = GenerationConfig::bundled()?;
+        let coast = slot.kind == RegionKind::CoastalPort;
+        Ok(GenerationConfig {
+            side: o.side.unwrap_or(base.side),
+            spacing_m: o.spacing_m.unwrap_or(base.spacing_m),
+            floor_elevation_mm: o.floor_elevation_mm.unwrap_or(base.floor_elevation_mm),
+            ring_slope_mm: o.ring_slope_mm.unwrap_or(base.ring_slope_mm),
+            quadratic_slope_mm: o.quadratic_slope_mm.unwrap_or(base.quadratic_slope_mm),
+            noise_amplitude_mm: o.noise_amplitude_mm.unwrap_or(base.noise_amplitude_mm),
+            initial_lake_depth_mm: o
+                .initial_lake_depth_mm
+                .unwrap_or(base.initial_lake_depth_mm),
+            mean_temperature_millikelvin: o
+                .mean_temperature_millikelvin
+                .unwrap_or(base.mean_temperature_millikelvin),
+            annual_precipitation_mm: o
+                .annual_precipitation_mm
+                .unwrap_or(base.annual_precipitation_mm),
+            annual_evaporation_mm: o
+                .annual_evaporation_mm
+                .unwrap_or(base.annual_evaporation_mm),
+            seasonal_temperature_amplitude_millikelvin: o
+                .seasonal_temperature_amplitude_millikelvin
+                .unwrap_or(base.seasonal_temperature_amplitude_millikelvin),
+            runoff_per_mille: o.runoff_per_mille.unwrap_or(base.runoff_per_mille),
+            kind: slot.kind,
+            population: (number != HOME_REGION).then_some(slot.population),
+            sea_level_mm: coast.then_some(self.sea_level_mm),
+            shelf_depth_mm: if coast { o.shelf_depth_mm } else { None },
+        })
+    }
+    /// Region seed: slot 1 uses the planet seed itself, so a new planet's
+    /// founding region is exactly the M10 region of the same seed; other
+    /// slots use an independent SplitMix64 stream per slot number, so no
+    /// region depends on which others exist or were generated first.
+    pub fn region_seed(planet_seed: u64, number: RegionNumber) -> u64 {
+        if number == HOME_REGION {
+            planet_seed
+        } else {
+            mix(planet_seed ^ mix(u64::from(number).wrapping_mul(0x5245_4749_4f4e_0001)))
+        }
+    }
+    /// Deterministic generation of a slot's region at planet day 0.
+    pub fn generate_region(&self, planet_seed: u64, number: RegionNumber) -> Result<Region> {
+        let config = self.generation_config(number)?;
+        Ok(Region::generate_with(
+            Self::region_seed(planet_seed, number),
+            &config,
+        )?)
+    }
+    /// Shortest route distance (any route kind) between two slots, km.
+    /// Deterministic Dijkstra (ties by slot number). `None` if unconnected.
+    pub fn route_distance_km(&self, from: RegionNumber, to: RegionNumber) -> Option<u64> {
+        let mut best: BTreeMap<RegionNumber, u64> = BTreeMap::from([(from, 0)]);
+        let mut done = BTreeSet::new();
+        loop {
+            let (&node, &distance) = best
+                .iter()
+                .filter(|(n, _)| !done.contains(*n))
+                .min_by_key(|(n, d)| (**d, **n))?;
+            if node == to {
+                return Some(distance);
+            }
+            done.insert(node);
+            for r in &self.routes {
+                let other = if r.a == node {
+                    r.b
+                } else if r.b == node {
+                    r.a
+                } else {
+                    continue;
+                };
+                let d = distance + u64::from(r.distance_km);
+                if best.get(&other).is_none_or(|old| d < *old) {
+                    best.insert(other, d);
+                }
+            }
+        }
+    }
+}

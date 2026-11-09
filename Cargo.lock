@@ -66,6 +66,7 @@ dependencies = [
  "chemifacta-industry",
  "chemifacta-lab",
  "chemifacta-logistics",
+ "chemifacta-planet",
  "chemifacta-process",
  "chemifacta-research",
  "chemifacta-world",
@@ -101,6 +102,22 @@ dependencies = [
 name = "chemifacta-logistics"
 version = "0.1.0"
 dependencies = [
+ "chemifacta-world",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "toml",
+]
+
+[[package]]
+name = "chemifacta-planet"
+version = "0.1.0"
+dependencies = [
+ "chemifacta-economy",
+ "chemifacta-environment",
+ "chemifacta-industry",
+ "chemifacta-logistics",
+ "chemifacta-process",
  "chemifacta-world",
  "serde",
  "serde_json",

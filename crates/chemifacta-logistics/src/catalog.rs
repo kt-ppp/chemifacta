@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{LogisticsError, require};
+use crate::{Grams, LogisticsError, ceil, require};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -73,6 +73,40 @@ pub struct TransportRule {
     pub load_factor_ppm: u32,
     /// Recoverable handling residue, not destroyed material; zero by default.
     pub loss_ppm_per_km: u32,
+}
+
+impl TransportRule {
+    /// Nominal infrastructure load of `amount` in this container (cargo mass /
+    /// load factor, rounded up), exactly as on an M11 route leg.
+    pub fn nominal_load(&self, amount: Grams) -> Result<Grams, LogisticsError> {
+        Ok(Grams(ceil(
+            u128::from(amount.0) * 1_000_000,
+            u128::from(self.load_factor_ppm),
+        )?))
+    }
+    /// Recoverable handling residue over `length_mm`, exactly as on an M11 leg.
+    pub fn handling_residue(&self, amount: Grams, length_mm: u64) -> Result<Grams, LogisticsError> {
+        Ok(Grams(
+            ceil(
+                u128::from(amount.0) * u128::from(length_mm) * u128::from(self.loss_ppm_per_km),
+                1_000_000_000_000,
+            )?
+            .min(amount.0),
+        ))
+    }
+}
+
+/// Why no container can carry a cargo on a mode (first failing rule check,
+/// in the order of `Catalog::compatible_rules`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Incompatibility {
+    /// No container rule exists for this cargo state on this mode.
+    NoContainer,
+    /// Only containers without corrosion protection exist (e.g. barrels).
+    Corrosive,
+    Temperature,
+    Pressure,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -180,6 +214,39 @@ impl Catalog {
             .iter()
             .find(|m| m.mode == mode)
             .ok_or(LogisticsError::Missing("mode"))
+    }
+    /// `None` when at least one compatible container exists; otherwise the
+    /// rule check that excluded every container for this state and mode.
+    pub fn incompatibility(
+        &self,
+        cargo: &CargoDefinition,
+        mode: TransportMode,
+    ) -> Option<Incompatibility> {
+        if self.compatible_rules(cargo, mode).next().is_some() {
+            return None;
+        }
+        let candidates: Vec<_> = self
+            .rules
+            .iter()
+            .filter(|r| r.state == cargo.state && r.modes.contains(&mode))
+            .collect();
+        if candidates.is_empty() {
+            return Some(Incompatibility::NoContainer);
+        }
+        let protected: Vec<_> = candidates
+            .into_iter()
+            .filter(|r| !cargo.corrosive || r.corrosion_protected)
+            .collect();
+        if protected.is_empty() {
+            return Some(Incompatibility::Corrosive);
+        }
+        if !protected
+            .iter()
+            .any(|r| (r.min_temperature_mk..=r.max_temperature_mk).contains(&cargo.temperature_mk))
+        {
+            return Some(Incompatibility::Temperature);
+        }
+        Some(Incompatibility::Pressure)
     }
     pub fn compatible_rules<'a>(
         &'a self,

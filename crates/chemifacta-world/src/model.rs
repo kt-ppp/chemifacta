@@ -18,7 +18,7 @@ pub struct Position {
     pub z_m: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Geology {
     Evaporite,
     Alluvium,
@@ -35,9 +35,19 @@ pub struct Terrain {
     pub(crate) elevations_mm: Vec<u32>,
     pub(crate) geology: Vec<Geology>,
     pub(crate) downstream: Vec<Option<Cell>>,
+    /// Open-sea boundary (W1 coastal regions): the region's water body is part
+    /// of a sea held at this constant surface elevation. Absent for closed basins,
+    /// whose spill level is the lowest rim cell (all pre-W1 saves).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) sea_level_mm: Option<u32>,
     /// Derived geometry cache, rebuilt and checked on load, never authoritative.
     #[serde(skip)]
     pub(crate) sorted_bed_mm: Vec<u32>,
+    /// Coast only: (height, quadrature weight 1/2/4 quarters) of every cell
+    /// below sea level. Sea cells on the open boundary carry half/quarter area,
+    /// exactly like the M10 catchment quadrature, so land + sea = extent².
+    #[serde(skip)]
+    pub(crate) sorted_bed_q: Vec<(u32, u8)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,7 +115,16 @@ impl Terrain {
             .min_by_key(|&cell| self.elevation_mm(cell))
             .ok_or(WorldError::Missing("terrain"))
     }
+    /// Constant sea level of a coastal region, `None` for a closed basin.
+    pub fn sea_level_mm(&self) -> Option<u32> {
+        self.sea_level_mm
+    }
+    /// Closed basin: lowest rim cell. Coast: the constant sea level, above which
+    /// water leaves through the open sea boundary.
     pub fn spill_elevation_mm(&self) -> Result<u32, WorldError> {
+        if let Some(level) = self.sea_level_mm {
+            return Ok(level);
+        }
         let last = self.side.saturating_sub(1);
         (0..self.side)
             .flat_map(|i| {
@@ -137,13 +156,20 @@ impl Terrain {
             "terrain height",
         )?;
         let minimum = self.minimum()?;
-        require(
-            minimum.x > 0
-                && minimum.z > 0
-                && minimum.x + 1 < self.side
-                && minimum.z + 1 < self.side,
-            "closed basin minimum",
-        )?;
+        match self.sea_level_mm {
+            // The deepest sea-floor cell may lie on the open sea boundary.
+            Some(level) => require(
+                self.elevation_mm(minimum).is_some_and(|h| h < level) && level <= 20_000_000,
+                "coastal sea floor below sea level",
+            )?,
+            None => require(
+                minimum.x > 0
+                    && minimum.z > 0
+                    && minimum.x + 1 < self.side
+                    && minimum.z + 1 < self.side,
+                "closed basin minimum",
+            )?,
+        }
         for cell in self.cells() {
             match self.downstream(cell) {
                 Some(next) => {
@@ -169,12 +195,78 @@ impl Terrain {
             .filter(|h| *h < spill)
             .collect();
         self.sorted_bed_mm.sort_unstable();
+        self.sorted_bed_q.clear();
+        if self.sea_level_mm.is_some() {
+            require(
+                (u64::from(self.spacing_m) * u64::from(self.spacing_m)).is_multiple_of(4),
+                "coastal spacing must give quarter-cell areas in whole m²",
+            )?;
+            let last = self.side - 1;
+            self.sorted_bed_q = self
+                .cells()
+                .filter_map(|c| {
+                    let h = self.elevation_mm(c)?;
+                    (h < spill).then(|| {
+                        let wx = if c.x == 0 || c.x == last { 1 } else { 2 };
+                        let wz = if c.z == 0 || c.z == last { 1 } else { 2 };
+                        (h, wx * wz)
+                    })
+                })
+                .collect();
+            self.sorted_bed_q.sort_unstable();
+        }
         Ok(())
+    }
+    /// Quadrature-weighted hypsometry of an open sea (constant sea level).
+    fn sea_geometry(&self, water: WaterLiters, spill: u32) -> Result<LakeGeometry, WorldError> {
+        let quarter = u128::from(self.spacing_m) * u128::from(self.spacing_m) / 4;
+        let floor = self
+            .sorted_bed_q
+            .first()
+            .map(|b| b.0)
+            .ok_or(WorldError::Missing("sea bed"))?;
+        let capacity = narrow(
+            self.sorted_bed_q
+                .iter()
+                .map(|&(h, w)| u128::from(spill - h) * quarter * u128::from(w))
+                .sum(),
+        )?;
+        require(water.0 <= capacity, "sea exceeds sea-level capacity")?;
+        if water.0 == 0 {
+            return Ok(LakeGeometry {
+                surface_elevation_mm: floor,
+                surface_area_m2: 0,
+                capacity: WaterLiters(capacity),
+                spill_elevation_mm: spill,
+            });
+        }
+        let mut area = 0_u128;
+        let mut weighted = 0_u128;
+        for &(height, w) in &self.sorted_bed_q {
+            let needed = u128::from(height) * area - weighted;
+            if needed >= u128::from(water.0) && area > 0 {
+                break;
+            }
+            let a = quarter * u128::from(w);
+            area += a;
+            weighted += u128::from(height) * a;
+        }
+        let level = (u128::from(water.0) + weighted) / area;
+        Ok(LakeGeometry {
+            surface_elevation_mm: u32::try_from(level.min(u128::from(spill)))
+                .map_err(|_| WorldError::Overflow)?,
+            surface_area_m2: narrow(area)?,
+            capacity: WaterLiters(capacity),
+            spill_elevation_mm: spill,
+        })
     }
     /// Flat-cell hypsometry; one sample represents spacing² m² below the rim.
     /// Surface level is rounded down to mm, but stored water is never rounded.
     pub fn lake_geometry(&self, water: WaterLiters) -> Result<LakeGeometry, WorldError> {
         let spill = self.spill_elevation_mm()?;
+        if self.sea_level_mm.is_some() {
+            return self.sea_geometry(water, spill);
+        }
         let floor = self
             .sorted_bed_mm
             .first()
@@ -217,11 +309,16 @@ impl Terrain {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Mineral {
     Limestone,
     Coal,
     NativeSulfur,
+    /// Hematite ironstone (Fe2O3 + gangue). W1 coal-and-iron hills.
+    Hematite,
+    /// Pyrite (FeS2 + gangue) in coal-bearing strata. A sulfur source only via
+    /// roasting to SO2, which no current process models (docs/planet/W1.md).
+    Pyrite,
 }
 
 impl Mineral {
@@ -230,6 +327,63 @@ impl Mineral {
             Self::Limestone => Substance::CaCO3,
             Self::Coal => Substance::C,
             Self::NativeSulfur => Substance::S,
+            Self::Hematite => Substance::Fe2O3,
+            Self::Pyrite => Substance::FeS2,
+        }
+    }
+    /// Host lithology checked on generation and load (fictional geology rule).
+    pub fn host_geology(self) -> Geology {
+        match self {
+            Self::Limestone => Geology::CarbonateHills,
+            Self::Coal | Self::Pyrite => Geology::CoalBearingSediments,
+            Self::NativeSulfur => Geology::Volcanic,
+            Self::Hematite => Geology::Sandstone,
+        }
+    }
+}
+
+/// Planet region kinds (docs/design/phase3-planet.md). W1 implements the
+/// generation rules of the first three; the others exist as configuration only.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RegionKind {
+    #[default]
+    SaltLakeBasin,
+    CoastalPort,
+    CoalIronHills,
+    VolcanicField,
+    AlluvialPlain,
+    AridPlateau,
+}
+
+impl RegionKind {
+    pub const ALL: [Self; 6] = [
+        Self::SaltLakeBasin,
+        Self::CoastalPort,
+        Self::CoalIronHills,
+        Self::VolcanicField,
+        Self::AlluvialPlain,
+        Self::AridPlateau,
+    ];
+    /// Whether this build has a generation rule for the kind.
+    pub fn generation_implemented(self) -> bool {
+        matches!(
+            self,
+            Self::SaltLakeBasin | Self::CoastalPort | Self::CoalIronHills
+        )
+    }
+    pub fn is_salt_lake_basin(&self) -> bool {
+        *self == Self::SaltLakeBasin
+    }
+    /// Stable code for keys and saves (no display text).
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::SaltLakeBasin => "salt_lake_basin",
+            Self::CoastalPort => "coastal_port",
+            Self::CoalIronHills => "coal_iron_hills",
+            Self::VolcanicField => "volcanic_field",
+            Self::AlluvialPlain => "alluvial_plain",
+            Self::AridPlateau => "arid_plateau",
         }
     }
 }
@@ -394,10 +548,18 @@ pub struct BoundaryLedger {
     pub river_samples_in: WaterParcel,
     #[serde(default, skip_serializing_if = "empty_water")]
     pub river_samples_extracted: WaterParcel,
+    /// Coast only: standard seawater entering through the open-ocean boundary
+    /// to hold the constant sea level against net evaporation (W1).
+    #[serde(default, skip_serializing_if = "empty_water")]
+    pub ocean_in: WaterParcel,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RegionTruth {
+    /// Generation rule. Omitted for the original salt-lake basin, so every
+    /// pre-W1 save keeps its exact bytes.
+    #[serde(default, skip_serializing_if = "RegionKind::is_salt_lake_basin")]
+    pub(crate) kind: RegionKind,
     pub(crate) seed: u64,
     pub(crate) day: u64,
     pub(crate) terrain: Terrain,
@@ -412,6 +574,9 @@ pub struct RegionTruth {
 }
 
 impl RegionTruth {
+    pub fn kind(&self) -> RegionKind {
+        self.kind
+    }
     pub fn seed(&self) -> u64 {
         self.seed
     }

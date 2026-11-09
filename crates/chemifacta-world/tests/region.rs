@@ -96,6 +96,8 @@ fn deposits_follow_geology_and_have_finite_compositions() {
             Mineral::Limestone => Geology::CarbonateHills,
             Mineral::Coal => Geology::CoalBearingSediments,
             Mineral::NativeSulfur => Geology::Volcanic,
+            Mineral::Hematite => Geology::Sandstone,
+            Mineral::Pyrite => Geology::CoalBearingSediments,
         };
         assert_eq!(region.truth().terrain().geology_at(cell), Some(expected));
         assert!(d.grade_ppm().unwrap() > 0);

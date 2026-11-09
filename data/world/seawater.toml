@@ -1,0 +1,20 @@
+# Standard seawater as neutral-salt bookkeeping for W1 coastal regions.
+# Source: F. J. Millero, R. Feistel, D. G. Wright, T. J. McDougall (2008),
+# "The composition of Standard Seawater and the definition of the
+# Reference-Composition Salinity Scale", Deep-Sea Research I 55, 50-72,
+# reference composition at S_R = 35.16504 g/kg (g per kg of seawater):
+# Na+ 10.78145, Mg2+ 1.28372, Ca2+ 0.41208, K+ 0.39910, Cl- 19.35271, SO4 2- 2.71235.
+# Allocation rule (docs/planet/W1.md): all SO4 -> Na2SO4, K -> KCl, Mg -> MgCl2,
+# Ca -> CaCl2, remaining Cl -> NaCl. Cl, SO4, Mg, Ca and K are exact; 0.65% of
+# Na (3.03 mmol/kg, the charge of the omitted minor anions HCO3-, Br-, CO3 2-,
+# B(OH)4-, F-) is not assigned. Converted from per kg of solution to per kg of
+# solvent water by dividing by (1 - 0.03516504). Minor constituents (Sr2+,
+# HCO3-, Br-, borate, F-; about 0.29 g/kg) are not represented.
+classification = "measured_reference_composition_neutral_salt_allocation"
+reference_salinity_mg_per_kg_solution = 35165
+[mg_per_kg_water]
+NaCl = 24802
+MgCl2 = 5212
+CaCl2 = 1183
+KCl = 789
+Na2SO4 = 4157

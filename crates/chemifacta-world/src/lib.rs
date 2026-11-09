@@ -10,7 +10,7 @@ mod model;
 mod sampling;
 mod simulation;
 
-pub use generation::GenerationConfig;
+pub use generation::{GenerationConfig, seawater_mg_per_kg_water};
 pub use knowledge::*;
 pub use material::*;
 pub use model::*;
@@ -30,6 +30,10 @@ pub enum WorldError {
     Overflow,
     #[error("unsupported save version")]
     SaveVersion,
+    /// The region kind exists in the planet configuration, but this build has
+    /// no generation rule for it (docs/planet/W1.md, TODO list).
+    #[error("region generation not implemented: {0}")]
+    Unsupported(&'static str),
 }
 
 pub(crate) fn require(condition: bool, message: &str) -> Result<(), WorldError> {

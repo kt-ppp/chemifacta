@@ -1,0 +1,102 @@
+//! Planet layer (W1): region slots, planet knowledge, inter-region freight and
+//! the multi-region `World`. Engine independent; see `docs/planet/W1.md`.
+//! Holds no display text: screen wording is chosen by keys and error variants.
+#![forbid(unsafe_code)]
+
+mod config;
+mod knowledge;
+mod network;
+mod world;
+
+pub use config::*;
+pub use knowledge::*;
+pub use network::*;
+pub use world::*;
+
+use chemifacta_logistics::Incompatibility;
+use thiserror::Error;
+
+pub type Result<T> = std::result::Result<T, PlanetError>;
+
+/// Error variants double as message selectors for the W2 screens.
+#[derive(Debug, Error)]
+pub enum PlanetError {
+    #[error("invalid planet data: {0}")]
+    Invalid(String),
+    #[error("unknown planet object: {0}")]
+    Missing(&'static str),
+    #[error("planet quantity overflow")]
+    Overflow,
+    /// 「この二つの地域の間に {手段} はありません。」
+    #[error("no {kind:?} route between regions {from} and {to}")]
+    NoRoute {
+        from: RegionNumber,
+        to: RegionNumber,
+        kind: RouteKind,
+    },
+    /// 「{品目} は {手段} では運べません（{理由}）。」
+    #[error("{cargo} cannot travel by {kind:?}: {reason:?}")]
+    IncompatibleCargo {
+        cargo: String,
+        kind: RouteKind,
+        reason: Incompatibility,
+    },
+    #[error("route daily capacity exceeded")]
+    Capacity,
+    /// 「資金が足りません（必要 {費用} 銀）。」
+    #[error("insufficient funds: required {required}, available {available}")]
+    InsufficientFunds { required: u64, available: u64 },
+    #[error("region {region} is {stage:?} for this action")]
+    Stage {
+        region: RegionNumber,
+        stage: KnowledgeStage,
+    },
+    #[error("region {0} is not reachable by any route from region 1")]
+    Unreachable(RegionNumber),
+    #[error("region generation not implemented: {0}")]
+    Unsupported(&'static str),
+    #[error("unsupported planet save version")]
+    SaveVersion,
+    #[error(transparent)]
+    Regional(#[from] chemifacta_economy::regional::RegionalError),
+    #[error(transparent)]
+    Economy(chemifacta_economy::EconomyError),
+    #[error(transparent)]
+    World(chemifacta_world::WorldError),
+    #[error(transparent)]
+    Logistics(#[from] chemifacta_logistics::LogisticsError),
+    #[error(transparent)]
+    Environment(#[from] chemifacta_environment::Error),
+}
+
+impl From<chemifacta_economy::EconomyError> for PlanetError {
+    fn from(e: chemifacta_economy::EconomyError) -> Self {
+        match e {
+            chemifacta_economy::EconomyError::InsufficientFunds {
+                required,
+                available,
+            } => Self::InsufficientFunds {
+                required,
+                available,
+            },
+            e => Self::Economy(e),
+        }
+    }
+}
+
+impl From<chemifacta_world::WorldError> for PlanetError {
+    fn from(e: chemifacta_world::WorldError) -> Self {
+        match e {
+            chemifacta_world::WorldError::Unsupported(kind) => Self::Unsupported(kind),
+            e => Self::World(e),
+        }
+    }
+}
+
+pub(crate) fn ensure(ok: bool, message: &str) -> Result<()> {
+    if ok {
+        Ok(())
+    } else {
+        Err(PlanetError::Invalid(message.into()))
+    }
+}

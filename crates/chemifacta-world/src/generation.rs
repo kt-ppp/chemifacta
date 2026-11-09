@@ -19,6 +19,18 @@ pub struct GenerationConfig {
     pub annual_evaporation_mm: u32,
     pub seasonal_temperature_amplitude_millikelvin: u32,
     pub runoff_per_mille: u32,
+    /// Generation rule (W1). Defaults to the original salt-lake basin.
+    #[serde(default, skip_serializing_if = "RegionKind::is_salt_lake_basin")]
+    pub kind: RegionKind,
+    /// Fixed trading-city population; `None` keeps the M10 seeded draw.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population: Option<u64>,
+    /// Coastal port only: constant sea surface above the model datum (mm).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sea_level_mm: Option<u32>,
+    /// Coastal port only: sea-floor depth below sea level at the open edge (mm).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shelf_depth_mm: Option<u32>,
 }
 
 impl GenerationConfig {
@@ -58,12 +70,56 @@ impl GenerationConfig {
                 && self.seasonal_temperature_amplitude_millikelvin <= 15_000,
             "climate temperature",
         )?;
+        // Humid coasts shed a larger share of rain as runoff than dry basins.
+        let max_runoff = if self.kind == RegionKind::CoastalPort {
+            600
+        } else {
+            100
+        };
+        require(self.runoff_per_mille <= max_runoff, "runoff fraction")?;
         require(
-            (50..=500).contains(&self.annual_precipitation_mm)
-                && (800..=2500).contains(&self.annual_evaporation_mm),
-            "dry basin climate",
+            self.population
+                .is_none_or(|p| (1_000..=10_000_000).contains(&p)),
+            "city population",
         )?;
-        require(self.runoff_per_mille <= 100, "runoff fraction")
+        match self.kind {
+            RegionKind::SaltLakeBasin | RegionKind::CoalIronHills => {
+                require(
+                    self.sea_level_mm.is_none() && self.shelf_depth_mm.is_none(),
+                    "closed basin has no sea",
+                )?;
+                require(
+                    (50..=500).contains(&self.annual_precipitation_mm)
+                        && (800..=2500).contains(&self.annual_evaporation_mm),
+                    "dry basin climate",
+                )
+            }
+            RegionKind::CoastalPort => {
+                let (Some(level), Some(shelf)) = (self.sea_level_mm, self.shelf_depth_mm) else {
+                    return Err(WorldError::Invalid(
+                        "coast needs sea level and shelf".into(),
+                    ));
+                };
+                require(
+                    (5_000..=200_000).contains(&shelf)
+                        && shelf + 1_000 <= level
+                        && level <= 500_000,
+                    "coastal sea level / shelf depth",
+                )?;
+                // The in-region sea must lose more water to evaporation than it
+                // gains from rain (the catchment check is in generation). The
+                // open-ocean boundary then supplies only standard seawater to
+                // hold the constant sea level; it never needs an outflow, whose
+                // proportional split overflows integer arithmetic at sea volume.
+                require(
+                    (300..=3000).contains(&self.annual_precipitation_mm)
+                        && (200..=2500).contains(&self.annual_evaporation_mm)
+                        && self.annual_precipitation_mm < self.annual_evaporation_mm,
+                    "coastal sea must be net evaporative",
+                )
+            }
+            kind => Err(WorldError::Unsupported(kind.code())),
+        }
     }
 }
 
@@ -84,12 +140,190 @@ impl Random {
     }
 }
 
+/// One finite deposit generation rule. Masses, grades and depths are fictional
+/// scenario values unless docs/planet/W1.md cites a source (none do yet).
+struct DepositRule {
+    mineral: Mineral,
+    depth_mm: u32,
+    hardness_mpa: u32,
+    /// Target in 40 km reference coordinates; the nearest host cell is used.
+    reference: (u32, u32),
+    mass_min_g: u64,
+    mass_span_g: u64,
+    grade_min_ppm: u64,
+    grade_span_ppm: u64,
+}
+
+const fn deposit(
+    mineral: Mineral,
+    depth_mm: u32,
+    hardness_mpa: u32,
+    reference: (u32, u32),
+    mass: (u64, u64),
+    grade: (u64, u64),
+) -> DepositRule {
+    DepositRule {
+        mineral,
+        depth_mm,
+        hardness_mpa,
+        reference,
+        mass_min_g: mass.0,
+        mass_span_g: mass.1,
+        grade_min_ppm: grade.0,
+        grade_span_ppm: grade.1,
+    }
+}
+
+/// M10 salt-lake basin (unchanged): limestone, coal, native sulfur.
+const SALT_LAKE_DEPOSITS: [DepositRule; 3] = [
+    deposit(
+        Mineral::Limestone,
+        0,
+        75,
+        (26500, 23000),
+        (1_000_000_000_000, 4_000_000_000_000),
+        (850_000, 120_000),
+    ),
+    deposit(
+        Mineral::Coal,
+        25_000,
+        15,
+        (14000, 29000),
+        (1_000_000_000_000, 4_000_000_000_000),
+        (550_000, 200_000),
+    ),
+    deposit(
+        Mineral::NativeSulfur,
+        5000,
+        35,
+        (26000, 11500),
+        (1_000_000_000_000, 4_000_000_000_000),
+        (250_000, 300_000),
+    ),
+];
+
+/// W1 coal-and-iron hills (provisional): thick, shallow coal; hematite ironstone
+/// in the northern red sandstones; pyrite in the coal measures.
+const COAL_HILLS_DEPOSITS: [DepositRule; 4] = [
+    deposit(
+        Mineral::Limestone,
+        0,
+        75,
+        (27000, 23000),
+        (500_000_000_000, 1_500_000_000_000),
+        (800_000, 150_000),
+    ),
+    deposit(
+        Mineral::Coal,
+        10_000,
+        15,
+        (15000, 27000),
+        (3_000_000_000_000, 5_000_000_000_000),
+        (650_000, 200_000),
+    ),
+    deposit(
+        Mineral::Hematite,
+        5_000,
+        90,
+        (19000, 9000),
+        (500_000_000_000, 1_500_000_000_000),
+        (350_000, 250_000),
+    ),
+    deposit(
+        Mineral::Pyrite,
+        30_000,
+        60,
+        (11000, 22000),
+        (200_000_000_000, 800_000_000_000),
+        (150_000, 200_000),
+    ),
+];
+
+/// W1 coastal port (provisional): limestone cliffs on the eastern coast and a
+/// small, thinner inland coal measure.
+const COAST_DEPOSITS: [DepositRule; 2] = [
+    deposit(
+        Mineral::Limestone,
+        0,
+        70,
+        (31000, 25000),
+        (1_000_000_000_000, 3_000_000_000_000),
+        (880_000, 100_000),
+    ),
+    deposit(
+        Mineral::Coal,
+        40_000,
+        15,
+        (9000, 13000),
+        (500_000_000_000, 1_500_000_000_000),
+        (500_000, 200_000),
+    ),
+];
+
+impl RegionKind {
+    /// Finite deposit minerals the kind's generation rule places, in deposit
+    /// id order; empty for kinds without a generation rule.
+    pub fn deposit_minerals(self) -> Vec<Mineral> {
+        let rules: &[DepositRule] = match self {
+            RegionKind::SaltLakeBasin => &SALT_LAKE_DEPOSITS,
+            RegionKind::CoalIronHills => &COAL_HILLS_DEPOSITS,
+            RegionKind::CoastalPort => &COAST_DEPOSITS,
+            _ => &[],
+        };
+        rules.iter().map(|r| r.mineral).collect()
+    }
+}
+
+/// Standard seawater (data/world/seawater.toml), mg per kg of solvent water.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Seawater {
+    classification: String,
+    reference_salinity_mg_per_kg_solution: u64,
+    mg_per_kg_water: BTreeMap<String, u64>,
+}
+
+/// Standard seawater major salts as neutral salts, mg per kg of solvent water
+/// (data/world/seawater.toml; Millero et al. 2008 reference composition).
+pub fn seawater_mg_per_kg_water() -> Result<BTreeMap<Substance, u64>, WorldError> {
+    let data: Seawater = toml::from_str(include_str!("../../../data/world/seawater.toml"))
+        .map_err(|e| WorldError::Invalid(e.to_string()))?;
+    require(
+        !data.classification.is_empty() && data.reference_salinity_mg_per_kg_solution > 0,
+        "seawater provenance",
+    )?;
+    let mut result = BTreeMap::new();
+    for (formula, mg) in data.mg_per_kg_water {
+        let substance = Substance::ALL
+            .into_iter()
+            .find(|s| s.formula() == formula && s.is_salt())
+            .ok_or(WorldError::Invalid("seawater salt".into()))?;
+        require(mg > 0 && mg < 400_000, "seawater concentration")?;
+        result.insert(substance, mg);
+    }
+    require(result.len() == 5, "seawater major salts")?;
+    Ok(result)
+}
+
 pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTruth, WorldError> {
     config.validate()?;
+    if !config.kind.generation_implemented() {
+        return Err(WorldError::Unsupported(config.kind.code()));
+    }
+    let coast = config.kind == RegionKind::CoastalPort;
     let mut rng = Random(seed);
     let center = Cell {
         x: config.side / 2 - (config.side - 1) / 40 + rng.below(9) as u32 * (config.side - 1) / 160,
         z: config.side / 2 - (config.side - 1) / 40 + rng.below(9) as u32 * (config.side - 1) / 160,
+    };
+    // A coast drains to its deepest sea-floor cell on the open southern edge.
+    let center = if coast {
+        Cell {
+            x: center.x,
+            z: config.side - 1,
+        }
+    } else {
+        center
     };
     let mut terrain = Terrain {
         side: config.side,
@@ -97,22 +331,33 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
         elevations_mm: Vec::new(),
         geology: Vec::new(),
         downstream: Vec::new(),
+        sea_level_mm: if coast { config.sea_level_mm } else { None },
         sorted_bed_mm: Vec::new(),
+        sorted_bed_q: Vec::new(),
     };
     // 1. Fault ranges, piedmont fans, terraces and deterministic erosion.
-    crate::landscape::sculpt(&mut terrain, center, seed, config);
+    if coast {
+        crate::landscape::sculpt_coast(&mut terrain, center, seed, config);
+    } else {
+        crate::landscape::sculpt(&mut terrain, center, seed, config);
+    }
     let floor = terrain
         .elevation_mm(center)
         .ok_or(WorldError::Missing("basin minimum"))?;
     let scale = (config.side - 1) / 160;
     let scale = scale.max(1);
+    let sea = config.sea_level_mm.unwrap_or(0);
     // 3. Fictional lithology follows low depositional basin, east sedimentary
     // hills, southwest buried coal basin, and northern volcanic highlands.
     for cell in terrain.cells().collect::<Vec<_>>() {
         let height = terrain
             .elevation_mm(cell)
             .ok_or(WorldError::Missing("terrain cell"))?;
-        let geology = if height < floor + 50_000 {
+        let geology = if config.kind == RegionKind::CoalIronHills {
+            coal_hills_geology(cell, height, floor, center, scale)
+        } else if coast {
+            coast_geology(cell, height, sea, center, scale, config.side)
+        } else if height < floor + 50_000 {
             Geology::Evaporite
         } else if height < floor + 110_000 {
             Geology::Alluvium
@@ -131,6 +376,59 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
         terrain.geology.push(geology);
     }
     terrain.rebuild()?;
+    let (initial_level, stock) = if coast {
+        coast_sea(&terrain, sea)?
+    } else {
+        basin_lake(&terrain, config, floor)?
+    };
+    let water = stock.water;
+    let lake_area = terrain.lake_geometry(water)?.surface_area_m2;
+    let catchment_area = u64::from(terrain.extent_m())
+        .pow(2)
+        .checked_sub(lake_area)
+        .ok_or(WorldError::Overflow)?;
+    if coast {
+        // Annual sea budget: evaporation must exceed rain on the sea plus all
+        // catchment runoff, so the ocean boundary is a pure inflow (see above).
+        let sea_loss = u128::from(lake_area)
+            * u128::from(config.annual_evaporation_mm - config.annual_precipitation_mm)
+            * 1000;
+        let runoff = u128::from(catchment_area)
+            * u128::from(config.annual_precipitation_mm)
+            * u128::from(config.runoff_per_mille);
+        require(
+            sea_loss > runoff,
+            "coastal runoff exceeds sea evaporation deficit",
+        )?;
+    }
+    let lake = Lake {
+        id: LakeId(1),
+        minimum: center,
+        initial_stock: stock.clone(),
+        stock,
+        precipitation_remainder: 0,
+        evaporation_remainder: 0,
+    };
+    finish(
+        seed,
+        config,
+        rng,
+        terrain,
+        center,
+        floor,
+        initial_level,
+        lake,
+        catchment_area,
+    )
+}
+
+/// M10 closed-basin lake: P * runoff * (region area - lake area) = (E - P) *
+/// lake area, with inherited salts. Unchanged arithmetic from M10.1.
+fn basin_lake(
+    terrain: &Terrain,
+    config: &GenerationConfig,
+    floor: u32,
+) -> Result<(u32, WaterParcel), WorldError> {
     // P * runoff * (region area - lake area) = (E - P) * lake area.
     // Pick the nearest discrete hypsometric area below the requested depth cap.
     let effective_rain =
@@ -156,11 +454,6 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
             .map(|&h| u64::from(initial_level.saturating_sub(h)) * cell_area)
             .sum(),
     );
-    let lake_area = terrain.lake_geometry(water)?.surface_area_m2;
-    let catchment_area = u64::from(terrain.extent_m())
-        .pow(2)
-        .checked_sub(lake_area)
-        .ok_or(WorldError::Overflow)?;
     let geology_count = |g| terrain.geology.iter().filter(|&&v| v == g).count() as u64;
     let grid_count = terrain.geology.len() as u64;
     // Weathering source concentrations are scenario assumptions, not measured
@@ -218,14 +511,36 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
     )?;
     let stock = WaterParcel { water, salts };
     stock.validate()?;
-    let lake = Lake {
-        id: LakeId(1),
-        minimum: center,
-        initial_stock: stock.clone(),
-        stock,
-        precipitation_remainder: 0,
-        evaporation_remainder: 0,
-    };
+    Ok((initial_level, stock))
+}
+
+/// W1 coast: the region's part of the sea is full to the constant sea level,
+/// with standard seawater composition (Millero et al. 2008, see seawater.toml).
+fn coast_sea(terrain: &Terrain, sea: u32) -> Result<(u32, WaterParcel), WorldError> {
+    let water = terrain.lake_geometry(WaterLiters(0))?.capacity;
+    require(
+        terrain.lake_geometry(water)?.surface_elevation_mm == sea,
+        "sea filled to sea level",
+    )?;
+    // 1 L of solvent water = 1 kg in this hydrology model.
+    let stock = crate::seawater(water)?;
+    Ok((sea, stock))
+}
+
+#[allow(clippy::too_many_arguments)] // One generation pipeline; split only for the water body.
+fn finish(
+    seed: u64,
+    config: &GenerationConfig,
+    mut rng: Random,
+    terrain: Terrain,
+    center: Cell,
+    floor: u32,
+    initial_level: u32,
+    lake: Lake,
+    catchment_area: u64,
+) -> Result<RegionTruth, WorldError> {
+    let coast = config.kind == RegionKind::CoastalPort;
+    let cell_area = u64::from(config.spacing_m).pow(2);
     // Partition the actual drainage tree by the last tributary cell before
     // the minimum. Boundary nodes have half/quarter quadrature area, so total
     // catchment area is exactly extent² minus the initial lake footprint.
@@ -373,25 +688,29 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
         }
     }
     // 4. Resources are pre-existing finite stocks, not spawned by surveying.
+    let rules: &[DepositRule] = match config.kind {
+        RegionKind::CoalIronHills => &COAL_HILLS_DEPOSITS,
+        RegionKind::CoastalPort => &COAST_DEPOSITS,
+        _ => &SALT_LAKE_DEPOSITS,
+    };
     let mut deposits = Vec::new();
-    for (i, (host, mineral, depth, hardness)) in [
-        (Geology::CarbonateHills, Mineral::Limestone, 0, 75),
-        (Geology::CoalBearingSediments, Mineral::Coal, 25_000, 15),
-        (Geology::Volcanic, Mineral::NativeSulfur, 5000, 35),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    for (i, rule) in rules.iter().enumerate() {
+        let mineral = rule.mineral;
+        let host = mineral.host_geology();
+        // M10 kept every host cell; new kinds additionally require dry land
+        // well above the water surface (no submerged or shoreline deposits).
         let candidates: Vec<_> = terrain
             .cells()
             .filter(|&c| terrain.geology_at(c) == Some(host))
+            .filter(|&c| {
+                config.kind.is_salt_lake_basin()
+                    || terrain
+                        .elevation_mm(c)
+                        .is_some_and(|h| h > initial_level + 10_000)
+            })
             .collect();
         require(!candidates.is_empty(), "missing mineral host")?;
-        let reference = match mineral {
-            Mineral::Limestone => (26500, 23000),
-            Mineral::Coal => (14000, 29000),
-            Mineral::NativeSulfur => (26000, 11500),
-        };
+        let reference = rule.reference;
         let target = Position {
             x_m: ((reference.0 + rng.below(2001) as u32) as u64 * u64::from(terrain.extent_m())
                 / 40000) as u32,
@@ -406,12 +725,8 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
                     + u64::from(p.z_m.abs_diff(target.z_m)).pow(2)
             })
             .unwrap();
-        let mass = 1_000_000_000_000 + rng.below(4_000_000_000_001);
-        let ppm = match mineral {
-            Mineral::Limestone => 850_000 + rng.below(120_001),
-            Mineral::Coal => 550_000 + rng.below(200_001),
-            Mineral::NativeSulfur => 250_000 + rng.below(300_001),
-        };
+        let mass = rule.mass_min_g + rng.below(rule.mass_span_g + 1);
+        let ppm = rule.grade_min_ppm + rng.below(rule.grade_span_ppm + 1);
         let principal = mass * ppm / 1_000_000;
         let stock = MassInventory::new([
             (mineral.principal_component(), Grams(principal)),
@@ -425,24 +740,38 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
             mineral,
             initial_stock: stock.clone(),
             stock,
-            depth_mm: depth,
+            depth_mm: rule.depth_mm,
             model_uncertainty_ppm: 100_000 + rng.below(200_001) as u32,
-            overburden_mm: depth,
-            hardness_mpa: hardness,
+            overburden_mm: rule.depth_mm,
+            hardness_mpa: rule.hardness_mpa,
             surface_radius_m: crate::model::default_surface_radius_m(),
         });
     }
+    // A port town sits on a river terrace close to the bay head, a few metres
+    // above the sea; inland basins keep the M10.1 southern lowland rule.
+    let (low, high, target) = if coast {
+        (
+            initial_level + 4_000,
+            initial_level + 60_000,
+            ((config.side - 1) * 175 / 320, (config.side - 1) * 180 / 320),
+        )
+    } else {
+        (
+            initial_level + 20_000,
+            floor + 230_000,
+            ((config.side - 1) / 2, (config.side - 1) * 3 / 4),
+        )
+    };
     let city_river = terrain
         .cells()
         .filter(|&cell| accumulation[terrain.index(cell).unwrap()] >= (500_000 / cell_area).max(4))
         .filter(|&cell| {
             terrain
                 .elevation_mm(cell)
-                .is_some_and(|h| h > initial_level + 20_000 && h < floor + 230_000)
+                .is_some_and(|h| h > low && h < high)
         })
         .min_by_key(|cell| {
-            let target_x = (config.side - 1) / 2;
-            let target_z = (config.side - 1) * 3 / 4;
+            let (target_x, target_z) = target;
             (
                 cell.x.abs_diff(target_x).pow(2) + cell.z.abs_diff(target_z).pow(2),
                 *cell,
@@ -453,15 +782,15 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
     // spatially aggregated). Keep the quarter-region trade anchor only when a
     // real drainage channel is within 1.5 km and the centre is dry lowland.
     let anchor = Cell {
-        x: (config.side - 1) / 2,
-        z: (config.side - 1) * 3 / 4,
+        x: target.0,
+        z: target.1,
     };
     let near_channel = u64::from(anchor.x.abs_diff(city_river.x)).pow(2)
         + u64::from(anchor.z.abs_diff(city_river.z)).pow(2);
     let city_cell = if near_channel * u64::from(config.spacing_m).pow(2) <= 1500 * 1500
         && terrain
             .elevation_mm(anchor)
-            .is_some_and(|h| h > initial_level + 20_000 && h < floor + 230_000)
+            .is_some_and(|h| h > low && h < high)
     {
         anchor
     } else {
@@ -490,7 +819,10 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
     let city_position = terrain
         .position(city_cell)
         .ok_or(WorldError::Missing("city position"))?;
-    let population = 15_000 + rng.below(35_001);
+    let population = match config.population {
+        Some(population) => population,
+        None => 15_000 + rng.below(35_001),
+    };
     let city = City {
         id: 1,
         position: city_position,
@@ -501,6 +833,7 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
         ]),
     };
     Ok(RegionTruth {
+        kind: config.kind,
         seed,
         day: 0,
         terrain,
@@ -515,15 +848,66 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
         rivers,
         deposits,
         cities: vec![city],
-        sites: vec![Site {
-            id: SiteId(1),
-            position: city_position,
-            kind: SiteKind::CentralLaboratory,
-            facility_ids: Vec::new(),
-        }],
+        // The founding salt-lake region hosts the central laboratory (M10).
+        // Regions of other kinds start without a player site: the planet layer
+        // places a base when the player establishes one (W1).
+        sites: if config.kind.is_salt_lake_basin() {
+            vec![Site {
+                id: SiteId(1),
+                position: city_position,
+                kind: SiteKind::CentralLaboratory,
+                facility_ids: Vec::new(),
+            }]
+        } else {
+            Vec::new()
+        },
         facilities: Vec::new(),
         ledger: BoundaryLedger::default(),
     })
+}
+
+/// W1 coal-and-iron hills (fictional lithology): a small evaporitic lake floor,
+/// alluvial valley floors, eastern carbonate hills, northern red sandstone
+/// uplands (hematite ironstone host) and broad coal measures elsewhere.
+fn coal_hills_geology(cell: Cell, height: u32, floor: u32, center: Cell, scale: u32) -> Geology {
+    if height < floor + 25_000 {
+        Geology::Evaporite
+    } else if height < floor + 80_000 {
+        Geology::Alluvium
+    } else if cell.x > center.x + 18 * scale
+        && cell.z + 12 * scale > center.z
+        && cell.z < center.z + 35 * scale
+    {
+        Geology::CarbonateHills
+    } else if cell.z + 25 * scale < center.z {
+        Geology::Sandstone
+    } else {
+        Geology::CoalBearingSediments
+    }
+}
+
+/// W1 coastal port (fictional lithology) in 125 m reference units: marine
+/// sediment below sea level and a low coastal plain, an eastern limestone
+/// plateau ending in sea cliffs, inland western coal measures, sandstone hills.
+fn coast_geology(
+    cell: Cell,
+    height: u32,
+    sea: u32,
+    _center: Cell,
+    _scale: u32,
+    side: u32,
+) -> Geology {
+    let x = cell.x * 320 / (side - 1);
+    let z = cell.z * 320 / (side - 1);
+    if height < sea + 20_000 {
+        Geology::Alluvium
+    } else if x > 220 && z > 120 {
+        Geology::CarbonateHills
+    } else if x < 125 && z > 40 && z < 160 {
+        Geology::CoalBearingSediments
+    } else {
+        Geology::Sandstone
+    }
 }
 
 fn geology_index(geology: Geology) -> usize {

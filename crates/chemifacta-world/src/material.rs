@@ -41,9 +41,29 @@ pub enum Substance {
     SiO2,
     C,
     S,
+    /// Potassium chloride: K+ of standard seawater in neutral-salt bookkeeping.
+    KCl,
+    /// Hematite principal component.
+    Fe2O3,
+    /// Pyrite principal component.
+    FeS2,
 }
 
 impl Substance {
+    /// Every substance in fixed enum order (conservation audits iterate this).
+    pub const ALL: [Self; 11] = [
+        Self::NaCl,
+        Self::MgCl2,
+        Self::CaCl2,
+        Self::Na2SO4,
+        Self::CaCO3,
+        Self::SiO2,
+        Self::C,
+        Self::S,
+        Self::KCl,
+        Self::Fe2O3,
+        Self::FeS2,
+    ];
     pub fn formula(self) -> &'static str {
         match self {
             Self::NaCl => "NaCl",
@@ -54,10 +74,16 @@ impl Substance {
             Self::SiO2 => "SiO2",
             Self::C => "C",
             Self::S => "S",
+            Self::KCl => "KCl",
+            Self::Fe2O3 => "Fe2O3",
+            Self::FeS2 => "FeS2",
         }
     }
-    pub(crate) fn is_salt(self) -> bool {
-        matches!(self, Self::NaCl | Self::MgCl2 | Self::CaCl2 | Self::Na2SO4)
+    pub fn is_salt(self) -> bool {
+        matches!(
+            self,
+            Self::NaCl | Self::MgCl2 | Self::CaCl2 | Self::Na2SO4 | Self::KCl
+        )
     }
 }
 

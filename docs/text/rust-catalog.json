@@ -2660,6 +2660,22 @@
     "placeholders": []
   },
   {
+    "key": "RUST_WORLD_MINERAL_HEMATITE",
+    "text": "赤鉄鉱（Fe₂O₃）",
+    "references": [
+      "crates/chemifacta-godot/src/world_session.rs:748"
+    ],
+    "placeholders": []
+  },
+  {
+    "key": "RUST_WORLD_MINERAL_PYRITE",
+    "text": "黄鉄鉱（FeS₂）",
+    "references": [
+      "crates/chemifacta-godot/src/world_session.rs:751"
+    ],
+    "placeholders": []
+  },
+  {
     "key": "RUST_WORLD_SURVEY_ORE_SUMMARY",
     "text": "{name}の鉱石を見つけました。主成分 {} {:.2}%（±{:.2}%）。",
     "references": [

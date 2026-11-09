@@ -358,6 +358,10 @@ impl FieldSample {
                 // One component can lose <1 g at the integer aliquot boundary.
                 // The total can accumulate that loss across all four salts.
                 let concentration_uncertainty = 1000_u64.div_ceil(water.water.0);
+                // KCl (seawater potassium, W1) is reported only when present,
+                // so salt-lake reports keep their original measurement list.
+                let potassium = water.salts.amount(Substance::KCl).0 > 0;
+                let salt_count = if potassium { 5 } else { 4 };
                 let mut estimate = quantize(
                     concentration,
                     protocol.salinity_resolution_mg_per_water_liter,
@@ -365,8 +369,10 @@ impl FieldSample {
                 if concentration == 0 {
                     estimate.value = 0;
                 }
-                estimate.absolute_uncertainty =
-                    crate::add(estimate.absolute_uncertainty, concentration_uncertainty * 4)?;
+                estimate.absolute_uncertainty = crate::add(
+                    estimate.absolute_uncertainty,
+                    concentration_uncertainty * salt_count,
+                )?;
                 measurements.push(Measurement {
                     property: Property::DissolvedSaltMgPerWaterLiter,
                     estimate,
@@ -376,7 +382,11 @@ impl FieldSample {
                     Substance::MgCl2,
                     Substance::CaCl2,
                     Substance::Na2SO4,
-                ] {
+                    Substance::KCl,
+                ]
+                .into_iter()
+                .filter(|s| *s != Substance::KCl || potassium)
+                {
                     let mass = water.salts.amount(substance);
                     let concentration =
                         narrow(u128::from(mass.0) * 1000 / u128::from(water.water.0))?;

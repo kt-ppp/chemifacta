@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/chemifacta-core", "crates/chemifacta-godot", "crates/chemifacta-lab", "crates/chemifacta-research", "crates/chemifacta-challenge", "crates/chemifacta-process", "crates/chemifacta-world", "crates/chemifacta-logistics", "crates/chemifacta-industry", "crates/chemifacta-economy", "crates/chemifacta-environment"]
+members = ["crates/chemifacta-core", "crates/chemifacta-godot", "crates/chemifacta-lab", "crates/chemifacta-research", "crates/chemifacta-challenge", "crates/chemifacta-process", "crates/chemifacta-world", "crates/chemifacta-logistics", "crates/chemifacta-industry", "crates/chemifacta-economy", "crates/chemifacta-environment", "crates/chemifacta-planet"]
 resolver = "2"
 
 [workspace.package]
@@ -19,6 +19,8 @@ opt-level = 1
 [profile.dev.package.chemifacta-environment]
 opt-level = 1
 [profile.dev.package.chemifacta-economy]
+opt-level = 1
+[profile.dev.package.chemifacta-planet]
 opt-level = 1
 
 # Cross-crate inlining for shipping builds (measured in docs/perf/PERF2.md).

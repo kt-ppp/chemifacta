@@ -380,6 +380,11 @@ pub struct MaterialAudit {
     pub exported: Micrograms,
     /// Signed validated solver residual plus boundary integer quantization.
     pub process_rounding_ug: i128,
+    /// W1 planet boundaries of this region (included in the totals above):
+    /// lots sent to / received from other regions, ocean-boundary seawater.
+    pub interregion_out: Micrograms,
+    pub interregion_in: Micrograms,
+    pub ocean_inputs: Micrograms,
     pub world_balanced: bool,
     pub environment_balanced: bool,
     pub logistics_balanced: bool,
@@ -412,6 +417,46 @@ pub struct RegionalIndustry {
     internal_water: Stock,
     industrial_ore: MassInventory,
     process_rounding_ug: i128,
+    /// W1 regional depot: goods received from other planet regions, by M11
+    /// cargo id. Omitted when empty, so pre-W1 saves keep their bytes.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    depot: BTreeMap<String, Stock>,
+    /// W1 planet boundary ledgers of this region: lots that left for / arrived
+    /// from other regions, and seawater entering through the ocean boundary.
+    #[serde(default, skip_serializing_if = "is_empty_stock")]
+    interregion_out: Stock,
+    #[serde(default, skip_serializing_if = "is_empty_stock")]
+    interregion_in: Stock,
+    #[serde(default, skip_serializing_if = "is_empty_stock")]
+    ocean_inputs: Stock,
+}
+fn is_empty_stock(stock: &Stock) -> bool {
+    stock.entries().is_empty()
+}
+/// Where an inter-region lot is taken from (W1).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ShipmentSource {
+    /// A factory's product warehouse (soda ash, M11 cargo `soda_ash`).
+    Warehouse { factory: u64 },
+    /// A factory's retained hydrochloric-acid byproduct
+    /// (M11 cargo `recovered_hydrochloric_acid`, a corrosive liquid).
+    Byproduct { factory: u64 },
+    /// The regional depot of goods received from other regions.
+    Depot { cargo: String },
+}
+/// Physical results of one regional day before the shared economy books it.
+/// The planet World books every region's staged day in one economy day.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StagedDay {
+    pub day: u64,
+    pub produced: Vec<u64>,
+    pub arrived_shipments: Vec<u64>,
+    pub environment: chemifacta_environment::DayReport,
+    /// Committed material, freight and disposal charges, in booking order.
+    pub charges: Vec<(LedgerCategory, u64, String)>,
+    /// People whose wages the staged production assumed (crews plus extra).
+    pub paid_people: u64,
 }
 // Bundled model and prices are immutable compiled inputs. Cache only successful
 // construction; invalid bundled inputs still return the original typed error.
@@ -508,6 +553,10 @@ impl RegionalIndustry {
             internal_water: Stock::default(),
             industrial_ore: MassInventory::default(),
             process_rounding_ug: 0,
+            depot: BTreeMap::new(),
+            interregion_out: Stock::default(),
+            interregion_in: Stock::default(),
+            ocean_inputs: Stock::default(),
         };
         region.delegate_water()?;
         result.sync_projection(region)?;
@@ -779,6 +828,30 @@ impl RegionalIndustry {
         design_factor: f64,
         economy: &mut Economy,
     ) -> Result<u64> {
+        self.build_scaled_in(
+            region,
+            candidate,
+            route,
+            settings,
+            size,
+            design_factor,
+            economy,
+            crate::LedgerRegion::HOME,
+        )
+    }
+    /// `build_scaled` with the construction cost booked to a planet region (W1).
+    #[allow(clippy::too_many_arguments)] // build_scaled plus the ledger region.
+    pub fn build_scaled_in(
+        &mut self,
+        region: &mut Region,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        economy: &mut Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
         let quote =
             self.quote_build_scaled(region, candidate, route, settings, size, design_factor)?;
         let mut next = self.clone();
@@ -819,10 +892,11 @@ impl RegionalIndustry {
             site,
             position: quote.position,
         })?;
-        account.expense(
+        account.expense_in(
             LedgerCategory::Construction,
             quote.construction_silver,
             crate::saved::method(quote.method),
+            ledger_region,
         )?;
         next.factories.insert(
             id,
@@ -918,6 +992,57 @@ impl RegionalIndustry {
         extra_equipment_count: u64,
         external: &mut [LogisticsState],
     ) -> Result<RegionalDayReport> {
+        let mut budget = Self::day_budget(economy, extra_equipment_count)?;
+        let mut next = self.clone();
+        let mut world = region.clone();
+        let mut account = economy.clone();
+        let mut freight = external.to_vec();
+        let staged = next.stage_day(
+            &mut world,
+            &account,
+            extra_equipment_count,
+            &mut freight,
+            &mut budget,
+        )?;
+        let economy_report =
+            Self::book_days(&mut account, &[(crate::LedgerRegion::HOME, &staged)])?;
+        *self = next;
+        *region = world;
+        *economy = account;
+        external.clone_from_slice(&freight);
+        Ok(RegionalDayReport {
+            day: economy.day(),
+            produced: staged.produced,
+            arrived_shipments: staged.arrived_shipments,
+            environment: staged.environment,
+            economy: economy_report,
+        })
+    }
+    /// Silver that today's production in every region may commit before any
+    /// booking: funds less the next loan repayment and the host's extra
+    /// (LAB) equipment wages. Computed once per planet day.
+    pub fn day_budget(economy: &Economy, extra_equipment_count: u64) -> Result<u64> {
+        let extra_labor = extra_equipment_count
+            .checked_mul(economy.labor_quote(1)?)
+            .ok_or_else(|| error("labor overflow"))?;
+        Ok(economy
+            .funds()
+            .saturating_sub(economy.next_repayment_due())
+            .saturating_sub(extra_labor))
+    }
+    /// Physical stages of one day in fixed order (world -> production -> M11
+    /// -> M13), drawing committed costs from the shared `budget`. Nothing is
+    /// booked: pass the result to `book_days` once per economy day. Atomic:
+    /// on error self, region, external freight and budget are unchanged.
+    /// `extra_equipment_count` is the host's extra paid people (home region).
+    pub fn stage_day(
+        &mut self,
+        region: &mut Region,
+        economy: &Economy,
+        extra_equipment_count: u64,
+        external: &mut [LogisticsState],
+        budget: &mut u64,
+    ) -> Result<StagedDay> {
         self.check_region(region)?;
         ensure(
             economy.day() == self.day + 1,
@@ -925,29 +1050,70 @@ impl RegionalIndustry {
         )?;
         let mut next = self.clone();
         let mut world = region.clone();
-        let mut account = economy.clone();
         let mut freight = external.to_vec();
-        let report = next.advance_inner(
+        let mut funds = *budget;
+        let staged = next.advance_inner(
             &mut world,
-            &mut account,
+            economy,
             extra_equipment_count,
             &mut freight,
+            &mut funds,
         )?;
         next.validate_daily(&world)?;
         *self = next;
         *region = world;
-        *economy = account;
         external.clone_from_slice(&freight);
-        Ok(report)
+        *budget = funds;
+        Ok(staged)
+    }
+    /// Book staged regional days in one economy day: wages for every staged
+    /// crew are paid only if all committed charges plus wages fit the funds
+    /// (M14 rule, now across regions), then each region's charges are posted
+    /// in the given order with its planet region attribution.
+    pub fn book_days(
+        economy: &mut Economy,
+        staged: &[(crate::LedgerRegion, &StagedDay)],
+    ) -> Result<crate::DayReport> {
+        let paid_people = staged.iter().try_fold(0u64, |n, (_, s)| {
+            n.checked_add(s.paid_people)
+                .ok_or_else(|| error("crew count overflow"))
+        })?;
+        // Expenses are booked in the new day's account after all physical stages.
+        // Reserve committed material costs before deciding whether labor is paid.
+        let labor = economy.labor_quote(paid_people)?;
+        let charge_sum = staged
+            .iter()
+            .flat_map(|(_, s)| &s.charges)
+            .try_fold(0u64, |sum, (_, v, _)| {
+                sum.checked_add(*v).ok_or_else(|| error("expense overflow"))
+            })?;
+        let labor_people = if charge_sum.saturating_add(labor) <= economy.funds() {
+            paid_people
+        } else {
+            0
+        };
+        // Regional crew totals and the host's existing LAB equipment charge
+        // share the wage API; only regional trains change staffing semantics.
+        let mut account_report = economy.advance_day(labor_people)?;
+        for (region, day) in staged {
+            for (category, amount, description) in &day.charges {
+                if *amount > 0 {
+                    economy.expense_in(*category, *amount, description, *region)?;
+                }
+            }
+        }
+        account_report.total_funds = economy.funds();
+        Ok(account_report)
     }
     fn advance_inner(
         &mut self,
         region: &mut Region,
-        economy: &mut Economy,
+        economy: &Economy,
         extra: u64,
         external: &mut [LogisticsState],
-    ) -> Result<RegionalDayReport> {
-        // Fixed order: world -> production -> M11 -> M13 -> economy ledger.
+        budget: &mut u64,
+    ) -> Result<StagedDay> {
+        // Fixed order: world -> production -> M11 -> M13 (economy booked later).
         region.advance_day()?;
         let next_day = self.day + 1;
         let mut emissions = Vec::new();
@@ -956,13 +1122,7 @@ impl RegionalIndustry {
         let model = process_model()?;
         let costs = bundled_costs()?;
         let labor_rate = economy.labor_quote(1)?;
-        let extra_labor = extra
-            .checked_mul(labor_rate)
-            .ok_or_else(|| error("labor overflow"))?;
-        let mut funds = economy
-            .funds()
-            .saturating_sub(economy.next_repayment_due())
-            .saturating_sub(extra_labor);
+        let mut funds = *budget;
         for id in self.factories.keys().copied().collect::<Vec<_>>() {
             let mut factory = self.factories.remove(&id).expect("factory id");
             if !factory.enabled {
@@ -1131,6 +1291,11 @@ impl RegionalIndustry {
             ensure(freight.day() == self.day, "host freight calendar mismatch")?;
             freight.advance_day()?;
         }
+        let coastal = region.truth().terrain().sea_level_mm().is_some();
+        if let Some(inflow) = self.ocean_inflow(coastal, next_day, &emissions)? {
+            merge(&mut self.ocean_inputs, &inflow.stock)?;
+            emissions.push(inflow);
+        }
         let rain = f64::from(region.truth().climate().annual_precipitation_mm) / 365.0;
         let environment = self.environment.advance_day(DayForcing {
             day: next_day,
@@ -1148,33 +1313,98 @@ impl RegionalIndustry {
                 n.checked_add(f.crew_count)
                     .ok_or_else(|| error("crew count overflow"))
             })?;
-        // Expenses are booked in the new day's account after all physical stages.
-        // Reserve committed material costs before deciding whether labor is paid.
-        let labor = economy.labor_quote(paid_people)?;
-        let charge_sum = charges.iter().try_fold(0u64, |s, (_, v, _)| {
-            s.checked_add(*v).ok_or_else(|| error("expense overflow"))
-        })?;
-        let labor_people = if charge_sum.saturating_add(labor) <= economy.funds() {
-            paid_people
-        } else {
-            0
-        };
-        // Regional crew totals and the host's existing LAB equipment charge
-        // share the wage API; only regional trains change staffing semantics.
-        let mut account_report = economy.advance_day(labor_people)?;
-        for (category, amount, description) in charges {
-            if amount > 0 {
-                economy.expense(category, amount, &description)?;
-            }
-        }
-        account_report.total_funds = economy.funds();
-        Ok(RegionalDayReport {
-            day: economy.day(),
+        *budget = funds;
+        Ok(StagedDay {
+            day: next_day,
             produced,
             arrived_shipments: arrivals,
             environment,
-            economy: account_report,
+            charges,
+            paid_people,
         })
+    }
+    /// Open-ocean boundary of a coastal region (W1): standard seawater that
+    /// returns the sea exactly to its sea-level capacity at the end of today,
+    /// given today's exact rain/evaporation slices and the water arriving from
+    /// every reach (the M13 reach passes its whole daily inflow volume) and
+    /// from today's water releases. The sea is net evaporative by generation
+    /// rule, so this is never negative and the sea never overflows.
+    /// M13 has no boundary-inflow API; the parcel enters as a release into the
+    /// sea node and is booked here as an ocean input, not as an emission.
+    fn ocean_inflow(
+        &self,
+        coastal: bool,
+        day: u64,
+        emissions: &[Emission],
+    ) -> Result<Option<Emission>> {
+        if !coastal {
+            return Ok(None);
+        }
+        let Some(node) = self.environment.lake_node() else {
+            return Ok(None);
+        };
+        let sea = &self.environment.water_nodes()[&node];
+        let chemifacta_environment::WaterKind::Lake {
+            area_m2,
+            annual_rain_mm,
+            annual_evaporation_mm,
+            capacity_liters,
+        } = sea.kind
+        else {
+            return Ok(None);
+        };
+        let slice = |annual: u128| -> Result<u128> {
+            let phase = u128::from((day - 1) % 365);
+            Ok(annual
+                .checked_mul(phase + 1)
+                .ok_or_else(|| error("ocean slice overflow"))?
+                / 365
+                - annual
+                    .checked_mul(phase)
+                    .ok_or_else(|| error("ocean slice overflow"))?
+                    / 365)
+        };
+        let annual_water = |mm: u32| u128::from(area_m2) * u128::from(mm) * 1_000_000_000;
+        let rain = slice(annual_water(annual_rain_mm))?;
+        let evaporation = slice(annual_water(annual_evaporation_mm))?;
+        let mut arriving = 0u128;
+        for (id, n) in self.environment.water_nodes() {
+            if *id != node {
+                arriving = checked(arriving, slice(n.annual_input.water_mass().0)?)?;
+            }
+        }
+        for e in emissions {
+            if matches!(e.release, Release::Water(_)) {
+                arriving = checked(arriving, e.stock.water_mass().0)?;
+            }
+        }
+        let capacity = u128::from(capacity_liters) * 1_000_000_000;
+        let end = checked(checked(sea.stock.water_mass().0, arriving)?, rain)?;
+        let end = end.saturating_sub(evaporation);
+        let water = capacity.saturating_sub(end);
+        if water == 0 {
+            return Ok(None);
+        }
+        let mut entries = vec![(Chemical::new("H2O", Phase::Liquid)?, Micrograms(water))];
+        for (substance, mg_per_kg) in chemifacta_world::seawater_mg_per_kg_water()? {
+            entries.push((
+                Chemical::new(substance.formula(), Phase::Aqueous)?,
+                Micrograms(
+                    water
+                        .checked_mul(u128::from(mg_per_kg))
+                        .ok_or_else(|| error("ocean salt overflow"))?
+                        / 1_000_000,
+                ),
+            ));
+        }
+        Ok(Some(Emission {
+            day,
+            facility_id: 0,
+            port: "ocean-boundary".into(),
+            position: sea.position,
+            release: Release::Water(node),
+            stock: Stock::new(entries.into_iter().filter(|(_, m)| m.0 > 0))?,
+        }))
     }
     fn emission(&self, f: &Factory, port: &str, stock: Stock, day: u64) -> Result<Emission> {
         self.emission_at(f.id, f.position, port, stock, day)
@@ -1539,6 +1769,104 @@ impl RegionalIndustry {
                 .ok_or_else(|| error("missing warehouse"))?,
         )
     }
+    /// W1 regional depot of goods received from other regions (M11 cargo id).
+    pub fn depot(&self) -> &BTreeMap<String, Stock> {
+        &self.depot
+    }
+    /// Cumulative lots sent to other regions (planet boundary ledger, W1).
+    pub fn interregion_out(&self) -> &Stock {
+        &self.interregion_out
+    }
+    /// Cumulative lots received from other regions (planet boundary ledger, W1).
+    pub fn interregion_in(&self) -> &Stock {
+        &self.interregion_in
+    }
+    /// Cumulative standard seawater entering a coastal region's sea (W1).
+    pub fn ocean_inputs(&self) -> &Stock {
+        &self.ocean_inputs
+    }
+    /// Physical stock available for an inter-region shipment from `source`
+    /// and its M11 cargo id. Read only.
+    pub fn shipment_stock(&self, source: &ShipmentSource) -> Result<(String, Stock)> {
+        match source {
+            ShipmentSource::Warehouse { factory } => Ok((
+                Material::Product.cargo().into(),
+                self.warehouse
+                    .get(factory)
+                    .ok_or_else(|| error("missing warehouse"))?
+                    .clone(),
+            )),
+            ShipmentSource::Byproduct { factory } => Ok((
+                Material::RecoveredAcid.cargo().into(),
+                self.factories
+                    .get(factory)
+                    .ok_or_else(|| error("missing factory"))?
+                    .byproducts
+                    .clone(),
+            )),
+            ShipmentSource::Depot { cargo } => Ok((
+                cargo.clone(),
+                self.depot.get(cargo).cloned().unwrap_or_default(),
+            )),
+        }
+    }
+    /// Debit a proportional lot of at most `max_micrograms` for an inter-region
+    /// shipment (W1). The lot leaves this region's material balance through
+    /// its inter-region boundary; the planet World owns it while in transit.
+    pub fn dispatch_interregion(
+        &mut self,
+        source: &ShipmentSource,
+        max_micrograms: u128,
+    ) -> Result<(String, Stock)> {
+        let (cargo, available) = self.shipment_stock(source)?;
+        let total = mass(&available)?;
+        let amount = max_micrograms.min(total);
+        ensure(amount > 0, "empty inter-region shipment")?;
+        let lot = if amount == total {
+            available.clone()
+        } else {
+            portion(&available, amount, total)?
+        };
+        ensure(mass(&lot)? > 0, "inter-region lot rounds to zero")?;
+        let mut remaining = available;
+        subtract(&mut remaining, &lot)?;
+        let mut out = self.interregion_out.clone();
+        merge(&mut out, &lot)?;
+        match source {
+            ShipmentSource::Warehouse { factory } => {
+                self.warehouse.insert(*factory, remaining);
+            }
+            ShipmentSource::Byproduct { factory } => {
+                self.factories
+                    .get_mut(factory)
+                    .ok_or_else(|| error("missing factory"))?
+                    .byproducts = remaining;
+            }
+            ShipmentSource::Depot { cargo } => {
+                if mass(&remaining)? == 0 {
+                    self.depot.remove(cargo);
+                } else {
+                    self.depot.insert(cargo.clone(), remaining);
+                }
+            }
+        }
+        self.interregion_out = out;
+        Ok((cargo, lot))
+    }
+    /// Credit an arrived inter-region lot to the regional depot (W1).
+    pub fn receive_interregion(&mut self, cargo: &str, lot: &Stock) -> Result<()> {
+        ensure(
+            !cargo.is_empty() && mass(lot)? > 0,
+            "empty inter-region arrival",
+        )?;
+        let mut stock = self.depot.get(cargo).cloned().unwrap_or_default();
+        merge(&mut stock, lot)?;
+        let mut received = self.interregion_in.clone();
+        merge(&mut received, lot)?;
+        self.depot.insert(cargo.into(), stock);
+        self.interregion_in = received;
+        Ok(())
+    }
     /// Consume only after the host's existing client inspection has succeeded.
     pub fn consume_warehouse(&mut self, factory: u64) -> Result<()> {
         self.take_warehouse(factory, "Na2CO3")?;
@@ -1634,11 +1962,17 @@ impl RegionalIndustry {
         for s in self.warehouse.values() {
             present = checked(present, mass(s)?)?;
         }
+        for s in self.depot.values() {
+            present = checked(present, mass(s)?)?;
+        }
         let exported = mass(&env.exported)?
             .checked_sub(mass(&self.internal_water)?)
             .ok_or_else(|| error("water ownership ledger"))?;
         let exported = checked(exported, mass(&self.product_exports)?)?;
+        let exported = checked(exported, mass(&self.interregion_out)?)?;
         let inputs = checked(mass(&env.natural_inputs)?, mass(&self.external_inputs)?)?;
+        let inputs = checked(inputs, mass(&self.interregion_in)?)?;
+        let inputs = checked(inputs, mass(&self.ocean_inputs)?)?;
         let mut lhs = checked(self.initial_mass.0, inputs)?;
         let mut rhs = checked(present, exported)?;
         if self.process_rounding_ug >= 0 {
@@ -1659,6 +1993,9 @@ impl RegionalIndustry {
             present: Micrograms(present),
             exported: Micrograms(exported),
             process_rounding_ug: self.process_rounding_ug,
+            interregion_out: Micrograms(mass(&self.interregion_out)?),
+            interregion_in: Micrograms(mass(&self.interregion_in)?),
+            ocean_inputs: Micrograms(mass(&self.ocean_inputs)?),
             world_balanced,
             environment_balanced: env.balanced,
             logistics_balanced,

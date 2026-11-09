@@ -109,6 +109,9 @@ pub fn omniscient_demo_scenario_with_options(
                 positions.insert("sulfur".into(), deposit.position);
                 &[Material::Sulfur]
             }
+            // No current process uses iron ore or pyrite (pyrite roasting to
+            // SO2 for sulfuric acid is not modelled; docs/planet/W1.md).
+            Mineral::Hematite | Mineral::Pyrite => &[],
         };
         for &material in materials {
             terminals.push(Terminal {

@@ -95,6 +95,7 @@ impl Region {
         self.truth.ledger.salts_in = MassInventory::default();
         self.truth.ledger.salts_extracted = MassInventory::default();
         self.truth.ledger.salts_spilled = MassInventory::default();
+        self.truth.ledger.ocean_in = WaterParcel::default();
         Ok(())
     }
     pub fn water_is_delegated(&self) -> bool {
@@ -335,6 +336,13 @@ impl Region {
             })?;
             let evaporation = WaterLiters(potential_evaporation.min(lake.stock.water.0));
             lake.stock.water.0 -= evaporation.0;
+            if self.truth.terrain.sea_level_mm.is_some() {
+                // Open-ocean boundary: standard seawater refills to sea level.
+                let deficit = geometry.capacity.0.saturating_sub(lake.stock.water.0);
+                let inflow = seawater(WaterLiters(deficit))?;
+                lake.stock.credit(&inflow)?;
+                ledger.ocean_in.credit(&inflow)?;
+            }
             let spill_amount = WaterLiters(lake.stock.water.0.saturating_sub(geometry.capacity.0));
             let spill = lake.stock.withdraw(spill_amount)?;
             ledger.water_in = WaterLiters(add(
@@ -380,6 +388,7 @@ impl Region {
         let ledger = &self.truth.ledger;
         let water_balanced = u128::from(initial_water)
             + u128::from(ledger.water_in.0)
+            + u128::from(ledger.ocean_in.water.0)
             + u128::from(ledger.river_samples_in.water.0)
             == u128::from(current_water)
                 + u128::from(ledger.water_evaporated.0)
@@ -388,16 +397,7 @@ impl Region {
                 + u128::from(ledger.river_samples_extracted.water.0);
         let mut salts_balanced = true;
         let mut ore_balanced = true;
-        for substance in [
-            Substance::NaCl,
-            Substance::MgCl2,
-            Substance::CaCl2,
-            Substance::Na2SO4,
-            Substance::CaCO3,
-            Substance::SiO2,
-            Substance::C,
-            Substance::S,
-        ] {
+        for substance in Substance::ALL {
             let initial: u128 = self
                 .truth
                 .lakes
@@ -412,6 +412,7 @@ impl Region {
                 .sum();
             salts_balanced &= initial
                 + u128::from(ledger.salts_in.amount(substance).0)
+                + u128::from(ledger.ocean_in.salts.amount(substance).0)
                 + u128::from(ledger.river_samples_in.salts.amount(substance).0)
                 == current
                     + u128::from(ledger.salts_extracted.amount(substance).0)
@@ -465,6 +466,12 @@ impl Region {
 
     fn validate(&mut self) -> Result<(), WorldError> {
         self.truth.terrain.rebuild()?;
+        require(
+            self.truth.kind.generation_implemented()
+                && self.truth.terrain.sea_level_mm.is_some()
+                    == (self.truth.kind == RegionKind::CoastalPort),
+            "region kind / open sea boundary",
+        )?;
         let terrain = &self.truth.terrain;
         let climate = &self.truth.climate;
         require(
@@ -579,11 +586,7 @@ impl Region {
             let cell = terrain
                 .cell_at(deposit.position)
                 .ok_or(WorldError::Missing("deposit position"))?;
-            let host = match deposit.mineral {
-                Mineral::Limestone => Geology::CarbonateHills,
-                Mineral::Coal => Geology::CoalBearingSediments,
-                Mineral::NativeSulfur => Geology::Volcanic,
-            };
+            let host = deposit.mineral.host_geology();
             require(
                 terrain.geology_at(cell) == Some(host),
                 "mineral host geology",
@@ -663,6 +666,11 @@ impl Region {
             inventory.validate()?;
         }
         self.truth.ledger.river_samples_in.validate()?;
+        self.truth.ledger.ocean_in.validate()?;
+        require(
+            self.truth.terrain.sea_level_mm.is_some() || self.truth.ledger.ocean_in.water.0 == 0,
+            "ocean inflow only through a sea boundary",
+        )?;
         self.truth.ledger.river_samples_extracted.validate()?;
         require(
             self.truth.ledger.surface_solids_in == self.truth.ledger.surface_solids_extracted
@@ -679,4 +687,22 @@ impl Region {
         }
         Ok(())
     }
+}
+
+/// Standard seawater parcel for `water` litres of solvent water (g floor).
+pub fn seawater(water: WaterLiters) -> Result<WaterParcel, WorldError> {
+    let salts = MassInventory::new(
+        crate::seawater_mg_per_kg_water()?
+            .into_iter()
+            .map(|(s, mg)| {
+                Ok((
+                    s,
+                    Grams(narrow(u128::from(water.0) * u128::from(mg) / 1000)?),
+                ))
+            })
+            .collect::<Result<Vec<_>, WorldError>>()?,
+    )?;
+    let parcel = WaterParcel { water, salts };
+    parcel.validate()?;
+    Ok(parcel)
 }

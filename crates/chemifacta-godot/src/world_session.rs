@@ -744,6 +744,12 @@ fn survey_summary(report: &SurveyReport) -> String {
                 chemifacta_world::Mineral::NativeSulfur => {
                     crate::translation::source("RUST_WORLD_MINERAL_SULFUR")
                 }
+                chemifacta_world::Mineral::Hematite => {
+                    crate::translation::source("RUST_WORLD_MINERAL_HEMATITE")
+                }
+                chemifacta_world::Mineral::Pyrite => {
+                    crate::translation::source("RUST_WORLD_MINERAL_PYRITE")
+                }
             };
             crate::translation::format_source(
                 "RUST_WORLD_SURVEY_ORE_SUMMARY",

@@ -15,6 +15,9 @@ pub const LEDGER_SURVEY: &str = "調査";
 pub const LEDGER_LABOR: &str = "人件費";
 pub const LEDGER_TRANSPORT: &str = "輸送";
 pub const LEDGER_DISPOSAL: &str = "処分";
+/// Planet base establishment (W1); the same original the adapter books for
+/// construction, already mapped in saved_text.gd.
+pub const LEDGER_CONSTRUCTION: &str = "建設";
 
 /// Ledger description of a loan's borrowing and repayments.
 pub(crate) fn loan_name(kind: crate::loan::LoanKind) -> &'static str {
