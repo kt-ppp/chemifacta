@@ -13,8 +13,8 @@ use chemifacta_economy::{
     CityMarketSettings, DayReport, DemandMultiplier, Economy, ExportSettings, LedgerCategory,
     LedgerRegion,
     regional::{
-        FactoryQuote, FactorySize, MaterialAudit, RegionalDayReport, RegionalIndustry,
-        ShipmentSource, StagedDay,
+        FactoryQuote, FactorySize, MaterialAudit, PendingStage, RegionalDayReport,
+        RegionalIndustry, ShipmentSource, StagedDay,
     },
     saved,
 };
@@ -123,6 +123,59 @@ pub struct World {
     /// Screen state only: which region the player is looking at. No
     /// simulation step reads it.
     displayed: Option<RegionNumber>,
+    /// How the day is computed (W4). Never saved and never part of equality:
+    /// the parallel and sequential paths give the same result.
+    execution: Execution,
+}
+
+/// Whether the environments of the regions of one day run on separate threads
+/// (W4). Each region's environment depends only on its own state and today's
+/// forcing, so both paths compute exactly the same day. Builds without
+/// threads (the browser, wasm32) always run sequentially.
+#[derive(Debug, Clone, Copy)]
+struct Execution {
+    parallel: bool,
+}
+impl Default for Execution {
+    fn default() -> Self {
+        Self {
+            parallel: cfg!(not(target_arch = "wasm32")),
+        }
+    }
+}
+impl PartialEq for Execution {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+/// The environment part of each staged region (W4), on one thread per region
+/// when `parallel`; results in region order.
+fn run_environments(
+    states: &mut [&mut RegionState],
+    pending: &mut [(RegionNumber, PendingStage)],
+    parallel: bool,
+) -> Vec<chemifacta_economy::regional::Result<()>> {
+    #[cfg(not(target_arch = "wasm32"))]
+    if parallel && states.len() > 1 {
+        return std::thread::scope(|scope| {
+            let handles: Vec<_> = states
+                .iter_mut()
+                .zip(pending.iter_mut())
+                .map(|(state, (_, p))| scope.spawn(move || state.industry.stage_environment(p)))
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| h.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
+                .collect()
+        });
+    }
+    let _ = parallel;
+    states
+        .iter_mut()
+        .zip(pending.iter_mut())
+        .map(|(state, (_, p))| state.industry.stage_environment(p))
+        .collect()
 }
 
 fn sum_stock(a: &Stock, b: &Stock) -> Result<Stock> {
@@ -161,6 +214,7 @@ impl World {
             economy,
             network: InterRegionNetwork::default(),
             displayed: Some(HOME_REGION),
+            execution: Execution::default(),
         };
         world.check_calendar()?;
         Ok(world)
@@ -191,6 +245,7 @@ impl World {
             economy,
             network: InterRegionNetwork::default(),
             displayed: Some(HOME_REGION),
+            execution: Execution::default(),
         };
         world.check_calendar()?;
         Ok(world)
@@ -267,6 +322,15 @@ impl World {
     }
     pub fn displayed(&self) -> Option<RegionNumber> {
         self.displayed
+    }
+    /// Run the regions' environments of each day on separate threads (W4;
+    /// on by default where threads exist). The result is the same either way.
+    /// Without threads (wasm32) the day always runs sequentially.
+    pub fn set_parallel(&mut self, parallel: bool) {
+        self.execution.parallel = parallel && cfg!(not(target_arch = "wasm32"));
+    }
+    pub fn parallel(&self) -> bool {
+        self.execution.parallel
     }
     /// Change only what the screen shows. Simulation results never depend on it.
     pub fn set_displayed(&mut self, region: Option<RegionNumber>) -> Result<()> {
@@ -672,22 +736,7 @@ impl World {
         self.ensure_city_markets()?;
         // Regions in number order share one budget of committable silver.
         let mut budget = RegionalIndustry::day_budget(&self.economy, extra)?;
-        let mut staged: BTreeMap<RegionNumber, StagedDay> = BTreeMap::new();
-        for (&number, state) in &mut self.regions {
-            let (people, freight): (u64, &mut [LogisticsState]) = if number == HOME_REGION {
-                (extra, &mut *external)
-            } else {
-                (0, &mut [])
-            };
-            let day = state.industry.stage_day(
-                &mut state.region,
-                &self.economy,
-                people,
-                freight,
-                &mut budget,
-            )?;
-            staged.insert(number, day);
-        }
+        let staged = self.stage_regions(extra, external, &mut budget)?;
         let booking: Vec<_> = staged.iter().map(|(n, d)| (ledger_region(*n), d)).collect();
         let economy = RegionalIndustry::book_days(&mut self.economy, &booking)?;
         let today = self.economy.day();
@@ -749,6 +798,61 @@ impl World {
             arrivals,
             surveyed,
         })
+    }
+
+    /// Every region's physical day, as `RegionalIndustry::stage_day` region by
+    /// region in number order (W4). The first part of each region's day draws
+    /// on the shared budget and runs in number order; the environments, which
+    /// depend only on their own region, may then run concurrently; the last
+    /// parts run in number order. The first error in the sequential order of
+    /// parts (region by region: begin, environment, finish) is returned: a
+    /// region's first part depends only on its own region and the budget left
+    /// by the regions before it, so the result and the error are those of
+    /// the sequential day. On error the caller discards this day copy.
+    fn stage_regions(
+        &mut self,
+        extra: u64,
+        external: &mut [LogisticsState],
+        budget: &mut u64,
+    ) -> Result<BTreeMap<RegionNumber, StagedDay>> {
+        let mut pending = Vec::with_capacity(self.regions.len());
+        let mut begin_error = None;
+        for (&number, state) in &mut self.regions {
+            let (people, freight): (u64, &mut [LogisticsState]) = if number == HOME_REGION {
+                (extra, &mut *external)
+            } else {
+                (0, &mut [])
+            };
+            match state.industry.begin_stage(
+                &mut state.region,
+                &self.economy,
+                people,
+                freight,
+                budget,
+            ) {
+                Ok(p) => pending.push((number, p)),
+                Err(e) => {
+                    begin_error = Some(e);
+                    break;
+                }
+            }
+        }
+        let mut states: Vec<_> = self
+            .regions
+            .iter_mut()
+            .take(pending.len())
+            .map(|(_, s)| s)
+            .collect();
+        let results = run_environments(&mut states, &mut pending, self.execution.parallel);
+        let mut staged = BTreeMap::new();
+        for ((state, (number, p)), result) in states.into_iter().zip(pending).zip(results) {
+            result?;
+            staged.insert(number, state.industry.finish_stage(&mut state.region, p)?);
+        }
+        match begin_error {
+            Some(e) => Err(e.into()),
+            None => Ok(staged),
+        }
     }
 
     pub fn conservation_audit(&self) -> Result<PlanetAudit> {
@@ -970,6 +1074,7 @@ impl World {
             economy,
             network: save.network,
             displayed: save.displayed,
+            execution: Execution::default(),
         };
         world.validate()?;
         Ok(world)

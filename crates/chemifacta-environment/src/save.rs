@@ -359,6 +359,7 @@ impl PackedState {
             world_grid,
             order: Arc::default(),
             routing: Arc::default(),
+            audit: AuditCache::default(),
         })
     }
 }

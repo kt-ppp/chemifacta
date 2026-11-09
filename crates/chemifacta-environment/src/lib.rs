@@ -194,6 +194,20 @@ pub struct Environment {
     order: Arc<Vec<u32>>,
     #[serde(skip)]
     routing: Arc<Routing>,
+    #[serde(skip)]
+    audit: AuditCache,
+}
+
+/// The conservation audit of the current inventories, kept until the next
+/// mutation (W4). Derived only: every mutating method clears it, so a cached
+/// audit is always the audit of exactly this state; it is not saved and does
+/// not take part in equality.
+#[derive(Debug, Clone, Default)]
+struct AuditCache(Option<Arc<ConservationAudit>>);
+impl PartialEq for AuditCache {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
 }
 
 impl Environment {
@@ -232,6 +246,7 @@ impl Environment {
             world_grid: None,
             order: Arc::default(),
             routing: Arc::default(),
+            audit: AuditCache::default(),
         };
         Arc::make_mut(&mut state.intakes).sort_by_key(|i| i.city_id);
         Arc::make_mut(&mut state.surfaces)
@@ -253,6 +268,7 @@ impl Environment {
         let parcel = stock.withdraw_water(u128::from(liters) * 1_000_000_000)?;
         let mut exported = self.ledger.water_exports.clone();
         exported.add(&parcel)?;
+        self.audit = AuditCache::default();
         Arc::make_mut(&mut self.nodes)
             .get_mut(&node)
             .expect("checked extraction node")
@@ -366,8 +382,20 @@ impl Environment {
                 .chain(self.land.values().map(|cell| &cell.stock)),
         )
     }
+    /// Full audit of every water node and land cell against the boundary
+    /// ledger. After a daily update the audit computed during that update is
+    /// returned (the same values: it summed the same final inventories).
     pub fn conservation_audit(&self) -> Result<ConservationAudit> {
-        let present = self.present()?;
+        if let Some(audit) = &self.audit.0 {
+            return Ok(audit.as_ref().clone());
+        }
+        self.audit_of(self.present()?)
+    }
+    /// The audit recomputed from every compartment, ignoring the cache.
+    pub fn full_conservation_audit(&self) -> Result<ConservationAudit> {
+        self.audit_of(self.present()?)
+    }
+    fn audit_of(&self, present: Stock) -> Result<ConservationAudit> {
         let mut exported = self.ledger.water_exports.clone();
         exported.add(&self.ledger.evaporated)?;
         exported.add(&self.ledger.air_exports)?;
@@ -446,7 +474,7 @@ impl Environment {
             s.validate()?;
         }
         ensure(
-            self.conservation_audit()?.balanced,
+            self.full_conservation_audit()?.balanced,
             "environment mass balance",
         )
     }
@@ -504,12 +532,22 @@ impl Environment {
             "missing withdrawal node",
         )?;
         let mut next = self.clone();
-        let report = next.advance_inner(forcing)?;
-        ensure(next.conservation_audit()?.balanced, "daily conservation")?;
+        let (report, present) = next.advance_inner(forcing)?;
+        // The present inventory was summed over the same final stocks while
+        // they were updated; tests (debug builds) also recompute it from
+        // every compartment.
+        let audit = next.audit_of(present?)?;
+        debug_assert_eq!(audit, next.full_conservation_audit()?);
+        ensure(audit.balanced, "daily conservation")?;
+        next.audit = AuditCache(Some(Arc::new(audit)));
         *self = next;
         Ok(report)
     }
-    fn advance_inner(&mut self, forcing: DayForcing) -> Result<DayReport> {
+    /// The daily update and, separately, the exact sum of all final water and
+    /// land inventories (its error, if any, ranks after every update error,
+    /// as the audit that follows the update in the original order).
+    fn advance_inner(&mut self, forcing: DayForcing) -> Result<(DayReport, Result<Stock>)> {
+        self.audit = AuditCache::default();
         let mut incoming = vec![Stock::default(); self.order.len()];
         self.last_plumes.clear();
         for e in forcing.emissions {
@@ -588,7 +626,10 @@ impl Environment {
         // Memoize exact local inputs, never a "steady" classification. Every
         // reach still receives its actual routed daily parcel and is audited.
         #[allow(clippy::mutable_key_type)] // Stock caches never change equality/hash.
-        let mut reach_mixes = HashMap::new();
+        let mut reach_mixes = HashMap::with_hasher(FastBuild::default());
+        let mut present = StockSum::default();
+        let mut present_error = None;
+        let mut flagged = Vec::new();
         let nodes = Arc::make_mut(&mut self.nodes);
         // Take disjoint mutable references by their precomputed sorted index.
         // Each node occurs once in the validated topological order.
@@ -677,6 +718,14 @@ impl Environment {
                 } else {
                     Stock::default()
                 };
+            if present_error.is_none()
+                && let Err(e) = present.add(&node.stock)
+            {
+                present_error = Some(e);
+            }
+            if node.stock.has_unsupported() {
+                flagged.push(*id);
+            }
             water.push(WaterDay {
                 id: *id,
                 before_water,
@@ -693,12 +742,36 @@ impl Environment {
             "unrouted daily water",
         )?;
         self.day = forcing.day;
-        Ok(DayReport {
+        for cell in self.land.values() {
+            if present_error.is_none()
+                && let Err(e) = present.add(&cell.stock)
+            {
+                present_error = Some(e);
+            }
+        }
+        // Same notes in the same order as `unsupported_processes`: water
+        // nodes by id (only those whose final stock holds CaS or SO2), then
+        // every land cell by id.
+        flagged.sort_unstable();
+        let mut unsupported = Vec::new();
+        for id in flagged {
+            unsupported_notes("water", id, &self.nodes[&id].stock, &mut unsupported);
+        }
+        for cell in self.land.values() {
+            unsupported_notes("land", cell.id, &cell.stock, &mut unsupported);
+        }
+        debug_assert_eq!(unsupported, self.unsupported_processes());
+        let report = DayReport {
             day: self.day,
             water,
             city_indicators: self.city_indicators()?,
-            unsupported: self.unsupported_processes(),
-        })
+            unsupported,
+        };
+        let present = match present_error {
+            Some(e) => Err(e),
+            None => present.finish(),
+        };
+        Ok((report, present))
     }
     pub fn unsupported_processes(&self) -> Vec<UnsupportedProcess> {
         let mut reports = Vec::new();
@@ -708,16 +781,23 @@ impl Environment {
             .map(|n| ("water", n.id, &n.stock))
             .chain(self.land.values().map(|n| ("land", n.id, &n.stock)))
         {
-            for c in stock.iter().map(|(c, _)| c) {
-                if c.is("CaS") {
-                    reports.push(UnsupportedProcess {compartment:format!("{kind}:{id}"),description:"CaS hydrolysis / acid reaction and H2S generation are unmodelled; residue is retained, not inert or safe.".into()});
-                }
-                if c.is("SO2") {
-                    reports.push(UnsupportedProcess {compartment:format!("{kind}:{id}"),description:"SO2 dissolution equivalents retained; sulfite/bisulfite speciation, oxidation and acidity are unmodelled.".into()});
-                }
-            }
+            unsupported_notes(kind, id, stock, &mut reports);
         }
         reports
+    }
+}
+
+fn unsupported_notes(kind: &str, id: u32, stock: &Stock, reports: &mut Vec<UnsupportedProcess>) {
+    if !stock.has_unsupported() {
+        return;
+    }
+    for c in stock.iter().map(|(c, _)| c) {
+        if c.is("CaS") {
+            reports.push(UnsupportedProcess {compartment:format!("{kind}:{id}"),description:"CaS hydrolysis / acid reaction and H2S generation are unmodelled; residue is retained, not inert or safe.".into()});
+        }
+        if c.is("SO2") {
+            reports.push(UnsupportedProcess {compartment:format!("{kind}:{id}"),description:"SO2 dissolution equivalents retained; sulfite/bisulfite speciation, oxidation and acidity are unmodelled.".into()});
+        }
     }
 }
 

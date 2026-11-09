@@ -98,10 +98,13 @@ fn main() {
         .and_then(|a| a.parse().ok())
         .unwrap_or(3);
     assert!(regions == 3 || regions == 6, "regions: 3 or 6");
+    // W4: MEASURE_W1_SEQUENTIAL=1 computes every region on one thread.
+    let sequential = std::env::var("MEASURE_W1_SEQUENTIAL").is_ok_and(|v| v == "1");
     let mut totals = Vec::new();
     let mut last = None;
     for run in 0..runs {
         let mut world = setup(regions);
+        world.set_parallel(!sequential);
         for _ in 0..3 {
             world.advance_day().unwrap(); // warm-up (first production, caches)
         }

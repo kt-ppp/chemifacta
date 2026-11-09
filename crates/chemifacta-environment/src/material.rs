@@ -320,11 +320,19 @@ impl Hash for Stock {
             .filter(|d| !d.entries.is_empty())
             .map(|data| {
                 *data.fingerprint.get_or_init(|| {
-                    let mut hash = std::collections::hash_map::DefaultHasher::new();
+                    // Equal chemicals have equal model identities (or, when
+                    // the identity is 0, equal formulas), so this agrees with
+                    // Eq without hashing every formula string (W4).
+                    let mut hash = FastHasher::default();
                     for (c, m) in &data.entries {
-                        c.formula().hash(&mut hash);
-                        (c.phase() as u8).hash(&mut hash);
-                        m.0.hash(&mut hash);
+                        if c.model_identity != 0 {
+                            hash.write_u64(u64::from(c.model_identity));
+                        } else {
+                            hash.write(c.formula().as_bytes());
+                        }
+                        hash.write_u64(c.phase as u64);
+                        hash.write_u64(m.0 as u64);
+                        hash.write_u64((m.0 >> 64) as u64);
                     }
                     hash.finish()
                 })
@@ -441,35 +449,16 @@ impl Stock {
     /// Sum every component for a full inventory audit, without creating and
     /// invalidating an Arc-backed stock for each input compartment.
     pub(crate) fn sum<'a>(stocks: impl Iterator<Item = &'a Self>) -> Result<Self> {
-        let mut entries: Vec<(Chemical, Micrograms)> = Vec::new();
-        // Validated model identities include composition and are unique; phase
-        // keeps liquid/gas/aqueous equivalents in separate physical accounts.
-        let mut known: [Option<(Chemical, Micrograms)>; 19 * 4] = std::array::from_fn(|_| None);
+        let mut sum = StockSum::default();
         for stock in stocks {
-            for (chemical, mass) in stock.iter() {
-                if chemical.model_identity != 0 {
-                    let index = usize::from(chemical.model_identity) * 4 + chemical.phase as usize;
-                    if let Some((_, sum)) = &mut known[index] {
-                        sum.0 = sum.0.checked_add(mass.0).ok_or(Error::Overflow)?;
-                    } else {
-                        known[index] = Some((chemical.clone(), *mass));
-                    }
-                    continue;
-                }
-                match entries.binary_search_by(|(c, _)| c.cmp(chemical)) {
-                    Ok(i) => {
-                        entries[i].1.0 =
-                            entries[i].1.0.checked_add(mass.0).ok_or(Error::Overflow)?;
-                    }
-                    Err(i) => entries.insert(i, (chemical.clone(), *mass)),
-                }
-            }
+            sum.add(stock)?;
         }
-        entries.extend(known.into_iter().flatten());
-        entries.sort_by(|(a, _), (b, _)| a.cmp(b));
-        let result = Self::from_sorted(entries);
-        result.total()?;
-        Ok(result)
+        sum.finish()
+    }
+    /// Whether any component is CaS or SO2 (the unsupported-process notes).
+    pub(crate) fn has_unsupported(&self) -> bool {
+        self.iter()
+            .any(|(c, _)| c.model_identity == MODEL_SO2 || c.model_identity == MODEL_CAS)
     }
     fn from_sorted(entries: Vec<(Chemical, Micrograms)>) -> Self {
         if entries.is_empty() {
@@ -636,6 +625,87 @@ impl Stock {
         self.total().map(|_| ())
     }
 }
+
+const MODEL_SO2: u8 = 3;
+const MODEL_CAS: u8 = 4;
+
+/// Running exact sum of many stocks (the full inventory audit). Integer sums
+/// of nonnegative terms do not depend on the order of the additions, and a
+/// component overflows in some order exactly when its total exceeds u128.
+#[derive(Debug)]
+pub(crate) struct StockSum {
+    // Validated model identities include composition and are unique; phase
+    // keeps liquid/gas/aqueous equivalents in separate physical accounts.
+    known: [Option<(Chemical, Micrograms)>; 19 * 4],
+    entries: Vec<(Chemical, Micrograms)>,
+}
+impl Default for StockSum {
+    fn default() -> Self {
+        Self {
+            known: std::array::from_fn(|_| None),
+            entries: Vec::new(),
+        }
+    }
+}
+impl StockSum {
+    pub(crate) fn add(&mut self, stock: &Stock) -> Result<()> {
+        for (chemical, mass) in stock.iter() {
+            if chemical.model_identity != 0 {
+                let index = usize::from(chemical.model_identity) * 4 + chemical.phase as usize;
+                if let Some((_, sum)) = &mut self.known[index] {
+                    sum.0 = sum.0.checked_add(mass.0).ok_or(Error::Overflow)?;
+                } else {
+                    self.known[index] = Some((chemical.clone(), *mass));
+                }
+                continue;
+            }
+            match self.entries.binary_search_by(|(c, _)| c.cmp(chemical)) {
+                Ok(i) => {
+                    self.entries[i].1.0 = self.entries[i]
+                        .1
+                        .0
+                        .checked_add(mass.0)
+                        .ok_or(Error::Overflow)?;
+                }
+                Err(i) => self.entries.insert(i, (chemical.clone(), *mass)),
+            }
+        }
+        Ok(())
+    }
+    pub(crate) fn finish(self) -> Result<Stock> {
+        let mut entries = self.entries;
+        entries.extend(self.known.into_iter().flatten());
+        entries.sort_by(|(a, _), (b, _)| a.cmp(b));
+        let result = Stock::from_sorted(entries);
+        result.total()?;
+        Ok(result)
+    }
+}
+
+/// Small multiplicative hasher for derived fingerprints and in-day memo keys.
+/// Hash values never select a result: every hit is confirmed by exact
+/// equality, and no map iteration order is used.
+#[derive(Debug, Default, Clone, Copy)]
+pub(crate) struct FastHasher(u64);
+impl Hasher for FastHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            let mut word = [0u8; 8];
+            word[..chunk.len()].copy_from_slice(chunk);
+            self.write_u64(u64::from_le_bytes(word) ^ ((chunk.len() as u64) << 59));
+        }
+    }
+    fn write_u64(&mut self, value: u64) {
+        self.0 = (self.0.rotate_left(5) ^ value).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
+    fn write_usize(&mut self, value: usize) {
+        self.write_u64(value as u64);
+    }
+}
+pub(crate) type FastBuild = std::hash::BuildHasherDefault<FastHasher>;
 
 pub(crate) fn rounded_ug(kg: f64) -> Result<u128> {
     // Bound far below the float/u128 cast saturation edge.
