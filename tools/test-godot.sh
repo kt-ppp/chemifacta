@@ -60,3 +60,5 @@ GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/r2.log" env XDG_DATA_HOME="
 grep -Fq 'R2 PASS' "$log_dir/r2.log"
 GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/w2.log" env XDG_DATA_HOME="$log_dir/w2-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/w2_smoke_test.gd
 grep -Fq 'W2 PASS' "$log_dir/w2.log"
+GODOT_TEST_TIMEOUT_SECONDS=1500 run_checked "$log_dir/w3.log" env XDG_DATA_HOME="$log_dir/w3-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/w3_smoke_test.gd
+grep -Fq 'W3 PASS' "$log_dir/w3.log"

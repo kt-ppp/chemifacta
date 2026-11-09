@@ -392,24 +392,30 @@ func _render_established(item: Dictionary) -> void:
 	View.button(actions, tr("planet.ship.title"), open_send_dialog.bind(int(item.region))).name = "OpenSendDialog"
 
 
-func climate_name(code: String) -> String:
+static func climate_name(code: String) -> String:
 	return str(CLIMATES.get(code, code))
 
 
-func geology_text(rows: Array) -> String:
+static func geology_text(rows: Array) -> String:
 	var parts: Array = []
 	for row: Dictionary in rows:
 		var code := str(row.code)
 		var name := str(RegionMap.GEOLOGY[code][0]) if RegionMap.GEOLOGY.has(code) else code
 		parts.append("%s %d%%" % [name, int(row.percent)])
-	return tr("planet.list_separator").join(parts)
+	return str(TranslationServer.translate("planet.list_separator")).join(parts)
 
 
-func resource_text(codes: Array) -> String:
+static func resource_text(codes: Array) -> String:
 	var names: Array = []
 	for code: Variant in codes:
 		names.append(str(RESOURCES.get(str(code), str(code))))
-	return tr("planet.list_separator").join(names)
+	return str(TranslationServer.translate("planet.list_separator")).join(names)
+
+
+## 「{地域名}の踏査：…」 from report codes (the planet panel and the
+## research notebook's field records, W3).
+static func report_sentence(name_key: String, report: Dictionary) -> String:
+	return str(TranslationServer.translate("planet.notice.surveyed")) % [str(TranslationServer.translate(name_key)), climate_name(str(report.climate)), geology_text(report.geology), resource_text(report.resources)]
 
 
 ## Planet events of the day (arrivals, expedition reports) as sentences.
@@ -428,7 +434,7 @@ func notice_lines(today_only: bool = false) -> Array:
 func survey_sentence(item: Dictionary) -> String:
 	if not item.get("report") is Dictionary:
 		return ""
-	return tr("planet.notice.surveyed") % [tr(str(item.name_key)), climate_name(str(item.report.climate)), geology_text(item.report.geology), resource_text(item.report.resources)]
+	return report_sentence(str(item.name_key), item.report)
 
 
 func status_text(text: String, danger: bool = false) -> void:
@@ -465,7 +471,11 @@ func view_region(number: int) -> Dictionary:
 	if not bool(item.get("can_view", false)):
 		status_text(tr("planet.panel.cannot_open"), true)
 		return {"ok": false}
-	Bar.invoke(self, "set_displayed_region", [number])
+	# W3: the regional screens show this region from now on.
+	var shown: Dictionary = RegionWorkspace.set_region(number)
+	if not shown.get("ok", false):
+		status_text(str(shown.get("error", {}).get("message", tr("planet.panel.cannot_open"))), true)
+		return shown
 	get_tree().change_scene_to_file("res://scenes/region.tscn")
 	return {"ok": true}
 

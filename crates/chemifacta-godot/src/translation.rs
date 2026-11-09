@@ -206,11 +206,24 @@ mod tests {
     use super::*;
     use std::collections::BTreeSet;
 
+    fn sources(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                sources(&path, files);
+            } else if path.extension().and_then(|e| e.to_str()) == Some("rs") {
+                files.push(path);
+            }
+        }
+    }
+
     fn referenced_keys() -> BTreeSet<String> {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
         let mut keys = BTreeSet::new();
-        for entry in std::fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
+        let mut files = Vec::new();
+        sources(std::path::Path::new(dir), &mut files);
+        files.sort();
+        for path in files {
             if path.file_name().and_then(|n| n.to_str()) == Some("translation.rs") {
                 continue;
             }

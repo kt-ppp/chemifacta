@@ -13,7 +13,7 @@ mod market;
 pub mod regional;
 pub mod saved;
 use market::MarketState;
-pub use market::{MarketSettings, MarketView, ProductDemand};
+pub use market::{CityMarketSettings, DemandMultiplier, MarketSettings, MarketView, ProductDemand};
 
 use chemifacta_challenge::{ChallengeSession, InspectionReport, InspectionValue};
 use chemifacta_lab::{ChemicalAmount, Vessel, VesselSpec};
@@ -56,6 +56,13 @@ pub enum EconomyError {
         component: String,
         monthly_cap_kg: f64,
         remaining_kg: f64,
+    },
+    /// W3: an order is delivered in its city's region only.
+    #[error("order {id} is delivered in region {order_region}, not {region}")]
+    OrderRegion {
+        id: String,
+        order_region: u32,
+        region: u32,
     },
     #[error("monetary or date overflow")]
     Overflow,
@@ -204,6 +211,8 @@ pub struct OrderView {
     pub deadline_day: Option<u64>,
     pub remaining_days: Option<u64>,
     pub inspections: Vec<InspectionReport>,
+    /// W3: the planet region of the client's city (where it is delivered).
+    pub region: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -304,6 +313,7 @@ impl Order {
                 None
             },
             inspections: self.session.player_view().inspections,
+            region: market::order_region(self),
         }
     }
 }
@@ -351,6 +361,9 @@ struct State {
     // Missing on pre-loan archives; never infer debt from old ledger balances.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     loans: Vec<loan::Loan>,
+    /// W3 city markets of planet regions 2.. (absent before any is opened).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    cities: std::collections::BTreeMap<u32, market::CityMarket>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -365,6 +378,10 @@ enum Command {
         transport_days: u64,
         /// Capture the assumptions on first use; replay never reads new defaults.
         settings: Option<ExportSettings>,
+        /// W3: a city merchant of another region, whose settings were captured
+        /// when its market opened (absent: the founding region).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        region: Option<u32>,
     },
     Borrow {
         kind: String,
@@ -375,6 +392,11 @@ enum Command {
     MarketPopulation {
         population: u64,
     },
+    /// W3: open the market and merchant of a planet region's city.
+    OpenCityMarket {
+        region: u32,
+        settings: CityMarketSettings,
+    },
     Accept {
         id: String,
     },
@@ -384,6 +406,9 @@ enum Command {
     Submit {
         id: String,
         inventory: Vec<ChemicalAmount>,
+        /// W3: the region the lot comes from (absent: the founding region).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        region: Option<u32>,
     },
     AdvanceDay {
         equipment_count: u64,
@@ -400,6 +425,9 @@ enum Command {
         component: String,
         inventory: Vec<ChemicalAmount>,
         transport_days: Option<u64>,
+        /// W3: a city market of another region (absent: the founding region).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        region: Option<u32>,
     },
 }
 
@@ -485,6 +513,7 @@ impl Economy {
             market: config.market.as_ref().map(MarketState::new),
             exports: None,
             loans: vec![],
+            cities: Default::default(),
         };
         Ok(Self {
             data: SaveData {
@@ -573,6 +602,110 @@ impl Economy {
                 .exports
                 .is_none()
                 .then(|| export::settings(&self.data)),
+            region: None,
+        })? {
+            ResultData::Sale(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
+    /// Open the market and merchant of a planet region's city (W3, slot ≥ 2,
+    /// once). The settings are captured in the replay command.
+    pub fn open_city_market(
+        &mut self,
+        region: u32,
+        settings: CityMarketSettings,
+    ) -> Result<(), EconomyError> {
+        self.commit(Command::OpenCityMarket { region, settings })?;
+        Ok(())
+    }
+
+    /// Whether `region` has a market: the founding region always does.
+    pub fn has_city_market(&self, region: u32) -> bool {
+        region == 1 || self.data.state.cities.contains_key(&region)
+    }
+
+    /// Market of a planet region's city; region 1 is `market_view`.
+    pub fn market_view_in(&self, region: u32) -> Result<Vec<MarketView>, EconomyError> {
+        if region == 1 {
+            return Ok(self.market_view());
+        }
+        market::city_views(&self.data, region)
+    }
+
+    /// Merchant of a planet region's city; region 1 is `export_view`.
+    pub fn export_view_in(&self, region: u32) -> Result<Vec<ExportView>, EconomyError> {
+        if region == 1 {
+            return Ok(self.export_view());
+        }
+        export::city_views(&self.data, region)
+    }
+
+    /// `market_quote` at a planet region's city market (region 1: the same).
+    pub fn market_quote_in(
+        &self,
+        region: u32,
+        component: &str,
+        material: &Vessel,
+    ) -> Result<MarketQuote, EconomyError> {
+        if region == 1 {
+            return self.market_quote(component, material);
+        }
+        city_quote(&self.data, region, component, &material.inventory)
+    }
+
+    /// `sell_to_market_with_transport_days` at a region's city (region 1: the same).
+    pub fn sell_to_market_in(
+        &mut self,
+        region: u32,
+        component: &str,
+        material: &Vessel,
+        days: u64,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        if region == 1 {
+            return self.sell_to_market_with_transport_days(component, material, days);
+        }
+        match self.commit(Command::Sell {
+            component: component.into(),
+            inventory: material.inventory.clone(),
+            transport_days: Some(days),
+            region: Some(region),
+        })? {
+            ResultData::Sale(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
+    /// `export_quote` at a region's city merchant (region 1: the same).
+    pub fn export_quote_in(
+        &self,
+        region: u32,
+        component: &str,
+        material: &Vessel,
+    ) -> Result<MarketQuote, EconomyError> {
+        if region == 1 {
+            return self.export_quote(component, material);
+        }
+        city_export_quote(&self.data, region, component, &material.inventory)
+    }
+
+    /// `sell_to_export_with_transport_days` at a region's city merchant.
+    pub fn sell_to_export_in(
+        &mut self,
+        region: u32,
+        component: &str,
+        material: &Vessel,
+        days: u64,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        if region == 1 {
+            return self.sell_to_export_with_transport_days(component, material, days);
+        }
+        match self.commit(Command::Export {
+            component: component.into(),
+            inventory: material.inventory.clone(),
+            transport_days: days,
+            settings: None,
+            region: Some(region),
         })? {
             ResultData::Sale(v) => Ok(v),
             _ => unreachable!(),
@@ -600,9 +733,22 @@ impl Economy {
         id: &str,
         material: &Vessel,
     ) -> Result<OrderSubmissionReport, EconomyError> {
+        self.submit_order_in(id, material, 1)
+    }
+
+    /// Deliver a lot held in planet region `region` (W3). An order is
+    /// delivered only in its city's region (`OrderView::region`); a lot from
+    /// another region is refused without an inspection or any state change.
+    pub fn submit_order_in(
+        &mut self,
+        id: &str,
+        material: &Vessel,
+        region: u32,
+    ) -> Result<OrderSubmissionReport, EconomyError> {
         match self.commit(Command::Submit {
             id: id.into(),
             inventory: material.inventory.clone(),
+            region: (region != 1).then_some(region),
         })? {
             ResultData::Submission(v) => Ok(v),
             _ => unreachable!(),
@@ -807,6 +953,7 @@ impl Economy {
             component: component.into(),
             inventory: material.inventory.clone(),
             transport_days,
+            region: None,
         })? {
             ResultData::Sale(v) => Ok(v),
             _ => unreachable!(),
@@ -912,6 +1059,32 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             inventory,
             transport_days,
             settings,
+            region: Some(region),
+        } => {
+            require(
+                settings.is_none(),
+                "city merchants capture settings at opening",
+            )?;
+            let mut quote = city_export_quote(data, *region, component, inventory)?;
+            quote.transport_days = *transport_days;
+            export::city_reserve(
+                data,
+                *region,
+                component,
+                quote.mass_kg.value.max(0.0) * quote.quality_coefficient,
+            )?;
+            settle_sale(data, quote, LedgerCategory::Export)
+        }
+        Command::OpenCityMarket { region, settings } => {
+            market::open_city(data, *region, settings.clone())?;
+            Ok(ResultData::Updated)
+        }
+        Command::Export {
+            component,
+            inventory,
+            transport_days,
+            settings,
+            region: None,
         } => {
             if let Some(settings) = settings {
                 require(
@@ -965,8 +1138,25 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             order.state = OrderState::Declined;
             Ok(ResultData::Order(order.view(data.state.day)))
         }
-        Command::Submit { id, inventory } => {
+        Command::Submit {
+            id,
+            inventory,
+            region,
+        } => {
             let index = order_index(data, id, OrderState::Accepted)?;
+            let order_region = market::order_region(&data.state.orders[index]);
+            let from = region.unwrap_or(1);
+            require(
+                region.is_none_or(|n| n >= 2),
+                "submission region must be omitted for the founding region",
+            )?;
+            if order_region != from {
+                return Err(EconomyError::OrderRegion {
+                    id: id.clone(),
+                    order_region,
+                    region: from,
+                });
+            }
             let inspection = data.state.orders[index]
                 .session
                 .submit(&vessel(inventory))?;
@@ -983,12 +1173,13 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
                 )?;
                 data.state.orders[index].state = OrderState::Delivered;
                 let component = data.state.orders[index].definition.component.clone();
-                market::record_supply(
-                    data,
-                    &component,
-                    inspection.mass_kg.value.max(0.0)
-                        * inspection.nacl_mass_fraction.value.clamp(0.0, 1.0),
-                )?;
+                let delivered = inspection.mass_kg.value.max(0.0)
+                    * inspection.nacl_mass_fraction.value.clamp(0.0, 1.0);
+                if order_region == 1 {
+                    market::record_supply(data, &component, delivered)?;
+                } else {
+                    market::record_city_supply(data, order_region, &component, delivered)?;
+                }
             }
             Ok(ResultData::Submission(OrderSubmissionReport {
                 order_id: id.clone(),
@@ -1066,6 +1257,7 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
                 }
             }
             market::advance(data)?;
+            market::advance_cities(data)?;
             export::advance(data);
             data.state.generator.last_processed_day = day;
             Ok(ResultData::Day(DayReport {
@@ -1081,6 +1273,25 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             component,
             inventory,
             transport_days,
+            region: Some(region),
+        } => {
+            let mut quote = city_quote(data, *region, component, inventory)?;
+            if let Some(days) = transport_days {
+                quote.transport_days = *days;
+            }
+            market::record_city_supply(
+                data,
+                *region,
+                component,
+                quote.mass_kg.value.max(0.0) * quote.quality_coefficient,
+            )?;
+            settle_sale(data, quote, LedgerCategory::Sale)
+        }
+        Command::Sell {
+            component,
+            inventory,
+            transport_days,
+            region: None,
         } => {
             let mut quote = quote(data, component, inventory)?;
             if let Some(days) = transport_days {
@@ -1317,6 +1528,78 @@ fn export_quote(
 ) -> Result<MarketQuote, EconomyError> {
     let view = export::view(data, component)?;
     let mut quote = quote(data, component, inventory)?;
+    let quantity = quote.mass_kg.value.max(0.0) * quote.quality_coefficient;
+    export::check_capacity(&view, quantity)?;
+    quote.base_price_per_kg = view.export_price_per_kg;
+    quote.demand_price_coefficient = 1.0;
+    let value = quote.base_price_per_kg * quote.mass_kg.value.max(0.0) * quote.quality_coefficient;
+    require(
+        value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,
+        "invalid export valuation",
+    )?;
+    quote.amount = value.floor() as u64;
+    Ok(quote)
+}
+
+/// `quote` at a W3 city market: the same buyer assay and BAL2 price curve,
+/// with the city's own demand and supply pressure.
+fn city_quote(
+    data: &SaveData,
+    region: u32,
+    component: &str,
+    inventory: &[ChemicalAmount],
+) -> Result<MarketQuote, EconomyError> {
+    market::city(data, region)?;
+    let base_price_per_kg = data
+        .config
+        .market_prices
+        .iter()
+        .find(|p| p.component == component)
+        .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?
+        .silver_per_kg;
+    let definition = data
+        .definitions
+        .iter()
+        .find(|d| d.component == component)
+        .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?;
+    let mut client = ChallengeSession::new(
+        definition.inspection_definition()?,
+        data.seed.wrapping_add(data.state.day),
+    )?;
+    let report = client.submit(&vessel(inventory))?;
+    let quality_coefficient = report.nacl_mass_fraction.value.clamp(0.0, 1.0);
+    let quantity = report.mass_kg.value.max(0.0) * quality_coefficient;
+    let demand_price_coefficient =
+        market::city_price_coefficient(data, region, component, quantity)?;
+    let value = base_price_per_kg
+        * report.mass_kg.value.max(0.0)
+        * quality_coefficient
+        * demand_price_coefficient;
+    require(
+        value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,
+        "invalid market valuation",
+    )?;
+    Ok(MarketQuote {
+        component: component.into(),
+        mass_kg: report.mass_kg,
+        purity: report.nacl_mass_fraction,
+        quality_coefficient,
+        base_price_per_kg,
+        demand_price_coefficient,
+        amount: value.floor() as u64,
+        transport_days: data.config.market_transport_days,
+    })
+}
+
+/// `export_quote` at a W3 city merchant (its own price and monthly cap).
+fn city_export_quote(
+    data: &SaveData,
+    region: u32,
+    component: &str,
+    inventory: &[ChemicalAmount],
+) -> Result<MarketQuote, EconomyError> {
+    let view = export::city_view(data, region, component)?;
+    let mut quote = city_quote(data, region, component, inventory)?;
     let quantity = quote.mass_kg.value.max(0.0) * quote.quality_coefficient;
     export::check_capacity(&view, quantity)?;
     quote.base_price_per_kg = view.export_price_per_kg;

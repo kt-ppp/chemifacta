@@ -119,7 +119,9 @@ func _build_ui() -> void:
 	right_rows.add_child(source_note)
 	details = View.column(right_rows)
 	if SandboxWorkspace.active:
-		right_rows.add_child(Inventory.new())
+		var inventory := Inventory.new()
+		inventory.fixed_region = 1
+		right_rows.add_child(inventory)
 	right_rows.add_child(HSeparator.new())
 	legend = View.column(right_rows)
 	var build_panel := View.panel(shell,tr("facility.build_ui.build_panel"),0)
@@ -539,7 +541,8 @@ func sell_market() -> void:
 		return
 	var dialog := ConfirmationDialog.new()
 	dialog.title = tr("facility.build_ui.button_9")
-	dialog.dialog_text = tr("facility.sell_market.dialog_dialog_text") % [quote.component, "%.3f kg" % float(quote.mass_kg.value), Bar.money(int(quote.amount)), "%.2f%%" % (float(quote.purity.value) * 100), int(quote.transport_days)]
+	# The pilot facility is the central laboratory's, in region 1 (W3).
+	dialog.dialog_text = tr("facility.sell_market.dialog_dialog_text") % [quote.component, "%.3f kg" % float(quote.mass_kg.value), RegionWorkspace.city_name(1), Bar.money(int(quote.amount)), "%.2f%%" % (float(quote.purity.value) * 100), int(quote.transport_days)]
 	dialog.get_ok_button().text = tr("facility.build_ui.button_9")
 	dialog.get_cancel_button().text = tr("facility.sell_market.button")
 	View.style_dialog(dialog, theme)

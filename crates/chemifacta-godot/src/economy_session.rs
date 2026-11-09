@@ -16,6 +16,11 @@ use chemifacta_research::{GameDateTime, Notebook, RecordId, RecordMetadata};
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
+
+use crate::world_session::SampleLedger;
+
+pub(crate) mod regions;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -41,6 +46,18 @@ struct State {
     /// document loads through the W1 migration as "a planet with only region 1".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     planet_json: Option<String>,
+    /// W3: held field samples of planet regions 2.. by region number (region
+    /// 1's are in the WorldSession save). Saved beside the planet document;
+    /// each ledger is validated against its region on load.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    region_samples: BTreeMap<u32, SampleLedger>,
+}
+
+fn home_region() -> u32 {
+    HOME_REGION
+}
+fn is_home_region(region: &u32) -> bool {
+    *region == HOME_REGION
 }
 
 /// Persisted instrument readouts from completed production days, never planned
@@ -97,6 +114,9 @@ impl FactoryRecoveryMeasurement {
 struct MarketFreight {
     logistics_json: String,
     material: Vessel,
+    /// W3: the region whose city the lot travels to (absent: region 1).
+    #[serde(default = "home_region", skip_serializing_if = "is_home_region")]
+    region: u32,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -108,6 +128,9 @@ struct MarketReceipt {
     arrival_day: u64,
     #[serde(default, skip_serializing_if = "is_false")]
     exported: bool,
+    /// W3: the region of the city that bought the lot (absent: region 1).
+    #[serde(default = "home_region", skip_serializing_if = "is_home_region")]
+    region: u32,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -128,6 +151,7 @@ impl State {
             regional_market_freight: Vec::new(),
             factory_recovery_history: Vec::new(),
             planet_json: None,
+            region_samples: BTreeMap::new(),
         })
     }
     fn view(&self) -> Result<Value, String> {
@@ -158,6 +182,23 @@ impl State {
                 .find(|r| r.exported && r.arrival_day <= self.economy.day()),
         )
         .map_err(err)?;
+        // W3: the newest arrived market and merchant sale of every region.
+        let mut latest: BTreeMap<(u32, bool), &MarketReceipt> = BTreeMap::new();
+        for r in &self.market_receipts {
+            if r.arrival_day <= self.economy.day() {
+                latest.insert((r.region, r.exported), r);
+            }
+        }
+        view["latest_sales"] = latest
+            .into_iter()
+            .map(|((region, exported), r)| {
+                let mut v = serde_json::to_value(r).map_err(err)?;
+                v["region"] = json!(region);
+                v["exported"] = json!(exported);
+                Ok(v)
+            })
+            .collect::<Result<Vec<_>, String>>()?
+            .into();
         if let Some(saved) = &self.logistics_json {
             let transport = LogisticsState::load_json(saved.as_bytes()).map_err(err)?;
             view["logistics_day"] = json!(transport.day());
@@ -183,6 +224,15 @@ impl State {
     fn validate(&self) -> Result<(), String> {
         if ![1, 2].contains(&self.version) || (self.version == 1 && self.regional_json.is_some()) {
             return Err(crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION").into());
+        }
+        // Region 1's samples are in the WorldSession; the others need a planet.
+        if self
+            .region_samples
+            .iter()
+            .any(|(&n, ledger)| n <= HOME_REGION || ledger.is_empty())
+            || (!self.region_samples.is_empty() && self.planet_json.is_none() && self.version == 1)
+        {
+            return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
         }
         self.economy.validate().map_err(econ_error)?;
         let current_day = self.economy.player_view().day;
@@ -402,11 +452,7 @@ impl EconomySession {
                 if report.consume_submission {
                     if component == "Na2CO3" {
                         if let Some(runtime) = &mut runtime {
-                            for id in runtime.warehouse().keys().copied().collect::<Vec<_>>() {
-                                if !runtime.warehouse()[&id].entries().is_empty() {
-                                    runtime.consume_warehouse(id).map_err(regional_error)?;
-                                }
-                            }
+                            consume_product(runtime)?;
                         }
                     } else {
                         next.product.inventory.clear();
@@ -699,6 +745,7 @@ impl EconomySession {
                 amount: sale.quote.amount,
                 arrival_day: sale.settlement_day,
                 exported: false,
+                region: HOME_REGION,
             });
             next.logistics_json =
                 Some(String::from_utf8(transport.save_json().map_err(err)?).map_err(err)?);
@@ -749,12 +796,28 @@ impl EconomySession {
                     self.live()?.economy.clone(),
                 )?);
             }
+            // W3: planet saves from before W3 open their missing city markets,
+            // and other regions' held samples must match their regions.
+            let mut economy = None;
+            if let Some(planet) = &mut planet {
+                if planet.ensure_city_markets().map_err(planet_error)? {
+                    economy = Some(planet.economy().clone());
+                }
+                for (&n, ledger) in &self.live()?.region_samples {
+                    regions::region_world(planet, n, ledger.clone())?.validate_samples()?;
+                }
+            } else if !self.live()?.region_samples.is_empty() {
+                return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
+            }
             self.regional_map = Some(crate::regional_view::RegionalMap::new(&snapshot.region));
             world.bind_mut().replace_world(snapshot);
             self.regional = regional;
             self.planet = planet;
             self.notices.clear();
             let live = self.live_mut()?;
+            if let Some(economy) = economy {
+                live.economy = economy;
+            }
             live.version = 2;
             // The planet now lives in `planet`; drop the stale archive text.
             live.planet_json = None;
@@ -1172,6 +1235,10 @@ impl EconomySession {
             snapshot.industrial_ore = runtime.industrial_ore_extracted().clone();
             snapshot.publish_surveys()?;
             snapshot.validate_samples()?;
+            // W3: other regions' samples report by the same rule on their due day.
+            for (&n, ledger) in &mut next.region_samples {
+                *ledger = regions::publish_region_samples(&mut planet, n, ledger)?;
+            }
             if next.economy.player_view().day != snapshot.region.truth().day() + 1 {
                 return Err(crate::translation::source("RUST_ECONOMY_ERROR_LOGISTICS_DAY").into());
             }
@@ -1209,24 +1276,16 @@ impl EconomySession {
                 .regional
                 .as_ref()
                 .ok_or(crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT"))?;
-            let material = crate::regional_view::warehouse_vessel(runtime)?;
-            let quote = self
-                .live()?
-                .economy
-                .market_quote(&component.to_string(), &material)
-                .map_err(econ_error)?;
-            let (_, requests, days, cost) = regional_transport(
+            regional_quote(
+                self.live()?,
                 runtime,
                 self.regional_map
                     .as_ref()
                     .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?,
-            )?;
-            let _ = requests;
-            let mut value = serde_json::to_value(quote).map_err(err)?;
-            value["transport_days"] = json!(days);
-            value["transport_cost"] = json!(cost);
-            value["ok"] = json!(true);
-            Ok(value)
+                HOME_REGION,
+                &component.to_string(),
+                false,
+            )
         })())
     }
     #[func]
@@ -1244,23 +1303,16 @@ impl EconomySession {
                 .regional
                 .as_ref()
                 .ok_or(crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT"))?;
-            let material = crate::regional_view::warehouse_vessel(runtime)?;
-            let quote = self
-                .live()?
-                .economy
-                .export_quote(&component.to_string(), &material)
-                .map_err(econ_error)?;
-            let (_, _, days, cost) = regional_transport(
+            regional_quote(
+                self.live()?,
                 runtime,
                 self.regional_map
                     .as_ref()
                     .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?,
-            )?;
-            let mut value = serde_json::to_value(quote).map_err(err)?;
-            value["transport_days"] = json!(days);
-            value["transport_cost"] = json!(cost);
-            value["ok"] = json!(true);
-            Ok(value)
+                HOME_REGION,
+                &component.to_string(),
+                true,
+            )
         })())
     }
 
@@ -1271,67 +1323,21 @@ impl EconomySession {
 
     fn sell_regional_component(&mut self, component: GString, exported: bool) -> VarDictionary {
         response((|| {
-            let mut runtime = self
+            let runtime = self
                 .regional
                 .clone()
                 .ok_or(crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT"))?;
             let mut next = self.live()?.clone();
-            let material = crate::regional_view::warehouse_vessel(&runtime)?;
-            let (mut transport, requests, days, cost) = regional_transport(
-                &runtime,
+            let (runtime, result) = regional_sale(
+                &mut next,
+                runtime,
                 self.regional_map
                     .as_ref()
                     .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?,
-            )?;
-            if cost > 0 {
-                next.economy
-                    .expense(
-                        chemifacta_economy::LedgerCategory::Transport,
-                        cost,
-                        crate::translation::saved::LEDGER_TRANSPORT,
-                    )
-                    .map_err(econ_error)?;
-            }
-            let mut shipments = Vec::new();
-            for request in requests {
-                transport
-                    .deposit(request.from, &request.cargo, request.amount)
-                    .map_err(err)?;
-                shipments.push(transport.dispatch(&request).map_err(err)?);
-            }
-            let sale = if exported {
-                next.economy.sell_to_export_with_transport_days(
-                    &component.to_string(),
-                    &material,
-                    days,
-                )
-            } else {
-                next.economy.sell_to_market_with_transport_days(
-                    &component.to_string(),
-                    &material,
-                    days,
-                )
-            }
-            .map_err(econ_error)?;
-            for id in runtime.warehouse().keys().copied().collect::<Vec<_>>() {
-                if !runtime.warehouse()[&id].entries().is_empty() {
-                    runtime.consume_warehouse(id).map_err(regional_error)?;
-                }
-            }
-            next.regional_market_freight.push(MarketFreight {
-                logistics_json: String::from_utf8(transport.save_json().map_err(err)?)
-                    .map_err(err)?,
-                material,
-            });
-            next.market_receipts.push(MarketReceipt {
-                component: sale.quote.component.clone(),
-                mass_kg: sale.quote.mass_kg.value,
-                amount: sale.quote.amount,
-                arrival_day: sale.settlement_day,
+                HOME_REGION,
+                &component.to_string(),
                 exported,
-            });
-            let result =
-                json!({"ok":true,"quote":sale.quote,"shipments":shipments,"state":next.view()?});
+            )?;
             self.state = Some(next);
             self.regional = Some(runtime);
             Ok(result)
@@ -2139,6 +2145,8 @@ fn response(r: Result<Value, String>) -> VarDictionary {
                 crate::translation::source("RUST_ECONOMY_ERROR_WAREHOUSE_FULL"),
                 crate::translation::source("RUST_ECONOMY_ERROR_EQUIPMENT_LIMIT"),
                 crate::translation::source("RUST_ECONOMY_ERROR_SCALE"),
+                crate::translation::source("RUST_REGION_ERROR_NO_BASE"),
+                crate::translation::source("RUST_REGION_ERROR_FACTORY_SITE"),
             ]
             .contains(&e.as_str())
                 || e.starts_with(crate::translation::lead("RUST_ECONOMY_ERROR_FUNDS"))
@@ -2293,6 +2301,106 @@ fn charge_pilot(
     }
     Ok(())
 }
+/// Market or merchant quote of a region's warehouse product at its city
+/// (region 1: the founding market and SX1 merchant, as before W3).
+fn regional_quote(
+    state: &State,
+    runtime: &RegionalIndustry,
+    map: &crate::regional_view::RegionalMap,
+    region: u32,
+    component: &str,
+    exported: bool,
+) -> Result<Value, String> {
+    let material = crate::regional_view::warehouse_vessel(runtime)?;
+    let quote = if exported {
+        state.economy.export_quote_in(region, component, &material)
+    } else {
+        state.economy.market_quote_in(region, component, &material)
+    }
+    .map_err(econ_error)?;
+    let (_, _, days, cost) = regional_transport(runtime, map)?;
+    let mut value = serde_json::to_value(quote).map_err(err)?;
+    value["transport_days"] = json!(days);
+    value["transport_cost"] = json!(cost);
+    value["region"] = json!(region);
+    value["ok"] = json!(true);
+    Ok(value)
+}
+
+/// Sell a region's whole warehouse product (factory warehouses and soda ash
+/// received from other regions) at its city's market or merchant. The M11
+/// trip to the city is charged now; payment arrives with the lot.
+fn regional_sale(
+    next: &mut State,
+    mut runtime: RegionalIndustry,
+    map: &crate::regional_view::RegionalMap,
+    region: u32,
+    component: &str,
+    exported: bool,
+) -> Result<(RegionalIndustry, Value), String> {
+    let material = crate::regional_view::warehouse_vessel(&runtime)?;
+    let (mut transport, requests, days, cost) = regional_transport(&runtime, map)?;
+    if cost > 0 {
+        next.economy
+            .expense_in(
+                chemifacta_economy::LedgerCategory::Transport,
+                cost,
+                crate::translation::saved::LEDGER_TRANSPORT,
+                chemifacta_planet::ledger_region(region),
+            )
+            .map_err(econ_error)?;
+    }
+    let mut shipments = Vec::new();
+    for request in requests {
+        transport
+            .deposit(request.from, &request.cargo, request.amount)
+            .map_err(err)?;
+        shipments.push(transport.dispatch(&request).map_err(err)?);
+    }
+    let sale = if exported {
+        next.economy
+            .sell_to_export_in(region, component, &material, days)
+    } else {
+        next.economy
+            .sell_to_market_in(region, component, &material, days)
+    }
+    .map_err(econ_error)?;
+    consume_product(&mut runtime)?;
+    next.regional_market_freight.push(MarketFreight {
+        logistics_json: String::from_utf8(transport.save_json().map_err(err)?).map_err(err)?,
+        material,
+        region,
+    });
+    next.market_receipts.push(MarketReceipt {
+        component: sale.quote.component.clone(),
+        mass_kg: sale.quote.mass_kg.value,
+        amount: sale.quote.amount,
+        arrival_day: sale.settlement_day,
+        exported,
+        region,
+    });
+    let result = json!({"ok":true,"quote":sale.quote,"shipments":shipments,"region":region,"state":next.view()?});
+    Ok((runtime, result))
+}
+
+/// After a successful sale or delivery: the whole warehouse product leaves
+/// (every factory warehouse, then soda ash received from other regions).
+fn consume_product(runtime: &mut RegionalIndustry) -> Result<(), String> {
+    for id in runtime.warehouse().keys().copied().collect::<Vec<_>>() {
+        if !runtime.warehouse()[&id].entries().is_empty() {
+            runtime.consume_warehouse(id).map_err(regional_error)?;
+        }
+    }
+    if runtime
+        .depot_product_vessel()
+        .map_err(regional_error)?
+        .is_some()
+    {
+        runtime.consume_depot_product().map_err(regional_error)?;
+    }
+    Ok(())
+}
+
 fn regional_transport(
     runtime: &RegionalIndustry,
     map: &crate::regional_view::RegionalMap,
@@ -2309,8 +2417,14 @@ fn regional_transport(
     let mut requests = Vec::new();
     let mut days = 1;
     let mut cost = 0u64;
+    let mut at_city = false;
     for (&id, stock) in runtime.warehouse() {
         if stock.entries().is_empty() {
+            continue;
+        }
+        // A factory on the city's own node delivers without an M11 trip (W3).
+        if runtime.factories()[&id].site == map.market_node {
+            at_city = true;
             continue;
         }
         let request = FreightRequest {
@@ -2333,7 +2447,15 @@ fn regional_transport(
             .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
         requests.push(request);
     }
-    if requests.is_empty() {
+    // Soda ash received from other regions waits at the city (the base's
+    // depot): no M11 trip, the usual one-day delivery.
+    if requests.is_empty()
+        && !at_city
+        && runtime
+            .depot_product_vessel()
+            .map_err(regional_error)?
+            .is_none()
+    {
         return Err(crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT").into());
     }
     Ok((transport, requests, days, cost))

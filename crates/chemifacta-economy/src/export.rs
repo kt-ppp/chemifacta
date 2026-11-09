@@ -83,6 +83,75 @@ pub(crate) struct ExportState {
     committed: BTreeMap<String, f64>,
 }
 
+impl ExportState {
+    /// A city merchant's contract state opened today (W3 city markets).
+    pub(crate) fn opened(settings: ExportSettings, data: &SaveData) -> Self {
+        Self {
+            settings,
+            month_start_day: month_start(data),
+            committed: BTreeMap::new(),
+        }
+    }
+}
+
+fn product_views(state: &ExportState, month_start_day: u64) -> Vec<ExportView> {
+    state
+        .settings
+        .products
+        .iter()
+        .map(|p| {
+            let used = state.committed.get(&p.component).copied().unwrap_or(0.0);
+            ExportView {
+                component: p.component.clone(),
+                remote_price_per_kg: p.remote_price_per_kg,
+                remote_freight_per_kg: p.remote_freight_per_kg,
+                merchant_margin_per_kg: p.merchant_margin_per_kg,
+                export_price_per_kg: p.price_per_kg(),
+                monthly_cap_kg: p.monthly_cap_kg,
+                committed_this_month_kg: used,
+                remaining_kg: (p.monthly_cap_kg - used).max(0.0),
+                month_start_day,
+            }
+        })
+        .collect()
+}
+
+/// The merchant of `region`'s city (W3); capacity is that city's own.
+pub(crate) fn city_views(data: &SaveData, region: u32) -> Result<Vec<ExportView>, EconomyError> {
+    Ok(product_views(
+        &crate::market::city(data, region)?.exports,
+        month_start(data),
+    ))
+}
+
+pub(crate) fn city_view(
+    data: &SaveData,
+    region: u32,
+    component: &str,
+) -> Result<ExportView, EconomyError> {
+    city_views(data, region)?
+        .into_iter()
+        .find(|v| v.component == component)
+        .ok_or_else(|| EconomyError::UnknownPrice(component.into()))
+}
+
+pub(crate) fn city_reserve(
+    data: &mut SaveData,
+    region: u32,
+    component: &str,
+    quantity: f64,
+) -> Result<(), EconomyError> {
+    let v = city_view(data, region, component)?;
+    check_capacity(&v, quantity)?;
+    let city = data
+        .state
+        .cities
+        .get_mut(&region)
+        .ok_or_else(|| EconomyError::Invalid(format!("no city market in region {region}")))?;
+    *city.exports.committed.entry(component.into()).or_default() += quantity;
+    Ok(())
+}
+
 pub(crate) fn settings(data: &SaveData) -> ExportSettings {
     data.state
         .exports
@@ -193,5 +262,12 @@ pub(crate) fn advance(data: &mut SaveData) {
     {
         state.month_start_day = start;
         state.committed.clear();
+    }
+    // Every city merchant renews its monthly contracts on the same day.
+    for city in data.state.cities.values_mut() {
+        if city.exports.month_start_day != start {
+            city.exports.month_start_day = start;
+            city.exports.committed.clear();
+        }
     }
 }

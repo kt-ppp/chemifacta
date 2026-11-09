@@ -90,6 +90,17 @@ const ORDER_CLIENTS := {
 	"交易都市の石けん職人組合": "saved_text.order.client_soap_guild",
 }
 
+## Clients of a city outside the founding region (W3): the stored original
+## holds the planet region number; the screen shows 「{都市名}の…」.
+const REGIONAL_ORDER_CLIENTS := [
+	["地域{region}の塩商組合", "saved_text.order.client_salt_guild_city"],
+	["地域{region}のガラス工房組合", "saved_text.order.client_glass_guild_city"],
+	["地域{region}の石けん職人組合", "saved_text.order.client_soap_guild_city"],
+]
+## City name keys of the planet region slots (data/planet/planet.toml).
+const REGION_CITY_KEYS := {1: "planet.city.salt_basin", 2: "planet.city.coastal_port", 3: "planet.city.coal_iron_hills",
+	4: "planet.city.volcanic_field", 5: "planet.city.alluvial_plain", 6: "planet.city.arid_plateau"}
+
 ## Inspection results, short failure reasons and merchant findings inside the
 ## inspection notes line (crates/chemifacta-challenge/src/saved.rs).
 const INSPECTION_RESULTS := {"合格": "saved_text.challenge.result_pass", "不合格": "saved_text.challenge.result_fail"}
@@ -200,6 +211,9 @@ static func order(stored: Variant) -> String:
 	var text := str(stored)
 	if ORDER_CLIENTS.has(text):
 		return _tr(ORDER_CLIENTS[text])
+	var regional: Variant = _regional_client(text)
+	if regional != null:
+		return regional
 	for entry: Array in ORDER_TEMPLATES:
 		var shown: Variant = _fill(text, entry)
 		if shown != null:
@@ -267,7 +281,7 @@ static func _value(value: String, kind: String) -> Variant:
 			var decimals := clampi(5 - int(floor(log(absf(number)) / log(10.0))), 0, 15)
 			return String.num(number, decimals)
 		"client":
-			return _tr(ORDER_CLIENTS[value]) if ORDER_CLIENTS.has(value) else null
+			return _tr(ORDER_CLIENTS[value]) if ORDER_CLIENTS.has(value) else _regional_client(value)
 		"result":
 			return _tr(INSPECTION_RESULTS[value]) if INSPECTION_RESULTS.has(value) else null
 		"finding":
@@ -285,4 +299,20 @@ static func _value(value: String, kind: String) -> Variant:
 					return null
 				shown.append(purity)
 			return _tr("saved_text.challenge.inspection_reasons").format({"reasons": _tr("saved_text.challenge.reason_separator").join(shown)})
+	return null
+
+
+## A W3 city client in catalog wording, or null.
+static func _regional_client(text: String) -> Variant:
+	for entry: Array in REGIONAL_ORDER_CLIENTS:
+		var template: String = entry[0]
+		if not _patterns.has(template):
+			_patterns[template] = _compile(template)
+		var found: RegExMatch = (_patterns[template] as RegEx).search(text)
+		if found == null:
+			continue
+		var number := found.get_string("region")
+		if not number.is_valid_int() or not REGION_CITY_KEYS.has(int(number)):
+			return null
+		return _tr(entry[1]).format({"city": _tr(REGION_CITY_KEYS[int(number)])})
 	return null

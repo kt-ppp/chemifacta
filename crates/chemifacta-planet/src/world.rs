@@ -4,12 +4,14 @@
 //! regions over planet routes. Fixed daily order (phase3-planet.md):
 //! planet date -> each region in number order (world -> factories -> regional
 //! freight -> environment) -> one economy booking for all regions -> inter-
-//! region freight (arrivals) -> expeditions -> planet market (W3, none yet)
-//! -> conservation audit of all regions plus lots in transit.
+//! region freight (arrivals) -> expeditions -> conservation audit of all
+//! regions plus lots in transit. City markets (W3) advance inside the
+//! economy's day update, founding region first, then by region number.
 use std::collections::BTreeMap;
 
 use chemifacta_economy::{
-    DayReport, Economy, LedgerCategory, LedgerRegion,
+    CityMarketSettings, DayReport, DemandMultiplier, Economy, ExportSettings, LedgerCategory,
+    LedgerRegion,
     regional::{
         FactoryQuote, FactorySize, MaterialAudit, RegionalDayReport, RegionalIndustry,
         ShipmentSource, StagedDay,
@@ -379,6 +381,69 @@ impl World {
         })
     }
 
+    /// The W3 market settings of `number`'s city: the slot's provisional
+    /// multipliers and merchant terms (the bundled slot's for planet saves
+    /// written before W3) on the city's actual population.
+    pub fn city_market_settings(&self, number: RegionNumber) -> Result<CityMarketSettings> {
+        let state = self.region(number)?;
+        let population = state
+            .region
+            .truth()
+            .cities()
+            .first()
+            .ok_or(PlanetError::Missing("region city"))?
+            .population;
+        let market = match &self.config.slot(number)?.market {
+            Some(market) => market.clone(),
+            None => PlanetConfig::bundled()?
+                .slot(number)?
+                .market
+                .clone()
+                .ok_or(PlanetError::Missing("slot market"))?,
+        };
+        let mut exports = ExportSettings::bundled()?;
+        for product in &mut exports.products {
+            if product.component == "Na2CO3" {
+                product.remote_freight_per_kg = market.export_freight_silver_per_kg;
+                product.monthly_cap_kg = market.export_monthly_cap_kg;
+            }
+        }
+        Ok(CityMarketSettings {
+            population,
+            demand_multipliers: vec![
+                DemandMultiplier {
+                    component: "NaCl".into(),
+                    multiplier: market.salt_demand_multiplier,
+                },
+                DemandMultiplier {
+                    component: "Na2CO3".into(),
+                    multiplier: market.soda_ash_demand_multiplier,
+                },
+            ],
+            exports,
+        })
+    }
+    /// Open the city market of every established region beyond the founding
+    /// one that has none yet (planet saves from before W3). Returns whether
+    /// anything opened. New regions open theirs in `establish`.
+    pub fn ensure_city_markets(&mut self) -> Result<bool> {
+        let missing: Vec<RegionNumber> = self
+            .regions
+            .keys()
+            .copied()
+            .filter(|&n| n != HOME_REGION && !self.economy.has_city_market(n))
+            .collect();
+        if missing.is_empty() {
+            return Ok(false);
+        }
+        let mut economy = self.economy.clone();
+        for n in missing {
+            economy.open_city_market(n, self.city_market_settings(n)?)?;
+        }
+        self.economy = economy;
+        Ok(true)
+    }
+
     /// Survey party cost and dates for a rumoured region (not sent).
     pub fn quote_expedition(&self, number: RegionNumber) -> Result<Expedition> {
         let k = self.knowledge.region(number)?;
@@ -481,16 +546,24 @@ impl World {
             saved::LEDGER_CONSTRUCTION,
             ledger_region(number),
         )?;
+        let new_region = !self.regions.contains_key(&number);
         let base = EstablishedBase {
             kind,
             day: self.today(),
             site,
         };
-        let k = self.knowledge.region_mut(number)?;
+        let mut next = self.clone();
+        let k = next.knowledge.region_mut(number)?;
         k.stage = KnowledgeStage::Established;
         k.bases.push(base.clone());
-        self.regions.insert(number, state);
-        self.economy = economy;
+        next.regions.insert(number, state);
+        next.economy = economy;
+        // The city's market opens with the region (W3).
+        if new_region && number != HOME_REGION && !next.economy.has_city_market(number) {
+            let settings = next.city_market_settings(number)?;
+            next.economy.open_city_market(number, settings)?;
+        }
+        *self = next;
         Ok(base)
     }
 
@@ -595,6 +668,8 @@ impl World {
         external: &mut [LogisticsState],
     ) -> Result<PlanetDayReport> {
         self.check_calendar()?;
+        // Planet saves from before W3: open the missing city markets first.
+        self.ensure_city_markets()?;
         // Regions in number order share one budget of committable silver.
         let mut budget = RegionalIndustry::day_budget(&self.economy, extra)?;
         let mut staged: BTreeMap<RegionNumber, StagedDay> = BTreeMap::new();
@@ -649,7 +724,8 @@ impl World {
                 surveyed.push(number);
             }
         }
-        // Planet demand and markets by region are W3; nothing to update yet.
+        // City markets (W3) rolled their supply and raised their orders in
+        // the economy's day update above, region by region.
         ensure(
             self.conservation_audit()?.balanced,
             "planet material conservation",

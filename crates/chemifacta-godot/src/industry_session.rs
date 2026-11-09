@@ -1271,6 +1271,28 @@ impl IndustrySession {
         })())
     }
 
+    /// Explicit, isolated fully surveyed comparison of the region in `world`
+    /// (any planet region kind; `start_comparison` regenerates a salt-lake
+    /// basin from the seed). For tests and captures, never player knowledge.
+    #[func]
+    fn start_comparison_surveyed(
+        &mut self,
+        world: Gd<crate::world_session::WorldSession>,
+    ) -> VarDictionary {
+        response((|| {
+            let region = world.bind().region_snapshot()?;
+            let demo_knowledge = Some(fully_surveyed_knowledge(&region).map_err(reason)?);
+            let state = IndustryState {
+                region,
+                demo_knowledge,
+                model: ProcessModel::soda().map_err(reason)?,
+            };
+            let view = state.evaluate(&Options::default())?;
+            self.state = Some(state);
+            Ok(view)
+        })())
+    }
+
     /// An uninformed player cannot use a resource merely because it exists.
     #[func]
     fn start_unsurveyed(&mut self, seed: i64) -> VarDictionary {

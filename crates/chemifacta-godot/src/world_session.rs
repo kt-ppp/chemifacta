@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 const SAVE_VERSION: u32 = 1;
 const MAX_SAVE_BYTES: usize = 32 * 1024 * 1024;
-const SURVEY_DAYS: u64 = 2;
+pub(crate) const SURVEY_DAYS: u64 = 2;
 const SURVEY_RADIUS_M: u32 = 125;
 const MAX_PENDING: usize = 16;
 const MAX_SAMPLES: usize = 1024;
@@ -33,7 +33,35 @@ pub(crate) struct WorldState {
     pub(crate) region: Region,
     samples: Vec<HeldSample>,
     pub(crate) industrial_ore: MassInventory,
+    /// Days from sampling to the analysis result for new samples (W3): 2 at
+    /// the central laboratory or a research station; more when the sample
+    /// travels to the central laboratory. Not saved (set by the owner).
+    pub(crate) analysis_days: u64,
 }
+
+/// W3: the held field samples of a region other than region 1, saved in the
+/// economy document beside the planet. The region itself lives in the planet
+/// World; `WorldState::with_samples` joins them for surveys and validation.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SampleLedger {
+    samples: Vec<HeldSample>,
+}
+
+impl SampleLedger {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.samples.is_empty()
+    }
+}
+
+fn is_survey_days(days: &u64) -> bool {
+    *days == SURVEY_DAYS
+}
+fn survey_days() -> u64 {
+    SURVEY_DAYS
+}
+/// Longest sample journey to the central laboratory (validation bound).
+const MAX_ANALYSIS_DAYS: u64 = SURVEY_DAYS + 3650;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -45,6 +73,10 @@ struct HeldSample {
     completed: bool,
     #[serde(default)]
     component_assay: bool,
+    /// Sampling to result (W3). Omitted when it is the usual 2 days, so every
+    /// earlier save keeps its bytes.
+    #[serde(default = "survey_days", skip_serializing_if = "is_survey_days")]
+    analysis_days: u64,
     #[serde(with = "sample_serde")]
     sample: FieldSample,
 }
@@ -198,7 +230,35 @@ impl WorldState {
             region,
             samples: Vec::new(),
             industrial_ore: MassInventory::default(),
+            analysis_days: SURVEY_DAYS,
         })
+    }
+
+    /// A planet region's world with its held samples (W3). `industrial_ore`
+    /// is the region's factory extraction (from its M14 runtime).
+    pub(crate) fn with_samples(
+        region: Region,
+        ledger: SampleLedger,
+        industrial_ore: MassInventory,
+        analysis_days: u64,
+    ) -> Self {
+        Self {
+            region,
+            samples: ledger.samples,
+            industrial_ore,
+            analysis_days,
+        }
+    }
+
+    pub(crate) fn ledger(&self) -> SampleLedger {
+        SampleLedger {
+            samples: self.samples.clone(),
+        }
+    }
+
+    /// Analysis due day of the newest sample (W3 messages).
+    pub(crate) fn last_due_day(&self) -> Option<u64> {
+        self.samples.last().map(|s| s.due_day)
     }
 
     fn request_survey(&mut self, x_m: i64, z_m: i64) -> Result<SurveyId, String> {
@@ -237,8 +297,12 @@ impl WorldState {
             crate::translation::source("RUST_WORLD_ERROR_SURVEY_POSITION").to_string()
         })?;
         let day = truth.day();
+        ensure(
+            (SURVEY_DAYS..=MAX_ANALYSIS_DAYS).contains(&self.analysis_days),
+            crate::translation::source("RUST_WORLD_ERROR_SURVEY_DAY_RANGE"),
+        )?;
         let due_day = day
-            .checked_add(SURVEY_DAYS)
+            .checked_add(self.analysis_days)
             .ok_or(crate::translation::source(
                 "RUST_WORLD_ERROR_SURVEY_DAY_RANGE",
             ))?;
@@ -266,6 +330,7 @@ impl WorldState {
             due_day,
             completed: false,
             component_assay,
+            analysis_days: self.analysis_days,
             sample,
         };
         held.report()?;
@@ -336,6 +401,7 @@ impl WorldState {
             region: Region::load_json(&region_json).map_err(reason)?,
             samples: saved.samples,
             industrial_ore: saved.industrial_ore,
+            analysis_days: SURVEY_DAYS,
         };
         state.validate_samples()?;
         // Reject values that Godot cannot represent before replacing any state.
@@ -388,7 +454,8 @@ impl WorldState {
             )?;
             previous_day = held.requested_day;
             ensure(
-                held.requested_day.checked_add(SURVEY_DAYS) == Some(held.due_day)
+                (SURVEY_DAYS..=MAX_ANALYSIS_DAYS).contains(&held.analysis_days)
+                    && held.requested_day.checked_add(held.analysis_days) == Some(held.due_day)
                     && held.due_day <= i64::MAX as u64
                     && held.completed == (held.due_day <= truth.day()),
                 crate::translation::source("RUST_WORLD_ERROR_SURVEY_STATUS"),
@@ -527,7 +594,7 @@ impl WorldState {
         Ok(())
     }
 
-    fn view(&self) -> Result<Value, String> {
+    pub(crate) fn view(&self) -> Result<Value, String> {
         let truth = self.region.truth();
         let terrain = truth.terrain();
         let lakes: Vec<_> = truth
@@ -642,7 +709,7 @@ impl WorldState {
                 "geology_source":crate::translation::source("RUST_WORLD_GEOLOGY_SOURCE")},
             "lakes":lakes,"rivers":rivers,"cities":cities,"sites":sites,"facilities":facilities,
             "knowledge":{"reports":reports,"estimates":latest.into_values().collect::<Vec<_>>()},
-            "pending_surveys":pending,"survey_delay_days":SURVEY_DAYS,"survey_radius_m":SURVEY_RADIUS_M,
+            "pending_surveys":pending,"survey_delay_days":self.analysis_days,"survey_radius_m":SURVEY_RADIUS_M,
             "limitations":[
                 crate::translation::source("RUST_WORLD_NOTE_PROVISIONAL_MODEL"),
                 crate::translation::source("RUST_WORLD_NOTE_PUBLIC_GEOLOGY"),
@@ -1546,6 +1613,7 @@ mod tests {
             due_day: 2,
             completed: false,
             component_assay: true,
+            analysis_days: SURVEY_DAYS,
             sample,
         };
         let report = held.report().unwrap();

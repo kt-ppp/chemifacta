@@ -176,7 +176,37 @@ pub struct GenerationOverrides {
     pub shelf_depth_mm: Option<u32>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// W3 city market and merchant of a slot (provisional game settings, fiction;
+/// docs/design/phase3-planet.md「W3」3). Demand = population × the BAL2
+/// per-capita figure × the multiplier. Merchant price = remote 9 − freight −
+/// margin 1 silver/kg (the SX1 law; remote price and margin stay SX1's).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SlotMarket {
+    pub soda_ash_demand_multiplier: f64,
+    pub salt_demand_multiplier: f64,
+    /// Freight from the city to markets outside the region (silver per kg).
+    pub export_freight_silver_per_kg: f64,
+    /// Measured dry soda ash the city's merchant contracts per month (kg).
+    pub export_monthly_cap_kg: f64,
+}
+
+impl SlotMarket {
+    fn validate(&self) -> Result<()> {
+        ensure(
+            [self.soda_ash_demand_multiplier, self.salt_demand_multiplier]
+                .into_iter()
+                .all(|m| m.is_finite() && (0.01..=100.0).contains(&m))
+                && self.export_freight_silver_per_kg.is_finite()
+                && self.export_freight_silver_per_kg > 0.0
+                && self.export_monthly_cap_kg.is_finite()
+                && self.export_monthly_cap_kg > 0.0,
+            "slot market",
+        )
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RegionSlot {
     pub number: RegionNumber,
@@ -193,9 +223,13 @@ pub struct RegionSlot {
     pub resources: Vec<ResourceKind>,
     #[serde(default)]
     pub generation: GenerationOverrides,
+    /// W3. Absent in planet saves written before W3 (their embedded copy of
+    /// the configuration); `World` then uses the bundled slot's values.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub market: Option<SlotMarket>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlanetConfig {
     pub schema_version: u32,
@@ -317,6 +351,26 @@ impl PlanetConfig {
                 !slot.resources.is_empty() && unique.len() == slot.resources.len(),
                 "slot resources",
             )?;
+            if let Some(market) = &slot.market {
+                market.validate()?;
+                if slot.number == HOME_REGION {
+                    // Region 1 keeps the founding economy's market and SX1
+                    // merchant; its slot only records the same values.
+                    let exports = chemifacta_economy::ExportSettings::bundled()?;
+                    let soda = exports
+                        .products
+                        .iter()
+                        .find(|p| p.component == "Na2CO3")
+                        .ok_or(PlanetError::Missing("soda ash export"))?;
+                    ensure(
+                        market.soda_ash_demand_multiplier == 1.0
+                            && market.salt_demand_multiplier == 1.0
+                            && market.export_freight_silver_per_kg == soda.remote_freight_per_kg
+                            && market.export_monthly_cap_kg == soda.monthly_cap_kg,
+                        "slot 1 market must equal the founding economy",
+                    )?;
+                }
+            }
             if let Some(resources) = ResourceKind::of_region_kind(slot.kind) {
                 ensure(
                     resources == slot.resources,
@@ -398,6 +452,41 @@ impl PlanetConfig {
             Self::region_seed(planet_seed, number),
             &config,
         )?)
+    }
+    /// Travel days of one route (⌈distance ÷ speed⌉, at least 1).
+    pub fn route_days(&self, route: &RouteDefinition) -> Result<u64> {
+        let speed = u64::from(self.route_kind(route.kind)?.speed_km_per_day);
+        Ok(u64::from(route.distance_km).div_ceil(speed).max(1))
+    }
+    /// Fewest travel days (any route kinds) between two slots: a sample sent
+    /// from a region to the central laboratory (W3). Deterministic Dijkstra
+    /// (ties by slot number). `None` if unconnected.
+    pub fn route_days_between(&self, from: RegionNumber, to: RegionNumber) -> Option<u64> {
+        let mut best: BTreeMap<RegionNumber, u64> = BTreeMap::from([(from, 0)]);
+        let mut done = BTreeSet::new();
+        loop {
+            let (&node, &days) = best
+                .iter()
+                .filter(|(n, _)| !done.contains(*n))
+                .min_by_key(|(n, d)| (**d, **n))?;
+            if node == to {
+                return Some(days);
+            }
+            done.insert(node);
+            for r in &self.routes {
+                let other = if r.a == node {
+                    r.b
+                } else if r.b == node {
+                    r.a
+                } else {
+                    continue;
+                };
+                let d = days + self.route_days(r).ok()?;
+                if best.get(&other).is_none_or(|old| d < *old) {
+                    best.insert(other, d);
+                }
+            }
+        }
     }
     /// Shortest route distance (any route kind) between two slots, km.
     /// Deterministic Dijkstra (ties by slot number). `None` if unconnected.

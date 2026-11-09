@@ -67,6 +67,11 @@ pub const ORDER_INSPECTION_NOTE: &str = "価格・報酬・条件は暫定のゲ
 pub const CLIENT_SALT_GUILD: &str = "交易都市の塩商組合";
 pub const CLIENT_GLASS_GUILD: &str = "交易都市のガラス工房組合";
 pub const CLIENT_SOAP_GUILD: &str = "交易都市の石けん職人組合";
+/// Clients of a city outside the founding region (W3). `{region}` is the
+/// planet slot number; the screen shows 「{都市名}の…」 from the catalog.
+pub const CLIENT_SALT_GUILD_IN: &str = "地域{region}の塩商組合";
+pub const CLIENT_GLASS_GUILD_IN: &str = "地域{region}のガラス工房組合";
+pub const CLIENT_SOAP_GUILD_IN: &str = "地域{region}の石けん職人組合";
 pub const ORDER_SALT_TITLE: &str = "{client}の塩";
 pub const ORDER_SODA_TITLE: &str = "{client}向けのソーダ灰";
 /// `{quantity}` is "N kg" (whole kg); `{quality}` is "N%".

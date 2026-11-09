@@ -114,9 +114,8 @@ func run() -> void:
 	var construction := W2.region_entries(sandbox.state(), "construction")
 	check(construction.size() == 1 and int(construction[0].region.region) == 2, "construction booked to region 2")
 	check(sandbox.planet_audit().get("balanced", false), "planet balance with region 2")
-	# Region 2 has no regional screen session in W2.
-	(view.find_child("ViewRegion", true, false) as Button).pressed.emit()
-	check(view.status.text == tr("planet.panel.cannot_open"), "region 2 screen not available")
+	# W3: region 2 now opens in the regional screens (driven in the W3 test).
+	check(view.find_child("ViewRegion", true, false) != null and bool(view.region(2).get("can_view", false)), "region 2 screen available (W3)")
 	# Send soda ash from the region-1 warehouse.
 	view.select_region(1)
 	var home := W2.region(state, 1)

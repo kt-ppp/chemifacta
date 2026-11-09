@@ -9,6 +9,8 @@ static var NAVIGATION: Array:
 			[str(TranslationServer.translate("sandbox_bar.navigation.text_7")), "orders"], [str(TranslationServer.translate("sandbox_bar.navigation.text_8")), "ledger"], [str(TranslationServer.translate("sandbox_bar.navigation.text_9")), "title"],
 		]
 const SPEEDS := [0, 1, 2, 4]
+## Screens that show the region chosen in 「表示中の地域」 (W3).
+const REGION_SCREENS := ["region", "region_map", "location_study"]
 const SPEED_LABELS := ["⏸", "▶", "▶▶", "▶▶▶"]
 var current_screen := ""
 var navigation_buttons: Dictionary = {}
@@ -20,6 +22,8 @@ var _speeds: Dictionary = {}
 var _previous_funds: Variant = null
 var _flash: Tween
 var _speed := 0
+var region_choice: OptionButton
+var _region_numbers: Array = []
 
 
 static func workspace(context: Node) -> Node:
@@ -128,6 +132,32 @@ func _ready() -> void:
 	var navigation := HBoxContainer.new()
 	navigation.add_theme_constant_override("separation", 4)
 	line.add_child(navigation)
+	# W3: the region the regional screens show, left of 「惑星」.
+	var shown := Label.new()
+	shown.name = "SandboxRegionLabel"
+	shown.text = tr("sandbox_bar.region.label")
+	shown.tooltip_text = tr("sandbox_bar.region.tooltip")
+	shown.mouse_filter = Control.MOUSE_FILTER_PASS
+	shown.add_theme_font_size_override("font_size", 12)
+	shown.add_theme_color_override("font_color", Color("93A1B0"))
+	shown.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	navigation.add_child(shown)
+	region_choice = OptionButton.new()
+	region_choice.name = "SandboxRegion"
+	region_choice.tooltip_text = tr("sandbox_bar.region.tooltip")
+	region_choice.add_theme_font_size_override("font_size", 12)
+	region_choice.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	region_choice.custom_minimum_size.y = 28
+	region_choice.fit_to_longest_item = false
+	# The same compact boxes as the bar's buttons keep the bar 36 px tall.
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var style: StyleBox = get_theme_stylebox(state, "OptionButton").duplicate()
+		style.content_margin_left = 6
+		style.content_margin_top = 2
+		style.content_margin_bottom = 2
+		region_choice.add_theme_stylebox_override(state, style)
+	region_choice.item_selected.connect(_choose_region)
+	navigation.add_child(region_choice)
 	for entry: Array in NAVIGATION:
 		var destination: String = entry[1]
 		var button := _button(navigation, entry[0], func(): get_tree().change_scene_to_file("res://scenes/" + destination + ".tscn"))
@@ -160,6 +190,45 @@ func refresh() -> void:
 	_speed = int(data.get("speed", _speed))
 	for speed: int in _speeds:
 		_speeds[speed].set_pressed_no_signal(speed == _speed)
+	_refresh_regions()
+
+
+## Regions with a base, the shown one selected.
+func _refresh_regions() -> void:
+	if region_choice == null: return
+	# Tests preload this script before the autoloads exist: look them up.
+	var shown_regions := get_node_or_null("/root/RegionWorkspace")
+	var regions: Variant = shown_regions.call("regions") if shown_regions != null else []
+	var numbers: Array = []
+	for item: Dictionary in regions:
+		numbers.append(int(item.region))
+	if numbers != _region_numbers:
+		_region_numbers = numbers
+		region_choice.clear()
+		for item: Dictionary in regions:
+			region_choice.add_item(tr(str(item.name_key)), int(item.region))
+	var index := _region_numbers.find(int(shown_regions.get("region")) if shown_regions != null else 1)
+	if index >= 0 and region_choice.selected != index:
+		region_choice.select(index)
+	region_choice.disabled = _region_numbers.size() < 2
+
+
+func _choose_region(index: int) -> void:
+	if index < 0 or index >= _region_numbers.size(): return
+	var number: int = _region_numbers[index]
+	var shown_regions := get_node_or_null("/root/RegionWorkspace")
+	if shown_regions == null: return
+	var shown: Dictionary = shown_regions.call("set_region", number)
+	if not shown.get("ok", false):
+		_refresh_regions()
+		return
+	# The region screens rebuild their map and 3D view for the new region.
+	if current_screen in REGION_SCREENS:
+		get_tree().change_scene_to_file("res://scenes/" + current_screen + ".tscn")
+		return
+	var source := workspace(self)
+	if source != null and source.has_signal("changed"):
+		source.emit_signal("changed")
 
 
 func _set_speed(multiplier: int) -> void:

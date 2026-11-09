@@ -156,6 +156,10 @@ pub(crate) fn industry_view(
         for stock in runtime.warehouse().values() {
             mass += stock.total().map_err(|e| e.to_string())?.0 as f64 / 1e9;
         }
+        // W3: soda ash received from other regions is sold and delivered too.
+        if let Some(stock) = runtime.depot().get("soda_ash") {
+            mass += stock.total().map_err(|e| e.to_string())?.0 as f64 / 1e9;
+        }
         if mass > 0.0 {
             warehouse.push(json!({"component":"Na2CO3","label":crate::translation::source("RUST_REGIONAL_MATERIAL_SODA"),"mass_kg":mass,"purity":Value::Null}));
         }
@@ -166,7 +170,12 @@ pub(crate) fn industry_view(
 }
 pub(crate) fn warehouse_vessel(runtime: &RegionalIndustry) -> Result<Vessel, String> {
     let mut result = Vessel::empty(VesselSpec::beaker(1e6));
-    for stock in runtime.warehouse().values() {
+    // Factory warehouses, then soda ash received from other regions (W3).
+    for stock in runtime
+        .warehouse()
+        .values()
+        .chain(runtime.depot().get("soda_ash"))
+    {
         let elements = ElementTable::builtin().map_err(|e| e.to_string())?;
         for (c, m) in stock.entries() {
             let formula = component_name(c.formula()).to_string();

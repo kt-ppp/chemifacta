@@ -65,6 +65,10 @@ pub struct OrderDefinition {
     pub quantity_condition: String,
     pub deadline_days: u64,
     pub reward: u64,
+    /// Planet region whose city placed the order and where it is delivered
+    /// (W3). Absent for the founding region, so older archives keep their bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<u32>,
 }
 
 impl EconomyConfig {
@@ -162,6 +166,10 @@ impl OrderDefinition {
         ] {
             require(!text.trim().is_empty(), "empty order text")?;
         }
+        require(
+            self.region.is_none_or(|n| n >= 2),
+            "order region must be omitted for the founding region",
+        )?;
         require(
             matches!(self.component.as_str(), "NaCl" | "Na2CO3")
                 && self.deadline_days > 0

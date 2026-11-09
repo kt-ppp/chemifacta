@@ -34,6 +34,7 @@ var environment_tools: HBoxContainer
 var environment_mode := "water"
 var environment_buttons: Dictionary = {}
 var inventory: VBoxContainer
+var title_label: Label
 
 func _ready() -> void:
 	RegionWorkspace.ensure_data()
@@ -50,7 +51,7 @@ func _build_ui() -> void:
 	View.add_sandbox_bar(self, "region_map" if show_map else "region", margin)
 	var shell := View.column(margin)
 	var header := View.row(shell)
-	View.screen_title(header, tr("region.build_ui.label"))
+	title_label = View.screen_title(header, tr("region.build_ui.label")).get_child(1)
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(space)
@@ -66,6 +67,8 @@ func _build_ui() -> void:
 	View.button(toolbar,tr("region.build_ui.button_3"),save_world).name = "SaveRegion"
 	View.button(toolbar,tr("region.build_ui.button_4"),load_world).name = "LoadRegion"
 	var subtitle := View.label(tr("region.build_ui.subtitle"), "MutedLabel")
+	# The subtitle describes the founding salt-lake basin only (W3).
+	subtitle.visible = RegionWorkspace.region == 1
 	toolbar.add_child(subtitle)
 	modes = View.row(shell)
 	for key in MODES:
@@ -134,7 +137,7 @@ func _build_ui() -> void:
 	survey_result.name = "RegionSurveyResult"
 	rows.add_child(survey_result)
 	rows.add_child(details)
-	survey_button = View.button(rows,tr("region.build_ui.button_8"),survey)
+	survey_button = View.button(rows,tr("region.build_ui.button_8") % 2,survey)
 	survey_button.name = "RequestRegionSurvey"
 	pending = View.label("", "WarningLabel",true)
 	rows.add_child(pending)
@@ -170,6 +173,10 @@ func set_display(value: bool) -> void:
 	if bar != null:
 		bar.navigation_buttons["region"].set_pressed_no_signal(not value)
 		bar.navigation_buttons["region_map"].set_pressed_no_signal(value)
+		bar.current_screen = "region_map" if value else "region"
+	# W3: 「CHEMIFACTA／地域（{地域名}）」「CHEMIFACTA／地図（{地域名}）」.
+	var screen := tr("sandbox_bar.navigation.text_2") if value else tr("region.build_ui.label")
+	title_label.text = tr("research_notebook.screen_title.separator") + (RegionWorkspace.screen_title(screen) if SandboxWorkspace.active else screen)
 	refresh()
 
 func set_mode(key: String) -> void:
@@ -206,6 +213,8 @@ func refresh() -> void:
 	for item in dto.pending_surveys:
 		pending.text += tr("region.refresh.pending_text") % [item.id,int(item.due_day) + (1 if SandboxWorkspace.active else 0),int(item.due_day)-int(dto.day)]
 	survey_button.disabled = dto.pending_surveys.size()>=16
+	# W3: days to the result in the shown region (12 without a research station in the port).
+	survey_button.text = tr("region.build_ui.button_8") % (int(RegionWorkspace.region_info().get("analysis_days", 2)) if SandboxWorkspace.active else 2)
 	var p: Vector2 = dto.facility_marker
 	find_child("FocusSaltFacility",true,false).disabled = not p.is_finite()
 	facility_button.visible = RegionWorkspace.selected.distance_to(p)<800
@@ -233,7 +242,12 @@ func _result(result: Dictionary, message: String) -> void:
 
 func survey() -> void:
 	var at := RegionWorkspace.selected
-	_result(RegionWorkspace.survey(at), tr("region.survey.text") % [at.x / 1000.0, at.y / 1000.0])
+	var result: Dictionary = RegionWorkspace.survey(at)
+	# W3: without a research station the sample travels to the central laboratory.
+	if result.get("ok", false) and int(result.get("analysis_days", 2)) > 2:
+		_result(result, tr("region.survey.remote_text") % [at.x / 1000.0, at.y / 1000.0, int(result.due_day) + 1])
+		return
+	_result(result, tr("region.survey.text") % [at.x / 1000.0, at.y / 1000.0])
 
 func advance(days: int) -> void:
 	_result(RegionWorkspace.advance(days),tr("region.advance.text") % days)

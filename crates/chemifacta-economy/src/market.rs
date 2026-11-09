@@ -83,6 +83,225 @@ impl MarketState {
     }
 }
 
+/// W3 city market of a planet region other than the founding one (slot 1
+/// keeps the original market above, byte for byte). Captured once, when the
+/// region's first base is established; replay never reads new defaults.
+/// Demand = population × the BAL2 per-capita figure × the region's demand
+/// multiplier; prices follow the same BAL2 curve with this city's own supply
+/// pressure. All multipliers are provisional game settings.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CityMarketSettings {
+    pub population: u64,
+    pub demand_multipliers: Vec<DemandMultiplier>,
+    /// The city's merchant (SX1 price law: remote − freight − margin).
+    pub exports: crate::ExportSettings,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DemandMultiplier {
+    pub component: String,
+    pub multiplier: f64,
+}
+
+impl CityMarketSettings {
+    pub(crate) fn validate(&self, data: &SaveData) -> Result<(), EconomyError> {
+        let settings =
+            data.config.market.as_ref().ok_or_else(|| {
+                EconomyError::Invalid("city markets need the demand model".into())
+            })?;
+        require(
+            (1..=1_000_000_000).contains(&self.population)
+                && self.demand_multipliers.len() == settings.products.len()
+                && settings.products.iter().all(|p| {
+                    self.demand_multipliers
+                        .iter()
+                        .filter(|m| m.component == p.component)
+                        .count()
+                        == 1
+                })
+                && self
+                    .demand_multipliers
+                    .iter()
+                    .all(|m| m.multiplier.is_finite() && (0.01..=100.0).contains(&m.multiplier)),
+            "invalid city market settings",
+        )?;
+        self.exports.validate(&data.config)
+    }
+    fn multiplier(&self, component: &str) -> f64 {
+        self.demand_multipliers
+            .iter()
+            .find(|m| m.component == component)
+            .expect("validated city demand")
+            .multiplier
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct CityMarket {
+    settings: CityMarketSettings,
+    supply: BTreeMap<String, Supply>,
+    pub(crate) exports: crate::export::ExportState,
+}
+
+/// Open the market of `region`'s city (slot ≥ 2, at most once).
+pub(crate) fn open_city(
+    data: &mut SaveData,
+    region: u32,
+    settings: CityMarketSettings,
+) -> Result<(), EconomyError> {
+    require(region >= 2, "the founding region keeps its own market")?;
+    require(
+        !data.state.cities.contains_key(&region),
+        "city market already open",
+    )?;
+    settings.validate(data)?;
+    let products = &data.config.market.as_ref().expect("validated").products;
+    let supply = products
+        .iter()
+        .map(|p| (p.component.clone(), Supply::default()))
+        .collect();
+    let exports = crate::export::ExportState::opened(settings.exports.clone(), data);
+    data.state.cities.insert(
+        region,
+        CityMarket {
+            settings,
+            supply,
+            exports,
+        },
+    );
+    Ok(())
+}
+
+pub(crate) fn city(data: &SaveData, region: u32) -> Result<&CityMarket, EconomyError> {
+    data.state
+        .cities
+        .get(&region)
+        .ok_or_else(|| EconomyError::Invalid(format!("no city market in region {region}")))
+}
+
+fn city_demand(settings: &MarketSettings, city: &CityMarket, component: &str) -> f64 {
+    let annual = settings
+        .products
+        .iter()
+        .find(|p| p.component == component)
+        .expect("validated demand")
+        .kg_per_person_year;
+    city.settings.population as f64 * annual * city.settings.multiplier(component)
+        / settings.days_per_year as f64
+}
+
+pub(crate) fn city_views(data: &SaveData, region: u32) -> Result<Vec<MarketView>, EconomyError> {
+    let settings = data
+        .config
+        .market
+        .as_ref()
+        .ok_or_else(|| EconomyError::Invalid("city markets need the demand model".into()))?;
+    let city = city(data, region)?;
+    Ok(settings
+        .products
+        .iter()
+        .map(|p| {
+            let demand = city_demand(settings, city, &p.component);
+            let supply = &city.supply[&p.component];
+            let base = data
+                .config
+                .market_prices
+                .iter()
+                .find(|price| price.component == p.component)
+                .expect("validated market price")
+                .silver_per_kg;
+            MarketView {
+                component: p.component.clone(),
+                population: city.settings.population,
+                demand_kg_per_day: demand,
+                supplied_today_kg: supply.today_kg,
+                supplied_previous_day_kg: supply.previous_day_kg,
+                unmet_previous_day_kg: (demand - supply.previous_day_kg).max(0.0),
+                marginal_price_per_kg: base
+                    / (1.0
+                        + settings.elasticity * (supply.today_kg + supply.previous_day_kg)
+                            / demand),
+            }
+        })
+        .collect())
+}
+
+/// The BAL2 integral of `price_coefficient` on this city's own pressure.
+pub(crate) fn city_price_coefficient(
+    data: &SaveData,
+    region: u32,
+    component: &str,
+    quantity: f64,
+) -> Result<f64, EconomyError> {
+    let settings = data
+        .config
+        .market
+        .as_ref()
+        .ok_or_else(|| EconomyError::Invalid("city markets need the demand model".into()))?;
+    let city = city(data, region)?;
+    let demand = city_demand(settings, city, component);
+    let supply = city
+        .supply
+        .get(component)
+        .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?;
+    let pressure = 1.0 + settings.elasticity * (supply.today_kg + supply.previous_day_kg) / demand;
+    let x = settings.elasticity * quantity / demand / pressure;
+    let factor = if x == 0.0 {
+        1.0 / pressure
+    } else {
+        x.ln_1p() / x / pressure
+    };
+    require(
+        factor.is_finite() && (0.0..=1.0).contains(&factor),
+        "invalid market pressure",
+    )?;
+    Ok(factor)
+}
+
+pub(crate) fn record_city_supply(
+    data: &mut SaveData,
+    region: u32,
+    component: &str,
+    quantity: f64,
+) -> Result<(), EconomyError> {
+    require(
+        quantity.is_finite() && quantity >= 0.0,
+        "invalid market supply",
+    )?;
+    let city = data
+        .state
+        .cities
+        .get_mut(&region)
+        .ok_or_else(|| EconomyError::Invalid(format!("no city market in region {region}")))?;
+    let supply = city
+        .supply
+        .get_mut(component)
+        .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?;
+    let total = supply.today_kg + quantity;
+    require(total.is_finite(), "market supply overflow")?;
+    supply.today_kg = total;
+    Ok(())
+}
+
+/// Daily city step, after the founding market: roll supply, then raise a
+/// demand-driven order per city by the same rule (cap and history per city).
+pub(crate) fn advance_cities(data: &mut SaveData) -> Result<(), EconomyError> {
+    let regions: Vec<u32> = data.state.cities.keys().copied().collect();
+    for region in regions {
+        let city = data.state.cities.get_mut(&region).expect("listed city");
+        for supply in city.supply.values_mut() {
+            supply.previous_day_kg = supply.today_kg;
+            supply.today_kg = 0.0;
+        }
+        let views = city_views(data, region)?;
+        generate_order(data, Some(region), views)?;
+    }
+    Ok(())
+}
+
 /// Public demand/pricing information only; no true material composition or RNG.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MarketView {
@@ -195,32 +414,58 @@ pub(crate) fn advance(data: &mut SaveData) -> Result<(), EconomyError> {
         supply.previous_day_kg = supply.today_kg;
         supply.today_kg = 0.0;
     }
+    let views = views(data);
+    generate_order(data, None, views)
+}
+
+/// The order's delivery region (slot 1 unless the order says otherwise).
+pub(crate) fn order_region(order: &Order) -> u32 {
+    order.definition.region.unwrap_or(1)
+}
+
+/// One demand-driven order for a city. `region` None is the founding
+/// region's market (the pre-W3 rule, draw and IDs unchanged); the cap of
+/// open orders and the bounded history count that city's orders only.
+fn generate_order(
+    data: &mut SaveData,
+    region: Option<u32>,
+    views: Vec<MarketView>,
+) -> Result<(), EconomyError> {
     let settings = data
         .config
         .market
         .as_ref()
         .expect("market state has settings");
+    let city = region.unwrap_or(1);
     if !(data.state.day - 1).is_multiple_of(settings.order_interval_days)
         || data
             .state
             .orders
             .iter()
-            .filter(|o| matches!(o.state, OrderState::Offered | OrderState::Accepted))
+            .filter(|o| {
+                order_region(o) == city
+                    && matches!(o.state, OrderState::Offered | OrderState::Accepted)
+            })
             .count()
             >= settings.maximum_active_orders
     {
         return Ok(());
     }
-    let candidates: Vec<_> = views(data)
+    let candidates: Vec<_> = views
         .into_iter()
         .filter(|v| v.unmet_previous_day_kg >= v.demand_kg_per_day * 0.2)
         .collect();
     if candidates.is_empty() {
         return Ok(());
     }
-    let draw = mix(data.state.generator.seed ^ mix(data.state.day));
+    let draw = match region {
+        None => mix(data.state.generator.seed ^ mix(data.state.day)),
+        Some(n) => mix(data.state.generator.seed
+            ^ mix(data.state.day)
+            ^ mix(0x4349_5459_0000_0000 | u64::from(n))),
+    };
     let candidate = &candidates[(draw % candidates.len() as u64) as usize];
-    let definition = generated_definition(data.state.day, draw, candidate, data)?;
+    let definition = generated_definition(data.state.day, draw, candidate, data, region)?;
     let session = ChallengeSession::new(definition.inspection_definition()?, draw)?;
     data.state.orders.push(Order {
         definition,
@@ -237,12 +482,15 @@ pub(crate) fn advance(data: &mut SaveData) -> Result<(), EconomyError> {
         .orders
         .iter()
         .filter(|o| {
-            generated(data, o) && !matches!(o.state, OrderState::Offered | OrderState::Accepted)
+            order_region(o) == city
+                && generated(data, o)
+                && !matches!(o.state, OrderState::Offered | OrderState::Accepted)
         })
         .count();
     let initial_ids: Vec<_> = data.definitions.iter().map(|d| d.id.as_str()).collect();
     data.state.orders.retain(|o| {
-        if !initial_ids.contains(&o.definition.id.as_str())
+        if order_region(o) == city
+            && !initial_ids.contains(&o.definition.id.as_str())
             && !matches!(o.state, OrderState::Offered | OrderState::Accepted)
             && history > maximum_history
         {
@@ -264,6 +512,7 @@ fn generated_definition(
     draw: u64,
     v: &MarketView,
     data: &SaveData,
+    region: Option<u32>,
 ) -> Result<OrderDefinition, EconomyError> {
     let shortage_fraction = v.unmet_previous_day_kg / v.demand_kg_per_day;
     // More unmet demand means a larger lot, stricter quality, longer deadline,
@@ -273,15 +522,24 @@ fn generated_definition(
     let deadline = 14 + (quantity / v.demand_kg_per_day * 7.0).ceil() as u64;
     use crate::saved;
     use chemifacta_core::saved_text::fill;
-    let (client, title, request, base_quality) = if v.component == "NaCl" {
-        (
+    // Founding-region clients keep their stored originals; other cities'
+    // clients are the region-numbered originals (the screen shows the city).
+    let (salt, glass, soap) = match region {
+        None => (
             saved::CLIENT_SALT_GUILD,
-            saved::ORDER_SALT_TITLE,
-            saved::ORDER_SALT_REQUEST,
-            97,
-        )
+            saved::CLIENT_GLASS_GUILD,
+            saved::CLIENT_SOAP_GUILD,
+        ),
+        Some(_) => (
+            saved::CLIENT_SALT_GUILD_IN,
+            saved::CLIENT_GLASS_GUILD_IN,
+            saved::CLIENT_SOAP_GUILD_IN,
+        ),
+    };
+    let (client, title, request, base_quality) = if v.component == "NaCl" {
+        (salt, saved::ORDER_SALT_TITLE, saved::ORDER_SALT_REQUEST, 97)
     } else {
-        let clients = [saved::CLIENT_GLASS_GUILD, saved::CLIENT_SOAP_GUILD];
+        let clients = [glass, soap];
         let client = clients[((draw >> 32) % clients.len() as u64) as usize];
         (
             client,
@@ -290,6 +548,9 @@ fn generated_definition(
             95,
         )
     };
+    let region_text = region.map(|n| n.to_string()).unwrap_or_default();
+    let client_text = fill(client, &[("region", &region_text)]);
+    let client = client_text.as_str();
     let quality = base_quality + (2.0 * shortage_fraction).floor() as u64;
     let base_price = data
         .config
@@ -299,7 +560,10 @@ fn generated_definition(
         .expect("validated market price")
         .silver_per_kg;
     let reward = crate::rounded_cost(quantity * base_price * (1.1 + 0.4 * shortage_fraction))?;
-    let id = format!("demand-{day}-{}", v.component);
+    let id = match region {
+        None => format!("demand-{day}-{}", v.component),
+        Some(n) => format!("demand-{day}-{}-r{n}", v.component),
+    };
     require(
         !data.state.orders.iter().any(|o| o.definition.id == id),
         "generated order ID collision",
@@ -333,6 +597,7 @@ fn generated_definition(
         ),
         deadline_days: deadline,
         reward,
+        region,
     };
     definition.validate()?;
     Ok(definition)

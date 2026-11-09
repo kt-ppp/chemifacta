@@ -268,7 +268,13 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	SandboxWorkspace.speed = saved_speed
 	SandboxWorkspace.elapsed_hours = saved_hours
 	RegionWorkspace.session = candidate_world
+	RegionWorkspace.reset_region()
 	RegionWorkspace.accept(candidate_world.get_view())
+	# W3: show the region that was shown when the game was saved.
+	if sandbox_active and candidate_economy.has_method("region_list"):
+		var listed: Dictionary = candidate_economy.call("region_list")
+		if listed.get("ok", false) and int(listed.get("displayed", 1)) != 1:
+			RegionWorkspace.set_region(int(listed.displayed))
 	SandboxWorkspace.changed.emit()
 	return {"ok": true, "state": state}
 

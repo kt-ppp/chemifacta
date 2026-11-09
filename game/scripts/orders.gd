@@ -88,6 +88,10 @@ func refresh() -> void:
 	_request = View.column(_detail)
 	_request.add_child(View.label(SavedText.order(state.get("title", "")), "PanelTitle", true))
 	_request.add_child(View.label(SavedText.order(state.get("client", "")), "MutedLabel", true))
+	# W3: the city where the order is delivered (its region's warehouse).
+	var destination := View.label(destination_text(state), "MonoLabel", true)
+	destination.name = "OrderDestination"
+	_request.add_child(destination)
 	_request.add_child(View.label(_state_text(state), _state_variation(state)))
 	_request.add_child(HSeparator.new())
 	_request.add_child(View.label(SavedText.order(state.get("request", "")), "", true))
@@ -144,6 +148,15 @@ func _render_card(order: Dictionary) -> void:
 		style.content_margin_top = 12
 		style.content_margin_bottom = 12
 		card.add_theme_stylebox_override(button_state, style)
+
+
+## 「納め先：{都市名}（{地域名}）」.
+static func destination_text(order: Dictionary) -> String:
+	var where := int(order.get("region", 1))
+	var workspace: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("/root/RegionWorkspace")
+	var city: String = workspace.city_name(where) if workspace != null else ""
+	var region: String = workspace.region_name(where) if workspace != null else ""
+	return str(TranslationServer.translate("orders.refresh.destination")) % [city, region]
 
 
 func select_order(id: Variant) -> void:

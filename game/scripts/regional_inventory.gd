@@ -7,6 +7,9 @@ const ContactorPicker = preload("res://scripts/contactor_picker.gd")
 ## Factory status codes from the regional view -> catalog keys.
 const STATUS_KEYS := {"running": "regional_inventory.refresh.running", "waiting": "regional_inventory.refresh.waiting", "stopped": "regional_inventory.refresh.stopped"}
 var selected_factory := -1
+## Planet region of this panel: 0 follows 「表示中の地域」 (the region screens);
+## the facility screen fixes region 1, the central laboratory's pilot (W3).
+var fixed_region := 0
 var status: Label
 var factory_rows: VBoxContainer
 var factory_details: VBoxContainer
@@ -33,7 +36,8 @@ func _ready() -> void:
 
 func refresh() -> void:
 	if not is_inside_tree() or warehouse_rows == null: return
-	var state: Dictionary = SandboxWorkspace.session.call("get_regional_state_known") if SandboxWorkspace.active else {}
+	# W3: the shown region's factories, warehouse and city.
+	var state: Dictionary = SandboxWorkspace.regional_state(shown_region()) if SandboxWorkspace.active else {}
 	View.clear(factory_rows)
 	View.clear(factory_details)
 	View.clear(warehouse_rows)
@@ -83,17 +87,28 @@ func refresh() -> void:
 		if component == "Na2CO3":
 			var export_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button_2"), sell_export.bind(component))
 			export_button.name = "WarehouseExport_" + component
-	var receipt: Variant = SandboxWorkspace.state().get("latest_market_sale") if SandboxWorkspace.active else null
+	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)
 		status.text = tr("regional_inventory.refresh.status_text") % [Formula.format_formula(str(receipt.component), 0), quantity(float(receipt.mass_kg)), Bar.money(int(receipt.amount))]
-	var export_receipt: Variant = SandboxWorkspace.state().get("latest_export_sale") if SandboxWorkspace.active else null
+	var export_receipt: Variant = _latest_sale(true)
 	if export_receipt is Dictionary and JSON.stringify(export_receipt) != _export_receipt:
 		_export_receipt = JSON.stringify(export_receipt)
 		status.text = tr("regional_inventory.refresh.status_text_2") % [Formula.format_formula(str(export_receipt.component), 0), quantity(float(export_receipt.mass_kg)), Bar.grouped(str(int(export_receipt.amount)))]
 
+func shown_region() -> int:
+	return fixed_region if fixed_region > 0 else RegionWorkspace.region
+
+## The shown region's newest arrived sale at its city (market or merchant).
+func _latest_sale(exported: bool) -> Variant:
+	if not SandboxWorkspace.active: return null
+	for sale: Dictionary in SandboxWorkspace.state().get("latest_sales", []):
+		if int(sale.get("region", 1)) == shown_region() and bool(sale.get("exported", false)) == exported:
+			return sale
+	return null
+
 func sell_export(component: String) -> Dictionary:
-	var quote: Dictionary = SandboxWorkspace.session.call("export_quote_component", component)
+	var quote: Dictionary = SandboxWorkspace.quote_sale(component, true, shown_region())
 	if not quote.get("ok", false):
 		status.text = str(quote.get("error", {}).get("message", ""))
 		return quote
@@ -107,7 +122,7 @@ func sell_export(component: String) -> Dictionary:
 	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
 	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
 	dialog.confirmed.connect(func():
-		var sale: Dictionary = SandboxWorkspace.session.call("sell_export_component", component)
+		var sale: Dictionary = SandboxWorkspace.sell(component, true, shown_region())
 		status.text = "" if sale.get("ok", false) else str(sale.get("error", {}).get("message", ""))
 		SandboxWorkspace.changed.emit()
 		dialog.queue_free())
@@ -121,7 +136,7 @@ func select_factory(id: int) -> void:
 	refresh()
 
 func sell_market(component: String) -> Dictionary:
-	var quote: Dictionary = SandboxWorkspace.session.call("market_quote_component", component)
+	var quote: Dictionary = SandboxWorkspace.quote_sale(component, false, shown_region())
 	if not quote.get("ok", false):
 		status.text = str(quote.get("error", {}).get("message", tr("regional_inventory.sell_market.text")))
 		return quote
@@ -130,12 +145,12 @@ func sell_market(component: String) -> Dictionary:
 	dialog.title = tr("regional_inventory.refresh.button")
 	dialog.dialog_autowrap = true
 	dialog.max_size = Vector2i(760, 480)
-	dialog.dialog_text = tr("regional_inventory.sell_market.dialog_dialog_text") % [Formula.format_formula(str(quote.component), 0), quantity(float(quote.mass_kg.value)), Bar.money(int(quote.amount)), "%.2f%%" % (float(quote.purity.value)*100), int(quote.transport_days)]
+	dialog.dialog_text = tr("regional_inventory.sell_market.dialog_dialog_text") % [Formula.format_formula(str(quote.component), 0), quantity(float(quote.mass_kg.value)), RegionWorkspace.city_name(shown_region()), Bar.money(int(quote.amount)), "%.2f%%" % (float(quote.purity.value)*100), int(quote.transport_days)]
 	dialog.get_ok_button().text = tr("regional_inventory.refresh.button")
 	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
 	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
 	dialog.confirmed.connect(func():
-		var sale: Dictionary = SandboxWorkspace.session.call("sell_market_component", component)
+		var sale: Dictionary = SandboxWorkspace.sell(component, false, shown_region())
 		status.text = "" if sale.get("ok", false) else str(sale.get("error", {}).get("message", tr("regional_inventory.sell_market.text")))
 		SandboxWorkspace.changed.emit()
 		dialog.queue_free())

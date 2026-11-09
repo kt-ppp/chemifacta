@@ -321,7 +321,7 @@ func _build_markers() -> void:
 			var h := rng.randf_range(6,24)
 			var scale := Vector3(rng.randf_range(10,30),h,rng.randf_range(12,32))
 			mm.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(scale),Vector3(p.x,height_at(p.x,p.y)+h*0.5,p.y)))
-		_label(Vector3(center.x,height_at(center.x,center.y)+70,center.y),tr("region_world.build_markers.label") % city.population,Color("f0d19c"),Vector2(0,24))
+		_label(Vector3(center.x,height_at(center.x,center.y)+70,center.y),tr("region_world.build_markers.label") % [RegionWorkspace.city_name(), str(city.population)],Color("f0d19c"),Vector2(0,24))
 	for site in data.sites:
 		if _regional_factory_at(Vector2(float(site.x_m), float(site.z_m))): continue
 		if int(site.id)==2 and data.facility_marker.is_finite():

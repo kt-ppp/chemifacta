@@ -47,9 +47,9 @@
       "crates/chemifacta-godot/src/challenge_session.rs:384",
       "crates/chemifacta-godot/src/lab_session.rs:587",
       "crates/chemifacta-godot/src/notebook_session.rs:211",
-      "crates/chemifacta-godot/src/translation.rs:251",
-      "crates/chemifacta-godot/src/translation.rs:252",
-      "crates/chemifacta-godot/src/translation.rs:273"
+      "crates/chemifacta-godot/src/translation.rs:264",
+      "crates/chemifacta-godot/src/translation.rs:265",
+      "crates/chemifacta-godot/src/translation.rs:286"
     ],
     "placeholders": []
   },
@@ -138,10 +138,10 @@
     "key": "RUST_ECONOMY_RECOVERY_HISTORY",
     "text": "実績の回収率 {:.2}%（第 {} 日〜第 {} 日）",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:57",
-      "crates/chemifacta-godot/src/economy_session.rs:1968",
-      "crates/chemifacta-godot/src/translation.rs:274",
-      "crates/chemifacta-godot/src/translation.rs:278",
+      "crates/chemifacta-godot/src/economy_session.rs:83",
+      "crates/chemifacta-godot/src/economy_session.rs:2573",
+      "crates/chemifacta-godot/src/translation.rs:287",
+      "crates/chemifacta-godot/src/translation.rs:291",
       "game/tests/r2_smoke_test.gd:160"
     ],
     "placeholders": [
@@ -154,28 +154,34 @@
     "key": "RUST_COMMON_ERROR_INPUT",
     "text": "この操作は受け付けられませんでした。入力した値を見直してください。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:80",
-      "crates/chemifacta-godot/src/economy_session.rs:184",
-      "crates/chemifacta-godot/src/economy_session.rs:701",
-      "crates/chemifacta-godot/src/economy_session.rs:903",
-      "crates/chemifacta-godot/src/economy_session.rs:1059",
-      "crates/chemifacta-godot/src/economy_session.rs:1066",
-      "crates/chemifacta-godot/src/economy_session.rs:1096",
-      "crates/chemifacta-godot/src/economy_session.rs:1121",
-      "crates/chemifacta-godot/src/economy_session.rs:1156",
-      "crates/chemifacta-godot/src/economy_session.rs:1183",
-      "crates/chemifacta-godot/src/economy_session.rs:1367",
-      "crates/chemifacta-godot/src/economy_session.rs:1369",
-      "crates/chemifacta-godot/src/economy_session.rs:1384",
-      "crates/chemifacta-godot/src/economy_session.rs:1400",
-      "crates/chemifacta-godot/src/economy_session.rs:1454",
-      "crates/chemifacta-godot/src/economy_session.rs:1464",
-      "crates/chemifacta-godot/src/economy_session.rs:1667",
-      "crates/chemifacta-godot/src/economy_session.rs:1779",
-      "crates/chemifacta-godot/src/economy_session.rs:1784",
-      "crates/chemifacta-godot/src/economy_session.rs:1850",
+      "crates/chemifacta-godot/src/economy_session/regions.rs:267",
+      "crates/chemifacta-godot/src/economy_session/regions.rs:364",
+      "crates/chemifacta-godot/src/economy_session.rs:106",
+      "crates/chemifacta-godot/src/economy_session.rs:235",
+      "crates/chemifacta-godot/src/economy_session.rs:244",
+      "crates/chemifacta-godot/src/economy_session.rs:786",
+      "crates/chemifacta-godot/src/economy_session.rs:810",
+      "crates/chemifacta-godot/src/economy_session.rs:1033",
+      "crates/chemifacta-godot/src/economy_session.rs:1221",
+      "crates/chemifacta-godot/src/economy_session.rs:1228",
+      "crates/chemifacta-godot/src/economy_session.rs:1264",
+      "crates/chemifacta-godot/src/economy_session.rs:1284",
+      "crates/chemifacta-godot/src/economy_session.rs:1311",
+      "crates/chemifacta-godot/src/economy_session.rs:1336",
+      "crates/chemifacta-godot/src/economy_session.rs:1818",
+      "crates/chemifacta-godot/src/economy_session.rs:1820",
+      "crates/chemifacta-godot/src/economy_session.rs:1835",
+      "crates/chemifacta-godot/src/economy_session.rs:1851",
+      "crates/chemifacta-godot/src/economy_session.rs:1905",
+      "crates/chemifacta-godot/src/economy_session.rs:1915",
+      "crates/chemifacta-godot/src/economy_session.rs:2118",
+      "crates/chemifacta-godot/src/economy_session.rs:2270",
+      "crates/chemifacta-godot/src/economy_session.rs:2275",
+      "crates/chemifacta-godot/src/economy_session.rs:2447",
+      "crates/chemifacta-godot/src/planet_view.rs:82",
+      "crates/chemifacta-godot/src/planet_view.rs:99",
       "crates/chemifacta-godot/src/recovery_session.rs:756",
-      "crates/chemifacta-godot/src/regional_view.rs:295"
+      "crates/chemifacta-godot/src/regional_view.rs:304"
     ],
     "placeholders": []
   },
@@ -183,12 +189,16 @@
     "key": "RUST_COMMON_ERROR_SAVE_VERSION",
     "text": "この保存データは、このバージョンでは開けません。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:175",
-      "crates/chemifacta-godot/src/economy_session.rs:692",
-      "crates/chemifacta-godot/src/economy_session.rs:976",
-      "crates/chemifacta-godot/src/economy_session.rs:1008",
-      "crates/chemifacta-godot/src/economy_session.rs:1091",
-      "crates/chemifacta-godot/src/economy_session.rs:1693"
+      "crates/chemifacta-godot/src/economy_session/regions.rs:91",
+      "crates/chemifacta-godot/src/economy_session.rs:226",
+      "crates/chemifacta-godot/src/economy_session.rs:777",
+      "crates/chemifacta-godot/src/economy_session.rs:1116",
+      "crates/chemifacta-godot/src/economy_session.rs:1148",
+      "crates/chemifacta-godot/src/economy_session.rs:1259",
+      "crates/chemifacta-godot/src/economy_session.rs:1383",
+      "crates/chemifacta-godot/src/economy_session.rs:1545",
+      "crates/chemifacta-godot/src/economy_session.rs:1590",
+      "crates/chemifacta-godot/src/economy_session.rs:2144"
     ],
     "placeholders": []
   },
@@ -196,7 +206,7 @@
     "key": "RUST_ECONOMY_ERROR_WAREHOUSE_SAVE",
     "text": "倉庫の保存データに問題があります。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:194"
+      "crates/chemifacta-godot/src/economy_session.rs:254"
     ],
     "placeholders": []
   },
@@ -204,9 +214,9 @@
     "key": "RUST_ECONOMY_ERROR_LOGISTICS_DAY",
     "text": "経済と物流の保存データで、日付が合っていません。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:206",
-      "crates/chemifacta-godot/src/economy_session.rs:219",
-      "crates/chemifacta-godot/src/economy_session.rs:1077"
+      "crates/chemifacta-godot/src/economy_session.rs:266",
+      "crates/chemifacta-godot/src/economy_session.rs:279",
+      "crates/chemifacta-godot/src/economy_session.rs:1243"
     ],
     "placeholders": []
   },
@@ -214,9 +224,9 @@
     "key": "RUST_ECONOMY_ERROR_ORDER",
     "text": "品目・数量・発注の状態を確かめてください。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:357",
-      "crates/chemifacta-godot/src/economy_session.rs:1641",
-      "crates/chemifacta-godot/src/economy_session.rs:1689"
+      "crates/chemifacta-godot/src/economy_session.rs:439",
+      "crates/chemifacta-godot/src/economy_session.rs:2092",
+      "crates/chemifacta-godot/src/economy_session.rs:2140"
     ],
     "placeholders": []
   },
@@ -224,9 +234,9 @@
     "key": "RUST_ECONOMY_ERROR_DELIVERY_VESSEL",
     "text": "納品できる容器がありません。実験台か倉庫に品物を用意してください。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:361",
-      "crates/chemifacta-godot/src/economy_session.rs:393",
-      "crates/chemifacta-godot/src/economy_session.rs:1683"
+      "crates/chemifacta-godot/src/economy_session.rs:443",
+      "crates/chemifacta-godot/src/economy_session.rs:471",
+      "crates/chemifacta-godot/src/economy_session.rs:2134"
     ],
     "placeholders": []
   },
@@ -234,8 +244,8 @@
     "key": "RUST_ECONOMY_ERROR_LAB_CONNECTION",
     "text": "実験台に接続できません。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:387",
-      "crates/chemifacta-godot/src/economy_session.rs:442"
+      "crates/chemifacta-godot/src/economy_session.rs:465",
+      "crates/chemifacta-godot/src/economy_session.rs:520"
     ],
     "placeholders": []
   },
@@ -243,8 +253,8 @@
     "key": "RUST_ECONOMY_ERROR_OPERATION",
     "text": "この操作はいまはできません。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:437",
-      "crates/chemifacta-godot/src/economy_session.rs:1691"
+      "crates/chemifacta-godot/src/economy_session.rs:515",
+      "crates/chemifacta-godot/src/economy_session.rs:2142"
     ],
     "placeholders": []
   },
@@ -252,9 +262,9 @@
     "key": "RUST_ECONOMY_ERROR_PROCEDURE",
     "text": "この手順は実行できません。手順を確かめてください。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:466",
-      "crates/chemifacta-godot/src/economy_session.rs:469",
-      "crates/chemifacta-godot/src/economy_session.rs:1690"
+      "crates/chemifacta-godot/src/economy_session.rs:544",
+      "crates/chemifacta-godot/src/economy_session.rs:547",
+      "crates/chemifacta-godot/src/economy_session.rs:2141"
     ],
     "placeholders": []
   },
@@ -262,8 +272,8 @@
     "key": "RUST_ECONOMY_ERROR_SCALE",
     "text": "この規模の設備は建てられません。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:500",
-      "crates/chemifacta-godot/src/economy_session.rs:1696"
+      "crates/chemifacta-godot/src/economy_session.rs:578",
+      "crates/chemifacta-godot/src/economy_session.rs:2147"
     ],
     "placeholders": []
   },
@@ -271,11 +281,14 @@
     "key": "RUST_ECONOMY_ERROR_DRY_PRODUCT",
     "text": "条件に合う品がありません。乾いた結晶を倉庫か容器に用意してください。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1110",
-      "crates/chemifacta-godot/src/economy_session.rs:1145",
-      "crates/chemifacta-godot/src/economy_session.rs:1176",
-      "crates/chemifacta-godot/src/economy_session.rs:1684",
-      "crates/chemifacta-godot/src/economy_session.rs:1854"
+      "crates/chemifacta-godot/src/economy_session/regions.rs:665",
+      "crates/chemifacta-godot/src/economy_session/regions.rs:692",
+      "crates/chemifacta-godot/src/economy_session.rs:1278",
+      "crates/chemifacta-godot/src/economy_session.rs:1305",
+      "crates/chemifacta-godot/src/economy_session.rs:1329",
+      "crates/chemifacta-godot/src/economy_session.rs:2135",
+      "crates/chemifacta-godot/src/economy_session.rs:2459",
+      "crates/chemifacta-godot/src/planet_view.rs:101"
     ],
     "placeholders": []
   },
@@ -283,7 +296,7 @@
     "key": "RUST_COMMON_ERROR_SAVE_LIMIT",
     "text": "保存サイズの上限を超えています。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1258"
+      "crates/chemifacta-godot/src/economy_session.rs:1402"
     ],
     "placeholders": []
   },
@@ -291,7 +304,7 @@
     "key": "RUST_ECONOMY_ERROR_SAVE_FORMAT",
     "text": "経済の保存データに問題があります。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1261"
+      "crates/chemifacta-godot/src/economy_session.rs:1405"
     ],
     "placeholders": []
   },
@@ -299,9 +312,10 @@
     "key": "RUST_ECONOMY_ERROR_NOT_STARTED",
     "text": "タイトル画面の「はじめから」で研究機関を立ち上げてください。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1287",
-      "crates/chemifacta-godot/src/economy_session.rs:1292",
-      "crates/chemifacta-godot/src/economy_session.rs:1676"
+      "crates/chemifacta-godot/src/economy_session.rs:1437",
+      "crates/chemifacta-godot/src/economy_session.rs:1442",
+      "crates/chemifacta-godot/src/economy_session.rs:2127",
+      "crates/chemifacta-godot/src/planet_view.rs:98"
     ],
     "placeholders": []
   },
@@ -309,8 +323,8 @@
     "key": "RUST_ECONOMY_ERROR_ROAD_CONNECTION",
     "text": "この場所は道路につながっていません。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1496",
-      "crates/chemifacta-godot/src/economy_session.rs:1680"
+      "crates/chemifacta-godot/src/economy_session.rs:1947",
+      "crates/chemifacta-godot/src/economy_session.rs:2131"
     ],
     "placeholders": []
   },
@@ -318,8 +332,8 @@
     "key": "RUST_ECONOMY_ERROR_SALE_QUANTITY",
     "text": "売る量を、在庫の範囲で指定してください。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1502",
-      "crates/chemifacta-godot/src/economy_session.rs:1688"
+      "crates/chemifacta-godot/src/economy_session.rs:1953",
+      "crates/chemifacta-godot/src/economy_session.rs:2139"
     ],
     "placeholders": []
   },
@@ -327,8 +341,8 @@
     "key": "RUST_ECONOMY_ERROR_MARKET_ROAD",
     "text": "市場まで品物を運ぶ道がありません。施設と都市を道路でつないでください。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1514",
-      "crates/chemifacta-godot/src/economy_session.rs:1678"
+      "crates/chemifacta-godot/src/economy_session.rs:1965",
+      "crates/chemifacta-godot/src/economy_session.rs:2129"
     ],
     "placeholders": []
   },
@@ -336,8 +350,8 @@
     "key": "RUST_ECONOMY_ERROR_WAREHOUSE_FULL",
     "text": "倉庫に入りきりません。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1526",
-      "crates/chemifacta-godot/src/economy_session.rs:1694"
+      "crates/chemifacta-godot/src/economy_session.rs:1977",
+      "crates/chemifacta-godot/src/economy_session.rs:2145"
     ],
     "placeholders": []
   },
@@ -345,8 +359,8 @@
     "key": "RUST_ECONOMY_ERROR_REAGENT_EMPTY",
     "text": "この試薬は残っていません。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1555",
-      "crates/chemifacta-godot/src/economy_session.rs:1686"
+      "crates/chemifacta-godot/src/economy_session.rs:2006",
+      "crates/chemifacta-godot/src/economy_session.rs:2137"
     ],
     "placeholders": []
   },
@@ -354,8 +368,8 @@
     "key": "RUST_ECONOMY_ERROR_REAGENT_QUANTITY",
     "text": "使う量を、残量の範囲で指定してください。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1593",
-      "crates/chemifacta-godot/src/economy_session.rs:1687"
+      "crates/chemifacta-godot/src/economy_session.rs:2044",
+      "crates/chemifacta-godot/src/economy_session.rs:2138"
     ],
     "placeholders": []
   },
@@ -363,8 +377,8 @@
     "key": "RUST_ECONOMY_ERROR_EQUIPMENT_LIMIT",
     "text": "これ以上の設備は置けません。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1606",
-      "crates/chemifacta-godot/src/economy_session.rs:1695"
+      "crates/chemifacta-godot/src/economy_session.rs:2057",
+      "crates/chemifacta-godot/src/economy_session.rs:2146"
     ],
     "placeholders": []
   },
@@ -372,8 +386,8 @@
     "key": "RUST_ECONOMY_ERROR_EXPORT_CAPACITY",
     "text": "輸出商はこれ以上買い取れません（今月の上限 {monthly_cap_kg:.3} kg）。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1628",
-      "crates/chemifacta-godot/src/economy_session.rs:1701"
+      "crates/chemifacta-godot/src/economy_session.rs:2079",
+      "crates/chemifacta-godot/src/economy_session.rs:2154"
     ],
     "placeholders": [
       "{monthly_cap_kg:.3}"
@@ -383,11 +397,12 @@
     "key": "RUST_ECONOMY_ERROR_FUNDS",
     "text": "資金が足りません（必要 {} 銀 ／ 現在 {} 銀）。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1635",
-      "crates/chemifacta-godot/src/economy_session.rs:1699",
-      "crates/chemifacta-godot/src/economy_session.rs:2138",
-      "crates/chemifacta-godot/src/translation.rs:245",
-      "crates/chemifacta-godot/src/translation.rs:247"
+      "crates/chemifacta-godot/src/economy_session.rs:2086",
+      "crates/chemifacta-godot/src/economy_session.rs:2152",
+      "crates/chemifacta-godot/src/economy_session.rs:2874",
+      "crates/chemifacta-godot/src/planet_view.rs:106",
+      "crates/chemifacta-godot/src/translation.rs:258",
+      "crates/chemifacta-godot/src/translation.rs:260"
     ],
     "placeholders": [
       "{}",
@@ -398,10 +413,10 @@
     "key": "RUST_WORLD_ERROR_SURVEY_POSITION",
     "text": "ここは調査できません。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1674",
-      "crates/chemifacta-godot/src/world_session.rs:229",
-      "crates/chemifacta-godot/src/world_session.rs:232",
-      "crates/chemifacta-godot/src/world_session.rs:237"
+      "crates/chemifacta-godot/src/economy_session.rs:2125",
+      "crates/chemifacta-godot/src/world_session.rs:289",
+      "crates/chemifacta-godot/src/world_session.rs:292",
+      "crates/chemifacta-godot/src/world_session.rs:297"
     ],
     "placeholders": []
   },
@@ -409,8 +424,8 @@
     "key": "RUST_RECOVERY_ERROR_ABSORBER_WATER",
     "text": "この吸収水の量には、工場の設計がまだ対応していません（対応しているのは、供給液の水量の 1 倍だけです）。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1675",
-      "crates/chemifacta-godot/src/economy_session.rs:1737",
+      "crates/chemifacta-godot/src/economy_session.rs:2126",
+      "crates/chemifacta-godot/src/economy_session.rs:2228",
       "game/tests/r1_smoke_test.gd:154"
     ],
     "placeholders": []
@@ -419,8 +434,8 @@
     "key": "RUST_ECONOMY_ERROR_CITY_MISSING",
     "text": "この地域には取引できる都市がありません。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1677",
-      "crates/chemifacta-godot/src/world_session.rs:1021"
+      "crates/chemifacta-godot/src/economy_session.rs:2128",
+      "crates/chemifacta-godot/src/world_session.rs:1094"
     ],
     "placeholders": []
   },
@@ -428,8 +443,8 @@
     "key": "RUST_ECONOMY_ERROR_TRANSPORT_ROAD",
     "text": "運ぶ道がありません。道路をつないでください。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1679",
-      "crates/chemifacta-godot/src/world_session.rs:1030"
+      "crates/chemifacta-godot/src/economy_session.rs:2130",
+      "crates/chemifacta-godot/src/world_session.rs:1103"
     ],
     "placeholders": []
   },
@@ -437,8 +452,8 @@
     "key": "RUST_ECONOMY_ERROR_FACILITY_MISSING",
     "text": "施設がまだありません。「施設」の画面で建ててください。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1681",
-      "crates/chemifacta-godot/src/world_session.rs:1014"
+      "crates/chemifacta-godot/src/economy_session.rs:2132",
+      "crates/chemifacta-godot/src/world_session.rs:1087"
     ],
     "placeholders": []
   },
@@ -446,7 +461,7 @@
     "key": "RUST_PROCESS_ERROR_LAYOUT_CHANGED",
     "text": "配置を変えたので、「計算」を押して運転の状態を更新してください。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1682",
+      "crates/chemifacta-godot/src/economy_session.rs:2133",
       "crates/chemifacta-godot/src/process_session.rs:154"
     ],
     "placeholders": []
@@ -455,7 +470,7 @@
     "key": "RUST_LAB_ERROR_ALREADY_DELIVERED",
     "text": "この品はすでに納めたため、扱えません。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1685",
+      "crates/chemifacta-godot/src/economy_session.rs:2136",
       "crates/chemifacta-godot/src/lab_session.rs:440"
     ],
     "placeholders": []
@@ -464,7 +479,7 @@
     "key": "RUST_ECONOMY_ERROR_ORDER_LOAD",
     "text": "この発注の状態を読み込めませんでした。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1692"
+      "crates/chemifacta-godot/src/economy_session.rs:2143"
     ],
     "placeholders": []
   },
@@ -472,10 +487,14 @@
     "key": "RUST_COMMON_ERROR_DATA",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1712",
-      "crates/chemifacta-godot/src/economy_session.rs:1748",
+      "crates/chemifacta-godot/src/economy_session/regions.rs:34",
+      "crates/chemifacta-godot/src/economy_session.rs:1181",
+      "crates/chemifacta-godot/src/economy_session.rs:1741",
+      "crates/chemifacta-godot/src/economy_session.rs:2165",
+      "crates/chemifacta-godot/src/economy_session.rs:2219",
+      "crates/chemifacta-godot/src/economy_session.rs:2239",
       "crates/chemifacta-godot/src/industry_session.rs:1181",
-      "crates/chemifacta-godot/src/world_session.rs:865"
+      "crates/chemifacta-godot/src/world_session.rs:938"
     ],
     "placeholders": []
   },
@@ -483,8 +502,9 @@
     "key": "RUST_ECONOMY_ERROR_MISSING_SOURCE",
     "text": "この場所では {s} の調達先が見つかっていません。地図で調査してから建ててください。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1704",
-      "crates/chemifacta-godot/src/economy_session.rs:1741"
+      "crates/chemifacta-godot/src/economy_session.rs:2157",
+      "crates/chemifacta-godot/src/economy_session.rs:2232",
+      "crates/chemifacta-godot/src/planet_view.rs:108"
     ],
     "placeholders": [
       "{s}"
@@ -494,7 +514,7 @@
     "key": "RUST_ECONOMY_LOAN_INSUFFICIENT_FUNDS",
     "text": "返済に必要な資金が足りません（必要 {} 銀 ／ 現在 {} 銀）。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1723"
+      "crates/chemifacta-godot/src/economy_session.rs:2176"
     ],
     "placeholders": [
       "{}",
@@ -506,7 +526,7 @@
     "text": "硫酸塩法",
     "references": [
       "crates/chemifacta-godot/src/industry_session.rs:1104",
-      "crates/chemifacta-godot/src/industry_session.rs:2055",
+      "crates/chemifacta-godot/src/industry_session.rs:2077",
       "crates/chemifacta-godot/src/regional_view.rs:84"
     ],
     "placeholders": []
@@ -516,7 +536,7 @@
     "text": "アンモニア法",
     "references": [
       "crates/chemifacta-godot/src/industry_session.rs:1105",
-      "crates/chemifacta-godot/src/industry_session.rs:2056",
+      "crates/chemifacta-godot/src/industry_session.rs:2078",
       "crates/chemifacta-godot/src/regional_view.rs:85"
     ],
     "placeholders": []
@@ -623,7 +643,7 @@
     "references": [
       "crates/chemifacta-godot/src/industry_session.rs:342",
       "crates/chemifacta-godot/src/industry_session.rs:596",
-      "crates/chemifacta-godot/src/world_session.rs:539"
+      "crates/chemifacta-godot/src/world_session.rs:606"
     ],
     "placeholders": []
   },
@@ -736,7 +756,7 @@
     "text": "アンモニアの回収率 {:.1}% → {:.1}%。最安案は {}・{}（候補 {}）→ {}・{}（候補 {}）。費用 {} → {} 銀/t。燃料 {:.3} → {:.3} GJ/t。補給アンモニアの購入費 {} → {} 銀/t。{}",
     "references": [
       "crates/chemifacta-godot/src/industry_session.rs:956",
-      "crates/chemifacta-godot/src/industry_session.rs:2046"
+      "crates/chemifacta-godot/src/industry_session.rs:2068"
     ],
     "placeholders": [
       "{:.1}",
@@ -785,7 +805,7 @@
     "text": "{:.3} kg/t・実際の経路 {:.3} km・輸送費 {} 銀/t",
     "references": [
       "crates/chemifacta-godot/src/industry_session.rs:1009",
-      "crates/chemifacta-godot/src/industry_session.rs:2048"
+      "crates/chemifacta-godot/src/industry_session.rs:2070"
     ],
     "placeholders": [
       "{:.3}",
@@ -860,7 +880,7 @@
     "text": "鹹水（水を含む全量）",
     "references": [
       "crates/chemifacta-godot/src/industry_session.rs:1144",
-      "crates/chemifacta-godot/src/industry_session.rs:2050"
+      "crates/chemifacta-godot/src/industry_session.rs:2072"
     ],
     "placeholders": []
   },
@@ -869,7 +889,7 @@
     "text": "石灰石",
     "references": [
       "crates/chemifacta-godot/src/industry_session.rs:1145",
-      "crates/chemifacta-godot/src/industry_session.rs:2051"
+      "crates/chemifacta-godot/src/industry_session.rs:2073"
     ],
     "placeholders": []
   },
@@ -902,7 +922,7 @@
     "text": "硫黄",
     "references": [
       "crates/chemifacta-godot/src/industry_session.rs:1152",
-      "crates/chemifacta-godot/src/industry_session.rs:2052"
+      "crates/chemifacta-godot/src/industry_session.rs:2074"
     ],
     "placeholders": []
   },
@@ -960,7 +980,7 @@
     "references": [
       "crates/chemifacta-godot/src/industry_session.rs:1217",
       "crates/chemifacta-godot/src/industry_session.rs:1249",
-      "crates/chemifacta-godot/src/industry_session.rs:1287"
+      "crates/chemifacta-godot/src/industry_session.rs:1309"
     ],
     "placeholders": []
   },
@@ -968,7 +988,7 @@
     "key": "RUST_RECOVERY_PREDICTION_ESTIMATE",
     "text": "あなたの記録からの推定：回収率 {:.2}%（±{:.2}%）",
     "references": [
-      "crates/chemifacta-godot/src/industry_session.rs:1328",
+      "crates/chemifacta-godot/src/industry_session.rs:1350",
       "crates/chemifacta-godot/src/recovery_session.rs:723",
       "game/tests/r2_smoke_test.gd:114",
       "game/tests/r2_smoke_test.gd:163"
@@ -982,7 +1002,7 @@
     "key": "RUST_RECOVERY_PREDICTION_UNSUPPORTED",
     "text": "この条件は、記録の範囲外です。推定できません。",
     "references": [
-      "crates/chemifacta-godot/src/industry_session.rs:1336",
+      "crates/chemifacta-godot/src/industry_session.rs:1358",
       "crates/chemifacta-godot/src/recovery_session.rs:713",
       "crates/chemifacta-godot/src/recovery_session.rs:749"
     ],
@@ -992,7 +1012,7 @@
     "key": "RUST_RECOVERY_PREDICTION_UNMEASURED",
     "text": "この条件の回収率は、まだ測っていません。",
     "references": [
-      "crates/chemifacta-godot/src/industry_session.rs:1337",
+      "crates/chemifacta-godot/src/industry_session.rs:1359",
       "crates/chemifacta-godot/src/recovery_session.rs:710",
       "game/scripts/location_test.gd:86",
       "game/tests/r1_smoke_test.gd:140",
@@ -1004,7 +1024,7 @@
     "key": "RUST_INDUSTRY_ERROR_OPTION_NAME",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/industry_session.rs:1356"
+      "crates/chemifacta-godot/src/industry_session.rs:1378"
     ],
     "placeholders": []
   },
@@ -1012,7 +1032,7 @@
     "key": "RUST_INDUSTRY_ERROR_OPTION_NUMBER",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/industry_session.rs:1374"
+      "crates/chemifacta-godot/src/industry_session.rs:1396"
     ],
     "placeholders": []
   },
@@ -1020,7 +1040,7 @@
     "key": "RUST_INDUSTRY_ERROR_OPTION_TYPE",
     "text": "条件「{key}」の値が正しくありません。",
     "references": [
-      "crates/chemifacta-godot/src/industry_session.rs:1381"
+      "crates/chemifacta-godot/src/industry_session.rs:1403"
     ],
     "placeholders": [
       "{key}"
@@ -1671,7 +1691,7 @@
     "text": "純度・回収率・売上はまだ確定していません。",
     "references": [
       "crates/chemifacta-godot/src/process_session.rs:972",
-      "game/scripts/facility.gd:585"
+      "game/scripts/facility.gd:588"
     ],
     "placeholders": []
   },
@@ -1844,9 +1864,10 @@
     "key": "RUST_REGIONAL_MATERIAL_SODA",
     "text": "ソーダ灰",
     "references": [
+      "crates/chemifacta-godot/src/planet_view.rs:47",
       "crates/chemifacta-godot/src/regional_view.rs:30",
       "crates/chemifacta-godot/src/regional_view.rs:75",
-      "crates/chemifacta-godot/src/regional_view.rs:160"
+      "crates/chemifacta-godot/src/regional_view.rs:164"
     ],
     "placeholders": []
   },
@@ -1953,6 +1974,8 @@
     "key": "RUST_REGIONAL_MATERIAL_RECOVERED_ACID",
     "text": "回収した塩酸",
     "references": [
+      "crates/chemifacta-godot/src/economy_session.rs:2848",
+      "crates/chemifacta-godot/src/planet_view.rs:49",
       "crates/chemifacta-godot/src/regional_view.rs:78"
     ],
     "placeholders": []
@@ -1973,7 +1996,7 @@
     "key": "RUST_ENVIRONMENT_PH_UNAVAILABLE",
     "text": "pH は推定できません（この水は、簡略化した計算の対象外です）",
     "references": [
-      "crates/chemifacta-godot/src/regional_view.rs:254"
+      "crates/chemifacta-godot/src/regional_view.rs:263"
     ],
     "placeholders": []
   },
@@ -2063,7 +2086,7 @@
     "text": "塩化バリウム水溶液 ／ BaCl₂",
     "references": [
       "crates/chemifacta-godot/src/scenario.rs:172",
-      "game/scripts/research_notebook.gd:644"
+      "game/scripts/research_notebook.gd:702"
     ],
     "placeholders": []
   },
@@ -2072,7 +2095,7 @@
     "text": "炭酸ナトリウム水溶液 ／ Na₂CO₃",
     "references": [
       "crates/chemifacta-godot/src/scenario.rs:177",
-      "game/scripts/research_notebook.gd:644"
+      "game/scripts/research_notebook.gd:702"
     ],
     "placeholders": []
   },
@@ -2081,7 +2104,7 @@
     "text": "水酸化ナトリウム水溶液 ／ NaOH",
     "references": [
       "crates/chemifacta-godot/src/scenario.rs:182",
-      "game/scripts/research_notebook.gd:644"
+      "game/scripts/research_notebook.gd:702"
     ],
     "placeholders": []
   },
@@ -2091,8 +2114,7 @@
     "references": [
       "crates/chemifacta-godot/src/scenario.rs:187",
       "crates/chemifacta-godot/src/scenario.rs:279",
-      "game/scripts/research_notebook.gd:644",
-      "game/scripts/research_notebook.gd:644"
+      "game/scripts/research_notebook.gd:702"
     ],
     "placeholders": []
   },
@@ -2101,7 +2123,7 @@
     "text": "飽和食塩水相当 ／ NaCl",
     "references": [
       "crates/chemifacta-godot/src/scenario.rs:192",
-      "game/scripts/research_notebook.gd:644"
+      "game/scripts/research_notebook.gd:702"
     ],
     "placeholders": []
   },
@@ -2111,7 +2133,7 @@
     "references": [
       "crates/chemifacta-godot/src/scenario.rs:197",
       "crates/chemifacta-godot/src/scenario.rs:303",
-      "game/scripts/research_notebook.gd:644"
+      "game/scripts/research_notebook.gd:702"
     ],
     "placeholders": []
   },
@@ -2169,7 +2191,7 @@
     "references": [
       "crates/chemifacta-godot/src/scenario.rs:232",
       "crates/chemifacta-godot/src/scenario.rs:360",
-      "game/scripts/research_notebook.gd:644"
+      "game/scripts/research_notebook.gd:702"
     ],
     "placeholders": []
   },
@@ -2195,7 +2217,7 @@
     "text": "食塩水 ／ NaCl",
     "references": [
       "crates/chemifacta-godot/src/scenario.rs:285",
-      "game/scripts/research_notebook.gd:644"
+      "game/scripts/research_notebook.gd:702"
     ],
     "placeholders": []
   },
@@ -2204,7 +2226,7 @@
     "text": "塩酸 ／ HCl",
     "references": [
       "crates/chemifacta-godot/src/scenario.rs:291",
-      "game/scripts/research_notebook.gd:644"
+      "game/scripts/research_notebook.gd:702"
     ],
     "placeholders": []
   },
@@ -2213,7 +2235,7 @@
     "text": "水酸化ナトリウム ／ NaOH",
     "references": [
       "crates/chemifacta-godot/src/scenario.rs:297",
-      "game/scripts/research_notebook.gd:644"
+      "game/scripts/research_notebook.gd:702"
     ],
     "placeholders": []
   },
@@ -2280,7 +2302,7 @@
     "text": "体積計",
     "references": [
       "crates/chemifacta-godot/src/scenario.rs:402",
-      "game/scripts/research_notebook.gd:648"
+      "game/scripts/research_notebook.gd:706"
     ],
     "placeholders": []
   },
@@ -2288,7 +2310,7 @@
     "key": "RUST_WORLD_ERROR_LAKE_MISSING",
     "text": "この地域には塩湖がありません。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:162"
+      "crates/chemifacta-godot/src/world_session.rs:194"
     ],
     "placeholders": []
   },
@@ -2296,7 +2318,7 @@
     "key": "RUST_WORLD_ERROR_LAKE_SHORE_MISSING",
     "text": "塩湖の岸に、施設を置ける場所がありません。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:179"
+      "crates/chemifacta-godot/src/world_session.rs:211"
     ],
     "placeholders": []
   },
@@ -2304,7 +2326,7 @@
     "key": "RUST_WORLD_ERROR_SURVEY_LIMIT",
     "text": "保存できる調査は 1024 件までです。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:221"
+      "crates/chemifacta-godot/src/world_session.rs:281"
     ],
     "placeholders": []
   },
@@ -2312,7 +2334,7 @@
     "key": "RUST_WORLD_ERROR_PENDING_LIMIT",
     "text": "同時に進められる調査は 16 件までです。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:225"
+      "crates/chemifacta-godot/src/world_session.rs:285"
     ],
     "placeholders": []
   },
@@ -2320,8 +2342,9 @@
     "key": "RUST_WORLD_ERROR_SURVEY_DAY_RANGE",
     "text": "調査の日付が、扱える範囲を超えます。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:243",
-      "crates/chemifacta-godot/src/world_session.rs:247"
+      "crates/chemifacta-godot/src/world_session.rs:302",
+      "crates/chemifacta-godot/src/world_session.rs:307",
+      "crates/chemifacta-godot/src/world_session.rs:311"
     ],
     "placeholders": []
   },
@@ -2329,7 +2352,7 @@
     "key": "RUST_WORLD_ERROR_DAY_INPUT",
     "text": "日数は 0〜3650 日の整数で指定してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:280"
+      "crates/chemifacta-godot/src/world_session.rs:345"
     ],
     "placeholders": []
   },
@@ -2337,7 +2360,7 @@
     "key": "RUST_WORLD_ERROR_DAY_RANGE",
     "text": "日付が、扱える範囲を超えます。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:285"
+      "crates/chemifacta-godot/src/world_session.rs:350"
     ],
     "placeholders": []
   },
@@ -2345,8 +2368,8 @@
     "key": "RUST_WORLD_ERROR_SAVE_LIMIT",
     "text": "地域の保存データは 32 MiB までです。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:319",
-      "crates/chemifacta-godot/src/world_session.rs:327"
+      "crates/chemifacta-godot/src/world_session.rs:384",
+      "crates/chemifacta-godot/src/world_session.rs:392"
     ],
     "placeholders": []
   },
@@ -2354,7 +2377,7 @@
     "key": "RUST_WORLD_ERROR_SAVE_VERSION",
     "text": "この保存データは、このバージョンでは開けません。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:332"
+      "crates/chemifacta-godot/src/world_session.rs:397"
     ],
     "placeholders": []
   },
@@ -2362,7 +2385,7 @@
     "key": "RUST_WORLD_ERROR_REPORT_LIMIT",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:363"
+      "crates/chemifacta-godot/src/world_session.rs:429"
     ],
     "placeholders": []
   },
@@ -2370,7 +2393,7 @@
     "key": "RUST_WORLD_ERROR_PENDING_SAVE_LIMIT",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:367"
+      "crates/chemifacta-godot/src/world_session.rs:433"
     ],
     "placeholders": []
   },
@@ -2378,7 +2401,7 @@
     "key": "RUST_WORLD_ERROR_SAMPLE_ID",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:383"
+      "crates/chemifacta-godot/src/world_session.rs:449"
     ],
     "placeholders": []
   },
@@ -2386,7 +2409,7 @@
     "key": "RUST_WORLD_ERROR_SAMPLE_DAY",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:387"
+      "crates/chemifacta-godot/src/world_session.rs:453"
     ],
     "placeholders": []
   },
@@ -2394,7 +2417,7 @@
     "key": "RUST_WORLD_ERROR_SURVEY_STATUS",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:394"
+      "crates/chemifacta-godot/src/world_session.rs:461"
     ],
     "placeholders": []
   },
@@ -2402,7 +2425,7 @@
     "key": "RUST_WORLD_ERROR_SAMPLE_POSITION",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:398"
+      "crates/chemifacta-godot/src/world_session.rs:465"
     ],
     "placeholders": []
   },
@@ -2410,7 +2433,7 @@
     "key": "RUST_WORLD_ERROR_SAMPLE_DAY_MISMATCH",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:403"
+      "crates/chemifacta-godot/src/world_session.rs:470"
     ],
     "placeholders": []
   },
@@ -2418,7 +2441,7 @@
     "key": "RUST_WORLD_ERROR_ORE_SOURCE",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:411"
+      "crates/chemifacta-godot/src/world_session.rs:478"
     ],
     "placeholders": []
   },
@@ -2426,7 +2449,7 @@
     "key": "RUST_WORLD_ERROR_ORE_POSITION",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:417"
+      "crates/chemifacta-godot/src/world_session.rs:484"
     ],
     "placeholders": []
   },
@@ -2434,7 +2457,7 @@
     "key": "RUST_WORLD_ERROR_ORE_QUANTITY",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:421"
+      "crates/chemifacta-godot/src/world_session.rs:488"
     ],
     "placeholders": []
   },
@@ -2442,7 +2465,7 @@
     "key": "RUST_WORLD_ERROR_ORE_COMPOSITION",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:428"
+      "crates/chemifacta-godot/src/world_session.rs:495"
     ],
     "placeholders": []
   },
@@ -2450,7 +2473,7 @@
     "key": "RUST_WORLD_ERROR_BRINE_SOURCE",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:437"
+      "crates/chemifacta-godot/src/world_session.rs:504"
     ],
     "placeholders": []
   },
@@ -2458,7 +2481,7 @@
     "key": "RUST_WORLD_ERROR_BRINE_POSITION",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:441"
+      "crates/chemifacta-godot/src/world_session.rs:508"
     ],
     "placeholders": []
   },
@@ -2466,7 +2489,7 @@
     "key": "RUST_WORLD_ERROR_BRINE_QUANTITY",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:445"
+      "crates/chemifacta-godot/src/world_session.rs:512"
     ],
     "placeholders": []
   },
@@ -2474,7 +2497,7 @@
     "key": "RUST_WORLD_ERROR_BRINE_COMPOSITION",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:457"
+      "crates/chemifacta-godot/src/world_session.rs:524"
     ],
     "placeholders": []
   },
@@ -2482,8 +2505,8 @@
     "key": "RUST_WORLD_ERROR_SAMPLE_WATER_LIMIT",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:462",
-      "crates/chemifacta-godot/src/world_session.rs:485"
+      "crates/chemifacta-godot/src/world_session.rs:529",
+      "crates/chemifacta-godot/src/world_session.rs:552"
     ],
     "placeholders": []
   },
@@ -2491,9 +2514,9 @@
     "key": "RUST_WORLD_ERROR_SAMPLE_CONTENT",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:472",
-      "crates/chemifacta-godot/src/world_session.rs:482",
-      "crates/chemifacta-godot/src/world_session.rs:491"
+      "crates/chemifacta-godot/src/world_session.rs:539",
+      "crates/chemifacta-godot/src/world_session.rs:549",
+      "crates/chemifacta-godot/src/world_session.rs:558"
     ],
     "placeholders": []
   },
@@ -2501,7 +2524,7 @@
     "key": "RUST_WORLD_ERROR_REPORT_SAMPLE_MISMATCH",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:500"
+      "crates/chemifacta-godot/src/world_session.rs:567"
     ],
     "placeholders": []
   },
@@ -2509,7 +2532,7 @@
     "key": "RUST_WORLD_ERROR_PREMATURE_REPORT",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:506"
+      "crates/chemifacta-godot/src/world_session.rs:573"
     ],
     "placeholders": []
   },
@@ -2517,7 +2540,7 @@
     "key": "RUST_WORLD_ERROR_REPORT_SAMPLE_MISSING",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:512"
+      "crates/chemifacta-godot/src/world_session.rs:579"
     ],
     "placeholders": []
   },
@@ -2525,7 +2548,7 @@
     "key": "RUST_WORLD_ERROR_SAMPLE_LEDGER",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:525"
+      "crates/chemifacta-godot/src/world_session.rs:592"
     ],
     "placeholders": []
   },
@@ -2533,7 +2556,7 @@
     "key": "RUST_WORLD_ERROR_RIVER_POSITION",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:559"
+      "crates/chemifacta-godot/src/world_session.rs:626"
     ],
     "placeholders": []
   },
@@ -2541,7 +2564,7 @@
     "key": "RUST_WORLD_ERROR_RIVER_ELEVATION",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:562"
+      "crates/chemifacta-godot/src/world_session.rs:629"
     ],
     "placeholders": []
   },
@@ -2549,8 +2572,8 @@
     "key": "RUST_WORLD_GEOLOGY_SOURCE",
     "text": "最初の踏査で公開されている地表の地質図です。地下の鉱床の場所・量・深さ・品位は示していません。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:642",
-      "crates/chemifacta-godot/src/world_session.rs:1137"
+      "crates/chemifacta-godot/src/world_session.rs:709",
+      "crates/chemifacta-godot/src/world_session.rs:1210"
     ],
     "placeholders": []
   },
@@ -2558,7 +2581,7 @@
     "key": "RUST_WORLD_NOTE_PROVISIONAL_MODEL",
     "text": "地理・地質・都市の需要は、この世界のために作った設定です。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:647"
+      "crates/chemifacta-godot/src/world_session.rs:714"
     ],
     "placeholders": []
   },
@@ -2566,7 +2589,7 @@
     "key": "RUST_WORLD_NOTE_PUBLIC_GEOLOGY",
     "text": "地表の地質は、最初の踏査で公開された地図に基づきます。地質だけでは、鉱床があるとは言えません。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:648"
+      "crates/chemifacta-godot/src/world_session.rs:715"
     ],
     "placeholders": []
   },
@@ -2574,7 +2597,7 @@
     "key": "RUST_WORLD_NOTE_SAMPLE_CUSTODY",
     "text": "調査を依頼した時点で、鉱石 1000 g、または溶媒の水に換算して 10 L の鹹水を実際の在庫から出し、試料として保管します。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:649"
+      "crates/chemifacta-godot/src/world_session.rs:716"
     ],
     "placeholders": []
   },
@@ -2582,7 +2605,7 @@
     "key": "RUST_WORLD_NOTE_POINT_ANALYSIS",
     "text": "分析したのは試料を採った地点だけです（半径 0 m）。周囲の資源の量や深さは分かりません。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:650"
+      "crates/chemifacta-godot/src/world_session.rs:717"
     ],
     "placeholders": []
   },
@@ -2590,7 +2613,7 @@
     "key": "RUST_WORLD_NOTE_RESOLUTION",
     "text": "鉱石の成分は質量分率で 1000 ppm 刻み、鹹水の塩類の総量は溶媒の水 1 L あたり 100 mg 刻みで測ります。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:651"
+      "crates/chemifacta-godot/src/world_session.rs:718"
     ],
     "placeholders": []
   },
@@ -2598,7 +2621,7 @@
     "key": "RUST_WORLD_NOTE_UNCERTAINTY",
     "text": "示している不確かさは、測定の刻み幅によるものだけです。地質のむら、校正の誤差、試料の偏りは含めていません。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:652"
+      "crates/chemifacta-godot/src/world_session.rs:719"
     ],
     "placeholders": []
   },
@@ -2606,7 +2629,7 @@
     "key": "RUST_WORLD_NOTE_SALT_CONVENTION",
     "text": "塩類の値は、保持している塩類の総量を溶媒の水で割ったものです。すべてが溶けているとは限りません。溶解平衡と析出は計算していません。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:653"
+      "crates/chemifacta-godot/src/world_session.rs:720"
     ],
     "placeholders": []
   },
@@ -2614,7 +2637,7 @@
     "key": "RUST_WORLD_NOTE_LIMITS",
     "text": "上限：同時に進める調査 16 件、保管する試料・調査記録 1024 件、一度に進める日数 3650 日、保存・読込のデータ 32 MiB。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:654"
+      "crates/chemifacta-godot/src/world_session.rs:721"
     ],
     "placeholders": []
   },
@@ -2622,7 +2645,7 @@
     "key": "RUST_WORLD_ERROR_SAMPLE_COMPONENT_MASS",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:666"
+      "crates/chemifacta-godot/src/world_session.rs:733"
     ],
     "placeholders": []
   },
@@ -2630,7 +2653,7 @@
     "key": "RUST_WORLD_ERROR_SAMPLE_MASS_RANGE",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:676"
+      "crates/chemifacta-godot/src/world_session.rs:743"
     ],
     "placeholders": []
   },
@@ -2638,7 +2661,7 @@
     "key": "RUST_WORLD_MINERAL_LIMESTONE",
     "text": "石灰岩",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:739",
+      "crates/chemifacta-godot/src/world_session.rs:806",
       "game/tests/sx1_smoke_test.gd:102"
     ],
     "placeholders": []
@@ -2647,7 +2670,7 @@
     "key": "RUST_WORLD_MINERAL_COAL",
     "text": "石炭",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:742"
+      "crates/chemifacta-godot/src/world_session.rs:809"
     ],
     "placeholders": []
   },
@@ -2655,7 +2678,7 @@
     "key": "RUST_WORLD_MINERAL_SULFUR",
     "text": "自然硫黄",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:745"
+      "crates/chemifacta-godot/src/world_session.rs:812"
     ],
     "placeholders": []
   },
@@ -2663,7 +2686,7 @@
     "key": "RUST_WORLD_MINERAL_HEMATITE",
     "text": "赤鉄鉱（Fe₂O₃）",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:748"
+      "crates/chemifacta-godot/src/world_session.rs:815"
     ],
     "placeholders": []
   },
@@ -2671,7 +2694,7 @@
     "key": "RUST_WORLD_MINERAL_PYRITE",
     "text": "黄鉄鉱（FeS₂）",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:751"
+      "crates/chemifacta-godot/src/world_session.rs:818"
     ],
     "placeholders": []
   },
@@ -2679,7 +2702,7 @@
     "key": "RUST_WORLD_SURVEY_ORE_SUMMARY",
     "text": "{name}の鉱石を見つけました。主成分 {} {:.2}%（±{:.2}%）。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:749",
+      "crates/chemifacta-godot/src/world_session.rs:822",
       "game/tests/sx1_smoke_test.gd:102"
     ],
     "placeholders": [
@@ -2693,7 +2716,7 @@
     "key": "RUST_WORLD_GEOLOGY_EVAPORITE",
     "text": "蒸発岩",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:766"
+      "crates/chemifacta-godot/src/world_session.rs:839"
     ],
     "placeholders": []
   },
@@ -2701,7 +2724,7 @@
     "key": "RUST_WORLD_GEOLOGY_ALLUVIUM",
     "text": "沖積層",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:767"
+      "crates/chemifacta-godot/src/world_session.rs:840"
     ],
     "placeholders": []
   },
@@ -2709,7 +2732,7 @@
     "key": "RUST_WORLD_GEOLOGY_CARBONATE",
     "text": "炭酸塩岩",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:769"
+      "crates/chemifacta-godot/src/world_session.rs:842"
     ],
     "placeholders": []
   },
@@ -2717,7 +2740,7 @@
     "key": "RUST_WORLD_GEOLOGY_COAL_SEDIMENTS",
     "text": "夾炭堆積層",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:772"
+      "crates/chemifacta-godot/src/world_session.rs:845"
     ],
     "placeholders": []
   },
@@ -2725,7 +2748,7 @@
     "key": "RUST_WORLD_GEOLOGY_SANDSTONE",
     "text": "砂岩",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:774"
+      "crates/chemifacta-godot/src/world_session.rs:847"
     ],
     "placeholders": []
   },
@@ -2733,7 +2756,7 @@
     "key": "RUST_WORLD_GEOLOGY_VOLCANIC",
     "text": "火山岩",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:775"
+      "crates/chemifacta-godot/src/world_session.rs:848"
     ],
     "placeholders": []
   },
@@ -2741,9 +2764,9 @@
     "key": "RUST_WORLD_SURVEY_GROUND_SUMMARY",
     "text": "地表は{name}です。主な成分：{components}。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:795",
-      "crates/chemifacta-godot/src/world_session.rs:1311",
-      "crates/chemifacta-godot/src/world_session.rs:1312",
+      "crates/chemifacta-godot/src/world_session.rs:868",
+      "crates/chemifacta-godot/src/world_session.rs:1384",
+      "crates/chemifacta-godot/src/world_session.rs:1385",
       "game/tests/sx1_smoke_test.gd:103"
     ],
     "placeholders": [
@@ -2755,9 +2778,8 @@
     "key": "RUST_WORLD_SURVEY_WATER_SUMMARY",
     "text": "水の試料：塩分 {} mg/L（±{} mg/L）。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:807",
-      "crates/chemifacta-godot/src/world_session.rs:1225",
-      "game/tests/sx1_smoke_test.gd:103",
+      "crates/chemifacta-godot/src/world_session.rs:880",
+      "crates/chemifacta-godot/src/world_session.rs:1298",
       "game/tests/sx1_smoke_test.gd:103"
     ],
     "placeholders": [
@@ -2769,7 +2791,7 @@
     "key": "RUST_WORLD_ERROR_INTEGER_RANGE",
     "text": "データに問題が見つかりました。直前の保存から再開してください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:841"
+      "crates/chemifacta-godot/src/world_session.rs:914"
     ],
     "placeholders": []
   },
@@ -2777,7 +2799,7 @@
     "key": "RUST_WORLD_ERROR_NOT_STARTED",
     "text": "地域がまだ用意されていません。保存データを読み込むか、はじめから始めてください。",
     "references": [
-      "crates/chemifacta-godot/src/world_session.rs:961"
+      "crates/chemifacta-godot/src/world_session.rs:1034"
     ],
     "placeholders": []
   },
@@ -2805,7 +2827,8 @@
     "key": "RUST_PLANET_ROUTE_ROAD",
     "text": "街道",
     "references": [
-      "crates/chemifacta-godot/src/planet_view.rs:58"
+      "crates/chemifacta-godot/src/planet_view.rs:60",
+      "game/tests/w2_smoke_test.gd:155"
     ],
     "placeholders": []
   },
@@ -2813,48 +2836,49 @@
     "key": "RUST_PLANET_ROUTE_SEA",
     "text": "海路",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:2706",
-      "crates/chemifacta-godot/src/planet_view.rs:59"
+      "crates/chemifacta-godot/src/economy_session.rs:2828",
+      "crates/chemifacta-godot/src/planet_view.rs:61",
+      "game/tests/w2_smoke_test.gd:136"
     ],
     "placeholders": []
   },
   {
     "key": "RUST_PLANET_CARGO_OTHER",
-    "text": "TODO(仮) その他の品目",
+    "text": "その他の品目",
     "references": [
-      "crates/chemifacta-godot/src/planet_view.rs:51"
+      "crates/chemifacta-godot/src/planet_view.rs:53"
     ],
     "placeholders": []
   },
   {
     "key": "RUST_PLANET_REASON_NO_CONTAINER",
-    "text": "TODO(仮) 合う容器がありません",
-    "references": [
-      "crates/chemifacta-godot/src/planet_view.rs:66"
-    ],
-    "placeholders": []
-  },
-  {
-    "key": "RUST_PLANET_REASON_CORROSIVE",
-    "text": "TODO(仮) 腐食に耐える容器がありません",
+    "text": "合う容器がありません",
     "references": [
       "crates/chemifacta-godot/src/planet_view.rs:68"
     ],
     "placeholders": []
   },
   {
-    "key": "RUST_PLANET_REASON_TEMPERATURE",
-    "text": "TODO(仮) 容器が耐えられる温度ではありません",
+    "key": "RUST_PLANET_REASON_CORROSIVE",
+    "text": "腐食に耐える容器がありません",
     "references": [
       "crates/chemifacta-godot/src/planet_view.rs:70"
     ],
     "placeholders": []
   },
   {
-    "key": "RUST_PLANET_REASON_PRESSURE",
-    "text": "TODO(仮) 容器が耐えられる圧力ではありません",
+    "key": "RUST_PLANET_REASON_TEMPERATURE",
+    "text": "容器が耐えられる温度ではありません",
     "references": [
       "crates/chemifacta-godot/src/planet_view.rs:72"
+    ],
+    "placeholders": []
+  },
+  {
+    "key": "RUST_PLANET_REASON_PRESSURE",
+    "text": "容器が耐えられる圧力ではありません",
+    "references": [
+      "crates/chemifacta-godot/src/planet_view.rs:74"
     ],
     "placeholders": []
   },
@@ -2862,8 +2886,8 @@
     "key": "RUST_PLANET_ERROR_FUNDS",
     "text": "資金が足りません（必要 {} 銀）。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:2716",
-      "crates/chemifacta-godot/src/planet_view.rs:119"
+      "crates/chemifacta-godot/src/economy_session.rs:2838",
+      "crates/chemifacta-godot/src/planet_view.rs:123"
     ],
     "placeholders": [
       "{}"
@@ -2873,8 +2897,9 @@
     "key": "RUST_PLANET_ERROR_NO_ROUTE",
     "text": "この二つの地域の間に {} はありません。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:2703",
-      "crates/chemifacta-godot/src/planet_view.rs:123"
+      "crates/chemifacta-godot/src/economy_session.rs:2825",
+      "crates/chemifacta-godot/src/planet_view.rs:127",
+      "game/tests/w2_smoke_test.gd:136"
     ],
     "placeholders": [
       "{}"
@@ -2884,7 +2909,7 @@
     "key": "RUST_PLANET_ERROR_CARGO",
     "text": "{} は {} では運べません（{}）。",
     "references": [
-      "crates/chemifacta-godot/src/planet_view.rs:131"
+      "crates/chemifacta-godot/src/planet_view.rs:135"
     ],
     "placeholders": [
       "{}",
@@ -2894,17 +2919,17 @@
   },
   {
     "key": "RUST_PLANET_ERROR_CAPACITY",
-    "text": "TODO(仮) この経路で今日送れる量を超えています。量を減らすか、翌日に送ってください。",
+    "text": "この経路で今日送れる量を超えています。量を減らすか、翌日に送ってください。",
     "references": [
-      "crates/chemifacta-godot/src/planet_view.rs:138"
+      "crates/chemifacta-godot/src/planet_view.rs:142"
     ],
     "placeholders": []
   },
   {
     "key": "RUST_PLANET_ERROR_UNSUPPORTED",
-    "text": "TODO(仮) この地域には、まだ拠点を置けません。",
+    "text": "この地域には、まだ拠点を置けません。",
     "references": [
-      "crates/chemifacta-godot/src/planet_view.rs:140"
+      "crates/chemifacta-godot/src/planet_view.rs:144"
     ],
     "placeholders": []
   },
@@ -2912,8 +2937,30 @@
     "key": "RUST_PLANET_ERROR_AMOUNT",
     "text": "送れる量は、倉庫の在庫までです。",
     "references": [
-      "crates/chemifacta-godot/src/economy_session.rs:1651",
-      "crates/chemifacta-godot/src/planet_view.rs:98"
+      "crates/chemifacta-godot/src/economy_session.rs:1657",
+      "crates/chemifacta-godot/src/planet_view.rs:100",
+      "game/tests/w2_smoke_test.gd:140"
+    ],
+    "placeholders": []
+  },
+  {
+    "key": "RUST_REGION_ERROR_NO_BASE",
+    "text": "この地域には拠点がありません。惑星の画面で拠点を置いてください。",
+    "references": [
+      "crates/chemifacta-godot/src/economy_session/regions.rs:46",
+      "crates/chemifacta-godot/src/economy_session.rs:2148",
+      "crates/chemifacta-godot/src/planet_view.rs:102"
+    ],
+    "placeholders": []
+  },
+  {
+    "key": "RUST_REGION_ERROR_FACTORY_SITE",
+    "text": "工場を建てるには、この地域に工場用地が必要です。惑星の画面で置いてください。",
+    "references": [
+      "crates/chemifacta-godot/src/economy_session/regions.rs:150",
+      "crates/chemifacta-godot/src/economy_session.rs:2149",
+      "crates/chemifacta-godot/src/planet_view.rs:103",
+      "game/tests/w3_smoke_test.gd:244"
     ],
     "placeholders": []
   }

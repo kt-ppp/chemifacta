@@ -1,10 +1,19 @@
 extends Node
 ## Region state survives navigation; DTO contains only map data and observations.
+## `session` is region 1's WorldSession (the founding region, lent to the
+## native planet). W3: `region` is the planet region the regional screens show
+## (「表示中の地域」); for regions 2.. `view` is a display snapshot of that
+## region loaded from the planet after every change. Display never affects
+## the simulation: every region advances by the same rules in the planet.
 const SAVE_PATH := "user://region-world.json"
+const DEFAULT_SELECTED := Vector2(20000,20000)
 var session: WorldSession
 var dto: Dictionary = {}
 var last_error := ""
-var selected := Vector2(20000,20000)
+var selected := DEFAULT_SELECTED
+var region := 1
+var view: WorldSession
+var _selected_by_region: Dictionary = {}
 
 func ensure_data() -> Dictionary:
 	if session == null:
@@ -19,7 +28,7 @@ func accept(result: Dictionary) -> Dictionary:
 	last_error = ""
 	# Explicit adapter; persistence JSON is never read to construct a map.
 	var terrain: Dictionary = result.terrain
-	dto = {"ok":true,"seed":result.seed,"day":result.day,"side":terrain.side,"spacing_m":float(terrain.spacing_m),"extent_m":float(terrain.extent_m),"elevations_m":PackedFloat32Array(terrain.elevations_m),"geology":terrain.geology,"lakes":result.lakes,"rivers":[],"cities":[],"sites":result.sites,"facilities":result.facilities,"knowledge":[],"pending_surveys":result.pending_surveys,"lake_level_m":0.0}
+	dto = {"ok":true,"region":region,"seed":result.seed,"day":result.day,"side":terrain.side,"spacing_m":float(terrain.spacing_m),"extent_m":float(terrain.extent_m),"elevations_m":PackedFloat32Array(terrain.elevations_m),"geology":terrain.geology,"lakes":result.lakes,"rivers":[],"cities":[],"sites":result.sites,"facilities":result.facilities,"knowledge":[],"pending_surveys":result.pending_surveys,"lake_level_m":0.0}
 	if not dto.lakes.is_empty():
 		dto.lake_level_m = float(dto.lakes[0].surface_elevation_m)
 	for river in result.rivers:
@@ -55,8 +64,74 @@ func advance(days: int) -> Dictionary:
 	ensure_data()
 	if SandboxWorkspace.active:
 		var result: Dictionary = SandboxWorkspace.advance_days(days)
-		return result if not result.get("ok", false) else session.get_view()
+		return result if not result.get("ok", false) else refresh_view()
 	return accept(session.advance_days(days))
+
+## Show another region with a base. Only the screens change.
+func set_region(number: int) -> Dictionary:
+	ensure_data()
+	if number == region:
+		return refresh_view()
+	if number != 1 and not SandboxWorkspace.active:
+		return {"ok": false}
+	if SandboxWorkspace.active:
+		var shown: Dictionary = SandboxWorkspace.set_displayed_region(number)
+		if not shown.get("ok", false): return shown
+	_selected_by_region[region] = selected
+	region = number
+	selected = _selected_by_region.get(number, DEFAULT_SELECTED)
+	return refresh_view()
+
+## Reload the shown region's map and observations (after a day, a survey, a
+## factory or a load). A region that is no longer available falls back to 1.
+func refresh_view() -> Dictionary:
+	ensure_data()
+	if region != 1:
+		if view == null: view = WorldSession.new()
+		var loaded: Dictionary = SandboxWorkspace.session.call("load_region_view", view, region) if SandboxWorkspace.active else {"ok": false}
+		if loaded.get("ok", false):
+			return accept(loaded)
+		region = 1
+		selected = _selected_by_region.get(1, DEFAULT_SELECTED)
+	return accept(session.get_view())
+
+## The WorldSession of the shown region (snapshots for regions 2..).
+func view_session() -> WorldSession:
+	ensure_data()
+	return session if region == 1 or view == null else view
+
+## Back to the founding region after a new game or a load (the screens'
+## choice is not part of the simulation).
+func reset_region() -> void:
+	region = 1
+	_selected_by_region.clear()
+	selected = DEFAULT_SELECTED
+
+## Name keys of the regions with a base: [{region, name_key, city_name_key, …}].
+func regions() -> Array:
+	if not SandboxWorkspace.active or SandboxWorkspace.session == null:
+		return [{"region": 1, "name_key": "planet.region.salt_basin", "city_name_key": "planet.city.salt_basin"}]
+	var listed: Dictionary = SandboxWorkspace.session.call("region_list")
+	return listed.get("regions", []) if listed.get("ok", false) else []
+
+func region_info(number: int = -1) -> Dictionary:
+	var wanted := region if number < 0 else number
+	for item: Dictionary in regions():
+		if int(item.region) == wanted:
+			return item
+	return {"region": wanted, "name_key": "", "city_name_key": "", "analysis_days": 2}
+
+func region_name(number: int = -1) -> String:
+	var key := str(region_info(number).get("name_key", ""))
+	return tr(key) if not key.is_empty() else ""
+
+func city_name(number: int = -1) -> String:
+	var key := str(region_info(number).get("city_name_key", ""))
+	return tr(key) if not key.is_empty() else ""
+
+## 「{画面名}（{地域名}）」 for the region-bound screens (地域・地図・立地).
+func screen_title(name: String) -> String:
+	return tr("region_workspace.screen_title") % [name, region_name()]
 
 func save_world() -> Dictionary:
 	if SandboxWorkspace.active: return NotebookWorkspace.save_workspace()
@@ -76,7 +151,7 @@ func save_world() -> Dictionary:
 func load_world() -> Dictionary:
 	if SandboxWorkspace.active:
 		var restored: Dictionary = NotebookWorkspace.load_workspace()
-		return session.get_view() if restored.get("ok", false) else restored
+		return refresh_view() if restored.get("ok", false) else restored
 	ensure_data()
 	var file := FileAccess.open(SAVE_PATH,FileAccess.READ)
 	if file == null: return {"ok":false,"error":{"message":tr("region_workspace.load_world.message")}}

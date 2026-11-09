@@ -1,0 +1,921 @@
+//! W3: the regional screens' operations for any established planet region.
+//!
+//! Every function takes a planet region number. Region 1 runs the same code
+//! as before W3 (its M10 world is lent to the WorldSession, its M14 runtime
+//! to `regional`), so its results do not change. Regions 2.. act on their
+//! part of the planet World only: the region's M10 world and M14 runtime from
+//! the World, its held field samples from the economy document
+//! (`State::region_samples`) and the one institution economy. A command
+//! commits the region, its samples and the economy together, or nothing.
+use super::*;
+use crate::planet_view::Refusal;
+use crate::world_session::{SURVEY_DAYS, WorldState};
+use chemifacta_planet::{BaseKind, RegionNumber, ledger_region};
+
+/// Days from sampling to the analysis result in region `n` (W3 design 2):
+/// 2 at the central laboratory (region 1) or with a research station there;
+/// otherwise the sample travels to the central laboratory first, 2 days plus
+/// the fewest planet-route days from `n` to region 1.
+pub(crate) fn analysis_days(planet: &World, n: RegionNumber) -> Result<u64, String> {
+    if n == HOME_REGION
+        || planet
+            .knowledge()
+            .region(n)
+            .map_err(planet_error)?
+            .bases
+            .iter()
+            .any(|b| b.kind == BaseKind::ResearchStation)
+    {
+        return Ok(SURVEY_DAYS);
+    }
+    let travel = planet
+        .config()
+        .route_days_between(n, HOME_REGION)
+        .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
+    Ok(SURVEY_DAYS + travel)
+}
+
+/// Region `n`'s M10 world joined with its held samples (n ≥ 2).
+pub(super) fn region_world(
+    planet: &World,
+    n: RegionNumber,
+    ledger: SampleLedger,
+) -> Result<WorldState, String> {
+    let state = planet
+        .region(n)
+        .map_err(|_| crate::translation::source("RUST_REGION_ERROR_NO_BASE").to_string())?;
+    Ok(WorldState::with_samples(
+        state.region().clone(),
+        ledger,
+        state.industry().industrial_ore_extracted().clone(),
+        analysis_days(planet, n)?,
+    ))
+}
+
+/// After a planet day: publish region `n`'s due analyses into its world.
+pub(super) fn publish_region_samples(
+    planet: &mut World,
+    n: RegionNumber,
+    ledger: &SampleLedger,
+) -> Result<SampleLedger, String> {
+    let mut world = region_world(planet, n, ledger.clone())?;
+    world.publish_surveys()?;
+    world.validate_samples()?;
+    let ledger = world.ledger();
+    let region = world.region;
+    planet
+        .with_region(n, |r, _, _| {
+            *r = region;
+            Ok(())
+        })
+        .map_err(planet_error)?;
+    Ok(ledger)
+}
+
+fn region_arg(region: i64) -> Result<RegionNumber, String> {
+    region_number(region)
+}
+
+/// A region other than 1, taken out of the planet for one command.
+struct Remote {
+    number: RegionNumber,
+    world: WorldState,
+    runtime: RegionalIndustry,
+    map: crate::regional_view::RegionalMap,
+}
+
+impl EconomySession {
+    fn planet_ref(&self) -> Result<&World, String> {
+        self.planet
+            .as_ref()
+            .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION").into())
+    }
+    fn remote(&self, n: RegionNumber) -> Result<Remote, String> {
+        let planet = self.planet_ref()?;
+        let ledger = self
+            .live()?
+            .region_samples
+            .get(&n)
+            .cloned()
+            .unwrap_or_default();
+        let world = region_world(planet, n, ledger)?;
+        let runtime = planet.region(n).map_err(planet_error)?.industry().clone();
+        let map = crate::regional_view::RegionalMap::new(&world.region);
+        Ok(Remote {
+            number: n,
+            world,
+            runtime,
+            map,
+        })
+    }
+    /// Commit a remote region, its samples and the economy document together.
+    fn commit_remote(&mut self, mut next: State, remote: Remote) -> Result<(), String> {
+        remote.world.validate_samples()?;
+        remote
+            .runtime
+            .validate(&remote.world.region)
+            .map_err(regional_error)?;
+        let ledger = remote.world.ledger();
+        let mut planet = self.planet_ref()?.clone();
+        let (region, runtime) = (remote.world.region, remote.runtime);
+        planet
+            .with_region(remote.number, |r, i, _| {
+                *r = region;
+                *i = runtime;
+                Ok(())
+            })
+            .map_err(planet_error)?;
+        if ledger.is_empty() {
+            next.region_samples.remove(&remote.number);
+        } else {
+            next.region_samples.insert(remote.number, ledger);
+        }
+        next.validate()?;
+        self.planet = Some(planet);
+        self.state = Some(next);
+        Ok(())
+    }
+    /// The screen rule for building a factory outside region 1 (W3 design 2):
+    /// the region needs a factory site.
+    fn factory_site(&self, n: RegionNumber) -> Result<(), String> {
+        let bases = &self
+            .planet_ref()?
+            .knowledge()
+            .region(n)
+            .map_err(planet_error)?
+            .bases;
+        if bases.iter().any(|b| b.kind == BaseKind::FactorySite) {
+            Ok(())
+        } else {
+            Err(crate::translation::source("RUST_REGION_ERROR_FACTORY_SITE").into())
+        }
+    }
+    fn region_factory_quote(
+        &self,
+        n: RegionNumber,
+        candidate: i64,
+        route: chemifacta_process::soda::SodaRoute,
+        settings: chemifacta_process::soda::SodaSettings,
+        capacity_factor: f64,
+    ) -> Result<
+        (
+            chemifacta_economy::regional::FactoryQuote,
+            chemifacta_world::Region,
+        ),
+        String,
+    > {
+        self.factory_site(n)?;
+        let planet = self.planet_ref()?;
+        let quote = planet
+            .quote_factory(
+                n,
+                NodeId(u32::try_from(candidate).map_err(err)?),
+                route,
+                settings,
+                chemifacta_economy::regional::FactorySize::Pilot,
+                capacity_factor,
+            )
+            .map_err(planet_error)?;
+        Ok((
+            quote,
+            planet.region(n).map_err(planet_error)?.region().clone(),
+        ))
+    }
+    fn region_factory_build(
+        &mut self,
+        world: Gd<WorldSession>,
+        n: RegionNumber,
+        candidate: i64,
+        route: chemifacta_process::soda::SodaRoute,
+        settings: chemifacta_process::soda::SodaSettings,
+        capacity_factor: f64,
+    ) -> VarDictionary {
+        if let Err(e) = self.factory_site(n) {
+            return response(Err(e));
+        }
+        let candidate = match u32::try_from(candidate) {
+            Ok(c) => NodeId(c),
+            Err(e) => return response(Err(err(e))),
+        };
+        let result = self.planet_command(world, |planet| {
+            let id = planet
+                .build_factory(
+                    n,
+                    candidate,
+                    route,
+                    settings,
+                    chemifacta_economy::regional::FactorySize::Pilot,
+                    capacity_factor,
+                )
+                .map_err(|e| Refusal::from(planet_error(e)))?;
+            let start_day = planet
+                .region(n)
+                .map_err(crate::planet_view::refusal)?
+                .industry()
+                .factories()[&id]
+                .start_day;
+            Ok(json!({"factory_id": id, "start_day": start_day, "region": n}))
+        });
+        match result {
+            Ok(v) => dictionary(v),
+            Err(Refusal::Player(message)) => failure("sandbox", &message),
+            Err(Refusal::Internal(detail)) => response(Err(detail)),
+        }
+    }
+}
+
+#[godot_api(secondary)]
+impl EconomySession {
+    /// Regions with a base, for 「表示中の地域」: number, name keys, base
+    /// kinds and analysis days. Cheap (no planet view). Region 1 only before
+    /// the regional game starts.
+    #[func]
+    fn region_list(&self) -> VarDictionary {
+        response((|| {
+            let Some(planet) = &self.planet else {
+                let slot = planet_config()?.slot(HOME_REGION).map_err(planet_error)?;
+                return Ok(json!({"ok": true, "displayed": HOME_REGION, "regions": [
+                    {"region": HOME_REGION, "name_key": slot.name_key,
+                     "city_name_key": slot.city_name_key, "has_factory_site": false,
+                     "has_research_station": false, "analysis_days": SURVEY_DAYS}]}));
+            };
+            let mut regions = Vec::new();
+            for &n in planet.regions().keys() {
+                let slot = planet.config().slot(n).map_err(planet_error)?;
+                let bases = &planet.knowledge().region(n).map_err(planet_error)?.bases;
+                regions.push(json!({"region": n, "name_key": slot.name_key,
+                    "city_name_key": slot.city_name_key,
+                    "has_factory_site": bases.iter().any(|b| b.kind == BaseKind::FactorySite),
+                    "has_research_station": bases.iter().any(|b| b.kind == BaseKind::ResearchStation),
+                    "analysis_days": analysis_days(planet, n)?}));
+            }
+            Ok(
+                json!({"ok": true, "displayed": planet.displayed().unwrap_or(HOME_REGION),
+                "regions": regions}),
+            )
+        })())
+    }
+
+    /// Fill `target` with region `region`'s map, observations and pending
+    /// samples (n ≥ 2; region 1's view is the WorldSession itself). The
+    /// snapshot is for display and the location comparison only.
+    #[func]
+    fn load_region_view(&self, mut target: Gd<WorldSession>, region: i64) -> VarDictionary {
+        response((|| {
+            let n = region_arg(region)?;
+            if n == HOME_REGION {
+                return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
+            }
+            let remote = self.remote(n)?;
+            target.bind_mut().replace_world(remote.world);
+            let mut view = target.bind().public_view()?;
+            view["region"] = json!(n);
+            Ok(view)
+        })())
+    }
+
+    /// 試料の採取 in any region with a base. Outside region 1 without a
+    /// research station the result arrives later (`analysis_days`).
+    #[func]
+    fn request_regional_survey_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+    ) -> VarDictionary {
+        let n = match region_arg(region) {
+            Ok(n) => n,
+            Err(e) => return response(Err(e)),
+        };
+        if n == HOME_REGION {
+            return self.request_regional_survey(world, x_m, z_m);
+        }
+        response((|| {
+            let Remote {
+                number,
+                mut world,
+                mut runtime,
+                map,
+            } = self.remote(n)?;
+            let mut next = self.live()?.clone();
+            world.request_survey_with(x_m, z_m, true, |region, position, liters| {
+                let parcel = runtime
+                    .extract_surface_water(region, position, liters)
+                    .map_err(regional_error)?;
+                region.surface_water_sample(position, parcel).map_err(err)
+            })?;
+            if let Some(ore) = world.last_sample_ore()? {
+                runtime.record_ore_survey(&ore).map_err(regional_error)?;
+            }
+            next.economy
+                .charge_survey_in(ledger_region(number))
+                .map_err(econ_error)?;
+            let due_day = world.last_due_day().ok_or("sample")?;
+            let analysis = world.analysis_days;
+            self.commit_remote(
+                next,
+                Remote {
+                    number,
+                    world,
+                    runtime,
+                    map,
+                },
+            )?;
+            let mut view = self.remote(n)?.world.view()?;
+            view["region"] = json!(n);
+            view["analysis_days"] = json!(analysis);
+            view["due_day"] = json!(due_day);
+            Ok(view)
+        })())
+    }
+
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The region-1 quote inputs plus the region.
+    fn quote_factory_known_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        candidate: i64,
+        method: GString,
+        conditions_json: GString,
+        capacity_factor: f64,
+        notebook: Gd<NotebookSession>,
+    ) -> VarDictionary {
+        let n = match region_arg(region) {
+            Ok(n) => n,
+            Err(e) => return response(Err(e)),
+        };
+        if n == HOME_REGION {
+            return self.quote_factory_known(
+                world,
+                candidate,
+                method,
+                conditions_json,
+                capacity_factor,
+                notebook,
+            );
+        }
+        response((|| {
+            let (route, settings) =
+                factory_conditions(&method.to_string(), &conditions_json.to_string())?;
+            let conditions = settings
+                .ammonia_recovery_conditions
+                .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
+            let (quote, region) =
+                self.region_factory_quote(n, candidate, route, settings, capacity_factor)?;
+            let mut value = known_factory_quote(
+                &quote,
+                self.live()?.economy.player_view().day,
+                crate::industry_session::known_recovery_prediction(
+                    notebook.bind().notebook(),
+                    &conditions,
+                ),
+                &region,
+            );
+            value["region"] = json!(n);
+            Ok(value)
+        })())
+    }
+
+    #[func]
+    fn build_factory_conditions_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        candidate: i64,
+        method: GString,
+        conditions_json: GString,
+        capacity_factor: f64,
+    ) -> VarDictionary {
+        let n = match region_arg(region) {
+            Ok(n) => n,
+            Err(e) => return response(Err(e)),
+        };
+        if n == HOME_REGION {
+            return self.build_factory_conditions(
+                world,
+                candidate,
+                method,
+                conditions_json,
+                capacity_factor,
+            );
+        }
+        match factory_conditions(&method.to_string(), &conditions_json.to_string()) {
+            Ok((route, settings)) => {
+                self.region_factory_build(world, n, candidate, route, settings, capacity_factor)
+            }
+            Err(e) => response(Err(e)),
+        }
+    }
+
+    #[func]
+    fn quote_factory_scaled_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        candidate: i64,
+        method: GString,
+        recovery: f64,
+        capacity_factor: f64,
+    ) -> VarDictionary {
+        let n = match region_arg(region) {
+            Ok(n) => n,
+            Err(e) => return response(Err(e)),
+        };
+        if n == HOME_REGION {
+            return self.quote_factory_scaled(world, candidate, method, recovery, capacity_factor);
+        }
+        response((|| {
+            let (route, settings) = factory_settings(&method.to_string(), recovery)?;
+            let (quote, region) =
+                self.region_factory_quote(n, candidate, route, settings, capacity_factor)?;
+            let mut value = crate::regional_view::quote_view(
+                &quote,
+                self.live()?.economy.player_view().day,
+                &region,
+            );
+            value["region"] = json!(n);
+            Ok(value)
+        })())
+    }
+
+    #[func]
+    fn build_factory_scaled_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        candidate: i64,
+        method: GString,
+        recovery: f64,
+        capacity_factor: f64,
+    ) -> VarDictionary {
+        let n = match region_arg(region) {
+            Ok(n) => n,
+            Err(e) => return response(Err(e)),
+        };
+        if n == HOME_REGION {
+            return self.build_factory_scaled(world, candidate, method, recovery, capacity_factor);
+        }
+        match factory_settings(&method.to_string(), recovery) {
+            Ok((route, settings)) => {
+                self.region_factory_build(world, n, candidate, route, settings, capacity_factor)
+            }
+            Err(e) => response(Err(e)),
+        }
+    }
+
+    #[func]
+    fn environment_view_in(&self, region: i64, mode: GString) -> VarDictionary {
+        let n = match region_arg(region) {
+            Ok(n) => n,
+            Err(e) => return response(Err(e)),
+        };
+        if n == HOME_REGION {
+            return self.environment_view(mode);
+        }
+        response((|| {
+            let remote = self.remote(n)?;
+            crate::regional_view::environment_view(&remote.runtime, &remote.map, &mode.to_string())
+        })())
+    }
+
+    /// Factories and warehouse of a region, with its city's market and
+    /// merchant (the screen's sale dialogs and their limits).
+    #[func]
+    fn get_regional_state_known_in(&self, region: i64) -> VarDictionary {
+        let n = match region_arg(region) {
+            Ok(n) => n,
+            Err(e) => return response(Err(e)),
+        };
+        if n == HOME_REGION {
+            return response((|| {
+                let state = self.live()?;
+                let mut view =
+                    crate::regional_view::industry_view(self.regional.as_ref(), &state.product)?;
+                sanitize_factory_state(
+                    &mut view,
+                    self.regional.as_ref(),
+                    &state.factory_recovery_history,
+                );
+                view["market"] = serde_json::to_value(state.economy.market_view()).map_err(err)?;
+                view["exports"] = serde_json::to_value(state.economy.export_view()).map_err(err)?;
+                view["region"] = json!(HOME_REGION);
+                Ok(view)
+            })());
+        }
+        response((|| {
+            let remote = self.remote(n)?;
+            let empty = Vessel::empty(VesselSpec::beaker(1e6));
+            let mut view = crate::regional_view::industry_view(Some(&remote.runtime), &empty)?;
+            // Recovery readouts are recorded for region 1's factories only.
+            sanitize_factory_state(&mut view, Some(&remote.runtime), &[]);
+            let economy = &self.live()?.economy;
+            view["market"] = serde_json::to_value(economy.market_view_in(n).map_err(econ_error)?)
+                .map_err(err)?;
+            view["exports"] = serde_json::to_value(economy.export_view_in(n).map_err(econ_error)?)
+                .map_err(err)?;
+            view["region"] = json!(n);
+            Ok(view)
+        })())
+    }
+
+    #[func]
+    fn market_quote_component_in(&self, region: i64, component: GString) -> VarDictionary {
+        self.region_quote(region, component, false)
+    }
+    #[func]
+    fn export_quote_component_in(&self, region: i64, component: GString) -> VarDictionary {
+        self.region_quote(region, component, true)
+    }
+    #[func]
+    fn sell_market_component_in(&mut self, region: i64, component: GString) -> VarDictionary {
+        self.region_sale(region, component, false)
+    }
+    #[func]
+    fn sell_export_component_in(&mut self, region: i64, component: GString) -> VarDictionary {
+        self.region_sale(region, component, true)
+    }
+
+    /// Deliver an order from the shown region's warehouse (`vessel` =
+    /// "warehouse") or from a bench vessel (region 1's central laboratory).
+    /// An order is delivered only in its city's region: otherwise the reply
+    /// is `{"ok": false, "error": {"kind": "order_region", "order_region": n}}`
+    /// and the screen writes the sentence (W3 design 4).
+    #[func]
+    fn submit_order_in(
+        &mut self,
+        id: GString,
+        lab: Gd<LabSession>,
+        vessel: GString,
+        region: i64,
+    ) -> VarDictionary {
+        let n = match region_arg(region) {
+            Ok(n) => n,
+            Err(e) => return response(Err(e)),
+        };
+        let from = if vessel == "warehouse" {
+            n
+        } else {
+            HOME_REGION
+        };
+        let order_region = self.live().ok().and_then(|s| {
+            s.economy
+                .player_view()
+                .orders
+                .into_iter()
+                .find(|o| o.id == id.to_string())
+                .map(|o| o.region)
+        });
+        if let Some(order_region) = order_region
+            && order_region != from
+        {
+            return dictionary(json!({"ok": false, "error": {"kind": "order_region",
+                "message": "", "order_region": order_region, "region": from}}));
+        }
+        if from == HOME_REGION {
+            return self.submit_order(id, lab, vessel);
+        }
+        response((|| {
+            let mut remote = self.remote(n)?;
+            let mut next = self.live()?.clone();
+            let material = crate::regional_view::warehouse_vessel(&remote.runtime)?;
+            let report = next
+                .economy
+                .submit_order_in(&id.to_string(), &material, n)
+                .map_err(econ_error)?;
+            if report.consume_submission {
+                consume_product(&mut remote.runtime)?;
+            }
+            let conditions = next
+                .economy
+                .player_view()
+                .orders
+                .into_iter()
+                .find(|o| o.id == id.to_string())
+                .ok_or("order")?;
+            let messages = crate::challenge_session::failure_messages(
+                &report.inspection,
+                chemifacta_challenge::AcceptanceConditions {
+                    minimum_nacl_mass_fraction: conditions.minimum_mass_fraction,
+                    minimum_mass_kg: conditions.minimum_mass_kg,
+                },
+            );
+            let view = next.view()?;
+            self.commit_remote(next, remote)?;
+            Ok(
+                json!({"ok":true,"report":report.inspection,"credited_funds":report.credited_funds,
+                "failure_messages":messages,"region":n,"state":view}),
+            )
+        })())
+    }
+
+    /// 研究ノートの「現地の記録」(W3 design 6): every expedition report, as
+    /// codes (region, climate zone, geology classes, resource kinds) ordered
+    /// by day and region. The screen writes the sentences from its catalog.
+    /// They are not observations or measurements and never claim evidence.
+    #[func]
+    fn field_records(&self, world: Gd<WorldSession>) -> VarDictionary {
+        planet_response((|| {
+            let planet = self.assembled(&world)?;
+            let mut reports: Vec<_> = planet
+                .knowledge()
+                .regions()
+                .values()
+                .filter_map(|k| k.report.clone())
+                .collect();
+            reports.sort_by_key(|r| (r.day, r.region));
+            let records = reports
+                .iter()
+                .enumerate()
+                .map(|(index, r)| {
+                    let slot = planet.config().slot(r.region).map_err(err)?;
+                    Ok(
+                        json!({"number": index + 1, "region": r.region, "day": r.day,
+                        "name_key": slot.name_key, "city_name_key": slot.city_name_key,
+                        "climate": serde_json::to_value(r.climate_zone).map_err(err)?,
+                        "geology": r.geology.iter().map(|(g, p)| Ok(json!({
+                            "code": serde_json::to_value(g).map_err(err)?, "percent": p})))
+                            .collect::<Result<Vec<_>, String>>()?,
+                        "resources": serde_json::to_value(&r.resources).map_err(err)?}),
+                    )
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            Ok(json!({"ok": true, "records": records}))
+        })())
+    }
+}
+
+impl EconomySession {
+    fn region_quote(&self, region: i64, component: GString, exported: bool) -> VarDictionary {
+        let n = match region_arg(region) {
+            Ok(n) => n,
+            Err(e) => return response(Err(e)),
+        };
+        if n == HOME_REGION {
+            return if exported {
+                self.export_quote_component(component)
+            } else {
+                self.market_quote_component(component)
+            };
+        }
+        response((|| {
+            // Outside region 1 a warehouse holds soda ash only.
+            if component != "Na2CO3" {
+                return Err(crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT").into());
+            }
+            let remote = self.remote(n)?;
+            regional_quote(
+                self.live()?,
+                &remote.runtime,
+                &remote.map,
+                n,
+                &component.to_string(),
+                exported,
+            )
+        })())
+    }
+    fn region_sale(&mut self, region: i64, component: GString, exported: bool) -> VarDictionary {
+        let n = match region_arg(region) {
+            Ok(n) => n,
+            Err(e) => return response(Err(e)),
+        };
+        if n == HOME_REGION {
+            return if exported {
+                self.sell_export_component(component)
+            } else {
+                self.sell_market_component(component)
+            };
+        }
+        response((|| {
+            if component != "Na2CO3" {
+                return Err(crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT").into());
+            }
+            let mut remote = self.remote(n)?;
+            let mut next = self.live()?.clone();
+            let (runtime, mut result) = regional_sale(
+                &mut next,
+                remote.runtime.clone(),
+                &remote.map,
+                n,
+                &component.to_string(),
+                exported,
+            )?;
+            remote.runtime = runtime;
+            self.commit_remote(next, remote)?;
+            result["state"] = self.live()?.view()?;
+            Ok(result)
+        })())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chemifacta_economy::LedgerCategory;
+    use chemifacta_world::Position;
+
+    /// A funded planet whose port (region 2) has a factory site.
+    fn port_planet() -> (World, State) {
+        let mut state = State::new(123).unwrap();
+        state
+            .economy
+            .credit(LedgerCategory::Sale, 100_000_000, "W3 test capital")
+            .unwrap();
+        let mut planet = World::new(
+            planet_config().unwrap().clone(),
+            8141,
+            state.economy.clone(),
+        )
+        .unwrap();
+        planet.send_expedition(2).unwrap();
+        while planet.knowledge().region(2).unwrap().report.is_none() {
+            planet.advance_day().unwrap();
+        }
+        planet.establish(2, BaseKind::FactorySite).unwrap();
+        state.economy = planet.economy().clone();
+        (planet, state)
+    }
+
+    fn city(planet: &World, n: RegionNumber) -> Position {
+        planet.region(n).unwrap().region().truth().cities()[0].position
+    }
+
+    #[test]
+    fn analysis_days_follow_the_bases_and_the_routes() {
+        let (mut planet, _) = port_planet();
+        assert_eq!(analysis_days(&planet, 1).unwrap(), SURVEY_DAYS);
+        assert_eq!(analysis_days(&planet, 2).unwrap(), SURVEY_DAYS + 10);
+        planet.establish(2, BaseKind::ResearchStation).unwrap();
+        assert_eq!(analysis_days(&planet, 2).unwrap(), SURVEY_DAYS);
+        assert!(region_world(&planet, 3, SampleLedger::default()).is_err());
+    }
+
+    #[test]
+    fn a_remote_sample_reports_on_its_due_day_and_survives_the_document() {
+        let (mut planet, mut state) = port_planet();
+        let home = planet.region(1).unwrap().region().save_json().unwrap();
+        let mut world = region_world(&planet, 2, SampleLedger::default()).unwrap();
+        let mut runtime = planet.region(2).unwrap().industry().clone();
+        let at = city(&planet, 2);
+        world
+            .request_survey_with(
+                i64::from(at.x_m) + 500,
+                i64::from(at.z_m) - 500,
+                true,
+                |region, position, liters| {
+                    let parcel = runtime
+                        .extract_surface_water(region, position, liters)
+                        .map_err(regional_error)?;
+                    region.surface_water_sample(position, parcel).map_err(err)
+                },
+            )
+            .unwrap();
+        let due = world.last_due_day().unwrap();
+        assert_eq!(due, planet.day() + SURVEY_DAYS + 10);
+        let ledger = world.ledger();
+        let (region, industry) = (world.region, runtime);
+        planet
+            .with_region(2, |r, i, _| {
+                *r = region;
+                *i = industry;
+                Ok(())
+            })
+            .unwrap();
+        state.region_samples.insert(2, ledger);
+        // The economy document keeps the sample with its 12-day delay.
+        let document = serde_json::to_string(&state).unwrap();
+        assert!(
+            document.contains("\"region_samples\"") && document.contains("\"analysis_days\":12")
+        );
+        let mut restored: State = serde_json::from_str(&document).unwrap();
+        let mut ledger = restored.region_samples[&2].clone();
+        while planet.day() < due {
+            assert!(
+                region_world(&planet, 2, ledger.clone())
+                    .unwrap()
+                    .region
+                    .knowledge()
+                    .reports()
+                    .is_empty()
+            );
+            planet.advance_day().unwrap();
+            ledger = publish_region_samples(&mut planet, 2, &ledger).unwrap();
+        }
+        let reported = region_world(&planet, 2, ledger.clone()).unwrap();
+        assert_eq!(reported.region.knowledge().reports().len(), 1);
+        assert_eq!(reported.region.knowledge().reports()[0].day, due);
+        reported.validate_samples().unwrap();
+        restored.region_samples.insert(2, ledger);
+        restored.validate().unwrap();
+        // Region 1's world only advanced; it took no sample.
+        assert_ne!(
+            planet.region(1).unwrap().region().save_json().unwrap(),
+            home
+        );
+        assert!(
+            planet
+                .region(1)
+                .unwrap()
+                .region()
+                .knowledge()
+                .reports()
+                .is_empty()
+        );
+        // Samples belong to regions 2.. only.
+        let mut wrong = restored.clone();
+        wrong
+            .region_samples
+            .insert(1, restored.region_samples[&2].clone());
+        assert!(wrong.validate().is_err());
+    }
+
+    #[test]
+    fn a_port_sale_is_recorded_for_the_port_and_leaves_region_one_alone() {
+        let (mut planet, mut state) = port_planet();
+        let fresh = planet.config().generate_region(planet.seed(), 2).unwrap();
+        let knowledge = chemifacta_industry::scenario::fully_surveyed_knowledge(&fresh).unwrap();
+        planet
+            .with_region(2, |r, i, _| {
+                for report in knowledge.reports() {
+                    i.apply_survey(r, report.clone())?;
+                }
+                Ok(())
+            })
+            .unwrap();
+        let topology = chemifacta_industry::public::PublicScenario::build(
+            planet.region(2).unwrap().region(),
+            planet.region(2).unwrap().region().knowledge(),
+        )
+        .unwrap();
+        let at = city(&planet, 2);
+        let node = topology
+            .network
+            .nodes()
+            .values()
+            .find(|n| n.position == at)
+            .unwrap()
+            .id;
+        planet
+            .build_factory(
+                2,
+                node,
+                chemifacta_process::soda::SodaRoute::Solvay,
+                Default::default(),
+                chemifacta_economy::regional::FactorySize::Pilot,
+                0.1,
+            )
+            .unwrap();
+        while crate::regional_view::warehouse_vessel(planet.region(2).unwrap().industry())
+            .unwrap()
+            .inventory
+            .is_empty()
+        {
+            planet.advance_day().unwrap();
+        }
+        state.economy = planet.economy().clone();
+        let home_market = state.economy.market_view();
+        let runtime = planet.region(2).unwrap().industry().clone();
+        let map = crate::regional_view::RegionalMap::new(planet.region(2).unwrap().region());
+        let quote = regional_quote(&state, &runtime, &map, 2, "Na2CO3", true).unwrap();
+        assert_eq!(quote["base_price_per_kg"], json!(7.0));
+        let (runtime, sale) = regional_sale(&mut state, runtime, &map, 2, "Na2CO3", false).unwrap();
+        assert_eq!(sale["region"], json!(2));
+        assert!(
+            crate::regional_view::warehouse_vessel(&runtime)
+                .unwrap()
+                .inventory
+                .is_empty()
+        );
+        assert_eq!(state.economy.market_view(), home_market);
+        assert!(soda_supplied(&state.economy, 2) > 0.0);
+        let freight = state.regional_market_freight.last().unwrap();
+        let receipt = state.market_receipts.last().unwrap();
+        assert_eq!((freight.region, receipt.region), (2, 2));
+        let document = serde_json::to_string(&state).unwrap();
+        let restored: State = serde_json::from_str(&document).unwrap();
+        assert_eq!(restored.market_receipts.last().unwrap().region, 2);
+        restored.validate().unwrap();
+        // Region-1 receipts and freight keep their pre-W3 form.
+        let mut home = State::new(123).unwrap();
+        home.market_receipts.push(MarketReceipt {
+            component: "Na2CO3".into(),
+            mass_kg: 1.0,
+            amount: 1,
+            arrival_day: 2,
+            exported: false,
+            region: HOME_REGION,
+        });
+        assert!(!serde_json::to_string(&home).unwrap().contains("\"region\""));
+    }
+
+    fn soda_supplied(economy: &Economy, region: u32) -> f64 {
+        economy
+            .market_view_in(region)
+            .unwrap()
+            .into_iter()
+            .find(|v| v.component == "Na2CO3")
+            .unwrap()
+            .supplied_today_kg
+    }
+}

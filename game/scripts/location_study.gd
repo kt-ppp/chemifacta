@@ -46,7 +46,7 @@ func _ready() -> void:
 	_build_ui()
 	SandboxWorkspace.changed.connect(schedule_refresh)
 	# Explicit isolated demo: never writes RegionWorkspace or player surveys.
-	var started: Dictionary = session.call("start_comparison_known", RegionWorkspace.session, NotebookWorkspace.notebook) if SandboxWorkspace.active else session.start_demo(DEMO_SEED)
+	var started: Dictionary = session.call("start_comparison_known", RegionWorkspace.view_session(), NotebookWorkspace.notebook) if SandboxWorkspace.active else session.start_demo(DEMO_SEED)
 	if not started.get("ok", false):
 		_show_error(started)
 		return
@@ -62,7 +62,8 @@ func _build_ui() -> void:
 	var shell := View.column(margin)
 	shell.add_theme_constant_override("separation", 8)
 	var header := View.row(shell)
-	View.screen_title(header, tr("location_study.build_ui.label"))
+	# W3: 「CHEMIFACTA／立地比較（{地域名}）」 — the shown region's sites.
+	View.screen_title(header, RegionWorkspace.screen_title(tr("location_study.build_ui.label")) if SandboxWorkspace.active else tr("location_study.build_ui.label"))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
@@ -243,7 +244,7 @@ func refresh() -> void:
 	if debounce != null: debounce.stop()
 	var started := Time.get_ticks_msec()
 	if SandboxWorkspace.active:
-		var synchronized: Dictionary = session.synchronize_world(RegionWorkspace.session)
+		var synchronized: Dictionary = session.synchronize_world(RegionWorkspace.view_session())
 		if not synchronized.get("ok", false):
 			_show_error(synchronized)
 			return

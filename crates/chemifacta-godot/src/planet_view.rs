@@ -5,7 +5,9 @@
 //! is not established shows only the planet layer's public summary.
 use chemifacta_economy::regional::{RegionalIndustry, ShipmentSource};
 use chemifacta_logistics::Incompatibility;
-use chemifacta_planet::{HOME_REGION, KnowledgeStage, PlanetError, RegionNumber, RouteKind, World};
+use chemifacta_planet::{
+    BaseKind, HOME_REGION, KnowledgeStage, PlanetError, RegionNumber, RouteKind, World,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -97,6 +99,8 @@ impl From<String> for Refusal {
             crate::translation::source("RUST_COMMON_ERROR_INPUT"),
             crate::translation::source("RUST_PLANET_ERROR_AMOUNT"),
             crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT"),
+            crate::translation::source("RUST_REGION_ERROR_NO_BASE"),
+            crate::translation::source("RUST_REGION_ERROR_FACTORY_SITE"),
         ]
         .contains(&message.as_str())
             || message.starts_with(crate::translation::lead("RUST_ECONOMY_ERROR_FUNDS"))
@@ -272,8 +276,12 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
             "expedition_quote": expedition_quote, "report": report, "bases": bases,
             "home": n == HOME_REGION, "base_quotes": base_quotes, "base_supported": base_supported,
             "warehouse": warehouse, "sources": sources,
-            // W2: only the founding region has a regional screen session.
-            "can_view": n == HOME_REGION,
+            // W3: every region with a base opens in the regional screens.
+            "can_view": world.regions().contains_key(&n),
+            "has_factory_site": knowledge.bases.iter().any(|b| b.kind == BaseKind::FactorySite),
+            "has_research_station": knowledge.bases.iter().any(|b| b.kind == BaseKind::ResearchStation),
+            "analysis_days": world.regions().contains_key(&n)
+                .then(|| crate::economy_session::regions::analysis_days(world, n)).transpose()?,
         }));
     }
     let mut routes = Vec::new();

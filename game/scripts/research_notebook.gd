@@ -33,6 +33,10 @@ static var UNITS: Dictionary:
 var notebook: RefCounted
 var state: Dictionary = {}
 var selected_records: Array = []
+## W3 「現地の記録」: expedition reports (codes from the planet), listed by
+## day with the experiment records. Not observations: never evidence.
+var field_records: Array = []
+var selected_field := 0
 var selected_record := 0
 var selected_claim := 0
 var graph: Control
@@ -200,12 +204,20 @@ func refresh() -> void:
 func _render_records() -> void:
 	clear(_record_rows)
 	var found := 0
+	var sandbox := get_node_or_null("/root/SandboxWorkspace")
+	field_records = sandbox.call("field_records") if sandbox != null and sandbox.has_method("field_records") else []
+	var filtered := int(value(_sample_filter)) > 0 or int(value(_template_filter)) > 0
+	var pending_fields: Array = [] if filtered else field_records.duplicate()
 	for record: Dictionary in state.get("records", []):
 		var meta: Dictionary = record.metadata
 		if int(value(_sample_filter)) > 0 and int(meta.get("sample_id", 0)) != int(value(_sample_filter)):
 			continue
 		if int(value(_template_filter)) > 0 and int(meta.get("template_id", 0)) != int(value(_template_filter)):
 			continue
+		# Field records of earlier days come first (date order).
+		while not pending_fields.is_empty() and int(pending_fields[0].day) <= int(meta.date.day):
+			_render_field_entry(pending_fields.pop_front())
+			found += 1
 		found += 1
 		var line := row(_record_rows)
 		var include := CheckBox.new()
@@ -227,13 +239,47 @@ func _render_records() -> void:
 		entry.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		entry.tooltip_text = tr("research_notebook.render_records.entry_tooltip_text") % [SavedText.display(meta.purpose), SavedText.display(meta.method), meta.aliquot]
 		entry.toggle_mode = true
-		entry.set_pressed_no_signal(selected_record == int(meta.id))
+		entry.set_pressed_no_signal(selected_field == 0 and selected_record == int(meta.id))
+	for record: Dictionary in pending_fields:
+		_render_field_entry(record)
+		found += 1
 	if found == 0:
 		_record_rows.add_child(label(tr("research_notebook.render_records.label"), "MutedLabel", true))
 
 
+## 「#%03d 第 %d 日 ▤ %sの踏査」: no checkbox, it is not an observation.
+func _render_field_entry(record: Dictionary) -> void:
+	var line := row(_record_rows)
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(24, 0)
+	line.add_child(spacer)
+	var entry := button(line, field_title(record), select_field.bind(int(record.number)))
+	entry.name = "FieldRecord_%d" % int(record.number)
+	entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	entry.toggle_mode = true
+	entry.set_pressed_no_signal(selected_field == int(record.number))
+
+
+static func field_title(record: Dictionary) -> String:
+	return str(TranslationServer.translate("research_notebook.field_record.entry")) % [int(record.number), int(record.day), str(TranslationServer.translate(str(record.name_key)))]
+
+
+## The report sentence, written from the stored codes (W3 design 6).
+static func field_text(record: Dictionary) -> String:
+	return load("res://scripts/planet.gd").report_sentence(str(record.name_key), record)
+
+
+func select_field(number: int) -> void:
+	selected_field = number
+	_expanded_steps.clear()
+	_render_records()
+	_render_detail()
+
+
 func select_record(id: int) -> void:
 	selected_record = id
+	selected_field = 0
 	_expanded_steps.clear()
 	_render_records()
 	_render_detail()
@@ -242,6 +288,18 @@ func select_record(id: int) -> void:
 func _render_detail() -> void:
 	clear(_detail_rows)
 	_datum.clear()
+	if selected_field > 0:
+		for field: Dictionary in field_records:
+			if int(field.number) == selected_field:
+				var title := label(field_title(field), "AccentLabel", true)
+				title.name = "FieldRecordTitle"
+				_detail_rows.add_child(title)
+				_detail_rows.add_child(label(tr("research_notebook.field_record.kind"), "NoteLabel"))
+				var body := label(field_text(field), "", true)
+				body.name = "FieldRecordText"
+				_detail_rows.add_child(body)
+				return
+		selected_field = 0
 	var record := record_by_id(selected_record)
 	if record.is_empty():
 		_detail_rows.add_child(label(tr("research_notebook.render_detail.label"), "MutedLabel"))

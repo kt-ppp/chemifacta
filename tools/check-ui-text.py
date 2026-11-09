@@ -44,7 +44,7 @@ def placeholders(text):
 def format_problems(entries):
     """format_source fills the catalog's {…} from call-site arguments in order."""
     problems = []
-    for path in sorted(RUST_DIR.glob("*.rs")):
+    for path in sorted(RUST_DIR.rglob("*.rs")):
         source = path.read_text(encoding="utf-8")
         for match in FORMAT_CALL.finditer(source):
             depth, end = 1, match.end()

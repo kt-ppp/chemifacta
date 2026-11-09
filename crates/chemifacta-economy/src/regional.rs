@@ -1867,6 +1867,29 @@ impl RegionalIndustry {
         self.interregion_in = received;
         Ok(())
     }
+    /// Soda ash received from other regions (W3), as a dry lot. Read only.
+    pub fn depot_product_vessel(&self) -> Result<Option<chemifacta_lab::Vessel>> {
+        match self.depot.get(Material::Product.cargo()) {
+            Some(stock) if mass(stock)? > 0 => Ok(Some(stock_vessel(stock)?)),
+            _ => Ok(None),
+        }
+    }
+    /// Sell or deliver the received soda ash (W3): the whole depot lot leaves
+    /// the region like a warehouse product sale. Consume only after the
+    /// buyer's inspection has succeeded.
+    pub fn consume_depot_product(&mut self) -> Result<()> {
+        let stock = self
+            .depot
+            .get(Material::Product.cargo())
+            .cloned()
+            .ok_or_else(|| error("missing depot product"))?;
+        ensure(mass(&stock)? > 0, "empty depot product")?;
+        let mut exports = self.product_exports.clone();
+        merge(&mut exports, &stock)?;
+        self.depot.remove(Material::Product.cargo());
+        self.product_exports = exports;
+        Ok(())
+    }
     /// Consume only after the host's existing client inspection has succeeded.
     pub fn consume_warehouse(&mut self, factory: u64) -> Result<()> {
         self.take_warehouse(factory, "Na2CO3")?;

@@ -35,6 +35,7 @@ func start_new(seed: int = 123) -> Dictionary:
 	var transport: Dictionary = candidate.configure_transport(world)
 	if not transport.get("ok", false): return transport
 	RegionWorkspace.session = world
+	RegionWorkspace.reset_region()
 	RegionWorkspace.accept(result)
 	# The player owns an empty lakeside plot. The old steady-state standard
 	# layout remains a tool/fixture, and may be placed explicitly later.
@@ -87,7 +88,7 @@ func advance_days(days: int) -> Dictionary:
 		# one transaction. Do not independently tick the same physical lake.
 		var tick: Dictionary = session.call("advance_regional_day", RegionWorkspace.session, data.process_session, data.layout.units.size())
 		if not tick.get("ok", false): return tick
-		RegionWorkspace.accept(RegionWorkspace.session.get_view())
+		RegionWorkspace.refresh_view()
 		NotebookWorkspace.day = int(state().day)
 		NotebookWorkspace.ensure_sessions()
 		var measured: Dictionary = session.call("record_factory_recovery", NotebookWorkspace.notebook)
@@ -95,39 +96,52 @@ func advance_days(days: int) -> Dictionary:
 	changed.emit()
 	return {"ok": true, "state": state()}
 
-func regional_state() -> Dictionary:
+## A region's factories, warehouse, market and merchant (W3); -1 is the
+## shown region (「表示中の地域」).
+func regional_state(region: int = -1) -> Dictionary:
 	ensure_session()
-	if session == null or not session.has_method("get_regional_state"): return {}
-	return session.call("get_regional_state")
+	if session == null or not session.has_method("get_regional_state_known_in"): return {}
+	return session.call("get_regional_state_known_in", RegionWorkspace.region if region < 0 else region)
 
 func quote_factory_conditions(candidate: int, method: String, conditions: Dictionary, capacity_factor: float = 1.0) -> Dictionary:
 	ensure_session()
 	RegionWorkspace.ensure_data()
-	return session.call("quote_factory_known", RegionWorkspace.session, candidate, method, JSON.stringify(conditions), capacity_factor, NotebookWorkspace.notebook)
+	return session.call("quote_factory_known_in", RegionWorkspace.session, RegionWorkspace.region, candidate, method, JSON.stringify(conditions), capacity_factor, NotebookWorkspace.notebook)
 
 func build_factory_conditions(candidate: int, method: String, conditions: Dictionary, capacity_factor: float = 1.0) -> Dictionary:
-	var result: Dictionary = session.call("build_factory_conditions", RegionWorkspace.session, candidate, method, JSON.stringify(conditions), capacity_factor)
+	var result: Dictionary = session.call("build_factory_conditions_in", RegionWorkspace.session, RegionWorkspace.region, candidate, method, JSON.stringify(conditions), capacity_factor)
 	if result.get("ok", false):
-		RegionWorkspace.accept(RegionWorkspace.session.get_view())
+		RegionWorkspace.refresh_view()
 		changed.emit()
 	return result
 
 func quote_factory(candidate: int, method: String, recovery: float, capacity_factor: float = 1.0) -> Dictionary:
 	ensure_session()
 	RegionWorkspace.ensure_data()
-	return session.call("quote_factory_scaled", RegionWorkspace.session, candidate, method, recovery, capacity_factor)
+	return session.call("quote_factory_scaled_in", RegionWorkspace.session, RegionWorkspace.region, candidate, method, recovery, capacity_factor)
 
 func build_factory(candidate: int, method: String, recovery: float, capacity_factor: float = 1.0) -> Dictionary:
-	var result: Dictionary = session.call("build_factory_scaled", RegionWorkspace.session, candidate, method, recovery, capacity_factor)
+	var result: Dictionary = session.call("build_factory_scaled_in", RegionWorkspace.session, RegionWorkspace.region, candidate, method, recovery, capacity_factor)
 	if result.get("ok", false):
-		RegionWorkspace.accept(RegionWorkspace.session.get_view())
+		RegionWorkspace.refresh_view()
 		changed.emit()
 	return result
 
 func environment_view(mode: String) -> Dictionary:
 	ensure_session()
-	if session == null or not session.has_method("environment_view"): return {}
-	return session.call("environment_view", mode)
+	if session == null or not session.has_method("environment_view_in"): return {}
+	return session.call("environment_view_in", RegionWorkspace.region, mode)
+
+## Sale at the shown region's city: market (exported false) or merchant.
+func quote_sale(component: String, exported: bool, region: int = -1) -> Dictionary:
+	ensure_session()
+	return session.call("export_quote_component_in" if exported else "market_quote_component_in", RegionWorkspace.region if region < 0 else region, component)
+
+func sell(component: String, exported: bool, region: int = -1) -> Dictionary:
+	ensure_session()
+	var result: Dictionary = session.call("sell_export_component_in" if exported else "sell_market_component_in", RegionWorkspace.region if region < 0 else region, component)
+	changed.emit()
+	return result
 
 func accept_order(id: String) -> Dictionary:
 	ensure_session()
@@ -151,16 +165,21 @@ func decline_order(id: String) -> Dictionary:
 	changed.emit()
 	return result
 
+## Deliver from the shown region's warehouse or a bench vessel (region 1).
+## An order is delivered in its city's region only (W3).
 func submit_order(id: String, vessel: String) -> Dictionary:
 	ensure_session()
 	NotebookWorkspace.ensure_sessions()
-	var result: Dictionary = session.submit_order(id, NotebookWorkspace.lab, vessel)
+	var result: Dictionary = session.call("submit_order_in", id, NotebookWorkspace.lab, vessel, RegionWorkspace.region)
+	if not result.get("ok", false) and str(result.get("error", {}).get("kind", "")) == "order_region":
+		var where := int(result.error.get("order_region", 1))
+		result.error["message"] = tr("orders.submit.wrong_region") % [RegionWorkspace.city_name(where), RegionWorkspace.region_name(where)]
 	changed.emit()
 	return result
 
 func delivery_sources(_order_id: Variant) -> Array:
 	var sources: Array = []
-	if state().get("warehouse_available", false):
+	if not regional_state().get("warehouse", []).is_empty():
 		sources.append({"id": "warehouse", "label": tr("sandbox_workspace.delivery_sources.label")})
 	NotebookWorkspace.ensure_sessions()
 	var lab: Dictionary = NotebookWorkspace.lab.get_player_state()
@@ -202,7 +221,7 @@ func _dimensions(data: RefCounted) -> Array:
 func survey(position: Vector2) -> Dictionary:
 	RegionWorkspace.ensure_data()
 	if not active: return RegionWorkspace.session.request_survey(roundi(position.x), roundi(position.y))
-	var result: Dictionary = session.call("request_regional_survey", RegionWorkspace.session, roundi(position.x), roundi(position.y))
+	var result: Dictionary = session.call("request_regional_survey_in", RegionWorkspace.session, RegionWorkspace.region, roundi(position.x), roundi(position.y))
 	if not result.get("ok", false): return result
 	changed.emit()
 	return result
@@ -244,6 +263,14 @@ func set_displayed_region(region: int) -> Dictionary:
 func planet_audit() -> Dictionary:
 	RegionWorkspace.ensure_data()
 	return session.call("planet_audit", RegionWorkspace.session)
+
+## 研究ノートの「現地の記録」: expedition reports as codes (W3).
+func field_records() -> Array:
+	ensure_session()
+	if not active or session == null or not session.has_method("field_records"): return []
+	RegionWorkspace.ensure_data()
+	var result: Dictionary = session.call("field_records", RegionWorkspace.session)
+	return result.get("records", []) if result.get("ok", false) else []
 
 func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)

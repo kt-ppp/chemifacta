@@ -132,7 +132,7 @@ facility.render_operating.text_14,温度 25 ℃の標準設定です。核生成
 facility.condition_changed.text,条件を変えました。「計算」を押して、結果を確かめてください。
 facility.calculate_process.status_text,定常状態を計算しています…（その間も操作できます）
 facility.record_process.text,✓ 計算結果を研究ノートに記録しました（実測ではなく、校正もしていません）。
-facility.sell_market.dialog_dialog_text,%s %s を交易都市の市場で売ります。推定価格 %s（品質 %s）。輸送に %d 日かかります。
+facility.sell_market.dialog_dialog_text,%s %s を %s の市場で売ります。推定価格 %s（品質 %s）。輸送に %d 日かかります。
 facility.sell_market.button,やめる
 facility.market_result.status_text,%s %s を %sで売りました。
 facility.show_balances.dialog_title,工程収支（計算結果の検査）
@@ -876,7 +876,7 @@ region.build_ui.surface_tooltip_text,"移動：WASD、または左・中ボタ�
 回転：Q/E、または右ボタンのドラッグ　傾き：PgUp・PgDn
 地点の選択：クリック　施設画面を開く：塩湖施設の表示をクリック"
 region.build_ui.panel,地点と調査
-region.build_ui.button_8,試料を採取（2 日）
+region.build_ui.button_8,試料を採取（%d 日）
 region.build_ui.button_9,塩湖施設を開く
 region.build_ui.label_2,凡例
 region.build_ui.label_3,"△ 地理と気候は、この世界のために作った設定です。
@@ -887,7 +887,7 @@ region.refresh.day_label_text,第 %d 日
 region.refresh.text,"40 km 四方 ／ 北は −Z 方向、東は +X 方向
 白：塩湖の岸の析出帯（表示のみ）
 青緑：湖・河道
-建物群：交易都市
+建物群：都市
 青緑の施設の表示：クリックで施設画面へ
 
 移動：WASD またはドラッグ
@@ -899,6 +899,7 @@ region.refresh.pending_text,"採取・分析中 #%d
 "
 region.result.text,この操作はいまはできません。
 region.survey.text,東 %.2f km・南 %.2f km の地点で試料を採取します。結果は 2 日後に届きます。
+region.survey.remote_text,東 %.2f km・南 %.2f km の地点で試料を採取します。試料を中央研究所へ送って分析するため、結果は第 %d 日に届きます。
 region.advance.text,%d 日進めました。水収支と調査を更新しました。
 region.save_world.text,保存しました（第 %d 日）。
 region.save_world.text_2,地域・調査・採取した試料を保存しました。実験と施設の保存とは別の枠です。
@@ -1000,7 +1001,7 @@ region_world.site_names.central_laboratory,中央研究所
 region_world.site_names.field_station,現地研究支所
 region_world.site_names.pilot_plant,パイロットプラント
 region_world.site_names.industrial_plant,工場
-region_world.build_markers.label,交易都市 ／ %s 人
+region_world.build_markers.label,%s ／ %s 人
 region_world.build_markers.label_2,研究拠点
 region_world.build_markers.label_3,設備 #%s
 region_world.build_markers.label_4,工場 · 
@@ -1036,7 +1037,7 @@ regional_inventory.refresh.status_text_2,%s %s を輸出商に %s 銀で売り�
 regional_inventory.sell_export.dialog_dialog_text,%s %s を輸出商に売ります。買い取り価格は %s 銀/kg（地域の市場より安くなります）。
 regional_inventory.sell_export.button,閉じる
 regional_inventory.sell_market.text,この操作はいまはできません。
-regional_inventory.sell_market.dialog_dialog_text,%s %s を交易都市の市場で売ります。推定価格は %s（純度 %s）。運ぶのに %d 日かかります。
+regional_inventory.sell_market.dialog_dialog_text,%s %s を %s の市場で売ります。推定価格は %s（純度 %s）。運ぶのに %d 日かかります。
 regional_inventory.method_name.text,アンモニア法
 regional_inventory.method_name.text_2,硫酸塩法
 research_notebook.stages.unobserved,· 未観測
@@ -1698,6 +1699,9 @@ saved_text.ledger.material_recovered_acid,回収した塩酸
 saved_text.order.client_salt_guild,交易都市の塩商組合
 saved_text.order.client_glass_guild,交易都市のガラス工房組合
 saved_text.order.client_soap_guild,交易都市の石けん職人組合
+saved_text.order.client_salt_guild_city,{city}の塩商組合
+saved_text.order.client_glass_guild_city,{city}のガラス工房組合
+saved_text.order.client_soap_guild_city,{city}の石けん職人組合
 saved_text.order.salt_title,{client}向けの塩
 saved_text.order.soda_title,{client}向けのソーダ灰
 saved_text.order.salt_request,{client}で使う塩が足りない。{quantity}を{deadline}日以内に納めてほしい。質は{quality}以上で頼む。
@@ -1733,6 +1737,13 @@ planet.panel.warehouse,倉庫の主な品目
 planet.panel.warehouse_empty,倉庫は空です。
 planet.panel.view_region,この地域を見る
 planet.panel.cannot_open,この地域の画面は、まだ開けません。
+sandbox_bar.region.label,表示中の地域
+sandbox_bar.region.tooltip,地域・地図・立地の画面は、ここで選んだ地域を表示します。
+region_workspace.screen_title,%s（%s）
+orders.refresh.destination,納め先：%s（%s）
+orders.submit.wrong_region,この発注は %s で納めます。品物を %s の倉庫へ送ってから納めてください。
+research_notebook.field_record.entry,#%03d 第 %d 日 ▤ %sの踏査
+research_notebook.field_record.kind,現地の記録
 planet.base.research_station,研究支所
 planet.base.pilot_base,パイロット拠点
 planet.base.factory_site,工場用地
@@ -1805,3 +1816,5 @@ RUST_PLANET_ERROR_CARGO,{} は {} では運べません（{}）。
 RUST_PLANET_ERROR_CAPACITY,この経路で今日送れる量を超えています。量を減らすか、翌日に送ってください。
 RUST_PLANET_ERROR_UNSUPPORTED,この地域には、まだ拠点を置けません。
 RUST_PLANET_ERROR_AMOUNT,送れる量は、倉庫の在庫までです。
+RUST_REGION_ERROR_NO_BASE,この地域には拠点がありません。惑星の画面で拠点を置いてください。
+RUST_REGION_ERROR_FACTORY_SITE,工場を建てるには、この地域に工場用地が必要です。惑星の画面で置いてください。
