@@ -164,7 +164,7 @@ mod tests {
         let mut reference: VecDeque<u32> = (0..1000).collect();
         for step in 0..3000u32 {
             match step % 7 {
-                0 | 1 | 2 => {
+                0..=2 => {
                     a.push(step);
                     reference.push_back(step);
                 }

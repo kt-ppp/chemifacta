@@ -304,7 +304,7 @@ mod tests {
             .enumerate()
             {
                 // Some keys appear only on some days (first appearance order).
-                if (day + i as u64) % 3 == 0 && i > 2 {
+                if (day + i as u64).is_multiple_of(3) && i > 2 {
                     continue;
                 }
                 let mut entry = row(day, category, text, amount - (day % 5) as i64, region);

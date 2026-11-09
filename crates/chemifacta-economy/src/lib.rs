@@ -1776,6 +1776,6 @@ mod tests {
         e.data.state.orders[0].state = OrderState::Offered;
         e.advance_day(1).unwrap();
         assert_eq!(e.data.base.as_deref(), Some(&e.data.state));
-        assert!(e.data.commands.len() == 0 && e.day() == 31);
+        assert!(e.data.commands.is_empty() && e.day() == 31);
     }
 }
