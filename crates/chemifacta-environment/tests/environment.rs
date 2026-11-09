@@ -576,7 +576,8 @@ fn corrupt_save_version_references_mass_and_duplicate_stock_are_rejected() {
     let bytes = serde_json::to_vec(&serde_json::json!({"version":1,"state":river(1000)})).unwrap();
     let original: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     let mut v = original.clone();
-    v["version"] = 3.into();
+    // Version 3 is the W4 column archive; the next number is unknown.
+    v["version"] = 4.into();
     assert_eq!(
         Environment::load_json(&serde_json::to_vec(&v).unwrap()).unwrap_err(),
         Error::SaveVersion

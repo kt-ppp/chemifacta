@@ -96,6 +96,11 @@ pub struct CityMarketSettings {
     pub demand_multipliers: Vec<DemandMultiplier>,
     /// The city's merchant (SX1 price law: remote − freight − margin).
     pub exports: crate::ExportSettings,
+    /// Open orders (offered or accepted) of this city at once (W4.1,
+    /// provisional). Absent: the founding market's `maximum_active_orders`,
+    /// the rule of every city opened before W4.1 (and its bytes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maximum_active_orders: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -124,7 +129,10 @@ impl CityMarketSettings {
                 && self
                     .demand_multipliers
                     .iter()
-                    .all(|m| m.multiplier.is_finite() && (0.01..=100.0).contains(&m.multiplier)),
+                    .all(|m| m.multiplier.is_finite() && (0.01..=100.0).contains(&m.multiplier))
+                && self
+                    .maximum_active_orders
+                    .is_none_or(|n| (1..=20).contains(&n)),
             "invalid city market settings",
         )?;
         self.exports.validate(&data.config)
@@ -437,6 +445,13 @@ fn generate_order(
         .as_ref()
         .expect("market state has settings");
     let city = region.unwrap_or(1);
+    let maximum_active = match region {
+        Some(n) => data.state.cities[&n]
+            .settings
+            .maximum_active_orders
+            .unwrap_or(settings.maximum_active_orders),
+        None => settings.maximum_active_orders,
+    };
     if !(data.state.day - 1).is_multiple_of(settings.order_interval_days)
         || data
             .state
@@ -447,7 +462,7 @@ fn generate_order(
                     && matches!(o.state, OrderState::Offered | OrderState::Accepted)
             })
             .count()
-            >= settings.maximum_active_orders
+            >= maximum_active
     {
         return Ok(());
     }

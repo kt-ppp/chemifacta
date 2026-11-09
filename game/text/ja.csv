@@ -519,6 +519,9 @@ ledger.request_loan.dialog_dialog_text,残り %sをまとめて返済します�
 ledger.request_loan.dialog_dialog_text_2,%sを年利 %s%% で借ります。%d 年間、毎日 %sを返済します。
 ledger.request_loan.button,閉じる
 ledger.request_loan.text,この操作はいまはできません。
+ledger.summary_row,%s（第 %d〜%d 日の合計・%d 件）
+ledger.summary_row_single,%s（第 %d 日の合計・%d 件）
+ledger.summary_note,第 %d 日より前の明細は、30 日ごとの合計にまとめています。
 legacy_challenge.quality_findings.bitter,苦みがある。
 legacy_challenge.quality_findings.hygroscopic,湿気を吸って固まりやすい。
 legacy_challenge.quality_findings.cloudy_when_dissolved,水に溶かすと濁る。

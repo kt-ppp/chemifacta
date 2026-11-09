@@ -1,8 +1,17 @@
 //! Sandbox finances and optional special orders, independent of Godot.
 //! Serialize [`Economy`] only for backend saves; use [`Economy::player_view`]
 //! for presentation. Saves contain submitted inventories and replay inputs.
+//!
+//! W4: the ledger keeps the last [`DETAIL_DAYS`] days as booked and merges
+//! older entries into 30-day summary rows during the day update; the replay
+//! log starts at a verified snapshot taken every [`SNAPSHOT_INTERVAL_DAYS`]
+//! days (`docs/planet/W4-economy.md`).
 #![forbid(unsafe_code)]
 
+mod archive;
+mod chunked;
+mod ledger;
+pub use ledger::DETAIL_DAYS;
 mod config;
 pub use config::*;
 mod loan;
@@ -82,7 +91,7 @@ fn require(ok: bool, message: &str) -> Result<(), EconomyError> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LedgerCategory {
     Sale,
@@ -117,7 +126,7 @@ impl LedgerCategory {
 /// (region 1, no destination) is omitted from saves, so every pre-W1 economy
 /// archive and every single-region game keeps its exact bytes. Display names
 /// belong to the screen layer; this holds numbers only.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LedgerRegion {
     pub region: u32,
@@ -172,6 +181,22 @@ pub struct LedgerEntry {
     pub balance: u64,
     #[serde(default, skip_serializing_if = "LedgerRegion::is_home")]
     pub region: LedgerRegion,
+    /// W4 summary row: the merged entries of one 30-day month (older than
+    /// [`DETAIL_DAYS`] days). `day` is `last_day`, `amount` the exact sum and
+    /// `balance` the balance after the last merged entry. Absent on entries
+    /// as booked, which keep their pre-W4 bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<LedgerSummary>,
+}
+
+/// Period of a W4 summary row (see [`LedgerEntry::summary`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LedgerSummary {
+    pub first_day: u64,
+    pub last_day: u64,
+    /// Number of merged entries (at least 1).
+    pub count: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -343,26 +368,22 @@ fn is_sale_category(category: &LedgerCategory) -> bool {
     *category == LedgerCategory::Sale
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// Saved and replayed economy state (`archive` writes its JSON forms).
+#[derive(Debug, Clone, PartialEq)]
 struct State {
     day: u64,
     funds: u64,
     gross_income: u64,
     gross_expenses: u64,
-    ledger: Vec<LedgerEntry>,
+    ledger: ledger::Ledger,
     orders: Vec<Order>,
     generator: OrderGenerator,
     pending_sales: Vec<PendingSale>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     market: Option<MarketState>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     exports: Option<export::ExportState>,
     // Missing on pre-loan archives; never infer debt from old ledger balances.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     loans: Vec<loan::Loan>,
     /// W3 city markets of planet regions 2.. (absent before any is opened).
-    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     cities: std::collections::BTreeMap<u32, market::CityMarket>,
 }
 
@@ -431,30 +452,57 @@ enum Command {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// Pre-W4 archives: every entry as booked, the whole replay log.
+const LEGACY_SCHEMA: u32 = 2;
+/// W4 archives: summary rows, a verified snapshot and the log after it.
+const SCHEMA: u32 = 3;
+/// Days between verified replay snapshots (taken on days 31, 61, ...).
+pub const SNAPSHOT_INTERVAL_DAYS: u64 = 30;
+
+/// Whether the day update reaching `day` takes a replay snapshot.
+fn snapshot_day(day: u64) -> bool {
+    day > SNAPSHOT_INTERVAL_DAYS && (day - 1).is_multiple_of(SNAPSHOT_INTERVAL_DAYS)
+}
+
+#[derive(Debug, Clone, PartialEq)]
 struct SaveData {
+    /// `LEGACY_SCHEMA` keeps the pre-W4 meaning (no summary rows, no
+    /// snapshot) and bytes; only `Economy::new_legacy_archive` creates one.
     schema_version: u32,
     seed: u64,
     config: EconomyConfig,
     definitions: Vec<OrderDefinition>,
+    /// Verified snapshot the replay log starts from (none: `with_config`).
+    base: Option<std::sync::Arc<State>>,
     state: State,
-    commands: Vec<Command>,
+    /// Successful commands after `base`.
+    commands: chunked::Chunked<Command>,
 }
 
 /// Backend archive with validated deterministic replay, never a public DTO.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(transparent)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Economy {
     data: SaveData,
 }
 
+impl Serialize for Economy {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        archive::serialize(&self.data, serializer)
+    }
+}
+
 impl<'de> Deserialize<'de> for Economy {
+    /// Validates by replay. A pre-W4 (schema 2) archive is validated with its
+    /// own meaning, then replayed from the start with summary rows and
+    /// snapshots: it loads as the economy that history gives today.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let economy = Self {
-            data: SaveData::deserialize(deserializer)?,
+            data: archive::deserialize(deserializer)?,
         };
         economy.validate().map_err(D::Error::custom)?;
+        if economy.data.schema_version == LEGACY_SCHEMA {
+            return economy.migrate().map_err(D::Error::custom);
+        }
         Ok(economy)
     }
 }
@@ -481,6 +529,11 @@ impl Economy {
         definitions: Vec<OrderDefinition>,
     ) -> Result<Self, EconomyError> {
         config.validate()?;
+        // Today's and this month's totals read detail rows only (W4).
+        require(
+            config.days_per_month <= DETAIL_DAYS,
+            "a month must not exceed the ledger's detail days",
+        )?;
         config::validate_orders(&definitions)?;
         let orders = definitions
             .iter()
@@ -503,7 +556,7 @@ impl Economy {
             funds: config.starting_funds,
             gross_income: 0,
             gross_expenses: 0,
-            ledger: vec![],
+            ledger: Default::default(),
             orders,
             generator: OrderGenerator {
                 seed,
@@ -517,14 +570,30 @@ impl Economy {
         };
         Ok(Self {
             data: SaveData {
-                schema_version: 2,
+                schema_version: SCHEMA,
                 seed,
                 config,
                 definitions,
+                base: None,
                 state,
-                commands: vec![],
+                commands: Default::default(),
             },
         })
+    }
+
+    /// Test fixtures only: `Economy::new` with the pre-W4 meaning (every
+    /// entry kept, no snapshot) that writes the schema 2 archive, byte for
+    /// byte as revision 7d2e1dc. Loading that archive gives a current one.
+    #[doc(hidden)]
+    pub fn new_legacy_archive(seed: u64) -> Result<Self, EconomyError> {
+        let mut economy = Self::new(seed)?;
+        economy.data.schema_version = LEGACY_SCHEMA;
+        Ok(economy)
+    }
+
+    #[doc(hidden)]
+    pub fn is_legacy_archive(&self) -> bool {
+        self.data.schema_version == LEGACY_SCHEMA
     }
 
     pub fn player_view(&self) -> EconomyView {
@@ -534,9 +603,9 @@ impl Economy {
         EconomyView {
             day: s.day,
             funds: s.funds,
-            today_net: totals(&s.ledger, s.day).net,
-            month: totals(&s.ledger, month_start),
-            ledger: s.ledger.clone(),
+            today_net: s.ledger.totals_since(s.day).net,
+            month: s.ledger.totals_since(month_start),
+            ledger: s.ledger.to_vec(),
             orders: s.orders.iter().map(|order| order.view(s.day)).collect(),
             loans: self.loan_views(),
             arrears_total: self.arrears_total(),
@@ -960,47 +1029,111 @@ impl Economy {
         }
     }
 
+    /// Replays the log from the snapshot (or the initial state) and compares
+    /// every saved value; W4 archives also check the snapshot's and the
+    /// state's structure (`archive::check_structure`).
     pub fn validate(&self) -> Result<(), EconomyError> {
-        require(
-            self.data.schema_version == 2,
-            "unsupported economy save schema",
-        )?;
-        let mut replay = Self::with_config(
-            self.data.seed,
-            self.data.config.clone(),
-            self.data.definitions.clone(),
-        )?;
-        for command in &self.data.commands {
-            replay.commit(command.clone())?;
+        match self.data.schema_version {
+            LEGACY_SCHEMA => {}
+            SCHEMA => archive::check_structure(&self.data)?,
+            _ => {
+                return Err(EconomyError::Invalid(
+                    "unsupported economy save schema".into(),
+                ));
+            }
         }
+        let replay = self.replay(true)?;
         require(
             replay == *self,
             "saved economy state differs from deterministic replay",
         )
     }
 
+    /// The log replayed from `base` (or the initial state). Snapshots are
+    /// off while verifying a snapshot; on for load validation, where taking
+    /// one means the log ran past a snapshot day and the archive is invalid.
+    fn replay(&self, snapshots: bool) -> Result<Self, EconomyError> {
+        let mut replay = Self::with_config(
+            self.data.seed,
+            self.data.config.clone(),
+            self.data.definitions.clone(),
+        )?;
+        replay.data.schema_version = self.data.schema_version;
+        if let Some(base) = &self.data.base {
+            replay.data.state = State::clone(base);
+            replay.data.base = Some(base.clone());
+        }
+        for command in self.data.commands.iter() {
+            replay.commit_with(command.clone(), snapshots)?;
+        }
+        Ok(replay)
+    }
+
+    /// A schema 2 archive's history, replayed with the current meaning.
+    fn migrate(&self) -> Result<Self, EconomyError> {
+        let mut current = Self::with_config(
+            self.data.seed,
+            self.data.config.clone(),
+            self.data.definitions.clone(),
+        )?;
+        for command in self.data.commands.iter() {
+            current.commit(command.clone())?;
+        }
+        Ok(current)
+    }
+
+    /// After the day update reaching a snapshot day: replay the log from the
+    /// previous snapshot, require the same state, then start the log anew
+    /// from this state. On a mismatch nothing changes (the update fails).
+    fn take_snapshot(data: &mut SaveData) -> Result<(), EconomyError> {
+        let current = Self { data: data.clone() };
+        let replay = current.replay(false)?;
+        require(
+            replay.data.state == data.state,
+            "economy state differs from its replay at the snapshot",
+        )?;
+        data.base = Some(std::sync::Arc::new(data.state.clone()));
+        data.commands.clear();
+        Ok(())
+    }
+
     fn commit(&mut self, command: Command) -> Result<ResultData, EconomyError> {
+        self.commit_with(command, true)
+    }
+
+    fn commit_with(
+        &mut self,
+        command: Command,
+        snapshots: bool,
+    ) -> Result<ResultData, EconomyError> {
         // Atomic on every failure, including assay RNG, overflow, and ledger.
-        let result = if matches!(command, Command::Post { .. }) {
+        if matches!(command, Command::Post { .. }) {
             // A ledger post changes only the balance, the gross totals and the
             // ledger tail (`post_in`). Undo exactly those instead of copying
             // the whole archive: the copy grows with the ledger and the command
             // log and dominated multi-region days (W1.1).
             let undo = PostUndo::capture(&self.data.state);
-            match apply(&mut self.data, &command) {
+            let result = match apply(&mut self.data, &command) {
                 Ok(result) => result,
                 Err(e) => {
                     undo.restore(&mut self.data.state);
                     return Err(e);
                 }
-            }
-        } else {
-            let mut next = self.data.clone();
-            let result = apply(&mut next, &command)?;
-            self.data = next;
-            result
-        };
-        self.data.commands.push(command);
+            };
+            self.data.commands.push(command);
+            return Ok(result);
+        }
+        // W4: the archive is copy-on-write chunks, so this copy no longer
+        // grows with the ledger or the log.
+        let mut next = self.data.clone();
+        let result = apply(&mut next, &command)?;
+        let day_update = matches!(command, Command::AdvanceDay { .. });
+        next.commands.push(command);
+        if snapshots && day_update && next.schema_version == SCHEMA && snapshot_day(next.state.day)
+        {
+            Self::take_snapshot(&mut next)?;
+        }
+        self.data = next;
         Ok(result)
     }
 }
@@ -1016,7 +1149,7 @@ struct PostUndo {
 impl PostUndo {
     fn capture(state: &State) -> Self {
         Self {
-            ledger_len: state.ledger.len(),
+            ledger_len: state.ledger.details_len(),
             funds: state.funds,
             gross_income: state.gross_income,
             gross_expenses: state.gross_expenses,
@@ -1024,7 +1157,7 @@ impl PostUndo {
     }
 
     fn restore(self, state: &mut State) {
-        state.ledger.truncate(self.ledger_len);
+        state.ledger.truncate_details(self.ledger_len);
         state.funds = self.funds;
         state.gross_income = self.gross_income;
         state.gross_expenses = self.gross_expenses;
@@ -1260,6 +1393,12 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             market::advance_cities(data)?;
             export::advance(data);
             data.state.generator.last_processed_day = day;
+            if data.schema_version == SCHEMA {
+                // W4: entries older than DETAIL_DAYS join their month's row.
+                data.state
+                    .ledger
+                    .summarize_through(ledger::summary_cutoff(day), data.config.days_per_month)?;
+            }
             Ok(ResultData::Day(DayReport {
                 day,
                 labor_cost,
@@ -1451,22 +1590,10 @@ fn post_in(
         },
         balance,
         region,
+        summary: None,
     };
     state.ledger.push(entry.clone());
     Ok(entry)
-}
-
-fn totals(entries: &[LedgerEntry], start_day: u64) -> LedgerTotals {
-    let mut totals = LedgerTotals::default();
-    for entry in entries.iter().filter(|e| e.day >= start_day) {
-        if entry.amount >= 0 {
-            totals.income += entry.amount as u64;
-        } else {
-            totals.expenses += entry.amount.unsigned_abs();
-        }
-    }
-    totals.net = totals.income as i64 - totals.expenses as i64;
-    totals
 }
 
 fn vessel(inventory: &[ChemicalAmount]) -> Vessel {
@@ -1627,4 +1754,28 @@ fn quantity_cost(quantity: f64, price: f64) -> Result<u64, EconomyError> {
         "quantity must be positive and finite",
     )?;
     rounded_cost(quantity * price)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_snapshot_that_differs_from_its_replay_fails_the_day_update_unchanged() {
+        let mut e = Economy::new(1).unwrap();
+        while e.day() < 30 {
+            e.advance_day(1).unwrap();
+        }
+        // A state the log cannot produce (as a defect would leave it).
+        e.data.state.orders[0].state = OrderState::Declined;
+        let before = e.clone();
+        assert!(e.advance_day(1).is_err());
+        assert_eq!(e, before);
+        assert!(e.data.base.is_none() && e.day() == 30);
+        // Without the defect the same update takes the snapshot.
+        e.data.state.orders[0].state = OrderState::Offered;
+        e.advance_day(1).unwrap();
+        assert_eq!(e.data.base.as_deref(), Some(&e.data.state));
+        assert!(e.data.commands.is_empty() && e.day() == 31);
+    }
 }

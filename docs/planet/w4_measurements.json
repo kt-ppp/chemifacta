@@ -1,0 +1,91 @@
+{
+  "load": [
+    6.8232421875,
+    4.85009765625,
+    5.28125
+  ],
+  "repeats": 3,
+  "modes": {
+    "6": {
+      "samples_ms_per_day": {
+        "pre-W4": [
+          181.635,
+          188.708,
+          203.392
+        ],
+        "W4 parallel": [
+          55.316,
+          56.177,
+          53.302
+        ],
+        "W4 sequential": [
+          126.234,
+          115.438,
+          126.7
+        ]
+      },
+      "median_ms_per_day": {
+        "pre-W4": 188.708,
+        "W4 parallel": 55.316,
+        "W4 sequential": 126.234
+      },
+      "last_run": {
+        "pre-W4": {
+          "factory_days": 270,
+          "planet_save_bytes": 24442908
+        },
+        "W4 parallel": {
+          "factory_days": 270,
+          "planet_save_bytes": 5183839
+        },
+        "W4 sequential": {
+          "factory_days": 270,
+          "planet_save_bytes": 5183839
+        }
+      }
+    },
+    "6x": {
+      "samples_ms_per_day": {
+        "pre-W4": [
+          193.585,
+          209.568,
+          206.276
+        ],
+        "W4 parallel": [
+          62.684,
+          59.711,
+          61.288
+        ],
+        "W4 sequential": [
+          132.077,
+          121.322,
+          127.582
+        ]
+      },
+      "median_ms_per_day": {
+        "pre-W4": 206.276,
+        "W4 parallel": 61.288,
+        "W4 sequential": 127.582
+      },
+      "last_run": {
+        "pre-W4": {
+          "factory_days": 540,
+          "planet_save_bytes": 26060615
+        },
+        "W4 parallel": {
+          "factory_days": 540,
+          "planet_save_bytes": 5289115
+        },
+        "W4 sequential": {
+          "factory_days": 540,
+          "planet_save_bytes": 5289115
+        }
+      }
+    }
+  },
+  "load_after": [
+    4.16748046875,
+    4.57568359375,
+    5.0712890625
+  ]
+}

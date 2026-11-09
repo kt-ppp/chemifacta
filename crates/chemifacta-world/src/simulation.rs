@@ -4,7 +4,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::*;
 
-const SAVE_VERSION: u32 = 2;
+/// Version 3 (W4): the same archive with compact terrain and river columns
+/// (`crate::archive`). Version 2 is still read.
+const SAVE_VERSION: u32 = 3;
+const LEGACY_SAVE_VERSION: u32 = 2;
 const MAX_SAVE_BYTES: usize = 32 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -445,9 +448,23 @@ impl Region {
     }
 
     pub fn save_json(&self) -> Result<Vec<u8>, WorldError> {
-        let bytes = serde_json::to_vec(&Save {
-            version: SAVE_VERSION,
-            region: self.clone(),
+        self.save_version(SAVE_VERSION)
+    }
+    /// The version 2 archive of this region, byte for byte as written before
+    /// W4 (fixtures that compare with the pre-W4 implementation).
+    #[doc(hidden)]
+    pub fn save_json_legacy(&self) -> Result<Vec<u8>, WorldError> {
+        crate::archive::legacy(|| self.save_version(LEGACY_SAVE_VERSION))
+    }
+    fn save_version(&self, version: u32) -> Result<Vec<u8>, WorldError> {
+        #[derive(Serialize)]
+        struct SaveOut<'a> {
+            version: u32,
+            region: &'a Region,
+        }
+        let bytes = serde_json::to_vec(&SaveOut {
+            version,
+            region: self,
         })
         .map_err(|e| WorldError::Invalid(e.to_string()))?;
         require(bytes.len() <= MAX_SAVE_BYTES, "save exceeds 32 MiB")?;
@@ -457,7 +474,7 @@ impl Region {
         require(bytes.len() <= MAX_SAVE_BYTES, "save exceeds 32 MiB")?;
         let mut saved: Save =
             serde_json::from_slice(bytes).map_err(|e| WorldError::Invalid(e.to_string()))?;
-        if saved.version != SAVE_VERSION {
+        if saved.version != SAVE_VERSION && saved.version != LEGACY_SAVE_VERSION {
             return Err(WorldError::SaveVersion);
         }
         saved.region.validate()?;

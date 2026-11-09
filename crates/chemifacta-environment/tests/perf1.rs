@@ -146,7 +146,103 @@ fn packed_small() -> serde_json::Value {
     let fixture: serde_json::Value =
         serde_json::from_slice(include_bytes!("fixtures/perf1-small-v1.json")).unwrap();
     let env = Environment::load_json(&serde_json::to_vec(&fixture["states"][1]).unwrap()).unwrap();
-    serde_json::from_slice(&env.save_json().unwrap()).unwrap()
+    // The version 2 rows (still read; W4 writes version 3 columns).
+    serde_json::from_slice(&env.save_json_v2().unwrap()).unwrap()
+}
+fn columns_small() -> (Environment, serde_json::Value) {
+    let fixture: serde_json::Value =
+        serde_json::from_slice(include_bytes!("fixtures/perf1-small-v1.json")).unwrap();
+    let env = Environment::load_json(&serde_json::to_vec(&fixture["states"][1]).unwrap()).unwrap();
+    let value = serde_json::from_slice(&env.save_json().unwrap()).unwrap();
+    (env, value)
+}
+
+#[test]
+fn column_archive_round_trips_both_versions_and_rejects_corruption() {
+    let (env, original) = columns_small();
+    assert_eq!(original["version"], 3);
+    // v2 -> v3 -> v2 is byte-identical, and both versions load to the same state.
+    let v2 = env.save_json_v2().unwrap();
+    let from_v2 = Environment::load_json(&v2).unwrap();
+    let v3 = from_v2.save_json().unwrap();
+    assert_eq!(v3, env.save_json().unwrap());
+    let from_v3 = Environment::load_json(&v3).unwrap();
+    assert_eq!(from_v3, from_v2);
+    assert_eq!(from_v3.save_json_v2().unwrap(), v2);
+    let mut v = original.clone();
+    v["version"] = 99.into();
+    assert_eq!(
+        Environment::load_json(&serde_json::to_vec(&v).unwrap()).unwrap_err(),
+        Error::SaveVersion
+    );
+    let text = |v: &serde_json::Value, column: &str| {
+        v["state"]["nodes"][column]["text"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    // Code text: a digit outside the alphabet, a missing digit, an extra code.
+    for column in ["stock", "annual", "downstream"] {
+        let t = text(&original, column);
+        for bad in [format!("*{}", &t[1..]), t[1..].to_owned(), format!("{t}A")] {
+            let mut v = original.clone();
+            v["state"]["nodes"][column]["text"] = bad.into();
+            rejected(&v);
+        }
+        let mut v = original.clone();
+        v["state"]["nodes"][column]["width"] = 9.into();
+        rejected(&v);
+        let mut v = original.clone();
+        v["state"]["nodes"][column]["values"] = serde_json::json!([]);
+        rejected(&v);
+    }
+    // A code that points at a missing stock / an out-of-range downstream node.
+    let mut v = original.clone();
+    v["state"]["nodes"]["stock"]["values"][0] = u32::MAX.into();
+    rejected(&v);
+    let mut v = original.clone();
+    v["state"]["nodes"]["downstream"]["values"][0] = 1_000_000.into();
+    rejected(&v);
+    // Runs: zero count, longer than the table, a step on a single value,
+    // a column of a different length, a duplicate id.
+    for (table, column) in [("nodes", "x"), ("land", "stock"), ("surfaces", "area")] {
+        for run in [
+            serde_json::json!([[0, 0, 0]]),
+            serde_json::json!([[u32::MAX, 0, 0]]),
+            serde_json::json!([[1, 0, 5]]),
+        ] {
+            let mut v = original.clone();
+            v["state"][table][column] = run;
+            rejected(&v);
+        }
+    }
+    let mut v = original.clone();
+    let first = v["state"]["land"]["id"][0].clone();
+    v["state"]["land"]["id"].as_array_mut().unwrap().push(first);
+    rejected(&v);
+    let mut v = original.clone();
+    v["state"]["surfaces"]["wet"] = serde_json::json!([[1, 2, 0]]);
+    rejected(&v);
+    let mut v = original.clone();
+    v["state"]["nodes"]["kind"] = serde_json::json!([[1, 99, 0]]);
+    rejected(&v);
+    // Stock text: noncanonical quantity, missing pair separator, bad chemical.
+    for bad in ["0=01", "0=0", "0", "99999=5", "0=1;0=1", "0=1;", "x=1"] {
+        let mut v = original.clone();
+        v["state"]["stocks"][0] = bad.into();
+        rejected(&v);
+    }
+    let mut v = original.clone();
+    let row = v["state"]["stocks"][0].clone();
+    v["state"]["stocks"].as_array_mut().unwrap().push(row);
+    rejected(&v);
+    let mut v = original.clone();
+    v["state"]["nodes"]["unexpected"] = true.into();
+    rejected(&v);
+    // The audited mass balance still guards the column archive.
+    let mut v = original;
+    v["state"]["ledger"][0] = v["state"]["initial"].clone();
+    rejected(&v);
 }
 fn rejected(value: &serde_json::Value) {
     assert!(Environment::load_json(&serde_json::to_vec(value).unwrap()).is_err());

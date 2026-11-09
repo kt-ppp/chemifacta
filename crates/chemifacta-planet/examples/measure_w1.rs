@@ -3,7 +3,11 @@
 //! W1.2: with a second argument `6`, regions 4 (volcanic field), 5 (alluvial
 //! plain) and 6 (arid plateau) also get a factory site (no factories), so all
 //! six regions are simulated every day.
-//! Run: cargo run -p chemifacta-planet --release --example measure_w1 [runs] [3|6]
+//! W4: `6f` builds the same three pilot factories in regions 4-6 as well
+//! (where their sources allow; the run prints how many were built: none, as
+//! regions 4-6 have no known limestone). `6x` builds six pilot factories in
+//! each of regions 1-3 (18 factories, the load of three in each of six).
+//! Run: cargo run -p chemifacta-planet --release --example measure_w1 [runs] [3|6|6f|6x]
 //! Set MEASURE_W1_SAVE=<path> to write the final planet save (last run).
 use std::time::Instant;
 
@@ -12,7 +16,7 @@ use chemifacta_industry::{public::PublicScenario, scenario::fully_surveyed_knowl
 use chemifacta_planet::*;
 use chemifacta_process::soda::{SodaRoute, SodaSettings};
 
-fn setup(regions: u32) -> World {
+fn setup(regions: u32, factory_regions: u32, per_region: usize) -> World {
     let mut economy = Economy::new(12).unwrap();
     economy
         .credit(LedgerCategory::Sale, 100_000_000, "W1 benchmark capital")
@@ -39,7 +43,7 @@ fn setup(regions: u32) -> World {
             world.establish(region, BaseKind::FactorySite).unwrap();
         }
     }
-    for region in [1, 2, 3] {
+    for region in 1..=factory_regions {
         let fresh = world
             .config()
             .generate_region(world.seed(), region)
@@ -63,17 +67,21 @@ fn setup(regions: u32) -> World {
             .find(|n| n.position == city)
             .unwrap()
             .id;
-        for route in [SodaRoute::Solvay, SodaRoute::Leblanc, SodaRoute::Solvay] {
-            world
-                .build_factory(
-                    region,
-                    node,
-                    route,
-                    SodaSettings::default(),
-                    FactorySize::Pilot,
-                    0.1,
-                )
-                .unwrap();
+        let routes = [SodaRoute::Solvay, SodaRoute::Leblanc, SodaRoute::Solvay];
+        for route in routes.into_iter().cycle().take(per_region) {
+            let built = world.build_factory(
+                region,
+                node,
+                route,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                0.1,
+            );
+            match built {
+                Ok(_) => {}
+                Err(e) if region > 3 => eprintln!("region {region}: {route:?} not built: {e}"),
+                Err(e) => panic!("region {region}: {e}"),
+            }
         }
     }
     world
@@ -93,15 +101,21 @@ fn main() {
         .nth(1)
         .and_then(|a| a.parse().ok())
         .unwrap_or(3);
-    let regions: u32 = std::env::args()
-        .nth(2)
-        .and_then(|a| a.parse().ok())
-        .unwrap_or(3);
-    assert!(regions == 3 || regions == 6, "regions: 3 or 6");
+    let mode = std::env::args().nth(2).unwrap_or_else(|| "3".into());
+    let (regions, factory_regions, per_region): (u32, u32, usize) = match mode.as_str() {
+        "3" => (3, 3, 3),
+        "6" => (6, 3, 3),
+        "6f" => (6, 6, 3),
+        "6x" => (6, 3, 6),
+        _ => panic!("regions: 3, 6, 6f or 6x"),
+    };
+    // W4: MEASURE_W1_SEQUENTIAL=1 computes every region on one thread.
+    let sequential = std::env::var("MEASURE_W1_SEQUENTIAL").is_ok_and(|v| v == "1");
     let mut totals = Vec::new();
     let mut last = None;
     for run in 0..runs {
-        let mut world = setup(regions);
+        let mut world = setup(regions, factory_regions, per_region);
+        world.set_parallel(!sequential);
         for _ in 0..3 {
             world.advance_day().unwrap(); // warm-up (first production, caches)
         }
@@ -120,14 +134,19 @@ fn main() {
         totals.push(ms);
         let posted = world.economy().player_view().ledger.len() - entries;
         eprintln!(
-            "run {run}: {ms:.3} ms/day, factory-days produced {produced}/270, ledger entries {:.1}/day",
+            "run {run}: {ms:.3} ms/day, factory-days produced {produced}/{}, ledger entries {:.1}/day",
+            30 * world
+                .regions()
+                .values()
+                .map(|s| s.industry().factories().len())
+                .sum::<usize>(),
             posted as f64 / 30.0
         );
         last = Some((world, posted as f64 / 30.0));
     }
     let (world, posts_per_day) = last.unwrap();
     println!(
-        "planet day ({regions} regions, 3 factories in each of regions 1-3), median of {runs}: {:.3} ms/day",
+        "planet day ({regions} regions, factories in regions 1-{factory_regions}), median of {runs}: {:.3} ms/day",
         median(totals.clone())
     );
     println!("  all runs: {totals:.3?}");

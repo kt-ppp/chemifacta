@@ -458,6 +458,17 @@ pub struct StagedDay {
     /// People whose wages the staged production assumed (crews plus extra).
     pub paid_people: u64,
 }
+/// A regional day between `begin_stage` and `finish_stage` (W4).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PendingStage {
+    day: u64,
+    extra: u64,
+    forcing: Option<DayForcing>,
+    environment: Option<chemifacta_environment::DayReport>,
+    produced: Vec<u64>,
+    arrived_shipments: Vec<u64>,
+    charges: Vec<(LedgerCategory, u64, String)>,
+}
 // Bundled model and prices are immutable compiled inputs. Cache only successful
 // construction; invalid bundled inputs still return the original typed error.
 fn process_model() -> Result<&'static ProcessModel> {
@@ -1043,27 +1054,66 @@ impl RegionalIndustry {
         external: &mut [LogisticsState],
         budget: &mut u64,
     ) -> Result<StagedDay> {
-        self.check_region(region)?;
-        ensure(
-            economy.day() == self.day + 1,
-            "regional/economy calendar mismatch",
-        )?;
         let mut next = self.clone();
         let mut world = region.clone();
         let mut freight = external.to_vec();
         let mut funds = *budget;
-        let staged = next.advance_inner(
+        let mut pending = next.begin_stage(
             &mut world,
             economy,
             extra_equipment_count,
             &mut freight,
             &mut funds,
         )?;
-        next.validate_daily(&world)?;
+        next.stage_environment(&mut pending)?;
+        let staged = next.finish_stage(&mut world, pending)?;
         *self = next;
         *region = world;
         external.clone_from_slice(&freight);
         *budget = funds;
+        Ok(staged)
+    }
+    /// W4: the first part of `stage_day` in place: world, production and
+    /// regional freight, drawing committed costs from `budget`. The second
+    /// part (`stage_environment`) needs only this region's environment and the
+    /// returned forcing, so a planet may run the environments of several
+    /// regions at the same time; `finish_stage` completes the day. Not atomic:
+    /// on error the caller discards `self`, `region`, `external` and `budget`
+    /// (as the planet does with its day copy). `stage_day` is the atomic
+    /// composition of the three parts.
+    pub fn begin_stage(
+        &mut self,
+        region: &mut Region,
+        economy: &Economy,
+        extra_equipment_count: u64,
+        external: &mut [LogisticsState],
+        budget: &mut u64,
+    ) -> Result<PendingStage> {
+        self.check_region(region)?;
+        ensure(
+            economy.day() == self.day + 1,
+            "regional/economy calendar mismatch",
+        )?;
+        self.advance_physical(region, economy, extra_equipment_count, external, budget)
+    }
+    /// W4: the environment of the staged day (see `begin_stage`).
+    pub fn stage_environment(&mut self, pending: &mut PendingStage) -> Result<()> {
+        let forcing = pending
+            .forcing
+            .take()
+            .ok_or_else(|| error("environment already staged"))?;
+        pending.environment = Some(self.environment.advance_day(forcing)?);
+        Ok(())
+    }
+    /// W4: the last part of the staged day (see `begin_stage`): projection,
+    /// crews and the integrated daily audit.
+    pub fn finish_stage(
+        &mut self,
+        region: &mut Region,
+        pending: PendingStage,
+    ) -> Result<StagedDay> {
+        let staged = self.finish_physical(region, pending)?;
+        self.validate_daily(region)?;
         Ok(staged)
     }
     /// Book staged regional days in one economy day: wages for every staged
@@ -1105,14 +1155,14 @@ impl RegionalIndustry {
         account_report.total_funds = economy.funds();
         Ok(account_report)
     }
-    fn advance_inner(
+    fn advance_physical(
         &mut self,
         region: &mut Region,
         economy: &Economy,
         extra: u64,
         external: &mut [LogisticsState],
         budget: &mut u64,
-    ) -> Result<StagedDay> {
+    ) -> Result<PendingStage> {
         // Fixed order: world -> production -> M11 -> M13 (economy booked later).
         region.advance_day()?;
         let next_day = self.day + 1;
@@ -1297,29 +1347,42 @@ impl RegionalIndustry {
             emissions.push(inflow);
         }
         let rain = f64::from(region.truth().climate().annual_precipitation_mm) / 365.0;
-        let environment = self.environment.advance_day(DayForcing {
+        *budget = funds;
+        Ok(PendingStage {
             day: next_day,
-            emissions,
-            rain_mm_day: rain,
-            withdrawals_liters: BTreeMap::new(),
-        })?;
-        self.day = next_day;
+            extra,
+            forcing: Some(DayForcing {
+                day: next_day,
+                emissions,
+                rain_mm_day: rain,
+                withdrawals_liters: BTreeMap::new(),
+            }),
+            environment: None,
+            produced,
+            arrived_shipments: arrivals,
+            charges,
+        })
+    }
+    fn finish_physical(&mut self, region: &mut Region, pending: PendingStage) -> Result<StagedDay> {
+        let environment = pending
+            .environment
+            .ok_or_else(|| error("environment not staged"))?;
+        self.day = pending.day;
         self.sync_projection(region)?;
         let paid_people = self
             .factories
             .values()
             .filter(|f| f.status == FactoryStatus::Running)
-            .try_fold(extra, |n, f| {
+            .try_fold(pending.extra, |n, f| {
                 n.checked_add(f.crew_count)
                     .ok_or_else(|| error("crew count overflow"))
             })?;
-        *budget = funds;
         Ok(StagedDay {
-            day: next_day,
-            produced,
-            arrived_shipments: arrivals,
+            day: pending.day,
+            produced: pending.produced,
+            arrived_shipments: pending.arrived_shipments,
             environment,
-            charges,
+            charges: pending.charges,
             paid_people,
         })
     }
@@ -2203,6 +2266,21 @@ impl RegionalIndustry {
         ensure(bytes.len() <= 128 * 1024 * 1024, "regional save too large")?;
         Ok(bytes)
     }
+    /// This runtime archive with the environment in its pre-W4 version 2
+    /// form: byte for byte what the pre-W4 implementation wrote for the same
+    /// state (fixtures that compare with it). `load_json` reads both.
+    #[doc(hidden)]
+    pub fn save_json_legacy(&self) -> Result<Vec<u8>> {
+        struct Reset;
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                LEGACY_ENVIRONMENT.with(|legacy| legacy.set(false));
+            }
+        }
+        LEGACY_ENVIRONMENT.with(|legacy| legacy.set(true));
+        let _reset = Reset;
+        self.save_json()
+    }
     /// Missing/old runtime data is rejected; legacy migration must be explicit.
     pub fn load_json(bytes: &[u8], region: &Region) -> Result<Self> {
         ensure(bytes.len() <= 128 * 1024 * 1024, "regional save too large")?;
@@ -2348,14 +2426,23 @@ impl ArchivedJson {
         }
     }
 }
+thread_local! {
+    /// Set only inside `save_json_legacy` on this thread.
+    static LEGACY_ENVIRONMENT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 mod environment_save {
     use super::*;
     pub fn serialize<S: serde::Serializer>(
         s: &Environment,
         serializer: S,
     ) -> std::result::Result<S::Ok, S::Error> {
+        let bytes = if LEGACY_ENVIRONMENT.with(std::cell::Cell::get) {
+            s.save_json_v2()
+        } else {
+            s.save_json()
+        };
         let value: serde_json::Value =
-            serde_json::from_slice(&s.save_json().map_err(serde::ser::Error::custom)?)
+            serde_json::from_slice(&bytes.map_err(serde::ser::Error::custom)?)
                 .map_err(serde::ser::Error::custom)?;
         value.serialize(serializer)
     }

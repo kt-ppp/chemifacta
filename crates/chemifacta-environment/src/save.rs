@@ -2,6 +2,11 @@
 //! IDs in tuple rows reference dictionaries; grid runs are bounded arithmetic
 //! progressions. Micrograms remain canonical decimal strings, and all f64s use
 //! their 16-digit hexadecimal IEEE-754 bits (including negative zero).
+//! Version 3 (W4) is the same archive with its node, land and surface rows
+//! stored as columns: arithmetic-progression runs for ids, coordinates and
+//! surface fields, and fixed-width codes into small value lists for the
+//! downstream offsets, stocks and annual inputs. It is converted back to the
+//! version 2 rows on loading, so both versions share every check.
 use crate::*;
 use serde::{Deserialize, Serialize};
 
@@ -98,7 +103,21 @@ fn at<T>(dictionary: &[T], id: u32) -> Result<&T> {
 }
 
 impl Environment {
+    /// Version 3 archive (W4).
     pub fn save_json(&self) -> Result<Vec<u8>> {
+        self.validate()?;
+        let bytes = serde_json::to_vec(&ColumnSave {
+            version: 3,
+            state: ColumnState::from_rows(PackedState::pack(self)?)?,
+        })
+        .map_err(|e| Error::Invalid(e.to_string()))?;
+        ensure(bytes.len() <= MAX_SAVE, "save too large")?;
+        Ok(bytes)
+    }
+    /// The version 2 archive of this state, byte for byte as written before
+    /// W4 (fixtures that compare with the pre-W4 implementation).
+    #[doc(hidden)]
+    pub fn save_json_v2(&self) -> Result<Vec<u8>> {
         self.validate()?;
         let bytes = serde_json::to_vec(&PackedSave {
             version: 2,
@@ -128,6 +147,12 @@ impl Environment {
                     serde_json::from_slice(bytes).map_err(|e| Error::Invalid(e.to_string()))?;
                 ensure(save.version == 2, "packed save version")?;
                 save.state.unpack()?
+            }
+            3 => {
+                let save: ColumnSave =
+                    serde_json::from_slice(bytes).map_err(|e| Error::Invalid(e.to_string()))?;
+                ensure(save.version == 3, "column save version")?;
+                save.state.into_rows()?.unpack()?
             }
             _ => return Err(Error::SaveVersion),
         };
@@ -359,6 +384,8 @@ impl PackedState {
             world_grid,
             order: Arc::default(),
             routing: Arc::default(),
+            audit: AuditCache::default(),
+            deposits: DepositCache::default(),
         })
     }
 }
@@ -431,6 +458,341 @@ impl PackedGrid {
             spacing_m: self.spacing_m,
             water_nodes: Arc::new(water_nodes),
             land_cells: Arc::new(land_cells),
+        })
+    }
+}
+
+/// Runs of an arithmetic progression: (count, first value, step).
+type Runs<T> = Vec<(u32, T, i64)>;
+
+fn runs<T: Copy + Into<i128>>(values: &[T]) -> Runs<T> {
+    let mut result: Runs<T> = Vec::new();
+    let mut i = 0;
+    while i < values.len() {
+        let start = values[i];
+        let mut end = i + 1;
+        let mut step = 0_i64;
+        if let Some(next) = values.get(i + 1)
+            && let Ok(d) = i64::try_from((*next).into() - start.into())
+        {
+            step = d;
+            end = i + 2;
+            while end < values.len()
+                && values[end].into()
+                    == start.into() + i128::from(step) * i128::try_from(end - i).unwrap_or(0)
+            {
+                end += 1;
+            }
+            // Two values make a run only when a third continues it.
+            if end == i + 2 {
+                step = 0;
+                end = i + 1;
+            }
+        }
+        let count = u32::try_from(end - i).unwrap_or(u32::MAX);
+        let end = i + count as usize;
+        result.push((count, start, if count == 1 { 0 } else { step }));
+        i = end;
+    }
+    result
+}
+fn unruns<T: Copy + Into<i128> + TryFrom<i128>>(runs: Runs<T>, limit: usize) -> Result<Vec<T>> {
+    let mut values = Vec::new();
+    for (count, start, step) in runs {
+        ensure(
+            count > 0 && count as usize <= limit - values.len(),
+            "column run length",
+        )?;
+        ensure(count > 1 || step == 0, "single-value run step")?;
+        for k in 0..count {
+            let value = start.into() + i128::from(step) * i128::from(k);
+            values.push(T::try_from(value).map_err(|_| Error::Invalid("column run range".into()))?);
+        }
+    }
+    Ok(values)
+}
+
+const CODE_ALPHABET: &[u8; 64] =
+    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+/// A column of values from a short list: each value's position in the list
+/// (first-appearance order), written as `width` base-64 digits.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Codes<T> {
+    values: Vec<T>,
+    width: u8,
+    text: String,
+}
+impl<T: Clone + Ord> Codes<T> {
+    fn encode(column: &[T]) -> Result<Self> {
+        let mut index = BTreeMap::new();
+        let mut values = Vec::new();
+        let mut positions = Vec::with_capacity(column.len());
+        for value in column {
+            let next = values.len();
+            let position = *index.entry(value.clone()).or_insert_with(|| {
+                values.push(value.clone());
+                next
+            });
+            positions.push(position);
+        }
+        let mut width = 1_u8;
+        while values.len() > 1_usize << (6 * u32::from(width)) {
+            width += 1;
+        }
+        ensure(width <= 4, "column code width")?;
+        let mut text = String::with_capacity(positions.len() * usize::from(width));
+        for position in positions {
+            for digit in (0..width).rev() {
+                text.push(char::from(
+                    CODE_ALPHABET[(position >> (6 * u32::from(digit))) & 63],
+                ));
+            }
+        }
+        Ok(Self {
+            values,
+            width,
+            text,
+        })
+    }
+    fn decode(self, length: usize) -> Result<Vec<T>> {
+        let width = usize::from(self.width);
+        ensure(
+            (1..=4).contains(&width)
+                && self.text.len() == width * length
+                && self.values.len() <= 1 << (6 * width),
+            "column code shape",
+        )?;
+        let mut digits = [0_u8; 256];
+        for (value, symbol) in CODE_ALPHABET.iter().enumerate() {
+            digits[usize::from(*symbol)] = value as u8 + 1;
+        }
+        let mut column = Vec::with_capacity(length);
+        for chunk in self.text.as_bytes().chunks(width) {
+            let mut position = 0_usize;
+            for symbol in chunk {
+                let digit = digits[usize::from(*symbol)];
+                ensure(digit != 0, "column code digit")?;
+                position = position << 6 | usize::from(digit - 1);
+            }
+            column.push(
+                self.values
+                    .get(position)
+                    .ok_or_else(|| Error::Invalid("column code value".into()))?
+                    .clone(),
+            );
+        }
+        Ok(column)
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ColumnSave {
+    version: u32,
+    state: ColumnState,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NodeColumns {
+    id: Runs<u32>,
+    x: Runs<i64>,
+    z: Runs<i64>,
+    /// Downstream id minus own id; null: no downstream.
+    downstream: Codes<Option<i64>>,
+    kind: Runs<u32>,
+    stock: Codes<u32>,
+    annual: Codes<u32>,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LandColumns {
+    id: Runs<u32>,
+    x: Runs<i64>,
+    z: Runs<i64>,
+    stock: Runs<u32>,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SurfaceColumns {
+    x: Runs<i64>,
+    z: Runs<i64>,
+    area: Runs<u64>,
+    wet: Runs<u8>,
+    tag: Runs<u8>,
+    target: Runs<u32>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ColumnState {
+    day: u64,
+    chemicals: Vec<Chemical>,
+    /// Each stock as `chemical=micrograms` pairs separated by `;`.
+    stocks: Vec<String>,
+    kinds: Vec<WaterKind>,
+    nodes: NodeColumns,
+    land: LandColumns,
+    surfaces: SurfaceColumns,
+    intakes: Vec<(u32, u32)>,
+    air_bits: [String; 11],
+    initial: u32,
+    ledger: [u32; 5],
+    last_plumes: Vec<PlumeRow>,
+    world_grid: Option<PackedGrid>,
+}
+
+fn stock_text(row: &[(u32, Micrograms)]) -> String {
+    row.iter()
+        .map(|(id, m)| format!("{id}={}", m.0))
+        .collect::<Vec<_>>()
+        .join(";")
+}
+fn stock_row(text: &str) -> Result<Vec<(u32, Micrograms)>> {
+    if text.is_empty() {
+        return Ok(Vec::new());
+    }
+    text.split(';')
+        .map(|pair| {
+            let (id, mass) = pair
+                .split_once('=')
+                .ok_or_else(|| Error::Invalid("packed stock pair".into()))?;
+            let id: u32 = id
+                .parse()
+                .map_err(|_| Error::Invalid("packed stock chemical".into()))?;
+            let mass: u128 = mass
+                .parse()
+                .map_err(|_| Error::Invalid("packed stock mass".into()))?;
+            ensure(pair == format!("{id}={mass}"), "noncanonical packed stock")?;
+            Ok((id, Micrograms(mass)))
+        })
+        .collect()
+}
+
+impl ColumnState {
+    fn from_rows(rows: PackedState) -> Result<Self> {
+        let n = &rows.nodes;
+        let downstream: Vec<Option<i64>> = n
+            .iter()
+            .map(|r| r.3.map(|d| i64::from(d) - i64::from(r.0)))
+            .collect();
+        let l = &rows.land;
+        let f = &rows.surfaces;
+        Ok(Self {
+            day: rows.day,
+            chemicals: rows.chemicals,
+            stocks: rows.stocks.iter().map(|r| stock_text(r)).collect(),
+            kinds: rows.kinds,
+            nodes: NodeColumns {
+                id: runs(&n.iter().map(|r| r.0).collect::<Vec<_>>()),
+                x: runs(&n.iter().map(|r| r.1).collect::<Vec<_>>()),
+                z: runs(&n.iter().map(|r| r.2).collect::<Vec<_>>()),
+                downstream: Codes::encode(&downstream)?,
+                kind: runs(&n.iter().map(|r| r.4).collect::<Vec<_>>()),
+                stock: Codes::encode(&n.iter().map(|r| r.5).collect::<Vec<_>>())?,
+                annual: Codes::encode(&n.iter().map(|r| r.6).collect::<Vec<_>>())?,
+            },
+            land: LandColumns {
+                id: runs(&l.iter().map(|r| r.0).collect::<Vec<_>>()),
+                x: runs(&l.iter().map(|r| r.1).collect::<Vec<_>>()),
+                z: runs(&l.iter().map(|r| r.2).collect::<Vec<_>>()),
+                stock: runs(&l.iter().map(|r| r.3).collect::<Vec<_>>()),
+            },
+            surfaces: SurfaceColumns {
+                x: runs(&f.iter().map(|r| r.0).collect::<Vec<_>>()),
+                z: runs(&f.iter().map(|r| r.1).collect::<Vec<_>>()),
+                area: runs(&f.iter().map(|r| r.2).collect::<Vec<_>>()),
+                wet: runs(&f.iter().map(|r| u8::from(r.3)).collect::<Vec<_>>()),
+                tag: runs(&f.iter().map(|r| r.4).collect::<Vec<_>>()),
+                target: runs(&f.iter().map(|r| r.5).collect::<Vec<_>>()),
+            },
+            intakes: rows.intakes,
+            air_bits: rows.air_bits,
+            initial: rows.initial,
+            ledger: rows.ledger,
+            last_plumes: rows.last_plumes,
+            world_grid: rows.world_grid,
+        })
+    }
+    fn into_rows(self) -> Result<PackedState> {
+        // Every column of a table has the table's length: the id column's.
+        const LIMIT: usize = 16 * 1024 * 1024;
+        let n = self.nodes;
+        let ids = unruns(n.id, LIMIT)?;
+        let count = ids.len();
+        let column = |len: usize| ensure(len == count, "node column length");
+        let x = unruns(n.x, count)?;
+        column(x.len())?;
+        let z = unruns(n.z, count)?;
+        column(z.len())?;
+        let kind = unruns(n.kind, count)?;
+        column(kind.len())?;
+        let downstream = n.downstream.decode(count)?;
+        let stock = n.stock.decode(count)?;
+        let annual = n.annual.decode(count)?;
+        let mut nodes = Vec::with_capacity(count);
+        for i in 0..count {
+            let down = downstream[i]
+                .map(|d| {
+                    u32::try_from(i64::from(ids[i]) + d)
+                        .map_err(|_| Error::Invalid("packed downstream".into()))
+                })
+                .transpose()?;
+            nodes.push((ids[i], x[i], z[i], down, kind[i], stock[i], annual[i]));
+        }
+        let l = self.land;
+        let ids = unruns(l.id, LIMIT)?;
+        let count = ids.len();
+        let (x, z, stock) = (
+            unruns(l.x, count)?,
+            unruns(l.z, count)?,
+            unruns(l.stock, count)?,
+        );
+        ensure(
+            x.len() == count && z.len() == count && stock.len() == count,
+            "land column length",
+        )?;
+        let land = (0..count).map(|i| (ids[i], x[i], z[i], stock[i])).collect();
+        let f = self.surfaces;
+        let x = unruns(f.x, LIMIT)?;
+        let count = x.len();
+        let (z, area, wet, tag, target) = (
+            unruns(f.z, count)?,
+            unruns(f.area, count)?,
+            unruns(f.wet, count)?,
+            unruns(f.tag, count)?,
+            unruns(f.target, count)?,
+        );
+        ensure(
+            [z.len(), area.len(), wet.len(), tag.len(), target.len()]
+                .iter()
+                .all(|len| *len == count)
+                && wet.iter().all(|w| *w <= 1),
+            "surface column length",
+        )?;
+        let surfaces = (0..count)
+            .map(|i| (x[i], z[i], area[i], wet[i] == 1, tag[i], target[i]))
+            .collect();
+        Ok(PackedState {
+            day: self.day,
+            chemicals: self.chemicals,
+            stocks: self
+                .stocks
+                .iter()
+                .map(|t| stock_row(t))
+                .collect::<Result<_>>()?,
+            kinds: self.kinds,
+            nodes,
+            land,
+            surfaces,
+            intakes: self.intakes,
+            air_bits: self.air_bits,
+            initial: self.initial,
+            ledger: self.ledger,
+            last_plumes: self.last_plumes,
+            world_grid: self.world_grid,
         })
     }
 }

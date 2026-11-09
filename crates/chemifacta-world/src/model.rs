@@ -28,7 +28,8 @@ pub enum Geology {
     Volcanic,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Serialized by `crate::archive` (compact columns since W4).
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Terrain {
     pub(crate) side: u32,
     pub(crate) spacing_m: u32,
@@ -37,16 +38,15 @@ pub struct Terrain {
     pub(crate) downstream: Vec<Option<Cell>>,
     /// Open-sea boundary (W1 coastal regions): the region's water body is part
     /// of a sea held at this constant surface elevation. Absent for closed basins,
-    /// whose spill level is the lowest rim cell (all pre-W1 saves).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// whose spill level is the lowest rim cell (all pre-W1 saves; not saved).
     pub(crate) sea_level_mm: Option<u32>,
-    /// Derived geometry cache, rebuilt and checked on load, never authoritative.
-    #[serde(skip)]
+    /// Derived geometry cache, rebuilt and checked on load, never authoritative
+    /// (not saved).
     pub(crate) sorted_bed_mm: Vec<u32>,
     /// Coast only: (height, quadrature weight 1/2/4 quarters) of every cell
     /// below sea level. Sea cells on the open boundary carry half/quarter area,
     /// exactly like the M10 catchment quadrature, so land + sea = extent².
-    #[serde(skip)]
+    /// Not saved.
     pub(crate) sorted_bed_q: Vec<(u32, u8)>,
 }
 
@@ -499,6 +499,7 @@ pub struct Lake {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct River {
     pub id: u32,
+    #[serde(with = "crate::archive::path")]
     pub path: Vec<Cell>,
     pub destination: LakeId,
     /// Last cell before the basin minimum. Several channel paths can share

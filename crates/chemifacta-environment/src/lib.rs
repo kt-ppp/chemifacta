@@ -169,6 +169,8 @@ struct Routing {
     annual_classes: Vec<Stock>,
     annual_class: Vec<usize>,
     annual_counts: Vec<usize>,
+    /// Lake node ids in id order (node kinds never change after construction).
+    lakes: Vec<u32>,
 }
 
 /// Owns all environmental inventories. No camera, LOD, region visibility or
@@ -194,6 +196,44 @@ pub struct Environment {
     order: Arc<Vec<u32>>,
     #[serde(skip)]
     routing: Arc<Routing>,
+    #[serde(skip)]
+    audit: AuditCache,
+    #[serde(skip)]
+    deposits: DepositCache,
+}
+
+/// Air deposition of yesterday's plumes (W4). `AirModel::deposit` is a pure
+/// function of the plume's source, emitted stock and daily rain, the air model
+/// and the surfaces, and the latter two never change after construction. A
+/// steadily running factory emits the same plume every day, so its deposits
+/// are reused when all three plume inputs are exactly equal. Derived only:
+/// not saved, not part of equality, and holds only the plumes of the last day.
+#[derive(Debug, Clone, Default)]
+struct DepositCache(Arc<Vec<DepositMemo>>);
+impl PartialEq for DepositCache {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+#[derive(Debug)]
+struct DepositMemo {
+    source: Point,
+    emitted: Stock,
+    rain_bits: u64,
+    deposits: Vec<(SurfaceTarget, Stock)>,
+    exported: Stock,
+}
+
+/// The conservation audit of the current inventories, kept until the next
+/// mutation (W4). Derived only: every mutating method clears it, so a cached
+/// audit is always the audit of exactly this state; it is not saved and does
+/// not take part in equality.
+#[derive(Debug, Clone, Default)]
+struct AuditCache(Option<Arc<ConservationAudit>>);
+impl PartialEq for AuditCache {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
 }
 
 impl Environment {
@@ -232,6 +272,8 @@ impl Environment {
             world_grid: None,
             order: Arc::default(),
             routing: Arc::default(),
+            audit: AuditCache::default(),
+            deposits: DepositCache::default(),
         };
         Arc::make_mut(&mut state.intakes).sort_by_key(|i| i.city_id);
         Arc::make_mut(&mut state.surfaces)
@@ -253,6 +295,7 @@ impl Environment {
         let parcel = stock.withdraw_water(u128::from(liters) * 1_000_000_000)?;
         let mut exported = self.ledger.water_exports.clone();
         exported.add(&parcel)?;
+        self.audit = AuditCache::default();
         Arc::make_mut(&mut self.nodes)
             .get_mut(&node)
             .expect("checked extraction node")
@@ -261,6 +304,9 @@ impl Environment {
         Ok(parcel)
     }
     pub fn lake_node(&self) -> Option<u32> {
+        if self.order.len() == self.nodes.len() && !self.nodes.is_empty() {
+            return self.routing.lakes.first().copied();
+        }
         self.nodes
             .values()
             .find(|n| matches!(n.kind, WaterKind::Lake { .. }))
@@ -322,6 +368,12 @@ impl Environment {
             "cyclic drainage network",
         )?;
         let mut routing = Routing {
+            lakes: self
+                .nodes
+                .values()
+                .filter(|n| matches!(n.kind, WaterKind::Lake { .. }))
+                .map(|n| n.id)
+                .collect(),
             slots: self
                 .order
                 .iter()
@@ -366,8 +418,20 @@ impl Environment {
                 .chain(self.land.values().map(|cell| &cell.stock)),
         )
     }
+    /// Full audit of every water node and land cell against the boundary
+    /// ledger. After a daily update the audit computed during that update is
+    /// returned (the same values: it summed the same final inventories).
     pub fn conservation_audit(&self) -> Result<ConservationAudit> {
-        let present = self.present()?;
+        if let Some(audit) = &self.audit.0 {
+            return Ok(audit.as_ref().clone());
+        }
+        self.audit_of(self.present()?)
+    }
+    /// The audit recomputed from every compartment, ignoring the cache.
+    pub fn full_conservation_audit(&self) -> Result<ConservationAudit> {
+        self.audit_of(self.present()?)
+    }
+    fn audit_of(&self, present: Stock) -> Result<ConservationAudit> {
         let mut exported = self.ledger.water_exports.clone();
         exported.add(&self.ledger.evaporated)?;
         exported.add(&self.ledger.air_exports)?;
@@ -446,7 +510,7 @@ impl Environment {
             s.validate()?;
         }
         ensure(
-            self.conservation_audit()?.balanced,
+            self.full_conservation_audit()?.balanced,
             "environment mass balance",
         )
     }
@@ -504,12 +568,24 @@ impl Environment {
             "missing withdrawal node",
         )?;
         let mut next = self.clone();
-        let report = next.advance_inner(forcing)?;
-        ensure(next.conservation_audit()?.balanced, "daily conservation")?;
+        let (report, present) = next.advance_inner(forcing)?;
+        // The present inventory was summed over the same final stocks while
+        // they were updated; tests (debug builds) also recompute it from
+        // every compartment.
+        let audit = next.audit_of(present?)?;
+        debug_assert_eq!(audit, next.full_conservation_audit()?);
+        ensure(audit.balanced, "daily conservation")?;
+        next.audit = AuditCache(Some(Arc::new(audit)));
         *self = next;
         Ok(report)
     }
-    fn advance_inner(&mut self, forcing: DayForcing) -> Result<DayReport> {
+    /// The daily update and, separately, the exact sum of all final water and
+    /// land inventories (its error, if any, ranks after every update error,
+    /// as the audit that follows the update in the original order).
+    fn advance_inner(&mut self, forcing: DayForcing) -> Result<(DayReport, Result<Stock>)> {
+        self.audit = AuditCache::default();
+        let previous_deposits = std::mem::take(&mut self.deposits).0;
+        let mut deposits_today: Vec<DepositMemo> = Vec::new();
         let mut incoming = vec![Stock::default(); self.order.len()];
         self.last_plumes.clear();
         for e in forcing.emissions {
@@ -528,7 +604,30 @@ impl Environment {
                         emitted: e.stock,
                         rain_mm_day: forcing.rain_mm_day,
                     };
-                    let (deposits, exported) = self.air.deposit(&plume, &self.surfaces)?;
+                    let rain_bits = plume.rain_mm_day.to_bits();
+                    let same = |m: &&DepositMemo| {
+                        m.source == plume.source
+                            && m.rain_bits == rain_bits
+                            && m.emitted == plume.emitted
+                    };
+                    let known = deposits_today
+                        .iter()
+                        .chain(previous_deposits.iter())
+                        .find(same)
+                        .map(|m| (m.deposits.clone(), m.exported.clone()));
+                    let (deposits, exported) = match known {
+                        Some(result) => result,
+                        None => self.air.deposit(&plume, &self.surfaces)?,
+                    };
+                    if !deposits_today.iter().any(|m| same(&m)) {
+                        deposits_today.push(DepositMemo {
+                            source: plume.source,
+                            emitted: plume.emitted.clone(),
+                            rain_bits,
+                            deposits: deposits.clone(),
+                            exported: exported.clone(),
+                        });
+                    }
                     for (target, stock) in deposits {
                         match target {
                             SurfaceTarget::Water(id) => {
@@ -563,7 +662,7 @@ impl Environment {
             // Check lake rain too: only take the fast path when every prefix
             // of the original positive ledger additions is known to fit.
             let mut including_rain = input.clone();
-            for node in self.nodes.values() {
+            for node in self.routing.lakes.iter().map(|id| &self.nodes[id]) {
                 if let WaterKind::Lake {
                     area_m2,
                     annual_rain_mm,
@@ -588,7 +687,10 @@ impl Environment {
         // Memoize exact local inputs, never a "steady" classification. Every
         // reach still receives its actual routed daily parcel and is audited.
         #[allow(clippy::mutable_key_type)] // Stock caches never change equality/hash.
-        let mut reach_mixes = HashMap::new();
+        let mut reach_mixes = HashMap::with_hasher(FastBuild::default());
+        let mut present = StockSum::default();
+        let mut present_error = None;
+        let mut flagged = Vec::new();
         let nodes = Arc::make_mut(&mut self.nodes);
         // Take disjoint mutable references by their precomputed sorted index.
         // Each node occurs once in the validated topological order.
@@ -677,6 +779,14 @@ impl Environment {
                 } else {
                     Stock::default()
                 };
+            if present_error.is_none()
+                && let Err(e) = present.add(&node.stock)
+            {
+                present_error = Some(e);
+            }
+            if node.stock.has_unsupported() {
+                flagged.push(*id);
+            }
             water.push(WaterDay {
                 id: *id,
                 before_water,
@@ -693,12 +803,37 @@ impl Environment {
             "unrouted daily water",
         )?;
         self.day = forcing.day;
-        Ok(DayReport {
+        for cell in self.land.values() {
+            if present_error.is_none()
+                && let Err(e) = present.add(&cell.stock)
+            {
+                present_error = Some(e);
+            }
+        }
+        // Same notes in the same order as `unsupported_processes`: water
+        // nodes by id (only those whose final stock holds CaS or SO2), then
+        // every land cell by id.
+        flagged.sort_unstable();
+        let mut unsupported = Vec::new();
+        for id in flagged {
+            unsupported_notes("water", id, &self.nodes[&id].stock, &mut unsupported);
+        }
+        for cell in self.land.values() {
+            unsupported_notes("land", cell.id, &cell.stock, &mut unsupported);
+        }
+        debug_assert_eq!(unsupported, self.unsupported_processes());
+        let report = DayReport {
             day: self.day,
             water,
             city_indicators: self.city_indicators()?,
-            unsupported: self.unsupported_processes(),
-        })
+            unsupported,
+        };
+        let present = match present_error {
+            Some(e) => Err(e),
+            None => present.finish(),
+        };
+        self.deposits = DepositCache(Arc::new(deposits_today));
+        Ok((report, present))
     }
     pub fn unsupported_processes(&self) -> Vec<UnsupportedProcess> {
         let mut reports = Vec::new();
@@ -708,16 +843,23 @@ impl Environment {
             .map(|n| ("water", n.id, &n.stock))
             .chain(self.land.values().map(|n| ("land", n.id, &n.stock)))
         {
-            for c in stock.iter().map(|(c, _)| c) {
-                if c.is("CaS") {
-                    reports.push(UnsupportedProcess {compartment:format!("{kind}:{id}"),description:"CaS hydrolysis / acid reaction and H2S generation are unmodelled; residue is retained, not inert or safe.".into()});
-                }
-                if c.is("SO2") {
-                    reports.push(UnsupportedProcess {compartment:format!("{kind}:{id}"),description:"SO2 dissolution equivalents retained; sulfite/bisulfite speciation, oxidation and acidity are unmodelled.".into()});
-                }
-            }
+            unsupported_notes(kind, id, stock, &mut reports);
         }
         reports
+    }
+}
+
+fn unsupported_notes(kind: &str, id: u32, stock: &Stock, reports: &mut Vec<UnsupportedProcess>) {
+    if !stock.has_unsupported() {
+        return;
+    }
+    for c in stock.iter().map(|(c, _)| c) {
+        if c.is("CaS") {
+            reports.push(UnsupportedProcess {compartment:format!("{kind}:{id}"),description:"CaS hydrolysis / acid reaction and H2S generation are unmodelled; residue is retained, not inert or safe.".into()});
+        }
+        if c.is("SO2") {
+            reports.push(UnsupportedProcess {compartment:format!("{kind}:{id}"),description:"SO2 dissolution equivalents retained; sulfite/bisulfite speciation, oxidation and acidity are unmodelled.".into()});
+        }
     }
 }
 
@@ -802,5 +944,252 @@ mod perf2_boundaries {
             );
             assert_eq!(env, before);
         }
+    }
+}
+
+#[cfg(test)]
+mod w4 {
+    use super::*;
+
+    fn reach(id: u32, next: Option<u32>) -> WaterNode {
+        WaterNode {
+            id,
+            position: Point {
+                x_m: i64::from(id) * 1000,
+                z_m: 0,
+            },
+            downstream: next,
+            kind: WaterKind::Reach,
+            stock: Stock::water(1000),
+            annual_input: Stock::water(365_000),
+        }
+    }
+    /// Two reaches into a lake, two land cells (one never touched by any
+    /// release), surfaces on water and land downwind of the source.
+    fn environment() -> Environment {
+        let lake = WaterNode {
+            id: 3,
+            position: Point { x_m: 3000, z_m: 0 },
+            downstream: None,
+            kind: WaterKind::Lake {
+                area_m2: 365_000,
+                annual_rain_mm: 300,
+                annual_evaporation_mm: 1000,
+                capacity_liters: 10_000_000,
+            },
+            stock: Stock::water(5_000_000),
+            annual_input: Stock::default(),
+        };
+        let cell = |id: u32, x_m: i64| LandCell {
+            id,
+            position: Point { x_m, z_m: 0 },
+            stock: Stock::default(),
+        };
+        let surface = |x_m: i64, wet: bool, target: SurfaceTarget| Surface {
+            position: Point { x_m, z_m: 0 },
+            area_m2: 1_000_000,
+            wet,
+            target,
+        };
+        Environment::new(
+            0,
+            vec![reach(1, Some(2)), reach(2, Some(3)), lake],
+            vec![cell(1, 1500), cell(2, 9000)],
+            vec![
+                surface(1000, true, SurfaceTarget::Water(1)),
+                surface(1500, false, SurfaceTarget::Land(1)),
+                surface(3000, true, SurfaceTarget::Water(3)),
+            ],
+            vec![Intake {
+                city_id: 1,
+                water_node: 2,
+            }],
+            AirModel::bundled().unwrap(),
+        )
+        .unwrap()
+    }
+    fn gas(formula: &str, ug: u128) -> Stock {
+        Stock::new([(Chemical::new(formula, Phase::Gas).unwrap(), Micrograms(ug))]).unwrap()
+    }
+    fn forcing(env: &Environment, plume: Stock, rain: f64) -> DayForcing {
+        let day = env.day() + 1;
+        let release = |port: &str, release, stock| Emission {
+            day,
+            facility_id: 7,
+            port: port.into(),
+            position: Point { x_m: 0, z_m: 0 },
+            release,
+            stock,
+        };
+        let salt = Stock::new([
+            (Chemical::water(), Micrograms(2_000_000_000)),
+            (
+                Chemical::new("CaCl2", Phase::Aqueous).unwrap(),
+                Micrograms(3_000_000),
+            ),
+        ])
+        .unwrap();
+        let residue = Stock::new([(
+            Chemical::new("CaS", Phase::Solid).unwrap(),
+            Micrograms(5_000),
+        )])
+        .unwrap();
+        DayForcing {
+            day,
+            emissions: vec![
+                release("air", Release::Air, plume),
+                release("effluent", Release::Water(1), salt),
+                release("residue", Release::Land(1), residue),
+            ],
+            rain_mm_day: rain,
+            withdrawals_liters: BTreeMap::new(),
+        }
+    }
+
+    /// The daily audit sums the same final inventories as the full audit:
+    /// a state broken in any compartment fails the day exactly when the full
+    /// audit of that state is unbalanced, and the day leaves it unchanged.
+    #[test]
+    fn daily_audit_finds_every_corruption_the_full_audit_finds() {
+        let mut env = environment();
+        for _ in 0..3 {
+            let f = forcing(&env, gas("HCl", 1_000_000_000), 1.0);
+            env.advance_day(f).unwrap();
+            assert_eq!(
+                env.conservation_audit().unwrap(),
+                env.full_conservation_audit().unwrap()
+            );
+        }
+        let extra = Stock::new([(
+            Chemical::new("NaCl", Phase::Aqueous).unwrap(),
+            Micrograms(1),
+        )])
+        .unwrap();
+        type Corrupt = fn(&mut Environment, &Stock);
+        let corruptions: [(&str, Corrupt); 6] = [
+            ("reach", |e, s| {
+                Arc::make_mut(&mut e.nodes)
+                    .get_mut(&1)
+                    .unwrap()
+                    .stock
+                    .add(s)
+                    .unwrap()
+            }),
+            ("lake", |e, s| {
+                Arc::make_mut(&mut e.nodes)
+                    .get_mut(&3)
+                    .unwrap()
+                    .stock
+                    .add(s)
+                    .unwrap()
+            }),
+            // Land cell 2 receives nothing today: only the audit visits it.
+            ("untouched land", |e, s| {
+                Arc::make_mut(&mut e.land)
+                    .get_mut(&2)
+                    .unwrap()
+                    .stock
+                    .add(s)
+                    .unwrap()
+            }),
+            ("ledger", |e, s| e.ledger.natural_inputs.add(s).unwrap()),
+            ("exports", |e, s| e.ledger.water_exports.add(s).unwrap()),
+            ("initial", |e, s| e.initial.add(s).unwrap()),
+        ];
+        for (name, corrupt) in corruptions {
+            let mut broken = env.clone();
+            corrupt(&mut broken, &extra);
+            broken.audit = AuditCache::default();
+            assert!(
+                !broken.full_conservation_audit().unwrap().balanced,
+                "{name}"
+            );
+            assert!(!broken.conservation_audit().unwrap().balanced, "{name}");
+            let before = broken.clone();
+            let f = forcing(&broken, gas("HCl", 1_000_000_000), 1.0);
+            assert_eq!(
+                broken.advance_day(f),
+                Err(Error::Invalid("daily conservation".into())),
+                "{name}"
+            );
+            assert_eq!(broken, before, "{name}: a failed day changes nothing");
+            assert!(
+                broken.validate().is_err(),
+                "{name}: loading would refuse it"
+            );
+        }
+        // The cached audit belongs to one state: extraction clears it.
+        let before = env.conservation_audit().unwrap();
+        let parcel = env.extract_water(2, 1).unwrap();
+        assert!(parcel.water_mass().0 > 0);
+        let after = env.conservation_audit().unwrap();
+        assert_ne!(after.exported, before.exported);
+        assert_eq!(after, env.full_conservation_audit().unwrap());
+        assert!(after.balanced);
+    }
+
+    /// Reusing yesterday's deposition gives the same day as recomputing it,
+    /// and the reuse happens only for an exactly equal plume.
+    #[test]
+    fn reused_deposition_equals_recomputed_deposition() {
+        let mut cached = environment();
+        let mut fresh = environment();
+        let plumes = [
+            (gas("HCl", 1_000_000_000), 1.0),
+            (gas("HCl", 1_000_000_000), 1.0),
+            (gas("HCl", 1_000_000_001), 1.0),
+            (gas("HCl", 1_000_000_001), 0.5),
+            (gas("SO2", 2_000_000_000), 0.5),
+            (gas("SO2", 2_000_000_000), 0.5),
+        ];
+        for (plume, rain) in plumes {
+            let report = cached
+                .advance_day(forcing(&cached, plume.clone(), rain))
+                .unwrap();
+            fresh.deposits = DepositCache::default();
+            assert_eq!(
+                report,
+                fresh.advance_day(forcing(&fresh, plume, rain)).unwrap()
+            );
+            assert_eq!(cached, fresh);
+            assert_eq!(cached.save_json().unwrap(), fresh.save_json().unwrap());
+            assert_eq!(cached.deposits.0.len(), 1);
+        }
+        // An exactly equal plume takes the remembered result (poisoned here to
+        // make the reuse visible); any difference recomputes it.
+        let mut poisoned = cached.clone();
+        let memo = &poisoned.deposits.0[0];
+        let wrong = DepositMemo {
+            source: memo.source,
+            emitted: memo.emitted.clone(),
+            rain_bits: memo.rain_bits,
+            deposits: vec![],
+            exported: memo.emitted.clone(),
+        };
+        poisoned.deposits = DepositCache(Arc::new(vec![wrong]));
+        let mut other = poisoned.clone();
+        poisoned
+            .advance_day(forcing(&poisoned, gas("SO2", 2_000_000_000), 0.5))
+            .unwrap();
+        assert_eq!(poisoned.last_plumes()[0].emitted, gas("SO2", 2_000_000_000));
+        let so2 = Chemical::new("SO2", Phase::Gas).unwrap();
+        assert_eq!(
+            poisoned.ledger().air_exports.mass(&so2).0,
+            cached.ledger().air_exports.mass(&so2).0 + 2_000_000_000
+        );
+        other
+            .advance_day(forcing(&other, gas("SO2", 2_000_000_000), 0.25))
+            .unwrap();
+        cached
+            .advance_day(forcing(&cached, gas("SO2", 2_000_000_000), 0.25))
+            .unwrap();
+        assert_eq!(other, cached);
+    }
+
+    #[test]
+    fn precomputed_lake_is_the_first_lake_by_id() {
+        let env = environment();
+        assert_eq!(env.lake_node(), Some(3));
+        assert_eq!(env.routing.lakes, vec![3]);
     }
 }
