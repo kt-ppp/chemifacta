@@ -653,13 +653,25 @@ fn vessel_reverse(vessel: &Vessel) -> Vessel {
 
 #[test]
 fn save_validation_rejects_corrupted_balances_ledger_dates_states_rng_and_receipts() {
-    let mut e = economy();
-    e.accept_order(SALT_ORDER_ID).unwrap();
-    e.submit_order(SALT_ORDER_ID, &sample(&[("NaCl", 0.06)]))
-        .unwrap();
-    e.sell_to_market("NaCl", &sample(&[("NaCl", 10.0)]))
-        .unwrap();
-    let original = snapshot(&e);
+    // W4: every pointer addresses the schema 2 archive (ledger rows as
+    // objects); the schema 3 archive has every one but the ledger rows,
+    // whose columns tests/w4_economy.rs corrupts.
+    for legacy in [true, false] {
+        let mut e = if legacy {
+            Economy::new_legacy_archive(42).unwrap()
+        } else {
+            economy()
+        };
+        e.accept_order(SALT_ORDER_ID).unwrap();
+        e.submit_order(SALT_ORDER_ID, &sample(&[("NaCl", 0.06)]))
+            .unwrap();
+        e.sell_to_market("NaCl", &sample(&[("NaCl", 10.0)]))
+            .unwrap();
+        corruptions_are_rejected(snapshot(&e), legacy);
+    }
+}
+
+fn corruptions_are_rejected(original: Value, legacy: bool) {
     for (pointer, value) in [
         ("/schema_version", json!(1)),
         ("/state/funds", json!(0)),
@@ -684,6 +696,10 @@ fn save_validation_rejects_corrupted_balances_ledger_dates_states_rng_and_receip
         ("/config/days_per_month", json!(0)),
     ] {
         let mut corrupt = original.clone();
+        if !legacy && pointer.starts_with("/state/ledger/") {
+            assert!(corrupt.pointer(pointer).is_none());
+            continue;
+        }
         *corrupt.pointer_mut(pointer).unwrap() = value;
         assert!(
             serde_json::from_value::<Economy>(corrupt).is_err(),

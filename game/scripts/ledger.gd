@@ -25,6 +25,9 @@ var _rows: VBoxContainer
 var _scroll: ScrollContainer
 var _loan_rows: VBoxContainer
 var _loan_status: Label
+var _summary_note: Label
+## The economy keeps day D - 89 through today as booked (W4).
+const DETAIL_DAYS := 90
 
 
 func _ready() -> void:
@@ -53,6 +56,10 @@ func _ready() -> void:
 	table.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shell.add_child(table)
 	var content := View.column(table)
+	_summary_note = View.label("", "MutedLabel", true)
+	_summary_note.name = "LedgerSummaryNote"
+	_summary_note.visible = false
+	content.add_child(_summary_note)
 	var heading := View.row(content)
 	heading.custom_minimum_size.y = 28
 	_cells(heading, tr("ledger.ready.text"), tr("ledger.ready.text_2"), tr("ledger.ready.text_3"), tr("ledger.ready.text_4"), "MutedLabel")
@@ -83,6 +90,7 @@ func refresh() -> void:
 	# Only entries booked to a planet region need the planet's names.
 	var names := region_names() if entries.any(func(e): return e.get("region") is Dictionary) else {}
 	View.clear(_rows)
+	var summarized := false
 	entries.reverse()
 	for index in range(entries.size()):
 		var entry: Dictionary = entries[index]
@@ -96,8 +104,16 @@ func refresh() -> void:
 		var category := str(entry.get("category", ""))
 		var category_label := str(CATEGORIES.get(category, category if category in CATEGORIES.values() else tr("ledger.refresh.category_label")))
 		category_label = region_item(category_label, entry.get("region"), names)
-		var amount_label := _cells(line, tr("ledger.refresh.amount_label") % int(entry.get("day", 1)), category_label, SavedText.ledger(entry.get("description", "")), Bar.money(amount, true))
+		var description := SavedText.ledger(entry.get("description", ""))
+		var summary: Variant = entry.get("summary")
+		if summary is Dictionary:
+			# Summary rows lead with Σ so they never rely on color alone.
+			summarized = true
+			description = "Σ " + tr("ledger.summary_row") % [description, int(summary.get("first_day", 0)), int(summary.get("last_day", 0)), int(summary.get("count", 0))]
+		var amount_label := _cells(line, tr("ledger.refresh.amount_label") % int(entry.get("day", 1)), category_label, description, Bar.money(amount, true))
 		amount_label.add_theme_color_override("font_color", Color("E3564C") if amount < 0 else Color("6CC96B"))
+	_summary_note.visible = summarized
+	_summary_note.text = tr("ledger.summary_note") % maxi(int(state.get("day", 1)) - (DETAIL_DAYS - 1), 1) if summarized else ""
 	_scroll.set_deferred("scroll_vertical", previous_scroll)
 
 ## Region names by planet region number, from the native planet view.
