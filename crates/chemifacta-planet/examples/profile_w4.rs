@@ -24,11 +24,39 @@ fn main() {
         .and_then(|a| a.parse().ok())
         .unwrap_or(0);
     let mut world = world;
+    world.set_parallel(std::env::var("PAR").is_ok());
     for d in 0..days.max(1) {
         let t = Instant::now();
-        world.advance_day().unwrap();
-        println!("planet day {d}: {:.2} ms", ms(t, 1));
+        let r = world.advance_day().unwrap();
+        let day = ms(t, 1);
+        let t = Instant::now();
+        drop(r);
+        println!(
+            "planet day {d}: {day:.2} ms (report drop {:.2} ms)",
+            ms(t, 1)
+        );
     }
+    let t = Instant::now();
+    for _ in 0..n {
+        std::hint::black_box(world.economy().clone());
+    }
+    println!("economy clone: {:.2} ms", ms(t, n));
+    let t = Instant::now();
+    for _ in 0..n {
+        std::hint::black_box(world.config().clone());
+    }
+    println!("config clone: {:.2} ms", ms(t, n));
+    let t = Instant::now();
+    for _ in 0..n {
+        std::hint::black_box(world.regions().clone());
+    }
+    println!("regions clone: {:.2} ms", ms(t, n));
+    let t = Instant::now();
+    for _ in 0..n {
+        std::hint::black_box(world.knowledge().clone());
+        std::hint::black_box(world.network().clone());
+    }
+    println!("knowledge+network clone: {:.2} ms", ms(t, n));
     let t = Instant::now();
     for _ in 0..n {
         assert!(world.conservation_audit().unwrap().balanced);

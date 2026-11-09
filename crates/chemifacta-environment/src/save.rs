@@ -360,6 +360,7 @@ impl PackedState {
             order: Arc::default(),
             routing: Arc::default(),
             audit: AuditCache::default(),
+            deposits: DepositCache::default(),
         })
     }
 }

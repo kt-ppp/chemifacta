@@ -169,6 +169,8 @@ struct Routing {
     annual_classes: Vec<Stock>,
     annual_class: Vec<usize>,
     annual_counts: Vec<usize>,
+    /// Lake node ids in id order (node kinds never change after construction).
+    lakes: Vec<u32>,
 }
 
 /// Owns all environmental inventories. No camera, LOD, region visibility or
@@ -196,6 +198,30 @@ pub struct Environment {
     routing: Arc<Routing>,
     #[serde(skip)]
     audit: AuditCache,
+    #[serde(skip)]
+    deposits: DepositCache,
+}
+
+/// Air deposition of yesterday's plumes (W4). `AirModel::deposit` is a pure
+/// function of the plume's source, emitted stock and daily rain, the air model
+/// and the surfaces, and the latter two never change after construction. A
+/// steadily running factory emits the same plume every day, so its deposits
+/// are reused when all three plume inputs are exactly equal. Derived only:
+/// not saved, not part of equality, and holds only the plumes of the last day.
+#[derive(Debug, Clone, Default)]
+struct DepositCache(Arc<Vec<DepositMemo>>);
+impl PartialEq for DepositCache {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+#[derive(Debug)]
+struct DepositMemo {
+    source: Point,
+    emitted: Stock,
+    rain_bits: u64,
+    deposits: Vec<(SurfaceTarget, Stock)>,
+    exported: Stock,
 }
 
 /// The conservation audit of the current inventories, kept until the next
@@ -247,6 +273,7 @@ impl Environment {
             order: Arc::default(),
             routing: Arc::default(),
             audit: AuditCache::default(),
+            deposits: DepositCache::default(),
         };
         Arc::make_mut(&mut state.intakes).sort_by_key(|i| i.city_id);
         Arc::make_mut(&mut state.surfaces)
@@ -277,6 +304,9 @@ impl Environment {
         Ok(parcel)
     }
     pub fn lake_node(&self) -> Option<u32> {
+        if self.order.len() == self.nodes.len() && !self.nodes.is_empty() {
+            return self.routing.lakes.first().copied();
+        }
         self.nodes
             .values()
             .find(|n| matches!(n.kind, WaterKind::Lake { .. }))
@@ -338,6 +368,12 @@ impl Environment {
             "cyclic drainage network",
         )?;
         let mut routing = Routing {
+            lakes: self
+                .nodes
+                .values()
+                .filter(|n| matches!(n.kind, WaterKind::Lake { .. }))
+                .map(|n| n.id)
+                .collect(),
             slots: self
                 .order
                 .iter()
@@ -548,6 +584,8 @@ impl Environment {
     /// as the audit that follows the update in the original order).
     fn advance_inner(&mut self, forcing: DayForcing) -> Result<(DayReport, Result<Stock>)> {
         self.audit = AuditCache::default();
+        let previous_deposits = std::mem::take(&mut self.deposits).0;
+        let mut deposits_today: Vec<DepositMemo> = Vec::new();
         let mut incoming = vec![Stock::default(); self.order.len()];
         self.last_plumes.clear();
         for e in forcing.emissions {
@@ -566,7 +604,30 @@ impl Environment {
                         emitted: e.stock,
                         rain_mm_day: forcing.rain_mm_day,
                     };
-                    let (deposits, exported) = self.air.deposit(&plume, &self.surfaces)?;
+                    let rain_bits = plume.rain_mm_day.to_bits();
+                    let same = |m: &&DepositMemo| {
+                        m.source == plume.source
+                            && m.rain_bits == rain_bits
+                            && m.emitted == plume.emitted
+                    };
+                    let known = deposits_today
+                        .iter()
+                        .chain(previous_deposits.iter())
+                        .find(same)
+                        .map(|m| (m.deposits.clone(), m.exported.clone()));
+                    let (deposits, exported) = match known {
+                        Some(result) => result,
+                        None => self.air.deposit(&plume, &self.surfaces)?,
+                    };
+                    if !deposits_today.iter().any(|m| same(&m)) {
+                        deposits_today.push(DepositMemo {
+                            source: plume.source,
+                            emitted: plume.emitted.clone(),
+                            rain_bits,
+                            deposits: deposits.clone(),
+                            exported: exported.clone(),
+                        });
+                    }
                     for (target, stock) in deposits {
                         match target {
                             SurfaceTarget::Water(id) => {
@@ -601,7 +662,7 @@ impl Environment {
             // Check lake rain too: only take the fast path when every prefix
             // of the original positive ledger additions is known to fit.
             let mut including_rain = input.clone();
-            for node in self.nodes.values() {
+            for node in self.routing.lakes.iter().map(|id| &self.nodes[id]) {
                 if let WaterKind::Lake {
                     area_m2,
                     annual_rain_mm,
@@ -771,6 +832,7 @@ impl Environment {
             Some(e) => Err(e),
             None => present.finish(),
         };
+        self.deposits = DepositCache(Arc::new(deposits_today));
         Ok((report, present))
     }
     pub fn unsupported_processes(&self) -> Vec<UnsupportedProcess> {
