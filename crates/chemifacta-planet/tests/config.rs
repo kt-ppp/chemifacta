@@ -66,15 +66,16 @@ fn region_seeds_are_independent_per_slot_and_generation_is_repeatable() {
 }
 
 #[test]
-fn unimplemented_kinds_are_configuration_only() {
+fn every_slot_kind_has_a_generation_rule_matching_its_resources() {
     let config = PlanetConfig::bundled().unwrap();
-    for number in 4..=6 {
-        let kind = config.slot(number).unwrap().kind;
-        assert!(!kind.generation_implemented());
-        assert!(matches!(
-            config.generate_region(1, number),
-            Err(PlanetError::Unsupported(code)) if code == kind.code()
-        ));
+    for slot in &config.slots {
+        assert!(slot.kind.generation_implemented());
+        assert_eq!(
+            ResourceKind::of_region_kind(slot.kind).unwrap(),
+            slot.resources
+        );
+        let region = config.generate_region(1, slot.number).unwrap();
+        assert_eq!(region.truth().kind(), slot.kind);
     }
 }
 
@@ -102,7 +103,7 @@ fn land_composition(region: &Region) -> std::collections::BTreeMap<Geology, f64>
 #[test]
 fn planet_summaries_match_the_generated_regions() {
     let config = PlanetConfig::bundled().unwrap();
-    for number in 1..=3 {
+    for number in 1..=6 {
         let slot = config.slot(number).unwrap();
         for seed in [1, 2, 0x4348_454d, 99, 12345] {
             let region = config.generate_region(seed, number).unwrap();

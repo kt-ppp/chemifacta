@@ -87,20 +87,34 @@ impl ResourceKind {
             Mineral::NativeSulfur => Self::NativeSulfur,
             Mineral::Hematite => Self::Hematite,
             Mineral::Pyrite => Self::Pyrite,
+            Mineral::Pumice => Self::Pumice,
+            Mineral::Clay => Self::Clay,
+            Mineral::RiverSand => Self::RiverSand,
+            Mineral::Nitratine => Self::Nitratine,
+            Mineral::Borax => Self::Borax,
+            Mineral::Atacamite => Self::CopperOre,
         }
     }
-    /// Resource kinds a generation rule produces: its water body and the
-    /// minerals of its finite deposits. `None` without a generation rule.
+    /// Resource kinds a generation rule produces: its water body (the sea, or
+    /// the saline lake of a dry closed basin; the fresh caldera lake of the
+    /// volcanic field and the flow-through lake of the river plain are not
+    /// listed resources), its hot springs, and the minerals of its finite
+    /// deposits. `None` without a generation rule.
     pub fn of_region_kind(kind: RegionKind) -> Option<Vec<Self>> {
         if !kind.generation_implemented() {
             return None;
         }
-        let water = if kind == RegionKind::CoastalPort {
-            Self::Seawater
-        } else {
-            Self::LakeBrine
-        };
-        let mut result = vec![water];
+        let mut result = Vec::new();
+        match kind {
+            RegionKind::CoastalPort => result.push(Self::Seawater),
+            RegionKind::SaltLakeBasin | RegionKind::CoalIronHills | RegionKind::AridPlateau => {
+                result.push(Self::LakeBrine)
+            }
+            RegionKind::VolcanicField | RegionKind::AlluvialPlain => {}
+        }
+        if kind.has_hot_springs() {
+            result.push(Self::HotSpringWater);
+        }
         result.extend(kind.deposit_minerals().into_iter().map(Self::of_mineral));
         Some(result)
     }

@@ -58,9 +58,15 @@ impl GenerationConfig {
                 && self.quadratic_slope_mm <= 100,
             "terrain parameters",
         )?;
+        // The alluvial plain's flow-through floodplain lake is shallow (W1.2).
+        let min_lake_depth = if self.kind == RegionKind::AlluvialPlain {
+            2_000
+        } else {
+            10_000
+        };
         require(
             self.noise_amplitude_mm < self.ring_slope_mm
-                && self.initial_lake_depth_mm >= 10_000
+                && self.initial_lake_depth_mm >= min_lake_depth
                 && self.initial_lake_depth_mm <= 70_000,
             "noise / lake depth",
         )?;
@@ -71,7 +77,10 @@ impl GenerationConfig {
             "climate temperature",
         )?;
         // Humid coasts shed a larger share of rain as runoff than dry basins.
-        let max_runoff = if self.kind == RegionKind::CoastalPort {
+        let max_runoff = if matches!(
+            self.kind,
+            RegionKind::CoastalPort | RegionKind::AlluvialPlain
+        ) {
             600
         } else {
             100
@@ -83,7 +92,7 @@ impl GenerationConfig {
             "city population",
         )?;
         match self.kind {
-            RegionKind::SaltLakeBasin | RegionKind::CoalIronHills => {
+            RegionKind::SaltLakeBasin | RegionKind::CoalIronHills | RegionKind::AridPlateau => {
                 require(
                     self.sea_level_mm.is_none() && self.shelf_depth_mm.is_none(),
                     "closed basin has no sea",
@@ -118,7 +127,34 @@ impl GenerationConfig {
                     "coastal sea must be net evaporative",
                 )
             }
-            kind => Err(WorldError::Unsupported(kind.code())),
+            RegionKind::VolcanicField => {
+                require(
+                    self.sea_level_mm.is_none() && self.shelf_depth_mm.is_none(),
+                    "closed basin has no sea",
+                )?;
+                // A closed caldera lake must lose more to evaporation than rain
+                // adds on its surface, as in every closed basin.
+                require(
+                    (50..=1500).contains(&self.annual_precipitation_mm)
+                        && (600..=2500).contains(&self.annual_evaporation_mm)
+                        && self.annual_precipitation_mm < self.annual_evaporation_mm,
+                    "closed volcanic basin climate",
+                )
+            }
+            RegionKind::AlluvialPlain => {
+                require(
+                    self.sea_level_mm.is_none() && self.shelf_depth_mm.is_none(),
+                    "river plain has no sea",
+                )?;
+                // Open basin: the annual-budget check (runoff exceeds the lake's
+                // net evaporation, so the lake overflows) is in generation.
+                require(
+                    (300..=3000).contains(&self.annual_precipitation_mm)
+                        && (200..=2500).contains(&self.annual_evaporation_mm)
+                        && self.runoff_per_mille >= 50,
+                    "humid river plain climate",
+                )
+            }
         }
     }
 }
@@ -152,6 +188,19 @@ struct DepositRule {
     mass_span_g: u64,
     grade_min_ppm: u64,
     grade_span_ppm: u64,
+    /// Remainder of the deposit mass (W1: always SiO2).
+    gangue: Substance,
+    /// Only cells on a mapped river channel may host it (W1.2 river sand).
+    on_channel: bool,
+}
+
+/// W1.2 rule with an explicit gangue and an optional channel restriction.
+const fn deposit_with(rule: DepositRule, gangue: Substance, on_channel: bool) -> DepositRule {
+    DepositRule {
+        gangue,
+        on_channel,
+        ..rule
+    }
 }
 
 const fn deposit(
@@ -171,6 +220,8 @@ const fn deposit(
         mass_span_g: mass.1,
         grade_min_ppm: grade.0,
         grade_span_ppm: grade.1,
+        gangue: Substance::SiO2,
+        on_channel: false,
     }
 }
 
@@ -260,18 +311,158 @@ const COAST_DEPOSITS: [DepositRule; 2] = [
     ),
 ];
 
+/// W1.2 volcanic field (provisional): fumarolic native sulfur at shallow depth
+/// and a surface pumice bed (fixed oxide composition, see PUMICE_PPM).
+const VOLCANIC_DEPOSITS: [DepositRule; 2] = [
+    deposit(
+        Mineral::NativeSulfur,
+        2_000,
+        35,
+        (25000, 12000),
+        (300_000_000_000, 1_200_000_000_000),
+        (300_000, 300_000),
+    ),
+    deposit(
+        Mineral::Pumice,
+        0,
+        5,
+        (13000, 25000),
+        (2_000_000_000_000, 6_000_000_000_000),
+        (0, 0),
+    ),
+];
+
+/// W1.2 alluvial plain (provisional): backswamp kaolinitic clay (quartz silt
+/// gangue) and channel quartz sand (kaolinite fines), both on alluvium.
+const PLAIN_DEPOSITS: [DepositRule; 2] = [
+    deposit(
+        Mineral::Clay,
+        1_000,
+        2,
+        (11000, 21000),
+        (2_000_000_000_000, 6_000_000_000_000),
+        (400_000, 350_000),
+    ),
+    deposit_with(
+        deposit(
+            Mineral::RiverSand,
+            0,
+            1,
+            (20000, 17000),
+            (1_000_000_000_000, 3_000_000_000_000),
+            (750_000, 200_000),
+        ),
+        Substance::Kaolinite,
+        true,
+    ),
+];
+
+/// W1.2 arid plateau (provisional): nitratine caliche in alluvial fill, borax
+/// in the playa evaporites, atacamite in the oxidised zone of volcanic rocks.
+const ARID_DEPOSITS: [DepositRule; 3] = [
+    deposit(
+        Mineral::Nitratine,
+        1_000,
+        20,
+        (12000, 26000),
+        (2_000_000_000_000, 4_000_000_000_000),
+        (60_000, 90_000),
+    ),
+    deposit(
+        Mineral::Borax,
+        1_000,
+        5,
+        (24000, 22000),
+        (500_000_000_000, 1_500_000_000_000),
+        (150_000, 250_000),
+    ),
+    deposit(
+        Mineral::Atacamite,
+        20_000,
+        60,
+        (22000, 8000),
+        (2_000_000_000_000, 6_000_000_000_000),
+        (15_000, 35_000),
+    ),
+];
+
+/// Rhyolitic pumice, mass ppm (sum 1,000,000): Le Maitre (1976) average
+/// rhyolite (J. Petrology 17, 589-637; values via the GERM Reservoir Database)
+/// SiO2 72.82, Al2O3 13.27, Na2O 3.55, K2O 4.30, CaO 1.14, total Fe as Fe2O3
+/// 2.71 (Fe2O3 1.48 + FeO 1.11 x 1.1113), renormalised after dropping TiO2,
+/// MnO, MgO, P2O5, H2O and CO2 (2.29 wt%). See docs/planet/W1_2.md.
+pub(crate) const PUMICE_PPM: [(Substance, u64); 6] = [
+    (Substance::SiO2, 744_630),
+    (Substance::Al2O3, 135_694),
+    (Substance::Na2O, 36_301),
+    (Substance::K2O, 43_970),
+    (Substance::CaO, 11_657),
+    (Substance::Fe2O3, 27_748),
+];
+
+fn deposit_rules(kind: RegionKind) -> &'static [DepositRule] {
+    match kind {
+        RegionKind::SaltLakeBasin => &SALT_LAKE_DEPOSITS,
+        RegionKind::CoalIronHills => &COAL_HILLS_DEPOSITS,
+        RegionKind::CoastalPort => &COAST_DEPOSITS,
+        RegionKind::VolcanicField => &VOLCANIC_DEPOSITS,
+        RegionKind::AlluvialPlain => &PLAIN_DEPOSITS,
+        RegionKind::AridPlateau => &ARID_DEPOSITS,
+    }
+}
+
 impl RegionKind {
     /// Finite deposit minerals the kind's generation rule places, in deposit
-    /// id order; empty for kinds without a generation rule.
+    /// id order.
     pub fn deposit_minerals(self) -> Vec<Mineral> {
-        let rules: &[DepositRule] = match self {
-            RegionKind::SaltLakeBasin => &SALT_LAKE_DEPOSITS,
-            RegionKind::CoalIronHills => &COAL_HILLS_DEPOSITS,
-            RegionKind::CoastalPort => &COAST_DEPOSITS,
-            _ => &[],
-        };
-        rules.iter().map(|r| r.mineral).collect()
+        deposit_rules(self).iter().map(|r| r.mineral).collect()
     }
+    /// The volcanic field's generation rule places a hot spring (W1.2).
+    pub fn has_hot_springs(self) -> bool {
+        self == RegionKind::VolcanicField
+    }
+}
+
+/// Hot-spring water (data/world/hot_spring.toml), provenance checked.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HotSpringData {
+    classification: String,
+    source: String,
+    temperature_millikelvin: u32,
+    discharge_liters_per_day: u64,
+    mg_per_kg_water: BTreeMap<String, u64>,
+}
+
+/// Cited hot-spring analysis as neutral salts, mg per kg of solvent water,
+/// with its temperature (mK) and provisional discharge (L/day).
+pub fn hot_spring_water() -> Result<(BTreeMap<Substance, u32>, u32, u64), WorldError> {
+    let data: HotSpringData = toml::from_str(include_str!("../../../data/world/hot_spring.toml"))
+        .map_err(|e| WorldError::Invalid(e.to_string()))?;
+    require(
+        !data.classification.is_empty() && !data.source.is_empty(),
+        "hot spring provenance",
+    )?;
+    require(
+        (273_150..=373_150).contains(&data.temperature_millikelvin)
+            && (1..=100_000_000).contains(&data.discharge_liters_per_day),
+        "hot spring temperature / discharge",
+    )?;
+    let mut result = BTreeMap::new();
+    for (formula, mg) in data.mg_per_kg_water {
+        let substance = Substance::ALL
+            .into_iter()
+            .find(|s| s.formula() == formula && s.is_salt())
+            .ok_or(WorldError::Invalid("hot spring salt".into()))?;
+        require(mg > 0 && mg < 400_000, "hot spring concentration")?;
+        result.insert(substance, mg as u32);
+    }
+    require(!result.is_empty(), "hot spring salts")?;
+    Ok((
+        result,
+        data.temperature_millikelvin,
+        data.discharge_liters_per_day,
+    ))
 }
 
 /// Standard seawater (data/world/seawater.toml), mg per kg of solvent water.
@@ -316,12 +507,16 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
         x: config.side / 2 - (config.side - 1) / 40 + rng.below(9) as u32 * (config.side - 1) / 160,
         z: config.side / 2 - (config.side - 1) / 40 + rng.below(9) as u32 * (config.side - 1) / 160,
     };
-    // A coast drains to its deepest sea-floor cell on the open southern edge.
+    let plain = config.kind == RegionKind::AlluvialPlain;
+    // A coast drains to its deepest sea-floor cell on the open southern edge;
+    // a river plain to its floodplain lake just inside the southern outlet.
     let center = if coast {
         Cell {
             x: center.x,
             z: config.side - 1,
         }
+    } else if plain {
+        crate::landscape::plain_root(seed, config)
     } else {
         center
     };
@@ -338,6 +533,8 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
     // 1. Fault ranges, piedmont fans, terraces and deterministic erosion.
     if coast {
         crate::landscape::sculpt_coast(&mut terrain, center, seed, config);
+    } else if plain {
+        crate::landscape::sculpt_plain(&mut terrain, center, seed, config);
     } else {
         crate::landscape::sculpt(&mut terrain, center, seed, config);
     }
@@ -355,6 +552,12 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
             .ok_or(WorldError::Missing("terrain cell"))?;
         let geology = if config.kind == RegionKind::CoalIronHills {
             coal_hills_geology(cell, height, floor, center, scale)
+        } else if config.kind == RegionKind::VolcanicField {
+            volcanic_geology(cell, height, floor, center, scale)
+        } else if config.kind == RegionKind::AridPlateau {
+            arid_geology(cell, height, floor, center, scale)
+        } else if plain {
+            crate::landscape::plain_geology(cell, height, seed, config)
         } else if coast {
             coast_geology(cell, height, sea, center, scale, config.side)
         } else if height < floor + 50_000 {
@@ -378,6 +581,18 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
     terrain.rebuild()?;
     let (initial_level, stock) = if coast {
         coast_sea(&terrain, sea)?
+    } else if plain {
+        // Full to the outlet sill; salts are set from the inflow in finish().
+        let spill = terrain.spill_elevation_mm()?;
+        let water = terrain.lake_geometry(WaterLiters(0))?.capacity;
+        require(water.0 > 0, "floodplain lake below the outlet sill")?;
+        (
+            spill,
+            WaterParcel {
+                water,
+                salts: MassInventory::default(),
+            },
+        )
     } else {
         basin_lake(&terrain, config, floor)?
     };
@@ -536,7 +751,7 @@ fn finish(
     center: Cell,
     floor: u32,
     initial_level: u32,
-    lake: Lake,
+    mut lake: Lake,
     catchment_area: u64,
 ) -> Result<RegionTruth, WorldError> {
     let coast = config.kind == RegionKind::CoastalPort;
@@ -687,12 +902,33 @@ fn finish(
             break;
         }
     }
-    // 4. Resources are pre-existing finite stocks, not spawned by surveying.
-    let rules: &[DepositRule] = match config.kind {
-        RegionKind::CoalIronHills => &COAL_HILLS_DEPOSITS,
-        RegionKind::CoastalPort => &COAST_DEPOSITS,
-        _ => &SALT_LAKE_DEPOSITS,
+    // W1.2 volcanic field: one hot spring with its own spring-brook channel.
+    let springs = if config.kind.has_hot_springs() {
+        let spring = place_hot_spring(
+            config,
+            &terrain,
+            initial_level,
+            &branches,
+            &areas,
+            &covered,
+            &mut rivers,
+            lake.id,
+        )?;
+        covered.extend(rivers.last().into_iter().flat_map(|r| r.path.clone()));
+        vec![spring]
+    } else {
+        Vec::new()
     };
+    // W1.2 alluvial plain: the full floodplain lake holds the steady-state
+    // flow-through concentration of its inflow (see open_lake_salts).
+    if config.kind.has_open_outlet() {
+        let salts = open_lake_salts(config, &terrain, &lake, &rivers)?;
+        lake.stock.salts = salts;
+        lake.stock.validate()?;
+        lake.initial_stock = lake.stock.clone();
+    }
+    // 4. Resources are pre-existing finite stocks, not spawned by surveying.
+    let rules = deposit_rules(config.kind);
     let mut deposits = Vec::new();
     for (i, rule) in rules.iter().enumerate() {
         let mineral = rule.mineral;
@@ -708,6 +944,7 @@ fn finish(
                         .elevation_mm(c)
                         .is_some_and(|h| h > initial_level + 10_000)
             })
+            .filter(|c| !rule.on_channel || covered.contains(c))
             .collect();
         require(!candidates.is_empty(), "missing mineral host")?;
         let reference = rule.reference;
@@ -727,11 +964,22 @@ fn finish(
             .unwrap();
         let mass = rule.mass_min_g + rng.below(rule.mass_span_g + 1);
         let ppm = rule.grade_min_ppm + rng.below(rule.grade_span_ppm + 1);
-        let principal = mass * ppm / 1_000_000;
-        let stock = MassInventory::new([
-            (mineral.principal_component(), Grams(principal)),
-            (Substance::SiO2, Grams(mass - principal)),
-        ])?;
+        let stock = if mineral == Mineral::Pumice {
+            // Fixed oxide composition; the floor remainder goes to SiO2.
+            let mut parts: Vec<_> = PUMICE_PPM
+                .iter()
+                .map(|&(s, p)| (s, Grams(mass * p / 1_000_000)))
+                .collect();
+            let assigned: u64 = parts.iter().map(|p| p.1.0).sum();
+            parts[0].1.0 += mass - assigned;
+            MassInventory::new(parts)?
+        } else {
+            let principal = mass * ppm / 1_000_000;
+            MassInventory::new([
+                (mineral.principal_component(), Grams(principal)),
+                (rule.gangue, Grams(mass - principal)),
+            ])?
+        };
         deposits.push(Deposit {
             id: DepositId(i as u64 + 1),
             position: terrain
@@ -754,6 +1002,16 @@ fn finish(
             initial_level + 4_000,
             initial_level + 60_000,
             ((config.side - 1) * 175 / 320, (config.side - 1) * 180 / 320),
+        )
+    } else if config.kind.has_open_outlet() {
+        // The river-plain city spreads along the trunk river mid-plain.
+        (
+            initial_level + 5_000,
+            initial_level + 80_000,
+            (
+                crate::landscape::plain_axis_cell(seed, config, (config.side - 1) * 9 / 16),
+                (config.side - 1) * 9 / 16,
+            ),
         )
     } else {
         (
@@ -847,6 +1105,7 @@ fn finish(
         lakes: vec![lake],
         rivers,
         deposits,
+        springs,
         cities: vec![city],
         // The founding salt-lake region hosts the central laboratory (M10).
         // Regions of other kinds start without a player site: the planet layer
@@ -908,6 +1167,173 @@ fn coast_geology(
     } else {
         Geology::Sandstone
     }
+}
+
+/// W1.2 volcanic field (fictional lithology): lake-floor and fan sediments in
+/// the caldera floor, a southern sandstone basement window, volcanic rocks
+/// (lavas, tuffs, pumice) elsewhere.
+fn volcanic_geology(cell: Cell, height: u32, floor: u32, center: Cell, scale: u32) -> Geology {
+    if height < floor + 80_000 {
+        Geology::Alluvium
+    } else if cell.z > center.z + 30 * scale && cell.x + 30 * scale > center.x {
+        Geology::Sandstone
+    } else {
+        Geology::Volcanic
+    }
+}
+
+/// W1.2 arid plateau (fictional lithology): a broad salt flat (evaporite) on
+/// the basin floor, a narrow alluvial apron, northern volcanic highlands and
+/// sandstone elsewhere.
+fn arid_geology(cell: Cell, height: u32, floor: u32, center: Cell, scale: u32) -> Geology {
+    if height < floor + 95_000 {
+        Geology::Evaporite
+    } else if height < floor + 125_000 {
+        Geology::Alluvium
+    } else if cell.z + 40 * scale < center.z {
+        Geology::Volcanic
+    } else {
+        Geology::Sandstone
+    }
+}
+
+/// W1.2 hot spring: nearest suitable volcanic cell to a fixed reference point,
+/// off every mapped channel, on a branch whose runoff carries at least twice
+/// the spring discharge (the spring is groundwater of that runoff). Its
+/// brook becomes a zero-area channel; its solute flux enters the branch's
+/// weathering composition (integer mg/L, floor).
+#[allow(clippy::too_many_arguments)] // One step of the generation pipeline.
+fn place_hot_spring(
+    config: &GenerationConfig,
+    terrain: &Terrain,
+    level: u32,
+    branches: &[usize],
+    areas: &[u64],
+    covered: &std::collections::BTreeSet<Cell>,
+    rivers: &mut Vec<River>,
+    lake: LakeId,
+) -> Result<HotSpring, WorldError> {
+    let (water, temperature, discharge) = hot_spring_water()?;
+    let daily_runoff = |area: u64| {
+        u128::from(area)
+            * u128::from(config.annual_precipitation_mm)
+            * u128::from(config.runoff_per_mille)
+            / 365_000
+    };
+    let target = Position {
+        x_m: (22000_u64 * u64::from(terrain.extent_m()) / 40000) as u32,
+        z_m: (15000_u64 * u64::from(terrain.extent_m()) / 40000) as u32,
+    };
+    let cell = terrain
+        .cells()
+        .filter(|&c| terrain.geology_at(c) == Some(Geology::Volcanic))
+        .filter(|&c| terrain.elevation_mm(c).is_some_and(|h| h > level + 10_000))
+        .filter(|c| !covered.contains(c))
+        .filter(|&c| {
+            terrain.index(c).is_some_and(|i| {
+                branches
+                    .get(i)
+                    .and_then(|&b| areas.get(b))
+                    .is_some_and(|&a| daily_runoff(a) >= 2 * u128::from(discharge))
+            })
+        })
+        .min_by_key(|&c| {
+            let p = terrain.position(c).unwrap();
+            (
+                u64::from(p.x_m.abs_diff(target.x_m)).pow(2)
+                    + u64::from(p.z_m.abs_diff(target.z_m)).pow(2),
+                c,
+            )
+        })
+        .ok_or(WorldError::Missing("hot spring site"))?;
+    let branch = branches[terrain
+        .index(cell)
+        .ok_or(WorldError::Missing("spring cell"))?];
+    let runoff = daily_runoff(areas[branch]);
+    let budget = rivers
+        .get_mut(branch)
+        .ok_or(WorldError::Missing("spring branch river"))?;
+    for (&s, &mg) in &water {
+        let extra = narrow(u128::from(discharge) * u128::from(mg) / runoff)?;
+        let entry = budget.weathering_mg_per_liter.entry(s).or_insert(0);
+        *entry = u32::try_from(u64::from(*entry) + extra).map_err(|_| WorldError::Overflow)?;
+    }
+    let mut path = vec![cell];
+    let mut cursor = cell;
+    while let Some(next) = terrain.downstream(cursor) {
+        path.push(next);
+        cursor = next;
+    }
+    let id = rivers.len() as u32 + 1;
+    rivers.push(River {
+        id,
+        catchment_outlet: path[path.len() - 2],
+        path,
+        destination: lake,
+        catchment_area_m2: 0,
+        runoff_per_mille: config.runoff_per_mille,
+        weathering_mg_per_liter: water.clone(),
+        last_daily_flow: WaterParcel::default(),
+        runoff_remainder: 0,
+        solute_remainders: BTreeMap::new(),
+    });
+    Ok(HotSpring {
+        id: 1,
+        position: terrain
+            .position(cell)
+            .ok_or(WorldError::Missing("spring position"))?,
+        river: id,
+        discharge_liters_per_day: discharge,
+        temperature_millikelvin: temperature,
+        mg_per_liter: water,
+    })
+}
+
+/// W1.2 open basin. Annual inflow Q_in = catchment runoff + rain on the lake;
+/// outflow Q_out = Q_in - evaporation from the lake (must be positive: the lake
+/// overflows every year). A fully mixed flow-through lake at steady state holds
+/// C = (sum of runoff x weathering) / Q_out. Also guards the environment
+/// model's integer proportional overflow split (lake mass x daily outflow).
+fn open_lake_salts(
+    config: &GenerationConfig,
+    terrain: &Terrain,
+    lake: &Lake,
+    rivers: &[River],
+) -> Result<MassInventory, WorldError> {
+    let area = u128::from(terrain.lake_geometry(lake.stock.water)?.surface_area_m2);
+    let p = u128::from(config.annual_precipitation_mm);
+    let e = u128::from(config.annual_evaporation_mm);
+    let mut runoff = 0_u128; // L/year
+    let mut solutes: BTreeMap<Substance, u128> = BTreeMap::new(); // mg/year
+    for river in rivers.iter().filter(|r| r.catchment_area_m2 > 0) {
+        let q = u128::from(river.catchment_area_m2) * p * u128::from(river.runoff_per_mille) / 1000;
+        runoff += q;
+        for (&s, &mg) in &river.weathering_mg_per_liter {
+            *solutes.entry(s).or_default() += q * u128::from(mg);
+        }
+    }
+    let inflow = runoff + area * p;
+    let outflow = inflow
+        .checked_sub(area * e)
+        .filter(|q| *q * 2 > inflow)
+        .ok_or(WorldError::Invalid(
+            "open basin: runoff does not overflow the lake".into(),
+        ))?;
+    let water = u128::from(lake.stock.water.0);
+    let daily_ug = inflow / 365 * 1_000_000_000;
+    require(
+        (water * 1_000_000_000 + 2 * daily_ug)
+            .checked_mul(2 * daily_ug)
+            .and_then(|v| v.checked_mul(8))
+            .is_some(),
+        "floodplain lake too large for its daily throughflow",
+    )?;
+    MassInventory::new(
+        solutes
+            .into_iter()
+            .map(|(s, mg)| Ok((s, Grams(narrow(water * mg / outflow / 1000)?))))
+            .collect::<Result<Vec<_>, WorldError>>()?,
+    )
 }
 
 fn geology_index(geology: Geology) -> usize {

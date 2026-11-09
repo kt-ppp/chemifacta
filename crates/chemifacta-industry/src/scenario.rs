@@ -112,6 +112,14 @@ pub fn omniscient_demo_scenario_with_options(
             // No current process uses iron ore or pyrite (pyrite roasting to
             // SO2 for sulfuric acid is not modelled; docs/planet/W1.md).
             Mineral::Hematite | Mineral::Pyrite => &[],
+            // W1.2 minerals are not raw materials of any current process
+            // (docs/planet/W1_2.md).
+            Mineral::Pumice
+            | Mineral::Clay
+            | Mineral::RiverSand
+            | Mineral::Nitratine
+            | Mineral::Borax
+            | Mineral::Atacamite => &[],
         };
         for &material in materials {
             terminals.push(Terminal {

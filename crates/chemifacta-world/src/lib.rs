@@ -10,7 +10,7 @@ mod model;
 mod sampling;
 mod simulation;
 
-pub use generation::{GenerationConfig, seawater_mg_per_kg_water};
+pub use generation::{GenerationConfig, hot_spring_water, seawater_mg_per_kg_water};
 pub use knowledge::*;
 pub use material::*;
 pub use model::*;

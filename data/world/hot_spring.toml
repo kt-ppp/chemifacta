@@ -1,0 +1,27 @@
+# Hot-spring water as neutral-salt bookkeeping for W1.2 volcanic regions.
+# Source: J. W. Ball, D. K. Nordstrom, R. B. McCleskey, M. A. A. Schoonen,
+# Y. Xu (2001), "Water-Chemistry and On-Site Sulfur-Speciation Data for
+# Selected Springs in Yellowstone National Park, Wyoming, 1996-1998",
+# U.S. Geological Survey Open-File Report 01-49, Table 4 (p. 22):
+# Cistern Spring, Norris Geyser Basin, sample 98WA119, 1998-09-16, 76 C,
+# field pH 5.88 (a near-neutral sodium-chloride spring), density 0.99927 g/mL.
+# mg/L: Na 380, K 68, Ca 2.8, Mg 0.13, Li 5.2, Cl 580, SO4 70, F 6.0, Br 1.9,
+# alkalinity 21.2 (as HCO3), SiO2 550, B 9.4, As(total) 1.8.
+# Allocation rule (same as seawater.toml): all SO4 -> Na2SO4, K -> KCl,
+# Mg -> MgCl2, Ca -> CaCl2, remaining Cl -> NaCl. Cl, SO4, K, Ca and Mg are
+# exact; 3.6% of Na (0.60 mmol/L, balanced in the water by HCO3-, F-, Br- and
+# Li+) is not assigned. Converted from per litre of solution to per kg of
+# solvent water with water = 999.27 g/L - 1.704 g/L listed solutes (x 1.00244).
+# Not represented: dissolved silica (550 mg/L), boron, lithium, fluoride,
+# bromide, bicarbonate, thiosulfate, sulfide, ammonium, arsenic.
+classification = "measured_spring_analysis_neutral_salt_allocation"
+source = "Ball et al. 2001, USGS OFR 01-49, Table 4, Cistern Spring 98WA119"
+temperature_millikelvin = 349150
+# Provisional game setting (no measured discharge in the source): 2 L/s.
+discharge_liters_per_day = 172800
+[mg_per_kg_water]
+NaCl = 848
+KCl = 130
+CaCl2 = 8
+MgCl2 = 1
+Na2SO4 = 104

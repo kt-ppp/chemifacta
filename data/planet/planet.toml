@@ -147,8 +147,9 @@ annual_precipitation_mm = 420
 annual_evaporation_mm = 1000
 runoff_per_mille = 12
 
-# The next three kinds have configuration only; their generation rules are
-# not implemented in W1 (docs/planet/W1.md TODO list).
+# W1.2 generation rules (docs/planet/W1_2.md). Climate, runoff and lake
+# depth are provisional; the hot-spring water and the mineral compositions
+# cite their sources in data/world/hot_spring.toml and docs/planet/W1_2.md.
 [[slots]]
 number = 4
 kind = "volcanic_field"
@@ -158,12 +159,13 @@ position_km = { x = 350, z = -400 }
 population = 9000
 climate_zone = "dry_subhumid"
 geology = [["Volcanic", 65], ["Sandstone", 20], ["Alluvium", 15]]
-resources = ["native_sulfur", "hot_spring_water", "pumice"]
+resources = ["hot_spring_water", "native_sulfur", "pumice"]
 [slots.generation]
 floor_elevation_mm = 900000
 mean_temperature_millikelvin = 286150
 annual_precipitation_mm = 600
 annual_evaporation_mm = 1000
+runoff_per_mille = 15
 
 [[slots]]
 number = 5
@@ -177,9 +179,11 @@ geology = [["Alluvium", 70], ["Sandstone", 20], ["CarbonateHills", 10]]
 resources = ["clay", "river_sand"]
 [slots.generation]
 floor_elevation_mm = 30000
+initial_lake_depth_mm = 8000
 mean_temperature_millikelvin = 289150
 annual_precipitation_mm = 900
 annual_evaporation_mm = 1000
+runoff_per_mille = 250
 
 [[slots]]
 number = 6
@@ -190,7 +194,7 @@ position_km = { x = -700, z = -600 }
 population = 12000
 climate_zone = "arid"
 geology = [["Sandstone", 45], ["Evaporite", 25], ["Volcanic", 20], ["Alluvium", 10]]
-resources = ["nitratine", "borax", "copper_ore"]
+resources = ["lake_brine", "nitratine", "borax", "copper_ore"]
 [slots.generation]
 floor_elevation_mm = 1800000
 mean_temperature_millikelvin = 284150

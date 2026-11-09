@@ -750,6 +750,24 @@ fn survey_summary(report: &SurveyReport) -> String {
                 chemifacta_world::Mineral::Pyrite => {
                     crate::translation::source("RUST_WORLD_MINERAL_PYRITE")
                 }
+                chemifacta_world::Mineral::Pumice => {
+                    crate::translation::source("RUST_WORLD_MINERAL_PUMICE")
+                }
+                chemifacta_world::Mineral::Clay => {
+                    crate::translation::source("RUST_WORLD_MINERAL_CLAY")
+                }
+                chemifacta_world::Mineral::RiverSand => {
+                    crate::translation::source("RUST_WORLD_MINERAL_RIVER_SAND")
+                }
+                chemifacta_world::Mineral::Nitratine => {
+                    crate::translation::source("RUST_WORLD_MINERAL_NITRATINE")
+                }
+                chemifacta_world::Mineral::Borax => {
+                    crate::translation::source("RUST_WORLD_MINERAL_BORAX")
+                }
+                chemifacta_world::Mineral::Atacamite => {
+                    crate::translation::source("RUST_WORLD_MINERAL_ATACAMITE")
+                }
             };
             crate::translation::format_source(
                 "RUST_WORLD_SURVEY_ORE_SUMMARY",

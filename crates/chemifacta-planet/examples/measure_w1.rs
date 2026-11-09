@@ -1,6 +1,9 @@
 //! W1 performance: region 1 (salt-lake basin), 2 (coastal port) and 3 (coal
 //! and iron hills), three pilot factories each, 30 planet days.
-//! Run: cargo run -p chemifacta-planet --release --example measure_w1 [runs]
+//! W1.2: with a second argument `6`, regions 4 (volcanic field), 5 (alluvial
+//! plain) and 6 (arid plateau) also get a factory site (no factories), so all
+//! six regions are simulated every day.
+//! Run: cargo run -p chemifacta-planet --release --example measure_w1 [runs] [3|6]
 //! Set MEASURE_W1_SAVE=<path> to write the final planet save (last run).
 use std::time::Instant;
 
@@ -9,7 +12,7 @@ use chemifacta_industry::{public::PublicScenario, scenario::fully_surveyed_knowl
 use chemifacta_planet::*;
 use chemifacta_process::soda::{SodaRoute, SodaSettings};
 
-fn setup() -> World {
+fn setup(regions: u32) -> World {
     let mut economy = Economy::new(12).unwrap();
     economy
         .credit(LedgerCategory::Sale, 100_000_000, "W1 benchmark capital")
@@ -21,6 +24,20 @@ fn setup() -> World {
             world.advance_day().unwrap();
         }
         world.establish(region, BaseKind::FactorySite).unwrap();
+    }
+    if regions == 6 {
+        // W1.2 regions: survey parties leave together, bases without factories.
+        for region in [4, 5, 6] {
+            world.send_expedition(region).unwrap();
+        }
+        while (4..=6)
+            .any(|n| world.knowledge().region(n).unwrap().stage != KnowledgeStage::Surveyed)
+        {
+            world.advance_day().unwrap();
+        }
+        for region in [4, 5, 6] {
+            world.establish(region, BaseKind::FactorySite).unwrap();
+        }
     }
     for region in [1, 2, 3] {
         let fresh = world
@@ -76,10 +93,15 @@ fn main() {
         .nth(1)
         .and_then(|a| a.parse().ok())
         .unwrap_or(3);
+    let regions: u32 = std::env::args()
+        .nth(2)
+        .and_then(|a| a.parse().ok())
+        .unwrap_or(3);
+    assert!(regions == 3 || regions == 6, "regions: 3 or 6");
     let mut totals = Vec::new();
     let mut last = None;
     for run in 0..runs {
-        let mut world = setup();
+        let mut world = setup(regions);
         for _ in 0..3 {
             world.advance_day().unwrap(); // warm-up (first production, caches)
         }
@@ -105,7 +127,7 @@ fn main() {
     }
     let (world, posts_per_day) = last.unwrap();
     println!(
-        "planet day (3 regions x 3 factories), median of {runs}: {:.3} ms/day",
+        "planet day ({regions} regions, 3 factories in each of regions 1-3), median of {runs}: {:.3} ms/day",
         median(totals.clone())
     );
     println!("  all runs: {totals:.3?}");
@@ -114,7 +136,10 @@ fn main() {
     for _ in 0..10 {
         assert!(world.conservation_audit().unwrap().balanced);
     }
-    println!("  planet audit (3 regions + transit): {:.3} ms", ms(t, 10));
+    println!(
+        "  planet audit ({regions} regions + transit): {:.3} ms",
+        ms(t, 10)
+    );
     let t = Instant::now();
     for _ in 0..10 {
         std::hint::black_box(world.clone());
@@ -133,7 +158,7 @@ fn main() {
         serde_json::to_vec(world.economy()).unwrap().len(),
         post * posts_per_day
     );
-    for n in [1u32, 2, 3] {
+    for n in 1..=regions {
         let env = world.region(n).unwrap().industry().environment().clone();
         let t = Instant::now();
         for _ in 0..5 {
@@ -154,7 +179,7 @@ fn main() {
     if let Ok(path) = std::env::var("MEASURE_W1_SAVE") {
         std::fs::write(path, &bytes).unwrap();
     }
-    for n in [1u32, 2, 3] {
+    for n in 1..=regions {
         let s = world.region(n).unwrap();
         println!(
             "  region {n}: world {} bytes, runtime {} bytes",
