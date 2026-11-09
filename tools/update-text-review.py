@@ -35,6 +35,7 @@ TITLES = {
     "notebook_graph": ("研究ノート：比較グラフ", ""),
     "notebook_workspace": ("研究ノートの保存・読込（エラー表示）", ""),
     "orders": ("発注", ""),
+    "planet": ("惑星（地図・地域パネル・別の地域へ送る・輸送中の荷）", "地域名・都市名のキー（`planet.region.*` `planet.city.*`）は `data/planet/planet.toml` の `name_key` / `city_name_key` が指します。キー名を変えないでください。"),
     "process_conditions": ("施設：運転条件の入力", ""),
     "process_runner": ("施設：工程計算の実行状態", ""),
     "recovery_panel": ("アンモニア回収パネル（研究ノート・立地の比較から開く）", "`{倍率}` `{温度}` `{段数}` `{量}` `{分}` `{mL}` `{値}` `{不確かさ}` は数値に置き換わる差し込み名です。名前を変えないでください。"),
@@ -55,6 +56,7 @@ RUST_SCREENS = {
     "challenge_session": "研究課題（塩湖の依頼）",
     "economy_session": "サンドボックス全般（発注・納品・販売・施設建設・帳簿）",
     "industry_session": "立地の比較",
+    "planet_view": "惑星（地図・地域パネル・別の地域へ送る）",
     "lab_session": "実験台",
     "notebook_session": "研究ノート",
     "process_session": "施設（工程計算）",
@@ -65,11 +67,13 @@ RUST_SCREENS = {
 }
 RUST_AREAS = {
     "CHALLENGE": "研究課題", "COMMON": "共通", "ECONOMY": "サンドボックスの経済", "ENVIRONMENT": "環境",
-    "INDUSTRY": "立地の比較", "LAB": "実験台", "NOTEBOOK": "研究ノート", "PROCESS": "工程計算",
+    "INDUSTRY": "立地の比較", "LAB": "実験台", "NOTEBOOK": "研究ノート", "PLANET": "惑星", "PROCESS": "工程計算",
     "RECOVERY": "アンモニア回収", "REGIONAL": "地域の在庫・物流", "WORLD": "地域・調査",
 }
 RUST_KINDS = [
     ("_ERROR_", "操作・読込が受け付けられないときのエラー表示"),
+    ("_PLANET_ROUTE_", "地域間の輸送手段の名前"), ("_PLANET_REASON_", "地域間で運べない理由"),
+    ("_PLANET_CARGO_", "品目の名前"),
     ("_WARNING_", "計算結果に付く警告"),
     ("_NOTE_", "画面の注記（モデルの前提・制約）"),
     ("_STAGE_", "知識の確からしさの段階名"),

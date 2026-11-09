@@ -115,9 +115,11 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 		saved_links[key] = {"sample_id": str(record_links[key].sample_id), "template_id": str(record_links[key].template_id)}
 	var facility_json: String = FacilityWorkspace.ensure_data().export_json()
 	SandboxWorkspace.ensure_session()
-	var economy: Dictionary = SandboxWorkspace.session.export_json()
-	if not economy.get("ok", false): return economy
 	RegionWorkspace.ensure_data()
+	# W2: the economy document carries the whole planet (all regions, freight
+	# in transit, planet knowledge) once it holds more than region 1.
+	var economy: Dictionary = SandboxWorkspace.session.export_workspace_json(RegionWorkspace.session)
+	if not economy.get("ok", false): return economy
 	var recovery_json: String = ensure_recovery().export_json()
 	if recovery_json.is_empty() or recovery_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")

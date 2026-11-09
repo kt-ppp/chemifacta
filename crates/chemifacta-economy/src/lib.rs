@@ -834,11 +834,53 @@ impl Economy {
 
     fn commit(&mut self, command: Command) -> Result<ResultData, EconomyError> {
         // Atomic on every failure, including assay RNG, overflow, and ledger.
-        let mut next = self.data.clone();
-        let result = apply(&mut next, &command)?;
-        next.commands.push(command);
-        self.data = next;
+        let result = if matches!(command, Command::Post { .. }) {
+            // A ledger post changes only the balance, the gross totals and the
+            // ledger tail (`post_in`). Undo exactly those instead of copying
+            // the whole archive: the copy grows with the ledger and the command
+            // log and dominated multi-region days (W1.1).
+            let undo = PostUndo::capture(&self.data.state);
+            match apply(&mut self.data, &command) {
+                Ok(result) => result,
+                Err(e) => {
+                    undo.restore(&mut self.data.state);
+                    return Err(e);
+                }
+            }
+        } else {
+            let mut next = self.data.clone();
+            let result = apply(&mut next, &command)?;
+            self.data = next;
+            result
+        };
+        self.data.commands.push(command);
         Ok(result)
+    }
+}
+
+/// Everything `Command::Post` may change, recorded before applying it.
+struct PostUndo {
+    ledger_len: usize,
+    funds: u64,
+    gross_income: u64,
+    gross_expenses: u64,
+}
+
+impl PostUndo {
+    fn capture(state: &State) -> Self {
+        Self {
+            ledger_len: state.ledger.len(),
+            funds: state.funds,
+            gross_income: state.gross_income,
+            gross_expenses: state.gross_expenses,
+        }
+    }
+
+    fn restore(self, state: &mut State) {
+        state.ledger.truncate(self.ledger_len);
+        state.funds = self.funds;
+        state.gross_income = self.gross_income;
+        state.gross_expenses = self.gross_expenses;
     }
 }
 
@@ -1130,6 +1172,8 @@ fn post(
     )
 }
 
+/// Changes only `funds`, the gross totals and the ledger tail; `PostUndo`
+/// restores exactly these when a `Command::Post` fails. Keep them in step.
 fn post_in(
     state: &mut State,
     category: LedgerCategory,

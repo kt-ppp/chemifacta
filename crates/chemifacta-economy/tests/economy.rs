@@ -192,6 +192,60 @@ fn insufficient_funds_and_wrong_categories_reject_atomically() {
 }
 
 #[test]
+fn failed_posts_roll_back_without_copying_the_archive() {
+    // W1.1: ledger posts undo only what they touch. Every rejection after
+    // earlier entries, gross totals and an in-transit sale must leave the whole
+    // archive (state and replay log) unchanged and replayable.
+    let mut e = economy();
+    e.credit(LedgerCategory::Sale, 500, "販売").unwrap();
+    e.expense_in(
+        LedgerCategory::Transport,
+        70,
+        "輸送",
+        LedgerRegion::route(2, 3),
+    )
+    .unwrap();
+    e.sell_to_market_with_transport_days("NaCl", &sample(&[("NaCl", 10.0)]), 3)
+        .unwrap();
+    e.advance_day(1).unwrap();
+    let before = snapshot(&e);
+    let funds = e.funds();
+    assert!(matches!(
+        e.expense(LedgerCategory::Construction, funds + 1, "設備"),
+        Err(EconomyError::InsufficientFunds { .. })
+    ));
+    assert!(e.expense(LedgerCategory::Sale, 1, "不正").is_err());
+    assert!(e.expense(LedgerCategory::Repayment, 1, "返済").is_err());
+    assert!(e.credit(LedgerCategory::Loan, 1, "借入").is_err());
+    assert!(
+        e.expense_in(LedgerCategory::Survey, 1, "調査", LedgerRegion::region(0))
+            .is_err()
+    );
+    assert!(
+        e.expense_in(
+            LedgerCategory::Transport,
+            1,
+            "輸送",
+            LedgerRegion::route(2, 2)
+        )
+        .is_err()
+    );
+    // Capacity reserved for the in-transit sale cannot be credited away.
+    assert!(
+        e.credit(LedgerCategory::Sale, MAX_MONEY - funds, "過大")
+            .is_err()
+    );
+    assert!(e.expense(LedgerCategory::Reagent, 0, "ゼロ").is_err());
+    assert!(e.credit(LedgerCategory::Sale, 1, " ").is_err());
+    assert_eq!(snapshot(&e), before);
+    e.validate().unwrap();
+    let entry = e.expense(LedgerCategory::Reagent, 9, "試薬").unwrap();
+    assert_eq!(entry.balance, funds - 9);
+    let reloaded: Economy = serde_json::from_slice(&serde_json::to_vec(&e).unwrap()).unwrap();
+    assert_eq!(reloaded, e);
+}
+
+#[test]
 fn unpaid_labor_does_not_create_debt_or_freeze_dates_and_expiration() {
     let mut e = economy();
     e.accept_order(SALT_ORDER_ID).unwrap();

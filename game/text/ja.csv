@@ -1702,3 +1702,106 @@ saved_text.order.salt_title,{client}向けの塩
 saved_text.order.soda_title,{client}向けのソーダ灰
 saved_text.order.salt_request,{client}で使う塩が足りない。{quantity}を{deadline}日以内に納めてほしい。質は{quality}以上で頼む。
 saved_text.order.soda_request,{client}でソーダ灰が不足している。{quantity}を{deadline}日以内に用意してほしい。純度は{quality}以上が必要だ。
+sandbox_bar.navigation.planet,惑星
+planet.screen.title,惑星
+planet.map.city,%s 人口 約 %d 万人
+planet.map.note,惑星の地図は大まかな配置です。地域の中の地形は、拠点を置いてから分かります。
+planet.map.shipment_tooltip,%s %s kg → %s（第 %d 日着）
+planet.route.days,%d 日
+planet.stage.rumor,伝聞
+planet.stage.surveyed,踏査済み
+planet.stage.established,拠点あり
+planet.legend.title,凡例
+planet.legend.rumor,？ 伝聞
+planet.legend.surveyed,◇ 踏査済み
+planet.legend.established,□ 拠点あり
+planet.legend.road,── 街道
+planet.legend.sea,- - 海路
+planet.legend.shipment,▲ 輸送中の荷
+planet.legend.expedition,◆ 踏査隊
+planet.panel.none,地図の地域を選んでください。
+planet.panel.rumor_note,商人から聞いた話しか分かっていません。踏査隊を送ると、気候と地質、主な資源の種類が分かります。
+planet.panel.send_expedition,踏査隊を送る（%s 銀・%d 日）
+planet.panel.expedition_pending,踏査隊が向かっています。第 %d 日に報告が届きます。
+planet.panel.report_title,踏査の報告（第 %d 日）
+planet.panel.climate,気候
+planet.panel.geology,地質
+planet.panel.resources,資源の種類
+planet.panel.establish,拠点を置く
+planet.panel.bases,拠点
+planet.panel.warehouse,倉庫の主な品目
+planet.panel.warehouse_empty,倉庫は空です。
+planet.panel.view_region,この地域を見る
+planet.panel.cannot_open,この地域の画面は、まだ開けません。
+planet.base.research_station,研究支所
+planet.base.pilot_base,パイロット拠点
+planet.base.factory_site,工場用地
+planet.base.research_station_note,試料の採取と分析ができる小さな拠点。
+planet.base.pilot_base_note,小さな試験装置を運転できる拠点。
+planet.base.factory_site_note,工場を建てられる用地と倉庫。
+planet.base.central,中央研究所
+planet.notice.surveyed,%sの踏査：気候は%s。地質は%s。見つかった資源の種類：%s。
+planet.notice.established,%s に %s を置きました。第 %d 日から地域の様子が分かります。
+planet.notice.sent,%s %s kg を %s へ送りました。第 %d 日に届く予定です。
+planet.notice.arrived,%s から %s %s kg が届きました。
+planet.ship.title,別の地域へ送る
+planet.ship.quote,%d 日で届きます。輸送費 %s 銀。
+planet.ship.send,送る
+planet.ship.cancel,やめる
+planet.ship.no_destination,送り先になる拠点がありません。別の地域に拠点を置いてください。
+planet.ship.factory_suffix,（工場 %d）
+planet.field.destination,送り先
+planet.field.mode,手段
+planet.field.cargo,品目
+planet.field.amount,量
+planet.field.departure,出発
+planet.field.arrival,到着予定
+planet.table.empty,輸送中の荷はありません。
+planet.day,第 %d 日
+planet.kg,%s kg
+planet.list_separator,・
+planet.climate.semi_arid,半乾燥
+planet.climate.arid,乾燥
+planet.climate.dry_subhumid,やや乾燥
+planet.climate.humid,湿潤
+planet.resource.lake_brine,湖の鹹水
+planet.resource.seawater,海水
+planet.resource.limestone,石灰岩
+planet.resource.coal,石炭
+planet.resource.native_sulfur,自然硫黄
+planet.resource.hematite,赤鉄鉱
+planet.resource.pyrite,黄鉄鉱
+planet.resource.hot_spring_water,温泉水
+planet.resource.pumice,軽石
+planet.resource.clay,粘土
+planet.resource.river_sand,川砂
+planet.resource.nitratine,ソーダ硝石
+planet.resource.borax,ホウ砂
+planet.resource.copper_ore,銅鉱
+planet.region.salt_basin,セラン盆地
+planet.region.coastal_port,オルデ湾
+planet.region.coal_iron_hills,グラム丘陵
+planet.region.volcanic_field,イスカ火山帯
+planet.region.alluvial_plain,メネス平野
+planet.region.arid_plateau,タル高原
+planet.city.salt_basin,セラン
+planet.city.coastal_port,オルデ港
+planet.city.coal_iron_hills,グラム
+planet.city.volcanic_field,イスカ
+planet.city.alluvial_plain,メネス
+planet.city.arid_plateau,タル
+ledger.region.route,%s（%s → %s）
+ledger.region.single,%s（%s）
+RUST_PLANET_ROUTE_ROAD,街道
+RUST_PLANET_ROUTE_SEA,海路
+RUST_PLANET_CARGO_OTHER,その他の品目
+RUST_PLANET_REASON_NO_CONTAINER,合う容器がありません
+RUST_PLANET_REASON_CORROSIVE,腐食に耐える容器がありません
+RUST_PLANET_REASON_TEMPERATURE,容器が耐えられる温度ではありません
+RUST_PLANET_REASON_PRESSURE,容器が耐えられる圧力ではありません
+RUST_PLANET_ERROR_FUNDS,資金が足りません（必要 {} 銀）。
+RUST_PLANET_ERROR_NO_ROUTE,この二つの地域の間に {} はありません。
+RUST_PLANET_ERROR_CARGO,{} は {} では運べません（{}）。
+RUST_PLANET_ERROR_CAPACITY,この経路で今日送れる量を超えています。量を減らすか、翌日に送ってください。
+RUST_PLANET_ERROR_UNSUPPORTED,この地域には、まだ拠点を置けません。
+RUST_PLANET_ERROR_AMOUNT,送れる量は、倉庫の在庫までです。

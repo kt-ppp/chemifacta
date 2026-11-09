@@ -79,8 +79,10 @@ func refresh() -> void:
 	_expenses.add_theme_color_override("font_color", Color("E3564C"))
 	_net.add_theme_color_override("font_color", Color("E3564C") if income < expenses else Color("6CC96B"))
 	var previous_scroll := _scroll.scroll_vertical
-	View.clear(_rows)
 	var entries: Array = state.get("ledger", []).duplicate()
+	# Only entries booked to a planet region need the planet's names.
+	var names := region_names() if entries.any(func(e): return e.get("region") is Dictionary) else {}
+	View.clear(_rows)
 	entries.reverse()
 	for index in range(entries.size()):
 		var entry: Dictionary = entries[index]
@@ -93,9 +95,34 @@ func refresh() -> void:
 		var amount := int(entry.get("amount", 0))
 		var category := str(entry.get("category", ""))
 		var category_label := str(CATEGORIES.get(category, category if category in CATEGORIES.values() else tr("ledger.refresh.category_label")))
+		category_label = region_item(category_label, entry.get("region"), names)
 		var amount_label := _cells(line, tr("ledger.refresh.amount_label") % int(entry.get("day", 1)), category_label, SavedText.ledger(entry.get("description", "")), Bar.money(amount, true))
 		amount_label.add_theme_color_override("font_color", Color("E3564C") if amount < 0 else Color("6CC96B"))
 	_scroll.set_deferred("scroll_vertical", previous_scroll)
+
+## Region names by planet region number, from the native planet view.
+func region_names() -> Dictionary:
+	var source := Bar.workspace(self)
+	if source == null or not source.has_method("planet_state"):
+		return {}
+	var planet: Dictionary = source.call("planet_state")
+	var names := {}
+	for region: Dictionary in planet.get("regions", []):
+		names[int(region.region)] = tr(str(region.name_key))
+	return names
+
+
+## 「輸送（{地域名} → {地域名}）」「建設（{地域名}）」: entries the economy
+## books to a planet region carry it; institution-wide and region-1 entries
+## (the economy's default attribution) do not.
+static func region_item(label: String, region: Variant, names: Dictionary) -> String:
+	if not region is Dictionary or names.is_empty():
+		return label
+	var origin := str(names.get(int(region.get("region", 1)), ""))
+	if region.get("destination") != null:
+		return str(TranslationServer.translate("ledger.region.route")) % [label, origin, str(names.get(int(region.destination), ""))]
+	return str(TranslationServer.translate("ledger.region.single")) % [label, origin]
+
 
 func _render_loans() -> void:
 	View.clear(_loan_rows)
@@ -169,7 +196,7 @@ func _summary(parent: Node, title: String, node_name: String) -> Label:
 
 func _cells(parent: HBoxContainer, day: String, category: String, description: String, amount: String, variation: String = "") -> Label:
 	parent.add_theme_constant_override("separation", 16)
-	for cell in [[day, 112], [category, 144], [description, 0], [amount, 200]]:
+	for cell in [[day, 112], [category, 264], [description, 0], [amount, 200]]:
 		var text := View.label(str(cell[0]), "MonoLabel" if cell[0] == amount else variation)
 		text.custom_minimum_size.x = cell[1]
 		text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

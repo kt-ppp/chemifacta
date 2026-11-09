@@ -1,0 +1,333 @@
+//! W2 planet-screen projection of `chemifacta_planet::World`. Codes, numbers
+//! and catalog-resolved names only: the screen composes every sentence from
+//! its own catalog keys (`planet.*` in `game/text/ja.csv`). Hidden regional
+//! truth (deposit positions, grades) never reaches this view; a region that
+//! is not established shows only the planet layer's public summary.
+use chemifacta_economy::regional::{RegionalIndustry, ShipmentSource};
+use chemifacta_logistics::Incompatibility;
+use chemifacta_planet::{HOME_REGION, KnowledgeStage, PlanetError, RegionNumber, RouteKind, World};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+/// Top warehouse items shown on a region's panel (「倉庫の主な品目（上位 5 つ）」).
+const WAREHOUSE_ROWS: usize = 5;
+/// Planet events kept for the screen's notice line.
+pub(crate) const NOTICE_LIMIT: usize = 8;
+
+/// A planet event of a day update, for the screen's notices. Screen state
+/// only: not saved (the simulation keeps the facts in the planet itself).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub(crate) enum PlanetNotice {
+    /// 「{地域名} から {品目} {量} kg が届きました。」
+    Arrived {
+        day: u64,
+        from: RegionNumber,
+        to: RegionNumber,
+        cargo: String,
+        kg: f64,
+    },
+    /// The expedition report of `region` arrived on `day`.
+    Surveyed { day: u64, region: RegionNumber },
+}
+
+fn code<T: Serialize>(value: &T) -> Result<Value, String> {
+    serde_json::to_value(value).map_err(|e| e.to_string())
+}
+
+fn kg(micrograms: u128) -> f64 {
+    micrograms as f64 / 1e9
+}
+
+/// Display name of an inter-region cargo (the M11 cargo id).
+pub(crate) fn cargo_label(cargo: &str) -> &'static str {
+    match cargo {
+        "soda_ash" => crate::translation::source("RUST_REGIONAL_MATERIAL_SODA"),
+        "recovered_hydrochloric_acid" => {
+            crate::translation::source("RUST_REGIONAL_MATERIAL_RECOVERED_ACID")
+        }
+        // Only the two kinds above can enter inter-region freight (W1:
+        // factory product, retained acid, or a depot of received lots).
+        _ => crate::translation::source("RUST_PLANET_CARGO_OTHER"),
+    }
+}
+
+/// 「街道」「海路」.
+pub(crate) fn route_label(kind: RouteKind) -> &'static str {
+    match kind {
+        RouteKind::Road => crate::translation::source("RUST_PLANET_ROUTE_ROAD"),
+        RouteKind::Sea => crate::translation::source("RUST_PLANET_ROUTE_SEA"),
+    }
+}
+
+fn reason_label(reason: Incompatibility) -> &'static str {
+    match reason {
+        Incompatibility::NoContainer => {
+            crate::translation::source("RUST_PLANET_REASON_NO_CONTAINER")
+        }
+        Incompatibility::Corrosive => crate::translation::source("RUST_PLANET_REASON_CORROSIVE"),
+        Incompatibility::Temperature => {
+            crate::translation::source("RUST_PLANET_REASON_TEMPERATURE")
+        }
+        Incompatibility::Pressure => crate::translation::source("RUST_PLANET_REASON_PRESSURE"),
+    }
+}
+
+pub(crate) fn parse_route(kind: &str) -> Result<RouteKind, String> {
+    match kind {
+        "road" => Ok(RouteKind::Road),
+        "sea" => Ok(RouteKind::Sea),
+        _ => Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into()),
+    }
+}
+
+/// A planet command's refusal: wording the player can act on, or an internal
+/// problem (logged; the screen shows the common data message).
+#[derive(Debug)]
+pub(crate) enum Refusal {
+    Player(String),
+    Internal(String),
+}
+
+impl From<String> for Refusal {
+    /// Adapter messages that are already player wording stay player wording.
+    fn from(message: String) -> Self {
+        let player = [
+            crate::translation::source("RUST_ECONOMY_ERROR_NOT_STARTED"),
+            crate::translation::source("RUST_COMMON_ERROR_INPUT"),
+            crate::translation::source("RUST_PLANET_ERROR_AMOUNT"),
+            crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT"),
+        ]
+        .contains(&message.as_str())
+            || message.starts_with(crate::translation::lead("RUST_ECONOMY_ERROR_FUNDS"))
+            || message.starts_with(crate::translation::lead(
+                "RUST_ECONOMY_ERROR_MISSING_SOURCE",
+            ));
+        if player {
+            Self::Player(message)
+        } else {
+            Self::Internal(message)
+        }
+    }
+}
+
+/// Player wording for a planet error, or an internal refusal.
+pub(crate) fn refusal(error: PlanetError) -> Refusal {
+    use crate::translation::{format_source, source};
+    match error {
+        PlanetError::InsufficientFunds { required, .. } => Refusal::Player(format_source(
+            "RUST_PLANET_ERROR_FUNDS",
+            &[("{}", crate::economy_session::grouped_money(required))],
+        )),
+        PlanetError::NoRoute { kind, .. } => Refusal::Player(format_source(
+            "RUST_PLANET_ERROR_NO_ROUTE",
+            &[("{}", route_label(kind).to_string())],
+        )),
+        PlanetError::IncompatibleCargo {
+            cargo,
+            kind,
+            reason,
+        } => Refusal::Player(format_source(
+            "RUST_PLANET_ERROR_CARGO",
+            &[
+                ("{}", cargo_label(&cargo).to_string()),
+                ("{}", route_label(kind).to_string()),
+                ("{}", reason_label(reason).to_string()),
+            ],
+        )),
+        PlanetError::Capacity => Refusal::Player(source("RUST_PLANET_ERROR_CAPACITY").into()),
+        PlanetError::Unsupported(_) => {
+            Refusal::Player(source("RUST_PLANET_ERROR_UNSUPPORTED").into())
+        }
+        other => Refusal::Internal(other.to_string()),
+    }
+}
+
+/// Every shippable lot of a region (warehouse, retained acid, depot), in a
+/// fixed order: factory id, then cargo id. `source` is the JSON the screen
+/// passes back to `quote_shipment` / `send_shipment` unchanged.
+pub(crate) fn shipment_sources(
+    industry: &RegionalIndustry,
+) -> Result<Vec<(ShipmentSource, String, u128)>, String> {
+    let mut candidates: Vec<ShipmentSource> = Vec::new();
+    for &factory in industry.factories().keys() {
+        candidates.push(ShipmentSource::Warehouse { factory });
+        candidates.push(ShipmentSource::Byproduct { factory });
+    }
+    for cargo in industry.depot().keys() {
+        candidates.push(ShipmentSource::Depot {
+            cargo: cargo.clone(),
+        });
+    }
+    let mut rows = Vec::new();
+    for source in candidates {
+        let Ok((cargo, stock)) = industry.shipment_stock(&source) else {
+            continue;
+        };
+        let total = stock.total().map_err(|e| e.to_string())?.0;
+        if total > 0 {
+            rows.push((source, cargo, total));
+        }
+    }
+    Ok(rows)
+}
+
+fn source_rows(industry: &RegionalIndustry) -> Result<Vec<Value>, String> {
+    shipment_sources(industry)?
+        .into_iter()
+        .map(|(source, cargo, total)| {
+            let factory = match &source {
+                ShipmentSource::Warehouse { factory } | ShipmentSource::Byproduct { factory } => {
+                    Some(*factory)
+                }
+                ShipmentSource::Depot { .. } => None,
+            };
+            Ok(json!({
+                "source": serde_json::to_string(&source).map_err(|e| e.to_string())?,
+                "cargo": cargo, "label": cargo_label(&cargo), "factory": factory,
+                "kg": kg(total),
+            }))
+        })
+        .collect()
+}
+
+/// 「倉庫の主な品目」: shippable stock summed by cargo, largest first.
+fn warehouse_rows(industry: &RegionalIndustry) -> Result<Vec<Value>, String> {
+    let mut by_cargo: std::collections::BTreeMap<String, u128> = Default::default();
+    for (_, cargo, total) in shipment_sources(industry)? {
+        *by_cargo.entry(cargo).or_default() += total;
+    }
+    let mut rows: Vec<_> = by_cargo.into_iter().collect();
+    rows.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    Ok(rows
+        .into_iter()
+        .take(WAREHOUSE_ROWS)
+        .map(
+            |(cargo, total)| json!({"cargo": cargo, "label": cargo_label(&cargo), "kg": kg(total)}),
+        )
+        .collect())
+}
+
+/// The planet screen DTO (map, region panels, routes, freight in transit).
+pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Value, String> {
+    let config = world.config();
+    let mut regions = Vec::new();
+    for summary in world.summaries().map_err(|e| e.to_string())? {
+        let n = summary.region;
+        let knowledge = world.knowledge().region(n).map_err(|e| e.to_string())?;
+        let expedition = knowledge.expedition.as_ref().map(|e| {
+            // Days to reach the region (the map's survey-party marker).
+            let outbound = e
+                .distance_km
+                .div_ceil(u64::from(config.expedition.speed_km_per_day))
+                .max(1);
+            json!({"departure_day": e.departure_day, "arrival_day": e.arrival_day,
+                "cost": e.cost_silver, "distance_km": e.distance_km, "outbound_days": outbound})
+        });
+        let expedition_quote = match (summary.stage, &knowledge.expedition) {
+            (KnowledgeStage::Rumor, None) => world.quote_expedition(n).ok().map(|e| {
+                json!({"cost": e.cost_silver, "days": e.arrival_day - e.departure_day,
+                    "distance_km": e.distance_km})
+            }),
+            _ => None,
+        };
+        let report = match &summary.report {
+            Some(r) => Some(json!({
+                "day": r.day, "climate": code(&r.climate_zone)?,
+                "temperature_c": (f64::from(r.mean_temperature_millikelvin) / 1000.0 - 273.15),
+                "precipitation_mm": r.annual_precipitation_mm,
+                "geology": r.geology.iter().map(|(g, p)| Ok(json!({"code": code(g)?, "percent": p})))
+                    .collect::<Result<Vec<_>, String>>()?,
+                "resources": r.resources.iter().map(code).collect::<Result<Vec<_>, String>>()?,
+            })),
+            None => None,
+        };
+        let bases = knowledge
+            .bases
+            .iter()
+            .map(|b| Ok(json!({"kind": code(&b.kind)?, "day": b.day})))
+            .collect::<Result<Vec<_>, String>>()?;
+        let mut base_quotes = Vec::new();
+        let mut base_supported = false;
+        if summary.stage != KnowledgeStage::Rumor {
+            for definition in &config.bases {
+                let quote = world.quote_base(n, definition.kind);
+                base_supported |= quote.is_ok();
+                base_quotes.push(json!({"kind": code(&definition.kind)?,
+                    "cost": quote.ok().unwrap_or(definition.cost_silver)}));
+            }
+        }
+        let (warehouse, sources) = match world.regions().get(&n) {
+            Some(state) => (
+                warehouse_rows(state.industry())?,
+                source_rows(state.industry())?,
+            ),
+            None => (Vec::new(), Vec::new()),
+        };
+        regions.push(json!({
+            "region": n, "name_key": summary.name_key, "city_name_key": summary.city_name_key,
+            "x_km": summary.position_km.x, "z_km": summary.position_km.z,
+            "population_ten_thousands": summary.population_ten_thousands,
+            "stage": code(&summary.stage)?, "expedition": expedition,
+            "expedition_quote": expedition_quote, "report": report, "bases": bases,
+            "home": n == HOME_REGION, "base_quotes": base_quotes, "base_supported": base_supported,
+            "warehouse": warehouse, "sources": sources,
+            // W2: only the founding region has a regional screen session.
+            "can_view": n == HOME_REGION,
+        }));
+    }
+    let mut routes = Vec::new();
+    for r in &config.routes {
+        let speed = config
+            .route_kind(r.kind)
+            .map_err(|e| e.to_string())?
+            .speed_km_per_day;
+        routes.push(
+            json!({"id": r.id, "a": r.a, "b": r.b, "kind": code(&r.kind)?,
+            "label": route_label(r.kind), "distance_km": r.distance_km,
+            "days": u64::from(r.distance_km).div_ceil(u64::from(speed)).max(1)}),
+        );
+    }
+    let mut shipments = Vec::new();
+    for s in world.network().shipments().values() {
+        let q = &s.quote;
+        shipments.push(
+            json!({"id": s.id, "from": q.from, "to": q.to, "route": q.route,
+            "kind": code(&q.kind)?, "kind_label": route_label(q.kind), "cargo": q.cargo,
+            "cargo_label": cargo_label(&q.cargo),
+            "kg": kg(s.lot.total().map_err(|e| e.to_string())?.0),
+            "departure_day": q.departure_day, "arrival_day": q.arrival_day}),
+        );
+    }
+    let notices = notices
+        .iter()
+        .map(|n| {
+            let mut value = code(n)?;
+            if let PlanetNotice::Arrived { cargo, .. } = n {
+                value["cargo_label"] = json!(cargo_label(cargo));
+            }
+            Ok(value)
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    Ok(
+        json!({"ok": true, "today": world.today(), "displayed": world.displayed(),
+        "regions": regions, "routes": routes, "shipments": shipments, "notices": notices}),
+    )
+}
+
+/// Planet material balance for tests and diagnostics (all regions + transit).
+pub(crate) fn audit_view(world: &World) -> Result<Value, String> {
+    let audit = world.conservation_audit().map_err(|e| e.to_string())?;
+    let regions: Vec<_> = audit
+        .regions
+        .iter()
+        .map(|(n, a)| json!({"region": n, "balanced": a.balanced}))
+        .collect();
+    Ok(
+        json!({"ok": true, "balanced": audit.balanced, "transit_closed": audit.transit_closed,
+        "regions": regions,
+        // Strings: µg totals exceed the doubles Godot uses for numbers.
+        "sent_ug": audit.sent.0.to_string(), "received_ug": audit.received.0.to_string(),
+        "in_transit_ug": audit.in_transit.0.to_string(), "present_ug": audit.present.0.to_string()}),
+    )
+}

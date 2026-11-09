@@ -1,6 +1,7 @@
 //! W1 performance: region 1 (salt-lake basin), 2 (coastal port) and 3 (coal
 //! and iron hills), three pilot factories each, 30 planet days.
 //! Run: cargo run -p chemifacta-planet --release --example measure_w1 [runs]
+//! Set MEASURE_W1_SAVE=<path> to write the final planet save (last run).
 use std::time::Instant;
 
 use chemifacta_economy::{Economy, LedgerCategory, regional::FactorySize};
@@ -149,6 +150,10 @@ fn main() {
     }
     let bytes = world.save_json().unwrap();
     println!("planet save: {} bytes", bytes.len());
+    // Optional: write the final planet save to compare implementations byte for byte.
+    if let Ok(path) = std::env::var("MEASURE_W1_SAVE") {
+        std::fs::write(path, &bytes).unwrap();
+    }
     for n in [1u32, 2, 3] {
         let s = world.region(n).unwrap();
         println!(

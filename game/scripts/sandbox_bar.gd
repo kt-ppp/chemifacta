@@ -3,6 +3,7 @@ extends PanelContainer
 static var NAVIGATION: Array:
 	get:
 		return [
+			[str(TranslationServer.translate("sandbox_bar.navigation.planet")), "planet"],
 			[str(TranslationServer.translate("sandbox_bar.navigation.text")), "region"], [str(TranslationServer.translate("sandbox_bar.navigation.text_2")), "region_map"], [str(TranslationServer.translate("sandbox_bar.navigation.text_3")), "location_study"],
 			[str(TranslationServer.translate("sandbox_bar.navigation.text_4")), "facility"], [str(TranslationServer.translate("sandbox_bar.navigation.text_5")), "lab_bench"], [str(TranslationServer.translate("sandbox_bar.navigation.text_6")), "research_notebook"],
 			[str(TranslationServer.translate("sandbox_bar.navigation.text_7")), "orders"], [str(TranslationServer.translate("sandbox_bar.navigation.text_8")), "ledger"], [str(TranslationServer.translate("sandbox_bar.navigation.text_9")), "title"],

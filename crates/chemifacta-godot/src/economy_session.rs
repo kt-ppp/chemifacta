@@ -1,4 +1,5 @@
 //! Sandbox orchestration boundary. Only public economy/assay DTOs reach screens.
+use crate::planet_view::PlanetNotice;
 use crate::{
     lab_session::{LabSession, Session, dictionary, failure},
     notebook_session::NotebookSession,
@@ -10,6 +11,7 @@ use chemifacta_core::{element::ElementTable, formula::Formula};
 use chemifacta_economy::{Economy, EconomyError, regional::RegionalIndustry};
 use chemifacta_lab::{Operation, Vessel, VesselSpec};
 use chemifacta_logistics::{FreightRequest, Grams, LogisticsState, NodeId, RouteMetric};
+use chemifacta_planet::{HOME_REGION, World};
 use chemifacta_research::{GameDateTime, Notebook, RecordId, RecordMetadata};
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -32,6 +34,13 @@ struct State {
     regional_market_freight: Vec<MarketFreight>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     factory_recovery_history: Vec<FactoryRecoveryMeasurement>,
+    /// W2: the whole planet (`World::save_json`) once it holds more than the
+    /// founding region (another region, freight or planet knowledge). It then
+    /// replaces `regional_json`. A planet with only region 1 is not written,
+    /// so a one-region game saves exactly the pre-W2 document, and a pre-W2
+    /// document loads through the W1 migration as "a planet with only region 1".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    planet_json: Option<String>,
 }
 
 /// Persisted instrument readouts from completed production days, never planned
@@ -118,6 +127,7 @@ impl State {
             regional_json: None,
             regional_market_freight: Vec::new(),
             factory_recovery_history: Vec::new(),
+            planet_json: None,
         })
     }
     fn view(&self) -> Result<Value, String> {
@@ -230,6 +240,16 @@ pub(crate) struct EconomySession {
     state: Option<State>,
     regional: Option<RegionalIndustry>,
     regional_map: Option<crate::regional_view::RegionalMap>,
+    /// The planet (W2). Its founding region is lent: region 1's M10 world
+    /// lives in the WorldSession (samples and region screens use it), its M14
+    /// runtime in `regional` and the institution economy in `state`. Every
+    /// planet command and every day runs on the World assembled from this
+    /// planet and those current parts (`planet_with`), and the parts are
+    /// taken back out afterwards, so the World alone owns the daily order,
+    /// the other regions, freight between regions, knowledge and the audit.
+    planet: Option<World>,
+    /// Planet events of recent days for the screen (not saved).
+    notices: Vec<PlanetNotice>,
     base: Base<RefCounted>,
 }
 #[godot_api]
@@ -239,6 +259,8 @@ impl IRefCounted for EconomySession {
             state: None,
             regional: None,
             regional_map: None,
+            planet: None,
+            notices: Vec::new(),
             base,
         }
     }
@@ -253,6 +275,8 @@ impl EconomySession {
             self.state = Some(state);
             self.regional = None;
             self.regional_map = None;
+            self.planet = None;
+            self.notices.clear();
             Ok(view)
         })())
     }
@@ -278,11 +302,19 @@ impl EconomySession {
             let mut candidate_world = world.bind().world_snapshot()?;
             let runtime =
                 RegionalIndustry::new(&mut candidate_world.region).map_err(regional_error)?;
+            // W2: the new game is a planet whose region 1 is this region.
+            let planet = single_region_planet(
+                candidate_world.region.clone(),
+                runtime.clone(),
+                next.economy.clone(),
+            )?;
             self.regional_map = Some(crate::regional_view::RegionalMap::new(
                 &candidate_world.region,
             ));
             world.bind_mut().replace_world(candidate_world);
             self.regional = Some(runtime);
+            self.planet = Some(planet);
+            self.notices.clear();
             self.state = Some(next);
             self.player_view()
         })())
@@ -682,12 +714,18 @@ impl EconomySession {
         response((|| {
             let mut snapshot = world.bind().world_snapshot()?;
             let mut regional = self.regional.clone();
+            let mut planet = self.planet.clone();
             if regional.is_none() {
-                if let Some(saved) = &self.live()?.regional_json {
+                let live = self.live()?;
+                if let Some(restored) = restore_planet(live, &snapshot.region)? {
                     regional = Some(
-                        RegionalIndustry::load_json(saved.as_bytes(), &snapshot.region)
-                            .map_err(regional_error)?,
+                        restored
+                            .region(HOME_REGION)
+                            .map_err(planet_error)?
+                            .industry()
+                            .clone(),
                     );
+                    planet = Some(restored);
                 } else if snapshot.region.water_is_delegated() {
                     return Err(crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION").into());
                 } else if self.live()?.version == 1 {
@@ -702,10 +740,24 @@ impl EconomySession {
                 }
             }
             snapshot.validate_samples()?;
+            if planet.is_none()
+                && let Some(runtime) = &regional
+            {
+                planet = Some(single_region_planet(
+                    snapshot.region.clone(),
+                    runtime.clone(),
+                    self.live()?.economy.clone(),
+                )?);
+            }
             self.regional_map = Some(crate::regional_view::RegionalMap::new(&snapshot.region));
             world.bind_mut().replace_world(snapshot);
             self.regional = regional;
-            self.live_mut()?.version = 2;
+            self.planet = planet;
+            self.notices.clear();
+            let live = self.live_mut()?;
+            live.version = 2;
+            // The planet now lives in `planet`; drop the stale archive text.
+            live.planet_json = None;
             self.player_view()
         })())
     }
@@ -831,7 +883,7 @@ impl EconomySession {
             };
             let (route, settings) = factory_settings(&method.to_string(), recovery)?;
             let mut planet =
-                single_region_planet(snapshot.region.clone(), runtime, next.economy.clone())?;
+                self.planet_with(snapshot.region.clone(), runtime, next.economy.clone())?;
             let id = planet
                 .build_factory(
                     chemifacta_planet::HOME_REGION,
@@ -842,7 +894,7 @@ impl EconomySession {
                     capacity_factor,
                 )
                 .map_err(planet_error)?;
-            let (region, runtime, economy) = planet.into_single_region().map_err(planet_error)?;
+            let (region, runtime, economy) = home_parts(&planet)?;
             snapshot.region = region;
             next.economy = economy;
             let start_day = runtime.factories()[&id].start_day;
@@ -851,6 +903,7 @@ impl EconomySession {
             world.bind_mut().replace_world(snapshot);
             self.state = Some(next);
             self.regional = Some(runtime);
+            self.planet = Some(planet);
             Ok(json!({"ok":true,"factory_id":id,"start_day":start_day,"state":self.player_view()?}))
         })())
     }
@@ -960,7 +1013,7 @@ impl EconomySession {
             let (route, settings) =
                 factory_conditions(&method.to_string(), &conditions_json.to_string())?;
             let mut planet =
-                single_region_planet(snapshot.region.clone(), runtime, next.economy.clone())?;
+                self.planet_with(snapshot.region.clone(), runtime, next.economy.clone())?;
             let id = planet
                 .build_factory(
                     chemifacta_planet::HOME_REGION,
@@ -971,7 +1024,7 @@ impl EconomySession {
                     capacity_factor,
                 )
                 .map_err(planet_error)?;
-            let (region, runtime, economy) = planet.into_single_region().map_err(planet_error)?;
+            let (region, runtime, economy) = home_parts(&planet)?;
             snapshot.region = region;
             next.economy = economy;
             let start_day = runtime.factories()[&id].start_day;
@@ -980,6 +1033,7 @@ impl EconomySession {
             world.bind_mut().replace_world(snapshot);
             self.state = Some(next);
             self.regional = Some(runtime);
+            self.planet = Some(planet);
             Ok(json!({"ok":true,"factory_id":id,"start_day":start_day,"state":self.player_view()?}))
         })())
     }
@@ -1051,16 +1105,34 @@ impl EconomySession {
                     LogisticsState::load_json(freight.logistics_json.as_bytes()).map_err(err)?,
                 );
             }
-            // W1: region 1 advances as "a planet with only region 1", in the
-            // planet's fixed daily order (regions, one economy booking, freight).
+            // W2: every established region advances in the planet's fixed daily
+            // order (regions, one economy booking, inter-region freight,
+            // expeditions, audit), whichever region the player is looking at.
             let mut planet =
-                single_region_planet(snapshot.region.clone(), runtime, next.economy.clone())?;
-            let report = planet
+                self.planet_with(snapshot.region.clone(), runtime, next.economy.clone())?;
+            let day = planet
                 .advance_day_with_host(equipment, &mut freight_states)
-                .map_err(planet_error)?
+                .map_err(planet_error)?;
+            let report = day
                 .home_report()
                 .ok_or(crate::translation::source("RUST_COMMON_ERROR_DATA"))?;
-            let (region, runtime, economy) = planet.into_single_region().map_err(planet_error)?;
+            let mut notices = self.notices.clone();
+            notices.extend(day.arrivals.iter().map(|a| PlanetNotice::Arrived {
+                day: day.day,
+                from: a.from,
+                to: a.to,
+                cargo: a.cargo.clone(),
+                kg: a.micrograms as f64 / 1e9,
+            }));
+            notices.extend(day.surveyed.iter().map(|&region| PlanetNotice::Surveyed {
+                day: day.day,
+                region,
+            }));
+            let excess = notices
+                .len()
+                .saturating_sub(crate::planet_view::NOTICE_LIMIT);
+            notices.drain(..excess);
+            let (region, runtime, economy) = home_parts(&planet)?;
             snapshot.region = region;
             next.economy = economy;
             // This gate is essential: a quote, stopped plant or waiting day is
@@ -1106,6 +1178,8 @@ impl EconomySession {
             world.bind_mut().replace_world(snapshot);
             self.state = Some(next);
             self.regional = Some(runtime);
+            self.planet = Some(planet);
+            self.notices = notices;
             Ok(json!({"ok":true,"produced":produced,"state":self.player_view()?}))
         })())
     }
@@ -1264,12 +1338,49 @@ impl EconomySession {
         })())
     }
 
+    /// The economy document without the region-1 world. Only a planet that
+    /// still has only region 1 can be written this way (the pre-W2 document);
+    /// a larger planet needs `export_workspace_json` with the WorldSession.
     #[func]
     fn export_json(&self) -> VarDictionary {
         response((|| {
+            if self.planet.as_ref().is_some_and(|p| !single_region(p)) {
+                return Err("planet export needs the region-1 world session".into());
+            }
             let mut state = self.live()?.clone();
             state.validate()?;
             if let Some(runtime) = &self.regional {
+                state.regional_json = Some(
+                    String::from_utf8(runtime.save_json().map_err(regional_error)?).map_err(err)?,
+                );
+            }
+            Ok(json!({"ok":true,"json":serde_json::to_string(&state).map_err(err)?}))
+        })())
+    }
+    /// Workspace save (W2): the economy document with the whole planet once it
+    /// holds more than region 1. Restore with `restore_json` and then
+    /// `bind_regional_world` with the saved WorldSession.
+    #[func]
+    fn export_workspace_json(&self, world: Gd<WorldSession>) -> VarDictionary {
+        response((|| {
+            let mut state = self.live()?.clone();
+            state.validate()?;
+            let planet = match &self.planet {
+                Some(planet) if !single_region(planet) => Some(planet),
+                _ => None,
+            };
+            if planet.is_some() {
+                let snapshot = world.bind().world_snapshot()?;
+                let runtime = self
+                    .regional
+                    .clone()
+                    .ok_or(crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION"))?;
+                let planet = self.planet_with(snapshot.region, runtime, state.economy.clone())?;
+                state.planet_json = Some(
+                    String::from_utf8(planet.save_json().map_err(planet_error)?).map_err(err)?,
+                );
+                state.regional_json = None;
+            } else if let Some(runtime) = &self.regional {
                 state.regional_json = Some(
                     String::from_utf8(runtime.save_json().map_err(regional_error)?).map_err(err)?,
                 );
@@ -1292,6 +1403,9 @@ impl EconomySession {
             self.state = Some(next);
             self.regional = None;
             self.regional_map = None;
+            // The planet is read with the region-1 world in bind_regional_world.
+            self.planet = None;
+            self.notices.clear();
             Ok(view)
         })())
     }
@@ -1301,8 +1415,11 @@ impl EconomySession {
         let mut view = self.live()?.view()?;
         let industry =
             crate::regional_view::industry_view(self.regional.as_ref(), &self.live()?.product)?;
-        view["regional_enabled"] =
-            json!(self.regional.is_some() || self.live()?.regional_json.is_some());
+        view["regional_enabled"] = json!(
+            self.regional.is_some()
+                || self.live()?.regional_json.is_some()
+                || self.live()?.planet_json.is_some()
+        );
         view["warehouse"] = industry["warehouse"].clone();
         view["warehouse_available"] =
             json!(!industry["warehouse"].as_array().is_none_or(Vec::is_empty));
@@ -1317,6 +1434,307 @@ impl EconomySession {
         self.state
             .as_mut()
             .ok_or(crate::translation::source("RUST_ECONOMY_ERROR_NOT_STARTED").into())
+    }
+}
+/// W2 planet commands. Each runs on the planet assembled with region 1's
+/// current parts and keeps the result only when the whole command succeeds.
+#[godot_api(secondary)]
+impl EconomySession {
+    /// Planet map, region panels, routes and freight in transit (codes,
+    /// numbers and names; the screen writes the sentences).
+    #[func]
+    fn planet_state(&self, world: Gd<WorldSession>) -> VarDictionary {
+        planet_response((|| {
+            let planet = self.assembled(&world)?;
+            Ok(crate::planet_view::planet_view(&planet, &self.notices)?)
+        })())
+    }
+    /// 踏査隊を送る: pays now; the coarse report arrives on the arrival day.
+    #[func]
+    fn send_expedition(&mut self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        planet_response(self.planet_command(world, |planet| {
+            let n = region_number(region)?;
+            let e = planet
+                .send_expedition(n)
+                .map_err(crate::planet_view::refusal)?;
+            Ok(json!({"region": n, "departure_day": e.departure_day,
+                "arrival_day": e.arrival_day, "cost": e.cost_silver}))
+        }))
+    }
+    /// 拠点を置く: generates the region on its first base (deterministic).
+    #[func]
+    fn establish_base(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        kind: GString,
+    ) -> VarDictionary {
+        planet_response(self.planet_command(world, |planet| {
+            let n = region_number(region)?;
+            let kind: chemifacta_planet::BaseKind =
+                serde_json::from_value(json!(kind.to_string())).map_err(err)?;
+            let cost = planet
+                .quote_base(n, kind)
+                .map_err(crate::planet_view::refusal)?;
+            let base = planet
+                .establish(n, kind)
+                .map_err(crate::planet_view::refusal)?;
+            Ok(json!({"region": n, "kind": kind, "day": base.day, "cost": cost}))
+        }))
+    }
+    /// 「{日数} 日で届きます。輸送費 {費用} 銀。」 for a lot (not sent).
+    #[func]
+    fn quote_shipment(
+        &self,
+        world: Gd<WorldSession>,
+        from: i64,
+        to: i64,
+        kind: GString,
+        source: GString,
+        kg: f64,
+    ) -> VarDictionary {
+        planet_response((|| {
+            let planet = self.assembled(&world)?;
+            let request = ShipmentRequest::new(&planet, from, to, &kind, &source, kg)?;
+            request.quote(&planet)
+        })())
+    }
+    /// 別の地域へ送る: the lot leaves the source warehouse today and enters
+    /// the destination depot on its arrival day; freight is booked now.
+    #[func]
+    fn send_shipment(
+        &mut self,
+        world: Gd<WorldSession>,
+        from: i64,
+        to: i64,
+        kind: GString,
+        source: GString,
+        kg: f64,
+    ) -> VarDictionary {
+        planet_response(self.planet_command(world, |planet| {
+            let request = ShipmentRequest::new(planet, from, to, &kind, &source, kg)?;
+            let mut value = request.quote(planet)?;
+            let id = planet
+                .send(
+                    request.from,
+                    request.to,
+                    request.kind,
+                    request.source.clone(),
+                    request.kg,
+                )
+                .map_err(crate::planet_view::refusal)?;
+            let lot = &planet.network().shipments()[&id];
+            value["shipment"] = json!(id);
+            value["kg"] = json!(lot.lot.total().map_err(err)?.0 as f64 / 1e9);
+            Ok(value)
+        }))
+    }
+    /// Screen state only (which region the player looks at); no simulation
+    /// step reads it. Saved with the planet.
+    #[func]
+    fn set_displayed_region(&mut self, region: i64) -> VarDictionary {
+        planet_response((|| {
+            let n = region_number(region)?;
+            let planet = self.planet.as_mut().ok_or_else(|| {
+                crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION").to_string()
+            })?;
+            planet
+                .set_displayed(Some(n))
+                .map_err(crate::planet_view::refusal)?;
+            Ok(json!({"ok": true, "displayed": n}))
+        })())
+    }
+    /// Planet material balance (all regions and lots in transit).
+    #[func]
+    fn planet_audit(&self, world: Gd<WorldSession>) -> VarDictionary {
+        planet_response((|| {
+            let planet = self.assembled(&world)?;
+            Ok(crate::planet_view::audit_view(&planet)?)
+        })())
+    }
+}
+
+impl EconomySession {
+    /// The planet with region 1's current parts lent back in (see `planet`).
+    fn planet_with(
+        &self,
+        region: chemifacta_world::Region,
+        runtime: RegionalIndustry,
+        economy: Economy,
+    ) -> Result<World, String> {
+        let Some(planet) = &self.planet else {
+            return single_region_planet(region, runtime, economy);
+        };
+        let mut planet = planet.clone();
+        planet
+            .with_region(HOME_REGION, |r, i, e| {
+                *r = region;
+                *i = runtime;
+                *e = economy;
+                Ok(())
+            })
+            .map_err(planet_error)?;
+        Ok(planet)
+    }
+    fn assembled(&self, world: &Gd<WorldSession>) -> Result<World, String> {
+        let region = world.bind().region_snapshot()?;
+        let runtime = self
+            .regional
+            .clone()
+            .ok_or(crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION"))?;
+        self.planet_with(region, runtime, self.live()?.economy.clone())
+    }
+    /// Run `f` on the assembled planet; commit region 1's parts, the planet
+    /// and the WorldSession together only when `f` succeeds.
+    fn planet_command(
+        &mut self,
+        mut world: Gd<WorldSession>,
+        f: impl FnOnce(&mut World) -> Result<Value, crate::planet_view::Refusal>,
+    ) -> Result<Value, crate::planet_view::Refusal> {
+        let mut planet = self.assembled(&world)?;
+        let mut value = f(&mut planet)?;
+        let mut snapshot = world.bind().world_snapshot()?;
+        let mut next = self.live()?.clone();
+        let (region, runtime, economy) = home_parts(&planet)?;
+        snapshot.region = region;
+        snapshot.validate_samples()?;
+        next.economy = economy;
+        next.validate()?;
+        world.bind_mut().replace_world(snapshot);
+        self.state = Some(next);
+        self.regional = Some(runtime);
+        self.planet = Some(planet);
+        value["ok"] = json!(true);
+        value["state"] = self.player_view()?;
+        Ok(value)
+    }
+}
+
+/// A validated inter-region shipment request from the screen.
+struct ShipmentRequest {
+    from: chemifacta_planet::RegionNumber,
+    to: chemifacta_planet::RegionNumber,
+    kind: chemifacta_planet::RouteKind,
+    source: chemifacta_economy::regional::ShipmentSource,
+    kg: f64,
+}
+
+impl ShipmentRequest {
+    fn new(
+        planet: &World,
+        from: i64,
+        to: i64,
+        kind: &GString,
+        source: &GString,
+        kg: f64,
+    ) -> Result<Self, crate::planet_view::Refusal> {
+        let from = region_number(from)?;
+        let to = region_number(to)?;
+        let kind = crate::planet_view::parse_route(&kind.to_string())?;
+        let source: chemifacta_economy::regional::ShipmentSource =
+            serde_json::from_str(&source.to_string()).map_err(err)?;
+        if !kg.is_finite() || kg <= 0.0 || kg >= 1e15 {
+            return Err(err("shipment amount").into());
+        }
+        let (_, stock) = planet
+            .region(from)
+            .map_err(crate::planet_view::refusal)?
+            .industry()
+            .shipment_stock(&source)
+            .map_err(|e| crate::planet_view::refusal(e.into()))?;
+        let available = stock.total().map_err(err)?.0;
+        // The screen shows stock to 1 g; more than half a gram over it is more
+        // than the warehouse holds (the World itself would ship what is there).
+        let requested = (kg * 1e9).floor() as u128;
+        if requested > available + 500_000 {
+            return Err(crate::planet_view::Refusal::Player(
+                crate::translation::source("RUST_PLANET_ERROR_AMOUNT").into(),
+            ));
+        }
+        Ok(Self {
+            from,
+            to,
+            kind,
+            source,
+            kg,
+        })
+    }
+    fn quote(&self, planet: &World) -> Result<Value, crate::planet_view::Refusal> {
+        let q = planet
+            .quote_shipment(self.from, self.to, self.kind, &self.source, self.kg)
+            .map_err(crate::planet_view::refusal)?;
+        Ok(
+            json!({"ok": true, "from": q.from, "to": q.to, "kind": q.kind,
+            "kind_label": crate::planet_view::route_label(q.kind), "cargo": q.cargo,
+            "cargo_label": crate::planet_view::cargo_label(&q.cargo), "days": q.days,
+            "cost": q.cost_silver, "departure_day": q.departure_day,
+            "arrival_day": q.arrival_day, "distance_km": q.distance_km,
+            "kg": self.kg.min(q.amount_grams as f64 / 1000.0)}),
+        )
+    }
+}
+
+fn region_number(region: i64) -> Result<chemifacta_planet::RegionNumber, String> {
+    chemifacta_planet::RegionNumber::try_from(region).map_err(err)
+}
+/// The saved planet of an economy document with its region-1 world: the W2
+/// planet document, or a pre-W2 document (region-1 runtime only) read through
+/// the W1 migration as "a planet with only region 1". `None` without either.
+fn restore_planet(
+    live: &State,
+    region: &chemifacta_world::Region,
+) -> Result<Option<World>, String> {
+    if let Some(saved) = &live.planet_json {
+        let loaded = World::load_json(saved.as_bytes()).map_err(planet_error)?;
+        // Region 1's world and the economy are also saved beside the planet
+        // (Workspace world_json, this State): they must be the same state.
+        let home = loaded.region(HOME_REGION).map_err(planet_error)?;
+        if home.region() != region || loaded.economy() != &live.economy {
+            return Err("planet document differs from the region-1 world or economy".into());
+        }
+        return Ok(Some(loaded));
+    }
+    let Some(saved) = &live.regional_json else {
+        return Ok(None);
+    };
+    World::migrate_single_region_json(
+        planet_config()?.clone(),
+        &region.save_json().map_err(err)?,
+        saved.as_bytes(),
+        &serde_json::to_vec(&live.economy).map_err(err)?,
+    )
+    .map(Some)
+    .map_err(planet_error)
+}
+/// A planet with only region 1 and no planet-level state beyond the initial
+/// rumours: the pre-W2 game, saved without a planet document.
+fn single_region(planet: &World) -> bool {
+    planet.regions().len() == 1
+        && planet.network().shipments().is_empty()
+        && *planet.knowledge() == chemifacta_planet::PlanetKnowledge::new(planet.config())
+}
+/// Region 1's M10 world, M14 runtime and the economy of a planet.
+fn home_parts(
+    planet: &World,
+) -> Result<(chemifacta_world::Region, RegionalIndustry, Economy), String> {
+    let home = planet.region(HOME_REGION).map_err(planet_error)?;
+    Ok((
+        home.region().clone(),
+        home.industry().clone(),
+        planet.economy().clone(),
+    ))
+}
+fn planet_response(r: Result<Value, crate::planet_view::Refusal>) -> VarDictionary {
+    match r {
+        Ok(v) => dictionary(v),
+        Err(crate::planet_view::Refusal::Player(message)) => failure("planet", &message),
+        Err(crate::planet_view::Refusal::Internal(detail)) => {
+            crate::translation::diagnostic("Planet diagnostic", &detail);
+            failure(
+                "planet",
+                crate::translation::source("RUST_COMMON_ERROR_DATA"),
+            )
+        }
     }
 }
 fn known_factory_quote(
@@ -1789,7 +2207,7 @@ fn planet_error(error: chemifacta_planet::PlanetError) -> String {
             available,
         }),
         other => {
-            godot_warn!("Planet diagnostic: {other}");
+            crate::translation::diagnostic("Planet diagnostic", &other);
             crate::translation::source("RUST_COMMON_ERROR_DATA").into()
         }
     }
@@ -2180,6 +2598,137 @@ mod tests {
         for hidden in ["inventory", "analyte", "components", "__delivered__"] {
             assert!(!state.view().unwrap().to_string().contains(hidden));
         }
+    }
+
+    /// A one-region sandbox exactly as `configure_transport` makes it.
+    fn one_region_game() -> (chemifacta_world::Region, RegionalIndustry, State) {
+        let mut region = chemifacta_world::Region::generate(8141).unwrap();
+        let runtime = RegionalIndustry::new(&mut region).unwrap();
+        (region, runtime, State::new(123).unwrap())
+    }
+
+    #[test]
+    fn pre_w2_document_is_unchanged_and_migrates_to_a_one_region_planet() {
+        let (region, runtime, mut state) = one_region_game();
+        state.regional_json = Some(String::from_utf8(runtime.save_json().unwrap()).unwrap());
+        // Without a planet document the economy JSON has exactly the pre-W2
+        // fields: the new field is never written for a one-region game.
+        let document = serde_json::to_string(&state).unwrap();
+        assert!(!document.contains("planet_json"));
+        let restored: State = serde_json::from_str(&document).unwrap();
+        let planet = restore_planet(&restored, &region).unwrap().unwrap();
+        assert!(single_region(&planet));
+        let expected =
+            single_region_planet(region.clone(), runtime.clone(), state.economy.clone()).unwrap();
+        assert_eq!(planet.save_json().unwrap(), expected.save_json().unwrap());
+        assert_eq!(planet.summaries().unwrap().len(), 6);
+        assert!(planet.conservation_audit().unwrap().balanced);
+        // A document with neither a runtime nor a planet has no planet.
+        let (_, _, bare) = one_region_game();
+        assert!(restore_planet(&bare, &region).unwrap().is_none());
+    }
+
+    #[test]
+    fn planet_document_restores_regions_knowledge_and_economy() {
+        let (region, runtime, mut state) = one_region_game();
+        let mut planet =
+            single_region_planet(region.clone(), runtime, state.economy.clone()).unwrap();
+        let expedition = planet.send_expedition(2).unwrap();
+        assert!(!single_region(&planet));
+        state.economy = planet.economy().clone();
+        state.planet_json = Some(String::from_utf8(planet.save_json().unwrap()).unwrap());
+        let document = serde_json::to_string(&state).unwrap();
+        let restored: State = serde_json::from_str(&document).unwrap();
+        restored.validate().unwrap();
+        let loaded = restore_planet(&restored, &region).unwrap().unwrap();
+        assert_eq!(loaded.save_json().unwrap(), planet.save_json().unwrap());
+        assert_eq!(
+            loaded.knowledge().region(2).unwrap().expedition,
+            Some(expedition)
+        );
+        // The economy saved beside the planet must be the planet's economy.
+        let mut stale = restored.clone();
+        stale.economy = State::new(123).unwrap().economy;
+        assert!(restore_planet(&stale, &region).is_err());
+        // So must region 1's world.
+        let other = chemifacta_world::Region::generate(8142).unwrap();
+        assert!(restore_planet(&restored, &other).is_err());
+    }
+
+    #[test]
+    fn planet_view_shows_the_public_summary_only() {
+        let (region, runtime, state) = one_region_game();
+        let mut planet = single_region_planet(region, runtime, state.economy).unwrap();
+        planet.send_expedition(3).unwrap();
+        let view = crate::planet_view::planet_view(&planet, &[]).unwrap();
+        let regions = view["regions"].as_array().unwrap();
+        assert_eq!(regions.len(), 6);
+        assert_eq!(regions[0]["stage"], "established");
+        assert_eq!(regions[0]["can_view"], true);
+        assert_eq!(regions[1]["stage"], "rumor");
+        assert_eq!(regions[1]["expedition_quote"]["cost"], 400 + 2 * 460);
+        assert_eq!(regions[1]["expedition_quote"]["days"], 2 * 12 + 10);
+        assert_eq!(regions[1]["name_key"], "planet.region.coastal_port");
+        assert_eq!(regions[1]["population_ten_thousands"], 4);
+        assert_eq!(regions[2]["expedition"]["outbound_days"], 10);
+        assert!(regions[2]["expedition_quote"].is_null());
+        assert!(regions[1]["report"].is_null());
+        assert_eq!(view["routes"].as_array().unwrap().len(), 8);
+        let sea = &view["routes"][5];
+        assert_eq!(
+            (sea["kind"].as_str(), sea["days"].as_u64()),
+            (Some("sea"), Some(4))
+        );
+        let text = view.to_string();
+        for hidden in ["deposit", "grade", "seed", "truth"] {
+            assert!(!text.contains(hidden), "{hidden}");
+        }
+    }
+
+    #[test]
+    fn planet_refusals_use_the_design_wording() {
+        use crate::planet_view::{Refusal, refusal};
+        use chemifacta_planet::{PlanetError, RouteKind};
+        let text = |r: Refusal| match r {
+            Refusal::Player(t) => t,
+            Refusal::Internal(t) => panic!("internal: {t}"),
+        };
+        assert_eq!(
+            text(refusal(PlanetError::NoRoute {
+                from: 1,
+                to: 2,
+                kind: RouteKind::Sea
+            })),
+            crate::translation::format_source(
+                "RUST_PLANET_ERROR_NO_ROUTE",
+                &[(
+                    "{}",
+                    crate::translation::source("RUST_PLANET_ROUTE_SEA").into()
+                )]
+            )
+        );
+        assert_eq!(
+            text(refusal(PlanetError::InsufficientFunds {
+                required: 20000,
+                available: 5
+            })),
+            crate::translation::format_source(
+                "RUST_PLANET_ERROR_FUNDS",
+                &[("{}", "20,000".into())]
+            )
+        );
+        let cargo = text(refusal(PlanetError::IncompatibleCargo {
+            cargo: "recovered_hydrochloric_acid".into(),
+            kind: RouteKind::Road,
+            reason: chemifacta_logistics::Incompatibility::Corrosive,
+        }));
+        assert!(cargo.starts_with(crate::translation::source(
+            "RUST_REGIONAL_MATERIAL_RECOVERED_ACID"
+        )));
+        assert!(matches!(
+            refusal(PlanetError::Overflow),
+            Refusal::Internal(_)
+        ));
     }
 
     #[test]

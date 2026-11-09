@@ -207,6 +207,44 @@ func survey(position: Vector2) -> Dictionary:
 	changed.emit()
 	return result
 
+## Planet (W2). Every command runs on the native planet World, which advances
+## all established regions together in advance_days whatever screen is shown.
+func planet_state() -> Dictionary:
+	ensure_session()
+	RegionWorkspace.ensure_data()
+	if session == null or not session.has_method("planet_state"): return {"ok": false}
+	return session.call("planet_state", RegionWorkspace.session)
+
+func send_expedition(region: int) -> Dictionary:
+	RegionWorkspace.ensure_data()
+	var result: Dictionary = session.call("send_expedition", RegionWorkspace.session, region)
+	changed.emit()
+	return result
+
+func establish_base(region: int, kind: String) -> Dictionary:
+	RegionWorkspace.ensure_data()
+	var result: Dictionary = session.call("establish_base", RegionWorkspace.session, region, kind)
+	changed.emit()
+	return result
+
+func quote_shipment(from: int, to: int, mode: String, source: String, kg: float) -> Dictionary:
+	RegionWorkspace.ensure_data()
+	return session.call("quote_shipment", RegionWorkspace.session, from, to, mode, source, kg)
+
+func send_shipment(from: int, to: int, mode: String, source: String, kg: float) -> Dictionary:
+	RegionWorkspace.ensure_data()
+	var result: Dictionary = session.call("send_shipment", RegionWorkspace.session, from, to, mode, source, kg)
+	changed.emit()
+	return result
+
+func set_displayed_region(region: int) -> Dictionary:
+	ensure_session()
+	return session.call("set_displayed_region", region)
+
+func planet_audit() -> Dictionary:
+	RegionWorkspace.ensure_data()
+	return session.call("planet_audit", RegionWorkspace.session)
+
 func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
 

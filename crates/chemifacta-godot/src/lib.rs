@@ -11,6 +11,7 @@ mod economy_session;
 mod industry_session;
 mod lab_session;
 mod notebook_session;
+mod planet_view;
 mod process_session;
 mod recovery_session;
 mod regional_view;

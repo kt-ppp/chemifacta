@@ -2800,5 +2800,121 @@
       "crates/chemifacta-godot/src/industry_session.rs:1065"
     ],
     "placeholders": []
+  },
+  {
+    "key": "RUST_PLANET_ROUTE_ROAD",
+    "text": "街道",
+    "references": [
+      "crates/chemifacta-godot/src/planet_view.rs:58"
+    ],
+    "placeholders": []
+  },
+  {
+    "key": "RUST_PLANET_ROUTE_SEA",
+    "text": "海路",
+    "references": [
+      "crates/chemifacta-godot/src/economy_session.rs:2706",
+      "crates/chemifacta-godot/src/planet_view.rs:59"
+    ],
+    "placeholders": []
+  },
+  {
+    "key": "RUST_PLANET_CARGO_OTHER",
+    "text": "TODO(仮) その他の品目",
+    "references": [
+      "crates/chemifacta-godot/src/planet_view.rs:51"
+    ],
+    "placeholders": []
+  },
+  {
+    "key": "RUST_PLANET_REASON_NO_CONTAINER",
+    "text": "TODO(仮) 合う容器がありません",
+    "references": [
+      "crates/chemifacta-godot/src/planet_view.rs:66"
+    ],
+    "placeholders": []
+  },
+  {
+    "key": "RUST_PLANET_REASON_CORROSIVE",
+    "text": "TODO(仮) 腐食に耐える容器がありません",
+    "references": [
+      "crates/chemifacta-godot/src/planet_view.rs:68"
+    ],
+    "placeholders": []
+  },
+  {
+    "key": "RUST_PLANET_REASON_TEMPERATURE",
+    "text": "TODO(仮) 容器が耐えられる温度ではありません",
+    "references": [
+      "crates/chemifacta-godot/src/planet_view.rs:70"
+    ],
+    "placeholders": []
+  },
+  {
+    "key": "RUST_PLANET_REASON_PRESSURE",
+    "text": "TODO(仮) 容器が耐えられる圧力ではありません",
+    "references": [
+      "crates/chemifacta-godot/src/planet_view.rs:72"
+    ],
+    "placeholders": []
+  },
+  {
+    "key": "RUST_PLANET_ERROR_FUNDS",
+    "text": "資金が足りません（必要 {} 銀）。",
+    "references": [
+      "crates/chemifacta-godot/src/economy_session.rs:2716",
+      "crates/chemifacta-godot/src/planet_view.rs:119"
+    ],
+    "placeholders": [
+      "{}"
+    ]
+  },
+  {
+    "key": "RUST_PLANET_ERROR_NO_ROUTE",
+    "text": "この二つの地域の間に {} はありません。",
+    "references": [
+      "crates/chemifacta-godot/src/economy_session.rs:2703",
+      "crates/chemifacta-godot/src/planet_view.rs:123"
+    ],
+    "placeholders": [
+      "{}"
+    ]
+  },
+  {
+    "key": "RUST_PLANET_ERROR_CARGO",
+    "text": "{} は {} では運べません（{}）。",
+    "references": [
+      "crates/chemifacta-godot/src/planet_view.rs:131"
+    ],
+    "placeholders": [
+      "{}",
+      "{}",
+      "{}"
+    ]
+  },
+  {
+    "key": "RUST_PLANET_ERROR_CAPACITY",
+    "text": "TODO(仮) この経路で今日送れる量を超えています。量を減らすか、翌日に送ってください。",
+    "references": [
+      "crates/chemifacta-godot/src/planet_view.rs:138"
+    ],
+    "placeholders": []
+  },
+  {
+    "key": "RUST_PLANET_ERROR_UNSUPPORTED",
+    "text": "TODO(仮) この地域には、まだ拠点を置けません。",
+    "references": [
+      "crates/chemifacta-godot/src/planet_view.rs:140"
+    ],
+    "placeholders": []
+  },
+  {
+    "key": "RUST_PLANET_ERROR_AMOUNT",
+    "text": "送れる量は、倉庫の在庫までです。",
+    "references": [
+      "crates/chemifacta-godot/src/economy_session.rs:1651",
+      "crates/chemifacta-godot/src/planet_view.rs:98"
+    ],
+    "placeholders": []
   }
 ]

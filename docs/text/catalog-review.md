@@ -13,7 +13,7 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 
 実装と検証の詳細は [実装・検証メモ](validation.md) を参照してください。プレイヤーが入力した自由文・保存データは翻訳対象にしません。
 
-全 **1584 キー**（GDScript 1268、Rust 316）。番号・汎用名だけで用途が分からないキー名：835 件（改名は今後の課題。validation.md 参照）。
+全 **1687 キー**（GDScript 1358、Rust 329）。番号・汎用名だけで用途が分からないキー名：835 件（改名は今後の課題。validation.md 参照）。
 
 | 節（キー接頭辞） | 画面・部品 | 件数 |
 |---|---|---:|
@@ -24,7 +24,7 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 | [`facility_world`](#facility_world) | 施設：3D 現場の設備名 | 8 |
 | [`formula_lab`](#formula_lab) | 化学式ラボ | 36 |
 | [`lab_bench`](#lab_bench) | 実験台 | 192 |
-| [`ledger`](#ledger) | 帳簿 | 36 |
+| [`ledger`](#ledger) | 帳簿 | 38 |
 | [`legacy_challenge`](#legacy_challenge) | 研究課題（塩湖の依頼） | 52 |
 | [`location_cost_chart`](#location_cost_chart) | 立地の比較：費用の内訳グラフ | 6 |
 | [`location_map`](#location_map) | 立地の比較：候補地の地図 | 13 |
@@ -34,6 +34,7 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 | [`notebook_graph`](#notebook_graph) | 研究ノート：比較グラフ | 11 |
 | [`notebook_workspace`](#notebook_workspace) | 研究ノートの保存・読込（エラー表示） | 29 |
 | [`orders`](#orders) | 発注 | 21 |
+| [`planet`](#planet) | 惑星（地図・地域パネル・別の地域へ送る・輸送中の荷） | 87 |
 | [`process_conditions`](#process_conditions) | 施設：運転条件の入力 | 11 |
 | [`process_runner`](#process_runner) | 施設：工程計算の実行状態 | 3 |
 | [`recovery_panel`](#recovery_panel) | アンモニア回収パネル（研究ノート・立地の比較から開く） | 44 |
@@ -43,7 +44,7 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 | [`region_world`](#region_world) | 地域：3D 現場のラベル | 11 |
 | [`regional_inventory`](#regional_inventory) | 地域の在庫・販売 | 28 |
 | [`research_notebook`](#research_notebook) | 研究ノート | 242 |
-| [`sandbox_bar`](#sandbox_bar) | 上部バー（資金・日付・画面の切り替え） | 15 |
+| [`sandbox_bar`](#sandbox_bar) | 上部バー（資金・日付・画面の切り替え） | 16 |
 | [`sandbox_workspace`](#sandbox_workspace) | サンドボックスの保存・読込 | 1 |
 | [`saved_text`](#saved_text) | 保存データに書き込まれる自動生成の文（研究ノートの記録・手順名・帳簿の摘要） | 61 |
 | [`title`](#title) | タイトル | 8 |
@@ -55,6 +56,7 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 | [`RUST_INDUSTRY`](#rust_industry) | 立地の比較（Rust） | 53 |
 | [`RUST_LAB`](#rust_lab) | 実験台（Rust） | 59 |
 | [`RUST_NOTEBOOK`](#rust_notebook) | 研究ノート（Rust） | 21 |
+| [`RUST_PLANET`](#rust_planet) | 惑星（Rust） | 13 |
 | [`RUST_PROCESS`](#rust_process) | 工程計算（Rust） | 43 |
 | [`RUST_RECOVERY`](#rust_recovery) | アンモニア回収（Rust） | 14 |
 | [`RUST_REGIONAL`](#rust_regional) | 地域の在庫・物流（Rust） | 15 |
@@ -560,7 +562,7 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 | `ledger.categories.export` | 輸出 | `game/scripts/ledger.gd:9`<br>`game/scripts/ledger.gd:9` | 表示文（`CATEGORIES`） | なし |
 | `ledger.categories.transport` | 輸送 | `game/scripts/ledger.gd:10`<br>`game/scripts/ledger.gd:10` | 表示文（`CATEGORIES`） | なし |
 | `ledger.categories.disposal` | 処分 | `game/scripts/ledger.gd:10`<br>`game/scripts/ledger.gd:10` | 表示文（`CATEGORIES`） | なし |
-| `ledger.categories.loan` | 借入 | `game/scripts/ledger.gd:11`<br>`game/scripts/ledger.gd:11`<br>`game/scripts/ledger.gd:44`<br>`game/scripts/ledger.gd:137` | 表示文（`CATEGORIES`） | なし |
+| `ledger.categories.loan` | 借入 | `game/scripts/ledger.gd:11`<br>`game/scripts/ledger.gd:11`<br>`game/scripts/ledger.gd:44`<br>`game/scripts/ledger.gd:164` | 表示文（`CATEGORIES`） | なし |
 | `ledger.categories.loan_principal` | 返済 | `game/scripts/ledger.gd:11`<br>`game/scripts/ledger.gd:11`<br>`game/scripts/ledger.gd:12`<br>`game/scripts/ledger.gd:12` | 表示文（`CATEGORIES`） | なし |
 | `ledger.categories.loan_interest` | 利息 | `game/scripts/ledger.gd:12`<br>`game/scripts/ledger.gd:12`<br>`game/scripts/ledger.gd:12`<br>`game/scripts/ledger.gd:12` | 表示文（`CATEGORIES`） | なし |
 | `ledger.categories.sale` | 販売 | `game/scripts/ledger.gd:13`<br>`game/scripts/ledger.gd:16` | 表示文（`CATEGORIES`） | なし |
@@ -582,17 +584,19 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 | `ledger.ready.text_2` | 項目 | `game/scripts/ledger.gd:58` | 表示文（`_ready`） | なし |
 | `ledger.ready.text_3` | 内容 | `game/scripts/ledger.gd:58` | 表示文（`_ready`） | なし |
 | `ledger.ready.text_4` | 金額 | `game/scripts/ledger.gd:58` | 表示文（`_ready`） | なし |
-| `ledger.refresh.category_label` | その他 | `game/scripts/ledger.gd:95` | 表示文（`refresh`） | なし |
-| `ledger.refresh.amount_label` | 第 %d 日 | `game/scripts/ledger.gd:96` | 表示文（`refresh`） | `%d` ← `int(entry.get("day"` |
-| `ledger.render_loans.text` | %s：残り %s、1 日の返済額 %s | `game/scripts/ledger.gd:112` | ラベル・本文（`_render_loans`） | `%s`, `%s`, `%s` ← `[_loan_name(kind), Bar.money(int(loan.get("remaining_balance", 0))), Bar.money(int(loan.get("daily_payment", 0)))]` |
-| `ledger.render_loans.label` | 滞納額  | `game/scripts/ledger.gd:115` | ラベル・本文（`_render_loans`） | なし |
-| `ledger.render_loans.button` | 繰り上げ返済 | `game/scripts/ledger.gd:116`<br>`game/scripts/ledger.gd:137`<br>`game/scripts/ledger.gd:144` | ボタン（`_render_loans`） | なし |
-| `ledger.render_loans.text_2` | %s：%s ／ 年利 %s%% ／ %d 年で返済 | `game/scripts/ledger.gd:118` | ラベル・本文（`_render_loans`） | `%s`, `%s`, `%s`, `%%`, `%d` ← `[_loan_name(kind), Bar.money(int(quote.get("principal", 0))), _rate(quote), int(quote.get("repayment_years", 0))]` |
-| `ledger.render_loans.button_2` | 借りる | `game/scripts/ledger.gd:120`<br>`game/scripts/ledger.gd:144` | ボタン（`_render_loans`） | なし |
-| `ledger.request_loan.dialog_dialog_text` | 残り %sをまとめて返済します。 | `game/scripts/ledger.gd:141` | 確認ダイアログの本文（`request_loan`） | `%s` ← `Bar.money(int(quote.get("remaining_balance"` |
-| `ledger.request_loan.dialog_dialog_text_2` | %sを年利 %s%% で借ります。%d 年間、毎日 %sを返済します。 | `game/scripts/ledger.gd:143` | 確認ダイアログの本文（`request_loan`） | `%s`, `%s`, `%%`, `%d`, `%s` ← `[Bar.money(int(quote.get("principal", 0))), _rate(quote), int(quote.get("repayment_years", 0)), Bar.money(int(quote.get("daily_payment", 0)))]` |
-| `ledger.request_loan.button` | 閉じる | `game/scripts/ledger.gd:145` | ラベル・本文（`request_loan`） | なし |
-| `ledger.request_loan.text` | この操作はいまはできません。 | `game/scripts/ledger.gd:149` | エラー表示（`request_loan`） | なし |
+| `ledger.refresh.category_label` | その他 | `game/scripts/ledger.gd:97` | 表示文（`refresh`） | なし |
+| `ledger.refresh.amount_label` | 第 %d 日 | `game/scripts/ledger.gd:99` | 表示文（`refresh`） | `%d` ← `int(entry.get("day"` |
+| `ledger.render_loans.text` | %s：残り %s、1 日の返済額 %s | `game/scripts/ledger.gd:139` | ラベル・本文（`_render_loans`） | `%s`, `%s`, `%s` ← `[_loan_name(kind), Bar.money(int(loan.get("remaining_balance", 0))), Bar.money(int(loan.get("daily_payment", 0)))]` |
+| `ledger.render_loans.label` | 滞納額  | `game/scripts/ledger.gd:142` | ラベル・本文（`_render_loans`） | なし |
+| `ledger.render_loans.button` | 繰り上げ返済 | `game/scripts/ledger.gd:143`<br>`game/scripts/ledger.gd:164`<br>`game/scripts/ledger.gd:171` | ボタン（`_render_loans`） | なし |
+| `ledger.render_loans.text_2` | %s：%s ／ 年利 %s%% ／ %d 年で返済 | `game/scripts/ledger.gd:145` | ラベル・本文（`_render_loans`） | `%s`, `%s`, `%s`, `%%`, `%d` ← `[_loan_name(kind), Bar.money(int(quote.get("principal", 0))), _rate(quote), int(quote.get("repayment_years", 0))]` |
+| `ledger.render_loans.button_2` | 借りる | `game/scripts/ledger.gd:147`<br>`game/scripts/ledger.gd:171` | ボタン（`_render_loans`） | なし |
+| `ledger.request_loan.dialog_dialog_text` | 残り %sをまとめて返済します。 | `game/scripts/ledger.gd:168` | 確認ダイアログの本文（`request_loan`） | `%s` ← `Bar.money(int(quote.get("remaining_balance"` |
+| `ledger.request_loan.dialog_dialog_text_2` | %sを年利 %s%% で借ります。%d 年間、毎日 %sを返済します。 | `game/scripts/ledger.gd:170` | 確認ダイアログの本文（`request_loan`） | `%s`, `%s`, `%%`, `%d`, `%s` ← `[Bar.money(int(quote.get("principal", 0))), _rate(quote), int(quote.get("repayment_years", 0)), Bar.money(int(quote.get("daily_payment", 0)))]` |
+| `ledger.request_loan.button` | 閉じる | `game/scripts/ledger.gd:172` | ラベル・本文（`request_loan`） | なし |
+| `ledger.request_loan.text` | この操作はいまはできません。 | `game/scripts/ledger.gd:176` | エラー表示（`request_loan`） | なし |
+| `ledger.region.route` | %s（%s → %s） | `game/scripts/ledger.gd:123` | 表示文（`region_item`） | `%s`, `%s`, `%s` ← `[label, origin, str(names.get(int(region.destination), ""))]` |
+| `ledger.region.single` | %s（%s） | `game/scripts/ledger.gd:124` | 表示文（`region_item`） | `%s`, `%s` ← `[label, origin]` |
 
 ## legacy_challenge
 
@@ -848,33 +852,33 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 |---|---|---|---|---|
 | `notebook_workspace.record_current.error` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/notebook_workspace.gd:86`<br>`game/scripts/notebook_workspace.gd:86` | エラー表示（`record_current`） | なし |
 | `notebook_workspace.save_workspace.error` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/notebook_workspace.gd:101`<br>`game/scripts/notebook_workspace.gd:101` | エラー表示（`save_workspace`） | なし |
-| `notebook_workspace.save_workspace.error_2` | 保存データが大きすぎます。 | `game/scripts/notebook_workspace.gd:123`<br>`game/scripts/notebook_workspace.gd:123`<br>`game/scripts/notebook_workspace.gd:131`<br>`game/scripts/notebook_workspace.gd:131`<br>`game/scripts/notebook_workspace.gd:157`<br>`game/scripts/notebook_workspace.gd:157`<br>`game/scripts/notebook_workspace.gd:308` | エラー表示（`save_workspace`） | なし |
-| `notebook_workspace.save_workspace.error_3` | 保存先を開けませんでした。保存先の空き容量と書き込み権限を確かめてください。 | `game/scripts/notebook_workspace.gd:138`<br>`game/scripts/notebook_workspace.gd:138` | エラー表示（`save_workspace`） | なし |
-| `notebook_workspace.save_workspace.error_4` | 保存データを書き込めませんでした。保存先の空き容量を確かめてください。 | `game/scripts/notebook_workspace.gd:144`<br>`game/scripts/notebook_workspace.gd:144` | エラー表示（`save_workspace`） | なし |
-| `notebook_workspace.save_workspace.error_5` | 保存データを置き換えられませんでした。前の保存はそのまま残っています。 | `game/scripts/notebook_workspace.gd:146`<br>`game/scripts/notebook_workspace.gd:146` | エラー表示（`save_workspace`） | なし |
-| `notebook_workspace.load_workspace.error` | 保存データがありません。先に「保存」で保存してください。 | `game/scripts/notebook_workspace.gd:152`<br>`game/scripts/notebook_workspace.gd:152` | エラー表示（`load_workspace`） | なし |
-| `notebook_workspace.load_workspace.error_2` | 保存データを開けませんでした。 | `game/scripts/notebook_workspace.gd:155`<br>`game/scripts/notebook_workspace.gd:155` | エラー表示（`load_workspace`） | なし |
-| `notebook_workspace.load_workspace.error_3` | 保存データを読み込めませんでした。 | `game/scripts/notebook_workspace.gd:162`<br>`game/scripts/notebook_workspace.gd:162` | エラー表示（`load_workspace`） | なし |
-| `notebook_workspace.load_workspace.error_4` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/notebook_workspace.gd:168`<br>`game/scripts/notebook_workspace.gd:168` | エラー表示（`load_workspace`） | なし |
-| `notebook_workspace.load_workspace.error_5` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/notebook_workspace.gd:180`<br>`game/scripts/notebook_workspace.gd:180` | エラー表示（`load_workspace`） | なし |
-| `notebook_workspace.load_workspace.error_6` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/notebook_workspace.gd:188`<br>`game/scripts/notebook_workspace.gd:188` | エラー表示（`load_workspace`） | なし |
-| `notebook_workspace.load_workspace.error_7` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/notebook_workspace.gd:191`<br>`game/scripts/notebook_workspace.gd:191` | エラー表示（`load_workspace`） | なし |
-| `notebook_workspace.load_workspace.error_8` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/notebook_workspace.gd:200`<br>`game/scripts/notebook_workspace.gd:200` | エラー表示（`load_workspace`） | なし |
-| `notebook_workspace.load_workspace.error_9` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/notebook_workspace.gd:205`<br>`game/scripts/notebook_workspace.gd:205` | エラー表示（`load_workspace`） | なし |
-| `notebook_workspace.load_workspace.error_10` | 施設の配置を復元できません：  | `game/scripts/notebook_workspace.gd:209` | エラー表示（`load_workspace`） | なし |
-| `notebook_workspace.load_workspace.error_11` | 配置に問題があります | `game/scripts/notebook_workspace.gd:209` | エラー表示（`load_workspace`） | なし |
-| `notebook_workspace.load_workspace.error_12` | 経済・地域の保存データを読み取れません。 | `game/scripts/notebook_workspace.gd:219`<br>`game/scripts/notebook_workspace.gd:219`<br>`game/scripts/notebook_workspace.gd:308` | エラー表示（`load_workspace`） | なし |
-| `notebook_workspace.load_workspace.error_13` | 経済と地域の日付が食い違っています。 | `game/scripts/notebook_workspace.gd:229`<br>`game/scripts/notebook_workspace.gd:229`<br>`game/scripts/notebook_workspace.gd:308` | エラー表示（`load_workspace`） | なし |
-| `notebook_workspace.load_workspace.error_14` | 保存データの速度の値が正しくありません。 | `game/scripts/notebook_workspace.gd:231`<br>`game/scripts/notebook_workspace.gd:231`<br>`game/scripts/notebook_workspace.gd:308` | エラー表示（`load_workspace`） | なし |
-| `notebook_workspace.load_workspace.error_15` | 保存データの経過時間の値が正しくありません。 | `game/scripts/notebook_workspace.gd:233`<br>`game/scripts/notebook_workspace.gd:233`<br>`game/scripts/notebook_workspace.gd:237`<br>`game/scripts/notebook_workspace.gd:237`<br>`game/scripts/notebook_workspace.gd:308` | エラー表示（`load_workspace`） | なし |
-| `notebook_workspace.load_workspace.error_16` | 操作または保存データの内容を読み取れません。 | `game/scripts/notebook_workspace.gd:248`<br>`game/scripts/notebook_workspace.gd:248`<br>`game/scripts/notebook_workspace.gd:308` | エラー表示（`load_workspace`） | なし |
-| `notebook_workspace.failure.text` | サンドボックスを開始できません。 | `game/scripts/notebook_workspace.gd:308` | 表示文（`failure`） | なし |
-| `notebook_workspace.failure.text_2` | 実験台を開けません。 | `game/scripts/notebook_workspace.gd:308` | 表示文（`failure`） | なし |
-| `notebook_workspace.failure.text_3` | 倉庫の保存データを読み取れません。 | `game/scripts/notebook_workspace.gd:308` | 表示文（`failure`） | なし |
-| `notebook_workspace.failure.text_4` | 経済の保存データを読み取れません。 | `game/scripts/notebook_workspace.gd:308` | 表示文（`failure`） | なし |
-| `notebook_workspace.failure.text_5` | 経済と物流の日付が食い違っています。 | `game/scripts/notebook_workspace.gd:308` | 表示文（`failure`） | なし |
-| `notebook_workspace.failure.message` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/notebook_workspace.gd:306`<br>`game/scripts/notebook_workspace.gd:310` | 表示文（`failure`） | なし |
-| `notebook_workspace.record_process.error` | 先に「計算」を押してから、「ノートに記録」を押してください。 | `game/scripts/notebook_workspace.gd:317`<br>`game/scripts/notebook_workspace.gd:317` | エラー表示（`record_process`） | なし |
+| `notebook_workspace.save_workspace.error_2` | 保存データが大きすぎます。 | `game/scripts/notebook_workspace.gd:125`<br>`game/scripts/notebook_workspace.gd:125`<br>`game/scripts/notebook_workspace.gd:133`<br>`game/scripts/notebook_workspace.gd:133`<br>`game/scripts/notebook_workspace.gd:159`<br>`game/scripts/notebook_workspace.gd:159`<br>`game/scripts/notebook_workspace.gd:310` | エラー表示（`save_workspace`） | なし |
+| `notebook_workspace.save_workspace.error_3` | 保存先を開けませんでした。保存先の空き容量と書き込み権限を確かめてください。 | `game/scripts/notebook_workspace.gd:140`<br>`game/scripts/notebook_workspace.gd:140` | エラー表示（`save_workspace`） | なし |
+| `notebook_workspace.save_workspace.error_4` | 保存データを書き込めませんでした。保存先の空き容量を確かめてください。 | `game/scripts/notebook_workspace.gd:146`<br>`game/scripts/notebook_workspace.gd:146` | エラー表示（`save_workspace`） | なし |
+| `notebook_workspace.save_workspace.error_5` | 保存データを置き換えられませんでした。前の保存はそのまま残っています。 | `game/scripts/notebook_workspace.gd:148`<br>`game/scripts/notebook_workspace.gd:148` | エラー表示（`save_workspace`） | なし |
+| `notebook_workspace.load_workspace.error` | 保存データがありません。先に「保存」で保存してください。 | `game/scripts/notebook_workspace.gd:154`<br>`game/scripts/notebook_workspace.gd:154` | エラー表示（`load_workspace`） | なし |
+| `notebook_workspace.load_workspace.error_2` | 保存データを開けませんでした。 | `game/scripts/notebook_workspace.gd:157`<br>`game/scripts/notebook_workspace.gd:157` | エラー表示（`load_workspace`） | なし |
+| `notebook_workspace.load_workspace.error_3` | 保存データを読み込めませんでした。 | `game/scripts/notebook_workspace.gd:164`<br>`game/scripts/notebook_workspace.gd:164` | エラー表示（`load_workspace`） | なし |
+| `notebook_workspace.load_workspace.error_4` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/notebook_workspace.gd:170`<br>`game/scripts/notebook_workspace.gd:170` | エラー表示（`load_workspace`） | なし |
+| `notebook_workspace.load_workspace.error_5` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/notebook_workspace.gd:182`<br>`game/scripts/notebook_workspace.gd:182` | エラー表示（`load_workspace`） | なし |
+| `notebook_workspace.load_workspace.error_6` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/notebook_workspace.gd:190`<br>`game/scripts/notebook_workspace.gd:190` | エラー表示（`load_workspace`） | なし |
+| `notebook_workspace.load_workspace.error_7` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/notebook_workspace.gd:193`<br>`game/scripts/notebook_workspace.gd:193` | エラー表示（`load_workspace`） | なし |
+| `notebook_workspace.load_workspace.error_8` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/notebook_workspace.gd:202`<br>`game/scripts/notebook_workspace.gd:202` | エラー表示（`load_workspace`） | なし |
+| `notebook_workspace.load_workspace.error_9` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/notebook_workspace.gd:207`<br>`game/scripts/notebook_workspace.gd:207` | エラー表示（`load_workspace`） | なし |
+| `notebook_workspace.load_workspace.error_10` | 施設の配置を復元できません：  | `game/scripts/notebook_workspace.gd:211` | エラー表示（`load_workspace`） | なし |
+| `notebook_workspace.load_workspace.error_11` | 配置に問題があります | `game/scripts/notebook_workspace.gd:211` | エラー表示（`load_workspace`） | なし |
+| `notebook_workspace.load_workspace.error_12` | 経済・地域の保存データを読み取れません。 | `game/scripts/notebook_workspace.gd:221`<br>`game/scripts/notebook_workspace.gd:221`<br>`game/scripts/notebook_workspace.gd:310` | エラー表示（`load_workspace`） | なし |
+| `notebook_workspace.load_workspace.error_13` | 経済と地域の日付が食い違っています。 | `game/scripts/notebook_workspace.gd:231`<br>`game/scripts/notebook_workspace.gd:231`<br>`game/scripts/notebook_workspace.gd:310` | エラー表示（`load_workspace`） | なし |
+| `notebook_workspace.load_workspace.error_14` | 保存データの速度の値が正しくありません。 | `game/scripts/notebook_workspace.gd:233`<br>`game/scripts/notebook_workspace.gd:233`<br>`game/scripts/notebook_workspace.gd:310` | エラー表示（`load_workspace`） | なし |
+| `notebook_workspace.load_workspace.error_15` | 保存データの経過時間の値が正しくありません。 | `game/scripts/notebook_workspace.gd:235`<br>`game/scripts/notebook_workspace.gd:235`<br>`game/scripts/notebook_workspace.gd:239`<br>`game/scripts/notebook_workspace.gd:239`<br>`game/scripts/notebook_workspace.gd:310` | エラー表示（`load_workspace`） | なし |
+| `notebook_workspace.load_workspace.error_16` | 操作または保存データの内容を読み取れません。 | `game/scripts/notebook_workspace.gd:250`<br>`game/scripts/notebook_workspace.gd:250`<br>`game/scripts/notebook_workspace.gd:310` | エラー表示（`load_workspace`） | なし |
+| `notebook_workspace.failure.text` | サンドボックスを開始できません。 | `game/scripts/notebook_workspace.gd:310` | 表示文（`failure`） | なし |
+| `notebook_workspace.failure.text_2` | 実験台を開けません。 | `game/scripts/notebook_workspace.gd:310` | 表示文（`failure`） | なし |
+| `notebook_workspace.failure.text_3` | 倉庫の保存データを読み取れません。 | `game/scripts/notebook_workspace.gd:310` | 表示文（`failure`） | なし |
+| `notebook_workspace.failure.text_4` | 経済の保存データを読み取れません。 | `game/scripts/notebook_workspace.gd:310` | 表示文（`failure`） | なし |
+| `notebook_workspace.failure.text_5` | 経済と物流の日付が食い違っています。 | `game/scripts/notebook_workspace.gd:310` | 表示文（`failure`） | なし |
+| `notebook_workspace.failure.message` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/notebook_workspace.gd:308`<br>`game/scripts/notebook_workspace.gd:312` | 表示文（`failure`） | なし |
+| `notebook_workspace.record_process.error` | 先に「計算」を押してから、「ノートに記録」を押してください。 | `game/scripts/notebook_workspace.gd:319`<br>`game/scripts/notebook_workspace.gd:319` | エラー表示（`record_process`） | なし |
 
 ## orders
 
@@ -903,6 +907,102 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 | `orders.result.text` | この操作はいまはできません。 | `game/scripts/orders.gd:207` | エラー表示（`_result`） | なし |
 | `orders.state_text.text` | 受注中（残り %d 日） | `game/scripts/orders.gd:229` | 表示文（`_state_text`） | `%d` ← `int(order.get("remaining_days"` |
 | `orders.state_text.text_2` | この発注の状態を読み込めませんでした。 | `game/scripts/orders.gd:230` | 表示文（`_state_text`） | なし |
+
+## planet
+
+画面・部品：惑星（地図・地域パネル・別の地域へ送る・輸送中の荷）
+
+地域名・都市名のキー（`planet.region.*` `planet.city.*`）は `data/planet/planet.toml` の `name_key` / `city_name_key` が指します。キー名を変えないでください。
+
+| キー | 現在の文言 | 画面と場所（ファイル:行） | 表示される状況 | 差し込みの変数 |
+|---|---|---|---|---|
+| `planet.screen.title` | 惑星 | `game/scripts/planet.gd:75` | 表示文（`_ready`） | なし |
+| `planet.map.city` | %s 人口 約 %d 万人 | `game/scripts/planet.gd:244`<br>`game/scripts/planet_map.gd:253` | ラベル・本文（`_render_panel`） | `%s`, `%d` ← `[tr(str(item.city_name_key)), int(item.population_ten_thousands)]` |
+| `planet.map.note` | 惑星の地図は大まかな配置です。地域の中の地形は、拠点を置いてから分かります。 | `game/scripts/planet.gd:106` | ラベル・本文（`_build_overlays`） | なし |
+| `planet.map.shipment_tooltip` | %s %s kg → %s（第 %d 日着） | `game/scripts/planet_map.gd:346` | 表示文（`_get_tooltip`） | `%s`, `%s`, `%s`, `%d` ← `[str(shipment.cargo_label), kg_text(float(shipment.kg)), tr(str(destination.get("name_key", ""))), int(shipment.arrival_day)]` |
+| `planet.route.days` | %d 日 | `game/scripts/planet_map.gd:214` | 表示文（`_draw`） | `%d` ← `int(route.days)` |
+| `planet.stage.rumor` | 伝聞 | `game/scripts/planet.gd:17` | 表示文（`STAGES`） | なし |
+| `planet.stage.surveyed` | 踏査済み | `game/scripts/planet.gd:18` | 表示文（`STAGES`） | なし |
+| `planet.stage.established` | 拠点あり | `game/scripts/planet.gd:19` | 表示文（`STAGES`） | なし |
+| `planet.legend.title` | 凡例 | `game/scripts/planet.gd:129` | 表示文（`_build_overlays`） | なし |
+| `planet.legend.rumor` | ？ 伝聞 | `game/scripts/planet.gd:130` | 表示文（`_build_overlays`） | なし |
+| `planet.legend.surveyed` | ◇ 踏査済み | `game/scripts/planet.gd:130` | 表示文（`_build_overlays`） | なし |
+| `planet.legend.established` | □ 拠点あり | `game/scripts/planet.gd:130` | 表示文（`_build_overlays`） | なし |
+| `planet.legend.road` | ── 街道 | `game/scripts/planet.gd:131` | 表示文（`_build_overlays`） | なし |
+| `planet.legend.sea` | - - 海路 | `game/scripts/planet.gd:131` | 表示文（`_build_overlays`） | なし |
+| `planet.legend.shipment` | ▲ 輸送中の荷 | `game/scripts/planet.gd:131` | 表示文（`_build_overlays`） | なし |
+| `planet.legend.expedition` | ◆ 踏査隊 | `game/scripts/planet.gd:131` | 表示文（`_build_overlays`） | なし |
+| `planet.panel.none` | 地図の地域を選んでください。 | `game/scripts/planet.gd:238` | ラベル・本文（`_render_panel`） | なし |
+| `planet.panel.rumor_note` | 商人から聞いた話しか分かっていません。踏査隊を送ると、気候と地質、主な資源の種類が分かります。 | `game/scripts/planet.gd:285` | ラベル・本文（`_render_rumor`） | なし |
+| `planet.panel.send_expedition` | 踏査隊を送る（%s 銀・%d 日） | `game/scripts/planet.gd:293` | ボタン（`_render_rumor`） | `%s`, `%d` ← `[Bar.grouped(str(int(quote.cost))), int(quote.days)]` |
+| `planet.panel.expedition_pending` | 踏査隊が向かっています。第 %d 日に報告が届きます。 | `game/scripts/planet.gd:287`<br>`game/scripts/planet.gd:451`<br>`game/scripts/planet_map.gd:349` | ラベル・本文（`_render_rumor`） | `%d` ← `int(item.expedition.arrival_day)` |
+| `planet.panel.report_title` | 踏査の報告（第 %d 日） | `game/scripts/planet.gd:308` | ラベル・本文（`_render_report`） | `%d` ← `int(item.report.day)` |
+| `planet.panel.climate` | 気候 | `game/scripts/planet.gd:300` | 表示文（`report_rows`） | なし |
+| `planet.panel.geology` | 地質 | `game/scripts/planet.gd:301` | 表示文（`report_rows`） | なし |
+| `planet.panel.resources` | 資源の種類 | `game/scripts/planet.gd:302` | 表示文（`report_rows`） | なし |
+| `planet.panel.establish` | 拠点を置く | `game/scripts/planet.gd:361` | ボタン（`_render_surveyed`） | なし |
+| `planet.panel.bases` | 拠点 | `game/scripts/planet.gd:367` | ラベル・本文（`_render_established`） | なし |
+| `planet.panel.warehouse` | 倉庫の主な品目 | `game/scripts/planet.gd:378` | ラベル・本文（`_render_established`） | なし |
+| `planet.panel.warehouse_empty` | 倉庫は空です。 | `game/scripts/planet.gd:382`<br>`game/scripts/planet.gd:531` | ラベル・本文（`_render_established`） | なし |
+| `planet.panel.view_region` | この地域を見る | `game/scripts/planet.gd:391` | ボタン（`_render_established`） | なし |
+| `planet.panel.cannot_open` | この地域の画面は、まだ開けません。 | `game/scripts/planet.gd:466` | 表示文（`view_region`） | なし |
+| `planet.base.research_station` | 研究支所 | `game/scripts/planet.gd:45` | 表示文（`BASES`） | なし |
+| `planet.base.pilot_base` | パイロット拠点 | `game/scripts/planet.gd:46` | 表示文（`BASES`） | なし |
+| `planet.base.factory_site` | 工場用地 | `game/scripts/planet.gd:47` | 表示文（`BASES`） | なし |
+| `planet.base.research_station_note` | 試料の採取と分析ができる小さな拠点。 | `game/scripts/planet.gd:45` | 表示文（`BASES`） | なし |
+| `planet.base.pilot_base_note` | 小さな試験装置を運転できる拠点。 | `game/scripts/planet.gd:46` | 表示文（`BASES`） | なし |
+| `planet.base.factory_site_note` | 工場を建てられる用地と倉庫。 | `game/scripts/planet.gd:47` | 表示文（`BASES`） | なし |
+| `planet.base.central` | TODO(仮) 中央研究所 | `game/scripts/planet.gd:371` | ラベル・本文（`_render_established`） | なし |
+| `planet.notice.surveyed` | %s の踏査：気候は %s。地質は %s。見つかった資源の種類：%s。 | `game/scripts/planet.gd:431` | 表示文（`survey_sentence`） | `%s`, `%s`, `%s`, `%s` ← `[tr(str(item.name_key)), climate_name(str(item.report.climate)), geology_text(item.report.geology), resource_text(item.report.resources)]` |
+| `planet.notice.established` | %s に %s を置きました。第 %d 日から地域の様子が分かります。 | `game/scripts/planet.gd:459` | 表示文（`establish`） | `%s`, `%s`, `%d` ← `[region_name(number), BASES[kind]` |
+| `planet.notice.sent` | %s %s kg を %s へ送りました。第 %d 日に届く予定です。 | `game/scripts/planet.gd:603` | 表示文（`send_shipment`） | `%s`, `%s`, `%s`, `%d` ← `[str(response.cargo_label), MapView.kg_text(float(response.kg)), region_name(int(response.to)), int(response.arrival_day)]` |
+| `planet.notice.arrived` | %s から %s %s kg が届きました。 | `game/scripts/planet.gd:422` | 表示文（`notice_lines`） | `%s`, `%s`, `%s` ← `[region_name(int(notice.from)), str(notice.cargo_label), MapView.kg_text(float(notice.kg))]` |
+| `planet.ship.title` | 別の地域へ送る | `game/scripts/planet.gd:392`<br>`game/scripts/planet.gd:485` | ボタン（`_render_established`） | なし |
+| `planet.ship.quote` | %d 日で届きます。輸送費 %s 銀。 | `game/scripts/planet.gd:587` | ラベル・本文（`update_quote`） | `%d`, `%s` ← `[int(response.days), Bar.grouped(str(int(response.cost)))]` |
+| `planet.ship.send` | 送る | `game/scripts/planet.gd:486` | ラベル・本文（`open_send_dialog`） | なし |
+| `planet.ship.cancel` | やめる | `game/scripts/planet.gd:487` | ラベル・本文（`open_send_dialog`） | なし |
+| `planet.ship.no_destination` | TODO(仮) 送り先になる拠点がありません。別の地域に拠点を置いてください。 | `game/scripts/planet.gd:531` | ラベル・本文（`open_send_dialog`） | なし |
+| `planet.ship.factory_suffix` | TODO(仮) （工場 %d） | `game/scripts/planet.gd:514` | 表示文（`open_send_dialog`） | `%d` ← `int(source.factory)` |
+| `planet.field.destination` | 送り先 | `game/scripts/planet.gd:144`<br>`game/scripts/planet.gd:497` | 表示文（`_small`） | なし |
+| `planet.field.mode` | 手段 | `game/scripts/planet.gd:144`<br>`game/scripts/planet.gd:501` | 表示文（`_small`） | なし |
+| `planet.field.cargo` | 品目 | `game/scripts/planet.gd:143`<br>`game/scripts/planet.gd:506` | 表示文（`_small`） | なし |
+| `planet.field.amount` | 量 | `game/scripts/planet.gd:143`<br>`game/scripts/planet.gd:525` | 表示文（`_small`） | なし |
+| `planet.field.departure` | 出発 | `game/scripts/planet.gd:143` | 表示文（`_small`） | なし |
+| `planet.field.arrival` | 到着予定 | `game/scripts/planet.gd:144` | 表示文（`_small`） | なし |
+| `planet.table.empty` | 輸送中の荷はありません。 | `game/scripts/planet.gd:215` | ラベル・本文（`_render_transit`） | なし |
+| `planet.day` | 第 %d 日 | `game/scripts/planet.gd:229`<br>`game/scripts/planet.gd:377` | 表示文（`_render_transit`） | `%d` ← `int(shipment.arrival_day)` |
+| `planet.kg` | %s kg | `game/scripts/planet.gd:227`<br>`game/scripts/planet.gd:388` | 表示文（`_render_transit`） | `%s` ← `MapView.kg_text(float(shipment.kg))` |
+| `planet.list_separator` | ・ | `game/scripts/planet.gd:405`<br>`game/scripts/planet.gd:412` | 表示文（`geology_text`） | なし |
+| `planet.climate.semi_arid` | 半乾燥 | `game/scripts/planet.gd:22` | 表示文（`CLIMATES`） | なし |
+| `planet.climate.arid` | 乾燥 | `game/scripts/planet.gd:23` | 表示文（`CLIMATES`） | なし |
+| `planet.climate.dry_subhumid` | やや乾燥 | `game/scripts/planet.gd:24` | 表示文（`CLIMATES`） | なし |
+| `planet.climate.humid` | 湿潤 | `game/scripts/planet.gd:25` | 表示文（`CLIMATES`） | なし |
+| `planet.resource.lake_brine` | 湖の鹹水 | `game/scripts/planet.gd:29` | 表示文（`RESOURCES`） | なし |
+| `planet.resource.seawater` | 海水 | `game/scripts/planet.gd:30` | 表示文（`RESOURCES`） | なし |
+| `planet.resource.limestone` | 石灰岩 | `game/scripts/planet.gd:31` | 表示文（`RESOURCES`） | なし |
+| `planet.resource.coal` | 石炭 | `game/scripts/planet.gd:32` | 表示文（`RESOURCES`） | なし |
+| `planet.resource.native_sulfur` | 自然硫黄 | `game/scripts/planet.gd:33` | 表示文（`RESOURCES`） | なし |
+| `planet.resource.hematite` | 赤鉄鉱 | `game/scripts/planet.gd:34` | 表示文（`RESOURCES`） | なし |
+| `planet.resource.pyrite` | 黄鉄鉱 | `game/scripts/planet.gd:35` | 表示文（`RESOURCES`） | なし |
+| `planet.resource.hot_spring_water` | 温泉水 | `game/scripts/planet.gd:36` | 表示文（`RESOURCES`） | なし |
+| `planet.resource.pumice` | 軽石 | `game/scripts/planet.gd:37` | 表示文（`RESOURCES`） | なし |
+| `planet.resource.clay` | 粘土 | `game/scripts/planet.gd:38` | 表示文（`RESOURCES`） | なし |
+| `planet.resource.river_sand` | 川砂 | `game/scripts/planet.gd:39` | 表示文（`RESOURCES`） | なし |
+| `planet.resource.nitratine` | ソーダ硝石 | `game/scripts/planet.gd:40` | 表示文（`RESOURCES`） | なし |
+| `planet.resource.borax` | ホウ砂 | `game/scripts/planet.gd:41` | 表示文（`RESOURCES`） | なし |
+| `planet.resource.copper_ore` | 銅鉱 | `game/scripts/planet.gd:42` | 表示文（`RESOURCES`） | なし |
+| `planet.region.salt_basin` | セラン盆地 | `game/scripts/planet.gd:49` | 表示文（`BASES`） | なし |
+| `planet.region.coastal_port` | オルデ湾 | `crates/chemifacta-godot/src/economy_session.rs:2671`<br>`game/scripts/planet.gd:49` | 表示文（`planet_view_shows_the_public_summary_only`） | なし |
+| `planet.region.coal_iron_hills` | グラム丘陵 | `game/scripts/planet.gd:49` | 表示文（`BASES`） | なし |
+| `planet.region.volcanic_field` | イスカ火山帯 | `game/scripts/planet.gd:50` | 表示文（`BASES`） | なし |
+| `planet.region.alluvial_plain` | メネス平野 | `game/scripts/planet.gd:50` | 表示文（`BASES`） | なし |
+| `planet.region.arid_plateau` | タル高原 | `game/scripts/planet.gd:50` | 表示文（`BASES`） | なし |
+| `planet.city.salt_basin` | セラン | `game/scripts/planet.gd:51` | 表示文（`BASES`） | なし |
+| `planet.city.coastal_port` | オルデ港 | `game/scripts/planet.gd:51` | 表示文（`BASES`） | なし |
+| `planet.city.coal_iron_hills` | グラム | `game/scripts/planet.gd:51` | 表示文（`BASES`） | なし |
+| `planet.city.volcanic_field` | イスカ | `game/scripts/planet.gd:52` | 表示文（`BASES`） | なし |
+| `planet.city.alluvial_plain` | メネス | `game/scripts/planet.gd:52` | 表示文（`BASES`） | なし |
+| `planet.city.arid_plateau` | タル | `game/scripts/planet.gd:52` | 表示文（`BASES`） | なし |
 
 ## process_conditions
 
@@ -1431,21 +1531,22 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 
 | キー | 現在の文言 | 画面と場所（ファイル:行） | 表示される状況 | 差し込みの変数 |
 |---|---|---|---|---|
-| `sandbox_bar.navigation.text` | 地域 | `game/scripts/sandbox_bar.gd:6` | 表示文（`NAVIGATION`） | なし |
-| `sandbox_bar.navigation.text_2` | 地図 | `game/scripts/sandbox_bar.gd:6` | 表示文（`NAVIGATION`） | なし |
-| `sandbox_bar.navigation.text_3` | 立地 | `game/scripts/sandbox_bar.gd:6` | 表示文（`NAVIGATION`） | なし |
-| `sandbox_bar.navigation.text_4` | 施設 | `game/scripts/sandbox_bar.gd:7` | 表示文（`NAVIGATION`） | なし |
-| `sandbox_bar.navigation.text_5` | 実験台 | `game/scripts/sandbox_bar.gd:7` | 表示文（`NAVIGATION`） | なし |
-| `sandbox_bar.navigation.text_6` | 研究ノート | `game/scripts/sandbox_bar.gd:7` | 表示文（`NAVIGATION`） | なし |
-| `sandbox_bar.navigation.text_7` | 発注 | `game/scripts/sandbox_bar.gd:8` | 表示文（`NAVIGATION`） | なし |
-| `sandbox_bar.navigation.text_8` | 帳簿 | `game/scripts/sandbox_bar.gd:8` | 表示文（`NAVIGATION`） | なし |
-| `sandbox_bar.navigation.text_9` | タイトル | `game/scripts/sandbox_bar.gd:8` | 表示文（`NAVIGATION`） | なし |
-| `sandbox_bar.invoke.message` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/sandbox_bar.gd:42` | エラー表示（`invoke`） | なし |
-| `sandbox_bar.money.text` |  銀 | `game/scripts/sandbox_bar.gd:48` | 表示文（`money`） | なし |
-| `sandbox_bar.ready.arrears_text` | 返済が滞っています | `game/scripts/sandbox_bar.gd:102` | ラベル・本文（`_ready`） | なし |
-| `sandbox_bar.refresh.day_text` | 第 %d 日 | `game/scripts/sandbox_bar.gd:147` | ラベル・本文（`refresh`） | `%d` ← `int(data.get("day"` |
-| `sandbox_bar.refresh.funds_text` | 資金  | `game/scripts/sandbox_bar.gd:148` | ラベル・本文（`refresh`） | なし |
-| `sandbox_bar.refresh.balance_text` | 本日の収支  | `game/scripts/sandbox_bar.gd:150` | ラベル・本文（`refresh`） | なし |
+| `sandbox_bar.navigation.text` | 地域 | `game/scripts/sandbox_bar.gd:7` | 表示文（`NAVIGATION`） | なし |
+| `sandbox_bar.navigation.text_2` | 地図 | `game/scripts/sandbox_bar.gd:7` | 表示文（`NAVIGATION`） | なし |
+| `sandbox_bar.navigation.text_3` | 立地 | `game/scripts/sandbox_bar.gd:7` | 表示文（`NAVIGATION`） | なし |
+| `sandbox_bar.navigation.text_4` | 施設 | `game/scripts/sandbox_bar.gd:8` | 表示文（`NAVIGATION`） | なし |
+| `sandbox_bar.navigation.text_5` | 実験台 | `game/scripts/sandbox_bar.gd:8` | 表示文（`NAVIGATION`） | なし |
+| `sandbox_bar.navigation.text_6` | 研究ノート | `game/scripts/sandbox_bar.gd:8` | 表示文（`NAVIGATION`） | なし |
+| `sandbox_bar.navigation.text_7` | 発注 | `game/scripts/sandbox_bar.gd:9` | 表示文（`NAVIGATION`） | なし |
+| `sandbox_bar.navigation.text_8` | 帳簿 | `game/scripts/sandbox_bar.gd:9` | 表示文（`NAVIGATION`） | なし |
+| `sandbox_bar.navigation.text_9` | タイトル | `game/scripts/sandbox_bar.gd:9` | 表示文（`NAVIGATION`） | なし |
+| `sandbox_bar.invoke.message` | データに問題が見つかりました。直前の保存から再開してください。 | `game/scripts/sandbox_bar.gd:43` | エラー表示（`invoke`） | なし |
+| `sandbox_bar.money.text` |  銀 | `game/scripts/sandbox_bar.gd:49` | 表示文（`money`） | なし |
+| `sandbox_bar.ready.arrears_text` | 返済が滞っています | `game/scripts/sandbox_bar.gd:103` | ラベル・本文（`_ready`） | なし |
+| `sandbox_bar.refresh.day_text` | 第 %d 日 | `game/scripts/sandbox_bar.gd:148` | ラベル・本文（`refresh`） | `%d` ← `int(data.get("day"` |
+| `sandbox_bar.refresh.funds_text` | 資金  | `game/scripts/sandbox_bar.gd:149` | ラベル・本文（`refresh`） | なし |
+| `sandbox_bar.refresh.balance_text` | 本日の収支  | `game/scripts/sandbox_bar.gd:151` | ラベル・本文（`refresh`） | なし |
+| `sandbox_bar.navigation.planet` | 惑星 | `game/scripts/sandbox_bar.gd:6` | 表示文（`NAVIGATION`） | なし |
 
 ## sandbox_workspace
 
@@ -1576,10 +1677,10 @@ Rust アダプタ（`crates/chemifacta-godot`）の「共通」の文言。表�
 
 | キー | 現在の文言 | 画面と場所（ファイル:行） | 表示される状況 | 差し込みの変数 |
 |---|---|---|---|---|
-| `RUST_COMMON_ERROR_INPUT` | この操作は受け付けられませんでした。入力した値を見直してください。 | アンモニア回収パネル・研究ノート・立地の比較<br>サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域の在庫・地図（環境）<br>`crates/chemifacta-godot/src/economy_session.rs:80`<br>`crates/chemifacta-godot/src/economy_session.rs:184`<br>`crates/chemifacta-godot/src/economy_session.rs:701`<br>`crates/chemifacta-godot/src/economy_session.rs:917`<br>`crates/chemifacta-godot/src/economy_session.rs:1086`<br>`crates/chemifacta-godot/src/economy_session.rs:1093`<br>`crates/chemifacta-godot/src/economy_session.rs:1123`<br>`crates/chemifacta-godot/src/economy_session.rs:1148`<br>`crates/chemifacta-godot/src/economy_session.rs:1183`<br>`crates/chemifacta-godot/src/economy_session.rs:1210`<br>`crates/chemifacta-godot/src/economy_session.rs:1394`<br>`crates/chemifacta-godot/src/economy_session.rs:1396`<br>`crates/chemifacta-godot/src/economy_session.rs:1411`<br>`crates/chemifacta-godot/src/economy_session.rs:1427`<br>`crates/chemifacta-godot/src/economy_session.rs:1481`<br>`crates/chemifacta-godot/src/economy_session.rs:1491`<br>`crates/chemifacta-godot/src/economy_session.rs:1694`<br>`crates/chemifacta-godot/src/economy_session.rs:1844`<br>`crates/chemifacta-godot/src/economy_session.rs:1849`<br>`crates/chemifacta-godot/src/economy_session.rs:1915`<br>`crates/chemifacta-godot/src/recovery_session.rs:756`<br>`crates/chemifacta-godot/src/regional_view.rs:295` | 操作・読込が受け付けられないときのエラー表示（`validate`） | なし |
-| `RUST_COMMON_ERROR_SAVE_VERSION` | この保存データは、このバージョンでは開けません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:175`<br>`crates/chemifacta-godot/src/economy_session.rs:692`<br>`crates/chemifacta-godot/src/economy_session.rs:999`<br>`crates/chemifacta-godot/src/economy_session.rs:1031`<br>`crates/chemifacta-godot/src/economy_session.rs:1118`<br>`crates/chemifacta-godot/src/economy_session.rs:1720` | 操作・読込が受け付けられないときのエラー表示（`validate`） | なし |
-| `RUST_COMMON_ERROR_SAVE_LIMIT` | 保存サイズの上限を超えています。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1285` | 操作・読込が受け付けられないときのエラー表示（`restore_json`） | なし |
-| `RUST_COMMON_ERROR_DATA` | データに問題が見つかりました。直前の保存から再開してください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域・地図（調査）<br>立地の比較<br>`crates/chemifacta-godot/src/economy_session.rs:1062`<br>`crates/chemifacta-godot/src/economy_session.rs:1739`<br>`crates/chemifacta-godot/src/economy_session.rs:1793`<br>`crates/chemifacta-godot/src/economy_session.rs:1813`<br>`crates/chemifacta-godot/src/industry_session.rs:1181`<br>`crates/chemifacta-godot/src/world_session.rs:871` | 操作・読込が受け付けられないときのエラー表示（`advance_regional_day`） | なし |
+| `RUST_COMMON_ERROR_INPUT` | この操作は受け付けられませんでした。入力した値を見直してください。 | アンモニア回収パネル・研究ノート・立地の比較<br>サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域の在庫・地図（環境）<br>惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/economy_session.rs:89`<br>`crates/chemifacta-godot/src/economy_session.rs:194`<br>`crates/chemifacta-godot/src/economy_session.rs:739`<br>`crates/chemifacta-godot/src/economy_session.rs:970`<br>`crates/chemifacta-godot/src/economy_session.rs:1158`<br>`crates/chemifacta-godot/src/economy_session.rs:1165`<br>`crates/chemifacta-godot/src/economy_session.rs:1197`<br>`crates/chemifacta-godot/src/economy_session.rs:1222`<br>`crates/chemifacta-godot/src/economy_session.rs:1257`<br>`crates/chemifacta-godot/src/economy_session.rs:1284`<br>`crates/chemifacta-godot/src/economy_session.rs:1812`<br>`crates/chemifacta-godot/src/economy_session.rs:1814`<br>`crates/chemifacta-godot/src/economy_session.rs:1829`<br>`crates/chemifacta-godot/src/economy_session.rs:1845`<br>`crates/chemifacta-godot/src/economy_session.rs:1899`<br>`crates/chemifacta-godot/src/economy_session.rs:1909`<br>`crates/chemifacta-godot/src/economy_session.rs:2112`<br>`crates/chemifacta-godot/src/economy_session.rs:2262`<br>`crates/chemifacta-godot/src/economy_session.rs:2267`<br>`crates/chemifacta-godot/src/economy_session.rs:2333`<br>`crates/chemifacta-godot/src/planet_view.rs:80`<br>`crates/chemifacta-godot/src/planet_view.rs:97`<br>`crates/chemifacta-godot/src/recovery_session.rs:756`<br>`crates/chemifacta-godot/src/regional_view.rs:295` | 操作・読込が受け付けられないときのエラー表示（`validate`） | なし |
+| `RUST_COMMON_ERROR_SAVE_VERSION` | この保存データは、このバージョンでは開けません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:185`<br>`crates/chemifacta-godot/src/economy_session.rs:730`<br>`crates/chemifacta-godot/src/economy_session.rs:1053`<br>`crates/chemifacta-godot/src/economy_session.rs:1085`<br>`crates/chemifacta-godot/src/economy_session.rs:1192`<br>`crates/chemifacta-godot/src/economy_session.rs:1377`<br>`crates/chemifacta-godot/src/economy_session.rs:1539`<br>`crates/chemifacta-godot/src/economy_session.rs:1584`<br>`crates/chemifacta-godot/src/economy_session.rs:2138` | 操作・読込が受け付けられないときのエラー表示（`validate`） | なし |
+| `RUST_COMMON_ERROR_SAVE_LIMIT` | 保存サイズの上限を超えています。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1396` | 操作・読込が受け付けられないときのエラー表示（`restore_json`） | なし |
+| `RUST_COMMON_ERROR_DATA` | データに問題が見つかりました。直前の保存から再開してください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域・地図（調査）<br>立地の比較<br>`crates/chemifacta-godot/src/economy_session.rs:1118`<br>`crates/chemifacta-godot/src/economy_session.rs:1735`<br>`crates/chemifacta-godot/src/economy_session.rs:2157`<br>`crates/chemifacta-godot/src/economy_session.rs:2211`<br>`crates/chemifacta-godot/src/economy_session.rs:2231`<br>`crates/chemifacta-godot/src/industry_session.rs:1181`<br>`crates/chemifacta-godot/src/world_session.rs:871` | 操作・読込が受け付けられないときのエラー表示（`advance_regional_day`） | なし |
 
 ## RUST_ECONOMY
 
@@ -1587,33 +1688,33 @@ Rust アダプタ（`crates/chemifacta-godot`）の「サンドボックスの�
 
 | キー | 現在の文言 | 画面と場所（ファイル:行） | 表示される状況 | 差し込みの変数 |
 |---|---|---|---|---|
-| `RUST_ECONOMY_RECOVERY_HISTORY` | 実績の回収率 {:.2}%（第 {} 日〜第 {} 日） | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:57`<br>`crates/chemifacta-godot/src/economy_session.rs:2033`<br>`crates/chemifacta-godot/src/translation.rs:274`<br>`crates/chemifacta-godot/src/translation.rs:278` | 工場の回収率の実績（`view`） | `{:.2}`, `{}`, `{}` ← `format!("{:.2}", self.recovery.value*100.0)`, `format!("{}", self.day)`, `format!("{}", self.day)` |
-| `RUST_ECONOMY_ERROR_WAREHOUSE_SAVE` | 倉庫の保存データに問題があります。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:194` | 操作・読込が受け付けられないときのエラー表示（`validate`） | なし |
-| `RUST_ECONOMY_ERROR_LOGISTICS_DAY` | 経済と物流の保存データで、日付が合っていません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:206`<br>`crates/chemifacta-godot/src/economy_session.rs:219`<br>`crates/chemifacta-godot/src/economy_session.rs:1104` | 操作・読込が受け付けられないときのエラー表示（`validate`） | なし |
-| `RUST_ECONOMY_ERROR_ORDER` | 品目・数量・発注の状態を確かめてください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:357`<br>`crates/chemifacta-godot/src/economy_session.rs:1668`<br>`crates/chemifacta-godot/src/economy_session.rs:1716` | 操作・読込が受け付けられないときのエラー表示（`submit_order`） | なし |
-| `RUST_ECONOMY_ERROR_DELIVERY_VESSEL` | 納品できる容器がありません。実験台か倉庫に品物を用意してください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:361`<br>`crates/chemifacta-godot/src/economy_session.rs:393`<br>`crates/chemifacta-godot/src/economy_session.rs:1710` | 操作・読込が受け付けられないときのエラー表示（`submit_order`） | なし |
-| `RUST_ECONOMY_ERROR_LAB_CONNECTION` | 実験台に接続できません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:387`<br>`crates/chemifacta-godot/src/economy_session.rs:442` | 操作・読込が受け付けられないときのエラー表示（`submit_order`） | なし |
-| `RUST_ECONOMY_ERROR_OPERATION` | この操作はいまはできません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:437`<br>`crates/chemifacta-godot/src/economy_session.rs:1718` | 操作・読込が受け付けられないときのエラー表示（`execute_lab`） | なし |
-| `RUST_ECONOMY_ERROR_PROCEDURE` | この手順は実行できません。手順を確かめてください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:466`<br>`crates/chemifacta-godot/src/economy_session.rs:469`<br>`crates/chemifacta-godot/src/economy_session.rs:1717` | 操作・読込が受け付けられないときのエラー表示（`run_template`） | なし |
-| `RUST_ECONOMY_ERROR_SCALE` | この規模の設備は建てられません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:500`<br>`crates/chemifacta-godot/src/economy_session.rs:1723` | 操作・読込が受け付けられないときのエラー表示（`charge_construction`） | なし |
-| `RUST_ECONOMY_ERROR_DRY_PRODUCT` | 条件に合う品がありません。乾いた結晶を倉庫か容器に用意してください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1137`<br>`crates/chemifacta-godot/src/economy_session.rs:1172`<br>`crates/chemifacta-godot/src/economy_session.rs:1203`<br>`crates/chemifacta-godot/src/economy_session.rs:1711`<br>`crates/chemifacta-godot/src/economy_session.rs:1919` | 操作・読込が受け付けられないときのエラー表示（`market_quote_component`） | なし |
-| `RUST_ECONOMY_ERROR_SAVE_FORMAT` | 経済の保存データに問題があります。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1288` | 操作・読込が受け付けられないときのエラー表示（`restore_json`） | なし |
-| `RUST_ECONOMY_ERROR_NOT_STARTED` | タイトル画面の「はじめから」で研究機関を立ち上げてください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1314`<br>`crates/chemifacta-godot/src/economy_session.rs:1319`<br>`crates/chemifacta-godot/src/economy_session.rs:1703` | 操作・読込が受け付けられないときのエラー表示（`live`） | なし |
-| `RUST_ECONOMY_ERROR_ROAD_CONNECTION` | この場所は道路につながっていません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1523`<br>`crates/chemifacta-godot/src/economy_session.rs:1707` | 操作・読込が受け付けられないときのエラー表示（`transport_quote`） | なし |
-| `RUST_ECONOMY_ERROR_SALE_QUANTITY` | 売る量を、在庫の範囲で指定してください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1529`<br>`crates/chemifacta-godot/src/economy_session.rs:1715` | 操作・読込が受け付けられないときのエラー表示（`transport_quote`） | なし |
-| `RUST_ECONOMY_ERROR_MARKET_ROAD` | 市場まで品物を運ぶ道がありません。施設と都市を道路でつないでください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1541`<br>`crates/chemifacta-godot/src/economy_session.rs:1705` | 操作・読込が受け付けられないときのエラー表示（`transport_quote`） | なし |
-| `RUST_ECONOMY_ERROR_WAREHOUSE_FULL` | 倉庫に入りきりません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1553`<br>`crates/chemifacta-godot/src/economy_session.rs:1721` | 操作・読込が受け付けられないときのエラー表示（`merge`） | なし |
-| `RUST_ECONOMY_ERROR_REAGENT_EMPTY` | この試薬は残っていません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1582`<br>`crates/chemifacta-godot/src/economy_session.rs:1713` | 操作・読込が受け付けられないときのエラー表示（`charge_reagents`） | なし |
-| `RUST_ECONOMY_ERROR_REAGENT_QUANTITY` | 使う量を、残量の範囲で指定してください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1620`<br>`crates/chemifacta-godot/src/economy_session.rs:1714` | 操作・読込が受け付けられないときのエラー表示（`charge_reagents`） | なし |
-| `RUST_ECONOMY_ERROR_EQUIPMENT_LIMIT` | これ以上の設備は置けません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1633`<br>`crates/chemifacta-godot/src/economy_session.rs:1722` | 操作・読込が受け付けられないときのエラー表示（`equipment_change_cost`） | なし |
-| `RUST_ECONOMY_ERROR_EXPORT_CAPACITY` | 輸出商はこれ以上買い取れません（今月の上限 {monthly_cap_kg:.3} kg）。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1655`<br>`crates/chemifacta-godot/src/economy_session.rs:1728` | 操作・読込が受け付けられないときのエラー表示（`econ_error`） | `{monthly_cap_kg:.3}` ← `format!("{monthly_cap_kg:.3}")` |
-| `RUST_ECONOMY_ERROR_FUNDS` | 資金が足りません（必要 {} 銀 ／ 現在 {} 銀）。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1662`<br>`crates/chemifacta-godot/src/economy_session.rs:1726`<br>`crates/chemifacta-godot/src/economy_session.rs:2203`<br>`crates/chemifacta-godot/src/translation.rs:245`<br>`crates/chemifacta-godot/src/translation.rs:247` | 操作・読込が受け付けられないときのエラー表示（`econ_error`） | `{}`, `{}` ← `grouped_money(required).to_string()`, `grouped_money(available).to_string()` |
-| `RUST_ECONOMY_ERROR_CITY_MISSING` | この地域には取引できる都市がありません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域・地図（調査）<br>`crates/chemifacta-godot/src/economy_session.rs:1704`<br>`crates/chemifacta-godot/src/world_session.rs:1027` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
-| `RUST_ECONOMY_ERROR_TRANSPORT_ROAD` | 運ぶ道がありません。道路をつないでください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域・地図（調査）<br>`crates/chemifacta-godot/src/economy_session.rs:1706`<br>`crates/chemifacta-godot/src/world_session.rs:1036` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
-| `RUST_ECONOMY_ERROR_FACILITY_MISSING` | 施設がまだありません。「施設」の画面で建ててください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域・地図（調査）<br>`crates/chemifacta-godot/src/economy_session.rs:1708`<br>`crates/chemifacta-godot/src/world_session.rs:1020` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
-| `RUST_ECONOMY_ERROR_ORDER_LOAD` | この発注の状態を読み込めませんでした。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1719` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
-| `RUST_ECONOMY_ERROR_MISSING_SOURCE` | この場所では {s} の調達先が見つかっていません。地図で調査してから建ててください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1731`<br>`crates/chemifacta-godot/src/economy_session.rs:1806` | 操作・読込が受け付けられないときのエラー表示（`response`） | `{s}` |
-| `RUST_ECONOMY_LOAN_INSUFFICIENT_FUNDS` | 返済に必要な資金が足りません（必要 {} 銀 ／ 現在 {} 銀）。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1750` | Rust から返る表示文（`repayment_message`） | `{}`, `{}` ← `chemifacta_economy::format_silver(report.required)`, `chemifacta_economy::format_silver(report.available)` |
+| `RUST_ECONOMY_RECOVERY_HISTORY` | 実績の回収率 {:.2}%（第 {} 日〜第 {} 日） | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:66`<br>`crates/chemifacta-godot/src/economy_session.rs:2451`<br>`crates/chemifacta-godot/src/translation.rs:274`<br>`crates/chemifacta-godot/src/translation.rs:278` | 工場の回収率の実績（`view`） | `{:.2}`, `{}`, `{}` ← `format!("{:.2}", self.recovery.value*100.0)`, `format!("{}", self.day)`, `format!("{}", self.day)` |
+| `RUST_ECONOMY_ERROR_WAREHOUSE_SAVE` | 倉庫の保存データに問題があります。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:204` | 操作・読込が受け付けられないときのエラー表示（`validate`） | なし |
+| `RUST_ECONOMY_ERROR_LOGISTICS_DAY` | 経済と物流の保存データで、日付が合っていません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:216`<br>`crates/chemifacta-godot/src/economy_session.rs:229`<br>`crates/chemifacta-godot/src/economy_session.rs:1176` | 操作・読込が受け付けられないときのエラー表示（`validate`） | なし |
+| `RUST_ECONOMY_ERROR_ORDER` | 品目・数量・発注の状態を確かめてください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:389`<br>`crates/chemifacta-godot/src/economy_session.rs:2086`<br>`crates/chemifacta-godot/src/economy_session.rs:2134` | 操作・読込が受け付けられないときのエラー表示（`submit_order`） | なし |
+| `RUST_ECONOMY_ERROR_DELIVERY_VESSEL` | 納品できる容器がありません。実験台か倉庫に品物を用意してください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:393`<br>`crates/chemifacta-godot/src/economy_session.rs:425`<br>`crates/chemifacta-godot/src/economy_session.rs:2128` | 操作・読込が受け付けられないときのエラー表示（`submit_order`） | なし |
+| `RUST_ECONOMY_ERROR_LAB_CONNECTION` | 実験台に接続できません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:419`<br>`crates/chemifacta-godot/src/economy_session.rs:474` | 操作・読込が受け付けられないときのエラー表示（`submit_order`） | なし |
+| `RUST_ECONOMY_ERROR_OPERATION` | この操作はいまはできません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:469`<br>`crates/chemifacta-godot/src/economy_session.rs:2136` | 操作・読込が受け付けられないときのエラー表示（`execute_lab`） | なし |
+| `RUST_ECONOMY_ERROR_PROCEDURE` | この手順は実行できません。手順を確かめてください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:498`<br>`crates/chemifacta-godot/src/economy_session.rs:501`<br>`crates/chemifacta-godot/src/economy_session.rs:2135` | 操作・読込が受け付けられないときのエラー表示（`run_template`） | なし |
+| `RUST_ECONOMY_ERROR_SCALE` | この規模の設備は建てられません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:532`<br>`crates/chemifacta-godot/src/economy_session.rs:2141` | 操作・読込が受け付けられないときのエラー表示（`charge_construction`） | なし |
+| `RUST_ECONOMY_ERROR_DRY_PRODUCT` | 条件に合う品がありません。乾いた結晶を倉庫か容器に用意してください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/economy_session.rs:1211`<br>`crates/chemifacta-godot/src/economy_session.rs:1246`<br>`crates/chemifacta-godot/src/economy_session.rs:1277`<br>`crates/chemifacta-godot/src/economy_session.rs:2129`<br>`crates/chemifacta-godot/src/economy_session.rs:2337`<br>`crates/chemifacta-godot/src/planet_view.rs:99` | 操作・読込が受け付けられないときのエラー表示（`market_quote_component`） | なし |
+| `RUST_ECONOMY_ERROR_SAVE_FORMAT` | 経済の保存データに問題があります。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1399` | 操作・読込が受け付けられないときのエラー表示（`restore_json`） | なし |
+| `RUST_ECONOMY_ERROR_NOT_STARTED` | タイトル画面の「はじめから」で研究機関を立ち上げてください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/economy_session.rs:1431`<br>`crates/chemifacta-godot/src/economy_session.rs:1436`<br>`crates/chemifacta-godot/src/economy_session.rs:2121`<br>`crates/chemifacta-godot/src/planet_view.rs:96` | 操作・読込が受け付けられないときのエラー表示（`live`） | なし |
+| `RUST_ECONOMY_ERROR_ROAD_CONNECTION` | この場所は道路につながっていません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1941`<br>`crates/chemifacta-godot/src/economy_session.rs:2125` | 操作・読込が受け付けられないときのエラー表示（`transport_quote`） | なし |
+| `RUST_ECONOMY_ERROR_SALE_QUANTITY` | 売る量を、在庫の範囲で指定してください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1947`<br>`crates/chemifacta-godot/src/economy_session.rs:2133` | 操作・読込が受け付けられないときのエラー表示（`transport_quote`） | なし |
+| `RUST_ECONOMY_ERROR_MARKET_ROAD` | 市場まで品物を運ぶ道がありません。施設と都市を道路でつないでください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1959`<br>`crates/chemifacta-godot/src/economy_session.rs:2123` | 操作・読込が受け付けられないときのエラー表示（`transport_quote`） | なし |
+| `RUST_ECONOMY_ERROR_WAREHOUSE_FULL` | 倉庫に入りきりません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1971`<br>`crates/chemifacta-godot/src/economy_session.rs:2139` | 操作・読込が受け付けられないときのエラー表示（`merge`） | なし |
+| `RUST_ECONOMY_ERROR_REAGENT_EMPTY` | この試薬は残っていません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:2000`<br>`crates/chemifacta-godot/src/economy_session.rs:2131` | 操作・読込が受け付けられないときのエラー表示（`charge_reagents`） | なし |
+| `RUST_ECONOMY_ERROR_REAGENT_QUANTITY` | 使う量を、残量の範囲で指定してください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:2038`<br>`crates/chemifacta-godot/src/economy_session.rs:2132` | 操作・読込が受け付けられないときのエラー表示（`charge_reagents`） | なし |
+| `RUST_ECONOMY_ERROR_EQUIPMENT_LIMIT` | これ以上の設備は置けません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:2051`<br>`crates/chemifacta-godot/src/economy_session.rs:2140` | 操作・読込が受け付けられないときのエラー表示（`equipment_change_cost`） | なし |
+| `RUST_ECONOMY_ERROR_EXPORT_CAPACITY` | 輸出商はこれ以上買い取れません（今月の上限 {monthly_cap_kg:.3} kg）。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:2073`<br>`crates/chemifacta-godot/src/economy_session.rs:2146` | 操作・読込が受け付けられないときのエラー表示（`econ_error`） | `{monthly_cap_kg:.3}` ← `format!("{monthly_cap_kg:.3}")` |
+| `RUST_ECONOMY_ERROR_FUNDS` | 資金が足りません（必要 {} 銀 ／ 現在 {} 銀）。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/economy_session.rs:2080`<br>`crates/chemifacta-godot/src/economy_session.rs:2144`<br>`crates/chemifacta-godot/src/economy_session.rs:2752`<br>`crates/chemifacta-godot/src/planet_view.rs:102`<br>`crates/chemifacta-godot/src/translation.rs:245`<br>`crates/chemifacta-godot/src/translation.rs:247` | 操作・読込が受け付けられないときのエラー表示（`econ_error`） | `{}`, `{}` ← `grouped_money(required).to_string()`, `grouped_money(available).to_string()` |
+| `RUST_ECONOMY_ERROR_CITY_MISSING` | この地域には取引できる都市がありません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域・地図（調査）<br>`crates/chemifacta-godot/src/economy_session.rs:2122`<br>`crates/chemifacta-godot/src/world_session.rs:1027` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
+| `RUST_ECONOMY_ERROR_TRANSPORT_ROAD` | 運ぶ道がありません。道路をつないでください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域・地図（調査）<br>`crates/chemifacta-godot/src/economy_session.rs:2124`<br>`crates/chemifacta-godot/src/world_session.rs:1036` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
+| `RUST_ECONOMY_ERROR_FACILITY_MISSING` | 施設がまだありません。「施設」の画面で建ててください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域・地図（調査）<br>`crates/chemifacta-godot/src/economy_session.rs:2126`<br>`crates/chemifacta-godot/src/world_session.rs:1020` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
+| `RUST_ECONOMY_ERROR_ORDER_LOAD` | この発注の状態を読み込めませんでした。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:2137` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
+| `RUST_ECONOMY_ERROR_MISSING_SOURCE` | この場所では {s} の調達先が見つかっていません。地図で調査してから建ててください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/economy_session.rs:2149`<br>`crates/chemifacta-godot/src/economy_session.rs:2224`<br>`crates/chemifacta-godot/src/planet_view.rs:104` | 操作・読込が受け付けられないときのエラー表示（`response`） | `{s}` |
+| `RUST_ECONOMY_LOAN_INSUFFICIENT_FUNDS` | 返済に必要な資金が足りません（必要 {} 銀 ／ 現在 {} 銀）。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:2168` | Rust から返る表示文（`repayment_message`） | `{}`, `{}` ← `chemifacta_economy::format_silver(report.required)`, `chemifacta_economy::format_silver(report.available)` |
 
 ## RUST_ENVIRONMENT
 
@@ -1690,7 +1791,7 @@ Rust アダプタ（`crates/chemifacta-godot`）の「実験台」の文言。�
 | キー | 現在の文言 | 画面と場所（ファイル:行） | 表示される状況 | 差し込みの変数 |
 |---|---|---|---|---|
 | `RUST_LAB_ERROR_SCENARIO_MISSING` | 実験台がまだ用意されていません。 | 実験台<br>研究ノート<br>研究課題（塩湖の依頼）<br>`crates/chemifacta-godot/src/challenge_session.rs:384`<br>`crates/chemifacta-godot/src/lab_session.rs:587`<br>`crates/chemifacta-godot/src/notebook_session.rs:211`<br>`crates/chemifacta-godot/src/translation.rs:251`<br>`crates/chemifacta-godot/src/translation.rs:252`<br>`crates/chemifacta-godot/src/translation.rs:273` | 操作・読込が受け付けられないときのエラー表示（`lab`） | なし |
-| `RUST_LAB_ERROR_ALREADY_DELIVERED` | この品はすでに納めたため、扱えません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>実験台<br>`crates/chemifacta-godot/src/economy_session.rs:1712`<br>`crates/chemifacta-godot/src/lab_session.rs:440` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
+| `RUST_LAB_ERROR_ALREADY_DELIVERED` | この品はすでに納めたため、扱えません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>実験台<br>`crates/chemifacta-godot/src/economy_session.rs:2130`<br>`crates/chemifacta-godot/src/lab_session.rs:440` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
 | `RUST_LAB_APPEARANCE_UNOBSERVED` | 未観察 | 実験台<br>`crates/chemifacta-godot/src/lab_session.rs:181` | 容器の外観（`player_state`） | なし |
 | `RUST_LAB_APPEARANCE_TURBID` | 濁り・固体あり | 実験台<br>`crates/chemifacta-godot/src/lab_session.rs:187` | 容器の外観（`player_state`） | なし |
 | `RUST_LAB_APPEARANCE_SOLID` | 固体あり | 実験台<br>`crates/chemifacta-godot/src/lab_session.rs:192` | 容器の外観（`player_state`） | なし |
@@ -1777,13 +1878,33 @@ Rust アダプタ（`crates/chemifacta-godot`）の「研究ノート」の文�
 | `RUST_NOTEBOOK_STAGE_REPRODUCIBLE` | 再現性確認済み | アンモニア回収パネル・研究ノート・立地の比較<br>`crates/chemifacta-godot/src/recovery_session.rs:737` | 知識の確からしさの段階名（`stage_name`） | なし |
 | `RUST_NOTEBOOK_STAGE_INDUSTRIAL` | 工業的に確立済み | アンモニア回収パネル・研究ノート・立地の比較<br>`crates/chemifacta-godot/src/recovery_session.rs:740` | 知識の確からしさの段階名（`stage_name`） | なし |
 
+## RUST_PLANET
+
+Rust アダプタ（`crates/chemifacta-godot`）の「惑星」の文言。表示される画面は各行の「画面と場所」を参照。
+
+| キー | 現在の文言 | 画面と場所（ファイル:行） | 表示される状況 | 差し込みの変数 |
+|---|---|---|---|---|
+| `RUST_PLANET_ROUTE_ROAD` | 街道 | 惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/planet_view.rs:58` | 地域間の輸送手段の名前（`route_label`） | なし |
+| `RUST_PLANET_ROUTE_SEA` | 海路 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/economy_session.rs:2706`<br>`crates/chemifacta-godot/src/planet_view.rs:59` | 地域間の輸送手段の名前（`planet_refusals_use_the_design_wording`） | なし |
+| `RUST_PLANET_CARGO_OTHER` | TODO(仮) その他の品目 | 惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/planet_view.rs:51` | 品目の名前（`cargo_label`） | なし |
+| `RUST_PLANET_REASON_NO_CONTAINER` | TODO(仮) 合う容器がありません | 惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/planet_view.rs:66` | 地域間で運べない理由（`reason_label`） | なし |
+| `RUST_PLANET_REASON_CORROSIVE` | TODO(仮) 腐食に耐える容器がありません | 惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/planet_view.rs:68` | 地域間で運べない理由（`reason_label`） | なし |
+| `RUST_PLANET_REASON_TEMPERATURE` | TODO(仮) 容器が耐えられる温度ではありません | 惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/planet_view.rs:70` | 地域間で運べない理由（`reason_label`） | なし |
+| `RUST_PLANET_REASON_PRESSURE` | TODO(仮) 容器が耐えられる圧力ではありません | 惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/planet_view.rs:72` | 地域間で運べない理由（`reason_label`） | なし |
+| `RUST_PLANET_ERROR_FUNDS` | 資金が足りません（必要 {} 銀）。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/economy_session.rs:2716`<br>`crates/chemifacta-godot/src/planet_view.rs:119` | 操作・読込が受け付けられないときのエラー表示（`planet_refusals_use_the_design_wording`） | `{}` ← `"20,000".into()` |
+| `RUST_PLANET_ERROR_NO_ROUTE` | この二つの地域の間に {} はありません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/economy_session.rs:2703`<br>`crates/chemifacta-godot/src/planet_view.rs:123` | 操作・読込が受け付けられないときのエラー表示（`planet_refusals_use_the_design_wording`） | `{}` ← `crate::translation::source("RUST_PLANET_ROUTE_SEA").into()` |
+| `RUST_PLANET_ERROR_CARGO` | {} は {} では運べません（{}）。 | 惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/planet_view.rs:131` | 操作・読込が受け付けられないときのエラー表示（`refusal`） | `{}`, `{}`, `{}` ← `cargo_label(&amp;cargo).to_string()`, `route_label(kind).to_string()`, `reason_label(reason).to_string()` |
+| `RUST_PLANET_ERROR_CAPACITY` | TODO(仮) この経路で今日送れる量を超えています。量を減らすか、翌日に送ってください。 | 惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/planet_view.rs:138` | 操作・読込が受け付けられないときのエラー表示（`refusal`） | なし |
+| `RUST_PLANET_ERROR_UNSUPPORTED` | TODO(仮) この地域には、まだ拠点を置けません。 | 惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/planet_view.rs:140` | 操作・読込が受け付けられないときのエラー表示（`refusal`） | なし |
+| `RUST_PLANET_ERROR_AMOUNT` | 送れる量は、倉庫の在庫までです。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/economy_session.rs:1651`<br>`crates/chemifacta-godot/src/planet_view.rs:98` | 操作・読込が受け付けられないときのエラー表示（`new`） | なし |
+
 ## RUST_PROCESS
 
 Rust アダプタ（`crates/chemifacta-godot`）の「工程計算」の文言。表示される画面は各行の「画面と場所」を参照。
 
 | キー | 現在の文言 | 画面と場所（ファイル:行） | 表示される状況 | 差し込みの変数 |
 |---|---|---|---|---|
-| `RUST_PROCESS_ERROR_LAYOUT_CHANGED` | 配置を変えたので、「計算」を押して運転の状態を更新してください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>施設（工程計算）<br>`crates/chemifacta-godot/src/economy_session.rs:1709`<br>`crates/chemifacta-godot/src/process_session.rs:154` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
+| `RUST_PROCESS_ERROR_LAYOUT_CHANGED` | 配置を変えたので、「計算」を押して運転の状態を更新してください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>施設（工程計算）<br>`crates/chemifacta-godot/src/economy_session.rs:2127`<br>`crates/chemifacta-godot/src/process_session.rs:154` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
 | `RUST_PROCESS_ERROR_HANDLE_MISSING` | 計算の実行状態を取得できませんでした。もう一度「計算」を押してください。 | 施設（工程計算）<br>`crates/chemifacta-godot/src/process_session.rs:51`<br>`crates/chemifacta-godot/src/process_session.rs:287` | 操作・読込が受け付けられないときのエラー表示（`join`） | なし |
 | `RUST_PROCESS_ERROR_WORKER_PANIC` | 計算が途中で止まりました。結果は使われません。もう一度「計算」を押してください。 | 施設（工程計算）<br>`crates/chemifacta-godot/src/process_session.rs:55`<br>`crates/chemifacta-godot/src/process_session.rs:1104` | 操作・読込が受け付けられないときのエラー表示（`join`） | なし |
 | `RUST_PROCESS_ERROR_BUSY` | 工程を計算中です。終わるまでお待ちください。 | 施設（工程計算）<br>`crates/chemifacta-godot/src/process_session.rs:186`<br>`crates/chemifacta-godot/src/process_session.rs:211` | 操作・読込が受け付けられないときのエラー表示（`solve_layout`） | なし |
@@ -1833,7 +1954,7 @@ Rust アダプタ（`crates/chemifacta-godot`）の「アンモニア回収」�
 
 | キー | 現在の文言 | 画面と場所（ファイル:行） | 表示される状況 | 差し込みの変数 |
 |---|---|---|---|---|
-| `RUST_RECOVERY_ERROR_ABSORBER_WATER` | この吸収水の量には、工場の設計がまだ対応していません（対応しているのは、供給液の水量の 1 倍だけです）。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1702`<br>`crates/chemifacta-godot/src/economy_session.rs:1802` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
+| `RUST_RECOVERY_ERROR_ABSORBER_WATER` | この吸収水の量には、工場の設計がまだ対応していません（対応しているのは、供給液の水量の 1 倍だけです）。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:2120`<br>`crates/chemifacta-godot/src/economy_session.rs:2220` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
 | `RUST_RECOVERY_PREDICTION_ESTIMATE` | あなたの記録からの推定：回収率 {:.2}%（±{:.2}%） | アンモニア回収パネル・研究ノート・立地の比較<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1328`<br>`crates/chemifacta-godot/src/recovery_session.rs:723` | 回収率の推定・未測定の表示（`known_recovery_prediction`） | `{:.2}`, `{:.2}` ← `format!("{:.2}", fraction*100.0)`, `format!("{:.2}", standard_uncertainty*100.0)` |
 | `RUST_RECOVERY_PREDICTION_UNSUPPORTED` | この条件は、記録の範囲外です。推定できません。 | アンモニア回収パネル・研究ノート・立地の比較<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1336`<br>`crates/chemifacta-godot/src/recovery_session.rs:713`<br>`crates/chemifacta-godot/src/recovery_session.rs:749` | 回収率の推定・未測定の表示（`known_recovery_prediction`） | なし |
 | `RUST_RECOVERY_PREDICTION_UNMEASURED` | この条件の回収率は、まだ測っていません。 | アンモニア回収パネル・研究ノート・立地の比較<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1337`<br>`crates/chemifacta-godot/src/recovery_session.rs:710` | 回収率の推定・未測定の表示（`known_recovery_prediction`） | なし |
@@ -1854,7 +1975,7 @@ Rust アダプタ（`crates/chemifacta-godot`）の「地域の在庫・物流�
 
 | キー | 現在の文言 | 画面と場所（ファイル:行） | 表示される状況 | 差し込みの変数 |
 |---|---|---|---|---|
-| `RUST_REGIONAL_MATERIAL_SODA` | ソーダ灰 | 地域の在庫・地図（環境）<br>`crates/chemifacta-godot/src/regional_view.rs:30`<br>`crates/chemifacta-godot/src/regional_view.rs:75`<br>`crates/chemifacta-godot/src/regional_view.rs:160` | 物質の名前（`component_label`） | なし |
+| `RUST_REGIONAL_MATERIAL_SODA` | ソーダ灰 | 地域の在庫・地図（環境）<br>惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/planet_view.rs:45`<br>`crates/chemifacta-godot/src/regional_view.rs:30`<br>`crates/chemifacta-godot/src/regional_view.rs:75`<br>`crates/chemifacta-godot/src/regional_view.rs:160` | 物質の名前（`cargo_label`） | なし |
 | `RUST_REGIONAL_MATERIAL_SALT` | 食塩 | 地域の在庫・地図（環境）<br>`crates/chemifacta-godot/src/regional_view.rs:31`<br>`crates/chemifacta-godot/src/regional_view.rs:66`<br>`crates/chemifacta-godot/src/regional_view.rs:151` | 物質の名前（`component_label`） | なし |
 | `RUST_REGIONAL_MATERIAL_WATER` | 水 | 地域の在庫・地図（環境）<br>`crates/chemifacta-godot/src/regional_view.rs:32`<br>`crates/chemifacta-godot/src/regional_view.rs:70` | 物質の名前（`component_label`） | なし |
 | `RUST_REGIONAL_MATERIAL_HYDROGEN_CHLORIDE` | 塩化水素 | 地域の在庫・地図（環境）<br>`crates/chemifacta-godot/src/regional_view.rs:33` | 物質の名前（`component_label`） | なし |
@@ -1867,7 +1988,7 @@ Rust アダプタ（`crates/chemifacta-godot`）の「地域の在庫・物流�
 | `RUST_REGIONAL_MATERIAL_CO2` | 二酸化炭素 | 地域の在庫・地図（環境）<br>`crates/chemifacta-godot/src/regional_view.rs:74` | 物質の名前（`material_label`） | なし |
 | `RUST_REGIONAL_MATERIAL_RESIDUE` | 残渣 | 地域の在庫・地図（環境）<br>`crates/chemifacta-godot/src/regional_view.rs:76` | 物質の名前（`material_label`） | なし |
 | `RUST_REGIONAL_MATERIAL_WASTE` | 廃液 | 地域の在庫・地図（環境）<br>`crates/chemifacta-godot/src/regional_view.rs:77` | 物質の名前（`material_label`） | なし |
-| `RUST_REGIONAL_MATERIAL_RECOVERED_ACID` | 回収した塩酸 | 地域の在庫・地図（環境）<br>`crates/chemifacta-godot/src/regional_view.rs:78` | 物質の名前（`material_label`） | なし |
+| `RUST_REGIONAL_MATERIAL_RECOVERED_ACID` | 回収した塩酸 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域の在庫・地図（環境）<br>惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/economy_session.rs:2726`<br>`crates/chemifacta-godot/src/planet_view.rs:47`<br>`crates/chemifacta-godot/src/regional_view.rs:78` | 物質の名前（`planet_refusals_use_the_design_wording`） | なし |
 | `RUST_REGIONAL_SOURCE_LOCATION` | {}：東 {:.2} km・南 {:.2} km | 地域の在庫・地図（環境）<br>`crates/chemifacta-godot/src/regional_view.rs:50` | 出典・調達元の表示（`quote_view`） | `{}`, `{:.2}`, `{:.2}` ← `material.to_string()`, `format!("{:.2}", position.x_m as f64/1000.0)`, `format!("{:.2}", position.z_m as f64/1000.0)` |
 
 ## RUST_WORLD
@@ -1876,7 +1997,7 @@ Rust アダプタ（`crates/chemifacta-godot`）の「地域・調査」の文�
 
 | キー | 現在の文言 | 画面と場所（ファイル:行） | 表示される状況 | 差し込みの変数 |
 |---|---|---|---|---|
-| `RUST_WORLD_ERROR_SURVEY_POSITION` | ここは調査できません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域・地図（調査）<br>`crates/chemifacta-godot/src/economy_session.rs:1701`<br>`crates/chemifacta-godot/src/world_session.rs:229`<br>`crates/chemifacta-godot/src/world_session.rs:232`<br>`crates/chemifacta-godot/src/world_session.rs:237` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
+| `RUST_WORLD_ERROR_SURVEY_POSITION` | ここは調査できません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域・地図（調査）<br>`crates/chemifacta-godot/src/economy_session.rs:2119`<br>`crates/chemifacta-godot/src/world_session.rs:229`<br>`crates/chemifacta-godot/src/world_session.rs:232`<br>`crates/chemifacta-godot/src/world_session.rs:237` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
 | `RUST_WORLD_ERROR_LAKE_POSITION` | データに問題が見つかりました。直前の保存から再開してください。 | 地域・地図（調査）<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:342`<br>`crates/chemifacta-godot/src/industry_session.rs:596`<br>`crates/chemifacta-godot/src/world_session.rs:539` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
 | `RUST_WORLD_ERROR_CITY_POSITION` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:357` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
 | `RUST_WORLD_ERROR_SURVEY_OUTSIDE` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:427` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
