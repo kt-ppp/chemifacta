@@ -611,6 +611,31 @@ impl Region {
                 )?;
             }
         }
+        require(
+            self.truth.kind.has_hot_springs() == !self.truth.springs.is_empty(),
+            "hot springs only in a volcanic field",
+        )?;
+        let mut spring_ids = BTreeSet::new();
+        for spring in &self.truth.springs {
+            let river = self
+                .truth
+                .rivers
+                .iter()
+                .find(|r| r.id == spring.river)
+                .ok_or(WorldError::Missing("spring brook"))?;
+            require(
+                spring_ids.insert(spring.id)
+                    && terrain.cell_at(spring.position) == river.path.first().copied()
+                    && river.catchment_area_m2 == 0
+                    && river.weathering_mg_per_liter == spring.mg_per_liter
+                    && spring.discharge_liters_per_day > 0
+                    && spring
+                        .mg_per_liter
+                        .iter()
+                        .all(|(s, c)| s.is_salt() && *c <= 1_000_000),
+                "hot spring / spring brook",
+            )?;
+        }
         let mut city_ids = BTreeSet::new();
         for city in &self.truth.cities {
             require(

@@ -71,7 +71,7 @@ fn expedition_report_is_a_summary_without_deposit_positions_or_grades() {
 }
 
 #[test]
-fn bases_need_a_survey_and_unimplemented_kinds_are_rejected() {
+fn bases_need_a_survey_and_every_region_kind_can_be_established() {
     let mut world = planet(SEED);
     assert!(matches!(
         world.quote_base(2, BaseKind::FactorySite),
@@ -84,10 +84,12 @@ fn bases_need_a_survey_and_unimplemented_kinds_are_rejected() {
     advance_until(&mut world, |w| {
         w.knowledge().region(4).unwrap().stage == KnowledgeStage::Surveyed
     });
-    assert!(matches!(
-        world.establish(4, BaseKind::ResearchStation),
-        Err(PlanetError::Unsupported("volcanic_field"))
-    ));
+    // W1.2: the volcanic field has a generation rule (was Unsupported in W1).
+    world.establish(4, BaseKind::ResearchStation).unwrap();
+    assert_eq!(
+        world.region(4).unwrap().region().truth().kind(),
+        chemifacta_world::RegionKind::VolcanicField
+    );
     let funds = world.economy().funds();
     open(&mut world, 3, BaseKind::ResearchStation);
     let base = &world.knowledge().region(3).unwrap().bases[0];

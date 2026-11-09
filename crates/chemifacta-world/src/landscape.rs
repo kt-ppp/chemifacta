@@ -1,7 +1,7 @@
 //! Fictional dry, fault-bounded inland basin. Integer geomorphic approximation,
 //! not a tectonic reconstruction or a time-calibrated landscape evolution model.
 use super::generation::mix;
-use crate::{Cell, GenerationConfig, Terrain};
+use crate::{Cell, GenerationConfig, Geology, Terrain};
 use std::{cmp::Reverse, collections::BinaryHeap};
 
 pub(crate) fn neighbours(index: usize, side: usize) -> impl Iterator<Item = usize> {
@@ -169,6 +169,99 @@ pub(crate) fn sculpt_coast(terrain: &mut Terrain, root: Cell, seed: u64, c: &Gen
     for _ in 0..12 {
         erode(terrain, root_index);
         condition(terrain, root_index);
+    }
+}
+
+// W1.2 alluvial plain, in 125 m reference units (0..=320 across the region).
+// The trunk river valley runs north to south along a meandering axis; the
+// floodplain rises 190 mm per unit upstream (0.15%) and gently sideways; the
+// valley sides rise to western sandstone and eastern limestone uplands.
+const PLAIN_GRADE_MM: i64 = 190;
+const PLAIN_SIDE_GRADE_MM: i64 = 30;
+const PLAIN_UPLAND_GRADE_MM: i64 = 700;
+const PLAIN_ROOT_FROM_EDGE: u32 = 12;
+const PLAIN_BOWL_RADIUS: i64 = 10;
+
+fn plain_axis(seed: u64, z: u32) -> i64 {
+    160 + i64::from(noise(seed ^ 101, 7, z, 64, 60)) - 30
+}
+fn plain_half_width(seed: u64, x: u32, z: u32) -> i64 {
+    108 + i64::from(noise(seed ^ 103, x, z, 48, 30)) - 15
+}
+fn plain_base(c: &GenerationConfig, z: u32) -> i64 {
+    i64::from(c.floor_elevation_mm) + (320 - i64::from(z)) * PLAIN_GRADE_MM
+}
+/// Grid column of the valley axis at grid row `z_cell`.
+pub(crate) fn plain_axis_cell(seed: u64, c: &GenerationConfig, z_cell: u32) -> u32 {
+    let z = z_cell * 320 / (c.side - 1);
+    (plain_axis(seed, z).clamp(0, 320) as u32) * (c.side - 1) / 320
+}
+/// Terminal floodplain lake cell, on the axis just inside the southern edge.
+pub(crate) fn plain_root(seed: u64, c: &GenerationConfig) -> Cell {
+    let z = (c.side - 1) - PLAIN_ROOT_FROM_EDGE * (c.side - 1) / 320;
+    Cell {
+        x: plain_axis_cell(seed, c, z),
+        z,
+    }
+}
+/// Height of the floodplain surface below `x, z` (axis grade + side grade).
+fn plain_floodplain(seed: u64, c: &GenerationConfig, x: u32, z: u32) -> i64 {
+    let d = (i64::from(x) - plain_axis(seed, z)).abs();
+    plain_base(c, z) + d.min(plain_half_width(seed, x, z)) * PLAIN_SIDE_GRADE_MM
+}
+
+/// W1.2 alluvial plain: fictional depositional valley draining out of the
+/// region through its southern edge. Same conditioning as the basins and a
+/// few erosion passes; the root is a shallow floodplain lake whose sill is
+/// the lowest rim cell (the outlet).
+pub(crate) fn sculpt_plain(terrain: &mut Terrain, root: Cell, seed: u64, c: &GenerationConfig) {
+    let side = terrain.side as usize;
+    let rx = i64::from(root.x * 320 / (c.side - 1));
+    let rz = i64::from(root.z * 320 / (c.side - 1));
+    let depth = i64::from(c.initial_lake_depth_mm);
+    for cell in terrain.cells().collect::<Vec<_>>() {
+        let x = cell.x * 320 / (c.side - 1);
+        let z = cell.z * 320 / (c.side - 1);
+        let d = (i64::from(x) - plain_axis(seed, z)).abs();
+        let w = plain_half_width(seed, x, z);
+        let mut h = plain_floodplain(seed, c, x, z);
+        if d > w {
+            let up = d - w;
+            let segmentation = (i64::from(noise(seed ^ 79, x, z, 42, 1_600_000)) - 300_000).max(0);
+            let hills = i64::from(noise(seed ^ 23, x, z, 24, 40_000)) * segmentation / 1_300_000
+                * up.min(30)
+                / 30;
+            h += up * PLAIN_UPLAND_GRADE_MM + hills;
+        }
+        let r2 = (i64::from(x) - rx).pow(2) + (i64::from(z) - rz).pow(2);
+        if r2 < PLAIN_BOWL_RADIUS.pow(2) {
+            h -= depth * (PLAIN_BOWL_RADIUS.pow(2) - r2) / PLAIN_BOWL_RADIUS.pow(2);
+        }
+        h += i64::from(noise(seed, x, z, 8, c.noise_amplitude_mm / 4));
+        terrain.elevations_mm.push(h.max(0) as u32);
+    }
+    let root_index = root.z as usize * side + root.x as usize;
+    let lowest = *terrain.elevations_mm.iter().min().unwrap_or(&0);
+    terrain.elevations_mm[root_index] = lowest.min(terrain.elevations_mm[root_index]);
+    condition(terrain, root_index);
+    for _ in 0..4 {
+        erode(terrain, root_index);
+        condition(terrain, root_index);
+    }
+}
+
+/// W1.2 plain lithology: floodplain alluvium (incl. low terraces up to 7 m
+/// above the floodplain surface), eastern limestone uplands in the south,
+/// sandstone uplands elsewhere. Fictional geology.
+pub(crate) fn plain_geology(cell: Cell, height: u32, seed: u64, c: &GenerationConfig) -> Geology {
+    let x = cell.x * 320 / (c.side - 1);
+    let z = cell.z * 320 / (c.side - 1);
+    if i64::from(height) < plain_floodplain(seed, c, x, z) + 7_000 {
+        Geology::Alluvium
+    } else if i64::from(x) > plain_axis(seed, z) && z > 100 {
+        Geology::CarbonateHills
+    } else {
+        Geology::Sandstone
     }
 }
 

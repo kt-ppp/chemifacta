@@ -319,6 +319,19 @@ pub enum Mineral {
     /// Pyrite (FeS2 + gangue) in coal-bearing strata. A sulfur source only via
     /// roasting to SO2, which no current process models (docs/planet/W1.md).
     Pyrite,
+    /// Rhyolitic pumice (W1.2 volcanic field): oxide-percent composition,
+    /// principal component SiO2 (docs/planet/W1_2.md).
+    Pumice,
+    /// Kaolinitic clay (W1.2 alluvial plain): kaolinite + quartz silt.
+    Clay,
+    /// Quartz river sand (W1.2 alluvial plain): SiO2 + kaolinite fines.
+    RiverSand,
+    /// Nitratine (NaNO3) caliche (W1.2 arid plateau).
+    Nitratine,
+    /// Borax (Na2B4O7·10H2O) playa evaporite (W1.2 arid plateau).
+    Borax,
+    /// Atacamite (Cu2Cl(OH)3) copper oxide ore (W1.2 arid plateau).
+    Atacamite,
 }
 
 impl Mineral {
@@ -329,6 +342,11 @@ impl Mineral {
             Self::NativeSulfur => Substance::S,
             Self::Hematite => Substance::Fe2O3,
             Self::Pyrite => Substance::FeS2,
+            Self::Pumice | Self::RiverSand => Substance::SiO2,
+            Self::Clay => Substance::Kaolinite,
+            Self::Nitratine => Substance::NaNO3,
+            Self::Borax => Substance::Borax,
+            Self::Atacamite => Substance::Atacamite,
         }
     }
     /// Host lithology checked on generation and load (fictional geology rule).
@@ -336,14 +354,16 @@ impl Mineral {
         match self {
             Self::Limestone => Geology::CarbonateHills,
             Self::Coal | Self::Pyrite => Geology::CoalBearingSediments,
-            Self::NativeSulfur => Geology::Volcanic,
+            Self::NativeSulfur | Self::Pumice | Self::Atacamite => Geology::Volcanic,
             Self::Hematite => Geology::Sandstone,
+            Self::Clay | Self::RiverSand | Self::Nitratine => Geology::Alluvium,
+            Self::Borax => Geology::Evaporite,
         }
     }
 }
 
-/// Planet region kinds (docs/design/phase3-planet.md). W1 implements the
-/// generation rules of the first three; the others exist as configuration only.
+/// Planet region kinds (docs/design/phase3-planet.md). W1 implemented the
+/// first three generation rules, W1.2 the other three (docs/planet/W1_2.md).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RegionKind {
@@ -367,10 +387,12 @@ impl RegionKind {
     ];
     /// Whether this build has a generation rule for the kind.
     pub fn generation_implemented(self) -> bool {
-        matches!(
-            self,
-            Self::SaltLakeBasin | Self::CoastalPort | Self::CoalIronHills
-        )
+        Self::ALL.contains(&self)
+    }
+    /// Alluvial plain (W1.2): the basin drains out of the region through its
+    /// lowest rim cell; the terminal lake is a small, full flow-through lake.
+    pub fn has_open_outlet(self) -> bool {
+        self == Self::AlluvialPlain
     }
     pub fn is_salt_lake_basin(&self) -> bool {
         *self == Self::SaltLakeBasin
@@ -493,6 +515,25 @@ pub struct River {
     pub(crate) solute_remainders: std::collections::BTreeMap<Substance, u64>,
 }
 
+/// Hot spring (W1.2 volcanic field). The emergence point is the source cell of
+/// its own spring-brook channel `river` (a zero-area display/sampling path whose
+/// composition is the spring water). The discharge is groundwater that is part
+/// of the catchment runoff of the branch the spring drains to; its solute flux
+/// is added to that branch's weathering composition, so no water or salt is
+/// counted twice (docs/planet/W1_2.md).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HotSpring {
+    pub id: u32,
+    pub position: Position,
+    pub river: u32,
+    /// Provisional discharge, solvent-water litres per day.
+    pub discharge_liters_per_day: u64,
+    /// Temperature of the cited analysis (not simulated heat).
+    pub temperature_millikelvin: u32,
+    /// Neutral-salt allocation of the cited analysis, mg per L of solvent water.
+    pub mg_per_liter: std::collections::BTreeMap<Substance, u32>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct City {
     pub id: u32,
@@ -567,6 +608,10 @@ pub struct RegionTruth {
     pub(crate) lakes: Vec<Lake>,
     pub(crate) rivers: Vec<River>,
     pub(crate) deposits: Vec<Deposit>,
+    /// Hot springs (W1.2 volcanic field only). Omitted when empty, so every
+    /// earlier save keeps its exact bytes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) springs: Vec<HotSpring>,
     pub(crate) cities: Vec<City>,
     pub(crate) sites: Vec<Site>,
     pub(crate) facilities: Vec<Facility>,
@@ -597,6 +642,9 @@ impl RegionTruth {
     }
     pub fn deposits(&self) -> &[Deposit] {
         &self.deposits
+    }
+    pub fn springs(&self) -> &[HotSpring] {
+        &self.springs
     }
     pub fn cities(&self) -> &[City] {
         &self.cities

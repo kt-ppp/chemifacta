@@ -47,11 +47,25 @@ pub enum Substance {
     Fe2O3,
     /// Pyrite principal component.
     FeS2,
+    /// Pumice oxide components (W1.2): rhyolitic glass as an oxide-percent
+    /// bookkeeping (docs/planet/W1_2.md), not mineral phases.
+    Al2O3,
+    Na2O,
+    K2O,
+    CaO,
+    /// Kaolinite Al2Si2O5(OH)4: clay principal component and sand fines.
+    Kaolinite,
+    /// Nitratine (soda niter) principal component.
+    NaNO3,
+    /// Borax Na2B4O7·10H2O principal component.
+    Borax,
+    /// Atacamite Cu2Cl(OH)3 principal component (arid copper oxide zone).
+    Atacamite,
 }
 
 impl Substance {
     /// Every substance in fixed enum order (conservation audits iterate this).
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 19] = [
         Self::NaCl,
         Self::MgCl2,
         Self::CaCl2,
@@ -63,6 +77,14 @@ impl Substance {
         Self::KCl,
         Self::Fe2O3,
         Self::FeS2,
+        Self::Al2O3,
+        Self::Na2O,
+        Self::K2O,
+        Self::CaO,
+        Self::Kaolinite,
+        Self::NaNO3,
+        Self::Borax,
+        Self::Atacamite,
     ];
     pub fn formula(self) -> &'static str {
         match self {
@@ -77,6 +99,14 @@ impl Substance {
             Self::KCl => "KCl",
             Self::Fe2O3 => "Fe2O3",
             Self::FeS2 => "FeS2",
+            Self::Al2O3 => "Al2O3",
+            Self::Na2O => "Na2O",
+            Self::K2O => "K2O",
+            Self::CaO => "CaO",
+            Self::Kaolinite => "Al2Si2O5(OH)4",
+            Self::NaNO3 => "NaNO3",
+            Self::Borax => "Na2B4O7·10H2O",
+            Self::Atacamite => "Cu2Cl(OH)3",
         }
     }
     pub fn is_salt(self) -> bool {
