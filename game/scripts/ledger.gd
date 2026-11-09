@@ -28,6 +28,17 @@ var _loan_status: Label
 var _summary_note: Label
 ## The economy keeps day D - 89 through today as booked (W4).
 const DETAIL_DAYS := 90
+## Ledger entries on screen and their rows, oldest first (W4.1). Each update
+## changes only the rows that differ: entries booked since the last update,
+## and the old entries merged into summary rows. Rebuilding every row on each
+## day overflowed Godot's message queue when many days ran with this screen
+## open (docs/godot/W3_1.md).
+var _shown: Array = []
+var _row_nodes: Array = []
+var _next_row_id := 0
+var _loans_shown: Array = []
+## A change arrived while the screen was hidden; update when it is shown.
+var _pending := false
 
 
 func _ready() -> void:
@@ -71,12 +82,26 @@ func _ready() -> void:
 	var source := Bar.workspace(self)
 	if source != null and source.has_signal("changed"):
 		source.connect("changed", refresh)
+	visibility_changed.connect(_on_visibility_changed)
 	refresh()
 
 
+func _on_visibility_changed() -> void:
+	if _pending and is_visible_in_tree():
+		refresh()
+
+
+## Updates only while shown, and only what changed.
 func refresh() -> void:
+	if not is_visible_in_tree():
+		_pending = true
+		return
+	_pending = false
 	state = Bar.read_state(self)
-	_render_loans()
+	var loans := [state.get("loans", []), state.get("loan_quotes", []), int(state.get("arrears_total", 0))]
+	if loans != _loans_shown:
+		_loans_shown = loans
+		_render_loans()
 	var income := int(state.get("month_income", 0))
 	var expenses := absi(int(state.get("month_expenses", 0)))
 	_income.text = Bar.money(income, true)
@@ -85,36 +110,123 @@ func refresh() -> void:
 	_income.add_theme_color_override("font_color", Color("6CC96B"))
 	_expenses.add_theme_color_override("font_color", Color("E3564C"))
 	_net.add_theme_color_override("font_color", Color("E3564C") if income < expenses else Color("6CC96B"))
-	var previous_scroll := _scroll.scroll_vertical
-	var entries: Array = state.get("ledger", []).duplicate()
-	# Only entries booked to a planet region need the planet's names.
-	var names := region_names() if entries.any(func(e): return e.get("region") is Dictionary) else {}
-	View.clear(_rows)
-	var summarized := false
-	entries.reverse()
-	for index in range(entries.size()):
-		var entry: Dictionary = entries[index]
-		var row_panel := PanelContainer.new()
-		row_panel.name = "LedgerEntry%d" % index
-		row_panel.theme_type_variation = "DataRow" if index % 2 == 0 else "DataRowAlt"
-		row_panel.custom_minimum_size.y = 28
-		_rows.add_child(row_panel)
-		var line := View.row(row_panel)
-		var amount := int(entry.get("amount", 0))
-		var category := str(entry.get("category", ""))
-		var category_label := str(CATEGORIES.get(category, category if category in CATEGORIES.values() else tr("ledger.refresh.category_label")))
-		category_label = region_item(category_label, entry.get("region"), names)
-		var description := SavedText.ledger(entry.get("description", ""))
-		var summary: Variant = entry.get("summary")
-		if summary is Dictionary:
-			# Summary rows lead with Σ so they never rely on color alone.
-			summarized = true
-			description = "Σ " + tr("ledger.summary_row") % [description, int(summary.get("first_day", 0)), int(summary.get("last_day", 0)), int(summary.get("count", 0))]
-		var amount_label := _cells(line, tr("ledger.refresh.amount_label") % int(entry.get("day", 1)), category_label, description, Bar.money(amount, true))
-		amount_label.add_theme_color_override("font_color", Color("E3564C") if amount < 0 else Color("6CC96B"))
+	var entries: Array = state.get("ledger", [])
+	render_entries(entries)
+	var summarized: bool = not entries.is_empty() and entries[0].get("summary") is Dictionary
 	_summary_note.visible = summarized
 	_summary_note.text = tr("ledger.summary_note") % maxi(int(state.get("day", 1)) - (DETAIL_DAYS - 1), 1) if summarized else ""
+
+
+## Show `entries` (the economy's ledger, oldest first; summary rows lead) by
+## changing only the rows that differ from those shown. The rows kept in
+## place are the longest run of shown entries found again in `entries`
+## after the unchanged leading rows. Returns whether anything changed.
+func render_entries(entries: Array) -> bool:
+	var old := _shown
+	var prefix := 0
+	var common := mini(old.size(), entries.size())
+	while prefix < common and old[prefix] == entries[prefix]:
+		prefix += 1
+	if prefix == old.size() and prefix == entries.size():
+		return false
+	# After the prefix: the shown rows that stay are a run ending at the last
+	# shown entry (later rows are only appended), found at `found` in entries.
+	var rest := old.size() - prefix
+	var kept := 0
+	var found := -1
+	if rest > 0:
+		var last: Dictionary = old[old.size() - 1]
+		for at in range(prefix, entries.size()):
+			if entries[at] != last:
+				continue
+			var length := 1
+			while length < rest and at - length >= prefix and old[old.size() - 1 - length] == entries[at - length]:
+				length += 1
+			if length > kept:
+				kept = length
+				found = at
+			if kept == rest:
+				break
+	var removed := rest - kept
+	var inserted := (found - kept + 1 - prefix) if kept > 0 else entries.size() - prefix
+	var previous_scroll := _scroll.scroll_vertical
+	for index in range(prefix, prefix + removed):
+		var gone: Node = _row_nodes[index]
+		_rows.remove_child(gone)
+		gone.free()
+	var nodes: Array = _row_nodes.slice(0, prefix)
+	var created := {}
+	var names: Variant = null
+	for index in range(prefix, entries.size()):
+		var from_old := index - prefix - inserted
+		if from_old >= 0 and from_old < kept:
+			nodes.append(_row_nodes[prefix + removed + from_old])
+			continue
+		var entry: Dictionary = entries[index]
+		# Only entries booked to a planet region need the planet's names.
+		if names == null and entry.get("region") is Dictionary:
+			names = region_names()
+		var row := _row(entry, {} if names == null else names)
+		created[index] = true
+		nodes.append(row)
+	# Children are newest first. Adding from the newest down, every newer
+	# row is already in place, so a new row goes right after them.
+	var total := nodes.size()
+	for index in range(total - 1, -1, -1):
+		if created.has(index):
+			_rows.add_child(nodes[index])
+			_rows.move_child(nodes[index], total - 1 - index)
+	for index in range(prefix, total):
+		var variation := "DataRow" if index % 2 == 0 else "DataRowAlt"
+		var row: PanelContainer = nodes[index]
+		if row.theme_type_variation != variation:
+			row.theme_type_variation = variation
+	_row_nodes = nodes
+	_shown = entries
 	_scroll.set_deferred("scroll_vertical", previous_scroll)
+	return true
+
+
+## Day, category, description and amount of an entry as the row shows them.
+func row_text(entry: Dictionary, names: Dictionary) -> PackedStringArray:
+	var category := str(entry.get("category", ""))
+	var category_label := str(CATEGORIES.get(category, category if category in CATEGORIES.values() else tr("ledger.refresh.category_label")))
+	category_label = region_item(category_label, entry.get("region"), names)
+	var description := SavedText.ledger(entry.get("description", ""))
+	var summary: Variant = entry.get("summary")
+	if summary is Dictionary:
+		# Summary rows lead with Σ so they never rely on color alone.
+		var first_day := int(summary.get("first_day", 0))
+		var last_day := int(summary.get("last_day", 0))
+		var count := int(summary.get("count", 0))
+		if first_day == last_day:
+			description = "Σ " + tr("ledger.summary_row_single") % [description, first_day, count]
+		else:
+			description = "Σ " + tr("ledger.summary_row") % [description, first_day, last_day, count]
+	return PackedStringArray([tr("ledger.refresh.amount_label") % int(entry.get("day", 1)), category_label, description, Bar.money(int(entry.get("amount", 0)), true)])
+
+
+## The texts of the rows on screen, newest first (tests compare them with
+## `row_text` of the ledger).
+func shown_texts() -> Array:
+	var texts := []
+	for row: Node in _rows.get_children():
+		var line := row.get_child(0)
+		texts.append(PackedStringArray(line.get_children().map(func(label: Label): return label.text)))
+	return texts
+
+
+func _row(entry: Dictionary, names: Dictionary) -> PanelContainer:
+	var row_panel := PanelContainer.new()
+	row_panel.name = "LedgerEntry%d" % _next_row_id
+	_next_row_id += 1
+	row_panel.custom_minimum_size.y = 28
+	var line := View.row(row_panel)
+	var text := row_text(entry, names)
+	var amount := int(entry.get("amount", 0))
+	var amount_label := _cells(line, text[0], text[1], text[2], text[3])
+	amount_label.add_theme_color_override("font_color", Color("E3564C") if amount < 0 else Color("6CC96B"))
+	return row_panel
 
 ## Region names by planet region number, from the native planet view.
 func region_names() -> Dictionary:

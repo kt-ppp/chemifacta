@@ -42,6 +42,7 @@ fn port() -> CityMarketSettings {
             },
         ],
         exports,
+        maximum_active_orders: None,
     }
 }
 
@@ -464,4 +465,120 @@ fn a_month_longer_than_the_detail_window_is_refused() {
         )
         .is_err()
     );
+}
+
+/// Every order session of a schema 3 archive (the state's and the
+/// snapshot's written orders).
+fn sessions(json: &mut Value) -> Vec<&mut serde_json::Map<String, Value>> {
+    let mut out = Vec::new();
+    let Value::Object(root) = json else { panic!() };
+    let mut state_orders = None;
+    let mut base_orders = None;
+    for (key, value) in root.iter_mut() {
+        match key.as_str() {
+            "state" => state_orders = value.get_mut("orders"),
+            "base" => base_orders = value.get_mut("orders"),
+            _ => {}
+        }
+    }
+    for orders in [state_orders, base_orders].into_iter().flatten() {
+        for order in orders.as_array_mut().unwrap() {
+            if let Some(session) = order.get_mut("session") {
+                out.push(session.as_object_mut().unwrap());
+            }
+        }
+    }
+    out
+}
+
+/// W4.1: a session's inspection definition is left out of the archive when
+/// it is the one regenerated from the order; the archive written with every
+/// definition (W4) loads to the same economy and re-saves in the short form.
+#[test]
+fn order_sessions_omit_regenerable_definitions_and_both_forms_load_alike() {
+    for days in [10, 75] {
+        let mut current = Economy::new(11).unwrap();
+        let mut legacy = Economy::new_legacy_archive(11).unwrap();
+        for e in [&mut current, &mut legacy] {
+            let id = e.player_view().orders[0].id.clone();
+            e.accept_order(&id).unwrap();
+            // A short lot: the inspection is recorded and draws from the RNG.
+            let _ = e.submit_order(&id, &lot("NaCl", 1.0));
+        }
+        while current.day() < days {
+            business_day(&mut current);
+            business_day(&mut legacy);
+        }
+        let short = save(&current);
+        let mut json: Value = serde_json::from_slice(&short).unwrap();
+        assert_eq!(json.get("base").is_some(), days > 30);
+        let written = sessions(&mut json);
+        assert!(
+            written.len() >= 2,
+            "{days} days: {} sessions",
+            written.len()
+        );
+        assert!(written.iter().all(|s| !s.contains_key("definition")));
+        assert!(
+            written
+                .iter()
+                .any(|s| !s["submissions"].as_array().unwrap().is_empty()),
+            "an inspected session"
+        );
+        // The same history's definitions, as every archive wrote them before.
+        let old: Value = serde_json::from_slice(&save(&legacy)).unwrap();
+        let definitions: std::collections::BTreeMap<String, Value> = old["state"]["orders"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|o| {
+                (
+                    o["definition"]["id"].as_str().unwrap().to_owned(),
+                    o["session"]["definition"].clone(),
+                )
+            })
+            .collect();
+        let mut full = json.clone();
+        let ids: Vec<String> = ["state", "base"]
+            .iter()
+            .filter_map(|k| json[k]["orders"].as_array())
+            .flatten()
+            .filter(|o| o.is_object())
+            .map(|o| o["definition"]["id"].as_str().unwrap().to_owned())
+            .collect();
+        let mut full_sessions = sessions(&mut full);
+        assert_eq!(full_sessions.len(), ids.len());
+        for (session, id) in full_sessions.iter_mut().zip(&ids) {
+            let definition = definitions[id].clone();
+            assert!(definition.is_object(), "{id}");
+            session.insert("definition".into(), definition);
+        }
+        let full = serde_json::to_vec(&full).unwrap();
+        assert!(full.len() > short.len() + 2_000 * ids.len());
+        let from_short = load(&short);
+        let from_full = load(&full);
+        assert_eq!(from_short, current);
+        assert_eq!(from_full, current);
+        assert_eq!(save(&from_full), short);
+        assert_eq!(save(&from_short), short);
+        // A changed order is not hidden by the regenerated definition: the
+        // replay from the start gives the original. (Past a snapshot the
+        // snapshot shares the settled order by index, and the snapshot's
+        // own history is not in the archive: W4.md, 残課題.)
+        if days <= 30 {
+            let mut changed = json.clone();
+            changed["state"]["orders"][0]["definition"]["minimum_mass_fraction"] = json!(0.5);
+            assert!(serde_json::from_value::<Economy>(changed).is_err());
+        }
+    }
+    // Schema 2 always holds the definitions.
+    let mut legacy = Economy::new_legacy_archive(11).unwrap();
+    business_day(&mut legacy);
+    let mut old: Value = serde_json::from_slice(&save(&legacy)).unwrap();
+    assert!(serde_json::from_value::<Economy>(old.clone()).is_ok());
+    old["state"]["orders"][0]["session"]
+        .as_object_mut()
+        .unwrap()
+        .remove("definition");
+    assert!(serde_json::from_value::<Economy>(old).is_err());
 }

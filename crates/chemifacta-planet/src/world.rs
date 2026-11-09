@@ -488,6 +488,8 @@ impl World {
                 },
             ],
             exports,
+            // Absent in slot settings saved before W4.1: the founding cap.
+            maximum_active_orders: market.maximum_active_orders,
         })
     }
     /// Open the city market of every established region beyond the founding

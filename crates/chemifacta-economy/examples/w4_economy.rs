@@ -98,6 +98,7 @@ fn city() -> CityMarketSettings {
             },
         ],
         exports: ExportSettings::bundled().unwrap(),
+        maximum_active_orders: None,
     }
 }
 

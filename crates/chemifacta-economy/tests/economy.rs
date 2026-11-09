@@ -456,9 +456,21 @@ fn soda_uses_existing_direct_solid_assay_and_large_delivery_rewards_once() {
         e.submit_order(SODA_ORDER_ID, &sample(&[("Na2CO3", 201.0)]))
             .is_err()
     );
+    // The archive leaves out a definition regenerated from the order (W4.1);
+    // the schema 2 form of the same order writes it.
     let backend = snapshot(&e);
+    assert!(
+        backend["state"]["orders"][1]["session"]
+            .get("definition")
+            .is_none()
+    );
+    let mut legacy = Economy::new_legacy_archive(42).unwrap();
+    legacy.accept_order(SODA_ORDER_ID).unwrap();
+    legacy
+        .submit_order(SODA_ORDER_ID, &sample(&[("Na2CO3", 201.0)]))
+        .unwrap();
     assert_eq!(
-        backend["state"]["orders"][1]["session"]["definition"]["inspection"]["assay"]["mode"],
+        snapshot(&legacy)["state"]["orders"][1]["session"]["definition"]["inspection"]["assay"]["mode"],
         "direct_solid"
     );
     let d = ChallengeDefinition::builtin_salt_lake().unwrap();

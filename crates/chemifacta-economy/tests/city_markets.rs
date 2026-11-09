@@ -42,6 +42,7 @@ fn port(population: u64, cap_kg: f64) -> CityMarketSettings {
             },
         ],
         exports,
+        maximum_active_orders: None,
     }
 }
 
@@ -269,6 +270,74 @@ fn open_orders_are_capped_per_city() {
         .filter(|o| o.region == 2)
         .count();
     assert_eq!(city, 6, "the port fills its own six places");
+}
+
+/// W4.1: a city's own cap (provisional) bounds only that city's open
+/// orders; the founding region's orders are those of the uncapped economy.
+#[test]
+fn a_city_cap_bounds_only_its_own_orders() {
+    let open_in = |e: &Economy, city: u32| {
+        e.player_view()
+            .orders
+            .into_iter()
+            .filter(|o| {
+                o.region == city && matches!(o.state, OrderState::Offered | OrderState::Accepted)
+            })
+            .count()
+    };
+    let home = |e: &Economy| {
+        e.player_view()
+            .orders
+            .into_iter()
+            .filter(|o| o.region == 1)
+            .collect::<Vec<_>>()
+    };
+    let mut wide = Economy::new(7).unwrap();
+    wide.open_city_market(2, port(42_000, 60_000.0)).unwrap();
+    let mut capped = Economy::new(7).unwrap();
+    let three = CityMarketSettings {
+        maximum_active_orders: Some(3),
+        ..port(42_000, 60_000.0)
+    };
+    capped.open_city_market(2, three.clone()).unwrap();
+    let mut most = 0;
+    for _ in 0..200 {
+        wide.advance_day(0).unwrap();
+        capped.advance_day(0).unwrap();
+        assert!(open_in(&capped, 2) <= 3);
+        most = most.max(open_in(&capped, 2));
+        assert_eq!(home(&capped), home(&wide));
+        assert_eq!(capped.market_view(), wide.market_view());
+    }
+    assert_eq!(most, 3, "the port fills its three places");
+    assert_eq!(open_in(&wide, 2), 6);
+    // The cap is part of the replayed opening; a tampered cap is rejected.
+    let bytes = serde_json::to_vec(&capped).unwrap();
+    let restored: Economy = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(serde_json::to_vec(&restored).unwrap(), bytes);
+    let text = String::from_utf8(bytes).unwrap();
+    assert!(text.contains("\"maximum_active_orders\":3"));
+    let tampered = text.replacen(
+        "\"maximum_active_orders\":3",
+        "\"maximum_active_orders\":4",
+        1,
+    );
+    assert!(serde_json::from_str::<Economy>(&tampered).is_err());
+    // A city without the field (opened before W4.1) writes no field.
+    let wide: serde_json::Value = serde_json::to_value(&wide).unwrap();
+    let settings = wide["state"]["cities"]["2"]["settings"]
+        .as_object()
+        .unwrap();
+    assert!(settings.contains_key("population"));
+    assert!(!settings.contains_key("maximum_active_orders"));
+    for bad in [0, 21] {
+        let mut e = Economy::new(7).unwrap();
+        let settings = CityMarketSettings {
+            maximum_active_orders: Some(bad),
+            ..three.clone()
+        };
+        assert!(e.open_city_market(2, settings).is_err());
+    }
 }
 
 #[test]

@@ -12,11 +12,27 @@ pub const SEED: u64 = 0x4348_454d;
 pub fn planet(seed: u64) -> World {
     planet_with(Economy::new(12).unwrap(), seed)
 }
-pub fn planet_with(mut economy: Economy, seed: u64) -> World {
+pub fn planet_with(economy: Economy, seed: u64) -> World {
+    planet_with_config(PlanetConfig::bundled().unwrap(), economy, seed)
+}
+pub fn planet_with_config(config: PlanetConfig, mut economy: Economy, seed: u64) -> World {
     economy
         .credit(LedgerCategory::Sale, 100_000_000, "W1 benchmark capital")
         .unwrap();
-    World::new(PlanetConfig::bundled().unwrap(), seed, economy).unwrap()
+    World::new(config, seed, economy).unwrap()
+}
+
+/// The bundled planet without the W4.1 per-city order caps: every city keeps
+/// the founding market's cap, and the slot settings write their pre-W4.1
+/// bytes (fixtures written before W4.1).
+pub fn config_before_w4_1() -> PlanetConfig {
+    let mut config = PlanetConfig::bundled().unwrap();
+    for slot in &mut config.slots {
+        if let Some(market) = &mut slot.market {
+            market.maximum_active_orders = None;
+        }
+    }
+    config
 }
 
 pub fn advance_until(world: &mut World, mut done: impl FnMut(&World) -> bool) {
@@ -106,7 +122,10 @@ pub fn three_regions(seed: u64) -> World {
 /// regions 3 and 2 opened in turn, then 4-6 together (factory sites), three
 /// surveyed pilot factories in each of regions 1-3 and none in 4-6.
 pub fn six_regions(economy: Economy) -> World {
-    let mut world = planet_with(economy, SEED);
+    six_regions_with(PlanetConfig::bundled().unwrap(), economy)
+}
+pub fn six_regions_with(config: PlanetConfig, economy: Economy) -> World {
+    let mut world = planet_with_config(config, economy, SEED);
     open(&mut world, 3, BaseKind::FactorySite);
     open(&mut world, 2, BaseKind::FactorySite);
     for region in [4, 5, 6] {

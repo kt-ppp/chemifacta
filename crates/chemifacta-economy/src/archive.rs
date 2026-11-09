@@ -17,6 +17,11 @@
 //! - `commands`: the log after `base`; a run of ledger posts is
 //!   `[first row, count]` into the current ledger, whose detail rows keep
 //!   every entry since the snapshot.
+//! - orders (W4.1): an order's assay session omits its inspection
+//!   `definition` when it is exactly (byte for byte) the one regenerated
+//!   from the order's definition; loading regenerates it. Sessions written
+//!   with the definition (schema 3 before W4.1, or one that differs) load
+//!   as written. Schema 2 always writes and requires the definition.
 use std::{
     collections::{BTreeMap, HashMap},
     fmt,
@@ -33,9 +38,9 @@ use serde::{
 };
 
 use crate::{
-    Command, EconomyConfig, EconomyError, LEGACY_SCHEMA, LedgerCategory, LedgerEntry, LedgerRegion,
-    LedgerSummary, MAX_MONEY, Order, OrderDefinition, OrderGenerator, PendingSale, SCHEMA,
-    SNAPSHOT_INTERVAL_DAYS, SaveData, State,
+    ChallengeSession, Command, EconomyConfig, EconomyError, LEGACY_SCHEMA, LedgerCategory,
+    LedgerEntry, LedgerRegion, LedgerSummary, MAX_MONEY, Order, OrderDefinition, OrderGenerator,
+    OrderState, PendingSale, SCHEMA, SNAPSHOT_INTERVAL_DAYS, SaveData, State,
     chunked::Chunked,
     export::ExportState,
     ledger::{self, DETAIL_DAYS, Ledger},
@@ -59,7 +64,7 @@ pub(crate) fn serialize<S: Serializer>(data: &SaveData, serializer: S) -> Result
             seed: data.seed,
             config: &data.config,
             definitions: &data.definitions,
-            state: StateOut::new(&data.state, Rows(&data.state.ledger)),
+            state: StateOut::new(&data.state, Rows(&data.state.ledger), false),
             commands: Seq(&data.commands),
         }
         .serialize(serializer);
@@ -80,7 +85,7 @@ pub(crate) fn serialize<S: Serializer>(data: &SaveData, serializer: S) -> Result
         definitions: &data.definitions,
         ledger_keys: dict.keys.iter().map(|k| KeyOut(*k)).collect(),
         ledger_days: dict.days,
-        state: StateOut::new(&data.state, ledger),
+        state: StateOut::new(&data.state, ledger, true),
         base,
         commands,
     }
@@ -121,7 +126,7 @@ struct StateOut<'a, L: Serialize> {
     gross_income: u64,
     gross_expenses: u64,
     ledger: L,
-    orders: &'a [Order],
+    orders: OrdersOut<'a>,
     generator: &'a OrderGenerator,
     pending_sales: &'a [PendingSale],
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -135,14 +140,17 @@ struct StateOut<'a, L: Serialize> {
 }
 
 impl<'a, L: Serialize> StateOut<'a, L> {
-    fn new(state: &'a State, ledger: L) -> Self {
+    fn new(state: &'a State, ledger: L, compact: bool) -> Self {
         Self {
             day: state.day,
             funds: state.funds,
             gross_income: state.gross_income,
             gross_expenses: state.gross_expenses,
             ledger,
-            orders: &state.orders,
+            orders: OrdersOut {
+                orders: &state.orders,
+                compact,
+            },
             generator: &state.generator,
             pending_sales: &state.pending_sales,
             market: state.market.as_ref(),
@@ -441,9 +449,78 @@ impl Serialize for OrderOut<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             Self::Index(i) => i.serialize(serializer),
-            Self::Order(order) => order.serialize(serializer),
+            Self::Order(order) => CompactOrder(order).serialize(serializer),
         }
     }
+}
+
+/// The orders of a state: as stored (schema 2) or with regenerable session
+/// definitions omitted (schema 3).
+struct OrdersOut<'a> {
+    orders: &'a [Order],
+    compact: bool,
+}
+
+impl Serialize for OrdersOut<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.compact {
+            serializer.collect_seq(self.orders.iter().map(CompactOrder))
+        } else {
+            serializer.collect_seq(self.orders)
+        }
+    }
+}
+
+/// An order whose session omits its inspection definition when that is
+/// exactly the one regenerated from the order's definition (W4.1).
+struct CompactOrder<'a>(&'a Order);
+
+impl Serialize for CompactOrder<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        #[derive(Serialize)]
+        struct Out<'a> {
+            definition: &'a OrderDefinition,
+            state: &'a OrderState,
+            accepted_day: Option<u64>,
+            deadline_day: Option<u64>,
+            session: serde_json::Value,
+        }
+        let order = self.0;
+        match compact_session(order).map_err(S::Error::custom)? {
+            Some(session) => Out {
+                definition: &order.definition,
+                state: &order.state,
+                accepted_day: order.accepted_day,
+                deadline_day: order.deadline_day,
+                session,
+            }
+            .serialize(serializer),
+            None => order.serialize(serializer),
+        }
+    }
+}
+
+/// The session without its definition, if the definition is regenerable.
+/// Compared as canonical JSON text (sorted keys, shortest round-trip
+/// numbers), so it holds only when the bytes are the same: -0.0 is not 0.0.
+fn compact_session(order: &Order) -> Result<Option<serde_json::Value>, String> {
+    let mut session = serde_json::to_value(&order.session).map_err(|e| e.to_string())?;
+    let map = session
+        .as_object_mut()
+        .ok_or("an order's session is not an object")?;
+    let Some(stored) = map.get("definition") else {
+        return Err("an order's session without its definition".into());
+    };
+    let Ok(regenerated) = order.definition.inspection_definition() else {
+        return Ok(None);
+    };
+    let regenerated = serde_json::to_value(regenerated).map_err(|e| e.to_string())?;
+    let text = |v: &serde_json::Value| serde_json::to_string(v).map_err(|e| e.to_string());
+    if text(stored)? != text(&regenerated)? {
+        return Ok(None);
+    }
+    map.remove("definition");
+    Ok(Some(session))
 }
 
 enum CommandOut<'a> {
@@ -549,7 +626,7 @@ struct StateIn {
     gross_income: u64,
     gross_expenses: u64,
     ledger: LedgerIn,
-    orders: Vec<Order>,
+    orders: Vec<OrderWire>,
     generator: OrderGenerator,
     pending_sales: Vec<PendingSale>,
     #[serde(default)]
@@ -639,10 +716,67 @@ impl<'de> Deserialize<'de> for CommandIn {
     }
 }
 
+/// An order as read, and whether its session's definition was omitted
+/// (regenerated here; schema 3 only).
+struct OrderWire {
+    order: Order,
+    omitted: bool,
+}
+
+impl<'de> Deserialize<'de> for OrderWire {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Raw {
+            definition: OrderDefinition,
+            state: OrderState,
+            accepted_day: Option<u64>,
+            deadline_day: Option<u64>,
+            session: serde_json::Value,
+        }
+        let raw = Raw::deserialize(deserializer)?;
+        let mut session = raw.session;
+        let map = session
+            .as_object_mut()
+            .ok_or_else(|| de::Error::custom("an order's session must be an object"))?;
+        let omitted = !map.contains_key("definition");
+        if omitted {
+            let definition = raw
+                .definition
+                .inspection_definition()
+                .map_err(de::Error::custom)?;
+            map.insert(
+                "definition".into(),
+                serde_json::to_value(definition).map_err(de::Error::custom)?,
+            );
+        }
+        // The session's own load checks run on the completed session.
+        let session = ChallengeSession::deserialize(session).map_err(de::Error::custom)?;
+        Ok(Self {
+            order: Order {
+                definition: raw.definition,
+                state: raw.state,
+                accepted_day: raw.accepted_day,
+                deadline_day: raw.deadline_day,
+                session,
+            },
+            omitted,
+        })
+    }
+}
+
+fn orders(wires: Vec<OrderWire>, may_omit: bool) -> Result<Vec<Order>, EconomyError> {
+    require(
+        may_omit || wires.iter().all(|w| !w.omitted),
+        "schema 2 order sessions must hold their definitions",
+    )?;
+    Ok(wires.into_iter().map(|w| w.order).collect())
+}
+
 /// A snapshot order: an index into the current orders, or written out.
 enum OrderIn {
     Index(u64),
-    Order(Box<Order>),
+    Order(Box<OrderWire>),
 }
 
 impl<'de> Deserialize<'de> for OrderIn {
@@ -657,7 +791,7 @@ impl<'de> Deserialize<'de> for OrderIn {
                 Ok(OrderIn::Index(v))
             }
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<OrderIn, A::Error> {
-                Order::deserialize(MapAccessDeserializer::new(map))
+                OrderWire::deserialize(MapAccessDeserializer::new(map))
                     .map(|o| OrderIn::Order(Box::new(o)))
             }
         }
@@ -713,21 +847,21 @@ fn decode(wire: WireIn) -> Result<SaveData, EconomyError> {
     }
 }
 
-fn state(input: StateIn, ledger: Ledger) -> State {
-    State {
+fn state(input: StateIn, ledger: Ledger, may_omit: bool) -> Result<State, EconomyError> {
+    Ok(State {
         day: input.day,
         funds: input.funds,
         gross_income: input.gross_income,
         gross_expenses: input.gross_expenses,
         ledger,
-        orders: input.orders,
+        orders: orders(input.orders, may_omit)?,
         generator: input.generator,
         pending_sales: input.pending_sales,
         market: input.market,
         exports: input.exports,
         loans: input.loans,
         cities: input.cities,
-    }
+    })
 }
 
 fn decode_legacy(mut wire: WireIn) -> Result<SaveData, EconomyError> {
@@ -759,7 +893,7 @@ fn decode_legacy(mut wire: WireIn) -> Result<SaveData, EconomyError> {
         config: wire.config,
         definitions: wire.definitions,
         base: None,
-        state: state(wire.state, ledger),
+        state: state(wire.state, ledger, false)?,
         commands,
     })
 }
@@ -910,7 +1044,7 @@ fn decode_current(wire: WireIn) -> Result<SaveData, EconomyError> {
         LedgerIn::Columns(c) => c,
         LedgerIn::Rows(_) => return Err(invalid("schema 3 ledger must be columns")),
     };
-    let current = state(input, dict.ledger(&columns, None)?);
+    let current = state(input, dict.ledger(&columns, None)?, true)?;
     let base = match wire.base {
         Some(base) => Some(Arc::new(decode_base(base, &current, &dict)?)),
         None => None,
@@ -1003,7 +1137,7 @@ fn decode_base(base: BaseIn, current: &State, dict: &Dictionaries) -> Result<Sta
                 .and_then(|i| current.orders.get(i))
                 .cloned()
                 .ok_or_else(|| invalid("snapshot refers to an unknown order")),
-            OrderIn::Order(order) => Ok(*order),
+            OrderIn::Order(order) => Ok(order.order),
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(State {
@@ -1083,4 +1217,46 @@ fn check_state(data: &SaveData, state: &State) -> Result<(), EconomyError> {
         state.orders.iter().all(|o| ids.insert(&o.definition.id)),
         "duplicate order",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn order(change: impl FnOnce(&mut chemifacta_challenge::ChallengeDefinition)) -> Order {
+        let definition = OrderDefinition::bundled().unwrap().remove(0);
+        let mut inspection = definition.inspection_definition().unwrap();
+        change(&mut inspection);
+        Order {
+            definition,
+            state: OrderState::Offered,
+            accepted_day: None,
+            deadline_day: None,
+            session: ChallengeSession::new(inspection, 7).unwrap(),
+        }
+    }
+
+    /// W4.1: only a definition identical to the regenerated one is left out;
+    /// any other (an older text, a different number) is written and read
+    /// back as it was.
+    #[test]
+    fn only_the_regenerated_definition_is_omitted() {
+        let same = order(|_| {});
+        let session = compact_session(&same).unwrap().unwrap();
+        assert!(session.get("definition").is_none());
+        for changed in [
+            order(|d| d.provisional_note.push('。')),
+            order(|d| d.conditions.minimum_mass_kg *= 2.0),
+        ] {
+            assert!(compact_session(&changed).unwrap().is_none());
+            let text = serde_json::to_string(&CompactOrder(&changed)).unwrap();
+            assert_eq!(text, serde_json::to_string(&changed).unwrap());
+            let wire: OrderWire = serde_json::from_str(&text).unwrap();
+            assert!(!wire.omitted && wire.order == changed);
+        }
+        let text = serde_json::to_string(&CompactOrder(&same)).unwrap();
+        assert!(text.len() + 1_000 < serde_json::to_string(&same).unwrap().len());
+        let wire: OrderWire = serde_json::from_str(&text).unwrap();
+        assert!(wire.omitted && wire.order == same);
+    }
 }

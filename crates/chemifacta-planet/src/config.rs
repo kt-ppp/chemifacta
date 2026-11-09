@@ -203,6 +203,11 @@ pub struct SlotMarket {
     pub export_freight_silver_per_kg: f64,
     /// Measured dry soda ash the city's merchant contracts per month (kg).
     pub export_monthly_cap_kg: f64,
+    /// Open orders of the city at once (W4.1, provisional). Absent (slot
+    /// settings embedded in planet saves before W4.1): the founding market's
+    /// cap, as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maximum_active_orders: Option<usize>,
 }
 
 impl SlotMarket {
@@ -214,7 +219,10 @@ impl SlotMarket {
                 && self.export_freight_silver_per_kg.is_finite()
                 && self.export_freight_silver_per_kg > 0.0
                 && self.export_monthly_cap_kg.is_finite()
-                && self.export_monthly_cap_kg > 0.0,
+                && self.export_monthly_cap_kg > 0.0
+                && self
+                    .maximum_active_orders
+                    .is_none_or(|n| (1..=20).contains(&n)),
             "slot market",
         )
     }
@@ -382,6 +390,15 @@ impl PlanetConfig {
                             && market.export_freight_silver_per_kg == soda.remote_freight_per_kg
                             && market.export_monthly_cap_kg == soda.monthly_cap_kg,
                         "slot 1 market must equal the founding economy",
+                    )?;
+                    let founding = chemifacta_economy::EconomyConfig::bundled()?
+                        .market
+                        .ok_or(PlanetError::Missing("founding market"))?;
+                    ensure(
+                        market
+                            .maximum_active_orders
+                            .is_none_or(|n| n == founding.maximum_active_orders),
+                        "slot 1 order cap must equal the founding economy",
                     )?;
                 }
             }

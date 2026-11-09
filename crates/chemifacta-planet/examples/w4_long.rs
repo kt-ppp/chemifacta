@@ -4,7 +4,8 @@
 //! Run: cargo run -p chemifacta-planet --release --example w4_long [days]
 //! Set MEASURE_W1_SEQUENTIAL=1 for one thread. With W4_LONG_LEGACY=<path> the
 //! economy is a legacy archive and the final planet is written in its pre-W4
-//! form (`save_json_legacy`) to compare with the pre-W4 revision's archive.
+//! form (`save_json_legacy`) to compare with the pre-W4 revision's archive
+//! (with the pre-W4.1 order caps: every city like the founding market).
 use std::time::Instant;
 
 use chemifacta_economy::{Economy, LedgerCategory, regional::FactorySize};
@@ -21,7 +22,17 @@ fn setup(legacy: bool) -> World {
     economy
         .credit(LedgerCategory::Sale, 100_000_000, "W1 benchmark capital")
         .unwrap();
-    let mut world = World::new(PlanetConfig::bundled().unwrap(), 0x4348_454d, economy).unwrap();
+    let mut config = PlanetConfig::bundled().unwrap();
+    if legacy {
+        // The pre-W4 revision's order rule: every city capped like the
+        // founding market (no W4.1 per-city caps).
+        for slot in &mut config.slots {
+            if let Some(market) = &mut slot.market {
+                market.maximum_active_orders = None;
+            }
+        }
+    }
+    let mut world = World::new(config, 0x4348_454d, economy).unwrap();
     for region in [3, 2] {
         world.send_expedition(region).unwrap();
         while world.knowledge().region(region).unwrap().stage != KnowledgeStage::Surveyed {

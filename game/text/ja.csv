@@ -520,6 +520,7 @@ ledger.request_loan.dialog_dialog_text_2,%sを年利 %s%% で借ります。%d �
 ledger.request_loan.button,閉じる
 ledger.request_loan.text,この操作はいまはできません。
 ledger.summary_row,%s（第 %d〜%d 日の合計・%d 件）
+ledger.summary_row_single,%s（第 %d 日の合計・%d 件）
 ledger.summary_note,第 %d 日より前の明細は、30 日ごとの合計にまとめています。
 legacy_challenge.quality_findings.bitter,苦みがある。
 legacy_challenge.quality_findings.hygroscopic,湿気を吸って固まりやすい。

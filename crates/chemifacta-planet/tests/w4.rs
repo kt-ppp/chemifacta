@@ -45,7 +45,9 @@ fn assert_same_parts(expected: &Parts, archive: &[u8]) {
 
 #[test]
 fn six_regions_match_the_pre_w4_revision_part_by_part() {
-    let start = support::six_regions(legacy_economy());
+    // The pre-W4.1 order rule (every city capped like the founding market);
+    // tests/w4_1.rs compares the bundled per-city caps with it.
+    let start = support::six_regions_with(support::config_before_w4_1(), legacy_economy());
     let mut parallel = start.clone();
     parallel.set_parallel(true);
     let mut sequential = start.clone();

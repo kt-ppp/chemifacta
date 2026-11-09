@@ -101,6 +101,10 @@ distance_km = 870
 # [slots.market] (W3) = the city's demand multipliers on the BAL2 per-capita
 # demand and its merchant's freight out of the region and monthly cap (SX1
 # law: price = remote 9 - freight - margin 1 silver/kg). All provisional.
+# maximum_active_orders (W4.1, PROVISIONAL game setting, no source) = the
+# city's open special orders at once: region 1 keeps the founding market's 6
+# (data/economy, must be equal); the other cities hold 3, so six cities do
+# not flood the orders screen and the save.
 [[slots]]
 number = 1
 kind = "salt_lake_basin"
@@ -120,6 +124,7 @@ soda_ash_demand_multiplier = 1.0
 salt_demand_multiplier = 1.0
 export_freight_silver_per_kg = 2.0
 export_monthly_cap_kg = 20000.0
+maximum_active_orders = 6
 
 [[slots]]
 number = 2
@@ -145,6 +150,7 @@ soda_ash_demand_multiplier = 2.0
 salt_demand_multiplier = 1.5
 export_freight_silver_per_kg = 1.0
 export_monthly_cap_kg = 60000.0
+maximum_active_orders = 3
 
 [[slots]]
 number = 3
@@ -170,6 +176,7 @@ soda_ash_demand_multiplier = 0.5
 salt_demand_multiplier = 1.0
 export_freight_silver_per_kg = 2.0
 export_monthly_cap_kg = 20000.0
+maximum_active_orders = 3
 
 # W1.2 generation rules (docs/planet/W1_2.md). Climate, runoff and lake
 # depth are provisional; the hot-spring water and the mineral compositions
@@ -197,6 +204,7 @@ soda_ash_demand_multiplier = 0.5
 salt_demand_multiplier = 0.8
 export_freight_silver_per_kg = 2.5
 export_monthly_cap_kg = 10000.0
+maximum_active_orders = 3
 
 [[slots]]
 number = 5
@@ -222,6 +230,7 @@ soda_ash_demand_multiplier = 1.2
 salt_demand_multiplier = 1.0
 export_freight_silver_per_kg = 1.5
 export_monthly_cap_kg = 40000.0
+maximum_active_orders = 3
 
 [[slots]]
 number = 6
@@ -245,3 +254,4 @@ soda_ash_demand_multiplier = 0.5
 salt_demand_multiplier = 1.0
 export_freight_silver_per_kg = 3.5
 export_monthly_cap_kg = 10000.0
+maximum_active_orders = 3

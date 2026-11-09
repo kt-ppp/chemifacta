@@ -172,6 +172,7 @@ func run() -> void:
 	check(sandbox.state().warehouse_available, "daily production deposited in warehouse")
 	for row: Dictionary in sandbox.state().ledger:
 		check(int(row.day) == int(sandbox.state().day), "daily operating costs use the updated day")
+	await ledger_open_for_sixty_days()
 	var quote: Dictionary = sandbox.session.market_quote()
 	# Integer silver may round a small real salt lot down to zero. Accumulate
 	# actual daily production until the client quote is payable, retaining freight.
@@ -224,3 +225,58 @@ func run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	if failures == 0: print("S SANDBOX PASS / %d checks" % checks)
 	quit(0 if failures == 0 else 1)
+
+
+## W4.1: with the ledger screen open, sixty days (without a frame between
+## them) change only the new rows; rebuilding every row each day overflowed
+## the message queue (docs/godot/W3_1.md). Rows merged into summary rows are
+## replaced and the rest kept.
+func ledger_open_for_sixty_days() -> void:
+	await navigate("ledger")
+	var ledger: Node = current_scene
+	var rows: Node = ledger.find_child("LedgerRows", true, false)
+	var texts_for := func(entries: Array) -> Array:
+		var names: Dictionary = ledger.region_names()
+		var out := []
+		for index in range(entries.size() - 1, -1, -1):
+			out.append(ledger.row_text(entries[index], names))
+		return out
+	check(ledger.shown_texts() == texts_for.call(sandbox.state().ledger), "ledger rows show the ledger")
+	var before: Array = rows.get_children()
+	var nodes_before := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var advanced := true
+	var started := Time.get_ticks_msec()
+	for day in range(60):
+		advanced = sandbox.advance_days(1).ok and advanced
+	check(advanced, "sixty days with the ledger screen open")
+	await frames()
+	var entries: Array = sandbox.state().ledger
+	var added := entries.size() - before.size()
+	check(rows.get_child_count() == entries.size() and added >= 60, "ledger rows follow sixty days of entries")
+	check(ledger.shown_texts() == texts_for.call(entries), "ledger rows equal the ledger after sixty days")
+	check(rows.get_children().slice(added) == before, "the earlier rows are kept, not rebuilt")
+	print("S SANDBOX ledger: %d rows added, %d nodes added, %d ms for sixty days" % [added, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)) - nodes_before, Time.get_ticks_msec() - started])
+	# The oldest five entries merged into a summary row of one day, then into
+	# a summary row of several days, with one new entry: the other rows stay.
+	var merged := 5
+	var single: Dictionary = entries[0].duplicate(true)
+	single.summary = {"first_day": int(entries[0].day), "last_day": int(entries[0].day), "count": merged}
+	var range_row: Dictionary = single.duplicate(true)
+	range_row.summary = {"first_day": int(entries[0].day), "last_day": int(entries[merged - 1].day) + 1, "count": merged}
+	var newest: Dictionary = entries.back().duplicate(true)
+	newest.amount = int(newest.amount) - 1
+	var kept: Array = rows.get_children().slice(0, entries.size() - merged)
+	for summary_row: Dictionary in [single, range_row]:
+		var synthetic: Array = [summary_row] + entries.slice(merged) + [newest]
+		check(ledger.render_entries(synthetic), "a merged ledger changes the rows")
+		check(ledger.shown_texts() == texts_for.call(synthetic), "merged ledger rows equal the ledger")
+		check(rows.get_children().slice(1, entries.size() - merged + 1) == kept, "merging keeps the unmerged rows")
+	var shown: Array = ledger.shown_texts()
+	check(shown.back()[2].begins_with("Σ ") and shown.back()[2].contains("〜"), "a summary row of several days")
+	ledger.render_entries([single] + entries.slice(merged))
+	var single_text: String = ledger.shown_texts().back()[2]
+	var single_expected: String = "Σ " + str(TranslationServer.translate("ledger.summary_row_single")) % [SavedText.ledger(single.description), int(single.day), merged]
+	check(single_text == single_expected and not single_text.contains("〜"), "a summary row of one day names the day once")
+	check(not ledger.render_entries([single] + entries.slice(merged)), "an unchanged ledger changes nothing")
+	ledger.refresh()
+	check(ledger.shown_texts() == texts_for.call(sandbox.state().ledger), "the ledger screen returns to the ledger")
