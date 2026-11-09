@@ -11,7 +11,7 @@ use support::archive_parts::{Parts, differences, parts};
 
 /// The economy whose archive is written in its pre-W4 form.
 fn legacy_economy() -> Economy {
-    Economy::new(12).unwrap()
+    Economy::new_legacy_archive(12).unwrap()
 }
 
 fn expected_parts() -> Parts {

@@ -2,7 +2,9 @@
 //! days after the 3 warm-up days, recording the planet and economy archive
 //! sizes and the mean day time of each window (docs/planet/W4.md).
 //! Run: cargo run -p chemifacta-planet --release --example w4_long [days]
-//! Set MEASURE_W1_SEQUENTIAL=1 for one thread.
+//! Set MEASURE_W1_SEQUENTIAL=1 for one thread. With W4_LONG_LEGACY=<path> the
+//! economy is a legacy archive and the final planet is written in its pre-W4
+//! form (`save_json_legacy`) to compare with the pre-W4 revision's archive.
 use std::time::Instant;
 
 use chemifacta_economy::{Economy, LedgerCategory, regional::FactorySize};
@@ -10,8 +12,12 @@ use chemifacta_industry::{public::PublicScenario, scenario::fully_surveyed_knowl
 use chemifacta_planet::*;
 use chemifacta_process::soda::{SodaRoute, SodaSettings};
 
-fn setup() -> World {
-    let mut economy = Economy::new(12).unwrap();
+fn setup(legacy: bool) -> World {
+    let mut economy = if legacy {
+        Economy::new_legacy_archive(12).unwrap()
+    } else {
+        Economy::new(12).unwrap()
+    };
     economy
         .credit(LedgerCategory::Sale, 100_000_000, "W1 benchmark capital")
         .unwrap();
@@ -78,7 +84,8 @@ fn main() {
         .and_then(|a| a.parse().ok())
         .unwrap_or(365);
     let sequential = std::env::var("MEASURE_W1_SEQUENTIAL").is_ok_and(|v| v == "1");
-    let mut world = setup();
+    let legacy = std::env::var("W4_LONG_LEGACY").ok();
+    let mut world = setup(legacy.is_some());
     world.set_parallel(!sequential);
     for _ in 0..3 {
         world.advance_day().unwrap();
@@ -89,7 +96,11 @@ fn main() {
     let mut produced = 0usize;
     for day in 1..=days {
         let report = world.advance_day().unwrap();
-        produced += report.regions.values().map(|r| r.produced.len()).sum::<usize>();
+        produced += report
+            .regions
+            .values()
+            .map(|r| r.produced.len())
+            .sum::<usize>();
         if marks.contains(&day) && day > since {
             let ms = window.elapsed().as_secs_f64() * 1000.0 / f64::from(day - since);
             let economy = serde_json::to_vec(world.economy()).unwrap().len();
@@ -99,7 +110,10 @@ fn main() {
             let t = Instant::now();
             let loaded = World::load_json(&planet).unwrap();
             let load_ms = t.elapsed().as_secs_f64() * 1000.0;
-            assert_eq!(loaded.save_json().unwrap(), planet);
+            // A legacy economy is migrated to the W4 archive on loading.
+            if legacy.is_none() {
+                assert_eq!(loaded.save_json().unwrap(), planet);
+            }
             let view = world.economy().player_view();
             let summaries = view.ledger.iter().filter(|e| e.summary.is_some()).count();
             println!(
@@ -112,5 +126,8 @@ fn main() {
             since = day;
             window = Instant::now();
         }
+    }
+    if let Some(path) = legacy {
+        std::fs::write(path, world.save_json_legacy().unwrap()).unwrap();
     }
 }
