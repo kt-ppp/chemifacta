@@ -2266,6 +2266,21 @@ impl RegionalIndustry {
         ensure(bytes.len() <= 128 * 1024 * 1024, "regional save too large")?;
         Ok(bytes)
     }
+    /// This runtime archive with the environment in its pre-W4 version 2
+    /// form: byte for byte what the pre-W4 implementation wrote for the same
+    /// state (fixtures that compare with it). `load_json` reads both.
+    #[doc(hidden)]
+    pub fn save_json_legacy(&self) -> Result<Vec<u8>> {
+        struct Reset;
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                LEGACY_ENVIRONMENT.with(|legacy| legacy.set(false));
+            }
+        }
+        LEGACY_ENVIRONMENT.with(|legacy| legacy.set(true));
+        let _reset = Reset;
+        self.save_json()
+    }
     /// Missing/old runtime data is rejected; legacy migration must be explicit.
     pub fn load_json(bytes: &[u8], region: &Region) -> Result<Self> {
         ensure(bytes.len() <= 128 * 1024 * 1024, "regional save too large")?;
@@ -2411,14 +2426,23 @@ impl ArchivedJson {
         }
     }
 }
+thread_local! {
+    /// Set only inside `save_json_legacy` on this thread.
+    static LEGACY_ENVIRONMENT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 mod environment_save {
     use super::*;
     pub fn serialize<S: serde::Serializer>(
         s: &Environment,
         serializer: S,
     ) -> std::result::Result<S::Ok, S::Error> {
+        let bytes = if LEGACY_ENVIRONMENT.with(std::cell::Cell::get) {
+            s.save_json_v2()
+        } else {
+            s.save_json()
+        };
         let value: serde_json::Value =
-            serde_json::from_slice(&s.save_json().map_err(serde::ser::Error::custom)?)
+            serde_json::from_slice(&bytes.map_err(serde::ser::Error::custom)?)
                 .map_err(serde::ser::Error::custom)?;
         value.serialize(serializer)
     }

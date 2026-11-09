@@ -978,6 +978,17 @@ impl World {
     /// M14 runtime archives, embedded byte-exact), shipments in transit and
     /// the economy.
     pub fn save_json(&self) -> Result<Vec<u8>> {
+        self.save_with(false)
+    }
+    /// The planet archive with every embedded part in its pre-W4 form (M10
+    /// world version 1, environment version 2), byte for byte what the pre-W4
+    /// implementation wrote for the same state when the economy is a legacy
+    /// archive (fixtures that compare with it). `load_json` reads both.
+    #[doc(hidden)]
+    pub fn save_json_legacy(&self) -> Result<Vec<u8>> {
+        self.save_with(true)
+    }
+    fn save_with(&self, legacy: bool) -> Result<Vec<u8>> {
         #[derive(Serialize)]
         struct RegionOut {
             number: RegionNumber,
@@ -1008,8 +1019,16 @@ impl World {
             .map(|(&number, s)| {
                 Ok(RegionOut {
                     number,
-                    world: raw(s.region.save_json()?)?,
-                    runtime: raw(s.industry.save_json()?)?,
+                    world: raw(if legacy {
+                        s.region.save_json_legacy()?
+                    } else {
+                        s.region.save_json()?
+                    })?,
+                    runtime: raw(if legacy {
+                        s.industry.save_json_legacy()?
+                    } else {
+                        s.industry.save_json()?
+                    })?,
                 })
             })
             .collect::<Result<Vec<_>>>()?;

@@ -18,6 +18,26 @@ fn main() {
     let t = Instant::now();
     let saved = world.save_json().unwrap();
     println!("save_json: {:.1} ms ({} bytes)", ms(t, 1), saved.len());
+    let legacy = world.save_json_legacy().unwrap();
+    println!(
+        "legacy save identical to the loaded bytes: {}; new -> load -> legacy identical: {}",
+        legacy == bytes,
+        World::load_json(&saved)
+            .unwrap()
+            .save_json_legacy()
+            .unwrap()
+            == bytes
+    );
+    for (n, s) in world.regions() {
+        println!(
+            "  region {n}: world {} (legacy {}), runtime {} (legacy {}), environment {}",
+            s.region().save_json().unwrap().len(),
+            s.region().save_json_legacy().unwrap().len(),
+            s.industry().save_json().unwrap().len(),
+            s.industry().save_json_legacy().unwrap().len(),
+            s.industry().environment().save_json().unwrap().len()
+        );
+    }
     let n = 5;
     let days: u32 = std::env::args()
         .nth(2)

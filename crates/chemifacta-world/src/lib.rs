@@ -2,6 +2,7 @@
 //! fictional geology, model limits, units, conservation boundaries and APIs.
 #![forbid(unsafe_code)]
 
+mod archive;
 mod generation;
 mod knowledge;
 mod landscape;
