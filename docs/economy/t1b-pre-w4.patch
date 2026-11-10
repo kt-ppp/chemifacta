@@ -1,0 +1,563 @@
+diff --git a/crates/chemifacta-economy/src/regional.rs b/crates/chemifacta-economy/src/regional.rs
+index e168e71..2ae14c5 100644
+--- a/crates/chemifacta-economy/src/regional.rs
++++ b/crates/chemifacta-economy/src/regional.rs
+@@ -638,7 +638,7 @@ impl RegionalIndustry {
+         let dimensions = size.dimensions_scaled(design_factor)?;
+         validate_recovery_hardware(settings.ammonia_recovery_conditions.as_ref())?;
+         self.check_region(region)?;
+-        let topology = PublicScenario::build(region, region.knowledge()).map_err(error)?;
++        let topology = self.planning_topology(region)?;
+         ensure(
+             topology.candidates.contains(&candidate),
+             "unknown public candidate",
+@@ -857,9 +857,8 @@ impl RegionalIndustry {
+         let mut next = self.clone();
+         let mut world = region.clone();
+         let mut account = economy.clone();
+-        let topology = PublicScenario::build(&world, world.knowledge()).map_err(error)?;
+-        // Add surveyed links without replacing active reservations or stock.
+-        next.refresh_network(topology)?;
++        // T1b (T1b patch for the W4 fixture): today's map.
++        next.refresh_public(&world)?;
+         let id = world
+             .truth()
+             .facilities()
+@@ -935,6 +934,43 @@ impl RegionalIndustry {
+         *economy = account;
+         Ok(id)
+     }
++    /// T1b (T1b patch for the W4 fixture): bring the saved network to today's
++    /// public map and return the links freight cannot take today.
++    fn refresh_public(
++        &mut self,
++        region: &Region,
++    ) -> Result<std::collections::BTreeSet<chemifacta_logistics::LinkId>> {
++        let topology = PublicScenario::build(region, region.knowledge()).map_err(error)?;
++        let mut closed = self
++            .logistics
++            .refresh_links(&topology.network, |id| id.0 < 3_000_000_000)?;
++        closed.extend(
++            self.logistics
++                .network()
++                .submerged_links(&t1b_water_surface(region)?),
++        );
++        Ok(closed)
++    }
++    fn planning_topology(&self, region: &Region) -> Result<PublicScenario> {
++        let topology = PublicScenario::build(region, region.knowledge()).map_err(error)?;
++        let mut logistics = self.logistics.clone();
++        let mut closed = logistics.refresh_links(&topology.network, |id| id.0 < 3_000_000_000)?;
++        closed.extend(
++            logistics
++                .network()
++                .submerged_links(&t1b_water_surface(region)?),
++        );
++        let network = logistics
++            .network()
++            .without_links(&closed, logistics.catalog())?;
++        Ok(PublicScenario {
++            network,
++            catalog: topology.catalog,
++            terminals: topology.terminals,
++            candidates: topology.candidates,
++        })
++    }
++    #[allow(dead_code)]
+     fn refresh_network(&mut self, topology: PublicScenario) -> Result<()> {
+         // M11 state has intentionally no mutable network API. Rebuild through
+         // its validated save format, preserving every stock/reservation/ledger.
+@@ -1146,6 +1182,8 @@ impl RegionalIndustry {
+             funds -= upkeep;
+             charges.push((LedgerCategory::Upkeep, upkeep, crate::saved::LEDGER_UPKEEP.into()));
+         }
++        // T1b (T1b patch for the W4 fixture).
++        let closed = self.refresh_public(region)?;
+         let mut crews = 0u64;
+         for id in self.factories.keys().copied().collect::<Vec<_>>() {
+             let mut factory = self.factories.remove(&id).expect("factory id");
+@@ -1245,7 +1283,15 @@ impl RegionalIndustry {
+                 if stocked >= lead || stocked + on_way.len() as u64 >= lead {
+                     continue;
+                 }
+-                match self.procure(region, &factory, index, next_day, &mut emissions, funds) {
++                match self.procure(
++                    region,
++                    &factory,
++                    index,
++                    next_day,
++                    &mut emissions,
++                    funds,
++                    &closed,
++                ) {
+                     Ok(Some((cost, transport, disposal))) => {
+                         funds -= cost + transport + disposal;
+                         if cost > 0 {
+@@ -1280,6 +1326,9 @@ impl RegionalIndustry {
+                     | Err(RegionalError::Logistics(
+                         chemifacta_logistics::LogisticsError::Capacity,
+                     ))
++                    | Err(RegionalError::Logistics(
++                        chemifacta_logistics::LogisticsError::NoRoute,
++                    ))
+                     | Err(RegionalError::Environment(_)) => {}
+                     Err(e) => return Err(e),
+                 }
+@@ -1476,6 +1525,7 @@ impl RegionalIndustry {
+             stock,
+         })
+     }
++    #[allow(clippy::too_many_arguments)]
+     fn procure(
+         &mut self,
+         region: &mut Region,
+@@ -1484,6 +1534,7 @@ impl RegionalIndustry {
+         day: u64,
+         emissions: &mut Vec<Emission>,
+         funds: u64,
++        closed: &std::collections::BTreeSet<chemifacta_logistics::LinkId>,
+     ) -> Result<Option<(u64, u64, u64)>> {
+         let feed = &factory.feeds[index];
+         let target = &feed.daily_stock;
+@@ -1671,7 +1722,7 @@ impl RegionalIndustry {
+             request.amount =
+                 FreightGrams(u64::try_from(mass(&lot)?.div_ceil(1_000_000)).map_err(error)?);
+             logistics.deposit(request.from, &request.cargo, request.amount)?;
+-            let shipment = logistics.dispatch(&request)?;
++            let shipment = logistics.dispatch_avoiding(&request, closed)?;
+             let transport = logistics.shipments()[&shipment]
+                 .quote
+                 .cost_microcredits
+@@ -2806,3 +2857,14 @@ mod integration_boundaries {
+         assert_eq!(account, money);
+     }
+ }
++
++/// T1b (T1b patch for the W4 fixture): the lake projection and the sea.
++fn t1b_water_surface(region: &Region) -> Result<chemifacta_logistics::WaterSurface> {
++    let terrain = region.truth().terrain();
++    let lake = terrain
++        .lake_geometry(region.lake_water_projection())?
++        .surface_elevation_mm;
++    Ok(chemifacta_logistics::WaterSurface::new(
++        std::iter::once(lake).chain(terrain.sea_level_mm()),
++    ))
++}
+diff --git a/crates/chemifacta-logistics/src/lib.rs b/crates/chemifacta-logistics/src/lib.rs
+index 78b4061..1419ea4 100644
+--- a/crates/chemifacta-logistics/src/lib.rs
++++ b/crates/chemifacta-logistics/src/lib.rs
+@@ -9,6 +9,7 @@ mod network;
+ mod planning;
+ mod routing;
+ mod simulation;
++mod water;
+ 
+ pub use catalog::*;
+ pub use chemifacta_world::{Grams, Position};
+@@ -17,6 +18,7 @@ pub use network::*;
+ pub use planning::*;
+ pub use routing::*;
+ pub use simulation::*;
++pub use water::*;
+ 
+ use thiserror::Error;
+ 
+diff --git a/crates/chemifacta-logistics/src/network.rs b/crates/chemifacta-logistics/src/network.rs
+index b090c8d..50cf14d 100644
+--- a/crates/chemifacta-logistics/src/network.rs
++++ b/crates/chemifacta-logistics/src/network.rs
+@@ -370,6 +370,26 @@ impl Network {
+         result.rebuild(catalog)?;
+         Ok(result)
+     }
++    /// T1b: this network without `links` (the open network of a day, see
++    /// `submerged_links`). Nodes stay.
++    pub fn without_links(
++        &self,
++        links: &BTreeSet<LinkId>,
++        catalog: &Catalog,
++    ) -> Result<Network, LogisticsError> {
++        let mut result = Network {
++            nodes: self.nodes.clone(),
++            links: self
++                .links
++                .iter()
++                .filter(|(id, _)| !links.contains(id))
++                .map(|(id, link)| (*id, link.clone()))
++                .collect(),
++            ..Default::default()
++        };
++        result.rebuild(catalog)?;
++        Ok(result)
++    }
+     /// Test/performance fixture covering every above-water terrain grid point.
+     /// This constructs hypothetical roads, not pre-existing world infrastructure.
+     pub fn regional_roads(world: &RegionTruth, catalog: &Catalog) -> Result<Self, LogisticsError> {
+diff --git a/crates/chemifacta-logistics/src/planning.rs b/crates/chemifacta-logistics/src/planning.rs
+index b97f6e3..581d770 100644
+--- a/crates/chemifacta-logistics/src/planning.rs
++++ b/crates/chemifacta-logistics/src/planning.rs
+@@ -11,11 +11,11 @@
+ //! freight enters and leaves only at its two end nodes.
+ use std::{cmp::Reverse, collections::BinaryHeap};
+ 
+-use chemifacta_world::{Cell, RegionTruth};
+ use crate::{
+     Catalog, Link, LinkId, LinkPlan, LogisticsError, Network, Node, NodeId, TracePoint,
+-    TransportMode, add, require,
++    TransportMode, WaterSurface, add, require,
+ };
++use chemifacta_world::{Cell, RegionTruth};
+ 
+ /// A planned line: its grid path and the M11 nodes and links it adds.
+ #[derive(Debug, Clone, PartialEq, Eq)]
+@@ -76,6 +76,36 @@ pub fn plan_line(
+     to: NodeId,
+     first_node: u32,
+     first_link: u32,
++) -> Result<PlannedLine, LogisticsError> {
++    plan_line_with_water(
++        world,
++        &WaterSurface::of(world)?,
++        catalog,
++        network,
++        mode,
++        cargo,
++        from,
++        to,
++        first_node,
++        first_link,
++    )
++}
++
++/// `plan_line` with the water surface of the day given explicitly (T1b: a
++/// regional runtime keeps its lake water in the environment, so its world's
++/// lakes hold none; the owner passes the lake projection and the sea).
++#[allow(clippy::too_many_arguments)] // Explicit planning inputs.
++pub fn plan_line_with_water(
++    world: &RegionTruth,
++    water: &WaterSurface,
++    catalog: &Catalog,
++    network: &Network,
++    mode: TransportMode,
++    cargo: Option<&str>,
++    from: NodeId,
++    to: NodeId,
++    first_node: u32,
++    first_link: u32,
+ ) -> Result<PlannedLine, LogisticsError> {
+     require(
+         matches!(mode, TransportMode::Pipeline | TransportMode::Wagonway),
+@@ -108,14 +138,7 @@ pub fn plan_line(
+     let count = (side as usize) * (side as usize);
+     let index = |c: Cell| (c.z * side + c.x) as usize;
+     // M11's underwater rule (add_link): below the surface of a lake that
+-    // holds water. Land modes also stay out of the sea.
+-    let lakes = world
+-        .lakes()
+-        .iter()
+-        .filter(|l| l.stock.water.0 != 0)
+-        .map(|l| Ok(terrain.lake_geometry(l.stock.water)?.surface_elevation_mm))
+-        .collect::<Result<Vec<_>, LogisticsError>>()?;
+-    let sea = terrain.sea_level_mm();
++    // holds water, or of the sea, on the day the line is planned.
+     let mut points = Vec::with_capacity(count);
+     let mut open = Vec::with_capacity(count);
+     for z in 0..side {
+@@ -127,9 +150,7 @@ pub fn plan_line(
+             let elevation = terrain
+                 .elevation_mm(cell)
+                 .ok_or(LogisticsError::Missing("elevation"))?;
+-            let wet = lakes.iter().any(|&level| elevation < level)
+-                || sea.is_some_and(|level| elevation < level);
+-            open.push(!mode.is_land() || !wet);
++            open.push(!mode.is_land() || !water.wet(elevation));
+             points.push(TracePoint {
+                 position,
+                 elevation_mm: elevation,
+diff --git a/crates/chemifacta-logistics/src/routing.rs b/crates/chemifacta-logistics/src/routing.rs
+index 1b7a02f..5a7ec12 100644
+--- a/crates/chemifacta-logistics/src/routing.rs
++++ b/crates/chemifacta-logistics/src/routing.rs
+@@ -1,6 +1,6 @@
+ use std::{
+     cmp::Reverse,
+-    collections::{BTreeMap, BinaryHeap, VecDeque},
++    collections::{BTreeMap, BTreeSet, BinaryHeap, VecDeque},
+     sync::{Arc, Mutex},
+ };
+ 
+@@ -328,6 +328,17 @@ impl Network {
+         catalog: &Catalog,
+         request: &FreightRequest,
+         usage: &BTreeMap<LinkId, Grams>,
++    ) -> Result<RouteQuote, LogisticsError> {
++        self.route_avoiding(catalog, request, usage, &BTreeSet::new())
++    }
++    /// `route_with_usage` without the `closed` links (T1b: land links under
++    /// the water of the day, and saved links the day's map no longer has).
++    pub fn route_avoiding(
++        &self,
++        catalog: &Catalog,
++        request: &FreightRequest,
++        usage: &BTreeMap<LinkId, Grams>,
++        closed: &BTreeSet<LinkId>,
+     ) -> Result<RouteQuote, LogisticsError> {
+         require(
+             request.amount.0 > 0 && request.amount.0 <= 1_000_000_000_000_000,
+@@ -370,6 +381,9 @@ impl Network {
+                 &index.edges[index.offsets[node]..index.offsets[node + 1]]
+             {
+                 let link = &index.links[link_index];
++                if !closed.is_empty() && closed.contains(&link.id) {
++                    continue;
++                }
+                 // Delay a cached edge error until the same edge is visited by
+                 // Dijkstra. Unreachable/unused overflow must not fail a route.
+                 if let Some(error) = costs.errors.get(&link_index) {
+diff --git a/crates/chemifacta-logistics/src/simulation.rs b/crates/chemifacta-logistics/src/simulation.rs
+index 69c37a5..cf563c2 100644
+--- a/crates/chemifacta-logistics/src/simulation.rs
++++ b/crates/chemifacta-logistics/src/simulation.rs
+@@ -1,4 +1,4 @@
+-use std::collections::BTreeMap;
++use std::collections::{BTreeMap, BTreeSet};
+ 
+ use serde::{Deserialize, Serialize};
+ 
+@@ -197,6 +197,10 @@ impl LogisticsState {
+     pub fn network(&self) -> &Network {
+         &self.network
+     }
++    /// T1b: a network checked by the caller (`refresh_links`).
++    pub(crate) fn replace_network(&mut self, network: Network) {
++        self.network = network;
++    }
+     pub fn day(&self) -> u64 {
+         self.day
+     }
+@@ -271,6 +275,16 @@ impl LogisticsState {
+     /// day already booked; when there is none it waits (`Capacity`). No
+     /// splitting; the caller may retry on a later day.
+     pub fn dispatch(&mut self, request: &FreightRequest) -> Result<u64, LogisticsError> {
++        self.dispatch_avoiding(request, &BTreeSet::new())
++    }
++    /// `dispatch` without the `closed` links (T1b: land links under the
++    /// water of the day; see `Network::submerged_links`). `NoRoute` when no
++    /// open route joins the ends.
++    pub fn dispatch_avoiding(
++        &mut self,
++        request: &FreightRequest,
++        closed: &BTreeSet<LinkId>,
++    ) -> Result<u64, LogisticsError> {
+         require(
+             request.from != request.to,
+             "dispatch requires different endpoints",
+@@ -278,7 +292,9 @@ impl LogisticsState {
+         if self.amount(request.from, &request.cargo).0 < request.amount.0 {
+             return Err(LogisticsError::Insufficient);
+         }
+-        let quote = self.network.route(&self.catalog, request)?;
++        let quote =
++            self.network
++                .route_avoiding(&self.catalog, request, &BTreeMap::new(), closed)?;
+         let mut shipment = Shipment::schedule(self.next_shipment_id, quote, self.day)?;
+         let mut reservations = self.reservations.clone();
+         if let Err(e) = reserve(&self.network, &shipment, &mut reservations, self.day) {
+@@ -296,7 +312,7 @@ impl LogisticsState {
+             }
+             let quote = match self
+                 .network
+-                .route_with_usage(&self.catalog, request, &usage)
++                .route_avoiding(&self.catalog, request, &usage, closed)
+             {
+                 Ok(q) => q,
+                 Err(LogisticsError::NoRoute) => return Err(LogisticsError::Capacity),
+@@ -357,7 +373,12 @@ impl LogisticsState {
+             network.add_node(node.clone())?;
+         }
+         for plan in links {
+-            network.add_dedicated_link(world, &self.catalog, plan.clone(), cargo.map(Into::into))?;
++            network.add_dedicated_link(
++                world,
++                &self.catalog,
++                plan.clone(),
++                cargo.map(Into::into),
++            )?;
+         }
+         self.network = network;
+         Ok(())
+@@ -375,7 +396,11 @@ impl LogisticsState {
+     /// T1: remove a demolished line: its links, then its nodes. Refused
+     /// (`InUse`) while a lot on its way uses one of the links, and refused
+     /// when stock lies at one of the nodes. Atomic.
+-    pub fn remove_line(&mut self, links: &[LinkId], nodes: &[NodeId]) -> Result<(), LogisticsError> {
++    pub fn remove_line(
++        &mut self,
++        links: &[LinkId],
++        nodes: &[NodeId],
++    ) -> Result<(), LogisticsError> {
+         if self.uses_links(links) {
+             return Err(LogisticsError::InUse);
+         }
+diff --git a/crates/chemifacta-logistics/src/water.rs b/crates/chemifacta-logistics/src/water.rs
+new file mode 100644
+index 0000000..df278ca
+--- /dev/null
++++ b/crates/chemifacta-logistics/src/water.rs
+@@ -0,0 +1,154 @@
++//! T1b: land routes under the water of the day.
++//!
++//! A lake's level changes from day to day. A road or wagonway link whose
++//! trace has a point below the water surface of that day cannot be used that
++//! day (M11's underwater rule for land modes, applied every day instead of
++//! only when the link is built). Pipelines run under water (M11). Nothing is
++//! demolished or repaired: the link opens again when the water falls.
++//!
++//! A region's public map (cart roads, intake pipes) is rebuilt by its owner
++//! for the water of the day; `LogisticsState::refresh_links` brings the
++//! saved network to that map, keeping the saved form of every link a lot on
++//! its way uses (its route, schedule and cost were fixed at dispatch).
++use std::collections::BTreeSet;
++
++use crate::{LinkId, LogisticsError, LogisticsState, Network, require};
++use chemifacta_world::RegionTruth;
++
++/// The water surfaces of a region on one day (mm): the level of every lake
++/// holding water and the sea level. A point lower than one of them is under
++/// water (M11: `elevation < level`).
++#[derive(Debug, Clone, Default, PartialEq, Eq)]
++pub struct WaterSurface {
++    levels_mm: Vec<u32>,
++}
++
++impl WaterSurface {
++    pub fn new(levels_mm: impl IntoIterator<Item = u32>) -> Self {
++        let mut levels_mm: Vec<u32> = levels_mm.into_iter().collect();
++        levels_mm.sort_unstable();
++        levels_mm.dedup();
++        Self { levels_mm }
++    }
++    /// M11's rule from the world's own lakes (those holding water) and sea.
++    /// A region whose lake water is delegated to the environment (a regional
++    /// runtime) keeps no water in its lakes: its owner builds the surface
++    /// from the lake projection instead.
++    pub fn of(world: &RegionTruth) -> Result<Self, LogisticsError> {
++        let terrain = world.terrain();
++        let mut levels = Vec::new();
++        for lake in world.lakes() {
++            if lake.stock.water.0 != 0 {
++                levels.push(
++                    terrain
++                        .lake_geometry(lake.stock.water)?
++                        .surface_elevation_mm,
++                );
++            }
++        }
++        levels.extend(terrain.sea_level_mm());
++        Ok(Self::new(levels))
++    }
++    pub fn levels_mm(&self) -> &[u32] {
++        &self.levels_mm
++    }
++    /// The highest surface: every point below it is under some water.
++    fn top(&self) -> Option<u32> {
++        self.levels_mm.last().copied()
++    }
++    pub fn wet(&self, elevation_mm: u32) -> bool {
++        self.top().is_some_and(|level| elevation_mm < level)
++    }
++}
++
++impl Network {
++    /// Land links (road, rail, wagonway) with a trace point under `water`:
++    /// closed for new freight that day. Pipelines and waterways stay open.
++    pub fn submerged_links(&self, water: &WaterSurface) -> BTreeSet<LinkId> {
++        self.links
++            .values()
++            .filter(|l| l.mode.is_land() && l.trace.iter().any(|p| water.wet(p.elevation_mm)))
++            .map(|l| l.id)
++            .collect()
++    }
++}
++
++impl LogisticsState {
++    /// Links a lot on its way (or a booked day) uses.
++    pub fn links_in_use(&self) -> BTreeSet<LinkId> {
++        let mut used: BTreeSet<LinkId> = self
++            .shipments()
++            .values()
++            .flat_map(|s| s.quote.legs.iter().map(|l| l.link))
++            .collect();
++        used.extend(self.reservations().values().flat_map(|d| d.keys().copied()));
++        used
++    }
++    /// T1b: bring the saved network to `current`, a fresh map of the links
++    /// for which `public(id)` holds (derived with this state's catalogue).
++    /// Its new nodes and links are added; a saved public link whose form
++    /// differs is replaced, and a land link `current` lacks is removed,
++    /// unless a lot on its way uses it. Returns those kept in their saved
++    /// form: the owner closes them to new freight. A public pipeline
++    /// `current` lacks stays open (pipes run under water). Nodes are never
++    /// removed (stock, residue and factory feeds name them). Other links
++    /// (the player's lines) are not touched. Atomic.
++    pub fn refresh_links(
++        &mut self,
++        current: &Network,
++        public: impl Fn(LinkId) -> bool,
++    ) -> Result<BTreeSet<LinkId>, LogisticsError> {
++        require(
++            current.links.keys().all(|&id| public(id)),
++            "refreshed links must be public",
++        )?;
++        let used = self.links_in_use();
++        let mut network = self.network().clone();
++        let mut changed = false;
++        for (id, node) in &current.nodes {
++            match network.nodes.get(id) {
++                Some(saved) => require(saved == node, "refreshed node moved")?,
++                None => {
++                    network.nodes.insert(*id, node.clone());
++                    changed = true;
++                }
++            }
++        }
++        let mut kept = BTreeSet::new();
++        for (id, link) in &current.links {
++            match network.links.get(id) {
++                Some(saved) if saved == link => {}
++                Some(_) if used.contains(id) => {
++                    kept.insert(*id);
++                }
++                _ => {
++                    network.links.insert(*id, link.clone());
++                    changed = true;
++                }
++            }
++        }
++        // A public pipeline the day's map no longer has (an intake pipe to a
++        // shore point the lake has moved past) stays: the water does not
++        // close a pipe (M11) and nothing is demolished. Land links follow
++        // the map.
++        let stale: Vec<LinkId> = network
++            .links
++            .values()
++            .filter(|l| public(l.id) && l.mode.is_land() && !current.links.contains_key(&l.id))
++            .map(|l| l.id)
++            .collect();
++        for id in stale {
++            if used.contains(&id) {
++                kept.insert(id);
++            } else {
++                network.links.remove(&id);
++                changed = true;
++            }
++        }
++        if changed {
++            network.rebuild(self.catalog())?;
++            self.replace_network(network);
++        }
++        Ok(kept)
++    }
++}
