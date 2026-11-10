@@ -1,17 +1,35 @@
-# All numerical rates are provisional game simplifications; see docs/logistics/M11.md.
-provenance = "game_simplification: M11 provisional transport model v1; no empirical calibration"
+# Freight coefficients rebased on the wage standard (BAL4, 2026-11-10):
+# 1 M11 credit = 1 silver, one unskilled day's wage (2s6d) = 100 silver.
+# Each value is marked D (computed from a checked historical source), E
+# (estimate; method in docs/economy/BAL4.md) or M11 (provisional M11 game
+# setting kept). Sources T1..T10 are listed in docs/economy/BAL4.md.
+# speed_m_per_hour is a 24-hour average (one day's stage / 24 h).
+provenance = "BAL4 2026-11-10: historical freight, speed, capacity and construction sources (D) with estimates (E) and kept M11 provisional settings (M11); see docs/economy/BAL4.md"
 
+# Cart road (荷車道, the existing public network; not built by the player).
+# cost: stage waggon 8d/ton-mile (Wood 1838 pp.649-650) = 16.31 silver/(t km), D.
+# speed: 20 miles a day (Wood 1838 p.485; Parnell 1838 p.109), D.
+# capacity: 100 t/day, E (no road throughput record; Parnell 1838 p.339 gives
+#   an upper estimate of 381 t/day for a busy turnpike).
+# construction: turnpike about GBP 1,500/mile (Tredgold 1825 p.143), D; never charged.
+# energy: 73 lb/ton road resistance (Wood 1838 p.648), D.
+# max grade and grade coefficients: M11 (the public links are 10 km placeholders
+#   whose grade is their steepest 250 m grid step, not a surveyed road grade).
+# grade_construction_coefficient: the grade factor of the construction cost
+#   only (T1); equal to the haulage coefficient for every M11 mode.
 [[modes]]
 mode = "road"
-speed_m_per_hour = 4000
-capacity_grams_per_day = 20000000
-construction_microcredits_per_m = 30000
-cost_microcredits_per_kg_km = 120
-energy_joules_per_kg_km = 600
+speed_m_per_hour = 1341
+capacity_grams_per_day = 100000000
+construction_microcredits_per_m = 745645000
+cost_microcredits_per_kg_km = 16308
+energy_joules_per_kg_km = 320
 energy_source = "animal_feed_mechanical_equivalent"
 max_grade_ppm = 300000
 grade_cost_coefficient = 12
+grade_construction_coefficient = 12
 
+# Steam railway: M11 provisional, not buildable yet (T1).
 [[modes]]
 mode = "rail"
 speed_m_per_hour = 15000
@@ -22,32 +40,74 @@ energy_joules_per_kg_km = 180
 energy_source = "fuel_input_equivalent"
 max_grade_ppm = 100000
 grade_cost_coefficient = 8
+grade_construction_coefficient = 8
 
+# Lakes, rivers and the inter-region sea routes.
+# cost: towing and boat 1/2d per ton-mile without canal toll (Wood 1838
+#   p.675) = 1.02 silver/(t km), D; coastal sailing estimate 0.59-1.02 (E).
+# speed: 26 miles a day (Wood 1838 p.674), D.
+# energy: 2.73 lb/ton (Wood 1838 p.674), D.
+# capacity, construction (port/towpath allocation), grade: M11.
 [[modes]]
 mode = "waterway"
-speed_m_per_hour = 6000
+speed_m_per_hour = 1743
 capacity_grams_per_day = 200000000
 construction_microcredits_per_m = 10000
-cost_microcredits_per_kg_km = 25
-energy_joules_per_kg_km = 100
+cost_microcredits_per_kg_km = 1019
+energy_joules_per_kg_km = 12
 energy_source = "tow_or_fuel_input_equivalent"
 max_grade_ppm = 50000
 grade_cost_coefficient = 4
+grade_construction_coefficient = 4
 
+# Pipeline (a 6-inch cast-iron main at 2 ft/s).
+# speed: 2 ft/s (Hughes 1859 p.335), D. capacity: 960 t/day of water, D.
+# construction: 300,000 silver/km, E (pipe weight x iron price + trench).
+# cost: horse-driven pump work, 1.01 silver/(t km), E (friction head of
+#   Hughes 1859 p.335; horse day of Wood 1838 p.450; pump efficiency 0.5).
+# energy: 17.37 ft/mile friction head (Hughes 1859 p.335), D.
+# max grade and grade coefficient: M11.
 [[modes]]
 mode = "pipeline"
-speed_m_per_hour = 3000
-capacity_grams_per_day = 1000000000
-construction_microcredits_per_m = 100000
-cost_microcredits_per_kg_km = 15
-energy_joules_per_kg_km = 60
+speed_m_per_hour = 2195
+capacity_grams_per_day = 960000000
+construction_microcredits_per_m = 300000000
+cost_microcredits_per_kg_km = 1010
+energy_joules_per_kg_km = 32
 energy_source = "pump_work_input_equivalent"
 max_grade_ppm = 1000000
 grade_cost_coefficient = 6
+grade_construction_coefficient = 6
+
+# Horse wagonway (馬車軌道, iron rails; built by the player, T1).
+# cost: Stockton & Darlington horse haulage 1.233d per ton-mile less the
+#   way maintenance 0.208d (paid as upkeep) (Wood 1838 p.450) = 2.09, D.
+# speed: 20 miles a day (Wood 1838 p.450), D.
+# capacity: 800 t/day, D (Stockton & Darlington 252,000 tons in 1835,
+#   Wood 1838 p.610; observed traffic, not the line's limit).
+# construction: GBP 3,000/mile (MacNeill in Parnell 1838 p.363), D.
+# energy: 8.5 lb/ton (Wood 1838 p.450), D.
+# max grade 1/50, E (Surrey Iron Railway under 1/120, Tredgold 1825 pp.15-16;
+#   MacNeill's table to 1/100; short 1/20 street grades, Parnell 1838).
+# grade coefficient 190 on haulage (cost, energy, time, capacity), D
+#   (MacNeill's load table: 13 tons level, 4.5 at 1/100).
+# construction grade coefficient 8, E: no earthwork source found; the M11
+#   railway value (coordinator decision 2026-11-10).
+[[modes]]
+mode = "wagonway"
+speed_m_per_hour = 1341
+capacity_grams_per_day = 800000000
+construction_microcredits_per_m = 1491291000
+cost_microcredits_per_kg_km = 2090
+energy_joules_per_kg_km = 37
+energy_source = "animal_feed_mechanical_equivalent"
+max_grade_ppm = 20000
+grade_cost_coefficient = 190
+grade_construction_coefficient = 8
 
 [[rules]]
 state = "bulk_solid"
-modes = ["road", "rail", "waterway"]
+modes = ["road", "rail", "waterway", "wagonway"]
 container = "bulk"
 corrosion_protected = false
 min_temperature_mk = 270000
@@ -58,7 +118,7 @@ loss_ppm_per_km = 0
 
 [[rules]]
 state = "bagged_solid"
-modes = ["road", "rail", "waterway"]
+modes = ["road", "rail", "waterway", "wagonway"]
 container = "sack"
 corrosion_protected = false
 min_temperature_mk = 270000
@@ -69,7 +129,7 @@ loss_ppm_per_km = 0
 
 [[rules]]
 state = "liquid"
-modes = ["road", "rail", "waterway"]
+modes = ["road", "rail", "waterway", "wagonway"]
 container = "barrel"
 corrosion_protected = false
 min_temperature_mk = 270000
@@ -91,7 +151,7 @@ loss_ppm_per_km = 0
 
 [[rules]]
 state = "corrosive_liquid"
-modes = ["road", "rail", "waterway"]
+modes = ["road", "rail", "waterway", "wagonway"]
 container = "lined_tank"
 corrosion_protected = true
 min_temperature_mk = 270000

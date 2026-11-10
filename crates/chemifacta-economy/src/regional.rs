@@ -3,6 +3,7 @@
 //! Capacity/staffing are explicit engineering estimates, separate from chemistry.
 pub mod capacity;
 pub mod operation;
+pub mod transport;
 use crate::{Economy, EconomyError, LedgerCategory};
 pub use capacity::{CapacityEvaluation, CapacitySettings, FactorySize};
 use chemifacta_core::ammonia_recovery::{
@@ -28,6 +29,7 @@ use chemifacta_world::{
 pub use operation::{
     FactoryReason, IntakeOption, OperationSettings, WaterSourceKind, default_intake,
 };
+pub use transport::{LINE_ID_BASE, Line, LineFlow, LineKind, LineQuote};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -47,6 +49,17 @@ pub enum RegionalError {
     /// No water source near the site gives the factory's daily water (OPS1).
     #[error("no water intake near this site gives the factory's daily water")]
     NoWaterIntake,
+    /// T1: no route of the line's kind joins the two points (too steep, or
+    /// water between them).
+    #[error("no route for this line between the two points")]
+    NoLineRoute,
+    /// T1: no pipe can carry this liquid (M11 cargo id), e.g. no
+    /// corrosion-resistant pipe.
+    #[error("no pipe can carry {0}")]
+    NoPipe(String),
+    /// T1: a lot on its way uses the line; it cannot be removed now.
+    #[error("a lot on its way uses this line")]
+    LineInUse,
     #[error(transparent)]
     Economy(#[from] EconomyError),
     #[error(transparent)]
@@ -490,6 +503,8 @@ pub struct RegionalDayReport {
     pub economy: crate::DayReport,
     /// What each factory did today and why it did not produce (BAL3).
     pub factories: BTreeMap<u64, FactoryDay>,
+    /// T1: freight that entered each link today. Report only.
+    pub link_flows: BTreeMap<chemifacta_logistics::LinkId, chemifacta_logistics::LinkFlow>,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MaterialAudit {
@@ -549,6 +564,14 @@ pub struct RegionalIndustry {
     interregion_in: Stock,
     #[serde(default, skip_serializing_if = "is_empty_stock")]
     ocean_inputs: Stock,
+    /// T1: lines the player built. Omitted until the first line, so saves
+    /// from before T1 (read as having no lines) keep their bytes.
+    #[serde(default, skip_serializing_if = "transport::Lines::is_initial")]
+    lines: transport::Lines,
+    /// T1 display: freight on each link on the last advanced day. Never
+    /// saved, never read by the simulation, ignored by equality.
+    #[serde(skip)]
+    day_flows: transport::DayFlows,
 }
 fn is_empty_stock(stock: &Stock) -> bool {
     stock.entries().is_empty()
@@ -579,6 +602,9 @@ pub struct StagedDay {
     pub paid_people: u64,
     /// What each factory did today and why it did not produce (BAL3).
     pub factories: BTreeMap<u64, FactoryDay>,
+    /// T1: freight that entered each link today (cargo and nominal load).
+    /// Report only.
+    pub link_flows: BTreeMap<chemifacta_logistics::LinkId, chemifacta_logistics::LinkFlow>,
 }
 /// One factory's day (BAL3 diagnostic): whether it produced, why not, and
 /// what each feed port's replenishment did. Report only: never saved and
@@ -662,6 +688,8 @@ pub struct PendingStage {
     factories: BTreeMap<u64, FactoryDay>,
     /// OPS1: people of the region's crews whose wages today's budget holds.
     crews: u64,
+    /// T1: freight that entered each link today.
+    link_flows: BTreeMap<chemifacta_logistics::LinkId, chemifacta_logistics::LinkFlow>,
 }
 // Bundled model and prices are immutable compiled inputs. Cache only successful
 // construction; invalid bundled inputs still return the original typed error.
@@ -762,6 +790,8 @@ impl RegionalIndustry {
             interregion_out: Stock::default(),
             interregion_in: Stock::default(),
             ocean_inputs: Stock::default(),
+            lines: transport::Lines::default(),
+            day_flows: transport::DayFlows::default(),
         };
         region.delegate_water()?;
         result.sync_projection(region)?;
@@ -867,7 +897,8 @@ impl RegionalIndustry {
         size.dimensions_scaled(design_factor)?;
         validate_recovery_hardware(settings.ammonia_recovery_conditions.as_ref())?;
         self.check_region(region)?;
-        let topology = PublicScenario::build(region, region.knowledge()).map_err(error)?;
+        // T1: the public map plus the lines the player built.
+        let topology = self.planning_topology(region)?;
         ensure(
             topology.candidates.contains(&candidate),
             "unknown public candidate",
@@ -1370,7 +1401,7 @@ impl RegionalIndustry {
         let mut next = self.clone();
         let mut world = region.clone();
         let mut account = economy.clone();
-        let topology = PublicScenario::build(&world, world.knowledge()).map_err(error)?;
+        let topology = next.public_topology(&world)?;
         // Add surveyed links without replacing active reservations or stock.
         next.refresh_network(topology)?;
         let id = world
@@ -1567,6 +1598,7 @@ impl RegionalIndustry {
             environment: staged.environment,
             economy: economy_report,
             factories: staged.factories,
+            link_flows: staged.link_flows,
         })
     }
     /// Silver that today's production in every region may commit before any
@@ -1724,6 +1756,10 @@ impl RegionalIndustry {
                 .checked_add(operation.upkeep_per_day(factory.process(model)?.construction_silver))
                 .ok_or_else(|| error("upkeep overflow"))?;
         }
+        // T1: built lines pay their upkeep on the same line of the ledger.
+        upkeep = upkeep
+            .checked_add(self.line_upkeep(operation)?)
+            .ok_or_else(|| error("upkeep overflow"))?;
         let upkeep = upkeep.min(funds);
         if upkeep > 0 {
             funds -= upkeep;
@@ -1856,13 +1892,26 @@ impl RegionalIndustry {
                     outcome(Replenishment::NotNeeded);
                     continue;
                 }
-                if self
+                // T1: a lot that takes k days on the road leaves k lots on
+                // their way at once, so the plant runs every day; a port
+                // orders another lot while fewer than k are on their way
+                // (k = 1, the same-day trips before T1: one lot at a time).
+                let on_way: Vec<u64> = self
                     .transit
-                    .values()
-                    .any(|t| t.factory == id && t.port == feed.port)
-                {
-                    outcome(Replenishment::InTransit);
-                    continue;
+                    .iter()
+                    .filter(|(_, t)| t.factory == id && t.port == feed.port)
+                    .map(|(&s, _)| s)
+                    .collect();
+                if let Some(&last) = on_way.last() {
+                    let lead = self
+                        .logistics
+                        .shipments()
+                        .get(&last)
+                        .map_or(1, |s| s.arrival_day - s.departure_day);
+                    if on_way.len() as u64 >= lead {
+                        outcome(Replenishment::InTransit);
+                        continue;
+                    }
                 }
                 match self.procure(region, &factory, index, next_day, &mut emissions, funds) {
                     Ok(Some((cost, transport, disposal))) => {
@@ -1925,6 +1974,9 @@ impl RegionalIndustry {
             );
             self.factories.insert(id, factory);
         }
+        // T1 display: the freight entering each link today, before today's
+        // arrivals leave the books.
+        let link_flows = self.logistics.link_flows(self.logistics.day())?;
         let pending = self.logistics.shipments().clone();
         let arrivals = self.logistics.advance_day()?;
         for id in &arrivals {
@@ -2006,6 +2058,7 @@ impl RegionalIndustry {
             charges,
             factories: days,
             crews,
+            link_flows,
         })
     }
     fn finish_physical(&mut self, region: &mut Region, pending: PendingStage) -> Result<StagedDay> {
@@ -2014,6 +2067,7 @@ impl RegionalIndustry {
             .ok_or_else(|| error("environment not staged"))?;
         self.day = pending.day;
         self.sync_projection(region)?;
+        self.day_flows = transport::DayFlows(pending.link_flows.clone());
         // OPS1: running, waiting and reassembling crews whose wages today's
         // budget holds (M14 paid running crews only).
         let paid_people = pending
@@ -2028,6 +2082,7 @@ impl RegionalIndustry {
             charges: pending.charges,
             paid_people,
             factories: pending.factories,
+            link_flows: pending.link_flows,
         })
     }
     /// Open-ocean boundary of a coastal region (W1): standard seawater that
@@ -2884,6 +2939,7 @@ impl RegionalIndustry {
                 "shipment destination",
             )?;
         }
+        self.validate_lines(region)?;
         ensure(
             self.conservation_audit(region)?.balanced,
             "integrated material conservation",
@@ -2932,9 +2988,32 @@ impl RegionalIndustry {
             save.version == 3,
             "unsupported regional save version; pre-BAL2 factory capacity/staffing requires explicit migration",
         )?;
-        let runtime: Self = serde_json::from_value(save.runtime).map_err(error)?;
+        let mut runtime: Self = serde_json::from_value(save.runtime).map_err(error)?;
         runtime.validate(region)?;
+        runtime.migrate_transport(region)?;
         Ok(runtime)
+    }
+    /// T1 (coordinator decision 2026-11-10): a runtime saved with older
+    /// transport coefficients (before BAL4) moves to the current ones after
+    /// loading: later lots pay the current rates and wagonways can be built;
+    /// lots already on their way keep the cost and schedule fixed at
+    /// dispatch. A runtime the migration cannot move (for example a booked
+    /// day above a new capacity) keeps its saved coefficients (M11's rule).
+    /// Saves written with the current coefficients are unchanged.
+    fn migrate_transport(&mut self, region: &Region) -> Result<()> {
+        let mut next = self.clone();
+        let catalog = PublicScenario::catalog().map_err(error)?;
+        match next.logistics.migrate_catalog(catalog) {
+            Ok(true) if next.validate(region).is_ok() => *self = next,
+            Ok(_) | Err(_) => {}
+        }
+        Ok(())
+    }
+    /// Whether this runtime's freight runs on the current transport
+    /// coefficients (false: a save the migration could not move).
+    pub fn transport_is_current(&self) -> Result<bool> {
+        let current = PublicScenario::catalog().map_err(error)?.canonical()?;
+        Ok(&current == self.logistics.catalog())
     }
 }
 fn load_stock(

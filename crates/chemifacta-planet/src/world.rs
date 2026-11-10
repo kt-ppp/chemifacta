@@ -68,6 +68,8 @@ pub struct RegionDay {
     /// What each factory did today and why it did not produce (BAL3; report
     /// only, never saved).
     pub factories: BTreeMap<u64, FactoryDay>,
+    /// T1: freight that entered each link of the region today (report only).
+    pub link_flows: BTreeMap<chemifacta_logistics::LinkId, chemifacta_logistics::LinkFlow>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -92,6 +94,7 @@ impl PlanetDayReport {
             environment: home.environment.clone(),
             economy: self.economy.clone(),
             factories: home.factories.clone(),
+            link_flows: home.link_flows.clone(),
         })
     }
 }
@@ -500,6 +503,49 @@ impl World {
             )?)
         })
     }
+    /// T1: estimate a pipeline (with its liquid, an M11 cargo id) or a
+    /// wagonway (no cargo) between two nodes of region `number`'s freight
+    /// network. Read only.
+    pub fn quote_line(
+        &self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::LineKind,
+        cargo: Option<&str>,
+        from: NodeId,
+        to: NodeId,
+    ) -> Result<chemifacta_economy::regional::LineQuote> {
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .quote_line(&state.region, kind, cargo, from, to)?)
+    }
+    /// T1: build the quoted line in region `number`, paying its construction
+    /// (ledger 「建設（{地域名}）」). Returns the line's ID in that region.
+    pub fn build_line(
+        &mut self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::LineKind,
+        cargo: Option<&str>,
+        from: NodeId,
+        to: NodeId,
+    ) -> Result<u64> {
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_line(
+                region,
+                kind,
+                cargo,
+                from,
+                to,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// T1: remove line `line` of region `number` (nothing is refunded;
+    /// refused while a lot on its way uses it).
+    pub fn remove_line(&mut self, number: RegionNumber, line: u64) -> Result<()> {
+        self.with_region(number, |_, industry, _| Ok(industry.remove_line(line)?))
+    }
     /// OPS1 「休止」 of a factory in region `number`.
     pub fn pause_factory(&mut self, number: RegionNumber, factory: u64) -> Result<()> {
         self.with_region(number, |_, industry, _| Ok(industry.pause(factory)?))
@@ -857,6 +903,7 @@ impl World {
                             arrived_shipments: d.arrived_shipments,
                             environment: d.environment,
                             factories: d.factories,
+                            link_flows: d.link_flows,
                         },
                     )
                 })

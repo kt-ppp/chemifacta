@@ -85,6 +85,10 @@ fn region_arg(region: i64) -> Result<RegionNumber, String> {
     region_number(region)
 }
 
+fn node_arg(node: i64) -> Result<NodeId, String> {
+    Ok(NodeId(u32::try_from(node).map_err(err)?))
+}
+
 /// A region other than 1, taken out of the planet for one command.
 struct Remote {
     number: RegionNumber,
@@ -817,6 +821,140 @@ impl EconomySession {
                 })
                 .collect::<Result<Vec<_>, String>>()?;
             Ok(json!({"ok": true, "records": records}))
+        })())
+    }
+
+    /// T1a 「交通を建設する」の見積り: a pipeline (`kind` "pipeline", `cargo`
+    /// an M11 liquid id such as "water" or "brine") or a wagonway ("wagonway",
+    /// `cargo` empty) between two freight-network nodes of region `region`.
+    /// Read only. Refusals are codes in `error.code`: `no_line_route`,
+    /// `no_pipe` (with `cargo`), `line_cargo`.
+    #[func]
+    fn quote_line_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        kind: GString,
+        cargo: GString,
+        from: i64,
+        to: i64,
+    ) -> VarDictionary {
+        use super::transport::*;
+        line_response((|| {
+            let n = region_arg(region)?;
+            let kind = line_kind(&kind.to_string())?;
+            let cargo = line_cargo(kind, &cargo.to_string())?;
+            let planet = self.assembled(&world)?;
+            let quote = planet
+                .quote_line(n, kind, cargo.as_deref(), node_arg(from)?, node_arg(to)?)
+                .map_err(line_refusal)?;
+            Ok(quote_view(&quote, n))
+        })())
+    }
+
+    /// T1a 「建設する」: build the quoted line (ledger 「建設（{地域名}）」).
+    /// Returns `line_id`, `length_km` and `construction_silver` for the
+    /// screen's 「{種類} を建設しました（{長さ} km、{費用} 銀）。」. Funds refusals
+    /// use the existing 「資金が足りません（必要 {費用} 銀）。」.
+    #[func]
+    fn build_line_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        kind: GString,
+        cargo: GString,
+        from: i64,
+        to: i64,
+    ) -> VarDictionary {
+        use super::transport::*;
+        line_response((|| {
+            let n = region_arg(region)?;
+            let kind = line_kind(&kind.to_string())?;
+            let cargo = line_cargo(kind, &cargo.to_string())?;
+            let (from, to) = (node_arg(from)?, node_arg(to)?);
+            let mut refusal = None;
+            let result = self.planet_command(world, |planet| {
+                match planet.build_line(n, kind, cargo.as_deref(), from, to) {
+                    Ok(id) => {
+                        let line = &planet
+                            .region(n)
+                            .map_err(crate::planet_view::refusal)?
+                            .industry()
+                            .lines()[&id];
+                        Ok(json!({"line_id": id, "region": n, "kind": kind.code(),
+                            "length_km": line.length_mm as f64 / 1e6,
+                            "construction_silver": line.construction_silver}))
+                    }
+                    Err(e) => match line_refusal(e) {
+                        LineRefusal::Code(code) => {
+                            refusal = Some(code);
+                            Err(Refusal::Internal(String::new()))
+                        }
+                        LineRefusal::Other(r) => Err(r),
+                    },
+                }
+            });
+            match (result, refusal) {
+                (Ok(v), _) => Ok(v),
+                (Err(_), Some(code)) => Err(LineRefusal::Code(code)),
+                (Err(r), None) => Err(LineRefusal::Other(r)),
+            }
+        })())
+    }
+
+    /// T1a 「撤去」: remove line `line` of region `region`. Nothing is
+    /// refunded. Refused with `error.code` `line_in_use` while a lot on its
+    /// way uses it.
+    #[func]
+    fn remove_line_in(&mut self, world: Gd<WorldSession>, region: i64, line: i64) -> VarDictionary {
+        use super::transport::*;
+        line_response((|| {
+            let n = region_arg(region)?;
+            let id = u64::try_from(line).map_err(err)?;
+            let mut refusal = None;
+            let result = self.planet_command(world, |planet| match planet.remove_line(n, id) {
+                Ok(()) => Ok(json!({"line_id": id, "region": n})),
+                Err(e) => match line_refusal(e) {
+                    LineRefusal::Code(code) => {
+                        refusal = Some(code);
+                        Err(Refusal::Internal(String::new()))
+                    }
+                    LineRefusal::Other(r) => Err(r),
+                },
+            });
+            match (result, refusal) {
+                (Ok(v), _) => Ok(v),
+                (Err(_), Some(code)) => Err(LineRefusal::Code(code)),
+                (Err(r), None) => Err(LineRefusal::Other(r)),
+            }
+        })())
+    }
+
+    /// T1a 建てた交通の一覧: every line of region `region` (kind, cargo,
+    /// end nodes, grid points, length, capacity, construction, upkeep) with
+    /// today's freight on it (`today_t`), and the liquids a pipeline may be
+    /// built for (`pipeline_cargo`). Read only.
+    #[func]
+    fn lines_in(&self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        planet_response((|| {
+            let n = region_arg(region)?;
+            let planet = self.assembled(&world)?;
+            let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+            Ok(super::transport::lines_view(state.industry(), state.region())?)
+        })())
+    }
+
+    /// T1a 「今日、荷が通った経路」: the freight that entered each link of
+    /// region `region` on the last advanced day (cart roads included): end
+    /// points, mode, line, tonnes, nominal load and capacity. Read only;
+    /// empty right after loading a save until the next day.
+    #[func]
+    fn day_flows_in(&self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        planet_response((|| {
+            let n = region_arg(region)?;
+            let planet = self.assembled(&world)?;
+            let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+            Ok(super::transport::flows_view(state.industry()))
         })())
     }
 }

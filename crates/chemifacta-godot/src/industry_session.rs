@@ -1118,6 +1118,7 @@ fn mode_name(mode: TransportMode) -> &'static str {
         TransportMode::Rail => "rail",
         TransportMode::Waterway => "waterway",
         TransportMode::Pipeline => "pipeline",
+        TransportMode::Wagonway => "wagonway",
     }
 }
 fn material_name(m: Material) -> &'static str {

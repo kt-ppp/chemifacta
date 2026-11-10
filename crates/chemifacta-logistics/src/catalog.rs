@@ -9,6 +9,27 @@ pub enum TransportMode {
     Rail,
     Waterway,
     Pipeline,
+    /// T1: a horse-drawn wagonway (tramroad) the player builds. Distinct from
+    /// `Rail` (steam railway, not buildable yet).
+    Wagonway,
+}
+
+impl TransportMode {
+    /// Every mode in enum order (the index of `mode as usize`).
+    pub const ALL: [TransportMode; 5] = [
+        TransportMode::Road,
+        TransportMode::Rail,
+        TransportMode::Waterway,
+        TransportMode::Pipeline,
+        TransportMode::Wagonway,
+    ];
+    /// Land modes cannot run under lake water (M11 road/rail rule).
+    pub fn is_land(self) -> bool {
+        matches!(
+            self,
+            TransportMode::Road | TransportMode::Rail | TransportMode::Wagonway
+        )
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -57,8 +78,22 @@ pub struct ModeDefinition {
     pub energy_joules_per_kg_km: u64,
     pub energy_source: String,
     pub max_grade_ppm: u32,
-    /// Per unit grade: factor = 1 + grade * coefficient.
+    /// Per unit grade: factor = 1 + grade * coefficient, on freight cost,
+    /// energy, time and capacity.
     pub grade_cost_coefficient: u32,
+    /// T1 (BAL4): the same factor on construction cost only (earthwork is
+    /// another physics than haulage). None, as in catalogues saved before
+    /// T1: `grade_cost_coefficient` (the single M11 factor).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grade_construction_coefficient: Option<u32>,
+}
+
+impl ModeDefinition {
+    /// The grade coefficient of the construction cost (T1).
+    pub fn construction_grade_coefficient(&self) -> u32 {
+        self.grade_construction_coefficient
+            .unwrap_or(self.grade_cost_coefficient)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -127,6 +162,11 @@ impl Catalog {
         data.canonicalize()?;
         Ok(data)
     }
+    /// This catalogue validated and in canonical order (as states keep it).
+    pub fn canonical(mut self) -> Result<Self, LogisticsError> {
+        self.canonicalize()?;
+        Ok(self)
+    }
     pub(crate) fn canonicalize(&mut self) -> Result<(), LogisticsError> {
         use std::collections::BTreeSet;
         require(!self.provenance.is_empty(), "missing model provenance")?;
@@ -144,16 +184,20 @@ impl Catalog {
                     && m.capacity_grams_per_day <= 1_000_000_000_000_000
                     && m.max_grade_ppm <= 1_000_000
                     && m.grade_cost_coefficient <= 1000
+                    && m.construction_grade_coefficient() <= 1000
                     && !m.energy_source.is_empty(),
                 "mode range",
             )?;
-            for rate in [
-                m.construction_microcredits_per_m,
-                m.cost_microcredits_per_kg_km,
-                m.energy_joules_per_kg_km,
-            ] {
+            for rate in [m.cost_microcredits_per_kg_km, m.energy_joules_per_kg_km] {
                 require(rate > 0 && rate <= 1_000_000_000, "mode rate range")?;
             }
+            // BAL4: historical construction costs reach millions of silver
+            // per km (1e12 microcredits per m is 1e9 silver per km).
+            require(
+                m.construction_microcredits_per_m > 0
+                    && m.construction_microcredits_per_m <= 1_000_000_000_000,
+                "mode rate range",
+            )?;
         }
         let mut keys = BTreeSet::new();
         for r in &mut self.rules {
