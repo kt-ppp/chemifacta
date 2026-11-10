@@ -614,3 +614,82 @@ fn the_same_inputs_give_the_same_days_whatever_is_read_for_display() {
     assert_eq!(a.2, b.2);
     assert_eq!(a.3, b.3);
 }
+
+fn unpack(packed: &[u8]) -> Vec<u8> {
+    assert_eq!(&packed[..6], b"PF1LZ1");
+    let size = usize::try_from(u64::from_le_bytes(packed[6..14].try_into().unwrap())).unwrap();
+    let mut result = Vec::with_capacity(size);
+    let mut cursor = 14;
+    while cursor < packed.len() {
+        let tag = packed[cursor];
+        cursor += 1;
+        if tag < 128 {
+            let count = usize::from(tag) + 1;
+            result.extend_from_slice(&packed[cursor..cursor + count]);
+            cursor += count;
+        } else {
+            let count = usize::from(tag & 127) + 3;
+            let offset =
+                u32::from_le_bytes(packed[cursor..cursor + 4].try_into().unwrap()) as usize;
+            cursor += 4;
+            for _ in 0..count {
+                result.push(result[result.len() - offset]);
+            }
+        }
+    }
+    assert_eq!(result.len(), size);
+    result
+}
+
+/// A save from before T1 (the BAL2/OPS1 PERF1 runtime of one plant, M11
+/// rates, kept in `fixtures/pre-t1/`) loads without lines and moves to the
+/// BAL4 coefficients (coordinator decision 2026-11-10): the next lots pay
+/// the new rates, lines can be built, and its save writes no `lines`.
+#[test]
+fn a_save_from_before_t1_loads_without_lines_on_the_current_coefficients() {
+    let old = unpack(include_bytes!("fixtures/pre-t1/runtime-1.json.pf1"));
+    let old_text = String::from_utf8(old.clone()).unwrap();
+    assert!(old_text.contains(chemifacta_logistics::M11_PROVENANCE));
+    assert!(!old_text.contains("\"lines\""));
+    let mut region =
+        Region::load_json(&unpack(include_bytes!("fixtures/perf1/world-1.json.pf1"))).unwrap();
+    let mut runtime = RegionalIndustry::load_json(&old, &region).unwrap();
+    assert!(runtime.lines().is_empty());
+    assert!(runtime.transport_is_current().unwrap());
+    assert_eq!(
+        runtime.logistics().catalog(),
+        &PublicScenario::catalog().unwrap().canonical().unwrap()
+    );
+    // The migrated runtime saves and loads as a current save.
+    let saved = runtime.save_json().unwrap();
+    assert!(!String::from_utf8(saved.clone()).unwrap().contains("\"lines\""));
+    let again = RegionalIndustry::load_json(&saved, &region).unwrap();
+    assert_eq!(again, runtime);
+    assert_eq!(again.save_json().unwrap(), saved);
+    // The next day's freight pays the BAL4 road rate: over a hundred times
+    // the M11 rate the save was written with.
+    let id = *runtime.factories().keys().next().unwrap();
+    let (cost, _) = route_of(&runtime, id, Material::Limestone);
+    let old_cost = runtime.factories()[&id]
+        .feeds
+        .iter()
+        .find(|f| f.material == Material::Limestone)
+        .unwrap()
+        .route
+        .cost_microcredits;
+    assert!(cost > 100 * old_cost, "{cost} vs {old_cost}");
+    // The PERF1 economy of the same day (its calendar matches the runtime).
+    let mut account: Economy =
+        serde_json::from_slice(&unpack(include_bytes!("fixtures/perf1/economy-1.json.pf1"))).unwrap();
+    account
+        .credit(LedgerCategory::Sale, 100_000_000, "T1 test capital")
+        .unwrap();
+    advance(&mut region, &mut runtime, &mut account, 2);
+    // Lines can be built on the old save.
+    let site = runtime.factories()[&id].site;
+    let shore = source(&runtime, id, Material::Brine);
+    runtime
+        .build_line(&region, LineKind::Pipeline, Some("brine"), shore, site, &mut account, LedgerRegion::HOME)
+        .unwrap();
+    advance(&mut region, &mut runtime, &mut account, 1);
+}
