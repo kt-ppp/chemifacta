@@ -279,36 +279,62 @@ struct Plan {
     monthly: bool,
 }
 
-fn plan(args: &Args) -> Plan {
-    let recovery = arg(args, "recovery", "0.995");
+/// Soda settings for a `recovery` key: a legacy scalar, or recovery
+/// conditions: `before` (R2 new-game default, sieve trays 2/2), `after` (R2
+/// best, packing 4 m/4 m), `r1default` (`RecoveryConditions::default()`,
+/// the M12UI demo's "before") and `improved` (`RecoveryConditions::improved()`,
+/// the M12UI demo's "after", recovery about 0.907).
+fn soda_settings(recovery: &str) -> SodaSettings {
     let mut settings = SodaSettings::default();
+    let absorber = |stages: u32, contactor: serde_json::Value| {
+        let mut a = json!({"temperature_k": 298.15, "stages": stages, "stage_efficiency": 0.9,
+            "water_ratio_kg_per_kg_feed_water": 1.0});
+        if !contactor.is_null() {
+            a["contactor"] = contactor;
+        }
+        a
+    };
+    let conditions =
+        |contactor: serde_json::Value, lime: f64, t: f64, stages: u32, steam: f64, time: f64| {
+            let mut c = json!({"lime_stoichiometric_ratio": lime, "temperature_k": t,
+            "stages": stages, "stage_efficiency": 0.65,
+            "steam_ratio_kg_per_kg_water": steam, "contact_time_s": time,
+            "absorber": absorber(stages, contactor.clone())});
+            if !contactor.is_null() {
+                c["contactor"] = contactor;
+            }
+            Some(serde_json::from_value(c).unwrap())
+        };
     match recovery {
         "before" => {
-            settings.ammonia_recovery_conditions = Some(
-                serde_json::from_value(json!({
-                    "contactor": "SieveTray", "lime_stoichiometric_ratio": 1.0,
-                    "temperature_k": 353.15, "stages": 2, "stage_efficiency": 0.65,
-                    "steam_ratio_kg_per_kg_water": 0.08, "contact_time_s": 300.0,
-                    "absorber": {"contactor": "SieveTray", "temperature_k": 298.15,
-                        "stages": 2, "stage_efficiency": 0.9,
-                        "water_ratio_kg_per_kg_feed_water": 1.0}
-                }))
-                .unwrap(),
+            settings.ammonia_recovery_conditions =
+                conditions(json!("SieveTray"), 1.0, 353.15, 2, 0.08, 300.0)
+        }
+        "after" => {
+            settings.ammonia_recovery_conditions = conditions(
+                json!({"Packed": {"height_m": 4.0}}),
+                1.1,
+                373.15,
+                0,
+                0.3,
+                1800.0,
             )
         }
-        "after" => settings.ammonia_recovery_conditions = Some(
-            serde_json::from_value(json!({
-                "contactor": {"Packed": {"height_m": 4.0}}, "lime_stoichiometric_ratio": 1.1,
-                "temperature_k": 373.15, "stages": 0, "stage_efficiency": 0.65,
-                "steam_ratio_kg_per_kg_water": 0.3, "contact_time_s": 1800.0,
-                "absorber": {"contactor": {"Packed": {"height_m": 4.0}}, "temperature_k": 298.15,
-                    "stages": 0, "stage_efficiency": 0.9,
-                    "water_ratio_kg_per_kg_feed_water": 1.0}
-            }))
-            .unwrap(),
-        ),
+        "r1default" => {
+            settings.ammonia_recovery_conditions =
+                conditions(serde_json::Value::Null, 1.0, 353.15, 2, 0.08, 300.0)
+        }
+        "improved" => {
+            settings.ammonia_recovery_conditions =
+                conditions(serde_json::Value::Null, 1.1, 373.15, 32, 0.3, 1800.0)
+        }
         x => settings.ammonia_recovery = x.parse().expect("recovery"),
     }
+    settings
+}
+
+fn plan(args: &Args) -> Plan {
+    let settings = soda_settings(arg(args, "recovery", "0.995"));
     Plan {
         case: arg(args, "case", "A").to_uppercase(),
         region: arg(args, "region", "1").parse().unwrap(),
@@ -333,8 +359,12 @@ fn plan(args: &Args) -> Plan {
 
 struct Sites {
     city: NodeId,
+    /// T1b.1: the factory site of the shore (1 m above the water).
     shore: Option<NodeId>,
+    /// The water's-edge shore point (brine and salt intakes, pipe ends).
+    shore_point: Option<NodeId>,
     limestone_site: Option<NodeId>,
+    coal_site: Option<NodeId>,
     brine: Option<NodeId>,
 }
 
@@ -370,12 +400,14 @@ fn sites(world: &World, n: RegionNumber) -> Sites {
     Sites {
         city,
         shore: topology
-            .shores
+            .shore_sites
             .values()
             .next()
             .copied()
             .or(brine.map(nearest)),
+        shore_point: topology.shores.values().next().copied(),
         limestone_site: terminal(Material::Limestone).map(nearest),
+        coal_site: terminal(Material::FuelCarbon).map(nearest),
         brine,
     }
 }
@@ -426,7 +458,7 @@ fn demand_kg(world: &World, n: RegionNumber) -> f64 {
 
 /// Sell `kg` from the factory's warehouse at its region's city (the product
 /// trip on the region's network is paid first, as the game's sale does).
-/// Returns (kg, revenue); None when refused (merchant cap).
+/// Returns (kg, revenue, product freight); None when refused (merchant cap).
 fn sell(
     world: &mut World,
     n: RegionNumber,
@@ -434,7 +466,7 @@ fn sell(
     city: NodeId,
     kg: f64,
     exported: bool,
-) -> Option<(f64, u64)> {
+) -> Option<(f64, u64, u64)> {
     if kg <= 0.001 {
         return None;
     }
@@ -471,7 +503,7 @@ fn sell(
                 economy.sell_to_market_in(n, "Na2CO3", &lot, days)
             }
             .map_err(|e| PlanetError::Regional(RegionalError::Economy(e)))?;
-            Ok((sale.quote.mass_kg.value, sale.quote.amount))
+            Ok((sale.quote.mass_kg.value, sale.quote.amount, freight))
         })
         .map_err(|e| match e {
             PlanetError::Regional(RegionalError::Economy(EconomyError::ExportCapacity {
@@ -716,7 +748,7 @@ fn play(args: &Args) {
             };
             let funds = world.economy().funds();
             if p.pipe {
-                let from = s.shore.or(s.brine).unwrap();
+                let from = s.shore_point.or(s.brine).unwrap();
                 let q = world
                     .quote_line(p.region, LineKind::Pipeline, Some("brine"), from, site)
                     .unwrap();
@@ -848,7 +880,7 @@ fn play(args: &Args) {
                 } else {
                     kg
                 };
-                if let Some((m, _)) = sell(&mut world, n, id, city, local, false) {
+                if let Some((m, _, _)) = sell(&mut world, n, id, city, local, false) {
                     market_kg += m;
                 }
                 if p.rule_b && merchant {
@@ -864,7 +896,7 @@ fn play(args: &Args) {
                         .remaining_kg;
                     let rest = stock_kg(&world, n, id).min(left * 0.99);
                     let rest = if rest >= 1.0 { rest } else { 0.0 };
-                    if let Some((m, _)) = sell(&mut world, n, id, city, rest, true) {
+                    if let Some((m, _, _)) = sell(&mut world, n, id, city, rest, true) {
                         export_kg += m;
                     }
                 }
@@ -1034,6 +1066,264 @@ fn play(args: &Args) {
     }
 }
 
+// ---------------------------------------------------------------- rank
+
+/// One measured combination of `rank`: silver per product tonne.
+#[derive(Default)]
+struct Cost {
+    construction: u64,
+    lines: u64,
+    line_note: String,
+    produced_kg: f64,
+    running: u64,
+    plant_days: u64,
+    materials: i64,
+    feed_freight: i64,
+    product_freight: i64,
+    disposal: i64,
+    wages: i64,
+    upkeep: i64,
+}
+
+/// A fresh region-1 game (comparison capital, everything surveyed), lines
+/// built first, then `count` factories at `site`; warm-up until every plant
+/// produced 3 days running (at most 40 days), then `days` measured. All
+/// product goes to the city's market each day (its trip paid; the revenue is
+/// not used). Returns None when the plant cannot be built.
+#[allow(clippy::too_many_arguments)]
+fn measure_cost(
+    seed: u64,
+    site_name: &str,
+    route: SodaRoute,
+    recovery: &str,
+    transport: &str,
+    factor: f64,
+    count: usize,
+    days: u64,
+) -> std::result::Result<Cost, String> {
+    let mut economy = Economy::new(seed).unwrap();
+    economy
+        .credit(LedgerCategory::Sale, CAPITAL, CAPITAL_TEXT)
+        .unwrap();
+    let mut world = World::new(PlanetConfig::bundled().unwrap(), seed, economy).unwrap();
+    let population = world.region(1).unwrap().region().truth().cities()[0].population;
+    world
+        .economy_mut()
+        .set_market_population(population)
+        .unwrap();
+    let fresh = world.config().generate_region(seed, 1).unwrap();
+    let knowledge = fully_surveyed_knowledge(&fresh).unwrap();
+    world
+        .with_region(1, |r, industry, _| {
+            for report in knowledge.reports() {
+                industry.apply_survey(r, report.clone())?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    let s = sites(&world, 1);
+    let site = match site_name {
+        "city" => s.city,
+        "shore" => s.shore.ok_or("shore")?,
+        "limestone" => s.limestone_site.ok_or("limestone")?,
+        "coal" => s.coal_site.ok_or("coal")?,
+        x => NodeId(x.strip_prefix("node:").ok_or("site")?.parse().unwrap()),
+    };
+    let settings = soda_settings(recovery);
+    let quote = world
+        .quote_factory(1, site, route, settings.clone(), FactorySize::Pilot, factor)
+        .map_err(|e| format!("quote: {e}"))?;
+    let source = |m: Material| {
+        quote
+            .feeds
+            .iter()
+            .find(|f| f.material == m)
+            .map(|f| f.source.node)
+    };
+    let mut out = Cost::default();
+    let mut wanted: Vec<(LineKind, Option<&str>, Option<NodeId>)> = Vec::new();
+    if transport.contains("brine") {
+        wanted.push((LineKind::Pipeline, Some("brine"), source(Material::Brine)));
+    }
+    if transport.contains("water") {
+        let intake = quote.intake.map(|i| quote.intakes[i].node);
+        wanted.push((
+            LineKind::Pipeline,
+            Some("water"),
+            intake.or(source(Material::Water)),
+        ));
+    }
+    if transport.contains("wagon") {
+        wanted.push((LineKind::Wagonway, None, source(Material::Limestone)));
+    }
+    for (kind, cargo, from) in wanted {
+        let Some(from) = from else {
+            out.line_note += &format!("{kind:?}{cargo:?}: no such feed; ");
+            continue;
+        };
+        if from == site {
+            out.line_note += &format!("{kind:?}{cargo:?}: at the site; ");
+            continue;
+        }
+        match world.quote_line(1, kind, cargo, from, site) {
+            Ok(q) => {
+                let before = world.economy().funds();
+                world
+                    .build_line(1, kind, cargo, from, site)
+                    .map_err(|e| e.to_string())?;
+                out.lines += before - world.economy().funds();
+                out.line_note += &format!(
+                    "{kind:?}{} {:.2} km {} silver; ",
+                    cargo.map(|c| format!("({c})")).unwrap_or_default(),
+                    q.length_mm as f64 / 1e6,
+                    q.construction_silver
+                );
+            }
+            Err(e) => out.line_note += &format!("{kind:?}{cargo:?}: not built ({e}); "),
+        }
+    }
+    let mut ids = Vec::new();
+    for _ in 0..count {
+        let before = world.economy().funds();
+        let id = world
+            .build_factory(1, site, route, settings.clone(), FactorySize::Pilot, factor)
+            .map_err(|e| format!("build: {e}"))?;
+        out.construction += before - world.economy().funds();
+        ids.push(id);
+    }
+    let sell_all = |world: &mut World| -> i64 {
+        let mut freight = 0i64;
+        for &id in &ids {
+            let kg = stock_kg(world, 1, id);
+            if kg > 0.001 {
+                freight += sell(world, 1, id, s.city, kg, false).map_or(0, |x| x.2) as i64;
+            }
+        }
+        freight
+    };
+    let mut streak = 0;
+    for _ in 0..40 {
+        let report = world.advance_day().map_err(|e| e.to_string())?;
+        let all = ids
+            .iter()
+            .all(|id| report.regions[&1].produced.contains(id));
+        streak = if all { streak + 1 } else { 0 };
+        sell_all(&mut world);
+        if streak == 3 {
+            break;
+        }
+    }
+    let mut freight = 0i64;
+    for _ in 0..days {
+        let report = world.advance_day().map_err(|e| e.to_string())?;
+        for &id in &ids {
+            for reason in report.regions[&1].factories[&id].reasons() {
+                let r = serde_json::to_string(&reason).unwrap();
+                if !out.line_note.contains(&r) {
+                    out.line_note += &format!("idle {r}; ");
+                }
+            }
+            if report.regions[&1].produced.contains(&id) {
+                out.running += 1;
+                out.produced_kg +=
+                    world.region(1).unwrap().industry().factories()[&id].product_kg_per_day;
+            }
+        }
+        out.plant_days += ids.len() as u64;
+        out.product_freight += sell_all(&mut world);
+        // Today's ledger lines (read every day: lines older than 90 days are
+        // merged into monthly rows, W4).
+        let today = world.today();
+        for e in world.economy().player_view().ledger {
+            if e.day != today || e.summary.is_some() {
+                continue;
+            }
+            let a = -e.amount;
+            match e.category {
+                LedgerCategory::FuelAndRawMaterial | LedgerCategory::Reagent => out.materials += a,
+                LedgerCategory::Transport => freight += a,
+                LedgerCategory::Disposal => out.disposal += a,
+                LedgerCategory::Labor => out.wages += a,
+                LedgerCategory::Upkeep => out.upkeep += a,
+                _ => {}
+            }
+        }
+    }
+    out.feed_freight = freight - out.product_freight;
+    Ok(out)
+}
+
+fn rank(args: &Args) {
+    let seed: u64 = num(args, "seed", SEED as f64) as u64;
+    let days = num(args, "days", 30.0) as u64;
+    let list = |key: &str, default: &str| -> Vec<String> {
+        arg(args, key, default)
+            .split(',')
+            .map(String::from)
+            .collect()
+    };
+    let sites_ = list("sites", "city,shore,limestone,coal");
+    let methods = list("methods", "sulfate,r1default,improved,0.995");
+    let transports = list("transports", "none,brine,brine+water,brine+water+wagon");
+    let factors = list("factors", "0.25,1");
+    let counts = list("counts", "1,3");
+    println!(
+        "# rank: seed {seed}, region 1, {days} measured days; silver per product t; capital = (factories + lines) / 10 years"
+    );
+    println!(
+        "factor,count,method,transport,site,kg_day,running,total_t,materials_t,feed_freight_t,product_freight_t,disposal_t,wages_t,upkeep_t,capital_t,construction,lines,note"
+    );
+    for factor in &factors {
+        for count in &counts {
+            for method in &methods {
+                let (route, recovery) = match method.as_str() {
+                    "sulfate" => (SodaRoute::Leblanc, "0.995"),
+                    r => (SodaRoute::Solvay, r),
+                };
+                for transport in &transports {
+                    for site in &sites_ {
+                        let f: f64 = factor.parse().unwrap();
+                        let c: usize = count.parse().unwrap();
+                        match measure_cost(seed, site, route, recovery, transport, f, c, days) {
+                            Ok(o) => {
+                                let t = o.produced_kg / 1000.0;
+                                let per = |v: i64| v as f64 / t;
+                                let capital =
+                                    (o.construction + o.lines) as f64 / 3650.0 * days as f64 / t;
+                                let total = per(o.materials)
+                                    + per(o.feed_freight)
+                                    + per(o.product_freight)
+                                    + per(o.disposal)
+                                    + per(o.wages)
+                                    + per(o.upkeep)
+                                    + capital;
+                                println!(
+                                    "{factor},{count},{method},{transport},{site},{:.1},{}/{},{total:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{capital:.1},{},{},{}",
+                                    o.produced_kg / days as f64,
+                                    o.running,
+                                    o.plant_days,
+                                    per(o.materials),
+                                    per(o.feed_freight),
+                                    per(o.product_freight),
+                                    per(o.disposal),
+                                    per(o.wages),
+                                    per(o.upkeep),
+                                    o.construction,
+                                    o.lines,
+                                    o.line_note
+                                );
+                            }
+                            Err(e) => {
+                                println!("{factor},{count},{method},{transport},{site},error,{e}")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn main() {
     let mut argv = std::env::args().skip(1);
     let mode = argv.next().unwrap_or_else(|| "prices".into());
@@ -1046,6 +1336,7 @@ fn main() {
     match mode.as_str() {
         "prices" => prices(&args),
         "play" => play(&args),
+        "rank" => rank(&args),
         m => panic!("mode {m}: prices or play"),
     }
 }
