@@ -1381,7 +1381,7 @@ RUST_ECONOMY_ERROR_SAVE_FORMAT,経済の保存データに問題があります�
 RUST_ECONOMY_ERROR_NOT_STARTED,タイトル画面の「はじめから」で研究機関を立ち上げてください。
 RUST_ECONOMY_ERROR_ROAD_CONNECTION,この場所は道路につながっていません。
 RUST_ECONOMY_ERROR_SALE_QUANTITY,売る量を、在庫の範囲で指定してください。
-RUST_ECONOMY_ERROR_MARKET_ROAD,市場まで品物を運ぶ道がありません。施設と都市を道路でつないでください。
+RUST_ECONOMY_ERROR_MARKET_ROAD,市場まで品物を運ぶ道がありません。馬車軌道でつなぐか、道の通じている場所に建ててください。
 RUST_ECONOMY_ERROR_WAREHOUSE_FULL,倉庫に入りきりません。
 RUST_ECONOMY_ERROR_REAGENT_EMPTY,この試薬は残っていません。
 RUST_ECONOMY_ERROR_REAGENT_QUANTITY,使う量を、残量の範囲で指定してください。
@@ -1578,6 +1578,7 @@ RUST_REGIONAL_MATERIAL_WASTE,廃液
 RUST_REGIONAL_MATERIAL_RECOVERED_ACID,回収した塩酸
 RUST_REGIONAL_SOURCE_LOCATION,{}：東 {:.2} km・南 {:.2} km
 RUST_REGIONAL_ERROR_NO_WATER_INTAKE,この場所の近くには、工場が使う水を取れる水源がありません。
+RUST_REGIONAL_ERROR_SITE_TOO_LOW,この地点は水面に近すぎます。水面より 1 m 以上高い場所に建ててください。
 RUST_ENVIRONMENT_PH_UNAVAILABLE,pH は推定できません（この水は、簡略化した計算の対象外です）
 RUST_LAB_SAMPLE_BRINE_B,塩湖の鹹水 B
 RUST_LAB_SAMPLE_BRINE_C,塩湖の鹹水 C
@@ -1892,8 +1893,13 @@ transport.error.no_pipe,%s を流せる管がありません（腐食に耐え�
 transport.error.in_use,荷を運んでいる途中のため、いまは撤去できません。
 transport.result.built,%s を建設しました（%s km、%s 銀）。
 transport.confirm.remove,%s（%s km）を撤去します。建設費は戻りません。
+transport.panel.kind,種類
+transport.list.heading,建てた交通
+transport.result.removed,%s（%s km）を撤去しました。
 location_study.transport_note,輸送費は、いまの交通（建設済みのパイプライン・馬車軌道を含む）で計算しています。
 factory_operation.reason.arrived_today,%s は今日届きました。明日から運転します。
+factory_operation.reason.road_flooded,%s を運ぶ道が、水の下になっています。
+factory_operation.reason.intake_salted,取水口が湖や海の水に近づき、淡水を取れなくなりました。
 sulfuric_panel.title,硫酸の製造
 sulfuric_panel.tab_bench,実験台
 sulfuric_panel.tab_pilot,パイロット

@@ -1,10 +1,12 @@
 //! Production topology: only public geography and retained survey positions.
-use crate::{Material, Origin, Terminal};
+use crate::{Material, Origin, SiteRules, Terminal};
 use chemifacta_logistics::{
     CargoDefinition, CargoState, Catalog, LinkId, LinkPlan, LogisticsError, Network, Node, NodeId,
     TransportMode,
 };
-use chemifacta_world::{Cell, PlayerKnowledge, Property, Region, Substance, SurveyTarget, Terrain};
+use chemifacta_world::{
+    Cell, PlayerKnowledge, Property, Region, SiteKind, Substance, SurveyTarget, Terrain,
+};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 const STRIDE: u32 = 40;
 fn reason(e: impl std::fmt::Display) -> String {
@@ -30,8 +32,21 @@ pub struct PublicScenario {
     pub terminals: Vec<Terminal>,
     pub candidates: Vec<NodeId>,
     /// The mapped shore point of every lake (the sea in a coastal region),
-    /// whether or not the lake is surveyed (OPS1 water intakes).
+    /// whether or not the lake is surveyed (OPS1 water intakes). It is at
+    /// the water's edge: not a factory site.
     pub shores: BTreeMap<chemifacta_world::LakeId, NodeId>,
+    /// T1b.1: the factory site of every lake shore: the terrain point
+    /// nearest the shore point that stands `SiteRules::min_freeboard_mm`
+    /// above the day's water (ties: the lower cell). One of `candidates`.
+    pub shore_sites: BTreeMap<chemifacta_world::LakeId, NodeId>,
+}
+
+/// T1b.1: the lowest elevation (mm) a factory may stand at in `region` on
+/// its day: the day's lake (the sea in a coastal region) and sea level plus
+/// the bundled freeboard.
+pub fn site_floor_mm(region: &Region) -> Result<u32, String> {
+    let water = lake_level(region)?.max(region.truth().terrain().sea_level_mm().unwrap_or(0));
+    Ok(SiteRules::bundled().map_err(reason)?.floor_mm(water))
 }
 
 impl PublicScenario {
@@ -73,6 +88,9 @@ impl PublicScenario {
         let terrain = world.terrain();
         let level = lake_level(region)?;
         let dry = |cell| terrain.elevation_mm(cell).is_some_and(|h| h >= level);
+        // T1b.1: a factory site stands the freeboard above the day's water.
+        let floor = site_floor_mm(region)?;
+        let site = |cell| terrain.elevation_mm(cell).is_some_and(|h| h >= floor);
         let node_id = |cell: Cell| NodeId(cell.z * terrain.side() + cell.x);
         let mut cells = BTreeMap::new();
         for z in (0..terrain.side()).step_by(STRIDE as usize) {
@@ -85,9 +103,14 @@ impl PublicScenario {
         }
         let grid = cells.clone();
         ensure(!grid.is_empty(), "public map has no candidate points")?;
-        let mut candidates: BTreeSet<_> = grid.keys().copied().collect();
+        let mut candidates: BTreeSet<_> = grid
+            .iter()
+            .filter(|&(_, &cell)| site(cell))
+            .map(|(&id, _)| id)
+            .collect();
         let mut terminals = Vec::new();
         let mut shores = BTreeMap::new();
+        let mut shore_sites = BTreeMap::new();
         // A mapped shoreline is public whether its NaCl composition is known.
         for lake in world.lakes() {
             let center = terrain
@@ -99,8 +122,18 @@ impl PublicScenario {
                 .min_by_key(|&c| (distance2(terrain.position(c).unwrap(), center), c))
                 .ok_or("lake has no shore")?;
             cells.insert(node_id(shore), shore);
-            candidates.insert(node_id(shore));
             shores.insert(lake.id, shore);
+            // T1b.1: the intake stays at the water's edge; the factory site
+            // moves to the nearest point high enough above the water.
+            let at = terrain.position(shore).ok_or("invalid shore position")?;
+            let shore_site = terrain
+                .cells()
+                .filter(|&c| site(c))
+                .min_by_key(|&c| (distance2(terrain.position(c).unwrap(), at), c))
+                .ok_or("lake has no factory site above the water")?;
+            cells.insert(node_id(shore_site), shore_site);
+            candidates.insert(node_id(shore_site));
+            shore_sites.insert(lake.id, node_id(shore_site));
         }
         for city in world.cities() {
             let cell = terrain
@@ -110,7 +143,9 @@ impl PublicScenario {
                 continue;
             }
             cells.insert(node_id(cell), cell);
-            candidates.insert(node_id(cell));
+            if site(cell) {
+                candidates.insert(node_id(cell));
+            }
             for material in [
                 Material::Product,
                 Material::Ammonia,
@@ -155,6 +190,30 @@ impl PublicScenario {
                 node: node_id(cell),
                 origin: Origin::Public,
             });
+        }
+        // T1b.1: a factory built at a lake shore's site stays on the map
+        // after the shore point moves (the water rose or fell): its point
+        // hangs off the day's nearest shore point by one cart road.
+        let mut plants = BTreeMap::new();
+        for plant in world
+            .sites()
+            .iter()
+            .filter(|s| s.kind == SiteKind::IndustrialPlant)
+        {
+            let cell = terrain
+                .cell_at(plant.position)
+                .ok_or("invalid factory position")?;
+            if cells.contains_key(&node_id(cell)) {
+                continue;
+            }
+            let at = plant.position;
+            if let Some(&shore) = shores
+                .values()
+                .min_by_key(|&&c| (distance2(terrain.position(c).unwrap(), at), c))
+            {
+                cells.insert(node_id(cell), cell);
+                plants.insert(cell, shore);
+            }
         }
         let public_cells = cells.clone();
         let mut pipes = BTreeSet::new();
@@ -261,13 +320,20 @@ impl PublicScenario {
                 }
             }
         }
+        // T1b.1: a lake shore's factory site (and a factory left at an earlier
+        // one) hangs off the day's shore point (the intake) by one cart road,
+        // so it opens no new way between other points; only if that road
+        // cannot be built does it join the grid.
+        let mut leaves = leaf_sites(&shores, &shore_sites, &cells, &grid, &terminals);
+        leaves.extend(plants);
         for (&id, &cell) in &public_cells {
-            if !grid.contains_key(&id) {
+            if !grid.contains_key(&id) && !leaves.contains_key(&cell) {
                 connect_to_grid(terrain, cell, &grid, &mut public_pairs);
             }
         }
         // Keep the public link IDs stable when observations change.
         add_roads(region, &catalog, &mut network, &public_pairs, level)?;
+        connect_leaves(region, &catalog, &mut network, &leaves, &grid, level)?;
         let mut resource_pairs = BTreeSet::new();
         for (&id, &cell) in &cells {
             if !public_cells.contains_key(&id) && dry(cell) {
@@ -305,8 +371,65 @@ impl PublicScenario {
                 .into_iter()
                 .map(|(id, cell)| (id, node_id(cell)))
                 .collect(),
+            shore_sites,
         })
     }
+}
+
+/// T1b.1: the shore sites (site cell -> its shore cell) that are a point of
+/// their own: not the shore itself, not a grid point and not a city or an
+/// intake.
+fn leaf_sites(
+    shores: &BTreeMap<chemifacta_world::LakeId, Cell>,
+    shore_sites: &BTreeMap<chemifacta_world::LakeId, NodeId>,
+    cells: &BTreeMap<NodeId, Cell>,
+    grid: &BTreeMap<NodeId, Cell>,
+    terminals: &[Terminal],
+) -> BTreeMap<Cell, Cell> {
+    shore_sites
+        .iter()
+        .filter(|&(lake, id)| {
+            cells[id] != shores[lake]
+                && !grid.contains_key(id)
+                && !terminals.iter().any(|t| {
+                    t.node == *id
+                        && matches!(t.origin, Origin::Public)
+                        && !matches!(t.material, Material::SolidWaste | Material::LiquidWaste)
+                })
+        })
+        .map(|(lake, id)| (cells[id], shores[lake]))
+        .collect()
+}
+
+/// The cart road of each leaf site to its shore; a site whose road cannot
+/// be built joins the grid as other public points do.
+fn connect_leaves(
+    region: &Region,
+    catalog: &Catalog,
+    network: &mut Network,
+    leaves: &BTreeMap<Cell, Cell>,
+    grid: &BTreeMap<NodeId, Cell>,
+    level: u32,
+) -> Result<(), String> {
+    let terrain = region.truth().terrain();
+    let pairs: BTreeSet<_> = leaves
+        .iter()
+        .map(|(&site, &shore)| (site.min(shore), site.max(shore)))
+        .collect();
+    add_roads(region, catalog, network, &pairs, level)?;
+    let mut fallback = BTreeSet::new();
+    for &(a, b) in &pairs {
+        if !network.links().contains_key(&road_id(terrain, a, b)) {
+            let site = if leaves.contains_key(&a) { a } else { b };
+            connect_to_grid(terrain, site, grid, &mut fallback);
+        }
+    }
+    add_roads(region, catalog, network, &fallback, level)
+}
+
+fn road_id(terrain: &Terrain, a: Cell, b: Cell) -> LinkId {
+    let id = |c: Cell| c.z * terrain.side() + c.x;
+    LinkId(id(a).min(id(b)) * terrain.side() * terrain.side() + id(a).max(id(b)))
 }
 
 fn connect_to_grid(
@@ -350,10 +473,7 @@ fn add_roads(
                 world,
                 catalog,
                 LinkPlan {
-                    id: LinkId(
-                        id(a).0.min(id(b).0) * terrain.side() * terrain.side()
-                            + id(a).0.max(id(b).0),
-                    ),
+                    id: road_id(terrain, a, b),
                     a: id(a),
                     b: id(b),
                     mode: TransportMode::Road,

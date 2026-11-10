@@ -60,6 +60,15 @@ pub enum RegionalError {
     /// T1: a lot on its way uses the line; it cannot be removed now.
     #[error("a lot on its way uses this line")]
     LineInUse,
+    /// T1b.1: the site stands less than the freeboard
+    /// (`chemifacta_industry::SiteRules`) above the day's lake or sea level.
+    #[error("the site is too close to the water")]
+    SiteTooLow,
+    /// T1b.1: the fresh-water intake stands less than the freeboard above
+    /// the day's salt lake or sea level (salt water reaches it): it gives no
+    /// fresh water.
+    #[error("the water intake is too close to salt water")]
+    IntakeSalted,
     #[error(transparent)]
     Economy(#[from] EconomyError),
     #[error(transparent)]
@@ -681,6 +690,9 @@ pub enum RefusalCause {
     /// T1b: no route is open today (every road between the source and the
     /// factory lies under today's water).
     NoRoute,
+    /// T1b.1: the water intake stands within the freeboard of the day's salt
+    /// lake or sea (or under it): no fresh water.
+    IntakeSalted,
 }
 /// A regional day between `begin_stage` and `finish_stage` (W4).
 #[derive(Debug, Clone, PartialEq)]
@@ -907,6 +919,20 @@ impl RegionalIndustry {
         self.check_region(region)?;
         // T1: the public map plus the lines the player built.
         let topology = self.planning_topology(region)?;
+        // T1b.1: a factory stands the freeboard above the day's water (a
+        // point of the map that is too low is refused by this code, not as
+        // an unknown candidate).
+        if let Some(node) = topology.network.nodes().get(&candidate) {
+            let terrain = region.truth().terrain();
+            let floor = chemifacta_industry::public::site_floor_mm(region).map_err(error)?;
+            if terrain
+                .cell_at(node.position)
+                .and_then(|c| terrain.elevation_mm(c))
+                .is_none_or(|h| h < floor)
+            {
+                return Err(RegionalError::SiteTooLow);
+            }
+        }
         ensure(
             topology.candidates.contains(&candidate),
             "unknown public candidate",
@@ -1104,6 +1130,46 @@ impl RegionalIndustry {
                 .upkeep_per_day(construction_silver),
         })
     }
+    /// T1b.1: the lowest elevation (mm) a fresh-water intake may stand at
+    /// today: the day's salt lake (dissolved solids over the fresh-water
+    /// limit of `settings`) and sea level plus the site freeboard
+    /// (`chemifacta_industry::SiteRules`). None when the region holds no salt
+    /// water.
+    fn intake_floor_mm(
+        &self,
+        region: &Region,
+        settings: &OperationSettings,
+    ) -> Result<Option<u32>> {
+        let terrain = region.truth().terrain();
+        let mut level = terrain.sea_level_mm();
+        if let Some(lake) = self.environment.lake_node()
+            && dissolved_mg_per_kg(&self.environment.water_nodes()[&lake].stock)?
+                > settings.fresh_water_max_dissolved_mg_per_kg
+        {
+            let lake = terrain
+                .lake_geometry(region.lake_water_projection())?
+                .surface_elevation_mm;
+            level = Some(level.map_or(lake, |sea| sea.max(lake)));
+        }
+        let rules = chemifacta_industry::SiteRules::bundled()?;
+        Ok(level.map(|l| rules.floor_mm(l)))
+    }
+    /// T1b.1: the intake at `position` stands below today's intake floor.
+    fn intake_salted(
+        &self,
+        region: &Region,
+        position: Position,
+        settings: &OperationSettings,
+    ) -> Result<bool> {
+        let Some(floor) = self.intake_floor_mm(region, settings)? else {
+            return Ok(false);
+        };
+        let terrain = region.truth().terrain();
+        Ok(terrain
+            .cell_at(position)
+            .and_then(|c| terrain.elevation_mm(c))
+            .is_none_or(|h| h < floor))
+    }
     /// OPS1 design 3: the water intakes a factory at `candidate` may draw
     /// its daily water from. Sources are the public river intake points and
     /// the lake or sea shore point; a source qualifies when its natural flow
@@ -1203,6 +1269,11 @@ impl RegionalIndustry {
         let mut reachable = Vec::new();
         for (node, position, kind, water_node, flow) in sources {
             if flow < withdrawal {
+                continue;
+            }
+            // T1b.1: an intake within the freeboard of the day's salt lake or
+            // sea takes salt water (backflow, intrusion), not fresh water.
+            if self.intake_salted(region, position, settings)? {
                 continue;
             }
             // Only fresh water (coordinator decision B): a salt lake or the
@@ -1958,6 +2029,7 @@ impl RegionalIndustry {
                                 chemifacta_logistics::LogisticsError::NoRoute,
                             ) => RefusalCause::NoRoute,
                             RegionalError::Environment(_) => RefusalCause::Environment,
+                            RegionalError::IntakeSalted => RefusalCause::IntakeSalted,
                             _ => return Err(e),
                         };
                         outcome(Replenishment::Refused {
@@ -2239,6 +2311,17 @@ impl RegionalIndustry {
         let mut external_inputs = self.external_inputs.clone();
         let mut internal_water = self.internal_water.clone();
         let mut industrial_ore = self.industrial_ore.clone();
+        // T1b.1: an intake that has lost its freeboard above the day's salt
+        // lake or sea (the water rose) gives no fresh water.
+        if feed.material == Material::Water
+            && self.intake_salted(
+                region,
+                self.logistics.network().nodes()[&feed.source.node].position,
+                OperationSettings::bundled()?,
+            )?
+        {
+            return Err(RegionalError::IntakeSalted);
+        }
         let mut raw = match feed.source.origin {
             Origin::Public if feed.material == Material::Water => {
                 let node = self
@@ -3269,16 +3352,32 @@ mod integration_boundaries {
         let runtime = RegionalIndustry::new(&mut region).unwrap();
         let topology = PublicScenario::build(&region, region.knowledge()).unwrap();
         let shore = *topology.shores.values().next().unwrap();
+        // T1b.1: the factory stands at the shore's site, 1 m above the
+        // water; the lake intake stays at the shore point.
+        let site = *topology.shore_sites.values().next().unwrap();
+        assert_ne!(site, shore);
         let quote = runtime
             .quote_build_scaled(
                 &region,
-                shore,
+                site,
                 SodaRoute::Solvay,
                 SodaSettings::default(),
                 FactorySize::Pilot,
                 0.25,
             )
             .unwrap();
+        // The water's edge itself is refused.
+        assert!(matches!(
+            runtime.quote_build_scaled(
+                &region,
+                shore,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                0.25,
+            ),
+            Err(RegionalError::SiteTooLow)
+        ));
         let lake = runtime.environment().lake_node().unwrap();
         let salinity =
             dissolved_mg_per_kg(&runtime.environment().water_nodes()[&lake].stock).unwrap();
@@ -3296,14 +3395,15 @@ mod integration_boundaries {
             ..bundled.clone()
         };
         let options = runtime
-            .water_intakes_with(&region, &topology, shore, &quote.feeds, &permissive)
+            .water_intakes_with(&region, &topology, site, &quote.feeds, &permissive)
             .unwrap();
         let option = options
             .iter()
             .find(|o| o.kind == WaterSourceKind::Lake)
             .unwrap();
         assert_eq!((option.node, option.water_node), (shore, lake));
-        assert_eq!(option.distance_km, 0.0);
+        // The cart road from the site down to the shore point.
+        assert!(option.distance_km > 0.0 && option.distance_km < 2.0);
         let inflow: u128 = runtime
             .environment()
             .water_nodes()

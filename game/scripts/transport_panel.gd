@@ -13,6 +13,7 @@ const CARGO_KEYS := {"water": "transport.cargo.water", "brine": "transport.cargo
 signal changed
 
 var map: Control
+var kind_label: Label
 var kind: OptionButton
 var cargo_label: Label
 var cargo: OptionButton
@@ -25,6 +26,7 @@ var quote_lines: Array[Label] = []
 var build_button: Button
 var cancel_button: Button
 var status: Label
+var list_heading: Label
 var list: VBoxContainer
 ## "" (not choosing), "start" or "end".
 var picking := ""
@@ -42,15 +44,13 @@ func _init() -> void:
 	name = "TransportPanel"
 	add_theme_constant_override("separation", 8)
 	add_child(View.label(tr("transport.panel.heading"), "SectionTitle"))
-	kind = OptionButton.new()
+	kind = View.option(self, tr("transport.panel.kind"))
 	kind.name = "TransportKind"
-	kind.fit_to_longest_item = false
-	kind.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	kind.custom_minimum_size = Vector2(100, 28)
+	kind_label = get_child(get_child_count() - 2) as Label
+	kind_label.name = "TransportKindLabel"
 	View.add_option(kind, tr("transport.kind.pipeline"), "pipeline")
 	View.add_option(kind, tr("transport.kind.wagonway"), "wagonway")
 	kind.item_selected.connect(func(_index: int): _kind_changed())
-	add_child(kind)
 	cargo = View.option(self, tr("transport.panel.cargo"))
 	cargo.name = "TransportCargo"
 	cargo_label = get_child(get_child_count() - 2) as Label
@@ -85,6 +85,9 @@ func _init() -> void:
 	status.name = "TransportStatus"
 	add_child(status)
 	add_child(HSeparator.new())
+	list_heading = View.label(tr("transport.list.heading"), "SectionTitle")
+	list_heading.name = "TransportLinesHeading"
+	add_child(list_heading)
 	list = VBoxContainer.new()
 	list.name = "TransportLines"
 	list.add_theme_constant_override("separation", 4)
@@ -278,6 +281,7 @@ func _render_list() -> void:
 	for child in list.get_children():
 		list.remove_child(child)
 		child.queue_free()
+	list_heading.visible = not lines.is_empty()
 	for line: Dictionary in lines:
 		var row := HBoxContainer.new()
 		row.name = "TransportLine_%d" % int(line.id)
@@ -314,12 +318,17 @@ func confirm_remove(id: int) -> ConfirmationDialog:
 
 
 func remove_line(id: int) -> Dictionary:
+	var line: Dictionary = {}
+	for item: Dictionary in lines:
+		if int(item.id) == id: line = item
 	var result: Dictionary = session().call("remove_line_in", RegionWorkspace.session, RegionWorkspace.region, id)
 	if not result.get("ok", false):
 		show_error(result)
 		return result
 	_after_change()
-	status.text = ""
+	# 「{種類}（{長さ} km）を撤去しました。」
+	status.text = tr("transport.result.removed") % [Map.kind_name(str(line.get("kind", ""))), Map._km(float(line.get("length_km", 0)))] if not line.is_empty() else ""
+	status.theme_type_variation = "MutedLabel"
 	return result
 
 

@@ -94,3 +94,50 @@ impl Costs {
         )
     }
 }
+
+/// T1b.1: where a factory may stand (`data/industry/sites.toml`, a
+/// provisional game setting): at least `min_freeboard_mm` above the day's
+/// lake and sea level.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SiteRules {
+    pub min_freeboard_mm: u32,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SiteRulesFile {
+    schema_version: u32,
+    classification: String,
+    source: String,
+    limitations: String,
+    min_freeboard_mm: u32,
+}
+impl SiteRules {
+    pub fn bundled() -> Result<Self, IndustryError> {
+        static RULES: std::sync::OnceLock<SiteRules> = std::sync::OnceLock::new();
+        if let Some(rules) = RULES.get() {
+            return Ok(*rules);
+        }
+        let rules = Self::from_toml(include_str!("../../../data/industry/sites.toml"))?;
+        Ok(*RULES.get_or_init(|| rules))
+    }
+    pub fn from_toml(text: &str) -> Result<Self, IndustryError> {
+        let file: SiteRulesFile =
+            toml::from_str(text).map_err(|e| IndustryError::Invalid(e.to_string()))?;
+        require(
+            file.schema_version == 1
+                && file.classification == "game_setting"
+                && !file.source.is_empty()
+                && !file.limitations.is_empty(),
+            "site rules provenance",
+        )?;
+        Ok(Self {
+            min_freeboard_mm: file.min_freeboard_mm,
+        })
+    }
+    /// The lowest elevation (mm) a factory may stand at above `water_mm`,
+    /// the highest water surface of the day.
+    pub fn floor_mm(&self, water_mm: u32) -> u32 {
+        water_mm.saturating_add(self.min_freeboard_mm)
+    }
+}

@@ -113,6 +113,15 @@ func candidate_at(study: Dictionary, at: Vector2) -> int:
 	return -1
 
 
+## T1b.1: the lake's shore point (the water's edge, where the brine and salt
+## are taken): a line end, not a factory site.
+func shore_point(study: Dictionary) -> int:
+	for source: Dictionary in study.map.supplies:
+		if str(source.get("material", "")) == "salt" and str(source.get("source_kind", "")) == "surveyed_lake":
+			return int(source.id)
+	return -1
+
+
 func supply(study: Dictionary, material: String) -> Vector2:
 	for source: Dictionary in study.map.supplies:
 		if str(source.get("material", "")) == material and str(source.get("source_kind", "")) == "surveyed_deposit":
@@ -156,8 +165,10 @@ func run() -> void:
 	if not check(Fixture.survey_sources(sandbox, region, study).ok, "real supply assays"): quit(1); return
 	var city_at := Vector2(float(region.dto.cities[0].x_m), float(region.dto.cities[0].z_m))
 	var city_site := candidate_at(study, city_at)
-	var shore_site := Fixture.shore_candidate(study)
-	if not check(city_site >= 0 and shore_site >= 0, "city and shore candidates"): quit(1); return
+	var shore_site := shore_point(study)
+	if not check(city_site >= 0 and shore_site >= 0, "city candidate and the shore point"): quit(1); return
+	var shore_candidate := Fixture.shore_candidate(study)
+	check(shore_candidate >= 0 and shore_candidate != shore_site, "the lake shore's factory site is not the water's edge (T1b.1)")
 	if not check(sandbox.build_factory(city_site, "solvay", 0.995, 0.25).get("ok", false), "a quarter plant at the city"): quit(1); return
 	print("T1B: city plant built, shore ", shore_site, " city ", city_site)
 
@@ -175,6 +186,9 @@ func run() -> void:
 	if not check(panel != null and panel.visible, "the transport section is shown"): quit(1); return
 	check((panel.get_child(0) as Label).text == t("transport.panel.heading"), "the section heading")
 	var kind := panel.find_child("TransportKind", true, false) as OptionButton
+	var kind_label := panel.find_child("TransportKindLabel", true, false) as Label
+	check(kind_label != null and kind_label.visible and kind_label.text == t("transport.panel.kind"), "the kind's heading")
+	check(not panel.find_child("TransportLinesHeading", true, false).visible, "no list heading before a line is built")
 	check(kind.item_count == 2 and kind.get_item_text(0) == t("transport.kind.pipeline") and kind.get_item_text(1) == t("transport.kind.wagonway"), "the two kinds")
 	var cargo := panel.find_child("TransportCargo", true, false) as OptionButton
 	check(cargo.visible and str(View_value(cargo)) == "brine" and cargo.get_item_text(cargo.selected) == t("transport.cargo.brine"), "brine is the default cargo")
@@ -228,6 +242,8 @@ func run() -> void:
 	check(not construction_row.is_empty() and int(construction_row.balance) == int(sandbox.state().funds), "the ledger's construction line of the pipe, the latest booking")
 	var pipe := int(built.line_id)
 	check(panel.lines.size() == 1 and int(panel.lines[0].id) == pipe and str(panel.lines[0].cargo) == "brine", "the pipeline is listed")
+	var list_heading := panel.find_child("TransportLinesHeading", true, false) as Label
+	check(list_heading.visible and list_heading.text == t("transport.list.heading"), "the list heading")
 	check(map.transport_data.quote.is_empty() and panel.start_node < 0, "the estimate is cleared")
 
 	# 3b. A wagonway from the coal deposit, 3.5 km west (drawn with sleepers).
@@ -343,6 +359,30 @@ func run() -> void:
 	await reveal(note)
 	await capture("location")
 
+	# 7b. T1b.1: a factory at the water's edge is refused (code and sentence),
+	# and nothing is paid. On the screen: a comparison made before the rule
+	# (or before the lake rose) that still lists the shore point.
+	funds = int(sandbox.state().funds)
+	var refused: Dictionary = sandbox.build_factory(shore_site, "solvay", 0.995, 0.25)
+	check(not refused.get("ok", true) and str(refused.get("error", {}).get("code", "")) == "site_too_low" and str(refused.error.get("message", "")) == t("RUST_REGIONAL_ERROR_SITE_TOO_LOW"), "the water's edge is refused: %s" % JSON.stringify(refused))
+	check(int(sandbox.state().funds) == funds, "nothing paid for the refusal")
+	var stage: Dictionary = current_scene.result[current_scene.stage_key]
+	var stale: Dictionary = current_scene.selected().duplicate(true)
+	stale.id = shore_site
+	stale.x_m = shore_at.x
+	stale.z_m = shore_at.y
+	stage.candidates.append(stale)
+	current_scene.select_candidate(shore_site)
+	await frames()
+	current_scene.request_construction()
+	await frames()
+	check(current_scene.status.text == t("RUST_REGIONAL_ERROR_SITE_TOO_LOW") and current_scene.status.theme_type_variation == "DangerLabel", "the refusal sentence on the comparison: " + current_scene.status.text)
+	check(current_scene.find_child("FactoryConstructionConfirmation", true, false) == null, "no construction dialog for a site too close to the water")
+	check(int(sandbox.state().funds) == funds, "nothing paid on the screen")
+	visible_text_is_clean("site too low")
+	await reveal(current_scene.status)
+	await capture("site-too-low")
+
 	# 8. Saving and loading: the lines return (the day's freight is not saved).
 	var before: Dictionary = sandbox.session.call("lines_in", region.session, 1)
 	if not check(notebook.save_workspace(SAVE).ok, "save"): quit(1); return
@@ -359,6 +399,22 @@ func run() -> void:
 	check(ids.call(after) == ids.call(before) and ids.call(after).size() == 3, "the lines return after loading")
 	check(view.map.transport_data.lines.size() == 3, "drawn again on the map")
 	check(line_row_text(panel, pipe).begins_with(t("transport.kind.pipeline")), "listed again")
+	# 8b. 「撤去」 of a line no lot uses yet (a short pipe from the shore up to
+	# the shore's factory site): 「{種類}（{長さ} km）を撤去しました。」
+	panel.choose("start")
+	await click(shore_at)
+	await click(node_position(panel, shore_candidate))
+	if not check(panel.quote.get("ok", false), "estimate of a spare pipe: " + panel.status.text): quit(1); return
+	var spare: Dictionary = panel.build()
+	if not check(spare.get("ok", false), "spare pipe built: " + panel.status.text + " " + JSON.stringify(panel.quote.get("construction_silver", 0)) + " funds " + str(sandbox.state().funds)): quit(1); return
+	var spare_line: Dictionary = {}
+	for item: Dictionary in panel.lines:
+		if int(item.id) == int(spare.line_id): spare_line = item
+	dialog = panel.confirm_remove(int(spare.line_id))
+	dialog.confirmed.emit()
+	await frames()
+	check(panel.lines.size() == 3 and panel.status.text == t("transport.result.removed") % [t("transport.kind.pipeline"), Map._km(float(spare_line.length_km))] and panel.status.theme_type_variation == "MutedLabel", "removed message: " + panel.status.text)
+	visible_text_is_clean("removed")
 	if not check(sandbox.advance_days(1).ok, "advance after load"): quit(1); return
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	check(findings.is_empty(), "no internal names, placeholders or TODO on screen: %s" % JSON.stringify(findings))

@@ -55,7 +55,8 @@ fn sites(world: &World, n: RegionNumber) -> Vec<NodeId> {
         .find(|node| node.position == city)
         .unwrap()
         .id;
-    vec![city, *topology.shores.values().next().unwrap()]
+    // T1b.1: the lake shore's factory site, 1 m above the water.
+    vec![city, *topology.shore_sites.values().next().unwrap()]
 }
 
 #[test]
