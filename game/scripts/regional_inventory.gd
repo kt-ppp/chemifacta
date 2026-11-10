@@ -9,7 +9,9 @@ const ContactorPicker = preload("res://scripts/contactor_picker.gd")
 ## player's 「休止」 and the crew reassembled after 「再開」).
 const STATUS_KEYS := {"running": "regional_inventory.refresh.running", "waiting": "regional_inventory.refresh.waiting", "stopped": "factory_operation.status.stopped_funds", "paused": "factory_operation.status.paused", "reassembling": "factory_operation.status.reassembling"}
 ## OPS1 reason codes (saved by the native session) -> catalog sentences.
-const REASON_KEYS := {"water": "factory_operation.reason.water", "unavailable": "factory_operation.reason.unavailable", "deposit": "factory_operation.reason.deposit", "freight_capacity": "factory_operation.reason.freight_capacity", "purchase_funds": "factory_operation.reason.purchase_funds", "in_transit": "factory_operation.reason.in_transit", "operating_funds": "factory_operation.reason.operating_funds", "missing": "regional_inventory.refresh.label_10"}
+const REASON_KEYS := {"water": "factory_operation.reason.water", "unavailable": "factory_operation.reason.unavailable", "deposit": "factory_operation.reason.deposit", "freight_capacity": "factory_operation.reason.freight_capacity", "purchase_funds": "factory_operation.reason.purchase_funds", "in_transit": "factory_operation.reason.in_transit", "operating_funds": "factory_operation.reason.operating_funds", "missing": "regional_inventory.refresh.label_10", "arrived_today": "factory_operation.reason.arrived_today", "road_flooded": "factory_operation.reason.road_flooded", "intake_salted": "factory_operation.reason.intake_salted"}
+## Reasons that inform rather than warn (the lot is on its way or came today).
+const NOTE_REASONS := ["in_transit", "arrived_today"]
 var selected_factory := -1
 ## Planet region of this panel: 0 follows 「表示中の地域」 (the region screens);
 ## the facility screen fixes region 1, the central laboratory's pilot (W3).
@@ -166,7 +168,7 @@ static func reason_lines(factory: Dictionary) -> Array:
 	if status == "running": return []
 	var lines := []
 	for reason: Dictionary in factory.get("reasons", []):
-		lines.append([reason_text(reason, factory), "NoteLabel" if str(reason.get("kind", "")) == "in_transit" else "WarningLabel"])
+		lines.append([reason_text(reason, factory), "NoteLabel" if str(reason.get("kind", "")) in NOTE_REASONS else "WarningLabel"])
 	if lines.is_empty() and int(factory.get("waiting_days", 0)) > 0:
 		for missing: Variant in factory.get("missing_materials", []):
 			lines.append([str(TranslationServer.translate("regional_inventory.refresh.label_10")) % [str(missing), int(factory.get("waiting_days", 0))], "WarningLabel"])
@@ -180,6 +182,8 @@ static func reason_text(reason: Dictionary, factory: Dictionary) -> String:
 		return str(TranslationServer.translate("factory_operation.reason.in_transit_day")) % [material, int(reason.arrival_day)]
 	if kind == "operating_funds":
 		return str(TranslationServer.translate("factory_operation.reason.operating_funds"))
+	if kind == "intake_salted":
+		return str(TranslationServer.translate("factory_operation.reason.intake_salted"))
 	if kind == "missing":
 		return str(TranslationServer.translate("regional_inventory.refresh.label_10")) % [material, int(factory.get("waiting_days", 0))]
 	return str(TranslationServer.translate(REASON_KEYS.get(kind, "regional_inventory.refresh.label_10"))) % material

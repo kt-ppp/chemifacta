@@ -1,6 +1,6 @@
 use std::{
     cmp::Reverse,
-    collections::{BTreeMap, BinaryHeap, VecDeque},
+    collections::{BTreeMap, BTreeSet, BinaryHeap, VecDeque},
     sync::{Arc, Mutex},
 };
 
@@ -329,6 +329,17 @@ impl Network {
         request: &FreightRequest,
         usage: &BTreeMap<LinkId, Grams>,
     ) -> Result<RouteQuote, LogisticsError> {
+        self.route_avoiding(catalog, request, usage, &BTreeSet::new())
+    }
+    /// `route_with_usage` without the `closed` links (T1b: land links under
+    /// the water of the day, and saved links the day's map no longer has).
+    pub fn route_avoiding(
+        &self,
+        catalog: &Catalog,
+        request: &FreightRequest,
+        usage: &BTreeMap<LinkId, Grams>,
+        closed: &BTreeSet<LinkId>,
+    ) -> Result<RouteQuote, LogisticsError> {
         require(
             request.amount.0 > 0 && request.amount.0 <= 1_000_000_000_000_000,
             "shipment mass range",
@@ -370,6 +381,9 @@ impl Network {
                 &index.edges[index.offsets[node]..index.offsets[node + 1]]
             {
                 let link = &index.links[link_index];
+                if !closed.is_empty() && closed.contains(&link.id) {
+                    continue;
+                }
                 // Delay a cached edge error until the same edge is visited by
                 // Dijkstra. Unreachable/unused overflow must not fail a route.
                 if let Some(error) = costs.errors.get(&link_index) {

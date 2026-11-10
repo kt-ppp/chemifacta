@@ -13,7 +13,7 @@ use std::{cmp::Reverse, collections::BinaryHeap};
 
 use crate::{
     Catalog, Link, LinkId, LinkPlan, LogisticsError, Network, Node, NodeId, TracePoint,
-    TransportMode, add, require,
+    TransportMode, WaterSurface, add, require,
 };
 use chemifacta_world::{Cell, RegionTruth};
 
@@ -77,6 +77,36 @@ pub fn plan_line(
     first_node: u32,
     first_link: u32,
 ) -> Result<PlannedLine, LogisticsError> {
+    plan_line_with_water(
+        world,
+        &WaterSurface::of(world)?,
+        catalog,
+        network,
+        mode,
+        cargo,
+        from,
+        to,
+        first_node,
+        first_link,
+    )
+}
+
+/// `plan_line` with the water surface of the day given explicitly (T1b: a
+/// regional runtime keeps its lake water in the environment, so its world's
+/// lakes hold none; the owner passes the lake projection and the sea).
+#[allow(clippy::too_many_arguments)] // Explicit planning inputs.
+pub fn plan_line_with_water(
+    world: &RegionTruth,
+    water: &WaterSurface,
+    catalog: &Catalog,
+    network: &Network,
+    mode: TransportMode,
+    cargo: Option<&str>,
+    from: NodeId,
+    to: NodeId,
+    first_node: u32,
+    first_link: u32,
+) -> Result<PlannedLine, LogisticsError> {
     require(
         matches!(mode, TransportMode::Pipeline | TransportMode::Wagonway),
         "only pipelines and wagonways are built",
@@ -108,14 +138,7 @@ pub fn plan_line(
     let count = (side as usize) * (side as usize);
     let index = |c: Cell| (c.z * side + c.x) as usize;
     // M11's underwater rule (add_link): below the surface of a lake that
-    // holds water. Land modes also stay out of the sea.
-    let lakes = world
-        .lakes()
-        .iter()
-        .filter(|l| l.stock.water.0 != 0)
-        .map(|l| Ok(terrain.lake_geometry(l.stock.water)?.surface_elevation_mm))
-        .collect::<Result<Vec<_>, LogisticsError>>()?;
-    let sea = terrain.sea_level_mm();
+    // holds water, or of the sea, on the day the line is planned.
     let mut points = Vec::with_capacity(count);
     let mut open = Vec::with_capacity(count);
     for z in 0..side {
@@ -127,9 +150,7 @@ pub fn plan_line(
             let elevation = terrain
                 .elevation_mm(cell)
                 .ok_or(LogisticsError::Missing("elevation"))?;
-            let wet = lakes.iter().any(|&level| elevation < level)
-                || sea.is_some_and(|level| elevation < level);
-            open.push(!mode.is_land() || !wet);
+            open.push(!mode.is_land() || !water.wet(elevation));
             points.push(TracePoint {
                 position,
                 elevation_mm: elevation,

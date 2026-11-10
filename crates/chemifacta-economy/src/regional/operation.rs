@@ -155,6 +155,16 @@ pub enum FactoryReason {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         arrival_day: Option<u64>,
     },
+    /// T1b: the lot reached the factory by the end of the day, after the
+    /// day's production: the factory runs the next day (`Procured` or
+    /// `InTransit` with nothing left on its way).
+    ArrivedToday { material: Material },
+    /// T1b.1: every road that could carry the lot is under the day's water
+    /// (`Refused { cause: NoRoute }`: the land links under water are closed).
+    RoadFlooded { material: Material },
+    /// T1b.1: the water intake came within the freeboard of the day's salt
+    /// lake or sea (`Refused { cause: IntakeSalted }`).
+    IntakeSalted { material: Material },
     /// Not enough silver for running costs and wages (`IdleReason::Funds`).
     OperatingFunds,
     /// A feed is short for a reason the day report does not name (the
@@ -184,6 +194,11 @@ impl FactoryDay {
                         FactoryReason::Water { material }
                     }
                     RefusalCause::Environment => FactoryReason::Missing { material },
+                    // T1b.1: the only closed links are those under the
+                    // day's water (and lots' saved links), so no open route
+                    // means the roads are under water.
+                    RefusalCause::NoRoute => FactoryReason::RoadFlooded { material },
+                    RefusalCause::IntakeSalted => FactoryReason::IntakeSalted { material },
                     RefusalCause::Unavailable => FactoryReason::Unavailable { material },
                     RefusalCause::DepositInsufficient => {
                         FactoryReason::DepositInsufficient { material }
@@ -200,9 +215,12 @@ impl FactoryDay {
                         arrival_day: feed.arrival_day,
                     }
                 }
-                // Delivered by the end of today (the factory can run on the
-                // day the screen shows next): no longer a reason.
-                Replenishment::InTransit | Replenishment::Procured => continue,
+                // T1b: delivered by the end of today (the factory can run on
+                // the day the screen shows next): 「%s は今日届きました。明日
+                // から運転します。」.
+                Replenishment::InTransit | Replenishment::Procured => {
+                    FactoryReason::ArrivedToday { material }
+                }
                 Replenishment::NotNeeded => FactoryReason::Missing { material },
             };
             if !reasons.contains(&reason) {

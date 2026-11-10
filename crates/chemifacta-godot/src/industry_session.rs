@@ -299,6 +299,10 @@ impl PublicScenario {
         let terrain = world.terrain();
         let level = lake_level(region)?;
         let dry = |cell| terrain.elevation_mm(cell).is_some_and(|h| h >= level);
+        // T1b.1: a factory site stands the freeboard above the day's water
+        // (the same rule as `chemifacta_industry::public::PublicScenario`).
+        let floor = chemifacta_industry::public::site_floor_mm(region)?;
+        let site = |cell| terrain.elevation_mm(cell).is_some_and(|h| h >= floor);
         let node_id = |cell: Cell| NodeId(cell.z * terrain.side() + cell.x);
         let mut catalog = Catalog::bundled().map_err(reason)?;
         for (id, state, corrosive) in [
@@ -332,9 +336,14 @@ impl PublicScenario {
             !grid.is_empty(),
             crate::translation::source("RUST_INDUSTRY_ERROR_CANDIDATES_MISSING"),
         )?;
-        let mut candidates: BTreeSet<_> = grid.keys().copied().collect();
+        let mut candidates: BTreeSet<_> = grid
+            .iter()
+            .filter(|&(_, &cell)| site(cell))
+            .map(|(&id, _)| id)
+            .collect();
         let mut terminals = Vec::new();
         let mut shores = BTreeMap::new();
+        let mut shore_sites = BTreeMap::new();
         // A mapped shoreline is public whether its NaCl composition is known.
         for lake in world.lakes() {
             let center = terrain
@@ -348,8 +357,22 @@ impl PublicScenario {
                     "RUST_INDUSTRY_ERROR_SHORE_MISSING",
                 ))?;
             cells.insert(node_id(shore), shore);
-            candidates.insert(node_id(shore));
             shores.insert(lake.id, shore);
+            // T1b.1: the intake stays at the water's edge; the factory site
+            // moves to the nearest point high enough above the water.
+            let at = terrain
+                .position(shore)
+                .ok_or(crate::translation::source("RUST_WORLD_ERROR_LAKE_POSITION"))?;
+            let shore_site = terrain
+                .cells()
+                .filter(|&c| site(c))
+                .min_by_key(|&c| (distance2(terrain.position(c).unwrap(), at), c))
+                .ok_or(crate::translation::source(
+                    "RUST_INDUSTRY_ERROR_SHORE_MISSING",
+                ))?;
+            cells.insert(node_id(shore_site), shore_site);
+            candidates.insert(node_id(shore_site));
+            shore_sites.insert(lake.id, shore_site);
         }
         for city in world.cities() {
             let cell = terrain
@@ -359,7 +382,9 @@ impl PublicScenario {
                 continue;
             }
             cells.insert(node_id(cell), cell);
-            candidates.insert(node_id(cell));
+            if site(cell) {
+                candidates.insert(node_id(cell));
+            }
             for material in [
                 Material::Product,
                 Material::Ammonia,
@@ -525,8 +550,24 @@ impl PublicScenario {
                 }
             }
         }
+        // T1b.1: a lake shore's factory site hangs off its shore point by one
+        // cart road (the same rule as `chemifacta_industry::public`); only if
+        // that road cannot be built does it join the grid.
+        let leaves: BTreeMap<Cell, Cell> = shore_sites
+            .iter()
+            .filter(|&(lake, site)| {
+                *site != shores[lake]
+                    && !grid.contains_key(&node_id(*site))
+                    && !terminals.iter().any(|t| {
+                        t.node == node_id(*site)
+                            && matches!(t.origin, Origin::Public)
+                            && !matches!(t.material, Material::SolidWaste | Material::LiquidWaste)
+                    })
+            })
+            .map(|(lake, &site)| (site, shores[lake]))
+            .collect();
         for (&id, &cell) in &public_cells {
-            if !grid.contains_key(&id) {
+            if !grid.contains_key(&id) && !leaves.contains_key(&cell) {
                 connect_to_grid(terrain, cell, &grid, &mut public_pairs);
             }
         }
@@ -540,6 +581,22 @@ impl PublicScenario {
             level,
             &mut next,
         )?;
+        for (&site, &shore) in &leaves {
+            let before = network.links().len();
+            add_roads(
+                region,
+                &catalog,
+                &mut network,
+                &BTreeSet::from([(site.min(shore), site.max(shore))]),
+                level,
+                &mut next,
+            )?;
+            if network.links().len() == before {
+                let mut fallback = BTreeSet::new();
+                connect_to_grid(terrain, site, &grid, &mut fallback);
+                add_roads(region, &catalog, &mut network, &fallback, level, &mut next)?;
+            }
+        }
         let mut resource_pairs = BTreeSet::new();
         for (&id, &cell) in &cells {
             if !public_cells.contains_key(&id) && dry(cell) {
@@ -2105,5 +2162,190 @@ mod tests {
             ("emission:HCl".into(), 4.0),
         ]));
         assert_eq!(groups["other"], 9.0);
+    }
+
+    /// T1b.1 (coordinator decision): the M12UI demo comparison (default ->
+    /// improved recovery conditions) with research only, and with research
+    /// plus a short brine pipeline from the lake's shore point down to the
+    /// shore site (13281, 0.9 km). The outcome with the pipe is recorded as
+    /// measured, whichever it is (docs/logistics/T1b.md 11, BAL4.md 4.2b).
+    fn scenario_without_pipe(options: &Options) -> Network {
+        scenario(options).0.network
+    }
+    #[test]
+    fn research_and_a_short_brine_pipe_at_the_shore_site() {
+        let options = Options {
+            before_conditions: Some(RecoveryConditions::default()),
+            after_conditions: Some(RecoveryConditions::improved()),
+            ..Options::default()
+        };
+        let (mut scenario, knowledge) = scenario(&options);
+        let mut costs = Costs::bundled().unwrap();
+        costs.ammonia_per_kg = options.ammonia_price;
+        let stages = |network: &Network, terminals: &[Terminal], candidates: &[NodeId]| {
+            let evaluator = Evaluator {
+                network,
+                catalog: &scenario.catalog,
+                knowledge: &knowledge,
+                terminals,
+                costs: &costs,
+                product_t_per_day: PRODUCT_T_PER_DAY,
+            };
+            [options.before_conditions, options.after_conditions].map(|c| {
+                Stage::evaluate(&demo().model, &evaluator, candidates, &options, 0.0, c).unwrap()
+            })
+        };
+        let site = NodeId(13281);
+        let shore = scenario
+            .terminals
+            .iter()
+            .find(|t| t.material == Material::Salt)
+            .unwrap()
+            .node;
+        assert_eq!(shore, NodeId(12800));
+        let best = |s: &Stage| s.best().unwrap().clone();
+        let at = |s: &Stage, route| {
+            s.alternatives
+                .iter()
+                .filter(|e| e.site == site && e.route == route)
+                .map(|e| e.total_cost_per_t)
+                .fold(f64::INFINITY, f64::min)
+        };
+        // 1) Research only (no lines): the city's Leblanc stays the best; the
+        // ammonia process at the shore site becomes second after research,
+        // and the gap to the best shrinks.
+        let [before, after] = stages(&scenario.network, &scenario.terminals, &scenario.candidates);
+        let (b0, b1) = (best(&before), best(&after));
+        assert_eq!((b0.site, b0.route), (NodeId(19400), SodaRoute::Leblanc));
+        assert_eq!((b1.site, b1.route), (NodeId(19400), SodaRoute::Leblanc));
+        let mut sites: Vec<_> = after.alternatives.iter().collect();
+        sites.sort_by(|a, b| a.total_cost_per_t.total_cmp(&b.total_cost_per_t));
+        let second = sites.iter().find(|e| e.site != b1.site).unwrap();
+        assert_eq!((second.site, second.route), (site, SodaRoute::Solvay));
+        let gap_before = at(&before, SodaRoute::Solvay).min(at(&before, SodaRoute::Leblanc))
+            - b0.total_cost_per_t;
+        let gap_after = at(&after, SodaRoute::Solvay) - b1.total_cost_per_t;
+        assert!(gap_after > 0.0 && gap_after < gap_before);
+        let brine = |e: &CandidateEvaluation| {
+            e.transport
+                .iter()
+                .filter(|c| c.demand.material == Material::Brine)
+                .map(|c| {
+                    (
+                        c.flow.grams_per_day.0 as f64 / 1000.0 / PRODUCT_T_PER_DAY,
+                        c.cost_per_t,
+                        c.distance_km,
+                    )
+                })
+                .fold((0.0, 0.0, 0.0_f64), |a, x| {
+                    (a.0 + x.0, a.1 + x.1, a.2.max(x.2))
+                })
+        };
+        let shore_solvay = |s: &Stage| {
+            s.alternatives
+                .iter()
+                .filter(|e| e.site == site && e.route == SodaRoute::Solvay)
+                .min_by(|a, b| a.total_cost_per_t.total_cmp(&b.total_cost_per_t))
+                .unwrap()
+                .clone()
+        };
+        let no_pipe = shore_solvay(&after);
+        // 2) Research and a brine pipeline from the shore point to the site.
+        let world = demo().region.truth();
+        let planned = chemifacta_logistics::plan_line_with_water(
+            world,
+            &chemifacta_logistics::WaterSurface::of(world).unwrap(),
+            &scenario.catalog,
+            &scenario.network,
+            TransportMode::Pipeline,
+            Some("brine"),
+            shore,
+            site,
+            3_000_000_000,
+            3_000_000_000,
+        )
+        .unwrap();
+        for node in &planned.nodes {
+            scenario.network.add_node(node.clone()).unwrap();
+        }
+        for plan in &planned.links {
+            scenario
+                .network
+                .add_dedicated_link(world, &scenario.catalog, plan.clone(), Some("brine".into()))
+                .unwrap();
+        }
+        let [_, piped] = stages(&scenario.network, &scenario.terminals, &scenario.candidates);
+        let with_pipe = shore_solvay(&piped);
+        let best_piped = best(&piped);
+        // The comparison routes over the network with the line: the brine
+        // takes the pipe and its freight falls.
+        assert!(brine(&with_pipe).1 < brine(&no_pipe).1);
+        assert!(with_pipe.total_cost_per_t < no_pipe.total_cost_per_t);
+        // Either outcome is a measured fact: the best moves to the shore site,
+        // or it stays and the remaining gap is positive.
+        let moved = best_piped.site == site;
+        let remaining = with_pipe.total_cost_per_t - best_piped.total_cost_per_t;
+        assert!(if moved {
+            remaining == 0.0
+        } else {
+            remaining > 0.0
+        });
+        let construction = planned.construction_microcredits as f64 / 1e6;
+        // Reference only: the water's-edge point (the shore point, a candidate
+        // before T1b.1) on the network without the pipe.
+        let mut edge = scenario.candidates.clone();
+        edge.push(shore);
+        let (unpiped, _) = (scenario_without_pipe(&options), ());
+        // With the on-site disposal every candidate has (onsite option).
+        let mut edge_terminals = scenario.terminals.clone();
+        for material in [Material::SolidWaste, Material::LiquidWaste] {
+            edge_terminals.push(Terminal {
+                material,
+                node: shore,
+                origin: Origin::Public,
+            });
+        }
+        let [_, edge_after] = stages(&unpiped, &edge_terminals, &edge);
+        let edge_best = edge_after
+            .alternatives
+            .iter()
+            .filter(|e| e.site == shore && e.route == SodaRoute::Solvay)
+            .min_by(|a, b| a.total_cost_per_t.total_cmp(&b.total_cost_per_t))
+            .unwrap();
+        let edge_cost = edge_best.total_cost_per_t;
+        eprintln!("T1B1 water's-edge costs {:?}", edge_best.costs);
+        eprintln!(
+            "T1B1 before best {} {:?} {:.1}; shore site best {:.1}\n\
+             T1B1 after (research) best {} {:?} {:.1}; shore site ammonia {:.1} (gap {:.1}, before {:.1})\n\
+             T1B1 brine without pipe {:.1} kg/t, freight {:.1}/t over {:.2} km\n\
+             T1B1 with pipe {:.2} km, construction {:.0}: shore site ammonia {:.1} (brine freight {:.1}/t); best {} {:?} {:.1}; moved {moved}, gap {:.1}\n\
+             T1B1 water's-edge point {} ammonia after research (no pipe) {:.1}\n\
+             T1B1 costs without pipe {:?}\nT1B1 costs with pipe {:?}",
+            b0.site.0,
+            b0.route,
+            b0.total_cost_per_t,
+            at(&before, SodaRoute::Solvay).min(at(&before, SodaRoute::Leblanc)),
+            b1.site.0,
+            b1.route,
+            b1.total_cost_per_t,
+            no_pipe.total_cost_per_t,
+            gap_after,
+            gap_before,
+            brine(&no_pipe).0,
+            brine(&no_pipe).1,
+            brine(&no_pipe).2,
+            planned.length_mm as f64 / 1e6,
+            construction,
+            with_pipe.total_cost_per_t,
+            brine(&with_pipe).1,
+            best_piped.site.0,
+            best_piped.route,
+            best_piped.total_cost_per_t,
+            remaining,
+            shore.0,
+            edge_cost,
+            no_pipe.costs,
+            with_pipe.costs,
+        );
     }
 }

@@ -637,7 +637,8 @@ fn saves_keep_the_intake_they_were_built_with() {
     let mut region = surveyed();
     let runtime = RegionalIndustry::new(&mut region).unwrap();
     let topology = PublicScenario::build(&region, region.knowledge()).unwrap();
-    let shore = *topology.shores.values().next().unwrap();
+    // T1b.1: the lake shore's factory site (1 m above the water).
+    let shore = *topology.shore_sites.values().next().unwrap();
     let quote = runtime
         .quote_build_scaled(
             &region,

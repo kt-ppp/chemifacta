@@ -101,6 +101,7 @@ impl From<String> for Refusal {
             crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT"),
             crate::translation::source("RUST_REGION_ERROR_NO_BASE"),
             crate::translation::source("RUST_REGION_ERROR_FACTORY_SITE"),
+            crate::translation::source("RUST_REGIONAL_ERROR_SITE_TOO_LOW"),
         ]
         .contains(&message.as_str())
             || message.starts_with(crate::translation::lead("RUST_ECONOMY_ERROR_FUNDS"))

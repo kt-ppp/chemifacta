@@ -370,6 +370,26 @@ impl Network {
         result.rebuild(catalog)?;
         Ok(result)
     }
+    /// T1b: this network without `links` (the open network of a day, see
+    /// `submerged_links`). Nodes stay.
+    pub fn without_links(
+        &self,
+        links: &BTreeSet<LinkId>,
+        catalog: &Catalog,
+    ) -> Result<Network, LogisticsError> {
+        let mut result = Network {
+            nodes: self.nodes.clone(),
+            links: self
+                .links
+                .iter()
+                .filter(|(id, _)| !links.contains(id))
+                .map(|(id, link)| (*id, link.clone()))
+                .collect(),
+            ..Default::default()
+        };
+        result.rebuild(catalog)?;
+        Ok(result)
+    }
     /// Test/performance fixture covering every above-water terrain grid point.
     /// This constructs hypothetical roads, not pre-existing world infrastructure.
     pub fn regional_roads(world: &RegionTruth, catalog: &Catalog) -> Result<Self, LogisticsError> {

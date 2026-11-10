@@ -1,0 +1,105 @@
+diff --git a/crates/chemifacta-industry/src/public.rs b/crates/chemifacta-industry/src/public.rs
+index f16b981..3bf930f 100644
+--- a/crates/chemifacta-industry/src/public.rs
++++ b/crates/chemifacta-industry/src/public.rs
+@@ -37,6 +37,10 @@ impl PublicScenario {
+         let terrain = world.terrain();
+         let level = lake_level(region)?;
+         let dry = |cell| terrain.elevation_mm(cell).is_some_and(|h| h >= level);
++        // T1b.1 (data/industry/sites.toml): a factory site stands 1 m above
++        // the day's lake and sea level.
++        let floor = level.max(terrain.sea_level_mm().unwrap_or(0)) + 1000;
++        let site = |cell| terrain.elevation_mm(cell).is_some_and(|h| h >= floor);
+         let node_id = |cell: Cell| NodeId(cell.z * terrain.side() + cell.x);
+         let mut catalog = Catalog::bundled().map_err(reason)?;
+         for (id, state, corrosive) in [
+@@ -67,9 +71,14 @@ impl PublicScenario {
+         }
+         let grid = cells.clone();
+         ensure(!grid.is_empty(), "public map has no candidate points")?;
+-        let mut candidates: BTreeSet<_> = grid.keys().copied().collect();
++        let mut candidates: BTreeSet<_> = grid
++            .iter()
++            .filter(|&(_, &cell)| site(cell))
++            .map(|(&id, _)| id)
++            .collect();
+         let mut terminals = Vec::new();
+         let mut shores = BTreeMap::new();
++        let mut shore_sites = BTreeMap::new();
+         // A mapped shoreline is public whether its NaCl composition is known.
+         for lake in world.lakes() {
+             let center = terrain
+@@ -81,8 +90,16 @@ impl PublicScenario {
+                 .min_by_key(|&c| (distance2(terrain.position(c).unwrap(), center), c))
+                 .ok_or("lake has no shore")?;
+             cells.insert(node_id(shore), shore);
+-            candidates.insert(node_id(shore));
+             shores.insert(lake.id, shore);
++            let at = terrain.position(shore).ok_or("invalid shore position")?;
++            let shore_site = terrain
++                .cells()
++                .filter(|&c| site(c))
++                .min_by_key(|&c| (distance2(terrain.position(c).unwrap(), at), c))
++                .ok_or("lake has no factory site above the water")?;
++            cells.insert(node_id(shore_site), shore_site);
++            candidates.insert(node_id(shore_site));
++            shore_sites.insert(lake.id, shore_site);
+         }
+         for city in world.cities() {
+             let cell = terrain
+@@ -92,7 +109,9 @@ impl PublicScenario {
+                 continue;
+             }
+             cells.insert(node_id(cell), cell);
+-            candidates.insert(node_id(cell));
++            if site(cell) {
++                candidates.insert(node_id(cell));
++            }
+             for material in [
+                 Material::Product,
+                 Material::Ammonia,
+@@ -243,13 +262,43 @@ impl PublicScenario {
+                 }
+             }
+         }
++        let leaves: BTreeMap<Cell, Cell> = shore_sites
++            .iter()
++            .filter(|&(lake, site)| {
++                *site != shores[lake]
++                    && !grid.contains_key(&node_id(*site))
++                    && !terminals.iter().any(|t| {
++                        t.node == node_id(*site)
++                            && matches!(t.origin, Origin::Public)
++                            && !matches!(t.material, Material::SolidWaste | Material::LiquidWaste)
++                    })
++            })
++            .map(|(lake, &site)| (site, shores[lake]))
++            .collect();
+         for (&id, &cell) in &public_cells {
+-            if !grid.contains_key(&id) {
++            if !grid.contains_key(&id) && !leaves.contains_key(&cell) {
+                 connect_to_grid(terrain, cell, &grid, &mut public_pairs);
+             }
+         }
+         // Keep the public link IDs stable when observations change.
+         add_roads(region, &catalog, &mut network, &public_pairs, level)?;
++        let pairs: BTreeSet<_> = leaves
++            .iter()
++            .map(|(&site, &shore)| (site.min(shore), site.max(shore)))
++            .collect();
++        add_roads(region, &catalog, &mut network, &pairs, level)?;
++        let mut fallback = BTreeSet::new();
++        for &(a, b) in &pairs {
++            let id = LinkId(
++                node_id(a).0.min(node_id(b).0) * terrain.side() * terrain.side()
++                    + node_id(a).0.max(node_id(b).0),
++            );
++            if !network.links().contains_key(&id) {
++                let leaf = if leaves.contains_key(&a) { a } else { b };
++                connect_to_grid(terrain, leaf, &grid, &mut fallback);
++            }
++        }
++        add_roads(region, &catalog, &mut network, &fallback, level)?;
+         let mut resource_pairs = BTreeSet::new();
+         for (&id, &cell) in &cells {
+             if !public_cells.contains_key(&id) && dry(cell) {

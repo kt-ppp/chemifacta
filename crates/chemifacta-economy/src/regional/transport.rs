@@ -11,12 +11,13 @@ use super::{RegionalError, RegionalIndustry, Result, ensure, error};
 use crate::{Economy, LedgerCategory, LedgerRegion};
 use chemifacta_industry::public::PublicScenario;
 use chemifacta_logistics::{
-    CargoState, LinkFlow, LinkId, LogisticsError, Network, NodeId, PlannedLine, TransportMode,
-    plan_line,
+    CargoState, Catalog, LinkFlow, LinkId, LogisticsError, Network, NodeId, PlannedLine,
+    TransportMode, WaterSurface, plan_line_with_water,
 };
-use chemifacta_world::{Cell, Position, Region};
+use chemifacta_world::{Cell, PlayerKnowledge, Position, Region};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex};
 
 /// Node and link IDs of built lines start here, above every public ID
 /// (public roads < 25,921², intake pipes 10⁹ + < 25,921²).
@@ -144,53 +145,176 @@ fn silver(microcredits: u64) -> u64 {
     microcredits.div_ceil(1_000_000)
 }
 
+/// Public links (cart roads, intake pipes); the player's lines start at
+/// `LINE_ID_BASE`.
+fn is_public(id: LinkId) -> bool {
+    id.0 < LINE_ID_BASE
+}
+
+/// T1b: the water surface of the day: the lake projection (M10's one
+/// basin; a regional runtime keeps the lake water in the environment) and
+/// the sea.
+pub(super) fn water_surface(region: &Region) -> Result<WaterSurface> {
+    let terrain = region.truth().terrain();
+    let lake = terrain
+        .lake_geometry(region.lake_water_projection())?
+        .surface_elevation_mm;
+    Ok(WaterSurface::new(
+        std::iter::once(lake).chain(terrain.sea_level_mm()),
+    ))
+}
+
+/// The cells below the lake projection, and (T1b.1) those below the lowest
+/// factory site of the day: the public map is built on the others
+/// (`PublicScenario`), so it changes only when these counts change.
+fn flooded_cells(region: &Region) -> Result<(usize, usize)> {
+    let terrain = region.truth().terrain();
+    let level = terrain
+        .lake_geometry(region.lake_water_projection())?
+        .surface_elevation_mm;
+    let floor = chemifacta_industry::public::site_floor_mm(region).map_err(error)?;
+    let (mut flooded, mut low) = (0, 0);
+    for h in terrain.cells().filter_map(|c| terrain.elevation_mm(c)) {
+        flooded += usize::from(h < level);
+        low += usize::from(h < floor);
+    }
+    Ok((flooded, low))
+}
+
+/// Everything today's public map is built from (besides the fixed terrain).
+#[derive(Debug, Clone, PartialEq)]
+struct PublicKey {
+    flooded_cells: (usize, usize),
+    /// T1b.1: the factories' points (one left at an earlier shore site
+    /// stays on the map).
+    plants: Vec<Position>,
+    knowledge: PlayerKnowledge,
+    catalog: Catalog,
+}
+
+/// T1b: the cached public map of a region (derived; never saved, ignored by
+/// equality).
+#[derive(Default)]
+pub(super) struct PublicCache(Mutex<Option<(PublicKey, Arc<PublicScenario>)>>);
+impl Clone for PublicCache {
+    fn clone(&self) -> Self {
+        let cached = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        Self(Mutex::new(cached))
+    }
+}
+impl PartialEq for PublicCache {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+impl std::fmt::Debug for PublicCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("PublicCache")
+    }
+}
+
 impl RegionalIndustry {
     /// Lines built in this region.
     pub fn lines(&self) -> &BTreeMap<u64, Line> {
         &self.lines.items
     }
-    /// The public map of the region with this runtime's catalogue.
-    pub(super) fn public_topology(&self, region: &Region) -> Result<PublicScenario> {
-        PublicScenario::build_with_catalog(
-            region,
-            region.knowledge(),
-            self.logistics.catalog().clone(),
-        )
-        .map_err(error)
-    }
-    /// The public map plus the built lines: the network a factory planned now
-    /// would route over. Without lines, exactly the public map.
-    pub(super) fn planning_topology(&self, region: &Region) -> Result<PublicScenario> {
-        let mut topology = self.public_topology(region)?;
-        if !self.lines.items.is_empty() {
-            let mut nodes = BTreeSet::new();
-            let mut links = Vec::new();
-            for line in self.lines.items.values() {
-                nodes.insert(line.from);
-                nodes.insert(line.to);
-                nodes.extend(line.nodes.iter().copied());
-                links.extend(line.links.iter().copied());
-            }
-            topology.network = topology.network.with_parts_of(
-                self.logistics.network(),
-                nodes,
-                links,
-                &topology.catalog,
-            )?;
+    /// The public map of the region with this runtime's catalogue, for
+    /// today's water and the player's survey reports (cached: rebuilt only
+    /// when the cells under the lake, the reports or the catalogue change).
+    pub(super) fn public_topology(&self, region: &Region) -> Result<Arc<PublicScenario>> {
+        let key = PublicKey {
+            flooded_cells: flooded_cells(region)?,
+            plants: region
+                .truth()
+                .sites()
+                .iter()
+                .filter(|s| s.kind == chemifacta_world::SiteKind::IndustrialPlant)
+                .map(|s| s.position)
+                .collect(),
+            knowledge: region.knowledge().clone(),
+            catalog: self.logistics.catalog().clone(),
+        };
+        let mut cache = self
+            .public_cache
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((cached, topology)) = cache.as_ref()
+            && *cached == key
+        {
+            return Ok(Arc::clone(topology));
         }
+        let topology = Arc::new(
+            PublicScenario::build_with_catalog(region, region.knowledge(), key.catalog.clone())
+                .map_err(error)?,
+        );
+        *cache = Some((key, Arc::clone(&topology)));
         Ok(topology)
     }
-    /// The network after merging the current public map into the saved one
-    /// (what `refresh_network` builds), without changing anything.
+    /// T1b: bring the saved network to today's public map (new links added;
+    /// changed public links replaced and vanished cart roads removed unless a
+    /// lot on its way uses them; vanished public pipes stay, as pipes run
+    /// under water) and return the links freight cannot take today: land
+    /// links under today's water, and the public links kept in their saved
+    /// form for lots on their way. Run every day before the factories order,
+    /// and when a factory or line is built.
+    pub(super) fn refresh_public(&mut self, region: &Region) -> Result<BTreeSet<LinkId>> {
+        let topology = self.public_topology(region)?;
+        let mut closed = self.logistics.refresh_links(&topology.network, is_public)?;
+        closed.extend(
+            self.logistics
+                .network()
+                .submerged_links(&water_surface(region)?),
+        );
+        Ok(closed)
+    }
+    /// The network the next day's freight routes over, without changing
+    /// anything: the saved network refreshed to today's map (as
+    /// `refresh_public` will do), less the links closed today.
+    fn open_network(&self, region: &Region) -> Result<(Arc<PublicScenario>, Network)> {
+        let topology = self.public_topology(region)?;
+        let mut logistics = self.logistics.clone();
+        let mut closed = logistics.refresh_links(&topology.network, is_public)?;
+        closed.extend(logistics.network().submerged_links(&water_surface(region)?));
+        let network = logistics
+            .network()
+            .without_links(&closed, logistics.catalog())?;
+        Ok((topology, network))
+    }
+    /// T1b: the network a factory planned now would route over: today's
+    /// public map (and the public pipes of earlier maps) plus the lines the
+    /// player built, less the links closed today. It is exactly the network
+    /// the next day's freight routes over, so a new factory and an old one at
+    /// the same place pay the same.
+    pub(super) fn planning_topology(&self, region: &Region) -> Result<PublicScenario> {
+        let (topology, network) = self.open_network(region)?;
+        Ok(PublicScenario {
+            network,
+            catalog: topology.catalog.clone(),
+            terminals: topology.terminals.clone(),
+            candidates: topology.candidates.clone(),
+            shores: topology.shores.clone(),
+            shore_sites: topology.shore_sites.clone(),
+        })
+    }
+    /// T1b: the freight network of the region for a lot sent now (market and
+    /// merchant lots): the open network of `planning_topology`.
+    pub fn freight_network(&self, region: &Region) -> Result<Network> {
+        self.check_region(region)?;
+        Ok(self.open_network(region)?.1)
+    }
+    /// The network after refreshing it to today's map (what `refresh_public`
+    /// builds), without changing anything: the line ends and IDs are taken
+    /// from it.
     fn merged_network(&self, region: &Region) -> Result<Network> {
         let topology = self.public_topology(region)?;
-        let old = self.logistics.network();
-        Ok(topology.network.with_parts_of(
-            old,
-            old.nodes().keys().copied(),
-            old.links().keys().copied(),
-            &topology.catalog,
-        )?)
+        let mut logistics = self.logistics.clone();
+        logistics.refresh_links(&topology.network, is_public)?;
+        Ok(logistics.network().clone())
     }
     fn check_line_cargo(&self, kind: LineKind, cargo: Option<&str>) -> Result<()> {
         let catalog = self.logistics.catalog();
@@ -236,8 +360,9 @@ impl RegionalIndustry {
         };
         let first_node = next(network.nodes().keys().map(|n| n.0).collect())?;
         let first_link = next(network.links().keys().map(|l| l.0).collect())?;
-        match plan_line(
+        match plan_line_with_water(
             region.truth(),
+            &water_surface(region)?,
             self.logistics.catalog(),
             network,
             kind.mode(),
@@ -322,8 +447,7 @@ impl RegionalIndustry {
         let quote = self.quote_line(region, kind, cargo, from, to)?;
         let mut next = self.clone();
         let mut account = economy.clone();
-        let topology = next.public_topology(region)?;
-        next.refresh_network(topology)?;
+        next.refresh_public(region)?;
         let planned = next.plan(region, next.logistics.network(), kind, cargo, from, to)?;
         ensure(
             planned == quote.planned,

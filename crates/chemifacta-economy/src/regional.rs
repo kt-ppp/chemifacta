@@ -60,6 +60,15 @@ pub enum RegionalError {
     /// T1: a lot on its way uses the line; it cannot be removed now.
     #[error("a lot on its way uses this line")]
     LineInUse,
+    /// T1b.1: the site stands less than the freeboard
+    /// (`chemifacta_industry::SiteRules`) above the day's lake or sea level.
+    #[error("the site is too close to the water")]
+    SiteTooLow,
+    /// T1b.1: the fresh-water intake stands less than the freeboard above
+    /// the day's salt lake or sea level (salt water reaches it): it gives no
+    /// fresh water.
+    #[error("the water intake is too close to salt water")]
+    IntakeSalted,
     #[error(transparent)]
     Economy(#[from] EconomyError),
     #[error(transparent)]
@@ -572,6 +581,10 @@ pub struct RegionalIndustry {
     /// saved, never read by the simulation, ignored by equality.
     #[serde(skip)]
     day_flows: transport::DayFlows,
+    /// T1b: today's public map, rebuilt when its inputs change. Never saved,
+    /// ignored by equality (derived from the region, knowledge, catalogue).
+    #[serde(skip)]
+    public_cache: transport::PublicCache,
 }
 fn is_empty_stock(stock: &Stock) -> bool {
     stock.entries().is_empty()
@@ -674,6 +687,12 @@ pub enum RefusalCause {
     /// The environment refused (for example, a river or lake holds less water
     /// than one lot).
     Environment,
+    /// T1b: no route is open today (every road between the source and the
+    /// factory lies under today's water).
+    NoRoute,
+    /// T1b.1: the water intake stands within the freeboard of the day's salt
+    /// lake or sea (or under it): no fresh water.
+    IntakeSalted,
 }
 /// A regional day between `begin_stage` and `finish_stage` (W4).
 #[derive(Debug, Clone, PartialEq)]
@@ -792,6 +811,7 @@ impl RegionalIndustry {
             ocean_inputs: Stock::default(),
             lines: transport::Lines::default(),
             day_flows: transport::DayFlows::default(),
+            public_cache: transport::PublicCache::default(),
         };
         region.delegate_water()?;
         result.sync_projection(region)?;
@@ -899,6 +919,20 @@ impl RegionalIndustry {
         self.check_region(region)?;
         // T1: the public map plus the lines the player built.
         let topology = self.planning_topology(region)?;
+        // T1b.1: a factory stands the freeboard above the day's water (a
+        // point of the map that is too low is refused by this code, not as
+        // an unknown candidate).
+        if let Some(node) = topology.network.nodes().get(&candidate) {
+            let terrain = region.truth().terrain();
+            let floor = chemifacta_industry::public::site_floor_mm(region).map_err(error)?;
+            if terrain
+                .cell_at(node.position)
+                .and_then(|c| terrain.elevation_mm(c))
+                .is_none_or(|h| h < floor)
+            {
+                return Err(RegionalError::SiteTooLow);
+            }
+        }
         ensure(
             topology.candidates.contains(&candidate),
             "unknown public candidate",
@@ -1096,6 +1130,46 @@ impl RegionalIndustry {
                 .upkeep_per_day(construction_silver),
         })
     }
+    /// T1b.1: the lowest elevation (mm) a fresh-water intake may stand at
+    /// today: the day's salt lake (dissolved solids over the fresh-water
+    /// limit of `settings`) and sea level plus the site freeboard
+    /// (`chemifacta_industry::SiteRules`). None when the region holds no salt
+    /// water.
+    fn intake_floor_mm(
+        &self,
+        region: &Region,
+        settings: &OperationSettings,
+    ) -> Result<Option<u32>> {
+        let terrain = region.truth().terrain();
+        let mut level = terrain.sea_level_mm();
+        if let Some(lake) = self.environment.lake_node()
+            && dissolved_mg_per_kg(&self.environment.water_nodes()[&lake].stock)?
+                > settings.fresh_water_max_dissolved_mg_per_kg
+        {
+            let lake = terrain
+                .lake_geometry(region.lake_water_projection())?
+                .surface_elevation_mm;
+            level = Some(level.map_or(lake, |sea| sea.max(lake)));
+        }
+        let rules = chemifacta_industry::SiteRules::bundled()?;
+        Ok(level.map(|l| rules.floor_mm(l)))
+    }
+    /// T1b.1: the intake at `position` stands below today's intake floor.
+    fn intake_salted(
+        &self,
+        region: &Region,
+        position: Position,
+        settings: &OperationSettings,
+    ) -> Result<bool> {
+        let Some(floor) = self.intake_floor_mm(region, settings)? else {
+            return Ok(false);
+        };
+        let terrain = region.truth().terrain();
+        Ok(terrain
+            .cell_at(position)
+            .and_then(|c| terrain.elevation_mm(c))
+            .is_none_or(|h| h < floor))
+    }
     /// OPS1 design 3: the water intakes a factory at `candidate` may draw
     /// its daily water from. Sources are the public river intake points and
     /// the lake or sea shore point; a source qualifies when its natural flow
@@ -1195,6 +1269,11 @@ impl RegionalIndustry {
         let mut reachable = Vec::new();
         for (node, position, kind, water_node, flow) in sources {
             if flow < withdrawal {
+                continue;
+            }
+            // T1b.1: an intake within the freeboard of the day's salt lake or
+            // sea takes salt water (backflow, intrusion), not fresh water.
+            if self.intake_salted(region, position, settings)? {
                 continue;
             }
             // Only fresh water (coordinator decision B): a salt lake or the
@@ -1401,9 +1480,9 @@ impl RegionalIndustry {
         let mut next = self.clone();
         let mut world = region.clone();
         let mut account = economy.clone();
-        let topology = next.public_topology(&world)?;
-        // Add surveyed links without replacing active reservations or stock.
-        next.refresh_network(topology)?;
+        // T1b: today's map (surveyed links, today's water) without replacing
+        // the links, reservations or stock of lots on their way.
+        next.refresh_public(&world)?;
         let id = world
             .truth()
             .facilities()
@@ -1479,28 +1558,6 @@ impl RegionalIndustry {
         *region = world;
         *economy = account;
         Ok(id)
-    }
-    fn refresh_network(&mut self, topology: PublicScenario) -> Result<()> {
-        // M11 state has intentionally no mutable network API. Rebuild through
-        // its validated save format, preserving every stock/reservation/ledger.
-        let mut value: serde_json::Value =
-            serde_json::from_slice(&self.logistics.save_json()?).map_err(error)?;
-        let old = self.logistics.network();
-        let mut merged = serde_json::to_value(&topology.network).map_err(error)?;
-        // Existing link IDs and traces remain canonical for in-flight shipments.
-        let old_json = serde_json::to_value(old).map_err(error)?;
-        for key in ["nodes", "links"] {
-            if let (Some(new), Some(previous)) =
-                (merged[key].as_object_mut(), old_json[key].as_object())
-            {
-                for (id, item) in previous {
-                    new.insert(id.clone(), item.clone());
-                }
-            }
-        }
-        value["state"]["network"] = merged;
-        self.logistics = LogisticsState::load_json(&serde_json::to_vec(&value).map_err(error)?)?;
-        Ok(())
     }
     /// OPS1 「休止」 (false) and 「再開」 (true): see `pause` and `resume`.
     pub fn set_enabled(&mut self, id: u64, enabled: bool) -> Result<()> {
@@ -1769,6 +1826,9 @@ impl RegionalIndustry {
                 crate::saved::LEDGER_UPKEEP.into(),
             ));
         }
+        // T1b: today's map, and the links freight cannot take today (land
+        // links under today's water, saved links kept for lots on their way).
+        let closed = self.refresh_public(region)?;
         let mut crews = 0u64;
         for id in self.factories.keys().copied().collect::<Vec<_>>() {
             let mut factory = self.factories.remove(&id).expect("factory id");
@@ -1917,7 +1977,15 @@ impl RegionalIndustry {
                     outcome(Replenishment::InTransit);
                     continue;
                 }
-                match self.procure(region, &factory, index, next_day, &mut emissions, funds) {
+                match self.procure(
+                    region,
+                    &factory,
+                    index,
+                    next_day,
+                    &mut emissions,
+                    funds,
+                    &closed,
+                ) {
                     Ok(Some((cost, transport, disposal))) => {
                         outcome(Replenishment::Procured);
                         funds -= cost + transport + disposal;
@@ -1957,7 +2025,11 @@ impl RegionalIndustry {
                             RegionalError::Logistics(
                                 chemifacta_logistics::LogisticsError::Capacity,
                             ) => RefusalCause::FreightCapacity,
+                            RegionalError::Logistics(
+                                chemifacta_logistics::LogisticsError::NoRoute,
+                            ) => RefusalCause::NoRoute,
                             RegionalError::Environment(_) => RefusalCause::Environment,
+                            RegionalError::IntakeSalted => RefusalCause::IntakeSalted,
                             _ => return Err(e),
                         };
                         outcome(Replenishment::Refused {
@@ -2205,6 +2277,7 @@ impl RegionalIndustry {
             stock,
         })
     }
+    #[allow(clippy::too_many_arguments)] // One port's inputs plus today's closed links.
     fn procure(
         &mut self,
         region: &mut Region,
@@ -2213,6 +2286,7 @@ impl RegionalIndustry {
         day: u64,
         emissions: &mut Vec<Emission>,
         funds: u64,
+        closed: &std::collections::BTreeSet<chemifacta_logistics::LinkId>,
     ) -> Result<Option<(u64, u64, u64)>> {
         let feed = &factory.feeds[index];
         let target = &feed.daily_stock;
@@ -2237,6 +2311,17 @@ impl RegionalIndustry {
         let mut external_inputs = self.external_inputs.clone();
         let mut internal_water = self.internal_water.clone();
         let mut industrial_ore = self.industrial_ore.clone();
+        // T1b.1: an intake that has lost its freeboard above the day's salt
+        // lake or sea (the water rose) gives no fresh water.
+        if feed.material == Material::Water
+            && self.intake_salted(
+                region,
+                self.logistics.network().nodes()[&feed.source.node].position,
+                OperationSettings::bundled()?,
+            )?
+        {
+            return Err(RegionalError::IntakeSalted);
+        }
         let mut raw = match feed.source.origin {
             Origin::Public if feed.material == Material::Water => {
                 let node = self
@@ -2400,7 +2485,7 @@ impl RegionalIndustry {
             request.amount =
                 FreightGrams(u64::try_from(mass(&lot)?.div_ceil(1_000_000)).map_err(error)?);
             logistics.deposit(request.from, &request.cargo, request.amount)?;
-            let shipment = logistics.dispatch(&request)?;
+            let shipment = logistics.dispatch_avoiding(&request, closed)?;
             let transport = logistics.shipments()[&shipment]
                 .quote
                 .cost_microcredits
@@ -3267,16 +3352,32 @@ mod integration_boundaries {
         let runtime = RegionalIndustry::new(&mut region).unwrap();
         let topology = PublicScenario::build(&region, region.knowledge()).unwrap();
         let shore = *topology.shores.values().next().unwrap();
+        // T1b.1: the factory stands at the shore's site, 1 m above the
+        // water; the lake intake stays at the shore point.
+        let site = *topology.shore_sites.values().next().unwrap();
+        assert_ne!(site, shore);
         let quote = runtime
             .quote_build_scaled(
                 &region,
-                shore,
+                site,
                 SodaRoute::Solvay,
                 SodaSettings::default(),
                 FactorySize::Pilot,
                 0.25,
             )
             .unwrap();
+        // The water's edge itself is refused.
+        assert!(matches!(
+            runtime.quote_build_scaled(
+                &region,
+                shore,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                0.25,
+            ),
+            Err(RegionalError::SiteTooLow)
+        ));
         let lake = runtime.environment().lake_node().unwrap();
         let salinity =
             dissolved_mg_per_kg(&runtime.environment().water_nodes()[&lake].stock).unwrap();
@@ -3294,14 +3395,15 @@ mod integration_boundaries {
             ..bundled.clone()
         };
         let options = runtime
-            .water_intakes_with(&region, &topology, shore, &quote.feeds, &permissive)
+            .water_intakes_with(&region, &topology, site, &quote.feeds, &permissive)
             .unwrap();
         let option = options
             .iter()
             .find(|o| o.kind == WaterSourceKind::Lake)
             .unwrap();
         assert_eq!((option.node, option.water_node), (shore, lake));
-        assert_eq!(option.distance_km, 0.0);
+        // The cart road from the site down to the shore point.
+        assert!(option.distance_km > 0.0 && option.distance_km < 2.0);
         let inflow: u128 = runtime
             .environment()
             .water_nodes()

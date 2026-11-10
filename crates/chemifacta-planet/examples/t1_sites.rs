@@ -8,7 +8,9 @@
 //! Same plant as W3 (ammonia process, PILOT, recovery 0.995) in region 1 of
 //! the standard seed 8141, every deposit and water body surveyed, comparison
 //! capital (100,000,000 silver; not a playable balance). Sites: the city,
-//! the salt lake's shore and the candidate nearest the limestone deposit.
+//! the salt lake's shore site (T1b.1: the nearest point 1 m above the water;
+//! the intake stays at the shore point) and the candidate nearest the
+//! limestone deposit.
 //! Each day the whole warehouse goes to the city (the M11 trip on the
 //! region's network is charged as in the game's market sale): rule B, up to
 //! the city's demand to the market and the rest to the merchant. Costs are
@@ -58,6 +60,7 @@ fn new_game() -> World {
 struct Sites {
     city: NodeId,
     shore: NodeId,
+    shore_site: NodeId,
     limestone_site: NodeId,
     limestone: NodeId,
     coal: NodeId,
@@ -94,6 +97,7 @@ fn sites(world: &World) -> Sites {
     Sites {
         city,
         shore: *topology.shores.values().next().unwrap(),
+        shore_site: *topology.shore_sites.values().next().unwrap(),
         limestone_site,
         limestone,
         coal: terminal(Material::FuelCarbon),
@@ -134,13 +138,15 @@ fn sell(
         return None;
     }
     world
-        .with_region(1, |_, industry, economy| {
+        .with_region(1, |region, industry, economy| {
             let site = industry.factories()[&factory].site;
             let lot = industry.take_warehouse_amount(factory, "Na2CO3", kg)?;
             let (freight, days) = if site == city {
                 (0, 1)
             } else {
-                let quote = industry.logistics().network().route(
+                // T1b: the network a lot sent now routes over (today's
+                // map, without the links under today's water).
+                let quote = industry.freight_network(region)?.route(
                     industry.logistics().catalog(),
                     &FreightRequest {
                         from: site,
@@ -177,6 +183,9 @@ fn sell(
             PlanetError::Regional(RegionalError::Economy(EconomyError::ExportCapacity {
                 ..
             })) => (),
+            // T1b: no road from the site is open today (under the lake's
+            // water): the lot stays in the warehouse.
+            PlanetError::Logistics(chemifacta_logistics::LogisticsError::NoRoute) => (),
             other => panic!("sale: {other}"),
         })
         .ok()
@@ -331,8 +340,8 @@ fn main() {
     let world = new_game();
     let s = sites(&world);
     println!(
-        "# nodes: city {} shore {} limestone-site {} limestone {} coal {} brine {}",
-        s.city.0, s.shore.0, s.limestone_site.0, s.limestone.0, s.coal.0, s.brine.0
+        "# nodes: city {} shore {} shore-site {} limestone-site {} limestone {} coal {} brine {}",
+        s.city.0, s.shore.0, s.shore_site.0, s.limestone_site.0, s.limestone.0, s.coal.0, s.brine.0
     );
     println!(
         "case,factor,site,construction,lines,line_km,running_days,revenue_day,materials_day,feed_freight_day,product_freight_day,disposal_day,upkeep_day,crew_day,net_day,payback_years,note"
@@ -341,7 +350,7 @@ fn main() {
         for &factor in &factors {
             for (name, site) in [
                 ("city", s.city),
-                ("lake_shore", s.shore),
+                ("lake_shore", s.shore_site),
                 ("limestone", s.limestone_site),
             ] {
                 match run(site, factor, case, days) {

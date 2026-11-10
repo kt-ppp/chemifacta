@@ -127,6 +127,9 @@ fn reason_view(reason: &FactoryReason) -> Value {
             material,
             arrival_day,
         } => ("in_transit", Some(*material), *arrival_day),
+        FactoryReason::ArrivedToday { material } => ("arrived_today", Some(*material), None),
+        FactoryReason::RoadFlooded { material } => ("road_flooded", Some(*material), None),
+        FactoryReason::IntakeSalted { material } => ("intake_salted", Some(*material), None),
         FactoryReason::OperatingFunds => ("operating_funds", None, None),
         FactoryReason::Missing { material } => ("missing", Some(*material), None),
     };

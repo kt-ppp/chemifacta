@@ -62,7 +62,18 @@ func run() -> void:
 	var operating: Dictionary = session.evaluate({"before_conditions":JSON.stringify(defaults), "after_conditions":JSON.stringify(improved)})
 	check(operating.get("ok",false),"shared chemical operating conditions evaluate")
 	check(operating.before.recovery < operating.after.recovery,"operating conditions produce recovery without research flag")
-	check(operating.before.best_id != operating.after.best_id,"actual modeled conditions move best candidate")
+	# T1b.1 (docs/logistics/T1b.md 11): with the lake shore's site 1 m above
+	# the water (0.9 km inland), research alone keeps the city's best, while
+	# the ammonia process at the shore site becomes second and the gap to the
+	# best shrinks (measured, not tuned). With a short brine pipe as well:
+	# chemifacta-godot industry_session `research_and_a_short_brine_pipe_at_the_shore_site`.
+	var shore_cost := func(stage: Dictionary) -> float:
+		for item: Dictionary in stage.candidates:
+			if int(item.id) == 13281: return float(item.total_cost_per_t)
+		return INF
+	check(operating.before.best_id == operating.after.best_id, "research alone keeps the best candidate")
+	check(operating.after.candidates.size() > 1 and int(operating.after.candidates[1].id) == 13281 and str(operating.after.candidates[1].route) == "solvay", "after research the ammonia process at the shore site is second")
+	check(shore_cost.call(operating.after) - float(operating.after.best.total_cost_per_t) < shore_cost.call(operating.before) - float(operating.before.best.total_cost_per_t), "the gap to the best shrinks with research")
 	# Public screen and navigation must leave actual player world knowledge intact.
 	var region := root.get_node("RegionWorkspace")
 	region.ensure_data()
