@@ -48,9 +48,19 @@ pub struct Link {
     pub max_grade_ppm: u32,
     pub capacity_grams_per_day: u64,
     pub construction_microcredits: u64,
+    /// T1: the only cargo a dedicated line carries (a player pipeline is
+    /// built for one liquid). None: every compatible cargo. Omitted when
+    /// None, so links saved before T1 keep their bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cargo: Option<String>,
 }
 
 impl Link {
+    /// Whether this link may carry `cargo` at all (its dedication only; the
+    /// container rules are checked separately).
+    pub fn carries(&self, cargo: &str) -> bool {
+        self.cargo.as_deref().is_none_or(|c| c == cargo)
+    }
     pub fn other(&self, node: NodeId) -> Option<NodeId> {
         if node == self.a {
             Some(self.b)
@@ -67,7 +77,7 @@ impl Link {
                 * u64::from(catalog.mode(self.mode)?.grade_cost_coefficient),
         )
     }
-    fn derive(&mut self, catalog: &Catalog) -> Result<(), LogisticsError> {
+    pub(crate) fn derive(&mut self, catalog: &Catalog) -> Result<(), LogisticsError> {
         require(
             self.a != self.b && self.trace.len() >= 2 && self.trace.len() <= 1_000_000,
             "link endpoints/profile",
@@ -97,10 +107,16 @@ impl Link {
         self.capacity_grams_per_day =
             narrow(u128::from(mode.capacity_grams_per_day) * 1_000_000 / u128::from(factor))?;
         require(self.capacity_grams_per_day > 0, "zero effective capacity")?;
+        // T1: construction has its own grade coefficient (BAL4); equal to
+        // the haulage one for every M11 mode, so their links do not change.
+        let construction_factor = add(
+            1_000_000,
+            u64::from(self.max_grade_ppm) * u64::from(mode.construction_grade_coefficient()),
+        )?;
         self.construction_microcredits = ceil(
             u128::from(length)
                 * u128::from(mode.construction_microcredits_per_m)
-                * u128::from(factor),
+                * u128::from(construction_factor),
             1_000_000_000,
         )?;
         Ok(())
@@ -148,6 +164,20 @@ impl Network {
         catalog: &Catalog,
         plan: LinkPlan,
     ) -> Result<(), LogisticsError> {
+        self.add_dedicated_link(world, catalog, plan, None)
+    }
+    /// `add_link` for a line that carries only `cargo` (T1: a player
+    /// pipeline built for one liquid). None is `add_link`.
+    pub fn add_dedicated_link(
+        &mut self,
+        world: &RegionTruth,
+        catalog: &Catalog,
+        plan: LinkPlan,
+        cargo: Option<String>,
+    ) -> Result<(), LogisticsError> {
+        if let Some(c) = &cargo {
+            catalog.cargo(c)?;
+        }
         let LinkPlan {
             id,
             a,
@@ -189,7 +219,7 @@ impl Network {
                 .iter()
                 .find(|(_, level, wet)| *wet && elevation < *level)
                 .map(|(id, _, _)| *id);
-            if matches!(mode, TransportMode::Road | TransportMode::Rail) {
+            if mode.is_land() {
                 require(lake.is_none(), "land route underwater")?;
             }
             let height = if mode == TransportMode::Waterway {
@@ -235,6 +265,7 @@ impl Network {
             max_grade_ppm: 0,
             capacity_grams_per_day: 0,
             construction_microcredits: 0,
+            cargo,
         };
         link.derive(catalog)?;
         self.routing_index.take();
@@ -274,6 +305,70 @@ impl Network {
             self.adjacency.entry(link.b).or_default().push(id);
         }
         Ok(())
+    }
+    /// T1: remove links (a demolished line). Refused for an unknown link.
+    /// Callers check first that no shipment uses them (`LogisticsState`).
+    pub(crate) fn remove_links(&mut self, links: &[LinkId]) -> Result<(), LogisticsError> {
+        for id in links {
+            let link = self
+                .links
+                .remove(id)
+                .ok_or(LogisticsError::Missing("link"))?;
+            for node in [link.a, link.b] {
+                if let Some(edges) = self.adjacency.get_mut(&node) {
+                    edges.retain(|e| e != id);
+                }
+            }
+        }
+        self.routing_index.take();
+        Ok(())
+    }
+    /// T1: remove nodes that no link touches any more.
+    pub(crate) fn remove_nodes(&mut self, nodes: &[NodeId]) -> Result<(), LogisticsError> {
+        for id in nodes {
+            require(
+                self.adjacency.get(id).is_none_or(|e| e.is_empty()),
+                "node still has links",
+            )?;
+            self.nodes
+                .remove(id)
+                .ok_or(LogisticsError::Missing("node"))?;
+            self.adjacency.remove(id);
+        }
+        self.routing_index.take();
+        Ok(())
+    }
+    /// This network plus the given nodes and links of `other` (T1: the public
+    /// map plus the lines the player built), every derived link value
+    /// checked against `catalog`. Entries of `other` replace equal IDs.
+    pub fn with_parts_of(
+        &self,
+        other: &Network,
+        nodes: impl IntoIterator<Item = NodeId>,
+        links: impl IntoIterator<Item = LinkId>,
+        catalog: &Catalog,
+    ) -> Result<Network, LogisticsError> {
+        let mut result = Network {
+            nodes: self.nodes.clone(),
+            links: self.links.clone(),
+            ..Default::default()
+        };
+        for id in nodes {
+            let node = other
+                .nodes
+                .get(&id)
+                .ok_or(LogisticsError::Missing("node"))?;
+            result.nodes.insert(id, node.clone());
+        }
+        for id in links {
+            let link = other
+                .links
+                .get(&id)
+                .ok_or(LogisticsError::Missing("link"))?;
+            result.links.insert(id, link.clone());
+        }
+        result.rebuild(catalog)?;
+        Ok(result)
     }
     /// Test/performance fixture covering every above-water terrain grid point.
     /// This constructs hypothetical roads, not pre-existing world infrastructure.
@@ -341,6 +436,7 @@ impl Network {
                     max_grade_ppm: 0,
                     capacity_grams_per_day: 0,
                     construction_microcredits: 0,
+                    cargo: None,
                 };
                 // Steeper cells have no hypothetical road in this fixture.
                 if link.derive(catalog).is_err() {

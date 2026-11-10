@@ -65,6 +65,16 @@ impl Shipment {
     }
 }
 
+/// Freight entering one link on one day (T1 display read).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LinkFlow {
+    /// Cargo mass (g) of the lots entering the link.
+    pub cargo_grams: u64,
+    /// Their nominal load (g): cargo / container load factor, as capacity
+    /// counts it.
+    pub load_grams: u64,
+}
+
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TransportLedger {
     /// Material crossing this logistics state's boundary, not extra stock.
@@ -103,6 +113,20 @@ pub struct LogisticsState {
     in_flight: BTreeMap<u64, Shipment>,
     reservations: Reservations,
     ledger: TransportLedger,
+    /// T1: the coefficients of a save from before a catalogue change, kept
+    /// only while lots dispatched under them are on their way (their route,
+    /// schedule and cost were fixed at dispatch). Omitted when None, so
+    /// saves keep their bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    prior: Option<PriorCatalog>,
+}
+
+/// The catalogue the lots with an ID below `before_shipment` were quoted
+/// with (T1 migration).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PriorCatalog {
+    pub catalog: Catalog,
+    pub before_shipment: u64,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -125,7 +149,47 @@ impl LogisticsState {
             in_flight: BTreeMap::new(),
             reservations: BTreeMap::new(),
             ledger: TransportLedger::default(),
+            prior: None,
         })
+    }
+    /// T1 (coordinator decision 2026-11-10): move a state saved with older
+    /// transport coefficients to `catalog`. Every link is derived again with
+    /// the new coefficients (capacity, construction) and later dispatches pay
+    /// the new rates; lots already on their way keep the route, schedule and
+    /// cost fixed at dispatch (validated with the old catalogue until they
+    /// arrive). Returns whether anything changed. Atomic: refused, with the
+    /// state unchanged, when a saved cargo is missing from `catalog`, a link
+    /// leaves the new modes' grade limits, a booked day no longer fits the
+    /// new capacities, or an earlier migration still has lots on their way.
+    pub fn migrate_catalog(&mut self, mut catalog: Catalog) -> Result<bool, LogisticsError> {
+        catalog.canonicalize()?;
+        if catalog == self.catalog {
+            return Ok(false);
+        }
+        require(self.prior.is_none(), "an earlier migration is pending")?;
+        let mut next = self.clone();
+        for link in next.network.links.values_mut() {
+            link.derive(&catalog)?;
+        }
+        next.prior = (!self.in_flight.is_empty()).then(|| PriorCatalog {
+            catalog: self.catalog.clone(),
+            before_shipment: self.next_shipment_id,
+        });
+        next.catalog = catalog;
+        next.validate()?;
+        *self = next;
+        Ok(true)
+    }
+    /// The coefficients of a save migrated with lots still on their way.
+    pub fn prior_catalog(&self) -> Option<&PriorCatalog> {
+        self.prior.as_ref()
+    }
+    /// The catalogue a lot on its way was quoted with.
+    fn quoted_with(&self, shipment: u64) -> &Catalog {
+        match &self.prior {
+            Some(p) if shipment < p.before_shipment => &p.catalog,
+            _ => &self.catalog,
+        }
     }
     pub fn catalog(&self) -> &Catalog {
         &self.catalog
@@ -201,7 +265,11 @@ impl LogisticsState {
     }
     /// Reserves nominal throughput on each leg's entry day. If any future
     /// reservation fails, no stock, reservations or accounting are changed.
-    /// No automatic waiting or splitting; caller may retry on a later day.
+    /// The lot takes the cheapest route (by `request.metric`). T1: when that
+    /// route is full on a day the lot would enter one of its links, the lot
+    /// takes the cheapest route that still has room on every link for every
+    /// day already booked; when there is none it waits (`Capacity`). No
+    /// splitting; the caller may retry on a later day.
     pub fn dispatch(&mut self, request: &FreightRequest) -> Result<u64, LogisticsError> {
         require(
             request.from != request.to,
@@ -211,10 +279,34 @@ impl LogisticsState {
             return Err(LogisticsError::Insufficient);
         }
         let quote = self.network.route(&self.catalog, request)?;
-        let shipment = Shipment::schedule(self.next_shipment_id, quote, self.day)?;
-        let next = add(self.next_shipment_id, 1)?;
+        let mut shipment = Shipment::schedule(self.next_shipment_id, quote, self.day)?;
         let mut reservations = self.reservations.clone();
-        reserve(&self.network, &shipment, &mut reservations, self.day)?;
+        if let Err(e) = reserve(&self.network, &shipment, &mut reservations, self.day) {
+            if e != LogisticsError::Capacity {
+                return Err(e);
+            }
+            // The busiest booked day of every link: a detour fitting under it
+            // fits whichever day the lot enters the link.
+            let mut usage = BTreeMap::<LinkId, Grams>::new();
+            for links in self.reservations.values() {
+                for (&link, &load) in links {
+                    let used = usage.entry(link).or_default();
+                    used.0 = used.0.max(load.0);
+                }
+            }
+            let quote = match self
+                .network
+                .route_with_usage(&self.catalog, request, &usage)
+            {
+                Ok(q) => q,
+                Err(LogisticsError::NoRoute) => return Err(LogisticsError::Capacity),
+                Err(e) => return Err(e),
+            };
+            shipment = Shipment::schedule(self.next_shipment_id, quote, self.day)?;
+            reservations = self.reservations.clone();
+            reserve(&self.network, &shipment, &mut reservations, self.day)?;
+        }
+        let next = add(self.next_shipment_id, 1)?;
         let cost = add(
             self.ledger.charged_microcredits,
             shipment.quote.cost_microcredits,
@@ -233,6 +325,80 @@ impl LogisticsState {
         self.in_flight.insert(id, shipment);
         self.next_shipment_id = next;
         Ok(id)
+    }
+    /// T1 display read: the freight entering each link on `day` (a day not
+    /// before today), from the lots on their way: cargo mass and nominal load
+    /// (cargo / container load factor) per link. Read only.
+    pub fn link_flows(&self, day: u64) -> Result<BTreeMap<LinkId, LinkFlow>, LogisticsError> {
+        let mut flows = BTreeMap::<LinkId, LinkFlow>::new();
+        for shipment in self.in_flight.values() {
+            for (leg, &entry) in shipment.quote.legs.iter().zip(&shipment.leg_entry_days) {
+                if entry != day {
+                    continue;
+                }
+                let flow = flows.entry(leg.link).or_default();
+                flow.cargo_grams = add(flow.cargo_grams, shipment.quote.request.amount.0)?;
+                flow.load_grams = add(flow.load_grams, leg.load_grams)?;
+            }
+        }
+        Ok(flows)
+    }
+    /// T1: add a line the player built (its new nodes, then its links in
+    /// order, each dedicated to `cargo` when given). Atomic.
+    pub fn add_line(
+        &mut self,
+        world: &chemifacta_world::RegionTruth,
+        nodes: &[crate::Node],
+        links: &[crate::LinkPlan],
+        cargo: Option<&str>,
+    ) -> Result<(), LogisticsError> {
+        let mut network = self.network.clone();
+        for node in nodes {
+            network.add_node(node.clone())?;
+        }
+        for plan in links {
+            network.add_dedicated_link(
+                world,
+                &self.catalog,
+                plan.clone(),
+                cargo.map(Into::into),
+            )?;
+        }
+        self.network = network;
+        Ok(())
+    }
+    /// T1: whether a lot on its way (or a booked day) uses one of `links`.
+    pub fn uses_links(&self, links: &[LinkId]) -> bool {
+        self.in_flight
+            .values()
+            .any(|s| s.quote.legs.iter().any(|l| links.contains(&l.link)))
+            || self
+                .reservations
+                .values()
+                .any(|day| links.iter().any(|l| day.contains_key(l)))
+    }
+    /// T1: remove a demolished line: its links, then its nodes. Refused
+    /// (`InUse`) while a lot on its way uses one of the links, and refused
+    /// when stock lies at one of the nodes. Atomic.
+    pub fn remove_line(
+        &mut self,
+        links: &[LinkId],
+        nodes: &[NodeId],
+    ) -> Result<(), LogisticsError> {
+        if self.uses_links(links) {
+            return Err(LogisticsError::InUse);
+        }
+        require(
+            nodes
+                .iter()
+                .all(|n| !self.stock.contains_key(n) && !self.residue.contains_key(n)),
+            "stock at a removed node",
+        )?;
+        let mut network = self.network.clone();
+        network.remove_links(links)?;
+        network.remove_nodes(nodes)?;
+        self.network = network;
+        Ok(())
     }
     /// Daily aggregate update has no camera or region visibility input.
     /// Returns arrivals in stable shipment-ID order.
@@ -262,6 +428,14 @@ impl LogisticsState {
             self.in_flight.remove(id);
         }
         self.reservations.retain(|&d, _| d >= day);
+        // T1: the old coefficients go with the last lot quoted under them.
+        if self
+            .prior
+            .as_ref()
+            .is_some_and(|p| self.in_flight.keys().all(|&id| id >= p.before_shipment))
+        {
+            self.prior = None;
+        }
         Ok(arrived)
     }
     pub fn conservation_audit(&self) -> Result<BTreeMap<String, CargoBalance>, LogisticsError> {
@@ -312,6 +486,14 @@ impl LogisticsState {
     fn validate(&mut self) -> Result<(), LogisticsError> {
         self.catalog.canonicalize()?;
         self.network.rebuild(&self.catalog)?;
+        if let Some(prior) = &mut self.prior {
+            prior.catalog.canonicalize()?;
+            require(
+                prior.before_shipment <= self.next_shipment_id
+                    && self.in_flight.keys().any(|&id| id < prior.before_shipment),
+                "prior transport catalogue",
+            )?;
+        }
         require(self.next_shipment_id > 0, "next shipment id")?;
         for (&node, inventory) in self.stock.iter().chain(&self.residue) {
             require(self.network.nodes().contains_key(&node), "saved stock node")?;
@@ -329,7 +511,17 @@ impl LogisticsState {
                     && s.quote.request.from != s.quote.request.to,
                 "saved shipment chronology/id",
             )?;
-            let quote = self.network.route(&self.catalog, &s.quote.request)?;
+            // T1: a saved lot may follow a detour around a full link, so the
+            // saved legs are re-quoted link by link instead of re-routed.
+            let legs: Vec<_> = s
+                .quote
+                .legs
+                .iter()
+                .map(|l| (l.link, l.from, l.to, l.container))
+                .collect();
+            let quote = self
+                .network
+                .quote_legs(self.quoted_with(id), &s.quote.request, &legs)?;
             require(quote == s.quote, "saved route metrics")?;
             require(
                 Shipment::schedule(id, quote, s.departure_day)? == *s,

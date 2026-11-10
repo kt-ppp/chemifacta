@@ -140,19 +140,21 @@ func run() -> void:
 	check(quote_label.text == tr("RUST_PLANET_ERROR_AMOUNT") and dialog.get_ok_button().disabled, "more than the stock is refused")
 	amount.value = 40.0
 	var shipment_quote: Dictionary = view.update_quote()
-	check(shipment_quote.get("ok", false) and int(shipment_quote.days) == 10 and quote_label.text == tr("planet.ship.quote") % [10, Bar.grouped(str(int(shipment_quote.cost)))], "road quote: 460 km at 50 km a day")
+	# 460 km of road at 32 km a day (BAL4: a waggon's 20 miles a day).
+	var road_days := 15
+	check(shipment_quote.get("ok", false) and int(shipment_quote.days) == road_days and quote_label.text == tr("planet.ship.quote") % [road_days, Bar.grouped(str(int(shipment_quote.cost)))], "road quote: 460 km at 32 km a day")
 	funds = int(sandbox.state().funds)
 	var day := int(sandbox.state().day)
 	dialog.confirmed.emit()
 	for index in range(3): await process_frame
 	state = planet()
-	check(state.shipments.size() == 1 and int(state.shipments[0].arrival_day) == day + 10 and is_equal_approx(float(state.shipments[0].kg), 40.0), "lot in transit")
+	check(state.shipments.size() == 1 and int(state.shipments[0].arrival_day) == day + road_days and is_equal_approx(float(state.shipments[0].kg), 40.0), "lot in transit")
 	check(int(sandbox.state().funds) == funds - int(shipment_quote.cost), "freight paid now")
 	check(is_equal_approx(W2.warehouse_kg(W2.region(state, 1), "soda_ash") + 40.0, W2.warehouse_kg(home, "soda_ash")), "lot left the region-1 warehouse")
-	check(view.status.text == tr("planet.notice.sent") % [str(soda.label), "40.0", tr("planet.region.coastal_port"), day + 10], "sent wording")
+	check(view.status.text == tr("planet.notice.sent") % [str(soda.label), "40.0", tr("planet.region.coastal_port"), day + road_days], "sent wording")
 	check(view.transit_rows.get_child_count() == 1, "freight table row")
 	var row_text := _texts(view.transit_rows)
-	check(row_text.contains(str(soda.label)) and row_text.contains(tr("planet.region.salt_basin")) and row_text.contains(tr("planet.region.coastal_port")) and row_text.contains(tr("RUST_PLANET_ROUTE_ROAD")) and row_text.contains(tr("planet.day") % (day + 10)), "freight table columns")
+	check(row_text.contains(str(soda.label)) and row_text.contains(tr("planet.region.salt_basin")) and row_text.contains(tr("planet.region.coastal_port")) and row_text.contains(tr("RUST_PLANET_ROUTE_ROAD")) and row_text.contains(tr("planet.day") % (day + road_days)), "freight table columns")
 	var freight := W2.region_entries(sandbox.state(), "transport")
 	check(freight.size() == 1 and int(freight[0].region.region) == 1 and int(freight[0].region.destination) == 2, "freight booked to the route")
 	await screen("ledger")
@@ -161,7 +163,7 @@ func run() -> void:
 	check(ledger_text.contains(tr("ledger.region.single") % [tr("ledger.categories.construction"), tr("planet.region.coastal_port")]), "ledger: construction with the region name")
 	check(ledger_text.contains(tr("ledger.region.single") % [tr("ledger.categories.survey"), tr("planet.region.coastal_port")]), "ledger: survey with the region name")
 	# Arrival in the region-2 depot.
-	if not check(W2.advance_until(sandbox, day + 10), "advance to arrival"): finish(); return
+	if not check(W2.advance_until(sandbox, day + road_days), "advance to arrival"): finish(); return
 	state = planet()
 	check(state.shipments.is_empty() and is_equal_approx(W2.warehouse_kg(W2.region(state, 2), "soda_ash"), 40.0), "lot entered the region-2 depot on its arrival day")
 	await screen("planet")

@@ -172,15 +172,16 @@ fn freight_uses_m11_containers_routes_days_and_capacity() {
             world.today(),
         )
     };
-    // Bagged soda ash by road: sack (load factor 0.85), 460 km at 50 km/day,
-    // M11 road rate 120 microsilver per kg km of nominal load.
+    // Bagged soda ash by road: sack (load factor 0.85), 460 km at 32 km/day
+    // (BAL4: a waggon's 20 miles a day), M11 road rate 16,308 microsilver per
+    // kg km of nominal load (BAL4: 8d per ton-mile).
     let road = q(RouteKind::Road, "soda_ash", 1_000_000).unwrap();
     assert_eq!(road.container, Container::Sack);
-    assert_eq!(road.days, 10);
+    assert_eq!(road.days, 15);
     assert_eq!(road.nominal_load_grams, 1_176_471);
     assert_eq!(
         road.cost_silver,
-        (1_176_471u64 * 460 * 120).div_ceil(1_000_000_000)
+        (1_176_471u64 * 460 * 16_308).div_ceil(1_000_000_000)
     );
     // Corrosive hydrochloric acid travels only in a corrosion-protected tank.
     let acid = q(RouteKind::Road, "recovered_hydrochloric_acid", 1_000_000).unwrap();
@@ -244,9 +245,11 @@ fn freight_uses_m11_containers_routes_days_and_capacity() {
             kind: RouteKind::Sea
         })
     ));
-    // Daily nominal-load capacity of the M11 road mode (20 t/day).
+    // Daily nominal-load capacity of the M11 road mode (100 t/day, BAL4):
+    // 85 t of soda ash in sacks is exactly 100 t of load, 86 t is over.
+    assert!(q(RouteKind::Road, "soda_ash", 85_000_000).is_ok());
     assert!(matches!(
-        q(RouteKind::Road, "soda_ash", 18_000_000),
+        q(RouteKind::Road, "soda_ash", 86_000_000),
         Err(PlanetError::Capacity)
     ));
 }
@@ -264,7 +267,7 @@ fn shipment_departs_travels_and_arrives_with_conserved_mass_and_transport_ledger
     let quote = world
         .quote_shipment(1, 3, RouteKind::Road, &source, 2.0)
         .unwrap();
-    assert_eq!(quote.days, 8); // ceil(390 / 50)
+    assert_eq!(quote.days, 13); // ceil(390 / 32), BAL4 road speed
     let funds = world.economy().funds();
     let id = world.send(1, 3, RouteKind::Road, source, 2.0).unwrap();
     let shipment = world.network().shipments()[&id].clone();
@@ -445,7 +448,9 @@ fn hidden_regions_follow_the_same_rules_as_the_displayed_one() {
         assert_eq!(region_bytes(&a, n), region_bytes(&c, n));
     }
     assert_eq!(a.economy(), b.economy());
-    // Region 2 (not displayed in `a`) produced every day like region 1.
+    // Region 2 (not displayed in `a`) produced every day like region 1, from
+    // the day its first lots were in: a plant whose slowest feed takes k days
+    // (at least 1; BAL4 rates and speeds) runs on 10 - k of the 10 days.
     let produced = |w: &World, n| -> Vec<u64> {
         w.region(n)
             .unwrap()
@@ -455,8 +460,28 @@ fn hidden_regions_follow_the_same_rules_as_the_displayed_one() {
             .map(|f| f.produced_days)
             .collect()
     };
-    assert_eq!(produced(&a, 2), produced(&a, 1));
-    assert!(produced(&a, 2).iter().all(|d| *d >= 9));
+    let expected = |w: &World, n| -> Vec<u64> {
+        w.region(n)
+            .unwrap()
+            .industry()
+            .factories()
+            .values()
+            .map(|f| {
+                let lead = f
+                    .feeds
+                    .iter()
+                    .map(|feed| feed.route.duration_seconds.div_ceil(86_400).max(1))
+                    .max()
+                    .unwrap_or(1);
+                10 - lead
+            })
+            .collect()
+    };
+    for n in [1, 2] {
+        assert_eq!(produced(&a, n), expected(&a, n), "region {n}");
+    }
+    assert!(produced(&a, 1).iter().all(|d| *d >= 9));
+    assert!(produced(&a, 2).iter().all(|d| *d >= 8));
     // The environment moved too: factory releases (beyond the ocean-boundary
     // parcel, which M13 books as a release) reached the hidden coast.
     let coast = a.region(2).unwrap().industry();
