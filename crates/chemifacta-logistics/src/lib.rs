@@ -9,6 +9,7 @@ mod network;
 mod planning;
 mod routing;
 mod simulation;
+mod water;
 
 pub use catalog::*;
 pub use chemifacta_world::{Grams, Position};
@@ -17,6 +18,7 @@ pub use network::*;
 pub use planning::*;
 pub use routing::*;
 pub use simulation::*;
+pub use water::*;
 
 use thiserror::Error;
 

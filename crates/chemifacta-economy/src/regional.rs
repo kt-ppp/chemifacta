@@ -572,6 +572,10 @@ pub struct RegionalIndustry {
     /// saved, never read by the simulation, ignored by equality.
     #[serde(skip)]
     day_flows: transport::DayFlows,
+    /// T1b: today's public map, rebuilt when its inputs change. Never saved,
+    /// ignored by equality (derived from the region, knowledge, catalogue).
+    #[serde(skip)]
+    public_cache: transport::PublicCache,
 }
 fn is_empty_stock(stock: &Stock) -> bool {
     stock.entries().is_empty()
@@ -674,6 +678,9 @@ pub enum RefusalCause {
     /// The environment refused (for example, a river or lake holds less water
     /// than one lot).
     Environment,
+    /// T1b: no route is open today (every road between the source and the
+    /// factory lies under today's water).
+    NoRoute,
 }
 /// A regional day between `begin_stage` and `finish_stage` (W4).
 #[derive(Debug, Clone, PartialEq)]
@@ -792,6 +799,7 @@ impl RegionalIndustry {
             ocean_inputs: Stock::default(),
             lines: transport::Lines::default(),
             day_flows: transport::DayFlows::default(),
+            public_cache: transport::PublicCache::default(),
         };
         region.delegate_water()?;
         result.sync_projection(region)?;
@@ -1401,9 +1409,9 @@ impl RegionalIndustry {
         let mut next = self.clone();
         let mut world = region.clone();
         let mut account = economy.clone();
-        let topology = next.public_topology(&world)?;
-        // Add surveyed links without replacing active reservations or stock.
-        next.refresh_network(topology)?;
+        // T1b: today's map (surveyed links, today's water) without replacing
+        // the links, reservations or stock of lots on their way.
+        next.refresh_public(&world)?;
         let id = world
             .truth()
             .facilities()
@@ -1479,28 +1487,6 @@ impl RegionalIndustry {
         *region = world;
         *economy = account;
         Ok(id)
-    }
-    fn refresh_network(&mut self, topology: PublicScenario) -> Result<()> {
-        // M11 state has intentionally no mutable network API. Rebuild through
-        // its validated save format, preserving every stock/reservation/ledger.
-        let mut value: serde_json::Value =
-            serde_json::from_slice(&self.logistics.save_json()?).map_err(error)?;
-        let old = self.logistics.network();
-        let mut merged = serde_json::to_value(&topology.network).map_err(error)?;
-        // Existing link IDs and traces remain canonical for in-flight shipments.
-        let old_json = serde_json::to_value(old).map_err(error)?;
-        for key in ["nodes", "links"] {
-            if let (Some(new), Some(previous)) =
-                (merged[key].as_object_mut(), old_json[key].as_object())
-            {
-                for (id, item) in previous {
-                    new.insert(id.clone(), item.clone());
-                }
-            }
-        }
-        value["state"]["network"] = merged;
-        self.logistics = LogisticsState::load_json(&serde_json::to_vec(&value).map_err(error)?)?;
-        Ok(())
     }
     /// OPS1 「休止」 (false) and 「再開」 (true): see `pause` and `resume`.
     pub fn set_enabled(&mut self, id: u64, enabled: bool) -> Result<()> {
@@ -1769,6 +1755,9 @@ impl RegionalIndustry {
                 crate::saved::LEDGER_UPKEEP.into(),
             ));
         }
+        // T1b: today's map, and the links freight cannot take today (land
+        // links under today's water, saved links kept for lots on their way).
+        let closed = self.refresh_public(region)?;
         let mut crews = 0u64;
         for id in self.factories.keys().copied().collect::<Vec<_>>() {
             let mut factory = self.factories.remove(&id).expect("factory id");
@@ -1917,7 +1906,15 @@ impl RegionalIndustry {
                     outcome(Replenishment::InTransit);
                     continue;
                 }
-                match self.procure(region, &factory, index, next_day, &mut emissions, funds) {
+                match self.procure(
+                    region,
+                    &factory,
+                    index,
+                    next_day,
+                    &mut emissions,
+                    funds,
+                    &closed,
+                ) {
                     Ok(Some((cost, transport, disposal))) => {
                         outcome(Replenishment::Procured);
                         funds -= cost + transport + disposal;
@@ -1957,6 +1954,9 @@ impl RegionalIndustry {
                             RegionalError::Logistics(
                                 chemifacta_logistics::LogisticsError::Capacity,
                             ) => RefusalCause::FreightCapacity,
+                            RegionalError::Logistics(
+                                chemifacta_logistics::LogisticsError::NoRoute,
+                            ) => RefusalCause::NoRoute,
                             RegionalError::Environment(_) => RefusalCause::Environment,
                             _ => return Err(e),
                         };
@@ -2205,6 +2205,7 @@ impl RegionalIndustry {
             stock,
         })
     }
+    #[allow(clippy::too_many_arguments)] // One port's inputs plus today's closed links.
     fn procure(
         &mut self,
         region: &mut Region,
@@ -2213,6 +2214,7 @@ impl RegionalIndustry {
         day: u64,
         emissions: &mut Vec<Emission>,
         funds: u64,
+        closed: &std::collections::BTreeSet<chemifacta_logistics::LinkId>,
     ) -> Result<Option<(u64, u64, u64)>> {
         let feed = &factory.feeds[index];
         let target = &feed.daily_stock;
@@ -2400,7 +2402,7 @@ impl RegionalIndustry {
             request.amount =
                 FreightGrams(u64::try_from(mass(&lot)?.div_ceil(1_000_000)).map_err(error)?);
             logistics.deposit(request.from, &request.cargo, request.amount)?;
-            let shipment = logistics.dispatch(&request)?;
+            let shipment = logistics.dispatch_avoiding(&request, closed)?;
             let transport = logistics.shipments()[&shipment]
                 .quote
                 .cost_microcredits

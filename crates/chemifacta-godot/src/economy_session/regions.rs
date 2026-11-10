@@ -828,7 +828,8 @@ impl EconomySession {
     /// an M11 liquid id such as "water" or "brine") or a wagonway ("wagonway",
     /// `cargo` empty) between two freight-network nodes of region `region`.
     /// Read only. Refusals are codes in `error.code`: `no_line_route`,
-    /// `no_pipe` (with `cargo`), `line_cargo`.
+    /// `no_pipe` (with `cargo`); a kind and cargo that do not go together
+    /// get the common 「この操作はいまはできません。」.
     #[func]
     fn quote_line_in(
         &self,
@@ -943,6 +944,7 @@ impl EconomySession {
             Ok(super::transport::lines_view(
                 state.industry(),
                 state.region(),
+                self.market_flows.get(&n),
             )?)
         })())
     }
@@ -958,6 +960,25 @@ impl EconomySession {
             let planet = self.assembled(&world)?;
             let state = planet.region(n).map_err(crate::planet_view::refusal)?;
             Ok(super::transport::flows_view(state.industry()))
+        })())
+    }
+
+    /// T1b 「今日、荷が通った経路」 of the market and merchant lots: the
+    /// freight of the lots sold to the city of region `region` that entered
+    /// each link on the last advanced day, in the shape of `day_flows_in`.
+    /// They travel apart from the region's freight and share no daily
+    /// capacity with it (W3); the screen adds them to the overlay. Read
+    /// only; empty right after loading a save until the next day.
+    #[func]
+    fn market_flows_in(&self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        planet_response((|| {
+            let n = region_arg(region)?;
+            let planet = self.assembled(&world)?;
+            let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+            Ok(super::transport::market_flows_view(
+                state.industry(),
+                self.market_flows.get(&n),
+            ))
         })())
     }
 }
@@ -984,6 +1005,7 @@ impl EconomySession {
             regional_quote(
                 self.live()?,
                 &remote.runtime,
+                &remote.world.region,
                 &remote.map,
                 n,
                 &component.to_string(),
@@ -1012,6 +1034,7 @@ impl EconomySession {
             let (runtime, mut result) = regional_sale(
                 &mut next,
                 remote.runtime.clone(),
+                &remote.world.region,
                 &remote.map,
                 n,
                 &component.to_string(),
@@ -1193,10 +1216,12 @@ mod tests {
         state.economy = planet.economy().clone();
         let home_market = state.economy.market_view();
         let runtime = planet.region(2).unwrap().industry().clone();
-        let map = crate::regional_view::RegionalMap::new(planet.region(2).unwrap().region());
-        let quote = regional_quote(&state, &runtime, &map, 2, "Na2CO3", true).unwrap();
+        let port = planet.region(2).unwrap().region().clone();
+        let map = crate::regional_view::RegionalMap::new(&port);
+        let quote = regional_quote(&state, &runtime, &port, &map, 2, "Na2CO3", true).unwrap();
         assert_eq!(quote["base_price_per_kg"], json!(7.0));
-        let (runtime, sale) = regional_sale(&mut state, runtime, &map, 2, "Na2CO3", false).unwrap();
+        let (runtime, sale) =
+            regional_sale(&mut state, runtime, &port, &map, 2, "Na2CO3", false).unwrap();
         assert_eq!(sale["region"], json!(2));
         assert!(
             crate::regional_view::warehouse_vessel(&runtime)

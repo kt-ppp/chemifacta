@@ -328,6 +328,14 @@ pub(crate) struct EconomySession {
     planet: Option<World>,
     /// Planet events of recent days for the screen (not saved).
     notices: Vec<PlanetNotice>,
+    /// T1b: region 1's world session (set when it is bound): its region
+    /// gives the market lots of region 1 today's freight network.
+    home_world: Option<Gd<WorldSession>>,
+    /// T1b 「今日、荷が通った経路」: the market and merchant lots' freight on
+    /// each link on the last advanced day, by planet region, with the link
+    /// as their own freight states hold it. Display only; not saved (empty
+    /// after loading, until the next day), like the regional day flows.
+    market_flows: BTreeMap<u32, BTreeMap<chemifacta_logistics::LinkId, transport::MarketFlow>>,
     base: Base<RefCounted>,
 }
 #[godot_api]
@@ -339,6 +347,8 @@ impl IRefCounted for EconomySession {
             regional_map: None,
             planet: None,
             notices: Vec::new(),
+            home_world: None,
+            market_flows: BTreeMap::new(),
             base,
         }
     }
@@ -355,6 +365,8 @@ impl EconomySession {
             self.regional_map = None;
             self.planet = None;
             self.notices.clear();
+            self.home_world = None;
+            self.market_flows.clear();
             Ok(view)
         })())
     }
@@ -393,6 +405,8 @@ impl EconomySession {
             self.regional = Some(runtime);
             self.planet = Some(planet);
             self.notices.clear();
+            self.home_world = Some(world.clone());
+            self.market_flows.clear();
             self.state = Some(next);
             self.player_view()
         })())
@@ -842,6 +856,8 @@ impl EconomySession {
             self.regional = regional;
             self.planet = planet;
             self.notices.clear();
+            self.home_world = Some(world.clone());
+            self.market_flows.clear();
             let live = self.live_mut()?;
             if let Some(economy) = economy {
                 live.economy = economy;
@@ -1246,6 +1262,15 @@ impl EconomySession {
                     LogisticsState::load_json(freight.logistics_json.as_bytes()).map_err(err)?,
                 );
             }
+            // T1b: the market lots' freight entering each link today, read
+            // before today's arrivals leave their freight states.
+            let offset = usize::from(next.logistics_json.is_some());
+            let market_flows = transport::market_flows(
+                next.regional_market_freight
+                    .iter()
+                    .map(|f| f.region)
+                    .zip(&freight_states[offset..]),
+            )?;
             // W2: every established region advances in the planet's fixed daily
             // order (regions, one economy booking, inter-region freight,
             // expeditions, audit), whichever region the player is looking at.
@@ -1349,6 +1374,7 @@ impl EconomySession {
             self.regional = Some(runtime);
             self.planet = Some(planet);
             self.notices = notices;
+            self.market_flows = market_flows;
             Ok(json!({"ok":true,"produced":produced,"state":self.player_view()?}))
         })())
     }
@@ -1381,6 +1407,7 @@ impl EconomySession {
             regional_quote(
                 self.live()?,
                 runtime,
+                &self.home_region()?,
                 self.regional_map
                     .as_ref()
                     .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?,
@@ -1408,6 +1435,7 @@ impl EconomySession {
             regional_quote(
                 self.live()?,
                 runtime,
+                &self.home_region()?,
                 self.regional_map
                     .as_ref()
                     .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?,
@@ -1433,6 +1461,7 @@ impl EconomySession {
             let (runtime, result) = regional_sale(
                 &mut next,
                 runtime,
+                &self.home_region()?,
                 self.regional_map
                     .as_ref()
                     .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?,
@@ -1514,6 +1543,8 @@ impl EconomySession {
             // The planet is read with the region-1 world in bind_regional_world.
             self.planet = None;
             self.notices.clear();
+            self.home_world = None;
+            self.market_flows.clear();
             Ok(view)
         })())
     }
@@ -1686,6 +1717,15 @@ impl EconomySession {
             })
             .map_err(planet_error)?;
         Ok(planet)
+    }
+    /// T1b: region 1 as its world session holds it now (the region's freight
+    /// network of today is built from it).
+    fn home_region(&self) -> Result<chemifacta_world::Region, String> {
+        let world = self
+            .home_world
+            .as_ref()
+            .ok_or(crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION"))?;
+        Ok(world.bind().world_snapshot()?.region)
     }
     fn assembled(&self, world: &Gd<WorldSession>) -> Result<World, String> {
         let region = world.bind().region_snapshot()?;
@@ -2418,6 +2458,7 @@ fn charge_pilot(
 fn regional_quote(
     state: &State,
     runtime: &RegionalIndustry,
+    world: &chemifacta_world::Region,
     map: &crate::regional_view::RegionalMap,
     region: u32,
     component: &str,
@@ -2430,7 +2471,7 @@ fn regional_quote(
         state.economy.market_quote_in(region, component, &material)
     }
     .map_err(econ_error)?;
-    let (_, _, days, cost) = regional_transport(runtime, map)?;
+    let (_, _, days, cost) = regional_transport(runtime, world, map)?;
     let mut value = serde_json::to_value(quote).map_err(err)?;
     value["transport_days"] = json!(days);
     value["transport_cost"] = json!(cost);
@@ -2442,16 +2483,18 @@ fn regional_quote(
 /// Sell a region's whole warehouse product (factory warehouses and soda ash
 /// received from other regions) at its city's market or merchant. The M11
 /// trip to the city is charged now; payment arrives with the lot.
+#[allow(clippy::too_many_arguments)] // The sale, its region and the market rule.
 fn regional_sale(
     next: &mut State,
     mut runtime: RegionalIndustry,
+    world: &chemifacta_world::Region,
     map: &crate::regional_view::RegionalMap,
     region: u32,
     component: &str,
     exported: bool,
 ) -> Result<(RegionalIndustry, Value), String> {
     let material = crate::regional_view::warehouse_vessel(&runtime)?;
-    let (mut transport, requests, days, cost) = regional_transport(&runtime, map)?;
+    let (mut transport, requests, days, cost) = regional_transport(&runtime, world, map)?;
     if cost > 0 {
         next.economy
             .expense_in(
@@ -2513,13 +2556,17 @@ fn consume_product(runtime: &mut RegionalIndustry) -> Result<(), String> {
     Ok(())
 }
 
+/// The market lots' own freight state: T1b: on the region's freight network
+/// of today (`RegionalIndustry::freight_network`: today's map and built
+/// lines, without the land links under today's water).
 fn regional_transport(
     runtime: &RegionalIndustry,
+    world: &chemifacta_world::Region,
     map: &crate::regional_view::RegionalMap,
 ) -> Result<(LogisticsState, Vec<FreightRequest>, u64, u64), String> {
     let mut transport = LogisticsState::new(
         runtime.logistics().catalog().clone(),
-        runtime.logistics().network().clone(),
+        runtime.freight_network(world).map_err(regional_error)?,
     )
     .map_err(err)?;
     for _ in 0..runtime.day() {
@@ -2551,7 +2598,13 @@ fn regional_transport(
         quoted
             .deposit(request.from, &request.cargo, request.amount)
             .map_err(err)?;
-        let shipment = quoted.dispatch(&request).map_err(err)?;
+        let shipment = quoted.dispatch(&request).map_err(|e| match e {
+            // T1b: every road from the site lies under today's water.
+            chemifacta_logistics::LogisticsError::NoRoute => {
+                crate::translation::source("RUST_ECONOMY_ERROR_MARKET_ROAD").to_string()
+            }
+            other => err(other),
+        })?;
         let shipment = &quoted.shipments()[&shipment];
         days = days.max(shipment.arrival_day - quoted.day());
         cost = cost
@@ -2683,14 +2736,30 @@ mod tests {
                 FactoryReason::FreightCapacity { .. } => "freight_capacity",
                 FactoryReason::PurchaseFunds { .. } => "purchase_funds",
                 FactoryReason::InTransit { .. } => "in_transit",
+                FactoryReason::ArrivedToday { .. } => "arrived_today",
                 FactoryReason::OperatingFunds => "operating_funds",
                 FactoryReason::Missing { .. } => "missing",
             })
             .collect();
         assert_eq!(shown, expected);
+        // T1b: the feeds delivered by the end of the day come first in feed
+        // order (「…は今日届きました。」), so the water refusal is looked up.
+        let water = row["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["kind"] == "water")
+            .unwrap();
         assert_eq!(
-            row["reasons"][0]["material"],
+            water["material"],
             crate::regional_view::material_label(chemifacta_industry::Material::Water)
+        );
+        assert!(
+            row["reasons"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|r| r["kind"] == "arrived_today")
         );
         // Codes of an older day are not shown.
         let mut stale = restored.factory_days.clone();

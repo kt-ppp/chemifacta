@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -197,6 +197,10 @@ impl LogisticsState {
     pub fn network(&self) -> &Network {
         &self.network
     }
+    /// T1b: a network checked by the caller (`refresh_links`).
+    pub(crate) fn replace_network(&mut self, network: Network) {
+        self.network = network;
+    }
     pub fn day(&self) -> u64 {
         self.day
     }
@@ -271,6 +275,16 @@ impl LogisticsState {
     /// day already booked; when there is none it waits (`Capacity`). No
     /// splitting; the caller may retry on a later day.
     pub fn dispatch(&mut self, request: &FreightRequest) -> Result<u64, LogisticsError> {
+        self.dispatch_avoiding(request, &BTreeSet::new())
+    }
+    /// `dispatch` without the `closed` links (T1b: land links under the
+    /// water of the day; see `Network::submerged_links`). `NoRoute` when no
+    /// open route joins the ends.
+    pub fn dispatch_avoiding(
+        &mut self,
+        request: &FreightRequest,
+        closed: &BTreeSet<LinkId>,
+    ) -> Result<u64, LogisticsError> {
         require(
             request.from != request.to,
             "dispatch requires different endpoints",
@@ -278,7 +292,9 @@ impl LogisticsState {
         if self.amount(request.from, &request.cargo).0 < request.amount.0 {
             return Err(LogisticsError::Insufficient);
         }
-        let quote = self.network.route(&self.catalog, request)?;
+        let quote =
+            self.network
+                .route_avoiding(&self.catalog, request, &BTreeMap::new(), closed)?;
         let mut shipment = Shipment::schedule(self.next_shipment_id, quote, self.day)?;
         let mut reservations = self.reservations.clone();
         if let Err(e) = reserve(&self.network, &shipment, &mut reservations, self.day) {
@@ -296,7 +312,7 @@ impl LogisticsState {
             }
             let quote = match self
                 .network
-                .route_with_usage(&self.catalog, request, &usage)
+                .route_avoiding(&self.catalog, request, &usage, closed)
             {
                 Ok(q) => q,
                 Err(LogisticsError::NoRoute) => return Err(LogisticsError::Capacity),

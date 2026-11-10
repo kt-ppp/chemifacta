@@ -8,11 +8,13 @@
 use super::*;
 use crate::planet_view::Refusal;
 use chemifacta_economy::regional::{Line, LineKind, LineQuote, RegionalError};
-use chemifacta_logistics::{CargoState, Catalog, LinkId, TransportMode};
+use chemifacta_logistics::{
+    CargoState, Catalog, Link, LinkFlow, LinkId, LogisticsState, TransportMode,
+};
 use chemifacta_planet::{PlanetError, RegionNumber};
 
 /// A refusal of a line command: a code the screen words from its catalog
-/// (`no_line_route`, `no_pipe` with `cargo`, `line_in_use`, `line_cargo`),
+/// (`no_line_route`, `no_pipe` with `cargo`, `line_in_use`),
 /// the existing funds wording, or an internal error.
 pub(super) enum LineRefusal {
     Code(Value),
@@ -68,11 +70,15 @@ pub(super) fn line_kind(kind: &str) -> Result<LineKind, LineRefusal> {
     })
 }
 /// The cargo argument: empty for a wagonway, an M11 cargo id for a pipeline.
+/// T1b: the other combinations (the screen never sends them) are refused
+/// with the common 「この操作はいまはできません。」.
 pub(super) fn line_cargo(kind: LineKind, cargo: &str) -> Result<Option<String>, LineRefusal> {
     match (kind, cargo.is_empty()) {
         (LineKind::Wagonway, true) => Ok(None),
         (LineKind::Pipeline, false) => Ok(Some(cargo.into())),
-        _ => Err(LineRefusal::Code(json!({"code": "line_cargo"}))),
+        _ => Err(LineRefusal::Other(Refusal::Player(
+            crate::translation::source("RUST_ECONOMY_ERROR_OPERATION").into(),
+        ))),
     }
 }
 fn tonnes(grams: u64) -> f64 {
@@ -116,13 +122,84 @@ pub(super) fn quote_view(quote: &LineQuote, region: RegionNumber) -> Value {
         "max_grade_percent": f64::from(quote.max_grade_ppm) / 1e4,
     })
 }
-/// Every built line of a region with today's freight on it.
+/// T1b: the market and merchant lots' freight on one link on the last
+/// advanced day (they travel in their own freight states, W3), with the
+/// link as that state holds it.
+#[derive(Debug, Clone)]
+pub(crate) struct MarketFlow {
+    pub(crate) flow: LinkFlow,
+    pub(crate) link: Link,
+}
+
+/// T1b: the market lots' freight entering each link on their freight
+/// states' day (read before the day advances them), summed by planet
+/// region and link. Display only.
+pub(super) fn market_flows<'a>(
+    states: impl Iterator<Item = (u32, &'a LogisticsState)>,
+) -> Result<BTreeMap<u32, BTreeMap<LinkId, MarketFlow>>, String> {
+    let mut result = BTreeMap::<u32, BTreeMap<LinkId, MarketFlow>>::new();
+    for (region, state) in states {
+        for (id, flow) in state.link_flows(state.day()).map_err(err)? {
+            let link =
+                state.network().links().get(&id).ok_or_else(|| {
+                    crate::translation::source("RUST_COMMON_ERROR_DATA").to_string()
+                })?;
+            let entry = result
+                .entry(region)
+                .or_default()
+                .entry(id)
+                .or_insert_with(|| MarketFlow {
+                    flow: LinkFlow::default(),
+                    link: link.clone(),
+                });
+            entry.flow.cargo_grams = entry
+                .flow
+                .cargo_grams
+                .checked_add(flow.cargo_grams)
+                .ok_or_else(|| err("flow overflow"))?;
+            entry.flow.load_grams = entry
+                .flow
+                .load_grams
+                .checked_add(flow.load_grams)
+                .ok_or_else(|| err("flow overflow"))?;
+        }
+    }
+    Ok(result)
+}
+
+/// The built line each link belongs to.
+fn line_of(industry: &RegionalIndustry) -> BTreeMap<LinkId, u64> {
+    let mut line_of = BTreeMap::new();
+    for (id, line) in industry.lines() {
+        for link in &line.links {
+            line_of.insert(*link, *id);
+        }
+    }
+    line_of
+}
+
+/// One link of the 「今日、荷が通った経路」 overlay.
+fn flow_view(link: &Link, flow: &LinkFlow, line: Option<&u64>) -> Option<Value> {
+    Some(json!({
+        "link": link.id.0,
+        "mode": serde_json::to_value(link.mode).ok()?,
+        "line": line,
+        "points": points(link.trace.iter().map(|p| p.position)),
+        "today_t": tonnes(flow.cargo_grams),
+        "today_load_t": tonnes(flow.load_grams),
+        "capacity_t_per_day": tonnes(link.capacity_grams_per_day),
+    }))
+}
+
+/// Every built line of a region with today's freight on it (the regional
+/// freight and, T1b, the market lots on the line's links).
 pub(super) fn lines_view(
     industry: &RegionalIndustry,
     region: &chemifacta_world::Region,
+    market: Option<&BTreeMap<LinkId, MarketFlow>>,
 ) -> Result<Value, String> {
     let terrain = region.truth().terrain();
-    let flows = industry.line_flows();
+    let catalog = industry.logistics().catalog();
     let settings = chemifacta_economy::regional::OperationSettings::bundled().map_err(err)?;
     let mut lines = Vec::new();
     for (id, line) in industry.lines() {
@@ -138,7 +215,34 @@ pub(super) fn lines_view(
             built_day,
             ..
         } = line;
-        let flow = flows.get(id).copied().unwrap_or_default();
+        // Every lot on a line runs its whole length: the line's flow is the
+        // largest among its links (as `RegionalIndustry::line_flows`).
+        let mut flow = LinkFlow::default();
+        for link in &line.links {
+            let regional = industry.day_flows().get(link).copied().unwrap_or_default();
+            let lots = market
+                .and_then(|m| m.get(link))
+                .map(|m| m.flow)
+                .unwrap_or_default();
+            flow.cargo_grams = flow
+                .cargo_grams
+                .max(regional.cargo_grams.saturating_add(lots.cargo_grams));
+            flow.load_grams = flow
+                .load_grams
+                .max(regional.load_grams.saturating_add(lots.load_grams));
+        }
+        // Daily capacity in the line's own cargo (pipeline: its liquid in its
+        // pipe; wagonway: bulk solids), as the estimate shows it.
+        let load_factor = match cargo {
+            Some(c) => catalog
+                .compatible_rules(catalog.cargo(c).map_err(err)?, kind.mode())
+                .map(|r| r.load_factor_ppm)
+                .max()
+                .unwrap_or(1_000_000),
+            None => 1_000_000,
+        };
+        let cargo_capacity =
+            (u128::from(*capacity_grams_per_day) * u128::from(load_factor) / 1_000_000) as u64;
         lines.push(json!({
             "id": id,
             "kind": kind.code(),
@@ -148,6 +252,7 @@ pub(super) fn lines_view(
             "points": points(path.iter().filter_map(|&c| terrain.position(c))),
             "length_km": *length_mm as f64 / 1e6,
             "capacity_t_per_day": tonnes(*capacity_grams_per_day),
+            "cargo_capacity_t_per_day": tonnes(cargo_capacity),
             "construction_silver": construction_silver,
             "upkeep_silver_per_day": settings.upkeep_per_day(*construction_silver),
             "built_day": built_day,
@@ -163,27 +268,27 @@ pub(super) fn lines_view(
 /// it belongs to a built line), cargo and nominal load (t) and capacity.
 pub(super) fn flows_view(industry: &RegionalIndustry) -> Value {
     let network = industry.logistics().network();
-    let mut line_of = BTreeMap::<LinkId, u64>::new();
-    for (id, line) in industry.lines() {
-        for link in &line.links {
-            line_of.insert(*link, *id);
-        }
-    }
+    let line_of = line_of(industry);
     let links: Vec<_> = industry
         .day_flows()
         .iter()
-        .filter_map(|(id, flow)| {
-            let link = network.links().get(id)?;
-            Some(json!({
-                "link": id.0,
-                "mode": serde_json::to_value(link.mode).ok()?,
-                "line": line_of.get(id),
-                "points": points(link.trace.iter().map(|p| p.position)),
-                "today_t": tonnes(flow.cargo_grams),
-                "today_load_t": tonnes(flow.load_grams),
-                "capacity_t_per_day": tonnes(link.capacity_grams_per_day),
-            }))
-        })
+        .filter_map(|(id, flow)| flow_view(network.links().get(id)?, flow, line_of.get(id)))
+        .collect();
+    json!({"ok": true, "day": industry.day(), "links": links})
+}
+
+/// T1b: the market and merchant lots' freight of a region on the last
+/// advanced day, in the shape of `flows_view` (T1.md 7: they travel apart
+/// from the regional freight and share no capacity with it; display only).
+pub(super) fn market_flows_view(
+    industry: &RegionalIndustry,
+    flows: Option<&BTreeMap<LinkId, MarketFlow>>,
+) -> Value {
+    let line_of = line_of(industry);
+    let links: Vec<_> = flows
+        .into_iter()
+        .flatten()
+        .filter_map(|(id, m)| flow_view(&m.link, &m.flow, line_of.get(id)))
         .collect();
     json!({"ok": true, "day": industry.day(), "links": links})
 }
@@ -294,10 +399,12 @@ mod tests {
             code(PlanetError::Regional(RegionalError::LineInUse)),
             json!({"code": "line_in_use"})
         );
+        // T1b: the common 「この操作はいまはできません。」 (never from the screen).
         for (kind, cargo) in [(LineKind::Wagonway, "brine"), (LineKind::Pipeline, "")] {
             assert!(matches!(
                 line_cargo(kind, cargo),
-                Err(LineRefusal::Code(v)) if v == json!({"code": "line_cargo"})
+                Err(LineRefusal::Other(Refusal::Player(m)))
+                    if m == crate::translation::source("RUST_ECONOMY_ERROR_OPERATION")
             ));
         }
         assert!(matches!(line_cargo(LineKind::Wagonway, ""), Ok(None)));
@@ -309,7 +416,7 @@ mod tests {
         world.advance_day().unwrap();
         world.advance_day().unwrap();
         let state = world.region(1).unwrap();
-        let lines = lines_view(state.industry(), state.region()).unwrap();
+        let lines = lines_view(state.industry(), state.region(), None).unwrap();
         let line = &lines["lines"][0];
         assert_eq!(line["id"], id);
         assert_eq!(line["kind"], "pipeline");
@@ -342,8 +449,9 @@ mod tests {
         let before = world.save_json().unwrap();
         let state = world.region(1).unwrap();
         let _ = (
-            lines_view(state.industry(), state.region()),
+            lines_view(state.industry(), state.region(), None),
             flows_view(state.industry()),
+            market_flows_view(state.industry(), None),
         );
         assert_eq!(world.save_json().unwrap(), before);
     }

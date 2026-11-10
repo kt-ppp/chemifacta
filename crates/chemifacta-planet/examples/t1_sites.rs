@@ -134,13 +134,15 @@ fn sell(
         return None;
     }
     world
-        .with_region(1, |_, industry, economy| {
+        .with_region(1, |region, industry, economy| {
             let site = industry.factories()[&factory].site;
             let lot = industry.take_warehouse_amount(factory, "Na2CO3", kg)?;
             let (freight, days) = if site == city {
                 (0, 1)
             } else {
-                let quote = industry.logistics().network().route(
+                // T1b: the network a lot sent now routes over (today's
+                // map, without the links under today's water).
+                let quote = industry.freight_network(region)?.route(
                     industry.logistics().catalog(),
                     &FreightRequest {
                         from: site,
@@ -177,6 +179,9 @@ fn sell(
             PlanetError::Regional(RegionalError::Economy(EconomyError::ExportCapacity {
                 ..
             })) => (),
+            // T1b: no road from the site is open today (under the lake's
+            // water): the lot stays in the warehouse.
+            PlanetError::Logistics(chemifacta_logistics::LogisticsError::NoRoute) => (),
             other => panic!("sale: {other}"),
         })
         .ok()
