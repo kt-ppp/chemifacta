@@ -188,6 +188,8 @@ struct PublicKey {
     /// T1b.1: the factories' points (one left at an earlier shore site
     /// stays on the map).
     plants: Vec<Position>,
+    /// T1c: the ends of the built lines (kept on the map the same way).
+    line_ends: Vec<Position>,
     knowledge: PlayerKnowledge,
     catalog: Catalog,
 }
@@ -235,6 +237,7 @@ impl RegionalIndustry {
                 .filter(|s| s.kind == chemifacta_world::SiteKind::IndustrialPlant)
                 .map(|s| s.position)
                 .collect(),
+            line_ends: self.line_ends(),
             knowledge: region.knowledge().clone(),
             catalog: self.logistics.catalog().clone(),
         };
@@ -249,8 +252,13 @@ impl RegionalIndustry {
             return Ok(Arc::clone(topology));
         }
         let topology = Arc::new(
-            PublicScenario::build_with_catalog(region, region.knowledge(), key.catalog.clone())
-                .map_err(error)?,
+            PublicScenario::build_keeping(
+                region,
+                region.knowledge(),
+                key.catalog.clone(),
+                &key.line_ends,
+            )
+            .map_err(error)?,
         );
         *cache = Some((key, Arc::clone(&topology)));
         Ok(topology)
@@ -271,6 +279,144 @@ impl RegionalIndustry {
                 .submerged_links(&water_surface(region)?),
         );
         Ok(closed)
+    }
+    /// T1c: the positions of the built lines' ends that are public map
+    /// points (a line may also start on another line's own node, which
+    /// stays with that line).
+    fn line_ends(&self) -> Vec<Position> {
+        let nodes = self.logistics.network().nodes();
+        let ends: BTreeSet<NodeId> = self
+            .lines
+            .items
+            .values()
+            .flat_map(|l| [l.from, l.to])
+            .filter(|id| id.0 < LINE_ID_BASE)
+            .collect();
+        ends.into_iter()
+            .filter_map(|id| nodes.get(&id).map(|n| n.position))
+            .collect()
+    }
+    /// T1c: where a feed of lake or sea water itself (salt, brine, sea
+    /// water: `Origin::Lake`) is taken today, for a factory at `site`. The
+    /// water's edge moves with the day's level, so the intake follows it:
+    /// the day's shore point of that water body (the public map's salt
+    /// terminal). A brine feed may also be drawn at the end of a pipeline
+    /// that lies at the water today: under it, or within one terrain step
+    /// (250 m) of a cell under it (pipes run under water, M11); when the
+    /// water has fallen further from such an end, the brine reaches it from
+    /// the shore point over the network like any other lot. Of these points
+    /// the one with the cheapest open route to `site` is used (ties: the
+    /// lower node). Nothing is saved: the rule is applied every day, so
+    /// saves from before T1c follow it from the next day. Fresh-water
+    /// intakes (T1b.1/OPS1) and every other feed keep their saved start.
+    pub(super) fn shore_feed_start(
+        &self,
+        region: &Region,
+        network: &Network,
+        site: NodeId,
+        feed: &super::Feed,
+        closed: &BTreeSet<LinkId>,
+    ) -> Result<NodeId> {
+        use chemifacta_industry::{Material, Origin};
+        let saved = feed.route.request.from;
+        let Origin::Lake(lake) = feed.source.origin else {
+            return Ok(saved);
+        };
+        if !matches!(feed.material, Material::Salt | Material::Brine) {
+            return Ok(saved);
+        }
+        let topology = self.public_topology(region)?;
+        let Some(&shore) = topology.shores.get(&lake) else {
+            return Ok(saved);
+        };
+        let mut starts = BTreeSet::from([shore]);
+        if feed.material == Material::Brine {
+            let terrain = region.truth().terrain();
+            let water = water_surface(region)?;
+            let side = i64::from(terrain.side());
+            let at_water = |position: Position| {
+                let Some(cell) = terrain.cell_at(position) else {
+                    return false;
+                };
+                [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)]
+                    .into_iter()
+                    .any(|(dx, dz)| {
+                        let (x, z) = (i64::from(cell.x) + dx, i64::from(cell.z) + dz);
+                        (0..side).contains(&x)
+                            && (0..side).contains(&z)
+                            && terrain
+                                .elevation_mm(Cell {
+                                    x: x as u32,
+                                    z: z as u32,
+                                })
+                                .is_some_and(|h| water.wet(h))
+                    })
+            };
+            let cargo = feed.material.cargo();
+            for line in self
+                .lines
+                .items
+                .values()
+                .filter(|l| l.kind == LineKind::Pipeline && l.cargo.as_deref() == Some(cargo))
+            {
+                for end in [line.from, line.to] {
+                    if network
+                        .nodes()
+                        .get(&end)
+                        .is_some_and(|n| at_water(n.position))
+                    {
+                        starts.insert(end);
+                    }
+                }
+            }
+        }
+        if starts.contains(&site) {
+            return Ok(site);
+        }
+        if starts.len() == 1 {
+            return Ok(shore);
+        }
+        let mut best: Option<(u64, NodeId)> = None;
+        for from in starts {
+            let mut request = feed.route.request.clone();
+            request.from = from;
+            match network.route_avoiding(
+                self.logistics.catalog(),
+                &request,
+                &BTreeMap::new(),
+                closed,
+            ) {
+                Ok(q) => {
+                    if best.is_none_or(|b| (q.cost_microcredits, from) < b) {
+                        best = Some((q.cost_microcredits, from));
+                    }
+                }
+                Err(LogisticsError::NoRoute) => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+        Ok(best.map_or(shore, |(_, from)| from))
+    }
+    /// T1c: where the next day's lot of `port` of `factory` leaves (read
+    /// only): the saved start, or for a feed of lake or sea water itself the
+    /// day's water's edge (`shore_feed_start`) on the network the next day
+    /// routes over.
+    pub fn feed_start(&self, region: &Region, factory: u64, port: &str) -> Result<NodeId> {
+        self.check_region(region)?;
+        let f = self
+            .factories
+            .get(&factory)
+            .ok_or_else(|| error("missing factory"))?;
+        let feed = f
+            .feeds
+            .iter()
+            .find(|feed| feed.port == port)
+            .ok_or_else(|| error("missing factory input"))?;
+        let topology = self.public_topology(region)?;
+        let mut logistics = self.logistics.clone();
+        let mut closed = logistics.refresh_links(&topology.network, is_public)?;
+        closed.extend(logistics.network().submerged_links(&water_surface(region)?));
+        self.shore_feed_start(region, logistics.network(), f.site, feed, &closed)
     }
     /// The network the next day's freight routes over, without changing
     /// anything: the saved network refreshed to today's map (as

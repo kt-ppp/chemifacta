@@ -191,6 +191,11 @@ fn a_flooded_road_is_avoided_and_a_late_factory_pays_what_an_early_one_pays() {
     let level_at_build = early.level();
     let brine = feed(&early.runtime, a, Material::Brine).clone();
     let first: Vec<LinkId> = brine.route.legs.iter().map(|l| l.link).collect();
+    let land: Vec<LinkId> = first
+        .iter()
+        .copied()
+        .filter(|l| early.runtime.logistics().network().links()[l].mode != TransportMode::Pipeline)
+        .collect();
     assert!(
         first
             .iter()
@@ -257,10 +262,13 @@ fn a_flooded_road_is_avoided_and_a_late_factory_pays_what_an_early_one_pays() {
         (brine.route.cost_microcredits, first.clone())
     );
     // The next brine order (the port may still hold lots from the long
-    // trips: k-day rule) goes the first way.
+    // trips: k-day rule) goes the first way. T1c: the lot leaves at the
+    // day's shore point (the water's edge), so it takes the land part of
+    // that route, not the public intake pipe from the lake's survey point.
+    assert!(!land.is_empty() && land.len() < first.len());
     let reopened = (0..3).any(|_| {
         let report = early.advance();
-        first.iter().all(|l| report.link_flows.contains_key(l))
+        land.iter().all(|l| report.link_flows.contains_key(l))
     });
     assert!(reopened);
 }

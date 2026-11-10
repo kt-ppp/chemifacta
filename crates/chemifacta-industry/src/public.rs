@@ -84,6 +84,19 @@ impl PublicScenario {
         knowledge: &PlayerKnowledge,
         catalog: Catalog,
     ) -> Result<Self, String> {
+        Self::build_keeping(region, knowledge, catalog, &[])
+    }
+    /// `build_with_catalog` that also keeps `kept` on the map (T1c: the ends
+    /// of the lines the player built). A kept point the day's map does not
+    /// have (an old shore point the water has left or covered) hangs off
+    /// the day's nearest shore point by one cart road, as a factory left at
+    /// an earlier shore site does (T1b.1).
+    pub fn build_keeping(
+        region: &Region,
+        knowledge: &PlayerKnowledge,
+        catalog: Catalog,
+        kept: &[chemifacta_world::Position],
+    ) -> Result<Self, String> {
         let world = region.truth();
         let terrain = world.terrain();
         let level = lake_level(region)?;
@@ -193,20 +206,20 @@ impl PublicScenario {
         }
         // T1b.1: a factory built at a lake shore's site stays on the map
         // after the shore point moves (the water rose or fell): its point
-        // hangs off the day's nearest shore point by one cart road.
+        // hangs off the day's nearest shore point by one cart road. T1c: so
+        // does a kept point (a line's end).
         let mut plants = BTreeMap::new();
-        for plant in world
+        for at in world
             .sites()
             .iter()
             .filter(|s| s.kind == SiteKind::IndustrialPlant)
+            .map(|s| s.position)
+            .chain(kept.iter().copied())
         {
-            let cell = terrain
-                .cell_at(plant.position)
-                .ok_or("invalid factory position")?;
+            let cell = terrain.cell_at(at).ok_or("invalid factory position")?;
             if cells.contains_key(&node_id(cell)) {
                 continue;
             }
-            let at = plant.position;
             if let Some(&shore) = shores
                 .values()
                 .min_by_key(|&&c| (distance2(terrain.position(c).unwrap(), at), c))

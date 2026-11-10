@@ -1,0 +1,61 @@
+diff --git a/crates/chemifacta-economy/src/regional.rs b/crates/chemifacta-economy/src/regional.rs
+--- a/crates/chemifacta-economy/src/regional.rs
++++ b/crates/chemifacta-economy/src/regional.rs
+@@ -1283,10 +1283,26 @@
+                 if stocked >= lead || stocked + on_way.len() as u64 >= lead {
+                     continue;
+                 }
++                // T1c (t1c-pre-w4.patch): a lake or sea water feed leaves at
++                // the day's shore point (the public salt terminal of its lake).
++                let from = match feed.source.origin {
++                    Origin::Lake(lake)
++                        if matches!(feed.material, Material::Salt | Material::Brine) =>
++                    {
++                        PublicScenario::build(region, region.knowledge())
++                            .map_err(error)?
++                            .terminals
++                            .iter()
++                            .find(|t| t.material == Material::Salt && t.origin == Origin::Lake(lake))
++                            .map_or(feed.route.request.from, |t| t.node)
++                    }
++                    _ => feed.route.request.from,
++                };
+                 match self.procure(
+                     region,
+                     &factory,
+                     index,
++                    from,
+                     next_day,
+                     &mut emissions,
+                     funds,
+@@ -1316,7 +1332,7 @@
+                             ));
+                         }
+                         // Same-node deliveries arrive after production today.
+-                        if feed.source.node == factory.site {
++                        if from == factory.site {
+                             merge(&mut factory.feeds[index].stock, &feed.daily_stock)?;
+                         }
+                     }
+@@ -1531,6 +1547,7 @@
+         region: &mut Region,
+         factory: &Factory,
+         index: usize,
++        from: NodeId,
+         day: u64,
+         emissions: &mut Vec<Emission>,
+         funds: u64,
+@@ -1714,11 +1731,12 @@
+         let raw_cost = purchase_cost(feed, costs)?;
+         let mut prospective_logistics = None;
+         let mut new_transit = None;
+-        let transport = if feed.source.node == factory.site {
++        let transport = if from == factory.site {
+             0
+         } else {
+             let mut logistics = self.logistics.clone();
+             let mut request = feed.route.request.clone();
++            request.from = from;
+             request.amount =
+                 FreightGrams(u64::try_from(mass(&lot)?.div_ceil(1_000_000)).map_err(error)?);
+             logistics.deposit(request.from, &request.cargo, request.amount)?;

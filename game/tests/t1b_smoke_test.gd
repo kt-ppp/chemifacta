@@ -264,25 +264,26 @@ func run() -> void:
 	kind.select(0)
 	kind.item_selected.emit(0)
 
-	# 3c. A plant in the far west draws its brine through a short pipe at the
-	# shore on trips of two days or more (for the removal refusal in 5).
-	var west := candidate_at(study, Vector2(0, 10000))
-	if not check(west >= 0 and sandbox.build_factory(west, "solvay", 0.995, 0.25).get("ok", false), "a quarter plant in the west"): quit(1); return
+	# 3c. A plant in the far west draws its brine through the pipe on trips
+	# of two days or more (for the removal refusal in 5). T1c: a brine pipe
+	# end at the water (under it or within one step, 250 m) is an intake
+	# itself, so a short pipe at the shore would be skipped; the pipe the
+	# brine taken at the shore point enters ends more than one step from it.
+	# The pipe from the shore to the city (10 km) does, and the brine of a
+	# plant west of the city goes through it (three days on the way).
+	var short := pipe
+	var pipe_end_at := Vector2.INF
+	for item: Dictionary in panel.lines:
+		if int(item.id) == pipe: pipe_end_at = node_position(panel, int(item.to))
+	check(pipe_end_at.is_finite() and pipe_end_at.distance_to(shore_at) > 250.0, "the pipe ends more than one step from the shore")
+	if not check(sandbox.advance_days(1).ok, "a day with the city plant alone"): quit(1); return
 	view = await open_transport()
 	panel = view.find_child("TransportPanel", true, false)
-	map = view.map
-	var neighbour := -1
-	for item: Dictionary in panel.ends:
-		var at := Vector2(float(item.x_m), float(item.z_m))
-		if at.distance_to(shore_at) > 200.0 and at.distance_to(shore_at) < 300.0: neighbour = int(item.node)
-	if not check(neighbour >= 0, "a line end next to the shore"): quit(1); return
-	panel.choose("start")
-	await click(shore_at)
-	await click(node_position(panel, neighbour))
-	if not check(panel.quote.get("ok", false), "estimate of the short pipe"): quit(1); return
-	var short_built: Dictionary = panel.build()
-	if not check(short_built.get("ok", false), "short pipe built"): quit(1); return
-	var short := int(short_built.line_id)
+	var city_alone := 0.0
+	for item: Dictionary in panel.lines:
+		if int(item.id) == pipe: city_alone = float(item.today_t)
+	var west := candidate_at(study, Vector2(0, 20000))
+	if not check(west >= 0 and sandbox.build_factory(west, "solvay", 0.995, 0.25).get("ok", false), "a quarter plant in the west"): quit(1); return
 
 	# 4. A day later: the brine lot runs through the pipe (「今日、荷が通った経路」).
 	for day in range(2):
@@ -298,6 +299,9 @@ func run() -> void:
 		if flow.get("line") != null and int(flow.line) == pipe:
 			on_pipe = absf(float(flow.today_t) - float(line.today_t)) < 0.001
 	check(on_pipe, "the day's flow on the pipe's links")
+	# The west plant's brine actually goes through the pipe too (checked
+	# before its removal is refused in 5): more than the city plant's alone.
+	check(city_alone > 0.0 and float(line.today_t) > 1.5 * city_alone, "the west plant's brine in the pipe: %s t (city plant alone %s t)" % [line.today_t, city_alone])
 	check(map.transport_tooltip(on_line(map, line)) == t("transport.tooltip") % [t("transport.kind.pipeline"), Map._km(float(line.length_km)), Map._tonnes(float(line.today_t)), Map._tonnes(float(line.cargo_capacity_t_per_day))], "pipe tooltip")
 	check(Map.flow_width(0.0) == 1.0 and Map.flow_width(25.0) == 6.0 and Map.flow_width(1000.0) == 6.0 and Map.flow_width(5.0) > Map.flow_width(1.0), "flow width 1 to 6 px, wider for more")
 	var wagon_line: Dictionary = {}
@@ -325,7 +329,7 @@ func run() -> void:
 	dialog.confirmed.emit()
 	await frames()
 	check(panel.status.text == t("transport.error.in_use") and panel.status.theme_type_variation == "DangerLabel", "refused while a lot is on its way: " + panel.status.text)
-	check(panel.lines.size() == 3 and int(sandbox.state().funds) == funds, "nothing removed, nothing refunded")
+	check(panel.lines.size() == 2 and int(sandbox.state().funds) == funds, "nothing removed, nothing refunded")
 	await reveal(panel.status)
 	await capture("lines")
 
@@ -396,8 +400,8 @@ func run() -> void:
 		var result := []
 		for item: Dictionary in read.get("lines", []): result.append([int(item.id), str(item.kind), item.get("cargo"), float(item.length_km), int(item.construction_silver)])
 		return result
-	check(ids.call(after) == ids.call(before) and ids.call(after).size() == 3, "the lines return after loading")
-	check(view.map.transport_data.lines.size() == 3, "drawn again on the map")
+	check(ids.call(after) == ids.call(before) and ids.call(after).size() == 2, "the lines return after loading")
+	check(view.map.transport_data.lines.size() == 2, "drawn again on the map")
 	check(line_row_text(panel, pipe).begins_with(t("transport.kind.pipeline")), "listed again")
 	# 8b. 「撤去」 of a line no lot uses yet (a short pipe from the shore up to
 	# the shore's factory site): 「{種類}（{長さ} km）を撤去しました。」
@@ -413,7 +417,7 @@ func run() -> void:
 	dialog = panel.confirm_remove(int(spare.line_id))
 	dialog.confirmed.emit()
 	await frames()
-	check(panel.lines.size() == 3 and panel.status.text == t("transport.result.removed") % [t("transport.kind.pipeline"), Map._km(float(spare_line.length_km))] and panel.status.theme_type_variation == "MutedLabel", "removed message: " + panel.status.text)
+	check(panel.lines.size() == 2 and panel.status.text == t("transport.result.removed") % [t("transport.kind.pipeline"), Map._km(float(spare_line.length_km))] and panel.status.theme_type_variation == "MutedLabel", "removed message: " + panel.status.text)
 	visible_text_is_clean("removed")
 	if not check(sandbox.advance_days(1).ok, "advance after load"): quit(1); return
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))

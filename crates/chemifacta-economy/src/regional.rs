@@ -27,7 +27,8 @@ use chemifacta_world::{
     SurveyReport, SurveyTarget, WaterLiters, WaterParcel,
 };
 pub use operation::{
-    FactoryReason, IntakeOption, OperationSettings, WaterSourceKind, default_intake,
+    FactoryReason, IntakeMap, IntakeOption, OperationSettings, WaterLot, WaterSourceKind,
+    default_intake,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -233,6 +234,12 @@ fn intake_terminal(region: &Region, option: &IntakeOption) -> Result<Terminal> {
             ),
         },
     })
+}
+/// T1c: the water-intake rule (OPS1 design 3, T1b.1 freeboard) over the
+/// M13 environment it reads river flows and lake salinity from.
+#[derive(Debug, Clone, Copy)]
+pub struct IntakeRule<'a> {
+    pub environment: &'a Environment,
 }
 fn charge_value(value: f64) -> Result<u64> {
     ensure(
@@ -1130,6 +1137,23 @@ impl RegionalIndustry {
                 .upkeep_per_day(construction_silver),
         })
     }
+    fn intake_rule(&self) -> IntakeRule<'_> {
+        IntakeRule {
+            environment: &self.environment,
+        }
+    }
+    fn intake_salted(
+        &self,
+        region: &Region,
+        position: Position,
+        settings: &OperationSettings,
+    ) -> Result<bool> {
+        self.intake_rule().intake_salted(region, position, settings)
+    }
+}
+/// T1c: the OPS1/T1b.1 water-intake rule over an environment (a regional
+/// runtime's, or one built for a location study).
+impl IntakeRule<'_> {
     /// T1b.1: the lowest elevation (mm) a fresh-water intake may stand at
     /// today: the day's salt lake (dissolved solids over the fresh-water
     /// limit of `settings`) and sea level plus the site freeboard
@@ -1170,6 +1194,8 @@ impl RegionalIndustry {
             .and_then(|c| terrain.elevation_mm(c))
             .is_none_or(|h| h < floor))
     }
+}
+impl RegionalIndustry {
     /// OPS1 design 3: the water intakes a factory at `candidate` may draw
     /// its daily water from. Sources are the public river intake points and
     /// the lake or sea shore point; a source qualifies when its natural flow
@@ -1201,20 +1227,82 @@ impl RegionalIndustry {
         feeds: &[Feed],
         settings: &OperationSettings,
     ) -> Result<Vec<IntakeOption>> {
-        let water: Vec<&Feed> = feeds
-            .iter()
-            .filter(|f| f.material == Material::Water)
-            .collect();
+        let mut lots = Vec::new();
+        for feed in feeds.iter().filter(|f| f.material == Material::Water) {
+            lots.push(WaterLot {
+                liters: water_liters(&feed.daily_stock)?,
+                grams: u64::try_from(mass(&feed.daily_stock)?.div_ceil(1_000_000))
+                    .map_err(error)?,
+            });
+        }
+        let map = IntakeMap {
+            network: &topology.network,
+            catalog: &topology.catalog,
+            terminals: &topology.terminals,
+            shores: &topology.shores,
+        };
+        self.intake_rule()
+            .water_intakes_on(region, &map, candidate, &lots, settings)
+    }
+    /// T1c: `IntakeRule::default_water_intake_on` with this runtime's
+    /// environment.
+    pub fn default_water_intake_on(
+        &self,
+        region: &Region,
+        map: &IntakeMap<'_>,
+        candidate: NodeId,
+        lots: &[WaterLot],
+    ) -> Result<Option<IntakeOption>> {
+        self.intake_rule()
+            .default_water_intake_on(region, map, candidate, lots)
+    }
+}
+/// T1c: the OPS1/T1b.1 water-intake rule over an environment (a regional
+/// runtime's, or one built for a location study).
+impl IntakeRule<'_> {
+    /// T1c: the OPS1 default intake (design 3: fresh sources whose flow
+    /// covers the withdrawal, standing the T1b.1 freeboard above the day's
+    /// salt water, nearest by road; the nearest with `intake_default_flow_ratio`
+    /// times the withdrawal, else the largest flow) of a factory at
+    /// `candidate` drawing `lots` of water a day, on any public map: the
+    /// construction quote uses it on the runtime's map, the location study
+    /// (Godot) on its own, so both carry the water from the same intake.
+    /// None when no source qualifies.
+    pub fn default_water_intake_on(
+        &self,
+        region: &Region,
+        map: &IntakeMap<'_>,
+        candidate: NodeId,
+        lots: &[WaterLot],
+    ) -> Result<Option<IntakeOption>> {
+        let settings = OperationSettings::bundled()?;
+        let mut intakes = self.water_intakes_on(region, map, candidate, lots, settings)?;
+        let withdrawal = lots.iter().try_fold(0u64, |sum, lot| {
+            sum.checked_add(lot.liters)
+                .ok_or_else(|| error("water overflow"))
+        })?;
+        Ok(
+            default_intake(&intakes, withdrawal, settings.intake_default_flow_ratio)
+                .map(|i| intakes.swap_remove(i)),
+        )
+    }
+    fn water_intakes_on(
+        &self,
+        region: &Region,
+        map: &IntakeMap<'_>,
+        candidate: NodeId,
+        lots: &[WaterLot],
+        settings: &OperationSettings,
+    ) -> Result<Vec<IntakeOption>> {
+        let topology = map;
         let mut withdrawal = 0u64;
         let mut grams = 0u64;
-        for feed in &water {
+        for lot in lots {
             withdrawal = withdrawal
-                .checked_add(water_liters(&feed.daily_stock)?)
+                .checked_add(lot.liters)
                 .ok_or_else(|| error("water overflow"))?;
             grams = grams
-                .checked_add(
-                    u64::try_from(mass(&feed.daily_stock)?.div_ceil(1_000_000)).map_err(error)?,
-                )
+                .checked_add(lot.grams)
                 .ok_or_else(|| error("water overflow"))?;
         }
         let grid = self
@@ -1224,7 +1312,7 @@ impl RegionalIndustry {
         let liters = |micrograms: u128| u64::try_from(micrograms / 1_000_000_000).map_err(error);
         let mut sources = Vec::new();
         let mut seen = std::collections::BTreeSet::new();
-        for t in &topology.terminals {
+        for t in topology.terminals {
             if t.material != Material::Water || t.origin != Origin::Public || !seen.insert(t.node) {
                 continue;
             }
@@ -1266,6 +1354,8 @@ impl RegionalIndustry {
                 liters(inflow)?,
             ));
         }
+        // The day's floor (`intake_salted`), once for every source.
+        let floor = self.intake_floor_mm(region, settings)?;
         let mut reachable = Vec::new();
         for (node, position, kind, water_node, flow) in sources {
             if flow < withdrawal {
@@ -1273,7 +1363,13 @@ impl RegionalIndustry {
             }
             // T1b.1: an intake within the freeboard of the day's salt lake or
             // sea takes salt water (backflow, intrusion), not fresh water.
-            if self.intake_salted(region, position, settings)? {
+            let terrain = region.truth().terrain();
+            if floor.is_some_and(|floor| {
+                terrain
+                    .cell_at(position)
+                    .and_then(|c| terrain.elevation_mm(c))
+                    .is_none_or(|h| h < floor)
+            }) {
                 continue;
             }
             // Only fresh water (coordinator decision B): a salt lake or the
@@ -1288,7 +1384,7 @@ impl RegionalIndustry {
                 0
             } else {
                 match topology.network.route(
-                    &topology.catalog,
+                    topology.catalog,
                     &FreightRequest {
                         from: node,
                         to: candidate,
@@ -1310,17 +1406,14 @@ impl RegionalIndustry {
         for (length_mm, node, position, kind, water_node, flow, dissolved) in reachable {
             let mut transport_silver_per_day = 0u64;
             let mut transport_days = 0u64;
-            for feed in &water {
+            for lot in lots {
                 let quote = topology.network.route(
-                    &topology.catalog,
+                    topology.catalog,
                     &FreightRequest {
                         from: node,
                         to: candidate,
                         cargo: Material::Water.cargo().into(),
-                        amount: FreightGrams(
-                            u64::try_from(mass(&feed.daily_stock)?.div_ceil(1_000_000))
-                                .map_err(error)?,
-                        ),
+                        amount: FreightGrams(lot.grams),
                         metric: RouteMetric::Cost,
                     },
                 )?;
@@ -1343,6 +1436,8 @@ impl RegionalIndustry {
         }
         Ok(options)
     }
+}
+impl RegionalIndustry {
     /// The water intake a factory draws from (OPS1): its water ports' source,
     /// as saved with the factory. Saves from before OPS1 keep the intake they
     /// were built with (the M13 node under the source point). None when the
@@ -1977,10 +2072,20 @@ impl RegionalIndustry {
                     outcome(Replenishment::InTransit);
                     continue;
                 }
+                // T1c: lake and sea water feeds are taken at today's
+                // water's edge.
+                let from = self.shore_feed_start(
+                    region,
+                    self.logistics.network(),
+                    factory.site,
+                    &feed,
+                    &closed,
+                )?;
                 match self.procure(
                     region,
                     &factory,
                     index,
+                    from,
                     next_day,
                     &mut emissions,
                     funds,
@@ -2011,7 +2116,7 @@ impl RegionalIndustry {
                             ));
                         }
                         // Same-node deliveries arrive after production today.
-                        if feed.source.node == factory.site {
+                        if from == factory.site {
                             merge(&mut factory.feeds[index].stock, &feed.daily_stock)?;
                         }
                     }
@@ -2277,12 +2382,17 @@ impl RegionalIndustry {
             stock,
         })
     }
+    /// `from`: where today's lot leaves (the saved start, or for a lake or
+    /// sea water feed the day's water's edge, `shore_feed_start`). The
+    /// source terminal (what is drawn, and where its upstream residue is
+    /// returned) is the saved one.
     #[allow(clippy::too_many_arguments)] // One port's inputs plus today's closed links.
     fn procure(
         &mut self,
         region: &mut Region,
         factory: &Factory,
         index: usize,
+        from: NodeId,
         day: u64,
         emissions: &mut Vec<Emission>,
         funds: u64,
@@ -2477,11 +2587,12 @@ impl RegionalIndustry {
         let raw_cost = purchase_cost(feed, costs)?;
         let mut prospective_logistics = None;
         let mut new_transit = None;
-        let transport = if feed.source.node == factory.site {
+        let transport = if from == factory.site {
             0
         } else {
             let mut logistics = self.logistics.clone();
             let mut request = feed.route.request.clone();
+            request.from = from;
             request.amount =
                 FreightGrams(u64::try_from(mass(&lot)?.div_ceil(1_000_000)).map_err(error)?);
             logistics.deposit(request.from, &request.cargo, request.amount)?;

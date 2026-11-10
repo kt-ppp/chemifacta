@@ -31,9 +31,11 @@
 //!                     pays nothing); A: everything to the market
 //!   pipe=none|brine   a brine pipeline from the lake shore to the site, day 1
 //!   loans=long        comma list of loan kinds taken on the build day, or none
-//!   recovery=0.995|<x>|before|after   legacy scalar, or the R2 conditions
-//!                     (before: sieve trays 2/2, the new-game default;
-//!                     after: packing 4 m / 4 m, the R2 best case)
+//!   recovery=0.995|<x>|before|after|after8|after48   legacy scalar, or the
+//!                     R2 conditions (before: sieve trays 2/2, the new-game
+//!                     default; after: packing 4 m / 4 m, the R2 best case at
+//!                     factor 1; after8: 8 m / 8 m, R2's best at 0.1 and
+//!                     0.25; after48: 4 m / 8 m, R2's best at 0.5)
 //!   orders=on|off     accept and deliver the city's generated soda-ash orders
 //!   days=730 sea_km=1000 freight_x=1 (export price only; see BAL5.md)
 //!   demand=1          multiplier on the factory region's soda-ash demand
@@ -294,17 +296,27 @@ fn soda_settings(recovery: &str) -> SodaSettings {
         }
         a
     };
-    let conditions =
-        |contactor: serde_json::Value, lime: f64, t: f64, stages: u32, steam: f64, time: f64| {
-            let mut c = json!({"lime_stoichiometric_ratio": lime, "temperature_k": t,
+    let towers = |contactor: serde_json::Value,
+                  absorber_contactor: serde_json::Value,
+                  lime: f64,
+                  t: f64,
+                  stages: u32,
+                  steam: f64,
+                  time: f64| {
+        let mut c = json!({"lime_stoichiometric_ratio": lime, "temperature_k": t,
             "stages": stages, "stage_efficiency": 0.65,
             "steam_ratio_kg_per_kg_water": steam, "contact_time_s": time,
-            "absorber": absorber(stages, contactor.clone())});
-            if !contactor.is_null() {
-                c["contactor"] = contactor;
-            }
-            Some(serde_json::from_value(c).unwrap())
+            "absorber": absorber(stages, absorber_contactor)});
+        if !contactor.is_null() {
+            c["contactor"] = contactor;
+        }
+        Some(serde_json::from_value(c).unwrap())
+    };
+    let conditions =
+        |contactor: serde_json::Value, lime: f64, t: f64, stages: u32, steam: f64, time: f64| {
+            towers(contactor.clone(), contactor, lime, t, stages, steam, time)
         };
+    let packed = |m: f64| json!({"Packed": {"height_m": m}});
     match recovery {
         "before" => {
             settings.ammonia_recovery_conditions =
@@ -319,6 +331,16 @@ fn soda_settings(recovery: &str) -> SodaSettings {
                 0.3,
                 1800.0,
             )
+        }
+        // T1c: R2's selected packed towers of the other scales
+        // (docs/r2/R2.md: 8 m / 8 m at 0.1 and 0.25, 4 m / 8 m at 0.5).
+        "after8" => {
+            settings.ammonia_recovery_conditions =
+                towers(packed(8.0), packed(8.0), 1.1, 373.15, 0, 0.3, 1800.0)
+        }
+        "after48" => {
+            settings.ammonia_recovery_conditions =
+                towers(packed(4.0), packed(8.0), 1.1, 373.15, 0, 0.3, 1800.0)
         }
         "r1default" => {
             settings.ammonia_recovery_conditions =
@@ -1141,6 +1163,18 @@ fn measure_cost(
             .map(|f| f.source.node)
     };
     let mut out = Cost::default();
+    // T1c: the ammonia recovery the conditions reach (the process model).
+    if route == SodaRoute::Solvay {
+        let plan = chemifacta_industry::ProcessPlan::solve(
+            &chemifacta_process::ProcessModel::soda().unwrap(),
+            route,
+            settings.clone(),
+        )
+        .map_err(|e| format!("plan: {e}"))?;
+        if let Some(r) = plan.metrics.ammonia_recovery_fraction {
+            out.line_note += &format!("recovery {r:.6}; ");
+        }
+    }
     let mut wanted: Vec<(LineKind, Option<&str>, Option<NodeId>)> = Vec::new();
     if transport.contains("brine") {
         wanted.push((LineKind::Pipeline, Some("brine"), source(Material::Brine)));
@@ -1263,7 +1297,7 @@ fn rank(args: &Args) {
             .collect()
     };
     let sites_ = list("sites", "city,shore,limestone,coal");
-    let methods = list("methods", "sulfate,r1default,improved,0.995");
+    let methods = list("methods", "sulfate,r1default,improved,r2best,0.995");
     let transports = list("transports", "none,brine,brine+water,brine+water+wagon");
     let factors = list("factors", "0.25,1");
     let counts = list("counts", "1,3");
@@ -1276,8 +1310,15 @@ fn rank(args: &Args) {
     for factor in &factors {
         for count in &counts {
             for method in &methods {
+                // T1c: `r2best` is R2's selected conditions for the scale
+                // (shortest simple payback, docs/r2/R2.md): packed 8 m / 8 m
+                // up to 0.25, 4 m / 8 m at 0.5, 4 m / 4 m at 1.
+                let factor_value: f64 = factor.parse().unwrap();
                 let (route, recovery) = match method.as_str() {
                     "sulfate" => (SodaRoute::Leblanc, "0.995"),
+                    "r2best" if factor_value <= 0.25 => (SodaRoute::Solvay, "after8"),
+                    "r2best" if factor_value <= 0.5 => (SodaRoute::Solvay, "after48"),
+                    "r2best" => (SodaRoute::Solvay, "after"),
                     r => (SodaRoute::Solvay, r),
                 };
                 for transport in &transports {

@@ -74,6 +74,25 @@ pub enum WaterSourceKind {
     Lake,
 }
 
+/// T1c: the public map an intake is chosen on (`RegionalIndustry::
+/// default_water_intake_on`): its network and catalogue, its terminals (the
+/// public river intake points are the water terminals of `Origin::Public`)
+/// and the shore point of each lake (a fresh lake's is an intake).
+#[derive(Debug, Clone, Copy)]
+pub struct IntakeMap<'a> {
+    pub network: &'a chemifacta_logistics::Network,
+    pub catalog: &'a chemifacta_logistics::Catalog,
+    pub terminals: &'a [chemifacta_industry::Terminal],
+    pub shores: &'a std::collections::BTreeMap<chemifacta_world::LakeId, NodeId>,
+}
+/// T1c: one daily water lot of a factory (one water port): whole liters
+/// withdrawn and the freight mass in grams.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WaterLot {
+    pub liters: u64,
+    pub grams: u64,
+}
+
 /// One water intake a factory site may draw from (OPS1 design 3).
 #[derive(Debug, Clone, PartialEq)]
 pub struct IntakeOption {

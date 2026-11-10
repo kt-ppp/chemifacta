@@ -110,6 +110,9 @@ struct IndustryState {
     // A separate, immutable fixture. Never applied to region.knowledge().
     demo_knowledge: Option<PlayerKnowledge>,
     model: ProcessModel,
+    /// T1c: the region's M13 environment on its first day (river flows and
+    /// lake salinity), for the OPS1 water-intake rule; built on first use.
+    environment: std::sync::OnceLock<chemifacta_environment::Environment>,
 }
 
 impl IndustryState {
@@ -183,6 +186,7 @@ impl IndustryState {
             region,
             demo_knowledge,
             model: ProcessModel::soda().map_err(reason)?,
+            environment: Default::default(),
         })
     }
 
@@ -218,7 +222,42 @@ impl IndustryState {
         Ok(knowledge)
     }
 
+    /// T1c: the water-intake rule of this region on `scenario`'s map (with
+    /// `network`: the scenario's, or one with lines added).
+    fn intakes<'a>(
+        &'a self,
+        scenario: &'a PublicScenario,
+        network: &'a Network,
+    ) -> Result<Intakes<'a>, String> {
+        Ok(Intakes {
+            rule: chemifacta_economy::regional::IntakeRule {
+                environment: self.environment()?,
+            },
+            region: &self.region,
+            map: chemifacta_economy::regional::IntakeMap {
+                network,
+                catalog: &scenario.catalog,
+                terminals: &scenario.terminals,
+                shores: &scenario.shores,
+            },
+        })
+    }
+
+    /// T1c: the region's environment for the water-intake rule.
+    fn environment(&self) -> Result<&chemifacta_environment::Environment, String> {
+        if let Some(e) = self.environment.get() {
+            return Ok(e);
+        }
+        let built = chemifacta_environment::Environment::from_region(self.region.truth())
+            .map_err(reason)?;
+        Ok(self.environment.get_or_init(|| built))
+    }
+
     fn evaluate(&self, options: &Options) -> Result<Value, String> {
+        self.evaluate_at(options, PRODUCT_T_PER_DAY)
+    }
+
+    fn evaluate_at(&self, options: &Options, product_t_per_day: f64) -> Result<Value, String> {
         options.validate()?;
         for conditions in [options.before_conditions, options.after_conditions]
             .into_iter()
@@ -236,11 +275,13 @@ impl IndustryState {
             knowledge: &knowledge,
             terminals: &scenario.terminals,
             costs: &costs,
-            product_t_per_day: PRODUCT_T_PER_DAY,
+            product_t_per_day,
         };
+        let intakes = self.intakes(&scenario, &scenario.network)?;
         let before = Stage::evaluate(
             &self.model,
             &evaluator,
+            &intakes,
             &scenario.candidates,
             options,
             options.recovery_before,
@@ -249,6 +290,7 @@ impl IndustryState {
         let after = Stage::evaluate(
             &self.model,
             &evaluator,
+            &intakes,
             &scenario.candidates,
             options,
             options.recovery_after,
@@ -266,7 +308,7 @@ impl IndustryState {
             "map": scenario.map_view(&self.region)?,
             "before": before.view(&scenario.network)?, "after": after.view(&scenario.network)?,
             "break_even": break_even, "explanation": explanation, "changes": changes,
-            "product_t_per_day": PRODUCT_T_PER_DAY,
+            "product_t_per_day": product_t_per_day,
             "limitations": [
                 crate::translation::source("RUST_INDUSTRY_NOTE_CANDIDATE_COMPARISON"),
                 crate::translation::source("RUST_INDUSTRY_NOTE_PROVISIONAL_ECONOMY"),
@@ -287,6 +329,9 @@ struct PublicScenario {
     catalog: Catalog,
     terminals: Vec<Terminal>,
     candidates: Vec<NodeId>,
+    /// T1c: the shore point of every lake (OPS1: a fresh lake's is an
+    /// intake).
+    shores: BTreeMap<chemifacta_world::LakeId, NodeId>,
 }
 
 impl PublicScenario {
@@ -634,6 +679,10 @@ impl PublicScenario {
             catalog,
             terminals,
             candidates: candidates.into_iter().collect(),
+            shores: shores
+                .into_iter()
+                .map(|(id, cell)| (id, node_id(cell)))
+                .collect(),
         })
     }
 
@@ -787,10 +836,98 @@ struct Stage {
     rejected: Vec<Value>,
 }
 
+/// T1c: the water of a candidate comes from the intake a factory built
+/// there would draw from: the OPS1 default intake (fresh sources whose flow
+/// covers the day's withdrawal, the T1b.1 freeboard above the salt water,
+/// nearest by road; the nearest with ten times the withdrawal, else the
+/// largest flow), as the construction quote chooses it.
+struct Intakes<'a> {
+    rule: chemifacta_economy::regional::IntakeRule<'a>,
+    region: &'a Region,
+    map: chemifacta_economy::regional::IntakeMap<'a>,
+}
+
+impl Intakes<'_> {
+    /// The water terminal of `candidate` drawing `grams` of water a day
+    /// (None: no source qualifies).
+    fn terminal(&self, candidate: NodeId, grams: f64) -> Result<Option<Terminal>, String> {
+        use chemifacta_economy::regional::{WaterLot, WaterSourceKind};
+        let lot = WaterLot {
+            liters: (grams / 1000.0).ceil() as u64,
+            grams: grams.ceil() as u64,
+        };
+        let Some(option) = self
+            .rule
+            .default_water_intake_on(self.region, &self.map, candidate, &[lot])
+            .map_err(reason)?
+        else {
+            return Ok(None);
+        };
+        Ok(Some(Terminal {
+            material: Material::Water,
+            node: option.node,
+            origin: match option.kind {
+                WaterSourceKind::River => Origin::Public,
+                WaterSourceKind::Lake => Origin::Lake(
+                    *self
+                        .map
+                        .shores
+                        .keys()
+                        .next()
+                        .ok_or("lake intake without a lake")?,
+                ),
+            },
+        }))
+    }
+
+    /// `evaluator.evaluate` with each candidate's water from its intake.
+    fn evaluate(
+        &self,
+        evaluator: &Evaluator<'_>,
+        plan: &ProcessPlan,
+        candidates: &[NodeId],
+    ) -> Result<chemifacta_industry::EvaluationSet, String> {
+        let Some(water) = plan.demands.iter().find(|d| d.material == Material::Water) else {
+            return evaluator.evaluate(plan, candidates).map_err(reason);
+        };
+        let grams = water.mass_kg_per_t * 1000.0 * evaluator.product_t_per_day;
+        let others: Vec<Terminal> = evaluator
+            .terminals
+            .iter()
+            .filter(|t| t.material != Material::Water)
+            .cloned()
+            .collect();
+        let mut set = chemifacta_industry::EvaluationSet {
+            candidates: Vec::new(),
+            rejected: Vec::new(),
+        };
+        for &candidate in candidates {
+            let mut terminals = others.clone();
+            terminals.extend(self.terminal(candidate, grams)?);
+            let one = Evaluator {
+                terminals: &terminals,
+                ..*evaluator
+            }
+            .evaluate(plan, &[candidate])
+            .map_err(reason)?;
+            set.candidates.extend(one.candidates);
+            set.rejected.extend(one.rejected);
+        }
+        set.candidates.sort_by(|a, b| {
+            a.total_cost_per_t
+                .total_cmp(&b.total_cost_per_t)
+                .then(a.site.cmp(&b.site))
+        });
+        Ok(set)
+    }
+}
+
 impl Stage {
+    #[allow(clippy::too_many_arguments)] // One stage's inputs and the intake rule.
     fn evaluate(
         model: &ProcessModel,
         evaluator: &Evaluator<'_>,
+        intakes: &Intakes<'_>,
         candidates: &[NodeId],
         options: &Options,
         recovery: f64,
@@ -832,7 +969,7 @@ impl Stage {
             rejected: Vec::new(),
         };
         for plan in plans {
-            let set = evaluator.evaluate(&plan, candidates).map_err(reason)?;
+            let set = intakes.evaluate(evaluator, &plan, candidates)?;
             let missing: Vec<_> = plan
                 .demands
                 .iter()
@@ -1276,6 +1413,7 @@ impl IndustrySession {
             ))?;
             state.region = region;
             state.demo_knowledge = None;
+            state.environment = Default::default();
             Ok(json!({"ok":true}))
         })())
     }
@@ -1291,6 +1429,7 @@ impl IndustrySession {
                 region: world.bind().region_snapshot()?,
                 demo_knowledge: None,
                 model: ProcessModel::soda().map_err(reason)?,
+                environment: Default::default(),
             };
             let view = state.evaluate_known(&Options::default(), notebook.bind().notebook())?;
             self.state = Some(state);
@@ -1344,6 +1483,7 @@ impl IndustrySession {
                 region,
                 demo_knowledge,
                 model: ProcessModel::soda().map_err(reason)?,
+                environment: Default::default(),
             };
             let view = state.evaluate(&Options::default())?;
             self.state = Some(state);
@@ -1802,6 +1942,7 @@ mod tests {
         let stage = Stage::evaluate(
             &demo().model,
             &evaluator,
+            &demo().intakes(&scenario, &scenario.network).unwrap(),
             &scenario.candidates,
             &options,
             0.995,
@@ -1976,6 +2117,7 @@ mod tests {
         let stage = Stage::evaluate(
             &demo().model,
             &evaluator,
+            &demo().intakes(&map, &map.network).unwrap(),
             &map.candidates,
             &options,
             0.995,
@@ -2191,8 +2333,29 @@ mod tests {
                 costs: &costs,
                 product_t_per_day: PRODUCT_T_PER_DAY,
             };
+            let intakes = Intakes {
+                rule: chemifacta_economy::regional::IntakeRule {
+                    environment: demo().environment().unwrap(),
+                },
+                region: &demo().region,
+                map: chemifacta_economy::regional::IntakeMap {
+                    network,
+                    catalog: &scenario.catalog,
+                    terminals,
+                    shores: &scenario.shores,
+                },
+            };
             [options.before_conditions, options.after_conditions].map(|c| {
-                Stage::evaluate(&demo().model, &evaluator, candidates, &options, 0.0, c).unwrap()
+                Stage::evaluate(
+                    &demo().model,
+                    &evaluator,
+                    &intakes,
+                    candidates,
+                    &options,
+                    0.0,
+                    c,
+                )
+                .unwrap()
             })
         };
         let site = NodeId(13281);
@@ -2211,20 +2374,21 @@ mod tests {
                 .map(|e| e.total_cost_per_t)
                 .fold(f64::INFINITY, f64::min)
         };
-        // 1) Research only (no lines): the city's Leblanc stays the best; the
-        // ammonia process at the shore site becomes second after research,
-        // and the gap to the best shrinks.
+        // 1) Research only (no lines): the city's Leblanc stays the best, and
+        // research lowers the shore site's cost and its gap to the best.
+        // (Facts that do not hang on the exact data; no ranks. T1c: the shore
+        // site's water comes from the construction intake, docs/logistics/T1c.md.)
         let [before, after] = stages(&scenario.network, &scenario.terminals, &scenario.candidates);
         let (b0, b1) = (best(&before), best(&after));
         assert_eq!((b0.site, b0.route), (NodeId(19400), SodaRoute::Leblanc));
         assert_eq!((b1.site, b1.route), (NodeId(19400), SodaRoute::Leblanc));
-        let mut sites: Vec<_> = after.alternatives.iter().collect();
-        sites.sort_by(|a, b| a.total_cost_per_t.total_cmp(&b.total_cost_per_t));
-        let second = sites.iter().find(|e| e.site != b1.site).unwrap();
-        assert_eq!((second.site, second.route), (site, SodaRoute::Solvay));
         let gap_before = at(&before, SodaRoute::Solvay).min(at(&before, SodaRoute::Leblanc))
             - b0.total_cost_per_t;
         let gap_after = at(&after, SodaRoute::Solvay) - b1.total_cost_per_t;
+        assert!(
+            at(&after, SodaRoute::Solvay)
+                < at(&before, SodaRoute::Solvay).min(at(&before, SodaRoute::Leblanc))
+        );
         assert!(gap_after > 0.0 && gap_after < gap_before);
         let brine = |e: &CandidateEvaluation| {
             e.transport
@@ -2285,6 +2449,8 @@ mod tests {
         // or it stays and the remaining gap is positive.
         let moved = best_piped.site == site;
         let remaining = with_pipe.total_cost_per_t - best_piped.total_cost_per_t;
+        // 3) The pipe shrinks the gap further.
+        assert!(remaining < gap_after);
         assert!(if moved {
             remaining == 0.0
         } else {
@@ -2347,5 +2513,115 @@ mod tests {
             no_pipe.costs,
             with_pipe.costs,
         );
+    }
+
+    /// T1c: the location study's water comes from the intake the
+    /// construction quote of the same site would choose (OPS1 design 3:
+    /// fresh, the T1b.1 freeboard, the default choice) and costs the same
+    /// freight for the same daily water. The study prices one daily water
+    /// lot and the quote one lot per water port, so the two sums differ only
+    /// by the rounding of each leg (at most one µ silver per leg and port).
+    #[test]
+    fn the_location_study_carries_water_from_the_construction_intake() {
+        use chemifacta_economy::regional::{FactorySize, RegionalIndustry};
+        for seed in [SEED as u64, 8141] {
+            let mut region = Region::generate(seed).unwrap();
+            for report in fully_surveyed_knowledge(&region).unwrap().reports() {
+                region.apply_survey(report.clone()).unwrap();
+            }
+            let state = IndustryState {
+                region: region.clone(),
+                demo_knowledge: None,
+                model: ProcessModel::soda().unwrap(),
+                environment: Default::default(),
+            };
+            let mut runtime_region = region.clone();
+            let runtime = RegionalIndustry::new(&mut runtime_region).unwrap();
+            let options = Options::default();
+            let knowledge = state.knowledge(&options).unwrap();
+            let scenario = PublicScenario::build(&state.region, &knowledge, &options).unwrap();
+            let shore_site =
+                *chemifacta_industry::public::PublicScenario::build(&region, region.knowledge())
+                    .unwrap()
+                    .shore_sites
+                    .values()
+                    .next()
+                    .unwrap();
+            let city = scenario
+                .network
+                .nodes()
+                .values()
+                .find(|n| n.position == region.truth().cities()[0].position)
+                .unwrap()
+                .id;
+            let costs = Costs::bundled().unwrap();
+            let mut compared = 0;
+            for site in [city, shore_site] {
+                for route in [SodaRoute::Leblanc, SodaRoute::Solvay] {
+                    let settings = SodaSettings::default();
+                    let quote = runtime
+                        .quote_build_intake(
+                            &runtime_region,
+                            site,
+                            route,
+                            settings.clone(),
+                            FactorySize::Pilot,
+                            1.0,
+                            None,
+                        )
+                        .unwrap();
+                    let intake = &quote.intakes[quote.intake.unwrap()];
+                    let quoted: u64 = quote
+                        .feeds
+                        .iter()
+                        .filter(|f| f.material == Material::Water)
+                        .map(|f| f.route.cost_microcredits)
+                        .sum();
+                    let ports = quote
+                        .feeds
+                        .iter()
+                        .filter(|f| f.material == Material::Water)
+                        .count() as u64;
+                    let evaluator = Evaluator {
+                        network: &scenario.network,
+                        catalog: &scenario.catalog,
+                        knowledge: &knowledge,
+                        terminals: &scenario.terminals,
+                        costs: &costs,
+                        product_t_per_day: quote.product_kg_per_day / 1000.0,
+                    };
+                    let plan = ProcessPlan::solve(&state.model, route, settings).unwrap();
+                    let set = state
+                        .intakes(&scenario, &scenario.network)
+                        .unwrap()
+                        .evaluate(&evaluator, &plan, &[site])
+                        .unwrap();
+                    let evaluation = &set.candidates[0];
+                    let water = evaluation
+                        .transport
+                        .iter()
+                        .find(|c| c.demand.material == Material::Water)
+                        .unwrap();
+                    assert_eq!(water.counterparty, intake.node, "{seed} {site:?} {route:?}");
+                    let study = evaluation.logistics.routes[&water.flow.id].clone();
+                    let legs = study.legs.len() as u64;
+                    assert!(
+                        quoted.abs_diff(study.cost_microcredits) <= legs * ports,
+                        "{seed} {site:?} {route:?}: {quoted} {}",
+                        study.cost_microcredits
+                    );
+                    // The same silver per day as the quote's intake.
+                    assert!(
+                        study
+                            .cost_microcredits
+                            .div_ceil(1_000_000)
+                            .abs_diff(intake.transport_silver_per_day)
+                            <= ports
+                    );
+                    compared += 1;
+                }
+            }
+            assert_eq!(compared, 4);
+        }
     }
 }
