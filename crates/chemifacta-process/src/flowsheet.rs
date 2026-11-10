@@ -102,6 +102,17 @@ impl Flowsheet {
         model: &ProcessModel,
         options: SolveOptions,
     ) -> Result<SteadyState, ProcessError> {
+        self.solve_from(model, options, &BTreeMap::new())
+    }
+    /// Same solver, with initial tear-stream guesses taken from `initial`
+    /// (e.g. a converged start-up state). Tears absent from `initial` start
+    /// empty, exactly as in [`Flowsheet::solve`].
+    pub fn solve_from(
+        &self,
+        model: &ProcessModel,
+        options: SolveOptions,
+        initial: &BTreeMap<String, Stream>,
+    ) -> Result<SteadyState, ProcessError> {
         require(
             options.max_iterations > 0
                 && options.max_iterations <= 100000
@@ -116,7 +127,15 @@ impl Flowsheet {
         let (_, tears) = self.validate()?;
         let mut guess: BTreeMap<String, Stream> = tears
             .iter()
-            .map(|id| (id.clone(), model.empty_stream()))
+            .map(|id| {
+                (
+                    id.clone(),
+                    initial
+                        .get(id)
+                        .cloned()
+                        .unwrap_or_else(|| model.empty_stream()),
+                )
+            })
             .collect();
         let mut residual = f64::INFINITY;
         let mut cache: BTreeMap<String, (Vec<Stream>, UnitResult)> = BTreeMap::new();

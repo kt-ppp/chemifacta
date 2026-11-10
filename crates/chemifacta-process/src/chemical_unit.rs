@@ -12,8 +12,13 @@ use chemifacta_core::{
     brine::{BrineInput, BrineOptions, GasBoundary, equilibrate},
     brine_data::BrineDatabase,
     gas_solid::{self, GasConstraint, GasSolidOptions},
+    mixture::Mixture,
     reaction::Reaction,
     species::{Phase, Species},
+    sulfuric_acid::{
+        ChamberConditions, GloverConditions, NitrousAbsorberConditions, RoasterConditions,
+        SulfuricAcidModel,
+    },
     units::{AmountOfSubstance, Pressure, Temperature},
 };
 
@@ -57,6 +62,25 @@ pub enum ChemicalUnit {
         removal_fraction: f64,
         vapor_temperature: Temperature,
     },
+    /// CH1a roaster with nitre pot. Inputs: solid feed (S/FeS2/NaNO3) and
+    /// nitre-pot acid, both 298.15 K. Outputs: burner gas, cooled residue.
+    /// Air is an explicit source feed. Requires ProcessModel::lead_chamber.
+    Roaster { conditions: RoasterConditions },
+    /// CH1a denitrating/concentrating tower. Inputs: hot gas, acid (298.15 K).
+    /// Outputs: gas at its exit temperature, cooled strong acid.
+    Glover { conditions: GloverConditions },
+    /// CH1a plug-flow lead chamber. Inputs: gas, optional acid feed (may be
+    /// empty). Outputs: exit gas, chamber acid (298.15 K). Fresh boiler water
+    /// is an explicit source feed; its steam-raising duty is external heat.
+    LeadChamber { conditions: ChamberConditions },
+    /// CH1a nitrous-gas absorber. Inputs: gas, strong acid. Outputs: exit
+    /// gas, nitrous vitriol (298.15 K).
+    NitrousAbsorber {
+        conditions: NitrousAbsorberConditions,
+    },
+    /// Draw a proportional cut containing `h2so4_mol_s` H2SO4(l) (or all of
+    /// it, if less is present). Outputs: drawn, remainder.
+    AcidDraw { h2so4_mol_s: f64 },
     /// Pure graphite fuel surrogate with stoichiometric O2 and explicit flue.
     /// Chemical formation energy is already in stream H, so chemical_power=0.
     Fired {
@@ -70,6 +94,11 @@ impl ChemicalUnit {
     pub fn port_counts(&self) -> (usize, usize) {
         match self {
             Self::AmmoniaRecovery { .. } => (1, 3),
+            Self::Roaster { .. }
+            | Self::Glover { .. }
+            | Self::LeadChamber { .. }
+            | Self::NitrousAbsorber { .. } => (2, 2),
+            Self::AcidDraw { .. } => (1, 2),
             Self::MixAt { .. } => (usize::MAX, 1),
             Self::Select { .. } | Self::Makeup { .. } | Self::EvaporateWater { .. } => (1, 2),
             Self::Fired { operation, .. } => operation.port_counts(),
@@ -182,6 +211,93 @@ impl ChemicalUnit {
                 r.rejected_heat = Power(result.rejected_heat_j);
                 r.residence_time_s = Some(conditions.contact_time_s * f64::from(conditions.stages));
                 r.warnings.extend(result.warnings);
+            }
+            Self::Roaster { conditions } => {
+                let sulfuric = sulfuric(model)?;
+                reference_boundary(&inputs[..2], "roaster inputs")?;
+                let result = sulfuric
+                    .roast(&inputs[0].rates, &inputs[1].rates, conditions)
+                    .map_err(chemistry)?;
+                r.outputs = vec![
+                    boundary(input, result.gas, result.gas_temperature_k),
+                    boundary(input, result.residue, 298.15),
+                ];
+                r.source_feed = Some(boundary(input, result.air_feed, 298.15));
+                r.rejected_heat = Power(result.heat_rejected_j);
+                r.warnings.extend(result.warnings);
+            }
+            Self::Glover { conditions } => {
+                let sulfuric = sulfuric(model)?;
+                reference_boundary(&inputs[1..2], "Glover acid")?;
+                let result = sulfuric
+                    .glover(
+                        &inputs[0].rates,
+                        inputs[0].temperature.0,
+                        &inputs[1].rates,
+                        conditions,
+                    )
+                    .map_err(chemistry)?;
+                r.outputs = vec![
+                    boundary(input, result.gas, result.gas_temperature_k),
+                    boundary(input, result.acid, 298.15),
+                ];
+                r.rejected_heat = Power(result.heat_rejected_j);
+                r.warnings.extend(result.warnings);
+            }
+            Self::LeadChamber { conditions } => {
+                let sulfuric = sulfuric(model)?;
+                reference_boundary(&inputs[1..2], "chamber acid feed")?;
+                let result = sulfuric
+                    .chamber(
+                        &inputs[0].rates,
+                        inputs[0].temperature.0,
+                        &inputs[1].rates,
+                        conditions,
+                    )
+                    .map_err(chemistry)?;
+                r.outputs = vec![
+                    boundary(input, result.gas, conditions.temperature_k),
+                    boundary(input, result.acid, 298.15),
+                ];
+                r.source_feed = Some(boundary(input, result.steam_feed, 298.15));
+                r.rejected_heat = Power(result.heat_rejected_j);
+                r.residence_time_s = Some(result.residence_time_s);
+                r.warnings.extend(result.warnings);
+            }
+            Self::NitrousAbsorber { conditions } => {
+                let sulfuric = sulfuric(model)?;
+                reference_boundary(&inputs[1..2], "absorber acid")?;
+                let result = sulfuric
+                    .absorb_nitrous(
+                        &inputs[0].rates,
+                        inputs[0].temperature.0,
+                        &inputs[1].rates,
+                        conditions,
+                    )
+                    .map_err(chemistry)?;
+                r.outputs = vec![
+                    boundary(input, result.gas, result.gas_temperature_k),
+                    boundary(input, result.vitriol, 298.15),
+                ];
+                r.rejected_heat = Power(result.heat_rejected_j);
+                r.warnings.extend(result.warnings);
+            }
+            Self::AcidDraw { h2so4_mol_s } => {
+                require(nonnegative(*h2so4_mol_s), "invalid acid draw")?;
+                let acid = input
+                    .rates
+                    .amount(&model.species("H2SO4", Phase::Liquid)?)
+                    .0;
+                let f = if acid > 0.0 {
+                    (h2so4_mol_s / acid).min(1.0)
+                } else {
+                    0.0
+                };
+                if acid < *h2so4_mol_s {
+                    r.warnings
+                        .push("Acid draw: less acid available than requested".into());
+                }
+                r.outputs = vec![input.scaled(f)?, input.scaled(1.0 - f)?];
             }
             Self::MixAt { temperature } => {
                 let mut out = model.empty_stream();
@@ -366,6 +482,27 @@ impl ChemicalUnit {
         r.external_heat = Power(enthalpy(model, &r.outputs)? - hin + r.rejected_heat.0);
         check(model, inputs, &r)?;
         Ok(r)
+    }
+}
+fn sulfuric(model: &ProcessModel) -> Result<&SulfuricAcidModel, ProcessError> {
+    model.sulfuric.as_ref().ok_or_else(|| {
+        ProcessError::Invalid("lead-chamber units require ProcessModel::lead_chamber".into())
+    })
+}
+fn reference_boundary(streams: &[Stream], what: &str) -> Result<(), ProcessError> {
+    for s in streams {
+        require(
+            (s.temperature.0 - 298.15).abs() < 1e-10 && (s.pressure.0 - 101325.0).abs() < 1e-6,
+            &format!("{what} must be at 298.15 K, 1 atm"),
+        )?;
+    }
+    Ok(())
+}
+fn boundary(like: &Stream, rates: Mixture, temperature_k: f64) -> Stream {
+    Stream {
+        rates,
+        temperature: Temperature(temperature_k),
+        pressure: like.pressure,
     }
 }
 fn add(stream: &mut Stream, s: &Species, n: f64) -> Result<(), ProcessError> {

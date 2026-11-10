@@ -256,6 +256,9 @@ struct Row {
     constant_cp_range: Option<Range>,
     source: String,
     notes: String,
+    /// Optional; absent means an evaluated source datum (M12a rows).
+    #[serde(default)]
+    classification: Option<Classification>,
     #[serde(default)]
     shomate: Vec<ShomateSegment>,
     #[serde(default)]
@@ -308,131 +311,11 @@ impl HighTemperatureDatabase {
             ElementTable::builtin().map_err(|e| HighTemperatureError::Invalid(e.to_string()))?;
         let mut seen = BTreeMap::new();
         for row in doc.species {
-            if [&row.id, &row.name, &row.source, &row.notes]
-                .iter()
-                .any(|v| v.trim().is_empty())
-                || [row.h_ref, row.s_ref].iter().any(|v| !v.is_finite())
-                || row.cp_ref.is_some_and(|v| !v.is_finite())
-                || row.source_s_ref.is_some_and(|v| !v.is_finite())
-            {
-                return Err(HighTemperatureError::Invalid(
-                    "entry metadata/numbers".into(),
-                ));
-            }
-            let phase = row
-                .phase
-                .parse::<Phase>()
-                .map_err(|e| HighTemperatureError::Invalid(e.to_string()))?;
-            let species = Species::parse(&row.formula, phase, &elements)
-                .map_err(|e| HighTemperatureError::Invalid(e.to_string()))?;
-            if seen.insert(species.clone(), row.id.clone()).is_some()
-                || ids.get(&row.id).is_some_and(|v| v != &species)
-            {
-                return Err(HighTemperatureError::Invalid("duplicate identity".into()));
-            }
-            for (i, segment) in row.shomate.iter().enumerate() {
-                segment.validate()?;
-                if i > 0 && segment.min_k < row.shomate[i - 1].max_k {
-                    return Err(HighTemperatureError::Invalid(
-                        "overlapping/unsorted Shomate intervals".into(),
-                    ));
-                }
-            }
-            if !row.table.is_empty() && row.table.len() < 2 {
-                return Err(HighTemperatureError::Invalid(
-                    "at least two table points required".into(),
-                ));
-            }
-            for (i, point) in row.table.iter().enumerate() {
-                if [
-                    point.temperature_k,
-                    point.cp_j_per_mol_k,
-                    point.h_increment_j_per_mol,
-                    point.s_j_per_mol_k,
-                ]
-                .iter()
-                .any(|v| !v.is_finite())
-                    || point.temperature_k <= 0.0
-                    || point.cp_j_per_mol_k <= 0.0
-                    || (i > 0 && point.temperature_k <= row.table[i - 1].temperature_k)
-                {
-                    return Err(HighTemperatureError::Invalid("thermal table points".into()));
-                }
-            }
-            if let (Some(first), Some(last)) = (row.table.first(), row.table.last())
-                && row
-                    .shomate
-                    .iter()
-                    .any(|p| p.min_k < last.temperature_k && p.max_k > first.temperature_k)
-            {
-                return Err(HighTemperatureError::Invalid(
-                    "table and Shomate ranges overlap".into(),
-                ));
-            }
-            if let Some(r) = row.constant_cp_range
-                && (!r.min.is_finite()
-                    || !r.max.is_finite()
-                    || r.min <= 0.0
-                    || r.min >= r.max
-                    || !r.contains(REFERENCE_TEMPERATURE_K)
-                    || row.cp_ref.is_none_or(|cp| cp <= 0.0)
-                    || !row.shomate.is_empty()
-                    || !row.table.is_empty())
-            {
-                return Err(HighTemperatureError::Invalid(
-                    "constant Cp estimate range/reference/profile".into(),
-                ));
-            }
-            let datum = |value| NumericDatum {
-                value,
-                source: row.source.clone(),
-                classification: Classification::Evaluated,
-                validity: Validity {
-                    temperature_k: Some(Range::point(REFERENCE_TEMPERATURE_K)),
-                    pressure_pa: Some(Range::point(STANDARD_PRESSURE_PA)),
-                    ionic_strength_mol_kg: (phase == Phase::Aqueous).then(|| Range::point(0.0)),
-                },
-                uncertainty: None,
-                notes: Some(row.notes.clone()),
-            };
-            let entry = if let Some(old) = reference.get(&species) {
-                if old.id != row.id
-                    || old.enthalpy.as_ref().map(|d| d.value) != Some(row.h_ref)
-                    || old.entropy.as_ref().map(|d| d.value) != Some(row.s_ref)
-                    || old.heat_capacity.as_ref().map(|d| d.value) != row.cp_ref
-                {
-                    return Err(HighTemperatureError::Invalid(format!(
-                        "reference mismatch for {}",
-                        row.id
-                    )));
-                }
-                old.clone()
-            } else {
-                ThermoEntry {
-                    id: row.id.clone(),
-                    name: row.name,
-                    species: species.clone(),
-                    standard_state: "1 bar standard state; aqueous infinite dilution if applicable"
-                        .into(),
-                    enthalpy: Some(datum(row.h_ref)),
-                    entropy: Some(datum(row.s_ref)),
-                    heat_capacity: row.cp_ref.map(datum),
-                    notes: Some(row.notes.clone()),
-                }
-            };
-            ids.insert(row.id, species.clone());
-            entries.insert(
-                species,
-                TemperatureEntry {
-                    reference: entry,
-                    source: row.source,
-                    notes: row.notes,
-                    shomate: row.shomate,
-                    table: row.table,
-                    source_s_ref: row.source_s_ref,
-                    constant_cp_range: row.constant_cp_range,
-                },
-            );
+            let (id, species, entry) = parse_row(row, &elements, &mut seen, &ids, |s| {
+                reference.get(s).cloned()
+            })?;
+            ids.insert(id, species.clone());
+            entries.insert(species, entry);
         }
         Ok(Self {
             source: doc.source,
@@ -441,6 +324,47 @@ impl HighTemperatureDatabase {
             entries,
             ids,
         })
+    }
+
+    /// CH1a: builtin M12a data plus the sulfur/nitrogen supplement
+    /// (`data/ch1a-thermo.toml`). The builtin database itself is unchanged.
+    pub fn sulfuric_acid() -> Result<Self, HighTemperatureError> {
+        Self::builtin()?.extended(include_str!("../../../data/ch1a-thermo.toml"))
+    }
+
+    /// Additive supplement: every row must be a NEW species and id. Existing
+    /// entries, their references and profiles are never replaced or merged.
+    /// Provenance strings are appended so derived results keep both sources.
+    pub fn extended(&self, input: &str) -> Result<Self, HighTemperatureError> {
+        let doc: Document = toml::from_str(input)?;
+        if doc.schema_version != 1
+            || doc.species.is_empty()
+            || [&doc.source, &doc.accessed, &doc.license_note]
+                .iter()
+                .any(|v| v.trim().is_empty())
+        {
+            return Err(HighTemperatureError::Invalid(
+                "supplement schema/provenance/entries".into(),
+            ));
+        }
+        let elements =
+            ElementTable::builtin().map_err(|e| HighTemperatureError::Invalid(e.to_string()))?;
+        let mut out = self.clone();
+        let mut seen = BTreeMap::new();
+        for row in doc.species {
+            let (id, species, entry) = parse_row(row, &elements, &mut seen, &out.ids, |_| None)?;
+            if out.ids.contains_key(&id) || out.entries.contains_key(&species) {
+                return Err(HighTemperatureError::Invalid(format!(
+                    "supplement may only add new species: {id}"
+                )));
+            }
+            out.ids.insert(id, species.clone());
+            out.entries.insert(species, entry);
+        }
+        out.source = format!("{} | supplement: {}", out.source, doc.source);
+        out.accessed = format!("{} | supplement: {}", out.accessed, doc.accessed);
+        out.license_note = format!("{} | supplement: {}", out.license_note, doc.license_note);
+        Ok(out)
     }
 
     pub fn get(&self, species: &Species) -> Option<&TemperatureEntry> {
@@ -600,6 +524,141 @@ impl HighTemperatureDatabase {
             "decomposition pressure",
         )?))
     }
+}
+
+/// Shared validation for one TOML row. `existing` returns a reference entry
+/// that an overlapping row must reproduce exactly (H/S/Cp and id).
+fn parse_row(
+    row: Row,
+    elements: &ElementTable,
+    seen: &mut BTreeMap<Species, String>,
+    ids: &BTreeMap<String, Species>,
+    existing: impl Fn(&Species) -> Option<ThermoEntry>,
+) -> Result<(String, Species, TemperatureEntry), HighTemperatureError> {
+    if [&row.id, &row.name, &row.source, &row.notes]
+        .iter()
+        .any(|v| v.trim().is_empty())
+        || [row.h_ref, row.s_ref].iter().any(|v| !v.is_finite())
+        || row.cp_ref.is_some_and(|v| !v.is_finite())
+        || row.source_s_ref.is_some_and(|v| !v.is_finite())
+    {
+        return Err(HighTemperatureError::Invalid(
+            "entry metadata/numbers".into(),
+        ));
+    }
+    let phase = row
+        .phase
+        .parse::<Phase>()
+        .map_err(|e| HighTemperatureError::Invalid(e.to_string()))?;
+    let species = Species::parse(&row.formula, phase, elements)
+        .map_err(|e| HighTemperatureError::Invalid(e.to_string()))?;
+    if seen.insert(species.clone(), row.id.clone()).is_some()
+        || ids.get(&row.id).is_some_and(|v| v != &species)
+    {
+        return Err(HighTemperatureError::Invalid("duplicate identity".into()));
+    }
+    for (i, segment) in row.shomate.iter().enumerate() {
+        segment.validate()?;
+        if i > 0 && segment.min_k < row.shomate[i - 1].max_k {
+            return Err(HighTemperatureError::Invalid(
+                "overlapping/unsorted Shomate intervals".into(),
+            ));
+        }
+    }
+    if !row.table.is_empty() && row.table.len() < 2 {
+        return Err(HighTemperatureError::Invalid(
+            "at least two table points required".into(),
+        ));
+    }
+    for (i, point) in row.table.iter().enumerate() {
+        if [
+            point.temperature_k,
+            point.cp_j_per_mol_k,
+            point.h_increment_j_per_mol,
+            point.s_j_per_mol_k,
+        ]
+        .iter()
+        .any(|v| !v.is_finite())
+            || point.temperature_k <= 0.0
+            || point.cp_j_per_mol_k <= 0.0
+            || (i > 0 && point.temperature_k <= row.table[i - 1].temperature_k)
+        {
+            return Err(HighTemperatureError::Invalid("thermal table points".into()));
+        }
+    }
+    if let (Some(first), Some(last)) = (row.table.first(), row.table.last())
+        && row
+            .shomate
+            .iter()
+            .any(|p| p.min_k < last.temperature_k && p.max_k > first.temperature_k)
+    {
+        return Err(HighTemperatureError::Invalid(
+            "table and Shomate ranges overlap".into(),
+        ));
+    }
+    if let Some(r) = row.constant_cp_range
+        && (!r.min.is_finite()
+            || !r.max.is_finite()
+            || r.min <= 0.0
+            || r.min >= r.max
+            || !r.contains(REFERENCE_TEMPERATURE_K)
+            || row.cp_ref.is_none_or(|cp| cp <= 0.0)
+            || !row.shomate.is_empty()
+            || !row.table.is_empty())
+    {
+        return Err(HighTemperatureError::Invalid(
+            "constant Cp estimate range/reference/profile".into(),
+        ));
+    }
+    let datum = |value| NumericDatum {
+        value,
+        source: row.source.clone(),
+        classification: row.classification.unwrap_or(Classification::Evaluated),
+        validity: Validity {
+            temperature_k: Some(Range::point(REFERENCE_TEMPERATURE_K)),
+            pressure_pa: Some(Range::point(STANDARD_PRESSURE_PA)),
+            ionic_strength_mol_kg: (phase == Phase::Aqueous).then(|| Range::point(0.0)),
+        },
+        uncertainty: None,
+        notes: Some(row.notes.clone()),
+    };
+    let entry = if let Some(old) = existing(&species) {
+        if old.id != row.id
+            || old.enthalpy.as_ref().map(|d| d.value) != Some(row.h_ref)
+            || old.entropy.as_ref().map(|d| d.value) != Some(row.s_ref)
+            || old.heat_capacity.as_ref().map(|d| d.value) != row.cp_ref
+        {
+            return Err(HighTemperatureError::Invalid(format!(
+                "reference mismatch for {}",
+                row.id
+            )));
+        }
+        old
+    } else {
+        ThermoEntry {
+            id: row.id.clone(),
+            name: row.name,
+            species: species.clone(),
+            standard_state: "1 bar standard state; aqueous infinite dilution if applicable".into(),
+            enthalpy: Some(datum(row.h_ref)),
+            entropy: Some(datum(row.s_ref)),
+            heat_capacity: row.cp_ref.map(datum),
+            notes: Some(row.notes.clone()),
+        }
+    };
+    Ok((
+        row.id,
+        species,
+        TemperatureEntry {
+            reference: entry,
+            source: row.source,
+            notes: row.notes,
+            shomate: row.shomate,
+            table: row.table,
+            source_s_ref: row.source_s_ref,
+            constant_cp_range: row.constant_cp_range,
+        },
+    ))
 }
 
 pub(crate) fn finite(value: f64, context: &'static str) -> Result<f64, HighTemperatureError> {

@@ -1,0 +1,226 @@
+# CH1a supplement to data/m12a-thermo.toml: sulfur/nitrogen species for the
+# roasting / lead-chamber chemistry. Loaded only by
+# HighTemperatureDatabase::sulfuric_acid() on top of the unchanged builtin
+# M12a database, so existing M2/M12a results and species counts do not change.
+# Factual source extraction (retrieved 2026-11-10); see data/CH1a-sources.md.
+# Reference H/S/Cp at 298.15 K, 1 bar are the corrected NBS values (same
+# convention as M12a's new species); Shomate coefficients are copied unchanged
+# from the NIST Chemistry WebBook (Chase 1998, NIST-JANAF 4th ed.) in NIST units.
+# source_s_ref = the published Shomate polynomial evaluated at 298.15 K.
+# Rows with classification = "estimated" are CHEMIFACTA estimates, not data.
+schema_version = 1
+source = "Corrected NBS Tables (Wagman et al. 1982 + 1989 erratum, DOI 10.18434/M32124); NIST Chemistry WebBook SRD 69 Shomate fits (Chase 1998). Estimates are marked per row. See data/CH1a-sources.md."
+accessed = "2026-11-10"
+license_note = "Same terms as data/m12a-thermo.toml: NIST SRD compilation copyright is reserved; public access does not establish redistribution permission (unresolved, inherited from M12a). Attribution in data/CH1a-sources.md; this file is not a blanket open-data license."
+
+[[species]]
+id = "S(rhombic)"
+name = "sulfur, orthorhombic (rhombic)"
+formula = "S"
+phase = "s"
+h_ref = 0.0
+s_ref = 31.80
+cp_ref = 22.64
+source_s_ref = 32.057054676607194
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 507 (1-based csv.reader row), S, rhombic, cr ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7704349&Units=SI&Mask=3 (Chase 1998 Shomate, orthorhombic column)"
+notes = "Orthorhombic solid only, 298-388.36 K (published fit; monoclinic transition and melting at 388.36 K are not represented). Element reference state: Hf=0 by definition. Roaster feed and residue are evaluated at 298.15 K."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 388.36
+coefficients = [21.21978, 3.865858, 22.27461, -10.31908, -0.122518, -7.085604, 54.99575, 0.0]
+
+[[species]]
+id = "SO3(g)"
+name = "sulfur trioxide"
+formula = "SO3"
+phase = "g"
+h_ref = -395720.0
+s_ref = 256.76
+cp_ref = 50.67
+source_s_ref = 256.7657255360986
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 572 (1-based csv.reader row), SO3, g ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7446119&Units=SI&Mask=3 (Chase 1998 Shomate)"
+notes = "Ideal-gas standard state. Not produced by the CH1a roaster model (burner SO3 formation is not modelled); included for balance and future contact-process work."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 1200.0
+coefficients = [24.02503, 119.4607, -94.38686, 26.96237, -0.117517, -407.8526, 253.5186, -395.7654]
+
+[[species.shomate]]
+min_k = 1200.0
+max_k = 6000.0
+coefficients = [81.99008, 0.622236, -0.122440, 0.008294, -6.703688, -437.6590, 330.9264, -395.7654]
+
+[[species]]
+id = "NO(g)"
+name = "nitric oxide"
+formula = "NO"
+phase = "g"
+h_ref = 90250.0
+s_ref = 210.761
+cp_ref = 29.844
+source_s_ref = 210.76258987839654
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 840 (1-based csv.reader row), NO, g ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C10102439&Units=SI&Mask=3 (Chase 1998 Shomate)"
+notes = "Ideal-gas standard state."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 1200.0
+coefficients = [23.83491, 12.58878, -1.139011, -1.497459, 0.214194, 83.35783, 237.1219, 90.29114]
+
+[[species.shomate]]
+min_k = 1200.0
+max_k = 6000.0
+coefficients = [35.99169, 0.957170, -0.148032, 0.009974, -3.004088, 73.10787, 246.1619, 90.29114]
+
+[[species]]
+id = "NO2(g)"
+name = "nitrogen dioxide"
+formula = "NO2"
+phase = "g"
+h_ref = 33180.0
+s_ref = 240.06
+cp_ref = 37.20
+source_s_ref = 240.0352204510029
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 842 (1-based csv.reader row), NO2, g ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C10102440&Units=SI&Mask=3 (Chase 1998 Shomate)"
+notes = "Ideal-gas standard state; N2O4 dimerisation and N2O3 are not represented."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 1200.0
+coefficients = [16.10857, 75.89525, -54.38740, 14.30777, 0.239423, 26.17464, 240.5386, 33.09502]
+
+[[species.shomate]]
+min_k = 1200.0
+max_k = 6000.0
+coefficients = [56.82541, 0.738053, -0.144721, 0.009777, -5.459911, 2.846456, 290.5056, 33.09502]
+
+[[species]]
+id = "HNO3(g)"
+name = "nitric acid vapour"
+formula = "HNO3"
+phase = "g"
+h_ref = -135060.0
+s_ref = 266.38
+cp_ref = 53.35
+source_s_ref = 266.39292105295345
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 893 (1-based csv.reader row), HNO3, g ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7697372&Units=SI&Mask=3 (Chase 1998 Shomate)"
+notes = "Ideal-gas standard state. The WebBook/JANAF Hf (-134.306 kJ/mol) differs from the selected NBS value; only the Shomate shape is used, anchored to NBS."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 1200.0
+coefficients = [19.63229, 153.9599, -115.8378, 32.87955, -0.249114, -146.8818, 247.7049, -134.3060]
+
+[[species.shomate]]
+min_k = 1200.0
+max_k = 6000.0
+coefficients = [97.45959, 5.429577, -1.029688, 0.067950, -12.29314, -192.4912, 343.8051, -134.3060]
+
+[[species]]
+id = "HNO3(l)"
+name = "nitric acid, pure liquid"
+formula = "HNO3"
+phase = "l"
+h_ref = -174100.0
+s_ref = 155.60
+cp_ref = 109.87
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 892 (1-based csv.reader row), HNO3, l"
+notes = "Reference-only 298.15 K datum; no temperature profile found in this pass. Not used by the CH1a units."
+
+[[species]]
+id = "NaNO3(s)"
+name = "sodium nitrate (soda nitre)"
+formula = "NaNO3"
+phase = "s"
+h_ref = -467850.0
+s_ref = 116.52
+cp_ref = 92.88
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 11272 (1-based csv.reader row), NaNO3, cr ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7631994&Units=SI&Mask=3 (no Shomate fit published)"
+notes = "Reference-only 298.15 K datum; the nitre pot charge enters at 298.15 K."
+
+[[species]]
+id = "FeS2(pyrite)"
+name = "iron disulfide, pyrite"
+formula = "FeS2"
+phase = "s"
+h_ref = -178200.0
+s_ref = 52.93
+cp_ref = 62.17
+source_s_ref = 53.859793031333496
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 5912 (1-based csv.reader row), FeS2, pyrite, cr ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C1309360&Units=SI&Mask=3 (Chase 1998 Shomate, pyrite phase)"
+notes = "M1 cannot distinguish pyrite from marcasite (NBS record 5913); this identity is pyrite. WebBook/JANAF Hf (-167.36 kJ/mol) differs from NBS (-178.2 kJ/mol); only the Shomate shape is used, anchored to NBS. Thermal decomposition to FeS + S above ~900 K is not represented."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 1400.0
+coefficients = [82.30388, -23.72240, 35.14598, -9.598515, -1.396524, -195.8150, 151.2010, -167.3600]
+
+[[species]]
+id = "Fe2O3(hematite)"
+name = "iron(III) oxide, hematite"
+formula = "Fe2O3"
+phase = "s"
+h_ref = -824200.0
+s_ref = 87.40
+cp_ref = 103.85
+source_s_ref = 87.33209901696736
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 5809 (1-based csv.reader row), Fe2O3, hematite, cr ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C1317608&Units=SI&Mask=3 (Chase 1998 Shomate, hematite)"
+notes = "Hematite fits 298-950, 950-1050 and 1050-2500 K copied unchanged (magnetic transition region in the middle interval)."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 950.0
+coefficients = [93.43834, 108.3577, -50.86447, 25.58683, -1.611330, -863.2094, 161.0719, -825.5032]
+
+[[species.shomate]]
+min_k = 950.0
+max_k = 1050.0
+coefficients = [150.6240, 0.0, 0.0, 0.0, 0.0, -875.6066, 252.8814, -825.5032]
+
+[[species.shomate]]
+min_k = 1050.0
+max_k = 2500.0
+coefficients = [110.9362, 32.04714, -9.192333, 0.901506, 5.433677, -843.1471, 228.3548, -825.5032]
+
+[[species]]
+id = "SO2(aq)"
+name = "sulfur dioxide, undissociated aqueous"
+formula = "SO2"
+phase = "aq"
+h_ref = -322980.0
+s_ref = 161.9
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 549 (1-based csv.reader row), SO2, ao"
+notes = "Infinite-dilution standard state; hydration (H2SO3) is not resolved, as in NBS. Cp absent in the source; no substitute."
+
+[[species]]
+id = "HSO3-(aq)"
+name = "hydrogen sulfite ion"
+formula = "HSO3-"
+phase = "aq"
+h_ref = -626220.0
+s_ref = 139.7
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 598 (1-based csv.reader row), HSO3-, ao"
+notes = "Infinite-dilution standard state; conventional single-ion H+(aq)=0. Cp absent in the source."
+
+[[species]]
+id = "SO3--(aq)"
+name = "sulfite ion"
+formula = "SO3^2-"
+phase = "aq"
+h_ref = -635500.0
+s_ref = -29.0
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 573 (1-based csv.reader row), SO3^2-, ao"
+notes = "Infinite-dilution standard state; conventional single-ion H+(aq)=0. Cp absent in the source."
+
+[[species]]
+id = "NOHSO4(s)"
+name = "nitrosylsulfuric acid (nitrosyl hydrogen sulfate)"
+formula = "NOHSO4"
+phase = "s"
+h_ref = -706689.0
+s_ref = 116.3
+classification = "estimated"
+source = "CHEMIFACTA estimate (2026-11-10); inputs: corrected NBS CSV records 1190 ((NO)2S2O7, cr, -1059 kJ/mol), 708 (H2S2O7, cr, -1273.6), 620 (H2SO4, l, -813.989), 41 (H2O, l, -285.83), 11186 (NaHSO4, cr, S=113.0); https://doi.org/10.18434/M32124"
+notes = "ESTIMATED, not a measured or evaluated datum: no NBS/JANAF/WebBook entry for NOHSO4 was found. Hf assumes (NO)2S2O7 + H2O(l) -> 2 NOHSO4 has the same reaction enthalpy as H2S2O7(cr) + H2O(l) -> 2 H2SO4(l) (-68.548 kJ/mol): Hf = (-1059 - 285.83 - 68.548)/2. S is a NaHSO4 analogue plus a 3/2 R ln(M_NO/M_Na) mass term; S is not used by any CH1a equilibrium. Used both for chamber crystals and for NOHSO4 dissolved in strong acid (no solution enthalpy). 298.15 K only; no Cp."
