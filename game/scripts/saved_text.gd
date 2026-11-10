@@ -48,6 +48,15 @@ const EXACT := {
 	"同じ条件で独立に行った再実験と比べた": "saved_text.recovery.rationale_replication",
 	"物質と熱の収支を確かめたパイロット運転と、研究室の記録を比べた": "saved_text.recovery.rationale_pilot",
 	"選んだ運転条件での回収率を、測る前に予測した": "saved_text.recovery.prediction_recovery",
+	"硫酸の製造": "saved_text.sulfuric.purpose",
+	"ガラス鐘の中で燃やす": "saved_text.sulfuric.method_bell_jar",
+	"鉛室法": "saved_text.sulfuric.method_pilot",
+	"回収塔の試験": "saved_text.sulfuric.method_absorber",
+	"鐘の中で硫黄を燃やし、水に溶けた酸を滴定した": "saved_text.sulfuric.rationale_bell_jar",
+	"塩化バリウムの沈殿が希塩酸に溶けるかを確かめた": "saved_text.sulfuric.rationale_precipitate",
+	"選んだ条件で硫酸になる割合を、測る前に予測した": "saved_text.sulfuric.prediction_sulfate",
+	"パイロットの鉛室の運転と、研究室の記録を比べた": "saved_text.sulfuric.rationale_pilot",
+	"回収塔の入口と出口の窒素酸化物から回収率を求めた": "saved_text.sulfuric.rationale_absorber",
 	# data/challenges/salt_lake.toml provisional_note: part of the challenge
 	# definition whose fingerprint a challenge save must match, so it stays.
 	"97質量%・提出量・検査精度・報酬はM6の暫定ゲーム設定。依頼主は乾燥物基準のNaCl推定純度・提出量・合否と商人としての品質所見を返す。品質所見の閾値はゲーム上の簡略化。食品としての安全性や規格適合を保証する基準ではない。": "saved_text.challenge.provisional_note",

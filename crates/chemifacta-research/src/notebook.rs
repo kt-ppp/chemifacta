@@ -20,6 +20,10 @@ pub(crate) struct StoredRecord {
 struct NotebookData {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     recovery_runs: BTreeMap<RecordId, crate::ammonia_recovery::RecoveryRun>,
+    /// CH1c-1 sidecar (bell jar, pilot, absorber test). Omitted when empty,
+    /// so older saves keep their bytes.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    sulfuric_runs: BTreeMap<RecordId, crate::sulfuric_acid::SulfuricRun>,
     schema_version: u32,
     next_event: u64,
     records: BTreeMap<RecordId, StoredRecord>,
@@ -50,6 +54,7 @@ impl Default for Notebook {
         Self {
             data: NotebookData {
                 recovery_runs: BTreeMap::new(),
+                sulfuric_runs: BTreeMap::new(),
                 schema_version: SCHEMA_VERSION,
                 next_event: 0,
                 records: BTreeMap::new(),
@@ -71,6 +76,14 @@ impl Notebook {
         &mut self,
     ) -> &mut BTreeMap<RecordId, crate::ammonia_recovery::RecoveryRun> {
         &mut self.data.recovery_runs
+    }
+    pub(crate) fn sulfuric_runs(&self) -> &BTreeMap<RecordId, crate::sulfuric_acid::SulfuricRun> {
+        &self.data.sulfuric_runs
+    }
+    pub(crate) fn sulfuric_runs_mut(
+        &mut self,
+    ) -> &mut BTreeMap<RecordId, crate::sulfuric_acid::SulfuricRun> {
+        &mut self.data.sulfuric_runs
     }
     pub fn records(&self) -> impl Iterator<Item = &NotebookRecord> {
         self.data.records.values().map(|r| &r.record)
@@ -298,6 +311,7 @@ impl Notebook {
     /// incompatible schema versions and invalid floats fail restoration.
     pub fn validate(&self) -> Result<(), ResearchError> {
         self.validate_recovery_runs()?;
+        self.validate_sulfuric_runs()?;
         require(
             self.data.schema_version == SCHEMA_VERSION,
             "unsupported notebook schema",

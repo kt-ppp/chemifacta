@@ -23,6 +23,9 @@ use chemistry::{
 pub use model::*;
 use thiserror::Error;
 
+/// Manifest tag of the CH1c-1 sulfuric-acid apparatus (replay selects it).
+pub const SULFURIC_MODEL_TAG: &str = "CH1a-sulfur-aqueous-ideal-298.15K";
+
 #[derive(Debug, Error, PartialEq)]
 pub enum LabError {
     #[error("invalid laboratory input: {0}")]
@@ -53,6 +56,8 @@ pub enum LabError {
 pub struct Lab {
     formation_offset_j: f64,
     brine_mode: bool,
+    /// CH1c-1 apparatus: brine caloric proxy + CH1a aqueous speciation.
+    sulfuric_mode: bool,
     equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
@@ -67,16 +72,28 @@ impl Lab {
     /// Initialization does not secretly run reactions, consume RNG, or change T.
     /// Initial compositions may be un-equilibrated until Mix/Advance is called.
     pub fn new(mut bench: Bench, seed: u64) -> Result<Self, LabError> {
-        Self::initialize(&mut bench, seed, false)
+        Self::initialize(&mut bench, seed, false, false)
     }
 
     /// Opt-in M3c molal equilibrium; see M3c.md for the caloric approximation.
     /// Existing new()/record()/replay() signatures and M3b behavior are retained.
     pub fn new_brine(mut bench: Bench, seed: u64) -> Result<Self, LabError> {
-        Self::initialize(&mut bench, seed, true)
+        Self::initialize(&mut bench, seed, true, false)
     }
 
-    fn initialize(bench: &mut Bench, seed: u64, brine_mode: bool) -> Result<Self, LabError> {
+    /// CH1c-1 sulfuric-acid apparatus (bell jar, precipitate check, NaOH
+    /// titration, pilot lead chamber, absorber test). Water equilibria use the
+    /// CH1a ideal aqueous model at 298.15 K; heat uses the M3c proxy.
+    pub fn new_sulfuric(mut bench: Bench, seed: u64) -> Result<Self, LabError> {
+        Self::initialize(&mut bench, seed, true, true)
+    }
+
+    fn initialize(
+        bench: &mut Bench,
+        seed: u64,
+        brine_mode: bool,
+        sulfuric_mode: bool,
+    ) -> Result<Self, LabError> {
         let mut chemistry = Chemistry::builtin()?;
         chemistry.brine_mode = brine_mode;
         for v in bench.vessels.values_mut() {
@@ -96,11 +113,17 @@ impl Lab {
                 .push("M3a-molal-auto-Ideal-Davies-Pitzer".into());
             manifest.models.push("M3c-brine-caloric-proxy".into());
         }
+        if sulfuric_mode {
+            manifest.model_version = "chemifacta-lab/0.1.0/model-3-sulfuric".into();
+            manifest.models.push(SULFURIC_MODEL_TAG.into());
+            manifest.models.push(sulfuric_acid::data_fingerprint()?);
+        }
         let lab = Self {
             chemistry,
             initial: bench.clone(),
             state: bench.clone(),
             brine_mode,
+            sulfuric_mode,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
             seed,
@@ -206,6 +229,15 @@ impl Lab {
                 *expected.elements_mol.entry("O".into()).or_default() += 2.0 * e.co2_exchange_mol;
                 formation_delta += e.reaction_enthalpy_change_j.unwrap_or(0.0);
             }
+            // The bell jar's air is the room's: the bench exchanges elements
+            // with it, like the CO2 exchange above.
+            if let Warning::SulfuricAcid(e) = warning
+                && let Some(exchange) = e.atmosphere_exchange()
+            {
+                for (element, n) in exchange {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
         }
         check_conservation(&expected, &result.after, self.brine_mode)?;
         let heat = &mut result.heat;
@@ -244,6 +276,13 @@ impl Lab {
     /// round trips. Same build/CPU is the scope of bit reproducibility.
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
         let mut lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|m| m == SULFURIC_MODEL_TAG)
+        {
+            Self::new_sulfuric(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()
@@ -379,6 +418,87 @@ impl Lab {
         rng: &mut u64,
     ) -> Result<(), LabError> {
         match op {
+            Operation::BurnInBellJar {
+                sulfur_stock,
+                nitre_stock,
+                water_stock,
+                jar,
+                spoon,
+                dish,
+                sulfur_kg,
+                nitre_kg,
+                water_kg,
+                seconds,
+                temperature_k,
+            } => {
+                for (value, name) in [
+                    (*sulfur_kg, "sulfur"),
+                    (*nitre_kg, "nitre"),
+                    (*water_kg, "jar water"),
+                    (*seconds, "time"),
+                ] {
+                    nonnegative(value, name)?;
+                }
+                self.burn_in_bell_jar(
+                    b,
+                    [sulfur_stock, nitre_stock, water_stock],
+                    jar,
+                    spoon,
+                    dish,
+                    sulfuric_acid::BellJarConditions {
+                        sulfur_g: sulfur_kg * 1e3,
+                        nitre_g: nitre_kg * 1e3,
+                        water_ml: water_kg * 1e3,
+                        minutes: seconds / 60.0,
+                        temperature_k: finite(*temperature_k, "jar temperature")?,
+                        ..Default::default()
+                    },
+                    r,
+                )?
+            }
+            Operation::TestSulfatePrecipitate {
+                from,
+                tube,
+                barium,
+                acid,
+                aliquot_fraction,
+                barium_m3,
+                acid_m3,
+            } => self.test_sulfate_precipitate(
+                b,
+                from,
+                tube,
+                barium,
+                acid,
+                *aliquot_fraction,
+                *barium_m3,
+                *acid_m3,
+                r,
+            )?,
+            Operation::CalculateSulfateFraction {
+                dish,
+                titrant,
+                titrant_mol_per_m3,
+                sulfur_basis_kg,
+                endpoint_tolerance_mol,
+                endpoint_volume_m3,
+            } => {
+                r.measurements.push(self.calculate_sulfate_fraction(
+                    b,
+                    dish,
+                    titrant,
+                    *titrant_mol_per_m3,
+                    *sulfur_basis_kg,
+                    *endpoint_tolerance_mol,
+                    *endpoint_volume_m3,
+                )?);
+            }
+            Operation::RunLeadChamberPilot { conditions } => {
+                self.run_lead_chamber_pilot(b, conditions, r, rng)?
+            }
+            Operation::TestNitrousAbsorber { conditions } => {
+                self.test_nitrous_absorber(b, conditions, r, rng)?
+            }
             Operation::RunAmmoniaTestTower {
                 vessel,
                 lime_stock,
@@ -809,6 +929,9 @@ impl Lab {
     }
 
     fn equilibrium(&self, b: &mut Bench, id: &str, r: &mut StepResult) -> Result<(), LabError> {
+        if self.sulfuric_mode {
+            return self.sulfuric_equilibrium(b, id, r, true).map(|_| ());
+        }
         if self.brine_mode && !self.needs_m2(b, id)? {
             return self.brine_equilibrium(b, id, r);
         }
@@ -929,6 +1052,9 @@ impl Lab {
         let white = [
             "AgCl",
             "BaSO4",
+            "BaSO3",
+            "NOHSO4",
+            "NaNO3",
             "Mg(OH)2",
             "Ca(OH)2",
             "CaCO3",

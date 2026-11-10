@@ -940,5 +940,125 @@
     "text": "地域2のガラス工房組合でソーダ灰が不足している。1727 kgを30日以内に用意してほしい。純度は97%以上が必要だ。",
     "category": "test_saved",
     "reason": "保存原文の表示を確かめるテストの入力：上流クレート（saved.rs）が書き込む原文と、その形に似せた別の文（プレイヤーの文・データの文）。画面には出ない。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/translation.rs",
+    "text": "ガラス鐘の中で燃やす",
+    "category": "saved_rs",
+    "reason": "保存データに書き込む固定値（原文）。研究ノートの記録・帳簿に保存され、記録の手法の同一性判定にも使うため、カタログの書き換えで変えない。表示は game/scripts/saved_text.gd が saved_text.* キーで翻訳する。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/translation.rs",
+    "text": "鉛室法",
+    "category": "saved_rs",
+    "reason": "保存データに書き込む固定値（原文）。研究ノートの記録・帳簿に保存され、記録の手法の同一性判定にも使うため、カタログの書き換えで変えない。表示は game/scripts/saved_text.gd が saved_text.* キーで翻訳する。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/translation.rs",
+    "text": "回収塔の試験",
+    "category": "saved_rs",
+    "reason": "保存データに書き込む固定値（原文）。研究ノートの記録・帳簿に保存され、記録の手法の同一性判定にも使うため、カタログの書き換えで変えない。表示は game/scripts/saved_text.gd が saved_text.* キーで翻訳する。"
+  },
+  {
+    "file": "crates/chemifacta-godot/src/translation.rs",
+    "text": "硫酸の製造",
+    "category": "saved_rs",
+    "reason": "保存データに書き込む固定値（原文）。研究ノートの記録・帳簿に保存され、記録の手法の同一性判定にも使うため、カタログの書き換えで変えない。表示は game/scripts/saved_text.gd が saved_text.* キーで翻訳する。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "硫酸の製造",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "ガラス鐘の中で燃やす",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "鉛室法",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "回収塔の試験",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "鐘の中で硫黄を燃やし、水に溶けた酸を滴定した",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "塩化バリウムの沈殿が希塩酸に溶けるかを確かめた",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "選んだ条件で硫酸になる割合を、測る前に予測した",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "パイロットの鉛室の運転と、研究室の記録を比べた",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "回収塔の入口と出口の窒素酸化物から回収率を求めた",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/sulfuric_panel.gd",
+    "text": "倍率",
+    "category": "placeholder",
+    "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "game/scripts/sulfuric_panel.gd",
+    "text": "温度",
+    "category": "placeholder",
+    "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "game/scripts/sulfuric_panel.gd",
+    "text": "段数",
+    "category": "placeholder",
+    "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "game/scripts/sulfuric_panel.gd",
+    "text": "量",
+    "category": "placeholder",
+    "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "game/scripts/sulfuric_panel.gd",
+    "text": "分",
+    "category": "placeholder",
+    "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "game/scripts/sulfuric_panel.gd",
+    "text": "値",
+    "category": "placeholder",
+    "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "game/scripts/sulfuric_panel.gd",
+    "text": "{不確かさ}",
+    "category": "placeholder",
+    "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
   }
 ]

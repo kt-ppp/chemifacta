@@ -26,6 +26,10 @@ pub(crate) mod saved {
     pub(crate) const RECOVERY_PURPOSE: &str = "アンモニアの回収";
     pub(crate) const RECOVERY_METHOD_TITRATION: &str = "滴定する";
     pub(crate) const RECOVERY_METHOD_TEST_TOWER: &str = "小型の試験塔";
+    pub(crate) const SULFURIC_PURPOSE: &str = "硫酸の製造";
+    pub(crate) const SULFURIC_METHOD_BELL_JAR: &str = "ガラス鐘の中で燃やす";
+    pub(crate) const SULFURIC_METHOD_PILOT: &str = "鉛室法";
+    pub(crate) const SULFURIC_METHOD_ABSORBER: &str = "回収塔の試験";
     pub(crate) const LEDGER_CONSTRUCTION: &str = "建設";
     pub(crate) const LEDGER_TRANSPORT: &str = "輸送";
     /// Appended to process-record notes before the calculation JSON.

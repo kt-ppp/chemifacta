@@ -58,14 +58,6 @@ impl RecoveryFeed {
     }
 }
 
-struct Point {
-    conditions: RecoveryConditions,
-    value: f64,
-    uncertainty: f64,
-    bound: f64,
-    records: Vec<RecordId>,
-}
-
 impl Notebook {
     /// Public recorded bases for a UI that does not know an unoperated plant's
     /// hidden mother-liquor composition. The UI must label this recorded basis.
@@ -140,55 +132,18 @@ impl Notebook {
         }
         let points: Vec<_> = groups
             .into_iter()
-            .map(|(conditions, readings)| aggregate(conditions, readings))
+            .map(|(conditions, readings)| {
+                measured_estimate::aggregate(coordinates(&conditions, query.scope), readings)
+            })
             .collect();
-        if let Some(point) = points
-            .iter()
-            .find(|p| same_point(&p.conditions, &query.conditions, query.scope))
-        {
-            return estimate(
-                point.value,
-                point.uncertainty,
-                point.bound,
-                point.records.clone(),
-            );
-        }
-        let target = coordinates(&query.conditions, query.scope);
-        let mut best: Option<(f64, RecoveryPrediction)> = None;
-        for (i, left) in points.iter().enumerate() {
-            let a = coordinates(&left.conditions, query.scope);
-            for right in &points[i + 1..] {
-                let b = coordinates(&right.conditions, query.scope);
-                let differences: Vec<_> = (0..a.len()).filter(|&d| !close(a[d], b[d])).collect();
-                if differences.len() != 1 {
-                    continue;
-                }
-                let axis = differences[0];
-                if (0..a.len()).any(|d| d != axis && !close(a[d], target[d])) {
-                    continue;
-                }
-                let weight = (target[axis] - a[axis]) / (b[axis] - a[axis]);
-                if !(0.0..=1.0).contains(&weight) {
-                    continue;
-                }
-                let value = (1.0 - weight) * left.value + weight * right.value;
-                // Unmeasured curvature is unresolved. Retain a local allowance
-                // largest at the midpoint and zero at the measured endpoints.
-                let interpolation = weight * (1.0 - weight) * (right.value - left.value).abs();
-                let u = ((1.0 - weight) * left.uncertainty)
-                    .hypot(weight * right.uncertainty)
-                    .hypot(interpolation);
-                let bound = (1.0 - weight) * left.bound + weight * right.bound + interpolation;
-                let mut records = left.records.clone();
-                records.extend(&right.records);
-                records.sort();
-                let candidate = estimate(value, u, bound.max(u), records);
-                if best.as_ref().is_none_or(|(previous, _)| bound < *previous) {
-                    best = Some((bound, candidate));
-                }
-            }
-        }
-        best.map(|(_, p)| p).unwrap_or(P::Unsupported)
+        measured_estimate::estimate(&points, &coordinates(&query.conditions, query.scope))
+            .map(|e| RecoveryPrediction::Estimate {
+                fraction: e.value,
+                standard_uncertainty: e.standard_uncertainty,
+                maximum_error: e.maximum_error,
+                records: e.records,
+            })
+            .unwrap_or(P::Unsupported)
     }
 
     /// Host adapter for an actual, measured factory campaign. The host owns
@@ -286,9 +241,7 @@ impl Notebook {
     }
 }
 
-fn close(a: f64, b: f64) -> bool {
-    (a - b).abs() <= 1e-10 * a.abs().max(b.abs()).max(1.0)
-}
+use crate::measured_estimate::{self, close};
 fn is_zero(value: &f64) -> bool {
     *value == 0.0
 }
@@ -330,49 +283,4 @@ fn same_point(
             .iter()
             .zip(coordinates(b, scope))
             .all(|(a, b)| close(*a, b))
-}
-fn aggregate(conditions: RecoveryConditions, readings: Vec<(RecordId, Quantity)>) -> Point {
-    let count = readings.len() as f64;
-    let value = readings.iter().map(|(_, q)| q.value / count).sum::<f64>();
-    let instrument_u = readings
-        .iter()
-        .map(|(_, q)| (q.standard_uncertainty / count).powi(2))
-        .sum::<f64>()
-        .sqrt();
-    let spread_u = if count > 1.0 {
-        (readings
-            .iter()
-            .map(|(_, q)| (q.value - value).powi(2))
-            .sum::<f64>()
-            / (count * (count - 1.0)))
-            .sqrt()
-    } else {
-        0.0
-    };
-    let uncertainty = instrument_u.hypot(spread_u);
-    // Averaging does not remove an instrument's systematic/quantization bound.
-    let bound = readings
-        .iter()
-        .map(|(_, q)| q.maximum_error + (q.value - value).abs())
-        .fold(uncertainty, f64::max);
-    Point {
-        conditions,
-        value,
-        uncertainty,
-        bound,
-        records: readings.into_iter().map(|(id, _)| id).collect(),
-    }
-}
-fn estimate(
-    fraction: f64,
-    standard_uncertainty: f64,
-    maximum_error: f64,
-    records: Vec<RecordId>,
-) -> RecoveryPrediction {
-    RecoveryPrediction::Estimate {
-        fraction,
-        standard_uncertainty,
-        maximum_error,
-        records,
-    }
 }

@@ -1894,3 +1894,78 @@ transport.result.built,%s を建設しました（%s km、%s 銀）。
 transport.confirm.remove,%s（%s km）を撤去します。建設費は戻りません。
 location_study.transport_note,輸送費は、いまの交通（建設済みのパイプライン・馬車軌道を含む）で計算しています。
 factory_operation.reason.arrived_today,%s は今日届きました。明日から運転します。
+sulfuric_panel.title,硫酸の製造
+sulfuric_panel.tab_bench,実験台
+sulfuric_panel.tab_pilot,パイロット
+sulfuric_panel.tab_absorber,回収塔の試験
+sulfuric_panel.reagent_sulfur,硫黄
+sulfuric_panel.reagent_nitre,硝石（ソーダ硝石）
+sulfuric_panel.reagent_titrant,水酸化ナトリウム水溶液（滴定用）
+sulfuric_panel.apparatus_jar,ガラス鐘
+sulfuric_panel.apparatus_spoon,燃焼さじ
+sulfuric_panel.vessel_jar_water,鐘の中の水
+sulfuric_panel.sulfur,硫黄 {量} g
+sulfuric_panel.nitre,硝石 {量} g
+sulfuric_panel.water,鐘の中の水 {量} mL
+sulfuric_panel.minutes,置いておく時間 {分} 分
+sulfuric_panel.temperature,鐘の温度 {温度} ℃
+sulfuric_panel.burn,ガラス鐘の中で燃やす
+sulfuric_panel.observation.blue_flame,青い炎をあげて燃えている
+sulfuric_panel.observation.pungent_gas_filled,刺激臭のある気体が鐘に満ちた
+sulfuric_panel.observation.reddish_brown_gas,赤褐色の気体が見える
+sulfuric_panel.observation.liquid_drops_on_glass,鐘の内側に液の滴がついた
+sulfuric_panel.observation.white_crystals_on_glass,鐘の内側に白い結晶がついた
+sulfuric_panel.observation.precipitate_dissolved,沈殿は溶けた
+sulfuric_panel.observation.precipitate_remained,沈殿は溶けずに残った
+sulfuric_panel.precipitate_title,沈殿の確認
+sulfuric_panel.add_acid,希塩酸を加える
+sulfuric_panel.endpoint_reading,"pH %s
+終点までの滴下量 %s mL（±0.01 mL）"
+sulfuric_panel.calculate,硫酸になった割合を計算する
+sulfuric_panel.fraction_result,滴定で求めた酸 %s mol ／ 燃やした硫黄 %s mol ＝ %s%%
+sulfuric_panel.titration_note,溶けたままの亜硫酸も酸として滴定に入ります。沈殿の確認と合わせて考えてください。
+sulfuric_panel.source,硫黄源
+sulfuric_panel.source_sulfur,自然硫黄
+sulfuric_panel.source_pyrite,黄鉄鉱
+sulfuric_panel.air,空気 理論量の {倍率} 倍
+sulfuric_panel.pilot_nitre,硝石 硫黄 100 に対して {量}
+sulfuric_panel.chamber,室の容積 {値} m³
+sulfuric_panel.chamber_temperature,室の温度 {温度} ℃
+sulfuric_panel.steam,水蒸気 理論量の {倍率} 倍
+sulfuric_panel.glover,脱硝塔
+sulfuric_panel.glover_description,熱い炉のガスで酸を濃くし、酸に溶けた窒素酸化物をガスへ戻す塔。
+sulfuric_panel.absorber,窒素酸化物の回収塔
+sulfuric_panel.absorber_description,出口のガスを濃い硫酸に通し、窒素酸化物を取り戻す塔。
+sulfuric_panel.tower_unused,使わない
+sulfuric_panel.prediction_unmeasured,この条件で硫酸になる割合は、まだ測っていません。
+sulfuric_panel.prediction_estimate,あなたの記録からの推定：硫酸になる割合 %s%%（±%s）、硝石の消費 硫黄 100 に対して %s
+sulfuric_panel.water_short,水蒸気が足りません。室に白い結晶がたまり、硫酸になりません。
+sulfuric_panel.result_conversion,硫酸になった割合 %s%%（±%s）
+sulfuric_panel.result_acid_strength,酸の濃度 %s%%（±%s）
+sulfuric_panel.result_nitre,硝石の消費 硫黄 100 に対して %s（±%s）
+sulfuric_panel.result_exit_so2,排ガスの二酸化硫黄 %s kg/日（±%s）
+sulfuric_panel.result_exit_nox,排ガスの窒素酸化物 %s kg/日（±%s）
+sulfuric_panel.result_inlet,入口の窒素酸化物 %s
+sulfuric_panel.result_outlet,出口の窒素酸化物 %s
+sulfuric_panel.result_recovery,回収率 %s%%（±%s）
+sulfuric_panel.claim_example,硝石を加えて燃やすと、硫黄は硫酸になる
+sulfuric_panel.lead_chamber,鉛室
+sulfuric_panel.instrument_conversion,硫酸になった割合
+sulfuric_panel.instrument_acid_strength,酸の濃度
+sulfuric_panel.instrument_nitre,硝石の消費
+sulfuric_panel.instrument_exit_so2,排ガスの二酸化硫黄
+sulfuric_panel.instrument_exit_nox,排ガスの窒素酸化物
+sulfuric_panel.instrument_inlet,入口の窒素酸化物
+sulfuric_panel.instrument_outlet,出口の窒素酸化物
+sulfuric_panel.parameter_air,空気
+sulfuric_panel.parameter_chamber,室の容積
+notebook_graph.units.kilogram_per_day,kg/日
+saved_text.sulfuric.purpose,硫酸の製造
+saved_text.sulfuric.method_bell_jar,ガラス鐘の中で燃やす
+saved_text.sulfuric.method_pilot,鉛室法
+saved_text.sulfuric.method_absorber,回収塔の試験
+saved_text.sulfuric.rationale_bell_jar,鐘の中で硫黄を燃やし、水に溶けた酸を滴定した
+saved_text.sulfuric.rationale_precipitate,塩化バリウムの沈殿が希塩酸に溶けるかを確かめた
+saved_text.sulfuric.prediction_sulfate,選んだ条件で硫酸になる割合を、測る前に予測した
+saved_text.sulfuric.rationale_pilot,パイロットの鉛室の運転と、研究室の記録を比べた
+saved_text.sulfuric.rationale_absorber,回収塔の入口と出口の窒素酸化物から回収率を求めた

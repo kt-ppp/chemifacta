@@ -8,6 +8,11 @@ use crate::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OperationParameter {
+    SulfurKg,
+    NitreKg,
+    AirRatio,
+    NitrePer100Sulfur,
+    ChamberVolumeM3,
     PackingHeightM,
     LimeRatio,
     Stages,
@@ -27,6 +32,11 @@ pub enum OperationParameter {
 impl OperationParameter {
     fn name(self) -> &'static str {
         match self {
+            Self::SulfurKg => "sulfur_kg",
+            Self::NitreKg => "nitre_kg",
+            Self::AirRatio => "air_ratio",
+            Self::NitrePer100Sulfur => "nitre_per_100_sulfur",
+            Self::ChamberVolumeM3 => "chamber_volume_m3",
             Self::PackingHeightM => "packing_height_m",
             Self::LimeRatio => "lime_ratio",
             Self::Stages => "stages",
@@ -214,6 +224,96 @@ fn parameters(op: &Operation) -> Result<Vec<(OperationParameter, Quantity)>, Res
         )?;
     }
     let list = match op {
+        Operation::BurnInBellJar {
+            sulfur_kg,
+            nitre_kg,
+            water_kg,
+            seconds,
+            temperature_k,
+            ..
+        } => vec![
+            (P::SulfurKg, *sulfur_kg, U::Kilogram),
+            (P::NitreKg, *nitre_kg, U::Kilogram),
+            (P::WaterKg, *water_kg, U::Kilogram),
+            (P::Seconds, *seconds, U::Second),
+            (P::TemperatureK, *temperature_k, U::Kelvin),
+        ],
+        Operation::TestSulfatePrecipitate {
+            aliquot_fraction,
+            barium_m3,
+            acid_m3,
+            ..
+        } => {
+            require(
+                (0.0..=1.0).contains(aliquot_fraction)
+                    && barium_m3.is_finite()
+                    && *barium_m3 > 0.0
+                    && acid_m3.is_finite()
+                    && *acid_m3 > 0.0,
+                "invalid precipitate check",
+            )?;
+            vec![(P::Fraction, *aliquot_fraction, U::Fraction)]
+        }
+        Operation::CalculateSulfateFraction {
+            titrant_mol_per_m3,
+            sulfur_basis_kg,
+            endpoint_tolerance_mol,
+            endpoint_volume_m3,
+            ..
+        } => {
+            require(
+                [*titrant_mol_per_m3, *sulfur_basis_kg]
+                    .into_iter()
+                    .all(|v| v.is_finite() && v > 0.0)
+                    && endpoint_tolerance_mol.is_finite()
+                    && *endpoint_tolerance_mol >= 0.0,
+                "invalid analytical method inputs",
+            )?;
+            vec![(P::EndpointVolumeM3, *endpoint_volume_m3, U::CubicMetre)]
+        }
+        Operation::RunLeadChamberPilot { conditions } => {
+            conditions
+                .validate()
+                .map_err(|e| ResearchError::Invalid(e.to_string()))?;
+            let mut values = vec![
+                (P::AirRatio, conditions.air_ratio, U::Fraction),
+                (
+                    P::NitrePer100Sulfur,
+                    conditions.nitre_per_100_sulfur,
+                    U::Fraction,
+                ),
+                (
+                    P::ChamberVolumeM3,
+                    conditions.chamber_volume_m3,
+                    U::ChamberCubicMetre,
+                ),
+                (P::TemperatureK, conditions.chamber_temperature_k, U::Kelvin),
+                (P::SteamRatio, conditions.steam_ratio, U::Fraction),
+            ];
+            match conditions.absorber.map(|a| a.contactor) {
+                Some(chemifacta_lab::sulfuric_acid::ContactorDesign::Packed { height_m }) => {
+                    values.push((P::PackingHeightM, height_m, U::Metre))
+                }
+                Some(_) => values.push((
+                    P::Stages,
+                    f64::from(conditions.absorber.map_or(0, |a| a.stages)),
+                    U::Fraction,
+                )),
+                None => {}
+            }
+            values
+        }
+        Operation::TestNitrousAbsorber { conditions } => {
+            let mut values = vec![(P::TemperatureK, conditions.temperature_k, U::Kelvin)];
+            if let chemifacta_lab::sulfuric_acid::ContactorDesign::Packed { height_m } =
+                conditions.contactor
+            {
+                values.push((P::PackingHeightM, height_m, U::Metre));
+            } else {
+                values.push((P::Stages, f64::from(conditions.stages), U::Fraction));
+            }
+            values
+        }
         Operation::RunAmmoniaTestTower { conditions, .. }
         | Operation::RecordAmmoniaFactory { conditions, .. }
         | Operation::DistillAmmonia { conditions, .. }
@@ -334,6 +434,47 @@ fn set_parameter(
 ) -> Result<(), ResearchError> {
     use OperationParameter as P;
     let target = match (op, parameter) {
+        (Operation::BurnInBellJar { sulfur_kg, .. }, P::SulfurKg) => sulfur_kg,
+        (Operation::BurnInBellJar { nitre_kg, .. }, P::NitreKg) => nitre_kg,
+        (Operation::BurnInBellJar { water_kg, .. }, P::WaterKg) => water_kg,
+        (Operation::BurnInBellJar { seconds, .. }, P::Seconds) => seconds,
+        (Operation::BurnInBellJar { temperature_k, .. }, P::TemperatureK) => temperature_k,
+        (
+            Operation::TestSulfatePrecipitate {
+                aliquot_fraction, ..
+            },
+            P::Fraction,
+        ) => aliquot_fraction,
+        (
+            Operation::CalculateSulfateFraction {
+                endpoint_volume_m3, ..
+            },
+            P::EndpointVolumeM3,
+        ) => endpoint_volume_m3,
+        (Operation::RunLeadChamberPilot { conditions }, P::AirRatio) => &mut conditions.air_ratio,
+        (Operation::RunLeadChamberPilot { conditions }, P::NitrePer100Sulfur) => {
+            &mut conditions.nitre_per_100_sulfur
+        }
+        (Operation::RunLeadChamberPilot { conditions }, P::ChamberVolumeM3) => {
+            &mut conditions.chamber_volume_m3
+        }
+        (Operation::RunLeadChamberPilot { conditions }, P::TemperatureK) => {
+            &mut conditions.chamber_temperature_k
+        }
+        (Operation::RunLeadChamberPilot { conditions }, P::SteamRatio) => {
+            &mut conditions.steam_ratio
+        }
+        (Operation::TestNitrousAbsorber { conditions }, P::TemperatureK) => {
+            &mut conditions.temperature_k
+        }
+        (
+            Operation::RunLeadChamberPilot { .. } | Operation::TestNitrousAbsorber { .. },
+            P::PackingHeightM | P::Stages,
+        ) => {
+            return Err(ResearchError::Invalid(
+                "tower internals are chosen, not derived".into(),
+            ));
+        }
         (
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }

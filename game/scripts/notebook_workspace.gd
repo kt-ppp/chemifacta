@@ -8,6 +8,7 @@ const SavedText = preload("res://scripts/saved_text.gd")
 var lab: RefCounted
 var notebook: RefCounted
 var recovery: RefCounted
+var sulfuric: RefCounted
 var challenge: RefCounted
 var intro_page := 0
 var hints_closed := false
@@ -32,6 +33,13 @@ func ensure_recovery() -> RefCounted:
 	return recovery
 
 
+func ensure_sulfuric() -> RefCounted:
+	ensure_sessions()
+	if sulfuric == null:
+		sulfuric = ClassDB.instantiate("SulfuricSession")
+	return sulfuric
+
+
 func start_challenge(seed: int = 12345) -> Dictionary:
 	var candidate_lab: RefCounted = ClassDB.instantiate("LabSession")
 	var candidate_challenge: RefCounted = ClassDB.instantiate("ChallengeSession")
@@ -45,6 +53,7 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 	challenge = candidate_challenge
 	notebook = ClassDB.instantiate("NotebookSession")
 	recovery = null
+	sulfuric = null
 	record_links = {}
 	active_template = 0
 	active_sample = 0
@@ -60,6 +69,7 @@ func start_free() -> void:
 	lab = null
 	notebook = null
 	recovery = null
+	sulfuric = null
 	challenge = null
 	record_links = {}
 	active_template = 0
@@ -123,7 +133,10 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var recovery_json: String = ensure_recovery().export_json()
 	if recovery_json.is_empty() or recovery_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
-	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "recovery_json": recovery_json,
+	var sulfuric_json: String = ensure_sulfuric().export_json()
+	if sulfuric_json.is_empty() or sulfuric_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
+		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
+	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json,
 		"economy_json": economy.json, "world_json": RegionWorkspace.session.save_json(),
 		"sandbox_active": SandboxWorkspace.active, "speed": SandboxWorkspace.speed, "elapsed_hours": SandboxWorkspace.elapsed_hours,
 		"challenge_json": quest.json, "intro_page": intro_page, "hints_closed": hints_closed,
@@ -250,11 +263,17 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		if not payload.recovery_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
 		var recovery_restored: Dictionary = candidate_recovery.restore_json(payload.recovery_json, candidate_note)
 		if not recovery_restored.get("ok", false): return recovery_restored
+	var candidate_sulfuric: RefCounted = ClassDB.instantiate("SulfuricSession")
+	if payload.has("sulfuric_json"):
+		if not payload.sulfuric_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
+		var sulfuric_restored: Dictionary = candidate_sulfuric.restore_json(payload.sulfuric_json, candidate_note)
+		if not sulfuric_restored.get("ok", false): return sulfuric_restored
 	# Commit only after every independent restore and reference check passes.
 	if candidate_facility != null:
 		FacilityWorkspace.data = candidate_facility
 	notebook = candidate_note
 	recovery = candidate_recovery
+	sulfuric = candidate_sulfuric
 	lab = candidate_lab
 	challenge = candidate_challenge
 	intro_page = saved_intro

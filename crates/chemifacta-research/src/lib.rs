@@ -3,12 +3,15 @@
 #![doc = include_str!("../../../docs/research/M4.md")]
 pub mod ammonia_recovery;
 mod evidence;
+mod measured_estimate;
 mod notebook;
 mod operation;
 mod procedure;
 mod record;
 mod recovery_prediction;
 pub mod saved;
+mod study;
+pub mod sulfuric_acid;
 
 pub use evidence::*;
 pub use notebook::*;
