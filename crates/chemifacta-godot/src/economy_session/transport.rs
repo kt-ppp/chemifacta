@@ -187,3 +187,164 @@ pub(super) fn flows_view(industry: &RegionalIndustry) -> Value {
         .collect();
     json!({"ok": true, "day": industry.day(), "links": links})
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chemifacta_economy::LedgerCategory;
+    use chemifacta_industry::{
+        Material, public::PublicScenario, scenario::fully_surveyed_knowledge,
+    };
+    use chemifacta_process::soda::{SodaRoute, SodaSettings};
+
+    /// Region 1 of the standard seed, every source surveyed, one PILOT plant
+    /// at the city, and its brine source, shore and limestone nodes.
+    fn planet() -> (World, NodeId, NodeId, NodeId, NodeId) {
+        let mut economy = Economy::new(12).unwrap();
+        economy
+            .credit(LedgerCategory::Sale, 100_000_000, "T1 test capital")
+            .unwrap();
+        let mut world = World::new(planet_config().unwrap().clone(), 8141, economy).unwrap();
+        let fresh = world.config().generate_region(world.seed(), 1).unwrap();
+        let knowledge = fully_surveyed_knowledge(&fresh).unwrap();
+        world
+            .with_region(1, |r, industry, _| {
+                for report in knowledge.reports() {
+                    industry.apply_survey(r, report.clone())?;
+                }
+                Ok(())
+            })
+            .unwrap();
+        let state = world.region(1).unwrap();
+        let topology = PublicScenario::build(state.region(), state.region().knowledge()).unwrap();
+        let city = state.region().truth().cities()[0].position;
+        let city = topology
+            .network
+            .nodes()
+            .values()
+            .find(|n| n.position == city)
+            .unwrap()
+            .id;
+        let shore = *topology.shores.values().next().unwrap();
+        let limestone = topology
+            .terminals
+            .iter()
+            .find(|t| t.material == Material::Limestone && t.known(state.region().knowledge()))
+            .unwrap()
+            .node;
+        let id = world
+            .build_factory(
+                1,
+                city,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                chemifacta_economy::regional::FactorySize::Pilot,
+                1.0,
+            )
+            .unwrap();
+        let brine = world.region(1).unwrap().industry().factories()[&id]
+            .feeds
+            .iter()
+            .find(|f| f.material == Material::Brine)
+            .unwrap()
+            .source
+            .node;
+        (world, city, brine, shore, limestone)
+    }
+
+    #[test]
+    fn line_views_and_refusal_codes_for_the_screen() {
+        let (mut world, city, brine, shore, limestone) = planet();
+        // The estimate in screen units.
+        let quote = world
+            .quote_line(1, LineKind::Pipeline, Some("brine"), brine, city)
+            .unwrap();
+        let view = quote_view(&quote, 1);
+        assert_eq!(view["kind"], "pipeline");
+        assert_eq!(view["cargo"], "brine");
+        assert_eq!(view["from"], brine.0);
+        assert_eq!(view["to"], city.0);
+        assert_eq!(view["points"].as_array().unwrap().len(), quote.path.len());
+        assert!(view["length_km"].as_f64().unwrap() > 1.0);
+        assert_eq!(view["construction_silver"], quote.construction_silver);
+        assert_eq!(view["rate_silver_per_t_km"], 1.01);
+        assert_eq!(view["road_rate_silver_per_t_km"], 16.308);
+        assert_eq!(view["upkeep_silver_per_day"], quote.upkeep_silver_per_day);
+        for key in [
+            "capacity_t_per_day",
+            "cargo_capacity_t_per_day",
+            "max_grade_percent",
+        ] {
+            assert!(view[key].as_f64().is_some(), "{key}");
+        }
+        // Refusals are codes (the screen words them from its catalog).
+        let code = |e| match line_refusal(e) {
+            LineRefusal::Code(v) => v,
+            LineRefusal::Other(_) => json!(null),
+        };
+        let no_route = world
+            .quote_line(1, LineKind::Wagonway, None, limestone, shore)
+            .unwrap_err();
+        assert_eq!(code(no_route), json!({"code": "no_line_route"}));
+        assert_eq!(
+            code(PlanetError::Regional(RegionalError::NoPipe("x".into()))),
+            json!({"code": "no_pipe", "cargo": "x"})
+        );
+        assert_eq!(
+            code(PlanetError::Regional(RegionalError::LineInUse)),
+            json!({"code": "line_in_use"})
+        );
+        for (kind, cargo) in [(LineKind::Wagonway, "brine"), (LineKind::Pipeline, "")] {
+            assert!(matches!(
+                line_cargo(kind, cargo),
+                Err(LineRefusal::Code(v)) if v == json!({"code": "line_cargo"})
+            ));
+        }
+        assert!(matches!(line_cargo(LineKind::Wagonway, ""), Ok(None)));
+        assert!(line_kind("rail").is_err() && line_kind("pipeline").is_ok());
+        // Built and run one day: the line and today's flows.
+        let id = world
+            .build_line(1, LineKind::Pipeline, Some("brine"), brine, city)
+            .unwrap();
+        world.advance_day().unwrap();
+        world.advance_day().unwrap();
+        let state = world.region(1).unwrap();
+        let lines = lines_view(state.industry(), state.region()).unwrap();
+        let line = &lines["lines"][0];
+        assert_eq!(line["id"], id);
+        assert_eq!(line["kind"], "pipeline");
+        assert_eq!(line["construction_silver"], quote.construction_silver);
+        assert!(line["today_t"].as_f64().unwrap() > 0.0);
+        let liquids = lines["pipeline_cargo"].as_array().unwrap();
+        assert!(
+            liquids
+                .iter()
+                .any(|c| c["cargo"] == "brine" && c["pipe"] == true)
+        );
+        assert!(
+            liquids
+                .iter()
+                .any(|c| c["cargo"] == "sulfuric_acid" && c["corrosive"] == true)
+        );
+        let flows = flows_view(state.industry());
+        let links = flows["links"].as_array().unwrap();
+        assert!(
+            links
+                .iter()
+                .any(|l| l["line"] == id && l["mode"] == "pipeline")
+        );
+        assert!(
+            links
+                .iter()
+                .all(|l| l["points"].as_array().unwrap().len() >= 2)
+        );
+        // Reading the views changes nothing.
+        let before = world.save_json().unwrap();
+        let state = world.region(1).unwrap();
+        let _ = (
+            lines_view(state.industry(), state.region()),
+            flows_view(state.industry()),
+        );
+        assert_eq!(world.save_json().unwrap(), before);
+    }
+}
