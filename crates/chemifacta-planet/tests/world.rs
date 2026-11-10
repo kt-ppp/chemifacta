@@ -267,7 +267,7 @@ fn shipment_departs_travels_and_arrives_with_conserved_mass_and_transport_ledger
     let quote = world
         .quote_shipment(1, 3, RouteKind::Road, &source, 2.0)
         .unwrap();
-    assert_eq!(quote.days, 8); // ceil(390 / 50)
+    assert_eq!(quote.days, 13); // ceil(390 / 32), BAL4 road speed
     let funds = world.economy().funds();
     let id = world.send(1, 3, RouteKind::Road, source, 2.0).unwrap();
     let shipment = world.network().shipments()[&id].clone();
@@ -448,7 +448,9 @@ fn hidden_regions_follow_the_same_rules_as_the_displayed_one() {
         assert_eq!(region_bytes(&a, n), region_bytes(&c, n));
     }
     assert_eq!(a.economy(), b.economy());
-    // Region 2 (not displayed in `a`) produced every day like region 1.
+    // Region 2 (not displayed in `a`) produced every day like region 1, from
+    // the day its first lots were in: a plant whose slowest feed takes k days
+    // (at least 1; BAL4 rates and speeds) runs on 10 - k of the 10 days.
     let produced = |w: &World, n| -> Vec<u64> {
         w.region(n)
             .unwrap()
@@ -458,8 +460,28 @@ fn hidden_regions_follow_the_same_rules_as_the_displayed_one() {
             .map(|f| f.produced_days)
             .collect()
     };
-    assert_eq!(produced(&a, 2), produced(&a, 1));
-    assert!(produced(&a, 2).iter().all(|d| *d >= 9));
+    let expected = |w: &World, n| -> Vec<u64> {
+        w.region(n)
+            .unwrap()
+            .industry()
+            .factories()
+            .values()
+            .map(|f| {
+                let lead = f
+                    .feeds
+                    .iter()
+                    .map(|feed| feed.route.duration_seconds.div_ceil(86_400).max(1))
+                    .max()
+                    .unwrap_or(1);
+                10 - lead
+            })
+            .collect()
+    };
+    for n in [1, 2] {
+        assert_eq!(produced(&a, n), expected(&a, n), "region {n}");
+    }
+    assert!(produced(&a, 1).iter().all(|d| *d >= 9));
+    assert!(produced(&a, 2).iter().all(|d| *d >= 8));
     // The environment moved too: factory releases (beyond the ocean-boundary
     // parcel, which M13 books as a release) reached the hidden coast.
     let coast = a.region(2).unwrap().industry();

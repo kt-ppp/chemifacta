@@ -225,11 +225,13 @@ T1 前の 1 工場の runtime を `tests/fixtures/pre-t1/runtime-1.json.pf1` に
 | テスト | 変えた点 | 理由 |
 |---|---|---|
 | `chemifacta-planet/tests/world.rs` `freight_uses_m11_containers_routes_days_and_capacity` | 地域 1→2 の街道の日数 10 → 15、運賃の式の単価 120 → 16,308、容量の境界 18 t → 85 t（ちょうど 100 t の名目負荷は通る）と 86 t（超える）の両方を確かめる | 運賃・速度・容量の係数（BAL4） |
+| `chemifacta-planet/tests/world.rs` `shipment_departs_travels_and_arrives_with_conserved_mass_and_transport_ledger` | 地域 1→3 の街道の日数 8 → 13 | 街道 32 km/日 |
+| `chemifacta-planet/tests/world.rs` `hidden_regions_follow_the_same_rules_as_the_displayed_one` | 「地域 2 の生産日数＝地域 1 の生産日数」を、「各地域の生産日数＝10 − その工場の最も遅い原料の輸送日数」（地域 1 と表示していない地域 2 の両方。ちょうどの値）に変えた。地域 1 は 9 日以上、地域 2 は 8 日以上 | 地域 2 の原料の輸送が 2 日になり（BAL4 の速度）、最初の荷が着く日が地域 1 より 1 日遅い。表示しない地域も同じ規則で毎日動くという確認は同じ |
 | `chemifacta-planet/tests/markets.rs` `analysis_travels_the_fewest_route_days_to_the_central_laboratory` | 最短の日数 [0,10,8,11,14,19] → [0,15,13,17,19,29] | 街道 32 km/日 |
 | `chemifacta-godot` `economy_session::regions` の 2 件 | 地域 2 の分析日数 12 → 17、届く日 ＋10 → ＋15 | 同上 |
 | `game/tests/w3_smoke_test.gd` | 地域 2 の分析日数・届く日・前日（12 → 17、11 → 16）、地域 4〜6 の日数（11・14・19 → 17・19・29） | 同上 |
 
-コードの修正で通るようになったもの（テストは変えていない）：`chemifacta-planet/tests/world.rs` `hidden_regions_follow_the_same_rules_as_the_displayed_one`（遠い原料で工場が止まる日があった。先に発注する規則の不具合を直した）、`chemifacta-economy` の `long_transit_survives_new_survey_second_build_and_save`（テストが作った係数を読込で同梱の係数へ移していた。移すのを M11 の旧係数の保存だけにした）。
+コードの修正で通るようになったもの（テストは変えていない）：`chemifacta-economy` の `long_transit_survives_new_survey_second_build_and_save`（テストが作った係数を読込で同梱の係数へ移していた。移すのを M11 の旧係数の保存だけにした）。
 `chemifacta-logistics/tests/logistics.rs` の provenance の確認（`game_simplification` を含む）は、残した M11 の暫定値を示す語として provenance に残したので、そのまま通る。
 BAL2・SX1・BAL3 の Rust のテスト、M12c の立地のテストは変更なしで通った。
 
