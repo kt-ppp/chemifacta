@@ -5,7 +5,8 @@ source "$(dirname "$0")/common.sh"
 python3 "$PROJECT_ROOT/tools/check-ui-text.py"
 godot_binary="$("$PROJECT_ROOT/tools/get-godot.sh")"
 "$PROJECT_ROOT/tools/build-godot.sh"
-log_dir="$(mktemp -d)"
+# Logs and test saves go to RAM when available (/dev/shm), not the SSD.
+log_dir="$(mktemp -d -p "$( [[ -d /dev/shm && -w /dev/shm ]] && echo /dev/shm || echo "${TMPDIR:-/tmp}")" chemifacta-godot-tests.XXXXXX)"
 trap 'rm -rf "$log_dir"' EXIT
 run_checked() {
   local log_file="$1"
