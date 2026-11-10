@@ -229,6 +229,7 @@ T1 前の 1 工場の runtime を `tests/fixtures/pre-t1/runtime-1.json.pf1` に
 | `chemifacta-planet/tests/world.rs` `hidden_regions_follow_the_same_rules_as_the_displayed_one` | 「地域 2 の生産日数＝地域 1 の生産日数」を、「各地域の生産日数＝10 − その工場の最も遅い原料の輸送日数」（地域 1 と表示していない地域 2 の両方。ちょうどの値）に変えた。地域 1 は 9 日以上、地域 2 は 8 日以上 | 地域 2 の原料の輸送が 2 日になり（BAL4 の速度）、最初の荷が着く日が地域 1 より 1 日遅い。表示しない地域も同じ規則で毎日動くという確認は同じ |
 | `chemifacta-planet/tests/markets.rs` `analysis_travels_the_fewest_route_days_to_the_central_laboratory` | 最短の日数 [0,10,8,11,14,19] → [0,15,13,17,19,29] | 街道 32 km/日 |
 | `chemifacta-godot` `economy_session::regions` の 2 件 | 地域 2 の分析日数 12 → 17、届く日 ＋10 → ＋15 | 同上 |
+| `game/tests/w2_smoke_test.gd` | 地域 1→2 の街道の見積り・到着の日・送った文・輸送の表の日（10 → 15 日。`road_days` にまとめた） | 街道 32 km/日 |
 | `game/tests/w3_smoke_test.gd` | 地域 2 の分析日数・届く日・前日（12 → 17、11 → 16）、地域 4〜6 の日数（11・14・19 → 17・19・29） | 同上 |
 
 コードの修正で通るようになったもの（テストは変えていない）：`chemifacta-economy` の `long_transit_survives_new_survey_second_build_and_save`（テストが作った係数を読込で同梱の係数へ移していた。移すのを M11 の旧係数の保存だけにした）。
