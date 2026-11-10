@@ -60,14 +60,16 @@ impl BellJarSetup {
     }
 }
 
-/// Design-document observation strings.
-pub fn observation_text(observation: BellJarObservation) -> &'static str {
+/// Stable codes for the observations. The sentences shown to the player live
+/// in the text catalog (docs/design/phase4-sulfuric-acid.md); this crate holds
+/// no display text.
+pub fn observation_code(observation: BellJarObservation) -> &'static str {
     match observation {
-        BellJarObservation::BlueFlame => "青い炎をあげて燃えている",
-        BellJarObservation::PungentGasFilled => "刺激臭のある気体が鐘に満ちた",
-        BellJarObservation::ReddishBrownGas => "赤褐色の気体が見える",
-        BellJarObservation::LiquidDropsOnGlass => "鐘の内側に液の滴がついた",
-        BellJarObservation::WhiteCrystalsOnGlass => "鐘の内側に白い結晶がついた",
+        BellJarObservation::BlueFlame => "blue_flame",
+        BellJarObservation::PungentGasFilled => "pungent_gas_filled",
+        BellJarObservation::ReddishBrownGas => "reddish_brown_gas",
+        BellJarObservation::LiquidDropsOnGlass => "liquid_drops_on_glass",
+        BellJarObservation::WhiteCrystalsOnGlass => "white_crystals_on_glass",
     }
 }
 
@@ -75,17 +77,18 @@ pub fn observation_text(observation: BellJarObservation) -> &'static str {
 pub enum PrecipitateObservation {
     /// No visible precipitate with barium chloride.
     NoPrecipitate,
-    /// 「沈殿は溶けた」
+    /// The precipitate dissolved in dilute hydrochloric acid.
     Dissolved,
-    /// 「沈殿は溶けずに残った」
+    /// The precipitate stayed after dilute hydrochloric acid.
     Remained,
 }
 
-pub fn precipitate_text(observation: PrecipitateObservation) -> Option<&'static str> {
+/// Stable codes for the precipitate check; display text is in the catalog.
+pub fn precipitate_code(observation: PrecipitateObservation) -> &'static str {
     match observation {
-        PrecipitateObservation::NoPrecipitate => None,
-        PrecipitateObservation::Dissolved => Some("沈殿は溶けた"),
-        PrecipitateObservation::Remained => Some("沈殿は溶けずに残った"),
+        PrecipitateObservation::NoPrecipitate => "no_precipitate",
+        PrecipitateObservation::Dissolved => "dissolved",
+        PrecipitateObservation::Remained => "remained",
     }
 }
 
@@ -104,11 +107,11 @@ impl BellJarRun {
     pub fn observations(&self) -> &[BellJarObservation] {
         &self.result.observations
     }
-    pub fn observation_texts(&self) -> Vec<&'static str> {
+    pub fn observation_codes(&self) -> Vec<&'static str> {
         self.result
             .observations
             .iter()
-            .map(|o| observation_text(*o))
+            .map(|o| observation_code(*o))
             .collect()
     }
     /// The water in the jar after the run (None without water).

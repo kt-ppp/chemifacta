@@ -1,7 +1,7 @@
 //! CH1a laboratory entry: the bell jar runs on the shared core model.
 use chemifacta_core::sulfuric_acid::SulfuricAcidModel;
 use chemifacta_lab::sulfuric_acid::{
-    BellJarObservation, BellJarSetup, PrecipitateObservation, precipitate_text, run_bell_jar,
+    BellJarObservation, BellJarSetup, PrecipitateObservation, precipitate_code, run_bell_jar,
     sulfate_fraction_from_titration,
 };
 
@@ -16,7 +16,7 @@ fn bench_units_map_to_the_core_model() {
     let run = run_bell_jar(&model, &setup).unwrap();
     let core = model.bell_jar(&setup.conditions()).unwrap();
     assert_eq!(run.backend_result(), &core);
-    assert!(run.observation_texts().contains(&"赤褐色の気体が見える"));
+    assert!(run.observation_codes().contains(&"reddish_brown_gas"));
 }
 
 #[test]
@@ -37,7 +37,7 @@ fn barium_test_distinguishes_sulfite_from_sulfate() {
     .unwrap();
     let outcome = nitre.barium_chloride_test(&model).unwrap();
     assert_eq!(outcome, PrecipitateObservation::Remained);
-    assert_eq!(precipitate_text(outcome), Some("沈殿は溶けずに残った"));
+    assert_eq!(precipitate_code(outcome), "remained");
     assert!(
         nitre
             .observations()

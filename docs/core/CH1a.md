@@ -178,7 +178,7 @@
 `location_loads` の境界：`sulfur-feed:feed`（硫黄源＋硝石）、`nitre-pot-acid:feed`（鍋の酸）、`roaster:air`（運ばない）、`chamber:steam-water`、`residue`（焼鉱＋硝石かす）、`product-acid`、`exit-gas`（運ばない、排出は M13 へ）。CH1b の排出には `exit_so2_kg_per_day` と NO/NO2 を使う。
 
 ### lab（`chemifacta_lab::sulfuric_acid`）
-`BellJarSetup { sulfur_g, nitre_g, water_ml, minutes, temperature_c }`、`run_bell_jar(&model, &setup)` → `BellJarRun`（`observations`・`observation_texts`＝設計書の文、`barium_chloride_test` → `PrecipitateObservation::{NoPrecipitate, Dissolved, Remained}`＋`precipitate_text`、`titration_ph`、`backend_result`）、`sulfate_fraction_from_titration(naoh_endpoint_mol, sulfur_g)`（R1 と同じく、プレイヤーの読みだけから計算）。試薬量 `BARIUM_CHLORIDE_MOL`・`DILUTE_HCL_MOL`。まだ `Lab` の再生可能な `Operation` ではない（research の網羅 match を壊さないため）。CH1c で研究ノート・再生へつなぐ。
+`BellJarSetup { sulfur_g, nitre_g, water_ml, minutes, temperature_c }`、`run_bell_jar(&model, &setup)` → `BellJarRun`（`observations`・`observation_codes`＝観察のコード（文はカタログ）、`barium_chloride_test` → `PrecipitateObservation::{NoPrecipitate, Dissolved, Remained}`＋`precipitate_code`、`titration_ph`、`backend_result`）、`sulfate_fraction_from_titration(naoh_endpoint_mol, sulfur_g)`（R1 と同じく、プレイヤーの読みだけから計算）。試薬量 `BARIUM_CHLORIDE_MOL`・`DILUTE_HCL_MOL`。まだ `Lab` の再生可能な `Operation` ではない（research の網羅 match を壊さないため）。CH1c で研究ノート・再生へつなぐ。
 
 ## 8. 残課題
 - 鉛室の容積・硝石の消費が史料より小さい（§5）。混合・霧の反応・窒素の損失経路（N2O など）・回収塔の物質移動の実測データがない。合わせるための調整はしていない。
