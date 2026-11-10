@@ -90,6 +90,8 @@ impl Terminal {
                         | Material::FuelCarbon
                 );
             }
+            // OPS1: a factory's water intake on a mapped lake or sea shore.
+            Origin::Lake(_) if self.material == Material::Water => return true,
             Origin::Lake(id) if matches!(self.material, Material::Brine | Material::Salt) => {
                 return knowledge
                     .estimate(SurveyTarget::Lake(id), Property::BulkSaltMgPerWaterLiter)

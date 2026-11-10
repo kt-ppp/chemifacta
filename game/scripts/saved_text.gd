@@ -61,6 +61,7 @@ const EXACT := {
 const LEDGER_EXACT := {
 	"調査": "saved_text.ledger.survey",
 	"人件費": "saved_text.ledger.labor",
+	"維持費": "saved_text.ledger.upkeep",
 	"処分": "saved_text.ledger.disposal",
 	"小口": "ledger.loan_names.small",
 	"中口": "ledger.loan_names.medium",

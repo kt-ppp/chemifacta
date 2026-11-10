@@ -29,6 +29,9 @@ pub struct PublicScenario {
     pub catalog: Catalog,
     pub terminals: Vec<Terminal>,
     pub candidates: Vec<NodeId>,
+    /// The mapped shore point of every lake (the sea in a coastal region),
+    /// whether or not the lake is surveyed (OPS1 water intakes).
+    pub shores: BTreeMap<chemifacta_world::LakeId, NodeId>,
 }
 
 impl PublicScenario {
@@ -283,6 +286,10 @@ impl PublicScenario {
             catalog,
             terminals,
             candidates: candidates.into_iter().collect(),
+            shores: shores
+                .into_iter()
+                .map(|(id, cell)| (id, node_id(cell)))
+                .collect(),
         })
     }
 }

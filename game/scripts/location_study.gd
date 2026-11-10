@@ -38,8 +38,16 @@ var debounce: Timer
 var build_button: Button
 var construction_quote: Dictionary = {}
 var capacity_factor := 1.0
+## OPS1: the chosen water intake (its logistics node; -1: the site's default).
+var intake_node := -1
+var intake_title: Label
+var intake_picker: OptionButton
+var intake_note: Label
+var _intake_quote: Dictionary = {}
 var _source_selection := 0
 const CAPACITY_FACTORS := [0.1, 0.25, 0.5, 1.0]
+## OPS1 water body codes of the intake choices -> catalog keys.
+const INTAKE_KINDS := {"river": "factory_operation.intake.river", "lake": "factory_operation.intake.lake"}
 
 func _ready() -> void:
 	session = ClassDB.instantiate("IndustrySession")
@@ -168,6 +176,21 @@ func _build_details(parent: Node) -> void:
 	build_button.name = "BuildRegionalFactory"
 	build_button.visible = SandboxWorkspace.active
 	build_button.theme_type_variation = "AccentButton"
+	# OPS1: where the factory takes its water (sandbox sites only).
+	intake_title = View.label(tr("factory_operation.intake.heading"), "SectionTitle")
+	intake_title.name = "LocationIntakeTitle"
+	rows.add_child(intake_title)
+	intake_picker = OptionButton.new()
+	intake_picker.name = "LocationIntake"
+	intake_picker.fit_to_longest_item = false
+	intake_picker.clip_text = true
+	intake_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	intake_picker.item_selected.connect(select_intake)
+	rows.add_child(intake_picker)
+	intake_note = View.label("", "WarningLabel", true)
+	intake_note.name = "LocationIntakeNote"
+	rows.add_child(intake_note)
+	for control: Control in [intake_title, intake_picker, intake_note]: control.visible = false
 	selected_total = View.label("", "PanelTitle")
 	selected_total.name = "LocationTotal"
 	rows.add_child(selected_total)
@@ -278,6 +301,7 @@ func set_stage(key: String) -> void:
 	_render_stage()
 
 func select_candidate(id: int) -> void:
+	if id != selected_id: intake_node = -1
 	selected_id = id
 	_render_stage()
 
@@ -293,6 +317,7 @@ func _render_stage() -> void:
 	map_title.text = tr("location_study.render_stage.map_title_text") % (float(stage.recovery)*100) if stage.get("recovery") != null else ""
 	var item := selected()
 	build_button.disabled = item.is_empty()
+	_render_intakes(item)
 	if item.is_empty():
 		selected_title.text = tr("location_study.render_stage.selected_title_text")
 		selected_total.text = tr("location_study.render_stage.selected_total_text")
@@ -352,12 +377,77 @@ func _show_error(value: Dictionary) -> void:
 func _material_name(key: String) -> String:
 	return str({"salt":tr("location_study.material_name.salt"),"brine":tr("location_study.material_name.brine"),"limestone":tr("location_study.material_name.limestone"),"fuel_carbon":tr("location_study.material_name.fuel_carbon"),"reducing_carbon":tr("location_study.material_name.reducing_carbon"),"sulfur":tr("location_study.material_name.sulfur"),"ammonia":tr("location_study.material_name.ammonia"),"water":tr("location_study.material_name.water"),"product":tr("location_study.material_name.product"),"sulfuric_acid":tr("location_study.material_name.sulfuric_acid"),"solid_waste":tr("location_study.material_name.solid_waste"),"liquid_waste":tr("location_study.material_name.liquid_waste"),"recovered_acid":tr("location_study.material_name.recovered_acid"),"carbon_dioxide":"CO₂"}.get(key,key))
 
+## OPS1: the selected site's water intake choices, quoted for the shown
+## method, conditions and design factor.
+func _render_intakes(item: Dictionary) -> void:
+	_intake_quote = {}
+	for control: Control in [intake_title, intake_picker, intake_note]: control.visible = false
+	if item.is_empty() or not SandboxWorkspace.active: return
+	var quote := quote_intake(selected_id, capacity_factor)
+	intake_title.visible = true
+	if not quote.get("ok", false):
+		intake_note.text = str(quote.get("error", {}).get("message", ""))
+		intake_note.visible = not intake_note.text.is_empty()
+		return
+	_intake_quote = quote
+	fill_intakes(intake_picker, quote)
+	intake_picker.visible = intake_picker.item_count > 0
+	intake_note.text = intake_warning(quote, intake_picker.selected)
+	intake_note.visible = not intake_note.text.is_empty()
+
+## A construction quote with the chosen intake; when that intake is not one
+## of this site's choices (another site or design factor), the default.
+func quote_intake(candidate: int, factor: float) -> Dictionary:
+	var method := str(selected().get("route", "leblanc" if View.value(route) == "leblanc" else "solvay"))
+	var quote: Dictionary = SandboxWorkspace.quote_factory_conditions(candidate, method, selected_conditions(), factor, -1)
+	if intake_node >= 0 and quote.get("ok", false) and intake_node != _default_node(quote):
+		for intake: Dictionary in quote.get("intakes", []):
+			if int(intake.node) == intake_node:
+				return SandboxWorkspace.quote_factory_conditions(candidate, method, selected_conditions(), factor, intake_node)
+	return quote
+
+func select_intake(index: int) -> void:
+	intake_node = int(intake_picker.get_item_metadata(index))
+	intake_note.text = intake_warning(_intake_quote, index)
+	intake_note.visible = not intake_note.text.is_empty()
+
+static func _default_node(quote: Dictionary) -> int:
+	var intakes: Array = quote.get("intakes", [])
+	var index: Variant = quote.get("intake_index")
+	return int(intakes[int(index)].node) if index != null and int(index) < intakes.size() else -1
+
+## Fill `picker` with the quote's intakes (nearest first) and select the
+## quoted one.
+static func fill_intakes(picker: OptionButton, quote: Dictionary) -> void:
+	picker.clear()
+	var chosen: Variant = quote.get("intake_index")
+	for intake: Dictionary in quote.get("intakes", []):
+		var index := picker.item_count
+		picker.add_item(intake_text(intake))
+		picker.set_item_metadata(index, int(intake.node))
+		if chosen != null and int(chosen) == index: picker.select(index)
+
+## 「川 東 %.2f km・南 %.2f km（流量 %s m³/日）」.
+static func intake_text(intake: Dictionary) -> String:
+	var kind := str(TranslationServer.translate(INTAKE_KINDS.get(str(intake.get("kind", "")), "factory_operation.intake.river")))
+	var flow_text := Bar.grouped("%.1f" % float(intake.get("flow_m3_per_day", 0.0)))
+	return str(TranslationServer.translate("factory_operation.intake.option")) % [kind, float(intake.get("x_m", 0)) / 1000.0, float(intake.get("z_m", 0)) / 1000.0, flow_text]
+
+## The warning under an intake whose flow is under the default ratio of the
+## withdrawal (others may draw from it too); "" otherwise.
+static func intake_warning(quote: Dictionary, index: int) -> String:
+	var intakes: Array = quote.get("intakes", [])
+	if index < 0 or index >= intakes.size(): return ""
+	var ratio: Variant = intakes[index].get("flow_ratio")
+	if ratio == null or float(ratio) >= float(quote.get("intake_default_flow_ratio", 10)): return ""
+	return str(TranslationServer.translate("factory_operation.intake.low_flow")) % ("%.1f" % float(ratio))
+
 func request_construction() -> Dictionary:
 	var item := selected()
 	if item.is_empty(): return {"ok": false}
 	var method := str(item.get("route", "leblanc" if View.value(route) == "leblanc" else "solvay"))
 	var adopted := selected_conditions()
-	construction_quote = SandboxWorkspace.quote_factory_conditions(selected_id, method, adopted, capacity_factor)
+	construction_quote = quote_intake(selected_id, capacity_factor)
 	if not construction_quote.get("ok", false):
 		_show_error(construction_quote)
 		return construction_quote
@@ -390,30 +480,52 @@ func request_construction() -> Dictionary:
 		picker.add_item(tr("location_study.request_construction.text") % [str(factor), Bar.grouped("%.1f" % float(variant.product_kg_per_day))])
 		picker.set_item_metadata(index, factor)
 		if is_equal_approx(factor, capacity_factor): picker.select(index)
-	var update_quote := func(index: int):
-		capacity_factor = float(picker.get_item_metadata(index))
-		construction_quote = SandboxWorkspace.quote_factory_conditions(selected_id, method, adopted, capacity_factor)
+	# OPS1: the water intake, below the scale (the quote for the chosen scale).
+	var intake_heading := View.label(tr("factory_operation.intake.heading"), "SectionTitle")
+	content.add_child(intake_heading)
+	var intakes := OptionButton.new()
+	intakes.name = "FactoryIntake"
+	intakes.clip_text = true
+	intakes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(intakes)
+	var intake_warning_label := View.label("", "WarningLabel", true)
+	intake_warning_label.name = "FactoryIntakeNote"
+	content.add_child(intake_warning_label)
+	var show_quote := func():
 		dialog.get_ok_button().disabled = not construction_quote.get("ok", false)
 		if not construction_quote.get("ok", false):
 			_show_error(construction_quote)
 			return
+		fill_intakes(intakes, construction_quote)
+		intake_warning_label.text = intake_warning(construction_quote, intakes.selected)
+		intake_warning_label.visible = not intake_warning_label.text.is_empty()
 		dialog.dialog_text = _construction_text(item, construction_quote) + tr("location_study.request_construction.dialog_text") + ContactorPicker.design_text(adopted.get("contactor")) + tr("location_study.request_construction.dialog_text_2") + ContactorPicker.design_text(adopted.absorber.get("contactor"))
 		message.text = dialog.dialog_text + "\n" + recovery_value.text
+	var update_quote := func(index: int):
+		capacity_factor = float(picker.get_item_metadata(index))
+		construction_quote = quote_intake(selected_id, capacity_factor)
+		show_quote.call()
+	var update_intake := func(index: int):
+		intake_node = int(intakes.get_item_metadata(index))
+		construction_quote = quote_intake(selected_id, capacity_factor)
+		show_quote.call()
 	picker.item_selected.connect(update_quote)
+	intakes.item_selected.connect(update_intake)
 	update_quote.call(picker.selected)
 	dialog.get_ok_button().text = tr("location_study.build_details.button")
 	dialog.get_cancel_button().text = tr("location_study.request_construction.button")
 	View.style_dialog(dialog, theme)
 	var candidate := selected_id
 	dialog.confirmed.connect(func():
-		var built := SandboxWorkspace.build_factory_conditions(candidate, method, adopted, float(picker.get_item_metadata(picker.selected)))
+		var chosen_intake := int(intakes.get_item_metadata(intakes.selected)) if intakes.selected >= 0 else -1
+		var built := SandboxWorkspace.build_factory_conditions(candidate, method, adopted, float(picker.get_item_metadata(picker.selected)), chosen_intake)
 		if built.get("ok", false):
 			status.text = tr("location_study.request_construction.status_text") % [_route_name(item), int(built.get("start_day", SandboxWorkspace.state().day + 1))]
 		else: _show_error(built)
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(640, 360))
+	dialog.popup_centered(Vector2i(640, 440))
 	return quote
 
 func _construction_text(item: Dictionary, quote: Dictionary) -> String:

@@ -2,6 +2,7 @@
 //! M11 inventories are freight mass proxies for the exact chemical lots here.
 //! Capacity/staffing are explicit engineering estimates, separate from chemistry.
 pub mod capacity;
+pub mod operation;
 use crate::{Economy, EconomyError, LedgerCategory};
 pub use capacity::{CapacityEvaluation, CapacitySettings, FactorySize};
 use chemifacta_core::ammonia_recovery::{
@@ -24,6 +25,9 @@ use chemifacta_world::{
     Facility, Grams, LakeId, MassInventory, Position, Region, Site, SiteId, SiteKind, Substance,
     SurveyReport, SurveyTarget, WaterLiters, WaterParcel,
 };
+pub use operation::{
+    FactoryReason, IntakeOption, OperationSettings, WaterSourceKind, default_intake,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -40,6 +44,9 @@ pub enum RegionalError {
     MissingSource(Material),
     #[error("source unavailable: {0:?}")]
     Unavailable(Material),
+    /// No water source near the site gives the factory's daily water (OPS1).
+    #[error("no water intake near this site gives the factory's daily water")]
+    NoWaterIntake,
     #[error(transparent)]
     Economy(#[from] EconomyError),
     #[error(transparent)]
@@ -161,6 +168,50 @@ fn preview_water(environment: &Environment, node: u32, liters: u64) -> Result<St
         .collect::<chemifacta_environment::Result<Vec<_>>>()?;
     Ok(Stock::new(entries)?)
 }
+/// Dissolved solids of a water body: every dissolved (aqueous) species in mg
+/// per kg of its water, rounded down (u64::MAX when it holds no water).
+fn dissolved_mg_per_kg(stock: &Stock) -> Result<u64> {
+    let water = stock.water_mass().0;
+    if water == 0 {
+        return Ok(u64::MAX);
+    }
+    let dissolved = stock
+        .entries()
+        .iter()
+        .filter(|(c, _)| c.phase() == Phase::Aqueous)
+        .try_fold(0u128, |sum, (_, m)| checked(sum, m.0))?;
+    Ok(u64::try_from(
+        dissolved
+            .checked_mul(1_000_000)
+            .ok_or_else(|| error("salinity overflow"))?
+            / water,
+    )
+    .unwrap_or(u64::MAX))
+}
+/// Whole liters of water in a daily lot, as procurement withdraws them.
+fn water_liters(stock: &Stock) -> Result<u64> {
+    u64::try_from(stock.water_mass().0.div_ceil(1_000_000_000)).map_err(error)
+}
+/// The source terminal of a factory's water ports for an intake (OPS1): a
+/// river point withdraws from the M13 node under it, a fresh lake's shore
+/// from the region's lake node.
+fn intake_terminal(region: &Region, option: &IntakeOption) -> Result<Terminal> {
+    Ok(Terminal {
+        material: Material::Water,
+        node: option.node,
+        origin: match option.kind {
+            WaterSourceKind::River => Origin::Public,
+            WaterSourceKind::Lake => Origin::Lake(
+                region
+                    .truth()
+                    .lakes()
+                    .first()
+                    .ok_or_else(|| error("missing lake"))?
+                    .id,
+            ),
+        },
+    })
+}
 fn charge_value(value: f64) -> Result<u64> {
     ensure(
         value.is_finite() && value >= 0.0 && value < crate::MAX_MONEY as f64,
@@ -235,6 +286,10 @@ pub struct Factory {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ammonia_recovery_conditions: Option<RecoveryConditions>,
     equipment_count: u64,
+    /// OPS1: after the player resumes a paused factory, the first day its
+    /// reassembled crew may produce. Cleared once that day is reached.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crew_ready_day: Option<u64>,
     // Derived from immutable process inputs; never a physical/saved inventory.
     #[serde(skip)]
     process_cache: ProcessCache,
@@ -260,6 +315,9 @@ struct CachedProcess {
     boundary_quantization_bound_ug: f64,
     incoming: Stock,
     external_inputs: Stock,
+    /// The construction cost the quote booked (same inputs, same rounding),
+    /// the base of the OPS1 upkeep.
+    construction_silver: u64,
 }
 impl Factory {
     pub fn soda_settings(&self) -> SodaSettings {
@@ -315,6 +373,13 @@ impl Factory {
                 && boundary_quantization_bound_ug >= 0.0,
             "invalid process residual bound",
         )?;
+        let construction_silver = construction_silver(
+            model,
+            self.method.route(),
+            &self.soda_settings(),
+            self.size,
+            self.capacity_factor,
+        )?;
         let mut incoming = Stock::default();
         let mut external_inputs = Stock::default();
         for load in &plan.metrics.location_loads {
@@ -339,10 +404,55 @@ impl Factory {
             boundary_quantization_bound_ug,
             incoming,
             external_inputs,
+            construction_silver,
         });
         self.process_cache.0 = Some(cache.clone());
         Ok(cache)
     }
+    /// The construction cost this factory's quote booked, recomputed from its
+    /// saved design (OPS1: the base of the daily upkeep).
+    pub fn construction_silver(&self) -> Result<u64> {
+        construction_silver(
+            process_model()?,
+            self.method.route(),
+            &self.soda_settings(),
+            self.size,
+            self.capacity_factor,
+        )
+    }
+    /// OPS1 daily upkeep (whole silver, rounded down), paid in every state.
+    pub fn upkeep_silver_per_day(&self) -> Result<u64> {
+        Ok(OperationSettings::bundled()?.upkeep_per_day(self.construction_silver()?))
+    }
+    /// The player paused the factory (its crew is disbanded).
+    pub fn paused(&self) -> bool {
+        !self.enabled
+    }
+    /// Day its reassembled crew may first produce after a resume (OPS1).
+    pub fn reassembly_until(&self) -> Option<u64> {
+        self.crew_ready_day.filter(|_| self.enabled)
+    }
+}
+/// Construction cost of a train: the estimate of `quote_build_scaled`,
+/// rounded up to whole silver.
+fn construction_silver(
+    model: &ProcessModel,
+    route: SodaRoute,
+    settings: &SodaSettings,
+    size: FactorySize,
+    design_factor: f64,
+) -> Result<u64> {
+    let dimensions = size.dimensions_scaled(design_factor)?;
+    let graph = settings.flowsheet(model, route)?;
+    // The standard train uses PILOT cylinders; sized trains apply the
+    // existing M7 cylinder preset to the same computational flowsheet.
+    charge_value(chemifacta_industry::capital::estimated_construction_cost(
+        graph.nodes.len() as u64,
+        route,
+        settings,
+        dimensions,
+        model,
+    )?)
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct FactoryQuote {
@@ -362,6 +472,14 @@ pub struct FactoryQuote {
     pub outputs: BTreeMap<String, Stock>,
     pub operating_silver_per_day: u64,
     pub settings: SodaSettings,
+    /// OPS1: water intake choices of the site, nearest first (empty when the
+    /// process takes no water), and the chosen one.
+    pub intakes: Vec<IntakeOption>,
+    pub intake: Option<usize>,
+    /// Daily water withdrawal of every water port (whole liters per port).
+    pub water_liters_per_day: u64,
+    /// OPS1 daily upkeep of this construction cost.
+    pub upkeep_silver_per_day: u64,
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct RegionalDayReport {
@@ -472,6 +590,9 @@ pub struct FactoryDay {
     pub idle: Option<IdleReason>,
     /// Every feed port in factory order (empty for a disabled factory).
     pub feeds: Vec<FeedDay>,
+    /// OPS1: the crew drew wages today (running, waiting for feeds or
+    /// reassembling, and the silver covered them).
+    pub wages_paid: bool,
 }
 /// Why a factory did not produce on a day.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -481,17 +602,23 @@ pub enum IdleReason {
     /// At least one feed held less than one full daily lot (see `FeedDay`).
     Feeds,
     /// Every feed was ready, but running costs and wages exceeded the silver
-    /// left for today's production.
+    /// left for today's production (OPS1: or a waiting crew's wages did).
     Funds,
+    /// OPS1: resumed by the player; the crew is still being reassembled.
+    Reassembling,
 }
 /// One feed port of a factory on a day.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FeedDay {
     pub port: String,
+    pub material: Material,
     /// The port held one full daily lot before production.
     pub ready: bool,
     /// What replenishing the port did after production.
     pub replenishment: Replenishment,
+    /// OPS1: the day a lot for this port that is still on its way after
+    /// today's arrivals arrives (None when no lot is on its way).
+    pub arrival_day: Option<u64>,
 }
 /// The replenishment of one feed port after production.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -533,6 +660,8 @@ pub struct PendingStage {
     arrived_shipments: Vec<u64>,
     charges: Vec<(LedgerCategory, u64, String)>,
     factories: BTreeMap<u64, FactoryDay>,
+    /// OPS1: people of the region's crews whose wages today's budget holds.
+    crews: u64,
 }
 // Bundled model and prices are immutable compiled inputs. Cache only successful
 // construction; invalid bundled inputs still return the original typed error.
@@ -711,7 +840,31 @@ impl RegionalIndustry {
         size: FactorySize,
         design_factor: f64,
     ) -> Result<FactoryQuote> {
-        let dimensions = size.dimensions_scaled(design_factor)?;
+        self.quote_build_intake(
+            region,
+            candidate,
+            route,
+            settings,
+            size,
+            design_factor,
+            None,
+        )
+    }
+    /// `quote_build_scaled` with the water intake chosen by its logistics
+    /// node (OPS1 design 3); None takes the default intake. A node that is
+    /// not one of the site's intake choices is refused.
+    #[allow(clippy::too_many_arguments)] // quote_build_scaled plus the intake.
+    pub fn quote_build_intake(
+        &self,
+        region: &Region,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+    ) -> Result<FactoryQuote> {
+        size.dimensions_scaled(design_factor)?;
         validate_recovery_hardware(settings.ammonia_recovery_conditions.as_ref())?;
         self.check_region(region)?;
         let topology = PublicScenario::build(region, region.knowledge()).map_err(error)?;
@@ -809,6 +962,53 @@ impl RegionalIndustry {
                 stock: Stock::default(),
             });
         }
+        // OPS1: the water of every water port comes from one chosen intake.
+        let water_liters_per_day = feeds
+            .iter()
+            .filter(|f| f.material == Material::Water)
+            .map(|f| water_liters(&f.daily_stock))
+            .try_fold(0u64, |sum, liters| {
+                sum.checked_add(liters?)
+                    .ok_or_else(|| error("water overflow"))
+            })?;
+        let mut intakes = Vec::new();
+        let mut chosen_intake = None;
+        if water_liters_per_day > 0 {
+            intakes = self.water_intakes_in(region, &topology, candidate, &feeds)?;
+            let index = match intake {
+                Some(node) => intakes
+                    .iter()
+                    .position(|o| o.node == node)
+                    .ok_or_else(|| error("unknown water intake"))?,
+                None => default_intake(
+                    &intakes,
+                    water_liters_per_day,
+                    OperationSettings::bundled()?.intake_default_flow_ratio,
+                )
+                .ok_or(RegionalError::NoWaterIntake)?,
+            };
+            let option = &intakes[index];
+            let terminal = intake_terminal(region, option)?;
+            for feed in feeds.iter_mut().filter(|f| f.material == Material::Water) {
+                feed.route = topology.network.route(
+                    &topology.catalog,
+                    &FreightRequest {
+                        from: option.node,
+                        to: candidate,
+                        cargo: Material::Water.cargo().into(),
+                        amount: FreightGrams(
+                            u64::try_from(mass(&feed.daily_stock)?.div_ceil(1_000_000))
+                                .map_err(error)?,
+                        ),
+                        metric: RouteMetric::Cost,
+                    },
+                )?;
+                feed.source = terminal.clone();
+            }
+            chosen_intake = Some(index);
+        } else {
+            ensure(intake.is_none(), "this process takes no water")?;
+        }
         let graph = settings.flowsheet(&model, route)?;
         // The standard train uses PILOT cylinders; sized trains apply the
         // existing M7 cylinder preset to the same computational flowsheet.
@@ -817,13 +1017,8 @@ impl RegionalIndustry {
             route,
             &settings,
         )?;
-        let construction = chemifacta_industry::capital::estimated_construction_cost(
-            graph.nodes.len() as u64,
-            route,
-            &settings,
-            dimensions,
-            &model,
-        )?;
+        let construction_silver =
+            construction_silver(&model, route, &settings, size, design_factor)?;
         let mut operating = crew_count
             .checked_mul(crate::EconomyConfig::bundled()?.labor_per_equipment_day)
             .ok_or_else(|| error("labor overflow"))?;
@@ -850,7 +1045,7 @@ impl RegionalIndustry {
             candidate,
             position: chosen.position,
             method: route.into(),
-            construction_silver: charge_value(construction)?,
+            construction_silver,
             product_kg_per_day,
             size,
             capacity_factor: design_factor,
@@ -863,7 +1058,214 @@ impl RegionalIndustry {
             outputs,
             operating_silver_per_day: operating,
             settings,
+            intakes,
+            intake: chosen_intake,
+            water_liters_per_day,
+            upkeep_silver_per_day: OperationSettings::bundled()?
+                .upkeep_per_day(construction_silver),
         })
+    }
+    /// OPS1 design 3: the water intakes a factory at `candidate` may draw
+    /// its daily water from. Sources are the public river intake points and
+    /// the lake or sea shore point; a source qualifies when its natural flow
+    /// (river: one day of its catchment's water; lake: one day of the
+    /// reaches flowing into it; sea: no limit) covers the daily withdrawal of
+    /// the water `feeds`. The nearest by road come first (ties by node), at
+    /// most `intake_candidates` of them. Sources without a road are left out.
+    fn water_intakes_in(
+        &self,
+        region: &Region,
+        topology: &PublicScenario,
+        candidate: NodeId,
+        feeds: &[Feed],
+    ) -> Result<Vec<IntakeOption>> {
+        self.water_intakes_with(
+            region,
+            topology,
+            candidate,
+            feeds,
+            OperationSettings::bundled()?,
+        )
+    }
+    /// `water_intakes_in` under explicit settings (tests).
+    fn water_intakes_with(
+        &self,
+        region: &Region,
+        topology: &PublicScenario,
+        candidate: NodeId,
+        feeds: &[Feed],
+        settings: &OperationSettings,
+    ) -> Result<Vec<IntakeOption>> {
+        let water: Vec<&Feed> = feeds
+            .iter()
+            .filter(|f| f.material == Material::Water)
+            .collect();
+        let mut withdrawal = 0u64;
+        let mut grams = 0u64;
+        for feed in &water {
+            withdrawal = withdrawal
+                .checked_add(water_liters(&feed.daily_stock)?)
+                .ok_or_else(|| error("water overflow"))?;
+            grams = grams
+                .checked_add(
+                    u64::try_from(mass(&feed.daily_stock)?.div_ceil(1_000_000)).map_err(error)?,
+                )
+                .ok_or_else(|| error("water overflow"))?;
+        }
+        let grid = self
+            .environment
+            .world_grid()
+            .ok_or_else(|| error("missing environmental grid"))?;
+        let liters = |micrograms: u128| u64::try_from(micrograms / 1_000_000_000).map_err(error);
+        let mut sources = Vec::new();
+        let mut seen = std::collections::BTreeSet::new();
+        for t in &topology.terminals {
+            if t.material != Material::Water || t.origin != Origin::Public || !seen.insert(t.node) {
+                continue;
+            }
+            let position = topology.network.nodes()[&t.node].position;
+            let Some(node) = grid.water_node_at(position) else {
+                continue;
+            };
+            let Some(holdup) = self.environment.reach_holdup(node) else {
+                continue;
+            };
+            sources.push((
+                t.node,
+                position,
+                WaterSourceKind::River,
+                node,
+                liters(holdup.0)?,
+            ));
+        }
+        // The sea is never an intake (it is never fresh, design 3); a region
+        // whose terminal water body is the sea has no lake source.
+        if let (None, Some(lake), Some(&shore)) = (
+            region.truth().terrain().sea_level_mm(),
+            self.environment.lake_node(),
+            topology.shores.values().next(),
+        ) {
+            let mut inflow = 0u128;
+            for node in self.environment.water_nodes().values() {
+                if node.downstream == Some(lake)
+                    && let Some(h) = self.environment.reach_holdup(node.id)
+                {
+                    inflow = checked(inflow, h.0)?;
+                }
+            }
+            sources.push((
+                shore,
+                topology.network.nodes()[&shore].position,
+                WaterSourceKind::Lake,
+                lake,
+                liters(inflow)?,
+            ));
+        }
+        let mut reachable = Vec::new();
+        for (node, position, kind, water_node, flow) in sources {
+            if flow < withdrawal {
+                continue;
+            }
+            // Only fresh water (coordinator decision B): a salt lake or the
+            // sea would become free distilled water through the upstream
+            // purification approximation.
+            let dissolved =
+                dissolved_mg_per_kg(&self.environment.water_nodes()[&water_node].stock)?;
+            if dissolved > settings.fresh_water_max_dissolved_mg_per_kg {
+                continue;
+            }
+            let length_mm = if node == candidate {
+                0
+            } else {
+                match topology.network.route(
+                    &topology.catalog,
+                    &FreightRequest {
+                        from: node,
+                        to: candidate,
+                        cargo: Material::Water.cargo().into(),
+                        amount: FreightGrams(grams.max(1)),
+                        metric: RouteMetric::Distance,
+                    },
+                ) {
+                    Ok(q) => q.length_mm,
+                    Err(chemifacta_logistics::LogisticsError::NoRoute) => continue,
+                    Err(e) => return Err(e.into()),
+                }
+            };
+            reachable.push((length_mm, node, position, kind, water_node, flow, dissolved));
+        }
+        reachable.sort_by_key(|r| (r.0, r.1, r.3));
+        reachable.truncate(settings.intake_candidates);
+        let mut options = Vec::with_capacity(reachable.len());
+        for (length_mm, node, position, kind, water_node, flow, dissolved) in reachable {
+            let mut transport_silver_per_day = 0u64;
+            let mut transport_days = 0u64;
+            for feed in &water {
+                let quote = topology.network.route(
+                    &topology.catalog,
+                    &FreightRequest {
+                        from: node,
+                        to: candidate,
+                        cargo: Material::Water.cargo().into(),
+                        amount: FreightGrams(
+                            u64::try_from(mass(&feed.daily_stock)?.div_ceil(1_000_000))
+                                .map_err(error)?,
+                        ),
+                        metric: RouteMetric::Cost,
+                    },
+                )?;
+                transport_silver_per_day = transport_silver_per_day
+                    .checked_add(quote.cost_microcredits.div_ceil(1_000_000))
+                    .ok_or_else(|| error("freight overflow"))?;
+                transport_days = transport_days.max(quote.duration_seconds.div_ceil(86400).max(1));
+            }
+            options.push(IntakeOption {
+                node,
+                position,
+                kind,
+                water_node,
+                flow_liters_per_day: flow,
+                dissolved_mg_per_kg: dissolved,
+                distance_km: length_mm as f64 / 1e6,
+                transport_silver_per_day,
+                transport_days,
+            });
+        }
+        Ok(options)
+    }
+    /// The water intake a factory draws from (OPS1): its water ports' source,
+    /// as saved with the factory. Saves from before OPS1 keep the intake they
+    /// were built with (the M13 node under the source point). None when the
+    /// factory takes no water.
+    pub fn factory_intake(&self, id: u64) -> Result<Option<(NodeId, WaterSourceKind, u32)>> {
+        let factory = self
+            .factories
+            .get(&id)
+            .ok_or_else(|| error("missing factory"))?;
+        let Some(feed) = factory.feeds.iter().find(|f| f.material == Material::Water) else {
+            return Ok(None);
+        };
+        Ok(Some(match feed.source.origin {
+            Origin::Lake(_) => (
+                feed.source.node,
+                WaterSourceKind::Lake,
+                self.environment
+                    .lake_node()
+                    .ok_or_else(|| error("lake source"))?,
+            ),
+            _ => (
+                feed.source.node,
+                WaterSourceKind::River,
+                self.environment
+                    .world_grid()
+                    .and_then(|g| {
+                        g.water_node_at(
+                            self.logistics.network().nodes()[&feed.source.node].position,
+                        )
+                    })
+                    .ok_or_else(|| error("mapped water intake"))?,
+            ),
+        }))
     }
     pub fn build(
         &mut self,
@@ -928,8 +1330,43 @@ impl RegionalIndustry {
         economy: &mut Economy,
         ledger_region: crate::LedgerRegion,
     ) -> Result<u64> {
-        let quote =
-            self.quote_build_scaled(region, candidate, route, settings, size, design_factor)?;
+        self.build_intake_in(
+            region,
+            candidate,
+            route,
+            settings,
+            size,
+            design_factor,
+            None,
+            economy,
+            ledger_region,
+        )
+    }
+    /// `build_scaled_in` with the water intake chosen as in
+    /// `quote_build_intake` (OPS1). The intake is saved with the factory as
+    /// the source of its water ports.
+    #[allow(clippy::too_many_arguments)] // build_scaled_in plus the intake.
+    pub fn build_intake_in(
+        &mut self,
+        region: &mut Region,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+        economy: &mut Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let quote = self.quote_build_intake(
+            region,
+            candidate,
+            route,
+            settings,
+            size,
+            design_factor,
+            intake,
+        )?;
         let mut next = self.clone();
         let mut world = region.clone();
         let mut account = economy.clone();
@@ -1000,6 +1437,7 @@ impl RegionalIndustry {
                 settings: stored(&quote.settings),
                 ammonia_recovery_conditions: quote.settings.ammonia_recovery_conditions,
                 equipment_count: quote.equipment_count,
+                crew_ready_day: None,
                 process_cache: ProcessCache::default(),
             },
         );
@@ -1033,16 +1471,52 @@ impl RegionalIndustry {
         self.logistics = LogisticsState::load_json(&serde_json::to_vec(&value).map_err(error)?)?;
         Ok(())
     }
+    /// OPS1 「休止」 (false) and 「再開」 (true): see `pause` and `resume`.
     pub fn set_enabled(&mut self, id: u64, enabled: bool) -> Result<()> {
+        if enabled {
+            self.resume(id).map(|_| ())
+        } else {
+            self.pause(id)
+        }
+    }
+    /// OPS1 「休止」: the crew is disbanded. The factory draws no wages and
+    /// buys nothing, but keeps paying its upkeep. Pausing a paused factory
+    /// changes nothing.
+    pub fn pause(&mut self, id: u64) -> Result<()> {
         let f = self
             .factories
             .get_mut(&id)
             .ok_or_else(|| error("missing factory"))?;
-        f.enabled = enabled;
-        if !enabled {
-            f.status = FactoryStatus::Stopped;
-        }
+        f.enabled = false;
+        f.status = FactoryStatus::Stopped;
+        f.crew_ready_day = None;
         Ok(())
+    }
+    /// OPS1 「再開」 of a paused factory: the crew is reassembled for
+    /// `crew_reassembly_days` days, starting today (the next day this region
+    /// advances), with wages and without production. Returns the first day
+    /// the factory may produce. Resuming a running factory changes nothing.
+    pub fn resume(&mut self, id: u64) -> Result<u64> {
+        let today = self
+            .day
+            .checked_add(1)
+            .ok_or_else(|| error("day overflow"))?;
+        let days = OperationSettings::bundled()?.crew_reassembly_days;
+        let f = self
+            .factories
+            .get_mut(&id)
+            .ok_or_else(|| error("missing factory"))?;
+        if f.enabled {
+            return Ok(f.crew_ready_day.unwrap_or(today).max(today));
+        }
+        let ready = today
+            .checked_add(days)
+            .ok_or_else(|| error("day overflow"))?;
+        f.enabled = true;
+        f.status = FactoryStatus::Waiting;
+        f.waiting_days = 0;
+        f.crew_ready_day = (days > 0).then_some(ready);
+        Ok(ready)
     }
     pub fn advance_day(
         &mut self,
@@ -1240,6 +1714,26 @@ impl RegionalIndustry {
         let costs = bundled_costs()?;
         let labor_rate = economy.labor_quote(1)?;
         let mut funds = *budget;
+        // OPS1: every factory's upkeep comes first, whatever its state. On a
+        // day the silver does not cover it, only what is left is paid (the
+        // rest is not carried over).
+        let operation = OperationSettings::bundled()?;
+        let mut upkeep = 0u64;
+        for factory in self.factories.values_mut() {
+            upkeep = upkeep
+                .checked_add(operation.upkeep_per_day(factory.process(model)?.construction_silver))
+                .ok_or_else(|| error("upkeep overflow"))?;
+        }
+        let upkeep = upkeep.min(funds);
+        if upkeep > 0 {
+            funds -= upkeep;
+            charges.push((
+                LedgerCategory::Upkeep,
+                upkeep,
+                crate::saved::LEDGER_UPKEEP.into(),
+            ));
+        }
+        let mut crews = 0u64;
         for id in self.factories.keys().copied().collect::<Vec<_>>() {
             let mut factory = self.factories.remove(&id).expect("factory id");
             if !factory.enabled {
@@ -1250,10 +1744,16 @@ impl RegionalIndustry {
                         status: FactoryStatus::Stopped,
                         idle: Some(IdleReason::Disabled),
                         feeds: Vec::new(),
+                        wages_paid: false,
                     },
                 );
                 self.factories.insert(id, factory);
                 continue;
+            }
+            // OPS1: a resumed factory's crew is reassembled until its ready day.
+            let reassembling = factory.crew_ready_day.is_some_and(|d| next_day < d);
+            if !reassembling {
+                factory.crew_ready_day = None;
             }
             let ready_ports: Vec<bool> = factory
                 .feeds
@@ -1276,7 +1776,9 @@ impl RegionalIndustry {
                 .crew_count
                 .checked_mul(labor_rate)
                 .ok_or_else(|| error("labor overflow"))?;
-            if ready && running_cost.saturating_add(factory_labor) <= funds {
+            let wages_paid;
+            let idle;
+            if !reassembling && ready && running_cost.saturating_add(factory_labor) <= funds {
                 for feed in &mut factory.feeds {
                     subtract(&mut feed.stock, &feed.daily_stock)?;
                 }
@@ -1309,13 +1811,32 @@ impl RegionalIndustry {
                 factory.status = FactoryStatus::Running;
                 factory.waiting_days = 0;
                 produced.push(id);
+                wages_paid = true;
+                idle = None;
             } else {
-                factory.status = if ready {
-                    FactoryStatus::Stopped
+                // OPS1: a crew waiting for feeds or being reassembled draws
+                // its wages when the silver covers them. A factory whose feeds
+                // are ready but whose running costs and wages are not covered
+                // stops without wages (M14), as does an unpaid waiting crew.
+                wages_paid = (reassembling || !ready) && factory_labor <= funds;
+                if wages_paid {
+                    funds -= factory_labor;
+                    factory.status = FactoryStatus::Waiting;
+                    idle = Some(if reassembling {
+                        IdleReason::Reassembling
+                    } else {
+                        IdleReason::Feeds
+                    });
                 } else {
-                    FactoryStatus::Waiting
-                };
+                    factory.status = FactoryStatus::Stopped;
+                    idle = Some(IdleReason::Funds);
+                }
                 factory.waiting_days += 1;
+            }
+            if wages_paid {
+                crews = crews
+                    .checked_add(factory.crew_count)
+                    .ok_or_else(|| error("crew count overflow"))?;
             }
             let mut feed_days = Vec::with_capacity(factory.feeds.len());
             // Replenish one full lot per port. Freight stays physically owned in
@@ -1325,8 +1846,10 @@ impl RegionalIndustry {
                 let mut outcome = |replenishment| {
                     feed_days.push(FeedDay {
                         port: feed.port.clone(),
+                        material: feed.material,
                         ready: port_ready,
                         replenishment,
+                        arrival_day: None,
                     })
                 };
                 if contains(&feed.stock, &feed.daily_stock) {
@@ -1391,17 +1914,13 @@ impl RegionalIndustry {
                     }
                 }
             }
-            let idle = match factory.status {
-                FactoryStatus::Running => None,
-                FactoryStatus::Waiting => Some(IdleReason::Feeds),
-                FactoryStatus::Stopped => Some(IdleReason::Funds),
-            };
             days.insert(
                 id,
                 FactoryDay {
                     status: factory.status,
                     idle,
                     feeds: feed_days,
+                    wages_paid,
                 },
             );
             self.factories.insert(id, factory);
@@ -1450,6 +1969,17 @@ impl RegionalIndustry {
                 &delivered,
             )?;
         }
+        // OPS1: when the lots still on their way after today's arrivals arrive.
+        for (id, day) in &mut days {
+            for feed in &mut day.feeds {
+                feed.arrival_day = self
+                    .transit
+                    .iter()
+                    .find(|(_, t)| t.factory == *id && t.port == feed.port)
+                    .and_then(|(shipment, _)| self.logistics.shipments().get(shipment))
+                    .map(|s| s.arrival_day);
+            }
+        }
         for freight in external {
             ensure(freight.day() == self.day, "host freight calendar mismatch")?;
             freight.advance_day()?;
@@ -1475,6 +2005,7 @@ impl RegionalIndustry {
             arrived_shipments: arrivals,
             charges,
             factories: days,
+            crews,
         })
     }
     fn finish_physical(&mut self, region: &mut Region, pending: PendingStage) -> Result<StagedDay> {
@@ -1483,14 +2014,12 @@ impl RegionalIndustry {
             .ok_or_else(|| error("environment not staged"))?;
         self.day = pending.day;
         self.sync_projection(region)?;
-        let paid_people = self
-            .factories
-            .values()
-            .filter(|f| f.status == FactoryStatus::Running)
-            .try_fold(pending.extra, |n, f| {
-                n.checked_add(f.crew_count)
-                    .ok_or_else(|| error("crew count overflow"))
-            })?;
+        // OPS1: running, waiting and reassembling crews whose wages today's
+        // budget holds (M14 paid running crews only).
+        let paid_people = pending
+            .extra
+            .checked_add(pending.crews)
+            .ok_or_else(|| error("crew count overflow"))?;
         Ok(StagedDay {
             day: pending.day,
             produced: pending.produced,
@@ -2625,6 +3154,73 @@ mod integration_boundaries {
         ));
         assert_eq!(original, environment);
     }
+    /// OPS1: a lake is an intake only while it is fresh. Region 1's salt lake
+    /// is a choice only under a (made-up) limit above its salinity, with the
+    /// natural inflow as its flow and the region's lake node as its source.
+    #[test]
+    fn a_lake_is_an_intake_only_while_fresh() {
+        let mut region = chemifacta_world::Region::generate(0x4348454d).unwrap();
+        for report in chemifacta_industry::scenario::fully_surveyed_knowledge(&region)
+            .unwrap()
+            .reports()
+        {
+            region.apply_survey(report.clone()).unwrap();
+        }
+        let runtime = RegionalIndustry::new(&mut region).unwrap();
+        let topology = PublicScenario::build(&region, region.knowledge()).unwrap();
+        let shore = *topology.shores.values().next().unwrap();
+        let quote = runtime
+            .quote_build_scaled(
+                &region,
+                shore,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                0.25,
+            )
+            .unwrap();
+        let lake = runtime.environment().lake_node().unwrap();
+        let salinity =
+            dissolved_mg_per_kg(&runtime.environment().water_nodes()[&lake].stock).unwrap();
+        let bundled = OperationSettings::bundled().unwrap();
+        assert!(salinity > bundled.fresh_water_max_dissolved_mg_per_kg);
+        assert!(
+            quote
+                .intakes
+                .iter()
+                .all(|o| o.kind == WaterSourceKind::River
+                    && o.dissolved_mg_per_kg <= bundled.fresh_water_max_dissolved_mg_per_kg)
+        );
+        let permissive = OperationSettings {
+            fresh_water_max_dissolved_mg_per_kg: salinity,
+            ..bundled.clone()
+        };
+        let options = runtime
+            .water_intakes_with(&region, &topology, shore, &quote.feeds, &permissive)
+            .unwrap();
+        let option = options
+            .iter()
+            .find(|o| o.kind == WaterSourceKind::Lake)
+            .unwrap();
+        assert_eq!((option.node, option.water_node), (shore, lake));
+        assert_eq!(option.distance_km, 0.0);
+        let inflow: u128 = runtime
+            .environment()
+            .water_nodes()
+            .values()
+            .filter(|n| n.downstream == Some(lake))
+            .filter_map(|n| runtime.environment().reach_holdup(n.id))
+            .map(|h| h.0)
+            .sum();
+        assert_eq!(
+            option.flow_liters_per_day,
+            u64::try_from(inflow / 1_000_000_000).unwrap()
+        );
+        assert_eq!(
+            intake_terminal(&region, option).unwrap().origin,
+            Origin::Lake(region.truth().lakes()[0].id)
+        );
+    }
     #[test]
     fn cached_process_invalidates_settings_method_and_invalid_input() {
         let model = process_model().unwrap();
@@ -2669,6 +3265,7 @@ mod integration_boundaries {
             settings: stored(&SodaSettings::default()),
             ammonia_recovery_conditions: None,
             equipment_count: 0,
+            crew_ready_day: None,
             process_cache: ProcessCache::default(),
         };
         let first = factory.process(model).unwrap();

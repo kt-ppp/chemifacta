@@ -107,6 +107,8 @@ pub enum LedgerCategory {
     Loan,
     Repayment,
     Interest,
+    /// OPS1: daily upkeep of a region's factories.
+    Upkeep,
 }
 
 impl LedgerCategory {

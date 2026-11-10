@@ -18,6 +18,8 @@ pub const LEDGER_DISPOSAL: &str = "処分";
 /// Planet base establishment (W1); the same original the adapter books for
 /// construction, already mapped in saved_text.gd.
 pub const LEDGER_CONSTRUCTION: &str = "建設";
+/// OPS1: the daily upkeep of a region's factories.
+pub const LEDGER_UPKEEP: &str = "維持費";
 
 /// Ledger description of a loan's borrowing and repayments.
 pub(crate) fn loan_name(kind: crate::loan::LoanKind) -> &'static str {

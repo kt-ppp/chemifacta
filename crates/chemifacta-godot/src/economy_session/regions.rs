@@ -72,6 +72,15 @@ pub(super) fn publish_region_samples(
     Ok(ledger)
 }
 
+/// OPS1: a water intake chosen on the screen by its logistics node; a
+/// negative value takes the site's default intake.
+fn intake_arg(intake: i64) -> Result<Option<NodeId>, String> {
+    if intake < 0 {
+        return Ok(None);
+    }
+    Ok(Some(NodeId(u32::try_from(intake).map_err(err)?)))
+}
+
 fn region_arg(region: i64) -> Result<RegionNumber, String> {
     region_number(region)
 }
@@ -135,6 +144,39 @@ impl EconomySession {
         self.state = Some(next);
         Ok(())
     }
+    /// OPS1 「休止」 (`resume` false) or 「再開」 of a factory of any region.
+    fn factory_command(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        factory: i64,
+        resume: bool,
+    ) -> VarDictionary {
+        let (n, id) = match (region_arg(region), u64::try_from(factory).map_err(err)) {
+            (Ok(n), Ok(id)) => (n, id),
+            (Err(e), _) | (_, Err(e)) => return response(Err(e)),
+        };
+        let result = self.planet_command(world, |planet| {
+            let start_day = if resume {
+                Some(
+                    planet
+                        .resume_factory(n, id)
+                        .map_err(crate::planet_view::refusal)?,
+                )
+            } else {
+                planet
+                    .pause_factory(n, id)
+                    .map_err(crate::planet_view::refusal)?;
+                None
+            };
+            Ok(json!({"factory_id": id, "region": n, "start_day": start_day}))
+        });
+        match result {
+            Ok(v) => dictionary(v),
+            Err(Refusal::Player(message)) => failure("sandbox", &message),
+            Err(Refusal::Internal(detail)) => response(Err(detail)),
+        }
+    }
     /// The screen rule for building a factory outside region 1 (W3 design 2):
     /// the region needs a factory site.
     fn factory_site(&self, n: RegionNumber) -> Result<(), String> {
@@ -157,6 +199,7 @@ impl EconomySession {
         route: chemifacta_process::soda::SodaRoute,
         settings: chemifacta_process::soda::SodaSettings,
         capacity_factor: f64,
+        intake: Option<NodeId>,
     ) -> Result<
         (
             chemifacta_economy::regional::FactoryQuote,
@@ -167,13 +210,14 @@ impl EconomySession {
         self.factory_site(n)?;
         let planet = self.planet_ref()?;
         let quote = planet
-            .quote_factory(
+            .quote_factory_intake(
                 n,
                 NodeId(u32::try_from(candidate).map_err(err)?),
                 route,
                 settings,
                 chemifacta_economy::regional::FactorySize::Pilot,
                 capacity_factor,
+                intake,
             )
             .map_err(planet_error)?;
         Ok((
@@ -181,6 +225,7 @@ impl EconomySession {
             planet.region(n).map_err(planet_error)?.region().clone(),
         ))
     }
+    #[allow(clippy::too_many_arguments)] // The build inputs plus the intake.
     fn region_factory_build(
         &mut self,
         world: Gd<WorldSession>,
@@ -189,6 +234,7 @@ impl EconomySession {
         route: chemifacta_process::soda::SodaRoute,
         settings: chemifacta_process::soda::SodaSettings,
         capacity_factor: f64,
+        intake: Option<NodeId>,
     ) -> VarDictionary {
         if let Err(e) = self.factory_site(n) {
             return response(Err(e));
@@ -199,13 +245,14 @@ impl EconomySession {
         };
         let result = self.planet_command(world, |planet| {
             let id = planet
-                .build_factory(
+                .build_factory_intake(
                     n,
                     candidate,
                     route,
                     settings,
                     chemifacta_economy::regional::FactorySize::Pilot,
                     capacity_factor,
+                    intake,
                 )
                 .map_err(|e| Refusal::from(planet_error(e)))?;
             let start_day = planet
@@ -342,18 +389,46 @@ impl EconomySession {
         capacity_factor: f64,
         notebook: Gd<NotebookSession>,
     ) -> VarDictionary {
-        let n = match region_arg(region) {
-            Ok(n) => n,
-            Err(e) => return response(Err(e)),
+        self.quote_factory_intake_in(
+            world,
+            region,
+            candidate,
+            method,
+            conditions_json,
+            capacity_factor,
+            notebook,
+            -1,
+        )
+    }
+
+    /// OPS1: `quote_factory_known_in` with the water intake chosen by its
+    /// logistics node (`intake` < 0: the default intake of the site).
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The known quote inputs plus the intake.
+    fn quote_factory_intake_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        candidate: i64,
+        method: GString,
+        conditions_json: GString,
+        capacity_factor: f64,
+        notebook: Gd<NotebookSession>,
+        intake: i64,
+    ) -> VarDictionary {
+        let (n, intake) = match (region_arg(region), intake_arg(intake)) {
+            (Ok(n), Ok(intake)) => (n, intake),
+            (Err(e), _) | (_, Err(e)) => return response(Err(e)),
         };
         if n == HOME_REGION {
-            return self.quote_factory_known(
+            return self.quote_known_intake(
                 world,
                 candidate,
                 method,
                 conditions_json,
                 capacity_factor,
                 notebook,
+                intake,
             );
         }
         response((|| {
@@ -363,7 +438,7 @@ impl EconomySession {
                 .ammonia_recovery_conditions
                 .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
             let (quote, region) =
-                self.region_factory_quote(n, candidate, route, settings, capacity_factor)?;
+                self.region_factory_quote(n, candidate, route, settings, capacity_factor, intake)?;
             let mut value = known_factory_quote(
                 &quote,
                 self.live()?.economy.player_view().day,
@@ -388,25 +463,81 @@ impl EconomySession {
         conditions_json: GString,
         capacity_factor: f64,
     ) -> VarDictionary {
-        let n = match region_arg(region) {
-            Ok(n) => n,
-            Err(e) => return response(Err(e)),
+        self.build_factory_intake_in(
+            world,
+            region,
+            candidate,
+            method,
+            conditions_json,
+            capacity_factor,
+            -1,
+        )
+    }
+
+    /// OPS1: `build_factory_conditions_in` with the water intake (as in
+    /// `quote_factory_intake_in`). The intake is saved with the factory.
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The build inputs plus the intake.
+    fn build_factory_intake_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        candidate: i64,
+        method: GString,
+        conditions_json: GString,
+        capacity_factor: f64,
+        intake: i64,
+    ) -> VarDictionary {
+        let (n, intake) = match (region_arg(region), intake_arg(intake)) {
+            (Ok(n), Ok(intake)) => (n, intake),
+            (Err(e), _) | (_, Err(e)) => return response(Err(e)),
         };
         if n == HOME_REGION {
-            return self.build_factory_conditions(
+            return self.build_conditions_intake(
                 world,
                 candidate,
                 method,
                 conditions_json,
                 capacity_factor,
+                intake,
             );
         }
         match factory_conditions(&method.to_string(), &conditions_json.to_string()) {
-            Ok((route, settings)) => {
-                self.region_factory_build(world, n, candidate, route, settings, capacity_factor)
-            }
+            Ok((route, settings)) => self.region_factory_build(
+                world,
+                n,
+                candidate,
+                route,
+                settings,
+                capacity_factor,
+                intake,
+            ),
             Err(e) => response(Err(e)),
         }
+    }
+
+    /// OPS1 「休止」 of factory `factory` in region `region`: the crew is
+    /// disbanded (no wages); the upkeep is still paid.
+    #[func]
+    fn pause_factory_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        factory: i64,
+    ) -> VarDictionary {
+        self.factory_command(world, region, factory, false)
+    }
+
+    /// OPS1 「再開」: the crew is reassembled; `start_day` is the first day
+    /// the factory may produce.
+    #[func]
+    fn resume_factory_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        factory: i64,
+    ) -> VarDictionary {
+        self.factory_command(world, region, factory, true)
     }
 
     #[func]
@@ -429,7 +560,7 @@ impl EconomySession {
         response((|| {
             let (route, settings) = factory_settings(&method.to_string(), recovery)?;
             let (quote, region) =
-                self.region_factory_quote(n, candidate, route, settings, capacity_factor)?;
+                self.region_factory_quote(n, candidate, route, settings, capacity_factor, None)?;
             let mut value = crate::regional_view::quote_view(
                 &quote,
                 self.live()?.economy.player_view().day,
@@ -458,9 +589,15 @@ impl EconomySession {
             return self.build_factory_scaled(world, candidate, method, recovery, capacity_factor);
         }
         match factory_settings(&method.to_string(), recovery) {
-            Ok((route, settings)) => {
-                self.region_factory_build(world, n, candidate, route, settings, capacity_factor)
-            }
+            Ok((route, settings)) => self.region_factory_build(
+                world,
+                n,
+                candidate,
+                route,
+                settings,
+                capacity_factor,
+                None,
+            ),
             Err(e) => response(Err(e)),
         }
     }
@@ -516,8 +653,11 @@ impl EconomySession {
         if n == HOME_REGION {
             return response((|| {
                 let state = self.live()?;
-                let mut view =
-                    crate::regional_view::industry_view(self.regional.as_ref(), &state.product)?;
+                let mut view = crate::regional_view::industry_view(
+                    self.regional.as_ref(),
+                    &state.product,
+                    state.factory_days.get(&HOME_REGION),
+                )?;
                 sanitize_factory_state(
                     &mut view,
                     self.regional.as_ref(),
@@ -533,7 +673,11 @@ impl EconomySession {
         response((|| {
             let remote = self.remote(n)?;
             let empty = Vessel::empty(VesselSpec::beaker(1e6));
-            let mut view = crate::regional_view::industry_view(Some(&remote.runtime), &empty)?;
+            let mut view = crate::regional_view::industry_view(
+                Some(&remote.runtime),
+                &empty,
+                self.live()?.factory_days.get(&n),
+            )?;
             // W3.1: this region's own factory recovery readouts.
             sanitize_factory_state(
                 &mut view,

@@ -496,6 +496,7 @@ ledger.categories.fuel_materials,燃料・原料
 ledger.categories.wages,人件費
 ledger.categories.reagents,試薬
 ledger.categories.survey,調査
+ledger.categories.upkeep,維持費
 ledger.loan_names.small,小口
 ledger.loan_names.medium,中口
 ledger.loan_names.large,大口
@@ -1022,7 +1023,6 @@ regional_inventory.ready.label,工場
 regional_inventory.ready.label_2,倉庫
 regional_inventory.refresh.running,運転中
 regional_inventory.refresh.waiting,原料待ち
-regional_inventory.refresh.stopped,停止中
 regional_inventory.refresh.label,東 %.2f km・南 %.2f km
 regional_inventory.refresh.label_2,製品 %s %s/日
 regional_inventory.refresh.label_3,原料 %s %s/日
@@ -1050,6 +1050,30 @@ regional_inventory.sell_market.text,この操作はいまはできません。
 regional_inventory.sell_market.dialog_dialog_text,%s %s を %s の市場で売ります。推定価格は %s（純度 %s）。運ぶのに %d 日かかります。
 regional_inventory.method_name.text,アンモニア法
 regional_inventory.method_name.text_2,硫酸塩法
+factory_operation.status.stopped_funds,資金不足で停止中
+factory_operation.status.paused,休止中
+factory_operation.status.reassembling,班を集め直し中
+factory_operation.reason.water,%s を取れません。水源の水が、1 日に取れる量に足りません。
+factory_operation.reason.unavailable,%s の調達先に、もう原料がありません。別の調達先を調べてください。
+factory_operation.reason.deposit,%s の鉱床の残りが、1 日分に足りません。
+factory_operation.reason.freight_capacity,%s を運ぶ道の容量が足りません。
+factory_operation.reason.purchase_funds,%s を買う資金が足りません。
+factory_operation.reason.in_transit_day,%s を運んでいます（第 %d 日に届きます）。
+factory_operation.reason.in_transit,%s を運んでいます。
+factory_operation.reason.operating_funds,運転費と人件費を払う資金が足りないため、止まっています。資金が戻ると再開します。
+factory_operation.reason.paused,班を解散しています。「再開」を押すと、%d 日後に運転を始めます。
+factory_operation.reason.reassembling,班を集め直しています。第 %d 日に運転を始めます。
+factory_operation.button.pause,休止
+factory_operation.button.resume,再開
+factory_operation.button.cancel,やめる
+factory_operation.confirm.pause,%s を休止します。班を解散し、人件費はかからなくなります。設備の維持費は払い続けます。
+factory_operation.confirm.resume,%s を再開します。班を集め直すため、%d 日後に運転を始めます。
+factory_operation.factory_name,%sの工場（%s）
+factory_operation.intake.heading,取水口
+factory_operation.intake.option,%s 東 %.2f km・南 %.2f km（流量 %s m³/日）
+factory_operation.intake.river,川
+factory_operation.intake.lake,湖
+factory_operation.intake.low_flow,この取水口の流量は、工場が使う水の %s 倍しかありません。ほかの工場と取り合うと足りなくなります。
 research_notebook.stages.unobserved,· 未観測
 research_notebook.stages.observed,◉ 観測済み
 research_notebook.stages.candidate,○ 候補
@@ -1553,6 +1577,7 @@ RUST_REGIONAL_MATERIAL_RESIDUE,残渣
 RUST_REGIONAL_MATERIAL_WASTE,廃液
 RUST_REGIONAL_MATERIAL_RECOVERED_ACID,回収した塩酸
 RUST_REGIONAL_SOURCE_LOCATION,{}：東 {:.2} km・南 {:.2} km
+RUST_REGIONAL_ERROR_NO_WATER_INTAKE,この場所の近くには、工場が使う水を取れる水源がありません。
 RUST_ENVIRONMENT_PH_UNAVAILABLE,pH は推定できません（この水は、簡略化した計算の対象外です）
 RUST_LAB_SAMPLE_BRINE_B,塩湖の鹹水 B
 RUST_LAB_SAMPLE_BRINE_C,塩湖の鹹水 C
@@ -1696,6 +1721,7 @@ saved_text.recovery.prediction_hetp,等価段の高さ {center} m（±{half}）
 saved_text.recovery.prediction_efficiency,段効率 {center}（±{half}）
 saved_text.ledger.survey,調査
 saved_text.ledger.labor,人件費
+saved_text.ledger.upkeep,維持費
 saved_text.ledger.disposal,処分
 saved_text.ledger.method_sulfate,硫酸塩法
 saved_text.ledger.method_ammonia,アンモニア法

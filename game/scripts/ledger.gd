@@ -16,6 +16,7 @@ static var CATEGORIES: Dictionary:
 			"Sale": str(TranslationServer.translate("ledger.categories.sale")), "OrderReward": str(TranslationServer.translate("ledger.categories.order_reward")), "Construction": str(TranslationServer.translate("ledger.categories.construction")),
 			"FuelMaterials": str(TranslationServer.translate("ledger.categories.fuel_materials")), "Wages": str(TranslationServer.translate("ledger.categories.wages")), "Reagents": str(TranslationServer.translate("ledger.categories.reagents")), "Survey": str(TranslationServer.translate("ledger.categories.survey")),
 			"FuelAndRawMaterial": str(TranslationServer.translate("ledger.categories.fuel_materials")), "Labor": str(TranslationServer.translate("ledger.categories.wages")), "Reagent": str(TranslationServer.translate("ledger.categories.reagents")),
+			"upkeep": str(TranslationServer.translate("ledger.categories.upkeep")), "Upkeep": str(TranslationServer.translate("ledger.categories.upkeep")),
 		}
 var state: Dictionary = {}
 var _income: Label
@@ -163,8 +164,9 @@ func render_entries(entries: Array) -> bool:
 			nodes.append(_row_nodes[prefix + removed + from_old])
 			continue
 		var entry: Dictionary = entries[index]
-		# Only entries booked to a planet region need the planet's names.
-		if names == null and entry.get("region") is Dictionary:
+		# Only entries booked to a planet region need the planet's names
+		# (OPS1: upkeep always names its region, region 1 included).
+		if names == null and (entry.get("region") is Dictionary or _is_upkeep(entry)):
 			names = region_names()
 		var row := _row(entry, {} if names == null else names)
 		created[index] = true
@@ -191,7 +193,10 @@ func render_entries(entries: Array) -> bool:
 func row_text(entry: Dictionary, names: Dictionary) -> PackedStringArray:
 	var category := str(entry.get("category", ""))
 	var category_label := str(CATEGORIES.get(category, category if category in CATEGORIES.values() else tr("ledger.refresh.category_label")))
-	category_label = region_item(category_label, entry.get("region"), names)
+	var region: Variant = entry.get("region")
+	# OPS1 「維持費（{地域名}）」: region-1 upkeep carries no stored region.
+	if _is_upkeep(entry) and not region is Dictionary: region = {"region": 1}
+	category_label = region_item(category_label, region, names)
 	var description := SavedText.ledger(entry.get("description", ""))
 	var summary: Variant = entry.get("summary")
 	if summary is Dictionary:
@@ -227,6 +232,9 @@ func _row(entry: Dictionary, names: Dictionary) -> PanelContainer:
 	var amount_label := _cells(line, text[0], text[1], text[2], text[3])
 	amount_label.add_theme_color_override("font_color", Color("E3564C") if amount < 0 else Color("6CC96B"))
 	return row_panel
+
+static func _is_upkeep(entry: Dictionary) -> bool:
+	return str(entry.get("category", "")) in ["upkeep", "Upkeep"]
 
 ## Region names by planet region number, from the native planet view.
 func region_names() -> Dictionary:

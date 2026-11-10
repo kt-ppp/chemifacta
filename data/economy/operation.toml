@@ -1,0 +1,32 @@
+# OPS1: factory operation rules (docs/design/factory-operation.md).
+# Every value except the fresh-water limit (sourced below) is a provisional
+# game setting (E), not a measured or historical figure. They are compiled into the economy crate and are not part of any
+# save: changing one changes the rules for every game, old saves included.
+schema_version = 1
+classification = "game_setting"
+source = "docs/design/factory-operation.md (OPS1). Upkeep rate: the lower end of the 2-10% of fixed capital per year that chemical engineering cost estimates use for maintenance and repairs (Peters & Timmerhaus, Plant Design and Economics for Chemical Engineers; edition and page not verified, so an estimate: docs/economy/OPS1.md)."
+limitations = "One flat rate for every factory, size and age. No wear, breakdowns, insurance, property tax or plant overhead. Unpaid upkeep is not carried over. Water intakes are the public river intake points and the shore point of a fresh lake, nothing else; saline water is never desalinated for free."
+
+# Upkeep: every factory pays construction cost x percent / 100 / days_per_year
+# every day, whatever its state (integer silver, rounded down).
+upkeep_percent_per_year = 2
+days_per_year = 365
+
+# A paused factory's crew is disbanded. After 「再開」 the crew needs this many
+# days (with wages, without production) before the factory runs again.
+crew_reassembly_days = 3
+
+# Water intake choices: sources whose natural flow covers the factory's daily
+# withdrawal, nearest first (by road), at most this many.
+intake_candidates = 5
+# Default intake: the nearest source whose flow is at least this many times
+# the withdrawal; otherwise the source with the largest flow.
+intake_default_flow_ratio = 10
+# Only fresh water is a water intake (coordinator decision, OPS1): dissolved
+# solids (every dissolved species, mg per kg of water) at most this value.
+# Source (confirmed 2026-11-10): USGS Water Science School, "Saline Water and
+# Salinity" - "Fresh water - Less than 1,000 ppm" (by weight),
+# https://www.usgs.gov/special-topics/water-science-school/science/saline-water-and-salinity
+# A salt lake or the sea (about 35,000 ppm) is never an intake: the upstream
+# purification approximation would turn it into free distilled water.
+fresh_water_max_dissolved_mg_per_kg = 1000

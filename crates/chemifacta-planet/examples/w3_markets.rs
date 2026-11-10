@@ -10,10 +10,12 @@
 //! the city market; B = up to the city's daily demand to the market and the
 //! rest to the city's merchant (refused once its monthly cap is used up; the
 //! lot then waits in the warehouse). Costs are the region's own ledger lines
-//! (raw materials, freight, disposal) plus the crew (crew × wage), since the
-//! economy books wages institution-wide. Construction and loans are reported
-//! apart; nothing is tuned to a target. Every value is a provisional game
-//! setting (planet.toml, BAL2, SX1), not a historical result.
+//! (raw materials, freight, disposal; OPS1: and the upkeep) plus the crew's
+//! wages on the days the crew was paid (OPS1: running and waiting days; the
+//! economy books wages institution-wide, so they are counted from the day
+//! reports). Construction and loans are reported apart; nothing is tuned to
+//! a target. Every value is a provisional game setting (planet.toml, BAL2,
+//! SX1, OPS1), not a historical result.
 use chemifacta_economy::{
     Economy, EconomyError, LedgerCategory,
     regional::{FactorySize, RegionalError},
@@ -33,6 +35,9 @@ struct Tally {
     revenue: u64,
     costs: u64,
     days_running: u64,
+    /// OPS1: days the crew drew wages, and the region's upkeep lines.
+    wage_days: u64,
+    upkeep: u64,
 }
 
 fn survey(world: &mut World, region: RegionNumber) {
@@ -193,6 +198,9 @@ fn run(days: u64, factor: f64, rule_b: bool) -> Vec<(RegionNumber, u64, u64, Tal
         for (i, (n, id, _)) in factories.iter().enumerate() {
             let t = &mut tally[i];
             let factory = &world.region(*n).unwrap().industry().factories()[id];
+            if report.regions[n].factories[id].wages_paid {
+                t.wage_days += 1;
+            }
             // Only days the plant really produced (it waits without feed).
             if report.regions[n].produced.contains(id) {
                 t.produced_kg += factory.product_kg_per_day;
@@ -258,12 +266,19 @@ fn run(days: u64, factor: f64, rule_b: bool) -> Vec<(RegionNumber, u64, u64, Tal
                 })
                 .map(|e| e.amount.unsigned_abs())
                 .sum();
+            t.upkeep = ledger
+                .iter()
+                .filter(|e| {
+                    e.day > start && e.region.region == *n && e.category == LedgerCategory::Upkeep
+                })
+                .map(|e| e.amount.unsigned_abs())
+                .sum();
             let crew = world.region(*n).unwrap().industry().factories()[id].crew_count;
             let pop = world.region(*n).unwrap().region().truth().cities()[0].population;
             (
                 *n,
                 *construction,
-                crew * wage,
+                crew * wage * t.wage_days,
                 t,
                 demand_kg(&world, *n),
                 pop as f64,
@@ -287,18 +302,20 @@ fn main() {
     ] {
         println!("rule {label}; design factor {factor}; {days} days after warm-up");
         println!(
-            "region,population,demand_kg_day,construction,running_days,produced_kg_day,market_kg_day,export_kg_day,revenue_day,materials_freight_disposal_day,crew_day,operating_net_day,payback_years"
+            "region,population,demand_kg_day,construction,running_days,produced_kg_day,market_kg_day,export_kg_day,revenue_day,materials_freight_disposal_day,crew_day,upkeep_day,operating_net_day,payback_years"
         );
-        for (n, construction, crew_day, t, demand, population) in run(days, factor, rule_b) {
+        for (n, construction, wages, t, demand, population) in run(days, factor, rule_b) {
             let d = days as f64;
-            let net = (t.revenue as f64 - t.costs as f64) / d - crew_day as f64;
+            let crew_day = wages as f64 / d;
+            let upkeep_day = t.upkeep as f64 / d;
+            let net = (t.revenue as f64 - t.costs as f64) / d - crew_day - upkeep_day;
             let payback = if net > 0.0 {
                 format!("{:.2}", construction as f64 / (net * 365.0))
             } else {
                 "none".into()
             };
             println!(
-                "{n},{population:.0},{demand:.1},{construction},{},{:.1},{:.1},{:.1},{:.1},{:.1},{crew_day},{net:.1},{payback}",
+                "{n},{population:.0},{demand:.1},{construction},{},{:.1},{:.1},{:.1},{:.1},{:.1},{crew_day:.1},{upkeep_day:.1},{net:.1},{payback}",
                 t.days_running,
                 t.produced_kg / d,
                 t.market_kg / d,

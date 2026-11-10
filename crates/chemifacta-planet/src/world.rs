@@ -415,15 +415,39 @@ impl World {
         size: FactorySize,
         design_factor: f64,
     ) -> Result<FactoryQuote> {
+        self.quote_factory_intake(
+            number,
+            candidate,
+            route,
+            settings,
+            size,
+            design_factor,
+            None,
+        )
+    }
+    /// `quote_factory` with the water intake chosen by its logistics node
+    /// (OPS1); None takes the default intake.
+    #[allow(clippy::too_many_arguments)] // quote_factory plus the intake.
+    pub fn quote_factory_intake(
+        &self,
+        number: RegionNumber,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+    ) -> Result<FactoryQuote> {
         self.factory_allowed(number)?;
         let state = self.region(number)?;
-        Ok(state.industry.quote_build_scaled(
+        Ok(state.industry.quote_build_intake(
             &state.region,
             candidate,
             route,
             settings,
             size,
             design_factor,
+            intake,
         )?)
     }
     /// Build an M14 factory in a region. Outside region 1 this needs a
@@ -438,19 +462,51 @@ impl World {
         size: FactorySize,
         design_factor: f64,
     ) -> Result<u64> {
+        self.build_factory_intake(
+            number,
+            candidate,
+            route,
+            settings,
+            size,
+            design_factor,
+            None,
+        )
+    }
+    /// `build_factory` with the water intake chosen as in
+    /// `quote_factory_intake` (OPS1).
+    #[allow(clippy::too_many_arguments)] // build_factory plus the intake.
+    pub fn build_factory_intake(
+        &mut self,
+        number: RegionNumber,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+    ) -> Result<u64> {
         self.factory_allowed(number)?;
         self.with_region(number, |region, industry, economy| {
-            Ok(industry.build_scaled_in(
+            Ok(industry.build_intake_in(
                 region,
                 candidate,
                 route,
                 settings,
                 size,
                 design_factor,
+                intake,
                 economy,
                 ledger_region(number),
             )?)
         })
+    }
+    /// OPS1 「休止」 of a factory in region `number`.
+    pub fn pause_factory(&mut self, number: RegionNumber, factory: u64) -> Result<()> {
+        self.with_region(number, |_, industry, _| Ok(industry.pause(factory)?))
+    }
+    /// OPS1 「再開」: returns the first day the factory may produce.
+    pub fn resume_factory(&mut self, number: RegionNumber, factory: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, _| Ok(industry.resume(factory)?))
     }
 
     /// The W3 market settings of `number`'s city: the slot's provisional

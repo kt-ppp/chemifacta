@@ -103,15 +103,33 @@ func regional_state(region: int = -1) -> Dictionary:
 	if session == null or not session.has_method("get_regional_state_known_in"): return {}
 	return session.call("get_regional_state_known_in", RegionWorkspace.region if region < 0 else region)
 
-func quote_factory_conditions(candidate: int, method: String, conditions: Dictionary, capacity_factor: float = 1.0) -> Dictionary:
+## `intake` is the logistics node of the chosen water intake (OPS1);
+## -1 takes the site's default intake.
+func quote_factory_conditions(candidate: int, method: String, conditions: Dictionary, capacity_factor: float = 1.0, intake: int = -1) -> Dictionary:
 	ensure_session()
 	RegionWorkspace.ensure_data()
-	return session.call("quote_factory_known_in", RegionWorkspace.session, RegionWorkspace.region, candidate, method, JSON.stringify(conditions), capacity_factor, NotebookWorkspace.notebook)
+	return session.call("quote_factory_intake_in", RegionWorkspace.session, RegionWorkspace.region, candidate, method, JSON.stringify(conditions), capacity_factor, NotebookWorkspace.notebook, intake)
 
-func build_factory_conditions(candidate: int, method: String, conditions: Dictionary, capacity_factor: float = 1.0) -> Dictionary:
-	var result: Dictionary = session.call("build_factory_conditions_in", RegionWorkspace.session, RegionWorkspace.region, candidate, method, JSON.stringify(conditions), capacity_factor)
+func build_factory_conditions(candidate: int, method: String, conditions: Dictionary, capacity_factor: float = 1.0, intake: int = -1) -> Dictionary:
+	var result: Dictionary = session.call("build_factory_intake_in", RegionWorkspace.session, RegionWorkspace.region, candidate, method, JSON.stringify(conditions), capacity_factor, intake)
 	if result.get("ok", false):
 		RegionWorkspace.refresh_view()
+		changed.emit()
+	return result
+
+## OPS1 「休止」 / 「再開」 of a factory of `region` (its crew is disbanded or
+## reassembled; the native planet keeps the rule).
+func pause_factory(region: int, factory: int) -> Dictionary:
+	return _factory_command("pause_factory_in", region, factory)
+
+func resume_factory(region: int, factory: int) -> Dictionary:
+	return _factory_command("resume_factory_in", region, factory)
+
+func _factory_command(method: String, region: int, factory: int) -> Dictionary:
+	ensure_session()
+	RegionWorkspace.ensure_data()
+	var result: Dictionary = session.call(method, RegionWorkspace.session, region, factory)
+	if result.get("ok", false):
 		changed.emit()
 	return result
 

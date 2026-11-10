@@ -687,7 +687,8 @@ fn sized_runtime_pays_crew_keeps_lab_charge_and_roundtrips_all_mass() {
             let report = runtime
                 .advance_day_with_equipment(&mut region, &mut account, 11)
                 .unwrap();
-            let crew = if report.produced.contains(&id) {
+            let running = report.produced.contains(&id);
+            if running {
                 active_days += 1;
                 let product = runtime.factories()[&id].outputs["product"]
                     .total()
@@ -697,15 +698,18 @@ fn sized_runtime_pays_crew_keeps_lab_charge_and_roundtrips_all_mass() {
                     runtime.warehouse()[&id].total().unwrap().0 - before,
                     product
                 );
-                runtime.factories()[&id].crew_count
-            } else {
-                0
-            };
+            }
+            // OPS1: the crew draws wages while it runs and while it waits for
+            // feeds (capital covers both here), not only on production days.
+            let day = &report.factories[&id];
+            assert!(day.wages_paid);
+            assert_eq!(running, day.idle.is_none());
+            let crew = runtime.factories()[&id].crew_count;
             assert_eq!(
                 report.economy.labor_cost,
                 account.labor_quote(11 + crew).unwrap()
             );
-            let expected_heat = if crew > 0 {
+            let expected_heat = if running {
                 (metrics.external_heating_gj_per_t * runtime.factories()[&id].product_kg_per_day
                     / 1000.0
                     * chemifacta_industry::Costs::bundled()

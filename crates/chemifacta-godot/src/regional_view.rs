@@ -3,11 +3,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use chemifacta_core::{element::ElementTable, formula::Formula};
-use chemifacta_economy::regional::{FactoryMethod, FactoryQuote, RegionalIndustry};
+use chemifacta_economy::regional::{
+    FactoryMethod, FactoryQuote, FactoryReason, OperationSettings, RegionalIndustry,
+    WaterSourceKind,
+};
 use chemifacta_environment::{Point, Stock};
 use chemifacta_industry::Material;
 use chemifacta_lab::{ChemicalAmount, Vessel, VesselSpec};
 use chemifacta_world::Region;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 pub(crate) fn stock_rows(stock: &Stock) -> Vec<Value> {
@@ -53,10 +57,80 @@ pub(crate) fn quote_view(quote: &FactoryQuote, day: u64, region: &Region) -> Val
         }));
     }
     let sources: Vec<_> = supplies.into_values().collect();
-    json!({"ok":true,"candidate_id":quote.candidate.0,"x_m":quote.position.x_m,"z_m":quote.position.z_m,
+    let mut view = json!({"ok":true,"candidate_id":quote.candidate.0,"x_m":quote.position.x_m,"z_m":quote.position.z_m,
         "method":method_name(quote.method),"method_code":method_code(quote.method),"construction_cost":quote.construction_silver,"sources":sources,
         "size":quote.size,"equipment_count":quote.equipment_count,"capacity_factor":quote.capacity_factor,
-        "start_day":day+1,"product_kg_per_day":quote.product_kg_per_day})
+        "start_day":day+1,"product_kg_per_day":quote.product_kg_per_day});
+    add_intakes(&mut view, quote);
+    view
+}
+/// OPS1: the site's water intake choices (public: mapped water bodies and
+/// their natural flow), the chosen one, the daily withdrawal and upkeep.
+pub(crate) fn add_intakes(view: &mut Value, quote: &FactoryQuote) {
+    let withdrawal = quote.water_liters_per_day;
+    view["intakes"] = quote
+        .intakes
+        .iter()
+        .map(|o| {
+            json!({"node":o.node.0,"kind":intake_kind_code(o.kind),"x_m":o.position.x_m,"z_m":o.position.z_m,
+                "flow_m3_per_day":o.flow_liters_per_day as f64 / 1000.0,
+                "flow_ratio":o.flow_ratio(withdrawal),"distance_km":o.distance_km,
+                "transport_cost":o.transport_silver_per_day,"transport_days":o.transport_days})
+        })
+        .collect::<Vec<_>>()
+        .into();
+    view["intake_index"] = json!(quote.intake);
+    view["water_m3_per_day"] = json!(withdrawal as f64 / 1000.0);
+    view["upkeep_per_day"] = json!(quote.upkeep_silver_per_day);
+    view["intake_default_flow_ratio"] = json!(
+        OperationSettings::bundled()
+            .map(|o| o.intake_default_flow_ratio)
+            .unwrap_or(10)
+    );
+}
+fn intake_kind_code(kind: WaterSourceKind) -> &'static str {
+    match kind {
+        WaterSourceKind::River => "river",
+        WaterSourceKind::Lake => "lake",
+    }
+}
+/// OPS1: the saved codes of a factory's last day (why it did not produce).
+/// The sentences are built by the screen from the catalog.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SavedFactoryDay {
+    /// The regional day the codes describe.
+    pub(crate) day: u64,
+    pub(crate) reasons: Vec<FactoryReason>,
+}
+/// The codes of a planet day's factories worth saving (those with reasons).
+pub(crate) fn saved_factory_days(
+    day: u64,
+    factories: &BTreeMap<u64, chemifacta_economy::regional::FactoryDay>,
+) -> BTreeMap<u64, SavedFactoryDay> {
+    factories
+        .iter()
+        .filter_map(|(&id, d)| {
+            let reasons = d.reasons();
+            (!reasons.is_empty()).then_some((id, SavedFactoryDay { day, reasons }))
+        })
+        .collect()
+}
+fn reason_view(reason: &FactoryReason) -> Value {
+    let (kind, material, arrival) = match reason {
+        FactoryReason::Water { material } => ("water", Some(*material), None),
+        FactoryReason::Unavailable { material } => ("unavailable", Some(*material), None),
+        FactoryReason::DepositInsufficient { material } => ("deposit", Some(*material), None),
+        FactoryReason::FreightCapacity { material } => ("freight_capacity", Some(*material), None),
+        FactoryReason::PurchaseFunds { material } => ("purchase_funds", Some(*material), None),
+        FactoryReason::InTransit {
+            material,
+            arrival_day,
+        } => ("in_transit", Some(*material), *arrival_day),
+        FactoryReason::OperatingFunds => ("operating_funds", None, None),
+        FactoryReason::Missing { material } => ("missing", Some(*material), None),
+    };
+    json!({"kind":kind,"material":material.map(material_label),"arrival_day":arrival})
 }
 /// Display name of a regional feed or product (the upstream crate keeps only
 /// the ledger's stored original, `chemifacta_economy::saved::material`).
@@ -92,18 +166,29 @@ fn method_code(method: chemifacta_economy::regional::FactoryMethod) -> &'static 
         chemifacta_economy::regional::FactoryMethod::Ammonia => "ammonia",
     }
 }
-fn status_code(status: chemifacta_economy::regional::FactoryStatus) -> &'static str {
-    match status {
-        chemifacta_economy::regional::FactoryStatus::Running => "running",
-        chemifacta_economy::regional::FactoryStatus::Waiting => "waiting",
-        chemifacta_economy::regional::FactoryStatus::Stopped => "stopped",
+/// OPS1 status code of a factory: its player state (paused, crew being
+/// reassembled) before its last day's status (`stopped`: short of silver).
+fn status_code(factory: &chemifacta_economy::regional::Factory) -> &'static str {
+    use chemifacta_economy::regional::FactoryStatus;
+    if factory.paused() {
+        return "paused";
+    }
+    if factory.reassembly_until().is_some() {
+        return "reassembling";
+    }
+    match factory.status {
+        FactoryStatus::Running => "running",
+        FactoryStatus::Waiting => "waiting",
+        FactoryStatus::Stopped => "stopped",
     }
 }
 pub(crate) fn industry_view(
     runtime: Option<&RegionalIndustry>,
     legacy: &Vessel,
+    days: Option<&BTreeMap<u64, SavedFactoryDay>>,
 ) -> Result<Value, String> {
     let mut factories = Vec::new();
+    let operation = OperationSettings::bundled().map_err(|e| e.to_string())?;
     if let Some(runtime) = runtime {
         for factory in runtime.factories().values() {
             let inputs: Vec<_>=factory.feeds.iter().map(|f|Ok(json!({"component":material_label(f.material),"kg_per_day":f.daily_stock.total().map_err(|e|e.to_string())?.0 as f64/1e9}))).collect::<Result<_,String>>()?;
@@ -126,8 +211,29 @@ pub(crate) fn industry_view(
                 })
                 .map(|f| material_label(f.material))
                 .collect();
+            let status = status_code(factory);
+            // OPS1: the water intake the factory was built with (its water
+            // ports' source point; saves from before OPS1 keep theirs).
+            let intake = factory
+                .feeds
+                .iter()
+                .find(|f| f.material == Material::Water)
+                .and_then(|f| {
+                    let node = runtime.logistics().network().nodes().get(&f.source.node)?;
+                    Some(json!({"node":f.source.node.0,"x_m":node.position.x_m,"z_m":node.position.z_m,
+                        "kind":if matches!(f.source.origin, chemifacta_industry::Origin::Lake(_)) {"lake"} else {"river"}}))
+                });
+            // The last day's reasons, while they still describe this factory.
+            let reasons: Vec<_> = days
+                .and_then(|d| d.get(&factory.id))
+                .filter(|d| d.day == runtime.day() && matches!(status, "waiting" | "stopped"))
+                .map(|d| d.reasons.iter().map(reason_view).collect())
+                .unwrap_or_default();
             factories.push(json!({"id":factory.id,"x_m":factory.position.x_m,"z_m":factory.position.z_m,
-                "method":method_name(factory.method),"method_code":method_code(factory.method),"status":status_code(factory.status),"product_kg_per_day":factory.product_kg_per_day,
+                "method":method_name(factory.method),"method_code":method_code(factory.method),"status":status,"reasons":reasons,"intake":intake,
+                "crew_ready_day":factory.reassembly_until(),"reassembly_days":operation.crew_reassembly_days,
+                "upkeep_per_day":factory.upkeep_silver_per_day().map_err(|e| e.to_string())?,
+                "product_kg_per_day":factory.product_kg_per_day,
                 "operating_cost_per_day":factory.operating_silver_per_day,"inputs":inputs,"emissions":emissions,
                 "size":factory.size,"capacity_factor":factory.capacity_factor,
                 "ammonia_recovery_conditions":factory.ammonia_recovery_conditions,

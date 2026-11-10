@@ -1,0 +1,101 @@
+diff --git a/crates/chemifacta-economy/src/lib.rs b/crates/chemifacta-economy/src/lib.rs
+index 35a3e47..4c830d9 100644
+--- a/crates/chemifacta-economy/src/lib.rs
++++ b/crates/chemifacta-economy/src/lib.rs
+@@ -98,6 +98,8 @@ pub enum LedgerCategory {
+     Loan,
+     Repayment,
+     Interest,
++    /// OPS1: daily upkeep of a region's factories.
++    Upkeep,
+ }
+ 
+ impl LedgerCategory {
+diff --git a/crates/chemifacta-economy/src/regional.rs b/crates/chemifacta-economy/src/regional.rs
+index 1b4429e..35217a8 100644
+--- a/crates/chemifacta-economy/src/regional.rs
++++ b/crates/chemifacta-economy/src/regional.rs
+@@ -1123,6 +1123,30 @@ impl RegionalIndustry {
+         let costs = bundled_costs()?;
+         let labor_rate = economy.labor_quote(1)?;
+         let mut funds = *budget;
++        // OPS1: every factory's upkeep (construction x 2% / 365, rounded down)
++        // comes first; only what the silver covers is paid.
++        let mut upkeep = 0u64;
++        for factory in self.factories.values() {
++            let settings = factory.soda_settings();
++            let route = factory.method.route();
++            let graph = settings.flowsheet(model, route)?;
++            let construction = charge_value(chemifacta_industry::capital::estimated_construction_cost(
++                graph.nodes.len() as u64,
++                route,
++                &settings,
++                factory.size.dimensions_scaled(factory.capacity_factor)?,
++                model,
++            )?)?;
++            upkeep = upkeep
++                .checked_add((u128::from(construction) * 2 / 36500) as u64)
++                .ok_or_else(|| error("upkeep overflow"))?;
++        }
++        let upkeep = upkeep.min(funds);
++        if upkeep > 0 {
++            funds -= upkeep;
++            charges.push((LedgerCategory::Upkeep, upkeep, crate::saved::LEDGER_UPKEEP.into()));
++        }
++        let mut crews = 0u64;
+         for id in self.factories.keys().copied().collect::<Vec<_>>() {
+             let mut factory = self.factories.remove(&id).expect("factory id");
+             if !factory.enabled {
+@@ -1182,11 +1206,18 @@ impl RegionalIndustry {
+                 factory.status = FactoryStatus::Running;
+                 factory.waiting_days = 0;
+                 produced.push(id);
++                crews += factory.crew_count;
+             } else {
+-                factory.status = if ready {
+-                    FactoryStatus::Stopped
+-                } else {
++                // OPS1: a crew waiting for feeds draws its wages when covered.
++                let wages = !ready && factory_labor <= funds;
++                if wages {
++                    funds -= factory_labor;
++                    crews += factory.crew_count;
++                }
++                factory.status = if wages {
+                     FactoryStatus::Waiting
++                } else {
++                    FactoryStatus::Stopped
+                 };
+                 factory.waiting_days += 1;
+             }
+@@ -1305,14 +1336,9 @@ impl RegionalIndustry {
+         })?;
+         self.day = next_day;
+         self.sync_projection(region)?;
+-        let paid_people = self
+-            .factories
+-            .values()
+-            .filter(|f| f.status == FactoryStatus::Running)
+-            .try_fold(extra, |n, f| {
+-                n.checked_add(f.crew_count)
+-                    .ok_or_else(|| error("crew count overflow"))
+-            })?;
++        let paid_people = extra
++            .checked_add(crews)
++            .ok_or_else(|| error("crew count overflow"))?;
+         *budget = funds;
+         Ok(StagedDay {
+             day: next_day,
+diff --git a/crates/chemifacta-economy/src/saved.rs b/crates/chemifacta-economy/src/saved.rs
+index c5ff42b..ec5b197 100644
+--- a/crates/chemifacta-economy/src/saved.rs
++++ b/crates/chemifacta-economy/src/saved.rs
+@@ -13,6 +13,8 @@ use chemifacta_industry::Material;
+ 
+ pub const LEDGER_SURVEY: &str = "調査";
+ pub const LEDGER_LABOR: &str = "人件費";
++/// OPS1: the daily upkeep of a region's factories.
++pub const LEDGER_UPKEEP: &str = "維持費";
+ pub const LEDGER_TRANSPORT: &str = "輸送";
+ pub const LEDGER_DISPOSAL: &str = "処分";
+ /// Planet base establishment (W1); the same original the adapter books for

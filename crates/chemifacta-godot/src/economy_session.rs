@@ -51,6 +51,11 @@ struct State {
     /// each ledger is validated against its region on load.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     region_samples: BTreeMap<u32, SampleLedger>,
+    /// OPS1: why each factory did not produce on the last day, as saved codes
+    /// by planet region and factory id (only factories with a reason). The
+    /// screen builds the sentences from the catalog.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    factory_days: BTreeMap<u32, BTreeMap<u64, crate::regional_view::SavedFactoryDay>>,
 }
 
 fn home_region() -> u32 {
@@ -164,6 +169,7 @@ impl State {
             factory_recovery_history: Vec::new(),
             planet_json: None,
             region_samples: BTreeMap::new(),
+            factory_days: BTreeMap::new(),
         })
     }
     fn view(&self) -> Result<Value, String> {
@@ -248,6 +254,15 @@ impl State {
         }
         self.economy.validate().map_err(econ_error)?;
         let current_day = self.economy.player_view().day;
+        // OPS1: reason codes describe a simulated day of a planet region.
+        if self.factory_days.iter().any(|(&n, days)| {
+            n == 0
+                || days
+                    .values()
+                    .any(|d| d.day >= current_day || d.reasons.is_empty())
+        }) {
+            return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
+        }
         let mut previous = None;
         for measurement in &self.factory_recovery_history {
             measurement.validate(current_day)?;
@@ -844,6 +859,9 @@ impl EconomySession {
                 .live()
                 .map(|s| s.product.clone())
                 .unwrap_or_else(|_| Vessel::empty(VesselSpec::beaker(1e6))),
+            self.live()
+                .ok()
+                .and_then(|s| s.factory_days.get(&HOME_REGION)),
         ))
     }
 
@@ -853,8 +871,11 @@ impl EconomySession {
     fn get_regional_state_known(&self) -> VarDictionary {
         response((|| {
             let state = self.live()?;
-            let mut view =
-                crate::regional_view::industry_view(self.regional.as_ref(), &state.product)?;
+            let mut view = crate::regional_view::industry_view(
+                self.regional.as_ref(),
+                &state.product,
+                state.factory_days.get(&HOME_REGION),
+            )?;
             sanitize_factory_state(
                 &mut view,
                 self.regional.as_ref(),
@@ -1033,6 +1054,28 @@ impl EconomySession {
         capacity_factor: f64,
         notebook: Gd<NotebookSession>,
     ) -> VarDictionary {
+        self.quote_known_intake(
+            world,
+            candidate,
+            method,
+            conditions_json,
+            capacity_factor,
+            notebook,
+            None,
+        )
+    }
+    /// `quote_factory_known` with the water intake (OPS1; None: default).
+    #[allow(clippy::too_many_arguments)] // The quote inputs plus the intake.
+    pub(crate) fn quote_known_intake(
+        &self,
+        world: Gd<WorldSession>,
+        candidate: i64,
+        method: GString,
+        conditions_json: GString,
+        capacity_factor: f64,
+        notebook: Gd<NotebookSession>,
+        intake: Option<NodeId>,
+    ) -> VarDictionary {
         response((|| {
             let mut snapshot = world.bind().world_snapshot()?;
             let runtime = match &self.regional {
@@ -1050,13 +1093,14 @@ impl EconomySession {
                 self.live()?.economy.clone(),
             )?;
             let quote = planet
-                .quote_factory(
+                .quote_factory_intake(
                     chemifacta_planet::HOME_REGION,
                     NodeId(u32::try_from(candidate).map_err(err)?),
                     route,
                     settings,
                     chemifacta_economy::regional::FactorySize::Pilot,
                     capacity_factor,
+                    intake,
                 )
                 .map_err(planet_error)?;
             Ok(known_factory_quote(
@@ -1073,11 +1117,30 @@ impl EconomySession {
     #[func]
     fn build_factory_conditions(
         &mut self,
+        world: Gd<WorldSession>,
+        candidate: i64,
+        method: GString,
+        conditions_json: GString,
+        capacity_factor: f64,
+    ) -> VarDictionary {
+        self.build_conditions_intake(
+            world,
+            candidate,
+            method,
+            conditions_json,
+            capacity_factor,
+            None,
+        )
+    }
+    /// `build_factory_conditions` with the water intake (OPS1).
+    pub(crate) fn build_conditions_intake(
+        &mut self,
         mut world: Gd<WorldSession>,
         candidate: i64,
         method: GString,
         conditions_json: GString,
         capacity_factor: f64,
+        intake: Option<NodeId>,
     ) -> VarDictionary {
         response((|| {
             let mut snapshot = world.bind().world_snapshot()?;
@@ -1091,13 +1154,14 @@ impl EconomySession {
             let mut planet =
                 self.planet_with(snapshot.region.clone(), runtime, next.economy.clone())?;
             let id = planet
-                .build_factory(
+                .build_factory_intake(
                     chemifacta_planet::HOME_REGION,
                     NodeId(u32::try_from(candidate).map_err(err)?),
                     route,
                     settings,
                     chemifacta_economy::regional::FactorySize::Pilot,
                     capacity_factor,
+                    intake,
                 )
                 .map_err(planet_error)?;
             let (region, runtime, economy) = home_parts(&planet)?;
@@ -1224,6 +1288,20 @@ impl EconomySession {
                 let industry = planet.region(n).map_err(planet_error)?.industry();
                 next.factory_recovery_history
                     .extend(measure_factory_recovery(industry, &region_day.produced, n)?);
+            }
+            // OPS1: keep the codes of why each factory did not produce today.
+            next.factory_days.clear();
+            for (&n, region_day) in &day.regions {
+                let regional_day = if n == HOME_REGION {
+                    runtime.day()
+                } else {
+                    planet.region(n).map_err(planet_error)?.industry().day()
+                };
+                let codes =
+                    crate::regional_view::saved_factory_days(regional_day, &region_day.factories);
+                if !codes.is_empty() {
+                    next.factory_days.insert(n, codes);
+                }
             }
             let mut produced = !report.produced.is_empty();
             if can_run
@@ -1442,8 +1520,11 @@ impl EconomySession {
 impl EconomySession {
     fn player_view(&self) -> Result<Value, String> {
         let mut view = self.live()?.view()?;
-        let industry =
-            crate::regional_view::industry_view(self.regional.as_ref(), &self.live()?.product)?;
+        let industry = crate::regional_view::industry_view(
+            self.regional.as_ref(),
+            &self.live()?.product,
+            None,
+        )?;
         view["regional_enabled"] = json!(
             self.regional.is_some()
                 || self.live()?.regional_json.is_some()
@@ -1783,12 +1864,16 @@ fn known_factory_quote(
         .collect();
     // Construct an allowlist rather than removing known confidential fields:
     // future quote extensions must not silently disclose process predictions.
-    json!({"ok":true,"candidate_id":quote.candidate.0,
+    let mut view = json!({"ok":true,"candidate_id":quote.candidate.0,
         "x_m":quote.position.x_m,"z_m":quote.position.z_m,"method":crate::regional_view::method_name(quote.method),
         "construction_cost":quote.construction_silver,"size":quote.size,
         "equipment_count":quote.equipment_count,"capacity_factor":quote.capacity_factor,
         "start_day":day+1,"product_kg_per_day":quote.product_kg_per_day,
-        "sources":sources,"prediction":prediction,"economics_available":false})
+        "sources":sources,"prediction":prediction,"economics_available":false});
+    // OPS1: the public water intake choices (mapped water bodies, natural
+    // flow, the planned withdrawal and freight) and the upkeep.
+    crate::regional_view::add_intakes(&mut view, quote);
+    view
 }
 
 /// `history` is the whole institution's; only `region`'s readouts are shown.
@@ -2256,6 +2341,9 @@ fn regional_error(error: chemifacta_economy::regional::RegionalError) -> String 
                 &[("{s}", crate::regional_view::material_label(s).to_string())],
             )
         }
+        chemifacta_economy::regional::RegionalError::NoWaterIntake => {
+            crate::translation::source("RUST_REGIONAL_ERROR_NO_WATER_INTAKE").into()
+        }
         chemifacta_economy::regional::RegionalError::Economy(e) => econ_error(e),
         other => {
             godot_warn!("Regional diagnostic: {other}");
@@ -2488,6 +2576,162 @@ fn regional_transport(
 mod tests {
     use super::*;
 
+    /// OPS1: the reason codes the screen shows are the day report's codes,
+    /// saved with the document; pausing and resuming show the live state.
+    #[test]
+    fn factory_reasons_on_screen_are_the_day_report_codes() {
+        use chemifacta_economy::{
+            LedgerCategory,
+            regional::{FactoryReason, FactorySize},
+        };
+        use chemifacta_industry::{public::PublicScenario, scenario::fully_surveyed_knowledge};
+        use chemifacta_process::soda::{SodaRoute, SodaSettings};
+        let mut region = chemifacta_world::Region::generate(0x4348454d).unwrap();
+        for report in fully_surveyed_knowledge(&region).unwrap().reports() {
+            region.apply_survey(report.clone()).unwrap();
+        }
+        let topology = PublicScenario::build(&region, region.knowledge()).unwrap();
+        let city = region.truth().cities()[0].position;
+        let site = topology
+            .network
+            .nodes()
+            .values()
+            .find(|n| n.position == city)
+            .unwrap()
+            .id;
+        let runtime = RegionalIndustry::new(&mut region).unwrap();
+        let mut state = State::new(9).unwrap();
+        state
+            .economy
+            .credit(LedgerCategory::Sale, 100_000_000, "OPS1 test capital")
+            .unwrap();
+        let mut planet = single_region_planet(region, runtime, state.economy.clone()).unwrap();
+        let id = planet
+            .build_factory(
+                HOME_REGION,
+                site,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                1.0,
+            )
+            .unwrap();
+        // Drain the intake reach so that today's water is refused.
+        let industry = planet.region(HOME_REGION).unwrap().industry();
+        let (_, _, node) = industry.factory_intake(id).unwrap().unwrap();
+        let p = industry.environment().water_nodes()[&node].position;
+        let liters = industry.environment().water_nodes()[&node]
+            .stock
+            .water_mass()
+            .0
+            / 1_000_000_000;
+        planet
+            .with_region(HOME_REGION, |r, i, _| {
+                i.extract_surface_water(
+                    r,
+                    chemifacta_world::Position {
+                        x_m: u32::try_from(p.x_m).unwrap(),
+                        z_m: u32::try_from(p.z_m).unwrap(),
+                    },
+                    chemifacta_world::WaterLiters(u64::try_from(liters).unwrap()),
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let day = planet.advance_day().unwrap();
+        let report = &day.regions[&HOME_REGION].factories[&id];
+        let codes = report.reasons();
+        assert!(codes.contains(&FactoryReason::Water {
+            material: chemifacta_industry::Material::Water
+        }));
+        let industry = planet.region(HOME_REGION).unwrap().industry().clone();
+        state.factory_days.insert(
+            HOME_REGION,
+            crate::regional_view::saved_factory_days(
+                industry.day(),
+                &day.regions[&HOME_REGION].factories,
+            ),
+        );
+        state.economy = planet.economy().clone();
+        // The document keeps the codes (and validates them).
+        let restored: State =
+            serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();
+        restored.validate().unwrap();
+        assert_eq!(restored.factory_days, state.factory_days);
+        let empty = Vessel::empty(VesselSpec::beaker(1e6));
+        let view = crate::regional_view::industry_view(
+            Some(&industry),
+            &empty,
+            restored.factory_days.get(&HOME_REGION),
+        )
+        .unwrap();
+        let row = &view["factories"][0];
+        assert_eq!(row["status"], "waiting");
+        let shown: Vec<_> = row["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["kind"].as_str().unwrap().to_owned())
+            .collect();
+        let expected: Vec<_> = codes
+            .iter()
+            .map(|c| match c {
+                FactoryReason::Water { .. } => "water",
+                FactoryReason::Unavailable { .. } => "unavailable",
+                FactoryReason::DepositInsufficient { .. } => "deposit",
+                FactoryReason::FreightCapacity { .. } => "freight_capacity",
+                FactoryReason::PurchaseFunds { .. } => "purchase_funds",
+                FactoryReason::InTransit { .. } => "in_transit",
+                FactoryReason::OperatingFunds => "operating_funds",
+                FactoryReason::Missing { .. } => "missing",
+            })
+            .collect();
+        assert_eq!(shown, expected);
+        assert_eq!(
+            row["reasons"][0]["material"],
+            crate::regional_view::material_label(chemifacta_industry::Material::Water)
+        );
+        // Codes of an older day are not shown.
+        let mut stale = restored.factory_days.clone();
+        stale
+            .get_mut(&HOME_REGION)
+            .unwrap()
+            .get_mut(&id)
+            .unwrap()
+            .day -= 1;
+        let view =
+            crate::regional_view::industry_view(Some(&industry), &empty, stale.get(&HOME_REGION))
+                .unwrap();
+        assert!(
+            view["factories"][0]["reasons"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+        // 「休止」 and 「再開」 show the live state, not the day's codes.
+        planet.pause_factory(HOME_REGION, id).unwrap();
+        let paused = planet.region(HOME_REGION).unwrap().industry();
+        let view =
+            crate::regional_view::industry_view(Some(paused), &empty, state.factory_days.get(&1))
+                .unwrap();
+        assert_eq!(view["factories"][0]["status"], "paused");
+        assert!(
+            view["factories"][0]["reasons"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(view["factories"][0]["reassembly_days"], 3);
+        let start = planet.resume_factory(HOME_REGION, id).unwrap();
+        let resumed = planet.region(HOME_REGION).unwrap().industry();
+        let view =
+            crate::regional_view::industry_view(Some(resumed), &empty, state.factory_days.get(&1))
+                .unwrap();
+        assert_eq!(view["factories"][0]["status"], "reassembling");
+        assert_eq!(view["factories"][0]["crew_ready_day"], start);
+        assert_eq!(start, planet.economy().day() + 3);
+    }
+
     #[test]
     fn factory_measurements_require_actual_production_and_survive_save_and_notebook_import() {
         use chemifacta_economy::{LedgerCategory, regional::FactorySize};
@@ -2566,7 +2810,8 @@ mod tests {
                 .is_empty()
         );
         assert!(measure_factory_recovery(&runtime, &[id], HOME_REGION).is_err());
-        let mut view = crate::regional_view::industry_view(Some(&runtime), &state.product).unwrap();
+        let mut view =
+            crate::regional_view::industry_view(Some(&runtime), &state.product, None).unwrap();
         sanitize_factory_state(&mut view, Some(&runtime), &[], HOME_REGION);
         let row = &view["factories"][0];
         assert_eq!(row["has_actual_operation"], false);
@@ -2673,7 +2918,7 @@ mod tests {
         wrong_vessel.factory_recovery_history[1].recovery.vessel = actual.aliquot();
         assert!(wrong_vessel.validate().is_err());
         let mut shown =
-            crate::regional_view::industry_view(Some(&runtime), &state.product).unwrap();
+            crate::regional_view::industry_view(Some(&runtime), &state.product, None).unwrap();
         sanitize_factory_state(
             &mut shown,
             Some(&runtime),

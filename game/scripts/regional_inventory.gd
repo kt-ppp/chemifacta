@@ -4,8 +4,12 @@ const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Formula = preload("res://scripts/formula_display.gd")
 const ContactorPicker = preload("res://scripts/contactor_picker.gd")
-## Factory status codes from the regional view -> catalog keys.
-const STATUS_KEYS := {"running": "regional_inventory.refresh.running", "waiting": "regional_inventory.refresh.waiting", "stopped": "regional_inventory.refresh.stopped"}
+## Factory status codes from the regional view -> catalog keys (OPS1:
+## "stopped" is a stop for lack of silver; paused/reassembling are the
+## player's 「休止」 and the crew reassembled after 「再開」).
+const STATUS_KEYS := {"running": "regional_inventory.refresh.running", "waiting": "regional_inventory.refresh.waiting", "stopped": "factory_operation.status.stopped_funds", "paused": "factory_operation.status.paused", "reassembling": "factory_operation.status.reassembling"}
+## OPS1 reason codes (saved by the native session) -> catalog sentences.
+const REASON_KEYS := {"water": "factory_operation.reason.water", "unavailable": "factory_operation.reason.unavailable", "deposit": "factory_operation.reason.deposit", "freight_capacity": "factory_operation.reason.freight_capacity", "purchase_funds": "factory_operation.reason.purchase_funds", "in_transit": "factory_operation.reason.in_transit", "operating_funds": "factory_operation.reason.operating_funds", "missing": "regional_inventory.refresh.label_10"}
 var selected_factory := -1
 ## Planet region of this panel: 0 follows 「表示中の地域」 (the region screens);
 ## the facility screen fixes region 1, the central laboratory's pilot (W3).
@@ -46,11 +50,31 @@ func refresh() -> void:
 	for factory: Dictionary in factories:
 		var id := int(factory.id)
 		var method := method_name(str(factory.get("method_code", "")))
-		var condition := tr(STATUS_KEYS.get(str(factory.get("status", "")), "regional_inventory.refresh.stopped"))
-		var button := View.button(factory_rows, "%s · %s" % [method, condition], select_factory.bind(id))
+		var condition := tr(STATUS_KEYS.get(str(factory.get("status", "")), "factory_operation.status.stopped_funds"))
+		# OPS1: each factory's row holds its 「休止」 or 「再開」 button.
+		var row := HBoxContainer.new()
+		row.name = "FactoryRow_%d" % id
+		factory_rows.add_child(row)
+		var button := View.button(row, "%s · %s" % [method, condition], select_factory.bind(id))
 		button.name = "RegionalFactory_%d" % id
 		button.toggle_mode = true
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.set_pressed_no_signal(id == selected_factory)
+		var paused := str(factory.get("status", "")) == "paused"
+		var action := View.button(row, tr("factory_operation.button.resume") if paused else tr("factory_operation.button.pause"), confirm_factory_command.bind(id, paused))
+		action.name = ("FactoryResume_%d" if paused else "FactoryPause_%d") % id
+		# OPS1: why the factory is not running, one line per cause, under its status.
+		var lines := reason_lines(factory)
+		if not lines.is_empty():
+			var reasons := VBoxContainer.new()
+			reasons.name = "FactoryReasons_%d" % id
+			reasons.add_theme_constant_override("separation", 2)
+			var indent := MarginContainer.new()
+			indent.add_theme_constant_override("margin_left", 12)
+			indent.add_child(reasons)
+			factory_rows.add_child(indent)
+			for line: Array in lines:
+				reasons.add_child(View.label(str(line[0]), str(line[1]), true))
 		if id != selected_factory: continue
 		factory_details.add_child(View.label(tr("regional_inventory.refresh.label") % [float(factory.get("x_m", 0))/1000.0, float(factory.get("z_m", 0))/1000.0], "MonoLabel"))
 		factory_details.add_child(View.label(tr("regional_inventory.refresh.label_2") % [Formula.format_formula(str(factory.get("component", "Na2CO3")), 0), quantity(float(factory.get("product_kg_per_day", 0)))], "MonoLabel", true))
@@ -70,8 +94,6 @@ func refresh() -> void:
 			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_8") + ContactorPicker.design_text(conditions.absorber.get("contactor")), "NoteLabel", true))
 		if factory.get("operating_cost_per_day") != null:
 			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_9") % Bar.money(int(factory.get("operating_cost_per_day", 0))), "MonoLabel", true))
-		for missing: Variant in factory.get("missing_materials", []):
-			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_10") % [str(missing), int(factory.get("waiting_days", 0))], "WarningLabel", true))
 	var lots: Array = state.get("warehouse", [])
 	if lots.is_empty():
 		warehouse_rows.add_child(View.label(tr("regional_inventory.refresh.label_11"), "MutedLabel"))
@@ -130,6 +152,66 @@ func sell_export(component: String) -> Dictionary:
 	add_child(dialog)
 	dialog.popup_centered(Vector2i(640, 200))
 	return quote
+
+## OPS1: the lines under a factory's status, [text, theme variation] each:
+## the player's pause or the crew's reassembly, else the last day's saved
+## reasons, else (an older save, no saved reason) the fallback sentence for
+## every short feed.
+static func reason_lines(factory: Dictionary) -> Array:
+	var status := str(factory.get("status", ""))
+	if status == "paused":
+		return [[str(TranslationServer.translate("factory_operation.reason.paused")) % int(factory.get("reassembly_days", 0)), "NoteLabel"]]
+	if status == "reassembling":
+		return [[str(TranslationServer.translate("factory_operation.reason.reassembling")) % int(factory.get("crew_ready_day", 0)), "NoteLabel"]]
+	if status == "running": return []
+	var lines := []
+	for reason: Dictionary in factory.get("reasons", []):
+		lines.append([reason_text(reason, factory), "NoteLabel" if str(reason.get("kind", "")) == "in_transit" else "WarningLabel"])
+	if lines.is_empty() and int(factory.get("waiting_days", 0)) > 0:
+		for missing: Variant in factory.get("missing_materials", []):
+			lines.append([str(TranslationServer.translate("regional_inventory.refresh.label_10")) % [str(missing), int(factory.get("waiting_days", 0))], "WarningLabel"])
+	return lines
+
+## The catalog sentence of one saved reason code.
+static func reason_text(reason: Dictionary, factory: Dictionary) -> String:
+	var kind := str(reason.get("kind", ""))
+	var material := str(reason.get("material", ""))
+	if kind == "in_transit" and reason.get("arrival_day") != null:
+		return str(TranslationServer.translate("factory_operation.reason.in_transit_day")) % [material, int(reason.arrival_day)]
+	if kind == "operating_funds":
+		return str(TranslationServer.translate("factory_operation.reason.operating_funds"))
+	if kind == "missing":
+		return str(TranslationServer.translate("regional_inventory.refresh.label_10")) % [material, int(factory.get("waiting_days", 0))]
+	return str(TranslationServer.translate(REASON_KEYS.get(kind, "regional_inventory.refresh.label_10"))) % material
+
+## 「{製法}の工場（{地域名}）」 of a factory of the shown region.
+func factory_name(factory: Dictionary) -> String:
+	return tr("factory_operation.factory_name") % [method_name(str(factory.get("method_code", ""))), RegionWorkspace.region_name(shown_region())]
+
+## OPS1: confirm 「休止」 (paused false) or 「再開」 of a factory.
+func confirm_factory_command(id: int, paused: bool) -> Dictionary:
+	var factory: Dictionary = {}
+	for item: Dictionary in SandboxWorkspace.regional_state(shown_region()).get("factories", []):
+		if int(item.id) == id: factory = item
+	if factory.is_empty(): return {"ok": false}
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "FactoryResumeConfirmation" if paused else "FactoryPauseConfirmation"
+	dialog.title = tr("factory_operation.button.resume") if paused else tr("factory_operation.button.pause")
+	dialog.dialog_autowrap = true
+	dialog.max_size = Vector2i(760, 480)
+	dialog.dialog_text = (tr("factory_operation.confirm.resume") % [factory_name(factory), int(factory.get("reassembly_days", 0))]) if paused else (tr("factory_operation.confirm.pause") % factory_name(factory))
+	dialog.get_ok_button().text = dialog.title
+	dialog.get_cancel_button().text = tr("factory_operation.button.cancel")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	var region := shown_region()
+	dialog.confirmed.connect(func():
+		var result: Dictionary = SandboxWorkspace.resume_factory(region, id) if paused else SandboxWorkspace.pause_factory(region, id)
+		status.text = "" if result.get("ok", false) else str(result.get("error", {}).get("message", tr("regional_inventory.sell_market.text")))
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640, 200))
+	return {"ok": true, "dialog": dialog}
 
 func select_factory(id: int) -> void:
 	selected_factory = id
