@@ -1,7 +1,7 @@
-//! CH1a: model predictions vs. Lunge (1891) chamber space and nitre figures.
+//! CH1a: model predictions vs. Lunge (1891/1913) chamber space and nitre figures.
 //! No parameter is adjusted to the historical values; this only reports.
 //! `cargo run --release -p chemifacta-process --example ch1a_history`
-use chemifacta_core::sulfuric_acid::SulfurSource;
+use chemifacta_core::{species::Phase, sulfuric_acid::SulfurSource};
 use chemifacta_process::{ProcessModel, lead_chamber::LeadChamberSettings};
 
 const TARGET: f64 = 0.98; // fraction of the burnt sulfur reaching the product acid
@@ -61,6 +61,26 @@ fn required_nitre(model: &ProcessModel, base: &LeadChamberSettings, m3_per_kg: f
         }
     }
     hi
+}
+
+/// Where the fresh nitre goes at steady state, NaNO3-equivalent per 100 S:
+/// (exit NO + NO2, exit N2O, N leaving in the product acid).
+fn nitrogen_fate(
+    model: &ProcessModel,
+    s: &LeadChamberSettings,
+) -> Result<(f64, f64, f64), Box<dyn std::error::Error>> {
+    let (_, state, _) = s.solve(model)?;
+    let per_100 = |mol_s: f64| -> Result<f64, Box<dyn std::error::Error>> {
+        Ok(mol_s * model.molar_mass("NaNO3")? * 86_400.0 / s.sulfur_kg_per_day * 100.0)
+    };
+    let amount = |id: &str, f: &str, p: Phase| -> Result<f64, Box<dyn std::error::Error>> {
+        Ok(state.streams[id].rates.amount(&model.species(f, p)?).0)
+    };
+    let nox = amount("exit-gas", "NO", Phase::Gas)? + amount("exit-gas", "NO2", Phase::Gas)?;
+    let n2o = 2.0 * amount("exit-gas", "N2O", Phase::Gas)?;
+    let acid = amount("product-acid", "NOHSO4", Phase::Solid)?
+        + amount("product-acid", "HNO3", Phase::Liquid)?;
+    Ok((per_100(nox)?, per_100(n2o)?, per_100(acid)?))
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -177,5 +197,69 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         b.product_acid_mass_fraction,
         b.nox_recovery_fraction.unwrap_or(0.0)
     );
+    println!();
+    println!(
+        "## Glover acid vs. the share of chamber acid fed to the Glover tower (pyrites, both towers, nitre 4.17)"
+    );
+    println!(
+        "| Glover feed fraction | Glover acid | heat-limited | top-of-tower water / equilibrium | product acid | NOx recovery |"
+    );
+    println!("|---:|---:|---|---|---:|---:|");
+    for f in [0.5, 0.75, 1.0] {
+        let mut s = towers(SulfurSource::Pyrite, 4.17, 323.15)?;
+        s.glover_feed_fraction = f;
+        let (_, state, m) = s.solve(&model)?;
+        let glover = &state.units["glover"];
+        let heat = glover
+            .warnings
+            .iter()
+            .any(|w| w.contains("limited by the heat balance"));
+        let top = glover
+            .warnings
+            .iter()
+            .find_map(|w| {
+                w.strip_prefix("Glover: exit-gas water is ")
+                    .and_then(|r| r.split(' ').next())
+                    .map(str::to_owned)
+            })
+            .unwrap_or_else(|| "<= 1".into());
+        println!(
+            "| {f:.2} | {:.3} | {heat} | {top} | {:.3} | {:.3} |",
+            m.glover_acid_mass_fraction.unwrap_or(0.0),
+            m.product_acid_mass_fraction,
+            m.nox_recovery_fraction.unwrap_or(0.0)
+        );
+    }
+    println!();
+    println!(
+        "## Where the fresh nitre goes (NaNO3-equivalent per 100 S, at the nitre found above)"
+    );
+    println!(
+        "| case | space ft3/lb | fresh nitre | exit NO+NO2 | exit N2O | product acid | Lunge 1913 |"
+    );
+    println!("|---|---:|---:|---:|---:|---:|---|");
+    for (label, s, space_ft3, history) in [
+        (
+            "brimstone, no towers, 50 C",
+            plain(SulfurSource::Sulfur, 6.0, 323.15)?,
+            32.0,
+            "-",
+        ),
+        (
+            "pyrites, both towers, 50 C",
+            towers(SulfurSource::Pyrite, 4.0, 323.15)?,
+            20.0,
+            "total >= 2, ordinarily 3 (p. 951); Inglis 1904: NO+NO2 70 %, N2O ~4 % of the loss (p. 953)",
+        ),
+    ] {
+        let n = required_nitre(&model, &s, space_ft3 / ft3);
+        let mut at = s.clone();
+        at.chamber.volume_m3 = space_ft3 / ft3 * at.sulfur_kg_per_day;
+        at.nitre_per_100_sulfur = n;
+        let (nox, n2o, acid) = nitrogen_fate(&model, &at)?;
+        println!(
+            "| {label} | {space_ft3:.1} | {n:.3} | {nox:.3} | {n2o:.3} | {acid:.3} | {history} |"
+        );
+    }
     Ok(())
 }
