@@ -166,18 +166,18 @@ func run() -> void:
 	var map: Control = view.map
 	var modes: HBoxContainer = view.modes
 	var last := modes.get_child(modes.get_child_count() - 1) as Button
-	check(last.name == "MapMode_transport" and last.text == t("region.modes.transport") and last.button_pressed, "「交通」 is the last mode, after 「環境」")
-	check((modes.get_child(modes.get_child_count() - 2) as Button).name == "MapMode_environment", "「環境」 just before it")
+	check(last.name == "MapMode_transport" and last.text == t("region.modes.transport") and last.button_pressed, "the transport mode is the last, after the environment")
+	check((modes.get_child(modes.get_child_count() - 2) as Button).name == "MapMode_environment", "the environment mode just before it")
 	var legend: String = view.legend.text
 	for key in ["transport.legend.pipeline", "transport.legend.wagonway", "transport.legend.flow", "transport.legend.roads"]:
 		check(legend.contains(t(key)), "legend line " + key)
 	var panel: Node = view.find_child("TransportPanel", true, false)
 	if not check(panel != null and panel.visible, "the transport section is shown"): quit(1); return
-	check((panel.get_child(0) as Label).text == t("transport.panel.heading"), "heading 「交通を建設する」")
+	check((panel.get_child(0) as Label).text == t("transport.panel.heading"), "the section heading")
 	var kind := panel.find_child("TransportKind", true, false) as OptionButton
-	check(kind.item_count == 2 and kind.get_item_text(0) == t("transport.kind.pipeline") and kind.get_item_text(1) == t("transport.kind.wagonway"), "kinds パイプライン・馬車軌道")
+	check(kind.item_count == 2 and kind.get_item_text(0) == t("transport.kind.pipeline") and kind.get_item_text(1) == t("transport.kind.wagonway"), "the two kinds")
 	var cargo := panel.find_child("TransportCargo", true, false) as OptionButton
-	check(cargo.visible and str(View_value(cargo)) == "brine" and cargo.get_item_text(cargo.selected) == t("transport.cargo.brine"), "運ぶもの: 鹹水 by default")
+	check(cargo.visible and str(View_value(cargo)) == "brine" and cargo.get_item_text(cargo.selected) == t("transport.cargo.brine"), "brine is the default cargo")
 	check(panel.description.text == t("transport.description.pipeline"), "pipeline description")
 	check(not panel.find_child("TransportBuild", true, false).visible or panel.find_child("TransportBuild", true, false).disabled, "nothing to build yet")
 	check(panel.lines.is_empty() and map.transport_data.get("lines", []).is_empty(), "no line yet")
@@ -187,10 +187,10 @@ func run() -> void:
 	var shore_at := node_position(panel, shore_site)
 	if not check(shore_at.is_finite() and node_position(panel, city_site).is_finite(), "both ends are line ends"): quit(1); return
 	(panel.find_child("TransportPickStart", true, false) as Button).pressed.emit()
-	check(panel.guide.text == t("transport.panel.guide_start") and panel.guide.visible, "guide 「地図で始点を選んでください。」")
+	check(panel.guide.text == t("transport.panel.guide_start") and panel.guide.visible, "guide to choose the start")
 	await click(shore_at + Vector2(60, -40))
 	check(panel.start_node == shore_site and panel.picking == "end", "start snapped to the shore; the end comes next")
-	check(panel.guide.text == t("transport.panel.guide_end"), "guide 「地図で終点を選んでください。」")
+	check(panel.guide.text == t("transport.panel.guide_end"), "guide to choose the end")
 	var selected_before: Vector2 = region.selected
 	await click(city_at + Vector2(-50, 30))
 	check(panel.end_node == city_site and panel.picking.is_empty(), "end snapped to the city")
@@ -304,7 +304,7 @@ func run() -> void:
 	for item: Dictionary in panel.lines:
 		if int(item.id) == short: short_line = item
 	check(dialog.dialog_text == t("transport.confirm.remove") % [t("transport.kind.pipeline"), Map._km(float(short_line.length_km))], "confirmation text: " + dialog.dialog_text)
-	check(dialog.get_ok_button().text == t("transport.list.remove"), "confirm button 「撤去」")
+	check(dialog.get_ok_button().text == t("transport.list.remove"), "confirm button text")
 	funds = int(sandbox.state().funds)
 	dialog.confirmed.emit()
 	await frames()
@@ -329,7 +329,7 @@ func run() -> void:
 	await capture("no-route")
 	(panel.find_child("TransportCancel", true, false) as Button).pressed.emit()
 	await frames()
-	check(panel.start_node < 0 and panel.end_node < 0 and panel.status.text.is_empty(), "「やめる」 forgets the ends")
+	check(panel.start_node < 0 and panel.end_node < 0 and panel.status.text.is_empty(), "cancel forgets the ends")
 
 	# 7. The location comparison: transport costs over today's network.
 	await screen("location_study")
