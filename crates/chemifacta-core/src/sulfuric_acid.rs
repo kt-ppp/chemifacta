@@ -77,6 +77,8 @@ pub struct SulfurSpecies {
     pub n2: Species,
     pub no: Species,
     pub no2: Species,
+    /// Exit-gas product of the empirical chamber reduction (CH1a.1).
+    pub n2o: Species,
     pub hno3_gas: Species,
     /// Nitric acid dissolved in strong acid (nitrous vitriol), reference H only.
     pub hno3_liquid: Species,
@@ -115,6 +117,7 @@ impl SulfurSpecies {
             n2: p("N2", G)?,
             no: p("NO", G)?,
             no2: p("NO2", G)?,
+            n2o: p("N2O", G)?,
             hno3_gas: p("HNO3", G)?,
             hno3_liquid: p("HNO3", L)?,
             steam: p("H2O", G)?,
