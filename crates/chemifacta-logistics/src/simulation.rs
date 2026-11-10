@@ -357,7 +357,12 @@ impl LogisticsState {
             network.add_node(node.clone())?;
         }
         for plan in links {
-            network.add_dedicated_link(world, &self.catalog, plan.clone(), cargo.map(Into::into))?;
+            network.add_dedicated_link(
+                world,
+                &self.catalog,
+                plan.clone(),
+                cargo.map(Into::into),
+            )?;
         }
         self.network = network;
         Ok(())
@@ -375,7 +380,11 @@ impl LogisticsState {
     /// T1: remove a demolished line: its links, then its nodes. Refused
     /// (`InUse`) while a lot on its way uses one of the links, and refused
     /// when stock lies at one of the nodes. Atomic.
-    pub fn remove_line(&mut self, links: &[LinkId], nodes: &[NodeId]) -> Result<(), LogisticsError> {
+    pub fn remove_line(
+        &mut self,
+        links: &[LinkId],
+        nodes: &[NodeId],
+    ) -> Result<(), LogisticsError> {
         if self.uses_links(links) {
             return Err(LogisticsError::InUse);
         }

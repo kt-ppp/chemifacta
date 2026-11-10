@@ -325,7 +325,10 @@ impl RegionalIndustry {
         let topology = next.public_topology(region)?;
         next.refresh_network(topology)?;
         let planned = next.plan(region, next.logistics.network(), kind, cargo, from, to)?;
-        ensure(planned == quote.planned, "line plan changed since the quote")?;
+        ensure(
+            planned == quote.planned,
+            "line plan changed since the quote",
+        )?;
         next.logistics
             .add_line(region.truth(), &planned.nodes, &planned.links, cargo)?;
         account.expense_in(
@@ -422,7 +425,10 @@ impl RegionalIndustry {
             ensure(
                 line.path.len() == line.links.len() + 1
                     && line.nodes.len() + 1 == line.links.len()
-                    && line.nodes.iter().all(|n| n.0 >= LINE_ID_BASE && seen_nodes.insert(*n))
+                    && line
+                        .nodes
+                        .iter()
+                        .all(|n| n.0 >= LINE_ID_BASE && seen_nodes.insert(*n))
                     && line
                         .links
                         .iter()
@@ -438,7 +444,10 @@ impl RegionalIndustry {
                     .links()
                     .get(link_id)
                     .ok_or_else(|| error("line link"))?;
-                let a = network.nodes().get(&ends[k]).ok_or_else(|| error("line node"))?;
+                let a = network
+                    .nodes()
+                    .get(&ends[k])
+                    .ok_or_else(|| error("line node"))?;
                 let b = network
                     .nodes()
                     .get(&ends[k + 1])

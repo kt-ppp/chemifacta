@@ -117,7 +117,10 @@ pub(super) fn quote_view(quote: &LineQuote, region: RegionNumber) -> Value {
     })
 }
 /// Every built line of a region with today's freight on it.
-pub(super) fn lines_view(industry: &RegionalIndustry, region: &chemifacta_world::Region) -> Result<Value, String> {
+pub(super) fn lines_view(
+    industry: &RegionalIndustry,
+    region: &chemifacta_world::Region,
+) -> Result<Value, String> {
     let terrain = region.truth().terrain();
     let flows = industry.line_flows();
     let settings = chemifacta_economy::regional::OperationSettings::bundled().map_err(err)?;

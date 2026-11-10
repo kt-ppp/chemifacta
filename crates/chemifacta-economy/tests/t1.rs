@@ -143,7 +143,10 @@ fn a_brine_pipeline_from_the_lake_carries_the_brine_and_lowers_the_freight() {
             .upkeep_per_day(quote.construction_silver)
     );
     // Brine goes in pipes (load factor 100 %): cargo capacity = load capacity.
-    assert_eq!(quote.cargo_capacity_grams_per_day, quote.capacity_grams_per_day);
+    assert_eq!(
+        quote.cargo_capacity_grams_per_day,
+        quote.capacity_grams_per_day
+    );
     assert_eq!(quote.positions.len(), quote.path.len());
     // The estimate changes nothing.
     let before = runtime.save_json().unwrap();
@@ -242,9 +245,11 @@ fn a_water_pipeline_from_a_far_intake_carries_the_water() {
     advance(&mut region, &mut runtime, &mut account, 2);
     let site = runtime.factories()[&id].site;
     let (road_cost, road_legs) = route_of(&runtime, id, Material::Water);
-    assert!(road_legs.iter().all(|k| {
-        runtime.logistics().network().links()[k].mode == TransportMode::Road
-    }));
+    assert!(
+        road_legs
+            .iter()
+            .all(|k| { runtime.logistics().network().links()[k].mode == TransportMode::Road })
+    );
     let line = runtime
         .build_line(
             &region,
@@ -286,7 +291,15 @@ fn a_wagonway_from_a_deposit_lowers_the_feed_freight() {
     let (mut road_region, mut road_runtime, mut road_account) =
         (region.clone(), runtime.clone(), account.clone());
     let line = runtime
-        .build_line(&region, LineKind::Wagonway, None, from, site, &mut account, LedgerRegion::HOME)
+        .build_line(
+            &region,
+            LineKind::Wagonway,
+            None,
+            from,
+            site,
+            &mut account,
+            LedgerRegion::HOME,
+        )
         .unwrap();
     assert_eq!(runtime.lines()[&line].cargo, None);
     let links = runtime.lines()[&line].links.clone();
@@ -336,7 +349,9 @@ fn lines_are_paid_from_the_funds_kept_up_and_removed_without_refund() {
     );
     assert!(matches!(
         refused,
-        Err(RegionalError::Economy(EconomyError::InsufficientFunds { .. }))
+        Err(RegionalError::Economy(
+            EconomyError::InsufficientFunds { .. }
+        ))
     ));
     assert_eq!(runtime.save_json().unwrap(), runtime_before);
     assert_eq!(poor, poor_before);
@@ -346,12 +361,31 @@ fn lines_are_paid_from_the_funds_kept_up_and_removed_without_refund() {
         ..LedgerRegion::HOME
     };
     let pipe = runtime
-        .build_line(&region, LineKind::Pipeline, Some("brine"), shore, site, &mut account, region_2)
+        .build_line(
+            &region,
+            LineKind::Pipeline,
+            Some("brine"),
+            shore,
+            site,
+            &mut account,
+            region_2,
+        )
         .unwrap();
     assert_eq!(pipe, 1);
-    assert_eq!(account.player_view().ledger.last().unwrap().region, region_2);
+    assert_eq!(
+        account.player_view().ledger.last().unwrap().region,
+        region_2
+    );
     let wagonway = runtime
-        .build_line(&region, LineKind::Wagonway, None, limestone, site, &mut account, LedgerRegion::HOME)
+        .build_line(
+            &region,
+            LineKind::Wagonway,
+            None,
+            limestone,
+            site,
+            &mut account,
+            LedgerRegion::HOME,
+        )
         .unwrap();
     assert_eq!(wagonway, 2);
     let upkeep = |runtime: &RegionalIndustry| {
@@ -376,7 +410,10 @@ fn lines_are_paid_from_the_funds_kept_up_and_removed_without_refund() {
     let links = runtime.lines()[&wagonway].links.clone();
     assert!(runtime.logistics().uses_links(&links));
     let before = runtime.save_json().unwrap();
-    assert!(matches!(runtime.remove_line(wagonway), Err(RegionalError::LineInUse)));
+    assert!(matches!(
+        runtime.remove_line(wagonway),
+        Err(RegionalError::LineInUse)
+    ));
     assert_eq!(runtime.save_json().unwrap(), before);
     // The brine arrived the same day: its pipeline can go. Nothing is
     // refunded and the brine takes the road again.
@@ -409,10 +446,21 @@ fn lines_are_paid_from_the_funds_kept_up_and_removed_without_refund() {
     // Upkeep stops with the lines.
     let day = account.player_view().ledger.last().unwrap().day;
     advance(&mut region, &mut runtime, &mut account, 1);
-    assert_eq!(spent_after(&account, day, LedgerCategory::Upkeep), factory_upkeep);
+    assert_eq!(
+        spent_after(&account, day, LedgerCategory::Upkeep),
+        factory_upkeep
+    );
     // A new line gets a new number.
     let third = runtime
-        .build_line(&region, LineKind::Pipeline, Some("brine"), shore, site, &mut account, LedgerRegion::HOME)
+        .build_line(
+            &region,
+            LineKind::Pipeline,
+            Some("brine"),
+            shore,
+            site,
+            &mut account,
+            LedgerRegion::HOME,
+        )
         .unwrap();
     assert_eq!(third, 3);
 }
@@ -441,7 +489,11 @@ fn a_line_carries_what_its_kind_allows() {
     ] {
         assert!(refused.is_err());
     }
-    assert!(runtime.quote_line(&region, LineKind::Pipeline, Some("brine"), site, site).is_err());
+    assert!(
+        runtime
+            .quote_line(&region, LineKind::Pipeline, Some("brine"), site, site)
+            .is_err()
+    );
     assert!(
         runtime
             .quote_line(&region, LineKind::Pipeline, Some("brine"), NodeId(7), site)
@@ -459,12 +511,12 @@ fn a_line_carries_what_its_kind_allows() {
         .collect();
     let refused = points
         .iter()
-        .find_map(|&from| {
-            match runtime.quote_line(&region, LineKind::Wagonway, None, from, site) {
+        .find_map(
+            |&from| match runtime.quote_line(&region, LineKind::Wagonway, None, from, site) {
                 Err(RegionalError::NoLineRoute) => Some(from),
                 _ => None,
-            }
-        })
+            },
+        )
         .expect("a point no wagonway reaches");
     assert!(
         runtime
@@ -498,18 +550,26 @@ fn lots_on_multi_day_trips_run_the_plant_every_day_and_conserve_every_gram() {
                     None,
                 )
                 .is_ok_and(|q| {
-                    q.feeds
-                        .iter()
-                        .any(|f| f.route.duration_seconds > 86_400 && f.material == Material::Limestone)
+                    q.feeds.iter().any(|f| {
+                        f.route.duration_seconds > 86_400 && f.material == Material::Limestone
+                    })
                 })
         })
         .unwrap();
     let (mut region, mut runtime, mut account, id) = game_at(Some(site), None);
     let lead = |runtime: &RegionalIndustry, port: &str| {
-        let feed = runtime.factories()[&id].feeds.iter().find(|f| f.port == port).unwrap();
+        let feed = runtime.factories()[&id]
+            .feeds
+            .iter()
+            .find(|f| f.port == port)
+            .unwrap();
         feed.route.duration_seconds.div_ceil(86_400).max(1)
     };
-    let ports: Vec<String> = runtime.factories()[&id].feeds.iter().map(|f| f.port.clone()).collect();
+    let ports: Vec<String> = runtime.factories()[&id]
+        .feeds
+        .iter()
+        .map(|f| f.port.clone())
+        .collect();
     let mut produced = 0;
     for day in 0..12 {
         let report = runtime.advance_day(&mut region, &mut account).unwrap();
@@ -529,24 +589,37 @@ fn lots_on_multi_day_trips_run_the_plant_every_day_and_conserve_every_gram() {
             g.1 += lead(&runtime, &feed.port);
         }
         for s in runtime.logistics().shipments().values() {
-            if s.quote.request.to == factory_now.site {
-                if let Some(g) = groups.get_mut(&(s.quote.request.from, s.quote.request.cargo.as_str())) {
-                    g.0 += 1;
-                }
+            if s.quote.request.to == factory_now.site
+                && let Some(g) =
+                    groups.get_mut(&(s.quote.request.from, s.quote.request.cargo.as_str()))
+            {
+                g.0 += 1;
             }
         }
         for ((from, cargo), (on_way, limit)) in &groups {
-            assert!(on_way <= limit, "day {day} {cargo} from {}: {on_way} > {limit}", from.0);
+            assert!(
+                on_way <= limit,
+                "day {day} {cargo} from {}: {on_way} > {limit}",
+                from.0
+            );
         }
         // The waiting days name the lots on their way (OPS1 code).
         if day == 0 {
-            assert!(factory.reasons().iter().any(|r| matches!(r, FactoryReason::InTransit { .. })));
+            assert!(
+                factory
+                    .reasons()
+                    .iter()
+                    .any(|r| matches!(r, FactoryReason::InTransit { .. }))
+            );
         }
     }
     // Once the first lots are in, the plant runs every day.
     let longest = ports.iter().map(|p| lead(&runtime, p)).max().unwrap();
     assert!(longest >= 2);
-    assert!(produced >= 12 - longest, "{produced} of 12 (lead {longest})");
+    assert!(
+        produced >= 12 - longest,
+        "{produced} of 12 (lead {longest})"
+    );
 }
 
 #[test]
@@ -555,7 +628,15 @@ fn lines_save_and_load_and_old_saves_read_without_lines() {
     let site = runtime.factories()[&id].site;
     let shore = source(&runtime, id, Material::Brine);
     runtime
-        .build_line(&region, LineKind::Pipeline, Some("brine"), shore, site, &mut account, LedgerRegion::HOME)
+        .build_line(
+            &region,
+            LineKind::Pipeline,
+            Some("brine"),
+            shore,
+            site,
+            &mut account,
+            LedgerRegion::HOME,
+        )
         .unwrap();
     advance(&mut region, &mut runtime, &mut account, 3);
     let saved = runtime.save_json().unwrap();
@@ -591,7 +672,15 @@ fn the_same_inputs_give_the_same_days_whatever_is_read_for_display() {
         let site = runtime.factories()[&id].site;
         let shore = source(&runtime, id, Material::Brine);
         runtime
-            .build_line(&region, LineKind::Pipeline, Some("brine"), shore, site, &mut account, LedgerRegion::HOME)
+            .build_line(
+                &region,
+                LineKind::Pipeline,
+                Some("brine"),
+                shore,
+                site,
+                &mut account,
+                LedgerRegion::HOME,
+            )
             .unwrap();
         let mut reports = Vec::new();
         for _ in 0..4 {
@@ -605,7 +694,12 @@ fn the_same_inputs_give_the_same_days_whatever_is_read_for_display() {
             assert_eq!(&report.link_flows, runtime.day_flows());
             reports.push(report.link_flows);
         }
-        (runtime.save_json().unwrap(), region.save_json().unwrap(), account, reports)
+        (
+            runtime.save_json().unwrap(),
+            region.save_json().unwrap(),
+            account,
+            reports,
+        )
     };
     let a = run(false);
     let b = run(true);
@@ -662,7 +756,11 @@ fn a_save_from_before_t1_loads_without_lines_on_the_current_coefficients() {
     );
     // The migrated runtime saves and loads as a current save.
     let saved = runtime.save_json().unwrap();
-    assert!(!String::from_utf8(saved.clone()).unwrap().contains("\"lines\""));
+    assert!(
+        !String::from_utf8(saved.clone())
+            .unwrap()
+            .contains("\"lines\"")
+    );
     let again = RegionalIndustry::load_json(&saved, &region).unwrap();
     assert_eq!(again, runtime);
     assert_eq!(again.save_json().unwrap(), saved);
@@ -680,7 +778,8 @@ fn a_save_from_before_t1_loads_without_lines_on_the_current_coefficients() {
     assert!(cost > 100 * old_cost, "{cost} vs {old_cost}");
     // The PERF1 economy of the same day (its calendar matches the runtime).
     let mut account: Economy =
-        serde_json::from_slice(&unpack(include_bytes!("fixtures/perf1/economy-1.json.pf1"))).unwrap();
+        serde_json::from_slice(&unpack(include_bytes!("fixtures/perf1/economy-1.json.pf1")))
+            .unwrap();
     account
         .credit(LedgerCategory::Sale, 100_000_000, "T1 test capital")
         .unwrap();
@@ -689,7 +788,15 @@ fn a_save_from_before_t1_loads_without_lines_on_the_current_coefficients() {
     let site = runtime.factories()[&id].site;
     let shore = source(&runtime, id, Material::Brine);
     runtime
-        .build_line(&region, LineKind::Pipeline, Some("brine"), shore, site, &mut account, LedgerRegion::HOME)
+        .build_line(
+            &region,
+            LineKind::Pipeline,
+            Some("brine"),
+            shore,
+            site,
+            &mut account,
+            LedgerRegion::HOME,
+        )
         .unwrap();
     advance(&mut region, &mut runtime, &mut account, 1);
 }

@@ -202,7 +202,12 @@ fn run(site: NodeId, factor: f64, case: &str, days: u64) -> std::result::Result<
     let mut world = new_game();
     let s = sites(&world);
     let mut out = Outcome::default();
-    let mut build = |world: &mut World, kind, cargo: Option<&str>, from, to| -> std::result::Result<(), String> {
+    let mut build = |world: &mut World,
+                     kind,
+                     cargo: Option<&str>,
+                     from,
+                     to|
+     -> std::result::Result<(), String> {
         if from == to {
             return Ok(());
         }
@@ -210,7 +215,9 @@ fn run(site: NodeId, factor: f64, case: &str, days: u64) -> std::result::Result<
         let quote = world
             .quote_line(1, kind, cargo, from, to)
             .map_err(|e| format!("{kind:?} {}->{}: {e}", from.0, to.0))?;
-        world.build_line(1, kind, cargo, from, to).map_err(|e| e.to_string())?;
+        world
+            .build_line(1, kind, cargo, from, to)
+            .map_err(|e| e.to_string())?;
         out.lines += before - world.economy().funds();
         out.line_km += quote.length_mm as f64 / 1e6;
         out.note += &format!(

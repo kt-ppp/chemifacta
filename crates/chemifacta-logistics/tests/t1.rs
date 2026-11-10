@@ -51,7 +51,13 @@ fn balanced(state: &LogisticsState) {
     );
 }
 /// One grid step as a link of `mode` (None when M11 refuses it).
-fn step(world: &RegionTruth, catalog: &Catalog, mode: TransportMode, a: Cell, b: Cell) -> Option<Link> {
+fn step(
+    world: &RegionTruth,
+    catalog: &Catalog,
+    mode: TransportMode,
+    a: Cell,
+    b: Cell,
+) -> Option<Link> {
     let mut network = ends(world, a, b);
     network
         .add_link(
@@ -71,17 +77,28 @@ fn step(world: &RegionTruth, catalog: &Catalog, mode: TransportMode, a: Cell, b:
 fn wet(world: &RegionTruth, cell: Cell) -> bool {
     let terrain = world.terrain();
     let h = terrain.elevation_mm(cell).unwrap();
-    world.lakes().iter().filter(|l| l.stock.water.0 != 0).any(|l| {
-        h < terrain
-            .lake_geometry(l.stock.water)
-            .unwrap()
-            .surface_elevation_mm
-    }) || terrain.sea_level_mm().is_some_and(|s| h < s)
+    world
+        .lakes()
+        .iter()
+        .filter(|l| l.stock.water.0 != 0)
+        .any(|l| {
+            h < terrain
+                .lake_geometry(l.stock.water)
+                .unwrap()
+                .surface_elevation_mm
+        })
+        || terrain.sea_level_mm().is_some_and(|s| h < s)
 }
 /// Independent oracle: the least construction cost from `a` to `b` over
 /// four-neighbour steps M11 accepts (`add_link` per step), land modes out of
 /// the water. Plain Dijkstra on a binary heap of (cost, cell).
-fn oracle(world: &RegionTruth, catalog: &Catalog, mode: TransportMode, a: Cell, b: Cell) -> Option<u64> {
+fn oracle(
+    world: &RegionTruth,
+    catalog: &Catalog,
+    mode: TransportMode,
+    a: Cell,
+    b: Cell,
+) -> Option<u64> {
     let side = world.terrain().side();
     let mut best = BTreeMap::new();
     let mut heap = BinaryHeap::new();
@@ -125,7 +142,10 @@ fn check_plan(world: &RegionTruth, catalog: &Catalog, plan: &PlannedLine) {
     assert_eq!(plan.nodes.len(), plan.path.len() - 2);
     let (mut length, mut cost, mut capacity) = (0, 0, u64::MAX);
     for (k, pair) in plan.path.windows(2).enumerate() {
-        assert_eq!(pair[0].x.abs_diff(pair[1].x) + pair[0].z.abs_diff(pair[1].z), 1);
+        assert_eq!(
+            pair[0].x.abs_diff(pair[1].x) + pair[0].z.abs_diff(pair[1].z),
+            1
+        );
         if plan.mode.is_land() {
             assert!(!wet(world, pair[1]), "land line under water");
         }
@@ -149,10 +169,17 @@ fn bundled_coefficients_are_the_bal4_values_with_a_separate_construction_grade()
     let mode = |m| catalog.mode(m).unwrap().clone();
     let road = mode(TransportMode::Road);
     assert_eq!(
-        (road.cost_microcredits_per_kg_km, road.speed_m_per_hour, road.capacity_grams_per_day),
+        (
+            road.cost_microcredits_per_kg_km,
+            road.speed_m_per_hour,
+            road.capacity_grams_per_day
+        ),
         (16_308, 1_341, 100_000_000)
     );
-    assert_eq!((road.max_grade_ppm, road.grade_cost_coefficient), (300_000, 12));
+    assert_eq!(
+        (road.max_grade_ppm, road.grade_cost_coefficient),
+        (300_000, 12)
+    );
     let wagonway = mode(TransportMode::Wagonway);
     assert_eq!(
         (
@@ -195,7 +222,15 @@ fn bundled_coefficients_are_the_bal4_values_with_a_separate_construction_grade()
     let link = terrain
         .cells()
         .filter(|c| c.x + 1 < terrain.side())
-        .filter_map(|c| step(world, &catalog, TransportMode::Wagonway, c, Cell { x: c.x + 1, z: c.z }))
+        .filter_map(|c| {
+            step(
+                world,
+                &catalog,
+                TransportMode::Wagonway,
+                c,
+                Cell { x: c.x + 1, z: c.z },
+            )
+        })
         .find(|l| l.max_grade_ppm >= 2_000)
         .expect("a gentle land step");
     let g = u128::from(link.max_grade_ppm);
@@ -212,7 +247,12 @@ fn bundled_coefficients_are_the_bal4_values_with_a_separate_construction_grade()
     // Wagonways take solids and liquids in barrels, never gas.
     let cargo = |id| catalog.cargo(id).unwrap();
     for id in ["limestone", "soda_ash", "brine", "sulfuric_acid"] {
-        assert!(catalog.incompatibility(cargo(id), TransportMode::Wagonway).is_none(), "{id}");
+        assert!(
+            catalog
+                .incompatibility(cargo(id), TransportMode::Wagonway)
+                .is_none(),
+            "{id}"
+        );
     }
     assert!(
         catalog
@@ -252,7 +292,17 @@ fn planned_lines_are_the_cheapest_to_build_within_the_grade_and_deterministic() 
     let network = ends(world, a, b);
     for mode in [TransportMode::Wagonway, TransportMode::Pipeline] {
         let cargo = (mode == TransportMode::Pipeline).then_some("brine");
-        let plan = plan_line(world, &catalog, &network, mode, cargo, NodeId(0), NodeId(1), 500, 700);
+        let plan = plan_line(
+            world,
+            &catalog,
+            &network,
+            mode,
+            cargo,
+            NodeId(0),
+            NodeId(1),
+            500,
+            700,
+        );
         let Ok(plan) = plan else {
             assert_eq!(plan, Err(LogisticsError::NoRoute));
             assert_eq!(oracle(world, &catalog, mode, a, b), None);
@@ -273,17 +323,54 @@ fn planned_lines_are_the_cheapest_to_build_within_the_grade_and_deterministic() 
             "{mode:?}"
         );
         // Deterministic: the same inputs give the same plan.
-        let again =
-            plan_line(world, &catalog, &network, mode, cargo, NodeId(0), NodeId(1), 500, 700).unwrap();
+        let again = plan_line(
+            world,
+            &catalog,
+            &network,
+            mode,
+            cargo,
+            NodeId(0),
+            NodeId(1),
+            500,
+            700,
+        )
+        .unwrap();
         assert_eq!(plan, again);
     }
     // Only pipelines and wagonways are built; the ends must differ.
-    for mode in [TransportMode::Road, TransportMode::Rail, TransportMode::Waterway] {
-        assert!(plan_line(world, &catalog, &network, mode, None, NodeId(0), NodeId(1), 500, 700).is_err());
+    for mode in [
+        TransportMode::Road,
+        TransportMode::Rail,
+        TransportMode::Waterway,
+    ] {
+        assert!(
+            plan_line(
+                world,
+                &catalog,
+                &network,
+                mode,
+                None,
+                NodeId(0),
+                NodeId(1),
+                500,
+                700
+            )
+            .is_err()
+        );
     }
     assert!(
-        plan_line(world, &catalog, &network, TransportMode::Wagonway, None, NodeId(0), NodeId(0), 500, 700)
-            .is_err()
+        plan_line(
+            world,
+            &catalog,
+            &network,
+            TransportMode::Wagonway,
+            None,
+            NodeId(0),
+            NodeId(0),
+            500,
+            700
+        )
+        .is_err()
     );
 }
 
@@ -295,11 +382,30 @@ fn wagonways_keep_to_their_grade_and_out_of_the_water_while_pipes_may_not() {
     let world = region.truth();
     let terrain = world.terrain();
     let mid = terrain.side() / 2;
-    let (a, b) = (Cell { x: mid + 20, z: mid }, Cell { x: mid + 50, z: mid });
+    let (a, b) = (
+        Cell {
+            x: mid + 20,
+            z: mid,
+        },
+        Cell {
+            x: mid + 50,
+            z: mid,
+        },
+    );
     let straight_too_steep = (a.x..b.x).any(|x| {
-        step(world, &catalog, TransportMode::Wagonway, Cell { x, z: mid }, Cell { x: x + 1, z: mid }).is_none()
+        step(
+            world,
+            &catalog,
+            TransportMode::Wagonway,
+            Cell { x, z: mid },
+            Cell { x: x + 1, z: mid },
+        )
+        .is_none()
     });
-    assert!(straight_too_steep, "the test needs a slope above the wagonway grade");
+    assert!(
+        straight_too_steep,
+        "the test needs a slope above the wagonway grade"
+    );
     let network = ends(world, a, b);
     let pipe = plan_line(
         world,
@@ -314,10 +420,23 @@ fn wagonways_keep_to_their_grade_and_out_of_the_water_while_pipes_may_not() {
     )
     .unwrap();
     check_plan(world, &catalog, &pipe);
-    match plan_line(world, &catalog, &network, TransportMode::Wagonway, None, NodeId(0), NodeId(1), 10, 10) {
+    match plan_line(
+        world,
+        &catalog,
+        &network,
+        TransportMode::Wagonway,
+        None,
+        NodeId(0),
+        NodeId(1),
+        10,
+        10,
+    ) {
         Ok(wagonway) => {
             check_plan(world, &catalog, &wagonway);
-            assert!(wagonway.path.len() > 31, "a wagonway must wind round the slope");
+            assert!(
+                wagonway.path.len() > 31,
+                "a wagonway must wind round the slope"
+            );
             assert!(wagonway.construction_microcredits > pipe.construction_microcredits);
         }
         Err(e) => assert_eq!(e, LogisticsError::NoRoute),
@@ -342,36 +461,86 @@ fn wagonways_keep_to_their_grade_and_out_of_the_water_while_pipes_may_not() {
     };
     let (west, east) = (dry_at(-1), dry_at(1));
     let network = ends(world, west, east);
-    let pipe = plan_line(world, &catalog, &network, TransportMode::Pipeline, Some("brine"), NodeId(0), NodeId(1), 10, 10)
-        .unwrap();
+    let pipe = plan_line(
+        world,
+        &catalog,
+        &network,
+        TransportMode::Pipeline,
+        Some("brine"),
+        NodeId(0),
+        NodeId(1),
+        10,
+        10,
+    )
+    .unwrap();
     check_plan(world, &catalog, &pipe);
-    assert!(pipe.path.iter().any(|&c| wet(world, c)), "the pipe crosses the lake");
-    if let Ok(wagonway) =
-        plan_line(world, &catalog, &network, TransportMode::Wagonway, None, NodeId(0), NodeId(1), 10, 10)
-    {
+    assert!(
+        pipe.path.iter().any(|&c| wet(world, c)),
+        "the pipe crosses the lake"
+    );
+    if let Ok(wagonway) = plan_line(
+        world,
+        &catalog,
+        &network,
+        TransportMode::Wagonway,
+        None,
+        NodeId(0),
+        NodeId(1),
+        10,
+        10,
+    ) {
         check_plan(world, &catalog, &wagonway);
         assert!(wagonway.path.iter().all(|&c| !wet(world, c)));
     }
     let into_lake = ends(world, west, lake);
     assert_eq!(
-        plan_line(world, &catalog, &into_lake, TransportMode::Wagonway, None, NodeId(0), NodeId(1), 10, 10),
+        plan_line(
+            world,
+            &catalog,
+            &into_lake,
+            TransportMode::Wagonway,
+            None,
+            NodeId(0),
+            NodeId(1),
+            10,
+            10
+        ),
         Err(LogisticsError::NoRoute)
     );
     // Line ends must be grid points of the terrain.
     let mut off_grid = ends(world, west, east);
     let mut p = terrain.position(west).unwrap();
     p.x_m += 1;
-    off_grid.add_node(Node { id: NodeId(2), position: p }).unwrap();
+    off_grid
+        .add_node(Node {
+            id: NodeId(2),
+            position: p,
+        })
+        .unwrap();
     assert!(
-        plan_line(world, &catalog, &off_grid, TransportMode::Pipeline, Some("brine"), NodeId(2), NodeId(1), 10, 10)
-            .is_err()
+        plan_line(
+            world,
+            &catalog,
+            &off_grid,
+            TransportMode::Pipeline,
+            Some("brine"),
+            NodeId(2),
+            NodeId(1),
+            10,
+            10
+        )
+        .is_err()
     );
 }
 
 /// A straight east-west line of `mode` between nodes 0 and 1 built as a
 /// player line (dedicated to `cargo`), plus a road between the same ends
 /// when `road` is set. Returns the state and the line's links and nodes.
-fn built(mode: TransportMode, cargo: Option<&str>, road: bool) -> (LogisticsState, Vec<LinkId>, Vec<NodeId>) {
+fn built(
+    mode: TransportMode,
+    cargo: Option<&str>,
+    road: bool,
+) -> (LogisticsState, Vec<LinkId>, Vec<NodeId>) {
     let region = standard();
     let world = region.truth();
     let catalog = Catalog::bundled().unwrap();
@@ -382,8 +551,16 @@ fn built(mode: TransportMode, cargo: Option<&str>, road: bool) -> (LogisticsStat
         .find(|c| {
             c.x + 6 < terrain.side()
                 && (0..6).all(|k| {
-                    let (p, q) = (Cell { x: c.x + k, z: c.z }, Cell { x: c.x + k + 1, z: c.z });
-                    !wet(world, p) && !wet(world, q) && step(world, &catalog, TransportMode::Wagonway, p, q).is_some()
+                    let (p, q) = (
+                        Cell { x: c.x + k, z: c.z },
+                        Cell {
+                            x: c.x + k + 1,
+                            z: c.z,
+                        },
+                    );
+                    !wet(world, p)
+                        && !wet(world, q)
+                        && step(world, &catalog, TransportMode::Wagonway, p, q).is_some()
                 })
         })
         .unwrap();
@@ -407,9 +584,22 @@ fn built(mode: TransportMode, cargo: Option<&str>, road: bool) -> (LogisticsStat
             )
             .unwrap();
     }
-    let plan = plan_line(world, &catalog, &network, mode, cargo, NodeId(0), NodeId(1), 100, 100).unwrap();
+    let plan = plan_line(
+        world,
+        &catalog,
+        &network,
+        mode,
+        cargo,
+        NodeId(0),
+        NodeId(1),
+        100,
+        100,
+    )
+    .unwrap();
     let mut state = LogisticsState::new(catalog, network).unwrap();
-    state.add_line(world, &plan.nodes, &plan.links, cargo).unwrap();
+    state
+        .add_line(world, &plan.nodes, &plan.links, cargo)
+        .unwrap();
     let links = plan.links.iter().map(|l| l.id).collect();
     let nodes = plan.nodes.iter().map(|n| n.id).collect();
     (state, links, nodes)
@@ -419,7 +609,10 @@ fn built(mode: TransportMode, cargo: Option<&str>, road: bool) -> (LogisticsStat
 fn a_pipeline_carries_only_its_liquid_and_a_wagonway_no_gas() {
     let (mut state, links, _) = built(TransportMode::Pipeline, Some("brine"), false);
     for link in &links {
-        assert_eq!(state.network().links()[link].cargo.as_deref(), Some("brine"));
+        assert_eq!(
+            state.network().links()[link].cargo.as_deref(),
+            Some("brine")
+        );
     }
     for cargo in ["brine", "water", "limestone"] {
         state.deposit(NodeId(0), cargo, Grams(1_000_000)).unwrap();
@@ -433,8 +626,14 @@ fn a_pipeline_carries_only_its_liquid_and_a_wagonway_no_gas() {
             .all(|l| links.contains(&l.link) && l.container == Container::Pipe)
     );
     let before = state.save_json().unwrap();
-    assert_eq!(state.dispatch(&request("water", 1_000_000, 0, 1)), Err(LogisticsError::NoRoute));
-    assert_eq!(state.dispatch(&request("limestone", 1_000_000, 0, 1)), Err(LogisticsError::NoRoute));
+    assert_eq!(
+        state.dispatch(&request("water", 1_000_000, 0, 1)),
+        Err(LogisticsError::NoRoute)
+    );
+    assert_eq!(
+        state.dispatch(&request("limestone", 1_000_000, 0, 1)),
+        Err(LogisticsError::NoRoute)
+    );
     assert_eq!(before, state.save_json().unwrap());
     balanced(&state);
     // A dedicated cargo must exist in the catalogue.
@@ -467,7 +666,13 @@ fn a_pipeline_carries_only_its_liquid_and_a_wagonway_no_gas() {
     }
     for cargo in ["limestone", "brine"] {
         let id = state.dispatch(&request(cargo, 1_000_000, 0, 1)).unwrap();
-        assert!(state.shipments()[&id].quote.legs.iter().all(|l| links.contains(&l.link)));
+        assert!(
+            state.shipments()[&id]
+                .quote
+                .legs
+                .iter()
+                .all(|l| links.contains(&l.link))
+        );
     }
     assert_eq!(
         state.dispatch(&request("hydrogen_chloride", 1_000_000, 0, 1)),
@@ -486,14 +691,26 @@ fn a_lot_takes_the_cheapest_route_then_detours_round_a_full_link_then_waits() {
         .unwrap();
     let road = state.network().links()[&LinkId(1)].capacity_grams_per_day;
     assert!(road < wagonway);
-    state.deposit(NodeId(0), "limestone", Grams(10 * wagonway)).unwrap();
+    state
+        .deposit(NodeId(0), "limestone", Grams(10 * wagonway))
+        .unwrap();
     // The cheapest route is the wagonway.
-    let first = state.dispatch(&request("limestone", wagonway - road / 2, 0, 1)).unwrap();
+    let first = state
+        .dispatch(&request("limestone", wagonway - road / 2, 0, 1))
+        .unwrap();
     let legs = |s: &LogisticsState, id: u64| -> Vec<LinkId> {
-        s.shipments()[&id].quote.legs.iter().map(|l| l.link).collect()
+        s.shipments()[&id]
+            .quote
+            .legs
+            .iter()
+            .map(|l| l.link)
+            .collect()
     };
     assert_eq!(legs(&state, first), links);
-    let quote = state.network().route(state.catalog(), &request("limestone", road, 0, 1)).unwrap();
+    let quote = state
+        .network()
+        .route(state.catalog(), &request("limestone", road, 0, 1))
+        .unwrap();
     assert!(quote.legs.iter().all(|l| links.contains(&l.link)));
     // The wagonway has road/2 left: the next lot of `road` goes by road.
     let second = state.dispatch(&request("limestone", road, 0, 1)).unwrap();
@@ -523,11 +740,18 @@ fn a_lot_takes_the_cheapest_route_then_detours_round_a_full_link_then_waits() {
 #[test]
 fn a_line_in_use_cannot_be_removed_and_removal_is_atomic() {
     let (mut state, links, nodes) = built(TransportMode::Wagonway, None, true);
-    state.deposit(NodeId(0), "limestone", Grams(1_000_000)).unwrap();
-    state.dispatch(&request("limestone", 1_000_000, 0, 1)).unwrap();
+    state
+        .deposit(NodeId(0), "limestone", Grams(1_000_000))
+        .unwrap();
+    state
+        .dispatch(&request("limestone", 1_000_000, 0, 1))
+        .unwrap();
     assert!(state.uses_links(&links));
     let before = state.save_json().unwrap();
-    assert_eq!(state.remove_line(&links, &nodes), Err(LogisticsError::InUse));
+    assert_eq!(
+        state.remove_line(&links, &nodes),
+        Err(LogisticsError::InUse)
+    );
     assert_eq!(before, state.save_json().unwrap());
     while !state.shipments().is_empty() {
         state.advance_day().unwrap();
@@ -539,10 +763,19 @@ fn a_line_in_use_cannot_be_removed_and_removal_is_atomic() {
     assert_eq!(state.network().links().len(), links.len() + 1);
     state.remove_line(&links, &nodes).unwrap();
     assert_eq!(state.network().links().len(), 1);
-    assert!(nodes.iter().all(|n| !state.network().nodes().contains_key(n)));
+    assert!(
+        nodes
+            .iter()
+            .all(|n| !state.network().nodes().contains_key(n))
+    );
     // Freight now takes the road.
     let id = state.dispatch(&request("limestone", 1_000, 1, 0)).unwrap();
-    let legs: Vec<_> = state.shipments()[&id].quote.legs.iter().map(|l| l.link).collect();
+    let legs: Vec<_> = state.shipments()[&id]
+        .quote
+        .legs
+        .iter()
+        .map(|l| l.link)
+        .collect();
     assert_eq!(legs, vec![LinkId(1)]);
     balanced(&state);
 }
@@ -584,11 +817,17 @@ fn a_saved_state_moves_to_new_coefficients_and_lots_on_their_way_keep_theirs() {
         .speed_m_per_hour = 1;
     let network = Network::regional_roads(world, &slow).unwrap();
     let a = *network.nodes().keys().next().unwrap();
-    let b = network.links().values().find(|l| l.a == a || l.b == a).unwrap();
+    let b = network
+        .links()
+        .values()
+        .find(|l| l.a == a || l.b == a)
+        .unwrap();
     let b = b.other(a).unwrap();
     let mut state = LogisticsState::new(slow.clone(), network).unwrap();
     state.deposit(a, "limestone", Grams(2_000_000)).unwrap();
-    let lot = state.dispatch(&request("limestone", 1_000_000, a.0, b.0)).unwrap();
+    let lot = state
+        .dispatch(&request("limestone", 1_000_000, a.0, b.0))
+        .unwrap();
     let old_quote = state.shipments()[&lot].quote.clone();
     assert!(state.shipments()[&lot].arrival_day > 2);
     let mut new = Catalog::bundled().unwrap();
@@ -607,7 +846,10 @@ fn a_saved_state_moves_to_new_coefficients_and_lots_on_their_way_keep_theirs() {
     assert_eq!(state.migrate_catalog(new.clone()), Ok(true));
     assert_eq!(state.catalog(), &new);
     assert_eq!(state.migrate_catalog(new.clone()), Ok(false));
-    assert!(state.migrate_catalog(slow.clone()).is_err(), "one migration at a time");
+    assert!(
+        state.migrate_catalog(slow.clone()).is_err(),
+        "one migration at a time"
+    );
     // The lot on its way keeps its route, schedule and cost.
     assert_eq!(state.shipments()[&lot].quote, old_quote);
     assert_eq!(state.prior_catalog().unwrap().before_shipment, lot + 1);
@@ -618,7 +860,9 @@ fn a_saved_state_moves_to_new_coefficients_and_lots_on_their_way_keep_theirs() {
         100_000_000u128 * 1_000_000 / (1_000_000 + u128::from(link.max_grade_ppm) * 12)
     );
     // A new lot pays the new rate (more than a hundred times the old one).
-    let next = state.dispatch(&request("limestone", 1_000_000, a.0, b.0)).unwrap();
+    let next = state
+        .dispatch(&request("limestone", 1_000_000, a.0, b.0))
+        .unwrap();
     let new_cost = state.shipments()[&next].quote.cost_microcredits;
     assert!(new_cost > 100 * old_quote.cost_microcredits);
     // Save and load with the old lot still on its way.
@@ -635,10 +879,21 @@ fn a_saved_state_moves_to_new_coefficients_and_lots_on_their_way_keep_theirs() {
     }
     assert!(state.prior_catalog().is_none());
     let saved = state.save_json().unwrap();
-    assert!(!String::from_utf8(saved.clone()).unwrap().contains("\"prior\""));
-    assert_eq!(LogisticsState::load_json(&saved).unwrap().save_json().unwrap(), saved);
+    assert!(
+        !String::from_utf8(saved.clone())
+            .unwrap()
+            .contains("\"prior\"")
+    );
+    assert_eq!(
+        LogisticsState::load_json(&saved)
+            .unwrap()
+            .save_json()
+            .unwrap(),
+        saved
+    );
     // A save with an empty road (no lot on its way) keeps no prior catalogue.
-    let mut idle = LogisticsState::new(old.clone(), Network::regional_roads(world, &old).unwrap()).unwrap();
+    let mut idle =
+        LogisticsState::new(old.clone(), Network::regional_roads(world, &old).unwrap()).unwrap();
     assert_eq!(idle.migrate_catalog(Catalog::bundled().unwrap()), Ok(true));
     assert!(idle.prior_catalog().is_none());
 }
@@ -646,9 +901,13 @@ fn a_saved_state_moves_to_new_coefficients_and_lots_on_their_way_keep_theirs() {
 #[test]
 fn the_day_flows_are_read_only_and_count_lots_entering_each_link() {
     let (mut state, links, _) = built(TransportMode::Wagonway, None, true);
-    state.deposit(NodeId(0), "limestone", Grams(3_000_000)).unwrap();
+    state
+        .deposit(NodeId(0), "limestone", Grams(3_000_000))
+        .unwrap();
     state.deposit(NodeId(0), "brine", Grams(700_000)).unwrap();
-    state.dispatch(&request("limestone", 3_000_000, 0, 1)).unwrap();
+    state
+        .dispatch(&request("limestone", 3_000_000, 0, 1))
+        .unwrap();
     state.dispatch(&request("brine", 700_000, 0, 1)).unwrap();
     let before = state.save_json().unwrap();
     let flows = state.link_flows(state.day()).unwrap();

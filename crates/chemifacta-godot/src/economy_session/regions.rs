@@ -940,7 +940,10 @@ impl EconomySession {
             let n = region_arg(region)?;
             let planet = self.assembled(&world)?;
             let state = planet.region(n).map_err(crate::planet_view::refusal)?;
-            Ok(super::transport::lines_view(state.industry(), state.region())?)
+            Ok(super::transport::lines_view(
+                state.industry(),
+                state.region(),
+            )?)
         })())
     }
 

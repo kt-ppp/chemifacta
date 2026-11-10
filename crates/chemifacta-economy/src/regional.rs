@@ -29,9 +29,9 @@ use chemifacta_world::{
 pub use operation::{
     FactoryReason, IntakeOption, OperationSettings, WaterSourceKind, default_intake,
 };
-pub use transport::{LINE_ID_BASE, Line, LineFlow, LineKind, LineQuote};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+pub use transport::{LINE_ID_BASE, Line, LineFlow, LineKind, LineQuote};
 
 pub type Result<T> = std::result::Result<T, RegionalError>;
 #[derive(Debug, thiserror::Error)]

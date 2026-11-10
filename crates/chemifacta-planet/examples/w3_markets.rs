@@ -246,6 +246,20 @@ fn run(days: u64, factor: f64, rule_b: bool) -> Vec<(RegionNumber, u64, u64, Tal
         }
     }
     let ledger = world.economy().player_view().ledger;
+    // W4 merges entries older than 90 days into monthly rows dated their last
+    // day: a merged row reaching back before `start` would count days outside
+    // the measured window. Refuse such a window instead of mixing it in.
+    let straddling = ledger
+        .iter()
+        .filter(|e| {
+            e.summary
+                .is_some_and(|s| s.first_day <= start && e.day > start)
+        })
+        .count();
+    assert_eq!(
+        straddling, 0,
+        "a merged ledger row straddles the measured window"
+    );
     let wage = world.economy().labor_quote(1).unwrap();
     factories
         .iter()

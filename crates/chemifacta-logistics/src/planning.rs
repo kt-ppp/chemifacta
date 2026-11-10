@@ -11,11 +11,11 @@
 //! freight enters and leaves only at its two end nodes.
 use std::{cmp::Reverse, collections::BinaryHeap};
 
-use chemifacta_world::{Cell, RegionTruth};
 use crate::{
     Catalog, Link, LinkId, LinkPlan, LogisticsError, Network, Node, NodeId, TracePoint,
     TransportMode, add, require,
 };
+use chemifacta_world::{Cell, RegionTruth};
 
 /// A planned line: its grid path and the M11 nodes and links it adds.
 #[derive(Debug, Clone, PartialEq, Eq)]

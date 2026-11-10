@@ -497,10 +497,31 @@ pub fn forecast_with_exports(
     forecast_with_sales(case, loan_kind, Some(sales))
 }
 
+/// T1 (BAL4): the same forecast with the OPS1 upkeep (silver per day, paid
+/// every day from the first day) taken from the balance.
+#[allow(dead_code)]
+pub fn forecast_with_exports_and_upkeep(
+    case: &Case,
+    loan_kind: &str,
+    sales: &sx1::SalesPlan,
+    upkeep_per_day: u64,
+) -> Result<CashForecast> {
+    forecast_with_sales_and_upkeep(case, loan_kind, Some(sales), upkeep_per_day)
+}
+
 fn forecast_with_sales(
     case: &Case,
     loan_kind: &str,
     exports: Option<&sx1::SalesPlan>,
+) -> Result<CashForecast> {
+    forecast_with_sales_and_upkeep(case, loan_kind, exports, 0)
+}
+
+fn forecast_with_sales_and_upkeep(
+    case: &Case,
+    loan_kind: &str,
+    exports: Option<&sx1::SalesPlan>,
+    upkeep_per_day: u64,
 ) -> Result<CashForecast> {
     let config = EconomyConfig::bundled()?;
     let definitions = OrderDefinition::bundled()?;
@@ -543,6 +564,7 @@ fn forecast_with_sales(
         let before = economy.player_view().funds;
         let day = economy.advance_day(0)?;
         balance += economy.player_view().funds as i64 - before as i64;
+        balance -= upkeep_per_day as i64;
         for payment in day.loan_payments {
             assert!(payment.paid);
             forecast.principal += payment.principal;
