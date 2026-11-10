@@ -123,9 +123,13 @@ AMD Ryzen 9 9950X3D、WSL2。他の作業者と並行（ロードアベレージ
 - T1b の毎日の追加は、地図の入力の確かめ（湖の下のセルの数・調査の記録・カタログの比較）、網と地図のリンクの比較、水の下のリンクの判定（地域あたり数十本のリンク）。その日の地図そのもの（`PublicScenario` の作成、release で約 2 ms）は入力が変わった日だけ作る。
 - 測った 33 日で 270/270 工場日。
 
-### 全体の確認
+### 全体の確認（main（ea45963、CH1c-1）を取り込んだ後）
 
-（仕上げの確認の結果は下に記入。）
+- `cargo build --workspace`・`cargo clippy --workspace --all-targets -- -D warnings`・`cargo fmt --all -- --check`：成功。
+- `cargo test --workspace --no-fail-fast`：86 スイート、704 件、すべて成功。
+- `python3 tools/check-ui-text.py`：成功（1,856 キー）。
+- `tools/test-godot.sh`：全スイート成功（33 分 54 秒）。T1 TEXT・M2-G・M5（739）・M5.2（536）・M6-UI（730）・M8 DATA（263）/VIEW（75）・M9 PROCESS（53）/VIEW（23）・M9.1 の 5 ケース・M10G（91）・M12UI（555）・S SANDBOX（243）・M14（121）・SX1（85）・OPS1（93）・**T1B（87）**・R1（263）・R2（70）・CH1C1（339）・W2（88）・W3（180）。
+- 撮影：`tools/capture-t1b.sh`（93 件、1280×720 の 5 枚）。
 
 ## 8. TODO(仮) の一覧（コーディネーターの決定が必要なもの）
 
