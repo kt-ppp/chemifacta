@@ -93,6 +93,7 @@ name = "chemifacta-lab"
 version = "0.1.0"
 dependencies = [
  "chemifacta-core",
+ "chemifacta-process",
  "serde",
  "serde_json",
  "thiserror",

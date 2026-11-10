@@ -5,7 +5,7 @@ pub(crate) use crate::recovery_prediction::RecoveryFeed;
 pub use crate::recovery_prediction::{
     FACTORY_RECOVERY, RecoveryPrediction, RecoveryPredictionQuery, RecoveryPredictionScope,
 };
-use crate::*;
+use crate::{study::StudyState, *};
 use chemifacta_lab::{
     ExperimentRecord, Lab, Operation, Unit,
     ammonia_recovery::{
@@ -14,7 +14,6 @@ use chemifacta_lab::{
     },
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecoveryPilotSummary {
@@ -236,22 +235,18 @@ pub(crate) fn same_operating_conditions(a: &RecoveryConditions, b: &RecoveryCond
 }
 
 /// Serializable IDs only; the shared Notebook and backend Lab archive remain
-/// owned by the application. Every mutation commits atomically.
+/// owned by the application. Every mutation commits atomically. The claim
+/// workflow is the shared [`StudyState`]; the saved form is unchanged.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(transparent)]
 pub struct RecoveryStudy {
-    claim: Option<ClaimId>,
-    prediction: Option<PredictionId>,
-    baseline: Option<EvidenceId>,
-    validation: Option<EvidenceId>,
-    control: Option<RecordId>,
-    latest: Option<RecordId>,
-    readings: BTreeMap<RecordId, EvidenceRef>,
+    state: StudyState,
 }
 
 impl RecoveryStudy {
     pub fn validate_state(&self, notebook: &Notebook) -> Result<(), ResearchError> {
         notebook.validate()?;
-        for (id, source) in &self.readings {
+        for (id, source) in &self.state.readings {
             require(
                 *id == source.record && notebook.recovery_conditions(*id).is_some(),
                 "invalid recovery sidecar record",
@@ -272,38 +267,13 @@ impl RecoveryStudy {
                 }
             }
         }
-        for id in [self.latest, self.control].into_iter().flatten() {
-            self.reading(id)?;
-        }
-        if let Some(id) = self.claim {
-            let c = notebook
-                .claim(id)
-                .ok_or_else(|| ResearchError::Missing("sidecar claim".into()))?;
-            for evidence in [self.baseline, self.validation].into_iter().flatten() {
-                require(
-                    c.evidence().any(|e| e.id == evidence),
-                    "sidecar evidence missing",
-                )?;
-            }
-            if let Some(prediction) = self.prediction {
-                require(
-                    c.predictions().any(|p| p.id == prediction),
-                    "sidecar prediction missing",
-                )?;
-            }
-        } else {
-            require(
-                self.baseline.is_none() && self.validation.is_none() && self.prediction.is_none(),
-                "sidecar evidence without a claim",
-            )?;
-        }
-        Ok(())
+        self.state.validate_links(notebook)
     }
     pub fn claim_id(&self) -> Option<ClaimId> {
-        self.claim
+        self.state.claim
     }
     pub fn latest_record(&self) -> Option<RecordId> {
-        self.latest
+        self.state.latest
     }
     pub fn record_lab(
         &mut self,
@@ -338,12 +308,7 @@ impl RecoveryStudy {
             )?;
         }
         let id = notebook.insert_recovery_lab(source, metadata)?;
-        self.readings.insert(id, reading);
-        if is_blank {
-            self.control = Some(id);
-        } else {
-            self.latest = Some(id);
-        }
+        self.state.remember(id, reading, is_blank);
         Ok(id)
     }
 
@@ -352,35 +317,16 @@ impl RecoveryStudy {
         notebook: &mut Notebook,
         statement: String,
     ) -> Result<ClaimId, ResearchError> {
-        let record = self.latest.ok_or_else(|| {
+        let record = self.state.latest.ok_or_else(|| {
             ResearchError::Missing("record a laboratory result before the claim".into())
         })?;
-        let source = self.reading(record)?;
-        let id = ClaimId(next_id(notebook.claims().map(|c| c.id.0))?);
-        let mut next = notebook.clone();
-        next.add_claim(id, statement.clone())?;
-        next.set_hypothesis(id, Some(statement))?;
-        let evidence = EvidenceId(1);
-        next.link_evidence(
-            id,
-            Evidence {
-                id: evidence,
-                source,
-                stance: Stance::Supports,
-                rationale: if self.is_tower_reading(notebook, source)? {
-                    crate::saved::RATIONALE_TOWER.into()
-                } else {
-                    crate::saved::RATIONALE_TITRATION.into()
-                },
-                role: EvidenceRole::Observation,
-            },
-        )?;
-        *notebook = next;
-        self.claim = Some(id);
-        self.baseline = Some(evidence);
-        self.validation = None;
-        self.prediction = None;
-        Ok(id)
+        let source = self.state.reading(record)?;
+        let rationale = if self.is_tower_reading(notebook, source)? {
+            crate::saved::RATIONALE_TOWER
+        } else {
+            crate::saved::RATIONALE_TITRATION
+        };
+        self.state.add_claim(notebook, statement, rationale)
     }
 
     pub fn predict(
@@ -390,15 +336,17 @@ impl RecoveryStudy {
         high: f64,
     ) -> Result<PredictionId, ResearchError> {
         let tower = self
+            .state
             .latest
-            .map(|id| self.reading(id))
+            .map(|id| self.state.reading(id))
             .transpose()?
             .map(|source| self.is_tower_reading(notebook, source))
             .transpose()?
             .unwrap_or(false);
         let unit = self
+            .state
             .latest
-            .map(|id| self.reading(id))
+            .map(|id| self.state.reading(id))
             .transpose()?
             .map(|source| notebook.observable(source))
             .transpose()?
@@ -418,32 +366,23 @@ impl RecoveryStudy {
                 && (unit == QuantityUnit::Metre || high <= 1.0),
             "invalid performance prediction interval",
         )?;
-        let claim = self.claim()?;
-        let c = notebook
-            .claim(claim)
-            .ok_or_else(|| ResearchError::Missing("claim".into()))?;
-        let id = PredictionId(next_id(c.predictions().map(|p| p.id.0))?);
-        notebook.register_prediction(
-            claim,
-            Prediction {
-                id,
-                statement: if tower && unit == QuantityUnit::Metre {
-                    crate::saved::tower_prediction(crate::saved::PREDICTION_HETP, low, high)
-                } else if tower {
-                    crate::saved::tower_prediction(crate::saved::PREDICTION_EFFICIENCY, low, high)
-                } else {
-                    crate::saved::PREDICTION_RECOVERY.into()
-                },
-                expected: ExpectedOutcome::Measurement(Quantity {
-                    value: 0.5 * (low + high),
-                    unit,
-                    standard_uncertainty: 0.0,
-                    maximum_error: 0.5 * (high - low),
-                }),
+        self.state.claim()?;
+        self.state.register_prediction(
+            notebook,
+            if tower && unit == QuantityUnit::Metre {
+                crate::saved::tower_prediction(crate::saved::PREDICTION_HETP, low, high)
+            } else if tower {
+                crate::saved::tower_prediction(crate::saved::PREDICTION_EFFICIENCY, low, high)
+            } else {
+                crate::saved::PREDICTION_RECOVERY.into()
             },
-        )?;
-        self.prediction = Some(id);
-        Ok(id)
+            ExpectedOutcome::Measurement(Quantity {
+                value: 0.5 * (low + high),
+                unit,
+                standard_uncertainty: 0.0,
+                maximum_error: 0.5 * (high - low),
+            }),
+        )
     }
 
     pub fn validate(
@@ -451,14 +390,15 @@ impl RecoveryStudy {
         notebook: &mut Notebook,
         record: RecordId,
     ) -> Result<(), ResearchError> {
-        let claim = self.claim()?;
-        let prediction = self
+        self.state.claim()?;
+        self.state
             .prediction
             .ok_or_else(|| ResearchError::Missing("prospective prediction".into()))?;
         let control = self
+            .state
             .control
             .map(|id| {
-                self.reading(id).and_then(|source| {
+                self.state.reading(id).and_then(|source| {
                     let crate::evidence::Observable::Measurement(m) =
                         notebook.observable(source)?
                     else {
@@ -478,25 +418,12 @@ impl RecoveryStudy {
                 })
             })
             .transpose()?;
-        let id = self.next_evidence(notebook)?;
-        notebook.link_evidence(
-            claim,
-            Evidence {
-                id,
-                source: self.reading(record)?,
-                stance: Stance::Supports,
-                rationale: crate::saved::RATIONALE_INDEPENDENT_SAMPLE.into(),
-                role: EvidenceRole::Validation {
-                    prediction,
-                    baseline: self
-                        .baseline
-                        .ok_or_else(|| ResearchError::Missing("baseline".into()))?,
-                    control,
-                },
-            },
-        )?;
-        self.validation = Some(id);
-        Ok(())
+        self.state.link_validation(
+            notebook,
+            record,
+            crate::saved::RATIONALE_INDEPENDENT_SAMPLE,
+            control,
+        )
     }
 
     pub fn reproduce(
@@ -504,21 +431,8 @@ impl RecoveryStudy {
         notebook: &mut Notebook,
         record: RecordId,
     ) -> Result<(), ResearchError> {
-        let id = self.next_evidence(notebook)?;
-        notebook.link_evidence(
-            self.claim()?,
-            Evidence {
-                id,
-                source: self.reading(record)?,
-                stance: Stance::Supports,
-                rationale: crate::saved::RATIONALE_REPLICATION.into(),
-                role: EvidenceRole::Reproduction {
-                    baseline: self
-                        .validation
-                        .ok_or_else(|| ResearchError::Missing("validation evidence".into()))?,
-                },
-            },
-        )
+        self.state
+            .link_reproduction(notebook, record, crate::saved::RATIONALE_REPLICATION)
     }
 
     pub fn record_pilot(
@@ -527,14 +441,8 @@ impl RecoveryStudy {
         source: &RecoveryPilotRecord,
         metadata: RecordMetadata,
     ) -> Result<RecordId, ResearchError> {
-        let claim = self.claim()?;
-        let prediction = self
-            .prediction
-            .ok_or_else(|| ResearchError::Missing("prospective pilot prediction".into()))?;
-        let baseline = self
-            .validation
-            .ok_or_else(|| ResearchError::Missing("laboratory validation".into()))?;
-        let id = self.next_evidence(notebook)?;
+        let (claim, prediction, baseline) = self.state.pilot_prerequisites()?;
+        let id = self.state.next_evidence(notebook)?;
         let mut next = notebook.clone();
         let record = next.insert_recovery_pilot(source, metadata)?;
         let baseline_source = next
@@ -569,17 +477,10 @@ impl RecoveryStudy {
     }
 
     pub fn assessment(&self, notebook: &Notebook) -> Result<ClaimAssessment, ResearchError> {
-        notebook.assess_claim(self.claim()?)
-    }
-    fn claim(&self) -> Result<ClaimId, ResearchError> {
-        self.claim
-            .ok_or_else(|| ResearchError::Missing("recovery claim".into()))
+        notebook.assess_claim(self.state.claim()?)
     }
     pub fn reading(&self, record: RecordId) -> Result<EvidenceRef, ResearchError> {
-        self.readings
-            .get(&record)
-            .copied()
-            .ok_or_else(|| ResearchError::Missing("recorded back titration".into()))
+        self.state.reading(record)
     }
     fn is_tower_reading(
         &self,
@@ -591,20 +492,8 @@ impl RecoveryStudy {
             if [TOWER_EFFICIENCY,TOWER_HETP].contains(&m.instrument.as_str())),
         )
     }
-    fn next_evidence(&self, notebook: &Notebook) -> Result<EvidenceId, ResearchError> {
-        let c = notebook
-            .claim(self.claim()?)
-            .ok_or_else(|| ResearchError::Missing("claim".into()))?;
-        next_id(c.evidence().map(|e| e.id.0)).map(EvidenceId)
-    }
 }
 
-fn next_id(ids: impl Iterator<Item = u64>) -> Result<u64, ResearchError> {
-    ids.max()
-        .unwrap_or(0)
-        .checked_add(1)
-        .ok_or_else(|| ResearchError::Invalid("ID counter exhausted".into()))
-}
 fn lab_error(e: impl std::fmt::Display) -> ResearchError {
     ResearchError::Invalid(e.to_string())
 }

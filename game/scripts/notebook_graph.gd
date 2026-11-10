@@ -5,7 +5,8 @@ const SERIES_COLORS := ["3BC4B0", "F0B44A", "8E9CFF", "E3769C", "A8D46F", "5FB4F
 static var UNITS: Dictionary:
 	get:
 		return {"Kilogram": "kg", "Kelvin": "K", "CubicMetre": "mL", "Ph": "pH",
-			"Second": "s", "MolPerKilogramWater": "mol/kg-water", "Metre": "m", "Watt": "W", "Fraction": str(TranslationServer.translate("notebook_graph.units.fraction")), "Percent": "%"}
+			"Second": "s", "MolPerKilogramWater": "mol/kg-water", "Metre": "m", "Watt": "W", "Fraction": str(TranslationServer.translate("notebook_graph.units.fraction")), "Percent": "%",
+			"KilogramPerDay": str(TranslationServer.translate("notebook_graph.units.kilogram_per_day")), "ChamberCubicMetre": "m³"}
 var points: Array = []
 var x_unit := ""
 var y_unit := ""

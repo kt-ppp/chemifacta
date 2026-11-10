@@ -26,3 +26,10 @@ pub fn tower_prediction(template: &str, low: f64, high: f64) -> String {
         ],
     )
 }
+
+// CH1c-1 sulfuric acid (docs/design/phase4-sulfuric-acid.md, 研究ノートの自動記入).
+pub const RATIONALE_BELL_JAR: &str = "鐘の中で硫黄を燃やし、水に溶けた酸を滴定した";
+pub const RATIONALE_PRECIPITATE: &str = "塩化バリウムの沈殿が希塩酸に溶けるかを確かめた";
+pub const PREDICTION_SULFATE: &str = "選んだ条件で硫酸になる割合を、測る前に予測した";
+pub const RATIONALE_LEAD_CHAMBER_PILOT: &str = "パイロットの鉛室の運転と、研究室の記録を比べた";
+pub const RATIONALE_NITROUS_ABSORBER: &str = "回収塔の入口と出口の窒素酸化物から回収率を求めた";

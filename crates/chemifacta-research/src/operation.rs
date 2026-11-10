@@ -7,6 +7,43 @@ use crate::ResearchError;
 /// stored here: enabled solid identities and solver settings are not observations.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum PlayerOperation {
+    /// CH1c-1 bell jar (SI units, as the laboratory operation).
+    BurnInBellJar {
+        sulfur_stock: String,
+        nitre_stock: String,
+        water_stock: String,
+        jar: String,
+        spoon: String,
+        dish: String,
+        sulfur_kg: f64,
+        nitre_kg: f64,
+        water_kg: f64,
+        seconds: f64,
+        temperature_k: f64,
+    },
+    TestSulfatePrecipitate {
+        from: String,
+        tube: String,
+        barium: String,
+        acid: String,
+        aliquot_fraction: f64,
+        barium_m3: f64,
+        acid_m3: f64,
+    },
+    CalculateSulfateFraction {
+        dish: String,
+        titrant: String,
+        titrant_mol_per_m3: f64,
+        sulfur_basis_kg: f64,
+        endpoint_tolerance_mol: f64,
+        endpoint_volume_m3: f64,
+    },
+    RunLeadChamberPilot {
+        conditions: chemifacta_lab::sulfuric_acid::LeadChamberPilotConditions,
+    },
+    TestNitrousAbsorber {
+        conditions: chemifacta_lab::sulfuric_acid::NitrousTestConditions,
+    },
     RunAmmoniaTestTower {
         vessel: String,
         lime_stock: String,
@@ -128,6 +165,69 @@ pub enum PlayerOperation {
 impl From<&Operation> for PlayerOperation {
     fn from(op: &Operation) -> Self {
         match op {
+            Operation::BurnInBellJar {
+                sulfur_stock,
+                nitre_stock,
+                water_stock,
+                jar,
+                spoon,
+                dish,
+                sulfur_kg,
+                nitre_kg,
+                water_kg,
+                seconds,
+                temperature_k,
+            } => Self::BurnInBellJar {
+                sulfur_stock: sulfur_stock.clone(),
+                nitre_stock: nitre_stock.clone(),
+                water_stock: water_stock.clone(),
+                jar: jar.clone(),
+                spoon: spoon.clone(),
+                dish: dish.clone(),
+                sulfur_kg: *sulfur_kg,
+                nitre_kg: *nitre_kg,
+                water_kg: *water_kg,
+                seconds: *seconds,
+                temperature_k: *temperature_k,
+            },
+            Operation::TestSulfatePrecipitate {
+                from,
+                tube,
+                barium,
+                acid,
+                aliquot_fraction,
+                barium_m3,
+                acid_m3,
+            } => Self::TestSulfatePrecipitate {
+                from: from.clone(),
+                tube: tube.clone(),
+                barium: barium.clone(),
+                acid: acid.clone(),
+                aliquot_fraction: *aliquot_fraction,
+                barium_m3: *barium_m3,
+                acid_m3: *acid_m3,
+            },
+            Operation::CalculateSulfateFraction {
+                dish,
+                titrant,
+                titrant_mol_per_m3,
+                sulfur_basis_kg,
+                endpoint_tolerance_mol,
+                endpoint_volume_m3,
+            } => Self::CalculateSulfateFraction {
+                dish: dish.clone(),
+                titrant: titrant.clone(),
+                titrant_mol_per_m3: *titrant_mol_per_m3,
+                sulfur_basis_kg: *sulfur_basis_kg,
+                endpoint_tolerance_mol: *endpoint_tolerance_mol,
+                endpoint_volume_m3: *endpoint_volume_m3,
+            },
+            Operation::RunLeadChamberPilot { conditions } => Self::RunLeadChamberPilot {
+                conditions: *conditions,
+            },
+            Operation::TestNitrousAbsorber { conditions } => Self::TestNitrousAbsorber {
+                conditions: *conditions,
+            },
             Operation::RunAmmoniaTestTower {
                 vessel,
                 lime_stock,
@@ -359,6 +459,69 @@ impl PlayerOperation {
     /// settings require the app's separate replay/configuration store.
     pub fn to_lab(&self) -> Result<Operation, ResearchError> {
         Ok(match self {
+            Self::BurnInBellJar {
+                sulfur_stock,
+                nitre_stock,
+                water_stock,
+                jar,
+                spoon,
+                dish,
+                sulfur_kg,
+                nitre_kg,
+                water_kg,
+                seconds,
+                temperature_k,
+            } => Operation::BurnInBellJar {
+                sulfur_stock: sulfur_stock.clone(),
+                nitre_stock: nitre_stock.clone(),
+                water_stock: water_stock.clone(),
+                jar: jar.clone(),
+                spoon: spoon.clone(),
+                dish: dish.clone(),
+                sulfur_kg: *sulfur_kg,
+                nitre_kg: *nitre_kg,
+                water_kg: *water_kg,
+                seconds: *seconds,
+                temperature_k: *temperature_k,
+            },
+            Self::TestSulfatePrecipitate {
+                from,
+                tube,
+                barium,
+                acid,
+                aliquot_fraction,
+                barium_m3,
+                acid_m3,
+            } => Operation::TestSulfatePrecipitate {
+                from: from.clone(),
+                tube: tube.clone(),
+                barium: barium.clone(),
+                acid: acid.clone(),
+                aliquot_fraction: *aliquot_fraction,
+                barium_m3: *barium_m3,
+                acid_m3: *acid_m3,
+            },
+            Self::CalculateSulfateFraction {
+                dish,
+                titrant,
+                titrant_mol_per_m3,
+                sulfur_basis_kg,
+                endpoint_tolerance_mol,
+                endpoint_volume_m3,
+            } => Operation::CalculateSulfateFraction {
+                dish: dish.clone(),
+                titrant: titrant.clone(),
+                titrant_mol_per_m3: *titrant_mol_per_m3,
+                sulfur_basis_kg: *sulfur_basis_kg,
+                endpoint_tolerance_mol: *endpoint_tolerance_mol,
+                endpoint_volume_m3: *endpoint_volume_m3,
+            },
+            Self::RunLeadChamberPilot { conditions } => Operation::RunLeadChamberPilot {
+                conditions: *conditions,
+            },
+            Self::TestNitrousAbsorber { conditions } => Operation::TestNitrousAbsorber {
+                conditions: *conditions,
+            },
             Self::RunAmmoniaTestTower {
                 vessel,
                 lime_stock,

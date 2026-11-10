@@ -61,6 +61,7 @@ func _build_ui() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
 	View.button(header, tr("facility.build_ui.button"), func(): load("res://scripts/recovery_panel.gd").open(self, "pilot")).name = "OpenAmmoniaRecovery"
+	View.button(header, tr("sulfuric_panel.title"), func(): load("res://scripts/sulfuric_panel.gd").open(self, "pilot")).name = "OpenSulfuricAcid"
 	var toolbar := View.row(shell)
 	scale_label = View.label(tr("facility.build_ui.scale_label"), "MonoLabel")
 	toolbar.add_child(scale_label)

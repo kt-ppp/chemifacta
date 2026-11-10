@@ -9,6 +9,10 @@ static var DESCRIPTIONS: Array:
 	get:
 		return ["", str(TranslationServer.translate("contactor_picker.descriptions.descriptions")), str(TranslationServer.translate("contactor_picker.descriptions.descriptions_2")), str(TranslationServer.translate("contactor_picker.descriptions.descriptions_3"))]
 var picker: OptionButton
+## When set (before entering the tree), the first item means "no tower" with
+## this label and can be chosen (CH1c-1 「使わない」). Otherwise it is the
+## legacy, disabled "default (no record)" item.
+var none_label := ""
 var description: Label
 var height_caption: Label
 var height: SpinBox
@@ -25,7 +29,10 @@ func _ready() -> void:
 	for label: String in LABELS: picker.add_item(label)
 	# Legacy hardware remains readable in old archives; new choices use one of
 	# the three physical designs. Loading a legacy record can still select it.
-	picker.set_item_disabled(0, true)
+	if none_label.is_empty():
+		picker.set_item_disabled(0, true)
+	else:
+		picker.set_item_text(0, none_label)
 	description = View.label("", "NoteLabel", true)
 	add_child(description)
 	height_caption = View.label("", "NoteLabel")

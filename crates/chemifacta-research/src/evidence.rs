@@ -100,6 +100,13 @@ pub enum EvidenceRole {
         prediction: PredictionId,
         baseline: EvidenceId,
     },
+    /// CH1c-1 adapter: a replay-validated pilot *measurement* (a reading with
+    /// its uncertainty), after a prospective prediction and the laboratory
+    /// validation and reproduction. Same promotion rules as RecoveryPilot.
+    Pilot {
+        prediction: PredictionId,
+        baseline: EvidenceId,
+    },
     Observation,
     Validation {
         prediction: PredictionId,
@@ -279,6 +286,10 @@ impl Notebook {
                 prediction,
                 baseline,
             }
+            | EvidenceRole::Pilot {
+                prediction,
+                baseline,
+            }
             | EvidenceRole::Validation {
                 prediction,
                 baseline,
@@ -412,6 +423,10 @@ impl Notebook {
             if let EvidenceRole::RecoveryPilot {
                 prediction,
                 baseline,
+            }
+            | EvidenceRole::Pilot {
+                prediction,
+                baseline,
             } = evidence.role
             {
                 let mut limits = Vec::new();
@@ -501,6 +516,15 @@ impl Notebook {
         }
         if !current.record.independent_of(&original.record) {
             limits.push(L::NotIndependent);
+        }
+        if matches!(evidence.role, EvidenceRole::Pilot { .. }) {
+            self.sulfuric_pilot_record_limits(evidence, baseline, limits)?;
+            let actual = self.observable(evidence.source)?;
+            if !predicted.prediction.expected.matches(actual) {
+                limits.push(L::PredictionMismatch);
+            }
+            self.sulfuric_pilot_comparison_limits(evidence, baseline, limits)?;
+            return Ok(());
         }
         let tower = matches!(self.observable(baseline.source)?, Observable::Measurement(m)
             if [chemifacta_lab::ammonia_recovery::TOWER_EFFICIENCY,
@@ -606,13 +630,31 @@ impl Notebook {
             self.observable(baseline.source)?,
         ) {
             use chemifacta_lab::ammonia_recovery::{ANALYSIS, TOWER_EFFICIENCY, TOWER_HETP};
-            let recovery_metric =
-                |instrument: &str| [ANALYSIS, TOWER_EFFICIENCY, TOWER_HETP].contains(&instrument);
+            use chemifacta_lab::sulfuric_acid as acid;
+            let recovery_metric = |instrument: &str| {
+                [
+                    ANALYSIS,
+                    TOWER_EFFICIENCY,
+                    TOWER_HETP,
+                    acid::ANALYSIS,
+                    acid::ABSORBER_RECOVERY,
+                    acid::PILOT_CONVERSION,
+                ]
+                .contains(&instrument)
+            };
             if recovery_metric(&current_reading.instrument)
                 || recovery_metric(&baseline_reading.instrument)
             {
                 if current_reading.instrument != baseline_reading.instrument {
                     limits.push(L::ObservableMismatch);
+                }
+                if baseline_reading.instrument == acid::ABSORBER_RECOVERY
+                    && !self
+                        .nitrous_test_conditions(evidence.source.record)
+                        .zip(self.nitrous_test_conditions(baseline.source.record))
+                        .is_some_and(|(a, b)| crate::sulfuric_acid::same_tower(a, b))
+                {
+                    limits.push(L::ConditionsDiffer);
                 }
                 if [TOWER_EFFICIENCY, TOWER_HETP].contains(&baseline_reading.instrument.as_str())
                     && !self

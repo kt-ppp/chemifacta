@@ -272,7 +272,7 @@ impl Lab {
     }
 }
 
-fn derived_measurement(
+pub(crate) fn derived_measurement(
     vessel: &str,
     instrument: &str,
     time_s: f64,

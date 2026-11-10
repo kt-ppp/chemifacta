@@ -164,6 +164,51 @@ pub enum Selection {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Operation {
+    /// CH1c-1: sulfur (and optionally nitre) weighed from finite stocks onto
+    /// the spoon and burnt under a closed bell jar standing over water drawn
+    /// from a finite stock; the jar is then left at its temperature. SI units.
+    BurnInBellJar {
+        sulfur_stock: String,
+        nitre_stock: String,
+        water_stock: String,
+        jar: String,
+        spoon: String,
+        dish: String,
+        sulfur_kg: f64,
+        nitre_kg: f64,
+        water_kg: f64,
+        seconds: f64,
+        temperature_k: f64,
+    },
+    /// An aliquot of the jar water with barium chloride, then dilute
+    /// hydrochloric acid, both dosed from finite stocks.
+    TestSulfatePrecipitate {
+        from: String,
+        tube: String,
+        barium: String,
+        acid: String,
+        aliquot_fraction: f64,
+        barium_m3: f64,
+        acid_m3: f64,
+    },
+    /// Analytical calculation from recorded burette and pH readings and the
+    /// weighed sulfur, never from the inventory.
+    CalculateSulfateFraction {
+        dish: String,
+        titrant: String,
+        titrant_mol_per_m3: f64,
+        sulfur_basis_kg: f64,
+        endpoint_tolerance_mol: f64,
+        endpoint_volume_m3: f64,
+    },
+    /// One day of the pilot roaster and lead chamber (shared CH1a process).
+    RunLeadChamberPilot {
+        conditions: crate::sulfuric_acid::LeadChamberPilotConditions,
+    },
+    /// Known test gas through a small nitrous absorber with strong acid.
+    TestNitrousAbsorber {
+        conditions: crate::sulfuric_acid::NitrousTestConditions,
+    },
     /// Finite stripping test with measured inlet/outlet and inverse performance.
     RunAmmoniaTestTower {
         vessel: String,
@@ -351,6 +396,17 @@ pub enum ObservationKind {
     },
     /// Bright emission prevents resolving weaker colors; no hidden identities.
     FlameMasked,
+    /// CH1c-1 bell jar (texts: docs/design/phase4-sulfuric-acid.md).
+    BlueFlame,
+    PungentGasFilled,
+    ReddishBrownGas,
+    LiquidDropsOnGlass,
+    WhiteCrystalsOnGlass,
+    /// Barium precipitate after dilute hydrochloric acid.
+    PrecipitateDissolvedInAcid,
+    PrecipitateRemainedInAcid,
+    /// Pilot chamber: crystals collect when the steam is short.
+    ChamberCrystals,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -360,6 +416,8 @@ pub enum Warning {
     AmmoniaRecovery(crate::ammonia_recovery::RecoveryEvaluation),
     /// Backend-only solver diagnostics, redacted by player_view.
     EquilibriumEvaluation(crate::EquilibriumEvaluation),
+    /// CH1c-1 backend truth (bell jar, pilot, absorber test); redacted.
+    SulfuricAcid(Box<crate::sulfuric_acid::SulfuricEvaluation>),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
     UncalibratedBrineCaloricProxy {
         missing_species: Vec<String>,
@@ -404,6 +462,7 @@ pub enum Warning {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Unit {
+    KilogramPerDay,
     MolPerKilogramWater,
     Metre,
     Fraction,
