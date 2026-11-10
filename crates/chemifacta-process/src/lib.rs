@@ -7,6 +7,7 @@ pub mod chemical_unit;
 pub mod equipment;
 pub mod flowsheet;
 pub mod fuel;
+pub mod lead_chamber;
 pub mod model;
 pub mod salt;
 pub mod soda;

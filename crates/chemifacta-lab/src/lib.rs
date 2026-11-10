@@ -11,6 +11,7 @@ pub use salt_operations::FLAME_ASSUMPTIONS;
 pub mod model;
 pub mod salt_lake;
 pub mod samples;
+pub mod sulfuric_acid;
 
 use chemifacta_core::{
     aqueous::{AqueousInput, SolverOptions, equilibrate},

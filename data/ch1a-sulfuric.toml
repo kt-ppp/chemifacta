@@ -1,0 +1,255 @@
+# CH1a: kinetics, aqueous sulfur(IV)/(VI) constants, H2SO4-H2O solution
+# enthalpy, engineering estimates and historical comparison values for the
+# roasting / lead-chamber chemistry. Retrieved and checked 2026-11-10.
+# Every number carries its classification:
+#   evaluated   = evaluated literature/database value (source as cited)
+#   tentative   = evaluator's explicitly tentative value
+#   estimated   = CHEMIFACTA estimate from cited inputs (method in notes)
+#   simplification = game/model simplification, not a measurement
+#   historical  = value quoted in a historical source, used ONLY for comparison
+# See data/CH1a-sources.md for URLs, hashes, page numbers and licences.
+schema_version = 1
+accessed = "2026-11-10"
+
+[no_oxidation]
+# 2 NO + O2 -> 2 NO2, IUPAC datasheet I.A3.53.
+classification = "evaluated"
+reaction = "2 NO(g) + O2(g) -> 2 NO2(g)"
+definition = "-1/2 d[NO]/dt = -d[O2]/dt = 1/2 d[NO2]/dt = k [NO]^2 [O2] (IUPAC Sect. 3.2 convention)"
+a_cm6_molecule2_s = 3.3e-39
+temperature_coefficient_k = 530.0  # k = A exp(+530/T): negative apparent activation energy
+k298_cm6_molecule2_s = 2.0e-38
+min_k = 270.0
+max_k = 600.0
+delta_log_k_298 = 0.1
+delta_e_over_r_k = 400.0
+source = "Atkinson, R. et al. (2004), Atmos. Chem. Phys. 4, 1461-1738, Volume I, datasheet I.A3.53 (p. 1573) and summary table entry 53; https://doi.org/10.5194/acp-4-1461-2004 . Preferred values from Baulch et al. (1973)."
+license = "Article: CC BY-NC-SA 2.5 (stated on the ACP landing page). Only two numeric parameters with citation are used; the article text/tables are not redistributed. Commercial-use review of reliance on an NC-licensed compilation remains open (see CH1a-sources.md)."
+
+[aqueous]
+# PHREEQC analytic form: log10 K = A1 + A2*T + A3/T + A4*log10(T) + A5/T^2, T in K.
+# Per the PHREEQC convention adopted in M3a, the analytic expression overrides
+# the explicit log_k at every temperature, including 298.15 K.
+database = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/llnl.dat"
+database_sha256 = "1324b807f0f864806fc42df308f6ca7c5e8ce2ed8060d76351452f76beeb819b"
+software_min_k = 273.15
+software_max_k = 373.15
+
+[[aqueous.constants]]
+id = "sulfite_protonation"
+classification = "evaluated"
+reaction = "SO3^2-(aq) + H+(aq) = HSO3-(aq)"
+log10_k_298 = 7.2054
+analytic = [55.899, 0.033623, -501.2, -23.04, -7.8373]
+source = "llnl.dat lines 4591-4597 (pinned commit a7414b40); thermo.com.V8.R6.230 (LLNL); '-Range: 0-300' C"
+
+[[aqueous.constants]]
+id = "sulfur_dioxide_from_sulfite"
+classification = "evaluated"
+reaction = "SO3^2-(aq) + 2 H+(aq) = SO2(aq) + H2O(l)"
+log10_k_298 = 9.0656
+analytic = [94.048, 0.062127, -1107.2, -40.31, -17.305]
+source = "llnl.dat lines 7450-7456 (pinned commit a7414b40); thermo.com.V8.R6.230 (LLNL); '-Range: 0-300' C"
+
+[[aqueous.constants]]
+id = "sulfur_dioxide_henry"
+classification = "evaluated"
+reaction = "SO2(g) = SO2(aq); K = m(SO2,aq) / (p(SO2)/atm), mol/(kg-water atm)"
+log10_k_298 = 0.17
+analytic = [-20.205, 0.0028861, 1486.2, 5.2958, 127210.0]
+source = "llnl.dat PHASES SO2(g), lines 18453-18459 (pinned commit a7414b40); '-Range: 0-300' C"
+
+[[aqueous.constants]]
+id = "ksp_barium_sulfite"
+classification = "tentative"
+reaction = "BaSO3(s) = Ba^2+(aq) + SO3^2-(aq); activity product, molality scale"
+log10_k_298 = -9.30103  # log10(5e-10)
+min_k = 298.15
+max_k = 298.15
+source = "IUPAC-NIST Solubility Data Series Vol. 26, Sulfites, Selenites and Tellurites (ed. M.R. Masson, H.D. Lutz, B. Engelen; Pergamon 1986), Barium sulfite critical evaluation by H.D. Lutz (Aug. 1983), pp. 240-241: TENTATIVE solubility product 5e-10 mol2 kg-2, based on Marecek & Erdos (1970), Collect. Czech. Chem. Commun. 35, 1017 (4.9e-10 at 298.2 K). https://srdata.nist.gov/solubility/IUPAC/SDS-26/SDS-26.pdf"
+notes = "Evaluator labels this TENTATIVE; temperature dependence reported contradictorily, so 298.15 K only. Supplier web pages quote 8e-7 or pKsp 9.3 without traceable sources; those were NOT used."
+
+# BaSO4 solubility (ksp_baso4), HSO4- dissociation (ka_bisulfate) and Kw are
+# taken unchanged from the existing M2 data/equilibrium.toml (phreeqc.dat /
+# minteq.v4.dat at the same pinned commit). They are 298.15 K values.
+
+[solution_enthalpy]
+# Integral enthalpy of solution of liquid H2SO4 in n mol H2O at 298.15 K:
+# dH_soln(n) = dfH(H2SO4 in n H2O) - dfH(H2SO4, l), J per mol H2SO4.
+# Derived arithmetically from the corrected NBS dilution series; the endpoint
+# n = infinity equals the H2SO4(ai) row (2 H+ + SO4^2- standard state).
+classification = "evaluated"
+pure_acid_record = 620
+pure_acid_dfh_j_per_mol = -813989.0
+infinite_dilution_record = 677
+infinite_dilution_j_per_mol = -95281.0
+interpolation = "Piecewise linear in n between published rows; linear from (0, 0) to the n = 1.0 row (no published row between pure acid and n = 1; acid stronger than 84.5 mass-% is an extrapolation-free but coarse interpolation)."
+temperature_note = "298.15 K data. Using them at other temperatures neglects the excess heat capacity of the solution (CHEMIFACTA simplification)."
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV records 620 (H2SO4, l) and 622-677 ('H2SO4 in n H2O'); Wagman et al. 1982 + 1989 erratum"
+points = [
+  { record = 622, water_per_acid = 1.0, solution_enthalpy_j_per_mol = -27802.0 },
+  { record = 623, water_per_acid = 1.5, solution_enthalpy_j_per_mol = -35899.0 },
+  { record = 624, water_per_acid = 2.0, solution_enthalpy_j_per_mol = -41451.0 },
+  { record = 625, water_per_acid = 2.5, solution_enthalpy_j_per_mol = -45622.0 },
+  { record = 626, water_per_acid = 3.0, solution_enthalpy_j_per_mol = -48923.0 },
+  { record = 627, water_per_acid = 3.5, solution_enthalpy_j_per_mol = -51622.0 },
+  { record = 628, water_per_acid = 4.0, solution_enthalpy_j_per_mol = -53890.0 },
+  { record = 629, water_per_acid = 4.5, solution_enthalpy_j_per_mol = -55819.0 },
+  { record = 630, water_per_acid = 5.0, solution_enthalpy_j_per_mol = -57488.0 },
+  { record = 631, water_per_acid = 5.5, solution_enthalpy_j_per_mol = -58948.0 },
+  { record = 632, water_per_acid = 6.0, solution_enthalpy_j_per_mol = -60233.0 },
+  { record = 633, water_per_acid = 7.0, solution_enthalpy_j_per_mol = -62383.0 },
+  { record = 634, water_per_acid = 8.0, solution_enthalpy_j_per_mol = -64086.0 },
+  { record = 635, water_per_acid = 9.0, solution_enthalpy_j_per_mol = -65446.0 },
+  { record = 636, water_per_acid = 10.0, solution_enthalpy_j_per_mol = -66538.0 },
+  { record = 637, water_per_acid = 12.0, solution_enthalpy_j_per_mol = -68145.0 },
+  { record = 638, water_per_acid = 15.0, solution_enthalpy_j_per_mol = -69634.0 },
+  { record = 639, water_per_acid = 20.0, solution_enthalpy_j_per_mol = -70927.0 },
+  { record = 640, water_per_acid = 25.0, solution_enthalpy_j_per_mol = -71596.0 },
+  { record = 641, water_per_acid = 30.0, solution_enthalpy_j_per_mol = -71994.0 },
+  { record = 642, water_per_acid = 40.0, solution_enthalpy_j_per_mol = -72471.0 },
+  { record = 643, water_per_acid = 50.0, solution_enthalpy_j_per_mol = -72785.0 },
+  { record = 644, water_per_acid = 75.0, solution_enthalpy_j_per_mol = -73303.0 },
+  { record = 645, water_per_acid = 100.0, solution_enthalpy_j_per_mol = -73647.0 },
+  { record = 646, water_per_acid = 115.0, solution_enthalpy_j_per_mol = -73822.0 },
+  { record = 647, water_per_acid = 150.0, solution_enthalpy_j_per_mol = -74199.0 },
+  { record = 648, water_per_acid = 200.0, solution_enthalpy_j_per_mol = -74638.0 },
+  { record = 649, water_per_acid = 300.0, solution_enthalpy_j_per_mol = -75383.0 },
+  { record = 650, water_per_acid = 400.0, solution_enthalpy_j_per_mol = -75985.0 },
+  { record = 651, water_per_acid = 500.0, solution_enthalpy_j_per_mol = -76504.0 },
+  { record = 652, water_per_acid = 600.0, solution_enthalpy_j_per_mol = -76994.0 },
+  { record = 653, water_per_acid = 700.0, solution_enthalpy_j_per_mol = -77370.0 },
+  { record = 654, water_per_acid = 800.0, solution_enthalpy_j_per_mol = -77739.0 },
+  { record = 655, water_per_acid = 900.0, solution_enthalpy_j_per_mol = -78061.0 },
+  { record = 656, water_per_acid = 1000.0, solution_enthalpy_j_per_mol = -78354.0 },
+  { record = 657, water_per_acid = 1500.0, solution_enthalpy_j_per_mol = -79533.0 },
+  { record = 658, water_per_acid = 2000.0, solution_enthalpy_j_per_mol = -80487.0 },
+  { record = 659, water_per_acid = 3000.0, solution_enthalpy_j_per_mol = -81952.0 },
+  { record = 660, water_per_acid = 4000.0, solution_enthalpy_j_per_mol = -83123.0 },
+  { record = 661, water_per_acid = 5000.0, solution_enthalpy_j_per_mol = -83981.0 },
+  { record = 662, water_per_acid = 7000.0, solution_enthalpy_j_per_mol = -85341.0 },
+  { record = 663, water_per_acid = 10000.0, solution_enthalpy_j_per_mol = -86763.0 },
+  { record = 664, water_per_acid = 15000.0, solution_enthalpy_j_per_mol = -88353.0 },
+  { record = 665, water_per_acid = 20000.0, solution_enthalpy_j_per_mol = -89337.0 },
+  { record = 666, water_per_acid = 30000.0, solution_enthalpy_j_per_mol = -90726.0 },
+  { record = 667, water_per_acid = 50000.0, solution_enthalpy_j_per_mol = -92035.0 },
+  { record = 668, water_per_acid = 70000.0, solution_enthalpy_j_per_mol = -92709.0 },
+  { record = 669, water_per_acid = 100000.0, solution_enthalpy_j_per_mol = -93332.0 },
+  { record = 670, water_per_acid = 150000.0, solution_enthalpy_j_per_mol = -93818.0 },
+  { record = 671, water_per_acid = 200000.0, solution_enthalpy_j_per_mol = -94115.0 },
+  { record = 672, water_per_acid = 300000.0, solution_enthalpy_j_per_mol = -94441.0 },
+  { record = 673, water_per_acid = 500000.0, solution_enthalpy_j_per_mol = -94730.0 },
+  { record = 674, water_per_acid = 700000.0, solution_enthalpy_j_per_mol = -94864.0 },
+  { record = 675, water_per_acid = 1000000.0, solution_enthalpy_j_per_mol = -94968.0 },
+  { record = 676, water_per_acid = 2000000.0, solution_enthalpy_j_per_mol = -95098.0 },
+]
+
+[estimates]
+# Model parameters that are NOT measurements. Each is a declared estimate or
+# simplification, fixed before comparison with the historical figures below.
+air_oxygen_mole_fraction = 0.21
+air_oxygen_note = "simplification: dry air as 21 % O2 / 79 % N2 by mole, argon lumped into N2"
+nitrous_vitriol_stability_mass_fraction = 0.70
+nitrous_vitriol_stability_note = "estimated: lies between Lunge's observations (1891, p. 594) that NO 'begins to escape' from nitrous vitriol diluted to 118 deg Tw (~67.6 % H2SO4) and that nitrososulphuric acid is 'sufficiently stable' at 131-136 deg Tw (~73-75 %). Above this H2SO4 mass fraction NO+NO2 is held as NOHSO4; below it is released."
+glover_max_acid_mass_fraction = 0.78
+glover_max_acid_note = "estimated: the design's 78 % (推算) cap, consistent with Lunge's Glover acid of 140-144 deg Tw (~77-79 %, p. 456 and p. 595). Represents the vapour-pressure limit, which is not modelled; Regnault/Sorel vapour-tension tables (p. 136-137) were found but their OCR was not reliable enough to transcribe."
+unburnt_pyrite_fraction = 0.02
+unburnt_pyrite_note = "game setting: 2 % of FeS2 leaves unroasted, about 1.6 mass-% S in pure-pyrite cinder; Lunge (p. 256-257) reports 0.42-1.5 % S in cinders from good shelf burners. Represented as FeS2, not FeS/sulfate."
+absorber_ntu_per_metre_packing = 0.5
+absorber_ntu_per_sieve_tray = 0.4
+absorber_ntu_per_bubble_cap_tray = 0.7
+absorber_max_vitriol_nitrogen_mass_fraction = 0.01
+absorber_capacity_note = "estimated capacity of nitrous vitriol: at most 1 mass-% N (as NOHSO4/HNO3) in the absorber acid. Order-of-magnitude anchor: Lunge (1891, p. 470) reports well-run vitriol at 4.37-4.86 kg of 36 deg Be nitric acid per 100 kg, i.e. about 0.5-0.6 % N if that acid is ~50 % HNO3 (the Be-to-% conversion was NOT verified here); the saturation limit is not known and is set at about twice this operating strength. Without such a limit the model has no bound on circulating nitre, because back-pressure over the vitriol is not modelled."
+absorber_note = "estimated transfer units for N2O3-equivalent capture by strong acid (same treatment as R1/R2 stage-efficiency estimates); no measured NOx/H2SO4 mass-transfer data were found. Captured fraction = 1 - exp(-NTU)."
+
+[history]
+# Lunge, G. (1891), A Theoretical and Practical Treatise on the Manufacture of
+# Sulphuric Acid and Alkali, 2nd ed., Vol. I: Sulphuric Acid, Gurney & Jackson,
+# London. Public domain. Google scan: https://archive.org/details/atheoreticaland10lunggoog
+# Page numbers are the printed pages read from the OCR running heads.
+# 1 ft3 per lb = 0.0624280 m3 per kg (exact unit conversion); Hurter's rule in
+# Lunge (p. 375) uses 16 ft3/lb per m3/kg.
+classification = "historical"
+source = "Lunge 1891, 2nd ed., Vol. I"
+ft3_per_lb_in_m3_per_kg = 0.0624279606
+
+[[history.chamber_space]]
+label = "Schwarzenberg, brimstone, small set, no Gay-Lussac tower"
+ft3_per_lb_sulfur_day = 32.0
+nitre_per_100_sulfur = 6.0
+towers = false
+page = "p. 371"
+
+[[history.chamber_space]]
+label = "Schwarzenberg, stated lower limit (no Gay-Lussac tower)"
+ft3_per_lb_sulfur_day = 29.0
+towers = false
+page = "p. 371"
+
+[[history.chamber_space]]
+label = "English works 1879 with Glover and Gay-Lussac towers, 'amply sufficient'"
+ft3_per_lb_sulfur_day = 20.0
+nitre_per_100_sulfur = 3.75   # Lunge: '3 1/2 to 4 per cent.'
+towers = true
+page = "p. 372"
+
+[[history.chamber_space]]
+label = "English works 1879, lowest allowable limit"
+ft3_per_lb_sulfur_day = 16.0
+towers = true
+page = "p. 372"
+
+[[history.chamber_space]]
+label = "Widnes, 15 works, average (21st Alkali Inspector's Report, p. 81)"
+ft3_per_lb_sulfur_day = 21.0
+nitre_per_100_sulfur = 4.17
+towers = true
+page = "p. 373 (OCR of a table; averages row)"
+
+[[history.chamber_space]]
+label = "Pemberton 1883, brimstone with Gay-Lussac tower"
+ft3_per_lb_sulfur_day = 19.2
+towers = true
+page = "p. 471"
+
+[[history.chamber_space]]
+label = "Pemberton 1883, three works without Gay-Lussac tower (8-10 parts nitre consumed)"
+ft3_per_lb_sulfur_day = 31.25   # midpoint of 26.8-35.7
+nitre_per_100_sulfur = 9.0     # midpoint of 8-10
+towers = false
+page = "p. 471"
+
+[[history.chamber_space]]
+label = "French 'forced work' (production intense), large towers"
+ft3_per_lb_sulfur_day = 11.2   # Lunge: 0.7 m3 per kg
+towers = true
+page = "p. 373-374"
+
+[history.nitre]
+without_recovery_per_100_sulfur_min = 10.0
+without_recovery_page = "p. 463: 'very little below 10 per cent., mostly above 10 per cent., of nitre to the sulphur must be employed'"
+recovery_saving = "p. 463: recovery apparatus saves 'a fourth, up to a third, in chamber-space, at least one of two thirds in nitre' (OCR)"
+with_towers_per_100_sulfur = 3.75
+with_towers_page = "p. 372: '3 1/2 to 4 per cent.' with Glover and Gay-Lussac towers"
+circulating_per_100_sulfur_min = 10.0
+circulating_per_100_sulfur_high = 20.0
+circulating_page = "p. 470-471: about 10 parts of 96 % NaNO3 per 100 S passing through the system with ample space (~24 ft3/lb); 15-20 with less space"
+
+[history.acid]
+# deg Tw -> sp. gr. = 1 + Tw/200. Mass fractions are CHEMIFACTA linear
+# interpolations of the sp.gr./% pairs printed in Lunge's reproduction of
+# Regnault's table (p. 136): 1.477/57.6 %, 1.554/64.5 %, 1.654/73.1 %, 1.780/84.5 %.
+chamber_acid_tw = [106.0, 110.0]
+chamber_acid_mass_fraction = [0.623, 0.641]
+chamber_acid_page = "p. 455: leading-chamber acid 'should not exceed 113 deg and is best kept at from 106 to 110 deg Twaddell'"
+glover_acid_tw = [140.0, 144.0]
+glover_acid_mass_fraction = [0.773, 0.791]
+glover_acid_page = "p. 456 (110 -> 140 deg Tw 'without any expense'); p. 595 (Bode: 144 deg Tw from chamber acid of 110 deg)"
+glover_acid_exit_c = [120.0, 130.0]
+glover_gas_exit_c = [50.0, 80.0]
+glover_gas_inlet_c = [300.0, 400.0]
+glover_page = "p. 594-595"
+first_chamber_c = [50.0, 65.0]
+chamber_temperature_page = "p. 472"
+kiln_gas_so2_volume_percent = 7.5
+kiln_gas_page = "p. 595 (Bode)"
