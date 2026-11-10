@@ -567,7 +567,7 @@ fn m11_catalog() -> Catalog {
     for rule in &mut catalog.rules {
         rule.modes.retain(|&m| m != TransportMode::Wagonway);
     }
-    catalog.provenance = "game_simplification: M11 provisional transport model v1".into();
+    catalog.provenance = M11_PROVENANCE.into();
     catalog
 }
 

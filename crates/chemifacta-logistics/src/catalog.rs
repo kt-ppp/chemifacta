@@ -2,6 +2,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Grams, LogisticsError, ceil, require};
 
+/// The provenance of the bundled catalogue before BAL4 (M11's provisional
+/// rates): states saved with it move to the current coefficients on load (T1).
+pub const M11_PROVENANCE: &str =
+    "game_simplification: M11 provisional transport model v1; no empirical calibration";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TransportMode {

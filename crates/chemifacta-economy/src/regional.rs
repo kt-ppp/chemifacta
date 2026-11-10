@@ -1888,30 +1888,34 @@ impl RegionalIndustry {
                         arrival_day: None,
                     })
                 };
-                if contains(&feed.stock, &feed.daily_stock) {
-                    outcome(Replenishment::NotNeeded);
-                    continue;
-                }
-                // T1: a lot that takes k days on the road leaves k lots on
-                // their way at once, so the plant runs every day; a port
-                // orders another lot while fewer than k are on their way
-                // (k = 1, the same-day trips before T1: one lot at a time).
+                // T1: a lot that takes k days on the road is used k days after
+                // it is ordered, so the port keeps k lots in stock or on their
+                // way (one per day until it arrives) and the plant runs every
+                // day. k is the trip of the newest lot on its way, else of the
+                // feed's planned route. k = 1 is the rule before T1: order
+                // when the port holds no full lot and none is on its way.
                 let on_way: Vec<u64> = self
                     .transit
                     .iter()
                     .filter(|(_, t)| t.factory == id && t.port == feed.port)
                     .map(|(&s, _)| s)
                     .collect();
-                if let Some(&last) = on_way.last() {
-                    let lead = self
-                        .logistics
-                        .shipments()
-                        .get(&last)
-                        .map_or(1, |s| s.arrival_day - s.departure_day);
-                    if on_way.len() as u64 >= lead {
-                        outcome(Replenishment::InTransit);
-                        continue;
-                    }
+                let lead = on_way
+                    .last()
+                    .and_then(|s| self.logistics.shipments().get(s))
+                    .map_or_else(
+                        || feed.route.duration_seconds.div_ceil(86_400),
+                        |s| s.arrival_day - s.departure_day,
+                    )
+                    .max(1);
+                let stocked = lots_held(&feed.stock, &feed.daily_stock, lead)?;
+                if stocked >= lead {
+                    outcome(Replenishment::NotNeeded);
+                    continue;
+                }
+                if stocked + on_way.len() as u64 >= lead {
+                    outcome(Replenishment::InTransit);
+                    continue;
                 }
                 match self.procure(region, &factory, index, next_day, &mut emissions, funds) {
                     Ok(Some((cost, transport, disposal))) => {
@@ -2999,8 +3003,13 @@ impl RegionalIndustry {
     /// lots already on their way keep the cost and schedule fixed at
     /// dispatch. A runtime the migration cannot move (for example a booked
     /// day above a new capacity) keeps its saved coefficients (M11's rule).
-    /// Saves written with the current coefficients are unchanged.
+    /// Only saves on the bundled pre-BAL4 catalogue (its M11 provenance)
+    /// move; saves with the current coefficients or with a catalogue made on
+    /// purpose (tests, benchmarks) keep theirs.
     fn migrate_transport(&mut self, region: &Region) -> Result<()> {
+        if self.logistics.catalog().provenance != chemifacta_logistics::M11_PROVENANCE {
+            return Ok(());
+        }
         let mut next = self.clone();
         let catalog = PublicScenario::catalog().map_err(error)?;
         match next.logistics.migrate_catalog(catalog) {
@@ -3033,6 +3042,16 @@ fn load_stock(
 }
 fn contains(stock: &Stock, target: &Stock) -> bool {
     target.entries().iter().all(|(c, m)| stock.mass(c).0 >= m.0)
+}
+/// How many whole daily lots `stock` holds, counted up to `limit` (T1).
+fn lots_held(stock: &Stock, lot: &Stock, limit: u64) -> Result<u64> {
+    let mut held = 0;
+    let mut need = lot.clone();
+    while held < limit && contains(stock, &need) {
+        held += 1;
+        merge(&mut need, lot)?;
+    }
+    Ok(held)
 }
 fn world_stock(stock: &MassInventory, phase: Phase) -> Result<Stock> {
     Ok(Stock::new(

@@ -1058,7 +1058,8 @@ mod tests {
     fn analysis_days_follow_the_bases_and_the_routes() {
         let (mut planet, _) = port_planet();
         assert_eq!(analysis_days(&planet, 1).unwrap(), SURVEY_DAYS);
-        assert_eq!(analysis_days(&planet, 2).unwrap(), SURVEY_DAYS + 10);
+        // 460 km of road at 32 km/day (BAL4): 15 days.
+        assert_eq!(analysis_days(&planet, 2).unwrap(), SURVEY_DAYS + 15);
         planet.establish(2, BaseKind::ResearchStation).unwrap();
         assert_eq!(analysis_days(&planet, 2).unwrap(), SURVEY_DAYS);
         assert!(region_world(&planet, 3, SampleLedger::default()).is_err());
@@ -1085,7 +1086,7 @@ mod tests {
             )
             .unwrap();
         let due = world.last_due_day().unwrap();
-        assert_eq!(due, planet.day() + SURVEY_DAYS + 10);
+        assert_eq!(due, planet.day() + SURVEY_DAYS + 15);
         let ledger = world.ledger();
         let (region, industry) = (world.region, runtime);
         planet
@@ -1096,10 +1097,10 @@ mod tests {
             })
             .unwrap();
         state.region_samples.insert(2, ledger);
-        // The economy document keeps the sample with its 12-day delay.
+        // The economy document keeps the sample with its 17-day delay.
         let document = serde_json::to_string(&state).unwrap();
         assert!(
-            document.contains("\"region_samples\"") && document.contains("\"analysis_days\":12")
+            document.contains("\"region_samples\"") && document.contains("\"analysis_days\":17")
         );
         let mut restored: State = serde_json::from_str(&document).unwrap();
         let mut ledger = restored.region_samples[&2].clone();

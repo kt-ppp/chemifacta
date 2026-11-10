@@ -4,7 +4,7 @@
 # (estimate; method in docs/economy/BAL4.md) or M11 (provisional M11 game
 # setting kept). Sources T1..T10 are listed in docs/economy/BAL4.md.
 # speed_m_per_hour is a 24-hour average (one day's stage / 24 h).
-provenance = "BAL4 2026-11-10: historical freight, speed, capacity and construction sources (D) with estimates (E) and kept M11 provisional settings (M11); see docs/economy/BAL4.md"
+provenance = "BAL4 2026-11-10: historical freight, speed, capacity and construction sources (D), estimates (E) and kept M11 provisional settings (M11, game_simplification); see docs/economy/BAL4.md"
 
 # Cart road (荷車道, the existing public network; not built by the player).
 # cost: stage waggon 8d/ton-mile (Wood 1838 pp.649-650) = 16.31 silver/(t km), D.

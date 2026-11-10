@@ -31,13 +31,15 @@ site = "IndustrialPlant"
 cost_silver = 20000
 
 # Route kinds. Container rules, freight rate per kg-km and daily nominal-load
-# capacity come from the M11 mode named by m11_mode (data/logistics/transport.toml);
-# only the travel speed is planet-specific (provisional: carts ~50 km/day,
-# sailing ships ~150 km/day). days = ceil(distance / speed).
+# capacity come from the M11 mode named by m11_mode (data/logistics/transport.toml,
+# rebased on the wage standard in BAL4); only the travel speed is planet-specific.
+# Road: a waggon's day of 20 miles = 32 km (Wood 1838 p.485; Parnell 1838
+# p.109), D (BAL4, docs/economy/BAL4.md). Sea: sailing ships ~150 km/day,
+# provisional (no source found). days = ceil(distance / speed).
 [[route_kinds]]
 kind = "road"
 m11_mode = "road"
-speed_km_per_day = 50
+speed_km_per_day = 32
 [[route_kinds]]
 kind = "sea"
 m11_mode = "waterway"

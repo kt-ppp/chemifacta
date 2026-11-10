@@ -381,12 +381,18 @@ fn lines_are_paid_from_the_funds_kept_up_and_removed_without_refund() {
     // The brine arrived the same day: its pipeline can go. Nothing is
     // refunded and the brine takes the road again.
     let funds = account.funds();
+    let pipe_links = runtime.lines()[&pipe].links.clone();
     runtime.remove_line(pipe).unwrap();
     assert_eq!(account.funds(), funds);
     assert!(!runtime.lines().contains_key(&pipe));
     assert!(runtime.remove_line(pipe).is_err());
     let (_, legs) = route_of(&runtime, id, Material::Brine);
-    assert!(legs.iter().all(|l| runtime.logistics().network().links()[l].mode != TransportMode::Pipeline));
+    assert!(legs.iter().all(|l| !pipe_links.contains(l)));
+    assert!(
+        pipe_links
+            .iter()
+            .all(|l| !runtime.logistics().network().links().contains_key(l))
+    );
     // Paused, the plant orders nothing; once the last lot is in, the
     // wagonway can go too.
     runtime.pause(id).unwrap();

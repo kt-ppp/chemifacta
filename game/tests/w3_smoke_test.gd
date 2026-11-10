@@ -122,7 +122,7 @@ func run() -> void:
 	check(sandbox.establish_base(3, "research_station").get("ok", false), "research station in region 3")
 	var listed: Array = region.regions()
 	check(listed.map(func(r): return int(r.region)) == [1, 2, 3], "regions with a base: 1, 2, 3")
-	check(int(region.region_info(2).analysis_days) == 2 + 10 and int(region.region_info(3).analysis_days) == 2, "analysis days: 2 + 10 road days from region 2, 2 with a research station")
+	check(int(region.region_info(2).analysis_days) == 2 + 15 and int(region.region_info(3).analysis_days) == 2, "analysis days: 2 + 15 road days from region 2, 2 with a research station")
 	var port_state: Dictionary = sandbox.regional_state(2)
 	check(int(W3.market(port_state, "Na2CO3").population) == 42000, "port market on the city's population")
 	check(is_equal_approx(float(W3.market(port_state, "Na2CO3").demand_kg_per_day), 42000.0 * 2.5 * 2.0 / 365.0) and is_equal_approx(float(W3.market(port_state, "NaCl").demand_kg_per_day), 42000.0 * 11.3 * 1.5 / 365.0), "port demand: population × BAL2 per capita × the port's multipliers")
@@ -217,7 +217,7 @@ func top_bar() -> void:
 
 
 ## Survey the port's sources from the map: no research station, so each
-## sample goes to the central laboratory (2 + 10 days).
+## sample goes to the central laboratory (2 + 15 days).
 func port_map() -> void:
 	await screen("region_map")
 	var view: Control = current_scene
@@ -233,18 +233,18 @@ func port_map() -> void:
 		(view.find_child("RequestRegionSurvey", true, false) as Button).pressed.emit()
 		for index in range(2): await process_frame
 		if surveyed == 0:
-			check(view.status.text == tr("region.survey.remote_text") % [source.at.x / 1000.0, source.at.y / 1000.0, today + 12], "remote analysis wording and day")
-			check(view.survey_button.text == tr("region.build_ui.button_8") % 12, "survey button: 12 days in the port")
+			check(view.status.text == tr("region.survey.remote_text") % [source.at.x / 1000.0, source.at.y / 1000.0, today + 17], "remote analysis wording and day")
+			check(view.survey_button.text == tr("region.build_ui.button_8") % 17, "survey button: 17 days in the port")
 		surveyed += 1
 	check(int(sandbox.state().funds) == funds - 1000 * surveyed, "survey fees")
 	var fees: Array = W2.region_entries(sandbox.state(), "survey").filter(func(e): return int(e.region.region) == 2 and int(e.day) == today)
 	check(fees.size() == surveyed, "survey fees booked to region 2")
-	check(region.dto.pending_surveys.size() == surveyed and int(region.dto.pending_surveys[0].due_day) + 1 == today + 12, "pending analyses due in 12 days")
+	check(region.dto.pending_surveys.size() == surveyed and int(region.dto.pending_surveys[0].due_day) + 1 == today + 17, "pending analyses due in 17 days")
 	check(sandbox.regional_state(1).get("factories", []).is_empty() and region.session.get_view().pending_surveys.is_empty(), "region 1 has no new sample")
-	if not check(W2.advance_until(sandbox, today + 11), "advance to the day before the results"): return
-	check(region.dto.pending_surveys.size() == surveyed and region.dto.knowledge.is_empty(), "no result before the 12th day")
-	if not check(W2.advance_until(sandbox, today + 12), "advance to the results"): return
-	check(region.dto.pending_surveys.is_empty() and region.dto.knowledge.size() == surveyed, "results arrive on the 12th day")
+	if not check(W2.advance_until(sandbox, today + 16), "advance to the day before the results"): return
+	check(region.dto.pending_surveys.size() == surveyed and region.dto.knowledge.is_empty(), "no result before the 17th day")
+	if not check(W2.advance_until(sandbox, today + 17), "advance to the results"): return
+	check(region.dto.pending_surveys.is_empty() and region.dto.knowledge.size() == surveyed, "results arrive on the 17th day")
 	if not output.is_empty():
 		await screen("region_map")
 		current_scene.set_mode("resources")
@@ -560,8 +560,8 @@ func far_regions() -> void:
 		var at := Vector2(float(region.dto.cities[0].x_m) + 700.0, float(region.dto.cities[0].z_m) + 700.0)
 		var today := int(sandbox.state().day)
 		var days := int(region.region_info(number).analysis_days)
-		# Without a research station: 2 days + the fewest route days to region 1 (11, 14, 19).
-		check(days == (2 if plan[0] == "research_station" else 2 + int({4: 11, 5: 14, 6: 19}[number])), "region %d analysis days %d" % [number, days])
+		# Without a research station: 2 days + the fewest route days to region 1 (17, 19, 29; BAL4 road 32 km/day).
+		check(days == (2 if plan[0] == "research_station" else 2 + int({4: 17, 5: 19, 6: 29}[number])), "region %d analysis days %d" % [number, days])
 		var surveyed: Dictionary = region.survey(at)
 		check(surveyed.get("ok", false) and int(surveyed.due_day) + 1 == today + days and region.dto.pending_surveys.size() == 1, "region %d survey requested (result on day %d)" % [number, today + days])
 		if plan[0] == "pilot_base":

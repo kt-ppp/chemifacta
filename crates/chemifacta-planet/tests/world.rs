@@ -172,15 +172,16 @@ fn freight_uses_m11_containers_routes_days_and_capacity() {
             world.today(),
         )
     };
-    // Bagged soda ash by road: sack (load factor 0.85), 460 km at 50 km/day,
-    // M11 road rate 120 microsilver per kg km of nominal load.
+    // Bagged soda ash by road: sack (load factor 0.85), 460 km at 32 km/day
+    // (BAL4: a waggon's 20 miles a day), M11 road rate 16,308 microsilver per
+    // kg km of nominal load (BAL4: 8d per ton-mile).
     let road = q(RouteKind::Road, "soda_ash", 1_000_000).unwrap();
     assert_eq!(road.container, Container::Sack);
-    assert_eq!(road.days, 10);
+    assert_eq!(road.days, 15);
     assert_eq!(road.nominal_load_grams, 1_176_471);
     assert_eq!(
         road.cost_silver,
-        (1_176_471u64 * 460 * 120).div_ceil(1_000_000_000)
+        (1_176_471u64 * 460 * 16_308).div_ceil(1_000_000_000)
     );
     // Corrosive hydrochloric acid travels only in a corrosion-protected tank.
     let acid = q(RouteKind::Road, "recovered_hydrochloric_acid", 1_000_000).unwrap();
@@ -244,9 +245,11 @@ fn freight_uses_m11_containers_routes_days_and_capacity() {
             kind: RouteKind::Sea
         })
     ));
-    // Daily nominal-load capacity of the M11 road mode (20 t/day).
+    // Daily nominal-load capacity of the M11 road mode (100 t/day, BAL4):
+    // 85 t of soda ash in sacks is exactly 100 t of load, 86 t is over.
+    assert!(q(RouteKind::Road, "soda_ash", 85_000_000).is_ok());
     assert!(matches!(
-        q(RouteKind::Road, "soda_ash", 18_000_000),
+        q(RouteKind::Road, "soda_ash", 86_000_000),
         Err(PlanetError::Capacity)
     ));
 }
