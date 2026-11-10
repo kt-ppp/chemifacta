@@ -6,6 +6,7 @@ use chemifacta_core::{
     mixture::Mixture,
     pitzer::PitzerDatabase,
     species::{Phase, Species},
+    sulfuric_acid::SulfuricAcidModel,
     units::Temperature,
 };
 use serde::Deserialize;
@@ -71,6 +72,10 @@ pub struct ProcessModel {
     pub parameters: Parameters,
     /// Opt-in standard formation + sensible enthalpy. None retains M7's proxy.
     pub thermochemistry: Option<HighTemperatureDatabase>,
+    /// CH1a opt-in: lead-chamber chemistry and the H2SO4-H2O solution
+    /// enthalpy added to every stream's enthalpy. None (all existing models)
+    /// leaves stream enthalpies exactly as before.
+    pub sulfuric: Option<SulfuricAcidModel>,
 }
 
 impl ProcessModel {
@@ -118,12 +123,22 @@ impl ProcessModel {
             pitzer: PitzerDatabase::builtin().map_err(chemistry)?,
             parameters: p,
             thermochemistry: None,
+            sulfuric: None,
         })
     }
     /// Same chemistry for either soda route; no process/technology unlock flag.
     pub fn soda() -> Result<Self, ProcessError> {
         let mut model = Self::builtin()?;
         model.thermochemistry = Some(HighTemperatureDatabase::builtin().map_err(chemistry)?);
+        Ok(model)
+    }
+    /// CH1a lead-chamber process: M12a + CH1a thermochemistry and the
+    /// H2SO4-H2O integral solution enthalpy (NBS, 298.15 K data).
+    pub fn lead_chamber() -> Result<Self, ProcessError> {
+        let mut model = Self::builtin()?;
+        let sulfuric = SulfuricAcidModel::builtin().map_err(chemistry)?;
+        model.thermochemistry = Some(sulfuric.thermal.clone());
+        model.sulfuric = Some(sulfuric);
         Ok(model)
     }
     pub fn species(&self, formula: &str, phase: Phase) -> Result<Species, ProcessError> {

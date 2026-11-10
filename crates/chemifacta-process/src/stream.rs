@@ -58,7 +58,12 @@ impl Stream {
     pub fn enthalpy_flow(&self, model: &ProcessModel) -> Result<Power, ProcessError> {
         self.validate()?;
         if let Some(database) = &model.thermochemistry {
-            let mut h = 0.0;
+            let mut h = match &model.sulfuric {
+                Some(sulfuric) => sulfuric
+                    .solution_enthalpy_j(&self.rates)
+                    .map_err(chemistry)?,
+                None => 0.0,
+            };
             for (species, n) in self.rates.amounts() {
                 h += n.0
                     * database
