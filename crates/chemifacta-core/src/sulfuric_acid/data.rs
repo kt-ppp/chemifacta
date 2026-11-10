@@ -288,7 +288,9 @@ impl WaterVapourPressure {
         let mut last = 0.0;
         for r in &self.rows {
             if !(r.iter().all(|v| v.is_finite()) && r[0] > last && r[0] < 100.0) {
-                return Err(invalid("water vapour-pressure rows must increase in mass percent"));
+                return Err(invalid(
+                    "water vapour-pressure rows must increase in mass percent",
+                ));
             }
             last = r[0];
         }
@@ -332,7 +334,8 @@ impl WaterVapourPressure {
             .unwrap_or(self.rows.len() - 2);
         let (a, b) = (&self.rows[i], &self.rows[i + 1]);
         let f = (percent - a[0]) / (b[0] - a[0]);
-        let ln_p = (1.0 - f) * Self::ln_mm_hg(a, temperature_k) + f * Self::ln_mm_hg(b, temperature_k);
+        let ln_p =
+            (1.0 - f) * Self::ln_mm_hg(a, temperature_k) + f * Self::ln_mm_hg(b, temperature_k);
         let p = ln_p.exp() * PA_PER_MM_HG;
         p.is_finite().then_some(p)
     }

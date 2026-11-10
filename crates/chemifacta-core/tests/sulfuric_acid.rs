@@ -106,7 +106,8 @@ fn solution_enthalpy_reproduces_nbs_rows_and_limits() {
 fn thermo_supplement_is_additive_and_flags_estimates() {
     let builtin = HighTemperatureDatabase::builtin().unwrap();
     let extended = HighTemperatureDatabase::sulfuric_acid().unwrap();
-    assert_eq!(extended.iter().count(), builtin.iter().count() + 13);
+    // CH1a: 13 species; CH1a.1 adds N2O(g) for the empirical chamber loss.
+    assert_eq!(extended.iter().count(), builtin.iter().count() + 14);
     for entry in builtin.iter() {
         assert_eq!(extended.get(&entry.reference.species).unwrap(), entry);
     }
@@ -369,12 +370,31 @@ fn glover_denitrates_and_concentrates_within_heat() {
     let r = m.glover(&gas, t, &feed, &c).unwrap();
     assert_eq!(r.acid.amount(&m.species.nitrosyl).0, 0.0);
     assert!(r.so2_converted_mol > 0.0);
-    assert!(close(
-        r.acid_mass_fraction.unwrap(),
-        c.max_acid_mass_fraction,
-        1e-9
-    ));
+    // CH1a.1: the reachable strength is the water vapour-pressure balance
+    // between the hot exit acid and the entering gas (Gmitro & Vermeulen
+    // 1963), no longer the estimated 0.78 cap.
     assert!(!r.heat_limited);
+    assert!(r.vapour_limited);
+    let w = r.acid_mass_fraction.unwrap();
+    let total: f64 = gas.amounts().values().map(|n| n.0).sum();
+    let p_in = gas.amount(&m.species.steam).0 / total * 101_325.0;
+    let p_eq = m
+        .data
+        .water_vapour_pressure
+        .pressure_pa(w, r.acid_exit_temperature_k)
+        .unwrap();
+    assert!(close(p_eq, p_in, 1e-6), "{p_eq} vs {p_in}");
+    // Wetter inlet gas -> weaker reachable acid.
+    let mut wet_gas = gas.clone();
+    let steam = wet_gas.amount(&m.species.steam).0;
+    wet_gas
+        .set_amount(
+            m.species.steam.clone(),
+            AmountOfSubstance(steam + 0.3 * so2),
+        )
+        .unwrap();
+    let wet = m.glover(&wet_gas, t, &feed, &c).unwrap();
+    assert!(wet.acid_mass_fraction.unwrap() < w);
     assert!(r.energy_residual_j.abs() < 1e-9 * r.inlet_enthalpy_j.abs());
     // Much more acid than the hot gas can concentrate: heat-limited.
     let heavy = mixture(
@@ -386,7 +406,12 @@ fn glover_denitrates_and_concentrates_within_heat() {
     );
     let h = m.glover(&gas, t, &heavy, &c).unwrap();
     assert!(h.heat_limited);
-    assert!(h.acid_mass_fraction.unwrap() < c.max_acid_mass_fraction);
+    assert!(!h.vapour_limited);
+    assert!(h.acid_mass_fraction.unwrap() < w);
+    // Outside the data's temperature range the declared estimate is the cap.
+    let vp = &m.data.water_vapour_pressure;
+    assert!(vp.pressure_pa(0.78, vp.max_k + 1.0).is_none());
+    assert!(vp.pressure_pa(0.30, 350.0).is_none());
 }
 
 #[test]
@@ -607,4 +632,69 @@ fn units_reject_unsupported_inputs() {
         .is_err()
     );
     let _ = Phase::Gas;
+}
+
+#[test]
+fn water_vapour_pressure_reproduces_gmitro_vermeulen_tables() {
+    let m = model();
+    let vp = &m.data.water_vapour_pressure;
+    let mm = 101_325.0 / 760.0;
+    // Table A-I printed values (mm Hg): 84 % at 25/50/100 C, 86 % at 25/100 C.
+    for (w, c, printed) in [
+        (0.84, 25.0, 0.3952e-1),
+        (0.84, 50.0, 0.2840),
+        (0.84, 100.0, 6.327),
+        (0.86, 25.0, 0.2088e-1),
+        (0.86, 100.0, 3.976),
+    ] {
+        let p = vp.pressure_pa(w, c + 273.15).unwrap() / mm;
+        assert!(close(p, printed, 2e-3), "{w} {c}: {p} vs {printed}");
+    }
+    // Monotone: stronger acid has a lower water pressure; hotter is higher.
+    let mut last = f64::INFINITY;
+    for i in 0..=55 {
+        let w = 0.40 + 0.01 * f64::from(i);
+        let p = vp.pressure_pa(w, 398.15).unwrap();
+        assert!(p < last);
+        last = p;
+        assert!(vp.pressure_pa(w, 333.15).unwrap() < p);
+        let back = vp.mass_fraction_at(p, 398.15).unwrap();
+        assert!((back - w).abs() < 1e-9);
+    }
+    // No extrapolation outside 40-95 % or 273.15-573.15 K.
+    assert!(vp.pressure_pa(0.39, 350.0).is_none());
+    assert!(vp.pressure_pa(0.96, 350.0).is_none());
+    assert!(vp.pressure_pa(0.70, 600.0).is_none());
+}
+
+#[test]
+fn chamber_reduces_a_little_nitric_oxide_to_nitrous_oxide() {
+    let m = model();
+    let s = m.data.nitrous_oxide.per_so2_oxidised();
+    // Inglis 0.002 % x Lunge's exit gas per mol SO2 ((8144.9-699.4-349.7)/699.4).
+    assert!(close(s, 2.0e-5 * (8144.9 - 699.4 - 349.7) / 699.4, 1e-12));
+    let (gas, t) = burner_gas(&m, 6.0);
+    let r = m
+        .chamber(&gas, t, &Mixture::new(), &ChamberConditions::default())
+        .unwrap();
+    let oxidised = r.so2_in_mol - r.so2_out_mol;
+    assert!(close(r.n2o_formed_mol, s * oxidised, 1e-12));
+    assert!(close(
+        r.gas.amount(&m.species.n2o).0,
+        r.n2o_formed_mol,
+        1e-12
+    ));
+    // Elements and energy still close (checked inside); energy residual ~0.
+    assert!(r.energy_residual_j.abs() < 1e-9 * r.inlet_enthalpy_j.abs());
+    // No SO2 oxidised (no nitre): no N2O.
+    let (dry, t0) = burner_gas(&m, 0.0);
+    let z = m
+        .chamber(&dry, t0, &Mixture::new(), &ChamberConditions::default())
+        .unwrap();
+    assert_eq!(z.n2o_formed_mol, 0.0);
+    // The laboratory bell jar has no N2O term (industrial flue-gas basis).
+    let b = m
+        .bell_jar(&chemifacta_core::sulfuric_acid::BellJarConditions::default())
+        .unwrap();
+    assert_eq!(b.gas.amount(&m.species.n2o).0, 0.0);
 }

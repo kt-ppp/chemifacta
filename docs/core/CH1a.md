@@ -40,10 +40,13 @@
 - 栓流・等温・1 atm。水はすべて凝縮した酸として数え、ガスの体積に入れない。蒸気は入口で加える [簡略化]。実際の鉛室の霧・壁の液膜の反応、混合の悪さ、温度分布は扱わない。
 - 室の酸は 298.15 K へ冷やした境界（NBS の溶解熱がそのまま使える）。
 - 硝石なし（NO なし）では反応しない。空気中の O2 だけによる SO2 の酸化はモデルにない（[事実]：ほとんど進まない）。
+- **N2O への還元（CH1a.1）** [経験値・推算]：SO2 + 2 NO + H2O → H2SO4 + N2O（Lunge 1913, p. 952。水と SO2 が局所的に多い所で起こる）。室で酸になった SO2 1 mol あたり N2O 2.03×10⁻⁴ mol（Inglis 1904 の煙道ガスの N2O 0.002% × Lunge p. 559 の炉ガスの量、[data/CH1a-sources.md §4b](../../data/CH1a-sources.md)）。積分した O2 の経路との差として、室の出口で 2 NO → N2O + ½ O2（同じ酸・同じ水）[簡略化]。出口の NO の半分が上限。N2O は排ガスの化学種（熱化学は NBS rec. 847＋WebBook）。研究室のガラス鐘と脱硝塔には入れない（根拠が工業の室の煙道ガス、脱硝塔は史料が否定）。
 
 ### 2.3 脱硝塔（`glover`）
 - 脱硝：2 NOHSO4 + SO2 + 2 H2O → 3 H2SO4 + 2 NO、溶けた硝酸は 2 HNO3 + 3 SO2 + 2 H2O → 3 H2SO4 + 2 NO、残りは加水分解・熱分解でガスへ。SO2 と水がある限り完全 [簡略化。Lunge p. 595「完全に脱硝」]。
-- 濃縮：熱いガスへ水を蒸発させる量を、(i) 到達濃度 0.78 [推算]、(ii) 熱収支（ガスを出口温度まで冷やした熱で、酸を出口温度まで温め＝純成分の Cp、水を蒸発させ、溶解熱の逆＝NBS を払う）の小さい方で決める（二分法）。酸は冷却器で 298.15 K に戻し、その熱は放熱。
+- 濃縮：熱いガスへ水を蒸発させる量を、(i) **到達濃度＝塔の底の気液平衡**（CH1a.1）、(ii) 熱収支（ガスを出口温度まで冷やした熱で、酸を出口温度まで温め＝純成分の Cp、水を蒸発させ、溶解熱の逆＝NBS を払う）の小さい方で決める（二分法）。酸は冷却器で 298.15 K に戻し、その熱は放熱。
+- (i) の到達濃度 [データ＋簡略化]：底では出口温度の熱い酸が入ってくるガスに触れる。酸の上の水の分圧（Gmitro & Vermeulen 1963、40–95%、273.15–573.15 K）が入口ガスの水の分圧に等しくなる濃度まで（`GloverResult::vapour_limited`）。入口ガスがデータの 95% の平衡より乾いていれば 95%（データの端、外挿しない）、40% より湿っていれば 40% を上限とし、警告を出す。酸の出口温度がデータの温度範囲外のときだけ従来の推算 0.78（`GloverConditions::max_acid_mass_fraction`）を使う。
+- 塔の上端（冷たい供給酸と出口ガス）の平衡は**課さず、警告と `exit_water_saturation_ratio` で報告**する [簡略化]。上端でも平衡を課すと、ガス出口 50–80 ℃ で室の酸を 106 → 144 °Tw まで濃くするという Lunge の運転の記録（2nd p. 456, 593–595）を再現できない（出口ガスの水が供給酸の上の平衡の数倍になる）。実際の塔の温度・濃度の分布、塔の中での酸の生成（Scheurer-Kestner：全体の 15–19%、2nd p. 598）、酸の飛沫はモデルにない。
 - 既定：ガス出口 60 ℃、酸出口 125 ℃（Lunge p. 594–595 の範囲）。
 - 塔の中での SO2 の酸化（史料では塔でも酸ができる）は脱硝の分だけ [簡略化]。このため塔の熱が足りないことがあり、`glover_feed_fraction`（室の酸のうち塔へ流す割合、残りは製品へ直接）で調整する。
 
@@ -79,7 +82,7 @@
 - 工程：既存の逐次モジュール法（BTreeMap の固定順序、減衰代入）。回収塔のある構成は始動の定常を初期値にする 2 段の解法。収束の許容差は既存の既定（相対 1e−10）。
 
 ## 4. 検証（テスト）
-`cargo test --workspace`（詳細は §9）。CH1a の追加テスト：core 15、process 8、lab 3。
+`cargo test --workspace`（詳細は §9）。CH1a の追加テスト：core 15、process 8、lab 3。CH1a.1 で core 2 を追加、core 2 の期待値を更新（下表の最後の 4 行）。
 
 | 確かめたこと | テスト |
 |---|---|
@@ -102,38 +105,64 @@
 | 製品 t あたりの値の規模不変、決定論 | process `per_tonne_results_are_scale_invariant_and_deterministic` |
 | 既存の `builtin`/`soda` モデルには溶解熱の項が入らない | process `existing_models_do_not_carry_the_acid_solution_term` |
 | 実験台の単位 → core と同一の結果、観察の文、滴定曲線の単調性、プレイヤーの計算 | lab 3 件 |
+| **CH1a.1** 硫酸の上の水の分圧：Gmitro & Vermeulen の Table A-I の印刷値を再現、濃度・温度に単調、逆関数、範囲外は値なし | core `water_vapour_pressure_reproduces_gmitro_vermeulen_tables` |
+| **CH1a.1** 室の N2O：選択率の再計算、酸になった SO2 に比例、元素・エネルギー保存、硝石なしで 0、ガラス鐘では 0 | core `chamber_reduces_a_little_nitric_oxide_to_nitrous_oxide` |
+| **CH1a.1（期待値の更新）** 脱硝塔：到達濃度＝底の気液平衡（以前は推算の上限 0.78 との一致を確かめていた。上限を外したため）、入口ガスが湿ると薄くなる、熱で制限されるときは平衡より薄い | core `glover_denitrates_and_concentrates_within_heat` |
+| **CH1a.1（期待値の更新）** 熱化学の追加は 13 → 14 種（N2O(g) を追加したため） | core `thermo_supplement_is_additive_and_flags_estimates` |
 
-既定条件での値（参考）：ガラス鐘（硫黄 0.5 g、水 20 mL、5 L、25 ℃、30 分）の硝石なしは pH 1.45 の亜硫酸で硫酸 0、硝石 0.2 g では燃やした硫黄の約 92% が水の硫酸に（残りは燃焼さじの Na2SO4）、赤褐色の気体と液滴が見える。工場の既定（塔なし、硝石 8）は硫黄の 100% が室酸 64.5% に。`with_towers`（硝石 4）は硫黄の 100%、製品 70.9%（脱硝塔の酸 78.0%）、回収率 約 75%。
+既定条件での値（参考）：ガラス鐘（硫黄 0.5 g、水 20 mL、5 L、25 ℃、30 分）の硝石なしは pH 1.45 の亜硫酸で硫酸 0、硝石 0.2 g では燃やした硫黄の約 92% が水の硫酸に（残りは燃焼さじの Na2SO4）、赤褐色の気体と液滴が見える。工場の既定（塔なし、硝石 8）は硫黄の 100% が室酸 64.5% に。両方の塔・黄鉄鉱・硝石 4.17（脱硝塔へ室の酸の 50%）は製品 77.0%（脱硝塔の酸 93.9%）、回収率 71.2%（CH1a では製品 70.9%・脱硝塔の酸 78.0%（推算の上限）・回収率 約 75%）。脱硝塔の酸の強さは塔へ流す室の酸の割合で変わる（§5）。
 
 ## 5. 史料との比較（合わせるための調整はしていない）
 
-`cargo run --release -p chemifacta-process --example ch1a_history` の出力（硫黄の 98% が製品の硫酸になるのに要る室の容積、50 ℃、水蒸気 4 倍、空気 2 倍、炉ガス 350 ℃）。史料は Lunge (1891) 2nd ed. Vol. I。
+`cargo run --release -p chemifacta-process --example ch1a_history` の出力（硫黄の 98% が製品の硫酸になるのに要る室の容積、50 ℃、水蒸気 4 倍、空気 2 倍、炉ガス 350 ℃）。史料は Lunge (1891) 2nd ed. Vol. I と Lunge (1913) 4th ed. Vol. I。「CH1a」の列は損失経路と気液平衡を入れる前（コミット ce626ef）、「CH1a.1」は後。
 
-| 条件 | モデル m³ per kg S/日 | モデル ft³/lb | 史料 ft³/lb | モデルの系を回る硝石（硫黄 100 あたり） |
-|---|---:|---:|---|---:|
-| 硫黄・塔なし・硝石 6 | 0.929 | 14.9 | 32（Schwarzenberg、硝石 6%）、下限 29（p. 371） | 6.0 |
-| 硫黄・塔なし・硝石 9 | 0.408 | 6.5 | 26.8–35.7（硝石 8–10、Pemberton、p. 471） | 9.0 |
-| 硫黄・塔なし・硝石 6・40 ℃ | 0.802 | 12.8 | – | 6.0 |
-| 硫黄・塔なし・硝石 6・60 ℃ | 1.069 | 17.1 | – | 6.0 |
-| 黄鉄鉱・両方の塔・硝石 3.75 | 0.237 | 3.8 | 16–20（「20 で十分」、硝石 3½–4%、p. 372） | 15.7 |
-| 黄鉄鉱・両方の塔・硝石 4.17 | 0.237 | 3.8 | 21.0（Widnes 平均、硝石 4.17%、p. 373） | 16.1 |
-| 硫黄・両方の塔・硝石 3.75 | 0.146 | 2.3 | 19.2（Pemberton、p. 471） | 15.9 |
+| 条件 | CH1a m³ per kg S/日 | CH1a.1 m³ per kg S/日 | CH1a.1 ft³/lb | 史料 ft³/lb | 系を回る硝石 CH1a → CH1a.1（硫黄 100 あたり） |
+|---|---:|---:|---:|---|---:|
+| 硫黄・塔なし・硝石 6 | 0.929 | 0.929 | 14.9 | 32（Schwarzenberg、硝石 6%）、下限 29（p. 371） | 6.0 → 6.0 |
+| 硫黄・塔なし・硝石 9 | 0.408 | 0.408 | 6.5 | 26.8–35.7（硝石 8–10、Pemberton、p. 471） | 9.0 → 9.0 |
+| 硫黄・塔なし・硝石 6・40 ℃ | 0.802 | 0.802 | 12.8 | – | 6.0 → 6.0 |
+| 硫黄・塔なし・硝石 6・60 ℃ | 1.069 | 1.069 | 17.1 | – | 6.0 → 6.0 |
+| 黄鉄鉱・両方の塔・硝石 3.75 | 0.237 | 0.306 | 4.9 | 16–20（「20 で十分」、硝石 3½–4%、p. 372） | 15.7 → 13.6 |
+| 黄鉄鉱・両方の塔・硝石 4.17 | 0.237 | 0.286 | 4.6 | 21.0（Widnes 平均、硝石 4.17%、p. 373） | 16.1 → 14.0 |
+| 硫黄・両方の塔・硝石 3.75 | 0.146 | 0.167 | 2.7 | 19.2（Pemberton、p. 471） | 15.9 → 14.5 |
 
-| 決まった室の容積での硝石の消費 | 室 ft³/lb | モデル（硫黄 100 あたり） | 史料 |
-|---|---:|---:|---|
-| 硫黄・塔なし | 32 | 4.1 | 6（p. 371）；「10% をわずかに下回るか、たいていは超える」（p. 463） |
-| 硫黄・塔なし | 31.3 | 4.2 | 8–10（26.8–35.7 ft³/lb、p. 471） |
-| 黄鉄鉱・両方の塔 | 20 | 0.02 | 3½–4（p. 372） |
-| 黄鉄鉱・両方の塔 | 16 | 0.03 | 16 は「許される最低」（p. 372） |
+（塔なしの容積は変わらない：N2O は室の出口で差し引くだけで、室の中の NO の量と速度は変えないため。）
 
-酸の強さ：室酸 64.5%（史料 106–110 °Tw ≈ 62.3–64.1%、p. 455）、脱硝塔の酸 78.0%（140–144 °Tw ≈ 77.3–79.1%）。系を回る硝石 約 16（史料：塔があるとき 15–20、p. 470–471；Pemberton 15.6）。
+**硝石の消費**（決まった室の容積で硫黄の 98% が酸になる最少の新しい硝石）：
+
+| 条件 | 室 ft³/lb | CH1a | CH1a.1 | 史料 |
+|---|---:|---:|---:|---|
+| 硫黄・塔なし | 32 | 4.1 | 4.11 | 6（p. 371）；「10% をわずかに下回るか、たいていは超える」（2nd p. 463） |
+| 硫黄・塔なし | 31.3 | 4.2 | 4.16 | 8–10（26.8–35.7 ft³/lb、p. 471） |
+| 黄鉄鉱・両方の塔 | 20 | 0.02 | **0.13** | 3½–4（2nd p. 372）；**最良でも 2、通常 3**（4th p. 951） |
+| 黄鉄鉱・両方の塔 | 16 | 0.03 | **0.13** | 16 は「許される最低」（p. 372） |
+
+**新しい硝石の行き先**（定常、NaNO3 換算、硫黄 100 あたり）：
+
+| 条件 | 新しい硝石 | 排ガスの NO＋NO2 | 排ガスの N2O | 製品の酸 | 史料の内訳（4th ed.） |
+|---|---:|---:|---:|---:|---|
+| 硫黄・塔なし・32 ft³/lb | 4.11 | 4.00 | 0.105 | 0.000 | – |
+| 黄鉄鉱・両方の塔・20 ft³/lb | 0.127 | 0.023 | 0.104 | 0.000 | 全体 2–3（p. 951）。Inglis 1904：NO＋NO2 70%（≈ 1.9）、N2O 約 4%（≈ 0.1）、残り約 26% は未特定（p. 953）。Inglis 1906：回収塔の不完全な吸収が約 50%。製品の酸・漏れ・N2：数値なし（未確認） |
+
+（史料の「≈」は、Inglis の体積%に Lunge p. 559 の炉ガスの量を掛けた CHEMIFACTA の換算：NO＋NO2 0.07% → 1.9、全体 0.1% → 2.7、N2O 0.002% → 0.11。全体 2.7 は Lunge の「通常 3」と同じ大きさで、換算の確かめになっている。）
+
+**脱硝塔の酸と、塔へ流す室の酸の割合**（黄鉄鉱・両方の塔・硝石 4.17）：
+
+| 室の酸のうち塔へ | 脱硝塔の酸 | 熱で制限 | 上端：出口ガスの水 ÷ 供給酸の上の平衡 | 製品の酸 | 回収率 |
+|---:|---:|---|---:|---:|---:|
+| 0.50（既定） | 0.939 | いいえ（底の気液平衡） | 28.5 | 0.770 | 0.712 |
+| 0.75 | 0.878 | はい | 22.4 | 0.809 | 0.796 |
+| 1.00 | 0.810 | はい | 13.4 | 0.810 | 0.847 |
+
+酸の強さ：室酸 64.5%（史料 106–110 °Tw ≈ 62.3–64.1%、p. 455）。脱硝塔の酸は CH1a の 78.0%（推算の上限そのもの）から、既定の割合 0.5 で 93.9%、室の酸を全部通すと 81.0%。史料は 140–144 °Tw（≈ 77–79%）、「良い黄鉄鉱で熱いガスなら完全に脱硝して 152 °Tw（81.7%）」（2nd p. 593）、硫黄の炉ガスで 150 °Tw（p. 596）。Glover 自身は室の酸を全部塔で 140–150 °Tw に濃くした（p. 573）。系を回る硝石 約 14（史料：塔があるとき 15–20、p. 470–471；Pemberton 15.6）。
 
 **考察**
 1. **室の容積はモデルが小さく出る**：塔なし・硝石 6 で約 1/2、塔ありで約 1/5。モデルは室の中を完全な栓流・一様な温度・気相の反応だけとして扱い、速度は [NO]² に比例する。実際の鉛室では、壁の近くと中心で温度が違い（Lunge が pp. 476, 480 として参照）、同じ条件の隣の工場が 1.5 倍の容積で同じ収量しか得ないこともあった（p. 371）。史料の容積は経済的な余裕も含む（英国の工場の容積は「きわめて不規則に」違う、p. 372）。モデルはこれらを扱わない。塔があると系を回る NO が増え、[NO]² の効果でモデルは急速に速くなるが、史料では硝石を増やしても容積の節約は「ある限度まで」（p. 371）にとどまる。**気相の [NO]² 則を室全体に適用したことが最も効いている簡略化**と考える。
-2. **硝石の消費もモデルが少なく出る**（塔なしで 4 対 6–10、塔ありで ほぼ 0 対 3½–4）。モデルの窒素の損失は「排ガスの NO・NO2」だけで、N2O や N2 への還元、製品の酸に残る窒素化合物、漏れ、脱硝塔の不完全な脱硝といった損失経路を扱わない（これらの大きさの史料値は今回確かめていない）。回収塔の移動単位（10 m で捕集 99.3%）も推算で楽観的と考えられる。室が十分に大きいと出口でほとんどの NO が NO2 になり回収できるため、必要な新しい硝石がほぼ 0 まで下がる。
-3. **系を回る硝石の約 16 が史料の 15–20 と合うのは独立の検証ではない**：回収塔の酸の容量の推算（N 1%）がこの値をほぼ決めている。
-4. 室酸・脱硝塔の酸の強さは史料の範囲。ただし脱硝塔の到達濃度は推算の上限（78%）そのもの、室酸は水蒸気 4 倍という設定の結果。
-5. 温度の向き（冷やすほど速い）は IUPAC の速度式と史料の観察（冬は少ない硝石で済む、p. 374）が一致する。
+2. **硝石の消費もモデルが少なく出る**（塔なしで 4.1 対 6–10、塔ありで 0.13 対 2–3）。CH1a.1 で史料が数値を与える損失経路を調べた（[CH1a-sources.md §4b](../../data/CH1a-sources.md)）。Inglis（1904–07）の測定では**損失の大部分（50–70%）は回収塔を抜ける NO・NO2** で、N2O は 10% 未満（約 4%）。モデルに足した N2O（0.10）は史料の N2O の換算値（0.11）と同じ大きさで、塔ありの消費は 0.02 → 0.13 になったが、史料の 2–3 にはまだ 1 桁以上足りない。足りないのは史料で最大の経路、**回収塔の不完全な吸収**（モデル 0.02 対 史料 約 1.9）。Sorel・Bailey は、薄い排ガス中では亜硝酸の蒸気張力（背圧）のために完全な吸収は不可能で、回収塔をある大きさ（室の 2–3%）以上に大きくしても損失はほとんど減らないとする（4th p. 841, 954）。モデルの回収塔は背圧がなく、移動単位も推算（10 m で捕集 99.3%）なので、この経路を機構として再現できていない。製品の酸に残る窒素・漏れ・N2 への還元は数値が見つからず（未確認）、モデルに入れていない。
+3. **系を回る硝石の約 14 が史料の 15–20 と近いのは独立の検証ではない**：回収塔の酸の容量の推算（N 1%）がこの値をほぼ決めている（脱硝塔の酸が濃くなり、回収塔へ流す酸の質量が変わったためと考えられる、16 → 14）。
+4. 室酸の強さは史料の範囲（水蒸気 4 倍という設定の結果）。**脱硝塔の酸は推算の上限を外したことで、既定の割合 0.5 では史料より濃い 93.9%** になった。モデルの入口ガスは乾燥空気の簡略化のため水が少なく、底の気液平衡はほぼ制限にならない。さらにモデルは濃い酸でも完全に脱硝する（史料：濃い酸の脱硝は「非常に難しい」、2nd p. 572；強すぎる酸は脱硝が不完全になり塔を傷める、p. 593）。史料では運転者が室の酸の流し方で強さを決めていた（p. 593）。室の酸を全部流すとモデルは 81.0% で、史料の 150–152 °Tw と合う。上端では出口ガスの水が供給酸の上の平衡の 13–28 倍で、塔の上部が平衡から遠いか、塔の温度・濃度の分布がモデルと違うことを示す（§2.3）。空気の湿度・強い酸の脱硝の遅さ・塔の分布はモデルにない。
+5. 塔ありで必要な室の容積がやや増えた（3.8 → 4.6–4.9 ft³/lb）のは、系を回る硝石が 16 → 14 に減ったため（[NO]² の効果）と考えられる。史料の 16–21 よりまだ 4 倍ほど小さい（考察 1）。
+6. 温度の向き（冷やすほど速い）は IUPAC の速度式と史料の観察（冬は少ない硝石で済む、p. 374）が一致する。
 
 ## 6. 出典・仮定・適用範囲・数値計算法・検証ケース（AGENTS.md 8章5）
 
@@ -145,7 +174,10 @@
 | 亜硫酸・ヘンリー | llnl.dat（固定 commit）[評価] | 0–300 ℃（ソフトウェア 273.15–373.15 K） | analytic 式 | log_k との一致、温度の向き |
 | BaSO3 の Ksp | IUPAC-NIST SDS 26 [暫定評価] | 298.15 K のみ | 二分法 | 希塩酸の判定 |
 | HSO4⁻・Kw・BaSO4 | M2（phreeqc.dat ほか）[評価] | 298.15 K | 同上 | BaSO4 飽和 |
-| 酸の強さの境 0.70、脱硝塔の上限 0.78 | Lunge の観察からの推算 | – | 状態の切り替え・蒸発の上限 | 結晶・濃縮のテスト |
+| 酸の強さの境 0.70 | Lunge の観察からの推算 | – | 状態の切り替え | 結晶のテスト |
+| 硫酸の上の水の分圧（CH1a.1） | Gmitro & Vermeulen (1963) Table A-IV [評価。±4–8%（0–150 ℃）] | 40–95%、273.15–573.15 K（外は値なし） | ln p を質量分率で線形補間、到達濃度は二分法 | 印刷値の再現、単調性、逆関数、脱硝塔の底のピンチ |
+| 脱硝塔の上限 0.78 | 推算（CH1a.1 から予備） | 酸の出口温度がデータの範囲外のときだけ | 蒸発の上限 | – |
+| 室の N2O（CH1a.1） | Inglis 1904（Lunge 1913 p. 953）× Lunge 1913 p. 559 の炉ガスの量 [推算：測定値の単位換算] | 工業の鉛室のみ（鐘・脱硝塔は除く） | 室の出口で 2 NO → N2O + ½ O2 | 選択率の再計算、元素・エネルギー保存、硝石なしで 0、鐘で 0 |
 | 回収塔の NTU・容量 | 推算 | 充填 0–30 m、棚段 ≤128 | 1 − exp(−NTU) | 単調性・弱い酸 |
 | 焙焼・硝石の分解・燃焼さじ | 簡略化 | 炉ガス 298.15–1200 K | 化学量論＋M12a 平衡 | 保存則 |
 | 工程 | 既存 Flowsheet | – | 逐次モジュール法＋始動の初期値 | 4 構成の収支、規模不変、決定論 |
@@ -171,31 +203,37 @@
 |---|---|
 | `ProcessModel::lead_chamber()` | CH1a 用の工程モデル（溶解熱つき） |
 | `lead_chamber::LeadChamberSettings::default_for(&model, SulfurSource)` / `with_towers(...)` | 既定の工場。項目：`source`・`sulfur_kg_per_day`・`roaster`・`nitre_per_100_sulfur`・`nitre_acid_ratio`・`nitre_acid_mass_fraction`・`chamber`・`glover: Option`・`absorber: Option`・`absorber_acid_fraction`・`glover_feed_fraction`・`startup_nitre_per_100_sulfur` |
-| `settings.solve(&model)` → `(Flowsheet, SteadyState, LeadChamberMetrics)` | 指標：`sulfur_to_acid_fraction`（硫酸になった割合）・`net_acid_yield_fraction`・`product_acid_mass_fraction`（硫酸の濃度）・`product_solution_kg_per_day`・`product_h2so4_kg_per_day`・`nitre_per_100_sulfur`（硝石の消費）・`nitre_recycled_per_100_sulfur`・`nox_recovery_fraction`・`exit_so2_kg_per_day`・`exit_no_kg_per_day`・`exit_no2_kg_per_day`・`exit_nox_as_no2_kg_per_day`・`cinder_kg_per_day`・`nitre_cake_kg_per_day`・`steam_water_kg_per_day`・`air_kg_per_day`・`chamber_acid_mass_fraction`・`chamber_residence_time_s`・`water_short`（警告「水蒸気が足りません…」の条件）・`glover_acid_mass_fraction`・`steam_raising_kw`・`heat_rejected_kw`・`raw_materials_kg_per_t`・`byproducts_kg_per_t`・`location_loads`（soda と同じ `LocationLoad`、t-H2SO4 あたり） |
+| `settings.solve(&model)` → `(Flowsheet, SteadyState, LeadChamberMetrics)` | 指標：`sulfur_to_acid_fraction`（硫酸になった割合）・`net_acid_yield_fraction`・`product_acid_mass_fraction`（硫酸の濃度）・`product_solution_kg_per_day`・`product_h2so4_kg_per_day`・`nitre_per_100_sulfur`（硝石の消費）・`nitre_recycled_per_100_sulfur`・`nox_recovery_fraction`・`exit_so2_kg_per_day`・`exit_no_kg_per_day`・`exit_no2_kg_per_day`・`exit_nox_as_no2_kg_per_day`・`exit_n2o_kg_per_day`（CH1a.1 で追加）・`cinder_kg_per_day`・`nitre_cake_kg_per_day`・`steam_water_kg_per_day`・`air_kg_per_day`・`chamber_acid_mass_fraction`・`chamber_residence_time_s`・`water_short`（警告「水蒸気が足りません…」の条件）・`glover_acid_mass_fraction`・`steam_raising_kw`・`heat_rejected_kw`・`raw_materials_kg_per_t`・`byproducts_kg_per_t`・`location_loads`（soda と同じ `LocationLoad`、t-H2SO4 あたり） |
 | `ChemicalUnit::{Roaster, Glover, LeadChamber, NitrousAbsorber, AcidDraw}` | 汎用ユニット（独自の工程図を組む場合） |
 | `Flowsheet::solve_from(model, options, &initial)` | 初期値つきの定常計算（`solve` は従来どおり） |
 
-`location_loads` の境界：`sulfur-feed:feed`（硫黄源＋硝石）、`nitre-pot-acid:feed`（鍋の酸）、`roaster:air`（運ばない）、`chamber:steam-water`、`residue`（焼鉱＋硝石かす）、`product-acid`、`exit-gas`（運ばない、排出は M13 へ）。CH1b の排出には `exit_so2_kg_per_day` と NO/NO2 を使う。
+`location_loads` の境界：`sulfur-feed:feed`（硫黄源＋硝石）、`nitre-pot-acid:feed`（鍋の酸）、`roaster:air`（運ばない）、`chamber:steam-water`、`residue`（焼鉱＋硝石かす）、`product-acid`、`exit-gas`（運ばない、排出は M13 へ）。CH1b の排出には `exit_so2_kg_per_day` と NO/NO2、N2O（CH1a.1）を使う。
 
 ### lab（`chemifacta_lab::sulfuric_acid`）
 `BellJarSetup { sulfur_g, nitre_g, water_ml, minutes, temperature_c }`、`run_bell_jar(&model, &setup)` → `BellJarRun`（`observations`・`observation_codes`＝観察のコード（文はカタログ）、`barium_chloride_test` → `PrecipitateObservation::{NoPrecipitate, Dissolved, Remained}`＋`precipitate_code`、`titration_ph`、`backend_result`）、`sulfate_fraction_from_titration(naoh_endpoint_mol, sulfur_g)`（R1 と同じく、プレイヤーの読みだけから計算）。試薬量 `BARIUM_CHLORIDE_MOL`・`DILUTE_HCL_MOL`。まだ `Lab` の再生可能な `Operation` ではない（research の網羅 match を壊さないため）。CH1c で研究ノート・再生へつなぐ。
 
 ## 8. 残課題
-- 鉛室の容積・硝石の消費が史料より小さい（§5）。混合・霧の反応・窒素の損失経路（N2O など）・回収塔の物質移動の実測データがない。合わせるための調整はしていない。
-- 硫酸の上の水の蒸気圧（Lunge の Regnault/Sorel 表は OCR で読めず未収録）。脱硝塔の到達濃度は推算の上限。
+- 鉛室の容積・硝石の消費が史料より小さい（§5）。混合・霧の反応・回収塔の物質移動の実測データがない。合わせるための調整はしていない。
+- **窒素の損失（CH1a.1）**：N2O だけを経験値で追加した。史料で最大の経路（全損失の 50–70%、Inglis 1904/1906）は回収塔の不完全な吸収で、Sorel・Bailey は亜硝酸の蒸気張力（背圧）が原因とする。モデルの回収塔は背圧がなく移動単位も推算なので、この経路を小さく出す。Lunge 1913 pp. 347–350 にニトロシル硫酸からの N2O3 の損失の表（Lunge 1891 の実験）があるが、空気の量など条件を確かめておらず、平衡の分圧に直せていない（次の候補）。製品の酸に残る窒素・漏れ・N2/NH3 への還元は**未確認**（数値なし）でモデルに入れない。
+- 硫酸の上の水の分圧は Gmitro & Vermeulen (1963) で収録した（CH1a.1）。脱硝塔の温度・濃度の分布と塔の中での酸の生成は未モデル化で、上端の平衡は警告だけ。
 - NOHSO4 の熱化学は推算。BaSO3 の Ksp は暫定評価・298.15 K のみ。水溶液は理想活量。
 - 回収塔の容量（N 1%）は未確認の換算に基づく推算で、系を回る硝石の量を強く決める。
 - 硝石の鍋の酸は外部入力（自分の酸で回す場合の扱いは CH1b）。始動の手順に依存する二つの定常状態がある。
 - 炉の SO3、昇華硫黄、ヒ素、焼鉱の FeS/硫酸塩、NO2 の水への溶解（硝酸）、亜硫酸の空気酸化は未モデル化。
-- ライセンス：NIST SRD の再配布（M12a から継続）、ACP 2004 は CC BY-NC-SA 2.5（数値の引用だが商用上の確認が未解決）。
+- ライセンス：NIST SRD の再配布（M12a から継続）、ACP 2004 は CC BY-NC-SA 2.5（数値の引用だが商用上の確認が未解決）、Gmitro & Vermeulen (1963) の再配布の明示的な許諾（政府委託の報告書、未確認）。
 - 研究室の `Operation`・再生・研究ノートへの接続、画面（CH1c）。経済・地域・排出（CH1b）。
 - 実行時間：回収塔のある工程の 1 回の定常計算は release で約 30–70 ms（始動の 2 段を含む）、debug ではその数倍。CH1b で日ごとに呼ぶ場合はキャッシュが要る。
 
 ## 9. 実行した確認
 - `cargo build --workspace`、`cargo test --workspace`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo fmt --all -- --check`：結果は下記の最終記録。
 - `cargo run --release -p chemifacta-process --example ch1a_history`：§5 の表。
+- **CH1a.1 の最終記録（2026-11-10）**：`cargo build --workspace` 成功、`cargo test --workspace` 81 個のテストバイナリで 668 件成功・0 件失敗、`cargo clippy --workspace --all-targets -- -D warnings` 警告なし、`cargo fmt --all -- --check` 差分なし。§5 の表は同日の `ch1a_history` の出力。
 
 ## 10. 変更ファイル
+
+**CH1a.1**：core `src/sulfuric_acid.rs`（種 `n2o`）、`src/sulfuric_acid/data.rs`（`NitrousOxideLoss`・`WaterVapourPressure`・`NitrogenLossHistory`）、`src/sulfuric_acid/units.rs`（室の N2O、脱硝塔の気液平衡。結果に `ChamberResult::n2o_formed_mol`、`GloverResult::vapour_limited`・`exit_water_saturation_ratio` を**追加**。既存の項目は変えていない）、`tests/sulfuric_acid.rs`；process `src/lead_chamber.rs`（指標 `exit_n2o_kg_per_day`、副産物 `N2O-emission` を追加）、`examples/ch1a_history.rs`（硝石の行き先、脱硝塔の割合）；data `ch1a-thermo.toml`（N2O(g)）、`ch1a-sulfuric.toml`（`[nitrous_oxide]`・`[water_vapour_pressure]`・`[history.nitrogen_loss]`）、`CH1a-sources.md`（§1・§4・§4a・§4b・§6・§7）；本書（§2.2・§2.3・§4・§5・§6・§8・§10）。
+
+**CH1a**：
 - core：`src/sulfuric_acid.rs`、`src/sulfuric_acid/{data,kinetics,units,aqueous,bell_jar}.rs`、`src/high_temperature.rs`（行の検証を共通化、任意の `classification`、`extended`・`sulfuric_acid` を追加。既存の結果は不変）、`src/lib.rs`、`tests/sulfuric_acid.rs`
 - process：`src/lead_chamber.rs`、`src/chemical_unit.rs`（新しいユニット）、`src/model.rs`（`sulfuric`・`lead_chamber()`）、`src/stream.rs`（溶解熱の項、`sulfuric` があるときだけ）、`src/flowsheet.rs`（`solve_from`）、`src/lib.rs`、`tests/lead_chamber.rs`、`examples/ch1a_history.rs`
 - lab：`src/sulfuric_acid.rs`、`src/lib.rs`、`tests/sulfuric_acid.rs`
