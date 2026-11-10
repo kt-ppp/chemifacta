@@ -188,13 +188,8 @@ struct PreparedCosts {
 impl PreparedCosts {
     fn new(index: &RoutingIndex, catalog: &Catalog, request: &FreightRequest) -> Self {
         let cargo = catalog.cargo(&request.cargo).expect("validated cargo");
-        let compatible: [Vec<_>; 4] = [
-            crate::TransportMode::Road,
-            crate::TransportMode::Rail,
-            crate::TransportMode::Waterway,
-            crate::TransportMode::Pipeline,
-        ]
-        .map(|mode| catalog.compatible_rules(cargo, mode).collect());
+        let compatible: [Vec<_>; 5] =
+            TransportMode::ALL.map(|mode| catalog.compatible_rules(cargo, mode).collect());
         let mut result = Self {
             catalog: catalog.clone(),
             cargo: request.cargo.clone(),
@@ -205,6 +200,10 @@ impl PreparedCosts {
         };
         for (i, link) in index.links.iter().enumerate() {
             result.offsets.push(result.values.len());
+            // T1: a dedicated line carries no other cargo (no candidate).
+            if !link.carries(&request.cargo) {
+                continue;
+            }
             for rule in &compatible[link.mode as usize] {
                 match quote_values(link, request.amount, rule, catalog) {
                     Ok(values) => result.values.push(values),
@@ -227,6 +226,22 @@ struct IndexedLink {
     length_mm: u64,
     max_grade_ppm: u32,
     capacity_grams_per_day: u64,
+    cargo: Option<String>,
+}
+impl IndexedLink {
+    fn new(link: &crate::Link) -> Self {
+        Self {
+            id: link.id,
+            mode: link.mode,
+            length_mm: link.length_mm,
+            max_grade_ppm: link.max_grade_ppm,
+            capacity_grams_per_day: link.capacity_grams_per_day,
+            cargo: link.cargo.clone(),
+        }
+    }
+    fn carries(&self, cargo: &str) -> bool {
+        self.cargo.as_deref().is_none_or(|c| c == cargo)
+    }
 }
 
 /// Compact, catalog-independent topology. Node and link indices are sorted by
@@ -247,17 +262,7 @@ impl RoutingIndex {
             .enumerate()
             .map(|(i, &id)| (id, i))
             .collect();
-        let links: Vec<_> = network
-            .links
-            .values()
-            .map(|link| IndexedLink {
-                id: link.id,
-                mode: link.mode,
-                length_mm: link.length_mm,
-                max_grade_ppm: link.max_grade_ppm,
-                capacity_grams_per_day: link.capacity_grams_per_day,
-            })
-            .collect();
+        let links: Vec<_> = network.links.values().map(IndexedLink::new).collect();
         let mut offsets = vec![0; node_ids.len() + 1];
         for link in network.links.values() {
             offsets[indices[&link.a] + 1] += 1;
@@ -423,5 +428,47 @@ impl Network {
         }
         legs.reverse();
         RouteQuote::from_legs(request.clone(), legs)
+    }
+    /// T1: the quote of `request` along exactly these legs (link, from, to,
+    /// container), with M11's per-leg values. Used to check saved shipments,
+    /// whose route may be a detour around a full link rather than the
+    /// cheapest route. Refuses legs that do not join `request.from` to
+    /// `request.to` through existing links that may carry the cargo in that
+    /// container.
+    pub fn quote_legs(
+        &self,
+        catalog: &Catalog,
+        request: &FreightRequest,
+        legs: &[(LinkId, NodeId, NodeId, Container)],
+    ) -> Result<RouteQuote, LogisticsError> {
+        require(
+            request.amount.0 > 0 && request.amount.0 <= 1_000_000_000_000_000,
+            "shipment mass range",
+        )?;
+        let cargo = catalog.cargo(&request.cargo)?;
+        let mut at = request.from;
+        let mut result = Vec::with_capacity(legs.len());
+        for &(id, from, to, container) in legs {
+            let link = self
+                .links
+                .get(&id)
+                .ok_or(LogisticsError::Missing("route link"))?;
+            require(
+                from == at && link.other(from) == Some(to) && link.carries(&request.cargo),
+                "route legs do not join",
+            )?;
+            let rule = catalog
+                .compatible_rules(cargo, link.mode)
+                .find(|r| r.container == container)
+                .ok_or(LogisticsError::Invalid("route container".into()))?;
+            let indexed = IndexedLink::new(link);
+            result.push(
+                quote_values(&indexed, request.amount, rule, catalog)?
+                    .materialize(&indexed, from, to, catalog)?,
+            );
+            at = to;
+        }
+        require(at == request.to, "route legs do not reach the destination")?;
+        RouteQuote::from_legs(request.clone(), result)
     }
 }

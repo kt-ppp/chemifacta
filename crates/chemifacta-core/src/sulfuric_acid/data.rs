@@ -1,5 +1,6 @@
 //! CH1a data: NO-oxidation rate constant, aqueous S(IV) constants, the
-//! H2SO4-H2O integral solution enthalpy and declared estimates.
+//! H2SO4-H2O integral solution enthalpy, the water vapour pressure over the
+//! acid, the empirical N2O loss and declared estimates.
 //! Values are read from `data/ch1a-sulfuric.toml`; nothing is fitted here.
 
 use serde::Deserialize;
@@ -222,6 +223,147 @@ pub struct Estimates {
     pub absorber_note: String,
 }
 
+/// Empirical chemical loss of nitre: N2O formed in the lead chamber in
+/// proportion to the SO2 oxidised there (historical flue-gas measurement used
+/// as published; see data `[nitrous_oxide]`).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NitrousOxideLoss {
+    pub classification: Classification,
+    pub reaction: String,
+    pub exit_gas_n2o_volume_fraction: f64,
+    pub burner_gas_l_per_kg_sulfur: f64,
+    pub burner_gas_so2_l_per_kg_sulfur: f64,
+    pub burner_gas_o2_for_so3_l_per_kg_sulfur: f64,
+    pub note: String,
+}
+
+impl NitrousOxideLoss {
+    /// mol N2O per mol SO2 oxidised in the chamber: the flue-gas N2O fraction
+    /// times the exit gas (burner gas less its SO2 and the O2 that SO2
+    /// consumes) per mol SO2. Volumes at equal conditions are mole ratios.
+    pub fn per_so2_oxidised(&self) -> f64 {
+        let exit = self.burner_gas_l_per_kg_sulfur
+            - self.burner_gas_so2_l_per_kg_sulfur
+            - self.burner_gas_o2_for_so3_l_per_kg_sulfur;
+        self.exit_gas_n2o_volume_fraction * exit / self.burner_gas_so2_l_per_kg_sulfur
+    }
+
+    fn validate(&self) -> Result<(), SulfuricError> {
+        let ok = self.exit_gas_n2o_volume_fraction.is_finite()
+            && (0.0..1e-2).contains(&self.exit_gas_n2o_volume_fraction)
+            && self.burner_gas_so2_l_per_kg_sulfur > 0.0
+            && self.burner_gas_o2_for_so3_l_per_kg_sulfur >= 0.0
+            && self.burner_gas_l_per_kg_sulfur.is_finite()
+            && self.burner_gas_l_per_kg_sulfur
+                > self.burner_gas_so2_l_per_kg_sulfur + self.burner_gas_o2_for_so3_l_per_kg_sulfur;
+        if ok {
+            Ok(())
+        } else {
+            Err(invalid("nitrous oxide loss parameters"))
+        }
+    }
+}
+
+/// Partial pressure of water over aqueous H2SO4 (Gmitro & Vermeulen 1963,
+/// Table A-IV): ln p[mm Hg] = A ln(298.15/T) + B/T + C + D T per composition,
+/// ln p interpolated linearly in the mass fraction between rows.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WaterVapourPressure {
+    pub classification: Classification,
+    pub source: String,
+    pub min_k: f64,
+    pub max_k: f64,
+    pub uncertainty_note: String,
+    /// [mass percent H2SO4, A, B (K), C, D (1/K)].
+    pub rows: Vec<[f64; 5]>,
+}
+
+/// mm Hg -> Pa (exact by definition of the standard atmosphere).
+const PA_PER_MM_HG: f64 = 101_325.0 / 760.0;
+
+impl WaterVapourPressure {
+    fn validate(&self) -> Result<(), SulfuricError> {
+        let mut last = 0.0;
+        for r in &self.rows {
+            if !(r.iter().all(|v| v.is_finite()) && r[0] > last && r[0] < 100.0) {
+                return Err(invalid(
+                    "water vapour-pressure rows must increase in mass percent",
+                ));
+            }
+            last = r[0];
+        }
+        if self.rows.len() < 2 || !(self.min_k > 0.0 && self.max_k > self.min_k) {
+            return Err(invalid("water vapour-pressure range"));
+        }
+        Ok(())
+    }
+
+    /// Mass-fraction range covered by the table.
+    pub fn mass_fraction_range(&self) -> (f64, f64) {
+        (
+            self.rows[0][0] / 100.0,
+            self.rows[self.rows.len() - 1][0] / 100.0,
+        )
+    }
+
+    fn ln_mm_hg(row: &[f64; 5], temperature_k: f64) -> f64 {
+        let [_, a, b, c, d] = *row;
+        a * (298.15 / temperature_k).ln() + b / temperature_k + c + d * temperature_k
+    }
+
+    /// p(H2O) in Pa over acid of H2SO4 mass fraction `w` at `temperature_k`.
+    /// None outside the tabulated composition or temperature range (never an
+    /// extrapolation).
+    pub fn pressure_pa(&self, w: f64, temperature_k: f64) -> Option<f64> {
+        let (lo, hi) = self.mass_fraction_range();
+        if !(w.is_finite() && temperature_k.is_finite())
+            || w < lo - 1e-12
+            || w > hi + 1e-12
+            || temperature_k < self.min_k
+            || temperature_k > self.max_k
+        {
+            return None;
+        }
+        let percent = (100.0 * w).clamp(self.rows[0][0], self.rows[self.rows.len() - 1][0]);
+        let i = self
+            .rows
+            .windows(2)
+            .position(|p| percent <= p[1][0])
+            .unwrap_or(self.rows.len() - 2);
+        let (a, b) = (&self.rows[i], &self.rows[i + 1]);
+        let f = (percent - a[0]) / (b[0] - a[0]);
+        let ln_p =
+            (1.0 - f) * Self::ln_mm_hg(a, temperature_k) + f * Self::ln_mm_hg(b, temperature_k);
+        let p = ln_p.exp() * PA_PER_MM_HG;
+        p.is_finite().then_some(p)
+    }
+
+    /// Mass fraction at which the water partial pressure equals `pressure_pa`
+    /// (bisection; p falls monotonically with strength in the table). None if
+    /// the pressure lies beyond the tabulated compositions or temperatures;
+    /// the caller must then use its declared fallback.
+    pub fn mass_fraction_at(&self, pressure_pa: f64, temperature_k: f64) -> Option<f64> {
+        let (lo, hi) = self.mass_fraction_range();
+        let p_lo = self.pressure_pa(lo, temperature_k)?;
+        let p_hi = self.pressure_pa(hi, temperature_k)?;
+        if !(pressure_pa.is_finite() && pressure_pa <= p_lo && pressure_pa >= p_hi) {
+            return None;
+        }
+        let (mut a, mut b) = (lo, hi);
+        for _ in 0..100 {
+            let mid = 0.5 * (a + b);
+            if self.pressure_pa(mid, temperature_k)? > pressure_pa {
+                a = mid;
+            } else {
+                b = mid;
+            }
+        }
+        Some(0.5 * (a + b))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ChamberSpaceRecord {
@@ -265,6 +407,29 @@ pub struct AcidHistory {
     pub kiln_gas_page: String,
 }
 
+/// Historical breakdown of the loss of nitre (Lunge 1913, 4th ed.).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NitrogenLossHistory {
+    pub best_per_100_sulfur: f64,
+    pub ordinary_per_100_sulfur: f64,
+    pub total_page: String,
+    pub inglis_1904_no_volume_percent: f64,
+    pub inglis_1904_no2_volume_percent: f64,
+    pub inglis_1904_n2o_volume_percent: f64,
+    pub inglis_1904_total_volume_percent: f64,
+    pub inglis_1904_nox_share: f64,
+    pub inglis_1904_page: String,
+    pub inglis_1906_absorber_share: f64,
+    pub inglis_1906_page: String,
+    pub inglis_1907_n2o_share_max: f64,
+    pub inglis_1907_page: String,
+    pub sorel_vapour_tension_per_100_sulfur: f64,
+    pub sorel_total_per_100_sulfur: f64,
+    pub sorel_page: String,
+    pub unquantified: String,
+}
+
 /// Historical values for COMPARISON ONLY; never model inputs.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -275,6 +440,7 @@ pub struct History {
     pub chamber_space: Vec<ChamberSpaceRecord>,
     pub nitre: NitreHistory,
     pub acid: AcidHistory,
+    pub nitrogen_loss: NitrogenLossHistory,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -286,6 +452,8 @@ pub struct SulfuricData {
     pub aqueous: AqueousData,
     pub solution_enthalpy: SolutionEnthalpy,
     pub estimates: Estimates,
+    pub nitrous_oxide: NitrousOxideLoss,
+    pub water_vapour_pressure: WaterVapourPressure,
     pub history: History,
 }
 
@@ -304,6 +472,8 @@ impl SulfuricData {
             return Err(invalid("NO oxidation parameters"));
         }
         data.solution_enthalpy.validate()?;
+        data.nitrous_oxide.validate()?;
+        data.water_vapour_pressure.validate()?;
         let e = &data.estimates;
         for x in [
             e.air_oxygen_mole_fraction,

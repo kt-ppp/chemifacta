@@ -6,6 +6,7 @@
 mod catalog;
 mod evaluation;
 mod network;
+mod planning;
 mod routing;
 mod simulation;
 
@@ -13,6 +14,7 @@ pub use catalog::*;
 pub use chemifacta_world::{Grams, Position};
 pub use evaluation::*;
 pub use network::*;
+pub use planning::*;
 pub use routing::*;
 pub use simulation::*;
 
@@ -28,6 +30,9 @@ pub enum LogisticsError {
     NoRoute,
     #[error("link daily capacity exceeded")]
     Capacity,
+    /// T1: a lot on its way uses the line (it cannot be removed now).
+    #[error("a shipment on its way uses this line")]
+    InUse,
     #[error("insufficient inventory")]
     Insufficient,
     #[error("integer quantity overflow")]

@@ -96,7 +96,9 @@ pub struct GloverConditions {
     pub gas_exit_temperature_k: f64,
     /// Hot acid leaving the tower before its cooler (upper bound), K.
     pub acid_exit_temperature_k: f64,
-    /// Reachable acid strength [推算]; the vapour-pressure limit is not modelled.
+    /// Estimated reachable strength [推算], used ONLY as a fallback when the
+    /// vapour-liquid limit cannot be evaluated (acid exit temperature outside
+    /// the Gmitro & Vermeulen data range).
     pub max_acid_mass_fraction: f64,
 }
 
@@ -124,6 +126,15 @@ pub struct GloverResult {
     pub so2_converted_mol: f64,
     /// Evaporation stopped by the heat balance rather than the strength cap.
     pub heat_limited: bool,
+    /// The strength cap came from the water vapour pressure over the acid at
+    /// its exit temperature against the inlet gas (CH1a.1); false when the
+    /// estimated fallback cap or the data-range edge was used.
+    pub vapour_limited: bool,
+    /// Water partial pressure of the exit gas / equilibrium pressure over the
+    /// feed acid at the gas exit temperature (top of the tower). Above 1 the
+    /// top is not at equilibrium; the tower profile is not modelled. None when
+    /// outside the data range.
+    pub exit_water_saturation_ratio: Option<f64>,
     pub acid_exit_temperature_k: f64,
     pub cooler_heat_j: f64,
     pub heat_rejected_j: f64,
@@ -173,6 +184,8 @@ pub struct ChamberResult {
     pub so2_out_mol: f64,
     pub acid_formed_mol: f64,
     pub nitrosyl_formed_mol: f64,
+    /// N2O formed by the empirical chamber reduction (CH1a.1).
+    pub n2o_formed_mol: f64,
     /// Inlet gas residence time V/Q at chamber temperature, s (flows only).
     pub residence_time_s: f64,
     pub rate_constant_m6_per_mol2_s: f64,
@@ -435,7 +448,8 @@ impl SulfuricAcidModel {
 
     /// Denitrating tower: 2 NOHSO4 + SO2 + 2 H2O -> 3 H2SO4 + 2 NO (any rest:
     /// 2 NOHSO4 + H2O -> 2 H2SO4 + NO + NO2), then water evaporation into the
-    /// hot gas, limited by the strength cap and by the heat balance with the
+    /// hot gas, limited by the water vapour pressure over the hot exit acid
+    /// against the inlet gas (Gmitro & Vermeulen 1963) and by the heat balance with the
     /// acid heated to its exit temperature (pure-component Cp; excess Cp of
     /// the solution neglected) and cooled back to 298.15 K in a cooler.
     pub fn glover(
@@ -496,13 +510,11 @@ impl SulfuricAcidModel {
         add(&mut g, &sp.no2, y)?;
         let mut warnings = vec![
             "Simplification: complete denitration while SO2/water last (Lunge 1891 p. 595 reports 'perfect' denitration); no SO2 oxidation by NO2 inside the tower".into(),
-            format!("Estimated strength cap: {}", self.data.estimates.glover_max_acid_note),
             "Simplification: acid sensible heat from pure-component Cp (H2SO4 JANAF table, H2O Shomate); solution excess Cp neglected; NBS solution enthalpy at 298.15 K".into(),
         ];
         if nitrosyl > 0.0 {
             warnings.push("Glover: no water left to release all nitrous compounds".into());
         }
-        let cap = (water - self.water_for_mass_fraction(acid, c.max_acid_mass_fraction)).max(0.0);
         let liquid = |w: f64| -> Result<Mixture, SulfuricError> {
             let mut m = Mixture::new();
             set(&mut m, &sp.acid, acid)?;
@@ -546,6 +558,50 @@ impl SulfuricAcidModel {
             t_acid = a;
             warnings.push("Glover: gas heat limits the acid exit temperature".into());
         }
+        // Reachable strength: at the bottom the hot exit acid meets the
+        // entering gas; water can leave the acid only while its vapour pressure
+        // exceeds the water partial pressure of that gas.
+        let vp = &self.data.water_vapour_pressure;
+        let total_gas_in: f64 = gas.amounts().values().map(|n| n.0).sum();
+        let p_in = if total_gas_in > 0.0 {
+            gas.amount(&sp.steam).0 / total_gas_in * ATMOSPHERE_PA
+        } else {
+            0.0
+        };
+        let (w_lo, w_hi) = vp.mass_fraction_range();
+        let (strength, vapour_limited) = match (
+            vp.mass_fraction_at(p_in, t_acid),
+            vp.pressure_pa(w_lo, t_acid),
+            vp.pressure_pa(w_hi, t_acid),
+        ) {
+            (Some(w), _, _) => (w, true),
+            (None, Some(_), Some(p_hi)) if p_in < p_hi => {
+                warnings.push(format!(
+                    "Glover: the inlet gas is drier than the equilibrium over {:.0} % acid; strength capped at the edge of the vapour-pressure data (no extrapolation)",
+                    100.0 * w_hi
+                ));
+                (w_hi, false)
+            }
+            (None, Some(_), Some(_)) => {
+                warnings.push(format!(
+                    "Glover: the inlet gas is wetter than the equilibrium over {:.0} % acid; strength capped at the edge of the vapour-pressure data (upper bound)",
+                    100.0 * w_lo
+                ));
+                (w_lo, false)
+            }
+            _ => {
+                warnings.push(format!(
+                    "Glover: acid exit temperature outside the vapour-pressure data; estimated strength cap {} used",
+                    c.max_acid_mass_fraction
+                ));
+                (c.max_acid_mass_fraction, false)
+            }
+        };
+        warnings.push(format!(
+            "Vapour-liquid limit: {} ({}); bottom terminal only, the temperature/composition profile of the tower is not modelled",
+            vp.source, vp.uncertainty_note
+        ));
+        let cap = (water - self.water_for_mass_fraction(acid, strength)).max(0.0);
         let (evaporated, heat_limited) = if surplus(cap, t_acid)?.0 >= 0.0 {
             (cap, false)
         } else {
@@ -560,8 +616,31 @@ impl SulfuricAcidModel {
             }
             (a, true)
         };
+        if heat_limited {
+            warnings.push("Glover: evaporation limited by the heat balance".into());
+        } else if vapour_limited {
+            warnings.push(
+                "Glover: evaporation limited by the water vapour pressure at the bottom".into(),
+            );
+        }
         let acid_out = liquid(evaporated)?;
         let gas_final = gas_out(evaporated)?;
+        let feed_strength = (acid > 0.0).then(|| {
+            acid * self.acid_molar_kg()
+                / (acid * self.acid_molar_kg() + water * self.water_molar_kg())
+        });
+        let total_out: f64 = gas_final.amounts().values().map(|n| n.0).sum();
+        let exit_water_saturation_ratio = feed_strength
+            .and_then(|w| vp.pressure_pa(w, t_out))
+            .filter(|_| total_out > 0.0)
+            .map(|p_eq| gas_final.amount(&sp.steam).0 / total_out * ATMOSPHERE_PA / p_eq);
+        if let Some(r) = exit_water_saturation_ratio
+            && r > 1.0
+        {
+            warnings.push(format!(
+                "Glover: exit-gas water is {r:.1} x the equilibrium over the feed acid at the gas exit temperature (top of the tower not at equilibrium; profile not modelled)"
+            ));
+        }
         let (loss, cooler_heat_j) = surplus(evaporated, t_acid)?;
         let heat_rejected_j = loss.max(0.0) + cooler_heat_j;
         let outlet_enthalpy_j =
@@ -576,6 +655,8 @@ impl SulfuricAcidModel {
             nitrosyl_denitrated_mol: 2.0 * (z + y),
             so2_converted_mol: z + 3.0 * u,
             heat_limited,
+            vapour_limited: vapour_limited && !heat_limited,
+            exit_water_saturation_ratio,
             acid_exit_temperature_k: t_acid,
             cooler_heat_j,
             heat_rejected_j,
@@ -697,11 +778,20 @@ impl SulfuricAcidModel {
             let o2 = s.o2 / q;
             k * no * no * o2
         })?;
+        // Empirical chemical loss (data `[nitrous_oxide]`): a fraction of the
+        // SO2 oxidised here went by SO2 + 2 NO + H2O -> H2SO4 + N2O instead of
+        // by O2. Relative to the integrated O2 path this is 2 NO -> N2O + 1/2 O2
+        // (same acid and water). Limited by the NO present at the exit.
+        let so2_oxidised = (so2_in - state.so2).max(0.0);
+        let n2o = (self.data.nitrous_oxide.per_so2_oxidised() * so2_oxidised).min(0.5 * state.no);
+        state.no -= 2.0 * n2o;
+        state.o2 += 0.5 * n2o;
         let mut gas_out = others;
         set(&mut gas_out, &sp.so2, state.so2)?;
         set(&mut gas_out, &sp.o2, state.o2)?;
         set(&mut gas_out, &sp.no, state.no)?;
         set(&mut gas_out, &sp.no2, state.no2)?;
+        add(&mut gas_out, &sp.n2o, n2o)?;
         let mut acid = Mixture::new();
         set(&mut acid, &sp.acid, state.acid)?;
         set(&mut acid, &sp.water, state.water)?;
@@ -731,6 +821,7 @@ impl SulfuricAcidModel {
             "Simplification: isothermal plug flow at 1 atm; all water counted as condensed acid (excluded from the gas volume); steam added at the inlet".into(),
             format!("Estimated acid-strength limit: {}", self.data.estimates.nitrous_vitriol_stability_note),
             "Boundary: chamber acid cooled to 298.15 K; NBS solution enthalpy; NOHSO4 enthalpy is an ESTIMATE".into(),
+            format!("Empirical N2O loss: {}", self.data.nitrous_oxide.note),
         ];
         if state.nitrosyl > 0.0 {
             warnings.push("Water short: nitrosylsulfuric acid (chamber crystals) formed".into());
@@ -747,6 +838,7 @@ impl SulfuricAcidModel {
             so2_out_mol: state.so2,
             acid_formed_mol: state.acid - liquid.amount(&sp.acid).0,
             nitrosyl_formed_mol: (state.nitrosyl - liquid.amount(&sp.nitrosyl).0).max(0.0),
+            n2o_formed_mol: n2o,
             residence_time_s,
             rate_constant_m6_per_mol2_s: k,
             regimes: stats.regimes.into_iter().collect(),

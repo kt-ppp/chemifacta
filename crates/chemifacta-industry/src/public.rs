@@ -36,11 +36,11 @@ pub struct PublicScenario {
 
 impl PublicScenario {
     pub fn build(region: &Region, knowledge: &PlayerKnowledge) -> Result<Self, String> {
-        let world = region.truth();
-        let terrain = world.terrain();
-        let level = lake_level(region)?;
-        let dry = |cell| terrain.elevation_mm(cell).is_some_and(|h| h >= level);
-        let node_id = |cell: Cell| NodeId(cell.z * terrain.side() + cell.x);
+        Self::build_with_catalog(region, knowledge, Self::catalog()?)
+    }
+    /// The bundled M11 catalogue plus the process cargo of the factories
+    /// (the catalogue a new regional runtime starts with).
+    pub fn catalog() -> Result<Catalog, String> {
         let mut catalog = Catalog::bundled().map_err(reason)?;
         for (id, state, corrosive) in [
             (
@@ -59,6 +59,21 @@ impl PublicScenario {
                 pressure_pa: 101325,
             });
         }
+        Ok(catalog)
+    }
+    /// `build` with an explicit catalogue (T1): a regional runtime keeps the
+    /// catalogue it was saved with (M11), and its public links must be derived
+    /// with the same coefficients.
+    pub fn build_with_catalog(
+        region: &Region,
+        knowledge: &PlayerKnowledge,
+        catalog: Catalog,
+    ) -> Result<Self, String> {
+        let world = region.truth();
+        let terrain = world.terrain();
+        let level = lake_level(region)?;
+        let dry = |cell| terrain.elevation_mm(cell).is_some_and(|h| h >= level);
+        let node_id = |cell: Cell| NodeId(cell.z * terrain.side() + cell.x);
         let mut cells = BTreeMap::new();
         for z in (0..terrain.side()).step_by(STRIDE as usize) {
             for x in (0..terrain.side()).step_by(STRIDE as usize) {

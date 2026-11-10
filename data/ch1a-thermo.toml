@@ -119,6 +119,28 @@ max_k = 6000.0
 coefficients = [97.45959, 5.429577, -1.029688, 0.067950, -12.29314, -192.4912, 343.8051, -134.3060]
 
 [[species]]
+id = "N2O(g)"
+name = "nitrous oxide (nitrogen protoxide)"
+formula = "N2O"
+phase = "g"
+h_ref = 82050.0
+s_ref = 219.85
+cp_ref = 38.45
+source_s_ref = 219.95604953869537
+source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 847 (1-based csv.reader row), N2O, g ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C10024972&Units=SI&Mask=1 (Chase 1998 Shomate)"
+notes = "Ideal-gas standard state. Added in CH1a.1 as the product of the empirical chamber reduction SO2 + 2 NO + H2O -> H2SO4 + N2O (exit-gas species only)."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 1400.0
+coefficients = [27.67988, 51.14898, -30.64454, 6.847911, -0.157906, 71.24934, 238.6164, 82.04824]
+
+[[species.shomate]]
+min_k = 1400.0
+max_k = 6000.0
+coefficients = [60.30274, 1.034566, -0.192997, 0.012540, -6.860254, 48.61390, 272.5002, 82.04824]
+
+[[species]]
 id = "HNO3(l)"
 name = "nitric acid, pure liquid"
 formula = "HNO3"

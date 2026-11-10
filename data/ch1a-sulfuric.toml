@@ -152,7 +152,7 @@ air_oxygen_note = "simplification: dry air as 21 % O2 / 79 % N2 by mole, argon l
 nitrous_vitriol_stability_mass_fraction = 0.70
 nitrous_vitriol_stability_note = "estimated: lies between Lunge's observations (1891, p. 594) that NO 'begins to escape' from nitrous vitriol diluted to 118 deg Tw (~67.6 % H2SO4) and that nitrososulphuric acid is 'sufficiently stable' at 131-136 deg Tw (~73-75 %). Above this H2SO4 mass fraction NO+NO2 is held as NOHSO4; below it is released."
 glover_max_acid_mass_fraction = 0.78
-glover_max_acid_note = "estimated: the design's 78 % (推算) cap, consistent with Lunge's Glover acid of 140-144 deg Tw (~77-79 %, p. 456 and p. 595). Represents the vapour-pressure limit, which is not modelled; Regnault/Sorel vapour-tension tables (p. 136-137) were found but their OCR was not reliable enough to transcribe."
+glover_max_acid_note = "estimated: the design's 78 % (推算) cap, consistent with Lunge's Glover acid of 140-144 deg Tw (~77-79 %, p. 456 and p. 595). Since CH1a.1 used ONLY as a fallback when the bottom vapour-liquid limit cannot be evaluated from the Gmitro & Vermeulen data (acid exit temperature outside 273.15-573.15 K); otherwise the reachable strength follows [water_vapour_pressure]."
 unburnt_pyrite_fraction = 0.02
 unburnt_pyrite_note = "game setting: 2 % of FeS2 leaves unroasted, about 1.6 mass-% S in pure-pyrite cinder; Lunge (p. 256-257) reports 0.42-1.5 % S in cinders from good shelf burners. Represented as FeS2, not FeS/sulfate."
 absorber_ntu_per_metre_packing = 0.5
@@ -161,6 +161,67 @@ absorber_ntu_per_bubble_cap_tray = 0.7
 absorber_max_vitriol_nitrogen_mass_fraction = 0.01
 absorber_capacity_note = "estimated capacity of nitrous vitriol: at most 1 mass-% N (as NOHSO4/HNO3) in the absorber acid. Order-of-magnitude anchor: Lunge (1891, p. 470) reports well-run vitriol at 4.37-4.86 kg of 36 deg Be nitric acid per 100 kg, i.e. about 0.5-0.6 % N if that acid is ~50 % HNO3 (the Be-to-% conversion was NOT verified here); the saturation limit is not known and is set at about twice this operating strength. Without such a limit the model has no bound on circulating nitre, because back-pressure over the vitriol is not modelled."
 absorber_note = "estimated transfer units for N2O3-equivalent capture by strong acid (same treatment as R1/R2 stage-efficiency estimates); no measured NOx/H2SO4 mass-transfer data were found. Captured fraction = 1 - exp(-NTU)."
+
+[nitrous_oxide]
+# Chemical loss of nitre by reduction to N2O inside the lead chamber
+# (Lunge 1913, p. 952: SO2 + 2 NO + H2O -> H2SO4 + N2O, "where locally water
+# and sulphur dioxide are in excess"). Empirical, not a mechanism: the N2O
+# formed is taken proportional to the SO2 oxidised in the chamber.
+# Inputs are historical measurements used AS PUBLISHED (not adjusted to any
+# nitre consumption); only the unit conversion below is CHEMIFACTA's.
+classification = "estimated"
+reaction = "SO2(g) + 2 NO(g) + H2O(l) -> H2SO4(l) + N2O(g)"
+# Inglis (J. Soc. Chem. Ind. 1904, p. 643 et seq.), Silvertown flue gases
+# analysed by fractional distillation of the liquefied gas, as quoted by Lunge
+# (1913, 4th ed., Vol. I Part II, p. 953): "about 0.002 per cent" N2O.
+exit_gas_n2o_volume_fraction = 2.0e-5
+# Lunge (1913, 4th ed., Vol. I Part I, p. 559): gas from 1 kg of pyrites
+# sulphur, litres at 0 C and 760 mm: 8144.9 in all, containing 699.4 SO2,
+# with 349.7 O for converting the SO2 into SO3.
+burner_gas_l_per_kg_sulfur = 8144.9
+burner_gas_so2_l_per_kg_sulfur = 699.4
+burner_gas_o2_for_so3_l_per_kg_sulfur = 349.7
+# Derived in code: N2O per mol SO2 oxidised =
+#   x(N2O) * (8144.9 - 699.4 - 349.7) / 699.4 = 2.03e-4 mol/mol.
+note = "estimated: Inglis's flue-gas N2O fraction times the chamber exit gas per mol SO2 of Lunge's normal pyrites-burner gas (SO2 and the O2 it consumes removed). Silvertown's sulfur source and gas strength were not given in the quoted text; with brimstone gas (1/1.314 of the volume, Lunge p. 559) the value would be ~27 % lower. Inglis (1907, p. 670, as summarised by Lunge p. 953-954) concluded that N2O is less than 10 % of the whole nitre loss. Applied only to the lead chamber (industrial flue-gas basis), not to the laboratory bell jar or the Glover tower: Lunge (2nd ed. 1891, p. 573) states that 'in the Glover tower neither nitrous oxide nor nitrogen are formed in appreciable quantities', and (4th ed. p. 952) that such reducing conditions obtain 'less than anywhere else just in the Glover tower'."
+
+[water_vapour_pressure]
+# Partial pressure of H2O over aqueous H2SO4, Gmitro & Vermeulen (1963),
+# Table A-IV (constants of their Eq. 24), rows COMP = 1 (H2O):
+#   ln p[mm Hg] = A ln(298.15/T) + B/T + C + D T   (E = 0 for water)
+# Transcribed from the scanned report and cross-checked against their
+# Table IV partial molal properties (A, B, D identical; C = C' + ... - ln 760,
+# i.e. the same values in mm Hg) and against Table A-I printed pressures.
+classification = "evaluated"
+source = "Gmitro, J.I. and Vermeulen, T. (1963), Vapor-Liquid Equilibria for Aqueous Sulfuric Acid, UCRL-10886, Lawrence Radiation Laboratory, Berkeley; OSTI 876220, DOI 10.2172/876220; Table A-IV p. 76, Table V p. 38"
+min_k = 273.15
+max_k = 573.15
+uncertainty_note = "Table V: estimated mean uncertainty of the water partial pressure +-4 % (10-80 % H2SO4) and +-8 % (80-100 %) at 0-150 C; +-8 % / +-16 % at 150-300 C. Ideal gas; the authors view 10000 mm Hg as the upper limit. Between tabulated compositions ln p is interpolated linearly in the mass fraction (CHEMIFACTA). Outside 40-95 % H2SO4 or 273.15-573.15 K nothing is returned (no extrapolation)."
+# [mass percent H2SO4, A, B (K), C, D (1/K)]
+rows = [
+  [40.0, 11.2686, -7946.53, 26.2859, 0.992824e-2],
+  [45.0, 11.1961, -7997.99, 26.2492, 0.992824e-2],
+  [50.0, 9.97490, -7841.79, 25.8706, 0.854443e-2],
+  [55.0, 8.98832, -7739.96, 25.4900, 0.753802e-2],
+  [60.0, 7.99717, -7674.77, 25.1806, 0.640581e-2],
+  [65.0, 6.21220, -7489.58, 24.6009, 0.439298e-2],
+  [70.0, 3.66867, -7200.67, 23.7319, 0.162535e-2],
+  [72.0, 2.35183, -7054.97, 23.3523, 0.115738e-3],
+  [74.0, 1.04506, -6927.87, 22.9998, -0.139388e-2],
+  [76.0, -0.383569, -6809.95, 22.7125, -0.315510e-2],
+  [78.0, -1.92599, -6708.14, 22.5070, -0.516792e-2],
+  [80.0, -3.70810, -6619.87, 22.4429, -0.768395e-2],
+  [82.0, -3.86130, -6913.02, 23.0825, -0.843875e-2],
+  [84.0, 0.410187, -8128.90, 25.2743, -0.416151e-2],
+  [86.0, 8.04282, -9988.94, 28.3619, 0.426718e-2],
+  [88.0, 12.2635, -11167.4, 30.3436, 0.867023e-2],
+  [90.0, 12.7306, -11526.3, 30.7922, 0.892183e-2],
+  [91.0, 11.8990, -11472.5, 30.5658, 0.791542e-2],
+  [92.0, 10.5862, -11310.4, 30.1178, 0.640581e-2],
+  [93.0, 9.01261, -11081.9, 29.5050, 0.464459e-2],
+  [94.0, 7.54884, -10858.1, 28.8080, 0.313497e-2],
+  [95.0, 6.31467, -10653.6, 27.9833, 0.212856e-2],
+]
 
 [history]
 # Lunge, G. (1891), A Theoretical and Practical Treatise on the Manufacture of
@@ -253,3 +314,27 @@ first_chamber_c = [50.0, 65.0]
 chamber_temperature_page = "p. 472"
 kiln_gas_so2_volume_percent = 7.5
 kiln_gas_page = "p. 595 (Bode)"
+
+[history.nitrogen_loss]
+# Causes of the loss of nitre: COMPARISON ONLY, never model inputs.
+# Lunge, G. (1913), The Manufacture of Sulphuric Acid and Alkali, 4th ed.,
+# Vol. I Part II, Gurney & Jackson (public domain; scans
+# https://archive.org/details/in.ernet.dli.2015.161872 and
+# https://archive.org/details/manufacturesulp03lunggoog).
+best_per_100_sulfur = 2.0
+ordinary_per_100_sulfur = 3.0
+total_page = "4th ed. p. 951: loss 'never below 2 parts of NaNO3 to 100 of sulphur burnt ... 3 parts ... probably indicating the ordinary present average' (2nd ed. 1891 p. 629: 2 and 4)"
+inglis_1904_no_volume_percent = 0.04
+inglis_1904_no2_volume_percent = 0.03
+inglis_1904_n2o_volume_percent = 0.002
+inglis_1904_total_volume_percent = 0.1
+inglis_1904_nox_share = 0.70
+inglis_1904_page = "4th ed. p. 953 (Inglis, J. Soc. Chem. Ind. 1904, p. 643): Silvertown flue gases; total loss 0.1 per cent, 70 per cent of it NO and NO2"
+inglis_1906_absorber_share = 0.50
+inglis_1906_page = "4th ed. p. 953 (Inglis 1906, p. 149): 'about 50 per cent. of the total loss of nitre is owing to incomplete absorption of NO2 and N2O3 in the Gay-Lussac tower'"
+inglis_1907_n2o_share_max = 0.10
+inglis_1907_page = "4th ed. p. 953-954 (Inglis 1907, p. 670): N2O 'less than 10 per cent. of the whole loss'; considerable proportion as NO2 and NO; 'a possible reduction to nitrogen' (no figure)"
+sorel_vapour_tension_per_100_sulfur = 2.66
+sorel_total_per_100_sulfur = 2.8
+sorel_page = "4th ed. p. 841 (Sorel, Traite, p. 313 and 393): calculated unavoidable escape from the N2O3 vapour tension over nitrous vitriol 2.66 of 2.8 NaNO3 per 100 S; 'a little nitre escapes with the sulphuric acid withdrawn'"
+unquantified = "nitrogen compounds in the product acid ('small quantities in nearly every description', p. 951), leakages, reduction to N2 and NH3 (Raschig: 'quite exceptional'): no figures found"

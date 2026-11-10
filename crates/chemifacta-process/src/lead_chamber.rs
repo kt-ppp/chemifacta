@@ -358,6 +358,8 @@ pub struct LeadChamberMetrics {
     pub exit_no2_kg_per_day: f64,
     /// NO + NO2 expressed as NO2 mass, kg/day.
     pub exit_nox_as_no2_kg_per_day: f64,
+    /// N2O from the empirical chamber reduction (CH1a.1), kg/day.
+    pub exit_n2o_kg_per_day: f64,
     pub residue_kg_per_day: f64,
     pub cinder_kg_per_day: f64,
     pub nitre_cake_kg_per_day: f64,
@@ -474,6 +476,7 @@ fn metrics(
     by.insert("SO2-emission".into(), kg_day(exit, "SO2", g)? * per_t);
     by.insert("NO-emission".into(), kg_day(exit, "NO", g)? * per_t);
     by.insert("NO2-emission".into(), kg_day(exit, "NO2", g)? * per_t);
+    by.insert("N2O-emission".into(), kg_day(exit, "N2O", g)? * per_t);
     by.insert(
         "cinder".into(),
         (kg_day(residue, "Fe2O3", s)? + kg_day(residue, "FeS2", s)?) * per_t,
@@ -531,6 +534,7 @@ fn metrics(
         exit_nox_as_no2_kg_per_day: (mol(exit, "NO", g)? + mol(exit, "NO2", g)?)
             * model.molar_mass("NO2")?
             * SECONDS_PER_DAY,
+        exit_n2o_kg_per_day: kg_day(exit, "N2O", g)?,
         residue_kg_per_day: residue.mass_flow(model)?.0 * SECONDS_PER_DAY,
         cinder_kg_per_day: kg_day(residue, "Fe2O3", s)? + kg_day(residue, "FeS2", s)?,
         nitre_cake_kg_per_day: kg_day(residue, "NaHSO4", s)?,

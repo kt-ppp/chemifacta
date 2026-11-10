@@ -12,6 +12,14 @@ thiserror = "2.0"
 
 # Daily regional simulation validates tens of thousands of chemical stocks.
 # Keep debug symbols/assertions while avoiding unoptimized per-cell parsing.
+# Disk writes (2026-11-10): full debug info made each test binary 100-240 MB,
+# and every `cargo test --workspace` re-linked dozens of them. Line tables keep
+# file:line in panics and backtraces; dependencies carry no debug info.
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+debug = false
+
 [profile.dev.package.chemifacta-core]
 opt-level = 1
 [profile.dev.package.chemifacta-process]

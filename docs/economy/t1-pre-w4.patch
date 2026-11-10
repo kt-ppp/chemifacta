@@ -1,0 +1,1189 @@
+diff --git a/crates/chemifacta-economy/src/regional.rs b/crates/chemifacta-economy/src/regional.rs
+index 35217a8..e168e71 100644
+--- a/crates/chemifacta-economy/src/regional.rs
++++ b/crates/chemifacta-economy/src/regional.rs
+@@ -1225,12 +1225,24 @@ impl RegionalIndustry {
+             // transit until arrival; factories cannot use tomorrow's delivery.
+             for index in 0..factory.feeds.len() {
+                 let feed = factory.feeds[index].clone();
+-                if contains(&feed.stock, &feed.daily_stock)
+-                    || self
+-                        .transit
+-                        .values()
+-                        .any(|t| t.factory == id && t.port == feed.port)
+-                {
++                // T1 (T1a patch for the W4 fixture): keep k lots in stock or
++                // on their way for a k-day trip (k = 1: the rule above).
++                let on_way: Vec<u64> = self
++                    .transit
++                    .iter()
++                    .filter(|(_, t)| t.factory == id && t.port == feed.port)
++                    .map(|(&s, _)| s)
++                    .collect();
++                let lead = on_way
++                    .last()
++                    .and_then(|s| self.logistics.shipments().get(s))
++                    .map_or_else(
++                        || feed.route.duration_seconds.div_ceil(86_400),
++                        |s| s.arrival_day - s.departure_day,
++                    )
++                    .max(1);
++                let stocked = lots_held(&feed.stock, &feed.daily_stock, lead)?;
++                if stocked >= lead || stocked + on_way.len() as u64 >= lead {
+                     continue;
+                 }
+                 match self.procure(region, &factory, index, next_day, &mut emissions, funds) {
+@@ -2258,6 +2270,15 @@ fn load_stock(
+ fn contains(stock: &Stock, target: &Stock) -> bool {
+     target.entries().iter().all(|(c, m)| stock.mass(c).0 >= m.0)
+ }
++fn lots_held(stock: &Stock, lot: &Stock, limit: u64) -> Result<u64> {
++    let mut held = 0;
++    let mut need = lot.clone();
++    while held < limit && contains(stock, &need) {
++        held += 1;
++        merge(&mut need, lot)?;
++    }
++    Ok(held)
++}
+ fn world_stock(stock: &MassInventory, phase: Phase) -> Result<Stock> {
+     Ok(Stock::new(
+         stock
+diff --git a/crates/chemifacta-logistics/src/catalog.rs b/crates/chemifacta-logistics/src/catalog.rs
+index 206f1af..3ed3f0d 100644
+--- a/crates/chemifacta-logistics/src/catalog.rs
++++ b/crates/chemifacta-logistics/src/catalog.rs
+@@ -2,6 +2,11 @@ use serde::{Deserialize, Serialize};
+ 
+ use crate::{Grams, LogisticsError, ceil, require};
+ 
++/// The provenance of the bundled catalogue before BAL4 (M11's provisional
++/// rates): states saved with it move to the current coefficients on load (T1).
++pub const M11_PROVENANCE: &str =
++    "game_simplification: M11 provisional transport model v1; no empirical calibration";
++
+ #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+ #[serde(rename_all = "snake_case")]
+ pub enum TransportMode {
+@@ -9,6 +14,27 @@ pub enum TransportMode {
+     Rail,
+     Waterway,
+     Pipeline,
++    /// T1: a horse-drawn wagonway (tramroad) the player builds. Distinct from
++    /// `Rail` (steam railway, not buildable yet).
++    Wagonway,
++}
++
++impl TransportMode {
++    /// Every mode in enum order (the index of `mode as usize`).
++    pub const ALL: [TransportMode; 5] = [
++        TransportMode::Road,
++        TransportMode::Rail,
++        TransportMode::Waterway,
++        TransportMode::Pipeline,
++        TransportMode::Wagonway,
++    ];
++    /// Land modes cannot run under lake water (M11 road/rail rule).
++    pub fn is_land(self) -> bool {
++        matches!(
++            self,
++            TransportMode::Road | TransportMode::Rail | TransportMode::Wagonway
++        )
++    }
+ }
+ 
+ #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+@@ -57,8 +83,22 @@ pub struct ModeDefinition {
+     pub energy_joules_per_kg_km: u64,
+     pub energy_source: String,
+     pub max_grade_ppm: u32,
+-    /// Per unit grade: factor = 1 + grade * coefficient.
++    /// Per unit grade: factor = 1 + grade * coefficient, on freight cost,
++    /// energy, time and capacity.
+     pub grade_cost_coefficient: u32,
++    /// T1 (BAL4): the same factor on construction cost only (earthwork is
++    /// another physics than haulage). None, as in catalogues saved before
++    /// T1: `grade_cost_coefficient` (the single M11 factor).
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub grade_construction_coefficient: Option<u32>,
++}
++
++impl ModeDefinition {
++    /// The grade coefficient of the construction cost (T1).
++    pub fn construction_grade_coefficient(&self) -> u32 {
++        self.grade_construction_coefficient
++            .unwrap_or(self.grade_cost_coefficient)
++    }
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+@@ -127,6 +167,11 @@ impl Catalog {
+         data.canonicalize()?;
+         Ok(data)
+     }
++    /// This catalogue validated and in canonical order (as states keep it).
++    pub fn canonical(mut self) -> Result<Self, LogisticsError> {
++        self.canonicalize()?;
++        Ok(self)
++    }
+     pub(crate) fn canonicalize(&mut self) -> Result<(), LogisticsError> {
+         use std::collections::BTreeSet;
+         require(!self.provenance.is_empty(), "missing model provenance")?;
+@@ -144,16 +189,20 @@ impl Catalog {
+                     && m.capacity_grams_per_day <= 1_000_000_000_000_000
+                     && m.max_grade_ppm <= 1_000_000
+                     && m.grade_cost_coefficient <= 1000
++                    && m.construction_grade_coefficient() <= 1000
+                     && !m.energy_source.is_empty(),
+                 "mode range",
+             )?;
+-            for rate in [
+-                m.construction_microcredits_per_m,
+-                m.cost_microcredits_per_kg_km,
+-                m.energy_joules_per_kg_km,
+-            ] {
++            for rate in [m.cost_microcredits_per_kg_km, m.energy_joules_per_kg_km] {
+                 require(rate > 0 && rate <= 1_000_000_000, "mode rate range")?;
+             }
++            // BAL4: historical construction costs reach millions of silver
++            // per km (1e12 microcredits per m is 1e9 silver per km).
++            require(
++                m.construction_microcredits_per_m > 0
++                    && m.construction_microcredits_per_m <= 1_000_000_000_000,
++                "mode rate range",
++            )?;
+         }
+         let mut keys = BTreeSet::new();
+         for r in &mut self.rules {
+diff --git a/crates/chemifacta-logistics/src/lib.rs b/crates/chemifacta-logistics/src/lib.rs
+index be30e98..78b4061 100644
+--- a/crates/chemifacta-logistics/src/lib.rs
++++ b/crates/chemifacta-logistics/src/lib.rs
+@@ -6,6 +6,7 @@
+ mod catalog;
+ mod evaluation;
+ mod network;
++mod planning;
+ mod routing;
+ mod simulation;
+ 
+@@ -13,6 +14,7 @@ pub use catalog::*;
+ pub use chemifacta_world::{Grams, Position};
+ pub use evaluation::*;
+ pub use network::*;
++pub use planning::*;
+ pub use routing::*;
+ pub use simulation::*;
+ 
+@@ -28,6 +30,9 @@ pub enum LogisticsError {
+     NoRoute,
+     #[error("link daily capacity exceeded")]
+     Capacity,
++    /// T1: a lot on its way uses the line (it cannot be removed now).
++    #[error("a shipment on its way uses this line")]
++    InUse,
+     #[error("insufficient inventory")]
+     Insufficient,
+     #[error("integer quantity overflow")]
+diff --git a/crates/chemifacta-logistics/src/network.rs b/crates/chemifacta-logistics/src/network.rs
+index b4da6f6..b090c8d 100644
+--- a/crates/chemifacta-logistics/src/network.rs
++++ b/crates/chemifacta-logistics/src/network.rs
+@@ -48,9 +48,19 @@ pub struct Link {
+     pub max_grade_ppm: u32,
+     pub capacity_grams_per_day: u64,
+     pub construction_microcredits: u64,
++    /// T1: the only cargo a dedicated line carries (a player pipeline is
++    /// built for one liquid). None: every compatible cargo. Omitted when
++    /// None, so links saved before T1 keep their bytes.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub cargo: Option<String>,
+ }
+ 
+ impl Link {
++    /// Whether this link may carry `cargo` at all (its dedication only; the
++    /// container rules are checked separately).
++    pub fn carries(&self, cargo: &str) -> bool {
++        self.cargo.as_deref().is_none_or(|c| c == cargo)
++    }
+     pub fn other(&self, node: NodeId) -> Option<NodeId> {
+         if node == self.a {
+             Some(self.b)
+@@ -67,7 +77,7 @@ impl Link {
+                 * u64::from(catalog.mode(self.mode)?.grade_cost_coefficient),
+         )
+     }
+-    fn derive(&mut self, catalog: &Catalog) -> Result<(), LogisticsError> {
++    pub(crate) fn derive(&mut self, catalog: &Catalog) -> Result<(), LogisticsError> {
+         require(
+             self.a != self.b && self.trace.len() >= 2 && self.trace.len() <= 1_000_000,
+             "link endpoints/profile",
+@@ -97,10 +107,16 @@ impl Link {
+         self.capacity_grams_per_day =
+             narrow(u128::from(mode.capacity_grams_per_day) * 1_000_000 / u128::from(factor))?;
+         require(self.capacity_grams_per_day > 0, "zero effective capacity")?;
++        // T1: construction has its own grade coefficient (BAL4); equal to
++        // the haulage one for every M11 mode, so their links do not change.
++        let construction_factor = add(
++            1_000_000,
++            u64::from(self.max_grade_ppm) * u64::from(mode.construction_grade_coefficient()),
++        )?;
+         self.construction_microcredits = ceil(
+             u128::from(length)
+                 * u128::from(mode.construction_microcredits_per_m)
+-                * u128::from(factor),
++                * u128::from(construction_factor),
+             1_000_000_000,
+         )?;
+         Ok(())
+@@ -148,6 +164,20 @@ impl Network {
+         catalog: &Catalog,
+         plan: LinkPlan,
+     ) -> Result<(), LogisticsError> {
++        self.add_dedicated_link(world, catalog, plan, None)
++    }
++    /// `add_link` for a line that carries only `cargo` (T1: a player
++    /// pipeline built for one liquid). None is `add_link`.
++    pub fn add_dedicated_link(
++        &mut self,
++        world: &RegionTruth,
++        catalog: &Catalog,
++        plan: LinkPlan,
++        cargo: Option<String>,
++    ) -> Result<(), LogisticsError> {
++        if let Some(c) = &cargo {
++            catalog.cargo(c)?;
++        }
+         let LinkPlan {
+             id,
+             a,
+@@ -189,7 +219,7 @@ impl Network {
+                 .iter()
+                 .find(|(_, level, wet)| *wet && elevation < *level)
+                 .map(|(id, _, _)| *id);
+-            if matches!(mode, TransportMode::Road | TransportMode::Rail) {
++            if mode.is_land() {
+                 require(lake.is_none(), "land route underwater")?;
+             }
+             let height = if mode == TransportMode::Waterway {
+@@ -235,6 +265,7 @@ impl Network {
+             max_grade_ppm: 0,
+             capacity_grams_per_day: 0,
+             construction_microcredits: 0,
++            cargo,
+         };
+         link.derive(catalog)?;
+         self.routing_index.take();
+@@ -275,6 +306,70 @@ impl Network {
+         }
+         Ok(())
+     }
++    /// T1: remove links (a demolished line). Refused for an unknown link.
++    /// Callers check first that no shipment uses them (`LogisticsState`).
++    pub(crate) fn remove_links(&mut self, links: &[LinkId]) -> Result<(), LogisticsError> {
++        for id in links {
++            let link = self
++                .links
++                .remove(id)
++                .ok_or(LogisticsError::Missing("link"))?;
++            for node in [link.a, link.b] {
++                if let Some(edges) = self.adjacency.get_mut(&node) {
++                    edges.retain(|e| e != id);
++                }
++            }
++        }
++        self.routing_index.take();
++        Ok(())
++    }
++    /// T1: remove nodes that no link touches any more.
++    pub(crate) fn remove_nodes(&mut self, nodes: &[NodeId]) -> Result<(), LogisticsError> {
++        for id in nodes {
++            require(
++                self.adjacency.get(id).is_none_or(|e| e.is_empty()),
++                "node still has links",
++            )?;
++            self.nodes
++                .remove(id)
++                .ok_or(LogisticsError::Missing("node"))?;
++            self.adjacency.remove(id);
++        }
++        self.routing_index.take();
++        Ok(())
++    }
++    /// This network plus the given nodes and links of `other` (T1: the public
++    /// map plus the lines the player built), every derived link value
++    /// checked against `catalog`. Entries of `other` replace equal IDs.
++    pub fn with_parts_of(
++        &self,
++        other: &Network,
++        nodes: impl IntoIterator<Item = NodeId>,
++        links: impl IntoIterator<Item = LinkId>,
++        catalog: &Catalog,
++    ) -> Result<Network, LogisticsError> {
++        let mut result = Network {
++            nodes: self.nodes.clone(),
++            links: self.links.clone(),
++            ..Default::default()
++        };
++        for id in nodes {
++            let node = other
++                .nodes
++                .get(&id)
++                .ok_or(LogisticsError::Missing("node"))?;
++            result.nodes.insert(id, node.clone());
++        }
++        for id in links {
++            let link = other
++                .links
++                .get(&id)
++                .ok_or(LogisticsError::Missing("link"))?;
++            result.links.insert(id, link.clone());
++        }
++        result.rebuild(catalog)?;
++        Ok(result)
++    }
+     /// Test/performance fixture covering every above-water terrain grid point.
+     /// This constructs hypothetical roads, not pre-existing world infrastructure.
+     pub fn regional_roads(world: &RegionTruth, catalog: &Catalog) -> Result<Self, LogisticsError> {
+@@ -341,6 +436,7 @@ impl Network {
+                     max_grade_ppm: 0,
+                     capacity_grams_per_day: 0,
+                     construction_microcredits: 0,
++                    cargo: None,
+                 };
+                 // Steeper cells have no hypothetical road in this fixture.
+                 if link.derive(catalog).is_err() {
+diff --git a/crates/chemifacta-logistics/src/planning.rs b/crates/chemifacta-logistics/src/planning.rs
+new file mode 100644
+index 0000000..b97f6e3
+--- /dev/null
++++ b/crates/chemifacta-logistics/src/planning.rs
+@@ -0,0 +1,263 @@
++//! T1: the automatic route of a line the player builds (pipeline, wagonway).
++//!
++//! The line runs over the four-neighbour terrain grid. Each grid step is one
++//! M11 link (`Link::derive`: length, grade, terrain factor, capacity and
++//! construction cost), so the line's construction cost is the sum of its
++//! links' M11 costs and the planner minimizes exactly that sum (integer
++//! Dijkstra, ties by cell index, neighbours in a fixed order: deterministic).
++//! Steps steeper than the mode's maximum grade are not used. Land modes do
++//! not cross lake water (M11's road/rail rule) or the sea; pipelines may run
++//! under water (M11). The intermediate points are private nodes of the line:
++//! freight enters and leaves only at its two end nodes.
++use std::{cmp::Reverse, collections::BinaryHeap};
++
++use chemifacta_world::{Cell, RegionTruth};
++use crate::{
++    Catalog, Link, LinkId, LinkPlan, LogisticsError, Network, Node, NodeId, TracePoint,
++    TransportMode, add, require,
++};
++
++/// A planned line: its grid path and the M11 nodes and links it adds.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub struct PlannedLine {
++    pub mode: TransportMode,
++    /// The one cargo a dedicated line carries (pipelines), else None.
++    pub cargo: Option<String>,
++    pub from: NodeId,
++    pub to: NodeId,
++    /// Grid cells from `from` to `to`, four-neighbour steps.
++    pub path: Vec<Cell>,
++    /// New intermediate nodes, in path order.
++    pub nodes: Vec<Node>,
++    /// One link per grid step, in path order.
++    pub links: Vec<LinkPlan>,
++    pub length_mm: u64,
++    /// Sum of the links' M11 construction costs (microcredits = µ silver).
++    pub construction_microcredits: u64,
++    /// Smallest daily capacity (nominal load g/day) of its links.
++    pub capacity_grams_per_day: u64,
++    pub max_grade_ppm: u32,
++}
++
++/// One grid step as an M11 link (derived exactly as `add_link` would).
++fn step(
++    catalog: &Catalog,
++    mode: TransportMode,
++    points: [(Cell, TracePoint); 2],
++) -> Result<Link, LogisticsError> {
++    let mut link = Link {
++        id: LinkId(0),
++        a: NodeId(0),
++        b: NodeId(1),
++        mode,
++        trace: points.iter().map(|(_, p)| p.clone()).collect(),
++        length_mm: 0,
++        max_grade_ppm: 0,
++        capacity_grams_per_day: 0,
++        construction_microcredits: 0,
++        cargo: None,
++    };
++    link.derive(catalog)?;
++    Ok(link)
++}
++
++/// Plan a line of `mode` between two nodes of `network` (grid points). The
++/// new nodes take IDs from `first_node` and the links from `first_link`
++/// upward. `NoRoute` when no path within the mode's grade (and, on land,
++/// out of the water) joins them.
++#[allow(clippy::too_many_arguments)] // Explicit planning inputs.
++pub fn plan_line(
++    world: &RegionTruth,
++    catalog: &Catalog,
++    network: &Network,
++    mode: TransportMode,
++    cargo: Option<&str>,
++    from: NodeId,
++    to: NodeId,
++    first_node: u32,
++    first_link: u32,
++) -> Result<PlannedLine, LogisticsError> {
++    require(
++        matches!(mode, TransportMode::Pipeline | TransportMode::Wagonway),
++        "only pipelines and wagonways are built",
++    )?;
++    catalog.mode(mode)?;
++    if let Some(c) = cargo {
++        catalog.cargo(c)?;
++    }
++    require(from != to, "a line needs two different ends")?;
++    let terrain = world.terrain();
++    let cell_of = |id: NodeId| -> Result<Cell, LogisticsError> {
++        let position = network
++            .nodes()
++            .get(&id)
++            .ok_or(LogisticsError::Missing("node"))?
++            .position;
++        let cell = terrain
++            .cell_at(position)
++            .ok_or(LogisticsError::Missing("terrain cell"))?;
++        require(
++            terrain.position(cell) == Some(position),
++            "line ends must be grid points",
++        )?;
++        Ok(cell)
++    };
++    let (start, goal) = (cell_of(from)?, cell_of(to)?);
++    require(start != goal, "a line needs two different ends")?;
++    let side = terrain.side();
++    let count = (side as usize) * (side as usize);
++    let index = |c: Cell| (c.z * side + c.x) as usize;
++    // M11's underwater rule (add_link): below the surface of a lake that
++    // holds water. Land modes also stay out of the sea.
++    let lakes = world
++        .lakes()
++        .iter()
++        .filter(|l| l.stock.water.0 != 0)
++        .map(|l| Ok(terrain.lake_geometry(l.stock.water)?.surface_elevation_mm))
++        .collect::<Result<Vec<_>, LogisticsError>>()?;
++    let sea = terrain.sea_level_mm();
++    let mut points = Vec::with_capacity(count);
++    let mut open = Vec::with_capacity(count);
++    for z in 0..side {
++        for x in 0..side {
++            let cell = Cell { x, z };
++            let position = terrain
++                .position(cell)
++                .ok_or(LogisticsError::Missing("terrain cell"))?;
++            let elevation = terrain
++                .elevation_mm(cell)
++                .ok_or(LogisticsError::Missing("elevation"))?;
++            let wet = lakes.iter().any(|&level| elevation < level)
++                || sea.is_some_and(|level| elevation < level);
++            open.push(!mode.is_land() || !wet);
++            points.push(TracePoint {
++                position,
++                elevation_mm: elevation,
++            });
++        }
++    }
++    require(
++        open[index(start)] && open[index(goal)],
++        "line end under water",
++    )
++    .map_err(|_| LogisticsError::NoRoute)?;
++    let mut best = vec![u64::MAX; count];
++    let mut previous = vec![u32::MAX; count];
++    best[index(start)] = 0;
++    let mut queue = BinaryHeap::from([Reverse((0_u64, index(start) as u32))]);
++    while let Some(Reverse((cost, at))) = queue.pop() {
++        let at = at as usize;
++        if best[at] != cost {
++            continue;
++        }
++        if at == index(goal) {
++            break;
++        }
++        let here = Cell {
++            x: (at as u32) % side,
++            z: (at as u32) / side,
++        };
++        for (dx, dz) in [(-1_i64, 0_i64), (0, -1), (0, 1), (1, 0)] {
++            let (x, z) = (i64::from(here.x) + dx, i64::from(here.z) + dz);
++            if x < 0 || z < 0 || x >= i64::from(side) || z >= i64::from(side) {
++                continue;
++            }
++            let next = Cell {
++                x: x as u32,
++                z: z as u32,
++            };
++            let n = index(next);
++            if !open[n] {
++                continue;
++            }
++            // A step steeper than the mode allows is not a candidate.
++            let Ok(link) = step(
++                catalog,
++                mode,
++                [(here, points[at].clone()), (next, points[n].clone())],
++            ) else {
++                continue;
++            };
++            let total = add(cost, link.construction_microcredits)?;
++            if total < best[n] {
++                best[n] = total;
++                previous[n] = at as u32;
++                queue.push(Reverse((total, n as u32)));
++            }
++        }
++    }
++    if best[index(goal)] == u64::MAX {
++        return Err(LogisticsError::NoRoute);
++    }
++    let mut path = vec![goal];
++    while *path.last().expect("path") != start {
++        let p = previous[index(*path.last().expect("path"))] as usize;
++        path.push(Cell {
++            x: (p as u32) % side,
++            z: (p as u32) / side,
++        });
++    }
++    path.reverse();
++    let mut nodes = Vec::new();
++    let mut ids = vec![from];
++    for (k, &cell) in path[1..path.len() - 1].iter().enumerate() {
++        let id = NodeId(
++            first_node
++                .checked_add(u32::try_from(k).map_err(|_| LogisticsError::Overflow)?)
++                .ok_or(LogisticsError::Overflow)?,
++        );
++        nodes.push(Node {
++            id,
++            position: points[index(cell)].position,
++        });
++        ids.push(id);
++    }
++    ids.push(to);
++    let mut links = Vec::new();
++    let mut length_mm = 0;
++    let mut construction = 0;
++    let mut capacity = u64::MAX;
++    let mut grade = 0;
++    for (k, pair) in path.windows(2).enumerate() {
++        let link = step(
++            catalog,
++            mode,
++            [
++                (pair[0], points[index(pair[0])].clone()),
++                (pair[1], points[index(pair[1])].clone()),
++            ],
++        )?;
++        length_mm = add(length_mm, link.length_mm)?;
++        construction = add(construction, link.construction_microcredits)?;
++        capacity = capacity.min(link.capacity_grams_per_day);
++        grade = grade.max(link.max_grade_ppm);
++        links.push(LinkPlan {
++            id: LinkId(
++                first_link
++                    .checked_add(u32::try_from(k).map_err(|_| LogisticsError::Overflow)?)
++                    .ok_or(LogisticsError::Overflow)?,
++            ),
++            a: ids[k],
++            b: ids[k + 1],
++            mode,
++            path: pair.to_vec(),
++        });
++    }
++    require(
++        construction == best[index(goal)],
++        "planned cost differs from its links",
++    )?;
++    Ok(PlannedLine {
++        mode,
++        cargo: cargo.map(Into::into),
++        from,
++        to,
++        path,
++        nodes,
++        links,
++        length_mm,
++        construction_microcredits: construction,
++        capacity_grams_per_day: capacity,
++        max_grade_ppm: grade,
++    })
++}
+diff --git a/crates/chemifacta-logistics/src/routing.rs b/crates/chemifacta-logistics/src/routing.rs
+index 631138f..1b7a02f 100644
+--- a/crates/chemifacta-logistics/src/routing.rs
++++ b/crates/chemifacta-logistics/src/routing.rs
+@@ -188,13 +188,8 @@ struct PreparedCosts {
+ impl PreparedCosts {
+     fn new(index: &RoutingIndex, catalog: &Catalog, request: &FreightRequest) -> Self {
+         let cargo = catalog.cargo(&request.cargo).expect("validated cargo");
+-        let compatible: [Vec<_>; 4] = [
+-            crate::TransportMode::Road,
+-            crate::TransportMode::Rail,
+-            crate::TransportMode::Waterway,
+-            crate::TransportMode::Pipeline,
+-        ]
+-        .map(|mode| catalog.compatible_rules(cargo, mode).collect());
++        let compatible: [Vec<_>; 5] =
++            TransportMode::ALL.map(|mode| catalog.compatible_rules(cargo, mode).collect());
+         let mut result = Self {
+             catalog: catalog.clone(),
+             cargo: request.cargo.clone(),
+@@ -205,6 +200,10 @@ impl PreparedCosts {
+         };
+         for (i, link) in index.links.iter().enumerate() {
+             result.offsets.push(result.values.len());
++            // T1: a dedicated line carries no other cargo (no candidate).
++            if !link.carries(&request.cargo) {
++                continue;
++            }
+             for rule in &compatible[link.mode as usize] {
+                 match quote_values(link, request.amount, rule, catalog) {
+                     Ok(values) => result.values.push(values),
+@@ -227,6 +226,22 @@ struct IndexedLink {
+     length_mm: u64,
+     max_grade_ppm: u32,
+     capacity_grams_per_day: u64,
++    cargo: Option<String>,
++}
++impl IndexedLink {
++    fn new(link: &crate::Link) -> Self {
++        Self {
++            id: link.id,
++            mode: link.mode,
++            length_mm: link.length_mm,
++            max_grade_ppm: link.max_grade_ppm,
++            capacity_grams_per_day: link.capacity_grams_per_day,
++            cargo: link.cargo.clone(),
++        }
++    }
++    fn carries(&self, cargo: &str) -> bool {
++        self.cargo.as_deref().is_none_or(|c| c == cargo)
++    }
+ }
+ 
+ /// Compact, catalog-independent topology. Node and link indices are sorted by
+@@ -247,17 +262,7 @@ impl RoutingIndex {
+             .enumerate()
+             .map(|(i, &id)| (id, i))
+             .collect();
+-        let links: Vec<_> = network
+-            .links
+-            .values()
+-            .map(|link| IndexedLink {
+-                id: link.id,
+-                mode: link.mode,
+-                length_mm: link.length_mm,
+-                max_grade_ppm: link.max_grade_ppm,
+-                capacity_grams_per_day: link.capacity_grams_per_day,
+-            })
+-            .collect();
++        let links: Vec<_> = network.links.values().map(IndexedLink::new).collect();
+         let mut offsets = vec![0; node_ids.len() + 1];
+         for link in network.links.values() {
+             offsets[indices[&link.a] + 1] += 1;
+@@ -424,4 +429,46 @@ impl Network {
+         legs.reverse();
+         RouteQuote::from_legs(request.clone(), legs)
+     }
++    /// T1: the quote of `request` along exactly these legs (link, from, to,
++    /// container), with M11's per-leg values. Used to check saved shipments,
++    /// whose route may be a detour around a full link rather than the
++    /// cheapest route. Refuses legs that do not join `request.from` to
++    /// `request.to` through existing links that may carry the cargo in that
++    /// container.
++    pub fn quote_legs(
++        &self,
++        catalog: &Catalog,
++        request: &FreightRequest,
++        legs: &[(LinkId, NodeId, NodeId, Container)],
++    ) -> Result<RouteQuote, LogisticsError> {
++        require(
++            request.amount.0 > 0 && request.amount.0 <= 1_000_000_000_000_000,
++            "shipment mass range",
++        )?;
++        let cargo = catalog.cargo(&request.cargo)?;
++        let mut at = request.from;
++        let mut result = Vec::with_capacity(legs.len());
++        for &(id, from, to, container) in legs {
++            let link = self
++                .links
++                .get(&id)
++                .ok_or(LogisticsError::Missing("route link"))?;
++            require(
++                from == at && link.other(from) == Some(to) && link.carries(&request.cargo),
++                "route legs do not join",
++            )?;
++            let rule = catalog
++                .compatible_rules(cargo, link.mode)
++                .find(|r| r.container == container)
++                .ok_or(LogisticsError::Invalid("route container".into()))?;
++            let indexed = IndexedLink::new(link);
++            result.push(
++                quote_values(&indexed, request.amount, rule, catalog)?
++                    .materialize(&indexed, from, to, catalog)?,
++            );
++            at = to;
++        }
++        require(at == request.to, "route legs do not reach the destination")?;
++        RouteQuote::from_legs(request.clone(), result)
++    }
+ }
+diff --git a/crates/chemifacta-logistics/src/simulation.rs b/crates/chemifacta-logistics/src/simulation.rs
+index f713254..69c37a5 100644
+--- a/crates/chemifacta-logistics/src/simulation.rs
++++ b/crates/chemifacta-logistics/src/simulation.rs
+@@ -65,6 +65,16 @@ impl Shipment {
+     }
+ }
+ 
++/// Freight entering one link on one day (T1 display read).
++#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
++pub struct LinkFlow {
++    /// Cargo mass (g) of the lots entering the link.
++    pub cargo_grams: u64,
++    /// Their nominal load (g): cargo / container load factor, as capacity
++    /// counts it.
++    pub load_grams: u64,
++}
++
+ #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+ pub struct TransportLedger {
+     /// Material crossing this logistics state's boundary, not extra stock.
+@@ -103,6 +113,20 @@ pub struct LogisticsState {
+     in_flight: BTreeMap<u64, Shipment>,
+     reservations: Reservations,
+     ledger: TransportLedger,
++    /// T1: the coefficients of a save from before a catalogue change, kept
++    /// only while lots dispatched under them are on their way (their route,
++    /// schedule and cost were fixed at dispatch). Omitted when None, so
++    /// saves keep their bytes.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    prior: Option<PriorCatalog>,
++}
++
++/// The catalogue the lots with an ID below `before_shipment` were quoted
++/// with (T1 migration).
++#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
++pub struct PriorCatalog {
++    pub catalog: Catalog,
++    pub before_shipment: u64,
+ }
+ 
+ #[derive(Serialize, Deserialize)]
+@@ -125,8 +149,48 @@ impl LogisticsState {
+             in_flight: BTreeMap::new(),
+             reservations: BTreeMap::new(),
+             ledger: TransportLedger::default(),
++            prior: None,
+         })
+     }
++    /// T1 (coordinator decision 2026-11-10): move a state saved with older
++    /// transport coefficients to `catalog`. Every link is derived again with
++    /// the new coefficients (capacity, construction) and later dispatches pay
++    /// the new rates; lots already on their way keep the route, schedule and
++    /// cost fixed at dispatch (validated with the old catalogue until they
++    /// arrive). Returns whether anything changed. Atomic: refused, with the
++    /// state unchanged, when a saved cargo is missing from `catalog`, a link
++    /// leaves the new modes' grade limits, a booked day no longer fits the
++    /// new capacities, or an earlier migration still has lots on their way.
++    pub fn migrate_catalog(&mut self, mut catalog: Catalog) -> Result<bool, LogisticsError> {
++        catalog.canonicalize()?;
++        if catalog == self.catalog {
++            return Ok(false);
++        }
++        require(self.prior.is_none(), "an earlier migration is pending")?;
++        let mut next = self.clone();
++        for link in next.network.links.values_mut() {
++            link.derive(&catalog)?;
++        }
++        next.prior = (!self.in_flight.is_empty()).then(|| PriorCatalog {
++            catalog: self.catalog.clone(),
++            before_shipment: self.next_shipment_id,
++        });
++        next.catalog = catalog;
++        next.validate()?;
++        *self = next;
++        Ok(true)
++    }
++    /// The coefficients of a save migrated with lots still on their way.
++    pub fn prior_catalog(&self) -> Option<&PriorCatalog> {
++        self.prior.as_ref()
++    }
++    /// The catalogue a lot on its way was quoted with.
++    fn quoted_with(&self, shipment: u64) -> &Catalog {
++        match &self.prior {
++            Some(p) if shipment < p.before_shipment => &p.catalog,
++            _ => &self.catalog,
++        }
++    }
+     pub fn catalog(&self) -> &Catalog {
+         &self.catalog
+     }
+@@ -201,7 +265,11 @@ impl LogisticsState {
+     }
+     /// Reserves nominal throughput on each leg's entry day. If any future
+     /// reservation fails, no stock, reservations or accounting are changed.
+-    /// No automatic waiting or splitting; caller may retry on a later day.
++    /// The lot takes the cheapest route (by `request.metric`). T1: when that
++    /// route is full on a day the lot would enter one of its links, the lot
++    /// takes the cheapest route that still has room on every link for every
++    /// day already booked; when there is none it waits (`Capacity`). No
++    /// splitting; the caller may retry on a later day.
+     pub fn dispatch(&mut self, request: &FreightRequest) -> Result<u64, LogisticsError> {
+         require(
+             request.from != request.to,
+@@ -211,10 +279,34 @@ impl LogisticsState {
+             return Err(LogisticsError::Insufficient);
+         }
+         let quote = self.network.route(&self.catalog, request)?;
+-        let shipment = Shipment::schedule(self.next_shipment_id, quote, self.day)?;
+-        let next = add(self.next_shipment_id, 1)?;
++        let mut shipment = Shipment::schedule(self.next_shipment_id, quote, self.day)?;
+         let mut reservations = self.reservations.clone();
+-        reserve(&self.network, &shipment, &mut reservations, self.day)?;
++        if let Err(e) = reserve(&self.network, &shipment, &mut reservations, self.day) {
++            if e != LogisticsError::Capacity {
++                return Err(e);
++            }
++            // The busiest booked day of every link: a detour fitting under it
++            // fits whichever day the lot enters the link.
++            let mut usage = BTreeMap::<LinkId, Grams>::new();
++            for links in self.reservations.values() {
++                for (&link, &load) in links {
++                    let used = usage.entry(link).or_default();
++                    used.0 = used.0.max(load.0);
++                }
++            }
++            let quote = match self
++                .network
++                .route_with_usage(&self.catalog, request, &usage)
++            {
++                Ok(q) => q,
++                Err(LogisticsError::NoRoute) => return Err(LogisticsError::Capacity),
++                Err(e) => return Err(e),
++            };
++            shipment = Shipment::schedule(self.next_shipment_id, quote, self.day)?;
++            reservations = self.reservations.clone();
++            reserve(&self.network, &shipment, &mut reservations, self.day)?;
++        }
++        let next = add(self.next_shipment_id, 1)?;
+         let cost = add(
+             self.ledger.charged_microcredits,
+             shipment.quote.cost_microcredits,
+@@ -234,6 +326,71 @@ impl LogisticsState {
+         self.next_shipment_id = next;
+         Ok(id)
+     }
++    /// T1 display read: the freight entering each link on `day` (a day not
++    /// before today), from the lots on their way: cargo mass and nominal load
++    /// (cargo / container load factor) per link. Read only.
++    pub fn link_flows(&self, day: u64) -> Result<BTreeMap<LinkId, LinkFlow>, LogisticsError> {
++        let mut flows = BTreeMap::<LinkId, LinkFlow>::new();
++        for shipment in self.in_flight.values() {
++            for (leg, &entry) in shipment.quote.legs.iter().zip(&shipment.leg_entry_days) {
++                if entry != day {
++                    continue;
++                }
++                let flow = flows.entry(leg.link).or_default();
++                flow.cargo_grams = add(flow.cargo_grams, shipment.quote.request.amount.0)?;
++                flow.load_grams = add(flow.load_grams, leg.load_grams)?;
++            }
++        }
++        Ok(flows)
++    }
++    /// T1: add a line the player built (its new nodes, then its links in
++    /// order, each dedicated to `cargo` when given). Atomic.
++    pub fn add_line(
++        &mut self,
++        world: &chemifacta_world::RegionTruth,
++        nodes: &[crate::Node],
++        links: &[crate::LinkPlan],
++        cargo: Option<&str>,
++    ) -> Result<(), LogisticsError> {
++        let mut network = self.network.clone();
++        for node in nodes {
++            network.add_node(node.clone())?;
++        }
++        for plan in links {
++            network.add_dedicated_link(world, &self.catalog, plan.clone(), cargo.map(Into::into))?;
++        }
++        self.network = network;
++        Ok(())
++    }
++    /// T1: whether a lot on its way (or a booked day) uses one of `links`.
++    pub fn uses_links(&self, links: &[LinkId]) -> bool {
++        self.in_flight
++            .values()
++            .any(|s| s.quote.legs.iter().any(|l| links.contains(&l.link)))
++            || self
++                .reservations
++                .values()
++                .any(|day| links.iter().any(|l| day.contains_key(l)))
++    }
++    /// T1: remove a demolished line: its links, then its nodes. Refused
++    /// (`InUse`) while a lot on its way uses one of the links, and refused
++    /// when stock lies at one of the nodes. Atomic.
++    pub fn remove_line(&mut self, links: &[LinkId], nodes: &[NodeId]) -> Result<(), LogisticsError> {
++        if self.uses_links(links) {
++            return Err(LogisticsError::InUse);
++        }
++        require(
++            nodes
++                .iter()
++                .all(|n| !self.stock.contains_key(n) && !self.residue.contains_key(n)),
++            "stock at a removed node",
++        )?;
++        let mut network = self.network.clone();
++        network.remove_links(links)?;
++        network.remove_nodes(nodes)?;
++        self.network = network;
++        Ok(())
++    }
+     /// Daily aggregate update has no camera or region visibility input.
+     /// Returns arrivals in stable shipment-ID order.
+     pub fn advance_day(&mut self) -> Result<Vec<u64>, LogisticsError> {
+@@ -262,6 +419,14 @@ impl LogisticsState {
+             self.in_flight.remove(id);
+         }
+         self.reservations.retain(|&d, _| d >= day);
++        // T1: the old coefficients go with the last lot quoted under them.
++        if self
++            .prior
++            .as_ref()
++            .is_some_and(|p| self.in_flight.keys().all(|&id| id >= p.before_shipment))
++        {
++            self.prior = None;
++        }
+         Ok(arrived)
+     }
+     pub fn conservation_audit(&self) -> Result<BTreeMap<String, CargoBalance>, LogisticsError> {
+@@ -312,6 +477,14 @@ impl LogisticsState {
+     fn validate(&mut self) -> Result<(), LogisticsError> {
+         self.catalog.canonicalize()?;
+         self.network.rebuild(&self.catalog)?;
++        if let Some(prior) = &mut self.prior {
++            prior.catalog.canonicalize()?;
++            require(
++                prior.before_shipment <= self.next_shipment_id
++                    && self.in_flight.keys().any(|&id| id < prior.before_shipment),
++                "prior transport catalogue",
++            )?;
++        }
+         require(self.next_shipment_id > 0, "next shipment id")?;
+         for (&node, inventory) in self.stock.iter().chain(&self.residue) {
+             require(self.network.nodes().contains_key(&node), "saved stock node")?;
+@@ -329,7 +502,17 @@ impl LogisticsState {
+                     && s.quote.request.from != s.quote.request.to,
+                 "saved shipment chronology/id",
+             )?;
+-            let quote = self.network.route(&self.catalog, &s.quote.request)?;
++            // T1: a saved lot may follow a detour around a full link, so the
++            // saved legs are re-quoted link by link instead of re-routed.
++            let legs: Vec<_> = s
++                .quote
++                .legs
++                .iter()
++                .map(|l| (l.link, l.from, l.to, l.container))
++                .collect();
++            let quote = self
++                .network
++                .quote_legs(self.quoted_with(id), &s.quote.request, &legs)?;
+             require(quote == s.quote, "saved route metrics")?;
+             require(
+                 Shipment::schedule(id, quote, s.departure_day)? == *s,
+diff --git a/data/logistics/transport.toml b/data/logistics/transport.toml
+index 91d22c5..7b82673 100644
+--- a/data/logistics/transport.toml
++++ b/data/logistics/transport.toml
+@@ -1,17 +1,35 @@
+-# All numerical rates are provisional game simplifications; see docs/logistics/M11.md.
+-provenance = "game_simplification: M11 provisional transport model v1; no empirical calibration"
++# Freight coefficients rebased on the wage standard (BAL4, 2026-11-10):
++# 1 M11 credit = 1 silver, one unskilled day's wage (2s6d) = 100 silver.
++# Each value is marked D (computed from a checked historical source), E
++# (estimate; method in docs/economy/BAL4.md) or M11 (provisional M11 game
++# setting kept). Sources T1..T10 are listed in docs/economy/BAL4.md.
++# speed_m_per_hour is a 24-hour average (one day's stage / 24 h).
++provenance = "BAL4 2026-11-10: historical freight, speed, capacity and construction sources (D), estimates (E) and kept M11 provisional settings (M11, game_simplification); see docs/economy/BAL4.md"
+ 
++# Cart road (荷車道, the existing public network; not built by the player).
++# cost: stage waggon 8d/ton-mile (Wood 1838 pp.649-650) = 16.31 silver/(t km), D.
++# speed: 20 miles a day (Wood 1838 p.485; Parnell 1838 p.109), D.
++# capacity: 100 t/day, E (no road throughput record; Parnell 1838 p.339 gives
++#   an upper estimate of 381 t/day for a busy turnpike).
++# construction: turnpike about GBP 1,500/mile (Tredgold 1825 p.143), D; never charged.
++# energy: 73 lb/ton road resistance (Wood 1838 p.648), D.
++# max grade and grade coefficients: M11 (the public links are 10 km placeholders
++#   whose grade is their steepest 250 m grid step, not a surveyed road grade).
++# grade_construction_coefficient: the grade factor of the construction cost
++#   only (T1); equal to the haulage coefficient for every M11 mode.
+ [[modes]]
+ mode = "road"
+-speed_m_per_hour = 4000
+-capacity_grams_per_day = 20000000
+-construction_microcredits_per_m = 30000
+-cost_microcredits_per_kg_km = 120
+-energy_joules_per_kg_km = 600
++speed_m_per_hour = 1341
++capacity_grams_per_day = 100000000
++construction_microcredits_per_m = 745645000
++cost_microcredits_per_kg_km = 16308
++energy_joules_per_kg_km = 320
+ energy_source = "animal_feed_mechanical_equivalent"
+ max_grade_ppm = 300000
+ grade_cost_coefficient = 12
++grade_construction_coefficient = 12
+ 
++# Steam railway: M11 provisional, not buildable yet (T1).
+ [[modes]]
+ mode = "rail"
+ speed_m_per_hour = 15000
+@@ -22,32 +40,74 @@ energy_joules_per_kg_km = 180
+ energy_source = "fuel_input_equivalent"
+ max_grade_ppm = 100000
+ grade_cost_coefficient = 8
++grade_construction_coefficient = 8
+ 
++# Lakes, rivers and the inter-region sea routes.
++# cost: towing and boat 1/2d per ton-mile without canal toll (Wood 1838
++#   p.675) = 1.02 silver/(t km), D; coastal sailing estimate 0.59-1.02 (E).
++# speed: 26 miles a day (Wood 1838 p.674), D.
++# energy: 2.73 lb/ton (Wood 1838 p.674), D.
++# capacity, construction (port/towpath allocation), grade: M11.
+ [[modes]]
+ mode = "waterway"
+-speed_m_per_hour = 6000
++speed_m_per_hour = 1743
+ capacity_grams_per_day = 200000000
+ construction_microcredits_per_m = 10000
+-cost_microcredits_per_kg_km = 25
+-energy_joules_per_kg_km = 100
++cost_microcredits_per_kg_km = 1019
++energy_joules_per_kg_km = 12
+ energy_source = "tow_or_fuel_input_equivalent"
+ max_grade_ppm = 50000
+ grade_cost_coefficient = 4
++grade_construction_coefficient = 4
+ 
++# Pipeline (a 6-inch cast-iron main at 2 ft/s).
++# speed: 2 ft/s (Hughes 1859 p.335), D. capacity: 960 t/day of water, D.
++# construction: 300,000 silver/km, E (pipe weight x iron price + trench).
++# cost: horse-driven pump work, 1.01 silver/(t km), E (friction head of
++#   Hughes 1859 p.335; horse day of Wood 1838 p.450; pump efficiency 0.5).
++# energy: 17.37 ft/mile friction head (Hughes 1859 p.335), D.
++# max grade and grade coefficient: M11.
+ [[modes]]
+ mode = "pipeline"
+-speed_m_per_hour = 3000
+-capacity_grams_per_day = 1000000000
+-construction_microcredits_per_m = 100000
+-cost_microcredits_per_kg_km = 15
+-energy_joules_per_kg_km = 60
++speed_m_per_hour = 2195
++capacity_grams_per_day = 960000000
++construction_microcredits_per_m = 300000000
++cost_microcredits_per_kg_km = 1010
++energy_joules_per_kg_km = 32
+ energy_source = "pump_work_input_equivalent"
+ max_grade_ppm = 1000000
+ grade_cost_coefficient = 6
++grade_construction_coefficient = 6
++
++# Horse wagonway (馬車軌道, iron rails; built by the player, T1).
++# cost: Stockton & Darlington horse haulage 1.233d per ton-mile less the
++#   way maintenance 0.208d (paid as upkeep) (Wood 1838 p.450) = 2.09, D.
++# speed: 20 miles a day (Wood 1838 p.450), D.
++# capacity: 800 t/day, D (Stockton & Darlington 252,000 tons in 1835,
++#   Wood 1838 p.610; observed traffic, not the line's limit).
++# construction: GBP 3,000/mile (MacNeill in Parnell 1838 p.363), D.
++# energy: 8.5 lb/ton (Wood 1838 p.450), D.
++# max grade 1/50, E (Surrey Iron Railway under 1/120, Tredgold 1825 pp.15-16;
++#   MacNeill's table to 1/100; short 1/20 street grades, Parnell 1838).
++# grade coefficient 190 on haulage (cost, energy, time, capacity), D
++#   (MacNeill's load table: 13 tons level, 4.5 at 1/100).
++# construction grade coefficient 8, E: no earthwork source found; the M11
++#   railway value (coordinator decision 2026-11-10).
++[[modes]]
++mode = "wagonway"
++speed_m_per_hour = 1341
++capacity_grams_per_day = 800000000
++construction_microcredits_per_m = 1491291000
++cost_microcredits_per_kg_km = 2090
++energy_joules_per_kg_km = 37
++energy_source = "animal_feed_mechanical_equivalent"
++max_grade_ppm = 20000
++grade_cost_coefficient = 190
++grade_construction_coefficient = 8
+ 
+ [[rules]]
+ state = "bulk_solid"
+-modes = ["road", "rail", "waterway"]
++modes = ["road", "rail", "waterway", "wagonway"]
+ container = "bulk"
+ corrosion_protected = false
+ min_temperature_mk = 270000
+@@ -58,7 +118,7 @@ loss_ppm_per_km = 0
+ 
+ [[rules]]
+ state = "bagged_solid"
+-modes = ["road", "rail", "waterway"]
++modes = ["road", "rail", "waterway", "wagonway"]
+ container = "sack"
+ corrosion_protected = false
+ min_temperature_mk = 270000
+@@ -69,7 +129,7 @@ loss_ppm_per_km = 0
+ 
+ [[rules]]
+ state = "liquid"
+-modes = ["road", "rail", "waterway"]
++modes = ["road", "rail", "waterway", "wagonway"]
+ container = "barrel"
+ corrosion_protected = false
+ min_temperature_mk = 270000
+@@ -91,7 +151,7 @@ loss_ppm_per_km = 0
+ 
+ [[rules]]
+ state = "corrosive_liquid"
+-modes = ["road", "rail", "waterway"]
++modes = ["road", "rail", "waterway", "wagonway"]
+ container = "lined_tank"
+ corrosion_protected = true
+ min_temperature_mk = 270000
+diff --git a/data/planet/planet.toml b/data/planet/planet.toml
+index c7b5262..a1b8daa 100644
+--- a/data/planet/planet.toml
++++ b/data/planet/planet.toml
+@@ -31,13 +31,15 @@ site = "IndustrialPlant"
+ cost_silver = 20000
+ 
+ # Route kinds. Container rules, freight rate per kg-km and daily nominal-load
+-# capacity come from the M11 mode named by m11_mode (data/logistics/transport.toml);
+-# only the travel speed is planet-specific (provisional: carts ~50 km/day,
+-# sailing ships ~150 km/day). days = ceil(distance / speed).
++# capacity come from the M11 mode named by m11_mode (data/logistics/transport.toml,
++# rebased on the wage standard in BAL4); only the travel speed is planet-specific.
++# Road: a waggon's day of 20 miles = 32 km (Wood 1838 p.485; Parnell 1838
++# p.109), D (BAL4, docs/economy/BAL4.md). Sea: sailing ships ~150 km/day,
++# provisional (no source found). days = ceil(distance / speed).
+ [[route_kinds]]
+ kind = "road"
+ m11_mode = "road"
+-speed_km_per_day = 50
++speed_km_per_day = 32
+ [[route_kinds]]
+ kind = "sea"
+ m11_mode = "waterway"

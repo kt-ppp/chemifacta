@@ -93,12 +93,13 @@ fn the_slot_settings_are_the_design_table() {
 #[test]
 fn analysis_travels_the_fewest_route_days_to_the_central_laboratory() {
     let config = PlanetConfig::bundled().unwrap();
-    // 460 km / 50 = 10; 390 / 50 → 8; 530 / 50 → 11; port 10 + sea 600 / 150
-    // = 4 (fewer than road 520 / 50 → 11); 920 / 50 → 19 (the hills: 26).
+    // Road 32 km/day (BAL4): 460 km / 32 → 15; 390 / 32 → 13; 530 / 32 → 17;
+    // port 15 + sea 600 / 150 = 4 (fewer than road 520 / 32 → 17); 920 / 32
+    // → 29 (the hills: 13 + 870 / 32 → 28 = 41).
     let days: Vec<_> = (1..=6)
         .map(|n| config.route_days_between(n, HOME_REGION).unwrap())
         .collect();
-    assert_eq!(days, vec![0, 10, 8, 11, 14, 19]);
+    assert_eq!(days, vec![0, 15, 13, 17, 19, 29]);
 }
 
 #[test]
