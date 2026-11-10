@@ -1857,3 +1857,40 @@ RUST_PLANET_ERROR_UNSUPPORTED,この地域には、まだ拠点を置けませ�
 RUST_PLANET_ERROR_AMOUNT,送れる量は、倉庫の在庫までです。
 RUST_REGION_ERROR_NO_BASE,この地域には拠点がありません。惑星の画面で拠点を置いてください。
 RUST_REGION_ERROR_FACTORY_SITE,工場を建てるには、この地域に工場用地が必要です。惑星の画面で置いてください。
+region.modes.transport,交通
+transport.legend.pipeline,青：パイプライン
+transport.legend.wagonway,橙：馬車軌道
+transport.legend.flow,緑の線：今日、荷が通った経路（太いほど多い）
+transport.legend.roads,荷車道は、急な斜面を除いてどこでも通れます（地図には描きません）。
+transport.tooltip,%s %s km ／ 今日 %s t（1 日に運べる量 %s t）
+transport.kind.pipeline,パイプライン
+transport.kind.wagonway,馬車軌道
+transport.kind.road,荷車道
+transport.panel.heading,交通を建設する
+transport.panel.cargo,運ぶもの
+transport.cargo.water,水
+transport.cargo.brine,鹹水
+transport.cargo.sulfuric_acid,硫酸
+transport.description.pipeline,液体を管で流します。建設費はかかりますが、大量の水や鹹水を安く運べます。固体は運べません。
+transport.description.wagonway,木や鉄の軌条の上を、馬が貨車を引きます。荷車道より安く、多く運べます。急な坂は越えられません。
+transport.panel.pick_start,始点を選ぶ
+transport.panel.pick_end,終点を選ぶ
+transport.panel.guide_start,地図で始点を選んでください。
+transport.panel.guide_end,地図で終点を選んでください。
+transport.quote.length,長さ %s km
+transport.quote.construction,建設費 %s 銀
+transport.quote.capacity,1 日に運べる量 %s t
+transport.quote.rate,運賃 %s 銀/(t·km)（荷車道は %s）
+transport.quote.upkeep,維持費 %s 銀/日
+transport.panel.build,建設する
+transport.panel.cancel,やめる
+transport.list.row_cargo,%s（%s） %s km ／ 今日 %s t
+transport.list.row,%s %s km ／ 今日 %s t
+transport.list.remove,撤去
+transport.error.no_route,この二つの地点を、%s で結べる経路がありません（勾配が急すぎるか、水域が間にあります）。
+transport.error.no_pipe,%s を流せる管がありません（腐食に耐える管が必要です）。
+transport.error.in_use,荷を運んでいる途中のため、いまは撤去できません。
+transport.result.built,%s を建設しました（%s km、%s 銀）。
+transport.confirm.remove,%s（%s km）を撤去します。建設費は戻りません。
+location_study.transport_note,輸送費は、いまの交通（建設済みのパイプライン・馬車軌道を含む）で計算しています。
+factory_operation.reason.arrived_today,%s は今日届きました。明日から運転します。

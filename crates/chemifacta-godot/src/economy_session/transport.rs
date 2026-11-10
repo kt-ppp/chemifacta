@@ -185,6 +185,7 @@ fn flow_view(link: &Link, flow: &LinkFlow, line: Option<&u64>) -> Option<Value> 
         "mode": serde_json::to_value(link.mode).ok()?,
         "line": line,
         "points": points(link.trace.iter().map(|p| p.position)),
+        "length_km": link.length_mm as f64 / 1e6,
         "today_t": tonnes(flow.cargo_grams),
         "today_load_t": tonnes(flow.load_grams),
         "capacity_t_per_day": tonnes(link.capacity_grams_per_day),
@@ -277,6 +278,23 @@ pub(super) fn flows_view(industry: &RegionalIndustry) -> Value {
     json!({"ok": true, "day": industry.day(), "links": links})
 }
 
+/// T1b: the points a line may end at (「始点」「終点」 on the map): the
+/// nodes of the region's freight network of today, without the private
+/// points inside built lines (freight enters a line only at its ends).
+pub(super) fn line_ends_view(
+    industry: &RegionalIndustry,
+    region: &chemifacta_world::Region,
+) -> Result<Value, String> {
+    let network = industry.freight_network(region).map_err(regional_error)?;
+    let nodes: Vec<_> = network
+        .nodes()
+        .values()
+        .filter(|n| n.id.0 < chemifacta_economy::regional::LINE_ID_BASE)
+        .map(|n| json!({"node": n.id.0, "x_m": n.position.x_m, "z_m": n.position.z_m}))
+        .collect();
+    Ok(json!({"ok": true, "nodes": nodes}))
+}
+
 /// T1b: the market and merchant lots' freight of a region on the last
 /// advanced day, in the shape of `flows_view` (T1.md 7: they travel apart
 /// from the regional freight and share no capacity with it; display only).
@@ -305,6 +323,10 @@ mod tests {
     /// Region 1 of the standard seed, every source surveyed, one PILOT plant
     /// at the city, and its brine source, shore and limestone nodes.
     fn planet() -> (World, NodeId, NodeId, NodeId, NodeId) {
+        planet_with_plant(None)
+    }
+    /// `planet` with the plant at `site` (the city when None).
+    fn planet_with_plant(site: Option<NodeId>) -> (World, NodeId, NodeId, NodeId, NodeId) {
         let mut economy = Economy::new(12).unwrap();
         economy
             .credit(LedgerCategory::Sale, 100_000_000, "T1 test capital")
@@ -340,7 +362,7 @@ mod tests {
         let id = world
             .build_factory(
                 1,
-                city,
+                site.unwrap_or(city),
                 SodaRoute::Solvay,
                 SodaSettings::default(),
                 chemifacta_economy::regional::FactorySize::Pilot,
@@ -445,6 +467,16 @@ mod tests {
                 .iter()
                 .all(|l| l["points"].as_array().unwrap().len() >= 2)
         );
+        // The points a line may end at: today's nodes, not inside a line.
+        let ends = line_ends_view(state.industry(), state.region()).unwrap();
+        let ends = ends["nodes"].as_array().unwrap();
+        assert!(
+            ends.iter().any(|n| n["node"] == city.0) && ends.iter().any(|n| n["node"] == brine.0)
+        );
+        assert!(
+            ends.iter().all(|n| n["node"].as_u64().unwrap()
+                < u64::from(chemifacta_economy::regional::LINE_ID_BASE))
+        );
         // Reading the views changes nothing.
         let before = world.save_json().unwrap();
         let state = world.region(1).unwrap();
@@ -454,5 +486,92 @@ mod tests {
             market_flows_view(state.industry(), None),
         );
         assert_eq!(world.save_json().unwrap(), before);
+    }
+
+    /// T1.md 7: the market and merchant lots travel in their own freight
+    /// states (W3) and share no capacity with the region's freight; T1b shows
+    /// them in 「今日、荷が通った経路」 in the shape of the day flows.
+    #[test]
+    fn market_lots_are_shown_with_the_days_freight() {
+        // A plant at the limestone site (13000): its soda ash travels to the
+        // city by cart road.
+        let (mut world, _, _, _, _) = planet_with_plant(Some(NodeId(13000)));
+        while crate::regional_view::warehouse_vessel(world.region(1).unwrap().industry())
+            .unwrap()
+            .inventory
+            .is_empty()
+        {
+            world.advance_day().unwrap();
+        }
+        let mut state = State::new(12).unwrap();
+        state.economy = world.economy().clone();
+        let region = world.region(1).unwrap().region().clone();
+        let runtime = world.region(1).unwrap().industry().clone();
+        let map = crate::regional_view::RegionalMap::new(&region);
+        let (after, sale) = regional_sale(
+            &mut state,
+            runtime.clone(),
+            &region,
+            &map,
+            1,
+            "Na2CO3",
+            false,
+        )
+        .unwrap();
+        assert_eq!(sale["ok"], true);
+        // The sale books no capacity in the region's own freight.
+        assert_eq!(
+            after.logistics().reservations(),
+            runtime.logistics().reservations()
+        );
+        assert_eq!(after.day_flows(), runtime.day_flows());
+        let freight = LogisticsState::load_json(
+            state
+                .regional_market_freight
+                .last()
+                .unwrap()
+                .logistics_json
+                .as_bytes(),
+        )
+        .unwrap();
+        let lot = freight.shipments().values().next().unwrap().clone();
+        let flows = market_flows([(1, &freight)].into_iter()).unwrap();
+        let region_flows = &flows[&1];
+        // Every link the lot enters on its first day, with its mass.
+        let first_day: Vec<_> = lot
+            .quote
+            .legs
+            .iter()
+            .zip(&lot.leg_entry_days)
+            .filter(|(_, d)| **d == freight.day())
+            .map(|(l, _)| l.link)
+            .collect();
+        assert!(!first_day.is_empty());
+        assert_eq!(region_flows.keys().copied().collect::<Vec<_>>(), {
+            let mut ids = first_day.clone();
+            ids.sort();
+            ids
+        });
+        for link in &first_day {
+            assert_eq!(
+                region_flows[link].flow.cargo_grams,
+                lot.quote.request.amount.0
+            );
+        }
+        let view = market_flows_view(&after, Some(region_flows));
+        let links = view["links"].as_array().unwrap();
+        assert_eq!(links.len(), first_day.len());
+        assert!(links.iter().all(|l| l["mode"] == "road"
+            && l["points"].as_array().unwrap().len() >= 2
+            && (l["today_t"].as_f64().unwrap() - lot.quote.request.amount.0 as f64 / 1e6).abs()
+                < 1e-9
+            && l["length_km"].as_f64().unwrap() > 0.0));
+        // Nothing to show for a region without lots.
+        assert!(
+            market_flows_view(&after, None)["links"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
     }
 }

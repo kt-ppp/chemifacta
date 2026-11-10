@@ -4,9 +4,10 @@ const View = preload("res://scripts/research_notebook.gd")
 const World = preload("res://scripts/region_world.gd")
 const Map = preload("res://scripts/region_map.gd")
 const Inventory = preload("res://scripts/regional_inventory.gd")
+const TransportPanel = preload("res://scripts/transport_panel.gd")
 static var MODES: Dictionary:
 	get:
-		return {"terrain":str(TranslationServer.translate("region.modes.terrain")),"geology":str(TranslationServer.translate("region.modes.geology")),"water":str(TranslationServer.translate("region.modes.water")),"resources":str(TranslationServer.translate("region.modes.resources")),"cities":str(TranslationServer.translate("region.modes.cities")),"environment":str(TranslationServer.translate("region.modes.environment"))}
+		return {"terrain":str(TranslationServer.translate("region.modes.terrain")),"geology":str(TranslationServer.translate("region.modes.geology")),"water":str(TranslationServer.translate("region.modes.water")),"resources":str(TranslationServer.translate("region.modes.resources")),"cities":str(TranslationServer.translate("region.modes.cities")),"environment":str(TranslationServer.translate("region.modes.environment")),"transport":str(TranslationServer.translate("region.modes.transport"))}
 static var ENVIRONMENT_MODES: Dictionary:
 	get:
 		return {"water":str(TranslationServer.translate("region.environment_modes.water")), "air":str(TranslationServer.translate("region.environment_modes.air")), "land":str(TranslationServer.translate("region.environment_modes.land"))}
@@ -34,6 +35,9 @@ var environment_tools: HBoxContainer
 var environment_mode := "water"
 var environment_buttons: Dictionary = {}
 var inventory: VBoxContainer
+## T1b: 「交通を建設する」 and the built lines (map, 交通 mode, sandbox only).
+var transport: VBoxContainer
+var transport_rule: HSeparator
 var title_label: Label
 var subtitle: Label
 
@@ -144,6 +148,12 @@ func _build_ui() -> void:
 	rows.add_child(pending)
 	facility_button = View.button(rows,tr("region.build_ui.button_9"),open_facility)
 	facility_button.name = "OpenSaltFacility"
+	# T1b: the 「交通」 section under 「地点と調査」.
+	transport_rule = HSeparator.new()
+	rows.add_child(transport_rule)
+	transport = TransportPanel.new()
+	transport.map = map
+	rows.add_child(transport)
 	rows.add_child(HSeparator.new())
 	rows.add_child(View.label(tr("region.build_ui.label_2"), "SectionTitle"))
 	legend = View.label("", "NoteLabel",true)
@@ -211,6 +221,10 @@ func refresh() -> void:
 	details.theme_type_variation = "WarningLabel" if map.mode == "environment" else ""
 	inventory.visible = SandboxWorkspace.active
 	if SandboxWorkspace.active: inventory.refresh()
+	var transport_shown: bool = show_map and map.mode == "transport" and SandboxWorkspace.active
+	transport.visible = transport_shown
+	transport_rule.visible = transport_shown
+	if transport_shown: transport.refresh()
 	pending.text = ""
 	for item in dto.pending_surveys:
 		pending.text += tr("region.refresh.pending_text") % [item.id,int(item.due_day) + (1 if SandboxWorkspace.active else 0),int(item.due_day)-int(dto.day)]
@@ -248,6 +262,9 @@ func set_environment_mode(key: String) -> void:
 	refresh()
 
 func select_position(position_m: Vector2) -> void:
+	# T1b: while 「始点を選ぶ」/「終点を選ぶ」, a map click chooses that end.
+	if show_map and map.mode == "transport" and transport.visible and transport.pick(position_m):
+		return
 	RegionWorkspace.selected = position_m.clamp(Vector2.ZERO,Vector2.ONE*float(RegionWorkspace.dto.extent_m))
 	if SandboxWorkspace.active:
 		for factory: Dictionary in SandboxWorkspace.regional_state().get("factories", []):

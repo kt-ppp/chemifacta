@@ -197,6 +197,11 @@ func _build_details(parent: Node) -> void:
 	chart = CostChart.new()
 	chart.name = "LocationCostChart"
 	rows.add_child(chart)
+	# T1b: the freight of the breakdown runs over the region's actual network.
+	var transport_note := View.label(tr("location_study.transport_note"), "MutedLabel", true)
+	transport_note.name = "LocationTransportNote"
+	transport_note.visible = SandboxWorkspace.active
+	rows.add_child(transport_note)
 	energy = View.label("", "NoteLabel", true)
 	rows.add_child(energy)
 	rows.add_child(HSeparator.new())

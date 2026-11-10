@@ -4,7 +4,7 @@ extends Control
 
 signal point_selected(position: Vector2)
 
-const MODES := ["terrain", "geology", "water", "resources", "cities", "environment"]
+const MODES := ["terrain", "geology", "water", "resources", "cities", "environment", "transport"]
 static var ENVIRONMENT_NOTE: String:
 	get:
 		return str(TranslationServer.translate("region_map.environment_note.environment_note"))
@@ -29,6 +29,14 @@ const ACCENT := Color("3BC4B0")
 const WARNING := Color("F0B44A")
 const WATER := Color("5FB4F0")
 const UNKNOWN := Color("51575E")
+## T1b 交通 (docs/design/transport-infrastructure.md 3): built lines and the
+## day's freight. Colours and widths are the design's.
+const PIPELINE := Color("5FB4F0")
+const WAGONWAY := Color("F2B84B")
+const LINE_WIDTH := 3.0
+const FLOW := Color(0.231, 0.769, 0.69, 0.7)
+## Rivers stay in the 交通 mode as a muted base, so the blue pipes read apart.
+const TRANSPORT_RIVER := Color("56656D")
 
 var mode: String = "terrain":
 	set(value):
@@ -56,6 +64,8 @@ var _label_boxes: Array[Rect2] = []
 var environment_data: Dictionary = {}
 var environment_mode := "water"
 var water_scale_max := 250.0
+## T1b: {lines, flows, ends, quote, start, end} of the shown region.
+var transport_data: Dictionary = {}
 
 
 func _ready() -> void:
@@ -118,6 +128,15 @@ func set_environment(dto: Dictionary, key: String) -> void:
 	queue_redraw()
 
 
+## T1b: built lines (`lines_in`), the day's freight per link (regional and
+## market lots summed), the points a line may end at, the estimate being
+## shown and the chosen ends (Vector2.INF when none).
+func set_transport(lines: Array, flows: Array, ends: Array, quote: Dictionary, start: Vector2, end: Vector2) -> void:
+	transport_data = {"lines": lines.duplicate(true), "flows": flows.duplicate(true), "ends": ends.duplicate(true),
+		"quote": quote.duplicate(true), "start": start, "end": end}
+	queue_redraw()
+
+
 func select_position(pos: Vector2) -> void:
 	_selection = _clamp_position(pos) if pos.is_finite() and _extent > 0.0 else Vector2.INF
 	queue_redraw()
@@ -135,6 +154,9 @@ func legend_text() -> String:
 			return tr("region_map.legend_text.text_4")
 		"cities":
 			return tr("region_map.legend_text.text_5")
+		"transport":
+			return "\n".join([tr("transport.legend.pipeline"), tr("transport.legend.wagonway"),
+				tr("transport.legend.flow"), tr("transport.legend.roads")])
 	return tr("region_map.legend_text.text_6") % [_minimum, _maximum]
 
 
@@ -342,16 +364,18 @@ func _draw() -> void:
 	else:
 		var base: ImageTexture = _geology_texture if mode == "geology" else _terrain_texture
 		if base != null:
-			draw_texture_rect(base, map, false, Color("87959D") if mode == "water" else Color.WHITE)
+			draw_texture_rect(base, map, false, Color("87959D") if mode in ["water", "transport"] else Color.WHITE)
 		_draw_rivers()
 		if _lake_texture != null:
 			draw_texture_rect(_lake_texture, map, false)
 	_draw_grid(map)
 	_label_boxes.append(Rect2(map.position + Vector2(map.size.x - 43, 14), Vector2(30, 55)))
+	if mode == "transport": _draw_transport()
 	if mode == "resources":
 		_draw_reports()
 	else:
 		_draw_settlements()
+	if mode == "transport": _draw_line_ends()
 	if mode == "environment": _draw_environment()
 	_draw_selection()
 	_draw_frame(map)
@@ -381,6 +405,9 @@ func _draw_rivers() -> void:
 			if _on_map(pos):
 				points.append(_screen(pos))
 		if points.size() < 2:
+			continue
+		if mode == "transport":
+			draw_polyline(points, TRANSPORT_RIVER, 1.5, true)
 			continue
 		draw_polyline(points, Color("244457"), 4.0, true)
 		draw_polyline(points, WATER if mode == "water" else Color("7DB2C3"), 2.0, true)
@@ -587,7 +614,155 @@ func _get_tooltip(at_position: Vector2) -> String:
 	var map := _map_rect()
 	if _side < 2 or map.size.x < 64 or not map.has_point(at_position):
 		return ""
+	if mode == "transport":
+		var line := transport_tooltip(at_position)
+		if not line.is_empty(): return line
 	return location_text(_pick_position(at_position))
+
+
+## T1b: 「{種類} {長さ} km ／ 今日 {量} t（1 日に運べる量 {容量} t）」 of the
+## built line (else the cart road with freight today) under the cursor.
+func transport_tooltip(at_position: Vector2) -> String:
+	for line: Dictionary in transport_data.get("lines", []):
+		if _near_polyline(at_position, line.get("points", [])):
+			return tr("transport.tooltip") % [kind_name(str(line.get("kind", ""))), _km(float(line.get("length_km", 0))),
+				_tonnes(float(line.get("today_t", 0))), _tonnes(float(line.get("cargo_capacity_t_per_day", line.get("capacity_t_per_day", 0))))]
+	for flow: Dictionary in transport_data.get("flows", []):
+		if flow.get("line") == null and _near_polyline(at_position, flow.get("points", [])):
+			return tr("transport.tooltip") % [kind_name(str(flow.get("mode", ""))), _km(float(flow.get("length_km", 0))),
+				_tonnes(float(flow.get("today_t", 0))), _tonnes(float(flow.get("capacity_t_per_day", 0)))]
+	return ""
+
+
+static func kind_name(kind: String) -> String:
+	match kind:
+		"pipeline": return str(TranslationServer.translate("transport.kind.pipeline"))
+		"wagonway": return str(TranslationServer.translate("transport.kind.wagonway"))
+	return str(TranslationServer.translate("transport.kind.road"))
+
+
+static func _km(value: float) -> String:
+	return "%.1f" % value
+
+
+static func _tonnes(value: float) -> String:
+	return Bar.grouped("%d" % roundi(value)) if value >= 100.0 else "%.1f" % value
+
+
+func _near_polyline(at_position: Vector2, raw: Array) -> bool:
+	var points := _screen_points(raw)
+	for index in range(1, points.size()):
+		if Geometry2D.get_closest_point_to_segment(at_position, points[index - 1], points[index]).distance_to(at_position) <= 6.0:
+			return true
+	return false
+
+
+func _screen_points(raw: Array) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for value: Variant in raw:
+		var pos := _position(value)
+		if pos.is_finite(): points.append(_screen(pos))
+	return points
+
+
+## Width of the day's freight on a link: 1 px, up to 6 px at 25 t/day
+## (a factory's daily lot is a few tonnes; square root so small lots show).
+static func flow_width(tonnes: float) -> float:
+	return 1.0 + 5.0 * clampf(sqrt(maxf(tonnes, 0.0) / 25.0), 0.0, 1.0)
+
+
+func _draw_transport() -> void:
+	for line: Dictionary in transport_data.get("lines", []):
+		var points := _screen_points(line.get("points", []))
+		if points.size() < 2: continue
+		if str(line.get("kind", "")) == "wagonway":
+			draw_polyline(points, WAGONWAY, LINE_WIDTH, true)
+			_draw_sleepers(points)
+		else:
+			draw_polyline(points, PIPELINE, LINE_WIDTH, true)
+	for flow: Dictionary in transport_data.get("flows", []):
+		var points := _screen_points(flow.get("points", []))
+		if points.size() < 2: continue
+		var width := flow_width(float(flow.get("today_t", 0)))
+		# On a built line the day's freight runs beside it, so both show.
+		if flow.get("line") != null:
+			points = _offset(points, LINE_WIDTH * 0.5 + width * 0.5 + 1.0)
+		draw_polyline(points, FLOW, width, true)
+	var quote: Dictionary = transport_data.get("quote", {})
+	var route := _screen_points(quote.get("points", []))
+	var color := WAGONWAY if str(quote.get("kind", "")) == "wagonway" else PIPELINE
+	_draw_dotted(route, color)
+
+
+## The estimate's route: 6 px dashes and 5 px gaps, the pattern running on
+## across the grid steps (each step is only a few pixels long).
+func _draw_dotted(points: PackedVector2Array, color: Color) -> void:
+	var phase := 0.0
+	for index in range(1, points.size()):
+		var a := points[index - 1]
+		var b := points[index]
+		var length := a.distance_to(b)
+		if length < 0.01: continue
+		var direction := (b - a) / length
+		var at := 0.0
+		while at < length:
+			var period := fmod(phase + at, 11.0)
+			var step := minf((6.0 - period) if period < 6.0 else (11.0 - period), length - at)
+			if period < 6.0:
+				draw_line(a + direction * at, a + direction * (at + step), color, LINE_WIDTH, true)
+			at += maxf(step, 0.001)
+		phase = fmod(phase + length, 11.0)
+
+
+## `points` moved sideways by `distance` px (left of the direction of travel).
+static func _offset(points: PackedVector2Array, distance: float) -> PackedVector2Array:
+	var result := PackedVector2Array()
+	for index in range(points.size()):
+		var before := points[maxi(index - 1, 0)]
+		var after := points[mini(index + 1, points.size() - 1)]
+		var direction := (after - before).normalized()
+		result.append(points[index] + direction.orthogonal() * distance)
+	return result
+
+
+## The wagonway's short cross bars (sleepers), every 12 px along the line.
+func _draw_sleepers(points: PackedVector2Array) -> void:
+	var travelled := 6.0
+	for index in range(1, points.size()):
+		var a := points[index - 1]
+		var b := points[index]
+		var length := a.distance_to(b)
+		if length < 0.01: continue
+		var direction := (b - a) / length
+		var across := direction.orthogonal() * 4.0
+		while travelled <= length:
+			var at := a + direction * travelled
+			draw_line(at - across, at + across, WAGONWAY, 1.5, true)
+			travelled += 12.0
+		travelled -= length
+
+
+func _draw_line_ends() -> void:
+	for key: String in ["start", "end"]:
+		var pos: Vector2 = transport_data.get(key, Vector2.INF)
+		if not _on_map(pos): continue
+		var center := _screen(pos)
+		draw_circle(center, 7, Color("11151B"), true, -1, true)
+		draw_arc(center, 7.0, 0, TAU, 32, ACCENT, 2.0, true)
+		if key == "end": draw_circle(center, 3, ACCENT, true, -1, true)
+
+
+## T1b: the point a line may end at nearest to `pos` (metres), or INF.
+func nearest_line_end(pos: Vector2) -> Dictionary:
+	var best: Dictionary = {}
+	var gap := INF
+	for item: Dictionary in transport_data.get("ends", []):
+		var at := _position(item)
+		var distance := pos.distance_to(at)
+		if at.is_finite() and distance < gap:
+			gap = distance
+			best = item
+	return best
 
 
 func _reports_near(pos: Vector2) -> Array:

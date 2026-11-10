@@ -963,6 +963,22 @@ impl EconomySession {
         })())
     }
 
+    /// T1b: the points a line may end at in region `region` (nodes of its
+    /// freight network of today; the screen snaps a map click to the
+    /// nearest). Read only.
+    #[func]
+    fn line_ends_in(&self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        planet_response((|| {
+            let n = region_arg(region)?;
+            let planet = self.assembled(&world)?;
+            let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+            Ok(super::transport::line_ends_view(
+                state.industry(),
+                state.region(),
+            )?)
+        })())
+    }
+
     /// T1b 「今日、荷が通った経路」 of the market and merchant lots: the
     /// freight of the lots sold to the city of region `region` that entered
     /// each link on the last advanced day, in the shape of `day_flows_in`.
