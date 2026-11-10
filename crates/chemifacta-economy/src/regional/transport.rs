@@ -164,23 +164,30 @@ pub(super) fn water_surface(region: &Region) -> Result<WaterSurface> {
     ))
 }
 
-/// The cells below the lake projection: the public map is built on the
-/// others (`PublicScenario`), so it changes only when this count changes.
-fn flooded_cells(region: &Region) -> Result<usize> {
+/// The cells below the lake projection, and (T1b.1) those below the lowest
+/// factory site of the day: the public map is built on the others
+/// (`PublicScenario`), so it changes only when these counts change.
+fn flooded_cells(region: &Region) -> Result<(usize, usize)> {
     let terrain = region.truth().terrain();
     let level = terrain
         .lake_geometry(region.lake_water_projection())?
         .surface_elevation_mm;
-    Ok(terrain
-        .cells()
-        .filter(|&c| terrain.elevation_mm(c).is_some_and(|h| h < level))
-        .count())
+    let floor = chemifacta_industry::public::site_floor_mm(region).map_err(error)?;
+    let (mut flooded, mut low) = (0, 0);
+    for h in terrain.cells().filter_map(|c| terrain.elevation_mm(c)) {
+        flooded += usize::from(h < level);
+        low += usize::from(h < floor);
+    }
+    Ok((flooded, low))
 }
 
 /// Everything today's public map is built from (besides the fixed terrain).
 #[derive(Debug, Clone, PartialEq)]
 struct PublicKey {
-    flooded_cells: usize,
+    flooded_cells: (usize, usize),
+    /// T1b.1: the factories' points (one left at an earlier shore site
+    /// stays on the map).
+    plants: Vec<Position>,
     knowledge: PlayerKnowledge,
     catalog: Catalog,
 }
@@ -221,6 +228,13 @@ impl RegionalIndustry {
     pub(super) fn public_topology(&self, region: &Region) -> Result<Arc<PublicScenario>> {
         let key = PublicKey {
             flooded_cells: flooded_cells(region)?,
+            plants: region
+                .truth()
+                .sites()
+                .iter()
+                .filter(|s| s.kind == chemifacta_world::SiteKind::IndustrialPlant)
+                .map(|s| s.position)
+                .collect(),
             knowledge: region.knowledge().clone(),
             catalog: self.logistics.catalog().clone(),
         };
@@ -284,6 +298,7 @@ impl RegionalIndustry {
             terminals: topology.terminals.clone(),
             candidates: topology.candidates.clone(),
             shores: topology.shores.clone(),
+            shore_sites: topology.shore_sites.clone(),
         })
     }
     /// T1b: the freight network of the region for a lot sent now (market and

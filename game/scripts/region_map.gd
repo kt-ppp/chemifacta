@@ -32,7 +32,7 @@ const UNKNOWN := Color("51575E")
 ## T1b 交通 (docs/design/transport-infrastructure.md 3): built lines and the
 ## day's freight. Colours and widths are the design's.
 const PIPELINE := Color("5FB4F0")
-const WAGONWAY := Color("F2B84B")
+const WAGONWAY := WARNING
 const LINE_WIDTH := 3.0
 const FLOW := Color(0.231, 0.769, 0.69, 0.7)
 ## Rivers stay in the 交通 mode as a muted base, so the blue pipes read apart.

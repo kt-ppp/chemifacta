@@ -1878,7 +1878,7 @@ fn home_parts(
 fn planet_response(r: Result<Value, crate::planet_view::Refusal>) -> VarDictionary {
     match r {
         Ok(v) => dictionary(v),
-        Err(crate::planet_view::Refusal::Player(message)) => failure("planet", &message),
+        Err(crate::planet_view::Refusal::Player(message)) => coded_failure("planet", &message),
         Err(crate::planet_view::Refusal::Internal(detail)) => {
             crate::translation::diagnostic("Planet diagnostic", &detail);
             failure(
@@ -2266,6 +2266,17 @@ pub(crate) fn grouped_money(amount: impl std::fmt::Display) -> String {
 fn err(_e: impl std::fmt::Display) -> String {
     crate::translation::source("RUST_COMMON_ERROR_INPUT").into()
 }
+/// A player refusal; T1b.1: a site too close to the water also carries its
+/// code (`error.code` = `site_too_low`) beside the catalog sentence.
+fn coded_failure(kind: &str, message: &str) -> VarDictionary {
+    if message == crate::translation::source("RUST_REGIONAL_ERROR_SITE_TOO_LOW") {
+        dictionary(
+            json!({"ok": false, "error": {"kind": kind, "code": "site_too_low", "message": message}}),
+        )
+    } else {
+        failure(kind, message)
+    }
+}
 fn response(r: Result<Value, String>) -> VarDictionary {
     match r {
         Ok(v) => dictionary(v),
@@ -2296,6 +2307,7 @@ fn response(r: Result<Value, String>) -> VarDictionary {
                 crate::translation::source("RUST_ECONOMY_ERROR_SCALE"),
                 crate::translation::source("RUST_REGION_ERROR_NO_BASE"),
                 crate::translation::source("RUST_REGION_ERROR_FACTORY_SITE"),
+                crate::translation::source("RUST_REGIONAL_ERROR_SITE_TOO_LOW"),
             ]
             .contains(&e.as_str())
                 || e.starts_with(crate::translation::lead("RUST_ECONOMY_ERROR_FUNDS"))
@@ -2306,7 +2318,7 @@ fn response(r: Result<Value, String>) -> VarDictionary {
                     "RUST_ECONOMY_ERROR_MISSING_SOURCE",
                 ));
             if player_can_act {
-                failure("sandbox", &e)
+                coded_failure("sandbox", &e)
             } else {
                 godot_warn!("Sandbox data diagnostic: {e}");
                 failure(
@@ -2384,6 +2396,9 @@ fn regional_error(error: chemifacta_economy::regional::RegionalError) -> String 
         }
         chemifacta_economy::regional::RegionalError::NoWaterIntake => {
             crate::translation::source("RUST_REGIONAL_ERROR_NO_WATER_INTAKE").into()
+        }
+        chemifacta_economy::regional::RegionalError::SiteTooLow => {
+            crate::translation::source("RUST_REGIONAL_ERROR_SITE_TOO_LOW").into()
         }
         chemifacta_economy::regional::RegionalError::Economy(e) => econ_error(e),
         other => {
@@ -2737,6 +2752,8 @@ mod tests {
                 FactoryReason::PurchaseFunds { .. } => "purchase_funds",
                 FactoryReason::InTransit { .. } => "in_transit",
                 FactoryReason::ArrivedToday { .. } => "arrived_today",
+                FactoryReason::RoadFlooded { .. } => "road_flooded",
+                FactoryReason::IntakeSalted { .. } => "intake_salted",
                 FactoryReason::OperatingFunds => "operating_funds",
                 FactoryReason::Missing { .. } => "missing",
             })

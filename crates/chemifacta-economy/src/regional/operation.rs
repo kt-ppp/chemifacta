@@ -159,6 +159,12 @@ pub enum FactoryReason {
     /// day's production: the factory runs the next day (`Procured` or
     /// `InTransit` with nothing left on its way).
     ArrivedToday { material: Material },
+    /// T1b.1: every road that could carry the lot is under the day's water
+    /// (`Refused { cause: NoRoute }`: the land links under water are closed).
+    RoadFlooded { material: Material },
+    /// T1b.1: the water intake came within the freeboard of the day's salt
+    /// lake or sea (`Refused { cause: IntakeSalted }`).
+    IntakeSalted { material: Material },
     /// Not enough silver for running costs and wages (`IdleReason::Funds`).
     OperatingFunds,
     /// A feed is short for a reason the day report does not name (the
@@ -187,11 +193,12 @@ impl FactoryDay {
                     RefusalCause::Environment if material == Material::Water => {
                         FactoryReason::Water { material }
                     }
-                    // T1b: no catalog sentence names a flooded road yet:
-                    // the fallback 「…が届いていません」.
-                    RefusalCause::Environment | RefusalCause::NoRoute => {
-                        FactoryReason::Missing { material }
-                    }
+                    RefusalCause::Environment => FactoryReason::Missing { material },
+                    // T1b.1: the only closed links are those under the
+                    // day's water (and lots' saved links), so no open route
+                    // means the roads are under water.
+                    RefusalCause::NoRoute => FactoryReason::RoadFlooded { material },
+                    RefusalCause::IntakeSalted => FactoryReason::IntakeSalted { material },
                     RefusalCause::Unavailable => FactoryReason::Unavailable { material },
                     RefusalCause::DepositInsufficient => {
                         FactoryReason::DepositInsufficient { material }

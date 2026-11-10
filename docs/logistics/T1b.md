@@ -8,7 +8,7 @@
 | 設計（3 章・ブリーフ） | 実装 |
 |---|---|
 | 地図の「交通」モード（既存のモードの並びの最後、「環境」の右） | `region_map.gd` の `MODES` の最後に `transport`、`region.gd` のボタン「交通」（`region.modes.transport`） |
-| パイプライン＝`#5FB4F0` の実線 3px、馬車軌道＝`#F2B84B` の実線 3px に短い横線（枕木） | `region_map.gd` `_draw_transport`・`_draw_sleepers`（枕木は 12 px ごと、長さ 8 px、1.5 px） |
+| パイプライン＝`#5FB4F0` の実線 3px、馬車軌道＝warning `#F0B44A`（T1b.1 で ui-direction.md にそろえた。T1b は `#F2B84B`）の実線 3px に短い横線（枕木） | `region_map.gd` `_draw_transport`・`_draw_sleepers`（枕木は 12 px ごと、長さ 8 px、1.5 px） |
 | 荷車道は描かない。その日に荷が流れた経路（荷車道を含む）を `accent` の半透明で重ね、太さ 1〜6px | `day_flows_in`（地域の物流）と `market_flows_in`（市場・輸出商の荷、新規）をリンクごとに足して描く。太さ 1 px＋5 px×√(t/25)（25 t/日で 6 px）、不透明度 0.7。建てた交通の上の荷は、線の横に並べて描く（線の色が隠れないように） |
 | 線のツールチップ「{種類} {長さ} km ／ 今日 {量} t（1 日に運べる量 {容量} t）」 | `region_map.gd` `transport_tooltip`（建てた交通。荷の通った荷車道にも同じ書式で「荷車道」） |
 | 凡例の 4 行 | `region_map.gd` `legend_text`（右のパネルの「凡例」の欄） |
@@ -133,6 +133,8 @@ AMD Ryzen 9 9950X3D、WSL2。他の作業者と並行（ロードアベレージ
 
 ## 8. TODO(仮) の一覧（コーディネーターの決定が必要なもの）
 
+**T1b.1（2026-11-10）で、1〜7 と 9 は設計書の「T1b の後の決定」のとおりにした（11 章の 3）。** 以下は T1b の時点の記録。
+
 文言（設計にないため、文を作らずに次のとおりにした）：
 
 1. 種類のドロップダウンの見出し（ラベル）：付けていない（「運ぶもの」だけ見出しがある）。
@@ -155,7 +157,7 @@ AMD Ryzen 9 9950X3D、WSL2。他の作業者と並行（ロードアベレージ
 
 ## 9. 残課題
 
-- **湖岸の候補地が水際にある**：公開の地図の湖岸の点は「最も近い乾いた点」で、標高が水位と同じことがある。地域 1 では 1 mm の上昇で水の下になり、そこに建てた工場は道で原料が届かなくなる（BAL4.md 4.1 の湖岸の行）。候補地から外す、余裕を持たせる、注意を出す、などはコーディネーターの決定が必要。
+- ~~**湖岸の候補地が水際にある**~~：T1b.1 で解消（11 章。工場の地点は水面より 1 m 以上高く）。
 - 運んでいる途中の荷が使っているリンクは、荷が着くまで保存の形のまま残り（閉じる）、その間はその日の地図の新しい形を足せない。2 日以上かかる荷が使っている道が水位で形を変えた日だけ、遅く建てた工場の網と 1〜2 日違うことがある。
 - 調査の記録が増えた日も網が変わる（調べた鉱床への道が建設の前から入る）。経路の選び方として正しいが、T1a までとは網の中身の変わる日が違う。
 - 水面は湖 1 つ（M10 の 1 つの盆地）と海。複数の湖の地域は扱っていない。
@@ -167,3 +169,103 @@ AMD Ryzen 9 9950X3D、WSL2。他の作業者と並行（ロードアベレージ
 - 新規：`crates/chemifacta-logistics/src/water.rs`、`crates/chemifacta-logistics/tests/t1b.rs`、`crates/chemifacta-economy/tests/t1b.rs`、`crates/chemifacta-planet/examples/t1b_build_day.rs`、`game/scripts/transport_panel.gd`、`game/tests/t1b_smoke_test.gd`、`tools/capture-t1b.sh`、`docs/godot/screenshots/t1b-{estimate,map,lines,no-route,location}.png`、`docs/economy/t1b-pre-w4.patch`、本書。
 - 変更：`chemifacta-logistics`（`lib.rs`・`network.rs`・`planning.rs`・`routing.rs`・`simulation.rs`）、`chemifacta-economy`（`regional.rs`・`regional/transport.rs`・`regional/operation.rs`）、`chemifacta-godot`（`economy_session.rs`・`economy_session/regions.rs`・`economy_session/transport.rs`・`regional_view.rs`）、`chemifacta-planet/examples/t1_sites.rs`（出荷の経路をその日の網で、道がないときは売らない）、W4 の fixture、`game/scripts/`（`region.gd`・`region_map.gd`・`location_study.gd`・`regional_inventory.gd`）、`game/text/ja.csv`（37 キーの追記）・`ja.ja.translation`、`tools/test-godot.sh`、`docs/economy/BAL4.md`（4.1・4.3・6.2）。
 - 触っていない：lab・research・硫酸のブリッジ・実験台と研究ノートの画面（CH1c-1 の範囲）、`chemifacta-industry`、`chemifacta-world`。
+
+## 11. T1b.1 — 工場の地点を水面より高く／T1b の文言の確定（2026-11-10）
+
+設計：[transport-infrastructure.md](../design/transport-infrastructure.md) の末尾「T1b の後の決定（2026-11-10）」と、作業中のコーディネーターの決定（淡水の取水口にも同じ余裕。下の 1-3）。
+
+### 1. 規則と設定
+
+- **設定**：`data/industry/sites.toml` の `min_freeboard_mm = 1000`（`classification = "game_setting"`。暫定のゲーム設定で、出典はない。保存には入らない）。`chemifacta_industry::SiteRules`。
+- **工場の地点**：その日の湖面・海面（`max(湖の水位, 海面)`）＋1,000 mm 以上の地点だけが、立地の比較の候補（`PublicScenario::candidates`）になる。格子の点・都市の点も同じ。低い点も地図（道の通る点）には残る。Godot の立地の比較（`industry_session.rs` の公開の地図）も同じ規則。
+- **湖岸の候補**：湖岸の点（水際。取水口・塩の取り口・鹹水の管の端）は候補でなくなり、**条件を満たす最も近い点**（地形の格子のセル。距離の 2 乗、同じなら座標の小さいセル）を湖岸の候補にする（`PublicScenario::shore_sites`）。
+- **湖岸の候補とその日の湖岸の点を荷車道 1 本で結ぶ**（枝の道。格子の点とは結ばない）。他の点どうしの近道にならないので、他の工場の経路は変わらない。その道が造れない（勾配）ときだけ、他の公開の点と同じく格子の 2 点と結ぶ。工場から水際までは、この荷車道かプレイヤーの交通（パイプライン・馬車軌道）。
+- **建てた工場の地点は地図に残る**：水位が動いて湖岸の点が移ると、湖岸の候補も移る。すでに建てた工場（`SiteKind::IndustrialPlant`）の点がその日の地図にないときは、その日の最も近い湖岸の点へ荷車道 1 本でつなぐ（毎日つなぎ直す）。工場の点を地図の手がかり（`PublicCache` の鍵）に加えた。
+- **建設の拒否**：見積り・建設（`RegionalIndustry::quote_build_intake` → `World`・ブリッジ）で、地点の標高がその日の床（水位＋1 m）より低いと `RegionalError::SiteTooLow`。何も変えない。ブリッジは `error.code = "site_too_low"` と文「この地点は水面に近すぎます。水面より 1 m 以上高い場所に建ててください。」（`RUST_REGIONAL_ERROR_SITE_TOO_LOW`）。地図にない点は従来どおりの内部エラー。
+- **旧保存の工場はそのまま**（動かさない）。判定は建設のときだけ。
+- **淡水の取水口（コーディネーター決定）**：OPS1 の取水口の候補（川の取水点・淡水の湖の岸）は、その日の**塩湖・海**の水面（塩分が淡水の上限を超える湖と海。淡水の湖は数えない）＋1 m 以上でなければならない（同じ設定値）。河口の水際の取水点は、塩湖がわずかに上がると塩水の下になり淡水を取れないため。鹹水・海水の取り口は水そのものなので水際のまま。
+- **建てた工場の取水口が余裕を失ったとき**：その日の水は取らず（`RefusalCause::IntakeSalted`）、理由の行「取水口が湖や海の水に近づき、淡水を取れなくなりました。」（`FactoryReason::IntakeSalted`、コード `intake_salted`）。取水口を建てた後に変える操作は作っていない（残課題）。
+
+### 2. 湖岸の候補はどこへ移ったか
+
+| 地域 | 水面 | 湖岸の点（取水口） | 湖岸の候補（T1b.1） | 距離 |
+|---|---|---|---|---:|
+| 標準シード 8141 の地域 1（セラン盆地） | 281.046 m | 12961（東 20.25・南 20.00 km、281.046 m、余裕 0 m） | **13605**（東 20.25・南 21.00 km、282.136 m、余裕 1.09 m） | 1.00 km |
+| 地域 2（沿岸） | 海面 100.000 m | 16959（101.665 m） | 動かない（余裕 1.67 m） | 0 |
+| 地域 3 | 422.359 m | 14248（422.568 m） | 14570（423.394 m） | 0.50 km |
+| 地域 4 | 905.494 m | 12947（905.509 m） | 12944（907.290 m） | 0.75 km |
+| 地域 5 | 30.301 m | 24221（31.341 m） | 動かない（余裕 1.04 m） | 0 |
+| 地域 6 | 1,800.974 m | 13123（1,801.478 m） | 13122（1,802.049 m） | 0.25 km |
+| BAL1 の地域（シード 0x4348454d） | 282.129 m | 12800（282.218 m、余裕 0.09 m） | **13281**（東 19.75・南 20.50 km、283.216 m、余裕 1.09 m） | 0.90 km |
+
+地域 1 では第 23 日ごろに水位が 1 mm 上がり、湖岸の点は 12963 へ、その日の湖岸の候補は 12967 へ移る。第 1 日に 13605 に建てた工場は、その日から 12963 への荷車道でつながる（地点は水の下にならない）。
+
+**湖岸の候補（13605）の既定の取水口**：T1b.1 の前は川の取水点 13285（東 20.75・南 20.50 km、281.084 m＝水面より 0.04 m、道で 2.50 km、流量 3,196,306 L/日）。これは塩湖の水面から 1 m 以内なので候補から外れ、**都市の点 19400 の川の取水点**（350.737 m、道で 11.25 km、流量 15,536 L/日、取水 356 L/日の 43 倍、輸送 191 銀/日）になった。候補は 5 つ（19400・7975・12517・6884・19445。すべて水面より 25 m 以上高い）。13285 は、水位が上がった日にその地図の格子の点（12960、標高＝元の水位）が水の下になり地図から消えるため、T1b.1 の前のままなら取水口への道がなくなっていた（作業中に見つけ、コーディネーターが上の決定をした）。BAL1 の湖岸の候補 13281 の既定の取水口も 19400（11.75 km、13,808 L/日）。
+
+### 3. 文言・色（設計書の決定、8 章の 1〜7・9）
+
+| 8 章 | 実装 |
+|---|---|
+| 1 種類の見出し | `transport.panel.kind`「種類」（「運ぶもの」と同じ NoteLabel の見出し） |
+| 2 一覧の見出し | `transport.list.heading`「建てた交通」（SectionTitle。区切り線の下、交通が 1 本以上あるときだけ） |
+| 3 馬車軌道の一覧の行 | 変えない（「{種類} {長さ} km ／ 今日 {量} t」） |
+| 4 撤去の確認の題とボタン | 変えない（「撤去」「やめる」） |
+| 5 撤去した後 | `transport.result.removed`「{種類}（{長さ} km）を撤去しました。」（MutedLabel） |
+| 6 道が水の下の日の理由 | `FactoryReason::RoadFlooded`（コード `road_flooded`。`RefusalCause::NoRoute` から）、`factory_operation.reason.road_flooded`「%s を運ぶ道が、水の下になっています。」（WarningLabel） |
+| 7 市場へ運ぶ道がない | `RUST_ECONOMY_ERROR_MARKET_ROAD`「市場まで品物を運ぶ道がありません。馬車軌道でつなぐか、道の通じている場所に建ててください。」 |
+| 9 馬車軌道の色 | `region_map.gd` の `WAGONWAY` を warning（`#F0B44A`）に |
+
+新しいキーは 7（上の 5 つ、`RUST_REGIONAL_ERROR_SITE_TOO_LOW`、`factory_operation.reason.intake_salted`）。文はすべて設計書とコーディネーターの決定の文。TODO(仮) は 0 件。
+
+### 4. 出し直し
+
+BAL4.md 4.1（t1_sites）・4.3（W3、変わらない）・4.5（t1_play）。地域 1 の湖岸の工場（13605）は、**水の下にならず 59/60 日運転**（荷車道だけ・倍率 1 で営業差引 −82.9 → ＋796.0 銀/日）。運転しなかった 1 日は、水位が上がった日に経路が変わり、アンモニアと水の荷が 2 日がかりになって届くのを待った日（理由 `in_transit`）。
+
+### 5. fixture の変化（コーディネーター承認済み）
+
+| fixture | 変化 |
+|---|---|
+| PERF1（`chemifacta-economy/tests/fixtures/perf1/`） | `runtime-1`・`runtime-10` の物流の網に、BAL1 の地域の湖岸の候補 13281 の**ノード 1 つと荷車道 1 本**（リンク 331802081、12800–13281）が加わっただけ。工場（都市）の口・経路・運賃・帳簿・資金・`world-*`・`economy-*` は byte まで同じ（`regional_day <1/10> <dir> legacy` → `docs/perf/pack_fixture.py`） |
+| W4（`chemifacta-planet/tests/fixtures/w4/pre-w4-6-regions.json`） | 1,309 部分のうち **地域 1・3・4・6 の `runtime.runtime.logistics.state.network.links`・`network.nodes` とその上位の部分（計 34）だけ**：各地域の湖岸の候補のノードと荷車道（地域 2・5 は湖岸の点が動かない）。運賃・資金・帳簿・調達・工場・環境は変わらない。7d2e1dc＋BAL3・OPS1・T1・T1b のパッチ＋[**t1b1-pre-w4.patch**](../economy/t1b1-pre-w4.patch)（旧 revision の `public.rs` に、候補の条件・湖岸の候補・枝の道を当てた。旧には `SiteRules` がないので 1,000 mm を直接書いた。建てた工場の点を地図に残す規則と淡水の取水口の条件は当てていない：W4 の工場はすべて都市の点で、既定の取水口も水面より十分高く、新しい側の全部分の一致で影響がないことを確かめた）で作り直した。旧 revision の保存は 24,486,440 bytes、SHA-256 `59561bdfea260c573cd579d201144cf330a9295288d1403ec629d328ad946e00`（別プロセスで 2 回同じ） |
+| T1 前の runtime（`pre-t1/`） | 変わらない |
+
+作業の途中で、湖岸の候補を格子の 2 点にもつなぐ形を試したところ、他の工場（都市）の鹹水の経路がその道を近道に使い、W4 の地域 3 では運ぶ途中の荷・生産日・環境まで変わった。枝の道 1 本にして、変化を地点とその道だけにした（コーディネーター承認）。
+
+### 6. テスト
+
+- `chemifacta-economy/tests/t1b1.rs`（6）：設定値（1 m、game_setting、出所の検査）；地域 1 と BAL1 の地域で、すべての候補が水面＋1 m 以上、低い格子の点は地図に残るが候補でない、湖岸の点は候補でない、湖岸の候補は総当たりで求めた最も近い点（座標順）、湖岸の点への荷車道 1 本だけ、塩の取り口は湖岸の点、決定論；**水際の拒否**（見積り・建設とも `SiteTooLow`、runtime・地域・資金が変わらない）と湖岸の候補での建設（鹹水は取り口から）；理由のコード（`NoRoute` → `road_flooded`、保存はコード）；**淡水の取水口**（湖岸の候補の取水口の候補はすべて水面＋1 m 以上、13285 は外れ、指定しても拒否）；**余裕を失った取水口**（13285 を取水口にした旧保存を読み込むと、水を取らず `intake_salted`、毎日保存則）。
+- `chemifacta-planet/tests/t1b1.rs`（2）：6 地域すべての候補が水面＋1 m 以上で、湖岸の候補が候補に入る；`World` の見積り・建設が水際を `SiteTooLow` で拒否し、保存の bytes が変わらない；湖岸の候補には建つ。
+- 変えたテスト：Godot `location_test.gd`（M12UI）の「研究で最良の候補が移る」を、測った事実（研究だけでは最良が変わらない、湖岸の候補のアンモニア法が 2 位、差が縮む）に変えた（コーディネーター決定。6b）。`chemifacta-godot` に `research_and_a_short_brine_pipe_at_the_shore_site` を追加（研究だけ・研究＋管の 2 段、管の場合はどちらの結果でも確かめる形）。
+- 変えたテスト（確認は減らしていない）：`regional.rs` の `a_lake_is_an_intake_only_while_fresh`（工場は湖岸の候補に。取水口は湖岸の点のまま、距離は 0 → 枝の道の長さ（0〜2 km）。水際の拒否を追加）、`economy/tests/ops1.rs` の `saves_keep_the_intake_they_were_built_with` と `planet/tests/ops1.rs` の地点（湖岸の点 → 湖岸の候補）。
+- Godot `game/tests/t1b_smoke_test.gd`（ヘッドレス 101 件、撮影時 108 件）：「種類」の見出し、交通がないときは一覧の見出しを出さない、建てた後の「建てた交通」、鹹水の管の始点は湖岸の点（塩の取り口。`shore_point`）、湖岸の候補は湖岸の点と別、**水際の地点の拒否**（`build_factory` が `site_too_low` と文を返し資金が変わらない；立地の比較で、規則の前の比較が水際の点を残している場合に「この場所に建てる」→ 文が DangerLabel で出て建設の確認が出ない）、湖岸の点から湖岸の候補への短い管を建てて撤去 →「…を撤去しました。」。
+- 撮影：`tools/capture-t1b.sh`（1280×720 の 6 枚。新しい `t1b-site-too-low.png`、一覧の見出しは `t1b-lines.png`）。
+- 全体の確認：`cargo build --workspace`・`cargo clippy --workspace --all-targets -- -D warnings`・`cargo fmt --all -- --check` 成功。`cargo test --workspace --no-fail-fast`：88 スイート、712 件すべて成功（その後に追加した `chemifacta-godot` の 1 件を含め、`chemifacta-godot` 64 件成功）。`python3 tools/check-ui-text.py` 成功（1,862 キー）。`tools/test-godot.sh` 全スイート成功（33 分 49 秒：T1 TEXT・M2-G・M5（739）・M5.2（536）・M6-UI（730）・M8 DATA（263）/VIEW（75）・M9 PROCESS（53）/VIEW（23）・M9.1 の 5 ケース・M10G（91）・M12UI（538）・S SANDBOX（243）・M14（121）・SX1（85）・OPS1（95）・T1B（101）・R1（263）・R2（70）・CH1C1（339）・W2（88）・W3（180））。TODO(仮) 0 件。
+
+### 6b. 研究と交通で最適な立地が変わるか（M12UI の立地の比較のデモ、コーディネーター決定）
+
+条件：Godot の立地の比較のデモ（`IndustrySession::start_demo(0x4348454d)`、全調査済み、製品 0.1 t/日、既定 → 改良した回収の運転条件で回収率 0.146 → 0.907、その他は既定（両製法、硫酸は購入と自製、処分はその場））。単位は銀/製品 t（原料・燃料・補給・処分・運賃。建設費・人件費は入らない）。テスト：`chemifacta-godot` `industry_session` の `research_and_a_short_brine_pipe_at_the_shore_site`、Godot `location_test.gd`（M12UI）。
+
+| 段階 | 最良 | 湖岸の候補 13281 | 最良との差 |
+|---|---|---|---:|
+| T1b.1 の前（水際の点 12800 が候補。M12UI の確認） | 研究前：都市 19400 のルブラン法 → 研究後：**湖岸 12800 のアンモニア法**（4,822.8。下の参考値） | — | — |
+| 研究前（交通なし） | 都市 19400 のルブラン法 4,878.5 | ルブラン法 5,763.6（アンモニア法はそれより高い） | 885.1 |
+| 研究後（交通なし） | **都市 19400 のルブラン法 4,878.5（変わらない）** | **アンモニア法 5,102.4（2 位）** | 223.9 |
+| 研究後＋鹹水の管（湖岸の点 12800 → 13281、経路 1.25 km、建設費 376,798 銀） | **都市 19400 のルブラン法 4,878.5（変わらない）** | アンモニア法 4,943.1（鹹水の運賃 170.7 → 11.4） | **64.6** |
+
+- **研究だけでは最適な立地は変わらなくなり、鹹水の管を足しても変わらない**（建設費を入れない比較でも 64.6 銀/t 足りない）。立地の比較は建てた管を含む網で輸送費を計算する（鹹水は管を通り、運賃が 159.3 銀/t 下がる）。
+- 内訳（13281＋管と、T1b.1 の前の水際の点 12800 の差 ＋120.3 銀/t。参考値の 12800 は同じ網でその場の処分を付けて評価した）：水の運賃 27.3 → 73.1（＋45.7）、石灰岩 915.2 → 945.6（＋30.4）、製品 395.9 → 420.4（＋24.5）、炭 222.8 → 232.7（＋9.9）、鹹水 4.3 → 11.4（＋7.1）、アンモニア 44.1 → 46.9（＋2.7）。地点が 0.9 km 内陸になり、すべての荷が湖岸の点から枝の荷車道（荷車道の運賃 16.31 銀/(t·km)）を通るため。鹹水の量は 5,582.9 kg/t（管で運ぶのは鹹水だけ）。
+- 管の建設費の 1 t あたり：維持費（年 2 %）だけで、このデモの 0.1 t/日では 206.5 銀/t、PILOT（954 kg/日）なら 21.6 銀/t。建設費そのもの（376,798 銀）は 10 年で割っても 0.1 t/日で 1,032 銀/t、PILOT で 108 銀/t。管の費用を入れると差はさらに広がる。
+- 参考：Rust の M12c（BAL4.md 4.2、全知のデモの地図、回収率 0.80 → 0.995）は T1b.1 の規則を使っていないので、湖岸（水際）への移動のまま。
+
+### 7. 残課題
+
+- 建てた工場の取水口を変える操作（取水口が余裕を失ったときの移し替え）。
+- 湖岸の点そのものは毎日の水位で動く（候補も移る）。プレイヤーが建てた交通は動かないので、湖岸の点に端を置いた管・軌道は、湖岸の点が移ると取り口から離れる（T1b と同じ）。
+- **研究で最適な立地が変わる結果（AGENTS.md 6.2）が、M12UI のデモ（回収率 0.907）では、研究だけでも鹹水の管を足しても出なくなった**（6b）。次の手はコーディネーターの決定。
+- Godot の立地の比較（`industry_session.rs`）の水の運賃は、公開の地図の水の取り口（低いものを含む）から計算する。建設の見積り（OPS1 の取水口）と違うことがある（T1b.1 の前からの違い）。
+- 都市・格子の点が水面＋1 m 未満になる地域は、いまの 7 地域にはない（すべての都市が候補に残る）。
+
+### 8. 変更範囲
+
+- 新規：`data/industry/sites.toml`、`crates/chemifacta-economy/tests/t1b1.rs`、`crates/chemifacta-planet/tests/t1b1.rs`、`docs/economy/t1b1-pre-w4.patch`、`docs/godot/screenshots/t1b-site-too-low.png`。
+- 変更：`chemifacta-industry`（`lib.rs` の `SiteRules`、`public.rs`）、`chemifacta-economy`（`regional.rs`：`SiteTooLow`・`IntakeSalted`・取水口の床；`regional/operation.rs`：`RoadFlooded`・`IntakeSalted`；`regional/transport.rs`：地図の手がかり）、`chemifacta-planet/examples/t1_sites.rs`（湖岸の候補）、`chemifacta-godot`（`economy_session.rs`・`planet_view.rs`：拒否のコード、`regional_view.rs`：理由のコード、`industry_session.rs`：立地の比較の候補）、`game/scripts/`（`transport_panel.gd`・`region_map.gd`・`regional_inventory.gd`）、`game/text/ja.csv`（7 キーの追記と 1 キーの文）・`ja.ja.translation`、`game/tests/t1b_smoke_test.gd`、`game/scripts/location_test.gd`（M12UI の確認、6b）、PERF1・W4 の fixture、`docs/economy/BAL4.md`（4.1・4.3・4.5・6）、本書、`docs/godot/screenshots/t1b-*.png`（撮り直し）。

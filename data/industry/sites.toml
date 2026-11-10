@@ -1,0 +1,16 @@
+# T1b.1: where a factory may stand (docs/design/transport-infrastructure.md,
+# "T1b の後の決定（2026-11-10）").
+# Provisional game setting (E), not a measured or engineering figure: a small
+# margin for a rising lake and its waves, set to 1 m also because the terrain
+# grid (250 m cells) is coarse. Compiled into the industry crate and not part
+# of any save: a factory already built stays where it is.
+schema_version = 1
+classification = "game_setting"
+source = "docs/design/transport-infrastructure.md (T1b の後の決定、2026-11-10): provisional freeboard, no data source."
+limitations = "One margin for every lake and the sea. No floods, waves, groundwater or levees are modelled; the margin is measured against the day's lake or sea level only. Water intakes and brine intakes stay at the water's edge."
+
+# A factory site (a candidate of the location study, and an actual
+# construction) must stand at least this far above the day's lake and sea
+# level (mm). The lake shore's candidate moves to the nearest terrain point
+# that meets it (ties: the lower cell coordinate).
+min_freeboard_mm = 1000

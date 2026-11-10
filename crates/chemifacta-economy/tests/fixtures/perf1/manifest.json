@@ -1,8 +1,8 @@
 {
   "runtime-1.json": {
-    "original_bytes": 2877789,
-    "packed_bytes": 1551755,
-    "sha256": "c29ad72ea9851ff1c2008f672036dacce376a2533731357c05542a8057a9a77c",
+    "original_bytes": 2878402,
+    "packed_bytes": 1551935,
+    "sha256": "35587f79512f1978eb0245a9bd56272530c60514818853bbe53e677a69fed9ab",
     "base": null
   },
   "world-1.json": {
@@ -18,9 +18,9 @@
     "base": null
   },
   "runtime-10.json": {
-    "original_bytes": 2971407,
-    "packed_bytes": 497814,
-    "sha256": "f84b06502b5a965fdef567a8265c0cdd5a51c7966ab5c24793183bfe7bf68da0",
+    "original_bytes": 2972020,
+    "packed_bytes": 497892,
+    "sha256": "6a2d976a343a99868b76ff288c9cc4cefc92ccbf558e2279862b258df39af9ef",
     "base": "runtime-1.json"
   },
   "world-10.json": {
