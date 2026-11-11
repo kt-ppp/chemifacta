@@ -83,6 +83,14 @@ func _draw() -> void:
 		var fraction := inverse_lerp(minimum_cost, maximum_cost, float(item.get("total_cost_per_t", 0))) if maximum_cost > minimum_cost else 0.0
 		var color := LOW.lerp(HIGH, fraction)
 		var amount := Bar.grouped("%.0f" % float(item.total_cost_per_t)) if item.has("total_cost_per_t") else "#%d" % int(item.id)
+		# LOC1: 「？」 where the ammonia process is not estimated (no record of
+		# the conditions): alone without a known process, else beside the
+		# cheaper known value.
+		if item.get("unestimated", false):
+			amount = "？"
+			color = MUTED
+		elif not item.get("unestimated_routes", []).is_empty():
+			amount += " ？"
 		var label_width := maxf(36, get_theme_default_font().get_string_size(amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 6)
 		var box := Rect2(center - Vector2(label_width / 2, 10), Vector2(label_width, 20))
 		var label_found := false

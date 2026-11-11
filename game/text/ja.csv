@@ -656,6 +656,9 @@ location_study.render_stage.text_2,"%s  %s kg/t
   %.2f km・%s 銀/t"
 location_study.render_stage.legend_text_2,"低費用 ◀ 青緑 — 桃 ▶ 高費用 ／ %s〜%s 銀/t
 黄枠＝最安 ／ 白枠＝選択中 ／ ×＝経路か供給が足りない ／ 数値をクリックで内訳を表示"
+location_study.render_stage.unestimated,アンモニア法の費用は、この条件の回収率を測るまで見積もれません。
+location_study.render_stage.recovery_estimate,アンモニアの回収率（あなたの記録からの推定）：%s
+location_study.render_stage.legend_unestimated,？：回収率をまだ測っていないため、見積もれない
 location_study.render_comparison.comparison_text,研究前後の最適地：算出できません
 location_study.render_comparison.comparison_text_2,"研究前 #%d → 研究後 #%d
 %s → %s
@@ -1430,6 +1433,7 @@ RUST_INDUSTRY_ERROR_LINK_DIRECTION,データに問題が見つかりました。
 RUST_INDUSTRY_ERROR_SOURCE_MISSING,輸送の出発地がありません。
 RUST_INDUSTRY_COMPARISON_UNAVAILABLE,調べたの供給元につながる輸送経路が足りず、回収前後の最安案を比べられません。調べていない供給元は使いません。
 RUST_INDUSTRY_COMPARISON_RECOVERY,アンモニアの回収率（あなたの記録からの推定）：研究前 {} ／ 研究後 {}。
+RUST_INDUSTRY_SOLVAY_UNESTIMATED,アンモニア法の費用は、この条件の回収率を測るまで見積もれません。
 RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE,{:.1}%（±{:.1}）
 RUST_INDUSTRY_RECOVERY_UNMEASURED,まだ測っていません
 RUST_INDUSTRY_COMPARISON_SUMMARY,最安案は {}・{}（候補 {}）→ {}・{}（候補 {}）。費用 {} → {} 銀/t。燃料 {:.3} → {:.3} GJ/t。補給アンモニアの購入費 {} → {} 銀/t。{}

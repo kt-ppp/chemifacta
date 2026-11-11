@@ -25,6 +25,9 @@ var chart: Control
 var price_chart: Control
 var selected_title: Label
 var selected_total: Label
+## LOC1: the recovery row of the breakdown (the recorded estimate), or why
+## the ammonia process has no cost.
+var recovery_note: Label
 var energy: Label
 var flow_details: Label
 var comparison: Label
@@ -194,6 +197,10 @@ func _build_details(parent: Node) -> void:
 	selected_total = View.label("", "PanelTitle")
 	selected_total.name = "LocationTotal"
 	rows.add_child(selected_total)
+	recovery_note = View.label("", "NoteLabel", true)
+	recovery_note.name = "LocationRecoveryEstimate"
+	recovery_note.visible = false
+	rows.add_child(recovery_note)
 	chart = CostChart.new()
 	chart.name = "LocationCostChart"
 	rows.add_child(chart)
@@ -325,6 +332,7 @@ func _render_stage() -> void:
 	var item := selected()
 	build_button.disabled = item.is_empty()
 	_render_intakes(item)
+	_render_recovery_note(stage, item)
 	if item.is_empty():
 		selected_title.text = tr("location_study.render_stage.selected_title_text")
 		selected_total.text = tr("location_study.render_stage.selected_total_text")
@@ -342,6 +350,10 @@ func _render_stage() -> void:
 		legend.text = recovery_value.text
 		chart.set_costs({})
 		chart.visible = false
+		# LOC1: the ammonia process without a recorded recovery: 「？」.
+		if item.get("unestimated", false):
+			selected_total.text = tr("location_study.render_stage.selected_total_text_2") % "？"
+			legend.text = _unestimated_legend(stage, tr("location_study.render_stage.legend_unestimated"))
 		return
 	selected_title.text = tr("location_study.render_stage.selected_title_text_3") % [int(item.id),_route_name(item),tr("location_study.render_stage.text") if int(item.id)==_best_id(stage) else "",float(item.x_m)/1000,float(item.z_m)/1000]
 	selected_total.text = tr("location_study.render_stage.selected_total_text_2") % whole_silver(float(item.total_cost_per_t))
@@ -352,7 +364,28 @@ func _render_stage() -> void:
 	for flow: Dictionary in item.get("flows",[]):
 		lines.append(tr("location_study.render_stage.text_2") % [_material_name(str(flow.get("material",""))),Bar.grouped("%.1f" % float(flow.get("kg_per_t",0))),float(flow.get("distance_km",0)),whole_silver(float(flow.get("cost_per_t",0)))])
 	flow_details.text = "\n".join(lines)
-	legend.text = tr("location_study.render_stage.legend_text_2") % [Bar.grouped("%.0f" % map.minimum_cost),Bar.grouped("%.0f" % map.maximum_cost)]
+	legend.text = _unestimated_legend(stage, tr("location_study.render_stage.legend_text_2") % [Bar.grouped("%.0f" % map.minimum_cost),Bar.grouped("%.0f" % map.maximum_cost)])
+
+## LOC1: `text`, and the 「？」 item when a site of `stage` has the ammonia
+## process without a recorded recovery.
+func _unestimated_legend(stage: Dictionary, text: String) -> String:
+	var item := tr("location_study.render_stage.legend_unestimated")
+	if text == item: return text
+	for candidate: Dictionary in stage.get("candidates", []):
+		if not candidate.get("unestimated_routes", []).is_empty(): return text + "\n" + item
+	return text
+
+## LOC1: under the total, the ammonia process's recovery: the recorded
+## estimate its costs use (「アンモニアの回収率（あなたの記録からの推定）：…」),
+## or, without one, why it has no cost. Nothing for the sulfate process alone.
+func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
+	recovery_note.text = ""
+	var estimate: Variant = stage.get("recovery_estimate_text")
+	if stage.get("unestimated", false) and (item.get("unestimated", false) or not item.get("unestimated_routes", []).is_empty()):
+		recovery_note.text = tr("location_study.render_stage.unestimated")
+	elif str(item.get("route", "")) == "solvay" and item.has("total_cost_per_t") and estimate != null:
+		recovery_note.text = tr("location_study.render_stage.recovery_estimate") % str(estimate)
+	recovery_note.visible = not recovery_note.text.is_empty()
 
 ## P4a: amounts of silver on this screen are whole numbers with digit groups
 ## (「1,738 銀/t」); `signed` keeps the sign of a difference (「+12」).

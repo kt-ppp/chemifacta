@@ -122,18 +122,15 @@ impl IndustryState {
         options.validate()?;
         let knowledge = self.knowledge(options)?;
         let scenario = PublicScenario::build(&self.region, &knowledge, options)?;
-        let supplies_known = [Material::Limestone, Material::FuelCarbon]
-            .into_iter()
-            .all(|material| scenario.terminals.iter().any(|t| t.material == material))
-            && scenario
-                .terminals
-                .iter()
-                .any(|t| matches!(t.material, Material::Salt | Material::Brine));
+        let supplies_known =
+            supplies_known(&scenario.terminals, &[Material::Salt, Material::Brine]);
         let mut stages = Vec::new();
+        let mut predictions = Vec::new();
         for conditions in [options.before_conditions, options.after_conditions] {
             let conditions = conditions.unwrap_or_default();
             conditions.validate().map_err(reason)?;
             let prediction = known_recovery_prediction(notebook, &conditions);
+            predictions.push(prediction.clone());
             let candidates = scenario
                 .candidates
                 .iter()
@@ -171,7 +168,10 @@ impl IndustryState {
             json!({"ok":true,"schema_version":2,"scope":"notebook_measurements",
             "demo":self.demo_knowledge.is_some(),"options":public_options,
             "map":scenario.map_view(&self.region)?,"before":stages[0],"after":stages[1],
-            "break_even":[],"changes":{},"explanation":stages[1]["prediction"]["message"],
+            "break_even":[],"changes":{},
+            // LOC1: the same recovery sentence as the comparison with costs
+            // (研究前 = default, 研究後 = selected; records only).
+            "explanation":recovery_sentence(&[predictions[0].clone(), predictions[1].clone()]),
             "product_t_per_day":PRODUCT_T_PER_DAY,"economics_available":false,"limitations":[]}),
         )
     }
@@ -292,6 +292,13 @@ impl IndustryState {
             product_t_per_day,
         };
         let intakes = self.intakes(&scenario, &scenario.network)?;
+        // P4b: the summary's 研究前/研究後 are the screen's: the default
+        // conditions and the selected ones, estimated from the records only.
+        let predictions = [options.before_conditions, options.after_conditions]
+            .map(|conditions| known_recovery_prediction(notebook, &conditions.unwrap_or_default()));
+        // LOC1: the ammonia route's costs use the same recorded estimate
+        // (never the model's recovery for the conditions).
+        let estimate = |p: &Value| p["fraction"].as_f64();
         let before = Stage::evaluate(
             &self.model,
             &evaluator,
@@ -300,6 +307,7 @@ impl IndustryState {
             options,
             options.recovery_before,
             options.before_conditions,
+            estimate(&predictions[0]),
         )?;
         let after = Stage::evaluate(
             &self.model,
@@ -309,11 +317,8 @@ impl IndustryState {
             options,
             options.recovery_after,
             options.after_conditions,
+            estimate(&predictions[1]),
         )?;
-        // P4b: the summary's 研究前/研究後 are the screen's: the default
-        // conditions and the selected ones, estimated from the records only.
-        let predictions = [options.before_conditions, options.after_conditions]
-            .map(|conditions| known_recovery_prediction(notebook, &conditions.unwrap_or_default()));
         let (explanation, changes) = explain(&before, &after, &predictions);
         // P4b: each row's recovery is the stage's recorded estimate, or none
         // (「回収率：まだ測っていません」 on the screen); the model's
@@ -329,8 +334,10 @@ impl IndustryState {
             .collect();
         let [before_prediction, after_prediction] = predictions;
         let mut before_view = before.view(&scenario.network)?;
+        before_view["recovery_estimate_text"] = json!(recorded_recovery_text(&before_prediction));
         before_view["prediction"] = before_prediction;
         let mut after_view = after.view(&scenario.network)?;
+        after_view["recovery_estimate_text"] = json!(recorded_recovery_text(&after_prediction));
         after_view["prediction"] = after_prediction;
         Ok(json!({
             "ok": true, "schema_version": 1,
@@ -862,9 +869,26 @@ fn land_path(side: u32, from: Cell, to: Cell, allowed: impl Fn(Cell) -> bool) ->
 }
 
 struct Stage {
-    recovery: f64,
+    /// The recovery of the ammonia route's costs: the player's recorded
+    /// estimate for operating conditions (LOC1), the caller's scalar without
+    /// them; None when the conditions have no estimate.
+    recovery: Option<f64>,
+    /// LOC1: the ammonia route was asked for, but the conditions' recovery
+    /// is not estimated from the records: it has no costs, and the sites
+    /// where it would be compared are `unestimated_sites`.
+    unestimated: bool,
+    unestimated_sites: Vec<NodeId>,
     alternatives: Vec<CandidateEvaluation>,
     rejected: Vec<Value>,
+}
+
+/// The natural sources a route needs are among the known terminals: limestone,
+/// fuel and one of `salt` (the salt or brine the route takes).
+fn supplies_known(terminals: &[Terminal], salt: &[Material]) -> bool {
+    [Material::Limestone, Material::FuelCarbon]
+        .into_iter()
+        .all(|material| terminals.iter().any(|t| t.material == material))
+        && terminals.iter().any(|t| salt.contains(&t.material))
 }
 
 /// T1c: the water of a candidate comes from the intake a factory built
@@ -963,6 +987,7 @@ impl Stage {
         options: &Options,
         recovery: f64,
         conditions: Option<chemifacta_core::ammonia_recovery::RecoveryConditions>,
+        estimate: Option<f64>,
     ) -> Result<Self, String> {
         let settings = SodaSettings {
             ammonia_recovery: recovery,
@@ -980,22 +1005,42 @@ impl Stage {
                 plans.push(purchased.with_onsite_acid(model).map_err(reason)?);
             }
         }
-        let solvay = if options.route != "leblanc" || conditions.is_some() {
-            Some(ProcessPlan::solve(model, SodaRoute::Solvay, settings).map_err(reason)?)
-        } else {
-            None
+        // LOC1: with operating conditions, the ammonia route is costed at the
+        // recorded estimate (equivalent internals, chemifacta-industry
+        // `solve_at_recovery`); without an estimate it has no costs. The
+        // model's recovery for the conditions never enters a cost.
+        let wanted = options.route != "leblanc";
+        let (solvay, stage_recovery) = match (wanted, conditions, estimate) {
+            (false, Some(_), _) => (None, estimate),
+            (false, None, _) => (None, Some(recovery)),
+            (true, Some(_), Some(estimate)) => (
+                Some(
+                    ProcessPlan::solve_at_recovery(model, settings, estimate)
+                        .map_err(reason)?
+                        .0,
+                ),
+                Some(estimate),
+            ),
+            (true, Some(_), None) => (None, None),
+            (true, None, _) => (
+                Some(ProcessPlan::solve(model, SodaRoute::Solvay, settings).map_err(reason)?),
+                Some(recovery),
+            ),
         };
-        let effective_recovery = solvay
-            .as_ref()
-            .and_then(|p| p.metrics.ammonia_recovery_fraction)
-            .unwrap_or(recovery);
-        if options.route != "leblanc"
-            && let Some(plan) = solvay
-        {
+        let unestimated = wanted && conditions.is_some() && estimate.is_none();
+        if let Some(plan) = solvay {
             plans.push(plan);
         }
         let mut result = Self {
-            recovery: effective_recovery,
+            recovery: stage_recovery,
+            unestimated,
+            unestimated_sites: if unestimated
+                && supplies_known(evaluator.terminals, &[Material::Brine])
+            {
+                candidates.to_vec()
+            } else {
+                Vec::new()
+            },
             alternatives: Vec::new(),
             rejected: Vec::new(),
         };
@@ -1024,17 +1069,37 @@ impl Stage {
 
     fn view(&self, network: &Network) -> Result<Value, String> {
         let mut seen = BTreeSet::new();
-        let candidates = self
+        let mut candidates = self
             .alternatives
             .iter()
             .filter(|e| seen.insert(e.site))
-            .map(|e| candidate_view(e, network))
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(json!({"recovery":self.recovery,"candidates":candidates,
+            .map(|e| {
+                let mut view = candidate_view(e, network)?;
+                // LOC1: the cheaper of the known routes; the ammonia route
+                // was not estimated here (「？」 beside the value).
+                if self.unestimated_sites.contains(&e.site) {
+                    view["unestimated_routes"] = json!([route_name(SodaRoute::Solvay)]);
+                }
+                Ok(view)
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        // LOC1: sites with no known route but the unestimated ammonia route:
+        // a place on the map, no value (「？」).
+        for site in &self.unestimated_sites {
+            if seen.insert(*site) {
+                let position = network.nodes()[site].position;
+                candidates.push(json!({"id":site.0,"x_m":position.x_m,"z_m":position.z_m,
+                    "route":route_name(SodaRoute::Solvay),"unestimated":true,
+                    "unestimated_routes":[route_name(SodaRoute::Solvay)]}));
+            }
+        }
+        Ok(
+            json!({"recovery":self.recovery,"unestimated":self.unestimated,"candidates":candidates,
             "best_id":self.best().map(|b|b.site.0),"best":self.best().map(|b|candidate_view(b,network)).transpose()?,
             // Alternatives retain every route/acid result, but omit the heavy
             // flow traces already available on the displayed site winners.
-            "alternatives":self.alternatives.iter().map(candidate_summary).collect::<Vec<_>>(),"rejected":self.rejected}))
+            "alternatives":self.alternatives.iter().map(candidate_summary).collect::<Vec<_>>(),"rejected":self.rejected}),
+        )
     }
 
     fn break_even(&self, costs: &Costs) -> Option<Value> {
@@ -1042,6 +1107,14 @@ impl Stage {
             .alternatives
             .iter()
             .find(|e| e.route == SodaRoute::Leblanc)?;
+        if self.unestimated {
+            // LOC1: no ammonia-route line without an estimate; the row says
+            // 「回収率：まだ測っていません」.
+            return Some(
+                json!({"recovery":null,"ammonia_kg_per_t":null,"ammonia_price_per_kg":null,
+                "solvay_cost_without_ammonia":null,"leblanc_cost_per_t":old.total_cost_per_t,"unestimated":true}),
+            );
+        }
         let new = self
             .alternatives
             .iter()
@@ -1177,7 +1250,19 @@ fn recovery_sentence(predictions: &[Value; 2]) -> String {
 }
 
 fn explain(before: &Stage, after: &Stage, predictions: &[Value; 2]) -> (String, Value) {
+    let unestimated = before.unestimated || after.unestimated;
     let Some((a, b)) = before.best().zip(after.best()) else {
+        if (before.best().is_none() && before.unestimated)
+            || (after.best().is_none() && after.unestimated)
+        {
+            // LOC1: no costs because the ammonia route's recovery is not
+            // measured, not because the sources are missing.
+            let mut text = recovery_sentence(predictions);
+            text.push_str(crate::translation::source(
+                "RUST_INDUSTRY_SOLVAY_UNESTIMATED",
+            ));
+            return (text, Value::Null);
+        }
         return (
             crate::translation::source("RUST_INDUSTRY_COMPARISON_UNAVAILABLE").into(),
             Value::Null,
@@ -1208,6 +1293,12 @@ fn explain(before: &Stage, after: &Stage, predictions: &[Value; 2]) -> (String, 
     // P4b: the recovery sentence used to take the M12c fixed pair (80 % →
     // 99.5 %) whatever the conditions; it is now the recorded estimates (R2).
     let mut text = recovery_sentence(predictions);
+    if unestimated {
+        // LOC1: the cheapest of the known routes only.
+        text.push_str(crate::translation::source(
+            "RUST_INDUSTRY_SOLVAY_UNESTIMATED",
+        ));
+    }
     text.push_str(&crate::translation::format_source(
         "RUST_INDUSTRY_COMPARISON_SUMMARY",
         &[
@@ -2026,6 +2117,7 @@ mod tests {
             &options,
             0.995,
             None,
+            None,
         )
         .unwrap();
         let best = stage.best().unwrap();
@@ -2200,6 +2292,7 @@ mod tests {
             &map.candidates,
             &options,
             0.995,
+            None,
             None,
         )
         .unwrap();
@@ -2385,48 +2478,76 @@ mod tests {
 
     /// The fixed wording that follows the recovery sentence: the start of
     /// RUST_INDUSTRY_COMPARISON_SUMMARY (「最安案は 」).
+    /// The model's recovery for `conditions` (what a factory would measure).
+    fn model_recovery(conditions: RecoveryConditions) -> f64 {
+        ProcessPlan::solve(
+            &demo().model,
+            SodaRoute::Solvay,
+            SodaSettings {
+                ammonia_recovery_conditions: Some(conditions),
+                ..SodaSettings::default()
+            },
+        )
+        .unwrap()
+        .metrics
+        .ammonia_recovery_fraction
+        .unwrap()
+    }
+
     fn summary_rest_lead() -> &'static str {
         crate::translation::segments("RUST_INDUSTRY_COMPARISON_SUMMARY")[0]
     }
 
     /// The recovery sentence of the summary (before 「最安案は」).
+    /// LOC1: up to its 「。」 (the unestimated sentence may follow it).
     fn recovery_part(explanation: &str) -> &str {
-        explanation.split_once(summary_rest_lead()).unwrap().0
+        let head = explanation
+            .split_once(summary_rest_lead())
+            .map_or(explanation, |(h, _)| h);
+        head.find('。')
+            .map_or(head, |end| &head[..end + '。'.len_utf8()])
     }
 
     fn factory_record(conditions: RecoveryConditions, fraction: f64) -> Notebook {
+        factory_records(&[(conditions, fraction)])
+    }
+
+    /// Factory recovery records (R2), one per conditions, ids from 1.
+    fn factory_records(records: &[(RecoveryConditions, f64)]) -> Notebook {
         use chemifacta_lab::{Calibration, Measurement, Unit};
         use chemifacta_research::{GameDateTime, RecordId, RecordMetadata};
         let mut note = Notebook::default();
-        note.insert_recovery_factory(
-            conditions,
-            10.0,
-            0.1,
-            Measurement {
-                vessel: "factory-readout".into(),
-                instrument: chemifacta_research::ammonia_recovery::FACTORY_RECOVERY.into(),
-                time_s: 86400.0,
-                value: fraction,
-                unit: Unit::Fraction,
-                resolution: 0.001,
-                standard_uncertainty: 0.0003,
-                maximum_error: 0.0005,
-                calibration: Calibration::Calibrated,
-            },
-            RecordMetadata {
-                id: RecordId(1),
-                date: GameDateTime {
-                    day: 1,
-                    second_of_day: 0,
+        for (index, (conditions, fraction)) in records.iter().enumerate() {
+            note.insert_recovery_factory(
+                *conditions,
+                10.0,
+                0.1,
+                Measurement {
+                    vessel: "factory-readout".into(),
+                    instrument: chemifacta_research::ammonia_recovery::FACTORY_RECOVERY.into(),
+                    time_s: 86400.0,
+                    value: *fraction,
+                    unit: Unit::Fraction,
+                    resolution: 0.001,
+                    standard_uncertainty: 0.0003,
+                    maximum_error: 0.0005,
+                    calibration: Calibration::Calibrated,
                 },
-                purpose: crate::translation::saved::RECOVERY_PURPOSE.into(),
-                method: crate::translation::saved::RECOVERY_PURPOSE.into(),
-                aliquot: "actual-factory-campaign".into(),
-                conditions: Default::default(),
-                notes: String::new(),
-            },
-        )
-        .unwrap();
+                RecordMetadata {
+                    id: RecordId(index as u64 + 1),
+                    date: GameDateTime {
+                        day: 1,
+                        second_of_day: 0,
+                    },
+                    purpose: crate::translation::saved::RECOVERY_PURPOSE.into(),
+                    method: crate::translation::saved::RECOVERY_PURPOSE.into(),
+                    aliquot: "actual-factory-campaign".into(),
+                    conditions: Default::default(),
+                    notes: String::new(),
+                },
+            )
+            .unwrap();
+        }
         note
     }
 
@@ -2456,11 +2577,14 @@ mod tests {
             let part = recovery_part(explanation);
             assert_eq!(part, sentence(unmeasured, unmeasured));
             assert!(!part.chars().any(|c| c.is_ascii_digit()), "{part}");
-            for stage in ["before", "after"] {
+            for (stage, conditions) in [
+                ("before", RecoveryConditions::default()),
+                ("after", RecoveryConditions::improved()),
+            ] {
                 assert_eq!(value[stage]["prediction"]["status"], "unmeasured");
                 assert!(value[stage]["prediction"]["fraction"].is_null());
-                // The model's recovery (used for the costs) is not shown.
-                let model = value[stage]["recovery"].as_f64().unwrap() * 100.0;
+                // The model's recovery is not shown (LOC1: nor used).
+                let model = model_recovery(conditions) * 100.0;
                 for shown in [format!("{model:.1}"), format!("{model:.2}")] {
                     assert!(!explanation.contains(&format!("{shown}%")), "{explanation}");
                 }
@@ -2543,6 +2667,8 @@ mod tests {
                     shores: &scenario.shores,
                 },
             };
+            // LOC1: records that measured exactly the model's recovery for
+            // each conditions (the costs then equal the model's).
             [options.before_conditions, options.after_conditions].map(|c| {
                 Stage::evaluate(
                     &demo().model,
@@ -2552,6 +2678,7 @@ mod tests {
                     &options,
                     0.0,
                     c,
+                    c.map(model_recovery),
                 )
                 .unwrap()
             })
@@ -2821,5 +2948,289 @@ mod tests {
             }
             assert_eq!(compared, 4);
         }
+    }
+
+    fn with_conditions(
+        route: &str,
+        before: RecoveryConditions,
+        after: RecoveryConditions,
+    ) -> Options {
+        Options {
+            route: route.into(),
+            before_conditions: Some(before),
+            after_conditions: Some(after),
+            ..Options::default()
+        }
+    }
+
+    /// LOC1: without records of the chosen conditions there is no
+    /// ammonia-route cost anywhere: no value at the sites (「？」), no
+    /// break-even price, no optimum of that route; the sulfate route's
+    /// costs stay.
+    #[test]
+    fn unrecorded_conditions_have_no_ammonia_route_costs() {
+        let unestimated = crate::translation::source("RUST_INDUSTRY_SOLVAY_UNESTIMATED");
+        let both = demo()
+            .evaluate(&with_conditions(
+                "both",
+                RecoveryConditions::default(),
+                RecoveryConditions::improved(),
+            ))
+            .unwrap();
+        for stage in ["before", "after"] {
+            let view = &both[stage];
+            assert_eq!(view["unestimated"], true);
+            assert!(view["recovery"].is_null());
+            assert!(view["recovery_estimate_text"].is_null());
+            let candidates = view["candidates"].as_array().unwrap();
+            assert!(!candidates.is_empty());
+            for c in candidates {
+                assert_eq!(c["unestimated_routes"], json!(["solvay"]), "{c}");
+                if c.get("total_cost_per_t").is_some() {
+                    assert_eq!(c["route"], "leblanc");
+                    assert_eq!(c["cost_ledger"]["makeup:ammonia"], 0.0);
+                } else {
+                    assert_eq!(c["unestimated"], true);
+                }
+            }
+            assert!(
+                view["alternatives"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|a| a["route"] == "leblanc")
+            );
+            assert_eq!(view["best"]["route"], "leblanc");
+        }
+        let rows = both["break_even"].as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        for row in rows {
+            assert_eq!(row["unestimated"], true);
+            for key in [
+                "recovery",
+                "ammonia_kg_per_t",
+                "ammonia_price_per_kg",
+                "solvay_cost_without_ammonia",
+                "recovery_estimate_text",
+            ] {
+                assert!(row[key].is_null(), "{key}: {row}");
+            }
+            assert!(row["leblanc_cost_per_t"].as_f64().unwrap() > 0.0);
+        }
+        let explanation = both["explanation"].as_str().unwrap();
+        assert!(explanation.contains(unestimated) && explanation.contains(summary_rest_lead()));
+        // The ammonia process alone: every site 「？」, no optimum, no rows.
+        let solvay = demo()
+            .evaluate(&with_conditions(
+                "solvay",
+                RecoveryConditions::default(),
+                RecoveryConditions::improved(),
+            ))
+            .unwrap();
+        for stage in ["before", "after"] {
+            let view = &solvay[stage];
+            assert!(view["best"].is_null() && view["best_id"].is_null());
+            let candidates = view["candidates"].as_array().unwrap();
+            assert_eq!(
+                candidates.len(),
+                both["map"]["candidates"].as_array().unwrap().len()
+            );
+            for c in candidates {
+                assert_eq!(c["unestimated"], true);
+                assert!(c.get("total_cost_per_t").is_none() && c.get("cost_ledger").is_none());
+            }
+        }
+        assert!(solvay["break_even"].as_array().unwrap().is_empty());
+        let unmeasured = crate::translation::source("RUST_INDUSTRY_RECOVERY_UNMEASURED");
+        assert_eq!(
+            solvay["explanation"].as_str().unwrap(),
+            format!(
+                "{}{unestimated}",
+                crate::translation::format_source(
+                    "RUST_INDUSTRY_COMPARISON_RECOVERY",
+                    &[
+                        ("{}", unmeasured.to_string()),
+                        ("{}", unmeasured.to_string())
+                    ],
+                )
+            )
+        );
+        // The sulfate process alone does not depend on a recovery.
+        let leblanc = demo()
+            .evaluate(&with_conditions(
+                "leblanc",
+                RecoveryConditions::default(),
+                RecoveryConditions::improved(),
+            ))
+            .unwrap();
+        assert_eq!(leblanc["after"]["unestimated"], false);
+        assert!(
+            leblanc["after"]["best"]["total_cost_per_t"]
+                .as_f64()
+                .unwrap()
+                > 0.0
+        );
+        assert!(
+            !leblanc["explanation"]
+                .as_str()
+                .unwrap()
+                .contains(unestimated)
+        );
+    }
+
+    /// LOC1: with a record, the ammonia route's costs are those at the
+    /// recorded estimate. A record far from the model gives the costs of the
+    /// record, not of the model; internals with another model recovery give
+    /// the same costs at the same record.
+    #[test]
+    fn recorded_costs_follow_the_estimate_not_the_model() {
+        let default = RecoveryConditions::default();
+        let truth = model_recovery(default);
+        let recorded = 0.123;
+        assert!((truth - recorded).abs() > 0.01, "model {truth}");
+        let options = with_conditions("solvay", default, default);
+        let value = demo()
+            .evaluate_recorded(&options, &factory_record(default, recorded))
+            .unwrap();
+        let settings = SodaSettings {
+            ammonia_recovery_conditions: Some(default),
+            ..SodaSettings::default()
+        };
+        let at = |r: f64| {
+            ProcessPlan::solve_at_recovery(&demo().model, settings.clone(), r)
+                .unwrap()
+                .0
+                .metrics
+                .raw_materials_kg_per_t["NH3-makeup"]
+        };
+        let (expected, model) = (at(recorded), at(truth));
+        assert!((expected - model).abs() > 1.0);
+        for stage in ["before", "after"] {
+            let view = &value[stage];
+            assert_eq!(view["recovery"], recorded);
+            assert_eq!(view["unestimated"], false);
+            assert!(view["best"].is_object());
+            for c in view["candidates"].as_array().unwrap() {
+                assert!(c.get("unestimated_routes").is_none());
+                let makeup = c["cost_ledger"]["makeup:ammonia"].as_f64().unwrap();
+                assert_near(makeup, expected * options.ammonia_price);
+                assert!((makeup - model * options.ammonia_price).abs() > 1e-3);
+                let flow = c["flows"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|f| f["material"] == "ammonia")
+                    .unwrap();
+                assert_near(flow["kg_per_t"].as_f64().unwrap(), expected);
+            }
+        }
+        let estimate = crate::translation::format_source(
+            "RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE",
+            &[("{:.1}", "12.3".into()), ("{:.1}", "0.0".into())],
+        );
+        assert_eq!(value["after"]["recovery_estimate_text"], json!(estimate));
+        // Other internals (four trays: another model recovery), the same
+        // lime, steam, temperature and absorber, the same record: the same
+        // costs at every site.
+        let four = RecoveryConditions {
+            stages: 4,
+            ..default
+        };
+        assert!((model_recovery(four) - truth).abs() > 1e-3);
+        let other = demo()
+            .evaluate_recorded(
+                &with_conditions("solvay", four, four),
+                &factory_record(four, recorded),
+            )
+            .unwrap();
+        let costs = |v: &Value| {
+            v["after"]["candidates"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|c| {
+                    (
+                        c["id"].as_u64().unwrap(),
+                        c["total_cost_per_t"].as_f64().unwrap(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        let (a, b) = (costs(&value), costs(&other));
+        assert_eq!(a.len(), b.len());
+        for ((ia, ca), (ib, cb)) in a.iter().zip(&b) {
+            assert_eq!(ia, ib);
+            assert!((ca - cb).abs() < 1e-6, "{ia}: {ca} vs {cb}");
+        }
+        // Both processes: the break-even row is at the recorded estimate.
+        let both = demo()
+            .evaluate_recorded(
+                &with_conditions("both", default, default),
+                &factory_record(default, recorded),
+            )
+            .unwrap();
+        for row in both["break_even"].as_array().unwrap() {
+            assert_eq!(row["recovery"], recorded);
+            assert_near(row["ammonia_kg_per_t"].as_f64().unwrap(), expected);
+            assert_eq!(row["recovery_estimate_text"], json!(estimate));
+        }
+    }
+
+    /// LOC1: the actual screen (evaluate_known) states the same recovery
+    /// sentence as the comparison with costs, and no cost.
+    #[test]
+    fn the_actual_screen_states_the_same_recovery_sentence() {
+        let options = with_conditions(
+            "both",
+            RecoveryConditions::default(),
+            RecoveryConditions::improved(),
+        );
+        for note in [
+            Notebook::default(),
+            factory_record(RecoveryConditions::default(), 0.123),
+        ] {
+            let known = demo().evaluate_known(&options, &note).unwrap();
+            let costed = demo().evaluate_recorded(&options, &note).unwrap();
+            let sentence = recovery_part(costed["explanation"].as_str().unwrap());
+            assert_eq!(known["explanation"].as_str().unwrap(), sentence);
+            assert_eq!(known["economics_available"], false);
+            assert!(!known.to_string().contains("total_cost_per_t"));
+        }
+    }
+
+    /// LOC1 fixture of `game/scripts/location_test.gd` (M12UI): factory
+    /// records of the default and the improved conditions at the model's
+    /// recoveries, as a notebook file `NotebookSession.restore_json` reads.
+    /// `LOC1_WRITE_FIXTURE=1` rewrites it.
+    #[test]
+    fn m12ui_notebook_fixture_is_current() {
+        // The screen's default conditions (RecoverySession's
+        // `default_conditions`: sieve trays on both columns).
+        let screen_default = RecoveryConditions {
+            contactor: Some(chemifacta_core::ammonia_recovery::ContactorDesign::SieveTray),
+            absorber: chemifacta_core::ammonia_recovery::AbsorberConditions {
+                contactor: Some(chemifacta_core::ammonia_recovery::ContactorDesign::SieveTray),
+                ..Default::default()
+            },
+            ..RecoveryConditions::default()
+        };
+        let note = factory_records(&[
+            (screen_default, model_recovery(screen_default)),
+            (
+                RecoveryConditions::improved(),
+                model_recovery(RecoveryConditions::improved()),
+            ),
+        ]);
+        // The format of notebook_session.rs (`FORMAT`).
+        let file = json!({"format":"chemifacta-m52-notebook-v1","notebook":note,"associations":{}});
+        let text = serde_json::to_string(&file).unwrap() + "\n";
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../game/tests/fixtures/loc1_m12ui_notebook.json"
+        );
+        if std::env::var_os("LOC1_WRITE_FIXTURE").is_some() {
+            std::fs::write(path, &text).unwrap();
+        }
+        assert_eq!(std::fs::read_to_string(path).unwrap(), text);
     }
 }

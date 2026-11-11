@@ -49,6 +49,8 @@ func _draw() -> void:
 	for index in range(branches.size()):
 		var branch: Dictionary = branches[index]
 		var color := Color("8E9CFF") if index == 0 else Color("3BC4B0")
+		# LOC1: no ammonia-process line without a recorded recovery.
+		if branch.get("solvay_cost_without_ammonia") == null: continue
 		var intercept := float(branch.solvay_cost_without_ammonia)
 		var slope := float(branch.ammonia_kg_per_t)
 		var end_price := minf(x_max, maxf((y_max - intercept) / maxf(slope, 0.000001), 0))

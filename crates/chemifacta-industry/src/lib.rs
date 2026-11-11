@@ -6,11 +6,13 @@ mod acid;
 pub mod capital;
 mod evaluation;
 pub mod public;
+mod recorded;
 mod research;
 pub mod scenario;
 
 pub use acid::*;
 pub use evaluation::*;
+pub use recorded::*;
 pub use research::*;
 
 use serde::Deserialize;

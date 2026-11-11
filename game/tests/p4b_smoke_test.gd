@@ -7,6 +7,10 @@ extends SceneTree
 ## player's records (R2): without records 「この条件の回収率は、まだ測って
 ## いません。」 and no number. With a directory argument it also saves the
 ## p4b-*.png screenshots (1280×720).
+## LOC1: the costs of the ammonia process follow the same recorded estimate:
+## without a record of the conditions it has no cost (「？」 on the map, the
+## breakdown's sentence, no break-even price); the actual screen states the
+## same recovery sentence. With a directory it also saves loc1-*.png.
 const Fixture = preload("res://tests/m14_fixture.gd")
 var checks := 0
 var failures := 0
@@ -38,11 +42,11 @@ func screen(scene: String) -> void:
 	await settle()
 
 
-func shot(name: String) -> void:
+func shot(name: String, prefix: String = "p4b") -> void:
 	if output.is_empty(): return
 	await settle()
 	await RenderingServer.frame_post_draw
-	var file := "p4b-%s.png" % name
+	var file := "%s-%s.png" % [prefix, name]
 	check(root.get_texture().get_image().save_png(output.path_join(file)) == OK, "save " + file)
 	shots.append(file)
 	print("P4B capture: ", file)
@@ -50,7 +54,7 @@ func shot(name: String) -> void:
 
 func finish() -> void:
 	if not output.is_empty():
-		check(shots.size() == 3, "three P4b screenshots (%d)" % shots.size())
+		check(shots.size() == 7, "three P4b and four LOC1 screenshots (%d)" % shots.size())
 	print("P4B PASS / %d checks" % checks if failures == 0 else "FAIL: P4B %d / %d" % [failures, checks])
 	quit(0 if failures == 0 else 1)
 
@@ -178,10 +182,11 @@ func screen_change() -> void:
 	check(enabled, "the new screen's heading buttons can be pressed")
 
 
-## The recovery sentence of the summary: the text before 「最安案は」.
+## The recovery sentence of the summary: its first sentence (LOC1: the
+## ammonia process's unestimated sentence may follow it).
 func recovery_part(text: String) -> String:
-	var rest: String = tr("RUST_INDUSTRY_COMPARISON_SUMMARY").get_slice("{", 0)
-	return text.get_slice(rest, 0) if text.contains(rest) else ""
+	var end := text.find("。")
+	return text.substr(0, end + 1) if end >= 0 else ""
 
 
 ## 「アンモニアの回収率（あなたの記録からの推定）：研究前 … ／ 研究後 …。」
@@ -210,8 +215,8 @@ func branch_rows(view: Control) -> String:
 	for row: Dictionary in compared.break_even:
 		# A recorded estimate may equal the model (the factory measured it).
 		if row.get("recovery_estimate_text") != null: continue
-		var model := float(row.recovery) * 100.0
-		check(not text.contains("%.1f%%" % model), "break-even rows do not show the model's recovery %.1f %%" % model)
+		# LOC1: no recovery and no ammonia-process number at all.
+		check(row.get("recovery") == null and row.get("ammonia_kg_per_t") == null and row.get("ammonia_price_per_kg") == null and row.get("solvay_cost_without_ammonia") == null, "a row without a record has no ammonia-process number")
 	check(not text.contains("80.0%") and not text.contains("99.5%"), "break-even rows do not show the M12c pair")
 	view.result = shown
 	view._render_branches()
@@ -255,23 +260,52 @@ func location_summary() -> void:
 	check(view.recovery_value.text == tr("RUST_RECOVERY_PREDICTION_UNMEASURED"), "screen: no records")
 	var unmeasured := tr("RUST_INDUSTRY_RECOVERY_UNMEASURED")
 	# Without records: no number, neither the M12c pair nor the model's value.
+	# The actual screen (evaluate_known): the same recovery sentence.
+	check(view.explanation.text == recovery_sentence(unmeasured, unmeasured), "actual screen summary without records: " + view.explanation.text)
 	var compared := render_recorded(view)
 	if compared.is_empty(): return
-	check(compared.after.best != null, "the comparison has costs")
+	# LOC1: no ammonia-process cost without a record of the conditions.
+	check(compared.after.best == null and compared.before.best == null, "no ammonia-process optimum without records")
+	var sites := 0
+	for stage in ["before", "after"]:
+		for item: Dictionary in compared[stage].candidates:
+			sites += 1
+			check(item.get("unestimated", false) and not item.has("total_cost_per_t") and not item.has("cost_ledger"), stage + ": site #%d has no ammonia-process cost" % int(item.id))
+	check(sites > 0, "the sites stay on the map (%d)" % sites)
 	var text: String = view.explanation.text
 	var part := recovery_part(text)
 	check(part == recovery_sentence(unmeasured, unmeasured), "summary without records: " + part)
+	check(text == part + tr("RUST_INDUSTRY_SOLVAY_UNESTIMATED"), "the summary says why there is no cost: " + text)
 	check(not RegEx.create_from_string("[0-9]").search(part), "no recovery number without records")
 	check(not text.contains("80.0%") and not text.contains("99.5%"), "no M12c fixed pair")
 	for stage in ["before", "after"]:
-		var model := float(compared[stage].recovery) * 100.0
-		check(not text.contains("%.1f%%" % model) and not text.contains("%.2f%%" % model), stage + ": the model's recovery %.2f %% is not shown" % model)
+		check(compared[stage].recovery == null, stage + ": no model recovery in the data")
 	check(view.map_title.text.is_empty(), "no recovery over the map without records")
+	view.select_candidate(candidate)
+	check(view.selected().get("unestimated", false), "the shore site is unestimated")
+	check(view.selected_total.text == tr("location_study.render_stage.selected_total_text_2") % "？", "the total is 「？」: " + view.selected_total.text)
+	check(view.recovery_note.visible and view.recovery_note.text == tr("location_study.render_stage.unestimated"), "the breakdown says why: " + view.recovery_note.text)
+	check(view.legend.text.contains(tr("location_study.render_stage.legend_unestimated")), "the legend explains 「？」")
+	await shot("unrecorded", "loc1")
 	var rows := branch_rows(view)
 	check(rows.count(tr("location_study.render_branches.unmeasured")) == 2 and not RegEx.create_from_string("[0-9]").search(rows.get_slice("\n", 0) + rows.get_slice("\n", 1)), "break-even rows without records: " + rows)
-	view.select_candidate(candidate)
 	await show_summary(view)
 	await shot("location-unmeasured")
+	# Both processes: the known (sulfate) process only, 「？」 beside it.
+	view.route.select(0)
+	compared = render_recorded(view)
+	if compared.is_empty(): return
+	view.select_candidate(int(compared.after.best_id))
+	var item: Dictionary = view.selected()
+	check(str(item.get("route", "")) == "leblanc" and item.has("total_cost_per_t") and item.get("unestimated_routes", []) == ["solvay"], "both: the cheaper known process, the ammonia process marked")
+	for stage in ["before", "after"]:
+		for alternative: Dictionary in compared[stage].alternatives:
+			check(alternative.route == "leblanc", stage + ": no ammonia-process alternative without records")
+	check(view.recovery_note.text == tr("location_study.render_stage.unestimated") and view.legend.text.contains(tr("location_study.render_stage.legend_unestimated")), "both: the breakdown and the legend say why")
+	check(view.explanation.text.contains(tr("RUST_INDUSTRY_SOLVAY_UNESTIMATED")) and view.explanation.text.contains(tr("RUST_INDUSTRY_COMPARISON_SUMMARY").get_slice("{", 0)), "both: the summary compares the known process and says why")
+	await shot("unrecorded-both", "loc1")
+	view.route.select(2)
+	render_recorded(view)
 	# Records: a factory built on the default conditions, run four days.
 	view.select_candidate(candidate)
 	view.capacity_factor = 0.1
@@ -303,9 +337,21 @@ func location_summary() -> void:
 	var row_head: String = tr("location_study.render_branches.text").get_slice("%s", 0) + shown_after
 	check(rows.count(row_head) == 2 and not rows.contains(tr("location_study.render_branches.unmeasured")), "break-even rows with records: " + rows)
 	check(view.map_title.text == tr("location_study.render_stage.map_title_text") % (float(after.fraction) * 100.0), "the map shows the recorded estimate")
+	# LOC1: the costs are those at the recorded estimate.
+	check(compared.after.recovery == after.fraction and compared.before.recovery == before.fraction, "the costs use the recorded estimates")
+	check(compared.after.best != null and not compared.after.unestimated, "costs with records")
 	view.select_candidate(candidate)
+	check(view.selected().has("total_cost_per_t") and view.recovery_note.text == tr("location_study.render_stage.recovery_estimate") % shown_after, "the breakdown's recovery row: " + view.recovery_note.text)
+	check(not view.legend.text.contains(tr("location_study.render_stage.legend_unestimated")), "no 「？」 item with records")
+	await shot("recorded", "loc1")
 	await show_summary(view)
 	await shot("location-recorded")
+	# The actual screen with the records: the same sentence.
+	view.refresh()
+	await settle()
+	check(view.explanation.text == recovery_sentence(shown_before, shown_after), "actual screen summary with records: " + view.explanation.text)
+	await show_summary(view)
+	await shot("actual-summary", "loc1")
 	# Other conditions for 研究後 (the improved ones, unrecorded): 研究前
 	# keeps its estimate, 研究後 has no number.
 	var options: Dictionary = view.options()
@@ -315,3 +361,4 @@ func location_summary() -> void:
 	part = recovery_part(str(compared.explanation))
 	check(compared.after.prediction.fraction == null, "the improved conditions have no estimate")
 	check(part == recovery_sentence(shown_before, unmeasured), "after stage without records has no number: " + part)
+	check(compared.after.unestimated and compared.after.best == null and compared.before.best != null, "LOC1: the unrecorded after conditions have no ammonia-process cost, the recorded before ones do")

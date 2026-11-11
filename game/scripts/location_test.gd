@@ -59,9 +59,27 @@ func run() -> void:
 	var defaults: Dictionary = recovery.get_state().default_conditions
 	var improved: Dictionary = JSON.parse_string(recovery.improved_conditions())
 	session.start_demo(0x4348454d)
-	var operating: Dictionary = session.evaluate({"before_conditions":JSON.stringify(defaults), "after_conditions":JSON.stringify(improved)})
+	var conditions := {"before_conditions":JSON.stringify(defaults), "after_conditions":JSON.stringify(improved)}
+	# LOC1: without records of the conditions the ammonia process has no cost.
+	var unrecorded: Dictionary = session.evaluate(conditions)
+	check(unrecorded.get("ok",false) and unrecorded.before.unestimated and unrecorded.after.unestimated,"unrecorded operating conditions are not estimated")
+	check(unrecorded.before.recovery == null and unrecorded.after.recovery == null,"no model recovery without records")
+	for stage: Dictionary in [unrecorded.before,unrecorded.after]:
+		for alternative: Dictionary in stage.alternatives:
+			check(alternative.route == "leblanc","no ammonia-process cost without records")
+		for candidate: Dictionary in stage.candidates:
+			check(candidate.get("unestimated_routes",[]) == ["solvay"],"every site marks the unestimated ammonia process")
+	for branch: Dictionary in unrecorded.break_even:
+		check(branch.unestimated and branch.ammonia_price_per_kg == null and branch.solvay_cost_without_ammonia == null,"no ammonia-process break-even without records")
+	# Records of the default and improved conditions at the model's values
+	# (tests/fixtures/loc1_m12ui_notebook.json, kept current by the Rust test
+	# m12ui_notebook_fixture_is_current): the costs equal the model's.
+	var records: RefCounted = ClassDB.instantiate("NotebookSession")
+	check(records.restore_json(FileAccess.get_file_as_string("res://tests/fixtures/loc1_m12ui_notebook.json")).get("ok",false),"recorded operating conditions load")
+	var operating: Dictionary = session.evaluate_recorded(conditions, records)
 	check(operating.get("ok",false),"shared chemical operating conditions evaluate")
-	check(operating.before.recovery < operating.after.recovery,"operating conditions produce recovery without research flag")
+	check(operating.before.recovery != null and operating.before.recovery < operating.after.recovery,"operating conditions produce recovery without research flag")
+	check(operating.before.recovery == operating.before.prediction.fraction and operating.after.recovery == operating.after.prediction.fraction,"the costs use the recorded estimates")
 	# T1b.1/T1c (docs/logistics/T1b.md 11, T1c.md): the lake shore's site
 	# stands 1 m above the water (0.9 km inland) and takes its fresh water from
 	# the construction's default intake (OPS1). Facts that do not hang on the
