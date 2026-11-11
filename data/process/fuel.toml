@@ -1,0 +1,77 @@
+# PROC1 (docs/process/PROC1.md): furnace/boiler efficiencies, the empirical
+# excess of the black-ash mixing coal and the engine house of the soda
+# processes. Rules, not saved state: every factory (old saves too) uses them.
+# The efficiencies are back-calculated: historical fuel per unit of material
+# (Lunge 1880, read on page images 2026-11-12) against the model's own heat
+# duty at the same basis. They are NOT tuned to any total.
+#   coal 25.8 MJ/kg (data/process/parameters.toml coal, IPCC 2006 Vol.2
+#   Table 1.2 other bituminous coal NCV); coke 28.2 MJ/kg (same table, coke
+#   oven coke NCV); pure-carbon fuel surrogate 32.76 MJ/kg (393,509 J/mol C).
+#   "Sulphate" (commercial salt cake, ~95-97 % Na2SO4) is taken as Na2SO4 (E).
+schema_version = 1
+classification = "historical_back_calculation"
+source = "Lunge, Sulphuric Acid and Alkali, 1st ed. vol. II and III (1880), archive.org atheoreticaland01lunggoog / atheoreticaland03lunggoog; D. K. Clark, Manual of Rules, Tables and Data (1877), amanualrulestab00clargoog; Rankine, Manual of the Steam Engine (1874), amanualsteameng00bambgoog; docs/process/PROC1.md"
+
+[leblanc]
+# D: Lunge II p.126 (A): a good English works, long period, per 100 lb
+# sulphate: pan coal 15.1 lb + open-roaster coke 23 lb = 10.382 GJ/t sulphate.
+# Model duty 1.2622 GJ/t Na2SO4 -> 0.1216. Range 0.11-0.18 (Lunge's own
+# 12 lb + 14.3 lb; blind roasters with waste-heat pans 28-46 coal, p.127).
+salt_cake_furnace_efficiency = 0.1216
+# D: the black-ash furnace and the boiling down of the tank liquor are one
+# heat system (pans on the furnace's waste heat, II pp.402-403, 508-509, A).
+# Historical heat: 13 cwt good firing coal per ton sulphate "includes boiling
+# down all the liquor" (II p.402, A) plus the mixing coal that burns in the
+# furnace (below). Model duty: black-ash furnace (after the charge carbon
+# burn) + evaporator, per t Na2SO4. Derivation in PROC1.md 2.1.1; checked by
+# crates/chemifacta-process/tests/proc1.rs.
+black_ash_and_boil_down_efficiency = 0.3800
+# A: Kolb's mixture, II p.376: 100 pure Na2SO4, 94 CaCO3, 44 C (= 52.5
+# bituminous coal); "for hand furnaces the average mixture is still about
+# the same as that indicated by Leblanc" (100 sulphate, 100 chalk, 50
+# charcoal). Stoichiometric Na2SO4 + 2 C needs 0.1691: the mechanism. The
+# rest (2.6x in total) is the empirical excess.
+mixing_carbon_kg_per_kg_sodium_sulfate = 0.44
+# A: carbon in good black-ash balls 4.263 % and 4.483 % (Davis, II p.452);
+# mean. Excess charge carbon above this burns in the furnace as fuel.
+black_ash_retained_carbon_mass_fraction = 0.04373
+
+[ammonia]
+# D: Solvay 1874 (III p.34, A; BAL6 H2): 250 kg coke and 2,155 kg limestone
+# per t of 57-58 % ash -> 116.0 kg coke (3.271 GJ) per t limestone; model
+# duty 2.6866 GJ/t limestone -> 0.8212. The upper end: Aalborg (III p.45)
+# 0.381, Honigmann (III p.36, coke maybe also for the calciner) 0.272.
+lime_kiln_efficiency = 0.8212
+# D: boiler of the engine house and still. Clark p.815 (A): average practice
+# of portable-engine boilers, 10 lb water from and at 212 F per lb of good
+# coal; Rankine p.277 (OCR): theoretical evaporative power E = 15 C, about
+# 15 lb for good coal -> 10/15. Rankine's worked example (p.392) uses 0.54.
+boiler_efficiency = 0.6667
+# E: no historical breakdown found; unchanged from the pre-PROC1 value.
+bicarbonate_kiln_efficiency = 0.65
+# A: III p.16, the kiln gas is "compressed to 1 3/4 atmosphere over and
+# above the ordinary pressure" -> pressure ratio 2.75; towers of 36-53 ft
+# take the gas at 1 1/2 to 2 atmospheres (III p.15).
+compression_pressure_ratio = 2.75
+# A: III p.16, the kiln gas has "up to 30 per cent. (on the average at least
+# 25 per cent.) by volume" of CO2; the rest is taken as air nitrogen (E).
+kiln_gas_co2_mole_fraction = 0.25
+# E: the calciner is fired from outside (III pp.18-21); its gas is CO2.
+calciner_gas_co2_mole_fraction = 1.0
+# A: Clark pp.926-927, indicated air-cylinder / steam-cylinder horse-power
+# of blowing engines: 0.89 (Lackenby), 0.72 (Briggs), 0.81 and 0.835
+# (Cockerill); mean 0.81.
+blowing_engine_efficiency = 0.81
+# A: Clark p.944, reciprocating pumps "ordinarily, it is not more than 75
+# per cent" (Davison's brewery pumps on indicated horse-power: mean 66.5 %).
+pump_efficiency = 0.75
+# A: III p.15, the carbonating tower is 15 superposed cylinders 1 m high
+# (36-53 ft). Used as the lift of the circulating liquor fed to the still
+# (mother liquor and lime milk; the still's own height is not stated: E).
+tower_liquor_head_m = 15.0
+
+[engine]
+# A: Clark p.890 Table 304, single cylinder with steam-jacket,
+# non-condensing, 70 lb/in2: 24 lb of steam (water from the boiler) per
+# indicated horse-power per hour ("most efficient" practice).
+steam_lb_per_indicated_horsepower_hour = 24.0

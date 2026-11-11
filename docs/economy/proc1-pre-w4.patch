@@ -1,0 +1,947 @@
+diff --git a/crates/chemifacta-process/src/chemical_unit.rs b/crates/chemifacta-process/src/chemical_unit.rs
+index cf5d4d2..6ca594a 100644
+--- a/crates/chemifacta-process/src/chemical_unit.rs
++++ b/crates/chemifacta-process/src/chemical_unit.rs
+@@ -63,9 +63,62 @@ pub enum ChemicalUnit {
+         operation: Box<ChemicalUnit>,
+         efficiency: f64,
+         carbon_price_per_kg: f64,
++        /// PROC1: carbon already in the charge that burns in the same furnace
++        /// (the empirical excess of the black-ash mixing coal). `Some(w)`: the
++        /// hot solids keep carbon at mass fraction `w` (a measured analysis of
++        /// the product); the rest burns to CO2 with air and counts as fuel at
++        /// `efficiency`, so purchased fuel covers only the remainder.
++        charge_carbon_retained_mass_fraction: Option<f64>,
++    },
++    /// PROC1 engine house with a steam-heated operation: one boiler raises
++    /// steam for the steam engines that drive the listed machines, and the
++    /// engines' exhaust steam heats `operation` (Lunge 1880 III pp.26-27, 37).
++    /// Inputs: the operation's, then one pass-through stream per drive.
++    /// Outputs: the operation's, then the same pass-through streams unchanged
++    /// (pressure is not carried by streams; the work is computed, not stored).
++    /// `feed_lift` acts on the operation's first input (its feed is pumped).
++    /// Boiler heat = max(engine steam heat, operation heat + indicated work).
++    EngineHouse {
++        operation: Box<ChemicalUnit>,
++        boiler_efficiency: f64,
++        carbon_price_per_kg: f64,
++        engine: SteamEngine,
++        drives: Vec<Drive>,
++        feed_lift: Option<Drive>,
++    },
++}
++
++/// Steam engine of the engine house (PROC1, docs/process/PROC1.md).
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub struct SteamEngine {
++    /// Boiler steam consumed per joule of indicated work, kg/J.
++    pub steam_kg_per_indicated_j: f64,
++}
++
++/// A machine driven by the engine house, acting on one pass-through stream.
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub enum Drive {
++    /// One-stage adiabatic compression of an ideal gas (constant Cp at the
++    /// inlet temperature) by `pressure_ratio`. `co2_mole_fraction` is the CO2
++    /// content of the gas actually drawn: the remainder is air nitrogen that
++    /// the model's pure-CO2 stream does not carry, compressed all the same.
++    /// Indicated (steam-side) work = gas work / `machine_efficiency`.
++    Compress {
++        pressure_ratio: f64,
++        co2_mole_fraction: f64,
++        machine_efficiency: f64,
++    },
++    /// Lift of the whole stream mass by `head_m`; indicated work = m g h /
++    /// `machine_efficiency`.
++    Lift {
++        head_m: f64,
++        machine_efficiency: f64,
+     },
+ }
+ 
++/// Standard gravity, m/s^2.
++const GRAVITY: f64 = 9.80665;
++
+ impl ChemicalUnit {
+     pub fn port_counts(&self) -> (usize, usize) {
+         match self {
+@@ -73,9 +126,55 @@ impl ChemicalUnit {
+             Self::MixAt { .. } => (usize::MAX, 1),
+             Self::Select { .. } | Self::Makeup { .. } | Self::EvaporateWater { .. } => (1, 2),
+             Self::Fired { operation, .. } => operation.port_counts(),
++            Self::EngineHouse {
++                operation, drives, ..
++            } => {
++                let (i, o) = operation.port_counts();
++                (
++                    i.saturating_add(drives.len()),
++                    o.saturating_add(drives.len()),
++                )
++            }
+             _ => (1, 1),
+         }
+     }
++    /// PROC1: indicated (steam-side) work per second of an engine house's
++    /// drives, W, for its full input list. Zero for every other unit.
++    pub fn indicated_work_w(
++        &self,
++        model: &ProcessModel,
++        inputs: &[Stream],
++    ) -> Result<f64, ProcessError> {
++        let Self::EngineHouse {
++            operation,
++            drives,
++            feed_lift,
++            ..
++        } = self
++        else {
++            return Ok(0.0);
++        };
++        let (nin, _) = operation.port_counts();
++        require(
++            nin != usize::MAX && nin > 0 && inputs.len() == nin + drives.len(),
++            "engine house port count",
++        )?;
++        let feed = match feed_lift {
++            Some(lift @ Drive::Lift { .. }) => drive_work(model, lift, &inputs[0])?,
++            Some(Drive::Compress { .. }) => {
++                return Err(ProcessError::Invalid(
++                    "engine house feed must be lifted".into(),
++                ));
++            }
++            None => 0.0,
++        };
++        drives
++            .iter()
++            .zip(&inputs[nin..])
++            .try_fold(feed, |w, (drive, stream)| {
++                Ok(w + drive_work(model, drive, stream)?)
++            })
++    }
+     pub fn evaluate(
+         &self,
+         model: &ProcessModel,
+@@ -102,6 +201,7 @@ impl ChemicalUnit {
+             operation,
+             efficiency,
+             carbon_price_per_kg,
++            charge_carbon_retained_mass_fraction,
+         } = self
+         {
+             require(
+@@ -109,45 +209,128 @@ impl ChemicalUnit {
+                 "invalid fired utility",
+             )?;
+             require(
+-                !matches!(operation.as_ref(), Self::Fired { .. }),
++                charge_carbon_retained_mass_fraction.is_none_or(|w| fraction(w) && w < 1.0),
++                "invalid retained charge carbon fraction",
++            )?;
++            require(
++                !matches!(
++                    operation.as_ref(),
++                    Self::Fired { .. } | Self::EngineHouse { .. }
++                ),
+                 "nested fired utilities",
+             )?;
+             let mut r = operation.evaluate(model, inputs)?;
+-            if r.external_heat.0 > 0.0 {
++            // PROC1: excess charge carbon burns in this furnace (Lunge 1880
++            // II p.403); it leaves the hot product and replaces bought fuel.
++            let mut charge_burn = 0.0;
++            if let Some(w) = charge_carbon_retained_mass_fraction {
+                 let carbon = model.species("C", Phase::Solid)?;
+-                let oxygen = model.species("O2", Phase::Gas)?;
+-                let co2 = model.species("CO2", Phase::Gas)?;
+-                let dh = db
+-                    .state(&co2, Temperature(298.15))
+-                    .map_err(chemistry)?
+-                    .h_j_per_mol
+-                    - db.state(&carbon, Temperature(298.15))
+-                        .map_err(chemistry)?
+-                        .h_j_per_mol
+-                    - db.state(&oxygen, Temperature(298.15))
++                let out = r
++                    .outputs
++                    .first_mut()
++                    .ok_or_else(|| ProcessError::Invalid("charge carbon outlet".into()))?;
++                let mut other_solids_kg = 0.0;
++                for (s, n) in out.rates.amounts() {
++                    if s.phase() == Phase::Solid && *s != carbon {
++                        other_solids_kg += n.0
++                            * s.formula()
++                                .molar_mass(&model.elements)
++                                .map_err(chemistry)?
++                                .0;
++                    }
++                }
++                let present = out.rates.amount(&carbon).0;
++                let retained = w / (1.0 - w) * other_solids_kg / model.molar_mass("C")?;
++                charge_burn = (present - retained).max(0.0);
++                if charge_burn > 0.0 {
++                    // The burnt carbon no longer leaves hot with the product.
++                    let h = db
++                        .state(&carbon, out.temperature)
+                         .map_err(chemistry)?
+                         .h_j_per_mol;
+-                require(dh < 0.0, "nonexothermic carbon fuel")?;
+-                let n = r.external_heat.0 / (*efficiency * -dh);
+-                let mut reactants = model.empty_stream();
+-                reactants.set_flow(carbon, MolarFlow(n))?;
+-                reactants.set_flow(oxygen, MolarFlow(n))?;
+-                let mut flue = model.empty_stream();
+-                flue.set_flow(co2, MolarFlow(n))?;
+-                let lhv = n * -dh;
++                    out.set_flow(carbon, MolarFlow(present - charge_burn))?;
++                    r.external_heat.0 -= charge_burn * h;
++                }
++            }
++            if r.external_heat.0 > 0.0 || charge_burn > 0.0 {
++                let need = r.external_heat.0.max(0.0);
++                let dh = carbon_combustion_enthalpy(model, db)?;
++                let total = need / (*efficiency * -dh);
++                let bought = (total - charge_burn).max(0.0);
++                let burnt = bought + charge_burn;
++                let lhv = burnt * -dh;
++                r.combustion = Some(graphite_combustion(
++                    model,
++                    bought,
++                    burnt,
++                    lhv,
++                    *carbon_price_per_kg,
++                )?);
+                 r.rejected_heat.0 += lhv - r.external_heat.0;
+                 r.external_heat = Power(0.0);
+-                r.combustion = Some(Combustion {
+-                    reactants,
+-                    flue,
+-                    oxygen_from_air: MolarFlow(n),
+-                    co2: crate::MassFlow(n * model.molar_mass("CO2")?),
+-                    lower_heating_power: Power(lhv),
+-                    chemical_power: Power(0.0),
+-                    fuel_cost_per_s: n * model.molar_mass("C")? * carbon_price_per_kg,
+-                });
+             }
+             r.warnings.push("Game simplification: pure graphite fuel, constant furnace efficiency; no nitrogen/ash/CO, air preheat, pressure work or heat integration".into());
++            if charge_carbon_retained_mass_fraction.is_some() {
++                r.warnings.push("PROC1 empirical: excess charge carbon beyond the measured retained fraction burns in the furnace and counts as fuel at the furnace efficiency".into());
++            }
++            check(model, inputs, &r)?;
++            return Ok(r);
++        }
++        if let Self::EngineHouse {
++            operation,
++            boiler_efficiency,
++            carbon_price_per_kg,
++            engine,
++            ..
++        } = self
++        {
++            require(
++                fraction(*boiler_efficiency)
++                    && *boiler_efficiency > 0.0
++                    && nonnegative(*carbon_price_per_kg)
++                    && engine.steam_kg_per_indicated_j.is_finite()
++                    && engine.steam_kg_per_indicated_j > 0.0,
++                "invalid engine house",
++            )?;
++            require(
++                !matches!(
++                    operation.as_ref(),
++                    Self::Fired { .. } | Self::EngineHouse { .. }
++                ),
++                "nested fired utilities",
++            )?;
++            let (nin, _) = operation.port_counts();
++            require(nin != usize::MAX, "engine house operation port count")?;
++            let work = self.indicated_work_w(model, inputs)?;
++            let mut r = operation.evaluate(model, &inputs[..nin])?;
++            // Boiler water at 298.15 K raised to steam at 373.15 K (the still's
++            // own steam basis; boiler pressure and superheat are not modelled).
++            let steam_h = db
++                .state(&model.species("H2O", Phase::Gas)?, Temperature(373.15))
++                .map_err(chemistry)?
++                .h_j_per_mol
++                - db.state(&model.species("H2O", Phase::Liquid)?, Temperature(298.15))
++                    .map_err(chemistry)?
++                    .h_j_per_mol;
++            let engine_steam_heat =
++                work * engine.steam_kg_per_indicated_j / model.molar_mass("H2O")? * steam_h;
++            let process_heat = r.external_heat.0.max(0.0);
++            // Exhaust steam (engine steam heat - work) heats the operation first.
++            let boiler_heat = engine_steam_heat.max(process_heat + work);
++            if boiler_heat > 0.0 {
++                let dh = carbon_combustion_enthalpy(model, db)?;
++                let n = boiler_heat / (*boiler_efficiency * -dh);
++                let lhv = n * -dh;
++                r.combustion = Some(graphite_combustion(model, n, n, lhv, *carbon_price_per_kg)?);
++                // Work ends as heat in the cooled gas/liquid; surplus exhaust is
++                // condensed (closed boiler-water loop). Both are rejected heat.
++                r.rejected_heat.0 += lhv - process_heat;
++                r.external_heat.0 -= process_heat;
++            }
++            r.outputs.extend(inputs[nin..].iter().cloned());
++            r.warnings.push(format!(
++                "PROC1: engine house, indicated work {work:.6e} W; boiler heat = max(engine steam heat, operation heat + work); exhaust steam heats the operation; no steam pressure/superheat, engine radiation or steam-side water balance"
++            ));
+             check(model, inputs, &r)?;
+             return Ok(r);
+         }
+@@ -357,7 +540,9 @@ impl ChemicalUnit {
+                 r.outputs = vec![residue, vapor];
+                 r.warnings.push("Game simplification: imposed evaporation and frozen solute composition; no boiling/flash/solubility selection".into());
+             }
+-            Self::Fired { .. } => return Err(ProcessError::Invalid("utility dispatch".into())),
++            Self::Fired { .. } | Self::EngineHouse { .. } => {
++                return Err(ProcessError::Invalid("utility dispatch".into()));
++            }
+         }
+         let hin = enthalpy(model, inputs)?
+             + r.source_feed
+@@ -368,6 +553,110 @@ impl ChemicalUnit {
+         Ok(r)
+     }
+ }
++/// C(graphite) + O2(g) -> CO2(g) at 298.15 K, J/mol (negative).
++fn carbon_combustion_enthalpy(
++    model: &ProcessModel,
++    db: &chemifacta_core::high_temperature::HighTemperatureDatabase,
++) -> Result<f64, ProcessError> {
++    let h = |f: &str, p: Phase| -> Result<f64, ProcessError> {
++        Ok(db
++            .state(&model.species(f, p)?, Temperature(298.15))
++            .map_err(chemistry)?
++            .h_j_per_mol)
++    };
++    let dh = h("CO2", Phase::Gas)? - h("C", Phase::Solid)? - h("O2", Phase::Gas)?;
++    require(dh < 0.0, "nonexothermic carbon fuel")?;
++    Ok(dh)
++}
++/// Combustion record: `bought` mol/s of graphite enter as fuel, `burnt` mol/s
++/// (bought + charge carbon) burn with O2 from air to CO2.
++fn graphite_combustion(
++    model: &ProcessModel,
++    bought: f64,
++    burnt: f64,
++    lhv: f64,
++    carbon_price_per_kg: f64,
++) -> Result<Combustion, ProcessError> {
++    let mut reactants = model.empty_stream();
++    reactants.set_flow(model.species("C", Phase::Solid)?, MolarFlow(bought))?;
++    reactants.set_flow(model.species("O2", Phase::Gas)?, MolarFlow(burnt))?;
++    let mut flue = model.empty_stream();
++    flue.set_flow(model.species("CO2", Phase::Gas)?, MolarFlow(burnt))?;
++    Ok(Combustion {
++        reactants,
++        flue,
++        oxygen_from_air: MolarFlow(burnt),
++        co2: crate::MassFlow(burnt * model.molar_mass("CO2")?),
++        lower_heating_power: Power(lhv),
++        chemical_power: Power(0.0),
++        fuel_cost_per_s: bought * model.molar_mass("C")? * carbon_price_per_kg,
++    })
++}
++/// Indicated work (W) of one drive on its pass-through stream.
++fn drive_work(model: &ProcessModel, drive: &Drive, stream: &Stream) -> Result<f64, ProcessError> {
++    match *drive {
++        Drive::Compress {
++            pressure_ratio,
++            co2_mole_fraction,
++            machine_efficiency,
++        } => {
++            require(
++                pressure_ratio.is_finite()
++                    && pressure_ratio >= 1.0
++                    && fraction(co2_mole_fraction)
++                    && co2_mole_fraction > 0.0
++                    && fraction(machine_efficiency)
++                    && machine_efficiency > 0.0,
++                "invalid compression drive",
++            )?;
++            let db = model.thermochemistry.as_ref().ok_or_else(|| {
++                ProcessError::Invalid("compression requires standard enthalpy mode".into())
++            })?;
++            let cp = |s: &Species| -> Result<f64, ProcessError> {
++                db.state(s, stream.temperature)
++                    .map_err(chemistry)?
++                    .cp_j_per_mol_k
++                    .ok_or_else(|| ProcessError::Invalid(format!("missing Cp: {s:?}")))
++            };
++            let co2 = model.species("CO2", Phase::Gas)?;
++            let nitrogen = model.species("N2", Phase::Gas)?;
++            let (mut n, mut ncp) = (0.0, 0.0);
++            for (s, a) in stream.rates.amounts() {
++                if a.0 == 0.0 {
++                    continue;
++                }
++                require(
++                    s.phase() == Phase::Gas,
++                    "compression drive needs a gas stream",
++                )?;
++                n += a.0;
++                ncp += a.0 * cp(s)?;
++            }
++            let inert = stream.rates.amount(&co2).0 * (1.0 - co2_mole_fraction) / co2_mole_fraction;
++            n += inert;
++            ncp += inert * cp(&nitrogen)?;
++            if n <= 0.0 {
++                return Ok(0.0);
++            }
++            let cp_mix = ncp / n;
++            let r = chemifacta_core::thermo::GAS_CONSTANT_J_PER_MOL_K;
++            require(cp_mix > r, "invalid gas heat capacity")?;
++            let exponent = r / cp_mix;
++            let gas = n * cp_mix * stream.temperature.0 * (pressure_ratio.powf(exponent) - 1.0);
++            Ok(gas / machine_efficiency)
++        }
++        Drive::Lift {
++            head_m,
++            machine_efficiency,
++        } => {
++            require(
++                nonnegative(head_m) && fraction(machine_efficiency) && machine_efficiency > 0.0,
++                "invalid lift drive",
++            )?;
++            Ok(stream.mass_flow(model)?.0 * GRAVITY * head_m / machine_efficiency)
++        }
++    }
++}
+ fn add(stream: &mut Stream, s: &Species, n: f64) -> Result<(), ProcessError> {
+     stream.set_flow(s.clone(), MolarFlow(stream.rates.amount(s).0 + n))
+ }
+diff --git a/crates/chemifacta-process/src/soda.rs b/crates/chemifacta-process/src/soda.rs
+index 8db4823..692d458 100644
+--- a/crates/chemifacta-process/src/soda.rs
++++ b/crates/chemifacta-process/src/soda.rs
+@@ -3,7 +3,7 @@
+ use crate::{
+     Dimensions, Flowsheet, MolarFlow, Node, ProcessError, ProcessModel, Scale, SolveOptions,
+     SteadyState, Stream, Unit,
+-    chemical_unit::ChemicalUnit as C,
++    chemical_unit::{ChemicalUnit as C, Drive, SteamEngine},
+     model::{chemistry, fraction, nonnegative, require},
+ };
+ use chemifacta_core::{
+@@ -35,9 +35,120 @@ pub struct SodaSettings {
+     pub carbonation_temperature_k: f64,
+     pub bicarbonate_calcination_temperature_k: f64,
+     pub limestone_calcination_temperature_k: f64,
++    /// The fuel model of this train, saved with every factory.
++    /// `0.0` (with `solvay_furnace_efficiency` also 0): **PROC1**, the
++    /// per-apparatus rules of data/process/fuel.toml (docs/process/PROC1.md).
++    /// Every newly built factory uses it (the default).
++    /// Nonzero: **pre-PROC1 compatibility mode**, the single furnace
++    /// efficiency of M12b (old saves and frozen fixtures store 0.45/0.65). It
++    /// only keeps older, less faithful saves readable; it is not a game rule
++    /// (same pattern as the R1 legacy recovery scalar, `ammonia_recovery`).
+     pub leblanc_furnace_efficiency: f64,
++    /// See `leblanc_furnace_efficiency` (pre-PROC1 0.65; PROC1 0.0).
+     pub solvay_furnace_efficiency: f64,
+ }
++
++/// Which fuel model a train uses (debug/read API; no gameplay branching).
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub enum FuelModel {
++    /// PROC1 per-apparatus efficiencies, mixing-coal excess, engine house.
++    Proc1,
++    /// Pre-PROC1 compatibility mode for old saves: one efficiency per route,
++    /// stoichiometric-plus-10 % mixing carbon, no motive power.
++    PreProc1 { leblanc: f64, solvay: f64 },
++}
++
++/// PROC1 efficiencies, empirical mixing-coal excess and engine house
++/// (data/process/fuel.toml, sources and derivations in docs/process/PROC1.md).
++#[derive(Debug, Clone, PartialEq, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct FuelData {
++    pub schema_version: u32,
++    pub classification: String,
++    pub source: String,
++    pub leblanc: LeblancFuel,
++    pub ammonia: AmmoniaFuel,
++    pub engine: EngineData,
++}
++#[derive(Debug, Clone, PartialEq, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct LeblancFuel {
++    pub salt_cake_furnace_efficiency: f64,
++    pub black_ash_and_boil_down_efficiency: f64,
++    pub mixing_carbon_kg_per_kg_sodium_sulfate: f64,
++    pub black_ash_retained_carbon_mass_fraction: f64,
++}
++#[derive(Debug, Clone, PartialEq, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct AmmoniaFuel {
++    pub lime_kiln_efficiency: f64,
++    pub boiler_efficiency: f64,
++    pub bicarbonate_kiln_efficiency: f64,
++    pub compression_pressure_ratio: f64,
++    pub kiln_gas_co2_mole_fraction: f64,
++    pub calciner_gas_co2_mole_fraction: f64,
++    pub blowing_engine_efficiency: f64,
++    pub pump_efficiency: f64,
++    pub tower_liquor_head_m: f64,
++}
++#[derive(Debug, Clone, PartialEq, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct EngineData {
++    pub steam_lb_per_indicated_horsepower_hour: f64,
++}
++/// Avoirdupois pound, kg.
++const POUND_KG: f64 = 0.453_592_37;
++/// Imperial (mechanical) horse-power hour, J (550 ft lbf/s x 3600 s).
++const HORSEPOWER_HOUR_J: f64 = 745.699_871_582_270_2 * 3600.0;
++impl FuelData {
++    pub fn builtin() -> Result<Self, ProcessError> {
++        let d: Self =
++            toml::from_str(include_str!("../../../data/process/fuel.toml")).map_err(chemistry)?;
++        require(
++            d.schema_version == 1
++                && d.classification == "historical_back_calculation"
++                && !d.source.trim().is_empty(),
++            "fuel data provenance",
++        )?;
++        d.validate()?;
++        Ok(d)
++    }
++    pub fn validate(&self) -> Result<(), ProcessError> {
++        let (l, a) = (&self.leblanc, &self.ammonia);
++        let positive_fraction = |x: f64| fraction(x) && x > 0.0;
++        require(
++            [
++                l.salt_cake_furnace_efficiency,
++                l.black_ash_and_boil_down_efficiency,
++                a.lime_kiln_efficiency,
++                a.boiler_efficiency,
++                a.bicarbonate_kiln_efficiency,
++                a.kiln_gas_co2_mole_fraction,
++                a.calciner_gas_co2_mole_fraction,
++                a.blowing_engine_efficiency,
++                a.pump_efficiency,
++            ]
++            .into_iter()
++            .all(positive_fraction)
++                && fraction(l.black_ash_retained_carbon_mass_fraction)
++                && l.black_ash_retained_carbon_mass_fraction < 1.0
++                && nonnegative(l.mixing_carbon_kg_per_kg_sodium_sulfate)
++                && a.compression_pressure_ratio.is_finite()
++                && a.compression_pressure_ratio >= 1.0
++                && nonnegative(a.tower_liquor_head_m)
++                && self
++                    .engine
++                    .steam_lb_per_indicated_horsepower_hour
++                    .is_finite()
++                && self.engine.steam_lb_per_indicated_horsepower_hour > 0.0,
++            "invalid fuel data",
++        )
++    }
++    /// Boiler steam per joule of indicated work, kg/J.
++    pub fn steam_kg_per_indicated_j(&self) -> f64 {
++        self.engine.steam_lb_per_indicated_horsepower_hour * POUND_KG / HORSEPOWER_HOUR_J
++    }
++}
+ impl Default for SodaSettings {
+     fn default() -> Self {
+         Self {
+@@ -50,8 +161,9 @@ impl Default for SodaSettings {
+             carbonation_temperature_k: 298.15,
+             bicarbonate_calcination_temperature_k: 450.0,
+             limestone_calcination_temperature_k: 1200.0,
+-            leblanc_furnace_efficiency: 0.45,
+-            solvay_furnace_efficiency: 0.65,
++            // PROC1 (0.0 = no single efficiency; fuel.toml applies).
++            leblanc_furnace_efficiency: 0.0,
++            solvay_furnace_efficiency: 0.0,
+         }
+     }
+ }
+@@ -157,8 +269,11 @@ impl SodaSettings {
+             .all(fraction)
+                 && self.leach_recovery > 0.0
+                 && self.black_ash_approach > 0.0
+-                && self.leblanc_furnace_efficiency > 0.0
+-                && self.solvay_furnace_efficiency > 0.0,
++                // Both 0 (PROC1) or both positive (pre-PROC1 compatibility).
++                && ((self.leblanc_furnace_efficiency == 0.0
++                    && self.solvay_furnace_efficiency == 0.0)
++                    || (self.leblanc_furnace_efficiency > 0.0
++                        && self.solvay_furnace_efficiency > 0.0)),
+             "invalid soda conversion/recovery/efficiency",
+         )?;
+         require(
+@@ -168,12 +283,34 @@ impl SodaSettings {
+             "soda temperature outside explicitly supported data",
+         )
+     }
++    /// The fuel model of this train (PROC1, or the pre-PROC1 compatibility
++    /// mode of old saves). Read API for developers and tests.
++    pub fn fuel_model(&self) -> FuelModel {
++        if self.leblanc_furnace_efficiency == 0.0 && self.solvay_furnace_efficiency == 0.0 {
++            FuelModel::Proc1
++        } else {
++            FuelModel::PreProc1 {
++                leblanc: self.leblanc_furnace_efficiency,
++                solvay: self.solvay_furnace_efficiency,
++            }
++        }
++    }
+     pub fn flowsheet(
+         &self,
+         model: &ProcessModel,
+         route: SodaRoute,
++    ) -> Result<Flowsheet, ProcessError> {
++        self.flowsheet_with(model, route, &FuelData::builtin()?)
++    }
++    /// The same flowsheet with explicit PROC1 fuel data (tests, comparisons).
++    pub fn flowsheet_with(
++        &self,
++        model: &ProcessModel,
++        route: SodaRoute,
++        fuel: &FuelData,
+     ) -> Result<Flowsheet, ProcessError> {
+         self.validate()?;
++        fuel.validate()?;
+         require(
+             model.thermochemistry.is_some(),
+             "soda preset requires ProcessModel::soda()",
+@@ -192,7 +329,51 @@ impl SodaSettings {
+             operation: Box::new(operation),
+             efficiency,
+             carbon_price_per_kg: prices.carbon_price_per_kg,
++            charge_carbon_retained_mass_fraction: None,
++        };
++        let (lf, af) = (&fuel.leblanc, &fuel.ammonia);
++        // Pre-PROC1 compatibility mode (old saves): exactly the M12b train.
++        let compat = match self.fuel_model() {
++            FuelModel::Proc1 => None,
++            FuelModel::PreProc1 { leblanc, solvay } => Some((leblanc, solvay)),
++        };
++        let eta = |proc1: f64, legacy: fn((f64, f64)) -> f64| compat.map_or(proc1, legacy);
++        let salt_cake_eta = eta(lf.salt_cake_furnace_efficiency, |c| c.0);
++        let black_ash_eta = eta(lf.black_ash_and_boil_down_efficiency, |c| c.0);
++        let bicarbonate_eta = eta(af.bicarbonate_kiln_efficiency, |c| c.1);
++        let lime_eta = eta(af.lime_kiln_efficiency, |c| c.1);
++        // PROC1: boiler + steam engines whose exhaust heats the ammonia still,
++        // driving the CO2 blowing engines and the liquor pump. The pumped
++        // liquor is the still's feed (mother liquor and lime milk, the same
++        // circulating liquor that came down the towers); the head is the
++        // carbonating tower's (E: the still's height is not stated).
++        let engine_house = |operation: C| C::EngineHouse {
++            operation: Box::new(operation),
++            boiler_efficiency: af.boiler_efficiency,
++            carbon_price_per_kg: prices.carbon_price_per_kg,
++            engine: SteamEngine {
++                steam_kg_per_indicated_j: fuel.steam_kg_per_indicated_j(),
++            },
++            drives: vec![
++                Drive::Compress {
++                    pressure_ratio: af.compression_pressure_ratio,
++                    co2_mole_fraction: af.kiln_gas_co2_mole_fraction,
++                    machine_efficiency: af.blowing_engine_efficiency,
++                },
++                Drive::Compress {
++                    pressure_ratio: af.compression_pressure_ratio,
++                    co2_mole_fraction: af.calciner_gas_co2_mole_fraction,
++                    machine_efficiency: af.blowing_engine_efficiency,
++                },
++            ],
++            feed_lift: Some(Drive::Lift {
++                head_m: af.tower_liquor_head_m,
++                machine_efficiency: af.pump_efficiency,
++            }),
+         };
++        // Pass-through streams of the engine house, in drive order.
++        let driven_in = ["lime-co2-cooled", "calciner-co2"];
++        let driven_out = ["lime-co2-compressed", "calciner-co2-compressed"];
+         match route {
+             SodaRoute::Leblanc => {
+                 b.feed("salt", &[("NaCl", s, 2.1)])?;
+@@ -219,7 +400,7 @@ impl SodaSettings {
+                             conversion: 1.0,
+                             temperature: Temperature(800.0),
+                         },
+-                        self.leblanc_furnace_efficiency,
++                        salt_cake_eta,
+                     ),
+                     &["salt-cake-feed"],
+                     &["salt-cake-hot"],
+@@ -274,7 +455,16 @@ impl SodaSettings {
+                     &["hydrochloric-acid"],
+                 );
+                 b.feed("limestone", &[("CaCO3", s, 1.1)])?;
+-                b.feed("reducing-carbon", &[("C", s, 2.2)])?;
++                // Mixing coal per sulphate (1 mol Na2SO4 per mol acid fed):
++                // the stoichiometric 2 C plus the empirical excess (PROC1).
++                let mixing_carbon = match compat {
++                    Some(_) => 2.2,
++                    None => {
++                        lf.mixing_carbon_kg_per_kg_sodium_sulfate * model.molar_mass("Na2SO4")?
++                            / model.molar_mass("C")?
++                    }
++                };
++                b.feed("reducing-carbon", &[("C", s, mixing_carbon)])?;
+                 b.op(
+                     "black-ash-charge",
+                     C::MixAt { temperature: ref_t },
+@@ -283,17 +473,21 @@ impl SodaSettings {
+                 );
+                 b.op(
+                     "black-ash-furnace",
+-                    fired(
+-                        C::GasSolid {
++                    C::Fired {
++                        operation: Box::new(C::GasSolid {
+                             reaction: reaction(
+                                 &[("Na2SO4", s, 1), ("CaCO3", s, 1), ("C", s, 2)],
+                                 &[("Na2CO3", s, 1), ("CaS", s, 1), ("CO2", g, 2)],
+                             )?,
+                             temperature: Temperature(1000.0),
+                             approach: self.black_ash_approach,
+-                        },
+-                        self.leblanc_furnace_efficiency,
+-                    ),
++                        }),
++                        efficiency: black_ash_eta,
++                        carbon_price_per_kg: prices.carbon_price_per_kg,
++                        charge_carbon_retained_mass_fraction: compat
++                            .is_none()
++                            .then_some(lf.black_ash_retained_carbon_mass_fraction),
++                    },
+                     &["black-ash-feed"],
+                     &["black-ash-hot"],
+                 );
+@@ -380,7 +574,8 @@ impl SodaSettings {
+                             removal_fraction: 1.0,
+                             vapor_temperature: Temperature(373.15),
+                         },
+-                        self.leblanc_furnace_efficiency,
++                        // Boiled down by the black-ash furnace's waste heat.
++                        black_ash_eta,
+                     ),
+                     &["crystal-slurry"],
+                     &["dried-soda", "evaporated-water"],
+@@ -489,7 +684,7 @@ impl SodaSettings {
+                             temperature: Temperature(self.bicarbonate_calcination_temperature_k),
+                             approach: 1.0,
+                         },
+-                        self.solvay_furnace_efficiency,
++                        bicarbonate_eta,
+                     ),
+                     &["bicarbonate-cake"],
+                     &["calcined-hot"],
+@@ -547,7 +742,7 @@ impl SodaSettings {
+                             temperature: Temperature(self.limestone_calcination_temperature_k),
+                             approach: 1.0,
+                         },
+-                        self.solvay_furnace_efficiency,
++                        lime_eta,
+                     ),
+                     &["limestone"],
+                     &["lime-hot"],
+@@ -569,7 +764,11 @@ impl SodaSettings {
+                 b.op(
+                     "co2-recycle-mixer",
+                     C::MixAt { temperature: ref_t },
+-                    &["calciner-co2", "lime-co2-cooled"],
++                    &if compat.is_some() {
++                        ["calciner-co2", "lime-co2-cooled"]
++                    } else {
++                        ["calciner-co2-compressed", "lime-co2-compressed"]
++                    },
+                     &["co2-recycle"],
+                 );
+                 b.feed("slaking-water", &[("H2O", l, 5.0)])?;
+@@ -599,15 +798,23 @@ impl SodaSettings {
+                     &["recovery-feed"],
+                 );
+                 if let Some(conditions) = self.ammonia_recovery_conditions {
+-                    b.op(
+-                        "ammonia-stripper",
+-                        fired(
+-                            C::AmmoniaRecovery { conditions },
+-                            self.solvay_furnace_efficiency,
+-                        ),
+-                        &["recovery-feed"],
+-                        &["ammonia-recycle", "cacl2-effluent", "ammonia-vent"],
+-                    );
++                    let outputs = ["ammonia-recycle", "cacl2-effluent", "ammonia-vent"];
++                    let operation = C::AmmoniaRecovery { conditions };
++                    if let Some((_, solvay)) = compat {
++                        b.op(
++                            "ammonia-stripper",
++                            fired(operation, solvay),
++                            &["recovery-feed"],
++                            &outputs,
++                        );
++                    } else {
++                        b.op(
++                            "ammonia-stripper",
++                            engine_house(operation),
++                            &[&["recovery-feed"][..], &driven_in].concat(),
++                            &[&outputs[..], &driven_out].concat(),
++                        );
++                    }
+                 } else {
+                     b.op(
+                         "ammonium-basification",
+@@ -622,19 +829,26 @@ impl SodaSettings {
+                         &["recovery-feed"],
+                         &["basified-liquor"],
+                     );
+-                    b.op(
+-                        "ammonia-stripper",
+-                        fired(
+-                            C::React {
+-                                reactions: vec![reaction(&[("NH3", aq, 1)], &[("NH3", g, 1)])?],
+-                                conversion: self.ammonia_recovery,
+-                                temperature: ref_t,
+-                            },
+-                            self.solvay_furnace_efficiency,
+-                        ),
+-                        &["basified-liquor"],
+-                        &["stripped"],
+-                    );
++                    let operation = C::React {
++                        reactions: vec![reaction(&[("NH3", aq, 1)], &[("NH3", g, 1)])?],
++                        conversion: self.ammonia_recovery,
++                        temperature: ref_t,
++                    };
++                    if let Some((_, solvay)) = compat {
++                        b.op(
++                            "ammonia-stripper",
++                            fired(operation, solvay),
++                            &["basified-liquor"],
++                            &["stripped"],
++                        );
++                    } else {
++                        b.op(
++                            "ammonia-stripper",
++                            engine_house(operation),
++                            &[&["basified-liquor"][..], &driven_in].concat(),
++                            &[&["stripped"][..], &driven_out].concat(),
++                        );
++                    }
+                     b.select(
+                         "ammonia-recycle-separator",
+                         "NH3",
+@@ -653,7 +867,16 @@ impl SodaSettings {
+         model: &ProcessModel,
+         route: SodaRoute,
+     ) -> Result<(Flowsheet, SteadyState, SodaMetrics), ProcessError> {
+-        let graph = self.flowsheet(model, route)?;
++        self.solve_with(model, route, &FuelData::builtin()?)
++    }
++    /// [`SodaSettings::solve`] with explicit PROC1 fuel data.
++    pub fn solve_with(
++        &self,
++        model: &ProcessModel,
++        route: SodaRoute,
++        fuel: &FuelData,
++    ) -> Result<(Flowsheet, SteadyState, SodaMetrics), ProcessError> {
++        let graph = self.flowsheet_with(model, route, fuel)?;
+         let state = graph.solve(model, SolveOptions::default())?;
+         let metrics = metrics(model, &graph, &state, route, &SodaPrices::builtin()?)?;
+         Ok((graph, state, metrics))
+diff --git a/data/process/fuel.toml b/data/process/fuel.toml
+new file mode 100644
+index 0000000..9820dc7
+--- /dev/null
++++ b/data/process/fuel.toml
+@@ -0,0 +1,77 @@
++# PROC1 (docs/process/PROC1.md): furnace/boiler efficiencies, the empirical
++# excess of the black-ash mixing coal and the engine house of the soda
++# processes. Rules, not saved state: every factory (old saves too) uses them.
++# The efficiencies are back-calculated: historical fuel per unit of material
++# (Lunge 1880, read on page images 2026-11-12) against the model's own heat
++# duty at the same basis. They are NOT tuned to any total.
++#   coal 25.8 MJ/kg (data/process/parameters.toml coal, IPCC 2006 Vol.2
++#   Table 1.2 other bituminous coal NCV); coke 28.2 MJ/kg (same table, coke
++#   oven coke NCV); pure-carbon fuel surrogate 32.76 MJ/kg (393,509 J/mol C).
++#   "Sulphate" (commercial salt cake, ~95-97 % Na2SO4) is taken as Na2SO4 (E).
++schema_version = 1
++classification = "historical_back_calculation"
++source = "Lunge, Sulphuric Acid and Alkali, 1st ed. vol. II and III (1880), archive.org atheoreticaland01lunggoog / atheoreticaland03lunggoog; D. K. Clark, Manual of Rules, Tables and Data (1877), amanualrulestab00clargoog; Rankine, Manual of the Steam Engine (1874), amanualsteameng00bambgoog; docs/process/PROC1.md"
++
++[leblanc]
++# D: Lunge II p.126 (A): a good English works, long period, per 100 lb
++# sulphate: pan coal 15.1 lb + open-roaster coke 23 lb = 10.382 GJ/t sulphate.
++# Model duty 1.2622 GJ/t Na2SO4 -> 0.1216. Range 0.11-0.18 (Lunge's own
++# 12 lb + 14.3 lb; blind roasters with waste-heat pans 28-46 coal, p.127).
++salt_cake_furnace_efficiency = 0.1216
++# D: the black-ash furnace and the boiling down of the tank liquor are one
++# heat system (pans on the furnace's waste heat, II pp.402-403, 508-509, A).
++# Historical heat: 13 cwt good firing coal per ton sulphate "includes boiling
++# down all the liquor" (II p.402, A) plus the mixing coal that burns in the
++# furnace (below). Model duty: black-ash furnace (after the charge carbon
++# burn) + evaporator, per t Na2SO4. Derivation in PROC1.md 2.1.1; checked by
++# crates/chemifacta-process/tests/proc1.rs.
++black_ash_and_boil_down_efficiency = 0.3800
++# A: Kolb's mixture, II p.376: 100 pure Na2SO4, 94 CaCO3, 44 C (= 52.5
++# bituminous coal); "for hand furnaces the average mixture is still about
++# the same as that indicated by Leblanc" (100 sulphate, 100 chalk, 50
++# charcoal). Stoichiometric Na2SO4 + 2 C needs 0.1691: the mechanism. The
++# rest (2.6x in total) is the empirical excess.
++mixing_carbon_kg_per_kg_sodium_sulfate = 0.44
++# A: carbon in good black-ash balls 4.263 % and 4.483 % (Davis, II p.452);
++# mean. Excess charge carbon above this burns in the furnace as fuel.
++black_ash_retained_carbon_mass_fraction = 0.04373
++
++[ammonia]
++# D: Solvay 1874 (III p.34, A; BAL6 H2): 250 kg coke and 2,155 kg limestone
++# per t of 57-58 % ash -> 116.0 kg coke (3.271 GJ) per t limestone; model
++# duty 2.6866 GJ/t limestone -> 0.8212. The upper end: Aalborg (III p.45)
++# 0.381, Honigmann (III p.36, coke maybe also for the calciner) 0.272.
++lime_kiln_efficiency = 0.8212
++# D: boiler of the engine house and still. Clark p.815 (A): average practice
++# of portable-engine boilers, 10 lb water from and at 212 F per lb of good
++# coal; Rankine p.277 (OCR): theoretical evaporative power E = 15 C, about
++# 15 lb for good coal -> 10/15. Rankine's worked example (p.392) uses 0.54.
++boiler_efficiency = 0.6667
++# E: no historical breakdown found; unchanged from the pre-PROC1 value.
++bicarbonate_kiln_efficiency = 0.65
++# A: III p.16, the kiln gas is "compressed to 1 3/4 atmosphere over and
++# above the ordinary pressure" -> pressure ratio 2.75; towers of 36-53 ft
++# take the gas at 1 1/2 to 2 atmospheres (III p.15).
++compression_pressure_ratio = 2.75
++# A: III p.16, the kiln gas has "up to 30 per cent. (on the average at least
++# 25 per cent.) by volume" of CO2; the rest is taken as air nitrogen (E).
++kiln_gas_co2_mole_fraction = 0.25
++# E: the calciner is fired from outside (III pp.18-21); its gas is CO2.
++calciner_gas_co2_mole_fraction = 1.0
++# A: Clark pp.926-927, indicated air-cylinder / steam-cylinder horse-power
++# of blowing engines: 0.89 (Lackenby), 0.72 (Briggs), 0.81 and 0.835
++# (Cockerill); mean 0.81.
++blowing_engine_efficiency = 0.81
++# A: Clark p.944, reciprocating pumps "ordinarily, it is not more than 75
++# per cent" (Davison's brewery pumps on indicated horse-power: mean 66.5 %).
++pump_efficiency = 0.75
++# A: III p.15, the carbonating tower is 15 superposed cylinders 1 m high
++# (36-53 ft). Used as the lift of the circulating liquor fed to the still
++# (mother liquor and lime milk; the still's own height is not stated: E).
++tower_liquor_head_m = 15.0
++
++[engine]
++# A: Clark p.890 Table 304, single cylinder with steam-jacket,
++# non-condensing, 70 lb/in2: 24 lb of steam (water from the boiler) per
++# indicated horse-power per hour ("most efficient" practice).
++steam_lb_per_indicated_horsepower_hour = 24.0
+diff --git a/data/industry/costs.toml b/data/industry/costs.toml
+index 9a7f643..6eef8b2 100644
+--- a/data/industry/costs.toml
++++ b/data/industry/costs.toml
+@@ -26,7 +26,14 @@ brine_salt_per_kg = 0.0394
+ limestone_per_kg = 0.08
+ sulfuric_acid_per_kg = 6
+ sulfur_per_kg = 6.3
+-carbon_per_kg = 0.22
++# PROC1 F1 (docs/process/PROC1.md): the process burns and reduces with a
++# pure-carbon surrogate (393,509 J/mol = 32.76 MJ/kg) but the works bought
++# coal (BAL2 S5: 0.22 silver per kg of coal, 25.8 MJ/kg as in
++# data/process/parameters.toml coal). The same heat costs
++# 0.22 x 32.762 / 25.8 = 0.2794 silver per kg of carbon. Applies to the fuel
++# and to the mixing (reducing) carbon alike. Freight still moves the carbon
++# mass (1/1.27 of the coal mass; reported in PROC1.md).
++carbon_per_kg = 0.2794
+ ammonia_per_kg = 50
+ water_per_kg = 0.001
+ co2_per_kg = 0.1

@@ -3613,7 +3613,8 @@ mod integration_boundaries {
         factory.settings[4] = 0.8;
         let changed = factory.process(model).unwrap();
         assert!(!std::sync::Arc::ptr_eq(&first, &changed));
-        assert_ne!(first.external_inputs, changed.external_inputs);
+        // PROC1: the engine steam sets this boiler, so fuel (air) no longer follows recovery.
+        assert_ne!(first.incoming, changed.incoming);
         factory.process_cache = ProcessCache::default();
         let fresh = factory.process(model).unwrap();
         assert_eq!(changed.incoming, fresh.incoming);
