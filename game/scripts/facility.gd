@@ -398,12 +398,14 @@ func _render_metrics() -> void:
 	var totals: Dictionary = data.process_report.snapshot.metrics
 	var balance: Dictionary = data.process_report.get("balances", {}).get("overall", {})
 	var energy: Variant = totals.get("specific_energy_mj_kg")
-	metrics.text = tr("facility.render_metrics.metrics_text") % [totals.product_kg_h, _percent(totals.get("purity")), _percent(totals.get("recovery")), tr("facility.render_metrics.text_7") if balance.get("closes", false) else tr("facility.render_metrics.text_8"), totals.fuel_kg_h, totals.fuel_kw, "—" if energy == null else "%.2f" % float(energy), totals.purge_kg_h, totals.wastewater_kg_h, totals.co2_kg_h, tr("facility.money_text.total") % Bar.grouped("%.1f" % float(totals.equipment_cost)), tr("facility.money_text.per_hour") % Bar.grouped("%.4f" % float(totals.fuel_cost_h)), _money_per_hour(totals.get("revenue_h")), _money_per_hour(totals.get("margin_h"))]
+	metrics.text = tr("facility.render_metrics.metrics_text") % [totals.product_kg_h, _percent(totals.get("purity")), _percent(totals.get("recovery")), tr("facility.render_metrics.text_7") if balance.get("closes", false) else tr("facility.render_metrics.text_8"), totals.fuel_kg_h, totals.fuel_kw, "—" if energy == null else "%.2f" % float(energy), totals.purge_kg_h, totals.wastewater_kg_h, totals.co2_kg_h, tr("facility.money_text.total") % Bar.grouped("%.1f" % float(totals.equipment_cost)), _money_per_hour(totals.fuel_cost_h), _money_per_hour(totals.get("revenue_h")), _money_per_hour(totals.get("margin_h"))]
 
 
 ## Process economics are in the game currency (silver; data/process/README.md).
 func _money_per_hour(value: Variant) -> String:
-	return tr("facility.value_text.text") if value == null else tr("facility.money_text.per_hour") % Bar.grouped("%.4f" % float(value))
+	# P4a: amounts per hour with two decimals (「0.11 銀/h」), so amounts under
+	# 1 silver stay comparable.
+	return tr("facility.value_text.text") if value == null else tr("facility.money_text.per_hour") % Bar.grouped("%.2f" % float(value))
 
 
 func _percent(value: Variant) -> String:

@@ -342,15 +342,20 @@ func _render_stage() -> void:
 		chart.visible = false
 		return
 	selected_title.text = tr("location_study.render_stage.selected_title_text_3") % [int(item.id),_route_name(item),tr("location_study.render_stage.text") if int(item.id)==_best_id(stage) else "",float(item.x_m)/1000,float(item.z_m)/1000]
-	selected_total.text = tr("location_study.render_stage.selected_total_text_2") % Bar.grouped("%.3f" % float(item.total_cost_per_t))
+	selected_total.text = tr("location_study.render_stage.selected_total_text_2") % whole_silver(float(item.total_cost_per_t))
 	chart.visible = true
 	chart.set_costs(item)
 	energy.text = tr("location_study.render_stage.energy_text_2") % [float(item.energy_gj_per_t),float(item.co2_kg_per_t)]
 	var lines := PackedStringArray()
 	for flow: Dictionary in item.get("flows",[]):
-		lines.append(tr("location_study.render_stage.text_2") % [_material_name(str(flow.get("material",""))),Bar.grouped("%.1f" % float(flow.get("kg_per_t",0))),float(flow.get("distance_km",0)),Bar.grouped("%.3f" % float(flow.get("cost_per_t",0)))])
+		lines.append(tr("location_study.render_stage.text_2") % [_material_name(str(flow.get("material",""))),Bar.grouped("%.1f" % float(flow.get("kg_per_t",0))),float(flow.get("distance_km",0)),whole_silver(float(flow.get("cost_per_t",0)))])
 	flow_details.text = "\n".join(lines)
 	legend.text = tr("location_study.render_stage.legend_text_2") % [Bar.grouped("%.0f" % map.minimum_cost),Bar.grouped("%.0f" % map.maximum_cost)]
+
+## P4a: amounts of silver on this screen are whole numbers with digit groups
+## (「1,738 銀/t」); `signed` keeps the sign of a difference (「+12」).
+static func whole_silver(value: float, signed: bool = false) -> String:
+	return Bar.grouped(str(roundi(value)), signed)
 
 func _route_name(item: Dictionary) -> String:
 	return tr("location_study.build_controls.text_2") if item.get("route", View.value(route)) == "leblanc" else tr("location_study.build_controls.text_3")
@@ -361,7 +366,7 @@ func _render_comparison() -> void:
 	if before.is_empty() or after.is_empty():
 		comparison.text = tr("location_study.render_comparison.comparison_text")
 	else:
-		comparison.text = tr("location_study.render_comparison.comparison_text_2") % [before.id,after.id,_route_name(before),_route_name(after),Bar.grouped("%.3f" % float(before.total_cost_per_t)),Bar.grouped("%.3f" % float(after.total_cost_per_t)),Bar.grouped("%+.3f" % (float(after.total_cost_per_t)-float(before.total_cost_per_t)))]
+		comparison.text = tr("location_study.render_comparison.comparison_text_2") % [before.id,after.id,_route_name(before),_route_name(after),whole_silver(float(before.total_cost_per_t)),whole_silver(float(after.total_cost_per_t)),whole_silver(float(after.total_cost_per_t)-float(before.total_cost_per_t), true)]
 	explanation.text = str(result.get("explanation",tr("location_study.render_comparison.text")))
 
 func _render_branches() -> void:
@@ -370,7 +375,7 @@ func _render_branches() -> void:
 	var lines := PackedStringArray()
 	for item: Dictionary in items:
 		var threshold: Variant = item.get("ammonia_price_per_kg")
-		lines.append(tr("location_study.render_branches.text") % [float(item.recovery)*100,Bar.grouped("%.3f" % float(threshold)) if threshold != null else tr("location_study.render_branches.text_2")])
+		lines.append(tr("location_study.render_branches.text") % [float(item.recovery)*100,whole_silver(float(threshold)) if threshold != null else tr("location_study.render_branches.text_2")])
 	if lines.is_empty(): lines.append(tr("location_study.render_branches.text_3"))
 	lines.append(tr("location_study.render_branches.text_4"))
 	branches.text = "\n".join(lines)

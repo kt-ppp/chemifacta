@@ -232,7 +232,8 @@ func refresh() -> void:
 	# W3: days to the result in the shown region (12 without a research station in the port).
 	survey_button.text = tr("region.build_ui.button_8") % (int(RegionWorkspace.region_info().get("analysis_days", 2)) if SandboxWorkspace.active else 2)
 	var p: Vector2 = dto.facility_marker
-	find_child("FocusSaltFacility",true,false).disabled = not p.is_finite()
+	# P4a: only regions with the clickable salt-lake facility show 「塩湖施設へ」.
+	find_child("FocusSaltFacility",true,false).visible = p.is_finite()
 	facility_button.visible = RegionWorkspace.selected.distance_to(p)<800
 	for key in mode_buttons: mode_buttons[key].set_pressed_no_signal(map.mode==key)
 

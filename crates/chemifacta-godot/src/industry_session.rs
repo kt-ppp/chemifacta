@@ -1159,21 +1159,21 @@ fn explain(before: &Stage, after: &Stage, options: &Options) -> (String, Value) 
             ("{}", format!("{}", b.site.0)),
             (
                 "{}",
-                grouped_money(format!("{:.3}", a.total_cost_per_t)).to_string(),
+                grouped_money(format!("{:.0}", a.total_cost_per_t)).to_string(),
             ),
             (
                 "{}",
-                grouped_money(format!("{:.3}", b.total_cost_per_t)).to_string(),
+                grouped_money(format!("{:.0}", b.total_cost_per_t)).to_string(),
             ),
             ("{:.3}", format!("{:.3}", a.fuel_energy_gj_per_t)),
             ("{:.3}", format!("{:.3}", b.fuel_energy_gj_per_t)),
             (
                 "{}",
-                grouped_money(format!("{:.3}", a.costs["makeup:ammonia"])).to_string(),
+                grouped_money(format!("{:.0}", a.costs["makeup:ammonia"])).to_string(),
             ),
             (
                 "{}",
-                grouped_money(format!("{:.3}", b.costs["makeup:ammonia"])).to_string(),
+                grouped_money(format!("{:.0}", b.costs["makeup:ammonia"])).to_string(),
             ),
             (
                 "{}",
@@ -1206,7 +1206,7 @@ fn explain(before: &Stage, after: &Stage, options: &Options) -> (String, Value) 
                                 ("{:.3}", format!("{:.3}", t.distance_km)),
                                 (
                                     "{}",
-                                    grouped_money(format!("{:.3}", t.cost_per_t)).to_string(),
+                                    grouped_money(format!("{:.0}", t.cost_per_t)).to_string(),
                                 ),
                             ],
                         )
@@ -1242,11 +1242,11 @@ fn explain(before: &Stage, after: &Stage, options: &Options) -> (String, Value) 
         &[
             (
                 "{}",
-                grouped_money(format!("{freight_before:.3}")).to_string(),
+                grouped_money(format!("{freight_before:.0}")).to_string(),
             ),
             (
                 "{}",
-                grouped_money(format!("{freight_after:.3}")).to_string(),
+                grouped_money(format!("{freight_after:.0}")).to_string(),
             ),
         ],
     ));
@@ -2290,7 +2290,7 @@ mod tests {
                 {
                     for number in ["kg_per_t", "distance_km", "cost_per_t"] {
                         assert!(explanation.contains(&if number == "cost_per_t" {
-                            grouped_money(format!("{:.3}", flow[number].as_f64().unwrap()))
+                            grouped_money(format!("{:.0}", flow[number].as_f64().unwrap()))
                         } else {
                             format!("{:.3}", flow[number].as_f64().unwrap())
                         }));

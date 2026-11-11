@@ -183,23 +183,49 @@ func decline_order(id: String) -> Dictionary:
 	changed.emit()
 	return result
 
-## Deliver from the shown region's warehouse or a bench vessel (region 1).
-## An order is delivered in its city's region only (W3).
+## P4a: an order is delivered from the warehouse of the region of its city
+## (whatever region is shown), or from a bench vessel for region 1's city only
+## (the central laboratory is in region 1; W3 rule).
 func submit_order(id: String, vessel: String) -> Dictionary:
 	ensure_session()
 	NotebookWorkspace.ensure_sessions()
-	var result: Dictionary = session.call("submit_order_in", id, NotebookWorkspace.lab, vessel, RegionWorkspace.region)
+	var order := order_by_id(id)
+	var where := int(order.get("region", 1)) if not order.is_empty() else RegionWorkspace.region
+	if vessel == "warehouse" and str(order.get("state", "")) == "accepted" and not warehouse_meets(order):
+		return {"ok": false, "error": {"kind": "order_region", "order_region": where, "message": wrong_region_text(where)}}
+	var result: Dictionary = session.call("submit_order_in", id, NotebookWorkspace.lab, vessel, where)
 	if not result.get("ok", false) and str(result.get("error", {}).get("kind", "")) == "order_region":
-		var where := int(result.error.get("order_region", 1))
-		result.error["message"] = tr("orders.submit.wrong_region") % [RegionWorkspace.city_name(where), RegionWorkspace.region_name(where)]
+		result.error["message"] = wrong_region_text(int(result.error.get("order_region", 1)))
 	changed.emit()
 	return result
 
-func delivery_sources(_order_id: Variant) -> Array:
+## 「この発注は {都市名} で納めます。品物を {地域名} の倉庫へ送ってから納めてください。」
+func wrong_region_text(where: int) -> String:
+	return tr("orders.submit.wrong_region") % [RegionWorkspace.city_name(where), RegionWorkspace.region_name(where)]
+
+func order_by_id(id: Variant) -> Dictionary:
+	for order: Dictionary in state().get("orders", []):
+		if str(order.get("id", "")) == str(id):
+			return order
+	return {}
+
+## The order city's warehouse holds the ordered material in the ordered
+## quantity. Purity is left to the inspection (the warehouse lists no purity).
+func warehouse_meets(order: Dictionary) -> bool:
+	for lot: Dictionary in regional_state(int(order.get("region", 1))).get("warehouse", []):
+		if str(lot.get("component", "")) == str(order.get("component", "")) and float(lot.get("mass_kg", 0.0)) >= float(order.get("minimum_mass_kg", 0.0)):
+			return true
+	return false
+
+func delivery_sources(order_id: Variant) -> Array:
 	var sources: Array = []
-	if not regional_state().get("warehouse", []).is_empty():
-		# W3.1: 「倉庫（{地域名}）」 — the shown region's warehouse.
-		sources.append({"id": "warehouse", "label": tr("sandbox_workspace.delivery_sources.label") % RegionWorkspace.region_name()})
+	var order := order_by_id(order_id)
+	var where := int(order.get("region", 1)) if not order.is_empty() else RegionWorkspace.region
+	if not regional_state(where).get("warehouse", []).is_empty():
+		# 「倉庫（{地域名}）」 — the warehouse of the order's region (P4a).
+		sources.append({"id": "warehouse", "label": tr("sandbox_workspace.delivery_sources.label") % RegionWorkspace.region_name(where)})
+	if where != 1:
+		return sources
 	NotebookWorkspace.ensure_sessions()
 	var lab: Dictionary = NotebookWorkspace.lab.get_player_state()
 	for vessel: Dictionary in lab.get("vessels", []):

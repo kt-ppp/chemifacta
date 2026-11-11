@@ -130,5 +130,5 @@ func _get_tooltip(at_position: Vector2) -> String:
 			if int(item.id) == int(hit.id):
 				if not item.has("total_cost_per_t"):
 					return tr("location_map.get_tooltip.text") % [int(item.id), float(item.x_m)/1000.0, float(item.z_m)/1000.0]
-				return tr("location_map.get_tooltip.text_2") % [int(item.id), tr("location_map.get_tooltip.text_3") if item.route == "leblanc" else tr("location_map.get_tooltip.text_4"),Bar.grouped("%.3f" % float(item.total_cost_per_t)),float(item.x_m)/1000.0,float(item.z_m)/1000.0]
+				return tr("location_map.get_tooltip.text_2") % [int(item.id), tr("location_map.get_tooltip.text_3") if item.route == "leblanc" else tr("location_map.get_tooltip.text_4"),Bar.grouped(str(roundi(float(item.total_cost_per_t)))),float(item.x_m)/1000.0,float(item.z_m)/1000.0]
 	return tr("location_map.get_tooltip.text_5")
