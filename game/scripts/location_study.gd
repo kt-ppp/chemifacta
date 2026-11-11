@@ -319,7 +319,9 @@ func _render_stage() -> void:
 	var stage: Dictionary = result.get(stage_key,{})
 	for key in stage_buttons: stage_buttons[key].set_pressed_no_signal(key == stage_key)
 	map.set_study(stage,selected_id)
-	map_title.text = tr("location_study.render_stage.map_title_text") % (float(stage.recovery)*100) if stage.get("recovery") != null else ""
+	# P4b: the recorded estimate only (R2), never the model's recovery.
+	var estimate: Variant = stage.get("prediction", {}).get("fraction")
+	map_title.text = tr("location_study.render_stage.map_title_text") % (float(estimate)*100) if estimate != null else ""
 	var item := selected()
 	build_button.disabled = item.is_empty()
 	_render_intakes(item)

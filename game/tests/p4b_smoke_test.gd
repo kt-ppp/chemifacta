@@ -1,0 +1,279 @@
+extends SceneTree
+## P4b: while a tool panel (「アンモニアの回収」「硫酸の製造」) is open, the
+## buttons of the screen's heading row are disabled and come back when it
+## closes; the top bar stays usable and changing screens closes the panel.
+## The before/after summary of the location study states the recovery of the
+## screen's conditions (研究前 = default, 研究後 = selected) only from the
+## player's records (R2): without records 「この条件の回収率は、まだ測って
+## いません。」 and no number. With a directory argument it also saves the
+## p4b-*.png screenshots (1280×720).
+const Fixture = preload("res://tests/m14_fixture.gd")
+var checks := 0
+var failures := 0
+var output := ""
+var shots: Array[String] = []
+var sandbox: Node
+var region: Node
+var notes: Node
+
+
+func _initialize() -> void:
+	call_deferred("run")
+
+
+func check(value: bool, message: String) -> bool:
+	checks += 1
+	if not value:
+		failures += 1
+		printerr("FAIL: P4B " + message)
+	return value
+
+
+func settle(frames: int = 6) -> void:
+	for index in range(frames): await process_frame
+
+
+func screen(scene: String) -> void:
+	check(change_scene_to_file("res://scenes/" + scene + ".tscn") == OK, "open " + scene)
+	await settle()
+
+
+func shot(name: String) -> void:
+	if output.is_empty(): return
+	await settle()
+	await RenderingServer.frame_post_draw
+	var file := "p4b-%s.png" % name
+	check(root.get_texture().get_image().save_png(output.path_join(file)) == OK, "save " + file)
+	shots.append(file)
+	print("P4B capture: ", file)
+
+
+func finish() -> void:
+	if not output.is_empty():
+		check(shots.size() == 3, "three P4b screenshots (%d)" % shots.size())
+	print("P4B PASS / %d checks" % checks if failures == 0 else "FAIL: P4B %d / %d" % [failures, checks])
+	quit(0 if failures == 0 else 1)
+
+
+func run() -> void:
+	var arguments := OS.get_cmdline_user_args()
+	output = arguments[0] if not arguments.is_empty() else ""
+	root.size = Vector2i(1280, 720)
+	sandbox = root.get_node("SandboxWorkspace")
+	region = root.get_node("RegionWorkspace")
+	notes = root.get_node("NotebookWorkspace")
+	if not check(sandbox.start_new().get("ok", false), "new sandbox"): finish(); return
+	# 1. Heading-row buttons while a panel is open.
+	await heading_while_open("lab_bench", "OpenAmmoniaRecovery", "lab-recovery-panel")
+	await heading_while_open("lab_bench", "OpenSulfuricAcid", "")
+	await heading_while_open("research_notebook", "OpenSulfuricAcid", "")
+	await heading_while_open("facility", "OpenAmmoniaRecovery", "")
+	await replaced_panel()
+	await screen_change()
+	# 2. The before/after summary of the location study.
+	await location_summary()
+	finish()
+
+
+## The row holding 「CHEMIFACTA／…」 and the buttons on its right.
+func heading_row(view: Node) -> Control:
+	var heading := view.find_child("ScreenHeading", true, false) as Control
+	if heading == null: return null
+	return heading.get_parent() if heading.get_parent() is HBoxContainer else heading
+
+
+func buttons(node: Node) -> Array[BaseButton]:
+	var found: Array[BaseButton] = []
+	if node == null: return found
+	for child in node.find_children("*", "BaseButton", true, false): found.append(child as BaseButton)
+	return found
+
+
+func states(list: Array[BaseButton]) -> Array[bool]:
+	var result: Array[bool] = []
+	for button in list: result.append(button.disabled)
+	return result
+
+
+func close_button(panel: Node) -> Button:
+	for node in panel.find_children("*", "Button", true, false):
+		if (node as Button).text == tr("recovery_panel.ready.button"): return node
+	return null
+
+
+## Opens the panel with the heading button `opener`: every heading-row button
+## is disabled, the top bar is not; 「閉じる」 gives the buttons back as they
+## were.
+func heading_while_open(scene: String, opener: String, capture: String) -> void:
+	await screen(scene)
+	var view: Control = current_scene
+	var row := heading_row(view)
+	if not check(row != null, scene + ": heading row"): return
+	var heading_buttons := buttons(row)
+	var before := states(heading_buttons)
+	var bar_buttons := buttons(view.find_child("SandboxBar", true, false))
+	var bar_before := states(bar_buttons)
+	check(heading_buttons.size() >= 2 and bar_buttons.size() >= 5, scene + ": heading (%d) and top bar (%d) buttons" % [heading_buttons.size(), bar_buttons.size()])
+	var open := row.find_child(opener, true, false) as Button
+	if not check(open != null and not open.disabled, scene + ": " + opener + " can be pressed"): return
+	open.pressed.emit()
+	await settle()
+	var layer := view.get_node_or_null("ToolPanelLayer")
+	if not check(layer != null, scene + ": the panel opens"): return
+	var all_disabled := true
+	for button in heading_buttons: all_disabled = all_disabled and button.disabled
+	check(all_disabled, scene + ": every heading-row button is disabled while the panel is open")
+	check(states(bar_buttons) == bar_before, scene + ": the top bar keeps its buttons")
+	var enabled_bar := 0
+	for button in bar_buttons: enabled_bar += 0 if button.disabled else 1
+	check(enabled_bar >= 5, scene + ": top bar buttons can be pressed (%d)" % enabled_bar)
+	if not capture.is_empty(): await shot(capture)
+	var close := close_button(layer.panel)
+	if not check(close != null, scene + ": close button"): return
+	close.pressed.emit()
+	await settle()
+	check(view.get_node_or_null("ToolPanelLayer") == null and view.get_node_or_null("ToolPanelLayerClosed") == null, scene + ": the panel closes")
+	check(states(heading_buttons) == before, scene + ": the heading buttons come back after closing")
+
+
+## 「小型の試験塔」 inside the recovery panel replaces the panel: the heading
+## stays disabled until the replacement closes.
+func replaced_panel() -> void:
+	await screen("lab_bench")
+	var view: Control = current_scene
+	var heading_buttons := buttons(heading_row(view))
+	var before := states(heading_buttons)
+	var panel: Control = load("res://scripts/recovery_panel.gd").open(view, "lab")
+	await settle()
+	var tower := panel.find_child("OpenTestTower", true, false) as Button
+	if not check(tower != null, "test tower button"): return
+	tower.pressed.emit()
+	await settle()
+	var layer := view.get_node_or_null("ToolPanelLayer")
+	check(layer != null and (layer.panel as Control).mode == "tower", "the test tower replaces the panel")
+	var all_disabled := true
+	for button in heading_buttons: all_disabled = all_disabled and button.disabled
+	check(all_disabled, "the heading stays disabled after the replacement")
+	close_button(layer.panel).pressed.emit()
+	await settle()
+	check(states(heading_buttons) == before, "the heading comes back after the replacement closes")
+
+
+## The top bar changes screens while a panel is open: the panel closes with
+## its screen and the new screen's heading buttons can be pressed.
+func screen_change() -> void:
+	await screen("lab_bench")
+	var view: Control = current_scene
+	load("res://scripts/sulfuric_panel.gd").open(view, "lab")
+	await settle()
+	var go := view.find_child("SandboxNav_research_notebook", true, false) as Button
+	if not check(go != null and not go.disabled, "the top bar's research notebook can be pressed"): return
+	go.pressed.emit()
+	await settle(10)
+	var next: Node = current_scene
+	check(next != view and next.scene_file_path.ends_with("research_notebook.tscn"), "the screen changes")
+	check(next.find_child("ToolPanelLayer", true, false) == null, "no panel on the new screen")
+	var enabled := true
+	for button in buttons(heading_row(next)): enabled = enabled and not button.disabled
+	check(enabled, "the new screen's heading buttons can be pressed")
+
+
+## The recovery sentence of the summary: the text before 「最安案は」.
+func recovery_part(text: String) -> String:
+	var rest: String = tr("RUST_INDUSTRY_COMPARISON_SUMMARY").get_slice("。", 1).get_slice("{", 0)
+	return text.get_slice(rest, 0) if text.contains(rest) else ""
+
+
+## Shows the screen the comparison with costs (the player's surveyed
+## sources) for the screen's own conditions, its recovery from `notebook`.
+func render_recorded(view: Control) -> Dictionary:
+	var compared: Dictionary = view.session.evaluate_recorded(view.options(), notes.notebook)
+	if not check(compared.get("ok", false), "comparison with costs " + str(compared.get("error", ""))): return {}
+	view.result = compared
+	view.map.set_data(compared.map)
+	view.set_stage("after")
+	view._render_comparison()
+	view._render_branches()
+	return compared
+
+
+## Scrolls the right column down to the summary for the screenshot.
+func show_summary(view: Control) -> void:
+	var scroll: Node = view.explanation.get_parent()
+	while scroll != null and not scroll is ScrollContainer: scroll = scroll.get_parent()
+	await settle()
+	if check(scroll != null, "the summary is in a scroll box"):
+		(scroll as ScrollContainer).ensure_control_visible(view.explanation)
+	await settle()
+
+
+func location_summary() -> void:
+	check(sandbox.borrow_loan("long").get("ok", false), "construction finance")
+	var study := Fixture.comparison(region)
+	var candidate := Fixture.shore_candidate(study)
+	check(Fixture.survey_sources(sandbox, region, study).get("ok", false), "regional surveys")
+	await screen("location_study")
+	var view: Control = current_scene
+	view.notebook_source.select(0)
+	view.route.select(2)
+	view.refresh()
+	await settle()
+	var unmeasured := tr("RUST_RECOVERY_PREDICTION_UNMEASURED")
+	check(view.recovery_value.text == unmeasured, "screen: no records")
+	# Without records: no number, neither the M12c pair nor the model's value.
+	var compared := render_recorded(view)
+	if compared.is_empty(): return
+	check(compared.after.best != null, "the comparison has costs")
+	var text: String = view.explanation.text
+	var part := recovery_part(text)
+	check(part == unmeasured + " → " + unmeasured, "summary without records: " + part)
+	check(not RegEx.create_from_string("[0-9]").search(part), "no recovery number without records")
+	check(not text.contains("80.0%") and not text.contains("99.5%"), "no M12c fixed pair")
+	for stage in ["before", "after"]:
+		var model := float(compared[stage].recovery) * 100.0
+		check(not text.contains("%.1f%%" % model) and not text.contains("%.2f%%" % model), stage + ": the model's recovery %.2f %% is not shown" % model)
+	check(view.map_title.text.is_empty(), "no recovery over the map without records")
+	view.select_candidate(candidate)
+	await show_summary(view)
+	await shot("location-unmeasured")
+	# Records: a factory built on the default conditions, run four days.
+	view.select_candidate(candidate)
+	view.capacity_factor = 0.1
+	var quote: Dictionary = view.request_construction()
+	if not check(quote.get("ok", false), "construction " + str(quote.get("reason", ""))): return
+	var dialog := view.find_child("FactoryConstructionConfirmation", true, false) as ConfirmationDialog
+	if not check(dialog != null, "construction confirmation"): return
+	dialog.confirmed.emit()
+	await settle()
+	check(sandbox.advance_days(4).get("ok", false), "factory runs four days")
+	check(sandbox.session.record_factory_recovery(notes.notebook).get("ok", false), "factory recovery recorded")
+	await screen("location_study")
+	view = current_scene
+	view.notebook_source.select(0)
+	view.route.select(2)
+	view.refresh()
+	await settle()
+	compared = render_recorded(view)
+	if compared.is_empty(): return
+	var before: Dictionary = compared.before.prediction
+	var after: Dictionary = compared.after.prediction
+	check(before.status == "estimate" and after.status == "estimate", "both stages on the recorded default conditions are estimated")
+	text = view.explanation.text
+	part = recovery_part(text)
+	var estimate := tr("RUST_RECOVERY_PREDICTION_ESTIMATE").replace("%", "%%").replace("{:.2}", "%.2f")
+	var shown_before := estimate % [float(before.fraction) * 100.0, float(before.standard_uncertainty) * 100.0]
+	var shown_after := estimate % [float(after.fraction) * 100.0, float(after.standard_uncertainty) * 100.0]
+	check(part == shown_before + " → " + shown_after + "。", "summary with records: " + part)
+	check(view.map_title.text == tr("location_study.render_stage.map_title_text") % (float(after.fraction) * 100.0), "the map shows the recorded estimate")
+	view.select_candidate(candidate)
+	await show_summary(view)
+	await shot("location-recorded")
+	# Other conditions for 研究後 (the improved ones, unrecorded): 研究前
+	# keeps its estimate, 研究後 has no number.
+	var options: Dictionary = view.options()
+	options.after_conditions = ClassDB.instantiate("RecoverySession").improved_conditions()
+	compared = view.session.evaluate_recorded(options, notes.notebook)
+	if not check(compared.get("ok", false), "comparison with unrecorded after conditions"): return
+	part = recovery_part(str(compared.explanation))
+	check(compared.after.prediction.fraction == null, "the improved conditions have no estimate")
+	check(part.begins_with(shown_before + " → ") and not RegEx.create_from_string("[0-9]").search(part.get_slice(" → ", 1)), "after stage without records has no number: " + part)
