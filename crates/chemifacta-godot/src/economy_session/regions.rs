@@ -1235,7 +1235,13 @@ mod tests {
         let port = planet.region(2).unwrap().region().clone();
         let map = crate::regional_view::RegionalMap::new(&port);
         let quote = regional_quote(&state, &runtime, &port, &map, 2, "Na2CO3", true).unwrap();
-        assert_eq!(quote["base_price_per_kg"], json!(7.0));
+        // BAL6 P9: 9 (remote price) - 1.2 (1,000 km of sea beyond the port at
+        // 0.72 silver/kg per 600 km) - 1 (margin) = 6.8 silver/kg.
+        let price = quote["base_price_per_kg"].as_f64().unwrap();
+        assert!(
+            (price - (9.0 - 0.72 / 600.0 * 1000.0 - 1.0)).abs() < 1e-9,
+            "{price}"
+        );
         let (runtime, sale) =
             regional_sale(&mut state, runtime, &port, &map, 2, "Na2CO3", false).unwrap();
         assert_eq!(sale["region"], json!(2));

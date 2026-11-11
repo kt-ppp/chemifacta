@@ -294,13 +294,24 @@ fn run(site: NodeId, factor: f64, case: &str, days: u64) -> std::result::Result<
             short.insert(serde_json::to_string(&reason).unwrap());
         }
         let kg = stock_kg(&world, id);
-        let local = kg.min(demand_kg(&world));
+        // BAL6 P9: region 1's merchant does not buy; the whole day goes to
+        // the market (BAL5's rule).
+        let merchant = world
+            .economy()
+            .export_view()
+            .iter()
+            .any(|v| v.component == "Na2CO3" && v.export_price_per_kg > 0.0);
+        let local = if merchant {
+            kg.min(demand_kg(&world))
+        } else {
+            kg
+        };
         if let Some((_, amount, freight)) = sell(&mut world, id, s.city, local, false) {
             out.revenue += amount;
             out.product_freight += freight;
         }
         let rest = stock_kg(&world, id);
-        if let Some((_, amount, freight)) = sell(&mut world, id, s.city, rest, true) {
+        if merchant && let Some((_, amount, freight)) = sell(&mut world, id, s.city, rest, true) {
             out.revenue += amount;
             out.product_freight += freight;
         }

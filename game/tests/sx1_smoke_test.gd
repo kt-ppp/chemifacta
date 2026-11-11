@@ -1,7 +1,6 @@
 extends SceneTree
 ## The same real survey/sale transactions drive headless checks and captures.
 const Fixture = preload("res://tests/m14_fixture.gd")
-const Bar = preload("res://scripts/sandbox_bar.gd")
 var checks := 0
 var failures := 0
 var output := ""
@@ -131,51 +130,29 @@ func run() -> void:
 	await screen("region_map")
 	var inventory: Control = current_scene.inventory
 	var button := inventory.find_child("WarehouseExport_Na2CO3", true, false) as Button
+	# BAL6 P9: the founding city's merchant does not buy (the road to the
+	# seaport and the sea beyond cost more than the remote price less the
+	# margin). The merchant sale itself (in transit, save and restore,
+	# settlement, ledger, captures) is checked at the port in the W3 test
+	# (docs/economy/BAL6.md).
+	var refusal := str(TranslationServer.translate("RUST_ECONOMY_ERROR_EXPORT_NOT_BOUGHT")) % [region.city_name(1), inventory.Formula.format_formula("Na2CO3", 0)]
 	check(button != null and button.text == str(TranslationServer.translate("regional_inventory.refresh.button_2")), "export merchant action")
+	check(button != null and button.disabled and button.tooltip_text == refusal, "the merchant action is disabled with the design sentence")
 	await reveal(inventory.warehouse_rows)
 	var money := int(sandbox.state().funds)
 	var mass := Fixture.warehouse_mass(sandbox)
+	var ledger := JSON.stringify(sandbox.state().ledger)
+	var merchant_month := JSON.stringify(sandbox.state().exports)
 	var quote: Dictionary = inventory.sell_export("Na2CO3")
-	if not check(quote.get("ok", false), "export quote"): quit(1); return
-	var dialog := inventory.find_child("WarehouseExportConfirmation", true, false) as ConfirmationDialog
-	if not check(dialog != null, "export confirmation"): quit(1); return
-	check(dialog.dialog_text == str(TranslationServer.translate("regional_inventory.sell_export.dialog_dialog_text")) % [inventory.Formula.format_formula(str(quote.component), 0), inventory.quantity(float(quote.mass_kg.value)), str(float(quote.base_price_per_kg)).trim_suffix(".0")], "approved export confirmation wording")
-	check(float(quote.base_price_per_kg) < 9 and int(sandbox.state().funds) == money and Fixture.warehouse_mass(sandbox) == mass, "lower export price and read-only confirmation")
-	await capture("export-confirmation")
-	dialog.confirmed.emit()
-	await frames()
-	check(Fixture.warehouse_mass(sandbox) < 0.000001, "sold inventory transferred once")
-	check(int(sandbox.state().funds) == money - int(quote.transport_cost), "transport paid at dispatch, no early income")
-	check(sandbox.state().latest_export_sale == null, "receipt waits for city arrival")
-	var exports: Array = sandbox.state().exports
-	check(float(exports[0].committed_this_month_kg) > 0 and float(exports[0].remaining_kg) < float(exports[0].monthly_cap_kg), "merchant capacity reserved while in transit")
-	var saved_world: String = region.session.save_json()
-	var saved_economy: String = sandbox.session.export_json().json
-	var restored_world := WorldSession.new()
-	var restored: RefCounted = ClassDB.instantiate("EconomySession")
-	check(restored_world.load_json(saved_world).ok and restored.restore_json(saved_economy).ok and restored.call("bind_regional_world", restored_world).get("ok", false), "export cargo and month usage restore")
-	var income := int(sandbox.state().month_income)
-	for day in range(int(quote.transport_days)):
-		if not check(sandbox.advance_days(1).ok, "advance sale freight"): quit(1); return
-		check(restored.call("advance_regional_day", restored_world, null, 0).get("ok", false), "restored freight replay")
-	var receipt: Variant = sandbox.state().latest_export_sale
-	if not check(receipt is Dictionary and int(receipt.amount) == int(quote.amount), "export settles at quoted amount"): quit(1); return
-	check(int(sandbox.state().month_income) == income + int(quote.amount), "one export income")
-	check(sandbox.session.export_json().json == restored.export_json().json and region.session.save_json() == restored_world.save_json(), "full in-transit replay deterministic")
-	check(inventory.status.text == str(TranslationServer.translate("regional_inventory.refresh.status_text_2")) % [inventory.Formula.format_formula(str(receipt.component), 0), inventory.quantity(float(receipt.mass_kg)), Bar.grouped(str(int(receipt.amount)))], "approved result wording")
-	await reveal(inventory.status)
-	await capture("export-result")
-	await screen("ledger")
-	var found := false
-	for entry: Dictionary in sandbox.state().ledger:
-		if str(entry.category) == "export": found = int(entry.amount) == int(quote.amount)
-	check(found and current_scene.CATEGORIES.get("export") == str(TranslationServer.translate("ledger.categories.export")), "ledger export category")
-	var export_label: Label
-	for label: Node in current_scene.find_children("*", "Label", true, false):
-		if label.text == str(TranslationServer.translate("ledger.categories.export")): export_label = label; break
-	if check(export_label != null, "export appears in the account book"):
-		await reveal(export_label)
-	await capture("export-ledger")
+	check(not quote.get("ok", true) and str(quote.get("error", {}).get("code", "")) == "export_not_bought", "export quote refused")
+	check(inventory.find_child("WarehouseExportConfirmation", true, false) == null, "no export confirmation")
+	check(inventory.status.text == refusal, "approved refusal wording")
+	check(int(sandbox.state().funds) == money and Fixture.warehouse_mass(sandbox) == mass, "the refusal changes no funds and no warehouse")
+	check(JSON.stringify(sandbox.state().ledger) == ledger and JSON.stringify(sandbox.state().exports) == merchant_month, "the refusal changes no ledger and no merchant month")
+	var direct: Dictionary = sandbox.sell("Na2CO3", true)
+	check(not direct.get("ok", true) and str(direct.get("error", {}).get("code", "")) == "export_not_bought", "a direct merchant sale is refused too")
+	check(int(sandbox.state().funds) == money and Fixture.warehouse_mass(sandbox) == mass and JSON.stringify(sandbox.state().ledger) == ledger and JSON.stringify(sandbox.state().exports) == merchant_month, "the direct refusal changes nothing")
+	await capture("export-refused")
 	print("SX1 PASS / %d checks" % checks if failures == 0 else "FAIL: SX1 %d failures / %d checks" % [failures, checks])
 	quit(0 if failures == 0 else 1)
 

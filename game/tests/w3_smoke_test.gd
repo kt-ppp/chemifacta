@@ -366,18 +366,9 @@ func port_sales() -> void:
 	check(JSON.stringify(W3.market(sandbox.regional_state(1), "Na2CO3")) == JSON.stringify(W3.market(home_before, "Na2CO3")), "region 1's market is unchanged")
 	var sales: Array = sandbox.state().ledger.filter(func(e): return e.category == "transport" and e.get("region") is Dictionary and int(e.region.region) == 2)
 	check(int(quote.transport_cost) == 0 or sales.size() >= 1, "freight to the port city booked to region 2")
-	# Next lot to the merchant.
+	# Next lot to the merchant (BAL6: with the sale checks moved from SX1).
 	if not check(_produce(1.0), "more port production"): return
-	var merchant: Dictionary = sandbox.quote_sale("Na2CO3", true)
-	check(merchant.get("ok", false) and is_equal_approx(float(merchant.base_price_per_kg), 6.8), "merchant quote at 6.8 silver/kg")
-	inventory.refresh()
-	(inventory.find_child("WarehouseExport_Na2CO3", true, false) as Button).pressed.emit()
-	for index in range(2): await process_frame
-	var export_dialog := inventory.find_child("WarehouseExportConfirmation", true, false) as ConfirmationDialog
-	check(export_dialog != null and export_dialog.dialog_text == tr("regional_inventory.sell_export.dialog_dialog_text") % [inventory.Formula.format_formula("Na2CO3", 0), inventory.quantity(float(merchant.mass_kg.value)), "6.8"], "merchant wording at 6.8 silver/kg")
-	if export_dialog == null: return
-	export_dialog.confirmed.emit()
-	for index in range(2): await process_frame
+	if not await port_merchant_sale(inventory): return
 	var port_merchant: Dictionary = W3.merchant(sandbox.regional_state(2))
 	check(float(port_merchant.committed_this_month_kg) > 0.0 and float(W3.merchant(sandbox.regional_state(1)).committed_this_month_kg) == 0.0, "the port merchant's month only")
 	check(sandbox.planet_audit().get("balanced", false), "planet balance after the port sales")
@@ -573,3 +564,69 @@ func far_regions() -> void:
 	if check(due > 0 and W2.advance_until(sandbox, due), "advance to the region-4 result"):
 		check(region.dto.pending_surveys.is_empty() and region.dto.knowledge.size() == 1, "region 4 result arrives")
 	check(sandbox.planet_audit().get("balanced", false), "planet balance with six regions")
+
+
+## BAL6 P9: region 1's merchant does not buy, so the SX1 test's merchant sale
+## checks run here at the port's merchant: quote and read-only confirmation,
+## dispatch, in-transit save and restore, settlement at the city, the result
+## wording and the ledger (docs/economy/BAL6.md lists the moved checks).
+func port_merchant_sale(inventory: Node) -> bool:
+	var merchant: Dictionary = sandbox.quote_sale("Na2CO3", true)
+	check(merchant.get("ok", false) and is_equal_approx(float(merchant.base_price_per_kg), 6.8), "merchant quote at 6.8 silver/kg")
+	inventory.refresh()
+	var button := inventory.find_child("WarehouseExport_Na2CO3", true, false) as Button
+	if not check(button != null and not button.disabled and button.text == tr("regional_inventory.refresh.button_2"), "port export merchant action"): return false
+	var money := int(sandbox.state().funds)
+	var mass := W3.warehouse_kg(sandbox, 2)
+	button.pressed.emit()
+	for index in range(2): await process_frame
+	var export_dialog := inventory.find_child("WarehouseExportConfirmation", true, false) as ConfirmationDialog
+	if not check(export_dialog != null, "export confirmation"): return false
+	check(export_dialog.dialog_text == tr("regional_inventory.sell_export.dialog_dialog_text") % [inventory.Formula.format_formula("Na2CO3", 0), inventory.quantity(float(merchant.mass_kg.value)), "6.8"], "merchant wording at 6.8 silver/kg")
+	check(float(merchant.base_price_per_kg) < 9 and int(sandbox.state().funds) == money and W3.warehouse_kg(sandbox, 2) == mass, "lower export price and read-only confirmation")
+	await shot("export-confirmation", "sx1")
+	export_dialog.confirmed.emit()
+	for index in range(2): await process_frame
+	check(W3.warehouse_kg(sandbox, 2) < 0.000001, "sold inventory transferred once")
+	check(int(sandbox.state().funds) == money - int(merchant.transport_cost), "transport paid at dispatch, no early income")
+	check(_merchant_receipt(2) == null, "receipt waits for city arrival")
+	var reserved := W3.merchant(sandbox.regional_state(2))
+	check(float(reserved.committed_this_month_kg) > 0 and float(reserved.remaining_kg) < float(reserved.monthly_cap_kg), "merchant capacity reserved while in transit")
+	# A planet game saves its economy with the region-1 world (as the save does).
+	var saved_world: String = region.session.save_json()
+	var saved_economy: String = sandbox.session.export_workspace_json(region.session).json
+	var restored_world := WorldSession.new()
+	var restored: RefCounted = ClassDB.instantiate("EconomySession")
+	check(restored_world.load_json(saved_world).ok and restored.restore_json(saved_economy).ok and restored.call("bind_regional_world", restored_world).get("ok", false), "export cargo and month usage restore")
+	var income := int(sandbox.state().month_income)
+	for day in range(int(merchant.transport_days)):
+		if not check(sandbox.advance_days(1).ok, "advance sale freight"): return false
+		check(restored.call("advance_regional_day", restored_world, null, 0).get("ok", false), "restored freight replay")
+	var receipt: Variant = _merchant_receipt(2)
+	if not check(receipt is Dictionary and int(receipt.amount) == int(merchant.amount), "export settles at quoted amount"): return false
+	check(int(sandbox.state().month_income) == income + int(merchant.amount), "one export income")
+	check(sandbox.session.export_workspace_json(region.session).json == restored.export_workspace_json(restored_world).json and region.session.save_json() == restored_world.save_json(), "full in-transit replay deterministic")
+	inventory.refresh()
+	check(inventory.status.text == tr("regional_inventory.refresh.status_text_2") % [inventory.Formula.format_formula(str(receipt.component), 0), inventory.quantity(float(receipt.mass_kg)), Bar.grouped(str(int(receipt.amount)))], "approved result wording")
+	await shot("export-result", "sx1")
+	await screen("ledger")
+	var found := false
+	for entry: Dictionary in sandbox.state().ledger:
+		if str(entry.category) == "export": found = int(entry.amount) == int(merchant.amount)
+	check(found and current_scene.CATEGORIES.get("export") == tr("ledger.categories.export"), "ledger export category")
+	var export_label: Label
+	for label: Node in current_scene.find_children("*", "Label", true, false):
+		if label.text == tr("ledger.categories.export"): export_label = label; break
+	check(export_label != null, "export appears in the account book")
+	await shot("export-ledger", "sx1")
+	# Leave the ledger: it rebuilds every row on each day the test advances.
+	await screen("region")
+	return true
+
+
+## The newest arrived merchant sale of region `number` (none while in transit).
+func _merchant_receipt(number: int) -> Variant:
+	for sale: Dictionary in sandbox.state().get("latest_sales", []):
+		if int(sale.get("region", 1)) == number and bool(sale.get("exported", false)):
+			return sale
+	return null

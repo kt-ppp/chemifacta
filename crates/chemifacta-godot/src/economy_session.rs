@@ -2224,6 +2224,11 @@ fn equipment_change_cost(economy: &Economy, before: &str, after: &str) -> Result
 }
 fn econ_error(e: EconomyError) -> String {
     match e {
+        // BAL6 P9: the screen fills in the city and the product (code
+        // `export_not_bought`, regional_inventory.gd).
+        EconomyError::ExportNotBought { .. } => {
+            crate::translation::source("RUST_ECONOMY_ERROR_EXPORT_NOT_BOUGHT").into()
+        }
         EconomyError::ExportCapacity { monthly_cap_kg, .. } => crate::translation::format_source(
             "RUST_ECONOMY_ERROR_EXPORT_CAPACITY",
             &[("{monthly_cap_kg:.3}", format!("{monthly_cap_kg:.3}"))],
@@ -2273,6 +2278,10 @@ fn coded_failure(kind: &str, message: &str) -> VarDictionary {
         dictionary(
             json!({"ok": false, "error": {"kind": kind, "code": "site_too_low", "message": message}}),
         )
+    } else if message == crate::translation::source("RUST_ECONOMY_ERROR_EXPORT_NOT_BOUGHT") {
+        dictionary(
+            json!({"ok": false, "error": {"kind": kind, "code": "export_not_bought", "message": message}}),
+        )
     } else {
         failure(kind, message)
     }
@@ -2308,6 +2317,7 @@ fn response(r: Result<Value, String>) -> VarDictionary {
                 crate::translation::source("RUST_REGION_ERROR_NO_BASE"),
                 crate::translation::source("RUST_REGION_ERROR_FACTORY_SITE"),
                 crate::translation::source("RUST_REGIONAL_ERROR_SITE_TOO_LOW"),
+                crate::translation::source("RUST_ECONOMY_ERROR_EXPORT_NOT_BOUGHT"),
             ]
             .contains(&e.as_str())
                 || e.starts_with(crate::translation::lead("RUST_ECONOMY_ERROR_FUNDS"))

@@ -1387,6 +1387,7 @@ RUST_ECONOMY_ERROR_REAGENT_EMPTY,この試薬は残っていません。
 RUST_ECONOMY_ERROR_REAGENT_QUANTITY,使う量を、残量の範囲で指定してください。
 RUST_ECONOMY_ERROR_EQUIPMENT_LIMIT,これ以上の設備は置けません。
 RUST_ECONOMY_ERROR_EXPORT_CAPACITY,輸出商はこれ以上買い取れません（今月の上限 {monthly_cap_kg:.3} kg）。
+RUST_ECONOMY_ERROR_EXPORT_NOT_BOUGHT,%s の輸出商は %s を買い取りません。港までの運賃が、遠くの市場での値段を上回るためです。
 RUST_ECONOMY_ERROR_FUNDS,資金が足りません（必要 {} 銀 ／ 現在 {} 銀）。
 RUST_WORLD_ERROR_SURVEY_POSITION,ここは調査できません。
 RUST_RECOVERY_ERROR_ABSORBER_WATER,この吸収水の量には、工場の設計がまだ対応していません（対応しているのは、供給液の水量の 1 倍だけです）。

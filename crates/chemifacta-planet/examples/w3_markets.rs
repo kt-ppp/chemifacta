@@ -9,7 +9,8 @@
 //! convention). Two selling rules per day: A = the whole day's warehouse to
 //! the city market; B = up to the city's daily demand to the market and the
 //! rest to the city's merchant (refused once its monthly cap is used up; the
-//! lot then waits in the warehouse). Costs are the region's own ledger lines
+//! lot then waits in the warehouse; BAL6: where the merchant does not buy at
+//! all, the whole day goes to the market). Costs are the region's own ledger lines
 //! (raw materials, freight, disposal; OPS1: and the upkeep) plus the crew's
 //! wages on the days the crew was paid (OPS1: running and waiting days; the
 //! economy books wages institution-wide, so they are counted from the day
@@ -86,6 +87,17 @@ fn demand_kg(world: &World, region: RegionNumber) -> f64 {
         .find(|v| v.component == "Na2CO3")
         .unwrap()
         .demand_kg_per_day
+}
+
+/// BAL6 P9: whether the region's merchant buys soda ash (its price, the
+/// remote price less the routes' freight and its margin, is above zero).
+fn merchant_buys(world: &World, region: RegionNumber) -> bool {
+    world
+        .economy()
+        .export_view_in(region)
+        .unwrap()
+        .iter()
+        .any(|v| v.component == "Na2CO3" && v.export_price_per_kg > 0.0)
 }
 
 /// Sell `kg` of the factory's warehouse at the region's market or merchant.
@@ -219,7 +231,10 @@ fn run(days: u64, factor: f64, rule_b: bool) -> Vec<(RegionNumber, u64, u64, Tal
                 }
             }
             let kg = stock_kg(&world, *n, *id);
-            let local = if rule_b {
+            // BAL6 P9: where the merchant does not buy, rule B sells the
+            // whole day at the market (BAL5's rule).
+            let merchant = rule_b && merchant_buys(&world, *n);
+            let local = if merchant {
                 kg.min(demand_kg(&world, *n))
             } else {
                 kg
@@ -228,7 +243,7 @@ fn run(days: u64, factor: f64, rule_b: bool) -> Vec<(RegionNumber, u64, u64, Tal
                 t.market_kg += mass;
                 t.revenue += amount;
             }
-            if rule_b {
+            if merchant {
                 let rest = stock_kg(&world, *n, *id);
                 if let Some((mass, amount)) = sell(&mut world, *n, *id, rest, true) {
                     t.export_kg += mass;

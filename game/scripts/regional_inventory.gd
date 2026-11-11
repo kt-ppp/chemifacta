@@ -111,6 +111,10 @@ func refresh() -> void:
 		if component == "Na2CO3":
 			var export_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button_2"), sell_export.bind(component))
 			export_button.name = "WarehouseExport_" + component
+			# BAL6: a merchant whose freight to the remote market eats the price does not buy.
+			if _merchant_refuses(state, component):
+				export_button.disabled = true
+				export_button.tooltip_text = not_bought_text(component)
 	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)
@@ -131,10 +135,21 @@ func _latest_sale(exported: bool) -> Variant:
 			return sale
 	return null
 
+## BAL6: the shown region's merchant does not buy `component`.
+func _merchant_refuses(state: Dictionary, component: String) -> bool:
+	for item: Dictionary in state.get("exports", []):
+		if str(item.get("component", "")) == component:
+			return float(item.get("export_price_per_kg", 0.0)) <= 0.0
+	return false
+
+func not_bought_text(component: String) -> String:
+	return tr("RUST_ECONOMY_ERROR_EXPORT_NOT_BOUGHT") % [RegionWorkspace.city_name(shown_region()), Formula.format_formula(component, 0)]
+
 func sell_export(component: String) -> Dictionary:
 	var quote: Dictionary = SandboxWorkspace.quote_sale(component, true, shown_region())
 	if not quote.get("ok", false):
-		status.text = str(quote.get("error", {}).get("message", ""))
+		var error: Dictionary = quote.get("error", {})
+		status.text = not_bought_text(component) if str(error.get("code", "")) == "export_not_bought" else str(error.get("message", ""))
 		return quote
 	var dialog := ConfirmationDialog.new()
 	dialog.name = "WarehouseExportConfirmation"
