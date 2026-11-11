@@ -575,10 +575,17 @@ impl World {
                 .clone()
                 .ok_or(PlanetError::Missing("slot market"))?,
         };
+        // BAL6 P9: the merchant's freight follows the planet's routes (a
+        // slot's fixed figure of an older save is not used).
+        let freight = InterRegionNetwork::export_freight(
+            &self.config,
+            &chemifacta_logistics::Catalog::bundled()?,
+            number,
+        )?;
         let mut exports = ExportSettings::bundled()?;
         for product in &mut exports.products {
             if product.component == "Na2CO3" {
-                product.remote_freight_per_kg = market.export_freight_silver_per_kg;
+                product.remote_freight_per_kg = freight.freight_per_kg;
                 product.monthly_cap_kg = market.export_monthly_cap_kg;
             }
         }

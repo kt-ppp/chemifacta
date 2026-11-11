@@ -68,6 +68,29 @@ impl CrewSettings {
         Ok(())
     }
 }
+/// BAL6 P6: crews proportional to the design capacity. The PILOT crew at
+/// design factor 1 is the reference; a train of `ratio` times that capacity
+/// keeps `round(reference per shift x ratio)` per shift, at least
+/// `minimum_per_shift`.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CrewScaling {
+    pub minimum_per_shift: u64,
+    pub note: String,
+}
+/// The crew of one train: the rule of `CapacitySettings::crew_for`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Crew {
+    pub crew_per_shift: u64,
+    pub shifts_per_day: u64,
+}
+impl Crew {
+    pub fn crew_count(&self) -> Result<u64> {
+        self.crew_per_shift
+            .checked_mul(self.shifts_per_day)
+            .ok_or_else(|| error("crew count overflow"))
+    }
+}
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WetBottlenecks {
@@ -84,8 +107,12 @@ pub struct CapacitySettings {
     pub wet_residence_time_s: f64,
     pub heat_driving_difference_k: f64,
     pub wet_bottlenecks: WetBottlenecks,
+    /// The reference crew (PILOT, design factor 1) and, before BAL6, the
+    /// crew of every PILOT train whatever its factor.
     pub pilot: CrewSettings,
+    /// Before BAL6 only: the fixed INDUSTRY crew (old saves keep it).
     pub industry: CrewSettings,
+    pub crew_scaling: CrewScaling,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -144,13 +171,57 @@ impl CapacitySettings {
             "invalid capacity residence/heat/bottleneck assumption",
         )?;
         self.pilot.validate()?;
-        self.industry.validate()
+        self.industry.validate()?;
+        ensure(
+            (1..=self.pilot.crew_per_shift).contains(&self.crew_scaling.minimum_per_shift)
+                && !self.crew_scaling.note.trim().is_empty(),
+            "invalid crew scaling assumption",
+        )
     }
-    pub fn crew(&self, size: FactorySize) -> &CrewSettings {
+    /// The fixed crew of a size before BAL6 (accepted in old saves only).
+    pub fn legacy_crew(&self, size: FactorySize) -> &CrewSettings {
         match size {
             FactorySize::Pilot => &self.pilot,
             FactorySize::Industry => &self.industry,
         }
+    }
+    /// BAL6 P6: the crew of a train rated `design_kg_per_day`, against the
+    /// PILOT design-factor-1 rating `reference_kg_per_day` of the same
+    /// method and conditions (historical labour per tonne was about the same
+    /// from 5 t a day to a whole industry; docs/economy/BAL6.md).
+    pub fn crew_for(&self, design_kg_per_day: f64, reference_kg_per_day: f64) -> Result<Crew> {
+        let ratio = design_kg_per_day / reference_kg_per_day;
+        ensure(
+            ratio.is_finite() && ratio > 0.0,
+            "invalid crew capacity ratio",
+        )?;
+        let per_shift = (self.pilot.crew_per_shift as f64 * ratio).round();
+        ensure(per_shift < 1e9, "crew count overflow")?;
+        let crew = Crew {
+            crew_per_shift: (per_shift as u64).max(self.crew_scaling.minimum_per_shift),
+            shifts_per_day: self.pilot.shifts_per_day,
+        };
+        crew.crew_count()?;
+        Ok(crew)
+    }
+    /// `crew_for` of a train of `size` and design `factor` whose rating is
+    /// `capacity` (solves the PILOT factor-1 reference when it differs).
+    pub fn crew_scaled(
+        &self,
+        model: &ProcessModel,
+        route: SodaRoute,
+        settings: &SodaSettings,
+        size: FactorySize,
+        factor: f64,
+        capacity: &CapacityEvaluation,
+    ) -> Result<Crew> {
+        let reference = if size == FactorySize::Pilot && factor == 1.0 {
+            capacity.product_kg_per_day
+        } else {
+            self.evaluate_scaled(model, route, settings, FactorySize::Pilot, 1.0)?
+                .product_kg_per_day
+        };
+        self.crew_for(capacity.product_kg_per_day, reference)
     }
     pub fn evaluate(
         &self,
@@ -331,6 +402,7 @@ mod tests {
         let bundled = CapacitySettings::bundled().unwrap();
         assert_eq!(bundled.pilot.crew_count().unwrap(), 6);
         assert_eq!(bundled.industry.crew_count().unwrap(), 12);
+        assert_eq!(bundled.crew_scaling.minimum_per_shift, 1);
         for value in [0.0, -1.0, f64::INFINITY, f64::NAN] {
             let mut bad = bundled.clone();
             bad.wet_residence_time_s = value;
@@ -344,6 +416,12 @@ mod tests {
         assert!(bad.validate().is_err());
         bad = bundled.clone();
         bad.industry.shifts_per_day = 0;
+        assert!(bad.validate().is_err());
+        bad = bundled.clone();
+        bad.crew_scaling.minimum_per_shift = 0;
+        assert!(bad.validate().is_err());
+        bad = bundled.clone();
+        bad.crew_scaling.minimum_per_shift = 3;
         assert!(bad.validate().is_err());
         bad = bundled.clone();
         bad.wet_bottlenecks.ammonia = "missing".into();
@@ -429,7 +507,7 @@ mod tests {
         }
     }
     #[test]
-    fn selectable_design_factors_resize_physical_envelopes_without_reducing_crew() {
+    fn selectable_design_factors_resize_physical_envelopes_and_crews() {
         let model = ProcessModel::soda().unwrap();
         let assumptions = CapacitySettings::bundled().unwrap();
         for route in [SodaRoute::Solvay, SodaRoute::Leblanc] {
@@ -460,10 +538,25 @@ mod tests {
                             / size.dimensions().equipment_cost(&model).unwrap(),
                         factor.powf(0.6),
                     );
-                    assert_eq!(
-                        assumptions.crew(size).crew_count().unwrap(),
-                        if size == FactorySize::Pilot { 6 } else { 12 }
-                    );
+                    // BAL6 P6: crews follow the rating (PILOT factor 1 = 6,
+                    // one per shift at least); INDUSTRY is 100 x PILOT.
+                    let crew = assumptions
+                        .crew_scaled(&model, route, &settings, size, factor, &scaled)
+                        .unwrap();
+                    let expected = match (size, factor) {
+                        (FactorySize::Pilot, f) if f == 1.0 => 6,
+                        (FactorySize::Pilot, _) => 3,
+                        (FactorySize::Industry, f) => {
+                            let ratio = scaled.product_kg_per_day
+                                / assumptions
+                                    .evaluate(&model, route, &settings, FactorySize::Pilot)
+                                    .unwrap()
+                                    .product_kg_per_day;
+                            assert!(f < 1.0 || (ratio - 100.0).abs() < 1e-6, "{ratio}");
+                            3 * (2.0 * ratio).round() as u64
+                        }
+                    };
+                    assert_eq!(crew.crew_count().unwrap(), expected);
                 }
             }
         }

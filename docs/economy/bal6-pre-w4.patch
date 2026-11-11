@@ -1,0 +1,909 @@
+diff --git a/crates/chemifacta-economy/src/export.rs b/crates/chemifacta-economy/src/export.rs
+index 7d908c0..5d5dc43 100644
+--- a/crates/chemifacta-economy/src/export.rs
++++ b/crates/chemifacta-economy/src/export.rs
+@@ -43,15 +43,18 @@ impl ExportSettings {
+                 .market_prices
+                 .iter()
+                 .find(|v| v.component == p.component);
++            // BAL6 P9: the freight follows the planet's routes, so the price
++            // may be zero or below: the merchant then does not buy
++            // (`EconomyError::ExportNotBought`).
+             require(
+                 components.insert(&p.component)
+                     && regional.is_some_and(|v| p.price_per_kg() < v.silver_per_kg)
++                    && p.price_per_kg().is_finite()
+                     && [
+                         p.remote_price_per_kg,
+                         p.remote_freight_per_kg,
+                         p.merchant_margin_per_kg,
+                         p.monthly_cap_kg,
+-                        p.price_per_kg(),
+                     ]
+                     .into_iter()
+                     .all(|n| n.is_finite() && n > 0.0),
+@@ -245,6 +248,13 @@ pub(crate) fn check_capacity(v: &ExportView, quantity: f64) -> Result<(), Econom
+         quantity.is_finite() && quantity >= 0.0,
+         "invalid export quantity",
+     )?;
++    // BAL6 P9: freight to the remote market eats the whole price.
++    if v.export_price_per_kg <= 0.0 {
++        return Err(EconomyError::ExportNotBought {
++            component: v.component.clone(),
++            export_price_per_kg: v.export_price_per_kg,
++        });
++    }
+     if quantity > v.remaining_kg {
+         return Err(EconomyError::ExportCapacity {
+             component: v.component.clone(),
+diff --git a/crates/chemifacta-economy/src/lib.rs b/crates/chemifacta-economy/src/lib.rs
+index 4c830d9..5385c5c 100644
+--- a/crates/chemifacta-economy/src/lib.rs
++++ b/crates/chemifacta-economy/src/lib.rs
+@@ -57,6 +57,14 @@ pub enum EconomyError {
+         monthly_cap_kg: f64,
+         remaining_kg: f64,
+     },
++    /// BAL6 P9: the freight from the city to the remote market (by the
++    /// planet's roads to the nearest port and the sea beyond) is at least the
++    /// remote price less the merchant's margin; the merchant does not buy.
++    #[error("the merchant does not buy {component}: export price {export_price_per_kg} silver/kg")]
++    ExportNotBought {
++        component: String,
++        export_price_per_kg: f64,
++    },
+     /// W3: an order is delivered in its city's region only.
+     #[error("order {id} is delivered in region {order_region}, not {region}")]
+     OrderRegion {
+diff --git a/crates/chemifacta-economy/src/market.rs b/crates/chemifacta-economy/src/market.rs
+index eae3c42..70bbaf7 100644
+--- a/crates/chemifacta-economy/src/market.rs
++++ b/crates/chemifacta-economy/src/market.rs
+@@ -17,6 +17,28 @@ pub struct MarketSettings {
+     pub maximum_active_orders: usize,
+     pub maximum_order_history: usize,
+     pub products: Vec<ProductDemand>,
++    /// BAL6 P7: the configured market price is the historical price of
++    /// ordinary trade, i.e. the average a seller gets by selling the daily
++    /// demand every day (yesterday's supply D, today's D). The curve is
++    /// raised by `price_scale` so that this average equals the configured
++    /// price. Absent (saves before BAL6): the configured price is the price at
++    /// zero supply, as before.
++    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
++    pub steady_reference_price: bool,
++}
++
++impl MarketSettings {
++    /// BAL6 P7: P0 / configured price. Selling q = D after a day of D gives
++    /// the average (P0 / e) ln(1 + e / (1 + e)); P0 makes it the configured
++    /// price. 1 for saves before BAL6.
++    pub fn price_scale(&self) -> f64 {
++        if self.steady_reference_price {
++            let e = self.elasticity;
++            e / (e / (1.0 + e)).ln_1p()
++        } else {
++            1.0
++        }
++    }
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+@@ -220,7 +242,7 @@ pub(crate) fn city_views(data: &SaveData, region: u32) -> Result<Vec<MarketView>
+                 supplied_today_kg: supply.today_kg,
+                 supplied_previous_day_kg: supply.previous_day_kg,
+                 unmet_previous_day_kg: (demand - supply.previous_day_kg).max(0.0),
+-                marginal_price_per_kg: base
++                marginal_price_per_kg: base * settings.price_scale()
+                     / (1.0
+                         + settings.elasticity * (supply.today_kg + supply.previous_day_kg)
+                             / demand),
+@@ -249,13 +271,15 @@ pub(crate) fn city_price_coefficient(
+         .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?;
+     let pressure = 1.0 + settings.elasticity * (supply.today_kg + supply.previous_day_kg) / demand;
+     let x = settings.elasticity * quantity / demand / pressure;
+-    let factor = if x == 0.0 {
+-        1.0 / pressure
+-    } else {
+-        x.ln_1p() / x / pressure
+-    };
++    let scale = settings.price_scale();
++    let factor = scale
++        * if x == 0.0 {
++            1.0 / pressure
++        } else {
++            x.ln_1p() / x / pressure
++        };
+     require(
+-        factor.is_finite() && (0.0..=1.0).contains(&factor),
++        factor.is_finite() && (0.0..=scale).contains(&factor),
+         "invalid market pressure",
+     )?;
+     Ok(factor)
+@@ -339,7 +363,7 @@ pub(crate) fn views(data: &SaveData) -> Vec<MarketView> {
+                 supplied_today_kg: supply.today_kg,
+                 supplied_previous_day_kg: supply.previous_day_kg,
+                 unmet_previous_day_kg: (demand - supply.previous_day_kg).max(0.0),
+-                marginal_price_per_kg: base
++                marginal_price_per_kg: base * settings.price_scale()
+                     / (1.0
+                         + settings.elasticity * (supply.today_kg + supply.previous_day_kg)
+                             / demand),
+@@ -358,7 +382,8 @@ fn daily_demand(settings: &MarketSettings, state: &MarketState, component: &str)
+     state.population as f64 * annual / settings.days_per_year as f64
+ }
+ 
+-/// Integrate P(s) = P0/(1 + elasticity*s/demand) over the entire sale.
++/// Integrate P(s) = P0/(1 + elasticity*s/demand) over the entire sale
++/// (P0 = configured price x `price_scale`, BAL6).
+ /// Including the candidate lot prevents avoiding price collapse with one large
+ /// transaction. Splitting lots changes only measurement/whole-silver rounding.
+ pub(crate) fn price_coefficient(
+@@ -373,13 +398,15 @@ pub(crate) fn price_coefficient(
+     let supply = &state.supply[component];
+     let pressure = 1.0 + settings.elasticity * (supply.today_kg + supply.previous_day_kg) / demand;
+     let x = settings.elasticity * quantity / demand / pressure;
+-    let factor = if x == 0.0 {
+-        1.0 / pressure
+-    } else {
+-        x.ln_1p() / x / pressure
+-    };
++    let scale = settings.price_scale();
++    let factor = scale
++        * if x == 0.0 {
++            1.0 / pressure
++        } else {
++            x.ln_1p() / x / pressure
++        };
+     require(
+-        factor.is_finite() && (0.0..=1.0).contains(&factor),
++        factor.is_finite() && (0.0..=scale).contains(&factor),
+         "invalid market pressure",
+     )?;
+     Ok(factor)
+diff --git a/crates/chemifacta-economy/src/regional.rs b/crates/chemifacta-economy/src/regional.rs
+index fdc9031..95252fd 100644
+--- a/crates/chemifacta-economy/src/regional.rs
++++ b/crates/chemifacta-economy/src/regional.rs
+@@ -650,7 +650,9 @@ impl RegionalIndustry {
+             capacity_settings.evaluate_scaled(&model, route, &settings, size, design_factor)?;
+         let product_kg_per_day = capacity.product_kg_per_day;
+         let product_t_per_day = product_kg_per_day / 1000.0;
+-        let crew = capacity_settings.crew(size);
++        // BAL6 P6 (bal6-pre-w4.patch): the crew follows the design rating.
++        let crew =
++            capacity_settings.crew_scaled(&model, route, &settings, size, design_factor, &capacity)?;
+         let crew_count = crew.crew_count()?;
+         for demand in &plan.demands {
+             if matches!(
+@@ -1174,7 +1176,16 @@ impl RegionalIndustry {
+                 model,
+             )?)?;
+             upkeep = upkeep
+-                .checked_add((u128::from(construction) * 2 / 36500) as u64)
++                // BAL6 P5 (bal6-pre-w4.patch): the method's yearly rate, per
++                // mille (data/economy/operation.toml of the new revision).
++                .checked_add(
++                    (u128::from(construction)
++                        * match route {
++                            SodaRoute::Leblanc => 143,
++                            SodaRoute::Solvay => 82,
++                        }
++                        / 365_000) as u64,
++                )
+                 .ok_or_else(|| error("upkeep overflow"))?;
+         }
+         let upkeep = upkeep.min(funds);
+@@ -2197,13 +2208,27 @@ impl RegionalIndustry {
+                 f.size,
+                 f.capacity_factor,
+             )?;
+-            let crew = capacity_settings.crew(f.size);
++            // BAL6 P6 (bal6-pre-w4.patch): the crew of the design rating, or
++            // the fixed crew of the size before BAL6.
++            let crew = capacity_settings.crew_scaled(
++                &model,
++                f.method.route(),
++                &settings,
++                f.size,
++                f.capacity_factor,
++                &capacity,
++            )?;
++            let legacy = capacity_settings.legacy_crew(f.size);
++            let crew_matches = (f.crew_per_shift == crew.crew_per_shift
++                && f.shifts_per_day == crew.shifts_per_day
++                && f.crew_count == crew.crew_count()?)
++                || (f.crew_per_shift == legacy.crew_per_shift
++                    && f.shifts_per_day == legacy.shifts_per_day
++                    && f.crew_count == legacy.crew_count()?);
+             ensure(
+                 f.product_kg_per_day == capacity.product_kg_per_day
+                     && f.capacity == capacity
+-                    && f.crew_per_shift == crew.crew_per_shift
+-                    && f.shifts_per_day == crew.shifts_per_day
+-                    && f.crew_count == crew.crew_count()?
++                    && crew_matches
+                     && f.equipment_count
+                         == chemifacta_industry::capital::installed_equipment_count(
+                             settings.flowsheet(&model, f.method.route())?.nodes.len() as u64,
+@@ -2421,7 +2446,7 @@ fn purchase_cost(feed: &Feed, c: &Costs) -> Result<u64> {
+                     * if chemical.formula() == "H2O" {
+                         c.water_per_kg
+                     } else {
+-                        c.salt_per_kg
++                        c.brine_salt_per_kg
+                     }
+             })
+             .sum();
+diff --git a/crates/chemifacta-economy/src/regional/capacity.rs b/crates/chemifacta-economy/src/regional/capacity.rs
+index fbfcd23..d958da1 100644
+--- a/crates/chemifacta-economy/src/regional/capacity.rs
++++ b/crates/chemifacta-economy/src/regional/capacity.rs
+@@ -68,6 +68,29 @@ impl CrewSettings {
+         Ok(())
+     }
+ }
++/// BAL6 P6: crews proportional to the design capacity. The PILOT crew at
++/// design factor 1 is the reference; a train of `ratio` times that capacity
++/// keeps `round(reference per shift x ratio)` per shift, at least
++/// `minimum_per_shift`.
++#[derive(Debug, Clone, PartialEq, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct CrewScaling {
++    pub minimum_per_shift: u64,
++    pub note: String,
++}
++/// The crew of one train: the rule of `CapacitySettings::crew_for`.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub struct Crew {
++    pub crew_per_shift: u64,
++    pub shifts_per_day: u64,
++}
++impl Crew {
++    pub fn crew_count(&self) -> Result<u64> {
++        self.crew_per_shift
++            .checked_mul(self.shifts_per_day)
++            .ok_or_else(|| error("crew count overflow"))
++    }
++}
+ #[derive(Debug, Clone, PartialEq, Deserialize)]
+ #[serde(deny_unknown_fields)]
+ pub struct WetBottlenecks {
+@@ -84,8 +107,12 @@ pub struct CapacitySettings {
+     pub wet_residence_time_s: f64,
+     pub heat_driving_difference_k: f64,
+     pub wet_bottlenecks: WetBottlenecks,
++    /// The reference crew (PILOT, design factor 1) and, before BAL6, the
++    /// crew of every PILOT train whatever its factor.
+     pub pilot: CrewSettings,
++    /// Before BAL6 only: the fixed INDUSTRY crew (old saves keep it).
+     pub industry: CrewSettings,
++    pub crew_scaling: CrewScaling,
+ }
+ #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+ #[serde(deny_unknown_fields)]
+@@ -144,14 +171,58 @@ impl CapacitySettings {
+             "invalid capacity residence/heat/bottleneck assumption",
+         )?;
+         self.pilot.validate()?;
+-        self.industry.validate()
++        self.industry.validate()?;
++        ensure(
++            (1..=self.pilot.crew_per_shift).contains(&self.crew_scaling.minimum_per_shift)
++                && !self.crew_scaling.note.trim().is_empty(),
++            "invalid crew scaling assumption",
++        )
+     }
+-    pub fn crew(&self, size: FactorySize) -> &CrewSettings {
++    /// The fixed crew of a size before BAL6 (accepted in old saves only).
++    pub fn legacy_crew(&self, size: FactorySize) -> &CrewSettings {
+         match size {
+             FactorySize::Pilot => &self.pilot,
+             FactorySize::Industry => &self.industry,
+         }
+     }
++    /// BAL6 P6: the crew of a train rated `design_kg_per_day`, against the
++    /// PILOT design-factor-1 rating `reference_kg_per_day` of the same
++    /// method and conditions (historical labour per tonne was about the same
++    /// from 5 t a day to a whole industry; docs/economy/BAL6.md).
++    pub fn crew_for(&self, design_kg_per_day: f64, reference_kg_per_day: f64) -> Result<Crew> {
++        let ratio = design_kg_per_day / reference_kg_per_day;
++        ensure(
++            ratio.is_finite() && ratio > 0.0,
++            "invalid crew capacity ratio",
++        )?;
++        let per_shift = (self.pilot.crew_per_shift as f64 * ratio).round();
++        ensure(per_shift < 1e9, "crew count overflow")?;
++        let crew = Crew {
++            crew_per_shift: (per_shift as u64).max(self.crew_scaling.minimum_per_shift),
++            shifts_per_day: self.pilot.shifts_per_day,
++        };
++        crew.crew_count()?;
++        Ok(crew)
++    }
++    /// `crew_for` of a train of `size` and design `factor` whose rating is
++    /// `capacity` (solves the PILOT factor-1 reference when it differs).
++    pub fn crew_scaled(
++        &self,
++        model: &ProcessModel,
++        route: SodaRoute,
++        settings: &SodaSettings,
++        size: FactorySize,
++        factor: f64,
++        capacity: &CapacityEvaluation,
++    ) -> Result<Crew> {
++        let reference = if size == FactorySize::Pilot && factor == 1.0 {
++            capacity.product_kg_per_day
++        } else {
++            self.evaluate_scaled(model, route, settings, FactorySize::Pilot, 1.0)?
++                .product_kg_per_day
++        };
++        self.crew_for(capacity.product_kg_per_day, reference)
++    }
+     pub fn evaluate(
+         &self,
+         model: &ProcessModel,
+@@ -331,6 +402,7 @@ mod tests {
+         let bundled = CapacitySettings::bundled().unwrap();
+         assert_eq!(bundled.pilot.crew_count().unwrap(), 6);
+         assert_eq!(bundled.industry.crew_count().unwrap(), 12);
++        assert_eq!(bundled.crew_scaling.minimum_per_shift, 1);
+         for value in [0.0, -1.0, f64::INFINITY, f64::NAN] {
+             let mut bad = bundled.clone();
+             bad.wet_residence_time_s = value;
+@@ -346,6 +418,12 @@ mod tests {
+         bad.industry.shifts_per_day = 0;
+         assert!(bad.validate().is_err());
+         bad = bundled.clone();
++        bad.crew_scaling.minimum_per_shift = 0;
++        assert!(bad.validate().is_err());
++        bad = bundled.clone();
++        bad.crew_scaling.minimum_per_shift = 3;
++        assert!(bad.validate().is_err());
++        bad = bundled.clone();
+         bad.wet_bottlenecks.ammonia = "missing".into();
+         assert!(bad.validate().is_err());
+         bad = bundled.clone();
+@@ -429,7 +507,7 @@ mod tests {
+         }
+     }
+     #[test]
+-    fn selectable_design_factors_resize_physical_envelopes_without_reducing_crew() {
++    fn selectable_design_factors_resize_physical_envelopes_and_crews() {
+         let model = ProcessModel::soda().unwrap();
+         let assumptions = CapacitySettings::bundled().unwrap();
+         for route in [SodaRoute::Solvay, SodaRoute::Leblanc] {
+@@ -460,10 +538,25 @@ mod tests {
+                             / size.dimensions().equipment_cost(&model).unwrap(),
+                         factor.powf(0.6),
+                     );
+-                    assert_eq!(
+-                        assumptions.crew(size).crew_count().unwrap(),
+-                        if size == FactorySize::Pilot { 6 } else { 12 }
+-                    );
++                    // BAL6 P6: crews follow the rating (PILOT factor 1 = 6,
++                    // one per shift at least); INDUSTRY is 100 x PILOT.
++                    let crew = assumptions
++                        .crew_scaled(&model, route, &settings, size, factor, &scaled)
++                        .unwrap();
++                    let expected = match (size, factor) {
++                        (FactorySize::Pilot, f) if f == 1.0 => 6,
++                        (FactorySize::Pilot, _) => 3,
++                        (FactorySize::Industry, f) => {
++                            let ratio = scaled.product_kg_per_day
++                                / assumptions
++                                    .evaluate(&model, route, &settings, FactorySize::Pilot)
++                                    .unwrap()
++                                    .product_kg_per_day;
++                            assert!(f < 1.0 || (ratio - 100.0).abs() < 1e-6, "{ratio}");
++                            3 * (2.0 * ratio).round() as u64
++                        }
++                    };
++                    assert_eq!(crew.crew_count().unwrap(), expected);
+                 }
+             }
+         }
+diff --git a/crates/chemifacta-industry/src/evaluation.rs b/crates/chemifacta-industry/src/evaluation.rs
+index dc6964d..b62d5b1 100644
+--- a/crates/chemifacta-industry/src/evaluation.rs
++++ b/crates/chemifacta-industry/src/evaluation.rs
+@@ -491,8 +491,14 @@ impl Evaluator<'_> {
+ fn quantity_costs(plan: &ProcessPlan, c: &Costs) -> BTreeMap<String, f64> {
+     let r = &plan.metrics.raw_materials_kg_per_t;
+     let mut costs = BTreeMap::new();
++    // BAL6: the ammonia route's salt is the brine's (Material::Brine).
++    let salt = if plan.route == SodaRoute::Solvay {
++        c.brine_salt_per_kg
++    } else {
++        c.salt_per_kg
++    };
+     for (key, raw, price) in [
+-        ("raw:salt", "NaCl", c.salt_per_kg),
++        ("raw:salt", "NaCl", salt),
+         ("raw:limestone", "CaCO3", c.limestone_per_kg),
+         ("raw:sulfuric-acid", "H2SO4", c.sulfuric_acid_per_kg),
+         ("raw:reducing-carbon", "reducing-carbon", c.carbon_per_kg),
+diff --git a/crates/chemifacta-industry/src/lib.rs b/crates/chemifacta-industry/src/lib.rs
+index 1b27f57..3ac23fb 100644
+--- a/crates/chemifacta-industry/src/lib.rs
++++ b/crates/chemifacta-industry/src/lib.rs
+@@ -44,6 +44,8 @@ pub struct Costs {
+     pub classification: String,
+     pub source: String,
+     pub salt_per_kg: f64,
++    /// BAL6: salt dissolved in a natural brine, at the brine source.
++    pub brine_salt_per_kg: f64,
+     pub limestone_per_kg: f64,
+     pub sulfuric_acid_per_kg: f64,
+     pub sulfur_per_kg: f64,
+@@ -76,6 +78,7 @@ impl Costs {
+         require(
+             [
+                 self.salt_per_kg,
++                self.brine_salt_per_kg,
+                 self.limestone_per_kg,
+                 self.sulfuric_acid_per_kg,
+                 self.sulfur_per_kg,
+diff --git a/crates/chemifacta-planet/src/config.rs b/crates/chemifacta-planet/src/config.rs
+index e87aea4..1979daa 100644
+--- a/crates/chemifacta-planet/src/config.rs
++++ b/crates/chemifacta-planet/src/config.rs
+@@ -199,8 +199,12 @@ pub struct GenerationOverrides {
+ pub struct SlotMarket {
+     pub soda_ash_demand_multiplier: f64,
+     pub salt_demand_multiplier: f64,
+-    /// Freight from the city to markets outside the region (silver per kg).
+-    pub export_freight_silver_per_kg: f64,
++    /// Before BAL6 only: a fixed freight from the city to markets outside the
++    /// region (silver per kg). Read in older planet saves and ignored: the
++    /// merchant's freight follows the planet's routes (BAL6 P9,
++    /// `InterRegionNetwork::export_freight`).
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub export_freight_silver_per_kg: Option<f64>,
+     /// Measured dry soda ash the city's merchant contracts per month (kg).
+     pub export_monthly_cap_kg: f64,
+ }
+@@ -211,8 +215,9 @@ impl SlotMarket {
+             [self.soda_ash_demand_multiplier, self.salt_demand_multiplier]
+                 .into_iter()
+                 .all(|m| m.is_finite() && (0.01..=100.0).contains(&m))
+-                && self.export_freight_silver_per_kg.is_finite()
+-                && self.export_freight_silver_per_kg > 0.0
++                && self
++                    .export_freight_silver_per_kg
++                    .is_none_or(|f| f.is_finite() && f > 0.0)
+                 && self.export_monthly_cap_kg.is_finite()
+                 && self.export_monthly_cap_kg > 0.0,
+             "slot market",
+@@ -255,6 +260,20 @@ pub struct PlanetConfig {
+     pub route_kinds: Vec<RouteKindDefinition>,
+     pub routes: Vec<RouteDefinition>,
+     pub slots: Vec<RegionSlot>,
++    /// BAL6 P9. Absent in planet saves written before BAL6 (their embedded
++    /// copy of the configuration); the bundled rule applies.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub exports: Option<ExportRule>,
++}
++
++/// BAL6 P9 (user decision, BAL5 case B): a city merchant's freight to the
++/// remote market is the planet's road freight to the nearest seaport plus
++/// the sea beyond the port. The distance beyond the port is an estimate
++/// (BAL5 2.1: the planet's inter-region distances are 200-1,500 km).
++#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct ExportRule {
++    pub sea_km_beyond_port: u32,
+ }
+ 
+ /// SplitMix64 finaliser (same constants as the M10 generator).
+@@ -286,6 +305,12 @@ impl PlanetConfig {
+             e.speed_km_per_day > 0 && e.survey_days <= 3650 && e.base_cost_silver > 0,
+             "expedition settings",
+         )?;
++        ensure(
++            self.exports
++                .as_ref()
++                .is_none_or(|x| (1..=40_000).contains(&x.sea_km_beyond_port)),
++            "export rule",
++        )?;
+         let kinds: BTreeSet<_> = self.bases.iter().map(|b| b.kind).collect();
+         ensure(
+             kinds.len() == 3
+@@ -376,10 +401,11 @@ impl PlanetConfig {
+                         .iter()
+                         .find(|p| p.component == "Na2CO3")
+                         .ok_or(PlanetError::Missing("soda ash export"))?;
++                    // The merchant's freight is the routes' (BAL6 P9; the
++                    // founding figure is checked against them in the tests).
+                     ensure(
+                         market.soda_ash_demand_multiplier == 1.0
+                             && market.salt_demand_multiplier == 1.0
+-                            && market.export_freight_silver_per_kg == soda.remote_freight_per_kg
+                             && market.export_monthly_cap_kg == soda.monthly_cap_kg,
+                         "slot 1 market must equal the founding economy",
+                     )?;
+diff --git a/crates/chemifacta-planet/src/network.rs b/crates/chemifacta-planet/src/network.rs
+index 6e7f365..93dc66f 100644
+--- a/crates/chemifacta-planet/src/network.rs
++++ b/crates/chemifacta-planet/src/network.rs
+@@ -58,7 +58,102 @@ pub struct InterRegionNetwork {
+     next_id: u64,
+ }
+ 
++/// BAL6 P9: a city merchant's freight to the remote market, silver per kg of
++/// soda ash (1 t quoted on the planet's routes at the bundled M11 rates).
++#[derive(Debug, Clone, PartialEq)]
++pub struct ExportFreight {
++    /// The seaport the soda ash leaves from (the region itself if a port).
++    pub port: RegionNumber,
++    /// Regions on the cheapest road path to the port, from the city's own.
++    pub path: Vec<RegionNumber>,
++    pub road_km: u64,
++    pub road_per_kg: f64,
++    /// The sea beyond the port (`ExportRule::sea_km_beyond_port`).
++    pub sea_per_kg: f64,
++    pub freight_per_kg: f64,
++}
++
+ impl InterRegionNetwork {
++    /// BAL6 P9 (BAL5 case B): freight from `number`'s city to the remote
++    /// market. Ports are the regions at either end of a sea route; the road
++    /// path is the cheapest by freight (ties by region number); the sea leg
++    /// beyond the port is charged at the sea route's rate per km. Pure: a
++    /// fresh network, so no shipment uses any route capacity. A planet save
++    /// without the rule uses the bundled one.
++    pub fn export_freight(
++        config: &PlanetConfig,
++        catalog: &Catalog,
++        number: RegionNumber,
++    ) -> Result<ExportFreight> {
++        const CARGO: &str = "soda_ash";
++        const TONNE: u64 = 1_000_000;
++        let rule = match &config.exports {
++            Some(rule) => rule.clone(),
++            None => PlanetConfig::bundled()?
++                .exports
++                .ok_or(PlanetError::Missing("export rule"))?,
++        };
++        let empty = Self::default();
++        let per_kg = |from, to, kind| -> Result<f64> {
++            let q = empty.quote(config, catalog, from, to, kind, CARGO, TONNE, 1)?;
++            Ok(q.cost_silver as f64 / 1000.0)
++        };
++        let sea = config
++            .routes
++            .iter()
++            .filter(|r| r.kind == RouteKind::Sea)
++            .min_by_key(|r| r.id)
++            .ok_or(PlanetError::Missing("sea route"))?;
++        let sea_per_kg = per_kg(sea.a, sea.b, RouteKind::Sea)? / f64::from(sea.distance_km)
++            * f64::from(rule.sea_km_beyond_port);
++        let ports: std::collections::BTreeSet<RegionNumber> = config
++            .routes
++            .iter()
++            .filter(|r| r.kind == RouteKind::Sea)
++            .flat_map(|r| [r.a, r.b])
++            .collect();
++        // Dijkstra on silver per kg over the roads; ties by region number.
++        let mut best: BTreeMap<RegionNumber, (f64, u64, Vec<RegionNumber>)> =
++            BTreeMap::from([(number, (0.0, 0, vec![number]))]);
++        let mut done = std::collections::BTreeSet::new();
++        loop {
++            let (node, (cost, km, path)) = best
++                .iter()
++                .filter(|(n, _)| !done.contains(*n))
++                .min_by(|a, b| a.1.0.total_cmp(&b.1.0).then(a.0.cmp(b.0)))
++                .map(|(n, v)| (*n, v.clone()))
++                .ok_or(PlanetError::Missing("road path to a seaport"))?;
++            if ports.contains(&node) {
++                return Ok(ExportFreight {
++                    port: node,
++                    path,
++                    road_km: km,
++                    road_per_kg: cost,
++                    sea_per_kg,
++                    freight_per_kg: cost + sea_per_kg,
++                });
++            }
++            done.insert(node);
++            for r in config.routes.iter().filter(|r| r.kind == RouteKind::Road) {
++                let other = if r.a == node {
++                    r.b
++                } else if r.b == node {
++                    r.a
++                } else {
++                    continue;
++                };
++                if done.contains(&other) {
++                    continue;
++                }
++                let c = cost + per_kg(node, other, RouteKind::Road)?;
++                if best.get(&other).is_none_or(|old| c < old.0) {
++                    let mut p = path.clone();
++                    p.push(other);
++                    best.insert(other, (c, km + u64::from(r.distance_km), p));
++                }
++            }
++        }
++    }
+     pub fn shipments(&self) -> &BTreeMap<u64, InterRegionShipment> {
+         &self.shipments
+     }
+diff --git a/crates/chemifacta-planet/src/world.rs b/crates/chemifacta-planet/src/world.rs
+index f37bcb0..613827b 100644
+--- a/crates/chemifacta-planet/src/world.rs
++++ b/crates/chemifacta-planet/src/world.rs
+@@ -401,10 +401,17 @@ impl World {
+                 .clone()
+                 .ok_or(PlanetError::Missing("slot market"))?,
+         };
++        // BAL6 P9: the merchant's freight follows the planet's routes (a
++        // slot's fixed figure of an older save is not used).
++        let freight = InterRegionNetwork::export_freight(
++            &self.config,
++            &chemifacta_logistics::Catalog::bundled()?,
++            number,
++        )?;
+         let mut exports = ExportSettings::bundled()?;
+         for product in &mut exports.products {
+             if product.component == "Na2CO3" {
+-                product.remote_freight_per_kg = market.export_freight_silver_per_kg;
++                product.remote_freight_per_kg = freight.freight_per_kg;
+                 product.monthly_cap_kg = market.export_monthly_cap_kg;
+             }
+         }
+diff --git a/data/economy/config.toml b/data/economy/config.toml
+index bc1de56..0e75516 100644
+--- a/data/economy/config.toml
++++ b/data/economy/config.toml
+@@ -1,4 +1,5 @@
+ # BAL2: wage-normalized historical prices and explicit estimates; see docs/economy/BAL2.md.
++# BAL6 (docs/economy/BAL6.md): market price meaning, soda ash demand, limestone.
+ schema_version = 2
+ provisional_note = "価格・報酬・条件は暫定のゲーム設定です。"
+ # Starting endowment: 10 worker equivalents x 180 days x100 silver (estimate).
+@@ -25,9 +26,10 @@ silver_per_kg = 0.00025
+ [[operating_prices]]
+ item = "water"
+ silver_per_kg = 0.001
++# BAL6 P3: at the source (data/industry/costs.toml).
+ [[operating_prices]]
+ item = "limestone"
+-silver_per_kg = 0.2
++silver_per_kg = 0.08
+ [[operating_prices]]
+ item = "ammonia"
+ silver_per_kg = 50
+@@ -51,15 +53,28 @@ silver_per_kg = 2.0
+ default_population = 25000
+ days_per_year = 365
+ elasticity = 0.5
++# BAL6 P7: the market_prices above are the historical prices of ordinary trade
++# (BAL2: the 1861 price current). Selling the daily demand D every day (after a
++# day of D) now averages exactly that price: the curve's height is the price x
++# elasticity / ln(1 + elasticity / (1 + elasticity)) = x1.738 (soda ash 15.64,
++# salt 1.39 at zero supply). A correction of what the configured price means,
++# not a value chosen for profit (docs/economy/BAL6.md). Order rewards and the
++# merchant's remote price keep the configured price.
++steady_reference_price = true
+ order_interval_days = 14
+ maximum_active_orders = 6
+ maximum_order_history = 24
+ [[market.products]]
+ component = "NaCl"
+ kg_per_person_year = 11.3
++# BAL6 P8 (calculated from sources): British home consumption in 1862 was
++# 3.1-3.8 kg pure Na2CO3 a person a year (products 156,000 t ash, 104,000 t
++# crystals, 13,000 t bicarbonate less 104,762 t exported, Lunge 1880 III
++# pp.68, 71; 28.9 million people; the range is the unknown strength of the
++# exports, an estimate). 3.5 is near the middle. Was 2.5 (BAL2 estimate).
+ [[market.products]]
+ component = "Na2CO3"
+-kg_per_person_year = 2.5
++kg_per_person_year = 3.5
+ 
+ [[reagent_prices]]
+ formula = "NaCl"
+diff --git a/data/economy/exports.toml b/data/economy/exports.toml
+index fa8d2fb..d2638e9 100644
+--- a/data/economy/exports.toml
++++ b/data/economy/exports.toml
+@@ -1,8 +1,14 @@
+ # SX1 E assumptions, not historical quotes; see docs/economy/SX1.md.
+ # The regional M11 trip to the merchant is charged separately.
++# BAL6 P9 (user decision, BAL5 case B): the freight out of the region is the
++# planet's own: from the founding city (region 1) by road to the nearest
++# seaport (region 2, 460 km, 8.826 silver/kg at the T1a road rate) plus the
++# sea beyond the port (1,000 km, an estimate, at the sea-route rate: 1.2) =
++# 10.026 silver/kg. The price 9 - 10.026 - 1 is below zero: this merchant does
++# not buy (crates/chemifacta-planet checks the figure against the routes).
+ [[products]]
+ component = "Na2CO3"
+ remote_price_per_kg = 9.0
+-remote_freight_per_kg = 2.0
++remote_freight_per_kg = 10.026
+ merchant_margin_per_kg = 1.0
+ monthly_cap_kg = 20000.0
+diff --git a/data/industry/capacity.toml b/data/industry/capacity.toml
+index 6948247..c3301bc 100644
+--- a/data/industry/capacity.toml
++++ b/data/industry/capacity.toml
+@@ -1,7 +1,7 @@
+ schema_version = 1
+ classification = "engineering_estimate"
+ source = "BAL1 section 4 dimensional sensitivity; uncalibrated engineering assumptions, not measured plant ratings or historical staffing statistics"
+-limitations = "Outer capacity envelope only. Chemistry and per-product quantities are unchanged. Cooling, gas-liquid transfer, filtration, solids residence and pressure loss are not rated. Size uses existing M7 cylinder presets, 70% fill, water-density and bottom-area heat-transfer proxies. No leave cover, maintenance, administration or night premium is included."
++limitations = "Outer capacity envelope only. Crews follow the design rating (BAL6), not a staffing census. Chemistry and per-product quantities are unchanged. Cooling, gas-liquid transfer, filtration, solids residence and pressure loss are not rated. Size uses existing M7 cylinder presets, 70% fill, water-density and bottom-area heat-transfer proxies. No leave cover, maintenance, administration or night premium is included."
+ 
+ # Representative wet bottleneck: Vwork * existing density / residence time.
+ # Two hours is an uncalibrated assumption, not fitted to a financial target.
+@@ -17,12 +17,27 @@ heat_driving_difference_k = 200.0
+ ammonia = "carbonation-tower"
+ sulfate = "leacher"
+ 
++# BAL6 P6: the PILOT crew at design factor 1 is the reference. Every train's
++# crew is proportional to its design rating (round(2 x rating / PILOT factor-1
++# rating) a shift, at least [crew_scaling] minimum_per_shift), three shifts.
++# Historical labour per tonne was about the same from a 5 t/day works to a
++# whole industry: ammonia soda 4.1-5.9 man-days/t (Honigmann 1875-80, Wegelin
++# and Huebner 1878), Leblanc works 6.7-10.9 (1860, 1875), the British trade
++# 18.6 with its acid, bleach and crystal works (1862); Lunge 1880 II pp.585-587,
++# III pp.36-38, 67-71 (docs/economy/BAL6.md). The PILOT factor-1 crew already
++# matches (6.9 and 15.1 man-days/t). Before BAL6 every PILOT train had 6 and
++# every INDUSTRY train 12; old saves keep the crew they were built with.
+ [pilot]
+ crew_per_shift = 2
+ shifts_per_day = 3
+-note = "Estimate: one heating/calcination operator and one wet-operation/recovery/separation operator, three 8-hour shifts for one continuous train. Computational nodes do not each require an operator."
++note = "Estimate: one heating/calcination operator and one wet-operation/recovery/separation operator, three 8-hour shifts for one continuous train at design factor 1. Computational nodes do not each require an operator. BAL6: the reference of the capacity-proportional crew."
+ 
+ [industry]
+ crew_per_shift = 4
+ shifts_per_day = 3
+-note = "Estimate: heating/calcination, wet reaction/recovery, separation/solids handling, and feed/utilities supervision, each covered in three 8-hour shifts. Four shared roles per train, not one person per computational node; not a historical plant census."
++note = "Before BAL6 only (old saves): heating/calcination, wet reaction/recovery, separation/solids handling, and feed/utilities supervision, each covered in three 8-hour shifts. New INDUSTRY trains follow [crew_scaling]."
++
++[crew_scaling]
++# Estimate: a continuous train needs at least one hand on every shift.
++minimum_per_shift = 1
++note = "BAL6 P6: crew proportional to the design rating, from the historical labour per tonne (docs/economy/BAL6.md); the one-a-shift minimum is an estimate."
+diff --git a/data/industry/capital.toml b/data/industry/capital.toml
+index 8035a11..d848789 100644
+--- a/data/industry/capital.toml
++++ b/data/industry/capital.toml
+@@ -1,8 +1,14 @@
+ # BAL2: estimated installed cost from a historical industry capital/output anchor.
+ # Source and extrapolation limits: docs/economy/BAL2.md. Not a physical parameter.
++# BAL6 P4 (calculated from a source): the BAL2 anchor (British alkali trade
++# 1862, GBP 2,000,000) was the whole capital employed: ground 235,000, plant
++# 950,000 and working capital 825,000 = 2,010,000 (Deacon, Gamble and
++# Hutchinson in Lunge 1880 III p.68). A factory's construction cost is the
++# plant only: ground is the planet base (site) and working capital is the
++# player's funds and loans. 2,830,828.889966068789 x 950 / 2010.
+ schema_version = 1
+ classification = "estimate"
+-source = "BAL2 historical capital intensity; see docs/economy/BAL2.md"
+-reference_installed_silver = 2830828.889966068789
++source = "BAL2 historical capital intensity, plant share of the 1862 capital (BAL6 P4); see docs/economy/BAL2.md and BAL6.md"
++reference_installed_silver = 1337953.952969037487
+ # 29 PILOT nodes, each pi/4 m3, original M7 reference=1000 and exponent=0.6.
+ reference_m7_cost = 25087.184669711227
+diff --git a/data/industry/costs.toml b/data/industry/costs.toml
+index bd95ecc..9a7f643 100644
+--- a/data/industry/costs.toml
++++ b/data/industry/costs.toml
+@@ -1,11 +1,29 @@
+ # BAL2 uniform pure-component prices; see docs/economy/BAL2.md for sources,
+ # ranges and estimates. All sites and methods use the same prices.
++# BAL6 (docs/economy/BAL6.md P1-P3): raw materials are priced at their SOURCE.
++# The factory pays the regional M11 freight from the source separately, so a
++# price delivered at a historical works would count the carriage twice.
+ schema_version = 1
+ classification = "game_simplification"
+-source = "BAL2 wage100/day; historical 1850-1861 relative prices and marked estimates, all pure-component kg; docs/economy/BAL2.md"
++source = "BAL2 wage100/day; historical 1850-1861 relative prices and marked estimates, all pure-component kg; docs/economy/BAL2.md. BAL6: salt, brine salt and limestone at the source (Lunge 1880; docs/economy/BAL6.md, BAL6-sources.md)"
+ # NH3: Anderson1860 contained ammonia value ~63 GBP/long ton -> ~49.6 silver/kg.
+-salt_per_kg = 0.8
+-limestone_per_kg = 0.2
++# BAL6 P2 (calculated from a source): ordinary salt at the place of production
++# 6s/long ton (Muspratt's works, 1850; BAL2 S3) = 0.2362 silver/kg of salt,
++# / 0.95 NaCl (estimate) = 0.2486 per kg NaCl. Every historical Leblanc cost
++# account used ordinary salt (Lunge 1880 II pp.165, 585-587). Was 0.80 (salt
++# dissolved and re-evaporated, delivered at a Glasgow works).
++salt_per_kg = 0.25
++# BAL6 P1 (source): salt in natural brine cost about 1s a long ton at
++# Dombasle and 6d at Northwich (Lunge 1880 III p.8) = 0.0394 / 0.0197
++# silver/kg; the higher one. Charged on every dissolved species of a brine
++# feed (its water at water_per_kg). Was the refined salt price 0.80.
++brine_salt_per_kg = 0.0394
++# BAL6 P3 (calculated from sources): limestone and chalk delivered at works
++# cost 1s5.5d (Tyne, 1860), 2s-2s6d (Cleveland, 1860) and 2.5 francs ~ 2s
++# (south of France, 1874) a ton; the source price is taken at 2s/long ton =
++# 0.0787 silver/kg (an estimate: at most the low end of the delivered prices).
++# Was 0.20 (Irish limestone delivered at Newton, 5s).
++limestone_per_kg = 0.08
+ sulfuric_acid_per_kg = 6
+ sulfur_per_kg = 6.3
+ carbon_per_kg = 0.22
+diff --git a/data/planet/planet.toml b/data/planet/planet.toml
+index a1b8daa..04a7cd8 100644
+--- a/data/planet/planet.toml
++++ b/data/planet/planet.toml
+@@ -9,6 +9,15 @@ provenance = "W1 provisional planet settings v1; fictional geography, no empiric
+ # hold their sea at this constant surface. Provisional.
+ sea_level_mm = 100000
+ 
++# BAL6 P9 (user decision, BAL5 case B): a city merchant's freight to the
++# remote market = the road freight (T1a rates) to the nearest seaport (a
++# region at either end of a sea route) + the sea beyond the port at the sea
++# route's rate. The distance beyond the port is an ESTIMATE (BAL5 2.1: the
++# planet's inter-region distances are 200-1,500 km). Price = remote 9 -
++# freight - margin 1 silver/kg; at zero or below the merchant does not buy.
++[exports]
++sea_km_beyond_port = 1000
++
+ [expedition]
+ # A survey party travels the shortest route from region 1 and back.
+ base_cost_silver = 400
+@@ -101,8 +110,9 @@ distance_km = 870
+ # resources = resource-kind codes; checked against the generation rule.
+ # [slots.generation] = differences from data/world/region.toml (M10).
+ # [slots.market] (W3) = the city's demand multipliers on the BAL2 per-capita
+-# demand and its merchant's freight out of the region and monthly cap (SX1
+-# law: price = remote 9 - freight - margin 1 silver/kg). All provisional.
++# demand and its merchant's monthly cap (SX1 law: price = remote 9 - freight -
++# margin 1 silver/kg; the freight is the routes' since BAL6, see [exports]).
++# All provisional.
+ [[slots]]
+ number = 1
+ kind = "salt_lake_basin"
+@@ -116,11 +126,10 @@ geology = [["Volcanic", 28], ["Sandstone", 21], ["Alluvium", 19], ["CoalBearingS
+ resources = ["lake_brine", "limestone", "coal", "native_sulfur"]
+ [slots.generation]
+ # W3 city market and merchant (PROVISIONAL game settings, no source).
+-# Reference: the founding market and SX1 merchant as before (data/economy). Values here must equal them; region 1 keeps its original economy state.
++# Reference: the founding market and SX1 merchant (data/economy). Values here must equal them; region 1 keeps its original economy state. Its merchant's freight (data/economy/exports.toml) must equal the routes' (BAL6 P9; checked in crates/chemifacta-planet/tests/markets.rs).
+ [slots.market]
+ soda_ash_demand_multiplier = 1.0
+ salt_demand_multiplier = 1.0
+-export_freight_silver_per_kg = 2.0
+ export_monthly_cap_kg = 20000.0
+ 
+ [[slots]]
+@@ -145,7 +154,6 @@ runoff_per_mille = 150
+ [slots.market]
+ soda_ash_demand_multiplier = 2.0
+ salt_demand_multiplier = 1.5
+-export_freight_silver_per_kg = 1.0
+ export_monthly_cap_kg = 60000.0
+ 
+ [[slots]]
+@@ -170,7 +178,6 @@ runoff_per_mille = 12
+ [slots.market]
+ soda_ash_demand_multiplier = 0.5
+ salt_demand_multiplier = 1.0
+-export_freight_silver_per_kg = 2.0
+ export_monthly_cap_kg = 20000.0
+ 
+ # W1.2 generation rules (docs/planet/W1_2.md). Climate, runoff and lake
+@@ -197,7 +204,6 @@ runoff_per_mille = 15
+ [slots.market]
+ soda_ash_demand_multiplier = 0.5
+ salt_demand_multiplier = 0.8
+-export_freight_silver_per_kg = 2.5
+ export_monthly_cap_kg = 10000.0
+ 
+ [[slots]]
+@@ -222,7 +228,6 @@ runoff_per_mille = 250
+ [slots.market]
+ soda_ash_demand_multiplier = 1.2
+ salt_demand_multiplier = 1.0
+-export_freight_silver_per_kg = 1.5
+ export_monthly_cap_kg = 40000.0
+ 
+ [[slots]]
+@@ -245,5 +250,4 @@ annual_evaporation_mm = 1800
+ [slots.market]
+ soda_ash_demand_multiplier = 0.5
+ salt_demand_multiplier = 1.0
+-export_freight_silver_per_kg = 3.5
+ export_monthly_cap_kg = 10000.0

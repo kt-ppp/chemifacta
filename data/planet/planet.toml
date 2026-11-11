@@ -9,6 +9,15 @@ provenance = "W1 provisional planet settings v1; fictional geography, no empiric
 # hold their sea at this constant surface. Provisional.
 sea_level_mm = 100000
 
+# BAL6 P9 (user decision, BAL5 case B): a city merchant's freight to the
+# remote market = the road freight (T1a rates) to the nearest seaport (a
+# region at either end of a sea route) + the sea beyond the port at the sea
+# route's rate. The distance beyond the port is an ESTIMATE (BAL5 2.1: the
+# planet's inter-region distances are 200-1,500 km). Price = remote 9 -
+# freight - margin 1 silver/kg; at zero or below the merchant does not buy.
+[exports]
+sea_km_beyond_port = 1000
+
 [expedition]
 # A survey party travels the shortest route from region 1 and back.
 base_cost_silver = 400
@@ -101,8 +110,9 @@ distance_km = 870
 # resources = resource-kind codes; checked against the generation rule.
 # [slots.generation] = differences from data/world/region.toml (M10).
 # [slots.market] (W3) = the city's demand multipliers on the BAL2 per-capita
-# demand and its merchant's freight out of the region and monthly cap (SX1
-# law: price = remote 9 - freight - margin 1 silver/kg). All provisional.
+# demand and its merchant's monthly cap (SX1 law: price = remote 9 - freight -
+# margin 1 silver/kg; the freight is the routes' since BAL6, see [exports]).
+# All provisional.
 # maximum_active_orders (W4.1, PROVISIONAL game setting, no source) = the
 # city's open special orders at once: region 1 keeps the founding market's 6
 # (data/economy, must be equal); the other cities hold 3, so six cities do
@@ -120,11 +130,10 @@ geology = [["Volcanic", 28], ["Sandstone", 21], ["Alluvium", 19], ["CoalBearingS
 resources = ["lake_brine", "limestone", "coal", "native_sulfur"]
 [slots.generation]
 # W3 city market and merchant (PROVISIONAL game settings, no source).
-# Reference: the founding market and SX1 merchant as before (data/economy). Values here must equal them; region 1 keeps its original economy state.
+# Reference: the founding market and SX1 merchant (data/economy). Values here must equal them; region 1 keeps its original economy state. Its merchant's freight (data/economy/exports.toml) must equal the routes' (BAL6 P9; checked in crates/chemifacta-planet/tests/markets.rs).
 [slots.market]
 soda_ash_demand_multiplier = 1.0
 salt_demand_multiplier = 1.0
-export_freight_silver_per_kg = 2.0
 export_monthly_cap_kg = 20000.0
 maximum_active_orders = 6
 
@@ -150,7 +159,6 @@ runoff_per_mille = 150
 [slots.market]
 soda_ash_demand_multiplier = 2.0
 salt_demand_multiplier = 1.5
-export_freight_silver_per_kg = 1.0
 export_monthly_cap_kg = 60000.0
 maximum_active_orders = 3
 
@@ -176,7 +184,6 @@ runoff_per_mille = 12
 [slots.market]
 soda_ash_demand_multiplier = 0.5
 salt_demand_multiplier = 1.0
-export_freight_silver_per_kg = 2.0
 export_monthly_cap_kg = 20000.0
 maximum_active_orders = 3
 
@@ -204,7 +211,6 @@ runoff_per_mille = 15
 [slots.market]
 soda_ash_demand_multiplier = 0.5
 salt_demand_multiplier = 0.8
-export_freight_silver_per_kg = 2.5
 export_monthly_cap_kg = 10000.0
 maximum_active_orders = 3
 
@@ -230,7 +236,6 @@ runoff_per_mille = 250
 [slots.market]
 soda_ash_demand_multiplier = 1.2
 salt_demand_multiplier = 1.0
-export_freight_silver_per_kg = 1.5
 export_monthly_cap_kg = 40000.0
 maximum_active_orders = 3
 
@@ -254,6 +259,5 @@ annual_evaporation_mm = 1800
 [slots.market]
 soda_ash_demand_multiplier = 0.5
 salt_demand_multiplier = 1.0
-export_freight_silver_per_kg = 3.5
 export_monthly_cap_kg = 10000.0
 maximum_active_orders = 3

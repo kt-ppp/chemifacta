@@ -451,7 +451,8 @@ impl Factory {
     }
     /// OPS1 daily upkeep (whole silver, rounded down), paid in every state.
     pub fn upkeep_silver_per_day(&self) -> Result<u64> {
-        Ok(OperationSettings::bundled()?.upkeep_per_day(self.construction_silver()?))
+        Ok(OperationSettings::bundled()?
+            .factory_upkeep_per_day(self.method.route(), self.construction_silver()?))
     }
     /// The player paused the factory (its crew is disbanded).
     pub fn paused(&self) -> bool {
@@ -951,7 +952,15 @@ impl RegionalIndustry {
             capacity_settings.evaluate_scaled(&model, route, &settings, size, design_factor)?;
         let product_kg_per_day = capacity.product_kg_per_day;
         let product_t_per_day = product_kg_per_day / 1000.0;
-        let crew = capacity_settings.crew(size);
+        // BAL6 P6: the crew follows the design rating.
+        let crew = capacity_settings.crew_scaled(
+            &model,
+            route,
+            &settings,
+            size,
+            design_factor,
+            &capacity,
+        )?;
         let crew_count = crew.crew_count()?;
         for demand in &plan.demands {
             if matches!(
@@ -1134,7 +1143,7 @@ impl RegionalIndustry {
             intake: chosen_intake,
             water_liters_per_day,
             upkeep_silver_per_day: OperationSettings::bundled()?
-                .upkeep_per_day(construction_silver),
+                .factory_upkeep_per_day(route, construction_silver),
         })
     }
     fn intake_rule(&self) -> IntakeRule<'_> {
@@ -1905,7 +1914,10 @@ impl RegionalIndustry {
         let mut upkeep = 0u64;
         for factory in self.factories.values_mut() {
             upkeep = upkeep
-                .checked_add(operation.upkeep_per_day(factory.process(model)?.construction_silver))
+                .checked_add(operation.factory_upkeep_per_day(
+                    factory.method.route(),
+                    factory.process(model)?.construction_silver,
+                ))
                 .ok_or_else(|| error("upkeep overflow"))?;
         }
         // T1: built lines pay their upkeep on the same line of the ledger.
@@ -3053,13 +3065,27 @@ impl RegionalIndustry {
                 f.size,
                 f.capacity_factor,
             )?;
-            let crew = capacity_settings.crew(f.size);
+            // BAL6 P6: the crew of the design rating; a factory of an older
+            // save keeps the fixed crew of its size it was built with.
+            let crew = capacity_settings.crew_scaled(
+                &model,
+                f.method.route(),
+                &settings,
+                f.size,
+                f.capacity_factor,
+                &capacity,
+            )?;
+            let legacy = capacity_settings.legacy_crew(f.size);
+            let crew_matches = (f.crew_per_shift == crew.crew_per_shift
+                && f.shifts_per_day == crew.shifts_per_day
+                && f.crew_count == crew.crew_count()?)
+                || (f.crew_per_shift == legacy.crew_per_shift
+                    && f.shifts_per_day == legacy.shifts_per_day
+                    && f.crew_count == legacy.crew_count()?);
             ensure(
                 f.product_kg_per_day == capacity.product_kg_per_day
                     && f.capacity == capacity
-                    && f.crew_per_shift == crew.crew_per_shift
-                    && f.shifts_per_day == crew.shifts_per_day
-                    && f.crew_count == crew.crew_count()?
+                    && crew_matches
                     && f.equipment_count
                         == chemifacta_industry::capital::installed_equipment_count(
                             settings.flowsheet(&model, f.method.route())?.nodes.len() as u64,
@@ -3322,7 +3348,7 @@ fn purchase_cost(feed: &Feed, c: &Costs) -> Result<u64> {
                     * if chemical.formula() == "H2O" {
                         c.water_per_kg
                     } else {
-                        c.salt_per_kg
+                        c.brine_salt_per_kg
                     }
             })
             .sum();
@@ -3704,9 +3730,21 @@ mod integration_boundaries {
         f.size = FactorySize::Industry;
         f.product_kg_per_day = capacity.product_kg_per_day;
         f.capacity = capacity;
-        f.crew_per_shift = capacity_settings.industry.crew_per_shift;
-        f.shifts_per_day = capacity_settings.industry.shifts_per_day;
-        f.crew_count = capacity_settings.industry.crew_count().unwrap();
+        // BAL6 P6: the INDUSTRY crew of the rating (100 x the PILOT one).
+        let crew = capacity_settings
+            .crew_scaled(
+                model,
+                SodaRoute::Solvay,
+                &f.soda_settings(),
+                FactorySize::Industry,
+                1.0,
+                &f.capacity,
+            )
+            .unwrap();
+        f.crew_per_shift = crew.crew_per_shift;
+        f.shifts_per_day = crew.shifts_per_day;
+        f.crew_count = crew.crew_count().unwrap();
+        assert_eq!(f.crew_count, 600);
         f.outputs.clear();
         for load in &plan.metrics.location_loads {
             let stock = load_stock(load, f.product_kg_per_day).unwrap();
@@ -3769,7 +3807,7 @@ mod integration_boundaries {
         assert_eq!(report.produced, vec![id]);
         assert_eq!(
             report.economy.labor_cost,
-            account.labor_quote(12 + 11).unwrap()
+            account.labor_quote(600 + 11).unwrap()
         );
         assert_eq!(
             runtime.warehouse[&id],

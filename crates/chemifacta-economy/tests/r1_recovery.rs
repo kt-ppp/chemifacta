@@ -201,7 +201,8 @@ fn condition_cost_and_heat_capacity_are_shared_with_the_quote_at_every_size() {
     assert_eq!(good.operating_silver_per_day, same.operating_silver_per_day);
     for factor in [0.1, 0.25, 0.5, 1.0] {
         let q = quote(improved.clone(), factor);
-        assert_eq!(q.crew_count, 6);
+        // BAL6 P6: the crew follows the rating (one a shift below factor 1).
+        assert_eq!(q.crew_count, if factor == 1.0 { 6 } else { 3 });
         assert!(q.product_kg_per_day <= q.capacity.heat_limit_kg_per_day);
         assert!(q.product_kg_per_day <= q.capacity.volume_limit_kg_per_day);
         assert!(q.product_kg_per_day <= q.capacity.recovery_volume_limit_kg_per_day.unwrap());

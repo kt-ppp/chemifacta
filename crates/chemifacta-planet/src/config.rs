@@ -199,8 +199,12 @@ pub struct GenerationOverrides {
 pub struct SlotMarket {
     pub soda_ash_demand_multiplier: f64,
     pub salt_demand_multiplier: f64,
-    /// Freight from the city to markets outside the region (silver per kg).
-    pub export_freight_silver_per_kg: f64,
+    /// Before BAL6 only: a fixed freight from the city to markets outside the
+    /// region (silver per kg). Read in older planet saves and ignored: the
+    /// merchant's freight follows the planet's routes (BAL6 P9,
+    /// `InterRegionNetwork::export_freight`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub export_freight_silver_per_kg: Option<f64>,
     /// Measured dry soda ash the city's merchant contracts per month (kg).
     pub export_monthly_cap_kg: f64,
     /// Open orders of the city at once (W4.1, provisional). Absent (slot
@@ -216,8 +220,9 @@ impl SlotMarket {
             [self.soda_ash_demand_multiplier, self.salt_demand_multiplier]
                 .into_iter()
                 .all(|m| m.is_finite() && (0.01..=100.0).contains(&m))
-                && self.export_freight_silver_per_kg.is_finite()
-                && self.export_freight_silver_per_kg > 0.0
+                && self
+                    .export_freight_silver_per_kg
+                    .is_none_or(|f| f.is_finite() && f > 0.0)
                 && self.export_monthly_cap_kg.is_finite()
                 && self.export_monthly_cap_kg > 0.0
                 && self
@@ -263,6 +268,20 @@ pub struct PlanetConfig {
     pub route_kinds: Vec<RouteKindDefinition>,
     pub routes: Vec<RouteDefinition>,
     pub slots: Vec<RegionSlot>,
+    /// BAL6 P9. Absent in planet saves written before BAL6 (their embedded
+    /// copy of the configuration); the bundled rule applies.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exports: Option<ExportRule>,
+}
+
+/// BAL6 P9 (user decision, BAL5 case B): a city merchant's freight to the
+/// remote market is the planet's road freight to the nearest seaport plus
+/// the sea beyond the port. The distance beyond the port is an estimate
+/// (BAL5 2.1: the planet's inter-region distances are 200-1,500 km).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExportRule {
+    pub sea_km_beyond_port: u32,
 }
 
 /// SplitMix64 finaliser (same constants as the M10 generator).
@@ -293,6 +312,12 @@ impl PlanetConfig {
         ensure(
             e.speed_km_per_day > 0 && e.survey_days <= 3650 && e.base_cost_silver > 0,
             "expedition settings",
+        )?;
+        ensure(
+            self.exports
+                .as_ref()
+                .is_none_or(|x| (1..=40_000).contains(&x.sea_km_beyond_port)),
+            "export rule",
         )?;
         let kinds: BTreeSet<_> = self.bases.iter().map(|b| b.kind).collect();
         ensure(
@@ -384,10 +409,11 @@ impl PlanetConfig {
                         .iter()
                         .find(|p| p.component == "Na2CO3")
                         .ok_or(PlanetError::Missing("soda ash export"))?;
+                    // The merchant's freight is the routes' (BAL6 P9; the
+                    // founding figure is checked against them in the tests).
                     ensure(
                         market.soda_ash_demand_multiplier == 1.0
                             && market.salt_demand_multiplier == 1.0
-                            && market.export_freight_silver_per_kg == soda.remote_freight_per_kg
                             && market.export_monthly_cap_kg == soda.monthly_cap_kg,
                         "slot 1 market must equal the founding economy",
                     )?;

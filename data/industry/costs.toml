@@ -1,11 +1,29 @@
 # BAL2 uniform pure-component prices; see docs/economy/BAL2.md for sources,
 # ranges and estimates. All sites and methods use the same prices.
+# BAL6 (docs/economy/BAL6.md P1-P3): raw materials are priced at their SOURCE.
+# The factory pays the regional M11 freight from the source separately, so a
+# price delivered at a historical works would count the carriage twice.
 schema_version = 1
 classification = "game_simplification"
-source = "BAL2 wage100/day; historical 1850-1861 relative prices and marked estimates, all pure-component kg; docs/economy/BAL2.md"
+source = "BAL2 wage100/day; historical 1850-1861 relative prices and marked estimates, all pure-component kg; docs/economy/BAL2.md. BAL6: salt, brine salt and limestone at the source (Lunge 1880; docs/economy/BAL6.md, BAL6-sources.md)"
 # NH3: Anderson1860 contained ammonia value ~63 GBP/long ton -> ~49.6 silver/kg.
-salt_per_kg = 0.8
-limestone_per_kg = 0.2
+# BAL6 P2 (calculated from a source): ordinary salt at the place of production
+# 6s/long ton (Muspratt's works, 1850; BAL2 S3) = 0.2362 silver/kg of salt,
+# / 0.95 NaCl (estimate) = 0.2486 per kg NaCl. Every historical Leblanc cost
+# account used ordinary salt (Lunge 1880 II pp.165, 585-587). Was 0.80 (salt
+# dissolved and re-evaporated, delivered at a Glasgow works).
+salt_per_kg = 0.25
+# BAL6 P1 (source): salt in natural brine cost about 1s a long ton at
+# Dombasle and 6d at Northwich (Lunge 1880 III p.8) = 0.0394 / 0.0197
+# silver/kg; the higher one. Charged on every dissolved species of a brine
+# feed (its water at water_per_kg). Was the refined salt price 0.80.
+brine_salt_per_kg = 0.0394
+# BAL6 P3 (calculated from sources): limestone and chalk delivered at works
+# cost 1s5.5d (Tyne, 1860), 2s-2s6d (Cleveland, 1860) and 2.5 francs ~ 2s
+# (south of France, 1874) a ton; the source price is taken at 2s/long ton =
+# 0.0787 silver/kg (an estimate: at most the low end of the delivered prices).
+# Was 0.20 (Irish limestone delivered at Newton, 5s).
+limestone_per_kg = 0.08
 sulfuric_acid_per_kg = 6
 sulfur_per_kg = 6.3
 carbon_per_kg = 0.22

@@ -2,7 +2,7 @@
 //! Cash forecasts hold source composition and daily operation constant; negative
 //! cash is an external financing requirement, not a playable negative balance.
 use chemifacta_economy::{
-    Economy, EconomyConfig, LedgerCategory, OrderDefinition,
+    Economy, EconomyConfig, ExportSettings, LedgerCategory, OrderDefinition,
     regional::{FactoryQuote, FactorySize, Feed, RegionalIndustry},
 };
 use chemifacta_environment::{Phase, Stock};
@@ -103,7 +103,7 @@ fn purchase(feed: &Feed, c: &Costs) -> Result<u64> {
                     * if s.formula() == "H2O" {
                         c.water_per_kg
                     } else {
-                        c.salt_per_kg
+                        c.brine_salt_per_kg
                     }
             })
             .sum(),
@@ -543,6 +543,9 @@ fn forecast_with_sales_and_upkeep(
     funded.starting_funds = 100_000_000;
     let mut economy = Economy::with_config(SEED, funded, definitions)?;
     economy.set_market_population(case.population)?;
+    if let Some(settings) = exports.and_then(|p| p.merchant.clone()) {
+        economy.set_export_settings(settings)?;
+    }
     economy.borrow(loan_kind)?;
     economy.accept_order("soda_ash")?;
     let mut forecast = CashForecast {

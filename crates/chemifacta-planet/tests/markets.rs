@@ -30,11 +30,12 @@ fn a_region_opens_its_city_market_with_its_first_base() {
     assert_eq!(soda(&city).population, population);
     assert_eq!(
         soda(&city).demand_kg_per_day,
-        population as f64 * 2.5 * 2.0 / 365.0
+        population as f64 * 3.5 * 2.0 / 365.0
     );
+    // BAL6 P9: the port's merchant pays the sea beyond the port only.
     let merchant = economy.export_view_in(2).unwrap().remove(0);
-    assert_eq!(merchant.remote_freight_per_kg, 1.0);
-    assert_eq!(merchant.export_price_per_kg, 7.0);
+    assert!((merchant.remote_freight_per_kg - 1.2).abs() < 1e-12);
+    assert!((merchant.export_price_per_kg - 6.8).abs() < 1e-12);
     assert_eq!(merchant.monthly_cap_kg, 60_000.0);
     // Region 1's market, merchant and orders are those of a planet without
     // the port (funds differ by the expedition and the base only).
@@ -61,14 +62,14 @@ fn a_region_opens_its_city_market_with_its_first_base() {
 fn the_slot_settings_are_the_design_table() {
     let config = PlanetConfig::bundled().unwrap();
     let expect = [
-        (1, 1.0, 1.0, 2.0, 20_000.0),
-        (2, 2.0, 1.5, 1.0, 60_000.0),
-        (3, 0.5, 1.0, 2.0, 20_000.0),
-        (4, 0.5, 0.8, 2.5, 10_000.0),
-        (5, 1.2, 1.0, 1.5, 40_000.0),
-        (6, 0.5, 1.0, 3.5, 10_000.0),
+        (1, 1.0, 1.0, 20_000.0),
+        (2, 2.0, 1.5, 60_000.0),
+        (3, 0.5, 1.0, 20_000.0),
+        (4, 0.5, 0.8, 10_000.0),
+        (5, 1.2, 1.0, 40_000.0),
+        (6, 0.5, 1.0, 10_000.0),
     ];
-    for (n, soda, salt, freight, cap) in expect {
+    for (n, soda, salt, cap) in expect {
         let m = config.slot(n).unwrap().market.clone().unwrap();
         assert_eq!(
             (
@@ -77,17 +78,86 @@ fn the_slot_settings_are_the_design_table() {
                 m.export_freight_silver_per_kg,
                 m.export_monthly_cap_kg
             ),
-            (soda, salt, freight, cap),
+            (soda, salt, None, cap),
             "slot {n}"
         );
     }
     // Slot 1 must equal the founding economy (SX1 merchant, BAL2 market).
     let text = include_str!("../../../data/planet/planet.toml").replacen(
-        "export_freight_silver_per_kg = 2.0",
-        "export_freight_silver_per_kg = 2.5",
+        "export_monthly_cap_kg = 20000.0",
+        "export_monthly_cap_kg = 30000.0",
         1,
     );
     assert!(PlanetConfig::from_toml(&text).is_err());
+    // An older save's fixed freight still reads (and is not used).
+    let text = include_str!("../../../data/planet/planet.toml").replacen(
+        "export_monthly_cap_kg = 20000.0",
+        "export_freight_silver_per_kg = 2.0\nexport_monthly_cap_kg = 20000.0",
+        1,
+    );
+    let old = PlanetConfig::from_toml(&text).unwrap();
+    assert_eq!(
+        old.slot(1)
+            .unwrap()
+            .market
+            .as_ref()
+            .unwrap()
+            .export_freight_silver_per_kg,
+        Some(2.0)
+    );
+}
+
+/// BAL6 P9 (BAL5 case B, BAL5.md 2.2): the merchant's freight is the road
+/// freight to the nearest seaport (T1a rate: 16.308 silver/(t km), sacks at
+/// 85 %) plus 1,000 km of sea beyond the port (0.72 silver/kg per 600 km).
+#[test]
+fn merchant_freight_follows_the_routes_to_the_nearest_seaport() {
+    let config = PlanetConfig::bundled().unwrap();
+    let catalog = chemifacta_logistics::Catalog::bundled().unwrap();
+    let expect = [
+        (1, 2, vec![1, 2], 460, 8.826),
+        (2, 2, vec![2], 0, 0.0),
+        (3, 2, vec![3, 2], 720, 13.814),
+        (4, 2, vec![4, 1, 2], 990, 18.995),
+        (5, 5, vec![5], 0, 0.0),
+        (6, 2, vec![6, 1, 2], 1380, 26.478),
+    ];
+    for (n, port, path, km, road) in expect {
+        let f = InterRegionNetwork::export_freight(&config, &catalog, n).unwrap();
+        assert_eq!(
+            (f.port, f.path.clone(), f.road_km),
+            (port, path, km),
+            "region {n}"
+        );
+        assert!((f.road_per_kg - road).abs() < 1e-9, "region {n}: {f:?}");
+        assert!((f.sea_per_kg - 1.2).abs() < 1e-9, "region {n}: {f:?}");
+        assert!(
+            (f.freight_per_kg - road - 1.2).abs() < 1e-9,
+            "region {n}: {f:?}"
+        );
+    }
+    // The founding city's merchant (data/economy/exports.toml) carries the
+    // same figure; its price 9 - 10.026 - 1 is below zero: it does not buy.
+    let founding = chemifacta_economy::ExportSettings::bundled().unwrap();
+    let soda = founding
+        .products
+        .iter()
+        .find(|p| p.component == "Na2CO3")
+        .unwrap();
+    let home = InterRegionNetwork::export_freight(&config, &catalog, HOME_REGION).unwrap();
+    assert!((soda.remote_freight_per_kg - home.freight_per_kg).abs() < 1e-9);
+    assert!(soda.price_per_kg() < 0.0);
+    // A port city's merchant buys at 9 - 1.2 - 1 = 6.8.
+    let mut world = planet(SEED);
+    open(&mut world, 2, BaseKind::FactorySite);
+    let settings = world.city_market_settings(2).unwrap();
+    let port = settings
+        .exports
+        .products
+        .iter()
+        .find(|p| p.component == "Na2CO3")
+        .unwrap();
+    assert!((port.price_per_kg() - 6.8).abs() < 1e-9);
 }
 
 #[test]
@@ -125,9 +195,9 @@ fn planet_saves_from_before_w3_open_their_markets_on_the_next_day() {
     // The bundled slot values open the port's market on the next day.
     loaded.advance_day().unwrap();
     assert!(loaded.economy().has_city_market(2));
-    assert_eq!(
-        loaded.economy().export_view_in(2).unwrap()[0].export_price_per_kg,
-        7.0
+    // (BAL6 P9: at the routes' freight, 9 - 1.2 - 1.)
+    assert!(
+        (loaded.economy().export_view_in(2).unwrap()[0].export_price_per_kg - 6.8).abs() < 1e-12
     );
     let again = World::load_json(&loaded.save_json().unwrap()).unwrap();
     assert_eq!(again.save_json().unwrap(), loaded.save_json().unwrap());

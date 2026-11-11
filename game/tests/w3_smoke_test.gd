@@ -125,11 +125,11 @@ func run() -> void:
 	check(int(region.region_info(2).analysis_days) == 2 + 15 and int(region.region_info(3).analysis_days) == 2, "analysis days: 2 + 15 road days from region 2, 2 with a research station")
 	var port_state: Dictionary = sandbox.regional_state(2)
 	check(int(W3.market(port_state, "Na2CO3").population) == 42000, "port market on the city's population")
-	check(is_equal_approx(float(W3.market(port_state, "Na2CO3").demand_kg_per_day), 42000.0 * 2.5 * 2.0 / 365.0) and is_equal_approx(float(W3.market(port_state, "NaCl").demand_kg_per_day), 42000.0 * 11.3 * 1.5 / 365.0), "port demand: population × BAL2 per capita × the port's multipliers")
-	check(float(W3.merchant(port_state).export_price_per_kg) == 7.0 and float(W3.merchant(port_state).monthly_cap_kg) == 60000.0, "port merchant: 7 silver/kg, 60 t a month")
-	check(float(W3.merchant(home).export_price_per_kg) == 6.0 and float(W3.merchant(home).monthly_cap_kg) == 20000.0, "region-1 merchant unchanged: 6 silver/kg, 20 t")
+	check(is_equal_approx(float(W3.market(port_state, "Na2CO3").demand_kg_per_day), 42000.0 * 3.5 * 2.0 / 365.0) and is_equal_approx(float(W3.market(port_state, "NaCl").demand_kg_per_day), 42000.0 * 11.3 * 1.5 / 365.0), "port demand: population × BAL6 per capita × the port's multipliers")
+	check(is_equal_approx(float(W3.merchant(port_state).export_price_per_kg), 6.8) and float(W3.merchant(port_state).monthly_cap_kg) == 60000.0, "port merchant: 6.8 silver/kg (BAL6: the sea beyond the port), 60 t a month")
+	check(is_equal_approx(float(W3.merchant(home).export_price_per_kg), 9.0 - 10.026 - 1.0) and float(W3.merchant(home).monthly_cap_kg) == 20000.0, "region-1 merchant: 9 - 10.026 - 1 silver/kg (BAL6: road to the port and the sea; does not buy), 20 t")
 	var hills: Dictionary = sandbox.regional_state(3)
-	check(float(W3.merchant(hills).export_price_per_kg) == 6.0 and is_equal_approx(float(W3.market(hills, "Na2CO3").demand_kg_per_day), 28000.0 * 2.5 * 0.5 / 365.0), "hills market and merchant")
+	check(is_equal_approx(float(W3.merchant(hills).export_price_per_kg), 9.0 - 15.014 - 1.0) and is_equal_approx(float(W3.market(hills, "Na2CO3").demand_kg_per_day), 28000.0 * 3.5 * 0.5 / 365.0), "hills market and merchant")
 	await top_bar()
 	if failures > 0: finish(); return
 	await port_map()
@@ -319,7 +319,7 @@ func port_factory() -> void:
 	check(imported.get("ok", false) and int(imported.imported_count) == 0 and imported.recovery_history.any(func(h): return int(h.region) == 2), "port readouts already imported into the research notebook")
 
 
-## Sell at the port: market (port price) and merchant (7 silver/kg, 60 t).
+## Sell at the port: market (port price) and merchant (6.8 silver/kg, 60 t).
 func port_sales() -> void:
 	await screen("region")
 	var view: Control = current_scene
@@ -369,12 +369,12 @@ func port_sales() -> void:
 	# Next lot to the merchant.
 	if not check(_produce(1.0), "more port production"): return
 	var merchant: Dictionary = sandbox.quote_sale("Na2CO3", true)
-	check(merchant.get("ok", false) and float(merchant.base_price_per_kg) == 7.0, "merchant quote at 7 silver/kg")
+	check(merchant.get("ok", false) and is_equal_approx(float(merchant.base_price_per_kg), 6.8), "merchant quote at 6.8 silver/kg")
 	inventory.refresh()
 	(inventory.find_child("WarehouseExport_Na2CO3", true, false) as Button).pressed.emit()
 	for index in range(2): await process_frame
 	var export_dialog := inventory.find_child("WarehouseExportConfirmation", true, false) as ConfirmationDialog
-	check(export_dialog != null and export_dialog.dialog_text == tr("regional_inventory.sell_export.dialog_dialog_text") % [inventory.Formula.format_formula("Na2CO3", 0), inventory.quantity(float(merchant.mass_kg.value)), "7"], "merchant wording at 7 silver/kg")
+	check(export_dialog != null and export_dialog.dialog_text == tr("regional_inventory.sell_export.dialog_dialog_text") % [inventory.Formula.format_formula("Na2CO3", 0), inventory.quantity(float(merchant.mass_kg.value)), "6.8"], "merchant wording at 6.8 silver/kg")
 	if export_dialog == null: return
 	export_dialog.confirmed.emit()
 	for index in range(2): await process_frame

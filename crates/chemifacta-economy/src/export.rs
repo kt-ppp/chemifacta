@@ -43,15 +43,18 @@ impl ExportSettings {
                 .market_prices
                 .iter()
                 .find(|v| v.component == p.component);
+            // BAL6 P9: the freight follows the planet's routes, so the price
+            // may be zero or below: the merchant then does not buy
+            // (`EconomyError::ExportNotBought`).
             require(
                 components.insert(&p.component)
                     && regional.is_some_and(|v| p.price_per_kg() < v.silver_per_kg)
+                    && p.price_per_kg().is_finite()
                     && [
                         p.remote_price_per_kg,
                         p.remote_freight_per_kg,
                         p.merchant_margin_per_kg,
                         p.monthly_cap_kg,
-                        p.price_per_kg(),
                     ]
                     .into_iter()
                     .all(|n| n.is_finite() && n > 0.0),
@@ -245,6 +248,13 @@ pub(crate) fn check_capacity(v: &ExportView, quantity: f64) -> Result<(), Econom
         quantity.is_finite() && quantity >= 0.0,
         "invalid export quantity",
     )?;
+    // BAL6 P9: freight to the remote market eats the whole price.
+    if v.export_price_per_kg <= 0.0 {
+        return Err(EconomyError::ExportNotBought {
+            component: v.component.clone(),
+            export_price_per_kg: v.export_price_per_kg,
+        });
+    }
     if quantity > v.remaining_kg {
         return Err(EconomyError::ExportCapacity {
             component: v.component.clone(),

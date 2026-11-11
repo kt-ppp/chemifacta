@@ -57,6 +57,11 @@ fn partial_warehouse_export_travels_to_the_city_and_settles_in_export_ledger() {
     let city = city_candidate(&region);
     let shore = map.candidates.iter().copied().find(|n| *n != city).unwrap();
     let mut account = Economy::new(99).unwrap();
+    // BAL6 P9: the founding city's own merchant does not buy; this export
+    // goes to a port city's merchant (1.2 silver/kg beyond the port).
+    let mut port = chemifacta_economy::ExportSettings::bundled().unwrap();
+    port.products[0].remote_freight_per_kg = 1.2;
+    account.set_export_settings(port).unwrap();
     account.borrow("medium").unwrap();
     let factory = runtime
         .build_scaled(
@@ -783,7 +788,9 @@ fn design_factor_quotes_apply_the_same_dimensional_construction_law() {
                 .abs()
                     < 2.0
             );
-            assert_eq!(quote.crew_count, base.crew_count);
+            // BAL6 P6: the crew follows the rating (one a shift below 1).
+            assert_eq!(base.crew_count, 6);
+            assert_eq!(quote.crew_count, if factor == 1.0 { 6 } else { 3 });
             let incoming = quote
                 .feeds
                 .iter()

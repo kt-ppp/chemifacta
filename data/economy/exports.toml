@@ -1,8 +1,14 @@
 # SX1 E assumptions, not historical quotes; see docs/economy/SX1.md.
 # The regional M11 trip to the merchant is charged separately.
+# BAL6 P9 (user decision, BAL5 case B): the freight out of the region is the
+# planet's own: from the founding city (region 1) by road to the nearest
+# seaport (region 2, 460 km, 8.826 silver/kg at the T1a road rate) plus the
+# sea beyond the port (1,000 km, an estimate, at the sea-route rate: 1.2) =
+# 10.026 silver/kg. The price 9 - 10.026 - 1 is below zero: this merchant does
+# not buy (crates/chemifacta-planet checks the figure against the routes).
 [[products]]
 component = "Na2CO3"
 remote_price_per_kg = 9.0
-remote_freight_per_kg = 2.0
+remote_freight_per_kg = 10.026
 merchant_margin_per_kg = 1.0
 monthly_cap_kg = 20000.0

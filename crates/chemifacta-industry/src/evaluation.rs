@@ -493,8 +493,14 @@ impl Evaluator<'_> {
 fn quantity_costs(plan: &ProcessPlan, c: &Costs) -> BTreeMap<String, f64> {
     let r = &plan.metrics.raw_materials_kg_per_t;
     let mut costs = BTreeMap::new();
+    // BAL6: the ammonia route's salt is the brine's (Material::Brine).
+    let salt = if plan.route == SodaRoute::Solvay {
+        c.brine_salt_per_kg
+    } else {
+        c.salt_per_kg
+    };
     for (key, raw, price) in [
-        ("raw:salt", "NaCl", c.salt_per_kg),
+        ("raw:salt", "NaCl", salt),
         ("raw:limestone", "CaCO3", c.limestone_per_kg),
         ("raw:sulfuric-acid", "H2SO4", c.sulfuric_acid_per_kg),
         ("raw:reducing-carbon", "reducing-carbon", c.carbon_per_kg),

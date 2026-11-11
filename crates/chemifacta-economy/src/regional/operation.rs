@@ -5,6 +5,7 @@
 use super::{FactoryDay, IdleReason, RefusalCause, Replenishment, Result, ensure};
 use chemifacta_industry::Material;
 use chemifacta_logistics::NodeId;
+use chemifacta_process::soda::SodaRoute;
 use chemifacta_world::Position;
 use serde::{Deserialize, Serialize};
 
@@ -15,13 +16,24 @@ pub struct OperationSettings {
     pub classification: String,
     pub source: String,
     pub limitations: String,
+    /// Built transport lines (T1), and every factory before BAL6.
     pub upkeep_percent_per_year: u64,
+    /// BAL6 P5: factories by method, per mille of the construction cost a
+    /// year (historical repairs; docs/economy/BAL6.md).
+    pub factory_upkeep_per_mille_per_year: FactoryUpkeep,
     pub days_per_year: u64,
     pub crew_reassembly_days: u64,
     pub intake_candidates: usize,
     pub intake_default_flow_ratio: u64,
     /// Fresh water limit of an intake (USGS: fresh water < 1,000 ppm).
     pub fresh_water_max_dissolved_mg_per_kg: u64,
+}
+/// BAL6 P5: yearly factory upkeep by method (per mille of construction).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FactoryUpkeep {
+    pub sulfate: u64,
+    pub ammonia: u64,
 }
 impl OperationSettings {
     pub fn from_toml(text: &str) -> Result<Self> {
@@ -48,6 +60,8 @@ impl OperationSettings {
         )?;
         ensure(
             self.upkeep_percent_per_year <= 100
+                && self.factory_upkeep_per_mille_per_year.sulfate <= 1000
+                && self.factory_upkeep_per_mille_per_year.ammonia <= 1000
                 && (1..=1000).contains(&self.days_per_year)
                 && self.crew_reassembly_days <= 365
                 && (1..=20).contains(&self.intake_candidates)
@@ -56,12 +70,23 @@ impl OperationSettings {
             "invalid operation settings",
         )
     }
-    /// Daily upkeep of a factory built for `construction_silver`: the yearly
-    /// percentage spread evenly over the year, rounded down to whole silver.
+    /// Daily upkeep of a transport line built for `construction_silver`: the
+    /// yearly percentage spread evenly over the year, rounded down to whole
+    /// silver.
     pub fn upkeep_per_day(&self, construction_silver: u64) -> u64 {
         let year = u128::from(construction_silver) * u128::from(self.upkeep_percent_per_year);
         // At most construction_silver, so it always fits in u64.
         (year / (100 * u128::from(self.days_per_year))) as u64
+    }
+    /// BAL6 P5: daily upkeep of a factory of `route` built for
+    /// `construction_silver`, rounded down to whole silver.
+    pub fn factory_upkeep_per_day(&self, route: SodaRoute, construction_silver: u64) -> u64 {
+        let rate = match route {
+            SodaRoute::Leblanc => self.factory_upkeep_per_mille_per_year.sulfate,
+            SodaRoute::Solvay => self.factory_upkeep_per_mille_per_year.ammonia,
+        };
+        let year = u128::from(construction_silver) * u128::from(rate);
+        (year / (1000 * u128::from(self.days_per_year))) as u64
     }
 }
 

@@ -1,8 +1,14 @@
 # BAL2: estimated installed cost from a historical industry capital/output anchor.
 # Source and extrapolation limits: docs/economy/BAL2.md. Not a physical parameter.
+# BAL6 P4 (calculated from a source): the BAL2 anchor (British alkali trade
+# 1862, GBP 2,000,000) was the whole capital employed: ground 235,000, plant
+# 950,000 and working capital 825,000 = 2,010,000 (Deacon, Gamble and
+# Hutchinson in Lunge 1880 III p.68). A factory's construction cost is the
+# plant only: ground is the planet base (site) and working capital is the
+# player's funds and loans. 2,830,828.889966068789 x 950 / 2010.
 schema_version = 1
 classification = "estimate"
-source = "BAL2 historical capital intensity; see docs/economy/BAL2.md"
-reference_installed_silver = 2830828.889966068789
+source = "BAL2 historical capital intensity, plant share of the 1862 capital (BAL6 P4); see docs/economy/BAL2.md and BAL6.md"
+reference_installed_silver = 1337953.952969037487
 # 29 PILOT nodes, each pi/4 m3, original M7 reference=1000 and exponent=0.6.
 reference_m7_cost = 25087.184669711227

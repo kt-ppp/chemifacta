@@ -4,12 +4,15 @@
 # save: changing one changes the rules for every game, old saves included.
 schema_version = 1
 classification = "game_setting"
-source = "docs/design/factory-operation.md (OPS1). Upkeep rate: the lower end of the 2-10% of fixed capital per year that chemical engineering cost estimates use for maintenance and repairs (Peters & Timmerhaus, Plant Design and Economics for Chemical Engineers; edition and page not verified, so an estimate: docs/economy/OPS1.md)."
-limitations = "One flat rate for every factory, size and age. No wear, breakdowns, insurance, property tax or plant overhead. Unpaid upkeep is not carried over. Water intakes are the public river intake points and the shore point of a fresh lake, nothing else; saline water is never desalinated for free."
+source = "docs/design/factory-operation.md (OPS1). Factory upkeep by method: historical repairs (BAL6 P5, docs/economy/BAL6.md). Line upkeep rate: the lower end of the 2-10% of fixed capital per year that chemical engineering cost estimates use for maintenance and repairs (Peters & Timmerhaus, Plant Design and Economics for Chemical Engineers; edition and page not verified, so an estimate: docs/economy/OPS1.md)."
+limitations = "One rate per factory method (any size and age) and one for lines. No wear, breakdowns, insurance, property tax or plant overhead. Unpaid upkeep is not carried over. Water intakes are the public river intake points and the shore point of a fresh lake, nothing else; saline water is never desalinated for free."
 
-# Upkeep: every factory pays construction cost x percent / 100 / days_per_year
-# every day, whatever its state (integer silver, rounded down).
+# Upkeep: every built transport line pays construction cost x percent / 100 /
+# days_per_year every day (integer silver, rounded down). Before BAL6 every
+# factory paid the same rate. Lines keep it (an estimate; BAL6 did not check
+# lines against sources).
 upkeep_percent_per_year = 2
+
 days_per_year = 365
 
 # A paused factory's crew is disbanded. After 「再開」 the crew needs this many
@@ -30,3 +33,17 @@ intake_default_flow_ratio = 10
 # A salt lake or the sea (about 35,000 ppm) is never an intake: the upstream
 # purification approximation would turn it into free distilled water.
 fresh_water_max_dissolved_mg_per_kg = 1000
+
+# BAL6 P5 (calculated from sources): factories pay their method's yearly rate,
+# per mille of the construction cost, every day whatever their state.
+# Sulfate (Leblanc): the British alkali trade of 1862 spent GBP 135,500 a year
+# on MATERIAL for repairs on GBP 950,000 of plant = 14.3 % (1852: 129,700 on
+# 702,000 = 18.5 %; Lunge 1880 III pp.67-68). Ammonia (Solvay): Solvay's own
+# 1874 account, repairs 11 francs per t on 3,000 t a year, on his plant cost of
+# GBP 1,600 per t a day for 10 t a day (300 working days: an estimate) =
+# 8.2 % (Lunge 1880 III pp.33-34). The repair WORK of the historical accounts
+# is in their wages; here the factory crew's wages are the only labour, so the
+# repair hands are neither added nor counted twice (docs/economy/BAL6.md).
+[factory_upkeep_per_mille_per_year]
+sulfate = 143
+ammonia = 82

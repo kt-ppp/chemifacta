@@ -24,10 +24,11 @@ fn lot(formula: &str, kg: f64) -> Vessel {
 }
 
 /// The design table's port town (provisional): soda ×2.0, salt ×1.5,
-/// freight out of the region 1 silver/kg, 60 t a month.
+/// freight out of the region 1.2 silver/kg (BAL6 P9: 1,000 km of sea beyond
+/// the port), 60 t a month.
 fn port(population: u64, cap_kg: f64) -> CityMarketSettings {
     let mut exports = ExportSettings::bundled().unwrap();
-    exports.products[0].remote_freight_per_kg = 1.0;
+    exports.products[0].remote_freight_per_kg = 1.2;
     exports.products[0].monthly_cap_kg = cap_kg;
     CityMarketSettings {
         population,
@@ -59,7 +60,7 @@ fn a_city_has_its_own_demand_price_pressure_and_merchant() {
     assert_eq!(soda_view(&city).population, 42_000);
     assert_eq!(
         soda_view(&city).demand_kg_per_day,
-        42_000.0 * 2.5 * 2.0 / 365.0
+        42_000.0 * 3.5 * 2.0 / 365.0
     );
     let salt = city.iter().find(|v| v.component == "NaCl").unwrap();
     assert_eq!(salt.demand_kg_per_day, 42_000.0 * 11.3 * 1.5 / 365.0);
@@ -82,14 +83,15 @@ fn a_city_has_its_own_demand_price_pressure_and_merchant() {
         away.mass_kg.value * away.quality_coefficient
     );
     assert!(e.market_quote_in(2, "Na2CO3", &product).unwrap().amount < away.amount);
-    // The city merchant: 9 − 1 − 1 = 7 silver/kg, its own 60 t a month.
+    // The city merchant: 9 − 1.2 − 1 = 6.8 silver/kg, its own 60 t a month.
     let merchant = e.export_view_in(2).unwrap().remove(0);
-    assert_eq!(merchant.export_price_per_kg, 7.0);
+    assert!((merchant.export_price_per_kg - 6.8).abs() < 1e-12);
     assert_eq!(merchant.monthly_cap_kg, 60_000.0);
-    assert_eq!(e.export_view()[0].export_price_per_kg, 6.0);
+    // BAL6 P9: the founding (inland) city's merchant does not buy.
+    assert!(e.export_view()[0].export_price_per_kg < 0.0);
     let home_exports = e.export_view();
     let sale = e.sell_to_export_in(2, "Na2CO3", &product, 2).unwrap();
-    assert_eq!(sale.quote.base_price_per_kg, 7.0);
+    assert_eq!(sale.quote.base_price_per_kg, merchant.export_price_per_kg);
     assert_eq!(e.export_view(), home_exports);
     assert_eq!(
         e.export_view_in(2).unwrap()[0].committed_this_month_kg,
@@ -104,7 +106,7 @@ fn merchant_caps_are_independent_and_a_refusal_changes_nothing() {
     let mut e = Economy::new(42).unwrap();
     let product = lot("Na2CO3", 100.0);
     let measured = {
-        let q = e.export_quote("Na2CO3", &product).unwrap();
+        let q = e.market_quote("Na2CO3", &product).unwrap();
         q.mass_kg.value * q.quality_coefficient
     };
     e.open_city_market(2, port(42_000, measured * 1.5)).unwrap();
@@ -115,9 +117,13 @@ fn merchant_caps_are_independent_and_a_refusal_changes_nothing() {
         Err(EconomyError::ExportCapacity { .. })
     ));
     assert_eq!(serde_json::to_vec(&e).unwrap(), before);
-    // The founding region's merchant still has its whole month.
-    e.sell_to_export_with_transport_days("Na2CO3", &product, 1)
-        .unwrap();
+    // The founding region's merchant still has its whole month (and does
+    // not buy at all since BAL6 P9: a refusal, not the city's cap).
+    assert!(matches!(
+        e.sell_to_export_with_transport_days("Na2CO3", &product, 1),
+        Err(EconomyError::ExportNotBought { .. })
+    ));
+    assert_eq!(e.export_view()[0].committed_this_month_kg, 0.0);
     assert_eq!(e.export_view()[0].monthly_cap_kg, 20_000.0);
     // Every merchant renews on the same month boundary (day 31).
     while e.day() < 31 {
@@ -132,6 +138,9 @@ fn the_founding_region_is_unchanged_by_a_city_market() {
     let run = |city: bool| {
         let mut e = Economy::new(8141).unwrap();
         e.set_market_population(43_672).unwrap();
+        // BAL6 P9: a founding merchant that buys (the bundled one does not),
+        // so its state is compared too.
+        e.set_export_settings(port(1, 20_000.0).exports).unwrap();
         if city {
             e.open_city_market(2, port(42_000, 60_000.0)).unwrap();
         }

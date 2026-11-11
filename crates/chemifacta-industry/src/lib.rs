@@ -44,6 +44,8 @@ pub struct Costs {
     pub classification: String,
     pub source: String,
     pub salt_per_kg: f64,
+    /// BAL6: salt dissolved in a natural brine, at the brine source.
+    pub brine_salt_per_kg: f64,
     pub limestone_per_kg: f64,
     pub sulfuric_acid_per_kg: f64,
     pub sulfur_per_kg: f64,
@@ -76,6 +78,7 @@ impl Costs {
         require(
             [
                 self.salt_per_kg,
+                self.brine_salt_per_kg,
                 self.limestone_per_kg,
                 self.sulfuric_acid_per_kg,
                 self.sulfur_per_kg,

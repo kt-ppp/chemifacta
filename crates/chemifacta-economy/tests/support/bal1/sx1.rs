@@ -9,6 +9,9 @@ pub struct SalesPlan {
     pub outbound_cost: u64,
     pub regional_revenue: f64,
     pub export_revenue: f64,
+    /// BAL6 P9: the merchant the plan sold to (None: the bundled founding
+    /// merchant, which does not buy since BAL6).
+    pub merchant: Option<ExportSettings>,
 }
 
 impl SalesPlan {
@@ -35,16 +38,38 @@ impl SalesPlan {
 }
 
 pub fn plan(case: &Case, region: &Region, map: &PublicScenario) -> Result<SalesPlan> {
+    plan_with(case, region, map, None)
+}
+
+/// `plan` with an explicit merchant (BAL6 P9: e.g. a port city's). A
+/// merchant whose price is zero or below buys nothing: the whole day goes to
+/// the regional market (BAL5 "売り方 B").
+pub fn plan_with(
+    case: &Case,
+    region: &Region,
+    map: &PublicScenario,
+    merchant: Option<ExportSettings>,
+) -> Result<SalesPlan> {
     let mut account = Economy::new(SEED)?;
     account.set_market_population(case.population)?;
+    if let Some(settings) = &merchant {
+        account.set_export_settings(settings.clone())?;
+    }
     let demand = account
         .market_view()
         .into_iter()
         .find(|v| v.component == "Na2CO3")
         .ok_or("demand")?
         .demand_kg_per_day;
+    let buys = account
+        .export_view()
+        .into_iter()
+        .find(|v| v.component == "Na2CO3")
+        .ok_or("export product")?
+        .export_price_per_kg
+        > 0.0;
     let q = case.quote.product_kg_per_day;
-    let local_kg = q.min(demand);
+    let local_kg = if buys { q.min(demand) } else { q };
     let export_kg = (q - local_kg).max(0.0);
     let cap = account
         .export_view()
@@ -116,5 +141,6 @@ pub fn plan(case: &Case, region: &Region, map: &PublicScenario) -> Result<SalesP
         outbound_cost,
         regional_revenue: regional_revenue as f64 / month_days as f64,
         export_revenue: export_revenue as f64 / month_days as f64,
+        merchant,
     })
 }

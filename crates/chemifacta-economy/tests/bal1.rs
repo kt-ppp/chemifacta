@@ -183,8 +183,11 @@ fn selectable_scale_changes_real_construction_and_long_credit_keeps_its_liabilit
             .abs()
                 < 2.0
         );
-        assert_eq!(c.quote.crew_count, base.quote.crew_count);
-        assert_eq!(c.expenses.labor, base.expenses.labor);
+        // BAL6 P6: the crew follows the rating (one a shift below factor 1).
+        let crew = if factor == 1.0 { 6 } else { 3 };
+        assert_eq!(c.quote.crew_count, crew);
+        assert_eq!(base.quote.crew_count, 6);
+        assert_eq!(c.expenses.labor * 6, base.expenses.labor * crew);
         if factor == 0.5 {
             let short = calculation::forecast_with_loan(&c, "medium").unwrap();
             let long = calculation::forecast_with_loan(&c, "long").unwrap();
@@ -211,7 +214,16 @@ fn exports_use_the_same_physical_case_and_keep_finance_separate_from_payback() {
         0.995,
     )
     .unwrap();
-    let sales = calculation::sx1::plan(&case, &region, &map).unwrap();
+    // BAL6 P9: the founding (inland) city's merchant does not buy; the
+    // whole day goes to the regional market.
+    let home = calculation::sx1::plan(&case, &region, &map).unwrap();
+    assert_eq!(home.local_kg, case.quote.product_kg_per_day);
+    assert_eq!((home.export_kg, home.export_revenue), (0.0, 0.0));
+    assert!(home.export.is_none() && home.regional_revenue > 0.0);
+    // A port city's merchant (1.2 silver/kg beyond the port) buys the rest.
+    let mut port = chemifacta_economy::ExportSettings::bundled().unwrap();
+    port.products[0].remote_freight_per_kg = 1.2;
+    let sales = calculation::sx1::plan_with(&case, &region, &map, Some(port)).unwrap();
     assert!((sales.local_kg + sales.export_kg - case.quote.product_kg_per_day).abs() < 1e-9);
     assert!(sales.export_kg > 0.0);
     assert!(sales.regional_revenue > 0.0 && sales.export_revenue > 0.0);

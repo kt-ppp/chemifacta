@@ -66,6 +66,14 @@ pub enum EconomyError {
         monthly_cap_kg: f64,
         remaining_kg: f64,
     },
+    /// BAL6 P9: the freight from the city to the remote market (by the
+    /// planet's roads to the nearest port and the sea beyond) is at least the
+    /// remote price less the merchant's margin; the merchant does not buy.
+    #[error("the merchant does not buy {component}: export price {export_price_per_kg} silver/kg")]
+    ExportNotBought {
+        component: String,
+        export_price_per_kg: f64,
+    },
     /// W3: an order is delivered in its city's region only.
     #[error("order {id} is delivered in region {order_region}, not {region}")]
     OrderRegion {

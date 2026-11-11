@@ -17,6 +17,28 @@ pub struct MarketSettings {
     pub maximum_active_orders: usize,
     pub maximum_order_history: usize,
     pub products: Vec<ProductDemand>,
+    /// BAL6 P7: the configured market price is the historical price of
+    /// ordinary trade, i.e. the average a seller gets by selling the daily
+    /// demand every day (yesterday's supply D, today's D). The curve is
+    /// raised by `price_scale` so that this average equals the configured
+    /// price. Absent (saves before BAL6): the configured price is the price at
+    /// zero supply, as before.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub steady_reference_price: bool,
+}
+
+impl MarketSettings {
+    /// BAL6 P7: P0 / configured price. Selling q = D after a day of D gives
+    /// the average (P0 / e) ln(1 + e / (1 + e)); P0 makes it the configured
+    /// price. 1 for saves before BAL6.
+    pub fn price_scale(&self) -> f64 {
+        if self.steady_reference_price {
+            let e = self.elasticity;
+            e / (e / (1.0 + e)).ln_1p()
+        } else {
+            1.0
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -228,7 +250,7 @@ pub(crate) fn city_views(data: &SaveData, region: u32) -> Result<Vec<MarketView>
                 supplied_today_kg: supply.today_kg,
                 supplied_previous_day_kg: supply.previous_day_kg,
                 unmet_previous_day_kg: (demand - supply.previous_day_kg).max(0.0),
-                marginal_price_per_kg: base
+                marginal_price_per_kg: base * settings.price_scale()
                     / (1.0
                         + settings.elasticity * (supply.today_kg + supply.previous_day_kg)
                             / demand),
@@ -257,13 +279,15 @@ pub(crate) fn city_price_coefficient(
         .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?;
     let pressure = 1.0 + settings.elasticity * (supply.today_kg + supply.previous_day_kg) / demand;
     let x = settings.elasticity * quantity / demand / pressure;
-    let factor = if x == 0.0 {
-        1.0 / pressure
-    } else {
-        x.ln_1p() / x / pressure
-    };
+    let scale = settings.price_scale();
+    let factor = scale
+        * if x == 0.0 {
+            1.0 / pressure
+        } else {
+            x.ln_1p() / x / pressure
+        };
     require(
-        factor.is_finite() && (0.0..=1.0).contains(&factor),
+        factor.is_finite() && (0.0..=scale).contains(&factor),
         "invalid market pressure",
     )?;
     Ok(factor)
@@ -347,7 +371,7 @@ pub(crate) fn views(data: &SaveData) -> Vec<MarketView> {
                 supplied_today_kg: supply.today_kg,
                 supplied_previous_day_kg: supply.previous_day_kg,
                 unmet_previous_day_kg: (demand - supply.previous_day_kg).max(0.0),
-                marginal_price_per_kg: base
+                marginal_price_per_kg: base * settings.price_scale()
                     / (1.0
                         + settings.elasticity * (supply.today_kg + supply.previous_day_kg)
                             / demand),
@@ -366,7 +390,8 @@ fn daily_demand(settings: &MarketSettings, state: &MarketState, component: &str)
     state.population as f64 * annual / settings.days_per_year as f64
 }
 
-/// Integrate P(s) = P0/(1 + elasticity*s/demand) over the entire sale.
+/// Integrate P(s) = P0/(1 + elasticity*s/demand) over the entire sale
+/// (P0 = configured price x `price_scale`, BAL6).
 /// Including the candidate lot prevents avoiding price collapse with one large
 /// transaction. Splitting lots changes only measurement/whole-silver rounding.
 pub(crate) fn price_coefficient(
@@ -381,13 +406,15 @@ pub(crate) fn price_coefficient(
     let supply = &state.supply[component];
     let pressure = 1.0 + settings.elasticity * (supply.today_kg + supply.previous_day_kg) / demand;
     let x = settings.elasticity * quantity / demand / pressure;
-    let factor = if x == 0.0 {
-        1.0 / pressure
-    } else {
-        x.ln_1p() / x / pressure
-    };
+    let scale = settings.price_scale();
+    let factor = scale
+        * if x == 0.0 {
+            1.0 / pressure
+        } else {
+            x.ln_1p() / x / pressure
+        };
     require(
-        factor.is_finite() && (0.0..=1.0).contains(&factor),
+        factor.is_finite() && (0.0..=scale).contains(&factor),
         "invalid market pressure",
     )?;
     Ok(factor)

@@ -58,7 +58,102 @@ pub struct InterRegionNetwork {
     next_id: u64,
 }
 
+/// BAL6 P9: a city merchant's freight to the remote market, silver per kg of
+/// soda ash (1 t quoted on the planet's routes at the bundled M11 rates).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExportFreight {
+    /// The seaport the soda ash leaves from (the region itself if a port).
+    pub port: RegionNumber,
+    /// Regions on the cheapest road path to the port, from the city's own.
+    pub path: Vec<RegionNumber>,
+    pub road_km: u64,
+    pub road_per_kg: f64,
+    /// The sea beyond the port (`ExportRule::sea_km_beyond_port`).
+    pub sea_per_kg: f64,
+    pub freight_per_kg: f64,
+}
+
 impl InterRegionNetwork {
+    /// BAL6 P9 (BAL5 case B): freight from `number`'s city to the remote
+    /// market. Ports are the regions at either end of a sea route; the road
+    /// path is the cheapest by freight (ties by region number); the sea leg
+    /// beyond the port is charged at the sea route's rate per km. Pure: a
+    /// fresh network, so no shipment uses any route capacity. A planet save
+    /// without the rule uses the bundled one.
+    pub fn export_freight(
+        config: &PlanetConfig,
+        catalog: &Catalog,
+        number: RegionNumber,
+    ) -> Result<ExportFreight> {
+        const CARGO: &str = "soda_ash";
+        const TONNE: u64 = 1_000_000;
+        let rule = match &config.exports {
+            Some(rule) => rule.clone(),
+            None => PlanetConfig::bundled()?
+                .exports
+                .ok_or(PlanetError::Missing("export rule"))?,
+        };
+        let empty = Self::default();
+        let per_kg = |from, to, kind| -> Result<f64> {
+            let q = empty.quote(config, catalog, from, to, kind, CARGO, TONNE, 1)?;
+            Ok(q.cost_silver as f64 / 1000.0)
+        };
+        let sea = config
+            .routes
+            .iter()
+            .filter(|r| r.kind == RouteKind::Sea)
+            .min_by_key(|r| r.id)
+            .ok_or(PlanetError::Missing("sea route"))?;
+        let sea_per_kg = per_kg(sea.a, sea.b, RouteKind::Sea)? / f64::from(sea.distance_km)
+            * f64::from(rule.sea_km_beyond_port);
+        let ports: std::collections::BTreeSet<RegionNumber> = config
+            .routes
+            .iter()
+            .filter(|r| r.kind == RouteKind::Sea)
+            .flat_map(|r| [r.a, r.b])
+            .collect();
+        // Dijkstra on silver per kg over the roads; ties by region number.
+        let mut best: BTreeMap<RegionNumber, (f64, u64, Vec<RegionNumber>)> =
+            BTreeMap::from([(number, (0.0, 0, vec![number]))]);
+        let mut done = std::collections::BTreeSet::new();
+        loop {
+            let (node, (cost, km, path)) = best
+                .iter()
+                .filter(|(n, _)| !done.contains(*n))
+                .min_by(|a, b| a.1.0.total_cmp(&b.1.0).then(a.0.cmp(b.0)))
+                .map(|(n, v)| (*n, v.clone()))
+                .ok_or(PlanetError::Missing("road path to a seaport"))?;
+            if ports.contains(&node) {
+                return Ok(ExportFreight {
+                    port: node,
+                    path,
+                    road_km: km,
+                    road_per_kg: cost,
+                    sea_per_kg,
+                    freight_per_kg: cost + sea_per_kg,
+                });
+            }
+            done.insert(node);
+            for r in config.routes.iter().filter(|r| r.kind == RouteKind::Road) {
+                let other = if r.a == node {
+                    r.b
+                } else if r.b == node {
+                    r.a
+                } else {
+                    continue;
+                };
+                if done.contains(&other) {
+                    continue;
+                }
+                let c = cost + per_kg(node, other, RouteKind::Road)?;
+                if best.get(&other).is_none_or(|old| c < old.0) {
+                    let mut p = path.clone();
+                    p.push(other);
+                    best.insert(other, (c, km + u64::from(r.distance_km), p));
+                }
+            }
+        }
+    }
     pub fn shipments(&self) -> &BTreeMap<u64, InterRegionShipment> {
         &self.shipments
     }

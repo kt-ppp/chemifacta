@@ -68,6 +68,9 @@ const CAPITAL_TEXT: &str = "BAL5 comparison capital";
 const SURVEYS: u64 = 4;
 const REMOTE_PRICE: f64 = 9.0;
 const MARGIN: f64 = 1.0;
+/// Case A: the fixed merchant freights of planet.toml before BAL6 (regions
+/// 1-6). BAL6 P9 made case B the game's rule; A is kept for comparison.
+const CASE_A_FREIGHT: [f64; 6] = [2.0, 1.0, 2.0, 2.5, 1.5, 3.5];
 
 type Args = BTreeMap<String, String>;
 
@@ -234,13 +237,7 @@ fn prices(args: &Args) {
         "region,A_freight,A_price,B_port,B_path,B_road_km,B_road_per_kg,B_sea_per_kg,B_freight,B_price,C_terrain"
     );
     for n in 1..=6 {
-        let a = config
-            .slot(n)
-            .unwrap()
-            .market
-            .as_ref()
-            .unwrap()
-            .export_freight_silver_per_kg;
+        let a = CASE_A_FREIGHT[n as usize - 1];
         let b = case_b(&world, n, sea_km, freight_x);
         println!(
             "{n},{a:.2},{:.2},{},{},{},{:.3},{:.3},{:.3},{:.3},{}",
@@ -608,32 +605,32 @@ fn play(args: &Args) {
     // Merchant freight of the factory's region under the case.
     let probe = World::new(config.clone(), SEED, Economy::new(SEED).unwrap()).unwrap();
     let freight = match case.as_str() {
-        "A" => {
-            config
-                .slot(p.region)
-                .unwrap()
-                .market
-                .as_ref()
-                .unwrap()
-                .export_freight_silver_per_kg
-        }
+        "A" => CASE_A_FREIGHT[p.region as usize - 1],
         "B" => case_b(&probe, p.region, p.sea_km, p.freight_x).freight,
         c => panic!("case {c}"),
     } - p.export_delta;
     drop(probe);
     let price = REMOTE_PRICE - freight - MARGIN;
     let merchant = price > 0.0;
-    // A merchant that pays nothing does not buy: keep a valid setting and
-    // never sell to it.
-    let freight_setting = if merchant { freight.max(0.01) } else { 2.0 };
+    // BAL6: a merchant whose price is zero or below does not buy (the
+    // economy refuses); the setting keeps the freight as it is.
+    let freight_setting = freight.max(0.01);
     if p.region != 1 {
+        // BAL6 P9: other cities' merchants follow the planet's rule; only
+        // its distance beyond the port can be varied here.
+        assert!(
+            case == "B" && p.export_delta == 0.0 && p.freight_x == 1.0,
+            "since BAL6, regions 2-6 take case B only (sea_km may vary)"
+        );
+        config.exports = Some(ExportRule {
+            sea_km_beyond_port: p.sea_km.round() as u32,
+        });
         let slot = config
             .slots
             .iter_mut()
             .find(|s| s.number == p.region)
             .unwrap();
         let m = slot.market.as_mut().unwrap();
-        m.export_freight_silver_per_kg = freight_setting;
         m.soda_ash_demand_multiplier *= p.demand;
         config.validate().unwrap();
     }

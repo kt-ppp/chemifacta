@@ -1,4 +1,5 @@
 # BAL2: wage-normalized historical prices and explicit estimates; see docs/economy/BAL2.md.
+# BAL6 (docs/economy/BAL6.md): market price meaning, soda ash demand, limestone.
 schema_version = 2
 provisional_note = "価格・報酬・条件は暫定のゲーム設定です。"
 # Starting endowment: 10 worker equivalents x 180 days x100 silver (estimate).
@@ -25,9 +26,10 @@ silver_per_kg = 0.00025
 [[operating_prices]]
 item = "water"
 silver_per_kg = 0.001
+# BAL6 P3: at the source (data/industry/costs.toml).
 [[operating_prices]]
 item = "limestone"
-silver_per_kg = 0.2
+silver_per_kg = 0.08
 [[operating_prices]]
 item = "ammonia"
 silver_per_kg = 50
@@ -51,15 +53,28 @@ silver_per_kg = 2.0
 default_population = 25000
 days_per_year = 365
 elasticity = 0.5
+# BAL6 P7: the market_prices above are the historical prices of ordinary trade
+# (BAL2: the 1861 price current). Selling the daily demand D every day (after a
+# day of D) now averages exactly that price: the curve's height is the price x
+# elasticity / ln(1 + elasticity / (1 + elasticity)) = x1.738 (soda ash 15.64,
+# salt 1.39 at zero supply). A correction of what the configured price means,
+# not a value chosen for profit (docs/economy/BAL6.md). Order rewards and the
+# merchant's remote price keep the configured price.
+steady_reference_price = true
 order_interval_days = 14
 maximum_active_orders = 6
 maximum_order_history = 24
 [[market.products]]
 component = "NaCl"
 kg_per_person_year = 11.3
+# BAL6 P8 (calculated from sources): British home consumption in 1862 was
+# 3.1-3.8 kg pure Na2CO3 a person a year (products 156,000 t ash, 104,000 t
+# crystals, 13,000 t bicarbonate less 104,762 t exported, Lunge 1880 III
+# pp.68, 71; 28.9 million people; the range is the unknown strength of the
+# exports, an estimate). 3.5 is near the middle. Was 2.5 (BAL2 estimate).
 [[market.products]]
 component = "Na2CO3"
-kg_per_person_year = 2.5
+kg_per_person_year = 3.5
 
 [[reagent_prices]]
 formula = "NaCl"

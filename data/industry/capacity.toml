@@ -1,7 +1,7 @@
 schema_version = 1
 classification = "engineering_estimate"
 source = "BAL1 section 4 dimensional sensitivity; uncalibrated engineering assumptions, not measured plant ratings or historical staffing statistics"
-limitations = "Outer capacity envelope only. Chemistry and per-product quantities are unchanged. Cooling, gas-liquid transfer, filtration, solids residence and pressure loss are not rated. Size uses existing M7 cylinder presets, 70% fill, water-density and bottom-area heat-transfer proxies. No leave cover, maintenance, administration or night premium is included."
+limitations = "Outer capacity envelope only. Crews follow the design rating (BAL6), not a staffing census. Chemistry and per-product quantities are unchanged. Cooling, gas-liquid transfer, filtration, solids residence and pressure loss are not rated. Size uses existing M7 cylinder presets, 70% fill, water-density and bottom-area heat-transfer proxies. No leave cover, maintenance, administration or night premium is included."
 
 # Representative wet bottleneck: Vwork * existing density / residence time.
 # Two hours is an uncalibrated assumption, not fitted to a financial target.
@@ -17,12 +17,27 @@ heat_driving_difference_k = 200.0
 ammonia = "carbonation-tower"
 sulfate = "leacher"
 
+# BAL6 P6: the PILOT crew at design factor 1 is the reference. Every train's
+# crew is proportional to its design rating (round(2 x rating / PILOT factor-1
+# rating) a shift, at least [crew_scaling] minimum_per_shift), three shifts.
+# Historical labour per tonne was about the same from a 5 t/day works to a
+# whole industry: ammonia soda 4.1-5.9 man-days/t (Honigmann 1875-80, Wegelin
+# and Huebner 1878), Leblanc works 6.7-10.9 (1860, 1875), the British trade
+# 18.6 with its acid, bleach and crystal works (1862); Lunge 1880 II pp.585-587,
+# III pp.36-38, 67-71 (docs/economy/BAL6.md). The PILOT factor-1 crew already
+# matches (6.9 and 15.1 man-days/t). Before BAL6 every PILOT train had 6 and
+# every INDUSTRY train 12; old saves keep the crew they were built with.
 [pilot]
 crew_per_shift = 2
 shifts_per_day = 3
-note = "Estimate: one heating/calcination operator and one wet-operation/recovery/separation operator, three 8-hour shifts for one continuous train. Computational nodes do not each require an operator."
+note = "Estimate: one heating/calcination operator and one wet-operation/recovery/separation operator, three 8-hour shifts for one continuous train at design factor 1. Computational nodes do not each require an operator. BAL6: the reference of the capacity-proportional crew."
 
 [industry]
 crew_per_shift = 4
 shifts_per_day = 3
-note = "Estimate: heating/calcination, wet reaction/recovery, separation/solids handling, and feed/utilities supervision, each covered in three 8-hour shifts. Four shared roles per train, not one person per computational node; not a historical plant census."
+note = "Before BAL6 only (old saves): heating/calcination, wet reaction/recovery, separation/solids handling, and feed/utilities supervision, each covered in three 8-hour shifts. New INDUSTRY trains follow [crew_scaling]."
+
+[crew_scaling]
+# Estimate: a continuous train needs at least one hand on every shift.
+minimum_per_shift = 1
+note = "BAL6 P6: crew proportional to the design rating, from the historical labour per tonne (docs/economy/BAL6.md); the one-a-shift minimum is an estimate."

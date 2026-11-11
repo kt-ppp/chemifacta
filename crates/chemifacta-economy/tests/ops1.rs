@@ -67,7 +67,7 @@ fn entries(account: &Economy, day: u64, category: LedgerCategory) -> Vec<i64> {
 }
 
 #[test]
-fn upkeep_is_two_percent_of_construction_a_year_in_every_state() {
+fn upkeep_is_the_methods_yearly_rate_of_construction_in_every_state() {
     let (mut region, mut runtime, mut account, id) = game(SodaRoute::Solvay, 1.0, None);
     let construction = -account
         .player_view()
@@ -79,10 +79,24 @@ fn upkeep_is_two_percent_of_construction_a_year_in_every_state() {
     let factory = &runtime.factories()[&id];
     // The recomputed construction cost is the booked one (same inputs).
     assert_eq!(factory.construction_silver().unwrap(), construction as u64);
-    let upkeep = construction as u64 * 2 / 36_500;
+    // BAL6 P5: the ammonia method's 8.2 % (Solvay 1874), on the BAL6 P4
+    // construction cost (plant only: 1,337,954 silver).
+    let upkeep = construction as u64 * 82 / 365_000;
     assert_eq!(factory.upkeep_silver_per_day().unwrap(), upkeep);
-    assert_eq!(upkeep, 155); // 2,830,829 silver x 2% / 365, rounded down.
+    assert_eq!(construction, 1_337_954);
+    assert_eq!(upkeep, 300); // 1,337,954 silver x 8.2 % / 365, rounded down.
     let settings = OperationSettings::bundled().unwrap();
+    assert_eq!(
+        settings.factory_upkeep_per_day(SodaRoute::Solvay, 365_000 / 82 + 1),
+        1
+    );
+    assert_eq!(settings.factory_upkeep_per_day(SodaRoute::Solvay, 4_451), 0);
+    // The sulfate method's 14.3 % (the alkali trade of 1862).
+    assert_eq!(
+        settings.factory_upkeep_per_day(SodaRoute::Leblanc, 365_000),
+        143
+    );
+    // Built lines keep 2 % a year (T1, OPS1).
     assert_eq!(settings.upkeep_per_day(36_499), 1);
     assert_eq!(settings.upkeep_per_day(18_249), 0);
     // Running, waiting, paused and reassembling: one upkeep line a day.

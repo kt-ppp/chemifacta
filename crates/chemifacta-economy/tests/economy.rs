@@ -780,7 +780,8 @@ fn population_controls_each_daily_demand_and_invalid_changes_are_atomic() {
     let original = e.market_view();
     assert_eq!(original[0].population, 25000);
     assert!((original[0].demand_kg_per_day - 25000.0 * 11.3 / 365.0).abs() < 1e-12);
-    assert!((original[1].demand_kg_per_day - 25000.0 * 2.5 / 365.0).abs() < 1e-12);
+    // BAL6 P8: 3.5 kg of soda ash a person a year (1862 home consumption).
+    assert!((original[1].demand_kg_per_day - 25000.0 * 3.5 / 365.0).abs() < 1e-12);
     e.set_market_population(50000).unwrap();
     assert_eq!(
         e.market_view()[0].demand_kg_per_day,
@@ -797,12 +798,31 @@ fn population_controls_each_daily_demand_and_invalid_changes_are_atomic() {
 #[test]
 fn overselling_lowers_whole_lot_and_following_day_prices_then_recovers() {
     let mut e = economy();
+    // BAL6 P7: the configured price is ordinary trade's average, so the
+    // curve stands `price_scale` (x1.738) above it.
+    let scale = chemifacta_economy::EconomyConfig::bundled()
+        .unwrap()
+        .market
+        .unwrap()
+        .price_scale();
+    assert!((scale - 0.5 / (0.5f64 / 1.5).ln_1p()).abs() < 1e-12);
     let lot = sample(&[("NaCl", e.market_view()[0].demand_kg_per_day)]);
     let first = e.market_quote("NaCl", &lot).unwrap();
-    assert!(first.demand_price_coefficient < 0.85);
+    assert!(first.demand_price_coefficient < 0.85 * scale);
     e.sell_to_market("NaCl", &lot).unwrap();
     let second = e.market_quote("NaCl", &lot).unwrap();
     assert!(second.amount < first.amount);
+    // The daily demand sold on top of the daily demand (the pressure of a
+    // day after the daily demand): the configured price, within the buyer's
+    // assay of the lot.
+    assert!(
+        (second.demand_price_coefficient * second.mass_kg.value * second.quality_coefficient
+            / e.market_view()[0].demand_kg_per_day
+            - 1.0)
+            .abs()
+            < 0.01,
+        "{second:?}"
+    );
     assert!(e.market_view()[0].supplied_today_kg > 0.99 * 25000.0 * 11.3 / 365.0);
     e.advance_day(0).unwrap();
     assert_eq!(e.market_view()[0].supplied_today_kg, 0.0);
@@ -820,7 +840,7 @@ fn overselling_lowers_whole_lot_and_following_day_prices_then_recovers() {
         e.market_quote("NaCl", &sample(&[("NaCl", 1e7)]))
             .unwrap()
             .demand_price_coefficient
-            < 0.01
+            < 0.01 * scale
     );
     e.validate().unwrap();
 }
