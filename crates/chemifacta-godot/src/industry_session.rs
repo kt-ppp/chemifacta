@@ -315,9 +315,17 @@ impl IndustryState {
         let predictions = [options.before_conditions, options.after_conditions]
             .map(|conditions| known_recovery_prediction(notebook, &conditions.unwrap_or_default()));
         let (explanation, changes) = explain(&before, &after, &predictions);
+        // P4b: each row's recovery is the stage's recorded estimate, or none
+        // (「回収率：まだ測っていません」 on the screen); the model's
+        // `recovery` stays in the data for the calculation only.
         let break_even: Vec<_> = [&before, &after]
             .into_iter()
-            .filter_map(|s| s.break_even(&costs))
+            .zip(&predictions)
+            .filter_map(|(s, prediction)| {
+                let mut row = s.break_even(&costs)?;
+                row["recovery_estimate_text"] = json!(recorded_recovery_text(prediction));
+                Some(row)
+            })
             .collect();
         let [before_prediction, after_prediction] = predictions;
         let mut before_view = before.view(&scenario.network)?;
@@ -1138,20 +1146,34 @@ fn route_points(network: &Network, quote: &RouteQuote) -> Result<Vec<Value>, Str
     Ok(points)
 }
 
-/// The recovery sentence of the summary: the before and after estimates from
-/// the player's records (R2 wording), in the summary's 「前 → 後」 order. A
-/// condition without records gives 「この条件の回収率は、まだ測っていません。」.
-// TODO(仮): the joining 「 → 」 and the closing 「。」 after an estimate are
-// not catalogued wording (P4b; the catalogued lead takes numbers only).
+/// The recovery of one stage in the player's records (R2): 「14.6%（±0.0）」
+/// from an estimate, or None (no records, or outside them). Never the
+/// model's value.
+fn recorded_recovery_text(prediction: &Value) -> Option<String> {
+    let fraction = prediction["fraction"].as_f64()?;
+    let uncertainty = prediction["standard_uncertainty"].as_f64()?;
+    Some(crate::translation::format_source(
+        "RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE",
+        &[
+            ("{:.1}", format!("{:.1}", fraction * 100.0)),
+            ("{:.1}", format!("{:.1}", uncertainty * 100.0)),
+        ],
+    ))
+}
+
+/// The recovery sentence of the summary (P4b): the before (default) and
+/// after (selected) conditions, from the records only. A condition without
+/// an estimate reads 「まだ測っていません」.
 fn recovery_sentence(predictions: &[Value; 2]) -> String {
-    let [before, after] = predictions
-        .each_ref()
-        .map(|p| p["message"].as_str().unwrap_or_default());
-    let mut sentence = format!("{before} → {after}");
-    if !sentence.ends_with('。') {
-        sentence.push('。');
-    }
-    sentence
+    let [before, after] = predictions.each_ref().map(|p| {
+        recorded_recovery_text(p).unwrap_or_else(|| {
+            crate::translation::source("RUST_INDUSTRY_RECOVERY_UNMEASURED").to_string()
+        })
+    });
+    crate::translation::format_source(
+        "RUST_INDUSTRY_COMPARISON_RECOVERY",
+        &[("{}", before), ("{}", after)],
+    )
 }
 
 fn explain(before: &Stage, after: &Stage, predictions: &[Value; 2]) -> (String, Value) {
@@ -1183,15 +1205,12 @@ fn explain(before: &Stage, after: &Stage, predictions: &[Value; 2]) -> (String, 
         json!({"material":material_name(m),"before_kg_per_t":left.map_or(0.0,|t|t.demand.mass_kg_per_t),"after_kg_per_t":right.map_or(0.0,|t|t.demand.mass_kg_per_t),
             "before_distance_km":left.map(|t|t.distance_km),"after_distance_km":right.map(|t|t.distance_km),"cost_change_per_t":right.map_or(0.0,|t|t.cost_per_t)-left.map_or(0.0,|t|t.cost_per_t)})
     }).collect();
-    // P4b: the catalogued first sentence (「アンモニアの回収率 {:.1}% →
-    // {:.1}%。」) took the M12c fixed pair (80 % → 99.5 %) whatever the
-    // conditions. It is replaced by the recorded estimates (R2): no model
-    // value and no number for a condition without records.
-    let summary = crate::translation::format_source(
+    // P4b: the recovery sentence used to take the M12c fixed pair (80 % →
+    // 99.5 %) whatever the conditions; it is now the recorded estimates (R2).
+    let mut text = recovery_sentence(predictions);
+    text.push_str(&crate::translation::format_source(
         "RUST_INDUSTRY_COMPARISON_SUMMARY",
         &[
-            ("{:.1}", String::new()),
-            ("{:.1}", String::new()),
             ("{}", route_label(a.route).to_string()),
             ("{}", acid_label(a.acid_supply).to_string()),
             ("{}", format!("{}", a.site.0)),
@@ -1226,13 +1245,7 @@ fn explain(before: &Stage, after: &Stage, predictions: &[Value; 2]) -> (String, 
                 .to_string(),
             ),
         ],
-    );
-    let mut text = recovery_sentence(predictions);
-    text.push_str(
-        summary
-            .split_once('。')
-            .map_or(summary.as_str(), |(_, rest)| rest),
-    );
+    ));
     for material in [
         Material::Brine,
         Material::Limestone,
@@ -2370,11 +2383,10 @@ mod tests {
         assert_eq!(groups["other"], 9.0);
     }
 
-    /// The fixed wording that follows the replaced recovery sentence of
+    /// The fixed wording that follows the recovery sentence: the start of
     /// RUST_INDUSTRY_COMPARISON_SUMMARY (「最安案は 」).
     fn summary_rest_lead() -> &'static str {
-        let pieces = crate::translation::segments("RUST_INDUSTRY_COMPARISON_SUMMARY");
-        pieces[2].split_once('。').unwrap().1
+        crate::translation::segments("RUST_INDUSTRY_COMPARISON_SUMMARY")[0]
     }
 
     /// The recovery sentence of the summary (before 「最安案は」).
@@ -2429,14 +2441,20 @@ mod tests {
             after_conditions: Some(RecoveryConditions::improved()),
             ..Options::default()
         };
-        let unmeasured = crate::translation::source("RUST_RECOVERY_PREDICTION_UNMEASURED");
+        let sentence = |before: &str, after: &str| {
+            crate::translation::format_source(
+                "RUST_INDUSTRY_COMPARISON_RECOVERY",
+                &[("{}", before.to_string()), ("{}", after.to_string())],
+            )
+        };
+        let unmeasured = crate::translation::source("RUST_INDUSTRY_RECOVERY_UNMEASURED");
         for value in [
             demo().evaluate(&options).unwrap(),
             demo().evaluate(&Options::default()).unwrap(),
         ] {
             let explanation = value["explanation"].as_str().unwrap();
             let part = recovery_part(explanation);
-            assert_eq!(part, format!("{unmeasured} → {unmeasured}"));
+            assert_eq!(part, sentence(unmeasured, unmeasured));
             assert!(!part.chars().any(|c| c.is_ascii_digit()), "{part}");
             for stage in ["before", "after"] {
                 assert_eq!(value[stage]["prediction"]["status"], "unmeasured");
@@ -2448,6 +2466,10 @@ mod tests {
                 }
             }
             assert!(!explanation.contains("80.0%") && !explanation.contains("99.5%"));
+            // Break-even rows: no recovery without records.
+            let rows = value["break_even"].as_array().unwrap();
+            assert!(!rows.is_empty());
+            assert!(rows.iter().all(|r| r["recovery_estimate_text"].is_null()));
         }
         // A factory record of the default conditions: 研究前 is its estimate;
         // the improved conditions (研究後) are outside the records.
@@ -2455,13 +2477,17 @@ mod tests {
         let value = demo().evaluate_recorded(&options, &note).unwrap();
         let part = recovery_part(value["explanation"].as_str().unwrap()).to_string();
         let estimate = crate::translation::format_source(
-            "RUST_RECOVERY_PREDICTION_ESTIMATE",
-            &[("{:.2}", "12.30".into()), ("{:.2}", "0.03".into())],
+            "RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE",
+            &[("{:.1}", "12.3".into()), ("{:.1}", "0.0".into())],
         );
-        let after = value["after"]["prediction"]["message"].as_str().unwrap();
         assert_eq!(value["before"]["prediction"]["fraction"], 0.123);
         assert!(value["after"]["prediction"]["fraction"].is_null());
-        assert_eq!(part, format!("{estimate} → {after}"));
+        assert_eq!(part, sentence(&estimate, unmeasured));
+        let rows = value["break_even"].as_array().unwrap();
+        for row in rows {
+            let text = &row["recovery_estimate_text"];
+            assert!(text.is_null() || text == &json!(estimate), "{row}");
+        }
         // The same records with both stages on the recorded conditions.
         let same = Options {
             before_conditions: Some(RecoveryConditions::default()),
@@ -2471,8 +2497,11 @@ mod tests {
         let value = demo().evaluate_recorded(&same, &note).unwrap();
         assert_eq!(
             recovery_part(value["explanation"].as_str().unwrap()),
-            format!("{estimate} → {estimate}。")
+            sentence(&estimate, &estimate)
         );
+        for row in value["break_even"].as_array().unwrap() {
+            assert_eq!(row["recovery_estimate_text"], json!(estimate));
+        }
     }
 
     /// T1b.1 (coordinator decision): the M12UI demo comparison (default ->

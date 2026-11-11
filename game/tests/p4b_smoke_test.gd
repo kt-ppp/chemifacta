@@ -180,8 +180,42 @@ func screen_change() -> void:
 
 ## The recovery sentence of the summary: the text before 「最安案は」.
 func recovery_part(text: String) -> String:
-	var rest: String = tr("RUST_INDUSTRY_COMPARISON_SUMMARY").get_slice("。", 1).get_slice("{", 0)
+	var rest: String = tr("RUST_INDUSTRY_COMPARISON_SUMMARY").get_slice("{", 0)
 	return text.get_slice(rest, 0) if text.contains(rest) else ""
+
+
+## 「アンモニアの回収率（あなたの記録からの推定）：研究前 … ／ 研究後 …。」
+func recovery_sentence(before: String, after: String) -> String:
+	return tr("RUST_INDUSTRY_COMPARISON_RECOVERY").replace("{}", "%s") % [before, after]
+
+
+## 「14.6%（±0.0）」 from a prediction with an estimate, else 「まだ測っていません」.
+func recovery_value(prediction: Dictionary) -> String:
+	if prediction.get("fraction") == null: return tr("RUST_INDUSTRY_RECOVERY_UNMEASURED")
+	var value := tr("RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE").replace("%", "%%").replace("{:.1}", "%.1f")
+	return value % [float(prediction.fraction) * 100.0, float(prediction.standard_uncertainty) * 100.0]
+
+
+## The break-even rows of both processes for the screen's conditions; the
+## screen's result is restored afterwards. Returns the rows' text.
+func branch_rows(view: Control) -> String:
+	var options: Dictionary = view.options()
+	options.route = "both"
+	var compared: Dictionary = view.session.evaluate_recorded(options, notes.notebook)
+	if not check(compared.get("ok", false) and not compared.break_even.is_empty(), "break-even rows with both processes"): return ""
+	var shown: Dictionary = view.result
+	view.result = compared
+	view._render_branches()
+	var text: String = view.branches.text
+	for row: Dictionary in compared.break_even:
+		# A recorded estimate may equal the model (the factory measured it).
+		if row.get("recovery_estimate_text") != null: continue
+		var model := float(row.recovery) * 100.0
+		check(not text.contains("%.1f%%" % model), "break-even rows do not show the model's recovery %.1f %%" % model)
+	check(not text.contains("80.0%") and not text.contains("99.5%"), "break-even rows do not show the M12c pair")
+	view.result = shown
+	view._render_branches()
+	return text
 
 
 ## Shows the screen the comparison with costs (the player's surveyed
@@ -218,21 +252,23 @@ func location_summary() -> void:
 	view.route.select(2)
 	view.refresh()
 	await settle()
-	var unmeasured := tr("RUST_RECOVERY_PREDICTION_UNMEASURED")
-	check(view.recovery_value.text == unmeasured, "screen: no records")
+	check(view.recovery_value.text == tr("RUST_RECOVERY_PREDICTION_UNMEASURED"), "screen: no records")
+	var unmeasured := tr("RUST_INDUSTRY_RECOVERY_UNMEASURED")
 	# Without records: no number, neither the M12c pair nor the model's value.
 	var compared := render_recorded(view)
 	if compared.is_empty(): return
 	check(compared.after.best != null, "the comparison has costs")
 	var text: String = view.explanation.text
 	var part := recovery_part(text)
-	check(part == unmeasured + " → " + unmeasured, "summary without records: " + part)
+	check(part == recovery_sentence(unmeasured, unmeasured), "summary without records: " + part)
 	check(not RegEx.create_from_string("[0-9]").search(part), "no recovery number without records")
 	check(not text.contains("80.0%") and not text.contains("99.5%"), "no M12c fixed pair")
 	for stage in ["before", "after"]:
 		var model := float(compared[stage].recovery) * 100.0
 		check(not text.contains("%.1f%%" % model) and not text.contains("%.2f%%" % model), stage + ": the model's recovery %.2f %% is not shown" % model)
 	check(view.map_title.text.is_empty(), "no recovery over the map without records")
+	var rows := branch_rows(view)
+	check(rows.count(tr("location_study.render_branches.unmeasured")) == 2 and not RegEx.create_from_string("[0-9]").search(rows.get_slice("\n", 0) + rows.get_slice("\n", 1)), "break-even rows without records: " + rows)
 	view.select_candidate(candidate)
 	await show_summary(view)
 	await shot("location-unmeasured")
@@ -260,10 +296,12 @@ func location_summary() -> void:
 	check(before.status == "estimate" and after.status == "estimate", "both stages on the recorded default conditions are estimated")
 	text = view.explanation.text
 	part = recovery_part(text)
-	var estimate := tr("RUST_RECOVERY_PREDICTION_ESTIMATE").replace("%", "%%").replace("{:.2}", "%.2f")
-	var shown_before := estimate % [float(before.fraction) * 100.0, float(before.standard_uncertainty) * 100.0]
-	var shown_after := estimate % [float(after.fraction) * 100.0, float(after.standard_uncertainty) * 100.0]
-	check(part == shown_before + " → " + shown_after + "。", "summary with records: " + part)
+	var shown_before := recovery_value(before)
+	var shown_after := recovery_value(after)
+	check(part == recovery_sentence(shown_before, shown_after), "summary with records: " + part)
+	rows = branch_rows(view)
+	var row_head: String = tr("location_study.render_branches.text").get_slice("%s", 0) + shown_after
+	check(rows.count(row_head) == 2 and not rows.contains(tr("location_study.render_branches.unmeasured")), "break-even rows with records: " + rows)
 	check(view.map_title.text == tr("location_study.render_stage.map_title_text") % (float(after.fraction) * 100.0), "the map shows the recorded estimate")
 	view.select_candidate(candidate)
 	await show_summary(view)
@@ -276,4 +314,4 @@ func location_summary() -> void:
 	if not check(compared.get("ok", false), "comparison with unrecorded after conditions"): return
 	part = recovery_part(str(compared.explanation))
 	check(compared.after.prediction.fraction == null, "the improved conditions have no estimate")
-	check(part.begins_with(shown_before + " → ") and not RegEx.create_from_string("[0-9]").search(part.get_slice(" → ", 1)), "after stage without records has no number: " + part)
+	check(part == recovery_sentence(shown_before, unmeasured), "after stage without records has no number: " + part)
