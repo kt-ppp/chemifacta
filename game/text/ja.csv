@@ -661,7 +661,8 @@ location_study.render_comparison.comparison_text_2,"研究前 #%d → 研究後 
 %s → %s
 %s → %s 銀/t（差 %s）"
 location_study.render_comparison.text,調べたの供給点が足りません。
-location_study.render_branches.text,回収率 %.1f%%：%s 銀/kg
+location_study.render_branches.text,回収率 %s：%s 銀/kg
+location_study.render_branches.unmeasured,回収率：まだ測っていません
 location_study.render_branches.text_2,分岐なし
 location_study.render_branches.text_3,比較できる製法がありません。
 location_study.render_branches.text_4,"アンモニアの単価が分岐の値より安いとき、アンモニア法が有利です。
@@ -1428,7 +1429,10 @@ RUST_INDUSTRY_ERROR_LINK_MISSING,輸送の経路がありません。
 RUST_INDUSTRY_ERROR_LINK_DIRECTION,データに問題が見つかりました。直前の保存から再開してください。
 RUST_INDUSTRY_ERROR_SOURCE_MISSING,輸送の出発地がありません。
 RUST_INDUSTRY_COMPARISON_UNAVAILABLE,調べたの供給元につながる輸送経路が足りず、回収前後の最安案を比べられません。調べていない供給元は使いません。
-RUST_INDUSTRY_COMPARISON_SUMMARY,アンモニアの回収率 {:.1}% → {:.1}%。最安案は {}・{}（候補 {}）→ {}・{}（候補 {}）。費用 {} → {} 銀/t。燃料 {:.3} → {:.3} GJ/t。補給アンモニアの購入費 {} → {} 銀/t。{}
+RUST_INDUSTRY_COMPARISON_RECOVERY,アンモニアの回収率（あなたの記録からの推定）：研究前 {} ／ 研究後 {}。
+RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE,{:.1}%（±{:.1}）
+RUST_INDUSTRY_RECOVERY_UNMEASURED,まだ測っていません
+RUST_INDUSTRY_COMPARISON_SUMMARY,最安案は {}・{}（候補 {}）→ {}・{}（候補 {}）。費用 {} → {} 銀/t。燃料 {:.3} → {:.3} GJ/t。補給アンモニアの購入費 {} → {} 銀/t。{}
 RUST_INDUSTRY_COMPARISON_NO_RELOCATION,この条件では、最安の候補地は変わりません。
 RUST_INDUSTRY_COMPARISON_RELOCATION,この条件では、最安の候補地が変わります。
 RUST_INDUSTRY_FLOW_NONE,搬入なし（0 kg/t、輸送費 0 銀/t）

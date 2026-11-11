@@ -3,7 +3,11 @@ extends CanvasLayer
 ## under the screen heading. Top = the bottom of the screen's heading row
 ## (below the top bar), 12 px on the other sides. The area below the heading
 ## is dimmed (bg at 60 %) and takes the clicks, so only 「閉じる」 closes the
-## panel; the top bar and the heading row stay visible and usable.
+## panel; the top bar and the heading row stay visible.
+## P4b: while a panel is open, the buttons of the heading row (save, load,
+## reset, the buttons opening a panel, ...) are disabled (the theme's disabled
+## look) and come back when the panel closes. The top bar (screens, region,
+## day speed) stays usable; changing screens frees the screen and its panel.
 const MARGIN := 12.0
 ## Used only when the screen has no 「CHEMIFACTA／…」 heading row.
 const FALLBACK_TOP := 92.0
@@ -11,6 +15,8 @@ const DIM := Color(0.0667, 0.0824, 0.1059, 0.6) # bg #11151B at 60 %
 var screen: Node
 var panel: Control
 var dim: ColorRect
+## Heading-row buttons this panel disabled (they were enabled when it opened).
+var disabled_buttons: Array[BaseButton] = []
 
 
 ## Mount `content` over `parent` (the screen). Opening a tool panel replaces
@@ -25,6 +31,11 @@ static func mount(parent: Node, content: Control) -> CanvasLayer:
 	layer.layer = 20
 	layer.screen = parent
 	layer.panel = content
+	if previous != null:
+		# The replacement keeps the heading disabled; only the last panel to
+		# close gives the buttons back.
+		layer.disabled_buttons = previous.disabled_buttons.duplicate()
+		previous.disabled_buttons.clear()
 	parent.add_child(layer)
 	return layer
 
@@ -36,6 +47,7 @@ func _ready() -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(dim)
 	add_child(panel)
+	_disable_heading()
 	place()
 	get_viewport().size_changed.connect(_on_size_changed)
 	# The screen's containers settle a frame later on first show.
@@ -48,14 +60,39 @@ func _on_size_changed() -> void:
 		get_tree().process_frame.connect(place, CONNECT_ONE_SHOT)
 
 
+func _exit_tree() -> void:
+	for button in disabled_buttons:
+		if is_instance_valid(button):
+			button.disabled = false
+	disabled_buttons = []
+
+
+## The row holding the screen heading (with the buttons on its right), or null.
+func heading_row() -> Control:
+	if screen == null or not is_instance_valid(screen):
+		return null
+	var heading := screen.find_child("ScreenHeading", true, false) as Control
+	if heading == null:
+		return null
+	return heading.get_parent() if heading.get_parent() is HBoxContainer else heading
+
+
+func _disable_heading() -> void:
+	var row := heading_row()
+	if row == null:
+		return
+	for node in row.find_children("*", "BaseButton", true, false):
+		var button := node as BaseButton
+		if not button.disabled:
+			button.disabled = true
+			disabled_buttons.append(button)
+
+
 ## Bottom of the row holding the screen heading, in canvas coordinates.
 func heading_bottom() -> float:
-	if screen == null or not is_instance_valid(screen):
+	var row := heading_row()
+	if row == null or not row.is_visible_in_tree():
 		return FALLBACK_TOP
-	var heading := screen.find_child("ScreenHeading", true, false) as Control
-	if heading == null or not heading.is_visible_in_tree():
-		return FALLBACK_TOP
-	var row: Control = heading.get_parent() if heading.get_parent() is HBoxContainer else heading
 	return row.get_global_rect().end.y
 
 
