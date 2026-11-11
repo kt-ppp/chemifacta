@@ -1,0 +1,358 @@
+diff --git a/crates/chemifacta-economy/src/config.rs b/crates/chemifacta-economy/src/config.rs
+index 6b37fa9..0e92d07 100644
+--- a/crates/chemifacta-economy/src/config.rs
++++ b/crates/chemifacta-economy/src/config.rs
+@@ -110,14 +110,16 @@ impl EconomyConfig {
+         let mut components = BTreeSet::new();
+         for price in &self.market_prices {
+             require(
+-                matches!(price.component.as_str(), "NaCl" | "Na2CO3")
++                matches!(price.component.as_str(), "NaCl" | "Na2CO3" | "H2SO4")
+                     && components.insert(&price.component)
+                     && positive(price.silver_per_kg),
+                 "invalid or duplicate market price; only configured client assays are supported",
+             )?;
+         }
+         require(
+-            components.len() == 2,
++            ["NaCl", "Na2CO3"]
++                .iter()
++                .all(|c| components.contains(&c.to_string())),
+             "both initial market products require prices",
+         )?;
+         if let Some(market) = &self.market {
+diff --git a/crates/chemifacta-economy/src/lib.rs b/crates/chemifacta-economy/src/lib.rs
+index 5385c5c..0412ce1 100644
+--- a/crates/chemifacta-economy/src/lib.rs
++++ b/crates/chemifacta-economy/src/lib.rs
+@@ -560,6 +560,16 @@ impl Economy {
+         self.data.state.day
+     }
+ 
++    /// CH1b: the components this save's markets trade.
++    pub fn market_components(&self) -> Vec<String> {
++        self.data
++            .config
++            .market
++            .as_ref()
++            .map(|m| m.products.iter().map(|p| p.component.clone()).collect())
++            .unwrap_or_default()
++    }
++
+     pub fn funds(&self) -> u64 {
+         self.data.state.funds
+     }
+diff --git a/crates/chemifacta-economy/src/market.rs b/crates/chemifacta-economy/src/market.rs
+index 70bbaf7..3ba340a 100644
+--- a/crates/chemifacta-economy/src/market.rs
++++ b/crates/chemifacta-economy/src/market.rs
+@@ -60,8 +60,13 @@ impl MarketSettings {
+                 && self.maximum_order_history <= 100,
+             "invalid provisional market settings",
+         )?;
++        // CH1b: sulfuric acid is an optional third product.
+         require(
+-            self.products.len() == 2
++            (2..=3).contains(&self.products.len())
++                && self
++                    .products
++                    .iter()
++                    .all(|p| ["NaCl", "Na2CO3", "H2SO4"].contains(&p.component.as_str()))
+                 && ["NaCl", "Na2CO3"].into_iter().all(|component| {
+                     self.products
+                         .iter()
+@@ -478,8 +483,10 @@ fn generate_order(
+     {
+         return Ok(());
+     }
++    // CH1b: special orders are for salt and soda ash only.
+     let candidates: Vec<_> = views
+         .into_iter()
++        .filter(|v| ["NaCl", "Na2CO3"].contains(&v.component.as_str()))
+         .filter(|v| v.unmet_previous_day_kg >= v.demand_kg_per_day * 0.2)
+         .collect();
+     if candidates.is_empty() {
+diff --git a/crates/chemifacta-economy/src/saved.rs b/crates/chemifacta-economy/src/saved.rs
+index ec5b197..d8c7ae7 100644
+--- a/crates/chemifacta-economy/src/saved.rs
++++ b/crates/chemifacta-economy/src/saved.rs
+@@ -57,6 +57,8 @@ pub fn material(material: Material) -> &'static str {
+         Material::SolidWaste => "残渣",
+         Material::LiquidWaste => "廃液",
+         Material::RecoveredAcid => "回収した塩酸",
++        Material::Pyrite => "黄鉄鉱",
++        Material::Nitre => "硝石",
+     }
+ }
+ 
+diff --git a/crates/chemifacta-industry/src/evaluation.rs b/crates/chemifacta-industry/src/evaluation.rs
+index b62d5b1..e61b805 100644
+--- a/crates/chemifacta-industry/src/evaluation.rs
++++ b/crates/chemifacta-industry/src/evaluation.rs
+@@ -32,6 +32,8 @@ pub enum Material {
+     SolidWaste,
+     LiquidWaste,
+     RecoveredAcid,
++    Pyrite,
++    Nitre,
+ }
+ impl Material {
+     pub fn cargo(self) -> &'static str {
+@@ -49,6 +51,8 @@ impl Material {
+             Self::Product => "soda_ash",
+             Self::SolidWaste => "soda_residue",
+             Self::LiquidWaste => "soda_effluent",
++            Self::Pyrite => "pyrite",
++            Self::Nitre => "sodium_nitrate",
+         }
+     }
+     fn direction(self) -> FlowDirection {
+@@ -88,6 +92,7 @@ impl Terminal {
+                         | Material::Sulfur
+                         | Material::ReducingCarbon
+                         | Material::FuelCarbon
++                        | Material::Pyrite
+                 );
+             }
+             Origin::Lake(id) if matches!(self.material, Material::Brine | Material::Salt) => {
+@@ -104,6 +109,12 @@ impl Terminal {
+             Origin::Deposit(id) if self.material == Material::Sulfur => {
+                 (SurveyTarget::Deposit(id), Substance::S)
+             }
++            Origin::Deposit(id) if self.material == Material::Pyrite => {
++                (SurveyTarget::Deposit(id), Substance::FeS2)
++            }
++            Origin::Deposit(id) if self.material == Material::Nitre => {
++                (SurveyTarget::Deposit(id), Substance::NaNO3)
++            }
+             Origin::Deposit(id) if self.material == Material::Limestone => {
+                 (SurveyTarget::Deposit(id), Substance::CaCO3)
+             }
+diff --git a/crates/chemifacta-industry/src/public.rs b/crates/chemifacta-industry/src/public.rs
+index 3bf930f..59fd62a 100644
+--- a/crates/chemifacta-industry/src/public.rs
++++ b/crates/chemifacta-industry/src/public.rs
+@@ -51,6 +51,9 @@ impl PublicScenario {
+             ),
+             ("soda_residue", CargoState::BulkSolid, false),
+             ("soda_effluent", CargoState::CorrosiveLiquid, true),
++            // CH1b: lead-chamber raw materials.
++            ("pyrite", CargoState::BulkSolid, false),
++            ("sodium_nitrate", CargoState::BaggedSolid, false),
+         ] {
+             catalog.cargo.push(CargoDefinition {
+                 id: id.into(),
+@@ -118,6 +121,8 @@ impl PublicScenario {
+                 Material::SulfuricAcid,
+                 Material::CarbonDioxide,
+                 Material::RecoveredAcid,
++                // CH1b: the city merchant sells imported nitre.
++                Material::Nitre,
+             ] {
+                 terminals.push(Terminal {
+                     material,
+@@ -176,6 +181,9 @@ impl PublicScenario {
+                             &[Material::FuelCarbon, Material::ReducingCarbon][..],
+                         ),
+                         (Substance::S, &[Material::Sulfur][..]),
++                        // CH1b
++                        (Substance::FeS2, &[Material::Pyrite][..]),
++                        (Substance::NaNO3, &[Material::Nitre][..]),
+                     ] {
+                         if knowledge
+                             .estimate(target, Property::MassFractionPpm(substance))
+diff --git a/crates/chemifacta-planet/src/config.rs b/crates/chemifacta-planet/src/config.rs
+index 1979daa..ee891f4 100644
+--- a/crates/chemifacta-planet/src/config.rs
++++ b/crates/chemifacta-planet/src/config.rs
+@@ -207,6 +207,9 @@ pub struct SlotMarket {
+     pub export_freight_silver_per_kg: Option<f64>,
+     /// Measured dry soda ash the city's merchant contracts per month (kg).
+     pub export_monthly_cap_kg: f64,
++    /// CH1b: the city's sulfuric-acid demand multiplier.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub sulfuric_acid_demand_multiplier: Option<f64>,
+ }
+ 
+ impl SlotMarket {
+diff --git a/crates/chemifacta-planet/src/world.rs b/crates/chemifacta-planet/src/world.rs
+index 613827b..01e4a39 100644
+--- a/crates/chemifacta-planet/src/world.rs
++++ b/crates/chemifacta-planet/src/world.rs
+@@ -415,18 +415,38 @@ impl World {
+                 product.monthly_cap_kg = market.export_monthly_cap_kg;
+             }
+         }
++        // CH1b: one multiplier for every product of the save's markets.
++        let acid = market
++            .sulfuric_acid_demand_multiplier
++            .or_else(|| {
++                PlanetConfig::bundled()
++                    .ok()?
++                    .slot(number)
++                    .ok()?
++                    .market
++                    .as_ref()?
++                    .sulfuric_acid_demand_multiplier
++            })
++            .unwrap_or(1.0);
++        let demand_multipliers = self
++            .economy
++            .market_components()
++            .into_iter()
++            .map(|component| {
++                let multiplier = match component.as_str() {
++                    "NaCl" => market.salt_demand_multiplier,
++                    "Na2CO3" => market.soda_ash_demand_multiplier,
++                    _ => acid,
++                };
++                DemandMultiplier {
++                    component,
++                    multiplier,
++                }
++            })
++            .collect();
+         Ok(CityMarketSettings {
+             population,
+-            demand_multipliers: vec![
+-                DemandMultiplier {
+-                    component: "NaCl".into(),
+-                    multiplier: market.salt_demand_multiplier,
+-                },
+-                DemandMultiplier {
+-                    component: "Na2CO3".into(),
+-                    multiplier: market.soda_ash_demand_multiplier,
+-                },
+-            ],
++            demand_multipliers,
+             exports,
+         })
+     }
+diff --git a/data/economy/config.toml b/data/economy/config.toml
+index 0e75516..eec9f33 100644
+--- a/data/economy/config.toml
++++ b/data/economy/config.toml
+@@ -16,6 +16,11 @@ silver_per_kg = 0.8
+ [[market_prices]]
+ component = "Na2CO3"
+ silver_per_kg = 9.0
++# CH1b: sulfuric acid per kg of H2SO4 (BAL2: the 1861 price current, the
++# current merchant price; the buyer pays for the H2SO4 its assay finds).
++[[market_prices]]
++component = "H2SO4"
++silver_per_kg = 6.0
+ 
+ [[operating_prices]]
+ item = "fuel"
+@@ -48,6 +53,22 @@ silver_per_kg = 3.15
+ [[operating_prices]]
+ item = "hydrochloric_acid"
+ silver_per_kg = 2.0
++# CH1b: the raw materials of the lead-chamber pilot (CH1c1.md §12), per kg of
++# the pure component, not reagents (no x5): sulfur BAL2 S2, pyrite per kg
++# FeS2 (data/industry/costs.toml), nitre on the remote market (GBP 12 a ton /
++# 0.96 NaNO3, costs.toml), acid per kg H2SO4 (BAL2).
++[[operating_prices]]
++item = "sulfur"
++silver_per_kg = 6.3
++[[operating_prices]]
++item = "pyrite"
++silver_per_kg = 1.8036
++[[operating_prices]]
++item = "nitre"
++silver_per_kg = 9.8421
++[[operating_prices]]
++item = "sulfuric_acid"
++silver_per_kg = 6.0
+ 
+ [market]
+ default_population = 25000
+@@ -75,6 +96,17 @@ kg_per_person_year = 11.3
+ [[market.products]]
+ component = "Na2CO3"
+ kg_per_person_year = 3.5
++# CH1b (calculated from a source, docs/economy/CH1b.md): sulfuric acid for
++# the town's trades (dyeing, bleaching, metal pickling, chemicals), not for
++# alkali or manure. In the United Kingdom of 1878-83 alkali and manure took
++# about nine tenths of the 0.83-0.94 million t H2SO4 a year (Lunge 1891 I
++# pp.881-883); one tenth less Lunge's own correction (70,000 t) is about
++# 82,000 t; acid from brimstone (Lunge's proxy for the other uses) was about
++# 51,300-55,000 t in 1883. / 34.88 million people (1881 census) = 1.5-2.4 kg a
++# person a year. 2.0 is near the middle (an estimate).
++[[market.products]]
++component = "H2SO4"
++kg_per_person_year = 2.0
+ 
+ [[reagent_prices]]
+ formula = "NaCl"
+@@ -103,3 +135,12 @@ silver_per_mol = 50
+ [[reagent_prices]]
+ formula = "AgNO3"
+ silver_per_mol = 200
++# CH1b (CH1c1.md §12): pure kg price x kg/mol x 5 (BAL2's reagent rule):
++# sulfur 6.30 x 0.03206 x 5; soda nitre 9.8421 (costs.toml remote market) x
++# 0.0849947 x 5.
++[[reagent_prices]]
++formula = "S"
++silver_per_mol = 1.00989
++[[reagent_prices]]
++formula = "NaNO3"
++silver_per_mol = 4.18263
+diff --git a/data/planet/planet.toml b/data/planet/planet.toml
+index 04a7cd8..96ba5da 100644
+--- a/data/planet/planet.toml
++++ b/data/planet/planet.toml
+@@ -128,6 +128,8 @@ resources = ["lake_brine", "limestone", "coal", "native_sulfur"]
+ # W3 city market and merchant (PROVISIONAL game settings, no source).
+ # Reference: the founding market and SX1 merchant (data/economy). Values here must equal them; region 1 keeps its original economy state. Its merchant's freight (data/economy/exports.toml) must equal the routes' (BAL6 P9; checked in crates/chemifacta-planet/tests/markets.rs).
+ [slots.market]
++# CH1b: sulfuric-acid demand multiplier (PROVISIONAL, no source). Region 1 keeps the founding market's 1 (must equal it).
++sulfuric_acid_demand_multiplier = 1.0
+ soda_ash_demand_multiplier = 1.0
+ salt_demand_multiplier = 1.0
+ export_monthly_cap_kg = 20000.0
+@@ -152,6 +154,8 @@ runoff_per_mille = 150
+ # W3 city market and merchant (PROVISIONAL game settings, no source).
+ # Fiction: a port town of glassworks and soap makers; salt for curing fish. Start of the sea routes.
+ [slots.market]
++# CH1b: sulfuric-acid demand multiplier (PROVISIONAL, no source). Port town: a few dyers and metal-workers.
++sulfuric_acid_demand_multiplier = 1.0
+ soda_ash_demand_multiplier = 2.0
+ salt_demand_multiplier = 1.5
+ export_monthly_cap_kg = 60000.0
+@@ -176,6 +180,8 @@ runoff_per_mille = 12
+ # W3 city market and merchant (PROVISIONAL game settings, no source).
+ # Fiction: a mining town with little use for soda ash. Road.
+ [slots.market]
++# CH1b: sulfuric-acid demand multiplier (PROVISIONAL, no source). Metal town: pickling iron and copper before tinning or galvanizing (Lunge 1891 I p.881).
++sulfuric_acid_demand_multiplier = 2.0
+ soda_ash_demand_multiplier = 0.5
+ salt_demand_multiplier = 1.0
+ export_monthly_cap_kg = 20000.0
+@@ -202,6 +208,8 @@ runoff_per_mille = 15
+ # W3 city market and merchant (PROVISIONAL game settings, no source).
+ # Fiction: a small hot-spring town. Road and mountain tracks.
+ [slots.market]
++# CH1b: sulfuric-acid demand multiplier (PROVISIONAL, no source). Small hot-spring town.
++sulfuric_acid_demand_multiplier = 0.5
+ soda_ash_demand_multiplier = 0.5
+ salt_demand_multiplier = 0.8
+ export_monthly_cap_kg = 10000.0
+@@ -226,6 +234,8 @@ runoff_per_mille = 250
+ # W3 city market and merchant (PROVISIONAL game settings, no source).
+ # Fiction: a large city (largest total demand). River transport.
+ [slots.market]
++# CH1b: sulfuric-acid demand multiplier (PROVISIONAL, no source). Large city: dyeing and calico-printing.
++sulfuric_acid_demand_multiplier = 1.2
+ soda_ash_demand_multiplier = 1.2
+ salt_demand_multiplier = 1.0
+ export_monthly_cap_kg = 40000.0
+@@ -248,6 +258,8 @@ annual_evaporation_mm = 1800
+ # W3 city market and merchant (PROVISIONAL game settings, no source).
+ # Fiction: a remote highland town.
+ [slots.market]
++# CH1b: sulfuric-acid demand multiplier (PROVISIONAL, no source). Remote highland town.
++sulfuric_acid_demand_multiplier = 0.5
+ soda_ash_demand_multiplier = 0.5
+ salt_demand_multiplier = 1.0
+ export_monthly_cap_kg = 10000.0

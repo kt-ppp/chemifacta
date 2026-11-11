@@ -57,9 +57,6 @@ pub struct CityIndicators {
     pub water_node: u32,
     pub water: WaterIndicators,
     pub hcl_air: Indicator,
-    /// CH1b: sulfur dioxide and nitrogen dioxide in the air.
-    pub so2_air: Indicator,
-    pub no2_air: Indicator,
 }
 
 pub fn water_indicators(stock: &Stock) -> Result<WaterIndicators> {
@@ -277,8 +274,6 @@ impl Environment {
                     water_node: intake.water_node,
                     water: self.water_indicators(intake.water_node)?,
                     hcl_air: self.hcl_air_indicator(self.nodes[&intake.water_node].position)?,
-                    so2_air: self.so2_air_indicator(self.nodes[&intake.water_node].position)?,
-                    no2_air: self.no2_air_indicator(self.nodes[&intake.water_node].position)?,
                 })
             })
             .collect()

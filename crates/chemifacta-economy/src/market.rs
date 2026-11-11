@@ -150,15 +150,24 @@ impl CityMarketSettings {
             data.config.market.as_ref().ok_or_else(|| {
                 EconomyError::Invalid("city markets need the demand model".into())
             })?;
+        // CH1b: every multiplier names a product of the market, salt and soda
+        // ash have one each; an optional product (sulfuric acid) without one
+        // has the multiplier 1.
         require(
             (1..=1_000_000_000).contains(&self.population)
-                && self.demand_multipliers.len() == settings.products.len()
+                && self
+                    .demand_multipliers
+                    .iter()
+                    .all(|m| settings.products.iter().any(|p| p.component == m.component))
                 && settings.products.iter().all(|p| {
-                    self.demand_multipliers
+                    let n = self
+                        .demand_multipliers
                         .iter()
                         .filter(|m| m.component == p.component)
-                        .count()
-                        == 1
+                        .count();
+                    n == 1
+                        || (n == 0
+                            && !crate::config::ORDER_COMPONENTS.contains(&p.component.as_str()))
                 })
                 && self
                     .demand_multipliers
@@ -175,8 +184,7 @@ impl CityMarketSettings {
         self.demand_multipliers
             .iter()
             .find(|m| m.component == component)
-            .expect("validated city demand")
-            .multiplier
+            .map_or(1.0, |m| m.multiplier)
     }
 }
 

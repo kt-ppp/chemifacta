@@ -1714,7 +1714,7 @@ fn acid_assay(
                 .map_err(|e| EconomyError::Invalid(e.to_string()))?
                 .0;
         total += kg;
-        if formula == target && matches!(amount.phase, Phase::Liquid | Phase::Aqueous) {
+        if formula == target {
             acid += kg;
         }
     }

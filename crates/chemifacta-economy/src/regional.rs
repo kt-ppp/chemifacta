@@ -4542,20 +4542,18 @@ mod integration_boundaries {
             ammonia_recovery_conditions: None,
             equipment_count: 0,
             crew_ready_day: None,
+            lead_chamber: None,
             process_cache: ProcessCache::default(),
         };
-        let first = factory.process(model).unwrap();
-        assert!(std::sync::Arc::ptr_eq(
-            &first,
-            &factory.process(model).unwrap()
-        ));
+        let first = factory.process().unwrap();
+        assert!(std::sync::Arc::ptr_eq(&first, &factory.process().unwrap()));
         factory.settings[4] = 0.8;
-        let changed = factory.process(model).unwrap();
+        let changed = factory.process().unwrap();
         assert!(!std::sync::Arc::ptr_eq(&first, &changed));
         // PROC1: the engine steam sets this boiler, so fuel (air) no longer follows recovery.
         assert_ne!(first.incoming, changed.incoming);
         factory.process_cache = ProcessCache::default();
-        let fresh = factory.process(model).unwrap();
+        let fresh = factory.process().unwrap();
         assert_eq!(changed.incoming, fresh.incoming);
         assert_eq!(changed.external_inputs, fresh.external_inputs);
         assert_eq!(
@@ -4563,13 +4561,13 @@ mod integration_boundaries {
             fresh.heat_gj_per_day.to_bits()
         );
         factory.size = FactorySize::Industry;
-        let resized = factory.process(model).unwrap();
+        let resized = factory.process().unwrap();
         assert!(!std::sync::Arc::ptr_eq(&fresh, &resized));
         factory.capacity_factor = 0.5;
-        let rerated = factory.process(model).unwrap();
+        let rerated = factory.process().unwrap();
         assert!(!std::sync::Arc::ptr_eq(&resized, &rerated));
         factory.product_kg_per_day *= 2.0;
-        let doubled = factory.process(model).unwrap();
+        let doubled = factory.process().unwrap();
         assert!(!std::sync::Arc::ptr_eq(&rerated, &doubled));
         assert!(
             (mass(&doubled.incoming).unwrap() as f64 / mass(&resized.incoming).unwrap() as f64
@@ -4579,22 +4577,22 @@ mod integration_boundaries {
         );
         assert_eq!(doubled.heat_gj_per_day, resized.heat_gj_per_day * 2.0);
         factory.method = FactoryMethod::Sulfate;
-        let sulfate = factory.process(model).unwrap();
+        let sulfate = factory.process().unwrap();
         assert!(!std::sync::Arc::ptr_eq(&fresh, &sulfate));
         assert_ne!(fresh.incoming, sulfate.incoming);
         factory.settings[4] = f64::NAN;
-        assert!(factory.process(model).is_err());
+        assert!(factory.process().is_err());
         factory.settings[4] = 0.98;
         factory.method = FactoryMethod::Ammonia;
         factory.ammonia_recovery_conditions = Some(RecoveryConditions::default());
-        let conditions = factory.process(model).unwrap();
+        let conditions = factory.process().unwrap();
         assert!(!std::sync::Arc::ptr_eq(&conditions, &fresh));
         assert!(std::sync::Arc::ptr_eq(
             &conditions,
-            &factory.process(model).unwrap()
+            &factory.process().unwrap()
         ));
         factory.ammonia_recovery_conditions = Some(RecoveryConditions::improved());
-        let improved = factory.process(model).unwrap();
+        let improved = factory.process().unwrap();
         assert!(!std::sync::Arc::ptr_eq(&conditions, &improved));
         assert_ne!(conditions.incoming, improved.incoming);
         factory
@@ -4602,7 +4600,7 @@ mod integration_boundaries {
             .as_mut()
             .unwrap()
             .temperature_k = 500.0;
-        assert!(factory.process(model).is_err());
+        assert!(factory.process().is_err());
     }
     #[test]
     fn archive_wrapper_keeps_legacy_bytes() {

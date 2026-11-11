@@ -165,6 +165,18 @@ fn a_lead_chamber_works_makes_acid_from_surveyed_sulfur_and_bought_nitre() {
     let fraction = h2so4_kg(stock) / total_kg(stock);
     assert!((fraction - 0.645).abs() < 0.01, "{fraction}");
     assert!(runtime.conservation_audit(&region).unwrap().balanced);
+    // The exit gas reaches M13's air: NO2 downwind, against WHO's 24-hour
+    // guideline (25 ug/m3); this default works burns all its SO2.
+    let factory = &runtime.factories()[&id];
+    let downwind = chemifacta_environment::Point {
+        x_m: i64::from(factory.position.x_m) + 1000,
+        z_m: i64::from(factory.position.z_m),
+    };
+    let no2 = runtime.environment().no2_air_indicator(downwind).unwrap();
+    assert!(no2.value.unwrap() > 0.0, "{no2:?}");
+    assert_eq!(no2.upper_reference, Some(25.0));
+    let so2 = runtime.environment().so2_air_indicator(downwind).unwrap();
+    assert_eq!(so2.upper_reference, Some(40.0));
     // Save and load keep the works (a soda save has no lead_chamber field).
     let saved = runtime.save_json().unwrap();
     let loaded = RegionalIndustry::load_json(&saved, &region).unwrap();
