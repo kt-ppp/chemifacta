@@ -1365,6 +1365,120 @@ fn rank(args: &Args) {
     }
 }
 
+// ---------------------------------------------------------------- inputs
+
+/// BAL6: the quoted day of one plant, input by input (kg per product t and
+/// silver per product t at the bundled prices; the quoted trip's freight per
+/// product t), with crew, construction and upkeep. A quote only: no day is
+/// run. `size=pilot|industry`.
+fn inputs(args: &Args) {
+    let seed: u64 = num(args, "seed", SEED as f64) as u64;
+    let costs = chemifacta_industry::Costs::bundled().unwrap();
+    let list = |key: &str, default: &str| -> Vec<String> {
+        arg(args, key, default)
+            .split(',')
+            .map(String::from)
+            .collect()
+    };
+    let size = match arg(args, "size", "pilot") {
+        "industry" => FactorySize::Industry,
+        _ => FactorySize::Pilot,
+    };
+    let mut economy = Economy::new(seed).unwrap();
+    economy
+        .credit(LedgerCategory::Sale, CAPITAL, CAPITAL_TEXT)
+        .unwrap();
+    let mut world = World::new(PlanetConfig::bundled().unwrap(), seed, economy).unwrap();
+    let fresh = world.config().generate_region(seed, 1).unwrap();
+    let knowledge = fully_surveyed_knowledge(&fresh).unwrap();
+    world
+        .with_region(1, |r, industry, _| {
+            for report in knowledge.reports() {
+                industry.apply_survey(r, report.clone())?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    let s = sites(&world, 1);
+    println!(
+        "site,method,factor,size,port,material,chemical,kg_day,kg_per_t,price,silver_per_t,route_km,trip_silver_per_t"
+    );
+    for site_name in list("sites", "city,shore") {
+        let site = match site_name.as_str() {
+            "city" => s.city,
+            _ => s.shore.unwrap(),
+        };
+        for method in list("methods", "sulfate,r2best") {
+            for factor in list("factors", "0.25,1") {
+                let f: f64 = factor.parse().unwrap();
+                let (route, recovery) = match method.as_str() {
+                    "sulfate" => (SodaRoute::Leblanc, "0.995"),
+                    "r2best" if f <= 0.25 => (SodaRoute::Solvay, "after8"),
+                    "r2best" if f <= 0.5 => (SodaRoute::Solvay, "after48"),
+                    "r2best" => (SodaRoute::Solvay, "after"),
+                    r => (SodaRoute::Solvay, r),
+                };
+                let q = match world.quote_factory(1, site, route, soda_settings(recovery), size, f)
+                {
+                    Ok(q) => q,
+                    Err(e) => {
+                        println!("{site_name},{method},{factor},{size:?},error,{e}");
+                        continue;
+                    }
+                };
+                let t = q.product_kg_per_day / 1000.0;
+                println!(
+                    "{site_name},{method},{factor},{size:?},plant,product {:.3} kg/day; crew {}; construction {}; upkeep {}/day; operating {}/day",
+                    q.product_kg_per_day,
+                    q.crew_count,
+                    q.construction_silver,
+                    q.upkeep_silver_per_day,
+                    q.operating_silver_per_day
+                );
+                for feed in &q.feeds {
+                    let price = |m: Material, formula: &str| match (m, formula) {
+                        (Material::Brine, "H2O") => costs.water_per_kg,
+                        (Material::Brine, _) => costs.salt_per_kg,
+                        (Material::Salt, _) => costs.salt_per_kg,
+                        (Material::Limestone, _) => costs.limestone_per_kg,
+                        (Material::ReducingCarbon | Material::FuelCarbon, _) => costs.carbon_per_kg,
+                        (Material::Water, _) => costs.water_per_kg,
+                        (Material::SulfuricAcid, _) => costs.sulfuric_acid_per_kg,
+                        (Material::Sulfur, _) => costs.sulfur_per_kg,
+                        (Material::Ammonia, _) => costs.ammonia_per_kg,
+                        (Material::CarbonDioxide, _) => costs.co2_per_kg,
+                        _ => 0.0,
+                    };
+                    let km = feed.route.length_mm as f64 / 1e6;
+                    let trip = feed.route.cost_microcredits as f64 / 1e6 / t;
+                    for (chemical, m) in feed.daily_stock.entries() {
+                        let kg = m.0 as f64 / 1e9;
+                        let p = price(feed.material, chemical.formula());
+                        println!(
+                            "{site_name},{method},{factor},{size:?},{},{:?},{},{kg:.3},{:.2},{p},{:.1},{km:.2},{trip:.1}",
+                            feed.port,
+                            feed.material,
+                            chemical.formula(),
+                            kg / t,
+                            kg / t * p,
+                        );
+                    }
+                }
+                for (port, stock) in &q.outputs {
+                    for (chemical, m) in stock.entries() {
+                        println!(
+                            "{site_name},{method},{factor},{size:?},out:{port},,{},{:.3},{:.2},,,,",
+                            chemical.formula(),
+                            m.0 as f64 / 1e9,
+                            m.0 as f64 / 1e9 / t
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn main() {
     let mut argv = std::env::args().skip(1);
     let mode = argv.next().unwrap_or_else(|| "prices".into());
@@ -1378,6 +1492,7 @@ fn main() {
         "prices" => prices(&args),
         "play" => play(&args),
         "rank" => rank(&args),
+        "inputs" => inputs(&args),
         m => panic!("mode {m}: prices or play"),
     }
 }
