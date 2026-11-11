@@ -745,8 +745,9 @@ fn a_save_from_before_t1_loads_without_lines_on_the_current_coefficients() {
     let old_text = String::from_utf8(old.clone()).unwrap();
     assert!(old_text.contains(chemifacta_logistics::M11_PROVENANCE));
     assert!(!old_text.contains("\"lines\""));
+    // PROC1: the world this runtime was saved with (the pre-PROC1 PERF1 world).
     let mut region =
-        Region::load_json(&unpack(include_bytes!("fixtures/perf1/world-1.json.pf1"))).unwrap();
+        Region::load_json(&unpack(include_bytes!("fixtures/pre-t1/world-1.json.pf1"))).unwrap();
     let mut runtime = RegionalIndustry::load_json(&old, &region).unwrap();
     assert!(runtime.lines().is_empty());
     assert!(runtime.transport_is_current().unwrap());

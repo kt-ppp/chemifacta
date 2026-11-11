@@ -87,8 +87,61 @@ pub enum ChemicalUnit {
         operation: Box<ChemicalUnit>,
         efficiency: f64,
         carbon_price_per_kg: f64,
+        /// PROC1: carbon already in the charge that burns in the same furnace
+        /// (the empirical excess of the black-ash mixing coal). `Some(w)`: the
+        /// hot solids keep carbon at mass fraction `w` (a measured analysis of
+        /// the product); the rest burns to CO2 with air and counts as fuel at
+        /// `efficiency`, so purchased fuel covers only the remainder.
+        charge_carbon_retained_mass_fraction: Option<f64>,
+    },
+    /// PROC1 engine house with a steam-heated operation: one boiler raises
+    /// steam for the steam engines that drive the listed machines, and the
+    /// engines' exhaust steam heats `operation` (Lunge 1880 III pp.26-27, 37).
+    /// Inputs: the operation's, then one pass-through stream per drive.
+    /// Outputs: the operation's, then the same pass-through streams unchanged
+    /// (pressure is not carried by streams; the work is computed, not stored).
+    /// `feed_lift` acts on the operation's first input (its feed is pumped).
+    /// Boiler heat = max(engine steam heat, operation heat + indicated work).
+    EngineHouse {
+        operation: Box<ChemicalUnit>,
+        boiler_efficiency: f64,
+        carbon_price_per_kg: f64,
+        engine: SteamEngine,
+        drives: Vec<Drive>,
+        feed_lift: Option<Drive>,
     },
 }
+
+/// Steam engine of the engine house (PROC1, docs/process/PROC1.md).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SteamEngine {
+    /// Boiler steam consumed per joule of indicated work, kg/J.
+    pub steam_kg_per_indicated_j: f64,
+}
+
+/// A machine driven by the engine house, acting on one pass-through stream.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Drive {
+    /// One-stage adiabatic compression of an ideal gas (constant Cp at the
+    /// inlet temperature) by `pressure_ratio`. `co2_mole_fraction` is the CO2
+    /// content of the gas actually drawn: the remainder is air nitrogen that
+    /// the model's pure-CO2 stream does not carry, compressed all the same.
+    /// Indicated (steam-side) work = gas work / `machine_efficiency`.
+    Compress {
+        pressure_ratio: f64,
+        co2_mole_fraction: f64,
+        machine_efficiency: f64,
+    },
+    /// Lift of the whole stream mass by `head_m`; indicated work = m g h /
+    /// `machine_efficiency`.
+    Lift {
+        head_m: f64,
+        machine_efficiency: f64,
+    },
+}
+
+/// Standard gravity, m/s^2.
+const GRAVITY: f64 = 9.80665;
 
 impl ChemicalUnit {
     pub fn port_counts(&self) -> (usize, usize) {
@@ -102,8 +155,54 @@ impl ChemicalUnit {
             Self::MixAt { .. } => (usize::MAX, 1),
             Self::Select { .. } | Self::Makeup { .. } | Self::EvaporateWater { .. } => (1, 2),
             Self::Fired { operation, .. } => operation.port_counts(),
+            Self::EngineHouse {
+                operation, drives, ..
+            } => {
+                let (i, o) = operation.port_counts();
+                (
+                    i.saturating_add(drives.len()),
+                    o.saturating_add(drives.len()),
+                )
+            }
             _ => (1, 1),
         }
+    }
+    /// PROC1: indicated (steam-side) work per second of an engine house's
+    /// drives, W, for its full input list. Zero for every other unit.
+    pub fn indicated_work_w(
+        &self,
+        model: &ProcessModel,
+        inputs: &[Stream],
+    ) -> Result<f64, ProcessError> {
+        let Self::EngineHouse {
+            operation,
+            drives,
+            feed_lift,
+            ..
+        } = self
+        else {
+            return Ok(0.0);
+        };
+        let (nin, _) = operation.port_counts();
+        require(
+            nin != usize::MAX && nin > 0 && inputs.len() == nin + drives.len(),
+            "engine house port count",
+        )?;
+        let feed = match feed_lift {
+            Some(lift @ Drive::Lift { .. }) => drive_work(model, lift, &inputs[0])?,
+            Some(Drive::Compress { .. }) => {
+                return Err(ProcessError::Invalid(
+                    "engine house feed must be lifted".into(),
+                ));
+            }
+            None => 0.0,
+        };
+        drives
+            .iter()
+            .zip(&inputs[nin..])
+            .try_fold(feed, |w, (drive, stream)| {
+                Ok(w + drive_work(model, drive, stream)?)
+            })
     }
     pub fn evaluate(
         &self,
@@ -131,6 +230,7 @@ impl ChemicalUnit {
             operation,
             efficiency,
             carbon_price_per_kg,
+            charge_carbon_retained_mass_fraction,
         } = self
         {
             require(
@@ -138,45 +238,128 @@ impl ChemicalUnit {
                 "invalid fired utility",
             )?;
             require(
-                !matches!(operation.as_ref(), Self::Fired { .. }),
+                charge_carbon_retained_mass_fraction.is_none_or(|w| fraction(w) && w < 1.0),
+                "invalid retained charge carbon fraction",
+            )?;
+            require(
+                !matches!(
+                    operation.as_ref(),
+                    Self::Fired { .. } | Self::EngineHouse { .. }
+                ),
                 "nested fired utilities",
             )?;
             let mut r = operation.evaluate(model, inputs)?;
-            if r.external_heat.0 > 0.0 {
+            // PROC1: excess charge carbon burns in this furnace (Lunge 1880
+            // II p.403); it leaves the hot product and replaces bought fuel.
+            let mut charge_burn = 0.0;
+            if let Some(w) = charge_carbon_retained_mass_fraction {
                 let carbon = model.species("C", Phase::Solid)?;
-                let oxygen = model.species("O2", Phase::Gas)?;
-                let co2 = model.species("CO2", Phase::Gas)?;
-                let dh = db
-                    .state(&co2, Temperature(298.15))
-                    .map_err(chemistry)?
-                    .h_j_per_mol
-                    - db.state(&carbon, Temperature(298.15))
-                        .map_err(chemistry)?
-                        .h_j_per_mol
-                    - db.state(&oxygen, Temperature(298.15))
+                let out = r
+                    .outputs
+                    .first_mut()
+                    .ok_or_else(|| ProcessError::Invalid("charge carbon outlet".into()))?;
+                let mut other_solids_kg = 0.0;
+                for (s, n) in out.rates.amounts() {
+                    if s.phase() == Phase::Solid && *s != carbon {
+                        other_solids_kg += n.0
+                            * s.formula()
+                                .molar_mass(&model.elements)
+                                .map_err(chemistry)?
+                                .0;
+                    }
+                }
+                let present = out.rates.amount(&carbon).0;
+                let retained = w / (1.0 - w) * other_solids_kg / model.molar_mass("C")?;
+                charge_burn = (present - retained).max(0.0);
+                if charge_burn > 0.0 {
+                    // The burnt carbon no longer leaves hot with the product.
+                    let h = db
+                        .state(&carbon, out.temperature)
                         .map_err(chemistry)?
                         .h_j_per_mol;
-                require(dh < 0.0, "nonexothermic carbon fuel")?;
-                let n = r.external_heat.0 / (*efficiency * -dh);
-                let mut reactants = model.empty_stream();
-                reactants.set_flow(carbon, MolarFlow(n))?;
-                reactants.set_flow(oxygen, MolarFlow(n))?;
-                let mut flue = model.empty_stream();
-                flue.set_flow(co2, MolarFlow(n))?;
-                let lhv = n * -dh;
+                    out.set_flow(carbon, MolarFlow(present - charge_burn))?;
+                    r.external_heat.0 -= charge_burn * h;
+                }
+            }
+            if r.external_heat.0 > 0.0 || charge_burn > 0.0 {
+                let need = r.external_heat.0.max(0.0);
+                let dh = carbon_combustion_enthalpy(model, db)?;
+                let total = need / (*efficiency * -dh);
+                let bought = (total - charge_burn).max(0.0);
+                let burnt = bought + charge_burn;
+                let lhv = burnt * -dh;
+                r.combustion = Some(graphite_combustion(
+                    model,
+                    bought,
+                    burnt,
+                    lhv,
+                    *carbon_price_per_kg,
+                )?);
                 r.rejected_heat.0 += lhv - r.external_heat.0;
                 r.external_heat = Power(0.0);
-                r.combustion = Some(Combustion {
-                    reactants,
-                    flue,
-                    oxygen_from_air: MolarFlow(n),
-                    co2: crate::MassFlow(n * model.molar_mass("CO2")?),
-                    lower_heating_power: Power(lhv),
-                    chemical_power: Power(0.0),
-                    fuel_cost_per_s: n * model.molar_mass("C")? * carbon_price_per_kg,
-                });
             }
             r.warnings.push("Game simplification: pure graphite fuel, constant furnace efficiency; no nitrogen/ash/CO, air preheat, pressure work or heat integration".into());
+            if charge_carbon_retained_mass_fraction.is_some() {
+                r.warnings.push("PROC1 empirical: excess charge carbon beyond the measured retained fraction burns in the furnace and counts as fuel at the furnace efficiency".into());
+            }
+            check(model, inputs, &r)?;
+            return Ok(r);
+        }
+        if let Self::EngineHouse {
+            operation,
+            boiler_efficiency,
+            carbon_price_per_kg,
+            engine,
+            ..
+        } = self
+        {
+            require(
+                fraction(*boiler_efficiency)
+                    && *boiler_efficiency > 0.0
+                    && nonnegative(*carbon_price_per_kg)
+                    && engine.steam_kg_per_indicated_j.is_finite()
+                    && engine.steam_kg_per_indicated_j > 0.0,
+                "invalid engine house",
+            )?;
+            require(
+                !matches!(
+                    operation.as_ref(),
+                    Self::Fired { .. } | Self::EngineHouse { .. }
+                ),
+                "nested fired utilities",
+            )?;
+            let (nin, _) = operation.port_counts();
+            require(nin != usize::MAX, "engine house operation port count")?;
+            let work = self.indicated_work_w(model, inputs)?;
+            let mut r = operation.evaluate(model, &inputs[..nin])?;
+            // Boiler water at 298.15 K raised to steam at 373.15 K (the still's
+            // own steam basis; boiler pressure and superheat are not modelled).
+            let steam_h = db
+                .state(&model.species("H2O", Phase::Gas)?, Temperature(373.15))
+                .map_err(chemistry)?
+                .h_j_per_mol
+                - db.state(&model.species("H2O", Phase::Liquid)?, Temperature(298.15))
+                    .map_err(chemistry)?
+                    .h_j_per_mol;
+            let engine_steam_heat =
+                work * engine.steam_kg_per_indicated_j / model.molar_mass("H2O")? * steam_h;
+            let process_heat = r.external_heat.0.max(0.0);
+            // Exhaust steam (engine steam heat - work) heats the operation first.
+            let boiler_heat = engine_steam_heat.max(process_heat + work);
+            if boiler_heat > 0.0 {
+                let dh = carbon_combustion_enthalpy(model, db)?;
+                let n = boiler_heat / (*boiler_efficiency * -dh);
+                let lhv = n * -dh;
+                r.combustion = Some(graphite_combustion(model, n, n, lhv, *carbon_price_per_kg)?);
+                // Work ends as heat in the cooled gas/liquid; surplus exhaust is
+                // condensed (closed boiler-water loop). Both are rejected heat.
+                r.rejected_heat.0 += lhv - process_heat;
+                r.external_heat.0 -= process_heat;
+            }
+            r.outputs.extend(inputs[nin..].iter().cloned());
+            r.warnings.push(format!(
+                "PROC1: engine house, indicated work {work:.6e} W; boiler heat = max(engine steam heat, operation heat + work); exhaust steam heats the operation; no steam pressure/superheat, engine radiation or steam-side water balance"
+            ));
             check(model, inputs, &r)?;
             return Ok(r);
         }
@@ -473,7 +656,9 @@ impl ChemicalUnit {
                 r.outputs = vec![residue, vapor];
                 r.warnings.push("Game simplification: imposed evaporation and frozen solute composition; no boiling/flash/solubility selection".into());
             }
-            Self::Fired { .. } => return Err(ProcessError::Invalid("utility dispatch".into())),
+            Self::Fired { .. } | Self::EngineHouse { .. } => {
+                return Err(ProcessError::Invalid("utility dispatch".into()));
+            }
         }
         let hin = enthalpy(model, inputs)?
             + r.source_feed
@@ -482,6 +667,110 @@ impl ChemicalUnit {
         r.external_heat = Power(enthalpy(model, &r.outputs)? - hin + r.rejected_heat.0);
         check(model, inputs, &r)?;
         Ok(r)
+    }
+}
+/// C(graphite) + O2(g) -> CO2(g) at 298.15 K, J/mol (negative).
+fn carbon_combustion_enthalpy(
+    model: &ProcessModel,
+    db: &chemifacta_core::high_temperature::HighTemperatureDatabase,
+) -> Result<f64, ProcessError> {
+    let h = |f: &str, p: Phase| -> Result<f64, ProcessError> {
+        Ok(db
+            .state(&model.species(f, p)?, Temperature(298.15))
+            .map_err(chemistry)?
+            .h_j_per_mol)
+    };
+    let dh = h("CO2", Phase::Gas)? - h("C", Phase::Solid)? - h("O2", Phase::Gas)?;
+    require(dh < 0.0, "nonexothermic carbon fuel")?;
+    Ok(dh)
+}
+/// Combustion record: `bought` mol/s of graphite enter as fuel, `burnt` mol/s
+/// (bought + charge carbon) burn with O2 from air to CO2.
+fn graphite_combustion(
+    model: &ProcessModel,
+    bought: f64,
+    burnt: f64,
+    lhv: f64,
+    carbon_price_per_kg: f64,
+) -> Result<Combustion, ProcessError> {
+    let mut reactants = model.empty_stream();
+    reactants.set_flow(model.species("C", Phase::Solid)?, MolarFlow(bought))?;
+    reactants.set_flow(model.species("O2", Phase::Gas)?, MolarFlow(burnt))?;
+    let mut flue = model.empty_stream();
+    flue.set_flow(model.species("CO2", Phase::Gas)?, MolarFlow(burnt))?;
+    Ok(Combustion {
+        reactants,
+        flue,
+        oxygen_from_air: MolarFlow(burnt),
+        co2: crate::MassFlow(burnt * model.molar_mass("CO2")?),
+        lower_heating_power: Power(lhv),
+        chemical_power: Power(0.0),
+        fuel_cost_per_s: bought * model.molar_mass("C")? * carbon_price_per_kg,
+    })
+}
+/// Indicated work (W) of one drive on its pass-through stream.
+fn drive_work(model: &ProcessModel, drive: &Drive, stream: &Stream) -> Result<f64, ProcessError> {
+    match *drive {
+        Drive::Compress {
+            pressure_ratio,
+            co2_mole_fraction,
+            machine_efficiency,
+        } => {
+            require(
+                pressure_ratio.is_finite()
+                    && pressure_ratio >= 1.0
+                    && fraction(co2_mole_fraction)
+                    && co2_mole_fraction > 0.0
+                    && fraction(machine_efficiency)
+                    && machine_efficiency > 0.0,
+                "invalid compression drive",
+            )?;
+            let db = model.thermochemistry.as_ref().ok_or_else(|| {
+                ProcessError::Invalid("compression requires standard enthalpy mode".into())
+            })?;
+            let cp = |s: &Species| -> Result<f64, ProcessError> {
+                db.state(s, stream.temperature)
+                    .map_err(chemistry)?
+                    .cp_j_per_mol_k
+                    .ok_or_else(|| ProcessError::Invalid(format!("missing Cp: {s:?}")))
+            };
+            let co2 = model.species("CO2", Phase::Gas)?;
+            let nitrogen = model.species("N2", Phase::Gas)?;
+            let (mut n, mut ncp) = (0.0, 0.0);
+            for (s, a) in stream.rates.amounts() {
+                if a.0 == 0.0 {
+                    continue;
+                }
+                require(
+                    s.phase() == Phase::Gas,
+                    "compression drive needs a gas stream",
+                )?;
+                n += a.0;
+                ncp += a.0 * cp(s)?;
+            }
+            let inert = stream.rates.amount(&co2).0 * (1.0 - co2_mole_fraction) / co2_mole_fraction;
+            n += inert;
+            ncp += inert * cp(&nitrogen)?;
+            if n <= 0.0 {
+                return Ok(0.0);
+            }
+            let cp_mix = ncp / n;
+            let r = chemifacta_core::thermo::GAS_CONSTANT_J_PER_MOL_K;
+            require(cp_mix > r, "invalid gas heat capacity")?;
+            let exponent = r / cp_mix;
+            let gas = n * cp_mix * stream.temperature.0 * (pressure_ratio.powf(exponent) - 1.0);
+            Ok(gas / machine_efficiency)
+        }
+        Drive::Lift {
+            head_m,
+            machine_efficiency,
+        } => {
+            require(
+                nonnegative(head_m) && fraction(machine_efficiency) && machine_efficiency > 0.0,
+                "invalid lift drive",
+            )?;
+            Ok(stream.mass_flow(model)?.0 * GRAVITY * head_m / machine_efficiency)
+        }
     }
 }
 fn sulfuric(model: &ProcessModel) -> Result<&SulfuricAcidModel, ProcessError> {

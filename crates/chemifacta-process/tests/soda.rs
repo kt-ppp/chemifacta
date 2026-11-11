@@ -181,12 +181,12 @@ fn equipment_loss_and_furnace_efficiency_change_actual_consumptions() {
     .solve(&m, SodaRoute::Leblanc)
     .unwrap();
     assert!(lossy.raw_materials_kg_per_t["NaCl"] > base.raw_materials_kg_per_t["NaCl"]);
-    let (_, _, efficient) = SodaSettings {
-        leblanc_furnace_efficiency: 0.7,
-        ..Default::default()
-    }
-    .solve(&m, SodaRoute::Leblanc)
-    .unwrap();
+    // PROC1: furnace efficiencies are data (fuel.toml), not settings.
+    let mut fuel = chemifacta_process::soda::FuelData::builtin().unwrap();
+    fuel.leblanc.black_ash_and_boil_down_efficiency = 0.7;
+    let (_, _, efficient) = SodaSettings::default()
+        .solve_with(&m, SodaRoute::Leblanc, &fuel)
+        .unwrap();
     close(efficient.product_kg_s, base.product_kg_s, 1e-12);
     assert!(efficient.fuel_energy_gj_per_t < base.fuel_energy_gj_per_t);
     assert!(efficient.byproducts_kg_per_t["CO2-total"] < base.byproducts_kg_per_t["CO2-total"]);
@@ -331,12 +331,13 @@ fn failed_recycle_and_invalid_generic_units_do_not_return_a_false_solution() {
 #[test]
 fn furnace_fuel_is_paid_for_once_in_the_standard_enthalpy_coordinate() {
     let m = ProcessModel::soda().unwrap();
-    let (_, state, _) = SodaSettings::default()
+    let (graph, state, _) = SodaSettings::default()
         .solve(&m, SodaRoute::Solvay)
         .unwrap();
     let carbon = m.species("C", Phase::Solid).unwrap();
     let co2 = m.species("CO2", Phase::Gas).unwrap();
-    for unit in state.units.values() {
+    for node in &graph.nodes {
+        let unit = &state.units[&node.id];
         if let Some(burn) = &unit.combustion {
             let n = burn.reactants.rates.amount(&carbon).0;
             close(burn.flue.rates.amount(&co2).0, n, 1e-12);
@@ -344,11 +345,18 @@ fn furnace_fuel_is_paid_for_once_in_the_standard_enthalpy_coordinate() {
             close(burn.lower_heating_power.0, n * 393509.0, 1e-12);
             assert_eq!(burn.chemical_power.0.to_bits(), 0.0f64.to_bits());
             assert!(unit.rejected_heat.0 >= 0.0);
-            close(
-                burn.lower_heating_power.0 - unit.rejected_heat.0,
-                burn.lower_heating_power.0 * 0.65,
-                1e-12,
-            );
+            let delivered = burn.lower_heating_power.0 - unit.rejected_heat.0;
+            match &node.unit {
+                chemifacta_process::Unit::Chemical(ChemicalUnit::Fired { efficiency, .. }) => {
+                    close(delivered, burn.lower_heating_power.0 * efficiency, 1e-12)
+                }
+                // PROC1: the engine work and any surplus exhaust are rejected.
+                chemifacta_process::Unit::Chemical(ChemicalUnit::EngineHouse {
+                    boiler_efficiency,
+                    ..
+                }) => assert!(delivered <= burn.lower_heating_power.0 * boiler_efficiency),
+                other => panic!("unexpected fired unit {other:?}"),
+            }
         }
     }
 }

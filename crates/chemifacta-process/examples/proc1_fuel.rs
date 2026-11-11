@@ -48,8 +48,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for node in &graph.nodes {
             let r = &state.units[&node.id];
             let Some(c) = &r.combustion else { continue };
-            let Unit::Chemical(ChemicalUnit::Fired { efficiency, .. }) = &node.unit else {
+            let Unit::Chemical(unit) = &node.unit else {
                 continue;
+            };
+            let efficiency = match unit {
+                ChemicalUnit::Fired { efficiency, .. } => *efficiency,
+                ChemicalUnit::EngineHouse {
+                    boiler_efficiency, ..
+                } => {
+                    let ins = node
+                        .inputs
+                        .iter()
+                        .map(|id| state.streams[id].clone())
+                        .collect::<Vec<_>>();
+                    let w = unit.indicated_work_w(&model, &ins)? * per_t / 1e9;
+                    println!(
+                        "engine house {}: indicated work {w:.4} GJ/t ({:.1} IHP-h/t)",
+                        node.id,
+                        w * 1e9 / (745.699_871_582_270_2 * 3600.0)
+                    );
+                    *boiler_efficiency
+                }
+                _ => continue,
             };
             let lhv = c.lower_heating_power.0 * per_t / 1e9;
             let kg = c.reactants.rates.amount(&carbon).0 * model.molar_mass("C")? * per_t;

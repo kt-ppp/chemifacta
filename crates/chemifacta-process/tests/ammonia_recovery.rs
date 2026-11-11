@@ -137,6 +137,16 @@ fn shared_core_drives_actual_factory_and_all_boundaries_close() {
     }
 }
 
+/// PROC1: the pre-PROC1 compatibility mode (old saves store 0.45/0.65),
+/// which keeps the published M12b/R1 fuel figures.
+fn pre_proc1(settings: SodaSettings) -> SodaSettings {
+    SodaSettings {
+        leblanc_furnace_efficiency: 0.45,
+        solvay_furnace_efficiency: 0.65,
+        ..settings
+    }
+}
+
 #[test]
 fn legacy_fixtures_remain_reproducible_and_new_conditions_ignore_old_scalar() {
     let m = ProcessModel::soda().unwrap();
@@ -146,7 +156,10 @@ fn legacy_fixtures_remain_reproducible_and_new_conditions_ignore_old_scalar() {
     assert_eq!(a.ammonia_recovery_fraction, None);
     // Published M12b table has six decimal places.
     assert!((a.raw_materials_kg_per_t["NH3-makeup"] - 7.039801).abs() < 5e-7);
-    assert!((a.fuel_energy_gj_per_t - 8.937540).abs() < 5e-7);
+    let (_, _, pre) = pre_proc1(legacy.clone())
+        .solve(&m, SodaRoute::Solvay)
+        .unwrap();
+    assert!((pre.fuel_energy_gj_per_t - 8.937540).abs() < 5e-7);
     let mut new = SodaSettings {
         ammonia_recovery_conditions: Some(RecoveryConditions::default()),
         ..legacy
@@ -177,15 +190,18 @@ fn explicit_r1_conditions_keep_the_published_r1_mass_and_fuel_fixtures() {
             15.579143,
         ),
     ] {
-        let (_, _, metrics) = SodaSettings {
+        let settings = SodaSettings {
             ammonia_recovery_conditions: Some(conditions),
             ..Default::default()
-        }
-        .solve(&model, SodaRoute::Solvay)
-        .unwrap();
+        };
+        let (_, _, metrics) = settings.solve(&model, SodaRoute::Solvay).unwrap();
         assert!((metrics.ammonia_recovery_fraction.unwrap() - recovery).abs() < 1e-10);
         assert!((metrics.raw_materials_kg_per_t["NH3-makeup"] - makeup).abs() < 5e-7);
-        assert!((metrics.fuel_energy_gj_per_t - fuel).abs() < 5e-7);
+        // PROC1 changed the fuel rules; the R1 figure is the pre-PROC1 model.
+        let (_, _, pre) = pre_proc1(settings.clone())
+            .solve(&model, SodaRoute::Solvay)
+            .unwrap();
+        assert!((pre.fuel_energy_gj_per_t - fuel).abs() < 5e-7);
     }
 }
 
