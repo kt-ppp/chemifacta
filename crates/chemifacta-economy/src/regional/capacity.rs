@@ -543,16 +543,16 @@ mod tests {
                     let crew = assumptions
                         .crew_scaled(&model, route, &settings, size, factor, &scaled)
                         .unwrap();
-                    let expected = match (size, factor) {
-                        (FactorySize::Pilot, f) if f == 1.0 => 6,
-                        (FactorySize::Pilot, _) => 3,
-                        (FactorySize::Industry, f) => {
+                    let expected = match size {
+                        FactorySize::Pilot if factor == 1.0 => 6,
+                        FactorySize::Pilot => 3,
+                        FactorySize::Industry => {
                             let ratio = scaled.product_kg_per_day
                                 / assumptions
                                     .evaluate(&model, route, &settings, FactorySize::Pilot)
                                     .unwrap()
                                     .product_kg_per_day;
-                            assert!(f < 1.0 || (ratio - 100.0).abs() < 1e-6, "{ratio}");
+                            assert!(factor < 1.0 || (ratio - 100.0).abs() < 1e-6, "{ratio}");
                             3 * (2.0 * ratio).round() as u64
                         }
                     };

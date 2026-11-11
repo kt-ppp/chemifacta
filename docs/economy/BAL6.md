@@ -1,6 +1,6 @@
 # BAL6 — 経済の前提を史料で総点検する（アルカリ工場の採算の再現）
 
-2026-11-11。方針は [economy-audit.md](../design/economy-audit.md)（コーディネーター決定）。換算は [BAL2](BAL2.md)（賃金 1 日＝2s6d＝100 銀、£1＝800 銀）。史料の頁・値・確かめた方法は付録 [BAL6-sources.md](BAL6-sources.md)（H 番号）。
+2026-11-11〜12（段階 1：11 日、段階 2：12 日）。方針は [economy-audit.md](../design/economy-audit.md)（コーディネーター決定）。換算は [BAL2](BAL2.md)（賃金 1 日＝2s6d＝100 銀、£1＝800 銀）。史料の頁・値・確かめた方法は付録 [BAL6-sources.md](BAL6-sources.md)（H 番号）。
 
 記号：**A**＝史料の本文で値を直接確かめた。**D**＝確かめた値からの計算。**E**＝推算（方法を書く）。
 数字はどこにも合わせていない。目標の採算・回収年数から前提を選んでいない。
@@ -57,7 +57,7 @@
 
 修繕：英国全体で設備の **年 14.3 %**（1862、材料だけ）・**18.5 %**（1852）。Solvay の計算では年 3,000 t × 11 フラン ＝ 33,000 フラン、建設費（£1,600 × 10 t/日、年 300 日とした E）の **約 8.2 %**（365 日なら 10.0 %）。
 
-## 3. モデルとの比較
+## 3. モデルとの比較（段階 1：BAL6 で直す前の値）
 
 ### 3.1 1 t あたりの費用（銀/純 Na2CO3 t。モデルは 360 日の実測、INDUSTRY は計算）
 
@@ -96,7 +96,7 @@
 
 （モデルの量は `bal5_play inputs`。アンモニアの量は R2 の物理モデルの最良の条件の結果。）
 
-## 4. 食い違いと原因
+## 4. 食い違いと原因（段階 1）
 
 | 項目 | 食い違い（モデル − 史料） | 原因の種類 | 内容 |
 |---|---|---|---|
@@ -413,7 +413,13 @@ R2 の最良の湖岸では、**運賃（原料 3,168 ＋ 製品 883 ＝ 4,051�
 
 ## 13. 検証
 
-（最終の確認は 14 章の手順で実行した結果を記す。）
+main（443f508、P4a）を取り込んだ後の最終のコードで、それぞれ 1 回実行した（2026-11-12）。
+
+- `cargo build --workspace`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo fmt --all -- --check`、`git diff --check`：成功。
+- `cargo test --workspace`：**89 スイート・718 件成功、失敗 0**、無視 1（`chemifacta-environment/tests/perf1.rs` の `record_full_region_hashes`、以前から `#[ignore]` の記録用）。
+- `python3 tools/check-ui-text.py`：成功（1,863 キー）。
+- `tools/test-godot.sh`：全スイート終了 0、SCRIPT ERROR／ERROR／FAIL は 0。T1 TEXT、M2-G、M5 739、M5.2 536、M6-UI 730、M8 DATA 263／VIEW 75、M9 PROCESS 53／VIEW 23、M9.1 終了 5 ケース、M10G 91、M12UI 538、S SANDBOX 243、M14 121、**SX1 73**、OPS1 95、T1B 101、R1 263、R2 70、CH1C1 339、P4A 204、W2 88、**W3 201**（P4a の取り込みで W3 は 198 → 201）。WARNING は従来の意図した診断（壊した保存・非対応の倍率・予測の順序の拒否など）だけで、輸出商の断りは WARNING にならない（`player_can_act` に入れた）。
+- 作業中の対象を絞った確認：W4（`tests/w4.rs`）全部分一致、PERF1 一致、Godot の SX1・W3・OPS1・M14・R1・R2・T1b・sandbox・CH1c1・W2 を個別に実行。
 
 ## 14. 再現
 
