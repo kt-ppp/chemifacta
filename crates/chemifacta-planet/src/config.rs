@@ -212,6 +212,11 @@ pub struct SlotMarket {
     /// cap, as before.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maximum_active_orders: Option<usize>,
+    /// CH1b: the city's sulfuric-acid demand multiplier (provisional).
+    /// Absent (slot settings embedded in planet saves before CH1b): the
+    /// bundled slot's, else 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sulfuric_acid_demand_multiplier: Option<f64>,
 }
 
 impl SlotMarket {
@@ -227,7 +232,10 @@ impl SlotMarket {
                 && self.export_monthly_cap_kg > 0.0
                 && self
                     .maximum_active_orders
-                    .is_none_or(|n| (1..=20).contains(&n)),
+                    .is_none_or(|n| (1..=20).contains(&n))
+                && self
+                    .sulfuric_acid_demand_multiplier
+                    .is_none_or(|m| m.is_finite() && (0.01..=100.0).contains(&m)),
             "slot market",
         )
     }
@@ -414,6 +422,9 @@ impl PlanetConfig {
                     ensure(
                         market.soda_ash_demand_multiplier == 1.0
                             && market.salt_demand_multiplier == 1.0
+                            && market
+                                .sulfuric_acid_demand_multiplier
+                                .is_none_or(|m| m == 1.0)
                             && market.export_monthly_cap_kg == soda.monthly_cap_kg,
                         "slot 1 market must equal the founding economy",
                     )?;

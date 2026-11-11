@@ -5,6 +5,7 @@
 mod acid;
 pub mod capital;
 mod evaluation;
+pub mod lead_chamber;
 pub mod public;
 mod recorded;
 mod research;
@@ -59,6 +60,16 @@ pub struct Costs {
     pub liquid_waste_per_kg: f64,
     pub hcl_emission_per_kg: f64,
     pub external_heat_per_gj: f64,
+    /// CH1b: pyrite at the deposit, per kg of FeS2 (BAL2's ore price per
+    /// unit of sulfur; docs/economy/CH1b.md).
+    pub pyrite_per_kg: f64,
+    /// CH1b: soda nitre at the deposit, per kg of NaNO3.
+    pub nitre_per_kg: f64,
+    /// CH1b: soda nitre on the remote (world) market, per kg of NaNO3. A
+    /// city merchant sells imported nitre at this price + the freight from
+    /// the remote market + `import_margin_per_kg` (BAL5 case B, reversed).
+    pub nitre_remote_per_kg: f64,
+    pub import_margin_per_kg: f64,
 }
 impl Costs {
     pub fn bundled() -> Result<Self, IndustryError> {
@@ -92,6 +103,10 @@ impl Costs {
                 self.liquid_waste_per_kg,
                 self.hcl_emission_per_kg,
                 self.external_heat_per_gj,
+                self.pyrite_per_kg,
+                self.nitre_per_kg,
+                self.nitre_remote_per_kg,
+                self.import_margin_per_kg,
             ]
             .into_iter()
             .all(|x| x.is_finite() && x >= 0.0),

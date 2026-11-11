@@ -132,6 +132,8 @@ resources = ["lake_brine", "limestone", "coal", "native_sulfur"]
 # W3 city market and merchant (PROVISIONAL game settings, no source).
 # Reference: the founding market and SX1 merchant (data/economy). Values here must equal them; region 1 keeps its original economy state. Its merchant's freight (data/economy/exports.toml) must equal the routes' (BAL6 P9; checked in crates/chemifacta-planet/tests/markets.rs).
 [slots.market]
+# CH1b: sulfuric-acid demand multiplier (PROVISIONAL, no source). Region 1 keeps the founding market's 1 (must equal it).
+sulfuric_acid_demand_multiplier = 1.0
 soda_ash_demand_multiplier = 1.0
 salt_demand_multiplier = 1.0
 export_monthly_cap_kg = 20000.0
@@ -157,6 +159,8 @@ runoff_per_mille = 150
 # W3 city market and merchant (PROVISIONAL game settings, no source).
 # Fiction: a port town of glassworks and soap makers; salt for curing fish. Start of the sea routes.
 [slots.market]
+# CH1b: sulfuric-acid demand multiplier (PROVISIONAL, no source). Port town: a few dyers and metal-workers.
+sulfuric_acid_demand_multiplier = 1.0
 soda_ash_demand_multiplier = 2.0
 salt_demand_multiplier = 1.5
 export_monthly_cap_kg = 60000.0
@@ -182,6 +186,8 @@ runoff_per_mille = 12
 # W3 city market and merchant (PROVISIONAL game settings, no source).
 # Fiction: a mining town with little use for soda ash. Road.
 [slots.market]
+# CH1b: sulfuric-acid demand multiplier (PROVISIONAL, no source). Metal town: pickling iron and copper before tinning or galvanizing (Lunge 1891 I p.881).
+sulfuric_acid_demand_multiplier = 2.0
 soda_ash_demand_multiplier = 0.5
 salt_demand_multiplier = 1.0
 export_monthly_cap_kg = 20000.0
@@ -209,6 +215,8 @@ runoff_per_mille = 15
 # W3 city market and merchant (PROVISIONAL game settings, no source).
 # Fiction: a small hot-spring town. Road and mountain tracks.
 [slots.market]
+# CH1b: sulfuric-acid demand multiplier (PROVISIONAL, no source). Small hot-spring town.
+sulfuric_acid_demand_multiplier = 0.5
 soda_ash_demand_multiplier = 0.5
 salt_demand_multiplier = 0.8
 export_monthly_cap_kg = 10000.0
@@ -234,6 +242,8 @@ runoff_per_mille = 250
 # W3 city market and merchant (PROVISIONAL game settings, no source).
 # Fiction: a large city (largest total demand). River transport.
 [slots.market]
+# CH1b: sulfuric-acid demand multiplier (PROVISIONAL, no source). Large city: dyeing and calico-printing.
+sulfuric_acid_demand_multiplier = 1.2
 soda_ash_demand_multiplier = 1.2
 salt_demand_multiplier = 1.0
 export_monthly_cap_kg = 40000.0
@@ -257,6 +267,8 @@ annual_evaporation_mm = 1800
 # W3 city market and merchant (PROVISIONAL game settings, no source).
 # Fiction: a remote highland town.
 [slots.market]
+# CH1b: sulfuric-acid demand multiplier (PROVISIONAL, no source). Remote highland town.
+sulfuric_acid_demand_multiplier = 0.5
 soda_ash_demand_multiplier = 0.5
 salt_demand_multiplier = 1.0
 export_monthly_cap_kg = 10000.0

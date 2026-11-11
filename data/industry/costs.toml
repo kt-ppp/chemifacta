@@ -43,3 +43,22 @@ liquid_waste_per_kg = 0.002
 hcl_emission_per_kg = 0.02
 # Purchased external heat is distinct from carbon combustion, currency/GJ.
 external_heat_per_gj = 10.0
+# CH1b (docs/economy/CH1b.md, CH1b-sources.md): the lead-chamber raw
+# materials, priced BAL2's way (historical price -> wage 2s6d = 100 silver,
+# per kg of the pure component, the source price apart from the freight).
+# Pyrite at the deposit, per kg FeS2: BAL2 S4 (Wicklow ore of 35 % S, 30s a
+# long ton = 1.18105 silver/kg ore). Pyrites were sold by the unit of sulfur
+# (Lunge 1891 I p.49), so pure FeS2 (53.449 % S) = 1.18105 x 0.53449 / 0.35.
+pyrite_per_kg = 1.8036
+# Soda nitre at the deposit, per kg NaNO3: the whole cost of Chili nitre up to
+# European ports in 1871 was GBP 8 18s a ton (Lunge 1891 I p.76, read on the
+# page image) = 7.0076 silver/kg; / 0.96 NaNO3 (commercial nitrate is 95, 96
+# or 97 %, Lunge 1891 I p.755; the middle). An estimate: the cost to Europe
+# includes the sea freight, so the price at the deposit is at most this.
+nitre_per_kg = 7.2995
+# Soda nitre on the remote market, per kg NaNO3: the average price GBP 12 a
+# ton (Lunge 1891 I p.76, 1871; Gossage's Lancashire prices of 1861, 12s a
+# cwt, Lunge 1880 II p.584) = 9.4484 silver/kg; / 0.96.
+nitre_remote_per_kg = 9.8421
+# The merchant's margin on an import: SX1's 1 silver/kg on exports (estimate).
+import_margin_per_kg = 1.0

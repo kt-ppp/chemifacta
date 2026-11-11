@@ -32,6 +32,10 @@ pub enum Material {
     SolidWaste,
     LiquidWaste,
     RecoveredAcid,
+    /// CH1b: pyrite ore (FeS2), a sulfur source of the lead-chamber process.
+    Pyrite,
+    /// CH1b: soda nitre (NaNO3), from a nitratine deposit or a city merchant.
+    Nitre,
 }
 impl Material {
     pub fn cargo(self) -> &'static str {
@@ -49,9 +53,11 @@ impl Material {
             Self::Product => "soda_ash",
             Self::SolidWaste => "soda_residue",
             Self::LiquidWaste => "soda_effluent",
+            Self::Pyrite => "pyrite",
+            Self::Nitre => "sodium_nitrate",
         }
     }
-    fn direction(self) -> FlowDirection {
+    pub fn direction(self) -> FlowDirection {
         match self {
             Self::Product | Self::SolidWaste | Self::LiquidWaste | Self::RecoveredAcid => {
                 FlowDirection::Shipment
@@ -88,6 +94,7 @@ impl Terminal {
                         | Material::Sulfur
                         | Material::ReducingCarbon
                         | Material::FuelCarbon
+                        | Material::Pyrite
                 );
             }
             // OPS1: a factory's water intake on a mapped lake or sea shore.
@@ -108,6 +115,13 @@ impl Terminal {
             }
             Origin::Deposit(id) if self.material == Material::Limestone => {
                 (SurveyTarget::Deposit(id), Substance::CaCO3)
+            }
+            // CH1b: an assayed pyrite or nitratine deposit.
+            Origin::Deposit(id) if self.material == Material::Pyrite => {
+                (SurveyTarget::Deposit(id), Substance::FeS2)
+            }
+            Origin::Deposit(id) if self.material == Material::Nitre => {
+                (SurveyTarget::Deposit(id), Substance::NaNO3)
             }
             Origin::Deposit(id)
                 if matches!(
@@ -387,14 +401,16 @@ impl Evaluator<'_> {
         });
         Ok(result)
     }
-    fn evaluate_one(
+    /// The daily freight of `demands` at `site`: the nearest known source or
+    /// destination of each material (a terminal at the site itself first).
+    fn freight(
         &self,
-        plan: &ProcessPlan,
+        demands_in: &[Demand],
         site: NodeId,
-    ) -> Result<CandidateEvaluation, IndustryError> {
+    ) -> Result<(Vec<DailyFlow>, Vec<Demand>, SiteEvaluation), IndustryError> {
         let mut flows = Vec::new();
         let mut demands = Vec::new();
-        for demand in &plan.demands {
+        for demand in demands_in {
             let grams = demand.mass_kg_per_t * 1000.0 * self.product_t_per_day;
             require(
                 grams.is_finite() && grams > 0.0 && grams.ceil() <= 1e15,
@@ -447,6 +463,14 @@ impl Evaluator<'_> {
             demands.push(demand.clone());
         }
         let logistics = self.network.evaluate_site(self.catalog, site, &flows)?;
+        Ok((flows, demands, logistics))
+    }
+    fn evaluate_one(
+        &self,
+        plan: &ProcessPlan,
+        site: NodeId,
+    ) -> Result<CandidateEvaluation, IndustryError> {
+        let (flows, demands, logistics) = self.freight(&plan.demands, site)?;
         let mut costs = quantity_costs(plan, self.costs);
         let mut transport = Vec::new();
         for (flow, demand) in flows.into_iter().zip(demands) {
@@ -487,6 +511,179 @@ impl Evaluator<'_> {
                 + plan.metrics.external_heating_gj_per_t
                 + transport_energy_gj_per_t,
             process_byproducts_kg_per_t: plan.metrics.byproducts_kg_per_t.clone(),
+        })
+    }
+}
+/// CH1b: one candidate site of a lead-chamber works, per tonne of H2SO4
+/// (100 % basis) in the product acid.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LeadChamberCandidate {
+    pub site: NodeId,
+    pub position: Position,
+    /// Additive decomposition: raw materials, heat, waste, freight.
+    pub costs: BTreeMap<String, f64>,
+    pub total_cost_per_t: f64,
+    pub transport: Vec<TransportContribution>,
+    pub logistics: SiteEvaluation,
+    pub acid_t_per_day: f64,
+    /// The nitre is bought from a city merchant (not a surveyed deposit).
+    pub nitre_from_merchant: bool,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct LeadChamberEvaluation {
+    pub candidates: Vec<LeadChamberCandidate>,
+    pub rejected: Vec<RejectedCandidate>,
+}
+
+impl Evaluator<'_> {
+    /// CH1b: `evaluate` for a lead-chamber plan. `product_t_per_day` is the
+    /// works' H2SO4 (100 %) a day. Nitre from a city merchant costs
+    /// `nitre_merchant_per_kg` (the region's import price); from a deposit,
+    /// the deposit price. Construction and wages are not included (as for
+    /// the soda routes).
+    pub fn evaluate_lead_chamber(
+        &self,
+        plan: &crate::lead_chamber::LeadChamberPlan,
+        candidates: &[NodeId],
+        nitre_merchant_per_kg: f64,
+    ) -> Result<LeadChamberEvaluation, IndustryError> {
+        self.costs.validate()?;
+        require(
+            self.product_t_per_day.is_finite()
+                && self.product_t_per_day > 0.0
+                && self.product_t_per_day <= 1e6
+                && nitre_merchant_per_kg.is_finite()
+                && nitre_merchant_per_kg >= 0.0,
+            "production rate / merchant price",
+        )?;
+        require(!candidates.is_empty(), "no candidate sites")?;
+        let sites: BTreeSet<_> = candidates.iter().copied().collect();
+        require(sites.len() == candidates.len(), "duplicate candidate site")?;
+        for site in &sites {
+            require(
+                self.network.nodes().contains_key(site),
+                "missing candidate node",
+            )?;
+        }
+        for terminal in self.terminals {
+            require(
+                self.network.nodes().contains_key(&terminal.node),
+                "missing terminal node",
+            )?;
+            self.catalog.cargo(terminal.material.cargo())?;
+        }
+        let mut result = LeadChamberEvaluation {
+            candidates: Vec::new(),
+            rejected: Vec::new(),
+        };
+        for site in sites {
+            match self.evaluate_lead_chamber_at(plan, site, nitre_merchant_per_kg) {
+                Ok(e) => result.candidates.push(e),
+                Err(IndustryError::Logistics(LogisticsError::NoRoute)) => {
+                    result.rejected.push(RejectedCandidate {
+                        site,
+                        reason: "no known supplier/destination or insufficient compatible route capacity".into(),
+                    })
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        result.candidates.sort_by(|a, b| {
+            a.total_cost_per_t
+                .total_cmp(&b.total_cost_per_t)
+                .then(a.site.cmp(&b.site))
+        });
+        Ok(result)
+    }
+    fn evaluate_lead_chamber_at(
+        &self,
+        plan: &crate::lead_chamber::LeadChamberPlan,
+        site: NodeId,
+        nitre_merchant_per_kg: f64,
+    ) -> Result<LeadChamberCandidate, IndustryError> {
+        use crate::lead_chamber as lc;
+        let (flows, demands, logistics) = self.freight(&plan.demands, site)?;
+        let nitre_from_merchant = flows.iter().any(|f| {
+            f.id == format!("{:?}", Material::Nitre)
+                && self.terminals.iter().any(|t| {
+                    t.material == Material::Nitre
+                        && t.node == f.counterparty
+                        && t.origin == Origin::Public
+                        && t.known(self.knowledge)
+                })
+                && !self.terminals.iter().any(|t| {
+                    t.material == Material::Nitre
+                        && t.node == f.counterparty
+                        && matches!(t.origin, Origin::Deposit(_))
+                        && t.known(self.knowledge)
+                })
+        });
+        let kg = |port: &str| {
+            plan.loads
+                .iter()
+                .filter(|l| l.port == port)
+                .map(|l| l.mass_kg_per_t_product)
+                .sum::<f64>()
+        };
+        let c = self.costs;
+        let mut costs = BTreeMap::new();
+        match plan.settings.source {
+            chemifacta_core::sulfuric_acid::SulfurSource::Sulfur => costs.insert(
+                "raw:sulfur".to_string(),
+                kg(lc::SULFUR_PORT) * c.sulfur_per_kg,
+            ),
+            chemifacta_core::sulfuric_acid::SulfurSource::Pyrite => costs.insert(
+                "raw:pyrite".to_string(),
+                kg(lc::SULFUR_PORT) * c.pyrite_per_kg,
+            ),
+        };
+        let nitre_price = if nitre_from_merchant {
+            nitre_merchant_per_kg
+        } else {
+            c.nitre_per_kg
+        };
+        costs.insert("raw:nitre".into(), kg(lc::NITRE_PORT) * nitre_price);
+        costs.insert(
+            "raw:sulfuric-acid".into(),
+            kg(lc::POT_ACID_PORT) * c.sulfuric_acid_per_kg,
+        );
+        costs.insert(
+            "raw:water".into(),
+            kg(lc::STEAM_WATER_PORT) * c.water_per_kg,
+        );
+        costs.insert(
+            "heat:external".into(),
+            plan.external_heating_gj_per_t() * c.external_heat_per_gj,
+        );
+        costs.insert(
+            "waste:solid".into(),
+            kg(lc::RESIDUE_PORT) * c.solid_waste_per_kg,
+        );
+        let mut transport = Vec::new();
+        for (flow, demand) in flows.into_iter().zip(demands) {
+            let quote = &logistics.routes[&flow.id];
+            let cost_per_t = quote.cost_microcredits as f64 / 1e6 / self.product_t_per_day;
+            costs.insert(format!("transport:{:?}", demand.material), cost_per_t);
+            transport.push(TransportContribution {
+                demand,
+                counterparty: flow.counterparty,
+                flow,
+                distance_km: quote.length_mm as f64 / 1e6,
+                cost_per_t,
+                energy_gj_per_t: quote.energy_joules as f64 / 1e9 / self.product_t_per_day,
+            });
+        }
+        let total_cost_per_t: f64 = costs.values().sum();
+        require(total_cost_per_t.is_finite(), "total cost overflow")?;
+        Ok(LeadChamberCandidate {
+            site,
+            position: self.network.nodes()[&site].position,
+            costs,
+            total_cost_per_t,
+            transport,
+            logistics,
+            acid_t_per_day: self.product_t_per_day,
+            nitre_from_merchant,
         })
     }
 }

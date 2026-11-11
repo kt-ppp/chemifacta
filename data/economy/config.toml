@@ -16,6 +16,11 @@ silver_per_kg = 0.8
 [[market_prices]]
 component = "Na2CO3"
 silver_per_kg = 9.0
+# CH1b: sulfuric acid per kg of H2SO4 (BAL2: the 1861 price current, the
+# current merchant price; the buyer pays for the H2SO4 its assay finds).
+[[market_prices]]
+component = "H2SO4"
+silver_per_kg = 6.0
 
 [[operating_prices]]
 item = "fuel"
@@ -48,6 +53,22 @@ silver_per_kg = 3.15
 [[operating_prices]]
 item = "hydrochloric_acid"
 silver_per_kg = 2.0
+# CH1b: the raw materials of the lead-chamber pilot (CH1c1.md §12), per kg of
+# the pure component, not reagents (no x5): sulfur BAL2 S2, pyrite per kg
+# FeS2 (data/industry/costs.toml), nitre on the remote market (GBP 12 a ton /
+# 0.96 NaNO3, costs.toml), acid per kg H2SO4 (BAL2).
+[[operating_prices]]
+item = "sulfur"
+silver_per_kg = 6.3
+[[operating_prices]]
+item = "pyrite"
+silver_per_kg = 1.8036
+[[operating_prices]]
+item = "nitre"
+silver_per_kg = 9.8421
+[[operating_prices]]
+item = "sulfuric_acid"
+silver_per_kg = 6.0
 
 [market]
 default_population = 25000
@@ -75,6 +96,17 @@ kg_per_person_year = 11.3
 [[market.products]]
 component = "Na2CO3"
 kg_per_person_year = 3.5
+# CH1b (calculated from a source, docs/economy/CH1b.md): sulfuric acid for
+# the town's trades (dyeing, bleaching, metal pickling, chemicals), not for
+# alkali or manure. In the United Kingdom of 1878-83 alkali and manure took
+# about nine tenths of the 0.83-0.94 million t H2SO4 a year (Lunge 1891 I
+# pp.881-883); one tenth less Lunge's own correction (70,000 t) is about
+# 82,000 t; acid from brimstone (Lunge's proxy for the other uses) was about
+# 51,300-55,000 t in 1883. / 34.88 million people (1881 census) = 1.5-2.4 kg a
+# person a year. 2.0 is near the middle (an estimate).
+[[market.products]]
+component = "H2SO4"
+kg_per_person_year = 2.0
 
 [[reagent_prices]]
 formula = "NaCl"
@@ -103,3 +135,12 @@ silver_per_mol = 50
 [[reagent_prices]]
 formula = "AgNO3"
 silver_per_mol = 200
+# CH1b (CH1c1.md §12): pure kg price x kg/mol x 5 (BAL2's reagent rule):
+# sulfur 6.30 x 0.03206 x 5; soda nitre 9.8421 (costs.toml remote market) x
+# 0.0849947 x 5.
+[[reagent_prices]]
+formula = "S"
+silver_per_mol = 1.00989
+[[reagent_prices]]
+formula = "NaNO3"
+silver_per_mol = 4.18263

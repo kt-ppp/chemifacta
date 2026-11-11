@@ -1,0 +1,30 @@
+# CH1b: construction cost of a lead-chamber (sulfuric acid) works.
+# docs/economy/CH1b.md, CH1b-sources.md. Calculated from one historical,
+# itemised account; the scale law and the split of shared items are estimates.
+schema_version = 1
+classification = "historical_estimate"
+source = "Sorel's actual cost of the apparatus at La Roseraie (France), apart from the value of land, in Lunge, Sulphuric Acid and Alkali I, 2nd ed. 1891, pp.770-771 (read on the page images). 1 franc = 32 silver (GBP 1 = 25 francs = 800 silver, BAL2/BAL6)."
+limitations = "One works of 1885 (6,000 t H2SO4 a year at a forced 11-12 cubic feet of chamber per lb of sulfur, with an unusually large nitre recovery). Chambers in proportion to their volume (Lunge 1891 I p.362: smaller chambers cost comparatively more; not modelled). Everything else by the sulfur rate to the 0.6 power (the M7 scale law, an estimate). Brimstone and pyrites burners cost the same here (pyrites kilns cost more). The towers cost the same whatever their packing height or trays. French prices of 1885 against British wages of 1851-61 (BAL2's exchange): 1880s prices in silver are somewhat high."
+silver_per_franc = 32.0
+# 6,000 t H2SO4 a year / 3.00 H2SO4 per S burnt (the English works of 1889 on
+# the same page) / 365 days = 5,479 kg S a day. An estimate (the yield and the
+# working days of La Roseraie are not given).
+reference_sulfur_kg_per_day = 5479.0
+reference_chamber_m3 = 4500.0
+scale_exponent = 0.6
+# Francs (Lunge 1891 I pp.770-771):
+# chambers (4,500 cubic metres) 74,131.80 + chamber-sheds 50,700.90
+chambers_francs = 124832.70
+# pyrites-burners 31,686.70 + furnace-shed 15,147.15
+burners_francs = 46833.85
+# Glover tower 26,188.75 + half of the foundations and timber-work for the
+# Glover and Gay-Lussac towers (14,604.35; the halving is an estimate)
+glover_francs = 33490.93
+# 2 Gay-Lussacs, 20 metres high, 22,804.10 + the other half of the foundations
+gay_lussac_francs = 30106.27
+# exit-gas tube 6,157.15, steam-pipes 4,541.25, acid-tanks and acid-eggs
+# 15,144.55, tools 943.05, steam-boilers and engines 40,741.80, steamboiler-shed
+# 9,269.10, main flue 3,940.55, chimney 13,088.35
+common_francs = 93825.80
+# Check: 124,832.70 + 46,833.85 + 33,490.93 + 30,106.27 + 93,825.80 =
+# 329,089.55 francs, Sorel's grand total.

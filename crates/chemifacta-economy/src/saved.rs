@@ -38,6 +38,8 @@ pub fn method(method: FactoryMethod) -> &'static str {
     match method {
         FactoryMethod::Sulfate => "硫酸塩法",
         FactoryMethod::Ammonia => "アンモニア法",
+        // CH1b (phase4-sulfuric-acid.md: 製法「鉛室法」).
+        FactoryMethod::LeadChamber => "鉛室法",
     }
 }
 
@@ -57,6 +59,9 @@ pub fn material(material: Material) -> &'static str {
         Material::SolidWaste => "残渣",
         Material::LiquidWaste => "廃液",
         Material::RecoveredAcid => "回収した塩酸",
+        // CH1b (phase4-sulfuric-acid.md: 物質「黄鉄鉱」「硝石」).
+        Material::Pyrite => "黄鉄鉱",
+        Material::Nitre => "硝石",
     }
 }
 

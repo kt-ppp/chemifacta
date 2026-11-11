@@ -44,6 +44,17 @@ fresh_water_max_dissolved_mg_per_kg = 1000
 # 8.2 % (Lunge 1880 III pp.33-34). The repair WORK of the historical accounts
 # is in their wages; here the factory crew's wages are the only labour, so the
 # repair hands are neither added nor counted twice (docs/economy/BAL6.md).
+# CH1b (calculated from sources, docs/economy/CH1b.md): lead-chamber works.
+# A first-class English alkali works in 1889 spent 4s 4.1d on repairs
+# (including their wages) per ton of H2SO4 (Lunge 1891 I p.771) = 173.6
+# silver/t; Sorel's La Roseraie plant cost 329,089.55 francs for 6,000 t a
+# year at a forced rate, about 291,000 francs for 3,600 t a year at the usual
+# rate (pp.770-771) = 2,587 silver per t a year at 32 silver/franc. 173.6 /
+# 2,587 = 6.7 % a year. Range 2.7-9.9 % (an old German works' 1.81 marks a ton
+# for repairs of buildings and apparatus in 1889, p.769; Sorel's forced
+# output). The repair wages count here as in the English account (a factory's
+# crew is its only other labour).
 [factory_upkeep_per_mille_per_year]
 sulfate = 143
 ammonia = 82
+lead_chamber = 67

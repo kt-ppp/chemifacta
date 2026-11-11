@@ -13,8 +13,8 @@ use chemifacta_economy::{
     CityMarketSettings, DayReport, DemandMultiplier, Economy, ExportSettings, LedgerCategory,
     LedgerRegion,
     regional::{
-        FactoryDay, FactoryQuote, FactorySize, MaterialAudit, PendingStage, RegionalDayReport,
-        RegionalIndustry, ShipmentSource, StagedDay,
+        FactoryDay, FactoryDesign, FactoryQuote, FactorySize, MaterialAudit, MerchantPrices,
+        PendingStage, RegionalDayReport, RegionalIndustry, ShipmentSource, StagedDay,
     },
     saved,
 };
@@ -503,6 +503,91 @@ impl World {
             )?)
         })
     }
+    /// CH1b: prices a factory of region `number` pays its city merchant:
+    /// imported nitre = the remote price + the freight from the remote
+    /// market (the merchant's route, BAL6 P9) + the margin (BAL5 case B,
+    /// reversed).
+    pub fn merchant_prices(&self, number: RegionNumber) -> Result<MerchantPrices> {
+        let freight = InterRegionNetwork::export_freight(
+            &self.config,
+            &chemifacta_logistics::Catalog::bundled()?,
+            number,
+        )?;
+        Ok(MerchantPrices::with_import_freight(freight.freight_per_kg)?)
+    }
+    /// CH1b: `RegionalIndustry::compare_lead_chamber_sites` in region
+    /// `number` with its merchant prices.
+    pub fn compare_lead_chamber_sites(
+        &self,
+        number: RegionNumber,
+        conditions: chemifacta_economy::regional::LeadChamberPilotConditions,
+        size: FactorySize,
+        design_factor: f64,
+        conversion: Option<f64>,
+    ) -> Result<chemifacta_economy::regional::LeadChamberComparison> {
+        let prices = self.merchant_prices(number)?;
+        let state = self.region(number)?;
+        Ok(state.industry.compare_lead_chamber_sites(
+            &state.region,
+            conditions,
+            size,
+            design_factor,
+            prices,
+            conversion,
+        )?)
+    }
+    /// CH1b: the quote of any factory design in region `number`
+    /// (`quote_factory_intake` for a general design).
+    #[allow(clippy::too_many_arguments)] // RegionalIndustry quote inputs plus the region.
+    pub fn quote_factory_design(
+        &self,
+        number: RegionNumber,
+        candidate: NodeId,
+        design: FactoryDesign,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+    ) -> Result<FactoryQuote> {
+        self.factory_allowed(number)?;
+        let prices = self.merchant_prices(number)?;
+        let state = self.region(number)?;
+        Ok(state.industry.quote_build_design(
+            &state.region,
+            candidate,
+            design,
+            size,
+            design_factor,
+            intake,
+            Some(prices),
+        )?)
+    }
+    /// CH1b: build any factory design in region `number`.
+    #[allow(clippy::too_many_arguments)] // RegionalIndustry build inputs plus the region.
+    pub fn build_factory_design(
+        &mut self,
+        number: RegionNumber,
+        candidate: NodeId,
+        design: FactoryDesign,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+    ) -> Result<u64> {
+        self.factory_allowed(number)?;
+        let prices = self.merchant_prices(number)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_design_in(
+                region,
+                candidate,
+                design,
+                size,
+                design_factor,
+                intake,
+                Some(prices),
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
     /// T1: estimate a pipeline (with its liquid, an M11 cargo id) or a
     /// wagonway (no cargo) between two nodes of region `number`'s freight
     /// network. Read only.
@@ -589,18 +674,39 @@ impl World {
                 product.monthly_cap_kg = market.export_monthly_cap_kg;
             }
         }
+        // CH1b: one multiplier for every product of the save's markets (a
+        // save before CH1b trades no acid).
+        let acid = market
+            .sulfuric_acid_demand_multiplier
+            .or_else(|| {
+                PlanetConfig::bundled()
+                    .ok()?
+                    .slot(number)
+                    .ok()?
+                    .market
+                    .as_ref()?
+                    .sulfuric_acid_demand_multiplier
+            })
+            .unwrap_or(1.0);
+        let demand_multipliers = self
+            .economy
+            .market_components()
+            .into_iter()
+            .map(|component| {
+                let multiplier = match component.as_str() {
+                    "NaCl" => market.salt_demand_multiplier,
+                    "Na2CO3" => market.soda_ash_demand_multiplier,
+                    _ => acid,
+                };
+                DemandMultiplier {
+                    component,
+                    multiplier,
+                }
+            })
+            .collect();
         Ok(CityMarketSettings {
             population,
-            demand_multipliers: vec![
-                DemandMultiplier {
-                    component: "NaCl".into(),
-                    multiplier: market.salt_demand_multiplier,
-                },
-                DemandMultiplier {
-                    component: "Na2CO3".into(),
-                    multiplier: market.soda_ash_demand_multiplier,
-                },
-            ],
+            demand_multipliers,
             exports,
             // Absent in slot settings saved before W4.1: the founding cap.
             maximum_active_orders: market.maximum_active_orders,

@@ -41,3 +41,15 @@ note = "Before BAL6 only (old saves): heating/calcination, wet reaction/recovery
 # Estimate: a continuous train needs at least one hand on every shift.
 minimum_per_shift = 1
 note = "BAL6 P6: crew proportional to the design rating, from the historical labour per tonne (docs/economy/BAL6.md); the one-a-shift minimum is an estimate."
+
+# CH1b: a lead-chamber works is rated by the sulfur it burns. PILOT at design
+# factor 1 burns 1,000 kg of sulfur a day: CH1a's default works (1,200 m3 of
+# chamber at 1.2 m3 per kg sulfur a day, ~19 cubic feet per lb), one chamber
+# of the usual size of 25,000-70,000 cubic feet = 710-1,980 m3 (Lunge 1891 I
+# p.362). An estimate, not a historical rating. INDUSTRY burns 100 times as
+# much (the soda trains' envelope). Crews follow the sulfur rating (BAL6 P6):
+# two a shift at PILOT factor 1, three shifts.
+[lead_chamber]
+pilot_sulfur_kg_per_day = 1000.0
+industry_ratio = 100.0
+note = "Estimate: CH1a's default works; one chamber of the usual size (Lunge 1891 I p.362). Crew: one burner/nitre-pot man and one chamber/tower man a shift."

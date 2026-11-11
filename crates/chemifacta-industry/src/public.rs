@@ -65,6 +65,10 @@ impl PublicScenario {
             ),
             ("soda_residue", CargoState::BulkSolid, false),
             ("soda_effluent", CargoState::CorrosiveLiquid, true),
+            // CH1b: lead-chamber raw materials (M11 rules: ore in bulk,
+            // nitre in sacks).
+            ("pyrite", CargoState::BulkSolid, false),
+            ("sodium_nitrate", CargoState::BaggedSolid, false),
         ] {
             catalog.cargo.push(CargoDefinition {
                 id: id.into(),
@@ -75,6 +79,18 @@ impl PublicScenario {
             });
         }
         Ok(catalog)
+    }
+    /// CH1b: `catalog` with every process cargo of `catalog()` it lacks
+    /// (definitions only: no transport coefficient changes). A runtime saved
+    /// before the lead-chamber cargo adopts them when it first needs them.
+    pub fn with_process_cargo(catalog: &Catalog) -> Result<Catalog, String> {
+        let mut extended = catalog.clone();
+        for cargo in Self::catalog()?.cargo {
+            if !extended.cargo.iter().any(|c| c.id == cargo.id) {
+                extended.cargo.push(cargo);
+            }
+        }
+        extended.canonical().map_err(reason)
     }
     /// `build` with an explicit catalogue (T1): a regional runtime keeps the
     /// catalogue it was saved with (M11), and its public links must be derived
@@ -100,6 +116,11 @@ impl PublicScenario {
         let world = region.truth();
         let terrain = world.terrain();
         let level = lake_level(region)?;
+        // CH1b: a runtime saved before the lead-chamber cargo has no pyrite
+        // or nitre terminal (its map stays as it was) until it adopts them
+        // (`with_process_cargo`).
+        let lead_chamber_cargo = catalog.cargo(Material::Pyrite.cargo()).is_ok()
+            && catalog.cargo(Material::Nitre.cargo()).is_ok();
         let dry = |cell| terrain.elevation_mm(cell).is_some_and(|h| h >= level);
         // T1b.1: a factory site stands the freeboard above the day's water.
         let floor = site_floor_mm(region)?;
@@ -172,6 +193,14 @@ impl PublicScenario {
                     origin: Origin::Public,
                 });
             }
+            // CH1b: the city merchant sells imported nitre.
+            if lead_chamber_cargo {
+                terminals.push(Terminal {
+                    material: Material::Nitre,
+                    node: node_id(cell),
+                    origin: Origin::Public,
+                });
+            }
         }
         let river_cells: BTreeSet<_> = world
             .rivers()
@@ -240,14 +269,25 @@ impl PublicScenario {
                 .ok_or("survey position outside the region")?;
             match target {
                 SurveyTarget::Deposit(id) if dry(cell) => {
-                    for (substance, materials) in [
+                    let lead_chamber: &[(Substance, &[Material])] = if lead_chamber_cargo {
+                        &[
+                            (Substance::FeS2, &[Material::Pyrite][..]),
+                            (Substance::NaNO3, &[Material::Nitre][..]),
+                        ]
+                    } else {
+                        &[]
+                    };
+                    for &(substance, materials) in [
                         (Substance::CaCO3, &[Material::Limestone][..]),
                         (
                             Substance::C,
                             &[Material::FuelCarbon, Material::ReducingCarbon][..],
                         ),
                         (Substance::S, &[Material::Sulfur][..]),
-                    ] {
+                    ]
+                    .iter()
+                    .chain(lead_chamber)
+                    {
                         if knowledge
                             .estimate(target, Property::MassFractionPpm(substance))
                             .is_some_and(|e| e.value > 0)

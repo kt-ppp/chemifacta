@@ -87,13 +87,16 @@ fn upkeep_is_the_methods_yearly_rate_of_construction_in_every_state() {
     assert_eq!(upkeep, 300); // 1,337,954 silver x 8.2 % / 365, rounded down.
     let settings = OperationSettings::bundled().unwrap();
     assert_eq!(
-        settings.factory_upkeep_per_day(SodaRoute::Solvay, 365_000 / 82 + 1),
+        settings.factory_upkeep_per_day(SodaRoute::Solvay.into(), 365_000 / 82 + 1),
         1
     );
-    assert_eq!(settings.factory_upkeep_per_day(SodaRoute::Solvay, 4_451), 0);
+    assert_eq!(
+        settings.factory_upkeep_per_day(SodaRoute::Solvay.into(), 4_451),
+        0
+    );
     // The sulfate method's 14.3 % (the alkali trade of 1862).
     assert_eq!(
-        settings.factory_upkeep_per_day(SodaRoute::Leblanc, 365_000),
+        settings.factory_upkeep_per_day(SodaRoute::Leblanc.into(), 365_000),
         143
     );
     // Built lines keep 2 % a year (T1, OPS1).

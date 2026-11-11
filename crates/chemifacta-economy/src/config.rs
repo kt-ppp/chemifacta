@@ -8,6 +8,11 @@ use crate::{EconomyError, MAX_MONEY, require};
 
 pub const SALT_ORDER_ID: &str = "salt";
 pub const SODA_ORDER_ID: &str = "soda_ash";
+/// Components a market may trade (CH1b: sulfuric acid, priced per kg of
+/// H2SO4 by the buyer's acid assay).
+pub const MARKET_COMPONENTS: [&str; 3] = ["NaCl", "Na2CO3", "H2SO4"];
+/// Components a special order may ask for (dry-solid inspections).
+pub const ORDER_COMPONENTS: [&str; 2] = ["NaCl", "Na2CO3"];
 
 /// Provisional game settings. These prices are not real chemical data.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -110,18 +115,27 @@ impl EconomyConfig {
         let mut components = BTreeSet::new();
         for price in &self.market_prices {
             require(
-                matches!(price.component.as_str(), "NaCl" | "Na2CO3")
+                MARKET_COMPONENTS.contains(&price.component.as_str())
                     && components.insert(&price.component)
                     && positive(price.silver_per_kg),
                 "invalid or duplicate market price; only configured client assays are supported",
             )?;
         }
         require(
-            components.len() == 2,
+            ORDER_COMPONENTS
+                .iter()
+                .all(|c| components.contains(&c.to_string())),
             "both initial market products require prices",
         )?;
         if let Some(market) = &self.market {
             market.validate()?;
+            require(
+                market
+                    .products
+                    .iter()
+                    .all(|p| components.contains(&p.component)),
+                "every market product requires a price",
+            )?;
         }
         let mut items = BTreeSet::new();
         for price in &self.operating_prices {

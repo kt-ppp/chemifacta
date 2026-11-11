@@ -60,8 +60,10 @@ impl MarketSettings {
                 && self.maximum_order_history <= 100,
             "invalid provisional market settings",
         )?;
+        // CH1b: sulfuric acid (H2SO4) is an optional third product: saves
+        // before CH1b keep the two original markets.
         require(
-            self.products.len() == 2
+            (2..=3).contains(&self.products.len())
                 && ["NaCl", "Na2CO3"].into_iter().all(|component| {
                     self.products
                         .iter()
@@ -69,6 +71,16 @@ impl MarketSettings {
                         .count()
                         == 1
                 })
+                && self
+                    .products
+                    .iter()
+                    .all(|p| crate::config::MARKET_COMPONENTS.contains(&p.component.as_str()))
+                && self
+                    .products
+                    .iter()
+                    .filter(|p| p.component == "H2SO4")
+                    .count()
+                    <= 1
                 && self.products.iter().all(|p| {
                     p.kg_per_person_year.is_finite()
                         && (0.001..=1000.0).contains(&p.kg_per_person_year)
@@ -493,8 +505,12 @@ fn generate_order(
     {
         return Ok(());
     }
+    // CH1b: special orders are for salt and soda ash only (the order
+    // inspection is a dry-solid assay); the acid market raises none, so the
+    // draw over the two original products is unchanged.
     let candidates: Vec<_> = views
         .into_iter()
+        .filter(|v| crate::config::ORDER_COMPONENTS.contains(&v.component.as_str()))
         .filter(|v| v.unmet_previous_day_kg >= v.demand_kg_per_day * 0.2)
         .collect();
     if candidates.is_empty() {

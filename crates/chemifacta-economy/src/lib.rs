@@ -25,7 +25,7 @@ use market::MarketState;
 pub use market::{CityMarketSettings, DemandMultiplier, MarketSettings, MarketView, ProductDemand};
 
 use chemifacta_challenge::{ChallengeSession, InspectionReport, InspectionValue};
-use chemifacta_lab::{ChemicalAmount, Vessel, VesselSpec};
+use chemifacta_lab::{ChemicalAmount, Phase, Vessel, VesselSpec};
 use chemifacta_process::{Dimensions, ProcessModel};
 use serde::{Deserialize, Deserializer, Serialize, de::Error};
 use thiserror::Error;
@@ -950,32 +950,81 @@ impl Economy {
     }
 
     pub fn charge_operating(&mut self, item: &str, kg: f64) -> Result<LedgerEntry, EconomyError> {
-        let price = self
-            .data
-            .config
-            .operating_prices
-            .iter()
-            .find(|p| p.item == item)
-            .ok_or_else(|| EconomyError::UnknownPrice(item.into()))?
-            .silver_per_kg;
+        let price = operating_price(&self.data.config, item)?;
         let amount = quantity_cost(kg, price)?;
         self.expense(LedgerCategory::FuelAndRawMaterial, amount, item)
     }
 
     pub fn charge_reagent(&mut self, formula: &str, mol: f64) -> Result<LedgerEntry, EconomyError> {
-        let target = config::parse_formula(formula)?;
-        let mut price = None;
-        for p in &self.data.config.reagent_prices {
-            if config::parse_formula(&p.formula)? == target {
-                price = Some(p.silver_per_mol);
-                break;
+        let price = reagent_price(&self.data.config, formula)?;
+        let amount = quantity_cost(mol, price)?;
+        self.expense(LedgerCategory::Reagent, amount, formula)
+    }
+
+    /// CH1b (CH1c1.md §12): the reagents of one bench operation, charged at
+    /// the configured unit prices (silver/mol). Zero amounts are skipped.
+    /// All entries or none.
+    pub fn charge_sulfuric_reagents(
+        &mut self,
+        used: &[(String, f64)],
+    ) -> Result<Vec<LedgerEntry>, EconomyError> {
+        let mut next = self.clone();
+        let mut entries = Vec::new();
+        for (formula, mol) in used {
+            require(mol.is_finite() && *mol >= 0.0, "reagent amount")?;
+            if *mol > 0.0 {
+                entries.push(next.charge_reagent(formula, *mol)?);
             }
         }
-        let amount = quantity_cost(
-            mol,
-            price.ok_or_else(|| EconomyError::UnknownPrice(formula.into()))?,
-        )?;
-        self.expense(LedgerCategory::Reagent, amount, formula)
+        *self = next;
+        Ok(entries)
+    }
+
+    /// CH1b (CH1c1.md §12): the raw materials of one pilot run (formula,
+    /// mol), charged per kg at the operating prices of the raw materials,
+    /// not as reagents: S `sulfur`, FeS2 `pyrite`, NaNO3 `nitre`, H2SO4
+    /// `sulfuric_acid`, H2O `water`. All entries or none.
+    pub fn charge_pilot_materials(
+        &mut self,
+        used: &[(String, f64)],
+    ) -> Result<Vec<LedgerEntry>, EconomyError> {
+        let elements = chemifacta_core::element::ElementTable::builtin()
+            .map_err(|e| EconomyError::Invalid(e.to_string()))?;
+        let mut next = self.clone();
+        let mut entries = Vec::new();
+        for (formula, mol) in used {
+            require(mol.is_finite() && *mol >= 0.0, "raw material amount")?;
+            if *mol == 0.0 {
+                continue;
+            }
+            let item = match formula.as_str() {
+                "S" => "sulfur",
+                "FeS2" => "pyrite",
+                "NaNO3" => "nitre",
+                "H2SO4" => "sulfuric_acid",
+                "H2O" => "water",
+                _ => return Err(EconomyError::UnknownPrice(formula.clone())),
+            };
+            let kg = mol
+                * config::parse_formula(formula)?
+                    .molar_mass(&elements)
+                    .map_err(|e| EconomyError::Invalid(e.to_string()))?
+                    .0;
+            entries.push(next.charge_operating(item, kg)?);
+        }
+        *self = next;
+        Ok(entries)
+    }
+
+    /// CH1b: the components this save's markets trade (saves before CH1b:
+    /// salt and soda ash only).
+    pub fn market_components(&self) -> Vec<String> {
+        self.data
+            .config
+            .market
+            .as_ref()
+            .map(|m| m.products.iter().map(|p| p.component.clone()).collect())
+            .unwrap_or_default()
     }
 
     pub fn charge_survey(&mut self) -> Result<LedgerEntry, EconomyError> {
@@ -1612,6 +1661,97 @@ fn vessel(inventory: &[ChemicalAmount]) -> Vessel {
     vessel
 }
 
+/// The buyer's reading of a lot: its mass and the mass fraction of
+/// `component`. Salt and soda ash: the order client's dry-solid inspection
+/// (M6). CH1b: sulfuric acid is a liquid; the buyer weighs the whole lot and
+/// reads its H2SO4 strength with the same instrument error models as the
+/// salt client (`acid_assay`).
+fn buyer_assay(
+    data: &SaveData,
+    component: &str,
+    inventory: &[ChemicalAmount],
+) -> Result<(InspectionValue, InspectionValue), EconomyError> {
+    if component == "H2SO4" {
+        return acid_assay(data, inventory);
+    }
+    let definition = data
+        .definitions
+        .iter()
+        .find(|d| d.component == component)
+        .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?;
+    let mut client = ChallengeSession::new(
+        definition.inspection_definition()?,
+        data.seed.wrapping_add(data.state.day),
+    )?;
+    let report = client.submit(&vessel(inventory))?;
+    Ok((report.mass_kg, report.nacl_mass_fraction))
+}
+
+/// CH1b: an acid buyer's reading of a liquid lot: the whole mass and the
+/// H2SO4 mass fraction, each with the salt client's error model (uniform
+/// random error and bias, rounded to the resolution; the M6 rule) from a
+/// stream seeded by the save and the day, distinct from the salt client's.
+fn acid_assay(
+    data: &SaveData,
+    inventory: &[ChemicalAmount],
+) -> Result<(InspectionValue, InspectionValue), EconomyError> {
+    let elements = chemifacta_core::element::ElementTable::builtin()
+        .map_err(|e| EconomyError::Invalid(e.to_string()))?;
+    let mut amounts: Vec<_> = inventory.iter().collect();
+    amounts.sort_by(|a, b| a.formula.cmp(&b.formula).then(a.mol.total_cmp(&b.mol)));
+    let target = config::parse_formula("H2SO4")?;
+    let (mut total, mut acid) = (0.0, 0.0);
+    for amount in amounts {
+        require(
+            amount.mol.is_finite() && amount.mol >= 0.0 && amount.phase != Phase::Gas,
+            "an acid lot is a liquid",
+        )?;
+        let formula = chemifacta_core::formula::Formula::parse(&amount.formula, &elements)
+            .map_err(|e| EconomyError::Invalid(e.to_string()))?;
+        let kg = amount.mol
+            * formula
+                .molar_mass(&elements)
+                .map_err(|e| EconomyError::Invalid(e.to_string()))?
+                .0;
+        total += kg;
+        if formula == target && matches!(amount.phase, Phase::Liquid | Phase::Aqueous) {
+            acid += kg;
+        }
+    }
+    require(total.is_finite() && total > 0.0, "empty acid lot")?;
+    let salt = data
+        .definitions
+        .iter()
+        .find(|d| d.component == "NaCl")
+        .ok_or_else(|| EconomyError::UnknownPrice("H2SO4".into()))?
+        .inspection_definition()?;
+    let mut rng = data.seed.wrapping_add(data.state.day) ^ 0x4832_534f_3400_0000;
+    let mut measure = |truth: f64, model: chemifacta_challenge::ErrorModel| {
+        rng = rng.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut x = rng;
+        x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        x ^= x >> 31;
+        let uniform = (x >> 11) as f64 / 9_007_199_254_740_992.0;
+        let random = (2.0 * uniform - 1.0) * model.random_half_width;
+        let value = ((truth + model.systematic_bias + random) / model.resolution).round()
+            * model.resolution;
+        InspectionValue {
+            value,
+            resolution: model.resolution,
+            standard_uncertainty: model.standard_uncertainty(),
+            maximum_error: model.maximum_error(),
+        }
+    };
+    let mass = measure(total, salt.inspection.mass_kg);
+    let fraction = measure(acid / total, salt.inspection.nacl_mass_fraction);
+    require(
+        mass.value.is_finite() && fraction.value.is_finite(),
+        "acid assay overflow",
+    )?;
+    Ok((mass, fraction))
+}
+
 fn quote(
     data: &SaveData,
     component: &str,
@@ -1624,32 +1764,21 @@ fn quote(
         .find(|p| p.component == component)
         .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?
         .silver_per_kg;
-    let definition = data
-        .definitions
-        .iter()
-        .find(|d| d.component == component)
-        .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?;
-    let mut client = ChallengeSession::new(
-        definition.inspection_definition()?,
-        data.seed.wrapping_add(data.state.day),
-    )?;
-    let report = client.submit(&vessel(inventory))?;
-    let quality_coefficient = report.nacl_mass_fraction.value.clamp(0.0, 1.0);
-    let quantity = report.mass_kg.value.max(0.0) * quality_coefficient;
+    let (mass_kg, purity) = buyer_assay(data, component, inventory)?;
+    let quality_coefficient = purity.value.clamp(0.0, 1.0);
+    let quantity = mass_kg.value.max(0.0) * quality_coefficient;
     let demand_price_coefficient = market::price_coefficient(data, component, quantity)?;
     // Keep the original multiplication order for bit-exact legacy replay.
-    let value = base_price_per_kg
-        * report.mass_kg.value.max(0.0)
-        * quality_coefficient
-        * demand_price_coefficient;
+    let value =
+        base_price_per_kg * mass_kg.value.max(0.0) * quality_coefficient * demand_price_coefficient;
     require(
         value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,
         "invalid market valuation",
     )?;
     Ok(MarketQuote {
         component: component.into(),
-        mass_kg: report.mass_kg,
-        purity: report.nacl_mass_fraction,
+        mass_kg,
+        purity,
         quality_coefficient,
         base_price_per_kg,
         demand_price_coefficient,
@@ -1694,32 +1823,21 @@ fn city_quote(
         .find(|p| p.component == component)
         .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?
         .silver_per_kg;
-    let definition = data
-        .definitions
-        .iter()
-        .find(|d| d.component == component)
-        .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?;
-    let mut client = ChallengeSession::new(
-        definition.inspection_definition()?,
-        data.seed.wrapping_add(data.state.day),
-    )?;
-    let report = client.submit(&vessel(inventory))?;
-    let quality_coefficient = report.nacl_mass_fraction.value.clamp(0.0, 1.0);
-    let quantity = report.mass_kg.value.max(0.0) * quality_coefficient;
+    let (mass_kg, purity) = buyer_assay(data, component, inventory)?;
+    let quality_coefficient = purity.value.clamp(0.0, 1.0);
+    let quantity = mass_kg.value.max(0.0) * quality_coefficient;
     let demand_price_coefficient =
         market::city_price_coefficient(data, region, component, quantity)?;
-    let value = base_price_per_kg
-        * report.mass_kg.value.max(0.0)
-        * quality_coefficient
-        * demand_price_coefficient;
+    let value =
+        base_price_per_kg * mass_kg.value.max(0.0) * quality_coefficient * demand_price_coefficient;
     require(
         value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,
         "invalid market valuation",
     )?;
     Ok(MarketQuote {
         component: component.into(),
-        mass_kg: report.mass_kg,
-        purity: report.nacl_mass_fraction,
+        mass_kg,
+        purity,
         quality_coefficient,
         base_price_per_kg,
         demand_price_coefficient,
@@ -1748,6 +1866,35 @@ fn city_export_quote(
     )?;
     quote.amount = value.floor() as u64;
     Ok(quote)
+}
+
+/// An operating price of the save's configuration; an item added after the
+/// save was written (CH1b: the lead-chamber raw materials) takes the bundled
+/// price. The amount is booked in the replay log, so replay never reads it.
+fn operating_price(config: &EconomyConfig, item: &str) -> Result<f64, EconomyError> {
+    if let Some(p) = config.operating_prices.iter().find(|p| p.item == item) {
+        return Ok(p.silver_per_kg);
+    }
+    EconomyConfig::bundled()?
+        .operating_prices
+        .iter()
+        .find(|p| p.item == item)
+        .map(|p| p.silver_per_kg)
+        .ok_or_else(|| EconomyError::UnknownPrice(item.into()))
+}
+
+/// A reagent price of the save's configuration, else the bundled one (as
+/// `operating_price`).
+fn reagent_price(config: &EconomyConfig, formula: &str) -> Result<f64, EconomyError> {
+    let target = config::parse_formula(formula)?;
+    for c in [config, &EconomyConfig::bundled()?] {
+        for p in &c.reagent_prices {
+            if config::parse_formula(&p.formula)? == target {
+                return Ok(p.silver_per_mol);
+            }
+        }
+    }
+    Err(EconomyError::UnknownPrice(formula.into()))
 }
 
 fn rounded_cost(value: f64) -> Result<u64, EconomyError> {

@@ -113,6 +113,19 @@ pub struct CapacitySettings {
     /// Before BAL6 only: the fixed INDUSTRY crew (old saves keep it).
     pub industry: CrewSettings,
     pub crew_scaling: CrewScaling,
+    /// CH1b: the sulfur rating of lead-chamber works.
+    pub lead_chamber: LeadChamberRating,
+}
+/// CH1b: a lead-chamber works is rated by the sulfur it burns a day; its
+/// acid follows from the process (conversion) at that rate.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LeadChamberRating {
+    /// PILOT at design factor 1.
+    pub pilot_sulfur_kg_per_day: f64,
+    /// INDUSTRY / PILOT (as the soda trains' 100-fold envelope).
+    pub industry_ratio: f64,
+    pub note: String,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -173,10 +186,48 @@ impl CapacitySettings {
         self.pilot.validate()?;
         self.industry.validate()?;
         ensure(
+            self.lead_chamber.pilot_sulfur_kg_per_day.is_finite()
+                && self.lead_chamber.pilot_sulfur_kg_per_day > 0.0
+                && self.lead_chamber.industry_ratio.is_finite()
+                && self.lead_chamber.industry_ratio >= 1.0
+                && !self.lead_chamber.note.trim().is_empty(),
+            "invalid lead-chamber rating",
+        )?;
+        ensure(
             (1..=self.pilot.crew_per_shift).contains(&self.crew_scaling.minimum_per_shift)
                 && !self.crew_scaling.note.trim().is_empty(),
             "invalid crew scaling assumption",
         )
+    }
+    /// CH1b: the sulfur a lead-chamber works of `size` and design `factor`
+    /// burns a day.
+    pub fn lead_chamber_sulfur_kg_per_day(&self, size: FactorySize, factor: f64) -> Result<f64> {
+        validate_capacity_factor(factor)?;
+        let size_ratio = match size {
+            FactorySize::Pilot => 1.0,
+            FactorySize::Industry => self.lead_chamber.industry_ratio,
+        };
+        Ok(self.lead_chamber.pilot_sulfur_kg_per_day * size_ratio * factor)
+    }
+    /// CH1b: the capacity record of a lead-chamber works burning
+    /// `sulfur_kg_per_day` that makes `acid_kg_per_day` H2SO4 (100 %): the
+    /// sulfur rating is the only limit.
+    pub fn lead_chamber_capacity(
+        &self,
+        sulfur_kg_per_day: f64,
+        acid_kg_per_day: f64,
+    ) -> CapacityEvaluation {
+        let _ = sulfur_kg_per_day;
+        CapacityEvaluation {
+            product_kg_per_day: acid_kg_per_day,
+            design_limit_kg_per_day: acid_kg_per_day,
+            volume_limit_kg_per_day: acid_kg_per_day,
+            heat_limit_kg_per_day: acid_kg_per_day,
+            wet_bottleneck: "sulfur-rating".into(),
+            thermal_bottleneck: "sulfur-rating".into(),
+            unit_heat_limits: Vec::new(),
+            recovery_volume_limit_kg_per_day: None,
+        }
     }
     /// The fixed crew of a size before BAL6 (accepted in old saves only).
     pub fn legacy_crew(&self, size: FactorySize) -> &CrewSettings {

@@ -2,10 +2,9 @@
 //! daily upkeep, crews of waiting and paused factories, the water intake
 //! choice and the saved codes of why a factory did not produce. The values
 //! are provisional game settings (data/economy/operation.toml).
-use super::{FactoryDay, IdleReason, RefusalCause, Replenishment, Result, ensure};
+use super::{FactoryDay, FactoryMethod, IdleReason, RefusalCause, Replenishment, Result, ensure};
 use chemifacta_industry::Material;
 use chemifacta_logistics::NodeId;
-use chemifacta_process::soda::SodaRoute;
 use chemifacta_world::Position;
 use serde::{Deserialize, Serialize};
 
@@ -34,6 +33,8 @@ pub struct OperationSettings {
 pub struct FactoryUpkeep {
     pub sulfate: u64,
     pub ammonia: u64,
+    /// CH1b: lead-chamber (sulfuric acid) works.
+    pub lead_chamber: u64,
 }
 impl OperationSettings {
     pub fn from_toml(text: &str) -> Result<Self> {
@@ -62,6 +63,7 @@ impl OperationSettings {
             self.upkeep_percent_per_year <= 100
                 && self.factory_upkeep_per_mille_per_year.sulfate <= 1000
                 && self.factory_upkeep_per_mille_per_year.ammonia <= 1000
+                && self.factory_upkeep_per_mille_per_year.lead_chamber <= 1000
                 && (1..=1000).contains(&self.days_per_year)
                 && self.crew_reassembly_days <= 365
                 && (1..=20).contains(&self.intake_candidates)
@@ -80,10 +82,11 @@ impl OperationSettings {
     }
     /// BAL6 P5: daily upkeep of a factory of `route` built for
     /// `construction_silver`, rounded down to whole silver.
-    pub fn factory_upkeep_per_day(&self, route: SodaRoute, construction_silver: u64) -> u64 {
-        let rate = match route {
-            SodaRoute::Leblanc => self.factory_upkeep_per_mille_per_year.sulfate,
-            SodaRoute::Solvay => self.factory_upkeep_per_mille_per_year.ammonia,
+    pub fn factory_upkeep_per_day(&self, method: FactoryMethod, construction_silver: u64) -> u64 {
+        let rate = match method {
+            FactoryMethod::Sulfate => self.factory_upkeep_per_mille_per_year.sulfate,
+            FactoryMethod::Ammonia => self.factory_upkeep_per_mille_per_year.ammonia,
+            FactoryMethod::LeadChamber => self.factory_upkeep_per_mille_per_year.lead_chamber,
         };
         let year = u128::from(construction_silver) * u128::from(rate);
         (year / (1000 * u128::from(self.days_per_year))) as u64

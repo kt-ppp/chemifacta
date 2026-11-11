@@ -210,6 +210,7 @@ fn a_feed_with_no_open_route_names_the_flooded_road() {
                     detail: String::new(),
                 },
                 arrival_day: None,
+                acid_supply: None,
             },
             FeedDay {
                 port: "brine".into(),
@@ -220,6 +221,7 @@ fn a_feed_with_no_open_route_names_the_flooded_road() {
                     detail: String::new(),
                 },
                 arrival_day: None,
+                acid_supply: None,
             },
         ],
         wages_paid: true,
