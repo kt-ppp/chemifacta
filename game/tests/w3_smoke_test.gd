@@ -383,8 +383,8 @@ func port_sales() -> void:
 	check(sandbox.planet_audit().get("balanced", false), "planet balance after the port sales")
 
 
-## A port order is delivered from the region-2 warehouse; region 1's
-## warehouse is refused with the design's sentence.
+## A port order is delivered from the region-2 warehouse even with region 1
+## shown (P4a); while that warehouse is short, the design's sentence refuses it.
 func port_order() -> void:
 	var order := {}
 	for day in range(80):
@@ -413,32 +413,42 @@ func port_order() -> void:
 	check(destination != null and destination.text == tr("orders.refresh.destination") % [tr("planet.city.coastal_port"), tr("planet.region.coastal_port")], "destination: the port city (region 2)")
 	var texts := _texts(view)
 	check(texts.contains(tr("saved_text.order.client_glass_guild_city").format({"city": tr("planet.city.coastal_port")})) or texts.contains(tr("saved_text.order.client_soap_guild_city").format({"city": tr("planet.city.coastal_port")})), "the port client shown with the city name")
+	# P4a: the order is delivered from the port's warehouse whatever region is
+	# shown. Region 1 stays shown for the whole delivery.
+	check(region.set_region(1).get("ok", false), "show region 1")
+	var wording: String = tr("orders.submit.wrong_region") % [tr("planet.city.coastal_port"), tr("planet.region.coastal_port")]
+	var labelled := tr("sandbox_workspace.delivery_sources.label") % tr("planet.region.coastal_port")
+	if W3.warehouse_kg(sandbox, 2) < float(order.minimum_mass_kg):
+		# Not enough in the port warehouse yet: the design's sentence, refused, nothing changes.
+		var funds := int(sandbox.state().funds)
+		view.refresh()
+		var note := view.find_child("OrderWarehouseNote", true, false) as Label
+		check(note != null and note.text == wording, "the port warehouse holds no lot for the order: " + wording)
+		var refused: Dictionary = view.submit_vessel("warehouse")
+		check(not refused.get("ok", true) and str(refused.error.message) == wording and view.status_label.text == wording, "a short port warehouse is refused with the design wording")
+		check(int(sandbox.state().funds) == funds and W3.city_order(sandbox.state(), 2, "Na2CO3").state == "accepted", "the refusal changes nothing")
+		await shot("order-destination")
+	else:
+		check(false, "the port warehouse is short of the order before production (test premise)")
+	# A bench vessel (region 1's laboratory) is not offered and is refused.
+	var bench: Dictionary = sandbox.submit_order(str(order.id), "test-c")
+	check(not bench.get("ok", true) and str(bench.error.message) == wording, "a bench vessel (region 1) is refused too")
+	check(sandbox.delivery_sources(str(order.id)).all(func(item): return item.id == "warehouse"), "only the port warehouse is offered for a port order")
 	# Enough soda ash for the order in the port warehouse.
 	if not check(_produce(float(order.minimum_mass_kg) * 1.05), "port stock for the order"): return
-	# From region 1: refused, nothing changes.
-	check(region.set_region(1).get("ok", false), "show region 1")
-	var funds := int(sandbox.state().funds)
-	var wording: String = tr("orders.submit.wrong_region") % [tr("planet.city.coastal_port"), tr("planet.region.coastal_port")]
-	var refused: Dictionary = view.submit_vessel("warehouse")
-	check(not refused.get("ok", true) and str(refused.error.message) == wording and view.status_label.text == wording, "a region-1 lot is refused with the design wording")
-	check(int(sandbox.state().funds) == funds and W3.city_order(sandbox.state(), 2, "Na2CO3").state == "accepted", "the refusal changes nothing")
-	await shot("order-destination")
-	var bench: Dictionary = sandbox.submit_order(str(order.id), "test-c")
-	check(not bench.get("ok", true) and str(bench.error.message) == refused.error.message, "a bench vessel (region 1) is refused too")
-	# From region 2: delivered.
-	check(region.set_region(2).get("ok", false), "show region 2 for the delivery")
+	check(int(region.region) == 1, "region 1 still shown for the delivery")
 	var stock := W3.warehouse_kg(sandbox, 2)
 	view.refresh()
+	check(view.find_child("OrderWarehouseNote", true, false) == null, "no warehouse note once the port holds the lot")
 	# W3.1: the warehouse source names its region (「倉庫（オルデ湾）」).
 	var source := view.find_child("SubmissionVessel", true, false) as OptionButton
-	var labelled := tr("sandbox_workspace.delivery_sources.label") % tr("planet.region.coastal_port")
 	check(source != null and range(source.item_count).any(func(i): return source.get_item_text(i) == labelled), "delivery source: " + labelled)
 	if source != null:
 		for index in range(source.item_count):
 			if source.get_item_text(index) == labelled: source.select(index)
 	await shot("order", "w3_1")
 	var delivered: Dictionary = view.submit_vessel("warehouse")
-	check(delivered.get("ok", false) and int(delivered.get("credited_funds", 0)) == int(order.reward), "delivered from the region-2 warehouse: %s" % JSON.stringify(delivered.get("failure_messages", delivered.get("error", {}))))
+	check(delivered.get("ok", false) and int(delivered.get("credited_funds", 0)) == int(order.reward), "delivered from the region-2 warehouse with region 1 shown: %s" % JSON.stringify(delivered.get("failure_messages", delivered.get("error", {}))))
 	check(stock > 0.0 and W3.warehouse_kg(sandbox, 2) == 0.0, "the region-2 lot was consumed")
 	check(sandbox.planet_audit().get("balanced", false), "planet balance after the delivery")
 

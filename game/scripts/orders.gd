@@ -118,7 +118,15 @@ func refresh() -> void:
 		submit.name = "SubmitChallenge" # Retained for M6 capture/test helpers.
 		submit.theme_type_variation = "AccentButton"
 		submit.disabled = _vessel.item_count == 0
-		if submit.disabled:
+		# P4a: an order of another region's city is delivered only from that
+		# region's warehouse; say so while it holds no lot for the order.
+		var source := Bar.workspace(self)
+		var where := int(state.get("region", 1))
+		if where != 1 and source != null and source.has_method("warehouse_meets") and not source.call("warehouse_meets", state):
+			var note := View.label(source.call("wrong_region_text", where), "MutedLabel", true)
+			note.name = "OrderWarehouseNote"
+			_submission.add_child(note)
+		elif submit.disabled:
 			_submission.add_child(View.label(tr("orders.refresh.label_6"), "MutedLabel", true))
 	_history = View.column(_detail)
 	var reports: Array = state.get("inspections", []).duplicate()

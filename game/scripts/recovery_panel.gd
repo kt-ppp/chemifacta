@@ -33,20 +33,13 @@ var absorber_design: VBoxContainer
 var prediction_text: Label
 var tower_result: Label
 
+## P4a: placed under the screen heading over a dimmed screen (overlay_panel.gd).
 static func open(parent: Node, context: String = "lab") -> Control:
-	var layer := CanvasLayer.new()
-	layer.layer = 20
-	parent.add_child(layer)
 	var panel := new()
 	panel.theme = preload("res://themes/instrument.tres")
 	panel.mode = context
 	panel.name = "AmmoniaRecoveryPanel"
-	layer.add_child(panel)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	panel.offset_left = 32
-	panel.offset_top = 68
-	panel.offset_right = -32
-	panel.offset_bottom = -24
+	preload("res://scripts/overlay_panel.gd").mount(parent, panel)
 	return panel
 
 func _ready() -> void:

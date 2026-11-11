@@ -56,20 +56,13 @@ var study_result: Label
 var right_scroll: ScrollContainer
 var result: Dictionary = {}
 
+## P4a: placed under the screen heading over a dimmed screen (overlay_panel.gd).
 static func open(parent: Node, context: String = "lab") -> Control:
-	var layer := CanvasLayer.new()
-	layer.layer = 20
-	parent.add_child(layer)
 	var panel := new()
 	panel.theme = preload("res://themes/instrument.tres")
 	panel.mode = context
 	panel.name = "SulfuricAcidPanel"
-	layer.add_child(panel)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	panel.offset_left = 32
-	panel.offset_top = 68
-	panel.offset_right = -32
-	panel.offset_bottom = -24
+	preload("res://scripts/overlay_panel.gd").mount(parent, panel)
 	return panel
 
 func _ready() -> void:
@@ -388,7 +381,16 @@ func refresh() -> void:
 	if "precipitate_dissolved" in codes: precipitate_result.text = tr("sulfuric_panel.observation.precipitate_dissolved")
 	elif "precipitate_remained" in codes: precipitate_result.text = tr("sulfuric_panel.observation.precipitate_remained")
 	elif state.get("precipitate_tested", false): precipitate_result.text = tr("research_notebook.prediction_dialog.text_4")
-	titration_result.text = "" if state.get("ph") == null or state.get("used_ml") == null else tr("sulfuric_panel.endpoint_reading") % ["%.2f" % float(state.ph), "%.2f" % float(state.used_ml)]
+	# P4a: no reading before the first titration; afterwards only the latest
+	# reading. The end point used by 「硫酸になった割合を計算する」 is that
+	# burette reading (the calculation refuses any other), so its input is not
+	# shown as a second, stale 「終点までの滴下量」 line.
+	var titrated: bool = state.get("ph") != null and state.get("used_ml") != null
+	titration_result.text = tr("sulfuric_panel.endpoint_reading") % ["%.2f" % float(state.ph), "%.2f" % float(state.used_ml)] if titrated else ""
+	titration_result.visible = titrated
+	if titrated: endpoint.set_value_no_signal(float(state.used_ml))
+	endpoint.visible = false
+	_label_of(endpoint).visible = false
 	var fraction: Variant = state.get("fraction")
 	fraction_result.text = ""
 	if fraction is Dictionary and state.get("sulfur_basis_mol") != null:
