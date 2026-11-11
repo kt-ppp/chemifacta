@@ -376,3 +376,108 @@ fn absorber_tests_and_old_notebooks() {
             .is_err()
     );
 }
+
+/// CH1b: a works day's calibrated reading (as the host's instrument gives it).
+fn works_reading(instrument: &str, value: f64) -> chemifacta_lab::Measurement {
+    chemifacta_lab::Measurement {
+        vessel: "factory-1-day-5".into(),
+        instrument: instrument.into(),
+        time_s: 86_400.0,
+        value,
+        unit: Unit::Fraction,
+        resolution: 0.001,
+        standard_uncertainty: 0.001 / 12.0_f64.sqrt(),
+        maximum_error: 0.0005,
+        calibration: chemifacta_lab::Calibration::Calibrated,
+    }
+}
+
+#[test]
+fn works_days_are_prediction_bases_like_pilot_records() {
+    use chemifacta_research::sulfuric_acid::{FACTORY_CONVERSION, FACTORY_NITRE};
+    let conditions = LeadChamberPilotConditions::default();
+    let mut notebook = Notebook::default();
+    let query = LeadChamberQuery::plant(
+        &LeadChamberPilotConditions {
+            chamber_volume_m3: 1200.0,
+            ..conditions
+        },
+        1000.0,
+    );
+    assert_eq!(
+        notebook.predict_lead_chamber(&query),
+        LeadChamberPrediction::Unmeasured
+    );
+    // A works reading on another instrument is refused.
+    assert!(
+        notebook
+            .clone()
+            .insert_lead_chamber_factory(
+                conditions,
+                1000.0,
+                works_reading(acid::PILOT_CONVERSION, 0.999),
+                works_reading(FACTORY_NITRE, 0.08),
+                metadata(1, 5, "鉛室法"),
+            )
+            .is_err()
+    );
+    let id = notebook
+        .insert_lead_chamber_factory(
+            conditions,
+            1000.0,
+            works_reading(FACTORY_CONVERSION, 0.999),
+            works_reading(FACTORY_NITRE, 0.08),
+            metadata(1, 5, "鉛室法"),
+        )
+        .unwrap();
+    assert_eq!(
+        notebook.lead_chamber_factory(id),
+        Some((&conditions, 1000.0))
+    );
+    // Not a pilot record: it cannot be a claim's pilot evidence.
+    assert!(notebook.sulfuric_pilot_conditions(id).is_none());
+    // The same scale-free point at the works' or another size: the reading.
+    for (volume, sulfur) in [(1200.0, 1000.0), (120.0, 100.0)] {
+        let plant = LeadChamberQuery::plant(
+            &LeadChamberPilotConditions {
+                chamber_volume_m3: volume,
+                ..conditions
+            },
+            sulfur,
+        );
+        match notebook.predict_lead_chamber(&plant) {
+            LeadChamberPrediction::Estimate {
+                conversion,
+                nitre_per_100_sulfur,
+                records,
+                ..
+            } => {
+                assert_eq!(conversion, 0.999);
+                assert!((nitre_per_100_sulfur - 8.0).abs() < 1e-9);
+                assert_eq!(records, vec![id]);
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+    // Other towers: no basis.
+    let towers = LeadChamberQuery::plant(
+        &LeadChamberPilotConditions {
+            glover: true,
+            chamber_volume_m3: 1200.0,
+            ..conditions
+        },
+        1000.0,
+    );
+    assert_eq!(
+        notebook.predict_lead_chamber(&towers),
+        LeadChamberPrediction::Unsupported
+    );
+    // The notebook keeps the works day through a save.
+    let bytes = serde_json::to_vec(&notebook).unwrap();
+    let loaded: Notebook = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(loaded, notebook);
+    assert_eq!(
+        loaded.predict_lead_chamber(&query),
+        notebook.predict_lead_chamber(&query)
+    );
+}

@@ -5,6 +5,11 @@ pub const CHLORIDE_SOURCE: &str = "https://www.who.int/docs/default-source/wash-
 pub const PH_SOURCE: &str =
     "https://www.epa.gov/sdwa/secondary-drinking-water-standards-guidance-nuisance-chemicals";
 pub const HCL_SOURCE: &str = "https://iris.epa.gov/ChemicalLanding/&substance_nmbr=396";
+/// CH1b: WHO global air quality guidelines (2021), ISBN 9789240034228,
+/// recommended AQG levels: SO2 24-hour 40 ug/m3; NO2 24-hour 25 ug/m3
+/// (annual 10). Values confirmed on secondary reports of the publication
+/// (the PDF was not reachable by an automated request; docs/economy/CH1b-sources.md).
+pub const WHO_AQG_SOURCE: &str = "https://www.who.int/publications/i/item/9789240034228";
 pub const CALCIUM_SOURCE: &str = "https://cdn.who.int/media/docs/default-source/wash-documents/wash-chemicals/hardness-fs-new.pdf";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -52,6 +57,9 @@ pub struct CityIndicators {
     pub water_node: u32,
     pub water: WaterIndicators,
     pub hcl_air: Indicator,
+    /// CH1b: sulfur dioxide and nitrogen dioxide in the air.
+    pub so2_air: Indicator,
+    pub no2_air: Indicator,
 }
 
 pub fn water_indicators(stock: &Stock) -> Result<WaterIndicators> {
@@ -202,13 +210,50 @@ impl Environment {
         )
     }
     pub fn hcl_air_indicator(&self, position: Point) -> Result<Indicator> {
+        Ok(indicator(
+            self.air_ug_m3(position, "HCl")?,
+            "ug/m3",
+            None,
+            Some(20.0),
+            HCL_SOURCE,
+            "EPA IRIS chronic inhalation RfC 0.02 mg/m3 = 20 ug/m3; comparison to modelled daily stationary rate is screening only, not an acute limit or a chronic exposure assessment.",
+        ))
+    }
+    /// CH1b: sulfur dioxide at ground level (the same plume model as HCl,
+    /// with SO2's dry and wet removal).
+    pub fn so2_air_indicator(&self, position: Point) -> Result<Indicator> {
+        Ok(indicator(
+            self.air_ug_m3(position, "SO2")?,
+            "ug/m3",
+            None,
+            Some(40.0),
+            WHO_AQG_SOURCE,
+            "WHO 2021 AQG level, 24-hour mean 40 ug/m3 (99th percentile); comparison to the modelled steady daily rate is screening only.",
+        ))
+    }
+    /// CH1b: nitrogen dioxide at ground level. The air model removes no NO2
+    /// and does not convert NO to NO2 in the plume (a conservative and
+    /// incomplete screening value).
+    pub fn no2_air_indicator(&self, position: Point) -> Result<Indicator> {
+        Ok(indicator(
+            self.air_ug_m3(position, "NO2")?,
+            "ug/m3",
+            None,
+            Some(25.0),
+            WHO_AQG_SOURCE,
+            "WHO 2021 AQG level, 24-hour mean 25 ug/m3 (annual 10); NO is not oxidised in the modelled plume and NO2 is not removed: screening only.",
+        ))
+    }
+    /// Ground concentration of `formula` from today's plumes (None: near a
+    /// source or beyond the model's range downwind).
+    fn air_ug_m3(&self, position: Point, formula: &str) -> Result<Option<f64>> {
         let mut concentration = 0.0;
         let mut unavailable = false;
         for plume in &self.last_plumes {
-            if !plume.emitted.iter().map(|(c, _)| c).any(|c| c.is("HCl")) {
+            if !plume.emitted.iter().map(|(c, _)| c).any(|c| c.is(formula)) {
                 continue;
             }
-            match self.air.ground_ug_m3(plume, position, "HCl")? {
+            match self.air.ground_ug_m3(plume, position, formula)? {
                 Some(c) => concentration += c,
                 None => {
                     // Upwind means zero contribution in this steady plume;
@@ -221,14 +266,7 @@ impl Environment {
                 }
             }
         }
-        Ok(indicator(
-            (!unavailable).then_some(concentration),
-            "ug/m3",
-            None,
-            Some(20.0),
-            HCL_SOURCE,
-            "EPA IRIS chronic inhalation RfC 0.02 mg/m3 = 20 ug/m3; comparison to modelled daily stationary rate is screening only, not an acute limit or a chronic exposure assessment.",
-        ))
+        Ok((!unavailable).then_some(concentration))
     }
     pub fn city_indicators(&self) -> Result<Vec<CityIndicators>> {
         self.intakes
@@ -239,6 +277,8 @@ impl Environment {
                     water_node: intake.water_node,
                     water: self.water_indicators(intake.water_node)?,
                     hcl_air: self.hcl_air_indicator(self.nodes[&intake.water_node].position)?,
+                    so2_air: self.so2_air_indicator(self.nodes[&intake.water_node].position)?,
+                    no2_air: self.no2_air_indicator(self.nodes[&intake.water_node].position)?,
                 })
             })
             .collect()

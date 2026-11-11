@@ -1482,6 +1482,8 @@ fn material_name(m: Material) -> &'static str {
         Material::SolidWaste => "solid_waste",
         Material::LiquidWaste => "liquid_waste",
         Material::RecoveredAcid => "recovered_acid",
+        Material::Pyrite => "pyrite",
+        Material::Nitre => "nitre",
     }
 }
 fn material_label(material: Material) -> &'static str {
@@ -1504,6 +1506,9 @@ fn material_label(material: Material) -> &'static str {
         Material::RecoveredAcid => {
             crate::translation::source("RUST_INDUSTRY_MATERIAL_RECOVERED_ACID")
         }
+        // CH1b: the mineral names of the catalog until CH1c-2 words them.
+        Material::Pyrite => crate::translation::source("RUST_WORLD_MINERAL_PYRITE"),
+        Material::Nitre => crate::translation::source("RUST_WORLD_MINERAL_NITRATINE"),
     }
 }
 fn geology_name(g: Geology) -> &'static str {

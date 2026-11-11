@@ -38,7 +38,18 @@ pub(crate) enum SulfuricRun {
     BellJar(RecordedBellJar),
     Pilot(LeadChamberPilotConditions),
     Absorber(NitrousTestConditions),
+    /// CH1b: one day of a lead-chamber works (pilot-basis conditions and the
+    /// works' sulfur rating).
+    Factory {
+        conditions: LeadChamberPilotConditions,
+        sulfur_kg_per_day: f64,
+    },
 }
+
+/// CH1b: the readings of a lead-chamber works day the host imports (R1's
+/// factory rule: actual production days only, never a quote).
+pub const FACTORY_CONVERSION: &str = "factory-lead-chamber-conversion";
+pub const FACTORY_NITRE: &str = "factory-lead-chamber-nitre";
 
 /// Same absorber test tower (internals and temperature; the blank flag is
 /// the test gas, not the tower).
@@ -74,6 +85,13 @@ fn recorded_run(steps: &[PlayerOperation]) -> Result<SulfuricRun, ResearchError>
             PlayerOperation::TestNitrousAbsorber { conditions } => {
                 runs.push(SulfuricRun::Absorber(*conditions))
             }
+            PlayerOperation::RecordLeadChamberFactory {
+                conditions,
+                sulfur_kg_per_day,
+            } => runs.push(SulfuricRun::Factory {
+                conditions: *conditions,
+                sulfur_kg_per_day: *sulfur_kg_per_day,
+            }),
             _ => {}
         }
     }
@@ -89,14 +107,15 @@ fn recorded_run(steps: &[PlayerOperation]) -> Result<SulfuricRun, ResearchError>
 }
 
 /// Readings of one pilot record: (conversion, nitre per 100 S), calibrated.
+/// CH1b: a works day's readings count the same way.
 fn pilot_readings(record: &NotebookRecord) -> Option<(Quantity, Quantity)> {
-    let find = |instrument: &str| {
+    let find = |instruments: [&str; 2]| {
         record
             .steps
             .iter()
             .flat_map(|s| &s.report.measurements)
             .find(|m| {
-                m.instrument == instrument
+                instruments.contains(&m.instrument.as_str())
                     && m.unit == Unit::Fraction
                     && m.calibration == Calibration::Calibrated
                     && m.value.is_finite()
@@ -104,7 +123,7 @@ fn pilot_readings(record: &NotebookRecord) -> Option<(Quantity, Quantity)> {
             })
             .map(Quantity::from)
     };
-    find(acid::PILOT_CONVERSION).zip(find(acid::PILOT_NITRE))
+    find([acid::PILOT_CONVERSION, FACTORY_CONVERSION]).zip(find([acid::PILOT_NITRE, FACTORY_NITRE]))
 }
 
 /// One pilot record's (record, conversion, nitre per 100 S) readings.
@@ -253,14 +272,92 @@ impl Notebook {
     }
 
     /// Recorded pilot bases (record, query), for screens that list them.
+    /// CH1b: works days imported by the host are bases too (their pilot-basis
+    /// conditions are scale-free like the pilot's).
     pub fn lead_chamber_records(&self) -> Vec<(RecordId, LeadChamberQuery)> {
         self.sulfuric_runs()
             .iter()
             .filter_map(|(id, run)| match run {
-                SulfuricRun::Pilot(c) => Some((*id, LeadChamberQuery::pilot(c))),
+                SulfuricRun::Pilot(c) | SulfuricRun::Factory { conditions: c, .. } => {
+                    Some((*id, LeadChamberQuery::pilot(c)))
+                }
                 _ => None,
             })
             .collect()
+    }
+    /// CH1b: the works (pilot-basis conditions, sulfur rating) of a recorded
+    /// works day.
+    pub fn lead_chamber_factory(
+        &self,
+        record: RecordId,
+    ) -> Option<(&LeadChamberPilotConditions, f64)> {
+        match self.sulfuric_runs().get(&record)? {
+            SulfuricRun::Factory {
+                conditions,
+                sulfur_kg_per_day,
+            } => Some((conditions, *sulfur_kg_per_day)),
+            _ => None,
+        }
+    }
+    /// CH1b (CH1c1.md §11, R1's `insert_recovery_factory`): one actual day of
+    /// a lead-chamber works, read by the host's calibrated instruments
+    /// (「硫酸になった割合」 and the nitre per 100 sulfur, fractions). It is a
+    /// basis of `predict_lead_chamber` like a pilot record; it is never pilot
+    /// evidence of a claim. The host must never import a quote or a day the
+    /// works did not produce.
+    pub fn insert_lead_chamber_factory(
+        &mut self,
+        conditions: LeadChamberPilotConditions,
+        sulfur_kg_per_day: f64,
+        conversion: chemifacta_lab::Measurement,
+        nitre: chemifacta_lab::Measurement,
+        metadata: RecordMetadata,
+    ) -> Result<RecordId, ResearchError> {
+        conditions.validate().map_err(lab_error)?;
+        require(
+            sulfur_kg_per_day.is_finite() && sulfur_kg_per_day > 0.0,
+            "works sulfur rating",
+        )?;
+        for (m, instrument) in [(&conversion, FACTORY_CONVERSION), (&nitre, FACTORY_NITRE)] {
+            require(
+                m.instrument == instrument
+                    && m.unit == Unit::Fraction
+                    && m.calibration == Calibration::Calibrated
+                    && m.value.is_finite()
+                    && m.value >= 0.0
+                    && m.maximum_error > 0.0,
+                "a works day needs calibrated uncertain readings",
+            )?;
+        }
+        let id = metadata.id;
+        let record = NotebookRecord::from_player_steps(
+            metadata,
+            vec![NotebookStep {
+                operation: PlayerOperation::RecordLeadChamberFactory {
+                    conditions,
+                    sulfur_kg_per_day,
+                },
+                report: chemifacta_lab::PlayerReport {
+                    time_s: conversion.time_s,
+                    measurements: vec![conversion, nitre],
+                    indicator: None,
+                    observations: vec![],
+                    notices: vec![],
+                },
+            }],
+        )?;
+        let mut next = self.clone();
+        next.insert_record(record)?;
+        next.sulfuric_runs_mut().insert(
+            id,
+            SulfuricRun::Factory {
+                conditions,
+                sulfur_kg_per_day,
+            },
+        );
+        next.validate_sulfuric_runs()?;
+        *self = next;
+        Ok(id)
     }
 
     pub(crate) fn validate_sulfuric_runs(&self) -> Result<(), ResearchError> {
@@ -276,7 +373,7 @@ impl Notebook {
                 recorded_run(record.procedure.operations())? == *run,
                 "sulfuric-acid sidecar disagrees with the recorded operation",
             )?;
-            if let SulfuricRun::Pilot(c) = run {
+            if let SulfuricRun::Pilot(c) | SulfuricRun::Factory { conditions: c, .. } = run {
                 c.validate().map_err(lab_error)?;
             }
         }

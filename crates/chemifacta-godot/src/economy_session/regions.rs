@@ -764,7 +764,10 @@ impl EconomySession {
                 .submit_order_in(&id.to_string(), &material, n)
                 .map_err(econ_error)?;
             if report.consume_submission {
-                consume_product(&mut remote.runtime)?;
+                consume_product(
+                    &mut remote.runtime,
+                    chemifacta_economy::regional::FactoryProduct::SodaAsh,
+                )?;
             }
             let conditions = next
                 .economy
@@ -1013,8 +1016,8 @@ impl EconomySession {
             };
         }
         response((|| {
-            // Outside region 1 a warehouse holds soda ash only.
-            if component != "Na2CO3" {
+            // Outside region 1 a warehouse holds soda ash (CH1b: or acid).
+            if component != "Na2CO3" && component != "H2SO4" {
                 return Err(crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT").into());
             }
             let remote = self.remote(n)?;
@@ -1042,7 +1045,7 @@ impl EconomySession {
             };
         }
         response((|| {
-            if component != "Na2CO3" {
+            if component != "Na2CO3" && component != "H2SO4" {
                 return Err(crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT").into());
             }
             let mut remote = self.remote(n)?;

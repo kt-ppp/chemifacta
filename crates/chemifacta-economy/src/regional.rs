@@ -1673,6 +1673,54 @@ impl RegionalIndustry {
         }
         Ok(sources)
     }
+    /// CH1b: where factory `id`'s acid port would take its next lot from now
+    /// (None when the factory takes no acid).
+    pub fn factory_acid_supply(&self, id: u64) -> Result<Option<AcidSupply>> {
+        let factory = self
+            .factories
+            .get(&id)
+            .ok_or_else(|| error("missing factory"))?;
+        let Some(feed) = factory
+            .feeds
+            .iter()
+            .find(|f| f.material == Material::SulfuricAcid)
+        else {
+            return Ok(None);
+        };
+        let h2so4 = Chemical::new("H2SO4", Phase::Liquid)?;
+        let need = feed.daily_stock.mass(&h2so4).0;
+        Ok(Some(
+            self.acid_sources_for(factory, need)?
+                .first()
+                .copied()
+                .unwrap_or(AcidSupply::Merchant),
+        ))
+    }
+    /// CH1b: the own acid sources of `factory`'s acid port in the order they
+    /// are used (`procure_own_acid`): the region's lead-chamber warehouses by
+    /// factory id (the factory's own included), then the depot.
+    fn acid_sources_for(&self, factory: &Factory, need: u128) -> Result<Vec<AcidSupply>> {
+        let h2so4 = Chemical::new("H2SO4", Phase::Liquid)?;
+        let mut sources = Vec::new();
+        if factory.product() == FactoryProduct::SulfuricAcid
+            && self
+                .warehouse
+                .get(&factory.id)
+                .is_some_and(|w| w.mass(&h2so4).0 >= need)
+        {
+            sources.push(AcidSupply::Warehouse {
+                factory: factory.id,
+            });
+        }
+        sources.extend(self.own_acid_sources(need)?);
+        sources.sort_by_key(|s| match s {
+            AcidSupply::Warehouse { factory } => (0, *factory),
+            AcidSupply::Depot => (1, 0),
+            AcidSupply::Merchant => (2, 0),
+        });
+        sources.dedup();
+        Ok(sources)
+    }
     /// CH1b: where `feed` (an acid feed) would take its next lot from now.
     fn acid_supply_for(&self, feed: &Feed, _today: Option<u64>) -> Result<AcidSupply> {
         let h2so4 = Chemical::new("H2SO4", Phase::Liquid)?;
@@ -3325,24 +3373,7 @@ impl RegionalIndustry {
         if need == 0 {
             return Ok(OwnAcid::NotAvailable);
         }
-        let mut sources = Vec::new();
-        if factory.product() == FactoryProduct::SulfuricAcid
-            && self
-                .warehouse
-                .get(&factory.id)
-                .is_some_and(|w| w.mass(&h2so4).0 >= need)
-        {
-            sources.push(AcidSupply::Warehouse {
-                factory: factory.id,
-            });
-        }
-        sources.extend(self.own_acid_sources(need)?);
-        sources.sort_by_key(|s| match s {
-            AcidSupply::Warehouse { factory } => (0, *factory),
-            AcidSupply::Depot => (1, 0),
-            AcidSupply::Merchant => (2, 0),
-        });
-        for source in sources {
+        for source in self.acid_sources_for(factory, need)? {
             let (from, stock) = match source {
                 AcidSupply::Warehouse { factory: w } => (
                     if w == factory.id {

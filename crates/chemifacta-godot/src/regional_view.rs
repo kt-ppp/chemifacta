@@ -153,6 +153,9 @@ pub(crate) fn material_label(material: Material) -> &'static str {
         Material::SolidWaste => source("RUST_REGIONAL_MATERIAL_RESIDUE"),
         Material::LiquidWaste => source("RUST_REGIONAL_MATERIAL_WASTE"),
         Material::RecoveredAcid => source("RUST_REGIONAL_MATERIAL_RECOVERED_ACID"),
+        // CH1b: the mineral names of the catalog until CH1c-2 words them.
+        Material::Pyrite => source("RUST_WORLD_MINERAL_PYRITE"),
+        Material::Nitre => source("RUST_WORLD_MINERAL_NITRATINE"),
     }
 }
 /// Display name of a factory method (`method`). Screens match `method_code`.
@@ -160,6 +163,9 @@ pub(crate) fn method_name(method: FactoryMethod) -> &'static str {
     match method {
         FactoryMethod::Sulfate => crate::translation::source("RUST_INDUSTRY_ROUTE_SULFATE"),
         FactoryMethod::Ammonia => crate::translation::source("RUST_INDUSTRY_ROUTE_AMMONIA"),
+        // CH1b: TODO(仮) the catalog has no 「鉛室法」 route key yet (CH1c-2):
+        // the screen looks up `method_code` "lead_chamber".
+        FactoryMethod::LeadChamber => "lead_chamber",
     }
 }
 /// Stable codes for the screen to look up its own wording.
@@ -167,6 +173,7 @@ fn method_code(method: chemifacta_economy::regional::FactoryMethod) -> &'static 
     match method {
         chemifacta_economy::regional::FactoryMethod::Sulfate => "sulfate",
         chemifacta_economy::regional::FactoryMethod::Ammonia => "ammonia",
+        chemifacta_economy::regional::FactoryMethod::LeadChamber => "lead_chamber",
     }
 }
 /// OPS1 status code of a factory: its player state (paused, crew being
@@ -261,29 +268,82 @@ pub(crate) fn industry_view(
         );
     }
     if let Some(runtime) = runtime {
-        let mut mass = 0.0;
-        for stock in runtime.warehouse().values() {
-            mass += stock.total().map_err(|e| e.to_string())?.0 as f64 / 1e9;
-        }
-        // W3: soda ash received from other regions is sold and delivered too.
-        if let Some(stock) = runtime.depot().get("soda_ash") {
-            mass += stock.total().map_err(|e| e.to_string())?.0 as f64 / 1e9;
-        }
-        if mass > 0.0 {
-            warehouse.push(json!({"component":"Na2CO3","label":crate::translation::source("RUST_REGIONAL_MATERIAL_SODA"),"mass_kg":mass,"purity":Value::Null}));
+        use chemifacta_economy::regional::FactoryProduct;
+        for (product, label) in [
+            (FactoryProduct::SodaAsh, "RUST_REGIONAL_MATERIAL_SODA"),
+            // CH1b: the region's sulfuric acid (lead-chamber warehouses and
+            // acid received from other regions).
+            (FactoryProduct::SulfuricAcid, "RUST_REGIONAL_MATERIAL_ACID"),
+        ] {
+            let mut mass = 0.0;
+            for (_, stock) in product_warehouses(runtime, product) {
+                mass += stock.total().map_err(|e| e.to_string())?.0 as f64 / 1e9;
+            }
+            // W3: the product received from other regions is sold and
+            // delivered too.
+            if let Some(stock) = runtime.depot().get(product.cargo()) {
+                mass += stock.total().map_err(|e| e.to_string())?.0 as f64 / 1e9;
+            }
+            if mass > 0.0 {
+                let label = match label {
+                    "RUST_REGIONAL_MATERIAL_SODA" => {
+                        crate::translation::source("RUST_REGIONAL_MATERIAL_SODA")
+                    }
+                    _ => crate::translation::source("RUST_REGIONAL_MATERIAL_ACID"),
+                };
+                warehouse.push(json!({"component":product.component(),"label":label,"mass_kg":mass,"purity":Value::Null}));
+            }
         }
     }
     Ok(
         json!({"ok":true,"factories":factories,"warehouse":warehouse,"regional_enabled":runtime.is_some()}),
     )
 }
-pub(crate) fn warehouse_vessel(runtime: &RegionalIndustry) -> Result<Vessel, String> {
-    let mut result = Vessel::empty(VesselSpec::beaker(1e6));
-    // Factory warehouses, then soda ash received from other regions (W3).
-    for stock in runtime
+/// The product of a market component (CH1b: sulfuric acid; else soda ash).
+pub(crate) fn product_of(component: &str) -> chemifacta_economy::regional::FactoryProduct {
+    use chemifacta_economy::regional::FactoryProduct;
+    if component == FactoryProduct::SulfuricAcid.component() {
+        FactoryProduct::SulfuricAcid
+    } else {
+        FactoryProduct::SodaAsh
+    }
+}
+/// The warehouses of the factories making `product` (CH1b: a soda sale
+/// never takes acid lots, nor an acid sale soda).
+pub(crate) fn product_warehouses(
+    runtime: &RegionalIndustry,
+    product: chemifacta_economy::regional::FactoryProduct,
+) -> impl Iterator<Item = (u64, &Stock)> {
+    runtime
         .warehouse()
-        .values()
-        .chain(runtime.depot().get("soda_ash"))
+        .iter()
+        .filter(move |(id, _)| {
+            runtime
+                .factories()
+                .get(id)
+                .is_some_and(|f| f.product() == product)
+        })
+        .map(|(id, s)| (*id, s))
+}
+pub(crate) fn warehouse_vessel(runtime: &RegionalIndustry) -> Result<Vessel, String> {
+    product_vessel(
+        runtime,
+        chemifacta_economy::regional::FactoryProduct::SodaAsh,
+    )
+}
+/// A region's whole stock of `product` (its factories' warehouses, then the
+/// lots received from other regions) as one lot. Soda ash is a dry solid
+/// lot; acid keeps its phases (a liquid for the buyer's acid assay).
+pub(crate) fn product_vessel(
+    runtime: &RegionalIndustry,
+    product: chemifacta_economy::regional::FactoryProduct,
+) -> Result<Vessel, String> {
+    use chemifacta_economy::regional::FactoryProduct;
+    let mut result = Vessel::empty(VesselSpec::beaker(1e6));
+    // Factory warehouses, then the product received from other regions (W3).
+    for stock in product_warehouses(runtime, product)
+        .map(|(_, s)| s)
+        .chain(runtime.depot().get(product.cargo()))
     {
         let elements = ElementTable::builtin().map_err(|e| e.to_string())?;
         for (c, m) in stock.entries() {
@@ -295,12 +355,23 @@ pub(crate) fn warehouse_vessel(runtime: &RegionalIndustry) -> Result<Vessel, Str
                     .molar_mass(&elements)
                     .map_err(|e| e.to_string())?
                     .0;
-            if let Some(old) = result.inventory.iter_mut().find(|n| n.formula == formula) {
+            let phase = match (product, c.phase()) {
+                (FactoryProduct::SodaAsh, _) => chemifacta_lab::Phase::Solid,
+                (_, chemifacta_environment::Phase::Solid) => chemifacta_lab::Phase::Solid,
+                (_, chemifacta_environment::Phase::Liquid) => chemifacta_lab::Phase::Liquid,
+                (_, chemifacta_environment::Phase::Gas) => chemifacta_lab::Phase::Gas,
+                (_, chemifacta_environment::Phase::Aqueous) => chemifacta_lab::Phase::Aqueous,
+            };
+            if let Some(old) = result
+                .inventory
+                .iter_mut()
+                .find(|n| n.formula == formula && n.phase == phase)
+            {
                 old.mol += mol;
             } else {
                 result.inventory.push(ChemicalAmount {
                     formula,
-                    phase: chemifacta_lab::Phase::Solid,
+                    phase,
                     mol,
                 });
             }
@@ -373,7 +444,7 @@ pub(crate) fn environment_view(
                     "hcl_ug_m3":Value::Null,"outside_reference":if is_lake{None}else{i.chloride.outside_reference},"mass_kg":0.0}));
             }
         }
-        "air" => {
+        "air" | "air_so2" | "air_no2" => {
             let extent = map.extent_m;
             let mut positions: BTreeSet<(i64, i64)> = (0..=extent)
                 .step_by(2000)
@@ -387,10 +458,22 @@ pub(crate) fn environment_view(
                 positions.insert((i64::from(f.position.x_m) + 100, i64::from(f.position.z_m)));
             }
             for (id, (x, z)) in positions.into_iter().enumerate() {
-                let i = env
-                    .hcl_air_indicator(Point { x_m: x, z_m: z })
-                    .map_err(|e| e.to_string())?;
-                points.push(json!({"id":id,"x_m":x,"z_m":z,"chloride_mg_l":Value::Null,"ph":Value::Null,"ph_reason":"","hcl_ug_m3":i.value,"outside_reference":i.outside_reference,"mass_kg":0.0}));
+                let at = Point { x_m: x, z_m: z };
+                if mode == "air" {
+                    let i = env.hcl_air_indicator(at).map_err(|e| e.to_string())?;
+                    points.push(json!({"id":id,"x_m":x,"z_m":z,"chloride_mg_l":Value::Null,"ph":Value::Null,"ph_reason":"","hcl_ug_m3":i.value,"outside_reference":i.outside_reference,"mass_kg":0.0}));
+                    continue;
+                }
+                // CH1b: SO2 / NO2 at ground level against the WHO 2021
+                // 24-hour guideline (values and codes only; CH1c-2 writes
+                // the legend).
+                let i = if mode == "air_so2" {
+                    env.so2_air_indicator(at)
+                } else {
+                    env.no2_air_indicator(at)
+                }
+                .map_err(|e| e.to_string())?;
+                points.push(json!({"id":id,"x_m":x,"z_m":z,"chloride_mg_l":Value::Null,"ph":Value::Null,"ph_reason":"","hcl_ug_m3":Value::Null,"ug_m3":i.value,"reference_ug_m3":i.upper_reference,"reference_source":i.source,"outside_reference":i.outside_reference,"mass_kg":0.0}));
             }
         }
         "land" => {

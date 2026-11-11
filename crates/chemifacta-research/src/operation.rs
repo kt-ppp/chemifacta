@@ -51,6 +51,14 @@ pub enum PlayerOperation {
         absorber: String,
         conditions: chemifacta_lab::ammonia_recovery::RecoveryConditions,
     },
+    /// CH1b: one actual day of a lead-chamber works imported by the host,
+    /// never executable as LAB. `conditions` are the works' scale-free
+    /// conditions at the pilot basis (chamber per 10 kg sulfur a day);
+    /// `sulfur_kg_per_day` is the works' rating.
+    RecordLeadChamberFactory {
+        conditions: chemifacta_lab::sulfuric_acid::LeadChamberPilotConditions,
+        sulfur_kg_per_day: f64,
+    },
     /// Actual factory campaign imported by the host, never executable as LAB.
     RecordAmmoniaFactory {
         conditions: chemifacta_lab::ammonia_recovery::RecoveryConditions,
@@ -535,7 +543,7 @@ impl PlayerOperation {
                 absorber: absorber.clone(),
                 conditions: *conditions,
             },
-            Self::RecordAmmoniaFactory { .. } => {
+            Self::RecordAmmoniaFactory { .. } | Self::RecordLeadChamberFactory { .. } => {
                 return Err(ResearchError::Invalid(
                     "factory observations cannot execute in the laboratory".into(),
                 ));

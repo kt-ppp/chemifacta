@@ -91,6 +91,9 @@ const LEDGER_EXACT := {
 	"残渣": "saved_text.ledger.material_residue",
 	"廃液": "saved_text.ledger.material_liquid_waste",
 	"回収した塩酸": "saved_text.ledger.material_recovered_acid",
+	# CH1b: lead-chamber raw materials (existing catalog wording).
+	"黄鉄鉱": "planet.resource.pyrite",
+	"硝石": "sulfuric_panel.reagent_nitre",
 }
 
 ## Clients of the founding region's orders (generated, data/economy/orders.toml

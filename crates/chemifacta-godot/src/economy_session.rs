@@ -20,6 +20,7 @@ use std::collections::BTreeMap;
 
 use crate::world_session::SampleLedger;
 
+pub(crate) mod acid;
 pub(crate) mod regions;
 pub(crate) mod transport;
 
@@ -40,6 +41,10 @@ struct State {
     regional_market_freight: Vec<MarketFreight>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     factory_recovery_history: Vec<FactoryRecoveryMeasurement>,
+    /// CH1b: readouts of the lead-chamber works' actual production days
+    /// (absent when empty, so saves before CH1b keep their bytes).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    factory_acid_history: Vec<acid::FactoryAcidMeasurement>,
     /// W2: the whole planet (`World::save_json`) once it holds more than the
     /// founding region (another region, freight or planet knowledge). It then
     /// replaces `regional_json`. A planet with only region 1 is not written,
@@ -168,6 +173,7 @@ impl State {
             regional_json: None,
             regional_market_freight: Vec::new(),
             factory_recovery_history: Vec::new(),
+            factory_acid_history: Vec::new(),
             planet_json: None,
             region_samples: BTreeMap::new(),
             factory_days: BTreeMap::new(),
@@ -264,6 +270,7 @@ impl State {
         }) {
             return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
         }
+        acid::validate_history(&self.factory_acid_history, current_day)?;
         let mut previous = None;
         for measurement in &self.factory_recovery_history {
             measurement.validate(current_day)?;
@@ -494,7 +501,10 @@ impl EconomySession {
                 if report.consume_submission {
                     if component == "Na2CO3" {
                         if let Some(runtime) = &mut runtime {
-                            consume_product(runtime)?;
+                            consume_product(
+                                runtime,
+                                chemifacta_economy::regional::FactoryProduct::SodaAsh,
+                            )?;
                         }
                     } else {
                         next.product.inventory.clear();
@@ -1315,6 +1325,19 @@ impl EconomySession {
                 next.factory_recovery_history
                     .extend(measure_factory_recovery(industry, &region_day.produced, n)?);
             }
+            // CH1b: the lead-chamber works' days, read the same way.
+            for (&n, region_day) in &day.regions {
+                let industry = if n == HOME_REGION {
+                    &runtime
+                } else {
+                    planet.region(n).map_err(planet_error)?.industry()
+                };
+                next.factory_acid_history.extend(acid::measure_factory_acid(
+                    industry,
+                    &region_day.produced,
+                    n,
+                )?);
+            }
             // OPS1: keep the codes of why each factory did not produce today.
             next.factory_days.clear();
             for (&n, region_day) in &day.regions {
@@ -1970,7 +1993,7 @@ fn measure_factory_recovery(
         let Some(conditions) = factory.ammonia_recovery_conditions else {
             continue;
         };
-        if factory.method.route() != SodaRoute::Solvay {
+        if factory.method.soda_route() != Some(SodaRoute::Solvay) {
             continue;
         }
         let (_, actual, metrics) = factory
@@ -2489,14 +2512,15 @@ fn regional_quote(
     component: &str,
     exported: bool,
 ) -> Result<Value, String> {
-    let material = crate::regional_view::warehouse_vessel(runtime)?;
+    let product = crate::regional_view::product_of(component);
+    let material = crate::regional_view::product_vessel(runtime, product)?;
     let quote = if exported {
         state.economy.export_quote_in(region, component, &material)
     } else {
         state.economy.market_quote_in(region, component, &material)
     }
     .map_err(econ_error)?;
-    let (_, _, days, cost) = regional_transport(runtime, world, map)?;
+    let (_, _, days, cost) = regional_transport(runtime, world, map, product)?;
     let mut value = serde_json::to_value(quote).map_err(err)?;
     value["transport_days"] = json!(days);
     value["transport_cost"] = json!(cost);
@@ -2518,8 +2542,9 @@ fn regional_sale(
     component: &str,
     exported: bool,
 ) -> Result<(RegionalIndustry, Value), String> {
-    let material = crate::regional_view::warehouse_vessel(&runtime)?;
-    let (mut transport, requests, days, cost) = regional_transport(&runtime, world, map)?;
+    let product = crate::regional_view::product_of(component);
+    let material = crate::regional_view::product_vessel(&runtime, product)?;
+    let (mut transport, requests, days, cost) = regional_transport(&runtime, world, map, product)?;
     if cost > 0 {
         next.economy
             .expense_in(
@@ -2545,7 +2570,7 @@ fn regional_sale(
             .sell_to_market_in(region, component, &material, days)
     }
     .map_err(econ_error)?;
-    consume_product(&mut runtime)?;
+    consume_product(&mut runtime, product)?;
     next.regional_market_freight.push(MarketFreight {
         logistics_json: String::from_utf8(transport.save_json().map_err(err)?).map_err(err)?,
         material,
@@ -2565,18 +2590,25 @@ fn regional_sale(
 
 /// After a successful sale or delivery: the whole warehouse product leaves
 /// (every factory warehouse, then soda ash received from other regions).
-fn consume_product(runtime: &mut RegionalIndustry) -> Result<(), String> {
-    for id in runtime.warehouse().keys().copied().collect::<Vec<_>>() {
-        if !runtime.warehouse()[&id].entries().is_empty() {
-            runtime.consume_warehouse(id).map_err(regional_error)?;
-        }
+fn consume_product(
+    runtime: &mut RegionalIndustry,
+    product: chemifacta_economy::regional::FactoryProduct,
+) -> Result<(), String> {
+    let ids: Vec<u64> = crate::regional_view::product_warehouses(runtime, product)
+        .filter(|(_, s)| !s.entries().is_empty())
+        .map(|(id, _)| id)
+        .collect();
+    for id in ids {
+        runtime.consume_warehouse(id).map_err(regional_error)?;
     }
     if runtime
-        .depot_product_vessel()
+        .depot_vessel(product.cargo())
         .map_err(regional_error)?
         .is_some()
     {
-        runtime.consume_depot_product().map_err(regional_error)?;
+        runtime
+            .consume_depot(product.cargo())
+            .map_err(regional_error)?;
     }
     Ok(())
 }
@@ -2588,6 +2620,7 @@ fn regional_transport(
     runtime: &RegionalIndustry,
     world: &chemifacta_world::Region,
     map: &crate::regional_view::RegionalMap,
+    product: chemifacta_economy::regional::FactoryProduct,
 ) -> Result<(LogisticsState, Vec<FreightRequest>, u64, u64), String> {
     let mut transport = LogisticsState::new(
         runtime.logistics().catalog().clone(),
@@ -2602,7 +2635,7 @@ fn regional_transport(
     let mut days = 1;
     let mut cost = 0u64;
     let mut at_city = false;
-    for (&id, stock) in runtime.warehouse() {
+    for (id, stock) in crate::regional_view::product_warehouses(runtime, product) {
         if stock.entries().is_empty() {
             continue;
         }
@@ -2614,7 +2647,7 @@ fn regional_transport(
         let request = FreightRequest {
             from: runtime.factories()[&id].site,
             to: map.market_node,
-            cargo: "soda_ash".into(),
+            cargo: product.cargo().into(),
             amount: Grams(
                 u64::try_from(stock.total().map_err(err)?.0.div_ceil(1_000_000)).map_err(err)?,
             ),
@@ -2642,7 +2675,7 @@ fn regional_transport(
     if requests.is_empty()
         && !at_city
         && runtime
-            .depot_product_vessel()
+            .depot_vessel(product.cargo())
             .map_err(regional_error)?
             .is_none()
     {

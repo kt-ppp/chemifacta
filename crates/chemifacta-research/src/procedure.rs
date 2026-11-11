@@ -271,7 +271,8 @@ fn parameters(op: &Operation) -> Result<Vec<(OperationParameter, Quantity)>, Res
             )?;
             vec![(P::EndpointVolumeM3, *endpoint_volume_m3, U::CubicMetre)]
         }
-        Operation::RunLeadChamberPilot { conditions } => {
+        Operation::RunLeadChamberPilot { conditions }
+        | Operation::RecordLeadChamberFactory { conditions, .. } => {
             conditions
                 .validate()
                 .map_err(|e| ResearchError::Invalid(e.to_string()))?;
@@ -466,6 +467,11 @@ fn set_parameter(
         }
         (Operation::TestNitrousAbsorber { conditions }, P::TemperatureK) => {
             &mut conditions.temperature_k
+        }
+        (Operation::RecordLeadChamberFactory { .. }, _) => {
+            return Err(ResearchError::Invalid(
+                "a recorded factory day is not a template".into(),
+            ));
         }
         (
             Operation::RunLeadChamberPilot { .. } | Operation::TestNitrousAbsorber { .. },
