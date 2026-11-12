@@ -58,6 +58,12 @@ pub struct SodaSettings {
     /// `0`: the older saves: PROC1 (efficiencies 0) or pre-PROC1 (nonzero).
     /// Only keeps older, less faithful saves readable; not a game rule.
     pub fuel_model_revision: u8,
+    /// R3c (docs/core/R3c.md): the pre-heater trays' efficiency of the
+    /// *equivalent internals* that `chemifacta-industry`
+    /// `ProcessPlan::solve_at_estimates` fits to the player's recorded
+    /// limestone; None (always, for a built works, a quote or a save): the
+    /// apparatus correlation. Needs a pre-heater. Not a player setting.
+    pub equivalent_preheater_efficiency: Option<f64>,
 }
 
 /// Which fuel model a train uses (debug/read API; no gameplay branching).
@@ -214,6 +220,7 @@ impl Default for SodaSettings {
             leblanc_furnace_efficiency: 0.0,
             solvay_furnace_efficiency: 0.0,
             fuel_model_revision: 3,
+            equivalent_preheater_efficiency: None,
         }
     }
 }
@@ -307,6 +314,12 @@ impl SodaSettings {
                 "an ammonia still with a pre-heater needs the PROC3 works (revision 3)",
             )?;
         }
+        require(
+            self.equivalent_preheater_efficiency.is_none_or(|e| {
+                e.is_finite() && (0.0..=1.0).contains(&e) && self.preheater().is_some()
+            }),
+            "an equivalent pre-heater efficiency is 0..1 and needs a pre-heater",
+        )?;
         require(
             self.flow_scale.is_finite() && self.flow_scale > 0.0,
             "soda flow scale must be positive finite",
@@ -852,6 +865,7 @@ impl SodaSettings {
                             decomposed_fraction: p.lime_kiln_decomposed_fraction,
                             co2_target_mol_s: 5.0 * self.flow_scale,
                             preheater: self.preheater(),
+                            preheater_efficiency: self.equivalent_preheater_efficiency,
                         },
                         &["mother-liquor", "calciner-co2"],
                         &["mother-liquor-metered", "calciner-co2-metered", "limestone"],
@@ -963,6 +977,7 @@ impl SodaSettings {
                     let operation = C::AmmoniaRecovery {
                         conditions,
                         lime_chemistry: self.lime_chemistry(),
+                        preheater_efficiency: self.equivalent_preheater_efficiency,
                     };
                     if let Some((_, solvay)) = compat {
                         b.op("ammonia-stripper", fired(operation, solvay), feeds, outputs);

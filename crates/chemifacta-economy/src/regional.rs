@@ -1109,6 +1109,7 @@ fn settings(a: [f64; 11]) -> SodaSettings {
         // stored(settings(a)) == a check on load.
         fuel_model_revision: a[10] as u8,
         ammonia_recovery_conditions: None,
+        equivalent_preheater_efficiency: None,
     }
 }
 fn validate_recovery_hardware(conditions: Option<&RecoveryConditions>) -> Result<()> {
@@ -1308,6 +1309,12 @@ impl RegionalIndustry {
         size.dimensions_scaled(design_factor)?;
         if let FactoryDesign::Soda { settings, .. } = &design {
             validate_recovery_hardware(settings.ammonia_recovery_conditions.as_ref())?;
+            // R3c: equivalent internals belong to an estimate from records,
+            // never to a works (it is not stored either).
+            ensure(
+                settings.equivalent_preheater_efficiency.is_none(),
+                "a works has its apparatus, not equivalent internals",
+            )?;
         }
         self.check_region(region)?;
         // T1: the public map plus the lines the player built.

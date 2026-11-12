@@ -7,6 +7,7 @@ use chemifacta_core::ammonia_recovery::RecoveryConditions;
 use chemifacta_research::{
     Notebook,
     ammonia_recovery::{RecoveryPrediction, RecoveryPredictionScope},
+    preheater::PreheaterQuery,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -278,9 +279,14 @@ impl IndustryState {
         // conditions and the selected ones, estimated from the records only.
         let predictions = [options.before_conditions, options.after_conditions]
             .map(|conditions| known_recovery_prediction(notebook, &conditions.unwrap_or_default()));
+        // R3c: the limestone of a still with a pre-heater, from the records.
+        let limestones = [options.before_conditions, options.after_conditions].map(|conditions| {
+            known_limestone_prediction(notebook, &conditions.unwrap_or_default())
+        });
         // LOC1: the ammonia route's costs use the same recorded estimate
         // (never the model's recovery for the conditions).
         let estimate = |p: &Value| p["fraction"].as_f64();
+        let limestone = |p: &Value| p["limestone_kg_per_t"].as_f64();
         let before = Stage::evaluate(
             &self.model,
             &evaluator,
@@ -290,6 +296,7 @@ impl IndustryState {
             options.recovery_before,
             options.before_conditions,
             estimate(&predictions[0]),
+            limestone(&limestones[0]),
         )?;
         let after = Stage::evaluate(
             &self.model,
@@ -300,6 +307,7 @@ impl IndustryState {
             options.recovery_after,
             options.after_conditions,
             estimate(&predictions[1]),
+            limestone(&limestones[1]),
         )?;
         let (explanation, changes) = explain(&before, &after, &predictions);
         // P4b: each row's recovery is the stage's recorded estimate, or none
@@ -315,12 +323,15 @@ impl IndustryState {
             })
             .collect();
         let [before_prediction, after_prediction] = predictions;
+        let [before_limestone, after_limestone] = limestones;
         let mut before_view = before.view(network)?;
         before_view["recovery_estimate_text"] = json!(recorded_recovery_text(&before_prediction));
         before_view["prediction"] = before_prediction;
+        before_view["limestone_prediction"] = before_limestone;
         let mut after_view = after.view(network)?;
         after_view["recovery_estimate_text"] = json!(recorded_recovery_text(&after_prediction));
         after_view["prediction"] = after_prediction;
+        after_view["limestone_prediction"] = after_limestone;
         Ok(json!({
             "ok": true, "schema_version": 1,
             "scope": if self.demo_knowledge.is_some() {"demo_full_survey"} else {"player_knowledge"},
@@ -890,6 +901,12 @@ struct Stage {
     /// CH1c-2 (LOC1 6 章 3): the recorded estimate is above what the chosen
     /// operating conditions reach; the ammonia route is costed at that limit.
     above_operating_limit: bool,
+    /// R3c: what the records lack for the ammonia route's costs
+    /// ("recovery", and "limestone" for a still with a pre-heater).
+    missing: Vec<&'static str>,
+    /// R3c: the recorded limestone lies outside what the chosen pre-heater
+    /// trays give; the ammonia route is costed at that end of the range.
+    limestone_outside_range: bool,
     alternatives: Vec<CandidateEvaluation>,
     rejected: Vec<Value>,
 }
@@ -1000,6 +1017,7 @@ impl Stage {
         recovery: f64,
         conditions: Option<chemifacta_core::ammonia_recovery::RecoveryConditions>,
         estimate: Option<f64>,
+        limestone: Option<f64>,
     ) -> Result<Self, String> {
         let settings = SodaSettings {
             ammonia_recovery: recovery,
@@ -1021,25 +1039,50 @@ impl Stage {
         // recorded estimate (equivalent internals, chemifacta-industry
         // `solve_at_recovery`); without an estimate it has no costs. The
         // model's recovery for the conditions never enters a cost.
+        // R3c: a still with a pre-heater also needs the recorded limestone
+        // (`solve_at_estimates`: the pre-heater's performance is unmeasured
+        // otherwise); without it the ammonia route has no costs.
         let wanted = options.route != "leblanc";
+        let preheater = conditions.is_some_and(|c| c.preheater_stages > 0);
+        let mut missing = Vec::new();
+        if wanted && conditions.is_some() {
+            if estimate.is_none() {
+                missing.push("recovery");
+            }
+            if preheater && limestone.is_none() {
+                missing.push("limestone");
+            }
+        }
         let mut above_operating_limit = false;
+        let mut limestone_outside_range = false;
         let (solvay, stage_recovery) = match (wanted, conditions, estimate) {
             (false, Some(_), _) => (None, estimate),
             (false, None, _) => (None, Some(recovery)),
-            (true, Some(_), Some(estimate)) => {
-                let (plan, recorded) =
-                    ProcessPlan::solve_at_recovery(model, settings, estimate).map_err(reason)?;
+            (true, Some(_), Some(estimate)) if missing.is_empty() => {
+                let (plan, recorded) = match limestone.filter(|_| preheater) {
+                    Some(limestone) => {
+                        let (plan, recorded, lime) =
+                            ProcessPlan::solve_at_estimates(model, settings, estimate, limestone)
+                                .map_err(reason)?;
+                        limestone_outside_range =
+                            lime == chemifacta_industry::RecordedLimestone::OutsidePreheaterRange;
+                        (plan, recorded)
+                    }
+                    None => {
+                        ProcessPlan::solve_at_recovery(model, settings, estimate).map_err(reason)?
+                    }
+                };
                 above_operating_limit =
                     recorded == chemifacta_industry::RecordedRecovery::AboveOperatingLimit;
                 (Some(plan), Some(estimate))
             }
-            (true, Some(_), None) => (None, None),
+            (true, Some(_), _) => (None, estimate),
             (true, None, _) => (
                 Some(ProcessPlan::solve(model, SodaRoute::Solvay, settings).map_err(reason)?),
                 Some(recovery),
             ),
         };
-        let unestimated = wanted && conditions.is_some() && estimate.is_none();
+        let unestimated = !missing.is_empty();
         if let Some(plan) = solvay {
             plans.push(plan);
         }
@@ -1054,6 +1097,8 @@ impl Stage {
                 Vec::new()
             },
             above_operating_limit,
+            missing,
+            limestone_outside_range,
             alternatives: Vec::new(),
             rejected: Vec::new(),
         };
@@ -1108,6 +1153,7 @@ impl Stage {
         }
         Ok(
             json!({"recovery":self.recovery,"unestimated":self.unestimated,
+            "missing_estimates":self.missing,"limestone_outside_range":self.limestone_outside_range,
             "above_operating_limit":self.above_operating_limit,"candidates":candidates,
             "best_id":self.best().map(|b|b.site.0),"best":self.best().map(|b|candidate_view(b,network)).transpose()?,
             // Alternatives retain every route/acid result, but omit the heavy
@@ -1265,18 +1311,32 @@ fn recovery_sentence(predictions: &[Value; 2]) -> String {
     )
 }
 
+/// LOC1/R3c: why the ammonia route has no costs: the unmeasured recovery,
+/// then (a still with a pre-heater) the unmeasured limestone.
+fn unestimated_sentences(stages: [&Stage; 2]) -> String {
+    let mut text = String::new();
+    for (missing, key) in [
+        ("recovery", "RUST_INDUSTRY_SOLVAY_UNESTIMATED"),
+        ("limestone", "RUST_INDUSTRY_SOLVAY_LIMESTONE_UNESTIMATED"),
+    ] {
+        if stages.iter().any(|s| s.missing.contains(&missing)) {
+            text.push_str(crate::translation::source(key));
+        }
+    }
+    text
+}
+
 fn explain(before: &Stage, after: &Stage, predictions: &[Value; 2]) -> (String, Value) {
     let unestimated = before.unestimated || after.unestimated;
     let Some((a, b)) = before.best().zip(after.best()) else {
         if (before.best().is_none() && before.unestimated)
             || (after.best().is_none() && after.unestimated)
         {
-            // LOC1: no costs because the ammonia route's recovery is not
-            // measured, not because the sources are missing.
+            // LOC1: no costs because the ammonia route's recovery (R3c: or a
+            // pre-heater's limestone) is not measured, not because the
+            // sources are missing.
             let mut text = recovery_sentence(predictions);
-            text.push_str(crate::translation::source(
-                "RUST_INDUSTRY_SOLVAY_UNESTIMATED",
-            ));
+            text.push_str(&unestimated_sentences([before, after]));
             return (text, Value::Null);
         }
         return (
@@ -1311,9 +1371,7 @@ fn explain(before: &Stage, after: &Stage, predictions: &[Value; 2]) -> (String, 
     let mut text = recovery_sentence(predictions);
     if unestimated {
         // LOC1: the cheapest of the known routes only.
-        text.push_str(crate::translation::source(
-            "RUST_INDUSTRY_SOLVAY_UNESTIMATED",
-        ));
+        text.push_str(&unestimated_sentences([before, after]));
     }
     text.push_str(&crate::translation::format_source(
         "RUST_INDUSTRY_COMPARISON_SUMMARY",
@@ -1768,10 +1826,48 @@ pub(crate) fn known_recovery_prediction(
             RecoveryPrediction::Unmeasured => {}
         }
     }
+    // R3c: a still with a pre-heater without an estimate from the works'
+    // records: the mother-liquor pilots' (the works' own liquor; never the
+    // ammonium chloride standard's records, never mixed with the works').
+    if conditions.preheater_stages > 0 {
+        match notebook.predict_liquor_recovery(&PreheaterQuery {
+            conditions: *conditions,
+        }) {
+            RecoveryPrediction::Estimate {
+                fraction,
+                standard_uncertainty,
+                maximum_error,
+                records,
+            } => {
+                return json!({"status":"estimate","fraction":fraction,
+                    "standard_uncertainty":standard_uncertainty,"maximum_error":maximum_error,"records":records,
+                    "basis":"mother_liquor_pilot",
+                    "message":crate::translation::format_source("RUST_RECOVERY_PREDICTION_ESTIMATE", &[("{:.2}", format!("{:.2}", fraction*100.0)), ("{:.2}", format!("{:.2}", standard_uncertainty*100.0))])});
+            }
+            RecoveryPrediction::Unsupported => unsupported = true,
+            RecoveryPrediction::Unmeasured => {}
+        }
+    }
     json!({"status":if unsupported {"unsupported"} else {"unmeasured"},
         "fraction":null,"standard_uncertainty":null,"maximum_error":null,"records":[],
         "message":if unsupported {crate::translation::source("RUST_RECOVERY_PREDICTION_UNSUPPORTED")}
             else {crate::translation::source("RUST_RECOVERY_PREDICTION_UNMEASURED")}})
+}
+
+/// R3c: the limestone (kg per t product) of a works whose still has a
+/// pre-heater, from the records (the works' days, otherwise the pilots';
+/// `predict_works_limestone`). Null for a still without a pre-heater: its
+/// limestone follows the operating inputs alone (LOC1).
+pub(crate) fn known_limestone_prediction(
+    notebook: &Notebook,
+    conditions: &RecoveryConditions,
+) -> Value {
+    if conditions.preheater_stages == 0 {
+        return Value::Null;
+    }
+    crate::preheater_session::prediction_value(notebook.predict_works_limestone(&PreheaterQuery {
+        conditions: *conditions,
+    }))
 }
 
 impl IndustrySession {
@@ -2189,6 +2285,7 @@ mod tests {
             0.995,
             None,
             None,
+            None,
         )
         .unwrap();
         let best = stage.best().unwrap();
@@ -2363,6 +2460,7 @@ mod tests {
             &map.candidates,
             &options,
             0.995,
+            None,
             None,
             None,
         )
@@ -2762,6 +2860,7 @@ mod tests {
                     0.0,
                     c,
                     c.map(model_recovery),
+                    None,
                 )
                 .unwrap()
             })
@@ -3467,6 +3566,302 @@ mod tests {
                 ],
             ))
         );
+    }
+
+    /// R3c: a still with a pre-heater (lime 1.0, R1's improved still, 3
+    /// trays), the conditions of the tests below.
+    fn preheated() -> RecoveryConditions {
+        RecoveryConditions {
+            lime_stoichiometric_ratio: 1.0,
+            preheater_stages: 3,
+            ..RecoveryConditions::improved()
+        }
+    }
+
+    /// R3c: a works' limestone day (「工場の実績（石灰石）」) in `note`.
+    fn add_factory_limestone(note: &mut Notebook, conditions: RecoveryConditions, kg: f64) {
+        use chemifacta_lab::{Calibration, Measurement, Unit};
+        use chemifacta_research::{GameDateTime, RecordId, RecordMetadata};
+        let id = note.records().map(|r| r.metadata.id.0).max().unwrap_or(0) + 1;
+        note.insert_limestone_factory(
+            conditions,
+            Measurement {
+                vessel: format!("limestone-factory-1-day-{id}"),
+                instrument: chemifacta_research::preheater::FACTORY_LIMESTONE.into(),
+                time_s: 86400.0,
+                value: kg,
+                unit: Unit::KilogramPerTonne,
+                resolution: 0.1,
+                standard_uncertainty: 0.1 / 12.0_f64.sqrt(),
+                maximum_error: 0.05,
+                calibration: Calibration::Calibrated,
+            },
+            RecordMetadata {
+                id: RecordId(id),
+                date: GameDateTime {
+                    day: id,
+                    second_of_day: 0,
+                },
+                purpose: crate::translation::saved::RECOVERY_PURPOSE.into(),
+                method: crate::translation::saved::RECOVERY_PURPOSE.into(),
+                aliquot: format!("limestone-factory-1-day-{id}"),
+                conditions: Default::default(),
+                notes: String::new(),
+            },
+        )
+        .unwrap();
+    }
+
+    /// R3c: a mother-liquor pilot batch recorded in `note` (its recovery
+    /// and limestone readings).
+    fn add_liquor_pilot(
+        note: &mut Notebook,
+        conditions: RecoveryConditions,
+        seed: u64,
+    ) -> (f64, f64) {
+        use chemifacta_research::{GameDateTime, RecordId, RecordMetadata};
+        let pilot =
+            chemifacta_lab::preheater::run_preheater_pilot(&conditions, 100.0, seed).unwrap();
+        let id = note.records().map(|r| r.metadata.id.0).max().unwrap_or(0) + 1;
+        chemifacta_research::preheater::PreheaterStudy::default()
+            .record_pilot_run(
+                note,
+                pilot.record(),
+                RecordMetadata {
+                    id: RecordId(id),
+                    date: GameDateTime {
+                        day: id,
+                        second_of_day: 0,
+                    },
+                    purpose: crate::translation::saved::RECOVERY_PURPOSE.into(),
+                    method: crate::translation::saved::RECOVERY_PURPOSE.into(),
+                    aliquot: format!("pilot-{id}"),
+                    conditions: Default::default(),
+                    notes: String::new(),
+                },
+            )
+            .unwrap();
+        let read = |id: &str| {
+            pilot
+                .readings()
+                .iter()
+                .find(|m| m.instrument == id)
+                .unwrap()
+                .value
+        };
+        (
+            read(chemifacta_lab::ammonia_recovery::PILOT_TOTAL_RECOVERY),
+            read(chemifacta_lab::preheater::PILOT_LIMESTONE),
+        )
+    }
+
+    fn limestone_flow(candidate: &Value) -> f64 {
+        candidate["flows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|f| f["material"] == "limestone")
+            .map(|f| f["kg_per_t"].as_f64().unwrap())
+            .sum()
+    }
+
+    /// R3c: a still with a pre-heater is costed only with both records (the
+    /// recovery and the limestone); each missing one has its sentence.
+    #[test]
+    fn a_pre_heater_needs_the_recovery_and_the_limestone() {
+        let c = preheated();
+        let options = with_conditions("solvay", RecoveryConditions::default(), c);
+        let recovery_unestimated = crate::translation::source("RUST_INDUSTRY_SOLVAY_UNESTIMATED");
+        let limestone_unestimated =
+            crate::translation::source("RUST_INDUSTRY_SOLVAY_LIMESTONE_UNESTIMATED");
+        // Nothing recorded: both sentences.
+        let none = demo()
+            .evaluate_recorded(&options, &Notebook::default())
+            .unwrap();
+        assert_eq!(none["after"]["unestimated"], true);
+        assert_eq!(
+            none["after"]["missing_estimates"],
+            json!(["recovery", "limestone"])
+        );
+        assert_eq!(
+            none["after"]["limestone_prediction"]["status"],
+            "unmeasured"
+        );
+        let text = none["explanation"].as_str().unwrap();
+        assert!(
+            text.ends_with(&format!("{recovery_unestimated}{limestone_unestimated}")),
+            "{text}"
+        );
+        // The works' recoveries only (both stages): the limestone sentence
+        // alone.
+        let mut note = factory_records(&[(RecoveryConditions::default(), 0.2), (c, 0.9)]);
+        let recovery_only = demo().evaluate_recorded(&options, &note).unwrap();
+        assert_eq!(recovery_only["after"]["recovery"], 0.9);
+        assert_eq!(
+            recovery_only["after"]["missing_estimates"],
+            json!(["limestone"])
+        );
+        assert!(recovery_only["after"]["best"].is_null());
+        let text = recovery_only["explanation"].as_str().unwrap();
+        assert!(text.contains(limestone_unestimated) && !text.contains(recovery_unestimated));
+        // The works' limestone too: costs at both records.
+        add_factory_limestone(&mut note, c, 1040.0);
+        let both = demo().evaluate_recorded(&options, &note).unwrap();
+        assert_eq!(both["after"]["unestimated"], false);
+        assert_eq!(both["after"]["missing_estimates"], json!([]));
+        assert_eq!(
+            both["after"]["limestone_prediction"]["limestone_kg_per_t"],
+            1040.0
+        );
+        assert_eq!(both["after"]["limestone_outside_range"], false);
+        for candidate in both["after"]["candidates"].as_array().unwrap() {
+            assert!(
+                (limestone_flow(candidate) - 1040.0).abs() < 1e-6,
+                "{candidate}"
+            );
+        }
+        assert!(
+            !both["explanation"]
+                .as_str()
+                .unwrap()
+                .contains(limestone_unestimated)
+        );
+        // A still without a pre-heater does not look at a limestone record.
+        assert!(both["before"]["limestone_prediction"].is_null());
+        assert_eq!(both["before"]["missing_estimates"], json!([]));
+        assert_eq!(both["before"]["recovery"], 0.2);
+    }
+
+    /// R3c: the costs follow the records, not the model's pre-heater; the
+    /// mother-liquor pilot stands in until the works has its own records,
+    /// which then take its place (never mixed).
+    #[test]
+    fn pre_heater_costs_follow_the_records_not_the_model() {
+        let c = preheated();
+        let options = with_conditions("solvay", RecoveryConditions::default(), c);
+        let truth = ProcessPlan::solve(
+            &demo().model,
+            SodaRoute::Solvay,
+            SodaSettings {
+                ammonia_recovery_conditions: Some(c),
+                ..SodaSettings::default()
+            },
+        )
+        .unwrap();
+        let true_limestone = truth.metrics.raw_materials_kg_per_t["CaCO3"];
+        // The mother-liquor pilot's readings.
+        let mut note = Notebook::default();
+        let (recovery, limestone) = add_liquor_pilot(&mut note, c, 3);
+        let piloted = demo().evaluate_recorded(&options, &note).unwrap();
+        let after = &piloted["after"];
+        assert_eq!(after["recovery"], recovery);
+        assert_eq!(after["prediction"]["basis"], "mother_liquor_pilot");
+        assert_eq!(
+            after["limestone_prediction"]["limestone_kg_per_t"],
+            limestone
+        );
+        for candidate in after["candidates"].as_array().unwrap() {
+            assert!((limestone_flow(candidate) - limestone).abs() < 1e-6);
+        }
+        // The works' records replace the pilot's, far from the model.
+        let (works_recovery, works_limestone) = (recovery - 0.05, true_limestone + 40.0);
+        let mut works = note.clone();
+        let recovery_note = factory_record(c, works_recovery);
+        let record = recovery_note.records().next().unwrap().clone();
+        works
+            .insert_recovery_factory(
+                c,
+                10.0,
+                0.1,
+                record.steps[0].report.measurements[0].clone(),
+                chemifacta_research::RecordMetadata {
+                    id: chemifacta_research::RecordId(10),
+                    ..record.metadata.clone()
+                },
+            )
+            .unwrap();
+        add_factory_limestone(&mut works, c, works_limestone);
+        let recorded = demo().evaluate_recorded(&options, &works).unwrap();
+        let after = &recorded["after"];
+        assert_eq!(after["recovery"], works_recovery);
+        assert_eq!(after["prediction"]["basis"], "recorded_feed_and_scale");
+        assert_eq!(
+            after["limestone_prediction"]["limestone_kg_per_t"],
+            works_limestone
+        );
+        let plan = ProcessPlan::solve_at_estimates(
+            &demo().model,
+            SodaSettings {
+                ammonia_recovery_conditions: Some(c),
+                ..SodaSettings::default()
+            },
+            works_recovery,
+            works_limestone,
+        )
+        .unwrap()
+        .0;
+        for candidate in after["candidates"].as_array().unwrap() {
+            assert!((limestone_flow(candidate) - works_limestone).abs() < 1e-6);
+            assert!((limestone_flow(candidate) - true_limestone).abs() > 30.0);
+            let makeup = candidate["cost_ledger"]["makeup:ammonia"].as_f64().unwrap();
+            assert_near(
+                makeup,
+                plan.metrics.raw_materials_kg_per_t["NH3-makeup"] * options.ammonia_price,
+            );
+        }
+        // Other internals (the model's pre-heater differs): the same costs.
+        let bubble = RecoveryConditions {
+            contactor: Some(chemifacta_core::ammonia_recovery::ContactorDesign::BubbleCapTray),
+            ..c
+        };
+        let mut other = Notebook::default();
+        let template = factory_record(bubble, works_recovery);
+        let record = template.records().next().unwrap().clone();
+        other
+            .insert_recovery_factory(
+                bubble,
+                10.0,
+                0.1,
+                record.steps[0].report.measurements[0].clone(),
+                record.metadata.clone(),
+            )
+            .unwrap();
+        add_factory_limestone(&mut other, bubble, works_limestone);
+        let swapped = demo()
+            .evaluate_recorded(
+                &with_conditions("solvay", RecoveryConditions::default(), bubble),
+                &other,
+            )
+            .unwrap();
+        let totals = |v: &Value| -> Vec<f64> {
+            v["after"]["candidates"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|c| c["total_cost_per_t"].as_f64().unwrap())
+                .collect()
+        };
+        assert_eq!(totals(&swapped).len(), totals(&recorded).len());
+        for (a, b) in totals(&swapped).iter().zip(totals(&recorded)) {
+            assert!((a - b).abs() < 1e-6, "{a} vs {b}");
+        }
+    }
+
+    /// R3c: a recorded limestone outside the trays' range is costed at the
+    /// end of the range, and the stage says so.
+    #[test]
+    fn a_limestone_outside_the_pre_heater_range_is_flagged() {
+        let c = preheated();
+        let mut note = factory_record(c, 0.9);
+        add_factory_limestone(&mut note, c, 100.0);
+        let value = demo()
+            .evaluate_recorded(
+                &with_conditions("solvay", RecoveryConditions::default(), c),
+                &note,
+            )
+            .unwrap();
+        assert_eq!(value["after"]["limestone_outside_range"], true);
+        assert!(value["after"]["best"].is_object());
     }
 
     /// LOC1 fixture of `game/scripts/location_test.gd` (M12UI): factory

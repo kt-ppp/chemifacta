@@ -317,6 +317,7 @@ fn parameters(op: &Operation) -> Result<Vec<(OperationParameter, Quantity)>, Res
         }
         Operation::RunAmmoniaTestTower { conditions, .. }
         | Operation::RecordAmmoniaFactory { conditions, .. }
+        | Operation::RecordLimestoneFactory { conditions }
         | Operation::DistillAmmonia { conditions, .. }
         | Operation::DistillWithoutLime { conditions, .. }
         | Operation::DistillWithLime { conditions, .. }
@@ -505,6 +506,7 @@ fn set_parameter(
         (
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
+            | Operation::RecordLimestoneFactory { conditions }
             | Operation::DistillAmmonia { conditions, .. }
             | Operation::DistillWithoutLime { conditions, .. }
             | Operation::DistillWithLime { conditions, .. }
@@ -525,6 +527,7 @@ fn set_parameter(
         (
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
+            | Operation::RecordLimestoneFactory { conditions }
             | Operation::DistillAmmonia { conditions, .. }
             | Operation::DistillWithoutLime { conditions, .. }
             | Operation::DistillWithLime { conditions, .. }
@@ -535,6 +538,7 @@ fn set_parameter(
         (
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
+            | Operation::RecordLimestoneFactory { conditions }
             | Operation::DistillAmmonia { conditions, .. }
             | Operation::DistillWithoutLime { conditions, .. }
             | Operation::DistillWithLime { conditions, .. }
@@ -545,6 +549,7 @@ fn set_parameter(
         (
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
+            | Operation::RecordLimestoneFactory { conditions }
             | Operation::DistillAmmonia { conditions, .. }
             | Operation::DistillWithoutLime { conditions, .. }
             | Operation::DistillWithLime { conditions, .. }
@@ -555,6 +560,7 @@ fn set_parameter(
         (
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
+            | Operation::RecordLimestoneFactory { conditions }
             | Operation::DistillAmmonia { conditions, .. }
             | Operation::DistillWithoutLime { conditions, .. }
             | Operation::DistillWithLime { conditions, .. }
@@ -565,6 +571,7 @@ fn set_parameter(
         (
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
+            | Operation::RecordLimestoneFactory { conditions }
             | Operation::DistillAmmonia { conditions, .. }
             | Operation::DistillWithoutLime { conditions, .. }
             | Operation::DistillWithLime { conditions, .. }

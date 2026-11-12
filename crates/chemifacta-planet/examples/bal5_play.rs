@@ -282,8 +282,19 @@ struct Plan {
 /// conditions: `before` (R2 new-game default, sieve trays 2/2), `after` (R2
 /// best, packing 4 m/4 m), `r1default` (`RecoveryConditions::default()`,
 /// the M12UI demo's "before") and `improved` (`RecoveryConditions::improved()`,
-/// the M12UI demo's "after", recovery about 0.907).
+/// the M12UI demo's "after", recovery about 0.907). R3c: a suffix `:p<N>`
+/// (`after:p4`, `improved:p4`) gives the still `N` pre-heater trays
+/// (docs/core/R3c.md 7 章).
 fn soda_settings(recovery: &str) -> SodaSettings {
+    if let Some((base, trays)) = recovery.split_once(":p") {
+        let mut settings = soda_settings(base);
+        let conditions = settings
+            .ammonia_recovery_conditions
+            .as_mut()
+            .expect("a pre-heater needs recovery conditions");
+        conditions.preheater_stages = trays.parse().expect("pre-heater trays");
+        return settings;
+    }
     let mut settings = SodaSettings::default();
     let absorber = |stages: u32, contactor: serde_json::Value| {
         let mut a = json!({"temperature_k": 298.15, "stages": stages, "stage_efficiency": 0.9,
@@ -1311,13 +1322,19 @@ fn rank(args: &Args) {
                 // (shortest simple payback, docs/r2/R2.md): packed 8 m / 8 m
                 // up to 0.25, 4 m / 8 m at 0.5, 4 m / 4 m at 1.
                 let factor_value: f64 = factor.parse().unwrap();
-                let (route, recovery) = match method.as_str() {
+                // R3c: `<method>:p<N>` adds N pre-heater trays.
+                let (name, trays) = method
+                    .split_once(":p")
+                    .map_or((method.as_str(), None), |(n, t)| (n, Some(t)));
+                let (route, base) = match name {
                     "sulfate" => (SodaRoute::Leblanc, "0.995"),
                     "r2best" if factor_value <= 0.25 => (SodaRoute::Solvay, "after8"),
                     "r2best" if factor_value <= 0.5 => (SodaRoute::Solvay, "after48"),
                     "r2best" => (SodaRoute::Solvay, "after"),
                     r => (SodaRoute::Solvay, r),
                 };
+                let recovery = trays.map_or_else(|| base.to_string(), |t| format!("{base}:p{t}"));
+                let recovery = recovery.as_str();
                 for transport in &transports {
                     for site in &sites_ {
                         let f: f64 = factor.parse().unwrap();

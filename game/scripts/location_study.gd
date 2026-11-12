@@ -171,6 +171,10 @@ func _build_controls(parent: Node) -> void:
 	var choices: Dictionary = recovery_session.operating_choices(NotebookWorkspace.notebook)
 	for entry: Dictionary in choices.get("choices", []):
 		View.add_option(notebook_source, str(entry.label), entry.conditions)
+	# R3c: the mother-liquor pilots run (「パイロットの記録（母液）：第 {} 日」),
+	# with their pre-heater stages.
+	for entry: Dictionary in NotebookWorkspace.ensure_preheater().operating_choices().get("choices", []):
+		View.add_option(notebook_source, str(entry.label), entry.conditions)
 	recovery_value = View.label("", "MonoLabel", true)
 	rows.add_child(recovery_value)
 	rows.add_child(View.label(tr("location_study.build_controls.label"), "SectionTitle"))
@@ -190,6 +194,9 @@ func _build_controls(parent: Node) -> void:
 		var adopted: Dictionary = View.value(notebook_source)
 		stripper_design.load_design(adopted.get("contactor"))
 		absorber_design.load_design(adopted.absorber.get("contactor"))
+		# R3c: a chosen record also sets its pre-heater stages (none: 0).
+		preheater_stages.set_value_no_signal(int(adopted.get("preheater_stages", 0)))
+		_render_preheater_stages()
 		schedule_refresh())
 	acid = View.option(rows,tr("location_study.build_controls.option_3"))
 	for entry in [[tr("location_study.build_controls.text_4"),"auto"],[tr("location_study.build_controls.text_5"),"purchased"],[tr("location_study.build_controls.text_6"),"onsite"]]: View.add_option(acid,entry[0],entry[1])
@@ -244,7 +251,9 @@ func preheater_line() -> String:
 func _refresh_preheater_prediction() -> void:
 	if preheater_prediction == null or NotebookWorkspace.notebook == null: return
 	_sync_source()
-	var view: Dictionary = NotebookWorkspace.ensure_preheater().prediction_view(NotebookWorkspace.notebook, JSON.stringify(_with_design(View.value(notebook_source))))
+	# R3c: the works' estimate (its own days, otherwise the pilots'): the
+	# limestone the ammonia process's costs use.
+	var view: Dictionary = NotebookWorkspace.ensure_preheater().works_prediction_view(NotebookWorkspace.notebook, JSON.stringify(_with_design(View.value(notebook_source))))
 	preheater_prediction.text = RecoveryPanel.limestone_prediction_text(view)
 
 ## CH1c-2: 「製品：硫酸（{値}%）」, 「硫黄源」「鉛室の運転条件」「脱硝塔」
@@ -676,13 +685,26 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 			limit_note.text = tr("location_study.render_stage.above_operating_limit_lead")
 			limit_note.visible = item.has("total_cost_per_t") and bool(stage.get("above_operating_limit", false))
 	elif stage.get("unestimated", false) and (item.get("unestimated", false) or not item.get("unestimated_routes", []).is_empty()):
-		recovery_note.text = tr("location_study.render_stage.unestimated")
+		recovery_note.text = unestimated_text(stage)
 	elif str(item.get("route", "")) == "solvay" and item.has("total_cost_per_t") and estimate != null:
 		recovery_note.text = tr("location_study.render_stage.recovery_estimate") % str(estimate)
-		# LOC1 6 章 3: costed at the limit of the chosen conditions.
-		limit_note.text = tr("location_study.render_stage.above_operating_limit")
-		limit_note.visible = bool(stage.get("above_operating_limit", false))
+		# LOC1 6 章 3: costed at the limit of the chosen conditions; R3c: a
+		# recorded limestone outside the pre-heater's range, at its end.
+		var limits := PackedStringArray()
+		if bool(stage.get("above_operating_limit", false)): limits.append(tr("location_study.render_stage.above_operating_limit"))
+		if bool(stage.get("limestone_outside_range", false)): limits.append(tr("location_study.render_stage.limestone_outside_range"))
+		limit_note.text = "\n".join(limits)
+		limit_note.visible = not limits.is_empty()
 	recovery_note.visible = not recovery_note.text.is_empty()
+
+## LOC1/R3c: why the ammonia process has no cost: the recovery, and (a still
+## with a pre-heater) the limestone, not measured yet for these conditions.
+static func unestimated_text(stage: Dictionary) -> String:
+	var missing: Array = stage.get("missing_estimates", [])
+	var lines := PackedStringArray()
+	if missing.has("recovery") or missing.is_empty(): lines.append(str(TranslationServer.translate("location_study.render_stage.unestimated")))
+	if missing.has("limestone"): lines.append(str(TranslationServer.translate("location_study.render_stage.unestimated_limestone")))
+	return "\n".join(lines)
 
 ## P4a: amounts of silver on this screen are whole numbers with digit groups
 ## (「1,738 銀/t」); `signed` keeps the sign of a difference (「+12」).

@@ -233,6 +233,9 @@ pub struct AmmoniaRecoveryModel {
     thermal: HighTemperatureDatabase,
     elements: ElementTable,
     lime: LimeChemistry,
+    /// R3c: the pre-heater trays' efficiency of *equivalent internals*
+    /// (None: the apparatus correlation, `preheater_stage_efficiency`).
+    preheater_efficiency: Option<f64>,
 }
 impl AmmoniaRecoveryModel {
     pub fn builtin() -> Result<Self, RecoveryError> {
@@ -241,12 +244,30 @@ impl AmmoniaRecoveryModel {
             thermal: HighTemperatureDatabase::builtin().map_err(chemistry)?,
             elements: ElementTable::builtin().map_err(chemistry)?,
             lime: LimeChemistry::default(),
+            preheater_efficiency: None,
         })
     }
     /// The same model with the given lime chemistry (old saves: `Legacy`).
     pub fn with_lime_chemistry(mut self, lime: LimeChemistry) -> Self {
         self.lime = lime;
         self
+    }
+    /// R3c (docs/core/R3c.md): the same model whose pre-heater trays have
+    /// `efficiency` (0..1, the contact-time approach included) instead of
+    /// the apparatus correlation. The *equivalent internals* of an estimate
+    /// from the player's records (`chemifacta-industry`
+    /// `solve_at_estimates`), never an apparatus: a built factory, the
+    /// laboratory and the pilot always use the correlation (None).
+    pub fn with_equivalent_preheater(
+        mut self,
+        efficiency: Option<f64>,
+    ) -> Result<Self, RecoveryError> {
+        require(
+            efficiency.is_none_or(|e| e.is_finite() && (0.0..=1.0).contains(&e)),
+            "equivalent pre-heater efficiency must be 0..1",
+        )?;
+        self.preheater_efficiency = efficiency;
+        Ok(self)
     }
     pub fn lime_chemistry(&self) -> LimeChemistry {
         self.lime
@@ -313,7 +334,10 @@ impl AmmoniaRecoveryModel {
             &self.elements,
             conditions.temperature_k,
             conditions.preheater_stages,
-            conditions.preheater_stage_efficiency()?,
+            match self.preheater_efficiency {
+                Some(efficiency) => efficiency,
+                None => conditions.preheater_stage_efficiency()?,
+            },
             carrier,
         )
     }

@@ -259,11 +259,14 @@ fn same_hardware(
                 && a.absorber.stage_efficiency == b.absorber.stage_efficiency))
 }
 fn coordinates(c: &RecoveryConditions, scope: RecoveryPredictionScope) -> Vec<f64> {
+    // R3c: the pre-heater trays are an operating axis (0 in every record
+    // made before R3 and in every standard-sample record).
     let mut values = vec![
         c.lime_stoichiometric_ratio,
         c.temperature_k,
         c.steam_ratio_kg_per_kg_water,
         c.contact_time_s,
+        f64::from(c.preheater_stages),
     ];
     if scope == RecoveryPredictionScope::Total {
         values.extend([

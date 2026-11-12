@@ -59,6 +59,12 @@ pub enum PlayerOperation {
         conditions: chemifacta_lab::sulfuric_acid::LeadChamberPilotConditions,
         sulfur_kg_per_day: f64,
     },
+    /// R3c: actual production days of an ammonia-route works imported by
+    /// the host (「工場の実績（石灰石）」: the limestone per t of product),
+    /// never executable as LAB.
+    RecordLimestoneFactory {
+        conditions: chemifacta_lab::ammonia_recovery::RecoveryConditions,
+    },
     /// Actual factory campaign imported by the host, never executable as LAB.
     RecordAmmoniaFactory {
         conditions: chemifacta_lab::ammonia_recovery::RecoveryConditions,
@@ -639,7 +645,9 @@ impl PlayerOperation {
                 absorber: absorber.clone(),
                 conditions: *conditions,
             },
-            Self::RecordAmmoniaFactory { .. } | Self::RecordLeadChamberFactory { .. } => {
+            Self::RecordAmmoniaFactory { .. }
+            | Self::RecordLimestoneFactory { .. }
+            | Self::RecordLeadChamberFactory { .. } => {
                 return Err(ResearchError::Invalid(
                     "factory observations cannot execute in the laboratory".into(),
                 ));
