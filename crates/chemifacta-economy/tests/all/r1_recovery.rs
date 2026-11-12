@@ -245,3 +245,66 @@ fn condition_cost_and_heat_capacity_are_shared_with_the_quote_at_every_size() {
             .is_err()
     );
 }
+
+/// R3a: a still with a pre-heater is priced (more trays), built, run with
+/// conservation and restored; older saves (no field) read as no pre-heater.
+#[test]
+fn r3a_preheater_factory_is_priced_built_run_and_restored() {
+    use chemifacta_core::ammonia_recovery::ContactorDesign::Packed;
+    let (mut region, mut runtime, node) = fixture();
+    let mut economy = Economy::new(8141).unwrap();
+    economy.borrow("large").unwrap();
+    let mut base = RecoveryConditions::improved();
+    base.contactor = Some(Packed { height_m: 4.0 });
+    base.absorber.contactor = Some(Packed { height_m: 4.0 });
+    let with = RecoveryConditions {
+        preheater_stages: 4,
+        ..base
+    };
+    let settings = |c| SodaSettings {
+        ammonia_recovery_conditions: Some(c),
+        ..Default::default()
+    };
+    let quote = |c| {
+        runtime
+            .quote_build_scaled(
+                &region,
+                node,
+                SodaRoute::Solvay,
+                settings(c),
+                FactorySize::Pilot,
+                0.25,
+            )
+            .unwrap()
+    };
+    let (plain, preheated) = (quote(base), quote(with));
+    assert!(preheated.construction_silver > plain.construction_silver);
+    let id = runtime
+        .build_scaled(
+            &mut region,
+            node,
+            SodaRoute::Solvay,
+            settings(with),
+            FactorySize::Pilot,
+            0.25,
+            &mut economy,
+        )
+        .unwrap();
+    for _ in 0..5 {
+        runtime.advance_day(&mut region, &mut economy).unwrap();
+        assert!(runtime.conservation_audit(&region).unwrap().balanced);
+    }
+    assert!(runtime.factories()[&id].produced_days > 0);
+    let saved = runtime.save_json().unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&saved).unwrap();
+    let stored = &json["runtime"]["factories"][id.to_string()]["ammonia_recovery_conditions"];
+    assert_eq!(stored["preheater_stages"], 4);
+    let restored = RegionalIndustry::load_json(&saved, &region).unwrap();
+    assert_eq!(saved, restored.save_json().unwrap());
+    // An older save: the same conditions without the field read as 0.
+    let mut old = serde_json::to_value(base).unwrap();
+    assert!(old.get("preheater_stages").is_none());
+    old.as_object_mut().unwrap().remove("preheater_stages");
+    let back: RecoveryConditions = serde_json::from_value(old).unwrap();
+    assert_eq!(back, base);
+}

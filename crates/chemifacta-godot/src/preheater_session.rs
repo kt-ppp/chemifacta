@@ -62,10 +62,10 @@ fn reading(m: Option<&chemifacta_lab::Measurement>) -> Value {
     })
 }
 
-fn last_measurement<'a>(
-    record: &'a ExperimentRecord,
+fn last_measurement(
+    record: &ExperimentRecord,
     pick: impl Fn(&chemifacta_lab::Measurement) -> bool,
-) -> Option<&'a chemifacta_lab::Measurement> {
+) -> Option<&chemifacta_lab::Measurement> {
     record
         .steps
         .iter()
