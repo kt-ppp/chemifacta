@@ -1979,6 +1979,7 @@ sulfuric_panel.instrument_outlet,出口の窒素酸化物
 sulfuric_panel.parameter_air,空気
 sulfuric_panel.parameter_chamber,室の容積
 notebook_graph.units.kilogram_per_day,kg/日
+notebook_graph.units.gram_per_kg_liquor,g（母液 1 kg あたり）
 saved_text.sulfuric.purpose,硫酸の製造
 saved_text.sulfuric.method_bell_jar,ガラス鐘の中で燃やす
 saved_text.sulfuric.method_pilot,鉛室法
@@ -2046,3 +2047,50 @@ mine.error.factory_site,採掘所を建てるには、この地域に工場用�
 mine.supply.warehouse,%s：倉庫の%sを使います
 mine.supply.deposit,%s：鉱床から直接運びます
 mine.supply.merchant,%s：%s の商人から買います（%s 銀/kg）
+recovery_panel.preheater.sample,試料
+recovery_panel.preheater.sample_standard,標準の塩化アンモニウム水溶液
+recovery_panel.preheater.sample_liquor,母液（炭酸化塔から）
+recovery_panel.preheater.reagents_liquor,"母液（炭酸化塔から）
+消石灰（水酸化カルシウム）
+希塩酸（吸収用）
+水酸化バリウム水溶液"
+recovery_panel.preheater.new_bench,新しい試料で始める
+recovery_panel.preheater.distill_without_lime,石灰を入れずに蒸留する
+recovery_panel.preheater.distill_with_lime,石灰を加えて蒸留を続ける
+recovery_panel.preheater.gas_wash,気体を水酸化バリウム水溶液に通す
+recovery_panel.preheater.lime_amount,加える消石灰 {量} g
+recovery_panel.preheater.distillation_count,"石灰を入れずに蒸留 %d 回
+石灰を加えて蒸留 %d 回"
+recovery_panel.preheater.observation.white_precipitate,白い沈殿ができた
+recovery_panel.preheater.observation.no_precipitate,沈殿はできなかった
+recovery_panel.preheater.weigh_precipitate,沈殿をろ過して量る
+recovery_panel.preheater.precipitate_mass,量った沈殿 %s g
+recovery_panel.preheater.bottle_title,滴定する吸収瓶
+recovery_panel.preheater.bottle_free,吸収瓶 1（石灰を入れる前の蒸留）
+recovery_panel.preheater.bottle_fixed,吸収瓶 2（石灰を加えた後の蒸留）
+recovery_panel.preheater.calculate,アンモニアの量を計算する
+recovery_panel.preheater.free_result,遊離のアンモニア %s g/L（±%s）
+recovery_panel.preheater.fixed_result,結合のアンモニア %s g/L（±%s）
+recovery_panel.preheater.heading,予熱部
+recovery_panel.preheater.description,石灰を入れる前に、液を蒸気で温めて、炭酸アンモニウムを追い出す段。
+recovery_panel.preheater.stages_label,予熱部の段数 {段数}
+recovery_panel.preheater.none,予熱部なし
+recovery_panel.preheater.result_co2,予熱部で追い出した二酸化炭素：母液 1 kg あたり %s g（±%s）
+recovery_panel.preheater.result_carbonate,石灰を入れる段の液の炭酸 %s g/L（±%s）
+recovery_panel.preheater.result_limestone,製品 1 t あたりの石灰石 %s kg（±%s）
+recovery_panel.preheater.prediction_estimate,あなたの記録からの推定：製品 1 t あたりの石灰石 %s kg（±%s）
+recovery_panel.preheater.prediction_unmeasured,この構成の石灰石の量は、まだ測っていません。
+recovery_panel.preheater.claim_lab,母液のアンモニアには、石灰なしで出るものと、石灰を加えて初めて出るものがある
+recovery_panel.preheater.claim_pilot,石灰を入れる前に炭酸を追い出すと、石灰が少なくて済む
+saved_text.preheater.rationale_free_and_fixed,石灰を入れる前と後に分けて蒸留し、出てきたアンモニアをそれぞれ滴定した
+saved_text.preheater.rationale_gas_wash,出てくる気体を水酸化バリウム水溶液に通し、二酸化炭素を確かめた
+saved_text.preheater.rationale_pilot,予熱部の段数を変えたパイロットの運転と、研究室の記録を比べた
+saved_text.preheater.prediction_free_ammonia,母液の遊離のアンモニア {center} g/L（±{half}）
+saved_text.preheater.prediction_limestone,製品 1 t あたりの石灰石 {center} kg（±{half}）
+research_notebook.preheater.instrument_ammonia,アンモニアの量
+research_notebook.preheater.instrument_co2,予熱部で追い出した二酸化炭素
+research_notebook.preheater.instrument_carbonate,石灰を入れる段の液の炭酸
+research_notebook.preheater.instrument_limestone,製品 1 t あたりの石灰石
+recovery_panel.preheater.gas_wash_reagent,水酸化バリウム水溶液
+recovery_panel.preheater.error_lime_short,消石灰が足りません（残り %s g）。新しい試料で始めると、器具と試薬が初めの状態に戻ります。
+recovery_panel.preheater.error_boiler_short,ボイラーの水が足りません。新しい試料で始めると、器具と試薬が初めの状態に戻ります。

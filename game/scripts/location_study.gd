@@ -6,6 +6,7 @@ const MapView = preload("res://scripts/location_map.gd")
 const CostChart = preload("res://scripts/location_cost_chart.gd")
 const PriceChart = preload("res://scripts/location_price_chart.gd")
 const ContactorPicker = preload("res://scripts/contactor_picker.gd")
+const RecoveryPanel = preload("res://scripts/recovery_panel.gd")
 const Inventory = preload("res://scripts/regional_inventory.gd")
 const DEMO_SEED := 0x4348454d
 var session: RefCounted
@@ -64,6 +65,11 @@ var lead_stages: SpinBox
 var lead_stages_label: Label
 var lead_product: Label
 var lead_prediction: Label
+## R3b: the ammonia process's 「予熱部の段数」 and the limestone the player's
+## pilot records give for it.
+var preheater_stages: SpinBox
+var preheater_label: Label
+var preheater_prediction: Label
 ## LOC1 6 章 3: the recorded recovery is above the conditions' limit.
 var limit_note: Label
 ## The map of the last soda comparison (the lead chamber reuses it).
@@ -172,6 +178,7 @@ func _build_controls(parent: Node) -> void:
 	stripper_design.name = "ConstructionStripperDesign"
 	rows.add_child(stripper_design)
 	stripper_design.changed.connect(schedule_refresh)
+	_build_preheater_controls(rows)
 	rows.add_child(View.label(tr("location_study.build_controls.label_2"), "SectionTitle"))
 	absorber_design = ContactorPicker.new()
 	absorber_design.name = "ConstructionAbsorberDesign"
@@ -201,6 +208,44 @@ func _build_controls(parent: Node) -> void:
 		schedule_refresh())
 	knowledge.toggled.connect(func(_pressed): schedule_refresh())
 	_sync_route()
+
+## R3b: 「予熱部」, its description, 「予熱部の段数 {段数}」 (「予熱部なし」 at 0)
+## and 「あなたの記録からの推定：製品 1 t あたりの石灰石 …」.
+func _build_preheater_controls(parent: Node) -> void:
+	parent.add_child(View.label(tr("recovery_panel.preheater.heading"), "SectionTitle"))
+	parent.add_child(View.label(tr("recovery_panel.preheater.description"), "NoteLabel", true))
+	var line := View.row(parent)
+	preheater_label = View.label("", "MutedLabel")
+	preheater_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(preheater_label)
+	preheater_stages = SpinBox.new()
+	preheater_stages.name = "LocationPreheaterStages"
+	preheater_stages.min_value = 0
+	preheater_stages.max_value = 16
+	preheater_stages.step = 1
+	preheater_stages.value = 0
+	preheater_stages.custom_minimum_size = Vector2(96, 32)
+	line.add_child(preheater_stages)
+	preheater_prediction = View.label("", "MonoLabel", true)
+	preheater_prediction.name = "LocationPreheaterPrediction"
+	parent.add_child(preheater_prediction)
+	preheater_stages.value_changed.connect(func(_value):
+		_render_preheater_stages()
+		schedule_refresh())
+	_render_preheater_stages()
+
+func _render_preheater_stages() -> void:
+	preheater_label.text = preheater_line()
+
+## 「予熱部の段数 {段数}」, or 「予熱部なし」 without one.
+func preheater_line() -> String:
+	return RecoveryPanel.stages_line(int(preheater_stages.value))
+
+func _refresh_preheater_prediction() -> void:
+	if preheater_prediction == null or NotebookWorkspace.notebook == null: return
+	_sync_source()
+	var view: Dictionary = NotebookWorkspace.ensure_preheater().prediction_view(NotebookWorkspace.notebook, JSON.stringify(_with_design(View.value(notebook_source))))
+	preheater_prediction.text = RecoveryPanel.limestone_prediction_text(view)
 
 ## CH1c-2: 「製品：硫酸（{値}%）」, 「硫黄源」「鉛室の運転条件」「脱硝塔」
 ## 「窒素酸化物の回収塔」 and the estimate from the player's records.
@@ -440,11 +485,15 @@ func _sync_source() -> void:
 
 func selected_conditions() -> Dictionary:
 	_sync_source()
-	if stage_key == "before": return _with_design(NotebookWorkspace.ensure_recovery().get_state().default_conditions)
+	if stage_key == "before": return _with_design(NotebookWorkspace.ensure_recovery().get_state().default_conditions, false)
 	return _with_design(View.value(notebook_source))
 
-func _with_design(source: Dictionary) -> Dictionary:
+## `with_preheater`: the chosen number of pre-heater stages (the stage before
+## the research has none).
+func _with_design(source: Dictionary, with_preheater: bool = true) -> Dictionary:
 	var adopted := source.duplicate(true)
+	if with_preheater and int(preheater_stages.value) > 0: adopted.preheater_stages = int(preheater_stages.value)
+	else: adopted.erase("preheater_stages")
 	if stripper_design.design() == null: adopted.erase("contactor")
 	else: adopted.contactor = stripper_design.design()
 	if absorber_design.design() == null: adopted.absorber.erase("contactor")
@@ -454,7 +503,7 @@ func _with_design(source: Dictionary) -> Dictionary:
 func options() -> Dictionary:
 	_sync_source()
 	var defaults: Dictionary = NotebookWorkspace.ensure_recovery().get_state().default_conditions
-	return {"before_conditions":JSON.stringify(_with_design(defaults)),"after_conditions":JSON.stringify(_with_design(View.value(notebook_source))),"route":View.value(route),"acid":View.value(acid),"disposal":View.value(disposal),"ammonia_price":price.value,"known_limestone":knowledge.button_pressed}
+	return {"before_conditions":JSON.stringify(_with_design(defaults, false)),"after_conditions":JSON.stringify(_with_design(View.value(notebook_source))),"route":View.value(route),"acid":View.value(acid),"disposal":View.value(disposal),"ammonia_price":price.value,"known_limestone":knowledge.button_pressed}
 
 func schedule_refresh() -> void:
 	if debounce != null: debounce.start()
@@ -462,6 +511,7 @@ func schedule_refresh() -> void:
 func refresh() -> void:
 	if debounce != null: debounce.stop()
 	var started := Time.get_ticks_msec()
+	_refresh_preheater_prediction()
 	if SandboxWorkspace.active:
 		var synchronized: Dictionary = session.synchronize_world(RegionWorkspace.view_session())
 		if not synchronized.get("ok", false):
@@ -814,8 +864,8 @@ func request_construction() -> Dictionary:
 			dialog.dialog_text = _construction_text(item, construction_quote) + "\n" + lead_design_text(construction_quote)
 			message.text = dialog.dialog_text + "\n" + lead_prediction_text(construction_quote.get("prediction", {}))
 		else:
-			dialog.dialog_text = _construction_text(item, construction_quote) + tr("location_study.request_construction.dialog_text") + ContactorPicker.design_text(adopted.get("contactor")) + tr("location_study.request_construction.dialog_text_2") + ContactorPicker.design_text(adopted.absorber.get("contactor"))
-			message.text = dialog.dialog_text + "\n" + recovery_value.text
+			dialog.dialog_text = _construction_text(item, construction_quote) + tr("location_study.request_construction.dialog_text") + ContactorPicker.design_text(adopted.get("contactor")) + "\n" + preheater_line() + tr("location_study.request_construction.dialog_text_2") + ContactorPicker.design_text(adopted.absorber.get("contactor"))
+			message.text = dialog.dialog_text + "\n" + recovery_value.text + "\n" + preheater_prediction.text
 	var update_quote := func(index: int):
 		capacity_factor = float(picker.get_item_metadata(index))
 		construction_quote = quote_intake(selected_id, capacity_factor)

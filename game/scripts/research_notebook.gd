@@ -115,6 +115,9 @@ func _build_ui() -> void:
 	var axes := row(center)
 	_x_axis = option(column(axes), tr("research_notebook.build_ui.x_axis"))
 	_y_axis = option(column(axes), tr("research_notebook.build_ui.y_axis"))
+	# A long instrument name must not widen the middle column past the screen.
+	_x_axis.clip_text = true
+	_y_axis.clip_text = true
 	_x_axis.item_selected.connect(func(_i: int): update_graph())
 	_y_axis.item_selected.connect(func(_i: int): update_graph())
 	graph = Graph.new()
@@ -166,6 +169,7 @@ func _build_ui() -> void:
 
 func refresh() -> void:
 	notebook = NotebookWorkspace.notebook
+	_co2_scales.clear()
 	if notebook == null:
 		status_label.text = tr("research_notebook.refresh.status_label_text")
 		return
@@ -316,7 +320,7 @@ func _render_detail() -> void:
 		var text := "%02d  t=%.0f s  %s" % [index + 1, float(report.time_s), operation_text(step.operation)]
 		var details: Array[String] = []
 		for datum_index in range(report.measurements.size()):
-			var reading: Dictionary = report.measurements[datum_index]
+			var reading: Dictionary = shown_reading(int(meta.id), report.measurements[datum_index])
 			var reading_text := quantity_text(reading)
 			details.append(reading_text + " ／ " + (tr("research_notebook.render_detail.text") if reading.calibration == "Calibrated" else tr("research_notebook.render_detail.text_2")))
 			details.append(tr("research_notebook.render_detail.text_3") % [float(reading.resolution), float(reading.maximum_error), str(UNITS.get(reading.unit, reading.unit))])
@@ -387,7 +391,7 @@ func update_graph() -> void:
 	if not response.get("ok", false):
 		graph.clear_plot(str(response.error.message))
 		return
-	graph.set_series(response.series, condition_label(str(value(_x_axis))))
+	graph.set_series(_shown_series(response.series, value(_y_axis)), condition_label(str(value(_x_axis))))
 	var drawn: Array = []
 	for point: Dictionary in response.series.points:
 		if drawn.has(point.record):
@@ -423,7 +427,7 @@ func _render_controls() -> void:
 	for record: Dictionary in state.records:
 		for step in range(record.steps.size()):
 			for index in range(record.steps[step].report.measurements.size()):
-				var reading: Dictionary = record.steps[step].report.measurements[index]
+				var reading: Dictionary = shown_reading(int(record.metadata.id), record.steps[step].report.measurements[index])
 				add_option(_control, tr("research_notebook.render_controls.option_2") % [int(record.metadata.id), step + 1, quantity_text(reading)], {"record": record.metadata.id, "step": step, "datum": {"Measurement": index}})
 
 
@@ -641,6 +645,53 @@ static func quantity(value_number: float, unit: String, uncertainty: float = 0, 
 	return {"value": value_number, "unit": unit, "standard_uncertainty": uncertainty, "maximum_error": bound}
 
 
+## R3b.1: the pilot's 「予熱部で追い出した二酸化炭素」 is stored in kg/day and
+## shown per kg of mother liquor, like the pilot's result line (display only:
+## the stored reading is unchanged). The factor comes from the pre-heater
+## session's own conversion; a record without it keeps the stored unit.
+var _co2_scales: Dictionary = {}
+
+func co2_scale(record_id: int) -> float:
+	if not _co2_scales.has(record_id):
+		var scale := NAN
+		var preheater: RefCounted = NotebookWorkspace.preheater
+		if preheater != null:
+			var response: Dictionary = preheater.pilot_co2_scale(record_id)
+			if response.get("ok", false): scale = float(response.scale)
+		_co2_scales[record_id] = scale
+	return float(_co2_scales[record_id])
+
+
+func shown_reading(record_id: int, reading: Dictionary) -> Dictionary:
+	if str(reading.get("instrument", "")) != "pilot-preheater-co2" or str(reading.get("unit", "")) != "KilogramPerDay":
+		return reading
+	var scale := co2_scale(record_id)
+	if is_nan(scale): return reading
+	var shown := reading.duplicate()
+	for key: String in ["value", "standard_uncertainty", "maximum_error", "resolution"]:
+		if shown.has(key): shown[key] = float(shown[key]) * scale
+	shown["unit"] = "GramPerKilogramLiquor"
+	return shown
+
+
+## The graph's y series in the same unit (all points converted, or none).
+func _shown_series(series: Dictionary, measurement: Variant) -> Dictionary:
+	if not measurement is Dictionary or str(measurement.get("instrument", "")) != "pilot-preheater-co2" or str(series.get("y_unit", "")) != "KilogramPerDay":
+		return series
+	var points: Array = []
+	for point: Dictionary in series.get("points", []):
+		var scale := co2_scale(int(point.record))
+		if is_nan(scale): return series
+		var converted: Dictionary = point.duplicate(true)
+		for key: String in ["value", "standard_uncertainty", "maximum_error"]:
+			if converted.y.has(key): converted.y[key] = float(converted.y[key]) * scale
+		points.append(converted)
+	var shown := series.duplicate()
+	shown["points"] = points
+	shown["y_unit"] = "GramPerKilogramLiquor"
+	return shown
+
+
 static func quantity_text(reading: Dictionary) -> String:
 	var unit := str(reading.get("unit", ""))
 	var resolution := float(reading.get("resolution", 0.001))
@@ -660,6 +711,11 @@ static func operation_text(operation: Variant) -> String:
 		"DistillAmmonia": return str(TranslationServer.translate("research_notebook.operation_text.text_4"))
 		"RecoverAmmoniaPilot": return str(TranslationServer.translate("research_notebook.build_ui.text"))
 		"CalculateAmmoniaRecovery": return str(TranslationServer.translate("research_notebook.operation_text.text_5"))
+		# R3b: the pre-heater study (docs/design/r3-preheater.md).
+		"DistillWithoutLime": return str(TranslationServer.translate("recovery_panel.preheater.distill_without_lime"))
+		"DistillWithLime": return str(TranslationServer.translate("recovery_panel.preheater.distill_with_lime"))
+		"CalculateAmmoniaAmount": return str(TranslationServer.translate("recovery_panel.preheater.calculate"))
+		"RunPreheaterPilot": return str(TranslationServer.translate("recovery_panel.ready.run_pilot"))
 		"BurnInBellJar": return str(TranslationServer.translate("sulfuric_panel.burn"))
 		"TestSulfatePrecipitate": return str(TranslationServer.translate("sulfuric_panel.add_acid"))
 		"CalculateSulfateFraction": return str(TranslationServer.translate("sulfuric_panel.calculate"))
@@ -702,7 +758,7 @@ static func observation_text(kind: Variant) -> String:
 		name = str(kind.keys()[0])
 		if kind[name] is Dictionary and kind[name].has("color"):
 			color = "（" + color_name(str(kind[name].color)) + "）"
-	return str({"PungentGasEvolving": str(TranslationServer.translate("research_notebook.observation_text.pungent_gas_evolving")), "GasEvolutionStopped": str(TranslationServer.translate("research_notebook.observation_text.gas_evolution_stopped")), "PrecipitateAppeared": str(TranslationServer.translate("research_notebook.observation_text.precipitate_appeared")), "SolidPresent": str(TranslationServer.translate("research_notebook.observation_text.solid_present")), "Turbid": str(TranslationServer.translate("research_notebook.observation_text.turbid")), "SolidDisappeared": str(TranslationServer.translate("research_notebook.observation_text.solid_disappeared")), "NoVisibleChange": str(TranslationServer.translate("research_notebook.prediction_dialog.text_4")), "SolventLevelFell": str(TranslationServer.translate("research_notebook.observation_text.solvent_level_fell")), "FlameColor": str(TranslationServer.translate("research_notebook.observation_text.flame_color")), "FlameMasked": str(TranslationServer.translate("research_notebook.observation_text.flame_masked")),
+	return str({"WhitePrecipitateFormed": str(TranslationServer.translate("recovery_panel.preheater.observation.white_precipitate")), "NoPrecipitateFormed": str(TranslationServer.translate("recovery_panel.preheater.observation.no_precipitate")), "PungentGasEvolving": str(TranslationServer.translate("research_notebook.observation_text.pungent_gas_evolving")), "GasEvolutionStopped": str(TranslationServer.translate("research_notebook.observation_text.gas_evolution_stopped")), "PrecipitateAppeared": str(TranslationServer.translate("research_notebook.observation_text.precipitate_appeared")), "SolidPresent": str(TranslationServer.translate("research_notebook.observation_text.solid_present")), "Turbid": str(TranslationServer.translate("research_notebook.observation_text.turbid")), "SolidDisappeared": str(TranslationServer.translate("research_notebook.observation_text.solid_disappeared")), "NoVisibleChange": str(TranslationServer.translate("research_notebook.prediction_dialog.text_4")), "SolventLevelFell": str(TranslationServer.translate("research_notebook.observation_text.solvent_level_fell")), "FlameColor": str(TranslationServer.translate("research_notebook.observation_text.flame_color")), "FlameMasked": str(TranslationServer.translate("research_notebook.observation_text.flame_masked")),
 		"BlueFlame": str(TranslationServer.translate("sulfuric_panel.observation.blue_flame")), "PungentGasFilled": str(TranslationServer.translate("sulfuric_panel.observation.pungent_gas_filled")),
 		"ReddishBrownGas": str(TranslationServer.translate("sulfuric_panel.observation.reddish_brown_gas")), "LiquidDropsOnGlass": str(TranslationServer.translate("sulfuric_panel.observation.liquid_drops_on_glass")),
 		"WhiteCrystalsOnGlass": str(TranslationServer.translate("sulfuric_panel.observation.white_crystals_on_glass")), "PrecipitateDissolvedInAcid": str(TranslationServer.translate("sulfuric_panel.observation.precipitate_dissolved")),
@@ -720,6 +776,8 @@ static func vessel_name(id: String) -> String:
 	if (SandboxWorkspace.active or NotebookWorkspace.is_challenge()) and id.begins_with("unknown-"):
 		return str(TranslationServer.translate("research_notebook.vessel_name.text")) + id.trim_prefix("unknown-").to_upper()
 	return str({"recovery-flask": str(TranslationServer.translate("research_notebook.vessel_name.recovery_flask")), "recovery-absorber": str(TranslationServer.translate("research_notebook.vessel_name.recovery_absorber")), "recovery-lime": str(TranslationServer.translate("research_notebook.vessel_name.recovery_lime")), "recovery-titrant": str(TranslationServer.translate("research_notebook.vessel_name.recovery_titrant")), "paper": str(TranslationServer.translate("research_notebook.vessel_name.paper")), "gypsum-paper": str(TranslationServer.translate("research_notebook.vessel_name.gypsum_paper")), "unknown-a": str(TranslationServer.translate("research_notebook.vessel_name.unknown_a")), "unknown-b": str(TranslationServer.translate("research_notebook.vessel_name.unknown_b")), "beaker": str(TranslationServer.translate("research_notebook.vessel_name.beaker")), "filtrate": str(TranslationServer.translate("research_notebook.vessel_name.filtrate")), "waste": str(TranslationServer.translate("research_notebook.vessel_name.waste")), "test-a": str(TranslationServer.translate("research_notebook.vessel_name.test_a")), "test-b": str(TranslationServer.translate("research_notebook.vessel_name.test_b")), "test-c": str(TranslationServer.translate("research_notebook.vessel_name.test_c")), "filter-paper": str(TranslationServer.translate("RUST_LAB_VESSEL_FILTER")), "acid": str(TranslationServer.translate("RUST_LAB_REAGENT_ACID")), "base": str(TranslationServer.translate("RUST_LAB_REAGENT_SODIUM_HYDROXIDE")), "water": str(TranslationServer.translate("RUST_LAB_REAGENT_WATER")), "salt": str(TranslationServer.translate("RUST_LAB_REAGENT_SALT")), "silver": str(TranslationServer.translate("RUST_LAB_REAGENT_SILVER_NITRATE")), "barium-chloride": str(TranslationServer.translate("RUST_LAB_REAGENT_BARIUM_CHLORIDE")), "sodium-carbonate": str(TranslationServer.translate("RUST_LAB_REAGENT_SODIUM_CARBONATE")), "sodium-hydroxide": str(TranslationServer.translate("RUST_LAB_REAGENT_SODIUM_HYDROXIDE_SOLUTION")), "silver-nitrate": str(TranslationServer.translate("RUST_LAB_REAGENT_SILVER_NITRATE")), "saturated-brine": str(TranslationServer.translate("RUST_LAB_REAGENT_SATURATED_BRINE")),
+		"recovery-absorber-fixed": str(TranslationServer.translate("recovery_panel.preheater.bottle_fixed")), "recovery-barium": str(TranslationServer.translate("recovery_panel.preheater.gas_wash_reagent")),
+		"recovery-filter": str(TranslationServer.translate("RUST_LAB_VESSEL_FILTER")), "recovery-filtrate": str(TranslationServer.translate("RUST_LAB_VESSEL_FILTRATE")),
 		"sulfuric-sulfur": str(TranslationServer.translate("sulfuric_panel.reagent_sulfur")), "sulfuric-nitre": str(TranslationServer.translate("sulfuric_panel.reagent_nitre")),
 		"sulfuric-water": str(TranslationServer.translate("RUST_LAB_REAGENT_WATER")), "sulfuric-bell-jar": str(TranslationServer.translate("sulfuric_panel.apparatus_jar")),
 		"sulfuric-spoon": str(TranslationServer.translate("sulfuric_panel.apparatus_spoon")), "sulfuric-jar-water": str(TranslationServer.translate("sulfuric_panel.vessel_jar_water")),
@@ -730,6 +788,9 @@ static func vessel_name(id: String) -> String:
 
 static func instrument_name(id: String) -> String:
 	return str({"test-tower-inlet-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inlet_concentration")), "test-tower-outlet-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_outlet_concentration")), "test-tower-inferred-stage-efficiency": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inferred_stage_efficiency")), "test-tower-inferred-hetp": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inferred_hetp")), "test-tower-measured-stripping-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "pilot-measured-total-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "factory-total-ammonia-recovery": str(TranslationServer.translate("research_notebook.operation_text.text_3")), "pilot-recovered-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_outlet_concentration")), "recovery-volume": str(TranslationServer.translate("research_notebook.instrument_name.recovery_volume")), "recovery-ph": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")), "recovery-back-titration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "client-inspection-mass": str(TranslationServer.translate("research_notebook.instrument_name.client_inspection_mass")), "balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "ph-meter": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")), "thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")), "cylinder": str(TranslationServer.translate("research_notebook.instrument_name.cylinder")), "volume-meter": str(TranslationServer.translate("RUST_LAB_INSTRUMENT_VOLUME")),
+		"recovery-ammonia-back-titration": str(TranslationServer.translate("research_notebook.preheater.instrument_ammonia")), "recovery-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
+		"pilot-preheater-co2": str(TranslationServer.translate("research_notebook.preheater.instrument_co2")), "pilot-lime-stage-carbonate": str(TranslationServer.translate("research_notebook.preheater.instrument_carbonate")),
+		"pilot-limestone-per-t": str(TranslationServer.translate("research_notebook.preheater.instrument_limestone")),
 		"sulfuric-volume": str(TranslationServer.translate("research_notebook.instrument_name.recovery_volume")), "sulfuric-ph": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")),
 		"sulfuric-titration-analysis": str(TranslationServer.translate("sulfuric_panel.instrument_conversion")), "lead-chamber-pilot-conversion": str(TranslationServer.translate("sulfuric_panel.instrument_conversion")),
 		"lead-chamber-pilot-acid-strength": str(TranslationServer.translate("sulfuric_panel.instrument_acid_strength")), "lead-chamber-pilot-nitre": str(TranslationServer.translate("sulfuric_panel.instrument_nitre")),
