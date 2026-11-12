@@ -21,6 +21,7 @@ use std::collections::BTreeMap;
 use crate::world_session::SampleLedger;
 
 pub(crate) mod acid;
+pub(crate) mod mines;
 pub(crate) mod regions;
 pub(crate) mod transport;
 

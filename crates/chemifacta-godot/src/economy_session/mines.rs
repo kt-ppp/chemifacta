@@ -1,0 +1,495 @@
+//! MINE1a: mines at surveyed deposits and the feeds' procurement order, for
+//! the screens of MINE1b (docs/design/mines.md). Every function returns
+//! numbers and codes only; the screen builds the sentences from its
+//! catalog. Refusals are `{"ok": false, "error": {"kind": "mine", "code":
+//! …}}` with the codes of `MineRefusal::code` plus `funds` (with
+//! `required` silver) and `factory_site` (a region other than 1 without a
+//! factory site). The remaining stock of a deposit is never returned (the
+//! survey does not tell it, AGENTS.md 3.3): only the ore dug so far.
+use super::*;
+use crate::planet_view::Refusal;
+use chemifacta_economy::regional::{
+    FeedSupply, Mine, MineQuote, MineSettings, RegionalError, RegionalIndustry, mineral_material,
+    mining_method,
+};
+use chemifacta_planet::{PlanetError, RegionNumber};
+use chemifacta_world::{DepositId, Mineral, Position, Region};
+
+pub(super) enum MineRefusal {
+    Code(Value),
+    Other(Refusal),
+}
+impl From<String> for MineRefusal {
+    fn from(message: String) -> Self {
+        MineRefusal::Other(Refusal::from(message))
+    }
+}
+impl From<Refusal> for MineRefusal {
+    fn from(refusal: Refusal) -> Self {
+        MineRefusal::Other(refusal)
+    }
+}
+fn mine_refusal(error: PlanetError) -> MineRefusal {
+    use chemifacta_economy::EconomyError;
+    match error {
+        PlanetError::Regional(RegionalError::Mine(r)) => {
+            MineRefusal::Code(json!({"code": r.code()}))
+        }
+        PlanetError::Regional(RegionalError::Economy(EconomyError::InsufficientFunds {
+            required,
+            ..
+        }))
+        | PlanetError::InsufficientFunds { required, .. } => {
+            MineRefusal::Code(json!({"code": "funds", "required": required}))
+        }
+        PlanetError::Stage { .. } => MineRefusal::Code(json!({"code": "factory_site"})),
+        other => MineRefusal::Other(crate::planet_view::refusal(other)),
+    }
+}
+fn mine_response(result: Result<Value, MineRefusal>) -> VarDictionary {
+    match result {
+        Ok(v) => dictionary(v),
+        Err(MineRefusal::Code(mut code)) => {
+            code["kind"] = json!("mine");
+            dictionary(json!({"ok": false, "error": code}))
+        }
+        Err(MineRefusal::Other(refusal)) => planet_response(Err(refusal)),
+    }
+}
+fn region_arg(region: i64) -> Result<RegionNumber, String> {
+    region_number(region)
+}
+fn id_arg(id: i64) -> Result<u64, String> {
+    u64::try_from(id).map_err(err)
+}
+/// Tonnes a day from the screen to grams of ore a day (whole grams).
+fn ore_arg(tonnes_per_day: f64) -> Result<u64, MineRefusal> {
+    if !tonnes_per_day.is_finite() || tonnes_per_day <= 0.0 || tonnes_per_day > 1e9 {
+        return Err(MineRefusal::Code(json!({"code": "invalid_rate"})));
+    }
+    Ok((tonnes_per_day * 1e6).round() as u64)
+}
+/// Stable mineral codes (the screen's catalog keys).
+pub(crate) fn mineral_code(mineral: Mineral) -> &'static str {
+    match mineral {
+        Mineral::Limestone => "limestone",
+        Mineral::Coal => "coal",
+        Mineral::NativeSulfur => "native_sulfur",
+        Mineral::Hematite => "hematite",
+        Mineral::Pyrite => "pyrite",
+        Mineral::Pumice => "pumice",
+        Mineral::Clay => "clay",
+        Mineral::RiverSand => "river_sand",
+        Mineral::Nitratine => "nitratine",
+        Mineral::Borax => "borax",
+        Mineral::Atacamite => "atacamite",
+    }
+}
+fn position(p: Position) -> Value {
+    json!({"x_m": p.x_m, "z_m": p.z_m})
+}
+fn quote_view(q: &MineQuote, n: RegionNumber) -> Value {
+    json!({
+        "region": n,
+        "deposit_id": q.deposit.0,
+        "mineral": mineral_code(q.mineral),
+        "cargo": q.material.cargo(),
+        "component": q.mineral.principal_component().formula(),
+        "method": q.method.code(),
+        "depth_m": q.depth_mm as f64 / 1000.0,
+        "site": q.site.0,
+        "position": position(q.position),
+        "warehouse_node": q.warehouse.0,
+        "ore_t_per_day": q.ore_grams_per_day as f64 / 1e6,
+        "construction_silver": q.construction_silver,
+        "crew": q.crew_count,
+        "surveyed_grade_percent": q.surveyed_grade_ppm as f64 / 1e4,
+        "product_t_per_day": q.product_grams_per_day as f64 / 1e6,
+        "daily_silver": q.daily_silver(),
+        "costs": {
+            "wages": q.wages_per_day,
+            "upkeep": q.upkeep_per_day,
+            "power": q.power_per_day,
+            "freight": q.freight_per_day,
+            "disposal": q.disposal_per_day,
+        },
+        "freight_days": q.freight_days,
+    })
+}
+fn mine_view(m: &Mine, industry: &RegionalIndustry, settings: &MineSettings) -> Value {
+    let today = industry.day() + 1;
+    let status = m.status(today);
+    json!({
+        "mine_id": m.id,
+        "deposit_id": m.deposit.0,
+        "mineral": mineral_code(m.mineral),
+        "cargo": m.material().map(|x| x.cargo()).unwrap_or_default(),
+        "component": m.mineral.principal_component().formula(),
+        "method": m.method.code(),
+        "depth_m": m.depth_mm as f64 / 1000.0,
+        "site": m.site.0,
+        "position": position(m.position),
+        "ore_t_per_day": m.ore_grams_per_day as f64 / 1e6,
+        "crew": m.crew_count,
+        "construction_silver": m.construction_silver,
+        "upkeep_per_day": settings.upkeep_per_day(m.construction_silver).unwrap_or(0),
+        "start_day": m.start_day,
+        "status": status.code(),
+        "reason": m.reason.map(|r| r.code()),
+        "reassembly_until": m.crew_ready_day.filter(|d| *d > today),
+        "rate_change": m.rate_change.map(|c| json!({
+            "ore_t_per_day": c.ore_grams_per_day as f64 / 1e6,
+            "crew": c.crew_count,
+            "from_day": c.from_day,
+        })),
+        "mined_t": m.mined_grams as f64 / 1e6,
+    })
+}
+fn warehouse_view(industry: &RegionalIndustry) -> Value {
+    Value::Array(
+        industry
+            .depot()
+            .iter()
+            .map(|(cargo, stock)| {
+                json!({
+                    "cargo": cargo,
+                    "kg": stock.entries().values().map(|m| m.0 as f64 / 1e9).sum::<f64>(),
+                    "components": stock.entries().iter().map(|(c, m)| json!({
+                        "formula": c.formula(), "kg": m.0 as f64 / 1e9})).collect::<Vec<_>>(),
+                })
+            })
+            .collect(),
+    )
+}
+/// The supply of each feed (port order) for the screen's procurement line.
+pub(crate) fn supplies_view(
+    supplies: &[(String, chemifacta_industry::Material, FeedSupply)],
+) -> Value {
+    Value::Array(
+        supplies
+            .iter()
+            .map(|(port, material, supply)| {
+                let mut v = json!({
+                    "port": port,
+                    "cargo": material.cargo(),
+                    "supply": supply.code(),
+                });
+                if let FeedSupply::Warehouse { factory } = supply {
+                    v["factory_id"] = json!(factory);
+                }
+                v
+            })
+            .collect(),
+    )
+}
+fn deposit_view(region: &Region, industry: &RegionalIndustry, deposit: DepositId) -> Value {
+    let d = region.truth().deposits().iter().find(|d| d.id == deposit);
+    let mineral = d.map(|d| d.mineral);
+    json!({
+        "deposit_id": deposit.0,
+        "mineral": mineral.map(mineral_code),
+        "minable": mineral.is_some_and(|m| mineral_material(m).is_some()),
+        "method": mineral.and_then(mining_method).map(|m| m.code()),
+        "mine_id": industry.mines().values().find(|m| m.deposit == deposit).map(|m| m.id),
+    })
+}
+
+#[godot_api(secondary)]
+impl EconomySession {
+    /// MINE1 地図の地点を選んだとき: the found deposit at the point (x_m, z_m)
+    /// of region `region` (`deposit_id`, `mineral`, `minable`, `method`,
+    /// `mine_id` of a mine already there). Refused with `not_surveyed` where
+    /// the player has found no deposit (「この地点には、まだ見つけた鉱床が
+    /// ありません。…」). Read only.
+    #[func]
+    fn mine_site_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+    ) -> VarDictionary {
+        mine_response((|| {
+            let n = region_arg(region)?;
+            let planet = self.assembled(&world)?;
+            let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+            let at = Position {
+                x_m: u32::try_from(x_m).map_err(err)?,
+                z_m: u32::try_from(z_m).map_err(err)?,
+            };
+            let deposit = state
+                .industry()
+                .surveyed_deposit_at(state.region(), at)
+                .ok_or_else(|| MineRefusal::Code(json!({"code": "not_surveyed"})))?;
+            let mut v = deposit_view(state.region(), state.industry(), deposit);
+            v["ok"] = json!(true);
+            v["region"] = json!(n);
+            Ok(v)
+        })())
+    }
+
+    /// MINE1 「採掘所を建てる」の見積り (updated on every input):
+    /// `construction_silver`, `crew`, `daily_silver` with `costs` (wages,
+    /// upkeep, power, freight, disposal), `cargo`/`component` of the
+    /// warehouse item and the player's `surveyed_grade_percent`. Read only.
+    #[func]
+    fn quote_mine_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        deposit: i64,
+        ore_t_per_day: f64,
+    ) -> VarDictionary {
+        mine_response((|| {
+            let n = region_arg(region)?;
+            let ore = ore_arg(ore_t_per_day)?;
+            let deposit = DepositId(u64::try_from(deposit).map_err(err)?);
+            let planet = self.assembled(&world)?;
+            let quote = planet.quote_mine(n, deposit, ore).map_err(mine_refusal)?;
+            let mut v = quote_view(&quote, n);
+            v["ok"] = json!(true);
+            Ok(v)
+        })())
+    }
+
+    /// MINE1 「建設する」: build the quoted mine (ledger original 「建設」;
+    /// the engine house's fuel is booked as 「炭」). Returns `mine_id` and the mine for
+    /// 「採掘所を建てました（{品目}、1 日 {量} t）。」.
+    #[func]
+    fn build_mine_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        deposit: i64,
+        ore_t_per_day: f64,
+    ) -> VarDictionary {
+        mine_response((|| {
+            let n = region_arg(region)?;
+            let ore = ore_arg(ore_t_per_day)?;
+            let deposit = DepositId(u64::try_from(deposit).map_err(err)?);
+            self.mine_command(world, |planet| {
+                let id = planet.build_mine(n, deposit, ore).map_err(mine_refusal)?;
+                let industry = planet
+                    .region(n)
+                    .map_err(crate::planet_view::refusal)?
+                    .industry();
+                Ok(json!({"mine_id": id, "region": n,
+                    "mine": mine_view(&industry.mines()[&id], industry,
+                        MineSettings::bundled().map_err(err)?)}))
+            })
+        })())
+    }
+
+    /// MINE1 「1 日に掘る量」を変える: `from_day` is the first day of the new
+    /// rate and `days` the crew's re-forming days for
+    /// 「班の人数を変えるため、{日数} 日後から新しい量で掘ります。」.
+    #[func]
+    fn set_mine_rate_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        mine: i64,
+        ore_t_per_day: f64,
+    ) -> VarDictionary {
+        mine_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(mine)?;
+            let ore = ore_arg(ore_t_per_day)?;
+            self.mine_command(world, |planet| {
+                let today = planet
+                    .region(n)
+                    .map_err(crate::planet_view::refusal)?
+                    .industry()
+                    .day()
+                    + 1;
+                let from = planet.set_mine_rate(n, id, ore).map_err(mine_refusal)?;
+                Ok(json!({"mine_id": id, "region": n, "from_day": from,
+                    "days": from.saturating_sub(today)}))
+            })
+        })())
+    }
+
+    /// MINE1 「休止」 (OPS1's rule: upkeep only).
+    #[func]
+    fn pause_mine_in(&mut self, world: Gd<WorldSession>, region: i64, mine: i64) -> VarDictionary {
+        mine_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(mine)?;
+            self.mine_command(world, |planet| {
+                planet.pause_mine(n, id).map_err(mine_refusal)?;
+                Ok(json!({"mine_id": id, "region": n}))
+            })
+        })())
+    }
+
+    /// MINE1 「再開」: `start_day` is the first day the reassembled crew digs.
+    #[func]
+    fn resume_mine_in(&mut self, world: Gd<WorldSession>, region: i64, mine: i64) -> VarDictionary {
+        mine_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(mine)?;
+            self.mine_command(world, |planet| {
+                let start = planet.resume_mine(n, id).map_err(mine_refusal)?;
+                Ok(json!({"mine_id": id, "region": n, "start_day": start}))
+            })
+        })())
+    }
+
+    /// MINE1 「撤去」 (「採掘所を撤去します。建設費は戻りません。」).
+    #[func]
+    fn remove_mine_in(&mut self, world: Gd<WorldSession>, region: i64, mine: i64) -> VarDictionary {
+        mine_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(mine)?;
+            self.mine_command(world, |planet| {
+                planet.remove_mine(n, id).map_err(mine_refusal)?;
+                Ok(json!({"mine_id": id, "region": n}))
+            })
+        })())
+    }
+
+    /// MINE1: every mine of region `region` (state code, reason code, rate,
+    /// pending rate change, crew, costs, ore dug so far) and the regional
+    /// warehouse (`warehouse`: cargo, kg, components). Read only.
+    #[func]
+    fn mines_in(&self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        mine_response((|| {
+            let n = region_arg(region)?;
+            let planet = self.assembled(&world)?;
+            let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+            let settings = MineSettings::bundled().map_err(err)?;
+            let industry = state.industry();
+            Ok(json!({
+                "ok": true,
+                "region": n,
+                "mines": industry.mines().values()
+                    .map(|m| mine_view(m, industry, settings)).collect::<Vec<_>>(),
+                "warehouse": warehouse_view(industry),
+            }))
+        })())
+    }
+
+    /// MINE1 the procurement line of factory `factory` in region `region`:
+    /// for each feed (`port`, `cargo`) where its next lot comes from
+    /// (`supply`: warehouse (with `factory_id`, CH1b's acid works), depot
+    /// (the regional warehouse), deposit, merchant, natural (water at its
+    /// intake, lake brine)). Read only.
+    #[func]
+    fn factory_supplies_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        factory: i64,
+    ) -> VarDictionary {
+        mine_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(factory)?;
+            let planet = self.assembled(&world)?;
+            let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+            let supplies = state.industry().factory_feed_supplies(id).map_err(err)?;
+            Ok(json!({"ok": true, "region": n, "factory_id": id,
+                "supplies": supplies_view(&supplies)}))
+        })())
+    }
+}
+
+impl EconomySession {
+    /// `planet_command` keeping the mine refusal codes.
+    fn mine_command(
+        &mut self,
+        world: Gd<WorldSession>,
+        f: impl FnOnce(&mut World) -> Result<Value, MineRefusal>,
+    ) -> Result<Value, MineRefusal> {
+        let mut code = None;
+        let result = self.planet_command(world, |planet| match f(planet) {
+            Ok(v) => Ok(v),
+            Err(MineRefusal::Code(c)) => {
+                code = Some(c);
+                Err(Refusal::Internal(String::new()))
+            }
+            Err(MineRefusal::Other(r)) => Err(r),
+        });
+        match (result, code) {
+            (Ok(v), _) => Ok(v),
+            (Err(_), Some(c)) => Err(MineRefusal::Code(c)),
+            (Err(r), None) => Err(MineRefusal::Other(r)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chemifacta_industry::scenario::fully_surveyed_knowledge;
+
+    #[test]
+    fn mine_views_are_numbers_and_codes() {
+        let mut region = Region::generate(0x4348454d).unwrap();
+        for report in fully_surveyed_knowledge(&region).unwrap().reports() {
+            region.apply_survey(report.clone()).unwrap();
+        }
+        let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+        let mut economy = Economy::new(3).unwrap();
+        economy
+            .credit(
+                chemifacta_economy::LedgerCategory::Sale,
+                50_000_000,
+                "test capital",
+            )
+            .unwrap();
+        let coal = region
+            .truth()
+            .deposits()
+            .iter()
+            .find(|d| d.mineral == Mineral::Coal)
+            .unwrap()
+            .clone();
+        // The point of the found deposit gives its id; elsewhere nothing.
+        assert_eq!(
+            runtime.surveyed_deposit_at(&region, coal.position),
+            Some(coal.id)
+        );
+        let quote = runtime
+            .quote_mine(&region, &economy, coal.id, 2_000_000)
+            .unwrap();
+        let v = quote_view(&quote, 1);
+        assert_eq!(v["mineral"], "coal");
+        assert_eq!(v["cargo"], "coal");
+        assert_eq!(v["component"], "C");
+        assert_eq!(v["method"], "underground");
+        assert_eq!(v["depth_m"], 25.0);
+        assert_eq!(v["crew"], 3);
+        assert_eq!(v["daily_silver"], quote.daily_silver());
+        let id = runtime
+            .build_mine_in(
+                &region,
+                coal.id,
+                2_000_000,
+                &mut economy,
+                chemifacta_economy::LedgerRegion::HOME,
+            )
+            .unwrap();
+        runtime.advance_day(&mut region, &mut economy).unwrap();
+        let settings = MineSettings::bundled().unwrap();
+        let v = mine_view(&runtime.mines()[&id], &runtime, settings);
+        assert_eq!(v["status"], "running");
+        assert_eq!(v["reason"], Value::Null);
+        assert_eq!(v["mined_t"], 2.0);
+        // The remaining stock of the deposit is never shown.
+        assert!(v.get("remaining_t").is_none());
+        let refused = mine_refusal(PlanetError::Regional(RegionalError::Mine(
+            chemifacta_economy::regional::MineRefusal::AlreadyMined,
+        )));
+        let MineRefusal::Code(code) = refused else {
+            panic!("not a code")
+        };
+        assert_eq!(code["code"], "already_mined");
+        let supplies = supplies_view(&[(
+            "acid".into(),
+            chemifacta_industry::Material::SulfuricAcid,
+            FeedSupply::Warehouse { factory: 4 },
+        )]);
+        assert_eq!(supplies[0]["supply"], "warehouse");
+        assert_eq!(supplies[0]["factory_id"], 4);
+    }
+}

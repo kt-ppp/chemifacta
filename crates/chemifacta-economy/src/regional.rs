@@ -2,6 +2,7 @@
 //! M11 inventories are freight mass proxies for the exact chemical lots here.
 //! Capacity/staffing are explicit engineering estimates, separate from chemistry.
 pub mod capacity;
+pub mod mine;
 pub mod operation;
 pub mod transport;
 use crate::{Economy, EconomyError, LedgerCategory};
@@ -14,6 +15,10 @@ use chemifacta_environment::{
 };
 use chemifacta_industry::{
     Costs, Evaluator, Material, Origin, ProcessPlan, Terminal, classify, public::PublicScenario,
+};
+pub use mine::{
+    MINE_ID_BASE, Mine, MineDay, MineQuote, MineReason, MineRefusal, MineSettings, MineStatus,
+    MineTransit, MiningMethod, RateChange, mineral_material, mining_method,
 };
 
 pub use chemifacta_lab::sulfuric_acid::LeadChamberPilotConditions;
@@ -74,6 +79,9 @@ pub enum RegionalError {
     /// fresh water.
     #[error("the water intake is too close to salt water")]
     IntakeSalted,
+    /// MINE1: a mine cannot be built or changed (`MineRefusal::code`).
+    #[error("mine refused: {}", .0.code())]
+    Mine(MineRefusal),
     #[error(transparent)]
     Economy(#[from] EconomyError),
     #[error(transparent)]
@@ -816,6 +824,13 @@ pub struct RegionalIndustry {
     /// from before T1 (read as having no lines) keep their bytes.
     #[serde(default, skip_serializing_if = "transport::Lines::is_initial")]
     lines: transport::Lines,
+    /// MINE1: mines the player built, by id (above `MINE_ID_BASE`). Omitted
+    /// when there is none, so saves from before MINE1 keep their bytes.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    mines: BTreeMap<u64, Mine>,
+    /// MINE1: mine lots on their way to the warehouse, by shipment id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    mine_transit: BTreeMap<u64, MineTransit>,
     /// T1 display: freight on each link on the last advanced day. Never
     /// saved, never read by the simulation, ignored by equality.
     #[serde(skip)]
@@ -957,6 +972,50 @@ pub struct LeadChamberSite {
     pub position: Position,
     /// Costs per tonne H2SO4 (None without a recorded estimate).
     pub estimate: Option<chemifacta_industry::LeadChamberCandidate>,
+}
+/// MINE1: where a factory feed's next lot comes from (the screen's
+/// procurement line: 「{品目}：倉庫の{品目}を使います」「…鉱床から直接運びます」
+/// 「…{都市名} の商人から買います」).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FeedSupply {
+    /// CH1b: a lead-chamber works' acid warehouse in the region.
+    Warehouse { factory: u64 },
+    /// The regional warehouse (mined ore, goods from other regions).
+    Depot,
+    /// Straight from a surveyed deposit.
+    Deposit,
+    /// The city merchant (or a public source: river intake, lake, sea).
+    Merchant,
+    /// Water from the factory's intake, brine or salt from the lake: taken at
+    /// the source, never from the warehouse.
+    Natural,
+}
+impl FeedSupply {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Warehouse { .. } => "warehouse",
+            Self::Depot => "depot",
+            Self::Deposit => "deposit",
+            Self::Merchant => "merchant",
+            Self::Natural => "natural",
+        }
+    }
+}
+/// MINE1: feeds that may take the regional warehouse's stock.
+fn depot_feed(material: Material) -> bool {
+    !matches!(
+        material,
+        Material::Water | Material::Brine | Material::SulfuricAcid
+    )
+}
+/// MINE1: the outcome of ordering a feed lot from the regional warehouse.
+enum DepotLot {
+    NotAvailable,
+    Funds,
+    Procured {
+        transport: u64,
+        same_site: Option<Stock>,
+    },
 }
 /// CH1b: the outcome of ordering an acid lot from own acid.
 enum OwnAcid {
@@ -1102,6 +1161,8 @@ impl RegionalIndustry {
             interregion_in: Stock::default(),
             ocean_inputs: Stock::default(),
             lines: transport::Lines::default(),
+            mines: BTreeMap::new(),
+            mine_transit: BTreeMap::new(),
             day_flows: transport::DayFlows::default(),
             public_cache: transport::PublicCache::default(),
         };
@@ -2546,6 +2607,10 @@ impl RegionalIndustry {
         upkeep = upkeep
             .checked_add(self.line_upkeep(operation)?)
             .ok_or_else(|| error("upkeep overflow"))?;
+        // MINE1: mines pay their upkeep on the same line.
+        upkeep = upkeep
+            .checked_add(self.mine_upkeep()?)
+            .ok_or_else(|| error("upkeep overflow"))?;
         let upkeep = upkeep.min(funds);
         if upkeep > 0 {
             funds -= upkeep;
@@ -2756,6 +2821,36 @@ impl RegionalIndustry {
                     outcome(Replenishment::InTransit, None);
                     continue;
                 }
+                // MINE1: every other feed (but water and brine, taken at
+                // their source) takes the regional warehouse's stock first:
+                // the warehouse -> the deposit or merchant it was built with.
+                if depot_feed(feed.material) {
+                    match self.procure_from_depot(region, &factory, index, funds, &closed)? {
+                        DepotLot::Procured {
+                            transport,
+                            same_site,
+                        } => {
+                            outcome(Replenishment::Procured, None);
+                            funds -= transport;
+                            if transport > 0 {
+                                charges.push((
+                                    LedgerCategory::Transport,
+                                    transport,
+                                    crate::saved::LEDGER_TRANSPORT.into(),
+                                ));
+                            }
+                            if let Some(lot) = same_site {
+                                merge(&mut factory.feeds[index].stock, &lot)?;
+                            }
+                            continue;
+                        }
+                        DepotLot::Funds => {
+                            outcome(Replenishment::Funds, None);
+                            continue;
+                        }
+                        DepotLot::NotAvailable => {}
+                    }
+                }
                 // CH1b: an acid port takes own acid first (the region's
                 // lead-chamber warehouses, then acid from other regions).
                 if feed.material == Material::SulfuricAcid {
@@ -2874,12 +2969,27 @@ impl RegionalIndustry {
             );
             self.factories.insert(id, factory);
         }
+        // MINE1: the mines dig after the factories ordered their lots.
+        self.run_mines(
+            region,
+            next_day,
+            labor_rate,
+            &mut funds,
+            &mut charges,
+            &mut emissions,
+            &mut crews,
+            &closed,
+        )?;
         // T1 display: the freight entering each link today, before today's
         // arrivals leave the books.
         let link_flows = self.logistics.link_flows(self.logistics.day())?;
         let pending = self.logistics.shipments().clone();
         let arrivals = self.logistics.advance_day()?;
         for id in &arrivals {
+            if self.mine_transit.contains_key(id) {
+                self.arrive_mine_lot(*id, &pending[id], next_day, &mut emissions)?;
+                continue;
+            }
             let transit = self
                 .transit
                 .remove(id)
@@ -3232,14 +3342,31 @@ impl RegionalIndustry {
                 if available == 0 {
                     return Err(RegionalError::Unavailable(feed.material));
                 }
-                let grams = demand
-                    .checked_mul(u128::from(deposit.remaining()?.0))
-                    .ok_or_else(|| error("ore demand overflow"))?
-                    .div_ceil(available)
-                    + 2;
+                let ore_for = |principal: u128| -> Result<u128> {
+                    Ok(principal
+                        .checked_mul(u128::from(deposit.remaining()?.0))
+                        .ok_or_else(|| error("ore demand overflow"))?
+                        .div_ceil(available)
+                        + 2)
+                };
+                let mut grams = ore_for(demand)?;
                 let mut prospective = region.clone();
-                let ore =
+                let mut ore =
                     prospective.extract_ore(id, Grams(u64::try_from(grams).map_err(error)?))?;
+                // MINE1: the whole grams of a low-grade ore may round its
+                // principal component below the lot (by less than a gram per
+                // component); dig the shortfall's ore more. Lots that were
+                // covered before take exactly the same ore as before.
+                for _ in 0..4 {
+                    let got = u128::from(ore.amount(substance).0) * 1_000_000;
+                    if got >= demand {
+                        break;
+                    }
+                    grams += ore_for(demand - got)?;
+                    prospective = region.clone();
+                    ore =
+                        prospective.extract_ore(id, Grams(u64::try_from(grams).map_err(error)?))?;
+                }
                 ore_world = Some(prospective);
                 industrial_ore = MassInventory::new(
                     industrial_ore
@@ -3359,6 +3486,155 @@ impl RegionalIndustry {
             emissions.push(emission);
         }
         Ok(Some((raw_cost, transport, upstream_disposal)))
+    }
+    /// MINE1: the part of the regional warehouse's `cargo` stock that is
+    /// one lot of `target` (taken by formula), or None when it holds less.
+    fn depot_lot(&self, cargo: &str, target: &Stock) -> Result<Option<Stock>> {
+        let Some(stock) = self.depot.get(cargo) else {
+            return Ok(None);
+        };
+        let mut taken = Vec::new();
+        for (c, m) in target.entries() {
+            let mut left = m.0;
+            for (have, amount) in stock.entries() {
+                if left == 0 {
+                    break;
+                }
+                if have.formula() == c.formula() {
+                    let part = left.min(amount.0);
+                    taken.push((have.clone(), Micrograms(part)));
+                    left -= part;
+                }
+            }
+            if left > 0 {
+                return Ok(None);
+            }
+        }
+        Ok(Some(Stock::new(taken)?))
+    }
+    /// MINE1: order one lot of a feed from the regional warehouse (the
+    /// depot at the city): the lot's freight from the city is paid; the
+    /// stock itself was already paid (mined or shipped in).
+    fn procure_from_depot(
+        &mut self,
+        region: &Region,
+        factory: &Factory,
+        index: usize,
+        funds: u64,
+        closed: &std::collections::BTreeSet<chemifacta_logistics::LinkId>,
+    ) -> Result<DepotLot> {
+        let feed = &factory.feeds[index];
+        let cargo = feed.material.cargo();
+        let Some(taken) = self.depot_lot(cargo, &feed.daily_stock)? else {
+            return Ok(DepotLot::NotAvailable);
+        };
+        let from = self.warehouse_node(region)?;
+        let lot = feed.daily_stock.clone();
+        let (transport, transit) = if from == factory.site {
+            (0, None)
+        } else {
+            let mut logistics = self.logistics.clone();
+            let mut request = feed.route.request.clone();
+            request.from = from;
+            request.amount =
+                FreightGrams(u64::try_from(mass(&lot)?.div_ceil(1_000_000)).map_err(error)?);
+            logistics.deposit(request.from, &request.cargo, request.amount)?;
+            let shipment = match logistics.dispatch_avoiding(&request, closed) {
+                Ok(shipment) => shipment,
+                Err(
+                    chemifacta_logistics::LogisticsError::NoRoute
+                    | chemifacta_logistics::LogisticsError::Capacity,
+                ) => return Ok(DepotLot::NotAvailable),
+                Err(e) => return Err(e.into()),
+            };
+            let transport = logistics.shipments()[&shipment]
+                .quote
+                .cost_microcredits
+                .div_ceil(1_000_000);
+            (transport, Some((logistics, shipment)))
+        };
+        if transport > funds {
+            return Ok(DepotLot::Funds);
+        }
+        let mut remaining = self.depot[cargo].clone();
+        subtract(&mut remaining, &taken)?;
+        if mass(&remaining)? == 0 {
+            self.depot.remove(cargo);
+        } else {
+            self.depot.insert(cargo.into(), remaining);
+        }
+        let same_site = match transit {
+            Some((logistics, shipment)) => {
+                self.logistics = logistics;
+                self.transit.insert(
+                    shipment,
+                    Transit {
+                        factory: factory.id,
+                        port: feed.port.clone(),
+                        stock: lot,
+                    },
+                );
+                None
+            }
+            None => Some(lot),
+        };
+        Ok(DepotLot::Procured {
+            transport,
+            same_site,
+        })
+    }
+    /// MINE1: where each feed of factory `id` takes its next lot from now
+    /// (port order): the warehouse first, then its built source.
+    pub fn factory_feed_supplies(&self, id: u64) -> Result<Vec<(String, Material, FeedSupply)>> {
+        let factory = self
+            .factories
+            .get(&id)
+            .ok_or_else(|| error("missing factory"))?;
+        let acid = self.factory_acid_supply(id)?;
+        factory
+            .feeds
+            .iter()
+            .map(|f| Ok((f.port.clone(), f.material, self.feed_supply(f, acid)?)))
+            .collect()
+    }
+    /// MINE1: the supply of each feed of a quoted factory (before building).
+    pub fn quote_feed_supplies(
+        &self,
+        quote: &FactoryQuote,
+    ) -> Result<Vec<(String, Material, FeedSupply)>> {
+        quote
+            .feeds
+            .iter()
+            .map(|f| {
+                Ok((
+                    f.port.clone(),
+                    f.material,
+                    self.feed_supply(f, quote.acid_supply)?,
+                ))
+            })
+            .collect()
+    }
+    fn feed_supply(&self, feed: &Feed, acid: Option<AcidSupply>) -> Result<FeedSupply> {
+        if feed.material == Material::SulfuricAcid {
+            return Ok(match acid {
+                Some(AcidSupply::Warehouse { factory }) => FeedSupply::Warehouse { factory },
+                Some(AcidSupply::Depot) => FeedSupply::Depot,
+                _ => FeedSupply::Merchant,
+            });
+        }
+        if depot_feed(feed.material)
+            && self
+                .depot_lot(feed.material.cargo(), &feed.daily_stock)?
+                .is_some()
+        {
+            return Ok(FeedSupply::Depot);
+        }
+        Ok(match feed.source.origin {
+            Origin::Deposit(_) => FeedSupply::Deposit,
+            Origin::Lake(_) => FeedSupply::Natural,
+            Origin::Public if feed.material == Material::Water => FeedSupply::Natural,
+            Origin::Public => FeedSupply::Merchant,
+        })
     }
     /// CH1b: order one lot of an acid port from own acid (`own_acid_sources`,
     /// the factory being supplied included: a lead chamber may feed its
@@ -3795,6 +4071,9 @@ impl RegionalIndustry {
         for t in self.transit.values() {
             present = checked(present, mass(&t.stock)?)?;
         }
+        for t in self.mine_transit.values() {
+            present = checked(present, mass(&t.stock)?)?;
+        }
         for s in self.warehouse.values() {
             present = checked(present, mass(s)?)?;
         }
@@ -3881,7 +4160,7 @@ impl RegionalIndustry {
             "subsystem day mismatch",
         )?;
         ensure(
-            self.transit.len() == self.logistics.shipments().len(),
+            self.transit.len() + self.mine_transit.len() == self.logistics.shipments().len(),
             "physical freight count",
         )?;
         ensure(
@@ -4063,6 +4342,7 @@ impl RegionalIndustry {
             )?;
         }
         self.validate_lines(region)?;
+        self.validate_mines(region)?;
         ensure(
             self.conservation_audit(region)?.balanced,
             "integrated material conservation",

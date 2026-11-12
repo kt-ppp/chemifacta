@@ -4,6 +4,7 @@ mod city_markets;
 mod economy;
 mod exports;
 mod loans;
+mod mine1;
 mod ops1;
 mod perf1;
 mod pilot_balance;
