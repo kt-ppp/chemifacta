@@ -656,8 +656,6 @@ impl Lab {
         b.elapsed_s += conditions.contact_time_s;
         r.heat.bath_j += self.chemistry.bench_enthalpy(b)? - before_h;
         r.warnings.push(Warning::ReactionHeatUnevaluated);
-        r.warnings
-            .push(Warning::QuantitativeAcidTrapStrippingRecovery);
         r.warnings.push(Warning::AmmoniaRecovery(evaluation(
             &result, conditions, true,
         )));

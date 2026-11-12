@@ -259,9 +259,14 @@ R2 と同じ M12c の地図（seed 0x4348454d、40 格子、0.1 t/日）、R2 �
   - economy `r1_recovery::r3a_preheater_factory_is_priced_built_run_and_restored`、godot `preheater_session` の 2 件（公開の状態に真値がない、予測をモデルの値で埋めない）。
 - 予熱部 0 でビット単位で同じ：新しい分岐はすべて `preheater_stages > 0` のときだけ。既存の試験（R1・R2・PROC2・PROC3 の値の試験）と fixture（PERF1・W4・LOC1）は変更なしで通る（全体の確認）。
 
-### 全体の確認（最終のコード、2026-11-12、それぞれ 1 回）
+### 全体の確認（最終のコード、2026-11-12）
 
-全体の確認の結果は 13 章の末尾に記録する。
+- `cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`：成功。
+- `tools/test-rust.sh`：`chemifacta-godot` の単体試験 `industry_session::tests::m12ui_notebook_fixture_is_current` が 1 件失敗し、cargo がそこで止まった。**この失敗は R3a の前からある**：基準の commit 79b4019（main）の工程で同じ値（画面の既定の条件の工場の回収率 0.15084392349224626、改良 0.9066777981934359）を計算し、R3a の枝と 1 bit も違わないことを確かめた（`SodaSettings::solve` の比較）。fixture の値は 0.15084392345112302・0.9066777981620058（差 4e−11 と 3e−11）。PROC3 で作り直した後、core・process・industry・data・Cargo.lock は変わっていない（環境の libm などの違いと推定、E）。指示どおり予熱部と無関係の fixture は作り直していない（コーディネーターの判断事項）。
+- 止まった後の crate は `cargo test --no-fail-fast -p chemifacta-industry -p chemifacta-lab -p chemifacta-logistics -p chemifacta-planet -p chemifacta-process -p chemifacta-research -p chemifacta-world --lib --tests` で実行：すべて成功。文書の試験（`cargo test --workspace --doc`）5 件成功、例の型の確認（`cargo check --workspace --examples`）成功。
+- `tools/test-godot.sh`（最初の `check-ui-text` を含む）：終了 0。UI TEXT PASS（1,902 キー、文書化した例外 186）、T1 TEXT、M2-G、M5 739、M5.2 536、M6-UI 730、M8 DATA 263／VIEW 75、M9 PROCESS 53／VIEW 23、M9.1 5 ケース、M10G 91、M12UI 793、S SANDBOX 243、M14 121、SX1 73、OPS1 95、T1B 101、R1 263、R2 70、CH1C1 339、CH1C2 2002、CH1C2_1 46、P4A 204、P4B 257、P4C 59、W2 88、W3 201。SCRIPT ERROR 0。Godot のスクリプト・画面は変えていない。
+- その後の小さな変更（二つの蒸留の操作から R1 の「追い出し側の回収率」の注記を外した）の後に、lab・research・godot の予熱部の試験、clippy（lab・godot）、fmt、check-ui-text を再実行して成功。
+- 件数（単体＋統合）：challenge 26、core 151、economy 148、environment 44（無視 1）、godot 76（失敗 1：上の fixture）、industry 24、lab 66、logistics 41、planet 48（W4 の全部分の一致を含む）、process 74、research 43、world 39。PERF1（economy）・W4（planet）の fixture はバイト一致（作り直していない）。
 
 ## 13. 残る課題・食い違い
 
