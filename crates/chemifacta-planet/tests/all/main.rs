@@ -2,6 +2,7 @@ mod bal3;
 mod config;
 mod markets;
 mod migration;
+mod mine1;
 mod ops1;
 mod regions_w1_2;
 #[path = "../support/mod.rs"]

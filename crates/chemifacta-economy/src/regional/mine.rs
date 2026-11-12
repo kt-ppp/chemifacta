@@ -1,0 +1,1018 @@
+//! MINE1 (docs/design/mines.md, docs/economy/MINE1.md): mines at surveyed
+//! deposits. A mine digs a set mass of ore a day from its deposit (the
+//! deposit's remaining stock goes down), separates the ore's principal
+//! component completely at the mine (a simplification: no leaching,
+//! crystallizing or roasting is modelled) and hauls it over the region's
+//! freight network to the regional warehouse (the depot at the city). The
+//! rest of the ore is the mine's residue, returned to the land at the mine
+//! and paid as solid waste. Mines follow the OPS1 rules: upkeep every day,
+//! wages while working or reassembling, pause, resume after the crew is
+//! reassembled. The values are in data/economy/mines.toml (with sources).
+use super::{
+    Chemical, LedgerCategory, Material, NodeId, OperationSettings, Phase, Position, RegionalError,
+    RegionalIndustry, Result, Stock, bundled_costs, charge_value, ensure, error, mass, merge,
+    subtract, world_stock,
+};
+use chemifacta_industry::Origin;
+use chemifacta_logistics::{FreightRequest, Grams as FreightGrams, RouteMetric};
+use chemifacta_world::{DepositId, Grams, Mineral, Property, Region, SurveyTarget};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// Mine ids live apart from factory (world facility) ids: environmental
+/// releases are keyed by id.
+pub const MINE_ID_BASE: u64 = 2_000_000_000;
+/// Standard gravity, m/s².
+const GRAVITY: f64 = 9.806_65;
+/// Heat to raise boiler feed water at 298.15 K to saturated steam at
+/// 373.15 K, J/kg (steam tables: h_g(100 °C) 2,675.6 kJ/kg − h_f(25 °C)
+/// 104.8 kJ/kg; the same basis as PROC1's boiler).
+const STEAM_HEAT_J_PER_KG: f64 = 2_570_800.0;
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MineSettings {
+    pub schema_version: u32,
+    pub classification: String,
+    pub source: String,
+    pub limitations: String,
+    pub working_days_per_year: u64,
+    pub max_ore_grams_per_day: u64,
+    pub upkeep_per_mille_per_year: u64,
+    pub labour: MineLabour,
+    pub construction: MineConstruction,
+    pub power: MinePower,
+}
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MineLabour {
+    pub underground_coal_t_per_person_day: f64,
+    pub underground_other_t_per_person_day: f64,
+    pub quarry_limestone_t_per_person_day: f64,
+    pub quarry_caliche_t_per_person_day: f64,
+}
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MineConstruction {
+    pub shaft_pair_silver_per_m: u64,
+    pub plant_silver_per_t_per_day: u64,
+}
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MinePower {
+    pub water_t_per_t_ore: f64,
+    pub pump_efficiency: f64,
+    pub winding_efficiency: f64,
+}
+impl MineSettings {
+    pub fn from_toml(text: &str) -> Result<Self> {
+        let settings: Self = toml::from_str(text).map_err(error)?;
+        settings.validate()?;
+        Ok(settings)
+    }
+    pub fn bundled() -> Result<&'static Self> {
+        static SETTINGS: std::sync::OnceLock<MineSettings> = std::sync::OnceLock::new();
+        if let Some(settings) = SETTINGS.get() {
+            return Ok(settings);
+        }
+        let settings = Self::from_toml(include_str!("../../../../data/economy/mines.toml"))?;
+        let _ = SETTINGS.set(settings);
+        Ok(SETTINGS.get().expect("initialized mine settings"))
+    }
+    pub fn validate(&self) -> Result<()> {
+        let positive = |x: f64| x.is_finite() && x > 0.0;
+        let fraction = |x: f64| positive(x) && x <= 1.0;
+        let l = &self.labour;
+        let p = &self.power;
+        ensure(
+            self.schema_version == 1
+                && self.classification == "historical_back_calculation"
+                && !self.source.trim().is_empty()
+                && !self.limitations.trim().is_empty(),
+            "invalid mine settings provenance/schema",
+        )?;
+        ensure(
+            (1..=366).contains(&self.working_days_per_year)
+                && (1..=10_000_000_000).contains(&self.max_ore_grams_per_day)
+                && self.upkeep_per_mille_per_year <= 1000
+                && [
+                    l.underground_coal_t_per_person_day,
+                    l.underground_other_t_per_person_day,
+                    l.quarry_limestone_t_per_person_day,
+                    l.quarry_caliche_t_per_person_day,
+                ]
+                .into_iter()
+                .all(positive)
+                && p.water_t_per_t_ore.is_finite()
+                && p.water_t_per_t_ore >= 0.0
+                && fraction(p.pump_efficiency)
+                && fraction(p.winding_efficiency),
+            "invalid mine settings",
+        )
+    }
+    /// Tonnes of ore one person digs a day.
+    pub fn t_per_person_day(&self, mineral: Mineral) -> f64 {
+        let l = &self.labour;
+        match (mining_method(mineral), mineral) {
+            (Some(MiningMethod::Underground), Mineral::Coal) => l.underground_coal_t_per_person_day,
+            (Some(MiningMethod::Underground), _) => l.underground_other_t_per_person_day,
+            (_, Mineral::Nitratine) => l.quarry_caliche_t_per_person_day,
+            _ => l.quarry_limestone_t_per_person_day,
+        }
+    }
+    /// The crew of a mine digging `ore_grams_per_day`: whole persons, at
+    /// least one.
+    pub fn crew(&self, mineral: Mineral, ore_grams_per_day: u64) -> Result<u64> {
+        let tonnes = ore_grams_per_day as f64 / 1e6;
+        let crew = (tonnes / self.t_per_person_day(mineral)).ceil().max(1.0);
+        ensure(crew.is_finite() && crew < 1e12, "mine crew overflow")?;
+        Ok(crew as u64)
+    }
+    /// Construction cost: the surface plant per tonne of ore a day, and for
+    /// an underground mine a pair of shafts down to the deposit.
+    pub fn construction_silver(
+        &self,
+        method: MiningMethod,
+        depth_mm: u32,
+        ore_grams_per_day: u64,
+    ) -> Result<u64> {
+        let c = &self.construction;
+        let plant =
+            u128::from(ore_grams_per_day) * u128::from(c.plant_silver_per_t_per_day) / 1_000_000;
+        let shafts = match method {
+            MiningMethod::Open => 0,
+            MiningMethod::Underground => {
+                u128::from(depth_mm) * u128::from(c.shaft_pair_silver_per_m) / 1000
+            }
+        };
+        u64::try_from(plant + shafts).map_err(error)
+    }
+    /// Daily upkeep of a mine built for `construction_silver`.
+    pub fn upkeep_per_day(&self, construction_silver: u64) -> Result<u64> {
+        let days = OperationSettings::bundled()?.days_per_year;
+        let year = u128::from(construction_silver) * u128::from(self.upkeep_per_mille_per_year);
+        Ok((year / (1000 * u128::from(days))) as u64)
+    }
+    /// The fuel heat (GJ) of the engine house for one day's ore: winding the
+    /// ore and pumping the mine's water up `depth_mm` (physical work /
+    /// machine efficiency), as indicated work of PROC1's steam engine, its
+    /// steam raised at PROC1's boiler efficiency. Open working: none.
+    pub fn power_heat_gj(
+        &self,
+        method: MiningMethod,
+        depth_mm: u32,
+        ore_grams_per_day: u64,
+    ) -> Result<f64> {
+        if method == MiningMethod::Open || depth_mm == 0 || ore_grams_per_day == 0 {
+            return Ok(0.0);
+        }
+        let fuel = chemifacta_process::soda::FuelData::builtin()?;
+        let p = &self.power;
+        let ore_kg = ore_grams_per_day as f64 / 1000.0;
+        let lift = GRAVITY * f64::from(depth_mm) / 1000.0;
+        let work = ore_kg * lift * (1.0 / p.winding_efficiency)
+            + ore_kg * p.water_t_per_t_ore * lift / p.pump_efficiency;
+        let steam_heat = work * fuel.steam_kg_per_indicated_j() * STEAM_HEAT_J_PER_KG;
+        Ok(steam_heat / fuel.ammonia.boiler_efficiency / 1e9)
+    }
+}
+
+/// Open working (quarries) or shafts down to the deposit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MiningMethod {
+    Open,
+    Underground,
+}
+impl MiningMethod {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Open => "open",
+            Self::Underground => "underground",
+        }
+    }
+}
+/// The feed material (and freight cargo) of a mineral's principal
+/// component; None for minerals no process takes.
+pub fn mineral_material(mineral: Mineral) -> Option<Material> {
+    match mineral {
+        Mineral::Limestone => Some(Material::Limestone),
+        Mineral::Coal => Some(Material::FuelCarbon),
+        Mineral::NativeSulfur => Some(Material::Sulfur),
+        Mineral::Pyrite => Some(Material::Pyrite),
+        Mineral::Nitratine => Some(Material::Nitre),
+        _ => None,
+    }
+}
+/// How a mineral is worked: coal seams, pyrite and native sulfur by shafts
+/// (their deposits lie under cover, M10 depth), limestone and caliche open.
+pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
+    match mineral {
+        Mineral::Coal | Mineral::Pyrite | Mineral::NativeSulfur => Some(MiningMethod::Underground),
+        Mineral::Limestone | Mineral::Nitratine => Some(MiningMethod::Open),
+        _ => None,
+    }
+}
+
+/// A mine's rate change waiting for the crew to be re-formed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RateChange {
+    pub ore_grams_per_day: u64,
+    pub crew_count: u64,
+    /// The first day the new rate is dug.
+    pub from_day: u64,
+}
+/// Why a mine did not dig on its last day.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MineReason {
+    /// 「鉱床を掘り尽くしました。」
+    Exhausted,
+    /// The silver left today did not cover the day's wages and costs.
+    OperatingFunds,
+    /// The road from the mine to the warehouse is full today.
+    FreightCapacity,
+    /// No open road between the mine and the warehouse today.
+    NoRoute,
+}
+impl MineReason {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Exhausted => "exhausted",
+            Self::OperatingFunds => "operating_funds",
+            Self::FreightCapacity => "freight_capacity",
+            Self::NoRoute => "no_route",
+        }
+    }
+}
+/// The state shown for a mine (OPS1's states).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MineStatus {
+    Running,
+    Paused,
+    Reassembling,
+    Stopped(MineReason),
+}
+impl MineStatus {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Running => "running",
+            Self::Paused => "paused",
+            Self::Reassembling => "reassembling",
+            Self::Stopped(MineReason::OperatingFunds) => "stopped_funds",
+            Self::Stopped(_) => "stopped",
+        }
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Mine {
+    pub id: u64,
+    pub deposit: DepositId,
+    pub mineral: Mineral,
+    pub method: MiningMethod,
+    /// The deposit's depth (M10), mm.
+    pub depth_mm: u32,
+    /// The mine's point on the freight network (the deposit's surveyed point).
+    pub site: NodeId,
+    pub position: Position,
+    pub ore_grams_per_day: u64,
+    pub crew_count: u64,
+    pub construction_silver: u64,
+    pub start_day: u64,
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crew_ready_day: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate_change: Option<RateChange>,
+    /// Ore dug so far, g (the only quantity of the deposit the player sees).
+    pub mined_grams: u64,
+    /// Why the mine did not dig on its last day (None: it dug, or it is
+    /// paused or reassembling).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<MineReason>,
+}
+impl Mine {
+    pub fn material(&self) -> Result<Material> {
+        mineral_material(self.mineral).ok_or_else(|| error("mine mineral"))
+    }
+    pub fn status(&self, today: u64) -> MineStatus {
+        if !self.enabled {
+            MineStatus::Paused
+        } else if self.crew_ready_day.is_some_and(|d| today < d) {
+            MineStatus::Reassembling
+        } else if let Some(reason) = self.reason {
+            MineStatus::Stopped(reason)
+        } else {
+            MineStatus::Running
+        }
+    }
+}
+/// Principal component of a mine's ore on its way to the warehouse.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MineTransit {
+    pub mine: u64,
+    pub cargo: String,
+    pub stock: Stock,
+}
+/// Why a mine cannot be built or changed (codes for the screen).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MineRefusal {
+    /// 「この地点には、まだ見つけた鉱床がありません。…」
+    NotSurveyed,
+    /// The deposit's mineral is used by no process (no cargo).
+    UnsupportedMineral,
+    /// A mine already works this deposit.
+    AlreadyMined,
+    /// The rate is zero or above the limit.
+    InvalidRate,
+    /// No road joins the deposit and the warehouse.
+    NoRoute,
+    /// The region has no city warehouse.
+    NoWarehouse,
+    UnknownMine,
+}
+impl MineRefusal {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::NotSurveyed => "not_surveyed",
+            Self::UnsupportedMineral => "unsupported_mineral",
+            Self::AlreadyMined => "already_mined",
+            Self::InvalidRate => "invalid_rate",
+            Self::NoRoute => "no_route",
+            Self::NoWarehouse => "no_warehouse",
+            Self::UnknownMine => "unknown_mine",
+        }
+    }
+}
+/// The estimate shown before a mine is built (「採掘所を建てる」).
+#[derive(Debug, Clone, PartialEq)]
+pub struct MineQuote {
+    pub deposit: DepositId,
+    pub mineral: Mineral,
+    pub material: Material,
+    pub method: MiningMethod,
+    pub depth_mm: u32,
+    pub site: NodeId,
+    pub position: Position,
+    pub warehouse: NodeId,
+    pub ore_grams_per_day: u64,
+    pub construction_silver: u64,
+    pub crew_count: u64,
+    /// The principal component's mass fraction the player's survey gives
+    /// (ppm), and the product a day it implies (g).
+    pub surveyed_grade_ppm: u64,
+    pub product_grams_per_day: u64,
+    pub wages_per_day: u64,
+    pub upkeep_per_day: u64,
+    pub power_per_day: u64,
+    pub freight_per_day: u64,
+    pub disposal_per_day: u64,
+    /// The freight trip from the mine to the warehouse, days.
+    pub freight_days: u64,
+}
+impl MineQuote {
+    /// 「1 日の費用 … 銀（人件費・維持費・動力・運賃）」 (and the residue's
+    /// disposal).
+    pub fn daily_silver(&self) -> u64 {
+        self.wages_per_day
+            .saturating_add(self.upkeep_per_day)
+            .saturating_add(self.power_per_day)
+            .saturating_add(self.freight_per_day)
+            .saturating_add(self.disposal_per_day)
+    }
+}
+/// What a mine did on a day (report only; never saved).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MineDay {
+    pub status: MineStatus,
+    pub ore_grams: u64,
+    pub wages_paid: bool,
+}
+
+pub(super) fn refusal(r: MineRefusal) -> RegionalError {
+    RegionalError::Mine(r)
+}
+
+impl RegionalIndustry {
+    pub fn mines(&self) -> &BTreeMap<u64, Mine> {
+        &self.mines
+    }
+    /// The regional warehouse's point: the city (the first city merchant's
+    /// point on the public map).
+    pub(super) fn warehouse_node(&self, region: &Region) -> Result<NodeId> {
+        let topology = self.public_topology(region)?;
+        topology
+            .terminals
+            .iter()
+            .find(|t| t.material == Material::Product && t.origin == Origin::Public)
+            .map(|t| t.node)
+            .ok_or_else(|| refusal(MineRefusal::NoWarehouse))
+    }
+    /// Where a mine of `deposit` would stand: the deposit's surveyed point on
+    /// today's public map (a known deposit terminal).
+    fn mine_terminal(&self, region: &Region, deposit: DepositId) -> Result<NodeId> {
+        let topology = self.public_topology(region)?;
+        topology
+            .terminals
+            .iter()
+            .find(|t| t.origin == Origin::Deposit(deposit) && t.known(region.knowledge()))
+            .map(|t| t.node)
+            .ok_or_else(|| refusal(MineRefusal::NotSurveyed))
+    }
+    /// The deposit the player has found nearest `position` within its
+    /// surface footprint (M10), if any.
+    pub fn surveyed_deposit_at(&self, region: &Region, position: Position) -> Option<DepositId> {
+        region
+            .truth()
+            .deposits()
+            .iter()
+            .filter(|d| {
+                let dx = i64::from(d.position.x_m) - i64::from(position.x_m);
+                let dz = i64::from(d.position.z_m) - i64::from(position.z_m);
+                dx * dx + dz * dz <= i64::from(d.surface_radius_m).pow(2)
+            })
+            .find(|d| self.mine_terminal(region, d.id).is_ok())
+            .map(|d| d.id)
+    }
+    /// 「採掘所を建てる」の見積り (read only).
+    pub fn quote_mine(
+        &self,
+        region: &Region,
+        economy: &crate::Economy,
+        deposit: DepositId,
+        ore_grams_per_day: u64,
+    ) -> Result<MineQuote> {
+        self.check_region(region)?;
+        let settings = MineSettings::bundled()?;
+        let truth = region
+            .truth()
+            .deposits()
+            .iter()
+            .find(|d| d.id == deposit)
+            .ok_or_else(|| refusal(MineRefusal::NotSurveyed))?;
+        let material = mineral_material(truth.mineral)
+            .ok_or_else(|| refusal(MineRefusal::UnsupportedMineral))?;
+        let method =
+            mining_method(truth.mineral).ok_or_else(|| refusal(MineRefusal::UnsupportedMineral))?;
+        // The deposit's point exists only once the lead-chamber cargo is
+        // adopted (pyrite, nitre): quote on the adopted catalogue.
+        let adopted;
+        let this = match self.adopting_process_cargo()? {
+            Some(next) => {
+                adopted = next;
+                &adopted
+            }
+            None => self,
+        };
+        let site = this.mine_terminal(region, deposit)?;
+        ensure(
+            !self.mines.values().any(|m| m.deposit == deposit),
+            "already mined",
+        )
+        .map_err(|_| refusal(MineRefusal::AlreadyMined))?;
+        if ore_grams_per_day == 0 || ore_grams_per_day > settings.max_ore_grams_per_day {
+            return Err(refusal(MineRefusal::InvalidRate));
+        }
+        let warehouse = this.warehouse_node(region)?;
+        let substance = truth.mineral.principal_component();
+        let grade = region
+            .knowledge()
+            .estimate(
+                SurveyTarget::Deposit(deposit),
+                Property::MassFractionPpm(substance),
+            )
+            .map_or(0, |e| e.value.min(1_000_000));
+        let product = u64::try_from(u128::from(ore_grams_per_day) * u128::from(grade) / 1_000_000)
+            .map_err(error)?;
+        let costs = bundled_costs()?;
+        let (freight, freight_days) = if site == warehouse || product == 0 {
+            (0, 0)
+        } else {
+            let topology = this.planning_topology(region)?;
+            let request = FreightRequest {
+                from: site,
+                to: warehouse,
+                cargo: material.cargo().into(),
+                amount: FreightGrams(product),
+                metric: RouteMetric::Cost,
+            };
+            let route = topology
+                .network
+                .route(&topology.catalog, &request)
+                .map_err(|_| refusal(MineRefusal::NoRoute))?;
+            (
+                route.cost_microcredits.div_ceil(1_000_000),
+                route.duration_seconds.div_ceil(86_400),
+            )
+        };
+        let construction =
+            settings.construction_silver(method, truth.depth_mm, ore_grams_per_day)?;
+        let crew = settings.crew(truth.mineral, ore_grams_per_day)?;
+        let residue = ore_grams_per_day - product;
+        Ok(MineQuote {
+            deposit,
+            mineral: truth.mineral,
+            material,
+            method,
+            depth_mm: truth.depth_mm,
+            site,
+            position: this.logistics.network().nodes().get(&site).map_or_else(
+                || {
+                    this.public_topology(region)
+                        .ok()
+                        .and_then(|t| t.network.nodes().get(&site).map(|n| n.position))
+                        .unwrap_or(truth.position)
+                },
+                |n| n.position,
+            ),
+            warehouse,
+            ore_grams_per_day,
+            construction_silver: construction,
+            crew_count: crew,
+            surveyed_grade_ppm: grade,
+            product_grams_per_day: product,
+            wages_per_day: economy.labor_quote(crew)?,
+            upkeep_per_day: settings.upkeep_per_day(construction)?,
+            power_per_day: charge_value(
+                settings.power_heat_gj(method, truth.depth_mm, ore_grams_per_day)?
+                    * costs.external_heat_per_gj,
+            )?,
+            freight_per_day: freight,
+            disposal_per_day: charge_value(residue as f64 / 1000.0 * costs.solid_waste_per_kg)?,
+            freight_days,
+        })
+    }
+    /// 「建設する」: build a mine (its construction cost is booked now).
+    pub fn build_mine_in(
+        &mut self,
+        region: &Region,
+        deposit: DepositId,
+        ore_grams_per_day: u64,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let quote = self.quote_mine(region, economy, deposit, ore_grams_per_day)?;
+        let mut next = self
+            .adopting_process_cargo()?
+            .unwrap_or_else(|| self.clone());
+        next.refresh_public(region)?;
+        let mut account = economy.clone();
+        account.expense_in(
+            LedgerCategory::Construction,
+            quote.construction_silver,
+            crate::saved::LEDGER_CONSTRUCTION,
+            ledger_region,
+        )?;
+        let id = next.next_mine_id()?;
+        next.mines.insert(
+            id,
+            Mine {
+                id,
+                deposit,
+                mineral: quote.mineral,
+                method: quote.method,
+                depth_mm: quote.depth_mm,
+                site: quote.site,
+                position: quote.position,
+                ore_grams_per_day,
+                crew_count: quote.crew_count,
+                construction_silver: quote.construction_silver,
+                start_day: account.day() + 1,
+                enabled: true,
+                crew_ready_day: None,
+                rate_change: None,
+                mined_grams: 0,
+                reason: None,
+            },
+        );
+        next.validate(region)?;
+        *self = next;
+        *economy = account;
+        Ok(id)
+    }
+    fn next_mine_id(&self) -> Result<u64> {
+        self.mines
+            .keys()
+            .copied()
+            .chain(self.mine_transit.values().map(|t| t.mine))
+            .max()
+            .unwrap_or(MINE_ID_BASE)
+            .checked_add(1)
+            .ok_or_else(|| error("mine id overflow"))
+    }
+    fn mine_mut(&mut self, id: u64) -> Result<&mut Mine> {
+        self.mines
+            .get_mut(&id)
+            .ok_or_else(|| refusal(MineRefusal::UnknownMine))
+    }
+    /// 「1 日に掘る量」を変える: the crew is re-formed for OPS1's reassembly
+    /// days; the mine digs the old rate until then. Returns the first day of
+    /// the new rate.
+    pub fn set_mine_rate(&mut self, id: u64, ore_grams_per_day: u64) -> Result<u64> {
+        let settings = MineSettings::bundled()?;
+        if ore_grams_per_day == 0 || ore_grams_per_day > settings.max_ore_grams_per_day {
+            return Err(refusal(MineRefusal::InvalidRate));
+        }
+        let today = self.day + 1;
+        let days = OperationSettings::bundled()?.crew_reassembly_days;
+        let mine = self.mine_mut(id)?;
+        let crew = settings.crew(mine.mineral, ore_grams_per_day)?;
+        let from_day = today + days;
+        if ore_grams_per_day == mine.ore_grams_per_day {
+            mine.rate_change = None;
+            return Ok(today);
+        }
+        mine.rate_change = Some(RateChange {
+            ore_grams_per_day,
+            crew_count: crew,
+            from_day,
+        });
+        Ok(from_day)
+    }
+    /// 「休止」: the crew is disbanded; upkeep only.
+    pub fn pause_mine(&mut self, id: u64) -> Result<()> {
+        let mine = self.mine_mut(id)?;
+        mine.enabled = false;
+        mine.crew_ready_day = None;
+        mine.reason = None;
+        Ok(())
+    }
+    /// 「再開」: the crew is reassembled (OPS1), returns the first day it digs.
+    pub fn resume_mine(&mut self, id: u64) -> Result<u64> {
+        let today = self.day + 1;
+        let days = OperationSettings::bundled()?.crew_reassembly_days;
+        let mine = self.mine_mut(id)?;
+        if mine.enabled {
+            return Ok(mine.crew_ready_day.unwrap_or(today).max(today));
+        }
+        let ready = today + days;
+        mine.enabled = true;
+        mine.reason = None;
+        mine.crew_ready_day = (days > 0).then_some(ready);
+        Ok(ready)
+    }
+    /// 「撤去」: the mine is removed (its construction cost is not returned).
+    /// Ore already on its way still reaches the warehouse.
+    pub fn remove_mine(&mut self, id: u64) -> Result<()> {
+        self.mines
+            .remove(&id)
+            .map(|_| ())
+            .ok_or_else(|| refusal(MineRefusal::UnknownMine))
+    }
+    /// The upkeep of every mine today.
+    pub(super) fn mine_upkeep(&self) -> Result<u64> {
+        let settings = MineSettings::bundled()?;
+        self.mines.values().try_fold(0u64, |sum, m| {
+            sum.checked_add(settings.upkeep_per_day(m.construction_silver)?)
+                .ok_or_else(|| error("upkeep overflow"))
+        })
+    }
+    /// One day of every mine, in id order, after the factories ordered their
+    /// lots (OPS1: the factories' feeds come first on the shared budget).
+    #[allow(clippy::too_many_arguments)] // One day's shared accounts.
+    pub(super) fn run_mines(
+        &mut self,
+        region: &mut Region,
+        next_day: u64,
+        labor_rate: u64,
+        funds: &mut u64,
+        charges: &mut Vec<(LedgerCategory, u64, String)>,
+        emissions: &mut Vec<chemifacta_environment::Emission>,
+        crews: &mut u64,
+        closed: &std::collections::BTreeSet<chemifacta_logistics::LinkId>,
+    ) -> Result<BTreeMap<u64, MineDay>> {
+        let settings = MineSettings::bundled()?;
+        let costs = bundled_costs()?;
+        let mut days = BTreeMap::new();
+        let ids: Vec<u64> = self.mines.keys().copied().collect();
+        if ids.is_empty() {
+            return Ok(days);
+        }
+        let warehouse = self.warehouse_node(region)?;
+        for id in ids {
+            let mut mine = self.mines[&id].clone();
+            if let Some(change) = mine.rate_change
+                && next_day >= change.from_day
+            {
+                mine.ore_grams_per_day = change.ore_grams_per_day;
+                mine.crew_count = change.crew_count;
+                mine.rate_change = None;
+            }
+            let reassembling = mine.crew_ready_day.is_some_and(|d| next_day < d);
+            if !reassembling {
+                mine.crew_ready_day = None;
+            }
+            let wages = mine
+                .crew_count
+                .checked_mul(labor_rate)
+                .ok_or_else(|| error("labor overflow"))?;
+            let mut day = MineDay {
+                status: MineStatus::Paused,
+                ore_grams: 0,
+                wages_paid: false,
+            };
+            if !mine.enabled {
+                mine.reason = None;
+            } else if reassembling {
+                // OPS1: a reassembling crew draws its wages when covered.
+                mine.reason = None;
+                if wages <= *funds {
+                    *funds -= wages;
+                    *crews += mine.crew_count;
+                    day.wages_paid = true;
+                    day.status = MineStatus::Reassembling;
+                } else {
+                    mine.reason = Some(MineReason::OperatingFunds);
+                    day.status = MineStatus::Stopped(MineReason::OperatingFunds);
+                }
+            } else {
+                match self.dig(region, &mine, warehouse, closed)? {
+                    Err(reason) => {
+                        mine.reason = Some(reason);
+                        day.status = MineStatus::Stopped(reason);
+                    }
+                    Ok(dug) => {
+                        let power = charge_value(
+                            settings.power_heat_gj(mine.method, mine.depth_mm, dug.ore_grams)?
+                                * costs.external_heat_per_gj,
+                        )?;
+                        let disposal = charge_value(
+                            mass(&dug.residue)? as f64 / 1e9 * costs.solid_waste_per_kg,
+                        )?;
+                        let total = wages
+                            .saturating_add(power)
+                            .saturating_add(disposal)
+                            .saturating_add(dug.freight);
+                        if total > *funds {
+                            mine.reason = Some(MineReason::OperatingFunds);
+                            day.status = MineStatus::Stopped(MineReason::OperatingFunds);
+                        } else {
+                            *funds -= total;
+                            *crews += mine.crew_count;
+                            for (category, value, text) in [
+                                // The engine house burns coal: the
+                                // existing original 「炭」.
+                                (
+                                    LedgerCategory::FuelAndRawMaterial,
+                                    power,
+                                    crate::saved::material(Material::FuelCarbon),
+                                ),
+                                (
+                                    LedgerCategory::Transport,
+                                    dug.freight,
+                                    crate::saved::LEDGER_TRANSPORT,
+                                ),
+                                (
+                                    LedgerCategory::Disposal,
+                                    disposal,
+                                    crate::saved::LEDGER_DISPOSAL,
+                                ),
+                            ] {
+                                if value > 0 {
+                                    charges.push((category, value, text.into()));
+                                }
+                            }
+                            day.ore_grams = dug.ore_grams;
+                            self.commit_dig(region, &mut mine, dug, next_day, emissions)?;
+                            mine.reason = None;
+                            day.status = MineStatus::Running;
+                            day.wages_paid = true;
+                        }
+                    }
+                }
+            }
+            self.mines.insert(id, mine);
+            days.insert(id, day);
+        }
+        Ok(days)
+    }
+    /// Prepare one day's digging on copies: the ore from the deposit, its
+    /// principal component and residue, and the lot dispatched to the
+    /// warehouse. A refusal (exhausted deposit, no road) changes nothing.
+    fn dig(
+        &self,
+        region: &Region,
+        mine: &Mine,
+        warehouse: NodeId,
+        closed: &std::collections::BTreeSet<chemifacta_logistics::LinkId>,
+    ) -> Result<std::result::Result<Dug, MineReason>> {
+        let deposit = region
+            .truth()
+            .deposits()
+            .iter()
+            .find(|d| d.id == mine.deposit)
+            .ok_or_else(|| error("mine deposit missing"))?;
+        let substance = mine.mineral.principal_component();
+        let remaining = deposit.remaining()?.0;
+        if deposit.stock.amount(substance).0 == 0 || remaining == 0 {
+            return Ok(Err(MineReason::Exhausted));
+        }
+        let grams = mine.ore_grams_per_day.min(remaining);
+        let mut world = region.clone();
+        let ore = world.extract_ore(mine.deposit, Grams(grams))?;
+        let raw = world_stock(&ore, Phase::Solid)?;
+        let formula = Chemical::new(substance.formula(), Phase::Solid)?;
+        let principal = raw.mass(&formula);
+        let mut residue = raw.clone();
+        let lot = Stock::new([(formula, principal)])?;
+        subtract(&mut residue, &lot)?;
+        let material = mine.material()?;
+        let mut logistics = None;
+        let mut freight = 0;
+        let mut shipment = None;
+        if principal.0 > 0 && mine.site != warehouse {
+            let mut next = self.logistics.clone();
+            let request = FreightRequest {
+                from: mine.site,
+                to: warehouse,
+                cargo: material.cargo().into(),
+                amount: FreightGrams(
+                    u64::try_from(principal.0.div_ceil(1_000_000)).map_err(error)?,
+                ),
+                metric: RouteMetric::Cost,
+            };
+            next.deposit(request.from, &request.cargo, request.amount)?;
+            let id = match next.dispatch_avoiding(&request, closed) {
+                Ok(id) => id,
+                Err(chemifacta_logistics::LogisticsError::Capacity) => {
+                    return Ok(Err(MineReason::FreightCapacity));
+                }
+                Err(chemifacta_logistics::LogisticsError::NoRoute) => {
+                    return Ok(Err(MineReason::NoRoute));
+                }
+                Err(e) => return Err(e.into()),
+            };
+            freight = next.shipments()[&id]
+                .quote
+                .cost_microcredits
+                .div_ceil(1_000_000);
+            shipment = Some(id);
+            logistics = Some(next);
+        }
+        Ok(Ok(Dug {
+            world,
+            ore,
+            ore_grams: grams,
+            lot,
+            residue,
+            logistics,
+            shipment,
+            freight,
+            cargo: material.cargo().into(),
+        }))
+    }
+    fn commit_dig(
+        &mut self,
+        region: &mut Region,
+        mine: &mut Mine,
+        dug: Dug,
+        day: u64,
+        emissions: &mut Vec<chemifacta_environment::Emission>,
+    ) -> Result<()> {
+        *region = dug.world;
+        self.industrial_ore = chemifacta_world::MassInventory::new(
+            self.industrial_ore
+                .components()
+                .iter()
+                .chain(dug.ore.components())
+                .map(|(s, m)| (*s, *m)),
+        )?;
+        if mass(&dug.residue)? > 0 {
+            emissions.push(self.emission_at(
+                mine.id,
+                mine.position,
+                "mine-residue",
+                dug.residue,
+                day,
+            )?);
+        }
+        match (dug.logistics, dug.shipment) {
+            (Some(logistics), Some(id)) => {
+                self.logistics = logistics;
+                self.mine_transit.insert(
+                    id,
+                    MineTransit {
+                        mine: mine.id,
+                        cargo: dug.cargo,
+                        stock: dug.lot,
+                    },
+                );
+            }
+            _ if mass(&dug.lot)? > 0 => {
+                let mut stock = self.depot.get(&dug.cargo).cloned().unwrap_or_default();
+                merge(&mut stock, &dug.lot)?;
+                self.depot.insert(dug.cargo, stock);
+            }
+            _ => {}
+        }
+        mine.mined_grams = mine
+            .mined_grams
+            .checked_add(dug.ore_grams)
+            .ok_or_else(|| error("mined overflow"))?;
+        Ok(())
+    }
+    /// A mine lot arrived at the warehouse: what reached it enters the depot;
+    /// the handling loss is released at the warehouse.
+    pub(super) fn arrive_mine_lot(
+        &mut self,
+        id: u64,
+        shipment: &chemifacta_logistics::Shipment,
+        day: u64,
+        emissions: &mut Vec<chemifacta_environment::Emission>,
+    ) -> Result<()> {
+        let transit = self
+            .mine_transit
+            .remove(&id)
+            .ok_or_else(|| error("arrival has no physical lot"))?;
+        let request = &shipment.quote.request;
+        let lost = super::portion(
+            &transit.stock,
+            u128::from(shipment.quote.handling_residue_grams),
+            u128::from(request.amount.0),
+        )?;
+        let mut delivered = transit.stock;
+        subtract(&mut delivered, &lost)?;
+        self.logistics.withdraw(
+            request.to,
+            &request.cargo,
+            FreightGrams(request.amount.0 - shipment.quote.handling_residue_grams),
+        )?;
+        if mass(&lost)? > 0 {
+            let position = self.logistics.network().nodes()[&request.to].position;
+            emissions.push(self.emission_at(
+                transit.mine,
+                position,
+                &format!("handling:{id}"),
+                lost,
+                day,
+            )?);
+        }
+        if mass(&delivered)? > 0 {
+            let mut stock = self.depot.get(&transit.cargo).cloned().unwrap_or_default();
+            merge(&mut stock, &delivered)?;
+            self.depot.insert(transit.cargo, stock);
+        }
+        Ok(())
+    }
+    pub(super) fn validate_mines(&self, region: &Region) -> Result<()> {
+        let settings = MineSettings::bundled()?;
+        let mut deposits = std::collections::BTreeSet::new();
+        for (id, m) in &self.mines {
+            let deposit = region
+                .truth()
+                .deposits()
+                .iter()
+                .find(|d| d.id == m.deposit)
+                .ok_or_else(|| error("mine deposit"))?;
+            ensure(
+                *id == m.id
+                    && *id > MINE_ID_BASE
+                    && deposits.insert(m.deposit)
+                    && deposit.mineral == m.mineral
+                    && deposit.depth_mm == m.depth_mm
+                    && mining_method(m.mineral) == Some(m.method)
+                    && mineral_material(m.mineral).is_some()
+                    && m.ore_grams_per_day > 0
+                    && m.ore_grams_per_day <= settings.max_ore_grams_per_day
+                    && m.crew_count == settings.crew(m.mineral, m.ore_grams_per_day)?
+                    && m.rate_change.is_none_or(|c| {
+                        c.ore_grams_per_day > 0
+                            && c.ore_grams_per_day <= settings.max_ore_grams_per_day
+                            && settings
+                                .crew(m.mineral, c.ore_grams_per_day)
+                                .is_ok_and(|n| n == c.crew_count)
+                    }),
+                "mine state",
+            )?;
+        }
+        for (id, t) in &self.mine_transit {
+            let shipment = self
+                .logistics
+                .shipments()
+                .get(id)
+                .ok_or_else(|| error("mine shipment reference"))?;
+            ensure(
+                shipment.quote.request.cargo == t.cargo
+                    && !self.transit.contains_key(id)
+                    && t.mine > MINE_ID_BASE,
+                "mine shipment",
+            )?;
+        }
+        Ok(())
+    }
+}
+/// One day's digging prepared on copies (`dig`), committed by `commit_dig`.
+pub(super) struct Dug {
+    world: Region,
+    ore: chemifacta_world::MassInventory,
+    ore_grams: u64,
+    lot: Stock,
+    residue: Stock,
+    logistics: Option<chemifacta_logistics::LogisticsState>,
+    shipment: Option<u64>,
+    pub(super) freight: u64,
+    cargo: String,
+}

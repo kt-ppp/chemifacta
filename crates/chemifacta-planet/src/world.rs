@@ -640,6 +640,62 @@ impl World {
         self.with_region(number, |_, industry, _| Ok(industry.resume(factory)?))
     }
 
+    /// MINE1 「採掘所を建てる」の見積り in region `number` (outside region 1
+    /// a factory site is needed, as for factories).
+    pub fn quote_mine(
+        &self,
+        number: RegionNumber,
+        deposit: chemifacta_world::DepositId,
+        ore_grams_per_day: u64,
+    ) -> Result<chemifacta_economy::regional::MineQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .quote_mine(&state.region, &self.economy, deposit, ore_grams_per_day)?)
+    }
+    /// MINE1 「建設する」: build a mine in region `number`.
+    pub fn build_mine(
+        &mut self,
+        number: RegionNumber,
+        deposit: chemifacta_world::DepositId,
+        ore_grams_per_day: u64,
+    ) -> Result<u64> {
+        self.factory_allowed(number)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_mine_in(
+                region,
+                deposit,
+                ore_grams_per_day,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// MINE1: change a mine's daily ore; returns the first day of the new rate.
+    pub fn set_mine_rate(
+        &mut self,
+        number: RegionNumber,
+        mine: u64,
+        ore_grams_per_day: u64,
+    ) -> Result<u64> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_mine_rate(mine, ore_grams_per_day)?)
+        })
+    }
+    /// MINE1 「休止」 of a mine.
+    pub fn pause_mine(&mut self, number: RegionNumber, mine: u64) -> Result<()> {
+        self.with_region(number, |_, industry, _| Ok(industry.pause_mine(mine)?))
+    }
+    /// MINE1 「再開」 of a mine: returns the first day it digs.
+    pub fn resume_mine(&mut self, number: RegionNumber, mine: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, _| Ok(industry.resume_mine(mine)?))
+    }
+    /// MINE1 「撤去」 of a mine.
+    pub fn remove_mine(&mut self, number: RegionNumber, mine: u64) -> Result<()> {
+        self.with_region(number, |_, industry, _| Ok(industry.remove_mine(mine)?))
+    }
+
     /// The W3 market settings of `number`'s city: the slot's provisional
     /// multipliers and merchant terms (the bundled slot's for planet saves
     /// written before W3) on the city's actual population.

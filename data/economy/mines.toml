@@ -1,0 +1,76 @@
+# MINE1 (docs/design/mines.md, docs/economy/MINE1.md, MINE1-sources.md):
+# mines at surveyed deposits. Rules, not saved state: every mine (old saves
+# too) uses them. Conversion as BAL2/BAL6: a day's wage 2s6d = 100 silver,
+# GBP 1 = 800 silver. A = read on the page image, A(OCR) = OCR text only,
+# D = calculated from sourced values, E = estimate (method given).
+schema_version = 1
+classification = "historical_back_calculation"
+source = "Ramsay, Physical Geology and Geography of Great Britain, 5th ed. 1878, p.598 (Inspectors of Mines statistics); D. C. Davies, A Treatise on Earthy and Other Minerals and Mining, 1884, pp.33-34 (archive.org treatiseonearthy00davirich); Lunge, Sulphuric Acid and Alkali, 2nd ed. vol. I, 1891, pp.75-76 (atheoreticaland10lunggoog); H. W. Hughes, A Text-Book of Coal-Mining, 1893, pp.126-127 (textbookofcoalmi00hughrich); N. A. Chapman, The Cannock and Huntington Sinking, British Mining No.34 (NMRS 1987) pp.35-36; Pamely, The Colliery Manager's Handbook, 1904, p.177 (collierymanagers00pame); PROC1 engine house values (data/process/fuel.toml); docs/economy/MINE1-sources.md"
+limitations = "The ore is split into its principal component and residue at the mine (complete separation; no leaching, crystallizing or roasting is modelled). One labour rate per mineral and mining method, any depth, seam or deposit size. Shafts cost the same per metre at any depth. No ventilation, timber, royalties, horses or surface carriage inside the mine. Freight from the mine to the warehouse is the regional network's."
+
+# Days a year a mine works, for rates given per year (E: BAL6's 6 days x 52).
+working_days_per_year = 312
+
+# Ore a mine may be set to dig a day, at most (E: a game limit; the road from
+# the mine usually limits a mine first). Grams of ore a day.
+max_ore_grams_per_day = 500_000_000
+
+# Upkeep, per mille of the construction cost a year (E: no source for the
+# repairs of a mine; the design's provisional 2 %).
+upkeep_per_mille_per_year = 20
+
+[labour]
+# Tonnes of ore one person digs a day (the crew = ceil(ore a day / this)).
+# Underground (coal, D): the Inspectors of Mines (Ramsay 1878 p.598, A):
+# 1875 535,845 persons, 133,306,485 tons; 1876 515,845 persons, 134,125,166
+# tons. Both years: 254.3 long tons = 258.4 t a person a year, / 312 days.
+# Everyone at the collieries, above and below ground.
+underground_coal_t_per_person_day = 0.8281
+# Pyrite and native sulfur underground (E: the coal rate, by analogy; no
+# source found for these minerals).
+underground_other_t_per_person_day = 0.8281
+# Open limestone quarry (D): North Wales lime quarries (Davies 1884 pp.33-34,
+# A): getting the stone and loading it in waggons 7d to 8 1/2 d a ton; the men
+# earn 3s to 4s a day. Mid values 42d / 7.75d = 5.42 long tons = 5.506 t a
+# man-day. Only the getters, after the rock is stripped (stripping, drilling
+# contractors and overseers excluded: an optimistic rate).
+quarry_limestone_t_per_person_day = 5.506
+# Open caliche working (E): the limestone rate over the rock moved per tonne
+# of caliche. Lunge 1891 I pp.75-76 (A(OCR)): caliche beds 10 in to 5 ft,
+# under a costra of 18 in to 7 ft. Mid values 35 in and 51 in: (35 + 51) / 35
+# = 2.457 t of rock a tonne of caliche.
+quarry_caliche_t_per_person_day = 2.241
+
+[construction]
+# Underground: a pair of shafts (two outlets are required by law after
+# Hartley, 1862: Smyth 1880 p.111, A(OCR)), per metre of the deposit's depth.
+# Hughes 1893 p.126 (A): Sandwell Park No.3 shaft (15 ft), contract for
+# sinking and walling GBP 8 12s 6d a running yard (labour, tools, explosives;
+# the lining material was the company's); p.127 (A(OCR)): Harris Navigation,
+# 18 inch brick walling GBP 11 7s 10.1d a yard (labour, stores, bricks). One
+# shaft GBP 20.02 a yard = 21.89 a metre; two shafts x 800 silver (D). The
+# average over a deep shaft: no depth dependence is given (shallow shafts may
+# be cheaper; docs/economy/MINE1.md).
+shaft_pair_silver_per_m = 35026
+# Surface plant per tonne of ore a day (D + E): the Cannock and Huntington
+# Colliery prospectus (1873) estimated the winning at GBP 70,000-80,000 for
+# 1,000 tons a day with the coal at 400-450 yards (Chapman 1987 pp.35-36, A).
+# GBP 75,000 less two shafts of 388.6 m at the rate above (GBP 17,015) =
+# GBP 57,985 for 1,016 t a day = GBP 57.07 = 45,656 silver per (t/day).
+# Open quarries pay this plant only (E: no quarry plant cost found).
+plant_silver_per_t_per_day = 45656
+
+[power]
+# Underground only (open working needs no engine power: a simplification).
+# Water pumped per tonne of ore (D): Risca Colliery 1881 (Pamely p.177,
+# A(OCR)): 1,200 tons a day; the pumping engine lifts 600-700 gallons a
+# minute. 650 x 4.54609 L x 1,440 / (1,200 x 1,016.05 kg) = 3.490 t of water
+# a tonne of coal.
+water_t_per_t_ore = 3.490
+# PROC1 values (data/process/fuel.toml, Clark 1877): pump efficiency 0.75
+# (p.944, A); winding efficiency taken the same (E: no winding figure).
+pump_efficiency = 0.75
+winding_efficiency = 0.75
+# The fuel heat of the engine house is bought as external heat (CH1b's way);
+# steam per indicated joule and the boiler efficiency are PROC1's (fuel.toml
+# [engine] and [ammonia] boiler_efficiency).
