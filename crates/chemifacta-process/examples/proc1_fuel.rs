@@ -1,6 +1,8 @@
 //! PROC1: per-apparatus heat duty, efficiency and fuel of the soda presets.
 //! `cargo run -p chemifacta-process --release --example proc1_fuel [recovery]`
 //! recovery: `after` (R2 best at factor 1, packed 4 m / 4 m; BAL6), `default`.
+//! Second argument `proc1` selects the PROC1 rules (fuel_model_revision 0);
+//! without it the default PROC2 rules (docs/process/PROC2.md).
 use chemifacta_core::ammonia_recovery::{AbsorberConditions, ContactorDesign, RecoveryConditions};
 use chemifacta_process::{
     ProcessModel, Unit,
@@ -28,9 +30,17 @@ fn r2_best() -> RecoveryConditions {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let recovery = std::env::args().nth(1).unwrap_or_else(|| "after".into());
+    let revision = if std::env::args().nth(2).as_deref() == Some("proc1") {
+        0
+    } else {
+        2
+    };
     let model = ProcessModel::soda()?;
     for route in [SodaRoute::Leblanc, SodaRoute::Solvay] {
-        let mut settings = SodaSettings::default();
+        let mut settings = SodaSettings {
+            fuel_model_revision: revision,
+            ..SodaSettings::default()
+        };
         if route == SodaRoute::Solvay {
             settings.ammonia_recovery_conditions = match recovery.as_str() {
                 "after" => Some(r2_best()),
@@ -40,7 +50,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let (graph, state, k) = settings.solve(&model, route)?;
         let per_t = 1000.0 / k.product_kg_s;
-        println!("## {route:?} (recovery {recovery})");
+        println!("## {route:?} (recovery {recovery}, fuel model revision {revision})");
         println!("| unit | efficiency | duty GJ/t | fuel LHV GJ/t | fuel C kg/t | rejected GJ/t |");
         println!("|---|---:|---:|---:|---:|---:|");
         let carbon = model.species("C", chemifacta_core::species::Phase::Solid)?;
@@ -54,7 +64,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let efficiency = match unit {
                 ChemicalUnit::Fired { efficiency, .. } => *efficiency,
                 ChemicalUnit::EngineHouse {
-                    boiler_efficiency, ..
+                    boiler_efficiency,
+                    operation,
+                    ..
                 } => {
                     let ins = node
                         .inputs
@@ -62,10 +74,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .map(|id| state.streams[id].clone())
                         .collect::<Vec<_>>();
                     let w = unit.indicated_work_w(&model, &ins)? * per_t / 1e9;
+                    // The still alone (the steam-heated operation's own heat).
+                    let (nin, _) = operation.port_counts();
+                    let still =
+                        operation.evaluate(&model, &ins[..nin])?.external_heat.0 * per_t / 1e9;
                     println!(
-                        "engine house {}: indicated work {w:.4} GJ/t ({:.1} IHP-h/t)",
+                        "engine house {}: indicated work {w:.4} GJ/t ({:.1} IHP-h/t, {:.1} metric hp-h/t); still heat {still:.4} GJ/t",
                         node.id,
-                        w * 1e9 / (745.699_871_582_270_2 * 3600.0)
+                        w * 1e9 / (745.699_871_582_270_2 * 3600.0),
+                        w * 1e9 / chemifacta_process::soda::METRIC_HORSEPOWER_HOUR_J,
                     );
                     *boiler_efficiency
                 }
@@ -100,6 +117,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "ammonia-vent",
                 "brine-water-intake:feed",
                 "cacl2-effluent",
+                "calciner-water",
                 "leach-water-intake:feed",
                 "slaking-water-intake:feed",
             ]
