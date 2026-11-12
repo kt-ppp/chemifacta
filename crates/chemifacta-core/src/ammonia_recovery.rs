@@ -20,7 +20,9 @@ use crate::{
 };
 
 mod contactor;
+mod preheater;
 pub use contactor::{ContactorDesign, ContactorPerformance};
+pub use preheater::{Preheated, PreheaterStage, ammonia_and_carbonate};
 
 const REFERENCE_K: f64 = 298.15;
 /// Fixed demonstration apparatus properties, shared across lab/pilot/factory.
@@ -72,6 +74,14 @@ pub struct RecoveryConditions {
     /// Legacy/trays: eta*(1-exp(-time/300)); packing: HETP=HOG/approach.
     pub contact_time_s: f64,
     pub absorber: AbsorberConditions,
+    /// R3: lime-free pre-heater trays above the lime section (0: none, the
+    /// R1..PROC3 still). The vapour rising from the lime section passes
+    /// through them; no extra steam. Not written when 0 (older saves).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub preheater_stages: u32,
+}
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 impl Default for RecoveryConditions {
     fn default() -> Self {
@@ -84,6 +94,7 @@ impl Default for RecoveryConditions {
             steam_ratio_kg_per_kg_water: 0.08,
             contact_time_s: 300.0,
             absorber: AbsorberConditions::default(),
+            preheater_stages: 0,
         }
     }
 }
@@ -104,6 +115,7 @@ impl RecoveryConditions {
                 stage_efficiency: ABSORBER_STAGE_EFFICIENCY,
                 ..AbsorberConditions::default()
             },
+            preheater_stages: 0,
         }
     }
     pub fn validate(&self) -> Result<(), RecoveryError> {
@@ -114,7 +126,7 @@ impl RecoveryConditions {
             "stripper must be 298.15..373.15 K; absorber 273.15..373.15 K",
         )?;
         require(
-            [self.stages, self.absorber.stages]
+            [self.stages, self.absorber.stages, self.preheater_stages]
                 .into_iter()
                 .all(|n| n <= 128),
             "stage count exceeds software limit 128",
@@ -157,6 +169,14 @@ pub struct RecoveryResult {
     pub lime_consumed_mol: f64,
     /// PROC3: dissolved carbonate precipitated as CaCO3 (0 in `Legacy`).
     pub carbonate_precipitated_mol: f64,
+    /// R3: NH3 and CO2 driven off by the pre-heater (0 without one). The
+    /// NH3 is included in `stripped_nh3_mol`; the CO2 leaves as CO2(g) in
+    /// `recovered` (fully absorbed downstream, a simplification).
+    pub preheater_nh3_mol: f64,
+    pub preheater_co2_mol: f64,
+    /// R3: dissolved carbonate of the liquor where the lime goes in.
+    pub lime_stage_carbonate_mol: f64,
+    pub preheater_stages: Vec<PreheaterStage>,
     pub steam_kg: f64,
     pub heat_required_j: f64,
     pub rejected_heat_j: f64,
@@ -241,7 +261,196 @@ impl AmmoniaRecoveryModel {
         input: &Mixture,
         conditions: &RecoveryConditions,
     ) -> Result<RecoveryResult, RecoveryError> {
-        self.calculate(input, conditions, true, None)
+        self.calculate(input, None, conditions, true, None)
+    }
+
+    /// R3 factory still: the mother liquor passes the pre-heater first; the
+    /// lime milk (slaked lime and its water) joins it at the lime stage.
+    /// The steam basis is the whole feed water, as in [`Self::recover`].
+    pub fn recover_with_lime_milk(
+        &self,
+        liquor: &Mixture,
+        lime_milk: &Mixture,
+        conditions: &RecoveryConditions,
+    ) -> Result<RecoveryResult, RecoveryError> {
+        self.calculate(liquor, Some(lime_milk), conditions, true, None)
+    }
+
+    /// R3: the pre-heater alone, on a liquor (the limestone meter computes
+    /// the same stages as the still). The vapour of the still passes the
+    /// trays: `steam ratio x liquor water` of clean carrier at every tray.
+    pub fn preheat(
+        &self,
+        liquor: &Mixture,
+        conditions: &RecoveryConditions,
+    ) -> Result<Preheated, RecoveryError> {
+        conditions.validate()?;
+        let stripper = conditions.contactor_performance()?;
+        self.preheat_with(liquor, conditions, &stripper)
+    }
+
+    fn preheat_with(
+        &self,
+        liquor: &Mixture,
+        conditions: &RecoveryConditions,
+        stripper: &ContactorPerformance,
+    ) -> Result<Preheated, RecoveryError> {
+        let water = Species::parse("H2O", Phase::Liquid, &self.elements).map_err(chemistry)?;
+        let molar = water
+            .formula()
+            .molar_mass(&self.elements)
+            .map_err(chemistry)?
+            .0;
+        let carrier = if still_active(conditions, stripper) {
+            liquor.amount(&water).0 * molar * conditions.steam_ratio_kg_per_kg_water / molar
+        } else {
+            0.0
+        };
+        require(carrier.is_finite(), "pre-heater carrier overflow")?;
+        preheater::run(
+            liquor,
+            &self.data,
+            &self.elements,
+            conditions.temperature_k,
+            conditions.preheater_stages,
+            conditions.preheater_stage_efficiency()?,
+            carrier,
+        )
+    }
+
+    /// R3 laboratory "石灰を入れずに蒸留する": `preheater_stages` lime-free
+    /// stages with fresh steam (`steam ratio x liquor water`, consumed from
+    /// the boiler stock by the caller). All driven-off NH3 and CO2 are
+    /// delivered in `recovered` (to the caller's acid trap and gas wash).
+    pub fn strip_without_lime(
+        &self,
+        liquor: &Mixture,
+        conditions: &RecoveryConditions,
+    ) -> Result<RecoveryResult, RecoveryError> {
+        conditions.validate()?;
+        require(
+            conditions.preheater_stages > 0,
+            "lime-free distillation needs at least one stage",
+        )?;
+        let species = |f, phase| Species::parse(f, phase, &self.elements).map_err(chemistry);
+        let water = species("H2O", Phase::Liquid)?;
+        let steam = species("H2O", Phase::Gas)?;
+        let gas = species("NH3", Phase::Gas)?;
+        let co2_gas = species("CO2", Phase::Gas)?;
+        let lime = species("Ca(OH)2", Phase::Solid)?;
+        require(
+            liquor.amount(&lime).0 == 0.0,
+            "lime-free distillation: the flask holds lime",
+        )?;
+        require(
+            liquor.amount(&gas).0 == 0.0 && liquor.amount(&co2_gas).0 == 0.0,
+            "feed gases must be separated first",
+        )?;
+        require(
+            liquor.total_charge().map_err(chemistry)?.0.abs() < 1e-7,
+            "feed must be charge neutral",
+        )?;
+        let (total_ammonia, _) = ammonia_and_carbonate(liquor, &self.elements)?;
+        let stripper = conditions.contactor_performance()?;
+        let p = self.preheat_with(liquor, conditions, &stripper)?;
+        let steam_mol = p.carrier_mol;
+        let water_molar_mass = water
+            .formula()
+            .molar_mass(&self.elements)
+            .map_err(chemistry)?
+            .0;
+        let mut recovered = Mixture::new();
+        recovered
+            .set_amount(gas, AmountOfSubstance(p.stripped_nh3_mol))
+            .map_err(chemistry)?;
+        recovered
+            .set_amount(co2_gas, AmountOfSubstance(p.stripped_co2_mol))
+            .map_err(chemistry)?;
+        let mut vent = Mixture::new();
+        vent.set_amount(steam, AmountOfSubstance(steam_mol))
+            .map_err(chemistry)?;
+        let mut steam_feed = Mixture::new();
+        steam_feed
+            .set_amount(water.clone(), AmountOfSubstance(steam_mol))
+            .map_err(chemistry)?;
+        let inlet_enthalpy_j =
+            self.enthalpy(liquor, REFERENCE_K)? + self.enthalpy(&steam_feed, REFERENCE_K)?;
+        let outlet_enthalpy_j = self.enthalpy(&p.liquor, REFERENCE_K)?
+            + self.enthalpy(&recovered, REFERENCE_K)?
+            + self.enthalpy(&vent, conditions.temperature_k)?;
+        let water_sensible_j = liquor.amount(&water).0
+            * (self
+                .thermal
+                .state(&water, Temperature(conditions.temperature_k))
+                .map_err(chemistry)?
+                .h_j_per_mol
+                - self
+                    .thermal
+                    .state(&water, Temperature(REFERENCE_K))
+                    .map_err(chemistry)?
+                    .h_j_per_mol);
+        let net_heating = outlet_enthalpy_j - inlet_enthalpy_j + water_sensible_j;
+        let heat_required_j = net_heating.max(0.0);
+        let rejected_heat_j = water_sensible_j + (-net_heating).max(0.0);
+        let energy_residual_j =
+            inlet_enthalpy_j + heat_required_j - outlet_enthalpy_j - rejected_heat_j;
+        require(
+            [heat_required_j, rejected_heat_j, energy_residual_j]
+                .into_iter()
+                .all(f64::is_finite),
+            "nonfinite lime-free distillation result",
+        )?;
+        let (residual_ammonia_mol, lime_stage_carbonate_mol) =
+            ammonia_and_carbonate(&p.liquor, &self.elements)?;
+        let fraction = if total_ammonia > 0.0 {
+            p.stripped_nh3_mol / total_ammonia
+        } else {
+            0.0
+        };
+        let mut warnings = vec![
+            PREHEATER_WARNING.into(),
+            "Estimated partial thermal duty: pure solvent sensible H plus standard desorption and steam vaporization H; missing solute Cp/excess H not supplied".into(),
+            "Analytical stripping mode: all driven-off NH3 and CO2 delivered downstream (acid trap, gas wash); no acid inventory or absorption heat supplied by core".into(),
+        ];
+        for id in [
+            "henry_nh3",
+            "henry_co2",
+            "ka_ammonium",
+            "ka_carbonic_1",
+            "ka_carbonic_2",
+            "kw",
+        ] {
+            for w in self.data.warnings(id).map_err(chemistry)? {
+                warnings.push(format!("{id}: {w:?}"));
+            }
+        }
+        Ok(RecoveryResult {
+            recovery_fraction: fraction,
+            stripping_recovery_fraction: fraction,
+            recovered_nh3_mol: p.stripped_nh3_mol,
+            residual_ammonia_mol,
+            vent_nh3_mol: 0.0,
+            stripped_nh3_mol: p.stripped_nh3_mol,
+            lime_required_mol: 0.0,
+            lime_consumed_mol: 0.0,
+            carbonate_precipitated_mol: 0.0,
+            preheater_nh3_mol: p.stripped_nh3_mol,
+            preheater_co2_mol: p.stripped_co2_mol,
+            lime_stage_carbonate_mol,
+            preheater_stages: p.stages,
+            steam_kg: steam_mol * water_molar_mass,
+            heat_required_j,
+            rejected_heat_j,
+            inlet_enthalpy_j,
+            outlet_enthalpy_j,
+            energy_residual_j,
+            residual: p.liquor,
+            recovered,
+            vent,
+            steam_feed,
+            vent_temperature_k: conditions.temperature_k,
+            warnings,
+        })
     }
 
     /// Same stripping calculation, with all stripped NH3 delivered to a
@@ -253,7 +462,7 @@ impl AmmoniaRecoveryModel {
         input: &Mixture,
         conditions: &RecoveryConditions,
     ) -> Result<RecoveryResult, RecoveryError> {
-        self.calculate(input, conditions, false, None)
+        self.calculate(input, None, conditions, false, None)
     }
 
     /// Inversion kernel: candidate efficiency is supplied by the caller, not
@@ -274,6 +483,7 @@ impl AmmoniaRecoveryModel {
         )?;
         self.calculate(
             input,
+            None,
             conditions,
             false,
             Some(ContactorPerformance {
@@ -299,6 +509,7 @@ impl AmmoniaRecoveryModel {
         )?;
         self.calculate(
             input,
+            None,
             conditions,
             false,
             Some(ContactorPerformance {
@@ -312,11 +523,37 @@ impl AmmoniaRecoveryModel {
     fn calculate(
         &self,
         input: &Mixture,
+        lime_milk: Option<&Mixture>,
         conditions: &RecoveryConditions,
         include_absorber: bool,
         fitted: Option<ContactorPerformance>,
     ) -> Result<RecoveryResult, RecoveryError> {
         conditions.validate()?;
+        let preheating = conditions.preheater_stages > 0;
+        require(
+            !preheating || (fitted.is_none() && self.lime == LimeChemistry::CarbonateFirst),
+            "the pre-heater needs PROC3 lime chemistry and the apparatus correlations",
+        )?;
+        require(
+            lime_milk.is_none() || preheating,
+            "a separate lime milk joins the liquor after a pre-heater",
+        )?;
+        // R3: the still's whole feed (liquor and lime milk).
+        let liquor_in = input;
+        let combined;
+        let feed: &Mixture = match lime_milk {
+            None => input,
+            Some(milk) => {
+                let mut sum = input.clone();
+                for (s, n) in milk.amounts() {
+                    sum.set_amount(s.clone(), AmountOfSubstance(sum.amount(s).0 + n.0))
+                        .map_err(chemistry)?;
+                }
+                combined = sum;
+                &combined
+            }
+        };
+        let input = feed;
         let species = |f, phase| Species::parse(f, phase, &self.elements).map_err(chemistry);
         let water = species("H2O", Phase::Liquid)?;
         let steam = species("H2O", Phase::Gas)?;
@@ -344,10 +581,27 @@ impl AmmoniaRecoveryModel {
             "feed must be charge neutral",
         )?;
         let total_ammonia = input.amount(&ammonium).0 + input.amount(&ammonia).0;
+        let stripper = fitted.unwrap_or(conditions.contactor_performance()?);
+        // R3: the pre-heater on the liquor; the lime (solid, or the separate
+        // lime milk) only meets the liquor after it.
+        let (mut residual, preheated) = if preheating {
+            let p = self.preheat_with(liquor_in, conditions, &stripper)?;
+            let mut liquor = p.liquor.clone();
+            if let Some(milk) = lime_milk {
+                for (s, n) in milk.amounts() {
+                    liquor
+                        .set_amount(s.clone(), AmountOfSubstance(liquor.amount(s).0 + n.0))
+                        .map_err(chemistry)?;
+                }
+            }
+            (liquor, Some(p))
+        } else {
+            (input.clone(), None)
+        };
+        let lime_stage_carbonate_mol = ammonia_and_carbonate(&residual, &self.elements)?.1;
         let lime_required_mol =
-            0.5 * input.amount(&ammonium).0 * conditions.lime_stoichiometric_ratio;
+            0.5 * residual.amount(&ammonium).0 * conditions.lime_stoichiometric_ratio;
         require(lime_required_mol.is_finite(), "lime demand overflow")?;
-        let mut residual = input.clone();
         let reaction = |reactants: Vec<Term>, products: Vec<Term>| {
             Reaction::new(reactants, products).map_err(chemistry)
         };
@@ -403,6 +657,25 @@ impl AmmoniaRecoveryModel {
                     basification.clone(),
                 ];
                 let charged = residual.amount(&lime).0;
+                // R3: a pre-heater can leave the liquor acidic (NH4Cl that
+                // lost NH3); the lime neutralises that acid first.
+                let hydrogen = species("H+", Phase::Aqueous)?;
+                if residual.amount(&hydrogen).0 > 0.0 {
+                    let neutralise = reaction(
+                        vec![Term::new(hydrogen, 2), ca_oh()],
+                        vec![
+                            Term::new(species("Ca^2+", Phase::Aqueous)?, 1),
+                            Term::new(water.clone(), 2),
+                        ],
+                    )?;
+                    let extent = residual
+                        .max_extent(&neutralise)
+                        .map_err(chemistry)?
+                        .map_or(0.0, |x| x.0);
+                    residual
+                        .apply_extent(&neutralise, AmountOfSubstance(extent))
+                        .map_err(chemistry)?;
+                }
                 for (i, step) in steps.iter().enumerate() {
                     let extent = residual
                         .max_extent(step)
@@ -418,14 +691,8 @@ impl AmmoniaRecoveryModel {
                 charged - residual.amount(&lime).0
             }
         };
-        let stripper = fitted.unwrap_or(conditions.contactor_performance()?);
         let absorber = conditions.absorber.contactor_performance()?;
-        let active = (if stripper.hetp_m.is_some() {
-            stripper.equivalent_stages > 0.0
-        } else {
-            conditions.stages > 0
-        }) && conditions.contact_time_s > 0.0
-            && stripper.stage_efficiency > 0.0;
+        let active = still_active(conditions, &stripper);
         let steam_kg = if active {
             water_kg * conditions.steam_ratio_kg_per_kg_water
         } else {
@@ -470,6 +737,16 @@ impl AmmoniaRecoveryModel {
             });
         }
         let stripped = (residual.amount(&ammonia).0 - remaining).max(0.0);
+        let (preheater_nh3_mol, preheater_co2_mol) = preheated
+            .as_ref()
+            .map_or((0.0, 0.0), |p| (p.stripped_nh3_mol, p.stripped_co2_mol));
+        // All NH3 of the still (pre-heater and lime section) meets the one
+        // absorber; the pre-heater adds no carrier steam.
+        let stripped = if preheating {
+            stripped + preheater_nh3_mol
+        } else {
+            stripped
+        };
         residual
             .set_amount(ammonia, AmountOfSubstance(remaining))
             .map_err(chemistry)?;
@@ -514,6 +791,16 @@ impl AmmoniaRecoveryModel {
         recovered
             .set_amount(gas.clone(), AmountOfSubstance(recovered_nh3_mol))
             .map_err(chemistry)?;
+        if preheating {
+            // Simplification: the absorber and carbonating tower take up all
+            // of the pre-heater's CO2 (like every CO2 stream of the works).
+            recovered
+                .set_amount(
+                    species("CO2", Phase::Gas)?,
+                    AmountOfSubstance(preheater_co2_mol),
+                )
+                .map_err(chemistry)?;
+        }
         let mut vent = Mixture::new();
         vent.set_amount(gas, AmountOfSubstance(uncaptured))
             .map_err(chemistry)?;
@@ -575,6 +862,9 @@ impl AmmoniaRecoveryModel {
         if !include_absorber {
             warnings.push("Analytical stripping mode: all stripped NH3 delivered to finite acid trap downstream; neutral-water absorber loss bypassed, no acid inventory or acid reaction heat supplied by core".into());
         }
+        if preheating {
+            warnings.push(PREHEATER_WARNING.into());
+        }
         for w in self.data.warnings("henry_nh3").map_err(chemistry)? {
             warnings.push(format!("henry_nh3: {w:?}"));
         }
@@ -596,6 +886,10 @@ impl AmmoniaRecoveryModel {
             lime_required_mol,
             lime_consumed_mol,
             carbonate_precipitated_mol,
+            preheater_nh3_mol,
+            preheater_co2_mol,
+            lime_stage_carbonate_mol,
+            preheater_stages: preheated.map(|p| p.stages).unwrap_or_default(),
             steam_kg,
             heat_required_j,
             rejected_heat_j,
@@ -621,3 +915,15 @@ impl AmmoniaRecoveryModel {
         })
     }
 }
+
+/// Whether the still contacts steam at all (R1: no steam when idle).
+fn still_active(conditions: &RecoveryConditions, stripper: &ContactorPerformance) -> bool {
+    (if stripper.hetp_m.is_some() {
+        stripper.equivalent_stages > 0.0
+    } else {
+        conditions.stages > 0
+    }) && conditions.contact_time_s > 0.0
+        && stripper.stage_efficiency > 0.0
+}
+
+const PREHEATER_WARNING: &str = "R3 pre-heater: lime-free cross-current equilibrium stages (M3a PHREEQC Kw, Ka1, Ka2, Ka(NH4+), Henry NH3/CO2; ideal activities, ideal gas 1 atm); no carbamate, no CO2 hydration kinetics, one stage efficiency for NH3 and CO2; the still's vapour is treated as clean carrier at every tray (no NH3/CO2 already in it, no condensation), so the stripping is optimistic; driven-off CO2 taken up entirely downstream";

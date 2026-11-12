@@ -9,6 +9,7 @@ mod salt_operations;
 mod test_tower;
 pub use salt_operations::FLAME_ASSUMPTIONS;
 pub mod model;
+pub mod preheater;
 pub mod salt_lake;
 pub mod samples;
 pub mod sulfuric_acid;
@@ -328,8 +329,11 @@ impl Lab {
                 || self.chemistry.species(&a.formula, a.phase)?
                     != self.chemistry.species("H2O", Phase::Gas)?
                     && !(self.brine_mode
-                        && self.chemistry.species(&a.formula, a.phase)?
-                            == self.chemistry.species("NH3", Phase::Gas)?)
+                        && (self.chemistry.species(&a.formula, a.phase)?
+                            == self.chemistry.species("NH3", Phase::Gas)?
+                            // R3: lime-free distillation without a gas wash.
+                            || self.chemistry.species(&a.formula, a.phase)?
+                                == self.chemistry.species("CO2", Phase::Gas)?))
             {
                 return Err(LabError::Invalid(
                     "escaped inventory only supports water vapor".into(),
@@ -566,6 +570,76 @@ impl Lab {
                     r,
                 )?;
             }
+            Operation::DistillWithoutLime {
+                vessel,
+                steam_stock,
+                absorber,
+                gas_wash,
+                conditions,
+            } => self.distill_sample(
+                b,
+                vessel,
+                None,
+                steam_stock,
+                absorber,
+                gas_wash.as_deref(),
+                conditions,
+                r,
+            )?,
+            Operation::DistillWithLime {
+                vessel,
+                lime_stock,
+                steam_stock,
+                absorber,
+                gas_wash,
+                lime_kg,
+                conditions,
+            } => self.distill_sample(
+                b,
+                vessel,
+                Some((lime_stock, *lime_kg)),
+                steam_stock,
+                absorber,
+                gas_wash.as_deref(),
+                conditions,
+                r,
+            )?,
+            Operation::CalculateAmmoniaAmount {
+                absorber,
+                titrant,
+                initial_acid_mol,
+                titrant_mol_per_m3,
+                endpoint_tolerance_mol,
+                endpoint_volume_m3,
+                sample_volume_m3,
+            } => {
+                r.measurements.push(self.calculate_ammonia_amount(
+                    b,
+                    absorber,
+                    titrant,
+                    *initial_acid_mol,
+                    *titrant_mol_per_m3,
+                    *endpoint_tolerance_mol,
+                    *endpoint_volume_m3,
+                    *sample_volume_m3,
+                )?);
+            }
+            Operation::RunPreheaterPilot {
+                vessel,
+                lime_stock,
+                steam_stock,
+                absorber,
+                conditions,
+            } => self.run_preheater_pilot(
+                b,
+                vessel,
+                lime_stock,
+                steam_stock,
+                absorber,
+                conditions,
+                r,
+                rng,
+            )?,
             Operation::CalculateAmmoniaRecovery {
                 absorber,
                 titrant,

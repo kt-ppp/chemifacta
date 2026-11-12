@@ -27,6 +27,7 @@ fn r2_best() -> RecoveryConditions {
             stages: 0,
             ..AbsorberConditions::default()
         },
+        preheater_stages: 0,
     }
 }
 

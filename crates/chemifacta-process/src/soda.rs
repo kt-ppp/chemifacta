@@ -286,6 +286,9 @@ pub struct SodaMetrics {
     pub raw_materials_kg_per_t: BTreeMap<String, f64>,
     /// Dry chemical equivalents, not total mass of dilute effluent.
     pub byproducts_kg_per_t: BTreeMap<String, f64>,
+    /// R3: CO2 the still's pre-heater drives off and returns to the tower,
+    /// kg per t product (None without a pre-heater).
+    pub preheater_co2_kg_per_t: Option<f64>,
     pub fuel_energy_gj_per_t: f64,
     pub external_heating_gj_per_t: f64,
     pub cooling_and_rejected_heat_gj_per_t: f64,
@@ -297,6 +300,12 @@ impl SodaSettings {
     fn validate(&self) -> Result<(), ProcessError> {
         if let Some(conditions) = self.ammonia_recovery_conditions {
             conditions.validate().map_err(chemistry)?;
+            // R3: a pre-heater is a PROC3 still (carbonate-first lime, the
+            // PROC2 limestone meter and engine house).
+            require(
+                conditions.preheater_stages == 0 || self.fuel_model_revision == 3,
+                "an ammonia still with a pre-heater needs the PROC3 works (revision 3)",
+            )?;
         }
         require(
             self.flow_scale.is_finite() && self.flow_scale > 0.0,
@@ -348,6 +357,11 @@ impl SodaSettings {
                 solvay: self.solvay_furnace_efficiency,
             }
         }
+    }
+    /// R3: the still's conditions when it has a pre-heater.
+    pub fn preheater(&self) -> Option<RecoveryConditions> {
+        self.ammonia_recovery_conditions
+            .filter(|c| c.preheater_stages > 0)
     }
     /// The still's lime chemistry: PROC3 carbonate-first liming for
     /// revision 3, the legacy rule for older saves (docs/core/PROC3.md).
@@ -837,6 +851,7 @@ impl SodaSettings {
                             lime_ratio: lime_charge,
                             decomposed_fraction: p.lime_kiln_decomposed_fraction,
                             co2_target_mol_s: 5.0 * self.flow_scale,
+                            preheater: self.preheater(),
                         },
                         &["mother-liquor", "calciner-co2"],
                         &["mother-liquor-metered", "calciner-co2-metered", "limestone"],
@@ -878,14 +893,20 @@ impl SodaSettings {
                     &["lime-co2-hot"],
                     &["lime-co2-cooled"],
                 );
+                let mut recycled = if compat.is_some() {
+                    vec![calciner_co2, "lime-co2-cooled"]
+                } else {
+                    vec!["calciner-co2-compressed", "lime-co2-compressed"]
+                };
+                if self.preheater().is_some() {
+                    // R3: the pre-heater's CO2 joins at the absorber's
+                    // pressure (no compression).
+                    recycled.push("still-co2");
+                }
                 b.op(
                     "co2-recycle-mixer",
                     C::MixAt { temperature: ref_t },
-                    &if compat.is_some() {
-                        [calciner_co2, "lime-co2-cooled"]
-                    } else {
-                        ["calciner-co2-compressed", "lime-co2-compressed"]
-                    },
+                    &recycled,
                     &["co2-recycle"],
                 );
                 b.feed("slaking-water", &[("H2O", l, 5.0)])?;
@@ -908,31 +929,49 @@ impl SodaSettings {
                     &["slaking-feed"],
                     &["slaked-lime"],
                 );
+                // R3: with a pre-heater the lime milk joins the liquor in the
+                // still, after the pre-heater (the same contact node, liquor
+                // only: the node count stays).
+                let preheated = self.preheater().is_some();
+                let contact = if preheated {
+                    vec![mother_liquor]
+                } else {
+                    vec!["slaked-lime", mother_liquor]
+                };
                 b.op(
                     "ammonia-recovery-contact",
                     C::MixAt { temperature: ref_t },
-                    &["slaked-lime", mother_liquor],
+                    &contact,
                     &["recovery-feed"],
                 );
                 if let Some(conditions) = self.ammonia_recovery_conditions {
-                    let outputs = ["ammonia-recycle", "cacl2-effluent", "ammonia-vent"];
+                    let outputs: &[&str] = if preheated {
+                        &[
+                            "ammonia-recycle",
+                            "cacl2-effluent",
+                            "ammonia-vent",
+                            "still-co2",
+                        ]
+                    } else {
+                        &["ammonia-recycle", "cacl2-effluent", "ammonia-vent"]
+                    };
+                    let feeds: &[&str] = if preheated {
+                        &["recovery-feed", "slaked-lime"]
+                    } else {
+                        &["recovery-feed"]
+                    };
                     let operation = C::AmmoniaRecovery {
                         conditions,
                         lime_chemistry: self.lime_chemistry(),
                     };
                     if let Some((_, solvay)) = compat {
-                        b.op(
-                            "ammonia-stripper",
-                            fired(operation, solvay),
-                            &["recovery-feed"],
-                            &outputs,
-                        );
+                        b.op("ammonia-stripper", fired(operation, solvay), feeds, outputs);
                     } else {
                         b.op(
                             "ammonia-stripper",
                             engine_house(operation),
-                            &[&["recovery-feed"][..], &driven_in].concat(),
-                            &[&outputs[..], &driven_out].concat(),
+                            &[feeds, &driven_in].concat(),
+                            &[outputs, &driven_out].concat(),
                         );
                     }
                 } else {
@@ -1304,6 +1343,11 @@ pub fn metrics(
             None
         },
         product_kg_s,
+        preheater_co2_kg_per_t: if state.streams.contains_key("still-co2") {
+            Some(amount_out("still-co2", "CO2", Phase::Gas)? * model.molar_mass("CO2")? * per_t)
+        } else {
+            None
+        },
         raw_materials_kg_per_t: raw,
         byproducts_kg_per_t: by,
         fuel_energy_gj_per_t,
