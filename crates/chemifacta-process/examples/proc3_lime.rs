@@ -34,6 +34,7 @@ fn r2_best(lime: f64) -> RecoveryConditions {
             stages: 0,
             ..AbsorberConditions::default()
         },
+        preheater_stages: 0,
     }
 }
 

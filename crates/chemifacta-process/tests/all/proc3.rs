@@ -31,6 +31,7 @@ fn r2_best() -> RecoveryConditions {
             stages: 0,
             ..AbsorberConditions::default()
         },
+        preheater_stages: 0,
     }
 }
 fn ratio(ratio: f64) -> RecoveryConditions {

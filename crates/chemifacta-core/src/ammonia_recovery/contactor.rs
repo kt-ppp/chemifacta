@@ -65,7 +65,11 @@ impl RecoveryConditions {
             Some(ContactorDesign::Packed { height_m }) => height_m,
             _ => f64::from(self.stages),
         };
-        let seconds = n * self.contact_time_s;
+        let mut seconds = n * self.contact_time_s;
+        if self.preheater_stages > 0 {
+            // R3: the pre-heater trays hold the liquor as long as a tray.
+            seconds += f64::from(self.preheater_stages) * self.contact_time_s;
+        }
         require(
             seconds.is_finite() && seconds >= 0.0,
             "invalid contact residence time",

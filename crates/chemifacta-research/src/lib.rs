@@ -6,6 +6,7 @@ mod evidence;
 mod measured_estimate;
 mod notebook;
 mod operation;
+pub mod preheater;
 mod procedure;
 mod record;
 mod recovery_prediction;

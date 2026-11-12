@@ -45,6 +45,18 @@ pub struct RecoveryEvaluation {
     pub heat_required_j: f64,
     pub energy_residual_j: f64,
     pub warnings: Vec<String>,
+    /// R3 (absent in older records): the pre-heater's NH3 and CO2, and the
+    /// carbonate of the liquor where the lime goes in, mol.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub preheater_nh3_mol: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub preheater_co2_mol: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub lime_stage_carbonate_mol: f64,
+}
+
+fn is_zero(x: &f64) -> bool {
+    *x == 0.0
 }
 
 /// Backend artifact; importers must call validate, including after deserialization.
@@ -569,6 +581,9 @@ impl Lab {
                 heat_required_j: result.heat_required_j,
                 energy_residual_j: result.energy_residual_j,
                 warnings: result.warnings,
+                preheater_nh3_mol: result.preheater_nh3_mol,
+                preheater_co2_mol: result.preheater_co2_mol,
+                lime_stage_carbonate_mol: result.lime_stage_carbonate_mol,
             }));
         if result.stripped_nh3_mol > 0.0 {
             r.observations.push(Observation {

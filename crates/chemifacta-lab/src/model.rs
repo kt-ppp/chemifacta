@@ -232,6 +232,48 @@ pub enum Operation {
         absorber: String,
         conditions: crate::ammonia_recovery::RecoveryConditions,
     },
+    /// R3 「石灰を入れずに蒸留する」: one lime-free stage of the flask with
+    /// steam from the finite boiler stock; the NH3 goes to the acid
+    /// `absorber`, the CO2 through `gas_wash` (the barium hydroxide bottle,
+    /// 「気体を水酸化バリウム水溶液に通す」) or to the room.
+    DistillWithoutLime {
+        vessel: String,
+        steam_stock: String,
+        absorber: String,
+        gas_wash: Option<String>,
+        conditions: crate::ammonia_recovery::RecoveryConditions,
+    },
+    /// R3 「石灰を加えて蒸留を続ける」: `lime_kg` slaked lime weighed from the
+    /// finite stock into the flask, then one stage with lime.
+    DistillWithLime {
+        vessel: String,
+        lime_stock: String,
+        steam_stock: String,
+        absorber: String,
+        gas_wash: Option<String>,
+        lime_kg: f64,
+        conditions: crate::ammonia_recovery::RecoveryConditions,
+    },
+    /// R3: ammonia caught in one acid bottle, per volume of the sample
+    /// (g/L = kg/m3), from that bottle's burette and pH readings only.
+    CalculateAmmoniaAmount {
+        absorber: String,
+        titrant: String,
+        initial_acid_mol: f64,
+        titrant_mol_per_m3: f64,
+        endpoint_tolerance_mol: f64,
+        endpoint_volume_m3: f64,
+        sample_volume_m3: f64,
+    },
+    /// R3: one pilot batch of the mother liquor through the still with its
+    /// pre-heater (shared core model; lime metered on the pre-heated liquor).
+    RunPreheaterPilot {
+        vessel: String,
+        lime_stock: String,
+        steam_stock: String,
+        absorber: String,
+        conditions: crate::ammonia_recovery::RecoveryConditions,
+    },
     /// Analytical calculation from recorded burette readings, never inventory.
     CalculateAmmoniaRecovery {
         absorber: String,
@@ -407,6 +449,10 @@ pub enum ObservationKind {
     PrecipitateRemainedInAcid,
     /// Pilot chamber: crystals collect when the steam is short.
     ChamberCrystals,
+    /// R3 gas wash (texts: docs/design/r3-preheater.md): 「白い沈殿ができた」
+    /// / 「沈殿はできなかった」.
+    WhitePrecipitateFormed,
+    NoPrecipitateFormed,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -462,6 +508,10 @@ pub enum Warning {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Unit {
+    /// R3: g/L (sample ammonia, liquor carbonate as CO2).
+    KilogramPerCubicMetre,
+    /// R3: kg per t of product (pilot limestone).
+    KilogramPerTonne,
     KilogramPerDay,
     MolPerKilogramWater,
     Metre,

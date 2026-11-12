@@ -214,7 +214,7 @@ pub(crate) enum Observable<'a> {
 }
 
 impl Observable<'_> {
-    fn calibrated(&self) -> bool {
+    pub(crate) fn calibrated(&self) -> bool {
         match self {
             Self::Estimate(_) => false,
             Self::Measurement(m) => m.calibration == Calibration::Calibrated,
@@ -517,6 +517,18 @@ impl Notebook {
         if !current.record.independent_of(&original.record) {
             limits.push(L::NotIndependent);
         }
+        if matches!(evidence.role, EvidenceRole::Pilot { .. })
+            && self.is_preheater_record(evidence.source.record)
+        {
+            // R3: the pilot's limestone against its own prospective
+            // prediction (a bench g/L and a works kg/t are not compared).
+            self.preheater_pilot_limits(evidence, limits)?;
+            let actual = self.observable(evidence.source)?;
+            if !predicted.prediction.expected.matches(actual) {
+                limits.push(L::PredictionMismatch);
+            }
+            return Ok(());
+        }
         if matches!(evidence.role, EvidenceRole::Pilot { .. }) {
             self.sulfuric_pilot_record_limits(evidence, baseline, limits)?;
             let actual = self.observable(evidence.source)?;
@@ -642,6 +654,15 @@ impl Notebook {
                 ]
                 .contains(&instrument)
             };
+            // R3: free and fixed ammonia share the analysis; the bottle
+            // (before or after the lime) must be the same.
+            if (current_reading.instrument == chemifacta_lab::preheater::AMMONIA_ANALYSIS
+                || baseline_reading.instrument == chemifacta_lab::preheater::AMMONIA_ANALYSIS)
+                && (current_reading.instrument != baseline_reading.instrument
+                    || current_reading.vessel != baseline_reading.vessel)
+            {
+                limits.push(L::ObservableMismatch);
+            }
             if recovery_metric(&current_reading.instrument)
                 || recovery_metric(&baseline_reading.instrument)
             {

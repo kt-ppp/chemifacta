@@ -24,6 +24,9 @@ struct NotebookData {
     /// so older saves keep their bytes.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     sulfuric_runs: BTreeMap<RecordId, crate::sulfuric_acid::SulfuricRun>,
+    /// R3 sidecar (bench records, pilot batches). Omitted when empty.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    preheater_runs: BTreeMap<RecordId, crate::preheater::PreheaterRun>,
     schema_version: u32,
     next_event: u64,
     records: BTreeMap<RecordId, StoredRecord>,
@@ -55,6 +58,7 @@ impl Default for Notebook {
             data: NotebookData {
                 recovery_runs: BTreeMap::new(),
                 sulfuric_runs: BTreeMap::new(),
+                preheater_runs: BTreeMap::new(),
                 schema_version: SCHEMA_VERSION,
                 next_event: 0,
                 records: BTreeMap::new(),
@@ -84,6 +88,14 @@ impl Notebook {
         &mut self,
     ) -> &mut BTreeMap<RecordId, crate::sulfuric_acid::SulfuricRun> {
         &mut self.data.sulfuric_runs
+    }
+    pub(crate) fn preheater_runs(&self) -> &BTreeMap<RecordId, crate::preheater::PreheaterRun> {
+        &self.data.preheater_runs
+    }
+    pub(crate) fn preheater_runs_mut(
+        &mut self,
+    ) -> &mut BTreeMap<RecordId, crate::preheater::PreheaterRun> {
+        &mut self.data.preheater_runs
     }
     pub fn records(&self) -> impl Iterator<Item = &NotebookRecord> {
         self.data.records.values().map(|r| &r.record)
@@ -312,6 +324,7 @@ impl Notebook {
     pub fn validate(&self) -> Result<(), ResearchError> {
         self.validate_recovery_runs()?;
         self.validate_sulfuric_runs()?;
+        self.validate_preheater_runs()?;
         require(
             self.data.schema_version == SCHEMA_VERSION,
             "unsupported notebook schema",

@@ -26,6 +26,9 @@ use chemifacta_core::{
 pub enum ChemicalUnit {
     /// Shared R1 core model. Outputs: recovered NH3 gas, residual liquor,
     /// NH3/steam vent. Fresh boiler water is an explicit source feed.
+    /// R3 (`conditions.preheater_stages > 0`): inputs are the liquor and the
+    /// lime milk (added after the pre-heater); a fourth outlet carries the
+    /// pre-heater's CO2 gas.
     AmmoniaRecovery {
         conditions: RecoveryConditions,
         /// PROC3 carbonate-first liming, or the legacy rule of older saves.
@@ -127,6 +130,10 @@ pub enum ChemicalUnit {
         lime_ratio: f64,
         decomposed_fraction: f64,
         co2_target_mol_s: f64,
+        /// R3: the still's pre-heater (the same core stages on the same
+        /// liquor): the lime is metered on the pre-heated NH4+ and the
+        /// pre-heater's CO2 counts toward the tower target.
+        preheater: Option<RecoveryConditions>,
     },
     /// PROC2 filter: all of `solid` goes to the cake (outlet 1) with
     /// `water_kg_per_kg_solid` of liquid water taken from the liquor; every
@@ -182,7 +189,13 @@ const GRAVITY: f64 = 9.80665;
 impl ChemicalUnit {
     pub fn port_counts(&self) -> (usize, usize) {
         match self {
-            Self::AmmoniaRecovery { .. } => (1, 3),
+            Self::AmmoniaRecovery { conditions, .. } => {
+                if conditions.preheater_stages > 0 {
+                    (2, 4)
+                } else {
+                    (1, 3)
+                }
+            }
             Self::Roaster { .. }
             | Self::Glover { .. }
             | Self::LeadChamber { .. }
@@ -230,6 +243,12 @@ impl ChemicalUnit {
             "engine house port count",
         )?;
         let feed = match feed_lift {
+            // R3: a still with a separate lime milk pumps both inputs.
+            Some(lift @ Drive::Lift { .. }) if nin > 1 => {
+                inputs[..nin].iter().try_fold(0.0, |w, s| {
+                    Ok::<_, ProcessError>(w + drive_work(model, lift, s)?)
+                })?
+            }
             Some(lift @ Drive::Lift { .. }) => drive_work(model, lift, &inputs[0])?,
             Some(Drive::Compress { .. }) => {
                 return Err(ProcessError::Invalid(
@@ -426,29 +445,60 @@ impl ChemicalUnit {
                 conditions,
                 lime_chemistry,
             } => {
-                require(
-                    (input.temperature.0 - 298.15).abs() < 1e-10
-                        && (input.pressure.0 - 101325.0).abs() < 1e-6,
-                    "ammonia recovery requires 298.15 K, 1 atm input boundary",
-                )?;
-                let result = AmmoniaRecoveryModel::builtin()
+                for stream in inputs {
+                    require(
+                        (stream.temperature.0 - 298.15).abs() < 1e-10
+                            && (stream.pressure.0 - 101325.0).abs() < 1e-6,
+                        "ammonia recovery requires 298.15 K, 1 atm input boundary",
+                    )?;
+                }
+                let core = AmmoniaRecoveryModel::builtin()
                     .map_err(chemistry)?
-                    .with_lime_chemistry(*lime_chemistry)
-                    .recover(&input.rates, conditions)
-                    .map_err(chemistry)?;
+                    .with_lime_chemistry(*lime_chemistry);
+                let result = if conditions.preheater_stages > 0 {
+                    core.recover_with_lime_milk(&input.rates, &inputs[1].rates, conditions)
+                } else {
+                    core.recover(&input.rates, conditions)
+                }
+                .map_err(chemistry)?;
                 let boundary = |rates, temperature| Stream {
                     rates,
                     temperature: Temperature(temperature),
                     pressure: input.pressure,
                 };
-                r.outputs = vec![
-                    boundary(result.recovered, 298.15),
-                    boundary(result.residual, 298.15),
-                    boundary(result.vent, result.vent_temperature_k),
-                ];
+                if conditions.preheater_stages > 0 {
+                    // The recovered gas splits into the ammonia line and the
+                    // pre-heater's CO2 (both 298.15 K, already separated).
+                    let co2 = model.species("CO2", Phase::Gas)?;
+                    let mut ammonia = result.recovered.clone();
+                    ammonia
+                        .set_amount(co2.clone(), AmountOfSubstance(0.0))
+                        .map_err(chemistry)?;
+                    let mut carbon = Mixture::new();
+                    carbon
+                        .set_amount(co2.clone(), result.recovered.amount(&co2))
+                        .map_err(chemistry)?;
+                    r.outputs = vec![
+                        boundary(ammonia, 298.15),
+                        boundary(result.residual, 298.15),
+                        boundary(result.vent, result.vent_temperature_k),
+                        boundary(carbon, 298.15),
+                    ];
+                    r.residence_time_s = Some(
+                        conditions.contact_time_s
+                            * f64::from(conditions.stages + conditions.preheater_stages),
+                    );
+                } else {
+                    r.outputs = vec![
+                        boundary(result.recovered, 298.15),
+                        boundary(result.residual, 298.15),
+                        boundary(result.vent, result.vent_temperature_k),
+                    ];
+                    r.residence_time_s =
+                        Some(conditions.contact_time_s * f64::from(conditions.stages));
+                }
                 r.source_feed = Some(boundary(result.steam_feed, 298.15));
                 r.rejected_heat = Power(result.rejected_heat_j);
-                r.residence_time_s = Some(conditions.contact_time_s * f64::from(conditions.stages));
                 r.warnings.extend(result.warnings);
             }
             Self::Roaster { conditions } => {
@@ -697,6 +747,7 @@ impl ChemicalUnit {
                 lime_ratio,
                 decomposed_fraction,
                 co2_target_mol_s,
+                preheater,
             } => {
                 require(
                     nonnegative(*lime_ratio)
@@ -707,12 +758,30 @@ impl ChemicalUnit {
                 )?;
                 let ammonium = model.species("NH4+", Phase::Aqueous)?;
                 let co2 = model.species("CO2", Phase::Gas)?;
-                let lime = lime_ratio * 0.5 * input.rates.amount(&ammonium).0;
-                // 1 ppm numerical margin (not a physical value): the converged
-                // recycle must not fall short of the target by the tear
-                // tolerance, or the CO2 makeup would buy micrograms.
-                let gas = (co2_target_mol_s - inputs[1].rates.amount(&co2).0).max(0.0)
-                    * (1.0 + CO2_METER_MARGIN);
+                let (lime, gas) = if let Some(c) = preheater.filter(|c| c.preheater_stages > 0) {
+                    // R3: the same core pre-heater on the same liquor as the
+                    // still; its CO2 returns to the tower with the still gas.
+                    let p = AmmoniaRecoveryModel::builtin()
+                        .map_err(chemistry)?
+                        .preheat(&input.rates, &c)
+                        .map_err(chemistry)?;
+                    (
+                        lime_ratio * 0.5 * p.liquor.amount(&ammonium).0,
+                        (co2_target_mol_s - inputs[1].rates.amount(&co2).0 - p.stripped_co2_mol)
+                            .max(0.0)
+                            * (1.0 + CO2_METER_MARGIN),
+                    )
+                } else {
+                    (
+                        lime_ratio * 0.5 * input.rates.amount(&ammonium).0,
+                        // 1 ppm numerical margin (not a physical value): the
+                        // converged recycle must not fall short of the target
+                        // by the tear tolerance, or the CO2 makeup would buy
+                        // micrograms.
+                        (co2_target_mol_s - inputs[1].rates.amount(&co2).0).max(0.0)
+                            * (1.0 + CO2_METER_MARGIN),
+                    )
+                };
                 let mut feed = model.empty_stream();
                 feed.set_flow(
                     model.species("CaCO3", Phase::Solid)?,

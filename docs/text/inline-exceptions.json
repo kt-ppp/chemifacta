@@ -1084,5 +1084,35 @@
     "text": "{値}",
     "category": "placeholder",
     "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "crates/chemifacta-research/src/saved.rs",
+    "text": "石灰を入れる前と後に分けて蒸留し、出てきたアンモニアをそれぞれ滴定した",
+    "category": "saved_upstream",
+    "reason": "R3a の研究ノートに保存する固定値（原文）。設計 r3-preheater.md の研究ノートの自動記入（証拠の説明）1。表示の対応付け（game/scripts/saved_text.gd とカタログ）は R3b で足す（画面は R3a の担当外）。"
+  },
+  {
+    "file": "crates/chemifacta-research/src/saved.rs",
+    "text": "出てくる気体を水酸化バリウム水溶液に通し、二酸化炭素を確かめた",
+    "category": "saved_upstream",
+    "reason": "R3a の研究ノートに保存する固定値（原文）。設計 r3-preheater.md の研究ノートの自動記入（証拠の説明）2。表示の対応付け（game/scripts/saved_text.gd とカタログ）は R3b で足す（画面は R3a の担当外）。"
+  },
+  {
+    "file": "crates/chemifacta-research/src/saved.rs",
+    "text": "予熱部の段数を変えたパイロットの運転と、研究室の記録を比べた",
+    "category": "saved_upstream",
+    "reason": "R3a の研究ノートに保存する固定値（原文）。設計 r3-preheater.md の研究ノートの自動記入（証拠の説明）3。表示の対応付け（game/scripts/saved_text.gd とカタログ）は R3b で足す（画面は R3a の担当外）。"
+  },
+  {
+    "file": "crates/chemifacta-research/src/saved.rs",
+    "text": "母液の遊離のアンモニア {center} g/L（±{half}）",
+    "category": "saved_upstream",
+    "reason": "R3a の研究ノートに保存する固定値（原文）。研究室の事前予測の文（コーディネーターが確定、R2 の型。{center}・{half} は小数 2 桁で埋める）。表示の対応付け（game/scripts/saved_text.gd とカタログ）は R3b で足す（画面は R3a の担当外）。"
+  },
+  {
+    "file": "crates/chemifacta-research/src/saved.rs",
+    "text": "製品 1 t あたりの石灰石 {center} kg（±{half}）",
+    "category": "saved_upstream",
+    "reason": "R3a の研究ノートに保存する固定値（原文）。パイロットの事前予測の文（コーディネーターが確定、R2 の型。{center}・{half} は小数 1 桁で埋める）。表示の対応付け（game/scripts/saved_text.gd とカタログ）は R3b で足す（画面は R3a の担当外）。"
   }
 ]
