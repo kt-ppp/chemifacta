@@ -81,7 +81,7 @@
 ## 6. 変えたファイル
 
 - `game/scripts/mine_panel.gd`（新規）、`region.gd`（欄の配置・地図に採掘所の点を渡す）、`region_map.gd`（◇の描画）、`regional_inventory.gd`（調達の行・量の書式・倉庫の品目の行）
-- `game/text/ja.csv`（`mine.*` 33 キー、`region_map.legend_text.text_4` に 1 行）、`ja.ja.translation`
+- `game/text/ja.csv`（`mine.*` 30 キー、`region_map.legend_text.text_4` に 1 行）、`ja.ja.translation`
 - `crates/chemifacta-godot/src/economy_session/mines.rs`（`mines_in` に `reassembly_days`、`factory_supplies_in` の merchant に `silver_per_kg`）
 - `game/tests/mine1b_smoke_test.gd`・`fixtures/mine1b_text.json`（新規）、`tools/capture-mine1b.sh`（新規）、`tools/test-godot.sh`（登録）
 
