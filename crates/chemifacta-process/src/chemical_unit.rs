@@ -109,7 +109,37 @@ pub enum ChemicalUnit {
         engine: SteamEngine,
         drives: Vec<Drive>,
         feed_lift: Option<Drive>,
+        /// PROC2: the works' other machines (pumps, vacuum pumps, mill,
+        /// agitators, hoists, transmission friction), whose indicated work is
+        /// counted per mol of CO2 in one driven stream. None in PROC1.
+        auxiliary: Option<Auxiliary>,
     },
+    /// PROC2 limestone charge of the lime kiln, metered from the demand.
+    /// Inputs: the still's ammonium liquor, the calciner CO2 (both passed
+    /// through unchanged). Outputs: the same two, then the limestone (an
+    /// explicit source feed of CaCO3(s) at 298.15 K):
+    /// max(lime_ratio x NH4+/2, co2_target - calciner CO2) / decomposed_fraction.
+    LimestoneCharge {
+        lime_ratio: f64,
+        decomposed_fraction: f64,
+        co2_target_mol_s: f64,
+    },
+    /// PROC2 filter: all of `solid` goes to the cake (outlet 1) with
+    /// `water_kg_per_kg_solid` of liquid water taken from the liquor; every
+    /// other species stays in the filtrate (outlet 2): the cake is washed.
+    FilterCake {
+        solid: Species,
+        water_kg_per_kg_solid: f64,
+    },
+}
+
+/// PROC2 auxiliary drives of an engine house (docs/process/PROC2.md).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Auxiliary {
+    /// Index into the engine house's drives (and pass-through streams).
+    pub drive_index: usize,
+    /// Indicated work per mol of CO2(g) in that stream, J/mol.
+    pub indicated_j_per_mol_co2: f64,
 }
 
 /// Steam engine of the engine house (PROC1, docs/process/PROC1.md).
@@ -140,6 +170,8 @@ pub enum Drive {
     },
 }
 
+/// PROC2 limestone meter: relative numerical margin on the CO2 shortfall.
+pub const CO2_METER_MARGIN: f64 = 1e-6;
 /// Standard gravity, m/s^2.
 const GRAVITY: f64 = 9.80665;
 
@@ -153,7 +185,11 @@ impl ChemicalUnit {
             | Self::NitrousAbsorber { .. } => (2, 2),
             Self::AcidDraw { .. } => (1, 2),
             Self::MixAt { .. } => (usize::MAX, 1),
-            Self::Select { .. } | Self::Makeup { .. } | Self::EvaporateWater { .. } => (1, 2),
+            Self::Select { .. }
+            | Self::Makeup { .. }
+            | Self::EvaporateWater { .. }
+            | Self::FilterCake { .. } => (1, 2),
+            Self::LimestoneCharge { .. } => (2, 3),
             Self::Fired { operation, .. } => operation.port_counts(),
             Self::EngineHouse {
                 operation, drives, ..
@@ -178,6 +214,7 @@ impl ChemicalUnit {
             operation,
             drives,
             feed_lift,
+            auxiliary,
             ..
         } = self
         else {
@@ -197,10 +234,21 @@ impl ChemicalUnit {
             }
             None => 0.0,
         };
+        let aux = match auxiliary {
+            Some(a) => {
+                require(
+                    a.drive_index < drives.len() && nonnegative(a.indicated_j_per_mol_co2),
+                    "invalid auxiliary drives",
+                )?;
+                let co2 = model.species("CO2", Phase::Gas)?;
+                inputs[nin + a.drive_index].rates.amount(&co2).0 * a.indicated_j_per_mol_co2
+            }
+            None => 0.0,
+        };
         drives
             .iter()
             .zip(&inputs[nin..])
-            .try_fold(feed, |w, (drive, stream)| {
+            .try_fold(feed + aux, |w, (drive, stream)| {
                 Ok(w + drive_work(model, drive, stream)?)
             })
     }
@@ -636,6 +684,66 @@ impl ChemicalUnit {
                 )?;
                 r.source_feed = Some(feed);
                 r.outputs = vec![out, surplus];
+            }
+            Self::LimestoneCharge {
+                lime_ratio,
+                decomposed_fraction,
+                co2_target_mol_s,
+            } => {
+                require(
+                    nonnegative(*lime_ratio)
+                        && fraction(*decomposed_fraction)
+                        && *decomposed_fraction > 0.0
+                        && nonnegative(*co2_target_mol_s),
+                    "invalid limestone charge",
+                )?;
+                let ammonium = model.species("NH4+", Phase::Aqueous)?;
+                let co2 = model.species("CO2", Phase::Gas)?;
+                let lime = lime_ratio * 0.5 * input.rates.amount(&ammonium).0;
+                // 1 ppm numerical margin (not a physical value): the converged
+                // recycle must not fall short of the target by the tear
+                // tolerance, or the CO2 makeup would buy micrograms.
+                let gas = (co2_target_mol_s - inputs[1].rates.amount(&co2).0).max(0.0)
+                    * (1.0 + CO2_METER_MARGIN);
+                let mut feed = model.empty_stream();
+                feed.set_flow(
+                    model.species("CaCO3", Phase::Solid)?,
+                    MolarFlow(lime.max(gas) / decomposed_fraction),
+                )?;
+                r.outputs = vec![input.clone(), inputs[1].clone(), feed.clone()];
+                r.source_feed = Some(feed);
+                r.warnings.push("PROC2: limestone metered to max(still lime demand, tower CO2 shortfall) / decomposed fraction; no lime losses beyond the unburnt core".into());
+            }
+            Self::FilterCake {
+                solid,
+                water_kg_per_kg_solid,
+            } => {
+                require(
+                    nonnegative(*water_kg_per_kg_solid) && solid.phase() == Phase::Solid,
+                    "invalid filter cake",
+                )?;
+                let water = model.species("H2O", Phase::Liquid)?;
+                let solid_mol = input.rates.amount(solid).0;
+                let solid_kg = solid_mol
+                    * solid
+                        .formula()
+                        .molar_mass(&model.elements)
+                        .map_err(chemistry)?
+                        .0;
+                let cake_water = solid_kg * water_kg_per_kg_solid / model.molar_mass("H2O")?;
+                let liquor_water = input.rates.amount(&water).0;
+                require(
+                    cake_water <= liquor_water,
+                    "filter cake needs more water than the liquor holds",
+                )?;
+                let mut cake = input.scaled(0.0)?;
+                cake.set_flow(solid.clone(), MolarFlow(solid_mol))?;
+                cake.set_flow(water.clone(), MolarFlow(cake_water))?;
+                let mut filtrate = input.clone();
+                filtrate.set_flow(solid.clone(), MolarFlow(0.0))?;
+                filtrate.set_flow(water, MolarFlow(liquor_water - cake_water))?;
+                r.outputs = vec![cake, filtrate];
+                r.warnings.push("PROC2 empirical: cake holds measured adhering water, washed free of solutes (displacement washing idealised)".into());
             }
             Self::EvaporateWater {
                 removal_fraction,

@@ -6,6 +6,15 @@ use chemifacta_process::{
     soda::{FuelData, FuelModel, SodaRoute, SodaSettings},
 };
 
+/// PROC2 made PROC2 the default; these tests keep PROC1's rules (the PROC1
+/// compatibility mode of PROC1-era saves, fuel_model_revision 0).
+fn proc1() -> SodaSettings {
+    SodaSettings {
+        fuel_model_revision: 0,
+        ..SodaSettings::default()
+    }
+}
+
 /// Energy units of the historical fuels, MJ/kg (data/process/fuel.toml).
 const COAL: f64 = 25.8;
 const COKE: f64 = 28.2;
@@ -38,9 +47,7 @@ fn fuel_heat(state: &SteadyState, id: &str) -> f64 {
 fn back_calculated_efficiencies_follow_from_the_sources_and_model_duties() {
     let m = model();
     let fuel = FuelData::builtin().unwrap();
-    let (_, s, k) = SodaSettings::default()
-        .solve(&m, SodaRoute::Leblanc)
-        .unwrap();
+    let (_, s, k) = proc1().solve(&m, SodaRoute::Leblanc).unwrap();
     // Na2SO4 made per second: one per H2SO4 fed (complete salt-cake stages).
     let sulfate_kg_s = k.raw_materials_kg_per_t["H2SO4"] * k.product_kg_s
         / 1000.0
@@ -73,7 +80,7 @@ fn back_calculated_efficiencies_follow_from_the_sources_and_model_duties() {
     // Lime kiln: Solvay 1874 (III p.34), 250 kg coke for 2,155 kg limestone.
     let (_, s, k) = SodaSettings {
         ammonia_recovery_conditions: Some(RecoveryConditions::default()),
-        ..SodaSettings::default()
+        ..proc1()
     }
     .solve(&m, SodaRoute::Solvay)
     .unwrap();
@@ -92,9 +99,7 @@ fn back_calculated_efficiencies_follow_from_the_sources_and_model_duties() {
 fn excess_mixing_carbon_burns_and_black_ash_keeps_the_measured_carbon() {
     let m = model();
     let fuel = FuelData::builtin().unwrap();
-    let (g, s, k) = SodaSettings::default()
-        .solve(&m, SodaRoute::Leblanc)
-        .unwrap();
+    let (g, s, k) = proc1().solve(&m, SodaRoute::Leblanc).unwrap();
     assert!(s.balance.closes(1e-8, 1e-8));
     // The whole mixing carbon is bought as mixing coal (Kolb, 0.44 kg/kg).
     let sulfate = k.raw_materials_kg_per_t["H2SO4"] / m.molar_mass("H2SO4").unwrap()
@@ -133,7 +138,7 @@ fn engine_house_work_is_physical_and_exhaust_steam_heats_the_still() {
     let fuel = FuelData::builtin().unwrap();
     let improved = SodaSettings {
         ammonia_recovery_conditions: Some(RecoveryConditions::improved()),
-        ..SodaSettings::default()
+        ..proc1()
     };
     let (g, s, _) = improved.solve(&m, SodaRoute::Solvay).unwrap();
     assert!(s.balance.closes(1e-8, 1e-8));
@@ -181,7 +186,7 @@ fn engine_house_work_is_physical_and_exhaust_steam_heats_the_still() {
     // Little stripping steam (R1 default): the engines dominate the boiler.
     let r1 = SodaSettings {
         ammonia_recovery_conditions: Some(RecoveryConditions::default()),
-        ..SodaSettings::default()
+        ..proc1()
     };
     let (g1, s1, _) = r1.solve(&m, SodaRoute::Solvay).unwrap();
     let (_, s1_idle, _) = r1.solve_with(&m, SodaRoute::Solvay, &idle).unwrap();
@@ -218,15 +223,15 @@ fn efficiencies_change_fuel_but_not_the_delivered_heat_used_for_capacity() {
     other.ammonia.boiler_efficiency = 0.8;
     other.ammonia.bicarbonate_kiln_efficiency = 0.9;
     for (route, settings) in [
-        (SodaRoute::Leblanc, SodaSettings::default()),
+        (SodaRoute::Leblanc, proc1()),
         (
             SodaRoute::Solvay,
             SodaSettings {
                 ammonia_recovery_conditions: Some(RecoveryConditions::improved()),
-                ..SodaSettings::default()
+                ..proc1()
             },
         ),
-        (SodaRoute::Solvay, SodaSettings::default()),
+        (SodaRoute::Solvay, proc1()),
     ] {
         let (_, a, ka) = settings.solve_with(&m, route, &base).unwrap();
         let (_, b, kb) = settings.solve_with(&m, route, &other).unwrap();
@@ -251,7 +256,7 @@ fn same_formula_at_laboratory_pilot_and_works_flows() {
                 flow_scale: scale,
                 ammonia_recovery_conditions: (route == SodaRoute::Solvay)
                     .then(RecoveryConditions::improved),
-                ..SodaSettings::default()
+                ..proc1()
             }
             .solve(&m, route)
             .unwrap();
@@ -290,22 +295,19 @@ fn invalid_fuel_data_is_rejected() {
         let mut bad = base.clone();
         change(&mut bad);
         assert!(bad.validate().is_err());
-        assert!(
-            SodaSettings::default()
-                .flowsheet_with(&m, SodaRoute::Solvay, &bad)
-                .is_err()
-        );
+        assert!(proc1().flowsheet_with(&m, SodaRoute::Solvay, &bad).is_err());
     }
 }
 
 #[test]
 fn new_trains_use_proc1_and_old_saves_keep_the_pre_proc1_compatibility_mode() {
     let m = model();
-    assert_eq!(SodaSettings::default().fuel_model(), FuelModel::Proc1);
+    assert_eq!(SodaSettings::default().fuel_model(), FuelModel::Proc2);
+    assert_eq!(proc1().fuel_model(), FuelModel::Proc1);
     let old = SodaSettings {
         leblanc_furnace_efficiency: 0.45,
         solvay_furnace_efficiency: 0.65,
-        ..SodaSettings::default()
+        ..proc1()
     };
     assert_eq!(
         old.fuel_model(),
@@ -329,17 +331,13 @@ fn new_trains_use_proc1_and_old_saves_keep_the_pre_proc1_compatibility_mode() {
     for route in [SodaRoute::Leblanc, SodaRoute::Solvay] {
         assert_eq!(
             old.flowsheet(&m, route).unwrap().nodes.len(),
-            SodaSettings::default()
-                .flowsheet(&m, route)
-                .unwrap()
-                .nodes
-                .len()
+            proc1().flowsheet(&m, route).unwrap().nodes.len()
         );
     }
     // Mixed modes are invalid.
     let mixed = SodaSettings {
         leblanc_furnace_efficiency: 0.45,
-        ..SodaSettings::default()
+        ..proc1()
     };
     assert!(mixed.solve(&m, SodaRoute::Leblanc).is_err());
 }

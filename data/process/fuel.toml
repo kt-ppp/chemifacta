@@ -8,9 +8,9 @@
 #   Table 1.2 other bituminous coal NCV); coke 28.2 MJ/kg (same table, coke
 #   oven coke NCV); pure-carbon fuel surrogate 32.76 MJ/kg (393,509 J/mol C).
 #   "Sulphate" (commercial salt cake, ~95-97 % Na2SO4) is taken as Na2SO4 (E).
-schema_version = 1
+schema_version = 2
 classification = "historical_back_calculation"
-source = "Lunge, Sulphuric Acid and Alkali, 1st ed. vol. II and III (1880), archive.org atheoreticaland01lunggoog / atheoreticaland03lunggoog; D. K. Clark, Manual of Rules, Tables and Data (1877), amanualrulestab00clargoog; Rankine, Manual of the Steam Engine (1874), amanualsteameng00bambgoog; docs/process/PROC1.md"
+source = "Lunge, Sulphuric Acid and Alkali, 1st ed. vol. II and III (1880), archive.org atheoreticaland01lunggoog / atheoreticaland03lunggoog; D. K. Clark, Manual of Rules, Tables and Data (1877), amanualrulestab00clargoog; Rankine, Manual of the Steam Engine (1874), amanualsteameng00bambgoog; docs/process/PROC1.md; H. Schreib, Traite de la fabrication de la soude d'apres le procede a l'ammoniaque (French tr. L. Gautier, Paris: Beranger, 1906), archive.org traitdelafabric00gautgoog; docs/process/PROC2.md"
 
 [leblanc]
 # D: Lunge II p.126 (A): a good English works, long period, per 100 lb
@@ -75,3 +75,40 @@ tower_liquor_head_m = 15.0
 # non-condensing, 70 lb/in2: 24 lb of steam (water from the boiler) per
 # indicated horse-power per hour ("most efficient" practice).
 steam_lb_per_indicated_horsepower_hour = 24.0
+
+[proc2]
+# PROC2 (docs/process/PROC2.md): rules of the ammonia route for factories of
+# fuel_model_revision 2 (every new factory). The PROC1 values above stay for
+# PROC1-era saves. S1 = Schreib 1906 (French tr.), read on page images where
+# marked "image", else OCR. Not tuned to any total.
+# A (S1 p.45, image): a limestone of 98 % CaCO3 of which 96.5 % is
+# decomposed (the lime holds 2.6 % CaCO3; Lunge 1880 III p.29: the still's
+# lime cages "retain the unburnt pieces"). Empirical.
+lime_kiln_decomposed_fraction = 0.965
+# A (S1 pp.268-269, p.269 image): the cake from the filters holds 25 % of
+# adhering water: 212 kg wet cake = 159 kg NaHCO3 + 53 kg water per 100 kg
+# soda -> 53/159 kg water per kg NaHCO3. Taken from the liquor's water; the
+# solutes stay in the mother liquor (the cake is washed: E).
+bicarbonate_cake_water_kg_per_kg = 0.3333
+# D (S1 p.269, image): ordinarily 18-20 kg of good coal (7,500 kcal/kg =
+# 31.40 MJ/kg) per 100 kg soda with the Thelen pan (15 kg coke attained;
+# "70 %" of the coal's heat in good apparatus is Schreib's assumption).
+# Historical 19 kg -> 5.966 GJ/t; model duty of the wet-cake calciner per t
+# -> efficiency (range 18-20 kg: see PROC2.md). Recomputed by tests/proc2.rs.
+bicarbonate_kiln_efficiency = 0.5034
+# A (S1 p.330, image): a small engine uses about 9 kg of steam per horse-power
+# hour condensing, 15 kg exhausting to the air, and 20-30 kg when the exhaust
+# is pushed into the ammonia stills against back pressure, as here. The
+# middle, 25, is taken (E: the range is 20-30; PROC1 took the upper end of
+# the kiln efficiency range, so this one is not taken at the favourable end).
+# Metric horse-power (cheval) hour = 2.6478 MJ; replaces Clark's 24 lb per
+# indicated horse-power hour for free exhaust (PROC1).
+steam_kg_per_metric_horsepower_hour = 25.0
+# A (S1 pp.358-360, p.359 image): for 10 t soda a day, machines other than
+# the two CO2 compressors (which the engine house computes from physics):
+# kiln hoist 5, ammoniacal brine pumps 3, filter vacuum pump 4, calciner
+# agitator 6, lime-milk pump and agitator 3, ball mill 6, water pump 10,
+# small elevators 1 = 38 horse-power, and transmission friction 12 (p.360,
+# OCR). 50 x 24 h / 10 t = 120 horse-power hours per t soda, the same per t
+# at every scale (E, as PROC1). Counted as engine work per mol of soda.
+auxiliary_metric_horsepower_hour_per_t_soda = 120.0

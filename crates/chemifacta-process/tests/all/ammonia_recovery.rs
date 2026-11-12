@@ -143,6 +143,7 @@ fn pre_proc1(settings: SodaSettings) -> SodaSettings {
     SodaSettings {
         leblanc_furnace_efficiency: 0.45,
         solvay_furnace_efficiency: 0.65,
+        fuel_model_revision: 0,
         ..settings
     }
 }
@@ -190,8 +191,11 @@ fn explicit_r1_conditions_keep_the_published_r1_mass_and_fuel_fixtures() {
             15.579143,
         ),
     ] {
+        // PROC2's wet cake takes water from the still feed; the published R1
+        // mass figures are those of the PROC1 rules (revision 0).
         let settings = SodaSettings {
             ammonia_recovery_conditions: Some(conditions),
+            fuel_model_revision: 0,
             ..Default::default()
         };
         let (_, _, metrics) = settings.solve(&model, SodaRoute::Solvay).unwrap();

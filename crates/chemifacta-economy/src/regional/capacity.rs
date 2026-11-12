@@ -488,12 +488,18 @@ mod tests {
     fn capacity_reproduces_bal1_and_obeys_every_heat_unit_and_geometry() {
         let model = ProcessModel::soda().unwrap();
         let assumptions = CapacitySettings::bundled().unwrap();
-        for (route, expected, bottleneck) in [
-            (SodaRoute::Leblanc, 398.996, "evaporator"),
-            (SodaRoute::Solvay, 953.936, "lime-kiln"),
+        // PROC2 (docs/process/PROC2.md): the metered limestone lowers the
+        // kiln's heat, so the ammonia PILOT is limited by the carbonation
+        // tower's volume (963.897) instead of the kiln's heat (953.936, the
+        // PROC1 rules of revision 0). The kiln is still the hottest unit.
+        for (route, expected, bottleneck, revision) in [
+            (SodaRoute::Leblanc, 398.996, "evaporator", 2),
+            (SodaRoute::Solvay, 963.897, "lime-kiln", 2),
+            (SodaRoute::Solvay, 953.936, "lime-kiln", 0),
         ] {
             let settings = SodaSettings {
                 ammonia_recovery: 0.995,
+                fuel_model_revision: revision,
                 ..Default::default()
             };
             let pilot = assumptions
@@ -524,7 +530,7 @@ mod tests {
             );
             close(
                 industry.product_kg_per_day,
-                pilot.product_kg_per_day * 100.0,
+                (pilot.volume_limit_kg_per_day * 1000.0).min(pilot.heat_limit_kg_per_day * 100.0),
             );
             // Residence time and driving temperature change the appropriate
             // physical bound, rather than introducing a capacity multiplier.
@@ -603,7 +609,16 @@ mod tests {
                                     .evaluate(&model, route, &settings, FactorySize::Pilot)
                                     .unwrap()
                                     .product_kg_per_day;
-                            assert!(factor < 1.0 || (ratio - 100.0).abs() < 1e-6, "{ratio}");
+                            // Heat scales 100x, volume 1000x: a heat-limited
+                            // PILOT gives 100; PROC2's volume-limited ammonia
+                            // PILOT gives more (docs/process/PROC2.md).
+                            assert!(
+                                factor < 1.0
+                                    || (ratio - 100.0).abs() < 1e-6
+                                    || (route == SodaRoute::Solvay
+                                        && (100.0..1000.0).contains(&ratio)),
+                                "{ratio}"
+                            );
                             3 * (2.0 * ratio).round() as u64
                         }
                     };

@@ -88,7 +88,10 @@ fn solvay_has_same_order_as_sourced_bref_consumptions() {
         .unwrap();
     assert!((750.0..3400.0).contains(&k.raw_materials_kg_per_t["NaCl"]));
     assert!((550.0..3000.0).contains(&k.raw_materials_kg_per_t["CaCO3"]));
-    assert!((4.4..25.6).contains(&k.fuel_energy_gj_per_t));
+    // PROC2: the fuel is 1870s-1900s practice (back-pressure engines, wet
+    // cake), above the modern BREF; Schreib 1906 p.68 gives 90-110 kg coal
+    // and coke per 100 kg for a well-run works, Solvay 1874 51.7 GJ/t (BAL6).
+    assert!((4.4..51.7).contains(&k.fuel_energy_gj_per_t));
 }
 
 #[test]

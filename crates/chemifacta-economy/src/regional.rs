@@ -1029,7 +1029,8 @@ fn stored(s: &SodaSettings) -> [f64; 11] {
         s.limestone_calcination_temperature_k,
         s.leblanc_furnace_efficiency,
         s.solvay_furnace_efficiency,
-        0.0,
+        // PROC2 (docs/process/PROC2.md): the fuel model revision; 0 in older saves.
+        f64::from(s.fuel_model_revision),
     ]
 }
 fn settings(a: [f64; 11]) -> SodaSettings {
@@ -1044,6 +1045,9 @@ fn settings(a: [f64; 11]) -> SodaSettings {
         limestone_calcination_temperature_k: a[7],
         leblanc_furnace_efficiency: a[8],
         solvay_furnace_efficiency: a[9],
+        // Any value but 0 or 2 fails SodaSettings validation or the
+        // stored(settings(a)) == a check on load.
+        fuel_model_revision: a[10] as u8,
         ammonia_recovery_conditions: None,
     }
 }
@@ -3966,7 +3970,13 @@ impl RegionalIndustry {
                             && f.crew_count == crew.crew_count()?
                             && f.equipment_count == lead_chamber_equipment_count(design)?
                             && f.ammonia_recovery_conditions.is_none()
-                            && stored(&SodaSettings::default()) == f.settings,
+                            // The fuel model revision does not concern a
+                            // lead-chamber works (PROC2 saves 2, older 0).
+                            && [0.0, 2.0].into_iter().any(|revision| {
+                                let mut expected = stored(&SodaSettings::default());
+                                expected[10] = revision;
+                                expected == f.settings
+                            }),
                         "factory scale/settings",
                     )?;
                 }
@@ -4682,7 +4692,9 @@ mod integration_boundaries {
         f.crew_per_shift = crew.crew_per_shift;
         f.shifts_per_day = crew.shifts_per_day;
         f.crew_count = crew.crew_count().unwrap();
-        assert_eq!(f.crew_count, 600);
+        // PROC2: the ammonia PILOT became volume-limited, so the INDUSTRY
+        // works is 114.95x the PILOT (was 100x): 3 x round(2 x 114.95).
+        assert_eq!(f.crew_count, 690);
         f.outputs.clear();
         for load in &plan.metrics.location_loads {
             let stock = load_stock(load, f.product_kg_per_day).unwrap();
@@ -4745,7 +4757,7 @@ mod integration_boundaries {
         assert_eq!(report.produced, vec![id]);
         assert_eq!(
             report.economy.labor_cost,
-            account.labor_quote(600 + 11).unwrap()
+            account.labor_quote(690 + 11).unwrap()
         );
         assert_eq!(
             runtime.warehouse[&id],

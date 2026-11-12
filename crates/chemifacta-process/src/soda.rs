@@ -3,7 +3,7 @@
 use crate::{
     Dimensions, Flowsheet, MolarFlow, Node, ProcessError, ProcessModel, Scale, SolveOptions,
     SteadyState, Stream, Unit,
-    chemical_unit::{ChemicalUnit as C, Drive, SteamEngine},
+    chemical_unit::{Auxiliary, ChemicalUnit as C, Drive, SteamEngine},
     model::{chemistry, fraction, nonnegative, require},
 };
 use chemifacta_core::{
@@ -46,12 +46,24 @@ pub struct SodaSettings {
     pub leblanc_furnace_efficiency: f64,
     /// See `leblanc_furnace_efficiency` (pre-PROC1 0.65; PROC1 0.0).
     pub solvay_furnace_efficiency: f64,
+    /// Revision of the fuel model, saved with every factory.
+    /// `2`: **PROC2** (docs/process/PROC2.md): the ammonia route's limestone
+    /// is metered from the lime/CO2 demand, the kiln leaves an unburnt core,
+    /// the bicarbonate cake is wet and the engine house drives every machine
+    /// with back-pressure engines. Both efficiencies must be 0. Every newly
+    /// built factory uses it (the default).
+    /// `0`: the older saves: PROC1 (efficiencies 0) or pre-PROC1 (nonzero).
+    /// Only keeps older, less faithful saves readable; not a game rule.
+    pub fuel_model_revision: u8,
 }
 
 /// Which fuel model a train uses (debug/read API; no gameplay branching).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum FuelModel {
-    /// PROC1 per-apparatus efficiencies, mixing-coal excess, engine house.
+    /// PROC2 (the default): PROC1 plus metered limestone with an unburnt
+    /// core, wet bicarbonate cake, back-pressure engines and auxiliary drives.
+    Proc2,
+    /// PROC1 compatibility mode for PROC1-era saves.
     Proc1,
     /// Pre-PROC1 compatibility mode for old saves: one efficiency per route,
     /// stoichiometric-plus-10 % mixing carbon, no motive power.
@@ -69,6 +81,17 @@ pub struct FuelData {
     pub leblanc: LeblancFuel,
     pub ammonia: AmmoniaFuel,
     pub engine: EngineData,
+    pub proc2: Proc2Fuel,
+}
+/// PROC2 rules (docs/process/PROC2.md); PROC1 values above stay for PROC1 saves.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Proc2Fuel {
+    pub lime_kiln_decomposed_fraction: f64,
+    pub bicarbonate_cake_water_kg_per_kg: f64,
+    pub bicarbonate_kiln_efficiency: f64,
+    pub steam_kg_per_metric_horsepower_hour: f64,
+    pub auxiliary_metric_horsepower_hour_per_t_soda: f64,
 }
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -96,16 +119,21 @@ pub struct AmmoniaFuel {
 pub struct EngineData {
     pub steam_lb_per_indicated_horsepower_hour: f64,
 }
+/// Na2CO3, kg/mol (IUPAC 2021 standard atomic weights; checked against the
+/// element data by tests/proc2.rs).
+pub const SODA_MOLAR_MASS_KG: f64 = 0.105_988;
 /// Avoirdupois pound, kg.
 const POUND_KG: f64 = 0.453_592_37;
 /// Imperial (mechanical) horse-power hour, J (550 ft lbf/s x 3600 s).
 const HORSEPOWER_HOUR_J: f64 = 745.699_871_582_270_2 * 3600.0;
+/// Metric horse-power (cheval-vapeur, 75 kgf m/s) hour, J.
+pub const METRIC_HORSEPOWER_HOUR_J: f64 = 75.0 * 9.806_65 * 3600.0;
 impl FuelData {
     pub fn builtin() -> Result<Self, ProcessError> {
         let d: Self =
             toml::from_str(include_str!("../../../data/process/fuel.toml")).map_err(chemistry)?;
         require(
-            d.schema_version == 1
+            d.schema_version == 2
                 && d.classification == "historical_back_calculation"
                 && !d.source.trim().is_empty(),
             "fuel data provenance",
@@ -140,13 +168,31 @@ impl FuelData {
                     .engine
                     .steam_lb_per_indicated_horsepower_hour
                     .is_finite()
-                && self.engine.steam_lb_per_indicated_horsepower_hour > 0.0,
+                && self.engine.steam_lb_per_indicated_horsepower_hour > 0.0
+                && positive_fraction(self.proc2.lime_kiln_decomposed_fraction)
+                && positive_fraction(self.proc2.bicarbonate_kiln_efficiency)
+                && nonnegative(self.proc2.bicarbonate_cake_water_kg_per_kg)
+                && nonnegative(self.proc2.auxiliary_metric_horsepower_hour_per_t_soda)
+                && self.proc2.steam_kg_per_metric_horsepower_hour.is_finite()
+                && self.proc2.steam_kg_per_metric_horsepower_hour > 0.0,
             "invalid fuel data",
         )
     }
     /// Boiler steam per joule of indicated work, kg/J.
     pub fn steam_kg_per_indicated_j(&self) -> f64 {
         self.engine.steam_lb_per_indicated_horsepower_hour * POUND_KG / HORSEPOWER_HOUR_J
+    }
+    /// PROC2: boiler steam of a back-pressure engine per joule of work, kg/J.
+    pub fn proc2_steam_kg_per_indicated_j(&self) -> f64 {
+        self.proc2.steam_kg_per_metric_horsepower_hour / METRIC_HORSEPOWER_HOUR_J
+    }
+    /// PROC2: auxiliary indicated work per mol of soda (= mol of calciner
+    /// CO2, 2 NaHCO3 -> Na2CO3 + CO2 + H2O), J/mol.
+    pub fn proc2_auxiliary_j_per_mol_soda(&self) -> f64 {
+        self.proc2.auxiliary_metric_horsepower_hour_per_t_soda
+            * METRIC_HORSEPOWER_HOUR_J
+            * SODA_MOLAR_MASS_KG
+            / 1000.0
     }
 }
 impl Default for SodaSettings {
@@ -161,9 +207,10 @@ impl Default for SodaSettings {
             carbonation_temperature_k: 298.15,
             bicarbonate_calcination_temperature_k: 450.0,
             limestone_calcination_temperature_k: 1200.0,
-            // PROC1 (0.0 = no single efficiency; fuel.toml applies).
+            // PROC2 (0.0 = no single efficiency; fuel.toml applies).
             leblanc_furnace_efficiency: 0.0,
             solvay_furnace_efficiency: 0.0,
+            fuel_model_revision: 2,
         }
     }
 }
@@ -269,11 +316,13 @@ impl SodaSettings {
             .all(fraction)
                 && self.leach_recovery > 0.0
                 && self.black_ash_approach > 0.0
-                // Both 0 (PROC1) or both positive (pre-PROC1 compatibility).
+                // Both 0 (PROC1/PROC2) or both positive (pre-PROC1, revision 0).
                 && ((self.leblanc_furnace_efficiency == 0.0
                     && self.solvay_furnace_efficiency == 0.0)
                     || (self.leblanc_furnace_efficiency > 0.0
-                        && self.solvay_furnace_efficiency > 0.0)),
+                        && self.solvay_furnace_efficiency > 0.0
+                        && self.fuel_model_revision == 0))
+                && matches!(self.fuel_model_revision, 0 | 2),
             "invalid soda conversion/recovery/efficiency",
         )?;
         require(
@@ -286,7 +335,9 @@ impl SodaSettings {
     /// The fuel model of this train (PROC1, or the pre-PROC1 compatibility
     /// mode of old saves). Read API for developers and tests.
     pub fn fuel_model(&self) -> FuelModel {
-        if self.leblanc_furnace_efficiency == 0.0 && self.solvay_furnace_efficiency == 0.0 {
+        if self.fuel_model_revision == 2 {
+            FuelModel::Proc2
+        } else if self.leblanc_furnace_efficiency == 0.0 && self.solvay_furnace_efficiency == 0.0 {
             FuelModel::Proc1
         } else {
             FuelModel::PreProc1 {
@@ -334,13 +385,17 @@ impl SodaSettings {
         let (lf, af) = (&fuel.leblanc, &fuel.ammonia);
         // Pre-PROC1 compatibility mode (old saves): exactly the M12b train.
         let compat = match self.fuel_model() {
-            FuelModel::Proc1 => None,
+            FuelModel::Proc1 | FuelModel::Proc2 => None,
             FuelModel::PreProc1 { leblanc, solvay } => Some((leblanc, solvay)),
         };
+        let proc2 = (self.fuel_model() == FuelModel::Proc2).then_some(&fuel.proc2);
         let eta = |proc1: f64, legacy: fn((f64, f64)) -> f64| compat.map_or(proc1, legacy);
         let salt_cake_eta = eta(lf.salt_cake_furnace_efficiency, |c| c.0);
         let black_ash_eta = eta(lf.black_ash_and_boil_down_efficiency, |c| c.0);
-        let bicarbonate_eta = eta(af.bicarbonate_kiln_efficiency, |c| c.1);
+        let bicarbonate_eta = proc2.map_or_else(
+            || eta(af.bicarbonate_kiln_efficiency, |c| c.1),
+            |p| p.bicarbonate_kiln_efficiency,
+        );
         let lime_eta = eta(af.lime_kiln_efficiency, |c| c.1);
         // PROC1: boiler + steam engines whose exhaust heats the ammonia still,
         // driving the CO2 blowing engines and the liquor pump. The pumped
@@ -352,7 +407,11 @@ impl SodaSettings {
             boiler_efficiency: af.boiler_efficiency,
             carbon_price_per_kg: prices.carbon_price_per_kg,
             engine: SteamEngine {
-                steam_kg_per_indicated_j: fuel.steam_kg_per_indicated_j(),
+                steam_kg_per_indicated_j: if proc2.is_some() {
+                    fuel.proc2_steam_kg_per_indicated_j()
+                } else {
+                    fuel.steam_kg_per_indicated_j()
+                },
             },
             drives: vec![
                 Drive::Compress {
@@ -370,9 +429,18 @@ impl SodaSettings {
                 head_m: af.tower_liquor_head_m,
                 machine_efficiency: af.pump_efficiency,
             }),
+            // PROC2: the other machines, per mol of soda = calciner CO2.
+            auxiliary: proc2.map(|_| Auxiliary {
+                drive_index: 1,
+                indicated_j_per_mol_co2: fuel.proc2_auxiliary_j_per_mol_soda(),
+            }),
         };
         // Pass-through streams of the engine house, in drive order.
-        let driven_in = ["lime-co2-cooled", "calciner-co2"];
+        let driven_in = if proc2.is_some() {
+            ["lime-co2-cooled", "calciner-co2-metered"]
+        } else {
+            ["lime-co2-cooled", "calciner-co2"]
+        };
         let driven_out = ["lime-co2-compressed", "calciner-co2-compressed"];
         match route {
             SodaRoute::Leblanc => {
@@ -665,27 +733,46 @@ impl SodaSettings {
                     &["carbonated-input"],
                     &["carbonation-slurry"],
                 );
-                b.select(
-                    "bicarbonate-filter",
-                    "NaHCO3",
-                    s,
-                    1.0,
-                    &["carbonation-slurry"],
-                    &["bicarbonate-cake", "mother-liquor"],
+                let calcination = reaction(
+                    &[("NaHCO3", s, 2)],
+                    &[("Na2CO3", s, 1), ("CO2", g, 1), ("H2O", g, 1)],
                 )?;
+                let calciner = if let Some(p) = proc2 {
+                    // PROC2: the washed cake keeps its adhering water (Schreib
+                    // 1906 pp.268-269); the calciner dries it, then decomposes
+                    // the bicarbonate (complete at this temperature).
+                    b.op(
+                        "bicarbonate-filter",
+                        C::FilterCake {
+                            solid: model.species("NaHCO3", s)?,
+                            water_kg_per_kg_solid: p.bicarbonate_cake_water_kg_per_kg,
+                        },
+                        &["carbonation-slurry"],
+                        &["bicarbonate-cake", "mother-liquor"],
+                    );
+                    C::React {
+                        reactions: vec![calcination, reaction(&[("H2O", l, 1)], &[("H2O", g, 1)])?],
+                        conversion: 1.0,
+                        temperature: Temperature(self.bicarbonate_calcination_temperature_k),
+                    }
+                } else {
+                    b.select(
+                        "bicarbonate-filter",
+                        "NaHCO3",
+                        s,
+                        1.0,
+                        &["carbonation-slurry"],
+                        &["bicarbonate-cake", "mother-liquor"],
+                    )?;
+                    C::GasSolid {
+                        reaction: calcination,
+                        temperature: Temperature(self.bicarbonate_calcination_temperature_k),
+                        approach: 1.0,
+                    }
+                };
                 b.op(
                     "bicarbonate-kiln",
-                    fired(
-                        C::GasSolid {
-                            reaction: reaction(
-                                &[("NaHCO3", s, 2)],
-                                &[("Na2CO3", s, 1), ("CO2", g, 1), ("H2O", g, 1)],
-                            )?,
-                            temperature: Temperature(self.bicarbonate_calcination_temperature_k),
-                            approach: 1.0,
-                        },
-                        bicarbonate_eta,
-                    ),
+                    fired(calciner, bicarbonate_eta),
                     &["bicarbonate-cake"],
                     &["calcined-hot"],
                 );
@@ -730,7 +817,24 @@ impl SodaSettings {
                 let lime_charge = self
                     .ammonia_recovery_conditions
                     .map_or(1.0, |c| c.lime_stoichiometric_ratio);
-                b.feed("limestone", &[("CaCO3", s, 3.2 * lime_charge)])?;
+                // Streams the PROC2 limestone meter passes through.
+                let (mother_liquor, calciner_co2) = if let Some(p) = proc2 {
+                    b.op(
+                        "limestone-intake",
+                        C::LimestoneCharge {
+                            lime_ratio: lime_charge,
+                            decomposed_fraction: p.lime_kiln_decomposed_fraction,
+                            co2_target_mol_s: 5.0 * self.flow_scale,
+                        },
+                        &["mother-liquor", "calciner-co2"],
+                        &["mother-liquor-metered", "calciner-co2-metered", "limestone"],
+                    );
+                    ("mother-liquor-metered", "calciner-co2-metered")
+                } else {
+                    // M12b's fixed charge (PROC1 and older saves).
+                    b.feed("limestone", &[("CaCO3", s, 3.2 * lime_charge)])?;
+                    ("mother-liquor", "calciner-co2")
+                };
                 b.op(
                     "lime-kiln",
                     fired(
@@ -740,7 +844,8 @@ impl SodaSettings {
                                 &[("CaO", s, 1), ("CO2", g, 1)],
                             )?,
                             temperature: Temperature(self.limestone_calcination_temperature_k),
-                            approach: 1.0,
+                            // PROC2: an unburnt core stays in the lime.
+                            approach: proc2.map_or(1.0, |p| p.lime_kiln_decomposed_fraction),
                         },
                         lime_eta,
                     ),
@@ -765,7 +870,7 @@ impl SodaSettings {
                     "co2-recycle-mixer",
                     C::MixAt { temperature: ref_t },
                     &if compat.is_some() {
-                        ["calciner-co2", "lime-co2-cooled"]
+                        [calciner_co2, "lime-co2-cooled"]
                     } else {
                         ["calciner-co2-compressed", "lime-co2-compressed"]
                     },
@@ -794,7 +899,7 @@ impl SodaSettings {
                 b.op(
                     "ammonia-recovery-contact",
                     C::MixAt { temperature: ref_t },
-                    &["slaked-lime", "mother-liquor"],
+                    &["slaked-lime", mother_liquor],
                     &["recovery-feed"],
                 );
                 if let Some(conditions) = self.ammonia_recovery_conditions {
