@@ -241,9 +241,13 @@ fn finite_lime_shortage_and_scale_are_conservative() {
     };
     let mut reference = None;
     for scale in [0.1, 1.0, 10.0] {
+        // The PROC2 rule (revision 2) caps the charged lime at the ratio;
+        // since PROC3 all metered lime reacts and the train is never short
+        // (tests/all/proc3.rs).
         let settings = SodaSettings {
             flow_scale: scale,
             ammonia_recovery_conditions: Some(conditions),
+            fuel_model_revision: 2,
             ..Default::default()
         };
         let (_, state, metrics) = settings.solve(&m, SodaRoute::Solvay).unwrap();

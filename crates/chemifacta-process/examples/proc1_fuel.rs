@@ -1,8 +1,10 @@
 //! PROC1: per-apparatus heat duty, efficiency and fuel of the soda presets.
 //! `cargo run -p chemifacta-process --release --example proc1_fuel [recovery]`
 //! recovery: `after` (R2 best at factor 1, packed 4 m / 4 m; BAL6), `default`.
-//! Second argument `proc1` selects the PROC1 rules (fuel_model_revision 0);
-//! without it the default PROC2 rules (docs/process/PROC2.md).
+//! Second argument `proc1` selects the PROC1 rules (fuel_model_revision 0),
+//! `proc2` the PROC2 rules (2); without it the default PROC3 rules (3:
+//! PROC2's fuel model and the still's carbonate-first liming,
+//! docs/core/PROC3.md).
 use chemifacta_core::ammonia_recovery::{AbsorberConditions, ContactorDesign, RecoveryConditions};
 use chemifacta_process::{
     ProcessModel, Unit,
@@ -30,10 +32,10 @@ fn r2_best() -> RecoveryConditions {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let recovery = std::env::args().nth(1).unwrap_or_else(|| "after".into());
-    let revision = if std::env::args().nth(2).as_deref() == Some("proc1") {
-        0
-    } else {
-        2
+    let revision = match std::env::args().nth(2).as_deref() {
+        Some("proc1") => 0,
+        Some("proc2") => 2,
+        _ => 3,
     };
     let model = ProcessModel::soda()?;
     for route in [SodaRoute::Leblanc, SodaRoute::Solvay] {

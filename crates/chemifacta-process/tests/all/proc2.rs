@@ -63,7 +63,7 @@ fn new_trains_use_proc2_and_the_revision_is_validated() {
     let m = model();
     for bad in [
         with(None, 1),
-        with(None, 3),
+        with(None, 4),
         SodaSettings {
             leblanc_furnace_efficiency: 0.45,
             solvay_furnace_efficiency: 0.65,

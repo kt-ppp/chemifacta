@@ -83,7 +83,9 @@ impl ProcessPlan {
             .get("recovery-feed")
             .ok_or_else(|| invalid("ammonia-route flowsheet without a recovery feed"))?
             .rates;
-        let recovery_model = AmmoniaRecoveryModel::builtin().map_err(invalid)?;
+        let recovery_model = AmmoniaRecoveryModel::builtin()
+            .map_err(invalid)?
+            .with_lime_chemistry(settings.lime_chemistry());
         let equivalent = |efficiency: f64| RecoveryConditions {
             contactor: None,
             stages: EQUIVALENT_STAGES,
