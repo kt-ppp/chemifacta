@@ -8,7 +8,7 @@
 |---|---|
 | 製法の選択肢「鉛室法（硫酸）」 | `location_study.gd` の「製法」に追加（サンドボックスのときだけ。デモには経済の世界がない）。選ぶと左の欄が鉛室法の欄に替わる |
 | 製品の欄「製品：硫酸（{値}%）」 | 左の欄の最初の行。値は記録の「硫酸になる割合」で解いた計画の製品の濃度（費用と同じ計画、CH1b の `compare_lead_chamber_sites` の `recorded.2`）。記録がなければ「？」（仮の判断 1） |
-| 欄の見出し「硫黄源」「鉛室の運転条件」「脱硝塔」「窒素酸化物の回収塔」、選択肢「使わない」「使う（{形式}）」 | 硫黄源＝自然硫黄／黄鉄鉱。回収塔＝「使わない」「使う（穴あき棚段）」「使う（泡鐘棚段）」「使う（充填塔）」＋段数／充填の高さ（`contactor_picker.gd` に `use_format` を足した）。脱硝塔＝「使わない」「使う」（TODO(仮) 2） |
+| 欄の見出し「硫黄源」「鉛室の運転条件」「脱硝塔」「窒素酸化物の回収塔」、選択肢「使わない」「使う（{形式}）」 | 硫黄源＝自然硫黄／黄鉄鉱。回収塔＝「使わない」「使う（穴あき棚段）」「使う（泡鐘棚段）」「使う（充填塔）」＋段数／充填の高さ（`contactor_picker.gd` に `use_format` を足した）。脱硝塔＝「使わない」「使う」（文言は確定、4 章） |
 | 運転条件「既定の条件（記録なし）」「研究ノートの検証済みの条件：{要約}」「パイロットの記録：第 {日} 日」 | `SulfuricSession.operating_choices(notebook)`（R1 の規則：既定、検証済み以上の主張の証拠にあるパイロットの条件、研究ノートに記録したパイロットの日）。文は R1 のキー（`RUST_RECOVERY_CONDITIONS_*`）。条件を選ぶと硫黄源・塔の欄がその条件になる |
 | 記録がないとき「この条件で硫酸になる割合は、まだ測っていません。」／記録からの推定「あなたの記録からの推定：硫酸になる割合 {値}%（±{不確かさ}）、硝石の消費 硫黄 100 に対して {量}」 | CH1c-1 のカタログの文（`sulfuric_panel.prediction_*`）。左の欄、内訳の合計の下、建設の確認。範囲外は R2 の「この条件は、記録の範囲外です。推定できません。」 |
 | 費用は記録からの推定だけ（地図は「？」） | `EconomySession.compare_lead_chamber_sites_in`（地域の物流の網＝建てた交通を含む）。記録がなければ全候補が「？」、内訳は「？ 銀/t」と上の文、凡例も上の文。記録があれば 1 t（H₂SO₄）あたりの費用、内訳の棒（`cost_groups` を足した）、調達の行 |
@@ -34,8 +34,8 @@
 
 ## 3. 画面の構成
 
-- **立地の比較（鉛室法）**：左＝製法、製品の欄、硫黄源、鉛室の運転条件、記録からの推定、脱硝塔、窒素酸化物の回収塔（塔の形式・段数／充填の高さ）。中央＝地図（費用か「？」）と凡例。右＝選択地点の費用内訳（合計、推定の行、棒、輸送費の注記、調達の行）。上の注記は H₂SO₄ の文（TODO(仮) 1）。研究前・研究後のタブ、経路のフィルター、研究前後の最適地の行は出さない（仮の判断 2）。
-- **建設の確認（鉛室法）**：既存の文「鉛室法 の工場を、東…に建てます。建設費 …。」と原料の調達先、硫酸の調達の行、製品の欄、「硫黄源：…」「脱硝塔：…」「窒素酸化物の回収塔：…」「室の容積 {値} m³」、記録からの推定、規模の選択（TODO(仮) 3）、取水口。確認の窓は鉛室法のとき大きくした（760×660）。
+- **立地の比較（鉛室法）**：左＝製法、製品の欄、硫黄源、鉛室の運転条件、記録からの推定、脱硝塔、窒素酸化物の回収塔（塔の形式・段数／充填の高さ）。中央＝地図（費用か「？」）と凡例。右＝選択地点の費用内訳（合計、推定の行、棒、輸送費の注記、調達の行）。上の注記は H₂SO₄ の文（文言は確定、4 章）。研究前・研究後のタブ、経路のフィルター、研究前後の最適地の行は出さない（仮の判断 2）。
+- **建設の確認（鉛室法）**：既存の文「鉛室法 の工場を、東…に建てます。建設費 …。」と原料の調達先、硫酸の調達の行、製品の欄、「硫黄源：…」「脱硝塔：…」「窒素酸化物の回収塔：…」「室の容積 {値} m³」、記録からの推定、規模の選択（文言は確定、4 章）、取水口。確認の窓は鉛室法のとき大きくした（760×660）。
 - **地域の画面**：工場の行「鉛室法 · 運転中」、詳細に製品（H₂SO₄）・硫酸の調達の行・原料（「硝石」）・排出。倉庫の行「硫酸（{値}%）」と「市場で売る」。地図・3D の工場の札も「工場・鉛室法」。
 - **地図の環境**：「川の塩化物」「空気の塩化水素」「空気の二酸化硫黄」「空気の二酸化窒素」「処分場」。
 
@@ -45,15 +45,17 @@
 
 `location_study.build_controls.lead_chamber`「鉛室法（硫酸）」、`location_study.lead_chamber.product`「製品：硫酸（%s%%）」、`location_study.lead_chamber.conditions`「鉛室の運転条件」、`location_study.lead_chamber.tower_used`「使う（%s）」、`location_study.render_stage.above_operating_limit`、`factory_operation.acid_supply.{warehouse,merchant,depot}`、`regional_inventory.{acid,nitre,cinder}`、`region.environment_modes.{air_so2,air_no2}`、`region_map.environment_text.{so2,no2}`、`RUST_SULFURIC_ERROR_NO_ACID`、`research_notebook.operation_text.lead_chamber_factory`、`sulfuric_panel.result_nox_recovery`「窒素酸化物の回収率 %s%%（±%s）」、`sulfuric_panel.instrument_nox_recovery`「窒素酸化物の回収率」。書き換え：`region_map.environment_note.environment_note`（凡例の注記）、`RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE`「{:.2}%（±{:.2}%）」（LOC1 6 章 2）。ほかは既存のキー（硫黄源・塔・推定の文・運転条件の候補・「目安を超えています。」など）。
 
-### TODO(仮)（設計書・指示書にない文。仮の文をカタログに置いた。決定が必要）
+### 確定した文言（CH1c-2.1、2026-11-12：コーディネーターの決定）
 
-| # | キー | 仮の文 | 理由 |
-|---|---|---|---|
-| 1 | `location_study.build_ui.notice_acid` | △ 価格と費用は、ゲームのために設定した値です ／ 比較のための計算で、地域の状態は変えません ／ 製品 1 t（H₂SO₄）あたり | 既存の注記は「製品 1 t（Na₂CO₃）あたり」。鉛室法の費用は H₂SO₄ 1 t あたり。製品の部分だけ替えた |
-| 2 | `location_study.lead_chamber.glover_used` | 使う | 脱硝塔には形式の選択がない。設計の「使う（{形式}）」から形式を除いた |
-| 3 | `location_study.request_construction.lead_chamber_scale` | 規模：基準の %s 倍（硫黄 %s kg/日） | 既存の「規模：基準の %s 倍（設計能力 %s kg/日）」の設計能力は製品の量。鉛室法は硫黄の格付けで建て、製品の量は記録からの推定でしか分からない |
-| 4 | `region_map.environment_text.so2_unavailable` | 二酸化硫黄は推定できません（排出源から遠いか、簡略化した計算の対象外です）。 | 値がない点（排出源の近く・計算の範囲外）。塩化水素の文と同じ形 |
-| 5 | `region_map.environment_text.no2_unavailable` | 二酸化窒素は推定できません（排出源から遠いか、簡略化した計算の対象外です）。 | 同上 |
+CH1c-2 では仮の文でカタログに置いていた 5 つのうち、2 〜 5 は仮の文のまま確定した。1（価格の注記）は BAL6 で価格・費用が史料からの換算になったので書き換えた。カタログに `TODO(仮)` の印は残っていない（`game/text/ja.csv` と `docs/text/catalog-review.md` に 0 件）。
+
+| # | キー | 確定した文 |
+|---|---|---|
+| 1 | `location_study.build_ui.notice_acid`（ソーダ灰は `location_study.build_ui.notice`） | △ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 製品 1 t（H₂SO₄）あたり（ソーダ灰は「製品 1 t（Na₂CO₃）あたり」） |
+| 2 | `location_study.lead_chamber.glover_used` | 使う |
+| 3 | `location_study.request_construction.lead_chamber_scale` | 規模：基準の %s 倍（硫黄 %s kg/日） |
+| 4 | `region_map.environment_text.so2_unavailable` | 二酸化硫黄は推定できません（排出源から遠いか、簡略化した計算の対象外です）。 |
+| 5 | `region_map.environment_text.no2_unavailable` | 二酸化窒素は推定できません（排出源から遠いか、簡略化した計算の対象外です）。 |
 
 ### 配置・書式の仮の判断（確認が要る）
 
@@ -126,9 +128,9 @@
 
 ## 9. 残課題
 
-1. **ソーダ灰の立地の比較の輸送費と注記の食い違い**：実際の画面に費用を出したことで、`industry_session.rs` の公開の地図（建てた交通を含まない）で計算した輸送費が画面に出るようになった。一方、内訳の注記（T1b）は「輸送費は、いまの交通（建設済みのパイプライン・馬車軌道を含む）で計算しています。」。鉛室法の比較は地域の物流の網（建てた交通を含む）で計算するので注記どおり。ソーダ灰の比較を地域の網で計算するか、注記を変えるかの決定が要る（T1b.md 265 の既存の違いが表に出たもの）。
+1. ~~ソーダ灰の立地の比較の輸送費と注記の食い違い~~ → **解消（CH1c-2.1、11 章）**。実際のサンドボックスの画面は、地域の物流の網（建てた交通を含む）で輸送費を計算する。
 2. 鉛室法の比較は地図に調達の経路の線を出さない（比較の DTO に経路の点がない）。内訳の「調達と出荷」は文字の行だけ。
-3. 鉛室法の推定の「硫酸になる割合」が、選んだ条件で届く上限を超えたとき（`RecordedConversion::AboveOperatingLimit`）の注記はない（7(c) はアンモニア法の回収率の文。文言の決定が要る）。DTO の `reproduced` は返している。
+3. ~~鉛室法の推定が上限を超えたときの注記~~ → **解消（CH1c-2.1、11 章）**。
 4. デモ（サンドボックスでない）の立地の画面には鉛室法がない。
 5. 焼鉱は黄鉄鉱の工場でだけ出る。撮影はセラン盆地の自然硫黄の工場なので、「焼鉱（酸化鉄）」は画面では未確認（名前の対応はテストで確認）。
 6. 鉛室法の工場の詳細に、運転条件・室の容積・工場の読みの履歴（`acid_state_in`）は出していない。
@@ -144,3 +146,37 @@
 - game：`scripts/location_study.gd`、`scripts/contactor_picker.gd`、`scripts/regional_inventory.gd`、`scripts/region.gd`、`scripts/region_map.gd`、`scripts/region_world.gd`、`scripts/research_notebook.gd`、`scripts/sandbox_workspace.gd`、`scripts/sulfuric_panel.gd`、`text/ja.csv`（24 キー追加・2 キー書き換え）、`text/ja.ja.translation`（取り込み）、`tests/ch1c2_smoke_test.gd`（新規）、`tests/p4b_smoke_test.gd`・`scripts/location_test.gd`・`tests/r2_smoke_test.gd`・`tests/w3_fixture.gd`（実際の画面の費用に追従）。
 - tools：`capture-ch1c2.sh`（新規）、`test-godot.sh`（登録）。
 - docs：本書、`godot/screenshots/ch1c2-*.png`（7 枚）、`text/inline-exceptions.json`（差し込み名 2 つ）、`text/catalog-review.md`（再生成）。
+
+## 11. CH1c-2.1 — 立地の比較の輸送費を実際の網で計算する／文言の確定（2026-11-12）
+
+### 変更
+
+1. **ソーダ灰の比較の輸送費（9 章の 1）**。実際のサンドボックスの立地の画面のソーダ灰の比較は、公開の地図（建てた交通を含まない）で輸送費を計算していた。いまは、その地域の物流の網（`RegionalIndustry::freight_network`：今日の公開の地図＋プレイヤーが建てたパイプライン・馬車軌道、今日の水に沈む道を除く。建設の見積り・既存の工場・市場の荷が通る網と同じ）で計算する。注記「輸送費は、いまの交通（建設済みのパイプライン・馬車軌道を含む）で計算しています。」は変えていない（この変更で、注記のとおりになった）。デモの画面（サンドボックスでない）は公開の地図のまま。
+   - Rust：`IndustryState` に `actual_network`（なければ公開の地図）。`IndustrySession::synchronize_transport(economy, world, region)` が `EconomySession::region_freight_network` から網を取り込む（`synchronize_world` は取り込んだ網を捨てる。古い網が残らない）。比較の候補・端子・岸の点が網になければ、孤立した点として足す（`PublicScenario::routed_over`）。地図の表示（`map`）は公開の地図のまま。
+   - GDScript：`location_study.gd` の `refresh()` が、サンドボックスのとき `SandboxWorkspace.synchronize_comparison_transport` を呼ぶ。
+   - 鉛室法の比較は、もともと地域の網（`compare_lead_chamber_sites_in`）。
+2. **価格の注記**（4 章の 1）：「19 世紀の史料から換算した推定です」に確定。
+3. **TODO(仮) の確定**（4 章の 2〜5）：仮の文のまま確定。
+4. **鉛室法の推定が上限を超えたときの注記（9 章の 3）**：`compare_lead_chamber_sites_in` の結果に `above_operating_limit`（`RecordedConversion::AboveOperatingLimit`）を足し、アンモニア法の上限の注記と同じ場所・同じ見た目（`limit_note`、warning 色、内訳の推定の行の下）に「推定の割合が、この運転条件で届く上限を超えています。上限の値で計算しています。」（キー `location_study.render_stage.above_operating_limit_lead`）。
+
+### テスト
+
+| 確かめたこと | テスト |
+|---|---|
+| 網に線がないとき公開の地図と同じ輸送費。同じ地域に塩水のパイプラインを建てる前と後で、岸の工場の候補地の輸送費が下がる。比較の塩水の運賃は、建設の見積り（`quote_build_intake`）の塩水の運賃と一致（各区間の丸め以内） | godot `industry_session::the_soda_comparison_routes_over_the_regions_network_with_its_lines` |
+| サンドボックスの画面：ソーダ灰・硫酸の注記の確定文、輸送費の注記、馬車軌道を建てる前と後で岸の候補地の（硫酸塩法の）輸送費が下がる（網の取り込みをやめると失敗することを確認）、鉛室法の上限の注記（warning 色。範囲内では出ない）。表示中の文字に内部名・TODO・差し込み記号がない | `game/tests/ch1c2_1_smoke_test.gd`（`tools/test-godot.sh` に登録、撮影は `tools/capture-ch1c2_1.sh`） |
+
+鉛室法の上限の注記は、研究室の実験では「届く上限を超える割合」を記録できないので、画面のテストでは本物の段階（パイロットの記録からの推定）に印だけ付けて描き直している。DTO の `above_operating_limit` が `AboveOperatingLimit` から出ることは Rust 側の型で保証される（`matches!`）。
+
+### スクリーンショット（1280×720、目で確認）
+
+| 内容 | ファイル |
+|---|---|
+| ソーダ灰・硫酸塩法・岸の候補地（#13605）、馬車軌道の前：輸送 4,139 銀/t、合計 7,136 銀/t。上の注記は史料からの換算 | [ch1c2_1-soda-before.png](screenshots/ch1c2_1-soda-before.png) |
+| 同じ候補地、湖岸の点から候補地へ馬車軌道を建てた後：輸送 3,984 銀/t、合計 6,980 銀/t | [ch1c2_1-soda-with-line.png](screenshots/ch1c2_1-soda-with-line.png) |
+| 鉛室法・パイロットの記録：第 3 日（推定 77.6%）に、上限の注記（warning 色）。上の注記は H₂SO₄ の文 | [ch1c2_1-lead-limit.png](screenshots/ch1c2_1-lead-limit.png)（印は画面のテストが付けたもの） |
+
+### 残課題
+
+- 鉛室法の上限の注記を、実際に上限を超える記録で出す手順は、研究室で作れない（上の注記）。
+- 前の章の 2・4〜10 は変わらない。

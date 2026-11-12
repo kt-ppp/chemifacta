@@ -603,7 +603,7 @@ location_map.get_tooltip.text_4,アンモニア法
 location_map.get_tooltip.text_5,候補の数値をクリックすると、内訳と調達経路を表示します。
 location_price_chart.draw.legend,銀/t
 location_study.build_ui.label,立地比較
-location_study.build_ui.notice,△ 価格と費用は、ゲームのために設定した値です ／ 比較のための計算で、地域の状態は変えません ／ 製品 1 t（Na₂CO₃）あたり
+location_study.build_ui.notice,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 製品 1 t（Na₂CO₃）あたり
 location_study.build_ui.text,研究前
 location_study.build_ui.text_2,研究後
 location_study.build_ui.text_3,経路：すべて
@@ -1988,13 +1988,14 @@ saved_text.sulfuric.prediction_sulfate,選んだ条件で硫酸になる割合�
 saved_text.sulfuric.rationale_pilot,パイロットの鉛室の運転と、研究室の記録を比べた
 saved_text.sulfuric.rationale_absorber,回収塔の入口と出口の窒素酸化物から回収率を求めた
 location_study.build_controls.lead_chamber,鉛室法（硫酸）
-location_study.build_ui.notice_acid,△ 価格と費用は、ゲームのために設定した値です ／ 比較のための計算で、地域の状態は変えません ／ 製品 1 t（H₂SO₄）あたり
+location_study.build_ui.notice_acid,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 製品 1 t（H₂SO₄）あたり
 location_study.lead_chamber.product,製品：硫酸（%s%%）
 location_study.lead_chamber.conditions,鉛室の運転条件
 location_study.lead_chamber.tower_used,使う（%s）
 location_study.lead_chamber.glover_used,使う
 location_study.request_construction.lead_chamber_scale,規模：基準の %s 倍（硫黄 %s kg/日）
 location_study.render_stage.above_operating_limit,推定の回収率が、この運転条件で届く上限を超えています。上限の値で計算しています。
+location_study.render_stage.above_operating_limit_lead,推定の割合が、この運転条件で届く上限を超えています。上限の値で計算しています。
 factory_operation.acid_supply.warehouse,硫酸：倉庫の硫酸を使います
 factory_operation.acid_supply.depot,硫酸：他の地域から届いた硫酸を使います
 factory_operation.acid_supply.merchant,硫酸：%s の商人から買います（%s 銀/kg）

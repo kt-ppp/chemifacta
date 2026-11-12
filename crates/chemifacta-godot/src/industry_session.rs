@@ -113,6 +113,11 @@ struct IndustryState {
     /// T1c: the region's M13 environment on its first day (river flows and
     /// lake salinity), for the OPS1 water-intake rule; built on first use.
     environment: std::sync::OnceLock<chemifacta_environment::Environment>,
+    /// CH1c-2.1: the region's own freight network of today (the public map
+    /// and the lines the player built, as the construction quote routes over
+    /// it). Set only on the sandbox screen; the demo compares on the public
+    /// map.
+    actual_network: Option<Network>,
 }
 
 impl IndustryState {
@@ -151,6 +156,7 @@ impl IndustryState {
             demo_knowledge,
             model: ProcessModel::soda().map_err(reason)?,
             environment: Default::default(),
+            actual_network: None,
         })
     }
 
@@ -255,7 +261,19 @@ impl IndustryState {
             costs: &costs,
             product_t_per_day,
         };
-        let intakes = self.intakes(&scenario, &scenario.network)?;
+        // CH1c-2.1: the sandbox compares over the region's own network
+        // (built lines included); the demo over the public map.
+        let actual = self
+            .actual_network
+            .as_ref()
+            .map(|actual| scenario.routed_over(actual))
+            .transpose()?;
+        let network = actual.as_ref().unwrap_or(&scenario.network);
+        let evaluator = Evaluator {
+            network,
+            ..evaluator
+        };
+        let intakes = self.intakes(&scenario, network)?;
         // P4b: the summary's 研究前/研究後 are the screen's: the default
         // conditions and the selected ones, estimated from the records only.
         let predictions = [options.before_conditions, options.after_conditions]
@@ -297,10 +315,10 @@ impl IndustryState {
             })
             .collect();
         let [before_prediction, after_prediction] = predictions;
-        let mut before_view = before.view(&scenario.network)?;
+        let mut before_view = before.view(network)?;
         before_view["recovery_estimate_text"] = json!(recorded_recovery_text(&before_prediction));
         before_view["prediction"] = before_prediction;
-        let mut after_view = after.view(&scenario.network)?;
+        let mut after_view = after.view(network)?;
         after_view["recovery_estimate_text"] = json!(recorded_recovery_text(&after_prediction));
         after_view["prediction"] = after_prediction;
         Ok(json!({
@@ -686,6 +704,33 @@ impl PublicScenario {
                 .map(|(id, cell)| (id, node_id(cell)))
                 .collect(),
         })
+    }
+
+    /// CH1c-2.1: `actual` (the region's freight network) with every node
+    /// this comparison names (terminals, candidates, shores) present, so a
+    /// point the region's network lacks stays on the map, unconnected.
+    fn routed_over(&self, actual: &Network) -> Result<Network, String> {
+        let mut network = actual.clone();
+        let named = self
+            .terminals
+            .iter()
+            .map(|t| t.node)
+            .chain(self.candidates.iter().copied())
+            .chain(self.shores.values().copied());
+        for id in named {
+            if !network.nodes().contains_key(&id) {
+                let node = self
+                    .network
+                    .nodes()
+                    .get(&id)
+                    .ok_or(crate::translation::source(
+                        "RUST_INDUSTRY_ERROR_SOURCE_MISSING",
+                    ))?
+                    .clone();
+                network.add_node(node).map_err(reason)?;
+            }
+        }
+        Ok(network)
     }
 
     fn map_view(&self, region: &Region) -> Result<Value, String> {
@@ -1541,6 +1586,30 @@ impl IndustrySession {
             state.region = region;
             state.demo_knowledge = None;
             state.environment = Default::default();
+            // The network of the previous world is stale; the caller sets
+            // the region's own with `synchronize_transport`.
+            state.actual_network = None;
+            Ok(json!({"ok":true}))
+        })())
+    }
+
+    /// CH1c-2.1: compare over the freight network of region `region` of the
+    /// planet (`economy`'s, with `world` as the home region): today's public
+    /// map and the pipelines and wagonways the player built, exactly the
+    /// network a construction quote routes over. Sandbox screens only.
+    #[func]
+    fn synchronize_transport(
+        &mut self,
+        economy: Gd<crate::economy_session::EconomySession>,
+        world: Gd<crate::world_session::WorldSession>,
+        region: i64,
+    ) -> VarDictionary {
+        response((|| {
+            let network = economy.bind().region_freight_network(&world, region)?;
+            let state = self.state.as_mut().ok_or(crate::translation::source(
+                "RUST_INDUSTRY_ERROR_NOT_STARTED",
+            ))?;
+            state.actual_network = Some(network);
             Ok(json!({"ok":true}))
         })())
     }
@@ -1557,6 +1626,7 @@ impl IndustrySession {
                 demo_knowledge: None,
                 model: ProcessModel::soda().map_err(reason)?,
                 environment: Default::default(),
+                actual_network: None,
             };
             let view = state.evaluate_known(&Options::default(), notebook.bind().notebook())?;
             self.state = Some(state);
@@ -1611,6 +1681,7 @@ impl IndustrySession {
                 demo_knowledge,
                 model: ProcessModel::soda().map_err(reason)?,
                 environment: Default::default(),
+                actual_network: None,
             };
             let view = state.evaluate(&Options::default())?;
             self.state = Some(state);
@@ -2871,6 +2942,7 @@ mod tests {
                 demo_knowledge: None,
                 model: ProcessModel::soda().unwrap(),
                 environment: Default::default(),
+                actual_network: None,
             };
             let mut runtime_region = region.clone();
             let runtime = RegionalIndustry::new(&mut runtime_region).unwrap();
@@ -2960,6 +3032,134 @@ mod tests {
             }
             assert_eq!(compared, 4);
         }
+    }
+
+    /// CH1c-2.1: the sandbox's soda comparison routes over the region's own
+    /// network (built lines included), as the note 「輸送費は、いまの交通（建設済みの
+    /// パイプライン・馬車軌道を含む）で計算しています。」 says: building a brine
+    /// pipeline changes the site's freight, and the comparison's brine route
+    /// costs what the construction quote's does.
+    #[test]
+    fn the_soda_comparison_routes_over_the_regions_network_with_its_lines() {
+        use chemifacta_economy::{
+            Economy, LedgerCategory, LedgerRegion,
+            regional::{FactorySize, LineKind, RegionalIndustry},
+        };
+        let mut region = Region::generate(SEED as u64).unwrap();
+        for report in fully_surveyed_knowledge(&region).unwrap().reports() {
+            region.apply_survey(report.clone()).unwrap();
+        }
+        let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+        let mut economy = Economy::new(9).unwrap();
+        economy
+            .credit(LedgerCategory::Sale, 100_000_000_000, "test capital")
+            .unwrap();
+        let mut state = IndustryState {
+            region: region.clone(),
+            demo_knowledge: None,
+            model: ProcessModel::soda().unwrap(),
+            environment: Default::default(),
+            actual_network: None,
+        };
+        let conditions = RecoveryConditions::default();
+        let options = with_conditions("solvay", conditions, conditions);
+        let note = factory_record(conditions, 0.123);
+        let known = chemifacta_industry::public::PublicScenario::build(&region, region.knowledge())
+            .unwrap();
+        let site = *known.shore_sites.values().next().unwrap();
+        let transport_at = |view: &Value| {
+            view["after"]["alternatives"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["id"] == json!(site.0) && row["route"] == json!("solvay"))
+                .map(|row| row["cost_groups"]["transport"].as_f64().unwrap())
+                .unwrap()
+        };
+        // The public map, and the region's network without lines: the same.
+        let public = state.evaluate_known(&options, &note).unwrap();
+        state.actual_network = Some(runtime.freight_network(&region).unwrap());
+        let unlined = state.evaluate_known(&options, &note).unwrap();
+        assert_eq!(transport_at(&public), transport_at(&unlined));
+        assert_eq!(public["after"]["best_id"], unlined["after"]["best_id"]);
+        // A brine pipeline from the lake's shore to the shore site.
+        let knowledge = state.knowledge(&options).unwrap();
+        let scenario = PublicScenario::build(&state.region, &knowledge, &options).unwrap();
+        let shore = scenario
+            .terminals
+            .iter()
+            .find(|t| t.material == Material::Salt)
+            .unwrap()
+            .node;
+        runtime
+            .build_line(
+                &region,
+                LineKind::Pipeline,
+                Some("brine"),
+                shore,
+                site,
+                &mut economy,
+                LedgerRegion::HOME,
+            )
+            .unwrap();
+        state.actual_network = Some(runtime.freight_network(&region).unwrap());
+        let lined = state.evaluate_known(&options, &note).unwrap();
+        assert!(
+            transport_at(&lined) < transport_at(&unlined),
+            "{} vs {}",
+            transport_at(&lined),
+            transport_at(&unlined)
+        );
+        // The comparison's brine freight is the quote's.
+        let network = scenario
+            .routed_over(state.actual_network.as_ref().unwrap())
+            .unwrap();
+        let settings = SodaSettings::default();
+        let quote = runtime
+            .quote_build_intake(
+                &region,
+                site,
+                SodaRoute::Solvay,
+                settings.clone(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+            )
+            .unwrap();
+        let costs = Costs::bundled().unwrap();
+        let evaluator = Evaluator {
+            network: &network,
+            catalog: &scenario.catalog,
+            knowledge: &knowledge,
+            terminals: &scenario.terminals,
+            costs: &costs,
+            product_t_per_day: quote.product_kg_per_day / 1000.0,
+        };
+        let plan = ProcessPlan::solve(&state.model, SodaRoute::Solvay, settings).unwrap();
+        let set = state
+            .intakes(&scenario, &network)
+            .unwrap()
+            .evaluate(&evaluator, &plan, &[site])
+            .unwrap();
+        let evaluation = &set.candidates[0];
+        let brine = evaluation
+            .transport
+            .iter()
+            .find(|c| c.demand.material == Material::Brine)
+            .unwrap();
+        let study = evaluation.logistics.routes[&brine.flow.id].clone();
+        let feeds: Vec<_> = quote
+            .feeds
+            .iter()
+            .filter(|f| f.material == Material::Brine)
+            .collect();
+        let quoted: u64 = feeds.iter().map(|f| f.route.cost_microcredits).sum();
+        let legs = study.legs.len() as u64;
+        assert!(
+            quoted.abs_diff(study.cost_microcredits) <= legs * feeds.len() as u64,
+            "{quoted} vs {}",
+            study.cost_microcredits
+        );
     }
 
     fn with_conditions(
