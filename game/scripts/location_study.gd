@@ -307,6 +307,9 @@ func _sync_route() -> void:
 	if stage_row != null:
 		for key in stage_buttons: stage_buttons[key].visible = not lead
 	if route_filter != null: route_filter.visible = not lead
+	# P4c: the route filter is hidden for the lead chamber; all its lines show.
+	if lead and map != null: map.set_flow_filter("all")
+	elif not lead and map != null and route_filter != null: map.set_flow_filter(str(View.value(route_filter)))
 	if notice != null: notice.text = tr("location_study.build_ui.notice_acid") if lead else tr("location_study.build_ui.notice")
 	if comparison != null: comparison.visible = not lead
 	if lead: stage_key = "lead"
@@ -339,7 +342,7 @@ static func lead_stage(compared: Dictionary) -> Dictionary:
 			item["cost_groups"] = site.get("cost_groups", {})
 			var flows := []
 			for transport: Dictionary in site.get("transport", []):
-				flows.append({"material": str(transport.material), "kg_per_t": float(transport.get("kg_per_t", 0.0)), "distance_km": float(transport.distance_km), "cost_per_t": float(transport.cost_per_t), "direction": "incoming"})
+				flows.append({"material": str(transport.material), "material_code": str(transport.get("material_code", "")), "kg_per_t": float(transport.get("kg_per_t", 0.0)), "distance_km": float(transport.distance_km), "cost_per_t": float(transport.cost_per_t), "direction": str(transport.get("direction", "incoming")), "points": transport.get("points", [])})
 			item["flows"] = flows
 			if best == null: best = item.id
 		candidates.append(item)
@@ -490,7 +493,8 @@ func refresh() -> void:
 	_render_stage()
 	_render_comparison()
 	_render_branches()
-	status.text = tr("location_study.refresh.status_text") % [stage.get("candidates",[]).size(),result.map.get("candidates",[]).size(),0.1,Time.get_ticks_msec()-started]
+	status.text = tr("location_study.refresh.status_text") % [stage.get("candidates",[]).size(),result.map.get("candidates",[]).size(),"0.1"]
+	print("location_study: comparison computed in %d ms" % (Time.get_ticks_msec() - started))
 	if not result.get("economics_available", true): status.text = recovery_value.text
 
 ## CH1c-2: the lead-chamber sites of the shown region, costed per tonne of
@@ -522,7 +526,8 @@ func _refresh_lead(started: int) -> void:
 		if item.has("total_cost_per_t"): costed += 1
 	var acid_t := float(stage.prediction.get("acid_kg_per_day_estimate", 0.0)) / 1000.0
 	# Without an estimate nothing is converted per tonne.
-	status.text = tr("location_study.refresh.status_text") % [costed, stage.candidates.size(), acid_t, Time.get_ticks_msec() - started] if costed > 0 else ""
+	status.text = tr("location_study.refresh.status_text") % [costed, stage.candidates.size(), "%.1f" % acid_t] if costed > 0 else ""
+	print("location_study: lead chamber comparison computed in %d ms" % (Time.get_ticks_msec() - started))
 
 func _best_id(stage: Dictionary) -> int:
 	return int(stage.best_id) if stage.get("best_id") != null else (int(stage.candidates[0].id) if not stage.get("candidates", []).is_empty() else -1)
