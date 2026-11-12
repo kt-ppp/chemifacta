@@ -353,6 +353,6 @@ func _get_tooltip(at_position: Vector2) -> String:
 	return ""
 
 
-## Mass for the planet screens: kilograms to 0.1 kg, digits grouped.
+## Mass for the planet screens: whole kg from 10 kg, two decimals below, digits grouped.
 static func kg_text(value: float) -> String:
-	return Bar.grouped("%.1f" % value)
+	return Bar.mass_number(value)

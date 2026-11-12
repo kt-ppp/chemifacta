@@ -151,7 +151,7 @@ func run() -> void:
 	check(state.shipments.size() == 1 and int(state.shipments[0].arrival_day) == day + road_days and is_equal_approx(float(state.shipments[0].kg), 40.0), "lot in transit")
 	check(int(sandbox.state().funds) == funds - int(shipment_quote.cost), "freight paid now")
 	check(is_equal_approx(W2.warehouse_kg(W2.region(state, 1), "soda_ash") + 40.0, W2.warehouse_kg(home, "soda_ash")), "lot left the region-1 warehouse")
-	check(view.status.text == tr("planet.notice.sent") % [str(soda.label), "40.0", tr("planet.region.coastal_port"), day + road_days], "sent wording")
+	check(view.status.text == tr("planet.notice.sent") % [str(soda.label), "40", tr("planet.region.coastal_port"), day + road_days], "sent wording")
 	check(view.transit_rows.get_child_count() == 1, "freight table row")
 	var row_text := _texts(view.transit_rows)
 	check(row_text.contains(str(soda.label)) and row_text.contains(tr("planet.region.salt_basin")) and row_text.contains(tr("planet.region.coastal_port")) and row_text.contains(tr("RUST_PLANET_ROUTE_ROAD")) and row_text.contains(tr("planet.day") % (day + road_days)), "freight table columns")
@@ -168,7 +168,7 @@ func run() -> void:
 	check(state.shipments.is_empty() and is_equal_approx(W2.warehouse_kg(W2.region(state, 2), "soda_ash"), 40.0), "lot entered the region-2 depot on its arrival day")
 	await screen("planet")
 	view = current_scene
-	check(view.notices.text.contains(tr("planet.notice.arrived") % [tr("planet.region.salt_basin"), str(soda.label), "40.0"]), "arrival wording")
+	check(view.notices.text.contains(tr("planet.notice.arrived") % [tr("planet.region.salt_basin"), str(soda.label), "40"]), "arrival wording")
 	check(sandbox.planet_audit().get("balanced", false), "planet balance after arrival")
 	# A second lot still on the road when saving.
 	check(sandbox.send_shipment(1, 2, "road", str(W2.source(W2.region(state, 1), "soda_ash").source), 25.0).get("ok", false), "second lot")

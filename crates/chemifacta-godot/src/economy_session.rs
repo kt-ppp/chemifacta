@@ -2277,7 +2277,10 @@ fn econ_error(e: EconomyError) -> String {
         }
         EconomyError::ExportCapacity { monthly_cap_kg, .. } => crate::translation::format_source(
             "RUST_ECONOMY_ERROR_EXPORT_CAPACITY",
-            &[("{monthly_cap_kg:.3}", format!("{monthly_cap_kg:.3}"))],
+            &[(
+                "{monthly_cap_kg}",
+                crate::translation::mass_number(monthly_cap_kg),
+            )],
         ),
         EconomyError::InsufficientFunds {
             required,

@@ -256,7 +256,7 @@ static func _state_variation(order: Dictionary) -> String:
 
 
 static func quantity(mass_kg: float) -> String:
-	return Bar.grouped(_number(mass_kg)) + " kg" if mass_kg >= 1.0 else Bar.grouped(_number(mass_kg * 1000)) + " g"
+	return Bar.mass_text(mass_kg) if mass_kg >= 1.0 else Bar.grouped(_number(mass_kg * 1000)) + " g"
 
 
 static func _number(number: float) -> String:

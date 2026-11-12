@@ -133,16 +133,17 @@ impl RecoveryFile {
                     &[
                         ("{:.2}", format!("{:.2}", p.recovery_fraction * 100.0)),
                         (
-                            "{:.5}",
-                            format!(
-                                "{:.5}",
+                            "{ammonia_loss}",
+                            crate::translation::mass_number(
                                 (p.residual_ammonia_mol + p.vent_nh3_mol) * 0.01703052 * 86400.0
-                                    / seconds
+                                    / seconds,
                             ),
                         ),
                         (
-                            "{:.5}",
-                            format!("{:.5}", p.vent_nh3_mol * 0.01703052 * 86400.0 / seconds),
+                            "{vent_loss}",
+                            crate::translation::mass_number(
+                                p.vent_nh3_mol * 0.01703052 * 86400.0 / seconds,
+                            ),
                         ),
                         (
                             "{:.3}",

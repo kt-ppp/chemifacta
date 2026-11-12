@@ -53,6 +53,18 @@ static func money(amount: int, signed: bool = false) -> String:
 	return grouped(str(amount), signed) + str(TranslationServer.translate("sandbox_bar.money.text"))
 
 
+## Mass in kg as a number (docs/godot/MINE1b.md): 10 or more is a whole number
+## with thousands separators ("1,234"), under 10 has two decimals ("3.25").
+## Not for the laboratory's weighings, which follow their instrument's resolution.
+static func mass_number(kg: float) -> String:
+	return grouped(str(roundi(kg))) if absf(kg) >= 10.0 else "%.2f" % kg
+
+
+## `mass_number` with its unit ("1,234 kg").
+static func mass_text(kg: float) -> String:
+	return mass_number(kg) + " kg"
+
+
 ## Group an already formatted number, retaining signs and fractional precision.
 static func grouped(value: String, signed: bool = false) -> String:
 	var sign := ""

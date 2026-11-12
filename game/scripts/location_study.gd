@@ -787,8 +787,8 @@ func request_construction() -> Dictionary:
 		var index := picker.item_count
 		# CH1c-2: a lead chamber is rated by the sulfur it burns (the acid
 		# it makes is the records' estimate, not a quote).
-		if lead: picker.add_item(tr("location_study.request_construction.lead_chamber_scale") % [str(factor), Bar.grouped("%.1f" % float(variant.sulfur_kg_per_day))])
-		else: picker.add_item(tr("location_study.request_construction.text") % [str(factor), Bar.grouped("%.1f" % float(variant.product_kg_per_day))])
+		if lead: picker.add_item(tr("location_study.request_construction.lead_chamber_scale") % [str(factor), Bar.mass_number(float(variant.sulfur_kg_per_day))])
+		else: picker.add_item(tr("location_study.request_construction.text") % [str(factor), Bar.mass_number(float(variant.product_kg_per_day))])
 		picker.set_item_metadata(index, factor)
 		if is_equal_approx(factor, capacity_factor): picker.select(index)
 	# OPS1: the water intake, below the scale (the quote for the chosen scale).
