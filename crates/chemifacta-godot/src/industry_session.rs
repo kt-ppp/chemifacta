@@ -116,64 +116,28 @@ struct IndustryState {
 }
 
 impl IndustryState {
-    /// Actual screens use notebook measurements. No process solver, hidden
-    /// recovery, cost ranking or model-derived flow enters this projection.
+    /// The comparison screens (the sandbox's and the demo's) use notebook
+    /// measurements: the ammonia route is costed at the player's recorded
+    /// estimate for the screen's conditions only (LOC1), never at the model's
+    /// recovery. CH1c-2 (LOC1 6 章 1): the actual screen shows those costs,
+    /// in the same form as the demo. Missing operating conditions stand for
+    /// the default ones, so the legacy scalar recoveries (assumed values,
+    /// not observations) never enter a cost or the view.
     fn evaluate_known(&self, options: &Options, notebook: &Notebook) -> Result<Value, String> {
-        options.validate()?;
-        let knowledge = self.knowledge(options)?;
-        let scenario = PublicScenario::build(&self.region, &knowledge, options)?;
-        let supplies_known =
-            supplies_known(&scenario.terminals, &[Material::Salt, Material::Brine]);
-        let mut stages = Vec::new();
-        let mut predictions = Vec::new();
-        for conditions in [options.before_conditions, options.after_conditions] {
-            let conditions = conditions.unwrap_or_default();
-            conditions.validate().map_err(reason)?;
-            let prediction = known_recovery_prediction(notebook, &conditions);
-            predictions.push(prediction.clone());
-            let candidates = scenario
-                .candidates
-                .iter()
-                .filter(|_| supplies_known)
-                .map(|id| {
-                    let node = &scenario.network.nodes()[id];
-                    let mut candidate =
-                        json!({"id":id.0,"x_m":node.position.x_m,"z_m":node.position.z_m});
-                    // An explicitly selected process is player input, not a
-                    // hidden cost ranking between the two routes.
-                    if options.route != "both" {
-                        candidate["route"] = json!(options.route);
-                    }
-                    candidate
-                })
-                .collect::<Vec<_>>();
-            stages.push(
-                json!({"recovery":prediction["fraction"],"prediction":prediction,
-                "candidates":candidates,"best":null,"best_id":null,
-                "alternatives":[],"rejected":[]}),
-            );
+        let options = Options {
+            before_conditions: Some(options.before_conditions.unwrap_or_default()),
+            after_conditions: Some(options.after_conditions.unwrap_or_default()),
+            ..options.clone()
+        };
+        let mut view = self.evaluate_at(&options, PRODUCT_T_PER_DAY, notebook)?;
+        if let Some(public) = view["options"].as_object_mut() {
+            public.remove("recovery_before");
+            public.remove("recovery_after");
         }
-        // Legacy scalar inputs are deliberately absent: their defaults are not
-        // observations and must never look like measured recovery percentages.
-        let mut public_options = serde_json::to_value(options).map_err(reason)?;
-        public_options
-            .as_object_mut()
-            .unwrap()
-            .remove("recovery_before");
-        public_options
-            .as_object_mut()
-            .unwrap()
-            .remove("recovery_after");
-        Ok(
-            json!({"ok":true,"schema_version":2,"scope":"notebook_measurements",
-            "demo":self.demo_knowledge.is_some(),"options":public_options,
-            "map":scenario.map_view(&self.region)?,"before":stages[0],"after":stages[1],
-            "break_even":[],"changes":{},
-            // LOC1: the same recovery sentence as the comparison with costs
-            // (研究前 = default, 研究後 = selected; records only).
-            "explanation":recovery_sentence(&[predictions[0].clone(), predictions[1].clone()]),
-            "product_t_per_day":PRODUCT_T_PER_DAY,"economics_available":false,"limitations":[]}),
-        )
+        view["schema_version"] = json!(2);
+        view["scope"] = json!("notebook_measurements");
+        view["economics_available"] = json!(true);
+        Ok(view)
     }
 
     fn generate(seed: i64, demo: bool) -> Result<Self, String> {
@@ -878,6 +842,9 @@ struct Stage {
     /// where it would be compared are `unestimated_sites`.
     unestimated: bool,
     unestimated_sites: Vec<NodeId>,
+    /// CH1c-2 (LOC1 6 章 3): the recorded estimate is above what the chosen
+    /// operating conditions reach; the ammonia route is costed at that limit.
+    above_operating_limit: bool,
     alternatives: Vec<CandidateEvaluation>,
     rejected: Vec<Value>,
 }
@@ -1010,17 +977,17 @@ impl Stage {
         // `solve_at_recovery`); without an estimate it has no costs. The
         // model's recovery for the conditions never enters a cost.
         let wanted = options.route != "leblanc";
+        let mut above_operating_limit = false;
         let (solvay, stage_recovery) = match (wanted, conditions, estimate) {
             (false, Some(_), _) => (None, estimate),
             (false, None, _) => (None, Some(recovery)),
-            (true, Some(_), Some(estimate)) => (
-                Some(
-                    ProcessPlan::solve_at_recovery(model, settings, estimate)
-                        .map_err(reason)?
-                        .0,
-                ),
-                Some(estimate),
-            ),
+            (true, Some(_), Some(estimate)) => {
+                let (plan, recorded) =
+                    ProcessPlan::solve_at_recovery(model, settings, estimate).map_err(reason)?;
+                above_operating_limit =
+                    recorded == chemifacta_industry::RecordedRecovery::AboveOperatingLimit;
+                (Some(plan), Some(estimate))
+            }
             (true, Some(_), None) => (None, None),
             (true, None, _) => (
                 Some(ProcessPlan::solve(model, SodaRoute::Solvay, settings).map_err(reason)?),
@@ -1041,6 +1008,7 @@ impl Stage {
             } else {
                 Vec::new()
             },
+            above_operating_limit,
             alternatives: Vec::new(),
             rejected: Vec::new(),
         };
@@ -1094,7 +1062,8 @@ impl Stage {
             }
         }
         Ok(
-            json!({"recovery":self.recovery,"unestimated":self.unestimated,"candidates":candidates,
+            json!({"recovery":self.recovery,"unestimated":self.unestimated,
+            "above_operating_limit":self.above_operating_limit,"candidates":candidates,
             "best_id":self.best().map(|b|b.site.0),"best":self.best().map(|b|candidate_view(b,network)).transpose()?,
             // Alternatives retain every route/acid result, but omit the heavy
             // flow traces already available on the displayed site winners.
@@ -1131,7 +1100,7 @@ impl Stage {
     }
 }
 
-fn cost_groups(costs: &BTreeMap<String, f64>) -> BTreeMap<&'static str, f64> {
+pub(crate) fn cost_groups(costs: &BTreeMap<String, f64>) -> BTreeMap<&'static str, f64> {
     let mut groups = BTreeMap::from([
         ("raw", 0.0),
         ("fuel", 0.0),
@@ -1219,17 +1188,19 @@ fn route_points(network: &Network, quote: &RouteQuote) -> Result<Vec<Value>, Str
     Ok(points)
 }
 
-/// The recovery of one stage in the player's records (R2): 「14.6%（±0.0）」
+/// The recovery of one stage in the player's records (R2): 「14.60%（±0.02%）」
 /// from an estimate, or None (no records, or outside them). Never the
 /// model's value.
 fn recorded_recovery_text(prediction: &Value) -> Option<String> {
     let fraction = prediction["fraction"].as_f64()?;
     let uncertainty = prediction["standard_uncertainty"].as_f64()?;
+    // CH1c-2 (LOC1 6 章 2): the precision of the screen's left column
+    // (`RUST_RECOVERY_PREDICTION_ESTIMATE`, 「±0.02%」).
     Some(crate::translation::format_source(
         "RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE",
         &[
-            ("{:.1}", format!("{:.1}", fraction * 100.0)),
-            ("{:.1}", format!("{:.1}", uncertainty * 100.0)),
+            ("{:.2}", format!("{:.2}", fraction * 100.0)),
+            ("{:.2}", format!("{:.2}", uncertainty * 100.0)),
         ],
     ))
 }
@@ -1866,6 +1837,10 @@ mod tests {
         assert!(factory["fraction"].is_null());
     }
 
+    /// CH1c-2 (LOC1 6 章 1): without records the actual screen costs the
+    /// known (sulfate) route only; the ammonia route has no cost, no
+    /// recovery and no break-even value, and the legacy scalars change
+    /// nothing.
     #[test]
     fn public_unknown_estimates_retain_sites_without_hidden_performance() {
         let state = demo();
@@ -1876,37 +1851,47 @@ mod tests {
             ..Options::default()
         };
         let view = state.evaluate_known(&input, &note).unwrap();
+        assert_eq!(view["economics_available"], true);
         assert!(!view["before"]["candidates"].as_array().unwrap().is_empty());
         for stage in ["before", "after"] {
             assert!(view[stage]["recovery"].is_null());
-            assert!(view[stage]["best"].is_null());
-            assert!(view[stage]["alternatives"].as_array().unwrap().is_empty());
+            assert_eq!(view[stage]["unestimated"], true);
             assert_eq!(view[stage]["prediction"]["status"], "unmeasured");
+            assert_eq!(view[stage]["best"]["route"], "leblanc");
+            for alternative in view[stage]["alternatives"].as_array().unwrap() {
+                assert_eq!(alternative["route"], "leblanc");
+            }
             for candidate in view[stage]["candidates"].as_array().unwrap() {
-                assert_eq!(candidate.as_object().unwrap().len(), 3);
-                assert!(candidate.get("id").is_some());
-                assert!(candidate.get("x_m").is_some());
-                assert!(candidate.get("z_m").is_some());
+                assert_ne!(candidate["route"], "solvay", "{candidate}");
+                assert_eq!(candidate["unestimated_routes"], json!(["solvay"]));
             }
         }
-        for secret in [
-            "cost_per_t",
-            "cost_groups",
-            "flows",
-            "ammonia_kg_per_t",
-            "energy_gj_per_t",
-            "recovery_before",
-            "recovery_after",
-        ] {
+        for row in view["break_even"].as_array().unwrap() {
+            assert_eq!(row["unestimated"], true);
+            assert!(row["ammonia_price_per_kg"].is_null());
+            assert!(row["ammonia_kg_per_t"].is_null());
+        }
+        for secret in ["recovery_before", "recovery_after"] {
             assert!(!view.to_string().contains(secret), "{secret}");
         }
-        assert!(view["break_even"].as_array().unwrap().is_empty());
         let changed = Options {
             recovery_before: 0.01,
             recovery_after: 0.02,
             ..input.clone()
         };
         assert_eq!(view, state.evaluate_known(&changed, &note).unwrap());
+        // Without conditions the default ones stand in (never the scalars).
+        let bare = state
+            .evaluate_known(
+                &Options {
+                    after_conditions: None,
+                    ..changed.clone()
+                },
+                &note,
+            )
+            .unwrap();
+        assert!(bare["after"]["recovery"].is_null());
+        assert_eq!(bare["after"]["unestimated"], true);
         let missing = state
             .evaluate_known(
                 &Options {
@@ -1916,12 +1901,10 @@ mod tests {
                 &note,
             )
             .unwrap();
-        assert!(
-            missing["before"]["candidates"]
-                .as_array()
-                .unwrap()
-                .is_empty()
-        );
+        assert!(missing["before"]["best"].is_null());
+        for candidate in missing["before"]["candidates"].as_array().unwrap() {
+            assert!(candidate.get("total_cost_per_t").is_none(), "{candidate}");
+        }
     }
 
     #[test]
@@ -1975,9 +1958,21 @@ mod tests {
             )
             .unwrap();
         assert_eq!(view["after"]["recovery"], 0.123);
-        assert_eq!(view["economics_available"], false);
-        assert!(view["after"]["best"].is_null());
-        assert!(view["break_even"].as_array().unwrap().is_empty());
+        // CH1c-2: the actual screen costs the ammonia route at the record.
+        assert_eq!(view["economics_available"], true);
+        assert!(!view["after"]["best"].is_null());
+        assert!(
+            view["after"]["alternatives"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|a| a["route"] == "solvay")
+        );
+        assert_eq!(
+            view["after"]["recovery_estimate_text"],
+            json!(format!("12.30%（±{:.2}%）", 0.0003 * 100.0))
+        );
+        assert!(!view["break_even"].as_array().unwrap().is_empty());
         let unsupported = known_recovery_prediction(&note, &RecoveryConditions::improved());
         assert!(unsupported["fraction"].is_null());
     }
@@ -2607,7 +2602,19 @@ mod tests {
         let part = recovery_part(value["explanation"].as_str().unwrap()).to_string();
         let estimate = crate::translation::format_source(
             "RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE",
-            &[("{:.1}", "12.3".into()), ("{:.1}", "0.0".into())],
+            &[
+                ("{:.2}", "12.30".into()),
+                (
+                    "{:.2}",
+                    format!(
+                        "{:.2}",
+                        value["before"]["prediction"]["standard_uncertainty"]
+                            .as_f64()
+                            .unwrap()
+                            * 100.0
+                    ),
+                ),
+            ],
         );
         assert_eq!(value["before"]["prediction"]["fraction"], 0.123);
         assert!(value["after"]["prediction"]["fraction"].is_null());
@@ -3131,7 +3138,19 @@ mod tests {
         }
         let estimate = crate::translation::format_source(
             "RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE",
-            &[("{:.1}", "12.3".into()), ("{:.1}", "0.0".into())],
+            &[
+                ("{:.2}", "12.30".into()),
+                (
+                    "{:.2}",
+                    format!(
+                        "{:.2}",
+                        value["after"]["prediction"]["standard_uncertainty"]
+                            .as_f64()
+                            .unwrap()
+                            * 100.0
+                    ),
+                ),
+            ],
         );
         assert_eq!(value["after"]["recovery_estimate_text"], json!(estimate));
         // Other internals (four trays: another model recovery), the same
@@ -3182,7 +3201,8 @@ mod tests {
     }
 
     /// LOC1: the actual screen (evaluate_known) states the same recovery
-    /// sentence as the comparison with costs, and no cost.
+    /// sentence as the comparison with costs. CH1c-2 (LOC1 6 章 1): it also
+    /// shows the same costs.
     #[test]
     fn the_actual_screen_states_the_same_recovery_sentence() {
         let options = with_conditions(
@@ -3196,11 +3216,57 @@ mod tests {
         ] {
             let known = demo().evaluate_known(&options, &note).unwrap();
             let costed = demo().evaluate_recorded(&options, &note).unwrap();
-            let sentence = recovery_part(costed["explanation"].as_str().unwrap());
-            assert_eq!(known["explanation"].as_str().unwrap(), sentence);
-            assert_eq!(known["economics_available"], false);
-            assert!(!known.to_string().contains("total_cost_per_t"));
+            assert_eq!(known["explanation"], costed["explanation"]);
+            assert!(
+                known["explanation"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with(recovery_part(costed["explanation"].as_str().unwrap()))
+            );
+            assert_eq!(known["economics_available"], true);
+            for key in ["before", "after", "break_even", "map"] {
+                assert_eq!(known[key], costed[key], "{key}");
+            }
         }
+    }
+
+    /// CH1c-2 (LOC1 6 章 3): a recorded recovery above what the chosen
+    /// conditions reach is flagged (the costs use the limit); one within it
+    /// is not.
+    #[test]
+    fn a_recovery_above_the_operating_limit_is_flagged() {
+        let conditions = RecoveryConditions::default();
+        let options = with_conditions("solvay", conditions, conditions);
+        let within = demo()
+            .evaluate_known(&options, &factory_record(conditions, 0.123))
+            .unwrap();
+        assert_eq!(within["after"]["above_operating_limit"], false);
+        assert!(!within["after"]["best"].is_null());
+        let above = demo()
+            .evaluate_known(&options, &factory_record(conditions, 1.0))
+            .unwrap();
+        assert_eq!(above["after"]["above_operating_limit"], true);
+        assert_eq!(above["before"]["above_operating_limit"], true);
+        assert!(!above["after"]["best"].is_null());
+        assert_eq!(
+            above["after"]["recovery_estimate_text"],
+            json!(crate::translation::format_source(
+                "RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE",
+                &[
+                    ("{:.2}", "100.00".into()),
+                    (
+                        "{:.2}",
+                        format!(
+                            "{:.2}",
+                            above["after"]["prediction"]["standard_uncertainty"]
+                                .as_f64()
+                                .unwrap()
+                                * 100.0
+                        )
+                    ),
+                ],
+            ))
+        );
     }
 
     /// LOC1 fixture of `game/scripts/location_test.gd` (M12UI): factory

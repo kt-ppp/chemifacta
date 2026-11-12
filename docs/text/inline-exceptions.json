@@ -1072,5 +1072,17 @@
     "text": "{不確かさ}",
     "category": "placeholder",
     "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "game/scripts/location_study.gd",
+    "text": "{段数}",
+    "category": "placeholder",
+    "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "game/scripts/location_study.gd",
+    "text": "{値}",
+    "category": "placeholder",
+    "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
   }
 ]

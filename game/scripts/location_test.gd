@@ -112,13 +112,22 @@ func run() -> void:
 	check(view.price_chart.get_global_rect().end.y<=720.1,"sensitivity chart fits minimum resolution")
 	check(view.find_child("LocationApproximation",true,false).text == str(TranslationServer.translate("location_study.build_ui.notice")),"global warning covers displayed numbers")
 	check(not view.notebook_source.disabled and view.notebook_source.get_item_text(0) == str(TranslationServer.translate("contactor_picker.labels.labels")),"absent compatible pilot record uses explicit default operating conditions")
+	# CH1c-2 (LOC1 6 章 1): the screen shows the costs it can estimate. Without
+	# a record only the sulfate process has costs; the ammonia process is
+	# marked 「？」 and has no cost, optimum or break-even price.
 	view.set_stage("before")
-	check(view.result.before.best_id == null and view.selected_id == int(view.result.before.candidates[0].id),"before tab keeps a selectable mapped site without fabricating an unknown optimum")
+	check(view.result.before.best != null and str(view.result.before.best.route) == "leblanc" and view.selected_id == int(view.result.before.best_id),"before tab: the sulfate optimum only, no fabricated ammonia-process optimum")
 	view.set_stage("after")
-	check(view.result.after.best_id == null and view.selected_id == int(view.result.after.candidates[0].id),"after tab keeps a selectable mapped site without fabricating an unknown optimum")
-	check(view.chart.total == 0 and not view.selected().has("total_cost_per_t"),"unmeasured operation has no fabricated cost chart or true ledger")
+	check(view.result.after.best != null and str(view.result.after.best.route) == "leblanc" and view.selected_id == int(view.result.after.best_id),"after tab: the sulfate optimum only, no fabricated ammonia-process optimum")
+	check(view.selected().get("unestimated_routes", []) == ["solvay"] and view.chart.total > 0 and view.recovery_note.text == str(TranslationServer.translate("location_study.render_stage.unestimated")),"unmeasured operation: the ammonia process has no cost, the sulfate ledger is shown")
+	for stage in ["before", "after"]:
+		for alternative: Dictionary in view.result[stage].alternatives:
+			check(str(alternative.route) == "leblanc", stage + ": no ammonia-process ledger without measurements")
 	check(view.recovery_value.text == str(TranslationServer.translate("RUST_RECOVERY_PREDICTION_UNMEASURED")) and view.result.after.recovery == null,"screen does not expose true chemical recovery without measurements")
-	check(view.result.break_even.is_empty(),"dependent ammonia price crossing is withheld without observations")
+	var withheld := true
+	for row: Dictionary in view.result.break_even:
+		if not row.get("unestimated", false) or row.get("ammonia_price_per_kg") != null: withheld = false
+	check(withheld,"dependent ammonia price crossing is withheld without observations")
 	var other_id := -1
 	for candidate: Dictionary in view.result.after.candidates:
 		if candidate.id != view.selected_id:

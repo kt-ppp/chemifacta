@@ -455,21 +455,50 @@ impl Notebook {
         limits: &mut Vec<EvidenceLimitation>,
     ) -> Result<(), ResearchError> {
         use EvidenceLimitation as L;
-        let is_conversion = matches!(self.observable(evidence.source)?,
-            Observable::Measurement(m) if m.instrument == acid::PILOT_CONVERSION);
+        // CH1c-2: a claim on the absorber test is checked at the pilot by the
+        // pilot's own absorber recovery (from its inlet and exit readings).
+        let absorber_claim = self.is_absorber_baseline(baseline)?;
+        let expected = if absorber_claim {
+            acid::PILOT_NOX_RECOVERY
+        } else {
+            acid::PILOT_CONVERSION
+        };
+        let is_reading = matches!(self.observable(evidence.source)?,
+            Observable::Measurement(m) if m.instrument == expected);
         let pilot = self.sulfuric_pilot_conditions(evidence.source.record);
-        if pilot.is_none() || !is_conversion {
+        if pilot.is_none() || !is_reading {
             limits.push(L::PilotRecordRequired);
         }
-        // The claim is about burning with nitre: the pilot must be run the
-        // same way (with or without nitre) as the laboratory baseline.
-        if !pilot
-            .zip(self.sulfuric_bell_jar(baseline.source.record))
-            .is_some_and(|(p, b)| (p.nitre_per_100_sulfur > 0.0) == (b.nitre_kg > 0.0))
-        {
+        let same = if absorber_claim {
+            // The same internals as the test tower (the pilot's absorber
+            // runs at its own gas and acid).
+            pilot
+                .and_then(|p| p.absorber)
+                .zip(self.nitrous_test_conditions(baseline.source.record))
+                .is_some_and(|(a, t)| {
+                    a.contactor == t.contactor
+                        && (matches!(
+                            a.contactor,
+                            chemifacta_lab::sulfuric_acid::ContactorDesign::Packed { .. }
+                        ) || a.stages == t.stages)
+                })
+        } else {
+            // The claim is about burning with nitre: the pilot must be run
+            // the same way (with or without nitre) as the laboratory baseline.
+            pilot
+                .zip(self.sulfuric_bell_jar(baseline.source.record))
+                .is_some_and(|(p, b)| (p.nitre_per_100_sulfur > 0.0) == (b.nitre_kg > 0.0))
+        };
+        if !same {
             limits.push(L::ConditionsDiffer);
         }
         Ok(())
+    }
+
+    /// The claim's laboratory baseline is an absorber test's recovery.
+    fn is_absorber_baseline(&self, baseline: &Evidence) -> Result<bool, ResearchError> {
+        Ok(matches!(self.observable(baseline.source)?,
+            Observable::Measurement(m) if m.instrument == acid::ABSORBER_RECOVERY))
     }
 
     pub(crate) fn sulfuric_pilot_comparison_limits(
@@ -489,7 +518,12 @@ impl Notebook {
                 if pilot.unit != Unit::Fraction || measured.unit != Unit::Fraction {
                     limits.push(L::UnitMismatch);
                 }
-                if measured.instrument != acid::ANALYSIS {
+                let laboratory = if pilot.instrument == acid::PILOT_NOX_RECOVERY {
+                    acid::ABSORBER_RECOVERY
+                } else {
+                    acid::ANALYSIS
+                };
+                if measured.instrument != laboratory {
                     limits.push(L::ObservableMismatch);
                 }
                 if pilot.calibration != Calibration::Calibrated
@@ -829,8 +863,20 @@ impl SulfuricStudy {
         let (claim, prediction, baseline) = self.state.pilot_prerequisites()?;
         let id = self.state.next_evidence(notebook)?;
         let record = metadata.id;
-        let datum = measurement_reading(source, record, acid::PILOT_CONVERSION)
-            .ok_or_else(|| ResearchError::Missing("pilot conversion reading".into()))?;
+        // CH1c-2: an absorber claim reads the pilot's absorber recovery.
+        let base = notebook
+            .claim(claim)
+            .and_then(|c| c.evidence().find(|e| e.id == baseline))
+            .map(|e| e.source)
+            .ok_or_else(|| ResearchError::Missing("baseline".into()))?;
+        let instrument = match notebook.observable(base)? {
+            Observable::Measurement(m) if m.instrument == acid::ABSORBER_RECOVERY => {
+                acid::PILOT_NOX_RECOVERY
+            }
+            _ => acid::PILOT_CONVERSION,
+        };
+        let datum = measurement_reading(source, record, instrument)
+            .ok_or_else(|| ResearchError::Missing("pilot reading".into()))?;
         let mut next = notebook.clone();
         next.insert_sulfuric_pilot(source, metadata)?;
         next.link_evidence(

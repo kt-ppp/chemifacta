@@ -93,6 +93,10 @@ func advance_days(days: int) -> Dictionary:
 		NotebookWorkspace.ensure_sessions()
 		var measured: Dictionary = session.call("record_factory_recovery", NotebookWorkspace.notebook)
 		if not measured.get("ok", false): return measured
+		# CH1b/CH1c-2: the lead-chamber works' production days, as R1's
+		# factory readouts (prediction bases, not pilot evidence).
+		var acid: Dictionary = session.call("record_factory_acid", NotebookWorkspace.notebook)
+		if not acid.get("ok", false): return acid
 	changed.emit()
 	return {"ok": true, "state": state()}
 
@@ -116,6 +120,27 @@ func build_factory_conditions(candidate: int, method: String, conditions: Dictio
 		RegionWorkspace.refresh_view()
 		changed.emit()
 	return result
+
+## CH1c-2: a lead-chamber works at `candidate` of the shown region, for the
+## pilot-basis `conditions` (CH1c-1's pilot conditions); the estimate is the
+## player's records'.
+func quote_lead_chamber(candidate: int, conditions: Dictionary, capacity_factor: float = 1.0, intake: int = -1) -> Dictionary:
+	ensure_session()
+	RegionWorkspace.ensure_data()
+	return session.call("quote_lead_chamber_in", RegionWorkspace.session, RegionWorkspace.region, candidate, JSON.stringify(conditions), capacity_factor, NotebookWorkspace.notebook, intake)
+
+func build_lead_chamber(candidate: int, conditions: Dictionary, capacity_factor: float = 1.0, intake: int = -1) -> Dictionary:
+	var result: Dictionary = session.call("build_lead_chamber_in", RegionWorkspace.session, RegionWorkspace.region, candidate, JSON.stringify(conditions), capacity_factor, intake)
+	if result.get("ok", false):
+		RegionWorkspace.refresh_view()
+		changed.emit()
+	return result
+
+## CH1c-2: the shown region's lead-chamber sites (costs from the records).
+func compare_lead_chamber_sites(conditions: Dictionary, capacity_factor: float = 1.0) -> Dictionary:
+	ensure_session()
+	RegionWorkspace.ensure_data()
+	return session.call("compare_lead_chamber_sites_in", RegionWorkspace.session, RegionWorkspace.region, JSON.stringify(conditions), capacity_factor, NotebookWorkspace.notebook)
 
 ## OPS1 「休止」 / 「再開」 of a factory of `region` (its crew is disbanded or
 ## reassembled; the native planet keeps the rule).

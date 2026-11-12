@@ -26,6 +26,11 @@ fn component_name(formula: &str) -> &str {
         "ClNa" => "NaCl",
         "ClH" => "HCl",
         "Cl2Ca" => "CaCl2",
+        // CH1c-2: the lead chamber's streams in their usual order.
+        "H2O4S" => "H2SO4",
+        "HNaO4S" => "NaHSO4",
+        "NNaO3" => "NaNO3",
+        "O2S" => "SO2",
         _ => formula,
     }
 }
@@ -61,6 +66,10 @@ pub(crate) fn quote_view(quote: &FactoryQuote, day: u64, region: &Region) -> Val
         "method":method_name(quote.method),"method_code":method_code(quote.method),"construction_cost":quote.construction_silver,"sources":sources,
         "size":quote.size,"equipment_count":quote.equipment_count,"capacity_factor":quote.capacity_factor,
         "start_day":day+1,"product_kg_per_day":quote.product_kg_per_day});
+    // CH1c-2: where a sulfate works would take its acid (codes only).
+    if let Some(supply) = quote.acid_supply {
+        view["acid_supply"] = crate::economy_session::acid::acid_supply_code(supply);
+    }
     add_intakes(&mut view, quote);
     view
 }
@@ -158,6 +167,27 @@ pub(crate) fn material_label(material: Material) -> &'static str {
         Material::Nitre => source("RUST_REGIONAL_MATERIAL_NITRE"),
     }
 }
+/// CH1c-2: a stable code of a regional feed (the screen looks up its words).
+fn material_code(material: Material) -> &'static str {
+    match material {
+        Material::Salt => "salt",
+        Material::Brine => "brine",
+        Material::Limestone => "limestone",
+        Material::FuelCarbon => "fuel_carbon",
+        Material::ReducingCarbon => "reducing_carbon",
+        Material::Water => "water",
+        Material::SulfuricAcid => "sulfuric_acid",
+        Material::Sulfur => "sulfur",
+        Material::Ammonia => "ammonia",
+        Material::CarbonDioxide => "carbon_dioxide",
+        Material::Product => "product",
+        Material::SolidWaste => "solid_waste",
+        Material::LiquidWaste => "liquid_waste",
+        Material::RecoveredAcid => "recovered_acid",
+        Material::Pyrite => "pyrite",
+        Material::Nitre => "nitre",
+    }
+}
 /// Display name of a factory method (`method`). Screens match `method_code`.
 pub(crate) fn method_name(method: FactoryMethod) -> &'static str {
     match method {
@@ -202,12 +232,17 @@ pub(crate) fn industry_view(
     let operation = OperationSettings::bundled().map_err(|e| e.to_string())?;
     if let Some(runtime) = runtime {
         for factory in runtime.factories().values() {
-            let inputs: Vec<_>=factory.feeds.iter().map(|f|Ok(json!({"component":material_label(f.material),"kg_per_day":f.daily_stock.total().map_err(|e|e.to_string())?.0 as f64/1e9}))).collect::<Result<_,String>>()?;
+            // CH1c-2: `material` is the code the screen names (「硝石」).
+            let inputs: Vec<_>=factory.feeds.iter().map(|f|Ok(json!({"component":material_label(f.material),"material":material_code(f.material),"kg_per_day":f.daily_stock.total().map_err(|e|e.to_string())?.0 as f64/1e9}))).collect::<Result<_,String>>()?;
             let emissions: Vec<_> = factory
                 .outputs
                 .iter()
+                // CH1c-2: the product (soda ash or the acid) is not an
+                // emission; it goes to the warehouse.
                 .filter(|(port, _)| {
-                    port.as_str() != "product" && port.as_str() != "hydrochloric-acid"
+                    port.as_str() != factory.product().port()
+                        && port.as_str() != "product"
+                        && port.as_str() != "hydrochloric-acid"
                 })
                 .flat_map(|(_, s)| stock_rows(s))
                 .collect();
@@ -240,7 +275,14 @@ pub(crate) fn industry_view(
                 .filter(|d| d.day == runtime.day() && matches!(status, "waiting" | "stopped"))
                 .map(|d| d.reasons.iter().map(reason_view).collect())
                 .unwrap_or_default();
+            // CH1c-2: the product, and where an acid-taking works takes its
+            // next acid lot (「硫酸：倉庫の硫酸を使います」 and so on).
+            let acid_supply = runtime
+                .factory_acid_supply(factory.id)
+                .map_err(|e| e.to_string())?
+                .map_or(Value::Null, crate::economy_session::acid::acid_supply_code);
             factories.push(json!({"id":factory.id,"x_m":factory.position.x_m,"z_m":factory.position.z_m,
+                "component":factory.product().component(),"acid_supply":acid_supply,
                 "method":method_name(factory.method),"method_code":method_code(factory.method),"status":status,"reasons":reasons,"intake":intake,
                 "crew_ready_day":factory.reassembly_until(),"reassembly_days":operation.crew_reassembly_days,
                 "upkeep_per_day":factory.upkeep_silver_per_day().map_err(|e| e.to_string())?,

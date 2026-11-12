@@ -406,6 +406,9 @@ func refresh() -> void:
 			_reading_line("sulfuric_panel.result_nitre", pilot.nitre, 100.0, 2),
 			_reading_line("sulfuric_panel.result_exit_so2", pilot.exit_so2, 1.0, 3),
 			_reading_line("sulfuric_panel.result_exit_nox", pilot.exit_nox, 1.0, 3)])
+		# CH1c-2: the absorber's recovery from its inlet and exit readings.
+		if pilot.get("nox_recovery") is Dictionary:
+			pilot_result.text += "\n" + _reading_line("sulfuric_panel.result_nox_recovery", pilot.nox_recovery, 100.0, 1)
 		water_warning.visible = bool(pilot.get("water_short", false))
 	var test: Variant = state.get("absorber")
 	absorber_result.text = ""

@@ -273,6 +273,9 @@ impl SulfuricFile {
                 "nitre": reading(measurement(r, lab::PILOT_NITRE)),
                 "exit_so2": reading(measurement(r, lab::PILOT_EXIT_SO2)),
                 "exit_nox": reading(measurement(r, lab::PILOT_EXIT_NOX)),
+                // CH1c-2: the absorber's recovery from its inlet and exit
+                // readings (null without an absorber).
+                "nox_recovery": reading(measurement(r, lab::PILOT_NOX_RECOVERY)),
                 "water_short": crystals, "day": run.day, "recorded": run.record.is_some(),
                 "reagents_used": used_list(&plant_reagents(r))})
         });
@@ -639,6 +642,51 @@ impl SulfuricSession {
             self.file = file;
             Ok(json!({"ok": true, "record_id": id}))
         })())
+    }
+
+    /// CH1c-2: the operating conditions the siting and construction screens
+    /// offer for a lead-chamber works (R1's rule): the default conditions,
+    /// the pilot conditions of each verified claim, and each recorded pilot
+    /// day. All are pilot-basis conditions (chamber per 10 kg sulfur a day).
+    #[func]
+    fn operating_choices(&self, notebook: Gd<NotebookSession>) -> VarDictionary {
+        let note = notebook.bind();
+        let note = note.recovery_notebook();
+        let mut choices = vec![json!({"kind": "default",
+            "label": crate::translation::source("RUST_RECOVERY_CONDITIONS_DEFAULT"),
+            "conditions": LeadChamberPilotConditions::default()})];
+        for claim in note.claims() {
+            if !matches!(
+                note.assess_claim(claim.id).map(|a| a.stage),
+                Ok(KnowledgeStage::Verified
+                    | KnowledgeStage::Reproducible
+                    | KnowledgeStage::IndustrialEstablished)
+            ) {
+                continue;
+            }
+            if let Some(conditions) = claim
+                .evidence()
+                .find_map(|e| note.sulfuric_pilot_conditions(e.source.record))
+            {
+                choices.push(json!({"kind": "notebook",
+                    "label": crate::translation::format_source(
+                        "RUST_RECOVERY_CONDITIONS_NOTEBOOK",
+                        &[("{}", claim.statement.to_string())]),
+                    "conditions": conditions}));
+            }
+        }
+        for pilot in &self.file.pilots {
+            if let Some(conditions) = pilot
+                .record
+                .and_then(|id| note.sulfuric_pilot_conditions(id))
+            {
+                choices.push(json!({"kind": "pilot", "day": pilot.day,
+                    "label": crate::translation::format_source(
+                        "RUST_RECOVERY_CONDITIONS_PILOT", &[("{}", pilot.day.to_string())]),
+                    "conditions": conditions}));
+            }
+        }
+        dictionary(json!({"ok": true, "choices": choices}))
     }
 
     /// Estimate for pilot conditions from the player's records only.

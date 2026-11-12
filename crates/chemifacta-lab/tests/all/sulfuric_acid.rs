@@ -348,6 +348,72 @@ fn pilot_and_absorber_test_are_replayable_measurements() {
     )
     .unwrap();
     assert!(Lab::replay(&towers).is_ok());
+    // CH1c-2: with an absorber the pilot reads the absorber's inlet and
+    // derives the recovery from the inlet and exit readings; its interval
+    // holds the true recovery. Without an absorber there is no such reading.
+    let measured = &towers.steps[0].result.measurements;
+    assert_eq!(measured.len(), 7);
+    let inlet = measured
+        .iter()
+        .find(|m| m.instrument == acid::PILOT_ABSORBER_INLET)
+        .unwrap();
+    let exit = measured
+        .iter()
+        .find(|m| m.instrument == acid::PILOT_EXIT_NOX)
+        .unwrap();
+    let nox = measured
+        .iter()
+        .find(|m| m.instrument == acid::PILOT_NOX_RECOVERY)
+        .unwrap();
+    assert!((nox.value - (1.0 - exit.value / inlet.value)).abs() < 1e-12);
+    let truth = backend(&towers)
+        .into_iter()
+        .find_map(|e| match e {
+            SulfuricEvaluation::Pilot {
+                nox_recovery_fraction,
+                ..
+            } => nox_recovery_fraction,
+            _ => None,
+        })
+        .unwrap();
+    assert!(
+        (nox.value - truth).abs() <= nox.maximum_error && nox.maximum_error < 0.05,
+        "{} ± {} vs {truth}",
+        nox.value,
+        nox.maximum_error
+    );
+    assert_eq!(nox.calibration, chemifacta_lab::Calibration::Calibrated);
+    assert!(
+        record.steps[0]
+            .result
+            .measurements
+            .iter()
+            .all(|m| m.instrument != acid::PILOT_NOX_RECOVERY
+                && m.instrument != acid::PILOT_ABSORBER_INLET)
+    );
+    // A record made before the inlet meter (CH1c-1) replays as it was.
+    let mut bench = acid::sulfuric_plant_lab(9).unwrap().record().initial;
+    bench.instruments.remove(acid::PILOT_ABSORBER_INLET);
+    let mut old = Lab::new_sulfuric(bench, 9).unwrap();
+    old.execute(Operation::RunLeadChamberPilot {
+        conditions: LeadChamberPilotConditions {
+            nitre_per_100_sulfur: 4.0,
+            glover: true,
+            absorber: Some(AbsorberDesign {
+                contactor: ContactorDesign::Packed { height_m: 10.0 },
+                stages: 0,
+            }),
+            ..conditions
+        },
+    })
+    .unwrap();
+    let old = old.record();
+    assert_eq!(old.steps[0].result.measurements.len(), 5);
+    assert_eq!(
+        old.steps[0].result.measurements[..],
+        towers.steps[0].result.measurements[..5]
+    );
+    assert_eq!(Lab::replay(&old).unwrap().record(), old);
     // Absorber test: inlet/outlet readings and the derived recovery bound
     // the true recovery.
     let test = acid::run_absorber_test(&NitrousTestConditions::default(), 3).unwrap();

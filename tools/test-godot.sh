@@ -65,6 +65,8 @@ GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/r2.log" env XDG_DATA_HOME="
 grep -Fq 'R2 PASS' "$log_dir/r2.log"
 GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/ch1c1.log" env XDG_DATA_HOME="$log_dir/ch1c1-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/ch1c1_smoke_test.gd
 grep -Fq 'CH1C1 PASS' "$log_dir/ch1c1.log"
+GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/ch1c2.log" env XDG_DATA_HOME="$log_dir/ch1c2-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/ch1c2_smoke_test.gd
+grep -Fq 'CH1C2 PASS' "$log_dir/ch1c2.log"
 GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/p4a.log" env XDG_DATA_HOME="$log_dir/p4a-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/p4a_smoke_test.gd
 grep -Fq 'P4A PASS' "$log_dir/p4a.log"
 GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/p4b.log" env XDG_DATA_HOME="$log_dir/p4b-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/p4b_smoke_test.gd

@@ -10,7 +10,8 @@ static var MODES: Dictionary:
 		return {"terrain":str(TranslationServer.translate("region.modes.terrain")),"geology":str(TranslationServer.translate("region.modes.geology")),"water":str(TranslationServer.translate("region.modes.water")),"resources":str(TranslationServer.translate("region.modes.resources")),"cities":str(TranslationServer.translate("region.modes.cities")),"environment":str(TranslationServer.translate("region.modes.environment")),"transport":str(TranslationServer.translate("region.modes.transport"))}
 static var ENVIRONMENT_MODES: Dictionary:
 	get:
-		return {"water":str(TranslationServer.translate("region.environment_modes.water")), "air":str(TranslationServer.translate("region.environment_modes.air")), "land":str(TranslationServer.translate("region.environment_modes.land"))}
+		# CH1c-2: the lead chamber's SO2 and NO2, after the HCl of the air.
+		return {"water":str(TranslationServer.translate("region.environment_modes.water")), "air":str(TranslationServer.translate("region.environment_modes.air")), "air_so2":str(TranslationServer.translate("region.environment_modes.air_so2")), "air_no2":str(TranslationServer.translate("region.environment_modes.air_no2")), "land":str(TranslationServer.translate("region.environment_modes.land"))}
 @export var show_map := false
 var world: Node3D
 var viewport: SubViewport

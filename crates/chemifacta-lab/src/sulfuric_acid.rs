@@ -79,6 +79,12 @@ pub const PILOT_ACID_STRENGTH: &str = "lead-chamber-pilot-acid-strength";
 pub const PILOT_NITRE: &str = "lead-chamber-pilot-nitre";
 pub const PILOT_EXIT_SO2: &str = "lead-chamber-pilot-exit-so2";
 pub const PILOT_EXIT_NOX: &str = "lead-chamber-pilot-exit-nox";
+/// CH1c-2: the nitrogen oxides entering the pilot's absorber (as NO2,
+/// kg/day; the absorber's outlet is the exit gas, `PILOT_EXIT_NOX`), and the
+/// recovery the pilot derives from the two readings only, as the absorber
+/// test does ("回収塔の入口と出口の窒素酸化物から回収率を求めた").
+pub const PILOT_ABSORBER_INLET: &str = "lead-chamber-pilot-absorber-inlet-nox";
+pub const PILOT_NOX_RECOVERY: &str = "lead-chamber-pilot-nox-recovery";
 pub const ABSORBER_TOWER: &str = "nitrous-test-tower";
 pub const ABSORBER_INLET: &str = "nitrous-test-inlet";
 pub const ABSORBER_OUTLET: &str = "nitrous-test-outlet";
@@ -624,6 +630,10 @@ pub fn sulfuric_plant_lab(seed: u64) -> Result<Lab, LabError> {
         (PILOT_EXIT_SO2, InstrumentKind::Volume, 0.001, 0.002),
         (PILOT_EXIT_NOX, InstrumentKind::Volume, 0.001, 0.002),
         (NOX_METER, InstrumentKind::Volume, 1e-5, 1e-5),
+        // CH1c-2 [暫定]: the same flow meter as the exit gas, at the
+        // absorber's inlet. Records made before it have no such meter and
+        // replay without the reading.
+        (PILOT_ABSORBER_INLET, InstrumentKind::Volume, 0.001, 0.002),
     ] {
         bench
             .instruments
@@ -1240,7 +1250,7 @@ impl Lab {
         self.sulfuric_model()?;
         let model = process_model()?;
         let settings = conditions.settings(model)?;
-        let (_, _, m) = settings.solve(model).map_err(core_error)?;
+        let (_, state, m) = settings.solve(model).map_err(core_error)?;
         let readings = [
             (PILOT_CONVERSION, m.sulfur_to_acid_fraction, Unit::Fraction),
             (
@@ -1271,6 +1281,75 @@ impl Lab {
                 meter,
                 rng,
             )?);
+        }
+        // CH1c-2: with an absorber and its inlet meter, the recovery from the
+        // inlet and outlet (exit) readings only, with the bounds of their
+        // reading intervals (the absorber test's rule; flows, so no carrier
+        // assumption is needed).
+        if conditions.absorber.is_some()
+            && let Some(meter) = b.instruments.get(PILOT_ABSORBER_INLET)
+        {
+            let gas = state
+                .streams
+                .get("chamber-gas")
+                .ok_or_else(|| LabError::Invalid("pilot absorber inlet".into()))?;
+            let mol = |f: &str| -> Result<f64, LabError> {
+                Ok(gas
+                    .rates
+                    .amount(
+                        &model
+                            .species(f, chemifacta_core::species::Phase::Gas)
+                            .map_err(core_error)?,
+                    )
+                    .0)
+            };
+            let truth = (mol("NO")? + mol("NO2")?)
+                * model.molar_mass("NO2").map_err(core_error)?
+                * PILOT_SECONDS;
+            let inlet = crate::instruments::measure(
+                truth,
+                Unit::KilogramPerDay,
+                PILOT_VESSEL,
+                PILOT_ABSORBER_INLET,
+                b.elapsed_s,
+                meter,
+                rng,
+            )?;
+            r.measurements.push(inlet.clone());
+            let outlet = r
+                .measurements
+                .iter()
+                .find(|x| x.instrument == PILOT_EXIT_NOX)
+                .cloned()
+                .ok_or_else(|| LabError::MissingEquipment(PILOT_EXIT_NOX.into()))?;
+            if inlet.value > inlet.maximum_error {
+                let recovery = |n_in: f64, n_out: f64| 1.0 - n_out.max(0.0) / n_in;
+                let value = recovery(inlet.value, outlet.value);
+                let low = recovery(
+                    inlet.value - inlet.maximum_error,
+                    outlet.value + outlet.maximum_error,
+                );
+                let high = recovery(
+                    inlet.value + inlet.maximum_error,
+                    outlet.value - outlet.maximum_error,
+                );
+                let bound = (value - low).abs().max((high - value).abs()).max(1e-8);
+                r.measurements.push(crate::test_tower::derived_measurement(
+                    PILOT_VESSEL,
+                    PILOT_NOX_RECOVERY,
+                    b.elapsed_s,
+                    value,
+                    Unit::Fraction,
+                    bound,
+                    if inlet.calibration == Calibration::Calibrated
+                        && outlet.calibration == Calibration::Calibrated
+                    {
+                        Calibration::Calibrated
+                    } else {
+                        Calibration::Uncalibrated
+                    },
+                ));
+            }
         }
         if m.water_short {
             r.observations.push(Observation {

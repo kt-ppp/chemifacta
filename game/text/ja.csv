@@ -920,7 +920,7 @@ region.save_world.text,保存しました（第 %d 日）。
 region.save_world.text_2,地域・調査・採取した試料を保存しました。実験と施設の保存とは別の枠です。
 region.load_world.text,第 %d 日の保存から再開しました。
 region.load_world.text_2,地域と調査を保存した状態に戻しました。
-region_map.environment_note.environment_note,目安：飲み水の塩化物は 250 mg/L（WHO の味の目安）、空気の塩化水素は 20 µg/m³（米国 EPA の長期の目安）。値は簡単な計算による推定です。
+region_map.environment_note.environment_note,目安の基準：飲み水の塩化物 250 mg/L（WHO の味の目安）、空気の塩化水素 20 µg/m³（米国 EPA の長期の目安）、空気の二酸化硫黄 40 µg/m³（WHO 2021 の 24 時間値）、空気の二酸化窒素 25 µg/m³（WHO 2021 の 24 時間値）。値は簡単な計算による推定です。
 region_map.site_names.central_laboratory,中央研究所
 region_map.site_names.field_station,現地研究支所
 region_map.site_names.pilot_plant,パイロットプラント
@@ -1435,7 +1435,7 @@ RUST_INDUSTRY_ERROR_SOURCE_MISSING,輸送の出発地がありません。
 RUST_INDUSTRY_COMPARISON_UNAVAILABLE,調べたの供給元につながる輸送経路が足りず、回収前後の最安案を比べられません。調べていない供給元は使いません。
 RUST_INDUSTRY_COMPARISON_RECOVERY,アンモニアの回収率（あなたの記録からの推定）：研究前 {} ／ 研究後 {}。
 RUST_INDUSTRY_SOLVAY_UNESTIMATED,アンモニア法の費用は、この条件の回収率を測るまで見積もれません。
-RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE,{:.1}%（±{:.1}）
+RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE,{:.2}%（±{:.2}%）
 RUST_INDUSTRY_RECOVERY_UNMEASURED,まだ測っていません
 RUST_INDUSTRY_COMPARISON_SUMMARY,最安案は {}・{}（候補 {}）→ {}・{}（候補 {}）。費用 {} → {} 銀/t。燃料 {:.3} → {:.3} GJ/t。補給アンモニアの購入費 {} → {} 銀/t。{}
 RUST_INDUSTRY_COMPARISON_NO_RELOCATION,この条件では、最安の候補地は変わりません。
@@ -1987,3 +1987,27 @@ saved_text.sulfuric.rationale_precipitate,塩化バリウムの沈殿が希塩�
 saved_text.sulfuric.prediction_sulfate,選んだ条件で硫酸になる割合を、測る前に予測した
 saved_text.sulfuric.rationale_pilot,パイロットの鉛室の運転と、研究室の記録を比べた
 saved_text.sulfuric.rationale_absorber,回収塔の入口と出口の窒素酸化物から回収率を求めた
+location_study.build_controls.lead_chamber,鉛室法（硫酸）
+location_study.build_ui.notice_acid,△ 価格と費用は、ゲームのために設定した値です ／ 比較のための計算で、地域の状態は変えません ／ 製品 1 t（H₂SO₄）あたり
+location_study.lead_chamber.product,製品：硫酸（%s%%）
+location_study.lead_chamber.conditions,鉛室の運転条件
+location_study.lead_chamber.tower_used,使う（%s）
+location_study.lead_chamber.glover_used,使う
+location_study.request_construction.lead_chamber_scale,規模：基準の %s 倍（硫黄 %s kg/日）
+location_study.render_stage.above_operating_limit,推定の回収率が、この運転条件で届く上限を超えています。上限の値で計算しています。
+factory_operation.acid_supply.warehouse,硫酸：倉庫の硫酸を使います
+factory_operation.acid_supply.depot,硫酸：他の地域から届いた硫酸を使います
+factory_operation.acid_supply.merchant,硫酸：%s の商人から買います（%s 銀/kg）
+regional_inventory.acid,硫酸（%s%%）
+regional_inventory.nitre,硝石
+regional_inventory.cinder,焼鉱（酸化鉄）
+region.environment_modes.air_so2,空気の二酸化硫黄
+region.environment_modes.air_no2,空気の二酸化窒素
+region_map.environment_text.so2,二酸化硫黄 %s µg/m³（目安 %s）
+region_map.environment_text.no2,二酸化窒素 %s µg/m³（目安 %s）
+region_map.environment_text.so2_unavailable,二酸化硫黄は推定できません（排出源から遠いか、簡略化した計算の対象外です）。
+region_map.environment_text.no2_unavailable,二酸化窒素は推定できません（排出源から遠いか、簡略化した計算の対象外です）。
+RUST_SULFURIC_ERROR_NO_ACID,この条件では硫酸ができません。硝石と水蒸気の量を確かめてください。
+research_notebook.operation_text.lead_chamber_factory,鉛室法の工場の運転
+sulfuric_panel.result_nox_recovery,窒素酸化物の回収率 %s%%（±%s）
+sulfuric_panel.instrument_nox_recovery,窒素酸化物の回収率

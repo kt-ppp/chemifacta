@@ -1934,6 +1934,11 @@ fn known_factory_quote(
         "equipment_count":quote.equipment_count,"capacity_factor":quote.capacity_factor,
         "start_day":day+1,"product_kg_per_day":quote.product_kg_per_day,
         "sources":sources,"prediction":prediction,"economics_available":false});
+    // CH1c-2: where a sulfate works would take its acid (a code; the screen
+    // writes 「硫酸：倉庫の硫酸を使います」 and so on).
+    view["acid_supply"] = quote
+        .acid_supply
+        .map_or(Value::Null, acid::acid_supply_code);
     // OPS1: the public water intake choices (mapped water bodies, natural
     // flow, the planned withdrawal and freight) and the upkeep.
     crate::regional_view::add_intakes(&mut view, quote);
@@ -2305,6 +2310,10 @@ fn coded_failure(kind: &str, message: &str) -> VarDictionary {
         dictionary(
             json!({"ok": false, "error": {"kind": kind, "code": "export_not_bought", "message": message}}),
         )
+    } else if message == crate::translation::source("RUST_SULFURIC_ERROR_NO_ACID") {
+        dictionary(
+            json!({"ok": false, "error": {"kind": kind, "code": "no_acid", "message": message}}),
+        )
     } else {
         failure(kind, message)
     }
@@ -2341,6 +2350,7 @@ fn response(r: Result<Value, String>) -> VarDictionary {
                 crate::translation::source("RUST_REGION_ERROR_FACTORY_SITE"),
                 crate::translation::source("RUST_REGIONAL_ERROR_SITE_TOO_LOW"),
                 crate::translation::source("RUST_ECONOMY_ERROR_EXPORT_NOT_BOUGHT"),
+                crate::translation::source("RUST_SULFURIC_ERROR_NO_ACID"),
             ]
             .contains(&e.as_str())
                 || e.starts_with(crate::translation::lead("RUST_ECONOMY_ERROR_FUNDS"))
