@@ -594,6 +594,10 @@ impl EconomySession {
                         .map_err(regional_error)?),
                 "reproduced":comparison.recorded.map(|r| matches!(r.1,
                     chemifacta_industry::lead_chamber::RecordedConversion::Reproduced)),
+                // CH1c-2.1: the recorded 「硫酸になる割合」 is above what these
+                // conditions reach; the costs are those of the limit.
+                "above_operating_limit":comparison.recorded.map(|r| matches!(r.1,
+                    chemifacta_industry::lead_chamber::RecordedConversion::AboveOperatingLimit)),
                 // CH1c-2: 「製品：硫酸（{値}%）」 at the recorded conversion
                 // (the plan the costs use; null without an estimate).
                 "product_acid_mass_fraction":comparison.recorded.map(|r| r.2)}))

@@ -1741,6 +1741,23 @@ impl EconomySession {
             .map_err(planet_error)?;
         Ok(planet)
     }
+    /// CH1c-2.1: the freight network of region `region` of today (its public
+    /// map and the lines built there, less the links closed today): the
+    /// network a quote or an old factory of that region routes over. Read
+    /// only.
+    pub(crate) fn region_freight_network(
+        &self,
+        world: &Gd<WorldSession>,
+        region: i64,
+    ) -> Result<chemifacta_logistics::Network, String> {
+        let number = region_number(region)?;
+        let planet = self.assembled(world)?;
+        let state = planet.region(number).map_err(planet_error)?;
+        state
+            .industry()
+            .freight_network(state.region())
+            .map_err(regional_error)
+    }
     /// T1b: region 1 as its world session holds it now (the region's freight
     /// network of today is built from it).
     fn home_region(&self) -> Result<chemifacta_world::Region, String> {

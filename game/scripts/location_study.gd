@@ -343,7 +343,7 @@ static func lead_stage(compared: Dictionary) -> Dictionary:
 			item["flows"] = flows
 			if best == null: best = item.id
 		candidates.append(item)
-	return {"candidates": candidates, "best_id": best, "best": null, "prediction": compared.get("prediction", {}), "product_acid_mass_fraction": compared.get("product_acid_mass_fraction"), "lead": true}
+	return {"candidates": candidates, "best_id": best, "best": null, "prediction": compared.get("prediction", {}), "product_acid_mass_fraction": compared.get("product_acid_mass_fraction"), "above_operating_limit": compared.get("above_operating_limit") == true, "lead": true}
 
 func _build_details(parent: Node) -> void:
 	var panel := View.panel(parent,tr("location_study.build_details.panel"),320)
@@ -463,6 +463,12 @@ func refresh() -> void:
 		var synchronized: Dictionary = session.synchronize_world(RegionWorkspace.view_session())
 		if not synchronized.get("ok", false):
 			_show_error(synchronized)
+			return
+		# CH1c-2.1: the freight costs are those of the region's own network
+		# (built pipelines and wagonways included), as the note says.
+		var routed: Dictionary = SandboxWorkspace.synchronize_comparison_transport(session)
+		if not routed.get("ok", false):
+			_show_error(routed)
 			return
 	if lead_mode() and not map_data.is_empty():
 		_refresh_lead(started)
@@ -608,12 +614,18 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 	var estimate: Variant = stage.get("recovery_estimate_text")
 	if stage.get("lead", false):
 		# CH1c-2: the estimate the lead chamber's costs use, or why none.
-		if not item.is_empty(): recovery_note.text = lead_prediction_text(stage.get("prediction", {}))
+		if not item.is_empty():
+			recovery_note.text = lead_prediction_text(stage.get("prediction", {}))
+			# CH1c-2.1: costed at the limit of the chosen conditions (as the
+			# ammonia process's note below).
+			limit_note.text = tr("location_study.render_stage.above_operating_limit_lead")
+			limit_note.visible = item.has("total_cost_per_t") and bool(stage.get("above_operating_limit", false))
 	elif stage.get("unestimated", false) and (item.get("unestimated", false) or not item.get("unestimated_routes", []).is_empty()):
 		recovery_note.text = tr("location_study.render_stage.unestimated")
 	elif str(item.get("route", "")) == "solvay" and item.has("total_cost_per_t") and estimate != null:
 		recovery_note.text = tr("location_study.render_stage.recovery_estimate") % str(estimate)
 		# LOC1 6 章 3: costed at the limit of the chosen conditions.
+		limit_note.text = tr("location_study.render_stage.above_operating_limit")
 		limit_note.visible = bool(stage.get("above_operating_limit", false))
 	recovery_note.visible = not recovery_note.text.is_empty()
 

@@ -142,6 +142,13 @@ func compare_lead_chamber_sites(conditions: Dictionary, capacity_factor: float =
 	RegionWorkspace.ensure_data()
 	return session.call("compare_lead_chamber_sites_in", RegionWorkspace.session, RegionWorkspace.region, JSON.stringify(conditions), capacity_factor, NotebookWorkspace.notebook)
 
+## CH1c-2.1: sets the soda comparison `industry` (an IndustrySession) to the
+## freight network of the shown region: the public map and the lines built.
+func synchronize_comparison_transport(industry: RefCounted) -> Dictionary:
+	ensure_session()
+	RegionWorkspace.ensure_data()
+	return industry.call("synchronize_transport", session, RegionWorkspace.session, RegionWorkspace.region)
+
 ## OPS1 「休止」 / 「再開」 of a factory of `region` (its crew is disbanded or
 ## reassembled; the native planet keeps the rule).
 func pause_factory(region: int, factory: int) -> Dictionary:
