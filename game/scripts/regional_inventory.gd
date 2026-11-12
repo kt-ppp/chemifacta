@@ -80,7 +80,7 @@ func refresh() -> void:
 				reasons.add_child(View.label(str(line[0]), str(line[1]), true))
 		if id != selected_factory: continue
 		factory_details.add_child(View.label(tr("regional_inventory.refresh.label") % [float(factory.get("x_m", 0))/1000.0, float(factory.get("z_m", 0))/1000.0], "MonoLabel"))
-		factory_details.add_child(View.label(tr("regional_inventory.refresh.label_2") % [Formula.format_formula(str(factory.get("component", "Na2CO3")), 0), rate_quantity(float(factory.get("product_kg_per_day", 0)))], "MonoLabel", true))
+		factory_details.add_child(View.label(tr("regional_inventory.refresh.label_2") % [Formula.format_formula(str(factory.get("component", "Na2CO3")), 0), quantity(float(factory.get("product_kg_per_day", 0)))], "MonoLabel", true))
 		# CH1c-2: where a sulfate works takes its next acid.
 		var acid_line := acid_supply_text(factory.get("acid_supply"), RegionWorkspace.city_name(shown_region()))
 		if not acid_line.is_empty():
@@ -109,9 +109,9 @@ func refresh() -> void:
 				actual.name = "FactoryRecoveryActual_%d" % id
 				factory_details.add_child(actual)
 		for stream: Dictionary in factory.get("inputs", []):
-			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_3") % [stream_name(stream), rate_quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
+			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_3") % [stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
 		for stream: Dictionary in factory.get("emissions", []):
-			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_4") % [stream_name(stream), rate_quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
+			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_4") % [stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
 		if factory.get("ammonia_recovery_conditions") is Dictionary:
 			var conditions: Dictionary = factory.ammonia_recovery_conditions
 			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_5"), "SectionTitle"))
@@ -148,7 +148,7 @@ func refresh() -> void:
 				export_button.disabled = true
 				export_button.tooltip_text = not_bought_text(component)
 	for item: Dictionary in stock:
-		var ore_row := View.label("%s  %s" % [MinePanel.item_name(str(item.cargo)), rate_quantity(float(item.kg))], "MonoLabel", true)
+		var ore_row := View.label("%s  %s" % [MinePanel.item_name(str(item.cargo)), quantity(float(item.kg))], "MonoLabel", true)
 		ore_row.name = "WarehouseOre_" + str(item.cargo)
 		warehouse_rows.add_child(ore_row)
 	var receipt: Variant = _latest_sale(false)
@@ -310,15 +310,7 @@ static func ore_stock(read: Dictionary) -> Array:
 	return items
 
 static func quantity(kg: float) -> String:
-	return Bar.grouped("%.3f" % kg) + " kg"
-
-## MINE1b: a quantity a day ("製品 … %s/日"), a whole number of kg with
-## thousands separators (「593 kg」). From 0.01 kg up to 1 kg a day keeps two
-## decimals, so a small flow does not read as 0.
-static func rate_quantity(kg: float) -> String:
-	var whole := roundi(kg)
-	if whole == 0 and kg >= 0.01: return Bar.grouped("%.2f" % kg) + " kg"
-	return Bar.grouped(str(whole)) + " kg"
+	return Bar.mass_text(kg)
 
 ## MINE1b: the procurement lines of a works' feeds (`factory_supplies_in`):
 ## 「{品目}：倉庫の{品目}を使います」, 「{品目}：鉱床から直接運びます」 or

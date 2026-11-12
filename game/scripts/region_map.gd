@@ -898,7 +898,7 @@ func environment_text(point: Dictionary) -> String:
 		lines.append(tr(keys[0]) % [_number(float(value)), guide] if value != null else tr(keys[1]))
 		if value != null and reference != null and float(value) > float(reference): lines.append(tr("region_map.environment_text.text_6"))
 	else:
-		lines.append(tr("region_map.environment_text.text_9") % float(point.get("mass_kg", 0)))
+		lines.append(tr("region_map.environment_text.text_9") % Bar.mass_number(float(point.get("mass_kg", 0))))
 	return "\n".join(lines)
 
 func _draw_environment() -> void:

@@ -1004,7 +1004,7 @@ region_map.environment_text.text_5,pH は推定できません（この水は、
 region_map.environment_text.text_6,目安を超えています。
 region_map.environment_text.text_7,塩化水素 %s µg/m³（目安 20 µg/m³）
 region_map.environment_text.text_8,塩化水素は推定できません（排出源から遠いか、簡略化した計算の対象外です）。
-region_map.environment_text.text_9,処分場の堆積 %.3f kg
+region_map.environment_text.text_9,処分場の堆積 %s kg
 region_map.draw_water_legend.legend,川の塩化物（mg/L）
 region_workspace.accept.last_error,この操作はいまはできません。
 region_workspace.save_world.message,データに問題が見つかりました。直前の保存から再開してください。
@@ -1391,7 +1391,7 @@ RUST_ECONOMY_ERROR_WAREHOUSE_FULL,倉庫に入りきりません。
 RUST_ECONOMY_ERROR_REAGENT_EMPTY,この試薬は残っていません。
 RUST_ECONOMY_ERROR_REAGENT_QUANTITY,使う量を、残量の範囲で指定してください。
 RUST_ECONOMY_ERROR_EQUIPMENT_LIMIT,これ以上の設備は置けません。
-RUST_ECONOMY_ERROR_EXPORT_CAPACITY,輸出商はこれ以上買い取れません（今月の上限 {monthly_cap_kg:.3} kg）。
+RUST_ECONOMY_ERROR_EXPORT_CAPACITY,輸出商はこれ以上買い取れません（今月の上限 {monthly_cap_kg} kg）。
 RUST_ECONOMY_ERROR_EXPORT_NOT_BOUGHT,%s の輸出商は %s を買い取りません。港までの運賃が、遠くの市場での値段を上回るためです。
 RUST_ECONOMY_ERROR_FUNDS,資金が足りません（必要 {} 銀 ／ 現在 {} 銀）。
 RUST_WORLD_ERROR_SURVEY_POSITION,ここは調査できません。
@@ -1555,8 +1555,8 @@ pH {ph:.2}
 RUST_RECOVERY_LAB_MEASURED,"
 回収したアンモニア {:.6} mol ／ 仕込んだ塩化アンモニウム {:.3} mol ＝ 回収率 {:.2}%"
 RUST_RECOVERY_PILOT_SUMMARY,"回収率 {:.2}%
-アンモニアの損失 {:.5} kg/日
-排ガスへの損失 {:.5} kg/日
+アンモニアの損失 {ammonia_loss} kg/日
+排ガスへの損失 {vent_loss} kg/日
 回収に使う熱 {:.3} kW"
 RUST_RECOVERY_TOWER_CONCENTRATIONS,"入口の濃度 {:.6} mol/kg-water
 出口の濃度 {:.6} mol/kg-water"

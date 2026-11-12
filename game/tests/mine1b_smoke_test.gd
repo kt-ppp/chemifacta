@@ -103,12 +103,8 @@ func run() -> void:
 
 ## Sentences and formats that need no screen.
 func statics() -> void:
-	check(Inventory.rate_quantity(593.4) == "593 kg", "593.4 kg a day is 593 kg: " + Inventory.rate_quantity(593.4))
-	check(Inventory.rate_quantity(1234.5) == "1,235 kg", "thousands separator: " + Inventory.rate_quantity(1234.5))
-	check(Inventory.rate_quantity(0.0) == "0 kg", "zero: " + Inventory.rate_quantity(0.0))
-	check(Inventory.rate_quantity(0.4) == "0.40 kg", "a flow under 1 kg a day does not read as 0: " + Inventory.rate_quantity(0.4))
-	check(Inventory.rate_quantity(0.0000004) == "0 kg", "a flow below 0.01 kg a day: " + Inventory.rate_quantity(0.0000004))
-	check(Inventory.rate_quantity(953.9) == "954 kg", "953.9 kg: " + Inventory.rate_quantity(953.9))
+	for pair: Array in [[593.4, "593 kg"], [1234.6, "1,235 kg"], [10.0, "10 kg"], [9.996, "10.00 kg"], [3.249, "3.25 kg"], [0.4, "0.40 kg"], [0.0, "0.00 kg"], [0.0000004, "0.00 kg"], [953.9, "954 kg"], [1234567.0, "1,234,567 kg"]]:
+		check(Inventory.quantity(pair[0]) == pair[1], "mass %s kg is %s: %s" % [pair[0], pair[1], Inventory.quantity(pair[0])])
 	var refusals := {"not_surveyed": "mine.panel.no_deposit", "unsupported_mineral": "mine.error.unsupported_mineral", "already_mined": "mine.error.already_mined", "no_route": "mine.error.no_route", "factory_site": "mine.error.factory_site", "invalid_rate": "RUST_COMMON_ERROR_DATA"}
 	for code: String in refusals:
 		check(MinePanel.error_text({"error": {"kind": "mine", "code": code}}) == tr(refusals[code]), "refusal " + code)
@@ -218,7 +214,7 @@ func works_and_warehouse(study: Dictionary) -> void:
 	for child in inventory.factory_details.get_children():
 		if child is Label and ((child as Label).text.begins_with(words.input_prefix) or (child as Label).text.begins_with(words.emission_prefix)):
 			var amount := (child as Label).text.get_slice(" ", 2) if (child as Label).text.count(" ") >= 3 else ""
-			check((child as Label).text.ends_with(words.per_day) and (not (child as Label).text.contains(".") or amount.begins_with("0.")), "quantity a day is whole kg (two decimals only below 1): " + (child as Label).text)
+			check((child as Label).text.ends_with(words.per_day) and (not amount.contains(".") or (float(amount.replace(",", "")) < 10.0 and amount.length() - amount.find(".") == 3)), "quantity a day is whole kg from 10, two decimals below: " + (child as Label).text)
 	clean(inventory, "works detail")
 	await scroll_to(inventory.find_child("FactorySupply_%d_%d" % [works, shown.size() - 1], true, false))
 	await shot("supply-lines")

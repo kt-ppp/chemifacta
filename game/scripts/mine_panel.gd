@@ -20,9 +20,8 @@ const ITEM_KEYS := {"limestone": "RUST_REGIONAL_MATERIAL_LIMESTONE", "coal": "RU
 	"salt": "RUST_REGIONAL_MATERIAL_SALT", "ammonia_pressure": "RUST_REGIONAL_MATERIAL_AMMONIA",
 	"carbon_dioxide": "RUST_REGIONAL_MATERIAL_CO2", "water": "RUST_REGIONAL_MATERIAL_WATER",
 	"brine": "RUST_REGIONAL_MATERIAL_BRINE"}
-## The status codes of a mine -> catalog keys (OPS1's sentences). TODO(仮):
-## `mine.status.stopped` 「停止中」 (a stop for exhaustion or a closed road) and
-## `mine.rate.apply` 「変更する」 are provisional words; the coordinator decides.
+## The status codes of a mine -> catalog keys (OPS1's sentences; `mine.status.stopped`
+## 「停止中」 is the state of a stop for exhaustion, a full or closed road).
 const STATUS_KEYS := {"running": "regional_inventory.refresh.running", "paused": "factory_operation.status.paused",
 	"reassembling": "factory_operation.status.reassembling", "stopped_funds": "factory_operation.status.stopped_funds",
 	"stopped": "mine.status.stopped"}

@@ -545,7 +545,7 @@ func sell_market() -> void:
 	var dialog := ConfirmationDialog.new()
 	dialog.title = tr("facility.build_ui.button_9")
 	# The pilot facility is the central laboratory's, in region 1 (W3).
-	dialog.dialog_text = tr("facility.sell_market.dialog_dialog_text") % [quote.component, "%.3f kg" % float(quote.mass_kg.value), RegionWorkspace.city_name(1), Bar.money(int(quote.amount)), "%.2f%%" % (float(quote.purity.value) * 100), int(quote.transport_days)]
+	dialog.dialog_text = tr("facility.sell_market.dialog_dialog_text") % [quote.component, Bar.mass_text(float(quote.mass_kg.value)), RegionWorkspace.city_name(1), Bar.money(int(quote.amount)), "%.2f%%" % (float(quote.purity.value) * 100), int(quote.transport_days)]
 	dialog.get_ok_button().text = tr("facility.build_ui.button_9")
 	dialog.get_cancel_button().text = tr("facility.sell_market.button")
 	View.style_dialog(dialog, theme)
@@ -561,7 +561,7 @@ func sell_market() -> void:
 func _market_result() -> void:
 	var sale: Variant = SandboxWorkspace.state().get("latest_market_sale")
 	if sale is Dictionary:
-		status.text = tr("facility.market_result.status_text") % [sale.component, "%.3f kg" % float(sale.mass_kg), Bar.money(int(sale.amount))]
+		status.text = tr("facility.market_result.status_text") % [sale.component, Bar.mass_text(float(sale.mass_kg)), Bar.money(int(sale.amount))]
 
 
 func show_balances() -> void:

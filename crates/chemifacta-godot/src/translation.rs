@@ -205,6 +205,28 @@ fn unescape(text: &str) -> String {
     output
 }
 
+/// A mass in kg as the screens show it (docs/godot/MINE1b.md): 10 or more is a
+/// whole number with thousands separators ("1,234"), under 10 has two
+/// decimals ("3.25"). The GDScript twin is `sandbox_bar.gd` `mass_number`.
+pub(crate) fn mass_number(kg: f64) -> String {
+    if kg.abs() < 10.0 {
+        return format!("{kg:.2}");
+    }
+    let digits = format!("{:.0}", kg.abs());
+    let mut grouped = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index) % 3 == 0 {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    if kg < 0.0 {
+        format!("-{grouped}")
+    } else {
+        grouped
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -324,5 +346,16 @@ mod tests {
         assert_eq!(rows[1], ["A", "x, \"y\"\nz"]);
         assert_eq!(rows[2], ["B", "plain"]);
         assert_eq!(unescape(r"a\nb\\c\q"), "a\nb\\c\\q");
+    }
+
+    #[test]
+    fn masses_are_whole_from_ten_kg_and_two_decimals_below() {
+        assert_eq!(mass_number(1234.6), "1,235");
+        assert_eq!(mass_number(593.4), "593");
+        assert_eq!(mass_number(10.0), "10");
+        assert_eq!(mass_number(3.249), "3.25");
+        assert_eq!(mass_number(0.0), "0.00");
+        assert_eq!(mass_number(0.000_01), "0.00");
+        assert_eq!(mass_number(1_234_567.0), "1,234,567");
     }
 }

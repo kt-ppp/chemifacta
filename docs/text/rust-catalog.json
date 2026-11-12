@@ -384,13 +384,13 @@
   },
   {
     "key": "RUST_ECONOMY_ERROR_EXPORT_CAPACITY",
-    "text": "輸出商はこれ以上買い取れません（今月の上限 {monthly_cap_kg:.3} kg）。",
+    "text": "輸出商はこれ以上買い取れません（今月の上限 {monthly_cap_kg} kg）。",
     "references": [
       "crates/chemifacta-godot/src/economy_session.rs:2079",
       "crates/chemifacta-godot/src/economy_session.rs:2154"
     ],
     "placeholders": [
-      "{monthly_cap_kg:.3}"
+      "{monthly_cap_kg}"
     ]
   },
   {
@@ -1736,14 +1736,14 @@
   },
   {
     "key": "RUST_RECOVERY_PILOT_SUMMARY",
-    "text": "回収率 {:.2}%\nアンモニアの損失 {:.5} kg/日\n排ガスへの損失 {:.5} kg/日\n回収に使う熱 {:.3} kW",
+    "text": "回収率 {:.2}%\nアンモニアの損失 {ammonia_loss} kg/日\n排ガスへの損失 {vent_loss} kg/日\n回収に使う熱 {:.3} kW",
     "references": [
       "crates/chemifacta-godot/src/recovery_session.rs:132"
     ],
     "placeholders": [
       "{:.2}",
-      "{:.5}",
-      "{:.5}",
+      "{ammonia_loss}",
+      "{vent_loss}",
       "{:.3}"
     ]
   },
