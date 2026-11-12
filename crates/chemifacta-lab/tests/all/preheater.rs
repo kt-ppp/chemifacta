@@ -270,3 +270,175 @@ fn pilot_readings_follow_the_preheater() {
         serde_json::from_str(&serde_json::to_string(&three).unwrap()).unwrap();
     assert_eq!(back, three);
 }
+
+// ---- R3a: no pre-heater is the pre-R3a still, bit for bit ----------------
+//
+// Reference values computed with the pre-R3a code (main 79b4019) in the dev
+// profile of `tools/test-rust.sh` (lab at opt-level 0, core/process at 1).
+// The pre-heater must not change a single bit when `preheater_stages` is 0
+// (docs/core/R3a.md 8 and 12).
+
+fn fnv(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+        (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
+fn r1_evaluation(
+    record: &ExperimentRecord,
+) -> chemifacta_lab::ammonia_recovery::RecoveryEvaluation {
+    record
+        .steps
+        .iter()
+        .flat_map(|s| &s.result.warnings)
+        .find_map(|w| match w {
+            Warning::AmmoniaRecovery(e) => Some(e.clone()),
+            _ => None,
+        })
+        .unwrap()
+}
+
+#[test]
+fn zero_trays_lab_matches_pre_r3a_bits() {
+    use chemifacta_lab::ammonia_recovery::*;
+    let c = RecoveryConditions {
+        lime_stoichiometric_ratio: 1.1,
+        temperature_k: 373.15,
+        stages: 12,
+        steam_ratio_kg_per_kg_water: 1.0,
+        contact_time_s: 1800.0,
+        ..Default::default()
+    };
+    let mut lab = recovery_lab(10).unwrap();
+    distill(&mut lab, &c).unwrap();
+    let e = r1_evaluation(&lab.record());
+    let dose = (INITIAL_ACID_MOL - e.recovery_fraction * INITIAL_AMMONIUM_MOL - 1e-5)
+        / chemifacta_lab::ammonia_recovery::TITRANT_MOL_PER_M3;
+    titrate(&mut lab, dose).unwrap();
+    let m = calculate_recovery(&mut lab, (dose * 1e8).round() / 1e8)
+        .unwrap()
+        .measurements
+        .remove(0);
+    assert_eq!(e.recovery_fraction.to_bits(), 0x3fe3_5a74_a0ab_e102);
+    assert_eq!(e.heat_required_j.to_bits(), 0x4111_b20b_917c_6e97);
+    assert_eq!(e.steam_kg.to_bits(), 0x3fb9_9999_9999_999a);
+    assert_eq!(e.residual_ammonia_mol.to_bits(), 0x3f70_300e_8e80_27ab);
+    assert_eq!(m.value.to_bits(), 0x3fe3_62b6_ae7d_566e);
+    // The whole record (operations, results, final bench) as before R3a.
+    assert_eq!(
+        fnv(&serde_json::to_vec(&lab.record()).unwrap()),
+        0x2377_5f27_eae9_0eb9
+    );
+}
+
+#[test]
+fn zero_trays_pilot_matches_pre_r3a_bits() {
+    use chemifacta_lab::ammonia_recovery::{ContactorDesign, run_pilot};
+    let mut packed = RecoveryConditions::improved();
+    packed.contactor = Some(ContactorDesign::Packed { height_m: 4.0 });
+    packed.absorber.contactor = Some(ContactorDesign::Packed { height_m: 4.0 });
+    for (conditions, digest, recovery, heat) in [
+        (
+            RecoveryConditions::improved(),
+            0x0e31_1321_6bdc_3d84_u64,
+            0x3fec_22f7_d410_a4b2_u64,
+            0x4164_d10f_47ce_7710_u64,
+        ),
+        (
+            packed,
+            0x38e0_0785_3a8c_d49e,
+            0x3fee_52f1_3a76_c17a,
+            0x4164_d20f_9de2_34d0,
+        ),
+    ] {
+        let pilot = run_pilot(&conditions, 100.0, 7).unwrap();
+        let e = pilot.evaluation().unwrap();
+        assert_eq!(e.recovery_fraction.to_bits(), recovery);
+        assert_eq!(e.heat_required_j.to_bits(), heat);
+        assert_eq!(e.steam_kg.to_bits(), 0x4008_0000_0000_0001);
+        assert_eq!(fnv(&serde_json::to_vec(pilot.record()).unwrap()), digest);
+    }
+}
+
+#[test]
+fn zero_trays_factory_matches_pre_r3a_bits() {
+    use chemifacta_lab::ammonia_recovery::{AbsorberConditions, ContactorDesign};
+    use chemifacta_process::{
+        ProcessModel,
+        soda::{SodaRoute, SodaSettings},
+    };
+    let model = ProcessModel::soda().unwrap();
+    let packed = Some(ContactorDesign::Packed { height_m: 4.0 });
+    let sieve = RecoveryConditions {
+        contactor: Some(ContactorDesign::SieveTray),
+        absorber: AbsorberConditions {
+            contactor: Some(ContactorDesign::SieveTray),
+            ..Default::default()
+        },
+        ..RecoveryConditions::default()
+    };
+    let r2_best = RecoveryConditions {
+        contactor: packed,
+        lime_stoichiometric_ratio: 1.1,
+        temperature_k: 373.15,
+        stages: 0,
+        stage_efficiency: 0.65,
+        steam_ratio_kg_per_kg_water: 0.3,
+        contact_time_s: 1800.0,
+        absorber: AbsorberConditions {
+            contactor: packed,
+            stages: 0,
+            ..AbsorberConditions::default()
+        },
+        ..RecoveryConditions::default()
+    };
+    // (recovery, limestone kg/t, fuel GJ/t, fuel carbon kg/t, cost/t)
+    for (conditions, expected) in [
+        (
+            sieve,
+            [
+                0x3fc3_4eda_8b19_89ff_u64,
+                0x4092_33ff_e8fe_be99,
+                0x403c_68d6_a7c0_a3d8,
+                0x408b_191b_ad00_532c,
+                0x4074_236e_973d_fab8,
+            ],
+        ),
+        (
+            r2_best,
+            [
+                0x3fee_4de5_e6b5_f1cb,
+                0x4092_6187_add3_c005,
+                0x403c_80cc_218f_45e4,
+                0x408b_2ff6_0447_cdc1,
+                0x4066_eb5e_edd4_f476,
+            ],
+        ),
+        (
+            RecoveryConditions::improved(),
+            [
+                0x3fed_0381_2868_00c7,
+                0x4092_6187_add3_c005,
+                0x403c_80cc_218f_45e4,
+                0x408b_2ff6_0447_cdc1,
+                0x4067_ce82_8b4e_a22c,
+            ],
+        ),
+    ] {
+        let settings = SodaSettings {
+            ammonia_recovery_conditions: Some(conditions),
+            ..SodaSettings::default()
+        };
+        let (_, _, k) = settings.solve(&model, SodaRoute::Solvay).unwrap();
+        let actual = [
+            k.ammonia_recovery_fraction.unwrap(),
+            k.raw_materials_kg_per_t["CaCO3"],
+            k.fuel_energy_gj_per_t,
+            k.raw_materials_kg_per_t["fuel-carbon"],
+            k.provisional_cost_per_t,
+        ]
+        .map(f64::to_bits);
+        assert_eq!(actual, expected);
+        assert_eq!(k.preheater_co2_kg_per_t, None);
+    }
+}

@@ -658,9 +658,11 @@ impl AmmoniaRecoveryModel {
                 ];
                 let charged = residual.amount(&lime).0;
                 // R3: a pre-heater can leave the liquor acidic (NH4Cl that
-                // lost NH3); the lime neutralises that acid first.
+                // lost NH3); the lime neutralises that acid first. Only after
+                // a pre-heater: without one, the trace H+ of a feed (e.g. the
+                // carbonating tower's equilibrium) stays as before R3a.
                 let hydrogen = species("H+", Phase::Aqueous)?;
-                if residual.amount(&hydrogen).0 > 0.0 {
+                if preheating && residual.amount(&hydrogen).0 > 0.0 {
                     let neutralise = reaction(
                         vec![Term::new(hydrogen, 2), ca_oh()],
                         vec![

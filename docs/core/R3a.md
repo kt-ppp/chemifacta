@@ -75,7 +75,7 @@ S1 ＝ H. Schreib, *Traité de la fabrication de la soude d'après le procédé 
 
 ### 2.3 石灰の段
 
-PROC3 の炭酸が先の規則（`LimeChemistry::CarbonateFirst`）のまま。液に H+ があるときだけ、その中和（2H+ + Ca(OH)2）を先にする。`lime_required_mol` は予熱後の NH4+ に対する倍率。旧の規則（`Legacy`、旧保存）と予熱部は組み合わせない（エラー）。予熱部の NH3 は石灰の段の NH3 と同じ吸収塔のモデルへ（担体は全蒸気）。予熱部の CO2 は `recovered` の CO2(g) として出し、下流で全量吸収される [簡略化：既存の CO2 吸収と同じ]。
+PROC3 の炭酸が先の規則（`LimeChemistry::CarbonateFirst`）のまま。**予熱部を通った液に** H+ があるときだけ、その中和（2H+ + Ca(OH)2）を先にする（予熱部がないときは、母液の微量の H+ を R3a 前と同じくそのまま残す：12.1）。`lime_required_mol` は予熱後の NH4+ に対する倍率。旧の規則（`Legacy`、旧保存）と予熱部は組み合わせない（エラー）。予熱部の NH3 は石灰の段の NH3 と同じ吸収塔のモデルへ（担体は全蒸気）。予熱部の CO2 は `recovered` の CO2(g) として出し、下流で全量吸収される [簡略化：既存の CO2 吸収と同じ]。
 
 ### 2.4 API（core）
 
@@ -164,7 +164,7 @@ PROC3 の炭酸が先の規則（`LimeChemistry::CarbonateFirst`）のまま。�
   - `CalculateAmmoniaAmount{absorber, titrant, initial_acid_mol, titrant_mol_per_m3, endpoint_tolerance_mol, endpoint_volume_m3, sample_volume_m3}`：その瓶のアンモニアを試料の体積あたり（g/L ＝ kg/m³、`Unit::KilogramPerCubicMetre`）。その瓶の最初の滴下の前と最後の滴下の後のビュレットの読み、その瓶の pH の読み（3.8〜5.5）、入力した終点だけから計算（R1 の規則。在庫・真値を読まない）。その瓶に触れる物理操作が pH の後にあれば拒否。最大誤差 ＝ (読み 2 回の誤差 × c + 終点法の許容差 0.00005 mol) × M(NH3)/V。
   - `RunPreheaterPilot{…, conditions}`：パイロット 1 バッチ（母液の水 10 kg）。石灰は予熱後の NH4+ に倍率をかけて計量（工場の計量と同じ）。読み（[暫定] の計器）：`pilot-preheater-co2`（予熱部で追い出した CO2、kg/日、分解能 0.001・乱雑 ±0.005、R1 と同じくバッチの運転時間から換算）、`pilot-lime-stage-carbonate`（石灰を入れる段の液の炭酸を CO2 として g/L、0.01・±0.02）、`pilot-limestone-per-t`（Ca と C の収支からの石灰石 kg/t：max(石灰の計量, ½ 結合 ＋ 液の炭酸)/0.965、製品 ＝ ½ 結合、0.1・±1）。
 - 観察のコード：`WhitePrecipitateFormed`（「白い沈殿ができた」）、`NoPrecipitateFormed`（「沈殿はできなかった」）。BaCO3 の量は既存の `Filter` と天秤の `Measure`。
-- 熱：既存の流儀（研究室の熱の代理は等温の湯浴で閉じ、core の熱は `RecoveryEvaluation` に残す）。**BaCO3(s) の熱データは足していない**：研究室の熱の代理は Cp の欠けた種を水の Cp の質量比で扱う（M3c の既存の規則）ため不要で、`data/thermo.toml` に足すと研究室の manifest の指紋が変わり、既存の記録が再生できなくなるため（承認時の「NBS の値を足す」から変えた点）。
+- 熱：既存の流儀（研究室の熱の代理は等温の湯浴で閉じ、core の熱は `RecoveryEvaluation` に残す）。**BaCO3(s) の熱データは足していない**（コーディネーターが承認）：研究室の熱の代理は Cp の欠けた種を水の Cp の質量比で扱う（M3c の既存の規則）ため不要で、`data/thermo.toml` に足すと研究室の manifest の指紋（熱化学のデータを含む）が変わり、既存の研究室の記録が `Lab::replay` で再生できなくなるため。
 - `RecoveryEvaluation` に `preheater_nh3_mol`・`preheater_co2_mol`・`lime_stage_carbonate_mol`（0 は書き出さない：R1/R2 の記録はバイト一致）。研究室の部屋への排出に CO2(g) を許した。
 
 ### 6.1 二段の蒸留の結果（`lab/tests/all/preheater.rs`）
@@ -257,12 +257,20 @@ R2 と同じ M12c の地図（seed 0x4348454d、40 格子、0.1 t/日）、R2 �
   - lab `tests/all/preheater.rs`（4 件）：試料は工場の濾液／二段の蒸留で遊離・結合を読みだけから測れ、真値は誤差内、沈殿の観察、BaCO3 の質量、完全な再生と JSON の往復、誤った終点の拒否／石灰があると石灰なしの蒸留は拒否、在庫は有限／パイロットの読み・決定論・JSON の往復（0 段で `preheater_stages` を書き出さない）。
   - research `tests/all/preheater.rs`（2 件）：主張が候補 → 検証済み → 再現性確認済み → 工業的に確立済み、保存の往復／予測は記録だけ（記録なし・範囲外・内部が違う → 推定しない、一軸の補間）、改ざんの拒否、真値がノートに入らない。
   - economy `r1_recovery::r3a_preheater_factory_is_priced_built_run_and_restored`、godot `preheater_session` の 2 件（公開の状態に真値がない、予測をモデルの値で埋めない）。
-- 予熱部 0 でビット単位で同じ：新しい分岐はすべて `preheater_stages > 0` のときだけ。既存の試験（R1・R2・PROC2・PROC3 の値の試験）と fixture（PERF1・W4・LOC1）は変更なしで通る（全体の確認）。
+- 予熱部 0 でビット単位で同じ：新しい分岐はすべて `preheater_stages > 0` のときだけ（12.1 の修正の後）。R3a 前（main 79b4019）の値とのビット一致を、lab `tests/all/preheater.rs` の 3 件で保証する：`zero_trays_lab_matches_pre_r3a_bits`（R1 の研究室の蒸留・滴定・計算：回収率・熱・蒸気・残り・測定値の bit と、記録の JSON 全体の FNV-1a）、`zero_trays_pilot_matches_pre_r3a_bits`（R1 と R2 の充填のパイロット：回収率・熱・蒸気の bit と記録の JSON）、`zero_trays_factory_matches_pre_r3a_bits`（工場：画面の既定の穴あき棚段・R2 の最良・R1 の improved の回収率・石灰石・燃料 GJ/t・燃料の炭素・暫定の費用の bit）。基準値は main のコードで、`tools/test-rust.sh` と同じ dev プロファイル（lab は opt-level 0、core・process は 1）で求めた。既存の fixture（PERF1・W4・LOC1）も変更なしで通る。
+
+### 12.1 予熱部 0 のビット一致を崩していた原因と直し方
+
+最初の実装では `m12ui_notebook_fixture_is_current`（LOC1 の notebook の fixture）が、予熱部 0 の工場の回収率の読みで main と 4e−11 ずれた（main 0.15084392345112302・0.9066777981620058、R3a 0.15084392349224626・0.9066777981934359）。**R3a の変更が原因**（最初の報告の「R3a 前から失敗」は誤り：比べた計算の方法と最適化の設定が試験と違った）。
+
+- 原因：石灰の段に足した「液の H+ を石灰で先に中和する」段（予熱部で酸性になった液のため）が、予熱部 0 のときも動いていた。炭酸化塔の平衡（M3a の塩水の平衡）は母液に微量の H+（約 1.6e−8 mol/s）を残す。R3a 前はこれを廃液へそのまま流していたが、R3a はこれを石灰で中和し、消費する石灰・Ca²⁺・水・NH3(aq) が 1e−10 の桁で変わり、循環の収束を通して回収率の読みが変わった。定数の取り出し・種の分布の計算・和の順序は原因ではなかった（core の `recover` を同じ在庫で比べると bit 一致、工程の全流れを比べて最初の違いが廃液の H+ だった）。
+- 直し方：中和の段は予熱部を通った液だけで行う（`if preheating && H+ > 0`）。これで工程の全流れ（141 行の全種の量・温度）が main と bit 一致し、`m12ui_notebook_fixture_is_current` は fixture を作り直さずに通る。上の 3 件の試験は、この段を戻すと失敗する（工場の試験で確認）。
+- 微量の H+ が予熱部の液でどう扱われるか：予熱部は液を蒸留温度で分け直し、H+・OH⁻ を NH4+/NH3 の分け方に入れる（全アンモニアが結合分を下回る酸性のときだけ H+ を残す）ので、予熱部ありの計算はこの段を必要とする。
 
 ### 全体の確認（最終のコード、2026-11-12）
 
 - `cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`：成功。
-- `tools/test-rust.sh`：`chemifacta-godot` の単体試験 `industry_session::tests::m12ui_notebook_fixture_is_current` が 1 件失敗し、cargo がそこで止まった。**この失敗は R3a の前からある**：基準の commit 79b4019（main）の工程で同じ値（画面の既定の条件の工場の回収率 0.15084392349224626、改良 0.9066777981934359）を計算し、R3a の枝と 1 bit も違わないことを確かめた（`SodaSettings::solve` の比較）。fixture の値は 0.15084392345112302・0.9066777981620058（差 4e−11 と 3e−11）。PROC3 で作り直した後、core・process・industry・data・Cargo.lock は変わっていない（環境の libm などの違いと推定、E）。指示どおり予熱部と無関係の fixture は作り直していない（コーディネーターの判断事項）。
+- `tools/test-rust.sh`：結果は 12.2。
 - 止まった後の crate は `cargo test --no-fail-fast -p chemifacta-industry -p chemifacta-lab -p chemifacta-logistics -p chemifacta-planet -p chemifacta-process -p chemifacta-research -p chemifacta-world --lib --tests` で実行：すべて成功。文書の試験（`cargo test --workspace --doc`）5 件成功、例の型の確認（`cargo check --workspace --examples`）成功。
 - `tools/test-godot.sh`（最初の `check-ui-text` を含む）：終了 0。UI TEXT PASS（1,902 キー、文書化した例外 186）、T1 TEXT、M2-G、M5 739、M5.2 536、M6-UI 730、M8 DATA 263／VIEW 75、M9 PROCESS 53／VIEW 23、M9.1 5 ケース、M10G 91、M12UI 793、S SANDBOX 243、M14 121、SX1 73、OPS1 95、T1B 101、R1 263、R2 70、CH1C1 339、CH1C2 2002、CH1C2_1 46、P4A 204、P4B 257、P4C 59、W2 88、W3 201。SCRIPT ERROR 0。Godot のスクリプト・画面は変えていない。
 - その後の小さな変更（二つの蒸留の操作から R1 の「追い出し側の回収率」の注記を外した）の後に、lab・research・godot の予熱部の試験、clippy（lab・godot）、fmt、check-ui-text を再実行して成功。
@@ -277,10 +285,10 @@ R2 と同じ M12c の地図（seed 0x4348454d、40 格子、0.1 t/日）、R2 �
 | カルバミン酸なし | 100 ℃では影響 0.1 % 未満、低温では大きくなり得る | データ（当てはめ値）と生成熱の扱いを決めてから |
 | 段効率は NH3 の値を CO2 にも使う | CO2 は液側の抵抗と水和の速さで遅い可能性 | 実測の較正なし |
 | 史料の石灰石との食い違い | 予熱部でモデルの石灰石はさらに下がる（過剰の余裕 C がない、PROC3 9 章） | PROC3 の案 C（運転の制御）と同じ |
-| 工場の毎日の記録からの石灰石の予測 | いまはパイロットの記録だけ（kg/t なので工場の建設の予測に使える） | 工場の日の石灰石の記録の取り込みは、R3b・統合で必要なら足す |
-| 地点の順位の出し直し（`bal5_play rank`） | planet の例は担当外 | コーディネーター |
+| 工場の毎日の記録からの石灰石の予測 | いまはパイロットの記録だけ（kg/t なので工場の建設の予測に使える） | 工場の日の石灰石の記録の取り込み：**R3b の後**（コーディネーターの決定） |
+| 地点の順位の出し直し（`bal5_play rank`） | planet の例は担当外 | **R3b の後**（コーディネーターの決定） |
 | 予測の原文 2 文 | TODO(仮) | コーディネーターが文言を確定、R3b が `saved_text.gd` に対応付け |
-| BaCO3 の熱データ | 研究室の manifest を変えないため足していない（6 章） | 必要なら別の manifest の印で |
+| BaCO3 の熱データ | 足していない（**承認済み**、6 章）：研究室の熱の代理は Cp の欠けた種を水の Cp の質量比で扱うので不要で、`data/thermo.toml` に足すと研究室の manifest の指紋が変わり、既存の研究室の記録が再生できなくなるため | 必要になれば別の manifest の印（CH1a の流儀）で |
 | パイロットの kg/日 | バッチの運転時間から（R1 の規則）、段を増やすと日あたりが増えないことがある | R3b の表示で注記するか、処理量の基準に変えるかはコーディネーター |
 
 ## 14. 再現
