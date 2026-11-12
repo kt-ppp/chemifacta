@@ -17,4 +17,8 @@ else
   echo "WSL GPU (/dev/dxg) not found; falling back to the default driver." >&2
 fi
 
-exec "$godot_binary" --path "$PROJECT_ROOT/game" --rendering-driver opengl3 "$@"
+# The game has no sound yet. Without libpulse0, Godot's ALSA driver fails to
+# open a device and prints errors before falling back to silence, so ask for
+# the silent driver directly. When sound is added: `sudo apt install libpulse0`
+# (WSLg provides PULSE_SERVER) and drop this flag.
+exec "$godot_binary" --path "$PROJECT_ROOT/game" --rendering-driver opengl3 --audio-driver Dummy "$@"
