@@ -6,6 +6,7 @@ const MapView = preload("res://scripts/location_map.gd")
 const CostChart = preload("res://scripts/location_cost_chart.gd")
 const PriceChart = preload("res://scripts/location_price_chart.gd")
 const ContactorPicker = preload("res://scripts/contactor_picker.gd")
+const Inventory = preload("res://scripts/regional_inventory.gd")
 const DEMO_SEED := 0x4348454d
 var session: RefCounted
 var result: Dictionary = {}
@@ -48,6 +49,26 @@ var intake_picker: OptionButton
 var intake_note: Label
 var _intake_quote: Dictionary = {}
 var _source_selection := 0
+## CH1c-2 鉛室法（硫酸）: the sandbox's lead-chamber siting (economy session),
+## shown on the same map, breakdown and construction as the soda routes.
+var notice: Label
+var stage_row: HBoxContainer
+var route_filter: OptionButton
+var soda_controls: VBoxContainer
+var lead_controls: VBoxContainer
+var lead_source: OptionButton
+var lead_choice: OptionButton
+var lead_glover: OptionButton
+var lead_absorber: VBoxContainer
+var lead_stages: SpinBox
+var lead_stages_label: Label
+var lead_product: Label
+var lead_prediction: Label
+## LOC1 6 章 3: the recorded recovery is above the conditions' limit.
+var limit_note: Label
+## The map of the last soda comparison (the lead chamber reuses it).
+var map_data: Dictionary = {}
+var _choice_selection := -1
 const CAPACITY_FACTORS := [0.1, 0.25, 0.5, 1.0]
 ## OPS1 water body codes of the intake choices -> catalog keys.
 const INTAKE_KINDS := {"river": "factory_operation.intake.river", "lake": "factory_operation.intake.lake"}
@@ -62,6 +83,7 @@ func _ready() -> void:
 		_show_error(started)
 		return
 	price.set_value_no_signal(float(started.options.ammonia_price))
+	map_data = started.get("map", {})
 	refresh()
 
 func _build_ui() -> void:
@@ -78,7 +100,7 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	var notice := View.label(tr("location_study.build_ui.notice"), "WarningLabel")
+	notice = View.label(tr("location_study.build_ui.notice"), "WarningLabel")
 	notice.name = "LocationApproximation"
 	shell.add_child(notice)
 	var body := View.row(shell)
@@ -88,6 +110,7 @@ func _build_ui() -> void:
 	var center := View.column(body)
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var tabs := View.row(center)
+	stage_row = tabs
 	for entry in [["before",tr("location_study.build_ui.text")],["after",tr("location_study.build_ui.text_2")]]:
 		var button := View.button(tabs, entry[1], set_stage.bind(entry[0]))
 		button.toggle_mode = true
@@ -95,7 +118,7 @@ func _build_ui() -> void:
 		stage_buttons[entry[0]] = button
 	map_title = View.label("", "MonoLabel")
 	tabs.add_child(map_title)
-	var route_filter := OptionButton.new()
+	route_filter = OptionButton.new()
 	route_filter.name = "LocationFlowFilter"
 	route_filter.custom_minimum_size.x = 128
 	for entry in [[tr("location_study.build_ui.text_3"),"all"],[tr("location_study.build_ui.text_4"),"brine"],[tr("location_study.build_ui.text_5"),"limestone"],[tr("location_study.build_ui.text_6"),"sulfur"],[tr("location_study.build_ui.text_7"),"fuel_carbon"]]: View.add_option(route_filter,entry[0],entry[1])
@@ -112,6 +135,7 @@ func _build_ui() -> void:
 	center.add_child(legend)
 	_build_details(body)
 	_build_sensitivity(shell)
+	_sync_route()
 	status = View.label("", "NoteLabel")
 	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	shell.add_child(status)
@@ -129,6 +153,12 @@ func _build_controls(parent: Node) -> void:
 	route = View.option(rows, tr("location_study.build_controls.option"))
 	route.name = "LocationRoute"
 	for entry in [[tr("location_study.build_controls.text"),"both"],[tr("location_study.build_controls.text_2"),"leblanc"],[tr("location_study.build_controls.text_3"),"solvay"]]: View.add_option(route,entry[0],entry[1])
+	# CH1c-2: the lead-chamber works is sited on the sandbox's own region.
+	if SandboxWorkspace.active: View.add_option(route, tr("location_study.build_controls.lead_chamber"), "lead_chamber")
+	_build_lead_controls(rows)
+	soda_controls = View.column(rows)
+	soda_controls.name = "LocationSodaControls"
+	rows = soda_controls
 	notebook_source = View.option(rows,tr("location_study.build_controls.option_2"))
 	notebook_source.name = "LocationNotebookSource"
 	var recovery_session: RefCounted = NotebookWorkspace.ensure_recovery()
@@ -165,8 +195,155 @@ func _build_controls(parent: Node) -> void:
 	knowledge.button_pressed = true
 	rows.add_child(knowledge)
 	rows.add_child(View.label(tr("location_study.build_controls.label_4"), "NoteLabel", true))
-	for control: OptionButton in [route,acid,disposal]: control.item_selected.connect(func(_index): schedule_refresh())
+	for control: OptionButton in [acid,disposal]: control.item_selected.connect(func(_index): schedule_refresh())
+	route.item_selected.connect(func(_index):
+		_sync_route()
+		schedule_refresh())
 	knowledge.toggled.connect(func(_pressed): schedule_refresh())
+	_sync_route()
+
+## CH1c-2: 「製品：硫酸（{値}%）」, 「硫黄源」「鉛室の運転条件」「脱硝塔」
+## 「窒素酸化物の回収塔」 and the estimate from the player's records.
+func _build_lead_controls(parent: Node) -> void:
+	lead_controls = View.column(parent)
+	lead_controls.name = "LocationLeadChamberControls"
+	lead_product = View.label("", "MonoLabel", true)
+	lead_product.name = "LocationLeadProduct"
+	lead_controls.add_child(lead_product)
+	lead_source = View.option(lead_controls, tr("sulfuric_panel.source"))
+	lead_source.name = "LocationLeadSource"
+	for entry in [[tr("sulfuric_panel.source_sulfur"), "Sulfur"], [tr("sulfuric_panel.source_pyrite"), "Pyrite"]]: View.add_option(lead_source, entry[0], entry[1])
+	lead_choice = View.option(lead_controls, tr("location_study.lead_chamber.conditions"))
+	lead_choice.name = "LocationLeadConditions"
+	lead_prediction = View.label("", "MonoLabel", true)
+	lead_prediction.name = "LocationLeadPrediction"
+	lead_controls.add_child(lead_prediction)
+	lead_glover = View.option(lead_controls, tr("sulfuric_panel.glover"))
+	lead_glover.name = "LocationLeadGlover"
+	for entry in [[tr("sulfuric_panel.tower_unused"), false], [tr("location_study.lead_chamber.glover_used"), true]]: View.add_option(lead_glover, entry[0], entry[1])
+	lead_controls.add_child(View.label(tr("sulfuric_panel.absorber"), "NoteLabel"))
+	lead_absorber = ContactorPicker.new()
+	lead_absorber.name = "LocationLeadAbsorber"
+	lead_absorber.none_label = tr("sulfuric_panel.tower_unused")
+	lead_absorber.use_format = tr("location_study.lead_chamber.tower_used")
+	lead_controls.add_child(lead_absorber)
+	var line := View.row(lead_controls)
+	lead_stages_label = View.label("", "MutedLabel")
+	lead_stages_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(lead_stages_label)
+	lead_stages = SpinBox.new()
+	lead_stages.name = "LocationLeadStages"
+	lead_stages.min_value = 1
+	lead_stages.max_value = 128
+	lead_stages.step = 1
+	lead_stages.value = 8
+	lead_stages.custom_minimum_size = Vector2(96, 32)
+	line.add_child(lead_stages)
+	lead_stages.value_changed.connect(func(_value):
+		_render_lead_stages()
+		schedule_refresh())
+	for control: OptionButton in [lead_source, lead_glover]: control.item_selected.connect(func(_index): schedule_refresh())
+	lead_absorber.changed.connect(func():
+		_render_lead_stages()
+		schedule_refresh())
+	lead_choice.item_selected.connect(func(_index):
+		_load_lead_choice()
+		schedule_refresh())
+	reload_lead_choices()
+
+## The operating conditions offered for the lead chamber (R1's rule: the
+## default, each verified claim's pilot conditions, each recorded pilot day).
+func reload_lead_choices() -> void:
+	# Only the sandbox has the research notebook the choices come from.
+	if not SandboxWorkspace.active or NotebookWorkspace.notebook == null: return
+	var chosen: Variant = View.value(lead_choice) if lead_choice.selected >= 0 else null
+	var chosen_label := lead_choice.get_item_text(lead_choice.selected) if lead_choice.selected >= 0 else ""
+	lead_choice.clear()
+	var choices: Dictionary = NotebookWorkspace.ensure_sulfuric().operating_choices(NotebookWorkspace.notebook)
+	for entry: Dictionary in choices.get("choices", []):
+		View.add_option(lead_choice, str(entry.label), entry.conditions)
+	# Keep the chosen item (by its words and conditions: a pilot day may
+	# have run the default conditions).
+	for index in range(lead_choice.item_count):
+		if lead_choice.get_item_text(index) == chosen_label and lead_choice.get_item_metadata(index) == chosen:
+			lead_choice.select(index)
+	if lead_choice.selected < 0 and chosen != null: View.choose(lead_choice, chosen)
+	if lead_choice.selected < 0 and lead_choice.item_count > 0: lead_choice.select(0)
+	if lead_choice.selected != _choice_selection: _load_lead_choice()
+
+func _load_lead_choice() -> void:
+	_choice_selection = lead_choice.selected
+	var adopted: Dictionary = View.value(lead_choice) if lead_choice.selected >= 0 else {}
+	View.choose(lead_source, str(adopted.get("source", "Sulfur")))
+	View.choose(lead_glover, bool(adopted.get("glover", false)))
+	var tower: Variant = adopted.get("absorber")
+	lead_absorber.load_design(tower.contactor if tower is Dictionary else null)
+	if tower is Dictionary: lead_stages.set_value_no_signal(maxf(1, float(tower.get("stages", 8))))
+	_render_lead_stages()
+
+func _render_lead_stages() -> void:
+	var trays: bool = lead_absorber.design() is String
+	lead_stages.get_parent().visible = trays
+	lead_stages_label.text = tr("recovery_panel.ready.stages").replace("{段数}", str(int(lead_stages.value)))
+
+## The lead chamber's pilot-basis conditions: the chosen record's, with the
+## sulfur source and the towers chosen here.
+func lead_conditions() -> Dictionary:
+	var adopted: Dictionary = (View.value(lead_choice) if lead_choice.selected >= 0 else {}).duplicate(true)
+	adopted["source"] = str(View.value(lead_source))
+	adopted["glover"] = bool(View.value(lead_glover))
+	var tower: Variant = lead_absorber.design()
+	adopted["absorber"] = null if tower == null else {"contactor": tower, "stages": int(lead_stages.value) if tower is String else 0}
+	return adopted
+
+func lead_mode() -> bool:
+	return route != null and View.value(route) == "lead_chamber"
+
+## Show the lead chamber's or the soda routes' controls (and views).
+func _sync_route() -> void:
+	var lead := lead_mode()
+	if lead_controls != null: lead_controls.visible = lead
+	if soda_controls != null: soda_controls.visible = not lead
+	if stage_row != null:
+		for key in stage_buttons: stage_buttons[key].visible = not lead
+	if route_filter != null: route_filter.visible = not lead
+	if notice != null: notice.text = tr("location_study.build_ui.notice_acid") if lead else tr("location_study.build_ui.notice")
+	if comparison != null: comparison.visible = not lead
+	if lead: stage_key = "lead"
+	elif stage_key == "lead": stage_key = "after"
+
+## 「あなたの記録からの推定：硫酸になる割合 …」 or why there is none.
+static func lead_prediction_text(prediction: Dictionary) -> String:
+	match str(prediction.get("status", "")):
+		"estimate":
+			return str(TranslationServer.translate("sulfuric_panel.prediction_estimate")) % ["%.1f" % (float(prediction.conversion) * 100.0), "%.2f" % (float(prediction.standard_uncertainty) * 100.0), "%.2f" % float(prediction.nitre_per_100_sulfur)]
+		"unsupported":
+			return str(TranslationServer.translate("RUST_RECOVERY_PREDICTION_UNSUPPORTED"))
+	return str(TranslationServer.translate("sulfuric_panel.prediction_unmeasured"))
+
+## 「製品：硫酸（{値}%）」 at the recorded conversion; 「？」 without one.
+static func lead_product_text(fraction: Variant) -> String:
+	return str(TranslationServer.translate("location_study.lead_chamber.product")) % ("%.1f" % (float(fraction) * 100.0) if fraction != null else "？")
+
+## The comparison of the economy session as a stage of this screen (the
+## sites come cheapest first when costed).
+static func lead_stage(compared: Dictionary) -> Dictionary:
+	var candidates := []
+	var best: Variant = null
+	for site: Dictionary in compared.get("sites", []):
+		var item := {"id": int(site.candidate_id), "x_m": float(site.x_m), "z_m": float(site.z_m), "route": "lead_chamber"}
+		if site.get("unestimated", true):
+			item["unestimated"] = true
+		else:
+			item["total_cost_per_t"] = float(site.total_cost_per_t)
+			item["cost_groups"] = site.get("cost_groups", {})
+			var flows := []
+			for transport: Dictionary in site.get("transport", []):
+				flows.append({"material": str(transport.material), "kg_per_t": float(transport.get("kg_per_t", 0.0)), "distance_km": float(transport.distance_km), "cost_per_t": float(transport.cost_per_t), "direction": "incoming"})
+			item["flows"] = flows
+			if best == null: best = item.id
+		candidates.append(item)
+	return {"candidates": candidates, "best_id": best, "best": null, "prediction": compared.get("prediction", {}), "product_acid_mass_fraction": compared.get("product_acid_mass_fraction"), "lead": true}
 
 func _build_details(parent: Node) -> void:
 	var panel := View.panel(parent,tr("location_study.build_details.panel"),320)
@@ -201,6 +378,10 @@ func _build_details(parent: Node) -> void:
 	recovery_note.name = "LocationRecoveryEstimate"
 	recovery_note.visible = false
 	rows.add_child(recovery_note)
+	limit_note = View.label(tr("location_study.render_stage.above_operating_limit"), "WarningLabel", true)
+	limit_note.name = "LocationRecoveryLimit"
+	limit_note.visible = false
+	rows.add_child(limit_note)
 	chart = CostChart.new()
 	chart.name = "LocationCostChart"
 	rows.add_child(chart)
@@ -283,10 +464,18 @@ func refresh() -> void:
 		if not synchronized.get("ok", false):
 			_show_error(synchronized)
 			return
+	if lead_mode() and not map_data.is_empty():
+		_refresh_lead(started)
+		return
 	var next: Dictionary = session.evaluate_known(options(), NotebookWorkspace.notebook)
 	if not next.get("ok",false):
 		_show_error(next)
 		return
+	map_data = next.get("map", {})
+	if lead_mode():
+		_refresh_lead(started)
+		return
+	status.theme_type_variation = "NoteLabel"
 	result = next
 	recovery_value.text = str(result.get(stage_key, {}).get("prediction", {}).get("text", result.get(stage_key, {}).get("prediction", {}).get("message", tr("location_study.refresh.text"))))
 	map.set_data(result.map)
@@ -297,6 +486,37 @@ func refresh() -> void:
 	_render_branches()
 	status.text = tr("location_study.refresh.status_text") % [stage.get("candidates",[]).size(),result.map.get("candidates",[]).size(),0.1,Time.get_ticks_msec()-started]
 	if not result.get("economics_available", true): status.text = recovery_value.text
+
+## CH1c-2: the lead-chamber sites of the shown region, costed per tonne of
+## H2SO4 at the recorded 「硫酸になる割合」 only (LOC1's rule).
+func _refresh_lead(started: int) -> void:
+	reload_lead_choices()
+	var compared: Dictionary = SandboxWorkspace.compare_lead_chamber_sites(lead_conditions(), capacity_factor)
+	map.set_data(map_data)
+	if not compared.get("ok", false):
+		result = {"ok": true, "map": map_data, "lead": {"candidates": [], "best_id": null, "lead": true}}
+		lead_prediction.text = ""
+		lead_product.text = lead_product_text(null)
+		selected_id = -1
+		_render_stage()
+		explanation.text = ""
+		_show_error(compared)
+		return
+	status.theme_type_variation = "NoteLabel"
+	var stage := lead_stage(compared)
+	result = {"ok": true, "map": map_data, "lead": stage, "economics_available": true}
+	lead_prediction.text = lead_prediction_text(stage.prediction)
+	lead_product.text = lead_product_text(stage.product_acid_mass_fraction)
+	if not _has_candidate(stage, selected_id): selected_id = _best_id(stage)
+	_render_stage()
+	# The estimate is stated in the controls and the breakdown already.
+	explanation.text = ""
+	var costed := 0
+	for item: Dictionary in stage.candidates:
+		if item.has("total_cost_per_t"): costed += 1
+	var acid_t := float(stage.prediction.get("acid_kg_per_day_estimate", 0.0)) / 1000.0
+	# Without an estimate nothing is converted per tonne.
+	status.text = tr("location_study.refresh.status_text") % [costed, stage.candidates.size(), acid_t, Time.get_ticks_msec() - started] if costed > 0 else ""
 
 func _best_id(stage: Dictionary) -> int:
 	return int(stage.best_id) if stage.get("best_id") != null else (int(stage.candidates[0].id) if not stage.get("candidates", []).is_empty() else -1)
@@ -333,6 +553,7 @@ func _render_stage() -> void:
 	build_button.disabled = item.is_empty()
 	_render_intakes(item)
 	_render_recovery_note(stage, item)
+	var lead: bool = stage.get("lead", false)
 	if item.is_empty():
 		selected_title.text = tr("location_study.render_stage.selected_title_text")
 		selected_total.text = tr("location_study.render_stage.selected_total_text")
@@ -353,13 +574,16 @@ func _render_stage() -> void:
 		# LOC1: the ammonia process without a recorded recovery: 「？」.
 		if item.get("unestimated", false):
 			selected_total.text = tr("location_study.render_stage.selected_total_text_2") % "？"
-			legend.text = _unestimated_legend(stage, tr("location_study.render_stage.legend_unestimated"))
+			# CH1c-2: a lead chamber without a recorded conversion.
+			legend.text = lead_prediction_text(stage.get("prediction", {})) if lead else _unestimated_legend(stage, tr("location_study.render_stage.legend_unestimated"))
 		return
 	selected_title.text = tr("location_study.render_stage.selected_title_text_3") % [int(item.id),_route_name(item),tr("location_study.render_stage.text") if int(item.id)==_best_id(stage) else "",float(item.x_m)/1000,float(item.z_m)/1000]
 	selected_total.text = tr("location_study.render_stage.selected_total_text_2") % whole_silver(float(item.total_cost_per_t))
 	chart.visible = true
 	chart.set_costs(item)
-	energy.text = tr("location_study.render_stage.energy_text_2") % [float(item.energy_gj_per_t),float(item.co2_kg_per_t)]
+	# The lead chamber's comparison has no energy ledger (raw materials,
+	# heat, waste and freight only).
+	energy.text = "" if lead else tr("location_study.render_stage.energy_text_2") % [float(item.energy_gj_per_t),float(item.co2_kg_per_t)]
 	var lines := PackedStringArray()
 	for flow: Dictionary in item.get("flows",[]):
 		lines.append(tr("location_study.render_stage.text_2") % [_material_name(str(flow.get("material",""))),Bar.grouped("%.1f" % float(flow.get("kg_per_t",0))),float(flow.get("distance_km",0)),whole_silver(float(flow.get("cost_per_t",0)))])
@@ -380,11 +604,17 @@ func _unestimated_legend(stage: Dictionary, text: String) -> String:
 ## or, without one, why it has no cost. Nothing for the sulfate process alone.
 func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 	recovery_note.text = ""
+	limit_note.visible = false
 	var estimate: Variant = stage.get("recovery_estimate_text")
-	if stage.get("unestimated", false) and (item.get("unestimated", false) or not item.get("unestimated_routes", []).is_empty()):
+	if stage.get("lead", false):
+		# CH1c-2: the estimate the lead chamber's costs use, or why none.
+		if not item.is_empty(): recovery_note.text = lead_prediction_text(stage.get("prediction", {}))
+	elif stage.get("unestimated", false) and (item.get("unestimated", false) or not item.get("unestimated_routes", []).is_empty()):
 		recovery_note.text = tr("location_study.render_stage.unestimated")
 	elif str(item.get("route", "")) == "solvay" and item.has("total_cost_per_t") and estimate != null:
 		recovery_note.text = tr("location_study.render_stage.recovery_estimate") % str(estimate)
+		# LOC1 6 章 3: costed at the limit of the chosen conditions.
+		limit_note.visible = bool(stage.get("above_operating_limit", false))
 	recovery_note.visible = not recovery_note.text.is_empty()
 
 ## P4a: amounts of silver on this screen are whole numbers with digit groups
@@ -393,7 +623,9 @@ static func whole_silver(value: float, signed: bool = false) -> String:
 	return Bar.grouped(str(roundi(value)), signed)
 
 func _route_name(item: Dictionary) -> String:
-	return tr("location_study.build_controls.text_2") if item.get("route", View.value(route)) == "leblanc" else tr("location_study.build_controls.text_3")
+	var code: Variant = item.get("route", View.value(route))
+	if code == "lead_chamber": return tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER")
+	return tr("location_study.build_controls.text_2") if code == "leblanc" else tr("location_study.build_controls.text_3")
 
 func _render_comparison() -> void:
 	var before: Dictionary = result.get("before",{}).get("best",{}) if result.get("before",{}).get("best") != null else {}
@@ -449,13 +681,19 @@ func _render_intakes(item: Dictionary) -> void:
 ## A construction quote with the chosen intake; when that intake is not one
 ## of this site's choices (another site or design factor), the default.
 func quote_intake(candidate: int, factor: float) -> Dictionary:
-	var method := str(selected().get("route", "leblanc" if View.value(route) == "leblanc" else "solvay"))
-	var quote: Dictionary = SandboxWorkspace.quote_factory_conditions(candidate, method, selected_conditions(), factor, -1)
+	var quote := quote_at(candidate, factor, -1)
 	if intake_node >= 0 and quote.get("ok", false) and intake_node != _default_node(quote):
 		for intake: Dictionary in quote.get("intakes", []):
 			if int(intake.node) == intake_node:
-				return SandboxWorkspace.quote_factory_conditions(candidate, method, selected_conditions(), factor, intake_node)
+				return quote_at(candidate, factor, intake_node)
 	return quote
+
+## The construction quote of the shown method at `candidate` (CH1c-2: the
+## lead chamber with its own quote).
+func quote_at(candidate: int, factor: float, intake: int) -> Dictionary:
+	if lead_mode(): return SandboxWorkspace.quote_lead_chamber(candidate, lead_conditions(), factor, intake)
+	var method := str(selected().get("route", "leblanc" if View.value(route) == "leblanc" else "solvay"))
+	return SandboxWorkspace.quote_factory_conditions(candidate, method, selected_conditions(), factor, intake)
 
 func select_intake(index: int) -> void:
 	intake_node = int(intake_picker.get_item_metadata(index))
@@ -496,8 +734,9 @@ static func intake_warning(quote: Dictionary, index: int) -> String:
 func request_construction() -> Dictionary:
 	var item := selected()
 	if item.is_empty(): return {"ok": false}
+	var lead := lead_mode()
 	var method := str(item.get("route", "leblanc" if View.value(route) == "leblanc" else "solvay"))
-	var adopted := selected_conditions()
+	var adopted := lead_conditions() if lead else selected_conditions()
 	construction_quote = quote_intake(selected_id, capacity_factor)
 	if not construction_quote.get("ok", false):
 		_show_error(construction_quote)
@@ -508,7 +747,8 @@ func request_construction() -> Dictionary:
 	dialog.name = "FactoryConstructionConfirmation"
 	dialog.title = tr("location_study.build_details.button")
 	dialog.dialog_autowrap = true
-	dialog.max_size = Vector2i(760, 480)
+	# CH1c-2: the lead chamber's confirmation has more lines (its design).
+	dialog.max_size = Vector2i(820, 700) if lead else Vector2i(760, 480)
 	# Keep dialog_text for accessibility, while the custom column adds a scale
 	# selector below the same approved confirmation text.
 	dialog.get_label().hide()
@@ -522,13 +762,16 @@ func request_construction() -> Dictionary:
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(picker)
 	for factor: float in CAPACITY_FACTORS:
-		var variant: Dictionary = SandboxWorkspace.quote_factory_conditions(selected_id, method, adopted, factor)
+		var variant: Dictionary = SandboxWorkspace.quote_lead_chamber(selected_id, adopted, factor) if lead else SandboxWorkspace.quote_factory_conditions(selected_id, method, adopted, factor)
 		if not variant.get("ok", false):
 			dialog.queue_free()
 			_show_error(variant)
 			return variant
 		var index := picker.item_count
-		picker.add_item(tr("location_study.request_construction.text") % [str(factor), Bar.grouped("%.1f" % float(variant.product_kg_per_day))])
+		# CH1c-2: a lead chamber is rated by the sulfur it burns (the acid
+		# it makes is the records' estimate, not a quote).
+		if lead: picker.add_item(tr("location_study.request_construction.lead_chamber_scale") % [str(factor), Bar.grouped("%.1f" % float(variant.sulfur_kg_per_day))])
+		else: picker.add_item(tr("location_study.request_construction.text") % [str(factor), Bar.grouped("%.1f" % float(variant.product_kg_per_day))])
 		picker.set_item_metadata(index, factor)
 		if is_equal_approx(factor, capacity_factor): picker.select(index)
 	# OPS1: the water intake, below the scale (the quote for the chosen scale).
@@ -550,8 +793,12 @@ func request_construction() -> Dictionary:
 		fill_intakes(intakes, construction_quote)
 		intake_warning_label.text = intake_warning(construction_quote, intakes.selected)
 		intake_warning_label.visible = not intake_warning_label.text.is_empty()
-		dialog.dialog_text = _construction_text(item, construction_quote) + tr("location_study.request_construction.dialog_text") + ContactorPicker.design_text(adopted.get("contactor")) + tr("location_study.request_construction.dialog_text_2") + ContactorPicker.design_text(adopted.absorber.get("contactor"))
-		message.text = dialog.dialog_text + "\n" + recovery_value.text
+		if lead:
+			dialog.dialog_text = _construction_text(item, construction_quote) + "\n" + lead_design_text(construction_quote)
+			message.text = dialog.dialog_text + "\n" + lead_prediction_text(construction_quote.get("prediction", {}))
+		else:
+			dialog.dialog_text = _construction_text(item, construction_quote) + tr("location_study.request_construction.dialog_text") + ContactorPicker.design_text(adopted.get("contactor")) + tr("location_study.request_construction.dialog_text_2") + ContactorPicker.design_text(adopted.absorber.get("contactor"))
+			message.text = dialog.dialog_text + "\n" + recovery_value.text
 	var update_quote := func(index: int):
 		capacity_factor = float(picker.get_item_metadata(index))
 		construction_quote = quote_intake(selected_id, capacity_factor)
@@ -569,14 +816,15 @@ func request_construction() -> Dictionary:
 	var candidate := selected_id
 	dialog.confirmed.connect(func():
 		var chosen_intake := int(intakes.get_item_metadata(intakes.selected)) if intakes.selected >= 0 else -1
-		var built := SandboxWorkspace.build_factory_conditions(candidate, method, adopted, float(picker.get_item_metadata(picker.selected)), chosen_intake)
+		var factor := float(picker.get_item_metadata(picker.selected))
+		var built: Dictionary = SandboxWorkspace.build_lead_chamber(candidate, adopted, factor, chosen_intake) if lead else SandboxWorkspace.build_factory_conditions(candidate, method, adopted, factor, chosen_intake)
 		if built.get("ok", false):
 			status.text = tr("location_study.request_construction.status_text") % [_route_name(item), int(built.get("start_day", SandboxWorkspace.state().day + 1))]
 		else: _show_error(built)
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(640, 440))
+	dialog.popup_centered(Vector2i(760, 660) if lead else Vector2i(640, 440))
 	return quote
 
 func _construction_text(item: Dictionary, quote: Dictionary) -> String:
@@ -590,4 +838,21 @@ func _construction_text(item: Dictionary, quote: Dictionary) -> String:
 	var source_lines := PackedStringArray([tr("location_study.construction_text.source_lines")]) if not sources.is_empty() else PackedStringArray()
 	for material: String in sources:
 		source_lines.append(material + "：" + "、".join(sources[material]))
+	# CH1c-2: where a sulfate works takes its acid.
+	var acid_line := Inventory.acid_supply_text(quote.get("acid_supply"), RegionWorkspace.city_name())
+	if not acid_line.is_empty(): source_lines.append(acid_line)
 	return tr("location_study.construction_text.text") % [_route_name(item), float(quote.get("x_m", item.x_m))/1000.0, float(quote.get("z_m", item.z_m))/1000.0, Bar.money(int(quote.get("construction_cost", 0))), "\n".join(source_lines)]
+
+## CH1c-2: the lead chamber's product and design lines of the confirmation:
+## 「製品：硫酸（{値}%）」, 硫黄源, 脱硝塔 and 窒素酸化物の回収塔.
+func lead_design_text(quote: Dictionary) -> String:
+	var lines := PackedStringArray([lead_product_text(result.get("lead", {}).get("product_acid_mass_fraction"))])
+	lines.append(tr("sulfuric_panel.source") + "：" + lead_source.get_item_text(lead_source.selected))
+	lines.append(tr("sulfuric_panel.glover") + "：" + lead_glover.get_item_text(lead_glover.selected))
+	var picker: OptionButton = lead_absorber.picker
+	var absorber: String = picker.get_item_text(picker.selected)
+	if lead_absorber.design() is String: absorber += " " + lead_stages_label.text
+	elif lead_absorber.design() is Dictionary: absorber = tr("location_study.lead_chamber.tower_used") % ContactorPicker.design_text(lead_absorber.design()).replace("\n", " ")
+	lines.append(tr("sulfuric_panel.absorber") + "：" + absorber)
+	lines.append(tr("sulfuric_panel.chamber").replace("{値}", Bar.grouped("%.1f" % float(quote.get("chamber_volume_m3", 0.0)))))
+	return "\n".join(lines)

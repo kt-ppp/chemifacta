@@ -80,6 +80,12 @@ func refresh() -> void:
 		if id != selected_factory: continue
 		factory_details.add_child(View.label(tr("regional_inventory.refresh.label") % [float(factory.get("x_m", 0))/1000.0, float(factory.get("z_m", 0))/1000.0], "MonoLabel"))
 		factory_details.add_child(View.label(tr("regional_inventory.refresh.label_2") % [Formula.format_formula(str(factory.get("component", "Na2CO3")), 0), quantity(float(factory.get("product_kg_per_day", 0)))], "MonoLabel", true))
+		# CH1c-2: where a sulfate works takes its next acid.
+		var acid_line := acid_supply_text(factory.get("acid_supply"), RegionWorkspace.city_name(shown_region()))
+		if not acid_line.is_empty():
+			var acid_label := View.label(acid_line, "NoteLabel", true)
+			acid_label.name = "FactoryAcidSupply_%d" % id
+			factory_details.add_child(acid_label)
 		for history: Dictionary in state.get("recovery_history", []):
 			if int(history.factory_id) == id:
 				var actual := View.label(str(history.display), "MonoLabel", true)
@@ -105,7 +111,13 @@ func refresh() -> void:
 		var component := str(lot.get("component", "Na2CO3"))
 		var purity: Variant = lot.get("purity")
 		var quality := "%.2f%%" % (float(purity) * 100.0) if purity != null else tr("regional_inventory.refresh.text")
-		warehouse_rows.add_child(View.label("%s  %s  %s" % [Formula.format_formula(component, 0), quantity(float(lot.get("mass_kg", 0))), quality], "MonoLabel", true))
+		# CH1c-2: 「硫酸（{値}%）」 — the acid's strength is its name's part.
+		if lot.get("h2so4_mass_fraction") != null:
+			var acid_row := View.label("%s  %s" % [acid_text(float(lot.h2so4_mass_fraction)), quantity(float(lot.get("mass_kg", 0)))], "MonoLabel", true)
+			acid_row.name = "WarehouseAcid"
+			warehouse_rows.add_child(acid_row)
+		else:
+			warehouse_rows.add_child(View.label("%s  %s  %s" % [Formula.format_formula(component, 0), quantity(float(lot.get("mass_kg", 0))), quality], "MonoLabel", true))
 		var button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_market.bind(component))
 		button.name = "WarehouseSell_" + component
 		if component == "Na2CO3":
@@ -261,10 +273,32 @@ func sell_market(component: String) -> Dictionary:
 	return quote
 
 static func method_name(method: String) -> String:
+	if method == "lead_chamber": return str(TranslationServer.translate("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER"))
 	return str(TranslationServer.translate("regional_inventory.method_name.text")) if method in ["solvay", "Solvay", "ammonia"] else str(TranslationServer.translate("regional_inventory.method_name.text_2"))
 
 static func quantity(kg: float) -> String:
 	return Bar.grouped("%.3f" % kg) + " kg"
 
 static func stream_name(stream: Dictionary) -> String:
+	# CH1c-2 (design 倉庫の品目): 「硝石」 and 「焼鉱（酸化鉄）」.
+	if str(stream.get("material", "")) == "nitre": return str(TranslationServer.translate("regional_inventory.nitre"))
+	if str(stream.get("component", "")) == "Fe2O3": return str(TranslationServer.translate("regional_inventory.cinder"))
 	return Formula.format_formula(str(stream.get("component", stream.get("material", ""))), 0)
+
+## 「硫酸（{値}%）」 (H2SO4 mass fraction).
+static func acid_text(fraction: float) -> String:
+	return str(TranslationServer.translate("regional_inventory.acid")) % ("%.1f" % (fraction * 100.0))
+
+## CH1c-2: where an acid-taking works takes its next lot: 「硫酸：倉庫の硫酸を
+## 使います」, 「硫酸：他の地域から届いた硫酸を使います」 or 「硫酸：{都市名}
+## の商人から買います（{単価} 銀/kg）」; "" for a works without acid.
+static func acid_supply_text(supply: Variant, city: String) -> String:
+	if not supply is Dictionary: return ""
+	match str(supply.get("kind", "")):
+		"warehouse": return str(TranslationServer.translate("factory_operation.acid_supply.warehouse"))
+		"depot": return str(TranslationServer.translate("factory_operation.acid_supply.depot"))
+		"merchant":
+			var price: Variant = supply.get("silver_per_kg")
+			var unit := str(float(price)).trim_suffix(".0") if price != null else "？"
+			return str(TranslationServer.translate("factory_operation.acid_supply.merchant")) % [city, unit]
+	return ""

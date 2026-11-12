@@ -664,6 +664,8 @@ static func operation_text(operation: Variant) -> String:
 		"TestSulfatePrecipitate": return str(TranslationServer.translate("sulfuric_panel.add_acid"))
 		"CalculateSulfateFraction": return str(TranslationServer.translate("sulfuric_panel.calculate"))
 		"RunLeadChamberPilot": return str(TranslationServer.translate("recovery_panel.ready.run_pilot"))
+		# CH1c-2: a lead-chamber works' production day (CH1b).
+		"RecordLeadChamberFactory": return str(TranslationServer.translate("research_notebook.operation_text.lead_chamber_factory"))
 		"TestNitrousAbsorber": return str(TranslationServer.translate("sulfuric_panel.tab_absorber"))
 		"Transfer": return str(TranslationServer.translate("research_notebook.operation_text.text_6")) % [_vessel_or_default(data, "from"), _vessel_or_default(data, "to"), float(data.get("fraction", 0))]
 		"SetBath":
@@ -712,6 +714,9 @@ static func color_name(color: String) -> String:
 
 
 static func vessel_name(id: String) -> String:
+	# CH1c-2: a lead-chamber works' daily readout (「鉛室」).
+	if id.begins_with("acid-factory-") or (id.begins_with("region-") and id.contains("-acid-factory-")):
+		return str(TranslationServer.translate("sulfuric_panel.lead_chamber"))
 	if (SandboxWorkspace.active or NotebookWorkspace.is_challenge()) and id.begins_with("unknown-"):
 		return str(TranslationServer.translate("research_notebook.vessel_name.text")) + id.trim_prefix("unknown-").to_upper()
 	return str({"recovery-flask": str(TranslationServer.translate("research_notebook.vessel_name.recovery_flask")), "recovery-absorber": str(TranslationServer.translate("research_notebook.vessel_name.recovery_absorber")), "recovery-lime": str(TranslationServer.translate("research_notebook.vessel_name.recovery_lime")), "recovery-titrant": str(TranslationServer.translate("research_notebook.vessel_name.recovery_titrant")), "paper": str(TranslationServer.translate("research_notebook.vessel_name.paper")), "gypsum-paper": str(TranslationServer.translate("research_notebook.vessel_name.gypsum_paper")), "unknown-a": str(TranslationServer.translate("research_notebook.vessel_name.unknown_a")), "unknown-b": str(TranslationServer.translate("research_notebook.vessel_name.unknown_b")), "beaker": str(TranslationServer.translate("research_notebook.vessel_name.beaker")), "filtrate": str(TranslationServer.translate("research_notebook.vessel_name.filtrate")), "waste": str(TranslationServer.translate("research_notebook.vessel_name.waste")), "test-a": str(TranslationServer.translate("research_notebook.vessel_name.test_a")), "test-b": str(TranslationServer.translate("research_notebook.vessel_name.test_b")), "test-c": str(TranslationServer.translate("research_notebook.vessel_name.test_c")), "filter-paper": str(TranslationServer.translate("RUST_LAB_VESSEL_FILTER")), "acid": str(TranslationServer.translate("RUST_LAB_REAGENT_ACID")), "base": str(TranslationServer.translate("RUST_LAB_REAGENT_SODIUM_HYDROXIDE")), "water": str(TranslationServer.translate("RUST_LAB_REAGENT_WATER")), "salt": str(TranslationServer.translate("RUST_LAB_REAGENT_SALT")), "silver": str(TranslationServer.translate("RUST_LAB_REAGENT_SILVER_NITRATE")), "barium-chloride": str(TranslationServer.translate("RUST_LAB_REAGENT_BARIUM_CHLORIDE")), "sodium-carbonate": str(TranslationServer.translate("RUST_LAB_REAGENT_SODIUM_CARBONATE")), "sodium-hydroxide": str(TranslationServer.translate("RUST_LAB_REAGENT_SODIUM_HYDROXIDE_SOLUTION")), "silver-nitrate": str(TranslationServer.translate("RUST_LAB_REAGENT_SILVER_NITRATE")), "saturated-brine": str(TranslationServer.translate("RUST_LAB_REAGENT_SATURATED_BRINE")),
@@ -730,7 +735,10 @@ static func instrument_name(id: String) -> String:
 		"lead-chamber-pilot-acid-strength": str(TranslationServer.translate("sulfuric_panel.instrument_acid_strength")), "lead-chamber-pilot-nitre": str(TranslationServer.translate("sulfuric_panel.instrument_nitre")),
 		"lead-chamber-pilot-exit-so2": str(TranslationServer.translate("sulfuric_panel.instrument_exit_so2")), "lead-chamber-pilot-exit-nox": str(TranslationServer.translate("sulfuric_panel.instrument_exit_nox")),
 		"nitrous-test-inlet": str(TranslationServer.translate("sulfuric_panel.instrument_inlet")), "nitrous-test-outlet": str(TranslationServer.translate("sulfuric_panel.instrument_outlet")),
-		"nitrous-test-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery"))}.get(id, id))
+		"nitrous-test-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")),
+		# CH1c-2: the works' readouts and the pilot's absorber.
+		"factory-lead-chamber-conversion": str(TranslationServer.translate("sulfuric_panel.instrument_conversion")), "factory-lead-chamber-nitre": str(TranslationServer.translate("sulfuric_panel.instrument_nitre")),
+		"lead-chamber-pilot-absorber-inlet-nox": str(TranslationServer.translate("sulfuric_panel.instrument_inlet")), "lead-chamber-pilot-nox-recovery": str(TranslationServer.translate("sulfuric_panel.instrument_nox_recovery"))}.get(id, id))
 
 
 static func notice_text(notices: Array) -> String:

@@ -161,7 +161,9 @@ func run() -> void:
 	check(sandbox.session.record_factory_recovery(notes.notebook).get("ok", false), "idempotent import of actual measurements")
 	view.refresh()
 	check(view.result.after.recovery != null and T.has_all(view.recovery_value.text, "RUST_RECOVERY_PREDICTION_ESTIMATE"), "location recovery estimate uses the factory measurement after real production")
-	check(view.result.after.prediction.records.size() > 0 and view.result.after.best_id == null, "prediction retains measurement provenance without inventing unmeasured economic intensity")
+	# CH1c-2 (LOC1 6 章 1): the actual screen costs the ammonia process at the
+	# recorded estimate only (never the model's recovery).
+	check(view.result.after.prediction.records.size() > 0 and view.result.after.best_id != null and view.result.after.recovery == view.result.after.prediction.fraction, "prediction retains measurement provenance; costs use the recorded estimate")
 	await capture("location-estimate", view.recovery_value)
 	await screen("facility")
 	var show_info := current_scene.find_child("ToggleFacilityPanel", true, false) as Button

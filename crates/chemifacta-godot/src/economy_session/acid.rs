@@ -220,6 +220,42 @@ mod tests {
     use chemifacta_economy::regional::{FactoryDesign, MerchantPrices};
     use chemifacta_industry::{public::PublicScenario, scenario::fully_surveyed_knowledge};
 
+    /// CH1c-2: no nitre or no steam makes no acid (the refusal's rule), and
+    /// a merchant's acid lot carries the merchant's unit price.
+    #[test]
+    fn conditions_without_acid_and_the_merchant_price() {
+        let default = LeadChamberPilotConditions::default();
+        assert!(!makes_no_acid(&default));
+        assert!(makes_no_acid(&LeadChamberPilotConditions {
+            nitre_per_100_sulfur: 0.0,
+            ..default
+        }));
+        assert!(makes_no_acid(&LeadChamberPilotConditions {
+            steam_ratio: 0.0,
+            ..default
+        }));
+        assert!(!makes_no_acid(&LeadChamberPilotConditions {
+            steam_ratio: 0.5,
+            ..default
+        }));
+        assert_eq!(
+            no_acid(),
+            crate::translation::source("RUST_SULFURIC_ERROR_NO_ACID")
+        );
+        assert_ne!(no_acid(), "RUST_SULFURIC_ERROR_NO_ACID");
+        let merchant = acid_supply_code(AcidSupply::Merchant);
+        assert_eq!(merchant["kind"], "merchant");
+        assert_eq!(
+            merchant["silver_per_kg"],
+            json!(
+                chemifacta_industry::Costs::bundled()
+                    .unwrap()
+                    .sulfuric_acid_per_kg
+            )
+        );
+        assert_eq!(acid_supply_code(AcidSupply::Depot), json!({"kind":"depot"}));
+    }
+
     /// CH1b: a works' production days are read, saved and imported once;
     /// the notebook then predicts the works' conditions from them.
     #[test]
@@ -306,15 +342,32 @@ fn conditions_arg(input: &GString) -> Result<LeadChamberPilotConditions, String>
     Ok(conditions)
 }
 
+/// CH1c-2: conditions under which the chamber makes no sulfuric acid (no
+/// nitre to carry the oxidation, or no steam to take up the acid); the
+/// works is refused with 「この条件では硫酸ができません。…」 instead of the
+/// common input error.
+fn makes_no_acid(conditions: &LeadChamberPilotConditions) -> bool {
+    conditions.nitre_per_100_sulfur <= 0.0 || conditions.steam_ratio <= 0.0
+}
+
+fn no_acid() -> String {
+    crate::translation::source("RUST_SULFURIC_ERROR_NO_ACID").into()
+}
+
 fn region_arg(region: i64) -> Result<RegionNumber, String> {
     region_number(region)
 }
 
-fn acid_supply_code(supply: AcidSupply) -> Value {
+/// Where an acid port takes its next lot. CH1c-2: a city merchant's lot
+/// carries its unit price (H2SO4, silver/kg) for 「硫酸：{都市名} の商人から
+/// 買います（{単価} 銀/kg）」.
+pub(crate) fn acid_supply_code(supply: AcidSupply) -> Value {
     match supply {
         AcidSupply::Warehouse { factory } => json!({"kind":"warehouse","factory":factory}),
         AcidSupply::Depot => json!({"kind":"depot"}),
-        AcidSupply::Merchant => json!({"kind":"merchant"}),
+        AcidSupply::Merchant => json!({"kind":"merchant",
+            "silver_per_kg":chemifacta_industry::Costs::bundled()
+                .map_or(Value::Null, |c| json!(c.sulfuric_acid_per_kg))}),
     }
 }
 
@@ -368,6 +421,9 @@ impl EconomySession {
         response((|| {
             let n = region_arg(region)?;
             let conditions = conditions_arg(&conditions_json)?;
+            if makes_no_acid(&conditions) {
+                return Err(no_acid());
+            }
             let intake = (intake >= 0)
                 .then(|| u32::try_from(intake).map(NodeId))
                 .transpose()
@@ -449,6 +505,9 @@ impl EconomySession {
             Ok(v) => v,
             Err(e) => return response(Err(e)),
         };
+        if makes_no_acid(&conditions) {
+            return response(Err(no_acid()));
+        }
         let result = self.planet_command(world, |planet| {
             let id = planet
                 .build_factory_design(
@@ -491,6 +550,9 @@ impl EconomySession {
         response((|| {
             let n = region_arg(region)?;
             let conditions = conditions_arg(&conditions_json)?;
+            if makes_no_acid(&conditions) {
+                return Err(no_acid());
+            }
             let prediction = notebook
                 .bind()
                 .recovery_notebook()
@@ -514,9 +576,12 @@ impl EconomySession {
                     Some(e) => json!({"candidate_id":s.site.0,"x_m":s.position.x_m,
                         "z_m":s.position.z_m,"unestimated":false,
                         "total_cost_per_t":e.total_cost_per_t,"costs":e.costs,
+                        // CH1c-2: the breakdown's groups (as the soda sites).
+                        "cost_groups":crate::industry_session::cost_groups(&e.costs),
                         "nitre_from_merchant":e.nitre_from_merchant,
                         "transport":e.transport.iter().map(|t| json!({
                             "material":crate::regional_view::material_label(t.demand.material),
+                            "kg_per_t":t.demand.mass_kg_per_t,
                             "distance_km":t.distance_km,"cost_per_t":t.cost_per_t})).collect::<Vec<_>>()}),
                 })
                 .collect();
@@ -528,7 +593,10 @@ impl EconomySession {
                         .lead_chamber_sulfur_kg_per_day(FactorySize::Pilot, capacity_factor)
                         .map_err(regional_error)?),
                 "reproduced":comparison.recorded.map(|r| matches!(r.1,
-                    chemifacta_industry::lead_chamber::RecordedConversion::Reproduced))}))
+                    chemifacta_industry::lead_chamber::RecordedConversion::Reproduced)),
+                // CH1c-2: 「製品：硫酸（{値}%）」 at the recorded conversion
+                // (the plan the costs use; null without an estimate).
+                "product_acid_mass_fraction":comparison.recorded.map(|r| r.2)}))
         })())
     }
 

@@ -377,6 +377,120 @@ fn absorber_tests_and_old_notebooks() {
     );
 }
 
+/// CH1c-2 (CH1c1.md 10 章): the absorber claim reaches 工業的に確立済み
+/// at the pilot, by the recovery the pilot derives from its absorber's inlet
+/// and exit readings; a pilot without the test tower's internals, or one
+/// recorded without the inlet meter, does not.
+#[test]
+fn the_absorber_claim_is_established_by_the_pilot_recovery() {
+    use acid::{AbsorberDesign, ContactorDesign};
+    let tower = NitrousTestConditions::default();
+    let mut note = Notebook::default();
+    let mut study = SulfuricStudy::default();
+    let method = "回収塔の試験";
+    let first = acid::run_absorber_test(&tower, 1).unwrap();
+    study
+        .record_absorber_test(&mut note, &first, metadata(1, 1, method))
+        .unwrap();
+    study
+        .add_claim(&mut note, "回収塔は窒素酸化物を回収する".into())
+        .unwrap();
+    study.predict(&mut note, 0.5, 1.0).unwrap();
+    let blank = acid::run_absorber_test(
+        &NitrousTestConditions {
+            blank: true,
+            ..tower
+        },
+        2,
+    )
+    .unwrap();
+    study
+        .record_absorber_test(&mut note, &blank, metadata(2, 2, method))
+        .unwrap();
+    let second = acid::run_absorber_test(&tower, 3).unwrap();
+    study
+        .record_absorber_test(&mut note, &second, metadata(3, 2, method))
+        .unwrap();
+    study.validate(&mut note, RecordId(3)).unwrap();
+    let third = acid::run_absorber_test(&tower, 4).unwrap();
+    study
+        .record_absorber_test(&mut note, &third, metadata(4, 3, method))
+        .unwrap();
+    study.reproduce(&mut note, RecordId(4)).unwrap();
+    assert_eq!(
+        study.assessment(&note).unwrap().stage,
+        KnowledgeStage::Reproducible
+    );
+    let with = |contactor| LeadChamberPilotConditions {
+        nitre_per_100_sulfur: 4.0,
+        glover: true,
+        absorber: Some(AbsorberDesign {
+            contactor,
+            stages: 0,
+        }),
+        ..LeadChamberPilotConditions::default()
+    };
+    let same = with(tower.contactor);
+    let pilot_recovery = |record: &ExperimentRecord| {
+        record.steps[0]
+            .result
+            .measurements
+            .iter()
+            .find(|m| m.instrument == acid::PILOT_NOX_RECOVERY)
+            .map(|m| m.value)
+    };
+    // Other internals: the pilot is recorded but is not this claim's pilot.
+    study.predict(&mut note, 0.0, 1.0).unwrap();
+    let other = acid::run_pilot(&with(ContactorDesign::Packed { height_m: 10.0 }), 5).unwrap();
+    study
+        .record_pilot(&mut note, &other, metadata(5, 4, "鉛室法"))
+        .unwrap();
+    let assessment = study.assessment(&note).unwrap();
+    assert_eq!(assessment.stage, KnowledgeStage::Reproducible);
+    assert!(
+        assessment.explanations.iter().any(|e| e
+            .limitations
+            .contains(&EvidenceLimitation::ConditionsDiffer)),
+        "{assessment:?}"
+    );
+    // The same internals, predicted before the run: established.
+    let run = acid::run_pilot(&same, 6).unwrap();
+    let value = pilot_recovery(&run).unwrap();
+    study
+        .predict(&mut note, (value - 0.05).max(0.0), (value + 0.05).min(1.0))
+        .unwrap();
+    study
+        .record_pilot(&mut note, &run, metadata(6, 5, "鉛室法"))
+        .unwrap();
+    let assessment = study.assessment(&note).unwrap();
+    assert_eq!(
+        assessment.stage,
+        KnowledgeStage::IndustrialEstablished,
+        "{assessment:?}"
+    );
+    // A pilot without an absorber has no recovery reading to link.
+    let mut plain = study.clone();
+    let mut plain_note = note.clone();
+    plain.predict(&mut plain_note, 0.0, 1.0).unwrap();
+    let no_absorber = acid::run_pilot(&LeadChamberPilotConditions::default(), 7).unwrap();
+    assert!(pilot_recovery(&no_absorber).is_none());
+    assert!(
+        plain
+            .record_pilot(&mut plain_note, &no_absorber, metadata(7, 6, "鉛室法"))
+            .is_err()
+    );
+    // Save and restore.
+    let json = serde_json::to_string(&note).unwrap();
+    let back: Notebook = serde_json::from_str(&json).unwrap();
+    let saved = serde_json::to_string(&study).unwrap();
+    let study_back: SulfuricStudy = serde_json::from_str(&saved).unwrap();
+    study_back.validate_state(&back).unwrap();
+    assert_eq!(
+        study_back.assessment(&back).unwrap().stage,
+        KnowledgeStage::IndustrialEstablished
+    );
+}
+
 /// CH1b: a works day's calibrated reading (as the host's instrument gives it).
 fn works_reading(instrument: &str, value: f64) -> chemifacta_lab::Measurement {
     chemifacta_lab::Measurement {

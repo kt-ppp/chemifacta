@@ -80,8 +80,10 @@ static func city_candidate(result: Dictionary, city: Vector2) -> int:
 	var best := INF
 	var id := -1
 	for candidate: Dictionary in result.get("after", {}).get("candidates", []):
-		# Known comparisons name a route only when the screen selected one.
-		if candidate.has("route") and candidate.route != "solvay": continue
+		# A site where the ammonia process stands: its route, or (CH1c-2: the
+		# actual screen shows costs) the cheaper known route with the ammonia
+		# process unestimated beside it (「？」).
+		if candidate.has("route") and candidate.route != "solvay" and not "solvay" in candidate.get("unestimated_routes", []): continue
 		var gap := city.distance_to(Vector2(float(candidate.x_m), float(candidate.z_m)))
 		if gap < best:
 			best = gap

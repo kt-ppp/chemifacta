@@ -13,6 +13,9 @@ var picker: OptionButton
 ## this label and can be chosen (CH1c-1 「使わない」). Otherwise it is the
 ## legacy, disabled "default (no record)" item.
 var none_label := ""
+## CH1c-2: when set (with `none_label`), the three designs read as this
+## format of their names (「使う（%s）」: 「使う（充填塔）」).
+var use_format := ""
 var description: Label
 var height_caption: Label
 var height: SpinBox
@@ -33,6 +36,8 @@ func _ready() -> void:
 		picker.set_item_disabled(0, true)
 	else:
 		picker.set_item_text(0, none_label)
+	if not use_format.is_empty():
+		for index in range(1, LABELS.size()): picker.set_item_text(index, use_format % LABELS[index])
 	description = View.label("", "NoteLabel", true)
 	add_child(description)
 	height_caption = View.label("", "NoteLabel")

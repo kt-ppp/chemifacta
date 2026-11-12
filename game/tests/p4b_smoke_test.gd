@@ -194,10 +194,10 @@ func recovery_sentence(before: String, after: String) -> String:
 	return tr("RUST_INDUSTRY_COMPARISON_RECOVERY").replace("{}", "%s") % [before, after]
 
 
-## 「14.6%（±0.0）」 from a prediction with an estimate, else 「まだ測っていません」.
+## 「14.60%（±0.02%）」 from a prediction with an estimate, else 「まだ測っていません」.
 func recovery_value(prediction: Dictionary) -> String:
 	if prediction.get("fraction") == null: return tr("RUST_INDUSTRY_RECOVERY_UNMEASURED")
-	var value := tr("RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE").replace("%", "%%").replace("{:.1}", "%.1f")
+	var value := tr("RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE").replace("%", "%%").replace("{:.2}", "%.2f")
 	return value % [float(prediction.fraction) * 100.0, float(prediction.standard_uncertainty) * 100.0]
 
 
@@ -260,8 +260,10 @@ func location_summary() -> void:
 	check(view.recovery_value.text == tr("RUST_RECOVERY_PREDICTION_UNMEASURED"), "screen: no records")
 	var unmeasured := tr("RUST_INDUSTRY_RECOVERY_UNMEASURED")
 	# Without records: no number, neither the M12c pair nor the model's value.
-	# The actual screen (evaluate_known): the same recovery sentence.
-	check(view.explanation.text == recovery_sentence(unmeasured, unmeasured), "actual screen summary without records: " + view.explanation.text)
+	# The actual screen (evaluate_known): the same recovery sentence, and
+	# (CH1c-2, LOC1 6 章 1) the same costs: none for the ammonia process.
+	check(view.explanation.text == recovery_sentence(unmeasured, unmeasured) + tr("RUST_INDUSTRY_SOLVAY_UNESTIMATED"), "actual screen summary without records: " + view.explanation.text)
+	check(view.result.get("economics_available", false) and view.result.after.best == null, "actual screen: the comparison with costs, no ammonia-process optimum")
 	var compared := render_recorded(view)
 	if compared.is_empty(): return
 	# LOC1: no ammonia-process cost without a record of the conditions.
@@ -346,10 +348,13 @@ func location_summary() -> void:
 	await shot("recorded", "loc1")
 	await show_summary(view)
 	await shot("location-recorded")
-	# The actual screen with the records: the same sentence.
+	# The actual screen with the records: the same sentence and (CH1c-2)
+	# the same costs as the comparison with costs.
 	view.refresh()
 	await settle()
-	check(view.explanation.text == recovery_sentence(shown_before, shown_after), "actual screen summary with records: " + view.explanation.text)
+	check(view.explanation.text == text, "actual screen summary with records: " + view.explanation.text)
+	check(recovery_part(view.explanation.text) == recovery_sentence(shown_before, shown_after), "actual screen recovery sentence with records")
+	check(view.result.after.best != null and is_equal_approx(float(view.result.after.best.total_cost_per_t), float(compared.after.best.total_cost_per_t)), "actual screen: the same costs as the comparison with costs")
 	await show_summary(view)
 	await shot("actual-summary", "loc1")
 	# Other conditions for 研究後 (the improved ones, unrecorded): 研究前

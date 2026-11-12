@@ -5,6 +5,9 @@ extends Control
 signal point_selected(position: Vector2)
 
 const MODES := ["terrain", "geology", "water", "resources", "cities", "environment", "transport"]
+## CH1c-2: the air modes of the lead chamber's gases -> [the point's
+## sentence, the sentence without an estimate].
+const AIR_GASES := {"air_so2": ["region_map.environment_text.so2", "region_map.environment_text.so2_unavailable"], "air_no2": ["region_map.environment_text.no2", "region_map.environment_text.no2_unavailable"]}
 static var ENVIRONMENT_NOTE: String:
 	get:
 		return str(TranslationServer.translate("region_map.environment_note.environment_note"))
@@ -464,7 +467,7 @@ func _draw_settlements() -> void:
 		var pos := _position(factory)
 		if _on_map(pos):
 			_draw_diamond(_screen(pos), ACCENT)
-			_place_label(_screen(pos), tr("region_map.draw_settlements.label_5") + (tr("region_map.draw_settlements.label_6") if factory.get("method_code", factory.get("method")) in ["solvay", "ammonia"] else tr("region_map.draw_settlements.label_7")), ACCENT)
+			_place_label(_screen(pos), tr("region_map.draw_settlements.label_5") + factory_method_name(factory), ACCENT)
 
 
 func _draw_reports() -> void:
@@ -827,8 +830,14 @@ func _number(value: float) -> String:
 		return tr("region_map.number.text")
 	if value == 0.0:
 		return "0"
-	if absf(value) >= 1000000.0 or absf(value) < 0.01:
-		return "%.3e" % value
+	# CH1c-2: GDScript's format has no %e (it failed for small values such
+	# as the SO2 far from a works): large values in full, small ones to
+	# three significant digits.
+	if absf(value) >= 1000000.0:
+		return Bar.grouped("%.0f" % value)
+	if absf(value) < 0.01:
+		var decimals := clampi(2 - int(floor(log(absf(value)) / log(10.0))), 3, 15)
+		return ("%.*f" % [decimals, value]).rstrip("0")
 	return Bar.grouped(("%.2f" % value).trim_suffix("0").trim_suffix("0").trim_suffix("."))
 
 func environment_point(pos: Vector2) -> Dictionary:
@@ -847,6 +856,12 @@ func _regional_factory_at(pos: Vector2) -> bool:
 	for factory: Dictionary in _data.get("regional_factories", []):
 		if pos.distance_to(_position(factory)) < 1.0: return true
 	return false
+
+## A regional factory's method on the map (CH1c-2: 「鉛室法」 too).
+func factory_method_name(factory: Dictionary) -> String:
+	var code: Variant = factory.get("method_code", factory.get("method"))
+	if code == "lead_chamber": return tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER")
+	return tr("region_map.draw_settlements.label_6") if code in ["solvay", "ammonia"] else tr("region_map.draw_settlements.label_7")
 
 func environment_text(point: Dictionary) -> String:
 	var lines := PackedStringArray()
@@ -867,6 +882,14 @@ func environment_text(point: Dictionary) -> String:
 		var hcl: Variant = point.get("hcl_ug_m3")
 		lines.append(tr("region_map.environment_text.text_7") % _number(float(hcl)) if hcl != null else tr("region_map.environment_text.text_8"))
 		if hcl != null and float(hcl) > 20.0: lines.append(tr("region_map.environment_text.text_6"))
+	elif environment_mode in AIR_GASES:
+		# CH1c-2: 「二酸化硫黄 {値} µg/m³（目安 {値}）」 (WHO 2021, 24 時間値).
+		var keys: Array = AIR_GASES[environment_mode]
+		var value: Variant = point.get("ug_m3")
+		var reference: Variant = point.get("reference_ug_m3")
+		var guide := "%s µg/m³" % _number(float(reference)) if reference != null else "？"
+		lines.append(tr(keys[0]) % [_number(float(value)), guide] if value != null else tr(keys[1]))
+		if value != null and reference != null and float(value) > float(reference): lines.append(tr("region_map.environment_text.text_6"))
 	else:
 		lines.append(tr("region_map.environment_text.text_9") % float(point.get("mass_kg", 0)))
 	return "\n".join(lines)
@@ -880,6 +903,9 @@ func _draw_environment() -> void:
 		if not _on_map(pos): continue
 		var value: Variant = point.get("chloride_mg_l") if environment_mode == "water" else point.get("hcl_ug_m3")
 		var threshold := 250.0 if environment_mode == "water" else 20.0
+		if environment_mode in AIR_GASES:
+			value = point.get("ug_m3")
+			threshold = float(point.get("reference_ug_m3", 0.0)) if point.get("reference_ug_m3") != null else INF
 		var color := UNKNOWN
 		if environment_mode == "land":
 			if float(point.get("mass_kg", 0)) <= 0: continue
