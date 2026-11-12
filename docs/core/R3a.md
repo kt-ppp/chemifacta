@@ -196,7 +196,7 @@ CO2 の kg/日は R1 と同じくバッチの運転時間（段数 × 接触時�
 - `PreheaterStudy`（R1 と共通の `StudyState`）：`record_lab(note, record, metadata, control)`（読み ＝ 計算した遊離のアンモニア、なければ結合。対照は標準で 0 と誤差内）、`add_claim`（証拠の説明 1）、`predict(low, high)`（g/L）、`validate`（対照：標準の遊離が 0）、`reproduce`、`link_gas_wash`（証拠の説明 2、関連の証拠、段階は上げない）、`predict_pilot(low, high)`（石灰石 kg/t）、`record_pilot`（証拠の説明 3、パイロットの証拠）、`record_pilot_run`（記録だけ）、`assessment`。
 - 段階（R1・CH1c1 と同じ規則）：主張と基準の読み → 候補。事前予測 → 対照 → 予測の区間に入る別の日の独立な実験 → 検証済み。同じ手順の再実験 → 再現性確認済み。その後のパイロットの事前予測（石灰石）→ 予測の後の予熱部つきのパイロットの石灰石が区間に入る → 工業的に確立済み（試験で確認）。パイロットの石灰石（kg/t）は研究室の g/L と直接は比べない（R1 の酸の瓶とパイロットの総回収率と同じ扱い）。予熱部 0 のパイロットは主張の証拠にならない（ConditionsDiffer）。遊離と結合は同じ分析なので、検証・再現は同じ瓶の読みどうしだけ（ObservableMismatch）。
 - **記録からの予測** `Notebook::predict_limestone(&PreheaterQuery)`：`Unmeasured`（パイロットの記録がない：「この構成の石灰石の量は、まだ測っていません。」）、`Unsupported`（同じ点も一軸の挟み込みもない）、`Estimate{limestone_kg_per_t, standard_uncertainty, maximum_error, records}`。同じ内部（形式・段数・吸収側）が必要、座標は倍率・温度・蒸気比・時間・**予熱部の段数**・充填の高さ（R2 の `measured_estimate` を共有）。kg/t なので規模によらず、工場の建設の予測にもそのまま使える。真のモデルを呼ばない。
-- 保存の原文（`saved.rs`）：設計の自動記入 3 文。予測の原文 2 文は設計にないので **TODO(仮)**（「母液の遊離のアンモニアを、測る前に予測した」「製品 1 t あたりの石灰石を、測る前に予測した」）：文言はコーディネーターが確定する。5 文は `docs/text/inline-exceptions.json` に登録し、表示の対応付け（`saved_text.gd`）は R3b。
+- 保存の原文（`saved.rs`）：設計の自動記入 3 文。事前予測の原文 2 文（コーディネーターが確定、R2 の型）：研究室「母液の遊離のアンモニア {center} g/L（±{half}）」（小数 2 桁）、パイロット「製品 1 t あたりの石灰石 {center} kg（±{half}）」（小数 1 桁）。画面の「あなたの記録からの推定：製品 1 t あたりの石灰石 %s kg（±%s）」「この構成の石灰石の量は、まだ測っていません。」は R3b の画面の文（`prediction_view` の status estimate／unmeasured）で、Rust には入れない。5 文は `docs/text/inline-exceptions.json` に登録し、表示の対応付け（`saved_text.gd`）は R3b。
 
 ## 8. 互換（旧保存）
 
@@ -287,7 +287,7 @@ R2 と同じ M12c の地図（seed 0x4348454d、40 格子、0.1 t/日）、R2 �
 | 史料の石灰石との食い違い | 予熱部でモデルの石灰石はさらに下がる（過剰の余裕 C がない、PROC3 9 章） | PROC3 の案 C（運転の制御）と同じ |
 | 工場の毎日の記録からの石灰石の予測 | いまはパイロットの記録だけ（kg/t なので工場の建設の予測に使える） | 工場の日の石灰石の記録の取り込み：**R3b の後**（コーディネーターの決定） |
 | 地点の順位の出し直し（`bal5_play rank`） | planet の例は担当外 | **R3b の後**（コーディネーターの決定） |
-| 予測の原文 2 文 | TODO(仮) | コーディネーターが文言を確定、R3b が `saved_text.gd` に対応付け |
+| 保存の原文 5 文の表示 | 原文は確定（7 章）、`inline-exceptions.json` に登録 | R3b が `saved_text.gd` とカタログに対応付け |
 | BaCO3 の熱データ | 足していない（**承認済み**、6 章）：研究室の熱の代理は Cp の欠けた種を水の Cp の質量比で扱うので不要で、`data/thermo.toml` に足すと研究室の manifest の指紋が変わり、既存の研究室の記録が再生できなくなるため | 必要になれば別の manifest の印（CH1a の流儀）で |
 | パイロットの kg/日 | バッチの運転時間から（R1 の規則）、段を増やすと日あたりが増えないことがある | R3b の表示で注記するか、処理量の基準に変えるかはコーディネーター |
 

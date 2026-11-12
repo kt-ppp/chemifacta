@@ -120,6 +120,10 @@ fn free_ammonia_claim_reaches_industrial_with_the_pilot() {
     study
         .predict(&mut notebook, free - 0.5, free + 0.5)
         .unwrap();
+    // The saved statement (R2's form, two decimals).
+    let claim = notebook.claim(study.claim_id().unwrap()).unwrap();
+    let statement = format!("母液の遊離のアンモニア {free:.2} g/L（±0.50）");
+    assert!(claim.predictions().any(|p| p.statement == statement));
     // Control: the standard has no free ammonia (zero within error).
     study
         .record_lab(&mut notebook, &bench(true, 2), metadata(2), true)

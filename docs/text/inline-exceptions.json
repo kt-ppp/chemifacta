@@ -1105,14 +1105,14 @@
   },
   {
     "file": "crates/chemifacta-research/src/saved.rs",
-    "text": "母液の遊離のアンモニアを、測る前に予測した",
+    "text": "母液の遊離のアンモニア {center} g/L（±{half}）",
     "category": "saved_upstream",
-    "reason": "R3a の研究ノートに保存する固定値（原文）。予測の原文（設計にない文。TODO(仮)：文言はコーディネーターが確定する）。表示の対応付け（game/scripts/saved_text.gd とカタログ）は R3b で足す（画面は R3a の担当外）。"
+    "reason": "R3a の研究ノートに保存する固定値（原文）。研究室の事前予測の文（コーディネーターが確定、R2 の型。{center}・{half} は小数 2 桁で埋める）。表示の対応付け（game/scripts/saved_text.gd とカタログ）は R3b で足す（画面は R3a の担当外）。"
   },
   {
     "file": "crates/chemifacta-research/src/saved.rs",
-    "text": "製品 1 t あたりの石灰石を、測る前に予測した",
+    "text": "製品 1 t あたりの石灰石 {center} kg（±{half}）",
     "category": "saved_upstream",
-    "reason": "R3a の研究ノートに保存する固定値（原文）。予測の原文（設計にない文。TODO(仮)：文言はコーディネーターが確定する）。表示の対応付け（game/scripts/saved_text.gd とカタログ）は R3b で足す（画面は R3a の担当外）。"
+    "reason": "R3a の研究ノートに保存する固定値（原文）。パイロットの事前予測の文（コーディネーターが確定、R2 の型。{center}・{half} は小数 1 桁で埋める）。表示の対応付け（game/scripts/saved_text.gd とカタログ）は R3b で足す（画面は R3a の担当外）。"
   }
 ]

@@ -41,7 +41,20 @@ pub const RATIONALE_GAS_WASH: &str =
     "出てくる気体を水酸化バリウム水溶液に通し、二酸化炭素を確かめた";
 pub const RATIONALE_PREHEATER_PILOT: &str =
     "予熱部の段数を変えたパイロットの運転と、研究室の記録を比べた";
-/// TODO(仮): prediction originals, not in the design text; the coordinator
-/// confirms the wording (R3b maps them to the catalog).
-pub const PREDICTION_FREE_AMMONIA: &str = "母液の遊離のアンモニアを、測る前に予測した";
-pub const PREDICTION_LIMESTONE: &str = "製品 1 t あたりの石灰石を、測る前に予測した";
+/// Prospective predictions (wording fixed by the coordinator, R2's form).
+/// `{center}`/`{half}`: two decimals (g/L).
+pub const PREDICTION_FREE_AMMONIA: &str = "母液の遊離のアンモニア {center} g/L（±{half}）";
+/// `{center}`/`{half}`: one decimal (kg per t of product).
+pub const PREDICTION_LIMESTONE: &str = "製品 1 t あたりの石灰石 {center} kg（±{half}）";
+
+/// A prediction statement: the interval centre and half-width with
+/// `decimals` decimals.
+pub fn interval_prediction(template: &str, low: f64, high: f64, decimals: usize) -> String {
+    chemifacta_core::saved_text::fill(
+        template,
+        &[
+            ("center", &format!("{:.*}", decimals, 0.5 * (low + high))),
+            ("half", &format!("{:.*}", decimals, 0.5 * (high - low))),
+        ],
+    )
+}

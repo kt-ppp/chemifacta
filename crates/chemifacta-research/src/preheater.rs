@@ -415,7 +415,7 @@ impl PreheaterStudy {
         )?;
         self.state.register_prediction(
             notebook,
-            crate::saved::PREDICTION_FREE_AMMONIA.into(),
+            crate::saved::interval_prediction(crate::saved::PREDICTION_FREE_AMMONIA, low, high, 2),
             ExpectedOutcome::Measurement(Quantity {
                 value: 0.5 * (low + high),
                 unit: QuantityUnit::KilogramPerCubicMetre,
@@ -543,7 +543,7 @@ impl PreheaterStudy {
         )?;
         self.state.register_prediction(
             notebook,
-            crate::saved::PREDICTION_LIMESTONE.into(),
+            crate::saved::interval_prediction(crate::saved::PREDICTION_LIMESTONE, low, high, 1),
             ExpectedOutcome::Measurement(Quantity {
                 value: 0.5 * (low + high),
                 unit: QuantityUnit::KilogramPerTonne,
