@@ -1,0 +1,344 @@
+diff --git a/crates/chemifacta-core/src/ammonia_recovery.rs b/crates/chemifacta-core/src/ammonia_recovery.rs
+index ffb80b7..79d81c7 100644
+--- a/crates/chemifacta-core/src/ammonia_recovery.rs
++++ b/crates/chemifacta-core/src/ammonia_recovery.rs
+@@ -153,7 +153,10 @@ pub struct RecoveryResult {
+     pub vent_nh3_mol: f64,
+     pub stripped_nh3_mol: f64,
+     pub lime_required_mol: f64,
++    /// All Ca(OH)2 that reacted, including that precipitated as calcite.
+     pub lime_consumed_mol: f64,
++    /// PROC3: dissolved carbonate precipitated as CaCO3 (0 in `Legacy`).
++    pub carbonate_precipitated_mol: f64,
+     pub steam_kg: f64,
+     pub heat_required_j: f64,
+     pub rejected_heat_j: f64,
+@@ -187,11 +190,29 @@ fn require(ok: bool, message: &'static str) -> Result<(), RecoveryError> {
+     }
+ }
+ 
++/// How the charged lime reacts with the still's feed (docs/core/PROC3.md).
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
++pub enum LimeChemistry {
++    /// **PROC3** (the default): every Ca(OH)2 in the feed reacts. It first
++    /// precipitates the dissolved carbonate as calcite (CO2(aq), then HCO3-,
++    /// then CO3^2-; HCO3- + Ca^2+ + NH3 -> CaCO3 + NH4+ has K ~ 10^7.4 from
++    /// the pinned PHREEQC calcite Ksp and carbonate Ka2), the hydroxide this
++    /// releases deprotonates NH4+, and the rest basifies NH4+. Surplus lime
++    /// stays solid in the residue.
++    #[default]
++    CarbonateFirst,
++    /// R1..PROC2 compatibility mode for older saves: lime use is
++    /// min(ratio * NH4+/2, charged lime, NH4+/2); carbonate never reacts.
++    /// Only keeps older, less faithful saves readable; not a game rule.
++    Legacy,
++}
++
+ #[derive(Debug, Clone)]
+ pub struct AmmoniaRecoveryModel {
+     data: BrineDatabase,
+     thermal: HighTemperatureDatabase,
+     elements: ElementTable,
++    lime: LimeChemistry,
+ }
+ impl AmmoniaRecoveryModel {
+     pub fn builtin() -> Result<Self, RecoveryError> {
+@@ -199,8 +220,17 @@ impl AmmoniaRecoveryModel {
+             data: BrineDatabase::builtin().map_err(chemistry)?,
+             thermal: HighTemperatureDatabase::builtin().map_err(chemistry)?,
+             elements: ElementTable::builtin().map_err(chemistry)?,
++            lime: LimeChemistry::default(),
+         })
+     }
++    /// The same model with the given lime chemistry (old saves: `Legacy`).
++    pub fn with_lime_chemistry(mut self, lime: LimeChemistry) -> Self {
++        self.lime = lime;
++        self
++    }
++    pub fn lime_chemistry(&self) -> LimeChemistry {
++        self.lime
++    }
+ 
+     /// Transactional finite-inventory operation at 1 atm. Feed must contain
+     /// explicit liquid water, ionic NH4Cl and the actual Ca(OH)2(s) charge.
+@@ -316,23 +346,75 @@ impl AmmoniaRecoveryModel {
+         let total_ammonia = input.amount(&ammonium).0 + input.amount(&ammonia).0;
+         let lime_required_mol =
+             0.5 * input.amount(&ammonium).0 * conditions.lime_stoichiometric_ratio;
+-        let lime_consumed_mol = lime_required_mol
+-            .min(input.amount(&lime).0)
+-            .min(0.5 * input.amount(&ammonium).0);
+         require(lime_required_mol.is_finite(), "lime demand overflow")?;
+         let mut residual = input.clone();
+-        let basification = Reaction::new(
+-            vec![Term::new(ammonium.clone(), 2), Term::new(lime, 1)],
++        let reaction = |reactants: Vec<Term>, products: Vec<Term>| {
++            Reaction::new(reactants, products).map_err(chemistry)
++        };
++        let basification = reaction(
++            vec![Term::new(ammonium.clone(), 2), Term::new(lime.clone(), 1)],
+             vec![
+                 Term::new(ammonia.clone(), 2),
+                 Term::new(calcium, 1),
+                 Term::new(water.clone(), 2),
+             ],
+-        )
+-        .map_err(chemistry)?;
+-        residual
+-            .apply_extent(&basification, AmountOfSubstance(lime_consumed_mol))
+-            .map_err(chemistry)?;
++        )?;
++        let mut carbonate_precipitated_mol = 0.0;
++        let lime_consumed_mol = match self.lime {
++            LimeChemistry::Legacy => {
++                let used = lime_required_mol
++                    .min(input.amount(&lime).0)
++                    .min(0.5 * input.amount(&ammonium).0);
++                residual
++                    .apply_extent(&basification, AmountOfSubstance(used))
++                    .map_err(chemistry)?;
++                used
++            }
++            LimeChemistry::CarbonateFirst => {
++                let calcite = species("CaCO3", Phase::Solid)?;
++                let hydroxide = species("OH-", Phase::Aqueous)?;
++                let ca_oh = || Term::new(lime.clone(), 1);
++                // Strongest acid first; each step precipitates one CaCO3.
++                let steps = [
++                    reaction(
++                        vec![Term::new(species("CO2", Phase::Aqueous)?, 1), ca_oh()],
++                        vec![Term::new(calcite.clone(), 1), Term::new(water.clone(), 1)],
++                    )?,
++                    reaction(
++                        vec![Term::new(species("HCO3-", Phase::Aqueous)?, 1), ca_oh()],
++                        vec![
++                            Term::new(calcite.clone(), 1),
++                            Term::new(water.clone(), 1),
++                            Term::new(hydroxide.clone(), 1),
++                        ],
++                    )?,
++                    reaction(
++                        vec![Term::new(species("CO3^2-", Phase::Aqueous)?, 1), ca_oh()],
++                        vec![Term::new(calcite.clone(), 1), Term::new(hydroxide.clone(), 2)],
++                    )?,
++                    // Released hydroxide deprotonates NH4+ (pKa 9.25).
++                    reaction(
++                        vec![Term::new(ammonium.clone(), 1), Term::new(hydroxide, 1)],
++                        vec![Term::new(ammonia.clone(), 1), Term::new(water.clone(), 1)],
++                    )?,
++                    basification.clone(),
++                ];
++                let charged = residual.amount(&lime).0;
++                for (i, step) in steps.iter().enumerate() {
++                    let extent = residual
++                        .max_extent(step)
++                        .map_err(chemistry)?
++                        .map_or(0.0, |x| x.0);
++                    residual
++                        .apply_extent(step, AmountOfSubstance(extent))
++                        .map_err(chemistry)?;
++                    if i < 3 {
++                        carbonate_precipitated_mol += extent;
++                    }
++                }
++                charged - residual.amount(&lime).0
++            }
++        };
+         let stripper = fitted.unwrap_or(conditions.contactor_performance()?);
+         let absorber = conditions.absorber.contactor_performance()?;
+         let active = (if stripper.hetp_m.is_some() {
+@@ -474,7 +556,10 @@ impl AmmoniaRecoveryModel {
+             "nonfinite recovery result",
+         )?;
+         let mut warnings = vec![
+-            "Simplification: finite stoichiometric basification; no NH4+/NH3/OH- re-equilibration, competing acid/carbonate demand or lime dissolution kinetics".into(),
++            match self.lime {
++                LimeChemistry::Legacy => "Simplification: finite stoichiometric basification; no NH4+/NH3/OH- re-equilibration, competing acid/carbonate demand or lime dissolution kinetics".into(),
++                LimeChemistry::CarbonateFirst => "PROC3: lime first precipitates dissolved carbonate as calcite (complete; K~10^7.4 from PHREEQC calcite Ksp and Ka2, unit activities), then basifies NH4+; no NH4+/NH3/OH- re-equilibration, no lime dissolution kinetics, no slow CaCO3 + NH4Cl reaction on boiling (Schreib 1906 pp.308-313)".into(),
++            },
+             "Simplification: cross-current equilibrium stages, ideal gas at 1 atm and gamma_NH3=1; no concentrated-brine salting effects or steam condensation/flash".into(),
+             "Simplification: stage efficiency and 300 s contact-time scale are uncalibrated equipment parameters; not measured kinetic constants".into(),
+             "Simplification: absorber conditions predict downstream capture loss; captured NH3 is delivered as gas, solvent inventory and absorption heat are accounted downstream".into(),
+@@ -507,6 +592,7 @@ impl AmmoniaRecoveryModel {
+             stripped_nh3_mol: stripped,
+             lime_required_mol,
+             lime_consumed_mol,
++            carbonate_precipitated_mol,
+             steam_kg,
+             heat_required_j,
+             rejected_heat_j,
+diff --git a/crates/chemifacta-process/src/chemical_unit.rs b/crates/chemifacta-process/src/chemical_unit.rs
+index 6383ad0..71da924 100644
+--- a/crates/chemifacta-process/src/chemical_unit.rs
++++ b/crates/chemifacta-process/src/chemical_unit.rs
+@@ -8,7 +8,7 @@ use crate::{
+     model::{chemistry, fraction, nonnegative, require},
+ };
+ use chemifacta_core::{
+-    ammonia_recovery::{AmmoniaRecoveryModel, RecoveryConditions},
++    ammonia_recovery::{AmmoniaRecoveryModel, LimeChemistry, RecoveryConditions},
+     brine::{BrineInput, BrineOptions, GasBoundary, equilibrate},
+     brine_data::BrineDatabase,
+     gas_solid::{self, GasConstraint, GasSolidOptions},
+@@ -26,7 +26,11 @@ use chemifacta_core::{
+ pub enum ChemicalUnit {
+     /// Shared R1 core model. Outputs: recovered NH3 gas, residual liquor,
+     /// NH3/steam vent. Fresh boiler water is an explicit source feed.
+-    AmmoniaRecovery { conditions: RecoveryConditions },
++    AmmoniaRecovery {
++        conditions: RecoveryConditions,
++        /// PROC3 carbonate-first liming, or the legacy rule of older saves.
++        lime_chemistry: LimeChemistry,
++    },
+     /// Controlled outlet temperature; heat is accounted, not an adiabatic mixer.
+     MixAt { temperature: Temperature },
+     /// Finite single-reaction gas/solid equilibrium, then a fractional approach
+@@ -418,7 +422,10 @@ impl ChemicalUnit {
+         };
+         let input = &inputs[0];
+         match self {
+-            Self::AmmoniaRecovery { conditions } => {
++            Self::AmmoniaRecovery {
++                conditions,
++                lime_chemistry,
++            } => {
+                 require(
+                     (input.temperature.0 - 298.15).abs() < 1e-10
+                         && (input.pressure.0 - 101325.0).abs() < 1e-6,
+@@ -426,6 +433,7 @@ impl ChemicalUnit {
+                 )?;
+                 let result = AmmoniaRecoveryModel::builtin()
+                     .map_err(chemistry)?
++                    .with_lime_chemistry(*lime_chemistry)
+                     .recover(&input.rates, conditions)
+                     .map_err(chemistry)?;
+                 let boundary = |rates, temperature| Stream {
+diff --git a/crates/chemifacta-process/src/soda.rs b/crates/chemifacta-process/src/soda.rs
+index b43e535..c36de5a 100644
+--- a/crates/chemifacta-process/src/soda.rs
++++ b/crates/chemifacta-process/src/soda.rs
+@@ -7,7 +7,7 @@ use crate::{
+     model::{chemistry, fraction, nonnegative, require},
+ };
+ use chemifacta_core::{
+-    ammonia_recovery::RecoveryConditions,
++    ammonia_recovery::{LimeChemistry, RecoveryConditions},
+     reaction::{Reaction, Term},
+     species::{Phase, Species},
+     units::Temperature,
+@@ -50,8 +50,11 @@ pub struct SodaSettings {
+     /// `2`: **PROC2** (docs/process/PROC2.md): the ammonia route's limestone
+     /// is metered from the lime/CO2 demand, the kiln leaves an unburnt core,
+     /// the bicarbonate cake is wet and the engine house drives every machine
+-    /// with back-pressure engines. Both efficiencies must be 0. Every newly
+-    /// built factory uses it (the default).
++    /// with back-pressure engines. Both efficiencies must be 0. PROC2 saves.
++    /// `3`: **PROC3** (docs/core/PROC3.md): PROC2's fuel model, and the
++    /// ammonia still's lime first precipitates the liquor's carbonate as
++    /// calcite (`LimeChemistry::CarbonateFirst`). Every newly built factory
++    /// uses it (the default).
+     /// `0`: the older saves: PROC1 (efficiencies 0) or pre-PROC1 (nonzero).
+     /// Only keeps older, less faithful saves readable; not a game rule.
+     pub fuel_model_revision: u8,
+@@ -60,7 +63,7 @@ pub struct SodaSettings {
+ /// Which fuel model a train uses (debug/read API; no gameplay branching).
+ #[derive(Debug, Clone, Copy, PartialEq)]
+ pub enum FuelModel {
+-    /// PROC2 (the default): PROC1 plus metered limestone with an unburnt
++    /// PROC2 (revisions 2 and 3; the default): PROC1 plus metered limestone with an unburnt
+     /// core, wet bicarbonate cake, back-pressure engines and auxiliary drives.
+     Proc2,
+     /// PROC1 compatibility mode for PROC1-era saves.
+@@ -210,7 +213,7 @@ impl Default for SodaSettings {
+             // PROC2 (0.0 = no single efficiency; fuel.toml applies).
+             leblanc_furnace_efficiency: 0.0,
+             solvay_furnace_efficiency: 0.0,
+-            fuel_model_revision: 2,
++            fuel_model_revision: 3,
+         }
+     }
+ }
+@@ -322,7 +325,7 @@ impl SodaSettings {
+                     || (self.leblanc_furnace_efficiency > 0.0
+                         && self.solvay_furnace_efficiency > 0.0
+                         && self.fuel_model_revision == 0))
+-                && matches!(self.fuel_model_revision, 0 | 2),
++                && matches!(self.fuel_model_revision, 0 | 2 | 3),
+             "invalid soda conversion/recovery/efficiency",
+         )?;
+         require(
+@@ -335,7 +338,7 @@ impl SodaSettings {
+     /// The fuel model of this train (PROC1, or the pre-PROC1 compatibility
+     /// mode of old saves). Read API for developers and tests.
+     pub fn fuel_model(&self) -> FuelModel {
+-        if self.fuel_model_revision == 2 {
++        if self.fuel_model_revision >= 2 {
+             FuelModel::Proc2
+         } else if self.leblanc_furnace_efficiency == 0.0 && self.solvay_furnace_efficiency == 0.0 {
+             FuelModel::Proc1
+@@ -346,6 +349,15 @@ impl SodaSettings {
+             }
+         }
+     }
++    /// The still's lime chemistry: PROC3 carbonate-first liming for
++    /// revision 3, the legacy rule for older saves (docs/core/PROC3.md).
++    pub fn lime_chemistry(&self) -> LimeChemistry {
++        if self.fuel_model_revision >= 3 {
++            LimeChemistry::CarbonateFirst
++        } else {
++            LimeChemistry::Legacy
++        }
++    }
+     pub fn flowsheet(
+         &self,
+         model: &ProcessModel,
+@@ -904,7 +916,10 @@ impl SodaSettings {
+                 );
+                 if let Some(conditions) = self.ammonia_recovery_conditions {
+                     let outputs = ["ammonia-recycle", "cacl2-effluent", "ammonia-vent"];
+-                    let operation = C::AmmoniaRecovery { conditions };
++                    let operation = C::AmmoniaRecovery {
++                        conditions,
++                        lime_chemistry: self.lime_chemistry(),
++                    };
+                     if let Some((_, solvay)) = compat {
+                         b.op(
+                             "ammonia-stripper",
+@@ -921,13 +936,33 @@ impl SodaSettings {
+                         );
+                     }
+                 } else {
++                    let mut reactions = Vec::new();
++                    if self.lime_chemistry() == LimeChemistry::CarbonateFirst {
++                        // PROC3: the lime first precipitates the liquor's
++                        // carbonate as calcite (docs/core/PROC3.md).
++                        reactions.extend([
++                            reaction(
++                                &[("CO2", aq, 1), ("Ca(OH)2", s, 1)],
++                                &[("CaCO3", s, 1), ("H2O", l, 1)],
++                            )?,
++                            reaction(
++                                &[("NH4+", aq, 1), ("HCO3-", aq, 1), ("Ca(OH)2", s, 1)],
++                                &[("CaCO3", s, 1), ("NH3", aq, 1), ("H2O", l, 2)],
++                            )?,
++                            reaction(
++                                &[("NH4+", aq, 2), ("CO3^2-", aq, 1), ("Ca(OH)2", s, 1)],
++                                &[("CaCO3", s, 1), ("NH3", aq, 2), ("H2O", l, 2)],
++                            )?,
++                        ]);
++                    }
++                    reactions.push(reaction(
++                        &[("NH4+", aq, 2), ("Ca(OH)2", s, 1)],
++                        &[("NH3", aq, 2), ("Ca^2+", aq, 1), ("H2O", l, 2)],
++                    )?);
+                     b.op(
+                         "ammonium-basification",
+                         C::React {
+-                            reactions: vec![reaction(
+-                                &[("NH4+", aq, 2), ("Ca(OH)2", s, 1)],
+-                                &[("NH3", aq, 2), ("Ca^2+", aq, 1), ("H2O", l, 2)],
+-                            )?],
++                            reactions,
+                             conversion: 1.0,
+                             temperature: ref_t,
+                         },

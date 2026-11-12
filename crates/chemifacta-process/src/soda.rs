@@ -7,7 +7,7 @@ use crate::{
     model::{chemistry, fraction, nonnegative, require},
 };
 use chemifacta_core::{
-    ammonia_recovery::RecoveryConditions,
+    ammonia_recovery::{LimeChemistry, RecoveryConditions},
     reaction::{Reaction, Term},
     species::{Phase, Species},
     units::Temperature,
@@ -50,8 +50,11 @@ pub struct SodaSettings {
     /// `2`: **PROC2** (docs/process/PROC2.md): the ammonia route's limestone
     /// is metered from the lime/CO2 demand, the kiln leaves an unburnt core,
     /// the bicarbonate cake is wet and the engine house drives every machine
-    /// with back-pressure engines. Both efficiencies must be 0. Every newly
-    /// built factory uses it (the default).
+    /// with back-pressure engines. Both efficiencies must be 0. PROC2 saves.
+    /// `3`: **PROC3** (docs/core/PROC3.md): PROC2's fuel model, and the
+    /// ammonia still's lime first precipitates the liquor's carbonate as
+    /// calcite (`LimeChemistry::CarbonateFirst`). Every newly built factory
+    /// uses it (the default).
     /// `0`: the older saves: PROC1 (efficiencies 0) or pre-PROC1 (nonzero).
     /// Only keeps older, less faithful saves readable; not a game rule.
     pub fuel_model_revision: u8,
@@ -60,7 +63,7 @@ pub struct SodaSettings {
 /// Which fuel model a train uses (debug/read API; no gameplay branching).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum FuelModel {
-    /// PROC2 (the default): PROC1 plus metered limestone with an unburnt
+    /// PROC2 (revisions 2 and 3; the default): PROC1 plus metered limestone with an unburnt
     /// core, wet bicarbonate cake, back-pressure engines and auxiliary drives.
     Proc2,
     /// PROC1 compatibility mode for PROC1-era saves.
@@ -210,7 +213,7 @@ impl Default for SodaSettings {
             // PROC2 (0.0 = no single efficiency; fuel.toml applies).
             leblanc_furnace_efficiency: 0.0,
             solvay_furnace_efficiency: 0.0,
-            fuel_model_revision: 2,
+            fuel_model_revision: 3,
         }
     }
 }
@@ -322,7 +325,7 @@ impl SodaSettings {
                     || (self.leblanc_furnace_efficiency > 0.0
                         && self.solvay_furnace_efficiency > 0.0
                         && self.fuel_model_revision == 0))
-                && matches!(self.fuel_model_revision, 0 | 2),
+                && matches!(self.fuel_model_revision, 0 | 2 | 3),
             "invalid soda conversion/recovery/efficiency",
         )?;
         require(
@@ -335,7 +338,7 @@ impl SodaSettings {
     /// The fuel model of this train (PROC1, or the pre-PROC1 compatibility
     /// mode of old saves). Read API for developers and tests.
     pub fn fuel_model(&self) -> FuelModel {
-        if self.fuel_model_revision == 2 {
+        if self.fuel_model_revision >= 2 {
             FuelModel::Proc2
         } else if self.leblanc_furnace_efficiency == 0.0 && self.solvay_furnace_efficiency == 0.0 {
             FuelModel::Proc1
@@ -344,6 +347,15 @@ impl SodaSettings {
                 leblanc: self.leblanc_furnace_efficiency,
                 solvay: self.solvay_furnace_efficiency,
             }
+        }
+    }
+    /// The still's lime chemistry: PROC3 carbonate-first liming for
+    /// revision 3, the legacy rule for older saves (docs/core/PROC3.md).
+    pub fn lime_chemistry(&self) -> LimeChemistry {
+        if self.fuel_model_revision >= 3 {
+            LimeChemistry::CarbonateFirst
+        } else {
+            LimeChemistry::Legacy
         }
     }
     pub fn flowsheet(
@@ -904,7 +916,10 @@ impl SodaSettings {
                 );
                 if let Some(conditions) = self.ammonia_recovery_conditions {
                     let outputs = ["ammonia-recycle", "cacl2-effluent", "ammonia-vent"];
-                    let operation = C::AmmoniaRecovery { conditions };
+                    let operation = C::AmmoniaRecovery {
+                        conditions,
+                        lime_chemistry: self.lime_chemistry(),
+                    };
                     if let Some((_, solvay)) = compat {
                         b.op(
                             "ammonia-stripper",
@@ -921,13 +936,33 @@ impl SodaSettings {
                         );
                     }
                 } else {
+                    let mut reactions = Vec::new();
+                    if self.lime_chemistry() == LimeChemistry::CarbonateFirst {
+                        // PROC3: the lime first precipitates the liquor's
+                        // carbonate as calcite (docs/core/PROC3.md).
+                        reactions.extend([
+                            reaction(
+                                &[("CO2", aq, 1), ("Ca(OH)2", s, 1)],
+                                &[("CaCO3", s, 1), ("H2O", l, 1)],
+                            )?,
+                            reaction(
+                                &[("NH4+", aq, 1), ("HCO3-", aq, 1), ("Ca(OH)2", s, 1)],
+                                &[("CaCO3", s, 1), ("NH3", aq, 1), ("H2O", l, 2)],
+                            )?,
+                            reaction(
+                                &[("NH4+", aq, 2), ("CO3^2-", aq, 1), ("Ca(OH)2", s, 1)],
+                                &[("CaCO3", s, 1), ("NH3", aq, 2), ("H2O", l, 2)],
+                            )?,
+                        ]);
+                    }
+                    reactions.push(reaction(
+                        &[("NH4+", aq, 2), ("Ca(OH)2", s, 1)],
+                        &[("NH3", aq, 2), ("Ca^2+", aq, 1), ("H2O", l, 2)],
+                    )?);
                     b.op(
                         "ammonium-basification",
                         C::React {
-                            reactions: vec![reaction(
-                                &[("NH4+", aq, 2), ("Ca(OH)2", s, 1)],
-                                &[("NH3", aq, 2), ("Ca^2+", aq, 1), ("H2O", l, 2)],
-                            )?],
+                            reactions,
                             conversion: 1.0,
                             temperature: ref_t,
                         },

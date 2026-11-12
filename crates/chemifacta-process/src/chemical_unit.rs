@@ -8,7 +8,7 @@ use crate::{
     model::{chemistry, fraction, nonnegative, require},
 };
 use chemifacta_core::{
-    ammonia_recovery::{AmmoniaRecoveryModel, RecoveryConditions},
+    ammonia_recovery::{AmmoniaRecoveryModel, LimeChemistry, RecoveryConditions},
     brine::{BrineInput, BrineOptions, GasBoundary, equilibrate},
     brine_data::BrineDatabase,
     gas_solid::{self, GasConstraint, GasSolidOptions},
@@ -26,7 +26,11 @@ use chemifacta_core::{
 pub enum ChemicalUnit {
     /// Shared R1 core model. Outputs: recovered NH3 gas, residual liquor,
     /// NH3/steam vent. Fresh boiler water is an explicit source feed.
-    AmmoniaRecovery { conditions: RecoveryConditions },
+    AmmoniaRecovery {
+        conditions: RecoveryConditions,
+        /// PROC3 carbonate-first liming, or the legacy rule of older saves.
+        lime_chemistry: LimeChemistry,
+    },
     /// Controlled outlet temperature; heat is accounted, not an adiabatic mixer.
     MixAt { temperature: Temperature },
     /// Finite single-reaction gas/solid equilibrium, then a fractional approach
@@ -418,7 +422,10 @@ impl ChemicalUnit {
         };
         let input = &inputs[0];
         match self {
-            Self::AmmoniaRecovery { conditions } => {
+            Self::AmmoniaRecovery {
+                conditions,
+                lime_chemistry,
+            } => {
                 require(
                     (input.temperature.0 - 298.15).abs() < 1e-10
                         && (input.pressure.0 - 101325.0).abs() < 1e-6,
@@ -426,6 +433,7 @@ impl ChemicalUnit {
                 )?;
                 let result = AmmoniaRecoveryModel::builtin()
                     .map_err(chemistry)?
+                    .with_lime_chemistry(*lime_chemistry)
                     .recover(&input.rates, conditions)
                     .map_err(chemistry)?;
                 let boundary = |rates, temperature| Stream {
