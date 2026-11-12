@@ -21,7 +21,9 @@
 use std::sync::OnceLock;
 
 use chemifacta_core::{
-    ammonia_recovery::{AmmoniaRecoveryModel, RecoveryConditions, ammonia_and_carbonate},
+    ammonia_recovery::{
+        AmmoniaRecoveryModel, RecoveryConditions, ammonia_and_carbonate, lime_stoichiometric_mol,
+    },
     mixture::Mixture,
     units::AmountOfSubstance,
 };
@@ -867,7 +869,6 @@ impl Lab {
         let absorber_ammonia_mol = self.total_ammonia_mol(&bottle.inventory)?;
         let mut feed = self.chemistry.mixture(&source.inventory)?;
         let model = AmmoniaRecoveryModel::builtin().map_err(core_error)?;
-        let nh4 = self.chemistry.species("NH4+", Phase::Aqueous)?;
         let lime_species = self.chemistry.species("Ca(OH)2", Phase::Solid)?;
         let water = self.chemistry.species("H2O", Phase::Liquid)?;
         let elements = &self.chemistry.elements;
@@ -880,7 +881,10 @@ impl Lab {
         };
         let (_, lime_stage_carbonate) =
             ammonia_and_carbonate(&preheated, elements).map_err(core_error)?;
-        let demand = 0.5 * preheated.amount(&nh4).0 * conditions.lime_stoichiometric_ratio;
+        // R3c.1: the ratio is over the stoichiometric lime of the liquor
+        // that meets the lime (all ammonia freed, all carbonate calcite).
+        let demand = lime_stoichiometric_mol(&preheated, elements).map_err(core_error)?
+            * conditions.lime_stoichiometric_ratio;
         let mut lime_mix = self.chemistry.mixture(&lime.inventory)?;
         let available = lime_mix.amount(&lime_species).0;
         if !demand.is_finite() || demand > available {

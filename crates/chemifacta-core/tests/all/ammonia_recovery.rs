@@ -539,8 +539,67 @@ fn proc3_charged_lime_reacts_whatever_the_stated_ratio() {
         };
         let r = model.recover(&f, &c).unwrap();
         assert_eq!(r.recovery_fraction, base.recovery_fraction);
-        close(r.lime_required_mol, ratio * 1.2);
+        // R3c.1: the stated ratio is over the stoichiometric lime,
+        // CO2(aq) + (NH4+ + HCO3-)/2 = 0.04 + 2.7/2 = 1.39.
+        close(r.lime_required_mol, ratio * 1.39);
     }
+}
+
+/// R3c.1 (docs/core/R3c.md 13 章): the stoichiometric slaked lime frees all
+/// the ammonia and precipitates all the carbonate, leaving no lime; it is
+/// C_total + ½(Cl- − Na+) by the element and charge balance, and NH4+/2
+/// (the same bits) for an NH4Cl solution.
+#[test]
+fn stoichiometric_lime_frees_all_ammonia_and_precipitates_all_carbonate() {
+    use chemifacta_core::ammonia_recovery::{ammonia_and_carbonate, lime_stoichiometric_mol};
+    let elements = ElementTable::builtin().unwrap();
+    let model = AmmoniaRecoveryModel::builtin().unwrap();
+    let dry = carbonated_feed(0.0);
+    let stoichiometric = lime_stoichiometric_mol(&dry, &elements).unwrap();
+    let (_, carbon) = ammonia_and_carbonate(&dry, &elements).unwrap();
+    close(
+        stoichiometric,
+        carbon + 0.5 * amount(&dry, "Cl-", Phase::Aqueous),
+    );
+    close(stoichiometric, 1.39);
+    // Exactly that lime: every NH4+ freed, every carbonate calcite, no lime
+    // left over; a little less leaves NH4+ fixed.
+    let r = model
+        .recover(
+            &carbonated_feed(stoichiometric),
+            &RecoveryConditions::improved(),
+        )
+        .unwrap();
+    assert!(amount(&r.residual, "NH4+", Phase::Aqueous) < 1e-12);
+    close(r.carbonate_precipitated_mol, carbon);
+    assert!(amount(&r.residual, "Ca(OH)2", Phase::Solid) < 1e-12);
+    let short = model
+        .recover(
+            &carbonated_feed(0.99 * stoichiometric),
+            &RecoveryConditions::improved(),
+        )
+        .unwrap();
+    assert!(amount(&short.residual, "NH4+", Phase::Aqueous) > 0.02);
+    // NH4Cl: NH4+/2, bit for bit (R1's definition).
+    let mut nh4cl = Mixture::new();
+    for (formula, phase, mol) in [
+        ("H2O", Phase::Liquid, 0.01 / 0.018015),
+        ("NH4+", Phase::Aqueous, 0.001_234_567),
+        ("Cl-", Phase::Aqueous, 0.001_234_567),
+    ] {
+        nh4cl
+            .set_amount(
+                Species::parse(formula, phase, &elements).unwrap(),
+                AmountOfSubstance(mol),
+            )
+            .unwrap();
+    }
+    assert_eq!(
+        lime_stoichiometric_mol(&nh4cl, &elements)
+            .unwrap()
+            .to_bits(),
+        (0.5 * 0.001_234_567_f64).to_bits()
+    );
 }
 
 #[test]

@@ -8,7 +8,9 @@ use crate::{
     model::{chemistry, fraction, nonnegative, require},
 };
 use chemifacta_core::{
-    ammonia_recovery::{AmmoniaRecoveryModel, LimeChemistry, RecoveryConditions},
+    ammonia_recovery::{
+        AmmoniaRecoveryModel, LimeChemistry, RecoveryConditions, lime_stoichiometric_mol,
+    },
     brine::{BrineInput, BrineOptions, GasBoundary, equilibrate},
     brine_data::BrineDatabase,
     gas_solid::{self, GasConstraint, GasSolidOptions},
@@ -141,6 +143,10 @@ pub enum ChemicalUnit {
         /// R3c: as `AmmoniaRecovery::preheater_efficiency` (the meter
         /// computes the same pre-heater as the still).
         preheater_efficiency: Option<f64>,
+        /// R3c.1: the still's lime chemistry. PROC3 meters the ratio over the
+        /// liquor's stoichiometric lime (`lime_stoichiometric_mol`); the
+        /// legacy rule of older saves over NH4+/2.
+        lime_chemistry: LimeChemistry,
     },
     /// PROC2 filter: all of `solid` goes to the cake (outlet 1) with
     /// `water_kg_per_kg_solid` of liquid water taken from the liquor; every
@@ -759,6 +765,7 @@ impl ChemicalUnit {
                 co2_target_mol_s,
                 preheater,
                 preheater_efficiency,
+                lime_chemistry,
             } => {
                 require(
                     nonnegative(*lime_ratio)
@@ -767,8 +774,19 @@ impl ChemicalUnit {
                         && nonnegative(*co2_target_mol_s),
                     "invalid limestone charge",
                 )?;
-                let ammonium = model.species("NH4+", Phase::Aqueous)?;
                 let co2 = model.species("CO2", Phase::Gas)?;
+                let ammonium = model.species("NH4+", Phase::Aqueous)?;
+                // R3c.1: the lime term is the ratio over the liquor's
+                // stoichiometric lime (all ammonia freed, all carbonate
+                // precipitated; core `lime_stoichiometric_mol`), or over
+                // NH4+/2 for the legacy lime chemistry.
+                let stoichiometric =
+                    |liquor: &chemifacta_core::mixture::Mixture| match lime_chemistry {
+                        LimeChemistry::Legacy => Ok(0.5 * liquor.amount(&ammonium).0),
+                        LimeChemistry::CarbonateFirst => {
+                            lime_stoichiometric_mol(liquor, &model.elements).map_err(chemistry)
+                        }
+                    };
                 let (lime, gas) = if let Some(c) = preheater.filter(|c| c.preheater_stages > 0) {
                     // R3: the same core pre-heater on the same liquor as the
                     // still; its CO2 returns to the tower with the still gas.
@@ -779,14 +797,14 @@ impl ChemicalUnit {
                         .preheat(&input.rates, &c)
                         .map_err(chemistry)?;
                     (
-                        lime_ratio * 0.5 * p.liquor.amount(&ammonium).0,
+                        lime_ratio * stoichiometric(&p.liquor)?,
                         (co2_target_mol_s - inputs[1].rates.amount(&co2).0 - p.stripped_co2_mol)
                             .max(0.0)
                             * (1.0 + CO2_METER_MARGIN),
                     )
                 } else {
                     (
-                        lime_ratio * 0.5 * input.rates.amount(&ammonium).0,
+                        lime_ratio * stoichiometric(&input.rates)?,
                         // 1 ppm numerical margin (not a physical value): the
                         // converged recycle must not fall short of the target
                         // by the tear tolerance, or the CO2 makeup would buy

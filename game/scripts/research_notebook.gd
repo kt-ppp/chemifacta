@@ -368,13 +368,15 @@ func _render_axes() -> void:
 		for key: String in record.procedure.conditions:
 			conditions[key] = record.procedure.conditions[key]
 		for step: Dictionary in record.steps:
+			# R3c.1: a pilot's concentration readings have their own names.
+			var pilot := pilot_step(step.operation)
 			for reading: Dictionary in step.report.measurements:
-				var key := str(reading.vessel) + "/" + str(reading.instrument)
-				measurements[key] = {"vessel": reading.vessel, "instrument": reading.instrument}
+				var key := str(reading.vessel) + "/" + str(reading.instrument) + ("/pilot" if pilot else "")
+				measurements[key] = {"name": reading_name(str(reading.instrument), pilot), "value": {"vessel": reading.vessel, "instrument": reading.instrument}}
 	for key: String in conditions:
 		add_option(_x_axis, condition_label(key) + " / " + str(UNITS.get(conditions[key].quantity.unit, "")), key)
 	for key: String in measurements:
-		add_option(_y_axis, vessel_name(str(measurements[key].vessel)) + " ／ " + instrument_name(str(measurements[key].instrument)), measurements[key])
+		add_option(_y_axis, vessel_name(str(measurements[key].value.vessel)) + " ／ " + str(measurements[key].name), measurements[key].value)
 	choose(_x_axis, old_x)
 	choose(_y_axis, old_y)
 
@@ -775,6 +777,10 @@ static func vessel_name(id: String) -> String:
 	# CH1c-2: a lead-chamber works' daily readout (「鉛室」).
 	if id.begins_with("acid-factory-") or (id.begins_with("region-") and id.contains("-acid-factory-")):
 		return str(TranslationServer.translate("sulfuric_panel.lead_chamber"))
+	# R3c.1: an ammonia-route works' daily readouts (the recovery, R3c's
+	# limestone): 「工場」, never the readout's internal name.
+	if id.begins_with("factory-") or id.begins_with("limestone-factory-") or (id.begins_with("region-") and id.contains("-factory-")):
+		return str(TranslationServer.translate("regional_inventory.ready.label"))
 	if (SandboxWorkspace.active or NotebookWorkspace.is_challenge()) and id.begins_with("unknown-"):
 		return str(TranslationServer.translate("research_notebook.vessel_name.text")) + id.trim_prefix("unknown-").to_upper()
 	return str({"recovery-flask": str(TranslationServer.translate("research_notebook.vessel_name.recovery_flask")), "recovery-absorber": str(TranslationServer.translate("research_notebook.vessel_name.recovery_absorber")), "recovery-lime": str(TranslationServer.translate("research_notebook.vessel_name.recovery_lime")), "recovery-titrant": str(TranslationServer.translate("research_notebook.vessel_name.recovery_titrant")), "paper": str(TranslationServer.translate("research_notebook.vessel_name.paper")), "gypsum-paper": str(TranslationServer.translate("research_notebook.vessel_name.gypsum_paper")), "unknown-a": str(TranslationServer.translate("research_notebook.vessel_name.unknown_a")), "unknown-b": str(TranslationServer.translate("research_notebook.vessel_name.unknown_b")), "beaker": str(TranslationServer.translate("research_notebook.vessel_name.beaker")), "filtrate": str(TranslationServer.translate("research_notebook.vessel_name.filtrate")), "waste": str(TranslationServer.translate("research_notebook.vessel_name.waste")), "test-a": str(TranslationServer.translate("research_notebook.vessel_name.test_a")), "test-b": str(TranslationServer.translate("research_notebook.vessel_name.test_b")), "test-c": str(TranslationServer.translate("research_notebook.vessel_name.test_c")), "filter-paper": str(TranslationServer.translate("RUST_LAB_VESSEL_FILTER")), "acid": str(TranslationServer.translate("RUST_LAB_REAGENT_ACID")), "base": str(TranslationServer.translate("RUST_LAB_REAGENT_SODIUM_HYDROXIDE")), "water": str(TranslationServer.translate("RUST_LAB_REAGENT_WATER")), "salt": str(TranslationServer.translate("RUST_LAB_REAGENT_SALT")), "silver": str(TranslationServer.translate("RUST_LAB_REAGENT_SILVER_NITRATE")), "barium-chloride": str(TranslationServer.translate("RUST_LAB_REAGENT_BARIUM_CHLORIDE")), "sodium-carbonate": str(TranslationServer.translate("RUST_LAB_REAGENT_SODIUM_CARBONATE")), "sodium-hydroxide": str(TranslationServer.translate("RUST_LAB_REAGENT_SODIUM_HYDROXIDE_SOLUTION")), "silver-nitrate": str(TranslationServer.translate("RUST_LAB_REAGENT_SILVER_NITRATE")), "saturated-brine": str(TranslationServer.translate("RUST_LAB_REAGENT_SATURATED_BRINE")),
@@ -787,6 +793,20 @@ static func vessel_name(id: String) -> String:
 		"sulfuric-dilute-hcl": str(TranslationServer.translate("RUST_LAB_REAGENT_ACID")), "sulfuric-titrant": str(TranslationServer.translate("sulfuric_panel.reagent_titrant")),
 		"lead-chamber-pilot": str(TranslationServer.translate("sulfuric_panel.lead_chamber")), "nitrous-test-tower": str(TranslationServer.translate("sulfuric_panel.absorber"))}.get(id, str(TranslationServer.translate("research_notebook.vessel_name.text_2")) % id.trim_prefix("beaker-") if id.begins_with("beaker-") else id))
 
+
+## R3c.1: a pilot batch (R2's standard sample, the mother liquor).
+static func pilot_step(operation: Variant) -> bool:
+	return operation is Dictionary and (operation.has("RecoverAmmoniaPilot") or operation.has("RunPreheaterPilot"))
+
+## A reading's name: a pilot's concentration meter reads the feed liquor
+## 「供給液の濃度」 and the absorber liquid 「吸収液の濃度」 (R3c.1); the small
+## test tower keeps 「入口の濃度」「出口の濃度」.
+static func reading_name(id: String, pilot: bool) -> String:
+	if pilot and id == "test-tower-inlet-concentration":
+		return str(TranslationServer.translate("research_notebook.instrument_name.pilot_feed_concentration"))
+	if id == "pilot-recovered-concentration":
+		return str(TranslationServer.translate("research_notebook.instrument_name.pilot_absorber_concentration"))
+	return instrument_name(id)
 
 static func instrument_name(id: String) -> String:
 	return str({"test-tower-inlet-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inlet_concentration")), "test-tower-outlet-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_outlet_concentration")), "test-tower-inferred-stage-efficiency": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inferred_stage_efficiency")), "test-tower-inferred-hetp": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inferred_hetp")), "test-tower-measured-stripping-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "pilot-measured-total-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "factory-total-ammonia-recovery": str(TranslationServer.translate("research_notebook.operation_text.text_3")), "factory-limestone-per-t": str(TranslationServer.translate("research_notebook.operation_text.limestone_factory")), "pilot-recovered-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_outlet_concentration")), "recovery-volume": str(TranslationServer.translate("research_notebook.instrument_name.recovery_volume")), "recovery-ph": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")), "recovery-back-titration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "client-inspection-mass": str(TranslationServer.translate("research_notebook.instrument_name.client_inspection_mass")), "balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "ph-meter": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")), "thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")), "cylinder": str(TranslationServer.translate("research_notebook.instrument_name.cylinder")), "volume-meter": str(TranslationServer.translate("RUST_LAB_INSTRUMENT_VOLUME")),

@@ -14,6 +14,7 @@ use chemifacta_lab::{
 };
 use chemifacta_research::{
     GameDateTime, KnowledgeStage, Notebook, RecordId, RecordMetadata,
+    ammonia_recovery::RecoveryPrediction,
     preheater::{LimestonePrediction, PreheaterQuery, PreheaterStudy},
 };
 use godot::prelude::*;
@@ -687,6 +688,25 @@ impl PreheaterSession {
         })())
     }
 
+    /// R3c.1: 「あなたの記録からの推定：回収率 {:.2}%（±{:.2}%）」 for the pilot's
+    /// conditions, from the mother-liquor pilots only
+    /// (`predict_liquor_recovery`), or why there is none (R1's sentences).
+    #[func]
+    fn recovery_prediction_view(
+        &self,
+        notebook: Gd<NotebookSession>,
+        conditions_json: GString,
+    ) -> VarDictionary {
+        response((|| {
+            let c = conditions(&conditions_json)?;
+            let note = notebook.bind();
+            Ok(recovery_prediction_value(
+                note.recovery_notebook()
+                    .predict_liquor_recovery(&PreheaterQuery { conditions: c }),
+            ))
+        })())
+    }
+
     /// R3c: 「あなたの記録からの推定：製品 1 t あたりの石灰石」 for a works
     /// (the location study and the construction): the works' own days when
     /// they give an estimate, otherwise the pilots' (never mixed). The value
@@ -802,6 +822,27 @@ pub(crate) fn prediction_value(prediction: LimestonePrediction) -> Value {
             "limestone_kg_per_t": limestone_kg_per_t,
             "standard_uncertainty": standard_uncertainty,
             "maximum_error": maximum_error, "records": records}),
+    }
+}
+
+/// R3c.1: the pilot's recovery estimate with R1's sentences.
+fn recovery_prediction_value(prediction: RecoveryPrediction) -> Value {
+    match prediction {
+        RecoveryPrediction::Unmeasured => json!({"ok": true, "status": "unmeasured",
+            "text": crate::translation::source("RUST_RECOVERY_PREDICTION_UNMEASURED")}),
+        RecoveryPrediction::Unsupported => json!({"ok": true, "status": "unsupported",
+            "text": crate::translation::source("RUST_RECOVERY_PREDICTION_UNSUPPORTED")}),
+        RecoveryPrediction::Estimate {
+            fraction,
+            standard_uncertainty,
+            maximum_error,
+            records,
+        } => json!({"ok": true, "status": "estimate", "fraction": fraction,
+            "standard_uncertainty": standard_uncertainty, "maximum_error": maximum_error,
+            "records": records,
+            "text": crate::translation::format_source("RUST_RECOVERY_PREDICTION_ESTIMATE", &[
+                ("{:.2}", format!("{:.2}", fraction * 100.0)),
+                ("{:.2}", format!("{:.2}", standard_uncertainty * 100.0))])}),
     }
 }
 
@@ -1005,6 +1046,32 @@ mod tests {
             Failure::Other(_)
         ));
         assert!(matches!(Failure::from("text"), Failure::Other(_)));
+    }
+
+    #[test]
+    fn the_pilot_recovery_estimate_uses_r1_sentences() {
+        assert_eq!(
+            recovery_prediction_value(RecoveryPrediction::Unmeasured)["text"],
+            crate::translation::source("RUST_RECOVERY_PREDICTION_UNMEASURED")
+        );
+        assert_eq!(
+            recovery_prediction_value(RecoveryPrediction::Unsupported)["text"],
+            crate::translation::source("RUST_RECOVERY_PREDICTION_UNSUPPORTED")
+        );
+        let estimate = recovery_prediction_value(RecoveryPrediction::Estimate {
+            fraction: 0.90591,
+            standard_uncertainty: 0.000025,
+            maximum_error: 0.00004,
+            records: vec![RecordId(3)],
+        });
+        assert_eq!(
+            estimate["text"],
+            crate::translation::format_source(
+                "RUST_RECOVERY_PREDICTION_ESTIMATE",
+                &[("{:.2}", "90.59".into()), ("{:.2}", "0.00".into())]
+            )
+        );
+        assert_eq!(estimate["fraction"], 0.90591);
     }
 
     #[test]

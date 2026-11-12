@@ -22,7 +22,7 @@ use crate::{
 mod contactor;
 mod preheater;
 pub use contactor::{ContactorDesign, ContactorPerformance};
-pub use preheater::{Preheated, PreheaterStage, ammonia_and_carbonate};
+pub use preheater::{Preheated, PreheaterStage, ammonia_and_carbonate, lime_stoichiometric_mol};
 
 const REFERENCE_K: f64 = 298.15;
 /// Fixed demonstration apparatus properties, shared across lab/pilot/factory.
@@ -63,7 +63,10 @@ pub struct RecoveryConditions {
     /// Physical internals, independent of research or knowledge state.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contactor: Option<ContactorDesign>,
-    /// Desired Ca(OH)2 / (initial NH4+ / 2); actual finite lime limits use.
+    /// Desired Ca(OH)2 / the stoichiometric lime of the liquor at the lime
+    /// stage (`lime_stoichiometric_mol`: the lime that frees all ammonia and
+    /// precipitates all carbonate; NH4+/2 for an NH4Cl solution). Actual
+    /// finite lime limits use.
     pub lime_stoichiometric_ratio: f64,
     pub temperature_k: f64,
     pub stages: u32,
@@ -623,8 +626,17 @@ impl AmmoniaRecoveryModel {
             (input.clone(), None)
         };
         let lime_stage_carbonate_mol = ammonia_and_carbonate(&residual, &self.elements)?.1;
-        let lime_required_mol =
-            0.5 * residual.amount(&ammonium).0 * conditions.lime_stoichiometric_ratio;
+        // R3c.1: the stated ratio's lime over the liquor's stoichiometric
+        // lime (the legacy rule of older saves: over NH4+/2).
+        let lime_required_mol = match self.lime {
+            LimeChemistry::Legacy => {
+                0.5 * residual.amount(&ammonium).0 * conditions.lime_stoichiometric_ratio
+            }
+            LimeChemistry::CarbonateFirst => {
+                lime_stoichiometric_mol(&residual, &self.elements)?
+                    * conditions.lime_stoichiometric_ratio
+            }
+        };
         require(lime_required_mol.is_finite(), "lime demand overflow")?;
         let reaction = |reactants: Vec<Term>, products: Vec<Term>| {
             Reaction::new(reactants, products).map_err(chemistry)
