@@ -2636,8 +2636,8 @@ impl RegionalIndustry {
                         surplus
                             .water
                             .entries()
-                            .iter()
-                            .map(|(_, m)| Ok((Chemical::new("H2O", Phase::Gas)?, *m)))
+                            .values()
+                            .map(|m| Ok((Chemical::new("H2O", Phase::Gas)?, *m)))
                             .collect::<Result<Vec<_>>>()?,
                     )?;
                     emissions.push(self.emission(&factory, "acid-water", vapour, next_day)?);
