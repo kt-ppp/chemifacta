@@ -91,6 +91,9 @@ func run() -> void:
 	check(lines.size() == 4 and lines[3] == line, "the fourth result line: " + line)
 	for key in ["recovery_panel.preheater.result_co2", "recovery_panel.preheater.result_carbonate", "recovery_panel.preheater.result_limestone"]:
 		check(T.has_all(panel.pilot_result.text, key), "the three R3b results stay: " + key)
+	# R3c.1: below the limestone, the recovery estimate (none recorded yet).
+	check(panel.recovery_prediction_text.visible and panel.recovery_prediction_text.text == tr("RUST_RECOVERY_PREDICTION_UNMEASURED"), "no recovery record: R1's sentence")
+	check(panel.recovery_prediction_text.get_index() == panel.prediction_text.get_index() + 1, "the recovery estimate sits below the limestone estimate")
 	clean_text("pilot", panel)
 	await scroll_to(panel.pilot_result)
 	await capture("pilot")
@@ -122,6 +125,17 @@ func run() -> void:
 	clean_text("location without records", view)
 	await scroll_to(view.recovery_note)
 	await capture("location-unmeasured")
+	# R3c.1: the column scrolls with a visible bar and the explanation reads
+	# to its end.
+	var details: Node = view.explanation.get_parent()
+	while details != null and not details is ScrollContainer: details = details.get_parent()
+	var bar := (details as ScrollContainer).get_v_scroll_bar()
+	check(bar.visible and bar.max_value > bar.page and bar.get_combined_minimum_size().x >= 8.0, "the cost column has a visible scroll bar")
+	await scroll_to(view.explanation)
+	var shown := (details as Control).get_global_rect()
+	var text_rect: Rect2 = view.explanation.get_global_rect()
+	check(text_rect.position.y >= shown.position.y - 0.5 and text_rect.end.y <= shown.end.y + 0.5, "the whole explanation is in view after scrolling")
+	await capture("location-explanation")
 	# 3. Record the pilot: it becomes an operating choice and gives the costs
 	#    before any works is built.
 	check(notes.ensure_preheater().record_pilot(notes.notebook).get("ok", false), "record the pilot")
@@ -205,5 +219,43 @@ func run() -> void:
 	if not history.is_empty():
 		check(is_equal_approx(float(after.limestone_prediction.limestone_kg_per_t), float(history[-1].limestone_kg_per_t)), "the works' limestone replaces the pilot's")
 	clean_text("location with the works' records", view)
+	# 5. R3c.1: the pilot screen's recovery estimate from the mother-liquor
+	#    pilot record (R1's sentence).
+	await screen("facility", "pilot")
+	panel.sample_picker.select(1)
+	panel.sample_picker.item_selected.emit(1)
+	panel.lime.value = 1.0
+	panel.preheater_stages.value = 4
+	panel._refresh_prediction()
+	var parts: PackedStringArray = tr("RUST_RECOVERY_PREDICTION_ESTIMATE").split("{:.2}")
+	var estimate := parts[0] + "%.2f" % (recovery * 100.0) + parts[1] + "%.2f" % (float(pilot.recovery.standard_uncertainty) * 100.0) + parts[2]
+	check(panel.recovery_prediction_text.text == estimate, "the recovery estimate is the pilot's record: " + panel.recovery_prediction_text.text)
+	check(T.has_all(panel.prediction_text.text, "recovery_panel.preheater.prediction_estimate"), "the limestone estimate stays above it")
+	clean_text("pilot estimate", panel)
+	await capture("pilot-estimate")
+	# 6. R3c.1: the notebook names the pilot's concentration readings.
+	await screen("research_notebook", "notebook")
+	panel.get_parent().queue_free()
+	for frame in range(3): await process_frame
+	var notebook_screen: Control = current_scene
+	notebook_screen.refresh()
+	var axes := PackedStringArray()
+	for axis in range(notebook_screen._y_axis.item_count): axes.append(notebook_screen._y_axis.get_item_text(axis))
+	var axis_text := "\n".join(axes)
+	check(axis_text.contains(tr("research_notebook.instrument_name.pilot_feed_concentration")), "the feed liquor's reading has its pilot name")
+	check(axis_text.contains(tr("research_notebook.instrument_name.pilot_absorber_concentration")), "the absorber liquid's reading has its pilot name")
+	check(not axis_text.contains(tr("research_notebook.instrument_name.test_tower_inlet_concentration")) and not axis_text.contains(tr("research_notebook.instrument_name.test_tower_outlet_concentration")), "no test-tower name for a pilot reading")
+	check(not axis_text.contains("factory-"), "the works' readouts show no internal name")
+	var Names = load("res://scripts/research_notebook.gd")
+	for vessel in ["factory-2-day-5", "limestone-factory-2-day-5", "region-2-factory-1-day-3", "region-2-limestone-factory-1-day-3"]:
+		check(Names.vessel_name(vessel) == tr("regional_inventory.ready.label"), "the works' readout vessel: " + vessel)
+	check(Names.vessel_name("acid-factory-3-day-5") == tr("sulfuric_panel.lead_chamber"), "the lead chamber stays")
+	check(Names.reading_name("test-tower-inlet-concentration", false) == tr("research_notebook.instrument_name.test_tower_inlet_concentration") and Names.reading_name("test-tower-outlet-concentration", false) == tr("research_notebook.instrument_name.test_tower_outlet_concentration"), "the small test tower keeps its names")
+	for axis in range(notebook_screen._y_axis.item_count):
+		if axes[axis].contains(tr("research_notebook.instrument_name.pilot_feed_concentration")): notebook_screen._y_axis.select(axis)
+	await scroll_to(notebook_screen._y_axis)
+	notebook_screen._y_axis.show_popup()
+	await capture("notebook-reading-names")
+	notebook_screen._y_axis.get_popup().hide()
 	print("R3C PASS %d checks" % checks if failures == 0 else "FAIL: R3C %d/%d" % [failures, checks])
 	quit(0 if failures == 0 else 1)

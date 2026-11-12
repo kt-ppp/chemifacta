@@ -866,6 +866,7 @@ impl SodaSettings {
                             co2_target_mol_s: 5.0 * self.flow_scale,
                             preheater: self.preheater(),
                             preheater_efficiency: self.equivalent_preheater_efficiency,
+                            lime_chemistry: self.lime_chemistry(),
                         },
                         &["mother-liquor", "calciner-co2"],
                         &["mother-liquor-metered", "calciner-co2-metered", "limestone"],

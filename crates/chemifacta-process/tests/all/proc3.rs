@@ -3,7 +3,7 @@
 use chemifacta_core::{
     ammonia_recovery::{
         AbsorberConditions, AmmoniaRecoveryModel, ContactorDesign, LimeChemistry,
-        RecoveryConditions,
+        RecoveryConditions, lime_stoichiometric_mol,
     },
     species::Phase,
     units::AmountOfSubstance,
@@ -92,7 +92,9 @@ fn new_trains_use_proc3_and_old_saves_keep_the_legacy_lime_rule() {
 
 #[test]
 fn same_nodes_ports_and_product_as_proc2() {
-    for conditions in [None, Some(RecoveryConditions::default()), Some(r2_best())] {
+    // R3c.1: up to ratio 1.0 the meter's CO2 shortfall wins in both
+    // revisions, so the metered limestone is the same.
+    for conditions in [None, Some(RecoveryConditions::default()), Some(ratio(1.0))] {
         let (n2, s2, k2) = solve(with(conditions, 2));
         let (n3, s3, k3) = solve(with(conditions, 3));
         assert_eq!(n2, n3);
@@ -119,18 +121,38 @@ fn same_nodes_ports_and_product_as_proc2() {
             "{conditions:?}"
         );
     }
-}
-
-#[test]
-fn metered_lime_is_exactly_the_need_below_ratio_1_089() {
-    // The towers absorb all CO2, so the CO2 shortfall the limestone meter
-    // covers is NaHCO3/2 + the liquor's carbon: exactly the lime the
-    // carbonate-first still needs to free every NH4+ (Ca and C close).
+    // R3c.1: at ratio 1.1 the PROC3 meter's lime term (1.1 x the liquor's
+    // stoichiometric lime) wins; the legacy rule meters over NH4+/2.
     let x = FuelData::builtin()
         .unwrap()
         .proc2
         .lime_kiln_decomposed_fraction;
-    for r in [0.5, 1.0, 1.05] {
+    let (n2, s2, k2) = solve(with(Some(r2_best()), 2));
+    let (n3, s3, k3) = solve(with(Some(r2_best()), 3));
+    assert_eq!(n2, n3);
+    assert!((k2.product_kg_s - k3.product_kg_s).abs() < 1e-12);
+    assert_eq!(s2.streams["mother-liquor"], s3.streams["mother-liquor"]);
+    let liquor = &s3.streams["mother-liquor"].rates;
+    let stoichiometric = lime_stoichiometric_mol(liquor, &model().elements).unwrap();
+    let limestone = |s: &SteadyState| amount(s, "limestone", "CaCO3", Phase::Solid);
+    assert!((limestone(&s3) * x - 1.1 * stoichiometric).abs() < 1e-12 * stoichiometric);
+    assert!(limestone(&s3) > limestone(&s2) * 1.05);
+}
+
+#[test]
+fn metered_lime_is_exactly_the_need_up_to_ratio_1() {
+    // The towers absorb all CO2, so the CO2 shortfall the limestone meter
+    // covers is NaHCO3/2 + the liquor's carbon: exactly the lime the
+    // carbonate-first still needs to free every NH4+ (Ca and C close).
+    // R3c.1: that need is the stoichiometric lime the ratio is over, so up to
+    // ratio 1.0 the meter charges exactly the need (PROC3's threshold 1.089
+    // was the need over NH4+/2).
+    let x = FuelData::builtin()
+        .unwrap()
+        .proc2
+        .lime_kiln_decomposed_fraction;
+    let mut at_1 = 0.0;
+    for r in [0.5, 1.0] {
         let (_, s, k) = solve(with(Some(ratio(r)), 3));
         let nh4 = amount(&s, "mother-liquor", "NH4+", Phase::Aqueous);
         let need = 0.5
@@ -146,6 +168,27 @@ fn metered_lime_is_exactly_the_need_below_ratio_1_089() {
         assert!(amount(&s, "cacl2-effluent", "NH4+", Phase::Aqueous) < 1e-9 * nh4);
         assert!(k.ammonia_recovery_fraction.unwrap() > 0.94, "{r}");
         assert!(k.raw_materials_kg_per_t["CO2-makeup"].abs() < 1e-9);
+        assert!(
+            (need
+                - lime_stoichiometric_mol(&s.streams["mother-liquor"].rates, &model().elements)
+                    .unwrap())
+            .abs()
+                < 1e-6 * need
+        );
+        at_1 = k.ammonia_recovery_fraction.unwrap();
+    }
+    // Above 1.0 the lime term wins: ratio x the need, 5 or 10 % surplus that
+    // frees nothing more (the recovery moves only by the lime milk's water).
+    for r in [1.05, 1.1] {
+        let (_, s, k) = solve(with(Some(ratio(r)), 3));
+        let need =
+            lime_stoichiometric_mol(&s.streams["mother-liquor"].rates, &model().elements).unwrap();
+        let lime = amount(&s, "limestone", "CaCO3", Phase::Solid) * x;
+        assert!((lime - r * need).abs() < 1e-12 * need, "{r} {lime} {need}");
+        assert!(
+            (k.ammonia_recovery_fraction.unwrap() - at_1).abs() < 1e-4,
+            "{r}"
+        );
     }
 }
 
@@ -186,8 +229,9 @@ fn an_unmetered_still_loses_ammonium_when_lime_is_short_of_the_carbonate() {
 fn r2_best_recovery_moves_only_by_the_water_of_neutralisation() {
     // Neutralising the carbonate releases water (HCO3- + OH- -> CO3 + H2O,
     // CO2 + Ca(OH)2 -> CaCO3 + H2O): the still liquor is ~0.8 % more dilute.
-    let (_, s2, k2) = solve(with(Some(r2_best()), 2));
-    let (_, s3, k3) = solve(with(Some(r2_best()), 3));
+    // R3c.1: at ratio 1.0, where both revisions meter the same limestone.
+    let (_, s2, k2) = solve(with(Some(ratio(1.0)), 2));
+    let (_, s3, k3) = solve(with(Some(ratio(1.0)), 3));
     let (a, b) = (
         k2.ammonia_recovery_fraction.unwrap(),
         k3.ammonia_recovery_fraction.unwrap(),

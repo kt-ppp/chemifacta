@@ -31,6 +31,8 @@ var result: Dictionary = {}
 var stripper_design: VBoxContainer
 var absorber_design: VBoxContainer
 var prediction_text: Label
+## R3c.1: the mother-liquor pilot's recovery estimate, below the limestone.
+var recovery_prediction_text: Label
 var tower_result: Label
 ## R3b 「母液（炭酸化塔から）」: the pre-heater study (PreheaterSession) runs
 ## beside R1's standard sample; the sample picker chooses between them.
@@ -137,6 +139,11 @@ func _ready() -> void:
 	prediction_text.name = "RecoveryKnowledgePrediction"
 	left.add_child(prediction_text)
 	left.move_child(prediction_text, 2)
+	recovery_prediction_text = View.label("", "NoteLabel", true)
+	recovery_prediction_text.name = "RecoveryLiquorRecoveryPrediction"
+	recovery_prediction_text.visible = false
+	left.add_child(recovery_prediction_text)
+	left.move_child(recovery_prediction_text, 3)
 	var apply_button := View.button(left, tr("recovery_panel.ready.button_2"), apply_conditions)
 	apply_button.name = "ApplyRecoveryConditions"
 	center_scroll = View.scrollbox(body)
@@ -258,10 +265,17 @@ func _ready() -> void:
 
 func _refresh_prediction() -> void:
 	if _loading or prediction_text == null or not session.has_method("prediction_view"): return
+	recovery_prediction_text.visible = liquor() and mode == "pilot"
 	if liquor():
 		# R3b: the limestone per tonne of product, from the pilot records only.
 		prediction_text.visible = mode == "pilot"
-		if mode == "pilot": prediction_text.text = limestone_prediction_text(preheater.prediction_view(NotebookWorkspace.notebook, JSON.stringify(conditions())))
+		if mode == "pilot":
+			var shown := JSON.stringify(conditions())
+			prediction_text.text = limestone_prediction_text(preheater.prediction_view(NotebookWorkspace.notebook, shown))
+			# R3c.1: below it, the recovery (R1's sentences) from the
+			# mother-liquor pilots only.
+			var recovery: Dictionary = preheater.recovery_prediction_view(NotebookWorkspace.notebook, shown)
+			recovery_prediction_text.text = str(recovery.get("text", tr("RUST_RECOVERY_PREDICTION_UNMEASURED")))
 		return
 	prediction_text.visible = true
 	var prediction: Dictionary = session.prediction_view(NotebookWorkspace.notebook, JSON.stringify(conditions()), mode == "pilot")

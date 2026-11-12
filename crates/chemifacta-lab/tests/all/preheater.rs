@@ -412,52 +412,66 @@ fn zero_trays_factory_matches_pre_r3a_bits() {
         ..RecoveryConditions::default()
     };
     // (recovery, limestone kg/t, fuel GJ/t, fuel carbon kg/t, cost/t)
-    for (conditions, expected) in [
-        (
-            sieve,
-            [
-                0x3fc3_4eda_8b19_89ff_u64,
-                0x4092_33ff_e8fe_be99,
-                0x403c_68d6_a7c0_a3d8,
-                0x408b_191b_ad00_532c,
-                0x4074_236e_973d_fab8,
-            ],
-        ),
-        (
-            r2_best,
-            [
-                0x3fee_4de5_e6b5_f1cb,
-                0x4092_6187_add3_c005,
-                0x403c_80cc_218f_45e4,
-                0x408b_2ff6_0447_cdc1,
-                0x4066_eb5e_edd4_f476,
-            ],
-        ),
-        (
-            RecoveryConditions::improved(),
-            [
-                0x3fed_0381_2868_00c7,
-                0x4092_6187_add3_c005,
-                0x403c_80cc_218f_45e4,
-                0x408b_2ff6_0447_cdc1,
-                0x4067_ce82_8b4e_a22c,
-            ],
-        ),
-    ] {
-        let settings = SodaSettings {
+    // R3c.1: up to ratio 1.0 the metered limestone is the CO2 shortfall, as
+    // before R3a, bit for bit (the screen's default still).
+    let solved = |conditions: RecoveryConditions| {
+        SodaSettings {
             ammonia_recovery_conditions: Some(conditions),
             ..SodaSettings::default()
-        };
-        let (_, _, k) = settings.solve(&model, SodaRoute::Solvay).unwrap();
-        let actual = [
-            k.ammonia_recovery_fraction.unwrap(),
-            k.raw_materials_kg_per_t["CaCO3"],
-            k.fuel_energy_gj_per_t,
-            k.raw_materials_kg_per_t["fuel-carbon"],
-            k.provisional_cost_per_t,
+        }
+        .solve(&model, SodaRoute::Solvay)
+        .unwrap()
+    };
+    let (_, _, k) = solved(sieve);
+    let actual = [
+        k.ammonia_recovery_fraction.unwrap(),
+        k.raw_materials_kg_per_t["CaCO3"],
+        k.fuel_energy_gj_per_t,
+        k.raw_materials_kg_per_t["fuel-carbon"],
+        k.provisional_cost_per_t,
+    ]
+    .map(f64::to_bits);
+    assert_eq!(
+        actual,
+        [
+            0x3fc3_4eda_8b19_89ff_u64,
+            0x4092_33ff_e8fe_be99,
+            0x403c_68d6_a7c0_a3d8,
+            0x408b_191b_ad00_532c,
+            0x4074_236e_973d_fab8,
         ]
-        .map(f64::to_bits);
-        assert_eq!(actual, expected);
+    );
+    assert_eq!(k.preheater_co2_kg_per_t, None);
+    // R3c.1: at ratio 1.1 (R2's best still and R1's improved one) the
+    // ratio is over the liquor's stoichiometric lime (all ammonia freed, all
+    // carbonate calcite): the lime term wins with a 10 % surplus, which frees
+    // nothing more than ratio 1.0 (the recovery moves only by the lime milk's
+    // water). Before R3c.1 these rows were the pre-R3a bits of a ratio over
+    // NH4+/2 (about 1.01 x the need).
+    let decomposed = chemifacta_process::soda::FuelData::builtin()
+        .unwrap()
+        .proc2
+        .lime_kiln_decomposed_fraction;
+    for conditions in [r2_best, RecoveryConditions::improved()] {
+        let (_, s, k) = solved(conditions);
+        let (_, _, at_1) = solved(RecoveryConditions {
+            lime_stoichiometric_ratio: 1.0,
+            ..conditions
+        });
+        let liquor = &s.streams["mother-liquor"].rates;
+        let stoichiometric =
+            chemifacta_core::ammonia_recovery::lime_stoichiometric_mol(liquor, &model.elements)
+                .unwrap();
+        let caco3 = model
+            .species("CaCO3", chemifacta_core::species::Phase::Solid)
+            .unwrap();
+        let lime = s.streams["limestone"].rates.amount(&caco3).0 * decomposed;
+        assert!((lime - 1.1 * stoichiometric).abs() < 1e-12 * stoichiometric);
+        assert!(k.raw_materials_kg_per_t["CaCO3"] > 1.09 * at_1.raw_materials_kg_per_t["CaCO3"]);
+        assert!(
+            (k.ammonia_recovery_fraction.unwrap() - at_1.ammonia_recovery_fraction.unwrap()).abs()
+                < 1e-4
+        );
         assert_eq!(k.preheater_co2_kg_per_t, None);
     }
 }

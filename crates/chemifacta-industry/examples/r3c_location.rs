@@ -20,7 +20,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let trays: u32 = args.first().map_or(Ok(4), |a| a.parse())?;
     let ratio: f64 = args.get(1).map_or(Ok(1.0), |a| a.parse())?;
-    let recovery: f64 = args.get(2).map_or(Ok(0.9254), |a| a.parse())?;
+    let recovery: f64 = args.get(2).map_or(Ok(0.9470), |a| a.parse())?;
     let limestone: f64 = args.get(3).map_or(Ok(1006.4), |a| a.parse())?;
     let region = Region::generate(0x4348_454d)?;
     let scenario = omniscient_demo_scenario(&region, 40)?;

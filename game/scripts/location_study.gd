@@ -155,6 +155,7 @@ func _build_controls(parent: Node) -> void:
 	var panel := View.panel(parent, tr("location_study.build_controls.panel"), 224)
 	panel.get_parent().custom_minimum_size.x = 224
 	var scroll := View.scrollbox(panel)
+	_show_scrollbar(scroll)
 	var rows := View.column(scroll)
 	route = View.option(rows, tr("location_study.build_controls.option"))
 	route.name = "LocationRoute"
@@ -406,6 +407,7 @@ func _build_details(parent: Node) -> void:
 	var panel := View.panel(parent,tr("location_study.build_details.panel"),320)
 	panel.get_parent().custom_minimum_size.x = 320
 	var scroll := View.scrollbox(panel)
+	_show_scrollbar(scroll)
 	var rows := View.column(scroll)
 	selected_title = View.label("", "", true)
 	rows.add_child(selected_title)
@@ -460,6 +462,21 @@ func _build_details(parent: Node) -> void:
 	rows.add_child(View.label(tr("location_study.build_details.label"), "SectionTitle"))
 	flow_details = View.label("", "NoteLabel", true)
 	rows.add_child(flow_details)
+
+## R3c.1: the column's scroll bar drawn 8 px wide (the theme's scroll bar
+## styles have no width of their own, so a long column, such as the
+## explanation under 「研究前後の最適地」, ran below the panel without a sign
+## that it scrolls). As the lab bench's columns.
+func _show_scrollbar(scroll: ScrollContainer) -> void:
+	var bar := scroll.get_v_scroll_bar()
+	bar.custom_minimum_size.x = 8
+	if theme == null: return
+	for state: String in ["scroll", "grabber", "grabber_highlight", "grabber_pressed"]:
+		if not theme.has_stylebox(state, "VScrollBar"): continue
+		var style: StyleBox = theme.get_stylebox(state, "VScrollBar").duplicate()
+		style.content_margin_left = 4
+		style.content_margin_right = 4
+		bar.add_theme_stylebox_override(state, style)
 
 func _build_sensitivity(parent: Node) -> void:
 	var panel := PanelContainer.new()

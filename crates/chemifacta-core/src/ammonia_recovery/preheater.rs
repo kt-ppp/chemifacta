@@ -382,6 +382,28 @@ pub(super) fn run(
 
 /// Free/fixed bookkeeping helper for tests and reports: total ammonia and
 /// carbonate of a liquor (mol).
+/// R3c.1 (docs/core/R3c.md 13 章): the **stoichiometric slaked lime** of a
+/// liquor, mol Ca(OH)2: the lime that frees all its ammonia and precipitates
+/// all its carbonate as calcite (PROC3's carbonate-first liming). In that
+/// end state every C is in CaCO3, every N is NH3 and the solution's other
+/// ions are balanced by Ca2+, so Ca = C_total + ½(Cl- − Na+ − …); with the
+/// liquor's charge balance (NH4+ + Na+ + H+ = Cl- + HCO3- + 2 CO3^2- + OH-)
+/// this is CO2(aq) + ½(NH4+ + HCO3- + H+ − OH-): CO2(aq) and HCO3- each
+/// take one Ca(OH)2 (HCO3- frees one NH4+ with it), CO3^2- takes one and
+/// frees two NH4+, every other NH4+ takes ½. A carbonate-free NH4Cl solution
+/// gives ½ NH4+ (R1's definition, bit for bit).
+pub fn lime_stoichiometric_mol(
+    liquor: &Mixture,
+    elements: &ElementTable,
+) -> Result<f64, RecoveryError> {
+    let sp = Species7::new(elements)?;
+    let n = |s: &Species| liquor.amount(s).0;
+    let mol = n(&sp.co2)
+        + 0.5 * (n(&sp.ammonium) + n(&sp.bicarbonate) + n(&sp.hydrogen) - n(&sp.hydroxide));
+    require(mol.is_finite(), "nonfinite stoichiometric lime")?;
+    Ok(mol.max(0.0))
+}
+
 pub fn ammonia_and_carbonate(
     liquor: &Mixture,
     elements: &ElementTable,

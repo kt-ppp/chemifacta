@@ -476,10 +476,16 @@ impl Lab {
             ));
         }
         let mut feed = self.chemistry.mixture(&source.inventory)?;
-        let nh4 = self.chemistry.species("NH4+", Phase::Aqueous)?;
         let lime_species = self.chemistry.species("Ca(OH)2", Phase::Solid)?;
         let water = self.chemistry.species("H2O", Phase::Liquid)?;
-        let demand = feed.amount(&nh4).0 * 0.5 * conditions.lime_stoichiometric_ratio;
+        // R3c.1: over the stoichiometric lime (NH4+/2 for the NH4Cl
+        // standard: the same bits as before).
+        let demand = chemifacta_core::ammonia_recovery::lime_stoichiometric_mol(
+            &feed,
+            &self.chemistry.elements,
+        )
+        .map_err(core_error)?
+            * conditions.lime_stoichiometric_ratio;
         let mut lime_mix = self.chemistry.mixture(&lime.inventory)?;
         let available_lime = lime_mix.amount(&lime_species).0;
         if !demand.is_finite() || demand > available_lime {
