@@ -83,6 +83,46 @@ fn observation_code(kind: &ObservationKind) -> Option<&'static str> {
     })
 }
 
+/// Mass (kg) of the mother liquor the pilot batch started with: the pilot's
+/// own input, not a model result.
+fn liquor_kg(record: &ExperimentRecord) -> Option<f64> {
+    static MODEL: std::sync::OnceLock<Option<chemifacta_process::ProcessModel>> =
+        std::sync::OnceLock::new();
+    let model = MODEL
+        .get_or_init(|| chemifacta_process::ProcessModel::soda().ok())
+        .as_ref()?;
+    let flask = record
+        .initial
+        .vessels
+        .get(chemifacta_lab::ammonia_recovery::FLASK)?;
+    let mass: f64 = flask
+        .inventory
+        .iter()
+        .map(|a| model.molar_mass(&a.formula).map(|m| m * a.mol))
+        .sum::<Result<f64, _>>()
+        .ok()?;
+    (mass.is_finite() && mass > 0.0).then_some(mass)
+}
+
+/// 「予熱部で追い出した二酸化炭素 {量} g（母液 1 kg あたり）」: the kg/day
+/// reading of the batch converted with the batch's own running time and
+/// liquor mass (a per-day figure falls when more stages lengthen the run).
+fn per_kg_liquor(
+    reading: Option<&chemifacta_lab::Measurement>,
+    conditions: Option<&RecoveryConditions>,
+    record: &ExperimentRecord,
+) -> Value {
+    let (Some(m), Some(c), Some(liquor)) = (reading, conditions, liquor_kg(record)) else {
+        return Value::Null;
+    };
+    let Ok(seconds) = c.residence_seconds() else {
+        return Value::Null;
+    };
+    let scale = seconds / 86_400.0 / liquor * 1000.0;
+    json!({"value": m.value * scale, "standard_uncertainty": m.standard_uncertainty * scale,
+        "maximum_error": m.maximum_error * scale, "resolution": m.resolution * scale})
+}
+
 fn solvent_ml(inventory: &[chemifacta_lab::ChemicalAmount]) -> f64 {
     inventory
         .iter()
@@ -209,11 +249,17 @@ impl PreheaterFile {
         let pilot = self.pilots.last().map(|run| {
             let r = &run.artifact;
             let read = |id: &str| reading(last_measurement(r, |m| m.instrument == id));
+            let pilot_record = PreheaterPilotRecord::from_lab(r.clone()).ok();
+            let per_kg = per_kg_liquor(
+                last_measurement(r, |m| m.instrument == lab::PILOT_PREHEATER_CO2),
+                pilot_record.as_ref().and_then(|p| p.conditions()),
+                r,
+            );
             json!({"preheater_co2_kg_per_day": read(lab::PILOT_PREHEATER_CO2),
+                "preheater_co2_g_per_kg_liquor": per_kg,
                 "lime_stage_carbonate_g_per_l": read(lab::PILOT_LIME_STAGE_CARBONATE),
                 "limestone_kg_per_t": read(lab::PILOT_LIMESTONE),
-                "conditions": PreheaterPilotRecord::from_lab(r.clone()).ok()
-                    .and_then(|p| p.conditions().copied()),
+                "conditions": pilot_record.as_ref().and_then(|p| p.conditions().copied()),
                 "day": run.day, "recorded": run.record.is_some()})
         });
         json!({"ok": true, "control": self.control, "bench": self.experiment.is_some(),
@@ -582,7 +628,7 @@ impl PreheaterSession {
             .assessment(note.recovery_notebook())
             .map(|a| a.stage)
             .unwrap_or(KnowledgeStage::Unobserved);
-        dictionary(json!({"ok": true, "stage": stage}))
+        dictionary(json!({"ok": true, "stage": stage, "text": stage_name(stage)}))
     }
 
     #[func]
@@ -663,6 +709,21 @@ fn prediction_value(prediction: LimestonePrediction) -> Value {
     }
 }
 
+fn stage_name(stage: KnowledgeStage) -> &'static str {
+    match stage {
+        KnowledgeStage::Unobserved => crate::translation::source("RUST_NOTEBOOK_STAGE_UNOBSERVED"),
+        KnowledgeStage::Observed => crate::translation::source("RUST_NOTEBOOK_STAGE_OBSERVED"),
+        KnowledgeStage::Candidate => crate::translation::source("RUST_NOTEBOOK_STAGE_CANDIDATE"),
+        KnowledgeStage::Verified => crate::translation::source("RUST_NOTEBOOK_STAGE_VERIFIED"),
+        KnowledgeStage::Reproducible => {
+            crate::translation::source("RUST_NOTEBOOK_STAGE_REPRODUCIBLE")
+        }
+        KnowledgeStage::IndustrialEstablished => {
+            crate::translation::source("RUST_NOTEBOOK_STAGE_INDUSTRIAL")
+        }
+    }
+}
+
 fn reason(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
@@ -738,6 +799,28 @@ mod tests {
         assert!(state["bottles"]["free"]["ammonia_g_per_l"].is_null());
         assert!(state["pilot"]["limestone_kg_per_t"]["value"].is_number());
         assert_eq!(state["pilot"]["conditions"]["preheater_stages"], 2);
+        // 「母液 1 kg あたり」: the day reading converted with the batch's own
+        // running time and the liquor it started with (both pilot inputs).
+        let per_day = state["pilot"]["preheater_co2_kg_per_day"]["value"]
+            .as_f64()
+            .unwrap();
+        let per_kg = state["pilot"]["preheater_co2_g_per_kg_liquor"]["value"]
+            .as_f64()
+            .unwrap();
+        let record = &file.pilots[0].artifact;
+        let seconds = PreheaterPilotRecord::from_lab(record.clone())
+            .unwrap()
+            .conditions()
+            .unwrap()
+            .residence_seconds()
+            .unwrap();
+        let liquor = liquor_kg(record).unwrap();
+        assert!(liquor > 10.0, "the batch holds 10 kg of water: {liquor}");
+        assert!((per_kg - per_day * seconds / 86_400.0 / liquor * 1000.0).abs() < 1e-9);
+        assert!(
+            per_kg > 0.0,
+            "two stages drive carbon dioxide off: {per_kg}"
+        );
     }
 
     #[test]

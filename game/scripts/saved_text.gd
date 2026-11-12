@@ -57,6 +57,10 @@ const EXACT := {
 	"選んだ条件で硫酸になる割合を、測る前に予測した": "saved_text.sulfuric.prediction_sulfate",
 	"パイロットの鉛室の運転と、研究室の記録を比べた": "saved_text.sulfuric.rationale_pilot",
 	"回収塔の入口と出口の窒素酸化物から回収率を求めた": "saved_text.sulfuric.rationale_absorber",
+	# R3b: the pre-heater study's automatic entries (crates/chemifacta-research/src/saved.rs).
+	"石灰を入れる前と後に分けて蒸留し、出てきたアンモニアをそれぞれ滴定した": "saved_text.preheater.rationale_free_and_fixed",
+	"出てくる気体を水酸化バリウム水溶液に通し、二酸化炭素を確かめた": "saved_text.preheater.rationale_gas_wash",
+	"予熱部の段数を変えたパイロットの運転と、研究室の記録を比べた": "saved_text.preheater.rationale_pilot",
 	# data/challenges/salt_lake.toml provisional_note: part of the challenge
 	# definition whose fingerprint a challenge save must match, so it stays.
 	"97質量%・提出量・検査精度・報酬はM6の暫定ゲーム設定。依頼主は乾燥物基準のNaCl推定純度・提出量・合否と商人としての品質所見を返す。品質所見の閾値はゲーム上の簡略化。食品としての安全性や規格適合を保証する基準ではない。": "saved_text.challenge.provisional_note",
@@ -143,6 +147,8 @@ const TEMPLATES := [
 	["商人の品質所見: {finding}。", "saved_text.challenge.quality_line", {"finding": "finding"}],
 	["等価段の高さ {center} m（±{half}）", "saved_text.recovery.prediction_hetp", {}],
 	["段効率 {center}（±{half}）", "saved_text.recovery.prediction_efficiency", {}],
+	["母液の遊離のアンモニア {center} g/L（±{half}）", "saved_text.preheater.prediction_free_ammonia", {}],
+	["製品 1 t あたりの石灰石 {center} kg（±{half}）", "saved_text.preheater.prediction_limestone", {}],
 ]
 
 ## Generated special orders (crates/chemifacta-economy/src/saved.rs).

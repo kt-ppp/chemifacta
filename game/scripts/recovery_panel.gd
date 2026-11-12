@@ -32,6 +32,28 @@ var stripper_design: VBoxContainer
 var absorber_design: VBoxContainer
 var prediction_text: Label
 var tower_result: Label
+## R3b 「母液（炭酸化塔から）」: the pre-heater study (PreheaterSession) runs
+## beside R1's standard sample; the sample picker chooses between them.
+var preheater: RefCounted
+var sample_picker: OptionButton
+var standard_only: Array[Control] = []
+var liquor_box: VBoxContainer
+var liquor_reagents: Label
+var liquor_result: Label
+var gas_wash: CheckBox
+var lime_amount: SpinBox
+var bottle_picker: OptionButton
+var preheater_box: VBoxContainer
+var preheater_stages: SpinBox
+var liquor_expected: SpinBox
+var liquor_tolerance: SpinBox
+var standard_reagents: Label
+var standard_claim := ""
+var calculate_liquor: Button
+var left_scroll: ScrollContainer
+## True while a whole set of conditions is loaded: no prediction in between.
+var _loading := false
+var distill_button: Button
 
 ## P4a: placed under the screen heading over a dimmed screen (overlay_panel.gd).
 static func open(parent: Node, context: String = "lab") -> Control:
@@ -44,6 +66,7 @@ static func open(parent: Node, context: String = "lab") -> Control:
 
 func _ready() -> void:
 	session = NotebookWorkspace.ensure_recovery()
+	preheater = NotebookWorkspace.ensure_preheater()
 	var shell := View.column(self)
 	shell.add_theme_constant_override("separation", 10)
 	var header := View.row(shell)
@@ -63,8 +86,24 @@ func _ready() -> void:
 	var body := View.row(shell)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 20)
-	var left := View.column(View.scrollbox(body))
+	left_scroll = View.scrollbox(body)
+	var left := View.column(left_scroll)
 	left.custom_minimum_size.x = 280
+	sample_picker = View.option(left, tr("recovery_panel.preheater.sample"))
+	sample_picker.name = "RecoverySample"
+	View.add_option(sample_picker, tr("recovery_panel.preheater.sample_standard"), "standard")
+	View.add_option(sample_picker, tr("recovery_panel.preheater.sample_liquor"), "liquor")
+	sample_picker.get_parent().get_child(sample_picker.get_index() - 1).visible = mode != "tower"
+	sample_picker.visible = mode != "tower"
+	preheater_box = View.column(left)
+	preheater_box.name = "PreheaterControls"
+	preheater_box.add_child(View.label(tr("recovery_panel.preheater.heading"), "SectionTitle"))
+	preheater_box.add_child(View.label(tr("recovery_panel.preheater.description"), "NoteLabel", true))
+	preheater_stages = _number(preheater_box, tr("recovery_panel.preheater.stages_label"), 0, 16, 1, 0)
+	preheater_stages.name = "PreheaterStages"
+	preheater_stages.value_changed.connect(func(_value): _render_preheater_stages())
+	_render_preheater_stages()
+	preheater_box.visible = false
 	left.add_child(View.label(tr("recovery_panel.ready.label_3"), "SectionTitle"))
 	lime = _number(left, tr("recovery_panel.ready.lime"), 0, 2, 0.05, 1)
 	temperature = _number(left, tr("recovery_panel.ready.temperature"), 25, 100, 1, 80)
@@ -97,13 +136,19 @@ func _ready() -> void:
 	prediction_text = View.label(tr("recovery_panel.ready.prediction_text"), "NoteLabel", true)
 	prediction_text.name = "RecoveryKnowledgePrediction"
 	left.add_child(prediction_text)
-	left.move_child(prediction_text, 1)
-	View.button(left, tr("recovery_panel.ready.button_2"), apply_conditions).name = "ApplyRecoveryConditions"
+	left.move_child(prediction_text, 2)
+	var apply_button := View.button(left, tr("recovery_panel.ready.button_2"), apply_conditions)
+	apply_button.name = "ApplyRecoveryConditions"
 	center_scroll = View.scrollbox(body)
 	var center := View.column(center_scroll)
 	center.custom_minimum_size.x = 330
 	center.add_child(View.label(tr("recovery_panel.ready.label") if mode == "tower" else (tr("recovery_panel.ready.label_2") if mode == "pilot" else tr("recovery_panel.ready.label_6")), "SectionTitle"))
-	center.add_child(View.label(tr("recovery_panel.ready.label_7") + ("" if mode == "pilot" else tr("recovery_panel.ready.label_8")), "", true))
+	standard_reagents = View.label(tr("recovery_panel.ready.label_7") + ("" if mode == "pilot" else tr("recovery_panel.ready.label_8")), "", true)
+	center.add_child(standard_reagents)
+	liquor_reagents = View.label(tr("recovery_panel.preheater.reagents_liquor"), "", true)
+	liquor_reagents.name = "LiquorReagents"
+	liquor_reagents.visible = false
+	center.add_child(liquor_reagents)
 	blank = CheckBox.new()
 	blank.text = tr("recovery_panel.ready.blank_text")
 	center.add_child(blank)
@@ -115,15 +160,27 @@ func _ready() -> void:
 	tower_result.tooltip_text = tr("recovery_panel.ready.tower_result_tooltip_text")
 	center.add_child(tower_result)
 	tower_result.visible = mode != "pilot"
-	var distill_button := View.button(center, tr("recovery_panel.ready.button_3"), distill)
+	distill_button = View.button(center, tr("recovery_panel.ready.button_3"), distill)
 	distill_button.name = "DistillAmmonia"
 	distill_button.visible = mode not in ["tower", "pilot"]
+	_build_liquor_bench(center)
 	var analytical_controls_start := center.get_child_count()
 	center.add_child(View.label(tr("recovery_panel.ready.label_9"), "NoteLabel"))
+	bottle_picker = View.option(center, tr("recovery_panel.preheater.bottle_title"))
+	bottle_picker.name = "LiquorBottle"
+	View.add_option(bottle_picker, tr("recovery_panel.preheater.bottle_free"), "free")
+	View.add_option(bottle_picker, tr("recovery_panel.preheater.bottle_fixed"), "fixed")
+	bottle_picker.item_selected.connect(func(_index): _prefill_endpoint(preheater.get_state()))
+	bottle_picker.get_parent().get_child(bottle_picker.get_index() - 1).visible = false
+	bottle_picker.visible = false
 	dose = _number(center, tr("recovery_panel.ready.dose"), 0.01, 100, 0.01, 1)
 	View.button(center, tr("recovery_panel.ready.button_4"), titrate).name = "TitrateAmmonia"
 	endpoint = _number(center, tr("recovery_panel.ready.endpoint"), 0, 1000, 0.01, 0)
-	View.button(center, tr("recovery_panel.ready.button_5"), calculate_recovery).name = "CalculateAmmoniaRecovery"
+	var calculate_standard := View.button(center, tr("recovery_panel.ready.button_5"), calculate_recovery)
+	calculate_standard.name = "CalculateAmmoniaRecovery"
+	calculate_liquor = View.button(center, tr("recovery_panel.preheater.calculate"), calculate_recovery)
+	calculate_liquor.name = "CalculateLiquorAmmonia"
+	calculate_liquor.visible = false
 	lab_result = View.label("", "MonoLabel", true)
 	center.add_child(lab_result)
 	if mode in ["tower", "pilot"]:
@@ -146,11 +203,23 @@ func _ready() -> void:
 	claim.custom_minimum_size.x = 350
 	# The example may be wider than the field: the tooltip shows all of it.
 	claim.tooltip_text = claim.placeholder_text
+	standard_claim = claim.placeholder_text
 	right.add_child(claim)
 	View.button(right, tr("recovery_panel.ready.button_7"), create_claim).name = "RecoveryClaim"
 	var efficiency_claim: bool = mode == "tower" or session.get_state().get("efficiency_study", false)
 	expected = _number(right, tr("recovery_panel.ready.expected") if efficiency_claim else tr("recovery_panel.ready.expected_2"), 0, (20 if session.get_state().get("hetp_study", false) else 1) if efficiency_claim else 100, 0.001 if efficiency_claim else 0.1, 0.5 if efficiency_claim else 95)
 	tolerance = _number(right, tr("recovery_panel.ready.tolerance"), 0.001 if efficiency_claim else 0.1, 0.5 if efficiency_claim else 20, 0.001 if efficiency_claim else 0.1, 0.05 if efficiency_claim else 2)
+	# R3b: the pre-heater study predicts in g/L (bench) or kg/t of limestone (pilot).
+	var liquor_unit := "kg/t" if mode == "pilot" else "g/L"
+	liquor_expected = _number(right, tr("recovery_panel.ready.expected"), 0, 3000 if mode == "pilot" else 300, 0.1 if mode == "pilot" else 0.01, 1000 if mode == "pilot" else 10)
+	liquor_expected.suffix = liquor_unit
+	liquor_expected.name = "LiquorExpected"
+	liquor_tolerance = _number(right, tr("recovery_panel.ready.tolerance"), 0.1 if mode == "pilot" else 0.01, 500 if mode == "pilot" else 50, 0.1 if mode == "pilot" else 0.01, 20 if mode == "pilot" else 0.5)
+	liquor_tolerance.suffix = liquor_unit
+	liquor_tolerance.name = "LiquorTolerance"
+	for control: SpinBox in [liquor_expected, liquor_tolerance]:
+		control.visible = false
+		_label_of(control).visible = false
 	View.button(right, tr("recovery_panel.ready.button_8"), predict).name = "RecoveryPrediction"
 	role = View.option(right, tr("recovery_panel.ready.option"))
 	for entry in [[tr("recovery_panel.ready.text_3"), "observation"], [tr("recovery_panel.ready.text_4"), "validation"], [tr("recovery_panel.ready.text_5"), "reproduction"]]:
@@ -171,18 +240,47 @@ func _ready() -> void:
 	status = View.label("", "NoteLabel", true)
 	shell.add_child(status)
 	load_conditions(session.get_state().conditions)
+	for control: Control in [lime, _label_of(lime), acid_volume, _label_of(acid_volume), distill_button, analytical_note, standard_reagents, tower_result, apply_button, calculate_standard, expected, _label_of(expected), tolerance, _label_of(tolerance)]:
+		control.set_meta("base", control.visible)
+		standard_only.append(control)
+	if mode != "tower":
+		sample_picker.item_selected.connect(func(_index): _sample_changed())
+		blank.toggled.connect(func(_pressed):
+			if liquor() and mode != "pilot": new_bench())
+		_sync_sample(false)
 	if mode == "tower" and session.get_state().conditions.get("contactor") == null:
 		stripper_design.picker.select(1)
 		stripper_design._render()
-	for control: SpinBox in [lime, temperature, stages, absorber_temperature, absorber_stages, absorber_water, acid_volume, steam, minutes]:
+	for control: SpinBox in [lime, temperature, stages, absorber_temperature, absorber_stages, absorber_water, acid_volume, steam, minutes, preheater_stages]:
 		control.value_changed.connect(func(_value): _refresh_prediction())
 	steam_enabled.toggled.connect(func(_pressed): _refresh_prediction())
 	refresh()
 
 func _refresh_prediction() -> void:
-	if prediction_text == null or not session.has_method("prediction_view"): return
+	if _loading or prediction_text == null or not session.has_method("prediction_view"): return
+	if liquor():
+		# R3b: the limestone per tonne of product, from the pilot records only.
+		prediction_text.visible = mode == "pilot"
+		if mode == "pilot": prediction_text.text = limestone_prediction_text(preheater.prediction_view(NotebookWorkspace.notebook, JSON.stringify(conditions())))
+		return
+	prediction_text.visible = true
 	var prediction: Dictionary = session.prediction_view(NotebookWorkspace.notebook, JSON.stringify(conditions()), mode == "pilot")
 	prediction_text.text = str(prediction.get("text", tr("recovery_panel.ready.prediction_text")))
+
+## 「あなたの記録からの推定：製品 1 t あたりの石灰石 …」, or why there is none
+## (the unit is kg per tonne of product: independent of the works' scale).
+static func limestone_prediction_text(view: Dictionary) -> String:
+	match str(view.get("status", "")):
+		"estimate":
+			return str(TranslationServer.translate("recovery_panel.preheater.prediction_estimate")) % ["%.1f" % float(view.limestone_kg_per_t), "%.2f" % float(view.standard_uncertainty)]
+		"unsupported":
+			return str(TranslationServer.translate("RUST_RECOVERY_PREDICTION_UNSUPPORTED"))
+	return str(TranslationServer.translate("recovery_panel.preheater.prediction_unmeasured"))
+
+
+func _label_of(control: SpinBox) -> Label:
+	return control.get_parent().get_child(control.get_index() - 1) as Label
+
 
 func _number(parent: Node, template: String, minimum: float, maximum: float, increment: float, initial: float) -> SpinBox:
 	var text := View.label("", "NoteLabel", true)
@@ -204,6 +302,7 @@ func _number(parent: Node, template: String, minimum: float, maximum: float, inc
 	return control
 
 func load_conditions(conditions: Dictionary) -> void:
+	_loading = true
 	lime.value = float(conditions.lime_stoichiometric_ratio)
 	temperature.value = float(conditions.temperature_k) - 273.15
 	stages.value = int(conditions.stages) if mode in ["pilot", "tower"] else 1
@@ -216,11 +315,12 @@ func load_conditions(conditions: Dictionary) -> void:
 	minutes.max_value = 4800 if stripper_design.is_packed() else 240
 	minutes.value = float(conditions.contact_time_s) / 60.0 * (stripper_design.height.value if stripper_design.is_packed() else 1.0)
 	steam_enabled.button_pressed = steam.value > 0
+	_loading = false
 	_design_changed()
 
 func water_flow(seconds: float, stage_count: float) -> float:
 	# The pilot is an explicit 10 kg batch; the bench uses 0.1 kg solvent.
-	return (10.0 if mode == "pilot" else 0.1) * 3600.0 / maxf(seconds * stage_count, 1.0)
+	return (10.0 if mode == "pilot" else (0.01 if liquor() else 0.1)) * 3600.0 / maxf(seconds * stage_count, 1.0)
 
 func conditions() -> Dictionary:
 	var value: Dictionary = session.get_state().conditions.duplicate(true)
@@ -239,6 +339,8 @@ func conditions() -> Dictionary:
 	if mode == "pilot" and absorber_design.design() != null:
 		value.absorber.contactor = absorber_design.design()
 	else: value.absorber.erase("contactor")
+	if liquor() and mode == "pilot" and int(preheater_stages.value) > 0: value.preheater_stages = int(preheater_stages.value)
+	else: value.erase("preheater_stages")
 	value.absorber.water_ratio_kg_per_kg_feed_water = absorber_water.value if mode == "pilot" else acid_volume.value / 100.0
 	return value
 
@@ -264,29 +366,181 @@ func distill() -> Dictionary:
 	return accept(session.distill(JSON.stringify(conditions()), blank.button_pressed, acid_volume.value))
 
 func titrate() -> Dictionary:
+	if liquor(): return accept(preheater.titrate(selected_bottle(), dose.value))
 	return accept(session.titrate(dose.value))
 
 func calculate_recovery() -> Dictionary:
+	if liquor(): return accept(preheater.calculate(selected_bottle(), endpoint.value))
 	return accept(session.calculate_recovery(endpoint.value))
 
 func record_lab() -> Dictionary:
-	return accept(session.record_lab(NotebookWorkspace.notebook, int(NotebookWorkspace.day)))
+	return accept(active().record_lab(NotebookWorkspace.notebook, int(NotebookWorkspace.day)))
 
 func create_claim() -> Dictionary:
-	return accept(session.create_claim(NotebookWorkspace.notebook, claim.text))
+	return accept(active().create_claim(NotebookWorkspace.notebook, claim.text))
 
 func predict() -> Dictionary:
+	if liquor(): return accept(preheater.predict(NotebookWorkspace.notebook, liquor_expected.value, liquor_tolerance.value, mode == "pilot"))
 	var divisor := 1.0 if mode == "tower" or session.get_state().get("efficiency_study", false) else 100.0
 	return accept(session.predict(NotebookWorkspace.notebook, expected.value / divisor, tolerance.value / divisor))
 
 func link_evidence() -> Dictionary:
-	return accept(session.link_evidence(NotebookWorkspace.notebook, str(View.value(role))))
+	var chosen := str(View.value(role))
+	# 「観察・測定」 of the pre-heater study is the gas wash.
+	if liquor() and chosen == "observation": chosen = "gas_wash"
+	return accept(active().link_evidence(NotebookWorkspace.notebook, chosen))
 
 func run_pilot() -> Dictionary:
-	return accept(session.run_pilot(JSON.stringify(conditions()), int(NotebookWorkspace.day)))
+	return accept(active().run_pilot(JSON.stringify(conditions()), int(NotebookWorkspace.day)))
 
 func record_pilot() -> Dictionary:
-	return accept(session.record_pilot(NotebookWorkspace.notebook))
+	return accept(active().record_pilot(NotebookWorkspace.notebook))
+
+## R3b 「母液（炭酸化塔から）」 bench: a fresh sample, the two distillations
+## (acid bottle 1 before the lime, bottle 2 after it), the precipitate.
+func new_bench() -> Dictionary:
+	return accept(preheater.new_bench(blank.button_pressed))
+
+func distill_without_lime() -> Dictionary:
+	return accept(preheater.distill_without_lime(JSON.stringify(conditions()), "free", gas_wash.button_pressed))
+
+func distill_with_lime() -> Dictionary:
+	var response: Dictionary = preheater.distill_with_lime(JSON.stringify(conditions()), "fixed", gas_wash.button_pressed, lime_amount.value)
+	# The lime stays in the flask: the next distillation continues with none added.
+	if response.get("ok", false): lime_amount.value = 0
+	return accept(response)
+
+func weigh_precipitate() -> Dictionary:
+	return accept(preheater.weigh_precipitate())
+
+func selected_bottle() -> String:
+	return str(View.value(bottle_picker))
+
+func liquor() -> bool:
+	return sample_picker != null and mode != "tower" and sample_picker.selected >= 0 and View.value(sample_picker) == "liquor"
+
+func active() -> RefCounted:
+	return preheater if liquor() else session
+
+func _build_liquor_bench(center: VBoxContainer) -> void:
+	liquor_box = View.column(center)
+	liquor_box.name = "LiquorBench"
+	View.button(liquor_box, tr("recovery_panel.preheater.new_bench"), new_bench).name = "NewLiquorBench"
+	gas_wash = CheckBox.new()
+	gas_wash.text = tr("recovery_panel.preheater.gas_wash")
+	gas_wash.name = "GasWash"
+	liquor_box.add_child(gas_wash)
+	View.button(liquor_box, tr("recovery_panel.preheater.distill_without_lime"), distill_without_lime).name = "DistillWithoutLime"
+	lime_amount = _number(liquor_box, tr("recovery_panel.preheater.lime_amount"), 0, 7.4, 0.1, 4)
+	lime_amount.name = "LimeAmount"
+	View.button(liquor_box, tr("recovery_panel.preheater.distill_with_lime"), distill_with_lime).name = "DistillWithLime"
+	liquor_result = View.label("", "MonoLabel", true)
+	liquor_result.name = "LiquorObservations"
+	liquor_box.add_child(liquor_result)
+	View.button(liquor_box, tr("recovery_panel.preheater.weigh_precipitate"), weigh_precipitate).name = "WeighPrecipitate"
+	liquor_box.visible = false
+
+## 「予熱部の段数 {段数}」, or 「予熱部なし」 for none.
+static func stages_line(count: int) -> String:
+	if count == 0: return str(TranslationServer.translate("recovery_panel.preheater.none"))
+	return str(TranslationServer.translate("recovery_panel.preheater.stages_label")).replace("{段数}", str(count))
+
+func _render_preheater_stages() -> void:
+	if preheater_stages == null: return
+	_label_of(preheater_stages).text = stages_line(int(preheater_stages.value))
+
+func _sample_changed() -> void:
+	if liquor():
+		if mode == "pilot":
+			var improved: Variant = JSON.parse_string(session.improved_conditions())
+			if improved is Dictionary: load_conditions(improved)
+		else:
+			# The bench's own defaults: boiling, steam as much as the sample's water, 30 min.
+			temperature.value = 100
+			steam_enabled.button_pressed = true
+			minutes.value = 30
+			steam.value = water_flow(1800.0, 1.0)
+	else:
+		load_conditions(session.get_state().conditions)
+	_sync_sample(true)
+
+## Show the controls of the chosen sample (R1's standard or the mother liquor).
+func _sync_sample(start_bench: bool) -> void:
+	var on := liquor()
+	for control: Control in standard_only:
+		control.visible = bool(control.get_meta("base", true)) and not on
+	# The pilot's lime ratio is the lime the works meters (also for the liquor).
+	if on and mode == "pilot":
+		lime.visible = true
+		_label_of(lime).visible = true
+	var bench_on := on and mode != "pilot"
+	liquor_box.visible = bench_on
+	liquor_reagents.visible = bench_on
+	bottle_picker.visible = bench_on
+	_label_of_option(bottle_picker).visible = bench_on
+	calculate_liquor.visible = bench_on
+	preheater_box.visible = on and mode == "pilot"
+	liquor_expected.visible = on
+	_label_of(liquor_expected).visible = on
+	liquor_tolerance.visible = on
+	_label_of(liquor_tolerance).visible = on
+	if on:
+		claim.placeholder_text = tr("recovery_panel.preheater.claim_pilot") if mode == "pilot" else tr("recovery_panel.preheater.claim_lab")
+	else:
+		claim.placeholder_text = standard_claim
+	claim.tooltip_text = claim.placeholder_text
+	if bench_on and start_bench and not bool(preheater.get_state().get("bench", false)): new_bench()
+	refresh()
+
+func _label_of_option(control: OptionButton) -> Label:
+	return control.get_parent().get_child(control.get_index() - 1) as Label
+
+func _prefill_endpoint(state: Dictionary) -> void:
+	if not liquor() or mode == "pilot": return
+	var bottle: Dictionary = state.get("bottles", {}).get(selected_bottle(), {})
+	if bottle.get("used_ml") != null: endpoint.value = float(bottle.used_ml)
+
+static func _liquor_line(key: String, reading: Variant, value_digits: int, spread_digits: int) -> String:
+	if not reading is Dictionary: return ""
+	return str(TranslationServer.translate(key)) % [("%." + str(value_digits) + "f") % float(reading.value), ("%." + str(spread_digits) + "f") % float(reading.standard_uncertainty)]
+
+func _render_liquor(state: Dictionary) -> void:
+	var lines: Array[String] = []
+	var observations: Array = state.get("observations", [])
+	var latest := 0
+	for entry: Dictionary in observations: latest = maxi(latest, int(entry.step))
+	var names := {"pungent_gas": tr("research_notebook.observation_text.pungent_gas_evolving"), "gas_stopped": tr("research_notebook.observation_text.gas_evolution_stopped"),
+		"white_precipitate": tr("recovery_panel.preheater.observation.white_precipitate"), "no_precipitate": tr("recovery_panel.preheater.observation.no_precipitate")}
+	for code: String in names:
+		for entry: Dictionary in observations:
+			if int(entry.step) == latest and str(entry.code) == code:
+				lines.append(str(names[code]))
+				break
+	var without := int(state.get("distillations_without_lime", 0))
+	var with_lime := int(state.get("distillations_with_lime", 0))
+	if without + with_lime > 0: lines.append(tr("recovery_panel.preheater.distillation_count") % [without, with_lime])
+	var precipitate: Variant = state.get("precipitate_kg")
+	if precipitate is Dictionary: lines.append(tr("recovery_panel.preheater.precipitate_mass") % ("%.4f" % (float(precipitate.value) * 1000.0)))
+	liquor_result.text = "\n".join(lines)
+	var readings: Array[String] = []
+	var bottles: Dictionary = state.get("bottles", {})
+	var bottle_names := {"free": tr("recovery_panel.preheater.bottle_free"), "fixed": tr("recovery_panel.preheater.bottle_fixed")}
+	var result_keys := {"free": "recovery_panel.preheater.free_result", "fixed": "recovery_panel.preheater.fixed_result"}
+	for code in ["free", "fixed"]:
+		var bottle: Dictionary = bottles.get(code, {})
+		if bottle.get("ph") != null and bottle.get("used_ml") != null:
+			readings.append(bottle_names[code] + "\n" + tr("sulfuric_panel.endpoint_reading") % ["%.2f" % float(bottle.ph), "%.2f" % float(bottle.used_ml)])
+		var line := _liquor_line(result_keys[code], bottle.get("ammonia_g_per_l"), 2, 3)
+		if not line.is_empty(): readings.append(line)
+	lab_result.text = "\n".join(readings)
+	_prefill_endpoint(state)
+	pilot_result.text = ""
+	var pilot: Variant = state.get("pilot")
+	if pilot is Dictionary:
+		pilot_result.text = "\n".join([
+			_liquor_line("recovery_panel.preheater.result_co2", pilot.get("preheater_co2_g_per_kg_liquor"), 1, 2),
+			_liquor_line("recovery_panel.preheater.result_carbonate", pilot.get("lime_stage_carbonate_g_per_l"), 2, 3),
+			_liquor_line("recovery_panel.preheater.result_limestone", pilot.get("limestone_kg_per_t"), 1, 2)])
 
 func accept(response: Dictionary) -> Dictionary:
 	result = response
@@ -299,6 +553,7 @@ func refresh() -> void:
 	lab_result.text = str(state.get("lab_text", ""))
 	pilot_result.text = str(state.get("pilot_text", ""))
 	tower_result.text = str(state.get("tower_text", ""))
+	if liquor() and liquor_box != null: _render_liquor(preheater.get_state())
 	_refresh_prediction()
-	var note: Dictionary = session.study_state(NotebookWorkspace.notebook)
+	var note: Dictionary = active().study_state(NotebookWorkspace.notebook)
 	study_result.text = str(note.get("text", ""))

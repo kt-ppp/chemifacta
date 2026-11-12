@@ -6,7 +6,7 @@ static var UNITS: Dictionary:
 	get:
 		return {"Kilogram": "kg", "Kelvin": "K", "CubicMetre": "mL", "Ph": "pH",
 			"Second": "s", "MolPerKilogramWater": "mol/kg-water", "Metre": "m", "Watt": "W", "Fraction": str(TranslationServer.translate("notebook_graph.units.fraction")), "Percent": "%",
-			"KilogramPerDay": str(TranslationServer.translate("notebook_graph.units.kilogram_per_day")), "ChamberCubicMetre": "m³"}
+			"KilogramPerDay": str(TranslationServer.translate("notebook_graph.units.kilogram_per_day")), "ChamberCubicMetre": "m³", "KilogramPerCubicMetre": "g/L", "KilogramPerTonne": "kg/t"}
 var points: Array = []
 var x_unit := ""
 var y_unit := ""
