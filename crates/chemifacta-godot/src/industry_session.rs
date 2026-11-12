@@ -1506,9 +1506,9 @@ fn material_label(material: Material) -> &'static str {
         Material::RecoveredAcid => {
             crate::translation::source("RUST_INDUSTRY_MATERIAL_RECOVERED_ACID")
         }
-        // CH1b: the mineral names of the catalog until CH1c-2 words them.
-        Material::Pyrite => crate::translation::source("RUST_WORLD_MINERAL_PYRITE"),
-        Material::Nitre => crate::translation::source("RUST_WORLD_MINERAL_NITRATINE"),
+        // CH1b (phase4-sulfuric-acid.md 文言: 物質).
+        Material::Pyrite => crate::translation::source("RUST_REGIONAL_MATERIAL_PYRITE"),
+        Material::Nitre => crate::translation::source("RUST_REGIONAL_MATERIAL_NITRE"),
     }
 }
 fn geology_name(g: Geology) -> &'static str {

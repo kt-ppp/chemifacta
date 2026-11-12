@@ -117,6 +117,7 @@ dependencies = [
  "chemifacta-economy",
  "chemifacta-environment",
  "chemifacta-industry",
+ "chemifacta-lab",
  "chemifacta-logistics",
  "chemifacta-process",
  "chemifacta-world",

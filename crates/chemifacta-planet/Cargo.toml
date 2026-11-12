@@ -20,3 +20,4 @@ serde_json = { version = "1.0", features = ["float_roundtrip", "raw_value"] }
 
 [dev-dependencies]
 chemifacta-industry = { path = "../chemifacta-industry" }
+chemifacta-lab = { path = "../chemifacta-lab" }

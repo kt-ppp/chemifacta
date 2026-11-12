@@ -153,9 +153,9 @@ pub(crate) fn material_label(material: Material) -> &'static str {
         Material::SolidWaste => source("RUST_REGIONAL_MATERIAL_RESIDUE"),
         Material::LiquidWaste => source("RUST_REGIONAL_MATERIAL_WASTE"),
         Material::RecoveredAcid => source("RUST_REGIONAL_MATERIAL_RECOVERED_ACID"),
-        // CH1b: the mineral names of the catalog until CH1c-2 words them.
-        Material::Pyrite => source("RUST_WORLD_MINERAL_PYRITE"),
-        Material::Nitre => source("RUST_WORLD_MINERAL_NITRATINE"),
+        // CH1b (phase4-sulfuric-acid.md 文言: 物質).
+        Material::Pyrite => source("RUST_REGIONAL_MATERIAL_PYRITE"),
+        Material::Nitre => source("RUST_REGIONAL_MATERIAL_NITRE"),
     }
 }
 /// Display name of a factory method (`method`). Screens match `method_code`.
@@ -163,9 +163,10 @@ pub(crate) fn method_name(method: FactoryMethod) -> &'static str {
     match method {
         FactoryMethod::Sulfate => crate::translation::source("RUST_INDUSTRY_ROUTE_SULFATE"),
         FactoryMethod::Ammonia => crate::translation::source("RUST_INDUSTRY_ROUTE_AMMONIA"),
-        // CH1b: TODO(仮) the catalog has no 「鉛室法」 route key yet (CH1c-2):
-        // the screen looks up `method_code` "lead_chamber".
-        FactoryMethod::LeadChamber => "lead_chamber",
+        // CH1b (phase4-sulfuric-acid.md 文言: 製法「鉛室法」).
+        FactoryMethod::LeadChamber => {
+            crate::translation::source("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER")
+        }
     }
 }
 /// Stable codes for the screen to look up its own wording.
@@ -276,13 +277,23 @@ pub(crate) fn industry_view(
             (FactoryProduct::SulfuricAcid, "RUST_REGIONAL_MATERIAL_ACID"),
         ] {
             let mut mass = 0.0;
-            for (_, stock) in product_warehouses(runtime, product) {
-                mass += stock.total().map_err(|e| e.to_string())?.0 as f64 / 1e9;
-            }
+            let mut component_mass = 0.0;
+            let component = chemifacta_environment::Chemical::new(
+                product.component(),
+                match product {
+                    FactoryProduct::SodaAsh => chemifacta_environment::Phase::Solid,
+                    FactoryProduct::SulfuricAcid => chemifacta_environment::Phase::Liquid,
+                },
+            )
+            .map_err(|e| e.to_string())?;
             // W3: the product received from other regions is sold and
             // delivered too.
-            if let Some(stock) = runtime.depot().get(product.cargo()) {
+            for stock in product_warehouses(runtime, product)
+                .map(|(_, s)| s)
+                .chain(runtime.depot().get(product.cargo()))
+            {
                 mass += stock.total().map_err(|e| e.to_string())?.0 as f64 / 1e9;
+                component_mass += stock.mass(&component).0 as f64 / 1e9;
             }
             if mass > 0.0 {
                 let label = match label {
@@ -291,7 +302,13 @@ pub(crate) fn industry_view(
                     }
                     _ => crate::translation::source("RUST_REGIONAL_MATERIAL_ACID"),
                 };
-                warehouse.push(json!({"component":product.component(),"label":label,"mass_kg":mass,"purity":Value::Null}));
+                let mut row = json!({"component":product.component(),"label":label,"mass_kg":mass,"purity":Value::Null});
+                // CH1b: the acid's strength for 「硫酸（%s%%）」 (the works'
+                // own record; the buyer reads it again when buying).
+                if product == FactoryProduct::SulfuricAcid {
+                    row["h2so4_mass_fraction"] = json!(component_mass / mass);
+                }
+                warehouse.push(row);
             }
         }
     }
