@@ -33,3 +33,14 @@ pub const RATIONALE_PRECIPITATE: &str = "塩化バリウムの沈殿が希塩酸
 pub const PREDICTION_SULFATE: &str = "選んだ条件で硫酸になる割合を、測る前に予測した";
 pub const RATIONALE_LEAD_CHAMBER_PILOT: &str = "パイロットの鉛室の運転と、研究室の記録を比べた";
 pub const RATIONALE_NITROUS_ABSORBER: &str = "回収塔の入口と出口の窒素酸化物から回収率を求めた";
+
+// R3 pre-heater (docs/design/r3-preheater.md, 研究ノートの自動記入).
+pub const RATIONALE_FREE_AND_FIXED: &str =
+    "石灰を入れる前と後に分けて蒸留し、出てきたアンモニアをそれぞれ滴定した";
+pub const RATIONALE_GAS_WASH: &str = "出てくる気体を水酸化バリウム水溶液に通し、二酸化炭素を確かめた";
+pub const RATIONALE_PREHEATER_PILOT: &str =
+    "予熱部の段数を変えたパイロットの運転と、研究室の記録を比べた";
+/// TODO(仮): prediction originals, not in the design text; the coordinator
+/// confirms the wording (R3b maps them to the catalog).
+pub const PREDICTION_FREE_AMMONIA: &str = "母液の遊離のアンモニアを、測る前に予測した";
+pub const PREDICTION_LIMESTONE: &str = "製品 1 t あたりの石灰石を、測る前に予測した";

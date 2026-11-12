@@ -8,6 +8,10 @@ use crate::{PlayerOperation, Procedure, RecordId, ResearchError, SampleId, requi
 /// Units are exact labels: graph extraction never silently converts units.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum QuantityUnit {
+    /// R3: g/L.
+    KilogramPerCubicMetre,
+    /// R3: kg per t product.
+    KilogramPerTonne,
     KilogramPerDay,
     /// Plant-scale volume in m3 (a pilot chamber), shown as m3; the bench
     /// `CubicMetre` is shown in mL.
@@ -27,6 +31,8 @@ pub enum QuantityUnit {
 impl From<Unit> for QuantityUnit {
     fn from(unit: Unit) -> Self {
         match unit {
+            Unit::KilogramPerCubicMetre => Self::KilogramPerCubicMetre,
+            Unit::KilogramPerTonne => Self::KilogramPerTonne,
             Unit::KilogramPerDay => Self::KilogramPerDay,
             Unit::MolPerKilogramWater => Self::MolPerKilogramWater,
             Unit::Metre => Self::Metre,

@@ -318,6 +318,9 @@ fn parameters(op: &Operation) -> Result<Vec<(OperationParameter, Quantity)>, Res
         Operation::RunAmmoniaTestTower { conditions, .. }
         | Operation::RecordAmmoniaFactory { conditions, .. }
         | Operation::DistillAmmonia { conditions, .. }
+        | Operation::DistillWithoutLime { conditions, .. }
+        | Operation::DistillWithLime { conditions, .. }
+        | Operation::RunPreheaterPilot { conditions, .. }
         | Operation::RecoverAmmoniaPilot { conditions, .. } => {
             conditions
                 .validate()
@@ -343,6 +346,24 @@ fn parameters(op: &Operation) -> Result<Vec<(OperationParameter, Quantity)>, Res
                 values.push((P::PackingHeightM, height_m, U::Metre));
             }
             values
+        }
+        Operation::CalculateAmmoniaAmount {
+            initial_acid_mol,
+            titrant_mol_per_m3,
+            endpoint_tolerance_mol,
+            endpoint_volume_m3,
+            sample_volume_m3,
+            ..
+        } => {
+            require(
+                [*initial_acid_mol, *titrant_mol_per_m3, *sample_volume_m3]
+                    .into_iter()
+                    .all(|v| v.is_finite() && v > 0.0)
+                    && endpoint_tolerance_mol.is_finite()
+                    && *endpoint_tolerance_mol >= 0.0,
+                "invalid analytical method inputs",
+            )?;
+            vec![(P::EndpointVolumeM3, *endpoint_volume_m3, U::CubicMetre)]
         }
         Operation::CalculateAmmoniaRecovery {
             initial_ammonium_mol,
@@ -485,6 +506,9 @@ fn set_parameter(
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
             | Operation::DistillAmmonia { conditions, .. }
+        | Operation::DistillWithoutLime { conditions, .. }
+        | Operation::DistillWithLime { conditions, .. }
+        | Operation::RunPreheaterPilot { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::PackingHeightM,
         ) => {
@@ -502,6 +526,9 @@ fn set_parameter(
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
             | Operation::DistillAmmonia { conditions, .. }
+        | Operation::DistillWithoutLime { conditions, .. }
+        | Operation::DistillWithLime { conditions, .. }
+        | Operation::RunPreheaterPilot { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::LimeRatio,
         ) => &mut conditions.lime_stoichiometric_ratio,
@@ -509,6 +536,9 @@ fn set_parameter(
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
             | Operation::DistillAmmonia { conditions, .. }
+        | Operation::DistillWithoutLime { conditions, .. }
+        | Operation::DistillWithLime { conditions, .. }
+        | Operation::RunPreheaterPilot { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::TemperatureK,
         ) => &mut conditions.temperature_k,
@@ -516,6 +546,9 @@ fn set_parameter(
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
             | Operation::DistillAmmonia { conditions, .. }
+        | Operation::DistillWithoutLime { conditions, .. }
+        | Operation::DistillWithLime { conditions, .. }
+        | Operation::RunPreheaterPilot { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::SteamRatio,
         ) => &mut conditions.steam_ratio_kg_per_kg_water,
@@ -523,6 +556,9 @@ fn set_parameter(
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
             | Operation::DistillAmmonia { conditions, .. }
+        | Operation::DistillWithoutLime { conditions, .. }
+        | Operation::DistillWithLime { conditions, .. }
+        | Operation::RunPreheaterPilot { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::Seconds,
         ) => &mut conditions.contact_time_s,
@@ -530,6 +566,9 @@ fn set_parameter(
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
             | Operation::DistillAmmonia { conditions, .. }
+        | Operation::DistillWithoutLime { conditions, .. }
+        | Operation::DistillWithLime { conditions, .. }
+        | Operation::RunPreheaterPilot { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::Stages,
         ) => {
@@ -542,6 +581,9 @@ fn set_parameter(
         }
         (
             Operation::CalculateAmmoniaRecovery {
+                endpoint_volume_m3, ..
+            }
+            | Operation::CalculateAmmoniaAmount {
                 endpoint_volume_m3, ..
             },
             P::EndpointVolumeM3,

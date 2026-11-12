@@ -1,3 +1,4 @@
+mod preheater;
 mod ammonia_recovery;
 mod recovery_prediction;
 mod research;

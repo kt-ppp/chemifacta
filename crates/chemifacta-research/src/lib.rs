@@ -9,6 +9,7 @@ mod operation;
 mod procedure;
 mod record;
 mod recovery_prediction;
+pub mod preheater;
 pub mod saved;
 mod study;
 pub mod sulfuric_acid;

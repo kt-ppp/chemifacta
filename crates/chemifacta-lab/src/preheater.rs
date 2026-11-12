@@ -137,6 +137,24 @@ pub fn mother_liquor_lab(seed: u64) -> Result<Lab, LabError> {
     mother_liquor_bench(seed, 1.0).and_then(|b| Lab::new_brine(b, seed))
 }
 
+/// Control bench: the same apparatus with 10 mL of the ammonium chloride
+/// standard (R1's 0.1 mol/kg), which holds no free ammonia or carbonate.
+pub fn standard_sample_lab(seed: u64) -> Result<Lab, LabError> {
+    let mut bench = mother_liquor_bench(seed, 1.0)?;
+    let water_kg = SAMPLE_VOLUME_M3 * 1000.0;
+    let flask = bench
+        .vessels
+        .get_mut(FLASK)
+        .ok_or_else(|| LabError::MissingVessel(FLASK.into()))?;
+    let ammonium = crate::ammonia_recovery::INITIAL_AMMONIUM_MOL / 0.1 * water_kg;
+    flask.inventory = vec![
+        amount("H2O", Phase::Liquid, water_kg / WATER_MOLAR_KG),
+        amount("NH4+", Phase::Aqueous, ammonium),
+        amount("Cl-", Phase::Aqueous, ammonium),
+    ];
+    Lab::new_brine(bench, seed)
+}
+
 fn mother_liquor_bench(_seed: u64, scale: f64) -> Result<Bench, LabError> {
     let mut bench = Bench::default();
     let mut vessel = |id: &str, kind, capacity_m3: f64, inventory: Vec<ChemicalAmount>| {

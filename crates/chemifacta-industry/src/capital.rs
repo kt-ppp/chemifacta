@@ -39,6 +39,14 @@ pub fn installed_equipment_count(
                 0
             })
         })
+        // R3: an R1 still's pre-heater trays, one cylinder each (R1's rule).
+        .and_then(|n| {
+            n.checked_add(if conditions.contactor.is_none() {
+                u64::from(conditions.preheater_stages)
+            } else {
+                0
+            })
+        })
         .ok_or_else(|| IndustryError::Invalid("installed recovery equipment overflow".into()))
 }
 
@@ -64,10 +72,26 @@ pub fn estimated_construction_cost(
         let rates: ContactorCostSettings =
             toml::from_str(include_str!("../../../data/industry/contactors.toml"))
                 .map_err(|e| IndustryError::Invalid(e.to_string()))?;
-        for (design, stages) in [
-            (c.contactor, c.stages),
+        // R3: pre-heater trays sit above a tray still's own trays (the same
+        // shell and internals); a packed still gets a sieve-tray section.
+        let mut sections = vec![
+            (
+                c.contactor,
+                if matches!(
+                    c.contactor,
+                    Some(ContactorDesign::SieveTray | ContactorDesign::BubbleCapTray)
+                ) {
+                    c.stages + c.preheater_stages
+                } else {
+                    c.stages
+                },
+            ),
             (c.absorber.contactor, c.absorber.stages),
-        ] {
+        ];
+        if c.preheater_stages > 0 && matches!(c.contactor, Some(ContactorDesign::Packed { .. })) {
+            sections.push((Some(ContactorDesign::SieveTray), c.preheater_stages));
+        }
+        for (design, stages) in sections {
             if let Some(design) = design {
                 let (height, internals) = match design {
                     ContactorDesign::SieveTray => (
