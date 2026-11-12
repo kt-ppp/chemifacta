@@ -112,15 +112,23 @@ fn per_kg_liquor(
     conditions: Option<&RecoveryConditions>,
     record: &ExperimentRecord,
 ) -> Value {
-    let (Some(m), Some(c), Some(liquor)) = (reading, conditions, liquor_kg(record)) else {
+    let (Some(m), Some(scale)) = (reading, co2_g_per_kg_scale(conditions, record)) else {
         return Value::Null;
     };
-    let Ok(seconds) = c.residence_seconds() else {
-        return Value::Null;
-    };
-    let scale = seconds / 86_400.0 / liquor * 1000.0;
     json!({"value": m.value * scale, "standard_uncertainty": m.standard_uncertainty * scale,
         "maximum_error": m.maximum_error * scale, "resolution": m.resolution * scale})
+}
+
+/// The factor from the pilot's kg/day reading to g per kg of mother liquor:
+/// the batch's running time and the liquor mass it started with (both pilot
+/// inputs, never model results).
+fn co2_g_per_kg_scale(
+    conditions: Option<&RecoveryConditions>,
+    record: &ExperimentRecord,
+) -> Option<f64> {
+    let seconds = conditions?.residence_seconds().ok()?;
+    let scale = seconds / 86_400.0 / liquor_kg(record)? * 1000.0;
+    scale.is_finite().then_some(scale)
 }
 
 fn solvent_ml(inventory: &[chemifacta_lab::ChemicalAmount]) -> f64 {
@@ -158,6 +166,21 @@ impl PreheaterFile {
         Lab::replay(self.experiment.as_ref().ok_or("no bench")?).map_err(reason)
     }
 
+    /// The slaked lime still on the shelf (g).
+    fn lime_left_g(&self) -> f64 {
+        let Some(record) = &self.experiment else {
+            return 0.0;
+        };
+        record.final_state.vessels.get(LIME).map_or(0.0, |v| {
+            // The stock holds slaked lime only (74.093 g/mol).
+            v.inventory
+                .iter()
+                .filter(|a| a.phase == chemifacta_lab::Phase::Solid)
+                .map(|a| a.mol * 74.093)
+                .sum::<f64>()
+        })
+    }
+
     /// Finite stocks on the shelf (mL or g), from the bench state.
     fn shelf(&self) -> Value {
         let Some(record) = &self.experiment else {
@@ -170,14 +193,7 @@ impl PreheaterFile {
                 .get(id)
                 .map_or(0.0, |v| solvent_ml(&v.inventory))
         };
-        let lime_g = bench.vessels.get(LIME).map_or(0.0, |v| {
-            // The stock holds slaked lime only (74.093 g/mol).
-            v.inventory
-                .iter()
-                .filter(|a| a.phase == chemifacta_lab::Phase::Solid)
-                .map(|a| a.mol * 74.093)
-                .sum::<f64>()
-        });
+        let lime_g = self.lime_left_g();
         Value::Array(vec![
             json!({"id": LIME, "amount": lime_g, "unit": "g"}),
             json!({"id": BOILER, "amount": ml(BOILER), "unit": "mL"}),
@@ -292,15 +308,26 @@ impl IRefCounted for PreheaterSession {
 }
 
 impl PreheaterSession {
-    fn bench_step(
+    fn bench_step<E: Into<Failure>>(
         &mut self,
-        step: impl FnOnce(&mut Lab) -> Result<(), String>,
-    ) -> Result<Value, String> {
+        step: impl FnOnce(&mut Lab) -> Result<(), E>,
+    ) -> Result<Value, Failure> {
         if self.live_lab.is_none() {
             self.live_lab = Some(self.file.laboratory()?);
         }
         let experiment = self.live_lab.as_mut().ok_or("no active laboratory")?;
-        step(experiment)?;
+        if let Err(error) = step(experiment) {
+            let failure: Failure = error.into();
+            // A refused step leaves the bench as it was, so the shelf is the
+            // stock the player still has.
+            return Err(match failure {
+                Failure::Stock { stock, .. } => Failure::Stock {
+                    stock,
+                    lime_left_g: self.file.lime_left_g(),
+                },
+                other => other,
+            });
+        }
         self.file.experiment = Some(experiment.record());
         Ok(self.file.state())
     }
@@ -356,11 +383,7 @@ impl PreheaterSession {
         response((|| {
             let c = conditions(&conditions_json)?;
             let vessel = bottle(&bottle_code.to_string())?;
-            self.bench_step(|l| {
-                lab::distill_without_lime(l, vessel, gas_wash, &c)
-                    .map(|_| ())
-                    .map_err(reason)
-            })
+            self.bench_step(|l| lab::distill_without_lime(l, vessel, gas_wash, &c).map(|_| ()))
         })())
     }
 
@@ -378,9 +401,7 @@ impl PreheaterSession {
             let c = conditions(&conditions_json)?;
             let vessel = bottle(&bottle_code.to_string())?;
             self.bench_step(|l| {
-                lab::distill_with_lime(l, vessel, gas_wash, lime_g / 1000.0, &c)
-                    .map(|_| ())
-                    .map_err(reason)
+                lab::distill_with_lime(l, vessel, gas_wash, lime_g / 1000.0, &c).map(|_| ())
             })
         })())
     }
@@ -437,6 +458,31 @@ impl PreheaterSession {
             .map(|_| ())
             .map_err(reason)
         }))
+    }
+
+    /// R3b.1: for the notebook's record details and graph, the factor from a
+    /// recorded pilot's 「予熱部で追い出した二酸化炭素」 kg/day reading to
+    /// g per kg of mother liquor (display only; the stored reading is not
+    /// changed). `ok` is false when no pilot is recorded under this ID.
+    #[func]
+    fn pilot_co2_scale(&self, record_id: i64) -> VarDictionary {
+        response((|| {
+            let id = u64::try_from(record_id).map_err(reason)?;
+            let run = self
+                .file
+                .pilots
+                .iter()
+                .find(|run| run.record == Some(RecordId(id)))
+                .ok_or("no pilot under this record")?;
+            // The record was authenticated by a replay when it was loaded.
+            let conditions = match run.artifact.steps.first().map(|step| &step.operation) {
+                Some(Operation::RunPreheaterPilot { conditions, .. }) => Some(conditions),
+                _ => None,
+            };
+            let scale = co2_g_per_kg_scale(conditions, &run.artifact)
+                .ok_or("the record lacks the running time or the liquor mass")?;
+            Ok(json!({"ok": true, "scale": scale}))
+        })())
     }
 
     #[func]
@@ -728,10 +774,56 @@ fn reason(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
 
-fn response(value: Result<Value, String>) -> VarDictionary {
+/// Why a call was refused. A finite stock running out (R3b.1) is told apart
+/// by the lab's error type, not by its message; the screen words it.
+enum Failure {
+    Other(String),
+    Stock {
+        stock: chemifacta_lab::Stock,
+        lime_left_g: f64,
+    },
+}
+
+impl From<String> for Failure {
+    fn from(text: String) -> Self {
+        Failure::Other(text)
+    }
+}
+
+impl From<&str> for Failure {
+    fn from(text: &str) -> Self {
+        Failure::Other(text.into())
+    }
+}
+
+impl From<chemifacta_lab::LabError> for Failure {
+    fn from(error: chemifacta_lab::LabError) -> Self {
+        match error {
+            chemifacta_lab::LabError::InsufficientStock(stock) => Failure::Stock {
+                stock,
+                lime_left_g: 0.0,
+            },
+            other => Failure::Other(other.to_string()),
+        }
+    }
+}
+
+fn response(value: Result<Value, Failure>) -> VarDictionary {
     match value {
         Ok(value) => dictionary(value),
-        Err(error) => {
+        Err(Failure::Stock { stock, lime_left_g }) => {
+            godot_warn!("R3b.1 diagnostic: finite {stock} stock insufficient");
+            // `stock` is a code for the screen; `lime_left_g` is the lime
+            // still on the shelf (a reading of the bench, not a model value).
+            dictionary(json!({"ok": false, "error": {"kind": "Stock",
+                "stock": match stock {
+                    chemifacta_lab::Stock::Lime => "lime",
+                    chemifacta_lab::Stock::BoilerWater => "boiler_water",
+                },
+                "lime_left_g": lime_left_g,
+                "message": crate::translation::source("RUST_COMMON_ERROR_INPUT")}}))
+        }
+        Err(Failure::Other(error)) => {
             godot_warn!("R3a diagnostic: {error}");
             dictionary(json!({"ok": false, "error": {"kind": "Preheater",
                 "message": crate::translation::source("RUST_COMMON_ERROR_INPUT")}}))
@@ -821,6 +913,24 @@ mod tests {
             per_kg > 0.0,
             "two stages drive carbon dioxide off: {per_kg}"
         );
+    }
+
+    #[test]
+    fn a_short_stock_is_told_by_the_error_type_not_the_message() {
+        use chemifacta_lab::{LabError, Stock};
+        assert!(matches!(
+            Failure::from(LabError::InsufficientStock(Stock::Lime)),
+            Failure::Stock {
+                stock: Stock::Lime,
+                ..
+            }
+        ));
+        // The same words in another error do not count as a short stock.
+        assert!(matches!(
+            Failure::from(LabError::Invalid("finite lime stock insufficient".into())),
+            Failure::Other(_)
+        ));
+        assert!(matches!(Failure::from("text"), Failure::Other(_)));
     }
 
     #[test]

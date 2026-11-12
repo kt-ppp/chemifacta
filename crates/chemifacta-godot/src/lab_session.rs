@@ -607,7 +607,7 @@ fn lab_failure(error: &LabError) -> VarDictionary {
             "target",
             crate::translation::source("RUST_LAB_ERROR_TARGET_MISSING"),
         ),
-        LabError::Invalid(_) => (
+        LabError::Invalid(_) | LabError::InsufficientStock(_) => (
             "input",
             crate::translation::source("RUST_LAB_ERROR_OPERATION_CONDITIONS"),
         ),

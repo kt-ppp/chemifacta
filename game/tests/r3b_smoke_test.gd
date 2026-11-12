@@ -190,6 +190,23 @@ func run() -> void:
 	await reveal(panel.center_scroll)
 	await capture("titration")
 	print("R3B bench: free %.3f g/L, bound %.3f g/L" % [free_value, fixed_value])
+	# R3b.1: more slaked lime than the shelf holds: the stock's own sentence
+	# (with what is left), not the common one; the bench is unchanged.
+	var lime_left := 0.0
+	for stock: Dictionary in state().shelf:
+		if str(stock.id) == "recovery-lime": lime_left = float(stock.amount)
+	check(lime_left > 0.5 and lime_left < 7.4, "some lime is left on the shelf (%.2f g)" % lime_left)
+	var counted_before := int(state().distillations_with_lime)
+	panel.lime_amount.value = 7.4
+	var short: Dictionary = panel.distill_with_lime()
+	check(not short.get("ok", true) and str(short.error.kind) == "Stock" and str(short.error.stock) == "lime", "the lab's own error type tells the lime ran short")
+	var lime_sentence: String = tr("recovery_panel.preheater.error_lime_short") % ("%.1f" % (floorf(lime_left * 10.0 + 0.000001) / 10.0))
+	check(panel.status.text == lime_sentence and not panel.status.text.contains(tr("RUST_COMMON_ERROR_INPUT")), "the status gives the lime sentence with the amount left: " + panel.status.text)
+	check(int(state().distillations_with_lime) == counted_before, "the refused distillation changes nothing")
+	await scroll_to(panel.status)
+	await capture("bench-lime-short")
+	panel.lime_amount.value = 0.0
+	panel.status.text = ""
 	# The control (the standard sample on the same bench) stays at zero.
 	check(panel.record_lab().get("ok", false), "record the first mother-liquor experiment in the shared notebook")
 	var first_record := int(state().last_record)
@@ -208,6 +225,24 @@ func run() -> void:
 	check(float(state().bottles.free.ammonia_g_per_l.value) < 3.0 * float(state().bottles.free.ammonia_g_per_l.maximum_error), "the control reads zero within its uncertainty")
 	check(panel.record_lab().get("ok", false), "record the control")
 	await screen("lab_bench", "lab")
+	# R3b.1: the boiler's water runs out: its own sentence; other errors keep the common one.
+	choose_sample("liquor")
+	panel.new_bench()
+	var steam_before: float = panel.steam.value
+	panel.steam.value = 100.0
+	var boiler: Dictionary = {}
+	for index in range(6):
+		boiler = panel.distill_without_lime()
+		if not boiler.get("ok", false): break
+	check(not boiler.get("ok", true) and str(boiler.error.kind) == "Stock" and str(boiler.error.stock) == "boiler_water", "the lab's own error type tells the boiler's water ran short")
+	check(panel.status.text == tr("recovery_panel.preheater.error_boiler_short"), "the status gives the boiler sentence: " + panel.status.text)
+	panel.steam.value = steam_before
+	panel.status.text = ""
+	panel.new_bench()
+	check(panel.distill_with_lime().get("ok", false), "lime added to the fresh bench")
+	var refused: Dictionary = panel.distill_without_lime()
+	check(not refused.get("ok", true) and str(refused.error.kind) != "Stock" and panel.status.text == tr("RUST_COMMON_ERROR_INPUT"), "another refusal keeps the common sentence")
+	panel.status.text = ""
 	check(await free_run(false), "independent experiment after the prediction")
 	check(panel.record_lab().get("ok", false), "record the independent experiment")
 	panel.role.select(1)
@@ -293,7 +328,30 @@ func run() -> void:
 			await capture("notebook-record")
 		else:
 			await capture("notebook-pilot-record")
-			check(detail.contains("kg/t") and detail.contains("g/L") and detail.contains(tr("notebook_graph.units.kilogram_per_day")), "the pilot's three readings carry their units")
+			# R3b.1: the carbon dioxide is shown per kg of mother liquor (display only).
+			var per_kg_unit := tr("notebook_graph.units.gram_per_kg_liquor")
+			check(detail.contains("kg/t") and detail.contains("g/L") and detail.contains(per_kg_unit) and not detail.contains(tr("notebook_graph.units.kilogram_per_day")), "the pilot's readings carry their units; the carbon dioxide per kg of liquor")
+			var stored: Dictionary = {}
+			for record: Dictionary in records:
+				if int(record.metadata.id) == record_id:
+					for reading: Dictionary in record.steps[0].report.measurements:
+						if str(reading.instrument) == "pilot-preheater-co2": stored = reading
+			var scale: float = notebook_screen.co2_scale(record_id)
+			check(not stored.is_empty() and scale > 0.0 and is_equal_approx(float(notebook_screen.shown_reading(record_id, stored).value), float(stored.value) * scale), "the conversion is the stored kg/day reading times the pre-heater session's factor")
+			check(str(stored.unit) == "KilogramPerDay", "the stored reading is unchanged (kg/day)")
+			var co2_axis := -1
+			for index in range(notebook_screen._y_axis.item_count):
+				if str(notebook_screen._y_axis.get_item_metadata(index).instrument) == "pilot-preheater-co2": co2_axis = index
+			check(co2_axis >= 0, "the carbon dioxide is on the graph's axes")
+			if co2_axis >= 0:
+				notebook_screen._y_axis.select(co2_axis)
+				if notebook_screen._x_axis.item_count > 0: notebook_screen._x_axis.select(0)
+				notebook_screen.selected_records = [record_id]
+				notebook_screen.update_graph()
+				check(notebook_screen.graph.y_unit == "GramPerKilogramLiquor" and not notebook_screen.graph.points.is_empty(), "the graph is in g per kg of liquor")
+				if not notebook_screen.graph.points.is_empty():
+					check(is_equal_approx(float(notebook_screen.graph.points[0].y.value), float(stored.value) * scale), "the graph point is the converted reading")
+					await capture("notebook-pilot-graph")
 			var axes := ""
 			for index in range(notebook_screen._y_axis.item_count): axes += notebook_screen._y_axis.get_item_text(index) + "\n"
 			for key in ["research_notebook.preheater.instrument_co2", "research_notebook.preheater.instrument_carbonate", "research_notebook.preheater.instrument_limestone", "research_notebook.preheater.instrument_ammonia"]:

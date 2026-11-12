@@ -1979,6 +1979,7 @@ sulfuric_panel.instrument_outlet,出口の窒素酸化物
 sulfuric_panel.parameter_air,空気
 sulfuric_panel.parameter_chamber,室の容積
 notebook_graph.units.kilogram_per_day,kg/日
+notebook_graph.units.gram_per_kg_liquor,g（母液 1 kg あたり）
 saved_text.sulfuric.purpose,硫酸の製造
 saved_text.sulfuric.method_bell_jar,ガラス鐘の中で燃やす
 saved_text.sulfuric.method_pilot,鉛室法
@@ -2063,10 +2064,10 @@ recovery_panel.preheater.distillation_count,"石灰を入れずに蒸留 %d 回
 recovery_panel.preheater.observation.white_precipitate,白い沈殿ができた
 recovery_panel.preheater.observation.no_precipitate,沈殿はできなかった
 recovery_panel.preheater.weigh_precipitate,沈殿をろ過して量る
-recovery_panel.preheater.precipitate_mass,沈殿 %s g
+recovery_panel.preheater.precipitate_mass,量った沈殿 %s g
 recovery_panel.preheater.bottle_title,滴定する吸収瓶
-recovery_panel.preheater.bottle_free,吸収瓶 1（石灰を入れずに蒸留）
-recovery_panel.preheater.bottle_fixed,吸収瓶 2（石灰を加えて蒸留）
+recovery_panel.preheater.bottle_free,吸収瓶 1（石灰を入れる前の蒸留）
+recovery_panel.preheater.bottle_fixed,吸収瓶 2（石灰を加えた後の蒸留）
 recovery_panel.preheater.calculate,アンモニアの量を計算する
 recovery_panel.preheater.free_result,遊離のアンモニア %s g/L（±%s）
 recovery_panel.preheater.fixed_result,結合のアンモニア %s g/L（±%s）
@@ -2074,7 +2075,7 @@ recovery_panel.preheater.heading,予熱部
 recovery_panel.preheater.description,石灰を入れる前に、液を蒸気で温めて、炭酸アンモニウムを追い出す段。
 recovery_panel.preheater.stages_label,予熱部の段数 {段数}
 recovery_panel.preheater.none,予熱部なし
-recovery_panel.preheater.result_co2,予熱部で追い出した二酸化炭素 %s g（±%s）（母液 1 kg あたり）
+recovery_panel.preheater.result_co2,予熱部で追い出した二酸化炭素：母液 1 kg あたり %s g（±%s）
 recovery_panel.preheater.result_carbonate,石灰を入れる段の液の炭酸 %s g/L（±%s）
 recovery_panel.preheater.result_limestone,製品 1 t あたりの石灰石 %s kg（±%s）
 recovery_panel.preheater.prediction_estimate,あなたの記録からの推定：製品 1 t あたりの石灰石 %s kg（±%s）
@@ -2091,3 +2092,5 @@ research_notebook.preheater.instrument_co2,予熱部で追い出した二酸化�
 research_notebook.preheater.instrument_carbonate,石灰を入れる段の液の炭酸
 research_notebook.preheater.instrument_limestone,製品 1 t あたりの石灰石
 recovery_panel.preheater.gas_wash_reagent,水酸化バリウム水溶液
+recovery_panel.preheater.error_lime_short,消石灰が足りません（残り %s g）。新しい試料で始めると、器具と試薬が初めの状態に戻ります。
+recovery_panel.preheater.error_boiler_short,ボイラーの水が足りません。新しい試料で始めると、器具と試薬が初めの状態に戻ります。

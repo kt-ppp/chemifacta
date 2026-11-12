@@ -11,7 +11,7 @@
 | 観察「白い沈殿ができた」「沈殿はできなかった」 | 直前の蒸留の観察（刺激臭の気体・気体が出なくなった・白い沈殿・沈殿なし）と、蒸留の回数、沈殿の質量を中央に表示。沈殿は「沈殿をろ過して量る」で水酸化バリウムの瓶をろ過して秤量（既存の `Filter`＋天秤）。化合物の名前は画面に出さない（炭酸バリウムを示さない） |
 | 各吸収瓶の滴定と、読みから求めた遊離・結合のアンモニア（g/L） | 「滴定する吸収瓶」の選択＋R1 と同じ滴下量・滴定・終点・計算。終点の欄は選んだ吸収瓶のビュレットの読みを入れる（計算は読みから）。結果は「遊離のアンモニア {値} g/L（±{不確かさ}）」「結合のアンモニア …」。真の値は画面・状態に出ない（`PreheaterSession` の既存の試験と、画面の試験で確認） |
 | 2. パイロット：試料の選択と「予熱部の段数 {段数}」（0 のとき「予熱部なし」） | パイロットのパネルの左上に同じ「試料」の選択。母液を選ぶと「予熱部」の見出し・説明・段数（0〜16）が出て、R1 の改良条件（32 段・蒸気比 0.3・1,800 s）を読み込む。段数 0 のとき欄の文は「予熱部なし」 |
-| 母液の結果 3 行 | 「予熱部で追い出した二酸化炭素 {量} g（±…）（母液 1 kg あたり）」「石灰を入れる段の液の炭酸 {値} g/L（±…）」「製品 1 t あたりの石灰石 {量} kg（±…）」。1 行目はコーディネーター決定のとおり母液 1 kg あたり（バッチの運転時間と、バッチの母液の質量で `PreheaterSession` が換算。2 章） |
+| 母液の結果 3 行 | 「予熱部で追い出した二酸化炭素：母液 1 kg あたり {量} g（±…）」「石灰を入れる段の液の炭酸 {値} g/L（±…）」「製品 1 t あたりの石灰石 {量} kg（±…）」。1 行目はコーディネーター決定のとおり母液 1 kg あたり（バッチの運転時間と、バッチの母液の質量で `PreheaterSession` が換算。2 章） |
 | 3. 研究ノート：自動記入 3 文・事前予測 2 文・主張の見本 | `saved_text.gd` の EXACT に 3 文、TEMPLATES に事前予測 2 文（`{center}`・`{half}` の数はそのまま）を対応付け、カタログ `saved_text.preheater.*` に置いた。主張の見本は設計書の 2 文（実験台は 1 つ目、パイロットは 2 つ目）。「観察・測定」の証拠は気体の確認（`gas_wash`） |
 | 4. 立地の比較・建設：「予熱部の段数」、予測の表示 | 立地の比較の「アンモニアの回収」の欄に「予熱部」と段数。「あなたの記録からの推定：製品 1 t あたりの石灰石 {量} kg（±{不確かさ}）」／記録がないとき「この構成の石灰石の量は、まだ測っていません。」。建設の確認に「予熱部の段数 {段数}」（0 のとき「予熱部なし」）と同じ推定の行。費用は R2 の記録からの推定だけ（LOC1 の規則。2 章の「費用」） |
 
@@ -56,26 +56,24 @@
 | 立地の比較：予熱部の段数 4 と石灰石の推定（予熱部 4 段の工場の実績で費用が出た後） | [r3b-location.png](screenshots/r3b-location.png) |
 | 建設の確認：予熱部の段数と石灰石の推定 | [r3b-construction.png](screenshots/r3b-construction.png) |
 
-撮影時の値（参考。読みには計器の誤差を含む）：母液の遊離のアンモニア 9.57 g/L、結合のアンモニア 99.29 g/L、沈殿 0.7107 g。パイロット（R1 の改良条件・消石灰 1.0 倍）：予熱部なしで石灰を入れる段の炭酸 24.45 g/L・石灰石 1,164.1 kg/t、予熱部 3 段で二酸化炭素 16.1 g（母液 1 kg あたり）・炭酸 1.06 g/L・石灰石 987.1 kg/t。
+撮影時の値（参考。読みには計器の誤差を含む）：母液の遊離のアンモニア 9.57 g/L、結合のアンモニア 99.29 g/L、沈殿 0.7107 g。パイロット（R1 の改良条件・消石灰 1.0 倍）：予熱部なしで石灰を入れる段の炭酸 24.45 g/L・石灰石 1,164.1 kg/t、予熱部 3 段で二酸化炭素 母液 1 kg あたり 16.1 g・炭酸 1.06 g/L・石灰石 987.1 kg/t。
 
-## 6. TODO(仮) と仮の判断
+## 6. 画面の文言の確定
 
-画面の文言のうち、設計書・指示書・既存のカタログにないものは、次の 1〜10 を**仮の文**として書いた（カタログ `recovery_panel.preheater.*`・`research_notebook.preheater.*`。画面に TODO の印は出していない）。コーディネーターの確認・書き直しが要る。
+コーディネーターが確定（2026-11-13）。カタログ `recovery_panel.preheater.*`・`research_notebook.preheater.*` の新しく書いた文言は、次の表のとおり。11 件はそのまま確定、4 件は書き換えた（R3b.1）。
 
-**TODO(仮)：新しく書いた文言**
-
-| # | キー | 仮の文 |
+| # | キー | 確定した文 |
 |---|---|---|
 | 1 | `recovery_panel.preheater.sample` | 試料 |
 | 2 | `recovery_panel.preheater.new_bench` | 新しい試料で始める |
 | 3 | `recovery_panel.preheater.lime_amount` | 加える消石灰 {量} g |
 | 4 | `recovery_panel.preheater.distillation_count` | 石灰を入れずに蒸留 %d 回／石灰を加えて蒸留 %d 回（2 行） |
-| 5 | `recovery_panel.preheater.weigh_precipitate`、`precipitate_mass` | 沈殿をろ過して量る／沈殿 %s g |
-| 6 | `recovery_panel.preheater.bottle_title`、`bottle_free`、`bottle_fixed` | 滴定する吸収瓶／吸収瓶 1（石灰を入れずに蒸留）／吸収瓶 2（石灰を加えて蒸留） |
+| 5 | `recovery_panel.preheater.weigh_precipitate`、`precipitate_mass` | 沈殿をろ過して量る／**量った沈殿 %s g**（書き換え） |
+| 6 | `recovery_panel.preheater.bottle_title`、`bottle_free`、`bottle_fixed` | 滴定する吸収瓶／**吸収瓶 1（石灰を入れる前の蒸留）**／**吸収瓶 2（石灰を加えた後の蒸留）**（書き換え） |
 | 7 | `recovery_panel.preheater.calculate`、`research_notebook.preheater.instrument_ammonia` | アンモニアの量を計算する／アンモニアの量（研究ノートの計器名） |
-| 8 | `recovery_panel.preheater.free_result`、`fixed_result` | 遊離のアンモニア %s g/L（±%s）／結合のアンモニア %s g/L（±%s）（語は設計書、文の形が仮） |
-| 9 | `recovery_panel.preheater.result_co2` | 予熱部で追い出した二酸化炭素 %s g（±%s）（母液 1 kg あたり）（コーディネーター決定の文に ± を足した形） |
-| 10 | `recovery_panel.preheater.reagents_liquor` | 試薬の一覧：母液（炭酸化塔から）／消石灰（水酸化カルシウム）／希塩酸（吸収用）／水酸化バリウム水溶液（既存の語の組み合わせ） |
+| 8 | `recovery_panel.preheater.free_result`、`fixed_result` | 遊離のアンモニア %s g/L（±%s）／結合のアンモニア %s g/L（±%s） |
+| 9 | `recovery_panel.preheater.result_co2` | **予熱部で追い出した二酸化炭素：母液 1 kg あたり %s g（±%s）**（書き換え） |
+| 10 | `recovery_panel.preheater.reagents_liquor` | 試薬の一覧：母液（炭酸化塔から）／消石灰（水酸化カルシウム）／希塩酸（吸収用）／水酸化バリウム水溶液 |
 
 設計書・指示書・既存のカタログの文言だけを使ったもの：試料名・試薬名・3 つの操作・観察 2 文・自動記入 3 文・事前予測 2 文・主張の見本・パイロットの結果（2・3 行目）・予測の表示 2 文・予熱部の見出しと説明・「予熱部の段数 {段数}」「予熱部なし」・標準の試料名（指示書）。
 
@@ -83,7 +81,7 @@
 1. 試料の選択は実験台・パイロットとも左の最上段。研究ノート側の「試料」ではなく、アンモニアの回収パネルの実験の試料。
 2. 「遊離」「結合」の名は設計書のとおり結果の行に出す。吸収瓶は操作から自動で割り当てる（石灰なし→吸収瓶 1、石灰あり→吸収瓶 2）。
 3. 不確かさの（±）は標準不確かさ（R1・R2・CH1c と同じ）。R3a.md 6.1 の「± 0.102」は最大誤差なので、画面の（±0.007）とは違う。
-4. パイロットの結果の g/kg への換算は、実験台の画面と立地・建設の画面では使わない（研究ノートの記録の詳細には保存された読みがそのまま kg/日で出る。残課題 1）。
+4. パイロットの結果の g/kg への換算は、実験台の画面と立地・建設の画面では使わない（研究ノートの記録の詳細・グラフには R3b.1 で同じ換算を表示だけ適用）。
 5. 立地の比較の段数は「研究後」の条件にだけ入る。運転条件の選択肢（`operating_choices`）には、母液のパイロットの記録を足していない。
 6. 消石灰の欄は、加えた後 0 に戻す（フラスコに残る）。在庫は 7.4 g。
 
@@ -97,9 +95,39 @@
 
 ## 8. 残課題
 
-1. 研究ノートの記録の詳細には、パイロットの「予熱部で追い出した二酸化炭素」が保存された kg/日のまま出る（段を増やすと運転時間が延びて日あたりは増えないことがある）。画面の結果の行だけ母液 1 kg あたりに換算した。ノートの読みを換算するかは、保存された読みを変えない方針との兼ね合いでコーディネーターが決める。
+1. （R3b.1 で解消）研究ノートの記録の詳細・グラフのパイロットの二酸化炭素は、母液 1 kg あたりの g で表示する（9 章）。
 2. 予熱部のある構成の費用は、その構成の工場の実績の記録が要る（パイロットの石灰石の推定は費用にならない）。R3a の 13 章の「工場の日の石灰石の記録の取り込み」と「地点の順位の出し直し」は、コーディネーターの決定どおり R3b の後。
 3. 立地の比較の運転条件の選択肢に、母液のパイロットの記録の条件を足していない（段数を選ぶだけで、そのほかの条件は R1・R2 の選択肢のまま）。推定が出るのは、同じ設定のパイロットの記録があるときだけ。
-4. 実験台の消石灰の在庫（7.4 g）と、蒸留の回数に応じた ボイラーの水の在庫は有限。足りなくなると共通のエラーの文が出る（原因の文を足していない）。
+4. （R3b.1 で解消）実験台の消石灰とボイラーの水が足りないときは、その原因の文を出す（9 章）。
 5. 全体の Godot の確認は 2 回に分けて実行した（7 章）。
 6. Windows・Web/Wasm・実 GPU は未確認。
+
+## 9. R3b.1 — 仕上げ（2026-11-13、ブランチ r3b-screens）
+
+R3b のレビューの結果として、次の 3 点を直した。化学（core・process・research・経済）と保存の形は変えていない。
+
+### 9.1 文言の確定（6 章）
+11 件はそのまま確定、4 件（`precipitate_mass`・`bottle_free`・`bottle_fixed`・`result_co2`）を書き換えた。6 章の表が確定した文。
+
+### 9.2 研究ノートの記録の詳細・グラフの二酸化炭素（旧残課題 1）
+- パイロットの「予熱部で追い出した二酸化炭素」は、研究ノートの記録の詳細・証拠にする読みの選択肢・比較のグラフでも、結果の行と同じ**母液 1 kg あたりの g**で表示する。計器名は「予熱部で追い出した二酸化炭素」のまま、単位は「g（母液 1 kg あたり）」（カタログ `notebook_graph.units.gram_per_kg_liquor`）。
+- **表示だけの換算**：保存された読み（kg/日）・研究ノートの記録・保存データは変えない。換算の係数は `PreheaterSession` の既存の換算（運転時間 ÷ 86,400 ÷ そのバッチの母液の質量 × 1,000）で、新しい `pilot_co2_scale(record_id)` が、記録したパイロットの運転条件（記録の操作）と、そのバッチの母液の質量（`PreheaterSession` が持つパイロットの実行記録の初めのフラスコ。読み込みのとき公開記録との一致を確かめ済み）から返す。真の値・モデルの値は使わない。係数が出せない記録（パイロットでない、記録がない）は保存された単位のまま（kg/日）で、値を作らない。
+- 研究ノートの記録の公開の形（`NotebookRecord`）には、母液の質量が入っていない。そのため係数は研究ノートの記録だけでなく `PreheaterSession` の実行記録も使う。公開の形に質量を足す（研究ノートの保存の形を変える）案は採らなかった。
+- 画面側：`research_notebook.gd` の `shown_reading`（記録の詳細・読みの選択肢）と `_shown_series`（グラフ。点を 1 つでも換算できなければ全点を換算しない）。グラフの単位に `GramPerKilogramLiquor` を足した。長い計器名で中央の欄が広がり右の欄が画面の外へ出てしまうため、グラフの軸の選択（`_x_axis`・`_y_axis`）は `clip_text` にした。
+
+### 9.3 試薬・水が足りないときの文（旧残課題 4）
+- **Rust 側の型で見分ける**：`chemifacta_lab::LabError::InsufficientStock(Stock::Lime | Stock::BoilerWater)` を足した（`preheater.rs` の 4 箇所。以前は `LabError::Invalid("finite … stock insufficient")` で、メッセージの文字列を見るしかなかった）。メッセージの照合はしない（試験で、同じ文字列の `Invalid` は足りない扱いにならないことを確認）。ほかのエラーは従来の `RUST_COMMON_ERROR_INPUT`。R1 の実験台（`ammonia_recovery.rs`）のエラーは変えていない（`lab_session.rs` では `Invalid` と同じ文）。
+- `PreheaterSession` の失敗の応答：`{"ok": false, "error": {"kind": "Stock", "stock": "lime"|"boiler_water", "lime_left_g": …, "message": 共通の文}}`。`lime_left_g` は棚の消石灰の質量（実験台の在庫の表示と同じもの）。失敗した操作は実験台を変えない。
+- 画面（`recovery_panel.gd` の `error_text`）：「消石灰が足りません（残り %s g）。新しい試料で始めると、器具と試薬が初めの状態に戻ります。」（残りは 0.1 g 単位で切り捨て。加えられる量として）、「ボイラーの水が足りません。新しい試料で始めると、器具と試薬が初めの状態に戻ります。」（カタログ `recovery_panel.preheater.error_lime_short`・`error_boiler_short`）。
+
+### 9.4 試験
+- lab：`preheater::lime_present_refuses_the_lime_free_distillation_and_stocks_are_finite` を、消石灰の不足は `InsufficientStock(Lime)`、ボイラーの水の不足は `InsufficientStock(BoilerWater)`、フラスコに石灰があるときの拒否は不足ではない、と確かめる形に拡張。godot：`a_short_stock_is_told_by_the_error_type_not_the_message`。
+- `r3b_smoke_test.gd`：消石灰を在庫より多く加えると不足の文（残りの量つき）が出て、数えは変わらない／ボイラーの水を使い切ると不足の文が出る／石灰が入った後の石灰なしの蒸留の拒否は共通の文のまま／研究ノートのパイロットの記録の詳細・グラフが母液 1 kg あたり（換算 = 保存された読み × 係数、保存された読みは kg/日のまま）。
+
+### 9.5 スクリーンショット（撮り直し・目で確認）
+滴定（[r3b-titration.png](screenshots/r3b-titration.png)：新しい吸収瓶の名前）、二段の蒸留（[r3b-bench-two-stage.png](screenshots/r3b-bench-two-stage.png)）、沈殿なし（[r3b-bench-no-precipitate.png](screenshots/r3b-bench-no-precipitate.png)：「量った沈殿」）、パイロット（[r3b-pilot.png](screenshots/r3b-pilot.png)：二酸化炭素の行）、研究ノートのパイロットの記録（[r3b-notebook-pilot-record.png](screenshots/r3b-notebook-pilot-record.png)）、同じグラフ（[r3b-notebook-pilot-graph.png](screenshots/r3b-notebook-pilot-graph.png)）、足りないときの文（[r3b-bench-lime-short.png](screenshots/r3b-bench-lime-short.png)）。
+
+### 9.6 実行した確認（最終、2026-11-13）
+- 最後に 1 回の通し（`tools/test-rust.sh`、clippy、fmt、`check-ui-text.py`、`tools/test-godot.sh` を分けずに全スイート）：`tools/test-rust.sh` 単体・統合 786 件成功・失敗 0（無視 1 件は既存の `#[ignore]`）、文書 5 件成功。clippy 警告なし。`check-ui-text.py` UI TEXT PASS（1,976 キー、未登録の日本語 0、文書化した例外 192）。`tools/test-godot.sh` は終了 0、SCRIPT ERROR / FAIL 0（T1 TEXT 1,976、M5 739、M5.2 536、M6-UI 730、M12UI 793、S SANDBOX 243、M14 121、R1 263、R2 70、CH1C1 339、CH1C2 2002、CH1C2_1 46、**R3B 418**、P4A 204、P4B 257、P4C 59、MINE1B 160、W2 88、W3 201 ほか全部）。R1 の 3 画面・標準の試料の操作は変えていない（R1・R2 の試験で確認）。
+- fmt は通しの中で 1 箇所の整形の差分が出たため、`cargo fmt --all` で整えた（空白だけ）。その後 fmt のチェック、godot クレートの clippy と `preheater_session` の試験を再実行して成功。整形の後に Godot 全体を再実行してはいない（空白だけの変更）。
+- `tools/capture-r3b.sh --skip-build`：R3B PASS（撮影時 432 件）、画面を目で確認。Windows・Web/Wasm・実 GPU は未確認。

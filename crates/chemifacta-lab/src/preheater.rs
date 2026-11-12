@@ -550,7 +550,7 @@ impl Lab {
             let mut mix = self.chemistry.mixture(&stock_vessel.inventory)?;
             let available = mix.amount(&lime_species).0;
             if mol > available {
-                return Err(LabError::Invalid("finite lime stock insufficient".into()));
+                return Err(LabError::InsufficientStock(Stock::Lime));
             }
             mix.set_amount(lime_species.clone(), AmountOfSubstance(available - mol))
                 .map_err(core_error)?;
@@ -573,9 +573,7 @@ impl Lab {
         let steam_mol = result.steam_feed.amount(&water).0;
         let available_water = boiler_mix.amount(&water).0;
         if steam_mol > available_water {
-            return Err(LabError::Invalid(
-                "finite boiler water stock insufficient".into(),
-            ));
+            return Err(LabError::InsufficientStock(Stock::BoilerWater));
         }
         boiler_mix
             .set_amount(
@@ -858,7 +856,7 @@ impl Lab {
         let mut lime_mix = self.chemistry.mixture(&lime.inventory)?;
         let available = lime_mix.amount(&lime_species).0;
         if !demand.is_finite() || demand > available {
-            return Err(LabError::Invalid("finite lime stock insufficient".into()));
+            return Err(LabError::InsufficientStock(Stock::Lime));
         }
         lime_mix
             .set_amount(lime_species.clone(), AmountOfSubstance(available - demand))
@@ -873,9 +871,7 @@ impl Lab {
         let steam_mol = result.steam_feed.amount(&water).0;
         let available_water = boiler_mix.amount(&water).0;
         if steam_mol > available_water {
-            return Err(LabError::Invalid(
-                "finite boiler water stock insufficient".into(),
-            ));
+            return Err(LabError::InsufficientStock(Stock::BoilerWater));
         }
         boiler_mix
             .set_amount(

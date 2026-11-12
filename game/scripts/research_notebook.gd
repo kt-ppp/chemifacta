@@ -115,6 +115,9 @@ func _build_ui() -> void:
 	var axes := row(center)
 	_x_axis = option(column(axes), tr("research_notebook.build_ui.x_axis"))
 	_y_axis = option(column(axes), tr("research_notebook.build_ui.y_axis"))
+	# A long instrument name must not widen the middle column past the screen.
+	_x_axis.clip_text = true
+	_y_axis.clip_text = true
 	_x_axis.item_selected.connect(func(_i: int): update_graph())
 	_y_axis.item_selected.connect(func(_i: int): update_graph())
 	graph = Graph.new()
@@ -166,6 +169,7 @@ func _build_ui() -> void:
 
 func refresh() -> void:
 	notebook = NotebookWorkspace.notebook
+	_co2_scales.clear()
 	if notebook == null:
 		status_label.text = tr("research_notebook.refresh.status_label_text")
 		return
@@ -316,7 +320,7 @@ func _render_detail() -> void:
 		var text := "%02d  t=%.0f s  %s" % [index + 1, float(report.time_s), operation_text(step.operation)]
 		var details: Array[String] = []
 		for datum_index in range(report.measurements.size()):
-			var reading: Dictionary = report.measurements[datum_index]
+			var reading: Dictionary = shown_reading(int(meta.id), report.measurements[datum_index])
 			var reading_text := quantity_text(reading)
 			details.append(reading_text + " ／ " + (tr("research_notebook.render_detail.text") if reading.calibration == "Calibrated" else tr("research_notebook.render_detail.text_2")))
 			details.append(tr("research_notebook.render_detail.text_3") % [float(reading.resolution), float(reading.maximum_error), str(UNITS.get(reading.unit, reading.unit))])
@@ -387,7 +391,7 @@ func update_graph() -> void:
 	if not response.get("ok", false):
 		graph.clear_plot(str(response.error.message))
 		return
-	graph.set_series(response.series, condition_label(str(value(_x_axis))))
+	graph.set_series(_shown_series(response.series, value(_y_axis)), condition_label(str(value(_x_axis))))
 	var drawn: Array = []
 	for point: Dictionary in response.series.points:
 		if drawn.has(point.record):
@@ -423,7 +427,7 @@ func _render_controls() -> void:
 	for record: Dictionary in state.records:
 		for step in range(record.steps.size()):
 			for index in range(record.steps[step].report.measurements.size()):
-				var reading: Dictionary = record.steps[step].report.measurements[index]
+				var reading: Dictionary = shown_reading(int(record.metadata.id), record.steps[step].report.measurements[index])
 				add_option(_control, tr("research_notebook.render_controls.option_2") % [int(record.metadata.id), step + 1, quantity_text(reading)], {"record": record.metadata.id, "step": step, "datum": {"Measurement": index}})
 
 
@@ -639,6 +643,53 @@ static func parameter_name(name: String) -> String:
 
 static func quantity(value_number: float, unit: String, uncertainty: float = 0, bound: float = 0) -> Dictionary:
 	return {"value": value_number, "unit": unit, "standard_uncertainty": uncertainty, "maximum_error": bound}
+
+
+## R3b.1: the pilot's 「予熱部で追い出した二酸化炭素」 is stored in kg/day and
+## shown per kg of mother liquor, like the pilot's result line (display only:
+## the stored reading is unchanged). The factor comes from the pre-heater
+## session's own conversion; a record without it keeps the stored unit.
+var _co2_scales: Dictionary = {}
+
+func co2_scale(record_id: int) -> float:
+	if not _co2_scales.has(record_id):
+		var scale := NAN
+		var preheater: RefCounted = NotebookWorkspace.preheater
+		if preheater != null:
+			var response: Dictionary = preheater.pilot_co2_scale(record_id)
+			if response.get("ok", false): scale = float(response.scale)
+		_co2_scales[record_id] = scale
+	return float(_co2_scales[record_id])
+
+
+func shown_reading(record_id: int, reading: Dictionary) -> Dictionary:
+	if str(reading.get("instrument", "")) != "pilot-preheater-co2" or str(reading.get("unit", "")) != "KilogramPerDay":
+		return reading
+	var scale := co2_scale(record_id)
+	if is_nan(scale): return reading
+	var shown := reading.duplicate()
+	for key: String in ["value", "standard_uncertainty", "maximum_error", "resolution"]:
+		if shown.has(key): shown[key] = float(shown[key]) * scale
+	shown["unit"] = "GramPerKilogramLiquor"
+	return shown
+
+
+## The graph's y series in the same unit (all points converted, or none).
+func _shown_series(series: Dictionary, measurement: Variant) -> Dictionary:
+	if not measurement is Dictionary or str(measurement.get("instrument", "")) != "pilot-preheater-co2" or str(series.get("y_unit", "")) != "KilogramPerDay":
+		return series
+	var points: Array = []
+	for point: Dictionary in series.get("points", []):
+		var scale := co2_scale(int(point.record))
+		if is_nan(scale): return series
+		var converted: Dictionary = point.duplicate(true)
+		for key: String in ["value", "standard_uncertainty", "maximum_error"]:
+			if converted.y.has(key): converted.y[key] = float(converted.y[key]) * scale
+		points.append(converted)
+	var shown := series.duplicate()
+	shown["points"] = points
+	shown["y_unit"] = "GramPerKilogramLiquor"
+	return shown
 
 
 static func quantity_text(reading: Dictionary) -> String:

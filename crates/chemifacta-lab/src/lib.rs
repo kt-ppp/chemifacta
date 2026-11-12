@@ -27,10 +27,29 @@ use thiserror::Error;
 /// Manifest tag of the CH1c-1 sulfuric-acid apparatus (replay selects it).
 pub const SULFURIC_MODEL_TAG: &str = "CH1a-sulfur-aqueous-ideal-298.15K";
 
+/// The finite bench stocks whose running out is told to the player in its
+/// own words (R3b.1), instead of the common "invalid input" sentence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stock {
+    Lime,
+    BoilerWater,
+}
+
+impl std::fmt::Display for Stock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Stock::Lime => "lime",
+            Stock::BoilerWater => "boiler water",
+        })
+    }
+}
+
 #[derive(Debug, Error, PartialEq)]
 pub enum LabError {
     #[error("invalid laboratory input: {0}")]
     Invalid(String),
+    #[error("finite {0} stock insufficient")]
+    InsufficientStock(Stock),
     #[error("container does not exist: {0}")]
     MissingVessel(String),
     #[error("instrument or heater does not exist: {0}")]

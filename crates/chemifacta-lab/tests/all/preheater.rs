@@ -207,8 +207,27 @@ fn two_stage_distillation_separates_free_and_fixed_ammonia() {
 fn lime_present_refuses_the_lime_free_distillation_and_stocks_are_finite() {
     let mut lab = mother_liquor_lab(3).unwrap();
     distill_with_lime(&mut lab, ABSORBER_FIXED, false, 0.006, &conditions()).unwrap();
-    assert!(distill_without_lime(&mut lab, ABSORBER_FREE, false, &conditions()).is_err());
-    assert!(distill_with_lime(&mut lab, ABSORBER_FIXED, false, 1.0, &conditions()).is_err());
+    // Lime in the flask is refused, but it is not a short stock.
+    let refused = distill_without_lime(&mut lab, ABSORBER_FREE, false, &conditions());
+    assert!(matches!(&refused, Err(e) if !matches!(e, LabError::InsufficientStock(_))));
+    // R3b.1: a finite stock running out has its own error type.
+    assert!(matches!(
+        distill_with_lime(&mut lab, ABSORBER_FIXED, false, 1.0, &conditions()),
+        Err(LabError::InsufficientStock(Stock::Lime))
+    ));
+    let mut lab = mother_liquor_lab(4).unwrap();
+    let steamy = RecoveryConditions {
+        steam_ratio_kg_per_kg_water: 100.0,
+        ..conditions()
+    };
+    let mut result = Ok(());
+    for _ in 0..6 {
+        result = distill_without_lime(&mut lab, ABSORBER_FREE, false, &steamy).map(|_| ());
+        if result.is_err() {
+            break;
+        }
+    }
+    assert_eq!(result, Err(LabError::InsufficientStock(Stock::BoilerWater)));
 }
 
 #[test]

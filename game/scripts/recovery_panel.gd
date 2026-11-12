@@ -544,9 +544,20 @@ func _render_liquor(state: Dictionary) -> void:
 
 func accept(response: Dictionary) -> Dictionary:
 	result = response
-	status.text = "" if response.get("ok", false) else str(response.get("error", {}).get("message", ""))
+	status.text = "" if response.get("ok", false) else error_text(response.get("error", {}))
 	refresh()
 	return response
+
+## R3b.1: a finite stock running out (the lab's own error type, not its
+## message) is worded here; every other error keeps the common sentence.
+static func error_text(error: Dictionary) -> String:
+	if str(error.get("kind", "")) == "Stock":
+		if str(error.get("stock", "")) == "lime":
+			# Round down: the amount the player can still add.
+			return str(TranslationServer.translate("recovery_panel.preheater.error_lime_short")) % ("%.1f" % (floorf(float(error.get("lime_left_g", 0.0)) * 10.0) / 10.0))
+		if str(error.get("stock", "")) == "boiler_water":
+			return str(TranslationServer.translate("recovery_panel.preheater.error_boiler_short"))
+	return str(error.get("message", ""))
 
 func refresh() -> void:
 	var state: Dictionary = session.get_state()
