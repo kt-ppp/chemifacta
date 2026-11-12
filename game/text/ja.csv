@@ -637,7 +637,7 @@ location_study.build_sensitivity.label,アンモニア（NH₃）単価の損益
 location_study.build_sensitivity.price,単価（銀/kg）
 location_study.build_sensitivity.label_2,紫：研究前 ／ 青緑：研究後 ／ 黄：硫酸塩法 ／ 白：選んだ単価
 location_study.refresh.text,この条件の回収率は、まだ測っていません。
-location_study.refresh.status_text,比較用の計算 ／ 実現可能 %d 件・候補 %d 件 ／ %.1f t/日を製品 1 t あたりに換算 ／ 計算 %d ms  ·  費用は仮の銀であり、実際の市場価格ではありません
+location_study.refresh.status_text,比較用の計算 ／ 実現可能 %d 件・候補 %d 件 ／ %s t/日を製品 1 t あたりに換算
 location_study.render_stage.map_title_text,回収率 %.1f%%
 location_study.render_stage.selected_title_text,調べたの原料が足りないため、候補がありません。
 location_study.render_stage.selected_total_text,算出できません
@@ -2012,3 +2012,6 @@ RUST_SULFURIC_ERROR_NO_ACID,この条件では硫酸ができません。硝石�
 research_notebook.operation_text.lead_chamber_factory,鉛室法の工場の運転
 sulfuric_panel.result_nox_recovery,窒素酸化物の回収率 %s%%（±%s）
 sulfuric_panel.instrument_nox_recovery,窒素酸化物の回収率
+regional_inventory.lead_conditions,鉛室の運転条件：室の容積 %s m³ ／ 室の温度 %s ℃ ／ 硝石 硫黄 100 に対して %s
+regional_inventory.lead_actual,実績の硫酸になった割合 %s%%（第 %d 日〜第 %d 日）
+regional_inventory.lead_actual_none,実績の硫酸になった割合：まだ運転の記録がありません

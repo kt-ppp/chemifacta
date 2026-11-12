@@ -1195,7 +1195,7 @@ fn candidate_view(e: &CandidateEvaluation, network: &Network) -> Result<Value, S
 
 /// Polyline follows each *quoted* route leg, including reversed traces and the
 /// full terrain profile. Never draw a straight chord to a resource instead.
-fn route_points(network: &Network, quote: &RouteQuote) -> Result<Vec<Value>, String> {
+pub(crate) fn route_points(network: &Network, quote: &RouteQuote) -> Result<Vec<Value>, String> {
     let mut points = Vec::new();
     for leg in &quote.legs {
         let link = network
@@ -1482,7 +1482,7 @@ fn mode_name(mode: TransportMode) -> &'static str {
         TransportMode::Wagonway => "wagonway",
     }
 }
-fn material_name(m: Material) -> &'static str {
+pub(crate) fn material_name(m: Material) -> &'static str {
     match m {
         Material::Salt => "salt",
         Material::Brine => "brine",

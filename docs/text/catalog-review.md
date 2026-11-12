@@ -13,7 +13,7 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 
 実装と検証の詳細は [実装・検証メモ](validation.md) を参照してください。プレイヤーが入力した自由文・保存データは翻訳対象にしません。
 
-全 **1899 キー**（GDScript 1551、Rust 348）。番号・汎用名だけで用途が分からないキー名：838 件（改名は今後の課題。validation.md 参照）。
+全 **1902 キー**（GDScript 1554、Rust 348）。番号・汎用名だけで用途が分からないキー名：838 件（改名は今後の課題。validation.md 参照）。
 
 | 節（キー接頭辞） | 画面・部品 | 件数 |
 |---|---|---:|
@@ -43,7 +43,7 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 | [`region_map`](#region_map) | 地図（地形・地質・水系・資源・都市・環境） | 74 |
 | [`region_workspace`](#region_workspace) | 地域の保存・読込（エラー表示） | 8 |
 | [`region_world`](#region_world) | 地域：3D 現場のラベル | 11 |
-| [`regional_inventory`](#regional_inventory) | 地域の在庫・販売 | 30 |
+| [`regional_inventory`](#regional_inventory) | 地域の在庫・販売 | 33 |
 | [`research_notebook`](#research_notebook) | 研究ノート | 245 |
 | [`sandbox_bar`](#sandbox_bar) | 上部バー（資金・日付・画面の切り替え） | 18 |
 | [`sandbox_workspace`](#sandbox_workspace) | サンドボックスの保存・読込 | 1 |
@@ -330,28 +330,28 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 | `factory_operation.reason.deposit` | %s の鉱床の残りが、1 日分に足りません。 | `game/scripts/regional_inventory.gd:12` | 表示文 | `%s` |
 | `factory_operation.reason.freight_capacity` | %s を運ぶ道の容量が足りません。 | `game/scripts/regional_inventory.gd:12` | 表示文 | `%s` |
 | `factory_operation.reason.purchase_funds` | %s を買う資金が足りません。 | `game/scripts/regional_inventory.gd:12` | 表示文 | `%s` |
-| `factory_operation.reason.in_transit_day` | %s を運んでいます（第 %d 日に届きます）。 | `game/scripts/regional_inventory.gd:209` | 表示文（`reason_text`） | `%s`, `%d` ← `[material, int(reason.arrival_day)]` |
+| `factory_operation.reason.in_transit_day` | %s を運んでいます（第 %d 日に届きます）。 | `game/scripts/regional_inventory.gd:217` | 表示文（`reason_text`） | `%s`, `%d` ← `[material, int(reason.arrival_day)]` |
 | `factory_operation.reason.in_transit` | %s を運んでいます。 | `game/scripts/regional_inventory.gd:12` | 表示文 | `%s` |
-| `factory_operation.reason.operating_funds` | 運転費と人件費を払う資金が足りないため、止まっています。資金が戻ると再開します。 | `game/scripts/regional_inventory.gd:12`<br>`game/scripts/regional_inventory.gd:211` | 表示文 | なし |
-| `factory_operation.reason.paused` | 班を解散しています。「再開」を押すと、%d 日後に運転を始めます。 | `game/scripts/regional_inventory.gd:192` | 表示文（`reason_lines`） | `%d` ← `int(factory.get("reassembly_days"` |
-| `factory_operation.reason.reassembling` | 班を集め直しています。第 %d 日に運転を始めます。 | `game/scripts/regional_inventory.gd:194` | 表示文（`reason_lines`） | `%d` ← `int(factory.get("crew_ready_day"` |
-| `factory_operation.button.pause` | 休止 | `game/scripts/regional_inventory.gd:66`<br>`game/scripts/regional_inventory.gd:230` | ボタン（`refresh`） | なし |
-| `factory_operation.button.resume` | 再開 | `game/scripts/regional_inventory.gd:66`<br>`game/scripts/regional_inventory.gd:230` | ボタン（`refresh`） | なし |
-| `factory_operation.button.cancel` | やめる | `game/scripts/regional_inventory.gd:235` | ラベル・本文（`confirm_factory_command`） | なし |
-| `factory_operation.confirm.pause` | %s を休止します。班を解散し、人件費はかからなくなります。設備の維持費は払い続けます。 | `game/scripts/regional_inventory.gd:233` | 確認ダイアログの本文（`confirm_factory_command`） | `%s` ← `[factory_name(factory), int(factory.get("reassembly_days", 0))]` |
-| `factory_operation.confirm.resume` | %s を再開します。班を集め直すため、%d 日後に運転を始めます。 | `game/scripts/regional_inventory.gd:233` | 確認ダイアログの本文（`confirm_factory_command`） | `%s`, `%d` ← `[factory_name(factory), int(factory.get("reassembly_days", 0))]` |
-| `factory_operation.factory_name` | %sの工場（%s） | `game/scripts/regional_inventory.gd:220` | 表示文（`factory_name`） | `%s`, `%s` ← `[method_name(str(factory.get("method_code", ""))), RegionWorkspace.region_name(shown_region())]` |
-| `factory_operation.intake.heading` | 取水口 | `game/scripts/location_study.gd:360`<br>`game/scripts/location_study.gd:790` | ラベル・本文（`_build_details`） | なし |
-| `factory_operation.intake.option` | %s 東 %.2f km・南 %.2f km（流量 %s m³/日） | `game/scripts/location_study.gd:735` | 表示文（`intake_text`） | `%s`, `%.2f`, `%.2f`, `%s` ← `[kind, float(intake.get("x_m", 0)) / 1000.0, float(intake.get("z_m", 0)) / 1000.0, flow_text]` |
-| `factory_operation.intake.river` | 川 | `game/scripts/location_study.gd:74`<br>`game/scripts/location_study.gd:733` | 表示文（`_choice_selection`） | なし |
+| `factory_operation.reason.operating_funds` | 運転費と人件費を払う資金が足りないため、止まっています。資金が戻ると再開します。 | `game/scripts/regional_inventory.gd:12`<br>`game/scripts/regional_inventory.gd:219` | 表示文 | なし |
+| `factory_operation.reason.paused` | 班を解散しています。「再開」を押すと、%d 日後に運転を始めます。 | `game/scripts/regional_inventory.gd:200` | 表示文（`reason_lines`） | `%d` ← `int(factory.get("reassembly_days"` |
+| `factory_operation.reason.reassembling` | 班を集め直しています。第 %d 日に運転を始めます。 | `game/scripts/regional_inventory.gd:202` | 表示文（`reason_lines`） | `%d` ← `int(factory.get("crew_ready_day"` |
+| `factory_operation.button.pause` | 休止 | `game/scripts/regional_inventory.gd:66`<br>`game/scripts/regional_inventory.gd:238` | ボタン（`refresh`） | なし |
+| `factory_operation.button.resume` | 再開 | `game/scripts/regional_inventory.gd:66`<br>`game/scripts/regional_inventory.gd:238` | ボタン（`refresh`） | なし |
+| `factory_operation.button.cancel` | やめる | `game/scripts/regional_inventory.gd:243` | ラベル・本文（`confirm_factory_command`） | なし |
+| `factory_operation.confirm.pause` | %s を休止します。班を解散し、人件費はかからなくなります。設備の維持費は払い続けます。 | `game/scripts/regional_inventory.gd:241` | 確認ダイアログの本文（`confirm_factory_command`） | `%s` ← `[factory_name(factory), int(factory.get("reassembly_days", 0))]` |
+| `factory_operation.confirm.resume` | %s を再開します。班を集め直すため、%d 日後に運転を始めます。 | `game/scripts/regional_inventory.gd:241` | 確認ダイアログの本文（`confirm_factory_command`） | `%s`, `%d` ← `[factory_name(factory), int(factory.get("reassembly_days", 0))]` |
+| `factory_operation.factory_name` | %sの工場（%s） | `game/scripts/regional_inventory.gd:228` | 表示文（`factory_name`） | `%s`, `%s` ← `[method_name(str(factory.get("method_code", ""))), RegionWorkspace.region_name(shown_region())]` |
+| `factory_operation.intake.heading` | 取水口 | `game/scripts/location_study.gd:363`<br>`game/scripts/location_study.gd:795` | ラベル・本文（`_build_details`） | なし |
+| `factory_operation.intake.option` | %s 東 %.2f km・南 %.2f km（流量 %s m³/日） | `game/scripts/location_study.gd:740` | 表示文（`intake_text`） | `%s`, `%.2f`, `%.2f`, `%s` ← `[kind, float(intake.get("x_m", 0)) / 1000.0, float(intake.get("z_m", 0)) / 1000.0, flow_text]` |
+| `factory_operation.intake.river` | 川 | `game/scripts/location_study.gd:74`<br>`game/scripts/location_study.gd:738` | 表示文（`_choice_selection`） | なし |
 | `factory_operation.intake.lake` | 湖 | `game/scripts/location_study.gd:74` | 表示文（`_choice_selection`） | なし |
-| `factory_operation.intake.low_flow` | この取水口の流量は、工場が使う水の %s 倍しかありません。ほかの工場と取り合うと足りなくなります。 | `game/scripts/location_study.gd:744` | 表示文（`intake_warning`） | `%s` ← `("` |
+| `factory_operation.intake.low_flow` | この取水口の流量は、工場が使う水の %s 倍しかありません。ほかの工場と取り合うと足りなくなります。 | `game/scripts/location_study.gd:749` | 表示文（`intake_warning`） | `%s` ← `("` |
 | `factory_operation.reason.arrived_today` | %s は今日届きました。明日から運転します。 | `game/scripts/regional_inventory.gd:12` | 表示文 | `%s` |
 | `factory_operation.reason.road_flooded` | %s を運ぶ道が、水の下になっています。 | `game/scripts/regional_inventory.gd:12` | 表示文 | `%s` |
-| `factory_operation.reason.intake_salted` | 取水口が湖や海の水に近づき、淡水を取れなくなりました。 | `game/scripts/regional_inventory.gd:12`<br>`game/scripts/regional_inventory.gd:213` | 表示文 | なし |
-| `factory_operation.acid_supply.warehouse` | 硫酸：倉庫の硫酸を使います | `game/scripts/regional_inventory.gd:298` | 表示文（`acid_supply_text`） | なし |
-| `factory_operation.acid_supply.depot` | 硫酸：他の地域から届いた硫酸を使います | `game/scripts/regional_inventory.gd:299` | 表示文（`acid_supply_text`） | なし |
-| `factory_operation.acid_supply.merchant` | 硫酸：%s の商人から買います（%s 銀/kg） | `game/scripts/regional_inventory.gd:303` | 表示文（`acid_supply_text`） | `%s`, `%s` ← `[city, unit]` |
+| `factory_operation.reason.intake_salted` | 取水口が湖や海の水に近づき、淡水を取れなくなりました。 | `game/scripts/regional_inventory.gd:12`<br>`game/scripts/regional_inventory.gd:221` | 表示文 | なし |
+| `factory_operation.acid_supply.warehouse` | 硫酸：倉庫の硫酸を使います | `game/scripts/regional_inventory.gd:332` | 表示文（`acid_supply_text`） | なし |
+| `factory_operation.acid_supply.depot` | 硫酸：他の地域から届いた硫酸を使います | `game/scripts/regional_inventory.gd:333` | 表示文（`acid_supply_text`） | なし |
+| `factory_operation.acid_supply.merchant` | 硫酸：%s の商人から買います（%s 銀/kg） | `game/scripts/regional_inventory.gd:337` | 表示文（`acid_supply_text`） | `%s`, `%s` ← `[city, unit]` |
 
 ## formula_lab
 
@@ -729,12 +729,12 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 | `location_map.draw.reducing_carbon` | 還元炭素 | `game/scripts/location_map.gd:62` | 表示文（`_draw`） | なし |
 | `location_map.draw.sulfur` | 硫黄 | `game/scripts/location_map.gd:62` | 表示文（`_draw`） | なし |
 | `location_map.draw.sulfuric_acid` | 硫酸 | `game/scripts/location_map.gd:62` | 表示文（`_draw`） | なし |
-| `location_map.draw.legend` | 比較に使える、調べたの供給源がありません | `game/scripts/location_map.gd:124` | 表示文（`_draw`） | なし |
-| `location_map.get_tooltip.text` | 候補 #%d<br>東 %.2f km ／ 南 %.2f km | `game/scripts/location_map.gd:140` | 表示文（`_get_tooltip`） | `%d`, `%.2f`, `%.2f` ← `[int(item.id), float(item.x_m)/1000.0, float(item.z_m)/1000.0]` |
-| `location_map.get_tooltip.text_2` | 候補 #%d ／ %s<br>%s 銀/t-Na₂CO₃<br>東 %.2f km ／ 南 %.2f km<br>△ 仮の値（ゲーム上の簡略化） | `game/scripts/location_map.gd:141` | 表示文（`_get_tooltip`） | `%d`, `%s`, `%s`, `%.2f`, `%.2f` ← `[int(item.id), tr("location_map.get_tooltip.text_3") if item.route == "leblanc" else tr("location_map.get_tooltip.text_4"),Bar.grouped(str(roundi(float(item.total_cost_per_t)))),float(item.x_m)/1000.0,float(item.z_m)/1000.0]` |
-| `location_map.get_tooltip.text_3` | 硫酸塩法 | `game/scripts/location_map.gd:141` | 表示文（`_get_tooltip`） | なし |
-| `location_map.get_tooltip.text_4` | アンモニア法 | `game/scripts/location_map.gd:141` | 表示文（`_get_tooltip`） | なし |
-| `location_map.get_tooltip.text_5` | 候補の数値をクリックすると、内訳と調達経路を表示します。 | `game/scripts/location_map.gd:142` | 表示文（`_get_tooltip`） | なし |
+| `location_map.draw.legend` | 比較に使える、調べたの供給源がありません | `game/scripts/location_map.gd:127` | 表示文（`_draw`） | なし |
+| `location_map.get_tooltip.text` | 候補 #%d<br>東 %.2f km ／ 南 %.2f km | `game/scripts/location_map.gd:143` | 表示文（`_get_tooltip`） | `%d`, `%.2f`, `%.2f` ← `[int(item.id), float(item.x_m)/1000.0, float(item.z_m)/1000.0]` |
+| `location_map.get_tooltip.text_2` | 候補 #%d ／ %s<br>%s 銀/t-Na₂CO₃<br>東 %.2f km ／ 南 %.2f km<br>△ 仮の値（ゲーム上の簡略化） | `game/scripts/location_map.gd:144` | 表示文（`_get_tooltip`） | `%d`, `%s`, `%s`, `%.2f`, `%.2f` ← `[int(item.id), tr("location_map.get_tooltip.text_3") if item.route == "leblanc" else tr("location_map.get_tooltip.text_4"),Bar.grouped(str(roundi(float(item.total_cost_per_t)))),float(item.x_m)/1000.0,float(item.z_m)/1000.0]` |
+| `location_map.get_tooltip.text_3` | 硫酸塩法 | `game/scripts/location_map.gd:144` | 表示文（`_get_tooltip`） | なし |
+| `location_map.get_tooltip.text_4` | アンモニア法 | `game/scripts/location_map.gd:144` | 表示文（`_get_tooltip`） | なし |
+| `location_map.get_tooltip.text_5` | 候補の数値をクリックすると、内訳と調達経路を表示します。 | `game/scripts/location_map.gd:145` | 表示文（`_get_tooltip`） | なし |
 
 ## location_price_chart
 
@@ -751,7 +751,7 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 | キー | 現在の文言 | 画面と場所（ファイル:行） | 表示される状況 | 差し込みの変数 |
 |---|---|---|---|---|
 | `location_study.build_ui.label` | 立地比較 | `game/scripts/location_study.gd:99`<br>`game/scripts/location_study.gd:99` | 表示文（`_build_ui`） | なし |
-| `location_study.build_ui.notice` | △ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 製品 1 t（Na₂CO₃）あたり | `game/scripts/location_study.gd:103`<br>`game/scripts/location_study.gd:310` | ラベル・本文（`_build_ui`） | なし |
+| `location_study.build_ui.notice` | △ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 製品 1 t（Na₂CO₃）あたり | `game/scripts/location_study.gd:103`<br>`game/scripts/location_study.gd:313` | ラベル・本文（`_build_ui`） | なし |
 | `location_study.build_ui.text` | 研究前 | `game/scripts/location_study.gd:114` | 表示文（`_build_ui`） | なし |
 | `location_study.build_ui.text_2` | 研究後 | `game/scripts/location_study.gd:114` | 表示文（`_build_ui`） | なし |
 | `location_study.build_ui.text_3` | 経路：すべて | `game/scripts/location_study.gd:124` | 選択肢（`_build_ui`） | なし |
@@ -762,8 +762,8 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 | `location_study.build_controls.panel` | 比較条件 | `game/scripts/location_study.gd:149` | 表示文（`_build_controls`） | なし |
 | `location_study.build_controls.option` | 製法 | `game/scripts/location_study.gd:153` | 表示文（`_build_controls`） | なし |
 | `location_study.build_controls.text` | 両方比較（安い方） | `game/scripts/location_study.gd:155` | 選択肢（`_build_controls`） | なし |
-| `location_study.build_controls.text_2` | 硫酸塩法 | `game/scripts/location_study.gd:155`<br>`game/scripts/location_study.gd:640` | 選択肢（`_build_controls`） | なし |
-| `location_study.build_controls.text_3` | アンモニア法 | `game/scripts/location_study.gd:155`<br>`game/scripts/location_study.gd:640` | 選択肢（`_build_controls`） | なし |
+| `location_study.build_controls.text_2` | 硫酸塩法 | `game/scripts/location_study.gd:155`<br>`game/scripts/location_study.gd:645` | 選択肢（`_build_controls`） | なし |
+| `location_study.build_controls.text_3` | アンモニア法 | `game/scripts/location_study.gd:155`<br>`game/scripts/location_study.gd:645` | 選択肢（`_build_controls`） | なし |
 | `location_study.build_controls.option_2` | アンモニア回収の運転条件 | `game/scripts/location_study.gd:162` | 表示文（`_build_controls`） | なし |
 | `location_study.build_controls.label` | アンモニアの回収 | `game/scripts/location_study.gd:170` | ラベル・本文（`_build_controls`） | なし |
 | `location_study.build_controls.label_2` | アンモニアの吸収 | `game/scripts/location_study.gd:175` | ラベル・本文（`_build_controls`） | なし |
@@ -777,70 +777,70 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 | `location_study.build_controls.label_3` | 調査報告の有無（比較用） | `game/scripts/location_study.gd:191` | ラベル・本文（`_build_controls`） | なし |
 | `location_study.build_controls.knowledge_text` | 石灰石の調査報告を使用 | `game/scripts/location_study.gd:194` | ラベル・本文（`_build_controls`） | なし |
 | `location_study.build_controls.label_4` | 調べていない原料は、調達に使えません。<br>調べていない資源の実際の量は、表示しません。 | `game/scripts/location_study.gd:197` | ラベル・本文（`_build_controls`） | なし |
-| `location_study.build_details.panel` | 選択地点の費用内訳 | `game/scripts/location_study.gd:349` | 表示文（`_build_details`） | なし |
-| `location_study.build_details.button` | この場所に建てる | `game/scripts/location_study.gd:355`<br>`game/scripts/location_study.gd:760`<br>`game/scripts/location_study.gd:825` | ボタン（`_build_details`） | なし |
-| `location_study.build_details.label` | 調達と出荷（地図上の線） | `game/scripts/location_study.gd:403` | ラベル・本文（`_build_details`） | なし |
-| `location_study.build_sensitivity.label` | アンモニア（NH₃）単価の損益分岐 | `game/scripts/location_study.gd:414` | ラベル・本文（`_build_sensitivity`） | なし |
-| `location_study.build_sensitivity.price` | 単価（銀/kg） | `game/scripts/location_study.gd:415` | 表示文（`_build_sensitivity`） | なし |
-| `location_study.build_sensitivity.label_2` | 紫：研究前 ／ 青緑：研究後 ／ 黄：硫酸塩法 ／ 白：選んだ単価 | `game/scripts/location_study.gd:419` | ラベル・本文（`_build_sensitivity`） | なし |
-| `location_study.refresh.text` | この条件の回収率は、まだ測っていません。 | `game/scripts/location_study.gd:486`<br>`game/scripts/location_study.gd:538` | ラベル・本文（`refresh`） | なし |
-| `location_study.refresh.status_text` | 比較用の計算 ／ 実現可能 %d 件・候補 %d 件 ／ %.1f t/日を製品 1 t あたりに換算 ／ 計算 %d ms  ·  費用は仮の銀であり、実際の市場価格ではありません | `game/scripts/location_study.gd:493`<br>`game/scripts/location_study.gd:525` | 操作結果の表示（`refresh`） | `%d`, `%d`, `%.1f`, `%d` ← `[stage.get("candidates",[]` |
-| `location_study.render_stage.map_title_text` | 回収率 %.1f%% | `game/scripts/location_study.gd:557` | ラベル・本文（`_render_stage`） | `%.1f`, `%%` ← `(float(estimate)` |
-| `location_study.render_stage.selected_title_text` | 調べたの原料が足りないため、候補がありません。 | `game/scripts/location_study.gd:564` | ラベル・本文（`_render_stage`） | なし |
-| `location_study.render_stage.selected_total_text` | 算出できません | `game/scripts/location_study.gd:565` | ラベル・本文（`_render_stage`） | なし |
-| `location_study.render_stage.energy_text` | 調べていない資源は、供給に数えません。 | `game/scripts/location_study.gd:566` | ラベル・本文（`_render_stage`） | なし |
-| `location_study.render_stage.flow_details_text` | 調達経路はありません。 | `game/scripts/location_study.gd:567` | ラベル・本文（`_render_stage`） | なし |
-| `location_study.render_stage.legend_text` | 灰色は供給が足りない場所です。数値と最適地は算出できません。「石灰石の調査報告を使用」にチェックを入れると比較できます。 | `game/scripts/location_study.gd:570` | ラベル・本文（`_render_stage`） | なし |
-| `location_study.render_stage.selected_title_text_2` | 候補 #%d ／ %s<br>東 %.2f km・南 %.2f km | `game/scripts/location_study.gd:573` | ラベル・本文（`_render_stage`） | `%d`, `%s`, `%.2f`, `%.2f` ← `[int(item.id), _route_name(item), float(item.x_m)/1000, float(item.z_m)/1000]` |
-| `location_study.render_stage.selected_title_text_3` | 候補 #%d ／ %s%s<br>東 %.2f km・南 %.2f km | `game/scripts/location_study.gd:586` | ラベル・本文（`_render_stage`） | `%d`, `%s`, `%s`, `%.2f`, `%.2f` ← `[int(item.id),_route_name(item),tr("location_study.render_stage.text") if int(item.id)==_best_id(stage) else "",float(item.x_m)/1000,float(item.z_m)/1000]` |
-| `location_study.render_stage.text` |  ／ 最安 | `game/scripts/location_study.gd:586` | ラベル・本文（`_render_stage`） | なし |
-| `location_study.render_stage.selected_total_text_2` | %s 銀/t | `game/scripts/location_study.gd:582`<br>`game/scripts/location_study.gd:587` | ラベル・本文（`_render_stage`） | `%s` ← `"` |
-| `location_study.render_stage.energy_text_2` | エネルギー %.3f GJ/t<br>工程 CO₂ %.2f kg/t（輸送の排出は含めていません） | `game/scripts/location_study.gd:592` | ラベル・本文（`_render_stage`） | `%.3f`, `%.2f` ← `[float(item.energy_gj_per_t),float(item.co2_kg_per_t)]` |
-| `location_study.render_stage.text_2` | %s  %s kg/t<br>  %.2f km・%s 銀/t | `game/scripts/location_study.gd:595` | 表示文（`_render_stage`） | `%s`, `%s`, `%.2f`, `%s` ← `[_material_name(str(flow.get("material",""))),Bar.grouped("%.1f" % float(flow.get("kg_per_t",0))),float(flow.get("distance_km",0)),whole_silver(float(flow.get("cost_per_t",0)))]` |
-| `location_study.render_stage.legend_text_2` | 低費用 ◀ 青緑 — 桃 ▶ 高費用 ／ %s〜%s 銀/t<br>黄枠＝最安 ／ 白枠＝選択中 ／ ×＝経路か供給が足りない ／ 数値をクリックで内訳を表示 | `game/scripts/location_study.gd:597` | ラベル・本文（`_render_stage`） | `%s`, `%s` ← `[Bar.grouped("%.0f" % map.minimum_cost),Bar.grouped("%.0f" % map.maximum_cost)]` |
-| `location_study.render_stage.unestimated` | アンモニア法の費用は、この条件の回収率を測るまで見積もれません。 | `game/scripts/location_study.gd:624` | ラベル・本文（`_render_recovery_note`） | なし |
-| `location_study.render_stage.recovery_estimate` | アンモニアの回収率（あなたの記録からの推定）：%s | `game/scripts/location_study.gd:626` | ラベル・本文（`_render_recovery_note`） | `%s` ← `str(estimate)` |
-| `location_study.render_stage.legend_unestimated` | ？：回収率をまだ測っていないため、見積もれない | `game/scripts/location_study.gd:584`<br>`game/scripts/location_study.gd:602` | ラベル・本文（`_render_stage`） | なし |
-| `location_study.render_comparison.comparison_text` | 研究前後の最適地：算出できません | `game/scripts/location_study.gd:646` | ラベル・本文（`_render_comparison`） | なし |
-| `location_study.render_comparison.comparison_text_2` | 研究前 #%d → 研究後 #%d<br>%s → %s<br>%s → %s 銀/t（差 %s） | `game/scripts/location_study.gd:648` | ラベル・本文（`_render_comparison`） | `%d`, `%d`, `%s`, `%s`, `%s`, `%s`, `%s` ← `[before.id,after.id,_route_name(before),_route_name(after),whole_silver(float(before.total_cost_per_t)),whole_silver(float(after.total_cost_per_t)),whole_silver(float(after.total_cost_per_t)-float(before.total_cost_per_t), true)]` |
-| `location_study.render_comparison.text` | 調べたの供給点が足りません。 | `game/scripts/location_study.gd:649` | ラベル・本文（`_render_comparison`） | なし |
-| `location_study.render_branches.text` | 回収率 %s：%s 銀/kg | `game/scripts/location_study.gd:663` | 表示文（`_render_branches`） | `%s`, `%s` ← `[str(recovery),whole_silver(float(threshold)) if threshold != null else tr("location_study.render_branches.text_2")]` |
-| `location_study.render_branches.unmeasured` | 回収率：まだ測っていません | `game/scripts/location_study.gd:661` | 表示文（`_render_branches`） | なし |
-| `location_study.render_branches.text_2` | 分岐なし | `game/scripts/location_study.gd:663` | 表示文（`_render_branches`） | なし |
-| `location_study.render_branches.text_3` | 比較できる製法がありません。 | `game/scripts/location_study.gd:664` | 表示文（`_render_branches`） | なし |
-| `location_study.render_branches.text_4` | アンモニアの単価が分岐の値より安いとき、アンモニア法が有利です。<br>△ 量と経路は固定し、市場と設備費は含めていません。 | `game/scripts/location_study.gd:665` | 表示文（`_render_branches`） | なし |
-| `location_study.show_error.text` | 立地を比べられませんでした。条件を変えて、もう一度試してください。 | `game/scripts/location_study.gd:669` | エラー表示（`_show_error`） | なし |
-| `location_study.material_name.salt` | 食塩 | `game/scripts/location_study.gd:673` | 表示文（`_material_name`） | なし |
-| `location_study.material_name.brine` | 鹹水 | `game/scripts/location_study.gd:673` | 表示文（`_material_name`） | なし |
-| `location_study.material_name.limestone` | 石灰石 | `game/scripts/location_study.gd:673` | 表示文（`_material_name`） | なし |
-| `location_study.material_name.fuel_carbon` | 燃料炭素 | `game/scripts/location_study.gd:673` | 表示文（`_material_name`） | なし |
-| `location_study.material_name.reducing_carbon` | 還元炭素 | `game/scripts/location_study.gd:673` | 表示文（`_material_name`） | なし |
-| `location_study.material_name.sulfur` | 硫黄 | `game/scripts/location_study.gd:673` | 表示文（`_material_name`） | なし |
-| `location_study.material_name.ammonia` | アンモニア補給 | `game/scripts/location_study.gd:673` | 表示文（`_material_name`） | なし |
-| `location_study.material_name.water` | 水 | `game/scripts/location_study.gd:673` | 表示文（`_material_name`） | なし |
-| `location_study.material_name.product` | 製品 | `game/scripts/location_study.gd:673` | 表示文（`_material_name`） | なし |
-| `location_study.material_name.sulfuric_acid` | 硫酸 | `game/scripts/location_study.gd:673` | 表示文（`_material_name`） | なし |
-| `location_study.material_name.solid_waste` | 固体残渣 | `game/scripts/location_study.gd:673` | 表示文（`_material_name`） | なし |
-| `location_study.material_name.liquid_waste` | 廃液 | `game/scripts/location_study.gd:673` | 表示文（`_material_name`） | なし |
-| `location_study.material_name.recovered_acid` | 回収塩酸 | `game/scripts/location_study.gd:673` | 表示文（`_material_name`） | なし |
-| `location_study.request_construction.text` | 規模：基準の %s 倍（設計能力 %s kg/日） | `game/scripts/location_study.gd:786` | 選択肢（`request_construction`） | `%s`, `%s` ← `[str(factor), Bar.grouped("%.1f" % float(variant.product_kg_per_day))]` |
-| `location_study.request_construction.dialog_text` | <br>アンモニアの回収<br>塔の形式： | `game/scripts/location_study.gd:812` | 確認ダイアログの本文（`request_construction`） | なし |
-| `location_study.request_construction.dialog_text_2` | <br>アンモニアの吸収<br>塔の形式： | `game/scripts/location_study.gd:812` | 確認ダイアログの本文（`request_construction`） | なし |
-| `location_study.request_construction.button` | やめる | `game/scripts/location_study.gd:826` | ラベル・本文（`request_construction`） | なし |
-| `location_study.request_construction.status_text` | %sの工場を建てました。第 %d 日から運転を始めます。 | `game/scripts/location_study.gd:834` | 操作結果の表示（`request_construction`） | `%s`, `%d` ← `[_route_name(item), int(built.get("start_day", SandboxWorkspace.state().day + 1))]` |
-| `location_study.construction_text.coordinates` | 東 %.2f km・南 %.2f km | `game/scripts/location_study.gd:847` | 表示文（`_construction_text`） | `%.2f`, `%.2f` ← `[float(source.get("x_m", 0))/1000.0, float(source.get("z_m", 0))/1000.0]` |
-| `location_study.construction_text.source_lines` | 原料の調達先： | `game/scripts/location_study.gd:850` | 表示文（`_construction_text`） | なし |
-| `location_study.construction_text.text` | %s の工場を、東 %.2f km・南 %.2f km の地点に建てます。建設費 %s。<br>%s | `game/scripts/location_study.gd:856` | 表示文（`_construction_text`） | `%s`, `%.2f`, `%.2f`, `%s`, `%s` ← `[_route_name(item), float(quote.get("x_m", item.x_m))/1000.0, float(quote.get("z_m", item.z_m))/1000.0, Bar.money(int(quote.get("construction_cost", 0))), "\n".join(source_lines)]` |
-| `location_study.transport_note` | 輸送費は、いまの交通（建設済みのパイプライン・馬車軌道を含む）で計算しています。 | `game/scripts/location_study.gd:389` | ラベル・本文（`_build_details`） | なし |
+| `location_study.build_details.panel` | 選択地点の費用内訳 | `game/scripts/location_study.gd:352` | 表示文（`_build_details`） | なし |
+| `location_study.build_details.button` | この場所に建てる | `game/scripts/location_study.gd:358`<br>`game/scripts/location_study.gd:765`<br>`game/scripts/location_study.gd:830` | ボタン（`_build_details`） | なし |
+| `location_study.build_details.label` | 調達と出荷（地図上の線） | `game/scripts/location_study.gd:406` | ラベル・本文（`_build_details`） | なし |
+| `location_study.build_sensitivity.label` | アンモニア（NH₃）単価の損益分岐 | `game/scripts/location_study.gd:417` | ラベル・本文（`_build_sensitivity`） | なし |
+| `location_study.build_sensitivity.price` | 単価（銀/kg） | `game/scripts/location_study.gd:418` | 表示文（`_build_sensitivity`） | なし |
+| `location_study.build_sensitivity.label_2` | 紫：研究前 ／ 青緑：研究後 ／ 黄：硫酸塩法 ／ 白：選んだ単価 | `game/scripts/location_study.gd:422` | ラベル・本文（`_build_sensitivity`） | なし |
+| `location_study.refresh.text` | この条件の回収率は、まだ測っていません。 | `game/scripts/location_study.gd:489`<br>`game/scripts/location_study.gd:543` | ラベル・本文（`refresh`） | なし |
+| `location_study.refresh.status_text` | 比較用の計算 ／ 実現可能 %d 件・候補 %d 件 ／ %s t/日を製品 1 t あたりに換算 | `game/scripts/location_study.gd:496`<br>`game/scripts/location_study.gd:529` | 操作結果の表示（`refresh`） | `%d`, `%d`, `%s` ← `[stage.get("candidates",[]` |
+| `location_study.render_stage.map_title_text` | 回収率 %.1f%% | `game/scripts/location_study.gd:562` | ラベル・本文（`_render_stage`） | `%.1f`, `%%` ← `(float(estimate)` |
+| `location_study.render_stage.selected_title_text` | 調べたの原料が足りないため、候補がありません。 | `game/scripts/location_study.gd:569` | ラベル・本文（`_render_stage`） | なし |
+| `location_study.render_stage.selected_total_text` | 算出できません | `game/scripts/location_study.gd:570` | ラベル・本文（`_render_stage`） | なし |
+| `location_study.render_stage.energy_text` | 調べていない資源は、供給に数えません。 | `game/scripts/location_study.gd:571` | ラベル・本文（`_render_stage`） | なし |
+| `location_study.render_stage.flow_details_text` | 調達経路はありません。 | `game/scripts/location_study.gd:572` | ラベル・本文（`_render_stage`） | なし |
+| `location_study.render_stage.legend_text` | 灰色は供給が足りない場所です。数値と最適地は算出できません。「石灰石の調査報告を使用」にチェックを入れると比較できます。 | `game/scripts/location_study.gd:575` | ラベル・本文（`_render_stage`） | なし |
+| `location_study.render_stage.selected_title_text_2` | 候補 #%d ／ %s<br>東 %.2f km・南 %.2f km | `game/scripts/location_study.gd:578` | ラベル・本文（`_render_stage`） | `%d`, `%s`, `%.2f`, `%.2f` ← `[int(item.id), _route_name(item), float(item.x_m)/1000, float(item.z_m)/1000]` |
+| `location_study.render_stage.selected_title_text_3` | 候補 #%d ／ %s%s<br>東 %.2f km・南 %.2f km | `game/scripts/location_study.gd:591` | ラベル・本文（`_render_stage`） | `%d`, `%s`, `%s`, `%.2f`, `%.2f` ← `[int(item.id),_route_name(item),tr("location_study.render_stage.text") if int(item.id)==_best_id(stage) else "",float(item.x_m)/1000,float(item.z_m)/1000]` |
+| `location_study.render_stage.text` |  ／ 最安 | `game/scripts/location_study.gd:591` | ラベル・本文（`_render_stage`） | なし |
+| `location_study.render_stage.selected_total_text_2` | %s 銀/t | `game/scripts/location_study.gd:587`<br>`game/scripts/location_study.gd:592` | ラベル・本文（`_render_stage`） | `%s` ← `"` |
+| `location_study.render_stage.energy_text_2` | エネルギー %.3f GJ/t<br>工程 CO₂ %.2f kg/t（輸送の排出は含めていません） | `game/scripts/location_study.gd:597` | ラベル・本文（`_render_stage`） | `%.3f`, `%.2f` ← `[float(item.energy_gj_per_t),float(item.co2_kg_per_t)]` |
+| `location_study.render_stage.text_2` | %s  %s kg/t<br>  %.2f km・%s 銀/t | `game/scripts/location_study.gd:600` | 表示文（`_render_stage`） | `%s`, `%s`, `%.2f`, `%s` ← `[_material_name(str(flow.get("material",""))),Bar.grouped("%.1f" % float(flow.get("kg_per_t",0))),float(flow.get("distance_km",0)),whole_silver(float(flow.get("cost_per_t",0)))]` |
+| `location_study.render_stage.legend_text_2` | 低費用 ◀ 青緑 — 桃 ▶ 高費用 ／ %s〜%s 銀/t<br>黄枠＝最安 ／ 白枠＝選択中 ／ ×＝経路か供給が足りない ／ 数値をクリックで内訳を表示 | `game/scripts/location_study.gd:602` | ラベル・本文（`_render_stage`） | `%s`, `%s` ← `[Bar.grouped("%.0f" % map.minimum_cost),Bar.grouped("%.0f" % map.maximum_cost)]` |
+| `location_study.render_stage.unestimated` | アンモニア法の費用は、この条件の回収率を測るまで見積もれません。 | `game/scripts/location_study.gd:629` | ラベル・本文（`_render_recovery_note`） | なし |
+| `location_study.render_stage.recovery_estimate` | アンモニアの回収率（あなたの記録からの推定）：%s | `game/scripts/location_study.gd:631` | ラベル・本文（`_render_recovery_note`） | `%s` ← `str(estimate)` |
+| `location_study.render_stage.legend_unestimated` | ？：回収率をまだ測っていないため、見積もれない | `game/scripts/location_study.gd:589`<br>`game/scripts/location_study.gd:607` | ラベル・本文（`_render_stage`） | なし |
+| `location_study.render_comparison.comparison_text` | 研究前後の最適地：算出できません | `game/scripts/location_study.gd:651` | ラベル・本文（`_render_comparison`） | なし |
+| `location_study.render_comparison.comparison_text_2` | 研究前 #%d → 研究後 #%d<br>%s → %s<br>%s → %s 銀/t（差 %s） | `game/scripts/location_study.gd:653` | ラベル・本文（`_render_comparison`） | `%d`, `%d`, `%s`, `%s`, `%s`, `%s`, `%s` ← `[before.id,after.id,_route_name(before),_route_name(after),whole_silver(float(before.total_cost_per_t)),whole_silver(float(after.total_cost_per_t)),whole_silver(float(after.total_cost_per_t)-float(before.total_cost_per_t), true)]` |
+| `location_study.render_comparison.text` | 調べたの供給点が足りません。 | `game/scripts/location_study.gd:654` | ラベル・本文（`_render_comparison`） | なし |
+| `location_study.render_branches.text` | 回収率 %s：%s 銀/kg | `game/scripts/location_study.gd:668` | 表示文（`_render_branches`） | `%s`, `%s` ← `[str(recovery),whole_silver(float(threshold)) if threshold != null else tr("location_study.render_branches.text_2")]` |
+| `location_study.render_branches.unmeasured` | 回収率：まだ測っていません | `game/scripts/location_study.gd:666` | 表示文（`_render_branches`） | なし |
+| `location_study.render_branches.text_2` | 分岐なし | `game/scripts/location_study.gd:668` | 表示文（`_render_branches`） | なし |
+| `location_study.render_branches.text_3` | 比較できる製法がありません。 | `game/scripts/location_study.gd:669` | 表示文（`_render_branches`） | なし |
+| `location_study.render_branches.text_4` | アンモニアの単価が分岐の値より安いとき、アンモニア法が有利です。<br>△ 量と経路は固定し、市場と設備費は含めていません。 | `game/scripts/location_study.gd:670` | 表示文（`_render_branches`） | なし |
+| `location_study.show_error.text` | 立地を比べられませんでした。条件を変えて、もう一度試してください。 | `game/scripts/location_study.gd:674` | エラー表示（`_show_error`） | なし |
+| `location_study.material_name.salt` | 食塩 | `game/scripts/location_study.gd:678` | 表示文（`_material_name`） | なし |
+| `location_study.material_name.brine` | 鹹水 | `game/scripts/location_study.gd:678` | 表示文（`_material_name`） | なし |
+| `location_study.material_name.limestone` | 石灰石 | `game/scripts/location_study.gd:678` | 表示文（`_material_name`） | なし |
+| `location_study.material_name.fuel_carbon` | 燃料炭素 | `game/scripts/location_study.gd:678` | 表示文（`_material_name`） | なし |
+| `location_study.material_name.reducing_carbon` | 還元炭素 | `game/scripts/location_study.gd:678` | 表示文（`_material_name`） | なし |
+| `location_study.material_name.sulfur` | 硫黄 | `game/scripts/location_study.gd:678` | 表示文（`_material_name`） | なし |
+| `location_study.material_name.ammonia` | アンモニア補給 | `game/scripts/location_study.gd:678` | 表示文（`_material_name`） | なし |
+| `location_study.material_name.water` | 水 | `game/scripts/location_study.gd:678` | 表示文（`_material_name`） | なし |
+| `location_study.material_name.product` | 製品 | `game/scripts/location_study.gd:678` | 表示文（`_material_name`） | なし |
+| `location_study.material_name.sulfuric_acid` | 硫酸 | `game/scripts/location_study.gd:678` | 表示文（`_material_name`） | なし |
+| `location_study.material_name.solid_waste` | 固体残渣 | `game/scripts/location_study.gd:678` | 表示文（`_material_name`） | なし |
+| `location_study.material_name.liquid_waste` | 廃液 | `game/scripts/location_study.gd:678` | 表示文（`_material_name`） | なし |
+| `location_study.material_name.recovered_acid` | 回収塩酸 | `game/scripts/location_study.gd:678` | 表示文（`_material_name`） | なし |
+| `location_study.request_construction.text` | 規模：基準の %s 倍（設計能力 %s kg/日） | `game/scripts/location_study.gd:791` | 選択肢（`request_construction`） | `%s`, `%s` ← `[str(factor), Bar.grouped("%.1f" % float(variant.product_kg_per_day))]` |
+| `location_study.request_construction.dialog_text` | <br>アンモニアの回収<br>塔の形式： | `game/scripts/location_study.gd:817` | 確認ダイアログの本文（`request_construction`） | なし |
+| `location_study.request_construction.dialog_text_2` | <br>アンモニアの吸収<br>塔の形式： | `game/scripts/location_study.gd:817` | 確認ダイアログの本文（`request_construction`） | なし |
+| `location_study.request_construction.button` | やめる | `game/scripts/location_study.gd:831` | ラベル・本文（`request_construction`） | なし |
+| `location_study.request_construction.status_text` | %sの工場を建てました。第 %d 日から運転を始めます。 | `game/scripts/location_study.gd:839` | 操作結果の表示（`request_construction`） | `%s`, `%d` ← `[_route_name(item), int(built.get("start_day", SandboxWorkspace.state().day + 1))]` |
+| `location_study.construction_text.coordinates` | 東 %.2f km・南 %.2f km | `game/scripts/location_study.gd:852` | 表示文（`_construction_text`） | `%.2f`, `%.2f` ← `[float(source.get("x_m", 0))/1000.0, float(source.get("z_m", 0))/1000.0]` |
+| `location_study.construction_text.source_lines` | 原料の調達先： | `game/scripts/location_study.gd:855` | 表示文（`_construction_text`） | なし |
+| `location_study.construction_text.text` | %s の工場を、東 %.2f km・南 %.2f km の地点に建てます。建設費 %s。<br>%s | `game/scripts/location_study.gd:861` | 表示文（`_construction_text`） | `%s`, `%.2f`, `%.2f`, `%s`, `%s` ← `[_route_name(item), float(quote.get("x_m", item.x_m))/1000.0, float(quote.get("z_m", item.z_m))/1000.0, Bar.money(int(quote.get("construction_cost", 0))), "\n".join(source_lines)]` |
+| `location_study.transport_note` | 輸送費は、いまの交通（建設済みのパイプライン・馬車軌道を含む）で計算しています。 | `game/scripts/location_study.gd:392` | ラベル・本文（`_build_details`） | なし |
 | `location_study.build_controls.lead_chamber` | 鉛室法（硫酸） | `game/scripts/location_study.gd:157` | 選択肢（`_build_controls`） | なし |
-| `location_study.build_ui.notice_acid` | △ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 製品 1 t（H₂SO₄）あたり | `game/scripts/location_study.gd:310` | ラベル・本文（`_sync_route`） | なし |
-| `location_study.lead_chamber.product` | 製品：硫酸（%s%%） | `game/scripts/location_study.gd:326` | 表示文（`lead_product_text`） | `%s`, `%%` ← `("` |
+| `location_study.build_ui.notice_acid` | △ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 製品 1 t（H₂SO₄）あたり | `game/scripts/location_study.gd:313` | ラベル・本文（`_sync_route`） | なし |
+| `location_study.lead_chamber.product` | 製品：硫酸（%s%%） | `game/scripts/location_study.gd:329` | 表示文（`lead_product_text`） | `%s`, `%%` ← `("` |
 | `location_study.lead_chamber.conditions` | 鉛室の運転条件 | `game/scripts/location_study.gd:216` | 表示文（`_build_lead_controls`） | なし |
-| `location_study.lead_chamber.tower_used` | 使う（%s） | `game/scripts/location_study.gd:228`<br>`game/scripts/location_study.gd:867` | 表示文（`_build_lead_controls`） | `%s` |
+| `location_study.lead_chamber.tower_used` | 使う（%s） | `game/scripts/location_study.gd:228`<br>`game/scripts/location_study.gd:872` | 表示文（`_build_lead_controls`） | `%s` |
 | `location_study.lead_chamber.glover_used` | 使う | `game/scripts/location_study.gd:223` | 選択肢（`_build_lead_controls`） | なし |
-| `location_study.request_construction.lead_chamber_scale` | 規模：基準の %s 倍（硫黄 %s kg/日） | `game/scripts/location_study.gd:785` | 選択肢（`request_construction`） | `%s`, `%s` ← `[str(factor), Bar.grouped("%.1f" % float(variant.sulfur_kg_per_day))]` |
-| `location_study.render_stage.above_operating_limit` | 推定の回収率が、この運転条件で届く上限を超えています。上限の値で計算しています。 | `game/scripts/location_study.gd:381`<br>`game/scripts/location_study.gd:628` | ラベル・本文（`_build_details`） | なし |
-| `location_study.render_stage.above_operating_limit_lead` | 推定の割合が、この運転条件で届く上限を超えています。上限の値で計算しています。 | `game/scripts/location_study.gd:621` | ラベル・本文（`_render_recovery_note`） | なし |
+| `location_study.request_construction.lead_chamber_scale` | 規模：基準の %s 倍（硫黄 %s kg/日） | `game/scripts/location_study.gd:790` | 選択肢（`request_construction`） | `%s`, `%s` ← `[str(factor), Bar.grouped("%.1f" % float(variant.sulfur_kg_per_day))]` |
+| `location_study.render_stage.above_operating_limit` | 推定の回収率が、この運転条件で届く上限を超えています。上限の値で計算しています。 | `game/scripts/location_study.gd:384`<br>`game/scripts/location_study.gd:633` | ラベル・本文（`_build_details`） | なし |
+| `location_study.render_stage.above_operating_limit_lead` | 推定の割合が、この運転条件で届く上限を超えています。上限の値で計算しています。 | `game/scripts/location_study.gd:626` | ラベル・本文（`_render_recovery_note`） | なし |
 
 ## notebook_bench
 
@@ -1338,30 +1338,33 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 | `regional_inventory.refresh.waiting` | 原料待ち | `game/scripts/regional_inventory.gd:10` | 表示文 | なし |
 | `regional_inventory.refresh.label` | 東 %.2f km・南 %.2f km | `game/scripts/regional_inventory.gd:81` | ラベル・本文（`refresh`） | `%.2f`, `%.2f` ← `[float(factory.get("x_m", 0))/1000.0, float(factory.get("z_m", 0))/1000.0]` |
 | `regional_inventory.refresh.label_2` | 製品 %s %s/日 | `game/scripts/regional_inventory.gd:82` | ラベル・本文（`refresh`） | `%s`, `%s` ← `[Formula.format_formula(str(factory.get("component", "Na2CO3")), 0), quantity(float(factory.get("product_kg_per_day", 0)))]` |
-| `regional_inventory.refresh.label_3` | 原料 %s %s/日 | `game/scripts/regional_inventory.gd:95` | ラベル・本文（`refresh`） | `%s`, `%s` ← `[stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))]` |
-| `regional_inventory.refresh.label_4` | 排出 %s %s/日 | `game/scripts/regional_inventory.gd:97` | ラベル・本文（`refresh`） | `%s`, `%s` ← `[stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))]` |
-| `regional_inventory.refresh.label_5` | アンモニア回収の運転条件 | `game/scripts/regional_inventory.gd:100` | ラベル・本文（`refresh`） | なし |
-| `regional_inventory.refresh.label_6` | 消石灰：化学量論量の %.2f 倍<br>温度：%.1f ℃<br>%s | `game/scripts/regional_inventory.gd:101` | ラベル・本文（`refresh`） | `%.2f`, `%.1f`, `%s` ← `[float(conditions.lime_stoichiometric_ratio), float(conditions.temperature_k)-273.15, ContactorPicker.design_text(conditions.get("contactor")) + ("" if conditions.get("contactor") is Dictionary else tr("regional_inventory.refresh.label_7") % int(conditions.stages))]` |
-| `regional_inventory.refresh.label_7` | <br>段数 %d | `game/scripts/regional_inventory.gd:101` | ラベル・本文（`refresh`） | `%d` ← `[float(conditions.lime_stoichiometric_ratio), float(conditions.temperature_k)-273.15, ContactorPicker.design_text(conditions.get("contactor")) + ("" if conditions.get("contactor") is Dictionary else tr("regional_inventory.refresh.label_7") % int(conditions.stages))]` |
-| `regional_inventory.refresh.label_8` | アンモニアの吸収<br> | `game/scripts/regional_inventory.gd:102` | ラベル・本文（`refresh`） | なし |
-| `regional_inventory.refresh.label_9` | 運転費 %s/日 | `game/scripts/regional_inventory.gd:104` | ラベル・本文（`refresh`） | `%s` ← `Bar.money(int(factory.get("operating_cost_per_day"` |
-| `regional_inventory.refresh.label_10` | %s が届いていません（%d 日間）。道路と調達先を確かめてください。 | `game/scripts/regional_inventory.gd:12`<br>`game/scripts/regional_inventory.gd:201`<br>`game/scripts/regional_inventory.gd:215`<br>`game/scripts/regional_inventory.gd:216` | 表示文 | `%s`, `%d` |
-| `regional_inventory.refresh.label_11` | 倉庫は空です。 | `game/scripts/regional_inventory.gd:107` | ラベル・本文（`refresh`） | なし |
-| `regional_inventory.refresh.label_12` | 品目       量       品質 | `game/scripts/regional_inventory.gd:109` | ラベル・本文（`refresh`） | なし |
-| `regional_inventory.refresh.text` | 品質：まだ測っていません | `game/scripts/regional_inventory.gd:113` | 表示文（`refresh`） | なし |
-| `regional_inventory.refresh.button` | 市場で売る | `game/scripts/regional_inventory.gd:121`<br>`game/scripts/regional_inventory.gd:258`<br>`game/scripts/regional_inventory.gd:262` | ボタン（`refresh`） | なし |
-| `regional_inventory.refresh.button_2` | 輸出商に売る | `game/scripts/regional_inventory.gd:124`<br>`game/scripts/regional_inventory.gd:168`<br>`game/scripts/regional_inventory.gd:172` | ボタン（`refresh`） | なし |
-| `regional_inventory.refresh.status_text` | %s %s を市場で売りました（%s）。 | `game/scripts/regional_inventory.gd:133` | 操作結果の表示（`refresh`） | `%s`, `%s`, `%s` ← `[Formula.format_formula(str(receipt.component), 0), quantity(float(receipt.mass_kg)), Bar.money(int(receipt.amount))]` |
-| `regional_inventory.refresh.status_text_2` | %s %s を輸出商に %s 銀で売りました。 | `game/scripts/regional_inventory.gd:137` | 操作結果の表示（`refresh`） | `%s`, `%s`, `%s` ← `[Formula.format_formula(str(export_receipt.component), 0), quantity(float(export_receipt.mass_kg)), Bar.grouped(str(int(export_receipt.amount)))]` |
-| `regional_inventory.sell_export.dialog_dialog_text` | %s %s を輸出商に売ります。買い取り価格は %s 銀/kg（地域の市場より安くなります）。 | `game/scripts/regional_inventory.gd:171` | 確認ダイアログの本文（`sell_export`） | `%s`, `%s`, `%s` ← `[Formula.format_formula(str(quote.component), 0), quantity(float(quote.mass_kg.value)), str(float(quote.base_price_per_kg)).trim_suffix(".0")]` |
-| `regional_inventory.sell_export.button` | 閉じる | `game/scripts/regional_inventory.gd:173`<br>`game/scripts/regional_inventory.gd:263` | ラベル・本文（`sell_export`） | なし |
-| `regional_inventory.sell_market.text` | この操作はいまはできません。 | `game/scripts/regional_inventory.gd:240`<br>`game/scripts/regional_inventory.gd:254`<br>`game/scripts/regional_inventory.gd:267` | エラー表示（`confirm_factory_command`） | なし |
-| `regional_inventory.sell_market.dialog_dialog_text` | %s %s を %s の市場で売ります。推定価格は %s（純度 %s）。運ぶのに %d 日かかります。 | `game/scripts/regional_inventory.gd:261` | 確認ダイアログの本文（`sell_market`） | `%s`, `%s`, `%s`, `%s`, `%s`, `%d` ← `[Formula.format_formula(str(quote.component), 0), quantity(float(quote.mass_kg.value)), RegionWorkspace.city_name(shown_region()), Bar.money(int(quote.amount)), "%.2f%%" % (float(quote.purity.value)*100), int(quote.transport_days)]` |
-| `regional_inventory.method_name.text` | アンモニア法 | `game/scripts/regional_inventory.gd:277` | 表示文（`method_name`） | なし |
-| `regional_inventory.method_name.text_2` | 硫酸塩法 | `game/scripts/regional_inventory.gd:277` | 表示文（`method_name`） | なし |
-| `regional_inventory.acid` | 硫酸（%s%%） | `game/scripts/regional_inventory.gd:290` | 表示文（`acid_text`） | `%s`, `%%` ← `("` |
-| `regional_inventory.nitre` | 硝石 | `game/scripts/regional_inventory.gd:284` | 表示文（`stream_name`） | なし |
-| `regional_inventory.cinder` | 焼鉱（酸化鉄） | `game/scripts/regional_inventory.gd:285` | 表示文（`stream_name`） | なし |
+| `regional_inventory.refresh.label_3` | 原料 %s %s/日 | `game/scripts/regional_inventory.gd:103` | ラベル・本文（`refresh`） | `%s`, `%s` ← `[stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))]` |
+| `regional_inventory.refresh.label_4` | 排出 %s %s/日 | `game/scripts/regional_inventory.gd:105` | ラベル・本文（`refresh`） | `%s`, `%s` ← `[stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))]` |
+| `regional_inventory.refresh.label_5` | アンモニア回収の運転条件 | `game/scripts/regional_inventory.gd:108` | ラベル・本文（`refresh`） | なし |
+| `regional_inventory.refresh.label_6` | 消石灰：化学量論量の %.2f 倍<br>温度：%.1f ℃<br>%s | `game/scripts/regional_inventory.gd:109` | ラベル・本文（`refresh`） | `%.2f`, `%.1f`, `%s` ← `[float(conditions.lime_stoichiometric_ratio), float(conditions.temperature_k)-273.15, ContactorPicker.design_text(conditions.get("contactor")) + ("" if conditions.get("contactor") is Dictionary else tr("regional_inventory.refresh.label_7") % int(conditions.stages))]` |
+| `regional_inventory.refresh.label_7` | <br>段数 %d | `game/scripts/regional_inventory.gd:109` | ラベル・本文（`refresh`） | `%d` ← `[float(conditions.lime_stoichiometric_ratio), float(conditions.temperature_k)-273.15, ContactorPicker.design_text(conditions.get("contactor")) + ("" if conditions.get("contactor") is Dictionary else tr("regional_inventory.refresh.label_7") % int(conditions.stages))]` |
+| `regional_inventory.refresh.label_8` | アンモニアの吸収<br> | `game/scripts/regional_inventory.gd:110` | ラベル・本文（`refresh`） | なし |
+| `regional_inventory.refresh.label_9` | 運転費 %s/日 | `game/scripts/regional_inventory.gd:112` | ラベル・本文（`refresh`） | `%s` ← `Bar.money(int(factory.get("operating_cost_per_day"` |
+| `regional_inventory.refresh.label_10` | %s が届いていません（%d 日間）。道路と調達先を確かめてください。 | `game/scripts/regional_inventory.gd:12`<br>`game/scripts/regional_inventory.gd:209`<br>`game/scripts/regional_inventory.gd:223`<br>`game/scripts/regional_inventory.gd:224` | 表示文 | `%s`, `%d` |
+| `regional_inventory.refresh.label_11` | 倉庫は空です。 | `game/scripts/regional_inventory.gd:115` | ラベル・本文（`refresh`） | なし |
+| `regional_inventory.refresh.label_12` | 品目       量       品質 | `game/scripts/regional_inventory.gd:117` | ラベル・本文（`refresh`） | なし |
+| `regional_inventory.refresh.text` | 品質：まだ測っていません | `game/scripts/regional_inventory.gd:121` | 表示文（`refresh`） | なし |
+| `regional_inventory.refresh.button` | 市場で売る | `game/scripts/regional_inventory.gd:129`<br>`game/scripts/regional_inventory.gd:266`<br>`game/scripts/regional_inventory.gd:270` | ボタン（`refresh`） | なし |
+| `regional_inventory.refresh.button_2` | 輸出商に売る | `game/scripts/regional_inventory.gd:132`<br>`game/scripts/regional_inventory.gd:176`<br>`game/scripts/regional_inventory.gd:180` | ボタン（`refresh`） | なし |
+| `regional_inventory.refresh.status_text` | %s %s を市場で売りました（%s）。 | `game/scripts/regional_inventory.gd:141` | 操作結果の表示（`refresh`） | `%s`, `%s`, `%s` ← `[Formula.format_formula(str(receipt.component), 0), quantity(float(receipt.mass_kg)), Bar.money(int(receipt.amount))]` |
+| `regional_inventory.refresh.status_text_2` | %s %s を輸出商に %s 銀で売りました。 | `game/scripts/regional_inventory.gd:145` | 操作結果の表示（`refresh`） | `%s`, `%s`, `%s` ← `[Formula.format_formula(str(export_receipt.component), 0), quantity(float(export_receipt.mass_kg)), Bar.grouped(str(int(export_receipt.amount)))]` |
+| `regional_inventory.sell_export.dialog_dialog_text` | %s %s を輸出商に売ります。買い取り価格は %s 銀/kg（地域の市場より安くなります）。 | `game/scripts/regional_inventory.gd:179` | 確認ダイアログの本文（`sell_export`） | `%s`, `%s`, `%s` ← `[Formula.format_formula(str(quote.component), 0), quantity(float(quote.mass_kg.value)), str(float(quote.base_price_per_kg)).trim_suffix(".0")]` |
+| `regional_inventory.sell_export.button` | 閉じる | `game/scripts/regional_inventory.gd:181`<br>`game/scripts/regional_inventory.gd:271` | ラベル・本文（`sell_export`） | なし |
+| `regional_inventory.sell_market.text` | この操作はいまはできません。 | `game/scripts/regional_inventory.gd:248`<br>`game/scripts/regional_inventory.gd:262`<br>`game/scripts/regional_inventory.gd:275` | エラー表示（`confirm_factory_command`） | なし |
+| `regional_inventory.sell_market.dialog_dialog_text` | %s %s を %s の市場で売ります。推定価格は %s（純度 %s）。運ぶのに %d 日かかります。 | `game/scripts/regional_inventory.gd:269` | 確認ダイアログの本文（`sell_market`） | `%s`, `%s`, `%s`, `%s`, `%s`, `%d` ← `[Formula.format_formula(str(quote.component), 0), quantity(float(quote.mass_kg.value)), RegionWorkspace.city_name(shown_region()), Bar.money(int(quote.amount)), "%.2f%%" % (float(quote.purity.value)*100), int(quote.transport_days)]` |
+| `regional_inventory.method_name.text` | アンモニア法 | `game/scripts/regional_inventory.gd:285` | 表示文（`method_name`） | なし |
+| `regional_inventory.method_name.text_2` | 硫酸塩法 | `game/scripts/regional_inventory.gd:285` | 表示文（`method_name`） | なし |
+| `regional_inventory.acid` | 硫酸（%s%%） | `game/scripts/regional_inventory.gd:298` | 表示文（`acid_text`） | `%s`, `%%` ← `("` |
+| `regional_inventory.nitre` | 硝石 | `game/scripts/regional_inventory.gd:292` | 表示文（`stream_name`） | なし |
+| `regional_inventory.cinder` | 焼鉱（酸化鉄） | `game/scripts/regional_inventory.gd:293` | 表示文（`stream_name`） | なし |
+| `regional_inventory.lead_conditions` | 鉛室の運転条件：室の容積 %s m³ ／ 室の温度 %s ℃ ／ 硝石 硫黄 100 に対して %s | `game/scripts/regional_inventory.gd:309` | 表示文（`lead_chamber_lines`） | `%s`, `%s`, `%s` ← `["%.1f" % float(work.chamber_volume_m3), "%.1f" % (float(conditions.chamber_temperature_k) - 273.15), "%.2f" % float(conditions.nitre_per_100_sulfur)]` |
+| `regional_inventory.lead_actual` | 実績の硫酸になった割合 %s%%（第 %d 日〜第 %d 日） | `game/scripts/regional_inventory.gd:323` | 表示文（`lead_chamber_lines`） | `%s`, `%%`, `%d`, `%d` ← `["%.1f" % (total / count * 100.0), first_day, last_day]` |
+| `regional_inventory.lead_actual_none` | 実績の硫酸になった割合：まだ運転の記録がありません | `game/scripts/regional_inventory.gd:321` | 表示文（`lead_chamber_lines`） | なし |
 
 ## research_notebook
 
@@ -1763,21 +1766,21 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 | `sulfuric_panel.calculate` | 硫酸になった割合を計算する | `game/scripts/research_notebook.gd:665`<br>`game/scripts/sulfuric_panel.gd:148` | 表示文（`operation_text`） | なし |
 | `sulfuric_panel.fraction_result` | 滴定で求めた酸 %s mol ／ 燃やした硫黄 %s mol ＝ %s%% | `game/scripts/sulfuric_panel.gd:398` | ラベル・本文（`refresh`） | `%s`, `%s`, `%s`, `%%` ← `["%.5f" % (float(fraction.value) * basis), "%.5f" % basis, _percent(float(fraction.value))]` |
 | `sulfuric_panel.titration_note` | 溶けたままの亜硫酸も酸として滴定に入ります。沈殿の確認と合わせて考えてください。 | `game/scripts/sulfuric_panel.gd:152` | ラベル・本文（`_build_bench`） | なし |
-| `sulfuric_panel.source` | 硫黄源 | `game/scripts/location_study.gd:213`<br>`game/scripts/location_study.gd:862`<br>`game/scripts/sulfuric_panel.gd:157` | 表示文（`_build_lead_controls`） | なし |
+| `sulfuric_panel.source` | 硫黄源 | `game/scripts/location_study.gd:213`<br>`game/scripts/location_study.gd:867`<br>`game/scripts/sulfuric_panel.gd:157` | 表示文（`_build_lead_controls`） | なし |
 | `sulfuric_panel.source_sulfur` | 自然硫黄 | `game/scripts/location_study.gd:215`<br>`game/scripts/sulfuric_panel.gd:158` | 選択肢（`_build_lead_controls`） | なし |
 | `sulfuric_panel.source_pyrite` | 黄鉄鉱 | `game/scripts/location_study.gd:215`<br>`game/scripts/sulfuric_panel.gd:159` | 選択肢（`_build_lead_controls`） | なし |
 | `sulfuric_panel.air` | 空気 理論量の {倍率} 倍 | `game/scripts/sulfuric_panel.gd:160` | 表示文（`_build_pilot`） | `{倍率}` |
 | `sulfuric_panel.pilot_nitre` | 硝石 硫黄 100 に対して {量} | `game/scripts/sulfuric_panel.gd:161` | 表示文（`_build_pilot`） | `{量}` |
-| `sulfuric_panel.chamber` | 室の容積 {値} m³ | `game/scripts/location_study.gd:869`<br>`game/scripts/sulfuric_panel.gd:162` | 表示文（`lead_design_text`） | `{値}` |
+| `sulfuric_panel.chamber` | 室の容積 {値} m³ | `game/scripts/location_study.gd:874`<br>`game/scripts/sulfuric_panel.gd:162` | 表示文（`lead_design_text`） | `{値}` |
 | `sulfuric_panel.chamber_temperature` | 室の温度 {温度} ℃ | `game/scripts/sulfuric_panel.gd:163` | 表示文（`_build_pilot`） | `{温度}` |
 | `sulfuric_panel.steam` | 水蒸気 理論量の {倍率} 倍 | `game/scripts/sulfuric_panel.gd:164` | 表示文（`_build_pilot`） | `{倍率}` |
-| `sulfuric_panel.glover` | 脱硝塔 | `game/scripts/location_study.gd:221`<br>`game/scripts/location_study.gd:863`<br>`game/scripts/sulfuric_panel.gd:166`<br>`game/scripts/sulfuric_panel.gd:169` | 表示文（`_build_lead_controls`） | なし |
+| `sulfuric_panel.glover` | 脱硝塔 | `game/scripts/location_study.gd:221`<br>`game/scripts/location_study.gd:868`<br>`game/scripts/sulfuric_panel.gd:166`<br>`game/scripts/sulfuric_panel.gd:169` | 表示文（`_build_lead_controls`） | なし |
 | `sulfuric_panel.glover_description` | 熱い炉のガスで酸を濃くし、酸に溶けた窒素酸化物をガスへ戻す塔。 | `game/scripts/sulfuric_panel.gd:167` | ラベル・本文（`_build_pilot`） | なし |
-| `sulfuric_panel.absorber` | 窒素酸化物の回収塔 | `game/scripts/location_study.gd:224`<br>`game/scripts/location_study.gd:868`<br>`game/scripts/research_notebook.gd:728`<br>`game/scripts/sulfuric_panel.gd:172`<br>`game/scripts/sulfuric_panel.gd:201` | ラベル・本文（`_build_lead_controls`） | なし |
+| `sulfuric_panel.absorber` | 窒素酸化物の回収塔 | `game/scripts/location_study.gd:224`<br>`game/scripts/location_study.gd:873`<br>`game/scripts/research_notebook.gd:728`<br>`game/scripts/sulfuric_panel.gd:172`<br>`game/scripts/sulfuric_panel.gd:201` | ラベル・本文（`_build_lead_controls`） | なし |
 | `sulfuric_panel.absorber_description` | 出口のガスを濃い硫酸に通し、窒素酸化物を取り戻す塔。 | `game/scripts/sulfuric_panel.gd:173` | ラベル・本文（`_build_pilot`） | なし |
 | `sulfuric_panel.tower_unused` | 使わない | `game/scripts/location_study.gd:223`<br>`game/scripts/location_study.gd:227`<br>`game/scripts/sulfuric_panel.gd:175` | 選択肢（`_build_lead_controls`） | なし |
-| `sulfuric_panel.prediction_unmeasured` | この条件で硫酸になる割合は、まだ測っていません。 | `game/scripts/location_study.gd:322`<br>`game/scripts/sulfuric_panel.gd:183`<br>`game/scripts/sulfuric_panel.gd:447` | 表示文（`lead_prediction_text`） | なし |
-| `sulfuric_panel.prediction_estimate` | あなたの記録からの推定：硫酸になる割合 %s%%（±%s）、硝石の消費 硫黄 100 に対して %s | `game/scripts/location_study.gd:319`<br>`game/scripts/sulfuric_panel.gd:443` | 表示文（`lead_prediction_text`） | `%s`, `%%`, `%s`, `%s` ← `["%.1f" % (float(prediction.conversion) * 100.0), "%.2f" % (float(prediction.standard_uncertainty) * 100.0), "%.2f" % float(prediction.nitre_per_100_sulfur)]` |
+| `sulfuric_panel.prediction_unmeasured` | この条件で硫酸になる割合は、まだ測っていません。 | `game/scripts/location_study.gd:325`<br>`game/scripts/sulfuric_panel.gd:183`<br>`game/scripts/sulfuric_panel.gd:447` | 表示文（`lead_prediction_text`） | なし |
+| `sulfuric_panel.prediction_estimate` | あなたの記録からの推定：硫酸になる割合 %s%%（±%s）、硝石の消費 硫黄 100 に対して %s | `game/scripts/location_study.gd:322`<br>`game/scripts/sulfuric_panel.gd:443` | 表示文（`lead_prediction_text`） | `%s`, `%%`, `%s`, `%s` ← `["%.1f" % (float(prediction.conversion) * 100.0), "%.2f" % (float(prediction.standard_uncertainty) * 100.0), "%.2f" % float(prediction.nitre_per_100_sulfur)]` |
 | `sulfuric_panel.water_short` | 水蒸気が足りません。室に白い結晶がたまり、硫酸になりません。 | `game/scripts/research_notebook.gd:709`<br>`game/scripts/sulfuric_panel.gd:190` | 表示文（`observation_text`） | なし |
 | `sulfuric_panel.result_conversion` | 硫酸になった割合 %s%%（±%s） | `game/scripts/sulfuric_panel.gd:404` | 表示文（`refresh`） | `%s`, `%%`, `%s` |
 | `sulfuric_panel.result_acid_strength` | 酸の濃度 %s%%（±%s） | `game/scripts/sulfuric_panel.gd:405` | 表示文（`refresh`） | `%s`, `%%`, `%s` |
@@ -1899,7 +1902,7 @@ Rust アダプタ（`crates/chemifacta-godot`）の「共通」の文言。表�
 | `RUST_COMMON_ERROR_INPUT` | この操作は受け付けられませんでした。入力した値を見直してください。 | アンモニア回収パネル・研究ノート・立地の比較<br>サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域の在庫・地図（環境）<br>惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/economy_session/acid.rs:72`<br>`crates/chemifacta-godot/src/economy_session/acid.rs:109`<br>`crates/chemifacta-godot/src/economy_session/acid.rs:127`<br>`crates/chemifacta-godot/src/economy_session/acid.rs:180`<br>`crates/chemifacta-godot/src/economy_session/acid.rs:190`<br>`crates/chemifacta-godot/src/economy_session/acid.rs:444`<br>`crates/chemifacta-godot/src/economy_session/regions.rs:318`<br>`crates/chemifacta-godot/src/economy_session/regions.rs:443`<br>`crates/chemifacta-godot/src/economy_session/regions.rs:635`<br>`crates/chemifacta-godot/src/economy_session/transport.rs:68`<br>`crates/chemifacta-godot/src/economy_session.rs:129`<br>`crates/chemifacta-godot/src/economy_session.rs:260`<br>`crates/chemifacta-godot/src/economy_session.rs:271`<br>`crates/chemifacta-godot/src/economy_session.rs:279`<br>`crates/chemifacta-godot/src/economy_session.rs:838`<br>`crates/chemifacta-godot/src/economy_session.rs:862`<br>`crates/chemifacta-godot/src/economy_session.rs:1116`<br>`crates/chemifacta-godot/src/economy_session.rs:1371`<br>`crates/chemifacta-godot/src/economy_session.rs:1378`<br>`crates/chemifacta-godot/src/economy_session.rs:1415`<br>`crates/chemifacta-godot/src/economy_session.rs:1436`<br>`crates/chemifacta-godot/src/economy_session.rs:1464`<br>`crates/chemifacta-godot/src/economy_session.rs:1490`<br>`crates/chemifacta-godot/src/economy_session.rs:2011`<br>`crates/chemifacta-godot/src/economy_session.rs:2013`<br>`crates/chemifacta-godot/src/economy_session.rs:2028`<br>`crates/chemifacta-godot/src/economy_session.rs:2044`<br>`crates/chemifacta-godot/src/economy_session.rs:2099`<br>`crates/chemifacta-godot/src/economy_session.rs:2109`<br>`crates/chemifacta-godot/src/economy_session.rs:2317`<br>`crates/chemifacta-godot/src/economy_session.rs:2497`<br>`crates/chemifacta-godot/src/economy_session.rs:2502`<br>`crates/chemifacta-godot/src/economy_session.rs:2697`<br>`crates/chemifacta-godot/src/planet_view.rs:82`<br>`crates/chemifacta-godot/src/planet_view.rs:99`<br>`crates/chemifacta-godot/src/recovery_session.rs:756`<br>`crates/chemifacta-godot/src/regional_view.rs:555`<br>`crates/chemifacta-godot/src/sulfuric_session.rs:850` | 操作・読込が受け付けられないときのエラー表示（`validate`） | なし |
 | `RUST_COMMON_ERROR_SAVE_VERSION` | この保存データは、このバージョンでは開けません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session/regions.rs:104`<br>`crates/chemifacta-godot/src/economy_session.rs:251`<br>`crates/chemifacta-godot/src/economy_session.rs:829`<br>`crates/chemifacta-godot/src/economy_session.rs:1220`<br>`crates/chemifacta-godot/src/economy_session.rs:1252`<br>`crates/chemifacta-godot/src/economy_session.rs:1410`<br>`crates/chemifacta-godot/src/economy_session.rs:1537`<br>`crates/chemifacta-godot/src/economy_session.rs:1704`<br>`crates/chemifacta-godot/src/economy_session.rs:1767`<br>`crates/chemifacta-godot/src/economy_session.rs:1775`<br>`crates/chemifacta-godot/src/economy_session.rs:2362` | 操作・読込が受け付けられないときのエラー表示（`planet_ref`） | なし |
 | `RUST_COMMON_ERROR_SAVE_LIMIT` | 保存サイズの上限を超えています。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:1556` | 操作・読込が受け付けられないときのエラー表示（`restore_json`） | なし |
-| `RUST_COMMON_ERROR_DATA` | データに問題が見つかりました。直前の保存から再開してください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域・地図（調査）<br>立地の比較<br>`crates/chemifacta-godot/src/economy_session/regions.rs:34`<br>`crates/chemifacta-godot/src/economy_session/transport.rs:145`<br>`crates/chemifacta-godot/src/economy_session.rs:1294`<br>`crates/chemifacta-godot/src/economy_session.rs:1926`<br>`crates/chemifacta-godot/src/economy_session.rs:2386`<br>`crates/chemifacta-godot/src/economy_session.rs:2440`<br>`crates/chemifacta-godot/src/economy_session.rs:2466`<br>`crates/chemifacta-godot/src/industry_session.rs:1545`<br>`crates/chemifacta-godot/src/world_session.rs:999` | 操作・読込が受け付けられないときのエラー表示（`analysis_days`） | なし |
+| `RUST_COMMON_ERROR_DATA` | データに問題が見つかりました。直前の保存から再開してください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域・地図（調査）<br>立地の比較<br>`crates/chemifacta-godot/src/economy_session/regions.rs:34`<br>`crates/chemifacta-godot/src/economy_session/transport.rs:145`<br>`crates/chemifacta-godot/src/economy_session.rs:1294`<br>`crates/chemifacta-godot/src/economy_session.rs:1926`<br>`crates/chemifacta-godot/src/economy_session.rs:2386`<br>`crates/chemifacta-godot/src/economy_session.rs:2440`<br>`crates/chemifacta-godot/src/economy_session.rs:2466`<br>`crates/chemifacta-godot/src/industry_session.rs:1548`<br>`crates/chemifacta-godot/src/world_session.rs:999` | 操作・読込が受け付けられないときのエラー表示（`analysis_days`） | なし |
 
 ## RUST_ECONOMY
 
@@ -1927,7 +1930,7 @@ Rust アダプタ（`crates/chemifacta-godot`）の「サンドボックスの�
 | `RUST_ECONOMY_ERROR_REAGENT_QUANTITY` | 使う量を、残量の範囲で指定してください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:2238`<br>`crates/chemifacta-godot/src/economy_session.rs:2356` | 操作・読込が受け付けられないときのエラー表示（`charge_reagents`） | なし |
 | `RUST_ECONOMY_ERROR_EQUIPMENT_LIMIT` | これ以上の設備は置けません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:2251`<br>`crates/chemifacta-godot/src/economy_session.rs:2364` | 操作・読込が受け付けられないときのエラー表示（`equipment_change_cost`） | なし |
 | `RUST_ECONOMY_ERROR_EXPORT_CAPACITY` | 輸出商はこれ以上買い取れません（今月の上限 {monthly_cap_kg:.3} kg）。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:2278`<br>`crates/chemifacta-godot/src/economy_session.rs:2375` | 操作・読込が受け付けられないときのエラー表示（`econ_error`） | `{monthly_cap_kg:.3}` ← `format!("{monthly_cap_kg:.3}")` |
-| `RUST_ECONOMY_ERROR_EXPORT_NOT_BOUGHT` | %s の輸出商は %s を買い取りません。港までの運賃が、遠くの市場での値段を上回るためです。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:2275`<br>`crates/chemifacta-godot/src/economy_session.rs:2326`<br>`crates/chemifacta-godot/src/economy_session.rs:2369`<br>`game/scripts/regional_inventory.gd:158` | 操作・読込が受け付けられないときのエラー表示（`econ_error`） | `%s`, `%s` |
+| `RUST_ECONOMY_ERROR_EXPORT_NOT_BOUGHT` | %s の輸出商は %s を買い取りません。港までの運賃が、遠くの市場での値段を上回るためです。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:2275`<br>`crates/chemifacta-godot/src/economy_session.rs:2326`<br>`crates/chemifacta-godot/src/economy_session.rs:2369`<br>`game/scripts/regional_inventory.gd:166` | 操作・読込が受け付けられないときのエラー表示（`econ_error`） | `%s`, `%s` |
 | `RUST_ECONOMY_ERROR_FUNDS` | 資金が足りません（必要 {} 銀 ／ 現在 {} 銀）。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/economy_session.rs:2285`<br>`crates/chemifacta-godot/src/economy_session.rs:2373`<br>`crates/chemifacta-godot/src/economy_session.rs:3359`<br>`crates/chemifacta-godot/src/planet_view.rs:107`<br>`crates/chemifacta-godot/src/translation.rs:262`<br>`crates/chemifacta-godot/src/translation.rs:264` | 操作・読込が受け付けられないときのエラー表示（`econ_error`） | `{}`, `{}` ← `grouped_money(required).to_string()`, `grouped_money(available).to_string()` |
 | `RUST_ECONOMY_ERROR_CITY_MISSING` | この地域には取引できる都市がありません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域・地図（調査）<br>`crates/chemifacta-godot/src/economy_session.rs:2346`<br>`crates/chemifacta-godot/src/world_session.rs:1155` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
 | `RUST_ECONOMY_ERROR_TRANSPORT_ROAD` | 運ぶ道がありません。道路をつないでください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域・地図（調査）<br>`crates/chemifacta-godot/src/economy_session.rs:2348`<br>`crates/chemifacta-godot/src/world_session.rs:1164` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
@@ -1950,64 +1953,64 @@ Rust アダプタ（`crates/chemifacta-godot`）の「立地の比較」の文�
 
 | キー | 現在の文言 | 画面と場所（ファイル:行） | 表示される状況 | 差し込みの変数 |
 |---|---|---|---|---|
-| `RUST_INDUSTRY_ROUTE_SULFATE` | 硫酸塩法 | 地域の在庫・地図（環境）<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1462`<br>`crates/chemifacta-godot/src/industry_session.rs:2515`<br>`crates/chemifacta-godot/src/regional_view.rs:194` | 製法の名前（`route_label`） | なし |
-| `RUST_INDUSTRY_ROUTE_AMMONIA` | アンモニア法 | 地域の在庫・地図（環境）<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1463`<br>`crates/chemifacta-godot/src/industry_session.rs:2516`<br>`crates/chemifacta-godot/src/regional_view.rs:195` | 製法の名前（`route_label`） | なし |
-| `RUST_INDUSTRY_ROUTE_LEAD_CHAMBER` | 鉛室法 | 地域の在庫・地図（環境）<br>`crates/chemifacta-godot/src/regional_view.rs:198`<br>`game/scripts/location_study.gd:639`<br>`game/scripts/region_map.gd:863`<br>`game/scripts/region_world.gd:357`<br>`game/scripts/regional_inventory.gd:276` | 製法の名前（`method_name`） | なし |
+| `RUST_INDUSTRY_ROUTE_SULFATE` | 硫酸塩法 | 地域の在庫・地図（環境）<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1465`<br>`crates/chemifacta-godot/src/industry_session.rs:2518`<br>`crates/chemifacta-godot/src/regional_view.rs:194` | 製法の名前（`route_label`） | なし |
+| `RUST_INDUSTRY_ROUTE_AMMONIA` | アンモニア法 | 地域の在庫・地図（環境）<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1466`<br>`crates/chemifacta-godot/src/industry_session.rs:2519`<br>`crates/chemifacta-godot/src/regional_view.rs:195` | 製法の名前（`route_label`） | なし |
+| `RUST_INDUSTRY_ROUTE_LEAD_CHAMBER` | 鉛室法 | 地域の在庫・地図（環境）<br>`crates/chemifacta-godot/src/regional_view.rs:198`<br>`game/scripts/location_study.gd:644`<br>`game/scripts/region_map.gd:863`<br>`game/scripts/region_world.gd:357`<br>`game/scripts/regional_inventory.gd:284` | 製法の名前（`method_name`） | なし |
 | `RUST_INDUSTRY_ERROR_RECOVERY` | アンモニアの回収率は 0〜100% の範囲で指定してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:77` | 操作・読込が受け付けられないときのエラー表示（`validate`） | なし |
 | `RUST_INDUSTRY_ERROR_ROUTE` | 製法を選び直してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:81` | 操作・読込が受け付けられないときのエラー表示（`validate`） | なし |
 | `RUST_INDUSTRY_ERROR_ACID` | 硫酸の入手方法を選び直してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:85` | 操作・読込が受け付けられないときのエラー表示（`validate`） | なし |
 | `RUST_INDUSTRY_ERROR_DISPOSAL` | 処分先を選び直してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:89` | 操作・読込が受け付けられないときのエラー表示（`validate`） | なし |
 | `RUST_INDUSTRY_ERROR_AMMONIA_PRICE` | アンモニアの単価は 0〜10億の範囲で指定してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:93` | 操作・読込が受け付けられないときのエラー表示（`validate`） | なし |
-| `RUST_INDUSTRY_NOTE_CANDIDATE_COMPARISON` | ここに挙げた候補地どうしの比較です。地域のすべての場所を調べたものではありません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:330` | 画面の注記（モデルの前提・制約）（`evaluate_at`） | なし |
-| `RUST_INDUSTRY_NOTE_PROVISIONAL_ECONOMY` | 価格と道路は、比較のために現在の状態で固定しています。建設費・需給・在庫の変化は含めていません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:331` | 画面の注記（モデルの前提・制約）（`evaluate_at`） | なし |
-| `RUST_INDUSTRY_NOTE_REFINING_BOUNDARY` | 原料の精製は比較に含めていません。分析値は、供給できるかの判定にだけ使います。実際の品位による採掘・精製費も含めていません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:332` | 画面の注記（モデルの前提・制約）（`evaluate_at`） | なし |
-| `RUST_INDUSTRY_NOTE_DISPOSAL_BOUNDARY` | 敷地内での処分は、すべての候補で同じ単価として扱います。処分の容量と排水の環境への影響は含めていません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:333` | 画面の注記（モデルの前提・制約）（`evaluate_at`） | なし |
-| `RUST_INDUSTRY_NOTE_EMISSIONS_BOUNDARY` | 二酸化炭素（CO2）は工程からの排出量です。輸送の排出係数がないため、輸送で出る分は含めていません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:334` | 画面の注記（モデルの前提・制約）（`evaluate_at`） | なし |
-| `RUST_INDUSTRY_NOTE_ACID_APPROXIMATION` | 現地での硫酸製造は、原料が完全に反応するものとして大まかに見積もっています。排熱の利用による燃料・費用の減りは含めていません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:335` | 画面の注記（モデルの前提・制約）（`evaluate_at`） | なし |
-| `RUST_INDUSTRY_ERROR_CANDIDATES_MISSING` | 比べられる候補地がありません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:399` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
-| `RUST_INDUSTRY_ERROR_SHORE_MISSING` | 湖岸が見つかりません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:419`<br>`crates/chemifacta-godot/src/industry_session.rs:433` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
-| `RUST_INDUSTRY_ERROR_PATH_POSITION` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:590` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
-| `RUST_INDUSTRY_ERROR_WATER_PATH` | 取水の管を引けません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:678` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
-| `RUST_INDUSTRY_TOPOLOGY_SOURCE` | 比較のために仮に引いた道路です。公開されている地形・湖岸・都市・河川にもとづきます。資源への支線は、調査報告のある地点にだけ引いています。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:776` | 地図の出典（`map_view`） | なし |
-| `RUST_INDUSTRY_ERROR_QUOTE_MISSING` | 輸送費の見積りがありません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1181` | 操作・読込が受け付けられないときのエラー表示（`candidate_view`） | なし |
-| `RUST_INDUSTRY_ERROR_LINK_MISSING` | 輸送の経路がありません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1202` | 操作・読込が受け付けられないときのエラー表示（`route_points`） | なし |
-| `RUST_INDUSTRY_ERROR_LINK_DIRECTION` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1206` | 操作・読込が受け付けられないときのエラー表示（`route_points`） | なし |
-| `RUST_INDUSTRY_ERROR_SOURCE_MISSING` | 輸送の出発地がありません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:724`<br>`crates/chemifacta-godot/src/industry_session.rs:1225` | 操作・読込が受け付けられないときのエラー表示（`routed_over`） | なし |
-| `RUST_INDUSTRY_COMPARISON_UNAVAILABLE` | 調べたの供給元につながる輸送経路が足りず、回収前後の最安案を比べられません。調べていない供給元は使いません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1280` | 比較結果の説明文（`explain`） | なし |
-| `RUST_INDUSTRY_COMPARISON_RECOVERY` | アンモニアの回収率（あなたの記録からの推定）：研究前 {} ／ 研究後 {}。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1260`<br>`crates/chemifacta-godot/src/industry_session.rs:2635`<br>`crates/chemifacta-godot/src/industry_session.rs:3259` | 比較結果の説明文（`recovery_sentence`） | `{}`, `{}` ← `before`, `after` |
-| `RUST_INDUSTRY_SOLVAY_UNESTIMATED` | アンモニア法の費用は、この条件の回収率を測るまで見積もれません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1275`<br>`crates/chemifacta-godot/src/industry_session.rs:1312`<br>`crates/chemifacta-godot/src/industry_session.rs:3181` | Rust から返る表示文（`explain`） | なし |
-| `RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE` | {:.2}%（±{:.2}%） | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1242`<br>`crates/chemifacta-godot/src/industry_session.rs:2672`<br>`crates/chemifacta-godot/src/industry_session.rs:3337`<br>`crates/chemifacta-godot/src/industry_session.rs:3451` | Rust から返る表示文（`recorded_recovery_text`） | `{:.2}`, `{:.2}` ← `format!("{:.2}", fraction * 100.0)`, `format!("{:.2}", uncertainty * 100.0)` |
-| `RUST_INDUSTRY_RECOVERY_UNMEASURED` | まだ測っていません | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1256`<br>`crates/chemifacta-godot/src/industry_session.rs:2639`<br>`crates/chemifacta-godot/src/industry_session.rs:3253` | Rust から返る表示文（`recovery_sentence`） | なし |
-| `RUST_INDUSTRY_COMPARISON_SUMMARY` | 最安案は {}・{}（候補 {}）→ {}・{}（候補 {}）。費用 {} → {} 銀/t。燃料 {:.3} → {:.3} GJ/t。補給アンモニアの購入費 {} → {} 銀/t。{} | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1316`<br>`crates/chemifacta-godot/src/industry_session.rs:2566` | 比較結果の説明文（`explain`） | `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{:.3}`, `{:.3}`, `{}`, `{}`, `{}` ← `route_label(a.route).to_string()`, `acid_label(a.acid_supply).to_string()`, `format!("{}", a.site.0)`, `route_label(b.route).to_string()`, `acid_label(b.acid_supply).to_string()`, `format!("{}", b.site.0)`, `grouped_money(format!("{:.0}", a.total_cost_per_t)).to_string()`, `grouped_money(format!("{:.0}", b.total_cost_per_t)).to_string()`, `format!("{:.3}", a.fuel_energy_gj_per_t)`, `format!("{:.3}", b.fuel_energy_gj_per_t)`, `grouped_money(format!("{:.0}", a.costs["makeup:ammonia"])).to_string()`, `grouped_money(format!("{:.0}", b.costs["makeup:ammonia"])).to_string()`, `(if a.site == b.site { crate::translation::source("RUST_INDUSTRY_COMPARISON_NO_RELOCATION") } else { crate::translation::source("RUST_INDUSTRY_COMPARISON_RELOCATION") }) .to_string()` |
-| `RUST_INDUSTRY_COMPARISON_NO_RELOCATION` | この条件では、最安の候補地は変わりません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1345` | 比較結果の説明文（`explain`） | なし |
-| `RUST_INDUSTRY_COMPARISON_RELOCATION` | この条件では、最安の候補地が変わります。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1347` | 比較結果の説明文（`explain`） | なし |
-| `RUST_INDUSTRY_FLOW_NONE` | 搬入なし（0 kg/t、輸送費 0 銀/t） | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1364` | 比較結果の説明文（物質ごとの行）（`explain`） | なし |
-| `RUST_INDUSTRY_FLOW_SUMMARY` | {:.3} kg/t・実際の経路 {:.3} km・輸送費 {} 銀/t | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1367`<br>`crates/chemifacta-godot/src/industry_session.rs:2508` | 比較結果の説明文（物質ごとの行）（`explain`） | `{:.3}`, `{:.3}`, `{}` ← `format!("{:.3}", t.demand.mass_kg_per_t)`, `format!("{:.3}", t.distance_km)`, `grouped_money(format!("{:.0}", t.cost_per_t)).to_string()` |
-| `RUST_INDUSTRY_FREIGHT_TOTAL` | <br>輸送費の合計は {} → {} 銀/t。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1405` | 比較結果の説明文（輸送費）（`explain`） | `{}`, `{}` ← `grouped_money(format!("{freight_before:.0}")).to_string()`, `grouped_money(format!("{freight_after:.0}")).to_string()` |
-| `RUST_INDUSTRY_FREIGHT_TRADEOFF` | 代わりに、{}の輸送費は増えます。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1419` | 比較結果の説明文（輸送費）（`explain`） | `{}` ← `increased .join(crate::translation::source("RUST_INDUSTRY_LIST_SEPARATOR")) .to_string()` |
-| `RUST_INDUSTRY_COMPARISON_BASIS` | 原料・湿った廃棄物・製品の量と、実際の経路、購入・処分の単価から合算しています。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1428` | 比較結果の説明文（`explain`） | なし |
-| `RUST_INDUSTRY_ACID_PURCHASED` | 購入硫酸 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1468`<br>`crates/chemifacta-godot/src/industry_session.rs:1512` | 硫酸の供給方法の名前（`acid_label`） | なし |
-| `RUST_INDUSTRY_ACID_ONSITE` | 現地製酸 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1469` | 硫酸の供給方法の名前（`acid_label`） | なし |
-| `RUST_INDUSTRY_ACID_NONE` | 硫酸不要 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1470` | 硫酸の供給方法の名前（`acid_label`） | なし |
-| `RUST_INDUSTRY_MATERIAL_DRY_SALT` | 乾燥食塩 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1504` | 物質の名前（`material_label`） | なし |
-| `RUST_INDUSTRY_MATERIAL_WET_BRINE` | 鹹水（水を含む全量） | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1505`<br>`crates/chemifacta-godot/src/industry_session.rs:2510` | 物質の名前（`material_label`） | なし |
-| `RUST_INDUSTRY_MATERIAL_LIMESTONE` | 石灰石 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1506`<br>`crates/chemifacta-godot/src/industry_session.rs:2511` | 物質の名前（`material_label`） | なし |
-| `RUST_INDUSTRY_MATERIAL_REDUCING_CARBON` | 還元炭素 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1508` | 物質の名前（`material_label`） | なし |
-| `RUST_INDUSTRY_MATERIAL_FUEL_CARBON` | 燃料炭素 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1510` | 物質の名前（`material_label`） | なし |
-| `RUST_INDUSTRY_MATERIAL_WATER` | 別途供給水 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1511` | 物質の名前（`material_label`） | なし |
-| `RUST_INDUSTRY_MATERIAL_SULFUR` | 硫黄 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1513`<br>`crates/chemifacta-godot/src/industry_session.rs:2512` | 物質の名前（`material_label`） | なし |
-| `RUST_INDUSTRY_MATERIAL_AMMONIA_MAKEUP` | アンモニア補給 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1514` | 物質の名前（`material_label`） | なし |
-| `RUST_INDUSTRY_MATERIAL_CO2_MAKEUP` | 二酸化炭素補給 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1515` | 物質の名前（`material_label`） | なし |
-| `RUST_INDUSTRY_MATERIAL_PRODUCT` | 製品出荷 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1516` | 物質の名前（`material_label`） | なし |
-| `RUST_INDUSTRY_MATERIAL_SOLID_WASTE` | 固体残渣 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1517` | 物質の名前（`material_label`） | なし |
-| `RUST_INDUSTRY_MATERIAL_LIQUID_WASTE` | 水を含む廃液 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1518` | 物質の名前（`material_label`） | なし |
-| `RUST_INDUSTRY_MATERIAL_RECOVERED_ACID` | 回収塩酸 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1520` | 物質の名前（`material_label`） | なし |
-| `RUST_INDUSTRY_ERROR_NOT_STARTED` | 先に立地の比較を始めてください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1581`<br>`crates/chemifacta-godot/src/industry_session.rs:1607`<br>`crates/chemifacta-godot/src/industry_session.rs:1640`<br>`crates/chemifacta-godot/src/industry_session.rs:1702`<br>`crates/chemifacta-godot/src/industry_session.rs:1721` | 操作・読込が受け付けられないときのエラー表示（`synchronize_world`） | なし |
-| `RUST_INDUSTRY_ERROR_OPTION_NAME` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1790` | 操作・読込が受け付けられないときのエラー表示（`parse_options`） | なし |
-| `RUST_INDUSTRY_ERROR_OPTION_NUMBER` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1808` | 操作・読込が受け付けられないときのエラー表示（`parse_options`） | なし |
-| `RUST_INDUSTRY_ERROR_OPTION_TYPE` | 条件「{key}」の値が正しくありません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1815` | 操作・読込が受け付けられないときのエラー表示（`parse_options`） | `{key}` ← `key.to_string()` |
-| `RUST_INDUSTRY_FLOW_COMPARISON` | <br>{}：{} → {}。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1381` | 比較結果の説明文（物質ごとの行）（`explain`） | `{}`, `{}`, `{}` ← `material_label(material).to_string()`, `describe(a).to_string()`, `describe(b).to_string()` |
-| `RUST_INDUSTRY_LIST_SEPARATOR` | ・ | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1423` | 列挙の区切り（`explain`） | なし |
+| `RUST_INDUSTRY_NOTE_CANDIDATE_COMPARISON` | ここに挙げた候補地どうしの比較です。地域のすべての場所を調べたものではありません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:333` | 画面の注記（モデルの前提・制約）（`evaluate_at`） | なし |
+| `RUST_INDUSTRY_NOTE_PROVISIONAL_ECONOMY` | 価格と道路は、比較のために現在の状態で固定しています。建設費・需給・在庫の変化は含めていません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:334` | 画面の注記（モデルの前提・制約）（`evaluate_at`） | なし |
+| `RUST_INDUSTRY_NOTE_REFINING_BOUNDARY` | 原料の精製は比較に含めていません。分析値は、供給できるかの判定にだけ使います。実際の品位による採掘・精製費も含めていません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:335` | 画面の注記（モデルの前提・制約）（`evaluate_at`） | なし |
+| `RUST_INDUSTRY_NOTE_DISPOSAL_BOUNDARY` | 敷地内での処分は、すべての候補で同じ単価として扱います。処分の容量と排水の環境への影響は含めていません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:336` | 画面の注記（モデルの前提・制約）（`evaluate_at`） | なし |
+| `RUST_INDUSTRY_NOTE_EMISSIONS_BOUNDARY` | 二酸化炭素（CO2）は工程からの排出量です。輸送の排出係数がないため、輸送で出る分は含めていません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:337` | 画面の注記（モデルの前提・制約）（`evaluate_at`） | なし |
+| `RUST_INDUSTRY_NOTE_ACID_APPROXIMATION` | 現地での硫酸製造は、原料が完全に反応するものとして大まかに見積もっています。排熱の利用による燃料・費用の減りは含めていません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:338` | 画面の注記（モデルの前提・制約）（`evaluate_at`） | なし |
+| `RUST_INDUSTRY_ERROR_CANDIDATES_MISSING` | 比べられる候補地がありません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:402` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
+| `RUST_INDUSTRY_ERROR_SHORE_MISSING` | 湖岸が見つかりません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:422`<br>`crates/chemifacta-godot/src/industry_session.rs:436` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
+| `RUST_INDUSTRY_ERROR_PATH_POSITION` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:593` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
+| `RUST_INDUSTRY_ERROR_WATER_PATH` | 取水の管を引けません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:681` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
+| `RUST_INDUSTRY_TOPOLOGY_SOURCE` | 比較のために仮に引いた道路です。公開されている地形・湖岸・都市・河川にもとづきます。資源への支線は、調査報告のある地点にだけ引いています。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:779` | 地図の出典（`map_view`） | なし |
+| `RUST_INDUSTRY_ERROR_QUOTE_MISSING` | 輸送費の見積りがありません。 | 立地の比較<br>`crates/chemifacta-godot/src/economy_session/acid.rs:586`<br>`crates/chemifacta-godot/src/industry_session.rs:1184` | 操作・読込が受け付けられないときのエラー表示（`compare_lead_chamber_sites_in`） | なし |
+| `RUST_INDUSTRY_ERROR_LINK_MISSING` | 輸送の経路がありません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1205` | 操作・読込が受け付けられないときのエラー表示（`route_points`） | なし |
+| `RUST_INDUSTRY_ERROR_LINK_DIRECTION` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1209` | 操作・読込が受け付けられないときのエラー表示（`route_points`） | なし |
+| `RUST_INDUSTRY_ERROR_SOURCE_MISSING` | 輸送の出発地がありません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:727`<br>`crates/chemifacta-godot/src/industry_session.rs:1228` | 操作・読込が受け付けられないときのエラー表示（`routed_over`） | なし |
+| `RUST_INDUSTRY_COMPARISON_UNAVAILABLE` | 調べたの供給元につながる輸送経路が足りず、回収前後の最安案を比べられません。調べていない供給元は使いません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1283` | 比較結果の説明文（`explain`） | なし |
+| `RUST_INDUSTRY_COMPARISON_RECOVERY` | アンモニアの回収率（あなたの記録からの推定）：研究前 {} ／ 研究後 {}。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1263`<br>`crates/chemifacta-godot/src/industry_session.rs:2638`<br>`crates/chemifacta-godot/src/industry_session.rs:3262` | 比較結果の説明文（`recovery_sentence`） | `{}`, `{}` ← `before`, `after` |
+| `RUST_INDUSTRY_SOLVAY_UNESTIMATED` | アンモニア法の費用は、この条件の回収率を測るまで見積もれません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1278`<br>`crates/chemifacta-godot/src/industry_session.rs:1315`<br>`crates/chemifacta-godot/src/industry_session.rs:3184` | Rust から返る表示文（`explain`） | なし |
+| `RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE` | {:.2}%（±{:.2}%） | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1245`<br>`crates/chemifacta-godot/src/industry_session.rs:2675`<br>`crates/chemifacta-godot/src/industry_session.rs:3340`<br>`crates/chemifacta-godot/src/industry_session.rs:3454` | Rust から返る表示文（`recorded_recovery_text`） | `{:.2}`, `{:.2}` ← `format!("{:.2}", fraction * 100.0)`, `format!("{:.2}", uncertainty * 100.0)` |
+| `RUST_INDUSTRY_RECOVERY_UNMEASURED` | まだ測っていません | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1259`<br>`crates/chemifacta-godot/src/industry_session.rs:2642`<br>`crates/chemifacta-godot/src/industry_session.rs:3256` | Rust から返る表示文（`recovery_sentence`） | なし |
+| `RUST_INDUSTRY_COMPARISON_SUMMARY` | 最安案は {}・{}（候補 {}）→ {}・{}（候補 {}）。費用 {} → {} 銀/t。燃料 {:.3} → {:.3} GJ/t。補給アンモニアの購入費 {} → {} 銀/t。{} | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1319`<br>`crates/chemifacta-godot/src/industry_session.rs:2569` | 比較結果の説明文（`explain`） | `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{:.3}`, `{:.3}`, `{}`, `{}`, `{}` ← `route_label(a.route).to_string()`, `acid_label(a.acid_supply).to_string()`, `format!("{}", a.site.0)`, `route_label(b.route).to_string()`, `acid_label(b.acid_supply).to_string()`, `format!("{}", b.site.0)`, `grouped_money(format!("{:.0}", a.total_cost_per_t)).to_string()`, `grouped_money(format!("{:.0}", b.total_cost_per_t)).to_string()`, `format!("{:.3}", a.fuel_energy_gj_per_t)`, `format!("{:.3}", b.fuel_energy_gj_per_t)`, `grouped_money(format!("{:.0}", a.costs["makeup:ammonia"])).to_string()`, `grouped_money(format!("{:.0}", b.costs["makeup:ammonia"])).to_string()`, `(if a.site == b.site { crate::translation::source("RUST_INDUSTRY_COMPARISON_NO_RELOCATION") } else { crate::translation::source("RUST_INDUSTRY_COMPARISON_RELOCATION") }) .to_string()` |
+| `RUST_INDUSTRY_COMPARISON_NO_RELOCATION` | この条件では、最安の候補地は変わりません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1348` | 比較結果の説明文（`explain`） | なし |
+| `RUST_INDUSTRY_COMPARISON_RELOCATION` | この条件では、最安の候補地が変わります。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1350` | 比較結果の説明文（`explain`） | なし |
+| `RUST_INDUSTRY_FLOW_NONE` | 搬入なし（0 kg/t、輸送費 0 銀/t） | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1367` | 比較結果の説明文（物質ごとの行）（`explain`） | なし |
+| `RUST_INDUSTRY_FLOW_SUMMARY` | {:.3} kg/t・実際の経路 {:.3} km・輸送費 {} 銀/t | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1370`<br>`crates/chemifacta-godot/src/industry_session.rs:2511` | 比較結果の説明文（物質ごとの行）（`explain`） | `{:.3}`, `{:.3}`, `{}` ← `format!("{:.3}", t.demand.mass_kg_per_t)`, `format!("{:.3}", t.distance_km)`, `grouped_money(format!("{:.0}", t.cost_per_t)).to_string()` |
+| `RUST_INDUSTRY_FREIGHT_TOTAL` | <br>輸送費の合計は {} → {} 銀/t。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1408` | 比較結果の説明文（輸送費）（`explain`） | `{}`, `{}` ← `grouped_money(format!("{freight_before:.0}")).to_string()`, `grouped_money(format!("{freight_after:.0}")).to_string()` |
+| `RUST_INDUSTRY_FREIGHT_TRADEOFF` | 代わりに、{}の輸送費は増えます。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1422` | 比較結果の説明文（輸送費）（`explain`） | `{}` ← `increased .join(crate::translation::source("RUST_INDUSTRY_LIST_SEPARATOR")) .to_string()` |
+| `RUST_INDUSTRY_COMPARISON_BASIS` | 原料・湿った廃棄物・製品の量と、実際の経路、購入・処分の単価から合算しています。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1431` | 比較結果の説明文（`explain`） | なし |
+| `RUST_INDUSTRY_ACID_PURCHASED` | 購入硫酸 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1471`<br>`crates/chemifacta-godot/src/industry_session.rs:1515` | 硫酸の供給方法の名前（`acid_label`） | なし |
+| `RUST_INDUSTRY_ACID_ONSITE` | 現地製酸 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1472` | 硫酸の供給方法の名前（`acid_label`） | なし |
+| `RUST_INDUSTRY_ACID_NONE` | 硫酸不要 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1473` | 硫酸の供給方法の名前（`acid_label`） | なし |
+| `RUST_INDUSTRY_MATERIAL_DRY_SALT` | 乾燥食塩 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1507` | 物質の名前（`material_label`） | なし |
+| `RUST_INDUSTRY_MATERIAL_WET_BRINE` | 鹹水（水を含む全量） | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1508`<br>`crates/chemifacta-godot/src/industry_session.rs:2513` | 物質の名前（`material_label`） | なし |
+| `RUST_INDUSTRY_MATERIAL_LIMESTONE` | 石灰石 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1509`<br>`crates/chemifacta-godot/src/industry_session.rs:2514` | 物質の名前（`material_label`） | なし |
+| `RUST_INDUSTRY_MATERIAL_REDUCING_CARBON` | 還元炭素 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1511` | 物質の名前（`material_label`） | なし |
+| `RUST_INDUSTRY_MATERIAL_FUEL_CARBON` | 燃料炭素 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1513` | 物質の名前（`material_label`） | なし |
+| `RUST_INDUSTRY_MATERIAL_WATER` | 別途供給水 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1514` | 物質の名前（`material_label`） | なし |
+| `RUST_INDUSTRY_MATERIAL_SULFUR` | 硫黄 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1516`<br>`crates/chemifacta-godot/src/industry_session.rs:2515` | 物質の名前（`material_label`） | なし |
+| `RUST_INDUSTRY_MATERIAL_AMMONIA_MAKEUP` | アンモニア補給 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1517` | 物質の名前（`material_label`） | なし |
+| `RUST_INDUSTRY_MATERIAL_CO2_MAKEUP` | 二酸化炭素補給 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1518` | 物質の名前（`material_label`） | なし |
+| `RUST_INDUSTRY_MATERIAL_PRODUCT` | 製品出荷 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1519` | 物質の名前（`material_label`） | なし |
+| `RUST_INDUSTRY_MATERIAL_SOLID_WASTE` | 固体残渣 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1520` | 物質の名前（`material_label`） | なし |
+| `RUST_INDUSTRY_MATERIAL_LIQUID_WASTE` | 水を含む廃液 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1521` | 物質の名前（`material_label`） | なし |
+| `RUST_INDUSTRY_MATERIAL_RECOVERED_ACID` | 回収塩酸 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1523` | 物質の名前（`material_label`） | なし |
+| `RUST_INDUSTRY_ERROR_NOT_STARTED` | 先に立地の比較を始めてください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1584`<br>`crates/chemifacta-godot/src/industry_session.rs:1610`<br>`crates/chemifacta-godot/src/industry_session.rs:1643`<br>`crates/chemifacta-godot/src/industry_session.rs:1705`<br>`crates/chemifacta-godot/src/industry_session.rs:1724` | 操作・読込が受け付けられないときのエラー表示（`synchronize_world`） | なし |
+| `RUST_INDUSTRY_ERROR_OPTION_NAME` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1793` | 操作・読込が受け付けられないときのエラー表示（`parse_options`） | なし |
+| `RUST_INDUSTRY_ERROR_OPTION_NUMBER` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1811` | 操作・読込が受け付けられないときのエラー表示（`parse_options`） | なし |
+| `RUST_INDUSTRY_ERROR_OPTION_TYPE` | 条件「{key}」の値が正しくありません。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1818` | 操作・読込が受け付けられないときのエラー表示（`parse_options`） | `{key}` ← `key.to_string()` |
+| `RUST_INDUSTRY_FLOW_COMPARISON` | <br>{}：{} → {}。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1384` | 比較結果の説明文（物質ごとの行）（`explain`） | `{}`, `{}`, `{}` ← `material_label(material).to_string()`, `describe(a).to_string()`, `describe(b).to_string()` |
+| `RUST_INDUSTRY_LIST_SEPARATOR` | ・ | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1426` | 列挙の区切り（`explain`） | なし |
 
 ## RUST_LAB
 
@@ -2180,9 +2183,9 @@ Rust アダプタ（`crates/chemifacta-godot`）の「アンモニア回収」�
 | キー | 現在の文言 | 画面と場所（ファイル:行） | 表示される状況 | 差し込みの変数 |
 |---|---|---|---|---|
 | `RUST_RECOVERY_ERROR_ABSORBER_WATER` | この吸収水の量には、工場の設計がまだ対応していません（対応しているのは、供給液の水量の 1 倍だけです）。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:2344`<br>`crates/chemifacta-godot/src/economy_session.rs:2449` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
-| `RUST_RECOVERY_PREDICTION_ESTIMATE` | あなたの記録からの推定：回収率 {:.2}%（±{:.2}%） | アンモニア回収パネル・研究ノート・立地の比較<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1762`<br>`crates/chemifacta-godot/src/recovery_session.rs:723` | 回収率の推定・未測定の表示（`known_recovery_prediction`） | `{:.2}`, `{:.2}` ← `format!("{:.2}", fraction*100.0)`, `format!("{:.2}", standard_uncertainty*100.0)` |
-| `RUST_RECOVERY_PREDICTION_UNSUPPORTED` | この条件は、記録の範囲外です。推定できません。 | アンモニア回収パネル・研究ノート・立地の比較<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1770`<br>`crates/chemifacta-godot/src/recovery_session.rs:713`<br>`crates/chemifacta-godot/src/recovery_session.rs:749`<br>`game/scripts/location_study.gd:321`<br>`game/scripts/sulfuric_panel.gd:445` | 回収率の推定・未測定の表示（`known_recovery_prediction`） | なし |
-| `RUST_RECOVERY_PREDICTION_UNMEASURED` | この条件の回収率は、まだ測っていません。 | アンモニア回収パネル・研究ノート・立地の比較<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1771`<br>`crates/chemifacta-godot/src/recovery_session.rs:710` | 回収率の推定・未測定の表示（`known_recovery_prediction`） | なし |
+| `RUST_RECOVERY_PREDICTION_ESTIMATE` | あなたの記録からの推定：回収率 {:.2}%（±{:.2}%） | アンモニア回収パネル・研究ノート・立地の比較<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1765`<br>`crates/chemifacta-godot/src/recovery_session.rs:723` | 回収率の推定・未測定の表示（`known_recovery_prediction`） | `{:.2}`, `{:.2}` ← `format!("{:.2}", fraction*100.0)`, `format!("{:.2}", standard_uncertainty*100.0)` |
+| `RUST_RECOVERY_PREDICTION_UNSUPPORTED` | この条件は、記録の範囲外です。推定できません。 | アンモニア回収パネル・研究ノート・立地の比較<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1773`<br>`crates/chemifacta-godot/src/recovery_session.rs:713`<br>`crates/chemifacta-godot/src/recovery_session.rs:749`<br>`game/scripts/location_study.gd:324`<br>`game/scripts/sulfuric_panel.gd:445` | 回収率の推定・未測定の表示（`known_recovery_prediction`） | なし |
+| `RUST_RECOVERY_PREDICTION_UNMEASURED` | この条件の回収率は、まだ測っていません。 | アンモニア回収パネル・研究ノート・立地の比較<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1774`<br>`crates/chemifacta-godot/src/recovery_session.rs:710` | 回収率の推定・未測定の表示（`known_recovery_prediction`） | なし |
 | `RUST_RECOVERY_OBSERVATION_GAS_STOPPED` | 気体が出なくなった | アンモニア回収パネル・研究ノート・立地の比較<br>`crates/chemifacta-godot/src/recovery_session.rs:100` | Rust から返る表示文（`state`） | なし |
 | `RUST_RECOVERY_LAB_ENDPOINT` | <br>pH {ph:.2}<br>終点までの滴下量 {volume:.2} mL（±0.01 mL） | アンモニア回収パネル・研究ノート・立地の比較<br>`crates/chemifacta-godot/src/recovery_session.rs:105` | 実験の測定結果（`state`） | `{ph:.2}`, `{volume:.2}` ← `format!("{ph:.2}")`, `format!("{volume:.2}")` |
 | `RUST_RECOVERY_LAB_MEASURED` | <br>回収したアンモニア {:.6} mol ／ 仕込んだ塩化アンモニウム {:.3} mol ＝ 回収率 {:.2}% | アンモニア回収パネル・研究ノート・立地の比較<br>`crates/chemifacta-godot/src/recovery_session.rs:114` | 実験の測定結果（`state`） | `{:.6}`, `{:.3}`, `{:.2}` ← `format!("{:.6}", measured.value * lab::INITIAL_AMMONIUM_MOL)`, `format!("{:.3}", lab::INITIAL_AMMONIUM_MOL)`, `format!("{:.2}", measured.value * 100.0)` |
@@ -2223,8 +2226,8 @@ Rust アダプタ（`crates/chemifacta-godot`）の「地域の在庫・物流�
 | `RUST_REGIONAL_MATERIAL_RESIDUE` | 残渣 | 地域の在庫・地図（環境）<br>`crates/chemifacta-godot/src/regional_view.rs:162` | 物質の名前（`material_label`） | なし |
 | `RUST_REGIONAL_MATERIAL_WASTE` | 廃液 | 地域の在庫・地図（環境）<br>`crates/chemifacta-godot/src/regional_view.rs:163` | 物質の名前（`material_label`） | なし |
 | `RUST_REGIONAL_MATERIAL_RECOVERED_ACID` | 回収した塩酸 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域の在庫・地図（環境）<br>惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/economy_session.rs:3333`<br>`crates/chemifacta-godot/src/planet_view.rs:49`<br>`crates/chemifacta-godot/src/regional_view.rs:164` | 物質の名前（`planet_refusals_use_the_design_wording`） | なし |
-| `RUST_REGIONAL_MATERIAL_PYRITE` | 黄鉄鉱（FeS₂） | 地域の在庫・地図（環境）<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1523`<br>`crates/chemifacta-godot/src/regional_view.rs:166` | 物質の名前（`material_label`） | なし |
-| `RUST_REGIONAL_MATERIAL_NITRE` | 硝石（ソーダ硝石、NaNO₃） | 地域の在庫・地図（環境）<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1524`<br>`crates/chemifacta-godot/src/regional_view.rs:167` | 物質の名前（`material_label`） | なし |
+| `RUST_REGIONAL_MATERIAL_PYRITE` | 黄鉄鉱（FeS₂） | 地域の在庫・地図（環境）<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1526`<br>`crates/chemifacta-godot/src/regional_view.rs:166` | 物質の名前（`material_label`） | なし |
+| `RUST_REGIONAL_MATERIAL_NITRE` | 硝石（ソーダ硝石、NaNO₃） | 地域の在庫・地図（環境）<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:1527`<br>`crates/chemifacta-godot/src/regional_view.rs:167` | 物質の名前（`material_label`） | なし |
 | `RUST_REGIONAL_SOURCE_LOCATION` | {}：東 {:.2} km・南 {:.2} km | 地域の在庫・地図（環境）<br>`crates/chemifacta-godot/src/regional_view.rs:59` | 出典・調達元の表示（`quote_view`） | `{}`, `{:.2}`, `{:.2}` ← `material.to_string()`, `format!("{:.2}", position.x_m as f64/1000.0)`, `format!("{:.2}", position.z_m as f64/1000.0)` |
 | `RUST_REGIONAL_ERROR_NO_WATER_INTAKE` | この場所の近くには、工場が使う水を取れる水源がありません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>`crates/chemifacta-godot/src/economy_session.rs:2458` | 操作・読込が受け付けられないときのエラー表示（`regional_error`） | なし |
 | `RUST_REGIONAL_ERROR_SITE_TOO_LOW` | この地点は水面に近すぎます。水面より 1 m 以上高い場所に建ててください。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>惑星（地図・地域パネル・別の地域へ送る）<br>`crates/chemifacta-godot/src/economy_session.rs:2322`<br>`crates/chemifacta-godot/src/economy_session.rs:2368`<br>`crates/chemifacta-godot/src/economy_session.rs:2461`<br>`crates/chemifacta-godot/src/planet_view.rs:104` | 操作・読込が受け付けられないときのエラー表示（`coded_failure`） | なし |
@@ -2244,11 +2247,11 @@ Rust アダプタ（`crates/chemifacta-godot`）の「地域・調査」の文�
 | キー | 現在の文言 | 画面と場所（ファイル:行） | 表示される状況 | 差し込みの変数 |
 |---|---|---|---|---|
 | `RUST_WORLD_ERROR_SURVEY_POSITION` | ここは調査できません。 | サンドボックス全般（発注・納品・販売・施設建設・帳簿）<br>地域・地図（調査）<br>`crates/chemifacta-godot/src/economy_session.rs:2343`<br>`crates/chemifacta-godot/src/world_session.rs:289`<br>`crates/chemifacta-godot/src/world_session.rs:292`<br>`crates/chemifacta-godot/src/world_session.rs:297` | 操作・読込が受け付けられないときのエラー表示（`response`） | なし |
-| `RUST_WORLD_ERROR_LAKE_POSITION` | データに問題が見つかりました。直前の保存から再開してください。 | 地域・地図（調査）<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:413`<br>`crates/chemifacta-godot/src/industry_session.rs:427`<br>`crates/chemifacta-godot/src/industry_session.rs:746`<br>`crates/chemifacta-godot/src/world_session.rs:606` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
-| `RUST_WORLD_ERROR_CITY_POSITION` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:442` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
-| `RUST_WORLD_ERROR_SURVEY_OUTSIDE` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:514` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
-| `RUST_WORLD_ERROR_MAP_POSITION` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:739` | 操作・読込が受け付けられないときのエラー表示（`map_view`） | なし |
-| `RUST_WORLD_ERROR_ELEVATION` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:741` | 操作・読込が受け付けられないときのエラー表示（`map_view`） | なし |
+| `RUST_WORLD_ERROR_LAKE_POSITION` | データに問題が見つかりました。直前の保存から再開してください。 | 地域・地図（調査）<br>立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:416`<br>`crates/chemifacta-godot/src/industry_session.rs:430`<br>`crates/chemifacta-godot/src/industry_session.rs:749`<br>`crates/chemifacta-godot/src/world_session.rs:606` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
+| `RUST_WORLD_ERROR_CITY_POSITION` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:445` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
+| `RUST_WORLD_ERROR_SURVEY_OUTSIDE` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:517` | 操作・読込が受け付けられないときのエラー表示（`build`） | なし |
+| `RUST_WORLD_ERROR_MAP_POSITION` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:742` | 操作・読込が受け付けられないときのエラー表示（`map_view`） | なし |
+| `RUST_WORLD_ERROR_ELEVATION` | データに問題が見つかりました。直前の保存から再開してください。 | 立地の比較<br>`crates/chemifacta-godot/src/industry_session.rs:744` | 操作・読込が受け付けられないときのエラー表示（`map_view`） | なし |
 | `RUST_WORLD_ERROR_LAKE_MISSING` | この地域には塩湖がありません。 | 地域・地図（調査）<br>`crates/chemifacta-godot/src/world_session.rs:194` | 操作・読込が受け付けられないときのエラー表示（`generate`） | なし |
 | `RUST_WORLD_ERROR_LAKE_SHORE_MISSING` | 塩湖の岸に、施設を置ける場所がありません。 | 地域・地図（調査）<br>`crates/chemifacta-godot/src/world_session.rs:211` | 操作・読込が受け付けられないときのエラー表示（`generate`） | なし |
 | `RUST_WORLD_ERROR_SURVEY_LIMIT` | 保存できる調査は 1024 件までです。 | 地域・地図（調査）<br>`crates/chemifacta-godot/src/world_session.rs:281` | 操作・読込が受け付けられないときのエラー表示（`request_survey_with`） | なし |

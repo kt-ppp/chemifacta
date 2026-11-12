@@ -86,6 +86,14 @@ func refresh() -> void:
 			var acid_label := View.label(acid_line, "NoteLabel", true)
 			acid_label.name = "FactoryAcidSupply_%d" % id
 			factory_details.add_child(acid_label)
+		# P4c: a lead-chamber works' operating conditions and its recorded days.
+		if str(factory.get("method_code", "")) == "lead_chamber":
+			var acid_state: Dictionary = SandboxWorkspace.session.call("acid_state_in", RegionWorkspace.session, shown_region())
+			var chamber_lines := lead_chamber_lines(acid_state, id)
+			for index in chamber_lines.size():
+				var chamber_label := View.label(chamber_lines[index], "NoteLabel" if index == 0 else "MonoLabel", true)
+				chamber_label.name = ["FactoryLeadConditions_%d", "FactoryLeadActual_%d"][index] % id
+				factory_details.add_child(chamber_label)
 		for history: Dictionary in state.get("recovery_history", []):
 			if int(history.factory_id) == id:
 				var actual := View.label(str(history.display), "MonoLabel", true)
@@ -288,6 +296,32 @@ static func stream_name(stream: Dictionary) -> String:
 ## 「硫酸（{値}%）」 (H2SO4 mass fraction).
 static func acid_text(fraction: float) -> String:
 	return str(TranslationServer.translate("regional_inventory.acid")) % ("%.1f" % (fraction * 100.0))
+
+## P4c: the detail lines of lead-chamber works `factory_id` from the region's
+## acid state (`acid_state_in`): 「鉛室の運転条件：…」 and 「実績の硫酸になった
+## 割合 …（第 {日} 日〜第 {日} 日）」 (the mean of the works' recorded days) or 「…
+## まだ運転の記録がありません」. Empty when the state has no such works.
+static func lead_chamber_lines(acid_state: Dictionary, factory_id: int) -> Array[String]:
+	var lines: Array[String] = []
+	for work: Dictionary in acid_state.get("works", []):
+		if int(work.factory_id) != factory_id: continue
+		var conditions: Dictionary = work.get("conditions", {})
+		lines.append(str(TranslationServer.translate("regional_inventory.lead_conditions")) % ["%.1f" % float(work.chamber_volume_m3), "%.1f" % (float(conditions.chamber_temperature_k) - 273.15), "%.2f" % float(conditions.nitre_per_100_sulfur)])
+		var total := 0.0
+		var count := 0
+		var first_day := 0
+		var last_day := 0
+		for reading: Dictionary in acid_state.get("history", []):
+			if int(reading.factory_id) != factory_id: continue
+			total += float(reading.conversion)
+			count += 1
+			first_day = int(reading.day) if count == 1 else mini(first_day, int(reading.day))
+			last_day = maxi(last_day, int(reading.day))
+		if count == 0:
+			lines.append(str(TranslationServer.translate("regional_inventory.lead_actual_none")))
+		else:
+			lines.append(str(TranslationServer.translate("regional_inventory.lead_actual")) % ["%.1f" % (total / count * 100.0), first_day, last_day])
+	return lines
 
 ## CH1c-2: where an acid-taking works takes its next lot: 「硫酸：倉庫の硫酸を
 ## 使います」, 「硫酸：他の地域から届いた硫酸を使います」 or 「硫酸：{都市名}

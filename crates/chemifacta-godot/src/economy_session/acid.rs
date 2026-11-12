@@ -567,24 +567,46 @@ impl EconomySession {
                     estimate(&prediction),
                 )
                 .map_err(planet_error)?;
-            let sites: Vec<_> = comparison
+            // P4c: the routes of the chosen site's freight are drawn on the
+            // map: the polylines follow the quoted legs over the region's own
+            // network (the one the costs were routed over).
+            let network = self.region_freight_network(&world, region)?;
+            let sites = comparison
                 .sites
                 .iter()
                 .map(|s| match &s.estimate {
-                    None => json!({"candidate_id":s.site.0,"x_m":s.position.x_m,
-                        "z_m":s.position.z_m,"unestimated":true}),
-                    Some(e) => json!({"candidate_id":s.site.0,"x_m":s.position.x_m,
-                        "z_m":s.position.z_m,"unestimated":false,
-                        "total_cost_per_t":e.total_cost_per_t,"costs":e.costs,
-                        // CH1c-2: the breakdown's groups (as the soda sites).
-                        "cost_groups":crate::industry_session::cost_groups(&e.costs),
-                        "nitre_from_merchant":e.nitre_from_merchant,
-                        "transport":e.transport.iter().map(|t| json!({
-                            "material":crate::regional_view::material_label(t.demand.material),
-                            "kg_per_t":t.demand.mass_kg_per_t,
-                            "distance_km":t.distance_km,"cost_per_t":t.cost_per_t})).collect::<Vec<_>>()}),
+                    None => Ok(json!({"candidate_id":s.site.0,"x_m":s.position.x_m,
+                        "z_m":s.position.z_m,"unestimated":true})),
+                    Some(e) => {
+                        let transport = e
+                            .transport
+                            .iter()
+                            .map(|t| {
+                                let quote = e.logistics.routes.get(&t.flow.id).ok_or(
+                                    crate::translation::source("RUST_INDUSTRY_ERROR_QUOTE_MISSING"),
+                                )?;
+                                Ok(json!({
+                                    "material":crate::regional_view::material_label(t.demand.material),
+                                    "material_code":crate::industry_session::material_name(t.demand.material),
+                                    "kg_per_t":t.demand.mass_kg_per_t,
+                                    "direction":match t.flow.direction {
+                                        chemifacta_logistics::FlowDirection::Procurement => "incoming",
+                                        chemifacta_logistics::FlowDirection::Shipment => "outgoing",
+                                    },
+                                    "distance_km":t.distance_km,"cost_per_t":t.cost_per_t,
+                                    "points":crate::industry_session::route_points(&network, quote)?}))
+                            })
+                            .collect::<Result<Vec<_>, String>>()?;
+                        Ok(json!({"candidate_id":s.site.0,"x_m":s.position.x_m,
+                            "z_m":s.position.z_m,"unestimated":false,
+                            "total_cost_per_t":e.total_cost_per_t,"costs":e.costs,
+                            // CH1c-2: the breakdown's groups (as the soda sites).
+                            "cost_groups":crate::industry_session::cost_groups(&e.costs),
+                            "nitre_from_merchant":e.nitre_from_merchant,
+                            "transport":transport}))
+                    }
                 })
-                .collect();
+                .collect::<Result<Vec<_>, String>>()?;
             Ok(json!({"ok":true,"region":n,"sites":sites,
                 "rejected":comparison.rejected.iter().map(|s| s.0).collect::<Vec<_>>(),
                 "prediction":prediction_view(&prediction,

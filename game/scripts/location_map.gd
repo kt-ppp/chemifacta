@@ -49,7 +49,7 @@ func _draw() -> void:
 	# Transport polylines are the exact link paths used by the evaluator.
 	var index := 0
 	for flow: Dictionary in selected.get("flows", []):
-		if flow_filter != "all" and flow.get("material") != flow_filter: continue
+		if flow_filter != "all" and flow.get("material_code", flow.get("material")) != flow_filter: continue
 		var points := PackedVector2Array()
 		for point: Dictionary in flow.get("points", []):
 			points.append(_screen(_position(point)))
@@ -59,7 +59,10 @@ func _draw() -> void:
 		draw_polyline(points, color, 2.0, true)
 		var source := points[0]
 		draw_circle(source, 4.0, color, true, -1, true)
-		var source_name: String = str({"salt":tr("location_map.draw.salt"),"brine":tr("location_map.draw.brine"),"limestone":tr("location_map.draw.limestone"),"fuel_carbon":tr("location_map.draw.fuel_carbon"),"reducing_carbon":tr("location_map.draw.reducing_carbon"),"sulfur":tr("location_map.draw.sulfur"),"sulfuric_acid":tr("location_map.draw.sulfuric_acid")}.get(flow.get("material"),""))
+		var source_name: String = str({"salt":tr("location_map.draw.salt"),"brine":tr("location_map.draw.brine"),"limestone":tr("location_map.draw.limestone"),"fuel_carbon":tr("location_map.draw.fuel_carbon"),"reducing_carbon":tr("location_map.draw.reducing_carbon"),"sulfur":tr("location_map.draw.sulfur"),"sulfuric_acid":tr("location_map.draw.sulfuric_acid")}.get(flow.get("material_code", flow.get("material")),""))
+		# P4c: the lead chamber's flows carry their own (catalog) material name
+		# for what the map has no short name of (nitre, pyrite).
+		if source_name.is_empty() and flow.has("material_code"): source_name = str(flow.material)
 		if not source_name.is_empty() and flow.get("direction") == "incoming":
 			_place_label(source, source_name, color)
 		index += 1
