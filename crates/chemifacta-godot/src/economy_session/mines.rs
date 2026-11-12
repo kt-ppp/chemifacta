@@ -9,8 +9,8 @@
 use super::*;
 use crate::planet_view::Refusal;
 use chemifacta_economy::regional::{
-    FeedSupply, Mine, MineQuote, MineSettings, RegionalError, RegionalIndustry, mineral_material,
-    mining_method,
+    FeedSupply, Mine, MineQuote, MineSettings, OperationSettings, RegionalError, RegionalIndustry,
+    mineral_material, mining_method,
 };
 use chemifacta_planet::{PlanetError, RegionNumber};
 use chemifacta_world::{DepositId, Mineral, Position, Region};
@@ -181,6 +181,26 @@ pub(crate) fn supplies_view(
             })
             .collect(),
     )
+}
+/// The bundled price per kg of a feed's material at its source (the same
+/// table the economy charges); `None` for a material with no price.
+fn merchant_price(
+    material: chemifacta_industry::Material,
+    costs: &chemifacta_industry::Costs,
+) -> Option<f64> {
+    use chemifacta_industry::Material as M;
+    match material {
+        M::Salt => Some(costs.salt_per_kg),
+        M::Limestone => Some(costs.limestone_per_kg),
+        M::ReducingCarbon | M::FuelCarbon => Some(costs.carbon_per_kg),
+        M::Sulfur => Some(costs.sulfur_per_kg),
+        M::Ammonia => Some(costs.ammonia_per_kg),
+        M::CarbonDioxide => Some(costs.co2_per_kg),
+        M::Pyrite => Some(costs.pyrite_per_kg),
+        M::Nitre => Some(costs.nitre_per_kg),
+        M::SulfuricAcid => Some(costs.sulfuric_acid_per_kg),
+        _ => None,
+    }
 }
 fn deposit_view(region: &Region, industry: &RegionalIndustry, deposit: DepositId) -> Value {
     let d = region.truth().deposits().iter().find(|d| d.id == deposit);
@@ -364,6 +384,7 @@ impl EconomySession {
                 "region": n,
                 "mines": industry.mines().values()
                     .map(|m| mine_view(m, industry, settings)).collect::<Vec<_>>(),
+                "reassembly_days": OperationSettings::bundled().map_err(err)?.crew_reassembly_days,
                 "warehouse": warehouse_view(industry),
             }))
         })())
@@ -386,9 +407,28 @@ impl EconomySession {
             let id = id_arg(factory)?;
             let planet = self.assembled(&world)?;
             let state = planet.region(n).map_err(crate::planet_view::refusal)?;
-            let supplies = state.industry().factory_feed_supplies(id).map_err(err)?;
+            let industry = state.industry();
+            let supplies = industry.factory_feed_supplies(id).map_err(err)?;
+            let mut view = supplies_view(&supplies);
+            // The merchant's price per kg (the feed's own, else the bundled
+            // price of the material) for 「…の商人から買います（{単価} 銀/kg）」.
+            if let Some(factory) = industry.factories().get(&id) {
+                let costs = chemifacta_industry::Costs::bundled().map_err(err)?;
+                for item in view.as_array_mut().into_iter().flatten() {
+                    if item["supply"] != "merchant" {
+                        continue;
+                    }
+                    let port = item["port"].as_str().unwrap_or_default();
+                    if let Some(feed) = factory.feeds.iter().find(|f| f.port == port) {
+                        item["silver_per_kg"] = json!(
+                            feed.silver_per_kg
+                                .or_else(|| merchant_price(feed.material, &costs))
+                        );
+                    }
+                }
+            }
             Ok(json!({"ok": true, "region": n, "factory_id": id,
-                "supplies": supplies_view(&supplies)}))
+                "supplies": view}))
         })())
     }
 }

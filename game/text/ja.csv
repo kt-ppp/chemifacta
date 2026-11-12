@@ -941,6 +941,7 @@ region_map.legend_text.text_3,"青：湖・河道 ／ 矢印：下流の向き
 湖岸は、地形の標高と現在の湖面から補って描いています。
 流量は河口での合計です。河道の区間ごとの流量は、ここでは計算していません。"
 region_map.legend_text.text_4,"灰：未調査 ／ ●：観測報告 ／ ◇：調査予定
+◇（緑の枠）：採掘所
 試料の分析は、採取した点だけのものです（半径 0 m）。周囲には広げて当てはめません。
 「値 ± 絶対不確かさ」の ± は区間の幅で、統計的な信頼区間ではありません。
 鉱床の全量や深さは、測った報告がなければ分かりません。"
@@ -2015,3 +2016,33 @@ sulfuric_panel.instrument_nox_recovery,窒素酸化物の回収率
 regional_inventory.lead_conditions,鉛室の運転条件：室の容積 %s m³ ／ 室の温度 %s ℃ ／ 硝石 硫黄 100 に対して %s
 regional_inventory.lead_actual,実績の硫酸になった割合 %s%%（第 %d 日〜第 %d 日）
 regional_inventory.lead_actual_none,実績の硫酸になった割合：まだ運転の記録がありません
+mine.panel.heading,採掘所
+mine.panel.description,調べて見つけた鉱床から鉱石を掘り、主成分をこの地域の倉庫へ運びます。
+mine.panel.no_deposit,この地点には、まだ見つけた鉱床がありません。調査で鉱床を見つけてから建ててください。
+mine.panel.start,採掘所を建てる
+mine.panel.rate,1 日に掘る量
+mine.panel.unit,t
+mine.panel.build,建設する
+mine.panel.cancel,やめる
+mine.quote.construction,建設費 %s 銀
+mine.quote.crew,人員 %d 人
+mine.quote.daily,1 日の費用 %s 銀（人件費・維持費・動力・運賃）
+mine.quote.item,倉庫に入る品目：%s（調べた品位 %s%% の鉱石から）
+mine.quote.note,鉱石は採掘所で主成分だけに分けて倉庫へ運ぶものとして扱っています（実際の精製の工程は省いています）。
+mine.result.built,採掘所を建てました（%s、1 日 %s t）。
+mine.result.rate_changed,班の人数を変えるため、%d 日後から新しい量で掘ります。
+mine.status.stopped,停止中
+mine.rate.apply,変更する
+mine.mined,これまでに掘った量 %s t
+mine.button.remove,撤去
+mine.confirm.remove,採掘所を撤去します。建設費は戻りません。
+mine.reason.exhausted,鉱床を掘り尽くしました。
+mine.reason.no_route,採掘所から倉庫まで運ぶ道がありません。
+mine.error.unsupported_mineral,この鉱物は、いまは使い道がないため掘れません。
+mine.error.already_mined,この鉱床には、すでに採掘所があります。
+mine.error.no_route,この地点から倉庫まで運ぶ道がありません。
+mine.error.funds,資金が足りません（必要 %s 銀）。
+mine.error.factory_site,採掘所を建てるには、この地域に工場用地が必要です。惑星の画面で置いてください。
+mine.supply.warehouse,%s：倉庫の%sを使います
+mine.supply.deposit,%s：鉱床から直接運びます
+mine.supply.merchant,%s：%s の商人から買います（%s 銀/kg）

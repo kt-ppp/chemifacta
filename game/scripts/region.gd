@@ -5,6 +5,7 @@ const World = preload("res://scripts/region_world.gd")
 const Map = preload("res://scripts/region_map.gd")
 const Inventory = preload("res://scripts/regional_inventory.gd")
 const TransportPanel = preload("res://scripts/transport_panel.gd")
+const MinePanel = preload("res://scripts/mine_panel.gd")
 static var MODES: Dictionary:
 	get:
 		return {"terrain":str(TranslationServer.translate("region.modes.terrain")),"geology":str(TranslationServer.translate("region.modes.geology")),"water":str(TranslationServer.translate("region.modes.water")),"resources":str(TranslationServer.translate("region.modes.resources")),"cities":str(TranslationServer.translate("region.modes.cities")),"environment":str(TranslationServer.translate("region.modes.environment")),"transport":str(TranslationServer.translate("region.modes.transport"))}
@@ -39,6 +40,9 @@ var inventory: VBoxContainer
 ## T1b: 「交通を建設する」 and the built lines (map, 交通 mode, sandbox only).
 var transport: VBoxContainer
 var transport_rule: HSeparator
+## MINE1b: 「採掘所」 under 「地点と調査」 (the 資源の調査 mode of the map).
+var mine_panel: VBoxContainer
+var mine_rule: HSeparator
 var title_label: Label
 var subtitle: Label
 
@@ -149,6 +153,11 @@ func _build_ui() -> void:
 	rows.add_child(pending)
 	facility_button = View.button(rows,tr("region.build_ui.button_9"),open_facility)
 	facility_button.name = "OpenSaltFacility"
+	# MINE1b: the 「採掘所」 section of a found deposit.
+	mine_rule = HSeparator.new()
+	rows.add_child(mine_rule)
+	mine_panel = MinePanel.new()
+	rows.add_child(mine_panel)
 	# T1b: the 「交通」 section under 「地点と調査」.
 	transport_rule = HSeparator.new()
 	rows.add_child(transport_rule)
@@ -200,6 +209,12 @@ func refresh() -> void:
 	if map == null: return
 	var dto: Dictionary = RegionWorkspace.dto
 	if SandboxWorkspace.active: dto["regional_factories"] = SandboxWorkspace.regional_state().get("factories", [])
+	# MINE1b: the mines' points (◇ with a green frame) in the 資源の調査 mode.
+	dto["mines"] = []
+	var mines_shown: bool = SandboxWorkspace.active and show_map and map.mode == "resources"
+	if mines_shown:
+		var mines_read: Dictionary = SandboxWorkspace.session.call("mines_in", RegionWorkspace.session, RegionWorkspace.region)
+		if mines_read.get("ok", false): dto["mines"] = mines_read.get("mines", [])
 	if not world.chunks.is_empty(): world.update_public_state(dto)
 	day_label.text = tr("region.refresh.day_label_text") % int(dto.day)
 	var sandbox := get_node_or_null("/root/SandboxWorkspace")
@@ -222,6 +237,9 @@ func refresh() -> void:
 	details.theme_type_variation = "WarningLabel" if map.mode == "environment" else ""
 	inventory.visible = SandboxWorkspace.active
 	if SandboxWorkspace.active: inventory.refresh()
+	mine_panel.visible = mines_shown
+	mine_rule.visible = mines_shown
+	if mines_shown: mine_panel.refresh()
 	var transport_shown: bool = show_map and map.mode == "transport" and SandboxWorkspace.active
 	transport.visible = transport_shown
 	transport_rule.visible = transport_shown

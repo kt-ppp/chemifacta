@@ -4,6 +4,7 @@ const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Formula = preload("res://scripts/formula_display.gd")
 const ContactorPicker = preload("res://scripts/contactor_picker.gd")
+const MinePanel = preload("res://scripts/mine_panel.gd")
 ## Factory status codes from the regional view -> catalog keys (OPS1:
 ## "stopped" is a stop for lack of silver; paused/reassembling are the
 ## player's 「休止」 and the crew reassembled after 「再開」).
@@ -79,13 +80,21 @@ func refresh() -> void:
 				reasons.add_child(View.label(str(line[0]), str(line[1]), true))
 		if id != selected_factory: continue
 		factory_details.add_child(View.label(tr("regional_inventory.refresh.label") % [float(factory.get("x_m", 0))/1000.0, float(factory.get("z_m", 0))/1000.0], "MonoLabel"))
-		factory_details.add_child(View.label(tr("regional_inventory.refresh.label_2") % [Formula.format_formula(str(factory.get("component", "Na2CO3")), 0), quantity(float(factory.get("product_kg_per_day", 0)))], "MonoLabel", true))
+		factory_details.add_child(View.label(tr("regional_inventory.refresh.label_2") % [Formula.format_formula(str(factory.get("component", "Na2CO3")), 0), rate_quantity(float(factory.get("product_kg_per_day", 0)))], "MonoLabel", true))
 		# CH1c-2: where a sulfate works takes its next acid.
 		var acid_line := acid_supply_text(factory.get("acid_supply"), RegionWorkspace.city_name(shown_region()))
 		if not acid_line.is_empty():
 			var acid_label := View.label(acid_line, "NoteLabel", true)
 			acid_label.name = "FactoryAcidSupply_%d" % id
 			factory_details.add_child(acid_label)
+		# MINE1b: where each of the works' feeds takes its next lot from.
+		if SandboxWorkspace.active and SandboxWorkspace.session != null:
+			var supplied: Dictionary = SandboxWorkspace.session.call("factory_supplies_in", RegionWorkspace.session, shown_region(), id)
+			var supply_texts := supply_lines(supplied.get("supplies", []) if supplied.get("ok", false) else [], RegionWorkspace.city_name(shown_region()))
+			for index in supply_texts.size():
+				var supply_label := View.label(supply_texts[index], "NoteLabel", true)
+				supply_label.name = "FactorySupply_%d_%d" % [id, index]
+				factory_details.add_child(supply_label)
 		# P4c: a lead-chamber works' operating conditions and its recorded days.
 		if str(factory.get("method_code", "")) == "lead_chamber":
 			var acid_state: Dictionary = SandboxWorkspace.session.call("acid_state_in", RegionWorkspace.session, shown_region())
@@ -100,9 +109,9 @@ func refresh() -> void:
 				actual.name = "FactoryRecoveryActual_%d" % id
 				factory_details.add_child(actual)
 		for stream: Dictionary in factory.get("inputs", []):
-			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_3") % [stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
+			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_3") % [stream_name(stream), rate_quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
 		for stream: Dictionary in factory.get("emissions", []):
-			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_4") % [stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
+			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_4") % [stream_name(stream), rate_quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
 		if factory.get("ammonia_recovery_conditions") is Dictionary:
 			var conditions: Dictionary = factory.ammonia_recovery_conditions
 			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_5"), "SectionTitle"))
@@ -111,7 +120,10 @@ func refresh() -> void:
 		if factory.get("operating_cost_per_day") != null:
 			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_9") % Bar.money(int(factory.get("operating_cost_per_day", 0))), "MonoLabel", true))
 	var lots: Array = state.get("warehouse", [])
-	if lots.is_empty():
+	# MINE1b: the main components a mine brought and goods from other regions
+	# wait in the same warehouse (items by their catalog names).
+	var stock: Array = ore_stock(SandboxWorkspace.session.call("mines_in", RegionWorkspace.session, shown_region()) if SandboxWorkspace.active and SandboxWorkspace.session != null else {})
+	if lots.is_empty() and stock.is_empty():
 		warehouse_rows.add_child(View.label(tr("regional_inventory.refresh.label_11"), "MutedLabel"))
 	else:
 		warehouse_rows.add_child(View.label(tr("regional_inventory.refresh.label_12"), "MutedLabel"))
@@ -135,6 +147,10 @@ func refresh() -> void:
 			if _merchant_refuses(state, component):
 				export_button.disabled = true
 				export_button.tooltip_text = not_bought_text(component)
+	for item: Dictionary in stock:
+		var ore_row := View.label("%s  %s" % [MinePanel.item_name(str(item.cargo)), rate_quantity(float(item.kg))], "MonoLabel", true)
+		ore_row.name = "WarehouseOre_" + str(item.cargo)
+		warehouse_rows.add_child(ore_row)
 	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)
@@ -284,8 +300,45 @@ static func method_name(method: String) -> String:
 	if method == "lead_chamber": return str(TranslationServer.translate("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER"))
 	return str(TranslationServer.translate("regional_inventory.method_name.text")) if method in ["solvay", "Solvay", "ammonia"] else str(TranslationServer.translate("regional_inventory.method_name.text_2"))
 
+## The regional warehouse's items other than product lots (`mines_in`), those
+## holding any mass.
+static func ore_stock(read: Dictionary) -> Array:
+	var items: Array = []
+	if not read.get("ok", false): return items
+	for item: Dictionary in read.get("warehouse", []):
+		if float(item.get("kg", 0)) > 0.0: items.append(item)
+	return items
+
 static func quantity(kg: float) -> String:
 	return Bar.grouped("%.3f" % kg) + " kg"
+
+## MINE1b: a quantity a day ("製品 … %s/日"), a whole number of kg with
+## thousands separators (「593 kg」). From 0.01 kg up to 1 kg a day keeps two
+## decimals, so a small flow does not read as 0.
+static func rate_quantity(kg: float) -> String:
+	var whole := roundi(kg)
+	if whole == 0 and kg >= 0.01: return Bar.grouped("%.2f" % kg) + " kg"
+	return Bar.grouped(str(whole)) + " kg"
+
+## MINE1b: the procurement lines of a works' feeds (`factory_supplies_in`):
+## 「{品目}：倉庫の{品目}を使います」, 「{品目}：鉱床から直接運びます」 or
+## 「{品目}：{都市名} の商人から買います（{単価} 銀/kg）」. Water and brine taken at
+## their source have no line, and the acid has its own line (CH1c-2).
+static func supply_lines(supplies: Array, city: String) -> Array[String]:
+	var lines: Array[String] = []
+	for item: Dictionary in supplies:
+		var cargo := str(item.get("cargo", ""))
+		if cargo == "sulfuric_acid": continue
+		var name := MinePanel.item_name(cargo)
+		var line := ""
+		match str(item.get("supply", "")):
+			"warehouse", "depot": line = str(TranslationServer.translate("mine.supply.warehouse")) % [name, name]
+			"deposit": line = str(TranslationServer.translate("mine.supply.deposit")) % name
+			"merchant":
+				var price: Variant = item.get("silver_per_kg")
+				line = str(TranslationServer.translate("mine.supply.merchant")) % [name, city, str(float(price)).trim_suffix(".0") if price != null else "？"]
+		if not line.is_empty() and not lines.has(line): lines.append(line)
+	return lines
 
 static func stream_name(stream: Dictionary) -> String:
 	# CH1c-2 (design 倉庫の品目): 「硝石」 and 「焼鉱（酸化鉄）」.

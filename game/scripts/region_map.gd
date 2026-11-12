@@ -497,6 +497,13 @@ func _draw_reports() -> void:
 		if _on_map(pos):
 			_draw_diamond(_screen(pos), WARNING)
 			_place_label(_screen(pos), tr("region_map.draw_reports.label_2"), WARNING)
+	# MINE1b: a mine is the facility's ◇ with the accent (green) frame.
+	for mine: Variant in _data.get("mines", []):
+		var pos := _position(mine)
+		if _on_map(pos):
+			var center := _screen(pos)
+			draw_colored_polygon(PackedVector2Array([center + Vector2(0, -8), center + Vector2(8, 0), center + Vector2(0, 8), center + Vector2(-8, 0)]), Color("11151B"))
+			_draw_diamond(center, ACCENT)
 
 
 func _draw_diamond(center: Vector2, color: Color) -> void:
