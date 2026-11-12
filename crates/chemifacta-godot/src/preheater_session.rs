@@ -1,0 +1,761 @@
+//! R3a orchestration boundary (docs/core/R3a.md): the mother-liquor bench
+//! (two-stage distillation, gas wash, back titrations, weighing), the
+//! pre-heater pilot and the shared M4 notebook. Returns numbers and codes
+//! only; the R3b panel renders the catalog wording
+//! (docs/design/r3-preheater.md). Laboratory/pilot artifacts stay in this
+//! backend archive and are replay-validated on restore. True model values
+//! (the free/fixed ammonia, the CO2 driven off) are never returned.
+use std::collections::BTreeMap;
+
+use chemifacta_lab::{
+    ExperimentRecord, Lab, ObservationKind, Operation, Unit,
+    ammonia_recovery::{BOILER, LIME, RecoveryConditions, TITRANT},
+    preheater::{self as lab, PreheaterPilotRecord},
+};
+use chemifacta_research::{
+    GameDateTime, KnowledgeStage, Notebook, RecordId, RecordMetadata,
+    preheater::{LimestonePrediction, PreheaterQuery, PreheaterStudy},
+};
+use godot::prelude::*;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::notebook_session::NotebookSession;
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PilotRun {
+    day: u64,
+    prediction_epoch: u64,
+    artifact: ExperimentRecord,
+    record: Option<RecordId>,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PreheaterFile {
+    serial: u64,
+    prediction_epoch: u64,
+    experiment_prediction_epoch: u64,
+    record_prediction_epochs: BTreeMap<RecordId, u64>,
+    experiment: Option<ExperimentRecord>,
+    /// The bench holds the ammonium chloride standard (the control).
+    control: bool,
+    study: PreheaterStudy,
+    last_record: Option<RecordId>,
+    pilots: Vec<PilotRun>,
+}
+
+/// "free" (before the lime) or "fixed" (after the lime).
+fn bottle(code: &str) -> Result<&'static str, String> {
+    match code {
+        "free" => Ok(lab::ABSORBER_FREE),
+        "fixed" => Ok(lab::ABSORBER_FIXED),
+        _ => Err("unknown acid bottle".into()),
+    }
+}
+
+fn reading(m: Option<&chemifacta_lab::Measurement>) -> Value {
+    m.map_or(Value::Null, |m| {
+        json!({"value": m.value, "standard_uncertainty": m.standard_uncertainty,
+            "maximum_error": m.maximum_error, "resolution": m.resolution})
+    })
+}
+
+fn last_measurement<'a>(
+    record: &'a ExperimentRecord,
+    pick: impl Fn(&chemifacta_lab::Measurement) -> bool,
+) -> Option<&'a chemifacta_lab::Measurement> {
+    record
+        .steps
+        .iter()
+        .flat_map(|s| &s.result.measurements)
+        .rfind(|m| pick(m))
+}
+
+fn observation_code(kind: &ObservationKind) -> Option<&'static str> {
+    Some(match kind {
+        ObservationKind::WhitePrecipitateFormed => "white_precipitate",
+        ObservationKind::NoPrecipitateFormed => "no_precipitate",
+        ObservationKind::PungentGasEvolving => "pungent_gas",
+        ObservationKind::GasEvolutionStopped => "gas_stopped",
+        _ => return None,
+    })
+}
+
+fn solvent_ml(inventory: &[chemifacta_lab::ChemicalAmount]) -> f64 {
+    inventory
+        .iter()
+        .filter(|a| a.formula == "H2O" && a.phase == chemifacta_lab::Phase::Liquid)
+        .map(|a| a.mol * 0.018015 * 1000.0)
+        .sum()
+}
+
+impl PreheaterFile {
+    fn metadata(&self, note: &Notebook, day: u64, method: &str) -> Result<RecordMetadata, String> {
+        let id = note
+            .records()
+            .map(|r| r.metadata.id.0)
+            .max()
+            .unwrap_or(0)
+            .checked_add(1)
+            .ok_or("record ID overflow")?;
+        Ok(RecordMetadata {
+            id: RecordId(id),
+            date: GameDateTime {
+                day: day.max(1),
+                second_of_day: 0,
+            },
+            purpose: crate::translation::saved::RECOVERY_PURPOSE.into(),
+            method: method.into(),
+            aliquot: format!("r3a-{}", self.serial),
+            conditions: BTreeMap::new(),
+            notes: String::new(),
+        })
+    }
+
+    fn laboratory(&self) -> Result<Lab, String> {
+        Lab::replay(self.experiment.as_ref().ok_or("no bench")?).map_err(reason)
+    }
+
+    /// Finite stocks on the shelf (mL or g), from the bench state.
+    fn shelf(&self) -> Value {
+        let Some(record) = &self.experiment else {
+            return Value::Array(Vec::new());
+        };
+        let bench = &record.final_state;
+        let ml = |id: &str| {
+            bench
+                .vessels
+                .get(id)
+                .map_or(0.0, |v| solvent_ml(&v.inventory))
+        };
+        let lime_g = bench.vessels.get(LIME).map_or(0.0, |v| {
+            // The stock holds slaked lime only (74.093 g/mol).
+            v.inventory
+                .iter()
+                .filter(|a| a.phase == chemifacta_lab::Phase::Solid)
+                .map(|a| a.mol * 74.093)
+                .sum::<f64>()
+        });
+        Value::Array(vec![
+            json!({"id": LIME, "amount": lime_g, "unit": "g"}),
+            json!({"id": BOILER, "amount": ml(BOILER), "unit": "mL"}),
+            json!({"id": TITRANT, "amount": ml(TITRANT), "unit": "mL"}),
+            json!({"id": lab::BARIUM, "amount": ml(lab::BARIUM), "unit": "mL"}),
+        ])
+    }
+
+    fn state(&self) -> Value {
+        let mut observations = Vec::new();
+        let mut bottles = serde_json::Map::new();
+        let mut without_lime = 0;
+        let mut with_lime = 0;
+        let mut precipitate = Value::Null;
+        if let Some(record) = &self.experiment {
+            for step in &record.steps {
+                match &step.operation {
+                    Operation::DistillWithoutLime { .. } => without_lime += 1,
+                    Operation::DistillWithLime { .. } => with_lime += 1,
+                    _ => {}
+                }
+                for o in &step.result.observations {
+                    if let Some(code) = observation_code(&o.kind) {
+                        observations.push(json!({"step": with_lime + without_lime, "code": code}));
+                    }
+                }
+            }
+            for code in ["free", "fixed"] {
+                let vessel = bottle(code).unwrap_or_default();
+                let ph = last_measurement(record, |m| m.vessel == vessel && m.unit == Unit::Ph);
+                // Burette used on this bottle: first reading before its first
+                // dose, last after its last dose (the calculation's rule).
+                let doses: Vec<usize> = record
+                    .steps
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, s)| {
+                        matches!(&s.operation, Operation::Transfer { from, to, .. }
+                        if from == TITRANT && to == vessel)
+                    })
+                    .map(|(i, _)| i)
+                    .collect();
+                let volume = |i: usize| {
+                    record.steps[i]
+                        .result
+                        .measurements
+                        .iter()
+                        .find(|m| m.vessel == TITRANT && m.unit == Unit::CubicMetre)
+                        .map(|m| m.value)
+                };
+                let used_ml = doses.first().zip(doses.last()).and_then(|(a, b)| {
+                    let first = (0..*a).rev().find_map(volume)?;
+                    let last = (*b + 1..record.steps.len()).rev().find_map(volume)?;
+                    Some((first - last) * 1e6)
+                });
+                let ammonia = last_measurement(record, |m| {
+                    m.instrument == lab::AMMONIA_ANALYSIS && m.vessel == vessel
+                });
+                bottles.insert(
+                    code.into(),
+                    json!({"ph": ph.map(|m| m.value), "used_ml": used_ml,
+                        "ammonia_g_per_l": reading(ammonia)}),
+                );
+            }
+            precipitate = reading(last_measurement(record, |m| {
+                m.vessel == lab::FILTER && m.instrument == lab::BALANCE
+            }));
+        }
+        let pilot = self.pilots.last().map(|run| {
+            let r = &run.artifact;
+            let read = |id: &str| reading(last_measurement(r, |m| m.instrument == id));
+            json!({"preheater_co2_kg_per_day": read(lab::PILOT_PREHEATER_CO2),
+                "lime_stage_carbonate_g_per_l": read(lab::PILOT_LIME_STAGE_CARBONATE),
+                "limestone_kg_per_t": read(lab::PILOT_LIMESTONE),
+                "conditions": PreheaterPilotRecord::from_lab(r.clone()).ok()
+                    .and_then(|p| p.conditions().copied()),
+                "day": run.day, "recorded": run.record.is_some()})
+        });
+        json!({"ok": true, "control": self.control, "bench": self.experiment.is_some(),
+            "distillations_without_lime": without_lime, "distillations_with_lime": with_lime,
+            "observations": observations, "bottles": bottles,
+            "precipitate_kg": precipitate, "shelf": self.shelf(),
+            "sample_ml": lab::SAMPLE_VOLUME_M3 * 1e6,
+            "pilot": pilot, "pilot_count": self.pilots.len(),
+            "last_record": self.last_record})
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted)]
+pub(crate) struct PreheaterSession {
+    file: PreheaterFile,
+    live_lab: Option<Lab>,
+    base: Base<RefCounted>,
+}
+
+#[godot_api]
+impl IRefCounted for PreheaterSession {
+    fn init(base: Base<RefCounted>) -> Self {
+        Self {
+            file: PreheaterFile::default(),
+            live_lab: None,
+            base,
+        }
+    }
+}
+
+impl PreheaterSession {
+    fn bench_step(
+        &mut self,
+        step: impl FnOnce(&mut Lab) -> Result<(), String>,
+    ) -> Result<Value, String> {
+        if self.live_lab.is_none() {
+            self.live_lab = Some(self.file.laboratory()?);
+        }
+        let experiment = self.live_lab.as_mut().ok_or("no active laboratory")?;
+        step(experiment)?;
+        self.file.experiment = Some(experiment.record());
+        Ok(self.file.state())
+    }
+}
+
+fn conditions(text: &GString) -> Result<RecoveryConditions, String> {
+    let c: RecoveryConditions = serde_json::from_str(&text.to_string()).map_err(reason)?;
+    c.validate().map_err(reason)?;
+    Ok(c)
+}
+
+#[godot_api]
+impl PreheaterSession {
+    #[func]
+    fn get_state(&self) -> VarDictionary {
+        dictionary(self.file.state())
+    }
+
+    /// A fresh bench: 10 mL of 「母液（炭酸化塔から）」, or (control) the
+    /// ammonium chloride standard, with fresh acid bottles and stocks.
+    #[func]
+    fn new_bench(&mut self, control: bool) -> VarDictionary {
+        response((|| {
+            let serial = self
+                .file
+                .serial
+                .checked_add(1)
+                .ok_or("experiment ID overflow")?;
+            let experiment = if control {
+                lab::standard_sample_lab(serial)
+            } else {
+                lab::mother_liquor_lab(serial)
+            }
+            .map_err(reason)?;
+            self.file.serial = serial;
+            self.file.control = control;
+            self.file.experiment = Some(experiment.record());
+            self.live_lab = Some(experiment);
+            self.file.experiment_prediction_epoch = self.file.prediction_epoch;
+            Ok(self.file.state())
+        })())
+    }
+
+    /// 「石灰を入れずに蒸留する」 into the "free"/"fixed" bottle;
+    /// `gas_wash`: 「気体を水酸化バリウム水溶液に通す」.
+    #[func]
+    fn distill_without_lime(
+        &mut self,
+        conditions_json: GString,
+        bottle_code: GString,
+        gas_wash: bool,
+    ) -> VarDictionary {
+        response((|| {
+            let c = conditions(&conditions_json)?;
+            let vessel = bottle(&bottle_code.to_string())?;
+            self.bench_step(|l| {
+                lab::distill_without_lime(l, vessel, gas_wash, &c)
+                    .map(|_| ())
+                    .map_err(reason)
+            })
+        })())
+    }
+
+    /// 「石灰を加えて蒸留を続ける」 (`lime_g` of slaked lime, may be 0 to
+    /// continue).
+    #[func]
+    fn distill_with_lime(
+        &mut self,
+        conditions_json: GString,
+        bottle_code: GString,
+        gas_wash: bool,
+        lime_g: f64,
+    ) -> VarDictionary {
+        response((|| {
+            let c = conditions(&conditions_json)?;
+            let vessel = bottle(&bottle_code.to_string())?;
+            self.bench_step(|l| {
+                lab::distill_with_lime(l, vessel, gas_wash, lime_g / 1000.0, &c)
+                    .map(|_| ())
+                    .map_err(reason)
+            })
+        })())
+    }
+
+    #[func]
+    fn titrate(&mut self, bottle_code: GString, dose_ml: f64) -> VarDictionary {
+        response((|| {
+            let vessel = bottle(&bottle_code.to_string())?;
+            self.bench_step(|l| {
+                lab::titrate_bottle(l, vessel, dose_ml / 1e6)
+                    .map(|_| ())
+                    .map_err(reason)
+            })
+        })())
+    }
+
+    /// The ammonia of one bottle (g/L of the sample) from the entered end
+    /// point only.
+    #[func]
+    fn calculate(&mut self, bottle_code: GString, endpoint_ml: f64) -> VarDictionary {
+        response((|| {
+            let vessel = bottle(&bottle_code.to_string())?;
+            self.bench_step(|l| {
+                lab::calculate_ammonia(l, vessel, endpoint_ml / 1e6)
+                    .map(|_| ())
+                    .map_err(reason)
+            })
+        })())
+    }
+
+    /// Filter the barium hydroxide bottle and weigh the precipitate (the
+    /// existing filter and balance).
+    #[func]
+    fn weigh_precipitate(&mut self) -> VarDictionary {
+        response(self.bench_step(|l| {
+            l.execute(Operation::Filter {
+                from: lab::BARIUM.into(),
+                filtrate: lab::FILTRATE.into(),
+                paper: lab::FILTER.into(),
+            })
+            .map_err(reason)?;
+            let tare = l
+                .state()
+                .vessels
+                .get(lab::FILTER)
+                .ok_or("filter missing")?
+                .spec
+                .tare_kg;
+            l.execute(Operation::Measure {
+                vessel: lab::FILTER.into(),
+                instrument: lab::BALANCE.into(),
+                tare_kg: tare,
+            })
+            .map(|_| ())
+            .map_err(reason)
+        }))
+    }
+
+    #[func]
+    fn record_lab(&mut self, mut notebook: Gd<NotebookSession>, day: i64) -> VarDictionary {
+        response((|| {
+            let mut file = self.file.clone();
+            let mut note = notebook.bind().recovery_notebook().clone();
+            let metadata = file.metadata(
+                &note,
+                u64::try_from(day).map_err(reason)?,
+                crate::translation::saved::RECOVERY_METHOD_TITRATION,
+            )?;
+            let experiment = file.experiment.as_ref().ok_or("no laboratory record")?;
+            let id = file
+                .study
+                .record_lab(&mut note, experiment, metadata, file.control)
+                .map_err(reason)?;
+            file.last_record = Some(id);
+            file.record_prediction_epochs
+                .insert(id, file.experiment_prediction_epoch);
+            notebook.bind_mut().commit_recovery_notebook(note);
+            self.file = file;
+            Ok(json!({"ok": true, "record_id": id}))
+        })())
+    }
+
+    #[func]
+    fn create_claim(
+        &mut self,
+        mut notebook: Gd<NotebookSession>,
+        statement: GString,
+    ) -> VarDictionary {
+        response((|| {
+            let mut file = self.file.clone();
+            let mut note = notebook.bind().recovery_notebook().clone();
+            let id = file
+                .study
+                .add_claim(&mut note, statement.to_string())
+                .map_err(reason)?;
+            notebook.bind_mut().commit_recovery_notebook(note);
+            self.file = file;
+            Ok(json!({"ok": true, "claim_id": id}))
+        })())
+    }
+
+    /// Prospective prediction of the next calculated ammonia (g/L), or of
+    /// the pilot's limestone (`pilot`, kg/t): expected ± tolerance.
+    #[func]
+    fn predict(
+        &mut self,
+        mut notebook: Gd<NotebookSession>,
+        expected: f64,
+        tolerance: f64,
+        pilot: bool,
+    ) -> VarDictionary {
+        response((|| {
+            if !tolerance.is_finite() || tolerance <= 0.0 {
+                return Err("invalid prediction interval".into());
+            }
+            let mut file = self.file.clone();
+            let mut note = notebook.bind().recovery_notebook().clone();
+            let (low, high) = ((expected - tolerance).max(0.0), expected + tolerance);
+            let id = if pilot {
+                file.study.predict_pilot(&mut note, low, high)
+            } else {
+                file.study.predict(&mut note, low, high)
+            }
+            .map_err(reason)?;
+            file.prediction_epoch = file
+                .prediction_epoch
+                .checked_add(1)
+                .ok_or("prediction ID overflow")?;
+            notebook.bind_mut().commit_recovery_notebook(note);
+            self.file = file;
+            Ok(json!({"ok": true, "prediction_id": id}))
+        })())
+    }
+
+    /// "validation", "reproduction" or "gas_wash" on the last record.
+    #[func]
+    fn link_evidence(&mut self, mut notebook: Gd<NotebookSession>, role: GString) -> VarDictionary {
+        response((|| {
+            let mut file = self.file.clone();
+            let mut note = notebook.bind().recovery_notebook().clone();
+            let id = file.last_record.ok_or("no recorded observation")?;
+            match role.to_string().as_str() {
+                "validation" => {
+                    if file.prediction_epoch == 0
+                        || file.record_prediction_epochs.get(&id) != Some(&file.prediction_epoch)
+                    {
+                        return Err(
+                            "prediction must precede the actual laboratory experiment".into()
+                        );
+                    }
+                    file.study.validate(&mut note, id).map_err(reason)?;
+                }
+                "reproduction" => file.study.reproduce(&mut note, id).map_err(reason)?,
+                "gas_wash" => file.study.link_gas_wash(&mut note, id).map_err(reason)?,
+                _ => return Err("invalid evidence role".into()),
+            }
+            notebook.bind_mut().commit_recovery_notebook(note);
+            self.file = file;
+            Ok(json!({"ok": true}))
+        })())
+    }
+
+    /// One pilot batch (10 kg of mother liquor water) of the still with the
+    /// chosen conditions (`preheater_stages` included).
+    #[func]
+    fn run_pilot(&mut self, conditions_json: GString, day: i64) -> VarDictionary {
+        response((|| {
+            let c = conditions(&conditions_json)?;
+            let day = u64::try_from(day).map_err(reason)?;
+            let serial = self.file.serial.checked_add(1).ok_or("pilot ID overflow")?;
+            let artifact = lab::run_preheater_pilot(&c, 100.0, serial).map_err(reason)?;
+            self.file.pilots.push(PilotRun {
+                day,
+                prediction_epoch: self.file.prediction_epoch,
+                artifact: artifact.record().clone(),
+                record: None,
+            });
+            self.file.serial = serial;
+            Ok(self.file.state())
+        })())
+    }
+
+    /// 「この運転を研究ノートに記録」: pilot evidence when it followed the
+    /// current prospective prediction, otherwise a record for the estimates.
+    #[func]
+    fn record_pilot(&mut self, mut notebook: Gd<NotebookSession>) -> VarDictionary {
+        response((|| {
+            let mut file = self.file.clone();
+            let mut note = notebook.bind().recovery_notebook().clone();
+            let pilot = file.pilots.last().ok_or("no pilot run")?.clone();
+            if pilot.record.is_some() {
+                return Err("pilot already recorded".into());
+            }
+            let metadata = file.metadata(
+                &note,
+                pilot.day,
+                crate::translation::saved::RECOVERY_PURPOSE,
+            )?;
+            let prospective =
+                pilot.prediction_epoch != 0 && pilot.prediction_epoch == file.prediction_epoch;
+            let (id, evidence) = match prospective.then(|| {
+                file.study
+                    .record_pilot(&mut note, &pilot.artifact, metadata.clone())
+            }) {
+                Some(Ok(id)) => (id, true),
+                _ => (
+                    file.study
+                        .record_pilot_run(&mut note, &pilot.artifact, metadata)
+                        .map_err(reason)?,
+                    false,
+                ),
+            };
+            file.pilots.last_mut().ok_or("no pilot run")?.record = Some(id);
+            file.last_record = Some(id);
+            notebook.bind_mut().commit_recovery_notebook(note);
+            self.file = file;
+            Ok(json!({"ok": true, "record_id": id, "evidence": evidence}))
+        })())
+    }
+
+    /// 「あなたの記録からの推定：製品 1 t あたりの石灰石」 for pilot or plant
+    /// conditions (kg/t, scale-free), or "unmeasured"/"unsupported".
+    #[func]
+    fn prediction_view(
+        &self,
+        notebook: Gd<NotebookSession>,
+        conditions_json: GString,
+    ) -> VarDictionary {
+        response((|| {
+            let c = conditions(&conditions_json)?;
+            let note = notebook.bind();
+            Ok(prediction_value(
+                note.recovery_notebook()
+                    .predict_limestone(&PreheaterQuery { conditions: c }),
+            ))
+        })())
+    }
+
+    #[func]
+    fn study_state(&self, notebook: Gd<NotebookSession>) -> VarDictionary {
+        let note = notebook.bind();
+        let stage = self
+            .file
+            .study
+            .assessment(note.recovery_notebook())
+            .map(|a| a.stage)
+            .unwrap_or(KnowledgeStage::Unobserved);
+        dictionary(json!({"ok": true, "stage": stage}))
+    }
+
+    #[func]
+    fn export_json(&self) -> GString {
+        GString::from(&serde_json::to_string(&self.file).unwrap_or_default())
+    }
+
+    #[func]
+    fn restore_json(&mut self, input: GString, notebook: Gd<NotebookSession>) -> VarDictionary {
+        response((|| {
+            let input = input.to_string();
+            if input.len() > 8 * 1024 * 1024 {
+                return Err("pre-heater archive too large".into());
+            }
+            let file: PreheaterFile = serde_json::from_str(&input).map_err(reason)?;
+            let note = notebook.bind();
+            let note = note.recovery_notebook();
+            note.validate().map_err(reason)?;
+            file.study.validate_state(note).map_err(reason)?;
+            if file.experiment_prediction_epoch > file.prediction_epoch {
+                return Err("invalid experiment prediction order".into());
+            }
+            for (id, epoch) in &file.record_prediction_epochs {
+                if *epoch > file.prediction_epoch || note.record(*id).is_none() {
+                    return Err("invalid recorded prediction order".into());
+                }
+            }
+            if file.pilots.len() > 10000 || file.serial > i64::MAX as u64 {
+                return Err("invalid pre-heater archive limits".into());
+            }
+            if let Some(id) = file.last_record
+                && note.record(id).is_none()
+            {
+                return Err("missing last pre-heater record".into());
+            }
+            for run in &file.pilots {
+                if run.prediction_epoch > file.prediction_epoch {
+                    return Err("invalid pilot prediction order".into());
+                }
+                PreheaterPilotRecord::from_lab(run.artifact.clone()).map_err(reason)?;
+                if let Some(id) = run.record {
+                    let stored = note.record(id).ok_or("missing pilot record")?;
+                    let public = chemifacta_research::NotebookRecord::from_lab(
+                        &run.artifact,
+                        stored.metadata.clone(),
+                    )
+                    .map_err(reason)?;
+                    if public != *stored {
+                        return Err("pilot record differs from authenticated replay".into());
+                    }
+                }
+            }
+            self.live_lab = file
+                .experiment
+                .as_ref()
+                .map(Lab::replay)
+                .transpose()
+                .map_err(reason)?;
+            self.file = file;
+            Ok(self.file.state())
+        })())
+    }
+}
+
+fn prediction_value(prediction: LimestonePrediction) -> Value {
+    match prediction {
+        LimestonePrediction::Unmeasured => json!({"ok": true, "status": "unmeasured"}),
+        LimestonePrediction::Unsupported => json!({"ok": true, "status": "unsupported"}),
+        LimestonePrediction::Estimate {
+            limestone_kg_per_t,
+            standard_uncertainty,
+            maximum_error,
+            records,
+        } => json!({"ok": true, "status": "estimate",
+            "limestone_kg_per_t": limestone_kg_per_t,
+            "standard_uncertainty": standard_uncertainty,
+            "maximum_error": maximum_error, "records": records}),
+    }
+}
+
+fn reason(error: impl std::fmt::Display) -> String {
+    error.to_string()
+}
+
+fn response(value: Result<Value, String>) -> VarDictionary {
+    match value {
+        Ok(value) => dictionary(value),
+        Err(error) => {
+            godot_warn!("R3a diagnostic: {error}");
+            dictionary(json!({"ok": false, "error": {"kind": "Preheater",
+                "message": crate::translation::source("RUST_COMMON_ERROR_INPUT")}}))
+        }
+    }
+}
+
+fn dictionary(value: Value) -> VarDictionary {
+    crate::lab_session::dictionary(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bench_conditions() -> RecoveryConditions {
+        RecoveryConditions {
+            temperature_k: 373.15,
+            steam_ratio_kg_per_kg_water: 1.0,
+            contact_time_s: 1800.0,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn public_state_holds_no_model_truth() {
+        let mut file = PreheaterFile::default();
+        let mut experiment = lab::mother_liquor_lab(1).unwrap();
+        lab::distill_without_lime(
+            &mut experiment,
+            lab::ABSORBER_FREE,
+            true,
+            &bench_conditions(),
+        )
+        .unwrap();
+        file.experiment = Some(experiment.record());
+        let pilot = lab::run_preheater_pilot(
+            &RecoveryConditions {
+                preheater_stages: 2,
+                ..RecoveryConditions::improved()
+            },
+            100.0,
+            2,
+        )
+        .unwrap();
+        file.pilots.push(PilotRun {
+            day: 1,
+            prediction_epoch: 0,
+            artifact: pilot.record().clone(),
+            record: None,
+        });
+        let state = file.state();
+        let public = state.to_string();
+        for secret in [
+            "preheater_co2_mol",
+            "preheater_nh3_mol",
+            "lime_stage_carbonate_mol",
+            "recovered_nh3",
+            "recovery_fraction",
+            "BaCO",
+        ] {
+            assert!(!public.contains(secret), "{secret} in {public}");
+        }
+        assert_eq!(state["observations"][0]["code"], "white_precipitate");
+        assert!(state["bottles"]["free"]["ammonia_g_per_l"].is_null());
+        assert!(state["pilot"]["limestone_kg_per_t"]["value"].is_number());
+        assert_eq!(state["pilot"]["conditions"]["preheater_stages"], 2);
+    }
+
+    #[test]
+    fn predictions_are_never_filled_with_model_values() {
+        assert_eq!(
+            prediction_value(LimestonePrediction::Unmeasured)["status"],
+            "unmeasured"
+        );
+        assert_eq!(
+            prediction_value(LimestonePrediction::Unsupported)["status"],
+            "unsupported"
+        );
+        let note = Notebook::default();
+        assert_eq!(
+            note.predict_limestone(&PreheaterQuery {
+                conditions: RecoveryConditions::improved()
+            }),
+            LimestonePrediction::Unmeasured
+        );
+    }
+}

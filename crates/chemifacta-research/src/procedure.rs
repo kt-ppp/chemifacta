@@ -506,9 +506,9 @@ fn set_parameter(
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
             | Operation::DistillAmmonia { conditions, .. }
-        | Operation::DistillWithoutLime { conditions, .. }
-        | Operation::DistillWithLime { conditions, .. }
-        | Operation::RunPreheaterPilot { conditions, .. }
+            | Operation::DistillWithoutLime { conditions, .. }
+            | Operation::DistillWithLime { conditions, .. }
+            | Operation::RunPreheaterPilot { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::PackingHeightM,
         ) => {
@@ -526,9 +526,9 @@ fn set_parameter(
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
             | Operation::DistillAmmonia { conditions, .. }
-        | Operation::DistillWithoutLime { conditions, .. }
-        | Operation::DistillWithLime { conditions, .. }
-        | Operation::RunPreheaterPilot { conditions, .. }
+            | Operation::DistillWithoutLime { conditions, .. }
+            | Operation::DistillWithLime { conditions, .. }
+            | Operation::RunPreheaterPilot { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::LimeRatio,
         ) => &mut conditions.lime_stoichiometric_ratio,
@@ -536,9 +536,9 @@ fn set_parameter(
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
             | Operation::DistillAmmonia { conditions, .. }
-        | Operation::DistillWithoutLime { conditions, .. }
-        | Operation::DistillWithLime { conditions, .. }
-        | Operation::RunPreheaterPilot { conditions, .. }
+            | Operation::DistillWithoutLime { conditions, .. }
+            | Operation::DistillWithLime { conditions, .. }
+            | Operation::RunPreheaterPilot { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::TemperatureK,
         ) => &mut conditions.temperature_k,
@@ -546,9 +546,9 @@ fn set_parameter(
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
             | Operation::DistillAmmonia { conditions, .. }
-        | Operation::DistillWithoutLime { conditions, .. }
-        | Operation::DistillWithLime { conditions, .. }
-        | Operation::RunPreheaterPilot { conditions, .. }
+            | Operation::DistillWithoutLime { conditions, .. }
+            | Operation::DistillWithLime { conditions, .. }
+            | Operation::RunPreheaterPilot { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::SteamRatio,
         ) => &mut conditions.steam_ratio_kg_per_kg_water,
@@ -556,9 +556,9 @@ fn set_parameter(
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
             | Operation::DistillAmmonia { conditions, .. }
-        | Operation::DistillWithoutLime { conditions, .. }
-        | Operation::DistillWithLime { conditions, .. }
-        | Operation::RunPreheaterPilot { conditions, .. }
+            | Operation::DistillWithoutLime { conditions, .. }
+            | Operation::DistillWithLime { conditions, .. }
+            | Operation::RunPreheaterPilot { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::Seconds,
         ) => &mut conditions.contact_time_s,
@@ -566,9 +566,9 @@ fn set_parameter(
             Operation::RunAmmoniaTestTower { conditions, .. }
             | Operation::RecordAmmoniaFactory { conditions, .. }
             | Operation::DistillAmmonia { conditions, .. }
-        | Operation::DistillWithoutLime { conditions, .. }
-        | Operation::DistillWithLime { conditions, .. }
-        | Operation::RunPreheaterPilot { conditions, .. }
+            | Operation::DistillWithoutLime { conditions, .. }
+            | Operation::DistillWithLime { conditions, .. }
+            | Operation::RunPreheaterPilot { conditions, .. }
             | Operation::RecoverAmmoniaPilot { conditions, .. },
             P::Stages,
         ) => {

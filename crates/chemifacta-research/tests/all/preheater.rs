@@ -117,7 +117,9 @@ fn free_ammonia_claim_reaches_industrial_with_the_pilot() {
         )
         .unwrap();
     study.link_gas_wash(&mut notebook, RecordId(1)).unwrap();
-    study.predict(&mut notebook, free - 0.5, free + 0.5).unwrap();
+    study
+        .predict(&mut notebook, free - 0.5, free + 0.5)
+        .unwrap();
     // Control: the standard has no free ammonia (zero within error).
     study
         .record_lab(&mut notebook, &bench(true, 2), metadata(2), true)

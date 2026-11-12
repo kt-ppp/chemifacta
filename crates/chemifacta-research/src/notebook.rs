@@ -89,9 +89,7 @@ impl Notebook {
     ) -> &mut BTreeMap<RecordId, crate::sulfuric_acid::SulfuricRun> {
         &mut self.data.sulfuric_runs
     }
-    pub(crate) fn preheater_runs(
-        &self,
-    ) -> &BTreeMap<RecordId, crate::preheater::PreheaterRun> {
+    pub(crate) fn preheater_runs(&self) -> &BTreeMap<RecordId, crate::preheater::PreheaterRun> {
         &self.data.preheater_runs
     }
     pub(crate) fn preheater_runs_mut(

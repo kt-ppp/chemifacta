@@ -37,7 +37,8 @@ pub const RATIONALE_NITROUS_ABSORBER: &str = "回収塔の入口と出口の窒�
 // R3 pre-heater (docs/design/r3-preheater.md, 研究ノートの自動記入).
 pub const RATIONALE_FREE_AND_FIXED: &str =
     "石灰を入れる前と後に分けて蒸留し、出てきたアンモニアをそれぞれ滴定した";
-pub const RATIONALE_GAS_WASH: &str = "出てくる気体を水酸化バリウム水溶液に通し、二酸化炭素を確かめた";
+pub const RATIONALE_GAS_WASH: &str =
+    "出てくる気体を水酸化バリウム水溶液に通し、二酸化炭素を確かめた";
 pub const RATIONALE_PREHEATER_PILOT: &str =
     "予熱部の段数を変えたパイロットの運転と、研究室の記録を比べた";
 /// TODO(仮): prediction originals, not in the design text; the coordinator

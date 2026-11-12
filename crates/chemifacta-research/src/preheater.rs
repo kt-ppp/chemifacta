@@ -52,7 +52,8 @@ fn recorded_run(steps: &[PlayerOperation]) -> Result<PreheaterRun, ResearchError
         steps.iter().any(|op| {
             matches!(
                 op,
-                PlayerOperation::DistillWithoutLime { .. } | PlayerOperation::DistillWithLime { .. }
+                PlayerOperation::DistillWithoutLime { .. }
+                    | PlayerOperation::DistillWithLime { .. }
             )
         }),
         "a pre-heater bench record distils the sample",
@@ -302,22 +303,17 @@ fn measurement_reading(
     id: RecordId,
     find: impl Fn(&chemifacta_lab::Measurement) -> bool,
 ) -> Option<EvidenceRef> {
-    source
-        .steps
-        .iter()
-        .enumerate()
-        .rev()
-        .find_map(|(step, s)| {
-            s.result
-                .measurements
-                .iter()
-                .position(&find)
-                .map(|index| EvidenceRef {
-                    record: id,
-                    step,
-                    datum: DatumRef::Measurement(index),
-                })
-        })
+    source.steps.iter().enumerate().rev().find_map(|(step, s)| {
+        s.result
+            .measurements
+            .iter()
+            .position(&find)
+            .map(|index| EvidenceRef {
+                record: id,
+                step,
+                datum: DatumRef::Measurement(index),
+            })
+    })
 }
 
 /// The free ammonia the player calculated (first acid bottle), else the
@@ -491,9 +487,16 @@ impl PreheaterStudy {
             .iter()
             .enumerate()
             .find_map(|(step, s)| {
-                let washed = matches!(&s.operation,
-                    PlayerOperation::DistillWithoutLime { gas_wash: Some(_), .. }
-                    | PlayerOperation::DistillWithLime { gas_wash: Some(_), .. });
+                let washed = matches!(
+                    &s.operation,
+                    PlayerOperation::DistillWithoutLime {
+                        gas_wash: Some(_),
+                        ..
+                    } | PlayerOperation::DistillWithLime {
+                        gas_wash: Some(_),
+                        ..
+                    }
+                );
                 if !washed {
                     return None;
                 }
