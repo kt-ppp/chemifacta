@@ -21,6 +21,7 @@ use std::collections::BTreeMap;
 use crate::world_session::SampleLedger;
 
 pub(crate) mod acid;
+pub(crate) mod limestone;
 pub(crate) mod mines;
 pub(crate) mod regions;
 pub(crate) mod transport;
@@ -42,6 +43,10 @@ struct State {
     regional_market_freight: Vec<MarketFreight>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     factory_recovery_history: Vec<FactoryRecoveryMeasurement>,
+    /// R3c: the ammonia-route works' limestone readouts of their actual
+    /// production days (absent when empty, so older saves keep their bytes).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    factory_limestone_history: Vec<limestone::FactoryLimestoneMeasurement>,
     /// CH1b: readouts of the lead-chamber works' actual production days
     /// (absent when empty, so saves before CH1b keep their bytes).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -174,6 +179,7 @@ impl State {
             regional_json: None,
             regional_market_freight: Vec::new(),
             factory_recovery_history: Vec::new(),
+            factory_limestone_history: Vec::new(),
             factory_acid_history: Vec::new(),
             planet_json: None,
             region_samples: BTreeMap::new(),
@@ -272,6 +278,7 @@ impl State {
             return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
         }
         acid::validate_history(&self.factory_acid_history, current_day)?;
+        limestone::validate_history(&self.factory_limestone_history, current_day)?;
         let mut previous = None;
         for measurement in &self.factory_recovery_history {
             measurement.validate(current_day)?;
@@ -910,6 +917,7 @@ impl EconomySession {
                 &state.factory_recovery_history,
                 HOME_REGION,
             );
+            limestone::add_history(&mut view, &state.factory_limestone_history, HOME_REGION);
             Ok(view)
         })())
     }
@@ -920,15 +928,28 @@ impl EconomySession {
             let mut note = notebook.bind().notebook().clone();
             let records =
                 import_factory_measurements(&self.live()?.factory_recovery_history, &mut note)?;
+            // R3c: 「工場の実績（石灰石）」 at the same time, by the same rule.
+            let limestone_records = limestone::import_limestone_measurements(
+                &self.live()?.factory_limestone_history,
+                &mut note,
+            )?;
             let history: Vec<_> = self
                 .live()?
                 .factory_recovery_history
                 .iter()
                 .map(FactoryRecoveryMeasurement::view)
                 .collect();
+            let limestone_history: Vec<_> = self
+                .live()?
+                .factory_limestone_history
+                .iter()
+                .map(limestone::FactoryLimestoneMeasurement::view)
+                .collect();
             notebook.bind_mut().commit_recovery_notebook(note);
             Ok(
-                json!({"ok":true,"imported_count":records.len(),"records":records,"recovery_history":history}),
+                json!({"ok":true,"imported_count":records.len(),"records":records,"recovery_history":history,
+                    "limestone_imported_count":limestone_records.len(),"limestone_records":limestone_records,
+                    "limestone_history":limestone_history}),
             )
         })())
     }
@@ -1314,17 +1335,17 @@ impl EconomySession {
             next.economy = economy;
             // This gate is essential: a quote, stopped plant or waiting day is
             // never evidence. Readouts are acquired only for committed output.
-            next.factory_recovery_history
-                .extend(measure_factory_recovery(
-                    &runtime,
-                    &report.produced,
-                    HOME_REGION,
-                )?);
+            let (recovery, limestone) =
+                measure_factory_recovery(&runtime, &report.produced, HOME_REGION)?;
+            next.factory_recovery_history.extend(recovery);
+            next.factory_limestone_history.extend(limestone);
             // W3.1: the other regions' factories are read the same way.
             for (&n, region_day) in day.regions.iter().filter(|(n, _)| **n != HOME_REGION) {
                 let industry = planet.region(n).map_err(planet_error)?.industry();
-                next.factory_recovery_history
-                    .extend(measure_factory_recovery(industry, &region_day.produced, n)?);
+                let (recovery, limestone) =
+                    measure_factory_recovery(industry, &region_day.produced, n)?;
+                next.factory_recovery_history.extend(recovery);
+                next.factory_limestone_history.extend(limestone);
             }
             // CH1b: the lead-chamber works' days, read the same way.
             for (&n, region_day) in &day.regions {
@@ -1991,18 +2012,27 @@ fn sanitize_factory_state(
     view["recovery_history"] = json!(history.iter().map(|h| h.view()).collect::<Vec<_>>());
 }
 
+/// The day's recovery readouts and (R3c) limestone readouts of the
+/// ammonia-route works that produced, from the same solved works.
 fn measure_factory_recovery(
     runtime: &RegionalIndustry,
     produced: &[u64],
     region: u32,
-) -> Result<Vec<FactoryRecoveryMeasurement>, String> {
+) -> Result<
+    (
+        Vec<FactoryRecoveryMeasurement>,
+        Vec<limestone::FactoryLimestoneMeasurement>,
+    ),
+    String,
+> {
     use chemifacta_core::species::Phase;
     use chemifacta_economy::regional::FactoryStatus;
     use chemifacta_process::{ProcessModel, soda::SodaRoute};
     let mut measurements = Vec::new();
+    let mut limestone = Vec::new();
     // Empty/stopped days never invoke the chemistry model for measurement.
     if produced.is_empty() {
-        return Ok(measurements);
+        return Ok((measurements, limestone));
     }
     let model = ProcessModel::soda().map_err(err)?;
     for &id in produced {
@@ -2067,9 +2097,23 @@ fn measure_factory_recovery(
         measurement.recovery.vessel = measurement.aliquot();
         measurement.validate(runtime.day() + 1)?;
         measurements.push(measurement);
+        // R3c: the limestone the works charged per t of its product.
+        let kg_per_t = metrics
+            .raw_materials_kg_per_t
+            .get("CaCO3")
+            .copied()
+            .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
+        limestone.push(limestone::FactoryLimestoneMeasurement::read(
+            id,
+            runtime.day(),
+            region,
+            conditions,
+            kg_per_t,
+        )?);
     }
     measurements.sort_by_key(|m| (m.day, m.region, m.factory_id));
-    Ok(measurements)
+    limestone.sort_by_key(|m| (m.region(), m.factory_id()));
+    Ok((measurements, limestone))
 }
 
 fn import_factory_measurements(
@@ -2968,6 +3012,7 @@ mod tests {
         assert!(
             measure_factory_recovery(&runtime, &[], HOME_REGION)
                 .unwrap()
+                .0
                 .is_empty()
         );
         assert!(measure_factory_recovery(&runtime, &[id], HOME_REGION).is_err());
@@ -2983,10 +3028,13 @@ mod tests {
             let report = runtime
                 .advance_day(&mut region, &mut state.economy)
                 .unwrap();
-            let measured =
+            let (measured, limestone) =
                 measure_factory_recovery(&runtime, &report.produced, HOME_REGION).unwrap();
             assert_eq!(measured.len(), report.produced.len());
+            // R3c: the limestone readout of the same days.
+            assert_eq!(limestone.len(), report.produced.len());
             state.factory_recovery_history.extend(measured);
+            state.factory_limestone_history.extend(limestone);
             if !state.factory_recovery_history.is_empty() {
                 break;
             }
@@ -3007,12 +3055,92 @@ mod tests {
                 .starts_with(crate::translation::lead("RUST_ECONOMY_RECOVERY_HISTORY"))
         );
         state.validate().unwrap();
+        // R3c: the limestone of the same day, on the 0.1 kg/t scale, from
+        // the works the factory runs (no pre-heater here: its own meter).
+        assert_eq!(state.factory_limestone_history.len(), 1);
+        let limestone = state.factory_limestone_history[0].view();
+        let kg = limestone["limestone_kg_per_t"].as_f64().unwrap();
+        let works = runtime.factories()[&id]
+            .soda_settings()
+            .solve(
+                &chemifacta_process::ProcessModel::soda().unwrap(),
+                SodaRoute::Solvay,
+            )
+            .unwrap()
+            .2
+            .raw_materials_kg_per_t["CaCO3"];
+        assert!((kg - works).abs() <= 0.05 + 1e-9, "{kg} vs {works}");
+        assert_eq!(limestone["start_day"], actual.day);
+        assert!(
+            limestone["display"]
+                .as_str()
+                .unwrap()
+                .starts_with(crate::translation::lead("RUST_ECONOMY_LIMESTONE_HISTORY"))
+        );
         let saved = serde_json::to_string(&state).unwrap();
         let restored: State = serde_json::from_str(&saved).unwrap();
         restored.validate().unwrap();
         assert_eq!(
             state.factory_recovery_history,
             restored.factory_recovery_history
+        );
+        assert_eq!(
+            state.factory_limestone_history,
+            restored.factory_limestone_history
+        );
+        // A save without the limestone readouts (before R3c) still loads.
+        let mut older: Value = serde_json::from_str(&saved).unwrap();
+        older
+            .as_object_mut()
+            .unwrap()
+            .remove("factory_limestone_history");
+        let older: State = serde_json::from_value(older).unwrap();
+        older.validate().unwrap();
+        assert!(older.factory_limestone_history.is_empty());
+        assert!(
+            !serde_json::to_string(&older)
+                .unwrap()
+                .contains("limestone_history")
+        );
+        // 「工場の実績（石灰石）」: imported once, a prediction basis.
+        let mut limestone_note = Notebook::default();
+        let records = limestone::import_limestone_measurements(
+            &restored.factory_limestone_history,
+            &mut limestone_note,
+        )
+        .unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(
+            limestone_note.limestone_factory_conditions(records[0]),
+            Some(&conditions)
+        );
+        assert!(
+            limestone::import_limestone_measurements(
+                &restored.factory_limestone_history,
+                &mut limestone_note
+            )
+            .unwrap()
+            .is_empty()
+        );
+        assert!(matches!(
+            limestone_note.predict_works_limestone(
+                &chemifacta_research::preheater::PreheaterQuery { conditions }
+            ),
+            chemifacta_research::preheater::LimestonePrediction::Estimate { limestone_kg_per_t, .. }
+                if limestone_kg_per_t == kg
+        ));
+        let mut tampered = restored.clone();
+        tampered.factory_limestone_history[0] = {
+            let mut v = serde_json::to_value(&tampered.factory_limestone_history[0]).unwrap();
+            v["limestone"]["value"] = json!(kg + 1.0);
+            serde_json::from_value(v).unwrap()
+        };
+        assert!(
+            limestone::import_limestone_measurements(
+                &tampered.factory_limestone_history,
+                &mut limestone_note
+            )
+            .is_err()
         );
         let mut notebook = Notebook::default();
         let imported =

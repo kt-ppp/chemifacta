@@ -202,6 +202,25 @@ impl PreheaterFile {
         ])
     }
 
+    /// R3c: 「パイロットの記録（母液）：第 {} 日」 and the run's conditions,
+    /// for every pilot batch run.
+    fn operating_choices(&self) -> Value {
+        let choices: Vec<Value> = self
+            .pilots
+            .iter()
+            .filter_map(|run| {
+                let conditions = match &run.artifact.steps.first()?.operation {
+                    Operation::RunPreheaterPilot { conditions, .. } => *conditions,
+                    _ => return None,
+                };
+                Some(json!({"label": crate::translation::format_source(
+                    "RUST_PREHEATER_CONDITIONS_PILOT", &[("{}", run.day.to_string())]),
+                    "conditions": conditions}))
+            })
+            .collect();
+        json!({"ok": true, "choices": choices})
+    }
+
     fn state(&self) -> Value {
         let mut observations = Vec::new();
         let mut bottles = serde_json::Map::new();
@@ -275,6 +294,9 @@ impl PreheaterFile {
                 "preheater_co2_g_per_kg_liquor": per_kg,
                 "lime_stage_carbonate_g_per_l": read(lab::PILOT_LIME_STAGE_CARBONATE),
                 "limestone_kg_per_t": read(lab::PILOT_LIMESTONE),
+                // R3c: 「回収率 %s%（±%s）」, from the ammonia readings (a
+                // fraction; none for a pilot run before R3c).
+                "recovery": read(chemifacta_lab::ammonia_recovery::PILOT_TOTAL_RECOVERY),
                 "conditions": pilot_record.as_ref().and_then(|p| p.conditions().copied()),
                 "day": run.day, "recorded": run.record.is_some()})
         });
@@ -665,6 +687,34 @@ impl PreheaterSession {
         })())
     }
 
+    /// R3c: 「あなたの記録からの推定：製品 1 t あたりの石灰石」 for a works
+    /// (the location study and the construction): the works' own days when
+    /// they give an estimate, otherwise the pilots' (never mixed). The value
+    /// the works' costs use.
+    #[func]
+    fn works_prediction_view(
+        &self,
+        notebook: Gd<NotebookSession>,
+        conditions_json: GString,
+    ) -> VarDictionary {
+        response((|| {
+            let c = conditions(&conditions_json)?;
+            let note = notebook.bind();
+            Ok(prediction_value(
+                note.recovery_notebook()
+                    .predict_works_limestone(&PreheaterQuery { conditions: c }),
+            ))
+        })())
+    }
+
+    /// R3c: the location study's operating choices from the mother-liquor
+    /// pilots run (「パイロットの記録（母液）：第 {} 日」), with their
+    /// pre-heater trays.
+    #[func]
+    fn operating_choices(&self) -> VarDictionary {
+        dictionary(self.file.operating_choices())
+    }
+
     #[func]
     fn study_state(&self, notebook: Gd<NotebookSession>) -> VarDictionary {
         let note = notebook.bind();
@@ -739,7 +789,7 @@ impl PreheaterSession {
     }
 }
 
-fn prediction_value(prediction: LimestonePrediction) -> Value {
+pub(crate) fn prediction_value(prediction: LimestonePrediction) -> Value {
     match prediction {
         LimestonePrediction::Unmeasured => json!({"ok": true, "status": "unmeasured"}),
         LimestonePrediction::Unsupported => json!({"ok": true, "status": "unsupported"}),
@@ -913,6 +963,30 @@ mod tests {
             per_kg > 0.0,
             "two stages drive carbon dioxide off: {per_kg}"
         );
+        // R3c: 「回収率 %s%（±%s）」 is the pilot's reading from the ammonia
+        // readings (never the model's value).
+        let reading = PreheaterPilotRecord::from_lab(record.clone())
+            .unwrap()
+            .readings()
+            .iter()
+            .find(|m| m.instrument == chemifacta_lab::ammonia_recovery::PILOT_TOTAL_RECOVERY)
+            .unwrap()
+            .clone();
+        assert_eq!(state["pilot"]["recovery"]["value"], reading.value);
+        assert_eq!(
+            state["pilot"]["recovery"]["standard_uncertainty"],
+            reading.standard_uncertainty
+        );
+        // R3c: the location study's choice of this pilot's conditions.
+        let choices = file.operating_choices();
+        assert_eq!(
+            choices["choices"][0]["label"],
+            crate::translation::format_source(
+                "RUST_PREHEATER_CONDITIONS_PILOT",
+                &[("{}", "1".into())]
+            )
+        );
+        assert_eq!(choices["choices"][0]["conditions"]["preheater_stages"], 2);
     }
 
     #[test]

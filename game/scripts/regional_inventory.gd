@@ -108,6 +108,12 @@ func refresh() -> void:
 				var actual := View.label(str(history.display), "MonoLabel", true)
 				actual.name = "FactoryRecoveryActual_%d" % id
 				factory_details.add_child(actual)
+		# R3c: 「実績の石灰石 {:.1} kg/t（第 {} 日〜第 {} 日）」 of the same days.
+		for history: Dictionary in state.get("limestone_history", []):
+			if int(history.factory_id) == id:
+				var limestone := View.label(str(history.display), "MonoLabel", true)
+				limestone.name = "FactoryLimestoneActual_%d" % id
+				factory_details.add_child(limestone)
 		for stream: Dictionary in factory.get("inputs", []):
 			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_3") % [stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
 		for stream: Dictionary in factory.get("emissions", []):

@@ -500,6 +500,11 @@ func _prefill_endpoint(state: Dictionary) -> void:
 	var bottle: Dictionary = state.get("bottles", {}).get(selected_bottle(), {})
 	if bottle.get("used_ml") != null: endpoint.value = float(bottle.used_ml)
 
+## A fraction reading in percent (value and uncertainty), or null.
+static func _percent(reading: Variant) -> Variant:
+	if not reading is Dictionary: return null
+	return {"value": float(reading.value) * 100.0, "standard_uncertainty": float(reading.standard_uncertainty) * 100.0}
+
 static func _liquor_line(key: String, reading: Variant, value_digits: int, spread_digits: int) -> String:
 	if not reading is Dictionary: return ""
 	return str(TranslationServer.translate(key)) % [("%." + str(value_digits) + "f") % float(reading.value), ("%." + str(spread_digits) + "f") % float(reading.standard_uncertainty)]
@@ -537,10 +542,15 @@ func _render_liquor(state: Dictionary) -> void:
 	pilot_result.text = ""
 	var pilot: Variant = state.get("pilot")
 	if pilot is Dictionary:
-		pilot_result.text = "\n".join([
+		var pilot_lines: Array[String] = [
 			_liquor_line("recovery_panel.preheater.result_co2", pilot.get("preheater_co2_g_per_kg_liquor"), 1, 2),
 			_liquor_line("recovery_panel.preheater.result_carbonate", pilot.get("lime_stage_carbonate_g_per_l"), 2, 3),
-			_liquor_line("recovery_panel.preheater.result_limestone", pilot.get("limestone_kg_per_t"), 1, 2)])
+			_liquor_line("recovery_panel.preheater.result_limestone", pilot.get("limestone_kg_per_t"), 1, 2)]
+		# R3c: 「回収率 %s%（±%s）」 from the ammonia readings (a pilot run
+		# before R3c has none).
+		var recovery := _liquor_line("recovery_panel.preheater.result_recovery", _percent(pilot.get("recovery")), 2, 3)
+		if not recovery.is_empty(): pilot_lines.append(recovery)
+		pilot_result.text = "\n".join(pilot_lines)
 
 func accept(response: Dictionary) -> Dictionary:
 	result = response

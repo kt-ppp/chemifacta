@@ -14,14 +14,26 @@
 //! * [`Notebook::predict_limestone`] estimates 「製品 1 t あたりの石灰石」 from
 //!   the player's pilot records only (R2 rule): the same point or one-axis
 //!   interpolation, never the model.
+//! * R3c (docs/core/R3c.md): the works' actual limestone (「工場の実績（石灰
+//!   石）」, [`Notebook::insert_limestone_factory`]); estimates for a works
+//!   ([`Notebook::predict_works_limestone`]: the works' records if they give
+//!   one, otherwise the pilots', never mixed); the mother-liquor pilots'
+//!   total recovery ([`Notebook::predict_liquor_recovery`], never mixed with
+//!   the ammonium chloride standard's records).
 use chemifacta_lab::{
-    Calibration, ExperimentRecord, Lab, ObservationKind, Unit,
-    ammonia_recovery::{ContactorDesign, RecoveryConditions},
+    Calibration, ExperimentRecord, Lab, Measurement, ObservationKind, Unit,
+    ammonia_recovery::{ContactorDesign, PILOT_TOTAL_RECOVERY, RecoveryConditions},
     preheater::{self as lab, PreheaterPilotRecord},
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{evidence::Observable, measured_estimate, study::StudyState, *};
+use crate::{
+    ammonia_recovery::RecoveryPrediction, evidence::Observable, measured_estimate,
+    study::StudyState, *,
+};
+
+/// R3c: 「工場の実績（石灰石）」 instrument (kg CaCO3 per t product).
+pub const FACTORY_LIMESTONE: &str = "factory-limestone-per-t";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) enum PreheaterRun {
@@ -29,6 +41,15 @@ pub(crate) enum PreheaterRun {
     Bench,
     /// One pilot batch (`chemifacta_lab::preheater::run_preheater_pilot`).
     Pilot(RecoveryConditions),
+    /// R3c: one production day of an ammonia-route works (its limestone).
+    Factory(RecoveryConditions),
+}
+
+/// Which records an estimate uses (R3c: never both in one estimate).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Source {
+    Pilot,
+    Factory,
 }
 
 fn lab_error(e: impl std::fmt::Display) -> ResearchError {
@@ -36,6 +57,15 @@ fn lab_error(e: impl std::fmt::Display) -> ResearchError {
 }
 
 fn recorded_run(steps: &[PlayerOperation]) -> Result<PreheaterRun, ResearchError> {
+    if let [PlayerOperation::RecordLimestoneFactory { conditions }] = steps {
+        return Ok(PreheaterRun::Factory(*conditions));
+    }
+    require(
+        !steps
+            .iter()
+            .any(|op| matches!(op, PlayerOperation::RecordLimestoneFactory { .. })),
+        "a factory limestone record holds one operation",
+    )?;
     let pilots: Vec<_> = steps
         .iter()
         .filter_map(|op| match op {
@@ -114,20 +144,53 @@ pub enum LimestonePrediction {
     },
 }
 
-/// The pilot's calibrated limestone reading.
-fn limestone_reading(record: &NotebookRecord) -> Option<Quantity> {
+/// The calibrated limestone reading of a pilot or a works' day.
+fn limestone_reading(record: &NotebookRecord, source: Source) -> Option<Quantity> {
+    let instrument = match source {
+        Source::Pilot => lab::PILOT_LIMESTONE,
+        Source::Factory => FACTORY_LIMESTONE,
+    };
     record
         .steps
         .iter()
         .flat_map(|s| &s.report.measurements)
         .find(|m| {
-            m.instrument == lab::PILOT_LIMESTONE
+            m.instrument == instrument
                 && m.unit == Unit::KilogramPerTonne
                 && m.calibration == Calibration::Calibrated
                 && m.value.is_finite()
                 && m.maximum_error > 0.0
         })
         .map(Quantity::from)
+}
+
+/// R3c: the pilot's total recovery, measured from the ammonia readings.
+fn recovery_reading(record: &NotebookRecord) -> Option<Quantity> {
+    record
+        .steps
+        .iter()
+        .flat_map(|s| &s.report.measurements)
+        .find(|m| {
+            m.instrument == PILOT_TOTAL_RECOVERY
+                && m.unit == Unit::Fraction
+                && m.calibration == Calibration::Calibrated
+                && (0.0..=1.0).contains(&m.value)
+                && m.maximum_error > 0.0
+        })
+        .map(Quantity::from)
+}
+
+fn limestone_prediction(found: (bool, Option<measured_estimate::Estimate>)) -> LimestonePrediction {
+    match found {
+        (false, _) => LimestonePrediction::Unmeasured,
+        (true, None) => LimestonePrediction::Unsupported,
+        (true, Some(e)) => LimestonePrediction::Estimate {
+            limestone_kg_per_t: e.value,
+            standard_uncertainty: e.standard_uncertainty,
+            maximum_error: e.maximum_error,
+            records: e.records,
+        },
+    }
 }
 
 impl Notebook {
@@ -175,10 +238,62 @@ impl Notebook {
         self.insert_preheater(source, metadata, true)
     }
 
+    /// R3c: one actual production day of an ammonia-route works: its
+    /// limestone per t of product (「工場の実績（石灰石）」). The host owns the
+    /// instrument provenance and must never call this for a quote or an
+    /// idle day. A works' record is a basis of the estimates, never pilot
+    /// evidence of a claim (R1 rule).
+    pub fn insert_limestone_factory(
+        &mut self,
+        conditions: RecoveryConditions,
+        limestone: Measurement,
+        metadata: RecordMetadata,
+    ) -> Result<RecordId, ResearchError> {
+        conditions.validate().map_err(lab_error)?;
+        require(
+            limestone.instrument == FACTORY_LIMESTONE
+                && limestone.unit == Unit::KilogramPerTonne
+                && limestone.calibration == Calibration::Calibrated
+                && limestone.value.is_finite()
+                && limestone.value > 0.0
+                && limestone.maximum_error > 0.0,
+            "a works' limestone is an actual calibrated kg/t reading",
+        )?;
+        let id = metadata.id;
+        let record = NotebookRecord::from_player_steps(
+            metadata,
+            vec![NotebookStep {
+                operation: PlayerOperation::RecordLimestoneFactory { conditions },
+                report: chemifacta_lab::PlayerReport {
+                    time_s: limestone.time_s,
+                    measurements: vec![limestone],
+                    indicator: None,
+                    observations: vec![],
+                    notices: vec![],
+                },
+            }],
+        )?;
+        let mut next = self.clone();
+        next.insert_record(record)?;
+        next.preheater_runs_mut()
+            .insert(id, PreheaterRun::Factory(conditions));
+        next.validate_preheater_runs()?;
+        *self = next;
+        Ok(id)
+    }
+
     pub fn preheater_pilot_conditions(&self, record: RecordId) -> Option<&RecoveryConditions> {
         match self.preheater_runs().get(&record)? {
             PreheaterRun::Pilot(c) => Some(c),
-            PreheaterRun::Bench => None,
+            PreheaterRun::Bench | PreheaterRun::Factory(_) => None,
+        }
+    }
+
+    /// R3c: the works' conditions of a 「工場の実績（石灰石）」 record.
+    pub fn limestone_factory_conditions(&self, record: RecordId) -> Option<&RecoveryConditions> {
+        match self.preheater_runs().get(&record)? {
+            PreheaterRun::Factory(c) => Some(c),
+            PreheaterRun::Bench | PreheaterRun::Pilot(_) => None,
         }
     }
 
@@ -188,47 +303,36 @@ impl Notebook {
             .iter()
             .filter_map(|(id, run)| match run {
                 PreheaterRun::Pilot(c) => Some((*id, PreheaterQuery { conditions: *c })),
-                PreheaterRun::Bench => None,
+                PreheaterRun::Bench | PreheaterRun::Factory(_) => None,
             })
             .collect()
     }
 
-    pub(crate) fn validate_preheater_runs(&self) -> Result<(), ResearchError> {
-        for (id, run) in self.preheater_runs() {
-            let record = self
-                .record(*id)
-                .ok_or_else(|| ResearchError::Missing("pre-heater record".into()))?;
-            require(
-                !self.recovery_runs().contains_key(id) && !self.sulfuric_runs().contains_key(id),
-                "record belongs to two studies",
-            )?;
-            require(
-                recorded_run(record.procedure.operations())? == *run,
-                "pre-heater sidecar disagrees with the recorded operation",
-            )?;
-            if let PreheaterRun::Pilot(c) = run {
-                c.validate().map_err(lab_error)?;
-            }
-        }
-        Ok(())
-    }
-
-    /// Knowledge-only estimate of 「製品 1 t あたりの石灰石」 for a still's
-    /// conditions: same internals as a recorded pilot; lime ratio,
-    /// temperature, steam, time, pre-heater trays (and packing height)
-    /// matched exactly or interpolated along one axis.
-    pub fn predict_limestone(&self, query: &PreheaterQuery) -> LimestonePrediction {
-        use LimestonePrediction as P;
+    /// The records of one source, grouped at their operating point (same
+    /// internals; independent records only), then the exact point or a
+    /// one-axis interpolation. Returns whether any record of the source has
+    /// a reading, and the estimate.
+    fn preheater_estimate(
+        &self,
+        query: &PreheaterQuery,
+        source: Source,
+        reading: impl Fn(&NotebookRecord) -> Option<Quantity>,
+    ) -> (bool, Option<measured_estimate::Estimate>) {
         if query.conditions.validate().is_err() {
-            return P::Unsupported;
+            return (true, None);
         }
         let mut any = false;
         let mut groups: Vec<(PreheaterQuery, Vec<(RecordId, Quantity)>)> = Vec::new();
-        for (id, basis) in self.preheater_records() {
-            let Some(record) = self.record(id) else {
+        for (id, run) in self.preheater_runs() {
+            let basis = match (run, source) {
+                (PreheaterRun::Pilot(c), Source::Pilot)
+                | (PreheaterRun::Factory(c), Source::Factory) => PreheaterQuery { conditions: *c },
+                _ => continue,
+            };
+            let Some(record) = self.record(*id) else {
                 continue;
             };
-            let Some(limestone) = limestone_reading(record) else {
+            let Some(value) = reading(record) else {
                 continue;
             };
             any = true;
@@ -248,24 +352,95 @@ impl Notebook {
                 self.record(*previous)
                     .is_some_and(|p| record.independent_of(p))
             }) {
-                group.push((id, limestone));
+                group.push((*id, value));
             }
-        }
-        if !any {
-            return P::Unmeasured;
         }
         let points: Vec<_> = groups
             .iter()
             .map(|(q, readings)| measured_estimate::aggregate(q.coordinates(), readings.clone()))
             .collect();
-        match measured_estimate::estimate(&points, &query.coordinates()) {
-            Some(e) => P::Estimate {
-                limestone_kg_per_t: e.value,
+        (
+            any,
+            measured_estimate::estimate(&points, &query.coordinates()),
+        )
+    }
+
+    pub(crate) fn validate_preheater_runs(&self) -> Result<(), ResearchError> {
+        for (id, run) in self.preheater_runs() {
+            let record = self
+                .record(*id)
+                .ok_or_else(|| ResearchError::Missing("pre-heater record".into()))?;
+            require(
+                !self.recovery_runs().contains_key(id) && !self.sulfuric_runs().contains_key(id),
+                "record belongs to two studies",
+            )?;
+            require(
+                recorded_run(record.procedure.operations())? == *run,
+                "pre-heater sidecar disagrees with the recorded operation",
+            )?;
+            if let PreheaterRun::Pilot(c) | PreheaterRun::Factory(c) = run {
+                c.validate().map_err(lab_error)?;
+            }
+            if let PreheaterRun::Factory(_) = run {
+                require(
+                    record.steps.len() == 1
+                        && record.steps[0].report.measurements.len() == 1
+                        && limestone_reading(record, Source::Factory).is_some(),
+                    "invalid factory limestone reading",
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Knowledge-only estimate of 「製品 1 t あたりの石灰石」 for a still's
+    /// conditions from the pilot records: same internals as a recorded
+    /// pilot; lime ratio, temperature, steam, time, pre-heater trays (and
+    /// packing height) matched exactly or interpolated along one axis.
+    pub fn predict_limestone(&self, query: &PreheaterQuery) -> LimestonePrediction {
+        limestone_prediction(self.predict_limestone_found(query))
+    }
+
+    /// R3c: the limestone of a works with these conditions: the works'
+    /// actual days (「工場の実績（石灰石）」) when they give an estimate,
+    /// otherwise the pilots' (the two are never mixed: the works meters its
+    /// lime and wets it differently from the pilot batch).
+    pub fn predict_works_limestone(&self, query: &PreheaterQuery) -> LimestonePrediction {
+        let factory = self.preheater_estimate(query, Source::Factory, |r| {
+            limestone_reading(r, Source::Factory)
+        });
+        if factory.1.is_some() {
+            return limestone_prediction(factory);
+        }
+        match limestone_prediction(self.predict_limestone_found(query)) {
+            LimestonePrediction::Unmeasured if factory.0 => LimestonePrediction::Unsupported,
+            other => other,
+        }
+    }
+
+    fn predict_limestone_found(
+        &self,
+        query: &PreheaterQuery,
+    ) -> (bool, Option<measured_estimate::Estimate>) {
+        self.preheater_estimate(query, Source::Pilot, |r| {
+            limestone_reading(r, Source::Pilot)
+        })
+    }
+
+    /// R3c: the total recovery of the mother liquor in a still with these
+    /// conditions, from the mother-liquor pilots' readings only (never the
+    /// ammonium chloride standard's records: another liquor). Same matching
+    /// as [`Self::predict_limestone`]; `Unmeasured` without any such reading.
+    pub fn predict_liquor_recovery(&self, query: &PreheaterQuery) -> RecoveryPrediction {
+        match self.preheater_estimate(query, Source::Pilot, recovery_reading) {
+            (false, _) => RecoveryPrediction::Unmeasured,
+            (true, None) => RecoveryPrediction::Unsupported,
+            (true, Some(e)) => RecoveryPrediction::Estimate {
+                fraction: e.value,
                 standard_uncertainty: e.standard_uncertainty,
                 maximum_error: e.maximum_error,
                 records: e.records,
             },
-            None => P::Unsupported,
         }
     }
 

@@ -2,8 +2,9 @@
 use std::collections::BTreeSet;
 
 pub use crate::test_tower::{
-    PILOT_TOTAL_RECOVERY, TOWER_EFFICIENCY, TOWER_HETP, TOWER_INLET_CONCENTRATION,
-    TOWER_OUTLET_CONCENTRATION, TOWER_STRIPPING_RECOVERY, run_test_tower,
+    PILOT_RECOVERED_CONCENTRATION, PILOT_TOTAL_RECOVERY, TOWER_EFFICIENCY, TOWER_HETP,
+    TOWER_INLET_CONCENTRATION, TOWER_OUTLET_CONCENTRATION, TOWER_STRIPPING_RECOVERY,
+    run_test_tower,
 };
 pub use chemifacta_core::ammonia_recovery::{
     AbsorberConditions, ContactorDesign, RecoveryConditions,

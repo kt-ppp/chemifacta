@@ -33,6 +33,10 @@ pub enum ChemicalUnit {
         conditions: RecoveryConditions,
         /// PROC3 carbonate-first liming, or the legacy rule of older saves.
         lime_chemistry: LimeChemistry,
+        /// R3c: the pre-heater trays' efficiency of equivalent internals
+        /// (`SodaSettings::equivalent_preheater_efficiency`); None: the
+        /// apparatus correlation (every built works).
+        preheater_efficiency: Option<f64>,
     },
     /// Controlled outlet temperature; heat is accounted, not an adiabatic mixer.
     MixAt { temperature: Temperature },
@@ -134,6 +138,9 @@ pub enum ChemicalUnit {
         /// liquor): the lime is metered on the pre-heated NH4+ and the
         /// pre-heater's CO2 counts toward the tower target.
         preheater: Option<RecoveryConditions>,
+        /// R3c: as `AmmoniaRecovery::preheater_efficiency` (the meter
+        /// computes the same pre-heater as the still).
+        preheater_efficiency: Option<f64>,
     },
     /// PROC2 filter: all of `solid` goes to the cake (outlet 1) with
     /// `water_kg_per_kg_solid` of liquid water taken from the liquor; every
@@ -444,6 +451,7 @@ impl ChemicalUnit {
             Self::AmmoniaRecovery {
                 conditions,
                 lime_chemistry,
+                preheater_efficiency,
             } => {
                 for stream in inputs {
                     require(
@@ -454,7 +462,9 @@ impl ChemicalUnit {
                 }
                 let core = AmmoniaRecoveryModel::builtin()
                     .map_err(chemistry)?
-                    .with_lime_chemistry(*lime_chemistry);
+                    .with_lime_chemistry(*lime_chemistry)
+                    .with_equivalent_preheater(*preheater_efficiency)
+                    .map_err(chemistry)?;
                 let result = if conditions.preheater_stages > 0 {
                     core.recover_with_lime_milk(&input.rates, &inputs[1].rates, conditions)
                 } else {
@@ -748,6 +758,7 @@ impl ChemicalUnit {
                 decomposed_fraction,
                 co2_target_mol_s,
                 preheater,
+                preheater_efficiency,
             } => {
                 require(
                     nonnegative(*lime_ratio)
@@ -762,6 +773,8 @@ impl ChemicalUnit {
                     // R3: the same core pre-heater on the same liquor as the
                     // still; its CO2 returns to the tower with the still gas.
                     let p = AmmoniaRecoveryModel::builtin()
+                        .map_err(chemistry)?
+                        .with_equivalent_preheater(*preheater_efficiency)
                         .map_err(chemistry)?
                         .preheat(&input.rates, &c)
                         .map_err(chemistry)?;

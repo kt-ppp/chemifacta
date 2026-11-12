@@ -12,6 +12,12 @@
 //!   bottle when it is connected (「気体を水酸化バリウム水溶液に通す」).
 //! * The amount of ammonia in each acid bottle comes from the player's
 //!   burette and pH readings only (R1's back titration), never inventory.
+//! * R3c (docs/core/R3c.md): the pilot also measures its total recovery,
+//!   from readings only, with R2's pilot formula: the feed liquor's and the
+//!   absorber liquid's total ammonia (R2's [暫定] concentration meter) and
+//!   the known water of both. Only pilots whose apparatus has the meter
+//!   (every pilot run since R3c) carry these readings: earlier records
+//!   replay unchanged.
 use std::sync::OnceLock;
 
 use chemifacta_core::{
@@ -23,8 +29,12 @@ use chemifacta_process::{ProcessModel, chemical_unit::ChemicalUnit, soda::FuelDa
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ammonia_recovery::{BOILER, FLASK, LIME, PH_METER, RecoveryEvaluation, TITRANT, VOLUME_METER},
+    ammonia_recovery::{
+        BOILER, FLASK, LIME, PH_METER, PILOT_RECOVERED_CONCENTRATION, PILOT_TOTAL_RECOVERY,
+        RecoveryEvaluation, TITRANT, TOWER_INLET_CONCENTRATION, VOLUME_METER,
+    },
     chemistry::{REFERENCE_K, WATER_MOLAR_KG, core_error, from_mixture, nonnegative},
+    test_tower::{CONCENTRATION_METER, derived_measurement},
     *,
 };
 
@@ -479,6 +489,18 @@ pub fn run_preheater_pilot(
         .spec
         .capacity_m3
         .max(absorber_water_kg / 1000.0 * 1.2);
+    // R3c: the ammonia meter of R2's pilot (feed liquor and absorber liquid).
+    bench.instruments.insert(
+        CONCENTRATION_METER.into(),
+        Instrument {
+            kind: InstrumentKind::AmmoniaConcentration,
+            resolution: 0.0001,
+            random_half_width: 0.0001,
+            systematic_bias: 0.0,
+            calibration: Calibration::Calibrated,
+            uncalibrated_bias: 0.0,
+        },
+    );
     let mut lab = Lab::new_brine(bench, seed)?;
     lab.execute(Operation::RunPreheaterPilot {
         vessel: FLASK.into(),
@@ -837,6 +859,12 @@ impl Lab {
         let mut lime = self.vessel(b, lime_stock)?.clone();
         let mut boiler = self.vessel(b, steam_stock)?.clone();
         let mut bottle = self.vessel(b, absorber)?.clone();
+        // R3c: what the ammonia meter sees before the batch (the feed
+        // liquor) and the absorber's prepared water and ammonia.
+        let feed_water_kg = self.chemistry.water_mol(&source.inventory)? * WATER_MOLAR_KG;
+        let feed_ammonia_mol = self.total_ammonia_mol(&source.inventory)?;
+        let absorber_water_kg = self.chemistry.water_mol(&bottle.inventory)? * WATER_MOLAR_KG;
+        let absorber_ammonia_mol = self.total_ammonia_mol(&bottle.inventory)?;
         let mut feed = self.chemistry.mixture(&source.inventory)?;
         let model = AmmoniaRecoveryModel::builtin().map_err(core_error)?;
         let nh4 = self.chemistry.species("NH4+", Phase::Aqueous)?;
@@ -975,6 +1003,63 @@ impl Lab {
                 rng,
             )?);
         }
+        // R3c: the total recovery from readings (R2's pilot formula), when
+        // the apparatus has the ammonia meter.
+        let Some(meter) = b.instruments.get(CONCENTRATION_METER) else {
+            return Ok(());
+        };
+        let captured_mol = (self.total_ammonia_mol(&self.vessel(b, absorber)?.inventory)?
+            - absorber_ammonia_mol)
+            .max(0.0);
+        if feed_water_kg <= 0.0 || absorber_water_kg <= 0.0 {
+            return Ok(());
+        }
+        let inlet = crate::instruments::measure(
+            feed_ammonia_mol / feed_water_kg,
+            Unit::MolPerKilogramWater,
+            vessel,
+            TOWER_INLET_CONCENTRATION,
+            b.elapsed_s,
+            meter,
+            rng,
+        )?;
+        let capture = crate::instruments::measure(
+            captured_mol / absorber_water_kg,
+            Unit::MolPerKilogramWater,
+            absorber,
+            PILOT_RECOVERED_CONCENTRATION,
+            b.elapsed_s,
+            meter,
+            rng,
+        )?;
+        r.measurements.extend([inlet.clone(), capture.clone()]);
+        // Below detection the ratio is not identifiable.
+        if inlet.value <= inlet.maximum_error {
+            return Ok(());
+        }
+        let water_ratio = absorber_water_kg / feed_water_kg;
+        let total = (water_ratio * capture.value / inlet.value).clamp(0.0, 1.0);
+        let error = (water_ratio
+            * (capture.maximum_error / inlet.value
+                + capture.value.abs() * inlet.maximum_error
+                    / (inlet.value * (inlet.value - inlet.maximum_error))))
+            .max(1e-8);
+        let calibrated = if inlet.calibration == Calibration::Calibrated
+            && capture.calibration == Calibration::Calibrated
+        {
+            Calibration::Calibrated
+        } else {
+            Calibration::Uncalibrated
+        };
+        r.measurements.push(derived_measurement(
+            absorber,
+            PILOT_TOTAL_RECOVERY,
+            b.elapsed_s,
+            total,
+            Unit::Fraction,
+            error,
+            calibrated,
+        ));
         Ok(())
     }
 }

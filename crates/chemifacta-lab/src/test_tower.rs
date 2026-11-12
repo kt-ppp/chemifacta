@@ -14,6 +14,8 @@ pub const TOWER_EFFICIENCY: &str = "test-tower-inferred-stage-efficiency";
 pub const TOWER_HETP: &str = "test-tower-inferred-hetp";
 pub const TOWER_STRIPPING_RECOVERY: &str = "test-tower-measured-stripping-recovery";
 pub const PILOT_TOTAL_RECOVERY: &str = "pilot-measured-total-recovery";
+/// The pilot's absorber liquid: total ammonia per kg of its water.
+pub const PILOT_RECOVERED_CONCENTRATION: &str = "pilot-recovered-concentration";
 pub(crate) const CONCENTRATION_METER: &str = "recovery-concentration-meter";
 
 pub fn run_test_tower(
@@ -212,7 +214,7 @@ impl Lab {
                 captured_mol / bottle_water_kg,
                 Unit::MolPerKilogramWater,
                 absorber,
-                "pilot-recovered-concentration",
+                PILOT_RECOVERED_CONCENTRATION,
                 b.elapsed_s,
                 meter,
                 rng,
@@ -238,7 +240,7 @@ impl Lab {
         Ok(())
     }
 
-    fn total_ammonia_mol(&self, amounts: &[ChemicalAmount]) -> Result<f64, LabError> {
+    pub(crate) fn total_ammonia_mol(&self, amounts: &[ChemicalAmount]) -> Result<f64, LabError> {
         let mixture = self.chemistry.mixture(amounts)?;
         Ok(mixture
             .amount(&self.chemistry.species("NH4+", Phase::Aqueous)?)

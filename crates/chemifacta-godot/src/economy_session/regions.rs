@@ -668,6 +668,7 @@ impl EconomySession {
                     &state.factory_recovery_history,
                     HOME_REGION,
                 );
+                limestone::add_history(&mut view, &state.factory_limestone_history, HOME_REGION);
                 view["market"] = serde_json::to_value(state.economy.market_view()).map_err(err)?;
                 view["exports"] = serde_json::to_value(state.economy.export_view()).map_err(err)?;
                 view["region"] = json!(HOME_REGION);
@@ -689,6 +690,7 @@ impl EconomySession {
                 &self.live()?.factory_recovery_history,
                 n,
             );
+            limestone::add_history(&mut view, &self.live()?.factory_limestone_history, n);
             let economy = &self.live()?.economy;
             view["market"] = serde_json::to_value(economy.market_view_in(n).map_err(econ_error)?)
                 .map_err(err)?;

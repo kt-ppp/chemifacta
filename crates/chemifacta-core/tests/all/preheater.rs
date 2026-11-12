@@ -269,3 +269,46 @@ fn packed_stills_use_sieve_preheater_trays_and_legacy_lime_refuses() {
             .unwrap()
     );
 }
+
+/// R3c (docs/core/R3c.md): the equivalent pre-heater of an estimate from
+/// records. The apparatus correlation's own efficiency gives the same bits;
+/// another efficiency drives off another amount, conserving everything.
+#[test]
+fn equivalent_pre_heater_efficiency() {
+    let c = conditions(4);
+    let base = AmmoniaRecoveryModel::builtin().unwrap();
+    let liquor = mother_liquor();
+    let milk = lime_milk(2.6);
+    let own = base.recover_with_lime_milk(&liquor, &milk, &c).unwrap();
+    let same = base
+        .clone()
+        .with_equivalent_preheater(Some(c.preheater_stage_efficiency().unwrap()))
+        .unwrap()
+        .recover_with_lime_milk(&liquor, &milk, &c)
+        .unwrap();
+    assert_eq!(own, same);
+    let none = base.clone().with_equivalent_preheater(None).unwrap();
+    assert_eq!(
+        none.recover_with_lime_milk(&liquor, &milk, &c).unwrap(),
+        own
+    );
+    let mut previous = f64::INFINITY;
+    for efficiency in [0.0, 0.2, 0.5, 1.0] {
+        let model = base
+            .clone()
+            .with_equivalent_preheater(Some(efficiency))
+            .unwrap();
+        let r = model.recover_with_lime_milk(&liquor, &milk, &c).unwrap();
+        conserves(&[&liquor, &milk], &r);
+        assert!(r.lime_stage_carbonate_mol < previous, "{efficiency}");
+        previous = r.lime_stage_carbonate_mol;
+        let p = model.preheat(&liquor, &c).unwrap();
+        close(p.stripped_co2_mol, r.preheater_co2_mol);
+        if efficiency == 0.0 {
+            assert_eq!(p.stripped_co2_mol, 0.0);
+        }
+    }
+    for bad in [-0.1, 1.1, f64::NAN] {
+        assert!(base.clone().with_equivalent_preheater(Some(bad)).is_err());
+    }
+}
