@@ -87,3 +87,6 @@ pub const ORDER_SODA_REQUEST: &str = "{client}でソーダ灰が不足してい�
 /// `{quality}` is a whole percentage; `{quantity}` whole kg.
 pub const ORDER_QUALITY_CONDITION: &str = "{component} 純度 {quality}% 以上（乾燥物基準）";
 pub const ORDER_QUANTITY_CONDITION: &str = "数量 {quantity} kg 以上";
+
+/// NAME1: the persisted default name; freely editable player text thereafter.
+pub const DEFAULT_INSTITUTION_NAME: &str = "中央理化研究院";

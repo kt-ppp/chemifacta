@@ -52,6 +52,7 @@ func _capture() -> void:
 	workspace = root.get_node("NotebookWorkspace")
 	show("title")
 	await capture("title-no-save" if prefix == "m61" else "title")
+	view.show_name()
 	view.start_new()
 	await capture("request")
 	view.advance_intro()

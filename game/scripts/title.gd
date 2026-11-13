@@ -1,10 +1,12 @@
 extends Control
-## Start directly in the shared sandbox; requests are optional orders.
+## Name the institution before starting the shared sandbox.
 const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 var status_label: Label
 var intro := false
 var _shell: VBoxContainer
+var _name_input: LineEdit
+var _name_error: Label
 
 
 func _ready() -> void:
@@ -30,7 +32,7 @@ func show_title() -> void:
 	panel.custom_minimum_size.x = 400
 	center.add_child(panel)
 	var actions := View.column(panel)
-	var start := View.button(actions, tr("title.show_title.button"), start_new)
+	var start := View.button(actions, tr("title.show_title.button"), show_name)
 	start.name = "StartChallenge" # Retained for existing automation.
 	start.theme_type_variation = "AccentButton"
 	actions.add_child(View.label(tr("title.show_title.label"), "MutedLabel", true))
@@ -60,8 +62,44 @@ func _has_save() -> bool:
 	return FileAccess.file_exists(path)
 
 
+func show_name() -> void:
+	View.clear(_shell)
+	_shell.add_child(View.label("CHEMIFACTA", "ScreenTitle"))
+	var center := CenterContainer.new()
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_shell.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = 400
+	center.add_child(panel)
+	var actions := View.column(panel)
+	actions.add_child(View.label(tr("institution.name.heading"), "ScreenTitle"))
+	_name_input = View.edit(actions, "")
+	_name_input.name = "InstitutionNameInput"
+	_name_input.text = tr("institution.name.default")
+	_name_input.text_submitted.connect(func(_value: String): start_new())
+	_name_error = View.label(tr("RUST_ECONOMY_ERROR_INSTITUTION_NAME"), "DangerLabel", true)
+	_name_error.name = "InstitutionNameError"
+	_name_error.visible = false
+	actions.add_child(_name_error)
+	actions.add_child(View.label(tr("institution.name.help"), "MutedLabel", true))
+	var start := View.button(actions, tr("institution.name.start"), start_new)
+	start.name = "ConfirmInstitutionName"
+	start.theme_type_variation = "AccentButton"
+	View.button(actions, tr("institution.name.back"), show_title).name = "CancelInstitutionName"
+	status_label = View.label("", "NoteLabel", true)
+	actions.add_child(status_label)
+	_name_input.grab_focus()
+	_name_input.select_all()
+
+
 func start_new() -> void:
-	var result := Bar.invoke(self, "start_new", [123])
+	# Automation also goes through the naming screen; no implicit direct start.
+	if not is_instance_valid(_name_input) or not _name_input.is_inside_tree():
+		show_name()
+		return
+	var result := Bar.invoke(self, "start_new", [123, _name_input.text])
+	_name_error.visible = result.get("error", {}).get("kind", "") == "institution_name"
+	if _name_error.visible: return
 	if _result(result):
 		get_tree().change_scene_to_file("res://scenes/region.tscn")
 

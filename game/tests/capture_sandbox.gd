@@ -82,6 +82,7 @@ func run() -> void:
 	await show_screen("title")
 	check(view.find_child("StartChallenge", true, false) != null, "new sandbox action")
 	await capture("title")
+	view.show_name()
 	view.start_new()
 	await frames()
 	view = current_scene
