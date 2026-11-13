@@ -62,6 +62,7 @@ fn finite_distillation_back_titration_and_replay() {
     assert!(RecoveryPilotRecord::from_lab(record).is_err());
     let mut same_hardware = conditions();
     same_hardware.stages = 1;
+    same_hardware.lime_stage.flow = chemifacta_core::ammonia_recovery::LimeFlow::Batch;
     let pilot = run_pilot(&same_hardware, 100.0, 10).unwrap();
     assert!((pilot.evaluation().unwrap().stripping_fraction - fraction).abs() < 1e-12);
     assert!(pilot.evaluation().unwrap().recovery_fraction <= fraction);

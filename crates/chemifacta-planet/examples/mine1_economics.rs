@@ -30,7 +30,7 @@ use chemifacta_economy::{
 use chemifacta_industry::{Material, public::PublicScenario, scenario::fully_surveyed_knowledge};
 use chemifacta_lab::sulfuric_acid::{AbsorberDesign, ContactorDesign, SulfurSource};
 use chemifacta_planet::*;
-use chemifacta_process::soda::{SodaRoute, SodaSettings};
+use chemifacta_process::soda::SodaRoute;
 use chemifacta_world::{Mineral, Region};
 
 fn surveyed(config: &PlanetConfig, seed: u64, number: RegionNumber) -> Region {
@@ -251,7 +251,7 @@ fn main() {
             city_node(&gram),
             FactoryDesign::Soda {
                 route: SodaRoute::Solvay,
-                settings: SodaSettings::default(),
+                settings: Box::default(),
             },
             FactorySize::Pilot,
             1.0,

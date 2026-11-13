@@ -12,6 +12,7 @@ use chemifacta_lab::{
 fn r2_best(trays: u32) -> RecoveryConditions {
     let packed = Some(ContactorDesign::Packed { height_m: 4.0 });
     RecoveryConditions {
+        lime_stage: Default::default(),
         contactor: packed,
         lime_stoichiometric_ratio: 1.0,
         temperature_k: 373.15,
@@ -73,7 +74,17 @@ fn the_pilot_measures_its_total_recovery_from_readings() {
         assert_eq!(total.calibration, Calibration::Calibrated);
         // The formula over the readings and the known water: 10 kg of
         // mother-liquor water, the absorber's water ratio of it.
-        let water_ratio = c.absorber.water_ratio_kg_per_kg_feed_water;
+        let initial = &pilot.record().initial;
+        let water = |id: &str| {
+            initial.vessels[id]
+                .inventory
+                .iter()
+                .filter(|a| a.formula == "H2O" && a.phase == chemifacta_lab::Phase::Liquid)
+                .map(|a| a.mol)
+                .sum::<f64>()
+        };
+        let water_ratio = water(chemifacta_lab::preheater::ABSORBER_FREE)
+            / water(chemifacta_lab::ammonia_recovery::FLASK);
         assert!(
             (total.value - water_ratio * capture.value / inlet.value).abs() < 1e-12,
             "{c:?}"

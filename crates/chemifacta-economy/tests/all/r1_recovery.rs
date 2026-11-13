@@ -26,6 +26,98 @@ fn fixture() -> (Region, RegionalIndustry, chemifacta_logistics::NodeId) {
 }
 
 #[test]
+fn missing_lime_fields_rebuild_future_factory_templates_without_changing_physical_history() {
+    let (mut region, mut runtime, node) = fixture();
+    let mut economy = Economy::new(8141).unwrap();
+    economy.borrow("large").unwrap();
+    // A valid saved apparatus with different derived recipes. Removing the
+    // new fields emulates an archive whose old physical model produced those
+    // templates; loading must use new defaults, not trust the old templates.
+    let mut c = RecoveryConditions::improved();
+    c.lime_stage.solids_mass_fraction = 0.3;
+    c.lime_stage.residence_time_s = 900.0;
+    let id = runtime
+        .build_scaled(
+            &mut region,
+            node,
+            SodaRoute::Solvay,
+            SodaSettings {
+                ammonia_recovery_conditions: Some(c),
+                ..Default::default()
+            },
+            FactorySize::Pilot,
+            0.25,
+            &mut economy,
+        )
+        .unwrap();
+    for _ in 0..4 {
+        runtime.advance_day(&mut region, &mut economy).unwrap();
+    }
+    let before = runtime.conservation_audit(&region).unwrap();
+    let original = runtime.save_json().unwrap();
+    let mut old: serde_json::Value = serde_json::from_slice(&original).unwrap();
+    let f = &mut old["runtime"]["factories"][id.to_string()];
+    f["ammonia_recovery_conditions"]
+        .as_object_mut()
+        .unwrap()
+        .remove("lime_stage");
+    for feed in f["feeds"].as_array_mut().unwrap() {
+        if feed["port"] == "slaking-water-intake:feed" {
+            feed["port"] = "slaking-water:feed".into();
+        }
+    }
+    for t in old["runtime"]["transit"]
+        .as_object_mut()
+        .unwrap()
+        .values_mut()
+    {
+        if t["factory"] == id && t["port"] == "slaking-water-intake:feed" {
+            t["port"] = "slaking-water:feed".into();
+        }
+    }
+    let old_bytes = serde_json::to_vec(&old).unwrap();
+    let mut a = RegionalIndustry::load_json(&old_bytes, &region).unwrap();
+    let mut b = RegionalIndustry::load_json(&old_bytes, &region).unwrap();
+    assert_eq!(
+        a.factories()[&id]
+            .ammonia_recovery_conditions
+            .unwrap()
+            .lime_stage,
+        Default::default()
+    );
+    assert_eq!(before, a.conservation_audit(&region).unwrap());
+    assert_eq!(runtime.warehouse(), a.warehouse());
+    let current: serde_json::Value = serde_json::from_slice(&a.save_json().unwrap()).unwrap();
+    // In-flight quantities, booked costs and arrival dates are unchanged.
+    assert_eq!(old["runtime"]["logistics"], current["runtime"]["logistics"]);
+    for field in [
+        "external_inputs",
+        "process_rounding_ug",
+        "product_exports",
+        "internal_water",
+    ] {
+        assert_eq!(old["runtime"][field], current["runtime"][field]);
+    }
+    let mut cold_region = Region::load_json(&region.save_json().unwrap()).unwrap();
+    let mut cold_economy = economy.clone();
+    for _ in 0..8 {
+        a.advance_day(&mut region, &mut economy).unwrap();
+        b.advance_day(&mut cold_region, &mut cold_economy).unwrap();
+        assert!(a.conservation_audit(&region).unwrap().balanced);
+        assert_eq!(a.save_json().unwrap(), b.save_json().unwrap());
+        assert_eq!(economy, cold_economy);
+    }
+    let saved = a.save_json().unwrap();
+    assert_eq!(
+        saved,
+        RegionalIndustry::load_json(&saved, &region)
+            .unwrap()
+            .save_json()
+            .unwrap()
+    );
+}
+
+#[test]
 fn r2_designs_are_priced_built_run_and_restored_with_conservation() {
     use chemifacta_core::ammonia_recovery::ContactorDesign::*;
     for design in [SieveTray, BubbleCapTray, Packed { height_m: 4.0 }] {

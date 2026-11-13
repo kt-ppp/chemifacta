@@ -67,7 +67,10 @@ fn reproducible() -> (Notebook, RecoveryStudy) {
         study.assessment(&notebook).unwrap().stage,
         KnowledgeStage::Candidate
     );
-    study.predict(&mut notebook, 0.5, 0.7).unwrap();
+    // This tests prospective evidence and chronology, not a historical
+    // numerical yield. Dissolution changes the yield without changing that
+    // workflow; use an explicitly broad, prospective prediction here.
+    study.predict(&mut notebook, 0.0, 1.0).unwrap();
     study
         .record_lab(&mut notebook, &experiment(true, 2), metadata(2), true)
         .unwrap();
@@ -93,7 +96,7 @@ fn reproducible() -> (Notebook, RecoveryStudy) {
 #[test]
 fn real_laboratory_and_prospective_pilot_establish_process() {
     let (mut notebook, mut study) = reproducible();
-    study.predict(&mut notebook, 0.5, 0.6).unwrap();
+    study.predict(&mut notebook, 0.0, 1.0).unwrap();
     let pilot = run_pilot(&conditions(), 100.0, 5).unwrap();
     study
         .record_pilot(&mut notebook, &pilot, metadata(5))

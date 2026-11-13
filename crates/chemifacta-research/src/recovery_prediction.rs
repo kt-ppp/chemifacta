@@ -251,6 +251,9 @@ fn same_hardware(
     scope: RecoveryPredictionScope,
 ) -> bool {
     a.contactor == b.contactor
+        && a.lime_stage.particles == b.lime_stage.particles
+        && a.lime_stage.flow == b.lime_stage.flow
+        && a.lime_stage.tanks == b.lime_stage.tanks
         && a.stages == b.stages
         && a.stage_efficiency == b.stage_efficiency
         && (scope == RecoveryPredictionScope::Stripping
@@ -266,6 +269,8 @@ fn coordinates(c: &RecoveryConditions, scope: RecoveryPredictionScope) -> Vec<f6
         c.temperature_k,
         c.steam_ratio_kg_per_kg_water,
         c.contact_time_s,
+        c.lime_stage.solids_mass_fraction,
+        c.lime_stage.residence_time_s,
         f64::from(c.preheater_stages),
     ];
     if scope == RecoveryPredictionScope::Total {

@@ -375,7 +375,7 @@ impl MerchantPrices {
 pub enum FactoryDesign {
     Soda {
         route: SodaRoute,
-        settings: SodaSettings,
+        settings: Box<SodaSettings>,
     },
     /// The lead chamber at these pilot-basis conditions; the sulfur rating
     /// follows the size and design factor (`CapacitySettings::lead_chamber`).
@@ -556,7 +556,7 @@ impl Factory {
         Ok(match (self.method.soda_route(), &self.lead_chamber) {
             (Some(route), None) => FactoryDesign::Soda {
                 route,
-                settings: self.soda_settings(),
+                settings: Box::new(self.soda_settings()),
             },
             (None, Some(d)) => FactoryDesign::LeadChamber(d.conditions),
             _ => return Err(error("factory method and design disagree")),
@@ -1271,7 +1271,10 @@ impl RegionalIndustry {
         self.quote_build_design(
             region,
             candidate,
-            FactoryDesign::Soda { route, settings },
+            FactoryDesign::Soda {
+                route,
+                settings: Box::new(settings),
+            },
             size,
             design_factor,
             intake,
@@ -1344,7 +1347,7 @@ impl RegionalIndustry {
             match &design {
                 FactoryDesign::Soda { route, settings } => {
                     let model = process_model()?;
-                    let plan = SolvedDesign::soda(*route, settings.clone())?;
+                    let plan = SolvedDesign::soda(*route, settings.as_ref().clone())?;
                     let capacity = capacity_settings.evaluate_scaled(
                         model,
                         *route,
@@ -1376,7 +1379,7 @@ impl RegionalIndustry {
                         plan,
                         capacity,
                         crew,
-                        settings.clone(),
+                        settings.as_ref().clone(),
                         None,
                         equipment_count,
                         construction,
@@ -2232,7 +2235,10 @@ impl RegionalIndustry {
         self.build_design_in(
             region,
             candidate,
-            FactoryDesign::Soda { route, settings },
+            FactoryDesign::Soda {
+                route,
+                settings: Box::new(settings),
+            },
             size,
             design_factor,
             intake,
@@ -4398,10 +4404,166 @@ impl RegionalIndustry {
             save.version == 3,
             "unsupported regional save version; pre-BAL2 factory capacity/staffing requires explicit migration",
         )?;
+        // PROC4: the new apparatus defaults also change derived capacity and
+        // daily recipes. Detect absence before serde fills the conditions;
+        // otherwise an old finite factory fails validation, or keeps buying
+        // the old (insufficient) milk water. No archive version is added.
+        let old_lime: Vec<u64> = save
+            .runtime
+            .get("factories")
+            .and_then(serde_json::Value::as_object)
+            .into_iter()
+            .flat_map(|f| f.iter())
+            .filter(|(_, f)| {
+                f.get("ammonia_recovery_conditions")
+                    .is_some_and(|c| c.is_object() && c.get("lime_stage").is_none())
+            })
+            .map(|(id, _)| id.parse().map_err(error))
+            .collect::<Result<_>>()?;
         let mut runtime: Self = serde_json::from_value(save.runtime).map_err(error)?;
+        runtime.adopt_lime_defaults(&old_lime)?;
         runtime.validate(region)?;
         runtime.migrate_transport(region)?;
         Ok(runtime)
+    }
+    /// Rebuild only future templates. Inventories, historical money and
+    /// rounding, sources, and booked shipments keep their saved values.
+    fn adopt_lime_defaults(&mut self, ids: &[u64]) -> Result<()> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let model = process_model()?;
+        let ratings = CapacitySettings::bundled()?;
+        let costs = bundled_costs()?;
+        let labor = crate::EconomyConfig::bundled()?.labor_per_equipment_day;
+        for id in ids {
+            let f = self
+                .factories
+                .get_mut(id)
+                .ok_or_else(|| error("missing lime factory"))?;
+            let route = f
+                .method
+                .soda_route()
+                .ok_or_else(|| error("lime conditions on non-soda works"))?;
+            if route != SodaRoute::Solvay {
+                continue;
+            }
+            let settings = f.soda_settings();
+            validate_recovery_hardware(settings.ammonia_recovery_conditions.as_ref())?;
+            let plan = f.solved()?;
+            let capacity =
+                ratings.evaluate_scaled(model, route, &settings, f.size, f.capacity_factor)?;
+            let crew = ratings.crew_scaled(
+                model,
+                route,
+                &settings,
+                f.size,
+                f.capacity_factor,
+                &capacity,
+            )?;
+            // BAL6 already preserves the fixed crew of older factories.
+            // Changing the chemical model must not silently revoke it.
+            let legacy = ratings.legacy_crew(f.size);
+            let crew = if f.crew_per_shift == legacy.crew_per_shift
+                && f.shifts_per_day == legacy.shifts_per_day
+                && f.crew_count == legacy.crew_count()?
+            {
+                capacity::Crew {
+                    crew_per_shift: legacy.crew_per_shift,
+                    shifts_per_day: legacy.shifts_per_day,
+                }
+            } else {
+                crew
+            };
+            let mut old_feeds = std::mem::take(&mut f.feeds);
+            let mut feeds = Vec::new();
+            let mut outputs = BTreeMap::new();
+            for load in &plan.loads {
+                let stock = load_stock(load, capacity.product_kg_per_day)?;
+                if mass(&stock)? == 0 {
+                    continue;
+                }
+                if !load.incoming {
+                    outputs.insert(load.port.clone(), stock);
+                    continue;
+                }
+                if !load.transport_required {
+                    continue;
+                }
+                let index = old_feeds
+                    .iter()
+                    .position(|feed| {
+                        feed.port == load.port
+                            || (load.port == "slaking-water-intake:feed"
+                                && feed.port == "slaking-water:feed")
+                    })
+                    .ok_or_else(|| error("old lime factory input missing"))?;
+                let mut feed = old_feeds.remove(index);
+                ensure(
+                    feed.material == plan.classify(load)?,
+                    "old lime factory material",
+                )?;
+                let previous_port = std::mem::replace(&mut feed.port, load.port.clone());
+                if previous_port != feed.port {
+                    for transit in self
+                        .transit
+                        .values_mut()
+                        .filter(|t| t.factory == *id && t.port == previous_port)
+                    {
+                        transit.port = feed.port.clone();
+                    }
+                }
+                feed.daily_stock = stock;
+                let mut request = feed.route.request.clone();
+                request.amount = FreightGrams(
+                    u64::try_from(mass(&feed.daily_stock)?.div_ceil(1_000_000)).map_err(error)?,
+                );
+                feed.route = self
+                    .logistics
+                    .network()
+                    .route(self.logistics.catalog(), &request)?;
+                feeds.push(feed);
+            }
+            ensure(
+                old_feeds.is_empty(),
+                "old lime factory has extra input ports",
+            )?;
+            let mut operating = crew
+                .crew_count()?
+                .checked_mul(labor)
+                .ok_or_else(|| error("labor overflow"))?;
+            let add = |a: u64, b: u64| {
+                a.checked_add(b)
+                    .ok_or_else(|| error("operating cost overflow"))
+            };
+            for feed in &feeds {
+                operating = add(operating, purchase_cost(feed, costs)?)?;
+                operating = add(operating, feed.route.cost_microcredits.div_ceil(1_000_000))?;
+            }
+            operating = add(operating, disposal_cost(&outputs, costs)?)?;
+            operating = add(
+                operating,
+                charge_value(
+                    plan.external_heating_gj_per_t * capacity.product_kg_per_day / 1000.0
+                        * costs.external_heat_per_gj,
+                )?,
+            )?;
+            f.product_kg_per_day = capacity.product_kg_per_day;
+            f.capacity = capacity;
+            f.crew_per_shift = crew.crew_per_shift;
+            f.shifts_per_day = crew.shifts_per_day;
+            f.crew_count = crew.crew_count()?;
+            f.operating_silver_per_day = operating;
+            f.feeds = feeds;
+            f.outputs = outputs;
+            f.equipment_count = chemifacta_industry::capital::installed_equipment_count(
+                settings.flowsheet(model, route)?.nodes.len() as u64,
+                route,
+                &settings,
+            )?;
+            f.process_cache = ProcessCache::default();
+        }
+        Ok(())
     }
     /// T1 (coordinator decision 2026-11-10): a runtime saved with older
     /// transport coefficients (before BAL4) moves to the current ones after

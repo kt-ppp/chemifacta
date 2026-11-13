@@ -22,6 +22,7 @@ use chemifacta_process::{
 fn r2_best(lime: f64) -> RecoveryConditions {
     let packed = Some(ContactorDesign::Packed { height_m: 4.0 });
     RecoveryConditions {
+        lime_stage: Default::default(),
         contactor: packed,
         lime_stoichiometric_ratio: lime,
         temperature_k: 373.15,

@@ -224,9 +224,14 @@ impl Notebook {
 }
 
 /// Comparable chemical operating conditions, with stage count and absorber
-/// design kept explicit as different LAB/PILOT hardware boundaries.
+/// design kept explicit as different LAB/PILOT hardware boundaries. Batch
+/// versus tank flow and the tank count are likewise hardware differences;
+/// the particle feed, milk concentration and physical residence must agree.
 pub(crate) fn same_operating_conditions(a: &RecoveryConditions, b: &RecoveryConditions) -> bool {
     a.lime_stoichiometric_ratio == b.lime_stoichiometric_ratio
+        && a.lime_stage.particles == b.lime_stage.particles
+        && a.lime_stage.solids_mass_fraction == b.lime_stage.solids_mass_fraction
+        && a.lime_stage.residence_time_s == b.lime_stage.residence_time_s
         && a.temperature_k == b.temperature_k
         && a.stage_efficiency == b.stage_efficiency
         && a.steam_ratio_kg_per_kg_water == b.steam_ratio_kg_per_kg_water

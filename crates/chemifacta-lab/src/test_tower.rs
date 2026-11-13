@@ -118,16 +118,21 @@ impl Lab {
         let measured_input = inlet.value * initial_water_kg;
         let minimum_input = (inlet.value - inlet.maximum_error) * initial_water_kg;
         let maximum_input = (inlet.value + inlet.maximum_error) * initial_water_kg;
-        // Known preparation + balanced basification determine the added water.
-        // The calculation never reads the true residual amount/solvent volume.
-        let measured_fraction = |input_mol: f64, output_concentration: f64| {
+        // Milk water is known preparation. With finite dissolution the water
+        // of basification is bounded (0..2 mol/mol charged lime), not read
+        // from the hidden residue or inferred true kinetic coefficients.
+        let measured_fraction = |input_mol: f64, output_concentration: f64, conversion: f64| {
+            let lime = 0.5 * input_mol * conditions.lime_stoichiometric_ratio;
             let known_water = initial_water_kg
-                + input_mol * conditions.lime_stoichiometric_ratio.min(1.0) * WATER_MOLAR_KG;
+                + conditions.lime_stage.milk_water_kg(lime)
+                + conversion * 2.0 * lime * WATER_MOLAR_KG;
             (1.0 - output_concentration.max(0.0) * known_water / input_mol).clamp(0.0, 1.0)
         };
-        let fraction = measured_fraction(measured_input, outlet.value);
-        let low_fraction = measured_fraction(minimum_input, outlet.value + outlet.maximum_error);
-        let high_fraction = measured_fraction(maximum_input, outlet.value - outlet.maximum_error);
+        let fraction = measured_fraction(measured_input, outlet.value, 0.5);
+        let low_fraction =
+            measured_fraction(minimum_input, outlet.value + outlet.maximum_error, 1.0);
+        let high_fraction =
+            measured_fraction(maximum_input, outlet.value - outlet.maximum_error, 0.0);
         let fraction_bound = (fraction - low_fraction)
             .abs()
             .max((high_fraction - fraction).abs())
@@ -262,7 +267,14 @@ impl Lab {
             mol,
         };
         self.chemistry.mixture(&[
-            amount("H2O", Phase::Liquid, water_kg / WATER_MOLAR_KG),
+            amount(
+                "H2O",
+                Phase::Liquid,
+                (water_kg
+                    + c.lime_stage
+                        .milk_water_kg(0.5 * ammonia_mol * c.lime_stoichiometric_ratio))
+                    / WATER_MOLAR_KG,
+            ),
             amount("NH4+", Phase::Aqueous, ammonia_mol),
             amount("Cl-", Phase::Aqueous, ammonia_mol),
             amount(

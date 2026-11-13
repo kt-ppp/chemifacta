@@ -286,7 +286,7 @@ fn mother_liquor_bench(_seed: u64, scale: f64) -> Result<Bench, LabError> {
 
 /// The laboratory's fixed apparatus: one stage, R1's estimated efficiencies.
 fn lab_conditions(conditions: &RecoveryConditions, preheater: bool) -> RecoveryConditions {
-    RecoveryConditions {
+    let mut c = RecoveryConditions {
         contactor: None,
         stages: 1,
         stage_efficiency: 0.65,
@@ -297,7 +297,9 @@ fn lab_conditions(conditions: &RecoveryConditions, preheater: bool) -> RecoveryC
             ..conditions.absorber
         },
         ..*conditions
-    }
+    };
+    c.lime_stage.flow = chemifacta_core::ammonia_recovery::LimeFlow::Batch;
+    c
 }
 
 /// 「石灰を入れずに蒸留する」 (`gas_wash`: the gas also passes the barium
@@ -477,7 +479,21 @@ pub fn run_preheater_pilot(
     // 0.1 kg x scale of mother liquor water (the sample is 10 mL = 0.01 kg).
     let mut bench = mother_liquor_bench(seed, 10.0 * scale)?;
     let feed_water_kg = 0.1 * scale;
-    let absorber_water_kg = feed_water_kg * conditions.absorber.water_ratio_kg_per_kg_feed_water;
+    let chemistry = crate::chemistry::Chemistry::builtin()?;
+    let mixture = chemistry.mixture(&bench.vessels[FLASK].inventory)?;
+    let model = AmmoniaRecoveryModel::builtin().map_err(core_error)?;
+    let after_preheat = if conditions.preheater_stages > 0 {
+        model
+            .preheat(&mixture, conditions)
+            .map_err(core_error)?
+            .liquor
+    } else {
+        mixture
+    };
+    let lime = lime_stoichiometric_mol(&after_preheat, &chemistry.elements).map_err(core_error)?
+        * conditions.lime_stoichiometric_ratio;
+    let absorber_water_kg = (feed_water_kg + conditions.lime_stage.milk_water_kg(lime))
+        * conditions.absorber.water_ratio_kg_per_kg_feed_water;
     let absorber = bench
         .vessels
         .get_mut(ABSORBER_FREE)
@@ -567,6 +583,7 @@ impl Lab {
         let mut feed = self.chemistry.mixture(&source.inventory)?;
         let lime_species = self.chemistry.species("Ca(OH)2", Phase::Solid)?;
         let water = self.chemistry.species("H2O", Phase::Liquid)?;
+        let mut milk_water = 0.0;
         if let Some((stock, kg)) = lime {
             nonnegative(kg, "lime dose")?;
             let mol = kg / 0.074_093;
@@ -583,6 +600,12 @@ impl Lab {
                 AmountOfSubstance(feed.amount(&lime_species).0 + mol),
             )
             .map_err(core_error)?;
+            milk_water = conditions.lime_stage.milk_water_kg(mol);
+            feed.set_amount(
+                water.clone(),
+                AmountOfSubstance(feed.amount(&water).0 + milk_water / WATER_MOLAR_KG),
+            )
+            .map_err(core_error)?;
             stock_vessel.inventory = from_mixture(&mix);
             b.vessels.insert(stock.into(), stock_vessel);
         }
@@ -594,7 +617,7 @@ impl Lab {
         }
         .map_err(core_error)?;
         let mut boiler_mix = self.chemistry.mixture(&boiler.inventory)?;
-        let steam_mol = result.steam_feed.amount(&water).0;
+        let steam_mol = result.steam_feed.amount(&water).0 + milk_water / WATER_MOLAR_KG;
         let available_water = boiler_mix.amount(&water).0;
         if steam_mol > available_water {
             return Err(LabError::InsufficientStock(Stock::BoilerWater));
@@ -675,7 +698,15 @@ impl Lab {
         for (id, v) in [(vessel, source), (steam_stock, boiler), (absorber, bottle)] {
             b.vessels.insert(id.into(), v);
         }
-        b.elapsed_s += conditions.contact_time_s;
+        // A lime-free analytical distillation retains its existing contact
+        // clock. With solid lime, the physical batch hold-up must also elapse.
+        b.elapsed_s += if lime.is_some() {
+            conditions
+                .contact_time_s
+                .max(conditions.lime_stage.residence_time_s)
+        } else {
+            conditions.contact_time_s
+        };
         r.heat.bath_j += self.chemistry.bench_enthalpy(b)? - before_h;
         r.warnings.push(Warning::ReactionHeatUnevaluated);
         r.warnings.push(Warning::AmmoniaRecovery(evaluation(
@@ -893,14 +924,27 @@ impl Lab {
         lime_mix
             .set_amount(lime_species.clone(), AmountOfSubstance(available - demand))
             .map_err(core_error)?;
-        feed.set_amount(
-            lime_species.clone(),
-            AmountOfSubstance(feed.amount(&lime_species).0 + demand),
+        let milk_water = conditions.lime_stage.milk_water_kg(demand);
+        let mut milk = chemifacta_core::mixture::Mixture::new();
+        milk.set_amount(lime_species.clone(), AmountOfSubstance(demand))
+            .map_err(core_error)?;
+        milk.set_amount(
+            water.clone(),
+            AmountOfSubstance(milk_water / WATER_MOLAR_KG),
         )
         .map_err(core_error)?;
-        let result = model.recover(&feed, conditions).map_err(core_error)?;
+        let result = if conditions.preheater_stages > 0 {
+            model.recover_with_lime_milk(&feed, &milk, conditions)
+        } else {
+            for (sp, n) in milk.amounts() {
+                feed.set_amount(sp.clone(), AmountOfSubstance(feed.amount(sp).0 + n.0))
+                    .map_err(core_error)?;
+            }
+            model.recover(&feed, conditions)
+        }
+        .map_err(core_error)?;
         let mut boiler_mix = self.chemistry.mixture(&boiler.inventory)?;
-        let steam_mol = result.steam_feed.amount(&water).0;
+        let steam_mol = result.steam_feed.amount(&water).0 + milk_water / WATER_MOLAR_KG;
         let available_water = boiler_mix.amount(&water).0;
         if steam_mol > available_water {
             return Err(LabError::InsufficientStock(Stock::BoilerWater));
@@ -1074,6 +1118,7 @@ fn evaluation(
     analytical: bool,
 ) -> RecoveryEvaluation {
     RecoveryEvaluation {
+        lime_model_quality: result.lime_model_quality,
         analytical_acid_trap: analytical,
         stripping_fraction: result.stripping_recovery_fraction,
         stripped_nh3_mol: result.stripped_nh3_mol,

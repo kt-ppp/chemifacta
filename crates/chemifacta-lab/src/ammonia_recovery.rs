@@ -34,6 +34,8 @@ pub const ENDPOINT_TOLERANCE_MOL: f64 = 0.00005;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecoveryEvaluation {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lime_model_quality: Option<chemifacta_core::ammonia_recovery::LimeModelQuality>,
     pub analytical_acid_trap: bool,
     pub stripping_fraction: f64,
     pub stripped_nh3_mol: f64,
@@ -212,6 +214,7 @@ pub fn recovery_lab(seed: u64) -> Result<Lab, LabError> {
 
 pub fn distill(lab: &mut Lab, conditions: &RecoveryConditions) -> Result<StepResult, LabError> {
     let mut conditions = *conditions;
+    conditions.lime_stage.flow = chemifacta_core::ammonia_recovery::LimeFlow::Batch;
     conditions.stages = 1;
     conditions.stage_efficiency = 0.65;
     conditions.absorber.stages = 1;
@@ -303,7 +306,11 @@ pub fn run_pilot(
         .vessels
         .get_mut(ABSORBER)
         .ok_or_else(|| LabError::MissingVessel(ABSORBER.into()))?;
-    let absorber_water_kg = 0.1 * scale * conditions.absorber.water_ratio_kg_per_kg_feed_water;
+    let milk_water = conditions
+        .lime_stage
+        .milk_water_kg(0.5 * INITIAL_AMMONIUM_MOL * scale * conditions.lime_stoichiometric_ratio);
+    let absorber_water_kg =
+        (0.1 * scale + milk_water) * conditions.absorber.water_ratio_kg_per_kg_feed_water;
     absorber.inventory = vec![amount(
         "H2O",
         Phase::Liquid,
@@ -503,6 +510,14 @@ impl Lab {
         )
         .map_err(core_error)?;
         let model = AmmoniaRecoveryModel::builtin().map_err(core_error)?;
+        // The milk water is a finite withdrawal from the boiler's water
+        // stock, in addition to (not in place of) the stripping steam.
+        let milk_water = conditions.lime_stage.milk_water_kg(demand);
+        feed.set_amount(
+            water.clone(),
+            AmountOfSubstance(feed.amount(&water).0 + milk_water / WATER_MOLAR_KG),
+        )
+        .map_err(core_error)?;
         let result = if analytical_acid_trap {
             model.strip(&feed, conditions)
         } else {
@@ -510,7 +525,7 @@ impl Lab {
         }
         .map_err(core_error)?;
         let mut boiler_mix = self.chemistry.mixture(&boiler.inventory)?;
-        let steam_mol = result.steam_feed.amount(&water).0;
+        let steam_mol = result.steam_feed.amount(&water).0 + milk_water / WATER_MOLAR_KG;
         let available_water = boiler_mix.amount(&water).0;
         if steam_mol > available_water {
             return Err(LabError::Invalid(
@@ -576,6 +591,7 @@ impl Lab {
         r.warnings.push(Warning::ReactionHeatUnevaluated);
         r.warnings
             .push(Warning::AmmoniaRecovery(RecoveryEvaluation {
+                lime_model_quality: result.lime_model_quality,
                 analytical_acid_trap,
                 stripping_fraction: result.stripping_recovery_fraction,
                 stripped_nh3_mol: result.stripped_nh3_mol,

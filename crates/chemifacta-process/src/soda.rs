@@ -864,7 +864,7 @@ impl SodaSettings {
                             lime_ratio: lime_charge,
                             decomposed_fraction: p.lime_kiln_decomposed_fraction,
                             co2_target_mol_s: 5.0 * self.flow_scale,
-                            preheater: self.preheater(),
+                            preheater: self.preheater().map(Box::new),
                             preheater_efficiency: self.equivalent_preheater_efficiency,
                             lime_chemistry: self.lime_chemistry(),
                         },
@@ -924,11 +924,27 @@ impl SodaSettings {
                     &recycled,
                     &["co2-recycle"],
                 );
-                b.feed("slaking-water", &[("H2O", l, 5.0)])?;
+                let quicklime = if let Some(c) = self.ammonia_recovery_conditions {
+                    b.op(
+                        "slaking-water-intake",
+                        C::LimeMilkWater {
+                            solids_mass_fraction: c.lime_stage.solids_mass_fraction,
+                        },
+                        &["quicklime-hot"],
+                        &["quicklime-metered", "slaking-water"],
+                    );
+                    "quicklime-metered"
+                } else {
+                    // The explicitly prescribed scalar-recovery compatibility
+                    // flowsheet has no physical recovery conditions. Keep that
+                    // existing analysis mode; all finite apparatus use w above.
+                    b.feed("slaking-water", &[("H2O", l, 5.0)])?;
+                    "quicklime-hot"
+                };
                 b.op(
                     "slaking-contact",
                     C::MixAt { temperature: ref_t },
-                    &["quicklime-hot", "slaking-water"],
+                    &[quicklime, "slaking-water"],
                     &["slaking-feed"],
                 );
                 b.op(
@@ -976,7 +992,7 @@ impl SodaSettings {
                         &["recovery-feed"]
                     };
                     let operation = C::AmmoniaRecovery {
-                        conditions,
+                        conditions: Box::new(conditions),
                         lime_chemistry: self.lime_chemistry(),
                         preheater_efficiency: self.equivalent_preheater_efficiency,
                     };

@@ -73,10 +73,10 @@ impl RecoveryConditions {
 /// Acid-base constants at one temperature (molal, ideal activities).
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Constants {
-    kw: f64,
-    ka1: f64,
-    ka2: f64,
-    kn: f64,
+    pub(super) kw: f64,
+    pub(super) ka1: f64,
+    pub(super) ka2: f64,
+    pub(super) kn: f64,
     henry_nh3: f64,
     henry_co2: f64,
 }

@@ -1,4 +1,5 @@
-//! R1: finite lime basification and cross-current equilibrium-stage stripping.
+//! PROC4: finite lime dissolution coupled to acid/base equilibrium and NH3
+//! transfer; R1/R2 apparatus correlations and the R3 lime-free preheater.
 //!
 //! Henry data are inherited from M3a; stage efficiency and contact time are
 //! uncalibrated equipment approximations, never research/knowledge bonuses.
@@ -14,14 +15,18 @@ use crate::{
     element::ElementTable,
     high_temperature::HighTemperatureDatabase,
     mixture::Mixture,
-    reaction::{Reaction, Term},
     species::{Phase, Species},
     units::{AmountOfSubstance, Temperature},
 };
 
 mod contactor;
+mod lime;
 mod preheater;
 pub use contactor::{ContactorDesign, ContactorPerformance};
+pub use lime::{
+    LimeFlow, LimeModelQuality, LimeParticleBin, LimeParticleDistribution, LimeStageConditions,
+    lime_solubility_mol_kg,
+};
 pub use preheater::{Preheated, PreheaterStage, ammonia_and_carbonate, lime_stoichiometric_mol};
 
 const REFERENCE_K: f64 = 298.15;
@@ -60,6 +65,9 @@ impl Default for AbsorberConditions {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RecoveryConditions {
+    /// PROC4: physical solid/liquid contact, independent of gas s/tray or s/m.
+    #[serde(default)]
+    pub lime_stage: LimeStageConditions,
     /// Physical internals, independent of research or knowledge state.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contactor: Option<ContactorDesign>,
@@ -89,6 +97,7 @@ fn is_zero(n: &u32) -> bool {
 impl Default for RecoveryConditions {
     fn default() -> Self {
         Self {
+            lime_stage: LimeStageConditions::default(),
             contactor: None,
             lime_stoichiometric_ratio: 1.0,
             temperature_k: 353.15,
@@ -106,6 +115,7 @@ impl RecoveryConditions {
     /// or a guaranteed/calibrated recovery percentage.
     pub fn improved() -> Self {
         Self {
+            lime_stage: LimeStageConditions::default(),
             contactor: None,
             lime_stoichiometric_ratio: 1.1,
             temperature_k: 373.15,
@@ -122,6 +132,7 @@ impl RecoveryConditions {
         }
     }
     pub fn validate(&self) -> Result<(), RecoveryError> {
+        self.lime_stage.validate()?;
         let positive_range = |x: f64, lo: f64, hi: f64| x.is_finite() && (lo..=hi).contains(&x);
         require(
             positive_range(self.temperature_k, REFERENCE_K, 373.15)
@@ -159,6 +170,7 @@ impl RecoveryConditions {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RecoveryResult {
+    pub lime_model_quality: Option<LimeModelQuality>,
     pub recovery_fraction: f64,
     /// Stripped NH3 / initial NH4+ plus NH3(aq), before downstream losses.
     pub stripping_recovery_fraction: f64,
@@ -216,17 +228,13 @@ fn require(ok: bool, message: &'static str) -> Result<(), RecoveryError> {
 /// How the charged lime reacts with the still's feed (docs/core/PROC3.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum LimeChemistry {
-    /// **PROC3** (the default): every Ca(OH)2 in the feed reacts. It first
-    /// precipitates the dissolved carbonate as calcite (CO2(aq), then HCO3-,
-    /// then CO3^2-; HCO3- + Ca^2+ + NH3 -> CaCO3 + NH4+ has K ~ 10^7.4 from
-    /// the pinned PHREEQC calcite Ksp and carbonate Ka2), the hydroxide this
-    /// releases deprotonates NH4+, and the rest basifies NH4+. Surplus lime
-    /// stays solid in the residue.
+    /// Current stoichiometric dose/report basis. PROC4 applies the same
+    /// finite solid/liquid physics regardless of this historical meter basis.
     #[default]
     CarbonateFirst,
-    /// R1..PROC2 compatibility mode for older saves: lime use is
-    /// min(ratio * NH4+/2, charged lime, NH4+/2); carbonate never reacts.
-    /// Only keeps older, less faithful saves readable; not a game rule.
+    /// Older NH4+/2 meter/report basis. It does not reinstate instantaneous
+    /// dissolution in a core recovery call; scalar legacy flowsheets retain
+    /// their separate, explicitly prescribed recovery operation.
     Legacy,
 }
 
@@ -239,6 +247,7 @@ pub struct AmmoniaRecoveryModel {
     /// R3c: the pre-heater trays' efficiency of *equivalent internals*
     /// (None: the apparatus correlation, `preheater_stage_efficiency`).
     preheater_efficiency: Option<f64>,
+    lime_kinetic_scales: [f64; 2],
 }
 impl AmmoniaRecoveryModel {
     pub fn builtin() -> Result<Self, RecoveryError> {
@@ -248,12 +257,29 @@ impl AmmoniaRecoveryModel {
             elements: ElementTable::builtin().map_err(chemistry)?,
             lime: LimeChemistry::default(),
             preheater_efficiency: None,
+            lime_kinetic_scales: [1.0; 2],
         })
     }
-    /// The same model with the given lime chemistry (old saves: `Legacy`).
+    /// The same finite model with a historical lime dose/report basis.
     pub fn with_lime_chemistry(mut self, lime: LimeChemistry) -> Self {
         self.lime = lime;
         self
+    }
+    /// Backend sensitivity study only. These true kinetic multipliers never
+    /// enter player reports, recorded observations or serialized apparatus.
+    pub fn with_lime_kinetic_scales(
+        mut self,
+        diffusion: f64,
+        surface: f64,
+    ) -> Result<Self, RecoveryError> {
+        require(
+            [diffusion, surface]
+                .into_iter()
+                .all(|x| x.is_finite() && x > 0.0),
+            "invalid lime kinetic sensitivity",
+        )?;
+        self.lime_kinetic_scales = [diffusion, surface];
+        Ok(self)
     }
     /// R3c (docs/core/R3c.md): the same model whose pre-heater trays have
     /// `efficiency` (0..1, the contact-time approach included) instead of
@@ -452,6 +478,7 @@ impl AmmoniaRecoveryModel {
             }
         }
         Ok(RecoveryResult {
+            lime_model_quality: None,
             recovery_fraction: fraction,
             stripping_recovery_fraction: fraction,
             recovered_nh3_mol: p.stripped_nh3_mol,
@@ -587,8 +614,6 @@ impl AmmoniaRecoveryModel {
         let ammonium = species("NH4+", Phase::Aqueous)?;
         let ammonia = species("NH3", Phase::Aqueous)?;
         let gas = species("NH3", Phase::Gas)?;
-        let lime = species("Ca(OH)2", Phase::Solid)?;
-        let calcium = species("Ca^2+", Phase::Aqueous)?;
         let water_molar_mass = water
             .formula()
             .molar_mass(&self.elements)
@@ -638,97 +663,6 @@ impl AmmoniaRecoveryModel {
             }
         };
         require(lime_required_mol.is_finite(), "lime demand overflow")?;
-        let reaction = |reactants: Vec<Term>, products: Vec<Term>| {
-            Reaction::new(reactants, products).map_err(chemistry)
-        };
-        let basification = reaction(
-            vec![Term::new(ammonium.clone(), 2), Term::new(lime.clone(), 1)],
-            vec![
-                Term::new(ammonia.clone(), 2),
-                Term::new(calcium, 1),
-                Term::new(water.clone(), 2),
-            ],
-        )?;
-        let mut carbonate_precipitated_mol = 0.0;
-        let lime_consumed_mol = match self.lime {
-            LimeChemistry::Legacy => {
-                let used = lime_required_mol
-                    .min(input.amount(&lime).0)
-                    .min(0.5 * input.amount(&ammonium).0);
-                residual
-                    .apply_extent(&basification, AmountOfSubstance(used))
-                    .map_err(chemistry)?;
-                used
-            }
-            LimeChemistry::CarbonateFirst => {
-                let calcite = species("CaCO3", Phase::Solid)?;
-                let hydroxide = species("OH-", Phase::Aqueous)?;
-                let ca_oh = || Term::new(lime.clone(), 1);
-                // Strongest acid first; each step precipitates one CaCO3.
-                let steps = [
-                    reaction(
-                        vec![Term::new(species("CO2", Phase::Aqueous)?, 1), ca_oh()],
-                        vec![Term::new(calcite.clone(), 1), Term::new(water.clone(), 1)],
-                    )?,
-                    reaction(
-                        vec![Term::new(species("HCO3-", Phase::Aqueous)?, 1), ca_oh()],
-                        vec![
-                            Term::new(calcite.clone(), 1),
-                            Term::new(water.clone(), 1),
-                            Term::new(hydroxide.clone(), 1),
-                        ],
-                    )?,
-                    reaction(
-                        vec![Term::new(species("CO3^2-", Phase::Aqueous)?, 1), ca_oh()],
-                        vec![
-                            Term::new(calcite.clone(), 1),
-                            Term::new(hydroxide.clone(), 2),
-                        ],
-                    )?,
-                    // Released hydroxide deprotonates NH4+ (pKa 9.25).
-                    reaction(
-                        vec![Term::new(ammonium.clone(), 1), Term::new(hydroxide, 1)],
-                        vec![Term::new(ammonia.clone(), 1), Term::new(water.clone(), 1)],
-                    )?,
-                    basification.clone(),
-                ];
-                let charged = residual.amount(&lime).0;
-                // R3: a pre-heater can leave the liquor acidic (NH4Cl that
-                // lost NH3); the lime neutralises that acid first. Only after
-                // a pre-heater: without one, the trace H+ of a feed (e.g. the
-                // carbonating tower's equilibrium) stays as before R3a.
-                let hydrogen = species("H+", Phase::Aqueous)?;
-                if preheating && residual.amount(&hydrogen).0 > 0.0 {
-                    let neutralise = reaction(
-                        vec![Term::new(hydrogen, 2), ca_oh()],
-                        vec![
-                            Term::new(species("Ca^2+", Phase::Aqueous)?, 1),
-                            Term::new(water.clone(), 2),
-                        ],
-                    )?;
-                    let extent = residual
-                        .max_extent(&neutralise)
-                        .map_err(chemistry)?
-                        .map_or(0.0, |x| x.0);
-                    residual
-                        .apply_extent(&neutralise, AmountOfSubstance(extent))
-                        .map_err(chemistry)?;
-                }
-                for (i, step) in steps.iter().enumerate() {
-                    let extent = residual
-                        .max_extent(step)
-                        .map_err(chemistry)?
-                        .map_or(0.0, |x| x.0);
-                    residual
-                        .apply_extent(step, AmountOfSubstance(extent))
-                        .map_err(chemistry)?;
-                    if i < 3 {
-                        carbonate_precipitated_mol += extent;
-                    }
-                }
-                charged - residual.amount(&lime).0
-            }
-        };
         let absorber = conditions.absorber.contactor_performance()?;
         let active = still_active(conditions, &stripper);
         let steam_kg = if active {
@@ -742,39 +676,34 @@ impl AmmoniaRecoveryModel {
             .data
             .henry_mol_kg_atm("nh3", Temperature(conditions.temperature_k))
             .map_err(chemistry)?;
-        let liquid_kg = residual.amount(&water).0 * water_molar_mass;
-        let mut remaining = residual.amount(&ammonia).0;
-        let efficiency = if stripper.hetp_m.is_some() {
-            // Packing approach is included in effective HETP, including fitted
-            // HETP; do not apply the finite-time correction a second time.
-            stripper.stage_efficiency
+        // A dilute-gas transfer-unit estimate inherited from the existing
+        // apparatus correlation. The physical hold-up also limits transfer;
+        // the number of mixed cells changes residence distribution, not steam.
+        let contact_approach = if stripper.hetp_m.is_some() {
+            1.0
         } else {
-            stripper.stage_efficiency
-                * -(-conditions.contact_time_s / CONTACT_TIME_SCALE_S).exp_m1()
+            -(-conditions.contact_time_s / CONTACT_TIME_SCALE_S).exp_m1()
         };
-        // Fresh carrier is split equally across cross-current stages. Henry:
-        // (A-x)/W = H*x/(G+x), with ideal gas at 1 atm, gamma_NH3=1.
-        if steam_mol > 0.0 {
-            remaining = contactor::fractional_stages(conditions.stages, &stripper, |stages| {
-                if stages == 0 {
-                    return remaining;
-                }
-                let carrier = steam_mol / f64::from(stages);
-                let mut remaining = remaining;
-                for _ in 0..stages {
-                    let b = carrier + henry * liquid_kg - remaining;
-                    let root = b.hypot(2.0 * remaining.sqrt() * carrier.sqrt());
-                    let equilibrium_transfer = if b >= 0.0 {
-                        remaining * (2.0 * carrier / (root + b))
-                    } else {
-                        0.5 * (root - b)
-                    };
-                    remaining -= efficiency * equilibrium_transfer.min(remaining);
-                }
-                remaining
-            });
-        }
-        let stripped = (residual.amount(&ammonia).0 - remaining).max(0.0);
+        let hold_up_approach =
+            -(-conditions.lime_stage.residence_time_s / CONTACT_TIME_SCALE_S).exp_m1();
+        let transfer_number = stripper.equivalent_stages * contact_approach * steam_mol
+            / (henry * water_kg)
+            * hold_up_approach;
+        let lime_result = lime::run(
+            &residual,
+            &self.data,
+            &self.elements,
+            &conditions.lime_stage,
+            conditions.temperature_k,
+            transfer_number,
+            self.lime_kinetic_scales,
+        )?;
+        let lime_model_quality = Some(lime_result.quality);
+        let lime_consumed_mol = lime_result.consumed_mol;
+        let carbonate_precipitated_mol = lime_result.precipitated_mol;
+        residual = lime_result.residual;
+        let remaining = residual.amount(&ammonia).0;
+        let stripped = lime_result.stripped_nh3_mol;
         let (preheater_nh3_mol, preheater_co2_mol) = preheated
             .as_ref()
             .map_or((0.0, 0.0), |p| (p.stripped_nh3_mol, p.stripped_co2_mol));
@@ -884,18 +813,16 @@ impl AmmoniaRecoveryModel {
             "nonfinite recovery result",
         )?;
         let mut warnings = vec![
-            match self.lime {
-                LimeChemistry::Legacy => "Simplification: finite stoichiometric basification; no NH4+/NH3/OH- re-equilibration, competing acid/carbonate demand or lime dissolution kinetics".into(),
-                LimeChemistry::CarbonateFirst => "PROC3: lime first precipitates dissolved carbonate as calcite (complete; K~10^7.4 from PHREEQC calcite Ksp and Ka2, unit activities), then basifies NH4+; no NH4+/NH3/OH- re-equilibration, no lime dissolution kinetics, no slow CaCO3 + NH4Cl reaction on boiling (Schreib 1906 pp.308-313)".into(),
-            },
-            "Simplification: cross-current equilibrium stages, ideal gas at 1 atm and gamma_NH3=1; no concentrated-brine salting effects or steam condensation/flash".into(),
+            "PROC4: finite particle population and mixed-tank/batch dissolution, acid-base equilibrium, irreversible carbonate precipitation; apparent concentration K_app=4*s_pure_water^3, NOT thermodynamic Ksp; ideal concentrations, no CaOH+ or reactive-film enhancement, no slow CaCO3 + NH4Cl reaction".into(),
+            "PROC4: kinetic defaults are provisional; electrolyte/brine extrapolation is unvalidated; no physical-rate coefficient is inferred from a recovery observation".into(),
+            "Simplification: dilute-gas transfer units from existing apparatus correlations at 1 atm, gamma_NH3=1; no concentrated-brine salting effects or steam condensation/flash".into(),
             "Simplification: stage efficiency and 300 s contact-time scale are uncalibrated equipment parameters; not measured kinetic constants".into(),
             "Simplification: absorber conditions predict downstream capture loss; captured NH3 is delivered as gas, solvent inventory and absorption heat are accounted downstream".into(),
             "Estimated partial thermal duty: pure solvent sensible H plus standard reaction/desorption and steam vaporization H; missing solute Cp/excess H and heat integration are not supplied, so this is not a rigorous lower bound".into(),
             "M3a Henry source: pinned USGS PHREEQC phreeqc.dat NH3(g), lines 1248..1253; M12a H: existing NBS/NIST data; independent evaluations are not one consistent Gibbs dataset".into(),
         ];
         if conditions.contactor.is_some() || conditions.absorber.contactor.is_some() {
-            warnings.push("R2 engineering estimate: AIChE-1958 tray NTU / Onda-1968 packing correlations at nominal scaled loading; pure-water transport proxies, geometry and HTU-to-HETP conversion are estimates, not calibrated ammonia/brine equipment data; cross-current equivalent stages are not a countercurrent tower solver".into());
+            warnings.push("R2 engineering estimate: AIChE-1958 tray NTU / Onda-1968 packing correlations at nominal scaled loading; pure-water transport proxies, geometry and HTU-to-HETP conversion are estimates, not calibrated ammonia/brine equipment data; equivalent transfer units are not a countercurrent tower solver".into());
         }
         if !include_absorber {
             warnings.push("Analytical stripping mode: all stripped NH3 delivered to finite acid trap downstream; neutral-water absorber loss bypassed, no acid inventory or acid reaction heat supplied by core".into());
@@ -907,6 +834,7 @@ impl AmmoniaRecoveryModel {
             warnings.push(format!("henry_nh3: {w:?}"));
         }
         Ok(RecoveryResult {
+            lime_model_quality,
             recovery_fraction: if total_ammonia > 0.0 {
                 recovered_nh3_mol / total_ammonia
             } else {

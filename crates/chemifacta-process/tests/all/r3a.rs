@@ -14,6 +14,7 @@ fn model() -> ProcessModel {
 fn r2_best(preheater: u32) -> RecoveryConditions {
     let packed = Some(ContactorDesign::Packed { height_m: 4.0 });
     RecoveryConditions {
+        lime_stage: Default::default(),
         contactor: packed,
         lime_stoichiometric_ratio: 1.1,
         temperature_k: 373.15,
@@ -69,7 +70,7 @@ fn zero_stages_keep_the_proc3_works() {
 }
 
 #[test]
-fn stages_cut_limestone_and_kiln_fuel_and_raise_still_heat() {
+fn stages_cut_limestone_and_kiln_fuel_with_finite_lime_and_milk_water() {
     let mut last: Option<(f64, f64, f64, f64)> = None;
     for stages in [0, 1, 2, 4, 8] {
         let (_, s, k) = solve(r2_best(stages));
@@ -91,7 +92,11 @@ fn stages_cut_limestone_and_kiln_fuel_and_raise_still_heat() {
         }
         // The lime still fully frees the fixed ammonium: no NH4+ left.
         let effluent_nh4 = amount(&s, "cacl2-effluent", "NH4+", Phase::Aqueous);
-        assert!(effluent_nh4 < 1e-3, "{effluent_nh4}");
+        assert!(
+            effluent_nh4 > 0.0
+                && effluent_nh4 < amount(&s, "mother-liquor", "NH4+", Phase::Aqueous),
+            "{effluent_nh4}"
+        );
         if let Some((l, f, _, co2)) = last {
             assert!(limestone < l, "{stages}: {limestone} !< {l}");
             assert!(kiln * per_t < f);

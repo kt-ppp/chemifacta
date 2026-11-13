@@ -32,7 +32,7 @@ pub enum ChemicalUnit {
     /// lime milk (added after the pre-heater); a fourth outlet carries the
     /// pre-heater's CO2 gas.
     AmmoniaRecovery {
-        conditions: RecoveryConditions,
+        conditions: Box<RecoveryConditions>,
         /// PROC3 carbonate-first liming, or the legacy rule of older saves.
         lime_chemistry: LimeChemistry,
         /// R3c: the pre-heater trays' efficiency of equivalent internals
@@ -139,7 +139,7 @@ pub enum ChemicalUnit {
         /// R3: the still's pre-heater (the same core stages on the same
         /// liquor): the lime is metered on the pre-heated NH4+ and the
         /// pre-heater's CO2 counts toward the tower target.
-        preheater: Option<RecoveryConditions>,
+        preheater: Option<Box<RecoveryConditions>>,
         /// R3c: as `AmmoniaRecovery::preheater_efficiency` (the meter
         /// computes the same pre-heater as the still).
         preheater_efficiency: Option<f64>,
@@ -148,6 +148,9 @@ pub enum ChemicalUnit {
         /// legacy rule of older saves over NH4+/2.
         lime_chemistry: LimeChemistry,
     },
+    /// PROC4: pass the kiln solids through and meter fresh slaking water.
+    /// Water = CaO hydration water + free water for the selected milk w.
+    LimeMilkWater { solids_mass_fraction: f64 },
     /// PROC2 filter: all of `solid` goes to the cake (outlet 1) with
     /// `water_kg_per_kg_solid` of liquid water taken from the liquor; every
     /// other species stays in the filtrate (outlet 2): the cake is washed.
@@ -219,6 +222,7 @@ impl ChemicalUnit {
             | Self::Makeup { .. }
             | Self::EvaporateWater { .. }
             | Self::FilterCake { .. } => (1, 2),
+            Self::LimeMilkWater { .. } => (1, 2),
             Self::LimestoneCharge { .. } => (2, 3),
             Self::Fired { operation, .. } => operation.port_counts(),
             Self::EngineHouse {
@@ -500,19 +504,14 @@ impl ChemicalUnit {
                         boundary(result.vent, result.vent_temperature_k),
                         boundary(carbon, 298.15),
                     ];
-                    r.residence_time_s = Some(
-                        conditions.contact_time_s
-                            * f64::from(conditions.stages + conditions.preheater_stages),
-                    );
                 } else {
                     r.outputs = vec![
                         boundary(result.recovered, 298.15),
                         boundary(result.residual, 298.15),
                         boundary(result.vent, result.vent_temperature_k),
                     ];
-                    r.residence_time_s =
-                        Some(conditions.contact_time_s * f64::from(conditions.stages));
                 }
+                r.residence_time_s = Some(conditions.residence_seconds().map_err(chemistry)?);
                 r.source_feed = Some(boundary(result.steam_feed, 298.15));
                 r.rejected_heat = Power(result.rejected_heat_j);
                 r.warnings.extend(result.warnings);
@@ -759,6 +758,27 @@ impl ChemicalUnit {
                 r.source_feed = Some(feed);
                 r.outputs = vec![out, surplus];
             }
+            Self::LimeMilkWater {
+                solids_mass_fraction,
+            } => {
+                require(
+                    solids_mass_fraction.is_finite() && (0.01..=0.5).contains(solids_mass_fraction),
+                    "invalid lime milk w",
+                )?;
+                let cao = model.species("CaO", Phase::Solid)?;
+                let water = model.species("H2O", Phase::Liquid)?;
+                let lime_mol = input.rates.amount(&cao).0;
+                let free_water =
+                    lime_mol * model.molar_mass("Ca(OH)2")? * (1.0 - solids_mass_fraction)
+                        / solids_mass_fraction;
+                let mut feed = model.empty_stream();
+                feed.set_flow(
+                    water,
+                    MolarFlow(lime_mol + free_water / model.molar_mass("H2O")?),
+                )?;
+                r.source_feed = Some(feed.clone());
+                r.outputs = vec![input.clone(), feed];
+            }
             Self::LimestoneCharge {
                 lime_ratio,
                 decomposed_fraction,
@@ -787,14 +807,16 @@ impl ChemicalUnit {
                             lime_stoichiometric_mol(liquor, &model.elements).map_err(chemistry)
                         }
                     };
-                let (lime, gas) = if let Some(c) = preheater.filter(|c| c.preheater_stages > 0) {
+                let (lime, gas) = if let Some(c) =
+                    preheater.as_ref().filter(|c| c.preheater_stages > 0)
+                {
                     // R3: the same core pre-heater on the same liquor as the
                     // still; its CO2 returns to the tower with the still gas.
                     let p = AmmoniaRecoveryModel::builtin()
                         .map_err(chemistry)?
                         .with_equivalent_preheater(*preheater_efficiency)
                         .map_err(chemistry)?
-                        .preheat(&input.rates, &c)
+                        .preheat(&input.rates, c)
                         .map_err(chemistry)?;
                     (
                         lime_ratio * stoichiometric(&p.liquor)?,
@@ -820,7 +842,7 @@ impl ChemicalUnit {
                 )?;
                 r.outputs = vec![input.clone(), inputs[1].clone(), feed.clone()];
                 r.source_feed = Some(feed);
-                r.warnings.push("PROC2: limestone metered to max(still lime demand, tower CO2 shortfall) / decomposed fraction; no lime losses beyond the unburnt core".into());
+                r.warnings.push("PROC2: limestone metered to max(still lime demand, tower CO2 shortfall) / decomposed fraction; finite lime dissolution is accounted in the downstream still".into());
             }
             Self::FilterCake {
                 solid,
