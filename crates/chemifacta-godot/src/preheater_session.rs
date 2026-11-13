@@ -324,7 +324,9 @@ impl PreheaterFile {
             "precipitate_kg": precipitate, "shelf": self.shelf(),
             "sample_ml": lab::SAMPLE_VOLUME_M3 * 1e6,
             "pilot": pilot, "pilot_count": self.pilots.len(),
-            "last_record": self.last_record})
+            "last_record": self.last_record,
+            "lab_lime_unvalidated": self.experiment.as_ref().is_some_and(crate::recovery_session::lime_is_unvalidated),
+            "pilot_lime_unvalidated": self.pilots.last().is_some_and(|p| crate::recovery_session::lime_is_unvalidated(&p.artifact))})
     }
 }
 
@@ -432,9 +434,7 @@ fn bench_sample_of(record: &NotebookRecord) -> Option<&'static str> {
 }
 
 fn conditions(text: &GString) -> Result<RecoveryConditions, String> {
-    let c: RecoveryConditions = serde_json::from_str(&text.to_string()).map_err(reason)?;
-    c.validate().map_err(reason)?;
-    Ok(c)
+    crate::recovery_session::parse_conditions(&text.to_string())
 }
 
 #[godot_api]

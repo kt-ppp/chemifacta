@@ -2118,3 +2118,15 @@ institution.name.edit,名前を変える
 institution.name.confirm,決める
 institution.name.cancel,やめる
 institution.name.changed,研究機関の名前を「%s」にしました。
+recovery_panel.lime_stage.heading,石灰の段
+recovery_panel.lime_stage.milk,石灰乳の濃さ（消石灰の質量の割合） {値}%
+recovery_panel.lime_stage.tanks,石灰の段の槽の数 {数}
+recovery_panel.lime_stage.time,石灰の段の滞留時間 {分} 分
+recovery_panel.lime_stage.particles,消和した石灰の粒の大きさ（見積もり）：細かい粒 5 μm が 50%、中くらい 25 μm が 35%、粗い粒 125 μm が 15%
+recovery_panel.lime_stage.guidance,消石灰の量を変えて運転し、回収率を比べると、入れた石灰がどれだけ働いているかを調べられます。
+recovery_panel.lime_stage.unvalidated,石灰の溶け方は純水の値からの推算です。濃い母液では確かめていません。
+location_study.investment.amounts,建設費 %s 銀 ／ 今の資金 %s 銀
+location_study.investment.insufficient,今の資金では建てられません。帳簿の画面で借りられます。
+research_notebook.parameter_name.lime_milk,石灰乳の濃さ
+research_notebook.parameter_name.lime_tanks,石灰の段の槽の数
+research_notebook.parameter_name.lime_residence,石灰の段の滞留時間

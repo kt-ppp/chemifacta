@@ -327,6 +327,9 @@ func _render_detail() -> void:
 		var report: Dictionary = step.report
 		var text := "%02d  t=%.0f s  %s" % [index + 1, float(report.time_s), operation_text(step.operation)]
 		var details: Array[String] = []
+		for key: String in lime_parameters(step.operation):
+			var q: Dictionary = lime_parameters(step.operation)[key]
+			details.append(parameter_name(key) + "：" + str(snappedf(float(q.value), 0.001)) + " " + str(UNITS.get(q.unit, "")))
 		for datum_index in range(report.measurements.size()):
 			var reading: Dictionary = shown_reading(int(meta.id), report.measurements[datum_index])
 			var reading_text := quantity_text(reading)
@@ -366,6 +369,7 @@ func toggle_step(index: int) -> void:
 
 
 func _render_axes() -> void:
+	_x_axis.get_popup().max_size = Vector2i(600, 420)
 	var old_x: Variant = value(_x_axis)
 	var old_y: Variant = value(_y_axis)
 	_x_axis.clear()
@@ -373,6 +377,8 @@ func _render_axes() -> void:
 	var conditions: Dictionary = {}
 	var measurements: Dictionary = {}
 	for record: Dictionary in state.records:
+		for key: String in lime_conditions(record):
+			conditions[key] = {"quantity": lime_conditions(record)[key]}
 		for key: String in record.procedure.conditions:
 			conditions[key] = record.procedure.conditions[key]
 		for step: Dictionary in record.steps:
@@ -390,7 +396,8 @@ func _render_axes() -> void:
 				var key := str(reading.vessel) + "/" + str(reading.instrument) + ("/pilot" if pilot else "")
 				measurements[key] = {"name": reading_name(str(reading.instrument), pilot), "value": {"vessel": reading.vessel, "instrument": reading.instrument}}
 	for key: String in conditions:
-		add_option(_x_axis, condition_label(key) + " / " + str(UNITS.get(conditions[key].quantity.unit, "")), key)
+		var unit := str(UNITS.get(conditions[key].quantity.unit, ""))
+		add_option(_x_axis, condition_label(key) + (" / " + unit if not unit.is_empty() else ""), key)
 	var all_works: Array[String] = []
 	for key: String in measurements:
 		if measurements[key].has("works"):
@@ -424,6 +431,8 @@ func _render_axes() -> void:
 ## UI1: the graph's series of one reading. A works' reading (its day-by-day
 ## readout vessels in `vessels`) is every selected day of that works as points.
 func _graph_series(ids: Array[int], measurement: Dictionary) -> Dictionary:
+	if str(value(_x_axis)).get_slice(".", 2) in ["lime_milk_fraction", "lime_tanks", "lime_residence"]:
+		return _lime_graph_series(ids, measurement)
 	if not measurement.has("vessels"):
 		return notebook.graph_series(ids, {"condition": value(_x_axis), "measurement": measurement})
 	var by_vessel := {}
@@ -778,6 +787,9 @@ func sample_code(record: Dictionary) -> String:
 const PARAMETER_KEYS := {
 	"packing_height_m": "research_notebook.parameter_name.packing_height_m",
 	"lime_ratio": "research_notebook.parameter_name.lime_ratio",
+	"lime_milk_fraction": "research_notebook.parameter_name.lime_milk",
+	"lime_tanks": "research_notebook.parameter_name.lime_tanks",
+	"lime_residence": "research_notebook.parameter_name.lime_residence",
 	"stages": "research_notebook.parameter_name.stages",
 	"steam_ratio": "research_notebook.parameter_name.steam_ratio",
 	"endpoint_volume_m3": "research_notebook.parameter_name.endpoint_volume_m3",
@@ -1192,3 +1204,46 @@ static func clear(parent: Node) -> void:
 	for child: Node in parent.get_children():
 		parent.remove_child(child)
 		child.queue_free()
+
+
+static func lime_parameters(operation: Dictionary) -> Dictionary:
+	for body: Variant in operation.values():
+		if not body is Dictionary or not body.get("conditions") is Dictionary: continue
+		var stage: Variant = body.conditions.get("lime_stage")
+		if not stage is Dictionary: continue
+		return {"lime_milk_fraction": quantity(float(stage.solids_mass_fraction) * 100.0, "Percent"),
+			"lime_tanks": quantity(float(stage.tanks), "Count"),
+			"lime_residence": quantity(float(stage.residence_time_s), "Second")}
+	return {}
+
+static func lime_conditions(record: Dictionary) -> Dictionary:
+	var values := {}
+	for index in range(record.steps.size()):
+		for key: String in lime_parameters(record.steps[index].operation):
+			values["step.%d.%s" % [index, key]] = lime_parameters(record.steps[index].operation)[key]
+	return values
+
+func _lime_graph_series(ids: Array[int], measurement: Dictionary) -> Dictionary:
+	var points: Array = []
+	var x_unit := ""
+	var y_unit := ""
+	for id: int in ids:
+		var record := record_by_id(id)
+		var inputs := lime_conditions(record)
+		if not inputs.has(str(value(_x_axis))): continue
+		var x: Dictionary = inputs[str(value(_x_axis))]
+		for index in range(record.steps.size()):
+			var readings: Array = record.steps[index].report.measurements
+			for datum in range(readings.size()):
+				var reading: Dictionary = readings[datum]
+				if str(reading.instrument) != str(measurement.instrument): continue
+				if measurement.has("vessels"):
+					if not measurement.vessels.has(str(reading.vessel)): continue
+				elif str(reading.vessel) != str(measurement.vessel): continue
+				if not y_unit.is_empty() and y_unit != str(reading.unit):
+					return {"ok": false, "error": {"message": tr("notebook_graph.draw.legend")}}
+				x_unit = str(x.unit)
+				y_unit = str(reading.unit)
+				points.append({"record": id, "step": index, "measurement": datum, "x": x,
+					"y": quantity(float(reading.value), y_unit, float(reading.standard_uncertainty), float(reading.maximum_error))})
+	return {"ok": true, "series": {"x_unit": x_unit, "y_unit": y_unit, "points": points}}
