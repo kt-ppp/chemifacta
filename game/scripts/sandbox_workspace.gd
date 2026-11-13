@@ -21,10 +21,13 @@ func state() -> Dictionary:
 	result["speed"] = speed
 	return result
 
-func start_new(seed: int = 123) -> Dictionary:
+func start_new(seed: int = 123, institution_name: Variant = null) -> Dictionary:
 	var candidate: RefCounted = ClassDB.instantiate("EconomySession")
 	var result: Dictionary = candidate.start(seed)
 	if not result.get("ok", false): return result
+	if institution_name != null:
+		result = candidate.set_institution_name(str(institution_name))
+		if not result.get("ok", false): return result
 	result = NotebookWorkspace.start_challenge(seed)
 	if not result.get("ok", false): return result
 	result = NotebookWorkspace.lab.load_scenario("sandbox-lab-v1", seed)
@@ -48,6 +51,12 @@ func start_new(seed: int = 123) -> Dictionary:
 	NotebookWorkspace.intro_page = 3
 	changed.emit()
 	return {"ok": true}
+
+func set_institution_name(value: String) -> Dictionary:
+	ensure_session()
+	var result: Dictionary = session.set_institution_name(value)
+	if result.get("ok", false): changed.emit()
+	return result
 
 func set_speed(value: int) -> Dictionary:
 	if value not in [0, 1, 2, 4]: return {"ok": false}

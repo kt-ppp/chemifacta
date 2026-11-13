@@ -1150,5 +1150,11 @@
     "text": "{段数}",
     "category": "placeholder",
     "reason": "カタログ文中の差し込み名（{倍率} 等）。表示されない識別子で、カタログ側の {…} と一致させる必要がある。"
+  },
+  {
+    "file": "crates/chemifacta-economy/src/saved.rs",
+    "text": "中央理化研究院",
+    "category": "saved_rs",
+    "reason": "NAME1 の保存用の既定名。名前はプレイヤーの自由入力として保持し、既定のときは保存に書かない。新規入力の初期表示は institution.name.default と一致させる。"
   }
 ]

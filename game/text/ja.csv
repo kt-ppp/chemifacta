@@ -2103,3 +2103,13 @@ research_notebook.preheater.instrument_limestone,製品 1 t あたりの石灰�
 recovery_panel.preheater.gas_wash_reagent,水酸化バリウム水溶液
 recovery_panel.preheater.error_lime_short,消石灰が足りません（残り %s g）。新しい試料で始めると、器具と試薬が初めの状態に戻ります。
 recovery_panel.preheater.error_boiler_short,ボイラーの水が足りません。新しい試料で始めると、器具と試薬が初めの状態に戻ります。
+institution.name.heading,研究機関の名前
+institution.name.default,中央理化研究院
+institution.name.help,あとから帳簿の画面で変えられます。
+institution.name.start,この名前で始める
+institution.name.back,戻る
+RUST_ECONOMY_ERROR_INSTITUTION_NAME,名前は 1〜20 文字で入力してください。
+institution.name.edit,名前を変える
+institution.name.confirm,決める
+institution.name.cancel,やめる
+institution.name.changed,研究機関の名前を「%s」にしました。

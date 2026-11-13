@@ -8,6 +8,8 @@
 //! days (`docs/planet/W4-economy.md`).
 #![forbid(unsafe_code)]
 
+mod institution_name;
+pub use institution_name::{DEFAULT_INSTITUTION_NAME, InstitutionName};
 mod archive;
 mod chunked;
 mod ledger;

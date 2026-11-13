@@ -1,5 +1,5 @@
 extends Control
-## Read-only account book. Amounts and monthly totals come from the economy.
+## Account book and institution name. Amounts and monthly totals come from the economy.
 const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const SavedText = preload("res://scripts/saved_text.gd")
@@ -40,6 +40,13 @@ var _next_row_id := 0
 var _loans_shown: Array = []
 ## A change arrived while the screen was hidden; update when it is shown.
 var _pending := false
+var _institution_label: Label
+var _institution_input: LineEdit
+var _institution_edit: Button
+var _institution_confirm: Button
+var _institution_cancel: Button
+var _institution_error: Label
+var _institution_notice: Label
 
 
 func _ready() -> void:
@@ -51,6 +58,7 @@ func _ready() -> void:
 	View.add_sandbox_bar(self, "ledger", margin)
 	var shell := View.column(margin)
 	View.screen_title(shell, tr("ledger.ready.label"))
+	_build_institution_name(shell)
 	var totals := View.row(shell)
 	totals.add_theme_constant_override("separation", 16)
 	_income = _summary(totals, tr("ledger.ready.income"), "MonthIncome")
@@ -87,6 +95,72 @@ func _ready() -> void:
 	refresh()
 
 
+func _build_institution_name(parent: Node) -> void:
+	var line := View.row(parent)
+	_institution_label = View.label("", "SectionTitle")
+	_institution_label.name = "InstitutionName"
+	# Player text stays literal even when it happens to equal a catalog key.
+	_institution_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_institution_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_institution_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(_institution_label)
+	_institution_input = View.edit(line, "")
+	_institution_input.name = "InstitutionNameInput"
+	_institution_input.visible = false
+	_institution_input.text_submitted.connect(func(_value: String): confirm_institution_name())
+	_institution_edit = View.button(line, tr("institution.name.edit"), edit_institution_name)
+	_institution_edit.name = "EditInstitutionName"
+	_institution_confirm = View.button(line, tr("institution.name.confirm"), confirm_institution_name)
+	_institution_confirm.name = "ConfirmInstitutionName"
+	_institution_cancel = View.button(line, tr("institution.name.cancel"), cancel_institution_name)
+	_institution_cancel.name = "CancelInstitutionName"
+	_institution_confirm.visible = false
+	_institution_cancel.visible = false
+	_institution_error = View.label(tr("RUST_ECONOMY_ERROR_INSTITUTION_NAME"), "DangerLabel", true)
+	_institution_error.name = "InstitutionNameError"
+	_institution_error.visible = false
+	parent.add_child(_institution_error)
+	_institution_notice = View.label("", "NoteLabel", true)
+	_institution_notice.name = "InstitutionNameNotice"
+	_institution_notice.visible = false
+	parent.add_child(_institution_notice)
+
+
+func edit_institution_name() -> void:
+	_institution_input.text = _institution_label.text
+	_set_name_editing(true)
+	_institution_input.grab_focus()
+	_institution_input.select_all()
+	_institution_notice.visible = false
+
+
+func _set_name_editing(editing: bool) -> void:
+	_institution_label.visible = not editing
+	_institution_edit.visible = not editing
+	_institution_input.visible = editing
+	_institution_confirm.visible = editing
+	_institution_cancel.visible = editing
+	_institution_error.visible = false
+
+
+func cancel_institution_name() -> void:
+	_set_name_editing(false)
+	_institution_edit.grab_focus()
+
+
+func confirm_institution_name() -> void:
+	var result := Bar.invoke(self, "set_institution_name", [_institution_input.text])
+	if not result.get("ok", false):
+		_institution_error.text = str(result.get("error", {}).get("message", tr("RUST_ECONOMY_ERROR_INSTITUTION_NAME")))
+		_institution_error.visible = true
+		return
+	_set_name_editing(false)
+	refresh()
+	_institution_notice.text = tr("institution.name.changed") % _institution_label.text
+	_institution_notice.visible = true
+	_institution_edit.grab_focus()
+
+
 func _on_visibility_changed() -> void:
 	if _pending and is_visible_in_tree():
 		refresh()
@@ -99,6 +173,8 @@ func refresh() -> void:
 		return
 	_pending = false
 	state = Bar.read_state(self)
+	_institution_label.text = str(state.get("institution_name", tr("institution.name.default")))
+	_institution_label.tooltip_text = _institution_label.text
 	var loans := [state.get("loans", []), state.get("loan_quotes", []), int(state.get("arrears_total", 0))]
 	if loans != _loans_shown:
 		_loans_shown = loans

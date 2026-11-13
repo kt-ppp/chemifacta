@@ -8,7 +8,7 @@ use crate::{
 };
 use chemifacta_core::ammonia_recovery::RecoveryConditions;
 use chemifacta_core::{element::ElementTable, formula::Formula};
-use chemifacta_economy::{Economy, EconomyError, regional::RegionalIndustry};
+use chemifacta_economy::{Economy, EconomyError, InstitutionName, regional::RegionalIndustry};
 use chemifacta_lab::{Operation, Vessel, VesselSpec};
 use chemifacta_logistics::{FreightRequest, Grams, LogisticsState, NodeId, RouteMetric};
 use chemifacta_planet::{HOME_REGION, World};
@@ -29,6 +29,9 @@ pub(crate) mod transport;
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct State {
+    /// NAME1: presentation metadata; absent at the default to preserve old bytes.
+    #[serde(default, skip_serializing_if = "InstitutionName::is_default")]
+    institution_name: InstitutionName,
     version: u32,
     economy: Economy,
     product: Vessel,
@@ -169,6 +172,7 @@ fn is_false(value: &bool) -> bool {
 impl State {
     fn new(seed: u64) -> Result<Self, String> {
         Ok(Self {
+            institution_name: InstitutionName::default(),
             version: 2,
             economy: Economy::new(seed).map_err(econ_error)?,
             product: Vessel::empty(VesselSpec::beaker(1e6)),
@@ -188,6 +192,7 @@ impl State {
     }
     fn view(&self) -> Result<Value, String> {
         let mut view = serde_json::to_value(self.economy.player_view()).map_err(err)?;
+        view["institution_name"] = json!(self.institution_name.as_str());
         view["market"] = serde_json::to_value(self.economy.market_view()).map_err(err)?;
         view["exports"] = serde_json::to_value(self.economy.export_view()).map_err(err)?;
         view["loan_quotes"] = serde_json::to_value(self.economy.loan_quotes()).map_err(err)?;
@@ -429,6 +434,20 @@ impl EconomySession {
     #[func]
     fn get_state(&self) -> VarDictionary {
         response(self.player_view())
+    }
+    #[func]
+    fn set_institution_name(&mut self, name: GString) -> VarDictionary {
+        // Parse before mutation: invalid input cannot alter the live save.
+        let Ok(name) = InstitutionName::parse(&name.to_string()) else {
+            return failure(
+                "institution_name",
+                crate::translation::source("RUST_ECONOMY_ERROR_INSTITUTION_NAME"),
+            );
+        };
+        response((|| {
+            self.live_mut()?.institution_name = name;
+            self.player_view()
+        })())
     }
     #[func]
     fn borrow_loan(&mut self, kind: GString) -> VarDictionary {
@@ -2762,6 +2781,33 @@ fn regional_transport(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn name1_default_omission_legacy_and_rename_round_trip() {
+        let mut state = State::new(123).unwrap();
+        let original = serde_json::to_vec(&state).unwrap();
+        let document: Value = serde_json::from_slice(&original).unwrap();
+        assert!(document.get("institution_name").is_none());
+        let old: State = serde_json::from_slice(&original).unwrap();
+        assert!(old.institution_name.is_default());
+        assert_eq!(serde_json::to_vec(&old).unwrap(), original);
+        state.institution_name = InstitutionName::parse("  New Institute  ").unwrap();
+        let bytes = serde_json::to_vec(&state).unwrap();
+        let restored: State = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(restored.institution_name.as_str(), "New Institute");
+        // Name changes only metadata, not the economy or its replay bytes.
+        assert_eq!(
+            serde_json::to_vec(&restored.economy).unwrap(),
+            serde_json::to_vec(&old.economy).unwrap()
+        );
+        state.institution_name = InstitutionName::default();
+        assert_eq!(serde_json::to_vec(&state).unwrap(), original);
+        for invalid in ["", "x\ny", "abcdefghijklmnopqrstu"] {
+            let mut document = document.clone();
+            document["institution_name"] = json!(invalid);
+            assert!(serde_json::from_value::<State>(document).is_err());
+        }
+    }
 
     /// OPS1: the reason codes the screen shows are the day report's codes,
     /// saved with the document; pausing and resuming show the live state.
