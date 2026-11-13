@@ -65,7 +65,10 @@ impl RecoveryConditions {
             Some(ContactorDesign::Packed { height_m }) => height_m,
             _ => f64::from(self.stages),
         };
-        let mut seconds = n * self.contact_time_s;
+        // A campaign cannot finish before the independently imposed physical
+        // solid/liquid contact. The two contacts run in the same still, so
+        // their minimum durations overlap rather than being added twice.
+        let mut seconds = (n * self.contact_time_s).max(self.lime_stage.residence_time_s);
         if self.preheater_stages > 0 {
             // R3: the pre-heater trays hold the liquor as long as a tray.
             seconds += f64::from(self.preheater_stages) * self.contact_time_s;

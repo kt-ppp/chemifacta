@@ -689,12 +689,20 @@ fn initial_conditions() -> RecoveryConditions {
 pub(crate) fn parse_conditions(input: &str) -> Result<RecoveryConditions, String> {
     let mut value: Value = serde_json::from_str(input).map_err(reason)?;
     // Godot's JSON parser represents even integral JSON numbers as f64.
-    // Normalize only exactly integral, bounded stage counts; reject fractions.
-    for path in [vec!["stages"], vec!["absorber", "stages"]] {
-        let mut field = &mut value;
-        for key in path {
-            field = field.get_mut(key).ok_or("missing stage count")?;
-        }
+    // Normalize exactly integral, bounded counts, including optional new
+    // apparatus fields; older documents omit these and receive defaults.
+    for (path, required) in [
+        ("/stages", true),
+        ("/absorber/stages", true),
+        ("/preheater_stages", false),
+        ("/lime_stage/tanks", false),
+    ] {
+        let Some(field) = value.pointer_mut(path) else {
+            if required {
+                return Err("missing stage count".into());
+            }
+            continue;
+        };
         let n = field.as_f64().ok_or("stage count must be a number")?;
         if !n.is_finite() || !(0.0..=128.0).contains(&n) || n.fract() != 0.0 {
             return Err("stage count must be an integer within 0..128".into());
@@ -844,11 +852,22 @@ mod tests {
 
     #[test]
     fn godot_json_integer_representation_preserves_operating_conditions() {
-        let expected = RecoveryConditions::improved();
+        let expected = RecoveryConditions {
+            preheater_stages: 4,
+            ..RecoveryConditions::improved()
+        };
         let mut value = serde_json::to_value(expected).unwrap();
         value["stages"] = json!(32.0);
         value["absorber"]["stages"] = json!(32.0);
+        value["preheater_stages"] = json!(4.0);
+        value["lime_stage"]["tanks"] = json!(3.0);
         assert_eq!(parse_conditions(&value.to_string()).unwrap(), expected);
+        let mut old = value.clone();
+        old.as_object_mut().unwrap().remove("lime_stage");
+        assert_eq!(parse_conditions(&old.to_string()).unwrap(), expected);
+        value["lime_stage"]["tanks"] = json!(3.5);
+        assert!(parse_conditions(&value.to_string()).is_err());
+        value["lime_stage"]["tanks"] = json!(3.0);
         value["stages"] = json!(1.5);
         assert!(parse_conditions(&value.to_string()).is_err());
         value["stages"] = json!(129);

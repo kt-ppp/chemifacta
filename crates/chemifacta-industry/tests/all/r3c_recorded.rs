@@ -22,6 +22,7 @@ fn raw(plan: &ProcessPlan, key: &str) -> f64 {
 fn r2_best(trays: u32) -> RecoveryConditions {
     let packed = Some(ContactorDesign::Packed { height_m: 4.0 });
     RecoveryConditions {
+        lime_stage: Default::default(),
         contactor: packed,
         lime_stoichiometric_ratio: 1.0,
         temperature_k: 373.15,

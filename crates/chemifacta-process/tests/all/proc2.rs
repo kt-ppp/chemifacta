@@ -25,6 +25,7 @@ fn model() -> ProcessModel {
 fn r2_best() -> RecoveryConditions {
     let packed = Some(ContactorDesign::Packed { height_m: 4.0 });
     RecoveryConditions {
+        lime_stage: Default::default(),
         contactor: packed,
         lime_stoichiometric_ratio: 1.1,
         temperature_k: 373.15,
@@ -118,7 +119,10 @@ fn limestone_is_metered_from_the_lime_and_co2_demand() {
         );
         // The unburnt core leaves with the still's mud.
         let unburnt = amount(&s, "cacl2-effluent", "CaCO3", Phase::Solid);
-        assert!((unburnt - caco3 * (1.0 - x)).abs() < 1e-9 * caco3);
+        let dissolved_carbon = amount(&s, "mother-liquor", "CO2", Phase::Aqueous)
+            + amount(&s, "mother-liquor", "HCO3-", Phase::Aqueous)
+            + amount(&s, "mother-liquor", "CO3^2-", Phase::Aqueous);
+        assert!((unburnt - caco3 * (1.0 - x) - dissolved_carbon).abs() < 1e-9 * caco3);
     }
     // R2's best: the still's lime governs, 1.1 x NH4+/2 / 0.965.
     let (_, _, before) = solve(with(Some(r2_best()), 0));

@@ -110,7 +110,9 @@ func standard_record() -> bool:
 	var ph := 0.0
 	var count := 0
 	while ph < 3.8 and count < 120:
-		panel.dose.value = 10.0 if ph < 2.4 else (1.0 if ph < 3.0 else 0.05)
+		# Keep the observed-pH search below the endpoint after the physical
+		# recovery changes, as in the R1 integration test.
+		panel.dose.value = 5.0 if ph < 2.4 else (1.0 if ph < 3.0 else 0.05)
 		if not check(panel.titrate().get("ok", false), "R1 titration"): return false
 		ph = float(notes.ensure_recovery().get_state().ph)
 		count += 1

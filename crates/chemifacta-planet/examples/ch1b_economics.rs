@@ -20,7 +20,7 @@ use chemifacta_economy::regional::{
 use chemifacta_industry::{Material, public::PublicScenario, scenario::fully_surveyed_knowledge};
 use chemifacta_lab::sulfuric_acid::{AbsorberDesign, ContactorDesign, SulfurSource};
 use chemifacta_planet::*;
-use chemifacta_process::soda::{SodaRoute, SodaSettings};
+use chemifacta_process::soda::SodaRoute;
 use chemifacta_world::Region;
 
 const REGIONS: [(RegionNumber, &str); 3] = [(6, "Tal"), (3, "Gram"), (1, "Seran")];
@@ -195,7 +195,7 @@ fn main() {
             city,
             FactoryDesign::Soda {
                 route: SodaRoute::Leblanc,
-                settings: SodaSettings::default(),
+                settings: Box::default(),
             },
             FactorySize::Pilot,
             1.0,

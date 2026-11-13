@@ -98,6 +98,7 @@ fn works(ratio: f64) -> Result<(), Box<dyn std::error::Error>> {
     );
     for trays in [0, 1, 2, 3, 4, 6, 8] {
         let conditions = RecoveryConditions {
+            lime_stage: Default::default(),
             contactor: packed,
             lime_stoichiometric_ratio: ratio,
             temperature_k: 373.15,

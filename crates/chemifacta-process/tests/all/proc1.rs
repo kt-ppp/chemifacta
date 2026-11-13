@@ -183,7 +183,8 @@ fn engine_house_work_is_physical_and_exhaust_steam_heats_the_still() {
     // so the extra fuel is the work alone.
     assert!(steam_heat(work) < still + work);
     assert!((with - without - work / eta).abs() <= 1e-9 * with);
-    // Little stripping steam (R1 default): the engines dominate the boiler.
+    // The R1 default's explicitly metered milk water can now make the
+    // still dominate too. Either physical limiting duty must be supplied.
     let r1 = SodaSettings {
         ammonia_recovery_conditions: Some(RecoveryConditions::default()),
         ..proc1()
@@ -201,9 +202,8 @@ fn engine_house_work_is_physical_and_exhaust_steam_heats_the_still() {
     let ins1: Vec<_> = n1.inputs.iter().map(|id| s1.streams[id].clone()).collect();
     let w1 = u1.indicated_work_w(&m, &ins1).unwrap();
     let still1 = fuel_heat(&s1_idle, "ammonia-stripper") * eta;
-    assert!(steam_heat(w1) > still1 + w1);
     let f1 = fuel_heat(&s1, "ammonia-stripper");
-    assert!((f1 - steam_heat(w1) / eta).abs() <= 1e-9 * f1);
+    assert!((f1 - steam_heat(w1).max(still1 + w1) / eta).abs() <= 1e-9 * f1);
     // The delivered still heat (the capacity quantity) does not change.
     let (x, y) = (
         delivered(&s, "ammonia-stripper"),

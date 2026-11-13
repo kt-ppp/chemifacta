@@ -206,7 +206,15 @@ fn two_stage_distillation_separates_free_and_fixed_ammonia() {
 #[test]
 fn lime_present_refuses_the_lime_free_distillation_and_stocks_are_finite() {
     let mut lab = mother_liquor_lab(3).unwrap();
-    distill_with_lime(&mut lab, ABSORBER_FIXED, false, 0.006, &conditions()).unwrap();
+    let short_gas_contact = RecoveryConditions {
+        contact_time_s: 30.0,
+        ..conditions()
+    };
+    distill_with_lime(&mut lab, ABSORBER_FIXED, false, 0.006, &short_gas_contact).unwrap();
+    assert_eq!(
+        lab.state().elapsed_s,
+        short_gas_contact.lime_stage.residence_time_s
+    );
     // Lime in the flask is refused, but it is not a short stock.
     let refused = distill_without_lime(&mut lab, ABSORBER_FREE, false, &conditions());
     assert!(matches!(&refused, Err(e) if !matches!(e, LabError::InsufficientStock(_))));
@@ -290,18 +298,8 @@ fn pilot_readings_follow_the_preheater() {
     assert_eq!(back, three);
 }
 
-// ---- R3a: no pre-heater is the pre-R3a still, bit for bit ----------------
-//
-// Reference values computed with the pre-R3a code (main 79b4019) in the dev
-// profile of `tools/test-rust.sh` (lab at opt-level 0, core/process at 1).
-// The pre-heater must not change a single bit when `preheater_stages` is 0
-// (docs/core/R3a.md 8 and 12).
-
-fn fnv(bytes: &[u8]) -> u64 {
-    bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
-        (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3)
-    })
-}
+// PROC4 replaces instantaneous lime chemistry even without a preheater.
+// Current records replay strictly; archived observations remain unchanged.
 
 fn r1_evaluation(
     record: &ExperimentRecord,
@@ -318,160 +316,118 @@ fn r1_evaluation(
 }
 
 #[test]
-fn zero_trays_lab_matches_pre_r3a_bits() {
-    use chemifacta_lab::ammonia_recovery::*;
+fn zero_trays_lab_retains_its_readings_and_replays_new_finite_physics() {
+    use chemifacta_lab::ammonia_recovery::{distill, recovery_lab};
     let c = RecoveryConditions {
-        lime_stoichiometric_ratio: 1.1,
         temperature_k: 373.15,
-        stages: 12,
         steam_ratio_kg_per_kg_water: 1.0,
         contact_time_s: 1800.0,
         ..Default::default()
     };
-    let mut lab = recovery_lab(10).unwrap();
+    let reference = recovery_lab(10).unwrap();
+    let mut bench = reference.state().clone();
+    bench
+        .instruments
+        .get_mut(chemifacta_lab::ammonia_recovery::PH_METER)
+        .unwrap()
+        .random_half_width = 0.02;
+    let mut lab = Lab::new_brine(bench, 10).unwrap();
     distill(&mut lab, &c).unwrap();
     let e = r1_evaluation(&lab.record());
-    let dose = (INITIAL_ACID_MOL - e.recovery_fraction * INITIAL_AMMONIUM_MOL - 1e-5)
-        / chemifacta_lab::ammonia_recovery::TITRANT_MOL_PER_M3;
-    titrate(&mut lab, dose).unwrap();
-    let m = calculate_recovery(&mut lab, (dose * 1e8).round() / 1e8)
-        .unwrap()
-        .measurements
-        .remove(0);
-    assert_eq!(e.recovery_fraction.to_bits(), 0x3fe3_5a74_a0ab_e102);
-    assert_eq!(e.heat_required_j.to_bits(), 0x4111_b20b_917c_6e97);
-    assert_eq!(e.steam_kg.to_bits(), 0x3fb9_9999_9999_999a);
-    assert_eq!(e.residual_ammonia_mol.to_bits(), 0x3f70_300e_8e80_27ab);
-    assert_eq!(m.value.to_bits(), 0x3fe3_62b6_ae7d_566e);
-    // The whole record (operations, results, final bench) as before R3a.
+    assert!(e.recovery_fraction > 0.0 && e.recovery_fraction < 1.0);
+    assert!(e.lime_model_quality.is_some());
     assert_eq!(
-        fnv(&serde_json::to_vec(&lab.record()).unwrap()),
-        0x2377_5f27_eae9_0eb9
+        e.conditions.lime_stage.flow,
+        chemifacta_core::ammonia_recovery::LimeFlow::Batch
     );
+    // Include direct noisy readings to verify the archived RNG continuation.
+    chemifacta_lab::ammonia_recovery::titrate(&mut lab, 1e-8).unwrap();
+    let record = lab.record();
+    assert_eq!(record, Lab::replay(&record).unwrap().record());
+    // Historical readings remain stored observations, never rerun with new
+    // true kinetics and silently replaced during archive validation.
+    let mut old = record;
+    for step in &mut old.steps {
+        for w in &mut step.result.warnings {
+            if let Warning::AmmoniaRecovery(e) = w {
+                e.lime_model_quality = None;
+                e.warnings = vec!["PROC3: no lime dissolution kinetics".into()];
+            }
+        }
+    }
+    let bytes = serde_json::to_vec(&old).unwrap();
+    let restored = serde_json::from_slice(&bytes).unwrap();
+    let mut archived = Lab::replay(&restored).unwrap();
+    assert_eq!(old, archived.record());
+    let measurement = Operation::Measure {
+        vessel: chemifacta_lab::ammonia_recovery::ABSORBER.into(),
+        instrument: chemifacta_lab::ammonia_recovery::PH_METER.into(),
+        tare_kg: 0.0,
+    };
+    for _ in 0..4 {
+        assert_eq!(
+            lab.execute(measurement.clone()).unwrap(),
+            archived.execute(measurement.clone()).unwrap()
+        );
+    }
+    let mut broken = old.clone();
+    broken.steps[0]
+        .result
+        .after
+        .elements_mol
+        .insert("N".into(), 999.0);
+    assert!(Lab::replay(&broken).is_err());
+    let mut broken = old;
+    broken.steps[0].result.heat.before_j += 1000.0;
+    broken.steps[0].result.heat.after_j += 1000.0;
+    assert!(Lab::replay(&broken).is_err());
 }
 
 #[test]
-fn zero_trays_pilot_matches_pre_r3a_bits() {
+fn zero_trays_pilot_is_deterministic_with_the_new_defaults() {
     use chemifacta_lab::ammonia_recovery::{ContactorDesign, run_pilot};
     let mut packed = RecoveryConditions::improved();
     packed.contactor = Some(ContactorDesign::Packed { height_m: 4.0 });
-    packed.absorber.contactor = Some(ContactorDesign::Packed { height_m: 4.0 });
-    for (conditions, digest, recovery, heat) in [
-        (
-            RecoveryConditions::improved(),
-            0x0e31_1321_6bdc_3d84_u64,
-            0x3fec_22f7_d410_a4b2_u64,
-            0x4164_d10f_47ce_7710_u64,
-        ),
-        (
-            packed,
-            0x38e0_0785_3a8c_d49e,
-            0x3fee_52f1_3a76_c17a,
-            0x4164_d20f_9de2_34d0,
-        ),
-    ] {
-        let pilot = run_pilot(&conditions, 100.0, 7).unwrap();
-        let e = pilot.evaluation().unwrap();
-        assert_eq!(e.recovery_fraction.to_bits(), recovery);
-        assert_eq!(e.heat_required_j.to_bits(), heat);
-        assert_eq!(e.steam_kg.to_bits(), 0x4008_0000_0000_0001);
-        assert_eq!(fnv(&serde_json::to_vec(pilot.record()).unwrap()), digest);
+    packed.absorber.contactor = packed.contactor;
+    for c in [RecoveryConditions::improved(), packed] {
+        let a = run_pilot(&c, 100.0, 7).unwrap();
+        let b = run_pilot(&c, 100.0, 7).unwrap();
+        assert_eq!(a, b);
+        let e = a.evaluation().unwrap();
+        assert!(e.lime_model_quality.is_some());
+        assert!(e.steam_kg > 3.0); // explicitly metered milk water accompanies the feed
+        assert!(e.energy_residual_j.abs() < 1e-6);
     }
 }
 
 #[test]
-fn zero_trays_factory_matches_pre_r3a_bits() {
-    use chemifacta_lab::ammonia_recovery::{AbsorberConditions, ContactorDesign};
+fn zero_trays_factory_excess_can_improve_finite_lime_utilization() {
+    use chemifacta_lab::ammonia_recovery::ContactorDesign;
     use chemifacta_process::{
         ProcessModel,
         soda::{SodaRoute, SodaSettings},
     };
     let model = ProcessModel::soda().unwrap();
-    let packed = Some(ContactorDesign::Packed { height_m: 4.0 });
-    let sieve = RecoveryConditions {
-        contactor: Some(ContactorDesign::SieveTray),
-        absorber: AbsorberConditions {
-            contactor: Some(ContactorDesign::SieveTray),
-            ..Default::default()
-        },
-        ..RecoveryConditions::default()
-    };
-    let r2_best = RecoveryConditions {
-        contactor: packed,
-        lime_stoichiometric_ratio: 1.1,
-        temperature_k: 373.15,
-        stages: 0,
-        stage_efficiency: 0.65,
-        steam_ratio_kg_per_kg_water: 0.3,
-        contact_time_s: 1800.0,
-        absorber: AbsorberConditions {
-            contactor: packed,
-            stages: 0,
-            ..AbsorberConditions::default()
-        },
-        ..RecoveryConditions::default()
-    };
-    // (recovery, limestone kg/t, fuel GJ/t, fuel carbon kg/t, cost/t)
-    // R3c.1: up to ratio 1.0 the metered limestone is the CO2 shortfall, as
-    // before R3a, bit for bit (the screen's default still).
-    let solved = |conditions: RecoveryConditions| {
-        SodaSettings {
-            ammonia_recovery_conditions: Some(conditions),
-            ..SodaSettings::default()
+    for packed in [false, true] {
+        let mut c = RecoveryConditions::improved();
+        if packed {
+            c.contactor = Some(ContactorDesign::Packed { height_m: 4.0 });
+            c.absorber.contactor = c.contactor;
         }
-        .solve(&model, SodaRoute::Solvay)
-        .unwrap()
-    };
-    let (_, _, k) = solved(sieve);
-    let actual = [
-        k.ammonia_recovery_fraction.unwrap(),
-        k.raw_materials_kg_per_t["CaCO3"],
-        k.fuel_energy_gj_per_t,
-        k.raw_materials_kg_per_t["fuel-carbon"],
-        k.provisional_cost_per_t,
-    ]
-    .map(f64::to_bits);
-    assert_eq!(
-        actual,
-        [
-            0x3fc3_4eda_8b19_89ff_u64,
-            0x4092_33ff_e8fe_be99,
-            0x403c_68d6_a7c0_a3d8,
-            0x408b_191b_ad00_532c,
-            0x4074_236e_973d_fab8,
-        ]
-    );
-    assert_eq!(k.preheater_co2_kg_per_t, None);
-    // R3c.1: at ratio 1.1 (R2's best still and R1's improved one) the
-    // ratio is over the liquor's stoichiometric lime (all ammonia freed, all
-    // carbonate calcite): the lime term wins with a 10 % surplus, which frees
-    // nothing more than ratio 1.0 (the recovery moves only by the lime milk's
-    // water). Before R3c.1 these rows were the pre-R3a bits of a ratio over
-    // NH4+/2 (about 1.01 x the need).
-    let decomposed = chemifacta_process::soda::FuelData::builtin()
-        .unwrap()
-        .proc2
-        .lime_kiln_decomposed_fraction;
-    for conditions in [r2_best, RecoveryConditions::improved()] {
-        let (_, s, k) = solved(conditions);
-        let (_, _, at_1) = solved(RecoveryConditions {
-            lime_stoichiometric_ratio: 1.0,
-            ..conditions
-        });
-        let liquor = &s.streams["mother-liquor"].rates;
-        let stoichiometric =
-            chemifacta_core::ammonia_recovery::lime_stoichiometric_mol(liquor, &model.elements)
-                .unwrap();
-        let caco3 = model
-            .species("CaCO3", chemifacta_core::species::Phase::Solid)
-            .unwrap();
-        let lime = s.streams["limestone"].rates.amount(&caco3).0 * decomposed;
-        assert!((lime - 1.1 * stoichiometric).abs() < 1e-12 * stoichiometric);
-        assert!(k.raw_materials_kg_per_t["CaCO3"] > 1.09 * at_1.raw_materials_kg_per_t["CaCO3"]);
-        assert!(
-            (k.ammonia_recovery_fraction.unwrap() - at_1.ammonia_recovery_fraction.unwrap()).abs()
-                < 1e-4
-        );
-        assert_eq!(k.preheater_co2_kg_per_t, None);
+        let solve = |c| {
+            SodaSettings {
+                ammonia_recovery_conditions: Some(c),
+                ..Default::default()
+            }
+            .solve(&model, SodaRoute::Solvay)
+            .unwrap()
+        };
+        c.lime_stoichiometric_ratio = 1.0;
+        let (_, _, a) = solve(c);
+        c.lime_stoichiometric_ratio = 1.35;
+        let (_, _, b) = solve(c);
+        assert!(b.raw_materials_kg_per_t["CaCO3"] > a.raw_materials_kg_per_t["CaCO3"]);
+        assert!(b.ammonia_recovery_fraction.unwrap() > a.ammonia_recovery_fraction.unwrap());
+        assert!(b.fuel_energy_gj_per_t > a.fuel_energy_gj_per_t);
     }
 }

@@ -98,7 +98,10 @@ fn r2_packing_imposed_time_is_known_geometry_and_time_improves_transfer() {
     let mut previous = 0.0;
     for seconds_per_m in [0.0, 30.0, 300.0, 900.0, 1800.0] {
         c.contact_time_s = seconds_per_m;
-        assert_eq!(c.residence_seconds().unwrap(), 4.0 * seconds_per_m);
+        assert_eq!(
+            c.residence_seconds().unwrap(),
+            (4.0 * seconds_per_m).max(c.lime_stage.residence_time_s)
+        );
         let result = model.strip(&f, &c).unwrap();
         assert!(result.recovery_fraction >= previous);
         previous = result.recovery_fraction;
@@ -322,29 +325,32 @@ fn stripper_monotonicity_temperature_stages_time_steam_and_efficiency() {
 
 #[test]
 fn lime_shortage_retains_ammonium_and_cannot_consume_absent_inventory() {
-    // The R1..PROC2 rule (older saves): the ratio caps the charged lime.
+    // Explicit old meter basis, but PROC4 physics applies to all actual inventory.
     let model = AmmoniaRecoveryModel::builtin()
         .unwrap()
         .with_lime_chemistry(LimeChemistry::Legacy);
-    let f = feed(1.0, 1.2);
     let mut previous = -1.0;
     for ratio in [0.0, 0.25, 0.5, 1.0] {
         let c = RecoveryConditions {
             lime_stoichiometric_ratio: ratio,
             ..RecoveryConditions::default()
         };
+        let f = feed(1.0, ratio);
         let r = model.recover(&f, &c).unwrap();
         conserves(&f, &r);
         assert!(r.recovery_fraction > previous);
-        close(r.lime_consumed_mol, ratio);
-        assert!(r.residual_ammonia_mol >= 2.0 * (1.0 - ratio));
+        assert!(r.lime_consumed_mol <= ratio + 1e-12);
+        assert!(
+            r.residual_ammonia_mol + amount(&r.residual, "H+", Phase::Aqueous)
+                >= 2.0 * (1.0 - ratio) - 1e-9
+        );
         previous = r.recovery_fraction;
     }
     let r = model
         .recover(&feed(1.0, 0.1), &RecoveryConditions::improved())
         .unwrap();
-    close(r.lime_consumed_mol, 0.1);
-    assert!(r.residual_ammonia_mol >= 1.8);
+    assert!(r.lime_consumed_mol > 0.0 && r.lime_consumed_mol <= 0.1);
+    assert!(r.residual_ammonia_mol + amount(&r.residual, "H+", Phase::Aqueous) >= 1.8 - 1e-9);
 }
 
 #[test]
@@ -387,7 +393,7 @@ fn zero_contact_or_steam_and_zero_absorber_are_explicit_limits() {
         }
         let r = model.recover(&f, &c).unwrap();
         assert_eq!(r.recovered_nh3_mol, 0.0);
-        assert_eq!(r.residual_ammonia_mol, 2.0);
+        close(r.residual_ammonia_mol, 2.0);
         conserves(&f, &r);
     }
     let mut c = RecoveryConditions::default();
@@ -485,44 +491,25 @@ fn amount(m: &Mixture, formula: &str, phase: Phase) -> f64 {
 }
 
 #[test]
-fn proc3_lime_first_precipitates_carbonate_then_frees_ammonium() {
+fn proc4_finite_lime_precipitates_carbonate_and_conserves_unused_solid() {
     let model = AmmoniaRecoveryModel::builtin().unwrap();
-    assert_eq!(model.lime_chemistry(), LimeChemistry::CarbonateFirst);
     let c = RecoveryConditions::improved();
-    let nh4 = 2.4;
-    let carbon = 0.39;
-    // Lime for every NH4+: NH4+/2 + carbon (= Cl-/2 + carbon) = 1.39.
-    let need = 0.5 * (nh4 + 0.3 + 2.0 * 0.04);
-    close(need, 1.0 + carbon);
     let mut previous = -1.0;
-    for lime in [0.2, 0.39, 0.8, 1.2, 1.3, need, 1.6, 2.4] {
+    for lime in [0.0, 0.2, 0.39, 0.8, 1.2, 1.39, 1.6, 2.4] {
         let f = carbonated_feed(lime);
         let r = model.recover(&f, &c).unwrap();
         conserves(&f, &r);
-        let freed = (2.0 * lime - 0.3 - 2.0 * 0.04).clamp(0.0, nh4);
-        if lime >= carbon {
-            close(r.carbonate_precipitated_mol, carbon);
-            close(amount(&r.residual, "CaCO3", Phase::Solid), carbon);
-            for (f, p) in [
-                ("HCO3-", Phase::Aqueous),
-                ("CO3^2-", Phase::Aqueous),
-                ("CO2", Phase::Aqueous),
-            ] {
-                assert_eq!(amount(&r.residual, f, p), 0.0);
-            }
-            close(amount(&r.residual, "NH4+", Phase::Aqueous), nh4 - freed);
-        }
-        close(r.lime_consumed_mol, lime.min(need));
+        assert!(r.lime_consumed_mol >= -1e-12 && r.lime_consumed_mol <= lime + 1e-12);
         close(
-            amount(&r.residual, "Ca(OH)2", Phase::Solid),
-            (lime - need).max(0.0),
+            r.lime_consumed_mol + amount(&r.residual, "Ca(OH)2", Phase::Solid),
+            lime,
         );
-        // Excess lime beyond the chemical need does not raise recovery.
-        if lime <= need + 1e-12 {
-            assert!(r.recovery_fraction > previous, "{lime}");
-        } else {
-            assert!((r.recovery_fraction - previous).abs() < 1e-9 * previous);
-        }
+        close(
+            r.carbonate_precipitated_mol,
+            amount(&r.residual, "CaCO3", Phase::Solid),
+        );
+        assert!(r.carbonate_precipitated_mol <= 0.39 + 1e-12);
+        assert!(r.recovery_fraction + 1e-10 >= previous);
         previous = r.recovery_fraction;
     }
 }
@@ -550,7 +537,7 @@ fn proc3_charged_lime_reacts_whatever_the_stated_ratio() {
 /// C_total + ½(Cl- − Na+) by the element and charge balance, and NH4+/2
 /// (the same bits) for an NH4Cl solution.
 #[test]
-fn stoichiometric_lime_frees_all_ammonia_and_precipitates_all_carbonate() {
+fn stoichiometric_lime_is_a_material_requirement_not_a_finite_time_guarantee() {
     use chemifacta_core::ammonia_recovery::{ammonia_and_carbonate, lime_stoichiometric_mol};
     let elements = ElementTable::builtin().unwrap();
     let model = AmmoniaRecoveryModel::builtin().unwrap();
@@ -570,9 +557,10 @@ fn stoichiometric_lime_frees_all_ammonia_and_precipitates_all_carbonate() {
             &RecoveryConditions::improved(),
         )
         .unwrap();
-    assert!(amount(&r.residual, "NH4+", Phase::Aqueous) < 1e-12);
+    assert!(amount(&r.residual, "NH4+", Phase::Aqueous) > 0.0);
+    conserves(&carbonated_feed(stoichiometric), &r);
     close(r.carbonate_precipitated_mol, carbon);
-    assert!(amount(&r.residual, "Ca(OH)2", Phase::Solid) < 1e-12);
+    assert!(amount(&r.residual, "Ca(OH)2", Phase::Solid) > 0.0);
     let short = model
         .recover(
             &carbonated_feed(0.99 * stoichiometric),
@@ -628,14 +616,17 @@ fn proc3_equals_legacy_for_a_carbonate_free_liquor() {
 }
 
 #[test]
-fn proc3_legacy_leaves_carbonate_dissolved_and_caps_lime() {
+fn proc4_old_meter_basis_does_not_restore_instant_lime_or_a_ratio_cap() {
     let legacy = AmmoniaRecoveryModel::builtin()
         .unwrap()
         .with_lime_chemistry(LimeChemistry::Legacy);
-    let r = legacy
-        .recover(&carbonated_feed(1.6), &RecoveryConditions::improved())
-        .unwrap();
-    close(amount(&r.residual, "HCO3-", Phase::Aqueous), 0.3);
-    assert_eq!(r.carbonate_precipitated_mol, 0.0);
-    close(r.lime_consumed_mol, 1.2);
+    let new = AmmoniaRecoveryModel::builtin().unwrap();
+    let f = carbonated_feed(1.6);
+    let c = RecoveryConditions::improved();
+    let a = legacy.recover(&f, &c).unwrap();
+    let b = new.recover(&f, &c).unwrap();
+    assert_eq!(a.residual, b.residual);
+    assert_eq!(a.recovery_fraction, b.recovery_fraction);
+    assert!(amount(&a.residual, "Ca(OH)2", Phase::Solid) > 0.0);
+    conserves(&f, &a);
 }

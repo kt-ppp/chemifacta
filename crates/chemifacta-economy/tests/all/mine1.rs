@@ -3,7 +3,7 @@
 use chemifacta_economy::{Economy, LedgerCategory, LedgerRegion, regional::*};
 use chemifacta_industry::{Material, public::PublicScenario, scenario::fully_surveyed_knowledge};
 use chemifacta_logistics::NodeId;
-use chemifacta_process::soda::{SodaRoute, SodaSettings};
+use chemifacta_process::soda::SodaRoute;
 use chemifacta_world::{DepositId, Grams, Mineral, Region};
 
 const SEED: u64 = 0x4348454d;
@@ -289,7 +289,7 @@ fn factories_take_the_warehouse_before_the_deposit() {
             site,
             FactoryDesign::Soda {
                 route: SodaRoute::Leblanc,
-                settings: SodaSettings::default(),
+                settings: Box::default(),
             },
             FactorySize::Pilot,
             0.25,

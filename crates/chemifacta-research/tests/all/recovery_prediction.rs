@@ -216,6 +216,47 @@ fn packing_height_and_absorber_configuration_cannot_be_silently_interpolated() {
 }
 
 #[test]
+fn lime_conditions_require_matching_hardware_and_observed_operating_ranges() {
+    use chemifacta_core::ammonia_recovery::{LimeFlow, LimeParticleBin, LimeParticleDistribution};
+    let a = conditions();
+    let mut n = Notebook::default();
+    insert(&mut n, 1, a, 0.70);
+    for axis in 0..5 {
+        let mut b = a;
+        match axis {
+            0 => b.lime_stage.tanks += 1,
+            1 => b.lime_stage.flow = LimeFlow::Batch,
+            2 => {
+                b.lime_stage.particles = LimeParticleDistribution::new(&[LimeParticleBin {
+                    diameter_m: 5e-6,
+                    mass_fraction: 1.0,
+                }])
+                .unwrap()
+            }
+            3 => b.lime_stage.residence_time_s *= 2.0,
+            _ => b.lime_stage.solids_mass_fraction = 0.3,
+        }
+        assert_eq!(
+            n.predict_recovery(&query(b)),
+            RecoveryPrediction::Unsupported
+        );
+    }
+    // W and physical residence can be interpolated only along a measured
+    // segment; no hidden rate coefficient supplies a missing observation.
+    let mut b = a;
+    b.lime_stage.residence_time_s = 3600.0;
+    insert(&mut n, 2, b, 0.80);
+    let mut middle = a;
+    middle.lime_stage.residence_time_s = 2700.0;
+    assert!((estimate(n.predict_recovery(&query(middle))).0 - 0.75).abs() < 1e-12);
+    middle.lime_stage.solids_mass_fraction = 0.3;
+    assert_eq!(
+        n.predict_recovery(&query(middle)),
+        RecoveryPrediction::Unsupported
+    );
+}
+
+#[test]
 fn repeated_seed_distinct_pilot_assays_share_the_nominal_feed_envelope() {
     let mut n = Notebook::default();
     let c = conditions();

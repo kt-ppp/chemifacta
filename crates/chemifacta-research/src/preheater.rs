@@ -106,6 +106,8 @@ impl PreheaterQuery {
             c.temperature_k,
             c.steam_ratio_kg_per_kg_water,
             c.contact_time_s,
+            c.lime_stage.solids_mass_fraction,
+            c.lime_stage.residence_time_s,
             f64::from(c.preheater_stages),
             match c.contactor {
                 Some(ContactorDesign::Packed { height_m }) => height_m,
@@ -125,6 +127,9 @@ impl PreheaterQuery {
                 _ => true,
             }
             && a.stages == b.stages
+            && a.lime_stage.particles == b.lime_stage.particles
+            && a.lime_stage.flow == b.lime_stage.flow
+            && a.lime_stage.tanks == b.lime_stage.tanks
             && a.absorber == b.absorber
     }
 }

@@ -315,6 +315,90 @@ impl Lab {
         if record.manifest != lab.manifest {
             return Err(LabError::Replay("model manifest".into()));
         }
+        // PROC4 changes physical predictions, not historical readings. An
+        // earlier lime record has no quality marker. Validate its saved
+        // balances and retain the archived observations verbatim, rather
+        // than replaying new kinetics and substituting a new measurement.
+        // This is archival validation, not a claim of current-model replay.
+        let archived_lime = record.steps.iter().any(|s| s.result.warnings.iter().any(|w|
+            matches!(w, Warning::AmmoniaRecovery(e) if e.lime_model_quality.is_none()
+                && e.warnings.iter().any(|x| !x.starts_with("PROC4:") && x.contains("lime dissolution kinetics")))));
+        if archived_lime {
+            lab.validate(&record.final_state)?;
+            let mut previous = lab.chemistry.totals(&record.initial)?;
+            let mut time = record.initial.elapsed_s;
+            let mut previous_heat = lab.chemistry.bench_enthalpy(&lab.state)?;
+            let mut draws = 0_u64;
+            for step in &record.steps {
+                check_conservation(&previous, &step.result.before, lab.brine_mode)?;
+                let mut expected = step.result.before.clone();
+                for w in &step.result.warnings {
+                    if let Warning::EquilibriumEvaluation(e) = w {
+                        *expected.elements_mol.entry("C".into()).or_default() += e.co2_exchange_mol;
+                        *expected.elements_mol.entry("O".into()).or_default() +=
+                            2.0 * e.co2_exchange_mol;
+                    }
+                    if let Warning::SulfuricAcid(e) = w
+                        && let Some(exchange) = e.atmosphere_exchange()
+                    {
+                        for (element, n) in exchange {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                }
+                check_conservation(&expected, &step.result.after, lab.brine_mode)?;
+                let heat = &step.result.heat;
+                let residual = heat.after_j
+                    - heat.before_j
+                    - heat.heater_j
+                    - heat.ambient_j
+                    - heat.bath_j
+                    - heat.external_evaporation_j;
+                if !residual.is_finite()
+                    || residual.abs() > 2e-6 + 2e-12 * heat.after_j.abs().max(heat.before_j.abs())
+                    || (heat.before_j - previous_heat).abs() > 2e-6 + 2e-12 * previous_heat.abs()
+                    || !step.result.time_s.is_finite()
+                    || step.result.time_s < time
+                {
+                    return Err(LabError::Replay("archived lime balance/time".into()));
+                }
+                for m in &step.result.measurements {
+                    if !m.value.is_finite() || !m.maximum_error.is_finite() || m.maximum_error < 0.0
+                    {
+                        return Err(LabError::Replay("archived lime reading".into()));
+                    }
+                    // Every direct instrument reading consumes exactly one
+                    // SplitMix draw, including zero noise; derived readings
+                    // have resolution 0 and consume none.
+                    draws += u64::from(m.resolution > 0.0);
+                }
+                previous = step.result.after.clone();
+                previous_heat = heat.after_j;
+                time = step.result.time_s;
+                if let Operation::ConfigureEquilibrium { vessel, settings } = &step.operation {
+                    lab.equilibrium_settings
+                        .insert(vessel.clone(), settings.clone());
+                }
+            }
+            check_conservation(
+                &previous,
+                &lab.chemistry.totals(&record.final_state)?,
+                lab.brine_mode,
+            )?;
+            if time != record.final_state.elapsed_s {
+                return Err(LabError::Replay("archived lime final time".into()));
+            }
+            lab.state = record.final_state.clone();
+            lab.steps = record.steps.clone();
+            lab.rng = record
+                .seed
+                .wrapping_add(0x9e3779b97f4a7c15_u64.wrapping_mul(draws));
+            if let Some(s) = record.steps.last() {
+                lab.formation_offset_j =
+                    s.result.heat.after_j - lab.chemistry.bench_enthalpy(&lab.state)?;
+            }
+            return Ok(lab);
+        }
         for (index, step) in record.steps.iter().enumerate() {
             let actual = lab.execute(step.operation.clone())?;
             if actual != step.result {
