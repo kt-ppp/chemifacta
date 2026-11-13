@@ -159,6 +159,15 @@ func run() -> void:
 	if not await standard_record(): quit(1); return
 	if not await bench_record(true): quit(1); return
 	if not await bench_record(false): quit(1); return
+	# UI1.1: mother liquor with a zero calculated from the untouched fixed
+	# bottle must keep its starting sample's name, even after a save reload.
+	panel.new_bench()
+	check(panel.distill_without_lime().get("ok", false), "zero-result mother liquor distillation")
+	check(notes.ensure_preheater().titrate("fixed", 99.99).get("ok", false), "titrate the untouched fixed bottle")
+	check(notes.ensure_preheater().calculate("fixed", 100.0).get("ok", false), "calculate zero ammonia in the fixed bottle")
+	var zero_reading: Dictionary = state().bottles.fixed.ammonia_g_per_l
+	check(absf(float(zero_reading.value)) <= float(zero_reading.maximum_error), "the mother liquor's recorded calculation is zero within its error")
+	check(panel.record_lab().get("ok", false), "record the zero-result mother liquor")
 	await screen("facility", "pilot")
 	choose_sample("liquor")
 	panel.lime.value = 1.0
@@ -186,6 +195,11 @@ func run() -> void:
 	var row: String = panel.pilot_result.text.split("\n")[0]
 	check(row == tr("sulfuric_panel.result_conversion") % ["%.1f" % (float(conversion.value) * 100.0), Uncertainty.number(float(conversion.standard_uncertainty) * 100.0, 2)], "the sulfuric pilot's rows use the same function: " + row)
 
+	# The absorber test's record (UI1.1).
+	panel.tabs.current_tab = panel.TAB_ABSORBER
+	panel.test_design.load_design({"Packed": {"height_m": 2.0}})
+	panel.test_blank.button_pressed = false
+	check(panel.run_absorber_test().get("ok", false) and panel.record_absorber_test().get("ok", false), "the absorber test is recorded")
 	# 5. The facility's hint stays clear of a tool panel.
 	var facility := current_scene
 	var hint: Label = facility.controls_hint
@@ -216,12 +230,12 @@ func run() -> void:
 	var view: Control = current_scene
 	view.refresh()
 	var records: Array = view.state.records
-	check(records.size() == 5, "five records of the panels (%d)" % records.size())
+	check(records.size() == 7, "seven records of the panels (%d)" % records.size())
 	var codes: Array[String] = []
 	for record: Dictionary in records:
-		codes.append(Notebook.panel_sample_code(record))
-	check(codes == ["standard", "standard", "liquor", "liquor", "sulfur"], "the samples are read from the records: " + str(codes))
-	var names := {"standard": tr("recovery_panel.preheater.sample_standard"), "liquor": tr("recovery_panel.preheater.sample_liquor"), "sulfur": tr("sulfuric_panel.source_sulfur")}
+		codes.append(view.sample_code(record))
+	check(codes == ["standard", "standard", "liquor", "liquor", "liquor", "sulfur", "absorber"], "the samples are read from the records: " + str(codes))
+	var names := {"standard": tr("recovery_panel.preheater.sample_standard"), "liquor": tr("recovery_panel.preheater.sample_liquor"), "sulfur": tr("sulfuric_panel.source_sulfur"), "absorber": tr("sulfuric_panel.sample_absorber")}
 	for index in range(records.size()):
 		var meta: Dictionary = records[index].metadata
 		var aliquot: String = str(meta.aliquot)
@@ -246,7 +260,8 @@ func run() -> void:
 	var absorber := {"steps": [{"operation": {"TestNitrousAbsorber": {}}}]}
 	check(Notebook.panel_sample_code(standard_pilot) == "standard" and Notebook.panel_sample_code(tower) == "standard", "R1 and R2 records are of the standard sample")
 	check(Notebook.panel_sample_code(pyrite) == "pyrite" and Notebook.panel_sample_code(native_sulfur) == "sulfur", "the sulfuric pilot names its sulfur source")
-	check(Notebook.panel_sample_code(absorber) == "" and Notebook.panel_sample_code({}) == "", "an unknown record stays unnamed")
+	check(Notebook.panel_sample_code(absorber) == "absorber" and Notebook.panel_sample_code({}) == "", "the absorber test is named, an unknown record stays unnamed")
+	check(Notebook.panel_sample_code({"steps": [{"operation": {"DistillWithoutLime": {}}}]}) == "bench", "a bench record is asked of the session")
 	# A bench record the player named keeps its aliquot (the line is not touched).
 	var player_aliquot: String = tr("notebook_bench.record_dialog.aliquot_text") % 1
 	var named_meta := {"id": 99, "purpose": "p", "method": "m", "aliquot": player_aliquot}
@@ -259,8 +274,8 @@ func run() -> void:
 	var filter: OptionButton = view._sample_filter
 	var entries := PackedStringArray()
 	for index in range(filter.item_count): entries.append(filter.get_item_text(index))
-	check(entries.has(names.standard) and entries.has(names.liquor) and entries.has(names.sulfur), "the filter offers the panels' sample names: " + str(entries))
-	for code in ["standard", "liquor", "sulfur"]:
+	check(entries.has(names.standard) and entries.has(names.liquor) and entries.has(names.sulfur) and entries.has(names.absorber), "the filter offers the panels' sample names: " + str(entries))
+	for code in ["standard", "liquor", "sulfur", "absorber"]:
 		for index in range(filter.item_count):
 			if filter.get_item_text(index) == names[code]:
 				filter.select(index)
@@ -269,12 +284,18 @@ func run() -> void:
 		for record: Dictionary in records:
 			var row_button := record_row(view, int(record.metadata.id))
 			if row_button != null: shown += 1
-			check((row_button != null) == (Notebook.panel_sample_code(record) == code), "the filter by %s keeps only its records" % names[code])
+			check((row_button != null) == (view.sample_code(record) == code), "the filter by %s keeps only its records" % names[code])
 	filter.select(0)
 	filter.item_selected.emit(0)
 	check(record_row(view, int(records[0].metadata.id)) != null and record_row(view, int(records[-1].metadata.id)) != null, "all records again")
 	# The derived kind is not stored: the same records, the same text.
 	check(notes.notebook.get_state().records == records, "nothing of the records changed")
+	check(notes.save_workspace("user://ui1-workspace.json").get("ok", false), "save UI1.1 records")
+	check(notes.load_workspace("user://ui1-workspace.json").get("ok", false), "reload UI1.1 records")
+	view.refresh()
+	check(view.state.records == records, "the saved records are unchanged after reload")
+	for index in range(records.size()):
+		check(view.sample_code(view.state.records[index]) == codes[index], "the sample name survives reload: " + codes[index])
 	await scroll_to(view._record_rows)
 	view.select_record(int(records[2].metadata.id))
 	await capture("notebook-records")

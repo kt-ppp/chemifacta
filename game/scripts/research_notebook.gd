@@ -170,6 +170,7 @@ func _build_ui() -> void:
 func refresh() -> void:
 	notebook = NotebookWorkspace.notebook
 	_co2_scales.clear()
+	_bench_samples.clear()
 	if notebook == null:
 		status_label.text = tr("research_notebook.refresh.status_label_text")
 		return
@@ -192,7 +193,7 @@ func refresh() -> void:
 	# UI1: the samples of the panels' records, by the names the panels show.
 	var kinds: Array[String] = []
 	for record: Dictionary in state.get("records", []):
-		var code := panel_sample_code(record)
+		var code := sample_code(record)
 		if not code.is_empty() and not record.metadata.get("sample_id") and not kinds.has(code): kinds.append(code)
 	for code: String in PANEL_SAMPLE_CODES:
 		if kinds.has(code): add_option(_sample_filter, panel_sample_name(code), SAMPLE_KIND_PREFIX + code)
@@ -677,7 +678,7 @@ func sample_label(metadata: Dictionary, record: Dictionary = {}) -> String:
 	for sample: Dictionary in state.get("samples", []):
 		if sample.id == metadata.get("sample_id"):
 			return str(sample.label)
-	var code := panel_sample_code(record)
+	var code := sample_code(record)
 	if not code.is_empty():
 		return panel_sample_name(code)
 	return tr("research_notebook.sample_label.text")
@@ -692,7 +693,7 @@ static func is_all(filter: Variant) -> bool:
 ## panel's sample)?
 func sample_matches(record: Dictionary, filter: Variant) -> bool:
 	if filter is String:
-		return filter == SAMPLE_KIND_PREFIX + panel_sample_code(record) and not record.metadata.get("sample_id")
+		return filter == SAMPLE_KIND_PREFIX + sample_code(record) and not record.metadata.get("sample_id")
 	return int(record.metadata.get("sample_id", 0)) == int(filter)
 
 
@@ -722,25 +723,25 @@ static func method_tooltip(meta: Dictionary) -> String:
 
 const SAMPLE_KIND_PREFIX := "kind:"
 ## The panels' samples, in the order of the filter's entries.
-const PANEL_SAMPLE_CODES := ["standard", "liquor", "sulfur", "pyrite"]
+const PANEL_SAMPLE_CODES := ["standard", "liquor", "sulfur", "pyrite", "absorber"]
 const PANEL_SAMPLE_KEYS := {
 	"standard": "recovery_panel.preheater.sample_standard", "liquor": "recovery_panel.preheater.sample_liquor",
-	"sulfur": "sulfuric_panel.source_sulfur", "pyrite": "sulfuric_panel.source_pyrite"}
+	"sulfur": "sulfuric_panel.source_sulfur", "pyrite": "sulfuric_panel.source_pyrite",
+	"absorber": "sulfuric_panel.sample_absorber"}
+var _bench_samples := {}
 
 static func panel_sample_name(code: String) -> String:
 	return str(TranslationServer.translate(str(PANEL_SAMPLE_KEYS.get(code, "research_notebook.sample_label.text"))))
 
 
 ## UI1: which sample a panel's record is of, read from what the record keeps
-## (its operations and readings; nothing is stored for it): 「standard」 (the
-## ammonium chloride standard), 「liquor」 (the mother liquor), 「sulfur」,
-## 「pyrite」; empty when the record does not say. A pre-heater bench record is
-## the standard when its calculated ammonia is zero within its error (the
-## control the panel accepts only as such), else the mother liquor.
+## (its operations; nothing is stored for it): 「standard」 (the ammonium chloride
+## standard), 「liquor」 (the mother liquor), 「sulfur」, 「pyrite」, 「absorber」 (the
+## gas of the nitrous absorber test); 「bench」 for a pre-heater bench record,
+## whose sample (standard or liquor) `sample_code` asks the session; empty when
+## the record does not say.
 static func panel_sample_code(record: Dictionary) -> String:
 	var code := ""
-	var calculated := false
-	var non_zero := false
 	for step: Dictionary in record.get("steps", []):
 		var operation: Variant = step.get("operation")
 		if not operation is Dictionary: continue
@@ -752,16 +753,25 @@ static func panel_sample_code(record: Dictionary) -> String:
 			return "pyrite" if str(operation.RunLeadChamberPilot.get("conditions", {}).get("source", "")) == "Pyrite" else "sulfur"
 		if operation.has("BurnInBellJar"):
 			return "sulfur"
+		if operation.has("TestNitrousAbsorber"):
+			return "absorber"
 		if operation.has("DistillWithoutLime") or operation.has("DistillWithLime"):
 			code = "bench"
-		if operation.has("CalculateAmmoniaAmount"):
-			calculated = true
-			for reading: Dictionary in step.get("report", {}).get("measurements", []):
-				if absf(float(reading.get("value", 0.0))) > float(reading.get("maximum_error", 0.0)):
-					non_zero = true
-	if code == "bench" and calculated:
-		return "liquor" if non_zero else "standard"
-	return ""
+	return code
+
+
+## UI1.1: the sample code of a record, a pre-heater bench record's from the
+## session (the replay's initial flask; asked once per record per refresh).
+func sample_code(record: Dictionary) -> String:
+	var code := panel_sample_code(record)
+	if code != "bench": return code
+	var key := "%d/%s/%d" % [int(record.metadata.id), str(record.metadata.aliquot), record.steps.size()]
+	if not _bench_samples.has(key):
+		var asked := ""
+		if notebook != null:
+			asked = str(NotebookWorkspace.ensure_preheater().bench_sample(notebook, int(record.metadata.id)))
+		_bench_samples[key] = asked
+	return str(_bench_samples[key])
 
 
 ## Procedure parameter names (`step.<index>.<name>` and declared conditions).

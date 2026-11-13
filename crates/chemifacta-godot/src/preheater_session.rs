@@ -13,7 +13,7 @@ use chemifacta_lab::{
     preheater::{self as lab, PreheaterPilotRecord},
 };
 use chemifacta_research::{
-    GameDateTime, KnowledgeStage, Notebook, RecordId, RecordMetadata,
+    GameDateTime, KnowledgeStage, Notebook, NotebookRecord, RecordId, RecordMetadata,
     ammonia_recovery::RecoveryPrediction,
     preheater::{LimestonePrediction, PreheaterQuery, PreheaterStudy},
 };
@@ -141,6 +141,23 @@ fn solvent_ml(inventory: &[chemifacta_lab::ChemicalAmount]) -> f64 {
 }
 
 impl PreheaterFile {
+    /// Prefer the retained bench's actual initial flask. The serial/seed and
+    /// matching public step prefix bind it to this notebook record even if
+    /// more steps or a pilot were run since the record was made.
+    fn bench_sample(&self, record: &NotebookRecord) -> Option<&'static str> {
+        let serial: u64 = record.metadata.aliquot.strip_prefix("r3a-")?.parse().ok()?;
+        if let Some(source) = &self.experiment
+            && (source.seed == serial
+                || (self.last_record == Some(record.metadata.id) && self.serial == serial))
+            && !record.steps.is_empty()
+            && NotebookRecord::from_lab(source, record.metadata.clone())
+                .is_ok_and(|projected| projected.steps.starts_with(&record.steps))
+        {
+            return initial_bench_sample(source);
+        }
+        bench_sample_of(record)
+    }
+
     fn metadata(&self, note: &Notebook, day: u64, method: &str) -> Result<RecordMetadata, String> {
         let id = note
             .records()
@@ -353,6 +370,64 @@ impl PreheaterSession {
         }
         self.file.experiment = Some(experiment.record());
         Ok(self.file.state())
+    }
+}
+
+type BenchMaker = fn(u64) -> Result<Lab, chemifacta_lab::LabError>;
+
+/// UI1.1: whether `record`'s operations, replayed on `bench`, give the
+/// readings the record holds at every step.
+fn replays_on(record: &NotebookRecord, mut lab: Lab) -> bool {
+    !record.steps.is_empty()
+        && record.steps.iter().all(|step| {
+            step.operation
+                .to_lab()
+                .ok()
+                .and_then(|operation| lab.execute(operation).ok())
+                .is_some_and(|result| result.player_view() == step.report)
+        })
+}
+
+/// UI1.1: name the starting flask, never the calculated ammonia. The two
+/// panel benches differ in their initial contents: only the mother liquor
+/// contains sodium and carbonate. No composition is returned to Godot.
+fn initial_bench_sample(record: &ExperimentRecord) -> Option<&'static str> {
+    let flask = record
+        .initial
+        .vessels
+        .get(chemifacta_lab::ammonia_recovery::FLASK)?;
+    let contains = |formula| {
+        flask
+            .inventory
+            .iter()
+            .any(|a| a.formula == formula && a.mol > 0.0)
+    };
+    // Lab initialization normalizes formulas to Hill order and explicit charge.
+    if contains("Na^1+") && ["CO2", "CHO3^1-", "CO3^2-"].into_iter().any(contains) {
+        Some("liquor")
+    } else if !contains("Na^1+") && contains("H4N^1+") && contains("Cl^1-") {
+        Some("standard")
+    } else {
+        None
+    }
+}
+
+/// The notebook saves only player-visible steps, not the starting bench.
+/// Reconstruct the two supported initial states with the saved serial/seed,
+/// retaining only the one whose complete replay matches the saved reports.
+/// Then read its initial flask, without adding anything to the save format.
+/// Ambiguous or unreproducible records stay unnamed.
+fn bench_sample_of(record: &NotebookRecord) -> Option<&'static str> {
+    let serial: u64 = record.metadata.aliquot.strip_prefix("r3a-")?.parse().ok()?;
+    let candidates: [BenchMaker; 2] = [lab::standard_sample_lab, lab::mother_liquor_lab];
+    let mut found = candidates.iter().filter_map(|make| {
+        let bench = make(serial).ok()?;
+        let sample = initial_bench_sample(&bench.record())?;
+        replays_on(record, bench).then_some(sample)
+    });
+    match (found.next(), found.next()) {
+        (Some(code), None) => Some(code),
+        _ => None,
     }
 }
 
@@ -735,6 +810,22 @@ impl PreheaterSession {
         dictionary(self.file.operating_choices())
     }
 
+    /// UI1.1: the sample a recorded bench started with, 「standard」 (the
+    /// ammonium chloride standard) or 「liquor」 (the mother liquor); empty when
+    /// the record does not tell (or is not a bench record). Read only: use
+    /// the retained experiment's initial flask when it matches this record;
+    /// otherwise replay both supported starting benches and use the initial
+    /// contents of the uniquely matching one. Nothing is stored.
+    #[func]
+    fn bench_sample(&self, notebook: Gd<NotebookSession>, record_id: i64) -> GString {
+        let note = notebook.bind();
+        let sample = u64::try_from(record_id)
+            .ok()
+            .and_then(|id| note.recovery_notebook().record(RecordId(id)))
+            .and_then(|record| self.file.bench_sample(record));
+        GString::from(sample.unwrap_or(""))
+    }
+
     #[func]
     fn study_state(&self, notebook: Gd<NotebookSession>) -> VarDictionary {
         let note = notebook.bind();
@@ -937,6 +1028,120 @@ mod tests {
             contact_time_s: 1800.0,
             ..Default::default()
         }
+    }
+
+    /// UI1.1: a notebook record of `lab`'s steps with the panel's aliquot name.
+    fn bench_record(lab: &Lab, serial: u64) -> NotebookRecord {
+        NotebookRecord::from_lab(
+            &lab.record(),
+            RecordMetadata {
+                id: RecordId(1),
+                date: GameDateTime {
+                    day: 1,
+                    second_of_day: 0,
+                },
+                purpose: crate::translation::saved::RECOVERY_PURPOSE.into(),
+                method: crate::translation::saved::RECOVERY_METHOD_TITRATION.into(),
+                aliquot: format!("r3a-{serial}"),
+                conditions: BTreeMap::new(),
+                notes: String::new(),
+            },
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn bench_samples_are_named_before_any_calculation() {
+        // Before any calculation: the standard and the mother liquor, one
+        // distillation with the gas through barium hydroxide.
+        let mut standard = lab::standard_sample_lab(5).unwrap();
+        lab::distill_without_lime(&mut standard, lab::ABSORBER_FREE, true, &bench_conditions())
+            .unwrap();
+        let mut liquor = lab::mother_liquor_lab(7).unwrap();
+        lab::distill_without_lime(&mut liquor, lab::ABSORBER_FREE, true, &bench_conditions())
+            .unwrap();
+        assert_eq!(
+            bench_sample_of(&bench_record(&standard, 5)),
+            Some("standard")
+        );
+        assert_eq!(bench_sample_of(&bench_record(&liquor, 7)), Some("liquor"));
+        // Not a panel's aliquot name: unknown.
+        let mut other = bench_record(&liquor, 7);
+        other.metadata.aliquot = "sample-7".into();
+        assert_eq!(bench_sample_of(&other), None);
+    }
+
+    fn bench_with_zero_ammonia(
+        make: BenchMaker,
+        serial: u64,
+        gas_wash: bool,
+    ) -> (PreheaterFile, NotebookRecord) {
+        let mut bench = make(serial).unwrap();
+        // The free bottle receives the distillate; the fixed bottle still
+        // holds acid. With a gas wash the public reports distinguish samples.
+        lab::distill_without_lime(
+            &mut bench,
+            lab::ABSORBER_FREE,
+            gas_wash,
+            &bench_conditions(),
+        )
+        .unwrap();
+        // The empty fixed bottle gives a calculated zero within the burette
+        // error, even though the flask can contain the mother liquor.
+        lab::titrate_bottle(&mut bench, lab::ABSORBER_FIXED, 99.99e-6).unwrap();
+        lab::calculate_ammonia(&mut bench, lab::ABSORBER_FIXED, 100.0e-6).unwrap();
+        let record = bench_record(&bench, serial);
+        let value = &record.steps.last().unwrap().report.measurements[0];
+        assert!(value.value.abs() <= value.maximum_error);
+        let file = PreheaterFile {
+            serial,
+            experiment: Some(bench.record()),
+            last_record: Some(record.metadata.id),
+            ..Default::default()
+        };
+        (file, record)
+    }
+
+    #[test]
+    fn mother_liquor_is_named_from_the_initial_flask_even_when_ammonia_is_zero() {
+        let (file, record) = bench_with_zero_ammonia(lab::mother_liquor_lab, 11, true);
+        let saved = serde_json::to_string(&(&file, &record)).unwrap();
+        assert_eq!(file.bench_sample(&record), Some("liquor"));
+        assert_eq!(bench_sample_of(&record), Some("liquor"));
+        assert_eq!(serde_json::to_string(&(&file, &record)).unwrap(), saved);
+    }
+
+    #[test]
+    fn standard_is_named_from_the_initial_flask_after_calculation() {
+        let (file, record) = bench_with_zero_ammonia(lab::standard_sample_lab, 12, true);
+        assert_eq!(file.bench_sample(&record), Some("standard"));
+        assert_eq!(bench_sample_of(&record), Some("standard"));
+    }
+
+    #[test]
+    fn identical_public_reports_need_the_retained_initial_flask_or_stay_unnamed() {
+        let (mut liquor, record) = bench_with_zero_ammonia(lab::mother_liquor_lab, 13, false);
+        let (standard, standard_record) =
+            bench_with_zero_ammonia(lab::standard_sample_lab, 13, false);
+        assert_eq!(record.steps, standard_record.steps);
+        assert_eq!(liquor.bench_sample(&record), Some("liquor"));
+        assert_eq!(standard.bench_sample(&standard_record), Some("standard"));
+        assert_eq!(bench_sample_of(&record), None);
+        assert_eq!(bench_sample_of(&standard_record), None);
+
+        // Running a pilot advances the shared serial before this bench is
+        // recorded again; the retained last_record ID still binds its source.
+        liquor.serial = 14;
+        let mut recorded_after_pilot = record.clone();
+        recorded_after_pilot.metadata.aliquot = "r3a-14".into();
+        assert_eq!(liquor.bench_sample(&recorded_after_pilot), Some("liquor"));
+
+        // A new bench no longer supplies this record's starting flask, even
+        // if the still-retained last_record ID is the same.
+        liquor.serial = 15;
+        liquor.experiment = Some(lab::standard_sample_lab(15).unwrap().record());
+        assert_eq!(liquor.bench_sample(&record), None);
+        assert_eq!(liquor.bench_sample(&recorded_after_pilot), None);
     }
 
     #[test]

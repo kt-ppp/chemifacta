@@ -1956,6 +1956,7 @@ sulfuric_panel.titration_note,溶けたままの亜硫酸も酸として滴定�
 sulfuric_panel.source,硫黄源
 sulfuric_panel.source_sulfur,自然硫黄
 sulfuric_panel.source_pyrite,黄鉄鉱
+sulfuric_panel.sample_absorber,吸収塔の入口と出口の気体
 sulfuric_panel.air,空気 理論量の {倍率} 倍
 sulfuric_panel.pilot_nitre,硝石 硫黄 100 に対して {量}
 sulfuric_panel.chamber,室の容積 {値} m³
