@@ -6,6 +6,10 @@
 //! gap taken apart on the works' own liquor with the shared core still:
 //! without the lime milk's water, then also with the pilot's lime (the
 //! ratio times the stoichiometric lime, dry, no unburnt core).
+//!
+//! `lime=1.0,1.1,1.2,1.35,1.5` scans pilot readings at the screen's standard
+//! and mother-liquor defaults, plus the R2 packed apparatus (pre-heater 0/4).
+//! No argument retains the original comparison rows and columns.
 use chemifacta_core::{
     ammonia_recovery::{
         AbsorberConditions, AmmoniaRecoveryModel, ContactorDesign, RecoveryConditions,
@@ -16,7 +20,7 @@ use chemifacta_core::{
 };
 use chemifacta_lab::{
     Warning,
-    ammonia_recovery::PILOT_TOTAL_RECOVERY,
+    ammonia_recovery::{self as recovery_lab, PILOT_TOTAL_RECOVERY, run_pilot},
     preheater::{PILOT_LIMESTONE, run_preheater_pilot},
 };
 use chemifacta_process::{
@@ -45,6 +49,12 @@ fn r2_best(lime: f64, trays: u32) -> RecoveryConditions {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(ratios) = std::env::args()
+        .skip(1)
+        .find_map(|a| a.strip_prefix("lime=").map(str::to_owned))
+    {
+        return scan_pilots(&ratios);
+    }
     let model = ProcessModel::soda()?;
     println!(
         "still,trays,pilot_recovery,pilot_recovery_max_error,pilot_model_recovery,works_recovery,pilot_limestone_kg_t,pilot_limestone_max_error,works_limestone_kg_t,works_without_milk_water,works_dry_pilot_lime"
@@ -139,4 +149,127 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
     Ok(())
+}
+
+fn scan_pilots(ratios: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let ratios: Vec<f64> = ratios
+        .split(',')
+        .map(str::parse)
+        .collect::<Result<_, _>>()?;
+    if ratios.is_empty() || ratios.iter().any(|r| !r.is_finite() || *r < 0.0) {
+        return Err("finite nonnegative lime ratios required".into());
+    }
+    let initial = RecoveryConditions {
+        contactor: Some(ContactorDesign::SieveTray),
+        absorber: AbsorberConditions {
+            contactor: Some(ContactorDesign::SieveTray),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    println!(
+        "profile,sample,lime,trays,measured_recovery,maximum_error,limestone_kg_t,limestone_max_error"
+    );
+    for (name, base) in [
+        ("screen-initial", initial),
+        ("mother-opens-improved", RecoveryConditions::improved()),
+        ("R2-packed4", r2_best(1.1, 0)),
+    ] {
+        for &ratio in &ratios {
+            for trays in [0, 4] {
+                let c = RecoveryConditions {
+                    lime_stoichiometric_ratio: ratio,
+                    preheater_stages: trays,
+                    ..base
+                };
+                // Standard-sample readings at its actual screen default.
+                // The old `contactor=None` improved demonstration has no
+                // concentration assay; never replace a missing reading by truth.
+                if trays == 0 && name == "screen-initial" {
+                    let (value, error) = bench_reading(&c)?;
+                    println!("screen-lab-initial,standard,{ratio},0,{value:.8},{error:.8},,");
+                    let standard = run_pilot(&c, 100.0, 1)?;
+                    let reading = standard
+                        .record()
+                        .steps
+                        .iter()
+                        .flat_map(|s| &s.result.measurements)
+                        .find(|m| m.instrument == PILOT_TOTAL_RECOVERY)
+                        .ok_or("standard pilot reading")?;
+                    println!(
+                        "{name},standard,{ratio},0,{:.8},{:.8},,",
+                        reading.value, reading.maximum_error
+                    );
+                }
+                let mother = run_preheater_pilot(&c, 100.0, 1)?;
+                let read = |id| {
+                    mother
+                        .readings()
+                        .iter()
+                        .find(|m| m.instrument == id)
+                        .map(|m| (m.value, m.maximum_error))
+                        .ok_or("mother pilot reading")
+                };
+                let (recovery, error) = read(PILOT_TOTAL_RECOVERY)?;
+                let (limestone, lime_error) = read(PILOT_LIMESTONE)?;
+                println!(
+                    "{name},mother,{ratio},{trays},{recovery:.8},{error:.8},{limestone:.3},{lime_error:.3}"
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The same pH-only endpoint search as the R1 screen smoke test; no hidden
+/// inventory or model recovery enters the doses or the analytical result.
+fn bench_reading(c: &RecoveryConditions) -> Result<(f64, f64), Box<dyn std::error::Error>> {
+    let mut lab = recovery_lab::recovery_lab(1)?;
+    recovery_lab::distill(&mut lab, c)?;
+    let mut ph = 0.0;
+    for _ in 0..120 {
+        let ml = if ph < 2.4 {
+            5.0
+        } else if ph < 3.0 {
+            1.0
+        } else {
+            0.05
+        };
+        recovery_lab::titrate(&mut lab, ml / 1e6)?;
+        ph = lab
+            .record()
+            .steps
+            .iter()
+            .rev()
+            .flat_map(|s| s.result.measurements.iter().rev())
+            .find(|m| m.unit == chemifacta_lab::Unit::Ph && m.vessel == recovery_lab::ABSORBER)
+            .ok_or("pH reading")?
+            .value;
+        if ph >= 3.8 {
+            break;
+        }
+    }
+    if !(3.8..=5.5).contains(&ph) {
+        return Err("endpoint not found from pH readings".into());
+    }
+    let record = lab.record();
+    let volumes: Vec<f64> = record
+        .steps
+        .iter()
+        .flat_map(|s| &s.result.measurements)
+        .filter(|m| m.unit == chemifacta_lab::Unit::CubicMetre && m.vessel == recovery_lab::TITRANT)
+        .map(|m| m.value)
+        .collect();
+    let used = volumes
+        .first()
+        .zip(volumes.last())
+        .map(|(first, last)| first - last)
+        .ok_or("burette readings")?;
+    let result = recovery_lab::calculate_recovery(&mut lab, used)?;
+    let reading = result
+        .measurements
+        .iter()
+        .find(|m| m.instrument == recovery_lab::ANALYSIS)
+        .ok_or("bench recovery reading")?;
+    Ok((reading.value, reading.maximum_error))
 }
