@@ -5,6 +5,7 @@ extends PanelContainer
 ## the readings it returns (docs/design/phase4-sulfuric-acid.md).
 const View = preload("res://scripts/research_notebook.gd")
 const ContactorPicker = preload("res://scripts/contactor_picker.gd")
+const Uncertainty = preload("res://scripts/uncertainty_text.gd")
 const TAB_BENCH := 0
 const TAB_PILOT := 1
 const TAB_ABSORBER := 2
@@ -366,8 +367,7 @@ static func _percent(value: float) -> String:
 func _reading_line(key: String, reading: Variant, scale: float, digits: int) -> String:
 	if not reading is Dictionary: return ""
 	var format := "%." + str(digits) + "f"
-	var spread := "%." + str(digits + 1) + "f"
-	return tr(key) % [format % (float(reading.value) * scale), spread % (float(reading.standard_uncertainty) * scale)]
+	return tr(key) % [format % (float(reading.value) * scale), Uncertainty.number(float(reading.standard_uncertainty) * scale, digits + 1)]
 
 func refresh() -> void:
 	var state: Dictionary = session.get_state()
@@ -440,7 +440,7 @@ func _refresh_prediction() -> void:
 	var prediction: Dictionary = session.prediction_view(NotebookWorkspace.notebook, JSON.stringify(pilot_conditions()))
 	match str(prediction.get("status", "")):
 		"estimate":
-			prediction_text.text = tr("sulfuric_panel.prediction_estimate") % [_percent(float(prediction.conversion)), "%.2f" % (float(prediction.standard_uncertainty) * 100.0), "%.2f" % float(prediction.nitre_per_100_sulfur)]
+			prediction_text.text = tr("sulfuric_panel.prediction_estimate") % [_percent(float(prediction.conversion)), Uncertainty.number(float(prediction.standard_uncertainty) * 100.0), "%.2f" % float(prediction.nitre_per_100_sulfur)]
 		"unsupported":
 			prediction_text.text = tr("RUST_RECOVERY_PREDICTION_UNSUPPORTED")
 		_:

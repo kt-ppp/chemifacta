@@ -227,6 +227,22 @@ pub(crate) fn mass_number(kg: f64) -> String {
     }
 }
 
+/// The decimals at which a standard uncertainty shows its first significant
+/// digit (UI1): at least 2 and at most 4, so a small `±` never rounds to 0.
+/// The value beside it keeps its own decimals. The GDScript twin is
+/// `uncertainty_text.gd` `decimals`.
+pub(crate) fn uncertainty_decimals(uncertainty: f64) -> usize {
+    if !uncertainty.is_finite() || uncertainty <= 0.0 {
+        return 2;
+    }
+    (-uncertainty.log10().floor()).clamp(2.0, 4.0) as usize
+}
+
+/// A standard uncertainty (in the unit shown) at `uncertainty_decimals`.
+pub(crate) fn uncertainty_number(uncertainty: f64) -> String {
+    format!("{:.*}", uncertainty_decimals(uncertainty), uncertainty)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -357,5 +373,25 @@ mod tests {
         assert_eq!(mass_number(0.0), "0.00");
         assert_eq!(mass_number(0.000_01), "0.00");
         assert_eq!(mass_number(1_234_567.0), "1,234,567");
+    }
+
+    #[test]
+    fn uncertainties_keep_their_first_significant_digit_in_two_to_four_decimals() {
+        assert_eq!(uncertainty_decimals(0.02), 2);
+        assert_eq!(uncertainty_decimals(0.5), 2);
+        assert_eq!(uncertainty_decimals(12.0), 2);
+        assert_eq!(uncertainty_decimals(0.01), 2);
+        assert_eq!(uncertainty_decimals(0.009), 3);
+        assert_eq!(uncertainty_decimals(0.0025), 3);
+        assert_eq!(uncertainty_decimals(0.0004), 4);
+        assert_eq!(uncertainty_decimals(0.000_000_3), 4);
+        assert_eq!(uncertainty_decimals(0.0), 2);
+        assert_eq!(uncertainty_decimals(f64::NAN), 2);
+        assert_eq!(uncertainty_decimals(-1.0), 2);
+        assert_eq!(uncertainty_number(0.0025), "0.003");
+        assert_eq!(uncertainty_number(0.0004), "0.0004");
+        assert_eq!(uncertainty_number(0.0000003), "0.0000");
+        assert_eq!(uncertainty_number(0.02), "0.02");
+        assert_eq!(uncertainty_number(1.234), "1.23");
     }
 }

@@ -48,6 +48,7 @@ func _ready() -> void:
 	add_child(dim)
 	add_child(panel)
 	_disable_heading()
+	_tell_screen(true)
 	place()
 	get_viewport().size_changed.connect(_on_size_changed)
 	# The screen's containers settle a frame later on first show.
@@ -60,7 +61,16 @@ func _on_size_changed() -> void:
 		get_tree().process_frame.connect(place, CONNECT_ONE_SHOT)
 
 
+## UI1: a screen with `tool_panel_changed(open)` learns when a panel is open (a
+## panel that replaces another keeps it open).
+func _tell_screen(open: bool) -> void:
+	if screen != null and is_instance_valid(screen) and screen.has_method("tool_panel_changed"):
+		screen.call("tool_panel_changed", open)
+
+
 func _exit_tree() -> void:
+	var current := screen.get_node_or_null("ToolPanelLayer") if screen != null and is_instance_valid(screen) else null
+	_tell_screen(current != null and current != self)
 	for button in disabled_buttons:
 		if is_instance_valid(button):
 			button.disabled = false

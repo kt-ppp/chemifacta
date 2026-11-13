@@ -1291,7 +1291,10 @@ fn recorded_recovery_text(prediction: &Value) -> Option<String> {
         "RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE",
         &[
             ("{:.2}", format!("{:.2}", fraction * 100.0)),
-            ("{:.2}", format!("{:.2}", uncertainty * 100.0)),
+            (
+                "{:.2}",
+                crate::translation::uncertainty_number(uncertainty * 100.0),
+            ),
         ],
     ))
 }
@@ -1326,7 +1329,22 @@ fn unestimated_sentences(stages: [&Stage; 2]) -> String {
     text
 }
 
+/// UI1: each sentence of the explanation once, whichever stage or route said
+/// it (the first one stays). Sentences end with 「。」; a tail without one is
+/// kept as it is.
+fn once_each_sentence(text: &str) -> String {
+    let mut seen = BTreeSet::new();
+    text.split_inclusive('。')
+        .filter(|sentence| !sentence.ends_with('。') || seen.insert(*sentence))
+        .collect()
+}
+
 fn explain(before: &Stage, after: &Stage, predictions: &[Value; 2]) -> (String, Value) {
+    let (text, flows) = explain_all(before, after, predictions);
+    (once_each_sentence(&text), flows)
+}
+
+fn explain_all(before: &Stage, after: &Stage, predictions: &[Value; 2]) -> (String, Value) {
     let unestimated = before.unestimated || after.unestimated;
     let Some((a, b)) = before.best().zip(after.best()) else {
         if (before.best().is_none() && before.unestimated)
@@ -1820,7 +1838,7 @@ pub(crate) fn known_recovery_prediction(
                     "feed_water_kg":query.feed_water_kg,
                     "feed_ammonia_mol_per_kg_water":query.feed_ammonia_mol_per_kg_water,
                     "basis":"recorded_feed_and_scale",
-                    "message":crate::translation::format_source("RUST_RECOVERY_PREDICTION_ESTIMATE", &[("{:.2}", format!("{:.2}", fraction*100.0)), ("{:.2}", format!("{:.2}", standard_uncertainty*100.0))])});
+                    "message":crate::translation::format_source("RUST_RECOVERY_PREDICTION_ESTIMATE", &[("{:.2}", format!("{:.2}", fraction*100.0)), ("{:.2}", crate::translation::uncertainty_number(standard_uncertainty*100.0))])});
             }
             RecoveryPrediction::Unsupported => unsupported = true,
             RecoveryPrediction::Unmeasured => {}
@@ -1842,7 +1860,7 @@ pub(crate) fn known_recovery_prediction(
                 return json!({"status":"estimate","fraction":fraction,
                     "standard_uncertainty":standard_uncertainty,"maximum_error":maximum_error,"records":records,
                     "basis":"mother_liquor_pilot",
-                    "message":crate::translation::format_source("RUST_RECOVERY_PREDICTION_ESTIMATE", &[("{:.2}", format!("{:.2}", fraction*100.0)), ("{:.2}", format!("{:.2}", standard_uncertainty*100.0))])});
+                    "message":crate::translation::format_source("RUST_RECOVERY_PREDICTION_ESTIMATE", &[("{:.2}", format!("{:.2}", fraction*100.0)), ("{:.2}", crate::translation::uncertainty_number(standard_uncertainty*100.0))])});
             }
             RecoveryPrediction::Unsupported => unsupported = true,
             RecoveryPrediction::Unmeasured => {}
@@ -2669,6 +2687,24 @@ mod tests {
 
     /// The recovery sentence of the summary (before 「最安案は」).
     /// LOC1: up to its 「。」 (the unestimated sentence may follow it).
+    #[test]
+    fn a_sentence_of_the_explanation_is_said_once() {
+        let unestimated = crate::translation::source("RUST_INDUSTRY_SOLVAY_UNESTIMATED");
+        let limestone = crate::translation::source("RUST_INDUSTRY_SOLVAY_LIMESTONE_UNESTIMATED");
+        assert_eq!(
+            once_each_sentence(&format!(
+                "{unestimated}{limestone}{unestimated}{unestimated}"
+            )),
+            format!("{unestimated}{limestone}")
+        );
+        assert_eq!(
+            once_each_sentence("A\u{3002}B\u{3002}C"),
+            "A\u{3002}B\u{3002}C"
+        );
+        assert_eq!(once_each_sentence("A\u{3002}A\u{3002}B"), "A\u{3002}B");
+        assert_eq!(once_each_sentence(""), "");
+    }
+
     fn recovery_part(explanation: &str) -> &str {
         let head = explanation
             .split_once(summary_rest_lead())
@@ -2775,12 +2811,11 @@ mod tests {
                 ("{:.2}", "12.30".into()),
                 (
                     "{:.2}",
-                    format!(
-                        "{:.2}",
+                    crate::translation::uncertainty_number(
                         value["before"]["prediction"]["standard_uncertainty"]
                             .as_f64()
                             .unwrap()
-                            * 100.0
+                            * 100.0,
                     ),
                 ),
             ],
@@ -3441,12 +3476,11 @@ mod tests {
                 ("{:.2}", "12.30".into()),
                 (
                     "{:.2}",
-                    format!(
-                        "{:.2}",
+                    crate::translation::uncertainty_number(
                         value["after"]["prediction"]["standard_uncertainty"]
                             .as_f64()
                             .unwrap()
-                            * 100.0
+                            * 100.0,
                     ),
                 ),
             ],
@@ -3555,8 +3589,7 @@ mod tests {
                     ("{:.2}", "100.00".into()),
                     (
                         "{:.2}",
-                        format!(
-                            "{:.2}",
+                        crate::translation::uncertainty_number(
                             above["after"]["prediction"]["standard_uncertainty"]
                                 .as_f64()
                                 .unwrap()
