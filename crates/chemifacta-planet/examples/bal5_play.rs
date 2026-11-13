@@ -36,6 +36,8 @@
 //!                     default; after: packing 4 m / 4 m, the R2 best case at
 //!                     factor 1; after8: 8 m / 8 m, R2's best at 0.1 and
 //!                     0.25; after48: 4 m / 8 m, R2's best at 0.5)
+//!   lime=<ratio>      optional override of physical recovery conditions in
+//!                     play, rank and inputs; sulfate/scalar rows are unchanged
 //!   orders=on|off     accept and deliver the city's generated soda-ash orders
 //!   days=730 sea_km=1000 freight_x=1 (export price only; see BAL5.md)
 //!   demand=1          multiplier on the factory region's soda-ash demand
@@ -285,9 +287,9 @@ struct Plan {
 /// the M12UI demo's "after", recovery about 0.907). R3c: a suffix `:p<N>`
 /// (`after:p4`, `improved:p4`) gives the still `N` pre-heater trays
 /// (docs/core/R3c.md 7 章).
-fn soda_settings(recovery: &str) -> SodaSettings {
+fn soda_settings(recovery: &str, lime: Option<f64>) -> SodaSettings {
     if let Some((base, trays)) = recovery.split_once(":p") {
-        let mut settings = soda_settings(base);
+        let mut settings = soda_settings(base, lime);
         let conditions = settings
             .ammonia_recovery_conditions
             .as_mut()
@@ -360,11 +362,33 @@ fn soda_settings(recovery: &str) -> SodaSettings {
         }
         x => settings.ammonia_recovery = x.parse().expect("recovery"),
     }
+    if let (Some(conditions), Some(ratio)) = (&mut settings.ammonia_recovery_conditions, lime) {
+        conditions.lime_stoichiometric_ratio = ratio;
+    }
     settings
 }
 
+fn lime_override(args: &Args) -> Option<f64> {
+    args.get("lime").map(|text| {
+        let ratio: f64 = text.parse().expect("lime ratio");
+        assert!(
+            ratio.is_finite() && ratio >= 0.0,
+            "finite nonnegative lime ratio required"
+        );
+        ratio
+    })
+}
+
+fn print_lime_override(args: &Args) {
+    if let Some(ratio) = lime_override(args) {
+        println!(
+            "# lime override {ratio}; physical recovery conditions only; sulfate/scalar rows unchanged"
+        );
+    }
+}
+
 fn plan(args: &Args) -> Plan {
-    let settings = soda_settings(arg(args, "recovery", "0.995"));
+    let settings = soda_settings(arg(args, "recovery", "0.995"), lime_override(args));
     Plan {
         case: arg(args, "case", "A").to_uppercase(),
         region: arg(args, "region", "1").parse().unwrap(),
@@ -607,6 +631,7 @@ fn month_range(m: usize, n: usize) -> (usize, usize) {
 
 fn play(args: &Args) {
     let p = plan(args);
+    print_lime_override(args);
     let case = if p.case == "C" {
         "B".to_string()
     } else {
@@ -1125,7 +1150,7 @@ fn measure_cost(
     seed: u64,
     site_name: &str,
     route: SodaRoute,
-    recovery: &str,
+    settings: SodaSettings,
     transport: &str,
     factor: f64,
     count: usize,
@@ -1159,7 +1184,6 @@ fn measure_cost(
         "coal" => s.coal_site.ok_or("coal")?,
         x => NodeId(x.strip_prefix("node:").ok_or("site")?.parse().unwrap()),
     };
-    let settings = soda_settings(recovery);
     let quote = world
         .quote_factory(1, site, route, settings.clone(), FactorySize::Pilot, factor)
         .map_err(|e| format!("quote: {e}"))?;
@@ -1296,6 +1320,7 @@ fn measure_cost(
 }
 
 fn rank(args: &Args) {
+    print_lime_override(args);
     let seed: u64 = num(args, "seed", SEED as f64) as u64;
     let days = num(args, "days", 30.0) as u64;
     let list = |key: &str, default: &str| -> Vec<String> {
@@ -1339,7 +1364,16 @@ fn rank(args: &Args) {
                     for site in &sites_ {
                         let f: f64 = factor.parse().unwrap();
                         let c: usize = count.parse().unwrap();
-                        match measure_cost(seed, site, route, recovery, transport, f, c, days) {
+                        match measure_cost(
+                            seed,
+                            site,
+                            route,
+                            soda_settings(recovery, lime_override(args)),
+                            transport,
+                            f,
+                            c,
+                            days,
+                        ) {
                             Ok(o) => {
                                 let t = o.produced_kg / 1000.0;
                                 let per = |v: i64| v as f64 / t;
@@ -1386,6 +1420,7 @@ fn rank(args: &Args) {
 /// product t), with crew, construction and upkeep. A quote only: no day is
 /// run. `size=pilot|industry`.
 fn inputs(args: &Args) {
+    print_lime_override(args);
     let seed: u64 = num(args, "seed", SEED as f64) as u64;
     let costs = chemifacta_industry::Costs::bundled().unwrap();
     let list = |key: &str, default: &str| -> Vec<String> {
@@ -1432,8 +1467,14 @@ fn inputs(args: &Args) {
                     "r2best" => (SodaRoute::Solvay, "after"),
                     r => (SodaRoute::Solvay, r),
                 };
-                let q = match world.quote_factory(1, site, route, soda_settings(recovery), size, f)
-                {
+                let q = match world.quote_factory(
+                    1,
+                    site,
+                    route,
+                    soda_settings(recovery, lime_override(args)),
+                    size,
+                    f,
+                ) {
                     Ok(q) => q,
                     Err(e) => {
                         println!("{site_name},{method},{factor},{size:?},error,{e}");
