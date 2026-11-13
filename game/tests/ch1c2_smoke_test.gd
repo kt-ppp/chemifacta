@@ -6,6 +6,7 @@ extends SceneTree
 ## the location study's remaining LOC1 items (costs on the actual screen,
 ## the recovery precision, the operating-limit note). With a directory
 ## argument it also saves the ch1c2-*.png screenshots (1280x720).
+const Uncertainty = preload("res://scripts/uncertainty_text.gd")
 const T = preload("res://tests/text_check.gd")
 const Fixture = preload("res://tests/m14_fixture.gd")
 # Loaded after the autoloads exist (their scripts name them).
@@ -181,7 +182,7 @@ func siting_with_records() -> void:
 	await settle()
 	var estimate: Dictionary = view.result.lead.prediction
 	if not check(str(estimate.get("status", "")) == "estimate", "estimate from the record: %s" % JSON.stringify(estimate)): return
-	check(view.lead_prediction.text == tr("sulfuric_panel.prediction_estimate") % ["%.1f" % (float(estimate.conversion) * 100.0), "%.2f" % (float(estimate.standard_uncertainty) * 100.0), "%.2f" % float(estimate.nitre_per_100_sulfur)], "the records' estimate: " + view.lead_prediction.text)
+	check(view.lead_prediction.text == tr("sulfuric_panel.prediction_estimate") % ["%.1f" % (float(estimate.conversion) * 100.0), Uncertainty.number(float(estimate.standard_uncertainty) * 100.0), "%.2f" % float(estimate.nitre_per_100_sulfur)], "the records' estimate: " + view.lead_prediction.text)
 	var fraction: Variant = view.result.lead.product_acid_mass_fraction
 	check(fraction != null and float(fraction) > 0.5 and float(fraction) < 0.8, "product strength at the recorded conversion")
 	check(view.lead_product.text == tr("location_study.lead_chamber.product") % ("%.1f" % (float(fraction) * 100.0)), "the product line: " + view.lead_product.text)
@@ -386,7 +387,7 @@ func pilot_absorber_recovery() -> void:
 	check(panel.run_pilot().get("ok", false), "pilot with the absorber")
 	var recovery: Variant = sulfuric().get_state().pilot.get("nox_recovery")
 	if not check(recovery is Dictionary, "the pilot reads the absorber's recovery"): return
-	var line := tr("sulfuric_panel.result_nox_recovery") % ["%.1f" % (float(recovery.value) * 100.0), "%.2f" % (float(recovery.standard_uncertainty) * 100.0)]
+	var line := tr("sulfuric_panel.result_nox_recovery") % ["%.1f" % (float(recovery.value) * 100.0), Uncertainty.number(float(recovery.standard_uncertainty) * 100.0, 2)]
 	check(panel.pilot_result.text.contains(line), "the pilot recovery line: " + panel.pilot_result.text)
 	var recorded: Dictionary = panel.record_pilot()
 	check(recorded.get("ok", false) and recorded.get("evidence", false), "the pilot recovery is pilot evidence")

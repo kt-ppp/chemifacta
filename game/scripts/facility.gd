@@ -24,6 +24,7 @@ var details: VBoxContainer
 var legend: VBoxContainer
 var type_select: OptionButton
 var overlay_buttons: Dictionary = {}
+var controls_hint: Label
 var pointer_inside := false
 var source_label: Label
 var source_note: Label
@@ -148,7 +149,14 @@ func _build_ui() -> void:
 	build_panel.add_child(metric_warning)
 	status = View.label(tr("facility.build_ui.status"), "MutedLabel")
 	shell.add_child(status)
-	shell.add_child(View.label(tr("facility.build_ui.label_2"), "NoteLabel"))
+	controls_hint = View.label(tr("facility.build_ui.label_2"), "NoteLabel")
+	controls_hint.name = "ControlsHint"
+	shell.add_child(controls_hint)
+
+## UI1: the key and mouse hint is hidden while a tool panel (「アンモニアの回収」
+## 「硫酸の製造」) is open: it ran over the panel's 「閉じる」. Called by `overlay_panel.gd`.
+func tool_panel_changed(open: bool) -> void:
+	if controls_hint != null: controls_hint.visible = not open
 
 func refresh() -> void:
 	world.rebuild(data)

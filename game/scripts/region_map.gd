@@ -828,7 +828,7 @@ func _city_text(city: Dictionary) -> String:
 	var formulas := demand.keys()
 	formulas.sort()
 	for formula: Variant in formulas:
-		lines.append(tr("region_map.city_text.text") % [Formula.format_formula(str(formula),0), _number(float(demand[formula]) / 1000.0)])
+		lines.append(tr("region_map.city_text.text") % [Formula.format_formula(str(formula),0), Bar.mass_number(float(demand[formula]) / 1000.0)])
 	return "\n".join(lines)
 
 

@@ -2,6 +2,7 @@ extends PanelContainer
 ## R1 controls only. Native sessions own chemistry, measurement and evidence.
 const View = preload("res://scripts/research_notebook.gd")
 const ContactorPicker = preload("res://scripts/contactor_picker.gd")
+const Uncertainty = preload("res://scripts/uncertainty_text.gd")
 var mode := "lab"
 var session: RefCounted
 var lime: SpinBox
@@ -286,7 +287,7 @@ func _refresh_prediction() -> void:
 static func limestone_prediction_text(view: Dictionary) -> String:
 	match str(view.get("status", "")):
 		"estimate":
-			return str(TranslationServer.translate("recovery_panel.preheater.prediction_estimate")) % ["%.1f" % float(view.limestone_kg_per_t), "%.2f" % float(view.standard_uncertainty)]
+			return str(TranslationServer.translate("recovery_panel.preheater.prediction_estimate")) % ["%.1f" % float(view.limestone_kg_per_t), Uncertainty.number(float(view.standard_uncertainty))]
 		"unsupported":
 			return str(TranslationServer.translate("RUST_RECOVERY_PREDICTION_UNSUPPORTED"))
 	return str(TranslationServer.translate("recovery_panel.preheater.prediction_unmeasured"))
@@ -521,7 +522,7 @@ static func _percent(reading: Variant) -> Variant:
 
 static func _liquor_line(key: String, reading: Variant, value_digits: int, spread_digits: int) -> String:
 	if not reading is Dictionary: return ""
-	return str(TranslationServer.translate(key)) % [("%." + str(value_digits) + "f") % float(reading.value), ("%." + str(spread_digits) + "f") % float(reading.standard_uncertainty)]
+	return str(TranslationServer.translate(key)) % [("%." + str(value_digits) + "f") % float(reading.value), Uncertainty.number(float(reading.standard_uncertainty), spread_digits)]
 
 func _render_liquor(state: Dictionary) -> void:
 	var lines: Array[String] = []

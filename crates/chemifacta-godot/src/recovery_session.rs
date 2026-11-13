@@ -721,7 +721,7 @@ fn prediction_value(prediction: RecoveryPrediction) -> Value {
         } => json!({
             "ok":true,"status":"estimate","fraction":fraction,"standard_uncertainty":standard_uncertainty,
             "maximum_error":maximum_error,"records":records,
-            "text":crate::translation::format_source("RUST_RECOVERY_PREDICTION_ESTIMATE", &[("{:.2}", format!("{:.2}", fraction*100.0)), ("{:.2}", format!("{:.2}", standard_uncertainty*100.0))])
+            "text":crate::translation::format_source("RUST_RECOVERY_PREDICTION_ESTIMATE", &[("{:.2}", format!("{:.2}", fraction*100.0)), ("{:.2}", crate::translation::uncertainty_number(standard_uncertainty*100.0))])
         }),
     }
 }

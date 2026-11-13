@@ -189,6 +189,13 @@ func refresh() -> void:
 	add_option(_template_filter, tr("research_notebook.refresh.option_2"), 0)
 	for sample: Dictionary in state.samples:
 		add_option(_sample_filter, str(sample.label), sample.id)
+	# UI1: the samples of the panels' records, by the names the panels show.
+	var kinds: Array[String] = []
+	for record: Dictionary in state.get("records", []):
+		var code := panel_sample_code(record)
+		if not code.is_empty() and not record.metadata.get("sample_id") and not kinds.has(code): kinds.append(code)
+	for code: String in PANEL_SAMPLE_CODES:
+		if kinds.has(code): add_option(_sample_filter, panel_sample_name(code), SAMPLE_KIND_PREFIX + code)
 	for template: Dictionary in state.templates:
 		add_option(_template_filter, "#%d %s" % [int(template.id), SavedText.display(template.title)], template.id)
 	choose(_sample_filter, sample_value)
@@ -211,11 +218,11 @@ func _render_records() -> void:
 	var found := 0
 	var sandbox := get_node_or_null("/root/SandboxWorkspace")
 	field_records = sandbox.call("field_records") if sandbox != null and sandbox.has_method("field_records") else []
-	var filtered := int(value(_sample_filter)) > 0 or int(value(_template_filter)) > 0
+	var filtered := not is_all(value(_sample_filter)) or int(value(_template_filter)) > 0
 	var pending_fields: Array = [] if filtered else field_records.duplicate()
 	for record: Dictionary in state.get("records", []):
 		var meta: Dictionary = record.metadata
-		if int(value(_sample_filter)) > 0 and int(meta.get("sample_id", 0)) != int(value(_sample_filter)):
+		if not is_all(value(_sample_filter)) and not sample_matches(record, value(_sample_filter)):
 			continue
 		if int(value(_template_filter)) > 0 and int(meta.get("template_id", 0)) != int(value(_template_filter)):
 			continue
@@ -236,13 +243,13 @@ func _render_records() -> void:
 			update_graph())
 		line.add_child(include)
 		var date: Dictionary = meta.date
-		var entry := button(line, tr("research_notebook.render_records.entry") % [int(meta.id), int(date.day), int(date.second_of_day) / 3600, (int(date.second_of_day) % 3600) / 60, SavedText.display(meta.purpose), sample_label(meta), record.steps.size()], select_record.bind(int(meta.id)))
+		var entry := button(line, tr("research_notebook.render_records.entry") % [int(meta.id), int(date.day), int(date.second_of_day) / 3600, (int(date.second_of_day) % 3600) / 60, SavedText.display(meta.purpose), sample_label(meta, record), record.steps.size()], select_record.bind(int(meta.id)))
 		entry.name = "Record_%d" % int(meta.id)
 		entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		# Wrap instead of trimming: the sample and step count end the last line.
 		entry.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		entry.tooltip_text = tr("research_notebook.render_records.entry_tooltip_text") % [SavedText.display(meta.purpose), SavedText.display(meta.method), meta.aliquot]
+		entry.tooltip_text = method_tooltip(meta)
 		entry.toggle_mode = true
 		entry.set_pressed_no_signal(selected_field == 0 and selected_record == int(meta.id))
 	for record: Dictionary in pending_fields:
@@ -311,7 +318,7 @@ func _render_detail() -> void:
 		return
 	var meta: Dictionary = record.metadata
 	_detail_rows.add_child(label("#%03d  %s" % [int(meta.id), SavedText.display(meta.purpose)], "AccentLabel", true))
-	_detail_rows.add_child(label(tr("research_notebook.render_detail.label_2") % [sample_label(meta), SavedText.display(meta.method), meta.aliquot], "NoteLabel", true))
+	_detail_rows.add_child(label(method_line(meta, sample_label(meta, record)), "NoteLabel", true))
 	if not str(meta.notes).is_empty():
 		_detail_rows.add_child(label(SavedText.display_lines(meta.notes), "NoteLabel", true))
 	for index in range(record.steps.size()):
@@ -371,14 +378,79 @@ func _render_axes() -> void:
 			# R3c.1: a pilot's concentration readings have their own names.
 			var pilot := pilot_step(step.operation)
 			for reading: Dictionary in step.report.measurements:
+				var works := works_readout(str(reading.vessel))
+				if not works.is_empty():
+					# UI1: one choice per works and kind of reading, whatever the day.
+					var works_key := "works/%d/%d/%s/%s" % [works.region, works.factory, works.kind, reading.instrument]
+					if not measurements.has(works_key):
+						measurements[works_key] = {"works": works, "instrument": str(reading.instrument), "vessels": []}
+					if not measurements[works_key].vessels.has(str(reading.vessel)): measurements[works_key].vessels.append(str(reading.vessel))
+					continue
 				var key := str(reading.vessel) + "/" + str(reading.instrument) + ("/pilot" if pilot else "")
 				measurements[key] = {"name": reading_name(str(reading.instrument), pilot), "value": {"vessel": reading.vessel, "instrument": reading.instrument}}
 	for key: String in conditions:
 		add_option(_x_axis, condition_label(key) + " / " + str(UNITS.get(conditions[key].quantity.unit, "")), key)
+	var all_works: Array[String] = []
 	for key: String in measurements:
-		add_option(_y_axis, vessel_name(str(measurements[key].value.vessel)) + " ／ " + str(measurements[key].name), measurements[key].value)
+		if measurements[key].has("works"):
+			var id := "%d/%d" % [measurements[key].works.region, measurements[key].works.factory]
+			if not all_works.has(id): all_works.append(id)
+	# Several works: each choice starts with the works' name (the region
+	# screen's); two works of the same name get their number.
+	var works_names := {}
+	for key: String in measurements:
+		if measurements[key].has("works"):
+			var works: Dictionary = measurements[key].works
+			works_names["%d/%d" % [works.region, works.factory]] = works_display_name(works)
+	var name_count := {}
+	for works_id: String in works_names: name_count[works_names[works_id]] = int(name_count.get(works_names[works_id], 0)) + 1
+	for works_id: String in works_names:
+		if int(name_count[works_names[works_id]]) > 1: works_names[works_id] += " #" + works_id.get_slice("/", 1)
+	for key: String in measurements:
+		var entry: Dictionary = measurements[key]
+		if not entry.has("works"):
+			add_option(_y_axis, vessel_name(str(entry.value.vessel)) + " ／ " + str(entry.name), entry.value)
+			continue
+		var works: Dictionary = entry.works
+		var title := works_axis_name(str(entry.instrument), str(entry.vessels[0]))
+		if all_works.size() > 1:
+			title = tr("research_notebook.works_axis.named") % [works_names["%d/%d" % [works.region, works.factory]], title]
+		add_option(_y_axis, title, {"vessel": entry.vessels[0], "instrument": entry.instrument, "vessels": entry.vessels})
 	choose(_x_axis, old_x)
 	choose(_y_axis, old_y)
+
+
+## UI1: the graph's series of one reading. A works' reading (its day-by-day
+## readout vessels in `vessels`) is every selected day of that works as points.
+func _graph_series(ids: Array[int], measurement: Dictionary) -> Dictionary:
+	if not measurement.has("vessels"):
+		return notebook.graph_series(ids, {"condition": value(_x_axis), "measurement": measurement})
+	var by_vessel := {}
+	for record: Dictionary in state.get("records", []):
+		if not ids.has(int(record.metadata.id)): continue
+		for step: Dictionary in record.steps:
+			for reading: Dictionary in step.report.measurements:
+				if str(reading.instrument) == str(measurement.instrument) and measurement.vessels.has(str(reading.vessel)):
+					if not by_vessel.has(str(reading.vessel)): by_vessel[str(reading.vessel)] = []
+					if not by_vessel[str(reading.vessel)].has(int(record.metadata.id)): by_vessel[str(reading.vessel)].append(int(record.metadata.id))
+	var merged: Dictionary = {}
+	var failure: Dictionary = {}
+	var points: Array = []
+	for vessel: String in by_vessel:
+		var vessel_ids: Array[int] = []
+		for id: Variant in by_vessel[vessel]: vessel_ids.append(int(id))
+		var response: Dictionary = notebook.graph_series(vessel_ids, {"condition": value(_x_axis), "measurement": {"vessel": vessel, "instrument": measurement.instrument}})
+		if not response.get("ok", false):
+			if failure.is_empty(): failure = response
+			continue
+		if merged.is_empty(): merged = response.duplicate(true)
+		else: points.append_array(response.series.points)
+	if merged.is_empty():
+		return failure if not failure.is_empty() else notebook.graph_series(ids, {"condition": value(_x_axis), "measurement": {"vessel": measurement.vessel, "instrument": measurement.instrument}})
+	merged.series.points.append_array(points)
+	# Day order: the order of the selected records.
+	merged.series.points.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return ids.find(int(a.record)) < ids.find(int(b.record)))
+	return merged
 
 
 func update_graph() -> void:
@@ -389,7 +461,7 @@ func update_graph() -> void:
 	var ids: Array[int] = []
 	for id: Variant in selected_records:
 		ids.append(int(id))
-	var response: Dictionary = notebook.graph_series(ids, {"condition": value(_x_axis), "measurement": value(_y_axis)})
+	var response: Dictionary = _graph_series(ids, value(_y_axis))
 	if not response.get("ok", false):
 		graph.clear_plot(str(response.error.message))
 		return
@@ -598,11 +670,98 @@ func claim_by_id(id: int) -> Dictionary:
 	return {}
 
 
-func sample_label(metadata: Dictionary) -> String:
+## The sample of a record: the player's sample, else (a record of the ammonia
+## recovery, pre-heater or sulfuric acid panel) the name the panel shows for
+## it, else 「試料の指定なし」.
+func sample_label(metadata: Dictionary, record: Dictionary = {}) -> String:
 	for sample: Dictionary in state.get("samples", []):
 		if sample.id == metadata.get("sample_id"):
 			return str(sample.label)
+	var code := panel_sample_code(record)
+	if not code.is_empty():
+		return panel_sample_name(code)
 	return tr("research_notebook.sample_label.text")
+
+
+## UI1: the filter's all-records entry (0).
+static func is_all(filter: Variant) -> bool:
+	return filter == null or (not filter is String and int(filter) <= 0)
+
+
+## UI1: does `record` pass the sample filter (a sample's ID, or 「kind:code」 of a
+## panel's sample)?
+func sample_matches(record: Dictionary, filter: Variant) -> bool:
+	if filter is String:
+		return filter == SAMPLE_KIND_PREFIX + panel_sample_code(record) and not record.metadata.get("sample_id")
+	return int(record.metadata.get("sample_id", 0)) == int(filter)
+
+
+## UI1: the aliquot names the panels and the works' daily readouts give their
+## records themselves (`r1-3`, `r3a-2`, `ch1c1-5`, `factory-1-day-4`, ...) are
+## internal and never shown. A bench aliquot the player named is shown.
+const INTERNAL_ALIQUOT_PREFIXES := ["r1-", "r3a-", "ch1c1-", "factory-", "limestone-factory-", "acid-factory-"]
+
+static func is_internal_aliquot(aliquot: String) -> bool:
+	for prefix: String in INTERNAL_ALIQUOT_PREFIXES:
+		if aliquot.begins_with(prefix): return true
+	return aliquot.begins_with("region-") and aliquot.contains("factory-")
+
+
+## 「{試料} ／ 手法：{手法}」 (the aliquot's line only for a name the player gave).
+static func method_line(meta: Dictionary, sample: String) -> String:
+	if is_internal_aliquot(str(meta.aliquot)):
+		return str(TranslationServer.translate("research_notebook.render_detail.label_3")) % [sample, SavedText.display(meta.method)]
+	return str(TranslationServer.translate("research_notebook.render_detail.label_2")) % [sample, SavedText.display(meta.method), meta.aliquot]
+
+
+static func method_tooltip(meta: Dictionary) -> String:
+	if is_internal_aliquot(str(meta.aliquot)):
+		return str(TranslationServer.translate("research_notebook.render_records.entry_tooltip_text_2")) % [SavedText.display(meta.purpose), SavedText.display(meta.method)]
+	return str(TranslationServer.translate("research_notebook.render_records.entry_tooltip_text")) % [SavedText.display(meta.purpose), SavedText.display(meta.method), meta.aliquot]
+
+
+const SAMPLE_KIND_PREFIX := "kind:"
+## The panels' samples, in the order of the filter's entries.
+const PANEL_SAMPLE_CODES := ["standard", "liquor", "sulfur", "pyrite"]
+const PANEL_SAMPLE_KEYS := {
+	"standard": "recovery_panel.preheater.sample_standard", "liquor": "recovery_panel.preheater.sample_liquor",
+	"sulfur": "sulfuric_panel.source_sulfur", "pyrite": "sulfuric_panel.source_pyrite"}
+
+static func panel_sample_name(code: String) -> String:
+	return str(TranslationServer.translate(str(PANEL_SAMPLE_KEYS.get(code, "research_notebook.sample_label.text"))))
+
+
+## UI1: which sample a panel's record is of, read from what the record keeps
+## (its operations and readings; nothing is stored for it): 「standard」 (the
+## ammonium chloride standard), 「liquor」 (the mother liquor), 「sulfur」,
+## 「pyrite」; empty when the record does not say. A pre-heater bench record is
+## the standard when its calculated ammonia is zero within its error (the
+## control the panel accepts only as such), else the mother liquor.
+static func panel_sample_code(record: Dictionary) -> String:
+	var code := ""
+	var calculated := false
+	var non_zero := false
+	for step: Dictionary in record.get("steps", []):
+		var operation: Variant = step.get("operation")
+		if not operation is Dictionary: continue
+		if operation.has("RecoverAmmoniaPilot") or operation.has("RunAmmoniaTestTower") or operation.has("DistillAmmonia") or operation.has("CalculateAmmoniaRecovery"):
+			return "standard"
+		if operation.has("RunPreheaterPilot"):
+			return "liquor"
+		if operation.has("RunLeadChamberPilot"):
+			return "pyrite" if str(operation.RunLeadChamberPilot.get("conditions", {}).get("source", "")) == "Pyrite" else "sulfur"
+		if operation.has("BurnInBellJar"):
+			return "sulfur"
+		if operation.has("DistillWithoutLime") or operation.has("DistillWithLime"):
+			code = "bench"
+		if operation.has("CalculateAmmoniaAmount"):
+			calculated = true
+			for reading: Dictionary in step.get("report", {}).get("measurements", []):
+				if absf(float(reading.get("value", 0.0))) > float(reading.get("maximum_error", 0.0)):
+					non_zero = true
+	if code == "bench" and calculated:
+		return "liquor" if non_zero else "standard"
+	return ""
 
 
 ## Procedure parameter names (`step.<index>.<name>` and declared conditions).
@@ -771,6 +930,49 @@ static func observation_text(kind: Variant) -> String:
 
 static func color_name(color: String) -> String:
 	return str({"White": str(TranslationServer.translate("research_notebook.color_name.white")), "Colorless": str(TranslationServer.translate("research_notebook.color_name.colorless")), "Red": str(TranslationServer.translate("research_notebook.color_name.red")), "Orange": str(TranslationServer.translate("research_notebook.color_name.orange")), "YellowOrange": str(TranslationServer.translate("research_notebook.color_name.yellow_orange")), "Yellow": str(TranslationServer.translate("research_notebook.color_name.yellow")), "Green": str(TranslationServer.translate("research_notebook.color_name.green")), "Blue": str(TranslationServer.translate("research_notebook.color_name.blue")), "RedViolet": str(TranslationServer.translate("research_notebook.color_name.red_violet")), "Violet": str(TranslationServer.translate("research_notebook.color_name.violet")), "OrangeRed": str(TranslationServer.translate("research_notebook.color_name.orange_red"))}.get(color, str(TranslationServer.translate("research_notebook.color_name.text"))))
+
+
+## UI1: a works' daily readout vessel (`factory-2-day-5`, `limestone-factory-…`,
+## `acid-factory-…`, with `region-N-` in front outside the home region): its
+## region, works number and kind (`ammonia`, `limestone`, `acid`); empty for any
+## other vessel.
+static func works_readout(vessel: String) -> Dictionary:
+	var matched := WORKS_READOUT.search(vessel)
+	if matched == null: return {}
+	var region := int(matched.get_string(1)) if not matched.get_string(1).is_empty() else 1
+	var kind := "acid" if matched.get_string(2) == "acid-" else ("limestone" if matched.get_string(2) == "limestone-" else "ammonia")
+	return {"region": region, "factory": int(matched.get_string(3)), "kind": kind}
+
+
+static var WORKS_READOUT := _works_pattern()
+
+static func _works_pattern() -> RegEx:
+	var pattern := RegEx.new()
+	pattern.compile("^(?:region-(\\d+)-)?(acid-|limestone-)?factory-(\\d+)-day-\\d+$")
+	return pattern
+
+
+## 「工場の実績（回収率）」 / 「工場の実績（石灰石）」; a lead-chamber works' readout is
+## 「鉛室 ／ {読み}」 as before.
+static func works_axis_name(instrument: String, vessel: String) -> String:
+	var name := reading_name(instrument, false)
+	if works_readout(vessel).get("kind", "") == "acid":
+		return vessel_name(vessel) + " ／ " + name
+	return name
+
+
+## The works' name as the region screen shows it (「アンモニア法の工場（セラン盆地）」).
+static func works_display_name(works: Dictionary) -> String:
+	var method := "lead_chamber" if works.kind == "acid" else "solvay"
+	var tree := Engine.get_main_loop() as SceneTree
+	var sandbox: Node = tree.root.get_node_or_null("SandboxWorkspace") if tree != null else null
+	if sandbox != null and sandbox.active:
+		for factory: Dictionary in sandbox.regional_state(int(works.region)).get("factories", []):
+			if int(factory.id) == int(works.factory): method = str(factory.get("method_code", method))
+	var regional := load("res://scripts/regional_inventory.gd")
+	var regions: Node = tree.root.get_node_or_null("RegionWorkspace") if tree != null else null
+	var place := str(regions.region_name(int(works.region))) if regions != null else ""
+	return str(TranslationServer.translate("factory_operation.factory_name")) % [regional.method_name(method), place]
 
 
 static func vessel_name(id: String) -> String:

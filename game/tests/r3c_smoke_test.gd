@@ -7,6 +7,7 @@ extends SceneTree
 ## saves the r3c-*.png screenshots (1280x720).
 const T = preload("res://tests/text_check.gd")
 const Fixture = preload("res://tests/m14_fixture.gd")
+const Uncertainty = preload("res://scripts/uncertainty_text.gd")
 var checks := 0
 var failures := 0
 var notes: Node
@@ -86,7 +87,7 @@ func run() -> void:
 	check(pilot.get("recovery") is Dictionary, "the pilot reads its recovery")
 	var recovery := float(pilot.recovery.value)
 	check(recovery > 0.5 and recovery < 1.0, "a recovery between 50 and 100 %% (%.4f)" % recovery)
-	var line := tr("recovery_panel.preheater.result_recovery") % ["%.2f" % (recovery * 100.0), "%.3f" % (float(pilot.recovery.standard_uncertainty) * 100.0)]
+	var line := tr("recovery_panel.preheater.result_recovery") % ["%.2f" % (recovery * 100.0), Uncertainty.number(float(pilot.recovery.standard_uncertainty) * 100.0, 3)]
 	var lines: PackedStringArray = panel.pilot_result.text.split("\n")
 	check(lines.size() == 4 and lines[3] == line, "the fourth result line: " + line)
 	for key in ["recovery_panel.preheater.result_co2", "recovery_panel.preheater.result_carbonate", "recovery_panel.preheater.result_limestone"]:
@@ -228,7 +229,7 @@ func run() -> void:
 	panel.preheater_stages.value = 4
 	panel._refresh_prediction()
 	var parts: PackedStringArray = tr("RUST_RECOVERY_PREDICTION_ESTIMATE").split("{:.2}")
-	var estimate := parts[0] + "%.2f" % (recovery * 100.0) + parts[1] + "%.2f" % (float(pilot.recovery.standard_uncertainty) * 100.0) + parts[2]
+	var estimate := parts[0] + "%.2f" % (recovery * 100.0) + parts[1] + Uncertainty.number(float(pilot.recovery.standard_uncertainty) * 100.0) + parts[2]
 	check(panel.recovery_prediction_text.text == estimate, "the recovery estimate is the pilot's record: " + panel.recovery_prediction_text.text)
 	check(T.has_all(panel.prediction_text.text, "recovery_panel.preheater.prediction_estimate"), "the limestone estimate stays above it")
 	clean_text("pilot estimate", panel)

@@ -1164,11 +1164,15 @@ research_notebook.render_records.entry,"#%03d  第 %d 日 %02d:%02d
 %s ／ 操作 %d 回"
 research_notebook.render_records.entry_tooltip_text,"%s
 手法：%s ／ 分取：%s"
+research_notebook.render_records.entry_tooltip_text_2,"%s
+手法：%s"
 research_notebook.render_records.label,"記録はまだありません。
 実験台の「ノートに記録」で追加できます。"
 research_notebook.render_detail.label,記録を選んでください。
 research_notebook.render_detail.label_2,"%s ／ 手法：%s
 分取：%s"
+research_notebook.render_detail.label_3,%s ／ 手法：%s
+research_notebook.works_axis.named,%s：%s
 research_notebook.render_detail.text,校正済み
 research_notebook.render_detail.text_2,未校正
 research_notebook.render_detail.text_3,"分解能 %.6f ／ 誤差上限 %.6f %s

@@ -7,6 +7,7 @@ const CostChart = preload("res://scripts/location_cost_chart.gd")
 const PriceChart = preload("res://scripts/location_price_chart.gd")
 const ContactorPicker = preload("res://scripts/contactor_picker.gd")
 const RecoveryPanel = preload("res://scripts/recovery_panel.gd")
+const Uncertainty = preload("res://scripts/uncertainty_text.gd")
 const Inventory = preload("res://scripts/regional_inventory.gd")
 const DEMO_SEED := 0x4348454d
 var session: RefCounted
@@ -374,7 +375,7 @@ func _sync_route() -> void:
 static func lead_prediction_text(prediction: Dictionary) -> String:
 	match str(prediction.get("status", "")):
 		"estimate":
-			return str(TranslationServer.translate("sulfuric_panel.prediction_estimate")) % ["%.1f" % (float(prediction.conversion) * 100.0), "%.2f" % (float(prediction.standard_uncertainty) * 100.0), "%.2f" % float(prediction.nitre_per_100_sulfur)]
+			return str(TranslationServer.translate("sulfuric_panel.prediction_estimate")) % ["%.1f" % (float(prediction.conversion) * 100.0), Uncertainty.number(float(prediction.standard_uncertainty) * 100.0), "%.2f" % float(prediction.nitre_per_100_sulfur)]
 		"unsupported":
 			return str(TranslationServer.translate("RUST_RECOVERY_PREDICTION_UNSUPPORTED"))
 	return str(TranslationServer.translate("sulfuric_panel.prediction_unmeasured"))

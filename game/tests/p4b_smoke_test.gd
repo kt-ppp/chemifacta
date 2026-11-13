@@ -11,6 +11,7 @@ extends SceneTree
 ## without a record of the conditions it has no cost (「？」 on the map, the
 ## breakdown's sentence, no break-even price); the actual screen states the
 ## same recovery sentence. With a directory it also saves loc1-*.png.
+const Uncertainty = preload("res://scripts/uncertainty_text.gd")
 const Fixture = preload("res://tests/m14_fixture.gd")
 var checks := 0
 var failures := 0
@@ -197,8 +198,8 @@ func recovery_sentence(before: String, after: String) -> String:
 ## 「14.60%（±0.02%）」 from a prediction with an estimate, else 「まだ測っていません」.
 func recovery_value(prediction: Dictionary) -> String:
 	if prediction.get("fraction") == null: return tr("RUST_INDUSTRY_RECOVERY_UNMEASURED")
-	var value := tr("RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE").replace("%", "%%").replace("{:.2}", "%.2f")
-	return value % [float(prediction.fraction) * 100.0, float(prediction.standard_uncertainty) * 100.0]
+	var parts: PackedStringArray = tr("RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE").split("{:.2}")
+	return parts[0] + "%.2f" % (float(prediction.fraction) * 100.0) + parts[1] + Uncertainty.number(float(prediction.standard_uncertainty) * 100.0) + parts[2]
 
 
 ## The break-even rows of both processes for the screen's conditions; the

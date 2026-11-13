@@ -842,7 +842,7 @@ fn recovery_prediction_value(prediction: RecoveryPrediction) -> Value {
             "records": records,
             "text": crate::translation::format_source("RUST_RECOVERY_PREDICTION_ESTIMATE", &[
                 ("{:.2}", format!("{:.2}", fraction * 100.0)),
-                ("{:.2}", format!("{:.2}", standard_uncertainty * 100.0))])}),
+                ("{:.2}", crate::translation::uncertainty_number(standard_uncertainty * 100.0))])}),
     }
 }
 
@@ -1068,7 +1068,7 @@ mod tests {
             estimate["text"],
             crate::translation::format_source(
                 "RUST_RECOVERY_PREDICTION_ESTIMATE",
-                &[("{:.2}", "90.59".into()), ("{:.2}", "0.00".into())]
+                &[("{:.2}", "90.59".into()), ("{:.2}", "0.003".into())]
             )
         );
         assert_eq!(estimate["fraction"], 0.90591);
