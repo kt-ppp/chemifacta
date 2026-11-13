@@ -28,6 +28,8 @@ var chart: Control
 var price_chart: Control
 var selected_title: Label
 var selected_total: Label
+var investment: Label
+var investment_warning: Label
 ## LOC1: the recovery row of the breakdown (the recorded estimate), or why
 ## the ammonia process has no cost.
 var recovery_note: Label
@@ -434,6 +436,14 @@ func _build_details(parent: Node) -> void:
 	selected_total = View.label("", "PanelTitle")
 	selected_total.name = "LocationTotal"
 	rows.add_child(selected_total)
+	investment = View.label("", "MutedLabel", true)
+	investment.name = "LocationInitialInvestment"
+	rows.add_child(investment)
+	investment_warning = View.label(tr("location_study.investment.insufficient"), "WarningLabel", true)
+	investment_warning.name = "LocationInvestmentFunds"
+	rows.add_child(investment_warning)
+	investment.visible = false
+	investment_warning.visible = false
 	recovery_note = View.label("", "NoteLabel", true)
 	recovery_note.name = "LocationRecoveryEstimate"
 	recovery_note.visible = false
@@ -640,6 +650,7 @@ func _render_stage() -> void:
 	var item := selected()
 	build_button.disabled = item.is_empty()
 	_render_intakes(item)
+	_render_investment(_intake_quote)
 	_render_recovery_note(stage, item)
 	var lead: bool = stage.get("lead", false)
 	if item.is_empty():
@@ -806,6 +817,20 @@ func select_intake(index: int) -> void:
 	intake_node = int(intake_picker.get_item_metadata(index))
 	intake_note.text = intake_warning(_intake_quote, index)
 	intake_note.visible = not intake_note.text.is_empty()
+	_render_investment(quote_intake(selected_id, capacity_factor))
+
+func investment_text(quote: Dictionary) -> String:
+	return tr("location_study.investment.amounts") % [whole_silver(float(quote.get("construction_cost", 0))), whole_silver(float(Bar.read_state(self).get("funds", 0)))]
+
+func _render_investment(quote: Dictionary) -> void:
+	investment.visible = SandboxWorkspace.active and quote.get("ok", false)
+	investment_warning.visible = investment.visible and int(quote.get("construction_cost", 0)) > int(Bar.read_state(self).get("funds", 0))
+	investment.text = investment_text(quote) if investment.visible else ""
+	var confirmation_line := find_child("ConstructionInitialInvestment", true, false)
+	if confirmation_line != null and construction_quote.get("ok", false):
+		confirmation_line.text = investment_text(construction_quote)
+		var warning := find_child("ConstructionInvestmentFunds", true, false)
+		warning.visible = int(construction_quote.get("construction_cost", 0)) > int(Bar.read_state(self).get("funds", 0))
 
 static func _default_node(quote: Dictionary) -> int:
 	var intakes: Array = quote.get("intakes", [])
@@ -855,14 +880,25 @@ func request_construction() -> Dictionary:
 	dialog.title = tr("location_study.build_details.button")
 	dialog.dialog_autowrap = true
 	# CH1c-2: the lead chamber's confirmation has more lines (its design).
-	dialog.max_size = Vector2i(820, 700) if lead else Vector2i(760, 480)
+	dialog.max_size = Vector2i(820, 700) if lead else Vector2i(760, 680)
 	# Keep dialog_text for accessibility, while the custom column adds a scale
 	# selector below the same approved confirmation text.
 	dialog.get_label().hide()
-	var content := View.column(dialog)
-	content.custom_minimum_size = Vector2(600, 240)
+	var content_scroll := ScrollContainer.new()
+	content_scroll.name = "ConstructionContentScroll"
+	content_scroll.custom_minimum_size = Vector2(600, 320)
+	content_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	dialog.add_child(content_scroll)
+	var content := View.column(content_scroll)
+	content.custom_minimum_size.x = 600
 	var message := View.label("", "", true)
 	content.add_child(message)
+	var initial_investment := View.label("", "MutedLabel", true)
+	initial_investment.name = "ConstructionInitialInvestment"
+	content.add_child(initial_investment)
+	var insufficient := View.label(tr("location_study.investment.insufficient"), "WarningLabel", true)
+	insufficient.name = "ConstructionInvestmentFunds"
+	content.add_child(insufficient)
 	message.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var picker := OptionButton.new()
 	picker.name = "FactoryCapacity"
@@ -897,6 +933,9 @@ func request_construction() -> Dictionary:
 		if not construction_quote.get("ok", false):
 			_show_error(construction_quote)
 			return
+		initial_investment.text = investment_text(construction_quote)
+		insufficient.visible = int(construction_quote.get("construction_cost", 0)) > int(Bar.read_state(self).get("funds", 0))
+		_render_investment(construction_quote)
 		fill_intakes(intakes, construction_quote)
 		intake_warning_label.text = intake_warning(construction_quote, intakes.selected)
 		intake_warning_label.visible = not intake_warning_label.text.is_empty()
@@ -931,7 +970,7 @@ func request_construction() -> Dictionary:
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(760, 660) if lead else Vector2i(640, 440))
+	dialog.popup_centered(Vector2i(760, 660) if lead else Vector2i(640, 600))
 	return quote
 
 func _construction_text(item: Dictionary, quote: Dictionary) -> String:

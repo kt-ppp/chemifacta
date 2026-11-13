@@ -360,8 +360,9 @@ func run() -> void:
 		view.update_graph()
 		var drawn := 0
 		var first: Array[int] = [works_records[0]]
-		var series: Dictionary = view.notebook.graph_series(first, {"condition": view.value(view._x_axis), "measurement": {"vessel": view.value(view._y_axis).vessels[0], "instrument": view.value(view._y_axis).instrument}})
-		check(series.get("ok", false), "the first day alone reads")
+		# Exercise the displayed series, including axes derived from recorded inputs.
+		var series: Dictionary = view._graph_series(first, {"vessel": view.value(view._y_axis).vessels[0], "instrument": view.value(view._y_axis).instrument})
+		check(series.get("ok", false) and series.series.points.size() == 1 and int(series.series.points[0].record) == first[0], "the first day alone reads")
 		var merged: Dictionary = view._graph_series(works_records, view.value(view._y_axis))
 		check(merged.get("ok", false) and merged.series.points.size() == works_records.size(), "every day is a point on the graph (%d)" % merged.get("series", {}).get("points", []).size())
 		var legend_rows := 0

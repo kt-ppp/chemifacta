@@ -6,6 +6,12 @@ const Uncertainty = preload("res://scripts/uncertainty_text.gd")
 var mode := "lab"
 var session: RefCounted
 var lime: SpinBox
+var milk_fraction: SpinBox
+var lime_tanks: SpinBox
+var lime_residence: SpinBox
+var lime_guidance: Label
+var lime_unvalidated: Label
+var _lime_stage: Dictionary = {}
 var temperature: SpinBox
 var stages: SpinBox
 var absorber_temperature: SpinBox
@@ -109,6 +115,21 @@ func _ready() -> void:
 	preheater_box.visible = false
 	left.add_child(View.label(tr("recovery_panel.ready.label_3"), "SectionTitle"))
 	lime = _number(left, tr("recovery_panel.ready.lime"), 0, 2, 0.05, 1)
+	lime_guidance = View.label(tr("recovery_panel.lime_stage.guidance"), "MutedLabel", true)
+	lime_guidance.name = "LimeComparisonGuidance"
+	left.add_child(lime_guidance)
+	left.add_child(View.label(tr("recovery_panel.lime_stage.heading"), "SectionTitle"))
+	milk_fraction = _number(left, tr("recovery_panel.lime_stage.milk"), 10, 40, 1, 25)
+	milk_fraction.name = "LimeMilkFraction"
+	lime_tanks = _number(left, tr("recovery_panel.lime_stage.tanks"), 1, 6, 1, 3)
+	lime_tanks.name = "LimeTankCount"
+	lime_residence = _number(left, tr("recovery_panel.lime_stage.time"), 5, 120, 1, 30)
+	lime_residence.name = "LimeResidenceMinutes"
+	var particles := View.label(tr("recovery_panel.lime_stage.particles"), "MutedLabel", true)
+	particles.name = "LimeParticleEstimate"
+	left.add_child(particles)
+	for control: SpinBox in [milk_fraction, lime_tanks, lime_residence]:
+		control.value_changed.connect(func(_value): _refresh_prediction())
 	temperature = _number(left, tr("recovery_panel.ready.temperature"), 25, 100, 1, 80)
 	stages = _number(left, tr("recovery_panel.ready.stages"), 1, 128, 1, 1)
 	stages.editable = mode in ["pilot", "tower"]
@@ -242,6 +263,10 @@ func _ready() -> void:
 	pilot_result = View.label("", "MonoLabel", true)
 	center.add_child(pilot_result)
 	pilot_result.visible = mode == "pilot"
+	lime_unvalidated = View.label(tr("recovery_panel.lime_stage.unvalidated"), "MutedLabel", true)
+	lime_unvalidated.name = "LimeUnvalidatedEstimate"
+	center.add_child(lime_unvalidated)
+	lime_unvalidated.visible = false
 	var record_pilot_button := View.button(center, tr("recovery_panel.ready.button_6"), record_pilot)
 	record_pilot_button.name = "RecordRecoveryPilot"
 	record_pilot_button.visible = mode == "pilot"
@@ -309,7 +334,7 @@ func _number(parent: Node, template: String, minimum: float, maximum: float, inc
 	parent.add_child(control)
 	var render := func(value: float):
 		var rendered := template
-		for key in ["倍率", "温度", "段数", "量", "分", "mL", "値"]:
+		for key in ["倍率", "温度", "段数", "量", "分", "mL", "値", "数"]:
 			rendered = rendered.replace("{" + key + "}", str(int(round(value))) if increment >= 1 else str(snappedf(value, increment)))
 		text.text = rendered.replace("{不確かさ}", "0.01 mL")
 	control.value_changed.connect(render)
@@ -318,6 +343,10 @@ func _number(parent: Node, template: String, minimum: float, maximum: float, inc
 
 func load_conditions(conditions: Dictionary) -> void:
 	_loading = true
+	_lime_stage = conditions.get("lime_stage", {}).duplicate(true)
+	milk_fraction.value = float(_lime_stage.get("solids_mass_fraction", 0.25)) * 100.0
+	lime_tanks.value = int(_lime_stage.get("tanks", 3))
+	lime_residence.value = float(_lime_stage.get("residence_time_s", 1800.0)) / 60.0
 	lime.value = float(conditions.lime_stoichiometric_ratio)
 	temperature.value = float(conditions.temperature_k) - 273.15
 	stages.value = int(conditions.stages) if mode in ["pilot", "tower"] else 1
@@ -339,6 +368,10 @@ func water_flow(seconds: float, stage_count: float) -> float:
 
 func conditions() -> Dictionary:
 	var value: Dictionary = session.get_state().conditions.duplicate(true)
+	value.lime_stage = _lime_stage.duplicate(true)
+	value.lime_stage.solids_mass_fraction = milk_fraction.value / 100.0
+	value.lime_stage.tanks = int(lime_tanks.value)
+	value.lime_stage.residence_time_s = lime_residence.value * 60.0
 	value.lime_stoichiometric_ratio = lime.value
 	value.temperature_k = temperature.value + 273.15
 	value.stages = int(stages.value)
@@ -589,7 +622,13 @@ func refresh() -> void:
 	lab_result.text = str(state.get("lab_text", ""))
 	pilot_result.text = str(state.get("pilot_text", ""))
 	tower_result.text = str(state.get("tower_text", ""))
-	if liquor() and liquor_box != null: _render_liquor(preheater.get_state())
+	if liquor() and liquor_box != null:
+		state = preheater.get_state()
+		_render_liquor(state)
+	lime_unvalidated.visible = bool(state.get("pilot_lime_unvalidated" if mode == "pilot" else "lab_lime_unvalidated", false))
+	if lime_unvalidated.visible:
+		var reading_label: Label = pilot_result if mode == "pilot" else lab_result
+		lime_unvalidated.get_parent().move_child(lime_unvalidated, reading_label.get_index() + 1)
 	_refresh_prediction()
 	var note: Dictionary = active().study_state(NotebookWorkspace.notebook)
 	study_result.text = str(note.get("text", ""))

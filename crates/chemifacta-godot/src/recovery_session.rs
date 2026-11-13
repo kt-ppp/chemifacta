@@ -198,9 +198,20 @@ impl RecoveryFile {
             "lab_text":lab_text,"pilot_text":pilot_text,"ph":ph,"used_ml":used_ml,
             "measured_recovery":recovery.map(|m|m.value),"blank":self.blank,"last_record":self.last_record,
             "pilot_count":self.pilots.len(),"tower_text":tower_text,
+            "lab_lime_unvalidated": self.experiment.as_ref().is_some_and(lime_is_unvalidated),
+            "pilot_lime_unvalidated": self.pilots.last().is_some_and(|p| lime_is_unvalidated(p.artifact.record())),
             "tower_efficiency":efficiency.map(|m| m.value), "tower_hetp_m":hetp.map(|m|m.value),
             "efficiency_study":self.efficiency_study,"hetp_study":self.hetp_study})
     }
+}
+
+/// Public model-scope marker only; never exposes kinetic constants or residue.
+pub(crate) fn lime_is_unvalidated(record: &ExperimentRecord) -> bool {
+    record.steps.iter().rev().flat_map(|s| s.result.warnings.iter().rev()).find_map(|w| {
+        if let chemifacta_lab::Warning::AmmoniaRecovery(e) = w {
+            Some(e.lime_model_quality == Some(chemifacta_core::ammonia_recovery::LimeModelQuality::UnvalidatedElectrolyteExtrapolation))
+        } else { None }
+    }).unwrap_or(false)
 }
 
 #[derive(GodotClass)]
@@ -799,6 +810,40 @@ fn variant(value: Value) -> Variant {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lime_scope_marker_uses_the_recorded_classification_only() {
+        let pilot = lab::run_pilot(&initial_conditions(), 100.0, 17).unwrap();
+        let mut record = pilot.record().clone();
+        assert!(lime_is_unvalidated(&record));
+        for warning in record.steps.iter_mut().flat_map(|s| &mut s.result.warnings) {
+            if let chemifacta_lab::Warning::AmmoniaRecovery(e) = warning {
+                e.lime_model_quality = None;
+            }
+        }
+        assert!(!lime_is_unvalidated(&record));
+        let file = RecoveryFile {
+            pilots: vec![Pilot {
+                day: 1,
+                prediction_epoch: 0,
+                artifact: pilot,
+                record: None,
+            }],
+            ..Default::default()
+        };
+        let shown = file.state();
+        assert_eq!(shown["pilot_lime_unvalidated"], true);
+        assert_eq!(shown["lab_lime_unvalidated"], false);
+        let text = shown.to_string();
+        for hidden in [
+            "lime_consumed_mol",
+            "surface_flux",
+            "lime_kinetic_scales",
+            "unreacted_lime",
+        ] {
+            assert!(!text.contains(hidden), "{hidden}");
+        }
+    }
 
     #[test]
     fn new_game_uses_physical_internals_while_legacy_defaults_remain_compatible() {

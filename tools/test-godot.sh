@@ -90,3 +90,6 @@ GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/name1.log" env XDG_DATA_HOM
 grep -Fq 'NAME1 PASS' "$log_dir/name1.log"
 GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/ui1.log" env XDG_DATA_HOME="$log_dir/ui1-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/ui1_smoke_test.gd
 grep -Fq 'UI1 PASS' "$log_dir/ui1.log"
+
+GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/proc4c.log" env XDG_DATA_HOME="$log_dir/proc4c-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/proc4c_smoke_test.gd
+grep -Fq 'PROC4C PASS' "$log_dir/proc4c.log"
