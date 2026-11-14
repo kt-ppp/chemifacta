@@ -1200,7 +1200,7 @@ fn measure_cost(
         let plan = chemifacta_industry::ProcessPlan::solve(
             &chemifacta_process::ProcessModel::soda().unwrap(),
             route,
-            settings.clone(),
+            quote.settings.clone(),
         )
         .map_err(|e| format!("plan: {e}"))?;
         if let Some(r) = plan.metrics.ammonia_recovery_fraction {
@@ -1387,7 +1387,7 @@ fn rank(args: &Args) {
                                     + per(o.upkeep)
                                     + capital;
                                 println!(
-                                    "{factor},{count},{method},{transport},{site},{:.1},{}/{},{total:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{capital:.1},{},{},{}",
+                                    "{factor},{count},{method},{transport},{site},{:.1},{}/{},{total:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{capital:.1},{},{},\"{}\"",
                                     o.produced_kg / days as f64,
                                     o.running,
                                     o.plant_days,
@@ -1399,7 +1399,7 @@ fn rank(args: &Args) {
                                     per(o.upkeep),
                                     o.construction,
                                     o.lines,
-                                    o.line_note
+                                    o.line_note.replace('"', "\"\"")
                                 );
                             }
                             Err(e) => {
@@ -1493,7 +1493,7 @@ fn inputs(args: &Args) {
                 for feed in &q.feeds {
                     let price = |m: Material, formula: &str| match (m, formula) {
                         (Material::Brine, "H2O") => costs.water_per_kg,
-                        (Material::Brine, _) => costs.salt_per_kg,
+                        (Material::Brine, _) => costs.brine_salt_per_kg,
                         (Material::Salt, _) => costs.salt_per_kg,
                         (Material::Limestone, _) => costs.limestone_per_kg,
                         (Material::ReducingCarbon | Material::FuelCarbon, _) => costs.carbon_per_kg,

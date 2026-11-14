@@ -2,6 +2,7 @@
 #![doc = include_str!("../../../docs/lab/M3b.md")]
 pub mod ammonia_recovery;
 mod brine_adapter;
+pub mod brine_purification;
 mod chemistry;
 pub use brine_adapter::*;
 mod instruments;
@@ -299,6 +300,13 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == brine_purification::MODEL_TAG)
+        {
+            Self::new_brine_purification(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|m| m == SULFURIC_MODEL_TAG)
         {
             Self::new_sulfuric(record.initial.clone(), record.seed)?
@@ -525,6 +533,25 @@ impl Lab {
         rng: &mut u64,
     ) -> Result<(), LabError> {
         match op {
+            Operation::PurifyBrine {
+                vessel,
+                lime_stock,
+                soda_stock,
+                water_stock,
+                sludge_vessel,
+                settings,
+            } => {
+                self.purify_brine_batch(
+                    b,
+                    vessel,
+                    lime_stock,
+                    soda_stock,
+                    water_stock,
+                    sludge_vessel,
+                    settings,
+                    r,
+                )?;
+            }
             Operation::BurnInBellJar {
                 sulfur_stock,
                 nitre_stock,

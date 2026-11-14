@@ -301,7 +301,9 @@ func run() -> void:
 	check(on_pipe, "the day's flow on the pipe's links")
 	# The west plant's brine actually goes through the pipe too (checked
 	# before its removal is refused in 5): more than the city plant's alone.
-	check(city_alone > 0.0 and float(line.today_t) > 1.5 * city_alone, "the west plant's brine in the pipe: %s t (city plant alone %s t)" % [line.today_t, city_alone])
+	# PROC5: the baseline can include two startup reserve lots, while the
+	# following day's city dispatch is one lot; no fixed 1.5x ratio follows.
+	check(city_alone > 0.0 and float(line.today_t) > city_alone, "the west plant's brine in the pipe: %s t (city plant alone %s t)" % [line.today_t, city_alone])
 	check(map.transport_tooltip(on_line(map, line)) == t("transport.tooltip") % [t("transport.kind.pipeline"), Map._km(float(line.length_km)), Map._tonnes(float(line.today_t)), Map._tonnes(float(line.cargo_capacity_t_per_day))], "pipe tooltip")
 	check(Map.flow_width(0.0) == 1.0 and Map.flow_width(25.0) == 6.0 and Map.flow_width(1000.0) == 6.0 and Map.flow_width(5.0) > Map.flow_width(1.0), "flow width 1 to 6 px, wider for more")
 	var wagon_line: Dictionary = {}

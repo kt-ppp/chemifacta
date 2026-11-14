@@ -1,5 +1,6 @@
-//! Full BAL2 state fixtures after intentional economic/capacity revision.
-//! Generated with tools/profile-bal2.py; retains full byte comparison and audits.
+//! Full PROC5 state baselines; authentic BAL2 fixtures remain for migration.
+//! Generated with PROC5_PERF_SNAPSHOT_DIR and tools/pack-proc5-fixtures.py.
+//! Retains full byte comparison and material/ledger audits.
 //! Test-only lossless LZ keeps the original JSON (including all float digits)
 //! reviewable/reproducible without adding a production compression dependency.
 use chemifacta_economy::{
@@ -40,7 +41,7 @@ fn unpack(packed: &[u8], base: &[u8]) -> Vec<u8> {
     result.drain(..base.len());
     result
 }
-fn fixture(component: &str, count: usize) -> Vec<u8> {
+pub(super) fn fixture(component: &str, count: usize) -> Vec<u8> {
     let (base, delta): (&[u8], &[u8]) = match component {
         "world" => (
             include_bytes!("../fixtures/perf1/world-1.json.pf1"),
@@ -63,11 +64,34 @@ fn fixture(component: &str, count: usize) -> Vec<u8> {
         unpack(delta, &decoded)
     }
 }
+fn current_fixture(component: &str, count: usize) -> Vec<u8> {
+    let (base, delta): (&[u8], &[u8]) = match component {
+        "world" => (
+            include_bytes!("../fixtures/proc5/world-1.json.pf1"),
+            include_bytes!("../fixtures/proc5/world-10.json.pf1"),
+        ),
+        "runtime" => (
+            include_bytes!("../fixtures/proc5/runtime-1.json.pf1"),
+            include_bytes!("../fixtures/proc5/runtime-10.json.pf1"),
+        ),
+        "economy" => (
+            include_bytes!("../fixtures/proc5/economy-1.json.pf1"),
+            include_bytes!("../fixtures/proc5/economy-10.json.pf1"),
+        ),
+        _ => panic!("current fixture component"),
+    };
+    let first = unpack(base, &[]);
+    if count == 1 {
+        first
+    } else {
+        unpack(delta, &first)
+    }
+}
 fn same_bytes(component: &str, actual: &[u8], expected: &[u8]) {
     if actual != expected {
         let first = actual.iter().zip(expected).position(|(a, b)| a != b);
         panic!(
-            "{component} differs from BAL2 reference bytes: actual {}, expected {}, first {first:?}",
+            "{component} differs from PROC5 reference bytes: actual {}, expected {}, first {first:?}",
             actual.len(),
             expected.len()
         );
@@ -127,17 +151,37 @@ fn run_with(count: usize, legacy: bool) {
             runtime = RegionalIndustry::load_json(&runtime.save_json().unwrap(), &region).unwrap();
         }
     }
-    let expected_world = Region::load_json(&fixture("world", count)).unwrap();
+    if let Some(dir) = std::env::var_os("PROC5_PERF_SNAPSHOT_DIR") {
+        let dir = std::path::PathBuf::from(dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let suffix = if legacy {
+            format!("legacy-{count}")
+        } else {
+            count.to_string()
+        };
+        for (name, bytes) in [
+            ("world", region.save_json().unwrap()),
+            ("runtime", runtime.save_json().unwrap()),
+            ("economy", serde_json::to_vec(&account).unwrap()),
+        ] {
+            std::fs::write(dir.join(format!("{name}-{suffix}.json")), bytes).unwrap();
+        }
+    }
+    let expected_world = Region::load_json(&current_fixture("world", count)).unwrap();
     let expected_runtime =
-        RegionalIndustry::load_json(&fixture("runtime", count), &expected_world).unwrap();
+        RegionalIndustry::load_json(&current_fixture("runtime", count), &expected_world).unwrap();
     if legacy {
         same_bytes(
             "legacy economy",
             &serde_json::to_vec(&account).unwrap(),
-            &fixture("economy", count),
+            &unpack(
+                include_bytes!("../fixtures/proc5/economy-legacy-10.json.pf1"),
+                &[],
+            ),
         );
     }
-    let expected_account: Economy = serde_json::from_slice(&fixture("economy", count)).unwrap();
+    let expected_account: Economy =
+        serde_json::from_slice(&current_fixture("economy", count)).unwrap();
     assert!(!expected_account.is_legacy_archive());
     // Validate both current-revision archives, then compare every saved byte,
     // including exact u128s and f64 bit strings; no rounded metric comparison.
@@ -161,14 +205,14 @@ fn run_with(count: usize, legacy: bool) {
     assert_eq!(runtime, expected_runtime);
 }
 #[test]
-fn one_factory_all_state_matches_bal2_reference_and_cold_restore() {
+fn one_factory_all_state_matches_proc5_reference_and_cold_restore() {
     run(1);
 }
 #[test]
-fn ten_factories_all_state_matches_bal2_reference() {
+fn ten_factories_all_state_matches_proc5_reference() {
     run(10);
 }
 #[test]
-fn ten_factories_legacy_archive_writes_the_recorded_schema_2_bytes() {
+fn ten_factories_legacy_archive_writes_the_recorded_proc5_schema_2_bytes() {
     run_with(10, true);
 }

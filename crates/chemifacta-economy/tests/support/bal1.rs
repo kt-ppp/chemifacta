@@ -317,7 +317,7 @@ fn measure_settings_inner(
         factor,
     )?;
     let costs = Costs::bundled()?;
-    let plan = ProcessPlan::solve(&ProcessModel::soda()?, route, settings)?;
+    let plan = ProcessPlan::solve(&ProcessModel::soda()?, route, quote.settings.clone())?;
     let recovery = plan
         .metrics
         .ammonia_recovery_fraction
@@ -344,7 +344,9 @@ fn measure_settings_inner(
         disposal += kg(stock)?
             * match port.as_str() {
                 "cas-residue" | "crystallizer-residue" => costs.solid_waste_per_kg,
-                "cacl2-effluent" | "calciner-water" => costs.liquid_waste_per_kg,
+                "cacl2-effluent" | "calciner-water" | "purification-sludge" => {
+                    costs.liquid_waste_per_kg
+                }
                 "hcl-emission" => costs.hcl_emission_per_kg,
                 _ => 0.0,
             };
@@ -400,7 +402,14 @@ fn measure_settings_inner(
             })
             .map(|e| e.amount.unsigned_abs())
             .sum();
-        assert_eq!(booked_raw, expenses.raw + expenses.fuel + expenses.ammonia);
+        let startup_lots = 1 + u64::from(quote.settings.brine_purification.is_some());
+        assert_eq!(
+            booked_raw,
+            startup_lots * (expenses.raw + expenses.fuel + expenses.ammonia)
+        );
+        // The case is a steady daily engineering comparison; reserve stock is
+        // bought separately at startup in the actual World/play scenarios.
+        expenses.upstream_disposal /= startup_lots;
     }
     let predicted_upstream: u64 = quote
         .feeds

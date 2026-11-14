@@ -23,6 +23,8 @@ pub enum SodaRoute {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SodaSettings {
+    /// PROC5 explicit raw composition. None retains pure-salt analytical trains.
+    pub brine_purification: Option<crate::brine_purification::BrinePurificationDesign>,
     /// All preset flow rates scale together. 1 is a small demonstration train.
     pub flow_scale: f64,
     pub hcl_capture_fraction: f64,
@@ -207,6 +209,7 @@ impl FuelData {
 impl Default for SodaSettings {
     fn default() -> Self {
         Self {
+            brine_purification: None,
             flow_scale: 1.0,
             hcl_capture_fraction: 0.0,
             leach_recovery: 0.95,
@@ -290,6 +293,9 @@ pub struct SodaMetrics {
     /// Same feed basis as total recovery, before downstream absorber losses.
     pub ammonia_stripping_recovery_fraction: Option<f64>,
     pub product_kg_s: f64,
+    /// Actual dry product composition, not an arbitrary quality penalty.
+    pub product_mass_fraction: f64,
+    pub purification: Option<PurificationMetrics>,
     pub raw_materials_kg_per_t: BTreeMap<String, f64>,
     /// Dry chemical equivalents, not total mass of dilute effluent.
     pub byproducts_kg_per_t: BTreeMap<String, f64>,
@@ -301,6 +307,18 @@ pub struct SodaMetrics {
     pub cooling_and_rejected_heat_gj_per_t: f64,
     pub provisional_cost_per_t: f64,
     pub location_loads: Vec<LocationLoad>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PurificationMetrics {
+    pub lime_kg_per_t: f64,
+    pub soda_recycled_kg_per_t: f64,
+    pub wet_sludge_kg_per_t: f64,
+    pub dry_sludge_kg_per_t: f64,
+    pub carried_solid_kg_per_t: f64,
+    /// Dissolved sodium lost with mud, expressed as NaCl-equivalent mass.
+    pub nacl_equivalent_lost_kg_per_t: f64,
+    pub ammonia_equivalent_lost_kg_per_t: f64,
 }
 
 impl SodaSettings {
@@ -400,6 +418,9 @@ impl SodaSettings {
         fuel: &FuelData,
     ) -> Result<Flowsheet, ProcessError> {
         self.validate()?;
+        if let Some(p) = &self.brine_purification {
+            p.validate()?;
+        }
         fuel.validate()?;
         require(
             model.thermochemistry.is_some(),
@@ -705,19 +726,89 @@ impl SodaSettings {
                 )?;
             }
             SodaRoute::Solvay => {
-                b.feed("salt", &[("Na+", aq, 6.0), ("Cl-", aq, 6.0)])?;
-                b.feed("brine-water", &[("H2O", l, 1.0 / model.molar_mass("H2O")?)])?;
-                b.op(
-                    "purified-brine",
-                    C::MixAt { temperature: ref_t },
-                    &["salt", "brine-water"],
-                    &["brine"],
-                );
+                let purification = self.brine_purification.as_ref();
+                let purification_charge = purification
+                    .map(|p| p.charge(model, 6.0 * self.flow_scale))
+                    .transpose()?;
+                // Existing 5/6 gas allowance applied to all feed sodium,
+                // including regenerated NaCl from the recycled soda charge.
+                let raw_sodium = if let Some(p) = purification {
+                    p.raw_salt(model, 6.0 * self.flow_scale)?
+                        .rates
+                        .element_amounts()
+                        .map_err(chemistry)?
+                        .get("Na")
+                        .map_or(0.0, |n| n.0)
+                } else {
+                    6.0 * self.flow_scale
+                };
+                let total_sodium =
+                    raw_sodium + 2.0 * purification_charge.map_or(0.0, |c| c.soda_mol);
+                let ammonia_target = if purification.is_some() {
+                    (5.0 / 6.0) * total_sodium
+                } else {
+                    5.0 * self.flow_scale
+                };
+                let co2_target = ammonia_target;
+                // Same six mol feed sodium per kg fresh brine water as the
+                // original demonstration; regenerated sodium also needs water.
+                let brine_water_kg = if purification.is_some() {
+                    total_sodium / 6.0
+                } else {
+                    self.flow_scale
+                };
+                if let Some(p) = purification {
+                    b.stream_feed("salt", p.raw_salt(model, 6.0 * self.flow_scale)?);
+                    b.nodes.last_mut().expect("raw feed").id = "raw-brine-intake".into();
+                } else {
+                    b.feed("salt", &[("Na+", aq, 6.0), ("Cl-", aq, 6.0)])?;
+                }
+                b.feed(
+                    "brine-water",
+                    &[(
+                        "H2O",
+                        l,
+                        brine_water_kg / self.flow_scale / model.molar_mass("H2O")?,
+                    )],
+                )?;
+                if let (Some(p), Some(charge)) = (purification, purification_charge) {
+                    // The feed is fixed before the tear loop; wash is finite.
+                    let mut wash = model.empty_stream();
+                    wash.set_flow(
+                        model.species("H2O", l)?,
+                        MolarFlow(charge.wash_water_kg / model.molar_mass("H2O")?),
+                    )?;
+                    b.stream_feed("purification-wash-water", wash);
+                    b.op(
+                        "purified-brine",
+                        C::BrinePurification {
+                            conditions: Box::new(p.conditions),
+                            input_charge_tolerance_c: p.charge_uncertainty_c_per_mol_nacl
+                                * 6.0
+                                * self.flow_scale,
+                        },
+                        &[
+                            "salt",
+                            "brine-water",
+                            "purification-lime",
+                            "purification-soda",
+                            "purification-wash-water",
+                        ],
+                        &["brine", "purification-sludge"],
+                    );
+                } else {
+                    b.op(
+                        "purified-brine",
+                        C::MixAt { temperature: ref_t },
+                        &["salt", "brine-water"],
+                        &["brine"],
+                    );
+                }
                 b.op(
                     "ammonia-makeup",
                     C::Makeup {
                         species: model.species("NH3", g)?,
-                        target_mol_s: 5.0 * self.flow_scale,
+                        target_mol_s: ammonia_target,
                     },
                     &["ammonia-recycle"],
                     &["ammonia-supply", "ammonia-surplus"],
@@ -742,7 +833,7 @@ impl SodaSettings {
                     "co2-makeup",
                     C::Makeup {
                         species: model.species("CO2", g)?,
-                        target_mol_s: 5.0 * self.flow_scale,
+                        target_mol_s: co2_target,
                     },
                     &["co2-recycle"],
                     &["co2-supply", "process-co2-emission"],
@@ -767,7 +858,22 @@ impl SodaSettings {
                     "carbonation-tower",
                     C::AqueousEquilibrium {
                         temperature: Temperature(self.carbonation_temperature_k),
-                        enabled_solids: vec!["nahcolite".into(), "halite".into()],
+                        enabled_solids: if purification.is_some() {
+                            [
+                                "nahcolite",
+                                "halite",
+                                "sylvite",
+                                "brucite",
+                                "portlandite",
+                                "calcite",
+                                "gypsum",
+                                "anhydrite",
+                            ]
+                            .map(str::to_owned)
+                            .to_vec()
+                        } else {
+                            vec!["nahcolite".into(), "halite".into()]
+                        },
                     },
                     &["carbonated-input"],
                     &["carbonation-slurry"],
@@ -785,6 +891,7 @@ impl SodaSettings {
                         C::FilterCake {
                             solid: model.species("NaHCO3", s)?,
                             water_kg_per_kg_solid: p.bicarbonate_cake_water_kg_per_kg,
+                            mixed_solids: purification.is_some(),
                         },
                         &["carbonation-slurry"],
                         &["bicarbonate-cake", "mother-liquor"],
@@ -815,20 +922,45 @@ impl SodaSettings {
                     &["bicarbonate-cake"],
                     &["calcined-hot"],
                 );
-                b.select(
-                    "product-separator",
-                    "Na2CO3",
-                    s,
-                    1.0,
-                    &["calcined-hot"],
-                    &["product-hot", "calciner-offgas"],
-                )?;
+                if purification.is_some() {
+                    b.op(
+                        "product-separator",
+                        C::PhaseSplit { phase: s },
+                        &["calcined-hot"],
+                        &["product-hot", "calciner-offgas"],
+                    );
+                } else {
+                    b.select(
+                        "product-separator",
+                        "Na2CO3",
+                        s,
+                        1.0,
+                        &["calcined-hot"],
+                        &["product-hot", "calciner-offgas"],
+                    )?;
+                }
                 b.op(
                     "product-cooler",
                     C::MixAt { temperature: ref_t },
                     &["product-hot"],
-                    &["product"],
+                    &[if purification.is_some() {
+                        "gross-product"
+                    } else {
+                        "product"
+                    }],
                 );
+                if let Some(charge) = purification_charge {
+                    b.op(
+                        "purification-soda-take",
+                        C::ReagentSplit {
+                            species: model.species("Na2CO3", s)?,
+                            target_mol_s: charge.soda_mol,
+                            homogeneous: true,
+                        },
+                        &["gross-product"],
+                        &["product", "purification-soda"],
+                    );
+                }
                 b.select(
                     "calciner-co2",
                     "CO2",
@@ -862,8 +994,9 @@ impl SodaSettings {
                         "limestone-intake",
                         C::LimestoneCharge {
                             lime_ratio: lime_charge,
+                            additional_lime_mol_s: purification_charge.map_or(0.0, |c| c.lime_mol),
                             decomposed_fraction: p.lime_kiln_decomposed_fraction,
-                            co2_target_mol_s: 5.0 * self.flow_scale,
+                            co2_target_mol_s: co2_target,
                             preheater: self.preheater().map(Box::new),
                             preheater_efficiency: self.equivalent_preheater_efficiency,
                             lime_chemistry: self.lime_chemistry(),
@@ -938,7 +1071,15 @@ impl SodaSettings {
                     // The explicitly prescribed scalar-recovery compatibility
                     // flowsheet has no physical recovery conditions. Keep that
                     // existing analysis mode; all finite apparatus use w above.
-                    b.feed("slaking-water", &[("H2O", l, 5.0)])?;
+                    b.feed(
+                        "slaking-water",
+                        &[(
+                            "H2O",
+                            l,
+                            5.0 + purification_charge
+                                .map_or(0.0, |c| c.lime_mol / self.flow_scale * 14.0),
+                        )],
+                    )?;
                     "quicklime-hot"
                 };
                 b.op(
@@ -960,6 +1101,21 @@ impl SodaSettings {
                     &["slaking-feed"],
                     &["slaked-lime"],
                 );
+                let still_lime = if let Some(charge) = purification_charge {
+                    b.op(
+                        "purification-lime-take",
+                        C::ReagentSplit {
+                            species: model.species("Ca(OH)2", s)?,
+                            target_mol_s: charge.lime_mol,
+                            homogeneous: false,
+                        },
+                        &["slaked-lime"],
+                        &["still-lime", "purification-lime"],
+                    );
+                    "still-lime"
+                } else {
+                    "slaked-lime"
+                };
                 // R3: with a pre-heater the lime milk joins the liquor in the
                 // still, after the pre-heater (the same contact node, liquor
                 // only: the node count stays).
@@ -967,7 +1123,7 @@ impl SodaSettings {
                 let contact = if preheated {
                     vec![mother_liquor]
                 } else {
-                    vec!["slaked-lime", mother_liquor]
+                    vec![still_lime, mother_liquor]
                 };
                 b.op(
                     "ammonia-recovery-contact",
@@ -987,7 +1143,7 @@ impl SodaSettings {
                         &["ammonia-recycle", "cacl2-effluent", "ammonia-vent"]
                     };
                     let feeds: &[&str] = if preheated {
-                        &["recovery-feed", "slaked-lime"]
+                        &["recovery-feed", still_lime]
                     } else {
                         &["recovery-feed"]
                     };
@@ -1087,10 +1243,101 @@ impl SodaSettings {
         route: SodaRoute,
         fuel: &FuelData,
     ) -> Result<(Flowsheet, SteadyState, SodaMetrics), ProcessError> {
+        // Immutable exact-input cache only. A full model/data key prevents a
+        // different parameter table from reusing a result. No rounded assay,
+        // regional time or previous solver guess changes the chemistry.
+        type Entry = (String, (Flowsheet, SteadyState, SodaMetrics));
+        static CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::VecDeque<Entry>>> =
+            std::sync::OnceLock::new();
+        let cache = CACHE.get_or_init(Default::default);
+        let key = format!(
+            "{self:?}|{route:?}|{fuel:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
+            model.parameters,
+            model.elements,
+            model.pitzer,
+            model.thermochemistry,
+            model.sulfuric,
+            model.equilibrium_data
+        );
+        {
+            let mut entries = cache
+                .lock()
+                .map_err(|_| ProcessError::Invalid("process cache poisoned".into()))?;
+            if let Some(i) = entries.iter().position(|(k, _)| k == &key) {
+                let hit = entries.remove(i).expect("cache entry");
+                let out = hit.1.clone();
+                entries.push_front(hit);
+                return Ok(out);
+            }
+        }
         let graph = self.flowsheet_with(model, route, fuel)?;
-        let state = graph.solve(model, SolveOptions::default())?;
+        // The initial guess is a deterministic function of this input, never
+        // the last region/day or cache order. Only the guess uses a coarse
+        // neutral composition; EVERY evaluated unit uses the full true input.
+        let mut anchor = self.clone();
+        if let Some(p) = &mut anchor.brine_purification {
+            if !p.extra_components_kg_per_kg_nacl.is_empty() {
+                // A source with trace pollution may use ionic bookkeeping.
+                // Build a nearby neutral-salt GUESS from its element totals;
+                // never drop those trace constituents from the actual graph.
+                let atoms = p
+                    .raw_salt(model, 6.0 * self.flow_scale)?
+                    .rates
+                    .element_amounts()
+                    .map_err(chemistry)?;
+                let n = |k: &str| atoms.get(k).map_or(0.0, |x| x.0);
+                let nacl = (n("Na") - 2.0 * n("S")).max(0.0);
+                if nacl > 0.0 {
+                    p.impurities_kg_per_kg_nacl = [
+                        ("MgCl2", "Mg"),
+                        ("CaCl2", "Ca"),
+                        ("Na2SO4", "S"),
+                        ("KCl", "K"),
+                    ]
+                    .into_iter()
+                    .map(|(salt, atom)| {
+                        Ok((
+                            salt.to_owned(),
+                            n(atom) * model.molar_mass(salt)?
+                                / (nacl * model.molar_mass("NaCl")?),
+                        ))
+                    })
+                    .collect::<Result<_, ProcessError>>()?;
+                    anchor.flow_scale = (nacl / 6.0 * 10000.0).round() / 10000.0;
+                    if anchor.flow_scale <= 0.0 {
+                        anchor.flow_scale = self.flow_scale;
+                    }
+                }
+            }
+            for v in p.impurities_kg_per_kg_nacl.values_mut() {
+                *v = (*v * 10000.0).round() / 10000.0;
+            }
+            p.extra_components_kg_per_kg_nacl.clear();
+            p.charge_uncertainty_c_per_mol_nacl = 0.0;
+        }
+        // Only these fields can change in the anchor. The legacy scalar
+        // may intentionally be NaN when physical recovery conditions replace
+        // it; comparing the entire settings would then recurse forever.
+        let state = if anchor.brine_purification != self.brine_purification
+            || anchor.flow_scale != self.flow_scale
+        {
+            match anchor.solve_with(model, route, fuel) {
+                Ok((_, seed, _)) => graph
+                    .solve_from(model, SolveOptions::default(), &seed.streams)
+                    .or_else(|_| graph.solve(model, SolveOptions::default()))?,
+                Err(_) => graph.solve(model, SolveOptions::default())?,
+            }
+        } else {
+            graph.solve(model, SolveOptions::default())?
+        };
         let metrics = metrics(model, &graph, &state, route, &SodaPrices::builtin()?)?;
-        Ok((graph, state, metrics))
+        let result = (graph, state, metrics);
+        let mut entries = cache
+            .lock()
+            .map_err(|_| ProcessError::Invalid("process cache poisoned".into()))?;
+        entries.push_front((key, result.clone()));
+        entries.truncate(32);
+        Ok(result)
     }
 }
 struct Builder<'a> {
@@ -1121,6 +1368,15 @@ impl Builder<'_> {
             outputs: vec![id.into()],
         });
         Ok(())
+    }
+    fn stream_feed(&mut self, id: &str, stream: Stream) {
+        self.nodes.push(Node {
+            id: format!("{id}-intake"),
+            unit: Unit::Intake(stream),
+            dimensions: Dimensions::preset(Scale::Pilot),
+            inputs: vec![],
+            outputs: vec![id.into()],
+        });
     }
     fn select(
         &mut self,
@@ -1192,7 +1448,10 @@ pub fn metrics(
     let salt = match route {
         SodaRoute::Leblanc => mass_in("NaCl", Phase::Solid)?,
         SodaRoute::Solvay => {
-            mass_in("Na+", Phase::Aqueous)? * model.molar_mass("NaCl")? / model.molar_mass("Na+")?
+            let raw = &state.streams["salt"].rates;
+            let na = raw.amount(&sp("Na+", Phase::Aqueous)?).0;
+            let sulfate = raw.amount(&sp("SO4^2-", Phase::Aqueous)?).0;
+            (na - 2.0 * sulfate).max(0.0) * model.molar_mass("NaCl")? * per_t
         }
     };
     raw.insert("NaCl".into(), salt);
@@ -1349,6 +1608,34 @@ pub fn metrics(
         }
     }
     require(provisional_cost_per_t.is_finite(), "soda metrics overflow")?;
+    let purification = if let Some(sludge) = state.streams.get("purification-sludge") {
+        let dry = |stream: &Stream| -> Result<f64, ProcessError> {
+            chemifacta_core::brine_purification::solid_mass(&stream.rates, &model.elements)
+                .map_err(chemistry)
+        };
+        let sodium = sludge.rates.amount(&sp("Na+", Phase::Aqueous)?).0;
+        let n = sludge
+            .rates
+            .element_amounts()
+            .map_err(chemistry)?
+            .get("N")
+            .map_or(0.0, |n| n.0);
+        Some(PurificationMetrics {
+            lime_kg_per_t: amount_out("purification-lime", "Ca(OH)2", Phase::Solid)?
+                * model.molar_mass("Ca(OH)2")?
+                * per_t,
+            soda_recycled_kg_per_t: amount_out("purification-soda", "Na2CO3", Phase::Solid)?
+                * model.molar_mass("Na2CO3")?
+                * per_t,
+            wet_sludge_kg_per_t: sludge.mass_flow(model)?.0 * per_t,
+            dry_sludge_kg_per_t: dry(sludge)? * per_t,
+            carried_solid_kg_per_t: dry(&state.streams["brine"])? * per_t,
+            nacl_equivalent_lost_kg_per_t: sodium * model.molar_mass("NaCl")? * per_t,
+            ammonia_equivalent_lost_kg_per_t: n * model.molar_mass("NH3")? * per_t,
+        })
+    } else {
+        None
+    };
     Ok(SodaMetrics {
         ammonia_stripping_recovery_fraction: if state.streams.contains_key("ammonia-vent") {
             let feed = amount_out("recovery-feed", "NH4+", Phase::Aqueous)?
@@ -1375,6 +1662,8 @@ pub fn metrics(
             None
         },
         product_kg_s,
+        product_mass_fraction: product_kg_s / product.mass_flow(model)?.0,
+        purification,
         preheater_co2_kg_per_t: if state.streams.contains_key("still-co2") {
             Some(amount_out("still-co2", "CO2", Phase::Gas)? * model.molar_mass("CO2")? * per_t)
         } else {

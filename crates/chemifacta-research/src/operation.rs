@@ -215,6 +215,7 @@ pub enum PlayerOperation {
 impl From<&Operation> for PlayerOperation {
     fn from(op: &Operation) -> Self {
         match op {
+            Operation::PurifyBrine { .. } => Self::ModelConfiguration,
             Operation::BurnInBellJar {
                 sulfur_stock,
                 nitre_stock,

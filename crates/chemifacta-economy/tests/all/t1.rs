@@ -10,7 +10,7 @@ use chemifacta_industry::{Material, public::PublicScenario, scenario::fully_surv
 use chemifacta_logistics::{LinkId, NodeId, TransportMode};
 use chemifacta_process::soda::{SodaRoute, SodaSettings};
 use chemifacta_world::Region;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn surveyed() -> Region {
     let mut region = Region::generate(0x4348454d).unwrap();
@@ -186,18 +186,24 @@ fn a_brine_pipeline_from_the_lake_carries_the_brine_and_lowers_the_freight() {
     assert!(cost * 10 < road_cost, "{cost} vs {road_cost}");
     let start = account.player_view().ledger.last().unwrap().day;
     let brine = daily_grams(&runtime, id, Material::Brine);
-    for day in 0..6 {
+    let mut carried = BTreeMap::<LinkId, u64>::new();
+    for _ in 0..6 {
         let report = runtime.advance_day(&mut region, &mut account).unwrap();
         assert!(runtime.conservation_audit(&region).unwrap().balanced);
         road_runtime
             .advance_day(&mut road_region, &mut road_account)
             .unwrap();
-        // Every day's brine runs the whole pipeline (the day report).
-        if day > 0 {
-            for link in &saved.links {
-                assert!(report.link_flows[link].cargo_grams >= brine, "day {day}");
-            }
+        // Reserve lots can leave a day without a new dispatch. Every link
+        // must nevertheless carry the physical feed during the measured run.
+        for link in &saved.links {
+            *carried.entry(*link).or_default() += report
+                .link_flows
+                .get(link)
+                .map_or(0, |flow| flow.cargo_grams);
         }
+    }
+    for link in &saved.links {
+        assert!(carried[link] >= brine, "untraversed pipeline link {link:?}");
     }
     // The day's flows show the brine on the line.
     let flow = runtime.line_flows()[&line];
@@ -272,10 +278,19 @@ fn a_water_pipeline_from_a_far_intake_carries_the_water() {
     assert_eq!(legs, links);
     assert!(cost < road_cost);
     let water = daily_grams(&runtime, id, Material::Water);
-    let report = runtime.advance_day(&mut region, &mut account).unwrap();
-    assert!(runtime.conservation_audit(&region).unwrap().balanced);
+    let mut carried = BTreeMap::<LinkId, u64>::new();
+    for _ in 0..6 {
+        let report = runtime.advance_day(&mut region, &mut account).unwrap();
+        assert!(runtime.conservation_audit(&region).unwrap().balanced);
+        for link in &links {
+            *carried.entry(*link).or_default() += report
+                .link_flows
+                .get(link)
+                .map_or(0, |flow| flow.cargo_grams);
+        }
+    }
     for link in &links {
-        assert!(report.link_flows[link].cargo_grams >= water);
+        assert!(carried[link] >= water, "untraversed water link {link:?}");
     }
     // The water still comes out of the chosen river (OPS1 rule).
     assert_eq!(runtime.factory_intake(id).unwrap().unwrap().0, far.node);
@@ -586,7 +601,7 @@ fn lots_on_multi_day_trips_run_the_plant_every_day_and_conserve_every_gram() {
             let g = groups
                 .entry((feed.source.node, feed.material.cargo()))
                 .or_default();
-            g.1 += lead(&runtime, &feed.port);
+            g.1 += lead(&runtime, &feed.port) + u64::from(factory_now.brine_purification.is_some());
         }
         for s in runtime.logistics().shipments().values() {
             if s.quote.request.to == factory_now.site
@@ -617,7 +632,7 @@ fn lots_on_multi_day_trips_run_the_plant_every_day_and_conserve_every_gram() {
     let longest = ports.iter().map(|p| lead(&runtime, p)).max().unwrap();
     assert!(longest >= 2);
     assert!(
-        produced >= 12 - longest,
+        produced >= 12 - longest - 1,
         "{produced} of 12 (lead {longest})"
     );
 }

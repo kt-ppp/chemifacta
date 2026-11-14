@@ -19,3 +19,5 @@ pub use flowsheet::{Flowsheet, Node, SolveOptions, SteadyState};
 pub use model::{ProcessError, ProcessModel};
 pub use stream::{MassFlow, MolarFlow, Power, Stream};
 pub use unit::{Unit, UnitResult};
+
+pub mod brine_purification;

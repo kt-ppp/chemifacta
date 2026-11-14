@@ -258,6 +258,7 @@ pub fn classify(route: SodaRoute, load: &LocationLoad) -> Result<Material, Indus
         } else {
             match port {
                 "salt-intake:feed" if route == SodaRoute::Solvay => Material::Brine,
+                "raw-brine-intake:feed" => Material::Brine,
                 "salt-intake:feed" => Material::Salt,
                 "brine-water-intake:feed" => Material::Brine,
                 "limestone-intake:feed" => Material::Limestone,
@@ -268,7 +269,8 @@ pub fn classify(route: SodaRoute, load: &LocationLoad) -> Result<Material, Indus
                 "hcl-water-intake:feed"
                 | "leach-water-intake:feed"
                 | "slaking-water-intake:feed"
-                | "ammonia-stripper:feed" => Material::Water,
+                | "ammonia-stripper:feed"
+                | "purification-wash-water-intake:feed" => Material::Water,
                 _ => {
                     return Err(IndustryError::Invalid(format!(
                         "unmapped incoming boundary: {port}"
@@ -280,7 +282,7 @@ pub fn classify(route: SodaRoute, load: &LocationLoad) -> Result<Material, Indus
         match port {
             "product" => Material::Product,
             "cas-residue" | "crystallizer-residue" => Material::SolidWaste,
-            "cacl2-effluent" | "calciner-water" => Material::LiquidWaste,
+            "cacl2-effluent" | "calciner-water" | "purification-sludge" => Material::LiquidWaste,
             "hydrochloric-acid" => Material::RecoveredAcid,
             // These must have an explicit destination if a nonzero surplus occurs.
             "ammonia-surplus" => Material::Ammonia,

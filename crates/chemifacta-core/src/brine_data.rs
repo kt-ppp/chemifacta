@@ -39,7 +39,7 @@ pub struct BrineSource {
 
 /// A source-direction reaction. Analytical coefficients override both explicit
 /// 25 C log K and delta_h, including at 298.15 K, as in PHREEQC.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SourceReaction {
     pub id: String,
@@ -55,6 +55,29 @@ pub struct SourceReaction {
     /// Source-direction enthalpy, converted to J/mol; used only without an
     /// analytical law. Its constant-enthalpy van't Hoff use is an approximation.
     pub delta_h_j_per_mol: Option<f64>,
+    /// Opt-in software envelope for an explicitly selected estimate, not a
+    /// source-validated temperature interval. Legacy rows keep their envelope.
+    pub temperature_range_k: Option<[f64; 2]>,
+}
+
+// Preserve pre-PROC5 debug fingerprints for untouched legacy data rows.
+impl std::fmt::Debug for SourceReaction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("SourceReaction");
+        d.field("id", &self.id)
+            .field("source_id", &self.source_id)
+            .field("first_line", &self.first_line)
+            .field("last_line", &self.last_line)
+            .field("reaction", &self.reaction)
+            .field("notes", &self.notes)
+            .field("explicit_log10_k_25", &self.explicit_log10_k_25)
+            .field("analytical", &self.analytical)
+            .field("delta_h_j_per_mol", &self.delta_h_j_per_mol);
+        if self.temperature_range_k.is_some() {
+            d.field("temperature_range_k", &self.temperature_range_k);
+        }
+        d.finish()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -150,6 +173,19 @@ impl BrineDatabase {
         Self::from_toml(include_str!("../../../data/brine-equilibria.toml"))
     }
 
+    /// PROC5 opt-in phases. Original M3 data and default phase selection stay
+    /// unchanged; purification is at 25 C, downstream van't Hoff is estimated.
+    pub fn purification() -> Result<Self, BrineDataError> {
+        Self::with_purification(include_str!("../../../data/brine-equilibria.toml"))
+    }
+
+    pub fn with_purification(base: &str) -> Result<Self, BrineDataError> {
+        Self::from_toml(&format!(
+            "{base}\n{}",
+            include_str!("../../../data/brine-purification.toml")
+        ))
+    }
+
     pub fn from_toml(input: &str) -> Result<Self, BrineDataError> {
         let doc: Document = toml::from_str(input)?;
         if doc.schema_version != 1 {
@@ -187,6 +223,14 @@ impl BrineDatabase {
                 || row.notes.trim().is_empty()
                 || row.explicit_log10_k_25.is_some_and(|v| !v.is_finite())
                 || row.delta_h_j_per_mol.is_some_and(|v| !v.is_finite())
+                || row.temperature_range_k.is_some_and(|[lo, hi]| {
+                    !lo.is_finite()
+                        || !hi.is_finite()
+                        || lo > REFERENCE_TEMPERATURE_K
+                        || hi < REFERENCE_TEMPERATURE_K
+                        || lo < MIN_TEMPERATURE_K
+                        || hi > MAX_TEMPERATURE_K
+                })
                 || row.analytical.as_ref().is_some_and(|a| {
                     a.is_empty() || a.len() > 6 || a.iter().any(|v| !v.is_finite())
                 })
@@ -275,16 +319,21 @@ impl BrineDatabase {
 
     pub fn temperature_range(&self, id: &str) -> Result<Range, BrineDataError> {
         let row = self.constant(id)?;
+        let mut range = Range {
+            min: MIN_TEMPERATURE_K,
+            max: MAX_TEMPERATURE_K,
+        };
         for (source_id, _) in &row.terms {
             let source = &self.source_reactions[source_id];
             if source.analytical.is_none() && source.delta_h_j_per_mol.is_none() {
                 return Ok(Range::point(REFERENCE_TEMPERATURE_K));
             }
+            if let Some([lo, hi]) = source.temperature_range_k {
+                range.min = range.min.max(lo);
+                range.max = range.max.min(hi);
+            }
         }
-        Ok(Range {
-            min: MIN_TEMPERATURE_K,
-            max: MAX_TEMPERATURE_K,
-        })
+        Ok(range)
     }
 
     /// Limitations are inspectable even when an evaluation is rejected.

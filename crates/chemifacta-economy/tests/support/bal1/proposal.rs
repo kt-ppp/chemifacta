@@ -11,6 +11,31 @@ pub fn upstream_disposal(
     runtime: &RegionalIndustry,
     costs: &Costs,
 ) -> Result<u64> {
+    if feed.port == "raw-brine-intake:feed" {
+        let source = &runtime.environment().water_nodes()
+            [&runtime.environment().lake_node().ok_or("lake")?]
+            .stock;
+        let model = ProcessModel::soda()?;
+        let mut sodium = 0.0;
+        for (c, m) in source.entries() {
+            let sp = model.species(c.formula(), chemifacta_core::species::Phase::Aqueous)?;
+            let na = f64::from(*sp.formula().composition().get("Na").unwrap_or(&0));
+            sodium += m.0 as f64 * na * model.molar_mass("Na")? / model.molar_mass(c.formula())?;
+        }
+        let need = feed
+            .daily_stock
+            .mass(&chemifacta_environment::Chemical::new(
+                "Na+",
+                Phase::Aqueous,
+            )?)
+            .0;
+        let liters = (need * source.water_mass().0)
+            .div_ceil(sodium.round() as u128)
+            .div_ceil(1_000_000_000);
+        // All non-water constituents stay with the raw feed. The old
+        // concentration boundary returns and charges its extracted water.
+        return Ok(ceil(liters as f64 * costs.liquid_waste_per_kg));
+    }
     let target_mass = feed.daily_stock.total()?.0;
     let target_water = feed.daily_stock.water_mass().0;
     let (raw_mass, raw_water, removed_water) = match feed.source.origin {

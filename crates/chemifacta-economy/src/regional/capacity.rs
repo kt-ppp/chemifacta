@@ -324,6 +324,41 @@ impl CapacitySettings {
                 .min(capacity.heat_limit_kg_per_day);
             capacity.design_limit_kg_per_day = capacity.product_kg_per_day;
         }
+        if let Some(p) = &settings.brine_purification
+            && p.conditions.method
+                == chemifacta_core::brine_purification::PurificationMethod::LimeSoda
+            && p.conditions.settling_time_s > 0.0
+        {
+            let node = graph
+                .nodes
+                .iter()
+                .find(|n| n.id == "purified-brine")
+                .ok_or_else(|| error("purification capacity unit"))?;
+            let wet = node
+                .inputs
+                .iter()
+                .map(|id| state.streams[id].mass_flow(model).map(|x| x.0))
+                .collect::<std::result::Result<Vec<_>, _>>()?
+                .into_iter()
+                .sum::<f64>();
+            let limit = size.dimensions().working_volume_m3()
+                * model.parameters.water_density_kg_m3
+                / (p.conditions.settling_time_s * wet)
+                * metrics.product_kg_s
+                * 86400.0;
+            ensure(
+                limit.is_finite() && limit > 0.0,
+                "purification volume capacity",
+            )?;
+            if limit < capacity.volume_limit_kg_per_day {
+                capacity.volume_limit_kg_per_day = limit;
+                capacity.wet_bottleneck = "purified-brine".into();
+            }
+            capacity.product_kg_per_day = capacity
+                .volume_limit_kg_per_day
+                .min(capacity.heat_limit_kg_per_day);
+            capacity.design_limit_kg_per_day = capacity.product_kg_per_day;
+        }
         Ok(capacity)
     }
     pub fn evaluate_scaled(

@@ -83,8 +83,8 @@ fn upkeep_is_the_methods_yearly_rate_of_construction_in_every_state() {
     // construction cost (plant only: 1,337,954 silver).
     let upkeep = construction as u64 * 82 / 365_000;
     assert_eq!(factory.upkeep_silver_per_day().unwrap(), upkeep);
-    assert_eq!(construction, 1_337_954);
-    assert_eq!(upkeep, 300); // 1,337,954 silver x 8.2 % / 365, rounded down.
+    assert_eq!(construction, 1_476_363);
+    assert_eq!(upkeep, 331); // 1,337,954 silver x 8.2 % / 365, rounded down.
     let settings = OperationSettings::bundled().unwrap();
     assert_eq!(
         settings.factory_upkeep_per_day(SodaRoute::Solvay.into(), 365_000 / 82 + 1),
@@ -140,6 +140,11 @@ fn waiting_paused_and_reassembling_crews_and_the_three_day_restart() {
     assert_eq!(first.idle, Some(IdleReason::Feeds));
     assert!(first.wages_paid && report.economy.labor_paid);
     assert_eq!(entries(&account, 2, LedgerCategory::Labor), vec![-wage]);
+    // True brine changes its planned doses. Fill the additional day of
+    // operating inventory before asserting continuous operation.
+    for _ in 0..2 {
+        runtime.advance_day(&mut region, &mut account).unwrap();
+    }
     // Running days pay the crew as before.
     for _ in 0..2 {
         let report = runtime.advance_day(&mut region, &mut account).unwrap();
@@ -444,7 +449,9 @@ fn the_chosen_intake_is_where_the_water_is_withdrawn() {
             .filter(|(a, b)| a != b)
             .map(|(a, b)| (a.0, a.1 - b.1))
             .collect();
-        let liters = u128::from(quote.water_liters_per_day) * 1_000_000_000;
+        let liters = u128::from(quote.water_liters_per_day)
+            * 1_000_000_000
+            * (1 + u128::from(quote.settings.brine_purification.is_some()));
         let total: u128 = changed.values().sum();
         assert_eq!(exported(&runtime) - exported_before, total);
         let at_intake = changed.get_mut(&option.water_node).expect("intake node");

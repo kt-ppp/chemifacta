@@ -86,12 +86,14 @@ fn partial_warehouse_export_travels_to_the_city_and_settles_in_export_ledger() {
         .take_warehouse_fraction(factory, "Na2CO3", 0.25)
         .unwrap();
     let after_first = runtime.warehouse()[&factory].total().unwrap().0;
-    assert_eq!(original - after_first, original / 4);
+    // Every constituent of a mixed product is quantized independently to ug.
+    let bound = runtime.warehouse()[&factory].entries().len() as u128;
+    assert!((original - after_first).abs_diff(original / 4) <= bound);
     let lot = runtime
         .take_warehouse_amount(factory, "Na2CO3", 1.0)
         .unwrap();
     let after_second = runtime.warehouse()[&factory].total().unwrap().0;
-    assert_eq!(after_first - after_second, 1_000_000_000);
+    assert!((after_first - after_second).abs_diff(1_000_000_000) <= bound);
     assert!(!first.inventory.is_empty());
     assert!(runtime.conservation_audit(&region).unwrap().balanced);
     let request = FreightRequest {
@@ -522,10 +524,10 @@ fn pilot_quote_uses_actual_flowsheet_dimensions_and_requires_financing() {
             SodaSettings::default(),
         )
         .unwrap();
-    // Twenty-nine standard 1 m cylinders: 1000*(pi/4)^0.6 silver each.
+    // Thirty-two standard 1 m cylinders: 1000*(pi/4)^0.6 silver each.
     // This guards the former accidental 0.1 m LAB replacement (398 silver).
-    assert_eq!(quote.equipment_count, 29);
-    let raw_m7 = 29.0 * (std::f64::consts::PI / 4.0).powf(0.6) * 1000.0;
+    assert_eq!(quote.equipment_count, 32);
+    let raw_m7 = 32.0 * (std::f64::consts::PI / 4.0).powf(0.6) * 1000.0;
     let calibrated = chemifacta_industry::capital::CapitalSettings::bundled()
         .unwrap()
         .cost(raw_m7)
@@ -571,7 +573,6 @@ fn sized_quotes_use_evaluated_capacity_for_every_chemical_and_crew() {
             ammonia_recovery: 0.995,
             ..Default::default()
         };
-        let (_, _, metrics) = settings.solve(&model, route).unwrap();
         for size in [FactorySize::Pilot, FactorySize::Industry] {
             let result =
                 runtime.quote_build_sized(&region, candidate, route, settings.clone(), size);
@@ -587,6 +588,7 @@ fn sized_quotes_use_evaluated_capacity_for_every_chemical_and_crew() {
                 continue;
             }
             let quote = result.unwrap();
+            let (_, _, metrics) = quote.settings.solve(&model, route).unwrap();
             assert_eq!(quote.product_kg_per_day, quote.capacity.product_kg_per_day);
             assert_eq!(
                 quote.crew_count,
@@ -624,6 +626,17 @@ fn sized_quotes_use_evaluated_capacity_for_every_chemical_and_crew() {
                     }
                     &quote.outputs[&load.port]
                 };
+                if load.port == "raw-brine-intake:feed" {
+                    // Raw salts are stored as constituent ions, with exact
+                    // total ownership and <= one ug per constituent rounding.
+                    let expected =
+                        load.mass_kg_per_t_product * quote.product_kg_per_day / 1000.0 * 1e9;
+                    assert!(
+                        (stock.total().unwrap().0 as f64 - expected).abs()
+                            <= load.species_kg_per_t_product.len() as f64
+                    );
+                    continue;
+                }
                 for (species, kg_per_t) in &load.species_kg_per_t_product {
                     let chemical = chemifacta_environment::Chemical::from_species(species).unwrap();
                     assert_eq!(
@@ -658,12 +671,6 @@ fn sized_runtime_pays_crew_keeps_lab_charge_and_roundtrips_all_mass() {
             carbonation_temperature_k: 303.15,
             ..Default::default()
         };
-        let (_, _, metrics) = settings
-            .solve(
-                &chemifacta_process::ProcessModel::soda().unwrap(),
-                SodaRoute::Solvay,
-            )
-            .unwrap();
         let before = (region.clone(), runtime.clone(), account.clone());
         let built = runtime.build_scaled(
             &mut region,
@@ -714,6 +721,13 @@ fn sized_runtime_pays_crew_keeps_lab_charge_and_roundtrips_all_mass() {
                 report.economy.labor_cost,
                 account.labor_quote(11 + crew).unwrap()
             );
+            let (_, _, metrics) = runtime.factories()[&id]
+                .soda_settings()
+                .solve(
+                    &chemifacta_process::ProcessModel::soda().unwrap(),
+                    SodaRoute::Solvay,
+                )
+                .unwrap();
             let expected_heat = if running {
                 (metrics.external_heating_gj_per_t * runtime.factories()[&id].product_kg_per_day
                     / 1000.0

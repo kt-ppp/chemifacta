@@ -1,6 +1,7 @@
 //! Integrated regional production. Physical water belongs exclusively to M13;
 //! M11 inventories are freight mass proxies for the exact chemical lots here.
 //! Capacity/staffing are explicit engineering estimates, separate from chemistry.
+mod brine;
 pub mod capacity;
 pub mod mine;
 pub mod operation;
@@ -442,6 +443,9 @@ pub struct Factory {
     pub produced_days: u64,
     pub enabled: bool,
     settings: [f64; 11],
+    /// PROC5 raw composition and physical settings; absent on older saves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brine_purification: Option<chemifacta_process::brine_purification::BrinePurificationDesign>,
     /// None retains the frozen BAL2/SX1 process for old fixtures and saves.
     /// New gameplay supplies explicit conditions through SodaSettings.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -474,6 +478,7 @@ struct CachedProcess {
     capacity_factor: u64,
     product_kg_per_day: u64,
     settings: [u64; 11],
+    brine_purification: Option<chemifacta_process::brine_purification::BrinePurificationDesign>,
     ammonia_recovery_conditions: Option<RecoveryConditions>,
     lead_chamber: Option<LeadChamberDesign>,
     heat_gj_per_day: f64,
@@ -543,6 +548,7 @@ impl SolvedDesign {
 impl Factory {
     pub fn soda_settings(&self) -> SodaSettings {
         SodaSettings {
+            brine_purification: self.brine_purification.clone(),
             ammonia_recovery_conditions: self.ammonia_recovery_conditions,
             ..settings(self.settings)
         }
@@ -579,6 +585,7 @@ impl Factory {
             && cache.capacity_factor == self.capacity_factor.to_bits()
             && cache.product_kg_per_day == self.product_kg_per_day.to_bits()
             && cache.settings == key
+            && cache.brine_purification == self.brine_purification
             && cache.ammonia_recovery_conditions == self.ammonia_recovery_conditions
             && cache.lead_chamber == self.lead_chamber
         {
@@ -632,6 +639,7 @@ impl Factory {
             capacity_factor: self.capacity_factor.to_bits(),
             product_kg_per_day: self.product_kg_per_day.to_bits(),
             settings: key,
+            brine_purification: self.brine_purification.clone(),
             ammonia_recovery_conditions: self.ammonia_recovery_conditions,
             lead_chamber: self.lead_chamber,
             heat_gj_per_day: plan.external_heating_gj_per_t * self.product_kg_per_day / 1000.0,
@@ -1030,6 +1038,14 @@ enum OwnAcid {
         source: AcidSupply,
     },
 }
+/// One physically owned purchase, including an untransported actual lot.
+struct Procurement {
+    cost: u64,
+    transport: u64,
+    disposal: u64,
+    same_site: Option<Stock>,
+}
+
 /// A regional day between `begin_stage` and `finish_stage` (W4).
 #[derive(Debug, Clone, PartialEq)]
 pub struct PendingStage {
@@ -1095,6 +1111,7 @@ fn stored(s: &SodaSettings) -> [f64; 11] {
 }
 fn settings(a: [f64; 11]) -> SodaSettings {
     SodaSettings {
+        brine_purification: None,
         flow_scale: a[0],
         hcl_capture_fraction: a[1],
         leach_recovery: a[2],
@@ -1309,6 +1326,7 @@ impl RegionalIndustry {
                 prices,
             );
         }
+        let mut design = design;
         size.dimensions_scaled(design_factor)?;
         if let FactoryDesign::Soda { settings, .. } = &design {
             validate_recovery_hardware(settings.ammonia_recovery_conditions.as_ref())?;
@@ -1340,6 +1358,30 @@ impl RegionalIndustry {
             topology.candidates.contains(&candidate),
             "unknown public candidate",
         )?;
+        if let FactoryDesign::Soda {
+            route: SodaRoute::Solvay,
+            settings,
+        } = &mut design
+        {
+            if !topology
+                .terminals
+                .iter()
+                .any(|t| t.material == Material::Brine && t.known(region.knowledge()))
+            {
+                return Err(RegionalError::MissingSource(Material::Brine));
+            }
+            if region.truth().kind() == chemifacta_world::RegionKind::AridPlateau {
+                settings.brine_purification = None;
+            } else {
+                if settings.brine_purification.is_none() {
+                    settings.brine_purification = Some(self.source_brine_design()?);
+                }
+                // Future works use the existing lime-metered fuel rules.
+                settings.fuel_model_revision = 3;
+                settings.leblanc_furnace_efficiency = 0.0;
+                settings.solvay_furnace_efficiency = 0.0;
+            }
+        }
         let capacity_settings = CapacitySettings::bundled()?;
         let costs = bundled_costs()?;
         let labor = crate::EconomyConfig::bundled()?.labor_per_equipment_day;
@@ -2344,6 +2386,7 @@ impl RegionalIndustry {
                 produced_days: 0,
                 enabled: true,
                 settings: stored(&quote.settings),
+                brine_purification: quote.settings.brine_purification.clone(),
                 ammonia_recovery_conditions: quote.settings.ammonia_recovery_conditions,
                 equipment_count: quote.equipment_count,
                 crew_ready_day: None,
@@ -2593,6 +2636,7 @@ impl RegionalIndustry {
         budget: &mut u64,
     ) -> Result<PendingStage> {
         // Fixed order: world -> production -> M11 -> M13 (economy booked later).
+        self.refresh_brine_batches(region)?;
         region.advance_day()?;
         let next_day = self.day + 1;
         let mut emissions = Vec::new();
@@ -2790,184 +2834,204 @@ impl RegionalIndustry {
                     .checked_add(factory.crew_count)
                     .ok_or_else(|| error("crew count overflow"))?;
             }
-            let mut feed_days = Vec::with_capacity(factory.feeds.len());
+            let mut feed_days: Vec<FeedDay> = Vec::with_capacity(factory.feeds.len());
             // Replenish one full lot per port. Freight stays physically owned in
             // transit until arrival; factories cannot use tomorrow's delivery.
             for (index, &port_ready) in ready_ports.iter().enumerate() {
-                let feed = factory.feeds[index].clone();
-                let mut outcome = |replenishment, acid_supply| {
-                    feed_days.push(FeedDay {
-                        port: feed.port.clone(),
-                        material: feed.material,
-                        ready: port_ready,
-                        replenishment,
-                        arrival_day: None,
-                        acid_supply,
-                    })
-                };
-                // T1: a lot that takes k days on the road is used k days after
-                // it is ordered, so the port keeps k lots in stock or on their
-                // way (one per day until it arrives) and the plant runs every
-                // day. k is the trip of the newest lot on its way, else of the
-                // feed's planned route. k = 1 is the rule before T1: order
-                // when the port holds no full lot and none is on its way.
-                let on_way: Vec<u64> = self
-                    .transit
-                    .iter()
-                    .filter(|(_, t)| t.factory == id && t.port == feed.port)
-                    .map(|(&s, _)| s)
-                    .collect();
-                let lead = on_way
-                    .last()
-                    .and_then(|s| self.logistics.shipments().get(s))
-                    .map_or_else(
-                        || feed.route.duration_seconds.div_ceil(86_400),
-                        |s| s.arrival_day - s.departure_day,
-                    )
-                    .max(1);
-                let stocked = lots_held(&feed.stock, &feed.daily_stock, lead)?;
-                if stocked >= lead {
-                    outcome(Replenishment::NotNeeded, None);
-                    continue;
-                }
-                if stocked + on_way.len() as u64 >= lead {
-                    outcome(Replenishment::InTransit, None);
-                    continue;
-                }
-                // MINE1: every other feed (but water and brine, taken at
-                // their source) takes the regional warehouse's stock first:
-                // the warehouse -> the deposit or merchant it was built with.
-                if depot_feed(feed.material) {
-                    match self.procure_from_depot(region, &factory, index, funds, &closed)? {
-                        DepotLot::Procured {
-                            transport,
-                            same_site,
-                        } => {
-                            outcome(Replenishment::Procured, None);
-                            funds -= transport;
-                            if transport > 0 {
-                                charges.push((
-                                    LedgerCategory::Transport,
-                                    transport,
-                                    crate::saved::LEDGER_TRANSPORT.into(),
-                                ));
+                // One EXTRA daily lot can fill the approved operating reserve;
+                // every order retains its own real freight/cost/arrival.
+                for _ in 0..(1 + usize::from(factory.brine_purification.is_some())) {
+                    let feed = factory.feeds[index].clone();
+                    let mut outcome = |replenishment, acid_supply| {
+                        if let Some(previous) = feed_days.iter_mut().find(|d| d.port == feed.port) {
+                            if previous.replenishment != Replenishment::Procured {
+                                previous.replenishment = replenishment;
+                                previous.acid_supply = acid_supply;
                             }
-                            if let Some(lot) = same_site {
-                                merge(&mut factory.feeds[index].stock, &lot)?;
-                            }
-                            continue;
+                        } else {
+                            feed_days.push(FeedDay {
+                                port: feed.port.clone(),
+                                material: feed.material,
+                                ready: port_ready,
+                                replenishment,
+                                arrival_day: None,
+                                acid_supply,
+                            });
                         }
-                        DepotLot::Funds => {
-                            outcome(Replenishment::Funds, None);
-                            continue;
-                        }
-                        DepotLot::NotAvailable => {}
+                    };
+                    // T1: a lot that takes k days on the road is used k days after
+                    // it is ordered, so the port keeps k lots in stock or on their
+                    // way (one per day until it arrives) and the plant runs every
+                    // day. k is the trip of the newest lot on its way, else of the
+                    // feed's planned route. k = 1 is the rule before T1: order
+                    // when the port holds no full lot and none is on its way.
+                    let on_way: Vec<u64> = self
+                        .transit
+                        .iter()
+                        .filter(|(_, t)| t.factory == id && t.port == feed.port)
+                        .map(|(&s, _)| s)
+                        .collect();
+                    let lead = on_way
+                        .last()
+                        .and_then(|s| self.logistics.shipments().get(s))
+                        .map_or_else(
+                            || feed.route.duration_seconds.div_ceil(86_400),
+                            |s| s.arrival_day - s.departure_day,
+                        )
+                        .max(1);
+                    // PROC5 [provisional]: one additional operating day protects
+                    // the reagent/water plans against true brine composition drift.
+                    // Order size remains one daily lot; booked freight is untouched.
+                    let stock_days = lead + u64::from(factory.brine_purification.is_some());
+                    let stocked = lots_held(&feed.stock, &feed.daily_stock, stock_days)?;
+                    if stocked >= stock_days {
+                        outcome(Replenishment::NotNeeded, None);
+                        continue;
                     }
-                }
-                // CH1b: an acid port takes own acid first (the region's
-                // lead-chamber warehouses, then acid from other regions).
-                if feed.material == Material::SulfuricAcid {
-                    match self.procure_own_acid(&factory, index, funds, &closed)? {
-                        OwnAcid::Procured {
-                            transport,
-                            same_site,
-                            source,
-                        } => {
-                            outcome(Replenishment::Procured, Some(source));
-                            funds -= transport;
-                            if transport > 0 {
-                                charges.push((
-                                    LedgerCategory::Transport,
-                                    transport,
-                                    crate::saved::LEDGER_TRANSPORT.into(),
-                                ));
-                            }
-                            if let Some(lot) = same_site {
-                                merge(&mut factory.feeds[index].stock, &lot)?;
-                            }
-                            continue;
-                        }
-                        OwnAcid::Funds(source) => {
-                            outcome(Replenishment::Funds, Some(source));
-                            continue;
-                        }
-                        OwnAcid::NotAvailable => {}
+                    if stocked + on_way.len() as u64 >= stock_days {
+                        outcome(Replenishment::InTransit, None);
+                        continue;
                     }
-                }
-                let merchant_acid =
-                    (feed.material == Material::SulfuricAcid).then_some(AcidSupply::Merchant);
-                // T1c: lake and sea water feeds are taken at today's
-                // water's edge.
-                let from = self.shore_feed_start(
-                    region,
-                    self.logistics.network(),
-                    factory.site,
-                    &feed,
-                    &closed,
-                )?;
-                match self.procure(
-                    region,
-                    &factory,
-                    index,
-                    from,
-                    next_day,
-                    &mut emissions,
-                    funds,
-                    &closed,
-                ) {
-                    Ok(Some((cost, transport, disposal))) => {
-                        outcome(Replenishment::Procured, merchant_acid);
-                        funds -= cost + transport + disposal;
-                        if cost > 0 {
-                            charges.push((
-                                LedgerCategory::FuelAndRawMaterial,
-                                cost,
-                                crate::saved::material(feed.material).into(),
-                            ));
-                        }
-                        if transport > 0 {
-                            charges.push((
-                                LedgerCategory::Transport,
+                    // MINE1: every other feed (but water and brine, taken at
+                    // their source) takes the regional warehouse's stock first:
+                    // the warehouse -> the deposit or merchant it was built with.
+                    if depot_feed(feed.material) {
+                        match self.procure_from_depot(region, &factory, index, funds, &closed)? {
+                            DepotLot::Procured {
                                 transport,
-                                crate::saved::LEDGER_TRANSPORT.into(),
-                            ));
-                        }
-                        if disposal > 0 {
-                            charges.push((
-                                LedgerCategory::Disposal,
-                                disposal,
-                                crate::saved::LEDGER_DISPOSAL.into(),
-                            ));
-                        }
-                        // Same-node deliveries arrive after production today.
-                        if from == factory.site {
-                            merge(&mut factory.feeds[index].stock, &feed.daily_stock)?;
+                                same_site,
+                            } => {
+                                outcome(Replenishment::Procured, None);
+                                funds -= transport;
+                                if transport > 0 {
+                                    charges.push((
+                                        LedgerCategory::Transport,
+                                        transport,
+                                        crate::saved::LEDGER_TRANSPORT.into(),
+                                    ));
+                                }
+                                if let Some(lot) = same_site {
+                                    merge(&mut factory.feeds[index].stock, &lot)?;
+                                }
+                                continue;
+                            }
+                            DepotLot::Funds => {
+                                outcome(Replenishment::Funds, None);
+                                continue;
+                            }
+                            DepotLot::NotAvailable => {}
                         }
                     }
-                    Ok(None) => outcome(Replenishment::Funds, merchant_acid),
-                    Err(e) => {
-                        let cause = match &e {
-                            RegionalError::Unavailable(_) => RefusalCause::Unavailable,
-                            RegionalError::World(chemifacta_world::WorldError::Insufficient) => {
-                                RefusalCause::DepositInsufficient
+                    // CH1b: an acid port takes own acid first (the region's
+                    // lead-chamber warehouses, then acid from other regions).
+                    if feed.material == Material::SulfuricAcid {
+                        match self.procure_own_acid(&factory, index, funds, &closed)? {
+                            OwnAcid::Procured {
+                                transport,
+                                same_site,
+                                source,
+                            } => {
+                                outcome(Replenishment::Procured, Some(source));
+                                funds -= transport;
+                                if transport > 0 {
+                                    charges.push((
+                                        LedgerCategory::Transport,
+                                        transport,
+                                        crate::saved::LEDGER_TRANSPORT.into(),
+                                    ));
+                                }
+                                if let Some(lot) = same_site {
+                                    merge(&mut factory.feeds[index].stock, &lot)?;
+                                }
+                                continue;
                             }
-                            RegionalError::Logistics(
-                                chemifacta_logistics::LogisticsError::Capacity,
-                            ) => RefusalCause::FreightCapacity,
-                            RegionalError::Logistics(
-                                chemifacta_logistics::LogisticsError::NoRoute,
-                            ) => RefusalCause::NoRoute,
-                            RegionalError::Environment(_) => RefusalCause::Environment,
-                            RegionalError::IntakeSalted => RefusalCause::IntakeSalted,
-                            _ => return Err(e),
-                        };
-                        outcome(
-                            Replenishment::Refused {
-                                cause,
-                                detail: e.to_string(),
-                            },
-                            merchant_acid,
-                        );
+                            OwnAcid::Funds(source) => {
+                                outcome(Replenishment::Funds, Some(source));
+                                continue;
+                            }
+                            OwnAcid::NotAvailable => {}
+                        }
+                    }
+                    let merchant_acid =
+                        (feed.material == Material::SulfuricAcid).then_some(AcidSupply::Merchant);
+                    // T1c: lake and sea water feeds are taken at today's
+                    // water's edge.
+                    let from = self.shore_feed_start(
+                        region,
+                        self.logistics.network(),
+                        factory.site,
+                        &feed,
+                        &closed,
+                    )?;
+                    match self.procure(
+                        region,
+                        &factory,
+                        index,
+                        from,
+                        next_day,
+                        &mut emissions,
+                        funds,
+                        &closed,
+                    ) {
+                        Ok(Some(Procurement {
+                            cost,
+                            transport,
+                            disposal,
+                            same_site,
+                        })) => {
+                            outcome(Replenishment::Procured, merchant_acid);
+                            funds -= cost + transport + disposal;
+                            if cost > 0 {
+                                charges.push((
+                                    LedgerCategory::FuelAndRawMaterial,
+                                    cost,
+                                    crate::saved::material(feed.material).into(),
+                                ));
+                            }
+                            if transport > 0 {
+                                charges.push((
+                                    LedgerCategory::Transport,
+                                    transport,
+                                    crate::saved::LEDGER_TRANSPORT.into(),
+                                ));
+                            }
+                            if disposal > 0 {
+                                charges.push((
+                                    LedgerCategory::Disposal,
+                                    disposal,
+                                    crate::saved::LEDGER_DISPOSAL.into(),
+                                ));
+                            }
+                            // Same-node deliveries arrive after production today.
+                            if let Some(lot) = same_site {
+                                merge(&mut factory.feeds[index].stock, &lot)?;
+                            }
+                        }
+                        Ok(None) => outcome(Replenishment::Funds, merchant_acid),
+                        Err(e) => {
+                            let cause = match &e {
+                                RegionalError::Unavailable(_) => RefusalCause::Unavailable,
+                                RegionalError::World(
+                                    chemifacta_world::WorldError::Insufficient,
+                                ) => RefusalCause::DepositInsufficient,
+                                RegionalError::Logistics(
+                                    chemifacta_logistics::LogisticsError::Capacity,
+                                ) => RefusalCause::FreightCapacity,
+                                RegionalError::Logistics(
+                                    chemifacta_logistics::LogisticsError::NoRoute,
+                                ) => RefusalCause::NoRoute,
+                                RegionalError::Environment(_) => RefusalCause::Environment,
+                                RegionalError::IntakeSalted => RefusalCause::IntakeSalted,
+                                _ => return Err(e),
+                            };
+                            outcome(
+                                Replenishment::Refused {
+                                    cause,
+                                    detail: e.to_string(),
+                                },
+                                merchant_acid,
+                            );
+                        }
                     }
                 }
             }
@@ -3239,15 +3303,18 @@ impl RegionalIndustry {
         emissions: &mut Vec<Emission>,
         funds: u64,
         closed: &std::collections::BTreeSet<chemifacta_logistics::LinkId>,
-    ) -> Result<Option<(u64, u64, u64)>> {
+    ) -> Result<Option<Procurement>> {
         let feed = &factory.feeds[index];
         let target = &feed.daily_stock;
         // M12b ammonia brine expresses NaCl as charge-balanced Na+/Cl-.
         // Source purification transfers the same total mass of neutral NaCl;
         // dissociation preserves atoms/charge apart from <=1ug quantization.
+        let raw_brine = feed.port == "raw-brine-intake:feed";
         let ionic_salt = feed.material == Material::Brine
             && target.entries().keys().any(|c| c.formula() == "Na^+");
-        let supply_target = if ionic_salt {
+        let supply_target = if raw_brine {
+            target.clone()
+        } else if ionic_salt {
             Stock::new([(
                 Chemical::new("NaCl", Phase::Aqueous)?,
                 Micrograms(mass(target)?),
@@ -3306,7 +3373,21 @@ impl RegionalIndustry {
                     return Err(RegionalError::Unavailable(feed.material));
                 }
                 let mut liters = sourcing.water_mass().0.div_ceil(1_000_000_000);
-                for (c, m) in sourcing.entries() {
+                if raw_brine {
+                    // A whole source aliquot metered by total sodium, invariant
+                    // to neutral-salt/ion bookkeeping and sulfate counterions.
+                    let sodium = Chemical::new("Na+", Phase::Aqueous)?;
+                    let available = brine::canonical_brine_stock(source)?.mass(&sodium).0;
+                    ensure(available > 0, "raw brine source sodium")?;
+                    liters = target
+                        .mass(&sodium)
+                        .0
+                        .checked_mul(source.water_mass().0)
+                        .ok_or_else(|| error("raw brine intake overflow"))?
+                        .div_ceil(available)
+                        .div_ceil(1_000_000_000);
+                }
+                for (c, m) in sourcing.entries().iter().filter(|_| !raw_brine) {
                     if c.formula() == "H2O" {
                         continue;
                     }
@@ -3391,10 +3472,24 @@ impl RegionalIndustry {
                 world_stock(&ore, Phase::Solid)?
             }
         };
-        // Upstream purification is a complete-separation game approximation.
-        // Every impurity and excess water returns to M13; none is discarded.
+        // PROC5 raw-brine ports keep all actual non-water constituents.
+        // Other legacy intakes retain their previous separation approximation;
+        // concentration and AridPlateau solid/liquid partition are not solved.
         let mut cleaned = Vec::new();
-        for (c, m) in sourcing.entries() {
+        let raw_lot = if raw_brine {
+            let water = Chemical::new("H2O", Phase::Liquid)?;
+            let lot = Stock::new(
+                raw.entries()
+                    .iter()
+                    .filter(|(c, _)| **c != water)
+                    .map(|(c, m)| (c.clone(), *m)),
+            )?;
+            subtract(&mut raw, &lot)?;
+            Some(brine::canonical_brine_stock(&lot)?)
+        } else {
+            None
+        };
+        for (c, m) in sourcing.entries().iter().filter(|_| !raw_brine) {
             let mut left = m.0;
             for (r, have) in raw.entries().clone() {
                 if r.formula() == c.formula() {
@@ -3418,7 +3513,9 @@ impl RegionalIndustry {
             )?;
             cleaned.push((c.clone(), *m));
         }
-        let lot = if ionic_salt {
+        let lot = if let Some(lot) = raw_lot {
+            lot
+        } else if ionic_salt {
             target.clone()
         } else {
             Stock::new(cleaned)?
@@ -3443,10 +3540,18 @@ impl RegionalIndustry {
                 day,
             )?);
         }
-        let raw_cost = purchase_cost(feed, costs)?;
+        let raw_cost = if raw_brine {
+            let mut actual = feed.clone();
+            actual.daily_stock = lot.clone();
+            purchase_cost(&actual, costs)?
+        } else {
+            purchase_cost(feed, costs)?
+        };
         let mut prospective_logistics = None;
         let mut new_transit = None;
+        let mut same_site = None;
         let transport = if from == factory.site {
+            same_site = Some(lot);
             0
         } else {
             let mut logistics = self.logistics.clone();
@@ -3496,9 +3601,25 @@ impl RegionalIndustry {
         self.internal_water = internal_water;
         self.industrial_ore = industrial_ore;
         if let Some(emission) = upstream_emission {
-            emissions.push(emission);
+            if let Some(existing) = emissions
+                .iter_mut()
+                .find(|e| e.facility_id == emission.facility_id && e.port == emission.port)
+            {
+                ensure(
+                    existing.position == emission.position && existing.release == emission.release,
+                    "upstream reserve emission boundary",
+                )?;
+                merge(&mut existing.stock, &emission.stock)?;
+            } else {
+                emissions.push(emission);
+            }
         }
-        Ok(Some((raw_cost, transport, upstream_disposal)))
+        Ok(Some(Procurement {
+            cost: raw_cost,
+            transport,
+            disposal: upstream_disposal,
+            same_site,
+        }))
     }
     /// MINE1: the part of the regional warehouse's `cargo` stock that is
     /// one lot of `target` (taken by formula), or None when it holds less.
@@ -4282,7 +4403,10 @@ impl RegionalIndustry {
                 "duplicate factory input",
             )?;
             ensure(
-                f.feeds.len()
+                f.feeds
+                    .iter()
+                    .filter(|p| !p.daily_stock.entries().is_empty())
+                    .count()
                     == plan
                         .loads
                         .iter()
@@ -4304,6 +4428,13 @@ impl RegionalIndustry {
                 .collect::<Result<BTreeMap<_, _>>>()?;
             ensure(expected == f.outputs, "factory output templates")?;
             for feed in &f.feeds {
+                if feed.daily_stock.entries().is_empty() {
+                    ensure(
+                        f.brine_purification.is_some(),
+                        "retired port without migration",
+                    )?;
+                    continue;
+                }
                 ensure(
                     feed.source.known(region.knowledge()),
                     "factory source is not surveyed",
@@ -4420,8 +4551,18 @@ impl RegionalIndustry {
             })
             .map(|(id, _)| id.parse().map_err(error))
             .collect::<Result<_>>()?;
+        let old_brine: Vec<u64> = save
+            .runtime
+            .get("factories")
+            .and_then(serde_json::Value::as_object)
+            .into_iter()
+            .flat_map(|f| f.iter())
+            .filter(|(_, f)| f.get("brine_purification").is_none())
+            .map(|(id, _)| id.parse().map_err(error))
+            .collect::<Result<_>>()?;
         let mut runtime: Self = serde_json::from_value(save.runtime).map_err(error)?;
         runtime.adopt_lime_defaults(&old_lime)?;
+        runtime.adopt_brine_templates(region, &old_brine)?;
         runtime.validate(region)?;
         runtime.migrate_transport(region)?;
         Ok(runtime)
@@ -4648,12 +4789,17 @@ fn load_stock(
         product_kg_per_day.is_finite() && product_kg_per_day > 0.0,
         "invalid factory capacity",
     )?;
-    kg_stock(
+    let stock = kg_stock(
         load.species_kg_per_t_product
             .iter()
             .map(|(s, kg)| Ok((Chemical::from_species(s)?, kg * product_kg_per_day / 1000.0)))
             .collect::<Result<Vec<_>>>()?,
-    )
+    )?;
+    if load.port == "raw-brine-intake:feed" {
+        brine::canonical_brine_stock(&stock)
+    } else {
+        Ok(stock)
+    }
 }
 fn contains(stock: &Stock, target: &Stock) -> bool {
     target.entries().iter().all(|(c, m)| stock.mass(c).0 >= m.0)
@@ -4727,7 +4873,9 @@ fn disposal_cost(outputs: &BTreeMap<String, Stock>, c: &Costs) -> Result<u64> {
                 "cas-residue" | "crystallizer-residue" => c.solid_waste_per_kg,
                 // CH1b: pyrites cinder and nitre cake (solid waste).
                 chemifacta_industry::lead_chamber::RESIDUE_PORT => c.solid_waste_per_kg,
-                "cacl2-effluent" | "calciner-water" => c.liquid_waste_per_kg,
+                "cacl2-effluent" | "calciner-water" | "purification-sludge" => {
+                    c.liquid_waste_per_kg
+                }
                 "hcl-emission" => c.hcl_emission_per_kg,
                 _ => 0.0,
             };
@@ -4962,6 +5110,7 @@ mod integration_boundaries {
     fn cached_process_invalidates_settings_method_and_invalid_input() {
         let model = process_model().unwrap();
         let mut factory = Factory {
+            brine_purification: None,
             id: 1,
             site: NodeId(1),
             position: Position { x_m: 0, z_m: 0 },
@@ -5120,7 +5269,14 @@ mod integration_boundaries {
             )
             .unwrap();
         let model = process_model().unwrap();
+        // The real source composition adds the PROC5 settler/reagent feeds.
+        // Resize that same chemistry, rather than replacing its capacity with
+        // a pure-NaCl analytical train while retaining impurity feed ports.
+        let settings = runtime.factories[&id].soda_settings();
         let capacity_settings = CapacitySettings::bundled().unwrap();
+        let pilot = capacity_settings
+            .evaluate(model, SodaRoute::Solvay, &settings, FactorySize::Pilot)
+            .unwrap();
         let capacity = capacity_settings
             .evaluate(model, SodaRoute::Solvay, &settings, FactorySize::Industry)
             .unwrap();
@@ -5143,9 +5299,13 @@ mod integration_boundaries {
         f.crew_per_shift = crew.crew_per_shift;
         f.shifts_per_day = crew.shifts_per_day;
         f.crew_count = crew.crew_count().unwrap();
-        // PROC2: the ammonia PILOT became volume-limited, so the INDUSTRY
-        // works is 114.95x the PILOT (was 100x): 3 x round(2 x 114.95).
-        assert_eq!(f.crew_count, 690);
+        // Staffing scales with the actual train's rating, including the
+        // PROC5 residence limit; the old pure-brine count was 690.
+        let expected_crew = (capacity_settings.pilot.crew_per_shift as f64 * f.product_kg_per_day
+            / pilot.product_kg_per_day)
+            .round() as u64
+            * capacity_settings.industry.shifts_per_day;
+        assert_eq!(f.crew_count, expected_crew);
         f.outputs.clear();
         for load in &plan.metrics.location_loads {
             let stock = load_stock(load, f.product_kg_per_day).unwrap();
@@ -5208,7 +5368,7 @@ mod integration_boundaries {
         assert_eq!(report.produced, vec![id]);
         assert_eq!(
             report.economy.labor_cost,
-            account.labor_quote(690 + 11).unwrap()
+            account.labor_quote(expected_crew + 11).unwrap()
         );
         assert_eq!(
             runtime.warehouse[&id],

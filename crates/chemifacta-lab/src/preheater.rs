@@ -120,6 +120,7 @@ fn compute_mother_liquor() -> Result<Vec<ChemicalAmount>, LabError> {
     .map_err(core_error)?;
     let fuel = FuelData::builtin().map_err(core_error)?;
     let filtered = ChemicalUnit::FilterCake {
+        mixed_solids: false,
         solid: model.species("NaHCO3", P::Solid).map_err(core_error)?,
         water_kg_per_kg_solid: fuel.proc2.bicarbonate_cake_water_kg_per_kg,
     }

@@ -82,6 +82,12 @@ pub struct BrineOptions {
     pub max_iterations: usize,
     pub max_activity_iterations: usize,
     pub tolerance: f64,
+    /// Boundary charge tolerance in C. Default preserves M3's strict input
+    /// rule; chained equilibria may explicitly use the solver's output bound.
+    pub input_charge_tolerance_c: f64,
+    /// Local Newton/phase warm starts between activity iterations. Opt-in keeps
+    /// legacy notebook/fixture rounding unchanged; no state crosses a solve.
+    pub reuse_activity_state: bool,
 }
 impl Default for BrineOptions {
     fn default() -> Self {
@@ -93,6 +99,8 @@ impl Default for BrineOptions {
             max_iterations: 160,
             max_activity_iterations: 240,
             tolerance: 1e-11,
+            input_charge_tolerance_c: 1e-8,
+            reuse_activity_state: false,
         }
     }
 }
@@ -215,10 +223,14 @@ fn model(
         ));
     }
     let q = input.inventory.total_charge()?.0;
-    if q.abs() > 1e-8 {
-        return Err(BrineError::Invalid(
-            "electroneutral inventory required (1e-8 C)".into(),
-        ));
+    if !options.input_charge_tolerance_c.is_finite() || options.input_charge_tolerance_c < 1e-8 {
+        return Err(BrineError::Invalid("input charge tolerance".into()));
+    }
+    if q.abs() > options.input_charge_tolerance_c {
+        return Err(BrineError::Invalid(format!(
+            "electroneutral inventory required ({} C); residual={q:e} C",
+            options.input_charge_tolerance_c
+        )));
     }
     let atoms = input.inventory.element_amounts()?;
     let totals = COMPONENTS.map(|c| atoms.get(c).map_or(0.0, |n| n.0));
@@ -587,9 +599,16 @@ impl Model {
         active: &[usize],
         a: &FixedActivity,
         options: &BrineOptions,
+        initial: Option<&[f64]>,
     ) -> Result<(Vec<f64>, State, usize), BrineError> {
-        let mut x = self.initial(a)?;
-        x.resize(self.base_size() + active.len(), 0.0);
+        let mut x = if let Some(x) = initial.filter(|x| x.len() == self.base_size() + active.len())
+        {
+            x.to_vec()
+        } else {
+            let mut x = self.initial(a)?;
+            x.resize(self.base_size() + active.len(), 0.0);
+            x
+        };
         for iteration in 0..options.max_iterations {
             let (r, j, state) = self.equations(&x, active, a)?;
             let norm = r.iter().map(|v| v.abs()).fold(0.0, f64::max);
@@ -628,15 +647,20 @@ impl Model {
         &self,
         a: &FixedActivity,
         options: &BrineOptions,
+        initial: Option<&(Vec<f64>, Vec<usize>)>,
     ) -> Result<(Vec<f64>, State, Vec<usize>, usize), BrineError> {
-        let mut active = Vec::new();
+        let mut active = initial.map(|(_, a)| a.clone()).unwrap_or_default();
+        let mut seed = initial.map(|(x, _)| x.clone());
         let mut seen = BTreeSet::new();
         let mut iterations = 0;
         for _ in 0..128 {
             if !seen.insert(active.clone()) {
                 return Err(BrineError::NonConvergence("solid active set cycle"));
             }
-            let (x, state, n) = self.solve_fixed(&active, a, options)?;
+            let (x, state, n) = self
+                .solve_fixed(&active, a, options, seed.as_deref())
+                .or_else(|_| self.solve_fixed(&active, a, options, None))?;
+            seed = None;
             iterations += n;
             if let Some(offset) = active
                 .iter()
@@ -715,8 +739,14 @@ pub fn equilibrate(
     let mut iterations = 0;
     let mut final_state = None;
     let mut warnings = Vec::new();
+    let mut warm = None;
     for _ in 0..options.max_activity_iterations {
-        let (x, state, active, n) = model.solve_phases(&a, options)?;
+        let (x, state, active, n) = model
+            .solve_phases(&a, options, warm.as_ref())
+            .or_else(|_| model.solve_phases(&a, options, None))?;
+        if options.reuse_activity_state {
+            warm = Some((x.clone(), active.clone()));
+        }
         iterations += n;
         let molalities = model
             .solutes

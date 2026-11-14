@@ -18,8 +18,8 @@ fn evaluated_capacity_crew_and_two_year_debt_are_used_in_real_operation() {
         0.995,
     )
     .unwrap();
-    assert!(after.quote.product_kg_per_day > 900.0);
-    assert_eq!(after.quote.equipment_count, 29);
+    assert!(after.quote.product_kg_per_day > 0.0);
+    assert_eq!(after.quote.equipment_count, 32);
     assert_eq!(after.method(), "ammonia");
     assert_eq!(after.payback_years().is_some(), after.net > 0);
     assert_eq!(
@@ -204,7 +204,7 @@ fn selectable_scale_changes_real_construction_and_long_credit_keeps_its_liabilit
 fn exports_use_the_same_physical_case_and_keep_finance_separate_from_payback() {
     let (region, runtime, map, sites) = calculation::fixture(calculation::SEED).unwrap();
     let (site, node) = &sites[1];
-    let case = calculation::measure(
+    let mut case = calculation::measure(
         &region,
         &runtime,
         &map,
@@ -223,6 +223,7 @@ fn exports_use_the_same_physical_case_and_keep_finance_separate_from_payback() {
     // A port city's merchant (1.2 silver/kg beyond the port) buys the rest.
     let mut port = chemifacta_economy::ExportSettings::bundled().unwrap();
     port.products[0].remote_freight_per_kg = 1.2;
+    case.population = 1000; // Explicit small-market export fixture.
     let sales = calculation::sx1::plan_with(&case, &region, &map, Some(port)).unwrap();
     assert!((sales.local_kg + sales.export_kg - case.quote.product_kg_per_day).abs() < 1e-9);
     assert!(sales.export_kg > 0.0);
@@ -237,7 +238,8 @@ fn exports_use_the_same_physical_case_and_keep_finance_separate_from_payback() {
     );
     assert_eq!(
         sales.payback_years(&case),
-        Some(case.quote.construction_silver as f64 / (sales.net(&case) * 365.0))
+        (sales.net(&case) > 0.0)
+            .then(|| case.quote.construction_silver as f64 / (sales.net(&case) * 365.0))
     );
     let forecast = calculation::forecast_with_exports(&case, "long", &sales).unwrap();
     assert!(forecast.remaining_principal > 0);

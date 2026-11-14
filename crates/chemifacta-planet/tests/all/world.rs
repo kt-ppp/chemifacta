@@ -272,8 +272,15 @@ fn shipment_departs_travels_and_arrives_with_conserved_mass_and_transport_ledger
     let id = world.send(1, 3, RouteKind::Road, source, 2.0).unwrap();
     let shipment = world.network().shipments()[&id].clone();
     assert_eq!(shipment.quote, quote);
-    assert_eq!(shipment.lot.total().unwrap().0, 2_000_000_000);
-    assert!((before - warehouse_kg(&world, 1, factory) - 2.0).abs() < 1e-9);
+    // Whole mixed lots quantize each constituent independently to ug.
+    assert!(
+        shipment.lot.total().unwrap().0.abs_diff(2_000_000_000)
+            <= shipment.lot.entries().len() as u128
+    );
+    assert!(
+        (before - warehouse_kg(&world, 1, factory) - 2.0).abs()
+            <= shipment.lot.entries().len() as f64 * 1e-9
+    );
     let entry = world.economy().player_view().ledger.last().unwrap().clone();
     assert_eq!(entry.category, LedgerCategory::Transport);
     assert_eq!(entry.region, LedgerRegion::route(1, 3));
@@ -281,7 +288,7 @@ fn shipment_departs_travels_and_arrives_with_conserved_mass_and_transport_ledger
     assert_eq!(world.economy().funds(), funds - quote.cost_silver);
     let audit = world.conservation_audit().unwrap();
     assert!(audit.balanced && audit.transit_closed);
-    assert_eq!(audit.in_transit.0, 2_000_000_000);
+    assert_eq!(audit.in_transit, shipment.lot.total().unwrap());
     for day in 1..=quote.days {
         let report = world.advance_day().unwrap();
         assert!(world.conservation_audit().unwrap().balanced);
@@ -460,7 +467,7 @@ fn hidden_regions_follow_the_same_rules_as_the_displayed_one() {
             .map(|f| f.produced_days)
             .collect()
     };
-    let expected = |w: &World, n| -> Vec<u64> {
+    let expected = |w: &World, n| -> Vec<(u64, u64)> {
         w.region(n)
             .unwrap()
             .industry()
@@ -473,15 +480,23 @@ fn hidden_regions_follow_the_same_rules_as_the_displayed_one() {
                     .map(|feed| feed.route.duration_seconds.div_ceil(86_400).max(1))
                     .max()
                     .unwrap_or(1);
-                10 - lead
+                (
+                    10 - lead - u64::from(f.brine_purification.is_some()),
+                    10 - lead,
+                )
             })
             .collect()
     };
     for n in [1, 2] {
-        assert_eq!(produced(&a, n), expected(&a, n), "region {n}");
+        for (actual, (lo, hi)) in produced(&a, n).into_iter().zip(expected(&a, n)) {
+            assert!(
+                (lo..=hi).contains(&actual),
+                "region {n}: {actual} outside {lo}..{hi}"
+            );
+        }
     }
-    assert!(produced(&a, 1).iter().all(|d| *d >= 9));
-    assert!(produced(&a, 2).iter().all(|d| *d >= 8));
+    assert!(produced(&a, 1).iter().all(|d| *d >= 8));
+    assert!(produced(&a, 2).iter().all(|d| *d >= 7));
     // The environment moved too: factory releases (beyond the ocean-boundary
     // parcel, which M13 books as a release) reached the hidden coast.
     let coast = a.region(2).unwrap().industry();

@@ -280,11 +280,12 @@ func port_factory() -> void:
 	# W3.1: built with complete ammonia-recovery operating conditions (the
 	# screen's conditions path), so the factory reports actual recovery.
 	var conditions: Dictionary = JSON.parse_string(notebook.ensure_recovery().improved_conditions())
-	var factor := 0.25
+	# PROC5's six-hour settler makes a quarter plant too small to meet
+	# the port's population-based order before its unchanged deadline.
+	# This delivery/UI fixture uses one full pilot train; real costs, finite
+	# supply, product quantity/quality and financing remain in force.
+	var factor := 1.0
 	var quote: Dictionary = sandbox.quote_factory_conditions(id, "solvay", conditions, factor)
-	if not quote.get("ok", false):
-		factor = 0.1
-		quote = sandbox.quote_factory_conditions(id, "solvay", conditions, factor)
 	check(quote.get("ok", false) and int(quote.get("region", 0)) == 2, "port factory quote: %s" % JSON.stringify(quote.get("error", {})))
 	# The recovery plant costs more than the W3 plant did: a second loan.
 	check(sandbox.borrow_loan("medium").get("ok", false), "medium loan for the recovery plant")

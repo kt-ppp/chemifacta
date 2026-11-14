@@ -152,7 +152,9 @@ fn r2_designs_are_priced_built_run_and_restored_with_conservation() {
                 &mut economy,
             )
             .unwrap();
-        assert_eq!(runtime.factories()[&id].soda_settings(), settings);
+        let mut expected = settings.clone();
+        expected.brine_purification = runtime.factories()[&id].brine_purification.clone();
+        assert_eq!(runtime.factories()[&id].soda_settings(), expected);
         assert!(quote.equipment_count < 40);
         for _ in 0..5 {
             runtime.advance_day(&mut region, &mut economy).unwrap();
@@ -198,7 +200,9 @@ fn new_factory_conditions_survive_cold_restore_and_daily_conservation() {
             &mut economy,
         )
         .unwrap();
-    assert_eq!(runtime.factories()[&id].soda_settings(), settings);
+    let mut expected = settings.clone();
+    expected.brine_purification = runtime.factories()[&id].brine_purification.clone();
+    assert_eq!(runtime.factories()[&id].soda_settings(), expected);
     for _ in 0..5 {
         runtime.advance_day(&mut region, &mut economy).unwrap();
         assert!(runtime.conservation_audit(&region).unwrap().balanced);

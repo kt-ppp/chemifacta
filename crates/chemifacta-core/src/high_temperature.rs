@@ -370,6 +370,43 @@ impl HighTemperatureDatabase {
     pub fn get(&self, species: &Species) -> Option<&TemperatureEntry> {
         self.entries.get(species)
     }
+
+    /// Explicit opt-in profiles for reference-only species. Exact existing
+    /// H/S/Cp references are checked; a measured/profiled species cannot be
+    /// overwritten. Used for PROC5's marked frozen-solid caloric estimate.
+    pub fn with_reference_only_profiles(&self, input: &str) -> Result<Self, HighTemperatureError> {
+        let doc: Document = toml::from_str(input)?;
+        if doc.schema_version != 1
+            || doc.species.is_empty()
+            || [&doc.source, &doc.accessed, &doc.license_note]
+                .iter()
+                .any(|x| x.trim().is_empty())
+        {
+            return Err(HighTemperatureError::Invalid(
+                "profile supplement provenance".into(),
+            ));
+        }
+        let elements =
+            ElementTable::builtin().map_err(|e| HighTemperatureError::Invalid(e.to_string()))?;
+        let mut out = self.clone();
+        let mut seen = BTreeMap::new();
+        for row in doc.species {
+            let (id, species, entry) = parse_row(row, &elements, &mut seen, &out.ids, |s| {
+                self.get(s).map(|x| x.reference.clone())
+            })?;
+            let old = self.get(&species).ok_or_else(|| {
+                HighTemperatureError::Invalid("profile requires existing species".into())
+            })?;
+            if !old.shomate.is_empty() || !old.table.is_empty() || old.constant_cp_range.is_some() {
+                return Err(HighTemperatureError::Invalid(format!(
+                    "cannot replace existing temperature profile: {id}"
+                )));
+            }
+            out.entries.insert(species, entry);
+        }
+        out.source = format!("{} | reference profiles: {}", out.source, doc.source);
+        Ok(out)
+    }
     pub fn by_id(&self, id: &str) -> Option<&TemperatureEntry> {
         self.ids.get(id).and_then(|s| self.get(s))
     }
