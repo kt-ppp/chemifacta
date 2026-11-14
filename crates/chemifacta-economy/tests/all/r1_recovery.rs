@@ -302,11 +302,21 @@ fn condition_cost_and_heat_capacity_are_shared_with_the_quote_at_every_size() {
         assert!(q.product_kg_per_day <= q.capacity.heat_limit_kg_per_day);
         assert!(q.product_kg_per_day <= q.capacity.volume_limit_kg_per_day);
         assert!(q.product_kg_per_day <= q.capacity.recovery_volume_limit_kg_per_day.unwrap());
+        // PROC5b.1 A1: the live-steam engine house is sized to its duty at
+        // the design flow and is no longer one of the rated heat units.
+        assert!(
+            q.capacity
+                .direct_heat_equipment
+                .as_ref()
+                .unwrap()
+                .iter()
+                .any(|u| u.unit == "ammonia-stripper" && u.duty_watts > 0.0)
+        );
         assert!(
             q.capacity
                 .unit_heat_limits
                 .iter()
-                .any(|u| u.unit == "ammonia-stripper")
+                .all(|u| u.unit != "ammonia-stripper")
         );
         for limit in &q.capacity.unit_heat_limits {
             assert!(q.product_kg_per_day <= limit.product_kg_per_day);

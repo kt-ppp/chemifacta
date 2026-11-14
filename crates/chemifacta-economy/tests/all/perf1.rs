@@ -87,6 +87,31 @@ fn current_fixture(component: &str, count: usize) -> Vec<u8> {
         unpack(delta, &first)
     }
 }
+/// PROC5b.1 (`8061b5f`): flow-sized purification, before the A1 direct-heat
+/// rule and the C1 residual guard. Kept byte for byte for migration tests.
+pub(super) fn proc5b1_fixture(component: &str, count: usize) -> Vec<u8> {
+    let (base, delta): (&[u8], &[u8]) = match component {
+        "world" => (
+            include_bytes!("../fixtures/proc5b1/world-1.json.pf1"),
+            include_bytes!("../fixtures/proc5b1/world-10.json.pf1"),
+        ),
+        "runtime" => (
+            include_bytes!("../fixtures/proc5b1/runtime-1.json.pf1"),
+            include_bytes!("../fixtures/proc5b1/runtime-10.json.pf1"),
+        ),
+        "economy" => (
+            include_bytes!("../fixtures/proc5b1/economy-1.json.pf1"),
+            include_bytes!("../fixtures/proc5b1/economy-10.json.pf1"),
+        ),
+        _ => panic!("PROC5b.1 fixture component"),
+    };
+    let first = unpack(base, &[]);
+    if count == 1 {
+        first
+    } else {
+        unpack(delta, &first)
+    }
+}
 pub(super) fn fixed_vessel_fixture(component: &str, count: usize) -> Vec<u8> {
     let (base, delta): (&[u8], &[u8]) = match component {
         "world" => (

@@ -140,7 +140,9 @@ fn raw_construction_cost(
 }
 
 /// The actual design's purification cylinders replace the uniform aggregate
-/// node and its added filter. Pure/legacy plans retain the exact old sum.
+/// node and its added filter. PROC5b.1 (A1): each directly fired or
+/// live-steam unit's uniform cylinder is replaced by its duty-sized one.
+/// Pure/legacy plans without either retain the exact old sum.
 pub fn construction_cost_with_purification(
     computational_units: u64,
     route: SodaRoute,
@@ -148,9 +150,12 @@ pub fn construction_cost_with_purification(
     dimensions: Dimensions,
     model: &ProcessModel,
     equipment: Option<&PurificationEquipment>,
+    direct_heat: &[DirectHeatEquipment],
 ) -> Result<f64, IndustryError> {
     if !purification_active(route, settings) {
         require(equipment.is_none(), "unexpected purification equipment")?;
+    }
+    if !purification_active(route, settings) && direct_heat.is_empty() {
         return estimated_construction_cost(
             computational_units,
             route,
@@ -159,15 +164,86 @@ pub fn construction_cost_with_purification(
             model,
         );
     }
-    let equipment = equipment
-        .ok_or_else(|| IndustryError::Invalid("missing sized purification equipment".into()))?;
     let uniform = dimensions
         .equipment_cost(model)
         .map_err(|e| IndustryError::Invalid(e.to_string()))?;
-    let raw = raw_construction_cost(computational_units, route, settings, dimensions, model)?
-        - equipment.vessel_equivalents as f64 * uniform
-        + equipment.raw_m7_cost(model)?;
+    let mut raw = raw_construction_cost(computational_units, route, settings, dimensions, model)?;
+    if purification_active(route, settings) {
+        let equipment = equipment
+            .ok_or_else(|| IndustryError::Invalid("missing sized purification equipment".into()))?;
+        raw = raw - equipment.vessel_equivalents as f64 * uniform + equipment.raw_m7_cost(model)?;
+    }
+    for unit in direct_heat {
+        raw = raw - uniform + unit.raw_m7_cost(model)?;
+    }
     CapitalSettings::bundled()?.cost(raw)
+}
+
+/// PROC5b.1 (A1, coordinator msg_3624a91f63e7): a unit heated by direct
+/// firing or live steam (the engine house's boiler and still, lime kiln,
+/// salt-cake and black-ash furnaces). Its duty does not pass a vessel wall,
+/// so the factory's bottom-area heat envelope does not cap it. The unit is
+/// sized to its duty at the design flow with the same envelope,
+/// `A = Q / (U ΔT)`, a cylinder of that bottom area with the size's base
+/// height and fill (volume proportional to the duty, as the uniform cylinders'
+/// volume is to the design factor), priced by the existing M7 0.6 power rule. [Provisional]: not a
+/// measured boiler, kiln or furnace rating or price.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DirectHeatEquipment {
+    pub unit: String,
+    pub duty_watts: f64,
+    pub heating_area_m2: f64,
+    pub diameter_m: f64,
+    pub height_m: f64,
+    pub fill_fraction: f64,
+}
+impl DirectHeatEquipment {
+    pub fn for_duty(
+        unit: &str,
+        duty_watts: f64,
+        heat_flux_w_m2: f64,
+        size: Dimensions,
+    ) -> Result<Self, IndustryError> {
+        require(
+            !unit.is_empty()
+                && duty_watts.is_finite()
+                && duty_watts > 0.0
+                && heat_flux_w_m2.is_finite()
+                && heat_flux_w_m2 > 0.0,
+            "finite positive direct-heat duty and envelope required",
+        )?;
+        let heating_area_m2 = duty_watts / heat_flux_w_m2;
+        let diameter_m = (4.0 * heating_area_m2 / std::f64::consts::PI).sqrt();
+        let equipment = Self {
+            unit: unit.to_owned(),
+            duty_watts,
+            heating_area_m2,
+            diameter_m,
+            height_m: size.height_m,
+            fill_fraction: size.fill_fraction,
+        };
+        equipment
+            .dimensions()
+            .validate()
+            .map_err(|e| IndustryError::Invalid(e.to_string()))?;
+        Ok(equipment)
+    }
+    pub fn dimensions(&self) -> Dimensions {
+        Dimensions {
+            diameter_m: self.diameter_m,
+            height_m: self.height_m,
+            fill_fraction: self.fill_fraction,
+        }
+    }
+    pub fn raw_m7_cost(&self, model: &ProcessModel) -> Result<f64, IndustryError> {
+        self.dimensions()
+            .equipment_cost(model)
+            .map_err(|e| IndustryError::Invalid(e.to_string()))
+    }
+    pub fn installed_cost_silver(&self, model: &ProcessModel) -> Result<f64, IndustryError> {
+        CapitalSettings::bundled()?.cost(self.raw_m7_cost(model)?)
+    }
 }
 
 pub fn purification_active(route: SodaRoute, settings: &SodaSettings) -> bool {

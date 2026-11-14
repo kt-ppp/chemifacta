@@ -68,9 +68,25 @@ fn both_routes_and_recovery_states_use_identical_cost_rules_at_representative_si
                 calculation::measure(&region, &runtime, &map, &site, node, route, 0.80).unwrap();
             let after =
                 calculation::measure(&region, &runtime, &map, &site, node, route, 0.995).unwrap();
-            assert_eq!(
-                before.quote.construction_silver,
-                after.quote.construction_silver
+            // PROC5b.1 A1: the directly fired / live-steam units are sized to
+            // their duty, which follows the chemistry; every other part of
+            // the construction rule is identical for both recovery states.
+            let model = chemifacta_process::ProcessModel::soda().unwrap();
+            let direct = |q: &chemifacta_economy::regional::FactoryQuote| {
+                q.capacity
+                    .direct_heat_equipment
+                    .as_ref()
+                    .unwrap()
+                    .iter()
+                    .map(|d| d.installed_cost_silver(&model).unwrap())
+                    .sum::<f64>()
+            };
+            assert!(
+                (before.quote.construction_silver as f64
+                    - direct(&before.quote)
+                    - (after.quote.construction_silver as f64 - direct(&after.quote)))
+                .abs()
+                    <= 2.0
             );
             assert_eq!(before.expenses.labor, after.expenses.labor);
             for case in [&before, &after] {

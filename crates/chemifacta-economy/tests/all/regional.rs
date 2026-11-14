@@ -525,13 +525,21 @@ fn pilot_quote_uses_actual_flowsheet_dimensions_and_requires_financing() {
         )
         .unwrap();
     // Thirty-one standard 1 m cylinders plus the two flow-sized purification
-    // cylinders. This still guards the former accidental LAB replacement.
+    // cylinders. PROC5b.1 A1: the engine house and lime kiln of those 31 are
+    // duty-sized instead. This still guards the former LAB replacement.
     assert_eq!(quote.equipment_count, 33);
+    let model = chemifacta_process::ProcessModel::soda().unwrap();
     let equipment = quote.capacity.purification_equipment.as_ref().unwrap();
-    let raw_m7 = 31.0 * (std::f64::consts::PI / 4.0).powf(0.6) * 1000.0
-        + equipment
-            .raw_m7_cost(&chemifacta_process::ProcessModel::soda().unwrap())
-            .unwrap();
+    let direct = quote.capacity.direct_heat_equipment.as_ref().unwrap();
+    let mut units: Vec<_> = direct.iter().map(|d| d.unit.as_str()).collect();
+    units.sort_unstable();
+    assert_eq!(units, ["ammonia-stripper", "lime-kiln"]);
+    let raw_m7 = (31 - direct.len()) as f64 * (std::f64::consts::PI / 4.0).powf(0.6) * 1000.0
+        + equipment.raw_m7_cost(&model).unwrap()
+        + direct
+            .iter()
+            .map(|d| d.raw_m7_cost(&model).unwrap())
+            .sum::<f64>();
     let calibrated = chemifacta_industry::capital::CapitalSettings::bundled()
         .unwrap()
         .cost(raw_m7)

@@ -3,8 +3,8 @@
   "economy": "legacy archive schema2",
   "parts": {
     "planet": [
-      24642072,
-      "52cac8066b09309213ad9c00503828eaa50cb63e6e7f70f13af2fbea5050197f"
+      24644640,
+      "c1b08cd72a39f7b0bd7b81c52037acabfce5d45aeeaa5857e8fb38d26dabc207"
     ],
     "planet.config": [
       6197,
@@ -76,11 +76,11 @@
     ],
     "planet.economy": [
       1762632,
-      "1f47e617c59d65b6c5dfd45ef04b257f4545ddb685bd817e7cea0add1e030eb6"
+      "622ad9ec99a17aea9dd6377340ee63325e8f08faa952beb47ba6934a39a86abc"
     ],
     "planet.economy.commands": [
       835832,
-      "2a09b82331adcc073e4b295f1a94e097ec72d43f0e8aae2cb48c2156c9d322f9"
+      "36f2b31c6809b380504105005b5afe5531d3073573863edfe10f86240597fb01"
     ],
     "planet.economy.config": [
       1801,
@@ -180,7 +180,7 @@
     ],
     "planet.economy.state": [
       923862,
-      "d6b99959c539aa5605262fc7183f56ac6c26bcd6a87b1eeddbc8f7585de6f8bf"
+      "545817a41430d33e75d90e75a8d820a116f90a485864c71fc9886c5691aca9de"
     ],
     "planet.economy.state.cities": [
       3479,
@@ -612,7 +612,7 @@
     ],
     "planet.economy.state.funds": [
       8,
-      "861a1aa7768639c7dfa2155fdec54c59573251acb357479f3c3dc03f040b468e"
+      "cee644f4430914d9ea7f79f3d747a36d8d547a617d17fd71b28be0ccc9e9c477"
     ],
     "planet.economy.state.generator": [
       36,
@@ -628,7 +628,7 @@
     ],
     "planet.economy.state.gross_expenses": [
       7,
-      "ef05757886dea4af6e859eb41ce9ca955159c722e9c589d35247603f3ae033eb"
+      "27b9a5f07209efbf3773a66b611133d09d9505e3ce112e69bc2a2b6a679e5810"
     ],
     "planet.economy.state.gross_income": [
       9,
@@ -636,7 +636,7 @@
     ],
     "planet.economy.state.ledger": [
       822354,
-      "8052dcbf518b66fd89dabc42192116079f307bb3e78c02f7719a48a047af73fe"
+      "ac6ba0560b2dbb05623eef194bb4e923d6785c848cdd689f1df6dcb8777cab33"
     ],
     "planet.economy.state.market": [
       172,
@@ -943,36 +943,36 @@
       "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
     ],
     "planet.regions": [
-      22871535,
-      "31cde0a69a0747ff53c5100bec32c2bcdb1a3465105dec9faf6e48d331373b37"
+      22874103,
+      "fdabada68679b0f1f607bda779f6678c85b716b9d2466c1d6ea27aeec006b831"
     ],
     "planet.regions.1": [
-      3990663,
-      "59f608b5588f9231f81a5c461cf87b4a81e4a18e9b1d08afc3112a28661a12f0"
+      3991531,
+      "6c7dbb5a2c2541dde7cfa250289cb7e9d7f503affa6cc95820f2cef15ddd131f"
     ],
     "planet.regions.1.number": [
       1,
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ],
     "planet.regions.1.runtime": [
-      2920525,
-      "e9038e18c283b2c89367cc2e51892ecfdb3ad90d28ae51add031bc172bc11687"
+      2921393,
+      "d8ea2e5a6bf6ed76c6cb53a5bf8f30c4ba51bd9a4305cea0d025bbd439da8745"
     ],
     "planet.regions.1.runtime.runtime": [
-      2920501,
-      "23b44c6b5033817f90cf95d974ca14950562cb42052e3c4639392724a72dbfb4"
+      2921369,
+      "5f021a3144a087b94b7747fd90fc9fdb91e62fb791bad3636393e4d9fb292f36"
     ],
     "planet.regions.1.runtime.runtime.day": [
       3,
       "c75de23d89df36ba921287616ee8edb4c986e328a78e033e57c1e5e2b59c838e"
     ],
     "planet.regions.1.runtime.runtime.environment": [
-      2722712,
-      "5019b5ad0f7f5ba4fe399600ddfbc1b1808b3312e92e57edf7e8895a42bcdbfb"
+      2722717,
+      "bb3422a8f7c5602ff0fda290a96506a566d67c16220cad0e113a8fadaeac0ac5"
     ],
     "planet.regions.1.runtime.runtime.environment.state": [
-      2722690,
-      "eabf946f29b9b49c1120da82483a57e6646455d63b57211b37a8ca4bb2769806"
+      2722695,
+      "1d03abeb967a8c330389537267fc53c37aa54da3bbc8b92377fdec85847a7f10"
     ],
     "planet.regions.1.runtime.runtime.environment.state.air_bits": [
       210,
@@ -1015,8 +1015,8 @@
       "d38792623023d6650e52719ec6dee062112173f53b6977e46399f47c439f1a3d"
     ],
     "planet.regions.1.runtime.runtime.environment.state.stocks": [
-      348657,
-      "576da0708bd350397da07c96aef610dc4ebc2c27108188b71cb23f1f62f13272"
+      348662,
+      "dead89f882a743d79dacce8a7ca8cf8f74d4d69a247305397cae89c39789c323"
     ],
     "planet.regions.1.runtime.runtime.environment.state.surfaces": [
       853260,
@@ -1048,31 +1048,31 @@
     ],
     "planet.regions.1.runtime.runtime.external_inputs": [
       208,
-      "ebd25fef573f36637f53934d8035ca94bfe87d70a662a3183c9088397f7d3d9a"
+      "961b661e43451f8f0f1e0300e3ac8aeab4d55df5c45f768e77d4b723b1db46aa"
     ],
     "planet.regions.1.runtime.runtime.factories": [
-      37448,
-      "744889d94f41b4341e68c55b6631f099f490c0dce6ead1cbb727ba6ce5cd7738"
+      38310,
+      "70eb50bfab2c2667c628ef05cd61f11c31604390038f12c97cb3864930f05192"
     ],
     "planet.regions.1.runtime.runtime.factories.2": [
-      14076,
-      "bc42f3a521da25e750e661083651aa0ccd975e33df06f0c3f124844a295a76e5"
+      14484,
+      "36741f6c4c86f804aa120f96c202af087d2c8ab7f5560d98c09aa3605ed5bdd1"
     ],
     "planet.regions.1.runtime.runtime.factories.2.brine_purification": [
       699,
-      "45c661b6ac330f5c70baa422ad07a476f793373cc07f76a66f17535450649e7d"
+      "a97f8022be6d87d110c9c05d2c227833c335202cf900a6a416d46681371732e0"
     ],
     "planet.regions.1.runtime.runtime.factories.2.brine_purification.charge_uncertainty_c_per_mol_nacl": [
-      22,
-      "117d402589c231d0506b6a1d974c821cebbe56f3650d12af4dea3cb7f89fa1b0"
+      21,
+      "2610fc389df39d86ec49c10d0c5c435a0854d82582c640609bf36a765e3e0279"
     ],
     "planet.regions.1.runtime.runtime.factories.2.brine_purification.conditions": [
       261,
       "9ad78e4fb60327d620a41eb695ae3cdec8664d930d7ad15fe3e16b9cb6ba2924"
     ],
     "planet.regions.1.runtime.runtime.factories.2.brine_purification.extra_components_kg_per_kg_nacl": [
-      252,
-      "914f12cf2c65d71b0da838d3196cc5f86663745874ef444b4bdc03b7ce674a06"
+      253,
+      "e3342bc428d11973279bd76907a20e3c9e3990781bf621794ff392884d81ae8a"
     ],
     "planet.regions.1.runtime.runtime.factories.2.brine_purification.impurities_kg_per_kg_nacl": [
       48,
@@ -1083,36 +1083,40 @@
       "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     "planet.regions.1.runtime.runtime.factories.2.capacity": [
-      1267,
-      "6ac029cacd9278ef1ee7dd20441736ec4e195e209aeee5d9496aea32ae3cb36c"
+      1321,
+      "fda1edcc540c1d787616b88e8dfe7526ca8dd19ceba017088cabbb6c8a4772b4"
     ],
     "planet.regions.1.runtime.runtime.factories.2.capacity.design_limit_kg_per_day": [
       17,
-      "34669bd3f5334afc1a8cf252ea14b3574181951b249f6e43e3e72f7c09359d59"
+      "82edab2d3023386e5da2b99bf303dd826794d0fe88c13c35ce54619c6a77f677"
+    ],
+    "planet.regions.1.runtime.runtime.factories.2.capacity.direct_heat_equipment": [
+      324,
+      "f0bb92b2805d66afeaabe60e6610b97a07382cab7e6add18e078bd717eebcb8c"
     ],
     "planet.regions.1.runtime.runtime.factories.2.capacity.heat_limit_kg_per_day": [
-      17,
-      "229a691a9240865a5d0b4dba5db9082d434d6595b8a264330aafa9385eff8a94"
+      18,
+      "b0be61e57cf104dd6979b874fc713437d6f4cfeb39c98274da571978341c8b74"
     ],
     "planet.regions.1.runtime.runtime.factories.2.capacity.product_kg_per_day": [
       17,
-      "34669bd3f5334afc1a8cf252ea14b3574181951b249f6e43e3e72f7c09359d59"
+      "82edab2d3023386e5da2b99bf303dd826794d0fe88c13c35ce54619c6a77f677"
     ],
     "planet.regions.1.runtime.runtime.factories.2.capacity.purification_equipment": [
       355,
-      "9e9642ed95f838117375faadb5d40d6cf0226bb5d8937e0d25d1e82e0e4e4c5a"
+      "fd0d412c02f885027524f4a1e628d703dd39237de61d6c4c76315e4b05f112ef"
     ],
     "planet.regions.1.runtime.runtime.factories.2.capacity.thermal_bottleneck": [
-      11,
-      "bf6f25e1978c51790d49900c5a1ccff96d6c558dc5f75e12a044487b73a9024f"
+      18,
+      "66605a24e1a994e259af3c88c1d0aa99b0ec40242fb00d3587aef7771454ad91"
     ],
     "planet.regions.1.runtime.runtime.factories.2.capacity.unit_heat_limits": [
-      626,
-      "a67dec7f6add0548e384b3c6da7875ecad530b87c989b222bfda9a6c89ff5d54"
+      323,
+      "568dd2a983ce1e506d5e323f897007ba68dd22aa60bdd749e9bb23369d7e42e1"
     ],
     "planet.regions.1.runtime.runtime.factories.2.capacity.volume_limit_kg_per_day": [
       17,
-      "e5413402bd5ecdb93fa509b1c18d03c7fa15d253cc9800620254ab87fa139b5a"
+      "0573dda4fa59addbb5d9582a157eb0369feaff477c2cd91250a35459068fff82"
     ],
     "planet.regions.1.runtime.runtime.factories.2.capacity.wet_bottleneck": [
       19,
@@ -1139,8 +1143,8 @@
       "c6f3ac57944a531490cd39902d0f777715fd005efac9a30622d5f5205e7f6894"
     ],
     "planet.regions.1.runtime.runtime.factories.2.feeds": [
-      9007,
-      "35af2933f66e6c9a0b425da7aeaaaadcb314a7dc96539fe88914faea255d2345"
+      9008,
+      "871ab112ac870fe29edcaf6c5850adc8511cd74d1e9e67f5475f27703fa98322"
     ],
     "planet.regions.1.runtime.runtime.factories.2.id": [
       1,
@@ -1152,43 +1156,43 @@
     ],
     "planet.regions.1.runtime.runtime.factories.2.operating_silver_per_day": [
       3,
-      "fc9e91cc78e1817d80b4ba8c2dc9a638d0c57959825ee34f5e3d7688ad80dfb9"
+      "8b5551ea922dd24625c45051c64adb50fdff91fecdf5327a02c7b0be3933965e"
     ],
     "planet.regions.1.runtime.runtime.factories.2.outputs": [
       2199,
-      "85c460b6ec53164869e27054630e8f05e7ba1df610c4bf71c84ac7f0dcbf6ca2"
+      "c69925bbec471c1afc3a1c66ecd7e07a881a32cc3400240a43011debcd500e71"
     ],
     "planet.regions.1.runtime.runtime.factories.2.outputs.ammonia-stripper:flue": [
       68,
-      "cc9ab9d63f6c53395e7afe7ce17f19930ed5f358b377997e74d70a021c171429"
+      "7316eaa41846953bb2e0e816092ec807cb586010b2e8c69bdf0a0c802094c378"
     ],
     "planet.regions.1.runtime.runtime.factories.2.outputs.bicarbonate-kiln:flue": [
       67,
-      "d4b1bfcf74d1869df320cbb17fdad4394389e93c0c1946c84553b59aa464207b"
+      "6a9fa30c46f71d694f5f5add9baa5be5251eaed0477f483c3a1f934266ff2c48"
     ],
     "planet.regions.1.runtime.runtime.factories.2.outputs.cacl2-effluent": [
       819,
-      "2b1fbe0309ec6287443861e60db0a7c2f1f95f53073a8e9b38b1e969f08bcf75"
+      "5e8a9a486912158885b25d3ed873f2886e177b04dcf794028a27d5c7a6a74996"
     ],
     "planet.regions.1.runtime.runtime.factories.2.outputs.calciner-water": [
       70,
-      "8e87fbd2e83c474b07a5e5be15c55f953b80e5777a2b073817a1f7b96d26e47b"
+      "8a6f515bed2aba53230636709c2ba532383dc80d4bcf3078f7da91334ee2de78"
     ],
     "planet.regions.1.runtime.runtime.factories.2.outputs.lime-kiln:flue": [
       67,
-      "4b135537ab47bca9ce35f6319a6e320fb2a6c191f8f03e3ae795df1c167d24b4"
+      "46e7b0d9b1c9d65efaefcd74e75b704cf7a7de9a6739a79e886fb5df7e4b67d1"
     ],
     "planet.regions.1.runtime.runtime.factories.2.outputs.process-co2-emission": [
       67,
-      "87f11755f364f304b9bb013d6b996435df90f3e3e29981e567b596f18546cb7a"
+      "36fdeef5c3654d19b843b675a3162197ea04efa1c2d624cb24acff50bc34a19f"
     ],
     "planet.regions.1.runtime.runtime.factories.2.outputs.product": [
       139,
-      "9a4895ef2b2ba3d3a2cc85766cada6927936f65998b13148340682797caa9ed3"
+      "b104872598151a13b8657560f77c8d045dbbb6224cc33b255bdbc1a35386670e"
     ],
     "planet.regions.1.runtime.runtime.factories.2.outputs.purification-sludge": [
       739,
-      "b98e95ecc2fb834a484b4956f1edeaa5d8f1f70159269edd15cf79a87e461439"
+      "72c5477efe482e7432929cd9c78038d84da12a6dca7f875539255d7a7feeeede"
     ],
     "planet.regions.1.runtime.runtime.factories.2.position": [
       25,
@@ -1208,19 +1212,23 @@
     ],
     "planet.regions.1.runtime.runtime.factories.2.product_kg_per_day": [
       17,
-      "34669bd3f5334afc1a8cf252ea14b3574181951b249f6e43e3e72f7c09359d59"
+      "82edab2d3023386e5da2b99bf303dd826794d0fe88c13c35ce54619c6a77f677"
     ],
     "planet.regions.1.runtime.runtime.factories.2.purification_installation": [
-      393,
-      "157df878af62232388a2b035af0c085dea9ddf400127ba31e5cc640d378dbc74"
+      746,
+      "872eab0d85931a0fc64042670e21484ee8dda114347124cf10fecf4ce1d809ff"
     ],
     "planet.regions.1.runtime.runtime.factories.2.purification_installation.construction_silver": [
       6,
-      "bfd46c8ed925fc039d83caceec37c3835fe5e59e24569e809b67d59ad954e28d"
+      "6ab0aefa8f72613f57573636dcc3a196bee9fdbdca971f634bb53813e72c20da"
+    ],
+    "planet.regions.1.runtime.runtime.factories.2.purification_installation.direct_heat_equipment": [
+      323,
+      "a6d14dc09442ba90f5c19be73a4209bcafbc32685d8d8655084b7270d5a2818a"
     ],
     "planet.regions.1.runtime.runtime.factories.2.purification_installation.equipment": [
-      350,
-      "a1dc624296faf60153ac2201209db708f3b8cab1e169a0ca3adef9009f9f5369"
+      355,
+      "f22ffb5fca9db33472cf53e4a629c48946b971bbd874ba065600dcfcb08e27d8"
     ],
     "planet.regions.1.runtime.runtime.factories.2.settings": [
       56,
@@ -1251,20 +1259,24 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.1.runtime.runtime.factories.4": [
-      9280,
-      "80b770fce3332e5762bd157470d957511c0fde03682c67a1e8cc118f93ff1cb0"
+      9326,
+      "6c687d3e552e008b96cd758f0ae33d0764853f459719847ff302739bb80c2015"
     ],
     "planet.regions.1.runtime.runtime.factories.4.byproducts": [
       2,
       "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     "planet.regions.1.runtime.runtime.factories.4.capacity": [
-      882,
-      "ffc6f7fe5d41c4cb54624e63a72e0296aa518c0de7249f8356943a1cdb665139"
+      928,
+      "b879e3bb480b22880b7d59add11718cf085fe380f28519a65e8507ef13660ff7"
     ],
     "planet.regions.1.runtime.runtime.factories.4.capacity.design_limit_kg_per_day": [
       17,
       "b1eea1e6c740e3c20f1f2e0d57dc0aa94c19c3cad98226635028b55b1cec6c8a"
+    ],
+    "planet.regions.1.runtime.runtime.factories.4.capacity.direct_heat_equipment": [
+      335,
+      "3c6e9162961049d7baa7e31e85b9ffaa09576da6e72a2e59cb2ca4f9159329e3"
     ],
     "planet.regions.1.runtime.runtime.factories.4.capacity.heat_limit_kg_per_day": [
       17,
@@ -1279,8 +1291,8 @@
       "b3161b25ba5d16d0371711fd0a8ee1709617d30c09630db56f92602fa5355f5f"
     ],
     "planet.regions.1.runtime.runtime.factories.4.capacity.unit_heat_limits": [
-      630,
-      "7bd38e850f889db7a1dfad77e101d7eceabbbb86f9ec6e09f6be7a50dea6eb70"
+      316,
+      "10bc44d95930d89f21fba4f4407bd7db87b343dd8f15197fa8f9ece1fe9ea58f"
     ],
     "planet.regions.1.runtime.runtime.factories.4.capacity.volume_limit_kg_per_day": [
       18,
@@ -1419,24 +1431,24 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.1.runtime.runtime.factories.6": [
-      14076,
-      "8b873796be4f6fdce450cbc885b479619a6272b58467e3e3c1c438316e0ccb75"
+      14484,
+      "164b6517c01d3fd3c04b1be0af8e895ba7c2fac0e4d531e0fd574f5fb4f2cc91"
     ],
     "planet.regions.1.runtime.runtime.factories.6.brine_purification": [
       699,
-      "45c661b6ac330f5c70baa422ad07a476f793373cc07f76a66f17535450649e7d"
+      "a97f8022be6d87d110c9c05d2c227833c335202cf900a6a416d46681371732e0"
     ],
     "planet.regions.1.runtime.runtime.factories.6.brine_purification.charge_uncertainty_c_per_mol_nacl": [
-      22,
-      "117d402589c231d0506b6a1d974c821cebbe56f3650d12af4dea3cb7f89fa1b0"
+      21,
+      "2610fc389df39d86ec49c10d0c5c435a0854d82582c640609bf36a765e3e0279"
     ],
     "planet.regions.1.runtime.runtime.factories.6.brine_purification.conditions": [
       261,
       "9ad78e4fb60327d620a41eb695ae3cdec8664d930d7ad15fe3e16b9cb6ba2924"
     ],
     "planet.regions.1.runtime.runtime.factories.6.brine_purification.extra_components_kg_per_kg_nacl": [
-      252,
-      "914f12cf2c65d71b0da838d3196cc5f86663745874ef444b4bdc03b7ce674a06"
+      253,
+      "e3342bc428d11973279bd76907a20e3c9e3990781bf621794ff392884d81ae8a"
     ],
     "planet.regions.1.runtime.runtime.factories.6.brine_purification.impurities_kg_per_kg_nacl": [
       48,
@@ -1447,36 +1459,40 @@
       "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     "planet.regions.1.runtime.runtime.factories.6.capacity": [
-      1267,
-      "6ac029cacd9278ef1ee7dd20441736ec4e195e209aeee5d9496aea32ae3cb36c"
+      1321,
+      "fda1edcc540c1d787616b88e8dfe7526ca8dd19ceba017088cabbb6c8a4772b4"
     ],
     "planet.regions.1.runtime.runtime.factories.6.capacity.design_limit_kg_per_day": [
       17,
-      "34669bd3f5334afc1a8cf252ea14b3574181951b249f6e43e3e72f7c09359d59"
+      "82edab2d3023386e5da2b99bf303dd826794d0fe88c13c35ce54619c6a77f677"
+    ],
+    "planet.regions.1.runtime.runtime.factories.6.capacity.direct_heat_equipment": [
+      324,
+      "f0bb92b2805d66afeaabe60e6610b97a07382cab7e6add18e078bd717eebcb8c"
     ],
     "planet.regions.1.runtime.runtime.factories.6.capacity.heat_limit_kg_per_day": [
-      17,
-      "229a691a9240865a5d0b4dba5db9082d434d6595b8a264330aafa9385eff8a94"
+      18,
+      "b0be61e57cf104dd6979b874fc713437d6f4cfeb39c98274da571978341c8b74"
     ],
     "planet.regions.1.runtime.runtime.factories.6.capacity.product_kg_per_day": [
       17,
-      "34669bd3f5334afc1a8cf252ea14b3574181951b249f6e43e3e72f7c09359d59"
+      "82edab2d3023386e5da2b99bf303dd826794d0fe88c13c35ce54619c6a77f677"
     ],
     "planet.regions.1.runtime.runtime.factories.6.capacity.purification_equipment": [
       355,
-      "9e9642ed95f838117375faadb5d40d6cf0226bb5d8937e0d25d1e82e0e4e4c5a"
+      "fd0d412c02f885027524f4a1e628d703dd39237de61d6c4c76315e4b05f112ef"
     ],
     "planet.regions.1.runtime.runtime.factories.6.capacity.thermal_bottleneck": [
-      11,
-      "bf6f25e1978c51790d49900c5a1ccff96d6c558dc5f75e12a044487b73a9024f"
+      18,
+      "66605a24e1a994e259af3c88c1d0aa99b0ec40242fb00d3587aef7771454ad91"
     ],
     "planet.regions.1.runtime.runtime.factories.6.capacity.unit_heat_limits": [
-      626,
-      "a67dec7f6add0548e384b3c6da7875ecad530b87c989b222bfda9a6c89ff5d54"
+      323,
+      "568dd2a983ce1e506d5e323f897007ba68dd22aa60bdd749e9bb23369d7e42e1"
     ],
     "planet.regions.1.runtime.runtime.factories.6.capacity.volume_limit_kg_per_day": [
       17,
-      "e5413402bd5ecdb93fa509b1c18d03c7fa15d253cc9800620254ab87fa139b5a"
+      "0573dda4fa59addbb5d9582a157eb0369feaff477c2cd91250a35459068fff82"
     ],
     "planet.regions.1.runtime.runtime.factories.6.capacity.wet_bottleneck": [
       19,
@@ -1503,8 +1519,8 @@
       "c6f3ac57944a531490cd39902d0f777715fd005efac9a30622d5f5205e7f6894"
     ],
     "planet.regions.1.runtime.runtime.factories.6.feeds": [
-      9007,
-      "35af2933f66e6c9a0b425da7aeaaaadcb314a7dc96539fe88914faea255d2345"
+      9008,
+      "871ab112ac870fe29edcaf6c5850adc8511cd74d1e9e67f5475f27703fa98322"
     ],
     "planet.regions.1.runtime.runtime.factories.6.id": [
       1,
@@ -1516,43 +1532,43 @@
     ],
     "planet.regions.1.runtime.runtime.factories.6.operating_silver_per_day": [
       3,
-      "fc9e91cc78e1817d80b4ba8c2dc9a638d0c57959825ee34f5e3d7688ad80dfb9"
+      "8b5551ea922dd24625c45051c64adb50fdff91fecdf5327a02c7b0be3933965e"
     ],
     "planet.regions.1.runtime.runtime.factories.6.outputs": [
       2199,
-      "85c460b6ec53164869e27054630e8f05e7ba1df610c4bf71c84ac7f0dcbf6ca2"
+      "c69925bbec471c1afc3a1c66ecd7e07a881a32cc3400240a43011debcd500e71"
     ],
     "planet.regions.1.runtime.runtime.factories.6.outputs.ammonia-stripper:flue": [
       68,
-      "cc9ab9d63f6c53395e7afe7ce17f19930ed5f358b377997e74d70a021c171429"
+      "7316eaa41846953bb2e0e816092ec807cb586010b2e8c69bdf0a0c802094c378"
     ],
     "planet.regions.1.runtime.runtime.factories.6.outputs.bicarbonate-kiln:flue": [
       67,
-      "d4b1bfcf74d1869df320cbb17fdad4394389e93c0c1946c84553b59aa464207b"
+      "6a9fa30c46f71d694f5f5add9baa5be5251eaed0477f483c3a1f934266ff2c48"
     ],
     "planet.regions.1.runtime.runtime.factories.6.outputs.cacl2-effluent": [
       819,
-      "2b1fbe0309ec6287443861e60db0a7c2f1f95f53073a8e9b38b1e969f08bcf75"
+      "5e8a9a486912158885b25d3ed873f2886e177b04dcf794028a27d5c7a6a74996"
     ],
     "planet.regions.1.runtime.runtime.factories.6.outputs.calciner-water": [
       70,
-      "8e87fbd2e83c474b07a5e5be15c55f953b80e5777a2b073817a1f7b96d26e47b"
+      "8a6f515bed2aba53230636709c2ba532383dc80d4bcf3078f7da91334ee2de78"
     ],
     "planet.regions.1.runtime.runtime.factories.6.outputs.lime-kiln:flue": [
       67,
-      "4b135537ab47bca9ce35f6319a6e320fb2a6c191f8f03e3ae795df1c167d24b4"
+      "46e7b0d9b1c9d65efaefcd74e75b704cf7a7de9a6739a79e886fb5df7e4b67d1"
     ],
     "planet.regions.1.runtime.runtime.factories.6.outputs.process-co2-emission": [
       67,
-      "87f11755f364f304b9bb013d6b996435df90f3e3e29981e567b596f18546cb7a"
+      "36fdeef5c3654d19b843b675a3162197ea04efa1c2d624cb24acff50bc34a19f"
     ],
     "planet.regions.1.runtime.runtime.factories.6.outputs.product": [
       139,
-      "9a4895ef2b2ba3d3a2cc85766cada6927936f65998b13148340682797caa9ed3"
+      "b104872598151a13b8657560f77c8d045dbbb6224cc33b255bdbc1a35386670e"
     ],
     "planet.regions.1.runtime.runtime.factories.6.outputs.purification-sludge": [
       739,
-      "b98e95ecc2fb834a484b4956f1edeaa5d8f1f70159269edd15cf79a87e461439"
+      "72c5477efe482e7432929cd9c78038d84da12a6dca7f875539255d7a7feeeede"
     ],
     "planet.regions.1.runtime.runtime.factories.6.position": [
       25,
@@ -1572,19 +1588,23 @@
     ],
     "planet.regions.1.runtime.runtime.factories.6.product_kg_per_day": [
       17,
-      "34669bd3f5334afc1a8cf252ea14b3574181951b249f6e43e3e72f7c09359d59"
+      "82edab2d3023386e5da2b99bf303dd826794d0fe88c13c35ce54619c6a77f677"
     ],
     "planet.regions.1.runtime.runtime.factories.6.purification_installation": [
-      393,
-      "157df878af62232388a2b035af0c085dea9ddf400127ba31e5cc640d378dbc74"
+      746,
+      "872eab0d85931a0fc64042670e21484ee8dda114347124cf10fecf4ce1d809ff"
     ],
     "planet.regions.1.runtime.runtime.factories.6.purification_installation.construction_silver": [
       6,
-      "bfd46c8ed925fc039d83caceec37c3835fe5e59e24569e809b67d59ad954e28d"
+      "6ab0aefa8f72613f57573636dcc3a196bee9fdbdca971f634bb53813e72c20da"
+    ],
+    "planet.regions.1.runtime.runtime.factories.6.purification_installation.direct_heat_equipment": [
+      323,
+      "a6d14dc09442ba90f5c19be73a4209bcafbc32685d8d8655084b7270d5a2818a"
     ],
     "planet.regions.1.runtime.runtime.factories.6.purification_installation.equipment": [
-      350,
-      "a1dc624296faf60153ac2201209db708f3b8cab1e169a0ca3adef9009f9f5369"
+      355,
+      "f22ffb5fca9db33472cf53e4a629c48946b971bbd874ba065600dcfcb08e27d8"
     ],
     "planet.regions.1.runtime.runtime.factories.6.settings": [
       56,
@@ -1616,35 +1636,35 @@
     ],
     "planet.regions.1.runtime.runtime.industrial_ore": [
       45,
-      "d4559302c8fcf8736340b290dac31f19127832b8441f2678e6fec79590c631a7"
+      "6cfeb4e7529a2f174073156164e8f89ed11d5fc97c57674a8a5e57eec1c967a0"
     ],
     "planet.regions.1.runtime.runtime.industrial_ore.C": [
       7,
-      "a92d6c343dc2a35df8d353f4ce20f85e31e2d70418722202a1dc350e4f904786"
+      "0ceb8f782132a6ec8309b6a95df37c67f4f5a1fdace9eb8fc609729721c5c5c3"
     ],
     "planet.regions.1.runtime.runtime.industrial_ore.CaCO3": [
       8,
-      "d261514acee041d19c8e701f2acc72c3b8ee4ef914e9d2309b370475a384de4d"
+      "3e90bc41849777a2c065594d4a8242052cadb8f7dbc20c753898317a2331f9c3"
     ],
     "planet.regions.1.runtime.runtime.industrial_ore.SiO2": [
       7,
-      "88050661b76ab77f9d9a295530258b128d2e9a6792a80a736836c4af8ae89c19"
+      "09b9dacd5e59c7522e9b7bcda487b07df0a978936c05e10c4de27c44ba176129"
     ],
     "planet.regions.1.runtime.runtime.initial_mass": [
       22,
       "b45e21ccf947d8df325083554ceac37b296092694fbbdde1fcd2c2412ed22f36"
     ],
     "planet.regions.1.runtime.runtime.internal_water": [
-      1331,
-      "f2e19c1e03ad890e9d0a8a833c6757126c6ea4463029ce4778a6fb1c9cb8826a"
+      1332,
+      "a2fbed770a1c93565a3d74b1a4121a4810095b4fd6fe24724349b1f85ae27933"
     ],
     "planet.regions.1.runtime.runtime.logistics": [
       158134,
-      "b688f9210e155ce9ba309b9adbc40b9f2ef642c4e6815397ad16cff2a866c3c9"
+      "af8c24d4a7676e5f4a532599a886d11a55b548beb847b230d8abdb916fade542"
     ],
     "planet.regions.1.runtime.runtime.logistics.state": [
       158112,
-      "12d1357e6d402e46f75374c163ab17bdd348170353be9bfabff1b2982481f84a"
+      "37c47b4ae6dae59313980ebf71fdcb4debf73ee72472fe0e587388760663d57e"
     ],
     "planet.regions.1.runtime.runtime.logistics.state.catalog": [
       5952,
@@ -1676,23 +1696,23 @@
     ],
     "planet.regions.1.runtime.runtime.logistics.state.ledger": [
       233,
-      "5405cfdbc2adc30cee80ce050c165cc267a934c74877f93e6247b8794be12152"
+      "0d6bd93971226531b3c320846364fbe121ec32e8c509455d35b2a99759ce7712"
     ],
     "planet.regions.1.runtime.runtime.logistics.state.ledger.charged_microcredits": [
       11,
-      "7a166a997b1d2dcdb7e3a842e8370624d54b6e95b962ce4fecff650e1d1d22c5"
+      "27d00dfb9904287c0b5fec8a5caada86788d1f976af9fd2a6fe71c0c85b06f2c"
     ],
     "planet.regions.1.runtime.runtime.logistics.state.ledger.exported": [
       69,
-      "c732da7034cc91093215ab5d2001115143cbdbd06f88587a4478abe688c32da3"
+      "5d11260c6de41422afdb67f2cf1489c6f48ee4fb2e9a79154b6fc27379c55648"
     ],
     "planet.regions.1.runtime.runtime.logistics.state.ledger.imported": [
       69,
-      "c732da7034cc91093215ab5d2001115143cbdbd06f88587a4478abe688c32da3"
+      "5d11260c6de41422afdb67f2cf1489c6f48ee4fb2e9a79154b6fc27379c55648"
     ],
     "planet.regions.1.runtime.runtime.logistics.state.ledger.required_energy_joules": [
       9,
-      "4dc4291d7fc87225cd251efabd0793c174eeb252b047f60a2f2ed1ced45df113"
+      "0722c5da7b238a6ed0e42db24fa0fa53f086efbdf5d1a065a80a9e8a9bfc767e"
     ],
     "planet.regions.1.runtime.runtime.logistics.state.network": [
       151762,
@@ -1748,7 +1768,7 @@
     ],
     "planet.regions.1.runtime.runtime.process_rounding_ug": [
       4,
-      "591f4688190d7c57ed687d9f61d3bdaa9698480c15e4235d13ecf5cc317d1f46"
+      "862f31e679ad9d3406e479737378457488745f158e42fe0dc54af784681f9287"
     ],
     "planet.regions.1.runtime.runtime.product_exports": [
       2,
@@ -1764,11 +1784,11 @@
     ],
     "planet.regions.1.runtime.runtime.warehouse": [
       374,
-      "c5c3ae4a858eb65c7e1997ae04da384bae09a090ba42b0aa1850aa370edd98dd"
+      "f46c8ca17926b333d1e7d9d2d0dae742f3ca9ff00ffcfb9bfd31176e7bb8f37a"
     ],
     "planet.regions.1.runtime.runtime.warehouse.2": [
       142,
-      "870ce84fc06f0407ca27927038a6f7d88d9aac9952626988e47faec08549fb56"
+      "6aab858d1b15588aa8467e209e146b262d456e9dbdc2e61a5422e8cb731c1fda"
     ],
     "planet.regions.1.runtime.runtime.warehouse.4": [
       74,
@@ -1776,7 +1796,7 @@
     ],
     "planet.regions.1.runtime.runtime.warehouse.6": [
       142,
-      "870ce84fc06f0407ca27927038a6f7d88d9aac9952626988e47faec08549fb56"
+      "6aab858d1b15588aa8467e209e146b262d456e9dbdc2e61a5422e8cb731c1fda"
     ],
     "planet.regions.1.runtime.version": [
       1,
@@ -1784,11 +1804,11 @@
     ],
     "planet.regions.1.world": [
       1070106,
-      "81bcb5c7135fad780c924bc141b352fd873ec8d7083119844d59cfa88a448e2a"
+      "e6814edcd7062690251a2fe238dafc2cd02ca81c9e6d07d2fd0158a13d4756b8"
     ],
     "planet.regions.1.world.region": [
       1070083,
-      "01001c2c3a9efbd771343a3038186a7568b74837eb6ad5387cb5dafcc4b70dce"
+      "053a2bd80d09f5450105638e41d3c6bce3514a94aa7650106a4a45151cb5fd1f"
     ],
     "planet.regions.1.world.region.delegated_initial_water": [
       10,
@@ -1796,7 +1816,7 @@
     ],
     "planet.regions.1.world.region.delegated_water": [
       10,
-      "abee066a6e96ced10e5e995c5d81966e857331e14a91e603ce5fc242c2cd04c2"
+      "b4b22ba00a5bc169af51dad24a68e3975676ee499b29b36ecb82a1e79a5000e9"
     ],
     "planet.regions.1.world.region.knowledge": [
       1055,
@@ -1808,7 +1828,7 @@
     ],
     "planet.regions.1.world.region.truth": [
       1068939,
-      "331201402937e400ce9cf89e88efb6fae2476112246a642c92cdcd7084606651"
+      "dd8301497902d629174b185658d84724dd46fc6c8111f20a00c093be04ad409e"
     ],
     "planet.regions.1.world.region.truth.cities": [
       121,
@@ -1840,7 +1860,7 @@
     ],
     "planet.regions.1.world.region.truth.deposits": [
       779,
-      "99afd5d13c5b8c90b585e85d0f2d4c30c56694aa5d52941a639f02d5d5ce102c"
+      "8c1ea3123e1a7876200d75a0f35fb761bd355743663df5f39eb12994083b4025"
     ],
     "planet.regions.1.world.region.truth.facilities": [
       166,
@@ -1852,23 +1872,23 @@
     ],
     "planet.regions.1.world.region.truth.ledger": [
       189,
-      "1ad5307e99429355f7007bd64af27c5e336d11df758c9626e913264ad0a21998"
+      "90f38a8a1b84cbbfaae9fe28f5f0318a45ef796864c36356f29dbb405ef9848e"
     ],
     "planet.regions.1.world.region.truth.ledger.ore_extracted": [
       45,
-      "d4559302c8fcf8736340b290dac31f19127832b8441f2678e6fec79590c631a7"
+      "6cfeb4e7529a2f174073156164e8f89ed11d5fc97c57674a8a5e57eec1c967a0"
     ],
     "planet.regions.1.world.region.truth.ledger.ore_extracted.C": [
       7,
-      "a92d6c343dc2a35df8d353f4ce20f85e31e2d70418722202a1dc350e4f904786"
+      "0ceb8f782132a6ec8309b6a95df37c67f4f5a1fdace9eb8fc609729721c5c5c3"
     ],
     "planet.regions.1.world.region.truth.ledger.ore_extracted.CaCO3": [
       8,
-      "d261514acee041d19c8e701f2acc72c3b8ee4ef914e9d2309b370475a384de4d"
+      "3e90bc41849777a2c065594d4a8242052cadb8f7dbc20c753898317a2331f9c3"
     ],
     "planet.regions.1.world.region.truth.ledger.ore_extracted.SiO2": [
       7,
-      "88050661b76ab77f9d9a295530258b128d2e9a6792a80a736836c4af8ae89c19"
+      "09b9dacd5e59c7522e9b7bcda487b07df0a978936c05e10c4de27c44ba176129"
     ],
     "planet.regions.1.world.region.truth.ledger.salts_extracted": [
       2,
@@ -1939,20 +1959,20 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.2": [
-      3321076,
-      "74c876c254f21204bacfbc2d7086f54a853b5509ca97d8830701c465d8759c2e"
+      3321926,
+      "ce8659563a04c033153b40c13fbb4ff285ef30f78e0b2f81198ccc8dcab528d8"
     ],
     "planet.regions.2.number": [
       1,
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.2.runtime": [
-      2186304,
-      "6e0adc25adcd6fae4597b9d4d0958f29e9d45f35bfbb7052481c81416807251b"
+      2187154,
+      "fb0877f8a222f1da38f47c6fee18375656f4b029e1fee57f54c0c68381baf3e9"
     ],
     "planet.regions.2.runtime.runtime": [
-      2186280,
-      "ba603f2801b3a550908afd91f5d75bd2366c0649d739a851b388599c806fb0fb"
+      2187130,
+      "f80889c2aa8863f081e8111ef09c4398cabc8061fb664957eb6cb3436a1ac6c0"
     ],
     "planet.regions.2.runtime.runtime.day": [
       3,
@@ -2043,12 +2063,12 @@
       "533751756d2bf6f86254d3810a6db2a111e033ece90a0321951209334d0b5525"
     ],
     "planet.regions.2.runtime.runtime.factories": [
-      47109,
-      "aa577f9b1bcf55b55f6447f4063d26515ad625da30c881577b8918004749c2a1"
+      47959,
+      "12031737d8d15fd732ce98e80199f7370765d1f6baa720eb55c8a36acbec55f8"
     ],
     "planet.regions.2.runtime.runtime.factories.2": [
-      17337,
-      "27f4faafd3b6abebc0bd3169f6cb21910dfe84d99e50917ae47f3b2f0de49096"
+      17739,
+      "0e6dd51f074c3d4f2d471ff135f12e912a98f315285cccf420e71138bcb441db"
     ],
     "planet.regions.2.runtime.runtime.factories.2.brine_purification": [
       587,
@@ -2075,16 +2095,20 @@
       "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     "planet.regions.2.runtime.runtime.factories.2.capacity": [
-      1272,
-      "0eaecc1199c12dc4170d6682c9218ac291b47bef6e4d182f4102f084c4d7d21e"
+      1325,
+      "bff2559a1166e0876e70fe975c04a8b199f6ca2d06062f76d1bef59a99f9f781"
     ],
     "planet.regions.2.runtime.runtime.factories.2.capacity.design_limit_kg_per_day": [
       17,
       "6645c85a5a6b7388a9b72afbca5ad737f53430e63deee818f03a5db606990830"
     ],
+    "planet.regions.2.runtime.runtime.factories.2.capacity.direct_heat_equipment": [
+      326,
+      "f9f509ce836c4e1c4a7be10b6106f0337f5320b7f8c136fa510d6ae6289b1f32"
+    ],
     "planet.regions.2.runtime.runtime.factories.2.capacity.heat_limit_kg_per_day": [
       18,
-      "0129acfeab15f2891ded473310c1c3692d438f8407ee636c85d6fccdc6d6b9bb"
+      "b5b8fdd8ebfed0d45d06d818b2d6db13593fb0af2c68aa40264209dad7a12ae6"
     ],
     "planet.regions.2.runtime.runtime.factories.2.capacity.product_kg_per_day": [
       17,
@@ -2095,12 +2119,12 @@
       "dd03dd4eaf48bb83d61aa9441a72055d2dd524d8617c5d1ac943b18716e45785"
     ],
     "planet.regions.2.runtime.runtime.factories.2.capacity.thermal_bottleneck": [
-      11,
-      "bf6f25e1978c51790d49900c5a1ccff96d6c558dc5f75e12a044487b73a9024f"
+      18,
+      "66605a24e1a994e259af3c88c1d0aa99b0ec40242fb00d3587aef7771454ad91"
     ],
     "planet.regions.2.runtime.runtime.factories.2.capacity.unit_heat_limits": [
-      633,
-      "6509a5c77ad4cf8876bc33119c94ddd51e2a51a9869305c9b4b5905a25638add"
+      328,
+      "6b462f9e04c4c72e3d5526d28f4be321a2223a6227666f6b36df714f6d8e5a8e"
     ],
     "planet.regions.2.runtime.runtime.factories.2.capacity.volume_limit_kg_per_day": [
       17,
@@ -2203,12 +2227,16 @@
       "6645c85a5a6b7388a9b72afbca5ad737f53430e63deee818f03a5db606990830"
     ],
     "planet.regions.2.runtime.runtime.factories.2.purification_installation": [
-      398,
-      "39ea2f5802514684dd45290d6607f1c6153b3fcdd57453b3afd9bcfc8ce1192c"
+      747,
+      "489a9ee72adf4ee88fd8bcdd78fccfdde5eed80444c7585130f418c6a24eb6db"
     ],
     "planet.regions.2.runtime.runtime.factories.2.purification_installation.construction_silver": [
       6,
-      "995c65158cede5132d85e58f6b2ecba8cc6883cef52085a0e324faf5143cbbd8"
+      "c74ec8da0cd82ca3cd82b42bfe39a36b3ff0e0cec220002961a8c6d689b38770"
+    ],
+    "planet.regions.2.runtime.runtime.factories.2.purification_installation.direct_heat_equipment": [
+      324,
+      "dae5a9d57dabf4ae0885479e29831aa66bd1f30d2e1d841cd6518001e9300207"
     ],
     "planet.regions.2.runtime.runtime.factories.2.purification_installation.equipment": [
       355,
@@ -2243,20 +2271,24 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.2.runtime.runtime.factories.4": [
-      12419,
-      "e65d41b4c92284fba1c43f1ac87b2b7b9a1d437ebc80be67a92b936d09d29581"
+      12465,
+      "dc785a36361d97b8c886c92d342987c279d7efb37d4ac60b2f9f08e4a33814e6"
     ],
     "planet.regions.2.runtime.runtime.factories.4.byproducts": [
       2,
       "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     "planet.regions.2.runtime.runtime.factories.4.capacity": [
-      882,
-      "ffc6f7fe5d41c4cb54624e63a72e0296aa518c0de7249f8356943a1cdb665139"
+      928,
+      "b879e3bb480b22880b7d59add11718cf085fe380f28519a65e8507ef13660ff7"
     ],
     "planet.regions.2.runtime.runtime.factories.4.capacity.design_limit_kg_per_day": [
       17,
       "b1eea1e6c740e3c20f1f2e0d57dc0aa94c19c3cad98226635028b55b1cec6c8a"
+    ],
+    "planet.regions.2.runtime.runtime.factories.4.capacity.direct_heat_equipment": [
+      335,
+      "3c6e9162961049d7baa7e31e85b9ffaa09576da6e72a2e59cb2ca4f9159329e3"
     ],
     "planet.regions.2.runtime.runtime.factories.4.capacity.heat_limit_kg_per_day": [
       17,
@@ -2271,8 +2303,8 @@
       "b3161b25ba5d16d0371711fd0a8ee1709617d30c09630db56f92602fa5355f5f"
     ],
     "planet.regions.2.runtime.runtime.factories.4.capacity.unit_heat_limits": [
-      630,
-      "7bd38e850f889db7a1dfad77e101d7eceabbbb86f9ec6e09f6be7a50dea6eb70"
+      316,
+      "10bc44d95930d89f21fba4f4407bd7db87b343dd8f15197fa8f9ece1fe9ea58f"
     ],
     "planet.regions.2.runtime.runtime.factories.4.capacity.volume_limit_kg_per_day": [
       18,
@@ -2411,8 +2443,8 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.2.runtime.runtime.factories.6": [
-      17337,
-      "0d8c166d431f45ce2aa6fca7b0df94c69012baf75eb82cfd043888be3550ad93"
+      17739,
+      "22df7a39282dd140ca3440674bedd88cca83953b40bdb44a8565b276d69c30bc"
     ],
     "planet.regions.2.runtime.runtime.factories.6.brine_purification": [
       587,
@@ -2439,16 +2471,20 @@
       "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     "planet.regions.2.runtime.runtime.factories.6.capacity": [
-      1272,
-      "0eaecc1199c12dc4170d6682c9218ac291b47bef6e4d182f4102f084c4d7d21e"
+      1325,
+      "bff2559a1166e0876e70fe975c04a8b199f6ca2d06062f76d1bef59a99f9f781"
     ],
     "planet.regions.2.runtime.runtime.factories.6.capacity.design_limit_kg_per_day": [
       17,
       "6645c85a5a6b7388a9b72afbca5ad737f53430e63deee818f03a5db606990830"
     ],
+    "planet.regions.2.runtime.runtime.factories.6.capacity.direct_heat_equipment": [
+      326,
+      "f9f509ce836c4e1c4a7be10b6106f0337f5320b7f8c136fa510d6ae6289b1f32"
+    ],
     "planet.regions.2.runtime.runtime.factories.6.capacity.heat_limit_kg_per_day": [
       18,
-      "0129acfeab15f2891ded473310c1c3692d438f8407ee636c85d6fccdc6d6b9bb"
+      "b5b8fdd8ebfed0d45d06d818b2d6db13593fb0af2c68aa40264209dad7a12ae6"
     ],
     "planet.regions.2.runtime.runtime.factories.6.capacity.product_kg_per_day": [
       17,
@@ -2459,12 +2495,12 @@
       "dd03dd4eaf48bb83d61aa9441a72055d2dd524d8617c5d1ac943b18716e45785"
     ],
     "planet.regions.2.runtime.runtime.factories.6.capacity.thermal_bottleneck": [
-      11,
-      "bf6f25e1978c51790d49900c5a1ccff96d6c558dc5f75e12a044487b73a9024f"
+      18,
+      "66605a24e1a994e259af3c88c1d0aa99b0ec40242fb00d3587aef7771454ad91"
     ],
     "planet.regions.2.runtime.runtime.factories.6.capacity.unit_heat_limits": [
-      633,
-      "6509a5c77ad4cf8876bc33119c94ddd51e2a51a9869305c9b4b5905a25638add"
+      328,
+      "6b462f9e04c4c72e3d5526d28f4be321a2223a6227666f6b36df714f6d8e5a8e"
     ],
     "planet.regions.2.runtime.runtime.factories.6.capacity.volume_limit_kg_per_day": [
       17,
@@ -2567,12 +2603,16 @@
       "6645c85a5a6b7388a9b72afbca5ad737f53430e63deee818f03a5db606990830"
     ],
     "planet.regions.2.runtime.runtime.factories.6.purification_installation": [
-      398,
-      "39ea2f5802514684dd45290d6607f1c6153b3fcdd57453b3afd9bcfc8ce1192c"
+      747,
+      "489a9ee72adf4ee88fd8bcdd78fccfdde5eed80444c7585130f418c6a24eb6db"
     ],
     "planet.regions.2.runtime.runtime.factories.6.purification_installation.construction_silver": [
       6,
-      "995c65158cede5132d85e58f6b2ecba8cc6883cef52085a0e324faf5143cbbd8"
+      "c74ec8da0cd82ca3cd82b42bfe39a36b3ff0e0cec220002961a8c6d689b38770"
+    ],
+    "planet.regions.2.runtime.runtime.factories.6.purification_installation.direct_heat_equipment": [
+      324,
+      "dae5a9d57dabf4ae0885479e29831aa66bd1f30d2e1d841cd6518001e9300207"
     ],
     "planet.regions.2.runtime.runtime.factories.6.purification_installation.equipment": [
       355,
@@ -3211,20 +3251,20 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.3": [
-      4067639,
-      "c0c5f4f2454ee8e831ae5ef04cc102ffd8496717ae6693b8e125e667440deab9"
+      4068489,
+      "0618e6315e1835731738b263c8cff5d2251d7968b0d2f1f4634a4a82fb33fe53"
     ],
     "planet.regions.3.number": [
       1,
       "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
     ],
     "planet.regions.3.runtime": [
-      2906015,
-      "837704cdf20539a91b914b24a804a745b791d95e8196d9468cd0a7edc18ef038"
+      2906865,
+      "46f127b1e50747fffbae484b1308c6362de7857f12514fdcc8e4f66fcdd85b2f"
     ],
     "planet.regions.3.runtime.runtime": [
-      2905991,
-      "e128db56299d58da4ea194a0c5bd2e66fbba5602dc45e1c6182e007516e91ae2"
+      2906841,
+      "109a031df9cd240b30e9ad3057730891231030536024c51b1eb32d30515b9863"
     ],
     "planet.regions.3.runtime.runtime.day": [
       3,
@@ -3315,12 +3355,12 @@
       "818f733eef82ea42ad172fb084db361e8ba3dc47acdb7188481ebe96c41293cd"
     ],
     "planet.regions.3.runtime.runtime.factories": [
-      38945,
-      "e49d0e0dd909a5a90be9a7de4ec44a0a5145952788c04f7d7b6cc24d63fa02f4"
+      39795,
+      "98f9956eae6d888b6c01d3742d3e3102fed698101d001244595d92207ebde057"
     ],
     "planet.regions.3.runtime.runtime.factories.2": [
-      14818,
-      "48affa87fd493298bc659bc202e1c9b2192e0bf3f3a81278fa0a3732c5ff2b6c"
+      15220,
+      "030ae0e7cb064e4011b6ee0a60f6813d851a6633d1fabbf58a895044e3937e28"
     ],
     "planet.regions.3.runtime.runtime.factories.2.brine_purification": [
       764,
@@ -3347,16 +3387,20 @@
       "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     "planet.regions.3.runtime.runtime.factories.2.capacity": [
-      1596,
-      "11b196a27e381fb5ee7782f885e877656f142e0cdc5c8053faf7b4fe7132a40b"
+      1647,
+      "4c94ff1140f66a9f8f89c8d2e1b35a9ed265bfc4ed98473c26aab2280457a256"
     ],
     "planet.regions.3.runtime.runtime.factories.2.capacity.design_limit_kg_per_day": [
       17,
       "fbdbc45e06dda63ad3918b9eacd60754e35b544a9422e4b7cb912d332e2582e9"
     ],
+    "planet.regions.3.runtime.runtime.factories.2.capacity.direct_heat_equipment": [
+      325,
+      "bc73dfb5decc35682ca9f53f33f6fddb51689bacb2941cad67a367d04f3e1e42"
+    ],
     "planet.regions.3.runtime.runtime.factories.2.capacity.heat_limit_kg_per_day": [
-      18,
-      "82349ad1cdc2fb3ffadc8dec6006a3061f7b60895fd327c5cfcbdf2c1675c81d"
+      17,
+      "41b1251a728080645c65f729b9bc74e639a7760ce6e772e117f64f38ce1def49"
     ],
     "planet.regions.3.runtime.runtime.factories.2.capacity.product_kg_per_day": [
       17,
@@ -3367,12 +3411,12 @@
       "dca0efad0d40e53bff1740e78701a8b18bcda80cbcbad54879d9abf6c22829d3"
     ],
     "planet.regions.3.runtime.runtime.factories.2.capacity.thermal_bottleneck": [
-      11,
-      "bf6f25e1978c51790d49900c5a1ccff96d6c558dc5f75e12a044487b73a9024f"
+      18,
+      "66605a24e1a994e259af3c88c1d0aa99b0ec40242fb00d3587aef7771454ad91"
     ],
     "planet.regions.3.runtime.runtime.factories.2.capacity.unit_heat_limits": [
-      955,
-      "61821e5b118774717647903227e6fcbd2f888426b72f689a417879e31747dda5"
+      650,
+      "57a8ae2de49e63682e5d9ecb464b66fa14e15ffefe24abb5d844f9e8c0ecd467"
     ],
     "planet.regions.3.runtime.runtime.factories.2.capacity.volume_limit_kg_per_day": [
       17,
@@ -3475,12 +3519,16 @@
       "fbdbc45e06dda63ad3918b9eacd60754e35b544a9422e4b7cb912d332e2582e9"
     ],
     "planet.regions.3.runtime.runtime.factories.2.purification_installation": [
-      399,
-      "1b056770edf306e4ce724b59e0fa4752fb6ae1261b1c1f8c185efd1b12a575b7"
+      750,
+      "53d65155166b7c08fc16fd6440dcded27e2b913fc64d433cc9a6659ee2e4405e"
     ],
     "planet.regions.3.runtime.runtime.factories.2.purification_installation.construction_silver": [
       6,
-      "7014d29d006d7165d8900cbd992122c0a279cedf7b11b4c3954450ee9fcdfebf"
+      "7fec2ef1844f43e4fcb69922e949d336499050195b148005868a6eef214d853e"
+    ],
+    "planet.regions.3.runtime.runtime.factories.2.purification_installation.direct_heat_equipment": [
+      326,
+      "fac4758b52d2d533c7203581420e2673cb827ad20734b3d5d2ccddb62a95d9a8"
     ],
     "planet.regions.3.runtime.runtime.factories.2.purification_installation.equipment": [
       356,
@@ -3515,20 +3563,24 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.3.runtime.runtime.factories.4": [
-      9293,
-      "e274d738a28d8686b870b6f530e51f4232edda9be59484fdb3b7e591c5d8196b"
+      9339,
+      "9e3fa481ee62f61687852a5d036c9310f08b39db6fc3c77cb16d96bc2ac9f524"
     ],
     "planet.regions.3.runtime.runtime.factories.4.byproducts": [
       2,
       "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     "planet.regions.3.runtime.runtime.factories.4.capacity": [
-      882,
-      "ffc6f7fe5d41c4cb54624e63a72e0296aa518c0de7249f8356943a1cdb665139"
+      928,
+      "b879e3bb480b22880b7d59add11718cf085fe380f28519a65e8507ef13660ff7"
     ],
     "planet.regions.3.runtime.runtime.factories.4.capacity.design_limit_kg_per_day": [
       17,
       "b1eea1e6c740e3c20f1f2e0d57dc0aa94c19c3cad98226635028b55b1cec6c8a"
+    ],
+    "planet.regions.3.runtime.runtime.factories.4.capacity.direct_heat_equipment": [
+      335,
+      "3c6e9162961049d7baa7e31e85b9ffaa09576da6e72a2e59cb2ca4f9159329e3"
     ],
     "planet.regions.3.runtime.runtime.factories.4.capacity.heat_limit_kg_per_day": [
       17,
@@ -3543,8 +3595,8 @@
       "b3161b25ba5d16d0371711fd0a8ee1709617d30c09630db56f92602fa5355f5f"
     ],
     "planet.regions.3.runtime.runtime.factories.4.capacity.unit_heat_limits": [
-      630,
-      "7bd38e850f889db7a1dfad77e101d7eceabbbb86f9ec6e09f6be7a50dea6eb70"
+      316,
+      "10bc44d95930d89f21fba4f4407bd7db87b343dd8f15197fa8f9ece1fe9ea58f"
     ],
     "planet.regions.3.runtime.runtime.factories.4.capacity.volume_limit_kg_per_day": [
       18,
@@ -3683,8 +3735,8 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.3.runtime.runtime.factories.6": [
-      14818,
-      "08847af0af3d0511651be600255f126e1d9c62287fe91b782dcda77077076f51"
+      15220,
+      "80331be820ad344ff75d6dd154e0a94c7e4915ddc57388a3ef13210bfffef899"
     ],
     "planet.regions.3.runtime.runtime.factories.6.brine_purification": [
       764,
@@ -3711,16 +3763,20 @@
       "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     "planet.regions.3.runtime.runtime.factories.6.capacity": [
-      1596,
-      "11b196a27e381fb5ee7782f885e877656f142e0cdc5c8053faf7b4fe7132a40b"
+      1647,
+      "4c94ff1140f66a9f8f89c8d2e1b35a9ed265bfc4ed98473c26aab2280457a256"
     ],
     "planet.regions.3.runtime.runtime.factories.6.capacity.design_limit_kg_per_day": [
       17,
       "fbdbc45e06dda63ad3918b9eacd60754e35b544a9422e4b7cb912d332e2582e9"
     ],
+    "planet.regions.3.runtime.runtime.factories.6.capacity.direct_heat_equipment": [
+      325,
+      "bc73dfb5decc35682ca9f53f33f6fddb51689bacb2941cad67a367d04f3e1e42"
+    ],
     "planet.regions.3.runtime.runtime.factories.6.capacity.heat_limit_kg_per_day": [
-      18,
-      "82349ad1cdc2fb3ffadc8dec6006a3061f7b60895fd327c5cfcbdf2c1675c81d"
+      17,
+      "41b1251a728080645c65f729b9bc74e639a7760ce6e772e117f64f38ce1def49"
     ],
     "planet.regions.3.runtime.runtime.factories.6.capacity.product_kg_per_day": [
       17,
@@ -3731,12 +3787,12 @@
       "dca0efad0d40e53bff1740e78701a8b18bcda80cbcbad54879d9abf6c22829d3"
     ],
     "planet.regions.3.runtime.runtime.factories.6.capacity.thermal_bottleneck": [
-      11,
-      "bf6f25e1978c51790d49900c5a1ccff96d6c558dc5f75e12a044487b73a9024f"
+      18,
+      "66605a24e1a994e259af3c88c1d0aa99b0ec40242fb00d3587aef7771454ad91"
     ],
     "planet.regions.3.runtime.runtime.factories.6.capacity.unit_heat_limits": [
-      955,
-      "61821e5b118774717647903227e6fcbd2f888426b72f689a417879e31747dda5"
+      650,
+      "57a8ae2de49e63682e5d9ecb464b66fa14e15ffefe24abb5d844f9e8c0ecd467"
     ],
     "planet.regions.3.runtime.runtime.factories.6.capacity.volume_limit_kg_per_day": [
       17,
@@ -3839,12 +3895,16 @@
       "fbdbc45e06dda63ad3918b9eacd60754e35b544a9422e4b7cb912d332e2582e9"
     ],
     "planet.regions.3.runtime.runtime.factories.6.purification_installation": [
-      399,
-      "1b056770edf306e4ce724b59e0fa4752fb6ae1261b1c1f8c185efd1b12a575b7"
+      750,
+      "53d65155166b7c08fc16fd6440dcded27e2b913fc64d433cc9a6659ee2e4405e"
     ],
     "planet.regions.3.runtime.runtime.factories.6.purification_installation.construction_silver": [
       6,
-      "7014d29d006d7165d8900cbd992122c0a279cedf7b11b4c3954450ee9fcdfebf"
+      "7fec2ef1844f43e4fcb69922e949d336499050195b148005868a6eef214d853e"
+    ],
+    "planet.regions.3.runtime.runtime.factories.6.purification_installation.direct_heat_equipment": [
+      326,
+      "fac4758b52d2d533c7203581420e2673cb827ad20734b3d5d2ccddb62a95d9a8"
     ],
     "planet.regions.3.runtime.runtime.factories.6.purification_installation.equipment": [
       356,
@@ -5471,6 +5531,6 @@
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ]
   },
-  "revision": "PROC5; base 703e510",
+  "revision": "PROC5b.1 A1/C1; base 38f28ed",
   "scenario": "W4 six regions; same seed/config,33 measured days"
 }

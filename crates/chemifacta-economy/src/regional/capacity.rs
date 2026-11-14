@@ -97,6 +97,13 @@ pub struct WetBottlenecks {
     pub ammonia: String,
     pub sulfate: String,
 }
+/// PROC5b.1 A1: units heated by direct firing or live steam (see the data).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DirectHeat {
+    pub units: Vec<String>,
+    pub note: String,
+}
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CapacitySettings {
@@ -107,6 +114,8 @@ pub struct CapacitySettings {
     pub wet_residence_time_s: f64,
     pub heat_driving_difference_k: f64,
     pub wet_bottlenecks: WetBottlenecks,
+    /// PROC5b.1 A1: not rated by the bottom-area heat envelope.
+    pub direct_heat: DirectHeat,
     /// The reference crew (PILOT, design factor 1) and, before BAL6, the
     /// crew of every PILOT train whatever its factor.
     pub pilot: CrewSettings,
@@ -154,6 +163,11 @@ pub struct CapacityEvaluation {
     /// PROC5b.1 equipment sized at this design flow; never a throughput cap.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub purification_equipment: Option<chemifacta_industry::capital::PurificationEquipment>,
+    /// PROC5b.1 A1: directly fired / live-steam units sized to their duty at
+    /// this design flow; never a throughput cap. None in saves rated by the
+    /// earlier rule (every soda train has such units).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direct_heat_equipment: Option<Vec<chemifacta_industry::capital::DirectHeatEquipment>>,
 }
 impl CapacitySettings {
     pub fn from_toml(text: &str) -> Result<Self> {
@@ -185,6 +199,12 @@ impl CapacitySettings {
                 && self.wet_bottlenecks.ammonia == "carbonation-tower"
                 && self.wet_bottlenecks.sulfate == "leacher",
             "invalid capacity residence/heat/bottleneck assumption",
+        )?;
+        ensure(
+            !self.direct_heat.units.is_empty()
+                && self.direct_heat.units.iter().all(|u| !u.trim().is_empty())
+                && !self.direct_heat.note.trim().is_empty(),
+            "invalid direct-heat units",
         )?;
         self.pilot.validate()?;
         self.industry.validate()?;
@@ -231,6 +251,7 @@ impl CapacitySettings {
             unit_heat_limits: Vec::new(),
             recovery_volume_limit_kg_per_day: None,
             purification_equipment: None,
+            direct_heat_equipment: None,
         }
     }
     /// The fixed crew of a size before BAL6 (accepted in old saves only).
@@ -295,6 +316,7 @@ impl CapacitySettings {
             &metrics,
             chemifacta_industry::capital::purification_active(route, settings),
         )?;
+        let solved_product_kg_per_day = capacity.product_kg_per_day;
         if route == SodaRoute::Solvay
             && let Some(c) = &settings.ammonia_recovery_conditions
             && c.residence_seconds().map_err(error)? > 0.0
@@ -363,6 +385,14 @@ impl CapacitySettings {
                 .map_err(error)?,
             );
         }
+        if capacity.product_kg_per_day != solved_product_kg_per_day {
+            self.resize_direct_heat(
+                model,
+                &mut capacity,
+                solved_product_kg_per_day,
+                size.dimensions(),
+            )?;
+        }
         Ok(capacity)
     }
     pub fn evaluate_scaled(
@@ -411,7 +441,41 @@ impl CapacitySettings {
                 .map_err(error)?,
             );
         }
+        // The size's base height: area follows the duty (proportional to the
+        // factor), so volume and the 0.6 power cost follow the same law as
+        // the uniform cylinders (V proportional to the factor).
+        self.resize_direct_heat(
+            model,
+            &mut capacity,
+            reference_product_kg_per_day,
+            base_dimensions,
+        )?;
         Ok(capacity)
+    }
+    /// PROC5b.1 A1: re-size each direct-heat unit when the design product
+    /// changes (duty proportional to product) or the cylinder preset scales.
+    fn resize_direct_heat(
+        &self,
+        model: &ProcessModel,
+        capacity: &mut CapacityEvaluation,
+        old_product_kg_per_day: f64,
+        dimensions: Dimensions,
+    ) -> Result<()> {
+        let flux = model.parameters.heat_transfer_w_m2_k * self.heat_driving_difference_k;
+        let new_product = capacity.product_kg_per_day;
+        if let Some(units) = &mut capacity.direct_heat_equipment {
+            for unit in units.iter_mut() {
+                *unit = chemifacta_industry::capital::DirectHeatEquipment::for_duty(
+                    &unit.unit,
+                    // Ratio first: an unchanged product keeps the exact duty.
+                    unit.duty_watts * (new_product / old_product_kg_per_day),
+                    flux,
+                    dimensions,
+                )
+                .map_err(error)?;
+            }
+        }
+        Ok(())
     }
     fn evaluate_solved(
         &self,
@@ -450,6 +514,7 @@ impl CapacitySettings {
             * dimensions.heating_area_m2()
             * self.heat_driving_difference_k;
         let mut unit_heat_limits = Vec::new();
+        let mut direct = Vec::new();
         for node in &graph.nodes {
             // PROC5b.1: the purification installation is sized to flow, not
             // the standard cylinder's heating surface. Its actual utility
@@ -467,6 +532,12 @@ impl CapacitySettings {
                 required.is_finite() && required >= 0.0,
                 "invalid unit capacity heat",
             )?;
+            // PROC5b.1 A1: a directly fired / live-steam unit is sized to its
+            // duty below instead of capping the train.
+            if required > 0.0 && self.direct_heat.units.contains(&node.id) {
+                direct.push((node.id.clone(), required));
+                continue;
+            }
             if required > 0.0 {
                 let limit = available_watts / required * reference_product_kg_per_day;
                 ensure(
@@ -491,6 +562,20 @@ impl CapacitySettings {
             volume_limit_kg_per_day.is_finite() && volume_limit_kg_per_day > 0.0,
             "invalid volume capacity",
         )?;
+        let product_kg_per_day = volume_limit_kg_per_day.min(heat_limit_kg_per_day);
+        let flux = model.parameters.heat_transfer_w_m2_k * self.heat_driving_difference_k;
+        let direct_heat_equipment = direct
+            .into_iter()
+            .map(|(unit, required)| {
+                chemifacta_industry::capital::DirectHeatEquipment::for_duty(
+                    &unit,
+                    required * product_kg_per_day / reference_product_kg_per_day,
+                    flux,
+                    dimensions,
+                )
+                .map_err(error)
+            })
+            .collect::<Result<Vec<_>>>()?;
         Ok(CapacityEvaluation {
             product_kg_per_day: volume_limit_kg_per_day.min(heat_limit_kg_per_day),
             design_limit_kg_per_day: volume_limit_kg_per_day.min(heat_limit_kg_per_day),
@@ -501,6 +586,7 @@ impl CapacitySettings {
             unit_heat_limits,
             recovery_volume_limit_kg_per_day: None,
             purification_equipment: None,
+            direct_heat_equipment: Some(direct_heat_equipment),
         })
     }
 }
@@ -555,13 +641,16 @@ mod tests {
         let model = ProcessModel::soda().unwrap();
         let assumptions = CapacitySettings::bundled().unwrap();
         // PROC2 (docs/process/PROC2.md): the metered limestone lowers the
-        // kiln's heat, so the ammonia PILOT is limited by the carbonation
-        // tower's volume (963.897) instead of the kiln's heat (953.936, the
-        // PROC1 rules of revision 0). The kiln is still the hottest unit.
+        // kiln's heat; the ammonia PILOT is limited by the carbonation tower's
+        // volume (963.897). PROC5b.1 A1: the directly fired lime kiln and the
+        // engine house are sized to their duty and no longer cap a train, so
+        // the PROC1 rules of revision 0 (kiln heat 953.936 before) reach the
+        // same tower volume. The bicarbonate calciner (an indirectly heated
+        // pan) is the hottest rated unit; the sulfate evaporator still binds.
         for (route, expected, bottleneck, revision) in [
             (SodaRoute::Leblanc, 398.996, "evaporator", 2),
-            (SodaRoute::Solvay, 963.897, "lime-kiln", 2),
-            (SodaRoute::Solvay, 953.936, "lime-kiln", 0),
+            (SodaRoute::Solvay, 963.897, "bicarbonate-kiln", 2),
+            (SodaRoute::Solvay, 963.897, "bicarbonate-kiln", 0),
         ] {
             let settings = SodaSettings {
                 ammonia_recovery: 0.995,
@@ -572,6 +661,22 @@ mod tests {
                 .evaluate(&model, route, &settings, FactorySize::Pilot)
                 .unwrap();
             assert!((pilot.product_kg_per_day - expected).abs() < 0.001);
+            // Directly fired / live-steam units are sized, never rated.
+            let direct = pilot.direct_heat_equipment.as_ref().unwrap();
+            let expected_direct: &[&str] = match route {
+                SodaRoute::Solvay => &["lime-kiln", "ammonia-stripper"],
+                SodaRoute::Leblanc => &["salt-cake-furnace", "black-ash-furnace"],
+            };
+            for unit in expected_direct {
+                let d = direct.iter().find(|d| d.unit == *unit).unwrap();
+                close(
+                    d.heating_area_m2,
+                    d.duty_watts
+                        / (model.parameters.heat_transfer_w_m2_k
+                            * assumptions.heat_driving_difference_k),
+                );
+                assert!(pilot.unit_heat_limits.iter().all(|u| u.unit != *unit));
+            }
             assert_eq!(pilot.thermal_bottleneck, bottleneck);
             assert_eq!(
                 pilot.product_kg_per_day,

@@ -3,17 +3,27 @@ use chemifacta_economy::{Economy, regional::RegionalIndustry};
 use chemifacta_world::Region;
 #[test]
 fn version3_migration_preserves_every_owned_ug_booked_shipment_and_ledger_then_replays() {
-    migration_case(1, false);
-    migration_case(10, false);
-    migration_case(1, true);
-    migration_case(10, true);
+    for source in [Source::Version3, Source::FixedVessel, Source::Proc5b1] {
+        migration_case(1, source);
+        migration_case(10, source);
+    }
 }
-fn migration_case(count: usize, fixed_vessel: bool) {
-    let fixture = if fixed_vessel {
-        super::perf1::fixed_vessel_fixture
-    } else {
-        super::perf1::fixture
+#[derive(Clone, Copy, PartialEq)]
+enum Source {
+    /// Pure-salt version 3 (perf1).
+    Version3,
+    /// PROC5b first version, fixed 6-hour vessel (`839765b`).
+    FixedVessel,
+    /// PROC5b.1 flow-sized purification before the A1 heat rule (`8061b5f`).
+    Proc5b1,
+}
+fn migration_case(count: usize, source: Source) {
+    let fixture = match source {
+        Source::Version3 => super::perf1::fixture,
+        Source::FixedVessel => super::perf1::fixed_vessel_fixture,
+        Source::Proc5b1 => super::perf1::proc5b1_fixture,
     };
+    let fixed_vessel = source != Source::Version3;
     let world = fixture("world", count);
     let old = fixture("runtime", count);
     let cash = fixture("economy", count);
@@ -52,11 +62,27 @@ fn migration_case(count: usize, fixed_vessel: bool) {
                 .unwrap()
                 > 0
         );
+        // Both earlier ammonia trains were capped by a fixed vessel or by
+        // the engine house's heating surface; the current design is larger.
         if fixed_vessel {
             assert!(
                 migrated["product_kg_per_day"].as_f64().unwrap()
                     > f["product_kg_per_day"].as_f64().unwrap()
             );
+        }
+        // PROC5b.1 A1: every train moves to duty-sized direct-heat units,
+        // recorded in the capacity and in the installation's upkeep basis.
+        for record in [
+            &migrated["capacity"]["direct_heat_equipment"],
+            &migrated["purification_installation"]["direct_heat_equipment"],
+        ] {
+            let units: Vec<_> = record
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|u| u["unit"].as_str().unwrap())
+                .collect();
+            assert!(units.contains(&"ammonia-stripper") && units.contains(&"lime-kiln"));
         }
         assert_eq!(f["produced_days"], migrated["produced_days"]);
         assert_eq!(f["crew_count"], migrated["crew_count"]);

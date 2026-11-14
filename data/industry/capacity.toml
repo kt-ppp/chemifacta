@@ -17,6 +17,17 @@ heat_driving_difference_k = 200.0
 ammonia = "carbonation-tower"
 sulfate = "leacher"
 
+# PROC5b.1 A1 (coordinator msg_3624a91f63e7, docs/process/PROC5b.md 15):
+# units heated by direct firing or live steam. Their heat does not pass a
+# vessel wall, so the bottom-area envelope above does not rate them. Each is
+# sized to its duty at the design flow with the same U and driving difference
+# (A = Q / (U dT)) and priced by the existing M7 0.6 power rule
+# [provisional]. Indirectly heated pans (the sulfate evaporator and crystallizer
+# pan, the bicarbonate calciner) keep the envelope. Both routes use one rule.
+[direct_heat]
+units = ["ammonia-stripper", "lime-kiln", "salt-cake-furnace", "black-ash-furnace"]
+note = "Provisional: boiler house and still (engine house, live steam), shaft lime kiln, salt-cake and black-ash furnaces (flame contact). Historical works added boilers as needed (BAL6 7). Not a measured boiler, kiln or furnace rating."
+
 # BAL6 P6: the PILOT crew at design factor 1 is the reference. Every train's
 # crew is proportional to its design rating (round(2 x rating / PILOT factor-1
 # rating) a shift, at least [crew_scaling] minimum_per_shift), three shifts.

@@ -472,8 +472,26 @@ pub struct Factory {
 #[serde(deny_unknown_fields)]
 pub struct PurificationInstallation {
     pub equipment: chemifacta_industry::capital::PurificationEquipment,
+    /// PROC5b.1 A1: the directly fired / live-steam units as bought. Like the
+    /// purification equipment, they stay fixed when the feed composition
+    /// later changes the required sizes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub direct_heat_equipment: Vec<chemifacta_industry::capital::DirectHeatEquipment>,
     /// Total factory construction (not just its purification equipment).
     pub construction_silver: u64,
+}
+impl PurificationInstallation {
+    /// The installation a quote buys (None for a train without purification).
+    pub(crate) fn bought(capacity: &CapacityEvaluation, construction_silver: u64) -> Option<Self> {
+        capacity
+            .purification_equipment
+            .clone()
+            .map(|equipment| Self {
+                equipment,
+                direct_heat_equipment: capacity.direct_heat_equipment.clone().unwrap_or_default(),
+                construction_silver,
+            })
+    }
 }
 // Cache equality deliberately ignores derived state (including cold loads).
 #[derive(Debug, Clone, Default)]
@@ -678,6 +696,10 @@ impl Factory {
                 self.size,
                 self.capacity_factor,
                 self.capacity.purification_equipment.as_ref(),
+                self.capacity
+                    .direct_heat_equipment
+                    .as_deref()
+                    .unwrap_or_default(),
             ),
             (None, Some(design)) => lead_chamber_construction_silver(design),
             _ => Err(error("factory method and design disagree")),
@@ -717,6 +739,7 @@ fn construction_silver(
     size: FactorySize,
     design_factor: f64,
     purification_equipment: Option<&chemifacta_industry::capital::PurificationEquipment>,
+    direct_heat: &[chemifacta_industry::capital::DirectHeatEquipment],
 ) -> Result<u64> {
     let dimensions = size.dimensions_scaled(design_factor)?;
     let graph = settings.flowsheet(model, route)?;
@@ -730,6 +753,7 @@ fn construction_silver(
             dimensions,
             model,
             purification_equipment,
+            direct_heat,
         )?,
     )
 }
@@ -1442,6 +1466,10 @@ impl RegionalIndustry {
                         size,
                         design_factor,
                         capacity.purification_equipment.as_ref(),
+                        capacity
+                            .direct_heat_equipment
+                            .as_deref()
+                            .unwrap_or_default(),
                     )?;
                     (
                         plan,
@@ -2401,11 +2429,9 @@ impl RegionalIndustry {
                 product_kg_per_day: quote.product_kg_per_day,
                 size: quote.size,
                 capacity_factor: quote.capacity_factor,
-                purification_installation: quote.capacity.purification_equipment.clone().map(
-                    |equipment| PurificationInstallation {
-                        equipment,
-                        construction_silver: quote.construction_silver,
-                    },
+                purification_installation: PurificationInstallation::bought(
+                    &quote.capacity,
+                    quote.construction_silver,
                 ),
                 capacity: quote.capacity,
                 crew_per_shift: quote.crew_per_shift,
@@ -4381,8 +4407,27 @@ impl RegionalIndustry {
                                 f.size.dimensions().fill_fraction,
                             )
                             .map_err(error)?;
+                        // PROC5b.1 A1: the bought direct-heat units are the
+                        // current sizing rule applied to their recorded duty.
+                        let flux = model.parameters.heat_transfer_w_m2_k
+                            * capacity_settings.heat_driving_difference_k;
+                        let base = f.size.dimensions();
+                        for unit in &installed.direct_heat_equipment {
+                            ensure(
+                                *unit
+                                    == chemifacta_industry::capital::DirectHeatEquipment::for_duty(
+                                        &unit.unit,
+                                        unit.duty_watts,
+                                        flux,
+                                        base,
+                                    )
+                                    .map_err(error)?,
+                                "direct-heat installation",
+                            )?;
+                        }
                         ensure(
-                            installed.equipment == expected
+                            !installed.direct_heat_equipment.is_empty()
+                                && installed.equipment == expected
                                 && installed.construction_silver
                                     == construction_silver(
                                         &model,
@@ -4391,6 +4436,7 @@ impl RegionalIndustry {
                                         f.size,
                                         f.capacity_factor,
                                         Some(&expected),
+                                        &installed.direct_heat_equipment,
                                     )?,
                             "purification installation/invoice",
                         )?;
@@ -4637,9 +4683,25 @@ impl RegionalIndustry {
             })
             .map(|(id, _)| id.parse().map_err(error))
             .collect::<Result<_>>()?;
+        // PROC5b.1 A1: soda trains rated before the direct-heat rule.
+        let old_heat_rule: Vec<u64> = save
+            .runtime
+            .get("factories")
+            .and_then(serde_json::Value::as_object)
+            .into_iter()
+            .flat_map(|f| f.iter())
+            .filter(|(_, f)| {
+                f.get("lead_chamber").is_none_or(serde_json::Value::is_null)
+                    && f.get("capacity")
+                        .and_then(|c| c.get("direct_heat_equipment"))
+                        .is_none_or(|e| !e.is_array())
+            })
+            .map(|(id, _)| id.parse().map_err(error))
+            .collect::<Result<_>>()?;
         let mut runtime: Self = serde_json::from_value(save.runtime).map_err(error)?;
         runtime.adopt_lime_defaults(&old_lime)?;
         runtime.adopt_brine_templates(region, &old_brine)?;
+        runtime.adopt_direct_heat_rule(region, &old_heat_rule)?;
         runtime.validate(region)?;
         runtime.migrate_transport(region)?;
         Ok(runtime)
@@ -5371,12 +5433,13 @@ mod integration_boundaries {
             f.size,
             f.capacity_factor,
             f.capacity.purification_equipment.as_ref(),
+            f.capacity
+                .direct_heat_equipment
+                .as_deref()
+                .unwrap_or_default(),
         )
         .unwrap();
-        f.purification_installation = Some(PurificationInstallation {
-            equipment: f.capacity.purification_equipment.clone().unwrap(),
-            construction_silver: construction,
-        });
+        f.purification_installation = PurificationInstallation::bought(&f.capacity, construction);
         account
             .expense(
                 LedgerCategory::Construction,

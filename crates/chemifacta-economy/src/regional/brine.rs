@@ -42,6 +42,60 @@ pub(super) fn canonical_brine_stock(stock: &Stock) -> Result<Stock> {
     ensure(mass(stock)? == mass(&out)?, "raw ion representation mass")?;
     Ok(out)
 }
+/// Net charge (C) of a stock's dissolved species at the integer boundary.
+pub(super) fn stock_charge_c(stock: &Stock) -> Result<f64> {
+    let model = process_model()?;
+    let mut q = 0.0;
+    for (c, m) in stock.entries() {
+        if c.phase() != Phase::Aqueous || m.0 == 0 {
+            continue;
+        }
+        let z = model
+            .species(c.formula(), chemifacta_core::species::Phase::Aqueous)?
+            .formula()
+            .charge_number() as f64;
+        if z != 0.0 {
+            q += m.0 as f64 / 1e9 / model.molar_mass(c.formula())? * z * 96485.33212;
+        }
+    }
+    Ok(q)
+}
+
+/// PROC5b.1 (C1): whether reusing `lot` would push the held integer-boundary
+/// residual charge of `stock` past zero or away from it.
+///
+/// In the effluent representation the counterions stay ions, so a re-solved
+/// daily lot carries its share `f` of the stock's residual `q_S` (charge
+/// `q_T ≈ f·q_S`). Lots also bring a residual `δ` a day. Reused for `k` days
+/// the lot removes `k·q_T`; past zero the residual swung the other way and
+/// doubled at each later re-solve (region 2, day ~400, PROC5b.md 15). A lot
+/// is kept while `|q_T| ≤ ε_T` (its own ug rounding,
+/// `ε_T = Σ 1 ug·|z_i|·F / M_i`) or while `q_T·q_S > 0` and `|q_T| ≤ |q_S|`.
+/// Otherwise the composition is re-solved, giving `|q_T| = f·|q_S| ≤ |q_S|`
+/// for a stock holding at least one lot. Consumption then never increases
+/// `|q_S|`; with incoming `δ` the residual settles near `δ/f` instead of
+/// accumulating. A stock that does not yet hold a lot is not consumed.
+pub(super) fn lot_overshoots_residual(stock: &Stock, lot: &Stock) -> Result<bool> {
+    if !contains(stock, lot) {
+        return Ok(false);
+    }
+    let model = process_model()?;
+    let mut rounding = 0.0;
+    for (c, m) in lot.entries() {
+        if c.phase() != Phase::Aqueous || m.0 == 0 {
+            continue;
+        }
+        let z = model
+            .species(c.formula(), chemifacta_core::species::Phase::Aqueous)?
+            .formula()
+            .charge_number()
+            .unsigned_abs() as f64;
+        rounding += 1e-9 / model.molar_mass(c.formula())? * z * 96485.33212;
+    }
+    let q_lot = stock_charge_c(lot)?;
+    let q_stock = stock_charge_c(stock)?;
+    Ok(q_lot.abs() > rounding && (q_lot * q_stock <= 0.0 || q_lot.abs() > q_stock.abs()))
+}
 
 /// Change only a neutral-salt/ion representation, preserving integer mass.
 /// Used after arrival, never to rewrite a booked in-transit pure-NaCl lot.
@@ -333,14 +387,7 @@ impl RegionalIndustry {
             let f = self.factories.get_mut(id).expect("factory");
             if f.purification_installation.is_none() {
                 f.purification_installation =
-                    quote
-                        .capacity
-                        .purification_equipment
-                        .clone()
-                        .map(|equipment| PurificationInstallation {
-                            equipment,
-                            construction_silver: quote.construction_silver,
-                        });
+                    PurificationInstallation::bought(&quote.capacity, quote.construction_silver);
             }
             f.settings = stored(&quote.settings);
             f.brine_purification = quote.settings.brine_purification;
@@ -438,7 +485,11 @@ impl RegionalIndustry {
             let trace_shortage = f.feeds[raw].stock.mass(&sodium).0
                 >= f.feeds[raw].daily_stock.mass(&sodium).0
                 && !contains(&f.feeds[raw].stock, &f.feeds[raw].daily_stock);
-            if chemical_change || trace_shortage {
+            // PROC5b.1 (C1): never reuse a lot that would overshoot the held
+            // integer-boundary residual (see `lot_overshoots_residual`).
+            let overshoot =
+                lot_overshoots_residual(&f.feeds[raw].stock, &f.feeds[raw].daily_stock)?;
+            if chemical_change || trace_shortage || overshoot {
                 f.brine_purification = Some(actual);
                 changed.push(id);
             }
@@ -455,18 +506,17 @@ impl RegionalIndustry {
         let labor = crate::EconomyConfig::bundled()?.labor_per_equipment_day;
         for id in ids {
             let old = self.factories[id].clone();
+            let route = old
+                .method
+                .soda_route()
+                .ok_or_else(|| error("template refresh of a non-soda works"))?;
             let settings = old.soda_settings();
             let plan = old.solved()?;
-            let capacity = ratings.evaluate_scaled(
-                model,
-                SodaRoute::Solvay,
-                &settings,
-                old.size,
-                old.capacity_factor,
-            )?;
+            let capacity =
+                ratings.evaluate_scaled(model, route, &settings, old.size, old.capacity_factor)?;
             let mut crew = ratings.crew_scaled(
                 model,
-                SodaRoute::Solvay,
+                route,
                 &settings,
                 old.size,
                 old.capacity_factor,
@@ -515,6 +565,10 @@ impl RegionalIndustry {
                 feeds.push(feed);
             }
             if missing {
+                ensure(
+                    route == SodaRoute::Solvay && settings.brine_purification.is_some(),
+                    "factory input missing from its own plan",
+                )?;
                 self.adopt_brine_templates(region, &[*id])?;
                 continue;
             }
@@ -557,6 +611,70 @@ impl RegionalIndustry {
         }
         Ok(())
     }
+    /// PROC5b.1 A1: a soda train saved under the earlier heat rule (no
+    /// direct-heat sizing) moves to the current one after loading, the way
+    /// PROC5b.1 moved fixed-vessel trains. Future capacity, daily lots of the
+    /// installed sources, crew (a pre-BAL6 fixed crew is kept) and running
+    /// cost follow the current rule. Owned stocks, lots on their way, the
+    /// ledger and past days are kept; nothing is charged retroactively. A
+    /// purification train's upkeep basis records the current estimate, as
+    /// PROC5b.1's migration does (PROC5b.md 13.2, 15).
+    pub(super) fn adopt_direct_heat_rule(&mut self, region: &Region, ids: &[u64]) -> Result<()> {
+        let model = process_model()?;
+        let ratings = CapacitySettings::bundled()?;
+        let mut moved = Vec::new();
+        for id in ids {
+            let f = &self.factories[id];
+            if f.lead_chamber.is_some() || f.capacity.direct_heat_equipment.is_some() {
+                continue;
+            }
+            let route = f
+                .method
+                .soda_route()
+                .ok_or_else(|| error("direct-heat rule on a non-soda works"))?;
+            let capacity = ratings.evaluate_scaled(
+                model,
+                route,
+                &f.soda_settings(),
+                f.size,
+                f.capacity_factor,
+            )?;
+            if capacity.product_kg_per_day == f.product_kg_per_day {
+                // Same design product: the daily lots and running cost stand.
+                self.factories.get_mut(id).expect("factory").capacity = capacity;
+            } else {
+                moved.push(*id);
+            }
+        }
+        self.refresh_existing_brine_templates(region, &moved)?;
+        for id in ids {
+            let f = &self.factories[id];
+            let Some(route) = f.method.soda_route() else {
+                continue;
+            };
+            if f.lead_chamber.is_some()
+                || !chemifacta_industry::capital::purification_active(route, &f.soda_settings())
+            {
+                continue;
+            }
+            let construction = construction_silver(
+                model,
+                route,
+                &f.soda_settings(),
+                f.size,
+                f.capacity_factor,
+                f.capacity.purification_equipment.as_ref(),
+                f.capacity
+                    .direct_heat_equipment
+                    .as_deref()
+                    .unwrap_or_default(),
+            )?;
+            let f = self.factories.get_mut(id).expect("factory");
+            f.purification_installation =
+                PurificationInstallation::bought(&f.capacity, construction);
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -577,5 +695,123 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(neutral_brine_stock(&stock).unwrap(), stock);
+    }
+
+    /// The daily lot a design asks for (the process consumes this
+    /// composition), as integer ug ions like `load_stock`.
+    fn design_lot(d: &BrinePurificationDesign, nacl_kg: f64) -> Stock {
+        let mut parts = vec![(Chemical::new("NaCl", Phase::Aqueous).unwrap(), nacl_kg)];
+        for (f, r) in &d.impurities_kg_per_kg_nacl {
+            parts.push((Chemical::new(f, Phase::Aqueous).unwrap(), nacl_kg * r));
+        }
+        for (key, r) in &d.extra_components_kg_per_kg_nacl {
+            let (f, p) = key.rsplit_once('@').unwrap();
+            let phase = if p == "s" {
+                Phase::Solid
+            } else {
+                Phase::Aqueous
+            };
+            parts.push((Chemical::new(f, phase).unwrap(), nacl_kg * r));
+        }
+        canonical_brine_stock(&kg_stock(parts).unwrap()).unwrap()
+    }
+    fn salts(kg: f64) -> Stock {
+        let mut s = kg_stock([
+            (Chemical::new("NaCl", Phase::Aqueous).unwrap(), kg * 0.70),
+            (Chemical::new("MgCl2", Phase::Aqueous).unwrap(), kg * 0.15),
+            (Chemical::new("CaCl2", Phase::Aqueous).unwrap(), kg * 0.03),
+            (Chemical::new("Na2SO4", Phase::Aqueous).unwrap(), kg * 0.10),
+            (Chemical::new("KCl", Phase::Aqueous).unwrap(), kg * 0.02),
+        ])
+        .unwrap();
+        // A trace effluent ion keeps the counterions as ions (effluent branch).
+        merge(
+            &mut s,
+            &Stock::new([(Chemical::new("OH-", Phase::Aqueous).unwrap(), Micrograms(2))]).unwrap(),
+        )
+        .unwrap();
+        s
+    }
+    /// Days of a 400 kg effluent-represented stock (two daily lots plus a
+    /// 0.3 mg Cl- boundary residual, -0.82 C, inside the 2e-9 relative bound),
+    /// refreshed every fifth day as a composition change would, and also on
+    /// overshoot when `guard`. Deliveries carry a trace OH- without a
+    /// counterion (-0.011 C a day). Returns |residual| for each day, or the
+    /// design error that stops the day.
+    fn run_effluent_stock(guard: bool, days: u64) -> std::result::Result<Vec<f64>, String> {
+        let conditions = PurificationSettings::bundled().unwrap();
+        let mut stock = canonical_brine_stock(&salts(400.0)).unwrap();
+        merge(
+            &mut stock,
+            &Stock::new([(
+                Chemical::new("Cl-", Phase::Aqueous).unwrap(),
+                Micrograms(300),
+            )])
+            .unwrap(),
+        )
+        .unwrap();
+        assert!(stock_charge_c(&stock).unwrap() < -0.8);
+        let delivery = canonical_brine_stock(&salts(200.0)).unwrap();
+        let mut lot = Stock::new([]).unwrap();
+        let mut residuals = Vec::new();
+        for day in 0..days {
+            if day % 5 == 0 || (guard && lot_overshoots_residual(&stock, &lot).unwrap()) {
+                let d =
+                    design_from_stock(&stock, conditions).map_err(|e| format!("day {day}: {e}"))?;
+                // One delivery's mass a day, so the stock holds two days.
+                let per_kg_nacl = 1.0
+                    + d.impurities_kg_per_kg_nacl.values().sum::<f64>()
+                    + d.extra_components_kg_per_kg_nacl.values().sum::<f64>();
+                lot = design_lot(&d, 200.0 / per_kg_nacl);
+            }
+            // As the factory does, wait a day when the integer lot is not held.
+            if contains(&stock, &lot) {
+                subtract(&mut stock, &lot).unwrap();
+            }
+            merge(&mut stock, &delivery).unwrap();
+            residuals.push(stock_charge_c(&stock).unwrap().abs());
+        }
+        Ok(residuals)
+    }
+    /// PROC5b.1 C1 (PROC5b.md 14.9/15): the region 2 stop reproduced. A lot
+    /// copying half of the residual and reused for five days swings it past
+    /// zero by 1.5 times each refresh until the boundary check stops the day.
+    #[test]
+    fn a_reused_lot_amplified_the_effluent_residual_until_the_day_stopped() {
+        let stopped = run_effluent_stock(false, 400).unwrap_err();
+        assert!(stopped.contains("raw brine charge exceeds"), "{stopped}");
+    }
+    #[test]
+    fn the_overshoot_guard_holds_the_effluent_residual_without_accumulating() {
+        let r = run_effluent_stock(true, 1500).unwrap();
+        let worst = |days: &[f64]| days.iter().copied().fold(0.0_f64, f64::max);
+        // The -0.82 C start is consumed with the material, then the residual
+        // stays at the incoming residual over the lot share: no later growth.
+        let (early, late) = (worst(&r[50..750]), worst(&r[750..]));
+        assert!(early < 0.25 && late < 0.25, "{early} {late} C");
+        assert!(late <= early + 0.02, "{early} {late} C");
+    }
+    #[test]
+    fn the_guard_keeps_a_lot_that_reduces_the_residual_without_overshoot() {
+        let stock = canonical_brine_stock(&salts(400.0)).unwrap();
+        let lot = canonical_brine_stock(&salts(200.0)).unwrap();
+        // A neutral-to-rounding lot is always kept.
+        assert!(!lot_overshoots_residual(&stock, &lot).unwrap());
+        let excess = |ug: u128| {
+            Stock::new([(
+                Chemical::new("Cl-", Phase::Aqueous).unwrap(),
+                Micrograms(ug),
+            )])
+            .unwrap()
+        };
+        let (mut held, mut half) = (stock.clone(), lot.clone());
+        merge(&mut held, &excess(300)).unwrap();
+        merge(&mut half, &excess(150)).unwrap();
+        // Same sign and no larger than the held residual: kept.
+        assert!(!lot_overshoots_residual(&held, &half).unwrap());
+        // The held residual has been worked off: reusing the lot overshoots.
+        assert!(lot_overshoots_residual(&stock, &half).unwrap());
+        // A lot the stock cannot supply is not consumed today.
+        assert!(!lot_overshoots_residual(&half, &held).unwrap());
     }
 }
