@@ -38,6 +38,11 @@
 //!                     0.25; after48: 4 m / 8 m, R2's best at 0.5)
 //!   lime=<ratio>      optional override of physical recovery conditions in
 //!                     play, rank and inputs; sulfate/scalar rows are unchanged
+//!
+//! `rank` and `inputs` also take `region=<n>` (default 1; PROC5b.1 analysis).
+//! Outside region 1 the run first sends the expedition, waits for its report
+//! and establishes a factory site (the W3.1 rule), as `play` does; then the
+//! region is fully surveyed. Analysis only: no rule, price or value changes.
 //!   orders=on|off     accept and deliver the city's generated soda-ash orders
 //!   days=730 sea_km=1000 freight_x=1 (export price only; see BAL5.md)
 //!   demand=1          multiplier on the factory region's soda-ash demand
@@ -1146,8 +1151,36 @@ struct Cost {
 /// product goes to the city's market each day (its trip paid; the revenue is
 /// not used). Returns None when the plant cannot be built.
 #[allow(clippy::too_many_arguments)]
+/// PROC5b.1 analysis: make a region's factory sites available the way the
+/// game does (region 1: home; others: expedition report, then a factory
+/// site), then apply the fully surveyed knowledge without the survey fee.
+fn open_region(world: &mut World, seed: u64, region: RegionNumber) {
+    if region != 1 {
+        world.send_expedition(region).unwrap();
+        loop {
+            let report = world.advance_day().unwrap();
+            if report.surveyed.contains(&region) {
+                break;
+            }
+        }
+        world.establish(region, BaseKind::FactorySite).unwrap();
+    }
+    let fresh = world.config().generate_region(seed, region).unwrap();
+    let knowledge = fully_surveyed_knowledge(&fresh).unwrap();
+    world
+        .with_region(region, |r, industry, _| {
+            for report in knowledge.reports() {
+                industry.apply_survey(r, report.clone())?;
+            }
+            Ok(())
+        })
+        .unwrap();
+}
+
+#[allow(clippy::too_many_arguments)] // the rank case plus its region
 fn measure_cost(
     seed: u64,
+    region: RegionNumber,
     site_name: &str,
     route: SodaRoute,
     settings: SodaSettings,
@@ -1166,17 +1199,8 @@ fn measure_cost(
         .economy_mut()
         .set_market_population(population)
         .unwrap();
-    let fresh = world.config().generate_region(seed, 1).unwrap();
-    let knowledge = fully_surveyed_knowledge(&fresh).unwrap();
-    world
-        .with_region(1, |r, industry, _| {
-            for report in knowledge.reports() {
-                industry.apply_survey(r, report.clone())?;
-            }
-            Ok(())
-        })
-        .unwrap();
-    let s = sites(&world, 1);
+    open_region(&mut world, seed, region);
+    let s = sites(&world, region);
     let site = match site_name {
         "city" => s.city,
         "shore" => s.shore.ok_or("shore")?,
@@ -1185,7 +1209,14 @@ fn measure_cost(
         x => NodeId(x.strip_prefix("node:").ok_or("site")?.parse().unwrap()),
     };
     let quote = world
-        .quote_factory(1, site, route, settings.clone(), FactorySize::Pilot, factor)
+        .quote_factory(
+            region,
+            site,
+            route,
+            settings.clone(),
+            FactorySize::Pilot,
+            factor,
+        )
         .map_err(|e| format!("quote: {e}"))?;
     let source = |m: Material| {
         quote
@@ -1231,11 +1262,11 @@ fn measure_cost(
             out.line_note += &format!("{kind:?}{cargo:?}: at the site; ");
             continue;
         }
-        match world.quote_line(1, kind, cargo, from, site) {
+        match world.quote_line(region, kind, cargo, from, site) {
             Ok(q) => {
                 let before = world.economy().funds();
                 world
-                    .build_line(1, kind, cargo, from, site)
+                    .build_line(region, kind, cargo, from, site)
                     .map_err(|e| e.to_string())?;
                 out.lines += before - world.economy().funds();
                 out.line_note += &format!(
@@ -1252,7 +1283,14 @@ fn measure_cost(
     for _ in 0..count {
         let before = world.economy().funds();
         let id = world
-            .build_factory(1, site, route, settings.clone(), FactorySize::Pilot, factor)
+            .build_factory(
+                region,
+                site,
+                route,
+                settings.clone(),
+                FactorySize::Pilot,
+                factor,
+            )
             .map_err(|e| format!("build: {e}"))?;
         out.construction += before - world.economy().funds();
         ids.push(id);
@@ -1260,9 +1298,9 @@ fn measure_cost(
     let sell_all = |world: &mut World| -> i64 {
         let mut freight = 0i64;
         for &id in &ids {
-            let kg = stock_kg(world, 1, id);
+            let kg = stock_kg(world, region, id);
             if kg > 0.001 {
-                freight += sell(world, 1, id, s.city, kg, false).map_or(0, |x| x.2) as i64;
+                freight += sell(world, region, id, s.city, kg, false).map_or(0, |x| x.2) as i64;
             }
         }
         freight
@@ -1272,7 +1310,7 @@ fn measure_cost(
         let report = world.advance_day().map_err(|e| e.to_string())?;
         let all = ids
             .iter()
-            .all(|id| report.regions[&1].produced.contains(id));
+            .all(|id| report.regions[&region].produced.contains(id));
         streak = if all { streak + 1 } else { 0 };
         sell_all(&mut world);
         if streak == 3 {
@@ -1283,16 +1321,16 @@ fn measure_cost(
     for _ in 0..days {
         let report = world.advance_day().map_err(|e| e.to_string())?;
         for &id in &ids {
-            for reason in report.regions[&1].factories[&id].reasons() {
+            for reason in report.regions[&region].factories[&id].reasons() {
                 let r = serde_json::to_string(&reason).unwrap();
                 if !out.line_note.contains(&r) {
                     out.line_note += &format!("idle {r}; ");
                 }
             }
-            if report.regions[&1].produced.contains(&id) {
+            if report.regions[&region].produced.contains(&id) {
                 out.running += 1;
                 out.produced_kg +=
-                    world.region(1).unwrap().industry().factories()[&id].product_kg_per_day;
+                    world.region(region).unwrap().industry().factories()[&id].product_kg_per_day;
             }
         }
         out.plant_days += ids.len() as u64;
@@ -1322,6 +1360,7 @@ fn measure_cost(
 fn rank(args: &Args) {
     print_lime_override(args);
     let seed: u64 = num(args, "seed", SEED as f64) as u64;
+    let region: RegionNumber = arg(args, "region", "1").parse().expect("region");
     let days = num(args, "days", 30.0) as u64;
     let list = |key: &str, default: &str| -> Vec<String> {
         arg(args, key, default)
@@ -1335,7 +1374,7 @@ fn rank(args: &Args) {
     let factors = list("factors", "0.25,1");
     let counts = list("counts", "1,3");
     println!(
-        "# rank: seed {seed}, region 1, {days} measured days; silver per product t; capital = (factories + lines) / 10 years"
+        "# rank: seed {seed}, region {region}, {days} measured days; silver per product t; capital = (factories + lines) / 10 years"
     );
     println!(
         "factor,count,method,transport,site,kg_day,running,total_t,materials_t,feed_freight_t,product_freight_t,disposal_t,wages_t,upkeep_t,capital_t,construction,lines,note"
@@ -1366,6 +1405,7 @@ fn rank(args: &Args) {
                         let c: usize = count.parse().unwrap();
                         match measure_cost(
                             seed,
+                            region,
                             site,
                             route,
                             soda_settings(recovery, lime_override(args)),
@@ -1438,23 +1478,20 @@ fn inputs(args: &Args) {
         .credit(LedgerCategory::Sale, CAPITAL, CAPITAL_TEXT)
         .unwrap();
     let mut world = World::new(PlanetConfig::bundled().unwrap(), seed, economy).unwrap();
-    let fresh = world.config().generate_region(seed, 1).unwrap();
-    let knowledge = fully_surveyed_knowledge(&fresh).unwrap();
-    world
-        .with_region(1, |r, industry, _| {
-            for report in knowledge.reports() {
-                industry.apply_survey(r, report.clone())?;
-            }
-            Ok(())
-        })
-        .unwrap();
-    let s = sites(&world, 1);
+    let region: RegionNumber = arg(args, "region", "1").parse().expect("region");
+    open_region(&mut world, seed, region);
+    let s = sites(&world, region);
+    if region != 1 {
+        println!("# region {region}, quoted on day {}", world.today());
+    }
     println!(
         "site,method,factor,size,port,material,chemical,kg_day,kg_per_t,price,silver_per_t,route_km,trip_silver_per_t"
     );
     for site_name in list("sites", "city,shore") {
         let site = match site_name.as_str() {
             "city" => s.city,
+            "limestone" => s.limestone_site.expect("limestone"),
+            "coal" => s.coal_site.expect("coal"),
             _ => s.shore.unwrap(),
         };
         for method in list("methods", "sulfate,r2best") {
@@ -1468,7 +1505,7 @@ fn inputs(args: &Args) {
                     r => (SodaRoute::Solvay, r),
                 };
                 let q = match world.quote_factory(
-                    1,
+                    region,
                     site,
                     route,
                     soda_settings(recovery, lime_override(args)),
@@ -1490,6 +1527,28 @@ fn inputs(args: &Args) {
                     q.upkeep_silver_per_day,
                     q.operating_silver_per_day
                 );
+                // PROC5b.1 analysis: the capacity limits behind the quote.
+                let c = &q.capacity;
+                println!(
+                    "{site_name},{method},{factor},{size:?},capacity,product {:.3} kg/day; wet {:.3} ({}); heat {:.3} ({}); recovery contact {}; design {:.3}",
+                    c.product_kg_per_day,
+                    c.volume_limit_kg_per_day,
+                    c.wet_bottleneck,
+                    c.heat_limit_kg_per_day,
+                    c.thermal_bottleneck,
+                    c.recovery_volume_limit_kg_per_day
+                        .map_or_else(|| "none".to_string(), |v| format!("{v:.3}")),
+                    c.design_limit_kg_per_day
+                );
+                for u in &c.unit_heat_limits {
+                    println!(
+                        "{site_name},{method},{factor},{size:?},heat:{},required {:.1} W of available {:.1} W at the reference flow; limit {:.3} kg/day",
+                        u.unit,
+                        u.required_watts_at_reference_flow,
+                        u.available_watts,
+                        u.product_kg_per_day
+                    );
+                }
                 for feed in &q.feeds {
                     let price = |m: Material, formula: &str| match (m, formula) {
                         (Material::Brine, "H2O") => costs.water_per_kg,
