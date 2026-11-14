@@ -14,9 +14,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cfg = PlanetConfig::bundled()?;
     let m = ProcessModel::soda()?;
     let costs = Costs::bundled()?;
+    let ratings = chemifacta_economy::regional::CapacitySettings::bundled()?;
     let water_species = m.species("H2O", chemifacta_core::species::Phase::Liquid)?;
     println!(
-        "region,case,lime_kg_t,soda_recycled_kg_t,wet_mud_kg_t,dry_mud_kg_t,carried_kg_t,NaCl_lost_kg_t,NH3_mud_lost_kg_t,NH3_makeup_kg_t,limestone_kg_t,cost_materials_t,cost_disposal_t,purity,product_kg_s"
+        "region,case,lime_kg_t,soda_recycled_kg_t,wet_mud_kg_t,dry_mud_kg_t,carried_kg_t,NaCl_lost_kg_t,NH3_mud_lost_kg_t,NH3_makeup_kg_t,limestone_kg_t,cost_materials_t,cost_disposal_t,purity,product_kg_s,pilot_net_kg_day,gross_before_recycle_kg_day,old_fixed_vessel_kg_day,settler_working_m3,settler_area_m2,total_footprint_m2,purification_installed_silver,wet_bottleneck,thermal_bottleneck,pure_baseline_kg_day,wet_limit_kg_day,thermal_limit_kg_day"
     );
     for region in 1..=6 {
         let r = cfg.generate_region(8141, region)?;
@@ -73,6 +74,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ammonia_recovery_conditions: Some(RecoveryConditions::improved()),
                 ..Default::default()
             };
+            let capacity = ratings.evaluate(
+                &m,
+                SodaRoute::Solvay,
+                &s,
+                chemifacta_economy::regional::FactorySize::Pilot,
+            )?;
+            let pure = ratings.evaluate(
+                &m,
+                SodaRoute::Solvay,
+                &SodaSettings {
+                    brine_purification: None,
+                    ..s.clone()
+                },
+                chemifacta_economy::regional::FactorySize::Pilot,
+            )?;
             let plan = match ProcessPlan::solve(&m, SodaRoute::Solvay, s) {
                 Ok(x) => x,
                 Err(e) => {
@@ -134,12 +150,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     )
                 })
                 .unwrap_or_default();
+            let (v, a, foot, cost, old) = if let Some(g) = &capacity.purification_equipment {
+                (
+                    g.working_volume_each_m3,
+                    g.plan_area_each_m2,
+                    g.footprint_m2,
+                    g.installed_cost_silver(&m)?,
+                    capacity.product_kg_per_day
+                        * chemifacta_economy::regional::FactorySize::Pilot
+                            .dimensions()
+                            .working_volume_m3()
+                        / g.residence_min_volume_m3,
+                )
+            } else {
+                (0.0, 0.0, 0.0, 0.0, capacity.product_kg_per_day)
+            };
+            let old = old.min(capacity.product_kg_per_day);
+            let gross = capacity.product_kg_per_day * (1.0 + so / 1000.0);
             println!(
-                "{region},{case},{li:.3},{so:.3},{wet:.3},{dry:.3},{carry:.4},{na:.4},{nh:.5},{:.3},{:.3},{material:.2},{disposal:.2},{:.8},{:.8}",
+                "{region},{case},{li:.3},{so:.3},{wet:.3},{dry:.3},{carry:.4},{na:.4},{nh:.5},{:.3},{:.3},{material:.2},{disposal:.2},{:.8},{:.8},{:.3},{gross:.3},{old:.3},{v:.6},{a:.6},{foot:.6},{cost:.2},{},{},{:.3},{:.3},{:.3}",
                 k.raw_materials_kg_per_t["NH3-makeup"],
                 k.raw_materials_kg_per_t["CaCO3"],
                 k.product_mass_fraction,
-                k.product_kg_s
+                k.product_kg_s,
+                capacity.product_kg_per_day,
+                capacity.wet_bottleneck,
+                capacity.thermal_bottleneck,
+                pure.product_kg_per_day,
+                capacity.volume_limit_kg_per_day,
+                capacity.heat_limit_kg_per_day
             );
         }
     }

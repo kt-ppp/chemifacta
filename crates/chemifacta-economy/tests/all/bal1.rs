@@ -19,7 +19,7 @@ fn evaluated_capacity_crew_and_two_year_debt_are_used_in_real_operation() {
     )
     .unwrap();
     assert!(after.quote.product_kg_per_day > 0.0);
-    assert_eq!(after.quote.equipment_count, 32);
+    assert_eq!(after.quote.equipment_count, 33);
     assert_eq!(after.method(), "ammonia");
     assert_eq!(after.payback_years().is_some(), after.net > 0);
     assert_eq!(

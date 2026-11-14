@@ -1,0 +1,8 @@
+# PROC5b.1: geometry/cost assumptions approved msg_d02207d667f4.
+# No prices or existing M7/capital/upkeep coefficients are adjusted.
+schema_version = 1
+classification = "provisional_engineering_assumptions"
+source = "docs/process/PROC5b.md section 13; coordinator msg_d02207d667f4"
+# One settling/clarification vessel and one filter vessel equivalent.
+# Same area/depth: a provisional surrogate, NOT a measured filter flux law.
+vessel_equivalents = 2

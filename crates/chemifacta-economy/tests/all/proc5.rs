@@ -3,13 +3,20 @@ use chemifacta_economy::{Economy, regional::RegionalIndustry};
 use chemifacta_world::Region;
 #[test]
 fn version3_migration_preserves_every_owned_ug_booked_shipment_and_ledger_then_replays() {
-    migration_case(1);
-    migration_case(10);
+    migration_case(1, false);
+    migration_case(10, false);
+    migration_case(1, true);
+    migration_case(10, true);
 }
-fn migration_case(count: usize) {
-    let world = super::perf1::fixture("world", count);
-    let old = super::perf1::fixture("runtime", count);
-    let cash = super::perf1::fixture("economy", count);
+fn migration_case(count: usize, fixed_vessel: bool) {
+    let fixture = if fixed_vessel {
+        super::perf1::fixed_vessel_fixture
+    } else {
+        super::perf1::fixture
+    };
+    let world = fixture("world", count);
+    let old = fixture("runtime", count);
+    let cash = fixture("economy", count);
     let mut r = Region::load_json(&world).unwrap();
     let mut e: Economy = serde_json::from_slice(&cash).unwrap();
     let ledger = serde_json::to_vec(&e).unwrap();
@@ -37,6 +44,20 @@ fn migration_case(count: usize) {
     for (id, f) in old_value["runtime"]["factories"].as_object().unwrap() {
         let migrated = &new_value["runtime"]["factories"][id];
         assert!(migrated["brine_purification"].is_object());
+        assert!(migrated["capacity"]["purification_equipment"].is_object());
+        assert!(migrated["purification_installation"]["equipment"].is_object());
+        assert!(
+            migrated["purification_installation"]["construction_silver"]
+                .as_u64()
+                .unwrap()
+                > 0
+        );
+        if fixed_vessel {
+            assert!(
+                migrated["product_kg_per_day"].as_f64().unwrap()
+                    > f["product_kg_per_day"].as_f64().unwrap()
+            );
+        }
         assert_eq!(f["produced_days"], migrated["produced_days"]);
         assert_eq!(f["crew_count"], migrated["crew_count"]);
         assert!(
@@ -106,9 +127,21 @@ fn operating_reserve_covers_composition_drift_without_free_material() {
             &mut e,
         )
         .unwrap();
+    let installation = runtime.factories()[&id].purification_installation.clone();
+    let construction = runtime.factories()[&id].construction_silver().unwrap();
     for day in 0..30 {
         let report = runtime.advance_day(&mut r, &mut e).unwrap();
         assert!(runtime.conservation_audit(&r).unwrap().balanced);
+        // Feed composition and required geometry may change; the original
+        // installation and upkeep basis must not be silently re-priced.
+        assert_eq!(
+            runtime.factories()[&id].purification_installation,
+            installation
+        );
+        assert_eq!(
+            runtime.factories()[&id].construction_silver().unwrap(),
+            construction
+        );
         if day >= 8 {
             assert!(
                 report.produced.contains(&id),
@@ -124,4 +157,84 @@ fn operating_reserve_covers_composition_drift_without_free_material() {
             .iter()
             .any(|x| x.category == LedgerCategory::FuelAndRawMaterial && x.amount < 0)
     );
+}
+
+#[test]
+fn purification_scales_to_the_actual_design_and_changes_cost_not_chemistry_or_capacity() {
+    use chemifacta_core::brine_purification::PurificationSettings;
+    use chemifacta_economy::regional::{CapacitySettings, FactorySize};
+    use chemifacta_process::{
+        ProcessModel,
+        brine_purification::BrinePurificationDesign,
+        soda::{SodaRoute, SodaSettings},
+    };
+    let model = ProcessModel::soda().unwrap();
+    let ratings = CapacitySettings::bundled().unwrap();
+    let mut settings = SodaSettings {
+        brine_purification: Some(BrinePurificationDesign {
+            impurities_kg_per_kg_nacl: [
+                ("MgCl2".into(), 0.339),
+                ("CaCl2".into(), 0.186),
+                ("Na2SO4".into(), 0.288),
+            ]
+            .into(),
+            extra_components_kg_per_kg_nacl: Default::default(),
+            charge_uncertainty_c_per_mol_nacl: 0.0,
+            conditions: PurificationSettings::bundled().unwrap(),
+        }),
+        ..Default::default()
+    };
+    let metrics = settings.solve(&model, SodaRoute::Solvay).unwrap().2;
+    let rated = ratings
+        .evaluate(&model, SodaRoute::Solvay, &settings, FactorySize::Pilot)
+        .unwrap();
+    assert_ne!(rated.wet_bottleneck, "purified-brine");
+    assert!(rated.product_kg_per_day > 200.0);
+    let e = rated.purification_equipment.unwrap();
+    let c = e.installed_cost_silver(&model).unwrap();
+    settings
+        .brine_purification
+        .as_mut()
+        .unwrap()
+        .conditions
+        .settling_time_s *= 2.0;
+    let slower = ratings
+        .evaluate(&model, SodaRoute::Solvay, &settings, FactorySize::Pilot)
+        .unwrap();
+    // Capture can change purity, so normalize physical wet/heat constraints
+    // by the newly computed true net yield, rather than demanding a fixed cap.
+    assert_ne!(slower.wet_bottleneck, "purified-brine");
+    assert!(
+        slower
+            .purification_equipment
+            .unwrap()
+            .installed_cost_silver(&model)
+            .unwrap()
+            > c
+    );
+    let original = settings.brine_purification.as_mut().unwrap();
+    original.conditions.settling_time_s /= 2.0;
+    assert_eq!(
+        metrics,
+        settings.solve(&model, SodaRoute::Solvay).unwrap().2
+    );
+    for factor in [0.1, 0.25, 0.5, 1.0] {
+        let scaled = ratings
+            .evaluate_scaled(
+                &model,
+                SodaRoute::Solvay,
+                &settings,
+                FactorySize::Pilot,
+                factor,
+            )
+            .unwrap();
+        let g = scaled.purification_equipment.as_ref().unwrap();
+        assert!(
+            (g.design_flow_m3_s / e.design_flow_m3_s
+                - scaled.product_kg_per_day / rated.product_kg_per_day)
+                .abs()
+                < 1e-12
+        );
+        assert!((g.working_volume_each_m3 / g.design_flow_m3_s - 21600.0).abs() < 1e-7);
+    }
 }

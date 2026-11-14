@@ -151,6 +151,9 @@ pub struct CapacityEvaluation {
     /// input for the selected contact time. No constraint is added in legacy mode.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recovery_volume_limit_kg_per_day: Option<f64>,
+    /// PROC5b.1 equipment sized at this design flow; never a throughput cap.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purification_equipment: Option<chemifacta_industry::capital::PurificationEquipment>,
 }
 impl CapacitySettings {
     pub fn from_toml(text: &str) -> Result<Self> {
@@ -227,6 +230,7 @@ impl CapacitySettings {
             thermal_bottleneck: "sulfur-rating".into(),
             unit_heat_limits: Vec::new(),
             recovery_volume_limit_kg_per_day: None,
+            purification_equipment: None,
         }
     }
     /// The fixed crew of a size before BAL6 (accepted in old saves only).
@@ -283,7 +287,14 @@ impl CapacitySettings {
     ) -> Result<CapacityEvaluation> {
         self.validate()?;
         let (graph, state, metrics) = settings.solve(model, route)?;
-        let mut capacity = self.evaluate_solved(model, route, size, &graph, &state, &metrics)?;
+        let mut capacity = self.evaluate_solved(
+            model,
+            route,
+            size,
+            (&graph, &state),
+            &metrics,
+            chemifacta_industry::capital::purification_active(route, settings),
+        )?;
         if route == SodaRoute::Solvay
             && let Some(c) = &settings.ammonia_recovery_conditions
             && c.residence_seconds().map_err(error)? > 0.0
@@ -324,16 +335,16 @@ impl CapacitySettings {
                 .min(capacity.heat_limit_kg_per_day);
             capacity.design_limit_kg_per_day = capacity.product_kg_per_day;
         }
-        if let Some(p) = &settings.brine_purification
-            && p.conditions.method
-                == chemifacta_core::brine_purification::PurificationMethod::LimeSoda
-            && p.conditions.settling_time_s > 0.0
-        {
+        if chemifacta_industry::capital::purification_active(route, settings) {
+            let p = settings
+                .brine_purification
+                .as_ref()
+                .expect("active purification");
             let node = graph
                 .nodes
                 .iter()
                 .find(|n| n.id == "purified-brine")
-                .ok_or_else(|| error("purification capacity unit"))?;
+                .ok_or_else(|| error("purification design unit"))?;
             let wet = node
                 .inputs
                 .iter()
@@ -341,23 +352,16 @@ impl CapacitySettings {
                 .collect::<std::result::Result<Vec<_>, _>>()?
                 .into_iter()
                 .sum::<f64>();
-            let limit = size.dimensions().working_volume_m3()
-                * model.parameters.water_density_kg_m3
-                / (p.conditions.settling_time_s * wet)
-                * metrics.product_kg_s
-                * 86400.0;
-            ensure(
-                limit.is_finite() && limit > 0.0,
-                "purification volume capacity",
-            )?;
-            if limit < capacity.volume_limit_kg_per_day {
-                capacity.volume_limit_kg_per_day = limit;
-                capacity.wet_bottleneck = "purified-brine".into();
-            }
-            capacity.product_kg_per_day = capacity
-                .volume_limit_kg_per_day
-                .min(capacity.heat_limit_kg_per_day);
-            capacity.design_limit_kg_per_day = capacity.product_kg_per_day;
+            let flow = wet / model.parameters.water_density_kg_m3 * capacity.product_kg_per_day
+                / (metrics.product_kg_s * 86400.0);
+            capacity.purification_equipment = Some(
+                chemifacta_industry::capital::PurificationEquipment::for_flow(
+                    &p.conditions,
+                    flow,
+                    size.dimensions().fill_fraction,
+                )
+                .map_err(error)?,
+            );
         }
         Ok(capacity)
     }
@@ -372,6 +376,7 @@ impl CapacitySettings {
         let dimensions = size.dimensions_scaled(factor)?;
         let base_dimensions = size.dimensions();
         let mut capacity = self.evaluate(model, route, settings, size)?;
+        let reference_product_kg_per_day = capacity.product_kg_per_day;
         capacity.design_limit_kg_per_day = capacity.product_kg_per_day * factor;
         capacity.volume_limit_kg_per_day *=
             dimensions.working_volume_m3() / base_dimensions.working_volume_m3();
@@ -388,6 +393,24 @@ impl CapacitySettings {
             .volume_limit_kg_per_day
             .min(capacity.heat_limit_kg_per_day)
             .min(capacity.design_limit_kg_per_day);
+        if capacity.product_kg_per_day != reference_product_kg_per_day
+            && let Some(equipment) = &capacity.purification_equipment
+        {
+            let p = settings
+                .brine_purification
+                .as_ref()
+                .expect("purification design");
+            let flow = equipment.design_flow_m3_s * capacity.product_kg_per_day
+                / reference_product_kg_per_day;
+            capacity.purification_equipment = Some(
+                chemifacta_industry::capital::PurificationEquipment::for_flow(
+                    &p.conditions,
+                    flow,
+                    dimensions.fill_fraction,
+                )
+                .map_err(error)?,
+            );
+        }
         Ok(capacity)
     }
     fn evaluate_solved(
@@ -395,10 +418,11 @@ impl CapacitySettings {
         model: &ProcessModel,
         route: SodaRoute,
         size: FactorySize,
-        graph: &Flowsheet,
-        state: &SteadyState,
+        solved: (&Flowsheet, &SteadyState),
         metrics: &SodaMetrics,
+        purification: bool,
     ) -> Result<CapacityEvaluation> {
+        let (graph, state) = solved;
         ensure(state.balance.closes(1e-8, 1e-8), "capacity process balance")?;
         let wet_bottleneck = match route {
             SodaRoute::Solvay => &self.wet_bottlenecks.ammonia,
@@ -427,6 +451,12 @@ impl CapacitySettings {
             * self.heat_driving_difference_k;
         let mut unit_heat_limits = Vec::new();
         for node in &graph.nodes {
+            // PROC5b.1: the purification installation is sized to flow, not
+            // the standard cylinder's heating surface. Its actual utility
+            // duty remains in material/energy balances and operating costs.
+            if node.id == "purified-brine" && purification {
+                continue;
+            }
             let result = &state.units[&node.id];
             let required = if let Some(burn) = &result.combustion {
                 burn.lower_heating_power.0 - result.rejected_heat.0
@@ -470,6 +500,7 @@ impl CapacitySettings {
             thermal_bottleneck,
             unit_heat_limits,
             recovery_volume_limit_kg_per_day: None,
+            purification_equipment: None,
         })
     }
 }

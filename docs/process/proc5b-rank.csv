@@ -1,8 +1,8 @@
 factor,count,method,transport,site,kg_day,running,total_t,materials_t,feed_freight_t,product_freight_t,disposal_t,wages_t,upkeep_t,capital_t,construction,lines,note
 0.25,1,sulfate,none,city,99.5,359/360,15204.0,6937.4,1740.4,0.0,157.1,3015.9,1970.4,1382.8,502051,0,"idle {""kind"":""in_transit"",""material"":""Salt"",""arrival_day"":27}; "
 0.25,1,sulfate,none,shore,99.5,359/360,21712.7,6937.4,7362.7,886.3,157.2,3015.9,1970.4,1382.8,502051,0,"idle {""kind"":""in_transit"",""material"":""SulfuricAcid"",""arrival_day"":26}; idle {""kind"":""in_transit"",""material"":""Water"",""arrival_day"":26}; "
-0.25,1,sulfate,none,limestone,99.7,360/360,17069.3,6937.4,3011.8,611.5,157.1,3007.5,1964.9,1378.9,502051,0,""
-0.25,1,sulfate,none,coal,99.7,360/360,16958.5,6937.4,3251.9,260.7,157.1,3007.5,1964.9,1378.9,502051,0,""
+0.25,1,sulfate,none,limestone,99.7,360/360,17069.3,6937.4,3011.8,611.5,157.1,3007.5,1964.9,1378.9,502051,0,
+0.25,1,sulfate,none,coal,99.7,360/360,16958.5,6937.4,3251.9,260.7,157.1,3007.5,1964.9,1378.9,502051,0,
 0.25,1,sulfate,brine,city,99.5,359/360,15204.0,6937.4,1740.4,0.0,157.1,3015.9,1970.4,1382.8,502051,0,"PipelineSome(""brine""): no such feed; idle {""kind"":""in_transit"",""material"":""Salt"",""arrival_day"":27}; "
 0.25,1,sulfate,brine,shore,99.5,359/360,21712.7,6937.4,7362.7,886.3,157.2,3015.9,1970.4,1382.8,502051,0,"PipelineSome(""brine""): no such feed; idle {""kind"":""in_transit"",""material"":""SulfuricAcid"",""arrival_day"":26}; idle {""kind"":""in_transit"",""material"":""Water"",""arrival_day"":26}; "
 0.25,1,sulfate,brine,limestone,99.7,360/360,17069.3,6937.4,3011.8,611.5,157.1,3007.5,1964.9,1378.9,502051,0,"PipelineSome(""brine""): no such feed; "
@@ -15,90 +15,90 @@ factor,count,method,transport,site,kg_day,running,total_t,materials_t,feed_freig
 0.25,1,sulfate,brine+water+wagon,shore,99.5,359/360,27814.5,6937.4,3863.0,886.3,157.2,3015.9,3568.8,9385.8,502051,2905678,"PipelineSome(""brine""): no such feed; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); idle {""kind"":""in_transit"",""material"":""SulfuricAcid"",""arrival_day"":26}; "
 0.25,1,sulfate,brine+water+wagon,limestone,99.7,360/360,58601.8,6937.4,2761.1,611.5,157.1,3007.5,8922.4,36204.6,502051,12679475,"PipelineSome(""brine""): no such feed; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
 0.25,1,sulfate,brine+water+wagon,coal,99.7,360/360,20975.7,6937.4,2690.5,260.7,157.1,3007.5,2726.8,5195.6,502051,1389583,"PipelineSome(""brine""): no such feed; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,1,r1default,none,city,33.3,360/360,62878.2,29528.3,14312.9,0.0,390.9,9021.4,4330.3,5294.4,642625,0,"recovery 0.282197; "
-0.25,1,r1default,none,shore,33.2,360/360,66894.6,29530.9,17421.5,902.1,390.7,9023.0,4331.0,5295.3,642625,0,"recovery 0.282197; "
-0.25,1,r1default,none,limestone,33.3,360/360,58222.7,29530.1,9022.9,631.5,391.0,9021.9,4330.5,5294.7,642625,0,"recovery 0.282197; "
-0.25,1,r1default,none,coal,33.3,360/360,70124.0,29523.3,21295.4,270.6,390.9,9020.3,4329.7,5293.8,642625,0,"recovery 0.282197; "
-0.25,1,r1default,brine,city,33.3,360/360,84158.3,29528.0,1714.1,0.0,390.9,9021.4,9953.6,33550.3,642625,3429639,"recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; "
-0.25,1,r1default,brine,shore,33.2,360/360,71623.4,29530.9,16959.1,902.1,390.7,9023.0,5173.2,9644.4,642625,527784,"recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; "
-0.25,1,r1default,brine,limestone,33.3,360/360,83910.0,29530.1,3729.1,631.5,391.0,9021.9,9473.0,31133.3,642625,3136049,"recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; "
-0.25,1,r1default,brine,coal,33.3,360/360,119421.7,29523.6,4961.2,270.6,390.9,9020.3,15244.4,60010.7,642625,6642212,"recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; "
-0.25,1,r1default,brine+water,city,33.3,360/360,84158.3,29528.0,1714.1,0.0,390.9,9021.4,9953.6,33550.3,642625,3429639,"recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
-0.25,1,r1default,brine+water,shore,33.2,360/360,89093.7,29531.9,5702.9,902.1,390.7,9023.0,9955.4,33587.7,642625,3433462,"recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; "
-0.25,1,r1default,brine+water,limestone,33.3,360/360,86013.1,29530.1,3608.8,631.5,391.0,9021.9,9833.9,32995.9,642625,3362114,"recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-0.25,1,r1default,brine+water,coal,33.3,360/360,131349.8,29523.6,3157.1,270.6,390.9,9020.3,17529.5,71457.7,642625,8031795,"recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-0.25,1,r1default,brine+water+wagon,city,33.3,360/360,288941.3,29528.0,691.6,0.0,390.9,9021.4,44235.0,205074.4,642625,24248890,"recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
-0.25,1,r1default,brine+water+wagon,shore,33.2,360/360,89093.7,29531.9,5702.9,902.1,390.7,9023.0,9955.4,33587.7,642625,3433462,"recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,1,r1default,brine+water+wagon,limestone,33.3,360/360,208497.8,29530.1,2977.2,631.5,391.0,9021.9,30343.8,135602.2,642625,15815524,"recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-0.25,1,r1default,brine+water+wagon,coal,33.3,360/360,131349.8,29523.6,3157.1,270.6,390.9,9020.3,17529.5,71457.7,642625,8031795,"recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,1,improved,none,city,33.3,360/360,56805.0,5291.0,14402.5,0.0,390.9,9021.0,12479.0,15220.7,1847545,0,"recovery 0.897201; "
-0.25,1,improved,none,shore,33.3,360/360,64152.0,5289.5,20843.1,902.1,390.7,9022.4,12481.0,15223.2,1847545,0,"recovery 0.897201; "
-0.25,1,improved,none,limestone,33.3,360/360,51276.4,5290.7,8240.5,631.5,390.9,9021.5,12479.7,15221.5,1847545,0,"recovery 0.897201; "
-0.25,1,improved,none,coal,33.3,360/360,64473.0,5289.1,21805.8,270.6,390.9,9020.0,12477.7,15219.0,1847545,0,"recovery 0.897201; "
-0.25,1,improved,brine,city,33.3,360/360,78084.0,5290.5,1804.2,0.0,390.9,9021.0,18102.1,43475.3,1847545,3429639,"recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; "
-0.25,1,improved,brine,shore,33.3,360/360,68880.5,5289.5,20380.8,902.1,390.7,9022.4,13323.1,19571.9,1847545,527784,"recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; "
-0.25,1,improved,brine,limestone,33.3,360/360,76962.4,5290.7,2947.0,631.5,390.9,9021.5,17622.0,41058.8,1847545,3136049,"recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; "
-0.25,1,improved,brine,coal,33.3,360/360,113769.0,5289.4,5472.1,270.6,390.9,9020.0,23391.9,69934.0,1847545,6642212,"recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; "
-0.25,1,improved,brine+water,city,33.3,360/360,78084.0,5290.5,1804.2,0.0,390.9,9021.0,18102.1,43475.3,1847545,3429639,"recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
-0.25,1,improved,brine+water,shore,33.3,360/360,81732.4,5289.2,4509.1,902.1,390.7,9022.4,18105.0,43513.7,1847545,3433462,"recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; "
-0.25,1,improved,brine+water,limestone,33.3,360/360,78975.2,5290.7,2736.5,631.5,390.9,9021.5,17982.8,42921.3,1847545,3362114,"recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-0.25,1,improved,brine+water,coal,33.3,360/360,124945.0,5289.4,2916.5,270.6,390.9,9020.0,25677.0,81380.7,1847545,8031795,"recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-0.25,1,improved,brine+water+wagon,city,33.3,360/360,282797.5,5290.5,721.7,0.0,390.9,9021.0,52381.9,214991.5,1847545,24248890,"recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
-0.25,1,improved,brine+water+wagon,shore,33.3,360/360,81732.4,5289.2,4509.1,902.1,390.7,9022.4,18105.0,43513.7,1847545,3433462,"recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,1,improved,brine+water+wagon,limestone,33.3,360/360,201423.5,5290.7,2074.9,631.5,390.9,9021.5,38491.6,145522.4,1847545,15815524,"recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-0.25,1,improved,brine+water+wagon,coal,33.3,360/360,124945.0,5289.4,2916.5,270.6,390.9,9020.0,25677.0,81380.7,1847545,8031795,"recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,1,r2best,none,city,33.3,360/360,39628.4,4658.7,14402.5,0.0,390.9,9021.0,5021.7,6133.7,744529,0,"recovery 0.913406; "
-0.25,1,r2best,none,shore,33.3,360/360,46929.4,4657.7,20799.3,902.1,390.7,9022.4,5022.5,6134.7,744529,0,"recovery 0.913406; "
-0.25,1,r2best,none,limestone,33.3,360/360,34069.4,4659.0,8210.5,631.5,390.9,9021.5,5022.0,6134.0,744529,0,"recovery 0.913406; "
-0.25,1,r2best,none,coal,33.3,360/360,47269.9,4658.6,21775.7,270.6,390.9,9020.0,5021.1,6133.0,744529,0,"recovery 0.913406; "
-0.25,1,r2best,brine,city,33.3,360/360,60908.5,4659.3,1804.2,0.0,390.9,9021.0,10644.8,34388.2,744529,3429639,"recovery 0.913406; Pipeline(brine) 11.00 km 3429639 silver; "
-0.25,1,r2best,brine,shore,33.3,360/360,51658.0,4657.7,20337.0,902.1,390.7,9022.4,5864.6,10483.4,744529,527784,"recovery 0.913406; Pipeline(brine) 1.75 km 527784 silver; "
-0.25,1,r2best,brine,limestone,33.3,360/360,59755.3,4659.0,2916.9,631.5,390.9,9021.5,10164.2,31971.3,744529,3136049,"recovery 0.913406; Pipeline(brine) 10.00 km 3136049 silver; "
-0.25,1,r2best,brine,coal,33.3,360/360,96564.3,4657.4,5442.1,270.6,390.9,9020.0,15935.4,60848.0,744529,6642212,"recovery 0.913406; Pipeline(brine) 21.00 km 6642212 silver; "
-0.25,1,r2best,brine+water,city,33.3,360/360,60908.5,4659.3,1804.2,0.0,390.9,9021.0,10644.8,34388.2,744529,3429639,"recovery 0.913406; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
-0.25,1,r2best,brine+water,shore,33.3,360/360,64510.5,4658.2,4465.4,902.1,390.7,9022.4,10646.5,34425.2,744529,3433462,"recovery 0.913406; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; "
-0.25,1,r2best,brine+water,limestone,33.3,360/360,61768.2,4659.0,2706.4,631.5,390.9,9021.5,10525.1,33833.8,744529,3362114,"recovery 0.913406; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-0.25,1,r2best,brine+water,coal,33.3,360/360,107740.4,4657.4,2886.4,270.6,390.9,9020.0,18220.4,72294.6,744529,8031795,"recovery 0.913406; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-0.25,1,r2best,brine+water+wagon,city,33.3,360/360,265621.9,4659.3,721.7,0.0,390.9,9021.0,44924.5,205904.5,744529,24248890,"recovery 0.913406; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
-0.25,1,r2best,brine+water+wagon,shore,33.3,360/360,64510.5,4658.2,4465.4,902.1,390.7,9022.4,10646.5,34425.2,744529,3433462,"recovery 0.913406; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,1,r2best,brine+water+wagon,limestone,33.3,360/360,184216.5,4659.0,2044.9,631.5,390.9,9021.5,31033.9,136434.8,744529,15815524,"recovery 0.913406; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-0.25,1,r2best,brine+water+wagon,coal,33.3,360/360,107740.4,4657.4,2886.4,270.6,390.9,9020.0,18220.4,72294.6,744529,8031795,"recovery 0.913406; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,1,0.995,none,city,38.6,360/360,30919.5,1268.7,13255.2,0.0,311.2,7782.0,3735.3,4567.0,642625,0,""
-0.25,1,0.995,none,shore,38.5,360/360,25988.0,1267.5,7423.9,893.9,311.2,7785.4,3737.0,4569.0,642625,0,""
-0.25,1,0.995,none,limestone,38.5,360/360,25415.8,1269.5,7125.4,622.7,311.3,7783.2,3736.0,4567.8,642625,0,""
-0.25,1,0.995,none,coal,38.6,360/360,35936.1,1268.1,18013.5,264.8,311.1,7779.2,3734.0,4565.4,642625,0,""
-0.25,1,0.995,brine,city,38.6,360/360,48472.1,1269.5,1582.3,0.0,311.2,7782.0,8586.1,28940.9,642625,3429639,"Pipeline(brine) 11.00 km 3429639 silver; "
-0.25,1,0.995,brine,shore,38.5,360/360,30031.9,1267.5,6988.7,893.9,311.2,7785.4,4463.6,8321.5,642625,527784,"Pipeline(brine) 1.75 km 527784 silver; "
-0.25,1,0.995,brine,limestone,38.5,360/360,47224.9,1269.5,2207.1,622.7,311.3,7783.2,8172.4,26858.7,642625,3136049,"Pipeline(brine) 10.00 km 3136049 silver; "
-0.25,1,0.995,brine,coal,38.6,360/360,77430.9,1268.8,2903.8,264.4,311.1,7779.5,13147.4,51755.8,642625,6642212,"Pipeline(brine) 21.00 km 6642212 silver; "
-0.25,1,0.995,brine+water,city,38.6,360/360,48472.1,1269.5,1582.3,0.0,311.2,7782.0,8586.1,28940.9,642625,3429639,"Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
-0.25,1,0.995,brine+water,shore,38.5,360/360,51433.7,1267.6,3605.0,893.9,311.2,7785.4,8589.9,28980.7,642625,3433462,"Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; "
-0.25,1,0.995,brine+water,limestone,38.5,360/360,49117.2,1269.5,2181.2,622.7,311.3,7783.2,8483.7,28465.6,642625,3362114,"Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-0.25,1,0.995,brine+water,coal,38.6,360/360,88756.0,1268.8,2385.7,264.4,311.1,7779.5,15118.2,61628.3,642625,8031795,"Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-0.25,1,0.995,brine+water+wagon,city,38.6,360/360,225094.9,1269.5,674.4,0.0,311.2,7782.0,38157.7,176900.0,642625,24248890,"Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
-0.25,1,0.995,brine+water+wagon,shore,38.5,360/360,51433.7,1267.6,3605.0,893.9,311.2,7785.4,8589.9,28980.7,642625,3433462,"Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,1,0.995,brine+water+wagon,limestone,38.5,360/360,154784.8,1269.5,1636.4,622.7,311.3,7783.2,26177.6,116984.1,642625,15815524,"Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-0.25,1,0.995,brine+water+wagon,coal,38.6,360/360,88756.0,1268.8,2385.7,264.4,311.1,7779.5,15118.2,61628.3,642625,8031795,"Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,1,before,none,city,33.3,360/360,66482.8,33408.4,14313.1,0.0,390.9,9021.5,4210.0,5138.9,623739,0,"recovery 0.183400; "
-0.25,1,before,none,shore,33.2,360/360,70741.3,33411.5,17663.2,902.1,390.8,9023.1,4210.8,5139.8,623739,0,"recovery 0.183400; "
-0.25,1,before,none,limestone,33.3,360/360,61976.4,33409.0,9173.3,631.5,391.0,9022.1,4210.3,5139.2,623739,0,"recovery 0.183400; "
-0.25,1,before,none,coal,33.3,360/360,73788.3,33403.0,21355.7,270.6,390.9,9020.4,4209.5,5138.2,623739,0,"recovery 0.183400; "
-0.25,1,before,brine,city,33.3,360/360,87762.9,33407.9,1714.1,0.0,390.9,9021.5,9833.4,33395.1,623739,3429639,"recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; "
-0.25,1,before,brine,shore,33.2,360/360,75470.2,33411.5,17200.8,902.1,390.8,9023.1,5053.0,9488.9,623739,527784,"recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; "
-0.25,1,before,brine,limestone,33.3,360/360,87664.0,33409.0,3879.5,631.5,391.0,9022.1,9352.9,30978.1,623739,3136049,"recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; "
-0.25,1,before,brine,coal,33.3,360/360,123086.8,33403.6,5021.4,270.6,390.9,9020.4,15124.2,59855.6,623739,6642212,"recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; "
-0.25,1,before,brine+water,city,33.3,360/360,87762.9,33407.9,1714.1,0.0,390.9,9021.5,9833.4,33395.1,623739,3429639,"recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
-0.25,1,before,brine+water,shore,33.2,360/360,92940.0,33411.7,5944.5,902.1,390.8,9023.1,9835.2,33432.5,623739,3433462,"recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; "
-0.25,1,before,brine+water,limestone,33.3,360/360,89767.2,33409.0,3759.2,631.5,391.0,9022.1,9713.7,32840.7,623739,3362114,"recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-0.25,1,before,brine+water,coal,33.3,360/360,135015.0,33403.6,3217.3,270.6,390.9,9020.4,17409.4,71302.8,623739,8031795,"recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-0.25,1,before,brine+water+wagon,city,33.3,360/360,292548.3,33407.9,691.6,0.0,390.9,9021.5,44115.2,204921.1,623739,24248890,"recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
-0.25,1,before,brine+water+wagon,shore,33.2,360/360,92940.0,33411.7,5944.5,902.1,390.8,9023.1,9835.2,33432.5,623739,3433462,"recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,1,before,brine+water+wagon,limestone,33.3,360/360,212253.4,33409.0,3127.6,631.5,391.0,9022.1,30223.9,135448.3,623739,15815524,"recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-0.25,1,before,brine+water+wagon,coal,33.3,360/360,135015.0,33403.6,3217.3,270.6,390.9,9020.4,17409.4,71302.8,623739,8031795,"recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
+0.25,1,r1default,none,city,91.6,360/360,50921.8,29351.1,14294.6,0.0,218.2,3273.7,1702.3,2081.9,696368,0,recovery 0.282197; 
+0.25,1,r1default,none,shore,91.6,360/360,54890.2,29362.2,17361.4,887.0,218.3,3275.2,1703.1,2082.9,696368,0,recovery 0.282197; 
+0.25,1,r1default,none,limestone,91.6,360/360,46205.3,29355.8,8960.8,611.2,218.3,3274.3,1702.6,2082.3,696368,0,recovery 0.282197; 
+0.25,1,r1default,none,coal,91.7,360/360,58055.5,29343.8,21175.9,261.8,218.2,3272.7,1701.8,2081.3,696368,0,recovery 0.282197; 
+0.25,1,r1default,brine,city,91.6,360/360,50602.1,29351.4,1680.5,0.0,218.2,3273.7,3742.9,12335.4,696368,3429639,recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; 
+0.25,1,r1default,brine,shore,91.6,360/360,56290.3,29362.2,16877.2,887.0,218.3,3275.2,2008.8,3661.5,696368,527784,recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; 
+0.25,1,r1default,brine,limestone,91.6,360/360,52111.7,29355.8,3623.5,611.2,218.3,3274.3,3568.9,11459.7,696368,3136049,recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; 
+0.25,1,r1default,brine,coal,91.7,360/360,65546.5,29343.8,4854.6,261.8,218.2,3272.7,5661.8,21933.6,696368,6642212,recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; 
+0.25,1,r1default,brine+water,city,91.6,360/360,50602.1,29351.4,1680.5,0.0,218.2,3273.7,3742.9,12335.4,696368,3429639,"recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
+0.25,1,r1default,brine+water,shore,91.6,360/360,55460.3,29362.1,5620.3,887.0,218.3,3275.2,3744.7,12352.7,696368,3433462,recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; 
+0.25,1,r1default,brine+water,limestone,91.6,360/360,52733.1,29355.8,3438.0,611.2,218.3,3274.3,3699.9,12135.6,696368,3362114,recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+0.25,1,r1default,brine+water,coal,91.7,360/360,68717.8,29343.8,3043.6,261.8,218.2,3272.7,6490.9,26086.7,696368,8031795,recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+0.25,1,r1default,brine+water+wagon,city,91.6,360/360,124270.2,29351.4,665.7,0.0,218.2,3273.7,16183.0,74578.3,696368,24248890,"recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
+0.25,1,r1default,brine+water+wagon,shore,91.6,360/360,55460.3,29362.1,5620.3,887.0,218.3,3275.2,3744.7,12352.7,696368,3433462,recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,1,r1default,brine+water+wagon,limestone,91.6,360/360,96792.5,29355.8,2815.9,611.2,218.3,3274.3,11143.4,49373.7,696368,15815524,recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+0.25,1,r1default,brine+water+wagon,coal,91.7,360/360,68717.8,29343.8,3043.6,261.8,218.2,3272.7,6490.9,26086.7,696368,8031795,recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,1,improved,none,city,62.7,360/360,39598.8,5169.5,14374.3,0.0,271.2,4787.3,6750.1,8246.4,1886218,0,recovery 0.897201; 
+0.25,1,improved,none,shore,62.6,360/360,46881.0,5169.2,20761.8,889.1,271.2,4788.7,6752.1,8248.9,1886218,0,recovery 0.897201; 
+0.25,1,improved,none,limestone,62.7,360/360,33982.4,5169.4,8149.4,606.5,271.3,4787.8,6750.8,8247.3,1886218,0,recovery 0.897201; 
+0.25,1,improved,none,coal,62.7,360/360,47193.6,5167.6,21703.6,271.2,271.2,4786.4,6748.8,8244.9,1886218,0,recovery 0.897201; 
+0.25,1,improved,brine,city,62.7,360/360,44990.0,5169.3,1787.3,0.0,271.2,4787.3,9734.2,23240.7,1886218,3429639,recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; 
+0.25,1,improved,brine,shore,62.6,360/360,49160.5,5169.2,20286.3,889.1,271.2,4788.7,7199.0,10557.0,1886218,527784,recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; 
+0.25,1,improved,brine,limestone,62.7,360/360,45114.7,5169.4,2840.5,606.5,271.3,4787.8,9479.8,21959.4,1886218,3136049,recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; 
+0.25,1,improved,brine,coal,62.7,360/360,65697.6,5167.7,5381.9,271.2,271.2,4786.4,12540.3,37278.9,1886218,6642212,recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; 
+0.25,1,improved,brine+water,city,62.7,360/360,44990.0,5169.3,1787.3,0.0,271.2,4787.3,9734.2,23240.7,1886218,3429639,"recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
+0.25,1,improved,brine+water,shore,62.6,360/360,48560.8,5169.5,4441.0,889.1,271.2,4788.7,9737.0,23264.3,1886218,3433462,recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; 
+0.25,1,improved,brine+water,limestone,62.7,360/360,46055.5,5169.4,2601.3,606.5,271.3,4787.8,9671.3,22947.9,1886218,3362114,recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+0.25,1,improved,brine+water,coal,62.7,360/360,70426.1,5167.7,2823.9,271.2,271.2,4786.4,13752.9,43352.9,1886218,8031795,recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+0.25,1,improved,brine+water+wagon,city,62.7,360/360,153101.5,5169.3,686.2,0.0,271.2,4787.3,27925.9,114261.6,1886218,24248890,"recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
+0.25,1,improved,brine+water+wagon,shore,62.6,360/360,48560.8,5169.5,4441.0,889.1,271.2,4788.7,9737.0,23264.3,1886218,3433462,recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,1,improved,brine+water+wagon,limestone,62.7,360/360,110736.9,5169.4,1947.0,606.5,271.3,4787.8,20555.6,77399.4,1886218,15815524,recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+0.25,1,improved,brine+water+wagon,coal,62.7,360/360,70426.1,5167.7,2823.9,271.2,271.2,4786.4,13752.9,43352.9,1886218,8031795,recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,1,r2best,none,city,62.7,360/360,30179.2,4530.7,14373.8,0.0,271.2,4787.1,2792.5,3424.0,783202,0,recovery 0.913406; 
+0.25,1,r2best,none,shore,62.6,360/360,37420.6,4530.4,20723.1,889.0,271.2,4788.5,2793.3,3425.0,783202,0,recovery 0.913406; 
+0.25,1,r2best,none,limestone,62.7,360/360,24531.0,4531.3,8117.3,606.4,271.3,4787.6,2792.8,3424.4,783202,0,recovery 0.913406; 
+0.25,1,r2best,none,coal,62.7,360/360,37763.5,4529.8,21690.0,271.2,271.2,4786.2,2791.9,3423.3,783202,0,recovery 0.913406; 
+0.25,1,r2best,brine,city,62.7,360/360,35570.3,4530.7,1787.2,0.0,271.2,4787.1,5776.4,18417.7,783202,3429639,recovery 0.913406; Pipeline(brine) 11.00 km 3429639 silver; 
+0.25,1,r2best,brine,shore,62.6,360/360,39700.1,4530.4,20247.7,889.0,271.2,4788.5,3240.2,5733.0,783202,527784,recovery 0.913406; Pipeline(brine) 1.75 km 527784 silver; 
+0.25,1,r2best,brine,limestone,62.7,360/360,35662.7,4531.3,2808.5,606.4,271.3,4787.6,5521.7,17135.9,783202,3136049,recovery 0.913406; Pipeline(brine) 10.00 km 3136049 silver; 
+0.25,1,r2best,brine,coal,62.7,360/360,56266.6,4529.7,5368.9,271.2,271.2,4786.2,8583.3,32456.2,783202,6642212,recovery 0.913406; Pipeline(brine) 21.00 km 6642212 silver; 
+0.25,1,r2best,brine+water,city,62.7,360/360,35570.3,4530.7,1787.2,0.0,271.2,4787.1,5776.4,18417.7,783202,3429639,"recovery 0.913406; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
+0.25,1,r2best,brine+water,shore,62.6,360/360,39099.8,4530.6,4402.5,889.0,271.2,4788.5,5778.2,18439.8,783202,3433462,recovery 0.913406; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; 
+0.25,1,r2best,brine+water,limestone,62.7,360/360,36603.4,4531.3,2569.3,606.4,271.3,4787.6,5713.2,18124.3,783202,3362114,recovery 0.913406; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+0.25,1,r2best,brine+water,coal,62.7,360/360,60991.8,4529.7,2807.8,271.2,271.2,4786.2,9795.8,38530.0,783202,8031795,recovery 0.913406; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+0.25,1,r2best,brine+water+wagon,city,62.7,360/360,143677.6,4530.7,686.2,0.0,271.2,4787.1,23967.5,109435.0,783202,24248890,"recovery 0.913406; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
+0.25,1,r2best,brine+water+wagon,shore,62.6,360/360,39099.8,4530.6,4402.5,889.0,271.2,4788.5,5778.2,18439.8,783202,3433462,recovery 0.913406; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,1,r2best,brine+water+wagon,limestone,62.7,360/360,101282.3,4531.3,1915.0,606.4,271.3,4787.6,16597.0,72573.7,783202,15815524,recovery 0.913406; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+0.25,1,r2best,brine+water+wagon,coal,62.7,360/360,60991.8,4529.7,2807.8,271.2,271.2,4786.2,9795.8,38530.0,783202,8031795,recovery 0.913406; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,1,0.995,none,city,102.9,360/360,20789.6,1136.5,13194.2,0.0,175.0,2916.5,1516.6,1850.8,694906,0,
+0.25,1,0.995,none,shore,102.8,360/360,15869.9,1135.9,7386.5,885.5,175.0,2917.9,1517.3,1851.8,694906,0,
+0.25,1,0.995,none,limestone,102.8,360/360,15293.1,1136.8,7083.6,612.6,175.0,2917.0,1516.9,1851.2,694906,0,
+0.25,1,0.995,none,coal,102.9,360/360,25800.7,1136.3,17945.4,262.4,174.9,2915.4,1516.0,1850.2,694906,0,
+0.25,1,0.995,brine,city,102.9,360/360,20074.2,1136.4,1526.3,0.0,175.0,2916.5,3334.5,10985.5,694906,3429639,Pipeline(brine) 11.00 km 3429639 silver; 
+0.25,1,0.995,brine,shore,102.8,360/360,17094.9,1135.9,6932.7,885.5,175.0,2917.9,1789.7,3258.2,694906,527784,Pipeline(brine) 1.75 km 527784 silver; 
+0.25,1,0.995,brine,limestone,102.8,360/360,20385.1,1136.8,2158.6,612.6,175.0,2917.0,3179.6,10205.5,694906,3136049,Pipeline(brine) 10.00 km 3136049 silver; 
+0.25,1,0.995,brine,coal,102.9,360/360,31892.4,1136.1,2824.6,262.4,174.9,2915.4,5043.7,19535.2,694906,6642212,Pipeline(brine) 21.00 km 6642212 silver; 
+0.25,1,0.995,brine+water,city,102.9,360/360,20074.2,1136.4,1526.3,0.0,175.0,2916.5,3334.5,10985.5,694906,3429639,"Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
+0.25,1,0.995,brine+water,shore,102.8,360/360,22999.6,1135.4,3548.4,885.5,175.0,2917.9,3336.2,11001.2,694906,3433462,Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; 
+0.25,1,0.995,brine+water,limestone,102.8,360/360,21055.4,1136.8,2110.0,612.6,175.0,2917.0,3296.2,10807.7,694906,3362114,Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+0.25,1,0.995,brine+water,coal,102.9,360/360,35780.2,1136.1,2274.1,262.4,174.9,2915.4,5782.3,23234.9,694906,8031795,Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+0.25,1,0.995,brine+water+wagon,city,102.9,360/360,85693.8,1136.4,612.5,0.0,175.0,2916.5,14417.1,66436.4,694906,24248890,"Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
+0.25,1,0.995,brine+water+wagon,shore,102.8,360/360,22999.6,1135.4,3548.4,885.5,175.0,2917.9,3336.2,11001.2,694906,3433462,Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,1,0.995,brine+water+wagon,limestone,102.8,360/360,60307.8,1136.8,1555.7,612.6,175.0,2917.0,9927.6,43983.0,694906,15815524,Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+0.25,1,0.995,brine+water+wagon,coal,102.9,360/360,35780.2,1136.1,2274.1,262.4,174.9,2915.4,5782.3,23234.9,694906,8031795,Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,1,before,none,city,91.6,360/360,54721.2,33249.9,14295.1,0.0,218.3,3273.8,1658.7,2025.5,677482,0,recovery 0.183400; 
+0.25,1,before,none,shore,91.6,360/360,58921.9,33263.0,17592.2,887.0,218.3,3275.4,1659.5,2026.5,677482,0,recovery 0.183400; 
+0.25,1,before,none,limestone,91.6,360/360,50169.0,33255.4,9124.9,611.2,218.3,3274.4,1659.0,2025.9,677482,0,recovery 0.183400; 
+0.25,1,before,none,coal,91.7,360/360,61917.6,33239.8,21241.9,261.8,218.2,3272.8,1658.2,2024.9,677482,0,recovery 0.183400; 
+0.25,1,before,brine,city,91.6,360/360,54401.5,33250.1,1680.6,0.0,218.3,3273.8,3699.4,12279.4,677482,3429639,recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; 
+0.25,1,before,brine,shore,91.6,360/360,60322.1,33263.0,17108.0,887.0,218.3,3275.4,1965.2,3605.2,677482,527784,recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; 
+0.25,1,before,brine,limestone,91.6,360/360,56075.6,33255.4,3787.4,611.2,218.3,3274.4,3525.4,11403.6,677482,3136049,recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; 
+0.25,1,before,brine,coal,91.7,360/360,69409.0,33240.0,4920.1,261.8,218.2,3272.8,5618.3,21877.7,677482,6642212,recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; 
+0.25,1,before,brine+water,city,91.6,360/360,54401.5,33250.1,1680.6,0.0,218.3,3273.8,3699.4,12279.4,677482,3429639,"recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
+0.25,1,before,brine+water,shore,91.6,360/360,59492.2,33263.0,5850.6,887.0,218.3,3275.4,3701.2,12296.7,677482,3433462,recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; 
+0.25,1,before,brine+water,limestone,91.6,360/360,56697.0,33255.4,3601.8,611.2,218.3,3274.4,3656.4,12079.6,677482,3362114,recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+0.25,1,before,brine+water,coal,91.7,360/360,72580.4,33240.0,3109.2,261.8,218.2,3272.8,6447.5,26031.0,677482,8031795,recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+0.25,1,before,brine+water+wagon,city,91.6,360/360,128071.8,33250.1,665.7,0.0,218.3,3273.8,16139.8,74524.2,677482,24248890,"recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
+0.25,1,before,brine+water+wagon,shore,91.6,360/360,59492.2,33263.0,5850.6,887.0,218.3,3275.4,3701.2,12296.7,677482,3433462,recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,1,before,brine+water+wagon,limestone,91.6,360/360,100758.1,33255.4,2979.7,611.2,218.3,3274.4,11100.1,49319.0,677482,15815524,recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+0.25,1,before,brine+water+wagon,coal,91.7,360/360,72580.4,33240.0,3109.2,261.8,218.2,3272.8,6447.5,26031.0,677482,8031795,recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
 0.25,3,sulfate,none,city,298.4,1077/1080,15205.9,6937.4,1742.2,0.0,157.2,3015.9,1970.4,1382.8,1506153,0,"idle {""kind"":""in_transit"",""material"":""Salt"",""arrival_day"":27}; "
 0.25,3,sulfate,none,shore,298.4,1077/1080,21713.0,6937.4,7362.9,886.3,157.2,3015.9,1970.4,1382.8,1506153,0,"idle {""kind"":""in_transit"",""material"":""SulfuricAcid"",""arrival_day"":27}; idle {""kind"":""in_transit"",""material"":""Water"",""arrival_day"":27}; "
-0.25,3,sulfate,none,limestone,299.2,1080/1080,17069.3,6937.4,3011.7,611.5,157.2,3007.5,1964.9,1378.9,1506153,0,""
-0.25,3,sulfate,none,coal,299.2,1080/1080,16958.6,6937.4,3251.9,260.7,157.2,3007.5,1964.9,1378.9,1506153,0,""
+0.25,3,sulfate,none,limestone,299.2,1080/1080,17069.3,6937.4,3011.7,611.5,157.2,3007.5,1964.9,1378.9,1506153,0,
+0.25,3,sulfate,none,coal,299.2,1080/1080,16958.6,6937.4,3251.9,260.7,157.2,3007.5,1964.9,1378.9,1506153,0,
 0.25,3,sulfate,brine,city,298.4,1077/1080,15205.9,6937.4,1742.2,0.0,157.2,3015.9,1970.4,1382.8,1506153,0,"PipelineSome(""brine""): no such feed; idle {""kind"":""in_transit"",""material"":""Salt"",""arrival_day"":27}; "
 0.25,3,sulfate,brine,shore,298.4,1077/1080,21713.0,6937.4,7362.9,886.3,157.2,3015.9,1970.4,1382.8,1506153,0,"PipelineSome(""brine""): no such feed; idle {""kind"":""in_transit"",""material"":""SulfuricAcid"",""arrival_day"":27}; idle {""kind"":""in_transit"",""material"":""Water"",""arrival_day"":27}; "
 0.25,3,sulfate,brine,limestone,299.2,1080/1080,17069.3,6937.4,3011.7,611.5,157.2,3007.5,1964.9,1378.9,1506153,0,"PipelineSome(""brine""): no such feed; "
@@ -111,90 +111,90 @@ factor,count,method,transport,site,kg_day,running,total_t,materials_t,feed_freig
 0.25,3,sulfate,brine+water+wagon,shore,298.4,1077/1080,21413.7,6937.4,3863.1,886.3,157.2,3015.9,2503.2,4050.5,1506153,2905678,"PipelineSome(""brine""): no such feed; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); idle {""kind"":""in_transit"",""material"":""SulfuricAcid"",""arrival_day"":27}; "
 0.25,3,sulfate,brine+water+wagon,limestone,299.2,1080/1080,30746.4,6937.4,2761.0,611.5,157.2,3007.5,4284.1,12987.5,1506153,12679475,"PipelineSome(""brine""): no such feed; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
 0.25,3,sulfate,brine+water+wagon,coal,299.2,1080/1080,17923.4,6937.4,2690.5,260.7,157.2,3007.5,2218.9,2651.2,1506153,1389583,"PipelineSome(""brine""): no such feed; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,3,r1default,none,city,99.7,1080/1080,62938.3,29553.7,14327.8,0.0,391.3,9030.8,4334.8,5299.9,1927875,0,"recovery 0.282197; "
-0.25,3,r1default,none,shore,99.6,1080/1080,66980.4,29564.3,17445.9,903.4,391.3,9035.6,4337.1,5302.8,1927875,0,"recovery 0.282197; "
-0.25,3,r1default,none,limestone,99.6,1080/1080,58285.0,29558.6,9033.5,632.3,391.4,9032.6,4335.7,5301.0,1927875,0,"recovery 0.282197; "
-0.25,3,r1default,none,coal,99.7,1080/1080,70158.7,29546.5,21290.8,270.8,391.2,9027.8,4333.3,5298.2,1927875,0,"recovery 0.282197; "
-0.25,3,r1default,brine,city,99.7,1080/1080,61631.7,29554.0,1715.9,0.0,391.3,9030.8,6211.2,14728.4,1927875,3429639,"recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; "
-0.25,3,r1default,brine,shore,99.6,1080/1080,68250.2,29564.3,16982.9,903.4,391.3,9035.6,4618.2,6754.5,1927875,527784,"recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; "
-0.25,3,r1default,brine,limestone,99.6,1080/1080,63324.2,29558.6,3733.5,632.3,391.4,9032.6,6051.8,13924.0,1927875,3136049,"recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; "
-0.25,3,r1default,brine,coal,99.7,1080/1080,75729.7,29547.4,4965.3,270.8,391.2,9027.9,7974.6,23552.5,1927875,6642212,"recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; "
-0.25,3,r1default,brine+water,city,99.7,1080/1080,61631.7,29554.0,1715.9,0.0,391.3,9030.8,6211.2,14728.4,1927875,3429639,"recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
-0.25,3,r1default,brine+water,shore,99.6,1080/1080,66566.9,29564.4,5710.9,903.4,391.3,9035.6,6214.5,14746.8,1927875,3433462,"recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; "
-0.25,3,r1default,brine+water,limestone,99.6,1080/1080,63945.8,29558.6,3613.0,632.3,391.4,9032.6,6172.3,14545.6,1927875,3362114,"recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-0.25,3,r1default,brine+water,coal,99.7,1080/1080,78505.4,29547.4,3159.8,270.8,391.2,9027.9,8737.0,27371.3,1927875,8031795,"recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-0.25,3,r1default,brine+water+wagon,city,99.7,1080/1080,129281.8,29554.0,692.4,0.0,391.3,9030.8,17650.3,71962.9,1927875,24248890,"recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
-0.25,3,r1default,brine+water+wagon,shore,99.6,1080/1080,66566.9,29564.4,5710.9,903.4,391.3,9035.6,6214.5,14746.8,1927875,3433462,"recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,3,r1default,brine+water+wagon,limestone,99.6,1080/1080,104400.8,29558.6,2980.8,632.3,391.4,9032.6,13017.0,48788.2,1927875,15815524,"recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-0.25,3,r1default,brine+water+wagon,coal,99.7,1080/1080,78505.4,29547.4,3159.8,270.8,391.2,9027.9,8737.0,27371.3,1927875,8031795,"recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,3,improved,none,city,99.7,1080/1080,56857.5,5295.0,14415.9,0.0,391.3,9029.5,12490.8,15235.1,5542635,0,"recovery 0.897201; "
-0.25,3,improved,none,shore,99.6,1080/1080,64227.1,5296.4,20862.8,903.1,391.2,9034.0,12497.0,15242.6,5542635,0,"recovery 0.897201; "
-0.25,3,improved,none,limestone,99.7,1080/1080,51330.1,5296.0,8248.2,632.2,391.4,9031.2,12493.2,15237.9,5542635,0,"recovery 0.897201; "
-0.25,3,improved,none,coal,99.7,1080/1080,64520.7,5293.1,21821.0,270.8,391.2,9026.8,12487.1,15230.6,5542635,0,"recovery 0.897201; "
-0.25,3,improved,brine,city,99.7,1080/1080,55551.3,5295.1,1805.9,0.0,391.3,9029.6,14367.1,24662.4,5542635,3429639,"recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; "
-0.25,3,improved,brine,shore,99.6,1080/1080,65496.6,5296.4,20399.8,903.1,391.2,9034.0,12778.0,16694.0,5542635,527784,"recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; "
-0.25,3,improved,brine,limestone,99.7,1080/1080,56369.6,5296.0,2950.2,632.2,391.4,9031.2,14209.1,23859.7,5542635,3136049,"recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; "
-0.25,3,improved,brine,coal,99.7,1080/1080,70068.7,5292.4,5476.3,270.8,391.2,9026.9,16128.1,33482.9,5542635,6642212,"recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; "
-0.25,3,improved,brine+water,city,99.7,1080/1080,55551.3,5295.1,1805.9,0.0,391.3,9029.6,14367.1,24662.4,5542635,3429639,"recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
-0.25,3,improved,brine+water,shore,99.6,1080/1080,59198.1,5296.5,4514.4,903.1,391.2,9034.0,14374.0,24684.8,5542635,3433462,"recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; "
-0.25,3,improved,brine+water,limestone,99.7,1080/1080,56900.8,5296.0,2739.5,632.2,391.4,9031.2,14329.5,24481.2,5542635,3362114,"recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-0.25,3,improved,brine+water,coal,99.7,1080/1080,72091.8,5292.4,2918.7,270.8,391.2,9026.9,16890.3,37301.4,5542635,8031795,"recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-0.25,3,improved,brine+water+wagon,city,99.7,1080/1080,123131.8,5295.1,722.4,0.0,391.3,9029.6,25804.5,81888.9,5542635,24248890,"recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
-0.25,3,improved,brine+water+wagon,shore,99.6,1080/1080,59198.1,5296.5,4514.4,903.1,391.2,9034.0,14374.0,24684.8,5542635,3433462,"recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,3,improved,brine+water+wagon,limestone,99.7,1080/1080,97319.4,5296.0,2077.2,632.2,391.4,9031.2,21173.2,58718.4,5542635,15815524,"recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-0.25,3,improved,brine+water+wagon,coal,99.7,1080/1080,72091.8,5292.4,2918.7,270.8,391.2,9026.9,16890.3,37301.4,5542635,8031795,"recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,3,r2best,none,city,99.7,1080/1080,39665.9,4663.4,14415.9,0.0,391.3,9029.5,5026.4,6139.5,2233587,0,"recovery 0.913406; "
-0.25,3,r2best,none,shore,99.6,1080/1080,46981.9,4663.2,20819.0,903.1,391.2,9034.0,5028.9,6142.5,2233587,0,"recovery 0.913406; "
-0.25,3,r2best,none,limestone,99.7,1080/1080,34105.4,4664.5,8218.1,632.2,391.4,9031.2,5027.4,6140.6,2233587,0,"recovery 0.913406; "
-0.25,3,r2best,none,coal,99.7,1080/1080,47303.8,4661.4,21790.9,270.8,391.2,9026.8,5024.9,6137.7,2233587,0,"recovery 0.913406; "
-0.25,3,r2best,brine,city,99.7,1080/1080,38359.2,4663.1,1805.9,0.0,391.3,9029.6,6902.6,15566.7,2233587,3429639,"recovery 0.913406; Pipeline(brine) 11.00 km 3429639 silver; "
-0.25,3,r2best,brine,shore,99.6,1080/1080,48251.4,4663.2,20356.0,903.1,391.2,9034.0,5310.0,7593.9,2233587,527784,"recovery 0.913406; Pipeline(brine) 1.75 km 527784 silver; "
-0.25,3,r2best,brine,limestone,99.7,1080/1080,39145.0,4664.5,2920.1,632.2,391.4,9031.2,6743.3,14762.3,2233587,3136049,"recovery 0.913406; Pipeline(brine) 10.00 km 3136049 silver; "
-0.25,3,r2best,brine,coal,99.7,1080/1080,52852.5,4661.6,5446.2,270.8,391.2,9026.9,8665.8,24390.0,2233587,6642212,"recovery 0.913406; Pipeline(brine) 21.00 km 6642212 silver; "
-0.25,3,r2best,brine+water,city,99.7,1080/1080,38359.2,4663.1,1805.9,0.0,391.3,9029.6,6902.6,15566.7,2233587,3429639,"recovery 0.913406; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
-0.25,3,r2best,brine+water,shore,99.6,1080/1080,41953.4,4663.9,4470.6,903.1,391.2,9034.0,6906.0,15584.7,2233587,3433462,"recovery 0.913406; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; "
-0.25,3,r2best,brine+water,limestone,99.7,1080/1080,39676.2,4664.5,2709.4,632.2,391.4,9031.2,6863.7,15383.8,2233587,3362114,"recovery 0.913406; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-0.25,3,r2best,brine+water,coal,99.7,1080/1080,54875.6,4661.6,2888.6,270.8,391.2,9026.9,9428.1,28208.4,2233587,8031795,"recovery 0.913406; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-0.25,3,r2best,brine+water+wagon,city,99.7,1080/1080,105939.6,4663.1,722.4,0.0,391.3,9029.6,18340.1,72793.2,2233587,24248890,"recovery 0.913406; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
-0.25,3,r2best,brine+water+wagon,shore,99.6,1080/1080,41953.4,4663.9,4470.6,903.1,391.2,9034.0,6906.0,15584.7,2233587,3433462,"recovery 0.913406; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,3,r2best,brine+water+wagon,limestone,99.7,1080/1080,80094.7,4664.5,2047.1,632.2,391.4,9031.2,13707.4,49621.0,2233587,15815524,"recovery 0.913406; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-0.25,3,r2best,brine+water+wagon,coal,99.7,1080/1080,54875.6,4661.6,2888.6,270.8,391.2,9026.9,9428.1,28208.4,2233587,8031795,"recovery 0.913406; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,3,0.995,none,city,115.5,1080/1080,30946.5,1270.3,13265.9,0.0,311.5,7789.0,3738.7,4571.2,1927875,0,""
-0.25,3,0.995,none,shore,115.5,1080/1080,26023.1,1269.4,7436.8,895.0,311.6,7794.5,3741.4,4574.4,1927875,0,""
-0.25,3,0.995,none,limestone,115.5,1080/1080,25440.4,1270.3,7132.3,623.3,311.6,7791.0,3739.7,4572.3,1927875,0,""
-0.25,3,0.995,none,coal,115.6,1080/1080,35961.7,1268.9,18026.3,264.1,311.3,7785.3,3736.9,4569.0,1927875,0,""
-0.25,3,0.995,brine,city,115.5,1080/1080,29014.6,1269.6,1583.8,0.0,311.5,7789.1,5357.2,12703.3,1927875,3429639,"Pipeline(brine) 11.00 km 3429639 silver; "
-0.25,3,0.995,brine,shore,115.5,1080/1080,27082.2,1269.4,7001.1,895.0,311.6,7794.5,3983.9,5826.7,1927875,527784,"Pipeline(brine) 1.75 km 527784 silver; "
-0.25,3,0.995,brine,limestone,115.5,1080/1080,29435.2,1270.3,2209.1,623.3,311.6,7791.0,5220.0,12010.0,1927875,3136049,"Pipeline(brine) 10.00 km 3136049 silver; "
-0.25,3,0.995,brine,coal,115.6,1080/1080,39723.9,1269.3,2906.0,264.1,311.3,7785.3,6877.1,20310.8,1927875,6642212,"Pipeline(brine) 21.00 km 6642212 silver; "
-0.25,3,0.995,brine+water,city,115.5,1080/1080,29014.6,1269.6,1583.8,0.0,311.5,7789.1,5357.2,12703.3,1927875,3429639,"Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
-0.25,3,0.995,brine+water,shore,115.5,1080/1080,31962.3,1269.9,3609.2,895.0,311.6,7794.5,5360.9,12721.2,1927875,3433462,"Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; "
-0.25,3,0.995,brine+water,limestone,115.5,1080/1080,30049.3,1270.3,2183.1,623.3,311.6,7791.0,5323.8,12546.2,1927875,3362114,"Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-0.25,3,0.995,brine+water,coal,115.6,1080/1080,43156.1,1269.3,2387.4,264.1,311.3,7785.3,7534.5,23604.1,1927875,8031795,"Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-0.25,3,0.995,brine+water+wagon,city,115.5,1080/1080,87337.1,1269.6,675.1,0.0,311.5,7789.1,15223.4,62068.4,1927875,24248890,"Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
-0.25,3,0.995,brine+water+wagon,shore,115.5,1080/1080,31962.3,1269.9,3609.2,895.0,311.6,7794.5,5360.9,12721.2,1927875,3433462,"Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,3,0.995,brine+water+wagon,limestone,115.5,1080/1080,64943.4,1270.3,1637.8,623.3,311.6,7791.0,11227.7,42081.8,1927875,15815524,"Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-0.25,3,0.995,brine+water+wagon,coal,115.6,1080/1080,43156.1,1269.3,2387.4,264.1,311.3,7785.3,7534.5,23604.1,1927875,8031795,"Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,3,before,none,city,99.7,1080/1080,66552.5,33442.9,14328.3,0.0,391.3,9031.1,4214.5,5144.3,1871217,0,"recovery 0.183400; "
-0.25,3,before,none,shore,99.6,1080/1080,70842.6,33459.3,17688.5,903.4,391.3,9036.1,4216.8,5147.2,1871217,0,"recovery 0.183400; "
-0.25,3,before,none,limestone,99.6,1080/1080,62051.2,33449.3,9184.4,632.3,391.4,9033.0,4215.4,5145.4,1871217,0,"recovery 0.183400; "
-0.25,3,before,none,coal,99.7,1080/1080,73828.8,33431.4,21351.6,270.8,391.2,9028.1,4213.1,5142.6,1871217,0,"recovery 0.183400; "
-0.25,3,before,brine,city,99.7,1080/1080,65244.9,33442.3,1715.9,0.0,391.4,9031.2,6091.0,14573.2,1871217,3429639,"recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; "
-0.25,3,before,brine,shore,99.6,1080/1080,72112.5,33459.3,17225.5,903.4,391.3,9036.1,4498.0,6598.9,1871217,527784,"recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; "
-0.25,3,before,brine,limestone,99.6,1080/1080,67090.6,33449.3,3884.2,632.3,391.4,9033.0,5931.6,13768.8,1871217,3136049,"recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; "
-0.25,3,before,brine,coal,99.7,1080/1080,79400.0,33432.3,5025.7,270.8,391.2,9028.1,7854.5,23397.4,1871217,6642212,"recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; "
-0.25,3,before,brine+water,city,99.7,1080/1080,65244.9,33442.3,1715.9,0.0,391.4,9031.2,6091.0,14573.2,1871217,3429639,"recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
-0.25,3,before,brine+water,shore,99.6,1080/1080,70428.9,33459.1,5953.0,903.4,391.3,9036.1,6094.3,14591.6,1871217,3433462,"recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; "
-0.25,3,before,brine+water,limestone,99.6,1080/1080,67712.3,33449.3,3763.7,632.3,391.4,9033.0,6052.1,14390.4,1871217,3362114,"recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-0.25,3,before,brine+water,coal,99.7,1080/1080,82175.8,33432.3,3220.0,270.8,391.2,9028.1,8616.9,27216.4,1871217,8031795,"recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-0.25,3,before,brine+water+wagon,city,99.7,1080/1080,132897.4,33442.3,692.4,0.0,391.4,9031.2,17530.5,71809.7,1871217,24248890,"recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
-0.25,3,before,brine+water+wagon,shore,99.6,1080/1080,70428.9,33459.1,5953.0,903.4,391.3,9036.1,6094.3,14591.6,1871217,3433462,"recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); "
-0.25,3,before,brine+water+wagon,limestone,99.6,1080/1080,108168.8,33449.3,3131.4,632.3,391.4,9033.0,12897.1,48634.3,1871217,15815524,"recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-0.25,3,before,brine+water+wagon,coal,99.7,1080/1080,82175.8,33432.3,3220.0,270.8,391.2,9028.1,8616.9,27216.4,1871217,8031795,"recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
+0.25,3,r1default,none,city,274.2,1080/1080,51031.2,29423.7,14310.9,0.0,219.0,3282.8,1707.1,2087.7,2089104,0,recovery 0.282197; 
+0.25,3,r1default,none,shore,273.8,1080/1080,55047.0,29461.8,17391.5,886.6,219.1,3287.6,1709.6,2090.8,2089104,0,recovery 0.282197; 
+0.25,3,r1default,none,limestone,274.0,1080/1080,46342.7,29442.1,8989.1,610.2,219.0,3285.0,1708.2,2089.1,2089104,0,recovery 0.282197; 
+0.25,3,r1default,none,coal,274.4,1080/1080,58171.3,29402.6,21215.6,262.4,218.6,3280.3,1705.8,2086.1,2089104,0,recovery 0.282197; 
+0.25,3,r1default,brine,city,274.1,1080/1080,42511.8,29423.9,1681.7,0.0,218.8,3282.9,2389.2,5515.2,2089104,3429639,recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; 
+0.25,3,r1default,brine,shore,273.8,1080/1080,55192.3,29461.8,16906.3,886.6,219.1,3287.6,1811.9,2619.0,2089104,527784,recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; 
+0.25,3,r1default,brine,limestone,274.0,1080/1080,44749.2,29442.1,3635.4,610.2,219.0,3285.0,2332.3,5225.1,2089104,3136049,recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; 
+0.25,3,r1default,brine,coal,274.4,1080/1080,49773.7,29403.9,4860.4,262.4,218.7,3280.4,3028.9,8719.0,2089104,6642212,recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; 
+0.25,3,r1default,brine+water,city,274.1,1080/1080,42511.8,29423.9,1681.7,0.0,218.8,3282.9,2389.2,5515.2,2089104,3429639,"recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
+0.25,3,r1default,brine+water,shore,273.8,1080/1080,47407.2,29461.8,5632.4,886.6,219.1,3287.6,2392.7,5527.0,2089104,3433462,recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; 
+0.25,3,r1default,brine+water,limestone,274.0,1080/1080,44832.9,29442.1,3449.2,610.2,219.0,3285.0,2376.1,5451.2,2089104,3362114,recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+0.25,3,r1default,brine+water,coal,274.4,1080/1080,49623.2,29403.9,3045.3,262.4,218.7,3280.4,3305.9,10106.7,2089104,8031795,recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+0.25,3,r1default,brine+water+wagon,city,274.1,1080/1080,66461.2,29423.9,666.9,0.0,218.8,3282.9,6547.6,26321.2,2089104,24248890,"recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
+0.25,3,r1default,brine+water+wagon,shore,273.8,1080/1080,47407.2,29461.8,5632.4,886.6,219.1,3287.6,2392.7,5527.0,2089104,3433462,recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,3,r1default,brine+water+wagon,limestone,274.0,1080/1080,59151.4,29442.1,2825.1,610.2,219.0,3285.0,4865.4,17904.6,2089104,15815524,recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+0.25,3,r1default,brine+water+wagon,coal,274.4,1080/1080,49623.2,29403.9,3045.3,262.4,218.7,3280.4,3305.9,10106.7,2089104,8031795,recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,3,improved,none,city,187.7,1080/1080,39690.0,5178.0,14421.9,0.0,271.7,4795.6,6761.9,8260.8,5658654,0,recovery 0.897201; 
+0.25,3,improved,none,shore,187.5,1080/1080,47018.3,5180.8,20838.5,890.7,271.9,4800.0,6768.0,8268.4,5658654,0,recovery 0.897201; 
+0.25,3,improved,none,limestone,187.6,1080/1080,34048.5,5179.9,8163.1,607.7,271.8,4797.5,6764.5,8264.0,5658654,0,recovery 0.897201; 
+0.25,3,improved,none,coal,187.8,1080/1080,47279.0,5175.3,21752.3,271.6,271.6,4793.2,6758.4,8256.7,5658654,0,recovery 0.897201; 
+0.25,3,improved,brine,city,187.7,1080/1080,33062.1,5178.1,1790.4,0.0,271.7,4795.7,7758.4,13267.8,5658654,3429639,recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; 
+0.25,3,improved,brine,shore,187.5,1080/1080,47461.2,5180.8,20360.8,890.7,271.9,4800.0,6917.4,9039.6,5658654,527784,recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; 
+0.25,3,improved,brine,limestone,187.6,1080/1080,34223.1,5179.9,2846.2,607.7,271.8,4797.5,7676.0,12844.0,5658654,3136049,recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; 
+0.25,3,improved,brine,coal,187.8,1080/1080,42537.0,5175.2,5384.8,271.6,271.6,4793.3,8691.8,17948.7,5658654,6642212,recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; 
+0.25,3,improved,brine+water,city,187.7,1080/1080,33062.1,5178.1,1790.4,0.0,271.7,4795.7,7758.4,13267.8,5658654,3429639,"recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
+0.25,3,improved,brine+water,shore,187.5,1080/1080,36647.3,5181.5,4452.5,890.7,271.9,4800.0,7765.4,13285.4,5658654,3433462,recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; 
+0.25,3,improved,brine+water,limestone,187.6,1080/1080,34377.6,5179.9,2606.6,607.7,271.8,4797.5,7739.9,13174.1,5658654,3362114,recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+0.25,3,improved,brine+water,coal,187.8,1080/1080,42412.5,5175.2,2828.0,271.6,271.6,4793.3,9096.6,19976.3,5658654,8031795,recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+0.25,3,improved,brine+water+wagon,city,187.7,1080/1080,68427.3,5178.1,687.4,0.0,271.7,4795.7,13833.0,43661.5,5658654,24248890,"recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
+0.25,3,improved,brine+water+wagon,shore,187.5,1080/1080,36647.3,5181.5,4452.5,890.7,271.9,4800.0,7765.4,13285.4,5658654,3433462,recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,3,improved,brine+water+wagon,limestone,187.6,1080/1080,55544.6,5179.9,1950.9,607.7,271.8,4797.5,11375.4,31361.4,5658654,15815524,recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+0.25,3,improved,brine+water+wagon,coal,187.8,1080/1080,42412.5,5175.2,2828.0,271.6,271.6,4793.3,9096.6,19976.3,5658654,8031795,recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,3,r2best,none,city,187.7,1080/1080,30254.2,4538.4,14421.3,0.0,271.7,4795.5,2797.3,3430.0,2349606,0,recovery 0.913406; 
+0.25,3,r2best,none,shore,187.5,1080/1080,37537.7,4541.4,20801.0,890.7,271.9,4799.8,2799.9,3433.1,2349606,0,recovery 0.913406; 
+0.25,3,r2best,none,limestone,187.6,1080/1080,24577.6,4540.3,8130.8,607.7,271.8,4797.3,2798.4,3431.3,2349606,0,recovery 0.913406; 
+0.25,3,r2best,none,coal,187.8,1080/1080,37833.1,4536.1,21736.6,271.6,271.6,4793.0,2795.9,3428.2,2349606,0,recovery 0.913406; 
+0.25,3,r2best,brine,city,187.7,1080/1080,23626.9,4538.9,1790.3,0.0,271.7,4795.5,3793.8,8436.7,2349606,3429639,recovery 0.913406; Pipeline(brine) 11.00 km 3429639 silver; 
+0.25,3,r2best,brine,shore,187.5,1080/1080,37980.6,4541.4,20323.3,890.7,271.9,4799.8,2949.2,4204.3,2349606,527784,recovery 0.913406; Pipeline(brine) 1.75 km 527784 silver; 
+0.25,3,r2best,brine,limestone,187.6,1080/1080,24752.2,4540.3,2814.1,607.7,271.8,4797.3,3709.9,8011.1,2349606,3136049,recovery 0.913406; Pipeline(brine) 10.00 km 3136049 silver; 
+0.25,3,r2best,brine,coal,187.8,1080/1080,33091.1,4536.0,5369.8,271.6,271.6,4793.1,4729.2,13119.8,2349606,6642212,recovery 0.913406; Pipeline(brine) 21.00 km 6642212 silver; 
+0.25,3,r2best,brine+water,city,187.7,1080/1080,23626.9,4538.9,1790.3,0.0,271.7,4795.5,3793.8,8436.7,2349606,3429639,"recovery 0.913406; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
+0.25,3,r2best,brine+water,shore,187.5,1080/1080,27165.4,4541.2,4414.7,890.7,271.9,4799.8,3797.2,8449.9,2349606,3433462,recovery 0.913406; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; 
+0.25,3,r2best,brine+water,limestone,187.6,1080/1080,24906.7,4540.3,2574.5,607.7,271.8,4797.3,3773.9,8341.2,2349606,3362114,recovery 0.913406; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+0.25,3,r2best,brine+water,coal,187.8,1080/1080,32965.5,4536.0,2811.9,271.6,271.6,4793.1,5133.9,15147.4,2349606,8031795,recovery 0.913406; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+0.25,3,r2best,brine+water+wagon,city,187.7,1080/1080,58990.7,4538.9,687.4,0.0,271.7,4795.5,9868.1,38829.1,2349606,24248890,"recovery 0.913406; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
+0.25,3,r2best,brine+water+wagon,shore,187.5,1080/1080,27165.4,4541.2,4414.7,890.7,271.9,4799.8,3797.2,8449.9,2349606,3433462,recovery 0.913406; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,3,r2best,brine+water+wagon,limestone,187.6,1080/1080,46072.8,4540.3,1918.9,607.7,271.8,4797.3,7409.2,26527.7,2349606,15815524,recovery 0.913406; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+0.25,3,r2best,brine+water+wagon,coal,187.8,1080/1080,32965.5,4536.0,2811.9,271.6,271.6,4793.1,5133.9,15147.4,2349606,8031795,recovery 0.913406; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,3,0.995,none,city,308.0,1080/1080,20841.1,1138.7,13230.8,0.0,175.4,2922.2,1519.6,1854.5,2084718,0,
+0.25,3,0.995,none,shore,307.6,1080/1080,15904.4,1138.7,7400.2,886.3,175.5,2925.7,1521.3,1856.7,2084718,0,
+0.25,3,0.995,none,limestone,307.8,1080/1080,15334.5,1139.4,7112.0,608.1,175.4,2923.7,1520.3,1855.4,2084718,0,
+0.25,3,0.995,none,coal,308.2,1080/1080,25858.8,1138.0,17990.7,262.8,175.2,2920.2,1518.5,1853.2,2084718,0,
+0.25,3,0.995,brine,city,308.0,1080/1080,12798.5,1138.9,1529.6,0.0,175.4,2922.3,2126.8,4905.5,2084718,3429639,Pipeline(brine) 11.00 km 3429639 silver; 
+0.25,3,0.995,brine,shore,307.6,1080/1080,16010.1,1138.7,6944.8,886.3,175.5,2925.7,1612.4,2326.7,2084718,527784,Pipeline(brine) 1.75 km 527784 silver; 
+0.25,3,0.995,brine,limestone,307.8,1080/1080,13733.0,1139.4,2163.8,608.1,175.4,2923.7,2075.8,4646.6,2084718,3136049,Pipeline(brine) 10.00 km 3136049 silver; 
+0.25,3,0.995,brine,coal,308.2,1080/1080,17781.0,1137.9,2830.3,262.8,175.2,2920.3,2696.4,7758.0,2084718,6642212,Pipeline(brine) 21.00 km 6642212 silver; 
+0.25,3,0.995,brine+water,city,308.0,1080/1080,12798.5,1138.9,1529.6,0.0,175.4,2922.3,2126.8,4905.5,2084718,3429639,"Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
+0.25,3,0.995,brine+water,shore,307.6,1080/1080,15725.5,1138.8,3555.5,886.3,175.5,2925.7,2129.2,4914.6,2084718,3433462,Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; 
+0.25,3,0.995,brine+water,limestone,307.8,1080/1080,13924.4,1139.4,2115.1,608.1,175.4,2923.7,2114.8,4847.8,2084718,3362114,Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+0.25,3,0.995,brine+water,coal,308.2,1080/1080,18711.0,1137.9,2278.4,262.8,175.2,2920.3,2943.0,8993.3,2084718,8031795,Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+0.25,3,0.995,brine+water+wagon,city,308.0,1080/1080,34105.0,1138.9,614.0,0.0,175.4,2922.3,5828.4,23426.0,2084718,24248890,"Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
+0.25,3,0.995,brine+water+wagon,shore,307.6,1080/1080,15725.5,1138.8,3555.5,886.3,175.5,2925.7,2129.2,4914.6,2084718,3433462,Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,3,0.995,brine+water+wagon,limestone,307.8,1080/1080,26668.2,1139.4,1559.6,608.1,175.4,2923.7,4330.3,15931.5,2084718,15815524,Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+0.25,3,0.995,brine+water+wagon,coal,308.2,1080/1080,18711.0,1137.9,2278.4,262.8,175.2,2920.3,2943.0,8993.3,2084718,8031795,Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,3,before,none,city,274.1,1080/1080,54845.5,33336.3,14312.3,0.0,219.0,3283.1,1663.5,2031.3,2032446,0,recovery 0.183400; 
+0.25,3,before,none,shore,273.7,1080/1080,59103.7,33382.8,17626.8,886.6,219.1,3288.1,1666.0,2034.4,2032446,0,recovery 0.183400; 
+0.25,3,before,none,limestone,273.9,1080/1080,50323.0,33358.2,9153.1,610.1,219.0,3285.4,1664.6,2032.7,2032446,0,recovery 0.183400; 
+0.25,3,before,none,coal,274.3,1080/1080,62047.8,33311.3,21283.1,262.4,218.6,3280.6,1662.1,2029.7,2032446,0,recovery 0.183400; 
+0.25,3,before,brine,city,274.1,1080/1080,46325.3,33336.6,1681.9,0.0,218.8,3283.2,2345.7,5459.1,2032446,3429639,recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; 
+0.25,3,before,brine,shore,273.7,1080/1080,59249.0,33382.8,17141.5,886.6,219.1,3288.1,1768.3,2562.6,2032446,527784,recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; 
+0.25,3,before,brine,limestone,273.9,1080/1080,48729.5,33358.2,3798.9,610.1,219.0,3285.4,2288.8,5169.1,2032446,3136049,recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; 
+0.25,3,before,brine,coal,274.3,1080/1080,53648.9,33312.1,4926.4,262.5,218.7,3280.6,2985.4,8663.1,2032446,6642212,recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; 
+0.25,3,before,brine+water,city,274.1,1080/1080,46325.3,33336.6,1681.9,0.0,218.8,3283.2,2345.7,5459.1,2032446,3429639,"recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
+0.25,3,before,brine+water,shore,273.7,1080/1080,51462.1,33382.7,5865.3,886.6,219.1,3288.1,2349.2,5471.0,2032446,3433462,recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; 
+0.25,3,before,brine+water,limestone,273.9,1080/1080,48813.2,33358.2,3612.7,610.1,219.0,3285.4,2332.6,5395.2,2032446,3362114,recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+0.25,3,before,brine+water,coal,274.3,1080/1080,53498.4,33312.1,3111.1,262.5,218.7,3280.6,3262.4,10050.9,2032446,8031795,recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+0.25,3,before,brine+water+wagon,city,274.1,1080/1080,70277.1,33336.6,666.9,0.0,218.8,3283.2,6504.4,26267.2,2032446,24248890,"recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
+0.25,3,before,brine+water+wagon,shore,273.7,1080/1080,51462.1,33382.7,5865.3,886.6,219.1,3288.1,2349.2,5471.0,2032446,3433462,recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); 
+0.25,3,before,brine+water+wagon,limestone,273.9,1080/1080,63133.4,33358.2,2988.5,610.1,219.0,3285.4,4822.2,17850.0,2032446,15815524,recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+0.25,3,before,brine+water+wagon,coal,274.3,1080/1080,53498.4,33312.1,3111.1,262.5,218.7,3280.6,3262.4,10050.9,2032446,8031795,recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
 1,1,sulfate,none,city,397.9,359/360,12168.3,6899.8,1723.4,0.0,109.5,1508.0,1133.5,794.2,1153409,0,"idle {""kind"":""in_transit"",""material"":""Salt"",""arrival_day"":27}; "
 1,1,sulfate,none,shore,397.9,359/360,18671.0,6899.8,7342.6,883.4,109.5,1508.0,1133.5,794.2,1153409,0,"idle {""kind"":""in_transit"",""material"":""SulfuricAcid"",""arrival_day"":27}; idle {""kind"":""in_transit"",""material"":""Water"",""arrival_day"":27}; "
-1,1,sulfate,none,limestone,399.0,360/360,14024.2,6899.8,2984.8,604.0,109.5,1503.8,1130.3,792.0,1153409,0,""
-1,1,sulfate,none,coal,399.0,360/360,13924.1,6899.8,3228.0,260.7,109.5,1503.8,1130.3,792.0,1153409,0,""
+1,1,sulfate,none,limestone,399.0,360/360,14024.2,6899.8,2984.8,604.0,109.5,1503.8,1130.3,792.0,1153409,0,
+1,1,sulfate,none,coal,399.0,360/360,13924.1,6899.8,3228.0,260.7,109.5,1503.8,1130.3,792.0,1153409,0,
 1,1,sulfate,brine,city,397.9,359/360,12168.3,6899.8,1723.4,0.0,109.5,1508.0,1133.5,794.2,1153409,0,"PipelineSome(""brine""): no such feed; idle {""kind"":""in_transit"",""material"":""Salt"",""arrival_day"":27}; "
 1,1,sulfate,brine,shore,397.9,359/360,18671.0,6899.8,7342.6,883.4,109.5,1508.0,1133.5,794.2,1153409,0,"PipelineSome(""brine""): no such feed; idle {""kind"":""in_transit"",""material"":""SulfuricAcid"",""arrival_day"":27}; idle {""kind"":""in_transit"",""material"":""Water"",""arrival_day"":27}; "
 1,1,sulfate,brine,limestone,399.0,360/360,14024.2,6899.8,2984.8,604.0,109.5,1503.8,1130.3,792.0,1153409,0,"PipelineSome(""brine""): no such feed; "
@@ -207,90 +207,90 @@ factor,count,method,transport,site,kg_day,running,total_t,materials_t,feed_freig
 1,1,sulfate,brine+water+wagon,shore,397.9,359/360,17563.9,6899.8,3835.2,883.4,109.5,1508.0,1533.1,2795.0,1153409,2905678,"PipelineSome(""brine""): no such feed; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); idle {""kind"":""in_transit"",""material"":""SulfuricAcid"",""arrival_day"":27}; "
 1,1,sulfate,brine+water+wagon,limestone,399.0,360/360,24214.3,6899.8,2729.1,604.0,109.5,1503.8,2869.7,9498.4,1153409,12679475,"PipelineSome(""brine""): no such feed; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
 1,1,sulfate,brine+water+wagon,coal,399.0,360/360,14504.8,6899.8,2664.1,260.7,109.5,1503.8,1320.8,1746.2,1153409,1389583,"PipelineSome(""brine""): no such feed; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,1,r1default,none,city,132.8,360/360,53870.5,29357.3,14267.1,0.0,190.5,4517.7,2492.3,3045.6,1476363,0,"recovery 0.282197; "
-1,1,r1default,none,shore,132.7,360/360,57844.9,29374.1,17332.6,884.9,190.5,4521.0,2494.1,3047.8,1476363,0,"recovery 0.282197; "
-1,1,r1default,none,limestone,132.8,360/360,49138.1,29364.4,8915.6,609.0,190.6,4519.0,2493.0,3046.4,1476363,0,"recovery 0.282197; "
-1,1,r1default,none,coal,132.9,360/360,61020.8,29346.4,21169.1,263.4,190.5,4515.8,2491.2,3044.3,1476363,0,"recovery 0.282197; "
-1,1,r1default,brine,city,132.8,360/360,49751.1,29357.7,1664.1,0.0,190.5,4517.8,3900.4,10120.7,1476363,3429639,"recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; "
-1,1,r1default,brine,shore,132.7,360/360,58663.0,29374.1,16850.2,884.9,190.5,4521.0,2705.1,4137.3,1476363,527784,"recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; "
-1,1,r1default,brine,limestone,132.8,360/360,51566.7,29364.4,3585.1,609.0,190.6,4519.0,3780.9,9517.6,1476363,3136049,"recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; "
-1,1,r1default,brine,coal,132.9,360/360,61127.5,29346.3,4847.1,263.4,190.5,4515.9,5223.4,16740.9,1476363,6642212,"recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; "
-1,1,r1default,brine+water,city,132.8,360/360,49751.1,29357.7,1664.1,0.0,190.5,4517.8,3900.4,10120.7,1476363,3429639,"recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
-1,1,r1default,brine+water,shore,132.7,360/360,54600.8,29373.9,5591.6,884.9,190.5,4521.0,3903.1,10135.8,1476363,3433462,"recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; "
-1,1,r1default,brine+water,limestone,132.8,360/360,51957.8,29364.4,3419.4,609.0,190.6,4519.0,3871.3,9984.1,1476363,3362114,"recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-1,1,r1default,brine+water,coal,132.9,360/360,62743.5,29346.3,3025.6,263.4,190.5,4515.9,5795.4,19606.3,1476363,8031795,"recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-1,1,r1default,brine+water+wagon,city,132.8,360/360,100266.9,29357.7,647.6,0.0,190.5,4517.8,12484.2,53069.1,1476363,24248890,"recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
-1,1,r1default,brine+water+wagon,shore,132.7,360/360,54600.8,29373.9,5591.6,884.9,190.5,4521.0,3903.1,10135.8,1476363,3433462,"recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,1,r1default,brine+water+wagon,limestone,132.8,360/360,82174.3,29364.4,2801.8,609.0,190.6,4519.0,9007.9,35681.5,1476363,15815524,"recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-1,1,r1default,brine+water+wagon,coal,132.9,360/360,62743.5,29346.3,3025.6,263.4,190.5,4515.9,5795.4,19606.3,1476363,8031795,"recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,1,improved,none,city,132.8,360/360,45091.3,5132.7,19322.4,0.0,190.4,4516.9,7174.4,8754.4,4244544,0,"recovery 0.897201; "
-1,1,improved,none,shore,132.7,360/360,45076.6,5133.4,18407.3,886.2,190.5,4519.9,7179.1,8760.2,4244544,0,"recovery 0.897201; "
-1,1,improved,none,limestone,132.8,360/360,34497.3,5133.6,8112.8,609.5,190.5,4518.1,7176.2,8756.7,4244544,0,"recovery 0.897201; "
-1,1,improved,none,coal,132.9,360/360,47716.6,5131.5,21693.4,263.4,190.5,4515.2,7171.6,8751.1,4244544,0,"recovery 0.897201; "
-1,1,improved,brine,city,132.8,360/360,40950.8,5132.6,6700.2,0.0,190.5,4517.0,8582.2,15828.3,4244544,3429639,"recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; "
-1,1,improved,brine,shore,132.7,360/360,45893.5,5133.4,17924.0,886.2,190.5,4519.9,7390.0,9849.5,4244544,527784,"recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; "
-1,1,improved,brine,limestone,132.8,360/360,36928.2,5133.6,2786.1,609.5,190.5,4518.1,8463.9,15226.5,4244544,3136049,"recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; "
-1,1,improved,brine,coal,132.9,360/360,47799.9,5131.2,5350.5,263.4,190.5,4515.2,9903.4,22445.7,4244544,6642212,"recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; "
-1,1,improved,brine+water,city,132.8,360/360,44882.6,5132.6,1957.4,0.0,190.5,4517.0,10027.7,23057.5,4244544,6934655,"recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; "
-1,1,improved,brine+water,shore,132.7,360/360,39918.0,5133.5,4395.2,886.2,190.5,4519.9,8648.0,16144.7,4244544,3578012,"recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; "
-1,1,improved,brine+water,limestone,132.8,360/360,37236.4,5133.6,2537.7,609.5,190.5,4518.1,8554.2,15692.9,4244544,3362114,"recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-1,1,improved,brine+water,coal,132.9,360/360,48678.1,5131.2,2791.9,263.4,190.5,4515.2,10475.3,25310.7,4244544,8031795,"recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-1,1,improved,brine+water+wagon,city,132.8,360/360,95306.2,5132.6,858.2,0.0,190.5,4517.0,18609.9,65998.1,4244544,27753906,"recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; Wagonway 13.50 km 20819251 silver; "
-1,1,improved,brine+water+wagon,shore,132.7,360/360,39918.0,5133.5,4395.2,886.2,190.5,4519.9,8648.0,16144.7,4244544,3578012,"recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,1,improved,brine+water+wagon,limestone,132.8,360/360,67397.5,5133.6,1871.2,609.5,190.5,4518.1,13689.8,41384.9,4244544,15815524,"recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-1,1,improved,brine+water+wagon,coal,132.9,360/360,48678.1,5131.2,2791.9,263.4,190.5,4515.2,10475.3,25310.7,4244544,8031795,"recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,1,r2best,none,city,132.8,360/360,34599.9,4679.8,19322.4,0.0,190.4,4516.9,2649.9,3240.4,1571084,0,"recovery 0.908678; "
-1,1,r2best,none,shore,132.7,360/360,34552.4,4680.4,18381.2,886.2,190.5,4519.9,2651.7,3242.5,1571084,0,"recovery 0.908678; "
-1,1,r2best,none,limestone,132.8,360/360,23980.7,4680.6,8090.2,609.5,190.5,4518.1,2650.6,3241.2,1571084,0,"recovery 0.908678; "
-1,1,r2best,none,coal,132.9,360/360,37221.7,4678.7,21685.9,263.4,190.5,4515.2,2648.9,3239.1,1571084,0,"recovery 0.908678; "
-1,1,r2best,brine,city,132.8,360/360,30459.3,4679.8,6700.2,0.0,190.5,4517.0,4057.7,10314.2,1571084,3429639,"recovery 0.908678; Pipeline(brine) 11.00 km 3429639 silver; "
-1,1,r2best,brine,shore,132.7,360/360,35369.3,4680.4,17897.9,886.2,190.5,4519.9,2862.6,4331.8,1571084,527784,"recovery 0.908678; Pipeline(brine) 1.75 km 527784 silver; "
-1,1,r2best,brine,limestone,132.8,360/360,26411.5,4680.6,2763.6,609.5,190.5,4518.1,3938.3,9711.0,1571084,3136049,"recovery 0.908678; Pipeline(brine) 10.00 km 3136049 silver; "
-1,1,r2best,brine,coal,132.9,360/360,37305.1,4678.6,5343.0,263.4,190.5,4515.2,5380.6,16933.7,1571084,6642212,"recovery 0.908678; Pipeline(brine) 21.00 km 6642212 silver; "
-1,1,r2best,brine+water,city,132.8,360/360,34391.2,4679.8,1957.3,0.0,190.5,4517.0,5503.2,17543.4,1571084,6934655,"recovery 0.908678; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; "
-1,1,r2best,brine+water,shore,132.7,360/360,29393.5,4680.2,4369.1,886.2,190.5,4519.9,4120.6,10627.1,1571084,3578012,"recovery 0.908678; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; "
-1,1,r2best,brine+water,limestone,132.8,360/360,26719.8,4680.6,2515.1,609.5,190.5,4518.1,4028.6,10177.4,1571084,3362114,"recovery 0.908678; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-1,1,r2best,brine+water,coal,132.9,360/360,38183.3,4678.6,2784.4,263.4,190.5,4515.2,5952.6,19798.7,1571084,8031795,"recovery 0.908678; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-1,1,r2best,brine+water+wagon,city,132.8,360/360,84814.8,4679.8,858.2,0.0,190.5,4517.0,14085.4,60483.9,1571084,27753906,"recovery 0.908678; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; Wagonway 13.50 km 20819251 silver; "
-1,1,r2best,brine+water+wagon,shore,132.7,360/360,29393.5,4680.2,4369.1,886.2,190.5,4519.9,4120.6,10627.1,1571084,3578012,"recovery 0.908678; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,1,r2best,brine+water+wagon,limestone,132.8,360/360,56880.9,4680.6,1848.6,609.5,190.5,4518.1,9164.2,35869.4,1571084,15815524,"recovery 0.908678; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-1,1,r2best,brine+water+wagon,coal,132.9,360/360,38183.3,4678.6,2784.4,263.4,190.5,4515.2,5952.6,19798.7,1571084,8031795,"recovery 0.908678; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,1,0.995,none,city,154.0,360/360,23162.5,1136.1,13198.1,0.0,155.9,3896.3,2149.5,2626.6,1476363,0,""
-1,1,0.995,none,shore,153.9,360/360,18228.7,1135.4,7373.2,884.6,155.9,3899.6,2151.3,2628.8,1476363,0,""
-1,1,0.995,none,limestone,153.9,360/360,17643.7,1136.4,7069.5,606.4,155.9,3897.7,2150.2,2627.6,1476363,0,""
-1,1,0.995,none,coal,154.1,360/360,28145.0,1135.2,17925.9,260.7,155.7,3894.1,2148.2,2625.1,1476363,0,""
-1,1,0.995,brine,city,154.0,360/360,18802.9,1136.0,1522.1,0.0,155.9,3896.4,3363.9,8728.7,1476363,3429639,"Pipeline(brine) 11.00 km 3429639 silver; "
-1,1,0.995,brine,shore,153.9,360/360,18897.9,1135.4,6920.6,884.6,155.9,3899.6,2333.2,3568.6,1476363,527784,"Pipeline(brine) 1.75 km 527784 silver; "
-1,1,0.995,brine,limestone,153.9,360/360,19399.3,1136.4,2132.9,606.4,155.9,3897.7,3261.0,8208.9,1476363,3136049,"Pipeline(brine) 10.00 km 3136049 silver; "
-1,1,0.995,brine,coal,154.1,360/360,27187.8,1135.2,2801.3,260.6,155.8,3894.2,4504.3,14436.4,1476363,6642212,"Pipeline(brine) 21.00 km 6642212 silver; "
-1,1,0.995,brine+water,city,154.0,360/360,18802.9,1136.0,1522.1,0.0,155.9,3896.4,3363.9,8728.7,1476363,3429639,"Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
-1,1,0.995,brine+water,shore,153.9,360/360,21711.9,1135.4,3527.4,884.6,155.9,3899.6,3366.6,8742.5,1476363,3433462,"Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; "
-1,1,0.995,brine+water,limestone,153.9,360/360,19827.6,1136.4,2080.9,606.4,155.9,3897.7,3339.0,8611.3,1476363,3362114,"Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-1,1,0.995,brine+water,coal,154.1,360/360,29609.4,1135.2,2258.6,260.6,155.8,3894.2,4997.6,16907.3,1476363,8031795,"Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-1,1,0.995,brine+water+wagon,city,154.0,360/360,62329.2,1136.0,603.9,0.0,155.9,3896.4,10767.1,45769.9,1476363,24248890,"Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
-1,1,0.995,brine+water+wagon,shore,153.9,360/360,21711.9,1135.4,3527.4,884.6,155.9,3899.6,3366.6,8742.5,1476363,3433462,"Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,1,0.995,brine+water+wagon,limestone,153.9,360/360,45867.8,1136.4,1526.9,606.4,155.9,3897.7,7769.3,30775.2,1476363,15815524,"Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-1,1,0.995,brine+water+wagon,coal,154.1,360/360,29609.4,1135.2,2258.6,260.6,155.8,3894.2,4997.6,16907.3,1476363,8031795,"Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,1,before,none,city,132.8,360/360,57608.1,33258.4,14267.9,0.0,190.5,4518.0,2417.1,2956.2,1432975,0,"recovery 0.183400; "
-1,1,before,none,shore,132.7,360/360,61820.5,33278.8,17567.7,884.9,190.5,4521.3,2418.9,2958.4,1432975,0,"recovery 0.183400; "
-1,1,before,none,limestone,132.8,360/360,53035.1,33267.2,9074.2,608.9,190.6,4519.3,2417.8,2957.1,1432975,0,"recovery 0.183400; "
-1,1,before,none,coal,132.9,360/360,64824.1,33245.6,21237.6,263.4,190.5,4516.0,2416.1,2954.9,1432975,0,"recovery 0.183400; "
-1,1,before,brine,city,132.8,360/360,53488.6,33259.0,1664.1,0.0,190.6,4518.0,3825.2,10031.7,1432975,3429639,"recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; "
-1,1,before,brine,shore,132.7,360/360,62638.7,33278.8,17085.2,884.9,190.5,4521.3,2629.9,4048.0,1432975,527784,"recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; "
-1,1,before,brine,limestone,132.8,360/360,55463.9,33267.2,3743.5,608.9,190.6,4519.3,3705.8,9428.6,1432975,3136049,"recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; "
-1,1,before,brine,coal,132.9,360/360,64931.2,33245.8,4915.0,263.4,190.5,4516.1,5148.3,16652.1,1432975,6642212,"recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; "
-1,1,before,brine+water,city,132.8,360/360,53488.6,33259.0,1664.1,0.0,190.6,4518.0,3825.2,10031.7,1432975,3429639,"recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
-1,1,before,brine+water,shore,132.7,360/360,58576.2,33278.6,5826.0,884.9,190.5,4521.3,3828.0,10046.8,1432975,3433462,"recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; "
-1,1,before,brine+water,limestone,132.8,360/360,55855.1,33267.2,3577.8,608.9,190.6,4519.3,3796.2,9895.1,1432975,3362114,"recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-1,1,before,brine+water,coal,132.9,360/360,66547.2,33245.8,3093.5,263.4,190.5,4516.1,5720.3,19517.5,1432975,8031795,"recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-1,1,before,brine+water+wagon,city,132.8,360/360,104006.7,33259.0,647.6,0.0,190.6,4518.0,12409.5,52982.1,1432975,24248890,"recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
-1,1,before,brine+water+wagon,shore,132.7,360/360,58576.2,33278.6,5826.0,884.9,190.5,4521.3,3828.0,10046.8,1432975,3433462,"recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,1,before,brine+water+wagon,limestone,132.8,360/360,86073.1,33267.2,2960.1,608.9,190.6,4519.3,8933.1,35593.9,1432975,15815524,"recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-1,1,before,brine+water+wagon,coal,132.9,360/360,66547.2,33245.8,3093.5,263.4,190.5,4516.1,5720.3,19517.5,1432975,8031795,"recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
+1,1,r1default,none,city,365.0,360/360,51205.6,29408.6,17815.3,0.0,153.7,1643.8,983.5,1200.8,1599833,0,recovery 0.282197; 
+1,1,r1default,none,shore,364.3,360/360,50064.5,29459.5,15732.4,883.1,153.9,1647.0,985.4,1203.1,1599833,0,recovery 0.282197; 
+1,1,r1default,none,limestone,364.7,360/360,42965.2,29434.0,8940.6,605.1,153.8,1645.3,984.4,1201.9,1599833,0,recovery 0.282197; 
+1,1,r1default,none,coal,365.4,360/360,54839.6,29382.2,21219.1,260.4,153.6,1642.1,982.5,1199.6,1599833,0,recovery 0.282197; 
+1,1,r1default,brine,city,365.0,360/360,41624.7,29409.3,5146.9,0.0,153.7,1643.8,1495.9,3775.1,1599833,3429639,recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; 
+1,1,r1default,brine,shore,364.3,360/360,50052.1,29459.5,15246.2,883.1,153.9,1647.0,1062.3,1600.1,1599833,527784,recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; 
+1,1,r1default,brine,limestone,364.7,360/360,40436.2,29434.0,3586.7,605.1,153.8,1645.3,1453.3,3557.9,1599833,3136049,recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; 
+1,1,r1default,brine,coal,365.4,360/360,44418.5,29383.1,4823.0,260.4,153.6,1642.2,1976.1,6180.2,1599833,6642212,recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; 
+1,1,r1default,brine+water,city,365.0,360/360,41414.5,29409.3,1779.8,0.0,153.7,1643.8,2021.9,6405.9,1599833,6934655,recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; 
+1,1,r1default,brine+water,shore,364.3,360/360,43163.6,29459.4,5605.5,883.1,153.9,1647.0,1520.7,3893.9,1599833,3578012,recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; 
+1,1,r1default,brine+water,limestone,364.7,360/360,40458.0,29434.0,3405.7,605.1,153.8,1645.3,1486.2,3727.8,1599833,3362114,recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+1,1,r1default,brine+water,coal,365.4,360/360,43850.5,29383.1,3005.0,260.4,153.6,1642.2,2184.1,7222.2,1599833,8031795,recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+1,1,r1default,brine+water+wagon,city,365.0,360/360,59148.2,29409.3,763.5,0.0,153.7,1643.8,5145.1,22032.8,1599833,27753906,recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; Wagonway 13.50 km 20819251 silver; 
+1,1,r1default,brine+water+wagon,shore,364.3,360/360,43163.6,29459.4,5605.5,883.1,153.9,1647.0,1520.7,3893.9,1599833,3578012,recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,1,r1default,brine+water+wagon,limestone,364.7,360/360,51067.0,29434.0,2788.8,605.1,153.8,1645.3,3356.4,13083.7,1599833,15815524,recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+1,1,r1default,brine+water+wagon,coal,365.4,360/360,43850.5,29383.1,3005.0,260.4,153.6,1642.2,2184.1,7222.2,1599833,8031795,recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,1,improved,none,city,250.0,360/360,35675.0,5119.3,19350.0,0.0,165.1,2399.9,3891.9,4748.8,4333390,0,recovery 0.897201; 
+1,1,improved,none,shore,249.7,360/360,35649.8,5122.1,18423.6,885.0,165.1,2402.9,3896.7,4754.6,4333390,0,recovery 0.897201; 
+1,1,improved,none,limestone,249.9,360/360,25041.2,5120.9,8102.8,606.0,165.0,2401.2,3894.0,4751.4,4333390,0,recovery 0.897201; 
+1,1,improved,none,coal,250.2,360/360,38299.4,5116.6,21724.7,259.8,164.9,2398.4,3889.4,4745.7,4333390,0,recovery 0.897201; 
+1,1,improved,brine,city,250.0,360/360,27508.1,5119.0,6676.7,0.0,164.9,2400.0,4640.0,8507.4,4333390,3429639,recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; 
+1,1,improved,brine,shore,249.7,360/360,35853.2,5122.1,17935.7,885.0,165.1,2402.9,4008.8,5333.7,4333390,527784,recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; 
+1,1,improved,brine,limestone,249.9,360/360,23830.5,5120.9,2769.2,606.0,165.0,2401.2,4578.4,8189.9,4333390,3136049,recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; 
+1,1,improved,brine,coal,250.2,360/360,30634.0,5116.6,5333.7,259.8,164.9,2398.4,5340.5,12020.1,4333390,6642212,recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; 
+1,1,improved,brine+water,city,250.0,360/360,27376.3,5119.0,1935.8,0.0,164.9,2400.0,5408.0,12348.5,4333390,6934655,recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; 
+1,1,improved,brine+water,shore,249.7,360/360,26333.9,5122.0,4401.0,885.0,165.0,2402.9,4677.6,8680.4,4333390,3578012,recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; 
+1,1,improved,brine+water,limestone,249.9,360/360,23870.5,5120.9,2513.3,606.0,165.0,2401.2,4626.4,8437.8,4333390,3362114,recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+1,1,improved,brine+water,coal,250.2,360/360,29895.2,5116.6,2769.2,259.8,164.9,2398.4,5644.3,13542.0,4333390,8031795,recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+1,1,improved,brine+water+wagon,city,250.0,360/360,53651.9,5119.0,835.8,0.0,164.9,2400.0,9968.0,35164.1,4333390,27753906,recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; Wagonway 13.50 km 20819251 silver; 
+1,1,improved,brine+water+wagon,shore,249.7,360/360,26333.9,5122.0,4401.0,885.0,165.0,2402.9,4677.6,8680.4,4333390,3578012,recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,1,improved,brine+water+wagon,limestone,249.9,360/360,39590.2,5120.9,1848.9,606.0,165.0,2401.2,7355.8,22092.4,4333390,15815524,recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+1,1,improved,brine+water+wagon,coal,250.2,360/360,29895.2,5116.6,2769.2,259.8,164.9,2398.4,5644.3,13542.0,4333390,8031795,recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,1,r2best,none,city,250.0,360/360,29881.5,4665.4,19344.7,0.0,164.9,2399.7,1487.8,1818.9,1659937,0,recovery 0.908678; 
+1,1,r2best,none,shore,249.7,360/360,29829.3,4667.8,18398.1,884.9,165.1,2402.6,1489.6,1821.1,1659937,0,recovery 0.908678; 
+1,1,r2best,none,limestone,249.9,360/360,19230.6,4667.0,8083.0,605.9,165.0,2401.0,1488.6,1819.9,1659937,0,recovery 0.908678; 
+1,1,r2best,none,coal,250.2,360/360,32507.4,4663.4,21716.7,259.8,164.9,2398.1,1486.9,1817.7,1659937,0,recovery 0.908678; 
+1,1,r2best,brine,city,250.0,360/360,21719.4,4665.4,6676.4,0.0,164.9,2399.8,2235.8,5577.1,1659937,3429639,recovery 0.908678; Pipeline(brine) 11.00 km 3429639 silver; 
+1,1,r2best,brine,shore,249.7,360/360,30032.7,4667.8,17910.3,884.9,165.1,2402.6,1601.8,2400.1,1659937,527784,recovery 0.908678; Pipeline(brine) 1.75 km 527784 silver; 
+1,1,r2best,brine,limestone,249.9,360/360,18020.0,4667.0,2749.9,605.9,165.0,2401.0,2172.9,5258.1,1659937,3136049,recovery 0.908678; Pipeline(brine) 10.00 km 3136049 silver; 
+1,1,r2best,brine,coal,250.2,360/360,24842.1,4663.2,5326.8,259.8,164.9,2398.2,2937.8,9091.4,1659937,6642212,recovery 0.908678; Pipeline(brine) 21.00 km 6642212 silver; 
+1,1,r2best,brine+water,city,250.0,360/360,21587.3,4665.4,1935.7,0.0,164.9,2399.8,3003.7,9417.8,1659937,6934655,recovery 0.908678; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; 
+1,1,r2best,brine+water,shore,249.7,360/360,20512.8,4667.7,4375.4,884.9,165.0,2402.6,2270.5,5746.5,1659937,3578012,recovery 0.908678; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; 
+1,1,r2best,brine+water,limestone,249.9,360/360,18060.0,4667.0,2494.1,605.9,165.0,2401.0,2220.9,5505.9,1659937,3362114,recovery 0.908678; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+1,1,r2best,brine+water,coal,250.2,360/360,24102.1,4663.2,2761.3,259.8,164.9,2398.2,3241.6,10613.1,1659937,8031795,recovery 0.908678; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+1,1,r2best,brine+water+wagon,city,250.0,360/360,47860.4,4665.4,835.8,0.0,164.9,2399.8,7563.3,32231.3,1659937,27753906,recovery 0.908678; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; Wagonway 13.50 km 20819251 silver; 
+1,1,r2best,brine+water+wagon,shore,249.7,360/360,20512.8,4667.7,4375.4,884.9,165.0,2402.6,2270.5,5746.5,1659937,3578012,recovery 0.908678; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,1,r2best,brine+water+wagon,limestone,249.9,360/360,33778.2,4667.0,1829.8,605.9,165.0,2401.0,4950.1,19159.3,1659937,15815524,recovery 0.908678; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+1,1,r2best,brine+water+wagon,coal,250.2,360/360,24102.1,4663.2,2761.3,259.8,164.9,2398.2,3241.6,10613.1,1659937,8031795,recovery 0.908678; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,1,0.995,none,city,410.2,360/360,17855.8,1105.0,13222.4,0.0,127.0,1462.6,872.7,1066.2,1596475,0,
+1,1,0.995,none,shore,409.6,360/360,12888.5,1104.8,7368.7,881.4,127.0,1464.8,874.0,1067.8,1596475,0,
+1,1,0.995,none,limestone,410.0,360/360,12325.6,1105.6,7084.1,605.0,127.0,1463.6,873.3,1066.9,1596475,0,
+1,1,0.995,none,coal,410.6,360/360,22862.7,1104.2,17973.1,260.0,126.9,1461.4,871.9,1065.3,1596475,0,
+1,1,0.995,brine,city,410.2,360/360,8884.3,1105.1,1504.3,0.0,127.0,1462.6,1328.5,3356.8,1596475,3429639,Pipeline(brine) 11.00 km 3429639 silver; 
+1,1,0.995,brine,shore,409.6,360/360,12860.3,1104.8,6919.1,881.4,127.0,1464.8,942.3,1420.8,1596475,527784,Pipeline(brine) 1.75 km 527784 silver; 
+1,1,0.995,brine,limestone,410.0,360/360,9881.6,1105.6,2127.2,605.0,127.0,1463.6,1290.4,3162.8,1596475,3136049,Pipeline(brine) 10.00 km 3136049 silver; 
+1,1,0.995,brine,coal,410.6,360/360,13008.3,1104.2,2802.0,260.0,126.9,1461.4,1756.1,5497.7,1596475,6642212,Pipeline(brine) 21.00 km 6642212 silver; 
+1,1,0.995,brine+water,city,410.2,360/360,8884.3,1105.1,1504.3,0.0,127.0,1462.6,1328.5,3356.8,1596475,3429639,"Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
+1,1,0.995,brine+water,shore,409.6,360/360,11791.7,1104.8,3518.9,881.4,127.0,1464.8,1330.5,3364.3,1596475,3433462,Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; 
+1,1,0.995,brine+water,limestone,410.0,360/360,10008.4,1105.6,2073.7,605.0,127.0,1463.6,1319.7,3313.8,1596475,3362114,Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+1,1,0.995,brine+water,coal,410.6,360/360,13575.0,1104.2,2256.3,260.0,126.9,1461.4,1941.2,6425.0,1596475,8031795,Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+1,1,0.995,brine+water+wagon,city,410.2,360/360,24646.2,1105.1,582.9,0.0,127.0,1462.6,4107.5,17261.2,1596475,24248890,"Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
+1,1,0.995,brine+water+wagon,shore,409.6,360/360,11791.7,1104.8,3518.9,881.4,127.0,1464.8,1330.5,3364.3,1596475,3433462,Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,1,0.995,brine+water+wagon,limestone,410.0,360/360,19438.5,1105.6,1517.5,605.0,127.0,1463.6,2983.3,11636.5,1596475,15815524,Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+1,1,0.995,brine+water+wagon,coal,410.6,360/360,13575.0,1104.2,2256.3,260.0,126.9,1461.4,1941.2,6425.0,1596475,8031795,Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,1,before,none,city,365.0,360/360,55068.8,33328.8,17817.7,0.0,153.7,1644.0,956.2,1168.4,1556444,0,recovery 0.183400; 
+1,1,before,none,shore,364.2,360/360,54176.2,33390.4,15972.6,883.1,154.0,1647.3,958.2,1170.7,1556444,0,recovery 0.183400; 
+1,1,before,none,limestone,364.6,360/360,46993.5,33359.3,9103.0,605.1,153.9,1645.5,957.2,1169.5,1556444,0,recovery 0.183400; 
+1,1,before,none,coal,365.3,360/360,58765.7,33297.1,21289.9,260.4,153.6,1642.3,955.3,1167.2,1556444,0,recovery 0.183400; 
+1,1,before,brine,city,365.0,360/360,45486.8,33329.8,5147.6,0.0,153.7,1644.0,1468.7,3743.0,1556444,3429639,recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; 
+1,1,before,brine,shore,364.2,360/360,54163.9,33390.4,15486.4,883.1,154.0,1647.3,1035.0,1567.7,1556444,527784,recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; 
+1,1,before,brine,limestone,364.6,360/360,44464.1,33359.3,3748.2,605.1,153.9,1645.5,1426.1,3525.9,1556444,3136049,recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; 
+1,1,before,brine,coal,365.3,360/360,48343.7,33298.1,4891.9,260.4,153.6,1642.3,1948.9,6148.4,1556444,6642212,recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; 
+1,1,before,brine+water,city,365.0,360/360,45276.5,33329.8,1780.0,0.0,153.7,1644.0,1994.7,6374.2,1556444,6934655,recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; 
+1,1,before,brine+water,shore,364.2,360/360,47273.2,33390.3,5843.0,883.1,153.9,1647.3,1493.5,3862.0,1556444,3578012,recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; 
+1,1,before,brine+water,limestone,364.6,360/360,44485.9,33359.3,3567.2,605.1,153.9,1645.5,1459.0,3695.7,1556444,3362114,recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+1,1,before,brine+water,coal,365.3,360/360,47775.6,33298.1,3073.7,260.4,153.6,1642.3,2156.9,7190.5,1556444,8031795,recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+1,1,before,brine+water+wagon,city,365.0,360/360,63012.6,33329.8,763.6,0.0,153.7,1644.0,5118.4,22003.1,1556444,27753906,recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; Wagonway 13.50 km 20819251 silver; 
+1,1,before,brine+water+wagon,shore,364.2,360/360,47273.2,33390.3,5843.0,883.1,153.9,1647.3,1493.5,3862.0,1556444,3578012,recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,1,before,brine+water+wagon,limestone,364.6,360/360,55096.6,33359.3,2950.1,605.1,153.9,1645.5,3329.5,13053.1,1556444,15815524,recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+1,1,before,brine+water+wagon,coal,365.3,360/360,47775.6,33298.1,3073.7,260.4,153.6,1642.3,2156.9,7190.5,1556444,8031795,recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
 1,3,sulfate,none,city,1193.7,1077/1080,12177.7,6899.8,1732.7,0.0,109.5,1508.0,1133.5,794.2,3460227,0,"idle {""kind"":""in_transit"",""material"":""Salt"",""arrival_day"":27}; "
 1,3,sulfate,none,shore,1193.7,1077/1080,18735.2,6899.8,7398.9,891.2,109.6,1508.0,1133.5,794.2,3460227,0,"idle {""kind"":""in_transit"",""material"":""SulfuricAcid"",""arrival_day"":27}; idle {""kind"":""in_transit"",""material"":""Water"",""arrival_day"":27}; "
-1,3,sulfate,none,limestone,1197.0,1080/1080,14023.1,6899.8,2983.6,604.0,109.6,1503.8,1130.3,792.0,3460227,0,""
-1,3,sulfate,none,coal,1197.0,1080/1080,13933.4,6899.8,3237.3,260.7,109.6,1503.8,1130.3,792.0,3460227,0,""
+1,3,sulfate,none,limestone,1197.0,1080/1080,14023.1,6899.8,2983.6,604.0,109.6,1503.8,1130.3,792.0,3460227,0,
+1,3,sulfate,none,coal,1197.0,1080/1080,13933.4,6899.8,3237.3,260.7,109.6,1503.8,1130.3,792.0,3460227,0,
 1,3,sulfate,brine,city,1193.7,1077/1080,12177.7,6899.8,1732.7,0.0,109.5,1508.0,1133.5,794.2,3460227,0,"PipelineSome(""brine""): no such feed; idle {""kind"":""in_transit"",""material"":""Salt"",""arrival_day"":27}; "
 1,3,sulfate,brine,shore,1193.7,1077/1080,18735.2,6899.8,7398.9,891.2,109.6,1508.0,1133.5,794.2,3460227,0,"PipelineSome(""brine""): no such feed; idle {""kind"":""in_transit"",""material"":""SulfuricAcid"",""arrival_day"":27}; idle {""kind"":""in_transit"",""material"":""Water"",""arrival_day"":27}; "
 1,3,sulfate,brine,limestone,1197.0,1080/1080,14023.1,6899.8,2983.6,604.0,109.6,1503.8,1130.3,792.0,3460227,0,"PipelineSome(""brine""): no such feed; "
@@ -303,83 +303,83 @@ factor,count,method,transport,site,kg_day,running,total_t,materials_t,feed_freig
 1,3,sulfate,brine+water+wagon,shore,1193.7,1077/1080,15996.6,6899.8,3860.3,891.2,109.6,1508.0,1266.7,1461.1,3460227,2905678,"PipelineSome(""brine""): no such feed; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); idle {""kind"":""in_transit"",""material"":""SulfuricAcid"",""arrival_day"":27}; "
 1,3,sulfate,brine+water+wagon,limestone,1197.0,1080/1080,17249.4,6899.8,2728.0,604.0,109.6,1503.8,1710.1,3694.1,3460227,12679475,"PipelineSome(""brine""): no such feed; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
 1,3,sulfate,brine+water+wagon,coal,1197.0,1080/1080,13751.1,6899.8,2673.4,260.7,109.6,1503.8,1193.8,1110.0,3460227,1389583,"PipelineSome(""brine""): no such feed; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,3,r1default,none,city,396.8,1080/1080,54101.1,29464.5,14347.5,0.0,191.1,4536.8,2502.8,3058.4,4429089,0,"recovery 0.282197; "
-1,3,r1default,none,shore,395.9,1080/1080,58172.7,29519.9,17455.6,885.5,191.2,4546.9,2508.4,3065.2,4429089,0,"recovery 0.282197; "
-1,3,r1default,none,limestone,396.3,1080/1080,49358.0,29492.0,8957.6,608.1,191.2,4541.8,2505.5,3061.8,4429089,0,"recovery 0.282197; "
-1,3,r1default,none,coal,397.2,1080/1080,61243.6,29436.1,21265.3,264.3,191.0,4531.8,2500.1,3055.1,4429089,0,"recovery 0.282197; "
-1,3,r1default,brine,city,396.7,1080/1080,44265.5,29465.2,1671.1,0.0,191.1,4537.0,2974.2,5426.9,4429089,3429639,"recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; "
-1,3,r1default,brine,shore,395.9,1080/1080,58122.5,29519.9,16969.4,885.5,191.2,4546.9,2579.1,3430.5,4429089,527784,"recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; "
-1,3,r1default,brine,limestone,396.3,1080/1080,46602.9,29492.0,3603.1,608.1,191.2,4541.8,2937.0,5229.7,4429089,3136049,"recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; "
-1,3,r1default,brine,coal,397.2,1080/1080,50340.0,29437.3,4864.3,264.2,191.0,4532.0,3414.1,7637.0,4429089,6642212,"recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; "
-1,3,r1default,brine+water,city,396.7,1080/1080,44265.5,29465.2,1671.1,0.0,191.1,4537.0,2974.2,5426.9,4429089,3429639,"recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
-1,3,r1default,brine+water,shore,395.9,1080/1080,49191.5,29519.4,5626.4,885.5,191.2,4546.9,2980.7,5441.4,4429089,3433462,"recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; "
-1,3,r1default,brine+water,limestone,396.3,1080/1080,46622.9,29492.0,3436.6,608.1,191.2,4541.8,2967.3,5386.0,4429089,3362114,"recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-1,3,r1default,brine+water,coal,397.2,1080/1080,49662.0,29437.3,3036.4,264.2,191.0,4532.0,3605.5,8595.5,4429089,8031795,"recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-1,3,r1default,brine+water+wagon,city,396.7,1080/1080,60495.1,29465.2,650.3,0.0,191.1,4537.0,5847.7,19803.8,4429089,24248890,"recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
-1,3,r1default,brine+water+wagon,shore,395.9,1080/1080,49191.5,29519.4,5626.4,885.5,191.2,4546.9,2980.7,5441.4,4429089,3433462,"recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,3,r1default,brine+water+wagon,limestone,396.3,1080/1080,56331.9,29492.0,2815.9,608.1,191.2,4541.8,4688.1,13994.8,4429089,15815524,"recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-1,3,r1default,brine+water+wagon,coal,397.2,1080/1080,49662.0,29437.3,3036.4,264.2,191.0,4532.0,3605.5,8595.5,4429089,8031795,"recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,3,improved,none,city,397.0,1080/1080,45320.7,5146.5,19459.3,0.0,190.9,4534.2,7201.9,8788.0,12733632,0,"recovery 0.897201; "
-1,3,improved,none,shore,396.2,1080/1080,45259.2,5152.7,18460.3,890.2,191.0,4543.3,7216.2,8805.5,12733632,0,"recovery 0.897201; "
-1,3,improved,none,limestone,396.6,1080/1080,34633.5,5150.5,8140.0,607.9,191.0,4538.7,7208.9,8796.6,12733632,0,"recovery 0.897201; "
-1,3,improved,none,coal,397.4,1080/1080,47929.4,5142.5,21828.5,264.2,190.8,4529.7,7194.6,8779.1,12733632,0,"recovery 0.897201; "
-1,3,improved,brine,city,397.0,1080/1080,35423.7,5146.7,6723.3,0.0,190.9,4534.4,7673.2,11155.3,12733632,3429639,"recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; "
-1,3,improved,brine,shore,396.2,1080/1080,45206.2,5152.7,17971.6,890.2,191.0,4543.3,7286.9,9170.5,12733632,527784,"recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; "
-1,3,improved,brine,limestone,396.6,1080/1080,31889.0,5150.5,2797.9,607.9,191.0,4538.7,7640.1,10963.0,12733632,3136049,"recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; "
-1,3,improved,brine,coal,397.4,1080/1080,36962.9,5142.7,5367.8,264.2,190.8,4529.8,8108.4,13359.0,12733632,6642212,"recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; "
-1,3,improved,brine+water,city,397.0,1080/1080,33565.3,5146.7,1962.2,0.0,190.9,4534.4,8156.8,13574.3,12733632,6934655,"recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; "
-1,3,improved,brine+water,shore,396.2,1080/1080,34189.4,5152.6,4424.1,890.2,190.9,4543.3,7708.4,11279.8,12733632,3578012,"recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; "
-1,3,improved,brine+water,limestone,396.6,1080/1080,31825.8,5150.5,2548.3,607.9,191.0,4538.7,7670.3,11119.2,12733632,3362114,"recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-1,3,improved,brine+water,coal,397.4,1080/1080,35545.3,5142.7,2800.9,264.2,190.8,4529.8,8299.6,14317.1,12733632,8031795,"recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-1,3,improved,brine+water+wagon,city,397.0,1080/1080,49705.2,5146.7,861.5,0.0,190.9,4534.4,11028.6,27943.0,12733632,27753906,"recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; Wagonway 13.50 km 20819251 silver; "
-1,3,improved,brine+water+wagon,shore,396.2,1080/1080,34189.4,5152.6,4424.1,890.2,190.9,4543.3,7708.4,11279.8,12733632,3578012,"recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,3,improved,brine+water+wagon,limestone,396.6,1080/1080,41477.5,5150.5,1877.2,607.9,191.0,4538.7,9390.0,19722.2,12733632,15815524,"recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-1,3,improved,brine+water+wagon,coal,397.4,1080/1080,35545.3,5142.7,2800.9,264.2,190.8,4529.8,8299.6,14317.1,12733632,8031795,"recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,3,r2best,none,city,397.0,1080/1080,34789.7,4692.5,19459.3,0.0,190.9,4534.2,2660.1,3252.8,4713252,0,"recovery 0.908678; "
-1,3,r2best,none,shore,396.2,1080/1080,34680.3,4697.3,18433.8,890.2,191.0,4543.3,2665.4,3259.3,4713252,0,"recovery 0.908678; "
-1,3,r2best,none,limestone,396.6,1080/1080,24069.4,4695.6,8117.6,607.9,191.0,4538.7,2662.7,3256.0,4713252,0,"recovery 0.908678; "
-1,3,r2best,none,coal,397.4,1080/1080,37401.6,4689.0,21820.9,264.2,190.8,4529.7,2657.4,3249.5,4713252,0,"recovery 0.908678; "
-1,3,r2best,brine,city,397.0,1080/1080,24892.2,4692.6,6723.3,0.0,190.9,4534.4,3131.2,5619.9,4713252,3429639,"recovery 0.908678; Pipeline(brine) 11.00 km 3429639 silver; "
-1,3,r2best,brine,shore,396.2,1080/1080,34627.3,4697.3,17945.2,890.2,191.0,4543.3,2736.1,3624.3,4713252,527784,"recovery 0.908678; Pipeline(brine) 1.75 km 527784 silver; "
-1,3,r2best,brine,limestone,396.6,1080/1080,21324.9,4695.6,2775.5,607.9,191.0,4538.7,3093.9,5422.4,4713252,3136049,"recovery 0.908678; Pipeline(brine) 10.00 km 3136049 silver; "
-1,3,r2best,brine,coal,397.4,1080/1080,26434.4,4688.9,5360.3,264.2,190.8,4529.8,3571.0,7829.2,4713252,6642212,"recovery 0.908678; Pipeline(brine) 21.00 km 6642212 silver; "
-1,3,r2best,brine+water,city,397.0,1080/1080,23033.8,4692.6,1962.2,0.0,190.9,4534.4,3614.9,8039.0,4713252,6934655,"recovery 0.908678; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; "
-1,3,r2best,brine+water,shore,396.2,1080/1080,23610.4,4697.2,4397.7,890.2,190.9,4543.3,3157.6,5733.6,4713252,3578012,"recovery 0.908678; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; "
-1,3,r2best,brine+water,limestone,396.6,1080/1080,21261.7,4695.6,2525.9,607.9,191.0,4538.7,3124.1,5578.6,4713252,3362114,"recovery 0.908678; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-1,3,r2best,brine+water,coal,397.4,1080/1080,25016.8,4688.9,2793.4,264.2,190.8,4529.8,3762.3,8787.3,4713252,8031795,"recovery 0.908678; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-1,3,r2best,brine+water+wagon,city,397.0,1080/1080,39173.7,4692.6,861.5,0.0,190.9,4534.4,6486.7,22407.7,4713252,27753906,"recovery 0.908678; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; Wagonway 13.50 km 20819251 silver; "
-1,3,r2best,brine+water+wagon,shore,396.2,1080/1080,23610.4,4697.2,4397.7,890.2,190.9,4543.3,3157.6,5733.6,4713252,3578012,"recovery 0.908678; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,3,r2best,brine+water+wagon,limestone,396.6,1080/1080,30913.4,4695.6,1854.9,607.9,191.0,4538.7,4843.8,14181.6,4713252,15815524,"recovery 0.908678; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-1,3,r2best,brine+water+wagon,coal,397.4,1080/1080,25016.8,4688.9,2793.4,264.2,190.8,4529.8,3762.3,8787.3,4713252,8031795,"recovery 0.908678; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,3,0.995,none,city,460.4,1080/1080,23220.6,1139.1,13222.2,0.0,156.6,3909.9,2157.0,2635.8,4429089,0,""
-1,3,0.995,none,shore,459.4,1080/1080,18294.3,1138.6,7395.7,883.0,156.7,3917.8,2161.3,2641.2,4429089,0,""
-1,3,0.995,none,limestone,459.9,1080/1080,17710.9,1139.4,7096.7,607.2,156.5,3913.6,2159.0,2638.3,4429089,0,""
-1,3,0.995,none,coal,460.9,1080/1080,28206.1,1138.3,17957.0,261.2,156.2,3905.7,2154.6,2633.0,4429089,0,""
-1,3,0.995,brine,city,460.3,1080/1080,13972.0,1138.9,1526.4,0.0,156.4,3910.1,2563.3,4677.0,4429089,3429639,"Pipeline(brine) 11.00 km 3429639 silver; "
-1,3,0.995,brine,shore,459.4,1080/1080,18216.0,1138.6,6941.7,883.0,156.7,3917.8,2222.3,2955.9,4429089,527784,"Pipeline(brine) 1.75 km 527784 silver; "
-1,3,0.995,brine,limestone,459.9,1080/1080,14994.6,1139.4,2140.6,607.2,156.5,3913.6,2530.8,4506.4,4429089,3136049,"Pipeline(brine) 10.00 km 3136049 silver; "
-1,3,0.995,brine,coal,460.9,1080/1080,17795.2,1138.0,2810.1,261.3,156.2,3905.7,2942.3,6581.6,4429089,6642212,"Pipeline(brine) 21.00 km 6642212 silver; "
-1,3,0.995,brine+water,city,460.3,1080/1080,13972.0,1138.9,1526.4,0.0,156.4,3910.1,2563.3,4677.0,4429089,3429639,"Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
-1,3,0.995,brine+water,shore,459.4,1080/1080,16892.8,1138.6,3539.6,883.0,156.7,3917.8,2568.4,4688.6,4429089,3433462,"Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; "
-1,3,0.995,brine+water,limestone,459.9,1080/1080,15103.2,1139.4,2088.4,607.2,156.5,3913.6,2556.9,4641.1,4429089,3362114,"Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-1,3,0.995,brine+water,coal,460.9,1080/1080,18240.3,1138.0,2264.2,261.3,156.2,3905.7,3107.2,7407.7,4429089,8031795,"Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-1,3,0.995,brine+water+wagon,city,460.3,1080/1080,27918.5,1138.9,606.1,0.0,156.4,3910.1,5039.6,17067.4,4429089,24248890,"Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
-1,3,0.995,brine+water+wagon,shore,459.4,1080/1080,16892.8,1138.6,3539.6,883.0,156.7,3917.8,2568.4,4688.6,4429089,3433462,"Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,3,0.995,brine+water+wagon,limestone,459.9,1080/1080,23448.9,1139.4,1533.1,607.2,156.5,3913.6,4039.7,12059.4,4429089,15815524,"Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-1,3,0.995,brine+water+wagon,coal,460.9,1080/1080,18240.3,1138.0,2264.2,261.3,156.2,3905.7,3107.2,7407.7,4429089,8031795,"Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,3,before,none,city,396.7,1080/1080,57862.2,33387.6,14349.5,0.0,191.1,4537.5,2427.5,2969.0,4298925,0,"recovery 0.183400; "
-1,3,before,none,shore,395.8,1080/1080,62182.6,33454.3,17695.0,885.5,191.2,4547.8,2433.1,2975.7,4298925,0,"recovery 0.183400; "
-1,3,before,none,limestone,396.3,1080/1080,53283.7,33421.1,9118.2,608.2,191.2,4542.5,2430.3,2972.3,4298925,0,"recovery 0.183400; "
-1,3,before,none,coal,397.1,1080/1080,65067.6,33353.9,21335.6,264.2,191.0,4532.4,2424.8,2965.6,4298925,0,"recovery 0.183400; "
-1,3,before,brine,city,396.7,1080/1080,48025.5,33388.6,1671.4,0.0,191.1,4537.6,2899.0,5337.8,4298925,3429639,"recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; "
-1,3,before,brine,shore,395.8,1080/1080,62132.4,33454.3,17208.7,885.5,191.2,4547.8,2503.8,3341.1,4298925,527784,"recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; "
-1,3,before,brine,limestone,396.3,1080/1080,50528.1,33421.1,3762.7,608.2,191.2,4542.5,2861.8,5140.6,4298925,3136049,"recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; "
-1,3,before,brine,coal,397.1,1080/1080,54162.5,33354.8,4932.9,264.1,191.0,4532.5,3339.0,7548.1,4298925,6642212,"recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; "
-1,3,before,brine+water,city,396.7,1080/1080,48025.5,33388.6,1671.4,0.0,191.1,4537.6,2899.0,5337.8,4298925,3429639,"recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
-1,3,before,brine+water,shore,395.8,1080/1080,53199.9,33454.1,5863.3,885.5,191.2,4547.8,2905.5,5352.4,4298925,3433462,"recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; "
-1,3,before,brine+water,limestone,396.3,1080/1080,50548.2,33421.1,3596.2,608.2,191.2,4542.5,2892.1,5296.9,4298925,3362114,"recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; "
-1,3,before,brine+water,coal,397.1,1080/1080,53484.4,33354.8,3104.8,264.1,191.0,4532.5,3530.3,8506.8,4298925,8031795,"recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; "
-1,3,before,brine+water+wagon,city,396.7,1080/1080,64257.4,33388.6,650.4,0.0,191.1,4537.6,5772.9,19716.8,4298925,24248890,"recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
-1,3,before,brine+water+wagon,shore,395.8,1080/1080,53199.9,33454.1,5863.3,885.5,191.2,4547.8,2905.5,5352.4,4298925,3433462,"recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); "
-1,3,before,brine+water+wagon,limestone,396.3,1080/1080,60258.8,33421.1,2975.4,608.2,191.2,4542.5,4613.2,13907.2,4298925,15815524,"recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; "
-1,3,before,brine+water+wagon,coal,397.1,1080/1080,53484.4,33354.8,3104.8,264.1,191.0,4532.5,3530.3,8506.8,4298925,8031795,"recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); "
+1,3,r1default,none,city,1082.5,1080/1080,51808.3,29714.9,18065.7,0.0,155.2,1662.9,994.9,1214.7,4799499,0,recovery 0.282197; 
+1,3,r1default,none,shore,1076.0,1080/1080,50783.9,29875.5,15969.4,887.0,156.1,1672.9,1001.0,1222.1,4799499,0,recovery 0.282197; 
+1,3,r1default,none,limestone,1078.3,1080/1080,43525.0,29817.9,9058.7,605.2,155.8,1669.2,998.8,1219.4,4799499,0,recovery 0.282197; 
+1,3,r1default,none,coal,1085.4,1080/1080,55393.7,29643.4,21472.9,260.4,154.8,1658.4,992.3,1211.5,4799499,0,recovery 0.282197; 
+1,3,r1default,brine,city,1082.4,1080/1080,39993.7,29717.4,5207.3,0.0,155.2,1663.0,1167.8,2083.0,4799499,3429639,recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; 
+1,3,r1default,brine,shore,1076.0,1080/1080,50448.6,29875.5,15473.7,887.0,156.1,1672.9,1027.0,1356.5,4799499,527784,recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; 
+1,3,r1default,brine,limestone,1078.3,1080/1080,39056.6,29817.9,3635.0,605.2,155.8,1669.2,1157.3,2016.2,4799499,3136049,recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; 
+1,3,r1default,brine,coal,1085.3,1080/1080,40806.1,29646.2,4870.9,260.4,154.8,1658.6,1326.9,2888.4,4799499,6642212,recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; 
+1,3,r1default,brine+water,city,1082.4,1080/1080,37651.1,29717.4,1800.1,0.0,155.2,1663.0,1345.2,2970.2,4799499,6934655,recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; 
+1,3,r1default,brine+water,shore,1076.0,1080/1080,41605.6,29875.4,5698.9,887.0,156.1,1672.9,1182.2,2133.1,4799499,3578012,recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; 
+1,3,r1default,brine+water,limestone,1078.3,1080/1080,38941.8,29817.9,3451.6,605.2,155.8,1669.2,1168.5,2073.6,4799499,3362114,recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+1,3,r1default,brine+water,coal,1085.3,1080/1080,39390.2,29646.2,3034.1,260.4,154.8,1658.6,1396.9,3239.2,4799499,8031795,recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+1,3,r1default,brine+water+wagon,city,1082.4,1080/1080,42945.9,29717.4,771.8,0.0,155.2,1663.0,2398.4,8240.0,4799499,27753906,recovery 0.282197; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; Wagonway 13.50 km 20819251 silver; 
+1,3,r1default,brine+water+wagon,shore,1076.0,1080/1080,41605.6,29875.4,5698.9,887.0,156.1,1672.9,1182.2,2133.1,4799499,3578012,recovery 0.282197; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,3,r1default,brine+water+wagon,limestone,1078.3,1080/1080,42112.3,29817.9,2825.7,605.2,155.8,1669.2,1800.9,5237.6,4799499,15815524,recovery 0.282197; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+1,3,r1default,brine+water+wagon,coal,1085.3,1080/1080,39390.2,29646.2,3034.1,260.4,154.8,1658.6,1396.9,3239.2,4799499,8031795,recovery 0.282197; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,3,improved,none,city,744.7,1080/1080,36023.0,5145.3,19592.5,0.0,165.7,2417.1,3919.7,4782.7,13000170,0,recovery 0.897201; 
+1,3,improved,none,shore,741.9,1080/1080,35910.3,5157.2,18533.0,893.3,166.1,2426.0,3934.2,4800.5,13000170,0,recovery 0.897201; 
+1,3,improved,none,limestone,743.1,1080/1080,25220.5,5153.0,8152.4,605.8,165.9,2422.3,3928.1,4793.0,13000170,0,recovery 0.897201; 
+1,3,improved,none,coal,746.0,1080/1080,38628.1,5139.0,21963.0,260.3,165.6,2412.9,3912.9,4774.4,13000170,0,recovery 0.897201; 
+1,3,improved,brine,city,744.7,1080/1080,24668.2,5145.4,6724.0,0.0,165.7,2417.2,4171.0,6044.8,13000170,3429639,recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; 
+1,3,improved,brine,shore,741.9,1080/1080,35645.3,5157.2,18035.4,893.3,166.1,2426.0,3972.0,4995.3,13000170,527784,recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; 
+1,3,improved,brine,limestone,743.1,1080/1080,21243.6,5153.0,2789.1,605.8,165.9,2422.3,4158.2,5949.2,13000170,3136049,recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; 
+1,3,improved,brine,coal,745.9,1080/1080,24956.6,5139.2,5364.4,260.3,165.6,2413.1,4399.8,7214.3,13000170,6642212,recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; 
+1,3,improved,brine+water,city,744.7,1080/1080,21440.7,5145.4,1949.1,0.0,165.7,2417.2,4428.9,7334.4,13000170,6934655,recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; 
+1,3,improved,brine+water,shore,741.9,1080/1080,23415.7,5157.1,4454.5,893.3,166.0,2426.0,4197.1,6121.7,13000170,3578012,recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; 
+1,3,improved,brine+water,limestone,743.1,1080/1080,21087.2,5153.0,2533.3,605.8,165.9,2422.3,4174.4,6032.6,13000170,3362114,recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+1,3,improved,brine+water,coal,745.9,1080/1080,22989.0,5139.2,2784.6,260.3,165.6,2413.1,4501.7,7724.7,13000170,8031795,recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+1,3,improved,brine+water+wagon,city,744.7,1080/1080,29524.1,5145.4,841.8,0.0,165.7,2417.2,5959.8,14994.2,13000170,27753906,recovery 0.897201; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; Wagonway 13.50 km 20819251 silver; 
+1,3,improved,brine+water+wagon,shore,741.9,1080/1080,23415.7,5157.1,4454.5,893.3,166.0,2426.0,4197.1,6121.7,13000170,3578012,recovery 0.897201; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,3,improved,brine+water+wagon,limestone,743.1,1080/1080,25926.8,5153.0,1863.7,605.8,165.9,2422.3,5092.2,10624.0,13000170,15815524,recovery 0.897201; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+1,3,improved,brine+water+wagon,coal,745.9,1080/1080,22989.0,5139.2,2784.6,260.3,165.6,2413.1,4501.7,7724.7,13000170,8031795,recovery 0.897201; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,3,r2best,none,city,744.8,1080/1080,30193.2,4688.5,19591.8,0.0,165.7,2416.9,1498.4,1831.9,4979811,0,recovery 0.908678; 
+1,3,r2best,none,shore,742.0,1080/1080,30030.7,4698.6,18504.3,893.3,166.1,2425.8,1504.0,1838.7,4979811,0,recovery 0.908678; 
+1,3,r2best,none,limestone,743.2,1080/1080,19360.5,4695.3,8133.9,605.8,165.9,2422.1,1501.7,1835.8,4979811,0,recovery 0.908678; 
+1,3,r2best,none,coal,746.1,1080/1080,32801.2,4683.2,21954.9,260.3,165.6,2412.7,1495.9,1828.7,4979811,0,recovery 0.908678; 
+1,3,r2best,brine,city,744.7,1080/1080,18838.5,4688.7,6723.8,0.0,165.7,2417.0,1749.6,3093.7,4979811,3429639,recovery 0.908678; Pipeline(brine) 11.00 km 3429639 silver; 
+1,3,r2best,brine,shore,742.0,1080/1080,29765.8,4698.6,18006.7,893.3,166.1,2425.8,1541.7,2033.6,4979811,527784,recovery 0.908678; Pipeline(brine) 1.75 km 527784 silver; 
+1,3,r2best,brine,limestone,743.2,1080/1080,15383.1,4695.3,2770.4,605.8,165.9,2422.1,1731.8,2991.9,4979811,3136049,recovery 0.908678; Pipeline(brine) 10.00 km 3136049 silver; 
+1,3,r2best,brine,coal,746.0,1080/1080,19129.8,4683.5,5356.9,260.3,165.6,2412.8,1982.5,4268.2,4979811,6642212,recovery 0.908678; Pipeline(brine) 21.00 km 6642212 silver; 
+1,3,r2best,brine+water,city,744.7,1080/1080,15611.0,4688.7,1949.0,0.0,165.7,2417.0,2007.5,4383.1,4979811,6934655,recovery 0.908678; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; 
+1,3,r2best,brine+water,shore,742.0,1080/1080,17536.5,4698.5,4426.3,893.3,166.0,2425.8,1766.8,3159.8,4979811,3578012,recovery 0.908678; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; 
+1,3,r2best,brine+water,limestone,743.2,1080/1080,15225.7,4695.3,2513.5,605.8,165.9,2422.1,1747.9,3075.3,4979811,3362114,recovery 0.908678; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+1,3,r2best,brine+water,coal,746.0,1080/1080,17161.5,4683.5,2776.4,260.3,165.6,2412.8,2084.4,4778.5,4979811,8031795,recovery 0.908678; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+1,3,r2best,brine+water+wagon,city,744.7,1080/1080,23693.6,4688.7,841.8,0.0,165.7,2417.0,3538.2,12042.2,4979811,27753906,recovery 0.908678; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; Wagonway 13.50 km 20819251 silver; 
+1,3,r2best,brine+water+wagon,shore,742.0,1080/1080,17536.5,4698.5,4426.3,893.3,166.0,2425.8,1766.8,3159.8,4979811,3578012,recovery 0.908678; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,3,r2best,brine+water+wagon,limestone,743.2,1080/1080,20064.9,4695.3,1843.9,605.8,165.9,2422.1,2665.6,7666.3,4979811,15815524,recovery 0.908678; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+1,3,r2best,brine+water+wagon,coal,746.0,1080/1080,17161.5,4683.5,2776.4,260.3,165.6,2412.8,2084.4,4778.5,4979811,8031795,recovery 0.908678; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,3,0.995,none,city,1220.9,1080/1080,18005.8,1113.4,13335.8,0.0,127.8,1474.3,879.7,1074.8,4789425,0,
+1,3,0.995,none,shore,1215.6,1080/1080,13021.5,1116.4,7451.3,881.9,128.2,1480.7,883.5,1079.4,4789425,0,
+1,3,0.995,none,limestone,1217.8,1080/1080,12444.2,1116.1,7157.5,605.0,128.0,1478.1,881.9,1077.5,4789425,0,
+1,3,0.995,none,coal,1223.3,1080/1080,23027.0,1111.5,18105.7,260.0,127.7,1471.5,878.0,1072.7,4789425,0,
+1,3,0.995,brine,city,1220.8,1080/1080,7109.8,1113.5,1516.5,0.0,127.8,1474.4,1032.9,1844.5,4789425,3429639,Pipeline(brine) 11.00 km 3429639 silver; 
+1,3,0.995,brine,shore,1215.6,1080/1080,12707.7,1116.4,6995.6,881.9,128.2,1480.7,906.5,1198.4,4789425,527784,Pipeline(brine) 1.75 km 527784 silver; 
+1,3,0.995,brine,limestone,1217.8,1080/1080,8280.9,1116.1,2148.3,605.0,128.0,1478.1,1022.3,1783.0,4789425,3136049,Pipeline(brine) 10.00 km 3136049 silver; 
+1,3,0.995,brine,coal,1223.2,1080/1080,9528.4,1111.5,2822.5,260.0,127.7,1471.5,1174.8,2560.4,4789425,6642212,Pipeline(brine) 21.00 km 6642212 silver; 
+1,3,0.995,brine+water,city,1220.8,1080/1080,7109.8,1113.5,1516.5,0.0,127.8,1474.4,1032.9,1844.5,4789425,3429639,"Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; "
+1,3,0.995,brine+water,shore,1215.6,1080/1080,10055.5,1116.5,3557.7,881.9,128.2,1480.7,1037.3,1853.2,4789425,3433462,Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; 
+1,3,0.995,brine+water,limestone,1217.8,1080/1080,8287.5,1116.1,2094.2,605.0,128.0,1478.1,1032.2,1833.9,4789425,3362114,Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+1,3,0.995,brine+water,coal,1223.2,1080/1080,9351.3,1111.5,2272.1,260.0,127.7,1471.5,1236.9,2871.7,4789425,8031795,Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+1,3,0.995,brine+water+wagon,city,1220.8,1080/1080,11787.0,1113.5,587.6,0.0,127.8,1474.4,1966.8,6516.8,4789425,24248890,"Pipeline(brine) 11.00 km 3429639 silver; PipelineSome(""water""): at the site; Wagonway 13.50 km 20819251 silver; "
+1,3,0.995,brine+water+wagon,shore,1215.6,1080/1080,10055.5,1116.5,3557.7,881.9,128.2,1480.7,1037.3,1853.2,4789425,3433462,Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 9.25 km 2905678 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,3,0.995,brine+water+wagon,limestone,1217.8,1080/1080,11087.5,1116.1,1532.5,605.0,128.0,1478.1,1592.2,4635.5,4789425,15815524,Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+1,3,0.995,brine+water+wagon,coal,1223.2,1080/1080,9351.3,1111.5,2272.1,260.0,127.7,1471.5,1236.9,2871.7,4789425,8031795,Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,3,before,none,city,1082.0,1080/1080,55741.3,33698.5,18074.0,0.0,155.2,1663.6,967.6,1182.3,4669332,0,recovery 0.183400; 
+1,3,before,none,shore,1075.3,1080/1080,54993.7,33892.2,16221.1,887.0,156.2,1673.9,973.6,1189.6,4669332,0,recovery 0.183400; 
+1,3,before,none,limestone,1077.8,1080/1080,47639.9,33822.6,9227.8,605.2,155.9,1670.1,971.4,1187.0,4669332,0,recovery 0.183400; 
+1,3,before,none,coal,1085.0,1080/1080,59381.3,33612.1,21550.8,260.4,154.9,1659.0,965.0,1179.1,4669332,0,recovery 0.183400; 
+1,3,before,brine,city,1081.9,1080/1080,43921.9,33701.6,5209.8,0.0,155.3,1663.7,1140.6,2050.9,4669332,3429639,recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; 
+1,3,before,brine,shore,1075.3,1080/1080,54658.2,33892.2,15725.1,887.0,156.2,1673.9,999.7,1324.1,4669332,527784,recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; 
+1,3,before,brine,limestone,1077.8,1080/1080,43168.9,33822.6,3800.9,605.2,155.9,1670.1,1130.1,1984.1,4669332,3136049,recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; 
+1,3,before,brine,coal,1084.9,1080/1080,44789.0,33615.6,4942.7,260.4,154.9,1659.2,1299.7,2856.6,4669332,6642212,recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; 
+1,3,before,brine+water,city,1081.9,1080/1080,41577.8,33701.6,1800.7,0.0,155.3,1663.7,1318.0,2938.5,4669332,6934655,recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; 
+1,3,before,brine+water,shore,1075.3,1080/1080,45808.7,33892.2,5943.3,887.0,156.2,1673.9,1155.0,2101.2,4669332,3578012,recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; 
+1,3,before,brine+water,limestone,1077.8,1080/1080,43053.8,33822.6,3617.2,605.2,155.9,1670.1,1141.2,2041.6,4669332,3362114,recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; 
+1,3,before,brine+water,coal,1084.9,1080/1080,43372.5,33615.6,3105.2,260.4,154.9,1659.2,1369.7,3207.5,4669332,8031795,recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; 
+1,3,before,brine+water+wagon,city,1081.9,1080/1080,46875.0,33701.6,772.0,0.0,155.3,1663.7,2371.7,8210.6,4669332,27753906,recovery 0.183400; Pipeline(brine) 11.00 km 3429639 silver; Pipeline(water) 11.25 km 3505016 silver; Wagonway 13.50 km 20819251 silver; 
+1,3,before,brine+water+wagon,shore,1075.3,1080/1080,45808.7,33892.2,5943.3,887.0,156.2,1673.9,1155.0,2101.2,4669332,3578012,recovery 0.183400; Pipeline(brine) 1.75 km 527784 silver; Pipeline(water) 10.00 km 3050228 silver; WagonwayNone: not built (no route for this line between the two points); 
+1,3,before,brine+water+wagon,limestone,1077.8,1080/1080,46226.0,33822.6,2990.9,605.2,155.9,1670.1,1774.0,5207.3,4669332,15815524,recovery 0.183400; Pipeline(brine) 10.00 km 3136049 silver; Pipeline(water) 0.75 km 226065 silver; Wagonway 8.00 km 12453410 silver; 
+1,3,before,brine+water+wagon,coal,1084.9,1080/1080,43372.5,33615.6,3105.2,260.4,154.9,1659.2,1369.7,3207.5,4669332,8031795,recovery 0.183400; Pipeline(brine) 21.00 km 6642212 silver; Pipeline(water) 4.25 km 1389583 silver; WagonwayNone: not built (no route for this line between the two points); 

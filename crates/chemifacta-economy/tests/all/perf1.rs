@@ -87,6 +87,29 @@ fn current_fixture(component: &str, count: usize) -> Vec<u8> {
         unpack(delta, &first)
     }
 }
+pub(super) fn fixed_vessel_fixture(component: &str, count: usize) -> Vec<u8> {
+    let (base, delta): (&[u8], &[u8]) = match component {
+        "world" => (
+            include_bytes!("../fixtures/proc5-fixed/world-1.json.pf1"),
+            include_bytes!("../fixtures/proc5-fixed/world-10.json.pf1"),
+        ),
+        "runtime" => (
+            include_bytes!("../fixtures/proc5-fixed/runtime-1.json.pf1"),
+            include_bytes!("../fixtures/proc5-fixed/runtime-10.json.pf1"),
+        ),
+        "economy" => (
+            include_bytes!("../fixtures/proc5-fixed/economy-1.json.pf1"),
+            include_bytes!("../fixtures/proc5-fixed/economy-10.json.pf1"),
+        ),
+        _ => panic!("current fixture component"),
+    };
+    let first = unpack(base, &[]);
+    if count == 1 {
+        first
+    } else {
+        unpack(delta, &first)
+    }
+}
 fn same_bytes(component: &str, actual: &[u8], expected: &[u8]) {
     if actual != expected {
         let first = actual.iter().zip(expected).position(|(a, b)| a != b);

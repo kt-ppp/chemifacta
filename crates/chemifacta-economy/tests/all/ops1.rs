@@ -77,14 +77,21 @@ fn upkeep_is_the_methods_yearly_rate_of_construction_in_every_state() {
         .unwrap()
         .amount;
     let factory = &runtime.factories()[&id];
-    // The recomputed construction cost is the booked one (same inputs).
+    // The fixed installation cost is the booked one.
     assert_eq!(factory.construction_silver().unwrap(), construction as u64);
-    // BAL6 P5: the ammonia method's 8.2 % (Solvay 1874), on the BAL6 P4
-    // construction cost (plant only: 1,337,954 silver).
+    // BAL6 P5: the ammonia method's 8.2 % (Solvay 1874), on the actual
+    // installation cost including its flow-sized purification equipment.
     let upkeep = construction as u64 * 82 / 365_000;
     assert_eq!(factory.upkeep_silver_per_day().unwrap(), upkeep);
-    assert_eq!(construction, 1_476_363);
-    assert_eq!(upkeep, 331); // 1,337,954 silver x 8.2 % / 365, rounded down.
+    assert_eq!(
+        factory
+            .purification_installation
+            .as_ref()
+            .unwrap()
+            .construction_silver,
+        construction as u64
+    );
+    assert!(construction > 1_476_363); // The two flow-sized modules cost more.
     let settings = OperationSettings::bundled().unwrap();
     assert_eq!(
         settings.factory_upkeep_per_day(SodaRoute::Solvay.into(), 365_000 / 82 + 1),

@@ -524,10 +524,14 @@ fn pilot_quote_uses_actual_flowsheet_dimensions_and_requires_financing() {
             SodaSettings::default(),
         )
         .unwrap();
-    // Thirty-two standard 1 m cylinders: 1000*(pi/4)^0.6 silver each.
-    // This guards the former accidental 0.1 m LAB replacement (398 silver).
-    assert_eq!(quote.equipment_count, 32);
-    let raw_m7 = 32.0 * (std::f64::consts::PI / 4.0).powf(0.6) * 1000.0;
+    // Thirty-one standard 1 m cylinders plus the two flow-sized purification
+    // cylinders. This still guards the former accidental LAB replacement.
+    assert_eq!(quote.equipment_count, 33);
+    let equipment = quote.capacity.purification_equipment.as_ref().unwrap();
+    let raw_m7 = 31.0 * (std::f64::consts::PI / 4.0).powf(0.6) * 1000.0
+        + equipment
+            .raw_m7_cost(&chemifacta_process::ProcessModel::soda().unwrap())
+            .unwrap();
     let calibrated = chemifacta_industry::capital::CapitalSettings::bundled()
         .unwrap()
         .cost(raw_m7)

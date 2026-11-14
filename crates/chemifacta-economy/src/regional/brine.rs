@@ -331,6 +331,17 @@ impl RegionalIndustry {
                 feeds.push(feed);
             }
             let f = self.factories.get_mut(id).expect("factory");
+            if f.purification_installation.is_none() {
+                f.purification_installation =
+                    quote
+                        .capacity
+                        .purification_equipment
+                        .clone()
+                        .map(|equipment| PurificationInstallation {
+                            equipment,
+                            construction_silver: quote.construction_silver,
+                        });
+            }
             f.settings = stored(&quote.settings);
             f.brine_purification = quote.settings.brine_purification;
             f.product_kg_per_day = quote.product_kg_per_day;

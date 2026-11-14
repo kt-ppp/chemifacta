@@ -446,6 +446,11 @@ pub struct Factory {
     /// PROC5 raw composition and physical settings; absent on older saves.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brine_purification: Option<chemifacta_process::brine_purification::BrinePurificationDesign>,
+    /// PROC5b.1 installed design and fixed upkeep basis (booked for new builds,
+    /// estimated on migration). Required geometry may follow a changed feed;
+    /// this installation record stays fixed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purification_installation: Option<PurificationInstallation>,
     /// None retains the frozen BAL2/SX1 process for old fixtures and saves.
     /// New gameplay supplies explicit conditions through SodaSettings.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -462,6 +467,13 @@ pub struct Factory {
     // Derived from immutable process inputs; never a physical/saved inventory.
     #[serde(skip)]
     process_cache: ProcessCache,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PurificationInstallation {
+    pub equipment: chemifacta_industry::capital::PurificationEquipment,
+    /// Total factory construction (not just its purification equipment).
+    pub construction_silver: u64,
 }
 // Cache equality deliberately ignores derived state (including cold loads).
 #[derive(Debug, Clone, Default)]
@@ -652,9 +664,12 @@ impl Factory {
         self.process_cache.0 = Some(cache.clone());
         Ok(cache)
     }
-    /// The construction cost this factory's quote booked, recomputed from its
-    /// saved design (OPS1: the base of the daily upkeep).
+    /// Fixed installation cost (OPS1 upkeep base). Legacy plans without
+    /// sized purification retain their historical deterministic calculation.
     pub fn construction_silver(&self) -> Result<u64> {
+        if let Some(installation) = &self.purification_installation {
+            return Ok(installation.construction_silver);
+        }
         match (self.method.soda_route(), &self.lead_chamber) {
             (Some(route), None) => construction_silver(
                 process_model()?,
@@ -662,6 +677,7 @@ impl Factory {
                 &self.soda_settings(),
                 self.size,
                 self.capacity_factor,
+                self.capacity.purification_equipment.as_ref(),
             ),
             (None, Some(design)) => lead_chamber_construction_silver(design),
             _ => Err(error("factory method and design disagree")),
@@ -700,18 +716,22 @@ fn construction_silver(
     settings: &SodaSettings,
     size: FactorySize,
     design_factor: f64,
+    purification_equipment: Option<&chemifacta_industry::capital::PurificationEquipment>,
 ) -> Result<u64> {
     let dimensions = size.dimensions_scaled(design_factor)?;
     let graph = settings.flowsheet(model, route)?;
     // The standard train uses PILOT cylinders; sized trains apply the
     // existing M7 cylinder preset to the same computational flowsheet.
-    charge_value(chemifacta_industry::capital::estimated_construction_cost(
-        graph.nodes.len() as u64,
-        route,
-        settings,
-        dimensions,
-        model,
-    )?)
+    charge_value(
+        chemifacta_industry::capital::construction_cost_with_purification(
+            graph.nodes.len() as u64,
+            route,
+            settings,
+            dimensions,
+            model,
+            purification_equipment,
+        )?,
+    )
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct FactoryQuote {
@@ -1415,8 +1435,14 @@ impl RegionalIndustry {
                         *route,
                         settings,
                     )?;
-                    let construction =
-                        construction_silver(model, *route, settings, size, design_factor)?;
+                    let construction = construction_silver(
+                        model,
+                        *route,
+                        settings,
+                        size,
+                        design_factor,
+                        capacity.purification_equipment.as_ref(),
+                    )?;
                     (
                         plan,
                         capacity,
@@ -2375,6 +2401,12 @@ impl RegionalIndustry {
                 product_kg_per_day: quote.product_kg_per_day,
                 size: quote.size,
                 capacity_factor: quote.capacity_factor,
+                purification_installation: quote.capacity.purification_equipment.clone().map(
+                    |equipment| PurificationInstallation {
+                        equipment,
+                        construction_silver: quote.construction_silver,
+                    },
+                ),
                 capacity: quote.capacity,
                 crew_per_shift: quote.crew_per_shift,
                 shifts_per_day: quote.shifts_per_day,
@@ -4337,6 +4369,37 @@ impl RegionalIndustry {
                         f.capacity_factor,
                         &capacity,
                     )?;
+                    if let Some(installed) = &f.purification_installation {
+                        let p = settings
+                            .brine_purification
+                            .as_ref()
+                            .ok_or_else(|| error("purification installation without process"))?;
+                        let expected =
+                            chemifacta_industry::capital::PurificationEquipment::for_flow(
+                                &p.conditions,
+                                installed.equipment.design_flow_m3_s,
+                                f.size.dimensions().fill_fraction,
+                            )
+                            .map_err(error)?;
+                        ensure(
+                            installed.equipment == expected
+                                && installed.construction_silver
+                                    == construction_silver(
+                                        &model,
+                                        route,
+                                        &settings,
+                                        f.size,
+                                        f.capacity_factor,
+                                        Some(&expected),
+                                    )?,
+                            "purification installation/invoice",
+                        )?;
+                    } else {
+                        ensure(
+                            capacity.purification_equipment.is_none(),
+                            "missing purification installation",
+                        )?;
+                    }
                     let legacy = capacity_settings.legacy_crew(f.size);
                     let crew_matches = (f.crew_per_shift == crew.crew_per_shift
                         && f.shifts_per_day == crew.shifts_per_day
@@ -4557,7 +4620,21 @@ impl RegionalIndustry {
             .and_then(serde_json::Value::as_object)
             .into_iter()
             .flat_map(|f| f.iter())
-            .filter(|(_, f)| f.get("brine_purification").is_none())
+            .filter(|(_, f)| {
+                let active = f
+                    .get("brine_purification")
+                    .and_then(|p| p.get("conditions"))
+                    .and_then(|p| p.get("method"))
+                    .and_then(|m| m.as_str())
+                    == Some("lime_soda");
+                f.get("brine_purification").is_none()
+                    || (active
+                        && (f
+                            .get("capacity")
+                            .and_then(|c| c.get("purification_equipment"))
+                            .is_none_or(|e| !e.is_object())
+                            || f.get("purification_installation").is_none()))
+            })
             .map(|(id, _)| id.parse().map_err(error))
             .collect::<Result<_>>()?;
         let mut runtime: Self = serde_json::from_value(save.runtime).map_err(error)?;
@@ -5111,6 +5188,7 @@ mod integration_boundaries {
         let model = process_model().unwrap();
         let mut factory = Factory {
             brine_purification: None,
+            purification_installation: None,
             id: 1,
             site: NodeId(1),
             position: Position { x_m: 0, z_m: 0 },
@@ -5285,6 +5363,27 @@ mod integration_boundaries {
         f.size = FactorySize::Industry;
         f.product_kg_per_day = capacity.product_kg_per_day;
         f.capacity = capacity;
+        let old_construction = f.construction_silver().unwrap();
+        let construction = construction_silver(
+            model,
+            SodaRoute::Solvay,
+            &f.soda_settings(),
+            f.size,
+            f.capacity_factor,
+            f.capacity.purification_equipment.as_ref(),
+        )
+        .unwrap();
+        f.purification_installation = Some(PurificationInstallation {
+            equipment: f.capacity.purification_equipment.clone().unwrap(),
+            construction_silver: construction,
+        });
+        account
+            .expense(
+                LedgerCategory::Construction,
+                construction - old_construction,
+                "capacity test INDUSTRY installation",
+            )
+            .unwrap();
         // BAL6 P6: the INDUSTRY crew of the rating (100 x the PILOT one).
         let crew = capacity_settings
             .crew_scaled(
