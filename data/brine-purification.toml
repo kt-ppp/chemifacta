@@ -1,0 +1,72 @@
+# PROC5 selected supplement to brine-equilibria.toml (not full PHREEQC).
+# Pure-phase activities are one. Purifier evaluates 298.15 K; downstream 288.15..308.15 K uses estimated van't Hoff.
+# Brucite uses the SAME pinned pitzer.dat as the brine activity model.
+# Portlandite is a separately identified M2/minteq supplement; not in pitzer.dat.
+# See docs/process/PROC5a.md, data/PHREEQC-UserRightsNotice.txt.
+
+[[sources]]
+id = "proc5_minteq"
+url = "https://raw.githubusercontent.com/usgs-coupled-subtrees/phreeqc3-database/a7414b402658942ec706e8f751ac0878229add67/minteq.v4.dat"
+commit = "a7414b402658942ec706e8f751ac0878229add67"
+retrieved_on = "2026-11-14"
+sha256 = "4a48bf5c357b3da3084606a5e322426c3ab1e969dd1c86f9c62a3a7995836ca3"
+bytes = 508554
+
+[[source_reactions]]
+id = "proc5_brucite"
+source_id = "pitzer"
+first_line = 254
+last_line = 258
+reaction = "Mg(OH)2 = Mg+2 + 2 OH-"
+explicit_log10_k_25 = -10.88
+delta_h_j_per_mol = 20292.4 # 4.85 kcal/mol * 4184 J/kcal
+temperature_range_k = [288.15, 308.15]
+notes = "Crystalline Brucite. Constant-enthalpy van't Hoff estimate, 288.15..308.15 K only; not active amorphous hydroxide, not the M2 minteq value -11.150. Source supplies delta_H=4.85 kcal/mol; temperature envelope is a software assumption, not source validation."
+
+[[source_reactions]]
+id = "proc5_portlandite_acid"
+source_id = "proc5_minteq"
+first_line = 11109
+last_line = 11112
+reaction = "Ca(OH)2 + 2 H+ = Ca+2 + 2 H2O"
+explicit_log10_k_25 = 22.804
+delta_h_j_per_mol = -128620.0
+temperature_range_k = [288.15, 308.15]
+notes = "M2 source selection. Constant-enthalpy van't Hoff estimate, 288.15..308.15 K only. Neutralised with SAME minteq water logK=-13.997, NOT pitzer water; Ksp conversion 22.804-27.994=-5.190. Mixed-database Ca hydroxide supplement is explicit."
+
+[[source_reactions]]
+id = "proc5_minteq_water"
+source_id = "proc5_minteq"
+first_line = 534
+last_line = 541
+reaction = "H2O = OH- + H+"
+explicit_log10_k_25 = -13.997
+delta_h_j_per_mol = 55810.0
+temperature_range_k = [288.15, 308.15]
+notes = "Only for algebraic conversion of minteq Portlandite. Brine solution acid-base speciation retains the original pitzer water law."
+
+[[constants]]
+id = "brucite"
+kind = "phase_dissolution"
+reaction = "Mg(OH)2(s) = Mg^2+ + 2 OH-"
+notes = "PROC5 purification at 298.15 K; downstream constant-enthalpy estimate 288.15..308.15 K; K=a_Mg*a_OH^2; pure solid activity one."
+terms = [["proc5_brucite", 1.0]]
+
+[[constants]]
+id = "portlandite"
+kind = "phase_dissolution"
+reaction = "Ca(OH)2(s) = Ca^2+ + 2 OH-"
+notes = "PROC5 purification at 298.15 K; downstream constant-enthalpy estimate 288.15..308.15 K; separately sourced minteq supplement, converted with minteq water."
+terms = [["proc5_portlandite_acid", 1.0], ["proc5_minteq_water", 2.0]]
+
+[[phases]]
+id = "brucite"
+formula = "Mg(OH)2"
+products = [["Mg^2+", 1.0], ["OH-", 2.0]]
+water_coefficient = 0.0
+
+[[phases]]
+id = "portlandite"
+formula = "Ca(OH)2"
+products = [["Ca^2+", 1.0], ["OH-", 2.0]]
+water_coefficient = 0.0

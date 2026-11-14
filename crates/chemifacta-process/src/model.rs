@@ -129,7 +129,15 @@ impl ProcessModel {
     /// Same chemistry for either soda route; no process/technology unlock flag.
     pub fn soda() -> Result<Self, ProcessError> {
         let mut model = Self::builtin()?;
-        model.thermochemistry = Some(HighTemperatureDatabase::builtin().map_err(chemistry)?);
+        model.thermochemistry = Some(
+            HighTemperatureDatabase::builtin()
+                .and_then(|d| {
+                    d.with_reference_only_profiles(include_str!(
+                        "../../../data/process/proc5-thermal.toml"
+                    ))
+                })
+                .map_err(chemistry)?,
+        );
         Ok(model)
     }
     /// CH1a lead-chamber process: M12a + CH1a thermochemistry and the

@@ -1,0 +1,17 @@
+# PROC5b PROVISIONAL engineering inputs, coordinator approved msg_672d7b1d6e43.
+# Not fitted to historical total material consumption or product purity.
+# Historical context: Schreib 1906 pp.79-84, Lunge 1880 III pp.8,43.
+# Quantities below, unlike those historical methods, are NOT measurements.
+schema_version = 1
+classification = "provisional_engineering_assumptions"
+source = "docs/process/PROC5a.md; same core for LAB/PILOT/INDUSTRY"
+[defaults]
+method = "lime_soda"
+lime_stoichiometric_ratio = 1.05
+soda_stoichiometric_ratio = 1.05
+settling_time_s = 21600.0
+liquid_depth_m = 1.0
+settling_velocity_m_s = 0.0001
+filter_solid_capture = 0.99
+sludge_liquid_fraction = 0.01
+wash_water_kg_per_kg_dry_solid = 1.0

@@ -3062,7 +3062,7 @@ mod tests {
     /// fresh, the T1b.1 freeboard, the default choice) and costs the same
     /// freight for the same daily water. The study prices one daily water
     /// lot and the quote one lot per water port, so the two sums differ only
-    /// by the rounding of each leg (at most one µ silver per leg and port).
+    /// by gram quantization at each port and per-leg money rounding.
     #[test]
     fn the_location_study_carries_water_from_the_construction_intake() {
         use chemifacta_economy::regional::{FactorySize, RegionalIndustry};
@@ -3133,7 +3133,10 @@ mod tests {
                         costs: &costs,
                         product_t_per_day: quote.product_kg_per_day / 1000.0,
                     };
-                    let plan = ProcessPlan::solve(&state.model, route, settings).unwrap();
+                    // Compare freight for the same actual source mixture and
+                    // finite purification-water demands as the factory quote.
+                    let plan =
+                        ProcessPlan::solve(&state.model, route, quote.settings.clone()).unwrap();
                     let set = state
                         .intakes(&scenario, &scenario.network)
                         .unwrap()
@@ -3148,8 +3151,34 @@ mod tests {
                     assert_eq!(water.counterparty, intake.node, "{seed} {site:?} {route:?}");
                     let study = evaluation.logistics.routes[&water.flow.id].clone();
                     let legs = study.legs.len() as u64;
+                    let quoted_grams: u64 = quote
+                        .feeds
+                        .iter()
+                        .filter(|f| f.material == Material::Water)
+                        .map(|f| f.route.request.amount.0)
+                        .sum();
+                    assert!(quoted_grams.abs_diff(study.request.amount.0) <= ports);
+                    // Each port rounds its finite ug lot up to whole grams;
+                    // the study rounds the aggregate once. Bound that mass
+                    // discrepancy using the actual route's cost for `ports`
+                    // grams, in addition to money rounding at each leg.
+                    let mut rounding_request = study.request.clone();
+                    rounding_request.amount = chemifacta_logistics::Grams(ports);
+                    let rounding_cost = scenario
+                        .network
+                        .quote_legs(
+                            &scenario.catalog,
+                            &rounding_request,
+                            &study
+                                .legs
+                                .iter()
+                                .map(|l| (l.link, l.from, l.to, l.container))
+                                .collect::<Vec<_>>(),
+                        )
+                        .unwrap()
+                        .cost_microcredits;
                     assert!(
-                        quoted.abs_diff(study.cost_microcredits) <= legs * ports,
+                        quoted.abs_diff(study.cost_microcredits) <= rounding_cost + legs * ports,
                         "{seed} {site:?} {route:?}: {quoted} {}",
                         study.cost_microcredits
                     );
@@ -3269,7 +3298,8 @@ mod tests {
             costs: &costs,
             product_t_per_day: quote.product_kg_per_day / 1000.0,
         };
-        let plan = ProcessPlan::solve(&state.model, SodaRoute::Solvay, settings).unwrap();
+        let plan =
+            ProcessPlan::solve(&state.model, SodaRoute::Solvay, quote.settings.clone()).unwrap();
         let set = state
             .intakes(&scenario, &network)
             .unwrap()

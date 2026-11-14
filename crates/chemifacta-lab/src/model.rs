@@ -164,6 +164,15 @@ pub enum Selection {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Operation {
+    /// PROC5 finite stocks, shared 25 C chemistry and physical separation.
+    PurifyBrine {
+        vessel: String,
+        lime_stock: String,
+        soda_stock: String,
+        water_stock: String,
+        sludge_vessel: String,
+        settings: chemifacta_core::brine_purification::PurificationSettings,
+    },
     /// CH1c-1: sulfur (and optionally nitre) weighed from finite stocks onto
     /// the spoon and burnt under a closed bell jar standing over water drawn
     /// from a finite stock; the jar is then left at its temperature. SI units.

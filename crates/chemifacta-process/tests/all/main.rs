@@ -5,6 +5,7 @@ mod proc1;
 mod proc2;
 mod proc3;
 mod proc4;
+mod proc5;
 mod process;
 mod r3a;
 mod soda;

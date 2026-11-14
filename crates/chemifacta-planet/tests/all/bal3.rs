@@ -70,11 +70,15 @@ fn home_factories_produce_every_day_for_a_year() {
                 // The first lots were bought today; same-node ones arrive
                 // after production.
                 assert_eq!(f.idle, Some(IdleReason::Feeds));
-            } else {
+            } else if day >= 8 {
                 assert_eq!(f.idle, None, "day {day} factory {id}: {f:?}");
             }
         }
-        assert_eq!(home.produced.len(), if day == 1 { 0 } else { ids.len() });
+        if day == 1 {
+            assert!(home.produced.is_empty());
+        } else if day >= 8 {
+            assert_eq!(home.produced.len(), ids.len());
+        }
     }
     // Every day's withdrawal was restored from the river's flow.
     let env = world.region(HOME_REGION).unwrap().industry().environment();

@@ -1,8 +1,7 @@
-//! W4: the optimized day and the compact archives give exactly the pre-W4
-//! results (docs/planet/W4.md). The fixture holds the part-by-part SHA-256 of
-//! the six-region archive written by the pre-W4 revision; this test writes the
-//! same state in the pre-W4 form (`World::save_json_legacy`) and compares
-//! every part.
+//! W4 execution/archive invariants under the PROC5 chemical model. Historical
+//! pre-W4 checksums remain in fixtures/w4; intentional new brine flows have a
+//! separate PROC5 baseline. Both archive forms and parallel/display modes
+//! must still agree byte for byte.
 use crate::support;
 
 use chemifacta_economy::Economy;
@@ -16,7 +15,7 @@ fn legacy_economy() -> Economy {
 
 fn expected_parts() -> Parts {
     let manifest: serde_json::Value =
-        serde_json::from_slice(include_bytes!("../fixtures/w4/pre-w4-6-regions.json")).unwrap();
+        serde_json::from_slice(include_bytes!("../fixtures/proc5/w4-6-regions.json")).unwrap();
     manifest["parts"]
         .as_object()
         .unwrap()
@@ -44,7 +43,7 @@ fn assert_same_parts(expected: &Parts, archive: &[u8]) {
 }
 
 #[test]
-fn six_regions_match_the_pre_w4_revision_part_by_part() {
+fn six_regions_preserve_determinism_and_match_proc5_archive_parts() {
     // The pre-W4.1 order rule (every city capped like the founding market);
     // tests/all/w4_1.rs compares the bundled per-city caps with it.
     let start = support::six_regions_with(support::config_before_w4_1(), legacy_economy());
@@ -82,6 +81,11 @@ fn six_regions_match_the_pre_w4_revision_part_by_part() {
     assert!(day10.is_some());
     // Every region produced on every measured day, as in the W1.2 measurement.
     let legacy = parallel.save_json_legacy().unwrap();
+    // Explicit developer-only fixture output; normal checks never rewrite it.
+    if let Some(path) = std::env::var_os("PROC5_W4_SNAPSHOT") {
+        let manifest = serde_json::json!({"revision":"PROC5b.1 A1/C1; base 38f28ed","scenario":"W4 six regions; same seed/config,33 measured days","economy":"legacy archive schema2","depth":support::archive_parts::DEPTH,"parts":parts(&legacy)});
+        std::fs::write(path, serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
+    }
     assert_same_parts(&expected_parts(), &legacy);
     // Both archive forms load to the same planet; the W4 archive re-saves
     // byte for byte and is within the W4 size target.

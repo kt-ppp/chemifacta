@@ -114,6 +114,7 @@ dependencies = [
 name = "chemifacta-planet"
 version = "0.1.0"
 dependencies = [
+ "chemifacta-core",
  "chemifacta-economy",
  "chemifacta-environment",
  "chemifacta-industry",

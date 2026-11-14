@@ -1,0 +1,44 @@
+{
+  "world-1.json": {
+    "original_bytes": 258528,
+    "packed_bytes": 200652,
+    "sha256": "b8f3dd1b8c50dc4474b374eeddc59dee9e553cd45a1a7c798fb7306bb02f1086",
+    "base": null
+  },
+  "world-10.json": {
+    "original_bytes": 259849,
+    "packed_bytes": 198292,
+    "sha256": "df067ea70ee602c9ba996e2e2db93ec133a1bc5476f28d77d6fff578d315cb4e",
+    "base": "world-1.json"
+  },
+  "runtime-1.json": {
+    "original_bytes": 629430,
+    "packed_bytes": 387680,
+    "sha256": "48f0429fc5a0ddb19a59e80a71e5b32a81070a8654a630f65d87699a40fb5085",
+    "base": null
+  },
+  "runtime-10.json": {
+    "original_bytes": 743525,
+    "packed_bytes": 367623,
+    "sha256": "0cfa8f1b54b8bc2bbb4c10c5656f9ae83037f9736f4dd415a86340f75851ba80",
+    "base": "runtime-1.json"
+  },
+  "economy-1.json": {
+    "original_bytes": 7919,
+    "packed_bytes": 3660,
+    "sha256": "41c83b1fd0d411651f7d1517df5e22ba3cc7fa3e82010bb107925a015b84dabd",
+    "base": null
+  },
+  "economy-10.json": {
+    "original_bytes": 20426,
+    "packed_bytes": 2993,
+    "sha256": "6238ebe17fed62d048ad76d834a716331dbba99018c618b17207602302b9c0d6",
+    "base": "economy-1.json"
+  },
+  "economy-legacy-10.json": {
+    "original_bytes": 688572,
+    "packed_bytes": 92595,
+    "sha256": "039df39f5285cbe5127edcbf7d8453ca0c1f098508a6d9fbca014007d0e83475",
+    "base": null
+  }
+}

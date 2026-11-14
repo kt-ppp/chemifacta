@@ -24,6 +24,24 @@ use chemifacta_core::{
     units::{AmountOfSubstance, Pressure, Temperature},
 };
 
+fn soda_equilibrium_data(proc5: bool) -> Result<&'static BrineDatabase, ProcessError> {
+    static ORIGINAL: std::sync::OnceLock<BrineDatabase> = std::sync::OnceLock::new();
+    static PURIFICATION: std::sync::OnceLock<BrineDatabase> = std::sync::OnceLock::new();
+    let cache = if proc5 { &PURIFICATION } else { &ORIGINAL };
+    if let Some(data) = cache.get() {
+        return Ok(data);
+    }
+    let text = include_str!("../../../data/process/soda-brine.toml");
+    let data = if proc5 {
+        BrineDatabase::with_purification(text)
+    } else {
+        BrineDatabase::from_toml(text)
+    }
+    .map_err(chemistry)?;
+    let _ = cache.set(data);
+    Ok(cache.get().expect("initialized immutable data"))
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChemicalUnit {
     /// Shared R1 core model. Outputs: recovered NH3 gas, residual liquor,
@@ -61,6 +79,21 @@ pub enum ChemicalUnit {
     AqueousEquilibrium {
         temperature: Temperature,
         enabled_solids: Vec<String>,
+    },
+    /// PROC5: raw salts/water, lime milk, recycled soda, and finite wash.
+    /// Outputs clarified brine and wet sludge; chemistry is the shared core.
+    BrinePurification {
+        conditions: Box<chemifacta_core::brine_purification::PurificationSettings>,
+        input_charge_tolerance_c: f64,
+    },
+    /// All of one phase goes to outlet one, everything else to outlet two.
+    PhaseSplit { phase: Phase },
+    /// Remaining stream then reagent. Soda is a homogeneous product split;
+    /// lime carries its proportional water; unburnt kiln cores stay in the still.
+    ReagentSplit {
+        species: Species,
+        target_mol_s: f64,
+        homogeneous: bool,
     },
     /// First outlet receives selected species; second gets the remainder.
     Select {
@@ -134,6 +167,7 @@ pub enum ChemicalUnit {
     /// max(lime_ratio x NH4+/2, co2_target - calciner CO2) / decomposed_fraction.
     LimestoneCharge {
         lime_ratio: f64,
+        additional_lime_mol_s: f64,
         decomposed_fraction: f64,
         co2_target_mol_s: f64,
         /// R3: the still's pre-heater (the same core stages on the same
@@ -157,6 +191,7 @@ pub enum ChemicalUnit {
     FilterCake {
         solid: Species,
         water_kg_per_kg_solid: f64,
+        mixed_solids: bool,
     },
 }
 
@@ -218,6 +253,8 @@ impl ChemicalUnit {
             | Self::NitrousAbsorber { .. } => (2, 2),
             Self::AcidDraw { .. } => (1, 2),
             Self::MixAt { .. } => (usize::MAX, 1),
+            Self::BrinePurification { .. } => (5, 2),
+            Self::PhaseSplit { .. } | Self::ReagentSplit { .. } => (1, 2),
             Self::Select { .. }
             | Self::Makeup { .. }
             | Self::EvaporateWater { .. }
@@ -687,27 +724,43 @@ impl ChemicalUnit {
                 )?;
                 let water = input.water_kg_s(model)?;
                 require(water > 0.0, "aqueous equilibrium requires solvent water")?;
-                let data =
-                    BrineDatabase::from_toml(include_str!("../../../data/process/soda-brine.toml"))
-                        .map_err(chemistry)?;
+                let proc5 = enabled_solids.iter().any(|s| s == "brucite");
+                let data = soda_equilibrium_data(proc5)?;
                 let result = equilibrate(
                     &BrineInput {
                         inventory: input.scaled(1.0 / water)?.rates,
                         temperature: *temperature,
                         gas: GasBoundary::None,
                     },
-                    &data,
+                    data,
                     &model.pitzer,
                     &model.elements,
                     &BrineOptions {
                         enabled_solids: enabled_solids.clone(),
+                        tolerance: if proc5 { 1e-13 } else { 1e-11 },
+                        reuse_activity_state: proc5,
+                        input_charge_tolerance_c: if proc5 {
+                            chemifacta_core::brine_purification::chained_charge_bound(
+                                &input.scaled(1.0 / water)?.rates,
+                            )
+                            .map_err(chemistry)?
+                        } else {
+                            1e-8
+                        },
                         ..BrineOptions::default()
                     },
                 )
                 .map_err(chemistry)?;
                 let mut out = input.clone();
-                out.rates = result.inventory;
+                out.rates = if proc5 {
+                    crate::brine_purification::boundary_components(&result.inventory, model)?
+                } else {
+                    result.inventory
+                };
                 out = out.scaled(water)?;
+                if proc5 {
+                    r.warnings.push("PROC5 Simplification: Mg complex enthalpy omitted; constituent-ion transport boundary; frozen impurity solids use estimated constant Cp".into());
+                }
                 r.outputs.push(out);
                 r.warnings.extend(result.warnings);
                 for (id, warnings) in result.data_warnings {
@@ -716,6 +769,81 @@ impl ChemicalUnit {
                     }
                 }
                 r.warnings.push("Estimated: process-local constant-DeltaH nahcolite van't Hoff, 288.15..308.15 K only; incomplete NH4/NH3 Pitzer interactions. Composition frozen on return to reference boundary; gross heating/cooling duty unresolved because aqueous Cp are missing".into());
+            }
+            Self::BrinePurification {
+                conditions,
+                input_charge_tolerance_c,
+            } => {
+                let raw = crate::brine_purification::sum(&inputs[..4])?;
+                let wash = inputs[4].water_kg_s(model)?;
+                require(
+                    (inputs[4].mass_flow(model)?.0 - wash).abs() < 1e-10,
+                    "wash must be pure water",
+                )?;
+                let result =
+                    chemifacta_core::brine_purification::purify_with_input_charge_tolerance(
+                        &raw,
+                        chemifacta_core::brine_purification::PurificationCharge {
+                            wash_water_kg: wash,
+                            ..Default::default()
+                        },
+                        conditions,
+                        soda_equilibrium_data(true)?,
+                        &model.pitzer,
+                        &model.elements,
+                        *input_charge_tolerance_c,
+                    )
+                    .map_err(chemistry)?;
+                for m in [&result.clarified, &result.sludge] {
+                    let mut out = model.empty_stream();
+                    out.rates = crate::brine_purification::boundary_components(m, model)?;
+                    r.outputs.push(out);
+                }
+                r.warnings.extend(result.warnings);
+                r.warnings.push("PROC5 Simplification: Mg complex enthalpy omitted through a conservative constituent-ion boundary representation".into());
+                r.residence_time_s = Some(conditions.settling_time_s);
+            }
+            Self::PhaseSplit { phase } => {
+                let mut selected = input.scaled(0.0)?;
+                let mut rest = input.scaled(0.0)?;
+                for (s, n) in input.rates.amounts() {
+                    let out = if s.phase() == *phase {
+                        &mut selected
+                    } else {
+                        &mut rest
+                    };
+                    out.set_flow(s.clone(), MolarFlow(n.0))?;
+                }
+                r.outputs = vec![selected, rest];
+            }
+            Self::ReagentSplit {
+                species,
+                target_mol_s,
+                homogeneous,
+            } => {
+                require(nonnegative(*target_mol_s), "invalid reagent split")?;
+                let available = input.rates.amount(species).0;
+                let fraction = if available > 0.0 {
+                    (target_mol_s / available).min(1.0)
+                } else {
+                    0.0
+                };
+                let mut reagent = input.scaled(0.0)?;
+                let mut rest = input.clone();
+                for (s, n) in input.rates.amounts() {
+                    let take = if *homogeneous
+                        || s == species
+                        || (s.phase() == Phase::Liquid
+                            && s.formula() == model.species("H2O", Phase::Liquid)?.formula())
+                    {
+                        fraction
+                    } else {
+                        0.0
+                    };
+                    reagent.set_flow(s.clone(), MolarFlow(n.0 * take))?;
+                    rest.set_flow(s.clone(), MolarFlow(n.0 * (1.0 - take)))?;
+                }
+                r.outputs = vec![rest, reagent];
             }
             Self::Select {
                 fractions,
@@ -781,6 +909,7 @@ impl ChemicalUnit {
             }
             Self::LimestoneCharge {
                 lime_ratio,
+                additional_lime_mol_s,
                 decomposed_fraction,
                 co2_target_mol_s,
                 preheater,
@@ -789,6 +918,7 @@ impl ChemicalUnit {
             } => {
                 require(
                     nonnegative(*lime_ratio)
+                        && nonnegative(*additional_lime_mol_s)
                         && fraction(*decomposed_fraction)
                         && *decomposed_fraction > 0.0
                         && nonnegative(*co2_target_mol_s),
@@ -838,7 +968,7 @@ impl ChemicalUnit {
                 let mut feed = model.empty_stream();
                 feed.set_flow(
                     model.species("CaCO3", Phase::Solid)?,
-                    MolarFlow(lime.max(gas) / decomposed_fraction),
+                    MolarFlow((lime + additional_lime_mol_s).max(gas) / decomposed_fraction),
                 )?;
                 r.outputs = vec![input.clone(), inputs[1].clone(), feed.clone()];
                 r.source_feed = Some(feed);
@@ -847,6 +977,7 @@ impl ChemicalUnit {
             Self::FilterCake {
                 solid,
                 water_kg_per_kg_solid,
+                mixed_solids,
             } => {
                 require(
                     nonnegative(*water_kg_per_kg_solid) && solid.phase() == Phase::Solid,
@@ -870,6 +1001,18 @@ impl ChemicalUnit {
                 cake.set_flow(solid.clone(), MolarFlow(solid_mol))?;
                 cake.set_flow(water.clone(), MolarFlow(cake_water))?;
                 let mut filtrate = input.clone();
+                if *mixed_solids {
+                    for (s, n) in input
+                        .rates
+                        .amounts()
+                        .iter()
+                        .filter(|(s, _)| s.phase() == Phase::Solid)
+                    {
+                        cake.set_flow(s.clone(), MolarFlow(n.0))?;
+                        filtrate.set_flow(s.clone(), MolarFlow(0.0))?;
+                    }
+                    r.warnings.push("PROC5: mixed solids are captured together; no species-perfect product purification".into());
+                }
                 filtrate.set_flow(solid.clone(), MolarFlow(0.0))?;
                 filtrate.set_flow(water, MolarFlow(liquor_water - cake_water))?;
                 r.outputs = vec![cake, filtrate];
