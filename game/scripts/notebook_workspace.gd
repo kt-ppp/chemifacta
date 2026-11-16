@@ -74,6 +74,7 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 
 func start_free() -> void:
 	SandboxWorkspace.active = false
+	SandboxWorkspace.pending_guide = false
 	SandboxWorkspace.set_speed(0)
 	lab = null
 	notebook = null
@@ -305,6 +306,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	SandboxWorkspace.active = sandbox_active
 	SandboxWorkspace.speed = saved_speed
 	SandboxWorkspace.elapsed_hours = saved_hours
+	SandboxWorkspace.pending_guide = false
 	RegionWorkspace.session = candidate_world
 	RegionWorkspace.reset_region()
 	RegionWorkspace.accept(candidate_world.get_view())

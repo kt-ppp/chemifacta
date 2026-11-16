@@ -101,12 +101,18 @@ func start_new() -> void:
 	_name_error.visible = result.get("error", {}).get("kind", "") == "institution_name"
 	if _name_error.visible: return
 	if _result(result):
+		var source := Bar.workspace(self)
+		if source != null:
+			source.pending_guide = true
 		get_tree().change_scene_to_file("res://scenes/region.tscn")
 
 
 func continue_game() -> void:
 	var result := Bar.invoke(self, "load_workspace")
 	if _result(result):
+		var source := Bar.workspace(self)
+		if source != null:
+			source.pending_guide = false
 		get_tree().change_scene_to_file("res://scenes/region.tscn")
 
 
