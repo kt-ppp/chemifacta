@@ -196,6 +196,7 @@ impl EconomySession {
             Err(crate::translation::source("RUST_REGION_ERROR_FACTORY_SITE").into())
         }
     }
+    #[allow(clippy::too_many_arguments)] // The quote inputs plus intake and purification.
     fn region_factory_quote(
         &self,
         n: RegionNumber,
@@ -204,6 +205,7 @@ impl EconomySession {
         settings: chemifacta_process::soda::SodaSettings,
         capacity_factor: f64,
         intake: Option<NodeId>,
+        purification: Option<chemifacta_core::brine_purification::PurificationSettings>,
     ) -> Result<
         (
             chemifacta_economy::regional::FactoryQuote,
@@ -214,7 +216,7 @@ impl EconomySession {
         self.factory_site(n)?;
         let planet = self.planet_ref()?;
         let quote = planet
-            .quote_factory_intake(
+            .quote_factory_purification(
                 n,
                 NodeId(u32::try_from(candidate).map_err(err)?),
                 route,
@@ -222,6 +224,7 @@ impl EconomySession {
                 chemifacta_economy::regional::FactorySize::Pilot,
                 capacity_factor,
                 intake,
+                purification,
             )
             .map_err(planet_error)?;
         Ok((
@@ -229,7 +232,7 @@ impl EconomySession {
             planet.region(n).map_err(planet_error)?.region().clone(),
         ))
     }
-    #[allow(clippy::too_many_arguments)] // The build inputs plus the intake.
+    #[allow(clippy::too_many_arguments)] // The build inputs plus intake and purification.
     fn region_factory_build(
         &mut self,
         world: Gd<WorldSession>,
@@ -239,6 +242,7 @@ impl EconomySession {
         settings: chemifacta_process::soda::SodaSettings,
         capacity_factor: f64,
         intake: Option<NodeId>,
+        purification: Option<chemifacta_core::brine_purification::PurificationSettings>,
     ) -> VarDictionary {
         if let Err(e) = self.factory_site(n) {
             return response(Err(e));
@@ -249,7 +253,7 @@ impl EconomySession {
         };
         let result = self.planet_command(world, |planet| {
             let id = planet
-                .build_factory_intake(
+                .build_factory_purification(
                     n,
                     candidate,
                     route,
@@ -257,6 +261,7 @@ impl EconomySession {
                     chemifacta_economy::regional::FactorySize::Pilot,
                     capacity_factor,
                     intake,
+                    purification,
                 )
                 .map_err(|e| Refusal::from(planet_error(e)))?;
             let start_day = planet
@@ -420,16 +425,49 @@ impl EconomySession {
         notebook: Gd<NotebookSession>,
         intake: i64,
     ) -> VarDictionary {
+        self.quote_factory_purification_in(
+            world,
+            region,
+            candidate,
+            method,
+            conditions_json,
+            GString::new(),
+            capacity_factor,
+            notebook,
+            intake,
+        )
+    }
+
+    /// PROC5c: `quote_factory_intake_in` with player-chosen `PurificationSettings` JSON.
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The known quote inputs plus purification and intake.
+    fn quote_factory_purification_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        candidate: i64,
+        method: GString,
+        conditions_json: GString,
+        purification_json: GString,
+        capacity_factor: f64,
+        notebook: Gd<NotebookSession>,
+        intake: i64,
+    ) -> VarDictionary {
         let (n, intake) = match (region_arg(region), intake_arg(intake)) {
             (Ok(n), Ok(intake)) => (n, intake),
             (Err(e), _) | (_, Err(e)) => return response(Err(e)),
         };
+        let purification = match purification::parse_settings(&purification_json.to_string()) {
+            Ok(purification) => purification,
+            Err(e) => return response(Err(e)),
+        };
         if n == HOME_REGION {
-            return self.quote_known_intake(
+            return self.quote_known_with_purification(
                 world,
                 candidate,
                 method,
                 conditions_json,
+                purification,
                 capacity_factor,
                 notebook,
                 intake,
@@ -441,8 +479,15 @@ impl EconomySession {
             let conditions = settings
                 .ammonia_recovery_conditions
                 .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
-            let (quote, region) =
-                self.region_factory_quote(n, candidate, route, settings, capacity_factor, intake)?;
+            let (quote, region) = self.region_factory_quote(
+                n,
+                candidate,
+                route,
+                settings,
+                capacity_factor,
+                intake,
+                purification,
+            )?;
             let mut value = known_factory_quote(
                 &quote,
                 self.live()?.economy.player_view().day,
@@ -492,16 +537,47 @@ impl EconomySession {
         capacity_factor: f64,
         intake: i64,
     ) -> VarDictionary {
+        self.build_factory_purification_in(
+            world,
+            region,
+            candidate,
+            method,
+            conditions_json,
+            GString::new(),
+            capacity_factor,
+            intake,
+        )
+    }
+
+    /// PROC5c: `build_factory_intake_in` with player-chosen `PurificationSettings` JSON.
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The build inputs plus purification and intake.
+    fn build_factory_purification_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        candidate: i64,
+        method: GString,
+        conditions_json: GString,
+        purification_json: GString,
+        capacity_factor: f64,
+        intake: i64,
+    ) -> VarDictionary {
         let (n, intake) = match (region_arg(region), intake_arg(intake)) {
             (Ok(n), Ok(intake)) => (n, intake),
             (Err(e), _) | (_, Err(e)) => return response(Err(e)),
         };
+        let purification = match purification::parse_settings(&purification_json.to_string()) {
+            Ok(purification) => purification,
+            Err(e) => return response(Err(e)),
+        };
         if n == HOME_REGION {
-            return self.build_conditions_intake(
+            return self.build_conditions_with_purification(
                 world,
                 candidate,
                 method,
                 conditions_json,
+                purification,
                 capacity_factor,
                 intake,
             );
@@ -515,6 +591,7 @@ impl EconomySession {
                 settings,
                 capacity_factor,
                 intake,
+                purification,
             ),
             Err(e) => response(Err(e)),
         }
@@ -563,8 +640,15 @@ impl EconomySession {
         }
         response((|| {
             let (route, settings) = factory_settings(&method.to_string(), recovery)?;
-            let (quote, region) =
-                self.region_factory_quote(n, candidate, route, settings, capacity_factor, None)?;
+            let (quote, region) = self.region_factory_quote(
+                n,
+                candidate,
+                route,
+                settings,
+                capacity_factor,
+                None,
+                None,
+            )?;
             let mut value = crate::regional_view::quote_view(
                 &quote,
                 self.live()?.economy.player_view().day,
@@ -600,6 +684,7 @@ impl EconomySession {
                 route,
                 settings,
                 capacity_factor,
+                None,
                 None,
             ),
             Err(e) => response(Err(e)),
@@ -669,6 +754,11 @@ impl EconomySession {
                     HOME_REGION,
                 );
                 limestone::add_history(&mut view, &state.factory_limestone_history, HOME_REGION);
+                purification::add_actual(
+                    &mut view,
+                    &state.factory_purification_actual,
+                    HOME_REGION,
+                );
                 view["market"] = serde_json::to_value(state.economy.market_view()).map_err(err)?;
                 view["exports"] = serde_json::to_value(state.economy.export_view()).map_err(err)?;
                 view["region"] = json!(HOME_REGION);
@@ -691,6 +781,7 @@ impl EconomySession {
                 n,
             );
             limestone::add_history(&mut view, &self.live()?.factory_limestone_history, n);
+            purification::add_actual(&mut view, &self.live()?.factory_purification_actual, n);
             let economy = &self.live()?.economy;
             view["market"] = serde_json::to_value(economy.market_view_in(n).map_err(econ_error)?)
                 .map_err(err)?;

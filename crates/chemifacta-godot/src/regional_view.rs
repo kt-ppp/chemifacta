@@ -281,6 +281,10 @@ pub(crate) fn industry_view(
                 .factory_acid_supply(factory.id)
                 .map_err(|e| e.to_string())?
                 .map_or(Value::Null, crate::economy_session::acid::acid_supply_code);
+            let purification_settings = factory.brine_purification.as_ref().map(|d| d.conditions);
+            let purification_active = factory.method.soda_route().is_some_and(|route| {
+                chemifacta_industry::capital::purification_active(route, &factory.soda_settings())
+            });
             factories.push(json!({"id":factory.id,"x_m":factory.position.x_m,"z_m":factory.position.z_m,
                 "component":factory.product().component(),"acid_supply":acid_supply,
                 "method":method_name(factory.method),"method_code":method_code(factory.method),"status":status,"reasons":reasons,"intake":intake,
@@ -290,6 +294,7 @@ pub(crate) fn industry_view(
                 "operating_cost_per_day":factory.operating_silver_per_day,"inputs":inputs,"emissions":emissions,
                 "size":factory.size,"capacity_factor":factory.capacity_factor,
                 "ammonia_recovery_conditions":factory.ammonia_recovery_conditions,
+                "purification_active":purification_active,"purification_settings":purification_settings,
                 "waiting_days":factory.waiting_days,"missing_materials":missing,"start_day":factory.start_day}));
         }
     }

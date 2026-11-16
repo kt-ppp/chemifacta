@@ -298,14 +298,21 @@ fn design_from_stock(
 }
 impl RegionalIndustry {
     pub(super) fn source_brine_design(&self) -> Result<BrinePurificationDesign> {
+        self.source_brine_design_with(PurificationSettings::bundled().map_err(error)?)
+    }
+    /// Source brine composition from this region's water node combined with
+    /// caller-selected `PurificationSettings`. Keeps composition private to
+    /// the simulation boundary.
+    pub fn source_brine_design_with(
+        &self,
+        conditions: PurificationSettings,
+    ) -> Result<BrinePurificationDesign> {
+        conditions.validate().map_err(error)?;
         let node = self
             .environment
             .lake_node()
             .ok_or_else(|| error("brine source"))?;
-        design_from_stock(
-            &self.environment.water_nodes()[&node].stock,
-            PurificationSettings::bundled().map_err(error)?,
-        )
+        design_from_stock(&self.environment.water_nodes()[&node].stock, conditions)
     }
     /// Recompute future templates only. No money or historical observation is
     /// changed, no impurity is retroactively added to a pure-salt shipment.

@@ -14,7 +14,8 @@ use chemifacta_economy::{
     LedgerRegion,
     regional::{
         FactoryDay, FactoryDesign, FactoryQuote, FactorySize, MaterialAudit, MerchantPrices,
-        PendingStage, RegionalDayReport, RegionalIndustry, ShipmentSource, StagedDay,
+        PendingStage, PurificationSettings, RegionalDayReport, RegionalIndustry, ShipmentSource,
+        StagedDay,
     },
     saved,
 };
@@ -498,6 +499,61 @@ impl World {
                 size,
                 design_factor,
                 intake,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// PROC5c boundary quote helper passing caller-selected `PurificationSettings`.
+    #[allow(clippy::too_many_arguments)] // quote_factory_intake plus purification settings.
+    pub fn quote_factory_purification(
+        &self,
+        number: RegionNumber,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+        purification: Option<PurificationSettings>,
+    ) -> Result<FactoryQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state.industry.quote_build_with_purification(
+            &state.region,
+            candidate,
+            route,
+            settings,
+            size,
+            design_factor,
+            intake,
+            purification,
+        )?)
+    }
+    /// PROC5c boundary build helper passing caller-selected `PurificationSettings`.
+    #[allow(clippy::too_many_arguments)] // build_factory_intake plus purification settings.
+    pub fn build_factory_purification(
+        &mut self,
+        number: RegionNumber,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+        purification: Option<PurificationSettings>,
+    ) -> Result<u64> {
+        self.factory_allowed(number)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_with_purification_in(
+                region,
+                candidate,
+                route,
+                settings,
+                size,
+                design_factor,
+                intake,
+                purification,
                 economy,
                 ledger_region(number),
             )?)
@@ -1380,5 +1436,113 @@ impl World {
         };
         world.validate()?;
         Ok(world)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chemifacta_core::brine_purification::PurificationMethod;
+
+    #[test]
+    fn purification_quote_and_build_round_trip_through_world_save() {
+        let mut region = Region::generate(0x4348454d).unwrap();
+        for report in chemifacta_industry::scenario::fully_surveyed_knowledge(&region)
+            .unwrap()
+            .reports()
+        {
+            region.apply_survey(report.clone()).unwrap();
+        }
+        let industry = RegionalIndustry::new(&mut region).unwrap();
+        let city = region.truth().cities()[0].position;
+        let site = industry
+            .logistics()
+            .network()
+            .nodes()
+            .values()
+            .find(|n| n.position == city)
+            .unwrap()
+            .id;
+        let mut economy = Economy::new(10).unwrap();
+        economy.borrow("medium").unwrap();
+        economy.borrow("large").unwrap();
+        let mut world =
+            World::from_single_region(PlanetConfig::bundled().unwrap(), region, industry, economy)
+                .unwrap();
+
+        let mut custom = PurificationSettings::bundled().unwrap();
+        custom.lime_stoichiometric_ratio = 1.3;
+        custom.soda_stoichiometric_ratio = 1.2;
+        custom.settling_time_s = 54000.0;
+
+        let quote = world
+            .quote_factory_purification(
+                HOME_REGION,
+                site,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(custom),
+            )
+            .unwrap();
+        assert_eq!(
+            quote
+                .settings
+                .brine_purification
+                .as_ref()
+                .unwrap()
+                .conditions,
+            custom
+        );
+
+        let custom_id = world
+            .build_factory_purification(
+                HOME_REGION,
+                site,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(custom),
+            )
+            .unwrap();
+
+        let mut bypass = custom;
+        bypass.method = PurificationMethod::Bypass;
+        let bypass_id = world
+            .build_factory_purification(
+                HOME_REGION,
+                site,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(bypass),
+            )
+            .unwrap();
+
+        let bytes = world.save_json().unwrap();
+        let reloaded = World::load_json(&bytes).unwrap();
+        let factories = reloaded.region(HOME_REGION).unwrap().industry().factories();
+        assert_eq!(
+            factories[&custom_id]
+                .brine_purification
+                .as_ref()
+                .unwrap()
+                .conditions,
+            custom
+        );
+        assert_eq!(
+            factories[&bypass_id]
+                .brine_purification
+                .as_ref()
+                .unwrap()
+                .conditions,
+            bypass
+        );
     }
 }

@@ -11,6 +11,7 @@ pub use capacity::{CapacityEvaluation, CapacitySettings, FactorySize};
 use chemifacta_core::ammonia_recovery::{
     ABSORBER_STAGE_EFFICIENCY, RecoveryConditions, STRIPPER_STAGE_EFFICIENCY,
 };
+pub use chemifacta_core::brine_purification::PurificationSettings;
 use chemifacta_environment::{
     Chemical, DayForcing, Emission, Environment, Micrograms, Phase, Point, Release, Stock,
 };
@@ -1342,6 +1343,51 @@ impl RegionalIndustry {
             None,
         )
     }
+    /// Boundary quote helper that applies caller-supplied `PurificationSettings`
+    /// to an ammonia-route train without disclosing true source composition.
+    #[allow(clippy::too_many_arguments)] // quote_build_intake plus purification settings.
+    pub fn quote_build_with_purification(
+        &self,
+        region: &Region,
+        candidate: NodeId,
+        route: SodaRoute,
+        mut settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+        purification: Option<PurificationSettings>,
+    ) -> Result<FactoryQuote> {
+        self.apply_purification(region, route, &mut settings, purification)?;
+        self.quote_build_intake(
+            region,
+            candidate,
+            route,
+            settings,
+            size,
+            design_factor,
+            intake,
+        )
+    }
+    fn apply_purification(
+        &self,
+        region: &Region,
+        route: SodaRoute,
+        settings: &mut SodaSettings,
+        purification: Option<PurificationSettings>,
+    ) -> Result<()> {
+        let Some(conditions) = purification else {
+            return Ok(());
+        };
+        if route != SodaRoute::Solvay {
+            return Err(error(
+                "brine purification applies to the ammonia route only",
+            ));
+        }
+        if region.truth().kind() != chemifacta_world::RegionKind::AridPlateau {
+            settings.brine_purification = Some(self.source_brine_design_with(conditions)?);
+        }
+        Ok(())
+    }
     /// CH1b: the quote of any factory design. A lead chamber needs the
     /// region's merchant prices (its nitre may come from the city merchant).
     #[allow(clippy::too_many_arguments)] // quote_build_intake with a general design.
@@ -2339,6 +2385,35 @@ impl RegionalIndustry {
             design_factor,
             intake,
             None,
+            economy,
+            ledger_region,
+        )
+    }
+    /// Boundary build helper that applies caller-supplied `PurificationSettings`
+    /// to an ammonia-route train without exposing source composition outside.
+    #[allow(clippy::too_many_arguments)] // build_intake_in plus purification settings.
+    pub fn build_with_purification_in(
+        &mut self,
+        region: &mut Region,
+        candidate: NodeId,
+        route: SodaRoute,
+        mut settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+        purification: Option<PurificationSettings>,
+        economy: &mut Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        self.apply_purification(region, route, &mut settings, purification)?;
+        self.build_intake_in(
+            region,
+            candidate,
+            route,
+            settings,
+            size,
+            design_factor,
+            intake,
             economy,
             ledger_region,
         )
@@ -5629,5 +5704,165 @@ mod integration_boundaries {
         assert_eq!(runtime, other);
         assert_eq!(region, world);
         assert_eq!(account, money);
+    }
+
+    #[test]
+    fn purification_quote_and_build_forward_settings_and_reject_leblanc() {
+        let mut region = Region::generate(0x4348454d).unwrap();
+        for report in chemifacta_industry::scenario::fully_surveyed_knowledge(&region)
+            .unwrap()
+            .reports()
+        {
+            region.apply_survey(report.clone()).unwrap();
+        }
+        let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+        let city = region.truth().cities()[0].position;
+        let site = runtime
+            .logistics
+            .network()
+            .nodes()
+            .values()
+            .find(|n| n.position == city)
+            .unwrap()
+            .id;
+        let mut account = Economy::new(10).unwrap();
+        account.borrow("medium").unwrap();
+        account.borrow("large").unwrap();
+
+        let defaults = PurificationSettings::bundled().unwrap();
+        let mut custom = defaults;
+        custom.lime_stoichiometric_ratio = 1.25;
+        custom.soda_stoichiometric_ratio = 1.15;
+        custom.settling_time_s = 43200.0;
+
+        let mut bypass = defaults;
+        bypass.method = chemifacta_core::brine_purification::PurificationMethod::Bypass;
+
+        assert!(
+            runtime
+                .quote_build_with_purification(
+                    &region,
+                    site,
+                    SodaRoute::Leblanc,
+                    SodaSettings::default(),
+                    FactorySize::Pilot,
+                    1.0,
+                    None,
+                    Some(custom),
+                )
+                .is_err()
+        );
+
+        let custom_quote = runtime
+            .quote_build_with_purification(
+                &region,
+                site,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(custom),
+            )
+            .unwrap();
+        let bypass_quote = runtime
+            .quote_build_with_purification(
+                &region,
+                site,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(bypass),
+            )
+            .unwrap();
+        assert_eq!(
+            custom_quote
+                .settings
+                .brine_purification
+                .as_ref()
+                .unwrap()
+                .conditions,
+            custom
+        );
+        assert_eq!(
+            bypass_quote
+                .settings
+                .brine_purification
+                .as_ref()
+                .unwrap()
+                .conditions,
+            bypass
+        );
+        assert!(custom_quote.construction_silver > bypass_quote.construction_silver);
+
+        let custom_id = runtime
+            .build_with_purification_in(
+                &mut region,
+                site,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(custom),
+                &mut account,
+                crate::LedgerRegion::HOME,
+            )
+            .unwrap();
+        let bypass_id = runtime
+            .build_with_purification_in(
+                &mut region,
+                site,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(bypass),
+                &mut account,
+                crate::LedgerRegion::HOME,
+            )
+            .unwrap();
+        assert_eq!(
+            runtime.factories()[&custom_id]
+                .brine_purification
+                .as_ref()
+                .unwrap()
+                .conditions,
+            custom
+        );
+        assert_eq!(
+            runtime.factories()[&bypass_id]
+                .brine_purification
+                .as_ref()
+                .unwrap()
+                .conditions,
+            bypass
+        );
+
+        let plateau_cfg = chemifacta_world::GenerationConfig {
+            kind: chemifacta_world::RegionKind::AridPlateau,
+            ..chemifacta_world::GenerationConfig::bundled().unwrap()
+        };
+        let mut plateau = Region::generate_with(0x504c4154, &plateau_cfg).unwrap();
+        for report in chemifacta_industry::scenario::fully_surveyed_knowledge(&plateau)
+            .unwrap()
+            .reports()
+        {
+            plateau.apply_survey(report.clone()).unwrap();
+        }
+        let plateau_runtime = RegionalIndustry::new(&mut plateau).unwrap();
+        let mut plateau_settings = SodaSettings::default();
+        plateau_runtime
+            .apply_purification(
+                &plateau,
+                SodaRoute::Solvay,
+                &mut plateau_settings,
+                Some(custom),
+            )
+            .unwrap();
+        assert!(plateau_settings.brine_purification.is_none());
     }
 }

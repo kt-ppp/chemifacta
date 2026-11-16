@@ -78,6 +78,7 @@ var limit_note: Label
 ## The map of the last soda comparison (the lead chamber reuses it).
 var map_data: Dictionary = {}
 var _choice_selection := -1
+var brine_comparison_note: Label
 const CAPACITY_FACTORS := [0.1, 0.25, 0.5, 1.0]
 ## OPS1 water body codes of the intake choices -> catalog keys.
 const INTAKE_KINDS := {"river": "factory_operation.intake.river", "lake": "factory_operation.intake.lake"}
@@ -370,6 +371,7 @@ func _sync_route() -> void:
 	elif not lead and map != null and route_filter != null: map.set_flow_filter(str(View.value(route_filter)))
 	if notice != null: notice.text = tr("location_study.build_ui.notice_acid") if lead else tr("location_study.build_ui.notice")
 	if comparison != null: comparison.visible = not lead
+	if brine_comparison_note != null: brine_comparison_note.visible = not lead and route != null and View.value(route) == "both"
 	if lead: stage_key = "lead"
 	elif stage_key == "lead": stage_key = "after"
 
@@ -473,6 +475,10 @@ func _build_details(parent: Node) -> void:
 	rows.add_child(View.label(tr("location_study.build_details.label"), "SectionTitle"))
 	flow_details = View.label("", "NoteLabel", true)
 	rows.add_child(flow_details)
+	brine_comparison_note = View.label(tr("location_study.brine_comparison_note"), "MutedLabel", true)
+	brine_comparison_note.name = "LocationBrineComparisonNote"
+	brine_comparison_note.visible = route != null and View.value(route) == "both"
+	panel.add_child(brine_comparison_note)
 
 ## R3c.1: the column's scroll bar drawn 8 px wide (the theme's scroll bar
 ## styles have no width of their own, so a long column, such as the
@@ -798,20 +804,28 @@ func _render_intakes(item: Dictionary) -> void:
 
 ## A construction quote with the chosen intake; when that intake is not one
 ## of this site's choices (another site or design factor), the default.
-func quote_intake(candidate: int, factor: float) -> Dictionary:
-	var quote := quote_at(candidate, factor, -1)
+func quote_intake(candidate: int, factor: float, purification: Variant = null) -> Dictionary:
+	var quote := quote_at(candidate, factor, -1, purification)
 	if intake_node >= 0 and quote.get("ok", false) and intake_node != _default_node(quote):
 		for intake: Dictionary in quote.get("intakes", []):
 			if int(intake.node) == intake_node:
-				return quote_at(candidate, factor, intake_node)
+				return quote_at(candidate, factor, intake_node, purification)
 	return quote
 
 ## The construction quote of the shown method at `candidate` (CH1c-2: the
 ## lead chamber with its own quote).
-func quote_at(candidate: int, factor: float, intake: int) -> Dictionary:
+func quote_at(candidate: int, factor: float, intake: int, purification: Variant = null) -> Dictionary:
 	if lead_mode(): return SandboxWorkspace.quote_lead_chamber(candidate, lead_conditions(), factor, intake)
 	var method := str(selected().get("route", "leblanc" if View.value(route) == "leblanc" else "solvay"))
-	return SandboxWorkspace.quote_factory_conditions(candidate, method, selected_conditions(), factor, intake)
+	return SandboxWorkspace.quote_factory_conditions(candidate, method, selected_conditions(), factor, intake, purification)
+
+static func _default_purification() -> Dictionary:
+	return {
+		"method": "lime_soda",
+		"lime_stoichiometric_ratio": 1.05,
+		"soda_stoichiometric_ratio": 1.05,
+		"settling_time_s": 21600.0,
+	}
 
 func select_intake(index: int) -> void:
 	intake_node = int(intake_picker.get_item_metadata(index))
@@ -868,8 +882,10 @@ func request_construction() -> Dictionary:
 	if item.is_empty(): return {"ok": false}
 	var lead := lead_mode()
 	var method := str(item.get("route", "leblanc" if View.value(route) == "leblanc" else "solvay"))
+	var solvay_purification := not lead and method == "solvay"
 	var adopted := lead_conditions() if lead else selected_conditions()
-	construction_quote = quote_intake(selected_id, capacity_factor)
+	var initial_purification: Variant = _default_purification() if solvay_purification else null
+	construction_quote = quote_intake(selected_id, capacity_factor, initial_purification)
 	if not construction_quote.get("ok", false):
 		_show_error(construction_quote)
 		return construction_quote
@@ -886,11 +902,11 @@ func request_construction() -> Dictionary:
 	dialog.get_label().hide()
 	var content_scroll := ScrollContainer.new()
 	content_scroll.name = "ConstructionContentScroll"
-	content_scroll.custom_minimum_size = Vector2(600, 320)
+	content_scroll.custom_minimum_size = Vector2(640, 420) if solvay_purification else Vector2(600, 320)
 	content_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	dialog.add_child(content_scroll)
 	var content := View.column(content_scroll)
-	content.custom_minimum_size.x = 600
+	content.custom_minimum_size.x = 592 if solvay_purification else 600
 	var message := View.label("", "", true)
 	content.add_child(message)
 	var initial_investment := View.label("", "MutedLabel", true)
@@ -904,19 +920,27 @@ func request_construction() -> Dictionary:
 	picker.name = "FactoryCapacity"
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(picker)
-	for factor: float in CAPACITY_FACTORS:
-		var variant: Dictionary = SandboxWorkspace.quote_lead_chamber(selected_id, adopted, factor) if lead else SandboxWorkspace.quote_factory_conditions(selected_id, method, adopted, factor)
-		if not variant.get("ok", false):
-			dialog.queue_free()
-			_show_error(variant)
-			return variant
-		var index := picker.item_count
-		# CH1c-2: a lead chamber is rated by the sulfur it burns (the acid
-		# it makes is the records' estimate, not a quote).
-		if lead: picker.add_item(tr("location_study.request_construction.lead_chamber_scale") % [str(factor), Bar.mass_number(float(variant.sulfur_kg_per_day))])
-		else: picker.add_item(tr("location_study.request_construction.text") % [str(factor), Bar.mass_number(float(variant.product_kg_per_day))])
-		picker.set_item_metadata(index, factor)
-		if is_equal_approx(factor, capacity_factor): picker.select(index)
+	var refresh_scales := func(purification_cfg: Variant) -> Dictionary:
+		var chosen := picker.selected
+		picker.clear()
+		for factor: float in CAPACITY_FACTORS:
+			var variant: Dictionary = SandboxWorkspace.quote_lead_chamber(selected_id, adopted, factor) if lead else SandboxWorkspace.quote_factory_conditions(selected_id, method, adopted, factor, -1, purification_cfg)
+			if not variant.get("ok", false):
+				return variant
+			var index := picker.item_count
+			# CH1c-2: a lead chamber is rated by the sulfur it burns (the acid
+			# it makes is the records' estimate, not a quote).
+			if lead: picker.add_item(tr("location_study.request_construction.lead_chamber_scale") % [str(factor), Bar.mass_number(float(variant.sulfur_kg_per_day))])
+			else: picker.add_item(tr("location_study.request_construction.text") % [str(factor), Bar.mass_number(float(variant.product_kg_per_day))])
+			picker.set_item_metadata(index, factor)
+			if chosen < 0 and is_equal_approx(factor, capacity_factor): picker.select(index)
+		if chosen >= 0 and chosen < picker.item_count: picker.select(chosen)
+		return {"ok": true}
+	var initial_scales: Dictionary = refresh_scales.call(initial_purification)
+	if not initial_scales.get("ok", false):
+		dialog.queue_free()
+		_show_error(initial_scales)
+		return initial_scales
 	# OPS1: the water intake, below the scale (the quote for the chosen scale).
 	var intake_heading := View.label(tr("factory_operation.intake.heading"), "SectionTitle")
 	content.add_child(intake_heading)
@@ -928,6 +952,85 @@ func request_construction() -> Dictionary:
 	var intake_warning_label := View.label("", "WarningLabel", true)
 	intake_warning_label.name = "FactoryIntakeNote"
 	content.add_child(intake_warning_label)
+	var purification_method: OptionButton = null
+	var purification_inputs: VBoxContainer = null
+	var lime_ratio_spin: SpinBox = null
+	var soda_ratio_spin: SpinBox = null
+	var settling_spin: SpinBox = null
+	var lime_ratio_label: Label = null
+	var soda_ratio_label: Label = null
+	var settling_label: Label = null
+	if solvay_purification:
+		var purification_box := View.column(content)
+		purification_box.name = "FactoryPurificationSection"
+		purification_box.add_child(View.label(tr("location_study.purification.heading"), "SectionTitle"))
+		var method_row := View.row(purification_box)
+		method_row.add_child(View.label(tr("location_study.purification.method_label"), "MutedLabel"))
+		purification_method = OptionButton.new()
+		purification_method.name = "FactoryPurificationMethod"
+		purification_method.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		purification_method.add_item(tr("location_study.purification.method_lime_soda"))
+		purification_method.set_item_metadata(0, "lime_soda")
+		purification_method.add_item(tr("location_study.purification.method_bypass"))
+		purification_method.set_item_metadata(1, "bypass")
+		purification_method.select(0)
+		method_row.add_child(purification_method)
+		purification_inputs = View.column(purification_box)
+		purification_inputs.name = "FactoryPurificationInputs"
+		lime_ratio_label = View.label("", "NoteLabel", true)
+		lime_ratio_label.name = "FactoryPurificationLimeLabel"
+		purification_inputs.add_child(lime_ratio_label)
+		lime_ratio_spin = SpinBox.new()
+		lime_ratio_spin.name = "FactoryPurificationLime"
+		lime_ratio_spin.min_value = 1.00
+		lime_ratio_spin.max_value = 1.50
+		lime_ratio_spin.step = 0.01
+		lime_ratio_spin.value = 1.05
+		lime_ratio_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		purification_inputs.add_child(lime_ratio_spin)
+		soda_ratio_label = View.label("", "NoteLabel", true)
+		soda_ratio_label.name = "FactoryPurificationSodaLabel"
+		purification_inputs.add_child(soda_ratio_label)
+		soda_ratio_spin = SpinBox.new()
+		soda_ratio_spin.name = "FactoryPurificationSoda"
+		soda_ratio_spin.min_value = 1.00
+		soda_ratio_spin.max_value = 1.50
+		soda_ratio_spin.step = 0.01
+		soda_ratio_spin.value = 1.05
+		soda_ratio_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		purification_inputs.add_child(soda_ratio_spin)
+		settling_label = View.label("", "NoteLabel", true)
+		settling_label.name = "FactoryPurificationSettlingLabel"
+		purification_inputs.add_child(settling_label)
+		settling_spin = SpinBox.new()
+		settling_spin.name = "FactoryPurificationSettling"
+		settling_spin.min_value = 1
+		settling_spin.max_value = 24
+		settling_spin.step = 1
+		settling_spin.rounded = true
+		settling_spin.value = 6
+		settling_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		purification_inputs.add_child(settling_spin)
+		var desc := View.label(tr("location_study.purification.description"), "MutedLabel", true)
+		desc.name = "FactoryPurificationDescription"
+		purification_box.add_child(desc)
+	var current_purification := func() -> Variant:
+		if not solvay_purification or purification_method == null: return null
+		if str(View.value(purification_method)) == "bypass":
+			return {"method": "bypass"}
+		return {
+			"method": "lime_soda",
+			"lime_stoichiometric_ratio": lime_ratio_spin.value,
+			"soda_stoichiometric_ratio": soda_ratio_spin.value,
+			"settling_time_s": float(roundi(settling_spin.value)) * 3600.0,
+		}
+	var sync_purification_labels := func() -> void:
+		if not solvay_purification or purification_method == null: return
+		purification_inputs.visible = str(View.value(purification_method)) == "lime_soda"
+		lime_ratio_label.text = tr("location_study.purification.lime_ratio").replace("{倍率}", "%.2f" % lime_ratio_spin.value)
+		soda_ratio_label.text = tr("location_study.purification.soda_ratio").replace("{倍率}", "%.2f" % soda_ratio_spin.value)
+		settling_label.text = tr("location_study.purification.settling_time").replace("{時間}", str(roundi(settling_spin.value)))
+	sync_purification_labels.call()
 	var show_quote := func():
 		dialog.get_ok_button().disabled = not construction_quote.get("ok", false)
 		if not construction_quote.get("ok", false):
@@ -947,14 +1050,24 @@ func request_construction() -> Dictionary:
 			message.text = dialog.dialog_text + "\n" + recovery_value.text + "\n" + preheater_prediction.text
 	var update_quote := func(index: int):
 		capacity_factor = float(picker.get_item_metadata(index))
-		construction_quote = quote_intake(selected_id, capacity_factor)
+		construction_quote = quote_intake(selected_id, capacity_factor, current_purification.call())
 		show_quote.call()
 	var update_intake := func(index: int):
 		intake_node = int(intakes.get_item_metadata(index))
-		construction_quote = quote_intake(selected_id, capacity_factor)
+		construction_quote = quote_intake(selected_id, capacity_factor, current_purification.call())
+		show_quote.call()
+	var update_purification := func() -> void:
+		sync_purification_labels.call()
+		var pur_cfg: Variant = current_purification.call()
+		refresh_scales.call(pur_cfg)
+		construction_quote = quote_intake(selected_id, capacity_factor, pur_cfg)
 		show_quote.call()
 	picker.item_selected.connect(update_quote)
 	intakes.item_selected.connect(update_intake)
+	if solvay_purification:
+		purification_method.item_selected.connect(func(_index): update_purification.call())
+		for spin: SpinBox in [lime_ratio_spin, soda_ratio_spin, settling_spin]:
+			spin.value_changed.connect(func(_val): update_purification.call())
 	update_quote.call(picker.selected)
 	dialog.get_ok_button().text = tr("location_study.build_details.button")
 	dialog.get_cancel_button().text = tr("location_study.request_construction.button")
@@ -963,14 +1076,15 @@ func request_construction() -> Dictionary:
 	dialog.confirmed.connect(func():
 		var chosen_intake := int(intakes.get_item_metadata(intakes.selected)) if intakes.selected >= 0 else -1
 		var factor := float(picker.get_item_metadata(picker.selected))
-		var built: Dictionary = SandboxWorkspace.build_lead_chamber(candidate, adopted, factor, chosen_intake) if lead else SandboxWorkspace.build_factory_conditions(candidate, method, adopted, factor, chosen_intake)
+		var chosen_purification: Variant = current_purification.call()
+		var built: Dictionary = SandboxWorkspace.build_lead_chamber(candidate, adopted, factor, chosen_intake) if lead else SandboxWorkspace.build_factory_conditions(candidate, method, adopted, factor, chosen_intake, chosen_purification)
 		if built.get("ok", false):
 			status.text = tr("location_study.request_construction.status_text") % [_route_name(item), int(built.get("start_day", SandboxWorkspace.state().day + 1))]
 		else: _show_error(built)
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(760, 660) if lead else Vector2i(640, 600))
+	dialog.popup_centered(Vector2i(760, 660) if lead else (Vector2i(680, 660) if solvay_purification else Vector2i(640, 600)))
 	return quote
 
 func _construction_text(item: Dictionary, quote: Dictionary) -> String:
