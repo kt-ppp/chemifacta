@@ -13,6 +13,61 @@ const STATUS_KEYS := {"running": "regional_inventory.refresh.running", "waiting"
 const REASON_KEYS := {"water": "factory_operation.reason.water", "unavailable": "factory_operation.reason.unavailable", "deposit": "factory_operation.reason.deposit", "freight_capacity": "factory_operation.reason.freight_capacity", "purchase_funds": "factory_operation.reason.purchase_funds", "in_transit": "factory_operation.reason.in_transit", "operating_funds": "factory_operation.reason.operating_funds", "missing": "regional_inventory.refresh.label_10", "arrived_today": "factory_operation.reason.arrived_today", "road_flooded": "factory_operation.reason.road_flooded", "intake_salted": "factory_operation.reason.intake_salted"}
 ## Reasons that inform rather than warn (the lot is on its way or came today).
 const NOTE_REASONS := ["in_transit", "arrived_today"]
+## UI2: daily streams below 0.005 kg (those rounding to 0.00 kg) collapse into one trace line.
+const TRACE_THRESHOLD_KG := 0.005
+## UI2: single table mapping chemical species (conventional formula|charge) to ja.csv keys.
+const SPECIES_KEYS := {
+	"H2O|0": "regional_inventory.species.h2o",
+	"CO2|0": "regional_inventory.species.co2",
+	"NH3|0": "regional_inventory.species.nh3",
+	"HCl|0": "regional_inventory.species.hcl",
+	"NaCl|0": "regional_inventory.species.nacl",
+	"CaCl2|0": "regional_inventory.species.cacl2",
+	"MgCl2|0": "regional_inventory.species.mgcl2",
+	"NH4Cl|0": "regional_inventory.species.nh4cl",
+	"KCl|0": "regional_inventory.species.kcl",
+	"Na2CO3|0": "regional_inventory.species.na2co3",
+	"NaHCO3|0": "regional_inventory.species.nahco3",
+	"CaCO3|0": "regional_inventory.species.caco3",
+	"MgCO3|0": "regional_inventory.species.mgco3",
+	"Ca(OH)2|0": "regional_inventory.species.ca_oh_2",
+	"Mg(OH)2|0": "regional_inventory.species.mg_oh_2",
+	"CaO|0": "regional_inventory.species.cao",
+	"CaSO4|0": "regional_inventory.species.caso4",
+	"Na2SO4|0": "regional_inventory.species.na2so4",
+	"MgSO4|0": "regional_inventory.species.mgso4",
+	"CaS|0": "regional_inventory.species.cas",
+	"Na|1": "regional_inventory.species.na_ion",
+	"K|1": "regional_inventory.species.k_ion",
+	"Ca|2": "regional_inventory.species.ca_ion",
+	"Mg|2": "regional_inventory.species.mg_ion",
+	"NH4|1": "regional_inventory.species.nh4_ion",
+	"H|1": "regional_inventory.species.h_ion",
+	"Cl|-1": "regional_inventory.species.cl_ion",
+	"SO4|-2": "regional_inventory.species.so4_ion",
+	"CO3|-2": "regional_inventory.species.co3_ion",
+	"HCO3|-1": "regional_inventory.species.hco3_ion",
+	"OH|-1": "regional_inventory.species.oh_ion",
+	"C|0": "regional_inventory.species.c",
+	"HSO4|-1": "regional_inventory.species.hso4_ion",
+	"N2|0": "regional_inventory.species.n2",
+	"O2|0": "regional_inventory.species.o2",
+	"NaHSO4|0": "regional_inventory.species.nahso4",
+	"NO2|0": "regional_inventory.species.no2",
+	"NO|0": "regional_inventory.species.no",
+	"N2O|0": "regional_inventory.species.n2o",
+	"SO2|0": "regional_inventory.species.so2",
+	"NOHSO4|0": "regional_inventory.species.nohso4",
+	"FeS2|0": "RUST_REGIONAL_MATERIAL_PYRITE",
+	"Fe2O3|0": "regional_inventory.cinder",
+}
+## UI2.1: phase suffixes shown only when the same substance appears in 2+ phases in one list.
+const PHASE_KEYS := {
+	"gas": "regional_inventory.phase.gas",
+	"liquid": "regional_inventory.phase.liquid",
+	"aqueous": "regional_inventory.phase.aqueous",
+	"solid": "regional_inventory.phase.solid",
+}
 var selected_factory := -1
 ## Planet region of this panel: 0 follows 「表示中の地域」 (the region screens);
 ## the facility screen fixes region 1, the central laboratory's pilot (W3).
@@ -114,10 +169,19 @@ func refresh() -> void:
 				var limestone := View.label(str(history.display), "MonoLabel", true)
 				limestone.name = "FactoryLimestoneActual_%d" % id
 				factory_details.add_child(limestone)
-		for stream: Dictionary in factory.get("inputs", []):
+		var input_streams := stream_rows(factory.get("inputs", []))
+		var emission_streams := stream_rows(factory.get("emissions", []))
+		var multi_phases := multi_phase_keys(emission_streams.visible)
+		for stream: Dictionary in input_streams.visible:
 			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_3") % [stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
-		for stream: Dictionary in factory.get("emissions", []):
-			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_4") % [stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
+		for stream: Dictionary in emission_streams.visible:
+			var species_key := "%s|%d" % [str(stream.get("component", "")), int(stream.get("charge", 0))]
+			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_4") % [stream_name(stream, multi_phases.has(species_key)), quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
+		var trace_count := int(input_streams.trace_count) + int(emission_streams.trace_count)
+		if trace_count > 0:
+			var trace_label := View.label(tr("regional_inventory.refresh.trace_streams") % trace_count, "NoteLabel", true)
+			trace_label.name = "FactoryTraceStreams_%d" % id
+			factory_details.add_child(trace_label)
 		for entry: Dictionary in purification_lines(factory):
 			var label := View.label(str(entry.text), str(entry.style), true)
 			label.name = "FactoryPurification%s_%d" % [str(entry.suffix), int(factory.get("id", 0))]
@@ -359,11 +423,64 @@ static func supply_lines(supplies: Array, city: String) -> Array[String]:
 		if not line.is_empty() and not lines.has(line): lines.append(line)
 	return lines
 
-static func stream_name(stream: Dictionary) -> String:
+static func stream_name(stream: Dictionary, show_phase: bool = false) -> String:
 	# CH1c-2 (design 倉庫の品目): 「硝石」 and 「焼鉱（酸化鉄）」.
-	if str(stream.get("material", "")) == "nitre": return str(TranslationServer.translate("regional_inventory.nitre"))
-	if str(stream.get("component", "")) == "Fe2O3": return str(TranslationServer.translate("regional_inventory.cinder"))
-	return Formula.format_formula(str(stream.get("component", stream.get("material", ""))), 0)
+	var material := str(stream.get("material", ""))
+	if not material.is_empty():
+		if material == "nitre":
+			return str(TranslationServer.translate("regional_inventory.nitre"))
+		return str(stream.get("component", material))
+	var component := str(stream.get("component", ""))
+	var charge := int(stream.get("charge", 0))
+	var phase := str(stream.get("phase", ""))
+	# Ions (non-zero charge) match only aqueous species so neutral solids/gases never collide.
+	var phase_ok := (charge == 0) or phase.is_empty() or phase == "aqueous"
+	var species_key := "%s|%d" % [component, charge]
+	var display := str(TranslationServer.translate(SPECIES_KEYS[species_key])) if phase_ok and SPECIES_KEYS.has(species_key) else Formula.format_formula(component, charge)
+	if show_phase and PHASE_KEYS.has(phase):
+		var phase_word := str(TranslationServer.translate(PHASE_KEYS[phase]))
+		var sep := str(TranslationServer.translate("planet.list_separator"))
+		if display.ends_with("）"):
+			return display.left(-1) + sep + phase_word + "）"
+		return display + "（" + phase_word + "）"
+	return display
+
+## Species keys (`component|charge`) present in 2+ distinct phases in `streams`.
+static func multi_phase_keys(streams: Array) -> Dictionary:
+	var phases_by_key: Dictionary = {}
+	for stream: Dictionary in streams:
+		if not str(stream.get("material", "")).is_empty():
+			continue
+		var phase := str(stream.get("phase", ""))
+		if not PHASE_KEYS.has(phase):
+			continue
+		var key := "%s|%d" % [str(stream.get("component", "")), int(stream.get("charge", 0))]
+		if not phases_by_key.has(key):
+			phases_by_key[key] = {}
+		phases_by_key[key][phase] = true
+	var multi: Dictionary = {}
+	for key: String in phases_by_key:
+		if (phases_by_key[key] as Dictionary).size() >= 2:
+			multi[key] = true
+	return multi
+
+## Sort streams descending by daily mass and fold < 0.005 kg/day rows into trace_count.
+static func stream_rows(streams: Array) -> Dictionary:
+	var sorted: Array = streams.duplicate()
+	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ka := float(a.get("kg_per_day", 0.0))
+		var kb := float(b.get("kg_per_day", 0.0))
+		if not is_equal_approx(ka, kb):
+			return ka > kb
+		return stream_name(a, true) < stream_name(b, true))
+	var visible: Array = []
+	var trace_count := 0
+	for stream: Dictionary in sorted:
+		if float(stream.get("kg_per_day", 0.0)) < TRACE_THRESHOLD_KG:
+			trace_count += 1
+		else:
+			visible.append(stream)
+	return {"visible": visible, "trace_count": trace_count}
 
 ## 「硫酸（{値}%）」 (H2SO4 mass fraction).
 static func acid_text(fraction: float) -> String:

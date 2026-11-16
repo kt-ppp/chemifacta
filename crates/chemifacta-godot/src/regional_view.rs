@@ -7,18 +7,99 @@ use chemifacta_economy::regional::{
     FactoryMethod, FactoryQuote, FactoryReason, OperationSettings, RegionalIndustry,
     WaterSourceKind,
 };
-use chemifacta_environment::{Point, Stock};
+use chemifacta_environment::{Chemical, Phase, Point, Stock};
 use chemifacta_industry::Material;
 use chemifacta_lab::{ChemicalAmount, Vessel, VesselSpec};
 use chemifacta_world::Region;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+#[cfg(test)]
 pub(crate) fn stock_rows(stock: &Stock) -> Vec<Value> {
-    stock.entries().iter().map(|(c, m)| {
-        let component = component_name(c.formula());
-        json!({"component":component,"label":component_label(component),"kg_per_day":m.0 as f64/1e9})
-    }).collect()
+    let mut entries: Vec<_> = stock
+        .entries()
+        .iter()
+        .map(|(c, m)| (c.clone(), m.0))
+        .collect();
+    entries.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    entries.iter().map(|(c, ug)| chemical_row(c, *ug)).collect()
+}
+fn chemical_row(c: &Chemical, ug: u128) -> Value {
+    let (base, charge) = formula_parts(c.formula());
+    let component = conventional_formula(base, charge);
+    json!({
+        "component": component,
+        "charge": charge,
+        "phase": phase_code(c.phase()),
+        "label": component_label(component),
+        "kg_per_day": ug as f64 / 1e9,
+    })
+}
+fn formula_parts(formula: &str) -> (&str, i32) {
+    let Some((base, rest)) = formula.split_once('^') else {
+        return (formula, 0);
+    };
+    let sign = if rest.ends_with('-') {
+        -1
+    } else if rest.ends_with('+') {
+        1
+    } else {
+        return (formula, 0);
+    };
+    let digits = &rest[..rest.len() - 1];
+    let mag: i32 = if digits.is_empty() {
+        1
+    } else {
+        digits.parse().unwrap_or(1)
+    };
+    (base, sign * mag)
+}
+fn phase_code(phase: Phase) -> &'static str {
+    match phase {
+        Phase::Solid => "solid",
+        Phase::Liquid => "liquid",
+        Phase::Gas => "gas",
+        Phase::Aqueous => "aqueous",
+    }
+}
+fn conventional_formula(base: &str, charge: i32) -> &str {
+    match (base, charge) {
+        ("CNa2O3", 0) => "Na2CO3",
+        ("CHNaO3", 0) => "NaHCO3",
+        ("CCaO3", 0) => "CaCO3",
+        ("CMgO3", 0) => "MgCO3",
+        ("ClNa", 0) => "NaCl",
+        ("Cl2Ca", 0) => "CaCl2",
+        ("Cl2Mg", 0) => "MgCl2",
+        ("ClH4N", 0) => "NH4Cl",
+        ("ClK", 0) => "KCl",
+        ("ClH", 0) => "HCl",
+        ("H3N", 0) => "NH3",
+        ("CaH2O2", 0) => "Ca(OH)2",
+        ("H2MgO2", 0) => "Mg(OH)2",
+        ("CaO4S", 0) => "CaSO4",
+        ("Na2O4S", 0) => "Na2SO4",
+        ("MgO4S", 0) => "MgSO4",
+        ("H2O4S", 0) => "H2SO4",
+        ("HNaO4S", 0) => "NaHSO4",
+        ("NNaO3", 0) => "NaNO3",
+        ("O2S", 0) => "SO2",
+        ("HNO5S", 0) => "NOHSO4",
+        ("HNaO", 0) => "NaOH",
+        ("HKO", 0) => "KOH",
+        ("CaH4O6S", 0) => "CaSO4·2H2O",
+        ("H20Na2O14S", 0) => "Na2SO4·10H2O",
+        ("H14MgO11S", 0) => "MgSO4·7H2O",
+        ("Cl3H12KMgO6", 0) => "KMgCl3·6H2O",
+        ("CH20Na2O13", 0) => "Na2CO3·10H2O",
+        ("H4N", 1) => "NH4",
+        ("O4S", -2) => "SO4",
+        ("CHO3", -1) => "HCO3",
+        ("HO", -1) => "OH",
+        ("HO4S", -1) => "HSO4",
+        ("HMgO", 1) => "MgOH",
+        _ => base,
+    }
 }
 fn component_name(formula: &str) -> &str {
     match formula {
@@ -223,6 +304,47 @@ fn status_code(factory: &chemifacta_economy::regional::Factory) -> &'static str 
         FactoryStatus::Stopped => "stopped",
     }
 }
+fn input_rows(feeds: &[chemifacta_economy::regional::Feed]) -> Result<Vec<Value>, String> {
+    let mut by_label: BTreeMap<&'static str, (&'static str, u128)> = BTreeMap::new();
+    for feed in feeds {
+        let label = material_label(feed.material);
+        let code = material_code(feed.material);
+        let ug = feed.daily_stock.total().map_err(|e| e.to_string())?.0;
+        by_label
+            .entry(label)
+            .and_modify(|(_, total)| *total = total.saturating_add(ug))
+            .or_insert((code, ug));
+    }
+    let mut rows: Vec<_> = by_label.into_iter().collect();
+    rows.sort_by(|a, b| b.1.1.cmp(&a.1.1).then_with(|| a.0.cmp(b.0)));
+    Ok(rows
+        .into_iter()
+        .map(|(label, (code, ug))| {
+            json!({"component": label, "material": code, "kg_per_day": ug as f64 / 1e9})
+        })
+        .collect())
+}
+fn emission_rows(factory: &chemifacta_economy::regional::Factory) -> Vec<Value> {
+    let mut by_chemical: BTreeMap<Chemical, u128> = BTreeMap::new();
+    for (port, stock) in &factory.outputs {
+        // CH1c-2: the product (soda ash or the acid) is not an emission; it goes to the warehouse.
+        if port.as_str() == factory.product().port()
+            || port.as_str() == "product"
+            || port.as_str() == "hydrochloric-acid"
+        {
+            continue;
+        }
+        for (c, m) in stock.entries() {
+            by_chemical
+                .entry(c.clone())
+                .and_modify(|total| *total = total.saturating_add(m.0))
+                .or_insert(m.0);
+        }
+    }
+    let mut rows: Vec<_> = by_chemical.into_iter().collect();
+    rows.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    rows.iter().map(|(c, ug)| chemical_row(c, *ug)).collect()
+}
 pub(crate) fn industry_view(
     runtime: Option<&RegionalIndustry>,
     legacy: &Vessel,
@@ -233,19 +355,8 @@ pub(crate) fn industry_view(
     if let Some(runtime) = runtime {
         for factory in runtime.factories().values() {
             // CH1c-2: `material` is the code the screen names (「硝石」).
-            let inputs: Vec<_>=factory.feeds.iter().map(|f|Ok(json!({"component":material_label(f.material),"material":material_code(f.material),"kg_per_day":f.daily_stock.total().map_err(|e|e.to_string())?.0 as f64/1e9}))).collect::<Result<_,String>>()?;
-            let emissions: Vec<_> = factory
-                .outputs
-                .iter()
-                // CH1c-2: the product (soda ash or the acid) is not an
-                // emission; it goes to the warehouse.
-                .filter(|(port, _)| {
-                    port.as_str() != factory.product().port()
-                        && port.as_str() != "product"
-                        && port.as_str() != "hydrochloric-acid"
-                })
-                .flat_map(|(_, s)| stock_rows(s))
-                .collect();
+            let inputs = input_rows(&factory.feeds)?;
+            let emissions = emission_rows(factory);
             let missing: Vec<_> = factory
                 .feeds
                 .iter()
@@ -560,4 +671,298 @@ pub(crate) fn environment_view(
         _ => return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into()),
     }
     Ok(json!({"ok":true,"mode":mode,"day":env.day(),"points":points}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stock_rows_preserve_charge_phase_and_conventional_order() {
+        use chemifacta_environment::Micrograms;
+        let elements = ElementTable::builtin().unwrap();
+        let stock = Stock::new([
+            (
+                Chemical::new("CaCO3", Phase::Solid).unwrap(),
+                Micrograms(35_000_000_000),
+            ),
+            (
+                Chemical::new("Mg(OH)2", Phase::Solid).unwrap(),
+                Micrograms(12_000_000_000),
+            ),
+            (
+                Chemical::new("HCO3-", Phase::Aqueous).unwrap(),
+                Micrograms(2_000_000),
+            ),
+            (
+                Chemical::new("OH-", Phase::Aqueous).unwrap(),
+                Micrograms(3_000_000),
+            ),
+            (
+                Chemical::new("SO4^2-", Phase::Aqueous).unwrap(),
+                Micrograms(10_000_000),
+            ),
+            (
+                Chemical::new("Ca^2+", Phase::Aqueous).unwrap(),
+                Micrograms(40_000_000),
+            ),
+            (
+                Chemical::new("NH4+", Phase::Aqueous).unwrap(),
+                Micrograms(1_000_000),
+            ),
+            (
+                Chemical::new("HSO4-", Phase::Aqueous).unwrap(),
+                Micrograms(500_000),
+            ),
+            (
+                Chemical::new("H2O", Phase::Liquid).unwrap(),
+                Micrograms(50_000_000_000),
+            ),
+            (
+                Chemical::new("H2O", Phase::Gas).unwrap(),
+                Micrograms(5_000_000_000),
+            ),
+            (
+                Chemical::new("SO2", Phase::Gas).unwrap(),
+                Micrograms(4_000_000_000),
+            ),
+            (
+                Chemical::new("NOHSO4", Phase::Solid).unwrap(),
+                Micrograms(2_000_000_000),
+            ),
+            (
+                Chemical::new("NaHSO4", Phase::Solid).unwrap(),
+                Micrograms(1_500_000_000),
+            ),
+            (
+                Chemical::new("FeS2", Phase::Solid).unwrap(),
+                Micrograms(1_000_000_000),
+            ),
+            (
+                Chemical::new("C", Phase::Solid).unwrap(),
+                Micrograms(800_000_000),
+            ),
+        ])
+        .unwrap();
+        let rows = stock_rows(&stock);
+        assert_eq!(rows.len(), 15);
+        // Sorted descending by mass, keeping distinct phases of H2O.
+        assert_eq!(rows[0]["component"], "H2O");
+        assert_eq!(rows[0]["phase"], "liquid");
+        assert_eq!(rows[1]["component"], "CaCO3");
+        assert_eq!(rows[1]["charge"], 0);
+        assert_eq!(rows[1]["phase"], "solid");
+        assert_eq!(rows[2]["component"], "Mg(OH)2");
+        assert_eq!(rows[2]["charge"], 0);
+        assert_eq!(rows[2]["phase"], "solid");
+        assert_eq!(rows[3]["component"], "H2O");
+        assert_eq!(rows[3]["phase"], "gas");
+        assert_eq!(rows[4]["component"], "SO2");
+        assert_eq!(rows[5]["component"], "NOHSO4");
+        assert_eq!(rows[6]["component"], "NaHSO4");
+        assert_eq!(rows[7]["component"], "FeS2");
+        assert_eq!(rows[8]["component"], "C");
+        assert_eq!(rows[9]["component"], "Ca");
+        assert_eq!(rows[9]["charge"], 2);
+        assert_eq!(rows[9]["phase"], "aqueous");
+        assert_eq!(rows[10]["component"], "SO4");
+        assert_eq!(rows[10]["charge"], -2);
+        assert_eq!(rows[10]["phase"], "aqueous");
+        assert_eq!(rows[11]["component"], "OH");
+        assert_eq!(rows[11]["charge"], -1);
+        assert_eq!(rows[12]["component"], "HCO3");
+        assert_eq!(rows[12]["charge"], -1);
+        assert_eq!(rows[13]["component"], "NH4");
+        assert_eq!(rows[13]["charge"], 1);
+        assert_eq!(rows[14]["component"], "HSO4");
+        assert_eq!(rows[14]["charge"], -1);
+
+        // Verify formula_parts agrees with Formula::parse charge_number for every chemical.
+        for c in stock.entries().keys() {
+            let parsed = Formula::parse(c.formula(), &elements).unwrap();
+            let (_, ch) = formula_parts(c.formula());
+            assert_eq!(ch, parsed.charge_number(), "charge for {}", c.formula());
+        }
+    }
+
+    #[test]
+    fn factory_streams_are_sorted_merged_and_never_leak_hill_formulas() {
+        use chemifacta_core::ammonia_recovery::RecoveryConditions;
+        use chemifacta_core::brine_purification::{PurificationMethod, PurificationSettings};
+        use chemifacta_economy::{
+            Economy, LedgerCategory, LedgerRegion,
+            regional::{FactoryDesign, FactorySize, LeadChamberPilotConditions, MerchantPrices},
+        };
+        use chemifacta_industry::scenario::fully_surveyed_knowledge;
+        use chemifacta_process::soda::{SodaRoute, SodaSettings};
+
+        let mut region = chemifacta_world::Region::generate(0x4348454d).unwrap();
+        for report in fully_surveyed_knowledge(&region).unwrap().reports() {
+            region.apply_survey(report.clone()).unwrap();
+        }
+        let topology =
+            chemifacta_industry::public::PublicScenario::build(&region, region.knowledge())
+                .unwrap();
+        let shore = topology
+            .network
+            .nodes()
+            .values()
+            .min_by_key(|n| n.position.x_m)
+            .unwrap()
+            .id;
+        let city = region.truth().cities()[0].position;
+        let city_site = topology
+            .network
+            .nodes()
+            .values()
+            .find(|n| n.position == city)
+            .unwrap()
+            .id;
+        let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+        let mut econ = Economy::new(77).unwrap();
+        econ.credit(LedgerCategory::Sale, 200_000_000, "test")
+            .unwrap();
+
+        let bundled = PurificationSettings::bundled().unwrap();
+        let solvay_settings = SodaSettings {
+            ammonia_recovery_conditions: Some(RecoveryConditions::default()),
+            ..SodaSettings::default()
+        };
+        let id_bypass = runtime
+            .build_with_purification_in(
+                &mut region,
+                shore,
+                SodaRoute::Solvay,
+                solvay_settings.clone(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(PurificationSettings {
+                    method: PurificationMethod::Bypass,
+                    ..bundled
+                }),
+                &mut econ,
+                LedgerRegion::HOME,
+            )
+            .unwrap();
+        let id_purify = runtime
+            .build_with_purification_in(
+                &mut region,
+                shore,
+                SodaRoute::Solvay,
+                solvay_settings,
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(bundled),
+                &mut econ,
+                LedgerRegion::HOME,
+            )
+            .unwrap();
+        let id_leblanc = runtime
+            .build_scaled_in(
+                &mut region,
+                city_site,
+                SodaRoute::Leblanc,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                0.25,
+                &mut econ,
+                LedgerRegion::HOME,
+            )
+            .unwrap();
+        let prices = MerchantPrices::with_import_freight(10.026).unwrap();
+        let id_acid = runtime
+            .build_design_in(
+                &mut region,
+                city_site,
+                FactoryDesign::LeadChamber(LeadChamberPilotConditions::default()),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(prices),
+                &mut econ,
+                LedgerRegion::HOME,
+            )
+            .unwrap();
+
+        let empty = Vessel::empty(VesselSpec::beaker(1e6));
+        let view = industry_view(Some(&runtime), &empty, None).unwrap();
+        let forbidden = [
+            "CCaO3", "H2MgO2", "CHO3", "HO4S", "O4S", "H3N", "H4N", "ClH", "ClNa", "CNa2O3",
+            "Na2O4S", "H2O4S", "HNaO4S", "O2S", "HNO5S",
+        ];
+        let mut ammonia_h2o_phases = BTreeSet::new();
+        let mut ammonia_nh3_phases = BTreeSet::new();
+        let mut acid_components = BTreeSet::new();
+        for id in [id_bypass, id_purify, id_leblanc, id_acid] {
+            let f = view["factories"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["id"] == id)
+                .unwrap();
+            for list_key in ["inputs", "emissions"] {
+                let list = f[list_key].as_array().unwrap();
+                let mut prev = f64::INFINITY;
+                for row in list {
+                    let kg = row["kg_per_day"].as_f64().unwrap();
+                    assert!(kg <= prev, "{list_key} not sorted descending for {id}");
+                    prev = kg;
+                    let comp = row["component"].as_str().unwrap();
+                    assert!(
+                        !forbidden.contains(&comp),
+                        "Hill-order formula leaked: {comp} in {id}/{list_key}"
+                    );
+                    if list_key == "emissions" {
+                        assert!(row.get("charge").and_then(Value::as_i64).is_some());
+                        assert!(row.get("phase").and_then(Value::as_str).is_some());
+                    }
+                }
+            }
+            // No duplicate (component, charge, phase) in emissions.
+            let mut seen = BTreeSet::new();
+            for row in f["emissions"].as_array().unwrap() {
+                let comp = row["component"].as_str().unwrap().to_owned();
+                let phase = row["phase"].as_str().unwrap().to_owned();
+                if id == id_purify && comp == "H2O" {
+                    ammonia_h2o_phases.insert(phase.clone());
+                }
+                if id == id_purify && comp == "NH3" {
+                    ammonia_nh3_phases.insert(phase.clone());
+                }
+                if id == id_acid {
+                    acid_components.insert(comp.clone());
+                }
+                let key = (comp, row["charge"].as_i64().unwrap(), phase);
+                assert!(
+                    seen.insert(key.clone()),
+                    "duplicate emission {key:?} in {id}"
+                );
+            }
+            // No duplicate material label in inputs.
+            let mut seen_inputs = BTreeSet::new();
+            for row in f["inputs"].as_array().unwrap() {
+                let label = row["component"].as_str().unwrap().to_owned();
+                assert!(
+                    seen_inputs.insert(label.clone()),
+                    "duplicate input {label} in {id}"
+                );
+            }
+        }
+        assert_eq!(
+            ammonia_h2o_phases,
+            BTreeSet::from(["gas".to_owned(), "liquid".to_owned()])
+        );
+        assert_eq!(
+            ammonia_nh3_phases,
+            BTreeSet::from(["aqueous".to_owned(), "gas".to_owned()])
+        );
+        for expected in ["N2", "O2", "NaHSO4", "NO2", "NO", "N2O"] {
+            assert!(
+                acid_components.contains(expected),
+                "lead chamber emissions contain {expected}"
+            );
+        }
+    }
 }
