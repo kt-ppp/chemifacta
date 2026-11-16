@@ -2158,3 +2158,35 @@ guide_panel.section_5.heading,時間を進める
 guide_panel.section_5.body,上の ▶ で日が進みます。工場・輸送・市場は、表示していない地域でも動き続けます。
 guide_panel.section_6.heading,操作に慣れるには
 guide_panel.section_6.body,タイトル画面の「自由実験」では、資金や期限を気にせず実験台を試せます。
+regional_inventory.refresh.trace_streams,微量の成分（0.01 kg/日 未満）：%d 種
+regional_inventory.species.h2o,水（H₂O）
+regional_inventory.species.co2,二酸化炭素（CO₂）
+regional_inventory.species.nh3,アンモニア（NH₃）
+regional_inventory.species.hcl,塩化水素（HCl）
+regional_inventory.species.nacl,塩化ナトリウム（NaCl）
+regional_inventory.species.cacl2,塩化カルシウム（CaCl₂）
+regional_inventory.species.mgcl2,塩化マグネシウム（MgCl₂）
+regional_inventory.species.nh4cl,塩化アンモニウム（NH₄Cl）
+regional_inventory.species.kcl,塩化カリウム（KCl）
+regional_inventory.species.na2co3,炭酸ナトリウム（Na₂CO₃）
+regional_inventory.species.nahco3,炭酸水素ナトリウム（NaHCO₃）
+regional_inventory.species.caco3,炭酸カルシウム（CaCO₃）
+regional_inventory.species.mgco3,炭酸マグネシウム（MgCO₃）
+regional_inventory.species.ca_oh_2,水酸化カルシウム（Ca(OH)₂）
+regional_inventory.species.mg_oh_2,水酸化マグネシウム（Mg(OH)₂）
+regional_inventory.species.cao,酸化カルシウム（CaO）
+regional_inventory.species.caso4,硫酸カルシウム（CaSO₄）
+regional_inventory.species.na2so4,硫酸ナトリウム（Na₂SO₄）
+regional_inventory.species.mgso4,硫酸マグネシウム（MgSO₄）
+regional_inventory.species.cas,硫化カルシウム（CaS）
+regional_inventory.species.na_ion,ナトリウムイオン（Na⁺）
+regional_inventory.species.k_ion,カリウムイオン（K⁺）
+regional_inventory.species.ca_ion,カルシウムイオン（Ca²⁺）
+regional_inventory.species.mg_ion,マグネシウムイオン（Mg²⁺）
+regional_inventory.species.nh4_ion,アンモニウムイオン（NH₄⁺）
+regional_inventory.species.h_ion,水素イオン（H⁺）
+regional_inventory.species.cl_ion,塩化物イオン（Cl⁻）
+regional_inventory.species.so4_ion,硫酸イオン（SO₄²⁻）
+regional_inventory.species.co3_ion,炭酸イオン（CO₃²⁻）
+regional_inventory.species.hco3_ion,炭酸水素イオン（HCO₃⁻）
+regional_inventory.species.oh_ion,水酸化物イオン（OH⁻）
