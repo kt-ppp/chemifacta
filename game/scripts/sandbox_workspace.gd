@@ -7,6 +7,7 @@ var active := false
 var speed := 0
 var elapsed_hours := 0.0
 var last_error := ""
+var pending_guide := false
 
 func ensure_session() -> void:
 	if session == null and ClassDB.class_exists("EconomySession"):
@@ -48,6 +49,7 @@ func start_new(seed: int = 123, institution_name: Variant = null) -> Dictionary:
 	active = true
 	speed = 0
 	elapsed_hours = 0.0
+	pending_guide = false
 	NotebookWorkspace.intro_page = 3
 	changed.emit()
 	return {"ok": true}

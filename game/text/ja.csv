@@ -2130,3 +2130,18 @@ location_study.investment.insufficient,今の資金では建てられません�
 research_notebook.parameter_name.lime_milk,石灰乳の濃さ
 research_notebook.parameter_name.lime_tanks,石灰の段の槽の数
 research_notebook.parameter_name.lime_residence,石灰の段の滞留時間
+sandbox_bar.navigation.guide,手引き
+guide_panel.title,はじめの手引き
+guide_panel.close,閉じる
+guide_panel.section_1.heading,最初の目標
+guide_panel.section_1.body,「発注」の画面で依頼を受けると、期限と報酬が決まります。まずは塩商組合の「苦みのない塩」から始めるとよいでしょう。
+guide_panel.section_2.heading,実験台で作る
+guide_panel.section_2.body,湖の鹹水を加熱して水を減らすと、結晶が出てきます。どこで加熱をやめ、どうろ過し、どう洗うかで、結晶の純度が変わります。測定で純度を確かめてから納品します。
+guide_panel.section_3.heading,記録して比べる
+guide_panel.section_3.body,実験の条件と測定値は研究ノートに残せます。条件を変えて比べ、主張・事前の予測・再現を重ねると、知識の段階が上がります。
+guide_panel.section_4.heading,工場を建てる
+guide_panel.section_4.body,多くの量が要る依頼には工場が要ります。「立地」で製法と場所ごとの費用を比べ、「この場所に建てる」で建てます。資金が足りなければ「帳簿」で借りられます。
+guide_panel.section_5.heading,時間を進める
+guide_panel.section_5.body,上の ▶ で日が進みます。工場・輸送・市場は、表示していない地域でも動き続けます。
+guide_panel.section_6.heading,操作に慣れるには
+guide_panel.section_6.body,タイトル画面の「自由実験」では、資金や期限を気にせず実験台を試せます。
