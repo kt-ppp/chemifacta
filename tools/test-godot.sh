@@ -94,5 +94,8 @@ grep -Fq 'UI1 PASS' "$log_dir/ui1.log"
 GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/proc4c.log" env XDG_DATA_HOME="$log_dir/proc4c-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/proc4c_smoke_test.gd
 grep -Fq 'PROC4C PASS' "$log_dir/proc4c.log"
 
+GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/proc5c.log" env XDG_DATA_HOME="$log_dir/proc5c-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/proc5c_smoke_test.gd
+grep -Fq 'PROC5C PASS' "$log_dir/proc5c.log"
+
 GODOT_TEST_TIMEOUT_SECONDS=240 run_checked "$log_dir/guide1.log" env XDG_DATA_HOME="$log_dir/guide1-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/guide1_smoke_test.gd
 grep -Fq 'GUIDE1 PASS' "$log_dir/guide1.log"

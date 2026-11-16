@@ -118,6 +118,10 @@ func refresh() -> void:
 			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_3") % [stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
 		for stream: Dictionary in factory.get("emissions", []):
 			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_4") % [stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
+		for entry: Dictionary in purification_lines(factory):
+			var label := View.label(str(entry.text), str(entry.style), true)
+			label.name = "FactoryPurification%s_%d" % [str(entry.suffix), int(factory.get("id", 0))]
+			factory_details.add_child(label)
 		if factory.get("ammonia_recovery_conditions") is Dictionary:
 			var conditions: Dictionary = factory.ammonia_recovery_conditions
 			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_5"), "SectionTitle"))
@@ -317,6 +321,23 @@ static func ore_stock(read: Dictionary) -> Array:
 
 static func quantity(kg: float) -> String:
 	return Bar.mass_text(kg)
+
+## PROC5c: actual daily brine purification reagents/sludge (from ledger only,
+## never pre-production estimates) or explicit bypass text for ammonia works.
+static func purification_lines(factory: Dictionary) -> Array[Dictionary]:
+	if str(factory.get("method_code", "")) != "ammonia":
+		return []
+	if not bool(factory.get("purification_active", false)):
+		return [{"suffix": "None", "text": str(TranslationServer.translate("regional_inventory.purification.none")), "style": "NoteLabel"}]
+	var actual: Variant = factory.get("actual_purification")
+	if not (actual is Dictionary):
+		return []
+	var usage: Dictionary = actual
+	return [
+		{"suffix": "Lime", "text": str(TranslationServer.translate("regional_inventory.purification.lime")).replace("{量}", quantity(float(usage.get("lime_kg_per_day", 0.0)))), "style": "NoteLabel"},
+		{"suffix": "Soda", "text": str(TranslationServer.translate("regional_inventory.purification.soda")).replace("{量}", quantity(float(usage.get("soda_recycled_kg_per_day", 0.0)))), "style": "NoteLabel"},
+		{"suffix": "Sludge", "text": str(TranslationServer.translate("regional_inventory.purification.sludge")).replace("{量}", quantity(float(usage.get("sludge_kg_per_day", 0.0)))), "style": "NoteLabel"},
+	]
 
 ## MINE1b: the procurement lines of a works' feeds (`factory_supplies_in`):
 ## 「{品目}：倉庫の{品目}を使います」, 「{品目}：鉱床から直接運びます」 or

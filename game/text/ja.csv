@@ -2127,6 +2127,19 @@ recovery_panel.lime_stage.guidance,消石灰の量を変えて運転し、回収
 recovery_panel.lime_stage.unvalidated,石灰の溶け方は純水の値からの推算です。濃い母液では確かめていません。
 location_study.investment.amounts,建設費 %s 銀 ／ 今の資金 %s 銀
 location_study.investment.insufficient,今の資金では建てられません。帳簿の画面で借りられます。
+location_study.brine_comparison_note,硫酸塩法の塩は、湖から不純物のない塩として受け取るものとして計算しています。アンモニア法は鹹水を精製します。
+location_study.purification.heading,鹹水の精製
+location_study.purification.method_label,精製の方法
+location_study.purification.method_lime_soda,石灰とソーダ灰で精製する
+location_study.purification.method_bypass,精製しない
+location_study.purification.lime_ratio,石灰の量：化学量論量の {倍率} 倍
+location_study.purification.soda_ratio,ソーダ灰の量：化学量論量の {倍率} 倍
+location_study.purification.settling_time,沈降の時間 {時間} 時間
+location_study.purification.description,鹹水のマグネシウムとカルシウムを、石灰とソーダ灰で沈めて除きます。除かないと、塔の中の沈殿や製品の不純物になります。
+regional_inventory.purification.lime,精製に使った石灰 {量}/日
+regional_inventory.purification.soda,精製に回したソーダ灰 {量}/日
+regional_inventory.purification.sludge,精製の泥 {量}/日
+regional_inventory.purification.none,鹹水を精製していません。
 research_notebook.parameter_name.lime_milk,石灰乳の濃さ
 research_notebook.parameter_name.lime_tanks,石灰の段の槽の数
 research_notebook.parameter_name.lime_residence,石灰の段の滞留時間

@@ -120,13 +120,15 @@ func regional_state(region: int = -1) -> Dictionary:
 
 ## `intake` is the logistics node of the chosen water intake (OPS1);
 ## -1 takes the site's default intake.
-func quote_factory_conditions(candidate: int, method: String, conditions: Dictionary, capacity_factor: float = 1.0, intake: int = -1) -> Dictionary:
+func quote_factory_conditions(candidate: int, method: String, conditions: Dictionary, capacity_factor: float = 1.0, intake: int = -1, purification: Variant = null) -> Dictionary:
 	ensure_session()
 	RegionWorkspace.ensure_data()
-	return session.call("quote_factory_intake_in", RegionWorkspace.session, RegionWorkspace.region, candidate, method, JSON.stringify(conditions), capacity_factor, NotebookWorkspace.notebook, intake)
+	var purification_json := "" if purification == null else JSON.stringify(purification)
+	return session.call("quote_factory_purification_in", RegionWorkspace.session, RegionWorkspace.region, candidate, method, JSON.stringify(conditions), purification_json, capacity_factor, NotebookWorkspace.notebook, intake)
 
-func build_factory_conditions(candidate: int, method: String, conditions: Dictionary, capacity_factor: float = 1.0, intake: int = -1) -> Dictionary:
-	var result: Dictionary = session.call("build_factory_intake_in", RegionWorkspace.session, RegionWorkspace.region, candidate, method, JSON.stringify(conditions), capacity_factor, intake)
+func build_factory_conditions(candidate: int, method: String, conditions: Dictionary, capacity_factor: float = 1.0, intake: int = -1, purification: Variant = null) -> Dictionary:
+	var purification_json := "" if purification == null else JSON.stringify(purification)
+	var result: Dictionary = session.call("build_factory_purification_in", RegionWorkspace.session, RegionWorkspace.region, candidate, method, JSON.stringify(conditions), purification_json, capacity_factor, intake)
 	if result.get("ok", false):
 		RegionWorkspace.refresh_view()
 		changed.emit()

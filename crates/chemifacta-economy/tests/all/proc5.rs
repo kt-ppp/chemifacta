@@ -264,3 +264,174 @@ fn purification_scales_to_the_actual_design_and_changes_cost_not_chemistry_or_ca
         assert!((g.working_volume_each_m3 / g.design_flow_m3_s - 21600.0).abs() < 1e-7);
     }
 }
+
+#[test]
+fn bypass_runs_over_400_days_at_shore_without_stopping_closes_audit_and_is_deterministic() {
+    use chemifacta_core::brine_purification::{PurificationMethod, PurificationSettings};
+    use chemifacta_economy::LedgerRegion;
+    use chemifacta_economy::regional::FactorySize;
+    use chemifacta_process::soda::{SodaRoute, SodaSettings};
+
+    let mut region = Region::generate(0x4348454d).unwrap();
+    for report in chemifacta_industry::scenario::fully_surveyed_knowledge(&region)
+        .unwrap()
+        .reports()
+    {
+        region.apply_survey(report.clone()).unwrap();
+    }
+    let runtime = RegionalIndustry::new(&mut region).unwrap();
+    let mut nodes: Vec<_> = runtime.logistics().network().nodes().values().collect();
+    nodes.sort_by_key(|n| {
+        let dx = n.position.x_m as i64 - 20_000;
+        let dz = n.position.z_m as i64 - 20_000;
+        dx * dx + dz * dz
+    });
+    let shore = nodes
+        .into_iter()
+        .find(|n| {
+            runtime
+                .quote_build_with_purification(
+                    &region,
+                    n.id,
+                    SodaRoute::Solvay,
+                    SodaSettings::default(),
+                    FactorySize::Pilot,
+                    0.1,
+                    None,
+                    None,
+                )
+                .is_ok()
+        })
+        .unwrap()
+        .id;
+
+    let mut account = Economy::new(10).unwrap();
+    account
+        .credit(
+            chemifacta_economy::LedgerCategory::Sale,
+            50_000_000,
+            "PROC5c 420-day bypass capital",
+        )
+        .unwrap();
+
+    let mut custom = PurificationSettings::bundled().unwrap();
+    custom.lime_stoichiometric_ratio = 1.25;
+    custom.soda_stoichiometric_ratio = 1.15;
+    custom.settling_time_s = 43200.0;
+    let mut bypass = custom;
+    bypass.method = PurificationMethod::Bypass;
+
+    let run = |with_custom: bool| {
+        let mut r = region.clone();
+        let mut rt = runtime.clone();
+        let mut acc = account.clone();
+        if with_custom {
+            rt.build_with_purification_in(
+                &mut r,
+                shore,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                0.1,
+                None,
+                Some(custom),
+                &mut acc,
+                LedgerRegion::HOME,
+            )
+            .unwrap();
+        }
+        let bypass_id = rt
+            .build_with_purification_in(
+                &mut r,
+                shore,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                0.1,
+                None,
+                Some(bypass),
+                &mut acc,
+                LedgerRegion::HOME,
+            )
+            .unwrap();
+        let model = chemifacta_process::ProcessModel::soda().unwrap();
+        let elements = chemifacta_core::element::ElementTable::builtin().unwrap();
+        let h_molar_mass_kg = model.molar_mass("H+").unwrap();
+        let mut max_raw_stock_q_c = 0.0_f64;
+        let mut max_daily_h_diff_ug = 0.0_f64;
+        let mut last_uncertainty = -1.0_f64;
+        for day in 1..=420 {
+            rt.advance_day(&mut r, &mut acc)
+                .unwrap_or_else(|e| panic!("with_custom={with_custom} day {day}: {e}"));
+            let f = &rt.factories()[&bypass_id];
+            if let Some(bp) = &f.brine_purification
+                && (bp.charge_uncertainty_c_per_mol_nacl - last_uncertainty).abs() > 0.0
+            {
+                last_uncertainty = bp.charge_uncertainty_c_per_mol_nacl;
+                if last_uncertainty > 0.0 {
+                    let (graph, state, _) =
+                        f.soda_settings().solve(&model, SodaRoute::Solvay).unwrap();
+                    let node = graph
+                        .nodes
+                        .iter()
+                        .find(|n| n.id == "purified-brine")
+                        .unwrap();
+                    let ins: Vec<_> = node
+                        .inputs
+                        .iter()
+                        .map(|id| state.streams[id].clone())
+                        .collect();
+                    let bal = state.units["purified-brine"].balance(&model, &ins).unwrap();
+                    let h_res_mol_s = bal.element_residual_mol_s.get("H").copied().unwrap_or(0.0);
+                    let h_diff_ug_per_day = h_res_mol_s.abs() * h_molar_mass_kg * 86400.0 * 1e9;
+                    max_daily_h_diff_ug = max_daily_h_diff_ug.max(h_diff_ug_per_day);
+                }
+            }
+            if let Some(feed) = f.feeds.iter().find(|p| p.port == "raw-brine-intake:feed") {
+                let mut total_c = 0.0;
+                for (c, m) in feed.stock.entries() {
+                    let phase = match format!("{:?}", c.phase()).as_str() {
+                        "Aqueous" => chemifacta_core::species::Phase::Aqueous,
+                        "Liquid" => chemifacta_core::species::Phase::Liquid,
+                        "Solid" => chemifacta_core::species::Phase::Solid,
+                        _ => chemifacta_core::species::Phase::Gas,
+                    };
+                    if let Ok(sp) =
+                        chemifacta_core::species::Species::parse(c.formula(), phase, &elements)
+                        && let Ok(mm) = sp.formula().molar_mass(&elements)
+                    {
+                        total_c += (m.0 as f64 / 1e9 / mm.0)
+                            * f64::from(sp.formula().charge_number())
+                            * chemifacta_core::units::FARADAY_CONSTANT_C_PER_MOL;
+                    }
+                }
+                max_raw_stock_q_c = max_raw_stock_q_c.max(total_c.abs());
+            }
+        }
+        let produced_days = rt.factories()[&bypass_id].produced_days;
+        assert!(produced_days >= 350, "produced_days={produced_days}");
+        assert!(
+            max_daily_h_diff_ug > 0.0,
+            "expected Bypass to exercise H charge cancellation"
+        );
+        let audit = rt.conservation_audit(&r).unwrap();
+        assert!(audit.balanced, "audit unbalanced: {audit:?}");
+        eprintln!(
+            "PROC5c 420-day bypass (with_custom={with_custom}): produced_days={produced_days}, max_stock_q_C={max_raw_stock_q_c:.6e}, max_daily_h_diff_ug={max_daily_h_diff_ug:.4}, process_rounding_ug={}",
+            audit.process_rounding_ug,
+        );
+        (rt, r, acc)
+    };
+
+    let (rt1, r1, acc1) = run(false);
+    let (rt1b, r1b, acc1b) = run(false);
+    assert_eq!(rt1, rt1b);
+    assert_eq!(r1, r1b);
+    assert_eq!(acc1, acc1b);
+
+    let (rt2, r2, acc2) = run(true);
+    let (rt2b, r2b, acc2b) = run(true);
+    assert_eq!(rt2, rt2b);
+    assert_eq!(r2, r2b);
+    assert_eq!(acc2, acc2b);
+}

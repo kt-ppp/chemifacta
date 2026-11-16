@@ -194,3 +194,89 @@ fn downstream_temperature_estimates_match_reference_and_reject_outside_envelope(
         assert!(db.log10_k(id, Temperature(308.151)).is_err());
     }
 }
+
+#[test]
+fn bypass_cancels_declared_charge_residual_via_h_only_and_rejects_excess() {
+    use chemifacta_core::units::FARADAY_CONSTANT_C_PER_MOL;
+    let e = ElementTable::builtin().unwrap();
+    let db = BrineDatabase::purification().unwrap();
+    let pitzer = PitzerDatabase::builtin().unwrap();
+    let bypass = PurificationSettings {
+        method: PurificationMethod::Bypass,
+        ..PurificationSettings::bundled().unwrap()
+    };
+    let solid = Species::parse("CCaO3", Phase::Solid, &e).unwrap();
+    for (ion, phase, sign_err_c) in [
+        ("Cl-", Phase::Aqueous, -1e-4_f64),
+        ("Na+", Phase::Aqueous, 1e-4_f64),
+    ] {
+        let mut raw = sample(&e, true);
+        raw.set_amount(solid.clone(), AmountOfSubstance(0.002))
+            .unwrap();
+        let excess_mol = sign_err_c.abs() / FARADAY_CONSTANT_C_PER_MOL;
+        raw.set_amount(
+            Species::parse(ion, phase, &e).unwrap(),
+            AmountOfSubstance(excess_mol),
+        )
+        .unwrap();
+        let q = raw.total_charge().unwrap().0;
+        let bound = p::chained_charge_bound(&raw).unwrap();
+        assert!(q.abs() > bound);
+        assert!(
+            p::purify_with_input_charge_tolerance(
+                &raw,
+                PurificationCharge::default(),
+                &bypass,
+                &db,
+                &pitzer,
+                &e,
+                0.0,
+            )
+            .is_err()
+        );
+        let res = p::purify_with_input_charge_tolerance(
+            &raw,
+            PurificationCharge::default(),
+            &bypass,
+            &db,
+            &pitzer,
+            &e,
+            q.abs(),
+        )
+        .unwrap();
+        assert!(res.clarified.total_charge().unwrap().0.abs() <= bound);
+        assert_eq!(res.clarified.amount(&solid), raw.amount(&solid));
+        let before = raw.element_amounts().unwrap();
+        let after = res.clarified.element_amounts().unwrap();
+        for (el, n) in &before {
+            if el == "H" {
+                let expected_h = n.0 - q / FARADAY_CONSTANT_C_PER_MOL;
+                assert!((after["H"].0 - expected_h).abs() < 1e-12);
+            } else {
+                assert!((after[el].0 - n.0).abs() < 1e-14, "{el}");
+            }
+        }
+        // Exceeding brine::equilibrate's 2e-9 relative H allowance still fails
+        // even when a large charge tolerance is declared.
+        let mut huge = sample(&e, false);
+        let big_mol = 1e-5;
+        huge.set_amount(
+            Species::parse(ion, phase, &e).unwrap(),
+            AmountOfSubstance(big_mol),
+        )
+        .unwrap();
+        let big_q = huge.total_charge().unwrap().0;
+        assert!(
+            p::purify_with_input_charge_tolerance(
+                &huge,
+                PurificationCharge::default(),
+                &bypass,
+                &db,
+                &pitzer,
+                &e,
+                big_q.abs(),
+            )
+            .is_err()
+        );
+    }
+}

@@ -247,8 +247,42 @@ pub fn purify_with_input_charge_tolerance(
         if !charged.amounts().is_empty() {
             return Err(PurificationError::Invalid("reagents on a bypass".into()));
         }
+        let mut clarified = raw.clone();
+        let q = clarified.total_charge()?.0;
+        let bound = chained_charge_bound(&clarified)?;
+        let tol = bound + input_charge_tolerance_c;
+        if q.abs() > tol {
+            return Err(BrineError::Invalid(format!(
+                "electroneutral inventory required ({tol} C); residual={q:e} C"
+            ))
+            .into());
+        }
+        if q != 0.0 {
+            let delta_h = -q / crate::units::FARADAY_CONSTANT_C_PER_MOL;
+            let h_before = clarified.element_amounts()?.get("H").map_or(0.0, |n| n.0);
+            if delta_h.abs() > 2e-9 + 2e-9 * h_before.abs() {
+                return Err(BrineError::Conservation("H".into()).into());
+            }
+            if delta_h > 0.0 {
+                add(&mut clarified, species("H+", Phase::Aqueous, e)?, delta_h)?;
+            } else {
+                let water = species("H2O", Phase::Liquid, e)?;
+                let drop = -delta_h;
+                let have = clarified.amount(&water).0;
+                if have < drop {
+                    return Err(
+                        BrineError::Invalid("explicit solvent water required".into()).into(),
+                    );
+                }
+                clarified.set_amount(water, AmountOfSubstance(have - drop))?;
+                add(&mut clarified, species("OH-", Phase::Aqueous, e)?, drop)?;
+            }
+            if clarified.total_charge()?.0.abs() > bound {
+                return Err(BrineError::Conservation("charge".into()).into());
+            }
+        }
         return Ok(PurificationResult {
-            clarified: raw.clone(),
+            clarified,
             sludge: Mixture::new(),
             charge: charged,
             equilibrium: None,

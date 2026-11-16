@@ -23,6 +23,7 @@ use crate::world_session::SampleLedger;
 pub(crate) mod acid;
 pub(crate) mod limestone;
 pub(crate) mod mines;
+pub(crate) mod purification;
 pub(crate) mod regions;
 pub(crate) mod transport;
 
@@ -54,6 +55,10 @@ struct State {
     /// (absent when empty, so saves before CH1b keep their bytes).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     factory_acid_history: Vec<acid::FactoryAcidMeasurement>,
+    /// PROC5c: actual daily brine purification reagents used and sludge
+    /// emitted on committed production days (absent when empty).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    factory_purification_actual: Vec<purification::FactoryPurificationUsage>,
     /// W2: the whole planet (`World::save_json`) once it holds more than the
     /// founding region (another region, freight or planet knowledge). It then
     /// replaces `regional_json`. A planet with only region 1 is not written,
@@ -185,6 +190,7 @@ impl State {
             factory_recovery_history: Vec::new(),
             factory_limestone_history: Vec::new(),
             factory_acid_history: Vec::new(),
+            factory_purification_actual: Vec::new(),
             planet_json: None,
             region_samples: BTreeMap::new(),
             factory_days: BTreeMap::new(),
@@ -284,6 +290,7 @@ impl State {
         }
         acid::validate_history(&self.factory_acid_history, current_day)?;
         limestone::validate_history(&self.factory_limestone_history, current_day)?;
+        purification::validate_usage(&self.factory_purification_actual, current_day)?;
         let mut previous = None;
         for measurement in &self.factory_recovery_history {
             measurement.validate(current_day)?;
@@ -937,6 +944,7 @@ impl EconomySession {
                 HOME_REGION,
             );
             limestone::add_history(&mut view, &state.factory_limestone_history, HOME_REGION);
+            purification::add_actual(&mut view, &state.factory_purification_actual, HOME_REGION);
             Ok(view)
         })())
     }
@@ -1144,6 +1152,30 @@ impl EconomySession {
         notebook: Gd<NotebookSession>,
         intake: Option<NodeId>,
     ) -> VarDictionary {
+        self.quote_known_with_purification(
+            world,
+            candidate,
+            method,
+            conditions_json,
+            None,
+            capacity_factor,
+            notebook,
+            intake,
+        )
+    }
+    /// `quote_known_intake` with player-chosen `PurificationSettings` (PROC5c).
+    #[allow(clippy::too_many_arguments)] // The quote inputs plus purification settings.
+    pub(crate) fn quote_known_with_purification(
+        &self,
+        world: Gd<WorldSession>,
+        candidate: i64,
+        method: GString,
+        conditions_json: GString,
+        purification: Option<chemifacta_core::brine_purification::PurificationSettings>,
+        capacity_factor: f64,
+        notebook: Gd<NotebookSession>,
+        intake: Option<NodeId>,
+    ) -> VarDictionary {
         response((|| {
             let mut snapshot = world.bind().world_snapshot()?;
             let runtime = match &self.regional {
@@ -1161,7 +1193,7 @@ impl EconomySession {
                 self.live()?.economy.clone(),
             )?;
             let quote = planet
-                .quote_factory_intake(
+                .quote_factory_purification(
                     chemifacta_planet::HOME_REGION,
                     NodeId(u32::try_from(candidate).map_err(err)?),
                     route,
@@ -1169,6 +1201,7 @@ impl EconomySession {
                     chemifacta_economy::regional::FactorySize::Pilot,
                     capacity_factor,
                     intake,
+                    purification,
                 )
                 .map_err(planet_error)?;
             Ok(known_factory_quote(
@@ -1203,10 +1236,32 @@ impl EconomySession {
     /// `build_factory_conditions` with the water intake (OPS1).
     pub(crate) fn build_conditions_intake(
         &mut self,
+        world: Gd<WorldSession>,
+        candidate: i64,
+        method: GString,
+        conditions_json: GString,
+        capacity_factor: f64,
+        intake: Option<NodeId>,
+    ) -> VarDictionary {
+        self.build_conditions_with_purification(
+            world,
+            candidate,
+            method,
+            conditions_json,
+            None,
+            capacity_factor,
+            intake,
+        )
+    }
+    /// `build_conditions_intake` with player-chosen `PurificationSettings` (PROC5c).
+    #[allow(clippy::too_many_arguments)] // The build inputs plus purification settings.
+    pub(crate) fn build_conditions_with_purification(
+        &mut self,
         mut world: Gd<WorldSession>,
         candidate: i64,
         method: GString,
         conditions_json: GString,
+        purification: Option<chemifacta_core::brine_purification::PurificationSettings>,
         capacity_factor: f64,
         intake: Option<NodeId>,
     ) -> VarDictionary {
@@ -1222,7 +1277,7 @@ impl EconomySession {
             let mut planet =
                 self.planet_with(snapshot.region.clone(), runtime, next.economy.clone())?;
             let id = planet
-                .build_factory_intake(
+                .build_factory_purification(
                     chemifacta_planet::HOME_REGION,
                     NodeId(u32::try_from(candidate).map_err(err)?),
                     route,
@@ -1230,6 +1285,7 @@ impl EconomySession {
                     chemifacta_economy::regional::FactorySize::Pilot,
                     capacity_factor,
                     intake,
+                    purification,
                 )
                 .map_err(planet_error)?;
             let (region, runtime, economy) = home_parts(&planet)?;
@@ -1354,17 +1410,22 @@ impl EconomySession {
             next.economy = economy;
             // This gate is essential: a quote, stopped plant or waiting day is
             // never evidence. Readouts are acquired only for committed output.
-            let (recovery, limestone) =
-                measure_factory_recovery(&runtime, &report.produced, HOME_REGION)?;
+            let (recovery, limestone, purification_usage) =
+                measure_factory_day(&runtime, &report.produced, HOME_REGION)?;
             next.factory_recovery_history.extend(recovery);
             next.factory_limestone_history.extend(limestone);
+            purification::upsert_usage(&mut next.factory_purification_actual, purification_usage);
             // W3.1: the other regions' factories are read the same way.
             for (&n, region_day) in day.regions.iter().filter(|(n, _)| **n != HOME_REGION) {
                 let industry = planet.region(n).map_err(planet_error)?.industry();
-                let (recovery, limestone) =
-                    measure_factory_recovery(industry, &region_day.produced, n)?;
+                let (recovery, limestone, purification_usage) =
+                    measure_factory_day(industry, &region_day.produced, n)?;
                 next.factory_recovery_history.extend(recovery);
                 next.factory_limestone_history.extend(limestone);
+                purification::upsert_usage(
+                    &mut next.factory_purification_actual,
+                    purification_usage,
+                );
             }
             // CH1b: the lead-chamber works' days, read the same way.
             for (&n, region_day) in &day.regions {
@@ -2031,8 +2092,9 @@ fn sanitize_factory_state(
     view["recovery_history"] = json!(history.iter().map(|h| h.view()).collect::<Vec<_>>());
 }
 
-/// The day's recovery readouts and (R3c) limestone readouts of the
-/// ammonia-route works that produced, from the same solved works.
+/// The day's recovery readouts, (R3c) limestone readouts, and (PROC5c) actual
+/// purification usage of the ammonia-route works that produced.
+#[cfg(test)]
 fn measure_factory_recovery(
     runtime: &RegionalIndustry,
     produced: &[u64],
@@ -2044,14 +2106,30 @@ fn measure_factory_recovery(
     ),
     String,
 > {
+    let (recovery, limestone, _) = measure_factory_day(runtime, produced, region)?;
+    Ok((recovery, limestone))
+}
+
+type FactoryDayMeasurements = (
+    Vec<FactoryRecoveryMeasurement>,
+    Vec<limestone::FactoryLimestoneMeasurement>,
+    Vec<purification::FactoryPurificationUsage>,
+);
+
+fn measure_factory_day(
+    runtime: &RegionalIndustry,
+    produced: &[u64],
+    region: u32,
+) -> Result<FactoryDayMeasurements, String> {
     use chemifacta_core::species::Phase;
     use chemifacta_economy::regional::FactoryStatus;
     use chemifacta_process::{ProcessModel, soda::SodaRoute};
     let mut measurements = Vec::new();
     let mut limestone = Vec::new();
+    let mut purification_usage = Vec::new();
     // Empty/stopped days never invoke the chemistry model for measurement.
     if produced.is_empty() {
-        return Ok((measurements, limestone));
+        return Ok((measurements, limestone, purification_usage));
     }
     let model = ProcessModel::soda().map_err(err)?;
     for &id in produced {
@@ -2062,16 +2140,31 @@ fn measure_factory_recovery(
         if factory.status != FactoryStatus::Running || factory.produced_days == 0 {
             return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
         }
-        let Some(conditions) = factory.ammonia_recovery_conditions else {
-            continue;
-        };
         if factory.method.soda_route() != Some(SodaRoute::Solvay) {
             continue;
         }
-        let (_, actual, metrics) = factory
-            .soda_settings()
-            .solve(&model, SodaRoute::Solvay)
-            .map_err(err)?;
+        let settings = factory.soda_settings();
+        let active_purification =
+            chemifacta_industry::capital::purification_active(SodaRoute::Solvay, &settings);
+        if factory.ammonia_recovery_conditions.is_none() && !active_purification {
+            continue;
+        }
+        let (_, actual, metrics) = settings.solve(&model, SodaRoute::Solvay).map_err(err)?;
+        if active_purification {
+            let p = metrics
+                .purification
+                .as_ref()
+                .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
+            purification_usage.push(purification::record_usage(
+                runtime.day(),
+                region,
+                factory,
+                p,
+            )?);
+        }
+        let Some(conditions) = factory.ammonia_recovery_conditions else {
+            continue;
+        };
         let feed = actual
             .streams
             .get("recovery-feed")
@@ -2132,7 +2225,8 @@ fn measure_factory_recovery(
     }
     measurements.sort_by_key(|m| (m.day, m.region, m.factory_id));
     limestone.sort_by_key(|m| (m.region(), m.factory_id()));
-    Ok((measurements, limestone))
+    purification_usage.sort_by_key(|u| (u.region, u.factory_id));
+    Ok((measurements, limestone, purification_usage))
 }
 
 fn import_factory_measurements(
@@ -3538,5 +3632,228 @@ mod tests {
                 &[("{}", "1,240,000".into()), ("{}", "1,000".into())]
             )
         );
+    }
+
+    #[test]
+    fn proc5c_purification_boundary_keeps_truth_hidden_and_tracks_ledger_actuals() {
+        use chemifacta_core::brine_purification::PurificationMethod;
+        use chemifacta_economy::{LedgerCategory, regional::FactorySize};
+        use chemifacta_industry::scenario::fully_surveyed_knowledge;
+        use chemifacta_process::soda::{SodaRoute, SodaSettings};
+
+        let mut region = chemifacta_world::Region::generate(0x4348454d).unwrap();
+        for report in fully_surveyed_knowledge(&region).unwrap().reports() {
+            region.apply_survey(report.clone()).unwrap();
+        }
+        let runtime = RegionalIndustry::new(&mut region).unwrap();
+        let city = region.truth().cities()[0].position;
+        let site = runtime
+            .logistics()
+            .network()
+            .nodes()
+            .values()
+            .find(|n| n.position == city)
+            .unwrap()
+            .id;
+
+        let mut state = State::new(9).unwrap();
+        state
+            .economy
+            .credit(LedgerCategory::Sale, 200_000_000, "PROC5c test capital")
+            .unwrap();
+        let legacy_json = serde_json::to_string(&state).unwrap();
+        let legacy_doc: Value = serde_json::from_str(&legacy_json).unwrap();
+        assert!(legacy_doc.get("factory_purification_actual").is_none());
+        let restored_legacy: State = serde_json::from_str(&legacy_json).unwrap();
+        assert!(restored_legacy.factory_purification_actual.is_empty());
+
+        let mut planet = single_region_planet(region, runtime, state.economy.clone()).unwrap();
+        let custom = purification::parse_settings(
+            r#"{"method":"lime_soda","lime_stoichiometric_ratio":1.22,"soda_stoichiometric_ratio":1.12,"settling_time_s":36000}"#,
+        )
+        .unwrap()
+        .unwrap();
+        let bypass = purification::parse_settings(r#"{"method":"bypass"}"#)
+            .unwrap()
+            .unwrap();
+
+        let default_recovery = RecoveryConditions::default();
+        let soda_defaults = SodaSettings {
+            ammonia_recovery_conditions: Some(default_recovery),
+            ..SodaSettings::default()
+        };
+        let quote = planet
+            .quote_factory_purification(
+                HOME_REGION,
+                site,
+                SodaRoute::Solvay,
+                soda_defaults,
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(custom),
+            )
+            .unwrap();
+        let quote_text = known_factory_quote(
+            &quote,
+            state.economy.player_view().day,
+            crate::industry_session::known_recovery_prediction(
+                &chemifacta_research::Notebook::default(),
+                &default_recovery,
+            ),
+            planet.region(HOME_REGION).unwrap().region(),
+        )
+        .to_string();
+        for forbidden in [
+            "impurities_kg_per_kg_nacl",
+            "extra_components_kg_per_kg_nacl",
+            "charge_uncertainty_c_per_mol_nacl",
+            "lime_kg_per_t",
+            "wet_sludge_kg_per_t",
+            "brine_purification",
+        ] {
+            assert!(!quote_text.contains(forbidden), "{forbidden} in quote");
+        }
+
+        let custom_id = planet
+            .build_factory_purification(
+                HOME_REGION,
+                site,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(custom),
+            )
+            .unwrap();
+        let bypass_id = planet
+            .build_factory_purification(
+                HOME_REGION,
+                site,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(bypass),
+            )
+            .unwrap();
+
+        let empty = Vessel::empty(VesselSpec::beaker(1e6));
+        let build_view = |industry: &RegionalIndustry, s: &State| {
+            let mut view = crate::regional_view::industry_view(
+                Some(industry),
+                &empty,
+                s.factory_days.get(&HOME_REGION),
+            )
+            .unwrap();
+            sanitize_factory_state(
+                &mut view,
+                Some(industry),
+                &s.factory_recovery_history,
+                HOME_REGION,
+            );
+            limestone::add_history(&mut view, &s.factory_limestone_history, HOME_REGION);
+            purification::add_actual(&mut view, &s.factory_purification_actual, HOME_REGION);
+            view
+        };
+
+        let pre_industry = planet.region(HOME_REGION).unwrap().industry().clone();
+        state.economy = planet.economy().clone();
+        let pre_view = build_view(&pre_industry, &state);
+        let pre_text = pre_view.to_string();
+        for forbidden in [
+            "impurities_kg_per_kg_nacl",
+            "extra_components_kg_per_kg_nacl",
+            "charge_uncertainty_c_per_mol_nacl",
+            "lime_kg_per_t",
+            "wet_sludge_kg_per_t",
+        ] {
+            assert!(!pre_text.contains(forbidden), "{forbidden} in pre_view");
+        }
+        let rows = pre_view["factories"].as_array().unwrap();
+        let pre_custom = rows.iter().find(|r| r["id"] == custom_id).unwrap();
+        let pre_bypass = rows.iter().find(|r| r["id"] == bypass_id).unwrap();
+        assert_eq!(pre_custom["purification_active"], true);
+        assert_eq!(
+            pre_custom["purification_settings"]["method"],
+            json!(PurificationMethod::LimeSoda)
+        );
+        assert_eq!(
+            pre_custom["purification_settings"]["lime_stoichiometric_ratio"],
+            1.22
+        );
+        assert_eq!(
+            pre_custom["purification_settings"]["soda_stoichiometric_ratio"],
+            1.12
+        );
+        assert_eq!(
+            pre_custom["purification_settings"]["settling_time_s"],
+            36000.0
+        );
+        assert!(pre_custom["actual_purification"].is_null());
+        assert_eq!(pre_bypass["purification_active"], false);
+        assert_eq!(
+            pre_bypass["purification_settings"]["method"],
+            json!(PurificationMethod::Bypass)
+        );
+        assert!(pre_bypass["actual_purification"].is_null());
+
+        let mut produced_custom = false;
+        for _ in 0..20 {
+            let day = planet.advance_day().unwrap();
+            let report = &day.regions[&HOME_REGION];
+            let industry = planet.region(HOME_REGION).unwrap().industry().clone();
+            state.economy = planet.economy().clone();
+            state.factory_days.insert(
+                HOME_REGION,
+                crate::regional_view::saved_factory_days(industry.day(), &report.factories),
+            );
+            let (recovery, limestone, usage) =
+                measure_factory_day(&industry, &report.produced, HOME_REGION).unwrap();
+            state.factory_recovery_history.extend(recovery);
+            state.factory_limestone_history.extend(limestone);
+            purification::upsert_usage(&mut state.factory_purification_actual, usage);
+            if report.produced.contains(&custom_id) && report.produced.contains(&bypass_id) {
+                produced_custom = true;
+                break;
+            }
+        }
+        assert!(
+            produced_custom,
+            "expected both factories to produce within 20 days"
+        );
+
+        let post_industry = planet.region(HOME_REGION).unwrap().industry().clone();
+        let post_view = build_view(&post_industry, &state);
+        let post_rows = post_view["factories"].as_array().unwrap();
+        let post_custom = post_rows.iter().find(|r| r["id"] == custom_id).unwrap();
+        let post_bypass = post_rows.iter().find(|r| r["id"] == bypass_id).unwrap();
+        let actual = &post_custom["actual_purification"];
+        assert!(
+            actual.is_object(),
+            "expected actual_purification after production"
+        );
+        assert!(actual["lime_kg_per_day"].as_f64().unwrap() > 0.0);
+        assert!(actual["soda_recycled_kg_per_day"].as_f64().unwrap() > 0.0);
+        assert!(actual["sludge_kg_per_day"].as_f64().unwrap() > 0.0);
+        assert!(post_bypass["actual_purification"].is_null());
+
+        // An idle day with no production preserves the last committed ledger record.
+        let (_, _, idle_usage) = measure_factory_day(&post_industry, &[], HOME_REGION).unwrap();
+        assert!(idle_usage.is_empty());
+        purification::upsert_usage(&mut state.factory_purification_actual, idle_usage);
+        let saved = serde_json::to_string(&state).unwrap();
+        let reloaded: State = serde_json::from_str(&saved).unwrap();
+        reloaded.validate().unwrap();
+        let reloaded_view = build_view(&post_industry, &reloaded);
+        let reloaded_custom = reloaded_view["factories"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["id"] == custom_id)
+            .unwrap();
+        assert_eq!(&reloaded_custom["actual_purification"], actual);
     }
 }

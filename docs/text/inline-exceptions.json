@@ -1162,5 +1162,23 @@
     "text": "数",
     "category": "placeholder",
     "reason": "確定文言の差し込み名 {数}。表示する前に槽数で置換する識別子。"
+  },
+  {
+    "file": "game/scripts/location_study.gd",
+    "text": "{倍率}",
+    "category": "placeholder",
+    "reason": "確定文言の差し込み名 {倍率}。表示する前に倍率の値で置換する識別子。"
+  },
+  {
+    "file": "game/scripts/location_study.gd",
+    "text": "{時間}",
+    "category": "placeholder",
+    "reason": "確定文言の差し込み名 {時間}。表示する前に沈降時間で置換する識別子。"
+  },
+  {
+    "file": "game/scripts/regional_inventory.gd",
+    "text": "{量}",
+    "category": "placeholder",
+    "reason": "確定文言の差し込み名 {量}。表示する前に物質量で置換する識別子。"
   }
 ]
