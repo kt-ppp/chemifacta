@@ -163,6 +163,17 @@ func test_table_and_helpers() -> void:
 		["CO3", -2, "aqueous", "regional_inventory.species.co3_ion", "（CO₃²⁻）"],
 		["HCO3", -1, "aqueous", "regional_inventory.species.hco3_ion", "（HCO₃⁻）"],
 		["OH", -1, "aqueous", "regional_inventory.species.oh_ion", "（OH⁻）"],
+		["C", 0, "solid", "regional_inventory.species.c", "（C）"],
+		["HSO4", -1, "aqueous", "regional_inventory.species.hso4_ion", "（HSO₄⁻）"],
+		["N2", 0, "gas", "regional_inventory.species.n2", "（N₂）"],
+		["O2", 0, "gas", "regional_inventory.species.o2", "（O₂）"],
+		["NaHSO4", 0, "solid", "regional_inventory.species.nahso4", "（NaHSO₄）"],
+		["NO2", 0, "gas", "regional_inventory.species.no2", "（NO₂）"],
+		["NO", 0, "gas", "regional_inventory.species.no", "（NO）"],
+		["N2O", 0, "gas", "regional_inventory.species.n2o", "（N₂O）"],
+		["SO2", 0, "gas", "regional_inventory.species.so2", "（SO₂）"],
+		["NOHSO4", 0, "solid", "regional_inventory.species.nohso4", "（NOHSO₄）"],
+		["FeS2", 0, "solid", "RUST_REGIONAL_MATERIAL_PYRITE", "（FeS₂）"],
 	]
 	for entry: Array in confirmed:
 		var got: String = Inventory.stream_name({"component": entry[0], "charge": entry[1], "phase": entry[2]})
@@ -179,11 +190,30 @@ func test_table_and_helpers() -> void:
 	check(Inventory.stream_name({"component": "Na", "charge": 0, "phase": "solid"}) == "Na", "neutral Na stays Na")
 	check(Inventory.stream_name({"component": "CO3", "charge": 0, "phase": "gas"}) == "CO₃", "neutral CO3 is not carbonate ion")
 	check(Inventory.stream_name({"component": "OH", "charge": -1, "phase": "solid"}) == "OH⁻", "non-aqueous OH- does not use aqueous ion name")
+	check(Inventory.stream_name({"component": "HSO4", "charge": 0, "phase": "gas"}) == "HSO₄", "neutral HSO4 does not use aqueous HSO4- name")
 
-	# Unmapped species fallback: conventional formula only, no invented name.
-	check(Inventory.stream_name({"component": "HSO4", "charge": -1, "phase": "aqueous"}) == "HSO₄⁻", "unmapped HSO4- renders formula")
-	check(Inventory.stream_name({"component": "NaHSO4", "charge": 0, "phase": "solid"}) == "NaHSO₄", "unmapped NaHSO4 renders formula")
-	check(Inventory.stream_name({"component": "C", "charge": 0, "phase": "solid"}) == "C", "unmapped C renders C")
+	# Unmapped species fallback: formula only, no invented name.
+	check(Inventory.stream_name({"component": "Fe3", "charge": 1, "phase": "aqueous"}) == "Fe₃⁺", "unmapped charged species renders formula")
+	check(Inventory.stream_name({"component": "CH4", "charge": 0, "phase": "gas"}) == "CH₄", "unmapped neutral species renders formula")
+
+	# Phase suffix when and only when a substance appears in 2+ phases in the same list.
+	var h2o_gas: String = Inventory.stream_name({"component": "H2O", "charge": 0, "phase": "gas"}, true)
+	var h2o_liq: String = Inventory.stream_name({"component": "H2O", "charge": 0, "phase": "liquid"}, true)
+	var nh3_gas: String = Inventory.stream_name({"component": "NH3", "charge": 0, "phase": "gas"}, true)
+	var nh3_aq: String = Inventory.stream_name({"component": "NH3", "charge": 0, "phase": "aqueous"}, true)
+	var caco3_sol: String = Inventory.stream_name({"component": "CaCO3", "charge": 0, "phase": "solid"}, true)
+	var sep := tr("planet.list_separator")
+	check(h2o_gas.ends_with("（H₂O" + sep + tr("regional_inventory.phase.gas") + "）"), "H2O gas phase suffix: " + h2o_gas)
+	check(h2o_liq.ends_with("（H₂O" + sep + tr("regional_inventory.phase.liquid") + "）"), "H2O liquid phase suffix: " + h2o_liq)
+	check(nh3_gas.ends_with("（NH₃" + sep + tr("regional_inventory.phase.gas") + "）"), "NH3 gas phase suffix: " + nh3_gas)
+	check(nh3_aq.ends_with("（NH₃" + sep + tr("regional_inventory.phase.aqueous") + "）"), "NH3 aqueous phase suffix: " + nh3_aq)
+	check(caco3_sol.ends_with("（CaCO₃" + sep + tr("regional_inventory.phase.solid") + "）"), "CaCO3 solid phase suffix: " + caco3_sol)
+	var multi: Dictionary = Inventory.multi_phase_keys([
+		{"component": "H2O", "charge": 0, "phase": "liquid"},
+		{"component": "H2O", "charge": 0, "phase": "gas"},
+		{"component": "CO2", "charge": 0, "phase": "gas"},
+	])
+	check(multi.has("H2O|0") and not multi.has("CO2|0"), "multi_phase_keys marks only 2+ phase species")
 
 	# Threshold (< 0.005 kg/day) and descending sort.
 	var grouped: Dictionary = Inventory.stream_rows([
@@ -220,6 +250,7 @@ func verify_factory_detail(inv: Control, id: int, label: String, expected_names:
 	var trace_index := -1
 	var last_emission_index := -1
 
+	var seen_emission_names: Dictionary = {}
 	for idx in range(lines.size()):
 		var line := lines[idx]
 		var is_input := line.begins_with(input_prefix)
@@ -230,6 +261,9 @@ func verify_factory_detail(inv: Control, id: int, label: String, expected_names:
 				var stream_label := parts[1]
 				for bad_sym in STANDALONE_BAD_SYMBOLS:
 					check(stream_label != bad_sym, "%s does not show bare %s (%s)" % [label, bad_sym, line])
+				if is_emission:
+					check(not seen_emission_names.has(stream_label), "%s emission name is unique in list: %s" % [label, stream_label])
+					seen_emission_names[stream_label] = true
 			var kg := parse_stream_kg(line)
 			if is_input:
 				input_count += 1
@@ -330,35 +364,47 @@ func run() -> void:
 	await open_scene("region_map")
 	var inv: Control = current_scene.inventory
 
+	var h2o_liq: String = Inventory.stream_name({"component": "H2O", "charge": 0, "phase": "liquid"}, true)
+	var h2o_gas: String = Inventory.stream_name({"component": "H2O", "charge": 0, "phase": "gas"}, true)
+	var nh3_gas: String = Inventory.stream_name({"component": "NH3", "charge": 0, "phase": "gas"}, true)
+	var nh3_aq: String = Inventory.stream_name({"component": "NH3", "charge": 0, "phase": "aqueous"}, true)
+
 	var expected_purify: Array[String] = [
-		tr("regional_inventory.species.h2o"), tr("regional_inventory.species.co2"), tr("regional_inventory.species.caco3"),
+		h2o_liq, h2o_gas, tr("regional_inventory.species.co2"), tr("regional_inventory.species.caco3"),
 		tr("regional_inventory.species.cl_ion"), tr("regional_inventory.species.ca_ion"), tr("regional_inventory.species.na_ion"),
-		tr("regional_inventory.species.mg_oh_2"), tr("regional_inventory.species.so4_ion"), tr("regional_inventory.species.nh3"),
+		tr("regional_inventory.species.mg_oh_2"), tr("regional_inventory.species.so4_ion"), nh3_gas, nh3_aq,
 	]
 	var expected_bypass: Array[String] = [
-		tr("regional_inventory.species.h2o"), tr("regional_inventory.species.co2"), tr("regional_inventory.species.cl_ion"),
+		h2o_liq, h2o_gas, tr("regional_inventory.species.co2"), tr("regional_inventory.species.cl_ion"),
 		tr("regional_inventory.species.ca_ion"), tr("regional_inventory.species.caco3"), tr("regional_inventory.species.so4_ion"),
-		tr("regional_inventory.species.na_ion"), tr("regional_inventory.species.mg_ion"), tr("regional_inventory.species.nh3"),
+		tr("regional_inventory.species.na_ion"), tr("regional_inventory.species.mg_ion"), nh3_gas, nh3_aq,
 	]
 	var expected_sulfate: Array[String] = [
 		tr("regional_inventory.species.co2"), tr("regional_inventory.species.h2o"), tr("regional_inventory.species.hcl"),
-		tr("regional_inventory.species.cas"), tr("regional_inventory.species.caco3"), tr("regional_inventory.species.nacl"),
-		tr("regional_inventory.species.na2co3"), tr("regional_inventory.species.na2so4"),
+		tr("regional_inventory.species.cas"), tr("regional_inventory.species.caco3"), tr("regional_inventory.species.c"),
+		tr("regional_inventory.species.nacl"), tr("regional_inventory.species.na2co3"), tr("regional_inventory.species.na2so4"),
 		tr("regional_inventory.species.na_ion"), tr("regional_inventory.species.oh_ion"),
-		tr("regional_inventory.refresh.label_4").get_slice("%s", 0) + "C ",
 	]
 
+	var sep := tr("planet.list_separator")
 	var lines_purify := await verify_factory_detail(inv, id_purify, "ammonia purified", expected_purify)
+	var joined_purify := "\n".join(lines_purify)
+	check(not joined_purify.contains("（CaCO₃" + sep), "single-phase CaCO3 omits phase suffix in ammonia purified")
 	var trace_purify := inv.find_child("FactoryTraceStreams_%d" % id_purify, true, false) as Control
 	if trace_purify != null: await scroll_to(trace_purify)
 	await capture("ammonia-purified")
 
 	var lines_bypass := await verify_factory_detail(inv, id_bypass, "ammonia bypass", expected_bypass)
+	var joined_bypass := "\n".join(lines_bypass)
+	check(not joined_bypass.contains("（CaCO₃" + sep), "single-phase CaCO3 omits phase suffix in ammonia bypass")
 	var trace_bypass := inv.find_child("FactoryTraceStreams_%d" % id_bypass, true, false) as Control
 	if trace_bypass != null: await scroll_to(trace_bypass)
 	await capture("ammonia-bypass")
 
 	var lines_sulfate := await verify_factory_detail(inv, id_sulfate, "sulfate", expected_sulfate)
+	var joined_sulfate := "\n".join(lines_sulfate)
+	for pkey in ["gas", "liquid", "aqueous", "solid"]:
+		check(not joined_sulfate.contains(sep + tr("regional_inventory.phase." + pkey)), "sulfate has no multi-phase species so omits phase suffix (%s)" % pkey)
 	var trace_sulfate := inv.find_child("FactoryTraceStreams_%d" % id_sulfate, true, false) as Control
 	if trace_sulfate != null: await scroll_to(trace_sulfate)
 	await capture("sulfate")

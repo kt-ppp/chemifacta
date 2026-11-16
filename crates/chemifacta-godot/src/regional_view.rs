@@ -714,31 +714,68 @@ mod tests {
                 Chemical::new("HSO4-", Phase::Aqueous).unwrap(),
                 Micrograms(500_000),
             ),
+            (
+                Chemical::new("H2O", Phase::Liquid).unwrap(),
+                Micrograms(50_000_000_000),
+            ),
+            (
+                Chemical::new("H2O", Phase::Gas).unwrap(),
+                Micrograms(5_000_000_000),
+            ),
+            (
+                Chemical::new("SO2", Phase::Gas).unwrap(),
+                Micrograms(4_000_000_000),
+            ),
+            (
+                Chemical::new("NOHSO4", Phase::Solid).unwrap(),
+                Micrograms(2_000_000_000),
+            ),
+            (
+                Chemical::new("NaHSO4", Phase::Solid).unwrap(),
+                Micrograms(1_500_000_000),
+            ),
+            (
+                Chemical::new("FeS2", Phase::Solid).unwrap(),
+                Micrograms(1_000_000_000),
+            ),
+            (
+                Chemical::new("C", Phase::Solid).unwrap(),
+                Micrograms(800_000_000),
+            ),
         ])
         .unwrap();
         let rows = stock_rows(&stock);
-        assert_eq!(rows.len(), 8);
-        // Sorted descending by mass.
-        assert_eq!(rows[0]["component"], "CaCO3");
-        assert_eq!(rows[0]["charge"], 0);
-        assert_eq!(rows[0]["phase"], "solid");
-        assert_eq!(rows[1]["component"], "Mg(OH)2");
+        assert_eq!(rows.len(), 15);
+        // Sorted descending by mass, keeping distinct phases of H2O.
+        assert_eq!(rows[0]["component"], "H2O");
+        assert_eq!(rows[0]["phase"], "liquid");
+        assert_eq!(rows[1]["component"], "CaCO3");
         assert_eq!(rows[1]["charge"], 0);
         assert_eq!(rows[1]["phase"], "solid");
-        assert_eq!(rows[2]["component"], "Ca");
-        assert_eq!(rows[2]["charge"], 2);
-        assert_eq!(rows[2]["phase"], "aqueous");
-        assert_eq!(rows[3]["component"], "SO4");
-        assert_eq!(rows[3]["charge"], -2);
-        assert_eq!(rows[3]["phase"], "aqueous");
-        assert_eq!(rows[4]["component"], "OH");
-        assert_eq!(rows[4]["charge"], -1);
-        assert_eq!(rows[5]["component"], "HCO3");
-        assert_eq!(rows[5]["charge"], -1);
-        assert_eq!(rows[6]["component"], "NH4");
-        assert_eq!(rows[6]["charge"], 1);
-        assert_eq!(rows[7]["component"], "HSO4");
-        assert_eq!(rows[7]["charge"], -1);
+        assert_eq!(rows[2]["component"], "Mg(OH)2");
+        assert_eq!(rows[2]["charge"], 0);
+        assert_eq!(rows[2]["phase"], "solid");
+        assert_eq!(rows[3]["component"], "H2O");
+        assert_eq!(rows[3]["phase"], "gas");
+        assert_eq!(rows[4]["component"], "SO2");
+        assert_eq!(rows[5]["component"], "NOHSO4");
+        assert_eq!(rows[6]["component"], "NaHSO4");
+        assert_eq!(rows[7]["component"], "FeS2");
+        assert_eq!(rows[8]["component"], "C");
+        assert_eq!(rows[9]["component"], "Ca");
+        assert_eq!(rows[9]["charge"], 2);
+        assert_eq!(rows[9]["phase"], "aqueous");
+        assert_eq!(rows[10]["component"], "SO4");
+        assert_eq!(rows[10]["charge"], -2);
+        assert_eq!(rows[10]["phase"], "aqueous");
+        assert_eq!(rows[11]["component"], "OH");
+        assert_eq!(rows[11]["charge"], -1);
+        assert_eq!(rows[12]["component"], "HCO3");
+        assert_eq!(rows[12]["charge"], -1);
+        assert_eq!(rows[13]["component"], "NH4");
+        assert_eq!(rows[13]["charge"], 1);
+        assert_eq!(rows[14]["component"], "HSO4");
+        assert_eq!(rows[14]["charge"], -1);
 
         // Verify formula_parts agrees with Formula::parse charge_number for every chemical.
         for c in stock.entries().keys() {
@@ -750,6 +787,7 @@ mod tests {
 
     #[test]
     fn factory_streams_are_sorted_merged_and_never_leak_hill_formulas() {
+        use chemifacta_core::ammonia_recovery::RecoveryConditions;
         use chemifacta_core::brine_purification::{PurificationMethod, PurificationSettings};
         use chemifacta_economy::{
             Economy, LedgerCategory, LedgerRegion,
@@ -786,12 +824,16 @@ mod tests {
             .unwrap();
 
         let bundled = PurificationSettings::bundled().unwrap();
+        let solvay_settings = SodaSettings {
+            ammonia_recovery_conditions: Some(RecoveryConditions::default()),
+            ..SodaSettings::default()
+        };
         let id_bypass = runtime
             .build_with_purification_in(
                 &mut region,
                 shore,
                 SodaRoute::Solvay,
-                SodaSettings::default(),
+                solvay_settings.clone(),
                 FactorySize::Pilot,
                 1.0,
                 None,
@@ -808,7 +850,7 @@ mod tests {
                 &mut region,
                 shore,
                 SodaRoute::Solvay,
-                SodaSettings::default(),
+                solvay_settings,
                 FactorySize::Pilot,
                 1.0,
                 None,
@@ -848,8 +890,11 @@ mod tests {
         let view = industry_view(Some(&runtime), &empty, None).unwrap();
         let forbidden = [
             "CCaO3", "H2MgO2", "CHO3", "HO4S", "O4S", "H3N", "H4N", "ClH", "ClNa", "CNa2O3",
-            "Na2O4S", "H2O4S", "HNaO4S", "O2S",
+            "Na2O4S", "H2O4S", "HNaO4S", "O2S", "HNO5S",
         ];
+        let mut ammonia_h2o_phases = BTreeSet::new();
+        let mut ammonia_nh3_phases = BTreeSet::new();
+        let mut acid_components = BTreeSet::new();
         for id in [id_bypass, id_purify, id_leblanc, id_acid] {
             let f = view["factories"]
                 .as_array()
@@ -878,11 +923,18 @@ mod tests {
             // No duplicate (component, charge, phase) in emissions.
             let mut seen = BTreeSet::new();
             for row in f["emissions"].as_array().unwrap() {
-                let key = (
-                    row["component"].as_str().unwrap().to_owned(),
-                    row["charge"].as_i64().unwrap(),
-                    row["phase"].as_str().unwrap().to_owned(),
-                );
+                let comp = row["component"].as_str().unwrap().to_owned();
+                let phase = row["phase"].as_str().unwrap().to_owned();
+                if id == id_purify && comp == "H2O" {
+                    ammonia_h2o_phases.insert(phase.clone());
+                }
+                if id == id_purify && comp == "NH3" {
+                    ammonia_nh3_phases.insert(phase.clone());
+                }
+                if id == id_acid {
+                    acid_components.insert(comp.clone());
+                }
+                let key = (comp, row["charge"].as_i64().unwrap(), phase);
                 assert!(
                     seen.insert(key.clone()),
                     "duplicate emission {key:?} in {id}"
@@ -897,6 +949,20 @@ mod tests {
                     "duplicate input {label} in {id}"
                 );
             }
+        }
+        assert_eq!(
+            ammonia_h2o_phases,
+            BTreeSet::from(["gas".to_owned(), "liquid".to_owned()])
+        );
+        assert_eq!(
+            ammonia_nh3_phases,
+            BTreeSet::from(["aqueous".to_owned(), "gas".to_owned()])
+        );
+        for expected in ["N2", "O2", "NaHSO4", "NO2", "NO", "N2O"] {
+            assert!(
+                acid_components.contains(expected),
+                "lead chamber emissions contain {expected}"
+            );
         }
     }
 }

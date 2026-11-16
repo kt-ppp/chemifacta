@@ -48,7 +48,25 @@ const SPECIES_KEYS := {
 	"CO3|-2": "regional_inventory.species.co3_ion",
 	"HCO3|-1": "regional_inventory.species.hco3_ion",
 	"OH|-1": "regional_inventory.species.oh_ion",
+	"C|0": "regional_inventory.species.c",
+	"HSO4|-1": "regional_inventory.species.hso4_ion",
+	"N2|0": "regional_inventory.species.n2",
+	"O2|0": "regional_inventory.species.o2",
+	"NaHSO4|0": "regional_inventory.species.nahso4",
+	"NO2|0": "regional_inventory.species.no2",
+	"NO|0": "regional_inventory.species.no",
+	"N2O|0": "regional_inventory.species.n2o",
+	"SO2|0": "regional_inventory.species.so2",
+	"NOHSO4|0": "regional_inventory.species.nohso4",
+	"FeS2|0": "RUST_REGIONAL_MATERIAL_PYRITE",
 	"Fe2O3|0": "regional_inventory.cinder",
+}
+## UI2.1: phase suffixes shown only when the same substance appears in 2+ phases in one list.
+const PHASE_KEYS := {
+	"gas": "regional_inventory.phase.gas",
+	"liquid": "regional_inventory.phase.liquid",
+	"aqueous": "regional_inventory.phase.aqueous",
+	"solid": "regional_inventory.phase.solid",
 }
 var selected_factory := -1
 ## Planet region of this panel: 0 follows 「表示中の地域」 (the region screens);
@@ -153,10 +171,12 @@ func refresh() -> void:
 				factory_details.add_child(limestone)
 		var input_streams := stream_rows(factory.get("inputs", []))
 		var emission_streams := stream_rows(factory.get("emissions", []))
+		var multi_phases := multi_phase_keys(emission_streams.visible)
 		for stream: Dictionary in input_streams.visible:
 			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_3") % [stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
 		for stream: Dictionary in emission_streams.visible:
-			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_4") % [stream_name(stream), quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
+			var species_key := "%s|%d" % [str(stream.get("component", "")), int(stream.get("charge", 0))]
+			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_4") % [stream_name(stream, multi_phases.has(species_key)), quantity(float(stream.get("kg_per_day", 0)))], "NoteLabel", true))
 		var trace_count := int(input_streams.trace_count) + int(emission_streams.trace_count)
 		if trace_count > 0:
 			var trace_label := View.label(tr("regional_inventory.refresh.trace_streams") % trace_count, "NoteLabel", true)
@@ -403,7 +423,7 @@ static func supply_lines(supplies: Array, city: String) -> Array[String]:
 		if not line.is_empty() and not lines.has(line): lines.append(line)
 	return lines
 
-static func stream_name(stream: Dictionary) -> String:
+static func stream_name(stream: Dictionary, show_phase: bool = false) -> String:
 	# CH1c-2 (design 倉庫の品目): 「硝石」 and 「焼鉱（酸化鉄）」.
 	var material := str(stream.get("material", ""))
 	if not material.is_empty():
@@ -416,9 +436,33 @@ static func stream_name(stream: Dictionary) -> String:
 	# Ions (non-zero charge) match only aqueous species so neutral solids/gases never collide.
 	var phase_ok := (charge == 0) or phase.is_empty() or phase == "aqueous"
 	var species_key := "%s|%d" % [component, charge]
-	if phase_ok and SPECIES_KEYS.has(species_key):
-		return str(TranslationServer.translate(SPECIES_KEYS[species_key]))
-	return Formula.format_formula(component, charge)
+	var display := str(TranslationServer.translate(SPECIES_KEYS[species_key])) if phase_ok and SPECIES_KEYS.has(species_key) else Formula.format_formula(component, charge)
+	if show_phase and PHASE_KEYS.has(phase):
+		var phase_word := str(TranslationServer.translate(PHASE_KEYS[phase]))
+		var sep := str(TranslationServer.translate("planet.list_separator"))
+		if display.ends_with("）"):
+			return display.left(-1) + sep + phase_word + "）"
+		return display + "（" + phase_word + "）"
+	return display
+
+## Species keys (`component|charge`) present in 2+ distinct phases in `streams`.
+static func multi_phase_keys(streams: Array) -> Dictionary:
+	var phases_by_key: Dictionary = {}
+	for stream: Dictionary in streams:
+		if not str(stream.get("material", "")).is_empty():
+			continue
+		var phase := str(stream.get("phase", ""))
+		if not PHASE_KEYS.has(phase):
+			continue
+		var key := "%s|%d" % [str(stream.get("component", "")), int(stream.get("charge", 0))]
+		if not phases_by_key.has(key):
+			phases_by_key[key] = {}
+		phases_by_key[key][phase] = true
+	var multi: Dictionary = {}
+	for key: String in phases_by_key:
+		if (phases_by_key[key] as Dictionary).size() >= 2:
+			multi[key] = true
+	return multi
 
 ## Sort streams descending by daily mass and fold < 0.005 kg/day rows into trace_count.
 static func stream_rows(streams: Array) -> Dictionary:
@@ -428,7 +472,7 @@ static func stream_rows(streams: Array) -> Dictionary:
 		var kb := float(b.get("kg_per_day", 0.0))
 		if not is_equal_approx(ka, kb):
 			return ka > kb
-		return stream_name(a) < stream_name(b))
+		return stream_name(a, true) < stream_name(b, true))
 	var visible: Array = []
 	var trace_count := 0
 	for stream: Dictionary in sorted:
