@@ -30,6 +30,20 @@ opt-level = 1
 opt-level = 1
 [profile.dev.package.chemifacta-planet]
 opt-level = 1
+[profile.dev.package.chemifacta-world]
+opt-level = 1
+[profile.dev.package.chemifacta-logistics]
+opt-level = 1
+[profile.dev.package.chemifacta-industry]
+opt-level = 1
+[profile.dev.package.chemifacta-lab]
+opt-level = 1
+[profile.dev.package.chemifacta-research]
+opt-level = 1
+[profile.dev.package.chemifacta-godot]
+opt-level = 1
+[profile.dev.package.serde_json]
+opt-level = 1
 
 # Cross-crate inlining for shipping builds (measured in docs/perf/PERF2.md).
 [profile.release]
