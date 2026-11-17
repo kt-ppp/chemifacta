@@ -7,6 +7,7 @@ use chemifacta_process::{
 fn settings() -> SodaSettings {
     SodaSettings {
         brine_purification: Some(BrinePurificationDesign {
+            dissolved_salt: false,
             impurities_kg_per_kg_nacl: [
                 ("MgCl2", 17.84 / 52.628),
                 ("CaCl2", 9.812 / 52.628),

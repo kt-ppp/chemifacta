@@ -8,5 +8,6 @@ mod proc4;
 mod proc5;
 mod process;
 mod r3a;
+mod salt1b3;
 mod saltworks;
 mod soda;

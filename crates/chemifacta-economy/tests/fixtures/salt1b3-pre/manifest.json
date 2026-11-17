@@ -1,0 +1,21 @@
+{
+  "source_commit": "5e8b516 (main after SALT1b-2, before SALT1b-3)",
+  "scenario": "region 1 (seed 0x4348454d) fully surveyed; a sulfate works (PILOT 0.25) at the city on the merchant's salt and a saltworks (PILOT 1, solar 0.85 washed and dried) at the lake shore's site; 8 days",
+  "files": {
+    "world-salt1b2.json": {
+      "original_bytes": 258671,
+      "packed_bytes": 200706,
+      "sha256": "f4c2caf97f034b2fd1b5d328176c2e1a3e40abe46212840abf3d217c0bbcd430"
+    },
+    "runtime-salt1b2.json": {
+      "original_bytes": 665452,
+      "packed_bytes": 412392,
+      "sha256": "b925badcd5bdacdd0a28ce4cf80bd2cedb3ad673509c74b96e5bf0a175d077c8"
+    },
+    "economy-salt1b2.json": {
+      "original_bytes": 6373,
+      "packed_bytes": 3244,
+      "sha256": "153cd6c736477697138a51afee1f862c66dab03d766f7c6fe282bb04c161909d"
+    }
+  }
+}

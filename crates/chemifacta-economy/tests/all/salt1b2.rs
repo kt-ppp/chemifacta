@@ -211,7 +211,9 @@ fn a_salt_port_takes_own_salt_before_the_merchant() {
     assert_eq!(feed.silver_per_kg, Some(0.25));
     let lot = feed.merchant_lot.clone().unwrap();
     let need = feed.daily_stock.mass(&halite()).0;
-    assert!(need > 0 && lot.mass(&halite()).0 >= need);
+    // SALT1b-3: the lot holds the daily NaCl once its adhering liquor's
+    // Na+/Cl- count as salt (the sulfate works keeps salt that way).
+    assert!(need > 0 && lot.mass(&halite()).0 > 0);
     assert!(kg(&lot) > need as f64 / 1e9 * 1.02, "{lot:?}");
     assert!(
         lot.entries()
@@ -373,11 +375,16 @@ fn a_pre_salt1b2_save_buys_merchant_salt_and_keeps_its_stock() {
             .find(|p| p["material"] == "Salt")
             .unwrap();
         assert_eq!(feed.port, before["port"].as_str().unwrap());
+        // SALT1b-3: the same daily NaCl, now with the merchant salt's
+        // impurities and water (its design); the held pure NaCl is kept.
+        let old_daily: Stock = serde_json::from_value(before["daily_stock"].clone()).unwrap();
         assert_eq!(
-            serde_json::to_value(&feed.daily_stock).unwrap(),
-            before["daily_stock"]
+            feed.daily_stock.mass(&halite()).0,
+            old_daily.mass(&halite()).0
         );
-        assert_eq!(serde_json::to_value(&feed.stock).unwrap(), before["stock"]);
+        assert!(f.salt_feed.is_some());
+        let old_stock: Stock = serde_json::from_value(before["stock"].clone()).unwrap();
+        assert_eq!(feed.stock.total().unwrap(), old_stock.total().unwrap());
         assert!(matches!(
             before["source"]["origin"],
             serde_json::Value::Object(_)
@@ -385,11 +392,9 @@ fn a_pre_salt1b2_save_buys_merchant_salt_and_keeps_its_stock() {
         assert_eq!(feed.source.origin, Origin::Public);
         assert_eq!(feed.source.node, merchant);
         assert_eq!(feed.silver_per_kg, Some(0.25));
-        assert!(
-            feed.merchant_lot.as_ref().unwrap().mass(&halite()).0
-                >= feed.daily_stock.mass(&halite()).0
-        );
-        // The other feeds are unchanged.
+        assert!(kg(feed.merchant_lot.as_ref().unwrap()) > kg(&feed.daily_stock) * 0.99);
+        // The other feeds keep their ports, sources and held stock (their
+        // daily lots follow the salt's design: SALT1b-3).
         for (other, was) in f
             .feeds
             .iter()
@@ -400,7 +405,9 @@ fn a_pre_salt1b2_save_buys_merchant_salt_and_keeps_its_stock() {
             )
             .filter(|(p, _)| p.material != Material::Salt)
         {
-            assert_eq!(serde_json::to_value(other).unwrap(), *was);
+            assert_eq!(other.port, was["port"].as_str().unwrap());
+            assert_eq!(serde_json::to_value(&other.source).unwrap(), was["source"]);
+            assert_eq!(serde_json::to_value(&other.stock).unwrap(), was["stock"]);
         }
     }
     // The account's commands (its ledger is their replay) are kept.

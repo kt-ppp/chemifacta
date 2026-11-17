@@ -80,7 +80,6 @@ var brine_note: Label
 ## The map of the last soda comparison (the lead chamber reuses it).
 var map_data: Dictionary = {}
 var _choice_selection := -1
-var brine_comparison_note: Label
 const CAPACITY_FACTORS := [0.1, 0.25, 0.5, 1.0]
 ## OPS1 water body codes of the intake choices -> catalog keys.
 const INTAKE_KINDS := {"river": "factory_operation.intake.river", "lake": "factory_operation.intake.lake"}
@@ -373,7 +372,6 @@ func _sync_route() -> void:
 	elif not lead and map != null and route_filter != null: map.set_flow_filter(str(View.value(route_filter)))
 	if notice != null: notice.text = tr("location_study.build_ui.notice_acid") if lead else tr("location_study.build_ui.notice")
 	if comparison != null: comparison.visible = not lead
-	if brine_comparison_note != null: brine_comparison_note.visible = not lead and route != null and View.value(route) == "both"
 	if lead: stage_key = "lead"
 	elif stage_key == "lead": stage_key = "after"
 
@@ -481,10 +479,6 @@ func _build_details(parent: Node) -> void:
 	rows.add_child(View.label(tr("location_study.build_details.label"), "SectionTitle"))
 	flow_details = View.label("", "NoteLabel", true)
 	rows.add_child(flow_details)
-	brine_comparison_note = View.label(tr("location_study.brine_comparison_note"), "MutedLabel", true)
-	brine_comparison_note.name = "LocationBrineComparisonNote"
-	brine_comparison_note.visible = route != null and View.value(route) == "both"
-	panel.add_child(brine_comparison_note)
 
 ## R3c.1: the column's scroll bar drawn 8 px wide (the theme's scroll bar
 ## styles have no width of their own, so a long column, such as the

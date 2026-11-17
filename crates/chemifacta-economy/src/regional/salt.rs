@@ -465,6 +465,74 @@ fn seawater_tonne() -> Result<Stock> {
     Ok(Stock::new(entries)?)
 }
 
+/// The lake's water node of `environment` at the boundary (decision 4a).
+pub(super) fn lake_brine_in(environment: &Environment, region: &Region) -> Result<LakeBrine> {
+    let node = environment
+        .lake_node()
+        .ok_or_else(|| error("missing lake"))?;
+    lake_brine(
+        &environment.water_nodes()[&node].stock,
+        region_temperature_k(region),
+    )
+}
+/// The city merchant's traditional salt (decisions 2-4c): the raked crust
+/// of a partitioned lake, else the lake's brine (a lake above the
+/// fresh-water limit) boiled under the traditional settings, at the salt
+/// price; without either, imported traditional sea salt at
+/// `prices.imported_salt_per_kg` (None without prices: no merchant salt).
+pub(super) fn merchant_salt_in(
+    environment: &Environment,
+    region: &Region,
+    prices: Option<MerchantPrices>,
+) -> Result<Option<MerchantSalt>> {
+    let lake = lake_brine_in(environment, region)?;
+    let climate = region_climate(region);
+    // A fresh lake (OPS1's fresh-water limit: a water intake, not a
+    // brine) gives no traditional salt: its merchant imports.
+    let fresh = dissolved_mg_per_kg(&lake.liquor)?
+        <= OperationSettings::bundled()?.fresh_water_max_dissolved_mg_per_kg;
+    let local = match &lake.crust {
+        Some((crust, liquor)) => raked_crust_salt(crust, liquor)?,
+        None if !fresh && lake.liquor.water_mass().0 > 0 => {
+            traditional_boiled_salt(&natural_brine(&lake.liquor)?, &climate)?
+        }
+        None => None,
+    };
+    if let Some(template) = local {
+        return Ok(Some(MerchantSalt {
+            template,
+            silver_per_kg: bundled_costs()?.salt_per_kg,
+        }));
+    }
+    let Some(prices) = prices else {
+        return Ok(None);
+    };
+    Ok(
+        traditional_boiled_salt(&seawater_tonne()?, &climate)?.map(|template| MerchantSalt {
+            template,
+            silver_per_kg: prices.imported_salt_per_kg,
+        }),
+    )
+}
+/// SALT1b-3 (decision 1 (A), [simplification]: the grade of the merchant's
+/// traditional salt is common knowledge of the trade): the sulfate route's
+/// salt design of the city merchant's salt for a site study over
+/// `environment`: the local traditional salt, or the imported sea salt
+/// where the lake gives none (its composition does not depend on its price,
+/// so no freight is needed here). None only where neither makes halite.
+pub fn merchant_salt_feed_design(
+    environment: &Environment,
+    region: &Region,
+) -> Result<Option<chemifacta_process::soda::SaltFeedDesign>> {
+    merchant_salt_in(
+        environment,
+        region,
+        Some(MerchantPrices::with_import_freight(0.0)?),
+    )?
+    .map(|m| sulfate_salt_design(&m.template))
+    .transpose()
+}
+
 /// SALT1b-2: the city merchant's salt (decisions 2-4c): a template per
 /// kilogram of halite and its price per kg of the (wet) salt.
 #[derive(Debug, Clone, PartialEq)]
@@ -494,54 +562,16 @@ pub(super) enum OwnSaltSource {
 impl RegionalIndustry {
     /// The lake's water node at the boundary (decision 4a).
     pub(super) fn lake_brine_view(&self, region: &Region) -> Result<LakeBrine> {
-        let node = self
-            .environment
-            .lake_node()
-            .ok_or_else(|| error("missing lake"))?;
-        lake_brine(
-            &self.environment.water_nodes()[&node].stock,
-            region_temperature_k(region),
-        )
+        lake_brine_in(&self.environment, region)
     }
     /// The city merchant's traditional salt of this region (decisions 2-4c):
-    /// the raked crust of a partitioned lake, else the lake's brine (a lake
-    /// above the fresh-water limit) boiled under the traditional settings,
-    /// at the salt price; without either,
-    /// imported traditional sea salt at `prices.imported_salt_per_kg` (None
-    /// without prices: no merchant salt).
+    /// see `merchant_salt_in`.
     pub(super) fn merchant_salt(
         &self,
         region: &Region,
         prices: Option<MerchantPrices>,
     ) -> Result<Option<MerchantSalt>> {
-        let lake = self.lake_brine_view(region)?;
-        let climate = region_climate(region);
-        // A fresh lake (OPS1's fresh-water limit: a water intake, not a
-        // brine) gives no traditional salt: its merchant imports.
-        let fresh = dissolved_mg_per_kg(&lake.liquor)?
-            <= OperationSettings::bundled()?.fresh_water_max_dissolved_mg_per_kg;
-        let local = match &lake.crust {
-            Some((crust, liquor)) => raked_crust_salt(crust, liquor)?,
-            None if !fresh && lake.liquor.water_mass().0 > 0 => {
-                traditional_boiled_salt(&natural_brine(&lake.liquor)?, &climate)?
-            }
-            None => None,
-        };
-        if let Some(template) = local {
-            return Ok(Some(MerchantSalt {
-                template,
-                silver_per_kg: bundled_costs()?.salt_per_kg,
-            }));
-        }
-        let Some(prices) = prices else {
-            return Ok(None);
-        };
-        Ok(
-            traditional_boiled_salt(&seawater_tonne()?, &climate)?.map(|template| MerchantSalt {
-                template,
-                silver_per_kg: prices.imported_salt_per_kg,
-            }),
-        )
+        merchant_salt_in(&self.environment, region, prices)
     }
     /// SALT1b-2: the city merchant's salt holding `halite_kg` of halite and
     /// its price per kg of the (wet) lot (None: the merchant sells none here
@@ -563,25 +593,25 @@ impl RegionalIndustry {
         let lot = salt_lot(&merchant.template, (halite_kg * 1e9).round() as u128)?;
         Ok(Some((lot, merchant.silver_per_kg)))
     }
-    /// Own salt holding `need` micrograms of halite now, in the order it is
-    /// used: the saltworks' warehouses by factory id, then the depot.
-    pub(super) fn own_salt_sources(&self, need: u128) -> Result<Vec<OwnSaltSource>> {
-        let halite = halite()?;
+    /// Own salt holding `need` of a salt port's measure (`SaltPort`) now,
+    /// in the order it is used: the saltworks' warehouses by factory id,
+    /// then the depot.
+    pub(super) fn own_salt_sources(
+        &self,
+        port: SaltPort,
+        need: u128,
+    ) -> Result<Vec<OwnSaltSource>> {
         let mut sources = Vec::new();
         for (id, f) in &self.factories {
             if f.product() == FactoryProduct::Salt
-                && self
-                    .warehouse
-                    .get(id)
-                    .is_some_and(|w| w.mass(&halite).0 >= need)
+                && let Some(w) = self.warehouse.get(id)
+                && port.measure(w)? >= need
             {
                 sources.push(OwnSaltSource::Warehouse { factory: *id });
             }
         }
-        if self
-            .depot
-            .get(Material::Salt.cargo())
-            .is_some_and(|d| d.mass(&halite).0 >= need)
+        if let Some(d) = self.depot.get(Material::Salt.cargo())
+            && port.measure(d)? >= need
         {
             sources.push(OwnSaltSource::Depot);
         }
@@ -600,12 +630,14 @@ impl RegionalIndustry {
         closed: &std::collections::BTreeSet<chemifacta_logistics::LinkId>,
     ) -> Result<OwnSalt> {
         let feed = &factory.feeds[index];
-        let halite = halite()?;
-        let need = feed.daily_stock.mass(&halite).0;
+        let Some(port) = SaltPort::of(feed) else {
+            return Ok(OwnSalt::NotAvailable);
+        };
+        let need = port.need(&feed.daily_stock)?;
         if need == 0 {
             return Ok(OwnSalt::NotAvailable);
         }
-        for source in self.own_salt_sources(need)? {
+        for source in self.own_salt_sources(port, need)? {
             let (from, stock) = match source {
                 OwnSaltSource::Warehouse { factory: w } => {
                     (self.factories[&w].site, self.warehouse[&w].clone())
@@ -615,8 +647,7 @@ impl RegionalIndustry {
                     self.depot[Material::Salt.cargo()].clone(),
                 ),
             };
-            let lot = portion(&stock, need, stock.mass(&halite).0)?;
-            ensure(lot.mass(&halite).0 == need, "own salt lot")?;
+            let lot = port.portion(&stock, &feed.daily_stock)?;
             let mut remaining = stock;
             subtract(&mut remaining, &lot)?;
             let (transport, transit) = if from == factory.site {
@@ -922,7 +953,6 @@ impl RegionalIndustry {
             .ok_or(RegionalError::MissingSource(Material::Salt))?;
         let topology = self.planning_topology(region)?;
         let costs = bundled_costs()?;
-        let halite = halite()?;
         for (id, i) in ports {
             let f = &self.factories[&id];
             let feed = &f.feeds[i];
@@ -962,10 +992,8 @@ impl RegionalIndustry {
             next.source = terminal;
             next.route = route;
             next.silver_per_kg = Some(merchant.silver_per_kg);
-            next.merchant_lot = Some(salt_lot(
-                &merchant.template,
-                next.daily_stock.mass(&halite).0,
-            )?);
+            let port = SaltPort::of(&next).ok_or_else(|| error("salt feed port"))?;
+            next.merchant_lot = Some(port.lot(&merchant.template, &next.daily_stock)?);
             let new = purchase_cost(&next, costs)?
                 .checked_add(next.route.cost_microcredits.div_ceil(1_000_000))
                 .ok_or_else(|| error("operating cost overflow"))?;
@@ -1048,5 +1076,481 @@ mod tests {
             view.liquor,
             basin_runtime.environment.water_nodes()[&basin_node].stock
         );
+    }
+}
+
+/// SALT1b-3: the salt ports and how a lot is measured and kept there.
+/// `Neutral`: the sulfate route's `salt-intake:feed`, kept as neutral
+/// anhydrous salts and water (`neutral_salt_stock`), measured by its NaCl.
+/// `Dissolved`: an ammonia works' `salt-dissolver:feed`, kept as ions
+/// (`dissolved_salt_stock`; its water joins the dissolving water), measured
+/// by its sodium.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SaltPort {
+    Neutral,
+    Dissolved,
+}
+pub(super) const SALT_INTAKE_PORT: &str = "salt-intake:feed";
+pub(super) const SALT_DISSOLVER_PORT: &str = "salt-dissolver:feed";
+pub(super) const DISSOLVING_WATER_PORT: &str = "dissolving-water-intake:feed";
+impl SaltPort {
+    pub(super) fn of(feed: &Feed) -> Option<Self> {
+        (feed.material == Material::Salt)
+            .then(|| Self::from_port(&feed.port))
+            .flatten()
+    }
+    pub(super) fn from_port(port: &str) -> Option<Self> {
+        match port {
+            SALT_INTAKE_PORT => Some(Self::Neutral),
+            SALT_DISSOLVER_PORT => Some(Self::Dissolved),
+            _ => None,
+        }
+    }
+    /// The port's measure of any salt lot (ug).
+    pub(super) fn measure(self, stock: &Stock) -> Result<u128> {
+        if stock.entries().is_empty() {
+            return Ok(0);
+        }
+        Ok(match self {
+            Self::Neutral => neutral_salt_stock(stock)?.mass(&halite()?).0,
+            Self::Dissolved => {
+                dissolved_salt_stock(stock)?
+                    .0
+                    .mass(&Chemical::new("Na+", Phase::Aqueous)?)
+                    .0
+            }
+        })
+    }
+    /// What one daily lot needs of the measure.
+    pub(super) fn need(self, daily: &Stock) -> Result<u128> {
+        Ok(match self {
+            Self::Neutral => daily.mass(&halite()?).0,
+            Self::Dissolved => daily.mass(&Chemical::new("Na+", Phase::Aqueous)?).0,
+        })
+    }
+    /// The salt as the port holds it (neutral salts and water, or the
+    /// dissolved ions; their water goes to the dissolving-water port).
+    fn form(self, stock: &Stock) -> Result<Stock> {
+        match self {
+            Self::Neutral => neutral_salt_stock(stock),
+            Self::Dissolved => Ok(dissolved_salt_stock(stock)?.0),
+        }
+    }
+    /// SALT1b-3: whether `lot`, as the port holds it, covers every species
+    /// of `daily` that `source` holds (the ug rounding of the conversion
+    /// could otherwise leave a trace short and re-solve the works' design,
+    /// as PROC5's trace rule does, for no change of composition).
+    fn covers(self, lot: &Stock, daily: &Stock, source: &Stock) -> Result<bool> {
+        let held = self.form(lot)?;
+        Ok(daily
+            .entries()
+            .iter()
+            .filter(|(c, _)| source.mass(c).0 > 0)
+            .all(|(c, m)| held.mass(c).0 >= m.0))
+    }
+    /// The part of `stock` holding at least the daily lot's measure (every
+    /// species in the same proportion), and every species of `daily` the
+    /// stock holds, unless that takes more than 0.01 % beyond the measure
+    /// (a stock of another composition: its design is re-solved).
+    pub(super) fn portion(self, stock: &Stock, daily: &Stock) -> Result<Stock> {
+        let need = self.need(daily)?;
+        let have = self.measure(stock)?;
+        ensure(have >= need && need > 0, "own salt lot")?;
+        let source = self.form(stock)?;
+        let cap = need + need / 10_000;
+        let mut take = need;
+        loop {
+            let lot = portion(stock, take, have)?;
+            if take == have
+                || (self.measure(&lot)? >= need
+                    && (take >= cap || self.covers(&lot, daily, &source)?))
+            {
+                return Ok(lot);
+            }
+            take = (take + 1 + need / 1_000_000).min(have);
+        }
+    }
+    /// A lot of `template` (any salt) holding at least the daily lot's
+    /// measure, and every species of `daily` the template holds unless that
+    /// takes more than 0.01 % beyond the measure (as `portion`).
+    pub(super) fn lot(self, template: &Stock, daily: &Stock) -> Result<Stock> {
+        let need = self.need(daily)?;
+        let per = self.measure(template)?;
+        ensure(per > 0 && need > 0, "salt template")?;
+        let source = self.form(template)?;
+        let cap = need + need / 10_000;
+        let mut scaled = need;
+        loop {
+            let lot = Stock::new(
+                template
+                    .entries()
+                    .iter()
+                    .map(|(c, m)| {
+                        Ok((
+                            c.clone(),
+                            Micrograms(
+                                m.0.checked_mul(scaled)
+                                    .ok_or_else(|| error("salt lot overflow"))?
+                                    .div_ceil(per),
+                            ),
+                        ))
+                    })
+                    .collect::<Result<Vec<_>>>()?,
+            )?;
+            if self.measure(&lot)? >= need
+                && (scaled >= cap || self.covers(&lot, daily, &source)?)
+            {
+                return Ok(lot);
+            }
+            scaled += 1 + need / 1_000_000;
+        }
+    }
+}
+
+/// Element amounts (mol) of the salt elements of a stock.
+fn salt_elements(stock: &Stock) -> Result<BTreeMap<&'static str, f64>> {
+    let model = saltworks_model()?;
+    let mut out = BTreeMap::new();
+    for (s, n) in stock_mixture(stock)?.amounts() {
+        for (symbol, count) in s.formula().composition() {
+            let key = match symbol.as_str() {
+                "Na" => "Na",
+                "K" => "K",
+                "Mg" => "Mg",
+                "Ca" => "Ca",
+                "S" => "S",
+                "Cl" => "Cl",
+                _ => continue,
+            };
+            *out.entry(key).or_insert(0.0) += n.0 * f64::from(*count);
+        }
+    }
+    let _ = model;
+    Ok(out)
+}
+
+/// `entries` (formula, phase, mol) as an integer stock whose total is exactly
+/// `total`: each rounded to the microgram, the remainder `H2O(l)` (the lot's
+/// water and the traces of other species), or taken from the largest entry
+/// if the rounding overshoots. A bookkeeping change of form only.
+fn exact_stock(entries: &[(&str, Phase, f64)], total: u128) -> Result<Stock> {
+    let model = saltworks_model()?;
+    let mut out: Vec<(Chemical, u128)> = Vec::new();
+    for (f, p, mol) in entries {
+        if *mol <= 0.0 {
+            continue;
+        }
+        let ug = (mol * model.molar_mass(f)? * 1e9).round();
+        ensure(ug.is_finite() && ug >= 0.0, "salt bookkeeping")?;
+        if ug > 0.0 {
+            out.push((Chemical::new(f, *p)?, ug as u128));
+        }
+    }
+    let assigned: u128 = out.iter().map(|(_, m)| *m).sum();
+    if assigned <= total {
+        if total > assigned {
+            out.push((Chemical::new("H2O", Phase::Liquid)?, total - assigned));
+        }
+    } else {
+        let over = assigned - total;
+        let largest = out
+            .iter_mut()
+            .max_by_key(|(_, m)| *m)
+            .ok_or_else(|| error("salt bookkeeping"))?;
+        ensure(largest.1 > over, "salt bookkeeping")?;
+        largest.1 -= over;
+    }
+    let mut merged: BTreeMap<Chemical, u128> = BTreeMap::new();
+    for (c, m) in out {
+        *merged.entry(c).or_default() += m;
+    }
+    Ok(Stock::new(
+        merged.into_iter().map(|(c, m)| (c, Micrograms(m))),
+    )?)
+}
+
+/// SALT1b-3: a salt lot (any form: crystals, hydrates, adhering liquor) as
+/// the sulfate route keeps it: neutral anhydrous salts paired from its
+/// element totals (sulfate to Ca, then Mg, then Na; K as KCl; the rest of
+/// Mg and Ca as chlorides; the rest of Na as NaCl) and water (all the rest,
+/// with any trace of other species). Mass exact; elements to the microgram.
+pub(super) fn neutral_salt_stock(stock: &Stock) -> Result<Stock> {
+    let total = mass(stock)?;
+    let e = salt_elements(stock)?;
+    let get = |k: &str| e.get(k).copied().unwrap_or(0.0).max(0.0);
+    let caso4 = get("Ca").min(get("S"));
+    let s1 = get("S") - caso4;
+    let mgso4 = get("Mg").min(s1);
+    let s2 = s1 - mgso4;
+    let na2so4 = (get("Na") / 2.0).min(s2);
+    let s = Phase::Solid;
+    exact_stock(
+        &[
+            ("NaCl", s, get("Na") - 2.0 * na2so4),
+            ("KCl", s, get("K")),
+            ("MgCl2", s, get("Mg") - mgso4),
+            ("CaCl2", s, get("Ca") - caso4),
+            ("Na2SO4", s, na2so4),
+            ("MgSO4", s, mgso4),
+            ("CaSO4", s, caso4),
+        ],
+        total,
+    )
+}
+
+/// SALT1b-3: a salt lot dissolved for an ammonia works: its ions (Na+, K+,
+/// Mg2+, Ca2+, SO4^2- from its element totals, Cl- from electroneutrality,
+/// as the sulfate port's neutral salts) and its water (all the rest). Mass
+/// exact. A lot's liquor ions are rounded to the microgram one by one, so
+/// its Cl differs from the neutral amount by that rounding (a scaled lot by
+/// the scaled rounding); counting it as water keeps the ions neutral, so
+/// PROC5's reading of a raw brine (`neutral_brine_stock`) pairs Mg and Ca
+/// as chlorides instead of keeping them as unpaired ions.
+pub(super) fn dissolved_salt_stock(stock: &Stock) -> Result<(Stock, Stock)> {
+    let total = mass(stock)?;
+    let e = salt_elements(stock)?;
+    let get = |k: &str| e.get(k).copied().unwrap_or(0.0).max(0.0);
+    let chloride =
+        (get("Na") + get("K") + 2.0 * get("Mg") + 2.0 * get("Ca") - 2.0 * get("S")).max(0.0);
+    let aq = Phase::Aqueous;
+    let all = exact_stock(
+        &[
+            ("Na+", aq, get("Na")),
+            ("K+", aq, get("K")),
+            ("Mg^2+", aq, get("Mg")),
+            ("Ca^2+", aq, get("Ca")),
+            ("Cl-", aq, chloride),
+            ("SO4^2-", aq, get("S")),
+        ],
+        total,
+    )?;
+    let water = Chemical::new("H2O", Phase::Liquid)?;
+    let w = all.mass(&water).0;
+    let mut ions = all;
+    subtract(&mut ions, &Stock::new([(water.clone(), Micrograms(w))])?)?;
+    Ok((
+        ions,
+        Stock::new(
+            [(water, Micrograms(w))]
+                .into_iter()
+                .filter(|(_, m)| m.0 > 0),
+        )?,
+    ))
+}
+
+/// SALT1b-3: the sulfate route's salt design of a salt (any form), per kg
+/// of its NaCl (None without NaCl).
+/// SALT1b-3: `stock` scaled exactly (whole multiples of every mass) to at
+/// least 1e15 ug, so that a design read from a small template (the
+/// merchant's 1 kg) does not carry the template's microgram rounding into
+/// every daily lot (a 1 kg template converted to neutral salts is good to
+/// about 1e-9 per kg; a 124 kg daily lot would then miss PROC5's rounding
+/// envelope of 32 ug and re-solve the works on its first day).
+fn magnified(stock: &Stock) -> Result<Stock> {
+    let total = mass(stock)?;
+    ensure(total > 0, "salt bookkeeping")?;
+    let k = (1_000_000_000_000_000u128 / total).max(1);
+    Stock::new(
+        stock
+            .entries()
+            .iter()
+            .map(|(c, m)| {
+                Ok((
+                    c.clone(),
+                    Micrograms(
+                        m.0.checked_mul(k)
+                            .ok_or_else(|| error("salt bookkeeping"))?,
+                    ),
+                ))
+            })
+            .collect::<Result<Vec<_>>>()?,
+    )
+    .map_err(Into::into)
+}
+
+pub(super) fn salt_feed_design(
+    stock: &Stock,
+) -> Result<Option<chemifacta_process::soda::SaltFeedDesign>> {
+    if mass(stock)? == 0 {
+        return Ok(None);
+    }
+    let neutral = neutral_salt_stock(&magnified(stock)?)?;
+    let nacl = neutral.mass(&halite()?).0 as f64;
+    if nacl <= 0.0 {
+        return Ok(None);
+    }
+    let mut impurities = BTreeMap::new();
+    for f in chemifacta_process::soda::SALT_FEED_IMPURITIES {
+        let m = neutral.mass(&Chemical::new(f, Phase::Solid)?).0 as f64;
+        if m > 0.0 {
+            impurities.insert(f.to_string(), m / nacl);
+        }
+    }
+    Ok(Some(chemifacta_process::soda::SaltFeedDesign {
+        impurities_kg_per_kg_nacl: impurities,
+        water_kg_per_kg_nacl: neutral.mass(&Chemical::new("H2O", Phase::Liquid)?).0 as f64 / nacl,
+    }))
+}
+
+impl Factory {
+    /// SALT1b-3: put a delivered lot into feed `index`. A salt port keeps its
+    /// own form (`SaltPort`); a dissolver's water joins its dissolving water.
+    /// Every other port merges the lot as it is. Mass exact.
+    pub(super) fn deliver(&mut self, index: usize, lot: &Stock) -> Result<()> {
+        match SaltPort::of(&self.feeds[index]) {
+            Some(SaltPort::Neutral) => {
+                merge(&mut self.feeds[index].stock, &neutral_salt_stock(lot)?)
+            }
+            Some(SaltPort::Dissolved) => {
+                let (ions, water) = dissolved_salt_stock(lot)?;
+                merge(&mut self.feeds[index].stock, &ions)?;
+                let w = self
+                    .feeds
+                    .iter()
+                    .position(|f| f.port == DISSOLVING_WATER_PORT)
+                    .ok_or_else(|| error("dissolver without its water"))?;
+                merge(&mut self.feeds[w].stock, &water)
+            }
+            None => merge(&mut self.feeds[index].stock, lot),
+        }
+    }
+}
+
+/// SALT1b-3: the purification design of an ammonia works dissolving `salt`
+/// (any salt lot) in fresh water under `conditions`.
+pub fn dissolved_salt_design(
+    salt: &Stock,
+    conditions: PurificationSettings,
+) -> Result<chemifacta_process::brine_purification::BrinePurificationDesign> {
+    let (ions, _) = dissolved_salt_stock(&magnified(salt)?)?;
+    let mut design = brine::design_from_stock_with(&ions, conditions)?;
+    design.dissolved_salt = true;
+    Ok(design)
+}
+/// SALT1b-3: the sulfate route's salt design of `salt` (any salt lot).
+pub fn sulfate_salt_design(salt: &Stock) -> Result<chemifacta_process::soda::SaltFeedDesign> {
+    salt_feed_design(salt)?.ok_or(RegionalError::MissingSource(Material::Salt))
+}
+
+impl RegionalIndustry {
+    /// SALT1b-3: the sulfate route's salt design of the city merchant's salt
+    /// from today's lake of this runtime (decision 1 (A)); the site study of
+    /// a region whose lake belongs to the runtime reads it here (the region's
+    /// own lake is then empty, `Region::delegate_water`).
+    pub fn merchant_salt_feed_design_now(
+        &self,
+        region: &Region,
+    ) -> Result<Option<chemifacta_process::soda::SaltFeedDesign>> {
+        merchant_salt_feed_design(&self.environment, region)
+    }
+    /// SALT1b-3: the purification design of an ammonia works here dissolving
+    /// the city merchant's salt (the works' setting 「塩を溶かして使う」;
+    /// the default stays the lake's brine).
+    pub fn merchant_dissolved_salt_design(
+        &self,
+        region: &Region,
+        conditions: PurificationSettings,
+        prices: Option<MerchantPrices>,
+    ) -> Result<chemifacta_process::brine_purification::BrinePurificationDesign> {
+        let merchant = self
+            .merchant_salt(region, prices)?
+            .ok_or(RegionalError::MissingSource(Material::Salt))?;
+        dissolved_salt_design(&merchant.template, conditions)
+    }
+    /// SALT1b-3: a sulfate works re-solves its daily recipe from the salt it
+    /// holds when that salt's composition has changed (own salt after the
+    /// merchant's, say) beyond the microgram rounding of its lots, or when it
+    /// holds a day's NaCl but not a day's lot (PROC5's rule for the raw
+    /// brine). The salt it holds stays owned.
+    pub(super) fn refresh_salt_feeds(&mut self, region: &Region) -> Result<()> {
+        let halite = halite()?;
+        let mut changed = Vec::new();
+        for (id, f) in &self.factories {
+            let Some(current) = &f.salt_feed else {
+                continue;
+            };
+            let Some(feed) = f
+                .feeds
+                .iter()
+                .find(|p| SaltPort::of(p) == Some(SaltPort::Neutral))
+            else {
+                continue;
+            };
+            let nacl = feed.stock.mass(&halite).0;
+            if nacl == 0 || nacl < feed.daily_stock.mass(&halite).0 {
+                continue;
+            }
+            let Some(actual) = salt_feed_design(&feed.stock)? else {
+                continue;
+            };
+            let rounding = 16.0 * (f.produced_days + 2) as f64 + 64.0 * f64::EPSILON * nacl as f64;
+            let off = |a: f64, b: f64| (a - b).abs() * nacl as f64 > rounding;
+            let chemical_change = off(actual.water_kg_per_kg_nacl, current.water_kg_per_kg_nacl)
+                || chemifacta_process::soda::SALT_FEED_IMPURITIES
+                    .iter()
+                    .any(|k| {
+                        off(
+                            actual
+                                .impurities_kg_per_kg_nacl
+                                .get(*k)
+                                .copied()
+                                .unwrap_or(0.0),
+                            current
+                                .impurities_kg_per_kg_nacl
+                                .get(*k)
+                                .copied()
+                                .unwrap_or(0.0),
+                        )
+                    });
+            let shortage = !contains(&feed.stock, &feed.daily_stock);
+            if chemical_change || shortage {
+                changed.push((*id, actual));
+            }
+        }
+        let ids: Vec<u64> = changed.iter().map(|(id, _)| *id).collect();
+        for (id, design) in changed {
+            self.factories.get_mut(&id).expect("factory").salt_feed = Some(design);
+        }
+        self.refresh_existing_brine_templates(region, &ids)
+    }
+    /// SALT1b-3 (decision 7's way): a sulfate works saved before SALT1b-3
+    /// took its salt as pure NaCl. It adopts the design of the salt it buys
+    /// (its merchant lot, else the merchant's salt now): the held salt is
+    /// kept in the port's form, the daily lots and running cost follow the
+    /// design; the lots on their way, the ledger and past days are kept.
+    pub(super) fn adopt_salt_feed(&mut self, region: &Region) -> Result<()> {
+        let ids: Vec<u64> = self
+            .factories
+            .iter()
+            .filter(|(_, f)| f.method == FactoryMethod::Sulfate && f.salt_feed.is_none())
+            .map(|(id, _)| *id)
+            .collect();
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let mut merchant = None;
+        for id in &ids {
+            let f = self.factories.get(id).expect("factory");
+            let Some(i) = f.feeds.iter().position(|p| p.port == SALT_INTAKE_PORT) else {
+                continue;
+            };
+            let source = match &f.feeds[i].merchant_lot {
+                Some(lot) => lot.clone(),
+                None => {
+                    if merchant.is_none() {
+                        merchant = Some(
+                            self.merchant_salt(region, None)?
+                                .ok_or(RegionalError::MissingSource(Material::Salt))?,
+                        );
+                    }
+                    merchant.as_ref().expect("merchant").template.clone()
+                }
+            };
+            let design = sulfate_salt_design(&source)?;
+            let f = self.factories.get_mut(id).expect("factory");
+            f.feeds[i].stock = neutral_salt_stock(&f.feeds[i].stock)?;
+            f.salt_feed = Some(design);
+        }
+        self.refresh_existing_brine_templates(region, &ids)
     }
 }

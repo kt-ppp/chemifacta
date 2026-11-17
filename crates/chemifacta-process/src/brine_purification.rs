@@ -25,6 +25,13 @@ pub struct BrinePurificationDesign {
     #[serde(default)]
     pub charge_uncertainty_c_per_mol_nacl: f64,
     pub conditions: PurificationSettings,
+    /// SALT1b-3: the raw salt is solid salt dissolved in fresh water at the
+    /// works (ports `salt-dissolver:feed`, `dissolving-water-intake:feed`)
+    /// instead of the lake's brine (`raw-brine-intake:feed`,
+    /// `brine-water-intake:feed`). The same purification follows. False
+    /// (not written) in every earlier save.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dissolved_salt: bool,
 }
 impl BrinePurificationDesign {
     pub fn validate(&self) -> Result<(), ProcessError> {

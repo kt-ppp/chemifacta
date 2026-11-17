@@ -114,6 +114,9 @@ struct IndustryState {
     /// T1c: the region's M13 environment on its first day (river flows and
     /// lake salinity), for the OPS1 water-intake rule; built on first use.
     environment: std::sync::OnceLock<chemifacta_environment::Environment>,
+    /// SALT1b-3: the city merchant's salt design (sulfate route), from that
+    /// environment's lake; built on first use. Never saved.
+    merchant_salt: std::sync::OnceLock<Option<chemifacta_process::soda::SaltFeedDesign>>,
     /// CH1c-2.1: the region's own freight network of today (the public map
     /// and the lines the player built, as the construction quote routes over
     /// it). Set only on the sandbox screen; the demo compares on the public
@@ -219,6 +222,7 @@ impl IndustryState {
             demo_knowledge,
             model: ProcessModel::soda().map_err(reason)?,
             environment: Default::default(),
+            merchant_salt: Default::default(),
             actual_network: None,
         })
     }
@@ -274,6 +278,27 @@ impl IndustryState {
                 shores: &scenario.shores,
             },
         })
+    }
+
+    /// SALT1b-3: the city merchant's salt design for the sulfate route: the
+    /// one `synchronize_transport` read from the planet's live lake, else the
+    /// region's own lake. A region whose lake belongs to the runtime
+    /// (`Region::delegate_water`) has an empty lake here; until the screen
+    /// synchronizes, its study takes no merchant design (pure NaCl), which
+    /// only the opening view (whose options and map the screen keeps) uses.
+    fn merchant_salt(&self) -> Result<Option<chemifacta_process::soda::SaltFeedDesign>, String> {
+        if let Some(d) = self.merchant_salt.get() {
+            return Ok(d.clone());
+        }
+        if self.region.water_is_delegated() {
+            return Ok(None);
+        }
+        let built = chemifacta_economy::regional::merchant_salt_feed_design(
+            self.environment()?,
+            &self.region,
+        )
+        .map_err(reason)?;
+        Ok(self.merchant_salt.get_or_init(|| built).clone())
     }
 
     /// T1c: the region's environment for the water-intake rule.
@@ -357,6 +382,12 @@ impl IndustryState {
                 (kg, basis)
             })
         };
+        // Only a study comparing the sulfate route reads the merchant's salt.
+        let salt = if options.route == "solvay" {
+            None
+        } else {
+            self.merchant_salt()?
+        };
         let before = Stage::evaluate(
             &self.model,
             &evaluator,
@@ -367,6 +398,7 @@ impl IndustryState {
             options.before_conditions,
             estimate(&predictions[0]),
             limestone(&limestones[0]),
+            salt.as_ref(),
         )?;
         let after = Stage::evaluate(
             &self.model,
@@ -378,6 +410,7 @@ impl IndustryState {
             options.after_conditions,
             estimate(&predictions[1]),
             limestone(&limestones[1]),
+            salt.as_ref(),
         )?;
         let (explanation, changes) = explain(&before, &after, &predictions);
         // P4b: each row's recovery is the stage's recorded estimate, or none
@@ -1092,6 +1125,7 @@ impl Stage {
         conditions: Option<chemifacta_core::ammonia_recovery::RecoveryConditions>,
         estimate: Option<f64>,
         limestone: Option<(f64, chemifacta_industry::LimestoneBasis)>,
+        salt_feed: Option<&chemifacta_process::soda::SaltFeedDesign>,
     ) -> Result<Self, String> {
         let mut settings = SodaSettings {
             ammonia_recovery: recovery,
@@ -1100,8 +1134,14 @@ impl Stage {
         };
         let mut plans = Vec::new();
         if options.route != "solvay" {
+            // SALT1b-3 (decision 1 (A), [simplification]): the sulfate route
+            // buys the city merchant's salt, whose grade is common knowledge.
+            let leblanc = SodaSettings {
+                salt_feed: salt_feed.cloned(),
+                ..settings.clone()
+            };
             let purchased =
-                ProcessPlan::solve(model, SodaRoute::Leblanc, settings.clone()).map_err(reason)?;
+                ProcessPlan::solve(model, SodaRoute::Leblanc, leblanc).map_err(reason)?;
             if options.acid != "onsite" {
                 plans.push(purchased.clone());
             }
@@ -1769,9 +1809,11 @@ impl IndustrySession {
             state.region = region;
             state.demo_knowledge = None;
             state.environment = Default::default();
-            // The network of the previous world is stale; the caller sets
-            // the region's own with `synchronize_transport`.
+            // The network and the merchant's salt of the previous world are
+            // stale; the caller sets the region's own with
+            // `synchronize_transport`.
             state.actual_network = None;
+            state.merchant_salt = Default::default();
             Ok(json!({"ok":true}))
         })())
     }
@@ -1789,10 +1831,13 @@ impl IndustrySession {
     ) -> VarDictionary {
         response((|| {
             let network = economy.bind().region_freight_network(&world, region)?;
+            // SALT1b-3: the merchant's salt from the planet's live lake.
+            let salt = economy.bind().region_merchant_salt_design(&world, region)?;
             let state = self.state.as_mut().ok_or(crate::translation::source(
                 "RUST_INDUSTRY_ERROR_NOT_STARTED",
             ))?;
             state.actual_network = Some(network);
+            state.merchant_salt = std::sync::OnceLock::from(salt);
             Ok(json!({"ok":true}))
         })())
     }
@@ -1809,6 +1854,7 @@ impl IndustrySession {
                 demo_knowledge: None,
                 model: ProcessModel::soda().map_err(reason)?,
                 environment: Default::default(),
+                merchant_salt: Default::default(),
                 actual_network: None,
             };
             let view = state.evaluate_known(&Options::default(), notebook.bind().notebook())?;
@@ -1864,6 +1910,7 @@ impl IndustrySession {
                 demo_knowledge,
                 model: ProcessModel::soda().map_err(reason)?,
                 environment: Default::default(),
+                merchant_salt: Default::default(),
                 actual_network: None,
             };
             let view = state.evaluate(&Options::default())?;
@@ -2421,6 +2468,7 @@ mod tests {
             None,
             None,
             None,
+            None,
         )
         .unwrap();
         let best = stage.best().unwrap();
@@ -2595,6 +2643,7 @@ mod tests {
             &map.candidates,
             &options,
             0.995,
+            None,
             None,
             None,
             None,
@@ -2778,6 +2827,7 @@ mod tests {
             region: region2,
             model: ProcessModel::soda().unwrap(),
             environment: Default::default(),
+            merchant_salt: Default::default(),
             actual_network: None,
         };
         let coastal_value = coastal.evaluate(&options).unwrap();
@@ -3070,6 +3120,7 @@ mod tests {
                     c,
                     c.map(model_recovery),
                     None,
+                    None,
                 )
                 .unwrap()
             })
@@ -3246,6 +3297,7 @@ mod tests {
                 demo_knowledge: None,
                 model: ProcessModel::soda().unwrap(),
                 environment: Default::default(),
+                merchant_salt: Default::default(),
                 actual_network: None,
             };
             let mut runtime_region = region.clone();
@@ -3367,6 +3419,41 @@ mod tests {
         }
     }
 
+    /// SALT1b-3 (decision 1 (A)): the sulfate route's merchant salt. Once
+    /// the lake belongs to the runtime (the sandbox after a base), the
+    /// region's own lake is empty: the study still evaluates both routes,
+    /// and after `synchronize_transport` it holds the live lake's design,
+    /// the same as the region's own lake gave before the base.
+    #[test]
+    fn a_delegated_region_takes_the_merchants_salt_from_the_runtime() {
+        let mut region = Region::generate(SEED as u64).unwrap();
+        for report in demo_knowledge(&region).unwrap().reports() {
+            region.apply_survey(report.clone()).unwrap();
+        }
+        let state = |region: &Region| IndustryState {
+            region: region.clone(),
+            demo_knowledge: None,
+            model: ProcessModel::soda().unwrap(),
+            environment: Default::default(),
+            merchant_salt: Default::default(),
+            actual_network: None,
+        };
+        let own = state(&region).merchant_salt().unwrap();
+        assert!(own.is_some());
+        let runtime = chemifacta_economy::regional::RegionalIndustry::new(&mut region).unwrap();
+        assert!(region.water_is_delegated());
+        let mut delegated = state(&region);
+        assert_eq!(delegated.merchant_salt().unwrap(), None);
+        let conditions = RecoveryConditions::default();
+        let note = factory_record(conditions, 0.9);
+        let both = with_conditions("both", conditions, conditions);
+        delegated.evaluate_known(&both, &note).unwrap();
+        delegated.merchant_salt =
+            std::sync::OnceLock::from(runtime.merchant_salt_feed_design_now(&region).unwrap());
+        assert_eq!(delegated.merchant_salt().unwrap(), own);
+        delegated.evaluate_known(&both, &note).unwrap();
+    }
+
     /// CH1c-2.1: the sandbox's soda comparison routes over the region's own
     /// network (built lines included), as the note 「輸送費は、いまの交通（建設済みの
     /// パイプライン・馬車軌道を含む）で計算しています。」 says: building a brine
@@ -3392,6 +3479,7 @@ mod tests {
             demo_knowledge: None,
             model: ProcessModel::soda().unwrap(),
             environment: Default::default(),
+            merchant_salt: Default::default(),
             actual_network: None,
         };
         let conditions = RecoveryConditions::default();
@@ -4181,6 +4269,7 @@ mod tests {
             demo_knowledge: None,
             model: ProcessModel::soda().unwrap(),
             environment: Default::default(),
+            merchant_salt: Default::default(),
             actual_network: None,
         };
         let conditions = RecoveryConditions::default();
@@ -4275,6 +4364,7 @@ mod tests {
             demo_knowledge: None,
             model: ProcessModel::soda().unwrap(),
             environment: Default::default(),
+            merchant_salt: Default::default(),
             actual_network: None,
         };
         let v_day2 = day2_state.evaluate_known(&solvay_only, &note).unwrap();
@@ -4288,6 +4378,7 @@ mod tests {
             demo_knowledge: None,
             model: ProcessModel::soda().unwrap(),
             environment: Default::default(),
+            merchant_salt: Default::default(),
             actual_network: None,
         };
         let v_day5 = day5_state.evaluate_known(&solvay_only, &note).unwrap();
@@ -4325,6 +4416,7 @@ mod tests {
             demo_knowledge: None,
             model: ProcessModel::soda().unwrap(),
             environment: Default::default(),
+            merchant_salt: Default::default(),
             actual_network: None,
         };
         let v_mut = mut_state.evaluate_known(&solvay_only, &note).unwrap();
@@ -4346,6 +4438,7 @@ mod tests {
             demo_knowledge: None,
             model: ProcessModel::soda().unwrap(),
             environment: Default::default(),
+            merchant_salt: Default::default(),
             actual_network: None,
         };
         let plateau_view = plateau_state.evaluate_known(&solvay_only, &note).unwrap();

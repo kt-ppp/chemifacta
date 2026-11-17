@@ -4,6 +4,7 @@
 mod brine;
 mod salt;
 pub use brine::{AnalyzedBrine, analyzed_brine_design, design_from_knowledge};
+pub use salt::{dissolved_salt_design, merchant_salt_feed_design, sulfate_salt_design};
 pub mod capacity;
 pub mod mine;
 pub mod operation;
@@ -536,6 +537,10 @@ pub struct Factory {
     /// SALT1b-2: the design of a saltworks (`method` Saltworks).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saltworks: Option<SaltworksDesign>,
+    /// SALT1b-3: a sulfate works' salt as it is delivered (impurities and
+    /// water per kg NaCl); absent in earlier saves (adopted on loading).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub salt_feed: Option<chemifacta_process::soda::SaltFeedDesign>,
     // Derived from immutable process inputs; never a physical/saved inventory.
     #[serde(skip)]
     process_cache: ProcessCache,
@@ -584,6 +589,7 @@ struct CachedProcess {
     ammonia_recovery_conditions: Option<RecoveryConditions>,
     lead_chamber: Option<LeadChamberDesign>,
     saltworks: Option<SaltworksDesign>,
+    salt_feed: Option<chemifacta_process::soda::SaltFeedDesign>,
     heat_gj_per_day: f64,
     expected_mass_residual_ug: f64,
     boundary_quantization_bound_ug: f64,
@@ -678,6 +684,7 @@ impl Factory {
     pub fn soda_settings(&self) -> SodaSettings {
         SodaSettings {
             brine_purification: self.brine_purification.clone(),
+            salt_feed: self.salt_feed.clone(),
             ammonia_recovery_conditions: self.ammonia_recovery_conditions,
             ..settings(self.settings)
         }
@@ -734,6 +741,7 @@ impl Factory {
             && cache.ammonia_recovery_conditions == self.ammonia_recovery_conditions
             && cache.lead_chamber == self.lead_chamber
             && cache.saltworks == self.saltworks
+            && cache.salt_feed == self.salt_feed
         {
             return Ok(cache.clone());
         }
@@ -789,6 +797,7 @@ impl Factory {
             ammonia_recovery_conditions: self.ammonia_recovery_conditions,
             lead_chamber: self.lead_chamber,
             saltworks: self.saltworks.clone(),
+            salt_feed: self.salt_feed.clone(),
             heat_gj_per_day: plan.external_heating_gj_per_t * self.product_kg_per_day / 1000.0,
             expected_mass_residual_ug,
             boundary_quantization_bound_ug,
@@ -1312,6 +1321,7 @@ fn stored(s: &SodaSettings) -> [f64; 11] {
 fn settings(a: [f64; 11]) -> SodaSettings {
     SodaSettings {
         brine_purification: None,
+        salt_feed: None,
         flow_scale: a[0],
         hcl_capture_fraction: a[1],
         leach_recovery: a[2],
@@ -1716,10 +1726,9 @@ impl RegionalIndustry {
             let mut merchant_lot = None;
             if material == Material::Salt && source.origin == Origin::Public {
                 let merchant = merchant_salt.ok_or(RegionalError::MissingSource(Material::Salt))?;
-                merchant_lot = Some(salt::salt_lot(
-                    &merchant.template,
-                    stock.mass(&salt::halite()?).0,
-                )?);
+                let port =
+                    salt::SaltPort::from_port(&load.port).ok_or_else(|| error("salt feed port"))?;
+                merchant_lot = Some(port.lot(&merchant.template, &stock)?);
                 silver_per_kg = Some(merchant.silver_per_kg);
             }
             feeds.push(Feed {
@@ -1854,6 +1863,22 @@ impl RegionalIndustry {
         }
         let mut design = design;
         size.dimensions_scaled(design_factor)?;
+        // SALT1b-3: a sulfate works is designed for the city merchant's salt
+        // (unless the caller gives the salt it will use).
+        if let FactoryDesign::Soda {
+            route: SodaRoute::Leblanc,
+            settings,
+        } = &mut design
+            && settings.salt_feed.is_none()
+        {
+            let merchant = self
+                .merchant_salt(region, prices)?
+                .ok_or(RegionalError::MissingSource(Material::Salt))?;
+            settings.salt_feed = Some(
+                salt::salt_feed_design(&merchant.template)?
+                    .ok_or(RegionalError::MissingSource(Material::Salt))?,
+            );
+        }
         if let FactoryDesign::Soda { settings, .. } = &design {
             validate_recovery_hardware(settings.ammonia_recovery_conditions.as_ref())?;
             // R3c: equivalent internals belong to an estimate from records,
@@ -1875,10 +1900,16 @@ impl RegionalIndustry {
             settings,
         } = &mut design
         {
-            if !topology
-                .terminals
-                .iter()
-                .any(|t| t.material == Material::Brine && t.known(region.knowledge()))
+            // SALT1b-3: a works dissolving salt needs no brine source.
+            let dissolved = settings
+                .brine_purification
+                .as_ref()
+                .is_some_and(|p| p.dissolved_salt);
+            if !dissolved
+                && !topology
+                    .terminals
+                    .iter()
+                    .any(|t| t.material == Material::Brine && t.known(region.knowledge()))
             {
                 return Err(RegionalError::MissingSource(Material::Brine));
             }
@@ -2930,6 +2961,7 @@ impl RegionalIndustry {
                 crew_ready_day: None,
                 lead_chamber: quote.lead_chamber,
                 saltworks: quote.saltworks,
+                salt_feed: quote.settings.salt_feed.clone(),
                 process_cache: ProcessCache::default(),
             },
         );
@@ -3176,6 +3208,7 @@ impl RegionalIndustry {
     ) -> Result<PendingStage> {
         // Fixed order: world -> production -> M11 -> M13 (economy booked later).
         self.refresh_brine_batches(region)?;
+        self.refresh_salt_feeds(region)?;
         self.refresh_saltworks_batches()?;
         region.advance_day()?;
         let next_day = self.day + 1;
@@ -3264,9 +3297,10 @@ impl RegionalIndustry {
             // CH1b: the water that came with own acid (weaker than the pure
             // acid a port takes) is boiled off at the works today, its heat
             // bought as external heat; other species of the acid are solid
-            // waste. Only on a production day. SALT1b-2 (decision 5, until
-            // SALT1b-3): a salt port's impure salt the same way, its halite
-            // only reacting.
+            // waste. Only on a production day. SALT1b-3: a salt port's design
+            // takes its salt's impurities and water (they react in the
+            // process), so only a species the design does not hold is
+            // treated this way (until the next re-solve).
             let surpluses = [
                 (
                     feed_surplus(&factory, Material::SulfuricAcid)?,
@@ -3471,7 +3505,7 @@ impl RegionalIndustry {
                                     ));
                                 }
                                 if let Some(lot) = same_site {
-                                    merge(&mut factory.feeds[index].stock, &lot)?;
+                                    factory.deliver(index, &lot)?;
                                 }
                                 continue;
                             }
@@ -3500,7 +3534,7 @@ impl RegionalIndustry {
                                     ));
                                 }
                                 if let Some(lot) = same_site {
-                                    merge(&mut factory.feeds[index].stock, &lot)?;
+                                    factory.deliver(index, &lot)?;
                                 }
                                 continue;
                             }
@@ -3530,7 +3564,7 @@ impl RegionalIndustry {
                                     ));
                                 }
                                 if let Some(lot) = same_site {
-                                    merge(&mut factory.feeds[index].stock, &lot)?;
+                                    factory.deliver(index, &lot)?;
                                 }
                                 continue;
                             }
@@ -3593,7 +3627,7 @@ impl RegionalIndustry {
                             }
                             // Same-node deliveries arrive after production today.
                             if let Some(lot) = same_site {
-                                merge(&mut factory.feeds[index].stock, &lot)?;
+                                factory.deliver(index, &lot)?;
                             }
                         }
                         Ok(None) => outcome(Replenishment::Funds, merchant_acid),
@@ -3687,15 +3721,12 @@ impl RegionalIndustry {
                 .factories
                 .get_mut(&transit.factory)
                 .expect("destination");
-            merge(
-                &mut factory
-                    .feeds
-                    .iter_mut()
-                    .find(|f| f.port == transit.port)
-                    .ok_or_else(|| error("arrival port"))?
-                    .stock,
-                &delivered,
-            )?;
+            let index = factory
+                .feeds
+                .iter()
+                .position(|f| f.port == transit.port)
+                .ok_or_else(|| error("arrival port"))?;
+            factory.deliver(index, &delivered)?;
         }
         // OPS1: when the lots still on their way after today's arrivals arrive.
         for (id, day) in &mut days {
@@ -4371,9 +4402,9 @@ impl RegionalIndustry {
     }
     fn feed_supply(&self, feed: &Feed, acid: Option<AcidSupply>) -> Result<FeedSupply> {
         // SALT1b-2: own salt first, then the city merchant.
-        if feed.material == Material::Salt {
-            let need = feed.daily_stock.mass(&salt::halite()?).0;
-            return Ok(match self.own_salt_sources(need)?.first() {
+        if let Some(port) = salt::SaltPort::of(feed) {
+            let need = port.need(&feed.daily_stock)?;
+            return Ok(match self.own_salt_sources(port, need)?.first() {
                 Some(salt::OwnSaltSource::Warehouse { factory }) => {
                     FeedSupply::Warehouse { factory: *factory }
                 }
@@ -5169,16 +5200,18 @@ impl RegionalIndustry {
                 // daily halite; no other feed has a merchant lot.
                 let merchant_salt =
                     feed.material == Material::Salt && feed.source.origin == Origin::Public;
+                let covers = match (&feed.merchant_lot, salt::SaltPort::of(feed)) {
+                    (Some(lot), Some(port)) => {
+                        let need = port.need(&feed.daily_stock)?;
+                        need > 0 && port.measure(lot)? >= need
+                    }
+                    (None, _) => true,
+                    (Some(_), None) => false,
+                };
                 ensure(
                     merchant_salt == feed.merchant_lot.is_some()
                         && (!merchant_salt || feed.silver_per_kg.is_some())
-                        && feed.merchant_lot.as_ref().is_none_or(|lot| {
-                            let halite = Chemical::new("NaCl", Phase::Solid);
-                            halite.is_ok_and(|h| {
-                                lot.mass(&h).0 >= feed.daily_stock.mass(&h).0
-                                    && feed.daily_stock.mass(&h).0 > 0
-                            })
-                        }),
+                        && covers,
                     "merchant salt lot",
                 )?;
                 ensure(
@@ -5328,6 +5361,8 @@ impl RegionalIndustry {
         // SALT1b-2 (decision 7): salt ports of older saves buy from the
         // city merchant (their held and travelling pure NaCl stays).
         runtime.adopt_merchant_salt(region)?;
+        // SALT1b-3: sulfate works adopt the salt they buy (impurities and water).
+        runtime.adopt_salt_feed(region)?;
         runtime.validate(region)?;
         runtime.migrate_transport(region)?;
         Ok(runtime)
@@ -5560,7 +5595,7 @@ fn load_stock(
             .map(|(s, kg)| Ok((Chemical::from_species(s)?, kg * product_kg_per_day / 1000.0)))
             .collect::<Result<Vec<_>>>()?,
     )?;
-    if load.port == "raw-brine-intake:feed" {
+    if load.port == "raw-brine-intake:feed" || load.port == salt::SALT_DISSOLVER_PORT {
         brine::canonical_brine_stock(&stock)
     } else {
         Ok(stock)
@@ -5926,6 +5961,7 @@ mod integration_boundaries {
             crew_ready_day: None,
             lead_chamber: None,
             saltworks: None,
+            salt_feed: None,
             process_cache: ProcessCache::default(),
         };
         let first = factory.process().unwrap();
