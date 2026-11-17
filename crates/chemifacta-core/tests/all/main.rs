@@ -3,6 +3,7 @@ mod ammonia_recovery;
 mod aqueous_equilibrium;
 mod brine_data;
 mod brine_equilibrium;
+mod brine_partition;
 mod brine_purification;
 mod conservation;
 mod foundations;

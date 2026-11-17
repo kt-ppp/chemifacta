@@ -8,6 +8,7 @@ pub mod ammonia_recovery;
 pub mod aqueous;
 pub mod brine;
 pub mod brine_data;
+pub mod brine_partition;
 pub mod brine_purification;
 pub mod brine_thermal;
 pub mod element;
