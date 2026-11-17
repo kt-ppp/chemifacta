@@ -2,22 +2,82 @@
 # Complete fresh-checkout pipeline: download -> build -> import -> GDScript tests.
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
-python3 "$PROJECT_ROOT/tools/check-ui-text.py"
-godot_binary="$("$PROJECT_ROOT/tools/get-godot.sh")"
-"$PROJECT_ROOT/tools/build-godot.sh"
 # Logs and test saves go to RAM when available (/dev/shm), not the SSD.
 log_dir="$(mktemp -d -p "$( [[ -d /dev/shm && -w /dev/shm ]] && echo /dev/shm || echo "${TMPDIR:-/tmp}")" chemifacta-godot-tests.XXXXXX)"
-trap 'rm -rf "$log_dir"' EXIT
+timings_file="$log_dir/timings.tsv"
+suite_start_epoch="$EPOCHREALTIME"
+cleanup() {
+  if [[ -f "$timings_file" ]]; then
+    python3 -B - "$timings_file" "$suite_start_epoch" "$EPOCHREALTIME" <<'PY'
+import sys
+from pathlib import Path
+
+timings_path = Path(sys.argv[1])
+total_wall = float(sys.argv[3]) - float(sys.argv[2])
+rows = [line.split("\t") for line in timings_path.read_text().splitlines() if line.strip()]
+print("\n== Godot test timing summary ==")
+print(f"{'Suite':<28} {'Real(s)':>8} {'User(s)':>8} {'Sys(s)':>7} {'RSS(MB)':>8}  Checks/Marker")
+tests_real = 0.0
+for name, real, user, sys_t, rss, log_path in rows:
+    r = float(real)
+    if name not in ("check-ui-text", "build-godot", "import"):
+        tests_real += r
+    marker = ""
+    if log_path and Path(log_path).is_file():
+        for line in reversed(Path(log_path).read_text(errors="replace").splitlines()):
+            if "PASS" in line or "FAIL:" in line:
+                marker = line.strip()
+                break
+    rss_mb = float(rss) / 1024.0
+    print(f"{name:<28} {r:8.2f} {float(user):8.2f} {float(sys_t):7.2f} {rss_mb:8.1f}  {marker}")
+print(f"Total tests (excl. pre/build/import): {tests_real:.2f}s ({tests_real/60.0:.2f} min)")
+print(f"Total pipeline wall time:             {total_wall:.2f}s ({total_wall/60.0:.2f} min)")
+PY
+  fi
+  if [[ -n "${log_dir:-}" ]]; then
+    rm -rf "$log_dir"
+  fi
+}
+trap cleanup EXIT
+record_time() {
+  local name="$1" time_file="$2" log_path="${3:-}"
+  if [[ -s "$time_file" ]]; then
+    local real user sys rss
+    IFS=$'\t' read -r real user sys rss < "$time_file" || return 0
+    printf 'TIME %-28s %7ss (user %ss, sys %ss, maxrss %s KB)\n' "$name" "$real" "$user" "$sys" "$rss"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$real" "$user" "$sys" "$rss" "$log_path" >> "$timings_file"
+  fi
+}
+run_step_timed() {
+  local name="$1"
+  shift
+  local time_file="$log_dir/$name.time"
+  local rc=0
+  /usr/bin/time -f "%e\t%U\t%S\t%M" -o "$time_file" "$@" || rc=$?
+  record_time "$name" "$time_file" ""
+  return "$rc"
+}
+run_step_timed check-ui-text python3 "$PROJECT_ROOT/tools/check-ui-text.py"
+godot_binary="$("$PROJECT_ROOT/tools/get-godot.sh")"
+run_step_timed build-godot "$PROJECT_ROOT/tools/build-godot.sh"
 run_checked() {
   local log_file="$1"
   shift
+  local name
+  name="$(basename "$log_file" .log)"
+  local time_file="$log_dir/$name.time"
   # Godot can return 0 even after a GDScript parse error; inspect both signals.
-  if ! timeout "${GODOT_TEST_TIMEOUT_SECONDS:-90}" "$@" >"$log_file" 2>&1; then
+  if ! /usr/bin/time -f "%e\t%U\t%S\t%M" -o "$time_file" timeout "${GODOT_TEST_TIMEOUT_SECONDS:-90}" "$@" >"$log_file" 2>&1; then
     cat "$log_file"
+    record_time "$name" "$time_file" "$log_file"
     return 1
   fi
   cat "$log_file"
-  if grep -Eq 'SCRIPT ERROR:|ERROR:|FAIL:' "$log_file"; then return 1; fi
+  if grep -Eq 'SCRIPT ERROR:|ERROR:|FAIL:' "$log_file"; then
+    record_time "$name" "$time_file" "$log_file"
+    return 1
+  fi
+  record_time "$name" "$time_file" "$log_file"
 }
 run_checked "$log_dir/import.log" "$PROJECT_ROOT/tools/import-godot.sh"
 run_checked "$log_dir/text.log" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/text_catalog_test.gd
