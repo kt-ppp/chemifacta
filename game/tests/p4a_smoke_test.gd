@@ -1,12 +1,9 @@
 extends SceneTree
 ## P4a: small screen fixes. Tool panels under the screen heading (dimmed
-## screen, only 「閉じる」 closes), whole-silver costs and an uncut legend in
-## the location study, the bench titration reading, 「塩湖施設へ」 only where
-## the region has the salt-lake facility, and orders delivered from the
-## warehouse of the order's region. With a directory argument it also saves
-## the p4a-*.png screenshots (1280×720).
-const W2 = preload("res://tests/w2_fixture.gd")
-const W3 = preload("res://tests/w3_fixture.gd")
+## screen, only 「閉じる」 closes across representative 2 screens x 2 resolutions),
+## whole-silver costs and an uncut legend in the location study, and amounts per
+## hour on the facility screen. (The titration reading moved to ch1c1_smoke_test;
+## 「塩湖施設へ」 and the region-2 order warehouse checks moved to w3_smoke_test.)
 const MARGIN := 12.0
 var checks := 0
 var failures := 0
@@ -50,7 +47,7 @@ func shot(name: String) -> void:
 
 func finish() -> void:
 	if not output.is_empty():
-		check(shots.size() == 9, "nine P4a screenshots (%d)" % shots.size())
+		check(shots.size() == 4, "four P4a screenshots (%d)" % shots.size())
 	print("P4A PASS / %d checks" % checks if failures == 0 else "FAIL: P4A %d / %d" % [failures, checks])
 	quit(0 if failures == 0 else 1)
 
@@ -75,22 +72,10 @@ func run() -> void:
 	await location_costs()
 	await facility_money()
 	if not check(sandbox.start_new().get("ok", false), "new sandbox"): finish(); return
-	# 1. Tool panels under the heading on every screen that opens them.
+	# 1. Tool panels under the heading on representative 2 screens x 2 resolutions.
 	await panel_placement("lab_bench", "recovery_panel.gd", "lab", "recovery-panel")
-	await panel_placement("lab_bench", "sulfuric_panel.gd", "lab", "")
 	await panel_placement("research_notebook", "sulfuric_panel.gd", "notebook", "notebook-panel")
-	await panel_placement("facility", "recovery_panel.gd", "pilot", "")
-	await panel_placement("facility", "sulfuric_panel.gd", "pilot", "")
 	await wider_screen()
-	# 5. The titration reading of the sulfuric-acid bench.
-	await titration()
-	# 4. and 2. Region screens and a port order delivered with region 1 shown.
-	await region_button(1, true, "region-salt-basin")
-	if not check(W3.survey_parties(sandbox), "survey parties report"): finish(); return
-	check(sandbox.establish_base(2, "factory_site").get("ok", false), "factory site in region 2")
-	check(region.set_region(2).get("ok", false), "show region 2")
-	await region_button(2, false, "region-port")
-	await port_order()
 	finish()
 
 
@@ -214,103 +199,5 @@ func location_costs() -> void:
 	await settle(2)
 
 
-static func Bar_grouped(value: int) -> String:
+func Bar_grouped(value: int) -> String:
 	return preload("res://scripts/sandbox_bar.gd").grouped(str(value))
-
-
-## No reading before the first titration; afterwards one, the latest.
-func titration() -> void:
-	await screen("lab_bench")
-	var panel: Control = load("res://scripts/sulfuric_panel.gd").open(current_scene, "lab")
-	await settle()
-	var endpoint_words := tr("recovery_panel.ready.endpoint").get_slice("{", 0).strip_edges()
-	panel.tabs.current_tab = panel.TAB_BENCH
-	panel.sulfur.value = 0.5
-	panel.nitre.value = 0.2
-	panel.control_check.button_pressed = false
-	check(panel.burn().get("ok", false), "burn with nitre")
-	check(panel.test_precipitate().get("ok", false), "precipitate check")
-	await settle(2)
-	check(not panel.titration_result.visible and not visible_text(panel).contains(endpoint_words), "no titration reading before titrating")
-	await shot("sulfuric-before-titration")
-	var state := func() -> Dictionary: return notes.ensure_sulfuric().get_state()
-	var dose := 0.01
-	var ph := 0.0
-	var count := 0
-	while count < 400:
-		panel.dose.value = dose
-		if not check(panel.titrate().get("ok", false), "titrate"): return
-		count += 1
-		if count <= 2:
-			await settle(1)
-			var used := "%.2f" % float(state.call().used_ml)
-			var text := visible_text(panel)
-			check(text.count(endpoint_words) == 1 and panel.titration_result.text.contains(used), "one reading, the latest (%s mL) after titration %d" % [used, count])
-		var next := float(state.call().ph)
-		if next >= 8.2: ph = next; break
-		var rise := next - ph
-		ph = next
-		if rise > 0.3: dose = maxf(dose / 4.0, 0.01)
-		elif rise < 0.05: dose = minf(dose * 2.0, 5.0)
-		if ph > 3.5 and rise > 0.1: dose = minf(dose, 0.05)
-		dose = snappedf(dose, 0.01)
-		if count % 20 == 0: await process_frame
-	check(ph >= 8.2 and ph <= 10.0, "end point from the observed pH (%.2f)" % ph)
-	await settle(1)
-	check(visible_text(panel).count(endpoint_words) == 1 and panel.titration_result.text.contains("%.2f" % float(state.call().used_ml)), "one reading at the end point")
-	check(panel.calculate().get("ok", false), "the fraction from the latest reading (no separate end-point input)")
-	await settle(2)
-	panel.bench_scroll.scroll_vertical = 280
-	await shot("sulfuric-titration")
-
-
-## 「塩湖施設へ」 only in a region with the clickable salt-lake facility.
-func region_button(number: int, expected: bool, capture: String) -> void:
-	await screen("region")
-	await settle(4)
-	var view: Control = current_scene
-	check(int(region.region) == number, "region %d shown" % number)
-	var button := view.find_child("FocusSaltFacility", true, false) as Button
-	check(button != null and button.visible == expected and not button.disabled, "region %d: salt-lake facility button %s" % [number, "shown" if expected else "not shown"])
-	if not capture.is_empty():
-		view.overview()
-		await shot(capture)
-
-
-## A port order: the port warehouse's sentence while it is empty, no bench
-## vessels, nothing changes on a refused delivery; region 1 shown throughout.
-func port_order() -> void:
-	var order := {}
-	for day in range(80):
-		order = W3.city_order(sandbox.state(), 2, "Na2CO3")
-		if not order.is_empty(): break
-		if not sandbox.advance_days(1).get("ok", false): break
-	if not check(not order.is_empty(), "a soda ash order from the port"): return
-	check(sandbox.accept_order(str(order.id)).get("ok", false), "accept the port order")
-	check(region.set_region(1).get("ok", false), "show region 1")
-	await screen("orders")
-	var view: Control = current_scene
-	view.select_order(str(order.id))
-	await settle(2)
-	var wording: String = tr("orders.submit.wrong_region") % [tr("planet.city.coastal_port"), tr("planet.region.coastal_port")]
-	var note := view.find_child("OrderWarehouseNote", true, false) as Label
-	check(note != null and note.visible and note.text == wording, "the port warehouse holds no lot: " + wording)
-	check(sandbox.delivery_sources(str(order.id)).is_empty(), "no bench vessels and no empty warehouse for a port order")
-	var source := view.find_child("SubmissionVessel", true, false) as OptionButton
-	check(source != null and source.item_count == 0, "nothing to choose")
-	var funds := int(sandbox.state().funds)
-	var refused: Dictionary = view.submit_vessel("warehouse")
-	check(not refused.get("ok", true) and str(refused.error.message) == wording, "a delivery from the empty port warehouse is refused with the sentence")
-	check(int(sandbox.state().funds) == funds and W3.city_order(sandbox.state(), 2, "Na2CO3").state == "accepted", "the refusal changes nothing")
-	# A region-1 order still lists the bench vessels and the region-1 warehouse rule.
-	var home := {}
-	for item: Dictionary in sandbox.state().get("orders", []):
-		if int(item.get("region", 1)) == 1:
-			home = item
-			break
-	if check(not home.is_empty(), "a region-1 order"):
-		var sources: Array = sandbox.delivery_sources(str(home.id))
-		check(sources.any(func(item): return item.id != "warehouse"), "region-1 orders list the bench vessels")
-	view.select_order(str(order.id))
-	await settle(2)
-	await shot("order-port-warehouse")

@@ -6,15 +6,37 @@ extends RefCounted
 const W2 = preload("res://tests/w2_fixture.gd")
 
 
-## Survey parties to regions 2 and 3, then wait for both reports.
-static func survey_parties(sandbox: Node) -> bool:
+## Survey parties to regions 2 and 3 (optionally dispatching additional
+## regions on day 1 so later phases need not wait), then wait for 2 and 3.
+static func survey_parties(sandbox: Node, also_send: Array = []) -> bool:
 	for number in [2, 3]:
+		if not sandbox.send_expedition(number).get("ok", false):
+			return false
+	for number: int in also_send:
 		if not sandbox.send_expedition(number).get("ok", false):
 			return false
 	var latest := 0
 	for number in [2, 3]:
 		latest = maxi(latest, int(W2.region(sandbox.planet_state(), number).expedition.arrival_day))
 	return W2.advance_until(sandbox, latest)
+
+
+## Wait for any pending expeditions in `numbers` and confirm reports arrived.
+static func finish_expeditions(sandbox: Node, numbers: Array) -> bool:
+	var planet: Dictionary = sandbox.planet_state()
+	var latest := int(sandbox.state().day)
+	for number: int in numbers:
+		var item: Dictionary = W2.region(planet, number)
+		var expedition: Variant = item.get("expedition")
+		if expedition is Dictionary and expedition.has("arrival_day"):
+			latest = maxi(latest, int(expedition.arrival_day))
+	if not W2.advance_until(sandbox, latest):
+		return false
+	planet = sandbox.planet_state()
+	for number: int in numbers:
+		if str(W2.region(planet, number).get("stage", "")) not in ["surveyed", "established"]:
+			return false
+	return true
 
 
 ## Positions of the sources a fully surveyed comparison of the shown region

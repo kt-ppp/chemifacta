@@ -66,7 +66,11 @@ func burn(sulfur_g: float, nitre_g: float, control: bool) -> bool:
 	return check(panel.burn().get("ok", false), "burn %.2f g sulfur with %.2f g nitre" % [sulfur_g, nitre_g])
 
 ## Titrate from the observed pH only, smaller doses as the pH rises quickly.
-func titrate_and_calculate() -> bool:
+func titrate_and_calculate(check_readings: bool = false) -> bool:
+	var endpoint_words := tr("recovery_panel.ready.endpoint").get_slice("{", 0).strip_edges()
+	if check_readings:
+		check(not panel.titration_result.visible and not visible_text(panel).contains(endpoint_words), "no titration reading before titrating")
+		check(not panel.endpoint.visible, "no separate end-point input shown (uses latest reading)")
 	var dose := 0.01
 	var ph := 0.0
 	var count := 0
@@ -74,6 +78,10 @@ func titrate_and_calculate() -> bool:
 		panel.dose.value = dose
 		if not check(panel.titrate().get("ok", false), "finite NaOH dose and real readings"): return false
 		count += 1
+		if check_readings and count <= 2:
+			await process_frame
+			var used := "%.2f" % float(state().used_ml)
+			check(visible_text(panel).count(endpoint_words) == 1 and panel.titration_result.text.contains(used), "one reading, the latest (%s mL) after titration %d" % [used, count])
 		var next := float(state().ph)
 		if next >= 8.2: ph = next; break
 		var rise := next - ph
@@ -84,9 +92,13 @@ func titrate_and_calculate() -> bool:
 		dose = snappedf(dose, 0.01)
 		if count % 20 == 0: await process_frame
 	if not check(ph >= 8.2 and ph <= 10.0, "end point from the observed pH (%.2f)" % ph): return false
+	if check_readings:
+		await process_frame
+		check(visible_text(panel).count(endpoint_words) == 1 and panel.titration_result.text.contains("%.2f" % float(state().used_ml)), "one reading at the end point")
 	check(state().fraction == null, "no fraction before the player's calculation")
-	panel.endpoint.value = float(state().used_ml)
-	if not check(panel.calculate().get("ok", false), "calculate from the entered end point"): return false
+	if not check_readings:
+		panel.endpoint.value = float(state().used_ml)
+	if not check(panel.calculate().get("ok", false), "calculate from the latest reading"): return false
 	check(state().fraction is Dictionary, "the calculated fraction is a measurement")
 	check(T.has_all(panel.fraction_result.text, "sulfuric_panel.fraction_result"), "fraction shown with the design wording")
 	return true
@@ -126,7 +138,7 @@ func run() -> void:
 	if not check(panel.test_precipitate().get("ok", false), "precipitate check with nitre"): quit(1); return
 	check(panel.precipitate_result.text == tr("sulfuric_panel.observation.precipitate_remained"), "precipitate remains (sulfate)")
 	await capture("precipitate")
-	if not await titrate_and_calculate(): quit(1); return
+	if not await titrate_and_calculate(true): quit(1); return
 	var measured := float(state().fraction.value)
 	check(measured > 0.5 and measured < 1.05, "a physical fraction from the readings")
 	await reveal(panel.bench_scroll)

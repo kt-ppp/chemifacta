@@ -259,23 +259,36 @@ func built_mine() -> void:
 	current_scene.refresh()
 	check(text_of("MineStatus") == words.running, "running again: " + text_of("MineStatus"))
 
-## A second mine that takes nearly all the silver stops for lack of it.
+## Spend silver on real equipment (as in ops1_smoke_test) until less than
+## `keep` silver remains, avoiding a 30-day drain wait.
+func spend_down_to(keep: int) -> bool:
+	var funds := int(sandbox.state().funds) - keep
+	if funds <= 0: return true
+	var low := 0.001
+	var high := 100.0
+	for attempt in range(48):
+		var middle := (low + high) / 2.0
+		var quote: Dictionary = sandbox.session.call("quote_equipment_change", "[]", JSON.stringify([[middle, middle]]))
+		if not quote.get("ok", false): return false
+		if int(quote.amount) <= funds: low = middle
+		else: high = middle
+	return sandbox.session.call("charge_equipment_change", "[]", JSON.stringify([[low, low]])).get("ok", false)
+
+## A second mine stops for lack of silver once funds drop below daily upkeep.
 func stopped_mine() -> void:
 	await select(Vector2(13500, 30750))
 	button_of("MineStart").pressed.emit()
 	await settle()
-	var funds := int(sandbox.state().funds)
-	var rate := 40.0
-	while rate > 0.2:
-		var quote: Dictionary = sandbox.session.call("quote_mine_in", region.session, 1, 2, rate)
-		if quote.get("ok", false) and int(quote.construction_silver) <= funds - 9000: break
-		rate = snappedf(rate - 0.1, 0.1)
+	var rate := 10.0
+	var quote: Dictionary = sandbox.session.call("quote_mine_in", region.session, 1, 2, rate)
+	if not check(quote.get("ok", false), "coal mine quote"): return
 	panel().form_rate.value = rate
 	await settle()
 	var built: Dictionary = panel().build()
 	if not check(built.get("ok", false), "coal mine built at %s t: %s" % [rate, str(built.get("error"))]): return
+	if not check(spend_down_to(100), "spend silver on real equipment below daily mine cost"): return
 	var stopped := false
-	for day in range(30):
+	for day in range(3):
 		check(sandbox.advance_days(1).get("ok", false), "a day")
 		current_scene.refresh()
 		if text_of("MineStatus") == words.stopped_funds_status:
