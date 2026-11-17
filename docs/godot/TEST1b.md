@@ -1,7 +1,7 @@
 # TEST1b — dev ビルド最適化と重複待機削減の実装・計測記録
 
 - 関連設計: [TEST1a.md](TEST1a.md)（全体計測と分析）
-- 方針: 全面統合（`suite_runner`・共有ワールド）は見送り、**段階 0（`Cargo.toml` 開発プロファイル最適化）**・**段階 1（既存 6 スイートの安全かつ効果の大きい待機削減）**・**段階 2（`docs/godot/TESTING.md` 策定と `--only` 対応）** を段階ごとに実装・コミット・計測する。
+- 方針: 全面統合（`suite_runner`・共有ワールド）は見送り、**段階 0（`Cargo.toml` 開発プロファイル最適化）**・**段階 1（既存 6 スイートの安全かつ効果の大きい待機削減）**・**段階 2（[TESTING.md](TESTING.md) 策定と `--only` 対応）** を段階ごとに実装・コミット・計測する。
 
 ---
 
@@ -74,4 +74,85 @@
 | `w3` | 717.03s | **103.36s** | W3 PASS / 204 checks |
 
 > あわせて [check-ui-text.py](../../tools/check-ui-text.py)（2,085 キー・未登録日本語リテラル 0 件・例外 197 件）の PASS を確認済み。
+
+---
+
+## 段階 2：運用ルール確定（`TESTING.md`）と `--only` 対応
+
+- [TESTING.md](TESTING.md) を確定版として作成した（小さな画面修正で新ファイルを作らない／Worker は `--only <名前>` で触った画面だけ流す／全スイートはマージ時に 1 回／長い日送りを足さず既存時点に相乗り／必須 5 要件と撮影・文言例外規約を維持）。
+- [tools/test-godot.sh](../../tools/test-godot.sh) に `--only <名前>`（カンマ区切り・複数指定・`process-shutdown` 一括指定、`--list`）を追加し、スイート別時間表・RSS・合計時間の計測出力をそのまま残した。
+
+---
+
+## 最終計測・変更前後の全スイート時間比較
+
+すべての実装完了後に `bash tools/test-godot.sh` を **1 回実行** し、[TEST1a.md](TEST1a.md) の変更前計測と比較した。
+
+- **変更前（[TEST1a.md](TEST1a.md)）**: テスト本体 **3214.70 秒（53.58 分）**、前処理込み全体 **3242.08 秒（54.03 分）**
+- **変更後（段階 0＋1＋2 完了時）**: テスト本体 **952.77 秒（15.88 分）**、前処理込み全体 **958.65 秒（15.98 分）**（**-70.4% / 約 3.38 倍高速**、目標 20 分以内を達成。計 **12,725 checks** ＋ `text` / `test` 全 PASS）
+
+| ステップ / スイート | 変更前 Real(s) | 変更後 Real(s) | 変化率 | 最終出力マーカー |
+|---|---:|---:|---:|---|
+| `check-ui-text` | 3.34s | **3.20s** | -4.2% | UI TEXT PASS (2,085 keys; 0 uncatalogued; 197 exceptions) |
+| `build-godot` | 21.20s | **0.11s** | -99.5% | 増分済みバイナリ確認 |
+| `import` | 2.34s | **2.00s** | -14.5% | Godot インポート確認 |
+| `text` | 0.24s | **0.24s** | +0.0% | T1 TEXT PASS: 2085 messages, import fidelity, fallback and locale changes |
+| `test` | 0.53s | **0.51s** | -3.8% | M2-G PASS: extension, provenance, errors, typography, scene and layout |
+| `lab` | 6.53s | **2.85s** | -56.4% | M5 PASS / 746 checks |
+| `notebook` | 6.85s | **6.10s** | -10.9% | M5.2 PASS / 537 checks |
+| `challenge` | 9.18s | **8.43s** | -8.2% | M6-UI PASS / 738 checks |
+| `facility-data` | 0.25s | **0.24s** | -4.0% | M8 DATA PASS: 263 checks; layout, ports, persistence, snapshots, overlays and deterministic UI mock |
+| `facility-view` | 1.26s | **1.26s** | +0.0% | M8 VIEW PASS 76 checks |
+| `process` | 18.89s | **16.75s** | -11.3% | M9 PROCESS PASS 53 checks |
+| `process-view` | 8.52s | **8.24s** | -3.3% | M9 VIEW PASS 23 checks |
+| `process-shutdown-ref-release` | 3.22s | **3.22s** | +0.0% | M9.1 SHUTDOWN PASS ref-release 3 checks |
+| `process-shutdown-runner-close` | 3.41s | **3.22s** | -5.6% | M9.1 SHUTDOWN PASS runner-close 3 checks |
+| `process-shutdown-node-free` | 3.68s | **3.69s** | +0.3% | M9.1 SHUTDOWN PASS node-free 4 checks |
+| `process-shutdown-scene-switch` | 3.78s | **3.87s** | +2.4% | M9.1 SHUTDOWN PASS scene-switch 5 checks |
+| `process-shutdown-app-quit` | 3.69s | **7.27s** | +97.0% | M9.1 SHUTDOWN PASS app-quit 3 checks |
+| `region` | 6.99s | **2.57s** | -63.2% | M10G PASS: 92 checks |
+| `location` | 9.47s | **5.37s** | -43.3% | M12UI PASS 793 checks |
+| `sandbox` | 349.24s | **73.43s** | -79.0% | S SANDBOX PASS / 248 checks |
+| `m14` | 185.20s | **52.74s** | -71.5% | M14 PASS / 110 checks |
+| `sx1` | 118.54s | **29.49s** | -75.1% | SX1 PASS / 72 checks |
+| `ops1` | 112.31s | **40.46s** | -64.0% | OPS1 PASS / 95 checks |
+| `t1b` | 89.92s | **28.47s** | -68.3% | T1B PASS / 101 checks |
+| `r1` | 50.31s | **25.96s** | -48.4% | R1 PASS 259 checks |
+| `r2` | 69.33s | **31.96s** | -53.9% | R2 PASS 70 checks |
+| `ch1c1` | 48.63s | **48.62s** | -0.0% | CH1C1 PASS 344 checks |
+| `ch1c2` | 92.70s | **25.63s** | -72.4% | CH1C2 PASS 2002 checks |
+| `ch1c2_1` | 27.45s | **10.90s** | -60.3% | CH1C2_1 PASS 46 checks |
+| `r3b` | 85.96s | **56.55s** | -34.2% | R3B PASS 418 checks |
+| `r3c` | 70.91s | **34.51s** | -51.3% | R3C PASS 149 checks |
+| `p4a` | 270.67s | **8.43s** | -96.9% | P4A PASS / 82 checks |
+| `p4b` | 57.75s | **26.05s** | -54.9% | P4B PASS / 257 checks |
+| `p4c` | 32.56s | **8.53s** | -73.8% | P4C PASS 59 checks |
+| `mine1b` | 87.40s | **22.79s** | -73.9% | MINE1B PASS 155 checks |
+| `w2` | 242.31s | **69.69s** | -71.2% | W2 PASS / 88 checks |
+| `w3` | 717.03s | **104.32s** | -85.5% | W3 PASS / 204 checks |
+| `name1` | 42.22s | **12.98s** | -69.3% | NAME1 PASS / 1389 checks |
+| `ui1` | 73.69s | **43.39s** | -41.1% | UI1 PASS 420 checks |
+| `proc4c` | 63.28s | **36.09s** | -43.0% | PROC4C PASS / 540 checks |
+| `proc5c` | 142.56s | **55.14s** | -61.3% | PROC5C PASS / 226 checks |
+| `guide1` | 30.33s | **12.48s** | -58.9% | GUIDE1 PASS (487 checks) |
+| `ui2` | 67.91s | **20.33s** | -70.1% | UI2 PASS 1565 checks |
+| **テスト計（前処理除く）** | **3214.70s (53.58 分)** | **952.77s (15.88 分)** | **-70.4%** | **全 40 実行 PASS** |
+| **全体計（前処理含む）** | **3242.08s (54.03 分)** | **958.65s (15.98 分)** | **-70.4%** | **目標 20 分以内を達成** |
+
+### 最終品質チェック結果（すべて変更後の最終状態で 1 回確認）
+
+- `bash tools/test-godot.sh`: PASS（テスト 952.77s = 15.88 分、全体 958.65s = 15.98 分、0 errors、`check-ui-text.py` 含み全 PASS）
+- `tools/test-rust.sh`: PASS（unit + integration **845 passed**, 0 failed, 1 ignored / doc **5 passed** / **total 850 passed** / `examples` チェック OK）
+- `cargo clippy --workspace --all-targets -- -D warnings`: PASS（警告 0 件）
+- `cargo fmt --all -- --check`: PASS（差分 0 件）
+
+### 残余上位スイート（今後さらに短縮したい場合の候補）
+
+目標の 20 分以内（実績 15.98 分）は達成済みだが、今後のさらなる短縮（例えば 10 分以内）を狙う場合は以下が上位候補になる。
+
+1. `w3` (104.32s) / `w2` (69.69s): 依然 R2 の 34 日＋57 日特需待ちおよび `w2` の重複 34 日＋15 日輸送を持つため、`w2` の街道輸送・`OLD_SAVE` 確認だけを `w3` へ移せば約 65〜70s 縮む。
+2. `sandbox` (73.43s): 保存検証＋31 日帳簿＋市場輸送で構成。`schema 1`・`31 日` 以降の追加待ちはほぼ下限に近い。
+3. `r3b` (56.55s) / `ui1` (43.39s) / `proc4c` (36.09s) / `r3c` (34.51s) / `r2` (31.96s) / `r1` (25.96s): 各ファイル個別の滴定・`advance_days(4)`・`survey_sources()` を共有または最小工場のみに集約すれば計 100s 前後縮められる。
+4. `proc5c` (55.14s) / `m14` (52.74s) / `ops1` (40.46s) / `t1b` (28.47s): それぞれ独立の `start_new()`・工場稼働を持つ群。
+
 
