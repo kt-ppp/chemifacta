@@ -1,13 +1,93 @@
 #!/usr/bin/env bash
 # Complete fresh-checkout pipeline: download -> build -> import -> GDScript tests.
+# Supports running a single suite (or comma-separated / repeated suites):
+#   tools/test-godot.sh --only <name>
+#   tools/test-godot.sh --list
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
+
+declare -a ONLY_SUITES=()
+LIST_ONLY=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --only)
+      [[ $# -ge 2 ]] || { echo 'Error: --only requires a suite name.' >&2; exit 2; }
+      IFS=',' read -ra _parts <<< "$2"
+      ONLY_SUITES+=("${_parts[@]}")
+      shift 2
+      ;;
+    --only=*)
+      IFS=',' read -ra _parts <<< "${1#--only=}"
+      ONLY_SUITES+=("${_parts[@]}")
+      shift
+      ;;
+    --list)
+      LIST_ONLY=1
+      shift
+      ;;
+    -h|--help)
+      echo 'Usage: tools/test-godot.sh [--only <suite>[,<suite>...]] [--list]'
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      echo 'Usage: tools/test-godot.sh [--only <suite>[,<suite>...]] [--list]' >&2
+      exit 2
+      ;;
+  esac
+done
+
+VALID_SUITES=(
+  check-ui-text
+  text test lab notebook challenge
+  facility-data facility-view process process-view
+  process-shutdown
+  process-shutdown-ref-release process-shutdown-runner-close process-shutdown-node-free
+  process-shutdown-scene-switch process-shutdown-app-quit
+  region location sandbox m14 sx1 ops1 t1b
+  r1 r2 ch1c1 ch1c2 ch1c2_1 r3b r3c p4a p4b p4c mine1b w2 w3
+  name1 ui1 proc4c proc5c guide1 ui2
+)
+
+if (( LIST_ONLY )); then
+  printf '%s\n' "${VALID_SUITES[@]}"
+  exit 0
+fi
+
+is_valid_suite() {
+  local target="$1" item
+  for item in "${VALID_SUITES[@]}"; do
+    [[ "$item" == "$target" ]] && return 0
+  done
+  return 1
+}
+
+if (( ${#ONLY_SUITES[@]} > 0 )); then
+  for req in "${ONLY_SUITES[@]}"; do
+    if ! is_valid_suite "$req"; then
+      echo "Unknown suite '$req'. Run 'tools/test-godot.sh --list' for valid names." >&2
+      exit 2
+    fi
+  done
+fi
+
+should_run() {
+  local name="$1" req
+  (( ${#ONLY_SUITES[@]} == 0 )) && return 0
+  for req in "${ONLY_SUITES[@]}"; do
+    if [[ "$req" == "$name" ]] || [[ "$req" == "process-shutdown" && "$name" == process-shutdown-* ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 # Logs and test saves go to RAM when available (/dev/shm), not the SSD.
 log_dir="$(mktemp -d -p "$( [[ -d /dev/shm && -w /dev/shm ]] && echo /dev/shm || echo "${TMPDIR:-/tmp}")" chemifacta-godot-tests.XXXXXX)"
 timings_file="$log_dir/timings.tsv"
 suite_start_epoch="$EPOCHREALTIME"
 cleanup() {
-  if [[ -f "$timings_file" ]]; then
+  if [[ -f "${timings_file:-}" ]]; then
     python3 -B - "$timings_file" "$suite_start_epoch" "$EPOCHREALTIME" <<'PY'
 import sys
 from pathlib import Path
@@ -57,9 +137,6 @@ run_step_timed() {
   record_time "$name" "$time_file" ""
   return "$rc"
 }
-run_step_timed check-ui-text python3 "$PROJECT_ROOT/tools/check-ui-text.py"
-godot_binary="$("$PROJECT_ROOT/tools/get-godot.sh")"
-run_step_timed build-godot "$PROJECT_ROOT/tools/build-godot.sh"
 run_checked() {
   local log_file="$1"
   shift
@@ -79,86 +156,63 @@ run_checked() {
   fi
   record_time "$name" "$time_file" "$log_file"
 }
-run_checked "$log_dir/import.log" "$PROJECT_ROOT/tools/import-godot.sh"
-run_checked "$log_dir/text.log" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/text_catalog_test.gd
-grep -Fq 'T1 TEXT PASS' "$log_dir/text.log"
-run_checked "$log_dir/test.log" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/smoke_test.gd
-grep -q 'M2-G PASS' "$log_dir/test.log"
-run_checked "$log_dir/lab.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/lab_smoke_test.gd
-grep -q 'M5 PASS' "$log_dir/lab.log"
-run_checked "$log_dir/notebook.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/notebook_smoke_test.gd
-grep -Fq 'M5.2 PASS' "$log_dir/notebook.log"
-run_checked "$log_dir/challenge.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/challenge_smoke_test.gd
-grep -Fq 'M6-UI PASS' "$log_dir/challenge.log"
-run_checked "$log_dir/facility-data.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/facility_test.gd
-grep -Fq 'M8 DATA PASS' "$log_dir/facility-data.log"
-run_checked "$log_dir/facility-view.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/facility_view_test.gd
-grep -Fq 'M8 VIEW PASS' "$log_dir/facility-view.log"
-run_checked "$log_dir/process.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/process_test.gd
-grep -Fq 'M9 PROCESS PASS' "$log_dir/process.log"
-run_checked "$log_dir/process-view.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/process_view_test.gd
-grep -Fq 'M9 VIEW PASS' "$log_dir/process-view.log"
+run_suite() {
+  local name="$1" marker="$2" xdg_sub="$3" timeout_s="$4" script_path="$5"
+  shift 5
+  should_run "$name" || return 0
+  GODOT_TEST_TIMEOUT_SECONDS="$timeout_s" run_checked "$log_dir/$name.log" \
+    env XDG_DATA_HOME="$log_dir/$xdg_sub" \
+    "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script "$script_path" "$@"
+  grep -Fq "$marker" "$log_dir/$name.log"
+}
+
+if should_run check-ui-text; then
+  run_step_timed check-ui-text python3 "$PROJECT_ROOT/tools/check-ui-text.py"
+fi
+godot_binary="$("$PROJECT_ROOT/tools/get-godot.sh")"
+# Skip Godot binary build/import only when solely running check-ui-text.
+if ! (( ${#ONLY_SUITES[@]} == 1 )) || [[ "${ONLY_SUITES[0]}" != "check-ui-text" ]]; then
+  run_step_timed build-godot "$PROJECT_ROOT/tools/build-godot.sh"
+  run_checked "$log_dir/import.log" "$PROJECT_ROOT/tools/import-godot.sh"
+fi
+
+run_suite text          'T1 TEXT PASS'      data  90 res://tests/text_catalog_test.gd
+run_suite test          'M2-G PASS'         data  90 res://tests/smoke_test.gd
+run_suite lab           'M5 PASS'           data  90 res://tests/lab_smoke_test.gd
+run_suite notebook      'M5.2 PASS'         data  90 res://tests/notebook_smoke_test.gd
+run_suite challenge     'M6-UI PASS'        data  90 res://tests/challenge_smoke_test.gd
+run_suite facility-data 'M8 DATA PASS'      data  90 res://scripts/facility_test.gd
+run_suite facility-view 'M8 VIEW PASS'      data  90 res://scripts/facility_view_test.gd
+run_suite process       'M9 PROCESS PASS'   data  90 res://scripts/process_test.gd
+run_suite process-view  'M9 VIEW PASS'      data  90 res://scripts/process_view_test.gd
 # Verify process exit as well as the marker: the old detached worker could
 # segfault after printing PASS while the GDExtension library was unloading.
 for shutdown_case in ref-release runner-close node-free scene-switch app-quit; do
-  run_checked "$log_dir/process-shutdown-$shutdown_case.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/process_shutdown_test.gd -- "--case=$shutdown_case"
-  grep -Fq "M9.1 SHUTDOWN PASS $shutdown_case " "$log_dir/process-shutdown-$shutdown_case.log"
+  run_suite "process-shutdown-$shutdown_case" "M9.1 SHUTDOWN PASS $shutdown_case " data 90 res://scripts/process_shutdown_test.gd -- "--case=$shutdown_case"
 done
-run_checked "$log_dir/region.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/region_test.gd
-grep -Fq 'M10G PASS' "$log_dir/region.log"
-run_checked "$log_dir/location.log" env XDG_DATA_HOME="$log_dir/data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://scripts/location_test.gd
-grep -Fq 'M12UI PASS' "$log_dir/location.log"
-GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/sandbox.log" env XDG_DATA_HOME="$log_dir/sandbox-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/sandbox_smoke_test.gd
-grep -Fq 'S SANDBOX PASS' "$log_dir/sandbox.log"
-GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/m14.log" env XDG_DATA_HOME="$log_dir/m14-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/m14_smoke_test.gd
-grep -Fq 'M14 PASS' "$log_dir/m14.log"
-GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/sx1.log" env XDG_DATA_HOME="$log_dir/sx1-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/sx1_smoke_test.gd
-grep -Fq 'SX1 PASS' "$log_dir/sx1.log"
-GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/ops1.log" env XDG_DATA_HOME="$log_dir/ops1-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/ops1_smoke_test.gd
-grep -Fq 'OPS1 PASS' "$log_dir/ops1.log"
-GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/t1b.log" env XDG_DATA_HOME="$log_dir/t1b-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/t1b_smoke_test.gd
-grep -Fq 'T1B PASS' "$log_dir/t1b.log"
-GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/r1.log" env XDG_DATA_HOME="$log_dir/r1-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/r1_smoke_test.gd
-grep -Fq 'R1 PASS' "$log_dir/r1.log"
-
-GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/r2.log" env XDG_DATA_HOME="$log_dir/r2-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/r2_smoke_test.gd
-grep -Fq 'R2 PASS' "$log_dir/r2.log"
-GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/ch1c1.log" env XDG_DATA_HOME="$log_dir/ch1c1-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/ch1c1_smoke_test.gd
-grep -Fq 'CH1C1 PASS' "$log_dir/ch1c1.log"
-GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/ch1c2.log" env XDG_DATA_HOME="$log_dir/ch1c2-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/ch1c2_smoke_test.gd
-grep -Fq 'CH1C2 PASS' "$log_dir/ch1c2.log"
-GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/ch1c2_1.log" env XDG_DATA_HOME="$log_dir/ch1c2_1-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/ch1c2_1_smoke_test.gd
-grep -Fq 'CH1C2_1 PASS' "$log_dir/ch1c2_1.log"
-GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/r3b.log" env XDG_DATA_HOME="$log_dir/r3b-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/r3b_smoke_test.gd
-grep -Fq 'R3B PASS' "$log_dir/r3b.log"
-GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/r3c.log" env XDG_DATA_HOME="$log_dir/r3c-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/r3c_smoke_test.gd
-grep -Fq 'R3C PASS' "$log_dir/r3c.log"
-GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/p4a.log" env XDG_DATA_HOME="$log_dir/p4a-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/p4a_smoke_test.gd
-grep -Fq 'P4A PASS' "$log_dir/p4a.log"
-GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/p4b.log" env XDG_DATA_HOME="$log_dir/p4b-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/p4b_smoke_test.gd
-grep -Fq 'P4B PASS' "$log_dir/p4b.log"
-GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/p4c.log" env XDG_DATA_HOME="$log_dir/p4c-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/p4c_smoke_test.gd
-grep -Fq 'P4C PASS' "$log_dir/p4c.log"
-GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/mine1b.log" env XDG_DATA_HOME="$log_dir/mine1b-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/mine1b_smoke_test.gd
-grep -Fq 'MINE1B PASS' "$log_dir/mine1b.log"
-GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/w2.log" env XDG_DATA_HOME="$log_dir/w2-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/w2_smoke_test.gd
-grep -Fq 'W2 PASS' "$log_dir/w2.log"
-GODOT_TEST_TIMEOUT_SECONDS=1500 run_checked "$log_dir/w3.log" env XDG_DATA_HOME="$log_dir/w3-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/w3_smoke_test.gd
-grep -Fq 'W3 PASS' "$log_dir/w3.log"
-
-GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/name1.log" env XDG_DATA_HOME="$log_dir/name1-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/name1_smoke_test.gd
-grep -Fq 'NAME1 PASS' "$log_dir/name1.log"
-GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/ui1.log" env XDG_DATA_HOME="$log_dir/ui1-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/ui1_smoke_test.gd
-grep -Fq 'UI1 PASS' "$log_dir/ui1.log"
-
-GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/proc4c.log" env XDG_DATA_HOME="$log_dir/proc4c-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/proc4c_smoke_test.gd
-grep -Fq 'PROC4C PASS' "$log_dir/proc4c.log"
-
-GODOT_TEST_TIMEOUT_SECONDS=900 run_checked "$log_dir/proc5c.log" env XDG_DATA_HOME="$log_dir/proc5c-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/proc5c_smoke_test.gd
-grep -Fq 'PROC5C PASS' "$log_dir/proc5c.log"
-
-GODOT_TEST_TIMEOUT_SECONDS=240 run_checked "$log_dir/guide1.log" env XDG_DATA_HOME="$log_dir/guide1-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/guide1_smoke_test.gd
-grep -Fq 'GUIDE1 PASS' "$log_dir/guide1.log"
-
-GODOT_TEST_TIMEOUT_SECONDS=600 run_checked "$log_dir/ui2.log" env XDG_DATA_HOME="$log_dir/ui2-data" "$godot_binary" --headless --path "$PROJECT_ROOT/game" --script res://tests/ui2_smoke_test.gd
-grep -Fq 'UI2 PASS' "$log_dir/ui2.log"
+run_suite region        'M10G PASS'         data        90 res://scripts/region_test.gd
+run_suite location      'M12UI PASS'        data        90 res://scripts/location_test.gd
+run_suite sandbox       'S SANDBOX PASS'    sandbox-data 600 res://tests/sandbox_smoke_test.gd
+run_suite m14           'M14 PASS'          m14-data    600 res://tests/m14_smoke_test.gd
+run_suite sx1           'SX1 PASS'          sx1-data    600 res://tests/sx1_smoke_test.gd
+run_suite ops1          'OPS1 PASS'         ops1-data   600 res://tests/ops1_smoke_test.gd
+run_suite t1b           'T1B PASS'          t1b-data    600 res://tests/t1b_smoke_test.gd
+run_suite r1            'R1 PASS'           r1-data     600 res://tests/r1_smoke_test.gd
+run_suite r2            'R2 PASS'           r2-data     600 res://tests/r2_smoke_test.gd
+run_suite ch1c1         'CH1C1 PASS'        ch1c1-data  600 res://tests/ch1c1_smoke_test.gd
+run_suite ch1c2         'CH1C2 PASS'        ch1c2-data  900 res://tests/ch1c2_smoke_test.gd
+run_suite ch1c2_1       'CH1C2_1 PASS'      ch1c2_1-data 600 res://tests/ch1c2_1_smoke_test.gd
+run_suite r3b           'R3B PASS'          r3b-data    900 res://tests/r3b_smoke_test.gd
+run_suite r3c           'R3C PASS'          r3c-data    900 res://tests/r3c_smoke_test.gd
+run_suite p4a           'P4A PASS'          p4a-data    900 res://tests/p4a_smoke_test.gd
+run_suite p4b           'P4B PASS'          p4b-data    900 res://tests/p4b_smoke_test.gd
+run_suite p4c           'P4C PASS'          p4c-data    900 res://tests/p4c_smoke_test.gd
+run_suite mine1b        'MINE1B PASS'       mine1b-data 900 res://tests/mine1b_smoke_test.gd
+run_suite w2            'W2 PASS'           w2-data     900 res://tests/w2_smoke_test.gd
+run_suite w3            'W3 PASS'           w3-data    1500 res://tests/w3_smoke_test.gd
+run_suite name1         'NAME1 PASS'        name1-data  600 res://tests/name1_smoke_test.gd
+run_suite ui1           'UI1 PASS'          ui1-data    900 res://tests/ui1_smoke_test.gd
+run_suite proc4c        'PROC4C PASS'       proc4c-data 900 res://tests/proc4c_smoke_test.gd
+run_suite proc5c        'PROC5C PASS'       proc5c-data 900 res://tests/proc5c_smoke_test.gd
+run_suite guide1        'GUIDE1 PASS'       guide1-data 240 res://tests/guide1_smoke_test.gd
+run_suite ui2           'UI2 PASS'          ui2-data    600 res://tests/ui2_smoke_test.gd
