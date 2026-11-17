@@ -54,7 +54,11 @@ fresh_water_max_dissolved_mg_per_kg = 1000
 # for repairs of buildings and apparatus in 1889, p.769; Sorel's forced
 # output). The repair wages count here as in the English account (a factory's
 # crew is its only other labour).
+# SALT1b-2 (estimate, coordinator decision 2026-11-17): saltworks, 20 per mille
+# (the 2 % of OPS1; no historical repair rate of a saltworks was found). The
+# ponds' floor upkeep is paid besides (data/industry/saltworks.toml).
 [factory_upkeep_per_mille_per_year]
 sulfate = 143
 ammonia = 82
 lead_chamber = 67
+saltworks = 20

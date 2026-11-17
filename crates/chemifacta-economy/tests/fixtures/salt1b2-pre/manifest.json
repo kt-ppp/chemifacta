@@ -1,0 +1,21 @@
+{
+  "source_commit": "112495e (SALT1b-1, before SALT1b-2)",
+  "scenario": "region 1 (seed 0x4348454d) fully surveyed; two sulfate works (PILOT 0.25) at the city and at the lake shore's site; 5 days",
+  "files": {
+    "world-sulfate.json": {
+      "original_bytes": 258672,
+      "packed_bytes": 200708,
+      "sha256": "db155ae44f33028aef3e7bb1757047a79332f22fb8cae939050cd649ccb08e83"
+    },
+    "runtime-sulfate.json": {
+      "original_bytes": 709709,
+      "packed_bytes": 443598,
+      "sha256": "4ae1264b28410a33206013560fb8dfbfe4706ad1523e8d78e61d67dd20262a7a"
+    },
+    "economy-sulfate.json": {
+      "original_bytes": 6057,
+      "packed_bytes": 3232,
+      "sha256": "83f3e4abc70ce0b72fcf92d357a1b162d74f5ae53613b90f325c059b3c760dc7"
+    }
+  }
+}

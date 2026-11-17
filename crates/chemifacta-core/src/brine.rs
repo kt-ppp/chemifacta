@@ -15,6 +15,12 @@ use crate::{
     units::{AmountOfSubstance, Mass, Pressure, Temperature, Volume},
 };
 
+pub use crate::brine_partition::{
+    BRINE_IONIC_STRENGTH_CUTOFF_MOL_PER_KG, EVAPORATION_SOLIDS, SupersaturatedBrinePartition,
+    dissolve_evaporite_solids, evaporation_brine_options, pack_evaporite_bookkeeping_solids,
+    partition_supersaturated_brine,
+};
+
 const COMPONENTS: [&str; 8] = ["Na", "K", "Mg", "Ca", "Cl", "S", "C", "N"];
 const LN10: f64 = std::f64::consts::LN_10;
 const ATM_PA: f64 = 101325.0;

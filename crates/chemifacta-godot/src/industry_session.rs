@@ -122,10 +122,8 @@ struct IndustryState {
 }
 
 fn demo_knowledge(region: &Region) -> Result<PlayerKnowledge, String> {
+    // SALT1b-2 (decision 4b): region 6's lake is analysed like the others.
     let mut knowledge = fully_surveyed_knowledge(region).map_err(reason)?;
-    if region.truth().kind() == chemifacta_world::RegionKind::AridPlateau {
-        return Ok(knowledge);
-    }
     let next_id = knowledge
         .reports()
         .iter()
@@ -364,7 +362,6 @@ impl IndustryState {
             &evaluator,
             &intakes,
             &scenario.candidates,
-            self.region.truth().kind(),
             options,
             options.recovery_before,
             options.before_conditions,
@@ -376,7 +373,6 @@ impl IndustryState {
             &evaluator,
             &intakes,
             &scenario.candidates,
-            self.region.truth().kind(),
             options,
             options.recovery_after,
             options.after_conditions,
@@ -1091,7 +1087,6 @@ impl Stage {
         evaluator: &Evaluator<'_>,
         intakes: &Intakes<'_>,
         candidates: &[NodeId],
-        region_kind: chemifacta_world::RegionKind,
         options: &Options,
         recovery: f64,
         conditions: Option<chemifacta_core::ammonia_recovery::RecoveryConditions>,
@@ -1121,8 +1116,9 @@ impl Stage {
         // R3c: a still with a pre-heater also needs the recorded limestone
         // (`solve_at_estimates`: the pre-heater's performance is unmeasured
         // otherwise); without it the ammonia route has no costs.
-        // LOC2: in brine regions (!= AridPlateau), when a brine lake is known,
-        // Solvay requires its latest 4-salt analysis (`DissolvedComponentMgPerWaterLiter`).
+        // LOC2: when a brine lake is known, Solvay requires its latest 4-salt
+        // analysis (`DissolvedComponentMgPerWaterLiter`). SALT1b-2 (decision
+        // 4b): region 6 too (its works purify the lake's liquor).
         let wanted = options.route != "leblanc";
         let preheater = conditions.is_some_and(|c| c.preheater_stages > 0);
         let mut missing = Vec::new();
@@ -1134,14 +1130,10 @@ impl Stage {
                 missing.push("limestone");
             }
         }
-        let brine_lake = if region_kind != chemifacta_world::RegionKind::AridPlateau {
-            evaluator.terminals.iter().find_map(|t| match t.origin {
-                Origin::Lake(id) if t.material == Material::Brine => Some(id),
-                _ => None,
-            })
-        } else {
-            None
-        };
+        let brine_lake = evaluator.terminals.iter().find_map(|t| match t.origin {
+            Origin::Lake(id) if t.material == Material::Brine => Some(id),
+            _ => None,
+        });
         let analyzed_day = match brine_lake {
             Some(lake_id) if wanted => {
                 let pur = chemifacta_core::brine_purification::PurificationSettings::bundled()
@@ -2424,7 +2416,6 @@ mod tests {
             &evaluator,
             &demo().intakes(&scenario, &scenario.network).unwrap(),
             &scenario.candidates,
-            demo().region.truth().kind(),
             &options,
             0.995,
             None,
@@ -2602,7 +2593,6 @@ mod tests {
             &evaluator,
             &demo().intakes(&map, &map.network).unwrap(),
             &map.candidates,
-            demo().region.truth().kind(),
             &options,
             0.995,
             None,
@@ -3075,7 +3065,6 @@ mod tests {
                     &evaluator,
                     &intakes,
                     candidates,
-                    demo().region.truth().kind(),
                     &options,
                     0.0,
                     c,
@@ -4341,7 +4330,9 @@ mod tests {
         let v_mut = mut_state.evaluate_known(&solvay_only, &note).unwrap();
         assert_eq!(v_day5, v_mut);
 
-        // Region 6 (AridPlateau) does not purify brine and stays unaffected.
+        // SALT1b-2 (decision 4b): region 6 (AridPlateau) purifies its lake's
+        // liquor like the other regions: without a 4-salt analysis the
+        // ammonia route has no estimate.
         let plateau_cfg = chemifacta_world::GenerationConfig {
             kind: RegionKind::AridPlateau,
             ..chemifacta_world::GenerationConfig::bundled().unwrap()
@@ -4359,6 +4350,6 @@ mod tests {
         };
         let plateau_view = plateau_state.evaluate_known(&solvay_only, &note).unwrap();
         assert!(plateau_view["after"]["brine_analysis_day"].is_null());
-        assert_eq!(plateau_view["after"]["missing_estimates"], json!([]));
+        assert_eq!(plateau_view["after"]["missing_estimates"], json!(["brine"]));
     }
 }

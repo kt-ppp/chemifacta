@@ -661,6 +661,7 @@ impl EconomySession {
                     supplies.push(json!({"factory_id":id,"product":match f.product() {
                         FactoryProduct::SodaAsh => "soda_ash",
                         FactoryProduct::SulfuricAcid => "sulfuric_acid",
+                        FactoryProduct::Salt => "salt",
                     },"acid_supply":acid_supply_code(supply)}));
                 }
             }

@@ -2,6 +2,7 @@
 //! M11 inventories are freight mass proxies for the exact chemical lots here.
 //! Capacity/staffing are explicit engineering estimates, separate from chemistry.
 mod brine;
+mod salt;
 pub use brine::{AnalyzedBrine, analyzed_brine_design, design_from_knowledge};
 pub mod capacity;
 pub mod mine;
@@ -82,6 +83,10 @@ pub enum RegionalError {
     /// fresh water.
     #[error("the water intake is too close to salt water")]
     IntakeSalted,
+    /// SALT1b-2: the saltworks makes no salt (no halite) from this source's
+    /// brine under these conditions (「この水源と運転条件では、塩ができません。」).
+    #[error("the saltworks makes no salt from this source under these conditions")]
+    NoSalt,
     /// MINE1: a mine cannot be built or changed (`MineRefusal::code`).
     #[error("mine refused: {}", .0.code())]
     Mine(MineRefusal),
@@ -273,6 +278,8 @@ pub enum FactoryMethod {
     Ammonia,
     /// CH1b: sulfuric acid by the lead-chamber process.
     LeadChamber,
+    /// SALT1b-2: salt from the lake's brine (SALT1b-1's saltworks).
+    Saltworks,
 }
 impl FactoryMethod {
     /// The soda-ash route (None for a factory of another product).
@@ -280,13 +287,14 @@ impl FactoryMethod {
         match self {
             Self::Sulfate => Some(SodaRoute::Leblanc),
             Self::Ammonia => Some(SodaRoute::Solvay),
-            Self::LeadChamber => None,
+            Self::LeadChamber | Self::Saltworks => None,
         }
     }
     pub fn product(self) -> FactoryProduct {
         match self {
             Self::Sulfate | Self::Ammonia => FactoryProduct::SodaAsh,
             Self::LeadChamber => FactoryProduct::SulfuricAcid,
+            Self::Saltworks => FactoryProduct::Salt,
         }
     }
 }
@@ -305,6 +313,9 @@ impl From<SodaRoute> for FactoryMethod {
 pub enum FactoryProduct {
     SodaAsh,
     SulfuricAcid,
+    /// SALT1b-2: salt with its composition (halite, its impurities and
+    /// moisture); measured by its halite NaCl(s).
+    Salt,
 }
 impl FactoryProduct {
     /// The market and warehouse component (a formula).
@@ -312,6 +323,7 @@ impl FactoryProduct {
         match self {
             Self::SodaAsh => "Na2CO3",
             Self::SulfuricAcid => "H2SO4",
+            Self::Salt => "NaCl",
         }
     }
     /// The M11 cargo of the product.
@@ -319,6 +331,7 @@ impl FactoryProduct {
         match self {
             Self::SodaAsh => Material::Product.cargo(),
             Self::SulfuricAcid => Material::SulfuricAcid.cargo(),
+            Self::Salt => Material::Salt.cargo(),
         }
     }
     /// The process port the product leaves by.
@@ -326,6 +339,7 @@ impl FactoryProduct {
         match self {
             Self::SodaAsh => "product",
             Self::SulfuricAcid => chemifacta_industry::lead_chamber::PRODUCT_PORT,
+            Self::Salt => chemifacta_industry::saltworks::PRODUCT_PORT,
         }
     }
 }
@@ -362,6 +376,8 @@ impl MerchantPrices {
     /// CH1b: a city merchant's prices when its goods travel `freight_per_kg`
     /// from the remote market (BAL5 case B, reversed for imports): nitre =
     /// the remote price + the freight + the margin (data/industry/costs.toml).
+    /// SALT1b-2 (decision 3): imported traditional sea salt = the salt price
+    /// + the same freight (no margin).
     pub fn with_import_freight(freight_per_kg: f64) -> Result<Self> {
         ensure(
             freight_per_kg.is_finite() && freight_per_kg >= 0.0,
@@ -370,7 +386,44 @@ impl MerchantPrices {
         let costs = bundled_costs()?;
         Ok(Self {
             nitre_per_kg: costs.nitre_remote_per_kg + freight_per_kg + costs.import_margin_per_kg,
+            imported_salt_per_kg: costs.salt_per_kg + freight_per_kg,
         })
+    }
+}
+/// SALT1b-2: a saltworks' design. `conditions` are the player's scale-free
+/// operating conditions; the rest is fixed when the works is built: its
+/// feed rating, its site's climate and the installation it bought.
+/// `brine` is the composition the daily recipe is solved for (the brine of
+/// 1,000 kg of its water): the source's when built, the held brine's after
+/// a change (`refresh_saltworks_batches`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaltworksDesign {
+    pub conditions: chemifacta_industry::saltworks::SaltworksConditions,
+    pub feed_water_kg_per_day: f64,
+    pub annual_evaporation_mm: f64,
+    pub annual_precipitation_mm: f64,
+    pub ambient_temperature_k: f64,
+    pub brine: Stock,
+    pub installation: chemifacta_industry::saltworks::SaltworksInstallation,
+}
+impl SaltworksDesign {
+    pub fn climate(&self) -> chemifacta_process::salt::SaltworksClimate {
+        chemifacta_process::salt::SaltworksClimate {
+            annual_evaporation_mm: self.annual_evaporation_mm,
+            annual_precipitation_mm: self.annual_precipitation_mm,
+            ambient_temperature_k: chemifacta_core::units::Temperature(self.ambient_temperature_k),
+        }
+    }
+    /// The ponds' floor upkeep, whole silver a year (rounded down).
+    pub fn floor_upkeep_per_year(&self) -> Result<u64> {
+        let silver = chemifacta_industry::saltworks::SaltworksCapital::bundled()?
+            .pond_upkeep_per_year(self.installation.pond_area_m2);
+        ensure(
+            silver.is_finite() && (0.0..1e15).contains(&silver),
+            "pond upkeep",
+        )?;
+        Ok(silver as u64)
     }
 }
 /// What to quote or build (CH1b).
@@ -383,12 +436,17 @@ pub enum FactoryDesign {
     /// The lead chamber at these pilot-basis conditions; the sulfur rating
     /// follows the size and design factor (`CapacitySettings::lead_chamber`).
     LeadChamber(LeadChamberPilotConditions),
+    /// SALT1b-2: a saltworks on the region's lake brine at these conditions;
+    /// the feed rating follows the size and design factor
+    /// (`data/industry/saltworks.toml`).
+    Saltworks(chemifacta_industry::saltworks::SaltworksConditions),
 }
 impl FactoryDesign {
     pub fn method(&self) -> FactoryMethod {
         match self {
             Self::Soda { route, .. } => (*route).into(),
             Self::LeadChamber(_) => FactoryMethod::LeadChamber,
+            Self::Saltworks(_) => FactoryMethod::Saltworks,
         }
     }
 }
@@ -398,6 +456,9 @@ impl FactoryDesign {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MerchantPrices {
     pub nitre_per_kg: f64,
+    /// SALT1b-2: the price of imported traditional sea salt in a region whose
+    /// lake gives no traditional salt (decision 3).
+    pub imported_salt_per_kg: f64,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FactoryStatus {
@@ -419,6 +480,12 @@ pub struct Feed {
     /// import price, fixed when the factory was built). Absent before CH1b.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub silver_per_kg: Option<f64>,
+    /// SALT1b-2: a salt feed's lot from the city merchant (decision 2): the
+    /// merchant's traditional salt holding the port's daily halite, fixed
+    /// when the factory was built (or when an older save was loaded). The
+    /// lot is an external input to the region. Absent for other feeds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merchant_lot: Option<Stock>,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -466,6 +533,9 @@ pub struct Factory {
     /// absent for soda-ash factories, so their saves keep their bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lead_chamber: Option<LeadChamberDesign>,
+    /// SALT1b-2: the design of a saltworks (`method` Saltworks).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saltworks: Option<SaltworksDesign>,
     // Derived from immutable process inputs; never a physical/saved inventory.
     #[serde(skip)]
     process_cache: ProcessCache,
@@ -513,6 +583,7 @@ struct CachedProcess {
     brine_purification: Option<chemifacta_process::brine_purification::BrinePurificationDesign>,
     ammonia_recovery_conditions: Option<RecoveryConditions>,
     lead_chamber: Option<LeadChamberDesign>,
+    saltworks: Option<SaltworksDesign>,
     heat_gj_per_day: f64,
     expected_mass_residual_ug: f64,
     boundary_quantization_bound_ug: f64,
@@ -535,6 +606,7 @@ pub(crate) struct SolvedDesign {
     pub(crate) sulfur_source: Option<chemifacta_core::sulfuric_acid::SulfurSource>,
     pub(crate) soda: Option<ProcessPlan>,
     pub(crate) lead_chamber: Option<chemifacta_industry::lead_chamber::LeadChamberPlan>,
+    pub(crate) saltworks: Option<std::sync::Arc<chemifacta_industry::saltworks::SaltworksPlan>>,
 }
 impl SolvedDesign {
     fn soda(route: SodaRoute, settings: SodaSettings) -> Result<Self> {
@@ -549,6 +621,7 @@ impl SolvedDesign {
             sulfur_source: None,
             soda: Some(plan),
             lead_chamber: None,
+            saltworks: None,
         })
     }
     fn lead_chamber(design: &LeadChamberDesign) -> Result<Self> {
@@ -567,9 +640,33 @@ impl SolvedDesign {
             sulfur_source: Some(design.conditions.source),
             soda: None,
             lead_chamber: Some(plan),
+            saltworks: None,
+        })
+    }
+    /// SALT1b-2: a saltworks of `size` (its scale) at its design.
+    fn saltworks(design: &SaltworksDesign, size: FactorySize) -> Result<Self> {
+        Self::saltworks_from(salt::saltworks_plan(design, size)?)
+    }
+    fn saltworks_from(
+        plan: std::sync::Arc<chemifacta_industry::saltworks::SaltworksPlan>,
+    ) -> Result<Self> {
+        Ok(Self {
+            method: FactoryMethod::Saltworks,
+            loads: plan.loads.clone(),
+            demands: plan.demands.clone(),
+            mass_residual_kg_s: plan.mass_residual_kg_s,
+            product_kg_s: plan.product_kg_s(),
+            external_heating_gj_per_t: 0.0,
+            sulfur_source: None,
+            soda: None,
+            lead_chamber: None,
+            saltworks: Some(plan),
         })
     }
     fn classify(&self, load: &LocationLoad) -> Result<Material> {
+        if self.method == FactoryMethod::Saltworks {
+            return Ok(chemifacta_industry::saltworks::classify(load)?);
+        }
         Ok(match (self.sulfur_source, self.method.soda_route()) {
             (Some(source), _) => chemifacta_industry::lead_chamber::classify(source, load)?,
             (None, Some(route)) => classify(route, load)?,
@@ -591,19 +688,35 @@ impl Factory {
     }
     /// The design a quote of this factory would take.
     pub fn design(&self) -> Result<FactoryDesign> {
-        Ok(match (self.method.soda_route(), &self.lead_chamber) {
-            (Some(route), None) => FactoryDesign::Soda {
-                route,
-                settings: Box::new(self.soda_settings()),
+        Ok(
+            match (
+                self.method.soda_route(),
+                &self.lead_chamber,
+                &self.saltworks,
+            ) {
+                (Some(route), None, None) => FactoryDesign::Soda {
+                    route,
+                    settings: Box::new(self.soda_settings()),
+                },
+                (None, Some(d), None) => FactoryDesign::LeadChamber(d.conditions),
+                (None, None, Some(d)) if self.method == FactoryMethod::Saltworks => {
+                    FactoryDesign::Saltworks(d.conditions)
+                }
+                _ => return Err(error("factory method and design disagree")),
             },
-            (None, Some(d)) => FactoryDesign::LeadChamber(d.conditions),
-            _ => return Err(error("factory method and design disagree")),
-        })
+        )
     }
     fn solved(&self) -> Result<SolvedDesign> {
-        match (self.method.soda_route(), &self.lead_chamber) {
-            (Some(route), None) => SolvedDesign::soda(route, self.soda_settings()),
-            (None, Some(design)) => SolvedDesign::lead_chamber(design),
+        match (
+            self.method.soda_route(),
+            &self.lead_chamber,
+            &self.saltworks,
+        ) {
+            (Some(route), None, None) => SolvedDesign::soda(route, self.soda_settings()),
+            (None, Some(design), None) => SolvedDesign::lead_chamber(design),
+            (None, None, Some(design)) if self.method == FactoryMethod::Saltworks => {
+                SolvedDesign::saltworks(design, self.size)
+            }
             _ => Err(error("factory method and design disagree")),
         }
     }
@@ -620,6 +733,7 @@ impl Factory {
             && cache.brine_purification == self.brine_purification
             && cache.ammonia_recovery_conditions == self.ammonia_recovery_conditions
             && cache.lead_chamber == self.lead_chamber
+            && cache.saltworks == self.saltworks
         {
             return Ok(cache.clone());
         }
@@ -674,6 +788,7 @@ impl Factory {
             brine_purification: self.brine_purification.clone(),
             ammonia_recovery_conditions: self.ammonia_recovery_conditions,
             lead_chamber: self.lead_chamber,
+            saltworks: self.saltworks.clone(),
             heat_gj_per_day: plan.external_heating_gj_per_t * self.product_kg_per_day / 1000.0,
             expected_mass_residual_ug,
             boundary_quantization_bound_ug,
@@ -689,6 +804,10 @@ impl Factory {
     pub fn construction_silver(&self) -> Result<u64> {
         if let Some(installation) = &self.purification_installation {
             return Ok(installation.construction_silver);
+        }
+        // SALT1b-2: the installation as bought.
+        if let Some(design) = &self.saltworks {
+            return Ok(design.installation.construction_silver);
         }
         match (self.method.soda_route(), &self.lead_chamber) {
             (Some(route), None) => construction_silver(
@@ -709,8 +828,15 @@ impl Factory {
     }
     /// OPS1 daily upkeep (whole silver, rounded down), paid in every state.
     pub fn upkeep_silver_per_day(&self) -> Result<u64> {
-        Ok(OperationSettings::bundled()?
-            .factory_upkeep_per_day(self.method, self.construction_silver()?))
+        let operation = OperationSettings::bundled()?;
+        // SALT1b-2: a saltworks also keeps its ponds' floor.
+        if let Some(design) = &self.saltworks {
+            return Ok(operation.saltworks_upkeep_per_day(
+                design.installation.construction_silver,
+                design.floor_upkeep_per_year()?,
+            ));
+        }
+        Ok(operation.factory_upkeep_per_day(self.method, self.construction_silver()?))
     }
     /// The player paused the factory (its crew is disbanded).
     pub fn paused(&self) -> bool {
@@ -791,6 +917,8 @@ pub struct FactoryQuote {
     /// CH1b: where the factory's sulfuric acid would come from today (None
     /// when it uses no acid).
     pub acid_supply: Option<AcidSupply>,
+    /// SALT1b-2: the saltworks design (None for other factories).
+    pub saltworks: Option<SaltworksDesign>,
 }
 /// LOC2: Public summary of a candidate quote when raw brine has been surveyed
 /// (`BulkSalt` + `NaCl` ppm) without a 4-salt sample analysis (`NaCl`, `MgCl2`,
@@ -1055,7 +1183,8 @@ pub struct LeadChamberSite {
 /// 「…{都市名} の商人から買います」).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FeedSupply {
-    /// CH1b: a lead-chamber works' acid warehouse in the region.
+    /// CH1b: a lead-chamber works' acid warehouse in the region; SALT1b-2:
+    /// a saltworks' salt warehouse.
     Warehouse { factory: u64 },
     /// The regional warehouse (mined ore, goods from other regions).
     Depot,
@@ -1063,8 +1192,8 @@ pub enum FeedSupply {
     Deposit,
     /// The city merchant (or a public source: river intake, lake, sea).
     Merchant,
-    /// Water from the factory's intake, brine or salt from the lake: taken at
-    /// the source, never from the warehouse.
+    /// Water from the factory's intake, brine from the lake: taken at the
+    /// source, never from the warehouse.
     Natural,
 }
 impl FeedSupply {
@@ -1079,10 +1208,12 @@ impl FeedSupply {
     }
 }
 /// MINE1: feeds that may take the regional warehouse's stock.
+/// CH1b, SALT1b-2: an acid or salt port takes its own source's whole lot
+/// (`procure_own_acid`, `procure_own_salt`), never a formula's share.
 fn depot_feed(material: Material) -> bool {
     !matches!(
         material,
-        Material::Water | Material::Brine | Material::SulfuricAcid
+        Material::Water | Material::Brine | Material::SulfuricAcid | Material::Salt
     )
 }
 /// MINE1: the outcome of ordering a feed lot from the regional warehouse.
@@ -1407,9 +1538,8 @@ impl RegionalIndustry {
                 "brine purification applies to the ammonia route only",
             ));
         }
-        if region.truth().kind() != chemifacta_world::RegionKind::AridPlateau {
-            settings.brine_purification = Some(self.source_brine_design_with(conditions)?);
-        }
+        // SALT1b-2 (decision 4b): every region, region 6 included.
+        settings.brine_purification = Some(self.source_brine_design_with(region, conditions)?);
         Ok(())
     }
     /// LOC2: Player-facing construction quote using only the latest water
@@ -1436,9 +1566,8 @@ impl RegionalIndustry {
             }
             conditions.validate().map_err(error)?;
         }
-        if route == SodaRoute::Solvay
-            && region.truth().kind() != chemifacta_world::RegionKind::AridPlateau
-        {
+        // SALT1b-2 (decision 4b): region 6 like the others.
+        if route == SodaRoute::Solvay {
             let conditions = match purification {
                 Some(c) => c,
                 None => PurificationSettings::bundled().map_err(error)?,
@@ -1461,9 +1590,6 @@ impl RegionalIndustry {
                 });
             }
             return self.quote_unanalysed_solvay(region, candidate, settings, size, design_factor);
-        }
-        if route == SodaRoute::Solvay {
-            settings.brine_purification = None;
         }
         let quote = self.quote_build_intake(
             region,
@@ -1535,6 +1661,7 @@ impl RegionalIndustry {
         transport: &[chemifacta_industry::TransportContribution],
         product_kg_per_day: f64,
         prices: Option<MerchantPrices>,
+        merchant_salt: Option<&salt::MerchantSalt>,
         include_water: bool,
     ) -> Result<(Vec<Feed>, BTreeMap<String, Stock>)> {
         let mut feeds = Vec::new();
@@ -1580,9 +1707,21 @@ impl RegionalIndustry {
             };
             let route = topology.network.route(&topology.catalog, &request)?;
             // CH1b: imported nitre at the region's merchant price.
-            let silver_per_kg = (material == Material::Nitre && source.origin == Origin::Public)
+            let mut silver_per_kg = (material == Material::Nitre
+                && source.origin == Origin::Public)
                 .then(|| prices.map(|p| p.nitre_per_kg))
                 .flatten();
+            // SALT1b-2 (decision 2): the merchant's salt lot holding the
+            // port's daily halite, at the merchant's price.
+            let mut merchant_lot = None;
+            if material == Material::Salt && source.origin == Origin::Public {
+                let merchant = merchant_salt.ok_or(RegionalError::MissingSource(Material::Salt))?;
+                merchant_lot = Some(salt::salt_lot(
+                    &merchant.template,
+                    stock.mass(&salt::halite()?).0,
+                )?);
+                silver_per_kg = Some(merchant.silver_per_kg);
+            }
             feeds.push(Feed {
                 port: load.port.clone(),
                 material,
@@ -1591,6 +1730,7 @@ impl RegionalIndustry {
                 route,
                 stock: Stock::default(),
                 silver_per_kg,
+                merchant_lot,
             });
         }
         Ok((feeds, outputs))
@@ -1649,6 +1789,7 @@ impl RegionalIndustry {
             &plan,
             &chosen.transport,
             1000.0,
+            None,
             None,
             false,
         )?;
@@ -1741,104 +1882,132 @@ impl RegionalIndustry {
             {
                 return Err(RegionalError::MissingSource(Material::Brine));
             }
-            if region.truth().kind() == chemifacta_world::RegionKind::AridPlateau {
-                settings.brine_purification = None;
-            } else {
-                if settings.brine_purification.is_none() {
-                    settings.brine_purification = Some(self.source_brine_design()?);
-                }
-                // Future works use the existing lime-metered fuel rules.
-                settings.fuel_model_revision = 3;
-                settings.leblanc_furnace_efficiency = 0.0;
-                settings.solvay_furnace_efficiency = 0.0;
+            // SALT1b-2 (decision 4b): region 6 too; its lake's brine is the
+            // saturated liquor at the boundary (`lake_brine_view`).
+            if settings.brine_purification.is_none() {
+                settings.brine_purification = Some(self.source_brine_design(region)?);
             }
+            // Future works use the existing lime-metered fuel rules.
+            settings.fuel_model_revision = 3;
+            settings.leblanc_furnace_efficiency = 0.0;
+            settings.solvay_furnace_efficiency = 0.0;
         }
         let capacity_settings = CapacitySettings::bundled()?;
         let costs = bundled_costs()?;
         let labor = crate::EconomyConfig::bundled()?.labor_per_equipment_day;
-        let (plan, capacity, crew, settings, lead_chamber, equipment_count, construction) =
-            match &design {
-                FactoryDesign::Soda { route, settings } => {
-                    let model = process_model()?;
-                    let plan = SolvedDesign::soda(*route, settings.as_ref().clone())?;
-                    let capacity = capacity_settings.evaluate_scaled(
-                        model,
-                        *route,
-                        settings,
-                        size,
-                        design_factor,
-                    )?;
-                    // BAL6 P6: the crew follows the design rating.
-                    let crew = capacity_settings.crew_scaled(
-                        model,
-                        *route,
-                        settings,
-                        size,
-                        design_factor,
-                        &capacity,
-                    )?;
-                    let graph = settings.flowsheet(model, *route)?;
-                    // The standard train uses PILOT cylinders; sized trains
-                    // apply the existing M7 cylinder preset to the same
-                    // computational flowsheet.
-                    let equipment_count = chemifacta_industry::capital::installed_equipment_count(
-                        graph.nodes.len() as u64,
-                        *route,
-                        settings,
-                    )?;
-                    let construction = construction_silver(
-                        model,
-                        *route,
-                        settings,
-                        size,
-                        design_factor,
-                        capacity.purification_equipment.as_ref(),
-                        capacity
-                            .direct_heat_equipment
-                            .as_deref()
-                            .unwrap_or_default(),
-                    )?;
-                    (
-                        plan,
-                        capacity,
-                        crew,
-                        settings.as_ref().clone(),
-                        None,
-                        equipment_count,
-                        construction,
-                    )
-                }
-                FactoryDesign::LeadChamber(conditions) => {
-                    conditions.validate().map_err(error)?;
-                    let design = LeadChamberDesign {
-                        conditions: *conditions,
-                        sulfur_kg_per_day: capacity_settings
-                            .lead_chamber_sulfur_kg_per_day(size, design_factor)?,
-                    };
-                    let plan = SolvedDesign::lead_chamber(&design)?;
-                    let lc = plan.lead_chamber.as_ref().expect("lead-chamber plan");
-                    let capacity = capacity_settings.lead_chamber_capacity(
-                        design.sulfur_kg_per_day,
-                        lc.metrics.product_h2so4_kg_per_day,
-                    );
-                    let crew = capacity_settings.crew_for(
-                        design.sulfur_kg_per_day,
-                        capacity_settings
-                            .lead_chamber_sulfur_kg_per_day(FactorySize::Pilot, 1.0)?,
-                    )?;
-                    let equipment_count = lead_chamber_equipment_count(&design)?;
-                    let construction = lead_chamber_construction_silver(&design)?;
-                    (
-                        plan,
-                        capacity,
-                        crew,
-                        SodaSettings::default(),
-                        Some(design),
-                        equipment_count,
-                        construction,
-                    )
-                }
-            };
+        let (
+            plan,
+            capacity,
+            crew,
+            settings,
+            lead_chamber,
+            saltworks,
+            equipment_count,
+            construction,
+        ) = match &design {
+            FactoryDesign::Soda { route, settings } => {
+                let model = process_model()?;
+                let plan = SolvedDesign::soda(*route, settings.as_ref().clone())?;
+                let capacity = capacity_settings.evaluate_scaled(
+                    model,
+                    *route,
+                    settings,
+                    size,
+                    design_factor,
+                )?;
+                // BAL6 P6: the crew follows the design rating.
+                let crew = capacity_settings.crew_scaled(
+                    model,
+                    *route,
+                    settings,
+                    size,
+                    design_factor,
+                    &capacity,
+                )?;
+                let graph = settings.flowsheet(model, *route)?;
+                // The standard train uses PILOT cylinders; sized trains
+                // apply the existing M7 cylinder preset to the same
+                // computational flowsheet.
+                let equipment_count = chemifacta_industry::capital::installed_equipment_count(
+                    graph.nodes.len() as u64,
+                    *route,
+                    settings,
+                )?;
+                let construction = construction_silver(
+                    model,
+                    *route,
+                    settings,
+                    size,
+                    design_factor,
+                    capacity.purification_equipment.as_ref(),
+                    capacity
+                        .direct_heat_equipment
+                        .as_deref()
+                        .unwrap_or_default(),
+                )?;
+                (
+                    plan,
+                    capacity,
+                    crew,
+                    settings.as_ref().clone(),
+                    None,
+                    None,
+                    equipment_count,
+                    construction,
+                )
+            }
+            FactoryDesign::LeadChamber(conditions) => {
+                conditions.validate().map_err(error)?;
+                let design = LeadChamberDesign {
+                    conditions: *conditions,
+                    sulfur_kg_per_day: capacity_settings
+                        .lead_chamber_sulfur_kg_per_day(size, design_factor)?,
+                };
+                let plan = SolvedDesign::lead_chamber(&design)?;
+                let lc = plan.lead_chamber.as_ref().expect("lead-chamber plan");
+                let capacity = capacity_settings.lead_chamber_capacity(
+                    design.sulfur_kg_per_day,
+                    lc.metrics.product_h2so4_kg_per_day,
+                );
+                let crew = capacity_settings.crew_for(
+                    design.sulfur_kg_per_day,
+                    capacity_settings.lead_chamber_sulfur_kg_per_day(FactorySize::Pilot, 1.0)?,
+                )?;
+                let equipment_count = lead_chamber_equipment_count(&design)?;
+                let construction = lead_chamber_construction_silver(&design)?;
+                (
+                    plan,
+                    capacity,
+                    crew,
+                    SodaSettings::default(),
+                    Some(design),
+                    None,
+                    equipment_count,
+                    construction,
+                )
+            }
+            FactoryDesign::Saltworks(conditions) => {
+                let (plan, design) =
+                    self.saltworks_quote(region, &topology, conditions, size, design_factor)?;
+                let capacity = salt::saltworks_capacity(&plan);
+                let crew = capacity::Crew {
+                    crew_per_shift: design.installation.crew,
+                    shifts_per_day: 1,
+                };
+                let equipment_count = salt::saltworks_equipment_count(&design.installation);
+                let construction = design.installation.construction_silver;
+                (
+                    plan,
+                    capacity,
+                    crew,
+                    SodaSettings::default(),
+                    None,
+                    Some(design),
+                    equipment_count,
+                    construction,
+                )
+            }
+        };
         let method = design.method();
         let product_kg_per_day = capacity.product_kg_per_day;
         let product_t_per_day = product_kg_per_day / 1000.0;
@@ -1853,6 +2022,7 @@ impl RegionalIndustry {
             product_t_per_day,
         };
         let (position, transport) = match (&plan.soda, &plan.lead_chamber) {
+            _ if plan.saltworks.is_some() => evaluator.transport_at(&plan.demands, candidate)?,
             (Some(soda), _) => {
                 let eval = evaluator.evaluate(soda, &[candidate])?;
                 let chosen = eval
@@ -1873,6 +2043,15 @@ impl RegionalIndustry {
             }
             _ => return Err(error("factory design without a process")),
         };
+        // SALT1b-2 (decision 2): a salt port buys the city merchant's salt.
+        let merchant_salt = if plan.demands.iter().any(|d| d.material == Material::Salt) {
+            Some(
+                self.merchant_salt(region, prices)?
+                    .ok_or(RegionalError::MissingSource(Material::Salt))?,
+            )
+        } else {
+            None
+        };
         let (mut feeds, outputs) = Self::collect_plan_feeds(
             &topology,
             region,
@@ -1881,6 +2060,7 @@ impl RegionalIndustry {
             &transport,
             product_kg_per_day,
             prices,
+            merchant_salt.as_ref(),
             true,
         )?;
         // OPS1: the water of every water port comes from one chosen intake.
@@ -1984,9 +2164,13 @@ impl RegionalIndustry {
             intakes,
             intake: chosen_intake,
             water_liters_per_day,
-            upkeep_silver_per_day: OperationSettings::bundled()?
-                .factory_upkeep_per_day(method, construction),
+            upkeep_silver_per_day: match &saltworks {
+                Some(design) => OperationSettings::bundled()?
+                    .saltworks_upkeep_per_day(construction, design.floor_upkeep_per_year()?),
+                None => OperationSettings::bundled()?.factory_upkeep_per_day(method, construction),
+            },
             lead_chamber,
+            saltworks,
             acid_supply,
         })
     }
@@ -2745,6 +2929,7 @@ impl RegionalIndustry {
                 equipment_count: quote.equipment_count,
                 crew_ready_day: None,
                 lead_chamber: quote.lead_chamber,
+                saltworks: quote.saltworks,
                 process_cache: ProcessCache::default(),
             },
         );
@@ -2991,6 +3176,7 @@ impl RegionalIndustry {
     ) -> Result<PendingStage> {
         // Fixed order: world -> production -> M11 -> M13 (economy booked later).
         self.refresh_brine_batches(region)?;
+        self.refresh_saltworks_batches()?;
         region.advance_day()?;
         let next_day = self.day + 1;
         let mut emissions = Vec::new();
@@ -3006,13 +3192,16 @@ impl RegionalIndustry {
         let operation = OperationSettings::bundled()?;
         let mut upkeep = 0u64;
         for factory in self.factories.values_mut() {
-            upkeep =
-                upkeep
-                    .checked_add(operation.factory_upkeep_per_day(
-                        factory.method,
-                        factory.process()?.construction_silver,
-                    ))
-                    .ok_or_else(|| error("upkeep overflow"))?;
+            // SALT1b-2: a saltworks also keeps its ponds' floor.
+            let day = if factory.saltworks.is_some() {
+                factory.upkeep_silver_per_day()?
+            } else {
+                operation
+                    .factory_upkeep_per_day(factory.method, factory.process()?.construction_silver)
+            };
+            upkeep = upkeep
+                .checked_add(day)
+                .ok_or_else(|| error("upkeep overflow"))?;
         }
         // T1: built lines pay their upkeep on the same line of the ledger.
         upkeep = upkeep
@@ -3075,28 +3264,43 @@ impl RegionalIndustry {
             // CH1b: the water that came with own acid (weaker than the pure
             // acid a port takes) is boiled off at the works today, its heat
             // bought as external heat; other species of the acid are solid
-            // waste. Only on a production day.
-            let surplus = acid_surplus(&factory)?;
-            let surplus_heat = charge_value(
-                mass(&surplus.water)? as f64 / 1e9
-                    * WATER_VAPORIZATION_GJ_PER_KG
-                    * costs.external_heat_per_gj,
-            )?;
-            if surplus_heat > 0 {
-                operating.push((
-                    LedgerCategory::FuelAndRawMaterial,
-                    surplus_heat,
-                    crate::saved::method(factory.method).into(),
-                ));
-            }
-            let surplus_disposal =
-                charge_value(mass(&surplus.other)? as f64 / 1e9 * costs.solid_waste_per_kg)?;
-            if surplus_disposal > 0 {
-                operating.push((
-                    LedgerCategory::Disposal,
-                    surplus_disposal,
-                    crate::saved::LEDGER_DISPOSAL.into(),
-                ));
+            // waste. Only on a production day. SALT1b-2 (decision 5, until
+            // SALT1b-3): a salt port's impure salt the same way, its halite
+            // only reacting.
+            let surpluses = [
+                (
+                    feed_surplus(&factory, Material::SulfuricAcid)?,
+                    "acid-water",
+                    "acid-residue",
+                ),
+                (
+                    feed_surplus(&factory, Material::Salt)?,
+                    "salt-water",
+                    "salt-residue",
+                ),
+            ];
+            for (surplus, _, _) in &surpluses {
+                let surplus_heat = charge_value(
+                    mass(&surplus.water)? as f64 / 1e9
+                        * WATER_VAPORIZATION_GJ_PER_KG
+                        * costs.external_heat_per_gj,
+                )?;
+                if surplus_heat > 0 {
+                    operating.push((
+                        LedgerCategory::FuelAndRawMaterial,
+                        surplus_heat,
+                        crate::saved::method(factory.method).into(),
+                    ));
+                }
+                let surplus_disposal =
+                    charge_value(mass(&surplus.other)? as f64 / 1e9 * costs.solid_waste_per_kg)?;
+                if surplus_disposal > 0 {
+                    operating.push((
+                        LedgerCategory::Disposal,
+                        surplus_disposal,
+                        crate::saved::LEDGER_DISPOSAL.into(),
+                    ));
+                }
             }
             let running_cost = operating.iter().map(|(_, v, _)| *v).sum::<u64>();
             let factory_labor = factory
@@ -3109,27 +3313,29 @@ impl RegionalIndustry {
                 for feed in &mut factory.feeds {
                     subtract(&mut feed.stock, &feed.daily_stock)?;
                 }
-                for (index, part) in &surplus.ports {
-                    subtract(&mut factory.feeds[*index].stock, part)?;
-                }
-                if mass(&surplus.water)? > 0 {
-                    let vapour = Stock::new(
-                        surplus
-                            .water
-                            .entries()
-                            .values()
-                            .map(|m| Ok((Chemical::new("H2O", Phase::Gas)?, *m)))
-                            .collect::<Result<Vec<_>>>()?,
-                    )?;
-                    emissions.push(self.emission(&factory, "acid-water", vapour, next_day)?);
-                }
-                if mass(&surplus.other)? > 0 {
-                    emissions.push(self.emission(
-                        &factory,
-                        "acid-residue",
-                        surplus.other.clone(),
-                        next_day,
-                    )?);
+                for (surplus, water_port, residue_port) in &surpluses {
+                    for (index, part) in &surplus.ports {
+                        subtract(&mut factory.feeds[*index].stock, part)?;
+                    }
+                    if mass(&surplus.water)? > 0 {
+                        let vapour = Stock::new(
+                            surplus
+                                .water
+                                .entries()
+                                .values()
+                                .map(|m| Ok((Chemical::new("H2O", Phase::Gas)?, *m)))
+                                .collect::<Result<Vec<_>>>()?,
+                        )?;
+                        emissions.push(self.emission(&factory, water_port, vapour, next_day)?);
+                    }
+                    if mass(&surplus.other)? > 0 {
+                        emissions.push(self.emission(
+                            &factory,
+                            residue_port,
+                            surplus.other.clone(),
+                            next_day,
+                        )?);
+                    }
                 }
                 merge(&mut self.external_inputs, &process.external_inputs)?;
                 let mut outgoing = Stock::default();
@@ -3274,6 +3480,35 @@ impl RegionalIndustry {
                                 continue;
                             }
                             DepotLot::NotAvailable => {}
+                        }
+                    }
+                    // SALT1b-2: a salt port takes own salt first (the region's
+                    // saltworks' warehouses, then salt from other regions).
+                    if feed.material == Material::Salt {
+                        match self.procure_own_salt(region, &factory, index, funds, &closed)? {
+                            salt::OwnSalt::Procured {
+                                transport,
+                                same_site,
+                            } => {
+                                outcome(Replenishment::Procured, None);
+                                funds -= transport;
+                                if transport > 0 {
+                                    charges.push((
+                                        LedgerCategory::Transport,
+                                        transport,
+                                        crate::saved::LEDGER_TRANSPORT.into(),
+                                    ));
+                                }
+                                if let Some(lot) = same_site {
+                                    merge(&mut factory.feeds[index].stock, &lot)?;
+                                }
+                                continue;
+                            }
+                            salt::OwnSalt::Funds => {
+                                outcome(Replenishment::Funds, None);
+                                continue;
+                            }
+                            salt::OwnSalt::NotAvailable => {}
                         }
                     }
                     // CH1b: an acid port takes own acid first (the region's
@@ -3660,19 +3895,18 @@ impl RegionalIndustry {
     ) -> Result<Option<Procurement>> {
         let feed = &factory.feeds[index];
         let target = &feed.daily_stock;
-        // M12b ammonia brine expresses NaCl as charge-balanced Na+/Cl-.
-        // Source purification transfers the same total mass of neutral NaCl;
-        // dissociation preserves atoms/charge apart from <=1ug quantization.
         let raw_brine = feed.port == "raw-brine-intake:feed";
-        let ionic_salt = feed.material == Material::Brine
-            && target.entries().keys().any(|c| c.formula() == "Na^+");
-        let supply_target = if raw_brine {
-            target.clone()
-        } else if ionic_salt {
-            Stock::new([(
-                Chemical::new("NaCl", Phase::Aqueous)?,
-                Micrograms(mass(target)?),
-            )])?
+        // SALT1b-2: a saltworks draws whole brine (water and every dissolved
+        // species, nothing returned upstream).
+        let whole_brine = feed.port == chemifacta_industry::saltworks::BRINE_PORT;
+        // SALT1b-2 (decision 2): the city merchant's salt is its whole lot,
+        // an external input. (The pure NaCl once drawn from the lake at the
+        // brine salt price, region 6's ammonia intake, is gone: decision 4b.)
+        let merchant_salt = feed.material == Material::Salt && feed.source.origin == Origin::Public;
+        let supply_target = if merchant_salt {
+            feed.merchant_lot
+                .clone()
+                .ok_or(RegionalError::MissingSource(Material::Salt))?
         } else {
             target.clone()
         };
@@ -3709,20 +3943,37 @@ impl RegionalIndustry {
                 let liters = u64::try_from(sourcing.water_mass().0.div_ceil(1_000_000_000))
                     .map_err(error)?;
                 let stock = preview_water(&self.environment, node, liters)?;
-                water_debit = Some((node, liters));
+                water_debit = Some((node, liters, None));
                 merge(&mut internal_water, &stock)?;
                 stock
             }
             Origin::Public => {
-                merge(&mut external_inputs, target)?;
-                target.clone()
+                merge(&mut external_inputs, sourcing)?;
+                sourcing.clone()
             }
             Origin::Lake(_) => {
                 let node = self
                     .environment
                     .lake_node()
                     .ok_or_else(|| error("lake source"))?;
-                let source = &self.environment.water_nodes()[&node].stock;
+                // SALT1b-2 (decision 4a): brine intakes draw the lake's
+                // liquor at the boundary (the node itself unless it is
+                // beyond the M3a boundary when fully dissolved).
+                let mut view = (raw_brine || whole_brine)
+                    .then(|| self.lake_brine_view(region))
+                    .transpose()?;
+                // A saltworks draws the water and the natural salts (a works'
+                // emissions in the lake stay there) [simplification].
+                if whole_brine && let Some(v) = &mut view {
+                    v.liquor = salt::natural_brine(&v.liquor)?;
+                }
+                // The drawn lot is an exact parcel of the node unless the
+                // whole node is drawn in proportion (as before SALT1b-2).
+                let partitioned = whole_brine || view.as_ref().is_some_and(|v| v.crust.is_some());
+                let source = match &view {
+                    Some(v) => &v.liquor,
+                    None => &self.environment.water_nodes()[&node].stock,
+                };
                 if source.water_mass().0 == 0 {
                     return Err(RegionalError::Unavailable(feed.material));
                 }
@@ -3762,8 +4013,12 @@ impl RegionalIndustry {
                     liters = liters.max(required);
                 }
                 let liters = u64::try_from(liters).map_err(error)?;
-                let stock = preview_water(&self.environment, node, liters)?;
-                water_debit = Some((node, liters));
+                let stock = if partitioned {
+                    salt::liquor_lot(source, liters)?
+                } else {
+                    preview_water(&self.environment, node, liters)?
+                };
+                water_debit = Some((node, liters, partitioned.then(|| stock.clone())));
                 merge(&mut internal_water, &stock)?;
                 stock
             }
@@ -3826,9 +4081,9 @@ impl RegionalIndustry {
                 world_stock(&ore, Phase::Solid)?
             }
         };
-        // PROC5 raw-brine ports keep all actual non-water constituents.
-        // Other legacy intakes retain their previous separation approximation;
-        // concentration and AridPlateau solid/liquid partition are not solved.
+        // PROC5 raw-brine ports keep all actual non-water constituents; a
+        // saltworks keeps the whole brine (SALT1b-2). Other intakes keep the
+        // species they take; the rest returns upstream.
         let mut cleaned = Vec::new();
         let raw_lot = if raw_brine {
             let water = Chemical::new("H2O", Phase::Liquid)?;
@@ -3840,10 +4095,16 @@ impl RegionalIndustry {
             )?;
             subtract(&mut raw, &lot)?;
             Some(brine::canonical_brine_stock(&lot)?)
+        } else if whole_brine {
+            Some(std::mem::take(&mut raw))
         } else {
             None
         };
-        for (c, m) in sourcing.entries().iter().filter(|_| !raw_brine) {
+        for (c, m) in sourcing
+            .entries()
+            .iter()
+            .filter(|_| !raw_brine && !whole_brine)
+        {
             let mut left = m.0;
             for (r, have) in raw.entries().clone() {
                 if r.formula() == c.formula() {
@@ -3869,8 +4130,6 @@ impl RegionalIndustry {
         }
         let lot = if let Some(lot) = raw_lot {
             lot
-        } else if ionic_salt {
-            target.clone()
         } else {
             Stock::new(cleaned)?
         };
@@ -3894,7 +4153,7 @@ impl RegionalIndustry {
                 day,
             )?);
         }
-        let raw_cost = if raw_brine {
+        let raw_cost = if raw_brine || whole_brine {
             let mut actual = feed.clone();
             actual.daily_stock = lot.clone();
             purchase_cost(&actual, costs)?
@@ -3939,8 +4198,16 @@ impl RegionalIndustry {
         }
         // Every expected refusal happened above. Later errors abort the outer
         // day transaction; they must not be swallowed after a partial commit.
-        if let Some((node, liters)) = water_debit {
-            self.environment.extract_water(node, liters)?;
+        if let Some((node, liters, parcel)) = water_debit {
+            match parcel {
+                // SALT1b-2: the liquor only; the crust stays in the node.
+                Some(parcel) => {
+                    self.environment.extract_parcel(node, &parcel)?;
+                }
+                None => {
+                    self.environment.extract_water(node, liters)?;
+                }
+            }
         }
         if let Some(world) = ore_world {
             *region = world;
@@ -4103,6 +4370,17 @@ impl RegionalIndustry {
             .collect()
     }
     fn feed_supply(&self, feed: &Feed, acid: Option<AcidSupply>) -> Result<FeedSupply> {
+        // SALT1b-2: own salt first, then the city merchant.
+        if feed.material == Material::Salt {
+            let need = feed.daily_stock.mass(&salt::halite()?).0;
+            return Ok(match self.own_salt_sources(need)?.first() {
+                Some(salt::OwnSaltSource::Warehouse { factory }) => {
+                    FeedSupply::Warehouse { factory: *factory }
+                }
+                Some(salt::OwnSaltSource::Depot) => FeedSupply::Depot,
+                None => FeedSupply::Merchant,
+            });
+        }
         if feed.material == Material::SulfuricAcid {
             return Ok(match acid {
                 Some(AcidSupply::Warehouse { factory }) => FeedSupply::Warehouse { factory },
@@ -4670,6 +4948,38 @@ impl RegionalIndustry {
             ensure(self.warehouse.contains_key(id), "factory warehouse")?;
             let plan = f.solved()?;
             match (f.method.soda_route(), &f.lead_chamber) {
+                // SALT1b-2: a saltworks' rating, its plan's halite, the crew
+                // and units of the installation it bought.
+                (None, None) if f.method == FactoryMethod::Saltworks => {
+                    let design = f
+                        .saltworks
+                        .as_ref()
+                        .ok_or_else(|| error("saltworks without a design"))?;
+                    design.conditions.validate().map_err(error)?;
+                    let capital = chemifacta_industry::saltworks::SaltworksCapital::bundled()?;
+                    let ratio = match f.size {
+                        FactorySize::Pilot => 1.0,
+                        FactorySize::Industry => capital.industry_ratio,
+                    };
+                    capacity::validate_capacity_factor(f.capacity_factor)?;
+                    ensure(
+                        design.feed_water_kg_per_day
+                            == capital.feed_water_kg_per_day(ratio, f.capacity_factor)
+                            && f.product_kg_per_day == plan.product_kg_s * 86_400.0
+                            && f.capacity == salt::saltworks_capacity(&plan)
+                            && f.crew_per_shift == design.installation.crew
+                            && f.shifts_per_day == 1
+                            && f.crew_count == design.installation.crew
+                            && f.equipment_count
+                                == salt::saltworks_equipment_count(&design.installation)
+                            && design.installation.construction_silver > 0
+                            && f.ammonia_recovery_conditions.is_none()
+                            && f.brine_purification.is_none()
+                            && f.purification_installation.is_none()
+                            && stored(&SodaSettings::default()) == f.settings,
+                        "factory scale/settings",
+                    )?;
+                }
                 (Some(route), None) => {
                     let settings = f.soda_settings();
                     validate_recovery_hardware(settings.ammonia_recovery_conditions.as_ref())?;
@@ -4835,7 +5145,7 @@ impl RegionalIndustry {
             for feed in &f.feeds {
                 if feed.daily_stock.entries().is_empty() {
                     ensure(
-                        f.brine_purification.is_some(),
+                        f.brine_purification.is_some() || f.saltworks.is_some(),
                         "retired port without migration",
                     )?;
                     continue;
@@ -4850,10 +5160,26 @@ impl RegionalIndustry {
                     feed.silver_per_kg.is_none_or(|p| {
                         p.is_finite()
                             && p >= 0.0
-                            && feed.material == Material::Nitre
+                            && matches!(feed.material, Material::Nitre | Material::Salt)
                             && feed.source.origin == Origin::Public
                     }),
                     "factory feed price",
+                )?;
+                // SALT1b-2: a merchant salt feed buys its lot holding its
+                // daily halite; no other feed has a merchant lot.
+                let merchant_salt =
+                    feed.material == Material::Salt && feed.source.origin == Origin::Public;
+                ensure(
+                    merchant_salt == feed.merchant_lot.is_some()
+                        && (!merchant_salt || feed.silver_per_kg.is_some())
+                        && feed.merchant_lot.as_ref().is_none_or(|lot| {
+                            let halite = Chemical::new("NaCl", Phase::Solid);
+                            halite.is_ok_and(|h| {
+                                lot.mass(&h).0 >= feed.daily_stock.mass(&h).0
+                                    && feed.daily_stock.mass(&h).0 > 0
+                            })
+                        }),
+                    "merchant salt lot",
                 )?;
                 ensure(
                     feed.route.request.from == feed.source.node
@@ -4988,6 +5314,7 @@ impl RegionalIndustry {
             .flat_map(|f| f.iter())
             .filter(|(_, f)| {
                 f.get("lead_chamber").is_none_or(serde_json::Value::is_null)
+                    && f.get("saltworks").is_none_or(serde_json::Value::is_null)
                     && f.get("capacity")
                         .and_then(|c| c.get("direct_heat_equipment"))
                         .is_none_or(|e| !e.is_array())
@@ -4998,6 +5325,9 @@ impl RegionalIndustry {
         runtime.adopt_lime_defaults(&old_lime)?;
         runtime.adopt_brine_templates(region, &old_brine)?;
         runtime.adopt_direct_heat_rule(region, &old_heat_rule)?;
+        // SALT1b-2 (decision 7): salt ports of older saves buy from the
+        // city merchant (their held and travelling pure NaCl stays).
+        runtime.adopt_merchant_salt(region)?;
         runtime.validate(region)?;
         runtime.migrate_transport(region)?;
         Ok(runtime)
@@ -5176,22 +5506,22 @@ impl RegionalIndustry {
 /// enthalpy of vaporization 44.004 kJ/mol (CODATA: H2O(l) -285.830, H2O(g)
 /// -241.826 kJ/mol) / 18.015 g/mol. The acid's heat of dilution is ignored.
 const WATER_VAPORIZATION_GJ_PER_KG: f64 = 2.4426e-3;
-/// CH1b: what a factory's acid ports hold beyond whole lots of their H2SO4:
-/// the water and the other species that came with own acid.
-struct AcidSurplus {
+struct FeedSurplus {
     /// (feed index, the part of its stock that leaves).
     ports: Vec<(usize, Stock)>,
     water: Stock,
     other: Stock,
 }
-fn acid_surplus(factory: &Factory) -> Result<AcidSurplus> {
-    let mut surplus = AcidSurplus {
+/// CH1b / SALT1b-2: what the ports of `material` (sulfuric acid, salt) hold
+/// beyond the species of their daily lot (H2SO4; halite).
+fn feed_surplus(factory: &Factory, material: Material) -> Result<FeedSurplus> {
+    let mut surplus = FeedSurplus {
         ports: Vec::new(),
         water: Stock::default(),
         other: Stock::default(),
     };
     for (index, feed) in factory.feeds.iter().enumerate() {
-        if feed.material != Material::SulfuricAcid {
+        if feed.material != material {
             continue;
         }
         let extra = Stock::new(
@@ -5308,6 +5638,10 @@ fn disposal_cost(outputs: &BTreeMap<String, Stock>, c: &Costs) -> Result<u64> {
                 "cas-residue" | "crystallizer-residue" => c.solid_waste_per_kg,
                 // CH1b: pyrites cinder and nitre cake (solid waste).
                 chemifacta_industry::lead_chamber::RESIDUE_PORT => c.solid_waste_per_kg,
+                // SALT1b-2: gypsum sludge (solid), bittern and wash liquor.
+                chemifacta_industry::saltworks::GYPSUM_PORT => c.solid_waste_per_kg,
+                chemifacta_industry::saltworks::BITTERN_PORT
+                | chemifacta_industry::saltworks::WASH_EFFLUENT_PORT => c.liquid_waste_per_kg,
                 "cacl2-effluent" | "calciner-water" | "purification-sludge" => {
                     c.liquid_waste_per_kg
                 }
@@ -5337,7 +5671,9 @@ fn purchase_cost(feed: &Feed, c: &Costs) -> Result<u64> {
         let price = feed
             .silver_per_kg
             .unwrap_or_else(|| material_price(feed.material, c));
-        charge_value(mass(&feed.daily_stock)? as f64 / 1e9 * price)
+        // SALT1b-2: the merchant's salt is paid by its whole (wet) lot.
+        let lot = feed.merchant_lot.as_ref().unwrap_or(&feed.daily_stock);
+        charge_value(mass(lot)? as f64 / 1e9 * price)
     }
 }
 fn operation_charges(f: &Factory, c: &Costs) -> Result<Vec<(LedgerCategory, u64, String)>> {
@@ -5589,6 +5925,7 @@ mod integration_boundaries {
             equipment_count: 0,
             crew_ready_day: None,
             lead_chamber: None,
+            saltworks: None,
             process_cache: ProcessCache::default(),
         };
         let first = factory.process().unwrap();
@@ -6084,7 +6421,15 @@ mod integration_boundaries {
                 Some(custom),
             )
             .unwrap();
-        assert!(plateau_settings.brine_purification.is_none());
+        // SALT1b-2 (decision 4b): an arid-plateau region purifies its lake's
+        // drawable brine like the other regions (the boundary liquor; the
+        // partitioned case: tests/all/salt1b2.rs).
+        assert_eq!(
+            plateau_settings.brine_purification.unwrap(),
+            plateau_runtime
+                .source_brine_design_with(&plateau, custom)
+                .unwrap()
+        );
     }
 
     #[test]
@@ -6179,7 +6524,7 @@ mod integration_boundaries {
                 .as_ref()
                 .unwrap(),
             &runtime_for_build
-                .source_brine_design_with(defaults)
+                .source_brine_design_with(&region_for_build, defaults)
                 .unwrap()
         );
 
@@ -6304,8 +6649,10 @@ mod integration_boundaries {
             .unwrap();
         assert_eq!(q_analysed, q_mutated);
         assert_ne!(
-            runtime.source_brine_design_with(defaults).unwrap(),
-            mutated_runtime.source_brine_design_with(defaults).unwrap()
+            runtime.source_brine_design_with(&region, defaults).unwrap(),
+            mutated_runtime
+                .source_brine_design_with(&mutated_region, defaults)
+                .unwrap()
         );
 
         // Region 6 (AridPlateau) skips brine purification/analysis completely

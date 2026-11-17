@@ -1419,6 +1419,7 @@ RUST_ECONOMY_LOAN_INSUFFICIENT_FUNDS,返済に必要な資金が足りません�
 RUST_INDUSTRY_ROUTE_SULFATE,硫酸塩法
 RUST_INDUSTRY_ROUTE_AMMONIA,アンモニア法
 RUST_INDUSTRY_ROUTE_LEAD_CHAMBER,鉛室法
+RUST_INDUSTRY_ROUTE_SALTWORKS,製塩所
 RUST_INDUSTRY_ERROR_RECOVERY,アンモニアの回収率は 0〜100% の範囲で指定してください。
 RUST_INDUSTRY_ERROR_ROUTE,製法を選び直してください。
 RUST_INDUSTRY_ERROR_ACID,硫酸の入手方法を選び直してください。
@@ -1606,6 +1607,7 @@ RUST_REGIONAL_MATERIAL_NITRE,硝石（ソーダ硝石、NaNO₃）
 RUST_REGIONAL_SOURCE_LOCATION,{}：東 {:.2} km・南 {:.2} km
 RUST_REGIONAL_ERROR_NO_WATER_INTAKE,この場所の近くには、工場が使う水を取れる水源がありません。
 RUST_REGIONAL_ERROR_SITE_TOO_LOW,この地点は水面に近すぎます。水面より 1 m 以上高い場所に建ててください。
+RUST_REGIONAL_ERROR_NO_SALT,この水源と運転条件では、塩ができません。
 RUST_ENVIRONMENT_PH_UNAVAILABLE,pH は推定できません（この水は、簡略化した計算の対象外です）
 RUST_LAB_SAMPLE_BRINE_B,塩湖の鹹水 B
 RUST_LAB_SAMPLE_BRINE_C,塩湖の鹹水 C
@@ -1753,6 +1755,7 @@ saved_text.ledger.upkeep,維持費
 saved_text.ledger.disposal,処分
 saved_text.ledger.method_sulfate,硫酸塩法
 saved_text.ledger.method_ammonia,アンモニア法
+saved_text.ledger.method_saltworks,製塩所
 saved_text.ledger.material_salt,食塩
 saved_text.ledger.material_brine,鹹水
 saved_text.ledger.material_limestone,石灰石

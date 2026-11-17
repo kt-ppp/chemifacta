@@ -591,11 +591,16 @@ fn sized_quotes_use_evaluated_capacity_for_every_chemical_and_crew() {
             if size == FactorySize::Industry {
                 // The current standard road network is smaller than an
                 // INDUSTRY train. Capacity must not bypass actual freight.
+                // SALT1b-2: a sulfate train at the city buys its salt from
+                // the city merchant there (no salt on the roads); its water
+                // is what no intake near the city gives.
+                let err = result.unwrap_err();
                 assert!(
-                    result
-                        .unwrap_err()
-                        .to_string()
+                    err.to_string()
                         .contains("no compatible surveyed transport route")
+                        || (route == SodaRoute::Leblanc
+                            && matches!(err, RegionalError::NoWaterIntake)),
+                    "{err}"
                 );
                 continue;
             }
@@ -606,10 +611,14 @@ fn sized_quotes_use_evaluated_capacity_for_every_chemical_and_crew() {
                 quote.crew_count,
                 quote.crew_per_shift * quote.shifts_per_day
             );
-            assert_eq!(
-                quote.crew_count,
-                if size == FactorySize::Pilot { 6 } else { 12 }
-            );
+            let crew = CapacitySettings::bundled()
+                .unwrap()
+                .crew_scaled(&model, route, &quote.settings, size, 1.0, &quote.capacity)
+                .unwrap();
+            assert_eq!(quote.crew_count, crew.crew_count().unwrap());
+            if size == FactorySize::Pilot {
+                assert_eq!(quote.crew_count, 6);
+            }
             for load in &metrics.location_loads {
                 if load.incoming && !load.transport_required {
                     continue;

@@ -9,6 +9,10 @@ use crate::{
 use chemifacta_core::{species::Phase, units::Temperature};
 use serde::Deserialize;
 
+#[path = "saltworks.rs"]
+mod saltworks;
+pub use saltworks::*;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FeedData {

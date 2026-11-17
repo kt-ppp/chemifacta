@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use chemifacta_core::{
     brine::{BrineInput, BrineOptions, GasBoundary, equilibrate},
     brine_data::BrineDatabase,
@@ -207,5 +209,64 @@ impl ProcessModel {
             temperature: Temperature(self.parameters.reference_temperature_k),
             pressure: chemifacta_core::units::Pressure(101325.0),
         }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BrineEquilibriumResult {
+    pub stream: Stream,
+    pub water_activity: f64,
+    pub ionic_strength_mol_per_kg: f64,
+    pub saturation_indices: BTreeMap<String, f64>,
+    pub warnings: Vec<String>,
+}
+
+impl ProcessModel {
+    /// Aqueous-solid M3a brine equilibrium with explicit `BrineOptions`, exposing
+    /// Pitzer water activity, ionic strength, and mineral saturation indices.
+    pub fn equilibrate_with_options(
+        &self,
+        stream: &Stream,
+        options: &BrineOptions,
+    ) -> Result<BrineEquilibriumResult, ProcessError> {
+        stream.validate()?;
+        require(
+            (stream.pressure.0 - 101325.0).abs() <= 1e-6,
+            "aqueous brine equilibrium is fixed at 101325 Pa",
+        )?;
+        let water_basis = stream.water_kg_s(self)?;
+        require(
+            water_basis > 0.0,
+            "explicit liquid H2O required for brine equilibrium",
+        )?;
+        let result = equilibrate(
+            &BrineInput {
+                inventory: stream.scaled(1.0 / water_basis)?.rates,
+                temperature: stream.temperature,
+                gas: GasBoundary::None,
+            },
+            &self.equilibrium_data,
+            &self.pitzer,
+            &self.elements,
+            options,
+        )
+        .map_err(chemistry)?;
+        let mut warnings = result.warnings.clone();
+        for (id, ws) in &result.data_warnings {
+            for w in ws {
+                warnings.push(format!("{id}: {w:?}"));
+            }
+        }
+        let mut out = self.empty_stream();
+        out.temperature = stream.temperature;
+        out.pressure = stream.pressure;
+        out.rates = result.inventory;
+        Ok(BrineEquilibriumResult {
+            stream: out.scaled(water_basis)?,
+            water_activity: result.water_activity,
+            ionic_strength_mol_per_kg: result.ionic_strength_mol_per_kg,
+            saturation_indices: result.saturation_indices,
+            warnings,
+        })
     }
 }

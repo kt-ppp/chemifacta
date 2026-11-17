@@ -387,31 +387,29 @@ pub fn analyzed_brine_design(
     Ok(None)
 }
 impl RegionalIndustry {
-    pub(super) fn source_brine_design(&self) -> Result<BrinePurificationDesign> {
-        self.source_brine_design_with(PurificationSettings::bundled().map_err(error)?)
+    pub(super) fn source_brine_design(&self, region: &Region) -> Result<BrinePurificationDesign> {
+        self.source_brine_design_with(region, PurificationSettings::bundled().map_err(error)?)
     }
     /// Source brine composition from this region's water node combined with
     /// caller-selected `PurificationSettings`. Keeps composition private to
-    /// the simulation boundary.
+    /// the simulation boundary. SALT1b-2 (decision 4a): the lake's drawable
+    /// liquor at the boundary (`region` gives the lake's temperature).
     pub fn source_brine_design_with(
         &self,
+        region: &Region,
         conditions: PurificationSettings,
     ) -> Result<BrinePurificationDesign> {
         conditions.validate().map_err(error)?;
-        let node = self
-            .environment
-            .lake_node()
-            .ok_or_else(|| error("brine source"))?;
-        design_from_stock(&self.environment.water_nodes()[&node].stock, conditions)
+        design_from_stock(&self.lake_brine_view(region)?.liquor, conditions)
     }
     /// Recompute future templates only. No money or historical observation is
     /// changed, no impurity is retroactively added to a pure-salt shipment.
     pub(super) fn adopt_brine_templates(&mut self, region: &Region, ids: &[u64]) -> Result<()> {
         for id in ids {
             let old = self.factories[id].clone();
-            if old.method != FactoryMethod::Ammonia
-                || region.truth().kind() == chemifacta_world::RegionKind::AridPlateau
-            {
+            // SALT1b-2 (decision 4b): region 6's works too (its old pure-NaCl
+            // intake retires like the other regions' did in PROC5).
+            if old.method != FactoryMethod::Ammonia {
                 continue;
             }
             let mut settings = old.soda_settings();
@@ -421,7 +419,7 @@ impl RegionalIndustry {
             settings.leblanc_furnace_efficiency = 0.0;
             settings.solvay_furnace_efficiency = 0.0;
             if settings.brine_purification.is_none() {
-                settings.brine_purification = Some(self.source_brine_design()?);
+                settings.brine_purification = Some(self.source_brine_design(region)?);
             }
             let design = FactoryDesign::Soda {
                 route: SodaRoute::Solvay,
@@ -651,6 +649,13 @@ impl RegionalIndustry {
                 };
                 let mut feed = previous.remove(i);
                 feed.daily_stock = stock;
+                // SALT1b-2: the merchant's lot follows the port's halite.
+                if let Some(lot) = &feed.merchant_lot {
+                    feed.merchant_lot = Some(super::salt::salt_lot(
+                        lot,
+                        feed.daily_stock.mass(&super::salt::halite()?).0,
+                    )?);
+                }
                 let mut request = feed.route.request.clone();
                 request.amount = FreightGrams(
                     u64::try_from(mass(&feed.daily_stock)?.div_ceil(1_000_000)).map_err(error)?,
@@ -722,7 +727,10 @@ impl RegionalIndustry {
         let mut moved = Vec::new();
         for id in ids {
             let f = &self.factories[id];
-            if f.lead_chamber.is_some() || f.capacity.direct_heat_equipment.is_some() {
+            if f.lead_chamber.is_some()
+                || f.saltworks.is_some()
+                || f.capacity.direct_heat_equipment.is_some()
+            {
                 continue;
             }
             let route = f

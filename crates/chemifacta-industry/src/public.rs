@@ -193,6 +193,13 @@ impl PublicScenario {
                     origin: Origin::Public,
                 });
             }
+            // SALT1b-2 (decision 2): the city merchant sells traditional
+            // salt (its composition and price: the regional economy).
+            terminals.push(Terminal {
+                material: Material::Salt,
+                node: node_id(cell),
+                origin: Origin::Public,
+            });
             // CH1b: the city merchant sells imported nitre.
             if lead_chamber_cargo {
                 terminals.push(Terminal {
@@ -320,11 +327,9 @@ impl PublicScenario {
                             node: node_id(cell),
                             origin: Origin::Lake(id),
                         });
-                        terminals.push(Terminal {
-                            material: Material::Salt,
-                            node: node_id(shore),
-                            origin: Origin::Lake(id),
-                        });
+                        // SALT1b-2: no pure salt at the shore any more (the
+                        // complete-separation approximation is gone); salt
+                        // is the city merchant's or a saltworks'.
                         if cell != shore && !dry(cell) {
                             pipes.insert((cell, shore));
                         }

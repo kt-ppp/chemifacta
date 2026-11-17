@@ -199,3 +199,53 @@ fn converted_purity(
     }
     Ok((1.0 - impurity).clamp(0.0, 1.0))
 }
+
+/// Salt product inspection extending `salt_assay` to undried/damp products
+/// (such as traditional pan-boiled salt) while preserving M6's dry-basis convention.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MoistureSaltAssay {
+    pub wet_mass_kg: f64,
+    pub free_water_kg: f64,
+    pub moisture_mass_fraction: f64,
+    pub nacl_mass_fraction_wet: f64,
+    pub dry_basis: SaltAssay,
+}
+
+/// Evaluate wet product moisture alongside M6 dry-basis salt assay by stripping
+/// only free `H2O(l)` prior to `salt_assay`. Returns error if gas or non-water liquids remain.
+pub fn salt_assay_with_moisture(
+    product: &chemifacta_core::mixture::Mixture,
+    elements: &chemifacta_core::element::ElementTable,
+) -> Result<MoistureSaltAssay, String> {
+    use chemifacta_core::{
+        species::{Phase, Species},
+        units::AmountOfSubstance,
+    };
+
+    let wet_mass_kg = product.total_mass(elements).map_err(|e| e.to_string())?.0;
+    if !wet_mass_kg.is_finite() || wet_mass_kg <= 0.0 {
+        return Err("empty salt product".into());
+    }
+    let water = Species::parse("H2O", Phase::Liquid, elements).map_err(|e| e.to_string())?;
+    let free_water_moles = product.amount(&water).0;
+    let mw_water = water
+        .formula()
+        .molar_mass(elements)
+        .map_err(|e| e.to_string())?
+        .0;
+    let free_water_kg = free_water_moles * mw_water;
+
+    let mut dry = product.clone();
+    if free_water_moles > 0.0 {
+        dry.set_amount(water, AmountOfSubstance(0.0))
+            .map_err(|e| e.to_string())?;
+    }
+    let dry_basis = salt_assay(&dry, elements)?;
+    Ok(MoistureSaltAssay {
+        wet_mass_kg,
+        free_water_kg,
+        moisture_mass_fraction: (free_water_kg / wet_mass_kg).clamp(0.0, 1.0),
+        nacl_mass_fraction_wet: (dry_basis.nacl_equivalent_kg / wet_mass_kg).clamp(0.0, 1.0),
+        dry_basis,
+    })
+}

@@ -35,6 +35,8 @@ pub struct FactoryUpkeep {
     pub ammonia: u64,
     /// CH1b: lead-chamber (sulfuric acid) works.
     pub lead_chamber: u64,
+    /// SALT1b-2: saltworks (an estimate; the ponds' floor upkeep apart).
+    pub saltworks: u64,
 }
 impl OperationSettings {
     pub fn from_toml(text: &str) -> Result<Self> {
@@ -64,6 +66,7 @@ impl OperationSettings {
                 && self.factory_upkeep_per_mille_per_year.sulfate <= 1000
                 && self.factory_upkeep_per_mille_per_year.ammonia <= 1000
                 && self.factory_upkeep_per_mille_per_year.lead_chamber <= 1000
+                && self.factory_upkeep_per_mille_per_year.saltworks <= 1000
                 && (1..=1000).contains(&self.days_per_year)
                 && self.crew_reassembly_days <= 365
                 && (1..=20).contains(&self.intake_candidates)
@@ -87,8 +90,22 @@ impl OperationSettings {
             FactoryMethod::Sulfate => self.factory_upkeep_per_mille_per_year.sulfate,
             FactoryMethod::Ammonia => self.factory_upkeep_per_mille_per_year.ammonia,
             FactoryMethod::LeadChamber => self.factory_upkeep_per_mille_per_year.lead_chamber,
+            FactoryMethod::Saltworks => self.factory_upkeep_per_mille_per_year.saltworks,
         };
         let year = u128::from(construction_silver) * u128::from(rate);
+        (year / (1000 * u128::from(self.days_per_year))) as u64
+    }
+    /// SALT1b-2: a saltworks' daily upkeep: its method's rate on the
+    /// construction cost plus the ponds' floor upkeep (`floor_silver_per_year`,
+    /// whole silver a year), spread evenly over the year, rounded down.
+    pub fn saltworks_upkeep_per_day(
+        &self,
+        construction_silver: u64,
+        floor_silver_per_year: u64,
+    ) -> u64 {
+        let year = u128::from(construction_silver)
+            * u128::from(self.factory_upkeep_per_mille_per_year.saltworks)
+            + u128::from(floor_silver_per_year) * 1000;
         (year / (1000 * u128::from(self.days_per_year))) as u64
     }
 }
