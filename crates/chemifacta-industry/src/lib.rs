@@ -9,6 +9,7 @@ pub mod lead_chamber;
 pub mod public;
 mod recorded;
 mod research;
+pub mod saltworks;
 pub mod scenario;
 
 pub use acid::*;

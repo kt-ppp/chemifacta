@@ -40,6 +40,8 @@ pub fn method(method: FactoryMethod) -> &'static str {
         FactoryMethod::Ammonia => "アンモニア法",
         // CH1b (phase4-sulfuric-acid.md: 製法「鉛室法」).
         FactoryMethod::LeadChamber => "鉛室法",
+        // SALT1b-2 (salt1-salt-works.md: 「採塩（製塩所）」).
+        FactoryMethod::Saltworks => "製塩所",
     }
 }
 

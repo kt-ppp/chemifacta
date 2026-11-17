@@ -85,11 +85,11 @@ pub struct Terminal {
 impl Terminal {
     pub fn known(&self, knowledge: &PlayerKnowledge) -> bool {
         let (target, substance) = match self.origin {
+            // SALT1b-2: the city merchant's salt is public.
             Origin::Public => {
                 return !matches!(
                     self.material,
                     Material::Brine
-                        | Material::Salt
                         | Material::Limestone
                         | Material::Sulfur
                         | Material::ReducingCarbon
@@ -687,6 +687,43 @@ impl Evaluator<'_> {
             acid_t_per_day: self.product_t_per_day,
             nitre_from_merchant,
         })
+    }
+}
+impl Evaluator<'_> {
+    /// SALT1b-2: the freight of `demands` at `site` by the same counterparty
+    /// rule (the nearest known terminal of each material), for a quote
+    /// without a cost comparison (a saltworks). `product_t_per_day` is the
+    /// works' product a day.
+    pub fn transport_at(
+        &self,
+        demands: &[Demand],
+        site: NodeId,
+    ) -> Result<(Position, Vec<TransportContribution>), IndustryError> {
+        require(
+            self.product_t_per_day.is_finite()
+                && self.product_t_per_day > 0.0
+                && self.product_t_per_day <= 1e6,
+            "production rate",
+        )?;
+        require(
+            self.network.nodes().contains_key(&site),
+            "missing candidate node",
+        )?;
+        let (flows, demands, logistics) = self.freight(demands, site)?;
+        let mut transport = Vec::new();
+        for (flow, demand) in flows.into_iter().zip(demands) {
+            let quote = &logistics.routes[&flow.id];
+            let cost_per_t = quote.cost_microcredits as f64 / 1e6 / self.product_t_per_day;
+            transport.push(TransportContribution {
+                demand,
+                counterparty: flow.counterparty,
+                flow,
+                distance_km: quote.length_mm as f64 / 1e6,
+                cost_per_t,
+                energy_gj_per_t: quote.energy_joules as f64 / 1e9 / self.product_t_per_day,
+            });
+        }
+        Ok((self.network.nodes()[&site].position, transport))
     }
 }
 fn quantity_costs(plan: &ProcessPlan, c: &Costs) -> BTreeMap<String, f64> {

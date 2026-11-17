@@ -374,6 +374,34 @@ impl Environment {
         self.ledger.water_exports = exported;
         Ok(parcel)
     }
+    /// SALT1b-2: immediate conservative extraction of exactly `parcel` (each
+    /// chemical at most what the node holds) before production: a lake's
+    /// drawable liquor when its crust stays (docs/process/SALT1b.md). Like
+    /// `extract_water`, a transfer to a caller-owned parcel recorded as water
+    /// export in this subsystem.
+    pub fn extract_parcel(&mut self, node: u32, parcel: &Stock) -> Result<Stock> {
+        let mut stock = self
+            .nodes
+            .get(&node)
+            .ok_or_else(|| Error::Invalid("missing extraction node".into()))?
+            .stock
+            .clone();
+        for (c, m) in parcel.entries() {
+            if m.0 > stock.mass(c).0 {
+                return Err(Error::Invalid("parcel withdrawal exceeds stock".into()));
+            }
+            stock.remove(c, m.0)?;
+        }
+        let mut exported = self.ledger.water_exports.clone();
+        exported.add(parcel)?;
+        self.audit = AuditCache::default();
+        Arc::make_mut(&mut self.nodes)
+            .get_mut(&node)
+            .expect("checked extraction node")
+            .stock = stock;
+        self.ledger.water_exports = exported;
+        Ok(parcel.clone())
+    }
     pub fn lake_node(&self) -> Option<u32> {
         if self.order.len() == self.nodes.len() && !self.nodes.is_empty() {
             return self.routing.lakes.first().copied();

@@ -70,7 +70,7 @@ fn undersaturated_and_within_pitzer_brine_keep_full_equilibrium() {
     assert!(p.ionic_strength_mol_per_kg <= BRINE_IONIC_STRENGTH_CUTOFF_MOL_PER_KG);
     assert_conserved(&seawater, &p.liquid, &p.solid);
     assert!(
-        !p.warnings.iter().any(|w| w.contains("帳簿上の固相")),
+        !p.warnings.iter().any(|w| w.contains("bookkeeping solids")),
         "unexpected bookkeeping warning: {:?}",
         p.warnings
     );
@@ -140,7 +140,7 @@ fn region6_supersaturated_brines_partition_conservatively_and_deterministically(
         );
         assert!(!a.equilibrated_solids.amounts().is_empty());
         assert!(!a.bookkeeping_solids.amounts().is_empty());
-        assert!(a.warnings.iter().any(|w| w.contains("帳簿上の固相")));
+        assert!(a.warnings.iter().any(|w| w.contains("bookkeeping solids")));
         assert_conserved(&r6, &a.liquid, &a.solid);
 
         // Re-dissolving both phases returns the exact original element and charge

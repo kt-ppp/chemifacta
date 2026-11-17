@@ -183,9 +183,13 @@ fn a_sulfate_factory_runs_every_day_of_the_year_after_the_lake_rises() {
     // At the lake shore's site (1 km inland, BAL5 6) and at the city.
     let shore_plant = game.build(game.shore_site(), SodaRoute::Leblanc);
     let city_plant = game.build(game.city(), SodaRoute::Leblanc);
+    // SALT1b-2 (decision 2): their salt is the city merchant's, not pure NaCl
+    // taken at the shore; its start does not follow the water.
+    let merchant = game.city();
     for id in [shore_plant, city_plant] {
-        // The saved start is the shore point of the build day.
-        assert_eq!(feed(&game.runtime, id, Material::Salt).source.node, first);
+        let salt = feed(&game.runtime, id, Material::Salt);
+        assert_eq!(salt.source.node, merchant);
+        assert_eq!(salt.source.origin, chemifacta_industry::Origin::Public);
     }
     let mut produced = [0u64; 2];
     let mut idle = [0u64; 2];
@@ -201,15 +205,15 @@ fn a_sulfate_factory_runs_every_day_of_the_year_after_the_lake_rises() {
             let port = &feed(&game.runtime, id, Material::Salt).port.clone();
             assert_eq!(
                 game.runtime.feed_start(&game.region, id, port).unwrap(),
-                shore,
+                merchant,
                 "day {day}"
             );
         }
         let (report, sent) = game.advance();
-        // Every salt lot still on its way left from the day's shore point.
+        // Every salt lot still on its way left from the merchant.
         for (cargo, from, _, _) in &sent {
             if cargo == Material::Salt.cargo() {
-                assert_eq!(*from, shore, "day {day}");
+                assert_eq!(*from, merchant, "day {day}");
                 salt_lots += 1;
             }
         }

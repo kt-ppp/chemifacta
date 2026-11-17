@@ -10,6 +10,7 @@ mod perf1;
 mod pilot_balance;
 mod r1_recovery;
 mod regional;
+mod salt1b2;
 mod t1;
 mod t1b;
 mod t1b1;

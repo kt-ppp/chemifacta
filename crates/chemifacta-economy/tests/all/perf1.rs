@@ -11,7 +11,7 @@ use chemifacta_industry::{public::PublicScenario, scenario::fully_surveyed_knowl
 use chemifacta_process::soda::{SodaRoute, SodaSettings};
 use chemifacta_world::Region;
 
-fn unpack(packed: &[u8], base: &[u8]) -> Vec<u8> {
+pub(super) fn unpack(packed: &[u8], base: &[u8]) -> Vec<u8> {
     assert_eq!(&packed[..6], b"PF1LZ1");
     let size = usize::try_from(u64::from_le_bytes(packed[6..14].try_into().unwrap())).unwrap();
     assert!(size <= 128 * 1024 * 1024);

@@ -106,7 +106,8 @@ fn every_candidate_stands_a_metre_above_the_water_and_the_shore_site_is_the_near
             .unwrap();
         assert_eq!(node_cell(&region, site), nearest, "{seed}");
         // The site hangs off the shore by one cart road (no new way between
-        // other points); the intake terminals stay at the shore.
+        // other points); the shore stays the intake point. SALT1b-2: no pure
+        // salt is taken at the shore any more (the city merchant sells salt).
         let roads: Vec<_> = topology
             .network
             .links()
@@ -116,12 +117,16 @@ fn every_candidate_stands_a_metre_above_the_water_and_the_shore_site_is_the_near
         assert_eq!(roads.len(), 1, "{seed}");
         assert_eq!(roads[0].mode, TransportMode::Road);
         assert!(roads[0].a == shore || roads[0].b == shore);
+        assert!(topology.network.nodes().contains_key(&shore));
         assert!(
-            topology
+            !topology
                 .terminals
                 .iter()
                 .any(|t| t.material == Material::Salt && t.node == shore)
         );
+        assert!(topology.terminals.iter().any(
+            |t| t.material == Material::Salt && t.origin == chemifacta_industry::Origin::Public
+        ));
         // Deterministic: the same map again.
         let again = PublicScenario::build(&region, region.knowledge()).unwrap();
         assert_eq!(again.candidates, topology.candidates);

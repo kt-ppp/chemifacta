@@ -82,6 +82,8 @@ const LEDGER_EXACT := {
 	"長期借入": "ledger.loan_names.long",
 	"硫酸塩法": "saved_text.ledger.method_sulfate",
 	"アンモニア法": "saved_text.ledger.method_ammonia",
+	# SALT1b-2: the saltworks' construction and running costs.
+	"製塩所": "saved_text.ledger.method_saltworks",
 	"食塩": "saved_text.ledger.material_salt",
 	"鹹水": "saved_text.ledger.material_brine",
 	"石灰石": "saved_text.ledger.material_limestone",

@@ -327,6 +327,8 @@ pub(crate) fn method_name(method: FactoryMethod) -> &'static str {
         FactoryMethod::LeadChamber => {
             crate::translation::source("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER")
         }
+        // SALT1b-2 (salt1-salt-works.md: 「採塩（製塩所）」).
+        FactoryMethod::Saltworks => crate::translation::source("RUST_INDUSTRY_ROUTE_SALTWORKS"),
     }
 }
 /// Stable codes for the screen to look up its own wording.
@@ -335,6 +337,7 @@ fn method_code(method: chemifacta_economy::regional::FactoryMethod) -> &'static 
         chemifacta_economy::regional::FactoryMethod::Sulfate => "sulfate",
         chemifacta_economy::regional::FactoryMethod::Ammonia => "ammonia",
         chemifacta_economy::regional::FactoryMethod::LeadChamber => "lead_chamber",
+        chemifacta_economy::regional::FactoryMethod::Saltworks => "saltworks",
     }
 }
 /// OPS1 status code of a factory: its player state (paused, crew being
@@ -490,6 +493,7 @@ pub(crate) fn industry_view(
                 match product {
                     FactoryProduct::SodaAsh => chemifacta_environment::Phase::Solid,
                     FactoryProduct::SulfuricAcid => chemifacta_environment::Phase::Liquid,
+                    FactoryProduct::Salt => chemifacta_environment::Phase::Solid,
                 },
             )
             .map_err(|e| e.to_string())?;
@@ -523,11 +527,14 @@ pub(crate) fn industry_view(
         json!({"ok":true,"factories":factories,"warehouse":warehouse,"regional_enabled":runtime.is_some()}),
     )
 }
-/// The product of a market component (CH1b: sulfuric acid; else soda ash).
+/// The product of a market component (CH1b: sulfuric acid; SALT1b-2:
+/// salt; else soda ash).
 pub(crate) fn product_of(component: &str) -> chemifacta_economy::regional::FactoryProduct {
     use chemifacta_economy::regional::FactoryProduct;
     if component == FactoryProduct::SulfuricAcid.component() {
         FactoryProduct::SulfuricAcid
+    } else if component == FactoryProduct::Salt.component() {
+        FactoryProduct::Salt
     } else {
         FactoryProduct::SodaAsh
     }

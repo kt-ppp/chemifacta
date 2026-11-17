@@ -107,10 +107,11 @@ fn purchase(feed: &Feed, c: &Costs) -> Result<u64> {
                     }
             })
             .sum(),
+        // SALT1b-2: the city merchant's salt is paid by its whole lot.
         material => {
-            kg(&feed.daily_stock)?
+            kg(feed.merchant_lot.as_ref().unwrap_or(&feed.daily_stock))?
                 * match material {
-                    Material::Salt => c.salt_per_kg,
+                    Material::Salt => feed.silver_per_kg.unwrap_or(c.salt_per_kg),
                     Material::Limestone => c.limestone_per_kg,
                     Material::ReducingCarbon | Material::FuelCarbon => c.carbon_per_kg,
                     Material::Water => c.water_per_kg,

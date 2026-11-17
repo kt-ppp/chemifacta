@@ -445,7 +445,7 @@ fn evaporate_stage(
                 hit_ionic_strength_limit: true,
                 solar_stalled: false,
                 warnings: vec![format!(
-                    "供給液が既に I_cut={BRINE_IONIC_STRENGTH_CUTOFF_MOL_PER_KG} mol/kg を超えているため蒸発を停止した（I={:.3}）。",
+                    "feed already beyond I_cut={BRINE_IONIC_STRENGTH_CUTOFF_MOL_PER_KG} mol/kg: evaporation stopped (I={:.3}).",
                     eq.ionic_strength_mol_per_kg
                 )],
             });
@@ -470,7 +470,7 @@ fn evaporate_stage(
             if e_start <= 0.0 {
                 solar_stalled = true;
                 warnings.push(format!(
-                    "天日蒸発が停止: a_w={aw:.4} で正味蒸発速度 e=max(a_w*E-P,0) <= 0 ({:.1} mm/yr vs P={:.1} mm/yr)",
+                    "solar evaporation stalled: net rate e=max(a_w*E-P,0) <= 0 at a_w={aw:.4} ({:.1} mm/yr vs P={:.1} mm/yr)",
                     climate.annual_evaporation_mm, climate.annual_precipitation_mm
                 ));
                 break;
@@ -520,7 +520,7 @@ fn evaporate_stage(
                 }
                 solar_stalled = true;
                 warnings.push(format!(
-                    "天日蒸発が停止: a_w={aw:.4} で e=max(a_w*E-P,0)=0 に到達した。"
+                    "solar evaporation stalled: e=max(a_w*E-P,0)=0 reached at a_w={aw:.4}."
                 ));
                 break;
             }
@@ -556,7 +556,7 @@ fn evaporate_stage(
             }
             hit_icut = true;
             warnings.push(format!(
-                "M3a/Pitzer 上限境界 (I <= I_cut={BRINE_IONIC_STRENGTH_CUTOFF_MOL_PER_KG} mol/kg) に達したため天日蒸発を停止し、残液をにがりパージ境界とした（I={ionic:.3}）。"
+                "M3a/Pitzer boundary (I <= I_cut={BRINE_IONIC_STRENGTH_CUTOFF_MOL_PER_KG} mol/kg) reached: solar evaporation stopped; the remaining liquor is the bittern purge boundary (I={ionic:.3})."
             ));
             break;
         }
@@ -611,12 +611,12 @@ fn evaporate_stage(
             warnings = best.3;
             hit_icut = true;
             warnings.push(format!(
-                "M3a/Pitzer 上限境界 (I <= I_cut={BRINE_IONIC_STRENGTH_CUTOFF_MOL_PER_KG} mol/kg) に達したため釜蒸発を停止し、残液をにがりパージ境界とした（I={ionic:.3}）。"
+                "M3a/Pitzer boundary (I <= I_cut={BRINE_IONIC_STRENGTH_CUTOFF_MOL_PER_KG} mol/kg) reached: pan evaporation stopped; the remaining liquor is the bittern purge boundary (I={ionic:.3})."
             ));
         } else {
             hit_icut = true;
             warnings.push(format!(
-                "釜温度 {pan_temp:?} への濃縮が I_cut={BRINE_IONIC_STRENGTH_CUTOFF_MOL_PER_KG} mol/kg 境界を超えたため蒸発を停止した。"
+                "concentration at the pan temperature {pan_temp:?} would exceed I_cut={BRINE_IONIC_STRENGTH_CUTOFF_MOL_PER_KG} mol/kg: evaporation stopped."
             ));
         }
         if evap_pan > 0.0 {
@@ -1035,7 +1035,7 @@ pub fn evaluate_saltworks(
     if forced_purge {
         stage2.hit_icut = true;
         stage2.warnings.push(format!(
-            "にがりパージなし条件で非晶出イオン（Mg 等）が I_cut={BRINE_IONIC_STRENGTH_CUTOFF_MOL_PER_KG} mol/kg に達し定常閉塞できないため、蒸発停止後の残余母液をにがりパージ境界として排出した。"
+            "no bittern purge: non-crystallizing ions (Mg etc.) reach I_cut={BRINE_IONIC_STRENGTH_CUTOFF_MOL_PER_KG} mol/kg without a steady state; the liquor left after evaporation is purged at the bittern boundary."
         ));
     }
 

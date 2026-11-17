@@ -627,7 +627,7 @@ pub fn partition_supersaturated_brine(
 
     let mut warnings = collect_warnings(&best);
     warnings.push(format!(
-        "[簡略化] 帳簿上の固相を使用（k*={lo:.6}, I_cut={BRINE_IONIC_STRENGTH_CUTOFF_MOL_PER_KG} mol/kg 超過残余 (1-k*) の元素・電荷保存用の無水塩表記であり、鉱物種の同定ではない。水和物相の追加は SALT1d）。"
+        "[simplification] bookkeeping solids (k*={lo:.6}): the remainder (1-k*) beyond I_cut={BRINE_IONIC_STRENGTH_CUTOFF_MOL_PER_KG} mol/kg as anhydrous neutral salts conserving elements and charge, not an identification of minerals; hydrated phases: SALT1d."
     ));
 
     Ok(SupersaturatedBrinePartition {

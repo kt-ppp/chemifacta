@@ -1,0 +1,33 @@
+# SALT1b-2 (docs/process/SALT1b.md, SALT1b-2; coordinator decision 2026-11-17,
+# msg_17cc7dc8592f): a saltworks' rating, construction, upkeep and crew.
+# Every value is PROVISIONAL. Sources (A) and estimates (E) per line.
+schema_version = 1
+classification = "estimate"
+source = "F. A. Fuerer, Salzbergbau- und Salinenkunde (1900), archive.org salzbergbauunds00frgoog: pan evaporation p.704-705 (A, 0.181-0.280 m3 water per m2 and day at 21-26 % brine), pan crew p.705 (A(OCR): 8-9 people for a 100 m2 fine-salt pan making 10 t a day). Pond construction, pond floor upkeep and pumping are estimates from the BAL6 wage (100 silver a person-day); docs/process/SALT1a.md 1.4.2, SALT1b.md (SALT1b-2)."
+limitations = "Pans are priced as cylinders of their heating area by the existing M7 0.6 power rule (PROC5b.1 A1's pricing), not from a quotation for an iron pan. No land price and no limit of flat land for the ponds (SALT1c). One crew rule for pans and ponds, one shift; no harvest crew of its own. The installation is fixed when bought: a later change of the brine changes the daily recipe, not the pans, the ponds or the crew."
+
+# E: the works' rating is its feed brine water. PILOT at design factor 1
+# takes 10 t of brine water a day: region 1's traditional settings make about
+# 0.74 t of salt from it, about what one PILOT soda works uses a day
+# (0.45-0.65 t NaCl). INDUSTRY takes 100 times as much (the soda trains' and
+# the lead chamber's envelope). Design factors 0.1/0.25/0.5/1.
+pilot_feed_water_kg_per_day = 10000.0
+industry_ratio = 100.0
+
+# A: water evaporated per m2 of open pan and day, F1900 p.704-705: 0.181-0.280
+# m3/(m2 day) (Schoenebeck, Stassfurt, Duerrenberg, Hallein, Hallstatt); the
+# middle of the range. The pans of both stages and the drying pan.
+pan_evaporation_m3_per_m2_day = 0.20
+
+# E: pond construction, 0.1 person-day per m2 (levelling, dykes, a puddled
+# clay floor) at 100 silver a person-day.
+pond_silver_per_m2 = 10.0
+# E: the pond floor's upkeep, 0.01 person-day per m2 and year (re-puddling
+# the clay), silver per m2 and year. Paid every day with the works' upkeep.
+pond_upkeep_silver_per_m2_year = 1.0
+
+# A(OCR): F1900 p.705, 8-9 people for a 100 m2 pan (24 hours): 8.5 per 100 m2.
+pan_crew_per_m2 = 0.085
+# E: brine lifted into the ponds by hand, 75 W for 8 hours at 50 % over a
+# 2 m head = about 55 m3 a person-day; taken as 50.
+pumping_m3_per_person_day = 50.0

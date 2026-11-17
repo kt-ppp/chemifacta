@@ -2647,6 +2647,10 @@ fn regional_error(error: chemifacta_economy::regional::RegionalError) -> String 
         chemifacta_economy::regional::RegionalError::SiteTooLow => {
             crate::translation::source("RUST_REGIONAL_ERROR_SITE_TOO_LOW").into()
         }
+        // SALT1b-2 (coordinator decision 4d, msg_17cc7dc8592f).
+        chemifacta_economy::regional::RegionalError::NoSalt => {
+            crate::translation::source("RUST_REGIONAL_ERROR_NO_SALT").into()
+        }
         chemifacta_economy::regional::RegionalError::Economy(e) => econ_error(e),
         other => {
             godot_warn!("Regional diagnostic: {other}");
@@ -4089,8 +4093,12 @@ mod tests {
             )
             .unwrap();
         assert_ne!(
-            industry_same.source_brine_design_with(custom).unwrap(),
-            industry_mut.source_brine_design_with(custom).unwrap()
+            industry_same
+                .source_brine_design_with(planet.region(HOME_REGION).unwrap().region(), custom)
+                .unwrap(),
+            industry_mut
+                .source_brine_design_with(&region_mut, custom)
+                .unwrap()
         );
         let v2 = known_factory_quote(&q2, 4, pred, &region_mut);
         assert_eq!(v1, v2);
