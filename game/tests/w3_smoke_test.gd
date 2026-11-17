@@ -296,7 +296,10 @@ func port_factory() -> void:
 	var funds := int(sandbox.state().funds)
 	var built: Dictionary = sandbox.build_factory_conditions(id, "solvay", conditions, factor)
 	if not check(built.get("ok", false) and int(built.get("region", 0)) == 2, "port factory built: %s" % JSON.stringify(built.get("error", {}))): return
-	check(int(sandbox.state().funds) == funds - int(quote.construction_cost), "construction paid")
+	var paid := funds - int(sandbox.state().funds)
+	var quoted := int(quote.construction_cost)
+	# LOC2: estimate uses 100 mg/L quantized water assay and omits KCl; actual build uses true stock.
+	check(abs(paid - quoted) <= maxi(20, int(ceil(float(quoted) * 0.001))), "construction paid within water-assay tolerance (paid=%d quoted=%d)" % [paid, quoted])
 	var construction: Array = W2.region_entries(sandbox.state(), "construction").filter(func(e): return int(e.region.region) == 2)
 	check(construction.size() == 2, "construction booked to region 2 (site and factory)")
 	check(sandbox.regional_state(2).factories.size() == 1 and sandbox.regional_state(1).factories.is_empty() and sandbox.regional_state(3).factories.is_empty(), "the factory is in region 2 only")

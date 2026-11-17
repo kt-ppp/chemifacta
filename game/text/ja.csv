@@ -658,8 +658,10 @@ location_study.render_stage.legend_text_2,"低費用 ◀ 青緑 — 桃 ▶ 高�
 黄枠＝最安 ／ 白枠＝選択中 ／ ×＝経路か供給が足りない ／ 数値をクリックで内訳を表示"
 location_study.render_stage.unestimated,アンモニア法の費用は、この条件の回収率を測るまで見積もれません。
 location_study.render_stage.unestimated_limestone,アンモニア法の費用は、この構成の石灰石の量を測るまで見積もれません。
+location_study.render_stage.unestimated_brine,アンモニア法の費用は、原料の鹹水を分析するまで見積もれません。
 location_study.render_stage.recovery_estimate,アンモニアの回収率（あなたの記録からの推定）：%s
-location_study.render_stage.legend_unestimated,？：回収率か石灰石の量をまだ測っていないため、見積もれない
+location_study.render_stage.brine_analysis_note,鹹水の組成は、第 %d 日の分析の値で計算しています。
+location_study.render_stage.legend_unestimated,？：回収率・石灰石の量・鹹水の組成のどれかをまだ測っていないため、見積もれない
 location_study.render_comparison.comparison_text,研究前後の最適地：算出できません
 location_study.render_comparison.comparison_text_2,"研究前 #%d → 研究後 #%d
 %s → %s
@@ -686,6 +688,7 @@ location_study.material_name.solid_waste,固体残渣
 location_study.material_name.liquid_waste,廃液
 location_study.material_name.recovered_acid,回収塩酸
 location_study.request_construction.text,規模：基準の %s 倍（設計能力 %s kg/日）
+location_study.request_construction.scale_only,規模：基準の %s 倍
 location_study.request_construction.dialog_text,"
 アンモニアの回収
 塔の形式："
@@ -1445,6 +1448,7 @@ RUST_INDUSTRY_COMPARISON_UNAVAILABLE,調べたの供給元につながる輸送�
 RUST_INDUSTRY_COMPARISON_RECOVERY,アンモニアの回収率（あなたの記録からの推定）：研究前 {} ／ 研究後 {}。
 RUST_INDUSTRY_SOLVAY_UNESTIMATED,アンモニア法の費用は、この条件の回収率を測るまで見積もれません。
 RUST_INDUSTRY_SOLVAY_LIMESTONE_UNESTIMATED,アンモニア法の費用は、この構成の石灰石の量を測るまで見積もれません。
+RUST_INDUSTRY_SOLVAY_BRINE_UNESTIMATED,アンモニア法の費用は、原料の鹹水を分析するまで見積もれません。
 RUST_INDUSTRY_RECOVERY_ESTIMATE_VALUE,{:.2}%（±{:.2}%）
 RUST_INDUSTRY_RECOVERY_UNMEASURED,まだ測っていません
 RUST_INDUSTRY_COMPARISON_SUMMARY,最安案は {}・{}（候補 {}）→ {}・{}（候補 {}）。費用 {} → {} 銀/t。燃料 {:.3} → {:.3} GJ/t。補給アンモニアの購入費 {} → {} 銀/t。{}
@@ -2136,6 +2140,7 @@ location_study.purification.lime_ratio,石灰の量：化学量論量の {倍率
 location_study.purification.soda_ratio,ソーダ灰の量：化学量論量の {倍率} 倍
 location_study.purification.settling_time,沈降の時間 {時間} 時間
 location_study.purification.description,鹹水のマグネシウムとカルシウムを、石灰とソーダ灰で沈めて除きます。除かないと、塔の中の沈殿や製品の不純物になります。
+location_study.purification.unanalysed,鹹水を分析していないため、精製の薬剤の量と日量は見積もれません。
 regional_inventory.purification.lime,精製に使った石灰 {量}/日
 regional_inventory.purification.soda,精製に回したソーダ灰 {量}/日
 regional_inventory.purification.sludge,精製の泥 {量}/日

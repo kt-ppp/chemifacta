@@ -208,7 +208,7 @@ impl EconomySession {
         purification: Option<chemifacta_core::brine_purification::PurificationSettings>,
     ) -> Result<
         (
-            chemifacta_economy::regional::FactoryQuote,
+            chemifacta_economy::regional::KnownFactoryQuote,
             chemifacta_world::Region,
         ),
         String,
@@ -216,7 +216,7 @@ impl EconomySession {
         self.factory_site(n)?;
         let planet = self.planet_ref()?;
         let quote = planet
-            .quote_factory_purification(
+            .quote_factory_known(
                 n,
                 NodeId(u32::try_from(candidate).map_err(err)?),
                 route,
@@ -649,7 +649,7 @@ impl EconomySession {
                 None,
                 None,
             )?;
-            let mut value = crate::regional_view::quote_view(
+            let mut value = crate::regional_view::known_quote_view(
                 &quote,
                 self.live()?.economy.player_view().day,
                 &region,

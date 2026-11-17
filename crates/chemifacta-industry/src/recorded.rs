@@ -72,6 +72,16 @@ fn invalid(e: impl std::fmt::Display) -> IndustryError {
     IndustryError::Invalid(e.to_string())
 }
 
+/// LOC2: Which limestone quantity a recorded `limestone_kg_per_t` measures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LimestoneBasis {
+    /// Total kiln CaCO3 including brine purification lime (works readout).
+    TotalPlant,
+    /// Ammonia-still CaCO3 only, excluding brine purification lime
+    /// (mother-liquor pilot; purification lime is added on top).
+    StillOnly,
+}
+
 /// The kiln's limestone meter (`limestone-intake`) of a solved flowsheet,
 /// with the pre-heater trays at `efficiency`: kg CaCO3 per t product. Its
 /// inputs (the tower's mother liquor, the calciner CO2) depend on no
@@ -204,6 +214,26 @@ impl ProcessPlan {
         recovery: f64,
         limestone_kg_per_t: f64,
     ) -> Result<(Self, RecordedRecovery, RecordedLimestone), IndustryError> {
+        Self::solve_at_estimates_with_basis(
+            model,
+            settings,
+            recovery,
+            limestone_kg_per_t,
+            LimestoneBasis::TotalPlant,
+        )
+    }
+
+    /// LOC2: Variant of [`Self::solve_at_estimates`] that fits either the total
+    /// plant limestone (`TotalPlant`, works readouts) or the still-side limestone
+    /// only (`StillOnly`, mother-liquor pilots, leaving brine purification lime
+    /// additive on top of the still demand).
+    pub fn solve_at_estimates_with_basis(
+        model: &ProcessModel,
+        settings: SodaSettings,
+        recovery: f64,
+        limestone_kg_per_t: f64,
+        basis: LimestoneBasis,
+    ) -> Result<(Self, RecordedRecovery, RecordedLimestone), IndustryError> {
         require(
             recovery.is_finite() && (0.0..=1.0).contains(&recovery),
             "recorded recovery must be 0..1",
@@ -229,12 +259,24 @@ impl ProcessPlan {
         // nothing off, and its vapour never reaches the pre-heater: the plan
         // is the conditions' own (nothing in it depends on an efficiency).
         if conditions.contact_time_s == 0.0 || (conditions.stages == 0 && !packed) {
-            let plan = Self::solve(model, SodaRoute::Solvay, settings)?;
-            let reproduced = plan
-                .metrics
-                .raw_materials_kg_per_t
-                .get("CaCO3")
-                .is_some_and(|&kg| (kg - limestone_kg_per_t).abs() <= 1e-9 * kg.max(1.0));
+            let plan = Self::solve(model, SodaRoute::Solvay, settings.clone())?;
+            let reproduced = match basis {
+                LimestoneBasis::TotalPlant => plan
+                    .metrics
+                    .raw_materials_kg_per_t
+                    .get("CaCO3")
+                    .is_some_and(|&kg| (kg - limestone_kg_per_t).abs() <= 1e-9 * kg.max(1.0)),
+                LimestoneBasis::StillOnly => {
+                    let mut still_settings = settings;
+                    still_settings.brine_purification = None;
+                    let still_plan = Self::solve(model, SodaRoute::Solvay, still_settings)?;
+                    still_plan
+                        .metrics
+                        .raw_materials_kg_per_t
+                        .get("CaCO3")
+                        .is_some_and(|&kg| (kg - limestone_kg_per_t).abs() <= 1e-9 * kg.max(1.0))
+                }
+            };
             return Ok((
                 plan,
                 RecordedRecovery::NoStripping,
@@ -267,12 +309,37 @@ impl ProcessPlan {
             .iter()
             .find(|n| n.id == "limestone-intake")
             .ok_or_else(|| invalid("a pre-heater works without a limestone meter"))?;
-        let Unit::Chemical(unit @ ChemicalUnit::LimestoneCharge { .. }) = &node.unit else {
+        let Unit::Chemical(mut unit @ ChemicalUnit::LimestoneCharge { .. }) = node.unit.clone()
+        else {
             return Err(invalid("the limestone meter is not a limestone charge"));
+        };
+        if basis == LimestoneBasis::StillOnly
+            && let ChemicalUnit::LimestoneCharge {
+                additional_lime_mol_s,
+                ..
+            } = &mut unit
+        {
+            // Mother-liquor pilot readings exclude brine-purification lime.
+            *additional_lime_mol_s = 0.0;
+        }
+        let product_kg_s = if basis == LimestoneBasis::StillOnly
+            && let Some(gross) = state.streams.get("gross-product")
+        {
+            // Mother-liquor pilots express still CaCO3 per t gross tower Na2CO3
+            // (before internal diversion of Na2CO3 to brine purification).
+            let na2co3 = model.species("Na2CO3", Phase::Solid)?;
+            let flow = gross.rates.amount(&na2co3).0 * model.molar_mass("Na2CO3")?;
+            if flow > 0.0 {
+                flow
+            } else {
+                metrics.product_kg_s
+            }
+        } else {
+            metrics.product_kg_s
         };
         let caco3 = model.species("CaCO3", Phase::Solid)?;
         let meter = LimestoneMeter {
-            unit: unit.clone(),
+            unit,
             inputs: node
                 .inputs
                 .iter()
@@ -286,7 +353,7 @@ impl ProcessPlan {
                 .collect::<Result<_, _>>()?,
             caco3_kg_per_mol: model.molar_mass("CaCO3")?,
             caco3,
-            product_kg_s: metrics.product_kg_s,
+            product_kg_s,
         };
         // 2. The pre-heater trays' efficiency: the limestone falls as the
         //    trays drive off more CO2 and free ammonia.

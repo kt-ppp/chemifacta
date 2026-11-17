@@ -24,12 +24,14 @@ func run() -> void:
 		printerr(started)
 		quit(1)
 		return
-	var result: Dictionary = session.evaluate({"recovery_before":0.8,"recovery_after":0.995})
+	var result: Dictionary = session.evaluate({"route":"solvay","recovery_before":0.8,"recovery_after":0.995})
 	check(result.ok,"evaluate physical recovery change")
 	check(result.options.ammonia_price == started.options.ammonia_price,"comparison retains the configured initial ammonia price")
 	check(result.before.best != null and result.after.best != null,"both stages feasible")
-	check(result.before.best_id != result.after.best_id,"recovery changes optimal location without fixed coordinates")
-	check(result.after.best.total_cost_per_t < result.before.best.total_cost_per_t,"research reduces selected cost")
+	check(result.after.best.total_cost_per_t < result.before.best.total_cost_per_t,"research reduces selected Solvay cost")
+	var both_routes: Dictionary = session.evaluate({"recovery_before":0.8,"recovery_after":0.995})
+	check(both_routes.ok and str(both_routes.before.best.route) == "leblanc" and str(both_routes.after.best.route) == "leblanc","impure region-1 brine keeps the sulfate route cheapest under both")
+	result = both_routes
 	for stage: Dictionary in [result.before,result.after]:
 		for candidate: Dictionary in stage.candidates:
 			var sum := 0.0
@@ -90,12 +92,12 @@ func run() -> void:
 	# industry_session (`research_and_a_short_brine_pipe_at_the_shore_site`,
 	# `the_location_study_carries_water_from_the_construction_intake`).
 	var shore_cost := func(stage: Dictionary) -> float:
-		for item: Dictionary in stage.candidates:
-			if int(item.id) == 13281: return float(item.total_cost_per_t)
+		for item: Dictionary in stage.alternatives:
+			if int(item.id) == 13281 and str(item.get("route", "")) == "solvay": return float(item.total_cost_per_t)
 		return INF
 	check(operating.before.best_id == operating.after.best_id, "research alone keeps the best candidate")
 	check(str(operating.before.best.route) == "leblanc" and str(operating.after.best.route) == "leblanc", "the best stays the Leblanc process")
-	check(shore_cost.call(operating.after) < shore_cost.call(operating.before), "research lowers the cost at the shore site")
+	check(shore_cost.call(operating.after) < shore_cost.call(operating.before), "research lowers the Solvay cost at the shore site")
 	check(shore_cost.call(operating.after) - float(operating.after.best.total_cost_per_t) < shore_cost.call(operating.before) - float(operating.before.best.total_cost_per_t), "the gap to the best shrinks with research")
 	# Public screen and navigation must leave actual player world knowledge intact.
 	var region := root.get_node("RegionWorkspace")

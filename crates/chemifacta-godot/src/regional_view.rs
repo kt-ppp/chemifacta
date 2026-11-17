@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use chemifacta_core::{element::ElementTable, formula::Formula};
 use chemifacta_economy::regional::{
-    FactoryMethod, FactoryQuote, FactoryReason, OperationSettings, RegionalIndustry,
-    WaterSourceKind,
+    FactoryMethod, FactoryQuote, FactoryReason, KnownFactoryQuote, OperationSettings,
+    RegionalIndustry, WaterSourceKind,
 };
 use chemifacta_environment::{Chemical, Phase, Point, Stock};
 use chemifacta_industry::Material;
@@ -124,16 +124,20 @@ fn component_label(formula: &str) -> &str {
         _ => formula,
     }
 }
-pub(crate) fn quote_view(quote: &FactoryQuote, day: u64, region: &Region) -> Value {
+fn quote_sources(
+    feeds: &[chemifacta_economy::regional::Feed],
+    fallback: chemifacta_world::Position,
+    region: &Region,
+) -> Vec<Value> {
     let mut supplies = BTreeMap::new();
-    for feed in &quote.feeds {
-        let terrain = region.truth().terrain();
+    let terrain = region.truth().terrain();
+    for feed in feeds {
         let position = terrain
             .position(chemifacta_world::Cell {
                 x: feed.source.node.0 % terrain.side(),
                 z: feed.source.node.0 / terrain.side(),
             })
-            .unwrap_or(quote.position);
+            .unwrap_or(fallback);
         let material = material_label(feed.material);
         supplies.entry((material,position.x_m,position.z_m)).or_insert_with(||json!({
             "material":material,"x_m":position.x_m,"z_m":position.z_m,
@@ -142,7 +146,10 @@ pub(crate) fn quote_view(quote: &FactoryQuote, day: u64, region: &Region) -> Val
             "transport_cost":feed.route.cost_microcredits.div_ceil(1_000_000),
         }));
     }
-    let sources: Vec<_> = supplies.into_values().collect();
+    supplies.into_values().collect()
+}
+pub(crate) fn quote_view(quote: &FactoryQuote, day: u64, region: &Region) -> Value {
+    let sources = quote_sources(&quote.feeds, quote.position, region);
     let mut view = json!({"ok":true,"candidate_id":quote.candidate.0,"x_m":quote.position.x_m,"z_m":quote.position.z_m,
         "method":method_name(quote.method),"method_code":method_code(quote.method),"construction_cost":quote.construction_silver,"sources":sources,
         "size":quote.size,"equipment_count":quote.equipment_count,"capacity_factor":quote.capacity_factor,
@@ -153,6 +160,48 @@ pub(crate) fn quote_view(quote: &FactoryQuote, day: u64, region: &Region) -> Val
     }
     add_intakes(&mut view, quote);
     view
+}
+pub(crate) fn known_quote_view(quote: &KnownFactoryQuote, day: u64, region: &Region) -> Value {
+    match quote {
+        KnownFactoryQuote::Estimated {
+            quote,
+            brine_analysis_day,
+        } => {
+            let mut view = quote_view(quote, day, region);
+            view["brine_estimated"] = json!(true);
+            view["brine_analysis_day"] = json!(brine_analysis_day);
+            view
+        }
+        KnownFactoryQuote::UnanalysedBrine(u) => {
+            let sources = quote_sources(&u.feeds, u.position, region);
+            let mut view = json!({
+                "ok": true,
+                "candidate_id": u.candidate.0,
+                "x_m": u.position.x_m,
+                "z_m": u.position.z_m,
+                "method": method_name(u.method),
+                "method_code": method_code(u.method),
+                "brine_estimated": false,
+                "brine_analysis_day": Value::Null,
+                "construction_cost": Value::Null,
+                "sources": sources,
+                "size": u.size,
+                "equipment_count": Value::Null,
+                "capacity_factor": u.capacity_factor,
+                "start_day": day + 1,
+                "product_kg_per_day": Value::Null,
+                "intakes": [],
+                "intake_index": Value::Null,
+                "water_m3_per_day": Value::Null,
+                "upkeep_per_day": Value::Null,
+                "intake_default_flow_ratio": OperationSettings::bundled().map(|o| o.intake_default_flow_ratio).unwrap_or(10),
+            });
+            if let Some(supply) = u.acid_supply {
+                view["acid_supply"] = crate::economy_session::acid::acid_supply_code(supply);
+            }
+            view
+        }
+    }
 }
 /// OPS1: the site's water intake choices (public: mapped water bodies and
 /// their natural flow), the chosen one, the daily withdrawal and upkeep.

@@ -1012,16 +1012,18 @@ impl EconomySession {
                 self.live()?.economy.clone(),
             )?;
             let quote = planet
-                .quote_factory(
+                .quote_factory_known(
                     chemifacta_planet::HOME_REGION,
                     NodeId(u32::try_from(candidate).map_err(err)?),
                     route,
                     settings,
                     chemifacta_economy::regional::FactorySize::Pilot,
                     capacity_factor,
+                    None,
+                    None,
                 )
                 .map_err(planet_error)?;
-            Ok(crate::regional_view::quote_view(
+            Ok(crate::regional_view::known_quote_view(
                 &quote,
                 self.live()?.economy.player_view().day,
                 &snapshot.region,
@@ -1103,16 +1105,18 @@ impl EconomySession {
                 self.live()?.economy.clone(),
             )?;
             let quote = planet
-                .quote_factory(
+                .quote_factory_known(
                     chemifacta_planet::HOME_REGION,
                     NodeId(u32::try_from(candidate).map_err(err)?),
                     route,
                     settings,
                     chemifacta_economy::regional::FactorySize::Pilot,
                     capacity_factor,
+                    None,
+                    None,
                 )
                 .map_err(planet_error)?;
-            Ok(crate::regional_view::quote_view(
+            Ok(crate::regional_view::known_quote_view(
                 &quote,
                 self.live()?.economy.player_view().day,
                 &snapshot.region,
@@ -1193,7 +1197,7 @@ impl EconomySession {
                 self.live()?.economy.clone(),
             )?;
             let quote = planet
-                .quote_factory_purification(
+                .quote_factory_known(
                     chemifacta_planet::HOME_REGION,
                     NodeId(u32::try_from(candidate).map_err(err)?),
                     route,
@@ -2031,12 +2035,12 @@ fn planet_response(r: Result<Value, crate::planet_view::Refusal>) -> VarDictiona
     }
 }
 fn known_factory_quote(
-    quote: &chemifacta_economy::regional::FactoryQuote,
+    quote: &chemifacta_economy::regional::KnownFactoryQuote,
     day: u64,
     prediction: Value,
     region: &chemifacta_world::Region,
 ) -> Value {
-    let public = crate::regional_view::quote_view(quote, day, region);
+    let public = crate::regional_view::known_quote_view(quote, day, region);
     let sources: Vec<_> = public["sources"]
         .as_array()
         .into_iter()
@@ -2047,21 +2051,43 @@ fn known_factory_quote(
         .collect();
     // Construct an allowlist rather than removing known confidential fields:
     // future quote extensions must not silently disclose process predictions.
-    let mut view = json!({"ok":true,"candidate_id":quote.candidate.0,
-        "x_m":quote.position.x_m,"z_m":quote.position.z_m,"method":crate::regional_view::method_name(quote.method),
-        "construction_cost":quote.construction_silver,"size":quote.size,
-        "equipment_count":quote.equipment_count,"capacity_factor":quote.capacity_factor,
-        "start_day":day+1,"product_kg_per_day":quote.product_kg_per_day,
-        "sources":sources,"prediction":prediction,"economics_available":false});
-    // CH1c-2: where a sulfate works would take its acid (a code; the screen
-    // writes 「硫酸：倉庫の硫酸を使います」 and so on).
-    view["acid_supply"] = quote
-        .acid_supply
-        .map_or(Value::Null, acid::acid_supply_code);
-    // OPS1: the public water intake choices (mapped water bodies, natural
-    // flow, the planned withdrawal and freight) and the upkeep.
-    crate::regional_view::add_intakes(&mut view, quote);
-    view
+    match quote {
+        chemifacta_economy::regional::KnownFactoryQuote::Estimated {
+            quote,
+            brine_analysis_day,
+        } => {
+            let mut view = json!({"ok":true,"candidate_id":quote.candidate.0,
+                "x_m":quote.position.x_m,"z_m":quote.position.z_m,"method":crate::regional_view::method_name(quote.method),
+                "brine_estimated":true,"brine_analysis_day":brine_analysis_day,
+                "construction_cost":quote.construction_silver,"size":quote.size,
+                "equipment_count":quote.equipment_count,"capacity_factor":quote.capacity_factor,
+                "start_day":day+1,"product_kg_per_day":quote.product_kg_per_day,
+                "sources":sources,"prediction":prediction,"economics_available":false});
+            // CH1c-2: where a sulfate works would take its acid (a code; the screen
+            // writes 「硫酸：倉庫の硫酸を使います」 and so on).
+            view["acid_supply"] = quote
+                .acid_supply
+                .map_or(Value::Null, acid::acid_supply_code);
+            // OPS1: the public water intake choices (mapped water bodies, natural
+            // flow, the planned withdrawal and freight) and the upkeep.
+            crate::regional_view::add_intakes(&mut view, quote);
+            view
+        }
+        chemifacta_economy::regional::KnownFactoryQuote::UnanalysedBrine(u) => {
+            let mut view = json!({"ok":true,"candidate_id":u.candidate.0,
+                "x_m":u.position.x_m,"z_m":u.position.z_m,"method":crate::regional_view::method_name(u.method),
+                "brine_estimated":false,"brine_analysis_day":Value::Null,
+                "construction_cost":Value::Null,"size":u.size,
+                "equipment_count":Value::Null,"capacity_factor":u.capacity_factor,
+                "start_day":day+1,"product_kg_per_day":Value::Null,
+                "sources":sources,"prediction":prediction,"economics_available":false,
+                "intakes":[],"intake_index":Value::Null,"water_m3_per_day":Value::Null,
+                "upkeep_per_day":Value::Null,
+                "intake_default_flow_ratio":public["intake_default_flow_ratio"]});
+            view["acid_supply"] = u.acid_supply.map_or(Value::Null, acid::acid_supply_code);
+            view
+        }
+    }
 }
 
 /// `history` is the whole institution's; only `region`'s readouts are shown.
@@ -3119,7 +3145,15 @@ mod tests {
             .unwrap();
         let prediction =
             crate::industry_session::known_recovery_prediction(&Notebook::default(), &conditions);
-        let known_quote = known_factory_quote(&quote, 1, prediction, &region);
+        let known_quote = known_factory_quote(
+            &chemifacta_economy::regional::KnownFactoryQuote::Estimated {
+                quote: Box::new(quote.clone()),
+                brine_analysis_day: None,
+            },
+            1,
+            prediction,
+            &region,
+        );
         assert_eq!(known_quote["construction_cost"], quote.construction_silver);
         assert_eq!(known_quote["product_kg_per_day"], quote.product_kg_per_day);
         assert!(!known_quote["sources"].as_array().unwrap().is_empty());
@@ -3694,8 +3728,12 @@ mod tests {
                 Some(custom),
             )
             .unwrap();
+        let quote_wrapped = chemifacta_economy::regional::KnownFactoryQuote::Estimated {
+            quote: Box::new(quote),
+            brine_analysis_day: None,
+        };
         let quote_text = known_factory_quote(
-            &quote,
+            &quote_wrapped,
             state.economy.player_view().day,
             crate::industry_session::known_recovery_prediction(
                 &chemifacta_research::Notebook::default(),
@@ -3855,5 +3893,228 @@ mod tests {
             .find(|r| r["id"] == custom_id)
             .unwrap();
         assert_eq!(&reloaded_custom["actual_purification"], actual);
+    }
+
+    #[test]
+    fn loc2_known_factory_quote_uses_analysed_brine_never_true_stock() {
+        use chemifacta_economy::LedgerCategory;
+        use chemifacta_economy::regional::FactorySize;
+        use chemifacta_industry::scenario::fully_surveyed_knowledge;
+        use chemifacta_process::soda::{SodaRoute, SodaSettings};
+        use chemifacta_world::{
+            Estimate, LakeId, Measurement, Property, Substance, SurfaceObservation, SurveyArea,
+            SurveyId, SurveyMethod, SurveyReport, SurveyTarget,
+        };
+
+        let mut region = chemifacta_world::Region::generate(0x4348454d).unwrap();
+        for report in fully_surveyed_knowledge(&region).unwrap().reports() {
+            region.apply_survey(report.clone()).unwrap();
+        }
+        let runtime = RegionalIndustry::new(&mut region).unwrap();
+        let city = region.truth().cities()[0].position;
+        let site = runtime
+            .logistics()
+            .network()
+            .nodes()
+            .values()
+            .find(|n| n.position == city)
+            .unwrap()
+            .id;
+
+        let mut economy = Economy::new(9).unwrap();
+        economy
+            .credit(LedgerCategory::Sale, 200_000_000, "LOC2 test capital")
+            .unwrap();
+        let mut planet = single_region_planet(region, runtime, economy).unwrap();
+
+        let custom = purification::parse_settings(
+            r#"{"method":"lime_soda","lime_stoichiometric_ratio":1.20,"soda_stoichiometric_ratio":1.10,"settling_time_s":36000}"#,
+        )
+        .unwrap()
+        .unwrap();
+        let bypass = purification::parse_settings(r#"{"method":"bypass"}"#)
+            .unwrap()
+            .unwrap();
+        let default_recovery = RecoveryConditions::default();
+        let soda_defaults = SodaSettings {
+            ammonia_recovery_conditions: Some(default_recovery),
+            ..SodaSettings::default()
+        };
+        let pred = crate::industry_session::known_recovery_prediction(
+            &chemifacta_research::Notebook::default(),
+            &default_recovery,
+        );
+
+        // Unanalysed brine (BulkSalt + NaCl ppm only): lime_soda AND bypass both
+        // return unestimated quotes (null cost/capacity/water/intakes), while
+        // building still succeeds from true composition.
+        for pur in [Some(custom), Some(bypass)] {
+            let unanalysed = planet
+                .quote_factory_known(
+                    HOME_REGION,
+                    site,
+                    SodaRoute::Solvay,
+                    soda_defaults.clone(),
+                    FactorySize::Pilot,
+                    1.0,
+                    None,
+                    pur,
+                )
+                .unwrap();
+            let view = known_factory_quote(
+                &unanalysed,
+                planet.economy().player_view().day,
+                pred.clone(),
+                planet.region(HOME_REGION).unwrap().region(),
+            );
+            assert_eq!(view["ok"], true);
+            assert_eq!(view["brine_estimated"], false);
+            assert!(view["brine_analysis_day"].is_null());
+            assert!(view["construction_cost"].is_null());
+            assert!(view["product_kg_per_day"].is_null());
+            assert!(view["water_m3_per_day"].is_null());
+            assert!(view["upkeep_per_day"].is_null());
+            assert!(view["intake_index"].is_null());
+            assert_eq!(view["intakes"], json!([]));
+            assert!(!view["sources"].as_array().unwrap().is_empty());
+        }
+
+        // Advance past day 4 and apply water analysis reports on day 1 and day 4.
+        for _ in 0..4 {
+            planet.advance_day().unwrap();
+        }
+        let reg_ref = planet.region(HOME_REGION).unwrap().region();
+        let lake_pos = reg_ref
+            .truth()
+            .terrain()
+            .position(reg_ref.truth().lakes()[0].minimum)
+            .unwrap();
+        let base_id = reg_ref
+            .knowledge()
+            .reports()
+            .iter()
+            .map(|r| r.id.0)
+            .max()
+            .unwrap_or(0)
+            + 1;
+        let report_for = |id: u64, day: u64, mgcl2: u64| SurveyReport {
+            id: SurveyId(id),
+            target: SurveyTarget::Lake(LakeId(1)),
+            area: SurveyArea {
+                center: lake_pos,
+                radius_m: 0,
+            },
+            day,
+            method: SurveyMethod::SampleAnalysis,
+            surface: Some(SurfaceObservation::Water),
+            measurements: [
+                (Substance::NaCl, 100_000),
+                (Substance::MgCl2, mgcl2),
+                (Substance::CaCl2, 800),
+                (Substance::Na2SO4, 300),
+            ]
+            .into_iter()
+            .map(|(s, value)| Measurement {
+                property: Property::DissolvedComponentMgPerWaterLiter(s),
+                estimate: Estimate {
+                    value,
+                    absolute_uncertainty: 50,
+                },
+            })
+            .collect(),
+        };
+
+        let mut region_with_assay = planet.region(HOME_REGION).unwrap().region().clone();
+        region_with_assay
+            .apply_survey(report_for(base_id, 1, 1_500))
+            .unwrap();
+        region_with_assay
+            .apply_survey(report_for(base_id + 1, 4, 4_200))
+            .unwrap();
+        let industry_same = planet.region(HOME_REGION).unwrap().industry().clone();
+
+        let q1 = industry_same
+            .quote_build_known(
+                &region_with_assay,
+                site,
+                SodaRoute::Solvay,
+                soda_defaults.clone(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(custom),
+            )
+            .unwrap();
+        let v1 = known_factory_quote(&q1, 4, pred.clone(), &region_with_assay);
+        assert_eq!(v1["brine_estimated"], true);
+        assert_eq!(v1["brine_analysis_day"], 4);
+        assert!(v1["construction_cost"].as_u64().unwrap() > 0);
+        assert!(v1["product_kg_per_day"].as_f64().unwrap() > 0.0);
+
+        // Mutating true lake stock does not change the quote while the analysis report matches.
+        let fresh_mut = chemifacta_world::Region::generate(0x4348454d).unwrap();
+        let mut raw: Value = serde_json::from_slice(&fresh_mut.save_json().unwrap()).unwrap();
+        let old_mg = raw["region"]["truth"]["lakes"][0]["stock"]["salts"]["MgCl2"]
+            .as_u64()
+            .unwrap_or(0);
+        let new_mg = old_mg.saturating_mul(4).max(80_000_000_000);
+        raw["region"]["truth"]["lakes"][0]["stock"]["salts"]["MgCl2"] = json!(new_mg);
+        let init_mg = raw["region"]["truth"]["lakes"][0]["initial_stock"]["salts"]["MgCl2"]
+            .as_u64()
+            .unwrap_or(0);
+        raw["region"]["truth"]["lakes"][0]["initial_stock"]["salts"]["MgCl2"] =
+            json!(init_mg + (new_mg - old_mg));
+        let mut region_mut =
+            chemifacta_world::Region::load_json(&serde_json::to_vec(&raw).unwrap()).unwrap();
+        let mut industry_mut = RegionalIndustry::new(&mut region_mut).unwrap();
+        let mut mut_econ = Economy::new(9).unwrap();
+        for _ in 0..4 {
+            industry_mut
+                .advance_day(&mut region_mut, &mut mut_econ)
+                .unwrap();
+        }
+        for report in region_with_assay.knowledge().reports() {
+            region_mut.apply_survey(report.clone()).unwrap();
+        }
+        let q2 = industry_mut
+            .quote_build_known(
+                &region_mut,
+                site,
+                SodaRoute::Solvay,
+                soda_defaults,
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(custom),
+            )
+            .unwrap();
+        assert_ne!(
+            industry_same.source_brine_design_with(custom).unwrap(),
+            industry_mut.source_brine_design_with(custom).unwrap()
+        );
+        let v2 = known_factory_quote(&q2, 4, pred, &region_mut);
+        assert_eq!(v1, v2);
+
+        // Unanalysed state still builds from true lake stock.
+        let built_id = planet
+            .build_factory_purification(
+                HOME_REGION,
+                site,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(custom),
+            )
+            .unwrap();
+        assert!(
+            planet
+                .region(HOME_REGION)
+                .unwrap()
+                .industry()
+                .factories()
+                .contains_key(&built_id)
+        );
     }
 }

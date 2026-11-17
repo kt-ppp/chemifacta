@@ -121,6 +121,73 @@ struct IndustryState {
     actual_network: Option<Network>,
 }
 
+fn demo_knowledge(region: &Region) -> Result<PlayerKnowledge, String> {
+    let mut knowledge = fully_surveyed_knowledge(region).map_err(reason)?;
+    if region.truth().kind() == chemifacta_world::RegionKind::AridPlateau {
+        return Ok(knowledge);
+    }
+    let next_id = knowledge
+        .reports()
+        .iter()
+        .map(|r| r.id.0)
+        .max()
+        .unwrap_or(0)
+        + 1;
+    let terrain = region.truth().terrain();
+    let step: u64 = 100;
+    for (offset, lake) in region.truth().lakes().iter().enumerate() {
+        if lake.stock.water.0 == 0 || lake.stock.salts.amount(Substance::NaCl).0 == 0 {
+            continue;
+        }
+        let Some(center) = terrain.position(lake.minimum) else {
+            continue;
+        };
+        let water_l = u128::from(lake.stock.water.0);
+        let mut measurements = Vec::new();
+        for &salt in &[
+            Substance::NaCl,
+            Substance::MgCl2,
+            Substance::CaCl2,
+            Substance::Na2SO4,
+            Substance::KCl,
+        ] {
+            let amount = lake.stock.salts.amount(salt).0;
+            if salt == Substance::KCl && amount == 0 {
+                continue;
+            }
+            let concentration = u64::try_from(u128::from(amount) * 1000 / water_l)
+                .map_err(|_| "demo salinity overflow".to_string())?;
+            let value = if concentration == 0 {
+                0
+            } else {
+                (concentration / step) * step + step / 2
+            };
+            measurements.push(chemifacta_world::Measurement {
+                property: Property::DissolvedComponentMgPerWaterLiter(salt),
+                estimate: chemifacta_world::Estimate {
+                    value,
+                    absolute_uncertainty: step / 2,
+                },
+            });
+        }
+        knowledge
+            .apply(chemifacta_world::SurveyReport {
+                id: chemifacta_world::SurveyId(next_id + offset as u64),
+                target: SurveyTarget::Lake(lake.id),
+                area: chemifacta_world::SurveyArea {
+                    center,
+                    radius_m: 0,
+                },
+                day: region.truth().day(),
+                method: chemifacta_world::SurveyMethod::SampleAnalysis,
+                surface: Some(chemifacta_world::SurfaceObservation::Water),
+                measurements,
+            })
+            .map_err(reason)?;
+    }
+    Ok(knowledge)
+}
+
 impl IndustryState {
     /// The comparison screens (the sandbox's and the demo's) use notebook
     /// measurements: the ammonia route is costed at the player's recorded
@@ -148,10 +215,7 @@ impl IndustryState {
 
     fn generate(seed: i64, demo: bool) -> Result<Self, String> {
         let region = Region::generate(u64::from_le_bytes(seed.to_le_bytes())).map_err(reason)?;
-        let demo_knowledge = demo
-            .then(|| fully_surveyed_knowledge(&region))
-            .transpose()
-            .map_err(reason)?;
+        let demo_knowledge = demo.then(|| demo_knowledge(&region)).transpose()?;
         Ok(Self {
             region,
             demo_knowledge,
@@ -286,12 +350,21 @@ impl IndustryState {
         // LOC1: the ammonia route's costs use the same recorded estimate
         // (never the model's recovery for the conditions).
         let estimate = |p: &Value| p["fraction"].as_f64();
-        let limestone = |p: &Value| p["limestone_kg_per_t"].as_f64();
+        let limestone = |p: &Value| {
+            p["limestone_kg_per_t"].as_f64().map(|kg| {
+                let basis = match p["basis"].as_str() {
+                    Some("mother_liquor_pilot") => chemifacta_industry::LimestoneBasis::StillOnly,
+                    _ => chemifacta_industry::LimestoneBasis::TotalPlant,
+                };
+                (kg, basis)
+            })
+        };
         let before = Stage::evaluate(
             &self.model,
             &evaluator,
             &intakes,
             &scenario.candidates,
+            self.region.truth().kind(),
             options,
             options.recovery_before,
             options.before_conditions,
@@ -303,6 +376,7 @@ impl IndustryState {
             &evaluator,
             &intakes,
             &scenario.candidates,
+            self.region.truth().kind(),
             options,
             options.recovery_after,
             options.after_conditions,
@@ -902,11 +976,15 @@ struct Stage {
     /// operating conditions reach; the ammonia route is costed at that limit.
     above_operating_limit: bool,
     /// R3c: what the records lack for the ammonia route's costs
-    /// ("recovery", and "limestone" for a still with a pre-heater).
+    /// ("recovery", "limestone" for a pre-heater still, and "brine" when
+    /// the raw water lacks a 4-salt analysis).
     missing: Vec<&'static str>,
     /// R3c: the recorded limestone lies outside what the chosen pre-heater
     /// trays give; the ammonia route is costed at that end of the range.
     limestone_outside_range: bool,
+    /// LOC2: analysis report day used for brine purification when the ammonia
+    /// route is costed in a brine region; None otherwise.
+    brine_analysis_day: Option<u64>,
     alternatives: Vec<CandidateEvaluation>,
     rejected: Vec<Value>,
 }
@@ -1013,13 +1091,14 @@ impl Stage {
         evaluator: &Evaluator<'_>,
         intakes: &Intakes<'_>,
         candidates: &[NodeId],
+        region_kind: chemifacta_world::RegionKind,
         options: &Options,
         recovery: f64,
         conditions: Option<chemifacta_core::ammonia_recovery::RecoveryConditions>,
         estimate: Option<f64>,
-        limestone: Option<f64>,
+        limestone: Option<(f64, chemifacta_industry::LimestoneBasis)>,
     ) -> Result<Self, String> {
-        let settings = SodaSettings {
+        let mut settings = SodaSettings {
             ammonia_recovery: recovery,
             ammonia_recovery_conditions: conditions,
             ..SodaSettings::default()
@@ -1042,6 +1121,8 @@ impl Stage {
         // R3c: a still with a pre-heater also needs the recorded limestone
         // (`solve_at_estimates`: the pre-heater's performance is unmeasured
         // otherwise); without it the ammonia route has no costs.
+        // LOC2: in brine regions (!= AridPlateau), when a brine lake is known,
+        // Solvay requires its latest 4-salt analysis (`DissolvedComponentMgPerWaterLiter`).
         let wanted = options.route != "leblanc";
         let preheater = conditions.is_some_and(|c| c.preheater_stages > 0);
         let mut missing = Vec::new();
@@ -1053,6 +1134,34 @@ impl Stage {
                 missing.push("limestone");
             }
         }
+        let brine_lake = if region_kind != chemifacta_world::RegionKind::AridPlateau {
+            evaluator.terminals.iter().find_map(|t| match t.origin {
+                Origin::Lake(id) if t.material == Material::Brine => Some(id),
+                _ => None,
+            })
+        } else {
+            None
+        };
+        let analyzed_day = match brine_lake {
+            Some(lake_id) if wanted => {
+                let pur = chemifacta_core::brine_purification::PurificationSettings::bundled()
+                    .map_err(reason)?;
+                if let Some(analyzed) = chemifacta_economy::regional::design_from_knowledge(
+                    evaluator.knowledge,
+                    lake_id,
+                    pur,
+                )
+                .map_err(reason)?
+                {
+                    settings.brine_purification = Some(analyzed.design);
+                    Some(analyzed.day)
+                } else {
+                    missing.push("brine");
+                    None
+                }
+            }
+            _ => None,
+        };
         let mut above_operating_limit = false;
         let mut limestone_outside_range = false;
         let (solvay, stage_recovery) = match (wanted, conditions, estimate) {
@@ -1060,10 +1169,11 @@ impl Stage {
             (false, None, _) => (None, Some(recovery)),
             (true, Some(_), Some(estimate)) if missing.is_empty() => {
                 let (plan, recorded) = match limestone.filter(|_| preheater) {
-                    Some(limestone) => {
-                        let (plan, recorded, lime) =
-                            ProcessPlan::solve_at_estimates(model, settings, estimate, limestone)
-                                .map_err(reason)?;
+                    Some((limestone, basis)) => {
+                        let (plan, recorded, lime) = ProcessPlan::solve_at_estimates_with_basis(
+                            model, settings, estimate, limestone, basis,
+                        )
+                        .map_err(reason)?;
                         limestone_outside_range =
                             lime == chemifacta_industry::RecordedLimestone::OutsidePreheaterRange;
                         (plan, recorded)
@@ -1077,12 +1187,14 @@ impl Stage {
                 (Some(plan), Some(estimate))
             }
             (true, Some(_), _) => (None, estimate),
-            (true, None, _) => (
+            (true, None, _) if missing.is_empty() => (
                 Some(ProcessPlan::solve(model, SodaRoute::Solvay, settings).map_err(reason)?),
                 Some(recovery),
             ),
+            (true, None, _) => (None, Some(recovery)),
         };
         let unestimated = !missing.is_empty();
+        let brine_analysis_day = solvay.as_ref().and(analyzed_day);
         if let Some(plan) = solvay {
             plans.push(plan);
         }
@@ -1099,6 +1211,7 @@ impl Stage {
             above_operating_limit,
             missing,
             limestone_outside_range,
+            brine_analysis_day,
             alternatives: Vec::new(),
             rejected: Vec::new(),
         };
@@ -1154,7 +1267,8 @@ impl Stage {
         Ok(
             json!({"recovery":self.recovery,"unestimated":self.unestimated,
             "missing_estimates":self.missing,"limestone_outside_range":self.limestone_outside_range,
-            "above_operating_limit":self.above_operating_limit,"candidates":candidates,
+            "above_operating_limit":self.above_operating_limit,
+            "brine_analysis_day":self.brine_analysis_day,"candidates":candidates,
             "best_id":self.best().map(|b|b.site.0),"best":self.best().map(|b|candidate_view(b,network)).transpose()?,
             // Alternatives retain every route/acid result, but omit the heavy
             // flow traces already available on the displayed site winners.
@@ -1321,6 +1435,7 @@ fn unestimated_sentences(stages: [&Stage; 2]) -> String {
     for (missing, key) in [
         ("recovery", "RUST_INDUSTRY_SOLVAY_UNESTIMATED"),
         ("limestone", "RUST_INDUSTRY_SOLVAY_LIMESTONE_UNESTIMATED"),
+        ("brine", "RUST_INDUSTRY_SOLVAY_BRINE_UNESTIMATED"),
     ] {
         if stages.iter().any(|s| s.missing.contains(&missing)) {
             text.push_str(crate::translation::source(key));
@@ -1751,7 +1866,7 @@ impl IndustrySession {
     ) -> VarDictionary {
         response((|| {
             let region = world.bind().region_snapshot()?;
-            let demo_knowledge = Some(fully_surveyed_knowledge(&region).map_err(reason)?);
+            let demo_knowledge = Some(demo_knowledge(&region)?);
             let state = IndustryState {
                 region,
                 demo_knowledge,
@@ -1883,9 +1998,19 @@ pub(crate) fn known_limestone_prediction(
     if conditions.preheater_stages == 0 {
         return Value::Null;
     }
-    crate::preheater_session::prediction_value(notebook.predict_works_limestone(&PreheaterQuery {
+    let (prediction, basis) = notebook.predict_works_limestone_with_basis(&PreheaterQuery {
         conditions: *conditions,
-    }))
+    });
+    let mut value = crate::preheater_session::prediction_value(prediction);
+    if let Some(basis) = basis {
+        value["basis"] = json!(match basis {
+            chemifacta_research::preheater::LimestoneBasis::Works => "works",
+            chemifacta_research::preheater::LimestoneBasis::MotherLiquorPilot => {
+                "mother_liquor_pilot"
+            }
+        });
+    }
+    value
 }
 
 impl IndustrySession {
@@ -2299,6 +2424,7 @@ mod tests {
             &evaluator,
             &demo().intakes(&scenario, &scenario.network).unwrap(),
             &scenario.candidates,
+            demo().region.truth().kind(),
             &options,
             0.995,
             None,
@@ -2476,6 +2602,7 @@ mod tests {
             &evaluator,
             &demo().intakes(&map, &map.network).unwrap(),
             &map.candidates,
+            demo().region.truth().kind(),
             &options,
             0.995,
             None,
@@ -2587,6 +2714,17 @@ mod tests {
         }
     }
 
+    fn demo_brine_design() -> chemifacta_process::brine_purification::BrinePurificationDesign {
+        let knowledge = demo().knowledge(&Options::default()).unwrap();
+        let lake = demo().region.truth().lakes()[0].id;
+        let settings =
+            chemifacta_core::brine_purification::PurificationSettings::bundled().unwrap();
+        chemifacta_economy::regional::design_from_knowledge(&knowledge, lake, settings)
+            .unwrap()
+            .expect("demo brine should be analysed")
+            .design
+    }
+
     #[test]
     fn explanation_break_even_and_grouping_follow_the_same_evaluations() {
         let options = Options::default();
@@ -2622,7 +2760,53 @@ mod tests {
                     .as_f64()
                     .unwrap(),
         );
-        let explanation = value["explanation"].as_str().unwrap();
+        // On impure Region 1 brine, Solvay-only comparison lowers cost.
+        let solvay = demo()
+            .evaluate(&Options {
+                route: "solvay".into(),
+                ..Options::default()
+            })
+            .unwrap();
+        assert!(
+            solvay["after"]["best"]["total_cost_per_t"]
+                .as_f64()
+                .unwrap()
+                < solvay["before"]["best"]["total_cost_per_t"]
+                    .as_f64()
+                    .unwrap(),
+            "before={}, after={}",
+            solvay["before"]["best"]["total_cost_per_t"],
+            solvay["after"]["best"]["total_cost_per_t"]
+        );
+        // On low-impurity CoastalPort seawater (Region 2), research reverses best route from Leblanc to Solvay.
+        let config = chemifacta_planet::PlanetConfig::bundled().unwrap();
+        let region2 = config
+            .generate_region(u64::from_le_bytes(SEED.to_le_bytes()), 2)
+            .unwrap();
+        let coastal = IndustryState {
+            demo_knowledge: Some(demo_knowledge(&region2).unwrap()),
+            region: region2,
+            model: ProcessModel::soda().unwrap(),
+            environment: Default::default(),
+            actual_network: None,
+        };
+        let coastal_value = coastal.evaluate(&options).unwrap();
+        assert_eq!(
+            coastal_value["before"]["best"]["route"], "leblanc",
+            "coastal before={}",
+            coastal_value["before"]["best"]
+        );
+        assert_eq!(
+            coastal_value["after"]["best"]["route"], "solvay",
+            "coastal after={}",
+            coastal_value["after"]["best"]
+        );
+        assert_ne!(
+            coastal_value["before"]["best_id"],
+            coastal_value["after"]["best_id"]
+        );
+
+        let explanation = coastal_value["explanation"].as_str().unwrap();
         assert!(explanation.contains(summary_rest_lead()));
         let flow = crate::translation::segments("RUST_INDUSTRY_FLOW_SUMMARY");
         for label in [
@@ -2639,7 +2823,7 @@ mod tests {
         assert!(!explanation.contains("leblanc") && !explanation.contains("onsite"));
         for material in ["brine", "limestone", "sulfur"] {
             for stage in ["before", "after"] {
-                if let Some(flow) = value[stage]["best"]["flows"]
+                if let Some(flow) = coastal_value[stage]["best"]["flows"]
                     .as_array()
                     .unwrap()
                     .iter()
@@ -2891,6 +3075,7 @@ mod tests {
                     &evaluator,
                     &intakes,
                     candidates,
+                    demo().region.truth().kind(),
                     &options,
                     0.0,
                     c,
@@ -2924,13 +3109,9 @@ mod tests {
         let (b0, b1) = (best(&before), best(&after));
         assert_eq!((b0.site, b0.route), (NodeId(19400), SodaRoute::Leblanc));
         assert_eq!((b1.site, b1.route), (NodeId(19400), SodaRoute::Leblanc));
-        let gap_before = at(&before, SodaRoute::Solvay).min(at(&before, SodaRoute::Leblanc))
-            - b0.total_cost_per_t;
+        let gap_before = at(&before, SodaRoute::Solvay) - b0.total_cost_per_t;
         let gap_after = at(&after, SodaRoute::Solvay) - b1.total_cost_per_t;
-        assert!(
-            at(&after, SodaRoute::Solvay)
-                < at(&before, SodaRoute::Solvay).min(at(&before, SodaRoute::Leblanc))
-        );
+        assert!(at(&after, SodaRoute::Solvay) < at(&before, SodaRoute::Solvay));
         assert!(gap_after > 0.0 && gap_after < gap_before);
         let brine = |e: &CandidateEvaluation| {
             e.transport
@@ -3209,7 +3390,7 @@ mod tests {
             regional::{FactorySize, LineKind, RegionalIndustry},
         };
         let mut region = Region::generate(SEED as u64).unwrap();
-        for report in fully_surveyed_knowledge(&region).unwrap().reports() {
+        for report in demo_knowledge(&region).unwrap().reports() {
             region.apply_survey(report.clone()).unwrap();
         }
         let mut runtime = RegionalIndustry::new(&mut region).unwrap();
@@ -3470,6 +3651,7 @@ mod tests {
             .unwrap();
         let settings = SodaSettings {
             ammonia_recovery_conditions: Some(default),
+            brine_purification: Some(demo_brine_design()),
             ..SodaSettings::default()
         };
         let at = |r: f64| {
@@ -3768,18 +3950,30 @@ mod tests {
         let text = recovery_only["explanation"].as_str().unwrap();
         assert!(text.contains(limestone_unestimated) && !text.contains(recovery_unestimated));
         // The works' limestone too: costs at both records.
-        add_factory_limestone(&mut note, c, 1040.0);
+        let purified_works = ProcessPlan::solve(
+            &demo().model,
+            SodaRoute::Solvay,
+            SodaSettings {
+                ammonia_recovery_conditions: Some(c),
+                brine_purification: Some(demo_brine_design()),
+                ..SodaSettings::default()
+            },
+        )
+        .unwrap();
+        let works_limestone =
+            (purified_works.metrics.raw_materials_kg_per_t["CaCO3"] + 20.0).round();
+        add_factory_limestone(&mut note, c, works_limestone);
         let both = demo().evaluate_recorded(&options, &note).unwrap();
         assert_eq!(both["after"]["unestimated"], false);
         assert_eq!(both["after"]["missing_estimates"], json!([]));
         assert_eq!(
             both["after"]["limestone_prediction"]["limestone_kg_per_t"],
-            1040.0
+            works_limestone
         );
         assert_eq!(both["after"]["limestone_outside_range"], false);
         for candidate in both["after"]["candidates"].as_array().unwrap() {
             assert!(
-                (limestone_flow(candidate) - 1040.0).abs() < 1e-6,
+                (limestone_flow(candidate) - works_limestone).abs() < 1e-6,
                 "{candidate}"
             );
         }
@@ -3807,6 +4001,7 @@ mod tests {
             SodaRoute::Solvay,
             SodaSettings {
                 ammonia_recovery_conditions: Some(c),
+                brine_purification: Some(demo_brine_design()),
                 ..SodaSettings::default()
             },
         )
@@ -3823,8 +4018,24 @@ mod tests {
             after["limestone_prediction"]["limestone_kg_per_t"],
             limestone
         );
+        assert_eq!(after["limestone_outside_range"], false);
+        let pilot_plan = ProcessPlan::solve_at_estimates_with_basis(
+            &demo().model,
+            SodaSettings {
+                ammonia_recovery_conditions: Some(c),
+                brine_purification: Some(demo_brine_design()),
+                ..SodaSettings::default()
+            },
+            recovery,
+            limestone,
+            chemifacta_industry::LimestoneBasis::StillOnly,
+        )
+        .unwrap()
+        .0;
+        let expected_pilot_limestone = pilot_plan.metrics.raw_materials_kg_per_t["CaCO3"];
+        assert!(expected_pilot_limestone > limestone);
         for candidate in after["candidates"].as_array().unwrap() {
-            assert!((limestone_flow(candidate) - limestone).abs() < 1e-6);
+            assert!((limestone_flow(candidate) - expected_pilot_limestone).abs() < 1e-6);
         }
         // The works' records replace the pilot's, far from the model.
         let (works_recovery, works_limestone) = (recovery - 0.05, true_limestone + 40.0);
@@ -3856,6 +4067,7 @@ mod tests {
             &demo().model,
             SodaSettings {
                 ammonia_recovery_conditions: Some(c),
+                brine_purification: Some(demo_brine_design()),
                 ..SodaSettings::default()
             },
             works_recovery,
@@ -3961,5 +4173,192 @@ mod tests {
             std::fs::write(path, &text).unwrap();
         }
         assert_eq!(std::fs::read_to_string(path).unwrap(), text);
+    }
+
+    #[test]
+    fn loc2_comparison_uses_latest_analysed_brine_and_never_reads_truth() {
+        use chemifacta_economy::regional::RegionalIndustry;
+        use chemifacta_world::{
+            Estimate, LakeId, Measurement, RegionKind, SurfaceObservation, SurveyArea, SurveyId,
+            SurveyMethod, SurveyReport,
+        };
+
+        let mut region = Region::generate(SEED as u64).unwrap();
+        for report in fully_surveyed_knowledge(&region).unwrap().reports() {
+            region.apply_survey(report.clone()).unwrap();
+        }
+        let unanalysed = IndustryState {
+            region: region.clone(),
+            demo_knowledge: None,
+            model: ProcessModel::soda().unwrap(),
+            environment: Default::default(),
+            actual_network: None,
+        };
+        let conditions = RecoveryConditions::default();
+        let note = factory_record(conditions, 0.90);
+        let solvay_only = with_conditions("solvay", conditions, conditions);
+        let view_unanalysed = unanalysed.evaluate_known(&solvay_only, &note).unwrap();
+        let brine_sentence = crate::translation::source("RUST_INDUSTRY_SOLVAY_BRINE_UNESTIMATED");
+        for stage in ["before", "after"] {
+            assert_eq!(view_unanalysed[stage]["unestimated"], true);
+            assert_eq!(
+                view_unanalysed[stage]["missing_estimates"],
+                json!(["brine"])
+            );
+            assert!(view_unanalysed[stage]["best"].is_null());
+            assert!(view_unanalysed[stage]["brine_analysis_day"].is_null());
+            for c in view_unanalysed[stage]["candidates"].as_array().unwrap() {
+                assert_eq!(c["unestimated"], true);
+                assert!(c.get("total_cost_per_t").is_none());
+            }
+        }
+        assert!(
+            view_unanalysed["explanation"]
+                .as_str()
+                .unwrap()
+                .contains(brine_sentence)
+        );
+
+        // Leblanc remains fully estimated even when brine lacks component analysis.
+        let both_view = unanalysed
+            .evaluate_known(&with_conditions("both", conditions, conditions), &note)
+            .unwrap();
+        assert_eq!(both_view["before"]["best"]["route"], "leblanc");
+        assert!(
+            !both_view["before"]["alternatives"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|a| a["route"] == "solvay")
+        );
+
+        // Apply day 2 and day 5 water sample analyses -> comparison uses day 5
+        // and is invariant under mutations of true lake stock.
+        let mut economy = chemifacta_economy::Economy::new(9).unwrap();
+        let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+        for _ in 0..5 {
+            runtime.advance_day(&mut region, &mut economy).unwrap();
+        }
+        let center = region
+            .truth()
+            .terrain()
+            .position(region.truth().lakes()[0].minimum)
+            .unwrap();
+        let next_id = region
+            .knowledge()
+            .reports()
+            .iter()
+            .map(|r| r.id.0)
+            .max()
+            .unwrap_or(0)
+            + 1;
+        let water_report = |id: u64, day: u64, mgcl2: u64| SurveyReport {
+            id: SurveyId(id),
+            target: SurveyTarget::Lake(LakeId(1)),
+            area: SurveyArea {
+                center,
+                radius_m: 0,
+            },
+            day,
+            method: SurveyMethod::SampleAnalysis,
+            surface: Some(SurfaceObservation::Water),
+            measurements: [
+                (Substance::NaCl, 100_000),
+                (Substance::MgCl2, mgcl2),
+                (Substance::CaCl2, 800),
+                (Substance::Na2SO4, 300),
+            ]
+            .into_iter()
+            .map(|(s, value)| Measurement {
+                property: Property::DissolvedComponentMgPerWaterLiter(s),
+                estimate: Estimate {
+                    value,
+                    absolute_uncertainty: 50,
+                },
+            })
+            .collect(),
+        };
+        region
+            .apply_survey(water_report(next_id, 2, 1_500))
+            .unwrap();
+        let day2_state = IndustryState {
+            region: region.clone(),
+            demo_knowledge: None,
+            model: ProcessModel::soda().unwrap(),
+            environment: Default::default(),
+            actual_network: None,
+        };
+        let v_day2 = day2_state.evaluate_known(&solvay_only, &note).unwrap();
+        assert_eq!(v_day2["after"]["brine_analysis_day"], 2);
+
+        region
+            .apply_survey(water_report(next_id + 1, 5, 12_000))
+            .unwrap();
+        let day5_state = IndustryState {
+            region: region.clone(),
+            demo_knowledge: None,
+            model: ProcessModel::soda().unwrap(),
+            environment: Default::default(),
+            actual_network: None,
+        };
+        let v_day5 = day5_state.evaluate_known(&solvay_only, &note).unwrap();
+        assert_eq!(v_day5["after"]["brine_analysis_day"], 5);
+        assert_ne!(
+            v_day2["after"]["best"]["total_cost_per_t"],
+            v_day5["after"]["best"]["total_cost_per_t"]
+        );
+
+        let fresh_mut = Region::generate(SEED as u64).unwrap();
+        let mut raw: Value = serde_json::from_slice(&fresh_mut.save_json().unwrap()).unwrap();
+        let old_mg = raw["region"]["truth"]["lakes"][0]["stock"]["salts"]["MgCl2"]
+            .as_u64()
+            .unwrap_or(0);
+        let new_mg = old_mg.saturating_mul(5).max(90_000_000_000);
+        raw["region"]["truth"]["lakes"][0]["stock"]["salts"]["MgCl2"] = json!(new_mg);
+        let init_mg = raw["region"]["truth"]["lakes"][0]["initial_stock"]["salts"]["MgCl2"]
+            .as_u64()
+            .unwrap_or(0);
+        raw["region"]["truth"]["lakes"][0]["initial_stock"]["salts"]["MgCl2"] =
+            json!(init_mg + (new_mg - old_mg));
+        let mut mut_region = Region::load_json(&serde_json::to_vec(&raw).unwrap()).unwrap();
+        let mut mut_runtime = RegionalIndustry::new(&mut mut_region).unwrap();
+        let mut mut_econ = chemifacta_economy::Economy::new(9).unwrap();
+        for _ in 0..5 {
+            mut_runtime
+                .advance_day(&mut mut_region, &mut mut_econ)
+                .unwrap();
+        }
+        for report in region.knowledge().reports() {
+            mut_region.apply_survey(report.clone()).unwrap();
+        }
+        let mut_state = IndustryState {
+            region: mut_region,
+            demo_knowledge: None,
+            model: ProcessModel::soda().unwrap(),
+            environment: Default::default(),
+            actual_network: None,
+        };
+        let v_mut = mut_state.evaluate_known(&solvay_only, &note).unwrap();
+        assert_eq!(v_day5, v_mut);
+
+        // Region 6 (AridPlateau) does not purify brine and stays unaffected.
+        let plateau_cfg = chemifacta_world::GenerationConfig {
+            kind: RegionKind::AridPlateau,
+            ..chemifacta_world::GenerationConfig::bundled().unwrap()
+        };
+        let mut plateau = Region::generate_with(0x504c4154, &plateau_cfg).unwrap();
+        for report in fully_surveyed_knowledge(&plateau).unwrap().reports() {
+            plateau.apply_survey(report.clone()).unwrap();
+        }
+        let plateau_state = IndustryState {
+            region: plateau,
+            demo_knowledge: None,
+            model: ProcessModel::soda().unwrap(),
+            environment: Default::default(),
+            actual_network: None,
+        };
+        let plateau_view = plateau_state.evaluate_known(&solvay_only, &note).unwrap();
+        assert!(plateau_view["after"]["brine_analysis_day"].is_null());
+        assert_eq!(plateau_view["after"]["missing_estimates"], json!([]));
     }
 }

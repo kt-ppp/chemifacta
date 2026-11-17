@@ -530,6 +530,33 @@ impl World {
             purification,
         )?)
     }
+    /// LOC2 player-facing quote helper bound to `region.knowledge()` water
+    /// analyses (never reading true lake stock).
+    #[allow(clippy::too_many_arguments)] // quote_factory_purification bound to knowledge.
+    pub fn quote_factory_known(
+        &self,
+        number: RegionNumber,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+        purification: Option<PurificationSettings>,
+    ) -> Result<chemifacta_economy::regional::KnownFactoryQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state.industry.quote_build_known(
+            &state.region,
+            candidate,
+            route,
+            settings,
+            size,
+            design_factor,
+            intake,
+            purification,
+        )?)
+    }
     /// PROC5c boundary build helper passing caller-selected `PurificationSettings`.
     #[allow(clippy::too_many_arguments)] // build_factory_intake plus purification settings.
     pub fn build_factory_purification(

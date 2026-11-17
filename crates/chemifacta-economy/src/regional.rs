@@ -2,6 +2,7 @@
 //! M11 inventories are freight mass proxies for the exact chemical lots here.
 //! Capacity/staffing are explicit engineering estimates, separate from chemistry.
 mod brine;
+pub use brine::{AnalyzedBrine, analyzed_brine_design, design_from_knowledge};
 pub mod capacity;
 pub mod mine;
 pub mod operation;
@@ -791,6 +792,29 @@ pub struct FactoryQuote {
     /// when it uses no acid).
     pub acid_supply: Option<AcidSupply>,
 }
+/// LOC2: Public summary of a candidate quote when raw brine has been surveyed
+/// (`BulkSalt` + `NaCl` ppm) without a 4-salt sample analysis (`NaCl`, `MgCl2`,
+/// `CaCl2`, `Na2SO4`). Capacity, construction cost, and intake comparisons are
+/// withheld while source feasibility checks and construction remain available.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UnanalysedBrineQuote {
+    pub candidate: NodeId,
+    pub position: Position,
+    pub method: FactoryMethod,
+    pub size: FactorySize,
+    pub capacity_factor: f64,
+    pub feeds: Vec<Feed>,
+    pub acid_supply: Option<AcidSupply>,
+}
+/// LOC2: Construction quote bound to player knowledge.
+#[derive(Debug, Clone, PartialEq)]
+pub enum KnownFactoryQuote {
+    Estimated {
+        quote: Box<FactoryQuote>,
+        brine_analysis_day: Option<u64>,
+    },
+    UnanalysedBrine(UnanalysedBrineQuote),
+}
 /// CH1b: where a factory's sulfuric acid comes from. Own acid first: the
 /// warehouses of the region's lead-chamber factories (lowest id first), then
 /// acid received from other regions (the depot), then the city merchant.
@@ -1388,6 +1412,277 @@ impl RegionalIndustry {
         }
         Ok(())
     }
+    /// LOC2: Player-facing construction quote using only the latest water
+    /// sample analysis in `region.knowledge()` (never reading true lake stock).
+    /// Returns [`KnownFactoryQuote::UnanalysedBrine`] when an ammonia-route site
+    /// in a brine region lacks all four core dissolved-salt measurements.
+    #[allow(clippy::too_many_arguments)] // quote_build_with_purification bound to player knowledge.
+    pub fn quote_build_known(
+        &self,
+        region: &Region,
+        candidate: NodeId,
+        route: SodaRoute,
+        mut settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+        purification: Option<PurificationSettings>,
+    ) -> Result<KnownFactoryQuote> {
+        if let Some(conditions) = purification {
+            if route != SodaRoute::Solvay {
+                return Err(error(
+                    "brine purification applies to the ammonia route only",
+                ));
+            }
+            conditions.validate().map_err(error)?;
+        }
+        if route == SodaRoute::Solvay
+            && region.truth().kind() != chemifacta_world::RegionKind::AridPlateau
+        {
+            let conditions = match purification {
+                Some(c) => c,
+                None => PurificationSettings::bundled().map_err(error)?,
+            };
+            conditions.validate().map_err(error)?;
+            if let Some(analyzed) = brine::analyzed_brine_design(region, conditions)? {
+                settings.brine_purification = Some(analyzed.design);
+                let quote = self.quote_build_intake(
+                    region,
+                    candidate,
+                    route,
+                    settings,
+                    size,
+                    design_factor,
+                    intake,
+                )?;
+                return Ok(KnownFactoryQuote::Estimated {
+                    quote: Box::new(quote),
+                    brine_analysis_day: Some(analyzed.day),
+                });
+            }
+            return self.quote_unanalysed_solvay(region, candidate, settings, size, design_factor);
+        }
+        if route == SodaRoute::Solvay {
+            settings.brine_purification = None;
+        }
+        let quote = self.quote_build_intake(
+            region,
+            candidate,
+            route,
+            settings,
+            size,
+            design_factor,
+            intake,
+        )?;
+        Ok(KnownFactoryQuote::Estimated {
+            quote: Box::new(quote),
+            brine_analysis_day: None,
+        })
+    }
+    fn check_candidate_topology(
+        region: &Region,
+        topology: &PublicScenario,
+        candidate: NodeId,
+    ) -> Result<()> {
+        if let Some(node) = topology.network.nodes().get(&candidate) {
+            let terrain = region.truth().terrain();
+            let floor = chemifacta_industry::public::site_floor_mm(region).map_err(error)?;
+            if terrain
+                .cell_at(node.position)
+                .and_then(|c| terrain.elevation_mm(c))
+                .is_none_or(|h| h < floor)
+            {
+                return Err(RegionalError::SiteTooLow);
+            }
+        }
+        ensure(
+            topology.candidates.contains(&candidate),
+            "unknown public candidate",
+        )?;
+        Ok(())
+    }
+    fn check_plan_demands(
+        topology: &PublicScenario,
+        region: &Region,
+        plan: &SolvedDesign,
+    ) -> Result<()> {
+        for demand in &plan.demands {
+            if matches!(
+                demand.material,
+                Material::Product
+                    | Material::SolidWaste
+                    | Material::LiquidWaste
+                    | Material::RecoveredAcid
+            ) {
+                continue;
+            }
+            if !topology
+                .terminals
+                .iter()
+                .any(|t| t.material == demand.material && t.known(region.knowledge()))
+            {
+                return Err(RegionalError::MissingSource(demand.material));
+            }
+        }
+        Ok(())
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn collect_plan_feeds(
+        topology: &PublicScenario,
+        region: &Region,
+        candidate: NodeId,
+        plan: &SolvedDesign,
+        transport: &[chemifacta_industry::TransportContribution],
+        product_kg_per_day: f64,
+        prices: Option<MerchantPrices>,
+        include_water: bool,
+    ) -> Result<(Vec<Feed>, BTreeMap<String, Stock>)> {
+        let mut feeds = Vec::new();
+        let mut outputs = BTreeMap::new();
+        for load in &plan.loads {
+            let stock = load_stock(load, product_kg_per_day)?;
+            if mass(&stock)? == 0 {
+                continue;
+            }
+            if !load.incoming {
+                outputs.insert(load.port.clone(), stock);
+                continue;
+            }
+            if !load.transport_required {
+                continue;
+            }
+            let material = plan.classify(load)?;
+            if !include_water && material == Material::Water {
+                continue;
+            }
+            let contribution = transport
+                .iter()
+                .find(|c| c.demand.material == material)
+                .ok_or_else(|| error("missing process freight"))?;
+            let source = topology
+                .terminals
+                .iter()
+                .find(|t| {
+                    t.material == material
+                        && t.node == contribution.counterparty
+                        && t.known(region.knowledge())
+                })
+                .ok_or_else(|| error("missing surveyed source"))?
+                .clone();
+            let request = FreightRequest {
+                from: source.node,
+                to: candidate,
+                cargo: material.cargo().into(),
+                amount: FreightGrams(
+                    u64::try_from(mass(&stock)?.div_ceil(1_000_000)).map_err(error)?,
+                ),
+                metric: RouteMetric::Cost,
+            };
+            let route = topology.network.route(&topology.catalog, &request)?;
+            // CH1b: imported nitre at the region's merchant price.
+            let silver_per_kg = (material == Material::Nitre && source.origin == Origin::Public)
+                .then(|| prices.map(|p| p.nitre_per_kg))
+                .flatten();
+            feeds.push(Feed {
+                port: load.port.clone(),
+                material,
+                source,
+                daily_stock: stock,
+                route,
+                stock: Stock::default(),
+                silver_per_kg,
+            });
+        }
+        Ok((feeds, outputs))
+    }
+    fn quote_unanalysed_solvay(
+        &self,
+        region: &Region,
+        candidate: NodeId,
+        mut settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+    ) -> Result<KnownFactoryQuote> {
+        size.dimensions_scaled(design_factor)?;
+        validate_recovery_hardware(settings.ammonia_recovery_conditions.as_ref())?;
+        ensure(
+            settings.equivalent_preheater_efficiency.is_none(),
+            "a works has its apparatus, not equivalent internals",
+        )?;
+        self.check_region(region)?;
+        let topology = self.planning_topology(region)?;
+        Self::check_candidate_topology(region, &topology, candidate)?;
+        if !topology
+            .terminals
+            .iter()
+            .any(|t| t.material == Material::Brine && t.known(region.knowledge()))
+        {
+            return Err(RegionalError::MissingSource(Material::Brine));
+        }
+        settings.brine_purification = None;
+        settings.fuel_model_revision = 3;
+        settings.leblanc_furnace_efficiency = 0.0;
+        settings.solvay_furnace_efficiency = 0.0;
+        let plan = SolvedDesign::soda(SodaRoute::Solvay, settings)?;
+        Self::check_plan_demands(&topology, region, &plan)?;
+        let costs = bundled_costs()?;
+        let evaluator = Evaluator {
+            network: &topology.network,
+            catalog: &topology.catalog,
+            knowledge: region.knowledge(),
+            terminals: &topology.terminals,
+            costs,
+            product_t_per_day: 1.0,
+        };
+        let eval = evaluator.evaluate(
+            plan.soda.as_ref().expect("solvay process plan"),
+            &[candidate],
+        )?;
+        let chosen = eval
+            .candidates
+            .first()
+            .ok_or_else(|| error("no compatible surveyed transport route"))?;
+        let (feeds, _) = Self::collect_plan_feeds(
+            &topology,
+            region,
+            candidate,
+            &plan,
+            &chosen.transport,
+            1000.0,
+            None,
+            false,
+        )?;
+        if plan.demands.iter().any(|d| d.material == Material::Water) {
+            let map = IntakeMap {
+                network: &topology.network,
+                catalog: &topology.catalog,
+                terminals: &topology.terminals,
+                shores: &topology.shores,
+            };
+            let ints = self.intake_rule().water_intakes_on(
+                region,
+                &map,
+                candidate,
+                &[WaterLot {
+                    liters: 1,
+                    grams: 1000,
+                }],
+                OperationSettings::bundled()?,
+            )?;
+            if ints.is_empty() {
+                return Err(RegionalError::NoWaterIntake);
+            }
+        }
+        Ok(KnownFactoryQuote::UnanalysedBrine(UnanalysedBrineQuote {
+            candidate,
+            position: chosen.position,
+            method: FactoryMethod::Ammonia,
+            size,
+            capacity_factor: design_factor,
+            feeds,
+            acid_supply: None,
+        }))
+    }
     /// CH1b: the quote of any factory design. A lead chamber needs the
     /// region's merchant prices (its nitre may come from the city merchant).
     #[allow(clippy::too_many_arguments)] // quote_build_intake with a general design.
@@ -1433,21 +1728,7 @@ impl RegionalIndustry {
         // T1b.1: a factory stands the freeboard above the day's water (a
         // point of the map that is too low is refused by this code, not as
         // an unknown candidate).
-        if let Some(node) = topology.network.nodes().get(&candidate) {
-            let terrain = region.truth().terrain();
-            let floor = chemifacta_industry::public::site_floor_mm(region).map_err(error)?;
-            if terrain
-                .cell_at(node.position)
-                .and_then(|c| terrain.elevation_mm(c))
-                .is_none_or(|h| h < floor)
-            {
-                return Err(RegionalError::SiteTooLow);
-            }
-        }
-        ensure(
-            topology.candidates.contains(&candidate),
-            "unknown public candidate",
-        )?;
+        Self::check_candidate_topology(region, &topology, candidate)?;
         if let FactoryDesign::Soda {
             route: SodaRoute::Solvay,
             settings,
@@ -1562,24 +1843,7 @@ impl RegionalIndustry {
         let product_kg_per_day = capacity.product_kg_per_day;
         let product_t_per_day = product_kg_per_day / 1000.0;
         let crew_count = crew.crew_count()?;
-        for demand in &plan.demands {
-            if matches!(
-                demand.material,
-                Material::Product
-                    | Material::SolidWaste
-                    | Material::LiquidWaste
-                    | Material::RecoveredAcid
-            ) {
-                continue;
-            }
-            if !topology
-                .terminals
-                .iter()
-                .any(|t| t.material == demand.material && t.known(region.knowledge()))
-            {
-                return Err(RegionalError::MissingSource(demand.material));
-            }
-        }
+        Self::check_plan_demands(&topology, region, &plan)?;
         let evaluator = Evaluator {
             network: &topology.network,
             catalog: &topology.catalog,
@@ -1609,59 +1873,16 @@ impl RegionalIndustry {
             }
             _ => return Err(error("factory design without a process")),
         };
-        let mut feeds = Vec::new();
-        let mut outputs = BTreeMap::new();
-        for load in &plan.loads {
-            let stock = load_stock(load, product_kg_per_day)?;
-            if mass(&stock)? == 0 {
-                continue;
-            }
-            if !load.incoming {
-                outputs.insert(load.port.clone(), stock);
-                continue;
-            }
-            if !load.transport_required {
-                continue;
-            }
-            let material = plan.classify(load)?;
-            let contribution = transport
-                .iter()
-                .find(|c| c.demand.material == material)
-                .ok_or_else(|| error("missing process freight"))?;
-            let source = topology
-                .terminals
-                .iter()
-                .find(|t| {
-                    t.material == material
-                        && t.node == contribution.counterparty
-                        && t.known(region.knowledge())
-                })
-                .ok_or_else(|| error("missing surveyed source"))?
-                .clone();
-            let request = FreightRequest {
-                from: source.node,
-                to: candidate,
-                cargo: material.cargo().into(),
-                amount: FreightGrams(
-                    u64::try_from(mass(&stock)?.div_ceil(1_000_000)).map_err(error)?,
-                ),
-                metric: RouteMetric::Cost,
-            };
-            let route = topology.network.route(&topology.catalog, &request)?;
-            // CH1b: imported nitre at the region's merchant price.
-            let silver_per_kg = (material == Material::Nitre && source.origin == Origin::Public)
-                .then(|| prices.map(|p| p.nitre_per_kg))
-                .flatten();
-            feeds.push(Feed {
-                port: load.port.clone(),
-                material,
-                source,
-                daily_stock: stock,
-                route,
-                stock: Stock::default(),
-                silver_per_kg,
-            });
-        }
+        let (mut feeds, outputs) = Self::collect_plan_feeds(
+            &topology,
+            region,
+            candidate,
+            &plan,
+            &transport,
+            product_kg_per_day,
+            prices,
+            true,
+        )?;
         // OPS1: the water of every water port comes from one chosen intake.
         let water_liters_per_day = feeds
             .iter()
@@ -5864,5 +6085,275 @@ mod integration_boundaries {
             )
             .unwrap();
         assert!(plateau_settings.brine_purification.is_none());
+    }
+
+    #[test]
+    fn loc2_quote_build_known_uses_analysed_brine_and_never_reads_truth() {
+        use chemifacta_world::{
+            Estimate, Measurement, Property, SurfaceObservation, SurveyArea, SurveyId, SurveyMethod,
+        };
+
+        let mut region = Region::generate(0x4348454d).unwrap();
+        for report in chemifacta_industry::scenario::fully_surveyed_knowledge(&region)
+            .unwrap()
+            .reports()
+        {
+            region.apply_survey(report.clone()).unwrap();
+        }
+        let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+        let city = region.truth().cities()[0].position;
+        let site = runtime
+            .logistics
+            .network()
+            .nodes()
+            .values()
+            .find(|n| n.position == city)
+            .unwrap()
+            .id;
+
+        let defaults = PurificationSettings::bundled().unwrap();
+        let mut bypass = defaults;
+        bypass.method = chemifacta_core::brine_purification::PurificationMethod::Bypass;
+
+        // Without 4-salt analysis: both lime_soda and bypass are UnanalysedBrine,
+        // while Leblanc stays Estimated and building Solvay still works from truth.
+        for pur in [None, Some(defaults), Some(bypass)] {
+            let q = runtime
+                .quote_build_known(
+                    &region,
+                    site,
+                    SodaRoute::Solvay,
+                    SodaSettings::default(),
+                    FactorySize::Pilot,
+                    1.0,
+                    None,
+                    pur,
+                )
+                .unwrap();
+            assert!(
+                matches!(q, KnownFactoryQuote::UnanalysedBrine(_)),
+                "expected unanalysed quote for {pur:?}"
+            );
+        }
+        let leb = runtime
+            .quote_build_known(
+                &region,
+                site,
+                SodaRoute::Leblanc,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                None,
+            )
+            .unwrap();
+        assert!(matches!(
+            leb,
+            KnownFactoryQuote::Estimated {
+                brine_analysis_day: None,
+                ..
+            }
+        ));
+
+        let mut account = Economy::new(10).unwrap();
+        account.borrow("medium").unwrap();
+        account.borrow("large").unwrap();
+        let (mut region_for_build, mut runtime_for_build) = (region.clone(), runtime.clone());
+        let unanalysed_build_id = runtime_for_build
+            .build_with_purification_in(
+                &mut region_for_build,
+                site,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(defaults),
+                &mut account,
+                crate::LedgerRegion::HOME,
+            )
+            .unwrap();
+        assert_eq!(
+            runtime_for_build.factories()[&unanalysed_build_id]
+                .brine_purification
+                .as_ref()
+                .unwrap(),
+            &runtime_for_build
+                .source_brine_design_with(defaults)
+                .unwrap()
+        );
+
+        let lake_pos = region
+            .truth()
+            .terrain()
+            .position(region.truth().lakes()[0].minimum)
+            .unwrap();
+        let next_id = region
+            .knowledge()
+            .reports()
+            .iter()
+            .map(|r| r.id.0)
+            .max()
+            .unwrap_or(0)
+            + 1;
+        let report_for = |id: u64, day: u64, mg_mgcl2: u64| SurveyReport {
+            id: SurveyId(id),
+            target: SurveyTarget::Lake(LakeId(1)),
+            area: SurveyArea {
+                center: lake_pos,
+                radius_m: 0,
+            },
+            day,
+            method: SurveyMethod::SampleAnalysis,
+            surface: Some(SurfaceObservation::Water),
+            measurements: [
+                (Substance::NaCl, 100_000),
+                (Substance::MgCl2, mg_mgcl2),
+                (Substance::CaCl2, 800),
+                (Substance::Na2SO4, 300),
+            ]
+            .into_iter()
+            .map(|(s, v)| Measurement {
+                property: Property::DissolvedComponentMgPerWaterLiter(s),
+                estimate: Estimate {
+                    value: v,
+                    absolute_uncertainty: 50,
+                },
+            })
+            .collect(),
+        };
+        for _ in 0..5 {
+            runtime.advance_day(&mut region, &mut account).unwrap();
+        }
+        region.apply_survey(report_for(next_id, 2, 1_500)).unwrap();
+        region
+            .apply_survey(report_for(next_id + 1, 5, 4_500))
+            .unwrap();
+
+        let q_analysed = runtime
+            .quote_build_known(
+                &region,
+                site,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(defaults),
+            )
+            .unwrap();
+        let KnownFactoryQuote::Estimated {
+            quote: q_est,
+            brine_analysis_day,
+        } = &q_analysed
+        else {
+            panic!("expected estimated quote after analysis");
+        };
+        assert_eq!(*brine_analysis_day, Some(5));
+        assert!(
+            (q_est
+                .settings
+                .brine_purification
+                .as_ref()
+                .unwrap()
+                .impurities_kg_per_kg_nacl["MgCl2"]
+                - 0.045)
+                .abs()
+                < 1e-12
+        );
+
+        // Mutate true lake stock while keeping identical PlayerKnowledge:
+        // quote_build_known stays identical bit-for-bit, whereas build changes.
+        let fresh_mut = Region::generate(0x4348454d).unwrap();
+        let mut raw_region: serde_json::Value =
+            serde_json::from_slice(&fresh_mut.save_json().unwrap()).unwrap();
+        let old_mg = raw_region["region"]["truth"]["lakes"][0]["stock"]["salts"]["MgCl2"]
+            .as_u64()
+            .unwrap_or(0);
+        let new_mg = old_mg.saturating_mul(3).max(50_000_000_000);
+        raw_region["region"]["truth"]["lakes"][0]["stock"]["salts"]["MgCl2"] =
+            serde_json::json!(new_mg);
+        let init_mg = raw_region["region"]["truth"]["lakes"][0]["initial_stock"]["salts"]["MgCl2"]
+            .as_u64()
+            .unwrap_or(0);
+        raw_region["region"]["truth"]["lakes"][0]["initial_stock"]["salts"]["MgCl2"] =
+            serde_json::json!(init_mg + (new_mg - old_mg));
+        let mut mutated_region =
+            Region::load_json(&serde_json::to_vec(&raw_region).unwrap()).unwrap();
+        let mut mutated_runtime = RegionalIndustry::new(&mut mutated_region).unwrap();
+        let mut mutated_account = Economy::new(10).unwrap();
+        for _ in 0..5 {
+            mutated_runtime
+                .advance_day(&mut mutated_region, &mut mutated_account)
+                .unwrap();
+        }
+        for report in region.knowledge().reports() {
+            mutated_region.apply_survey(report.clone()).unwrap();
+        }
+        let q_mutated = mutated_runtime
+            .quote_build_known(
+                &mutated_region,
+                site,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(defaults),
+            )
+            .unwrap();
+        assert_eq!(q_analysed, q_mutated);
+        assert_ne!(
+            runtime.source_brine_design_with(defaults).unwrap(),
+            mutated_runtime.source_brine_design_with(defaults).unwrap()
+        );
+
+        // Region 6 (AridPlateau) skips brine purification/analysis completely
+        // (proceeding directly to process demand checks rather than UnanalysedBrine).
+        let plateau_cfg = chemifacta_world::GenerationConfig {
+            kind: chemifacta_world::RegionKind::AridPlateau,
+            ..chemifacta_world::GenerationConfig::bundled().unwrap()
+        };
+        let mut plateau = Region::generate_with(0x504c4154, &plateau_cfg).unwrap();
+        for report in chemifacta_industry::scenario::fully_surveyed_knowledge(&plateau)
+            .unwrap()
+            .reports()
+        {
+            plateau.apply_survey(report.clone()).unwrap();
+        }
+        let plateau_runtime = RegionalIndustry::new(&mut plateau).unwrap();
+        let plateau_city = plateau.truth().cities()[0].position;
+        let plateau_site = plateau_runtime
+            .logistics
+            .network()
+            .nodes()
+            .values()
+            .find(|n| n.position == plateau_city)
+            .unwrap()
+            .id;
+        let plateau_known = plateau_runtime.quote_build_known(
+            &plateau,
+            plateau_site,
+            SodaRoute::Solvay,
+            SodaSettings::default(),
+            FactorySize::Pilot,
+            1.0,
+            None,
+            Some(defaults),
+        );
+        let plateau_direct = plateau_runtime.quote_build_with_purification(
+            &plateau,
+            plateau_site,
+            SodaRoute::Solvay,
+            SodaSettings::default(),
+            FactorySize::Pilot,
+            1.0,
+            None,
+            Some(defaults),
+        );
+        assert_eq!(
+            plateau_known.unwrap_err().to_string(),
+            plateau_direct.unwrap_err().to_string()
+        );
     }
 }
