@@ -120,6 +120,23 @@ max_k = 6000.0
 coefficients = [31.91923, 3.203184, -0.541539, 0.035925, -3.438525, -108.015, 218.2768, -92.31201]
 
 [[species]]
+id = "MgSO4(s)"
+name = "magnesium sulfate, anhydrous"
+formula = "MgSO4"
+phase = "s"
+h_ref = -1261790.0
+s_ref = 91.46
+cp_ref = 96.3840
+source_s_ref = 91.4591527221875
+source = "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7487889&Units=SI&Mask=2 (Chase 1998, NIST-JANAF 4th ed.; data last reviewed March 1966; read 2026-11-18): DfH(solid) -1261.79 kJ/mol, S(solid) 91.46 J/mol K, solid Shomate 298-1400 K"
+notes = "SALT1b-3: the sulfate of a sulfate-route salt's MgCl2 (docs/process/SALT1b.md). Not in data/thermo.toml: the reference H/S are JANAF's (the page gives no NBS 1982 value and none is assumed here). cp_ref is the published Shomate evaluated at 298.15 K (the page lists no Cp298). No phase transition is listed on the page; decomposition at furnace temperatures is not modelled."
+
+[[species.shomate]]
+min_k = 298.0
+max_k = 1400.0
+coefficients = [75.83207, 111.722, -39.68842, 5.129835, -0.83257, -1291.823, 146.9538, -1261.786]
+
+[[species]]
 id = "CaS(s)"
 name = "calcium sulfide"
 formula = "CaS"

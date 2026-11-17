@@ -262,6 +262,7 @@ fn still_only_limestone_adds_purification_lime_and_keeps_preheater_inside_range(
     let model = ProcessModel::soda().unwrap();
     let conditions = r2_best(4);
     let design = BrinePurificationDesign {
+        dissolved_salt: false,
         impurities_kg_per_kg_nacl: BTreeMap::from([
             ("MgCl2".into(), 0.30),
             ("CaCl2".into(), 0.15),

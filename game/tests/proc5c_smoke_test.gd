@@ -187,29 +187,11 @@ func test_comparison_note_and_non_solvay_dialogs(shore: int) -> void:
 	view.select_candidate(shore)
 	await frames(4)
 
-	var note := view.find_child("LocationBrineComparisonNote", true, false) as Label
-	if check(note != null, "B3 comparison note label exists"):
-		check(note.visible, "B3 note visible in both-route comparison")
-		check(note.text == tr("location_study.brine_comparison_note"), "B3 note has exact approved wording")
-		var details_scroll: ScrollContainer = view.explanation.get_parent() as ScrollContainer
-		while details_scroll == null and view.explanation != null:
-			var p: Node = view.explanation.get_parent()
-			while p != null and not p is ScrollContainer:
-				p = p.get_parent()
-			details_scroll = p as ScrollContainer
-			break
-		if details_scroll != null:
-			check(note.get_index() > details_scroll.get_index(), "B3 note sits below detail scroll column")
-		check(note.get_global_rect().end.y <= 720.0, "B3 note is visible at 1280x720 without scrolling")
+	# SALT1b-3: both routes take salt as it really comes (impure merchant salt,
+	# or brine purified); the B3 asymmetry note is gone.
+	check(view.find_child("LocationBrineComparisonNote", true, false) == null, "B3 note no longer shown")
 	clean_text("location comparison both", view)
 	await capture("comparison-note")
-
-	for code: String in ["leblanc", "solvay", "lead_chamber"]:
-		View.choose(view.route, code)
-		view.route.item_selected.emit(view.route.selected)
-		view.refresh()
-		await frames(4)
-		check(note != null and not note.visible, "B3 note hidden for route " + code)
 
 	# Non-Solvay construction confirmations must not show brine purification UI.
 	View.choose(view.route, "leblanc")
@@ -242,12 +224,12 @@ func test_comparison_note_and_non_solvay_dialogs(shore: int) -> void:
 			lead_dialog.canceled.emit()
 			await frames(4)
 
-	# Switch back to both and confirm B3 note returns.
+	# Switch back to both: still no B3 note (SALT1b-3).
 	View.choose(view.route, "both")
 	view.route.item_selected.emit(view.route.selected)
 	view.refresh()
 	await frames(4)
-	check(note != null and note.visible, "B3 note visible again on both")
+	check(view.find_child("LocationBrineComparisonNote", true, false) == null, "B3 note still not shown on both")
 
 func test_unanalysed_construction_and_build(shore: int) -> void:
 	var full_world_json: String = region.session.save_json()

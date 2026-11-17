@@ -1,6 +1,6 @@
 # PROC5 frozen impurity solid sensible-heat estimate; no phase stability claim.
 schema_version = 1
-source = "docs/process/PROC5b.md; existing NBS 298.15 K references; constant Cp extension is Estimated"
+source = "docs/process/PROC5b.md, SALT1b.md (SALT1b-3); existing NBS 298.15 K references; constant Cp extension is Estimated"
 accessed = "2026-11-14"
 license_note = "Existing NIST/NBS reference data notices retained; no source tables redistributed."
 
@@ -24,9 +24,9 @@ phase = "s"
 h_ref = -436747.0
 s_ref = 82.59
 cp_ref = 51.3
-constant_cp_range = { min = 298.15, max = 500.0 }
+constant_cp_range = { min = 298.15, max = 1000.0 }
 source = "https://doi.org/10.18434/M32124 ; corrected CSV record 12202 (1-based csv.reader row), KCl, cr; Wagman et al. 1982 + 1989 erratum"
-notes = "PROC5 Estimated constant reference Cp for frozen impurity carryover through the calciner; phase transitions and decomposition of these minor solids are not modelled; not a measured high-temperature function."
+notes = "PROC5 Estimated constant reference Cp for frozen impurity carryover through the calciner; phase transitions and decomposition of these minor solids are not modelled; not a measured high-temperature function. SALT1b-3 [Estimated]: the same constant Cp extended to 1000 K for the frozen impurity of a sulfate-route salt through the salt-cake (800 K) and black-ash (1000 K) furnaces; still no phase transition or decomposition."
 
 [[species]]
 id = "CaSO4(s)"
@@ -36,9 +36,9 @@ phase = "s"
 h_ref = -1434110.0
 s_ref = 106.7
 cp_ref = 99.66
-constant_cp_range = { min = 298.15, max = 500.0 }
+constant_cp_range = { min = 298.15, max = 1000.0 }
 source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9318 (1-based csv.reader row), CaSO4, cr; Wagman et al. 1982 + 1989 erratum"
-notes = "PROC5 Estimated constant reference Cp for frozen impurity carryover through the calciner; phase transitions and decomposition of these minor solids are not modelled; not a measured high-temperature function."
+notes = "PROC5 Estimated constant reference Cp for frozen impurity carryover through the calciner; phase transitions and decomposition of these minor solids are not modelled; not a measured high-temperature function. SALT1b-3 [Estimated]: the same constant Cp extended to 1000 K for the frozen impurity of a sulfate-route salt through the salt-cake (800 K) and black-ash (1000 K) furnaces; still no phase transition or decomposition."
 
 [[species]]
 id = "CaSO4·2H2O(s)"
@@ -51,3 +51,15 @@ cp_ref = 186.02
 constant_cp_range = { min = 298.15, max = 500.0 }
 source = "https://doi.org/10.18434/M32124 ; corrected CSV record 9333 (1-based csv.reader row), CaSO4·2H2O, cr; Wagman et al. 1982 + 1989 erratum"
 notes = "PROC5 Estimated constant reference Cp for frozen impurity carryover through the calciner; phase transitions and decomposition of these minor solids are not modelled; not a measured high-temperature function."
+
+[[species]]
+id = "MgCl2(s)"
+name = "magnesium chloride anhydrous"
+formula = "MgCl2"
+phase = "s"
+h_ref = -641320.0
+s_ref = 89.62
+cp_ref = 71.38
+constant_cp_range = { min = 298.15, max = 1000.0 }
+source = "https://doi.org/10.18434/M32124 ; corrected CSV record 8880 (1-based csv.reader row), MgCl2, cr; Wagman et al. 1982 + 1989 erratum"
+notes = "SALT1b-3 [Estimated] constant reference Cp for a sulfate-route salt's MgCl2 left by the acid through the salt-cake (800 K) and black-ash (1000 K) furnaces; phase transitions, hydrolysis and decomposition are not modelled; not a measured high-temperature function."

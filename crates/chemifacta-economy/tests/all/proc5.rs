@@ -198,6 +198,7 @@ fn purification_scales_to_the_actual_design_and_changes_cost_not_chemistry_or_ca
     let ratings = CapacitySettings::bundled().unwrap();
     let mut settings = SodaSettings {
         brine_purification: Some(BrinePurificationDesign {
+            dissolved_salt: false,
             impurities_kg_per_kg_nacl: [
                 ("MgCl2".into(), 0.339),
                 ("CaCl2".into(), 0.186),

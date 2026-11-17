@@ -261,6 +261,9 @@ pub fn classify(route: SodaRoute, load: &LocationLoad) -> Result<Material, Indus
                 "raw-brine-intake:feed" => Material::Brine,
                 "salt-intake:feed" => Material::Salt,
                 "brine-water-intake:feed" => Material::Brine,
+                // SALT1b-3: an ammonia works dissolving solid salt.
+                "salt-dissolver:feed" => Material::Salt,
+                "dissolving-water-intake:feed" => Material::Water,
                 "limestone-intake:feed" => Material::Limestone,
                 "reducing-carbon-intake:feed" => Material::ReducingCarbon,
                 "sulfuric-acid-intake:feed" => Material::SulfuricAcid,
@@ -729,14 +732,43 @@ impl Evaluator<'_> {
 fn quantity_costs(plan: &ProcessPlan, c: &Costs) -> BTreeMap<String, f64> {
     let r = &plan.metrics.raw_materials_kg_per_t;
     let mut costs = BTreeMap::new();
-    // BAL6: the ammonia route's salt is the brine's (Material::Brine).
-    let salt = if plan.route == SodaRoute::Solvay {
-        c.brine_salt_per_kg
-    } else {
-        c.salt_per_kg
+    // SALT1b-3: bought salt (the sulfate route's salt, an ammonia works'
+    // dissolved salt) is paid by its whole delivered mass, impurities and
+    // water included, at the salt price; its water is not water bought. The
+    // ammonia route's lake brine stays priced by its NaCl (BAL6).
+    let load = |port: &str| {
+        plan.metrics
+            .location_loads
+            .iter()
+            .filter(|l| l.incoming && l.port == port)
+            .fold((0.0, 0.0), |(total, water), l| {
+                let w = l
+                    .species_kg_per_t_product
+                    .iter()
+                    .filter(|(s, _)| {
+                        let c = s.formula().composition();
+                        s.phase() == chemifacta_core::species::Phase::Liquid
+                            && c.len() == 2
+                            && c.get("H") == Some(&2)
+                            && c.get("O") == Some(&1)
+                    })
+                    .map(|(_, kg)| kg)
+                    .sum::<f64>();
+                (total + l.mass_kg_per_t_product, water + w)
+            })
     };
+    let (salt_kg, salt_water_kg, salt) = match plan.route {
+        SodaRoute::Leblanc => {
+            let (kg, water) = load("salt-intake:feed");
+            (kg, water, c.salt_per_kg)
+        }
+        SodaRoute::Solvay => match load("salt-dissolver:feed") {
+            (kg, water) if kg > 0.0 => (kg, water, c.salt_per_kg),
+            _ => (r["NaCl"], 0.0, c.brine_salt_per_kg),
+        },
+    };
+    costs.insert("raw:salt".into(), salt_kg * salt);
     for (key, raw, price) in [
-        ("raw:salt", "NaCl", salt),
         ("raw:limestone", "CaCO3", c.limestone_per_kg),
         ("raw:sulfuric-acid", "H2SO4", c.sulfuric_acid_per_kg),
         ("raw:reducing-carbon", "reducing-carbon", c.carbon_per_kg),
@@ -747,6 +779,7 @@ fn quantity_costs(plan: &ProcessPlan, c: &Costs) -> BTreeMap<String, f64> {
     ] {
         costs.insert(key.into(), r[raw] * price);
     }
+    *costs.get_mut("raw:water").expect("raw water") -= salt_water_kg * c.water_per_kg;
     if let Some(acid) = &plan.acid_synthesis {
         costs.insert("raw:sulfuric-acid".into(), 0.0);
         costs.insert("raw:sulfur".into(), acid.sulfur_kg_per_t * c.sulfur_per_kg);

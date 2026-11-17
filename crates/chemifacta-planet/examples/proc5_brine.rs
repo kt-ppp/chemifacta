@@ -34,6 +34,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .map(|(s, v)| (s.formula().to_owned(), v.0 as f64 / nacl))
             .collect();
         let design = BrinePurificationDesign {
+            dissolved_salt: false,
             impurities_kg_per_kg_nacl: ratios,
             extra_components_kg_per_kg_nacl: Default::default(),
             charge_uncertainty_c_per_mol_nacl: 0.0,

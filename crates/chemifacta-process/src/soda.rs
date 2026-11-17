@@ -12,7 +12,7 @@ use chemifacta_core::{
     species::{Phase, Species},
     units::Temperature,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,6 +25,9 @@ pub enum SodaRoute {
 pub struct SodaSettings {
     /// PROC5 explicit raw composition. None retains pure-salt analytical trains.
     pub brine_purification: Option<crate::brine_purification::BrinePurificationDesign>,
+    /// SALT1b-3: the sulfate route's salt as delivered (its impurities and
+    /// water per kg of NaCl). None keeps the pure-NaCl salt of earlier trains.
+    pub salt_feed: Option<SaltFeedDesign>,
     /// All preset flow rates scale together. 1 is a small demonstration train.
     pub flow_scale: f64,
     pub hcl_capture_fraction: f64,
@@ -206,10 +209,55 @@ impl FuelData {
             / 1000.0
     }
 }
+/// SALT1b-3: the sulfate route's salt, normalized to neutral anhydrous salts
+/// and water (docs/process/SALT1b.md, SALT1b-3): kg of each impurity and of
+/// water (free moisture and crystal water) per kg of NaCl (the dissolved
+/// Na+/Cl- of the moisture counted as NaCl). The salt cake furnace dries the
+/// salt (the water leaves with the HCl gas and condenses with it), the
+/// chlorides of magnesium and calcium take sulfuric acid to their sulfates
+/// and HCl (the works adds that acid), the salt's sodium sulfate joins the
+/// salt cake (limestone and mixing coal follow the whole sulfate), and the
+/// sulfates of calcium and magnesium and the potassium chloride stay inert
+/// solids removed with the black-ash residue [simplification: no
+/// CaSO4 + 2 C -> CaS, no KCl + H2SO4, no MgSO4 reduction]. The product
+/// separation is unchanged: the soda ash stays Na2CO3.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaltFeedDesign {
+    pub impurities_kg_per_kg_nacl: BTreeMap<String, f64>,
+    pub water_kg_per_kg_nacl: f64,
+}
+/// The constituents a `SaltFeedDesign` may hold besides NaCl and water.
+pub const SALT_FEED_IMPURITIES: [&str; 6] = ["KCl", "MgCl2", "CaCl2", "Na2SO4", "MgSO4", "CaSO4"];
+impl SaltFeedDesign {
+    pub fn validate(&self) -> Result<(), ProcessError> {
+        require(
+            self.water_kg_per_kg_nacl.is_finite()
+                && (0.0..=10.0).contains(&self.water_kg_per_kg_nacl)
+                && self.impurities_kg_per_kg_nacl.iter().all(|(f, v)| {
+                    SALT_FEED_IMPURITIES.contains(&f.as_str())
+                        && v.is_finite()
+                        && (0.0..=10.0).contains(v)
+                }),
+            "invalid salt feed composition",
+        )
+    }
+    /// mol of each impurity per mol of NaCl.
+    fn mol_per_mol_nacl(&self, model: &ProcessModel, formula: &str) -> Result<f64, ProcessError> {
+        Ok(self
+            .impurities_kg_per_kg_nacl
+            .get(formula)
+            .copied()
+            .unwrap_or(0.0)
+            * model.molar_mass("NaCl")?
+            / model.molar_mass(formula)?)
+    }
+}
 impl Default for SodaSettings {
     fn default() -> Self {
         Self {
             brine_purification: None,
+            salt_feed: None,
             flow_scale: 1.0,
             hcl_capture_fraction: 0.0,
             leach_recovery: 0.95,
@@ -421,6 +469,9 @@ impl SodaSettings {
         if let Some(p) = &self.brine_purification {
             p.validate()?;
         }
+        if let Some(f) = &self.salt_feed {
+            f.validate()?;
+        }
         fuel.validate()?;
         require(
             model.thermochemistry.is_some(),
@@ -504,8 +555,35 @@ impl SodaSettings {
         let driven_out = ["lime-co2-compressed", "calciner-co2-compressed"];
         match route {
             SodaRoute::Leblanc => {
-                b.feed("salt", &[("NaCl", s, 2.1)])?;
-                b.feed("sulfuric-acid", &[("H2SO4", l, 1.0)])?;
+                // SALT1b-3: the impure salt (None: pure NaCl, as before).
+                let impure = self.salt_feed.as_ref();
+                const NACL: f64 = 2.1;
+                let per_nacl = |f: &str| -> Result<f64, ProcessError> {
+                    impure.map_or(Ok(0.0), |d| d.mol_per_mol_nacl(model, f))
+                };
+                // Extra acid for the chlorides of Mg and Ca, so the NaCl reacts
+                // as before; the salt's sulfate joins the salt cake.
+                let chloride_acid = NACL * (per_nacl("MgCl2")? + per_nacl("CaCl2")?);
+                let salt_sulfate = NACL * per_nacl("Na2SO4")?;
+                match impure {
+                    None => b.feed("salt", &[("NaCl", s, NACL)])?,
+                    Some(d) => {
+                        let mut terms = vec![("NaCl", s, NACL)];
+                        for f in SALT_FEED_IMPURITIES {
+                            let n = NACL * d.mol_per_mol_nacl(model, f)?;
+                            if n > 0.0 {
+                                terms.push((f, s, n));
+                            }
+                        }
+                        let water = NACL * model.molar_mass("NaCl")? * d.water_kg_per_kg_nacl
+                            / model.molar_mass("H2O")?;
+                        if water > 0.0 {
+                            terms.push(("H2O", l, water));
+                        }
+                        b.feed("salt", &terms)?;
+                    }
+                }
+                b.feed("sulfuric-acid", &[("H2SO4", l, 1.0 + chloride_acid)])?;
                 b.op(
                     "salt-cake-charge",
                     C::MixAt { temperature: ref_t },
@@ -520,11 +598,30 @@ impl SodaSettings {
                     &[("NaCl", s, 1), ("NaHSO4", s, 1)],
                     &[("Na2SO4", s, 1), ("HCl", g, 1)],
                 )?;
+                let mut furnace = Vec::new();
+                if impure.is_some() {
+                    // Applied in order (each to its full extent): the
+                    // chlorides of Mg and Ca first, the salt's water dried off,
+                    // then the two stages of the salt cake.
+                    for (chloride, sulfate) in [("MgCl2", "MgSO4"), ("CaCl2", "CaSO4")] {
+                        if per_nacl(chloride)? > 0.0 {
+                            furnace.push(reaction(
+                                &[(chloride, s, 1), ("H2SO4", l, 1)],
+                                &[(sulfate, s, 1), ("HCl", g, 2)],
+                            )?);
+                        }
+                    }
+                    if impure.is_some_and(|d| d.water_kg_per_kg_nacl > 0.0) {
+                        furnace.push(reaction(&[("H2O", l, 1)], &[("H2O", g, 1)])?);
+                    }
+                }
+                furnace.push(stage1);
+                furnace.push(stage2);
                 b.op(
                     "salt-cake-furnace",
                     fired(
                         C::React {
-                            reactions: vec![stage1, stage2],
+                            reactions: furnace,
                             conversion: 1.0,
                             temperature: Temperature(800.0),
                         },
@@ -533,28 +630,67 @@ impl SodaSettings {
                     &["salt-cake-feed"],
                     &["salt-cake-hot"],
                 );
-                b.select(
-                    "hcl-offtake",
-                    "HCl",
-                    g,
-                    1.0,
-                    &["salt-cake-hot"],
-                    &["hot-hcl", "hot-salt-cake"],
-                )?;
+                if impure.is_some() {
+                    // The salt's water leaves with the HCl gas.
+                    b.op(
+                        "hcl-offtake",
+                        C::Select {
+                            fractions: [
+                                (model.species("HCl", g)?, 1.0),
+                                (model.species("H2O", g)?, 1.0),
+                            ]
+                            .into_iter()
+                            .collect(),
+                            otherwise: 0.0,
+                        },
+                        &["salt-cake-hot"],
+                        &["hot-hcl", "hot-salt-cake"],
+                    );
+                } else {
+                    b.select(
+                        "hcl-offtake",
+                        "HCl",
+                        g,
+                        1.0,
+                        &["salt-cake-hot"],
+                        &["hot-hcl", "hot-salt-cake"],
+                    )?;
+                }
                 b.op(
                     "hcl-cooler",
                     C::MixAt { temperature: ref_t },
                     &["hot-hcl"],
                     &["hcl-gas"],
                 );
-                b.select(
-                    "hcl-capture",
-                    "HCl",
-                    g,
-                    self.hcl_capture_fraction,
-                    &["hcl-gas"],
-                    &["captured-hcl", "hcl-emission"],
-                )?;
+                if impure.is_some() {
+                    // The water vapour goes with the HCl gas: the captured
+                    // share condenses in the towers (it dilutes the acid),
+                    // the rest leaves with the uncaptured HCl as vapour
+                    // [simplification: no condensation in the cooler].
+                    b.op(
+                        "hcl-capture",
+                        C::Select {
+                            fractions: [
+                                (model.species("HCl", g)?, self.hcl_capture_fraction),
+                                (model.species("H2O", g)?, self.hcl_capture_fraction),
+                            ]
+                            .into_iter()
+                            .collect(),
+                            otherwise: 0.0,
+                        },
+                        &["hcl-gas"],
+                        &["captured-hcl", "hcl-emission"],
+                    );
+                } else {
+                    b.select(
+                        "hcl-capture",
+                        "HCl",
+                        g,
+                        self.hcl_capture_fraction,
+                        &["hcl-gas"],
+                        &["captured-hcl", "hcl-emission"],
+                    )?;
+                }
                 b.feed(
                     "hcl-water",
                     &[(
@@ -569,20 +705,27 @@ impl SodaSettings {
                     &["captured-hcl", "hcl-water"],
                     &["hcl-contact"],
                 );
+                let mut absorber = vec![reaction(
+                    &[("HCl", g, 1)],
+                    &[("H+", aq, 1), ("Cl-", aq, 1)],
+                )?];
+                if impure.is_some_and(|d| d.water_kg_per_kg_nacl > 0.0) {
+                    absorber.push(reaction(&[("H2O", g, 1)], &[("H2O", l, 1)])?);
+                }
                 b.op(
                     "hcl-absorber",
                     C::React {
-                        reactions: vec![reaction(
-                            &[("HCl", g, 1)],
-                            &[("H+", aq, 1), ("Cl-", aq, 1)],
-                        )?],
+                        reactions: absorber,
                         conversion: 1.0,
                         temperature: ref_t,
                     },
                     &["hcl-contact"],
                     &["hydrochloric-acid"],
                 );
-                b.feed("limestone", &[("CaCO3", s, 1.1)])?;
+                // Limestone and mixing coal per mol of the salt cake's sulfate:
+                // 1 from the acid's NaCl, plus the salt's own sodium sulfate.
+                let sulfate = 1.0 + salt_sulfate;
+                b.feed("limestone", &[("CaCO3", s, 1.1 * sulfate)])?;
                 // Mixing coal per sulphate (1 mol Na2SO4 per mol acid fed):
                 // the stoichiometric 2 C plus the empirical excess (PROC1).
                 let mixing_carbon = match compat {
@@ -592,7 +735,7 @@ impl SodaSettings {
                             / model.molar_mass("C")?
                     }
                 };
-                b.feed("reducing-carbon", &[("C", s, mixing_carbon)])?;
+                b.feed("reducing-carbon", &[("C", s, mixing_carbon * sulfate)])?;
                 b.op(
                     "black-ash-charge",
                     C::MixAt { temperature: ref_t },
@@ -653,8 +796,16 @@ impl SodaSettings {
                     &["leach-feed"],
                     &["leached"],
                 );
+                // SALT1b-3: the salt's inert solids (and any chloride of Mg or
+                // Ca left by the acid) leave with the black-ash residue.
+                let impurity_solids: &[&str] = if impure.is_some() {
+                    &["CaSO4", "MgSO4", "KCl", "MgCl2", "CaCl2"]
+                } else {
+                    &[]
+                };
                 let solids = ["CaS", "CaCO3", "C", "Na2SO4", "NaCl", "Na2CO3"]
                     .into_iter()
+                    .chain(impurity_solids.iter().copied())
                     .map(|f| model.species(f, s).map(|sp| (sp, 1.0)))
                     .collect::<Result<BTreeMap<_, _>, _>>()?;
                 b.op(
@@ -757,9 +908,17 @@ impl SodaSettings {
                 } else {
                     self.flow_scale
                 };
+                // SALT1b-3: solid salt dissolved in fresh water, or the lake's
+                // brine; the same streams and purification either way.
+                let dissolved = purification.is_some_and(|p| p.dissolved_salt);
                 if let Some(p) = purification {
                     b.stream_feed("salt", p.raw_salt(model, 6.0 * self.flow_scale)?);
-                    b.nodes.last_mut().expect("raw feed").id = "raw-brine-intake".into();
+                    b.nodes.last_mut().expect("raw feed").id = if dissolved {
+                        "salt-dissolver"
+                    } else {
+                        "raw-brine-intake"
+                    }
+                    .into();
                 } else {
                     b.feed("salt", &[("Na+", aq, 6.0), ("Cl-", aq, 6.0)])?;
                 }
@@ -771,6 +930,9 @@ impl SodaSettings {
                         brine_water_kg / self.flow_scale / model.molar_mass("H2O")?,
                     )],
                 )?;
+                if dissolved {
+                    b.nodes.last_mut().expect("water feed").id = "dissolving-water-intake".into();
+                }
                 if let (Some(p), Some(charge)) = (purification, purification_charge) {
                     // The feed is fixed before the tear loop; wash is finite.
                     let mut wash = model.empty_stream();

@@ -38,6 +38,16 @@
 //!                     0.25; after48: 4 m / 8 m, R2's best at 0.5)
 //!   lime=<ratio>      optional override of physical recovery conditions in
 //!                     play, rank and inputs; sulfate/scalar rows are unchanged
+//!   route=solvay|sulfate  SALT1b-3: the works' route (play)
+//!   salt=brine|dissolve   SALT1b-3: an ammonia works takes the lake's brine,
+//!                     or dissolves the city merchant's salt in fresh water
+//!   works=none|shore  SALT1b-3: build the region's own saltworks (PILOT, the
+//!                     works' design factor, solar 0.85 washed and dried) at
+//!                     the lake shore's site on the build day
+//!
+//! SALT1b-3: `rank` methods take the suffixes `+salt` (an ammonia works
+//! dissolving the merchant's salt) and `+works` (one own saltworks per works,
+//! as above; its costs are in the totals, its salt is not product).
 //!
 //! `rank` and `inputs` also take `region=<n>` (default 1; PROC5b.1 analysis).
 //! Outside region 1 the run first sends the expedition, waits for its report
@@ -60,7 +70,7 @@ use std::collections::BTreeMap;
 
 use chemifacta_economy::{
     Economy, EconomyError, ExportSettings, LedgerCategory, OrderState,
-    regional::{FactorySize, LineKind, RegionalError, ShipmentSource},
+    regional::{FactoryDesign, FactorySize, LineKind, RegionalError, ShipmentSource},
 };
 use chemifacta_industry::{Material, public::PublicScenario, scenario::fully_surveyed_knowledge};
 use chemifacta_logistics::{FreightRequest, Grams, NodeId, RouteMetric};
@@ -283,6 +293,31 @@ struct Plan {
     demand: f64,
     export_delta: f64,
     monthly: bool,
+    route: SodaRoute,
+    dissolve: bool,
+    works: bool,
+}
+
+/// SALT1b-3: the saltworks a works may own (solar 0.85, washed and dried).
+fn own_saltworks() -> FactoryDesign {
+    FactoryDesign::Saltworks(chemifacta_industry::saltworks::SaltworksConditions::improved(0.85))
+}
+
+/// SALT1b-3: `settings` dissolving the city merchant's salt of `region`.
+fn dissolving(world: &World, region: RegionNumber, settings: &SodaSettings) -> SodaSettings {
+    let state = world.region(region).unwrap();
+    let design = state
+        .industry()
+        .merchant_dissolved_salt_design(
+            state.region(),
+            chemifacta_core::brine_purification::PurificationSettings::bundled().unwrap(),
+            Some(world.merchant_prices(region).unwrap()),
+        )
+        .unwrap();
+    SodaSettings {
+        brine_purification: Some(design),
+        ..settings.clone()
+    }
 }
 
 /// Soda settings for a `recovery` key: a legacy scalar, or recovery
@@ -413,6 +448,12 @@ fn plan(args: &Args) -> Plan {
         demand: num(args, "demand", 1.0),
         export_delta: num(args, "export_delta", 0.0),
         monthly: arg(args, "monthly", "on") == "on",
+        route: match arg(args, "route", "solvay") {
+            "sulfate" => SodaRoute::Leblanc,
+            _ => SodaRoute::Solvay,
+        },
+        dissolve: arg(args, "salt", "brine") == "dissolve",
+        works: arg(args, "works", "none") == "shore",
     }
 }
 
@@ -696,8 +737,11 @@ fn play(args: &Args) {
         world.economy_mut().set_export_settings(exports).unwrap();
     }
     println!(
-        "# case {} region {} site {} factor {} sell {} pipe {} loans {:?} recovery {} orders {} demand x{} sea_km {} freight_x {} export_delta {}",
+        "# case {} route {:?} salt {} works {} region {} site {} factor {} sell {} pipe {} loans {:?} recovery {} orders {} demand x{} sea_km {} freight_x {} export_delta {}",
         p.case,
+        p.route,
+        if p.dissolve { "dissolve" } else { "brine" },
+        p.works,
         p.region,
         p.site,
         p.factor,
@@ -821,12 +865,37 @@ fn play(args: &Args) {
                     q.construction_silver
                 );
             }
+            if p.works {
+                let before = world.economy().funds();
+                let works = world
+                    .build_factory_design(
+                        p.region,
+                        s.shore.expect("shore"),
+                        own_saltworks(),
+                        FactorySize::Pilot,
+                        p.factor,
+                        None,
+                    )
+                    .unwrap();
+                let f = &world.region(p.region).unwrap().industry().factories()[&works];
+                note += &format!(
+                    "saltworks {works} at the shore ({:.1} kg halite/day, ponds {:.0} m2) {} silver; ",
+                    f.product_kg_per_day,
+                    f.saltworks.as_ref().unwrap().installation.pond_area_m2,
+                    before - world.economy().funds()
+                );
+            }
+            let settings = if p.dissolve {
+                dissolving(&world, p.region, &p.settings)
+            } else {
+                p.settings.clone()
+            };
             let id = world
                 .build_factory(
                     p.region,
                     site,
-                    SodaRoute::Solvay,
-                    p.settings.clone(),
+                    p.route,
+                    settings,
                     FactorySize::Pilot,
                     p.factor,
                 )
@@ -1143,6 +1212,87 @@ struct Cost {
     disposal: i64,
     wages: i64,
     upkeep: i64,
+    /// SALT1b-3 (`+works`): the own saltworks measured alone over the same
+    /// days (all its costs with construction / 10 years, and the wet salt it
+    /// made), and the wet salt the soda works drew from its warehouses.
+    saltworks: Option<(f64, f64)>,
+    own_salt_kg: f64,
+}
+
+/// SALT1b-3: `count` own saltworks (PILOT `factor`) at the shore's site of a
+/// fresh game, alone: warm-up 3 days, then `days` measured. Returns all their
+/// costs over the measured days (construction / 10 years included) and the
+/// wet salt made. Ledger lines are not per factory, so the soda works'
+/// share is charged per kg of the salt it draws (decision 6).
+fn saltworks_alone(
+    seed: u64,
+    region: RegionNumber,
+    factor: f64,
+    count: usize,
+    days: u64,
+) -> std::result::Result<(f64, f64), String> {
+    let mut economy = Economy::new(seed).unwrap();
+    economy
+        .credit(LedgerCategory::Sale, CAPITAL, CAPITAL_TEXT)
+        .unwrap();
+    let mut world = World::new(PlanetConfig::bundled().unwrap(), seed, economy).unwrap();
+    let population = world.region(1).unwrap().region().truth().cities()[0].population;
+    world
+        .economy_mut()
+        .set_market_population(population)
+        .unwrap();
+    open_region(&mut world, seed, region);
+    let shore = sites(&world, region).shore.ok_or("shore")?;
+    let mut ids = Vec::new();
+    let mut construction = 0u64;
+    for _ in 0..count {
+        let before = world.economy().funds();
+        ids.push(
+            world
+                .build_factory_design(
+                    region,
+                    shore,
+                    own_saltworks(),
+                    FactorySize::Pilot,
+                    factor,
+                    None,
+                )
+                .map_err(|e| format!("saltworks: {e}"))?,
+        );
+        construction += before - world.economy().funds();
+    }
+    for _ in 0..3 {
+        world.advance_day().map_err(|e| e.to_string())?;
+    }
+    let (mut cost, mut made) = (0i64, 0.0);
+    for _ in 0..days {
+        let report = world.advance_day().map_err(|e| e.to_string())?;
+        for id in &ids {
+            if report.regions[&region].produced.contains(id) {
+                let f = &world.region(region).unwrap().industry().factories()[id];
+                made += f.outputs["product-salt"].total().unwrap().0 as f64 / 1e9;
+            }
+        }
+        let today = world.today();
+        for e in world.economy().player_view().ledger {
+            if e.day == today && e.summary.is_none() && e.amount < 0 {
+                cost -= e.amount;
+            }
+        }
+    }
+    Ok((
+        cost as f64 + construction as f64 / 3650.0 * days as f64,
+        made,
+    ))
+}
+
+/// SALT1b-3: the wet salt held in the saltworks' warehouses.
+fn saltworks_held(world: &World, region: RegionNumber, ids: &[u64]) -> f64 {
+    let industry = world.region(region).unwrap().industry();
+    ids.iter()
+        .filter_map(|id| industry.warehouse().get(id))
+        .map(|w| w.total().unwrap().0 as f64 / 1e9)
+        .sum()
 }
 
 /// A fresh region-1 game (comparison capital, everything surveyed), lines
@@ -1188,6 +1338,8 @@ fn measure_cost(
     factor: f64,
     count: usize,
     days: u64,
+    dissolve: bool,
+    works: bool,
 ) -> std::result::Result<Cost, String> {
     let mut economy = Economy::new(seed).unwrap();
     economy
@@ -1207,6 +1359,11 @@ fn measure_cost(
         "limestone" => s.limestone_site.ok_or("limestone")?,
         "coal" => s.coal_site.ok_or("coal")?,
         x => NodeId(x.strip_prefix("node:").ok_or("site")?.parse().unwrap()),
+    };
+    let settings = if dissolve {
+        dissolving(&world, region, &settings)
+    } else {
+        settings
     };
     let quote = world
         .quote_factory(
@@ -1279,6 +1436,27 @@ fn measure_cost(
             Err(e) => out.line_note += &format!("{kind:?}{cargo:?}: not built ({e}); "),
         }
     }
+    let mut saltworks = Vec::new();
+    if works {
+        let shore = s.shore.ok_or("shore")?;
+        for _ in 0..count {
+            let before = world.economy().funds();
+            saltworks.push(
+                world
+                    .build_factory_design(
+                        region,
+                        shore,
+                        own_saltworks(),
+                        FactorySize::Pilot,
+                        factor,
+                        None,
+                    )
+                    .map_err(|e| format!("saltworks: {e}"))?,
+            );
+            out.construction += before - world.economy().funds();
+        }
+        out.saltworks = Some(saltworks_alone(seed, region, factor, count, days)?);
+    }
     let mut ids = Vec::new();
     for _ in 0..count {
         let before = world.economy().funds();
@@ -1319,7 +1497,16 @@ fn measure_cost(
     }
     let mut freight = 0i64;
     for _ in 0..days {
+        let held = saltworks_held(&world, region, &saltworks);
         let report = world.advance_day().map_err(|e| e.to_string())?;
+        let mut made = 0.0;
+        for id in &saltworks {
+            if report.regions[&region].produced.contains(id) {
+                let f = &world.region(region).unwrap().industry().factories()[id];
+                made += f.outputs["product-salt"].total().unwrap().0 as f64 / 1e9;
+            }
+        }
+        out.own_salt_kg += held + made - saltworks_held(&world, region, &saltworks);
         for &id in &ids {
             for reason in report.regions[&region].factories[&id].reasons() {
                 let r = serde_json::to_string(&reason).unwrap();
@@ -1377,7 +1564,10 @@ fn rank(args: &Args) {
         "# rank: seed {seed}, region {region}, {days} measured days; silver per product t; capital = (factories + lines) / 10 years"
     );
     println!(
-        "factor,count,method,transport,site,kg_day,running,total_t,materials_t,feed_freight_t,product_freight_t,disposal_t,wages_t,upkeep_t,capital_t,construction,lines,note"
+        "factor,count,method,transport,site,kg_day,running,total_t,materials_t,feed_freight_t,product_freight_t,disposal_t,wages_t,upkeep_t,capital_t,construction,lines,saltworks_silver_per_kg,own_salt_kg_t,allocated_total_t,note"
+    );
+    println!(
+        "# SALT1b-3 `+works`: total_t holds every cost of the own saltworks; allocated_total_t takes them out (the saltworks measured alone over the same days) and charges the salt drawn at the saltworks' silver per wet kg"
     );
     for factor in &factors {
         for count in &counts {
@@ -1386,10 +1576,15 @@ fn rank(args: &Args) {
                 // (shortest simple payback, docs/r2/R2.md): packed 8 m / 8 m
                 // up to 0.25, 4 m / 8 m at 0.5, 4 m / 4 m at 1.
                 let factor_value: f64 = factor.parse().unwrap();
+                // SALT1b-3: `+salt` dissolves the merchant's salt, `+works`
+                // adds the works' own saltworks.
+                let dissolve = method.contains("+salt");
+                let works = method.contains("+works");
+                let bare = method.split('+').next().unwrap();
                 // R3c: `<method>:p<N>` adds N pre-heater trays.
-                let (name, trays) = method
+                let (name, trays) = bare
                     .split_once(":p")
-                    .map_or((method.as_str(), None), |(n, t)| (n, Some(t)));
+                    .map_or((bare, None), |(n, t)| (n, Some(t)));
                 let (route, base) = match name {
                     "sulfate" => (SodaRoute::Leblanc, "0.995"),
                     "r2best" if factor_value <= 0.25 => (SodaRoute::Solvay, "after8"),
@@ -1413,6 +1608,8 @@ fn rank(args: &Args) {
                             f,
                             c,
                             days,
+                            dissolve,
+                            works,
                         ) {
                             Ok(o) => {
                                 let t = o.produced_kg / 1000.0;
@@ -1426,8 +1623,19 @@ fn rank(args: &Args) {
                                     + per(o.wages)
                                     + per(o.upkeep)
                                     + capital;
+                                let (sw_per_kg, allocated) = match o.saltworks {
+                                    Some((cost, made)) if made > 0.0 => {
+                                        let per_kg = cost / made;
+                                        (
+                                            format!("{per_kg:.3}"),
+                                            total - cost / t + o.own_salt_kg * per_kg / t,
+                                        )
+                                    }
+                                    Some(_) => ("none made".into(), f64::NAN),
+                                    None => (String::new(), total),
+                                };
                                 println!(
-                                    "{factor},{count},{method},{transport},{site},{:.1},{}/{},{total:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{capital:.1},{},{},\"{}\"",
+                                    "{factor},{count},{method},{transport},{site},{:.1},{}/{},{total:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{capital:.1},{},{},{sw_per_kg},{:.1},{allocated:.1},\"{}\"",
                                     o.produced_kg / days as f64,
                                     o.running,
                                     o.plant_days,
@@ -1439,6 +1647,7 @@ fn rank(args: &Args) {
                                     per(o.upkeep),
                                     o.construction,
                                     o.lines,
+                                    o.own_salt_kg / t,
                                     o.line_note.replace('"', "\"\"")
                                 );
                             }

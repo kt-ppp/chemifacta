@@ -2134,7 +2134,6 @@ recovery_panel.lime_stage.guidance,消石灰の量を変えて運転し、回収
 recovery_panel.lime_stage.unvalidated,石灰の溶け方は純水の値からの推算です。濃い母液では確かめていません。
 location_study.investment.amounts,建設費 %s 銀 ／ 今の資金 %s 銀
 location_study.investment.insufficient,今の資金では建てられません。帳簿の画面で借りられます。
-location_study.brine_comparison_note,硫酸塩法の塩は、湖から不純物のない塩として受け取るものとして計算しています。アンモニア法は鹹水を精製します。
 location_study.purification.heading,鹹水の精製
 location_study.purification.method_label,精製の方法
 location_study.purification.method_lime_soda,石灰とソーダ灰で精製する

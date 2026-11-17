@@ -192,6 +192,13 @@ pub(super) fn neutral_brine_stock(stock: &Stock) -> Result<Stock> {
     }
     Ok(out)
 }
+/// SALT1b-3: `design_from_stock` for the salt module (dissolved salt).
+pub(super) fn design_from_stock_with(
+    stock: &Stock,
+    conditions: PurificationSettings,
+) -> Result<BrinePurificationDesign> {
+    design_from_stock(stock, conditions)
+}
 fn design_from_stock(
     stock: &Stock,
     conditions: PurificationSettings,
@@ -287,6 +294,7 @@ fn design_from_stock(
     )?;
     uncertainty += charge.abs();
     let d = BrinePurificationDesign {
+        dissolved_salt: false,
         impurities_kg_per_kg_nacl,
         extra_components_kg_per_kg_nacl,
         charge_uncertainty_c_per_mol_nacl: uncertainty
@@ -360,6 +368,7 @@ pub fn design_from_knowledge(
         impurities_kg_per_kg_nacl.insert("KCl".to_owned(), kcl as f64 / nacl as f64);
     }
     let design = BrinePurificationDesign {
+        dissolved_salt: false,
         impurities_kg_per_kg_nacl,
         extra_components_kg_per_kg_nacl: BTreeMap::new(),
         charge_uncertainty_c_per_mol_nacl: 0.0,
@@ -516,11 +525,11 @@ impl RegionalIndustry {
                 .filter(|(_, p)| p.port == "salt-intake:feed" && p.daily_stock.entries().is_empty())
                 .map(|(i, _)| i)
                 .collect();
-            let Some(raw) = f
-                .feeds
-                .iter()
-                .position(|p| p.port == "raw-brine-intake:feed")
-            else {
+            // SALT1b-3: an ammonia works dissolving salt keeps its ions at
+            // the dissolver (`Factory::deliver`): the same refresh.
+            let Some(raw) = f.feeds.iter().position(|p| {
+                p.port == "raw-brine-intake:feed" || p.port == super::salt::SALT_DISSOLVER_PORT
+            }) else {
                 continue;
             };
             for i in legacy {
@@ -536,7 +545,8 @@ impl RegionalIndustry {
             {
                 continue;
             }
-            let actual = design_from_stock(&f.feeds[raw].stock, current.conditions)?;
+            let mut actual = design_from_stock(&f.feeds[raw].stock, current.conditions)?;
+            actual.dissolved_salt = current.dissolved_salt;
             // Integer boundary inventories quantize each constituent separately.
             // Keep the current recipe while the held composition differs only
             // by that accumulated ug rounding; all residual stock stays owned.
@@ -594,7 +604,11 @@ impl RegionalIndustry {
     /// Composition updates do not choose a new water intake or rebuild the
     /// public siting search. Keep the installed sources; evaluate the actual
     /// chemistry/capacity and re-quote only each changed daily freight lot.
-    fn refresh_existing_brine_templates(&mut self, region: &Region, ids: &[u64]) -> Result<()> {
+    pub(super) fn refresh_existing_brine_templates(
+        &mut self,
+        region: &Region,
+        ids: &[u64],
+    ) -> Result<()> {
         let model = process_model()?;
         let ratings = CapacitySettings::bundled()?;
         let costs = bundled_costs()?;
@@ -649,12 +663,11 @@ impl RegionalIndustry {
                 };
                 let mut feed = previous.remove(i);
                 feed.daily_stock = stock;
-                // SALT1b-2: the merchant's lot follows the port's halite.
-                if let Some(lot) = &feed.merchant_lot {
-                    feed.merchant_lot = Some(super::salt::salt_lot(
-                        lot,
-                        feed.daily_stock.mass(&super::salt::halite()?).0,
-                    )?);
+                // SALT1b-2/3: the merchant's lot follows the port's measure.
+                if let Some(lot) = &feed.merchant_lot
+                    && let Some(port) = super::salt::SaltPort::of(&feed)
+                {
+                    feed.merchant_lot = Some(port.lot(lot, &feed.daily_stock)?);
                 }
                 let mut request = feed.route.request.clone();
                 request.amount = FreightGrams(
