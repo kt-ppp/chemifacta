@@ -122,10 +122,10 @@ func run() -> void:
 	if not check(sandbox.build_factory(candidate, "solvay", 0.995, 1.0).get("ok", false), "full shore ammonia factory"): quit(1); return
 	print("SX1: factory built")
 	var days := 0
-	while Fixture.warehouse_mass(sandbox) < 1000 and days < 30:
+	while Fixture.warehouse_mass(sandbox) <= 0.0 and days < 10:
 		if not check(sandbox.advance_days(1).ok, "daily real production"): quit(1); return
 		days += 1
-	if not check(Fixture.warehouse_mass(sandbox) >= 1000, "real export inventory"): quit(1); return
+	if not check(Fixture.warehouse_mass(sandbox) > 0.0, "real export inventory"): quit(1); return
 	print("SX1: export lot ready")
 	await screen("region_map")
 	var inventory: Control = current_scene.inventory

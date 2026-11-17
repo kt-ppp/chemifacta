@@ -114,8 +114,8 @@ func run() -> void:
 	if not check(sandbox.start_new().ok, "new sandbox"): finish(); return
 	if not check(sandbox.borrow_loan("long").ok, "long loan for the expansion"): finish(); return
 	var home: Dictionary = sandbox.regional_state(1)
-	# Survey parties and field records.
-	if not check(W3.survey_parties(sandbox), "survey parties to regions 2 and 3 report"): finish(); return
+	# Survey parties (dispatch R4-R6 on day 1 as well to avoid a late 60-day idle wait) and field records.
+	if not check(W3.survey_parties(sandbox, [4, 5, 6]), "survey parties to regions 2-6 dispatched and 2-3 report"): finish(); return
 	await field_records()
 	# Bases: a factory site in the port, a research station in the hills.
 	check(sandbox.establish_base(2, "factory_site").get("ok", false), "factory site in region 2")
@@ -187,6 +187,8 @@ func top_bar() -> void:
 		await shot("region-choice")
 		choice.get_popup().hide()
 	check(choice.selected == 0 and heading(view) == title(tr("region.build_ui.label"), "planet.region.salt_basin"), "region 1 shown first")
+	var r1_salt_btn := view.find_child("FocusSaltFacility", true, false) as Button
+	check(r1_salt_btn != null and r1_salt_btn.visible and not r1_salt_btn.disabled, "region 1: salt-lake facility button shown")
 	# W3.1: region 1 is a salt lake (white band, no beach); its city label groups digits.
 	await region_view_checks(view, 1, "salt_basin", true, false)
 	var city_label := tr("region_world.build_markers.label") % [tr("planet.city.salt_basin"), Bar.grouped(str(int(region.dto.cities[0].population)))]
@@ -204,6 +206,8 @@ func top_bar() -> void:
 		view.overview()
 		await shot("port-region", "w3_1")
 	check(int(region.region) == 2 and int(region.dto.region) == 2, "region 2 shown")
+	var r2_salt_btn := view.find_child("FocusSaltFacility", true, false) as Button
+	check(r2_salt_btn != null and not r2_salt_btn.visible and not r2_salt_btn.disabled, "region 2: salt-lake facility button not shown")
 	check(heading(view) == title(tr("region.build_ui.label"), "planet.region.coastal_port"), "heading: region (port)")
 	check((view.find_child("SandboxRegion", true, false) as OptionButton).selected == 1, "choice keeps region 2")
 	check(int(region.dto.cities[0].population) == 42000, "port city in the region view")
@@ -388,6 +392,8 @@ func port_order() -> void:
 	var city_clients: Array = ["saved_text.order.client_salt_guild_city", "saved_text.order.client_glass_guild_city", "saved_text.order.client_soap_guild_city"].map(func(k): return tr(k).format({"city": tr("planet.city.coastal_port")}))
 	check(SavedText.order(order.client) in city_clients and not str(order.client) in city_clients, "the port order's client: a region-numbered original shown with the city name")
 	check(sandbox.accept_order(str(order.id)).get("ok", false), "accept the port order")
+	if W3.warehouse_kg(sandbox, 2) > 0.0 and W3.warehouse_kg(sandbox, 2) < float(order.minimum_mass_kg):
+		check(sandbox.sell("Na2CO3", false, 2).get("ok", false), "clear partial port stock before empty-warehouse check")
 	await screen("orders")
 	var view: Control = current_scene
 	check(heading(view) == "CHEMIFACTA" + tr("research_notebook.screen_title.separator") + tr("orders.ready.label"), "W3.1 orders heading")
@@ -422,10 +428,21 @@ func port_order() -> void:
 		await shot("order-destination")
 	else:
 		check(false, "the port warehouse is short of the order before production (test premise)")
-	# A bench vessel (region 1's laboratory) is not offered and is refused.
+	# A bench vessel (region 1's laboratory) is not offered and is refused; while
+	# the port warehouse holds no lot there is nothing to choose, while a
+	# region-1 order still lists the bench vessels (transferred from P4a).
 	var bench: Dictionary = sandbox.submit_order(str(order.id), "test-c")
 	check(not bench.get("ok", true) and str(bench.error.message) == wording, "a bench vessel (region 1) is refused too")
-	check(sandbox.delivery_sources(str(order.id)).all(func(item): return item.id == "warehouse"), "only the port warehouse is offered for a port order")
+	check(sandbox.delivery_sources(str(order.id)).is_empty(), "no bench vessels and no empty warehouse for a port order")
+	var empty_source := view.find_child("SubmissionVessel", true, false) as OptionButton
+	check(empty_source != null and empty_source.item_count == 0, "nothing to choose when port warehouse is empty")
+	var first_home := {}
+	for item: Dictionary in sandbox.state().get("orders", []):
+		if int(item.get("region", 1)) == 1:
+			first_home = item
+			break
+	if check(not first_home.is_empty(), "a region-1 order"):
+		check(sandbox.delivery_sources(str(first_home.id)).any(func(item): return item.id != "warehouse"), "region-1 orders list the bench vessels")
 	# Enough soda ash for the order in the port warehouse.
 	if not check(_produce(float(order.minimum_mass_kg) * 1.05), "port stock for the order"): return
 	check(int(region.region) == 1, "region 1 still shown for the delivery")
@@ -538,12 +555,7 @@ func ledger_heading() -> void:
 ## with its subtitle and legend and can be surveyed. A pilot base surveys but
 ## cannot run a factory (W3.1: the planet asks for a factory site too).
 func far_regions() -> void:
-	for number in [4, 5, 6]:
-		check(sandbox.send_expedition(number).get("ok", false), "survey party to region %d" % number)
-	var latest := 0
-	for number in [4, 5, 6]:
-		latest = maxi(latest, int(W2.region(sandbox.planet_state(), number).expedition.arrival_day))
-	if not check(W2.advance_until(sandbox, latest), "reports from regions 4–6"): return
+	if not check(W3.finish_expeditions(sandbox, [4, 5, 6]), "reports from regions 4–6"): return
 	var plans := {4: ["research_station", "volcanic_field", false], 5: ["pilot_base", "alluvial_plain", false], 6: ["factory_site", "arid_plateau", true]}
 	for number: int in plans:
 		var plan: Array = plans[number]
