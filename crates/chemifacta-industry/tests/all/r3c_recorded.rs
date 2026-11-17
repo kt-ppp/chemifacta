@@ -1,11 +1,18 @@
 //! R3c (docs/core/R3c.md): an ammonia-route plan with a pre-heater at the
 //! player's recorded recovery and limestone.
-use chemifacta_core::ammonia_recovery::{AbsorberConditions, ContactorDesign, RecoveryConditions};
-use chemifacta_industry::{Material, ProcessPlan, RecordedLimestone, RecordedRecovery};
+use chemifacta_core::{
+    ammonia_recovery::{AbsorberConditions, ContactorDesign, RecoveryConditions},
+    brine_purification::PurificationSettings,
+};
+use chemifacta_industry::{
+    LimestoneBasis, Material, ProcessPlan, RecordedLimestone, RecordedRecovery,
+};
 use chemifacta_process::{
     ProcessModel,
+    brine_purification::BrinePurificationDesign,
     soda::{SodaRoute, SodaSettings},
 };
+use std::collections::BTreeMap;
 
 fn settings(conditions: RecoveryConditions) -> SodaSettings {
     SodaSettings {
@@ -247,5 +254,93 @@ fn records_outside_the_pre_heater_range_and_invalid_inputs() {
     assert_eq!(
         raw(&again.0, "CaCO3").to_bits(),
         raw(&low, "CaCO3").to_bits()
+    );
+}
+
+#[test]
+fn still_only_limestone_adds_purification_lime_and_keeps_preheater_inside_range() {
+    let model = ProcessModel::soda().unwrap();
+    let conditions = r2_best(4);
+    let design = BrinePurificationDesign {
+        impurities_kg_per_kg_nacl: BTreeMap::from([
+            ("MgCl2".into(), 0.30),
+            ("CaCl2".into(), 0.15),
+            ("Na2SO4".into(), 0.25),
+        ]),
+        extra_components_kg_per_kg_nacl: BTreeMap::new(),
+        charge_uncertainty_c_per_mol_nacl: 0.0,
+        conditions: PurificationSettings::bundled().unwrap(),
+    };
+    let purified = SodaSettings {
+        brine_purification: Some(design),
+        ..settings(conditions)
+    };
+    let truth_still = ProcessPlan::solve(&model, SodaRoute::Solvay, settings(conditions)).unwrap();
+    let without_still =
+        ProcessPlan::solve(&model, SodaRoute::Solvay, settings(r2_best(0))).unwrap();
+    let truth_total = ProcessPlan::solve(&model, SodaRoute::Solvay, purified.clone()).unwrap();
+    let purification_caco3 = raw(&truth_total, "CaCO3") - raw(&truth_still, "CaCO3");
+    assert!(purification_caco3 > 10.0, "{purification_caco3}");
+
+    let still_limestone = 0.5 * (raw(&truth_still, "CaCO3") + raw(&without_still, "CaCO3"));
+    let recovery = truth_still.metrics.ammonia_recovery_fraction.unwrap();
+    let (unpurified_at_mid, _, l0) = ProcessPlan::solve_at_estimates_with_basis(
+        &model,
+        settings(conditions),
+        recovery,
+        still_limestone,
+        LimestoneBasis::StillOnly,
+    )
+    .unwrap();
+    assert_eq!(l0, RecordedLimestone::Reproduced);
+
+    let (plan_still, r1, l1) = ProcessPlan::solve_at_estimates_with_basis(
+        &model,
+        purified.clone(),
+        recovery,
+        still_limestone,
+        LimestoneBasis::StillOnly,
+    )
+    .unwrap();
+    assert_eq!(
+        (r1, l1),
+        (RecordedRecovery::Reproduced, RecordedLimestone::Reproduced),
+    );
+    assert!(plan_still.all_unit_balances_close && plan_still.balance.closes(1e-8, 1e-8));
+    let purif = plan_still.metrics.purification.as_ref().unwrap();
+    let gross_per_net = 1.0 + purif.soda_recycled_kg_per_t / 1000.0;
+    let decomposed = chemifacta_process::soda::FuelData::builtin()
+        .unwrap()
+        .proc2
+        .lime_kiln_decomposed_fraction;
+    let purif_caco3_per_t = purif.lime_kg_per_t
+        * (model.molar_mass("CaCO3").unwrap() / model.molar_mass("Ca(OH)2").unwrap())
+        / decomposed;
+    // Upper bound when unpurified still was CO2-limited (purification kiln CO2 offsets gas shortfall):
+    let additive = raw(&unpurified_at_mid, "CaCO3") * gross_per_net + purif_caco3_per_t;
+    assert!(
+        raw(&plan_still, "CaCO3") <= additive + 0.1
+            && raw(&plan_still, "CaCO3") > raw(&unpurified_at_mid, "CaCO3") * gross_per_net,
+        "still basis total {} vs additive {additive} (purif_caco3={purif_caco3_per_t}, gross_per_net={gross_per_net})",
+        raw(&plan_still, "CaCO3"),
+    );
+
+    let (plan_total, r2, l2) = ProcessPlan::solve_at_estimates_with_basis(
+        &model,
+        purified,
+        recovery,
+        raw(&plan_still, "CaCO3"),
+        LimestoneBasis::TotalPlant,
+    )
+    .unwrap();
+    assert_eq!(
+        (r2, l2),
+        (RecordedRecovery::Reproduced, RecordedLimestone::Reproduced)
+    );
+    assert!(
+        (raw(&plan_total, "CaCO3") - raw(&plan_still, "CaCO3")).abs() < 1e-4,
+        "total basis {} vs still basis {}",
+        raw(&plan_total, "CaCO3"),
+        raw(&plan_still, "CaCO3")
     );
 }

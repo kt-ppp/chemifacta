@@ -166,7 +166,7 @@ func run() -> void:
 		var limestone := 0.0
 		for flow: Dictionary in item.get("flows", []):
 			if flow.material == "limestone": limestone += float(flow.kg_per_t)
-		check(absf(limestone - float(pilot.limestone_kg_per_t.value)) < 1e-6, "the site carries the recorded limestone (%.1f kg/t)" % limestone)
+		check(limestone > float(pilot.limestone_kg_per_t.value) and not after.get("limestone_outside_range", true), "the site adds purification limestone on top of the pilot's still record (%.1f > %.1f)" % [limestone, float(pilot.limestone_kg_per_t.value)])
 	check(view.recovery_note.text == tr("location_study.render_stage.recovery_estimate") % str(after.recovery_estimate_text), "the breakdown names the recorded recovery")
 	check(not view.limit_note.visible, "the records lie inside the pre-heater's range")
 	check(not view.legend.text.contains(tr("location_study.render_stage.legend_unestimated")), "no 「？」 in the legend")

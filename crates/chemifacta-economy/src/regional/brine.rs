@@ -296,6 +296,96 @@ fn design_from_stock(
     d.validate()?;
     Ok(d)
 }
+
+/// LOC2: Brine purification design built solely from the latest dissolved-salt
+/// analysis (`DissolvedComponentMgPerWaterLiter`) in player knowledge.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnalyzedBrine {
+    pub design: BrinePurificationDesign,
+    pub day: u64,
+}
+
+/// LOC2: Convert the latest `SurveyReport` containing dissolved salt component
+/// measurements (`DissolvedComponentMgPerWaterLiter`) for `lake` into a
+/// `BrinePurificationDesign` plus the analysis day.
+///
+/// Requires all four core salts (`NaCl` > 0, `MgCl2`, `CaCl2`, `Na2SO4`); if any
+/// is absent (or `NaCl == 0`), returns `Ok(None)`. Optional components absent
+/// from the report (`KCl`, unmeasured pollutants) are omitted.
+pub fn design_from_knowledge(
+    knowledge: &chemifacta_world::PlayerKnowledge,
+    lake: LakeId,
+    conditions: PurificationSettings,
+) -> Result<Option<AnalyzedBrine>> {
+    conditions.validate().map_err(error)?;
+    let Some(report) = knowledge
+        .reports()
+        .iter()
+        .filter(|r| {
+            r.target == SurveyTarget::Lake(lake)
+                && r.measurements.iter().any(|m| {
+                    matches!(
+                        m.property,
+                        chemifacta_world::Property::DissolvedComponentMgPerWaterLiter(_)
+                    )
+                })
+        })
+        .max_by_key(|r| (r.day, r.id))
+    else {
+        return Ok(None);
+    };
+    let find_salt = |target: Substance| -> Option<u64> {
+        report.measurements.iter().find_map(|m| {
+            (m.property == chemifacta_world::Property::DissolvedComponentMgPerWaterLiter(target))
+                .then_some(m.estimate.value)
+        })
+    };
+    let (Some(nacl), Some(mgcl2), Some(cacl2), Some(na2so4)) = (
+        find_salt(Substance::NaCl),
+        find_salt(Substance::MgCl2),
+        find_salt(Substance::CaCl2),
+        find_salt(Substance::Na2SO4),
+    ) else {
+        return Ok(None);
+    };
+    if nacl == 0 {
+        return Ok(None);
+    }
+    let mut impurities_kg_per_kg_nacl = BTreeMap::from([
+        ("MgCl2".to_owned(), mgcl2 as f64 / nacl as f64),
+        ("CaCl2".to_owned(), cacl2 as f64 / nacl as f64),
+        ("Na2SO4".to_owned(), na2so4 as f64 / nacl as f64),
+    ]);
+    if let Some(kcl) = find_salt(Substance::KCl) {
+        impurities_kg_per_kg_nacl.insert("KCl".to_owned(), kcl as f64 / nacl as f64);
+    }
+    let design = BrinePurificationDesign {
+        impurities_kg_per_kg_nacl,
+        extra_components_kg_per_kg_nacl: BTreeMap::new(),
+        charge_uncertainty_c_per_mol_nacl: 0.0,
+        conditions,
+    };
+    design.validate()?;
+    Ok(Some(AnalyzedBrine {
+        design,
+        day: report.day,
+    }))
+}
+
+/// LOC2: Analysed brine design for `region`'s lake from `region.knowledge()`,
+/// never inspecting `lake.stock` or hidden water composition.
+pub fn analyzed_brine_design(
+    region: &Region,
+    conditions: PurificationSettings,
+) -> Result<Option<AnalyzedBrine>> {
+    conditions.validate().map_err(error)?;
+    for lake in region.truth().lakes() {
+        if let Some(found) = design_from_knowledge(region.knowledge(), lake.id, conditions)? {
+            return Ok(Some(found));
+        }
+    }
+    Ok(None)
+}
 impl RegionalIndustry {
     pub(super) fn source_brine_design(&self) -> Result<BrinePurificationDesign> {
         self.source_brine_design_with(PurificationSettings::bundled().map_err(error)?)
@@ -820,5 +910,221 @@ mod tests {
         assert!(lot_overshoots_residual(&stock, &half).unwrap());
         // A lot the stock cannot supply is not consumed today.
         assert!(!lot_overshoots_residual(&half, &held).unwrap());
+    }
+
+    fn water_report(
+        id: u64,
+        day: u64,
+        center: Position,
+        salts: &[(Substance, u64)],
+    ) -> SurveyReport {
+        use chemifacta_world::{
+            Estimate, Measurement, Property, SurfaceObservation, SurveyArea, SurveyId, SurveyMethod,
+        };
+        SurveyReport {
+            id: SurveyId(id),
+            target: SurveyTarget::Lake(LakeId(1)),
+            area: SurveyArea {
+                center,
+                radius_m: 0,
+            },
+            day,
+            method: SurveyMethod::SampleAnalysis,
+            surface: Some(SurfaceObservation::Water),
+            measurements: salts
+                .iter()
+                .map(|&(s, val)| Measurement {
+                    property: Property::DissolvedComponentMgPerWaterLiter(s),
+                    estimate: Estimate {
+                        value: val,
+                        absolute_uncertainty: 50,
+                    },
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn loc2_design_from_knowledge_uses_latest_complete_analysis_and_ignores_omitted() {
+        use chemifacta_world::{
+            Estimate, Measurement, PlayerKnowledge, Property, SurveyArea, SurveyId, SurveyMethod,
+        };
+        let region = Region::generate(0x4348454d).unwrap();
+        let center = region
+            .truth()
+            .terrain()
+            .position(region.truth().lakes()[0].minimum)
+            .unwrap();
+        let conditions = PurificationSettings::bundled().unwrap();
+        let mut knowledge = PlayerKnowledge::default();
+
+        // Empty knowledge -> None.
+        assert_eq!(
+            design_from_knowledge(&knowledge, LakeId(1), conditions).unwrap(),
+            None
+        );
+
+        // Bulk regional survey alone -> None.
+        knowledge
+            .apply(SurveyReport {
+                id: SurveyId(1),
+                target: SurveyTarget::Lake(LakeId(1)),
+                area: SurveyArea {
+                    center,
+                    radius_m: 1_000,
+                },
+                day: 1,
+                method: SurveyMethod::FieldMeasurement,
+                surface: None,
+                measurements: vec![Measurement {
+                    property: Property::BulkSaltMgPerWaterLiter,
+                    estimate: Estimate {
+                        value: 100_000,
+                        absolute_uncertainty: 500,
+                    },
+                }],
+            })
+            .unwrap();
+        assert_eq!(
+            design_from_knowledge(&knowledge, LakeId(1), conditions).unwrap(),
+            None
+        );
+
+        // Missing any of the 4 required salts -> None.
+        for incomplete in [
+            vec![
+                (Substance::MgCl2, 1_000),
+                (Substance::CaCl2, 500),
+                (Substance::Na2SO4, 200),
+            ],
+            vec![
+                (Substance::NaCl, 100_000),
+                (Substance::CaCl2, 500),
+                (Substance::Na2SO4, 200),
+            ],
+            vec![
+                (Substance::NaCl, 100_000),
+                (Substance::MgCl2, 1_000),
+                (Substance::Na2SO4, 200),
+            ],
+            vec![
+                (Substance::NaCl, 100_000),
+                (Substance::MgCl2, 1_000),
+                (Substance::CaCl2, 500),
+            ],
+            vec![
+                (Substance::NaCl, 0),
+                (Substance::MgCl2, 1_000),
+                (Substance::CaCl2, 500),
+                (Substance::Na2SO4, 200),
+            ],
+        ] {
+            let mut k = PlayerKnowledge::default();
+            k.apply(water_report(10, 2, center, &incomplete)).unwrap();
+            assert_eq!(
+                design_from_knowledge(&k, LakeId(1), conditions).unwrap(),
+                None,
+                "{incomplete:?}"
+            );
+        }
+
+        // Complete 4-salt analysis on day 2 with KCl.
+        knowledge
+            .apply(water_report(
+                2,
+                2,
+                center,
+                &[
+                    (Substance::NaCl, 100_000),
+                    (Substance::MgCl2, 2_000),
+                    (Substance::CaCl2, 1_000),
+                    (Substance::Na2SO4, 500),
+                    (Substance::KCl, 300),
+                ],
+            ))
+            .unwrap();
+        let d2 = design_from_knowledge(&knowledge, LakeId(1), conditions)
+            .unwrap()
+            .unwrap();
+        assert_eq!(d2.day, 2);
+        assert_eq!(d2.design.impurities_kg_per_kg_nacl.len(), 4);
+        assert!((d2.design.impurities_kg_per_kg_nacl["KCl"] - 0.003).abs() < 1e-12);
+        assert!(d2.design.extra_components_kg_per_kg_nacl.is_empty());
+        assert_eq!(d2.design.charge_uncertainty_c_per_mol_nacl, 0.0);
+
+        // Newer bulk survey without components (day 3) does NOT override day 2 analysis.
+        knowledge
+            .apply(SurveyReport {
+                id: SurveyId(3),
+                target: SurveyTarget::Lake(LakeId(1)),
+                area: SurveyArea {
+                    center,
+                    radius_m: 1_000,
+                },
+                day: 3,
+                method: SurveyMethod::FieldMeasurement,
+                surface: None,
+                measurements: vec![Measurement {
+                    property: Property::MassFractionPpm(Substance::NaCl),
+                    estimate: Estimate {
+                        value: 950_000,
+                        absolute_uncertainty: 1_000,
+                    },
+                }],
+            })
+            .unwrap();
+        assert_eq!(
+            design_from_knowledge(&knowledge, LakeId(1), conditions).unwrap(),
+            Some(d2)
+        );
+
+        // Newer component analysis on day 5 without KCl replaces day 2 (omits KCl).
+        knowledge
+            .apply(water_report(
+                4,
+                5,
+                center,
+                &[
+                    (Substance::NaCl, 80_000),
+                    (Substance::MgCl2, 4_000),
+                    (Substance::CaCl2, 800),
+                    (Substance::Na2SO4, 0),
+                ],
+            ))
+            .unwrap();
+        let d5 = design_from_knowledge(&knowledge, LakeId(1), conditions)
+            .unwrap()
+            .unwrap();
+        assert_eq!(d5.day, 5);
+        assert!(!d5.design.impurities_kg_per_kg_nacl.contains_key("KCl"));
+        assert!((d5.design.impurities_kg_per_kg_nacl["MgCl2"] - 0.05).abs() < 1e-12);
+        assert!((d5.design.impurities_kg_per_kg_nacl["CaCl2"] - 0.01).abs() < 1e-12);
+        assert_eq!(d5.design.impurities_kg_per_kg_nacl["Na2SO4"], 0.0);
+
+        // analyzed_brine_design depends only on knowledge, not true lake stock.
+        let mut r1 = Region::generate(0x4348454d).unwrap();
+        let mut r2 = Region::generate(0x52454732).unwrap();
+        let c1 = r1
+            .truth()
+            .terrain()
+            .position(r1.truth().lakes()[0].minimum)
+            .unwrap();
+        let c2 = r2
+            .truth()
+            .terrain()
+            .position(r2.truth().lakes()[0].minimum)
+            .unwrap();
+        let salts = [
+            (Substance::NaCl, 90_000),
+            (Substance::MgCl2, 1_800),
+            (Substance::CaCl2, 900),
+            (Substance::Na2SO4, 450),
+        ];
+        r1.apply_survey(water_report(1, 0, c1, &salts)).unwrap();
+        r2.apply_survey(water_report(1, 0, c2, &salts)).unwrap();
+        assert_eq!(
+            analyzed_brine_design(&r1, conditions).unwrap(),
+            analyzed_brine_design(&r2, conditions).unwrap()
+        );
     }
 }

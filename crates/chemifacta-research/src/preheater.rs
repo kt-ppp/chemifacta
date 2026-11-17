@@ -198,6 +198,14 @@ fn limestone_prediction(found: (bool, Option<measured_estimate::Estimate>)) -> L
     }
 }
 
+/// Source of [`Notebook::predict_works_limestone`]'s estimate: works readout
+/// (total kiln CaCO3) vs mother-liquor pilot (still CaCO3 only).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LimestoneBasis {
+    Works,
+    MotherLiquorPilot,
+}
+
 impl Notebook {
     fn insert_preheater(
         &mut self,
@@ -411,15 +419,30 @@ impl Notebook {
     /// otherwise the pilots' (the two are never mixed: the works meters its
     /// lime and wets it differently from the pilot batch).
     pub fn predict_works_limestone(&self, query: &PreheaterQuery) -> LimestonePrediction {
+        self.predict_works_limestone_with_basis(query).0
+    }
+
+    /// LOC2: [`Self::predict_works_limestone`] together with whether the
+    /// estimate came from the works' total CaCO3 readouts or from
+    /// mother-liquor pilots (still CaCO3 only).
+    pub fn predict_works_limestone_with_basis(
+        &self,
+        query: &PreheaterQuery,
+    ) -> (LimestonePrediction, Option<LimestoneBasis>) {
         let factory = self.preheater_estimate(query, Source::Factory, |r| {
             limestone_reading(r, Source::Factory)
         });
         if factory.1.is_some() {
-            return limestone_prediction(factory);
+            return (limestone_prediction(factory), Some(LimestoneBasis::Works));
         }
         match limestone_prediction(self.predict_limestone_found(query)) {
-            LimestonePrediction::Unmeasured if factory.0 => LimestonePrediction::Unsupported,
-            other => other,
+            LimestonePrediction::Unmeasured if factory.0 => {
+                (LimestonePrediction::Unsupported, None)
+            }
+            estimate @ LimestonePrediction::Estimate { .. } => {
+                (estimate, Some(LimestoneBasis::MotherLiquorPilot))
+            }
+            other => (other, None),
         }
     }
 

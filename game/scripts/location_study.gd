@@ -75,6 +75,8 @@ var preheater_label: Label
 var preheater_prediction: Label
 ## LOC1 6 章 3: the recorded recovery is above the conditions' limit.
 var limit_note: Label
+## LOC2: note naming the brine analysis day when Solvay costs use it.
+var brine_note: Label
 ## The map of the last soda comparison (the lead chamber reuses it).
 var map_data: Dictionary = {}
 var _choice_selection := -1
@@ -454,6 +456,10 @@ func _build_details(parent: Node) -> void:
 	limit_note.name = "LocationRecoveryLimit"
 	limit_note.visible = false
 	rows.add_child(limit_note)
+	brine_note = View.label("", "MutedLabel", true)
+	brine_note.name = "LocationBrineAnalysisNote"
+	brine_note.visible = false
+	rows.add_child(brine_note)
 	chart = CostChart.new()
 	chart.name = "LocationCostChart"
 	rows.add_child(chart)
@@ -710,8 +716,11 @@ func _unestimated_legend(stage: Dictionary, text: String) -> String:
 func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 	recovery_note.text = ""
 	limit_note.visible = false
+	brine_note.text = ""
+	brine_note.visible = false
 	var estimate: Variant = stage.get("recovery_estimate_text")
-	if stage.get("lead", false):
+	var lead := bool(stage.get("lead", false))
+	if lead:
 		# CH1c-2: the estimate the lead chamber's costs use, or why none.
 		if not item.is_empty():
 			recovery_note.text = lead_prediction_text(stage.get("prediction", {}))
@@ -731,14 +740,18 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 		limit_note.text = "\n".join(limits)
 		limit_note.visible = not limits.is_empty()
 	recovery_note.visible = not recovery_note.text.is_empty()
+	if not lead and str(item.get("route", "")) == "solvay" and item.has("total_cost_per_t") and stage.get("brine_analysis_day") != null:
+		brine_note.text = tr("location_study.render_stage.brine_analysis_note") % int(stage.brine_analysis_day)
+		brine_note.visible = true
 
-## LOC1/R3c: why the ammonia process has no cost: the recovery, and (a still
-## with a pre-heater) the limestone, not measured yet for these conditions.
+## LOC1/R3c/LOC2: why the ammonia process has no cost: recovery, pre-heater
+## limestone, and/or raw brine analysis not measured yet.
 static func unestimated_text(stage: Dictionary) -> String:
 	var missing: Array = stage.get("missing_estimates", [])
 	var lines := PackedStringArray()
 	if missing.has("recovery") or missing.is_empty(): lines.append(str(TranslationServer.translate("location_study.render_stage.unestimated")))
 	if missing.has("limestone"): lines.append(str(TranslationServer.translate("location_study.render_stage.unestimated_limestone")))
+	if missing.has("brine"): lines.append(str(TranslationServer.translate("location_study.render_stage.unestimated_brine")))
 	return "\n".join(lines)
 
 ## P4a: amounts of silver on this screen are whole numbers with digit groups
@@ -772,7 +785,8 @@ func _render_branches() -> void:
 		if recovery == null:
 			lines.append(tr("location_study.render_branches.unmeasured"))
 			continue
-		lines.append(tr("location_study.render_branches.text") % [str(recovery),whole_silver(float(threshold)) if threshold != null else tr("location_study.render_branches.text_2")])
+		var threshold_text := whole_silver(float(threshold)) if threshold != null else ("？" if item.get("unestimated", false) else tr("location_study.render_branches.text_2"))
+		lines.append(tr("location_study.render_branches.text") % [str(recovery), threshold_text])
 	if lines.is_empty(): lines.append(tr("location_study.render_branches.text_3"))
 	lines.append(tr("location_study.render_branches.text_4"))
 	branches.text = "\n".join(lines)
@@ -791,12 +805,15 @@ func _render_intakes(item: Dictionary) -> void:
 	for control: Control in [intake_title, intake_picker, intake_note]: control.visible = false
 	if item.is_empty() or not SandboxWorkspace.active: return
 	var quote := quote_intake(selected_id, capacity_factor)
-	intake_title.visible = true
 	if not quote.get("ok", false):
+		intake_title.visible = true
 		intake_note.text = str(quote.get("error", {}).get("message", ""))
 		intake_note.visible = not intake_note.text.is_empty()
 		return
 	_intake_quote = quote
+	if not bool(quote.get("brine_estimated", true)):
+		return
+	intake_title.visible = true
 	fill_intakes(intake_picker, quote)
 	intake_picker.visible = intake_picker.item_count > 0
 	intake_note.text = intake_warning(quote, intake_picker.selected)
@@ -834,17 +851,21 @@ func select_intake(index: int) -> void:
 	_render_investment(quote_intake(selected_id, capacity_factor))
 
 func investment_text(quote: Dictionary) -> String:
-	return tr("location_study.investment.amounts") % [whole_silver(float(quote.get("construction_cost", 0))), whole_silver(float(Bar.read_state(self).get("funds", 0)))]
+	var cost: Variant = quote.get("construction_cost")
+	var cost_text := "？" if cost == null else whole_silver(float(cost))
+	return tr("location_study.investment.amounts") % [cost_text, whole_silver(float(Bar.read_state(self).get("funds", 0)))]
 
 func _render_investment(quote: Dictionary) -> void:
 	investment.visible = SandboxWorkspace.active and quote.get("ok", false)
-	investment_warning.visible = investment.visible and int(quote.get("construction_cost", 0)) > int(Bar.read_state(self).get("funds", 0))
+	var cost: Variant = quote.get("construction_cost")
+	investment_warning.visible = investment.visible and cost != null and int(cost) > int(Bar.read_state(self).get("funds", 0))
 	investment.text = investment_text(quote) if investment.visible else ""
 	var confirmation_line := find_child("ConstructionInitialInvestment", true, false)
 	if confirmation_line != null and construction_quote.get("ok", false):
 		confirmation_line.text = investment_text(construction_quote)
 		var warning := find_child("ConstructionInvestmentFunds", true, false)
-		warning.visible = int(construction_quote.get("construction_cost", 0)) > int(Bar.read_state(self).get("funds", 0))
+		var c_cost: Variant = construction_quote.get("construction_cost")
+		warning.visible = c_cost != null and int(c_cost) > int(Bar.read_state(self).get("funds", 0))
 
 static func _default_node(quote: Dictionary) -> int:
 	var intakes: Array = quote.get("intakes", [])
@@ -931,6 +952,7 @@ func request_construction() -> Dictionary:
 			# CH1c-2: a lead chamber is rated by the sulfur it burns (the acid
 			# it makes is the records' estimate, not a quote).
 			if lead: picker.add_item(tr("location_study.request_construction.lead_chamber_scale") % [str(factor), Bar.mass_number(float(variant.sulfur_kg_per_day))])
+			elif variant.get("product_kg_per_day") == null: picker.add_item(tr("location_study.request_construction.scale_only") % [str(factor)])
 			else: picker.add_item(tr("location_study.request_construction.text") % [str(factor), Bar.mass_number(float(variant.product_kg_per_day))])
 			picker.set_item_metadata(index, factor)
 			if chosen < 0 and is_equal_approx(factor, capacity_factor): picker.select(index)
@@ -960,6 +982,7 @@ func request_construction() -> Dictionary:
 	var lime_ratio_label: Label = null
 	var soda_ratio_label: Label = null
 	var settling_label: Label = null
+	var purification_unanalysed: Label = null
 	if solvay_purification:
 		var purification_box := View.column(content)
 		purification_box.name = "FactoryPurificationSection"
@@ -1014,6 +1037,10 @@ func request_construction() -> Dictionary:
 		var desc := View.label(tr("location_study.purification.description"), "MutedLabel", true)
 		desc.name = "FactoryPurificationDescription"
 		purification_box.add_child(desc)
+		purification_unanalysed = View.label(tr("location_study.purification.unanalysed"), "WarningLabel", true)
+		purification_unanalysed.name = "FactoryPurificationUnanalysed"
+		purification_unanalysed.visible = false
+		purification_box.add_child(purification_unanalysed)
 	var current_purification := func() -> Variant:
 		if not solvay_purification or purification_method == null: return null
 		if str(View.value(purification_method)) == "bypass":
@@ -1037,11 +1064,17 @@ func request_construction() -> Dictionary:
 			_show_error(construction_quote)
 			return
 		initial_investment.text = investment_text(construction_quote)
-		insufficient.visible = int(construction_quote.get("construction_cost", 0)) > int(Bar.read_state(self).get("funds", 0))
+		var c_cost: Variant = construction_quote.get("construction_cost")
+		insufficient.visible = c_cost != null and int(c_cost) > int(Bar.read_state(self).get("funds", 0))
 		_render_investment(construction_quote)
+		var brine_est := bool(construction_quote.get("brine_estimated", true))
 		fill_intakes(intakes, construction_quote)
-		intake_warning_label.text = intake_warning(construction_quote, intakes.selected)
+		intake_heading.visible = brine_est
+		intakes.visible = brine_est and intakes.item_count > 0
+		intake_warning_label.text = intake_warning(construction_quote, intakes.selected) if brine_est else ""
 		intake_warning_label.visible = not intake_warning_label.text.is_empty()
+		if purification_unanalysed != null:
+			purification_unanalysed.visible = not brine_est
 		if lead:
 			dialog.dialog_text = _construction_text(item, construction_quote) + "\n" + lead_design_text(construction_quote)
 			message.text = dialog.dialog_text + "\n" + lead_prediction_text(construction_quote.get("prediction", {}))
@@ -1101,7 +1134,9 @@ func _construction_text(item: Dictionary, quote: Dictionary) -> String:
 	# CH1c-2: where a sulfate works takes its acid.
 	var acid_line := Inventory.acid_supply_text(quote.get("acid_supply"), RegionWorkspace.city_name())
 	if not acid_line.is_empty(): source_lines.append(acid_line)
-	return tr("location_study.construction_text.text") % [_route_name(item), float(quote.get("x_m", item.x_m))/1000.0, float(quote.get("z_m", item.z_m))/1000.0, Bar.money(int(quote.get("construction_cost", 0))), "\n".join(source_lines)]
+	var c_cost: Variant = quote.get("construction_cost")
+	var cost_text := ("？" + str(TranslationServer.translate("sandbox_bar.money.text"))) if c_cost == null else Bar.money(int(c_cost))
+	return tr("location_study.construction_text.text") % [_route_name(item), float(quote.get("x_m", item.x_m))/1000.0, float(quote.get("z_m", item.z_m))/1000.0, cost_text, "\n".join(source_lines)]
 
 ## CH1c-2: the lead chamber's product and design lines of the confirmation:
 ## 「製品：硫酸（{値}%）」, 硫黄源, 脱硝塔 and 窒素酸化物の回収塔.

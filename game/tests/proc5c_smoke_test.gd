@@ -62,6 +62,88 @@ func capture(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	check(root.get_texture().get_image().save_png(capture_dir.path_join("proc5c-" + name + ".png")) == OK, "capture " + name)
 
+func capture_loc2(name: String) -> void:
+	if capture_dir.is_empty(): return
+	await frames(6)
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_dir.path_join("loc2-" + name + ".png")) == OK, "capture loc2 " + name)
+
+func _find_matching(text: String, open_pos: int, open_ch: String, close_ch: String) -> int:
+	var depth := 0
+	var in_str := false
+	var escaped := false
+	for i in range(open_pos, text.length()):
+		var ch := text[i]
+		if escaped: escaped = false; continue
+		if in_str:
+			if ch == "\\": escaped = true
+			elif ch == "\"": in_str = false
+		else:
+			if ch == "\"": in_str = true
+			elif ch == open_ch: depth += 1
+			elif ch == close_ch:
+				depth -= 1
+				if depth == 0: return i
+	return -1
+
+func strip_lake_analysis(world_json: String) -> String:
+	var k_pos := world_json.find("\"knowledge\":{\"reports\":[")
+	if k_pos < 0: return world_json
+	var arr_start := world_json.find("[", k_pos)
+	var arr_stop := _find_matching(world_json, arr_start, "[", "]")
+	if arr_stop < 0: return world_json
+	var body := world_json.substr(arr_start + 1, arr_stop - arr_start - 1)
+	var out_reports := PackedStringArray()
+	var i := 0
+	while i < body.length():
+		var obj_start := body.find("{", i)
+		if obj_start < 0: break
+		var obj_stop := _find_matching(body, obj_start, "{", "}")
+		if obj_stop < 0: break
+		var report := body.substr(obj_start, obj_stop - obj_start + 1)
+		if report.contains("\"target\":{\"Lake\":"):
+			var m_key := report.find("\"measurements\":[")
+			if m_key >= 0:
+				var m_start := m_key + "\"measurements\":".length()
+				var m_stop := _find_matching(report, m_start, "[", "]")
+				if m_stop >= 0:
+					var items: Array = JSON.parse_string(report.substr(m_start, m_stop - m_start + 1))
+					var kept := PackedStringArray()
+					for item: Dictionary in items:
+						var prop: Variant = item.get("property")
+						var prop_json := ""
+						if prop is String and prop == "BulkSaltMgPerWaterLiter":
+							prop_json = "\"BulkSaltMgPerWaterLiter\""
+						elif prop is Dictionary and prop.has("MassFractionPpm"):
+							prop_json = "{\"MassFractionPpm\":\"%s\"}" % str(prop["MassFractionPpm"])
+						if not prop_json.is_empty():
+							var est: Dictionary = item["estimate"]
+							kept.append("{\"property\":%s,\"estimate\":{\"value\":%d,\"absolute_uncertainty\":%d}}" % [prop_json, int(est["value"]), int(est["absolute_uncertainty"])])
+					report = report.substr(0, m_start) + "[" + ",".join(kept) + "]" + report.substr(m_stop + 1)
+			report = report.replace("\"surface\":\"Water\"", "\"surface\":null")
+		out_reports.append(report)
+		i = obj_stop + 1
+	var res := world_json.substr(0, arr_start + 1) + ",".join(out_reports) + world_json.substr(arr_stop)
+	var s_key := res.find("\"samples\":[")
+	if s_key < 0: return res
+	var s_start := res.find("[", s_key)
+	var s_stop := _find_matching(res, s_start, "[", "]")
+	if s_stop < 0: return res
+	var s_body := res.substr(s_start + 1, s_stop - s_start - 1)
+	var out_samples := PackedStringArray()
+	var j := 0
+	while j < s_body.length():
+		var obj_start := s_body.find("{", j)
+		if obj_start < 0: break
+		var obj_stop := _find_matching(s_body, obj_start, "{", "}")
+		if obj_stop < 0: break
+		var entry := s_body.substr(obj_start, obj_stop - obj_start + 1)
+		if entry.contains("\"target\":{\"Lake\":"):
+			entry = entry.replace("\"surface\":\"Water\"", "\"surface\":null")
+		out_samples.append(entry)
+		j = obj_stop + 1
+	return res.substr(0, s_start + 1) + ",".join(out_samples) + res.substr(s_stop)
+
 func scroll_to(control: Control) -> void:
 	await frames(3)
 	var holder: Node = control.get_parent()
@@ -167,6 +249,66 @@ func test_comparison_note_and_non_solvay_dialogs(shore: int) -> void:
 	await frames(4)
 	check(note != null and note.visible, "B3 note visible again on both")
 
+func test_unanalysed_construction_and_build(shore: int) -> void:
+	var full_world_json: String = region.session.save_json()
+	var full_eco_json: String = str(sandbox.session.export_workspace_json(region.session).json)
+	check(region.session.load_json(strip_lake_analysis(full_world_json)).get("ok", false), "LOC2: load BulkSalt-only lake world")
+	check(sandbox.session.restore_json(full_eco_json).get("ok", false) and sandbox.session.bind_regional_world(region.session).get("ok", false), "LOC2: bind unanalysed world")
+	region.refresh_view()
+
+	await open_scene("location_study")
+	var view: Control = current_scene
+	View.choose(view.route, "solvay")
+	view.route.item_selected.emit(view.route.selected)
+	view.refresh()
+	await frames(4)
+	var after: Dictionary = view.result.get("after", {})
+	check(bool(after.get("unestimated", false)) and after.get("missing_estimates", []).has("brine") and after.get("brine_analysis_day") == null, "LOC2: unanalysed comparison missing brine")
+	view.select_candidate(shore)
+	await frames(2)
+	check(not view.brine_note.visible, "LOC2: no brine analysis note when unanalysed")
+	check(view.selected_total.text == tr("location_study.render_stage.selected_total_text_2") % "？", "LOC2: candidate total shows 「？」")
+	check(view.recovery_note.text.contains(tr("location_study.render_stage.unestimated_brine")), "LOC2: recovery note includes unestimated_brine")
+	check(view.legend.text.contains(tr("location_study.render_stage.legend_unestimated")), "LOC2: legend includes brine composition reason")
+	check(view.explanation.text.contains(tr("RUST_INDUSTRY_SOLVAY_BRINE_UNESTIMATED")), "LOC2: explanation includes brine unanalysed sentence")
+
+	view.capacity_factor = 1.0
+	var un_quote: Dictionary = view.request_construction()
+	if check(un_quote.get("ok", false), "LOC2: unanalysed Solvay confirmation quote succeeds"):
+		check(not bool(un_quote.get("brine_estimated", true)), "LOC2: quote brine_estimated false")
+		check(un_quote.get("construction_cost") == null and un_quote.get("product_kg_per_day") == null and un_quote.get("water_m3_per_day") == null, "LOC2: unanalysed quote nulls construction cost, product rate, and water rate")
+		check(un_quote.get("intakes", ["x"]).is_empty(), "LOC2: unanalysed quote hides intake choices")
+		var dialog := view.find_child("FactoryConstructionConfirmation", true, false) as ConfirmationDialog
+		if check(dialog != null, "LOC2: unanalysed confirmation dialog opens"):
+			var picker := dialog.find_child("FactoryCapacity", true, false) as OptionButton
+			var method := dialog.find_child("FactoryPurificationMethod", true, false) as OptionButton
+			var intake_ctrl := dialog.find_child("FactoryIntake", true, false) as Control
+			var warn := dialog.find_child("FactoryPurificationUnanalysed", true, false) as Label
+			check(picker != null and picker.get_item_text(picker.selected) == tr("location_study.request_construction.scale_only") % [str(1.0)], "LOC2: scale picker shows scale only without kg/day (%s)" % (picker.get_item_text(picker.selected) if picker != null else ""))
+			check(dialog.dialog_text.contains("？" + str(TranslationServer.translate("sandbox_bar.money.text"))), "LOC2: construction cost shows unknown money placeholder")
+			check(intake_ctrl == null or not intake_ctrl.visible, "LOC2: intake selector hidden when unanalysed")
+			check(warn != null and warn.visible and warn.text == tr("location_study.purification.unanalysed"), "LOC2: lime_soda shows unanalysed brine purification notice")
+			clean_text("LOC2 confirmation unanalysed", dialog)
+			await scroll_to(warn)
+			await capture_loc2("confirm-unanalysed")
+			if method != null:
+				method.select(1)
+				method.item_selected.emit(1)
+				await frames(4)
+				check(warn != null and warn.visible and warn.text == tr("location_study.purification.unanalysed"), "LOC2: bypass also shows unanalysed brine purification notice")
+				method.select(0)
+				method.item_selected.emit(0)
+				await frames(4)
+			dialog.confirmed.emit()
+			await frames(6)
+			check(sandbox.regional_state().factories.size() == 1, "LOC2: unanalysed factory still builds using true lake stock")
+
+	check(region.session.load_json(full_world_json).get("ok", false), "LOC2: restore full world json")
+	check(sandbox.session.restore_json(full_eco_json).get("ok", false) and sandbox.session.bind_regional_world(region.session).get("ok", false), "LOC2: restore full economy json")
+	region.refresh_view()
+	check(sandbox.regional_state().factories.is_empty(), "LOC2: restored pre-build clean surveyed state")
+
+
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty(): capture_dir = args[0]
@@ -191,6 +333,8 @@ func run() -> void:
 		quit(1); return
 	var shore := Fixture.shore_candidate(study)
 
+	await test_unanalysed_construction_and_build(shore)
+
 	await test_comparison_note_and_non_solvay_dialogs(shore)
 
 	# Solvay construction confirmation: controls, bounds, live quote, build purifying + bypass works.
@@ -200,6 +344,7 @@ func run() -> void:
 	view.refresh()
 	await frames(4)
 	view.select_candidate(shore)
+	check(not view.brine_note.visible, "LOC2: no brine analysis day note while recovery is still unmeasured")
 	view.capacity_factor = 0.1
 	var solvay_quote: Dictionary = view.request_construction()
 	if not check(solvay_quote.get("ok", false), "solvay confirmation quote"):
@@ -254,9 +399,12 @@ func run() -> void:
 	check(soda_label.text == fill("location_study.purification.soda_ratio", "1.15"), "updated soda label wording")
 	check(settling_label.text == fill("location_study.purification.settling_time", "12"), "updated settling label wording")
 	var purify_cost := int(view.construction_quote.construction_cost)
+	var unanalysed_ok := dialog.find_child("FactoryPurificationUnanalysed", true, false) as CanvasItem
+	check(bool(view.construction_quote.get("brine_estimated", false)) and (unanalysed_ok == null or not unanalysed_ok.visible), "LOC2: analysed confirmation hides unanalysed brine warning")
 	clean_text("construction dialog lime_soda", dialog)
 	await scroll_to(desc)
 	await capture("construction-purify")
+	await capture_loc2("confirm-analysed")
 
 	# Toggle to bypass: inputs hide, quote updates cleanly, description remains visible.
 	method.select(1)

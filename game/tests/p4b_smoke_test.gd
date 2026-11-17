@@ -17,6 +17,7 @@ var checks := 0
 var failures := 0
 var output := ""
 var shots: Array[String] = []
+var loc2_shots: Array[String] = []
 var sandbox: Node
 var region: Node
 var notes: Node
@@ -49,13 +50,17 @@ func shot(name: String, prefix: String = "p4b") -> void:
 	await RenderingServer.frame_post_draw
 	var file := "%s-%s.png" % [prefix, name]
 	check(root.get_texture().get_image().save_png(output.path_join(file)) == OK, "save " + file)
-	shots.append(file)
+	if prefix == "loc2":
+		loc2_shots.append(file)
+	else:
+		shots.append(file)
 	print("P4B capture: ", file)
 
 
 func finish() -> void:
 	if not output.is_empty():
 		check(shots.size() == 7, "three P4b and four LOC1 screenshots (%d)" % shots.size())
+		check(loc2_shots.size() == 2, "two LOC2 comparison screenshots (%d)" % loc2_shots.size())
 	print("P4B PASS / %d checks" % checks if failures == 0 else "FAIL: P4B %d / %d" % [failures, checks])
 	quit(0 if failures == 0 else 1)
 
@@ -247,6 +252,84 @@ func show_summary(view: Control) -> void:
 	await settle()
 
 
+func _find_matching(text: String, open_pos: int, open_ch: String, close_ch: String) -> int:
+	var depth := 0
+	var in_str := false
+	var escaped := false
+	for i in range(open_pos, text.length()):
+		var ch := text[i]
+		if escaped: escaped = false; continue
+		if in_str:
+			if ch == "\\": escaped = true
+			elif ch == "\"": in_str = false
+		else:
+			if ch == "\"": in_str = true
+			elif ch == open_ch: depth += 1
+			elif ch == close_ch:
+				depth -= 1
+				if depth == 0: return i
+	return -1
+
+
+func strip_lake_analysis(world_json: String) -> String:
+	var k_pos := world_json.find("\"knowledge\":{\"reports\":[")
+	if k_pos < 0: return world_json
+	var arr_start := world_json.find("[", k_pos)
+	var arr_stop := _find_matching(world_json, arr_start, "[", "]")
+	if arr_stop < 0: return world_json
+	var body := world_json.substr(arr_start + 1, arr_stop - arr_start - 1)
+	var out_reports := PackedStringArray()
+	var i := 0
+	while i < body.length():
+		var obj_start := body.find("{", i)
+		if obj_start < 0: break
+		var obj_stop := _find_matching(body, obj_start, "{", "}")
+		if obj_stop < 0: break
+		var report := body.substr(obj_start, obj_stop - obj_start + 1)
+		if report.contains("\"target\":{\"Lake\":"):
+			var m_key := report.find("\"measurements\":[")
+			if m_key >= 0:
+				var m_start := m_key + "\"measurements\":".length()
+				var m_stop := _find_matching(report, m_start, "[", "]")
+				if m_stop >= 0:
+					var items: Array = JSON.parse_string(report.substr(m_start, m_stop - m_start + 1))
+					var kept := PackedStringArray()
+					for item: Dictionary in items:
+						var prop: Variant = item.get("property")
+						var prop_json := ""
+						if prop is String and prop == "BulkSaltMgPerWaterLiter":
+							prop_json = "\"BulkSaltMgPerWaterLiter\""
+						elif prop is Dictionary and prop.has("MassFractionPpm"):
+							prop_json = "{\"MassFractionPpm\":\"%s\"}" % str(prop["MassFractionPpm"])
+						if not prop_json.is_empty():
+							var est: Dictionary = item["estimate"]
+							kept.append("{\"property\":%s,\"estimate\":{\"value\":%d,\"absolute_uncertainty\":%d}}" % [prop_json, int(est["value"]), int(est["absolute_uncertainty"])])
+					report = report.substr(0, m_start) + "[" + ",".join(kept) + "]" + report.substr(m_stop + 1)
+			report = report.replace("\"surface\":\"Water\"", "\"surface\":null")
+		out_reports.append(report)
+		i = obj_stop + 1
+	var res := world_json.substr(0, arr_start + 1) + ",".join(out_reports) + world_json.substr(arr_stop)
+	var s_key := res.find("\"samples\":[")
+	if s_key < 0: return res
+	var s_start := res.find("[", s_key)
+	var s_stop := _find_matching(res, s_start, "[", "]")
+	if s_stop < 0: return res
+	var s_body := res.substr(s_start + 1, s_stop - s_start - 1)
+	var out_samples := PackedStringArray()
+	var j := 0
+	while j < s_body.length():
+		var obj_start := s_body.find("{", j)
+		if obj_start < 0: break
+		var obj_stop := _find_matching(s_body, obj_start, "{", "}")
+		if obj_stop < 0: break
+		var entry := s_body.substr(obj_start, obj_stop - obj_start + 1)
+		if entry.contains("\"target\":{\"Lake\":"):
+			entry = entry.replace("\"surface\":\"Water\"", "\"surface\":null")
+		out_samples.append(entry)
+		j = obj_stop + 1
+	return res.substr(0, s_start + 1) + ",".join(out_samples) + res.substr(s_stop)
+
+
 func location_summary() -> void:
 	check(sandbox.borrow_loan("long").get("ok", false), "construction finance")
 	var study := Fixture.comparison(region)
@@ -358,6 +441,41 @@ func location_summary() -> void:
 	check(view.result.after.best != null and is_equal_approx(float(view.result.after.best.total_cost_per_t), float(compared.after.best.total_cost_per_t)), "actual screen: the same costs as the comparison with costs")
 	await show_summary(view)
 	await shot("actual-summary", "loc1")
+	# LOC2: with analysed brine, Solvay breakdown shows the analysis day note;
+	# with BulkSalt + NaCl ppm only (unanalysed water components), Solvay shows
+	# 「？」, legend, unestimated_brine wording, and break-even 「？」 even when recovery is recorded.
+	check(view.result.after.get("brine_analysis_day") != null and view.brine_note.visible and view.brine_note.text == tr("location_study.render_stage.brine_analysis_note") % int(view.result.after.brine_analysis_day), "LOC2: analysed brine note shows day (%s)" % view.brine_note.text)
+	var brine_scroll: Node = view.brine_note.get_parent()
+	while brine_scroll != null and not brine_scroll is ScrollContainer: brine_scroll = brine_scroll.get_parent()
+	if brine_scroll != null:
+		(brine_scroll as ScrollContainer).ensure_control_visible(view.brine_note)
+		await settle()
+	await shot("comparison-analysed", "loc2")
+	var saved_world: String = region.session.save_json()
+	var saved_eco: String = str(sandbox.session.export_workspace_json(region.session).json)
+	var load_res: Dictionary = region.session.load_json(strip_lake_analysis(saved_world))
+	check(load_res.get("ok", false), "LOC2: load BulkSalt-only lake world")
+	check(sandbox.session.restore_json(saved_eco).get("ok", false) and sandbox.session.bind_regional_world(region.session).get("ok", false), "LOC2: bind unanalysed world to economy")
+	region.refresh_view()
+	view.refresh()
+	await settle()
+	var un_after: Dictionary = view.result.get("after", {})
+	check(un_after.get("unestimated", false) and un_after.get("missing_estimates", []) == ["brine"] and un_after.get("brine_analysis_day") == null, "LOC2: unanalysed brine puts only 'brine' in missing_estimates")
+	check(view.selected().get("unestimated", false) and view.selected_total.text == tr("location_study.render_stage.selected_total_text_2") % "？", "LOC2: unanalysed candidate total shows 「？」")
+	check(not view.brine_note.visible, "LOC2: brine analysis note hidden when unanalysed")
+	check(view.recovery_note.visible and view.recovery_note.text == tr("location_study.render_stage.unestimated_brine"), "LOC2: unestimated_brine wording in breakdown (%s)" % view.recovery_note.text)
+	check(view.legend.text.contains(tr("location_study.render_stage.legend_unestimated")), "LOC2: legend includes brine composition reason")
+	check(view.explanation.text.contains(tr("RUST_INDUSTRY_SOLVAY_BRINE_UNESTIMATED")), "LOC2: explanation states unanalysed brine wording")
+	var un_rows := branch_rows(view)
+	check(un_rows.count(tr("location_study.render_branches.text") % [shown_after, "？"]) == 2, "LOC2: break-even rows show 「？」 without brine analysis (%s)" % un_rows)
+	if brine_scroll != null:
+		(brine_scroll as ScrollContainer).ensure_control_visible(view.recovery_note)
+		await settle()
+	await shot("comparison-unanalysed", "loc2")
+	check(region.session.load_json(saved_world).get("ok", false) and sandbox.session.restore_json(saved_eco).get("ok", false) and sandbox.session.bind_regional_world(region.session).get("ok", false), "LOC2: restore analysed brine state")
+	region.refresh_view()
+	view.refresh()
+	await settle()
 	# Other conditions for 研究後 (the improved ones, unrecorded): 研究前
 	# keeps its estimate, 研究後 has no number.
 	var options: Dictionary = view.options()
