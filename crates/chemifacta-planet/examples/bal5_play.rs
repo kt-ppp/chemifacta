@@ -2482,6 +2482,128 @@ fn scenario_actions(name: &str, args: &Args) -> Vec<ScheduledAction> {
                 },
             ),
         ],
+        // Path 1d: Day 1 Saltworks 0.5 (NO LOAN) -> Day 510 Ammonia dissolve 0.1 (NO LOAN)
+        "p1d_noloan_salt05_dissolve_01" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildSaltworks {
+                    region: 1,
+                    site: "shore",
+                    solar: 0.85,
+                    drying: true,
+                    factor: 0.5,
+                },
+            ),
+            ScheduledAction::at(
+                510,
+                AuditAction::BuildSoda {
+                    region: 1,
+                    site: "city",
+                    route: SodaRoute::Solvay,
+                    recovery: "after:p4",
+                    lime: Some(1.2),
+                    dissolve: true,
+                    factor: 0.1,
+                    pipe_brine: false,
+                    pipe_water: false,
+                },
+            ),
+        ],
+        // Path 1e: Day 1 Saltworks 0.5 (NO LOAN) -> Day 840 Ammonia dissolve 0.25 (NO LOAN)
+        "p1e_noloan_salt05_dissolve_025" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildSaltworks {
+                    region: 1,
+                    site: "shore",
+                    solar: 0.85,
+                    drying: true,
+                    factor: 0.5,
+                },
+            ),
+            ScheduledAction::at(
+                840,
+                AuditAction::BuildSoda {
+                    region: 1,
+                    site: "city",
+                    route: SodaRoute::Solvay,
+                    recovery: "after:p4",
+                    lime: Some(1.2),
+                    dissolve: true,
+                    factor: 0.25,
+                    pipe_brine: false,
+                    pipe_water: false,
+                },
+            ),
+        ],
+        // Path 1f: Day 1 Saltworks 0.5 (NO LOAN) -> Day 780 LeadChamber 0.1 -> Day 930 Sulfate 0.25 (NO LOAN)
+        "p1f_noloan_salt05_lead01_sulfate025" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildSaltworks {
+                    region: 1,
+                    site: "shore",
+                    solar: 0.85,
+                    drying: true,
+                    factor: 0.5,
+                },
+            ),
+            ScheduledAction::at(
+                780,
+                AuditAction::BuildLeadChamber {
+                    region: 1,
+                    site: "city",
+                    source: SulfurSource::Sulfur,
+                    towers: true,
+                    factor: 0.1,
+                },
+            ),
+            ScheduledAction::at(
+                930,
+                AuditAction::BuildSoda {
+                    region: 1,
+                    site: "city",
+                    route: SodaRoute::Leblanc,
+                    recovery: "0.995",
+                    lime: None,
+                    dissolve: false,
+                    factor: 0.25,
+                    pipe_brine: false,
+                    pipe_water: false,
+                },
+            ),
+        ],
+        // Path 1g: Day 1 Saltworks 0.25 (NO LOAN) -> Day 780 Ammonia dissolve 0.1 (NO LOAN)
+        "p1g_noloan_salt025_dissolve_01" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildSaltworks {
+                    region: 1,
+                    site: "shore",
+                    solar: 0.85,
+                    drying: true,
+                    factor: 0.25,
+                },
+            ),
+            ScheduledAction::at(
+                780,
+                AuditAction::BuildSoda {
+                    region: 1,
+                    site: "city",
+                    route: SodaRoute::Solvay,
+                    recovery: "after:p4",
+                    lime: Some(1.2),
+                    dissolve: true,
+                    factor: 0.1,
+                    pipe_brine: false,
+                    pipe_water: false,
+                },
+            ),
+        ],
         // Path 2a: Sulfate only (factor=0.25, small loan) over 2yr term
         "p2_sulfate_only_small" => vec![
             ScheduledAction::at(1, AuditAction::Survey(1)),

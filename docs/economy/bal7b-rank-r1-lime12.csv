@@ -1,0 +1,28 @@
+# lime override 1.2; physical recovery conditions only; sulfate/scalar rows unchanged
+# rank: seed 8141, region 1, 30 measured days; silver per product t; capital = (factories + lines) / 10 years
+factor,count,method,transport,site,kg_day,running,total_t,materials_t,feed_freight_t,product_freight_t,disposal_t,wages_t,upkeep_t,capital_t,construction,lines,saltworks_silver_per_kg,own_salt_kg_t,allocated_total_t,note
+# SALT1b-3 `+works`: total_t holds every cost of the own saltworks; allocated_total_t takes them out (the saltworks measured alone over the same days) and charges the salt drawn at the saltworks' silver per wet kg
+0.25,1,after:p4,none,city,91.8,30/30,39505.5,21022.6,10869.8,0.0,220.8,3269.0,1852.4,2270.8,760621,0,,0.0,39505.5,"recovery 0.963270; "
+0.25,1,after:p4,none,shore,91.8,30/30,44231.3,21690.3,14296.9,632.1,219.0,3269.3,1852.6,2271.0,760621,0,,0.0,44231.3,"recovery 0.963270; "
+0.25,1,after:p4,brine,city,91.8,30/30,33152.3,21017.2,2277.4,0.0,217.9,3269.0,2222.9,4147.9,760621,628767,,0.0,33152.3,"recovery 0.963270; Pipeline(brine 25mm) 11.00 km 628767 silver; "
+0.25,1,after:p4,brine,shore,91.8,30/30,44314.2,21690.3,14036.4,632.1,219.0,3269.3,1907.1,2559.9,760621,96761,,0.0,44314.2,"recovery 0.963270; Pipeline(brine 25mm) 1.75 km 96761 silver; "
+0.25,1,after:p4,brine+water,city,91.8,30/30,33152.3,21017.2,2277.4,0.0,217.9,3269.0,2222.9,4147.9,760621,628767,,0.0,33152.3,"recovery 0.963270; Pipeline(brine 25mm) 11.00 km 628767 silver; PipelineSome(""water""): at the site; "
+0.25,1,after:p4,brine+water,shore,91.8,30/30,36312.8,21689.6,4130.3,632.1,218.0,3269.3,2223.2,4150.4,760621,629469,,0.0,36312.8,"recovery 0.963270; Pipeline(brine 25mm) 1.75 km 96761 silver; Pipeline(water 25mm) 9.25 km 532708 silver; "
+0.25,1,after:p4+salt,none,city,219.8,30/30,19583.8,15829.5,609.5,0.0,63.5,1364.6,773.3,943.4,756985,0,,0.0,19583.8,"recovery 0.962141; "
+0.25,1,after:p4+salt,none,shore,219.8,30/30,30426.9,16344.2,10306.5,630.8,64.1,1364.6,773.3,943.4,756985,0,,0.0,30426.9,"recovery 0.962141; "
+0.25,1,after:p4+salt,brine,city,219.8,30/30,19583.8,15829.5,609.5,0.0,63.5,1364.6,773.3,943.4,756985,0,,0.0,19583.8,"recovery 0.962141; PipelineSome(""brine""): no such feed; "
+0.25,1,after:p4+salt,brine,shore,219.8,30/30,30426.9,16344.2,10306.5,630.8,64.1,1364.6,773.3,943.4,756985,0,,0.0,30426.9,"recovery 0.962141; PipelineSome(""brine""): no such feed; "
+0.25,1,after:p4+salt,brine+water,city,219.8,30/30,19583.8,15829.5,609.5,0.0,63.5,1364.6,773.3,943.4,756985,0,,0.0,19583.8,"recovery 0.962141; PipelineSome(""brine""): no such feed; PipelineSome(""water""): at the site; "
+0.25,1,after:p4+salt,brine+water,shore,219.8,30/30,24117.9,16343.6,3202.9,630.8,63.5,1364.6,905.2,1607.3,756985,532708,,0.0,24117.9,"recovery 0.962141; PipelineSome(""brine""): no such feed; Pipeline(water 25mm) 9.25 km 532708 silver; "
+1,1,after:p4,none,city,367.1,30/30,35976.0,20974.7,10842.6,0.0,152.2,1634.5,1067.9,1304.2,1747447,0,,0.0,35976.0,"recovery 0.963270; "
+1,1,after:p4,none,shore,366.9,30/30,40692.3,21648.2,14256.9,628.7,150.2,1635.2,1068.4,1304.8,1747447,0,,0.0,40692.3,"recovery 0.963270; "
+1,1,after:p4,brine,city,367.1,30/30,27932.7,20969.8,2244.7,0.0,149.7,1634.5,1160.5,1773.5,1747447,628767,,0.0,27932.7,"recovery 0.963270; Pipeline(brine 25mm) 11.00 km 628767 silver; "
+1,1,after:p4,brine,shore,366.9,30/30,40509.4,21648.2,13988.1,628.7,150.2,1635.2,1082.0,1377.0,1747447,96761,,0.0,40509.4,"recovery 0.963270; Pipeline(brine 25mm) 1.75 km 96761 silver; "
+1,1,after:p4,brine+water,city,367.1,30/30,27932.7,20969.8,2244.7,0.0,149.7,1634.5,1160.5,1773.5,1747447,628767,,0.0,27932.7,"recovery 0.963270; Pipeline(brine 25mm) 11.00 km 628767 silver; PipelineSome(""water""): at the site; "
+1,1,after:p4,brine+water,shore,366.9,30/30,31083.3,21647.7,4086.1,628.7,149.9,1635.2,1161.0,1774.8,1747447,629469,,0.0,31083.3,"recovery 0.963270; Pipeline(brine 25mm) 1.75 km 96761 silver; Pipeline(water 25mm) 9.25 km 532708 silver; "
+1,1,after:p4+salt,none,city,879.4,30/30,21198.3,15805.2,3690.2,0.0,35.3,682.3,443.5,541.8,1739095,0,,0.0,21198.3,"recovery 0.962141; "
+1,1,after:p4+salt,none,shore,879.4,30/30,26956.4,16319.7,8305.5,628.1,35.4,682.3,443.5,541.8,1739095,0,,0.0,26956.4,"recovery 0.962141; "
+1,1,after:p4+salt,brine,city,879.4,30/30,21198.3,15805.2,3690.2,0.0,35.3,682.3,443.5,541.8,1739095,0,,0.0,21198.3,"recovery 0.962141; PipelineSome(""brine""): no such feed; "
+1,1,after:p4+salt,brine,shore,879.4,30/30,26956.4,16319.7,8305.5,628.1,35.4,682.3,443.5,541.8,1739095,0,,0.0,26956.4,"recovery 0.962141; PipelineSome(""brine""): no such feed; "
+1,1,after:p4+salt,brine+water,city,879.4,30/30,19040.7,15805.2,1292.6,0.0,35.3,682.3,483.3,742.0,1739095,642587,,0.0,19040.7,"recovery 0.962141; PipelineSome(""brine""): no such feed; Pipeline(water 25mm) 11.25 km 642587 silver; "
+1,1,after:p4+salt,brine+water,shore,879.4,30/30,22069.8,16319.2,3211.3,628.1,35.3,682.3,477.6,716.1,1739095,559209,,0.0,22069.8,"recovery 0.962141; PipelineSome(""brine""): no such feed; Pipeline(water 25mm) 10.00 km 559209 silver; "
