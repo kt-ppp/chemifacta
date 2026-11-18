@@ -25,6 +25,7 @@ pub(crate) mod limestone;
 pub(crate) mod mines;
 pub(crate) mod purification;
 pub(crate) mod regions;
+pub(crate) mod salt;
 pub(crate) mod transport;
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -1169,6 +1170,7 @@ impl EconomySession {
     }
     /// `quote_known_intake` with player-chosen `PurificationSettings` (PROC5c).
     #[allow(clippy::too_many_arguments)] // The quote inputs plus purification settings.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn quote_known_with_purification(
         &self,
         world: Gd<WorldSession>,
@@ -1176,6 +1178,31 @@ impl EconomySession {
         method: GString,
         conditions_json: GString,
         purification: Option<chemifacta_core::brine_purification::PurificationSettings>,
+        capacity_factor: f64,
+        notebook: Gd<NotebookSession>,
+        intake: Option<NodeId>,
+    ) -> VarDictionary {
+        self.quote_known_with_purification_salt(
+            world,
+            candidate,
+            method,
+            conditions_json,
+            purification,
+            false,
+            capacity_factor,
+            notebook,
+            intake,
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn quote_known_with_purification_salt(
+        &self,
+        world: Gd<WorldSession>,
+        candidate: i64,
+        method: GString,
+        conditions_json: GString,
+        purification: Option<chemifacta_core::brine_purification::PurificationSettings>,
+        dissolved_salt: bool,
         capacity_factor: f64,
         notebook: Gd<NotebookSession>,
         intake: Option<NodeId>,
@@ -1191,13 +1218,13 @@ impl EconomySession {
             let conditions = settings
                 .ammonia_recovery_conditions
                 .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
-            let planet = single_region_planet(
+            let planet = self.planet_with(
                 snapshot.region.clone(),
                 runtime,
                 self.live()?.economy.clone(),
             )?;
             let quote = planet
-                .quote_factory_known(
+                .quote_factory_known_with_salt(
                     chemifacta_planet::HOME_REGION,
                     NodeId(u32::try_from(candidate).map_err(err)?),
                     route,
@@ -1206,6 +1233,7 @@ impl EconomySession {
                     capacity_factor,
                     intake,
                     purification,
+                    dissolved_salt,
                 )
                 .map_err(planet_error)?;
             Ok(known_factory_quote(
@@ -1259,13 +1287,37 @@ impl EconomySession {
     }
     /// `build_conditions_intake` with player-chosen `PurificationSettings` (PROC5c).
     #[allow(clippy::too_many_arguments)] // The build inputs plus purification settings.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn build_conditions_with_purification(
+        &mut self,
+        world: Gd<WorldSession>,
+        candidate: i64,
+        method: GString,
+        conditions_json: GString,
+        purification: Option<chemifacta_core::brine_purification::PurificationSettings>,
+        capacity_factor: f64,
+        intake: Option<NodeId>,
+    ) -> VarDictionary {
+        self.build_conditions_with_purification_salt(
+            world,
+            candidate,
+            method,
+            conditions_json,
+            purification,
+            false,
+            capacity_factor,
+            intake,
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn build_conditions_with_purification_salt(
         &mut self,
         mut world: Gd<WorldSession>,
         candidate: i64,
         method: GString,
         conditions_json: GString,
         purification: Option<chemifacta_core::brine_purification::PurificationSettings>,
+        dissolved_salt: bool,
         capacity_factor: f64,
         intake: Option<NodeId>,
     ) -> VarDictionary {
@@ -1281,7 +1333,7 @@ impl EconomySession {
             let mut planet =
                 self.planet_with(snapshot.region.clone(), runtime, next.economy.clone())?;
             let id = planet
-                .build_factory_purification(
+                .build_factory_purification_with_salt(
                     chemifacta_planet::HOME_REGION,
                     NodeId(u32::try_from(candidate).map_err(err)?),
                     route,
@@ -1290,6 +1342,7 @@ impl EconomySession {
                     capacity_factor,
                     intake,
                     purification,
+                    dissolved_salt,
                 )
                 .map_err(planet_error)?;
             let (region, runtime, economy) = home_parts(&planet)?;
@@ -1525,9 +1578,6 @@ impl EconomySession {
     }
     #[func]
     fn market_quote_component(&self, component: GString) -> VarDictionary {
-        if component == "NaCl" {
-            return self.market_quote();
-        }
         response((|| {
             let runtime = self
                 .regional
@@ -1548,9 +1598,6 @@ impl EconomySession {
     }
     #[func]
     fn sell_market_component(&mut self, component: GString) -> VarDictionary {
-        if component == "NaCl" {
-            return self.sell_market();
-        }
         self.sell_regional_component(component, false)
     }
 
@@ -2073,12 +2120,23 @@ fn known_factory_quote(
             brine_analysis_day,
         } => {
             let mut view = json!({"ok":true,"candidate_id":quote.candidate.0,
-                "x_m":quote.position.x_m,"z_m":quote.position.z_m,"method":crate::regional_view::method_name(quote.method),
+                "x_m":quote.position.x_m,"z_m":quote.position.z_m,
+                "method":crate::regional_view::method_name(quote.method),
+                "method_code":crate::regional_view::method_code(quote.method),
                 "brine_estimated":true,"brine_analysis_day":brine_analysis_day,
+                "dissolved_salt":quote.settings.brine_purification.as_ref().is_some_and(|p| p.dissolved_salt),
                 "construction_cost":quote.construction_silver,"size":quote.size,
                 "equipment_count":quote.equipment_count,"capacity_factor":quote.capacity_factor,
                 "start_day":day+1,"product_kg_per_day":quote.product_kg_per_day,
                 "sources":sources,"prediction":prediction,"economics_available":false});
+            if let Some(ref sw) = quote.saltworks
+                && let Ok((wet_kg_per_day, dry_nacl_fraction)) =
+                    chemifacta_economy::regional::saltworks_quote_metrics(sw, quote.size)
+            {
+                view["pond_area_m2"] = json!(sw.installation.pond_area_m2);
+                view["wet_product_kg_per_day"] = json!(wet_kg_per_day);
+                view["dry_nacl_fraction"] = json!(dry_nacl_fraction);
+            }
             // CH1c-2: where a sulfate works would take its acid (a code; the screen
             // writes 「硫酸：倉庫の硫酸を使います」 and so on).
             view["acid_supply"] = quote
@@ -2091,8 +2149,12 @@ fn known_factory_quote(
         }
         chemifacta_economy::regional::KnownFactoryQuote::UnanalysedBrine(u) => {
             let mut view = json!({"ok":true,"candidate_id":u.candidate.0,
-                "x_m":u.position.x_m,"z_m":u.position.z_m,"method":crate::regional_view::method_name(u.method),
+                "x_m":u.position.x_m,"z_m":u.position.z_m,
+                "method":crate::regional_view::method_name(u.method),
+                "method_code":crate::regional_view::method_code(u.method),
                 "brine_estimated":false,"brine_analysis_day":Value::Null,
+                "dissolved_salt":false,
+                "pond_area_m2":Value::Null,"wet_product_kg_per_day":Value::Null,"dry_nacl_fraction":Value::Null,
                 "construction_cost":Value::Null,"size":u.size,
                 "equipment_count":Value::Null,"capacity_factor":u.capacity_factor,
                 "start_day":day+1,"product_kg_per_day":Value::Null,
@@ -2120,7 +2182,14 @@ fn sanitize_factory_state(
             .and_then(|id| runtime?.factories().get(&id));
         let operated = factory.is_some_and(|f| f.produced_days > 0);
         if !operated {
-            for key in ["operating_cost_per_day", "inputs", "emissions"] {
+            for key in [
+                "operating_cost_per_day",
+                "inputs",
+                "emissions",
+                "salt_kg_per_day",
+                "bittern_kg_per_day",
+                "gypsum_kg_per_day",
+            ] {
                 row.as_object_mut().unwrap().remove(key);
             }
         }
@@ -2569,6 +2638,7 @@ fn response(r: Result<Value, String>) -> VarDictionary {
                 crate::translation::source("RUST_REGION_ERROR_NO_BASE"),
                 crate::translation::source("RUST_REGION_ERROR_FACTORY_SITE"),
                 crate::translation::source("RUST_REGIONAL_ERROR_SITE_TOO_LOW"),
+                crate::translation::source("RUST_REGIONAL_ERROR_NO_SALT"),
                 crate::translation::source("RUST_ECONOMY_ERROR_EXPORT_NOT_BOUGHT"),
                 crate::translation::source("RUST_SULFURIC_ERROR_NO_ACID"),
             ]
@@ -4140,5 +4210,191 @@ mod tests {
                 .factories()
                 .contains_key(&built_id)
         );
+    }
+
+    #[test]
+    fn salt1c_warehouse_market_and_saltworks_details_preserve_knowledge_boundaries() {
+        use chemifacta_economy::regional::{FactoryDesign, FactorySize, SaltworksConditions};
+        use chemifacta_industry::scenario::fully_surveyed_knowledge;
+
+        let config = planet_config().unwrap().clone();
+        let mut region = chemifacta_world::Region::generate(0x4348454d).unwrap();
+        let city = region.truth().cities()[0].position;
+        let lake_id = region.truth().lakes()[0].id;
+        let lake_pos = region
+            .truth()
+            .terrain()
+            .position(region.truth().lakes()[0].minimum)
+            .unwrap();
+        let full = fully_surveyed_knowledge(&region).unwrap();
+        for r in full.reports() {
+            region.apply_survey(r.clone()).unwrap();
+        }
+        region
+            .apply_survey(chemifacta_world::SurveyReport {
+                id: chemifacta_world::SurveyId(9902),
+                day: 0,
+                target: chemifacta_world::SurveyTarget::Lake(lake_id),
+                area: chemifacta_world::SurveyArea {
+                    center: lake_pos,
+                    radius_m: 0,
+                },
+                method: chemifacta_world::SurveyMethod::SampleAnalysis,
+                surface: Some(chemifacta_world::SurfaceObservation::Water),
+                measurements: [
+                    (chemifacta_world::Substance::NaCl, 180_000),
+                    (chemifacta_world::Substance::MgCl2, 8_100),
+                    (chemifacta_world::Substance::CaCl2, 900),
+                    (chemifacta_world::Substance::Na2SO4, 1_800),
+                ]
+                .into_iter()
+                .map(|(s, value)| chemifacta_world::Measurement {
+                    property: chemifacta_world::Property::DissolvedComponentMgPerWaterLiter(s),
+                    estimate: chemifacta_world::Estimate {
+                        value,
+                        absolute_uncertainty: 50,
+                    },
+                })
+                .collect(),
+            })
+            .unwrap();
+        let runtime = RegionalIndustry::new(&mut region).unwrap();
+        let mut economy = Economy::new(10).unwrap();
+        economy.borrow("medium").unwrap();
+        economy.borrow("large").unwrap();
+        let mut planet =
+            chemifacta_planet::World::from_single_region(config, region, runtime, economy).unwrap();
+        let shore = planet
+            .region(HOME_REGION)
+            .unwrap()
+            .industry()
+            .logistics()
+            .network()
+            .nodes()
+            .values()
+            .find(|n| n.position == city)
+            .unwrap()
+            .id;
+
+        // Put a legacy NaCl batch into State::product to verify it stays off regional warehouse.
+        let mut legacy = chemifacta_lab::Vessel::empty(chemifacta_lab::VesselSpec::beaker(1000.0));
+        legacy.inventory.push(chemifacta_lab::ChemicalAmount {
+            formula: "NaCl".into(),
+            phase: chemifacta_lab::Phase::Solid,
+            mol: 10.0,
+        });
+
+        let conds = SaltworksConditions::traditional();
+        let q_sw = planet
+            .quote_factory_saltworks(HOME_REGION, shore, conds, FactorySize::Pilot, 1.0, None)
+            .unwrap();
+        let q_view = known_factory_quote(
+            &q_sw,
+            0,
+            Value::Null,
+            planet.region(HOME_REGION).unwrap().region(),
+        );
+        assert_eq!(q_view["method_code"], "saltworks");
+        assert!(q_view["pond_area_m2"].is_number());
+        assert!(q_view["wet_product_kg_per_day"].as_f64().unwrap() > 0.0);
+        assert!(q_view["dry_nacl_fraction"].as_f64().unwrap() > 0.0);
+
+        let sw_id = planet
+            .build_factory_design(
+                HOME_REGION,
+                shore,
+                FactoryDesign::Saltworks(conds),
+                FactorySize::Pilot,
+                0.25,
+                None,
+            )
+            .unwrap();
+
+        // Day 0 (pre-operation): pond_area_m2 present, daily quantities sanitized away,
+        // emissions empty, and legacy lab product excluded from regional warehouse.
+        let pre_industry = planet.region(HOME_REGION).unwrap().industry().clone();
+        let mut pre_view =
+            crate::regional_view::industry_view(Some(&pre_industry), &legacy, None).unwrap();
+        sanitize_factory_state(&mut pre_view, Some(&pre_industry), &[], HOME_REGION);
+        let pre_row = pre_view["factories"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["id"] == sw_id)
+            .unwrap();
+        assert!(pre_row["pond_area_m2"].is_number());
+        assert!(pre_row.get("salt_kg_per_day").is_none());
+        assert!(pre_row.get("bittern_kg_per_day").is_none());
+        assert!(pre_row.get("gypsum_kg_per_day").is_none());
+        assert!(pre_row["emissions"].as_array().is_none());
+        assert!(pre_view["warehouse"].as_array().unwrap().is_empty());
+
+        // Advance until first production (~2 days).
+        for _ in 0..4 {
+            planet.advance_day().unwrap();
+            if planet.region(HOME_REGION).unwrap().industry().factories()[&sw_id].produced_days > 0
+            {
+                break;
+            }
+        }
+        assert!(
+            planet.region(HOME_REGION).unwrap().industry().factories()[&sw_id].produced_days > 0
+        );
+        let post_industry = planet.region(HOME_REGION).unwrap().industry().clone();
+        let mut post_view =
+            crate::regional_view::industry_view(Some(&post_industry), &legacy, None).unwrap();
+        sanitize_factory_state(&mut post_view, Some(&post_industry), &[], HOME_REGION);
+        let post_row = post_view["factories"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["id"] == sw_id)
+            .unwrap();
+        assert!(post_row["salt_kg_per_day"].as_f64().unwrap() > 0.0);
+        assert!(post_row["bittern_kg_per_day"].is_number());
+        assert!(post_row["gypsum_kg_per_day"].is_number());
+        assert!(post_row["emissions"].as_array().unwrap().is_empty());
+        let wh = post_view["warehouse"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|w| w["component"] == "NaCl")
+            .unwrap();
+        assert_eq!(
+            wh["label"],
+            crate::translation::source("RUST_REGIONAL_MATERIAL_SALT")
+        );
+        assert!(wh["mass_kg"].as_f64().unwrap() > 0.0);
+        assert!(wh["purity"].is_null());
+
+        // Remote region city market permits NaCl (city) while export remains disallowed.
+        assert!(regions::check_remote_market_component("NaCl", false).is_ok());
+        assert!(regions::check_remote_market_component("NaCl", true).is_err());
+
+        // Verify FactoryProduct::Salt maps into product_vessel and quotes at the city market.
+        let vessel = crate::regional_view::product_vessel(
+            &post_industry,
+            chemifacta_economy::regional::FactoryProduct::Salt,
+        )
+        .unwrap();
+        let market_q = planet
+            .economy()
+            .market_quote_in(HOME_REGION, "NaCl", &vessel)
+            .unwrap();
+        assert!(market_q.mass_kg.value > 0.0 && market_q.amount > 0);
+        let market_r2 = planet.economy().market_quote_in(2, "NaCl", &vessel);
+        assert!(market_r2.is_err() || market_r2.unwrap().mass_kg.value > 0.0);
+        let mut consumed_industry = post_industry.clone();
+        consume_product(
+            &mut consumed_industry,
+            chemifacta_economy::regional::FactoryProduct::Salt,
+        )
+        .unwrap();
+        let emptied_vessel = crate::regional_view::product_vessel(
+            &consumed_industry,
+            chemifacta_economy::regional::FactoryProduct::Salt,
+        )
+        .unwrap();
+        assert!(emptied_vessel.inventory.is_empty());
     }
 }

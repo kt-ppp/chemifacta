@@ -81,7 +81,7 @@ fn intake_arg(intake: i64) -> Result<Option<NodeId>, String> {
     Ok(Some(NodeId(u32::try_from(intake).map_err(err)?)))
 }
 
-fn region_arg(region: i64) -> Result<RegionNumber, String> {
+pub(crate) fn region_arg(region: i64) -> Result<RegionNumber, String> {
     region_number(region)
 }
 
@@ -95,6 +95,19 @@ struct Remote {
     world: WorldState,
     runtime: RegionalIndustry,
     map: crate::regional_view::RegionalMap,
+}
+
+pub(crate) fn check_remote_market_component(component: &str, exported: bool) -> Result<(), String> {
+    let allowed = if exported {
+        matches!(component, "Na2CO3" | "H2SO4")
+    } else {
+        matches!(component, "Na2CO3" | "H2SO4" | "NaCl")
+    };
+    if allowed {
+        Ok(())
+    } else {
+        Err(crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT").into())
+    }
 }
 
 impl EconomySession {
@@ -183,6 +196,9 @@ impl EconomySession {
     }
     /// The screen rule for building a factory outside region 1 (W3 design 2):
     /// the region needs a factory site.
+    pub(crate) fn factory_site_in(&self, n: RegionNumber) -> Result<(), String> {
+        self.factory_site(n)
+    }
     fn factory_site(&self, n: RegionNumber) -> Result<(), String> {
         let bases = &self
             .planet_ref()?
@@ -197,6 +213,7 @@ impl EconomySession {
         }
     }
     #[allow(clippy::too_many_arguments)] // The quote inputs plus intake and purification.
+    #[allow(clippy::too_many_arguments)] // The quote inputs plus intake, purification and salt source.
     fn region_factory_quote(
         &self,
         n: RegionNumber,
@@ -206,6 +223,7 @@ impl EconomySession {
         capacity_factor: f64,
         intake: Option<NodeId>,
         purification: Option<chemifacta_core::brine_purification::PurificationSettings>,
+        dissolved_salt: bool,
     ) -> Result<
         (
             chemifacta_economy::regional::KnownFactoryQuote,
@@ -216,7 +234,7 @@ impl EconomySession {
         self.factory_site(n)?;
         let planet = self.planet_ref()?;
         let quote = planet
-            .quote_factory_known(
+            .quote_factory_known_with_salt(
                 n,
                 NodeId(u32::try_from(candidate).map_err(err)?),
                 route,
@@ -225,6 +243,7 @@ impl EconomySession {
                 capacity_factor,
                 intake,
                 purification,
+                dissolved_salt,
             )
             .map_err(planet_error)?;
         Ok((
@@ -232,7 +251,7 @@ impl EconomySession {
             planet.region(n).map_err(planet_error)?.region().clone(),
         ))
     }
-    #[allow(clippy::too_many_arguments)] // The build inputs plus intake and purification.
+    #[allow(clippy::too_many_arguments)] // The build inputs plus intake, purification and salt source.
     fn region_factory_build(
         &mut self,
         world: Gd<WorldSession>,
@@ -243,6 +262,7 @@ impl EconomySession {
         capacity_factor: f64,
         intake: Option<NodeId>,
         purification: Option<chemifacta_core::brine_purification::PurificationSettings>,
+        dissolved_salt: bool,
     ) -> VarDictionary {
         if let Err(e) = self.factory_site(n) {
             return response(Err(e));
@@ -253,7 +273,7 @@ impl EconomySession {
         };
         let result = self.planet_command(world, |planet| {
             let id = planet
-                .build_factory_purification(
+                .build_factory_purification_with_salt(
                     n,
                     candidate,
                     route,
@@ -262,6 +282,7 @@ impl EconomySession {
                     capacity_factor,
                     intake,
                     purification,
+                    dissolved_salt,
                 )
                 .map_err(|e| Refusal::from(planet_error(e)))?;
             let start_day = planet
@@ -457,17 +478,19 @@ impl EconomySession {
             (Ok(n), Ok(intake)) => (n, intake),
             (Err(e), _) | (_, Err(e)) => return response(Err(e)),
         };
-        let purification = match purification::parse_settings(&purification_json.to_string()) {
-            Ok(purification) => purification,
-            Err(e) => return response(Err(e)),
-        };
+        let (purification, dissolved_salt) =
+            match purification::parse_settings_and_salt(&purification_json.to_string()) {
+                Ok(parsed) => parsed,
+                Err(e) => return response(Err(e)),
+            };
         if n == HOME_REGION {
-            return self.quote_known_with_purification(
+            return self.quote_known_with_purification_salt(
                 world,
                 candidate,
                 method,
                 conditions_json,
                 purification,
+                dissolved_salt,
                 capacity_factor,
                 notebook,
                 intake,
@@ -487,6 +510,7 @@ impl EconomySession {
                 capacity_factor,
                 intake,
                 purification,
+                dissolved_salt,
             )?;
             let mut value = known_factory_quote(
                 &quote,
@@ -567,17 +591,19 @@ impl EconomySession {
             (Ok(n), Ok(intake)) => (n, intake),
             (Err(e), _) | (_, Err(e)) => return response(Err(e)),
         };
-        let purification = match purification::parse_settings(&purification_json.to_string()) {
-            Ok(purification) => purification,
-            Err(e) => return response(Err(e)),
-        };
+        let (purification, dissolved_salt) =
+            match purification::parse_settings_and_salt(&purification_json.to_string()) {
+                Ok(parsed) => parsed,
+                Err(e) => return response(Err(e)),
+            };
         if n == HOME_REGION {
-            return self.build_conditions_with_purification(
+            return self.build_conditions_with_purification_salt(
                 world,
                 candidate,
                 method,
                 conditions_json,
                 purification,
+                dissolved_salt,
                 capacity_factor,
                 intake,
             );
@@ -592,6 +618,7 @@ impl EconomySession {
                 capacity_factor,
                 intake,
                 purification,
+                dissolved_salt,
             ),
             Err(e) => response(Err(e)),
         }
@@ -648,6 +675,7 @@ impl EconomySession {
                 capacity_factor,
                 None,
                 None,
+                false,
             )?;
             let mut value = crate::regional_view::known_quote_view(
                 &quote,
@@ -686,6 +714,7 @@ impl EconomySession {
                 capacity_factor,
                 None,
                 None,
+                false,
             ),
             Err(e) => response(Err(e)),
         }
@@ -1109,10 +1138,8 @@ impl EconomySession {
             };
         }
         response((|| {
-            // Outside region 1 a warehouse holds soda ash (CH1b: or acid).
-            if component != "Na2CO3" && component != "H2SO4" {
-                return Err(crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT").into());
-            }
+            // Outside region 1 a warehouse holds soda ash, acid, or salt (city market).
+            check_remote_market_component(&component.to_string(), exported)?;
             let remote = self.remote(n)?;
             regional_quote(
                 self.live()?,
@@ -1138,9 +1165,7 @@ impl EconomySession {
             };
         }
         response((|| {
-            if component != "Na2CO3" && component != "H2SO4" {
-                return Err(crate::translation::source("RUST_ECONOMY_ERROR_DRY_PRODUCT").into());
-            }
+            check_remote_market_component(&component.to_string(), exported)?;
             let mut remote = self.remote(n)?;
             let mut next = self.live()?.clone();
             let (runtime, mut result) = regional_sale(

@@ -60,6 +60,26 @@ var stage_row: HBoxContainer
 var route_filter: OptionButton
 var soda_controls: VBoxContainer
 var lead_controls: VBoxContainer
+var saltworks_controls: VBoxContainer
+var saltworks_panel: Dictionary = {}
+
+const SALTWORKS_TRADITIONAL := {
+	"solar_fraction": 0.0,
+	"crystallization_water_removal_fraction": 0.85,
+	"bittern_purge_fraction": 1.0,
+	"retained_liquor_fraction": 0.10,
+	"wash_water_per_solid_mass": 0.0,
+	"drying_fraction": 0.0,
+}
+
+const SALTWORKS_FIELDS := [
+	{"key": "solar_fraction", "label": "location_study.saltworks.solar_fraction", "suffix": "Solar", "scale": 100.0, "min": 0.0, "max": 100.0, "step": 1.0, "decimals": 0},
+	{"key": "crystallization_water_removal_fraction", "label": "location_study.saltworks.crystallization_fraction", "suffix": "Crystallization", "scale": 100.0, "min": 0.0, "max": 100.0, "step": 1.0, "decimals": 0},
+	{"key": "bittern_purge_fraction", "label": "location_study.saltworks.bittern_purge_fraction", "suffix": "BitternPurge", "scale": 100.0, "min": 0.0, "max": 100.0, "step": 1.0, "decimals": 0},
+	{"key": "retained_liquor_fraction", "label": "location_study.saltworks.retained_liquor_fraction", "suffix": "RetainedLiquor", "scale": 100.0, "min": 2.0, "max": 15.0, "step": 1.0, "decimals": 0},
+	{"key": "wash_water_per_solid_mass", "label": "location_study.saltworks.wash_water_ratio", "suffix": "WashWater", "scale": 1.0, "min": 0.0, "max": 1.0, "step": 0.01, "decimals": 2},
+	{"key": "drying_fraction", "label": "location_study.saltworks.fire_drying_fraction", "suffix": "Drying", "scale": 100.0, "min": 0.0, "max": 100.0, "step": 1.0, "decimals": 0},
+]
 var lead_source: OptionButton
 var lead_choice: OptionButton
 var lead_glover: OptionButton
@@ -165,9 +185,12 @@ func _build_controls(parent: Node) -> void:
 	route = View.option(rows, tr("location_study.build_controls.option"))
 	route.name = "LocationRoute"
 	for entry in [[tr("location_study.build_controls.text"),"both"],[tr("location_study.build_controls.text_2"),"leblanc"],[tr("location_study.build_controls.text_3"),"solvay"]]: View.add_option(route,entry[0],entry[1])
-	# CH1c-2: the lead-chamber works is sited on the sandbox's own region.
-	if SandboxWorkspace.active: View.add_option(route, tr("location_study.build_controls.lead_chamber"), "lead_chamber")
+	# CH1c-2: the lead-chamber and saltworks are sited on the sandbox's own region.
+	if SandboxWorkspace.active:
+		View.add_option(route, tr("location_study.build_controls.lead_chamber"), "lead_chamber")
+		View.add_option(route, tr("location_study.build_controls.saltworks"), "saltworks")
 	_build_lead_controls(rows)
+	_build_saltworks_controls(rows)
 	soda_controls = View.column(rows)
 	soda_controls.name = "LocationSodaControls"
 	rows = soda_controls
@@ -359,21 +382,92 @@ func lead_conditions() -> Dictionary:
 func lead_mode() -> bool:
 	return route != null and View.value(route) == "lead_chamber"
 
-## Show the lead chamber's or the soda routes' controls (and views).
+func saltworks_mode() -> bool:
+	return route != null and View.value(route) == "saltworks"
+
+static func _build_saltworks_condition_panel(parent: Node, prefix: String, initial: Dictionary, on_change: Callable) -> Dictionary:
+	var box := View.column(parent)
+	box.name = prefix + "Section"
+	box.add_child(View.label(TranslationServer.translate("location_study.saltworks.heading"), "SectionTitle"))
+	var desc := View.label(TranslationServer.translate("location_study.saltworks.description"), "MutedLabel", true)
+	desc.name = prefix + "Description"
+	box.add_child(desc)
+	var labels := {}
+	var spins := {}
+	var traditional := View.button(box, TranslationServer.translate("location_study.saltworks.traditional_button"), func(): pass)
+	traditional.name = prefix + "Traditional"
+	for spec: Dictionary in SALTWORKS_FIELDS:
+		var lbl := View.label("", "NoteLabel", true)
+		lbl.name = "%s%sLabel" % [prefix, str(spec.suffix)]
+		box.add_child(lbl)
+		labels[str(spec.key)] = lbl
+		var spin := SpinBox.new()
+		spin.name = "%s%s" % [prefix, str(spec.suffix)]
+		spin.min_value = float(spec.min)
+		spin.max_value = float(spec.max)
+		spin.step = float(spec.step)
+		spin.rounded = int(spec.decimals) == 0
+		spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.add_child(spin)
+		spins[str(spec.key)] = spin
+	var sync_labels := func() -> void:
+		for spec: Dictionary in SALTWORKS_FIELDS:
+			var k := str(spec.key)
+			var spin: SpinBox = spins[k]
+			var formatted := ("%.2f" % spin.value) if int(spec.decimals) > 0 else str(roundi(spin.value))
+			labels[k].text = str(TranslationServer.translate(str(spec.label))).replace("{値}", formatted)
+	var apply_fn := func(cfg: Dictionary) -> void:
+		for spec: Dictionary in SALTWORKS_FIELDS:
+			var k := str(spec.key)
+			var val := float(cfg.get(k, SALTWORKS_TRADITIONAL[k])) * float(spec.scale)
+			(spins[k] as SpinBox).set_value_no_signal(clampf(val, float(spec.min), float(spec.max)))
+		sync_labels.call()
+	var read_fn := func() -> Dictionary:
+		var out := {}
+		for spec: Dictionary in SALTWORKS_FIELDS:
+			var k := str(spec.key)
+			out[k] = (spins[k] as SpinBox).value / float(spec.scale)
+		return out
+	apply_fn.call(initial)
+	traditional.pressed.connect(func():
+		apply_fn.call(SALTWORKS_TRADITIONAL)
+		on_change.call())
+	for spec: Dictionary in SALTWORKS_FIELDS:
+		(spins[str(spec.key)] as SpinBox).value_changed.connect(func(_val):
+			sync_labels.call()
+			on_change.call())
+	return {"box": box, "spins": spins, "labels": labels, "traditional": traditional, "apply": apply_fn, "read": read_fn}
+
+func _build_saltworks_controls(parent: Node) -> void:
+	saltworks_panel = _build_saltworks_condition_panel(parent, "LocationSaltworks", SALTWORKS_TRADITIONAL, schedule_refresh)
+	saltworks_controls = saltworks_panel.box
+	saltworks_controls.name = "LocationSaltworksControls"
+	saltworks_controls.visible = false
+
+func saltworks_conditions() -> Dictionary:
+	if saltworks_panel.is_empty(): return SALTWORKS_TRADITIONAL.duplicate()
+	return saltworks_panel.read.call()
+
+## Show the saltworks', lead chamber's or the soda routes' controls (and views).
 func _sync_route() -> void:
 	var lead := lead_mode()
+	var sw := saltworks_mode()
+	var special := lead or sw
 	if lead_controls != null: lead_controls.visible = lead
-	if soda_controls != null: soda_controls.visible = not lead
+	if saltworks_controls != null: saltworks_controls.visible = sw
+	if soda_controls != null: soda_controls.visible = not special
 	if stage_row != null:
-		for key in stage_buttons: stage_buttons[key].visible = not lead
-	if route_filter != null: route_filter.visible = not lead
-	# P4c: the route filter is hidden for the lead chamber; all its lines show.
-	if lead and map != null: map.set_flow_filter("all")
-	elif not lead and map != null and route_filter != null: map.set_flow_filter(str(View.value(route_filter)))
-	if notice != null: notice.text = tr("location_study.build_ui.notice_acid") if lead else tr("location_study.build_ui.notice")
-	if comparison != null: comparison.visible = not lead
+		for key in stage_buttons: stage_buttons[key].visible = not special
+	if route_filter != null: route_filter.visible = not special
+	# P4c: the route filter is hidden for the lead chamber and saltworks; all their lines show.
+	if special and map != null: map.set_flow_filter("all")
+	elif not special and map != null and route_filter != null: map.set_flow_filter(str(View.value(route_filter)))
+	if notice != null:
+		notice.text = tr("location_study.build_ui.notice_saltworks") if sw else (tr("location_study.build_ui.notice_acid") if lead else tr("location_study.build_ui.notice"))
+	if comparison != null: comparison.visible = not special
 	if lead: stage_key = "lead"
-	elif stage_key == "lead": stage_key = "after"
+	elif sw: stage_key = "saltworks"
+	elif stage_key in ["lead", "saltworks"]: stage_key = "after"
 
 ## 「あなたの記録からの推定：硫酸になる割合 …」 or why there is none.
 static func lead_prediction_text(prediction: Dictionary) -> String:
@@ -390,23 +484,41 @@ static func lead_product_text(fraction: Variant) -> String:
 
 ## The comparison of the economy session as a stage of this screen (the
 ## sites come cheapest first when costed).
-static func lead_stage(compared: Dictionary) -> Dictionary:
+static func _economics_stage(compared: Dictionary, route_code: String) -> Dictionary:
 	var candidates := []
 	var best: Variant = null
 	for site: Dictionary in compared.get("sites", []):
-		var item := {"id": int(site.candidate_id), "x_m": float(site.x_m), "z_m": float(site.z_m), "route": "lead_chamber"}
+		var item := {"id": int(site.candidate_id), "x_m": float(site.x_m), "z_m": float(site.z_m), "route": route_code}
 		if site.get("unestimated", true):
 			item["unestimated"] = true
 		else:
 			item["total_cost_per_t"] = float(site.total_cost_per_t)
 			item["cost_groups"] = site.get("cost_groups", {})
+			if site.has("pond_area_m2"): item["pond_area_m2"] = float(site.pond_area_m2)
 			var flows := []
 			for transport: Dictionary in site.get("transport", []):
 				flows.append({"material": str(transport.material), "material_code": str(transport.get("material_code", "")), "kg_per_t": float(transport.get("kg_per_t", 0.0)), "distance_km": float(transport.distance_km), "cost_per_t": float(transport.cost_per_t), "direction": str(transport.get("direction", "incoming")), "points": transport.get("points", [])})
 			item["flows"] = flows
 			if best == null: best = item.id
 		candidates.append(item)
-	return {"candidates": candidates, "best_id": best, "best": null, "prediction": compared.get("prediction", {}), "product_acid_mass_fraction": compared.get("product_acid_mass_fraction"), "above_operating_limit": compared.get("above_operating_limit") == true, "lead": true}
+	return {"candidates": candidates, "best_id": best, "best": null}
+
+static func lead_stage(compared: Dictionary) -> Dictionary:
+	var stage := _economics_stage(compared, "lead_chamber")
+	stage["prediction"] = compared.get("prediction", {})
+	stage["product_acid_mass_fraction"] = compared.get("product_acid_mass_fraction")
+	stage["above_operating_limit"] = compared.get("above_operating_limit") == true
+	stage["lead"] = true
+	return stage
+
+static func saltworks_stage(compared: Dictionary) -> Dictionary:
+	var stage := _economics_stage(compared, "saltworks")
+	var unestimated := bool(compared.get("unestimated", false))
+	stage["saltworks"] = true
+	stage["unestimated"] = unestimated
+	stage["brine_analysis_day"] = compared.get("brine_analysis_day")
+	if unestimated: stage["missing_estimates"] = ["brine"]
+	return stage
 
 func _build_details(parent: Node) -> void:
 	var panel := View.panel(parent,tr("location_study.build_details.panel"),320)
@@ -566,14 +678,18 @@ func refresh() -> void:
 		if not routed.get("ok", false):
 			_show_error(routed)
 			return
-	if lead_mode() and not map_data.is_empty():
-		_refresh_lead(started)
+	if (lead_mode() or saltworks_mode()) and not map_data.is_empty():
+		if saltworks_mode(): _refresh_saltworks(started)
+		else: _refresh_lead(started)
 		return
 	var next: Dictionary = session.evaluate_known(options(), NotebookWorkspace.notebook)
 	if not next.get("ok",false):
 		_show_error(next)
 		return
 	map_data = next.get("map", {})
+	if saltworks_mode():
+		_refresh_saltworks(started)
+		return
 	if lead_mode():
 		_refresh_lead(started)
 		return
@@ -622,6 +738,25 @@ func _refresh_lead(started: int) -> void:
 	status.text = tr("location_study.refresh.status_text") % [costed, stage.candidates.size(), "%.1f" % acid_t] if costed > 0 else ""
 	print("location_study: lead chamber comparison computed in %d ms" % (Time.get_ticks_msec() - started))
 
+func _refresh_saltworks(started: int) -> void:
+	var compared: Dictionary = SandboxWorkspace.compare_saltworks_sites(saltworks_conditions())
+	map.set_data(map_data)
+	if not compared.get("ok", false):
+		result = {"ok": true, "map": map_data, "saltworks": {"candidates": [], "best_id": null, "saltworks": true}}
+		selected_id = -1
+		_render_stage()
+		explanation.text = ""
+		_show_error(compared)
+		return
+	status.theme_type_variation = "NoteLabel"
+	status.text = ""
+	var stage := saltworks_stage(compared)
+	result = {"ok": true, "map": map_data, "saltworks": stage, "economics_available": true}
+	if not _has_candidate(stage, selected_id): selected_id = _best_id(stage)
+	_render_stage()
+	explanation.text = tr("RUST_INDUSTRY_SALTWORKS_BRINE_UNESTIMATED") if bool(stage.get("unestimated", false)) else ""
+	print("location_study: saltworks comparison computed in %d ms" % (Time.get_ticks_msec() - started))
+
 func _best_id(stage: Dictionary) -> int:
 	return int(stage.best_id) if stage.get("best_id") != null else (int(stage.candidates[0].id) if not stage.get("candidates", []).is_empty() else -1)
 
@@ -659,6 +794,7 @@ func _render_stage() -> void:
 	_render_investment(_intake_quote)
 	_render_recovery_note(stage, item)
 	var lead: bool = stage.get("lead", false)
+	var sw: bool = stage.get("saltworks", false)
 	if item.is_empty():
 		selected_title.text = tr("location_study.render_stage.selected_title_text")
 		selected_total.text = tr("location_study.render_stage.selected_total_text")
@@ -679,16 +815,19 @@ func _render_stage() -> void:
 		# LOC1: the ammonia process without a recorded recovery: 「？」.
 		if item.get("unestimated", false):
 			selected_total.text = tr("location_study.render_stage.selected_total_text_2") % "？"
-			# CH1c-2: a lead chamber without a recorded conversion.
-			legend.text = lead_prediction_text(stage.get("prediction", {})) if lead else _unestimated_legend(stage, tr("location_study.render_stage.legend_unestimated"))
+			# CH1c-2: a lead chamber without a recorded conversion; SALT1c: saltworks without analysed brine.
+			if lead: legend.text = lead_prediction_text(stage.get("prediction", {}))
+			elif sw: legend.text = tr("RUST_INDUSTRY_SALTWORKS_BRINE_UNESTIMATED")
+			else: legend.text = _unestimated_legend(stage, tr("location_study.render_stage.legend_unestimated"))
 		return
 	selected_title.text = tr("location_study.render_stage.selected_title_text_3") % [int(item.id),_route_name(item),tr("location_study.render_stage.text") if int(item.id)==_best_id(stage) else "",float(item.x_m)/1000,float(item.z_m)/1000]
 	selected_total.text = tr("location_study.render_stage.selected_total_text_2") % whole_silver(float(item.total_cost_per_t))
 	chart.visible = true
 	chart.set_costs(item)
-	# The lead chamber's comparison has no energy ledger (raw materials,
-	# heat, waste and freight only).
-	energy.text = "" if lead else tr("location_study.render_stage.energy_text_2") % [float(item.energy_gj_per_t),float(item.co2_kg_per_t)]
+	# The lead chamber's comparison has no energy ledger; saltworks shows its pond area.
+	if sw: energy.text = tr("location_study.saltworks.pond_area") % Bar.area_text(float(item.get("pond_area_m2", 0.0)))
+	elif lead: energy.text = ""
+	else: energy.text = tr("location_study.render_stage.energy_text_2") % [float(item.energy_gj_per_t),float(item.co2_kg_per_t)]
 	var lines := PackedStringArray()
 	for flow: Dictionary in item.get("flows",[]):
 		lines.append(tr("location_study.render_stage.text_2") % [_material_name(str(flow.get("material",""))),Bar.grouped("%.1f" % float(flow.get("kg_per_t",0))),float(flow.get("distance_km",0)),whole_silver(float(flow.get("cost_per_t",0)))])
@@ -714,6 +853,7 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 	brine_note.visible = false
 	var estimate: Variant = stage.get("recovery_estimate_text")
 	var lead := bool(stage.get("lead", false))
+	var sw := bool(stage.get("saltworks", false))
 	if lead:
 		# CH1c-2: the estimate the lead chamber's costs use, or why none.
 		if not item.is_empty():
@@ -722,6 +862,9 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 			# ammonia process's note below).
 			limit_note.text = tr("location_study.render_stage.above_operating_limit_lead")
 			limit_note.visible = item.has("total_cost_per_t") and bool(stage.get("above_operating_limit", false))
+	elif sw:
+		if stage.get("unestimated", false) and not item.is_empty():
+			recovery_note.text = tr("RUST_INDUSTRY_SALTWORKS_BRINE_UNESTIMATED")
 	elif stage.get("unestimated", false) and (item.get("unestimated", false) or not item.get("unestimated_routes", []).is_empty()):
 		recovery_note.text = unestimated_text(stage)
 	elif str(item.get("route", "")) == "solvay" and item.has("total_cost_per_t") and estimate != null:
@@ -734,7 +877,7 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 		limit_note.text = "\n".join(limits)
 		limit_note.visible = not limits.is_empty()
 	recovery_note.visible = not recovery_note.text.is_empty()
-	if not lead and str(item.get("route", "")) == "solvay" and item.has("total_cost_per_t") and stage.get("brine_analysis_day") != null:
+	if not lead and (sw or str(item.get("route", "")) == "solvay") and item.has("total_cost_per_t") and stage.get("brine_analysis_day") != null:
 		brine_note.text = tr("location_study.render_stage.brine_analysis_note") % int(stage.brine_analysis_day)
 		brine_note.visible = true
 
@@ -755,6 +898,7 @@ static func whole_silver(value: float, signed: bool = false) -> String:
 
 func _route_name(item: Dictionary) -> String:
 	var code: Variant = item.get("route", View.value(route))
+	if code == "saltworks": return tr("RUST_INDUSTRY_ROUTE_SALTWORKS")
 	if code == "lead_chamber": return tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER")
 	return tr("location_study.build_controls.text_2") if code == "leblanc" else tr("location_study.build_controls.text_3")
 
@@ -815,17 +959,20 @@ func _render_intakes(item: Dictionary) -> void:
 
 ## A construction quote with the chosen intake; when that intake is not one
 ## of this site's choices (another site or design factor), the default.
-func quote_intake(candidate: int, factor: float, purification: Variant = null) -> Dictionary:
-	var quote := quote_at(candidate, factor, -1, purification)
+func quote_intake(candidate: int, factor: float, purification: Variant = null, saltworks_cfg: Variant = null) -> Dictionary:
+	var quote := quote_at(candidate, factor, -1, purification, saltworks_cfg)
 	if intake_node >= 0 and quote.get("ok", false) and intake_node != _default_node(quote):
 		for intake: Dictionary in quote.get("intakes", []):
 			if int(intake.node) == intake_node:
-				return quote_at(candidate, factor, intake_node, purification)
+				return quote_at(candidate, factor, intake_node, purification, saltworks_cfg)
 	return quote
 
-## The construction quote of the shown method at `candidate` (CH1c-2: the
-## lead chamber with its own quote).
-func quote_at(candidate: int, factor: float, intake: int, purification: Variant = null) -> Dictionary:
+## The construction quote of the shown method at `candidate` (CH1c-2: lead
+## chamber; SALT1c: saltworks).
+func quote_at(candidate: int, factor: float, intake: int, purification: Variant = null, saltworks_cfg: Variant = null) -> Dictionary:
+	if saltworks_mode():
+		var cfg: Dictionary = saltworks_cfg if saltworks_cfg is Dictionary else saltworks_conditions()
+		return SandboxWorkspace.quote_saltworks(candidate, cfg, factor, intake)
 	if lead_mode(): return SandboxWorkspace.quote_lead_chamber(candidate, lead_conditions(), factor, intake)
 	var method := str(selected().get("route", "leblanc" if View.value(route) == "leblanc" else "solvay"))
 	return SandboxWorkspace.quote_factory_conditions(candidate, method, selected_conditions(), factor, intake, purification)
@@ -836,6 +983,7 @@ static func _default_purification() -> Dictionary:
 		"lime_stoichiometric_ratio": 1.05,
 		"soda_stoichiometric_ratio": 1.05,
 		"settling_time_s": 21600.0,
+		"dissolved_salt": false,
 	}
 
 func select_intake(index: int) -> void:
@@ -896,11 +1044,12 @@ func request_construction() -> Dictionary:
 	var item := selected()
 	if item.is_empty(): return {"ok": false}
 	var lead := lead_mode()
-	var method := str(item.get("route", "leblanc" if View.value(route) == "leblanc" else "solvay"))
-	var solvay_purification := not lead and method == "solvay"
-	var adopted := lead_conditions() if lead else selected_conditions()
+	var sw := saltworks_mode()
+	var method := str(item.get("route", "saltworks" if sw else ("leblanc" if View.value(route) == "leblanc" else "solvay")))
+	var solvay_purification := not lead and not sw and method == "solvay"
+	var adopted := saltworks_conditions() if sw else (lead_conditions() if lead else selected_conditions())
 	var initial_purification: Variant = _default_purification() if solvay_purification else null
-	construction_quote = quote_intake(selected_id, capacity_factor, initial_purification)
+	construction_quote = quote_intake(selected_id, capacity_factor, initial_purification, adopted if sw else null)
 	if not construction_quote.get("ok", false):
 		_show_error(construction_quote)
 		return construction_quote
@@ -910,18 +1059,18 @@ func request_construction() -> Dictionary:
 	dialog.name = "FactoryConstructionConfirmation"
 	dialog.title = tr("location_study.build_details.button")
 	dialog.dialog_autowrap = true
-	# CH1c-2: the lead chamber's confirmation has more lines (its design).
-	dialog.max_size = Vector2i(820, 700) if lead else Vector2i(760, 680)
+	# CH1c-2 / SALT1c: custom columns for lead-chamber, saltworks and solvay controls.
+	dialog.max_size = Vector2i(820, 740) if (lead or sw) else Vector2i(760, 700)
 	# Keep dialog_text for accessibility, while the custom column adds a scale
 	# selector below the same approved confirmation text.
 	dialog.get_label().hide()
 	var content_scroll := ScrollContainer.new()
 	content_scroll.name = "ConstructionContentScroll"
-	content_scroll.custom_minimum_size = Vector2(640, 420) if solvay_purification else Vector2(600, 320)
+	content_scroll.custom_minimum_size = Vector2(640, 440) if (solvay_purification or sw) else Vector2(600, 320)
 	content_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	dialog.add_child(content_scroll)
 	var content := View.column(content_scroll)
-	content.custom_minimum_size.x = 592 if solvay_purification else 600
+	content.custom_minimum_size.x = 592 if (solvay_purification or sw) else 600
 	var message := View.label("", "", true)
 	content.add_child(message)
 	var initial_investment := View.label("", "MutedLabel", true)
@@ -935,24 +1084,24 @@ func request_construction() -> Dictionary:
 	picker.name = "FactoryCapacity"
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(picker)
-	var refresh_scales := func(purification_cfg: Variant) -> Dictionary:
+	var refresh_scales := func(purification_cfg: Variant, sw_cfg: Variant) -> Dictionary:
 		var chosen := picker.selected
 		picker.clear()
 		for factor: float in CAPACITY_FACTORS:
-			var variant: Dictionary = SandboxWorkspace.quote_lead_chamber(selected_id, adopted, factor) if lead else SandboxWorkspace.quote_factory_conditions(selected_id, method, adopted, factor, -1, purification_cfg)
+			var variant: Dictionary = SandboxWorkspace.quote_saltworks(selected_id, sw_cfg if sw_cfg is Dictionary else adopted, factor) if sw else (SandboxWorkspace.quote_lead_chamber(selected_id, adopted, factor) if lead else SandboxWorkspace.quote_factory_conditions(selected_id, method, adopted, factor, -1, purification_cfg))
 			if not variant.get("ok", false):
 				return variant
 			var index := picker.item_count
-			# CH1c-2: a lead chamber is rated by the sulfur it burns (the acid
-			# it makes is the records' estimate, not a quote).
 			if lead: picker.add_item(tr("location_study.request_construction.lead_chamber_scale") % [str(factor), Bar.mass_number(float(variant.sulfur_kg_per_day))])
-			elif variant.get("product_kg_per_day") == null: picker.add_item(tr("location_study.request_construction.scale_only") % [str(factor)])
-			else: picker.add_item(tr("location_study.request_construction.text") % [str(factor), Bar.mass_number(float(variant.product_kg_per_day))])
+			else:
+				var rated_kg: Variant = variant.get("wet_product_kg_per_day") if sw else variant.get("product_kg_per_day")
+				if rated_kg == null: picker.add_item(tr("location_study.request_construction.scale_only") % [str(factor)])
+				else: picker.add_item(tr("location_study.request_construction.text") % [str(factor), Bar.mass_number(float(rated_kg))])
 			picker.set_item_metadata(index, factor)
 			if chosen < 0 and is_equal_approx(factor, capacity_factor): picker.select(index)
 		if chosen >= 0 and chosen < picker.item_count: picker.select(chosen)
 		return {"ok": true}
-	var initial_scales: Dictionary = refresh_scales.call(initial_purification)
+	var initial_scales: Dictionary = refresh_scales.call(initial_purification, adopted)
 	if not initial_scales.get("ok", false):
 		dialog.queue_free()
 		_show_error(initial_scales)
@@ -968,6 +1117,27 @@ func request_construction() -> Dictionary:
 	var intake_warning_label := View.label("", "WarningLabel", true)
 	intake_warning_label.name = "FactoryIntakeNote"
 	content.add_child(intake_warning_label)
+	var sw_panel := {}
+	var sw_quote_label: Label = null
+	var sw_unanalysed_label: Label = null
+	var sw_error_label: Label = null
+	var update_saltworks_ref := [func() -> void: pass]
+	if sw:
+		sw_panel = _build_saltworks_condition_panel(content, "FactorySaltworks", adopted, func(): update_saltworks_ref[0].call())
+		sw_quote_label = View.label("", "MonoLabel", true)
+		sw_quote_label.name = "FactorySaltworksQuote"
+		sw_quote_label.visible = false
+		content.add_child(sw_quote_label)
+		sw_unanalysed_label = View.label(tr("location_study.saltworks.unanalysed_quote"), "WarningLabel", true)
+		sw_unanalysed_label.name = "FactorySaltworksUnanalysed"
+		sw_unanalysed_label.visible = false
+		content.add_child(sw_unanalysed_label)
+		sw_error_label = View.label("", "DangerLabel", true)
+		sw_error_label.name = "FactorySaltworksError"
+		sw_error_label.visible = false
+		content.add_child(sw_error_label)
+	var raw_salt_source: OptionButton = null
+	var raw_salt_desc: Label = null
 	var purification_method: OptionButton = null
 	var purification_inputs: VBoxContainer = null
 	var lime_ratio_spin: SpinBox = null
@@ -978,6 +1148,20 @@ func request_construction() -> Dictionary:
 	var settling_label: Label = null
 	var purification_unanalysed: Label = null
 	if solvay_purification:
+		var raw_salt_box := View.column(content)
+		raw_salt_box.name = "FactoryRawSaltSection"
+		raw_salt_box.add_child(View.label(tr("location_study.raw_salt.heading"), "SectionTitle"))
+		raw_salt_source = OptionButton.new()
+		raw_salt_source.name = "FactoryRawSaltSource"
+		raw_salt_source.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		View.add_option(raw_salt_source, tr("location_study.raw_salt.brine"), "brine")
+		View.add_option(raw_salt_source, tr("location_study.raw_salt.dissolve"), "dissolve")
+		raw_salt_source.select(0)
+		raw_salt_box.add_child(raw_salt_source)
+		raw_salt_desc = View.label(tr("location_study.raw_salt.dissolve_note"), "MutedLabel", true)
+		raw_salt_desc.name = "FactoryRawSaltDescription"
+		raw_salt_desc.visible = false
+		raw_salt_box.add_child(raw_salt_desc)
 		var purification_box := View.column(content)
 		purification_box.name = "FactoryPurificationSection"
 		purification_box.add_child(View.label(tr("location_study.purification.heading"), "SectionTitle"))
@@ -1037,16 +1221,23 @@ func request_construction() -> Dictionary:
 		purification_box.add_child(purification_unanalysed)
 	var current_purification := func() -> Variant:
 		if not solvay_purification or purification_method == null: return null
+		var dissolved := raw_salt_source != null and str(View.value(raw_salt_source)) == "dissolve"
 		if str(View.value(purification_method)) == "bypass":
-			return {"method": "bypass"}
+			return {"method": "bypass", "dissolved_salt": dissolved}
 		return {
 			"method": "lime_soda",
 			"lime_stoichiometric_ratio": lime_ratio_spin.value,
 			"soda_stoichiometric_ratio": soda_ratio_spin.value,
 			"settling_time_s": float(roundi(settling_spin.value)) * 3600.0,
+			"dissolved_salt": dissolved,
 		}
+	var current_saltworks := func() -> Variant:
+		if not sw or sw_panel.is_empty(): return null
+		return sw_panel.read.call()
 	var sync_purification_labels := func() -> void:
 		if not solvay_purification or purification_method == null: return
+		var dissolved := raw_salt_source != null and str(View.value(raw_salt_source)) == "dissolve"
+		if raw_salt_desc != null: raw_salt_desc.visible = dissolved
 		purification_inputs.visible = str(View.value(purification_method)) == "lime_soda"
 		lime_ratio_label.text = tr("location_study.purification.lime_ratio").replace("{倍率}", "%.2f" % lime_ratio_spin.value)
 		soda_ratio_label.text = tr("location_study.purification.soda_ratio").replace("{倍率}", "%.2f" % soda_ratio_spin.value)
@@ -1055,21 +1246,49 @@ func request_construction() -> Dictionary:
 	var show_quote := func():
 		dialog.get_ok_button().disabled = not construction_quote.get("ok", false)
 		if not construction_quote.get("ok", false):
-			_show_error(construction_quote)
+			if sw and sw_error_label != null:
+				initial_investment.visible = false
+				insufficient.visible = false
+				intake_heading.visible = false
+				intakes.visible = false
+				intake_warning_label.visible = false
+				sw_quote_label.visible = false
+				sw_unanalysed_label.visible = false
+				sw_error_label.text = str(construction_quote.get("error", {}).get("message", ""))
+				sw_error_label.visible = true
+			else:
+				_show_error(construction_quote)
 			return
-		initial_investment.text = investment_text(construction_quote)
-		var c_cost: Variant = construction_quote.get("construction_cost")
-		insufficient.visible = c_cost != null and int(c_cost) > int(Bar.read_state(self).get("funds", 0))
-		_render_investment(construction_quote)
 		var brine_est := bool(construction_quote.get("brine_estimated", true))
+		initial_investment.visible = not sw or brine_est
+		initial_investment.text = investment_text(construction_quote) if initial_investment.visible else ""
+		var c_cost: Variant = construction_quote.get("construction_cost")
+		insufficient.visible = initial_investment.visible and c_cost != null and int(c_cost) > int(Bar.read_state(self).get("funds", 0))
+		_render_investment(construction_quote)
 		fill_intakes(intakes, construction_quote)
-		intake_heading.visible = brine_est
+		intake_heading.visible = brine_est and (not sw or intakes.item_count > 0)
 		intakes.visible = brine_est and intakes.item_count > 0
 		intake_warning_label.text = intake_warning(construction_quote, intakes.selected) if brine_est else ""
 		intake_warning_label.visible = not intake_warning_label.text.is_empty()
 		if purification_unanalysed != null:
 			purification_unanalysed.visible = not brine_est
-		if lead:
+		if sw:
+			sw_error_label.visible = false
+			sw_unanalysed_label.visible = not brine_est
+			if brine_est:
+				var dry_frac: Variant = construction_quote.get("dry_nacl_fraction")
+				var dry_pct := ("%.1f" % (float(dry_frac) * 100.0)) if dry_frac != null else "？"
+				sw_quote_label.text = "\n".join([
+					tr("location_study.saltworks.design_output") % Bar.mass_text(float(construction_quote.get("wet_product_kg_per_day", 0.0))),
+					tr("location_study.saltworks.pond_area") % Bar.area_text(float(construction_quote.get("pond_area_m2", 0.0))),
+					tr("location_study.saltworks.dry_nacl_estimate") % dry_pct,
+				])
+				sw_quote_label.visible = true
+			else:
+				sw_quote_label.visible = false
+			dialog.dialog_text = _construction_text(item, construction_quote)
+			message.text = dialog.dialog_text
+		elif lead:
 			dialog.dialog_text = _construction_text(item, construction_quote) + "\n" + lead_design_text(construction_quote)
 			message.text = dialog.dialog_text + "\n" + lead_prediction_text(construction_quote.get("prediction", {}))
 		else:
@@ -1077,21 +1296,27 @@ func request_construction() -> Dictionary:
 			message.text = dialog.dialog_text + "\n" + recovery_value.text + "\n" + preheater_prediction.text
 	var update_quote := func(index: int):
 		capacity_factor = float(picker.get_item_metadata(index))
-		construction_quote = quote_intake(selected_id, capacity_factor, current_purification.call())
+		construction_quote = quote_intake(selected_id, capacity_factor, current_purification.call(), current_saltworks.call())
 		show_quote.call()
 	var update_intake := func(index: int):
 		intake_node = int(intakes.get_item_metadata(index))
-		construction_quote = quote_intake(selected_id, capacity_factor, current_purification.call())
+		construction_quote = quote_intake(selected_id, capacity_factor, current_purification.call(), current_saltworks.call())
 		show_quote.call()
 	var update_purification := func() -> void:
 		sync_purification_labels.call()
 		var pur_cfg: Variant = current_purification.call()
-		refresh_scales.call(pur_cfg)
-		construction_quote = quote_intake(selected_id, capacity_factor, pur_cfg)
+		refresh_scales.call(pur_cfg, current_saltworks.call())
+		construction_quote = quote_intake(selected_id, capacity_factor, pur_cfg, current_saltworks.call())
+		show_quote.call()
+	update_saltworks_ref[0] = func() -> void:
+		var sw_cfg: Variant = current_saltworks.call()
+		refresh_scales.call(current_purification.call(), sw_cfg)
+		construction_quote = quote_intake(selected_id, capacity_factor, current_purification.call(), sw_cfg)
 		show_quote.call()
 	picker.item_selected.connect(update_quote)
 	intakes.item_selected.connect(update_intake)
 	if solvay_purification:
+		raw_salt_source.item_selected.connect(func(_index): update_purification.call())
 		purification_method.item_selected.connect(func(_index): update_purification.call())
 		for spin: SpinBox in [lime_ratio_spin, soda_ratio_spin, settling_spin]:
 			spin.value_changed.connect(func(_val): update_purification.call())
@@ -1104,14 +1329,14 @@ func request_construction() -> Dictionary:
 		var chosen_intake := int(intakes.get_item_metadata(intakes.selected)) if intakes.selected >= 0 else -1
 		var factor := float(picker.get_item_metadata(picker.selected))
 		var chosen_purification: Variant = current_purification.call()
-		var built: Dictionary = SandboxWorkspace.build_lead_chamber(candidate, adopted, factor, chosen_intake) if lead else SandboxWorkspace.build_factory_conditions(candidate, method, adopted, factor, chosen_intake, chosen_purification)
+		var built: Dictionary = SandboxWorkspace.build_saltworks(candidate, current_saltworks.call(), factor, chosen_intake) if sw else (SandboxWorkspace.build_lead_chamber(candidate, adopted, factor, chosen_intake) if lead else SandboxWorkspace.build_factory_conditions(candidate, method, adopted, factor, chosen_intake, chosen_purification))
 		if built.get("ok", false):
 			status.text = tr("location_study.request_construction.status_text") % [_route_name(item), int(built.get("start_day", SandboxWorkspace.state().day + 1))]
 		else: _show_error(built)
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(760, 660) if lead else (Vector2i(680, 660) if solvay_purification else Vector2i(640, 600)))
+	dialog.popup_centered(Vector2i(760, 680) if (lead or sw) else (Vector2i(680, 680) if solvay_purification else Vector2i(640, 600)))
 	return quote
 
 func _construction_text(item: Dictionary, quote: Dictionary) -> String:

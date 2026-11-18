@@ -657,6 +657,58 @@ impl World {
             Some(prices),
         )?)
     }
+    /// SALT1c: Player-knowledge construction quote for Solvay, allowing `dissolved_salt`
+    /// (`merchant_dissolved_salt_design`, public per SALT1b-3 without lake analysis).
+    #[allow(clippy::too_many_arguments)]
+    pub fn quote_factory_known_with_salt(
+        &self,
+        number: RegionNumber,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+        purification: Option<PurificationSettings>,
+        dissolved_salt: bool,
+    ) -> Result<chemifacta_economy::regional::KnownFactoryQuote> {
+        self.factory_allowed(number)?;
+        let prices = self.merchant_prices(number)?;
+        let state = self.region(number)?;
+        Ok(state.industry.quote_build_known_with_salt(
+            &state.region,
+            candidate,
+            route,
+            settings,
+            size,
+            design_factor,
+            intake,
+            purification,
+            dissolved_salt,
+            Some(prices),
+        )?)
+    }
+    /// SALT1c (LOC2): Player-knowledge construction quote for a saltworks.
+    pub fn quote_factory_saltworks(
+        &self,
+        number: RegionNumber,
+        candidate: NodeId,
+        conditions: chemifacta_economy::regional::SaltworksConditions,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+    ) -> Result<chemifacta_economy::regional::KnownFactoryQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state.industry.quote_saltworks_known(
+            &state.region,
+            candidate,
+            conditions,
+            size,
+            design_factor,
+            intake,
+        )?)
+    }
     /// PROC5c boundary build helper passing caller-selected `PurificationSettings`.
     #[allow(clippy::too_many_arguments)] // build_factory_intake plus purification settings.
     pub fn build_factory_purification(
@@ -664,26 +716,52 @@ impl World {
         number: RegionNumber,
         candidate: NodeId,
         route: SodaRoute,
-        mut settings: SodaSettings,
+        settings: SodaSettings,
         size: FactorySize,
         design_factor: f64,
         intake: Option<NodeId>,
         purification: Option<PurificationSettings>,
     ) -> Result<u64> {
+        self.build_factory_purification_with_salt(
+            number,
+            candidate,
+            route,
+            settings,
+            size,
+            design_factor,
+            intake,
+            purification,
+            false,
+        )
+    }
+    /// SALT1c: Boundary build helper passing caller-selected `PurificationSettings`
+    /// and `dissolved_salt`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn build_factory_purification_with_salt(
+        &mut self,
+        number: RegionNumber,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+        purification: Option<PurificationSettings>,
+        dissolved_salt: bool,
+    ) -> Result<u64> {
         self.factory_allowed(number)?;
         let prices = self.merchant_prices(number)?;
         self.with_region(number, |region, industry, economy| {
-            industry.apply_purification(region, route, &mut settings, purification)?;
-            Ok(industry.build_design_in(
+            Ok(industry.build_with_purification_and_salt_in(
                 region,
                 candidate,
-                FactoryDesign::Soda {
-                    route,
-                    settings: Box::new(settings),
-                },
+                route,
+                settings,
                 size,
                 design_factor,
                 intake,
+                purification,
+                dissolved_salt,
                 Some(prices),
                 economy,
                 ledger_region(number),
@@ -717,6 +795,17 @@ impl World {
             prices,
             conversion,
         )?)
+    }
+    /// SALT1c (LOC2): Compare candidate sites for a saltworks on analyzed brine.
+    pub fn compare_saltworks_sites(
+        &self,
+        number: RegionNumber,
+        conditions: chemifacta_economy::regional::SaltworksConditions,
+    ) -> Result<chemifacta_economy::regional::SaltworksComparison> {
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .compare_saltworks_sites(&state.region, conditions)?)
     }
     /// CH1b: the quote of any factory design in region `number`
     /// (`quote_factory_intake` for a general design).

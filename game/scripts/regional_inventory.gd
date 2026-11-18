@@ -135,7 +135,23 @@ func refresh() -> void:
 				reasons.add_child(View.label(str(line[0]), str(line[1]), true))
 		if id != selected_factory: continue
 		factory_details.add_child(View.label(tr("regional_inventory.refresh.label") % [float(factory.get("x_m", 0))/1000.0, float(factory.get("z_m", 0))/1000.0], "MonoLabel"))
-		factory_details.add_child(View.label(tr("regional_inventory.refresh.label_2") % [Formula.format_formula(str(factory.get("component", "Na2CO3")), 0), quantity(float(factory.get("product_kg_per_day", 0)))], "MonoLabel", true))
+		var f_method := str(factory.get("method_code", ""))
+		if f_method == "saltworks":
+			if bool(factory.get("has_actual_operation", false)) and factory.get("salt_kg_per_day") != null:
+				for entry: Array in [
+					["FactorySaltOutput_%d", "regional_inventory.saltworks.salt_per_day", float(factory.get("salt_kg_per_day", 0.0))],
+					["FactorySaltBittern_%d", "regional_inventory.saltworks.bittern_per_day", float(factory.get("bittern_kg_per_day", 0.0))],
+					["FactorySaltGypsum_%d", "regional_inventory.saltworks.gypsum_per_day", float(factory.get("gypsum_kg_per_day", 0.0))],
+				]:
+					var sw_line := View.label(tr(str(entry[1])) % quantity(float(entry[2])), "MonoLabel", true)
+					sw_line.name = str(entry[0]) % id
+					factory_details.add_child(sw_line)
+			if factory.get("pond_area_m2") != null:
+				var pond_line := View.label(tr("regional_inventory.saltworks.pond_area") % Bar.area_text(float(factory.pond_area_m2)), "MonoLabel", true)
+				pond_line.name = "FactorySaltPondArea_%d" % id
+				factory_details.add_child(pond_line)
+		else:
+			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_2") % [Formula.format_formula(str(factory.get("component", "Na2CO3")), 0), quantity(float(factory.get("product_kg_per_day", 0)))], "MonoLabel", true))
 		# CH1c-2: where a sulfate works takes its next acid.
 		var acid_line := acid_supply_text(factory.get("acid_supply"), RegionWorkspace.city_name(shown_region()))
 		if not acid_line.is_empty():
@@ -211,7 +227,9 @@ func refresh() -> void:
 			acid_row.name = "WarehouseAcid"
 			warehouse_rows.add_child(acid_row)
 		else:
-			warehouse_rows.add_child(View.label("%s  %s  %s" % [Formula.format_formula(component, 0), quantity(float(lot.get("mass_kg", 0))), quality], "MonoLabel", true))
+			var wh_row := View.label("%s  %s  %s" % [component_name(component, str(lot.get("label", ""))), quantity(float(lot.get("mass_kg", 0))), quality], "MonoLabel", true)
+			if component == "NaCl": wh_row.name = "WarehouseSalt"
+			warehouse_rows.add_child(wh_row)
 		var button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_market.bind(component))
 		button.name = "WarehouseSell_" + component
 		if component == "Na2CO3":
@@ -228,11 +246,11 @@ func refresh() -> void:
 	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)
-		status.text = tr("regional_inventory.refresh.status_text") % [Formula.format_formula(str(receipt.component), 0), quantity(float(receipt.mass_kg)), Bar.money(int(receipt.amount))]
+		status.text = tr("regional_inventory.refresh.status_text") % [component_name(str(receipt.component)), quantity(float(receipt.mass_kg)), Bar.money(int(receipt.amount))]
 	var export_receipt: Variant = _latest_sale(true)
 	if export_receipt is Dictionary and JSON.stringify(export_receipt) != _export_receipt:
 		_export_receipt = JSON.stringify(export_receipt)
-		status.text = tr("regional_inventory.refresh.status_text_2") % [Formula.format_formula(str(export_receipt.component), 0), quantity(float(export_receipt.mass_kg)), Bar.grouped(str(int(export_receipt.amount)))]
+		status.text = tr("regional_inventory.refresh.status_text_2") % [component_name(str(export_receipt.component)), quantity(float(export_receipt.mass_kg)), Bar.grouped(str(int(export_receipt.amount)))]
 
 func shown_region() -> int:
 	return fixed_region if fixed_region > 0 else RegionWorkspace.region
@@ -356,7 +374,7 @@ func sell_market(component: String) -> Dictionary:
 	dialog.title = tr("regional_inventory.refresh.button")
 	dialog.dialog_autowrap = true
 	dialog.max_size = Vector2i(760, 480)
-	dialog.dialog_text = tr("regional_inventory.sell_market.dialog_dialog_text") % [Formula.format_formula(str(quote.component), 0), quantity(float(quote.mass_kg.value)), RegionWorkspace.city_name(shown_region()), Bar.money(int(quote.amount)), "%.2f%%" % (float(quote.purity.value)*100), int(quote.transport_days)]
+	dialog.dialog_text = tr("regional_inventory.sell_market.dialog_dialog_text") % [component_name(str(quote.component)), quantity(float(quote.mass_kg.value)), RegionWorkspace.city_name(shown_region()), Bar.money(int(quote.amount)), "%.2f%%" % (float(quote.purity.value)*100), int(quote.transport_days)]
 	dialog.get_ok_button().text = tr("regional_inventory.refresh.button")
 	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
 	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
@@ -370,7 +388,14 @@ func sell_market(component: String) -> Dictionary:
 	dialog.popup_centered(Vector2i(640, 200))
 	return quote
 
+static func component_name(component: String, fallback: String = "") -> String:
+	if component == "NaCl":
+		return fallback if not fallback.is_empty() else str(TranslationServer.translate("RUST_REGIONAL_MATERIAL_SALT"))
+	return Formula.format_formula(component, 0)
+
+
 static func method_name(method: String) -> String:
+	if method in ["saltworks", "Saltworks"]: return str(TranslationServer.translate("RUST_INDUSTRY_ROUTE_SALTWORKS"))
 	if method == "lead_chamber": return str(TranslationServer.translate("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER"))
 	return str(TranslationServer.translate("regional_inventory.method_name.text")) if method in ["solvay", "Solvay", "ammonia"] else str(TranslationServer.translate("regional_inventory.method_name.text_2"))
 

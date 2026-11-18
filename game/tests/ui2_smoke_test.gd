@@ -428,6 +428,8 @@ func run() -> void:
 	check(rel_purify == lines_purify, "reloaded ammonia purified lines match")
 	check(rel_bypass == lines_bypass, "reloaded ammonia bypass lines match")
 	check(rel_sulfate == lines_sulfate, "reloaded sulfate lines match")
+	check(inv_reloaded.method_name("saltworks") == tr("RUST_INDUSTRY_ROUTE_SALTWORKS"), "saltworks factory label uses catalog route")
+	check(inv_reloaded.component_name("NaCl") == tr("RUST_REGIONAL_MATERIAL_SALT"), "warehouse salt label uses catalog name")
 
 	print("UI2 PASS %d checks" % checks if failures == 0 else "FAIL: UI2 %d/%d" % [failures, checks])
 	quit(0 if failures == 0 else 1)

@@ -48,8 +48,9 @@ pub(crate) fn cargo_label(cargo: &str) -> &'static str {
         "recovered_hydrochloric_acid" => {
             crate::translation::source("RUST_REGIONAL_MATERIAL_RECOVERED_ACID")
         }
-        // Only the two kinds above can enter inter-region freight (W1:
-        // factory product, retained acid, or a depot of received lots).
+        "salt" => crate::translation::source("RUST_REGIONAL_MATERIAL_SALT"),
+        // Only the factory products / depot lots above can enter inter-region
+        // freight.
         _ => crate::translation::source("RUST_PLANET_CARGO_OTHER"),
     }
 }

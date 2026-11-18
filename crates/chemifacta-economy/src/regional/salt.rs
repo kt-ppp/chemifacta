@@ -1036,9 +1036,133 @@ pub(super) fn saltworks_equipment_count(
         + installation.vessels
 }
 
+/// SALT1c (LOC2): player-knowledge cost estimate for a saltworks candidate,
+/// per tonne of halite NaCl(s), with PILOT baseline pond area (1.0).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SaltworksSiteEstimate {
+    pub costs: BTreeMap<String, f64>,
+    pub total_cost_per_t: f64,
+    pub pond_area_m2: f64,
+    pub halite_kg_per_day: f64,
+    pub wet_product_kg_per_day: f64,
+    pub dry_nacl_fraction: Option<f64>,
+    pub transport: Vec<chemifacta_industry::TransportContribution>,
+    pub logistics: chemifacta_logistics::SiteEvaluation,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SaltworksSite {
+    pub site: NodeId,
+    pub position: chemifacta_world::Position,
+    pub estimate: Option<SaltworksSiteEstimate>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SaltworksComparison {
+    pub sites: Vec<SaltworksSite>,
+    pub rejected: Vec<NodeId>,
+    pub brine_analysis_day: Option<u64>,
+}
+
+/// SALT1c: wet product rate and dry NaCl fraction from a saltworks design's
+/// memoized plan (returns None only before planning, never reads true lake).
+pub fn saltworks_quote_metrics(
+    design: &SaltworksDesign,
+    size: FactorySize,
+) -> Result<(f64, Option<f64>)> {
+    let plan = saltworks_plan(design, size)?;
+    Ok((
+        plan.metrics.product_kg_per_day,
+        plan.metrics.dry_nacl_fraction,
+    ))
+}
+
+/// Shared saltworks solve + installation sizing from an arbitrary brine `Stock`
+/// (either live lake brine or player-analyzed survey brine).
+pub(super) fn saltworks_quote_for_stock(
+    region: &Region,
+    natural_stock: &Stock,
+    conditions: &chemifacta_industry::saltworks::SaltworksConditions,
+    size: FactorySize,
+    design_factor: f64,
+) -> Result<(SolvedDesign, SaltworksDesign)> {
+    conditions.validate().map_err(error)?;
+    capacity::validate_capacity_factor(design_factor)?;
+    let capital = chemifacta_industry::saltworks::SaltworksCapital::bundled()?;
+    let ratio = match size {
+        FactorySize::Pilot => 1.0,
+        FactorySize::Industry => capital.industry_ratio,
+    };
+    let climate = region_climate(region);
+    let mut design = SaltworksDesign {
+        conditions: *conditions,
+        feed_water_kg_per_day: capital.feed_water_kg_per_day(ratio, design_factor),
+        annual_evaporation_mm: climate.annual_evaporation_mm,
+        annual_precipitation_mm: climate.annual_precipitation_mm,
+        ambient_temperature_k: climate.ambient_temperature_k.0,
+        brine: brine_per_tonne_water(natural_stock)?,
+        installation: chemifacta_industry::saltworks::SaltworksInstallation {
+            pan_area_m2: 0.0,
+            dryer_area_m2: 0.0,
+            pond_area_m2: 0.0,
+            vessels: 0,
+            construction_silver: 0,
+            crew: 0,
+        },
+    };
+    let plan = saltworks_plan(&design, size)?;
+    design.installation = capital.installation(
+        saltworks_model()?,
+        &plan,
+        size.dimensions_scaled(design_factor)?,
+    )?;
+    Ok((SolvedDesign::saltworks_from(plan)?, design))
+}
+
+fn saltworks_process_costs(
+    plan: &chemifacta_industry::saltworks::SaltworksPlan,
+    costs: &Costs,
+) -> Result<BTreeMap<String, f64>> {
+    let mut out = BTreeMap::new();
+    for load in &plan.loads {
+        match load.port.as_str() {
+            chemifacta_industry::saltworks::BRINE_PORT => {
+                let mut h2o = 0.0;
+                let mut salts = 0.0;
+                for (species, kg) in &load.species_kg_per_t_product {
+                    if Chemical::from_species(species)?.formula() == "H2O" {
+                        h2o += kg;
+                    } else {
+                        salts += kg;
+                    }
+                }
+                *out.entry("raw:brine".into()).or_default() +=
+                    h2o * costs.water_per_kg + salts * costs.brine_salt_per_kg;
+            }
+            chemifacta_industry::saltworks::WASH_WATER_PORT => {
+                *out.entry("raw:water".into()).or_default() +=
+                    load.mass_kg_per_t_product * costs.water_per_kg;
+            }
+            chemifacta_industry::saltworks::FUEL_PORT => {
+                *out.entry("fuel:carbon".into()).or_default() +=
+                    load.mass_kg_per_t_product * costs.carbon_per_kg;
+            }
+            chemifacta_industry::saltworks::GYPSUM_PORT => {
+                *out.entry("waste:solid".into()).or_default() +=
+                    load.mass_kg_per_t_product * costs.solid_waste_per_kg;
+            }
+            chemifacta_industry::saltworks::BITTERN_PORT
+            | chemifacta_industry::saltworks::WASH_EFFLUENT_PORT => {
+                *out.entry("waste:liquid".into()).or_default() +=
+                    load.mass_kg_per_t_product * costs.liquid_waste_per_kg;
+            }
+            _ => {}
+        }
+    }
+    Ok(out)
+}
+
 impl RegionalIndustry {
-    /// SALT1b-2: the plan and design of a saltworks of `size` and
-    /// `design_factor` on this region's lake brine at `conditions`.
     pub(super) fn saltworks_quote(
         &self,
         region: &Region,
@@ -1056,36 +1180,136 @@ impl RegionalIndustry {
         {
             return Err(RegionalError::MissingSource(Material::Brine));
         }
-        let capital = chemifacta_industry::saltworks::SaltworksCapital::bundled()?;
-        let ratio = match size {
-            FactorySize::Pilot => 1.0,
-            FactorySize::Industry => capital.industry_ratio,
-        };
         let lake = self.lake_brine_view(region)?;
-        let climate = region_climate(region);
-        let mut design = SaltworksDesign {
-            conditions: *conditions,
-            feed_water_kg_per_day: capital.feed_water_kg_per_day(ratio, design_factor),
-            annual_evaporation_mm: climate.annual_evaporation_mm,
-            annual_precipitation_mm: climate.annual_precipitation_mm,
-            ambient_temperature_k: climate.ambient_temperature_k.0,
-            brine: brine_per_tonne_water(&natural_brine(&lake.liquor)?)?,
-            installation: chemifacta_industry::saltworks::SaltworksInstallation {
-                pan_area_m2: 0.0,
-                dryer_area_m2: 0.0,
-                pond_area_m2: 0.0,
-                vessels: 0,
-                construction_silver: 0,
-                crew: 0,
-            },
+        saltworks_quote_for_stock(
+            region,
+            &natural_brine(&lake.liquor)?,
+            conditions,
+            size,
+            design_factor,
+        )
+    }
+    /// SALT1c (LOC2): Compare candidate sites for a saltworks using ONLY
+    /// player-analyzed brine (`DissolvedComponentMgPerWaterLiter`). Without a
+    /// complete 4-salt analysis, returns candidate locations with `estimate: None`
+    /// and never reads true lake water. Returns [`RegionalError::NoSalt`] when
+    /// the analyzed brine and `conditions` crystallize no halite.
+    pub fn compare_saltworks_sites(
+        &self,
+        region: &Region,
+        conditions: chemifacta_industry::saltworks::SaltworksConditions,
+    ) -> Result<SaltworksComparison> {
+        self.check_region(region)?;
+        conditions.validate().map_err(error)?;
+        let topology = self.planning_topology(region)?;
+        if !topology
+            .terminals
+            .iter()
+            .any(|t| t.material == Material::Brine && t.known(region.knowledge()))
+        {
+            return Ok(SaltworksComparison {
+                sites: Vec::new(),
+                rejected: topology.candidates,
+                brine_analysis_day: None,
+            });
+        }
+        let Some((stock, day)) = brine::analyzed_brine_stock(region)? else {
+            let mut sites = Vec::new();
+            let mut rejected = Vec::new();
+            for &candidate in &topology.candidates {
+                match Self::check_candidate_topology(region, &topology, candidate) {
+                    Ok(()) => sites.push(SaltworksSite {
+                        site: candidate,
+                        position: topology.network.nodes()[&candidate].position,
+                        estimate: None,
+                    }),
+                    Err(RegionalError::SiteTooLow) => rejected.push(candidate),
+                    Err(e) => return Err(e),
+                }
+            }
+            return Ok(SaltworksComparison {
+                sites,
+                rejected,
+                brine_analysis_day: None,
+            });
         };
-        let plan = saltworks_plan(&design, size)?;
-        design.installation = capital.installation(
-            saltworks_model()?,
-            &plan,
-            size.dimensions_scaled(design_factor)?,
-        )?;
-        Ok((SolvedDesign::saltworks_from(plan)?, design))
+        let (solved, design) =
+            saltworks_quote_for_stock(region, &stock, &conditions, FactorySize::Pilot, 1.0)?;
+        let sw_plan = solved
+            .saltworks
+            .as_ref()
+            .ok_or_else(|| error("saltworks without a plan"))?;
+        let costs_table = bundled_costs()?;
+        let base_costs = saltworks_process_costs(sw_plan, costs_table)?;
+        let evaluator = Evaluator {
+            network: &topology.network,
+            catalog: &topology.catalog,
+            knowledge: region.knowledge(),
+            terminals: &topology.terminals,
+            costs: costs_table,
+            product_t_per_day: sw_plan.metrics.halite_kg_per_day / 1000.0,
+        };
+        let mut sites = Vec::new();
+        let mut rejected = Vec::new();
+        for &candidate in &topology.candidates {
+            match Self::check_candidate_topology(region, &topology, candidate) {
+                Ok(()) => {}
+                Err(RegionalError::SiteTooLow) => {
+                    rejected.push(candidate);
+                    continue;
+                }
+                Err(e) => return Err(e),
+            }
+            let (position, transport, logistics) =
+                match evaluator.evaluate_demands(&sw_plan.demands, candidate) {
+                    Ok(v) => v,
+                    Err(chemifacta_industry::IndustryError::Logistics(
+                        chemifacta_logistics::LogisticsError::NoRoute,
+                    )) => {
+                        rejected.push(candidate);
+                        continue;
+                    }
+                    Err(e) => return Err(e.into()),
+                };
+            let mut site_costs = base_costs.clone();
+            for t in &transport {
+                *site_costs
+                    .entry(format!("transport:{:?}", t.demand.material))
+                    .or_default() += t.cost_per_t;
+            }
+            let total_cost_per_t: f64 = site_costs.values().sum();
+            ensure(total_cost_per_t.is_finite(), "saltworks cost overflow")?;
+            sites.push(SaltworksSite {
+                site: candidate,
+                position,
+                estimate: Some(SaltworksSiteEstimate {
+                    costs: site_costs,
+                    total_cost_per_t,
+                    pond_area_m2: design.installation.pond_area_m2,
+                    halite_kg_per_day: sw_plan.metrics.halite_kg_per_day,
+                    wet_product_kg_per_day: sw_plan.metrics.product_kg_per_day,
+                    dry_nacl_fraction: sw_plan.metrics.dry_nacl_fraction,
+                    transport,
+                    logistics,
+                }),
+            });
+        }
+        sites.sort_by(|a, b| {
+            let ca = a
+                .estimate
+                .as_ref()
+                .map_or(f64::INFINITY, |e| e.total_cost_per_t);
+            let cb = b
+                .estimate
+                .as_ref()
+                .map_or(f64::INFINITY, |e| e.total_cost_per_t);
+            ca.total_cmp(&cb).then(a.site.cmp(&b.site))
+        });
+        Ok(SaltworksComparison {
+            sites,
+            rejected,
+            brine_analysis_day: Some(day),
+        })
     }
 }
 

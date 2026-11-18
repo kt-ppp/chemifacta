@@ -455,3 +455,129 @@ fn a_pre_salt1b2_save_buys_merchant_salt_and_keeps_its_stock() {
     assert!(a.len() > b.len());
     assert_eq!(a[..b.len()], b[..]);
 }
+
+#[test]
+fn wet_traditional_and_dry_saltworks_sell_at_city_market_while_orders_stay_dry() {
+    let mut region = surveyed(Region::generate(0x4348454d).unwrap());
+    let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+    let mut account = account();
+    let candidate = city_candidate(&region);
+
+    let wet_id = runtime
+        .build_design_in(
+            &mut region,
+            candidate,
+            FactoryDesign::Saltworks(SaltworksConditions::traditional()),
+            FactorySize::Pilot,
+            0.25,
+            None,
+            None,
+            &mut account,
+            chemifacta_economy::LedgerRegion::HOME,
+        )
+        .unwrap();
+    let dry_id = runtime
+        .build_design_in(
+            &mut region,
+            candidate,
+            FactoryDesign::Saltworks(SaltworksConditions::improved(0.85)),
+            FactorySize::Pilot,
+            0.25,
+            None,
+            None,
+            &mut account,
+            chemifacta_economy::LedgerRegion::HOME,
+        )
+        .unwrap();
+    for _ in 0..4 {
+        runtime.advance_day(&mut region, &mut account).unwrap();
+        audit(&runtime, &region);
+    }
+
+    let wet_lot = runtime.warehouse_vessel(wet_id).unwrap();
+    let dry_lot = runtime.warehouse_vessel(dry_id).unwrap();
+    assert!(
+        wet_lot
+            .inventory
+            .iter()
+            .any(|a| a.formula == "H2O" && a.phase == chemifacta_lab::Phase::Liquid && a.mol > 0.0)
+    );
+    assert!(
+        !dry_lot
+            .inventory
+            .iter()
+            .any(|a| a.formula == "H2O" && a.mol > 0.0)
+    );
+
+    let wet_quote = account.market_quote("NaCl", &wet_lot).unwrap();
+    let dry_quote = account.market_quote("NaCl", &dry_lot).unwrap();
+    assert!(wet_quote.mass_kg.standard_uncertainty > 0.0);
+    assert!(wet_quote.purity.standard_uncertainty > 0.0);
+    assert!(wet_quote.amount > 0 && dry_quote.amount > 0);
+
+    // Extra liquid water adds zero payment (halite only is valued).
+    let mut diluted = wet_lot.clone();
+    diluted.inventory.push(chemifacta_lab::ChemicalAmount {
+        formula: "H2O".into(),
+        phase: chemifacta_lab::Phase::Liquid,
+        mol: 5_000.0,
+    });
+    let diluted_quote = account.market_quote("NaCl", &diluted).unwrap();
+    let paid_kg_wet = wet_quote.mass_kg.value * wet_quote.quality_coefficient;
+    let paid_kg_diluted = diluted_quote.mass_kg.value * diluted_quote.quality_coefficient;
+    assert!((paid_kg_wet - paid_kg_diluted).abs() < wet_quote.mass_kg.maximum_error * 2.0 + 1.0);
+
+    // Pure liquid water without solid NaCl still fails.
+    let mut water_only = chemifacta_lab::Vessel::empty(wet_lot.spec.clone());
+    water_only.inventory.push(chemifacta_lab::ChemicalAmount {
+        formula: "H2O".into(),
+        phase: chemifacta_lab::Phase::Liquid,
+        mol: 100.0,
+    });
+    assert!(matches!(
+        account.market_quote("NaCl", &water_only),
+        Err(chemifacta_economy::EconomyError::Inspection(
+            chemifacta_challenge::ChallengeError::NotDrySolid
+        ))
+    ));
+
+    // Order submission ("bitterness-free salt" challenge / M6) stays strictly dry.
+    account.accept_order("salt").unwrap();
+    assert!(matches!(
+        account.submit_order("salt", &wet_lot),
+        Err(chemifacta_economy::EconomyError::Inspection(
+            chemifacta_challenge::ChallengeError::NotDrySolid
+        ))
+    ));
+
+    // Selling both lots and saving/reloading is bit-exact deterministic.
+    let mut e1 = account.clone();
+    let mut r1 = runtime.clone();
+    let wet_sale = e1
+        .sell_to_market_with_transport_days("NaCl", &wet_lot, 1)
+        .unwrap();
+    assert_eq!(wet_sale.quote, wet_quote);
+    r1.consume_warehouse(wet_id).unwrap();
+    let dry_quote_after = e1.market_quote("NaCl", &dry_lot).unwrap();
+    let dry_sale = e1
+        .sell_to_market_with_transport_days("NaCl", &dry_lot, 1)
+        .unwrap();
+    assert_eq!(dry_sale.quote, dry_quote_after);
+    r1.consume_warehouse(dry_id).unwrap();
+    audit(&r1, &region);
+
+    let saved_e = serde_json::to_vec(&account).unwrap();
+    let mut e2: Economy = serde_json::from_slice(&saved_e).unwrap();
+    let wet_sale_2 = e2
+        .sell_to_market_with_transport_days("NaCl", &wet_lot, 1)
+        .unwrap();
+    let dry_sale_2 = e2
+        .sell_to_market_with_transport_days("NaCl", &dry_lot, 1)
+        .unwrap();
+    assert_eq!(wet_sale, wet_sale_2);
+    assert_eq!(dry_sale, dry_sale_2);
+    assert_eq!(
+        serde_json::to_vec(&e1).unwrap(),
+        serde_json::to_vec(&e2).unwrap()
+    );
+}

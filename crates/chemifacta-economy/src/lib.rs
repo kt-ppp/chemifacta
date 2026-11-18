@@ -1674,7 +1674,15 @@ fn buyer_assay(
     inventory: &[ChemicalAmount],
 ) -> Result<(InspectionValue, InspectionValue), EconomyError> {
     if component == "H2SO4" {
-        return acid_assay(data, inventory);
+        return wet_lot_assay(
+            data,
+            inventory,
+            "H2SO4",
+            "NaCl",
+            0x4832_534f_3400_0000,
+            false,
+            false,
+        );
     }
     let definition = data
         .definitions
@@ -1685,29 +1693,53 @@ fn buyer_assay(
         definition.inspection_definition()?,
         data.seed.wrapping_add(data.state.day),
     )?;
-    let report = client.submit(&vessel(inventory))?;
-    Ok((report.mass_kg, report.nacl_mass_fraction))
+    match client.submit(&vessel(inventory)) {
+        Ok(report) => Ok((report.mass_kg, report.nacl_mass_fraction)),
+        // SALT1c (SALT1b-4): saltworks salt retains adhering mother liquor unless
+        // kiln-dried; city markets weigh the wet lot and assay its solid halite
+        // fraction (paying only for halite, zero for moisture) while M6 orders
+        // stay strictly dry.
+        Err(chemifacta_challenge::ChallengeError::NotDrySolid) if component == "NaCl" => {
+            wet_lot_assay(
+                data,
+                inventory,
+                "NaCl",
+                "NaCl",
+                0x4e61_436c_7765_7400,
+                true,
+                true,
+            )
+        }
+        Err(e) => Err(EconomyError::Inspection(e)),
+    }
 }
 
-/// CH1b: an acid buyer's reading of a liquid lot: the whole mass and the
-/// H2SO4 mass fraction, each with the salt client's error model (uniform
-/// random error and bias, rounded to the resolution; the M6 rule) from a
-/// stream seeded by the save and the day, distinct from the salt client's.
-fn acid_assay(
+/// Shared buyer assay for non-dry regional lots (liquid sulfuric acid and wet
+/// saltworks salt): sums non-gas species masses, extracts target mass, and
+/// applies the salt inspection error models with a domain-separated seed.
+fn wet_lot_assay(
     data: &SaveData,
     inventory: &[ChemicalAmount],
+    target_formula: &str,
+    inspection_component: &str,
+    seed_salt: u64,
+    require_solid_target: bool,
+    reject_empty_target: bool,
 ) -> Result<(InspectionValue, InspectionValue), EconomyError> {
     let elements = chemifacta_core::element::ElementTable::builtin()
         .map_err(|e| EconomyError::Invalid(e.to_string()))?;
     let mut amounts: Vec<_> = inventory.iter().collect();
     amounts.sort_by(|a, b| a.formula.cmp(&b.formula).then(a.mol.total_cmp(&b.mol)));
-    let target = config::parse_formula("H2SO4")?;
-    let (mut total, mut acid) = (0.0, 0.0);
+    let target = config::parse_formula(target_formula)?;
+    let (mut total, mut component_mass) = (0.0, 0.0);
     for amount in amounts {
         require(
             amount.mol.is_finite() && amount.mol >= 0.0 && amount.phase != Phase::Gas,
-            "an acid lot is a liquid",
+            "an assay lot cannot contain gas or negative moles",
         )?;
+        if amount.mol == 0.0 {
+            continue;
+        }
         let formula = chemifacta_core::formula::Formula::parse(&amount.formula, &elements)
             .map_err(|e| EconomyError::Invalid(e.to_string()))?;
         let kg = amount.mol
@@ -1716,18 +1748,23 @@ fn acid_assay(
                 .map_err(|e| EconomyError::Invalid(e.to_string()))?
                 .0;
         total += kg;
-        if formula == target {
-            acid += kg;
+        if (!require_solid_target || amount.phase == Phase::Solid) && formula == target {
+            component_mass += kg;
         }
     }
-    require(total.is_finite() && total > 0.0, "empty acid lot")?;
-    let salt = data
+    require(total.is_finite() && total > 0.0, "empty assay lot")?;
+    if reject_empty_target && component_mass <= 0.0 {
+        return Err(EconomyError::Inspection(
+            chemifacta_challenge::ChallengeError::NotDrySolid,
+        ));
+    }
+    let inspection = data
         .definitions
         .iter()
-        .find(|d| d.component == "NaCl")
-        .ok_or_else(|| EconomyError::UnknownPrice("H2SO4".into()))?
+        .find(|d| d.component == inspection_component)
+        .ok_or_else(|| EconomyError::UnknownPrice(target_formula.into()))?
         .inspection_definition()?;
-    let mut rng = data.seed.wrapping_add(data.state.day) ^ 0x4832_534f_3400_0000;
+    let mut rng = data.seed.wrapping_add(data.state.day) ^ seed_salt;
     let mut measure = |truth: f64, model: chemifacta_challenge::ErrorModel| {
         rng = rng.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut x = rng;
@@ -1745,11 +1782,14 @@ fn acid_assay(
             maximum_error: model.maximum_error(),
         }
     };
-    let mass = measure(total, salt.inspection.mass_kg);
-    let fraction = measure(acid / total, salt.inspection.nacl_mass_fraction);
+    let mass = measure(total, inspection.inspection.mass_kg);
+    let fraction = measure(
+        component_mass / total,
+        inspection.inspection.nacl_mass_fraction,
+    );
     require(
         mass.value.is_finite() && fraction.value.is_finite(),
-        "acid assay overflow",
+        "lot assay overflow",
     )?;
     Ok((mass, fraction))
 }

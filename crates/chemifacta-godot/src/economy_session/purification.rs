@@ -56,14 +56,18 @@ struct PurificationInput {
     soda_stoichiometric_ratio: Option<f64>,
     #[serde(default)]
     settling_time_s: Option<f64>,
+    #[serde(default)]
+    dissolved_salt: bool,
 }
 
-/// Parse player-chosen `PurificationSettings` from confirmation JSON. All other
-/// fields keep the bundled defaults (`PurificationSettings::bundled()`).
-pub(crate) fn parse_settings(input: &str) -> Result<Option<PurificationSettings>, String> {
+/// Parse player-chosen `PurificationSettings` and `dissolved_salt` choice from
+/// confirmation JSON. All omitted fields keep bundled defaults (`dissolved_salt = false`).
+pub(crate) fn parse_settings_and_salt(
+    input: &str,
+) -> Result<(Option<PurificationSettings>, bool), String> {
     let trimmed = input.trim();
     if trimmed.is_empty() || trimmed == "null" {
-        return Ok(None);
+        return Ok((None, false));
     }
     let parsed: PurificationInput = serde_json::from_str(trimmed).map_err(|e| {
         crate::translation::diagnostic("Purification settings", &e);
@@ -94,7 +98,14 @@ pub(crate) fn parse_settings(input: &str) -> Result<Option<PurificationSettings>
         crate::translation::diagnostic("Purification settings", &e);
         crate::translation::source("RUST_COMMON_ERROR_INPUT").to_string()
     })?;
-    Ok(Some(settings))
+    Ok((Some(settings), parsed.dissolved_salt))
+}
+
+/// Parse player-chosen `PurificationSettings` from confirmation JSON. All other
+/// fields keep the bundled defaults (`PurificationSettings::bundled()`).
+#[cfg(test)]
+pub(crate) fn parse_settings(input: &str) -> Result<Option<PurificationSettings>, String> {
+    parse_settings_and_salt(input).map(|(settings, _)| settings)
 }
 
 pub(crate) fn record_usage(
@@ -226,5 +237,12 @@ mod tests {
         ] {
             assert!(parse_settings(bad).is_err(), "{bad}");
         }
+
+        let (_, default_salt) = parse_settings_and_salt(r#"{"method":"lime_soda"}"#).unwrap();
+        assert!(!default_salt);
+        let (ds_settings, dissolved_salt) =
+            parse_settings_and_salt(r#"{"method":"lime_soda","dissolved_salt":true}"#).unwrap();
+        assert!(dissolved_salt);
+        assert_eq!(ds_settings.unwrap().method, PurificationMethod::LimeSoda);
     }
 }

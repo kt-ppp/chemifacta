@@ -2211,3 +2211,27 @@ regional_inventory.phase.gas,気体
 regional_inventory.phase.liquid,液体
 regional_inventory.phase.aqueous,水溶液
 regional_inventory.phase.solid,固体
+location_study.build_controls.saltworks,製塩所
+location_study.build_ui.notice_saltworks,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 食塩（塩化ナトリウム）1 t あたり
+RUST_INDUSTRY_SALTWORKS_BRINE_UNESTIMATED,製塩所の費用は、原料の鹹水を分析するまで見積もれません。
+location_study.saltworks.heading,製塩の条件
+location_study.saltworks.description,鹹水の水を、釜で煮詰めるか天日で蒸発させて、塩の結晶を取り出します。石膏は先に、にがりは後に分かれます。
+location_study.saltworks.traditional_button,在来の条件にする
+location_study.saltworks.solar_fraction,天日で蒸発させる割合 {値}%
+location_study.saltworks.crystallization_fraction,晶析で蒸発させる水の割合 {値}%
+location_study.saltworks.bittern_purge_fraction,にがりとして捨てる母液の割合 {値}%
+location_study.saltworks.retained_liquor_fraction,結晶に残る母液 {値}%
+location_study.saltworks.wash_water_ratio,洗いの水：結晶 1 kg あたり {値} kg
+location_study.saltworks.fire_drying_fraction,火で乾かす割合 {値}%
+location_study.saltworks.pond_area,塩田の面積 %s m²
+location_study.saltworks.design_output,設計の生産量 %s/日（水分を含む量）
+location_study.saltworks.dry_nacl_estimate,乾いた分の塩化ナトリウムの見積もり %s%%
+location_study.saltworks.unanalysed_quote,鹹水を分析していないため、食塩の量と費用は見積もれません。
+location_study.raw_salt.heading,原料の塩
+location_study.raw_salt.brine,湖や海の鹹水を使う
+location_study.raw_salt.dissolve,塩を水に溶かして使う
+location_study.raw_salt.dissolve_note,倉庫の食塩を使い、なければ都市の商人の食塩を買います。
+regional_inventory.saltworks.salt_per_day,食塩 %s/日（水分を含む量）
+regional_inventory.saltworks.bittern_per_day,にがり %s/日
+regional_inventory.saltworks.gypsum_per_day,石膏の泥 %s/日
+regional_inventory.saltworks.pond_area,塩田の面積 %s m²

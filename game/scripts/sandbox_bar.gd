@@ -66,6 +66,10 @@ static func mass_text(kg: float) -> String:
 	return mass_number(kg) + " kg"
 
 
+static func area_text(m2: float) -> String:
+	return grouped(str(roundi(m2))) if is_zero_approx(m2) or absf(m2) >= 10.0 else "%.2f" % m2
+
+
 ## Group an already formatted number, retaining signs and fractional precision.
 static func grouped(value: String, signed: bool = false) -> String:
 	var sign := ""
