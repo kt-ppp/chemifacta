@@ -35,6 +35,7 @@ var sandbox: Node
 var region: Node
 var notes: Node
 var capture_dir := ""
+var capture_salt1c_dir := ""
 var View
 var Inventory
 
@@ -67,6 +68,12 @@ func capture_loc2(name: String) -> void:
 	await frames(6)
 	await RenderingServer.frame_post_draw
 	check(root.get_texture().get_image().save_png(capture_dir.path_join("loc2-" + name + ".png")) == OK, "capture loc2 " + name)
+
+func capture_salt1c(name: String) -> void:
+	if capture_salt1c_dir.is_empty(): return
+	await frames(6)
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_salt1c_dir.path_join("salt1c-" + name + ".png")) == OK, "capture salt1c " + name)
 
 func _find_matching(text: String, open_pos: int, open_ch: String, close_ch: String) -> int:
 	var depth := 0
@@ -240,6 +247,34 @@ func test_unanalysed_construction_and_build(shore: int) -> void:
 
 	await open_scene("location_study")
 	var view: Control = current_scene
+	# SALT1c: unanalysed saltworks shows 「？」, brine message, and hides quote rows in confirmation.
+	View.choose(view.route, "saltworks")
+	view.route.item_selected.emit(view.route.selected)
+	view.refresh()
+	await frames(4)
+	check(view.notice.text == tr("location_study.build_ui.notice_saltworks"), "SALT1c: saltworks notice mentions 1 t NaCl")
+	var sw_left := view.find_child("LocationSaltworksControls", true, false) as Control
+	check(sw_left != null and sw_left.visible, "SALT1c: left panel shows saltworks conditions")
+	view.select_candidate(shore)
+	await frames(2)
+	check(view.selected_total.text == tr("location_study.render_stage.selected_total_text_2") % "？", "SALT1c: unanalysed saltworks candidate shows 「？」")
+	check(view.recovery_note.text.contains(tr("RUST_INDUSTRY_SALTWORKS_BRINE_UNESTIMATED")), "SALT1c: unanalysed saltworks shows brine unanalysed sentence")
+	check(view.explanation.text.contains(tr("RUST_INDUSTRY_SALTWORKS_BRINE_UNESTIMATED")), "SALT1c: explanation includes saltworks unanalysed sentence")
+	view.capacity_factor = 0.25
+	var sw_un_quote: Dictionary = view.request_construction()
+	if check(sw_un_quote.get("ok", false), "SALT1c: unanalysed saltworks confirmation quote opens"):
+		var sw_dialog := view.find_child("FactoryConstructionConfirmation", true, false) as ConfirmationDialog
+		if check(sw_dialog != null, "SALT1c: unanalysed saltworks dialog opens"):
+			var sw_un_warn := sw_dialog.find_child("FactorySaltworksUnanalysed", true, false) as Label
+			var sw_un_inv := sw_dialog.find_child("ConstructionInitialInvestment", true, false) as Control
+			var sw_un_q := sw_dialog.find_child("FactorySaltworksQuote", true, false) as Control
+			check(sw_un_warn != null and sw_un_warn.visible and sw_un_warn.text == tr("location_study.saltworks.unanalysed_quote"), "SALT1c: unanalysed saltworks shows unanalysed quote warning")
+			check(sw_un_inv != null and not sw_un_inv.visible, "SALT1c: unanalysed saltworks hides investment quote row")
+			check(sw_un_q == null or not sw_un_q.visible, "SALT1c: unanalysed saltworks hides saltworks quote lines")
+			clean_text("SALT1c unanalysed saltworks confirmation", sw_dialog)
+			sw_dialog.canceled.emit()
+			await frames(4)
+
 	View.choose(view.route, "solvay")
 	view.route.item_selected.emit(view.route.selected)
 	view.refresh()
@@ -273,6 +308,20 @@ func test_unanalysed_construction_and_build(shore: int) -> void:
 			clean_text("LOC2 confirmation unanalysed", dialog)
 			await scroll_to(warn)
 			await capture_loc2("confirm-unanalysed")
+			var raw_salt := dialog.find_child("FactoryRawSaltSource", true, false) as OptionButton
+			var raw_desc := dialog.find_child("FactoryRawSaltDescription", true, false) as Label
+			if check(raw_salt != null and raw_salt.item_count == 2, "SALT1c: raw salt selector has 2 options"):
+				check(raw_salt.get_item_text(0) == tr("location_study.raw_salt.brine") and raw_salt.get_item_text(1) == tr("location_study.raw_salt.dissolve"), "SALT1c: raw salt labels match spec")
+				check(raw_desc != null and not raw_desc.visible, "SALT1c: dissolved salt description hidden by default")
+				raw_salt.select(1)
+				raw_salt.item_selected.emit(1)
+				await frames(4)
+				check(raw_desc.visible and raw_desc.text == tr("location_study.raw_salt.dissolve_note"), "SALT1c: dissolved salt shows description")
+				check(bool(view.construction_quote.get("brine_estimated", false)) and view.construction_quote.get("construction_cost") != null and not warn.visible, "SALT1c: dissolved salt quotes from merchant salt without lake analysis")
+				clean_text("SALT1c unanalysed dissolved salt", dialog)
+				raw_salt.select(0)
+				raw_salt.item_selected.emit(0)
+				await frames(4)
 			if method != null:
 				method.select(1)
 				method.item_selected.emit(1)
@@ -291,12 +340,179 @@ func test_unanalysed_construction_and_build(shore: int) -> void:
 	check(sandbox.regional_state().factories.is_empty(), "LOC2: restored pre-build clean surveyed state")
 
 
+func test_saltworks_and_dissolved_salt(shore: int) -> void:
+	sandbox.session.borrow_loan("medium")
+	sandbox.session.borrow_loan("large")
+	await open_scene("location_study")
+	var view: Control = current_scene
+	View.choose(view.route, "saltworks")
+	view.route.item_selected.emit(view.route.selected)
+	view.refresh()
+	await frames(4)
+	check(view.notice.text == tr("location_study.build_ui.notice_saltworks"), "SALT1c: analysed saltworks notice")
+	var conds: Dictionary = view.saltworks_conditions()
+	check(is_zero_approx(float(conds.solar_fraction)) and is_equal_approx(float(conds.crystallization_water_removal_fraction), 0.85) and is_equal_approx(float(conds.bittern_purge_fraction), 1.0) and is_equal_approx(float(conds.retained_liquor_fraction), 0.10) and is_zero_approx(float(conds.wash_water_per_solid_mass)) and is_zero_approx(float(conds.drying_fraction)), "SALT1c: traditional default conditions")
+	view.select_candidate(shore)
+	await frames(2)
+	check(T.has_all(view.selected_total.text, "location_study.render_stage.selected_total_text_2") and not view.selected_total.text.contains("？"), "SALT1c: analysed saltworks candidate shows silver/t")
+	check(view.energy.text == tr("location_study.saltworks.pond_area") % "0", "SALT1c: traditional breakdown pond area 0 m²")
+
+	var solar_spin := view.find_child("LocationSaltworksSolar", true, false) as SpinBox
+	var cryst_spin := view.find_child("LocationSaltworksCrystallization", true, false) as SpinBox
+	var trad_btn := view.find_child("LocationSaltworksTraditional", true, false) as Button
+	solar_spin.value = 50.0
+	view.refresh()
+	await frames(4)
+	check(float(view.selected().get("pond_area_m2", 0.0)) > 0.0 and view.energy.text != tr("location_study.saltworks.pond_area") % "0", "SALT1c: 50% solar updates pond area > 0")
+	clean_text("SALT1c location comparison", view)
+	await capture_salt1c("location-comparison")
+
+	cryst_spin.value = 0.0
+	view.refresh()
+	await frames(4)
+	check(view.status.text == tr("RUST_REGIONAL_ERROR_NO_SALT") and view.selected().is_empty(), "SALT1c: 0% crystallization triggers NoSalt refusal")
+	trad_btn.pressed.emit()
+	view.refresh()
+	await frames(4)
+	check(is_zero_approx(solar_spin.value) and is_equal_approx(cryst_spin.value, 85.0) and not view.selected().is_empty(), "SALT1c: traditional button resets conditions and restores sites")
+
+	solar_spin.value = 50.0
+	view.refresh()
+	await frames(4)
+	view.capacity_factor = 0.25
+	var sw_quote: Dictionary = view.request_construction()
+	if not check(sw_quote.get("ok", false) and bool(sw_quote.get("brine_estimated", false)), "SALT1c: saltworks quote succeeds"): return
+	var sw_dialog := view.find_child("FactoryConstructionConfirmation", true, false) as ConfirmationDialog
+	if not check(sw_dialog != null, "SALT1c: saltworks confirmation dialog opens"): return
+	var dlg_solar := sw_dialog.find_child("FactorySaltworksSolar", true, false) as SpinBox
+	var dlg_trad := sw_dialog.find_child("FactorySaltworksTraditional", true, false) as Button
+	var dlg_quote := sw_dialog.find_child("FactorySaltworksQuote", true, false) as Label
+	var dlg_inv := sw_dialog.find_child("ConstructionInitialInvestment", true, false) as Label
+	check(dlg_solar != null and is_equal_approx(dlg_solar.value, 50.0), "SALT1c: confirmation inherits left-panel conditions")
+	check(dlg_inv != null and dlg_inv.visible and T.has_all(dlg_inv.text, "location_study.investment.amounts"), "SALT1c: saltworks confirmation shows investment row")
+	check(dlg_quote != null and dlg_quote.visible and T.has_all(dlg_quote.text, "location_study.saltworks.design_output") and T.has_all(dlg_quote.text, "location_study.saltworks.pond_area") and T.has_all(dlg_quote.text, "location_study.saltworks.dry_nacl_estimate"), "SALT1c: saltworks confirmation shows all 3 quote lines")
+	clean_text("SALT1c saltworks confirmation", sw_dialog)
+	await scroll_to(dlg_quote)
+	await capture_salt1c("saltworks-confirmation")
+
+	dlg_trad.pressed.emit()
+	await frames(4)
+	check(is_zero_approx(dlg_solar.value) and dlg_quote.text.contains(tr("location_study.saltworks.pond_area") % "0"), "SALT1c: confirmation traditional button resets to 0 m²")
+	var pre_factories: Array = sandbox.regional_state().get("factories", [])
+	sw_dialog.confirmed.emit()
+	await frames(6)
+	var after_sw: Array = sandbox.regional_state().get("factories", [])
+	if not check(after_sw.size() == pre_factories.size() + 1, "SALT1c: saltworks factory built"): return
+	var sw_id := -1
+	for f: Dictionary in after_sw:
+		if str(f.get("method_code", "")) == "saltworks": sw_id = int(f.id)
+	check(sw_id > 0, "SALT1c: built factory method_code is saltworks")
+
+	# Build ammonia-route works using dissolved salt ("塩を水に溶かして使う").
+	View.choose(view.route, "solvay")
+	view.route.item_selected.emit(view.route.selected)
+	view.refresh()
+	await frames(4)
+	view.select_candidate(shore)
+	view.capacity_factor = 0.25
+	var sa_quote: Dictionary = view.request_construction()
+	if not check(sa_quote.get("ok", false), "SALT1c: solvay quote opens"): return
+	var sa_dialog := view.find_child("FactoryConstructionConfirmation", true, false) as ConfirmationDialog
+	var sa_raw := sa_dialog.find_child("FactoryRawSaltSource", true, false) as OptionButton
+	var sa_desc := sa_dialog.find_child("FactoryRawSaltDescription", true, false) as Label
+	sa_raw.select(1)
+	sa_raw.item_selected.emit(1)
+	await frames(4)
+	check(sa_desc.visible and bool(view.construction_quote.get("dissolved_salt", false)), "SALT1c: quote carries dissolved_salt = true")
+	clean_text("SALT1c ammonia raw salt confirmation", sa_dialog)
+	await scroll_to(sa_desc)
+	await capture_salt1c("ammonia-raw-salt")
+	var ids_before := {}
+	for f: Dictionary in sandbox.regional_state().get("factories", []): ids_before[int(f.id)] = true
+	sa_dialog.confirmed.emit()
+	await frames(6)
+	var solvay_salt_id := -1
+	for f: Dictionary in sandbox.regional_state().get("factories", []):
+		if not ids_before.has(int(f.id)): solvay_salt_id = int(f.id)
+	check(solvay_salt_id > 0, "SALT1c: dissolved-salt solvay factory built")
+
+	# Pre-production factory detail: shows pond area only, no daily outputs.
+	await open_scene("region_map")
+	var inv: Control = current_scene.inventory
+	inv.select_factory(sw_id)
+	await frames(4)
+	check(inv.find_child("FactorySaltPondArea_%d" % sw_id, true, false) != null, "SALT1c: pre-production shows pond area")
+	check(inv.find_child("FactorySaltOutput_%d" % sw_id, true, false) == null and inv.find_child("FactorySaltBittern_%d" % sw_id, true, false) == null and inv.find_child("FactorySaltGypsum_%d" % sw_id, true, false) == null, "SALT1c: pre-production omits daily salt/bittern/gypsum lines")
+
+	# Advance days until Saltworks has completed its first production day.
+	var sw_produced := false
+	for _day in range(15):
+		if not check(sandbox.advance_days(1).get("ok", false), "SALT1c: advance day"): break
+		if bool(find_factory(sw_id).get("has_actual_operation", false)):
+			sw_produced = true
+			break
+	check(sw_produced, "SALT1c: saltworks operates (%s)" % JSON.stringify(find_factory(sw_id).get("reasons", [])))
+	inv.select_factory(sw_id)
+	await frames(4)
+	var out_lbl := inv.find_child("FactorySaltOutput_%d" % sw_id, true, false) as Label
+	var bit_lbl := inv.find_child("FactorySaltBittern_%d" % sw_id, true, false) as Label
+	var gyp_lbl := inv.find_child("FactorySaltGypsum_%d" % sw_id, true, false) as Label
+	var pond_lbl := inv.find_child("FactorySaltPondArea_%d" % sw_id, true, false) as Label
+	check(out_lbl != null and T.has_all(out_lbl.text, "regional_inventory.saltworks.salt_per_day"), "SALT1c: details shows wet salt per day")
+	check(bit_lbl != null and T.has_all(bit_lbl.text, "regional_inventory.saltworks.bittern_per_day"), "SALT1c: details shows bittern per day")
+	check(gyp_lbl != null and T.has_all(gyp_lbl.text, "regional_inventory.saltworks.gypsum_per_day"), "SALT1c: details shows gypsum per day")
+	check(pond_lbl != null and T.has_all(pond_lbl.text, "regional_inventory.saltworks.pond_area"), "SALT1c: details shows pond area")
+	var sw_details := visible_text(inv.factory_details)
+	var emission_lead: String = T.parts("regional_inventory.refresh.label_4")[0]
+	check(not sw_details.contains("%") and not sw_details.contains(emission_lead), "SALT1c: details omits purity and species emissions")
+	clean_text("SALT1c saltworks details", inv)
+	await scroll_to(pond_lbl)
+	await capture_salt1c("factory-details")
+
+	# Dissolved-salt Solvay shows salt procurement from warehouse (then merchant after sale).
+	inv.select_factory(solvay_salt_id)
+	await frames(4)
+	var supply_text := visible_text(inv.factory_details)
+	var salt_name := tr("RUST_REGIONAL_MATERIAL_SALT")
+	var wh_salt_supply := tr("mine.supply.warehouse") % [salt_name, salt_name]
+	check(supply_text.contains(wh_salt_supply) or (supply_text.contains(salt_name) and T.has_all(supply_text, "mine.supply.merchant")), "SALT1c: dissolved-salt factory shows salt procurement line: " + supply_text)
+
+	# Warehouse shows 食塩 and sells wet traditional salt at the city market.
+	var wh_salt := inv.find_child("WarehouseSalt", true, false) as Label
+	var wh_sell := inv.find_child("WarehouseSell_NaCl", true, false) as Button
+	check(wh_salt != null and wh_salt.text.begins_with(salt_name), "SALT1c: warehouse row shows salt")
+	if check(wh_sell != null, "SALT1c: WarehouseSell_NaCl button exists"):
+		var opened: Dictionary = inv.sell_market("NaCl")
+		var sale_dlg := inv.find_child("WarehouseSaleConfirmation", true, false) as ConfirmationDialog
+		check(opened.get("ok", false) and sale_dlg != null and sale_dlg.dialog_text.contains(salt_name), "SALT1c: market sale confirmation for wet salt opens")
+		if sale_dlg != null:
+			sale_dlg.confirmed.emit()
+			await frames(6)
+			check(inv.status.text.is_empty(), "SALT1c: wet salt sale accepted: " + inv.status.text)
+
+	# Save and reload preserves Saltworks details and dissolved-salt factory.
+	var save_path := "user://salt1c_smoke_test.cfw"
+	var abs_save := ProjectSettings.globalize_path(save_path)
+	if FileAccess.file_exists(save_path): DirAccess.remove_absolute(abs_save)
+	check(notes.save_workspace(save_path).get("ok", false), "SALT1c: save workspace")
+	check(sandbox.advance_days(1).get("ok", false), "SALT1c: advance extra day")
+	check(notes.load_workspace(save_path).get("ok", false), "SALT1c: load workspace")
+	if FileAccess.file_exists(save_path): DirAccess.remove_absolute(abs_save)
+	await open_scene("region_map")
+	var inv2: Control = current_scene.inventory
+	inv2.select_factory(sw_id)
+	await frames(4)
+	check(inv2.find_child("FactorySaltOutput_%d" % sw_id, true, false) != null and inv2.find_child("FactorySaltPondArea_%d" % sw_id, true, false) != null, "SALT1c: reloaded saltworks keeps details")
+	clean_text("SALT1c reloaded inventory", inv2)
+
+
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
-	if not args.is_empty(): capture_dir = args[0]
+	if args.size() >= 2 and args[1] == "--salt1c": capture_salt1c_dir = args[0]
+	elif not args.is_empty(): capture_dir = args[0]
 	root.size = Vector2i(1280, 720)
 	root.gui_embed_subwindows = true
-	if not capture_dir.is_empty():
+	if not capture_dir.is_empty() or not capture_salt1c_dir.is_empty():
 		Input.warp_mouse(Vector2(1270, 710))
 	sandbox = root.get_node("SandboxWorkspace")
 	region = root.get_node("RegionWorkspace")
@@ -548,6 +764,8 @@ func run() -> void:
 	var rel_none := inv_reloaded.find_child("FactoryPurificationNone_%d" % id2, true, false) as Label
 	check(rel_none != null and rel_none.text == tr("regional_inventory.purification.none"), "reloaded bypass factory renders bypass line")
 	clean_text("inventory bypass after reload", inv_reloaded)
+
+	await test_saltworks_and_dissolved_salt(shore)
 
 	print("PROC5C PASS / %d checks" % checks if failures == 0 else "PROC5C FAILED / %d failures" % failures)
 	quit(0 if failures == 0 else 1)

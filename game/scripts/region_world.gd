@@ -354,7 +354,7 @@ func _build_markers() -> void:
 		_box(at+Vector3(35, 30, 0), Vector3(12, 60, 12), Color("9a775b"))
 		# CH1c-2: a lead-chamber works reads 「鉛室法」.
 		var code: Variant = factory.get("method_code", factory.get("method"))
-		var method_label := tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER") if code == "lead_chamber" else (tr("region_world.build_markers.label_5") if code in ["solvay", "ammonia"] else tr("region_world.build_markers.label_6"))
+		var method_label := tr("RUST_INDUSTRY_ROUTE_SALTWORKS") if code == "saltworks" else (tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER") if code == "lead_chamber" else (tr("region_world.build_markers.label_5") if code in ["solvay", "ammonia"] else tr("region_world.build_markers.label_6")))
 		_label(at+Vector3.UP*80, tr("region_world.build_markers.label_4") + method_label, Color("63e2cc"))
 	# Location is the saved Rust facility; local operating contents stay in M8/M9.
 	var p: Vector2 = data.facility_marker

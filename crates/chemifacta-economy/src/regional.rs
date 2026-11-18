@@ -6,7 +6,9 @@ mod salt;
 pub use brine::{AnalyzedBrine, analyzed_brine_design, design_from_knowledge};
 pub use salt::{
     CRUST_SALT_PROVENANCE, LocalTraditionalSalt, MERCHANT_SALT_PROVENANCE, MerchantSalt,
-    dissolved_salt_design, local_traditional_salt, merchant_salt_feed_design, sulfate_salt_design,
+    SaltworksComparison, SaltworksSite, SaltworksSiteEstimate, dissolved_salt_design,
+    local_traditional_salt, merchant_salt_feed_design, saltworks_quote_metrics,
+    sulfate_salt_design,
 };
 pub mod capacity;
 pub mod mine;
@@ -29,6 +31,7 @@ pub use mine::{
     MineTransit, MiningMethod, RateChange, mineral_material, mining_method,
 };
 
+pub use chemifacta_industry::saltworks::SaltworksConditions;
 pub use chemifacta_lab::sulfuric_acid::LeadChamberPilotConditions;
 use chemifacta_lab::sulfuric_acid::PILOT_SULFUR_KG_PER_DAY;
 use chemifacta_logistics::{
@@ -1666,6 +1669,126 @@ impl RegionalIndustry {
             brine_analysis_day: None,
         })
     }
+    fn dissolved_salt_settings(
+        &self,
+        region: &Region,
+        route: SodaRoute,
+        mut settings: SodaSettings,
+        purification: Option<PurificationSettings>,
+        prices: Option<MerchantPrices>,
+    ) -> Result<SodaSettings> {
+        if route != SodaRoute::Solvay {
+            return Err(error(
+                "dissolved salt brine applies to the ammonia route only",
+            ));
+        }
+        let conditions = match purification {
+            Some(c) => c,
+            None => PurificationSettings::bundled().map_err(error)?,
+        };
+        conditions.validate().map_err(error)?;
+        settings.brine_purification =
+            Some(self.merchant_dissolved_salt_design(region, conditions, prices)?);
+        Ok(settings)
+    }
+    /// SALT1c: Player-facing construction quote for Solvay, allowing `dissolved_salt`
+    /// (`merchant_dissolved_salt_design`, public merchant salt per SALT1b-3 without
+    /// requiring lake water analysis).
+    #[allow(clippy::too_many_arguments)]
+    pub fn quote_build_known_with_salt(
+        &self,
+        region: &Region,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+        purification: Option<PurificationSettings>,
+        dissolved_salt: bool,
+        prices: Option<MerchantPrices>,
+    ) -> Result<KnownFactoryQuote> {
+        if !dissolved_salt {
+            return self.quote_build_known_with_prices(
+                region,
+                candidate,
+                route,
+                settings,
+                size,
+                design_factor,
+                intake,
+                purification,
+                prices,
+            );
+        }
+        let settings =
+            self.dissolved_salt_settings(region, route, settings, purification, prices.clone())?;
+        let quote = self.quote_build_design(
+            region,
+            candidate,
+            FactoryDesign::Soda {
+                route,
+                settings: Box::new(settings),
+            },
+            size,
+            design_factor,
+            intake,
+            prices,
+        )?;
+        Ok(KnownFactoryQuote::Estimated {
+            quote: Box::new(quote),
+            brine_analysis_day: None,
+        })
+    }
+    /// SALT1c (LOC2): Player-facing saltworks construction quote bound strictly
+    /// to analyzed lake brine (`DissolvedComponentMgPerWaterLiter`), never true lake stock.
+    pub fn quote_saltworks_known(
+        &self,
+        region: &Region,
+        candidate: NodeId,
+        conditions: chemifacta_industry::saltworks::SaltworksConditions,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+    ) -> Result<KnownFactoryQuote> {
+        size.dimensions_scaled(design_factor)?;
+        conditions.validate().map_err(error)?;
+        self.check_region(region)?;
+        let topology = self.planning_topology(region)?;
+        Self::check_candidate_topology(region, &topology, candidate)?;
+        if !topology
+            .terminals
+            .iter()
+            .any(|t| t.material == Material::Brine && t.known(region.knowledge()))
+        {
+            return Err(RegionalError::MissingSource(Material::Brine));
+        }
+        if let Some((stock, day)) = brine::analyzed_brine_stock(region)? {
+            let quote = self.quote_build_design_with_brine(
+                region,
+                candidate,
+                FactoryDesign::Saltworks(conditions),
+                size,
+                design_factor,
+                intake,
+                None,
+                Some(stock),
+            )?;
+            return Ok(KnownFactoryQuote::Estimated {
+                quote: Box::new(quote),
+                brine_analysis_day: Some(day),
+            });
+        }
+        Ok(KnownFactoryQuote::UnanalysedBrine(UnanalysedBrineQuote {
+            candidate,
+            position: topology.network.nodes()[&candidate].position,
+            method: FactoryMethod::Saltworks,
+            size,
+            capacity_factor: design_factor,
+            feeds: Vec::new(),
+            acid_supply: None,
+        }))
+    }
     fn check_candidate_topology(
         region: &Region,
         topology: &PublicScenario,
@@ -1897,6 +2020,29 @@ impl RegionalIndustry {
         intake: Option<NodeId>,
         prices: Option<MerchantPrices>,
     ) -> Result<FactoryQuote> {
+        self.quote_build_design_with_brine(
+            region,
+            candidate,
+            design,
+            size,
+            design_factor,
+            intake,
+            prices,
+            None,
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn quote_build_design_with_brine(
+        &self,
+        region: &Region,
+        candidate: NodeId,
+        design: FactoryDesign,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+        prices: Option<MerchantPrices>,
+        analyzed_saltworks_brine: Option<Stock>,
+    ) -> Result<FactoryQuote> {
         // CH1b: a runtime saved before the lead-chamber cargo quotes as if it
         // had adopted them (building does adopt them).
         if matches!(design, FactoryDesign::LeadChamber(_))
@@ -2069,8 +2215,18 @@ impl RegionalIndustry {
                 )
             }
             FactoryDesign::Saltworks(conditions) => {
-                let (plan, design) =
-                    self.saltworks_quote(region, &topology, conditions, size, design_factor)?;
+                let (plan, design) = match analyzed_saltworks_brine {
+                    Some(stock) => salt::saltworks_quote_for_stock(
+                        region,
+                        &stock,
+                        conditions,
+                        size,
+                        design_factor,
+                    )?,
+                    None => {
+                        self.saltworks_quote(region, &topology, conditions, size, design_factor)?
+                    }
+                };
                 let capacity = salt::saltworks_capacity(&plan);
                 let crew = capacity::Crew {
                     crew_per_shift: design.installation.crew,
@@ -2903,6 +3059,55 @@ impl RegionalIndustry {
             size,
             design_factor,
             intake,
+            economy,
+            ledger_region,
+        )
+    }
+    /// SALT1c: Boundary build helper for Solvay with optional `dissolved_salt`
+    /// (uses `merchant_dissolved_salt_design` and merchant salt prices).
+    #[allow(clippy::too_many_arguments)]
+    pub fn build_with_purification_and_salt_in(
+        &mut self,
+        region: &mut Region,
+        candidate: NodeId,
+        route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+        purification: Option<PurificationSettings>,
+        dissolved_salt: bool,
+        prices: Option<MerchantPrices>,
+        economy: &mut Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        if !dissolved_salt {
+            return self.build_with_purification_in(
+                region,
+                candidate,
+                route,
+                settings,
+                size,
+                design_factor,
+                intake,
+                purification,
+                economy,
+                ledger_region,
+            );
+        }
+        let settings =
+            self.dissolved_salt_settings(region, route, settings, purification, prices.clone())?;
+        self.build_design_in(
+            region,
+            candidate,
+            FactoryDesign::Soda {
+                route,
+                settings: Box::new(settings),
+            },
+            size,
+            design_factor,
+            intake,
+            prices,
             economy,
             ledger_region,
         )
@@ -6799,5 +7004,196 @@ mod integration_boundaries {
             plateau_known.unwrap_err().to_string(),
             plateau_direct.unwrap_err().to_string()
         );
+    }
+
+    #[test]
+    fn loc2_saltworks_uses_analyzed_brine_and_dissolved_salt_quotes_unanalysed() {
+        use chemifacta_industry::scenario::fully_surveyed_knowledge;
+        use chemifacta_world::{
+            Estimate, Measurement, Property, Substance, SurveyReport, SurveyTarget,
+        };
+
+        let mut region = Region::generate(0x4348454d).unwrap();
+        let full = fully_surveyed_knowledge(&region).unwrap();
+        for report in full.reports() {
+            if report
+                .measurements
+                .iter()
+                .any(|m| matches!(m.property, Property::DissolvedComponentMgPerWaterLiter(_)))
+            {
+                let mut filtered = report.clone();
+                filtered.measurements.retain(|m| {
+                    !matches!(m.property, Property::DissolvedComponentMgPerWaterLiter(_))
+                });
+                if !filtered.measurements.is_empty() {
+                    region.apply_survey(filtered).unwrap();
+                }
+            } else {
+                region.apply_survey(report.clone()).unwrap();
+            }
+        }
+        let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+        let city = region.truth().cities()[0].position;
+        let shore = runtime
+            .logistics
+            .network()
+            .nodes()
+            .values()
+            .find(|n| n.position == city)
+            .unwrap()
+            .id;
+
+        // 1. Unanalyzed brine: comparison returns candidates with estimate: None;
+        //    quote returns UnanalysedBrine; dissolved_salt still returns Estimated!
+        let conds = SaltworksConditions {
+            solar_fraction: 0.5,
+            ..SaltworksConditions::traditional()
+        };
+        let cmp_unanalysed = runtime.compare_saltworks_sites(&region, conds).unwrap();
+        assert!(cmp_unanalysed.brine_analysis_day.is_none());
+        assert!(!cmp_unanalysed.sites.is_empty());
+        assert!(cmp_unanalysed.sites.iter().all(|s| s.estimate.is_none()));
+
+        let q_sw_unanalysed = runtime
+            .quote_saltworks_known(&region, shore, conds, FactorySize::Pilot, 1.0, None)
+            .unwrap();
+        assert!(matches!(
+            q_sw_unanalysed,
+            KnownFactoryQuote::UnanalysedBrine(ref u)
+                if u.method == FactoryMethod::Saltworks && u.feeds.is_empty()
+        ));
+
+        let pur_defaults = PurificationSettings::bundled().unwrap();
+        let q_dissolved = runtime
+            .quote_build_known_with_salt(
+                &region,
+                shore,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                1.0,
+                None,
+                Some(pur_defaults),
+                true,
+                None,
+            )
+            .unwrap();
+        assert!(matches!(q_dissolved, KnownFactoryQuote::Estimated { .. }));
+
+        // Building Solvay with dissolved_salt = true sets dissolved_salt on the built factory.
+        let mut account = Economy::new(10).unwrap();
+        account.borrow("medium").unwrap();
+        account.borrow("large").unwrap();
+        let dissolved_id = runtime
+            .build_with_purification_and_salt_in(
+                &mut region,
+                shore,
+                SodaRoute::Solvay,
+                SodaSettings::default(),
+                FactorySize::Pilot,
+                0.25,
+                None,
+                Some(pur_defaults),
+                true,
+                None,
+                &mut account,
+                crate::LedgerRegion::region(1),
+            )
+            .unwrap();
+        assert!(
+            runtime.factories()[&dissolved_id]
+                .brine_purification
+                .as_ref()
+                .is_some_and(|p| p.dissolved_salt)
+        );
+
+        // 2. Apply analyzed 4-salt SurveyReport, then verify comparison/quote are
+        //    blind to true lake mutations.
+        let lake_id = region.truth().lakes()[0].id;
+        let lake_pos = region
+            .truth()
+            .terrain()
+            .position(region.truth().lakes()[0].minimum)
+            .unwrap();
+        let report = SurveyReport {
+            id: chemifacta_world::SurveyId(9900),
+            day: 0,
+            target: SurveyTarget::Lake(lake_id),
+            area: chemifacta_world::SurveyArea {
+                center: lake_pos,
+                radius_m: 0,
+            },
+            method: chemifacta_world::SurveyMethod::SampleAnalysis,
+            surface: Some(chemifacta_world::SurfaceObservation::Water),
+            measurements: [
+                (Substance::NaCl, 180_000),
+                (Substance::MgCl2, 8_100),
+                (Substance::CaCl2, 900),
+                (Substance::Na2SO4, 1_800),
+            ]
+            .into_iter()
+            .map(|(s, value)| Measurement {
+                property: Property::DissolvedComponentMgPerWaterLiter(s),
+                estimate: Estimate {
+                    value,
+                    absolute_uncertainty: 50,
+                },
+            })
+            .collect(),
+        };
+        region.apply_survey(report.clone()).unwrap();
+        let cmp1 = runtime.compare_saltworks_sites(&region, conds).unwrap();
+        assert_eq!(cmp1.brine_analysis_day, Some(0));
+        assert!(
+            cmp1.sites
+                .iter()
+                .all(|s| s.estimate.as_ref().is_some_and(|e| e.pond_area_m2 > 0.0))
+        );
+        let q1 = runtime
+            .quote_saltworks_known(&region, shore, conds, FactorySize::Pilot, 1.0, None)
+            .unwrap();
+
+        let fresh_mut = Region::generate(0x4348454d).unwrap();
+        let mut raw_region: serde_json::Value =
+            serde_json::from_slice(&fresh_mut.save_json().unwrap()).unwrap();
+        let old_na = raw_region["region"]["truth"]["lakes"][0]["stock"]["salts"]["NaCl"]
+            .as_u64()
+            .unwrap();
+        let new_na = old_na / 2;
+        raw_region["region"]["truth"]["lakes"][0]["stock"]["salts"]["NaCl"] =
+            serde_json::json!(new_na);
+        let init_na = raw_region["region"]["truth"]["lakes"][0]["initial_stock"]["salts"]["NaCl"]
+            .as_u64()
+            .unwrap();
+        raw_region["region"]["truth"]["lakes"][0]["initial_stock"]["salts"]["NaCl"] =
+            serde_json::json!(init_na - (old_na - new_na));
+        let mut mutated = Region::load_json(&serde_json::to_vec(&raw_region).unwrap()).unwrap();
+        let mutated_runtime = RegionalIndustry::new(&mut mutated).unwrap();
+        for r in region.knowledge().reports() {
+            mutated.apply_survey(r.clone()).unwrap();
+        }
+        let cmp2 = mutated_runtime
+            .compare_saltworks_sites(&mutated, conds)
+            .unwrap();
+        let q2 = mutated_runtime
+            .quote_saltworks_known(&mutated, shore, conds, FactorySize::Pilot, 1.0, None)
+            .unwrap();
+        assert_eq!(cmp1, cmp2);
+        assert_eq!(q1, q2);
+
+        // 3. NoSalt when analyzed NaCl is zero.
+        let mut zero_report = report;
+        zero_report.id = chemifacta_world::SurveyId(9901);
+        zero_report.day = 0;
+        zero_report.measurements[0].estimate.value = 0;
+        region.apply_survey(zero_report).unwrap();
+        assert!(matches!(
+            runtime.compare_saltworks_sites(&region, conds),
+            Err(RegionalError::NoSalt)
+        ));
+        assert!(matches!(
+            runtime.quote_saltworks_known(&region, shore, conds, FactorySize::Pilot, 1.0, None),
+            Err(RegionalError::NoSalt)
+        ));
     }
 }

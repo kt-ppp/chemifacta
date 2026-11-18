@@ -470,18 +470,18 @@ impl Evaluator<'_> {
         let logistics = self.network.evaluate_site(self.catalog, site, &flows)?;
         Ok((flows, demands, logistics))
     }
-    fn evaluate_one(
+    /// Resolve freight flows, per-tonne transport contributions, and logistics
+    /// evaluation for `demands_in` at `site`.
+    pub fn evaluate_demands(
         &self,
-        plan: &ProcessPlan,
+        demands_in: &[Demand],
         site: NodeId,
-    ) -> Result<CandidateEvaluation, IndustryError> {
-        let (flows, demands, logistics) = self.freight(&plan.demands, site)?;
-        let mut costs = quantity_costs(plan, self.costs);
-        let mut transport = Vec::new();
+    ) -> Result<(Position, Vec<TransportContribution>, SiteEvaluation), IndustryError> {
+        let (flows, demands, logistics) = self.freight(demands_in, site)?;
+        let mut transport = Vec::with_capacity(demands.len());
         for (flow, demand) in flows.into_iter().zip(demands) {
             let quote = &logistics.routes[&flow.id];
             let cost_per_t = quote.cost_microcredits as f64 / 1e6 / self.product_t_per_day;
-            costs.insert(format!("transport:{:?}", demand.material), cost_per_t);
             transport.push(TransportContribution {
                 demand,
                 counterparty: flow.counterparty,
@@ -490,6 +490,20 @@ impl Evaluator<'_> {
                 cost_per_t,
                 energy_gj_per_t: quote.energy_joules as f64 / 1e9 / self.product_t_per_day,
             });
+        }
+        Ok((self.network.nodes()[&site].position, transport, logistics))
+    }
+    fn evaluate_one(
+        &self,
+        plan: &ProcessPlan,
+        site: NodeId,
+    ) -> Result<CandidateEvaluation, IndustryError> {
+        let (position, transport, logistics) = self.evaluate_demands(&plan.demands, site)?;
+        let mut costs = quantity_costs(plan, self.costs);
+        for t in &transport {
+            *costs
+                .entry(format!("transport:{:?}", t.demand.material))
+                .or_default() += t.cost_per_t;
         }
         let total_cost_per_t: f64 = costs.values().sum();
         require(total_cost_per_t.is_finite(), "total cost overflow")?;
@@ -502,7 +516,7 @@ impl Evaluator<'_> {
                 .as_ref()
                 .map_or(0.0, |a| a.rejected_heat_upper_bound_gj_per_t),
             site,
-            position: self.network.nodes()[&site].position,
+            position,
             route: plan.route,
             costs,
             total_cost_per_t,

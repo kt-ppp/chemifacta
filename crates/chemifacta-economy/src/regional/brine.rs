@@ -313,6 +313,84 @@ pub struct AnalyzedBrine {
     pub day: u64,
 }
 
+struct AnalyzedBrineComponents {
+    day: u64,
+    nacl: u64,
+    mgcl2: u64,
+    cacl2: u64,
+    na2so4: u64,
+    kcl: Option<u64>,
+}
+
+fn latest_brine_components(
+    knowledge: &chemifacta_world::PlayerKnowledge,
+    lake: LakeId,
+) -> Option<AnalyzedBrineComponents> {
+    let report = knowledge
+        .reports()
+        .iter()
+        .filter(|r| {
+            r.target == SurveyTarget::Lake(lake)
+                && r.measurements.iter().any(|m| {
+                    matches!(
+                        m.property,
+                        chemifacta_world::Property::DissolvedComponentMgPerWaterLiter(_)
+                    )
+                })
+        })
+        .max_by_key(|r| (r.day, r.id))?;
+    let find_salt = |target: Substance| -> Option<u64> {
+        report.measurements.iter().find_map(|m| {
+            (m.property == chemifacta_world::Property::DissolvedComponentMgPerWaterLiter(target))
+                .then_some(m.estimate.value)
+        })
+    };
+    Some(AnalyzedBrineComponents {
+        day: report.day,
+        nacl: find_salt(Substance::NaCl)?,
+        mgcl2: find_salt(Substance::MgCl2)?,
+        cacl2: find_salt(Substance::CaCl2)?,
+        na2so4: find_salt(Substance::Na2SO4)?,
+        kcl: find_salt(Substance::KCl),
+    })
+}
+
+/// LOC2 (SALT1c): Convert the latest 4-salt dissolved component report in player
+/// knowledge into a synthetic `Stock` per 1,000 kg of water (`1 mg/L H2O = 1 g`
+/// per `1,000 kg H2O`). Returns `Ok(None)` until all four core salts are
+/// measured; never reads the lake's true composition.
+pub(super) fn analyzed_brine_stock(region: &Region) -> Result<Option<(Stock, u64)>> {
+    let Some(c) = region
+        .truth()
+        .lakes()
+        .iter()
+        .find_map(|lake| latest_brine_components(region.knowledge(), lake.id))
+    else {
+        return Ok(None);
+    };
+    let mut entries = vec![(
+        Chemical::new("H2O", Phase::Liquid)?,
+        Micrograms(1_000_000_000_000),
+    )];
+    for (formula, mg_per_l) in [
+        ("NaCl", c.nacl),
+        ("MgCl2", c.mgcl2),
+        ("CaCl2", c.cacl2),
+        ("Na2SO4", c.na2so4),
+    ]
+    .into_iter()
+    .chain(c.kcl.map(|k| ("KCl", k)))
+    {
+        if mg_per_l > 0 {
+            entries.push((
+                Chemical::new(formula, Phase::Aqueous)?,
+                Micrograms(u128::from(mg_per_l) * 1_000_000),
+            ));
+        }
+    }
+    Ok(Some((Stock::new(entries)?, c.day)))
+}
+
 /// LOC2: Convert the latest `SurveyReport` containing dissolved salt component
 /// measurements (`DissolvedComponentMgPerWaterLiter`) for `lake` into a
 /// `BrinePurificationDesign` plus the analysis day.
@@ -326,46 +404,19 @@ pub fn design_from_knowledge(
     conditions: PurificationSettings,
 ) -> Result<Option<AnalyzedBrine>> {
     conditions.validate().map_err(error)?;
-    let Some(report) = knowledge
-        .reports()
-        .iter()
-        .filter(|r| {
-            r.target == SurveyTarget::Lake(lake)
-                && r.measurements.iter().any(|m| {
-                    matches!(
-                        m.property,
-                        chemifacta_world::Property::DissolvedComponentMgPerWaterLiter(_)
-                    )
-                })
-        })
-        .max_by_key(|r| (r.day, r.id))
-    else {
+    let Some(c) = latest_brine_components(knowledge, lake) else {
         return Ok(None);
     };
-    let find_salt = |target: Substance| -> Option<u64> {
-        report.measurements.iter().find_map(|m| {
-            (m.property == chemifacta_world::Property::DissolvedComponentMgPerWaterLiter(target))
-                .then_some(m.estimate.value)
-        })
-    };
-    let (Some(nacl), Some(mgcl2), Some(cacl2), Some(na2so4)) = (
-        find_salt(Substance::NaCl),
-        find_salt(Substance::MgCl2),
-        find_salt(Substance::CaCl2),
-        find_salt(Substance::Na2SO4),
-    ) else {
-        return Ok(None);
-    };
-    if nacl == 0 {
+    if c.nacl == 0 {
         return Ok(None);
     }
     let mut impurities_kg_per_kg_nacl = BTreeMap::from([
-        ("MgCl2".to_owned(), mgcl2 as f64 / nacl as f64),
-        ("CaCl2".to_owned(), cacl2 as f64 / nacl as f64),
-        ("Na2SO4".to_owned(), na2so4 as f64 / nacl as f64),
+        ("MgCl2".to_owned(), c.mgcl2 as f64 / c.nacl as f64),
+        ("CaCl2".to_owned(), c.cacl2 as f64 / c.nacl as f64),
+        ("Na2SO4".to_owned(), c.na2so4 as f64 / c.nacl as f64),
     ]);
-    if let Some(kcl) = find_salt(Substance::KCl) {
-        impurities_kg_per_kg_nacl.insert("KCl".to_owned(), kcl as f64 / nacl as f64);
+    if let Some(kcl) = c.kcl {
+        impurities_kg_per_kg_nacl.insert("KCl".to_owned(), kcl as f64 / c.nacl as f64);
     }
     let design = BrinePurificationDesign {
         dissolved_salt: false,
@@ -375,10 +426,7 @@ pub fn design_from_knowledge(
         conditions,
     };
     design.validate()?;
-    Ok(Some(AnalyzedBrine {
-        design,
-        day: report.day,
-    }))
+    Ok(Some(AnalyzedBrine { design, day: c.day }))
 }
 
 /// LOC2: Analysed brine design for `region`'s lake from `region.knowledge()`,

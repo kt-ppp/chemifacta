@@ -170,6 +170,23 @@ pub(crate) fn known_quote_view(quote: &KnownFactoryQuote, day: u64, region: &Reg
             let mut view = quote_view(quote, day, region);
             view["brine_estimated"] = json!(true);
             view["brine_analysis_day"] = json!(brine_analysis_day);
+            view["dissolved_salt"] = json!(
+                quote
+                    .settings
+                    .brine_purification
+                    .as_ref()
+                    .is_some_and(|p| p.dissolved_salt)
+            );
+            if let Some(ref sw) = quote.saltworks
+                && let Ok((wet_kg_per_day, dry_nacl_fraction)) =
+                    chemifacta_economy::regional::saltworks_quote_metrics(sw, quote.size)
+            {
+                view["saltworks"] = json!({
+                    "pond_area_m2": sw.installation.pond_area_m2,
+                    "wet_product_kg_per_day": wet_kg_per_day,
+                    "dry_nacl_fraction": dry_nacl_fraction,
+                });
+            }
             view
         }
         KnownFactoryQuote::UnanalysedBrine(u) => {
@@ -332,7 +349,7 @@ pub(crate) fn method_name(method: FactoryMethod) -> &'static str {
     }
 }
 /// Stable codes for the screen to look up its own wording.
-fn method_code(method: chemifacta_economy::regional::FactoryMethod) -> &'static str {
+pub(crate) fn method_code(method: chemifacta_economy::regional::FactoryMethod) -> &'static str {
     match method {
         chemifacta_economy::regional::FactoryMethod::Sulfate => "sulfate",
         chemifacta_economy::regional::FactoryMethod::Ammonia => "ammonia",
@@ -377,6 +394,9 @@ fn input_rows(feeds: &[chemifacta_economy::regional::Feed]) -> Result<Vec<Value>
         .collect())
 }
 fn emission_rows(factory: &chemifacta_economy::regional::Factory) -> Vec<Value> {
+    if factory.method == FactoryMethod::Saltworks {
+        return Vec::new();
+    }
     let mut by_chemical: BTreeMap<Chemical, u128> = BTreeMap::new();
     for (port, stock) in &factory.outputs {
         // CH1c-2: the product (soda ash or the acid) is not an emission; it goes to the warehouse.
@@ -448,12 +468,44 @@ pub(crate) fn industry_view(
             let purification_active = factory.method.soda_route().is_some_and(|route| {
                 chemifacta_industry::capital::purification_active(route, &factory.soda_settings())
             });
+            let operated = factory.produced_days > 0;
+            let saltworks_stock_kg = |port: &str| -> Result<f64, String> {
+                Ok(factory
+                    .outputs
+                    .get(port)
+                    .map(|s| s.total())
+                    .transpose()
+                    .map_err(|e| e.to_string())?
+                    .map_or(0.0, |m| m.0 as f64 / 1e9))
+            };
+            let pond_area_m2 = factory
+                .saltworks
+                .as_ref()
+                .map(|d| json!(d.installation.pond_area_m2))
+                .unwrap_or(Value::Null);
+            let (salt_kg_per_day, bittern_kg_per_day, gypsum_kg_per_day) =
+                if factory.method == FactoryMethod::Saltworks && operated {
+                    (
+                        json!(saltworks_stock_kg(
+                            chemifacta_industry::saltworks::PRODUCT_PORT
+                        )?),
+                        json!(saltworks_stock_kg(
+                            chemifacta_industry::saltworks::BITTERN_PORT
+                        )?),
+                        json!(saltworks_stock_kg(
+                            chemifacta_industry::saltworks::GYPSUM_PORT
+                        )?),
+                    )
+                } else {
+                    (Value::Null, Value::Null, Value::Null)
+                };
             factories.push(json!({"id":factory.id,"x_m":factory.position.x_m,"z_m":factory.position.z_m,
                 "component":factory.product().component(),"acid_supply":acid_supply,
                 "method":method_name(factory.method),"method_code":method_code(factory.method),"status":status,"reasons":reasons,"intake":intake,
                 "crew_ready_day":factory.reassembly_until(),"reassembly_days":operation.crew_reassembly_days,
                 "upkeep_per_day":factory.upkeep_silver_per_day().map_err(|e| e.to_string())?,
                 "product_kg_per_day":factory.product_kg_per_day,
+                "pond_area_m2":pond_area_m2,"salt_kg_per_day":salt_kg_per_day,"bittern_kg_per_day":bittern_kg_per_day,"gypsum_kg_per_day":gypsum_kg_per_day,
                 "operating_cost_per_day":factory.operating_silver_per_day,"inputs":inputs,"emissions":emissions,
                 "size":factory.size,"capacity_factor":factory.capacity_factor,
                 "ammonia_recovery_conditions":factory.ammonia_recovery_conditions,
@@ -462,22 +514,7 @@ pub(crate) fn industry_view(
         }
     }
     let mut warehouse = Vec::new();
-    let elements = ElementTable::builtin().map_err(|e| e.to_string())?;
-    let legacy_mass = legacy.inventory.iter().try_fold(0.0, |sum, n| {
-        Ok::<_, String>(
-            sum + n.mol
-                * Formula::parse(&n.formula, &elements)
-                    .map_err(|e| e.to_string())?
-                    .molar_mass(&elements)
-                    .map_err(|e| e.to_string())?
-                    .0,
-        )
-    })?;
-    if legacy_mass > 0.0 {
-        warehouse.push(
-            json!({"component":"NaCl","label":crate::translation::source("RUST_REGIONAL_MATERIAL_SALT"),"mass_kg":legacy_mass,"purity":Value::Null}),
-        );
-    }
+    let _ = legacy;
     if let Some(runtime) = runtime {
         use chemifacta_economy::regional::FactoryProduct;
         for (product, label) in [
@@ -485,15 +522,19 @@ pub(crate) fn industry_view(
             // CH1b: the region's sulfuric acid (lead-chamber warehouses and
             // acid received from other regions).
             (FactoryProduct::SulfuricAcid, "RUST_REGIONAL_MATERIAL_ACID"),
+            // SALT1c: the region's edible salt (saltworks warehouses and
+            // salt received from other regions; legacy lab-bench NaCl stays on facility).
+            (FactoryProduct::Salt, "RUST_REGIONAL_MATERIAL_SALT"),
         ] {
             let mut mass = 0.0;
             let mut component_mass = 0.0;
             let component = chemifacta_environment::Chemical::new(
                 product.component(),
                 match product {
-                    FactoryProduct::SodaAsh => chemifacta_environment::Phase::Solid,
+                    FactoryProduct::SodaAsh | FactoryProduct::Salt => {
+                        chemifacta_environment::Phase::Solid
+                    }
                     FactoryProduct::SulfuricAcid => chemifacta_environment::Phase::Liquid,
-                    FactoryProduct::Salt => chemifacta_environment::Phase::Solid,
                 },
             )
             .map_err(|e| e.to_string())?;
@@ -507,12 +548,7 @@ pub(crate) fn industry_view(
                 component_mass += stock.mass(&component).0 as f64 / 1e9;
             }
             if mass > 0.0 {
-                let label = match label {
-                    "RUST_REGIONAL_MATERIAL_SODA" => {
-                        crate::translation::source("RUST_REGIONAL_MATERIAL_SODA")
-                    }
-                    _ => crate::translation::source("RUST_REGIONAL_MATERIAL_ACID"),
-                };
+                let label = crate::translation::source(label);
                 let mut row = json!({"component":product.component(),"label":label,"mass_kg":mass,"purity":Value::Null});
                 // CH1b: the acid's strength for 「硫酸（%s%%）」 (the works'
                 // own record; the buyer reads it again when buying).

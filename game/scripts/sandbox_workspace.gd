@@ -155,6 +155,26 @@ func compare_lead_chamber_sites(conditions: Dictionary, capacity_factor: float =
 	RegionWorkspace.ensure_data()
 	return session.call("compare_lead_chamber_sites_in", RegionWorkspace.session, RegionWorkspace.region, JSON.stringify(conditions), capacity_factor, NotebookWorkspace.notebook)
 
+## SALT1c: saltworks site comparison, construction quote, and construction.
+func compare_saltworks_sites(conditions: Dictionary) -> Dictionary:
+	ensure_session()
+	RegionWorkspace.ensure_data()
+	return session.call("compare_saltworks_sites_in", RegionWorkspace.session, RegionWorkspace.region, JSON.stringify(conditions))
+
+func quote_saltworks(candidate: int, conditions: Dictionary, capacity_factor: float = 1.0, intake: int = -1) -> Dictionary:
+	ensure_session()
+	RegionWorkspace.ensure_data()
+	return session.call("quote_saltworks_in", RegionWorkspace.session, RegionWorkspace.region, candidate, JSON.stringify(conditions), capacity_factor, intake)
+
+func build_saltworks(candidate: int, conditions: Dictionary, capacity_factor: float = 1.0, intake: int = -1) -> Dictionary:
+	ensure_session()
+	RegionWorkspace.ensure_data()
+	var result: Dictionary = session.call("build_saltworks_in", RegionWorkspace.session, RegionWorkspace.region, candidate, JSON.stringify(conditions), capacity_factor, intake)
+	if result.get("ok", false):
+		RegionWorkspace.refresh_view()
+		changed.emit()
+	return result
+
 ## CH1c-2.1: sets the soda comparison `industry` (an IndustrySession) to the
 ## freight network of the shown region: the public map and the lines built.
 func synchronize_comparison_transport(industry: RefCounted) -> Dictionary:
