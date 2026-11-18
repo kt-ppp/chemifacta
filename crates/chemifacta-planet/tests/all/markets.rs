@@ -287,3 +287,86 @@ fn received_soda_ash_sells_and_the_planet_stays_balanced() {
         0.0
     );
 }
+
+/// SALT1b-4 (rules 1-4): each city merchant sells the cheapest delivered
+/// traditional boiled salt `c(s) + f_local(s) + f_planet(s -> r)` across the
+/// planet's salt-producing regions (with the source region's composition,
+/// except region 6 which keeps its local raked crust at region 1's delivered
+/// price cap); each city's market and demand-driven salt orders use that
+/// city's merchant salt price per kg of halite as their reference price.
+#[test]
+fn merchant_salt_prices_and_city_salt_markets_follow_traditional_salt_cost_and_freight() {
+    use chemifacta_economy::regional::{
+        CRUST_SALT_PROVENANCE, LocalTraditionalSalt, MERCHANT_SALT_PROVENANCE,
+        local_traditional_salt,
+    };
+    let mut world = planet(SEED);
+    for r in 2..=6 {
+        open(&mut world, r, BaseKind::FactorySite);
+    }
+    let s1 = world.merchant_prices(1).unwrap().salt.unwrap();
+    let s2 = world.merchant_prices(2).unwrap().salt.unwrap();
+    let expected_sources = [1, 2, 1, 1, 2, 1];
+    for (idx, region) in (1..=6).enumerate() {
+        let salt = world.merchant_prices(region).unwrap().salt.unwrap();
+        assert_eq!(
+            salt.source_region,
+            Some(expected_sources[idx]),
+            "region {region}"
+        );
+        assert!(
+            (salt.production_silver_per_kg
+                + salt.local_freight_silver_per_kg
+                + salt.interregion_freight_silver_per_kg
+                - salt.silver_per_kg)
+                .abs()
+                < 1e-12,
+            "region {region}: {salt:?}"
+        );
+        if region == 6 {
+            assert_eq!(salt.provenance, CRUST_SALT_PROVENANCE);
+            let r6 = world.config().generate_region(SEED, 6).unwrap();
+            let Some(LocalTraditionalSalt::Crust(crust)) = local_traditional_salt(&r6).unwrap()
+            else {
+                panic!("expected crust in region 6");
+            };
+            assert_eq!(salt.template, crust);
+        } else {
+            assert_eq!(salt.provenance, MERCHANT_SALT_PROVENANCE);
+            let source_template = if expected_sources[idx] == 1 {
+                &s1.template
+            } else {
+                &s2.template
+            };
+            assert_eq!(&salt.template, source_template, "region {region}");
+        }
+        if region >= 2 {
+            let settings = world.city_market_settings(region).unwrap();
+            let halite_price = salt.halite_silver_per_kg().unwrap();
+            assert_eq!(settings.salt_price_per_kg, Some(halite_price));
+            let scale = chemifacta_economy::EconomyConfig::bundled()
+                .unwrap()
+                .market
+                .unwrap()
+                .price_scale();
+            let view = world
+                .economy()
+                .market_view_in(region)
+                .unwrap()
+                .into_iter()
+                .find(|v| v.component == "NaCl")
+                .unwrap();
+            assert!((view.marginal_price_per_kg - halite_price * scale).abs() < 1e-9);
+        }
+    }
+    // Region 3's own lake salt is much more expensive than importing from region 1.
+    let r3 = world.config().generate_region(SEED, 3).unwrap();
+    let Some(LocalTraditionalSalt::Boiled(local_r3)) = local_traditional_salt(&r3).unwrap() else {
+        panic!("expected boiled salt in region 3");
+    };
+    let s3 = world.merchant_prices(3).unwrap().salt.unwrap();
+    assert!(s3.silver_per_kg < local_r3.silver_per_kg * 0.5);
+    // Region 5 imports from region 2 by sea (0.72 silver/kg), cheaper than from region 1.
+    let s5 = world.merchant_prices(5).unwrap().salt.unwrap();
+    assert!((s5.interregion_freight_silver_per_kg - 0.72).abs() < 1e-9);
+}

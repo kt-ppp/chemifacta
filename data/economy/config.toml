@@ -10,9 +10,13 @@ survey_fee = 1000
 days_per_month = 30
 market_transport_days = 1
 
+# SALT1b-4 [暫定]：モデルの在来の製塩の費用から（docs/process/SALT1b.md「SALT1b-4」）。
+# 各都市の市場の塩の基準価格は、その都市の商人の在来の塩のハライト 1 kg あたりの値段とする。
+# 地域 1（本拠地）は 3.207 銀/湿kg ÷ ハライト分率 0.8528 ＝ 3.76 銀/kg NaCl。
+# 地域 2 以降の各都市は CityMarketSettings::salt_price_per_kg で地域ごとの値を持つ。旧値 0.8。
 [[market_prices]]
 component = "NaCl"
-silver_per_kg = 0.8
+silver_per_kg = 3.76
 [[market_prices]]
 component = "Na2CO3"
 silver_per_kg = 9.0

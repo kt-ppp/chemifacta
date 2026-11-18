@@ -207,8 +207,11 @@ fn a_salt_port_takes_own_salt_before_the_merchant() {
         .unwrap();
     let feed = salt_feed(&runtime.factories()[&sulfate]).clone();
     // The merchant at the city: its lot holds the daily halite and more.
+    let merchant = runtime.merchant_salt(&region, None).unwrap().unwrap();
+    assert_eq!(merchant.provenance, MERCHANT_SALT_PROVENANCE);
+    assert!((3.1..3.3).contains(&merchant.silver_per_kg), "{merchant:?}");
     assert_eq!(feed.source.origin, Origin::Public);
-    assert_eq!(feed.silver_per_kg, Some(0.25));
+    assert_eq!(feed.silver_per_kg, Some(merchant.silver_per_kg));
     let lot = feed.merchant_lot.clone().unwrap();
     let need = feed.daily_stock.mass(&halite()).0;
     // SALT1b-3: the lot holds the daily NaCl once its adhering liquor's
@@ -283,11 +286,13 @@ fn region_six_refuses_a_saltworks_and_the_merchant_rakes_the_crust() {
     assert!(matches!(refused, Err(RegionalError::NoSalt)), "{refused:?}");
     // The merchant's salt: raked crust, mostly halite with the crust's
     // sulfates and its adhering liquor (10 % of the crust's mass).
+    let merchant = runtime.merchant_salt(&region, None).unwrap().unwrap();
+    assert_eq!(merchant.provenance, CRUST_SALT_PROVENANCE);
     let (crust, price) = runtime
         .merchant_salt_lot(&region, None, 1.0)
         .unwrap()
         .unwrap();
-    assert_eq!(price, 0.25);
+    assert_eq!(price, 3.21);
     let total = crust.total().unwrap().0 as f64;
     let halite_share = crust.mass(&halite()).0 as f64 / total;
     assert!((0.5..0.95).contains(&halite_share), "{halite_share}");
@@ -324,7 +329,7 @@ fn a_fresh_lake_imports_sea_salt_at_the_merchant_freight() {
         .merchant_salt_lot(&region, Some(prices), 1.0)
         .unwrap()
         .unwrap();
-    assert!((price - 4.25).abs() < 1e-12);
+    assert!((price - 7.21).abs() < 1e-12);
     assert!((lot.mass(&halite()).0 as f64 / 1e9 - 1.0).abs() < 1e-6);
 }
 
@@ -391,7 +396,13 @@ fn a_pre_salt1b2_save_buys_merchant_salt_and_keeps_its_stock() {
         ));
         assert_eq!(feed.source.origin, Origin::Public);
         assert_eq!(feed.source.node, merchant);
-        assert_eq!(feed.silver_per_kg, Some(0.25));
+        let expected_price = runtime
+            .merchant_salt(&region, None)
+            .unwrap()
+            .unwrap()
+            .silver_per_kg;
+        assert!((3.1..3.3).contains(&expected_price));
+        assert_eq!(feed.silver_per_kg, Some(expected_price));
         assert!(kg(feed.merchant_lot.as_ref().unwrap()) > kg(&feed.daily_stock) * 0.99);
         // The other feeds keep their ports, sources and held stock (their
         // daily lots follow the salt's design: SALT1b-3).

@@ -73,7 +73,79 @@ pub struct ExportFreight {
     pub freight_per_kg: f64,
 }
 
+/// SALT1b-4 (rule 2, BAL6 P9): cheapest inter-region freight of 1 t of `"salt"`
+/// from `from`'s city to `to`'s city over the planet's road and sea routes
+/// (ties by region number).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SaltFreight {
+    pub from: RegionNumber,
+    pub to: RegionNumber,
+    pub path: Vec<RegionNumber>,
+    pub distance_km: u64,
+    pub freight_per_kg: f64,
+}
+
 impl InterRegionNetwork {
+    /// SALT1b-4 (rule 2): cheapest inter-region freight of 1 t of `"salt"`
+    /// from `from` to `to` over the planet's road and sea routes (ties by
+    /// region number). Pure: a fresh network, so no shipment uses any route
+    /// capacity.
+    pub fn salt_freight(
+        config: &PlanetConfig,
+        catalog: &Catalog,
+        from: RegionNumber,
+        to: RegionNumber,
+    ) -> Result<SaltFreight> {
+        const CARGO: &str = "salt";
+        const TONNE: u64 = 1_000_000;
+        let empty = Self::default();
+        let mut best: BTreeMap<RegionNumber, (f64, u64, Vec<RegionNumber>)> =
+            BTreeMap::from([(from, (0.0, 0, vec![from]))]);
+        let mut done = std::collections::BTreeSet::new();
+        loop {
+            let (node, (cost, km, path)) = best
+                .iter()
+                .filter(|(n, _)| !done.contains(*n))
+                .min_by(|a, b| a.1.0.total_cmp(&b.1.0).then(a.0.cmp(b.0)))
+                .map(|(n, v)| (*n, v.clone()))
+                .ok_or(PlanetError::Unreachable(to))?;
+            if node == to {
+                return Ok(SaltFreight {
+                    from,
+                    to,
+                    path,
+                    distance_km: km,
+                    freight_per_kg: cost,
+                });
+            }
+            done.insert(node);
+            for r in &config.routes {
+                let other = if r.a == node {
+                    r.b
+                } else if r.b == node {
+                    r.a
+                } else {
+                    continue;
+                };
+                if done.contains(&other) {
+                    continue;
+                }
+                let q = match empty.quote(config, catalog, node, other, r.kind, CARGO, TONNE, 1) {
+                    Ok(q) => q,
+                    Err(PlanetError::IncompatibleCargo { .. } | PlanetError::NoRoute { .. }) => {
+                        continue;
+                    }
+                    Err(e) => return Err(e),
+                };
+                let c = cost + q.cost_silver as f64 / 1000.0;
+                if best.get(&other).is_none_or(|old| c < old.0) {
+                    let mut p = path.clone();
+                    p.push(other);
+                    best.insert(other, (c, km + u64::from(r.distance_km), p));
+                }
+            }
+        }
+    }
     /// BAL6 P9 (BAL5 case B): freight from `number`'s city to the remote
     /// market. Ports are the regions at either end of a sea route; the road
     /// path is the cheapest by freight (ties by region number); the sea leg

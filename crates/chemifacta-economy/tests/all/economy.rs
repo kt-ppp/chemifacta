@@ -503,7 +503,7 @@ fn market_quote_uses_measured_dry_mass_and_quality_and_is_read_only() {
     let material = sample(&[("NaCl", 10.0)]);
     let quote = e.market_quote("NaCl", &material).unwrap();
     assert_eq!(quote, e.market_quote("NaCl", &material).unwrap());
-    assert_eq!(quote.base_price_per_kg, 0.8);
+    assert_eq!(quote.base_price_per_kg, 3.76);
     assert_eq!(
         quote.quality_coefficient,
         quote.purity.value.clamp(0.0, 1.0)
