@@ -2138,9 +2138,9 @@ fn known_factory_quote(
             }
             // CH1c-2: where a sulfate works would take its acid (a code; the screen
             // writes 「硫酸：倉庫の硫酸を使います」 and so on).
-            view["acid_supply"] = quote
-                .acid_supply
-                .map_or(Value::Null, acid::acid_supply_code);
+            view["acid_supply"] = quote.acid_supply.map_or(Value::Null, |supply| {
+                acid::acid_supply_code_with(supply, acid::acid_merchant_price(&quote.feeds))
+            });
             // OPS1: the public water intake choices (mapped water bodies, natural
             // flow, the planned withdrawal and freight) and the upkeep.
             crate::regional_view::add_intakes(&mut view, quote);
@@ -2161,7 +2161,9 @@ fn known_factory_quote(
                 "intakes":[],"intake_index":Value::Null,"water_m3_per_day":Value::Null,
                 "upkeep_per_day":Value::Null,
                 "intake_default_flow_ratio":public["intake_default_flow_ratio"]});
-            view["acid_supply"] = u.acid_supply.map_or(Value::Null, acid::acid_supply_code);
+            view["acid_supply"] = u.acid_supply.map_or(Value::Null, |supply| {
+                acid::acid_supply_code_with(supply, acid::acid_merchant_price(&u.feeds))
+            });
             view
         }
     }

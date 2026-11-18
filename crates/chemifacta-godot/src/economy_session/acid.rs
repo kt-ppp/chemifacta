@@ -243,7 +243,7 @@ mod tests {
             crate::translation::source("RUST_SULFURIC_ERROR_NO_ACID")
         );
         assert_ne!(no_acid(), "RUST_SULFURIC_ERROR_NO_ACID");
-        let merchant = acid_supply_code(AcidSupply::Merchant);
+        let merchant = acid_supply_code_with(AcidSupply::Merchant, None);
         assert_eq!(merchant["kind"], "merchant");
         assert_eq!(
             merchant["silver_per_kg"],
@@ -253,7 +253,12 @@ mod tests {
                     .sulfuric_acid_per_kg
             )
         );
-        assert_eq!(acid_supply_code(AcidSupply::Depot), json!({"kind":"depot"}));
+        let region_merchant = acid_supply_code_with(AcidSupply::Merchant, Some(99.564));
+        assert_eq!(region_merchant["silver_per_kg"], json!(99.564));
+        assert_eq!(
+            acid_supply_code_with(AcidSupply::Depot, None),
+            json!({"kind":"depot"})
+        );
     }
 
     /// CH1b: a works' production days are read, saved and imported once;
@@ -358,16 +363,30 @@ fn region_arg(region: i64) -> Result<RegionNumber, String> {
     region_number(region)
 }
 
-/// Where an acid port takes its next lot. CH1c-2: a city merchant's lot
-/// carries its unit price (H2SO4, silver/kg) for 「硫酸：{都市名} の商人から
-/// 買います（{単価} 銀/kg）」.
-pub(crate) fn acid_supply_code(supply: AcidSupply) -> Value {
+/// Where an acid port takes its next lot. CH1c-2 / BAL7b: a city merchant's
+/// lot carries its unit price (H2SO4, silver/kg) for 「硫酸：{都市名} の商人から
+/// 買います（{単価} 銀/kg）」, using the feed's resolved price when present.
+pub(crate) fn acid_merchant_price(feeds: &[chemifacta_economy::regional::Feed]) -> Option<f64> {
+    feeds
+        .iter()
+        .find(|f| f.material == chemifacta_industry::Material::SulfuricAcid)
+        .and_then(|f| f.silver_per_kg)
+}
+
+pub(crate) fn acid_supply_code_with(supply: AcidSupply, price_per_kg: Option<f64>) -> Value {
     match supply {
         AcidSupply::Warehouse { factory } => json!({"kind":"warehouse","factory":factory}),
         AcidSupply::Depot => json!({"kind":"depot"}),
-        AcidSupply::Merchant => json!({"kind":"merchant",
-            "silver_per_kg":chemifacta_industry::Costs::bundled()
-                .map_or(Value::Null, |c| json!(c.sulfuric_acid_per_kg))}),
+        AcidSupply::Merchant => {
+            let silver = price_per_kg.map_or_else(
+                || {
+                    chemifacta_industry::Costs::bundled()
+                        .map_or(Value::Null, |c| json!(c.sulfuric_acid_per_kg))
+                },
+                |p| json!(p),
+            );
+            json!({"kind":"merchant","silver_per_kg":silver})
+        }
     }
 }
 
@@ -471,7 +490,7 @@ impl EconomySession {
                 "sulfur_kg_per_day":design.sulfur_kg_per_day,
                 "chamber_volume_m3":design.chamber_volume_m3(),
                 "sources":sources,"nitre_merchant_price_per_kg":nitre_price,
-                "acid_supply":quote.acid_supply.map_or(Value::Null, acid_supply_code),
+                "acid_supply":quote.acid_supply.map_or(Value::Null, |supply| acid_supply_code_with(supply, acid_merchant_price(&quote.feeds))),
                 "prediction":prediction_view(&prediction, design.sulfur_kg_per_day),
                 "economics_available":false});
             crate::regional_view::add_intakes(&mut view, &quote);
@@ -662,7 +681,7 @@ impl EconomySession {
                         FactoryProduct::SodaAsh => "soda_ash",
                         FactoryProduct::SulfuricAcid => "sulfuric_acid",
                         FactoryProduct::Salt => "salt",
-                    },"acid_supply":acid_supply_code(supply)}));
+                    },"acid_supply":acid_supply_code_with(supply, acid_merchant_price(&f.feeds))}));
                 }
             }
             let depot = industry

@@ -1082,7 +1082,7 @@ factory_operation.intake.heading,取水口
 factory_operation.intake.option,%s 東 %.2f km・南 %.2f km（流量 %s m³/日）
 factory_operation.intake.river,川
 factory_operation.intake.lake,湖
-factory_operation.intake.low_flow,この取水口の流量は、工場が使う水の %s 倍しかありません。ほかの工場と取り合うと足りなくなります。
+factory_operation.intake.low_flow,この取水口の流量は、工場が使う水の %s 倍しかありません。渇水期やほかの工場と取り合うと足りなくなるおそれがあります。
 research_notebook.stages.unobserved,· 未観測
 research_notebook.stages.observed,◉ 観測済み
 research_notebook.stages.candidate,○ 候補
@@ -1924,6 +1924,8 @@ transport.error.in_use,荷を運んでいる途中のため、いまは撤去で
 transport.result.built,%s を建設しました（%s km、%s 銀）。
 transport.confirm.remove,%s（%s km）を撤去します。建設費は戻りません。
 transport.panel.kind,種類
+transport.panel.diameter,口径
+transport.diameter.option,%d mm（1 日 %s t）
 transport.list.heading,建てた交通
 transport.result.removed,%s（%s km）を撤去しました。
 location_study.transport_note,輸送費は、いまの交通（建設済みのパイプライン・馬車軌道を含む）で計算しています。

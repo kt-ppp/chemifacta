@@ -395,6 +395,7 @@ impl MerchantPrices {
             nitre_per_kg: costs.nitre_remote_per_kg + freight_per_kg + costs.import_margin_per_kg,
             imported_salt_per_kg: costs.salt_per_kg + freight_per_kg,
             salt: None,
+            sulfuric_acid_per_kg: costs.sulfuric_acid_per_kg,
         })
     }
     /// SALT1b-4 (rules 1-3): `with_import_freight` together with the city
@@ -404,6 +405,16 @@ impl MerchantPrices {
         prices.imported_salt_per_kg = salt.silver_per_kg;
         prices.salt = Some(salt);
         Ok(prices)
+    }
+    /// BAL7b (F2): set the city merchant's delivered sulfuric acid price
+    /// resolved from the planet's sulfur/pyrite-bearing regions.
+    pub fn with_sulfuric_acid(mut self, silver_per_kg: f64) -> Result<Self> {
+        ensure(
+            silver_per_kg.is_finite() && silver_per_kg >= 0.0,
+            "merchant sulfuric acid price",
+        )?;
+        self.sulfuric_acid_per_kg = silver_per_kg;
+        Ok(self)
     }
 }
 /// SALT1b-2: a saltworks' design. `conditions` are the player's scale-free
@@ -479,6 +490,10 @@ pub struct MerchantPrices {
     /// SALT1b-4: the city merchant's traditional salt resolved over the
     /// planet's regions at world generation (rules 1-3).
     pub salt: Option<MerchantSalt>,
+    /// BAL7b (F2): delivered sulfuric acid price per kg H2SO4 at this
+    /// region's city merchant (cheapest delivery from a region with sulfur
+    /// or pyrite).
+    pub sulfuric_acid_per_kg: f64,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FactoryStatus {
@@ -1890,10 +1905,16 @@ impl RegionalIndustry {
                 metric: RouteMetric::Cost,
             };
             let route = topology.network.route(&topology.catalog, &request)?;
-            // CH1b: imported nitre at the region's merchant price.
-            let mut silver_per_kg = (material == Material::Nitre
+            // CH1b / BAL7b: imported nitre and merchant sulfuric acid at the region's merchant price.
+            let mut silver_per_kg = (matches!(material, Material::Nitre | Material::SulfuricAcid)
                 && source.origin == Origin::Public)
-                .then(|| prices.as_ref().map(|p| p.nitre_per_kg))
+                .then(|| {
+                    prices.as_ref().map(|p| match material {
+                        Material::Nitre => p.nitre_per_kg,
+                        Material::SulfuricAcid => p.sulfuric_acid_per_kg,
+                        _ => unreachable!(),
+                    })
+                })
                 .flatten();
             // SALT1b-2 (decision 2): the merchant's salt lot holding the
             // port's daily halite, at the merchant's price.
@@ -2121,7 +2142,11 @@ impl RegionalIndustry {
             settings.solvay_furnace_efficiency = 0.0;
         }
         let capacity_settings = CapacitySettings::bundled()?;
-        let costs = bundled_costs()?;
+        let mut costs = bundled_costs()?.clone();
+        if let Some(ref p) = prices {
+            costs.sulfuric_acid_per_kg = p.sulfuric_acid_per_kg;
+        }
+        let costs = &costs;
         let labor = crate::EconomyConfig::bundled()?.labor_per_equipment_day;
         let (
             plan,
@@ -2472,12 +2497,14 @@ impl RegionalIndustry {
                 design.settings(model)?,
                 conversion,
             )?;
+        let mut costs = bundled_costs()?.clone();
+        costs.sulfuric_acid_per_kg = prices.sulfuric_acid_per_kg;
         let evaluation = Evaluator {
             network: &topology.network,
             catalog: &topology.catalog,
             knowledge: region.knowledge(),
             terminals: &topology.terminals,
-            costs: bundled_costs()?,
+            costs: &costs,
             product_t_per_day: plan.metrics.product_h2so4_kg_per_day / 1000.0,
         }
         .evaluate_lead_chamber(&plan, &topology.candidates, prices.nitre_per_kg)?;
@@ -2776,7 +2803,7 @@ impl IntakeRule<'_> {
             let Some(node) = grid.water_node_at(position) else {
                 continue;
             };
-            let Some(holdup) = self.environment.reach_holdup(node) else {
+            let Some(holdup) = self.environment.reach_min_daily_flow(node) else {
                 continue;
             };
             sources.push((
@@ -2797,7 +2824,7 @@ impl IntakeRule<'_> {
             let mut inflow = 0u128;
             for node in self.environment.water_nodes().values() {
                 if node.downstream == Some(lake)
-                    && let Some(h) = self.environment.reach_holdup(node.id)
+                    && let Some(h) = self.environment.reach_min_daily_flow(node.id)
                 {
                     inflow = checked(inflow, h.0)?;
                 }
@@ -3071,7 +3098,7 @@ impl RegionalIndustry {
         region: &mut Region,
         candidate: NodeId,
         route: SodaRoute,
-        settings: SodaSettings,
+        mut settings: SodaSettings,
         size: FactorySize,
         design_factor: f64,
         intake: Option<NodeId>,
@@ -3081,22 +3108,17 @@ impl RegionalIndustry {
         economy: &mut Economy,
         ledger_region: crate::LedgerRegion,
     ) -> Result<u64> {
-        if !dissolved_salt {
-            return self.build_with_purification_in(
+        if dissolved_salt {
+            settings = self.dissolved_salt_settings(
                 region,
-                candidate,
                 route,
                 settings,
-                size,
-                design_factor,
-                intake,
                 purification,
-                economy,
-                ledger_region,
-            );
+                prices.clone(),
+            )?;
+        } else {
+            self.apply_purification(region, route, &mut settings, purification)?;
         }
-        let settings =
-            self.dissolved_salt_settings(region, route, settings, purification, prices.clone())?;
         self.build_design_in(
             region,
             candidate,
@@ -5443,13 +5465,17 @@ impl RegionalIndustry {
                     feed.source.known(region.knowledge()),
                     "factory source is not surveyed",
                 )?;
-                // CH1b: an imported nitre lot keeps the price it was built
-                // with; no other feed overrides the uniform prices.
+                // CH1b / BAL7b: imported nitre, merchant salt, and merchant
+                // sulfuric acid keep the price they were built with; no other
+                // feed overrides the uniform prices.
                 ensure(
                     feed.silver_per_kg.is_none_or(|p| {
                         p.is_finite()
                             && p >= 0.0
-                            && matches!(feed.material, Material::Nitre | Material::Salt)
+                            && matches!(
+                                feed.material,
+                                Material::Nitre | Material::Salt | Material::SulfuricAcid
+                            )
                             && feed.source.origin == Origin::Public
                     }),
                     "factory feed price",

@@ -45,6 +45,7 @@ fn port(population: u64, cap_kg: f64) -> CityMarketSettings {
         exports,
         maximum_active_orders: None,
         salt_price_per_kg: None,
+        sulfuric_acid_price_per_kg: None,
     }
 }
 
@@ -61,7 +62,7 @@ fn a_city_has_its_own_demand_price_pressure_and_merchant() {
     assert_eq!(soda_view(&city).population, 42_000);
     assert_eq!(
         soda_view(&city).demand_kg_per_day,
-        42_000.0 * 3.5 * 2.0 / 365.0
+        42_000.0 * 0.41 * 2.0 / 365.0
     );
     let salt = city.iter().find(|v| v.component == "NaCl").unwrap();
     assert_eq!(salt.demand_kg_per_day, 42_000.0 * 11.3 * 1.5 / 365.0);
@@ -84,12 +85,12 @@ fn a_city_has_its_own_demand_price_pressure_and_merchant() {
         away.mass_kg.value * away.quality_coefficient
     );
     assert!(e.market_quote_in(2, "Na2CO3", &product).unwrap().amount < away.amount);
-    // The city merchant: 9 − 1.2 − 1 = 6.8 silver/kg, its own 60 t a month.
+    // The city merchant: 70.74 − 1.2 − 1 = 68.54 silver/kg, its own 60 t a month (BAL7b).
     let merchant = e.export_view_in(2).unwrap().remove(0);
-    assert!((merchant.export_price_per_kg - 6.8).abs() < 1e-12);
+    assert!((merchant.export_price_per_kg - 68.54).abs() < 1e-12);
     assert_eq!(merchant.monthly_cap_kg, 60_000.0);
-    // BAL6 P9: the founding (inland) city's merchant does not buy.
-    assert!(e.export_view()[0].export_price_per_kg < 0.0);
+    // BAL7b / BAL6 P9: the founding (inland) city's merchant buys at 70.74 - 10.026 - 1.
+    assert!((e.export_view()[0].export_price_per_kg - (70.74 - 10.026 - 1.0)).abs() < 1e-12);
     let home_exports = e.export_view();
     let sale = e.sell_to_export_in(2, "Na2CO3", &product, 2).unwrap();
     assert_eq!(sale.quote.base_price_per_kg, merchant.export_price_per_kg);
@@ -118,14 +119,23 @@ fn merchant_caps_are_independent_and_a_refusal_changes_nothing() {
         Err(EconomyError::ExportCapacity { .. })
     ));
     assert_eq!(serde_json::to_vec(&e).unwrap(), before);
-    // The founding region's merchant still has its whole month (and does
-    // not buy at all since BAL6 P9: a refusal, not the city's cap).
+    // The founding region's merchant still has its whole month unaffected by
+    // city 2's cap exhaustion, and accepts its own export lot (BAL7b).
+    assert_eq!(e.export_view()[0].committed_this_month_kg, 0.0);
+    assert_eq!(e.export_view()[0].monthly_cap_kg, 20_000.0);
+    e.sell_to_export_with_transport_days("Na2CO3", &product, 1)
+        .unwrap();
+    assert!(e.export_view()[0].committed_this_month_kg > 0.0);
+    // Refusal of a merchant whose freight eats the remote price leaves state untouched.
+    let mut zero_export = port(42_000, 20_000.0).exports;
+    zero_export.products[0].remote_freight_per_kg = 75.0;
+    e.set_export_settings(zero_export).unwrap();
+    let before_zero = serde_json::to_vec(&e).unwrap();
     assert!(matches!(
         e.sell_to_export_with_transport_days("Na2CO3", &product, 1),
         Err(EconomyError::ExportNotBought { .. })
     ));
-    assert_eq!(e.export_view()[0].committed_this_month_kg, 0.0);
-    assert_eq!(e.export_view()[0].monthly_cap_kg, 20_000.0);
+    assert_eq!(serde_json::to_vec(&e).unwrap(), before_zero);
     // Every merchant renews on the same month boundary (day 31).
     while e.day() < 31 {
         e.advance_day(0).unwrap();

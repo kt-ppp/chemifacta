@@ -615,7 +615,7 @@ func _build_sensitivity(parent: Node) -> void:
 	var controls := View.column(line)
 	controls.custom_minimum_size.x = 252
 	controls.add_child(View.label(tr("location_study.build_sensitivity.label"), "SectionTitle"))
-	price = View.number(controls,tr("location_study.build_sensitivity.price"),0,200,0.5,0)
+	price = View.number(controls,tr("location_study.build_sensitivity.price"),0,2000,0.01,0)
 	price.name = "LocationAmmoniaPrice"
 	price.custom_minimum_size.x = 92
 	price.value_changed.connect(func(_value): schedule_refresh())
@@ -1037,7 +1037,7 @@ static func intake_warning(quote: Dictionary, index: int) -> String:
 	var intakes: Array = quote.get("intakes", [])
 	if index < 0 or index >= intakes.size(): return ""
 	var ratio: Variant = intakes[index].get("flow_ratio")
-	if ratio == null or float(ratio) >= float(quote.get("intake_default_flow_ratio", 10)): return ""
+	if ratio == null or float(ratio) >= float(quote.get("intake_default_flow_ratio", 2)): return ""
 	return str(TranslationServer.translate("factory_operation.intake.low_flow")) % ("%.1f" % float(ratio))
 
 func request_construction() -> Dictionary:

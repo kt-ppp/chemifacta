@@ -230,16 +230,22 @@ fn exports_use_the_same_physical_case_and_keep_finance_separate_from_payback() {
         0.995,
     )
     .unwrap();
-    // BAL6 P9: the founding (inland) city's merchant does not buy; the
-    // whole day goes to the regional market.
+    // BAL6 P9: a merchant whose out-freight eats the remote price does not buy;
+    // the whole day goes to the regional market.
+    let mut far_merchant = chemifacta_economy::ExportSettings::bundled().unwrap();
+    far_merchant.products[0].remote_freight_per_kg = 75.0;
+    let no_buy = calculation::sx1::plan_with(&case, &region, &map, Some(far_merchant)).unwrap();
+    assert_eq!(no_buy.local_kg, case.quote.product_kg_per_day);
+    assert_eq!((no_buy.export_kg, no_buy.export_revenue), (0.0, 0.0));
+    assert!(no_buy.export.is_none() && no_buy.regional_revenue > 0.0);
+    // BAL7b: with remote price 70.74, even the inland city's merchant buys
+    // (59.714 silver/kg), and a port city's merchant (1.2 freight) pays more.
     let home = calculation::sx1::plan(&case, &region, &map).unwrap();
-    assert_eq!(home.local_kg, case.quote.product_kg_per_day);
-    assert_eq!((home.export_kg, home.export_revenue), (0.0, 0.0));
-    assert!(home.export.is_none() && home.regional_revenue > 0.0);
-    // A port city's merchant (1.2 silver/kg beyond the port) buys the rest.
+    assert!((home.local_kg + home.export_kg - case.quote.product_kg_per_day).abs() < 1e-9);
+    assert!(home.export.is_some() && home.export_kg > 0.0 && home.export_revenue > 0.0);
     let mut port = chemifacta_economy::ExportSettings::bundled().unwrap();
     port.products[0].remote_freight_per_kg = 1.2;
-    case.population = 1000; // Explicit small-market export fixture.
+    case.population = 10_000; // Explicit small-market export fixture (BAL7b: 11.2 kg/day demand).
     let sales = calculation::sx1::plan_with(&case, &region, &map, Some(port)).unwrap();
     assert!((sales.local_kg + sales.export_kg - case.quote.product_kg_per_day).abs() < 1e-9);
     assert!(sales.export_kg > 0.0);

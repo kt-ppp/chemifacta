@@ -19,12 +19,14 @@ days_per_year = 365
 # days (with wages, without production) before the factory runs again.
 crew_reassembly_days = 3
 
-# Water intake choices: sources whose natural flow covers the factory's daily
-# withdrawal, nearest first (by road), at most this many.
+# Water intake choices: sources whose seasonal minimum flow covers the
+# factory's daily withdrawal, nearest first (by road), at most this many.
 intake_candidates = 5
-# Default intake: the nearest source whose flow is at least this many times
-# the withdrawal; otherwise the source with the largest flow.
-intake_default_flow_ratio = 10
+# Default intake: [暫定] nearest source whose seasonal minimum flow is at
+# least 2x the daily withdrawal (50% dry-season / multi-user headroom);
+# otherwise the source with the largest flow. Sources in 1x..2x remain
+# selectable in UI with a low-flow warning.
+intake_default_flow_ratio = 2
 # Only fresh water is a water intake (coordinator decision, OPS1): dissolved
 # solids (every dissolved species, mg per kg of water) at most this value.
 # Source (confirmed 2026-11-10): USGS Water Science School, "Saline Water and

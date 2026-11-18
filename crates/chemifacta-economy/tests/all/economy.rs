@@ -78,7 +78,7 @@ fn starts_freely_on_day_one_with_exact_initial_requests() {
             soda.deadline_days,
             soda.reward
         ),
-        (0.95, 200.0, 180, 61800)
+        (0.95, 200.0, 180, 74148)
     );
     for order in view.orders {
         assert_eq!(order.state, OrderState::Offered);
@@ -298,7 +298,7 @@ fn construction_cost_calibrates_existing_m7_power_law_from_economic_data() {
 #[test]
 fn provisional_purchase_prices_validate_quantities_and_known_identities() {
     let mut e = economy();
-    assert_eq!(e.charge_reagent("ClNa", 2.2).unwrap().amount, -1);
+    assert_eq!(e.charge_reagent("ClNa", 2.2).unwrap().amount, -3);
     assert_eq!(e.charge_reagent("BaCl2", 1.0).unwrap().amount, -50);
     assert_eq!(e.charge_reagent("AgNO3", 1.0).unwrap().amount, -200);
     assert_eq!(e.charge_operating("brine", 0.01).unwrap().amount, -1);
@@ -451,7 +451,7 @@ fn soda_uses_existing_direct_solid_assay_and_large_delivery_rewards_once() {
     assert!(passed.inspection.passed);
     assert_eq!(passed.inspection.component, "Na2CO3");
     assert!(passed.inspection.nacl_mass_fraction.value >= 0.95);
-    assert_eq!((passed.credited_funds, passed.total_funds), (61800, 241800));
+    assert_eq!((passed.credited_funds, passed.total_funds), (74148, 254148));
     assert!(
         e.submit_order(SODA_ORDER_ID, &sample(&[("Na2CO3", 201.0)]))
             .is_err()
@@ -780,8 +780,8 @@ fn population_controls_each_daily_demand_and_invalid_changes_are_atomic() {
     let original = e.market_view();
     assert_eq!(original[0].population, 25000);
     assert!((original[0].demand_kg_per_day - 25000.0 * 11.3 / 365.0).abs() < 1e-12);
-    // BAL6 P8: 3.5 kg of soda ash a person a year (1862 home consumption).
-    assert!((original[1].demand_kg_per_day - 25000.0 * 3.5 / 365.0).abs() < 1e-12);
+    // BAL7b: 0.41 kg of soda ash a person a year (pre-industrial alkali demand).
+    assert!((original[1].demand_kg_per_day - 25000.0 * 0.41 / 365.0).abs() < 1e-12);
     e.set_market_population(50000).unwrap();
     assert_eq!(
         e.market_view()[0].demand_kg_per_day,

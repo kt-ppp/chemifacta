@@ -17,6 +17,8 @@ var kind_label: Label
 var kind: OptionButton
 var cargo_label: Label
 var cargo: OptionButton
+var diameter_label: Label
+var diameter: OptionButton
 var description: Label
 var start_button: Button
 var end_button: Button
@@ -34,6 +36,7 @@ var start_node := -1
 var end_node := -1
 var start_position := Vector2.INF
 var end_position := Vector2.INF
+var manual_diameter := false
 var quote: Dictionary = {}
 var lines: Array = []
 var flows: Array = []
@@ -54,7 +57,16 @@ func _init() -> void:
 	cargo = View.option(self, tr("transport.panel.cargo"))
 	cargo.name = "TransportCargo"
 	cargo_label = get_child(get_child_count() - 2) as Label
-	cargo.item_selected.connect(func(_index: int): requote())
+	cargo.item_selected.connect(func(_index: int):
+		manual_diameter = false
+		requote())
+	diameter = View.option(self, tr("transport.panel.diameter"))
+	diameter.name = "TransportDiameter"
+	diameter_label = get_child(get_child_count() - 2) as Label
+	diameter_label.name = "TransportDiameterLabel"
+	diameter.item_selected.connect(func(_index: int):
+		manual_diameter = true
+		requote())
 	description = View.label("", "NoteLabel", true)
 	description.name = "TransportDescription"
 	add_child(description)
@@ -120,6 +132,7 @@ func refresh() -> void:
 	var built: Dictionary = session().call("lines_in", world, n)
 	lines = built.get("lines", []) if built.get("ok", false) else []
 	_fill_cargo(built.get("pipeline_cargo", []))
+	_fill_diameters(built.get("pipe_diameters", []))
 	var by_link: Dictionary = {}
 	for method in ["day_flows_in", "market_flows_in"]:
 		var read: Dictionary = session().call(method, world, n)
@@ -151,10 +164,38 @@ func _fill_cargo(liquids: Array) -> void:
 		if cargo.get_item_metadata(index) == (chosen if chosen != null else "brine"): cargo.select(index)
 
 
+func _fill_diameters(specs: Array) -> void:
+	var chosen: Variant = View.value(diameter)
+	diameter.clear()
+	for spec: Dictionary in specs:
+		var mm := int(spec.get("diameter_mm", 0))
+		if mm <= 0: continue
+		var cap := Map._tonnes(float(spec.get("capacity_t_per_day", 0.0)))
+		View.add_option(diameter, tr("transport.diameter.option") % [mm, cap], mm)
+	if diameter.item_count == 0: return
+	diameter.select(0)
+	if chosen != null: _select_diameter(int(chosen))
+
+
+func _select_diameter(mm: int) -> void:
+	for index in range(diameter.item_count):
+		if int(diameter.get_item_metadata(index)) == mm:
+			diameter.select(index)
+			return
+
+
+func diameter_mm() -> int:
+	var value: Variant = View.value(diameter)
+	return int(value) if value != null else 0
+
+
 func _kind_changed() -> void:
 	var pipeline := kind_code() == "pipeline"
 	cargo.visible = pipeline
 	cargo_label.visible = pipeline
+	diameter.visible = pipeline
+	diameter_label.visible = pipeline
+	manual_diameter = false
 	description.text = tr("transport.description.pipeline") if pipeline else tr("transport.description.wagonway")
 	requote()
 
@@ -181,6 +222,7 @@ func pick(position_m: Vector2) -> bool:
 		end_node = int(node.node)
 		end_position = at
 		picking = ""
+	manual_diameter = false
 	requote()
 	return true
 
@@ -191,9 +233,16 @@ func requote() -> void:
 		_render_quote()
 		_push_map()
 		return
-	var result: Dictionary = session().call("quote_line_in", RegionWorkspace.session, RegionWorkspace.region, kind_code(), cargo_code(), start_node, end_node)
+	var result: Dictionary
+	if kind_code() == "pipeline":
+		var arg := diameter_mm() if manual_diameter else 0
+		result = session().call("quote_pipeline_in", RegionWorkspace.session, RegionWorkspace.region, cargo_code(), start_node, end_node, arg)
+	else:
+		result = session().call("quote_line_in", RegionWorkspace.session, RegionWorkspace.region, kind_code(), cargo_code(), start_node, end_node)
 	if result.get("ok", false):
 		quote = result
+		if kind_code() == "pipeline" and result.get("diameter_mm") != null:
+			_select_diameter(int(result.diameter_mm))
 		status.text = ""
 	else:
 		show_error(result)
@@ -231,7 +280,12 @@ func _push_map() -> void:
 ## 「建設する」: build the estimated line (paid from the funds now).
 func build() -> Dictionary:
 	if quote.is_empty(): return {"ok": false}
-	var result: Dictionary = session().call("build_line_in", RegionWorkspace.session, RegionWorkspace.region, kind_code(), cargo_code(), start_node, end_node)
+	var result: Dictionary
+	if kind_code() == "pipeline":
+		var mm := int(quote.diameter_mm) if quote.get("diameter_mm") != null else diameter_mm()
+		result = session().call("build_pipeline_in", RegionWorkspace.session, RegionWorkspace.region, cargo_code(), start_node, end_node, mm)
+	else:
+		result = session().call("build_line_in", RegionWorkspace.session, RegionWorkspace.region, kind_code(), cargo_code(), start_node, end_node)
 	if not result.get("ok", false):
 		show_error(result)
 		return result
@@ -257,6 +311,7 @@ func _clear() -> void:
 	end_node = -1
 	start_position = Vector2.INF
 	end_position = Vector2.INF
+	manual_diameter = false
 	quote = {}
 
 

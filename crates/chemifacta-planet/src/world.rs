@@ -23,7 +23,7 @@ use chemifacta_economy::{
 use chemifacta_environment::{Chemical, Micrograms, Stock};
 use chemifacta_logistics::{LogisticsState, NodeId};
 use chemifacta_process::soda::{SodaRoute, SodaSettings};
-use chemifacta_world::{Region, RegionKind, Site, SiteId};
+use chemifacta_world::{Mineral, Region, RegionKind, Site, SiteId};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
@@ -236,6 +236,7 @@ fn planet_merchant_prices(
     let catalog = chemifacta_logistics::Catalog::bundled()?;
     let mut boiled: Vec<(RegionNumber, MerchantSalt)> = Vec::new();
     let mut crusts: BTreeMap<RegionNumber, Stock> = BTreeMap::new();
+    let mut acid_sources: Vec<RegionNumber> = Vec::new();
     for slot in &config.slots {
         if !slot.kind.generation_implemented() {
             continue;
@@ -247,6 +248,14 @@ fn planet_merchant_prices(
                 crusts.insert(slot.number, crust);
             }
             None => {}
+        }
+        if region
+            .truth()
+            .deposits()
+            .iter()
+            .any(|d| matches!(d.mineral, Mineral::NativeSulfur | Mineral::Pyrite))
+        {
+            acid_sources.push(slot.number);
         }
     }
     let mut all = BTreeMap::new();
@@ -267,6 +276,22 @@ fn planet_merchant_prices(
                 best = Some((delivered, *s, inter, source_salt));
             }
         }
+        let acid_inter = if acid_sources.is_empty() {
+            0.0
+        } else {
+            let mut best_inter: Option<f64> = None;
+            for s in &acid_sources {
+                let inter = if *s == r {
+                    0.0
+                } else {
+                    InterRegionNetwork::acid_freight(config, &catalog, *s, r)?.freight_per_kg
+                };
+                if best_inter.is_none_or(|b| inter < b) {
+                    best_inter = Some(inter);
+                }
+            }
+            best_inter.unwrap_or(0.0)
+        };
         let prices = match best {
             Some((delivered, s_star, inter, source_salt)) => {
                 let (template, provenance) = match crusts.get(&r) {
@@ -288,6 +313,8 @@ fn planet_merchant_prices(
             }
             None => MerchantPrices::with_import_freight(export.freight_per_kg)?,
         };
+        let base_acid = prices.sulfuric_acid_per_kg;
+        let prices = prices.with_sulfuric_acid(base_acid + acid_inter)?;
         all.insert(r, prices);
     }
     let out = all
@@ -870,10 +897,49 @@ impl World {
         from: NodeId,
         to: NodeId,
     ) -> Result<chemifacta_economy::regional::LineQuote> {
+        self.quote_line_sized(number, kind, cargo, from, to, None)
+    }
+    /// BAL7b B2: estimate a line with an explicit pipeline bore (mm).
+    pub fn quote_line_sized(
+        &self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::LineKind,
+        cargo: Option<&str>,
+        from: NodeId,
+        to: NodeId,
+        diameter_mm: Option<u32>,
+    ) -> Result<chemifacta_economy::regional::LineQuote> {
         let state = self.region(number)?;
         Ok(state
             .industry
-            .quote_line(&state.region, kind, cargo, from, to)?)
+            .quote_line_sized(&state.region, kind, cargo, from, to, diameter_mm)?)
+    }
+    /// BAL7b B2: estimate the smallest pipeline bore covering `daily_grams`.
+    pub fn quote_pipeline_for_flow(
+        &self,
+        number: RegionNumber,
+        cargo: &str,
+        from: NodeId,
+        to: NodeId,
+        daily_grams: u64,
+    ) -> Result<chemifacta_economy::regional::LineQuote> {
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .quote_pipeline_for_flow(&state.region, cargo, from, to, daily_grams)?)
+    }
+    /// BAL7b B2: suggested daily flow (g/day) from built factories between `from` and `to`.
+    pub fn suggested_pipeline_flow(
+        &self,
+        number: RegionNumber,
+        cargo: &str,
+        from: NodeId,
+        to: NodeId,
+    ) -> Result<u64> {
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .suggested_pipeline_flow_grams_per_day(cargo, from, to))
     }
     /// T1: build the quoted line in region `number`, paying its construction
     /// (ledger 「建設（{地域名}）」). Returns the line's ID in that region.
@@ -885,13 +951,47 @@ impl World {
         from: NodeId,
         to: NodeId,
     ) -> Result<u64> {
+        self.build_line_sized(number, kind, cargo, from, to, None)
+    }
+    /// BAL7b B2: build a line with an explicit pipeline bore (mm).
+    pub fn build_line_sized(
+        &mut self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::LineKind,
+        cargo: Option<&str>,
+        from: NodeId,
+        to: NodeId,
+        diameter_mm: Option<u32>,
+    ) -> Result<u64> {
         self.with_region(number, |region, industry, economy| {
-            Ok(industry.build_line(
+            Ok(industry.build_line_sized(
                 region,
                 kind,
                 cargo,
                 from,
                 to,
+                diameter_mm,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// BAL7b B2: build a pipeline sized to `daily_grams`.
+    pub fn build_pipeline_for_flow(
+        &mut self,
+        number: RegionNumber,
+        cargo: &str,
+        from: NodeId,
+        to: NodeId,
+        daily_grams: u64,
+    ) -> Result<u64> {
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_pipeline_for_flow(
+                region,
+                cargo,
+                from,
+                to,
+                daily_grams,
                 economy,
                 ledger_region(number),
             )?)
@@ -1031,9 +1131,10 @@ impl World {
                 }
             })
             .collect();
-        let salt_price_per_kg = self
-            .merchant_prices(number)?
+        let merchant = self.merchant_prices(number)?;
+        let salt_price_per_kg = merchant
             .salt
+            .as_ref()
             .map(|s| s.halite_silver_per_kg())
             .transpose()?;
         Ok(CityMarketSettings {
@@ -1043,6 +1144,7 @@ impl World {
             // Absent in slot settings saved before W4.1: the founding cap.
             maximum_active_orders: market.maximum_active_orders,
             salt_price_per_kg,
+            sulfuric_acid_price_per_kg: Some(merchant.sulfuric_acid_per_kg),
         })
     }
     /// Open the city market of every established region beyond the founding

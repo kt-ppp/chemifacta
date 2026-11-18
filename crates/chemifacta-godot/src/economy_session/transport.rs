@@ -120,7 +120,23 @@ pub(super) fn quote_view(quote: &LineQuote, region: RegionNumber) -> Value {
         "road_rate_silver_per_t_km": quote.road_rate_silver_per_t_km,
         "upkeep_silver_per_day": quote.upkeep_silver_per_day,
         "max_grade_percent": f64::from(quote.max_grade_ppm) / 1e4,
+        "diameter_mm": quote.diameter_mm,
     })
+}
+
+fn pipe_diameters() -> Result<Vec<Value>, String> {
+    let table = chemifacta_logistics::PipelineCatalog::bundled().map_err(err)?;
+    Ok(table
+        .specs()
+        .iter()
+        .map(|s| {
+            json!({
+                "diameter_mm": s.diameter_mm,
+                "nominal_inches": s.nominal_inches,
+                "capacity_t_per_day": tonnes(s.capacity_grams_per_day),
+            })
+        })
+        .collect())
 }
 /// T1b: the market and merchant lots' freight on one link on the last
 /// advanced day (they travel in their own freight states, W3), with the
@@ -214,6 +230,7 @@ pub(super) fn lines_view(
             capacity_grams_per_day,
             construction_silver,
             built_day,
+            diameter_mm,
             ..
         } = line;
         // Every lot on a line runs its whole length: the line's flow is the
@@ -259,10 +276,12 @@ pub(super) fn lines_view(
             "built_day": built_day,
             "today_t": tonnes(flow.cargo_grams),
             "today_load_t": tonnes(flow.load_grams),
+            "diameter_mm": diameter_mm,
         }));
     }
     Ok(json!({"ok": true, "lines": lines,
-        "pipeline_cargo": pipeline_cargo(industry.logistics().catalog())}))
+        "pipeline_cargo": pipeline_cargo(industry.logistics().catalog()),
+        "pipe_diameters": pipe_diameters()?}))
 }
 /// Today's freight on every link of a region (cart roads included), for
 /// the 「荷が通った経路」 overlay: the link's two end points, mode, line (when
@@ -455,6 +474,22 @@ mod tests {
                 .iter()
                 .any(|c| c["cargo"] == "sulfuric_acid" && c["corrosive"] == true)
         );
+        let diameters = lines["pipe_diameters"].as_array().unwrap();
+        assert_eq!(
+            diameters
+                .iter()
+                .map(|d| d["diameter_mm"].as_u64().unwrap())
+                .collect::<Vec<_>>(),
+            vec![25, 50, 75, 150, 300]
+        );
+        assert!(line["diameter_mm"].is_null());
+        let small = world
+            .quote_line_sized(1, LineKind::Pipeline, Some("brine"), brine, city, Some(25))
+            .unwrap();
+        let small_view = quote_view(&small, 1);
+        assert_eq!(small_view["diameter_mm"], 25);
+        assert_eq!(small_view["rate_silver_per_t_km"], 6280.0 / 1000.0);
+        assert!(small.construction_silver * 5 < quote.construction_silver);
         let flows = flows_view(state.industry());
         let links = flows["links"].as_array().unwrap();
         assert!(

@@ -296,6 +296,14 @@ impl Environment {
         matches!(self.nodes[&node].kind, WaterKind::Reach)
             .then(|| Micrograms(self.routing.holdups[slot]))
     }
+
+    /// Minimum daily water flow (µg/day) in a reach across the seasonal cycle
+    /// (BAL7b B1). Catchment runoff is currently uniform over the year (`BAL3`),
+    /// so this equals `reach_holdup`; when seasonal curves are introduced later,
+    /// dry-season minimum flow will be exposed here for intake checks.
+    pub fn reach_min_daily_flow(&self, node: u32) -> Option<Micrograms> {
+        self.reach_holdup(node)
+    }
     /// Water (µg) that the daily update `day` with these `emissions` routes
     /// into `node` (BAL3): water released into the network that reaches it
     /// and the discharge of every upstream reach after restoring its holdup,

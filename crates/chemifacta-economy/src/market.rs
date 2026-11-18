@@ -141,6 +141,11 @@ pub struct CityMarketSettings {
     /// market's `NaCl` price in `config.market_prices`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub salt_price_per_kg: Option<f64>,
+    /// BAL7b (F2): the city market's reference price for sulfuric acid (`H2SO4`),
+    /// equal to the cheapest delivered price from a region with sulfur or pyrite.
+    /// Absent in saves before BAL7b: uses `config.market_prices`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sulfuric_acid_price_per_kg: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -184,6 +189,9 @@ impl CityMarketSettings {
                     .is_none_or(|n| (1..=20).contains(&n))
                 && self
                     .salt_price_per_kg
+                    .is_none_or(|p| p.is_finite() && (0.001..=10_000.0).contains(&p))
+                && self
+                    .sulfuric_acid_price_per_kg
                     .is_none_or(|p| p.is_finite() && (0.001..=10_000.0).contains(&p)),
             "invalid city market settings",
         )?;
@@ -196,9 +204,11 @@ impl CityMarketSettings {
             .map_or(1.0, |m| m.multiplier)
     }
     pub(crate) fn base_price(&self, data: &SaveData, component: &str) -> Result<f64, EconomyError> {
-        if component == "NaCl"
-            && let Some(price) = self.salt_price_per_kg
-        {
+        if let Some(price) = match component {
+            "NaCl" => self.salt_price_per_kg,
+            "H2SO4" => self.sulfuric_acid_price_per_kg,
+            _ => None,
+        } {
             return Ok(price);
         }
         data.config

@@ -1,0 +1,225 @@
+# LOANS
+kind,principal,annual_percent,years,term_days,day1_payment,day1_principal,day1_interest,total_interest,total_repayment
+small,1000000,5,2,730,1439,1303,136,50901,1050901
+medium,3000000,7,2,730,4404,3829,575,215185,3215185
+large,6000000,9,3,1095,6253,4774,1479,847141,6847141
+long,3000000,7,10,3650,1142,567,575,1171787,4171787
+# EXPEDITIONS
+region,cost_silver,route_days,arrival_day
+2,1320,15,35,
+3,1180,13,31,
+4,1460,17,39,
+5,2360,19,61,
+6,2240,29,57,
+# MARKETS_EXPORTS
+region,component,population,demand_kg_day,marginal_price_zero_supply,merchant_salt_silver_kg,export_price_per_kg,export_monthly_cap_kg
+1,NaCl,43672,1352.04,6.5350,3.2066,0.0000,0.0
+1,Na2CO3,43672,418.77,15.6423,3.2066,-2.0260,20000.0
+1,H2SO4,43672,239.30,10.4282,3.2066,0.0000,0.0
+2,NaCl,42000,1950.41,13.9184,7.0050,0.0000,0.0
+2,Na2CO3,42000,805.48,15.6423,7.0050,6.8000,60000.0
+2,H2SO4,42000,230.14,10.4282,7.0050,0.0000,0.0
+3,NaCl,28000,866.85,21.7844,10.6896,0.0000,0.0
+3,Na2CO3,28000,134.25,15.6423,10.6896,-7.0140,20000.0
+3,H2SO4,28000,306.85,10.4282,10.6896,0.0000,0.0
+4,NaCl,9000,222.90,27.2583,13.3756,0.0000,0.0
+4,Na2CO3,9000,43.15,15.6423,13.3756,-12.1950,10000.0
+4,H2SO4,9000,24.66,10.4282,13.3756,0.0000,0.0
+5,NaCl,260000,8049.32,15.3490,7.7250,0.0000,0.0
+5,Na2CO3,260000,2991.78,15.6423,7.7250,6.8000,40000.0
+5,H2SO4,260000,1709.59,10.4282,7.7250,0.0000,0.0
+6,NaCl,12000,371.51,48.6325,20.8586,0.0000,0.0
+6,Na2CO3,12000,57.53,15.6423,20.8586,-19.6780,10000.0
+6,H2SO4,12000,32.88,10.4282,20.8586,0.0000,0.0
+# LAB_REAGENTS
+formula,silver_per_mol,per_100ml_1m_silver
+NaCl,0.23377108000000002,0.0234
+Na2CO3,4.769496,0.4769
+CaCO3,0.1000869,0.0100
+NH3,4.25763,0.4258
+HCl,0.3646094,0.0365
+NaOH,0.79994,0.0800
+H2O,0.00009007640000000001,0.0000
+BaCl2,50,5.0000
+AgNO3,200,20.0000
+S,1.00989,0.1010
+NaNO3,4.18263,0.4183
+# BUILD_QUOTES
+region,site,route,size,factor,component,product_kg_day,crew,construction,upkeep_day,operating_day,wages_day,materials_day,freight_day,other_op_day,quote_silver_per_t
+1,city,saltworks_trad,Pilot,0.1,NaCl,54.547,1,108071,5,1424,100,35.6,1285.8,2.6,26740.5
+1,city,saltworks_solar085,Pilot,0.1,NaCl,54.952,1,62281,4,1384,100,8.4,1271.3,4.3,25568.9
+1,city,saltworks_solar100_nodry,Pilot,0.1,NaCl,54.172,1,39054,3,1377,100,4.6,1269.2,3.1,25671.8
+1,city,lead_sulfur_notower,Pilot,0.1,H2SO4,305.901,3,513997,94,1245,300,852.6,83.4,9.0,4837.6
+1,city,lead_sulfur_towers,Pilot,0.1,H2SO4,305.901,3,698230,128,1132,300,741.3,83.4,7.2,4744.3
+1,city,lead_pyrite_towers,Pilot,0.1,H2SO4,error,no known source of Pyrite at this site,,,,,,,,,
+1,city,sulfate,Pilot,0.1,Na2CO3,39.900,3,279733,109,793,300,456.0,27.0,10.0,24527.5
+1,city,ammonia_before,Pilot,0.1,Na2CO3,36.707,3,384977,86,2110,300,1216.5,581.4,12.1,62699.3
+1,city,ammonia_after_p4_lime12,Pilot,0.1,Na2CO3,36.707,3,438939,98,974,300,87.3,576.2,10.6,32480.8
+1,city,ammonia_dissolve_after_p4_lime12,Pilot,0.1,Na2CO3,87.936,3,436841,98,945,300,531.5,52.7,60.8,13221.8
+1,city,saltworks_trad,Pilot,0.25,NaCl,136.367,1,216859,11,3407,100,88.9,3214.5,3.6,25500.4
+1,city,saltworks_solar085,Pilot,0.25,NaCl,137.380,1,119138,9,3304,100,21.1,3178.2,4.7,24353.1
+1,city,saltworks_solar100_nodry,Pilot,0.25,NaCl,135.431,1,70964,6,3288,100,11.6,3173.1,3.3,24466.0
+1,city,lead_sulfur_notower,Pilot,0.25,H2SO4,764.754,3,972405,178,2658,300,2131.4,208.6,18.0,4056.7
+1,city,lead_sulfur_towers,Pilot,0.25,H2SO4,764.754,3,1291655,237,2375,300,1853.3,208.6,13.1,3878.2
+1,city,lead_pyrite_towers,Pilot,0.25,H2SO4,error,no known source of Pyrite at this site,,,,,,,,,
+1,city,sulfate,Pilot,0.25,Na2CO3,99.749,3,484739,189,1519,300,1140.0,67.6,11.4,18454.4
+1,city,ammonia_before,Pilot,0.25,Na2CO3,91.766,3,667111,149,4809,300,3041.1,1453.6,14.3,56020.2
+1,city,ammonia_after_p4_lime12,Pilot,0.25,Na2CO3,91.766,3,760621,170,1972,300,218.2,1440.4,13.4,25612.8
+1,city,ammonia_dissolve_after_p4_lime12,Pilot,0.25,Na2CO3,219.841,3,756985,170,2589,300,1328.7,821.0,139.3,13493.3
+1,city,saltworks_trad,Pilot,0.5,NaCl,272.734,2,368520,20,6811,200,177.8,6429.0,4.2,25416.5
+1,city,saltworks_solar085,Pilot,0.5,NaCl,274.761,1,196367,16,6505,100,42.2,6356.4,6.4,23929.2
+1,city,saltworks_solar100_nodry,Pilot,0.5,NaCl,270.861,1,112751,12,6474,100,23.2,6346.2,4.7,24059.9
+1,city,lead_sulfur_notower,Pilot,0.5,H2SO4,1529.507,3,1602859,294,5012,300,4262.8,417.2,32.0,3756.2
+1,city,lead_sulfur_towers,Pilot,0.5,H2SO4,1529.507,3,2086752,383,4447,300,3706.6,417.2,23.2,3531.7
+1,city,lead_pyrite_towers,Pilot,0.5,H2SO4,error,no known source of Pyrite at this site,,,,,,,,,
+1,city,sulfate,Pilot,0.5,Na2CO3,199.498,3,734727,287,2730,300,2280.0,135.1,14.8,16132.0
+1,city,ammonia_before,Pilot,0.5,Na2CO3,183.533,3,1011151,227,9948,300,6082.3,3545.4,20.4,56949.1
+1,city,ammonia_after_p4_lime12,Pilot,0.5,Na2CO3,183.533,3,1152885,259,4419,300,436.3,3663.9,18.8,27209.6
+1,city,ammonia_dissolve_after_p4_lime12,Pilot,0.5,Na2CO3,439.682,3,1147375,257,4863,300,2657.4,1642.0,263.6,12359.7
+1,city,saltworks_trad,Pilot,1,NaCl,545.469,4,627909,34,13620,400,355.5,12858.0,6.5,25347.1
+1,city,saltworks_solar085,Pilot,1,NaCl,549.521,1,326340,28,12905,100,84.4,12712.7,7.9,23697.7
+1,city,saltworks_solar100_nodry,Pilot,1,NaCl,541.722,1,181279,21,12845,100,46.3,12692.3,6.3,23841.9
+1,city,lead_sulfur_notower,Pilot,1,H2SO4,3059.014,6,2687418,493,10759,600,8525.5,1571.1,62.4,3919.0
+1,city,lead_sulfur_towers,Pilot,1,H2SO4,3059.014,6,3420863,627,8890,600,7413.2,834.4,42.4,3417.5
+1,city,lead_pyrite_towers,Pilot,1,H2SO4,error,no known source of Pyrite at this site,,,,,,,,,
+1,city,sulfate,Pilot,1,Na2CO3,398.996,6,1113637,436,5455,600,4560.1,270.3,24.7,15529.2
+1,city,ammonia_before,Pilot,1,Na2CO3,367.065,6,1532619,344,19882,600,12164.6,7090.7,26.7,56245.8
+1,city,ammonia_after_p4_lime12,Pilot,1,Na2CO3,367.065,6,1747447,392,8825,600,872.6,7327.7,24.6,26414.2
+1,city,ammonia_dissolve_after_p4_lime12,Pilot,1,Na2CO3,879.365,6,1739095,390,9716,600,5314.7,3284.0,517.2,12034.2
+1,shore,saltworks_trad,Pilot,0.1,NaCl,54.547,1,108071,5,274,100,35.6,135.6,2.9,5657.7
+1,shore,saltworks_solar085,Pilot,0.1,NaCl,54.952,1,62281,4,160,100,8.4,46.9,4.6,3294.9
+1,shore,saltworks_solar100_nodry,Pilot,0.1,NaCl,54.172,1,39054,3,142,100,4.6,33.5,3.8,2874.2
+1,shore,lead_sulfur_notower,Pilot,0.1,H2SO4,305.901,3,513997,94,1352,300,852.6,188.9,10.5,5187.4
+1,shore,lead_sulfur_towers,Pilot,0.1,H2SO4,305.901,3,698230,128,1194,300,741.3,144.1,8.6,4947.0
+1,shore,lead_pyrite_towers,Pilot,0.1,H2SO4,error,no known source of Pyrite at this site,,,,,,,,,
+1,shore,sulfate,Pilot,0.1,Na2CO3,39.900,3,279733,109,1054,300,456.0,286.3,11.7,31069.0
+1,shore,ammonia_before,Pilot,0.1,Na2CO3,36.707,3,384977,86,1944,300,1216.5,412.3,15.3,58176.9
+1,shore,ammonia_after_p4_lime12,Pilot,0.1,Na2CO3,36.707,3,438939,98,768,300,87.3,368.1,12.6,26868.7
+1,shore,ammonia_dissolve_after_p4_lime12,Pilot,0.1,Na2CO3,87.936,3,436841,98,1569,300,531.5,674.5,63.1,20317.9
+1,shore,saltworks_trad,Pilot,0.25,NaCl,136.367,1,216859,11,531,100,88.9,338.9,3.2,4410.3
+1,shore,saltworks_solar085,Pilot,0.25,NaCl,137.380,1,119138,9,243,100,21.1,117.3,4.6,2071.9
+1,shore,saltworks_solar100_nodry,Pilot,0.25,NaCl,135.431,1,70964,6,199,100,11.6,83.8,3.6,1657.2
+1,shore,lead_sulfur_notower,Pilot,0.25,H2SO4,764.754,3,972405,178,2923,300,2131.4,472.3,19.3,4403.3
+1,shore,lead_sulfur_towers,Pilot,0.25,H2SO4,764.754,3,1291655,237,2528,300,1853.3,360.2,14.5,4078.3
+1,shore,lead_pyrite_towers,Pilot,0.25,H2SO4,error,no known source of Pyrite at this site,,,,,,,,,
+1,shore,sulfate,Pilot,0.25,Na2CO3,99.749,3,484739,189,2168,300,1140.0,715.6,12.3,24960.7
+1,shore,ammonia_before,Pilot,0.25,Na2CO3,91.766,3,667111,149,4387,300,3041.1,1030.6,15.2,51421.6
+1,shore,ammonia_after_p4_lime12,Pilot,0.25,Na2CO3,91.766,3,760621,170,1454,300,218.2,920.3,15.5,19968.0
+1,shore,ammonia_dissolve_after_p4_lime12,Pilot,0.25,Na2CO3,219.841,3,756985,170,3455,300,1328.7,1686.2,140.1,17432.6
+1,shore,saltworks_trad,Pilot,0.5,NaCl,272.734,2,368520,20,1060,200,177.8,677.8,4.5,4330.1
+1,shore,saltworks_solar085,Pilot,0.5,NaCl,274.761,1,196367,16,383,100,42.2,234.6,6.2,1648.0
+1,shore,saltworks_solar100_nodry,Pilot,0.5,NaCl,270.861,1,112751,12,296,100,23.2,167.7,5.2,1251.2
+1,shore,lead_sulfur_notower,Pilot,0.5,H2SO4,1529.507,3,1602859,294,5540,300,4262.8,944.6,32.6,4101.4
+1,shore,lead_sulfur_towers,Pilot,0.5,H2SO4,1529.507,3,2086752,383,4751,300,3706.6,720.4,24.0,3730.4
+1,shore,lead_pyrite_towers,Pilot,0.5,H2SO4,error,no known source of Pyrite at this site,,,,,,,,,
+1,shore,sulfate,Pilot,0.5,Na2CO3,199.498,3,734727,287,4028,300,2280.0,1431.3,16.7,22638.3
+1,shore,ammonia_before,Pilot,0.5,Na2CO3,183.533,3,1011151,227,8463,300,6082.3,2061.2,19.5,48857.9
+1,shore,ammonia_after_p4_lime12,Pilot,0.5,Na2CO3,183.533,3,1152885,259,2597,300,436.3,1840.7,20.0,17282.3
+1,shore,ammonia_dissolve_after_p4_lime12,Pilot,0.5,Na2CO3,439.682,3,1147375,257,6596,300,2657.4,3372.3,266.3,16301.2
+1,shore,saltworks_trad,Pilot,1,NaCl,545.469,4,627909,34,2117,400,355.5,1355.5,6.0,4258.8
+1,shore,saltworks_solar085,Pilot,1,NaCl,549.521,1,326340,28,661,100,84.4,469.1,7.5,1416.5
+1,shore,saltworks_solar100_nodry,Pilot,1,NaCl,541.722,1,181279,21,488,100,46.3,335.4,6.3,1031.3
+1,shore,lead_sulfur_notower,Pilot,1,H2SO4,3059.014,6,2687418,493,11078,600,8525.5,1889.2,63.3,4023.3
+1,shore,lead_sulfur_towers,Pilot,1,H2SO4,3059.014,6,3420863,627,9498,600,7413.2,1440.9,44.0,3616.3
+1,shore,lead_pyrite_towers,Pilot,1,H2SO4,error,no known source of Pyrite at this site,,,,,,,,,
+1,shore,sulfate,Pilot,1,Na2CO3,398.996,6,1113637,436,8048,600,4560.1,2862.5,25.4,22028.1
+1,shore,ammonia_before,Pilot,1,Na2CO3,367.065,6,1532619,344,16914,600,12164.6,4122.5,27.0,48160.1
+1,shore,ammonia_after_p4_lime12,Pilot,1,Na2CO3,367.065,6,1747447,392,5180,600,872.6,3681.4,26.0,16484.1
+1,shore,ammonia_dissolve_after_p4_lime12,Pilot,1,Na2CO3,879.365,6,1739095,390,13179,600,5314.7,6744.6,519.6,15972.3
+2,city,saltworks_trad,Pilot,0.1,NaCl,24.076,1,110329,6,868,100,34.7,730.6,2.7,37557.9
+2,city,saltworks_solar085,Pilot,0.1,NaCl,24.252,1,76690,7,788,100,7.3,676.8,3.9,33647.4
+2,city,saltworks_solar100_nodry,Pilot,0.1,NaCl,23.057,1,76782,15,773,100,2.4,667.2,3.4,35089.2
+2,city,lead_sulfur_notower,Pilot,0.1,H2SO4,error,no known source of Sulfur at this site,,,,,,,,,
+2,city,lead_sulfur_towers,Pilot,0.1,H2SO4,error,no known source of Sulfur at this site,,,,,,,,,
+2,city,lead_pyrite_towers,Pilot,0.1,H2SO4,error,no known source of Pyrite at this site,,,,,,,,,
+2,city,sulfate,Pilot,0.1,Na2CO3,39.900,3,279568,109,1059,300,659.0,88.2,11.8,31193.1
+2,city,ammonia_before,Pilot,0.1,Na2CO3,53.459,3,384079,86,2047,300,1259.5,474.1,13.4,41867.8
+2,city,ammonia_after_p4_lime12,Pilot,0.1,Na2CO3,53.459,3,438318,98,880,300,91.1,474.5,14.5,20540.6
+2,city,ammonia_dissolve_after_p4_lime12,Pilot,0.1,Na2CO3,90.653,3,436691,98,1671,300,1061.6,207.6,101.8,20833.8
+2,city,saltworks_trad,Pilot,0.25,NaCl,60.189,2,221558,12,2116,200,86.8,1826.5,2.8,36363.9
+2,city,saltworks_solar085,Pilot,0.25,NaCl,60.629,1,152540,16,1816,100,18.2,1692.1,5.7,30905.6
+2,city,saltworks_solar100_nodry,Pilot,0.25,NaCl,57.641,1,165283,37,1778,100,6.1,1668.0,3.9,32273.4
+2,city,lead_sulfur_notower,Pilot,0.25,H2SO4,error,no known source of Sulfur at this site,,,,,,,,,
+2,city,lead_sulfur_towers,Pilot,0.25,H2SO4,error,no known source of Sulfur at this site,,,,,,,,,
+2,city,lead_pyrite_towers,Pilot,0.25,H2SO4,error,no known source of Pyrite at this site,,,,,,,,,
+2,city,sulfate,Pilot,0.25,Na2CO3,99.749,3,484452,189,2179,300,1647.5,220.6,11.0,25070.2
+2,city,ammonia_before,Pilot,0.25,Na2CO3,133.649,3,665556,149,4649,300,3148.8,1185.3,14.9,37264.5
+2,city,ammonia_after_p4_lime12,Pilot,0.25,Na2CO3,133.649,3,759545,170,1730,300,227.7,1186.1,16.2,15773.4
+2,city,ammonia_dissolve_after_p4_lime12,Pilot,0.25,Na2CO3,226.632,3,756725,170,3709,300,2654.0,519.0,236.1,18030.7
+2,city,saltworks_trad,Pilot,0.5,NaCl,120.378,3,376703,20,4130,300,173.5,3652.9,3.5,35332.2
+2,city,saltworks_solar085,Pilot,0.5,NaCl,121.259,1,259793,30,3526,100,36.5,3384.2,5.4,29912.6
+2,city,saltworks_solar100_nodry,Pilot,0.5,NaCl,115.283,1,301389,74,3452,100,12.2,3336.0,3.9,31301.9
+2,city,lead_sulfur_notower,Pilot,0.5,H2SO4,error,no known source of Sulfur at this site,,,,,,,,,
+2,city,lead_sulfur_towers,Pilot,0.5,H2SO4,error,no known source of Sulfur at this site,,,,,,,,,
+2,city,lead_pyrite_towers,Pilot,0.5,H2SO4,error,no known source of Pyrite at this site,,,,,,,,,
+2,city,sulfate,Pilot,0.5,Na2CO3,199.498,3,734291,287,4050,300,3294.9,441.1,14.0,22748.0
+2,city,ammonia_before,Pilot,0.5,Na2CO3,267.297,3,1008793,226,8988,300,6297.6,2370.6,19.8,35505.0
+2,city,ammonia_after_p4_lime12,Pilot,0.5,Na2CO3,267.297,3,1151255,258,3148,300,455.4,2372.3,20.3,13922.4
+2,city,ammonia_dissolve_after_p4_lime12,Pilot,0.5,Na2CO3,453.263,3,1146981,257,7106,300,5307.9,1037.9,460.2,16937.7
+2,city,saltworks_trad,Pilot,1,NaCl,240.756,5,642156,35,8156,500,347.1,7305.9,3.0,34752.8
+2,city,saltworks_solar085,Pilot,1,NaCl,242.518,1,447316,57,6947,100,72.9,6768.3,5.8,29385.7
+2,city,saltworks_solar100_nodry,Pilot,1,NaCl,230.565,1,558554,145,6801,100,24.3,6671.9,4.8,30789.6
+2,city,lead_sulfur_notower,Pilot,1,H2SO4,error,no known source of Sulfur at this site,,,,,,,,,
+2,city,lead_sulfur_towers,Pilot,1,H2SO4,error,no known source of Sulfur at this site,,,,,,,,,
+2,city,lead_pyrite_towers,Pilot,1,H2SO4,error,no known source of Pyrite at this site,,,,,,,,,
+2,city,sulfate,Pilot,1,Na2CO3,398.996,6,1112977,436,8094,600,6589.8,882.3,21.9,22142.9
+2,city,ammonia_before,Pilot,1,Na2CO3,534.594,6,1529044,343,17965,600,12595.2,4741.2,28.7,35030.1
+2,city,ammonia_after_p4_lime12,Pilot,1,Na2CO3,534.594,6,1744975,392,6283,600,910.9,4744.5,27.6,13380.4
+2,city,ammonia_dissolve_after_p4_lime12,Pilot,1,Na2CO3,906.527,6,1738498,390,14204,600,10615.8,2075.8,912.4,16624.2
+2,shore,saltworks_trad,Pilot,0.1,NaCl,24.076,1,110329,6,210,100,34.7,72.3,3.0,10227.3
+2,shore,saltworks_solar085,Pilot,0.1,NaCl,24.252,1,76690,7,145,100,7.3,33.2,4.5,7133.9
+2,shore,saltworks_solar100_nodry,Pilot,0.1,NaCl,23.057,1,76782,15,132,100,2.4,25.6,4.0,7288.0
+2,shore,lead_sulfur_notower,Pilot,0.1,H2SO4,error,no known source of Sulfur at this site,,,,,,,,,
+2,shore,lead_sulfur_towers,Pilot,0.1,H2SO4,error,no known source of Sulfur at this site,,,,,,,,,
+2,shore,lead_pyrite_towers,Pilot,0.1,H2SO4,error,no known source of Pyrite at this site,,,,,,,,,
+2,shore,sulfate,Pilot,0.1,Na2CO3,39.900,3,279568,109,1192,300,659.0,222.3,10.8,34526.5
+2,shore,ammonia_before,Pilot,0.1,Na2CO3,53.459,3,384079,86,2010,300,1259.5,435.3,15.2,41175.7
+2,shore,ammonia_after_p4_lime12,Pilot,0.1,Na2CO3,53.459,3,438318,98,846,300,91.1,440.0,14.9,19904.6
+2,shore,ammonia_dissolve_after_p4_lime12,Pilot,0.1,Na2CO3,90.653,3,436691,98,2178,300,1061.6,715.5,100.9,26426.6
+2,shore,saltworks_trad,Pilot,0.25,NaCl,60.189,2,221558,12,470,200,86.8,180.6,2.6,9016.6
+2,shore,saltworks_solar085,Pilot,0.25,NaCl,60.629,1,152540,16,206,100,18.2,83.1,4.7,4350.9
+2,shore,saltworks_solar100_nodry,Pilot,0.25,NaCl,57.641,1,165283,37,174,100,6.1,63.9,4.0,4446.2
+2,shore,lead_sulfur_notower,Pilot,0.25,H2SO4,error,no known source of Sulfur at this site,,,,,,,,,
+2,shore,lead_sulfur_towers,Pilot,0.25,H2SO4,error,no known source of Sulfur at this site,,,,,,,,,
+2,shore,lead_pyrite_towers,Pilot,0.25,H2SO4,error,no known source of Pyrite at this site,,,,,,,,,
+2,shore,sulfate,Pilot,0.25,Na2CO3,99.749,3,484452,189,2516,300,1647.5,555.7,12.9,28448.7
+2,shore,ammonia_before,Pilot,0.25,Na2CO3,133.649,3,665556,149,4554,300,3148.8,1088.3,16.9,36553.7
+2,shore,ammonia_after_p4_lime12,Pilot,0.25,Na2CO3,133.649,3,759545,170,1643,300,227.7,1099.9,15.4,15122.5
+2,shore,ammonia_dissolve_after_p4_lime12,Pilot,0.25,Na2CO3,226.632,3,756725,170,4981,300,2654.0,1788.7,238.3,23643.3
+2,shore,saltworks_trad,Pilot,0.5,NaCl,120.378,3,376703,20,838,300,173.5,361.3,3.2,7984.9
+2,shore,saltworks_solar085,Pilot,0.5,NaCl,121.259,1,259793,30,308,100,36.5,166.1,5.4,3374.4
+2,shore,saltworks_solar100_nodry,Pilot,0.5,NaCl,115.283,1,301389,74,244,100,12.2,127.9,4.0,3474.7
+2,shore,lead_sulfur_notower,Pilot,0.5,H2SO4,error,no known source of Sulfur at this site,,,,,,,,,
+2,shore,lead_sulfur_towers,Pilot,0.5,H2SO4,error,no known source of Sulfur at this site,,,,,,,,,
+2,shore,lead_pyrite_towers,Pilot,0.5,H2SO4,error,no known source of Pyrite at this site,,,,,,,,,
+2,shore,sulfate,Pilot,0.5,Na2CO3,199.498,3,734291,287,4720,300,3294.9,1111.3,13.8,26106.4
+2,shore,ammonia_before,Pilot,0.5,Na2CO3,267.297,3,1008793,226,8796,300,6297.6,2176.6,21.8,34786.7
+2,shore,ammonia_after_p4_lime12,Pilot,0.5,Na2CO3,267.297,3,1151255,258,2977,300,455.4,2199.9,21.7,13282.6
+2,shore,ammonia_dissolve_after_p4_lime12,Pilot,0.5,Na2CO3,453.263,3,1146981,257,9648,300,5307.9,3577.4,462.7,22545.9
+2,shore,saltworks_trad,Pilot,1,NaCl,240.756,5,642156,35,1573,500,347.1,722.5,3.4,7409.7
+2,shore,saltworks_solar085,Pilot,1,NaCl,242.518,1,447316,57,511,100,72.9,332.3,5.8,2847.4
+2,shore,saltworks_solar100_nodry,Pilot,1,NaCl,230.565,1,558554,145,385,100,24.3,255.7,4.9,2962.4
+2,shore,lead_sulfur_notower,Pilot,1,H2SO4,error,no known source of Sulfur at this site,,,,,,,,,
+2,shore,lead_sulfur_towers,Pilot,1,H2SO4,error,no known source of Sulfur at this site,,,,,,,,,
+2,shore,lead_pyrite_towers,Pilot,1,H2SO4,error,no known source of Pyrite at this site,,,,,,,,,
+2,shore,sulfate,Pilot,1,Na2CO3,398.996,6,1112977,436,9435,600,6589.8,2222.6,22.6,25503.8
+2,shore,ammonia_before,Pilot,1,Na2CO3,534.594,6,1529044,343,17577,600,12595.2,4353.2,28.6,34304.4
+2,shore,ammonia_after_p4_lime12,Pilot,1,Na2CO3,534.594,6,1744975,392,5939,600,910.9,4399.7,28.4,12736.9
+2,shore,ammonia_dissolve_after_p4_lime12,Pilot,1,Na2CO3,906.527,6,1738498,390,19285,600,10615.8,7154.8,914.3,22229.1
+# LINES
+region,name,kind,cargo,km,construction,upkeep_day,capacity_kg_day
+1,brine_shore_to_city,Pipeline,brine,10.75,3351153,183,610242.9
+1,brine_shore_pt_to_shore,Pipeline,brine,1.00,302579,16,944651.3
+1,water_to_shore,Pipeline,water,9.00,2833452,155,757394.1
+1,water_to_city,Pipeline,water,20.75,6331324,346,874017.6
+1,wagon_lime_city,Wagonway,none,20.00,30523370,1672,194399.4
+1,wagon_lime_shore,Wagonway,none,error,no route for this line between the two points,,
+1,wagon_coal_city,Wagonway,none,error,no route for this line between the two points,,
+1,wagon_coal_shore,Wagonway,none,error,no route for this line between the two points,,
+2,brine_shore_to_city,Pipeline,brine,12.50,3843498,210,817065.8
+2,water_to_shore,Pipeline,water,12.25,3842381,210,829158.7
+2,water_to_city,Pipeline,water,2.75,910281,49,813178.9
+2,wagon_lime_city,Wagonway,none,error,no route for this line between the two points,,
+2,wagon_lime_shore,Wagonway,none,error,no route for this line between the two points,,
+2,wagon_coal_city,Wagonway,none,error,no route for this line between the two points,,
+2,wagon_coal_shore,Wagonway,none,error,no route for this line between the two points,,

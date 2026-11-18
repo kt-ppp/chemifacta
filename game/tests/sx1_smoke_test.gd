@@ -130,29 +130,28 @@ func run() -> void:
 	await screen("region_map")
 	var inventory: Control = current_scene.inventory
 	var button := inventory.find_child("WarehouseExport_Na2CO3", true, false) as Button
-	# BAL6 P9: the founding city's merchant does not buy (the road to the
-	# seaport and the sea beyond cost more than the remote price less the
-	# margin). The merchant sale itself (in transit, save and restore,
-	# settlement, ledger, captures) is checked at the port in the W3 test
-	# (docs/economy/BAL6.md).
+	# BAL7b / BAL6 P9: with the pre-industrial Na2CO3 benchmark (70.74), the
+	# founding city's merchant buys at 70.74 - 10.026 - 1 = 59.714 silver/kg
+	# (20 t/month cap).
 	var refusal := str(TranslationServer.translate("RUST_ECONOMY_ERROR_EXPORT_NOT_BOUGHT")) % [region.city_name(1), inventory.Formula.format_formula("Na2CO3", 0)]
+	check(inventory.not_bought_text("Na2CO3") == refusal and inventory._merchant_refuses({"exports": [{"component": "Na2CO3", "export_price_per_kg": -1.0}]}, "Na2CO3"), "export refusal wording helper intact")
 	check(button != null and button.text == str(TranslationServer.translate("regional_inventory.refresh.button_2")), "export merchant action")
-	check(button != null and button.disabled and button.tooltip_text == refusal, "the merchant action is disabled with the design sentence")
+	check(button != null and not button.disabled, "the founding merchant action is enabled under BAL7b")
 	await reveal(inventory.warehouse_rows)
 	var money := int(sandbox.state().funds)
 	var mass := Fixture.warehouse_mass(sandbox)
 	var ledger := JSON.stringify(sandbox.state().ledger)
 	var merchant_month := JSON.stringify(sandbox.state().exports)
 	var quote: Dictionary = inventory.sell_export("Na2CO3")
-	check(not quote.get("ok", true) and str(quote.get("error", {}).get("code", "")) == "export_not_bought", "export quote refused")
-	check(inventory.find_child("WarehouseExportConfirmation", true, false) == null, "no export confirmation")
-	check(inventory.status.text == refusal, "approved refusal wording")
-	check(int(sandbox.state().funds) == money and Fixture.warehouse_mass(sandbox) == mass, "the refusal changes no funds and no warehouse")
-	check(JSON.stringify(sandbox.state().ledger) == ledger and JSON.stringify(sandbox.state().exports) == merchant_month, "the refusal changes no ledger and no merchant month")
-	var direct: Dictionary = sandbox.sell("Na2CO3", true)
-	check(not direct.get("ok", true) and str(direct.get("error", {}).get("code", "")) == "export_not_bought", "a direct merchant sale is refused too")
-	check(int(sandbox.state().funds) == money and Fixture.warehouse_mass(sandbox) == mass and JSON.stringify(sandbox.state().ledger) == ledger and JSON.stringify(sandbox.state().exports) == merchant_month, "the direct refusal changes nothing")
-	await capture("export-refused")
+	if not check(quote.get("ok", false) and is_equal_approx(float(quote.base_price_per_kg), 70.74 - 10.026 - 1.0), "export quote at 59.714 silver/kg"): return
+	var export_dialog := inventory.find_child("WarehouseExportConfirmation", true, false) as ConfirmationDialog
+	if not check(export_dialog != null, "export confirmation"): return
+	check(export_dialog.dialog_text == tr("regional_inventory.sell_export.dialog_dialog_text") % [inventory.Formula.format_formula("Na2CO3", 0), inventory.quantity(float(quote.mass_kg.value)), "59.714"], "merchant wording at 59.714 silver/kg")
+	check(int(sandbox.state().funds) == money and Fixture.warehouse_mass(sandbox) == mass, "read-only quote before confirming")
+	check(JSON.stringify(sandbox.state().ledger) == ledger and JSON.stringify(sandbox.state().exports) == merchant_month, "quote changes no ledger and no merchant month")
+	export_dialog.canceled.emit()
+	await frames()
+	await capture("export-quote")
 	print("SX1 PASS / %d checks" % checks if failures == 0 else "FAIL: SX1 %d failures / %d checks" % [failures, checks])
 	quit(0 if failures == 0 else 1)
 

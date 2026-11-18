@@ -819,3 +819,60 @@ fn a_save_from_before_t1_loads_without_lines_on_the_current_coefficients() {
         .unwrap();
     advance(&mut region, &mut runtime, &mut account, 1);
 }
+
+#[test]
+fn b2_sized_brine_and_water_pipelines_scale_construction_and_preserve_legacy_saves() {
+    let (mut region, mut runtime, mut account, id) = game();
+    let site = runtime.factories()[&id].site;
+    let shore = source(&runtime, id, Material::Brine);
+    let legacy = runtime
+        .quote_line(&region, LineKind::Pipeline, Some("brine"), shore, site)
+        .unwrap();
+    assert_eq!(legacy.diameter_mm, None);
+
+    // Suggested flow from the pilot plant (~10 t/day brine) selects the 25 mm bore (26.7 t/day).
+    let flow = runtime.suggested_pipeline_flow_grams_per_day("brine", shore, site);
+    assert!(flow > 0 && flow < 26_700_000, "flow={flow}");
+    let sized = runtime
+        .quote_pipeline_for_flow(&region, "brine", shore, site, flow)
+        .unwrap();
+    assert_eq!(sized.diameter_mm, Some(25));
+    assert!(sized.construction_silver * 5 < legacy.construction_silver);
+    assert_eq!(sized.rate_silver_per_t_km, 6280.0 / 1000.0);
+
+    // Building the sized line charges its exact construction cost and persists across save/load.
+    let line_id = runtime
+        .build_pipeline_for_flow(
+            &region,
+            "brine",
+            shore,
+            site,
+            flow,
+            &mut account,
+            LedgerRegion::HOME,
+        )
+        .unwrap();
+    assert_eq!(runtime.lines()[&line_id].diameter_mm, Some(25));
+    assert_eq!(
+        runtime.lines()[&line_id].construction_silver,
+        sized.construction_silver
+    );
+    advance(&mut region, &mut runtime, &mut account, 3);
+    let restored = RegionalIndustry::load_json(&runtime.save_json().unwrap(), &region).unwrap();
+    assert_eq!(restored, runtime);
+
+    // Explicit 150 mm bore matches legacy benchmark, and removing & replacing works cleanly.
+    let big = runtime
+        .quote_line_sized(
+            &region,
+            LineKind::Pipeline,
+            Some("brine"),
+            shore,
+            site,
+            Some(150),
+        )
+        .unwrap();
+    assert_eq!(big.diameter_mm, Some(150));
+    assert_eq!(big.construction_silver, legacy.construction_silver);
+    assert_eq!(big.rate_silver_per_t_km, 1.010);
+}

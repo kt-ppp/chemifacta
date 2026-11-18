@@ -269,8 +269,8 @@ fn the_acid_market_prices_h2so4_and_raises_no_orders() {
     }
     let view = account.market_view();
     let acid = view.iter().find(|v| v.component == "H2SO4").unwrap();
-    // 2.0 kg a person a year.
-    assert!((acid.demand_kg_per_day - acid.population as f64 * 2.0 / 365.0).abs() < 1e-9);
+    // BAL7b: 0.20 kg a person a year.
+    assert!((acid.demand_kg_per_day - acid.population as f64 * 0.2 / 365.0).abs() < 1e-9);
     let mut next = runtime.clone();
     let lot = next.take_warehouse_amount(id, "H2SO4", 100.0).unwrap();
     assert!(
@@ -280,14 +280,14 @@ fn the_acid_market_prices_h2so4_and_raises_no_orders() {
             .is_err()
     );
     let quote = account.market_quote("H2SO4", &lot).unwrap();
-    // The buyer pays 6 silver per kg of the H2SO4 its assay reads.
+    // The buyer pays 84.56 silver per kg of the H2SO4 its assay reads (BAL7b).
     assert!(
         (quote.purity.value - 0.645).abs() < 0.02,
         "{:?}",
         quote.purity
     );
     assert!((quote.mass_kg.value - 100.0).abs() < 0.5);
-    assert_eq!(quote.base_price_per_kg, 6.0);
+    assert_eq!(quote.base_price_per_kg, 84.56);
     assert!(quote.amount > 0);
     let sale = account
         .sell_to_market_with_transport_days("H2SO4", &lot, 1)
@@ -416,4 +416,31 @@ fn site_costs_come_from_the_recorded_conversion_only() {
         "{sulfur_low} {sulfur_full}"
     );
     assert!(total_low > total_full);
+}
+
+#[test]
+fn h2so4_reagent_price_matches_formula_weight_and_absent_config_falls_back_to_bundled() {
+    let mut config = EconomyConfig::bundled().unwrap();
+    let expected = 84.56 * 0.098072 * 5.0;
+    let entry = config
+        .reagent_prices
+        .iter()
+        .find(|p| p.formula == "H2SO4")
+        .expect("bundled H2SO4 reagent price");
+    assert!((entry.silver_per_mol - expected).abs() < 1e-9);
+
+    let mut current = Economy::new(9).unwrap();
+    let before = current.funds();
+    current.charge_reagent("H2SO4", 1.0).unwrap();
+    assert_eq!(before - current.funds(), expected.ceil() as u64);
+
+    // Pre-BAL7b saves lack H2SO4 in saved `config.reagent_prices`: load and fall back cleanly.
+    config.reagent_prices.retain(|p| p.formula != "H2SO4");
+    let mut legacy_cfg = Economy::with_config(9, config, Vec::new()).unwrap();
+    let legacy_before = legacy_cfg.funds();
+    legacy_cfg.charge_reagent("H2SO4", 1.0).unwrap();
+    assert_eq!(legacy_before - legacy_cfg.funds(), expected.ceil() as u64);
+    let saved = serde_json::to_vec(&legacy_cfg).unwrap();
+    let reloaded: Economy = serde_json::from_slice(&saved).unwrap();
+    assert_eq!(reloaded, legacy_cfg);
 }
