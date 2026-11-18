@@ -3,8 +3,8 @@
   "economy": "legacy archive schema2",
   "parts": {
     "planet": [
-      24613664,
-      "42ee283a245aac4e2e43663935956f22f588b588ddab3cdac0af97ca04713712"
+      24613657,
+      "64859b087a7ec6aeca222527549367e2e674fab970e79769fdb8b73ff9a4975f"
     ],
     "planet.config": [
       6197,
@@ -75,16 +75,16 @@
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ],
     "planet.economy": [
-      1725735,
-      "6b1e216a1380b786235825b0111b4d7aee35cfa108ab8ea9178beafa35603ab1"
+      1725728,
+      "af320a6b6072623da1098da3e8aeb89feb4f0828279e9e8c3b5ec7c77c6bc789"
     ],
     "planet.economy.commands": [
       817287,
       "80e0b301c007dfc25b22dc31626cb4f4a6e3dbbd42b9c1ad5ee82f2da3497eda"
     ],
     "planet.economy.config": [
-      1802,
-      "f461b28a3df8c5d061eb33c29cdd4a9dd8f0d1579eed26155140b9aa2ef3b098"
+      1795,
+      "45708fe3cec5ab2592f43859d78c33314acd0d188cb71617174e2e448c91f2de"
     ],
     "planet.economy.config.days_per_month": [
       2,
@@ -151,8 +151,8 @@
       "034f25dec99aee4a0921ada110ece3815c63c8d3664d5f91c8ceae45c3b9265d"
     ],
     "planet.economy.config.reagent_prices": [
-      512,
-      "41d9ae5611574c0316f8ce650cd469374d841eaefa67603b9607478926def119"
+      505,
+      "b6babf923c477c098eda843b8548fd72a60801c8881f776311a510c8d956b486"
     ],
     "planet.economy.config.schema_version": [
       1,
@@ -5567,6 +5567,6 @@
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ]
   },
-  "revision": "SALT1b-4 traditional salt price from the saltworks model; base 07a1d6f",
+  "revision": "BAL7b Stage 1 NaCl and CaCO3 reagent_prices aligned to current bases",
   "scenario": "W4 six regions; same seed/config,33 measured days"
 }

@@ -53,6 +53,10 @@ pub struct Link {
     /// None, so links saved before T1 keep their bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cargo: Option<String>,
+    /// BAL7b B2: selected nominal bore in mm for a flow-sized pipeline; `None`
+    /// keeps legacy saves and the default 150 mm catalog benchmark verbatim.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pipe_diameter_mm: Option<u32>,
 }
 
 impl Link {
@@ -97,6 +101,7 @@ impl Link {
             grade = grade.max(ceil(dh * 1_000_000, horizontal)?);
         }
         let mode = catalog.mode(self.mode)?;
+        let rates = crate::effective_link_rates(mode, self.pipe_diameter_mm)?;
         require(
             grade <= u64::from(mode.max_grade_ppm) && length <= 1_000_000_000_000,
             "unsupported link grade/length",
@@ -105,7 +110,7 @@ impl Link {
         self.max_grade_ppm = grade as u32;
         let factor = self.terrain_factor_ppm(catalog)?;
         self.capacity_grams_per_day =
-            narrow(u128::from(mode.capacity_grams_per_day) * 1_000_000 / u128::from(factor))?;
+            narrow(u128::from(rates.capacity_grams_per_day) * 1_000_000 / u128::from(factor))?;
         require(self.capacity_grams_per_day > 0, "zero effective capacity")?;
         // T1: construction has its own grade coefficient (BAL4); equal to
         // the haulage one for every M11 mode, so their links do not change.
@@ -115,7 +120,7 @@ impl Link {
         )?;
         self.construction_microcredits = ceil(
             u128::from(length)
-                * u128::from(mode.construction_microcredits_per_m)
+                * u128::from(rates.construction_microcredits_per_m)
                 * u128::from(construction_factor),
             1_000_000_000,
         )?;
@@ -174,6 +179,19 @@ impl Network {
         catalog: &Catalog,
         plan: LinkPlan,
         cargo: Option<String>,
+    ) -> Result<(), LogisticsError> {
+        self.add_dedicated_link_sized(world, catalog, plan, cargo, None)
+    }
+
+    /// `add_dedicated_link` with an optional nominal pipeline diameter in mm
+    /// (BAL7b B2). `None` preserves default `Catalog` rates.
+    pub fn add_dedicated_link_sized(
+        &mut self,
+        world: &RegionTruth,
+        catalog: &Catalog,
+        plan: LinkPlan,
+        cargo: Option<String>,
+        pipe_diameter_mm: Option<u32>,
     ) -> Result<(), LogisticsError> {
         if let Some(c) = &cargo {
             catalog.cargo(c)?;
@@ -266,6 +284,7 @@ impl Network {
             capacity_grams_per_day: 0,
             construction_microcredits: 0,
             cargo,
+            pipe_diameter_mm,
         };
         link.derive(catalog)?;
         self.routing_index.take();
@@ -457,6 +476,7 @@ impl Network {
                     capacity_grams_per_day: 0,
                     construction_microcredits: 0,
                     cargo: None,
+                    pipe_diameter_mm: None,
                 };
                 // Steeper cells have no hypothetical road in this fixture.
                 if link.derive(catalog).is_err() {

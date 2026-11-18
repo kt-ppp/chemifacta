@@ -185,3 +185,15 @@ UI・画像生成は対象外。Rustの実装・統合テストはコーディ�
 - calciteの1200 K超を補間・外挿しないことを確認。`git diff --check -- data/m12a-thermo.toml data/M12a-sources.md` もエラーなし。
 
 本担当によるRustビルド・cargo test・UI表示検証は未実施（実装と統合テストはコーディネーターが実行）。残る制約は、NaHSO4/NH4HCO3のCpおよび高温関数、NaHCO3の検証済み高温Cp、Na2SO4安定多形の相転移、濃厚水溶液の熱力学、NISTデータの公開再配布条件の確認である。
+
+## BAL7b D1 追記：MgOH+(aq)・MgCO3(aq)
+
+製塩所（Saltworks）稼働後の湖鹹水に `MgOH+(aq)` が含まれるため、後のアンモニア法（Solvay）計画・精製工程の 298.15 K エンタルピー収支評価で必要となる 2 種を [`m12a-thermo.toml`](m12a-thermo.toml) へ追加した（既存 27 種に加え計 29 種、298.15 K・100000 Pa の無限希釈標準状態のみ、高温外挿なし）。Wagman et al. (1982) NBS Tables CSV（record 8870 `MgOH+` は ΔfG° = −626.7 kJ/mol のみで Hf/S/Cp 欠測、`MgCO3(aq)` も欠測）では不足するため、地球化学・セメント化学で評価済みの一次整合データセットを採用した。
+
+| ID | 化学式・相 | `h_ref` (J/mol) | `s_ref` (J/(mol·K)) | `cp_ref` (J/(mol·K)) | 一次出典・確認 |
+|---|---|---:|---:|---:|---|
+| `MgOH+(aq)` | `MgOH+` (`aq`) | `−690018.0` | `−79.9144` | `129.228` | Shock, Sassani, Willis & Sverjensky (1997) *Geochim. Cosmochim. Acta* 61(5):907–950（PSI/Nagra 12-07 `psinagra-12-07-thermofun.json` / Cemdata18 `cemdata18-thermofun.json` 経由、`ΔfG° = −625868 J/mol`）。PHREEQC `sit.dat` `97SHO/SAS2`（−689.995 kJ/mol）とも整合。`Mg^2+(aq) + H2O(l) = MgOH+(aq) + H+(aq)` は 298.15 K で ΔH° = 62.662 kJ/mol、ΔG° = 66.158 kJ/mol、`log K = −11.590`。 |
+| `MgCO3(aq)` | `MgCO3` (`aq`) | `−1132116.0` | `−100.42` | `−116.5` | Slop98 / Shock & Sverjensky（PSI/Nagra 12-07 / Cemdata18 `Mg(CO3)@` 経由、`ΔfG° = −998975 J/mol`）。`Mg^2+(aq) + CO3^2-(aq) = MgCO3(aq)` は 298.15 K で ΔH° = 11.874 kJ/mol、ΔG° = −16.325 kJ/mol、`log K = 2.860`。 |
+
+- 備考：SLOP98 CHNOSZ CSV 版には `MgOH+` の古典的誤植（−152955 kcal/mol）があるが、本追加では PSI/Nagra 12-07・Cemdata18・SLOP98 ThermoFun・`sit.dat` で一致する評価値（−690.0 kJ/mol）を採用した。
+- 制約：いずれも 298.15 K・1 bar のみ収録。アンモニア法では塩水精製反応器入口（298.15 K）のみで使用され、後段の高温仮焼炉には入らない。

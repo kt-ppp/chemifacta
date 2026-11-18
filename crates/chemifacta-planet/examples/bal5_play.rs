@@ -858,16 +858,38 @@ fn play(args: &Args) {
                 x => NodeId(x.strip_prefix("node:").expect("site").parse().unwrap()),
             };
             let funds = world.economy().funds();
+            let settings = if p.dissolve {
+                dissolving(&world, p.region, &p.settings)
+            } else {
+                p.settings.clone()
+            };
             if p.pipe {
                 let from = s.shore_point.or(s.brine).unwrap();
+                let fq = world
+                    .quote_factory(
+                        p.region,
+                        site,
+                        p.route,
+                        settings.clone(),
+                        FactorySize::Pilot,
+                        p.factor,
+                    )
+                    .unwrap();
+                let brine_flow: u64 = fq
+                    .feeds
+                    .iter()
+                    .filter(|f| f.material == Material::Brine)
+                    .map(|f| f.route.request.amount.0)
+                    .sum();
                 let q = world
-                    .quote_line(p.region, LineKind::Pipeline, Some("brine"), from, site)
+                    .quote_pipeline_for_flow(p.region, "brine", from, site, brine_flow)
                     .unwrap();
                 world
-                    .build_line(p.region, LineKind::Pipeline, Some("brine"), from, site)
+                    .build_pipeline_for_flow(p.region, "brine", from, site, brine_flow)
                     .unwrap();
                 note += &format!(
-                    "brine pipeline {:.1} km {} silver; ",
+                    "brine pipeline ({} mm) {:.1} km {} silver; ",
+                    q.diameter_mm.unwrap_or(150),
                     q.length_mm as f64 / 1e6,
                     q.construction_silver
                 );
@@ -892,11 +914,6 @@ fn play(args: &Args) {
                     before - world.economy().funds()
                 );
             }
-            let settings = if p.dissolve {
-                dissolving(&world, p.region, &p.settings)
-            } else {
-                p.settings.clone()
-            };
             let id = world
                 .build_factory(
                     p.region,
@@ -1426,16 +1443,41 @@ fn measure_cost(
             out.line_note += &format!("{kind:?}{cargo:?}: at the site; ");
             continue;
         }
-        match world.quote_line(region, kind, cargo, from, site) {
-            Ok(q) => {
-                let before = world.economy().funds();
-                world
-                    .build_line(region, kind, cargo, from, site)
-                    .map_err(|e| e.to_string())?;
-                out.lines += before - world.economy().funds();
+        let result = if kind == LineKind::Pipeline {
+            let id = cargo.expect("pipeline cargo");
+            let flow: u64 = quote
+                .feeds
+                .iter()
+                .filter(|f| f.material.cargo() == id)
+                .map(|f| f.route.request.amount.0)
+                .sum();
+            world
+                .quote_pipeline_for_flow(region, id, from, site, flow)
+                .and_then(|q| {
+                    let before = world.economy().funds();
+                    world.build_pipeline_for_flow(region, id, from, site, flow)?;
+                    Ok((q, before - world.economy().funds()))
+                })
+        } else {
+            world
+                .quote_line(region, kind, cargo, from, site)
+                .and_then(|q| {
+                    let before = world.economy().funds();
+                    world.build_line(region, kind, cargo, from, site)?;
+                    Ok((q, before - world.economy().funds()))
+                })
+        };
+        match result {
+            Ok((q, paid)) => {
+                out.lines += paid;
                 out.line_note += &format!(
                     "{kind:?}{} {:.2} km {} silver; ",
-                    cargo.map(|c| format!("({c})")).unwrap_or_default(),
+                    cargo
+                        .map(|c| match q.diameter_mm {
+                            Some(d) => format!("({c} {d}mm)"),
+                            None => format!("({c})"),
+                        })
+                        .unwrap_or_default(),
                     q.length_mm as f64 / 1e6,
                     q.construction_silver
                 );
@@ -2248,11 +2290,14 @@ fn maybe_build_pipe(
     if exists {
         return None;
     }
-    match world.build_line(region, LineKind::Pipeline, Some(cargo), from, to) {
-        Ok(_) => world
-            .quote_line(region, LineKind::Pipeline, Some(cargo), from, to)
-            .ok()
-            .map(|q| q.construction_silver),
+    let flow = world
+        .suggested_pipeline_flow(region, cargo, from, to)
+        .unwrap_or(0);
+    let q = world
+        .quote_pipeline_for_flow(region, cargo, from, to, flow)
+        .ok()?;
+    match world.build_pipeline_for_flow(region, cargo, from, to, flow) {
+        Ok(_) => Some(q.construction_silver),
         Err(_) => None,
     }
 }

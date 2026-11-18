@@ -469,3 +469,77 @@ fn the_site_study_reads_the_merchants_salt_from_the_live_lake() {
         .unwrap();
     assert_eq!(quote.settings.salt_feed, live);
 }
+
+/// D1: after a saltworks discharges bittern into the lake, lake water holds
+/// trace `MgOH+(aq)`. Building and running an ammonia-soda works on lake brine
+/// succeeds with exact material conservation (`audit`).
+#[test]
+fn d1_ammonia_works_on_lake_brine_succeeds_after_saltworks_runs() {
+    let mut region = surveyed();
+    let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+    let mut account = account();
+    let (_, shore) = nodes(&region);
+
+    let saltworks = runtime
+        .build_design_in(
+            &mut region,
+            shore,
+            FactoryDesign::Saltworks(SaltworksConditions::improved(0.85)),
+            FactorySize::Pilot,
+            1.0,
+            None,
+            None,
+            &mut account,
+            chemifacta_economy::LedgerRegion::HOME,
+        )
+        .unwrap();
+    for _ in 0..90 {
+        runtime.advance_day(&mut region, &mut account).unwrap();
+        audit(&runtime, &region);
+    }
+    assert!(runtime.factories()[&saltworks].produced_days > 0);
+
+    let solvay = FactoryDesign::Soda {
+        route: SodaRoute::Solvay,
+        settings: Box::new(SodaSettings::default()),
+    };
+    let quote = runtime
+        .quote_build_design(
+            &region,
+            shore,
+            solvay.clone(),
+            FactorySize::Pilot,
+            0.25,
+            None,
+            None,
+        )
+        .unwrap();
+    let design = quote.settings.brine_purification.clone().unwrap();
+    assert!(
+        design
+            .extra_components_kg_per_kg_nacl
+            .keys()
+            .any(|k| k == "HMgO^+@aq" || k.contains("MgOH+")),
+        "expected MgOH+ trace in lake brine design: {:?}",
+        design.extra_components_kg_per_kg_nacl
+    );
+
+    let works = runtime
+        .build_design_in(
+            &mut region,
+            shore,
+            solvay,
+            FactorySize::Pilot,
+            0.25,
+            None,
+            None,
+            &mut account,
+            chemifacta_economy::LedgerRegion::HOME,
+        )
+        .unwrap();
+    for _ in 0..10 {
+        runtime.advance_day(&mut region, &mut account).unwrap();
+        audit(&runtime, &region);
+    }
+    assert!(runtime.factories()[&works].produced_days >= 5);
+}

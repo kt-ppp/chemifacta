@@ -368,16 +368,30 @@ impl LogisticsState {
         links: &[crate::LinkPlan],
         cargo: Option<&str>,
     ) -> Result<(), LogisticsError> {
+        self.add_line_sized(world, nodes, links, cargo, None)
+    }
+
+    /// BAL7b B2: `add_line` with an explicit pipeline diameter (mm); `None`
+    /// keeps the catalog's default mode specification.
+    pub fn add_line_sized(
+        &mut self,
+        world: &chemifacta_world::RegionTruth,
+        nodes: &[crate::Node],
+        links: &[crate::LinkPlan],
+        cargo: Option<&str>,
+        pipe_diameter_mm: Option<u32>,
+    ) -> Result<(), LogisticsError> {
         let mut network = self.network.clone();
         for node in nodes {
             network.add_node(node.clone())?;
         }
         for plan in links {
-            network.add_dedicated_link(
+            network.add_dedicated_link_sized(
                 world,
                 &self.catalog,
                 plan.clone(),
                 cargo.map(Into::into),
+                pipe_diameter_mm,
             )?;
         }
         self.network = network;

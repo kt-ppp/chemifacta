@@ -298,7 +298,7 @@ fn construction_cost_calibrates_existing_m7_power_law_from_economic_data() {
 #[test]
 fn provisional_purchase_prices_validate_quantities_and_known_identities() {
     let mut e = economy();
-    assert_eq!(e.charge_reagent("ClNa", 2.2).unwrap().amount, -1);
+    assert_eq!(e.charge_reagent("ClNa", 2.2).unwrap().amount, -3);
     assert_eq!(e.charge_reagent("BaCl2", 1.0).unwrap().amount, -50);
     assert_eq!(e.charge_reagent("AgNO3", 1.0).unwrap().amount, -200);
     assert_eq!(e.charge_operating("brine", 0.01).unwrap().amount, -1);

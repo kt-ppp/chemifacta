@@ -6,6 +6,7 @@
 mod catalog;
 mod evaluation;
 mod network;
+mod pipelines;
 mod planning;
 mod routing;
 mod simulation;
@@ -15,6 +16,7 @@ pub use catalog::*;
 pub use chemifacta_world::{Grams, Position};
 pub use evaluation::*;
 pub use network::*;
+pub use pipelines::*;
 pub use planning::*;
 pub use routing::*;
 pub use simulation::*;

@@ -11,8 +11,8 @@ use super::{RegionalError, RegionalIndustry, Result, ensure, error};
 use crate::{Economy, LedgerCategory, LedgerRegion};
 use chemifacta_industry::public::PublicScenario;
 use chemifacta_logistics::{
-    CargoState, Catalog, LinkFlow, LinkId, LogisticsError, Network, NodeId, PlannedLine,
-    TransportMode, WaterSurface, plan_line_with_water,
+    CargoState, Catalog, LinkFlow, LinkId, LogisticsError, Network, NodeId, PipelineCatalog,
+    PlannedLine, TransportMode, WaterSurface, plan_line_with_water_sized,
 };
 use chemifacta_world::{Cell, PlayerKnowledge, Position, Region};
 use serde::{Deserialize, Serialize};
@@ -78,6 +78,9 @@ pub struct Line {
     pub construction_silver: u64,
     /// The regional day it was built on (the day the region advances next).
     pub built_day: u64,
+    /// BAL7b B2: chosen pipeline bore in mm (`None` for wagonways and legacy saves).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diameter_mm: Option<u32>,
 }
 
 /// The lines of a region and the next line ID. Omitted from the save while
@@ -120,6 +123,8 @@ pub struct LineQuote {
     pub road_rate_silver_per_t_km: f64,
     pub upkeep_silver_per_day: u64,
     pub max_grade_ppm: u32,
+    /// BAL7b B2: chosen pipeline bore in mm (`None` when using default mode spec).
+    pub diameter_mm: Option<u32>,
     planned: PlannedLine,
 }
 
@@ -488,6 +493,7 @@ impl RegionalIndustry {
             )),
         }
     }
+    #[allow(clippy::too_many_arguments)]
     fn plan(
         &self,
         region: &Region,
@@ -496,8 +502,15 @@ impl RegionalIndustry {
         cargo: Option<&str>,
         from: NodeId,
         to: NodeId,
+        diameter_mm: Option<u32>,
     ) -> Result<PlannedLine> {
         self.check_line_cargo(kind, cargo)?;
+        if diameter_mm.is_some() {
+            ensure(
+                kind == LineKind::Pipeline,
+                "only pipelines have a bore diameter",
+            )?;
+        }
         let next = |ids: Vec<u32>| -> Result<u32> {
             Ok(match ids.into_iter().filter(|&i| i >= LINE_ID_BASE).max() {
                 Some(i) => i.checked_add(1).ok_or_else(|| error("line id overflow"))?,
@@ -506,7 +519,7 @@ impl RegionalIndustry {
         };
         let first_node = next(network.nodes().keys().map(|n| n.0).collect())?;
         let first_link = next(network.links().keys().map(|l| l.0).collect())?;
-        match plan_line_with_water(
+        match plan_line_with_water_sized(
             region.truth(),
             &water_surface(region)?,
             self.logistics.catalog(),
@@ -517,6 +530,7 @@ impl RegionalIndustry {
             to,
             first_node,
             first_link,
+            diameter_mm,
         ) {
             Ok(plan) => Ok(plan),
             Err(LogisticsError::NoRoute) => Err(RegionalError::NoLineRoute),
@@ -535,11 +549,33 @@ impl RegionalIndustry {
         from: NodeId,
         to: NodeId,
     ) -> Result<LineQuote> {
+        self.quote_line_sized(region, kind, cargo, from, to, None)
+    }
+
+    /// Estimate a line, optionally specifying a pipeline bore in mm (BAL7b B2).
+    pub fn quote_line_sized(
+        &self,
+        region: &Region,
+        kind: LineKind,
+        cargo: Option<&str>,
+        from: NodeId,
+        to: NodeId,
+        diameter_mm: Option<u32>,
+    ) -> Result<LineQuote> {
         self.check_region(region)?;
         let network = self.merged_network(region)?;
-        let planned = self.plan(region, &network, kind, cargo, from, to)?;
+        let planned = self.plan(region, &network, kind, cargo, from, to, diameter_mm)?;
         let catalog = self.logistics.catalog();
         let mode = catalog.mode(kind.mode())?;
+        let cost_rate = match diameter_mm {
+            Some(d) if kind == LineKind::Pipeline => {
+                PipelineCatalog::bundled()?
+                    .spec(d)?
+                    .cost_microcredits_per_kg_km
+            }
+            Some(_) => return Err(error("only pipelines have a bore diameter")),
+            None => mode.cost_microcredits_per_kg_km,
+        };
         let road = catalog.mode(TransportMode::Road)?;
         // Load factor of the cheapest container the line takes for its cargo.
         let load_factor = match cargo {
@@ -569,14 +605,110 @@ impl RegionalIndustry {
             cargo_capacity_grams_per_day: (u128::from(planned.capacity_grams_per_day)
                 * u128::from(load_factor)
                 / 1_000_000) as u64,
-            rate_silver_per_t_km: mode.cost_microcredits_per_kg_km as f64 / 1000.0,
+            rate_silver_per_t_km: cost_rate as f64 / 1000.0,
             road_rate_silver_per_t_km: road.cost_microcredits_per_kg_km as f64 / 1000.0,
             upkeep_silver_per_day: super::OperationSettings::bundled()?
                 .upkeep_per_day(construction_silver),
             max_grade_ppm: planned.max_grade_ppm,
+            diameter_mm,
             planned,
         })
     }
+
+    /// Daily cargo mass (g/day) demanded by built factories between `from` and
+    /// `to` for `cargo`, or at those endpoints when no direct feed yet links
+    /// them (BAL7b B2).
+    pub fn suggested_pipeline_flow_grams_per_day(
+        &self,
+        cargo: &str,
+        from: NodeId,
+        to: NodeId,
+    ) -> u64 {
+        let mut exact = 0u64;
+        let mut endpoint = 0u64;
+        for factory in self.factories.values() {
+            if factory.site != from && factory.site != to {
+                continue;
+            }
+            for feed in &factory.feeds {
+                if feed.route.request.cargo != cargo {
+                    continue;
+                }
+                let amount = feed.route.request.amount.0;
+                endpoint = endpoint.saturating_add(amount);
+                let opposite = feed.source.node == from || feed.source.node == to;
+                if opposite && feed.source.node != factory.site {
+                    exact = exact.saturating_add(amount);
+                }
+            }
+        }
+        if exact > 0 { exact } else { endpoint }
+    }
+
+    /// Estimate the smallest pipeline bore (25..=300 mm) whose slope-adjusted
+    /// capacity covers `daily_grams`, falling back to the largest bore if larger.
+    pub fn quote_pipeline_for_flow(
+        &self,
+        region: &Region,
+        cargo: &str,
+        from: NodeId,
+        to: NodeId,
+        daily_grams: u64,
+    ) -> Result<LineQuote> {
+        let catalog = self.logistics.catalog();
+        self.check_line_cargo(LineKind::Pipeline, Some(cargo))?;
+        let load_factor = catalog
+            .compatible_rules(catalog.cargo(cargo)?, TransportMode::Pipeline)
+            .map(|r| r.load_factor_ppm)
+            .max()
+            .unwrap_or(1_000_000);
+        let pipes = PipelineCatalog::bundled()?;
+        let start = pipes
+            .for_nominal_flow(daily_grams, u64::from(load_factor))
+            .diameter_mm;
+        let mut last = None;
+        for spec in pipes.specs().iter().filter(|s| s.diameter_mm >= start) {
+            let quote = self.quote_line_sized(
+                region,
+                LineKind::Pipeline,
+                Some(cargo),
+                from,
+                to,
+                Some(spec.diameter_mm),
+            )?;
+            if quote.cargo_capacity_grams_per_day >= daily_grams {
+                return Ok(quote);
+            }
+            last = Some(quote);
+        }
+        Ok(last.expect("non-empty pipeline specs"))
+    }
+
+    /// Build a pipeline sized to `daily_grams` (BAL7b B2). Atomic.
+    #[allow(clippy::too_many_arguments)]
+    pub fn build_pipeline_for_flow(
+        &mut self,
+        region: &Region,
+        cargo: &str,
+        from: NodeId,
+        to: NodeId,
+        daily_grams: u64,
+        economy: &mut Economy,
+        ledger_region: LedgerRegion,
+    ) -> Result<u64> {
+        let quote = self.quote_pipeline_for_flow(region, cargo, from, to, daily_grams)?;
+        self.build_line_sized(
+            region,
+            LineKind::Pipeline,
+            Some(cargo),
+            from,
+            to,
+            quote.diameter_mm,
+            economy,
+            ledger_region,
+        )
+    }
+
     /// Build the quoted line, paying its construction from the funds (ledger
     /// 「建設（{地域名}）」 of `ledger_region`). Atomic. Returns its ID.
     #[allow(clippy::too_many_arguments)] // The quote inputs plus the account.
@@ -590,17 +722,46 @@ impl RegionalIndustry {
         economy: &mut Economy,
         ledger_region: LedgerRegion,
     ) -> Result<u64> {
-        let quote = self.quote_line(region, kind, cargo, from, to)?;
+        self.build_line_sized(region, kind, cargo, from, to, None, economy, ledger_region)
+    }
+
+    /// Build a line, optionally specifying a pipeline bore in mm (BAL7b B2).
+    #[allow(clippy::too_many_arguments)]
+    pub fn build_line_sized(
+        &mut self,
+        region: &Region,
+        kind: LineKind,
+        cargo: Option<&str>,
+        from: NodeId,
+        to: NodeId,
+        diameter_mm: Option<u32>,
+        economy: &mut Economy,
+        ledger_region: LedgerRegion,
+    ) -> Result<u64> {
+        let quote = self.quote_line_sized(region, kind, cargo, from, to, diameter_mm)?;
         let mut next = self.clone();
         let mut account = economy.clone();
         next.refresh_public(region)?;
-        let planned = next.plan(region, next.logistics.network(), kind, cargo, from, to)?;
+        let planned = next.plan(
+            region,
+            next.logistics.network(),
+            kind,
+            cargo,
+            from,
+            to,
+            diameter_mm,
+        )?;
         ensure(
             planned == quote.planned,
             "line plan changed since the quote",
         )?;
-        next.logistics
-            .add_line(region.truth(), &planned.nodes, &planned.links, cargo)?;
+        next.logistics.add_line_sized(
+            region.truth(),
+            &planned.nodes,
+            &planned.links,
+            cargo,
+            diameter_mm,
+        )?;
         account.expense_in(
             LedgerCategory::Construction,
             quote.construction_silver,
@@ -623,6 +784,7 @@ impl RegionalIndustry {
                 capacity_grams_per_day: planned.capacity_grams_per_day,
                 construction_silver: quote.construction_silver,
                 built_day: next.day + 1,
+                diameter_mm,
             },
         );
         next.lines.next_id = id + 1;
@@ -731,7 +893,8 @@ impl RegionalIndustry {
                         && link.trace[0].position == a.position
                         && link.trace[1].position == b.position
                         && terrain.position(line.path[k]) == Some(a.position)
-                        && terrain.position(line.path[k + 1]) == Some(b.position),
+                        && terrain.position(line.path[k + 1]) == Some(b.position)
+                        && link.pipe_diameter_mm == line.diameter_mm,
                     "line link",
                 )?;
                 length = length

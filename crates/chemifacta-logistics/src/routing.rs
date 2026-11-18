@@ -135,6 +135,7 @@ fn quote_values(
     catalog: &Catalog,
 ) -> Result<LegValues, LogisticsError> {
     let mode = catalog.mode(link.mode)?;
+    let rates = crate::effective_link_rates(mode, link.pipe_diameter_mm)?;
     let factor = u128::from(add(
         1_000_000,
         u64::from(link.max_grade_ppm) * u64::from(mode.grade_cost_coefficient),
@@ -153,12 +154,12 @@ fn quote_values(
             u128::from(mode.speed_m_per_hour) * 1_000_000_000,
         )?,
         cost_microcredits: ceil(
-            work.checked_mul(u128::from(mode.cost_microcredits_per_kg_km))
+            work.checked_mul(u128::from(rates.cost_microcredits_per_kg_km))
                 .ok_or(LogisticsError::Overflow)?,
             1_000_000_000_000_000,
         )?,
         energy_joules: ceil(
-            work.checked_mul(u128::from(mode.energy_joules_per_kg_km))
+            work.checked_mul(u128::from(rates.energy_joules_per_kg_km))
                 .ok_or(LogisticsError::Overflow)?,
             1_000_000_000_000_000,
         )?,
@@ -227,6 +228,7 @@ struct IndexedLink {
     max_grade_ppm: u32,
     capacity_grams_per_day: u64,
     cargo: Option<String>,
+    pipe_diameter_mm: Option<u32>,
 }
 impl IndexedLink {
     fn new(link: &crate::Link) -> Self {
@@ -237,6 +239,7 @@ impl IndexedLink {
             max_grade_ppm: link.max_grade_ppm,
             capacity_grams_per_day: link.capacity_grams_per_day,
             cargo: link.cargo.clone(),
+            pipe_diameter_mm: link.pipe_diameter_mm,
         }
     }
     fn carries(&self, cargo: &str) -> bool {

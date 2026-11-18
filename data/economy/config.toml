@@ -114,13 +114,15 @@ kg_per_person_year = 2.0
 
 [[reagent_prices]]
 formula = "NaCl"
-silver_per_mol = 0.23377108000000002
+# 3.76 silver/kg (BAL6/SALT1b-4 salt) * 0.05844277 kg/mol * 5
+silver_per_mol = 1.098724076
 [[reagent_prices]]
 formula = "Na2CO3"
 silver_per_mol = 4.769496
 [[reagent_prices]]
 formula = "CaCO3"
-silver_per_mol = 0.1000869
+# 0.08 silver/kg (BAL6/Costs limestone) * 0.1000869 kg/mol * 5
+silver_per_mol = 0.04003476
 [[reagent_prices]]
 formula = "NH3"
 silver_per_mol = 4.25763

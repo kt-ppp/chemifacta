@@ -1,0 +1,57 @@
+# [暫定] Flow-sized cast-iron / wrought-iron pipeline diameters (BAL7b B2).
+#
+# Hydraulic capacity & friction basis:
+#   Hughes (1859) "A Treatise on Waterworks for the Supply of Cities and Towns",
+#   p. 335 Weisbach head-loss table at U = 2 ft/s (0.6096 m/s = 2195 m/h), where
+#   friction loss h_f/L is inversely proportional to diameter D (Prony H = 2.25 U^2/D;
+#   Weisbach 3 in = 34.79, 6 in = 17.37, 12 in = 8.71, 24 in = 4.33 ft/mile),
+#   anchored to the BAL4 150 mm (6 in) specification in data/logistics/transport.toml
+#   (960 t/day nominal load, 300,000 silver/km, 1.010 silver/(t*km), 32 J/(kg*km)).
+#
+# Construction cost basis:
+#   Laxton (1863) "Builder's Price Book", p. 161 "Weight of Cast Iron Gas Pipes per yard"
+#   (2.5 in: 28 lb/yd, 3 in: 33, 4 in: 51, 5 in: 70, 6 in: 89, 12 in: 208 lb/yd) plus
+#   diameter-scaled trenching, lead-and-yarn jointing, and testing relative to the
+#   adopted BAL4 150 mm (300,000 silver/km) baseline.
+
+schema_version = 1
+
+[[pipelines]]
+diameter_mm = 25
+nominal_inches = 1
+capacity_grams_per_day = 26700000
+construction_microcredits_per_m = 55000000
+cost_microcredits_per_kg_km = 6280
+energy_joules_per_kg_km = 201
+
+[[pipelines]]
+diameter_mm = 50
+nominal_inches = 2
+capacity_grams_per_day = 107000000
+construction_microcredits_per_m = 95000000
+cost_microcredits_per_kg_km = 3140
+energy_joules_per_kg_km = 100
+
+[[pipelines]]
+diameter_mm = 75
+nominal_inches = 3
+capacity_grams_per_day = 240000000
+construction_microcredits_per_m = 135000000
+cost_microcredits_per_kg_km = 2020
+energy_joules_per_kg_km = 65
+
+[[pipelines]]
+diameter_mm = 150
+nominal_inches = 6
+capacity_grams_per_day = 960000000
+construction_microcredits_per_m = 300000000
+cost_microcredits_per_kg_km = 1010
+energy_joules_per_kg_km = 32
+
+[[pipelines]]
+diameter_mm = 300
+nominal_inches = 12
+capacity_grams_per_day = 3843000000
+construction_microcredits_per_m = 635000000
+cost_microcredits_per_kg_km = 510
+energy_joules_per_kg_km = 16

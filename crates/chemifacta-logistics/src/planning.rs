@@ -37,12 +37,15 @@ pub struct PlannedLine {
     /// Smallest daily capacity (nominal load g/day) of its links.
     pub capacity_grams_per_day: u64,
     pub max_grade_ppm: u32,
+    /// BAL7b B2: chosen pipeline bore in mm (`None` for non-pipelines or default).
+    pub pipe_diameter_mm: Option<u32>,
 }
 
 /// One grid step as an M11 link (derived exactly as `add_link` would).
 fn step(
     catalog: &Catalog,
     mode: TransportMode,
+    pipe_diameter_mm: Option<u32>,
     points: [(Cell, TracePoint); 2],
 ) -> Result<Link, LogisticsError> {
     let mut link = Link {
@@ -56,6 +59,7 @@ fn step(
         capacity_grams_per_day: 0,
         construction_microcredits: 0,
         cargo: None,
+        pipe_diameter_mm,
     };
     link.derive(catalog)?;
     Ok(link)
@@ -107,10 +111,38 @@ pub fn plan_line_with_water(
     first_node: u32,
     first_link: u32,
 ) -> Result<PlannedLine, LogisticsError> {
+    plan_line_with_water_sized(
+        world, water, catalog, network, mode, cargo, from, to, first_node, first_link, None,
+    )
+}
+
+/// `plan_line_with_water` for a specific pipeline bore (`Some(mm)`) or default
+/// (`None`). Non-pipeline modes must pass `None`.
+#[allow(clippy::too_many_arguments)] // Explicit planning inputs.
+pub fn plan_line_with_water_sized(
+    world: &RegionTruth,
+    water: &WaterSurface,
+    catalog: &Catalog,
+    network: &Network,
+    mode: TransportMode,
+    cargo: Option<&str>,
+    from: NodeId,
+    to: NodeId,
+    first_node: u32,
+    first_link: u32,
+    pipe_diameter_mm: Option<u32>,
+) -> Result<PlannedLine, LogisticsError> {
     require(
         matches!(mode, TransportMode::Pipeline | TransportMode::Wagonway),
         "only pipelines and wagonways are built",
     )?;
+    if let Some(diameter) = pipe_diameter_mm {
+        require(
+            mode == TransportMode::Pipeline,
+            "pipe diameter requires a pipeline mode",
+        )?;
+        crate::PipelineCatalog::bundled()?.spec(diameter)?;
+    }
     catalog.mode(mode)?;
     if let Some(c) = cargo {
         catalog.cargo(c)?;
@@ -195,6 +227,7 @@ pub fn plan_line_with_water(
             let Ok(link) = step(
                 catalog,
                 mode,
+                pipe_diameter_mm,
                 [(here, points[at].clone()), (next, points[n].clone())],
             ) else {
                 continue;
@@ -243,6 +276,7 @@ pub fn plan_line_with_water(
         let link = step(
             catalog,
             mode,
+            pipe_diameter_mm,
             [
                 (pair[0], points[index(pair[0])].clone()),
                 (pair[1], points[index(pair[1])].clone()),
@@ -280,5 +314,6 @@ pub fn plan_line_with_water(
         construction_microcredits: construction,
         capacity_grams_per_day: capacity,
         max_grade_ppm: grade,
+        pipe_diameter_mm,
     })
 }

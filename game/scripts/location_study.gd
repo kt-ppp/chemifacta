@@ -1037,7 +1037,7 @@ static func intake_warning(quote: Dictionary, index: int) -> String:
 	var intakes: Array = quote.get("intakes", [])
 	if index < 0 or index >= intakes.size(): return ""
 	var ratio: Variant = intakes[index].get("flow_ratio")
-	if ratio == null or float(ratio) >= float(quote.get("intake_default_flow_ratio", 10)): return ""
+	if ratio == null or float(ratio) >= float(quote.get("intake_default_flow_ratio", 2)): return ""
 	return str(TranslationServer.translate("factory_operation.intake.low_flow")) % ("%.1f" % float(ratio))
 
 func request_construction() -> Dictionary:

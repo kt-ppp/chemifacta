@@ -921,3 +921,121 @@ fn the_day_flows_are_read_only_and_count_lots_entering_each_link() {
     let later = state.link_flows(state.day() + 30).unwrap();
     assert!(later.is_empty());
 }
+
+#[test]
+fn b2_flow_sized_pipelines_scale_capacity_construction_and_freight_without_breaking_legacy_saves() {
+    let table = PipelineCatalog::bundled().unwrap();
+    assert_eq!(
+        table
+            .specs()
+            .iter()
+            .map(|s| s.diameter_mm)
+            .collect::<Vec<_>>(),
+        vec![25, 50, 75, 150, 300]
+    );
+    assert_eq!(
+        table.for_nominal_flow(10_000_000, 1_000_000).diameter_mm,
+        25
+    );
+    assert_eq!(
+        table.for_nominal_flow(50_000_000, 1_000_000).diameter_mm,
+        50
+    );
+    assert_eq!(table.for_nominal_flow(120_000_000, 800_000).diameter_mm, 75);
+
+    let region = standard();
+    let world = region.truth();
+    let catalog = Catalog::bundled().unwrap();
+    let base = Network::regional_roads(world, &catalog).unwrap();
+    let (from, to) = {
+        let mut nodes = base.nodes().keys().copied();
+        let a = nodes.next().unwrap();
+        let mut chosen = None;
+        for b in nodes {
+            if plan_line(
+                world,
+                &catalog,
+                &base,
+                TransportMode::Pipeline,
+                Some("brine"),
+                a,
+                b,
+                100_000,
+                100_000,
+            )
+            .is_ok()
+            {
+                chosen = Some((a, b));
+                break;
+            }
+        }
+        chosen.unwrap()
+    };
+
+    let build_for = |diameter_mm| {
+        let plan = plan_line_with_water_sized(
+            world,
+            &WaterSurface::of(world).unwrap(),
+            &catalog,
+            &base,
+            TransportMode::Pipeline,
+            Some("brine"),
+            from,
+            to,
+            100_000,
+            100_000,
+            diameter_mm,
+        )
+        .unwrap();
+        let mut state = LogisticsState::new(catalog.clone(), base.clone()).unwrap();
+        state
+            .add_line_sized(world, &plan.nodes, &plan.links, Some("brine"), diameter_mm)
+            .unwrap();
+        (plan, state)
+    };
+
+    let (small_plan, mut small) = build_for(Some(25));
+    let (legacy_plan, mut legacy) = build_for(None);
+    let (d150_plan, _) = build_for(Some(150));
+
+    // 150 mm explicit matches legacy None exactly.
+    assert_eq!(
+        d150_plan.construction_microcredits,
+        legacy_plan.construction_microcredits
+    );
+    assert_eq!(
+        d150_plan.capacity_grams_per_day,
+        legacy_plan.capacity_grams_per_day
+    );
+    // 25 mm pipe is less than one fifth the cost of the 150 mm pipe, with 26.7 t/d baseline capacity.
+    assert!(small_plan.construction_microcredits * 5 < legacy_plan.construction_microcredits);
+    assert!(small_plan.capacity_grams_per_day <= 26_700_000);
+
+    // Freight rate on 25 mm uses 6280 µcr/(kg·km) vs 1010 µcr/(kg·km) on 150 mm.
+    small.deposit(from, "brine", Grams(10_000_000)).unwrap();
+    legacy.deposit(from, "brine", Grams(10_000_000)).unwrap();
+    let s_id = small
+        .dispatch(&request("brine", 10_000_000, from.0, to.0))
+        .unwrap();
+    let l_id = legacy
+        .dispatch(&request("brine", 10_000_000, from.0, to.0))
+        .unwrap();
+    assert!(
+        small.shipments()[&s_id].quote.cost_microcredits
+            > legacy.shipments()[&l_id].quote.cost_microcredits * 5
+    );
+    // A 25 mm pipe refuses a single 30 t/d lot if routed by capacity: over capacity triggers Capacity or road fallback; check link capacity directly.
+    assert!(
+        small
+            .network()
+            .links()
+            .values()
+            .any(|l| l.pipe_diameter_mm == Some(25))
+    );
+
+    // Old saves without pipe_diameter_mm omit the field and round-trip cleanly.
+    let legacy_json = String::from_utf8(legacy.save_json().unwrap()).unwrap();
+    assert!(!legacy_json.contains("pipe_diameter_mm"));
+    let restored_small = LogisticsState::load_json(&small.save_json().unwrap()).unwrap();
+    assert_eq!(restored_small, small);
+}

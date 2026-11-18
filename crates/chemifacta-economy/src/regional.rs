@@ -2776,7 +2776,7 @@ impl IntakeRule<'_> {
             let Some(node) = grid.water_node_at(position) else {
                 continue;
             };
-            let Some(holdup) = self.environment.reach_holdup(node) else {
+            let Some(holdup) = self.environment.reach_min_daily_flow(node) else {
                 continue;
             };
             sources.push((
@@ -2797,7 +2797,7 @@ impl IntakeRule<'_> {
             let mut inflow = 0u128;
             for node in self.environment.water_nodes().values() {
                 if node.downstream == Some(lake)
-                    && let Some(h) = self.environment.reach_holdup(node.id)
+                    && let Some(h) = self.environment.reach_min_daily_flow(node.id)
                 {
                     inflow = checked(inflow, h.0)?;
                 }

@@ -714,3 +714,32 @@ fn saves_keep_the_intake_they_were_built_with() {
         Some((other.node, WaterSourceKind::River, other.water_node))
     );
 }
+
+/// BAL7b B1: at scale 1.0 Solvay in the city, the local river (~3.8x withdrawal)
+/// now satisfies the provisional 2x seasonal-minimum margin, avoiding the old
+/// 10x fallback jump to an 11.25 km distant stream.
+#[test]
+fn b1_city_solvay_full_pilot_defaults_to_nearest_adequate_river() {
+    let mut region = surveyed();
+    let runtime = RegionalIndustry::new(&mut region).unwrap();
+    let city = city_candidate(&region);
+    let quote = runtime
+        .quote_build_scaled(
+            &region,
+            city,
+            SodaRoute::Solvay,
+            SodaSettings::default(),
+            FactorySize::Pilot,
+            1.0,
+        )
+        .unwrap();
+    let idx = quote.intake.unwrap();
+    let chosen = &quote.intakes[idx];
+    assert!(
+        chosen.distance_km < 1.0,
+        "expected nearest river (< 1 km), got {} km ({:?})",
+        chosen.distance_km,
+        chosen
+    );
+    assert!(chosen.flow_ratio(quote.water_liters_per_day) >= 2.0);
+}

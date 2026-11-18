@@ -211,7 +211,7 @@ pub(crate) fn known_quote_view(quote: &KnownFactoryQuote, day: u64, region: &Reg
                 "intake_index": Value::Null,
                 "water_m3_per_day": Value::Null,
                 "upkeep_per_day": Value::Null,
-                "intake_default_flow_ratio": OperationSettings::bundled().map(|o| o.intake_default_flow_ratio).unwrap_or(10),
+                "intake_default_flow_ratio": OperationSettings::bundled().map(|o| o.intake_default_flow_ratio).unwrap_or(2),
             });
             if let Some(supply) = u.acid_supply {
                 view["acid_supply"] = crate::economy_session::acid::acid_supply_code(supply);
@@ -241,7 +241,7 @@ pub(crate) fn add_intakes(view: &mut Value, quote: &FactoryQuote) {
     view["intake_default_flow_ratio"] = json!(
         OperationSettings::bundled()
             .map(|o| o.intake_default_flow_ratio)
-            .unwrap_or(10)
+            .unwrap_or(2)
     );
 }
 fn intake_kind_code(kind: WaterSourceKind) -> &'static str {

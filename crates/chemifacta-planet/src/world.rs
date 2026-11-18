@@ -870,10 +870,49 @@ impl World {
         from: NodeId,
         to: NodeId,
     ) -> Result<chemifacta_economy::regional::LineQuote> {
+        self.quote_line_sized(number, kind, cargo, from, to, None)
+    }
+    /// BAL7b B2: estimate a line with an explicit pipeline bore (mm).
+    pub fn quote_line_sized(
+        &self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::LineKind,
+        cargo: Option<&str>,
+        from: NodeId,
+        to: NodeId,
+        diameter_mm: Option<u32>,
+    ) -> Result<chemifacta_economy::regional::LineQuote> {
         let state = self.region(number)?;
         Ok(state
             .industry
-            .quote_line(&state.region, kind, cargo, from, to)?)
+            .quote_line_sized(&state.region, kind, cargo, from, to, diameter_mm)?)
+    }
+    /// BAL7b B2: estimate the smallest pipeline bore covering `daily_grams`.
+    pub fn quote_pipeline_for_flow(
+        &self,
+        number: RegionNumber,
+        cargo: &str,
+        from: NodeId,
+        to: NodeId,
+        daily_grams: u64,
+    ) -> Result<chemifacta_economy::regional::LineQuote> {
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .quote_pipeline_for_flow(&state.region, cargo, from, to, daily_grams)?)
+    }
+    /// BAL7b B2: suggested daily flow (g/day) from built factories between `from` and `to`.
+    pub fn suggested_pipeline_flow(
+        &self,
+        number: RegionNumber,
+        cargo: &str,
+        from: NodeId,
+        to: NodeId,
+    ) -> Result<u64> {
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .suggested_pipeline_flow_grams_per_day(cargo, from, to))
     }
     /// T1: build the quoted line in region `number`, paying its construction
     /// (ledger 「建設（{地域名}）」). Returns the line's ID in that region.
@@ -885,13 +924,47 @@ impl World {
         from: NodeId,
         to: NodeId,
     ) -> Result<u64> {
+        self.build_line_sized(number, kind, cargo, from, to, None)
+    }
+    /// BAL7b B2: build a line with an explicit pipeline bore (mm).
+    pub fn build_line_sized(
+        &mut self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::LineKind,
+        cargo: Option<&str>,
+        from: NodeId,
+        to: NodeId,
+        diameter_mm: Option<u32>,
+    ) -> Result<u64> {
         self.with_region(number, |region, industry, economy| {
-            Ok(industry.build_line(
+            Ok(industry.build_line_sized(
                 region,
                 kind,
                 cargo,
                 from,
                 to,
+                diameter_mm,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// BAL7b B2: build a pipeline sized to `daily_grams`.
+    pub fn build_pipeline_for_flow(
+        &mut self,
+        number: RegionNumber,
+        cargo: &str,
+        from: NodeId,
+        to: NodeId,
+        daily_grams: u64,
+    ) -> Result<u64> {
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_pipeline_for_flow(
+                region,
+                cargo,
+                from,
+                to,
+                daily_grams,
                 economy,
                 ledger_region(number),
             )?)

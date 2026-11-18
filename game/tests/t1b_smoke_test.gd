@@ -220,6 +220,14 @@ func run() -> void:
 		t("transport.quote.rate") % [TransportPanel.rate(float(quote.rate_silver_per_t_km)), TransportPanel.rate(float(quote.road_rate_silver_per_t_km))],
 		t("transport.quote.upkeep") % Bar.grouped(str(int(quote.upkeep_silver_per_day)))], "estimate lines: %s" % JSON.stringify(lines_shown))
 	check(float(quote.length_km) > 5.0 and float(quote.rate_silver_per_t_km) < float(quote.road_rate_silver_per_t_km), "a long pipe, cheaper than the cart road")
+	check(panel.diameter.visible and int(quote.get("diameter_mm", 0)) == 25, "auto-sized 25 mm bore")
+	panel._select_diameter(150)
+	panel.diameter.item_selected.emit(panel.diameter.selected)
+	check(int(panel.quote.construction_silver) > int(quote.construction_silver) * 4, "150 mm bore costs over 4x more")
+	panel.manual_diameter = false
+	panel.requote()
+	quote = panel.quote
+	check(int(quote.get("diameter_mm", 0)) == 25, "restored auto-sized 25 mm bore")
 	check(map.transport_data.quote.get("points", []).size() == int(quote.points.size()) and quote.points.size() >= 2, "the dotted route on the map")
 	check(map.transport_data.start.is_finite() and map.transport_data.end.is_finite(), "both ends marked")
 	var funds := int(sandbox.state().funds)

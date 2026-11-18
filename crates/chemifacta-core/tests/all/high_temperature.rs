@@ -648,3 +648,49 @@ fn sulfate_carbon_reduction_has_source_bounded_high_temperature_api() {
         close(out.inventory.element_amounts().unwrap()[&e].0, n.0, 1e-12);
     }
 }
+
+#[test]
+fn d1_mgoh_plus_and_mgco3_aq_have_verified_298k_data_without_extrapolation() {
+    let db = HighTemperatureDatabase::builtin().unwrap();
+    let mgoh = species(&db, "MgOH+(aq)");
+    let state = db.state(&mgoh, Temperature(298.15)).unwrap();
+    close(state.h_j_per_mol, -690_018.0, 1e-6);
+    close(state.s_j_per_mol_k, -79.9144, 1e-6);
+    close(state.cp_j_per_mol_k.unwrap(), 129.228, 1e-6);
+
+    let mgco3 = species(&db, "MgCO3(aq)");
+    let pair = db.state(&mgco3, Temperature(298.15)).unwrap();
+    close(pair.h_j_per_mol, -1_132_116.0, 1e-6);
+    close(pair.s_j_per_mol_k, -100.42, 1e-6);
+    close(pair.cp_j_per_mol_k.unwrap(), -116.5, 1e-6);
+
+    // 298.15 K-only entries must never extrapolate to higher temperatures.
+    assert!(matches!(
+        db.state(&mgoh, Temperature(350.0)),
+        Err(HighTemperatureError::OutsideRange { .. })
+    ));
+    assert!(matches!(
+        db.state(&mgco3, Temperature(350.0)),
+        Err(HighTemperatureError::OutsideRange { .. })
+    ));
+
+    // Verify hydrolysis reaction Mg^2+(aq) + H2O(l) = MgOH+(aq) + H+(aq) at 298.15 K.
+    let base = ThermoDatabase::builtin().unwrap();
+    let mg2 = base.by_id("Mg2+(aq)").unwrap();
+    let h_plus = base.by_id("H+(aq)").unwrap();
+    let h2o = db
+        .state(&species(&db, "H2O(l)"), Temperature(298.15))
+        .unwrap();
+    let dg = |h: f64, s: f64| h - 298.15 * s;
+    let dg_r = dg(state.h_j_per_mol, state.s_j_per_mol_k)
+        + dg(
+            h_plus.enthalpy.as_ref().unwrap().value,
+            h_plus.entropy.as_ref().unwrap().value,
+        )
+        - (dg(
+            mg2.enthalpy.as_ref().unwrap().value,
+            mg2.entropy.as_ref().unwrap().value,
+        ) + dg(h2o.h_j_per_mol, h2o.s_j_per_mol_k));
+    let log_k = -dg_r / (std::f64::consts::LN_10 * 8.314_462_618 * 298.15);
+    close(log_k, -11.59, 0.02);
+}

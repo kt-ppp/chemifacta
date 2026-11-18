@@ -978,6 +978,53 @@ impl EconomySession {
         })())
     }
 
+    /// BAL7b B2: estimate a pipeline sized automatically to factory demand
+    /// (`diameter_mm <= 0`) or to a specific bore (`diameter_mm > 0`).
+    #[func]
+    fn quote_pipeline_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        cargo: GString,
+        from: i64,
+        to: i64,
+        diameter_mm: i64,
+    ) -> VarDictionary {
+        use super::transport::*;
+        line_response((|| {
+            let n = region_arg(region)?;
+            let cargo = line_cargo(
+                chemifacta_economy::regional::LineKind::Pipeline,
+                &cargo.to_string(),
+            )?
+            .ok_or_else(|| Refusal::Internal("pipeline cargo required".into()))?;
+            let (from, to) = (node_arg(from)?, node_arg(to)?);
+            let planet = self.assembled(&world)?;
+            let quote = if diameter_mm <= 0 {
+                let flow = planet
+                    .suggested_pipeline_flow(n, &cargo, from, to)
+                    .map_err(crate::planet_view::refusal)?;
+                planet
+                    .quote_pipeline_for_flow(n, &cargo, from, to, flow)
+                    .map_err(line_refusal)?
+            } else {
+                let d = u32::try_from(diameter_mm)
+                    .map_err(|_| Refusal::Internal("diameter_mm".into()))?;
+                planet
+                    .quote_line_sized(
+                        n,
+                        chemifacta_economy::regional::LineKind::Pipeline,
+                        Some(&cargo),
+                        from,
+                        to,
+                        Some(d),
+                    )
+                    .map_err(line_refusal)?
+            };
+            Ok(quote_view(&quote, n))
+        })())
+    }
+
     /// T1a 「建設する」: build the quoted line (ledger 「建設（{地域名}）」).
     /// Returns `line_id`, `length_km` and `construction_silver` for the
     /// screen's 「{種類} を建設しました（{長さ} km、{費用} 銀）。」. Funds refusals
@@ -992,6 +1039,43 @@ impl EconomySession {
         from: i64,
         to: i64,
     ) -> VarDictionary {
+        self.build_line_with(world, region, kind, cargo, from, to, None)
+    }
+
+    /// BAL7b B2: build a pipeline auto-sized (`diameter_mm <= 0`) or with a
+    /// chosen bore (`diameter_mm > 0`).
+    #[func]
+    fn build_pipeline_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        cargo: GString,
+        from: i64,
+        to: i64,
+        diameter_mm: i64,
+    ) -> VarDictionary {
+        self.build_line_with(
+            world,
+            region,
+            "pipeline".into(),
+            cargo,
+            from,
+            to,
+            Some(diameter_mm),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn build_line_with(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        kind: GString,
+        cargo: GString,
+        from: i64,
+        to: i64,
+        pipeline_diameter_mm: Option<i64>,
+    ) -> VarDictionary {
         use super::transport::*;
         line_response((|| {
             let n = region_arg(region)?;
@@ -1000,7 +1084,32 @@ impl EconomySession {
             let (from, to) = (node_arg(from)?, node_arg(to)?);
             let mut refusal = None;
             let result = self.planet_command(world, |planet| {
-                match planet.build_line(n, kind, cargo.as_deref(), from, to) {
+                let built = match pipeline_diameter_mm {
+                    None => planet.build_line(n, kind, cargo.as_deref(), from, to),
+                    Some(d) if d <= 0 => {
+                        let Some(id) = cargo.as_deref() else {
+                            return Err(Refusal::Internal("pipeline cargo required".into()));
+                        };
+                        match planet.suggested_pipeline_flow(n, id, from, to) {
+                            Ok(flow) => planet.build_pipeline_for_flow(n, id, from, to, flow),
+                            Err(e) => Err(e),
+                        }
+                    }
+                    Some(d) => match u32::try_from(d) {
+                        Ok(d_u32) => planet.build_line_sized(
+                            n,
+                            kind,
+                            cargo.as_deref(),
+                            from,
+                            to,
+                            Some(d_u32),
+                        ),
+                        Err(_) => {
+                            return Err(Refusal::Internal("invalid pipe diameter".into()));
+                        }
+                    },
+                };
+                match built {
                     Ok(id) => {
                         let line = &planet
                             .region(n)
@@ -1009,7 +1118,8 @@ impl EconomySession {
                             .lines()[&id];
                         Ok(json!({"line_id": id, "region": n, "kind": kind.code(),
                             "length_km": line.length_mm as f64 / 1e6,
-                            "construction_silver": line.construction_silver}))
+                            "construction_silver": line.construction_silver,
+                            "diameter_mm": line.diameter_mm}))
                     }
                     Err(e) => match line_refusal(e) {
                         LineRefusal::Code(code) => {

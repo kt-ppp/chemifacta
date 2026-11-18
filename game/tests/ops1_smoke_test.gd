@@ -146,10 +146,10 @@ func run() -> void:
 	check(note.text == Study.intake_warning(site_quote, chosen) and note.visible == not note.text.is_empty(), "flow note of the choice")
 	# The flow note wording (no site of this region is that short of water).
 	var short := site_quote.duplicate(true)
-	short.intakes[0].flow_ratio = 3.25
-	check(Study.intake_warning(short, 0) == t("factory_operation.intake.low_flow") % "3.2", "low flow warning wording")
-	short.intakes[0].flow_ratio = 10.0
-	check(Study.intake_warning(short, 0) == "", "no warning at ten times the withdrawal")
+	short.intakes[0].flow_ratio = 1.5
+	check(Study.intake_warning(short, 0) == t("factory_operation.intake.low_flow") % "1.5", "low flow warning wording")
+	short.intakes[0].flow_ratio = 2.0
+	check(Study.intake_warning(short, 0) == "", "no warning at twice the withdrawal")
 	var lake := {"kind": "lake", "x_m": 1000, "z_m": 2000, "flow_m3_per_day": 3660.4}
 	check(Study.intake_text(lake) == t("factory_operation.intake.option") % [t("factory_operation.intake.lake"), 1.0, 2.0, Bar.grouped("3660.4")], "lake choice wording")
 	var funds := int(sandbox.state().funds)

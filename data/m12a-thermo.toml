@@ -810,3 +810,25 @@ s_ref = 20.1
 cp_ref = -293.0
 source = "https://doi.org/10.18434/M32124 ; corrected NBS CSV record 621 (1-based csv.reader row), H2SO4, ai"
 notes = "NBS ai = aqueous electrolyte at infinite dilution, standard 1 bar, 298.15 K only. Analytical total-electrolyte reference representing the stoichiometric sum of ionic references; not an undissociated molecular equilibrium species or a finite-concentration acid/salt-solution model. No high-temperature profile; missing Cp stays omitted."
+
+[[species]]
+id = "MgOH+(aq)"
+name = "magnesium monohydroxide ion, aqueous"
+formula = "MgOH+"
+phase = "aq"
+h_ref = -690018.0
+s_ref = -79.9144
+cp_ref = 129.228
+source = "PSI/Nagra 12-07 / Cemdata18 (Reaktoro ThermoFun: MgOH+, 298.15 K, 1 bar); Shock, Sassani, Willis & Sverjensky (1997) Geochim. Cosmochim. Acta 61(5):907-950 (via AUG20_GEMS); cross-checked with PHREEQC sit.dat 97SHO/SAS2 (-689995 J/mol)"
+notes = "Standard partial molal aqueous ionic reference at infinite dilution, 1 bar, 298.15 K only (ΔfG° = -625868 J/mol, consistent with Mg^2+(aq) + H2O(l) = MgOH+(aq) + H+(aq) log K = -11.59 at 298.15 K). Wagman et al. (1982) NBS CSV record 8870 reported ΔfG° only and omitted Hf/S/Cp. No high-temperature profile."
+
+[[species]]
+id = "MgCO3(aq)"
+name = "magnesium carbonate ion pair, aqueous"
+formula = "MgCO3"
+phase = "aq"
+h_ref = -1132116.0
+s_ref = -100.42
+cp_ref = -116.5
+source = "PSI/Nagra 12-07 / Cemdata18 (Reaktoro ThermoFun: Mg(CO3)@, 298.15 K, 1 bar); Slop98 / Shock & Sverjensky (via AUG20_GEMS)"
+notes = "Neutral aqueous ion-pair reference at infinite dilution, 1 bar, 298.15 K only (ΔfG° = -998975 J/mol, distinct from solid magnesite). Wagman et al. (1982) NBS Tables omitted MgCO3(aq). No high-temperature profile."
