@@ -1817,14 +1817,8 @@ fn city_quote(
     component: &str,
     inventory: &[ChemicalAmount],
 ) -> Result<MarketQuote, EconomyError> {
-    market::city(data, region)?;
-    let base_price_per_kg = data
-        .config
-        .market_prices
-        .iter()
-        .find(|p| p.component == component)
-        .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?
-        .silver_per_kg;
+    let city = market::city(data, region)?;
+    let base_price_per_kg = city.settings.base_price(data, component)?;
     let (mass_kg, purity) = buyer_assay(data, component, inventory)?;
     let quality_coefficient = purity.value.clamp(0.0, 1.0);
     let quantity = mass_kg.value.max(0.0) * quality_coefficient;

@@ -197,7 +197,7 @@ fn main() {
             FactorySize::Pilot,
             1.0,
             None,
-            Some(prices),
+            Some(prices.clone()),
         )
         .unwrap();
     let acid_t = works.product_kg_per_day / 1000.0;

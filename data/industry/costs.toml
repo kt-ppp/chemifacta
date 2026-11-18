@@ -7,12 +7,12 @@ schema_version = 1
 classification = "game_simplification"
 source = "BAL2 wage100/day; historical 1850-1861 relative prices and marked estimates, all pure-component kg; docs/economy/BAL2.md. BAL6: salt, brine salt and limestone at the source (Lunge 1880; docs/economy/BAL6.md, BAL6-sources.md)"
 # NH3: Anderson1860 contained ammonia value ~63 GBP/long ton -> ~49.6 silver/kg.
-# BAL6 P2 (calculated from a source): ordinary salt at the place of production
-# 6s/long ton (Muspratt's works, 1850; BAL2 S3) = 0.2362 silver/kg of salt,
-# / 0.95 NaCl (estimate) = 0.2486 per kg NaCl. Every historical Leblanc cost
-# account used ordinary salt (Lunge 1880 II pp.165, 585-587). Was 0.80 (salt
-# dissolved and re-evaporated, delivered at a Glasgow works).
-salt_per_kg = 0.25
+# SALT1b-4 [暫定]：モデルの在来の製塩の費用から（docs/process/SALT1b.md「SALT1b-4」）。
+# 地域を持たない単体の評価の既定値として、地域 1 の都市の商人の在来の塩の値段
+# （湖岸の在来製塩 PILOT 1.0・1 基の原価 2.764 銀/湿kg ＋ 湖岸→都市の運賃 0.443 銀/湿kg
+# ＝ 3.21 銀/湿kg）を使う。地域を持つ評価・建設・運転は各地域の c(s) と運賃から決まる値を使う。
+# 旧値 0.25（BAL6 P2：1850 年の英国の製塩所の値段 6s/long ton からの換算）。
+salt_per_kg = 3.21
 # BAL6 P1 (source): salt in natural brine cost about 1s a long ton at
 # Dombasle and 6d at Northwich (Lunge 1880 III p.8) = 0.0394 / 0.0197
 # silver/kg; the higher one. Charged on every dissolved species of a brine

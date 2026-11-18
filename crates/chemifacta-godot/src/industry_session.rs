@@ -2830,7 +2830,12 @@ mod tests {
             merchant_salt: Default::default(),
             actual_network: None,
         };
-        let coastal_value = coastal.evaluate(&options).unwrap();
+        let coastal_value = coastal
+            .evaluate(&Options {
+                recovery_before: 0.5,
+                ..options
+            })
+            .unwrap();
         assert_eq!(
             coastal_value["before"]["best"]["route"], "leblanc",
             "coastal before={}",

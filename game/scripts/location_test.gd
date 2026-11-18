@@ -30,7 +30,7 @@ func run() -> void:
 	check(result.before.best != null and result.after.best != null,"both stages feasible")
 	check(result.after.best.total_cost_per_t < result.before.best.total_cost_per_t,"research reduces selected Solvay cost")
 	var both_routes: Dictionary = session.evaluate({"recovery_before":0.8,"recovery_after":0.995})
-	check(both_routes.ok and str(both_routes.before.best.route) == "leblanc" and str(both_routes.after.best.route) == "leblanc","impure region-1 brine keeps the sulfate route cheapest under both")
+	check(both_routes.ok and str(both_routes.before.best.route) == "leblanc" and str(both_routes.after.best.route) == "solvay","impure region-1 brine switches from the sulfate route to the ammonia route at 0.995")
 	result = both_routes
 	for stage: Dictionary in [result.before,result.after]:
 		for candidate: Dictionary in stage.candidates:

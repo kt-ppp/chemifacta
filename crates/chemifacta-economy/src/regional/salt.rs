@@ -475,44 +475,348 @@ pub(super) fn lake_brine_in(environment: &Environment, region: &Region) -> Resul
         region_temperature_k(region),
     )
 }
-/// The city merchant's traditional salt (decisions 2-4c): the raked crust
-/// of a partitioned lake, else the lake's brine (a lake above the
-/// fresh-water limit) boiled under the traditional settings, at the salt
-/// price; without either, imported traditional sea salt at
-/// `prices.imported_salt_per_kg` (None without prices: no merchant salt).
+/// SALT1b-4 (rule 3): provenance of a city merchant's traditional salt price
+/// (`[暫定]：モデルの在来の製塩の費用から`).
+pub const MERCHANT_SALT_PROVENANCE: &str = "[provisional]: from traditional saltworks model cost";
+/// SALT1b-4 (decision 2b): provenance of a crust lake's merchant salt price
+/// (`[暫定]：殻をかき集める費用のモデルができるまでの上限（モデルの在来の製塩の費用から）`).
+pub const CRUST_SALT_PROVENANCE: &str = "[provisional]: upper bound until crust-raking cost model (from traditional saltworks model cost)";
+
+/// SALT1b-2 / SALT1b-4: the city merchant's traditional salt (rules 1-3):
+/// a template per kilogram of halite `NaCl(s)`, its price per kg of the
+/// (wet) salt, its source region, and its cost breakdown at world generation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MerchantSalt {
+    pub template: Stock,
+    pub silver_per_kg: f64,
+    pub source_region: Option<u32>,
+    pub production_silver_per_kg: f64,
+    pub local_freight_silver_per_kg: f64,
+    pub interregion_freight_silver_per_kg: f64,
+    pub provenance: &'static str,
+}
+
+impl MerchantSalt {
+    /// SALT1b-4 (decision 3, case 4B): the city merchant's salt price per
+    /// 1 kg of its halite `NaCl(s)`, the reference price of this city's
+    /// salt market and its demand-driven salt orders.
+    pub fn halite_silver_per_kg(&self) -> Result<f64> {
+        let halite_ug = self.template.mass(&halite()?).0;
+        ensure(halite_ug > 0, "salt template without halite")?;
+        let wet_ug = self.template.total()?.0;
+        Ok(self.silver_per_kg * (wet_ug as f64 / halite_ug as f64))
+    }
+}
+
+/// SALT1b-4 (rules 1-2, decision 2b): a region's own traditional salt at
+/// world generation.
+#[derive(Debug, Clone, PartialEq)]
+pub enum LocalTraditionalSalt {
+    /// A lake whose brine gives boiled salt under the traditional settings
+    /// (`PILOT 1.0`, 1 unit, at the lake shore's site).
+    Boiled(MerchantSalt),
+    /// A supersaturated lake with a surface crust (`I > I_cut`, region 6):
+    /// its local template is the raked crust, priced in the planet by the
+    /// cheapest imported boiled salt as an upper bound (decision 2b).
+    Crust(Stock),
+}
+
+type LocalSaltKey = (u64, chemifacta_world::RegionKind, u32, u32, u32);
+
+fn local_salt_key(region: &Region) -> LocalSaltKey {
+    let t = region.truth();
+    let c = t.climate();
+    (
+        t.seed(),
+        t.kind(),
+        c.mean_temperature_millikelvin,
+        c.annual_precipitation_mm,
+        c.annual_evaporation_mm,
+    )
+}
+
+/// SALT1b-4 (rules 1-3): the region's own traditional salt at world
+/// generation (day 0), memoized by its generation identity so it never moves
+/// daily.
+pub fn local_traditional_salt(region: &Region) -> Result<Option<LocalTraditionalSalt>> {
+    if !region.water_is_delegated() && region.truth().day() == 0 {
+        let env = Environment::from_region(region.truth())?;
+        return local_traditional_salt_in(&env, region);
+    }
+    let key = local_salt_key(region);
+    if let Some(found) = lookup_local_salt(&key) {
+        return Ok(found);
+    }
+    if region.truth().kind() == chemifacta_world::RegionKind::SaltLakeBasin {
+        let day0 = Region::generate(region.truth().seed())?;
+        if local_salt_key(&day0) == key {
+            let env = Environment::from_region(day0.truth())?;
+            return local_traditional_salt_in(&env, &day0);
+        }
+    }
+    if !region.water_is_delegated() {
+        let env = Environment::from_region(region.truth())?;
+        return local_traditional_salt_in(&env, region);
+    }
+    Ok(None)
+}
+
+fn lookup_local_salt(key: &LocalSaltKey) -> Option<Option<LocalTraditionalSalt>> {
+    LOCAL_SALT_MEMO
+        .lock()
+        .ok()
+        .and_then(|memo| memo.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()))
+}
+
+static LOCAL_SALT_MEMO: std::sync::Mutex<Vec<(LocalSaltKey, Option<LocalTraditionalSalt>)>> =
+    std::sync::Mutex::new(Vec::new());
+
+pub(super) fn local_traditional_salt_in(
+    environment: &Environment,
+    region: &Region,
+) -> Result<Option<LocalTraditionalSalt>> {
+    let key = local_salt_key(region);
+    if let Some(found) = lookup_local_salt(&key) {
+        return Ok(found);
+    }
+    if region.truth().day() > 0
+        && region.truth().kind() == chemifacta_world::RegionKind::SaltLakeBasin
+    {
+        let day0 = Region::generate(region.truth().seed())?;
+        if local_salt_key(&day0) == key {
+            let env = Environment::from_region(day0.truth())?;
+            return local_traditional_salt_in(&env, &day0);
+        }
+    }
+    let built = compute_local_traditional_salt(environment, region)?;
+    if let Ok(mut memo) = LOCAL_SALT_MEMO.lock() {
+        if memo.len() >= 64 {
+            memo.remove(0);
+        }
+        memo.push((key, built.clone()));
+    }
+    Ok(built)
+}
+
+fn compute_local_traditional_salt(
+    environment: &Environment,
+    region: &Region,
+) -> Result<Option<LocalTraditionalSalt>> {
+    let lake = lake_brine_in(environment, region)?;
+    if let Some((crust, liquor)) = &lake.crust {
+        return Ok(raked_crust_salt(crust, liquor)?.map(LocalTraditionalSalt::Crust));
+    }
+    // A fresh lake (OPS1's fresh-water limit: a water intake, not a
+    // brine) gives no traditional salt: its merchant imports.
+    let fresh = dissolved_mg_per_kg(&lake.liquor)?
+        <= OperationSettings::bundled()?.fresh_water_max_dissolved_mg_per_kg;
+    if fresh || lake.liquor.water_mass().0 == 0 {
+        return Ok(None);
+    }
+    let climate = region_climate(region);
+    let natural = natural_brine(&lake.liquor)?;
+    let Some(template) = traditional_boiled_salt(&natural, &climate)? else {
+        return Ok(None);
+    };
+    let mut surveyed = region.clone();
+    let base_id = surveyed
+        .knowledge()
+        .reports()
+        .iter()
+        .map(|r| r.id.0)
+        .max()
+        .unwrap_or(0);
+    for (offset, mut report) in chemifacta_industry::scenario::fully_surveyed_knowledge(&surveyed)
+        .map_err(error)?
+        .reports()
+        .iter()
+        .cloned()
+        .enumerate()
+    {
+        report.id = chemifacta_world::SurveyId(base_id + offset as u64 + 1);
+        surveyed.apply_survey(report)?;
+    }
+    let topology = PublicScenario::build(&surveyed, surveyed.knowledge()).map_err(error)?;
+    let Some(&shore_site) = topology.shore_sites.values().next() else {
+        return Ok(None);
+    };
+    let Some(city_pos) = surveyed.truth().cities().first().map(|c| c.position) else {
+        return Ok(None);
+    };
+    let Some(city_node) = topology
+        .network
+        .nodes()
+        .values()
+        .find(|n| n.position == city_pos)
+        .map(|n| n.id)
+    else {
+        return Ok(None);
+    };
+    let conditions = chemifacta_industry::saltworks::SaltworksConditions::traditional();
+    let size = FactorySize::Pilot;
+    let design_factor = 1.0;
+    let capital = chemifacta_industry::saltworks::SaltworksCapital::bundled()?;
+    let mut design = SaltworksDesign {
+        conditions,
+        feed_water_kg_per_day: capital.feed_water_kg_per_day(1.0, design_factor),
+        annual_evaporation_mm: climate.annual_evaporation_mm,
+        annual_precipitation_mm: climate.annual_precipitation_mm,
+        ambient_temperature_k: climate.ambient_temperature_k.0,
+        brine: brine_per_tonne_water(&natural)?,
+        installation: chemifacta_industry::saltworks::SaltworksInstallation {
+            pan_area_m2: 0.0,
+            dryer_area_m2: 0.0,
+            pond_area_m2: 0.0,
+            vessels: 0,
+            construction_silver: 0,
+            crew: 0,
+        },
+    };
+    let Ok(plan) = saltworks_plan(&design, size) else {
+        return Ok(None);
+    };
+    design.installation = capital.installation(
+        saltworks_model()?,
+        &plan,
+        size.dimensions_scaled(design_factor)?,
+    )?;
+    let solved = SolvedDesign::saltworks_from(plan)?;
+    if RegionalIndustry::check_plan_demands(&topology, &surveyed, &solved).is_err() {
+        return Ok(None);
+    }
+    let capacity = saltworks_capacity(&solved);
+    let product_kg_per_day = capacity.product_kg_per_day;
+    let costs = bundled_costs()?;
+    let labor = crate::EconomyConfig::bundled()?.labor_per_equipment_day;
+    let evaluator = Evaluator {
+        network: &topology.network,
+        catalog: &topology.catalog,
+        knowledge: surveyed.knowledge(),
+        terminals: &topology.terminals,
+        costs,
+        product_t_per_day: product_kg_per_day / 1000.0,
+    };
+    let Ok((_, transport)) = evaluator.transport_at(&solved.demands, shore_site) else {
+        return Ok(None);
+    };
+    let (feeds, outputs) = RegionalIndustry::collect_plan_feeds(
+        &topology,
+        &surveyed,
+        shore_site,
+        &solved,
+        &transport,
+        product_kg_per_day,
+        None,
+        None,
+        true,
+    )?;
+    let mut operating = design
+        .installation
+        .crew
+        .checked_mul(labor)
+        .ok_or_else(|| error("labor overflow"))?;
+    for feed in &feeds {
+        operating = operating
+            .checked_add(purchase_cost(feed, costs)?)
+            .and_then(|n| n.checked_add(feed.route.cost_microcredits.div_ceil(1_000_000)))
+            .ok_or_else(|| error("operating cost overflow"))?;
+    }
+    operating = operating
+        .checked_add(disposal_cost(&outputs, costs)?)
+        .ok_or_else(|| error("operating cost overflow"))?;
+    let upkeep = OperationSettings::bundled()?.saltworks_upkeep_per_day(
+        design.installation.construction_silver,
+        design.floor_upkeep_per_year()?,
+    );
+    let daily_silver =
+        operating as f64 + upkeep as f64 + design.installation.construction_silver as f64 / 3650.0;
+    let wet_salt_kg_per_day = mass(
+        outputs
+            .get("product-salt")
+            .ok_or_else(|| error("missing product-salt"))?,
+    )? as f64
+        / 1e9;
+    ensure(wet_salt_kg_per_day > 0.0, "empty product-salt")?;
+    let production_silver_per_kg = daily_silver / wet_salt_kg_per_day;
+    let local_freight_silver_per_kg = if shore_site == city_node {
+        0.0
+    } else {
+        let route = topology.network.route(
+            &topology.catalog,
+            &FreightRequest {
+                from: shore_site,
+                to: city_node,
+                cargo: Material::Salt.cargo().into(),
+                amount: FreightGrams(1_000_000),
+                metric: RouteMetric::Cost,
+            },
+        )?;
+        route.cost_microcredits as f64 / 1_000_000_000.0
+    };
+    let silver_per_kg = production_silver_per_kg + local_freight_silver_per_kg;
+    Ok(Some(LocalTraditionalSalt::Boiled(MerchantSalt {
+        template,
+        silver_per_kg,
+        source_region: None,
+        production_silver_per_kg,
+        local_freight_silver_per_kg,
+        interregion_freight_silver_per_kg: 0.0,
+        provenance: MERCHANT_SALT_PROVENANCE,
+    })))
+}
+
+/// The city merchant's traditional salt (SALT1b-2 decisions 2-4c, SALT1b-4
+/// rules 1-3): when `prices` carries a planet-resolved `MerchantSalt`, that
+/// salt (the cheapest delivered across the planet's salt-producing regions);
+/// otherwise the region's own traditional salt at world generation, or
+/// imported sea salt at `prices.imported_salt_per_kg` when the lake is fresh.
 pub(super) fn merchant_salt_in(
     environment: &Environment,
     region: &Region,
     prices: Option<MerchantPrices>,
 ) -> Result<Option<MerchantSalt>> {
-    let lake = lake_brine_in(environment, region)?;
-    let climate = region_climate(region);
-    // A fresh lake (OPS1's fresh-water limit: a water intake, not a
-    // brine) gives no traditional salt: its merchant imports.
-    let fresh = dissolved_mg_per_kg(&lake.liquor)?
-        <= OperationSettings::bundled()?.fresh_water_max_dissolved_mg_per_kg;
-    let local = match &lake.crust {
-        Some((crust, liquor)) => raked_crust_salt(crust, liquor)?,
-        None if !fresh && lake.liquor.water_mass().0 > 0 => {
-            traditional_boiled_salt(&natural_brine(&lake.liquor)?, &climate)?
-        }
-        None => None,
-    };
-    if let Some(template) = local {
-        return Ok(Some(MerchantSalt {
-            template,
-            silver_per_kg: bundled_costs()?.salt_per_kg,
-        }));
+    if let Some(ref p) = prices
+        && let Some(ref salt) = p.salt
+    {
+        return Ok(Some(salt.clone()));
     }
-    let Some(prices) = prices else {
-        return Ok(None);
-    };
-    Ok(
-        traditional_boiled_salt(&seawater_tonne()?, &climate)?.map(|template| MerchantSalt {
-            template,
-            silver_per_kg: prices.imported_salt_per_kg,
-        }),
-    )
+    match local_traditional_salt_in(environment, region)? {
+        Some(LocalTraditionalSalt::Boiled(salt)) => Ok(Some(salt)),
+        Some(LocalTraditionalSalt::Crust(template)) => {
+            let base = bundled_costs()?.salt_per_kg;
+            let silver_per_kg = prices.as_ref().map_or(base, |p| p.imported_salt_per_kg);
+            Ok(Some(MerchantSalt {
+                template,
+                silver_per_kg,
+                source_region: None,
+                production_silver_per_kg: base,
+                local_freight_silver_per_kg: 0.0,
+                interregion_freight_silver_per_kg: (silver_per_kg - base).max(0.0),
+                provenance: CRUST_SALT_PROVENANCE,
+            }))
+        }
+        None => {
+            let Some(prices) = prices else {
+                return Ok(None);
+            };
+            let climate = region_climate(region);
+            let base = bundled_costs()?.salt_per_kg;
+            Ok(
+                traditional_boiled_salt(&seawater_tonne()?, &climate)?.map(|template| {
+                    MerchantSalt {
+                        template,
+                        silver_per_kg: prices.imported_salt_per_kg,
+                        source_region: None,
+                        production_silver_per_kg: base,
+                        local_freight_silver_per_kg: 0.0,
+                        interregion_freight_silver_per_kg: (prices.imported_salt_per_kg - base)
+                            .max(0.0),
+                        provenance: MERCHANT_SALT_PROVENANCE,
+                    }
+                }),
+            )
+        }
+    }
 }
 /// SALT1b-3 (decision 1 (A), [simplification]: the grade of the merchant's
 /// traditional salt is common knowledge of the trade): the sulfate route's
@@ -531,14 +835,6 @@ pub fn merchant_salt_feed_design(
     )?
     .map(|m| sulfate_salt_design(&m.template))
     .transpose()
-}
-
-/// SALT1b-2: the city merchant's salt (decisions 2-4c): a template per
-/// kilogram of halite and its price per kg of the (wet) salt.
-#[derive(Debug, Clone, PartialEq)]
-pub(super) struct MerchantSalt {
-    pub template: Stock,
-    pub silver_per_kg: f64,
 }
 
 /// MINE1-like outcome of ordering a salt lot from own salt.
@@ -564,9 +860,9 @@ impl RegionalIndustry {
     pub(super) fn lake_brine_view(&self, region: &Region) -> Result<LakeBrine> {
         lake_brine_in(&self.environment, region)
     }
-    /// The city merchant's traditional salt of this region (decisions 2-4c):
-    /// see `merchant_salt_in`.
-    pub(super) fn merchant_salt(
+    /// SALT1b-2: the city merchant's salt of this region (decisions 2-4c,
+    /// SALT1b-4 rules 1-3): see `merchant_salt_in`.
+    pub fn merchant_salt(
         &self,
         region: &Region,
         prices: Option<MerchantPrices>,
@@ -923,13 +1219,17 @@ impl RegionalIndustry {
 }
 
 impl RegionalIndustry {
-    /// SALT1b-2 (decision 7): a salt port saved before SALT1b-2 took pure
-    /// NaCl from the lake shore. It keeps its name, its daily halite, its
-    /// held stock and its lots on their way; its next lots come from own salt
-    /// or the city merchant (the merchant's salt of the lake as it is now),
-    /// the freight from the nearest merchant. The running-cost estimate
-    /// moves with the feed; nothing is charged retroactively.
-    pub(super) fn adopt_merchant_salt(&mut self, region: &Region) -> Result<()> {
+    /// SALT1b-2 (decision 7) / SALT1b-4 (rule 5): a salt port saved before
+    /// SALT1b-2 took pure NaCl from the lake shore; a salt port saved before
+    /// SALT1b-4 paid the 0.25 silver/kg placeholder at the city merchant.
+    /// Both keep their name, daily halite, held stock and lots on their way;
+    /// their next lots pay the city merchant's traditional salt price.
+    pub(super) fn adopt_merchant_salt(
+        &mut self,
+        region: &Region,
+        prices: Option<MerchantPrices>,
+    ) -> Result<()> {
+        const PRE_SALT1B4_SALT_PER_KG: f64 = 0.25;
         let ports: Vec<(u64, usize)> = self
             .factories
             .iter()
@@ -939,7 +1239,8 @@ impl RegionalIndustry {
                     .enumerate()
                     .filter(|(_, p)| {
                         p.material == Material::Salt
-                            && p.source.origin != Origin::Public
+                            && (p.source.origin != Origin::Public
+                                || p.silver_per_kg == Some(PRE_SALT1B4_SALT_PER_KG))
                             && !p.daily_stock.entries().is_empty()
                     })
                     .map(move |(i, _)| (*id, i))
@@ -949,51 +1250,54 @@ impl RegionalIndustry {
             return Ok(());
         }
         let merchant = self
-            .merchant_salt(region, None)?
+            .merchant_salt(region, prices)?
             .ok_or(RegionalError::MissingSource(Material::Salt))?;
         let topology = self.planning_topology(region)?;
         let costs = bundled_costs()?;
         for (id, i) in ports {
             let f = &self.factories[&id];
             let feed = &f.feeds[i];
-            let grams = FreightGrams(
-                u64::try_from(mass(&feed.daily_stock)?.div_ceil(1_000_000)).map_err(error)?,
-            );
-            let mut best: Option<(u128, NodeId, chemifacta_logistics::RouteQuote, Terminal)> = None;
-            for t in topology
-                .terminals
-                .iter()
-                .filter(|t| t.material == Material::Salt && t.origin == Origin::Public)
-            {
-                let request = FreightRequest {
-                    from: t.node,
-                    to: f.site,
-                    cargo: Material::Salt.cargo().into(),
-                    amount: grams,
-                    metric: RouteMetric::Cost,
-                };
-                match topology.network.route(&topology.catalog, &request) {
-                    Ok(route) => {
-                        let key = (u128::from(route.cost_microcredits), t.node);
-                        if best.as_ref().is_none_or(|b| key < (b.0, b.1)) {
-                            best = Some((key.0, key.1, route, t.clone()));
+            let mut next = feed.clone();
+            if feed.source.origin != Origin::Public {
+                let grams = FreightGrams(
+                    u64::try_from(mass(&feed.daily_stock)?.div_ceil(1_000_000)).map_err(error)?,
+                );
+                let mut best: Option<(u128, NodeId, chemifacta_logistics::RouteQuote, Terminal)> =
+                    None;
+                for t in topology
+                    .terminals
+                    .iter()
+                    .filter(|t| t.material == Material::Salt && t.origin == Origin::Public)
+                {
+                    let request = FreightRequest {
+                        from: t.node,
+                        to: f.site,
+                        cargo: Material::Salt.cargo().into(),
+                        amount: grams,
+                        metric: RouteMetric::Cost,
+                    };
+                    match topology.network.route(&topology.catalog, &request) {
+                        Ok(route) => {
+                            let key = (u128::from(route.cost_microcredits), t.node);
+                            if best.as_ref().is_none_or(|b| key < (b.0, b.1)) {
+                                best = Some((key.0, key.1, route, t.clone()));
+                            }
                         }
+                        Err(chemifacta_logistics::LogisticsError::NoRoute) => {}
+                        Err(e) => return Err(e.into()),
                     }
-                    Err(chemifacta_logistics::LogisticsError::NoRoute) => {}
-                    Err(e) => return Err(e.into()),
                 }
+                let (_, _, route, terminal) =
+                    best.ok_or(RegionalError::MissingSource(Material::Salt))?;
+                next.source = terminal;
+                next.route = route;
+                let port = SaltPort::of(&next).ok_or_else(|| error("salt feed port"))?;
+                next.merchant_lot = Some(port.lot(&merchant.template, &next.daily_stock)?);
             }
-            let (_, _, route, terminal) =
-                best.ok_or(RegionalError::MissingSource(Material::Salt))?;
             let old = purchase_cost(feed, costs)?
                 .checked_add(feed.route.cost_microcredits.div_ceil(1_000_000))
                 .ok_or_else(|| error("operating cost overflow"))?;
-            let mut next = feed.clone();
-            next.source = terminal;
-            next.route = route;
             next.silver_per_kg = Some(merchant.silver_per_kg);
-            let port = SaltPort::of(&next).ok_or_else(|| error("salt feed port"))?;
-            next.merchant_lot = Some(port.lot(&merchant.template, &next.daily_stock)?);
             let new = purchase_cost(&next, costs)?
                 .checked_add(next.route.cost_microcredits.div_ceil(1_000_000))
                 .ok_or_else(|| error("operating cost overflow"))?;
@@ -1441,7 +1745,23 @@ impl RegionalIndustry {
         &self,
         region: &Region,
     ) -> Result<Option<chemifacta_process::soda::SaltFeedDesign>> {
-        merchant_salt_feed_design(&self.environment, region)
+        self.merchant_salt_feed_design_with(region, None)
+    }
+    /// SALT1b-4: `merchant_salt_feed_design_now` with the planet's merchant
+    /// prices (whose `salt` carries the imported traditional salt where
+    /// another region's salt is cheaper).
+    pub fn merchant_salt_feed_design_with(
+        &self,
+        region: &Region,
+        prices: Option<MerchantPrices>,
+    ) -> Result<Option<chemifacta_process::soda::SaltFeedDesign>> {
+        let prices = match prices {
+            Some(p) => Some(p),
+            None => Some(MerchantPrices::with_import_freight(0.0)?),
+        };
+        self.merchant_salt(region, prices)?
+            .map(|m| sulfate_salt_design(&m.template))
+            .transpose()
     }
     /// SALT1b-3: the purification design of an ammonia works here dissolving
     /// the city merchant's salt (the works' setting 「塩を溶かして使う」;
@@ -1518,7 +1838,11 @@ impl RegionalIndustry {
     /// (its merchant lot, else the merchant's salt now): the held salt is
     /// kept in the port's form, the daily lots and running cost follow the
     /// design; the lots on their way, the ledger and past days are kept.
-    pub(super) fn adopt_salt_feed(&mut self, region: &Region) -> Result<()> {
+    pub(super) fn adopt_salt_feed(
+        &mut self,
+        region: &Region,
+        prices: Option<MerchantPrices>,
+    ) -> Result<()> {
         let ids: Vec<u64> = self
             .factories
             .iter()
@@ -1539,7 +1863,7 @@ impl RegionalIndustry {
                 None => {
                     if merchant.is_none() {
                         merchant = Some(
-                            self.merchant_salt(region, None)?
+                            self.merchant_salt(region, prices.clone())?
                                 .ok_or(RegionalError::MissingSource(Material::Salt))?,
                         );
                     }

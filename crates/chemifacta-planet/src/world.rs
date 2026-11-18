@@ -13,9 +13,10 @@ use chemifacta_economy::{
     CityMarketSettings, DayReport, DemandMultiplier, Economy, ExportSettings, LedgerCategory,
     LedgerRegion,
     regional::{
-        FactoryDay, FactoryDesign, FactoryQuote, FactorySize, MaterialAudit, MerchantPrices,
-        PendingStage, PurificationSettings, RegionalDayReport, RegionalIndustry, ShipmentSource,
-        StagedDay,
+        CRUST_SALT_PROVENANCE, FactoryDay, FactoryDesign, FactoryQuote, FactorySize,
+        LocalTraditionalSalt, MERCHANT_SALT_PROVENANCE, MaterialAudit, MerchantPrices,
+        MerchantSalt, PendingStage, PurificationSettings, RegionalDayReport, RegionalIndustry,
+        ShipmentSource, StagedDay, local_traditional_salt,
     },
     saved,
 };
@@ -206,6 +207,100 @@ fn add(a: u128, b: u128) -> Result<u128> {
 fn kg_micrograms(kg: f64) -> Result<u128> {
     ensure(kg.is_finite() && kg > 0.0 && kg < 1e15, "shipment amount")?;
     Ok((kg * 1e9).floor() as u128)
+}
+
+/// SALT1b-4 (rules 1-3): the city merchant's prices for every slot of
+/// `(config, seed)` at world generation (day 0). Each city merchant sells the
+/// cheapest delivered traditional boiled salt across all salt-producing
+/// regions `s` (`c(s) + f_local(s) + f_planet(s -> r)`, no margin); a crust
+/// lake (region 6) keeps its local raked-crust composition and takes the
+/// cheapest imported price as an upper bound (decision 2b).
+fn planet_merchant_prices(
+    config: &PlanetConfig,
+    seed: u64,
+    number: RegionNumber,
+) -> Result<MerchantPrices> {
+    type Entry = ((u64, Vec<u8>), BTreeMap<RegionNumber, MerchantPrices>);
+    static MEMO: std::sync::Mutex<Vec<Entry>> = std::sync::Mutex::new(Vec::new());
+    let key = (
+        seed,
+        serde_json::to_vec(config).map_err(|e| PlanetError::Invalid(e.to_string()))?,
+    );
+    if let Some(found) = MEMO.lock().ok().and_then(|m| {
+        m.iter()
+            .find(|(k, _)| *k == key)
+            .and_then(|(_, v)| v.get(&number).cloned())
+    }) {
+        return Ok(found);
+    }
+    let catalog = chemifacta_logistics::Catalog::bundled()?;
+    let mut boiled: Vec<(RegionNumber, MerchantSalt)> = Vec::new();
+    let mut crusts: BTreeMap<RegionNumber, Stock> = BTreeMap::new();
+    for slot in &config.slots {
+        if !slot.kind.generation_implemented() {
+            continue;
+        }
+        let region = config.generate_region(seed, slot.number)?;
+        match local_traditional_salt(&region)? {
+            Some(LocalTraditionalSalt::Boiled(salt)) => boiled.push((slot.number, salt)),
+            Some(LocalTraditionalSalt::Crust(crust)) => {
+                crusts.insert(slot.number, crust);
+            }
+            None => {}
+        }
+    }
+    let mut all = BTreeMap::new();
+    for slot in &config.slots {
+        let r = slot.number;
+        let export = InterRegionNetwork::export_freight(config, &catalog, r)?;
+        let mut best: Option<(f64, RegionNumber, f64, &MerchantSalt)> = None;
+        for (s, source_salt) in &boiled {
+            let inter = if *s == r {
+                0.0
+            } else {
+                InterRegionNetwork::salt_freight(config, &catalog, *s, r)?.freight_per_kg
+            };
+            let delivered = source_salt.production_silver_per_kg
+                + source_salt.local_freight_silver_per_kg
+                + inter;
+            if best.as_ref().is_none_or(|b| (delivered, *s) < (b.0, b.1)) {
+                best = Some((delivered, *s, inter, source_salt));
+            }
+        }
+        let prices = match best {
+            Some((delivered, s_star, inter, source_salt)) => {
+                let (template, provenance) = match crusts.get(&r) {
+                    Some(crust) => (crust.clone(), CRUST_SALT_PROVENANCE),
+                    None => (source_salt.template.clone(), MERCHANT_SALT_PROVENANCE),
+                };
+                MerchantPrices::with_salt(
+                    export.freight_per_kg,
+                    MerchantSalt {
+                        template,
+                        silver_per_kg: delivered,
+                        source_region: Some(s_star),
+                        production_silver_per_kg: source_salt.production_silver_per_kg,
+                        local_freight_silver_per_kg: source_salt.local_freight_silver_per_kg,
+                        interregion_freight_silver_per_kg: inter,
+                        provenance,
+                    },
+                )?
+            }
+            None => MerchantPrices::with_import_freight(export.freight_per_kg)?,
+        };
+        all.insert(r, prices);
+    }
+    let out = all
+        .get(&number)
+        .cloned()
+        .ok_or(PlanetError::Missing("region slot"))?;
+    if let Ok(mut memo) = MEMO.lock() {
+        if memo.len() >= 16 {
+            memo.remove(0);
+        }
+        memo.push((key, all));
+    }
+    Ok(out)
 }
 
 impl World {
@@ -442,17 +537,17 @@ impl World {
         design_factor: f64,
         intake: Option<NodeId>,
     ) -> Result<FactoryQuote> {
-        self.factory_allowed(number)?;
-        let state = self.region(number)?;
-        Ok(state.industry.quote_build_intake(
-            &state.region,
+        self.quote_factory_design(
+            number,
             candidate,
-            route,
-            settings,
+            FactoryDesign::Soda {
+                route,
+                settings: Box::new(settings),
+            },
             size,
             design_factor,
             intake,
-        )?)
+        )
     }
     /// Build an M14 factory in a region. Outside region 1 this needs a
     /// factory site (W3.1: a pilot base is not enough).
@@ -489,20 +584,17 @@ impl World {
         design_factor: f64,
         intake: Option<NodeId>,
     ) -> Result<u64> {
-        self.factory_allowed(number)?;
-        self.with_region(number, |region, industry, economy| {
-            Ok(industry.build_intake_in(
-                region,
-                candidate,
+        self.build_factory_design(
+            number,
+            candidate,
+            FactoryDesign::Soda {
                 route,
-                settings,
-                size,
-                design_factor,
-                intake,
-                economy,
-                ledger_region(number),
-            )?)
-        })
+                settings: Box::new(settings),
+            },
+            size,
+            design_factor,
+            intake,
+        )
     }
     /// PROC5c boundary quote helper passing caller-selected `PurificationSettings`.
     #[allow(clippy::too_many_arguments)] // quote_factory_intake plus purification settings.
@@ -511,23 +603,29 @@ impl World {
         number: RegionNumber,
         candidate: NodeId,
         route: SodaRoute,
-        settings: SodaSettings,
+        mut settings: SodaSettings,
         size: FactorySize,
         design_factor: f64,
         intake: Option<NodeId>,
         purification: Option<PurificationSettings>,
     ) -> Result<FactoryQuote> {
         self.factory_allowed(number)?;
+        let prices = self.merchant_prices(number)?;
         let state = self.region(number)?;
-        Ok(state.industry.quote_build_with_purification(
+        state
+            .industry
+            .apply_purification(&state.region, route, &mut settings, purification)?;
+        Ok(state.industry.quote_build_design(
             &state.region,
             candidate,
-            route,
-            settings,
+            FactoryDesign::Soda {
+                route,
+                settings: Box::new(settings),
+            },
             size,
             design_factor,
             intake,
-            purification,
+            Some(prices),
         )?)
     }
     /// LOC2 player-facing quote helper bound to `region.knowledge()` water
@@ -545,8 +643,9 @@ impl World {
         purification: Option<PurificationSettings>,
     ) -> Result<chemifacta_economy::regional::KnownFactoryQuote> {
         self.factory_allowed(number)?;
+        let prices = self.merchant_prices(number)?;
         let state = self.region(number)?;
-        Ok(state.industry.quote_build_known(
+        Ok(state.industry.quote_build_known_with_prices(
             &state.region,
             candidate,
             route,
@@ -555,6 +654,7 @@ impl World {
             design_factor,
             intake,
             purification,
+            Some(prices),
         )?)
     }
     /// PROC5c boundary build helper passing caller-selected `PurificationSettings`.
@@ -564,39 +664,38 @@ impl World {
         number: RegionNumber,
         candidate: NodeId,
         route: SodaRoute,
-        settings: SodaSettings,
+        mut settings: SodaSettings,
         size: FactorySize,
         design_factor: f64,
         intake: Option<NodeId>,
         purification: Option<PurificationSettings>,
     ) -> Result<u64> {
         self.factory_allowed(number)?;
+        let prices = self.merchant_prices(number)?;
         self.with_region(number, |region, industry, economy| {
-            Ok(industry.build_with_purification_in(
+            industry.apply_purification(region, route, &mut settings, purification)?;
+            Ok(industry.build_design_in(
                 region,
                 candidate,
-                route,
-                settings,
+                FactoryDesign::Soda {
+                    route,
+                    settings: Box::new(settings),
+                },
                 size,
                 design_factor,
                 intake,
-                purification,
+                Some(prices),
                 economy,
                 ledger_region(number),
             )?)
         })
     }
-    /// CH1b: prices a factory of region `number` pays its city merchant:
-    /// imported nitre = the remote price + the freight from the remote
-    /// market (the merchant's route, BAL6 P9) + the margin (BAL5 case B,
-    /// reversed).
+    /// CH1b / SALT1b-4: prices a factory of region `number` pays its city
+    /// merchant: imported nitre (remote price + freight + margin) and the
+    /// city merchant's traditional salt (cheapest delivered `c(s)` + freight
+    /// across the planet's salt-producing regions at world generation).
     pub fn merchant_prices(&self, number: RegionNumber) -> Result<MerchantPrices> {
-        let freight = InterRegionNetwork::export_freight(
-            &self.config,
-            &chemifacta_logistics::Catalog::bundled()?,
-            number,
-        )?;
-        Ok(MerchantPrices::with_import_freight(freight.freight_per_kg)?)
+        planet_merchant_prices(&self.config, self.seed, number)
     }
     /// CH1b: `RegionalIndustry::compare_lead_chamber_sites` in region
     /// `number` with its merchant prices.
@@ -843,12 +942,18 @@ impl World {
                 }
             })
             .collect();
+        let salt_price_per_kg = self
+            .merchant_prices(number)?
+            .salt
+            .map(|s| s.halite_silver_per_kg())
+            .transpose()?;
         Ok(CityMarketSettings {
             population,
             demand_multipliers,
             exports,
             // Absent in slot settings saved before W4.1: the founding cap.
             maximum_active_orders: market.maximum_active_orders,
+            salt_price_per_kg,
         })
     }
     /// Open the city market of every established region beyond the founding
@@ -1443,7 +1548,12 @@ impl World {
         let mut regions = BTreeMap::new();
         for r in save.regions {
             let region = Region::load_json(r.world.get().as_bytes())?;
-            let industry = RegionalIndustry::load_json(r.runtime.get().as_bytes(), &region)?;
+            let prices = planet_merchant_prices(&save.config, save.seed, r.number)?;
+            let industry = RegionalIndustry::load_json_with_prices(
+                r.runtime.get().as_bytes(),
+                &region,
+                Some(prices),
+            )?;
             ensure(
                 regions
                     .insert(r.number, RegionState { region, industry })

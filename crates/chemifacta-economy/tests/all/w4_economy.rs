@@ -43,6 +43,7 @@ fn port() -> CityMarketSettings {
         ],
         exports,
         maximum_active_orders: None,
+        salt_price_per_kg: None,
     }
 }
 

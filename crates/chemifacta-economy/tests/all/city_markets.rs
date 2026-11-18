@@ -44,6 +44,7 @@ fn port(population: u64, cap_kg: f64) -> CityMarketSettings {
         ],
         exports,
         maximum_active_orders: None,
+        salt_price_per_kg: None,
     }
 }
 

@@ -4,7 +4,10 @@
 mod brine;
 mod salt;
 pub use brine::{AnalyzedBrine, analyzed_brine_design, design_from_knowledge};
-pub use salt::{dissolved_salt_design, merchant_salt_feed_design, sulfate_salt_design};
+pub use salt::{
+    CRUST_SALT_PROVENANCE, LocalTraditionalSalt, MERCHANT_SALT_PROVENANCE, MerchantSalt,
+    dissolved_salt_design, local_traditional_salt, merchant_salt_feed_design, sulfate_salt_design,
+};
 pub mod capacity;
 pub mod mine;
 pub mod operation;
@@ -378,7 +381,7 @@ impl MerchantPrices {
     /// from the remote market (BAL5 case B, reversed for imports): nitre =
     /// the remote price + the freight + the margin (data/industry/costs.toml).
     /// SALT1b-2 (decision 3): imported traditional sea salt = the salt price
-    /// + the same freight (no margin).
+    /// + the same freight (no margin) when no planet-resolved `salt` is given.
     pub fn with_import_freight(freight_per_kg: f64) -> Result<Self> {
         ensure(
             freight_per_kg.is_finite() && freight_per_kg >= 0.0,
@@ -388,7 +391,16 @@ impl MerchantPrices {
         Ok(Self {
             nitre_per_kg: costs.nitre_remote_per_kg + freight_per_kg + costs.import_margin_per_kg,
             imported_salt_per_kg: costs.salt_per_kg + freight_per_kg,
+            salt: None,
         })
+    }
+    /// SALT1b-4 (rules 1-3): `with_import_freight` together with the city
+    /// merchant's traditional salt resolved over the planet's regions.
+    pub fn with_salt(freight_per_kg: f64, salt: MerchantSalt) -> Result<Self> {
+        let mut prices = Self::with_import_freight(freight_per_kg)?;
+        prices.imported_salt_per_kg = salt.silver_per_kg;
+        prices.salt = Some(salt);
+        Ok(prices)
     }
 }
 /// SALT1b-2: a saltworks' design. `conditions` are the player's scale-free
@@ -454,12 +466,16 @@ impl FactoryDesign {
 /// CH1b: prices a factory pays a city merchant that depend on the region
 /// (imports: the remote price + the freight + the margin). Fixed in the
 /// factory's feed when it is built.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MerchantPrices {
     pub nitre_per_kg: f64,
     /// SALT1b-2: the price of imported traditional sea salt in a region whose
-    /// lake gives no traditional salt (decision 3).
+    /// lake gives no traditional salt (decision 3), or the resolved merchant
+    /// salt price when `salt` is `Some`.
     pub imported_salt_per_kg: f64,
+    /// SALT1b-4: the city merchant's traditional salt resolved over the
+    /// planet's regions at world generation (rules 1-3).
+    pub salt: Option<MerchantSalt>,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FactoryStatus {
@@ -1361,6 +1377,9 @@ impl RegionalIndustry {
         )?;
         let topology = PublicScenario::build(region, region.knowledge()).map_err(error)?;
         let environment = Environment::from_region(region.truth())?;
+        if region.truth().day() == 0 {
+            let _ = salt::local_traditional_salt_in(&environment, region);
+        }
         let mut logistics = LogisticsState::new(topology.catalog, topology.network)?;
         for _ in 0..region.truth().day() {
             logistics.advance_day()?;
@@ -1533,7 +1552,7 @@ impl RegionalIndustry {
             intake,
         )
     }
-    fn apply_purification(
+    pub fn apply_purification(
         &self,
         region: &Region,
         route: SodaRoute,
@@ -1562,11 +1581,37 @@ impl RegionalIndustry {
         region: &Region,
         candidate: NodeId,
         route: SodaRoute,
+        settings: SodaSettings,
+        size: FactorySize,
+        design_factor: f64,
+        intake: Option<NodeId>,
+        purification: Option<PurificationSettings>,
+    ) -> Result<KnownFactoryQuote> {
+        self.quote_build_known_with_prices(
+            region,
+            candidate,
+            route,
+            settings,
+            size,
+            design_factor,
+            intake,
+            purification,
+            None,
+        )
+    }
+    /// SALT1b-4: `quote_build_known` with the planet's merchant prices.
+    #[allow(clippy::too_many_arguments)]
+    pub fn quote_build_known_with_prices(
+        &self,
+        region: &Region,
+        candidate: NodeId,
+        route: SodaRoute,
         mut settings: SodaSettings,
         size: FactorySize,
         design_factor: f64,
         intake: Option<NodeId>,
         purification: Option<PurificationSettings>,
+        prices: Option<MerchantPrices>,
     ) -> Result<KnownFactoryQuote> {
         if let Some(conditions) = purification {
             if route != SodaRoute::Solvay {
@@ -1585,14 +1630,17 @@ impl RegionalIndustry {
             conditions.validate().map_err(error)?;
             if let Some(analyzed) = brine::analyzed_brine_design(region, conditions)? {
                 settings.brine_purification = Some(analyzed.design);
-                let quote = self.quote_build_intake(
+                let quote = self.quote_build_design(
                     region,
                     candidate,
-                    route,
-                    settings,
+                    FactoryDesign::Soda {
+                        route,
+                        settings: Box::new(settings),
+                    },
                     size,
                     design_factor,
                     intake,
+                    prices,
                 )?;
                 return Ok(KnownFactoryQuote::Estimated {
                     quote: Box::new(quote),
@@ -1601,14 +1649,17 @@ impl RegionalIndustry {
             }
             return self.quote_unanalysed_solvay(region, candidate, settings, size, design_factor);
         }
-        let quote = self.quote_build_intake(
+        let quote = self.quote_build_design(
             region,
             candidate,
-            route,
-            settings,
+            FactoryDesign::Soda {
+                route,
+                settings: Box::new(settings),
+            },
             size,
             design_factor,
             intake,
+            prices,
         )?;
         Ok(KnownFactoryQuote::Estimated {
             quote: Box::new(quote),
@@ -1719,7 +1770,7 @@ impl RegionalIndustry {
             // CH1b: imported nitre at the region's merchant price.
             let mut silver_per_kg = (material == Material::Nitre
                 && source.origin == Origin::Public)
-                .then(|| prices.map(|p| p.nitre_per_kg))
+                .then(|| prices.as_ref().map(|p| p.nitre_per_kg))
                 .flatten();
             // SALT1b-2 (decision 2): the merchant's salt lot holding the
             // port's daily halite, at the merchant's price.
@@ -1872,7 +1923,7 @@ impl RegionalIndustry {
             && settings.salt_feed.is_none()
         {
             let merchant = self
-                .merchant_salt(region, prices)?
+                .merchant_salt(region, prices.clone())?
                 .ok_or(RegionalError::MissingSource(Material::Salt))?;
             settings.salt_feed = Some(
                 salt::salt_feed_design(&merchant.template)?
@@ -2063,7 +2114,9 @@ impl RegionalIndustry {
                 (chosen.position, chosen.transport.clone())
             }
             (None, Some(lc)) => {
-                let prices = prices.ok_or_else(|| error("a lead chamber needs merchant prices"))?;
+                let prices = prices
+                    .as_ref()
+                    .ok_or_else(|| error("a lead chamber needs merchant prices"))?;
                 let eval =
                     evaluator.evaluate_lead_chamber(lc, &[candidate], prices.nitre_per_kg)?;
                 let chosen = eval
@@ -2077,7 +2130,7 @@ impl RegionalIndustry {
         // SALT1b-2 (decision 2): a salt port buys the city merchant's salt.
         let merchant_salt = if plan.demands.iter().any(|d| d.material == Material::Salt) {
             Some(
-                self.merchant_salt(region, prices)?
+                self.merchant_salt(region, prices.clone())?
                     .ok_or(RegionalError::MissingSource(Material::Salt))?,
             )
         } else {
@@ -5287,6 +5340,14 @@ impl RegionalIndustry {
     }
     /// Missing/old runtime data is rejected; legacy migration must be explicit.
     pub fn load_json(bytes: &[u8], region: &Region) -> Result<Self> {
+        Self::load_json_with_prices(bytes, region, None)
+    }
+    /// SALT1b-4: `load_json` with the planet's merchant prices for `region`.
+    pub fn load_json_with_prices(
+        bytes: &[u8],
+        region: &Region,
+        prices: Option<MerchantPrices>,
+    ) -> Result<Self> {
         ensure(bytes.len() <= 128 * 1024 * 1024, "regional save too large")?;
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
@@ -5358,11 +5419,11 @@ impl RegionalIndustry {
         runtime.adopt_lime_defaults(&old_lime)?;
         runtime.adopt_brine_templates(region, &old_brine)?;
         runtime.adopt_direct_heat_rule(region, &old_heat_rule)?;
-        // SALT1b-2 (decision 7): salt ports of older saves buy from the
-        // city merchant (their held and travelling pure NaCl stays).
-        runtime.adopt_merchant_salt(region)?;
+        // SALT1b-2 (decision 7) / SALT1b-4 (rule 5): salt ports of older saves
+        // buy from the city merchant at the current merchant salt price.
+        runtime.adopt_merchant_salt(region, prices.clone())?;
         // SALT1b-3: sulfate works adopt the salt they buy (impurities and water).
-        runtime.adopt_salt_feed(region)?;
+        runtime.adopt_salt_feed(region, prices)?;
         runtime.validate(region)?;
         runtime.migrate_transport(region)?;
         Ok(runtime)

@@ -135,6 +135,12 @@ pub struct CityMarketSettings {
     /// the rule of every city opened before W4.1 (and its bytes).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maximum_active_orders: Option<usize>,
+    /// SALT1b-4 (decision 3, case 4B, [provisional]): the city market's
+    /// reference price for salt (`NaCl`), equal to this city's merchant salt
+    /// price per 1 kg of halite. Absent (saves before SALT1b-4): the founding
+    /// market's `NaCl` price in `config.market_prices`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub salt_price_per_kg: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -175,7 +181,10 @@ impl CityMarketSettings {
                     .all(|m| m.multiplier.is_finite() && (0.01..=100.0).contains(&m.multiplier))
                 && self
                     .maximum_active_orders
-                    .is_none_or(|n| (1..=20).contains(&n)),
+                    .is_none_or(|n| (1..=20).contains(&n))
+                && self
+                    .salt_price_per_kg
+                    .is_none_or(|p| p.is_finite() && (0.001..=10_000.0).contains(&p)),
             "invalid city market settings",
         )?;
         self.exports.validate(&data.config)
@@ -186,12 +195,25 @@ impl CityMarketSettings {
             .find(|m| m.component == component)
             .map_or(1.0, |m| m.multiplier)
     }
+    pub(crate) fn base_price(&self, data: &SaveData, component: &str) -> Result<f64, EconomyError> {
+        if component == "NaCl"
+            && let Some(price) = self.salt_price_per_kg
+        {
+            return Ok(price);
+        }
+        data.config
+            .market_prices
+            .iter()
+            .find(|p| p.component == component)
+            .map(|p| p.silver_per_kg)
+            .ok_or_else(|| EconomyError::UnknownPrice(component.into()))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct CityMarket {
-    settings: CityMarketSettings,
+    pub(crate) settings: CityMarketSettings,
     supply: BTreeMap<String, Supply>,
     pub(crate) exports: crate::export::ExportState,
 }
@@ -256,13 +278,10 @@ pub(crate) fn city_views(data: &SaveData, region: u32) -> Result<Vec<MarketView>
         .map(|p| {
             let demand = city_demand(settings, city, &p.component);
             let supply = &city.supply[&p.component];
-            let base = data
-                .config
-                .market_prices
-                .iter()
-                .find(|price| price.component == p.component)
-                .expect("validated market price")
-                .silver_per_kg;
+            let base = city
+                .settings
+                .base_price(data, &p.component)
+                .expect("validated market price");
             MarketView {
                 component: p.component.clone(),
                 population: city.settings.population,
@@ -618,13 +637,19 @@ fn generated_definition(
     let client_text = fill(client, &[("region", &region_text)]);
     let client = client_text.as_str();
     let quality = base_quality + (2.0 * shortage_fraction).floor() as u64;
-    let base_price = data
-        .config
-        .market_prices
-        .iter()
-        .find(|p| p.component == v.component)
-        .expect("validated market price")
-        .silver_per_kg;
+    let base_price = match region {
+        Some(n) => data.state.cities[&n]
+            .settings
+            .base_price(data, &v.component)?,
+        None => {
+            data.config
+                .market_prices
+                .iter()
+                .find(|p| p.component == v.component)
+                .expect("validated market price")
+                .silver_per_kg
+        }
+    };
     let reward = crate::rounded_cost(quantity * base_price * (1.1 + 0.4 * shortage_fraction))?;
     let id = match region {
         None => format!("demand-{day}-{}", v.component),

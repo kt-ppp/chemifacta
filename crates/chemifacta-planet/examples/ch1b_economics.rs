@@ -112,7 +112,7 @@ fn main() {
                     FactorySize::Pilot,
                     1.0,
                     None,
-                    Some(prices),
+                    Some(prices.clone()),
                 );
                 let quote = match quote {
                     Ok(q) => q,

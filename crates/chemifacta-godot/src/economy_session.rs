@@ -1864,8 +1864,8 @@ impl EconomySession {
             .freight_network(state.region())
             .map_err(regional_error)
     }
-    /// SALT1b-3: the city merchant's salt design of region `region` from the
-    /// planet's live lake (the site study's sulfate route).
+    /// SALT1b-3 / SALT1b-4: the city merchant's salt design of region `region`
+    /// from the planet (the site study's sulfate route).
     pub(crate) fn region_merchant_salt_design(
         &self,
         world: &Gd<WorldSession>,
@@ -1873,10 +1873,11 @@ impl EconomySession {
     ) -> Result<Option<chemifacta_process::soda::SaltFeedDesign>, String> {
         let number = region_number(region)?;
         let planet = self.assembled(world)?;
+        let prices = planet.merchant_prices(number).map_err(planet_error)?;
         let state = planet.region(number).map_err(planet_error)?;
         state
             .industry()
-            .merchant_salt_feed_design_now(state.region())
+            .merchant_salt_feed_design_with(state.region(), Some(prices))
             .map_err(regional_error)
     }
     /// T1b: region 1 as its world session holds it now (the region's freight

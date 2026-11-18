@@ -382,6 +382,14 @@ fn a_salt1b2_save_adopts_the_salt_design_and_keeps_its_stock() {
         .unwrap();
     let old_stock: Stock = serde_json::from_value(before["stock"].clone()).unwrap();
     assert_eq!(salt.stock.total().unwrap(), old_stock.total().unwrap());
+    assert_eq!(before["silver_per_kg"].as_f64(), Some(0.25));
+    let expected_price = runtime
+        .merchant_salt(&region, None)
+        .unwrap()
+        .unwrap()
+        .silver_per_kg;
+    assert!((3.1..3.3).contains(&expected_price));
+    assert_eq!(salt.silver_per_kg, Some(expected_price));
     // The saltworks is as it was saved.
     let (sw, saltworks) = runtime
         .factories()

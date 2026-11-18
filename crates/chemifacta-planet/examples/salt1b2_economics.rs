@@ -68,22 +68,26 @@ fn main() {
     println!(
         "| region | salt | silver/kg | wet kg per kg halite | halite % | free water % | species |"
     );
+    let probe = World::new(
+        config.clone(),
+        seed,
+        chemifacta_economy::Economy::new(seed).unwrap(),
+    )
+    .unwrap();
+    let _ = catalog;
     let mut regions = Vec::new();
     for number in 1..=6 {
         let mut region = surveyed(&config, seed, number);
         let runtime = RegionalIndustry::new(&mut region).unwrap();
-        let freight = InterRegionNetwork::export_freight(&config, &catalog, number).unwrap();
-        let prices = MerchantPrices::with_import_freight(freight.freight_per_kg).unwrap();
-        let local = runtime.merchant_salt_lot(&region, None, 1.0).unwrap();
-        let (lot, price, kind) = match local {
-            Some((lot, price)) => (lot, price, "local"),
-            None => {
-                let (lot, price) = runtime
-                    .merchant_salt_lot(&region, Some(prices), 1.0)
-                    .unwrap()
-                    .unwrap();
-                (lot, price, "imported sea salt")
-            }
+        let prices = probe.merchant_prices(number).unwrap();
+        let (lot, price) = runtime
+            .merchant_salt_lot(&region, Some(prices.clone()), 1.0)
+            .unwrap()
+            .unwrap();
+        let kind = match prices.salt.as_ref().and_then(|s| s.source_region) {
+            Some(s) if s == number => format!("local (region {s})"),
+            Some(s) => format!("from region {s}"),
+            None => "local".into(),
         };
         let species: Vec<String> = lot
             .entries()
@@ -132,7 +136,7 @@ fn main() {
                     FactorySize::Pilot,
                     1.0,
                     None,
-                    Some(*prices),
+                    Some(prices.clone()),
                 ) {
                     Ok(q) => {
                         let d = q.saltworks.as_ref().unwrap();
@@ -180,7 +184,7 @@ fn main() {
     println!(
         "| region | halite kg/day | merchant lot kg/day | silver/day (merchant) | pure NaCl at 0.25 (before) |"
     );
-    for (number, region, runtime, _) in &regions {
+    for (number, region, runtime, prices) in &regions {
         let city = city_node(region);
         match runtime.quote_build_design(
             region,
@@ -192,7 +196,7 @@ fn main() {
             FactorySize::Pilot,
             0.25,
             None,
-            None,
+            Some(prices.clone()),
         ) {
             Ok(q) => {
                 let f = q
@@ -240,7 +244,7 @@ fn salt1b3(regions: &[(RegionNumber, Region, RegionalIndustry, MerchantPrices)])
                     size,
                     1.0,
                     None,
-                    Some(*prices),
+                    Some(prices.clone()),
                 ) {
                     Ok(q) => {
                         let wet = kg(q.outputs.get("product-salt").unwrap());
@@ -283,7 +287,7 @@ fn salt1b3(regions: &[(RegionNumber, Region, RegionalIndustry, MerchantPrices)])
     println!(
         "| region | salt | product kg | NaCl kg | wet salt kg | H2SO4 kg | HCl out kg | water vapour out kg | CaCO3 kg | residue CaSO4+MgSO4+KCl kg | running silver |"
     );
-    for (number, region, runtime, _) in regions {
+    for (number, region, runtime, prices) in regions {
         let city = city_node(region);
         for (name, salt) in [
             ("merchant", None),
@@ -308,7 +312,7 @@ fn salt1b3(regions: &[(RegionNumber, Region, RegionalIndustry, MerchantPrices)])
                 FactorySize::Pilot,
                 0.25,
                 None,
-                None,
+                Some(prices.clone()),
             );
             match q {
                 Ok(q) => {
@@ -349,7 +353,8 @@ fn salt1b3(regions: &[(RegionNumber, Region, RegionalIndustry, MerchantPrices)])
         let city = city_node(region);
         let conditions =
             chemifacta_core::brine_purification::PurificationSettings::bundled().unwrap();
-        let dissolve = runtime.merchant_dissolved_salt_design(region, conditions, Some(*prices));
+        let dissolve =
+            runtime.merchant_dissolved_salt_design(region, conditions, Some(prices.clone()));
         for (name, design) in [
             ("lake brine", Ok(None)),
             ("merchant salt dissolved", dissolve.map(Some)),
@@ -375,7 +380,7 @@ fn salt1b3(regions: &[(RegionNumber, Region, RegionalIndustry, MerchantPrices)])
                 FactorySize::Pilot,
                 0.25,
                 None,
-                Some(*prices),
+                Some(prices.clone()),
             );
             match q {
                 Ok(q) => {

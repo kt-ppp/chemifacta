@@ -35,7 +35,7 @@ fn fixture() -> &'static Fixture {
             &ProcessModel::soda().unwrap(),
             &scenario.candidates,
             &SodaSettings::default(),
-            0.80,
+            0.58,
             0.995,
         )
         .unwrap();

@@ -24,21 +24,21 @@
     "base": "runtime-1.json"
   },
   "economy-1.json": {
-    "original_bytes": 7976,
-    "packed_bytes": 3687,
-    "sha256": "30eaf16b3b82d091b8aa60844b4140e8cb7ac5273ce554218f5c907865b3cde0",
+    "original_bytes": 7977,
+    "packed_bytes": 3690,
+    "sha256": "146046a16fe5e5be24f4989767f6bfe6fbfb27fc356dfaffdf0d44b7b8e83f75",
     "base": null
   },
   "economy-10.json": {
-    "original_bytes": 20796,
-    "packed_bytes": 3012,
-    "sha256": "ec3afe2ba40eaf00bf03097ce3915196bb8140ea127934ea3d4a4e7967ddc996",
+    "original_bytes": 20797,
+    "packed_bytes": 3005,
+    "sha256": "12cee3935699da4ce5fd2fb8bcae71911f04aa216b811555e546b5d2b9b9ddce",
     "base": "economy-1.json"
   },
   "economy-legacy-10.json": {
-    "original_bytes": 689432,
-    "packed_bytes": 96250,
-    "sha256": "95e0878f471d737f503e597049518c010fbdb2132580a886c3258511ec109d1e",
+    "original_bytes": 689433,
+    "packed_bytes": 96256,
+    "sha256": "ba93ac4ddf0b61cdb809ff9569b9b6f1ab91eb154fcec2bdb68a4051a1084899",
     "base": null
   }
 }
