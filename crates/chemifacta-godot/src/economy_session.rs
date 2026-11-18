@@ -1725,23 +1725,22 @@ impl EconomySession {
         })())
     }
 }
+fn player_view_from(state: &State, regional: Option<&RegionalIndustry>) -> Result<Value, String> {
+    let mut view = state.view()?;
+    let industry = crate::regional_view::industry_view(regional, &state.product, None)?;
+    view["regional_enabled"] =
+        json!(regional.is_some() || state.regional_json.is_some() || state.planet_json.is_some());
+    view["warehouse"] = industry["warehouse"].clone();
+    view["warehouse_available"] = json!(
+        !state.product.inventory.is_empty()
+            || !industry["warehouse"].as_array().is_none_or(Vec::is_empty)
+    );
+    Ok(view)
+}
+
 impl EconomySession {
     fn player_view(&self) -> Result<Value, String> {
-        let mut view = self.live()?.view()?;
-        let industry = crate::regional_view::industry_view(
-            self.regional.as_ref(),
-            &self.live()?.product,
-            None,
-        )?;
-        view["regional_enabled"] = json!(
-            self.regional.is_some()
-                || self.live()?.regional_json.is_some()
-                || self.live()?.planet_json.is_some()
-        );
-        view["warehouse"] = industry["warehouse"].clone();
-        view["warehouse_available"] =
-            json!(!industry["warehouse"].as_array().is_none_or(Vec::is_empty));
-        Ok(view)
+        player_view_from(self.live()?, self.regional.as_ref())
     }
     fn live(&self) -> Result<&State, String> {
         self.state
@@ -4328,6 +4327,17 @@ mod tests {
         assert!(pre_row.get("gypsum_kg_per_day").is_none());
         assert!(pre_row["emissions"].as_array().is_none());
         assert!(pre_view["warehouse"].as_array().unwrap().is_empty());
+
+        // Legacy facility NaCl keeps player_view.warehouse_available true while staying off the
+        // regional warehouse list, and clears warehouse_available once sold/emptied.
+        let mut pv_state = State::new(10).unwrap();
+        pv_state.product = legacy.clone();
+        let pv_with_legacy = player_view_from(&pv_state, Some(&pre_industry)).unwrap();
+        assert_eq!(pv_with_legacy["warehouse_available"], true);
+        assert!(pv_with_legacy["warehouse"].as_array().unwrap().is_empty());
+        pv_state.product.inventory.clear();
+        let pv_cleared = player_view_from(&pv_state, Some(&pre_industry)).unwrap();
+        assert_eq!(pv_cleared["warehouse_available"], false);
 
         // Advance until first production (~2 days).
         for _ in 0..4 {
