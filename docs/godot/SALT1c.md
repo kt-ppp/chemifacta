@@ -89,3 +89,9 @@
     - [`game/tests/proc5c_smoke_test.gd`](../../game/tests/proc5c_smoke_test.gd): 未分析時確認、在来の条件リセット、`NoSalt` 拒絶、確認見積もり 3 行、アンモニア法「塩を水に溶かして使う」の選択・建設、稼働前/稼働後の製塩所詳細、倉庫 `食塩` 市場売却、保存・読込の維持、スクリーンショット 4 枚撮影。
     - [`game/tests/ui2_smoke_test.gd`](../../game/tests/ui2_smoke_test.gd): 倉庫 `食塩` の市場見積・売却確認ダイアログと文言検査。
 - 文言について: 今回追加した `game/text/ja.csv` の 24 キーはすべて [`docs/design/salt1-salt-works.md`](../design/salt1-salt-works.md) およびコーディネーター確定文言に準拠しており、画面上に `TODO` 表記や仮文は含めていない。
+
+## SALT1c.1 修正（`sandbox_smoke_test.gd` 191 行 `warehouse_available`）
+
+- 原因: コーディネーター決定（地域 1 の旧い施設製品 `State::product` は `facility.gd` のまま残し、地域の `倉庫` 画面には製塩所・集積所の食塩だけを出す）に合わせて `regional_view::industry_view` の `warehouse` 配列から旧製品を除いた際、`EconomySession::player_view`（[`crates/chemifacta-godot/src/economy_session.rs`](../../crates/chemifacta-godot/src/economy_session.rs)）が `view["warehouse_available"]` を `industry["warehouse"]` の空判定のみで上書きしていた。その結果、`facility.data` の日次生産が `State::product` に溜まっている状態で `sandbox.state().warehouse_available` が `false` になり、[`game/tests/sandbox_smoke_test.gd`](../../game/tests/sandbox_smoke_test.gd) 191 行が失敗していた。
+- 直し方: `player_view_from` に切り出し、`view["warehouse"]` は地域産業の倉庫・集積所のみのまま、`view["warehouse_available"]` を `!state.product.inventory.is_empty() || !industry["warehouse"].as_array().is_none_or(Vec::is_empty)` とした。旧施設 `State::product` が溜まれば `true`、既存の `sell_market()` で出荷すると `false` に戻る従来仕様を維持したため、`sandbox_smoke_test.gd` の期待値は変更していない。
+- 回帰確認: `salt1c_warehouse_market_and_saltworks_details_preserve_knowledge_boundaries` に `player_view_from` の前後比較アサーションを追加し、`tools/test-godot.sh --only sandbox` および関連スイート（`m14`・`sx1`・`ops1`・`w2`・`w3`・`mine1b`・`name1`・`location`・`ui2`・`proc5c`）と Rust / clippy / fmt / UI 文言検査を再実行して確認する対象とした。
