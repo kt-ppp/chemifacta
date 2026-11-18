@@ -69,10 +69,17 @@
 use std::collections::BTreeMap;
 
 use chemifacta_economy::{
-    Economy, EconomyError, ExportSettings, LedgerCategory, OrderState,
-    regional::{FactoryDesign, FactorySize, LineKind, RegionalError, ShipmentSource},
+    Economy, EconomyConfig, EconomyError, ExportSettings, LedgerCategory, OrderState,
+    regional::{
+        FactoryDesign, FactoryProduct, FactorySize, LeadChamberPilotConditions, LineKind,
+        RegionalError, ShipmentSource,
+    },
 };
-use chemifacta_industry::{Material, public::PublicScenario, scenario::fully_surveyed_knowledge};
+use chemifacta_industry::{
+    Costs, Material, public::PublicScenario, saltworks::SaltworksConditions,
+    scenario::fully_surveyed_knowledge,
+};
+use chemifacta_lab::sulfuric_acid::{AbsorberDesign, ContactorDesign, SulfurSource};
 use chemifacta_logistics::{FreightRequest, Grams, NodeId, RouteMetric};
 use chemifacta_planet::*;
 use chemifacta_process::soda::{SodaRoute, SodaSettings};
@@ -1802,6 +1809,1724 @@ fn inputs(args: &Args) {
     }
 }
 
+// ---------------------------------------------------------------- bal7_audit
+
+fn make_audit_world(capital: u64, demand: f64) -> World {
+    let config = PlanetConfig::bundled().unwrap();
+    let mut economy = Economy::new(SEED).unwrap();
+    if capital > 0 {
+        economy
+            .credit(LedgerCategory::Sale, capital, CAPITAL_TEXT)
+            .unwrap();
+    }
+    let mut world = World::new(config, SEED, economy).unwrap();
+    let population = world.region(1).unwrap().region().truth().cities()[0].population;
+    world
+        .economy_mut()
+        .set_market_population((population as f64 * demand).round() as u64)
+        .unwrap();
+    world
+}
+
+fn lead_conditions(source: SulfurSource, towers: bool) -> LeadChamberPilotConditions {
+    LeadChamberPilotConditions {
+        source,
+        nitre_per_100_sulfur: if towers { 4.0 } else { 8.0 },
+        glover: towers,
+        absorber: towers.then_some(AbsorberDesign {
+            contactor: ContactorDesign::Packed { height_m: 10.0 },
+            stages: 0,
+        }),
+        ..LeadChamberPilotConditions::default()
+    }
+}
+
+fn quote_feed_breakdown(
+    q: &chemifacta_economy::regional::FactoryQuote,
+    costs: &Costs,
+    prices: &chemifacta_economy::regional::MerchantPrices,
+) -> (f64, f64, f64) {
+    let wages = q.crew_count as f64 * 100.0;
+    let mut materials = 0.0;
+    let mut freight = 0.0;
+    let salt_price = prices
+        .salt
+        .as_ref()
+        .map_or(prices.imported_salt_per_kg, |s| s.silver_per_kg);
+    for f in &q.feeds {
+        let kg = f.daily_stock.total().unwrap().0 as f64 / 1e9;
+        let p = f.silver_per_kg.unwrap_or(match f.material {
+            Material::Brine => 0.0,
+            Material::Water => costs.water_per_kg,
+            Material::Salt => salt_price,
+            Material::Limestone => costs.limestone_per_kg,
+            Material::ReducingCarbon | Material::FuelCarbon => costs.carbon_per_kg,
+            Material::SulfuricAcid => costs.sulfuric_acid_per_kg,
+            Material::Sulfur => costs.sulfur_per_kg,
+            Material::Pyrite => costs.pyrite_per_kg,
+            Material::Nitre => prices.nitre_per_kg,
+            Material::Ammonia => costs.ammonia_per_kg,
+            Material::CarbonDioxide => costs.co2_per_kg,
+            _ => 0.0,
+        });
+        let m_cost = if f.material == Material::Brine {
+            f.daily_stock
+                .entries()
+                .iter()
+                .map(|(chem, m)| {
+                    let ckg = m.0 as f64 / 1e9;
+                    let rate = if chem.formula() == "H2O" {
+                        costs.water_per_kg
+                    } else {
+                        costs.brine_salt_per_kg
+                    };
+                    ckg * rate
+                })
+                .sum()
+        } else {
+            kg * p
+        };
+        materials += m_cost;
+        freight += f.route.cost_microcredits as f64 / 1e6;
+    }
+    let other = q.operating_silver_per_day as f64 - wages - materials - freight;
+    (materials, freight, other)
+}
+
+fn quotes(args: &Args) {
+    let _ = args;
+    let mut world = make_audit_world(CAPITAL, 1.0);
+    let costs = Costs::bundled().unwrap();
+
+    println!("# LOANS");
+    println!(
+        "kind,principal,annual_percent,years,term_days,day1_payment,day1_principal,day1_interest,total_interest,total_repayment"
+    );
+    for q in world.economy().loan_quotes() {
+        println!(
+            "{},{},{},{},{},{},{},{},{},{}",
+            q.kind,
+            q.principal,
+            q.annual_interest_percent,
+            q.repayment_years,
+            q.term_days,
+            q.daily_payment,
+            q.daily_principal,
+            q.daily_interest,
+            q.total_interest,
+            q.total_repayment
+        );
+    }
+
+    for n in 2..=6u32 {
+        open_region(&mut world, SEED, n);
+    }
+    survey(&mut world, 1);
+
+    println!("# EXPEDITIONS");
+    println!("region,cost_silver,route_days,arrival_day");
+    {
+        let probe = make_audit_world(CAPITAL, 1.0);
+        for n in 2..=6u32 {
+            let ex = probe.quote_expedition(n).unwrap();
+            let route_days = probe.config().route_days_between(n, 1).unwrap();
+            println!("{n},{},{},{},", ex.cost_silver, route_days, ex.arrival_day);
+        }
+    }
+
+    println!("# MARKETS_EXPORTS");
+    println!(
+        "region,component,population,demand_kg_day,marginal_price_zero_supply,merchant_salt_silver_kg,export_price_per_kg,export_monthly_cap_kg"
+    );
+    for n in 1..=6u32 {
+        let mp = world.merchant_prices(n).unwrap();
+        let salt_p = mp
+            .salt
+            .as_ref()
+            .map_or(mp.imported_salt_per_kg, |s| s.silver_per_kg);
+        let mviews = world.economy().market_view_in(n).unwrap();
+        let eviews = world.economy().export_view_in(n).unwrap();
+        for mv in mviews {
+            let ev = eviews.iter().find(|e| e.component == mv.component);
+            let (ep, ecap) = ev.map_or((0.0, 0.0), |e| (e.export_price_per_kg, e.monthly_cap_kg));
+            println!(
+                "{n},{},{},{:.2},{:.4},{salt_p:.4},{ep:.4},{ecap:.1}",
+                mv.component, mv.population, mv.demand_kg_per_day, mv.marginal_price_per_kg
+            );
+        }
+    }
+
+    println!("# LAB_REAGENTS");
+    println!("formula,silver_per_mol,per_100ml_1m_silver");
+    for rp in &EconomyConfig::bundled().unwrap().reagent_prices {
+        println!(
+            "{},{},{:.4}",
+            rp.formula,
+            rp.silver_per_mol,
+            rp.silver_per_mol * 0.1
+        );
+    }
+
+    println!("# BUILD_QUOTES");
+    println!(
+        "region,site,route,size,factor,component,product_kg_day,crew,construction,upkeep_day,operating_day,wages_day,materials_day,freight_day,other_op_day,quote_silver_per_t"
+    );
+    for n in [1u32, 2u32] {
+        let s = sites(&world, n);
+        let mp = world.merchant_prices(n).unwrap();
+        for (site_name, site) in [("city", s.city), ("shore", s.shore.expect("shore"))] {
+            for factor in [0.1, 0.25, 0.5, 1.0] {
+                let mut designs: Vec<(&str, FactoryDesign)> = vec![
+                    (
+                        "saltworks_trad",
+                        FactoryDesign::Saltworks(SaltworksConditions::traditional()),
+                    ),
+                    ("saltworks_solar085", own_saltworks()),
+                    (
+                        "saltworks_solar100_nodry",
+                        FactoryDesign::Saltworks(SaltworksConditions {
+                            drying_fraction: 0.0,
+                            ..SaltworksConditions::improved(1.0)
+                        }),
+                    ),
+                    (
+                        "lead_sulfur_notower",
+                        FactoryDesign::LeadChamber(lead_conditions(SulfurSource::Sulfur, false)),
+                    ),
+                    (
+                        "lead_sulfur_towers",
+                        FactoryDesign::LeadChamber(lead_conditions(SulfurSource::Sulfur, true)),
+                    ),
+                    (
+                        "lead_pyrite_towers",
+                        FactoryDesign::LeadChamber(lead_conditions(SulfurSource::Pyrite, true)),
+                    ),
+                    (
+                        "sulfate",
+                        FactoryDesign::Soda {
+                            route: SodaRoute::Leblanc,
+                            settings: Box::new(soda_settings("0.995", None)),
+                        },
+                    ),
+                    (
+                        "ammonia_before",
+                        FactoryDesign::Soda {
+                            route: SodaRoute::Solvay,
+                            settings: Box::new(soda_settings("before", None)),
+                        },
+                    ),
+                    (
+                        "ammonia_after_p4_lime12",
+                        FactoryDesign::Soda {
+                            route: SodaRoute::Solvay,
+                            settings: Box::new(soda_settings("after:p4", Some(1.2))),
+                        },
+                    ),
+                ];
+                let diss = dissolving(&world, n, &soda_settings("after:p4", Some(1.2)));
+                designs.push((
+                    "ammonia_dissolve_after_p4_lime12",
+                    FactoryDesign::Soda {
+                        route: SodaRoute::Solvay,
+                        settings: Box::new(diss),
+                    },
+                ));
+                for (rname, design) in designs {
+                    let comp = match &design {
+                        FactoryDesign::Saltworks(_) => "NaCl",
+                        FactoryDesign::LeadChamber(_) => "H2SO4",
+                        FactoryDesign::Soda { .. } => "Na2CO3",
+                    };
+                    match world.quote_factory_design(
+                        n,
+                        site,
+                        design,
+                        FactorySize::Pilot,
+                        factor,
+                        None,
+                    ) {
+                        Ok(q) => {
+                            let (mat, fr, oth) = quote_feed_breakdown(&q, &costs, &mp);
+                            let wages = q.crew_count as f64 * 100.0;
+                            let daily = q.operating_silver_per_day as f64
+                                + q.upkeep_silver_per_day as f64
+                                + q.construction_silver as f64 / 3650.0;
+                            let per_t = daily / (q.product_kg_per_day / 1000.0);
+                            println!(
+                                "{n},{site_name},{rname},Pilot,{factor},{comp},{:.3},{},{},{},{},{:.0},{:.1},{:.1},{:.1},{per_t:.1}",
+                                q.product_kg_per_day,
+                                q.crew_count,
+                                q.construction_silver,
+                                q.upkeep_silver_per_day,
+                                q.operating_silver_per_day,
+                                wages,
+                                mat,
+                                fr,
+                                oth
+                            );
+                        }
+                        Err(e) => println!(
+                            "{n},{site_name},{rname},Pilot,{factor},{comp},error,{e},,,,,,,,,"
+                        ),
+                    }
+                }
+            }
+        }
+    }
+
+    println!("# LINES");
+    println!("region,name,kind,cargo,km,construction,upkeep_day,capacity_kg_day");
+    for n in [1u32, 2u32] {
+        let s = sites(&world, n);
+        let shore = s.shore.expect("shore");
+        let shore_pt = s.shore_point.or(s.brine).expect("shore_pt");
+        let water_node = world
+            .quote_factory_design(
+                n,
+                shore,
+                FactoryDesign::Soda {
+                    route: SodaRoute::Solvay,
+                    settings: Box::new(soda_settings("after:p4", Some(1.2))),
+                },
+                FactorySize::Pilot,
+                0.25,
+                None,
+            )
+            .ok()
+            .and_then(|q| q.intake.map(|i| q.intakes[i].node));
+        let mut line_specs = vec![
+            (
+                "brine_shore_to_city",
+                LineKind::Pipeline,
+                Some("brine"),
+                shore_pt,
+                s.city,
+            ),
+            (
+                "brine_shore_pt_to_shore",
+                LineKind::Pipeline,
+                Some("brine"),
+                shore_pt,
+                shore,
+            ),
+        ];
+        if let Some(wn) = water_node {
+            line_specs.push((
+                "water_to_shore",
+                LineKind::Pipeline,
+                Some("water"),
+                wn,
+                shore,
+            ));
+            line_specs.push((
+                "water_to_city",
+                LineKind::Pipeline,
+                Some("water"),
+                wn,
+                s.city,
+            ));
+        }
+        if let Some(ls) = s.limestone_site {
+            line_specs.push(("wagon_lime_city", LineKind::Wagonway, None, ls, s.city));
+            line_specs.push(("wagon_lime_shore", LineKind::Wagonway, None, ls, shore));
+        }
+        if let Some(cs) = s.coal_site {
+            line_specs.push(("wagon_coal_city", LineKind::Wagonway, None, cs, s.city));
+            line_specs.push(("wagon_coal_shore", LineKind::Wagonway, None, cs, shore));
+        }
+        for (lname, kind, cargo, from, to) in line_specs {
+            if from == to {
+                continue;
+            }
+            match world.quote_line(n, kind, cargo, from, to) {
+                Ok(q) => println!(
+                    "{n},{lname},{kind:?},{},{:.2},{},{},{:.1}",
+                    cargo.unwrap_or("none"),
+                    q.length_mm as f64 / 1e6,
+                    q.construction_silver,
+                    q.upkeep_silver_per_day,
+                    q.cargo_capacity_grams_per_day as f64 / 1000.0
+                ),
+                Err(e) => println!(
+                    "{n},{lname},{kind:?},{},error,{e},,",
+                    cargo.unwrap_or("none")
+                ),
+            }
+        }
+    }
+}
+
+#[derive(Clone)]
+enum AuditAction {
+    Borrow(&'static str),
+    Survey(u32),
+    Expedition(u32),
+    BuildSaltworks {
+        region: u32,
+        site: &'static str,
+        solar: f64,
+        drying: bool,
+        factor: f64,
+    },
+    BuildLeadChamber {
+        region: u32,
+        site: &'static str,
+        source: SulfurSource,
+        towers: bool,
+        factor: f64,
+    },
+    BuildSoda {
+        region: u32,
+        site: &'static str,
+        route: SodaRoute,
+        recovery: &'static str,
+        lime: Option<f64>,
+        dissolve: bool,
+        factor: f64,
+        pipe_brine: bool,
+        pipe_water: bool,
+    },
+}
+
+struct ScheduledAction {
+    day: u64,
+    wait_region_ready: Option<u32>,
+    action: AuditAction,
+    done: bool,
+}
+
+impl ScheduledAction {
+    fn at(day: u64, action: AuditAction) -> Self {
+        Self {
+            day,
+            wait_region_ready: None,
+            action,
+            done: false,
+        }
+    }
+    fn when_ready(region: u32, min_day: u64, action: AuditAction) -> Self {
+        Self {
+            day: min_day,
+            wait_region_ready: Some(region),
+            action,
+            done: false,
+        }
+    }
+}
+
+fn pick_site(world: &World, region: u32, site: &str) -> NodeId {
+    let s = sites(world, region);
+    match site {
+        "city" => s.city,
+        "shore" => s.shore.expect("shore"),
+        "limestone" => s.limestone_site.expect("limestone"),
+        x => NodeId(x.strip_prefix("node:").expect("site").parse().unwrap()),
+    }
+}
+
+fn maybe_build_pipe(
+    world: &mut World,
+    region: u32,
+    cargo: &str,
+    from: NodeId,
+    to: NodeId,
+) -> Option<u64> {
+    if from == to {
+        return None;
+    }
+    let exists = world
+        .region(region)
+        .unwrap()
+        .industry()
+        .lines()
+        .values()
+        .any(|l| {
+            l.kind == LineKind::Pipeline
+                && l.cargo.as_deref() == Some(cargo)
+                && (l.to == to || l.from == to)
+        });
+    if exists {
+        return None;
+    }
+    match world.build_line(region, LineKind::Pipeline, Some(cargo), from, to) {
+        Ok(_) => world
+            .quote_line(region, LineKind::Pipeline, Some(cargo), from, to)
+            .ok()
+            .map(|q| q.construction_silver),
+        Err(_) => None,
+    }
+}
+
+struct AuditFactory {
+    region: u32,
+    id: u64,
+    city: NodeId,
+    product: FactoryProduct,
+    daily_product_kg: f64,
+    purity_est: f64,
+    salt_feed_kg: f64,
+    acid_feed_kg: f64,
+}
+
+fn factory_purity_est(world: &World, region: u32, id: u64) -> f64 {
+    let f = &world.region(region).unwrap().industry().factories()[&id];
+    let port = f.product().port();
+    let comp = f.product().component();
+    if let Some(stock) = f.outputs.get(port) {
+        let total = stock.total().map_or(0, |g| g.0) as f64;
+        if total > 0.0 {
+            let pure: f64 = stock
+                .entries()
+                .iter()
+                .filter(|(c, _)| {
+                    (comp == "NaCl" && c.formula() == "ClNa")
+                        || (comp == "H2SO4" && c.formula() == "H2O4S")
+                        || (comp == "Na2CO3" && c.formula() == "CNa2O3")
+                })
+                .map(|(_, g)| g.0 as f64)
+                .sum();
+            return (pure / total).clamp(0.1, 1.0);
+        }
+    }
+    1.0
+}
+
+fn sell_factory_product(
+    world: &mut World,
+    af: &AuditFactory,
+    kg: f64,
+    exported: bool,
+) -> Option<(f64, u64, u64)> {
+    if kg <= 0.001 {
+        return None;
+    }
+    let component = af.product.component();
+    let cargo = af.product.cargo();
+    world
+        .with_region(af.region, |_, industry, economy| {
+            let site = industry.factories()[&af.id].site;
+            let lot = industry.take_warehouse_amount(af.id, component, kg)?;
+            let (freight, days) = if site == af.city {
+                (0, 1)
+            } else {
+                let quote = industry.logistics().network().route(
+                    industry.logistics().catalog(),
+                    &FreightRequest {
+                        from: site,
+                        to: af.city,
+                        cargo: cargo.into(),
+                        amount: Grams((kg * 1000.0).ceil() as u64),
+                        metric: RouteMetric::Cost,
+                    },
+                )?;
+                (
+                    quote.cost_microcredits.div_ceil(1_000_000),
+                    quote.duration_seconds.div_ceil(86400).max(1),
+                )
+            };
+            if freight > 0 {
+                economy
+                    .expense_in(
+                        LedgerCategory::Transport,
+                        freight,
+                        "輸送",
+                        ledger_region(af.region),
+                    )
+                    .map_err(|e| PlanetError::Regional(RegionalError::Economy(e)))?;
+            }
+            let sale = if exported {
+                economy.sell_to_export_in(af.region, component, &lot, days)
+            } else {
+                economy.sell_to_market_in(af.region, component, &lot, days)
+            }
+            .map_err(|e| PlanetError::Regional(RegionalError::Economy(e)))?;
+            Ok((sale.quote.mass_kg.value, sale.quote.amount, freight))
+        })
+        .map_err(|e| match e {
+            PlanetError::Regional(RegionalError::Economy(EconomyError::ExportCapacity {
+                ..
+            })) => (),
+            other => panic!("sale in region {}: {other}", af.region),
+        })
+        .ok()
+}
+
+fn deliver_component(
+    world: &mut World,
+    region: u32,
+    factory: u64,
+    component: &str,
+    id: &str,
+    kg: f64,
+) -> Option<u64> {
+    let id = id.to_string();
+    world
+        .with_region(region, |_, industry, economy| {
+            let lot = industry.take_warehouse_amount(factory, component, kg)?;
+            let report = economy
+                .submit_order_in(&id, &lot, region)
+                .map_err(|e| PlanetError::Regional(RegionalError::Economy(e)))?;
+            if !report.inspection.passed {
+                return Err(PlanetError::Missing("inspection failed"));
+            }
+            Ok(report.credited_funds)
+        })
+        .ok()
+}
+
+fn scenario_actions(name: &str, args: &Args) -> Vec<ScheduledAction> {
+    let pipe_str = arg(args, "pipe", "none");
+    let lime = lime_override(args);
+    match name {
+        // Path 1a: Saltworks solar 0.85 factor=0.25, NO LOAN, selling NaCl on R1 market
+        "p1_salt_solo_025" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildSaltworks {
+                    region: 1,
+                    site: "shore",
+                    solar: 0.85,
+                    drying: true,
+                    factor: 0.25,
+                },
+            ),
+        ],
+        // Path 1b: Saltworks solar 0.85 factor=0.5, NO LOAN (test affordability / survival)
+        "p1b_salt_solo_05" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildSaltworks {
+                    region: 1,
+                    site: "shore",
+                    solar: 0.85,
+                    drying: true,
+                    factor: 0.5,
+                },
+            ),
+        ],
+        // Path 1c: Saltworks factor=0.25 Day 1 (no loan) -> Day 90 (post-research) small loan + Ammonia after:p4 lime=1.2 factor=0.25
+        "p1c_salt_to_ammonia" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildSaltworks {
+                    region: 1,
+                    site: "shore",
+                    solar: 0.85,
+                    drying: true,
+                    factor: 0.25,
+                },
+            ),
+            ScheduledAction::at(90, AuditAction::Borrow("small")),
+            ScheduledAction::at(
+                90,
+                AuditAction::BuildSoda {
+                    region: 1,
+                    site: "city",
+                    route: SodaRoute::Solvay,
+                    recovery: "after:p4",
+                    lime: Some(1.2),
+                    dissolve: true,
+                    factor: 0.25,
+                    pipe_brine: false,
+                    pipe_water: false,
+                },
+            ),
+        ],
+        // Path 2a: Sulfate only (factor=0.25, small loan) over 2yr term
+        "p2_sulfate_only_small" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(1, AuditAction::Borrow("small")),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildSoda {
+                    region: 1,
+                    site: "city",
+                    route: SodaRoute::Leblanc,
+                    recovery: "0.995",
+                    lime: None,
+                    dissolve: false,
+                    factor: 0.25,
+                    pipe_brine: false,
+                    pipe_water: false,
+                },
+            ),
+        ],
+        // Path 2b: Sulfate Day 1 (small loan) -> Day 90 add small loan + Ammonia after:p4 lime=1.2 factor=0.25
+        "p2b_sulfate_then_ammonia" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(1, AuditAction::Borrow("small")),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildSoda {
+                    region: 1,
+                    site: "city",
+                    route: SodaRoute::Leblanc,
+                    recovery: "0.995",
+                    lime: None,
+                    dissolve: false,
+                    factor: 0.25,
+                    pipe_brine: false,
+                    pipe_water: false,
+                },
+            ),
+            ScheduledAction::at(90, AuditAction::Borrow("long")),
+            ScheduledAction::at(
+                90,
+                AuditAction::BuildSoda {
+                    region: 1,
+                    site: "shore",
+                    route: SodaRoute::Solvay,
+                    recovery: "after:p4",
+                    lime: Some(1.2),
+                    dissolve: false,
+                    factor: 0.25,
+                    pipe_brine: false,
+                    pipe_water: false,
+                },
+            ),
+        ],
+        // Path 3c: LeadChamber(Sulfur, towers, 0.1) solo with small loan
+        "p3c_lead_01_solo_small" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(1, AuditAction::Borrow("small")),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildLeadChamber {
+                    region: 1,
+                    site: "city",
+                    source: SulfurSource::Sulfur,
+                    towers: true,
+                    factor: 0.1,
+                },
+            ),
+        ],
+        // Path 3a: LeadChamber(Sulfur, towers, 0.1) + Sulfate(0.25) with long loan
+        "p3_lead_01_sulfate_025_long" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(1, AuditAction::Borrow("long")),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildLeadChamber {
+                    region: 1,
+                    site: "city",
+                    source: SulfurSource::Sulfur,
+                    towers: true,
+                    factor: 0.1,
+                },
+            ),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildSoda {
+                    region: 1,
+                    site: "city",
+                    route: SodaRoute::Leblanc,
+                    recovery: "0.995",
+                    lime: None,
+                    dissolve: false,
+                    factor: 0.25,
+                    pipe_brine: false,
+                    pipe_water: false,
+                },
+            ),
+        ],
+        // Path 3b: LeadChamber(Sulfur, towers, 0.25) + Sulfate(0.5) with long loan
+        "p3b_lead_025_sulfate_05_long" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(1, AuditAction::Borrow("long")),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildLeadChamber {
+                    region: 1,
+                    site: "city",
+                    source: SulfurSource::Sulfur,
+                    towers: true,
+                    factor: 0.25,
+                },
+            ),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildSoda {
+                    region: 1,
+                    site: "city",
+                    route: SodaRoute::Leblanc,
+                    recovery: "0.995",
+                    lime: None,
+                    dissolve: false,
+                    factor: 0.5,
+                    pipe_brine: false,
+                    pipe_water: false,
+                },
+            ),
+        ],
+        // Path 4a: Unresearched Ammonia before factor=0.25 city+brine pipe, long loan
+        "p4a_r1_before_025_long" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(1, AuditAction::Borrow("long")),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildSoda {
+                    region: 1,
+                    site: "city",
+                    route: SodaRoute::Solvay,
+                    recovery: "before",
+                    lime: None,
+                    dissolve: false,
+                    factor: 0.25,
+                    pipe_brine: true,
+                    pipe_water: false,
+                },
+            ),
+        ],
+        // Path 4b: Wait 90d research -> Day 90 long loan + Ammonia after:p4 lime=1.2 0.25 -> Day 365 add +0.75 (total scale 1.0)
+        "p4b_r1_after_p4_025_to_1" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(90, AuditAction::Borrow("long")),
+            ScheduledAction::at(
+                90,
+                AuditAction::BuildSoda {
+                    region: 1,
+                    site: "city",
+                    route: SodaRoute::Solvay,
+                    recovery: "after:p4",
+                    lime: Some(1.2),
+                    dissolve: false,
+                    factor: 0.25,
+                    pipe_brine: true,
+                    pipe_water: false,
+                },
+            ),
+            ScheduledAction::at(
+                365,
+                AuditAction::BuildSoda {
+                    region: 1,
+                    site: "city",
+                    route: SodaRoute::Solvay,
+                    recovery: "after:p4",
+                    lime: Some(1.2),
+                    dissolve: false,
+                    factor: 1.0,
+                    pipe_brine: false,
+                    pipe_water: false,
+                },
+            ),
+        ],
+        // Path 4c: Ammonia after:p4 lime=1.2 factor=0.25 at shore WITH water pipe vs brine pipe
+        "p4c_r1_shore_waterpipe_025" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(1, AuditAction::Borrow("long")),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildSoda {
+                    region: 1,
+                    site: "shore",
+                    route: SodaRoute::Solvay,
+                    recovery: "after:p4",
+                    lime: Some(1.2),
+                    dissolve: false,
+                    factor: 0.25,
+                    pipe_brine: true,
+                    pipe_water: true,
+                },
+            ),
+        ],
+        // Path 5: Own Saltworks(shore solar 0.85, 0.25) + Ammonia(city, dissolve, after:p4 lime=1.2, 0.25), long loan
+        "p5_own_salt_dissolve_025" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(1, AuditAction::Borrow("long")),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildSaltworks {
+                    region: 1,
+                    site: "shore",
+                    solar: 0.85,
+                    drying: true,
+                    factor: 0.25,
+                },
+            ),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildSoda {
+                    region: 1,
+                    site: "city",
+                    route: SodaRoute::Solvay,
+                    recovery: "after:p4",
+                    lime: Some(1.2),
+                    dissolve: true,
+                    factor: 0.25,
+                    pipe_brine: false,
+                    pipe_water: false,
+                },
+            ),
+        ],
+        // Path 6a: Direct R2 coastal expansion (Day 1 expedition -> R2 ready -> long loan + Ammonia after:p4 lime=1.2 f=1.0, sell=B)
+        "p6a_r2_direct_after_f1" => vec![
+            ScheduledAction::at(1, AuditAction::Expedition(2)),
+            ScheduledAction::when_ready(2, 1, AuditAction::Borrow("long")),
+            ScheduledAction::when_ready(
+                2,
+                1,
+                AuditAction::BuildSoda {
+                    region: 2,
+                    site: "city",
+                    route: SodaRoute::Solvay,
+                    recovery: "after:p4",
+                    lime: Some(1.2),
+                    dissolve: false,
+                    factor: 1.0,
+                    pipe_brine: true,
+                    pipe_water: false,
+                },
+            ),
+        ],
+        // Path 6b: R2 with 2x factor=1.0 (1069 kg/d > 805 kg/d R2 demand -> uses 6.80/kg export merchant!), sell=B
+        "p6b_r2_direct_after_f2" => vec![
+            ScheduledAction::at(1, AuditAction::Expedition(2)),
+            ScheduledAction::when_ready(2, 1, AuditAction::Borrow("long")),
+            ScheduledAction::when_ready(
+                2,
+                1,
+                AuditAction::BuildSoda {
+                    region: 2,
+                    site: "city",
+                    route: SodaRoute::Solvay,
+                    recovery: "after:p4",
+                    lime: Some(1.2),
+                    dissolve: false,
+                    factor: 1.0,
+                    pipe_brine: true,
+                    pipe_water: false,
+                },
+            ),
+            ScheduledAction::when_ready(
+                2,
+                1,
+                AuditAction::BuildSoda {
+                    region: 2,
+                    site: "city",
+                    route: SodaRoute::Solvay,
+                    recovery: "after:p4",
+                    lime: Some(1.2),
+                    dissolve: false,
+                    factor: 1.0,
+                    pipe_brine: false,
+                    pipe_water: false,
+                },
+            ),
+        ],
+        // Path 6c: Staged R1 Saltworks -> Day 90 R1 Ammonia 0.25 (small loan) -> Day 270 Expedition R2 -> R2 Ammonia 1.0 (long loan)
+        "p6c_staged_r1_to_r2" => vec![
+            ScheduledAction::at(1, AuditAction::Survey(1)),
+            ScheduledAction::at(
+                1,
+                AuditAction::BuildSaltworks {
+                    region: 1,
+                    site: "shore",
+                    solar: 0.85,
+                    drying: true,
+                    factor: 0.25,
+                },
+            ),
+            ScheduledAction::at(90, AuditAction::Borrow("small")),
+            ScheduledAction::at(
+                90,
+                AuditAction::BuildSoda {
+                    region: 1,
+                    site: "city",
+                    route: SodaRoute::Solvay,
+                    recovery: "after:p4",
+                    lime: Some(1.2),
+                    dissolve: true,
+                    factor: 0.25,
+                    pipe_brine: false,
+                    pipe_water: false,
+                },
+            ),
+            ScheduledAction::at(270, AuditAction::Expedition(2)),
+            ScheduledAction::when_ready(2, 270, AuditAction::Borrow("long")),
+            ScheduledAction::when_ready(
+                2,
+                270,
+                AuditAction::BuildSoda {
+                    region: 2,
+                    site: "shore",
+                    route: SodaRoute::Solvay,
+                    recovery: "after:p4",
+                    lime: Some(1.2),
+                    dissolve: false,
+                    factor: 1.0,
+                    pipe_brine: false,
+                    pipe_water: false,
+                },
+            ),
+        ],
+        // Single parameterized scenario (great for scale matrix sweeps)
+        "single" => {
+            let region: u32 = arg(args, "region", "1").parse().unwrap();
+            let factor = num(args, "factor", 0.25);
+            let loans = arg(args, "loans", "long");
+            let route_s = arg(args, "route", "after_p4");
+            let site_str = match arg(args, "site", "city") {
+                "shore" => "shore",
+                "limestone" => "limestone",
+                _ => "city",
+            };
+            let pb = pipe_str == "brine" || pipe_str == "both";
+            let pw = pipe_str == "water" || pipe_str == "both";
+            let mut v = Vec::new();
+            if region == 1 {
+                v.push(ScheduledAction::at(1, AuditAction::Survey(1)));
+            } else {
+                v.push(ScheduledAction::at(1, AuditAction::Expedition(region)));
+            }
+            if loans != "none" {
+                for l in loans.split(',') {
+                    let kind = match l {
+                        "small" => "small",
+                        "medium" => "medium",
+                        "large" => "large",
+                        _ => "long",
+                    };
+                    if region == 1 {
+                        v.push(ScheduledAction::at(1, AuditAction::Borrow(kind)));
+                    } else {
+                        v.push(ScheduledAction::when_ready(
+                            region,
+                            1,
+                            AuditAction::Borrow(kind),
+                        ));
+                    }
+                }
+            }
+            let build = match route_s {
+                "sulfate" => AuditAction::BuildSoda {
+                    region,
+                    site: site_str,
+                    route: SodaRoute::Leblanc,
+                    recovery: "0.995",
+                    lime: None,
+                    dissolve: false,
+                    factor,
+                    pipe_brine: false,
+                    pipe_water: pw,
+                },
+                "before" => AuditAction::BuildSoda {
+                    region,
+                    site: site_str,
+                    route: SodaRoute::Solvay,
+                    recovery: "before",
+                    lime: lime.or(None),
+                    dissolve: false,
+                    factor,
+                    pipe_brine: pb,
+                    pipe_water: pw,
+                },
+                "after_p4_dissolve" => AuditAction::BuildSoda {
+                    region,
+                    site: site_str,
+                    route: SodaRoute::Solvay,
+                    recovery: "after:p4",
+                    lime: Some(lime.unwrap_or(1.2)),
+                    dissolve: true,
+                    factor,
+                    pipe_brine: pb,
+                    pipe_water: pw,
+                },
+                "saltworks" => AuditAction::BuildSaltworks {
+                    region,
+                    site: site_str,
+                    solar: 0.85,
+                    drying: true,
+                    factor,
+                },
+                _ => AuditAction::BuildSoda {
+                    region,
+                    site: site_str,
+                    route: SodaRoute::Solvay,
+                    recovery: "after:p4",
+                    lime: Some(lime.unwrap_or(1.2)),
+                    dissolve: false,
+                    factor,
+                    pipe_brine: pb,
+                    pipe_water: pw,
+                },
+            };
+            if region == 1 {
+                v.push(ScheduledAction::at(1, build));
+            } else {
+                v.push(ScheduledAction::when_ready(region, 1, build));
+            }
+            v
+        }
+        other => panic!("unknown audit scenario: {other}"),
+    }
+}
+
+fn audit(args: &Args) {
+    let scenario = arg(args, "scenario", "p4a_r1_before_025_long");
+    let total_days = num(args, "days", 730.0) as u64;
+    let capital = arg(args, "capital", "100000000")
+        .parse::<u64>()
+        .expect("capital");
+    let rule_b = arg(args, "sell", "B") == "B";
+    let orders_on = arg(args, "orders", "on") == "on";
+    let market_cap = arg(args, "market_cap", "all");
+    let sea_km = num(args, "sea_km", 1000.0);
+    let demand_x = num(args, "demand", 1.0);
+    let monthly = arg(args, "monthly", "off") == "on";
+
+    let mut config = PlanetConfig::bundled().unwrap();
+    config.exports = Some(ExportRule {
+        sea_km_beyond_port: sea_km.round() as u32,
+    });
+    for slot in &mut config.slots {
+        if let Some(m) = slot.market.as_mut() {
+            m.soda_ash_demand_multiplier *= demand_x;
+        }
+    }
+    config.validate().unwrap();
+
+    let mut economy = Economy::new(SEED).unwrap();
+    if capital > 0 {
+        economy
+            .credit(LedgerCategory::Sale, capital, CAPITAL_TEXT)
+            .unwrap();
+    }
+    let mut world = World::new(config, SEED, economy).unwrap();
+    let pop1 = world.region(1).unwrap().region().truth().cities()[0].population;
+    world
+        .economy_mut()
+        .set_market_population((pop1 as f64 * demand_x).round() as u64)
+        .unwrap();
+
+    // Salt order (Day 1 bench)
+    let salt_beaker = serde_json::from_value(json!({
+        "spec": {"kind": "Beaker", "material": "Borosilicate", "capacity_m3": 0.001,
+            "maximum_temperature_k": 308.15, "tare_kg": 0.05,
+            "heat_capacity_j_per_k": 40.0, "ambient_conductance_w_per_k": 0.2},
+        "inventory": [{"formula": "NaCl", "phase": "Solid", "mol": 2.0}],
+        "temperature_k": 298.15, "bath_k": null, "mixed": false, "equilibrium_ph": null
+    }))
+    .unwrap();
+    world.economy_mut().accept_order("salt").unwrap();
+    let salt_rep = world
+        .economy_mut()
+        .submit_order("salt", &salt_beaker)
+        .unwrap();
+    assert!(salt_rep.inspection.passed);
+
+    let mut actions = scenario_actions(scenario, args);
+    let mut ready_day: BTreeMap<u32, u64> = BTreeMap::from([(1, 1)]);
+    let mut factories: Vec<AuditFactory> = Vec::new();
+    let mut active_regions: BTreeMap<u32, ()> = BTreeMap::from([(1, ())]);
+    let mut initial_order = false;
+    let mut initial_sent: Option<(u32, u64)> = None;
+    let mut initial_done = false;
+    let mut failed: Vec<String> = Vec::new();
+
+    let mut min_real_cash_before_build = (world.economy().funds() as i64) - (capital as i64);
+    let mut real_affordable = true;
+
+    let mut daily_cats: Vec<[i64; 14]> = Vec::new();
+    let mut cash_series: Vec<i64> = Vec::new();
+    let mut loan_left_series: Vec<u64> = Vec::new();
+    let mut arrears_series: Vec<u64> = Vec::new();
+    let mut paid_off_day: Option<u64> = None;
+    let mut had_loan = false;
+
+    let mut soda_prod_kg = 0.0;
+    let mut soda_market_kg = 0.0;
+    let mut soda_market_silver = 0u64;
+    let mut soda_export_kg = 0.0;
+    let mut soda_export_silver = 0u64;
+    let mut salt_market_kg = 0.0;
+    let mut salt_market_silver = 0u64;
+    let mut acid_market_kg = 0.0;
+    let mut acid_market_silver = 0u64;
+    let mut reasons = std::collections::BTreeSet::new();
+
+    for d in 0..=total_days {
+        if d > 0 {
+            let report = world.advance_day().unwrap();
+            let t = world.today();
+            for &r in &report.surveyed {
+                world.establish(r, BaseKind::FactorySite).unwrap();
+                survey(&mut world, r);
+                active_regions.insert(r, ());
+                let analysis = 2 + world.config().route_days_between(r, 1).unwrap();
+                ready_day.insert(r, t + analysis);
+                println!(
+                    "# day {t}: R{r} expedition report -> factory site established + surveyed, analysis ready day {}",
+                    t + analysis
+                );
+            }
+            for af in &factories {
+                if let Some(rr) = report.regions.get(&af.region) {
+                    if rr.produced.contains(&af.id) {
+                        if af.product == FactoryProduct::SodaAsh {
+                            soda_prod_kg += af.daily_product_kg;
+                        }
+                    } else if let Some(fd) = rr.factories.get(&af.id) {
+                        for reason in fd.reasons() {
+                            reasons.insert(format!(
+                                "R{}:{}:{}",
+                                af.region,
+                                af.id,
+                                serde_json::to_string(&reason).unwrap()
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        let today = world.today();
+
+        for act in &mut actions {
+            if act.done || today < act.day {
+                continue;
+            }
+            if let Some(wr) = act.wait_region_ready
+                && ready_day.get(&wr).is_none_or(|&rd| today < rd)
+            {
+                continue;
+            }
+            act.done = true;
+            match &act.action {
+                AuditAction::Borrow(kind) => {
+                    world.economy_mut().borrow(kind).unwrap();
+                    had_loan = true;
+                    println!(
+                        "# day {today}: borrow {kind} (real_cash_after={})",
+                        world.economy().funds() as i64 - capital as i64
+                    );
+                }
+                AuditAction::Survey(r) => {
+                    survey(&mut world, *r);
+                    active_regions.insert(*r, ());
+                    println!(
+                        "# day {today}: survey R{r} (real_cash_after={})",
+                        world.economy().funds() as i64 - capital as i64
+                    );
+                }
+                AuditAction::Expedition(r) => {
+                    let e = world.send_expedition(*r).unwrap();
+                    println!(
+                        "# day {today}: send expedition R{r} cost={} arrival={}",
+                        e.cost_silver, e.arrival_day
+                    );
+                }
+                AuditAction::BuildSaltworks {
+                    region,
+                    site,
+                    solar,
+                    drying,
+                    factor,
+                } => {
+                    let node = pick_site(&world, *region, site);
+                    let conds = if *drying {
+                        SaltworksConditions::improved(*solar)
+                    } else {
+                        SaltworksConditions {
+                            drying_fraction: 0.0,
+                            ..SaltworksConditions::improved(*solar)
+                        }
+                    };
+                    let before = world.economy().funds();
+                    let real_before = before as i64 - capital as i64;
+                    let id = world
+                        .build_factory_design(
+                            *region,
+                            node,
+                            FactoryDesign::Saltworks(conds),
+                            FactorySize::Pilot,
+                            *factor,
+                            None,
+                        )
+                        .unwrap();
+                    let spent = before - world.economy().funds();
+                    let real_after = world.economy().funds() as i64 - capital as i64;
+                    min_real_cash_before_build = min_real_cash_before_build.min(real_after);
+                    if real_after < 0 {
+                        real_affordable = false;
+                    }
+                    let f = &world.region(*region).unwrap().industry().factories()[&id];
+                    let daily_kg = f.outputs["product-salt"].total().unwrap().0 as f64 / 1e9;
+                    let purity_est = factory_purity_est(&world, *region, id);
+                    println!(
+                        "# day {today}: build Saltworks#{id} R{region} {site} f={factor} cost={spent} real_cash {real_before}->{real_after} wet_kg/d={daily_kg:.1}"
+                    );
+                    let city = sites(&world, *region).city;
+                    factories.push(AuditFactory {
+                        region: *region,
+                        id,
+                        city,
+                        product: FactoryProduct::Salt,
+                        daily_product_kg: daily_kg,
+                        purity_est,
+                        salt_feed_kg: 0.0,
+                        acid_feed_kg: 0.0,
+                    });
+                }
+                AuditAction::BuildLeadChamber {
+                    region,
+                    site,
+                    source,
+                    towers,
+                    factor,
+                } => {
+                    let node = pick_site(&world, *region, site);
+                    let conds = lead_conditions(*source, *towers);
+                    let before = world.economy().funds();
+                    let real_before = before as i64 - capital as i64;
+                    let id = world
+                        .build_factory_design(
+                            *region,
+                            node,
+                            FactoryDesign::LeadChamber(conds),
+                            FactorySize::Pilot,
+                            *factor,
+                            None,
+                        )
+                        .unwrap();
+                    let spent = before - world.economy().funds();
+                    let real_after = world.economy().funds() as i64 - capital as i64;
+                    min_real_cash_before_build = min_real_cash_before_build.min(real_after);
+                    if real_after < 0 {
+                        real_affordable = false;
+                    }
+                    let f = &world.region(*region).unwrap().industry().factories()[&id];
+                    let wet_kg = f.outputs[FactoryProduct::SulfuricAcid.port()]
+                        .total()
+                        .unwrap()
+                        .0 as f64
+                        / 1e9;
+                    let acid_feed = f
+                        .feeds
+                        .iter()
+                        .filter(|fd| fd.material == Material::SulfuricAcid)
+                        .map(|fd| fd.daily_stock.total().unwrap().0 as f64 / 1e9)
+                        .sum();
+                    let purity_est = factory_purity_est(&world, *region, id);
+                    println!(
+                        "# day {today}: build LeadChamber#{id} R{region} {site} f={factor} cost={spent} real_cash {real_before}->{real_after} wet_kg/d={wet_kg:.1} pure_H2SO4={:.1}%",
+                        purity_est * 100.0
+                    );
+                    let city = sites(&world, *region).city;
+                    factories.push(AuditFactory {
+                        region: *region,
+                        id,
+                        city,
+                        product: FactoryProduct::SulfuricAcid,
+                        daily_product_kg: f.product_kg_per_day,
+                        purity_est,
+                        salt_feed_kg: 0.0,
+                        acid_feed_kg: acid_feed,
+                    });
+                }
+                AuditAction::BuildSoda {
+                    region,
+                    site,
+                    route,
+                    recovery,
+                    lime,
+                    dissolve,
+                    factor,
+                    pipe_brine,
+                    pipe_water,
+                } => {
+                    let s = sites(&world, *region);
+                    let node = pick_site(&world, *region, site);
+                    let base = soda_settings(recovery, *lime);
+                    let settings = if *dissolve {
+                        dissolving(&world, *region, &base)
+                    } else {
+                        base
+                    };
+                    let before = world.economy().funds();
+                    let real_before = before as i64 - capital as i64;
+                    if *pipe_brine {
+                        let from = s.shore_point.or(s.brine).expect("brine source");
+                        if let Some(c) = maybe_build_pipe(&mut world, *region, "brine", from, node)
+                        {
+                            println!("# day {today}: build brine pipe R{region} cost={c}");
+                        }
+                    }
+                    if *pipe_water
+                        && let Ok(q) = world.quote_factory_design(
+                            *region,
+                            node,
+                            FactoryDesign::Soda {
+                                route: *route,
+                                settings: Box::new(settings.clone()),
+                            },
+                            FactorySize::Pilot,
+                            *factor,
+                            None,
+                        )
+                        && let Some(idx) = q.intake
+                    {
+                        let wn = q.intakes[idx].node;
+                        if let Some(c) = maybe_build_pipe(&mut world, *region, "water", wn, node) {
+                            println!("# day {today}: build water pipe R{region} cost={c}");
+                        }
+                    }
+                    let id = world
+                        .build_factory(*region, node, *route, settings, FactorySize::Pilot, *factor)
+                        .unwrap();
+                    let spent = before - world.economy().funds();
+                    let real_after = world.economy().funds() as i64 - capital as i64;
+                    min_real_cash_before_build = min_real_cash_before_build.min(real_after);
+                    if real_after < 0 {
+                        real_affordable = false;
+                    }
+                    let (daily_product_kg, salt_feed, acid_feed) = {
+                        let f = &world.region(*region).unwrap().industry().factories()[&id];
+                        let salt_feed = f
+                            .feeds
+                            .iter()
+                            .filter(|fd| fd.material == Material::Salt)
+                            .map(|fd| fd.daily_stock.total().unwrap().0 as f64 / 1e9)
+                            .sum();
+                        let acid_feed = f
+                            .feeds
+                            .iter()
+                            .filter(|fd| fd.material == Material::SulfuricAcid)
+                            .map(|fd| fd.daily_stock.total().unwrap().0 as f64 / 1e9)
+                            .sum();
+                        (f.product_kg_per_day, salt_feed, acid_feed)
+                    };
+                    if *region == 1 && !initial_order {
+                        world.economy_mut().accept_order("soda_ash").unwrap();
+                        initial_order = true;
+                    }
+                    println!(
+                        "# day {today}: build Soda#{id}({route:?}) R{region} {site} f={factor} cost+lines={spent} real_cash {real_before}->{real_after} prod={daily_product_kg:.1} kg/d",
+                    );
+                    factories.push(AuditFactory {
+                        region: *region,
+                        id,
+                        city: s.city,
+                        product: FactoryProduct::SodaAsh,
+                        daily_product_kg,
+                        purity_est: factory_purity_est(&world, *region, id),
+                        salt_feed_kg: salt_feed,
+                        acid_feed_kg: acid_feed,
+                    });
+                }
+            }
+        }
+
+        // Handle Order 2 (soda_ash) across regions
+        if !initial_done {
+            if let Some((_r, _id)) = initial_sent {
+                if let Some(lot) = world
+                    .region(1)
+                    .unwrap()
+                    .industry()
+                    .depot_product_vessel()
+                    .unwrap()
+                {
+                    let rep = world.economy_mut().submit_order("soda_ash", &lot).unwrap();
+                    assert!(rep.inspection.passed);
+                    world
+                        .with_region(1, |_, industry, _| Ok(industry.consume_depot_product()?))
+                        .unwrap();
+                    initial_done = true;
+                    println!(
+                        "# day {today}: soda_ash order delivered via road reward={}",
+                        rep.credited_funds
+                    );
+                }
+            } else if let Some(af) = factories.iter().find(|af| {
+                af.product == FactoryProduct::SodaAsh && stock_kg(&world, af.region, af.id) >= 202.0
+            }) {
+                if af.region == 1 {
+                    if !initial_order {
+                        world.economy_mut().accept_order("soda_ash").unwrap();
+                        initial_order = true;
+                    }
+                    if let Some(rw) =
+                        deliver_component(&mut world, 1, af.id, "Na2CO3", "soda_ash", 202.0)
+                    {
+                        initial_done = true;
+                        println!("# day {today}: soda_ash order delivered R1 reward={rw}");
+                    }
+                } else {
+                    world
+                        .send(
+                            af.region,
+                            1,
+                            RouteKind::Road,
+                            ShipmentSource::Warehouse { factory: af.id },
+                            202.0,
+                        )
+                        .unwrap();
+                    if !initial_order {
+                        world.economy_mut().accept_order("soda_ash").unwrap();
+                        initial_order = true;
+                    }
+                    initial_sent = Some((af.region, af.id));
+                }
+            }
+        }
+
+        // Compute internal raw feed reserve per region so Saltworks/LeadChamber keep 2 days stock
+        let mut salt_reserve: BTreeMap<u32, f64> = BTreeMap::new();
+        let mut acid_reserve: BTreeMap<u32, f64> = BTreeMap::new();
+        for af in &factories {
+            *salt_reserve.entry(af.region).or_default() += af.salt_feed_kg * 2.0;
+            *acid_reserve.entry(af.region).or_default() += af.acid_feed_kg * 2.0;
+        }
+
+        let open_orders = world.economy().player_view().orders;
+        let mut handled_orders = std::collections::BTreeSet::new();
+        for af in &factories {
+            let comp = af.product.component();
+            let reserve = match af.product {
+                FactoryProduct::Salt => salt_reserve.get(&af.region).copied().unwrap_or(0.0),
+                FactoryProduct::SulfuricAcid => {
+                    acid_reserve.get(&af.region).copied().unwrap_or(0.0)
+                }
+                FactoryProduct::SodaAsh => 0.0,
+            };
+            let mut hold = af.product == FactoryProduct::SodaAsh && af.region == 1 && !initial_done;
+            if orders_on && af.product == FactoryProduct::SodaAsh {
+                let open_comp: Vec<_> = open_orders
+                    .iter()
+                    .filter(|o| {
+                        o.region == af.region
+                            && o.component == comp
+                            && o.id.starts_with("demand-")
+                            && !failed.contains(&o.id)
+                            && !handled_orders.contains(&o.id)
+                    })
+                    .cloned()
+                    .collect();
+                for o in &open_comp {
+                    let kg = (o.minimum_mass_kg * 1.01).ceil();
+                    match o.state {
+                        OrderState::Offered
+                            if kg <= 20.0 * af.daily_product_kg
+                                && (o.deadline_days as f64)
+                                    >= kg / af.daily_product_kg.max(1.0) + 3.0 =>
+                        {
+                            world.economy_mut().accept_order(&o.id).unwrap();
+                            handled_orders.insert(o.id.clone());
+                            hold = true;
+                        }
+                        OrderState::Accepted => {
+                            let avail = (stock_kg(&world, af.region, af.id) - reserve).max(0.0);
+                            if avail >= kg {
+                                if deliver_component(&mut world, af.region, af.id, comp, &o.id, kg)
+                                    .is_none()
+                                {
+                                    failed.push(o.id.clone());
+                                }
+                                handled_orders.insert(o.id.clone());
+                            } else {
+                                handled_orders.insert(o.id.clone());
+                                hold = true;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+
+            if !hold {
+                let avail = (stock_kg(&world, af.region, af.id) - reserve).max(0.0);
+                if avail > 0.01 {
+                    let mviews = world.economy().market_view_in(af.region).unwrap();
+                    let m_rem = mviews
+                        .iter()
+                        .find(|v| v.component == comp)
+                        .map_or(0.0, |v| {
+                            (v.demand_kg_per_day - v.supplied_today_kg).max(0.0)
+                        });
+                    let eviews = world.economy().export_view_in(af.region).unwrap();
+                    let ev = eviews.iter().find(|v| v.component == comp);
+                    let can_export = rule_b && ev.is_some_and(|e| e.export_price_per_kg > 0.0);
+                    let local_limit = if (af.product == FactoryProduct::SodaAsh && can_export)
+                        || market_cap == "demand"
+                    {
+                        avail.min(m_rem / af.purity_est)
+                    } else {
+                        avail
+                    };
+                    if let Some((sold, rev, _)) =
+                        sell_factory_product(&mut world, af, local_limit, false)
+                    {
+                        match af.product {
+                            FactoryProduct::SodaAsh => {
+                                soda_market_kg += sold;
+                                soda_market_silver += rev;
+                            }
+                            FactoryProduct::Salt => {
+                                salt_market_kg += sold;
+                                salt_market_silver += rev;
+                            }
+                            FactoryProduct::SulfuricAcid => {
+                                acid_market_kg += sold;
+                                acid_market_silver += rev;
+                            }
+                        }
+                    }
+                    if af.product == FactoryProduct::SodaAsh && can_export {
+                        let left_cap = world
+                            .economy()
+                            .export_view_in(af.region)
+                            .unwrap()
+                            .into_iter()
+                            .find(|v| v.component == comp)
+                            .map_or(0.0, |v| v.remaining_kg);
+                        let rest_avail = (stock_kg(&world, af.region, af.id) - reserve).max(0.0);
+                        let rest = rest_avail.min(left_cap * 0.99);
+                        if rest >= 1.0
+                            && let Some((sold, rev, _)) =
+                                sell_factory_product(&mut world, af, rest, true)
+                        {
+                            soda_export_kg += sold;
+                            soda_export_silver += rev;
+                        }
+                    }
+                }
+            }
+        }
+
+        let view = world.economy().player_view();
+        let mut row = [0i64; 14];
+        for e in view
+            .ledger
+            .iter()
+            .filter(|e| e.day == today && e.summary.is_none())
+        {
+            if e.description == CAPITAL_TEXT {
+                continue;
+            }
+            row[cat_index(e.category)] += e.amount;
+        }
+        daily_cats.push(row);
+        cash_series.push(view.funds as i64 - capital as i64);
+        let lp: u64 = view.loans.iter().map(|l| l.remaining_principal).sum();
+        loan_left_series.push(lp);
+        arrears_series.push(view.arrears_total);
+        if had_loan && paid_off_day.is_none() && d > 0 && lp == 0 && view.arrears_total == 0 {
+            paid_off_day = Some(today);
+        }
+    }
+
+    let n_days = daily_cats.len();
+    let mut totals = [0i64; 14];
+    for row in &daily_cats {
+        for (t, v) in totals.iter_mut().zip(row) {
+            *t += *v;
+        }
+    }
+    let at = |d: usize| cash_series[d.min(n_days - 1)];
+    let (min_day, min_cash) = cash_series
+        .iter()
+        .enumerate()
+        .min_by_key(|(_, v)| **v)
+        .map(|(d, v)| (d, *v))
+        .unwrap();
+    let first_neg = cash_series.iter().position(|v| *v < 0);
+    let r1_marg_end = world
+        .economy()
+        .market_view_in(1)
+        .unwrap()
+        .into_iter()
+        .find(|v| v.component == "Na2CO3")
+        .map_or(0.0, |v| v.marginal_price_per_kg);
+    let r2_marg_end = if active_regions.contains_key(&2) {
+        world
+            .economy()
+            .market_view_in(2)
+            .unwrap()
+            .into_iter()
+            .find(|v| v.component == "Na2CO3")
+            .map_or(0.0, |v| v.marginal_price_per_kg)
+    } else {
+        0.0
+    };
+    let avg_soda_market_p = if soda_market_kg > 0.0 {
+        soda_market_silver as f64 / soda_market_kg
+    } else {
+        0.0
+    };
+
+    if monthly {
+        println!(
+            "month,day,cash,loan_principal_left,arrears,operating_net,{}",
+            SHORT.join(",")
+        );
+        let months = (n_days - 1).div_ceil(30);
+        for m in 0..months {
+            let (lo, hi) = month_range(m, n_days);
+            let mut sum = [0i64; 14];
+            for row in &daily_cats[lo..hi] {
+                for (s, v) in sum.iter_mut().zip(row) {
+                    *s += *v;
+                }
+            }
+            let op: i64 = OPERATING.iter().map(|&i| sum[i]).sum();
+            println!(
+                "{},{},{},{},{},{op},{}",
+                m + 1,
+                hi - 1,
+                cash_series[hi - 1],
+                loan_left_series[hi - 1],
+                arrears_series[hi - 1],
+                sum.iter()
+                    .map(|v| v.to_string())
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
+        }
+    }
+
+    if !reasons.is_empty() {
+        println!(
+            "# idle_reasons: {}",
+            reasons.into_iter().collect::<Vec<_>>().join(" ")
+        );
+    }
+
+    println!(
+        "SCENARIO_HEADER,scenario,days,real_affordable,min_real_cash_after_build,cash_d1,cash_d30,cash_d90,cash_d180,cash_d365,cash_d540,cash_d730,cash_end,min_cash,min_day,first_negative,loan_borrowed,loan_principal_paid,loan_interest_paid,loan_principal_left,arrears_left,loan_paid_off_day,market_silver,export_silver,orders_silver,build_silver,materials_silver,wages_silver,reagent_silver,survey_silver,freight_silver,disposal_silver,upkeep_silver,soda_prod_kg,soda_market_kg,soda_market_silver,soda_export_kg,soda_export_silver,salt_market_kg,salt_market_silver,acid_market_kg,acid_market_silver,avg_soda_market_price,r1_soda_marginal_end,r2_soda_marginal_end"
+    );
+    println!(
+        "SCENARIO_CSV,{scenario},{total_days},{real_affordable},{min_real_cash_before_build},{},{},{},{},{},{},{},{},{min_cash},{min_day},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{soda_prod_kg:.1},{soda_market_kg:.1},{soda_market_silver},{soda_export_kg:.1},{soda_export_silver},{salt_market_kg:.1},{salt_market_silver},{acid_market_kg:.1},{acid_market_silver},{avg_soda_market_p:.4},{r1_marg_end:.4},{r2_marg_end:.4}",
+        at(1),
+        at(30),
+        at(90),
+        at(180),
+        at(365),
+        at(540),
+        at(730),
+        cash_series[n_days - 1],
+        first_neg.map_or("none".to_string(), |d| format!("day_{d}")),
+        totals[10],
+        -totals[11],
+        -totals[12],
+        loan_left_series[n_days - 1],
+        arrears_series[n_days - 1],
+        paid_off_day.map_or("none".to_string(), |d| d.to_string()),
+        totals[0],
+        totals[1],
+        totals[2],
+        -totals[3],
+        -totals[4],
+        -totals[5],
+        -totals[6],
+        -totals[7],
+        -totals[8],
+        -totals[9],
+        -totals[13],
+    );
+}
+
 fn main() {
     let mut argv = std::env::args().skip(1);
     let mode = argv.next().unwrap_or_else(|| "prices".into());
@@ -1816,6 +3541,8 @@ fn main() {
         "play" => play(&args),
         "rank" => rank(&args),
         "inputs" => inputs(&args),
+        "quotes" => quotes(&args),
+        "audit" => audit(&args),
         m => panic!("mode {m}: prices or play"),
     }
 }
