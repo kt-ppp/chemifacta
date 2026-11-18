@@ -35,12 +35,17 @@ fn buying(seed: u64) -> Economy {
 #[test]
 fn price_is_remote_less_freight_and_margin_without_regional_price_pressure() {
     let mut e = Economy::new(42).unwrap();
-    // BAL6 P9: the founding city's freight to the remote market (by road to
-    // the seaport and 1,000 km of sea) eats the price; nothing is bought and
-    // nothing changes.
-    let v = e.export_view().remove(0);
-    assert!((v.export_price_per_kg - (9.0 - 10.026 - 1.0)).abs() < 1e-12);
+    // BAL7b: the founding city's exporter uses remote price 70.74 - 10.026 - 1.0.
     let lot = soda(100.0);
+    let v = e.export_view().remove(0);
+    assert!((v.export_price_per_kg - (70.74 - 10.026 - 1.0)).abs() < 1e-12);
+    // BAL6 P9: if freight out eats the remote price, the merchant does not buy
+    // and nothing changes (`ExportNotBought`).
+    let mut too_far = port_merchant();
+    too_far.products[0].remote_freight_per_kg = 75.0;
+    e.set_export_settings(too_far).unwrap();
+    let v_neg = e.export_view().remove(0);
+    assert!((v_neg.export_price_per_kg - (70.74 - 75.0 - 1.0)).abs() < 1e-12);
     let before = serde_json::to_vec(&e).unwrap();
     assert!(matches!(
         e.export_quote("Na2CO3", &lot),
@@ -51,10 +56,10 @@ fn price_is_remote_less_freight_and_margin_without_regional_price_pressure() {
         Err(EconomyError::ExportNotBought { .. })
     ));
     assert_eq!(serde_json::to_vec(&e).unwrap(), before);
-    // A port city's merchant buys at 9 - 1.2 - 1.
+    // A port city's merchant buys at 70.74 - 1.2 - 1.
     e.set_export_settings(port_merchant()).unwrap();
     let v = e.export_view().remove(0);
-    assert!((v.export_price_per_kg - 6.8).abs() < 1e-12);
+    assert!((v.export_price_per_kg - (70.74 - 1.2 - 1.0)).abs() < 1e-12);
     let q = e.export_quote("Na2CO3", &lot).unwrap();
     assert_eq!(q.base_price_per_kg, v.export_price_per_kg);
     assert_eq!(q.demand_price_coefficient, 1.0);
@@ -143,7 +148,7 @@ fn configurable_assumptions_preserve_committed_cap_and_pending_price() {
     settings.products[0].remote_freight_per_kg = 3.0;
     e.set_export_settings(settings.clone()).unwrap();
     assert_eq!(e.export_view()[0].committed_this_month_kg, used);
-    assert_eq!(e.export_view()[0].export_price_per_kg, 5.0);
+    assert!((e.export_view()[0].export_price_per_kg - (70.74 - 3.0 - 1.0)).abs() < 1e-12);
     settings.products[0].monthly_cap_kg = used / 2.0;
     let before = serde_json::to_vec(&e).unwrap();
     assert!(e.set_export_settings(settings).is_err());
@@ -158,10 +163,10 @@ fn invalid_price_and_overflow_do_not_mutate_or_capture_defaults() {
     let mut e = Economy::new(42).unwrap();
     let before = serde_json::to_vec(&e).unwrap();
     let mut settings = ExportSettings::bundled().unwrap();
-    // The merchant's price must stay below the regional price (9).
-    settings.products[0].remote_price_per_kg = 30.0;
+    // The merchant's price must stay below the regional price (70.74).
+    settings.products[0].remote_price_per_kg = 85.0;
     assert!(e.set_export_settings(settings.clone()).is_err());
-    settings.products[0].remote_price_per_kg = 9.0;
+    settings.products[0].remote_price_per_kg = 70.74;
     settings.products[0].remote_freight_per_kg = 0.0;
     assert!(e.set_export_settings(settings.clone()).is_err());
     settings.products[0].remote_price_per_kg = f64::NAN;

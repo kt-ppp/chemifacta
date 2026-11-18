@@ -359,7 +359,7 @@ fn reordered_candidates_and_terminals_produce_identical_results() {
 fn purchased_acid_remains_an_option_when_sulfur_is_unknown_or_expensive() {
     let f = fixture();
     let mut costs = f.costs.clone();
-    costs.sulfur_per_kg = 100.0;
+    costs.sulfur_per_kg = 400.0;
     let comparison = compare_recovery(
         &evaluator(f, &f.knowledge, &costs),
         &ProcessModel::soda().unwrap(),

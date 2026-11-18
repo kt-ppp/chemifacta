@@ -44,7 +44,7 @@
   - `1 d./lb` ＝ `(10 / 3) / 0.45359237 =` **`7.3487421 銀/商品kg`**
   - 純成分 1 kg あたり：`銀/純成分kg ＝ (銀/商品kg) ÷ 純成分質量分率`。
 
-> **同時代の賃金差に関する注記（[A]/[D]）**：A. L. Bowley, *Wages in the United Kingdom in the Nineteenth Century*（Cambridge, 1900; Archive.org `wagesinunitedkin00bowl`, [p. 34](https://archive.org/details/wagesinunitedkin00bowl/page/n44/mode/1up), [p. 82](https://archive.org/details/wagesinunitedkin00bowl/page/n92/mode/1up)）を画像確認した。ロンドン建築業不熟練労務の 1 日賃金は 1777 年 `2s. 0d.–2s. 2d.`（24–26d）、1786–1806 年平均 `2s. 4½d.`（28.5d、BAL2 基準 `30d` とほぼ同等〜5% 低）、イングランド農業週給は 1742–52 年 `6s.`（`12d./日`）、1780–90 年 `8s. 0d.–8s. 1d.`（`~16d./日`）、1795–99 年 `9s. 0d.`（`18d./日`）。ゲーム内の他品目（塩・石灰石・石炭・硫黄・運賃・人件費 100 銀/日）が `£1 = 800 銀` で統一されているため、主案はこのゲーム通貨基準（`£1 = 800`）で換算し、地方低賃金比（16d–28.5d）は感度幅として併記する。
+> **同時代の賃金差に関する注記（`[簡略化]`・[A]/[D]）**：A. L. Bowley, *Wages in the United Kingdom in the Nineteenth Century*（Cambridge, 1900; Archive.org `wagesinunitedkin00bowl`, [p. 34](https://archive.org/details/wagesinunitedkin00bowl/page/n44/mode/1up), [p. 82](https://archive.org/details/wagesinunitedkin00bowl/page/n92/mode/1up)）を画像確認した。ロンドン建築業不熟練労務の 1 日賃金は 1777 年 `2s. 0d.–2s. 2d.`（24–26d）、1786–1806 年平均 `2s. 4½d.`（28.5d、BAL2 基準 `30d` より約 5% 低）、イングランド農業週給は 1742–52 年 `6s.`（`12d./日`）、1780–90 年 `8s. 0d.–8s. 1d.`（`~16d./日`、約 47% 低）、1795–99 年 `9s. 0d.`（`18d./日`、40% 低）。1780〜1800 年の賃金が基準（`30d = 100 銀/日`）より **5〜45% 低い** 点はあるが、ゲーム内の他品目（塩・石灰石・石炭・硫黄・運賃・人件費 100 銀/日）が `£1 = 800 銀` で統一されているため、通貨換算は **`£1 = 800 銀` のままとする `[簡略化]`** を採り、地方低賃金比（16d–28.5d）は感度幅として併記する。
 
 ### 2.1 炭酸ソーダ（`Na2CO3`：バリラ・ケルプ・ポタシュ）
 

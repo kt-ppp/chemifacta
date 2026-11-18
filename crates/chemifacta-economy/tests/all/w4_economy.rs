@@ -44,6 +44,7 @@ fn port() -> CityMarketSettings {
         exports,
         maximum_active_orders: None,
         salt_price_per_kg: None,
+        sulfuric_acid_price_per_kg: None,
     }
 }
 

@@ -23,7 +23,7 @@ use chemifacta_economy::{
 use chemifacta_environment::{Chemical, Micrograms, Stock};
 use chemifacta_logistics::{LogisticsState, NodeId};
 use chemifacta_process::soda::{SodaRoute, SodaSettings};
-use chemifacta_world::{Region, RegionKind, Site, SiteId};
+use chemifacta_world::{Mineral, Region, RegionKind, Site, SiteId};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
@@ -236,6 +236,7 @@ fn planet_merchant_prices(
     let catalog = chemifacta_logistics::Catalog::bundled()?;
     let mut boiled: Vec<(RegionNumber, MerchantSalt)> = Vec::new();
     let mut crusts: BTreeMap<RegionNumber, Stock> = BTreeMap::new();
+    let mut acid_sources: Vec<RegionNumber> = Vec::new();
     for slot in &config.slots {
         if !slot.kind.generation_implemented() {
             continue;
@@ -247,6 +248,14 @@ fn planet_merchant_prices(
                 crusts.insert(slot.number, crust);
             }
             None => {}
+        }
+        if region
+            .truth()
+            .deposits()
+            .iter()
+            .any(|d| matches!(d.mineral, Mineral::NativeSulfur | Mineral::Pyrite))
+        {
+            acid_sources.push(slot.number);
         }
     }
     let mut all = BTreeMap::new();
@@ -267,6 +276,22 @@ fn planet_merchant_prices(
                 best = Some((delivered, *s, inter, source_salt));
             }
         }
+        let acid_inter = if acid_sources.is_empty() {
+            0.0
+        } else {
+            let mut best_inter: Option<f64> = None;
+            for s in &acid_sources {
+                let inter = if *s == r {
+                    0.0
+                } else {
+                    InterRegionNetwork::acid_freight(config, &catalog, *s, r)?.freight_per_kg
+                };
+                if best_inter.is_none_or(|b| inter < b) {
+                    best_inter = Some(inter);
+                }
+            }
+            best_inter.unwrap_or(0.0)
+        };
         let prices = match best {
             Some((delivered, s_star, inter, source_salt)) => {
                 let (template, provenance) = match crusts.get(&r) {
@@ -288,6 +313,8 @@ fn planet_merchant_prices(
             }
             None => MerchantPrices::with_import_freight(export.freight_per_kg)?,
         };
+        let base_acid = prices.sulfuric_acid_per_kg;
+        let prices = prices.with_sulfuric_acid(base_acid + acid_inter)?;
         all.insert(r, prices);
     }
     let out = all
@@ -1104,9 +1131,10 @@ impl World {
                 }
             })
             .collect();
-        let salt_price_per_kg = self
-            .merchant_prices(number)?
+        let merchant = self.merchant_prices(number)?;
+        let salt_price_per_kg = merchant
             .salt
+            .as_ref()
             .map(|s| s.halite_silver_per_kg())
             .transpose()?;
         Ok(CityMarketSettings {
@@ -1116,6 +1144,7 @@ impl World {
             // Absent in slot settings saved before W4.1: the founding cap.
             maximum_active_orders: market.maximum_active_orders,
             salt_price_per_kg,
+            sulfuric_acid_price_per_kg: Some(merchant.sulfuric_acid_per_kg),
         })
     }
     /// Open the city market of every established region beyond the founding

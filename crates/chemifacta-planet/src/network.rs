@@ -96,7 +96,27 @@ impl InterRegionNetwork {
         from: RegionNumber,
         to: RegionNumber,
     ) -> Result<SaltFreight> {
-        const CARGO: &str = "salt";
+        Self::cargo_freight(config, catalog, from, to, "salt")
+    }
+    /// BAL7b (F2): cheapest delivered freight cost of sulfuric acid
+    /// (1 kg wet lot including lined-tank container factor) from `from` to
+    /// `to` over the planet's road and sea routes (ties by region number).
+    /// Pure: a fresh network, so no shipment uses any route capacity.
+    pub fn acid_freight(
+        config: &PlanetConfig,
+        catalog: &Catalog,
+        from: RegionNumber,
+        to: RegionNumber,
+    ) -> Result<SaltFreight> {
+        Self::cargo_freight(config, catalog, from, to, "sulfuric_acid")
+    }
+    fn cargo_freight(
+        config: &PlanetConfig,
+        catalog: &Catalog,
+        from: RegionNumber,
+        to: RegionNumber,
+        cargo: &str,
+    ) -> Result<SaltFreight> {
         const TONNE: u64 = 1_000_000;
         let empty = Self::default();
         let mut best: BTreeMap<RegionNumber, (f64, u64, Vec<RegionNumber>)> =
@@ -130,7 +150,7 @@ impl InterRegionNetwork {
                 if done.contains(&other) {
                     continue;
                 }
-                let q = match empty.quote(config, catalog, node, other, r.kind, CARGO, TONNE, 1) {
+                let q = match empty.quote(config, catalog, node, other, r.kind, cargo, TONNE, 1) {
                     Ok(q) => q,
                     Err(PlanetError::IncompatibleCargo { .. } | PlanetError::NoRoute { .. }) => {
                         continue;

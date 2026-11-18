@@ -30,12 +30,12 @@ fn a_region_opens_its_city_market_with_its_first_base() {
     assert_eq!(soda(&city).population, population);
     assert_eq!(
         soda(&city).demand_kg_per_day,
-        population as f64 * 3.5 * 2.0 / 365.0
+        population as f64 * 0.41 * 2.0 / 365.0
     );
-    // BAL6 P9: the port's merchant pays the sea beyond the port only.
+    // BAL6 P9: the port's merchant pays the sea beyond the port only (70.74 - 1.2 - 1).
     let merchant = economy.export_view_in(2).unwrap().remove(0);
     assert!((merchant.remote_freight_per_kg - 1.2).abs() < 1e-12);
-    assert!((merchant.export_price_per_kg - 6.8).abs() < 1e-12);
+    assert!((merchant.export_price_per_kg - 68.54).abs() < 1e-12);
     assert_eq!(merchant.monthly_cap_kg, 60_000.0);
     // Region 1's market, merchant and orders are those of a planet without
     // the port (funds differ by the expedition and the base only).
@@ -146,8 +146,8 @@ fn merchant_freight_follows_the_routes_to_the_nearest_seaport() {
         .unwrap();
     let home = InterRegionNetwork::export_freight(&config, &catalog, HOME_REGION).unwrap();
     assert!((soda.remote_freight_per_kg - home.freight_per_kg).abs() < 1e-9);
-    assert!(soda.price_per_kg() < 0.0);
-    // A port city's merchant buys at 9 - 1.2 - 1 = 6.8.
+    assert!((soda.price_per_kg() - (70.74 - 10.026 - 1.0)).abs() < 1e-9);
+    // A port city's merchant buys at 70.74 - 1.2 - 1 = 68.54 (BAL7b).
     let mut world = planet(SEED);
     open(&mut world, 2, BaseKind::FactorySite);
     let settings = world.city_market_settings(2).unwrap();
@@ -157,7 +157,7 @@ fn merchant_freight_follows_the_routes_to_the_nearest_seaport() {
         .iter()
         .find(|p| p.component == "Na2CO3")
         .unwrap();
-    assert!((port.price_per_kg() - 6.8).abs() < 1e-9);
+    assert!((port.price_per_kg() - 68.54).abs() < 1e-9);
 }
 
 #[test]
@@ -195,9 +195,9 @@ fn planet_saves_from_before_w3_open_their_markets_on_the_next_day() {
     // The bundled slot values open the port's market on the next day.
     loaded.advance_day().unwrap();
     assert!(loaded.economy().has_city_market(2));
-    // (BAL6 P9: at the routes' freight, 9 - 1.2 - 1.)
+    // (BAL7b / BAL6 P9: at the routes' freight, 70.74 - 1.2 - 1.)
     assert!(
-        (loaded.economy().export_view_in(2).unwrap()[0].export_price_per_kg - 6.8).abs() < 1e-12
+        (loaded.economy().export_view_in(2).unwrap()[0].export_price_per_kg - 68.54).abs() < 1e-12
     );
     let again = World::load_json(&loaded.save_json().unwrap()).unwrap();
     assert_eq!(again.save_json().unwrap(), loaded.save_json().unwrap());
@@ -369,4 +369,134 @@ fn merchant_salt_prices_and_city_salt_markets_follow_traditional_salt_cost_and_f
     // Region 5 imports from region 2 by sea (0.72 silver/kg), cheaper than from region 1.
     let s5 = world.merchant_prices(5).unwrap().salt.unwrap();
     assert!((s5.interregion_freight_silver_per_kg - 0.72).abs() < 1e-9);
+}
+
+#[test]
+fn f2_sulfuric_acid_prices_follow_sulfur_pyrite_regions_and_legacy_saves_load() {
+    let mut world = planet(SEED);
+    open(&mut world, 2, BaseKind::FactorySite);
+    open(&mut world, 3, BaseKind::FactorySite);
+    survey(&mut world, 2);
+    // R1, R3, R4 have native sulfur or pyrite; R2, R5, R6 pay F2 freight.
+    let config = world.config().clone();
+    let catalog = chemifacta_logistics::Catalog::bundled().unwrap();
+    let sources = [1_u32, 3, 4];
+    for r in 1..=6_u32 {
+        let prices = world.merchant_prices(r).unwrap();
+        let expected_freight = sources
+            .iter()
+            .map(|&s| {
+                if s == r {
+                    0.0
+                } else {
+                    InterRegionNetwork::acid_freight(&config, &catalog, s, r)
+                        .unwrap()
+                        .freight_per_kg
+                }
+            })
+            .min_by(f64::total_cmp)
+            .unwrap();
+        assert!(
+            (prices.sulfuric_acid_per_kg - (84.56 + expected_freight)).abs() < 1e-9,
+            "region {r}: got {}",
+            prices.sulfuric_acid_per_kg
+        );
+        if sources.contains(&r) {
+            assert!((prices.sulfuric_acid_per_kg - 84.56).abs() < 1e-9);
+        } else {
+            assert!(prices.sulfuric_acid_per_kg > 84.56);
+        }
+    }
+    let p2 = world.merchant_prices(2).unwrap().sulfuric_acid_per_kg;
+    assert_eq!(
+        world
+            .city_market_settings(2)
+            .unwrap()
+            .sulfuric_acid_price_per_kg,
+        Some(p2)
+    );
+    let scale = chemifacta_economy::EconomyConfig::bundled()
+        .unwrap()
+        .market
+        .unwrap()
+        .price_scale();
+    let acid_market = world
+        .economy()
+        .market_view_in(2)
+        .unwrap()
+        .into_iter()
+        .find(|v| v.component == "H2SO4")
+        .unwrap();
+    assert!((acid_market.marginal_price_per_kg - p2 * scale).abs() < 1e-9);
+
+    // Building a sulfate factory in region 2 via the UI path (`!dissolved_salt`)
+    // preserves `sulfuric_acid_per_kg` on its H2SO4 feed.
+    let site = city_node(&world, 2);
+    let fid = world
+        .build_factory_purification_with_salt(
+            2,
+            site,
+            SodaRoute::Leblanc,
+            SodaSettings::default(),
+            FactorySize::Pilot,
+            0.25,
+            None,
+            None,
+            false,
+        )
+        .unwrap();
+    let feed_price = world
+        .region(2)
+        .unwrap()
+        .industry()
+        .factories()
+        .get(&fid)
+        .unwrap()
+        .feeds
+        .iter()
+        .find(|f| f.material == chemifacta_industry::Material::SulfuricAcid)
+        .and_then(|f| f.silver_per_kg);
+    assert_eq!(feed_price, Some(p2));
+
+    // Legacy save compatibility (no version bump):
+    // 1) A pre-BAL7b `CityMarketSettings` JSON without `sulfuric_acid_price_per_kg`
+    //    deserializes cleanly, re-serializes without that key, and falls back
+    //    to `config.market_prices`.
+    let mut settings_json = serde_json::to_value(world.city_market_settings(2).unwrap()).unwrap();
+    settings_json
+        .as_object_mut()
+        .unwrap()
+        .remove("sulfuric_acid_price_per_kg");
+    let legacy_settings: chemifacta_economy::CityMarketSettings =
+        serde_json::from_value(settings_json).unwrap();
+    assert_eq!(legacy_settings.sulfuric_acid_price_per_kg, None);
+    let mut legacy_econ = chemifacta_economy::Economy::new(SEED).unwrap();
+    legacy_econ.open_city_market(2, legacy_settings).unwrap();
+    let econ_bytes = serde_json::to_vec(&legacy_econ).unwrap();
+    let loaded_econ: chemifacta_economy::Economy = serde_json::from_slice(&econ_bytes).unwrap();
+    let acid_after = loaded_econ
+        .market_view_in(2)
+        .unwrap()
+        .into_iter()
+        .find(|v| v.component == "H2SO4")
+        .unwrap();
+    assert!((acid_after.marginal_price_per_kg - 84.56 * scale).abs() < 1e-9);
+    // 2) A pre-BAL7b sulfate feed without `silver_per_kg` loads via `World::load_json`.
+    let mut save: Value = serde_json::from_slice(&world.save_json().unwrap()).unwrap();
+    for reg in save["regions"].as_array_mut().unwrap() {
+        if reg["number"] == 2 {
+            let f = reg["runtime"]["runtime"]["factories"]
+                .as_object_mut()
+                .unwrap()
+                .get_mut(&fid.to_string())
+                .unwrap();
+            for feed in f["feeds"].as_array_mut().unwrap() {
+                if feed["material"] == "SulfuricAcid" {
+                    feed.as_object_mut().unwrap().remove("silver_per_kg");
+                }
+            }
+        }
+    }
+    let old_world = World::load_json(&serde_json::to_vec(&save).unwrap()).unwrap();
+    assert!(old_world.region(2).is_ok());
 }

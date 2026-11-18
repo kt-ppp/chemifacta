@@ -125,11 +125,11 @@ func run() -> void:
 	check(int(region.region_info(2).analysis_days) == 2 + 15 and int(region.region_info(3).analysis_days) == 2, "analysis days: 2 + 15 road days from region 2, 2 with a research station")
 	var port_state: Dictionary = sandbox.regional_state(2)
 	check(int(W3.market(port_state, "Na2CO3").population) == 42000, "port market on the city's population")
-	check(is_equal_approx(float(W3.market(port_state, "Na2CO3").demand_kg_per_day), 42000.0 * 3.5 * 2.0 / 365.0) and is_equal_approx(float(W3.market(port_state, "NaCl").demand_kg_per_day), 42000.0 * 11.3 * 1.5 / 365.0), "port demand: population × BAL6 per capita × the port's multipliers")
-	check(is_equal_approx(float(W3.merchant(port_state).export_price_per_kg), 6.8) and float(W3.merchant(port_state).monthly_cap_kg) == 60000.0, "port merchant: 6.8 silver/kg (BAL6: the sea beyond the port), 60 t a month")
-	check(is_equal_approx(float(W3.merchant(home).export_price_per_kg), 9.0 - 10.026 - 1.0) and float(W3.merchant(home).monthly_cap_kg) == 20000.0, "region-1 merchant: 9 - 10.026 - 1 silver/kg (BAL6: road to the port and the sea; does not buy), 20 t")
+	check(is_equal_approx(float(W3.market(port_state, "Na2CO3").demand_kg_per_day), 42000.0 * 0.41 * 2.0 / 365.0) and is_equal_approx(float(W3.market(port_state, "NaCl").demand_kg_per_day), 42000.0 * 11.3 * 1.5 / 365.0), "port demand: population × BAL7b per capita × the port's multipliers")
+	check(is_equal_approx(float(W3.merchant(port_state).export_price_per_kg), 68.54) and float(W3.merchant(port_state).monthly_cap_kg) == 60000.0, "port merchant: 68.54 silver/kg (BAL7b: 70.74 - 1.2 - 1), 60 t a month")
+	check(is_equal_approx(float(W3.merchant(home).export_price_per_kg), 70.74 - 10.026 - 1.0) and float(W3.merchant(home).monthly_cap_kg) == 20000.0, "region-1 merchant: 70.74 - 10.026 - 1 = 59.714 silver/kg (BAL7b), 20 t")
 	var hills: Dictionary = sandbox.regional_state(3)
-	check(is_equal_approx(float(W3.merchant(hills).export_price_per_kg), 9.0 - 15.014 - 1.0) and is_equal_approx(float(W3.market(hills, "Na2CO3").demand_kg_per_day), 28000.0 * 3.5 * 0.5 / 365.0), "hills market and merchant")
+	check(is_equal_approx(float(W3.merchant(hills).export_price_per_kg), 70.74 - 15.014 - 1.0) and is_equal_approx(float(W3.market(hills, "Na2CO3").demand_kg_per_day), 28000.0 * 0.41 * 0.5 / 365.0), "hills market and merchant")
 	await top_bar()
 	if failures > 0: finish(); return
 	await port_map()
@@ -327,7 +327,7 @@ func port_factory() -> void:
 	check(imported.get("ok", false) and int(imported.imported_count) == 0 and imported.recovery_history.any(func(h): return int(h.region) == 2), "port readouts already imported into the research notebook")
 
 
-## Sell at the port: market (port price) and merchant (6.8 silver/kg, 60 t).
+## Sell at the port: market (port price) and merchant (68.54 silver/kg, 60 t).
 func port_sales() -> void:
 	await screen("region")
 	var view: Control = current_scene
@@ -395,8 +395,8 @@ func port_order() -> void:
 	var city_clients: Array = ["saved_text.order.client_salt_guild_city", "saved_text.order.client_glass_guild_city", "saved_text.order.client_soap_guild_city"].map(func(k): return tr(k).format({"city": tr("planet.city.coastal_port")}))
 	check(SavedText.order(order.client) in city_clients and not str(order.client) in city_clients, "the port order's client: a region-numbered original shown with the city name")
 	check(sandbox.accept_order(str(order.id)).get("ok", false), "accept the port order")
-	if W3.warehouse_kg(sandbox, 2) > 0.0 and W3.warehouse_kg(sandbox, 2) < float(order.minimum_mass_kg):
-		check(sandbox.sell("Na2CO3", false, 2).get("ok", false), "clear partial port stock before empty-warehouse check")
+	if W3.warehouse_kg(sandbox, 2) > 0.0:
+		check(sandbox.sell("Na2CO3", false, 2).get("ok", false), "clear existing port stock before empty-warehouse check")
 	await screen("orders")
 	var view: Control = current_scene
 	check(heading(view) == "CHEMIFACTA" + tr("research_notebook.screen_title.separator") + tr("orders.ready.label"), "W3.1 orders heading")
@@ -592,13 +592,11 @@ func far_regions() -> void:
 	check(sandbox.planet_audit().get("balanced", false), "planet balance with six regions")
 
 
-## BAL6 P9: region 1's merchant does not buy, so the SX1 test's merchant sale
-## checks run here at the port's merchant: quote and read-only confirmation,
-## dispatch, in-transit save and restore, settlement at the city, the result
-## wording and the ledger (docs/economy/BAL6.md lists the moved checks).
+## BAL7b: port merchant sale checks (quote, read-only confirmation,
+## dispatch, in-transit save and restore, settlement, wording and ledger).
 func port_merchant_sale(inventory: Node) -> bool:
 	var merchant: Dictionary = sandbox.quote_sale("Na2CO3", true)
-	check(merchant.get("ok", false) and is_equal_approx(float(merchant.base_price_per_kg), 6.8), "merchant quote at 6.8 silver/kg")
+	check(merchant.get("ok", false) and is_equal_approx(float(merchant.base_price_per_kg), 68.54), "merchant quote at 68.54 silver/kg")
 	inventory.refresh()
 	var button := inventory.find_child("WarehouseExport_Na2CO3", true, false) as Button
 	if not check(button != null and not button.disabled and button.text == tr("regional_inventory.refresh.button_2"), "port export merchant action"): return false
@@ -608,8 +606,8 @@ func port_merchant_sale(inventory: Node) -> bool:
 	for index in range(2): await process_frame
 	var export_dialog := inventory.find_child("WarehouseExportConfirmation", true, false) as ConfirmationDialog
 	if not check(export_dialog != null, "export confirmation"): return false
-	check(export_dialog.dialog_text == tr("regional_inventory.sell_export.dialog_dialog_text") % [inventory.Formula.format_formula("Na2CO3", 0), inventory.quantity(float(merchant.mass_kg.value)), "6.8"], "merchant wording at 6.8 silver/kg")
-	check(float(merchant.base_price_per_kg) < 9 and int(sandbox.state().funds) == money and W3.warehouse_kg(sandbox, 2) == mass, "lower export price and read-only confirmation")
+	check(export_dialog.dialog_text == tr("regional_inventory.sell_export.dialog_dialog_text") % [inventory.Formula.format_formula("Na2CO3", 0), inventory.quantity(float(merchant.mass_kg.value)), "68.54"], "merchant wording at 68.54 silver/kg")
+	check(float(merchant.base_price_per_kg) < 70.74 and int(sandbox.state().funds) == money and W3.warehouse_kg(sandbox, 2) == mass, "lower export price and read-only confirmation")
 	await shot("export-confirmation", "sx1")
 	export_dialog.confirmed.emit()
 	for index in range(2): await process_frame

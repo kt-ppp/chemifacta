@@ -22,5 +22,6 @@ minimum_mass_fraction = 0.95
 minimum_mass_kg = 200.0
 quality_condition = "Na2CO3 純度 95% 以上（乾燥物基準）"
 quantity_condition = "数量 200 kg 以上"
+# BAL2 research/demonstration grant (60,000) + market value at 70.74 (200 * 70.74 = 14,148; BAL7b).
 deadline_days = 180
-reward = 61800
+reward = 74148

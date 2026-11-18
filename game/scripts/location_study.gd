@@ -615,7 +615,7 @@ func _build_sensitivity(parent: Node) -> void:
 	var controls := View.column(line)
 	controls.custom_minimum_size.x = 252
 	controls.add_child(View.label(tr("location_study.build_sensitivity.label"), "SectionTitle"))
-	price = View.number(controls,tr("location_study.build_sensitivity.price"),0,200,0.5,0)
+	price = View.number(controls,tr("location_study.build_sensitivity.price"),0,2000,0.01,0)
 	price.name = "LocationAmmoniaPrice"
 	price.custom_minimum_size.x = 92
 	price.value_changed.connect(func(_value): schedule_refresh())

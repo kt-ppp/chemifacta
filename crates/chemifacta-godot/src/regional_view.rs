@@ -156,7 +156,10 @@ pub(crate) fn quote_view(quote: &FactoryQuote, day: u64, region: &Region) -> Val
         "start_day":day+1,"product_kg_per_day":quote.product_kg_per_day});
     // CH1c-2: where a sulfate works would take its acid (codes only).
     if let Some(supply) = quote.acid_supply {
-        view["acid_supply"] = crate::economy_session::acid::acid_supply_code(supply);
+        view["acid_supply"] = crate::economy_session::acid::acid_supply_code_with(
+            supply,
+            crate::economy_session::acid::acid_merchant_price(&quote.feeds),
+        );
     }
     add_intakes(&mut view, quote);
     view
@@ -214,7 +217,10 @@ pub(crate) fn known_quote_view(quote: &KnownFactoryQuote, day: u64, region: &Reg
                 "intake_default_flow_ratio": OperationSettings::bundled().map(|o| o.intake_default_flow_ratio).unwrap_or(2),
             });
             if let Some(supply) = u.acid_supply {
-                view["acid_supply"] = crate::economy_session::acid::acid_supply_code(supply);
+                view["acid_supply"] = crate::economy_session::acid::acid_supply_code_with(
+                    supply,
+                    crate::economy_session::acid::acid_merchant_price(&u.feeds),
+                );
             }
             view
         }
@@ -463,7 +469,12 @@ pub(crate) fn industry_view(
             let acid_supply = runtime
                 .factory_acid_supply(factory.id)
                 .map_err(|e| e.to_string())?
-                .map_or(Value::Null, crate::economy_session::acid::acid_supply_code);
+                .map_or(Value::Null, |supply| {
+                    crate::economy_session::acid::acid_supply_code_with(
+                        supply,
+                        crate::economy_session::acid::acid_merchant_price(&factory.feeds),
+                    )
+                });
             let purification_settings = factory.brine_purification.as_ref().map(|d| d.conditions);
             let purification_active = factory.method.soda_route().is_some_and(|route| {
                 chemifacta_industry::capital::purification_active(route, &factory.soda_settings())

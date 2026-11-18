@@ -1825,7 +1825,9 @@ fn inputs(args: &Args) {
                     let trip = feed.route.cost_microcredits as f64 / 1e6 / t;
                     for (chemical, m) in feed.daily_stock.entries() {
                         let kg = m.0 as f64 / 1e9;
-                        let p = price(feed.material, chemical.formula());
+                        let p = feed
+                            .silver_per_kg
+                            .unwrap_or_else(|| price(feed.material, chemical.formula()));
                         println!(
                             "{site_name},{method},{factor},{size:?},{},{:?},{},{kg:.3},{:.2},{p},{:.1},{km:.2},{trip:.1}",
                             feed.port,
@@ -1903,7 +1905,7 @@ fn quote_feed_breakdown(
             Material::Salt => salt_price,
             Material::Limestone => costs.limestone_per_kg,
             Material::ReducingCarbon | Material::FuelCarbon => costs.carbon_per_kg,
-            Material::SulfuricAcid => costs.sulfuric_acid_per_kg,
+            Material::SulfuricAcid => prices.sulfuric_acid_per_kg,
             Material::Sulfur => costs.sulfur_per_kg,
             Material::Pyrite => costs.pyrite_per_kg,
             Material::Nitre => prices.nitre_per_kg,

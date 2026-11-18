@@ -3,8 +3,8 @@
   "economy": "legacy archive schema2",
   "parts": {
     "planet": [
-      24613657,
-      "64859b087a7ec6aeca222527549367e2e674fab970e79769fdb8b73ff9a4975f"
+      24614750,
+      "4e738ece188994153da9ca6a6a39f09feafb6978e7058fb56166b2417a4b56f5"
     ],
     "planet.config": [
       6197,
@@ -75,16 +75,16 @@
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ],
     "planet.economy": [
-      1725728,
-      "af320a6b6072623da1098da3e8aeb89feb4f0828279e9e8c3b5ec7c77c6bc789"
+      1726736,
+      "86eb3d237ef5d8a932893b11cd7456836ba5f4bd6116d7e1b1a35399dda19e9f"
     ],
     "planet.economy.commands": [
-      817287,
-      "80e0b301c007dfc25b22dc31626cb4f4a6e3dbbd42b9c1ad5ee82f2da3497eda"
+      817786,
+      "ccb4c3f41fd3b46336a3efd94ac9d7f2b246e163680f51d32241b28b6dd164f8"
     ],
     "planet.economy.config": [
-      1795,
-      "45708fe3cec5ab2592f43859d78c33314acd0d188cb71617174e2e448c91f2de"
+      1855,
+      "0d569c1b56c80b97d82d41fa818e3faf67a2b54f5314abc2be1ac173be6e7a08"
     ],
     "planet.economy.config.days_per_month": [
       2,
@@ -99,8 +99,8 @@
       "ad57366865126e55649ecb23ae1d48887544976efea46a48eb5d85a6eeb4d306"
     ],
     "planet.economy.config.market": [
-      328,
-      "68d326084aae7f24b84d5e06f40d79d465a7156676625b3ca557c44660ae5336"
+      329,
+      "4f3a654735a1f44fd666e1e85eaff7b9fd3324ccedb0c6501b532a1f06cd41c9"
     ],
     "planet.economy.config.market.days_per_year": [
       3,
@@ -127,32 +127,32 @@
       "8527a891e224136950ff32ca212b45bc93f69fbb801c3b1ebedac52775f99e61"
     ],
     "planet.economy.config.market.products": [
-      143,
-      "68ec165baab15907c94b3e72f7602655ffa162931afc031e23eb3c9db8bd89fd"
+      144,
+      "33271fb980eb3165e84ba4ea53bd9d5639d5cf2fa97f05b5e9ce30c12bbc21cd"
     ],
     "planet.economy.config.market.steady_reference_price": [
       4,
       "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     ],
     "planet.economy.config.market_prices": [
-      128,
-      "87aff062e0b98a49fab46531ce985d37fc30d2604add612fbd09429975be956e"
+      132,
+      "7b2180df19990c2d94d5e27d5fb6aa413005e52d6c1ab37d6eb39c91943206d2"
     ],
     "planet.economy.config.market_transport_days": [
       1,
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ],
     "planet.economy.config.operating_prices": [
-      527,
-      "15fcf0e98a0d10b19499d061633376880db8651ffd5c536b8683a2fa63527448"
+      530,
+      "6c2bf5081ee6683226019a3ecf519f1926b02061f934f34560a9a659490c1300"
     ],
     "planet.economy.config.provisional_note": [
       62,
       "034f25dec99aee4a0921ada110ece3815c63c8d3664d5f91c8ceae45c3b9265d"
     ],
     "planet.economy.config.reagent_prices": [
-      505,
-      "b6babf923c477c098eda843b8548fd72a60801c8881f776311a510c8d956b486"
+      557,
+      "82cc06dcac79d04d76171c938dedfe70c30b2dfd40c727c2f5e88654aa150238"
     ],
     "planet.economy.config.schema_version": [
       1,
@@ -168,7 +168,7 @@
     ],
     "planet.economy.definitions": [
       1061,
-      "36904116fa5cd58fc2af0fff88c9ea6ea627381a5de1ef751d18dde9c9c99af4"
+      "e0597813dd542a182c0f3f44090e84845cf5e683d16869ded6c6772cfe148f55"
     ],
     "planet.economy.schema_version": [
       1,
@@ -179,20 +179,20 @@
       "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918"
     ],
     "planet.economy.state": [
-      905509,
-      "a058359730cac3765047226e36c21825da92b65a14b442ca52cd5d9a1ec5faac"
+      905958,
+      "b53ba23479768831e875021eb48b2fb5bd49cdfa44ab3320b6b9212b4abeaaa1"
     ],
     "planet.economy.state.cities": [
-      3669,
-      "b3e40d297f966ad5ec74b68dd2550f30d61aa30cf9cf7c776a0b09e660898c60"
+      3880,
+      "baf71eb68ee935e412d81133e4e5b599e9a9bb9bac95a8c06408e01045b93be9"
     ],
     "planet.economy.state.cities.2": [
-      725,
-      "f9e8617af477ab7f8988226d40719f50e65af37e4cb7ad94c96d437a8e4d4788"
+      776,
+      "61148a960d3ef87fb97001f292e2d73bf3065b95d7ae5f6c2c95d7808d95a4c8"
     ],
     "planet.economy.state.cities.2.exports": [
-      195,
-      "3b332fd71cb9426f3a9c46b82c629d27098af999a77e13d2ce5560b138e70034"
+      197,
+      "9721e210d0e03e10cb5121dbedf3d220bae1595f563a450956a04affbbcf76da"
     ],
     "planet.economy.state.cities.2.exports.committed": [
       2,
@@ -203,28 +203,28 @@
       "8e612bd1f5d132a339575b8dafb7842c64614e56bcf3d5ab65a0bc4b34329407"
     ],
     "planet.economy.state.cities.2.exports.settings": [
-      145,
-      "1fc77ac71fe7d165009057831ccbdce7619c5f79f43420d678835ffe1c0cd11c"
+      147,
+      "87fc52cb4cb7cf873d14481c57acd873701b84dbc4193f2551ce386e4cad28a4"
     ],
     "planet.economy.state.cities.2.exports.settings.products": [
-      132,
-      "21cf55f51c7a9452da96766a9ab8312a2e63c9eea406c24de7b1ff19d490f91c"
+      134,
+      "65ad7274b73fda977114bdc5c33a4bd43ed40bf115f2084106b7e3480bbd38d6"
     ],
     "planet.economy.state.cities.2.settings": [
-      354,
-      "226763a065d20ba48e488305c7552455993745662b010d4c6f939b502374da44"
+      403,
+      "700ee0c12a05e3080ef6ba7a9cf294e242c99e77247671b053113dba4cae3732"
     ],
     "planet.economy.state.cities.2.settings.demand_multipliers": [
       118,
       "2f53f152137d37130f7c37c63b6be3f65a7ea1f242f6679f42b140d1e54b5814"
     ],
     "planet.economy.state.cities.2.settings.exports": [
-      145,
-      "1fc77ac71fe7d165009057831ccbdce7619c5f79f43420d678835ffe1c0cd11c"
+      147,
+      "87fc52cb4cb7cf873d14481c57acd873701b84dbc4193f2551ce386e4cad28a4"
     ],
     "planet.economy.state.cities.2.settings.exports.products": [
-      132,
-      "21cf55f51c7a9452da96766a9ab8312a2e63c9eea406c24de7b1ff19d490f91c"
+      134,
+      "65ad7274b73fda977114bdc5c33a4bd43ed40bf115f2084106b7e3480bbd38d6"
     ],
     "planet.economy.state.cities.2.settings.population": [
       5,
@@ -233,6 +233,10 @@
     "planet.economy.state.cities.2.settings.salt_price_per_kg": [
       17,
       "96aff2a41b34be733ebf52f29cfc94d5d1defae47e00628e4d7b62aa74bbcebc"
+    ],
+    "planet.economy.state.cities.2.settings.sulfuric_acid_price_per_kg": [
+      17,
+      "2173a2cb8a4b77b26f8c1239dca8254698b1d3833b0c0684cbdd34fc3f9d1e21"
     ],
     "planet.economy.state.cities.2.supply": [
       142,
@@ -275,12 +279,12 @@
       "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7"
     ],
     "planet.economy.state.cities.3": [
-      730,
-      "a0e90ee96e03c711259733f8eb5acfdf706f206c0e29674d6fdd5865eee3547d"
+      769,
+      "074ada706494afc0eea062f21ef768a964a458373f4bb8dd26b248d7939a77c5"
     ],
     "planet.economy.state.cities.3.exports": [
-      198,
-      "8598ec88de23fb3b8b46f3f9a8cc462335146f76e84d56e21deb0f130fc04c65"
+      200,
+      "7128bccd8d20ce092d4b1d29e4df7298b229bf1a02aa2875d6a7c46623ae1405"
     ],
     "planet.economy.state.cities.3.exports.committed": [
       2,
@@ -291,28 +295,28 @@
       "8e612bd1f5d132a339575b8dafb7842c64614e56bcf3d5ab65a0bc4b34329407"
     ],
     "planet.economy.state.cities.3.exports.settings": [
-      148,
-      "f870d2b2640dcff5d292426ce3843017c05f72e8d615a7c20a8310db0edfd934"
+      150,
+      "d2baa3251ee027faf4c00fe6bc1e1eb386902ef5f4a23937bdd6858c0e62aecd"
     ],
     "planet.economy.state.cities.3.exports.settings.products": [
-      135,
-      "a6e0862d78e67ceb785de8a8fb0a12a2c7e0105dc3538c99ec933f8bf7369468"
+      137,
+      "27975eaf03a851554957f9ccf4230e86fd064dffe561e2e9eff643257408a27c"
     ],
     "planet.economy.state.cities.3.settings": [
-      356,
-      "78947ca7f0473540cc2d4ff42b6e036c13feae23281f2b1aa84fb0a3337fc7d6"
+      393,
+      "26bef832fce8ddfdf55adb81782226c1576c1bb3ebacea1cd170ac9623f2ea3b"
     ],
     "planet.economy.state.cities.3.settings.demand_multipliers": [
       118,
       "724538fd5112dc0aabac123be1b54e59b58fde2d41a4f9158d23c5c6356805b0"
     ],
     "planet.economy.state.cities.3.settings.exports": [
-      148,
-      "f870d2b2640dcff5d292426ce3843017c05f72e8d615a7c20a8310db0edfd934"
+      150,
+      "d2baa3251ee027faf4c00fe6bc1e1eb386902ef5f4a23937bdd6858c0e62aecd"
     ],
     "planet.economy.state.cities.3.settings.exports.products": [
-      135,
-      "a6e0862d78e67ceb785de8a8fb0a12a2c7e0105dc3538c99ec933f8bf7369468"
+      137,
+      "27975eaf03a851554957f9ccf4230e86fd064dffe561e2e9eff643257408a27c"
     ],
     "planet.economy.state.cities.3.settings.population": [
       5,
@@ -321,6 +325,10 @@
     "planet.economy.state.cities.3.settings.salt_price_per_kg": [
       16,
       "8d82e63725d099dc81a6db36b469cb96632d7a1549acdc3e866fb7c584a28a25"
+    ],
+    "planet.economy.state.cities.3.settings.sulfuric_acid_price_per_kg": [
+      5,
+      "b4e8ff0d465289bc10c3d5681e48e67bdb7815fbfa9ca514aafb83b968eda65b"
     ],
     "planet.economy.state.cities.3.supply": [
       142,
@@ -363,12 +371,12 @@
       "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7"
     ],
     "planet.economy.state.cities.4": [
-      731,
-      "ea7c2a85c7a78feddb6e9ed8cae2cfd53e62114e2401ae39585f2b3cc9c6cd8f"
+      770,
+      "da7f4d9890d3f5ff6aaf112bb1f7661e3da1d4fd8047626c09105d8e2c4d18c5"
     ],
     "planet.economy.state.cities.4.exports": [
-      198,
-      "1444ee2e3aea7e1054ac0f54eb736a012b52aea72b01fdc9599783f1d5d05633"
+      200,
+      "61b9ba6b50705b272f8953c889d7306c2981f65fffda2ba55951faae4ae41dae"
     ],
     "planet.economy.state.cities.4.exports.committed": [
       2,
@@ -379,28 +387,28 @@
       "8e612bd1f5d132a339575b8dafb7842c64614e56bcf3d5ab65a0bc4b34329407"
     ],
     "planet.economy.state.cities.4.exports.settings": [
-      148,
-      "76db1c108ca4a61461897f3f683cbdc848375d63dbbd27f9a2ae30762557be7c"
+      150,
+      "0c80121710c03c8514e95e174f09777f0719731c8570c634066f346814c11f42"
     ],
     "planet.economy.state.cities.4.exports.settings.products": [
-      135,
-      "844ea922f4ded04d101738d7b46435e4f2181a1417210f41f1d261255ddadebd"
+      137,
+      "b9884b743486fc8722f7af16b48f023f4f046f3e07188c445f6cbfa5c90d3163"
     ],
     "planet.economy.state.cities.4.settings": [
-      357,
-      "7ffae0c2d9000503fe8f2ee0560ee22bc27dc43c20988c1dbed3e7ff41754b63"
+      394,
+      "e3692d58d43c615f360e54a065ba4fe1f2fe07cbe53e718ed8aa15cbc2933b63"
     ],
     "planet.economy.state.cities.4.settings.demand_multipliers": [
       118,
       "267a74196e28bd8b6636dcfd550eec3c29c494916e80cbf0669bde4697a03170"
     ],
     "planet.economy.state.cities.4.settings.exports": [
-      148,
-      "76db1c108ca4a61461897f3f683cbdc848375d63dbbd27f9a2ae30762557be7c"
+      150,
+      "0c80121710c03c8514e95e174f09777f0719731c8570c634066f346814c11f42"
     ],
     "planet.economy.state.cities.4.settings.exports.products": [
-      135,
-      "844ea922f4ded04d101738d7b46435e4f2181a1417210f41f1d261255ddadebd"
+      137,
+      "b9884b743486fc8722f7af16b48f023f4f046f3e07188c445f6cbfa5c90d3163"
     ],
     "planet.economy.state.cities.4.settings.population": [
       4,
@@ -409,6 +417,10 @@
     "planet.economy.state.cities.4.settings.salt_price_per_kg": [
       18,
       "25c32d6cd6322c621cedc93da7a59f36c53ad1337604b934de4bd72197d8c2b7"
+    ],
+    "planet.economy.state.cities.4.settings.sulfuric_acid_price_per_kg": [
+      5,
+      "b4e8ff0d465289bc10c3d5681e48e67bdb7815fbfa9ca514aafb83b968eda65b"
     ],
     "planet.economy.state.cities.4.supply": [
       142,
@@ -451,12 +463,12 @@
       "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7"
     ],
     "planet.economy.state.cities.5": [
-      726,
-      "553f781c1c586b88a370ba82c1fc76b4b4121d140bf7d6f6712cdd81b941031d"
+      767,
+      "b3881cb37985fa36b7d5a04d96359a00fea493cbed8c28b0f46e479a98a1fe48"
     ],
     "planet.economy.state.cities.5.exports": [
-      195,
-      "8455fb9acbd44f49c71c932fb51b5bb83ef90506e5f4a70e62437b6ce830fee0"
+      197,
+      "6f5cde905b61bfd169af82581ef7fb05d6649a52ee080532d6be9e44c6e9909c"
     ],
     "planet.economy.state.cities.5.exports.committed": [
       2,
@@ -467,28 +479,28 @@
       "8e612bd1f5d132a339575b8dafb7842c64614e56bcf3d5ab65a0bc4b34329407"
     ],
     "planet.economy.state.cities.5.exports.settings": [
-      145,
-      "4f177e3d822ad808ab9e7672b56666bb8d67b6d81bb1ff12e4eed0e06f869103"
+      147,
+      "a348a4d6c6d151eb2d2ec1b95bcf7b10c4de946ceaf1ea4d67821ebec47f0275"
     ],
     "planet.economy.state.cities.5.exports.settings.products": [
-      132,
-      "ee0a947f6e1e095c8c94c7c2048fd26886d141e670597329801d2ddb802c28a4"
+      134,
+      "f4fdbd6aa8912ab9ac7cb24d2f24f63f85879460dfae05b052309ca5f761b4df"
     ],
     "planet.economy.state.cities.5.settings": [
-      355,
-      "1990990862b629152e3f395ceef7ebbb20694405186318497922891b4781b78f"
+      394,
+      "4329b94df208ad127762625352ff419501595fdf910a1ff562c3f3e07b112140"
     ],
     "planet.economy.state.cities.5.settings.demand_multipliers": [
       118,
       "fec745dd6d516a5ce8154c65a22c7d73492a5613b32b5b3f7169bd42634336d2"
     ],
     "planet.economy.state.cities.5.settings.exports": [
-      145,
-      "4f177e3d822ad808ab9e7672b56666bb8d67b6d81bb1ff12e4eed0e06f869103"
+      147,
+      "a348a4d6c6d151eb2d2ec1b95bcf7b10c4de946ceaf1ea4d67821ebec47f0275"
     ],
     "planet.economy.state.cities.5.settings.exports.products": [
-      132,
-      "ee0a947f6e1e095c8c94c7c2048fd26886d141e670597329801d2ddb802c28a4"
+      134,
+      "f4fdbd6aa8912ab9ac7cb24d2f24f63f85879460dfae05b052309ca5f761b4df"
     ],
     "planet.economy.state.cities.5.settings.population": [
       6,
@@ -497,6 +509,10 @@
     "planet.economy.state.cities.5.settings.salt_price_per_kg": [
       17,
       "87393036898e85e2b9dfd9affaa942307b155405aed0108d8c9a3e57c1a10697"
+    ],
+    "planet.economy.state.cities.5.settings.sulfuric_acid_price_per_kg": [
+      7,
+      "4287cf8c76c9fc9cb00a5e83b2d7afae12ed6d1628d448ca73b60bf980fb5482"
     ],
     "planet.economy.state.cities.5.supply": [
       142,
@@ -539,12 +555,12 @@
       "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7"
     ],
     "planet.economy.state.cities.6": [
-      731,
-      "20f7ffa51cc08bc3be480fb6c73b1309c05f769484f17ee7c0e6924526d5d5fa"
+      772,
+      "74713a310527b0bebe9092ee1a21dc283bf823ce69848d3f7cb0ad85a0d57873"
     ],
     "planet.economy.state.cities.6.exports": [
-      198,
-      "5e6205d36451277d33ffd7048416a0094b474713790732cbf65cc4024fa720cf"
+      200,
+      "b2a9d66d7a2b4620b16d669e2855a31e540433e48e2426f0f2fec60cccc093a0"
     ],
     "planet.economy.state.cities.6.exports.committed": [
       2,
@@ -555,28 +571,28 @@
       "8e612bd1f5d132a339575b8dafb7842c64614e56bcf3d5ab65a0bc4b34329407"
     ],
     "planet.economy.state.cities.6.exports.settings": [
-      148,
-      "112191d4d4c163c88c1cbc89273ca18d1a2618ec07382a6f234305edb9c8bce1"
+      150,
+      "573165a54bed329fb81c00fc48f676f8081e4d6d471b6c974c22b9a6d1f7e82a"
     ],
     "planet.economy.state.cities.6.exports.settings.products": [
-      135,
-      "305da8b79b43f35dd05c1a6b9286e83d4ea20ef64e9c2b7fb225849a2d246c2f"
+      137,
+      "0fefb8f7d6670e418e9f2ce21a7a22809512c6858541db46a56513a2eec7d6c6"
     ],
     "planet.economy.state.cities.6.settings": [
-      357,
-      "7e77e11e82ff9d8f2c58d8f2f1fa0382728d53e735e64e724e2f3b31b01234d6"
+      396,
+      "d90ffee6524d3c254c30ecc68e38f8fbeb382f3be0f9e33bb954147a37c47b4f"
     ],
     "planet.economy.state.cities.6.settings.demand_multipliers": [
       118,
       "c1275920ac6182fb04262e2845c9ee8fa4d41c295dae1de00630ab9a810e6a0b"
     ],
     "planet.economy.state.cities.6.settings.exports": [
-      148,
-      "112191d4d4c163c88c1cbc89273ca18d1a2618ec07382a6f234305edb9c8bce1"
+      150,
+      "573165a54bed329fb81c00fc48f676f8081e4d6d471b6c974c22b9a6d1f7e82a"
     ],
     "planet.economy.state.cities.6.settings.exports.products": [
-      135,
-      "305da8b79b43f35dd05c1a6b9286e83d4ea20ef64e9c2b7fb225849a2d246c2f"
+      137,
+      "0fefb8f7d6670e418e9f2ce21a7a22809512c6858541db46a56513a2eec7d6c6"
     ],
     "planet.economy.state.cities.6.settings.population": [
       5,
@@ -585,6 +601,10 @@
     "planet.economy.state.cities.6.settings.salt_price_per_kg": [
       17,
       "c4edc26d08adb5d97864ff160e101def0e780d30d15daec301e96d4e82004d06"
+    ],
+    "planet.economy.state.cities.6.settings.sulfuric_acid_price_per_kg": [
+      7,
+      "48db56750e5a1474fdc7d9d6632b771c6343e8b55880a28553aaa4daa8f7cc3f"
     ],
     "planet.economy.state.cities.6.supply": [
       142,
@@ -632,7 +652,7 @@
     ],
     "planet.economy.state.funds": [
       8,
-      "fb90f9ab45826c33bf94b69eaca015bc9a077e6b4952e6acf333b52c33b07990"
+      "0dde5cdb39513f1e39cdbf0d27bec5dcc7961a444fea94f461cda901d42f1d95"
     ],
     "planet.economy.state.generator": [
       36,
@@ -648,15 +668,15 @@
     ],
     "planet.economy.state.gross_expenses": [
       7,
-      "7126d131acea6fdac63a4d7cd1a584f1ca70e42da99a1c345a6dc2b004641cb7"
+      "1d6e4e4cc80f18124ad2c666f4e02ddd2b68551fb1c6c23745024d1546a147e5"
     ],
     "planet.economy.state.gross_income": [
       9,
       "e59bbea6227c578f97fc467bc62dc3407d4885693d74e6e970f6cab44158fef4"
     ],
     "planet.economy.state.ledger": [
-      803799,
-      "db5ea1c8a2944d1ebdf22b42b3ec910836c840621f5ac9345c592eae801d2108"
+      804097,
+      "7fef0224030a5ab0f2a266f308e74920a7d78e8e919068676a53dc13c725f5a0"
     ],
     "planet.economy.state.market": [
       172,
@@ -707,8 +727,8 @@
       "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7"
     ],
     "planet.economy.state.orders": [
-      97683,
-      "4c130f807e5a8c0d7ebd05a3eb8a6a2a6c5a54e093a33ba7357a6faf523d7352"
+      97623,
+      "1a4b9658340770d96f18ecd682f07e25d90a89978a56ae12ec0ac204fe68b869"
     ],
     "planet.economy.state.pending_sales": [
       2,
@@ -963,24 +983,24 @@
       "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
     ],
     "planet.regions": [
-      22880024,
-      "23df2fe7896bba2a4360b09053af98d1137070cae9718033e93be65eab8cb4ec"
+      22880109,
+      "39414465aa1f2af2abeac938bbb07cc778d295ebf2e991a6b8240f3bbb167c81"
     ],
     "planet.regions.1": [
-      3994114,
-      "0b7888193d03c2fbd0331b2a7e636e66e217dc88700b8bc53b679218a9f2bc68"
+      3994139,
+      "fc3e521f52697573add613275d76c8a00a59a75ceb95d3e8df1699bff1a8ae6a"
     ],
     "planet.regions.1.number": [
       1,
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ],
     "planet.regions.1.runtime": [
-      2923976,
-      "82bb1b2787a5f97253a344a641d225186f65ad6b431c0a2f442efc5aba52bfeb"
+      2924001,
+      "5883d2fb133c71f4c28d2242b714ef18ad98e290b75689bc2fcc20b65c281491"
     ],
     "planet.regions.1.runtime.runtime": [
-      2923952,
-      "0b7aeeb7da5fcbad5f252e15b430d4f42279782b8960bd8073d9f6dada976069"
+      2923977,
+      "0997b34aa0b311aea895eb6242889f59a138daecfb654eaa4fe8c24a505f6ccc"
     ],
     "planet.regions.1.runtime.runtime.day": [
       3,
@@ -1071,12 +1091,12 @@
       "0788d388a45dab9821df9698842febd80f098e68d9bba7f4fc5e42d53ce5f588"
     ],
     "planet.regions.1.runtime.runtime.factories": [
-      39944,
-      "ca24900738f0e7b26a8defe0954b301c01fe43f8515e942a85fc6cc740eb87ac"
+      39969,
+      "bebe53343ae2b285015bd598bc35bb9488f1d48ef7b0f2d451f50d5ebb03c2f2"
     ],
     "planet.regions.1.runtime.runtime.factories.2": [
-      14647,
-      "1dad490b59ce2c5409e789f50611a1eadee1fc228a0592f3f2ece028545a3421"
+      14648,
+      "b050b208f6add552647b0b6eaa1e4e54552429e01e7de07d9a75d9955f36e297"
     ],
     "planet.regions.1.runtime.runtime.factories.2.brine_purification": [
       699,
@@ -1175,8 +1195,8 @@
       "ca36341f944601f29cf9f0087cd3a8f529b26b25920eb44ad5059eb78cb7fae0"
     ],
     "planet.regions.1.runtime.runtime.factories.2.operating_silver_per_day": [
-      3,
-      "8b5551ea922dd24625c45051c64adb50fdff91fecdf5327a02c7b0be3933965e"
+      4,
+      "0fe39b99b379952df916ed88c169ec63757291bf0c3db2881a4e0e9bf84b1463"
     ],
     "planet.regions.1.runtime.runtime.factories.2.outputs": [
       2199,
@@ -1279,8 +1299,8 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.1.runtime.runtime.factories.4": [
-      10634,
-      "c2bf755b4b203d82e8a4455731b85d2ada9263cebc4c8ca30b16afe94327acc9"
+      10657,
+      "fcfdc67c1059d913dc18c9defad580051eeb0511ed1e9b25d63ed2281368ede3"
     ],
     "planet.regions.1.runtime.runtime.factories.4.byproducts": [
       2,
@@ -1343,8 +1363,8 @@
       "b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569"
     ],
     "planet.regions.1.runtime.runtime.factories.4.feeds": [
-      7349,
-      "6448dde83c38a50b2f1f8c9fbaf4024003847ef07c45a16d8b5135e73559538a"
+      7371,
+      "90909a1c6d9bfd59516d68c7a71f55e9946669b84a6143b7801cf44e62337779"
     ],
     "planet.regions.1.runtime.runtime.factories.4.id": [
       1,
@@ -1355,8 +1375,8 @@
       "b2f61d926a1a2765a566f266ae4aa2be45e61ddad551af6cb9e657c438ebb912"
     ],
     "planet.regions.1.runtime.runtime.factories.4.operating_silver_per_day": [
-      3,
-      "23c5910b8b10cfa86e40099cf01e5c2b36f4dd0a903f0c60e5517ea177f4d390"
+      4,
+      "ac3d60f67cb8e0f43595e1875fb4566f43ecb54427a1057345c4024533c17992"
     ],
     "planet.regions.1.runtime.runtime.factories.4.outputs": [
       1560,
@@ -1463,8 +1483,8 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.1.runtime.runtime.factories.6": [
-      14647,
-      "2af017bab5fdaeebfdcbdcab4c59a8f8aea8df27142d5c8b1d4a1dc0c2463817"
+      14648,
+      "9feb7f72438881ebd0cf455ef947f69012a835c8ad9b2be41e73789e37ca90ba"
     ],
     "planet.regions.1.runtime.runtime.factories.6.brine_purification": [
       699,
@@ -1563,8 +1583,8 @@
       "ca36341f944601f29cf9f0087cd3a8f529b26b25920eb44ad5059eb78cb7fae0"
     ],
     "planet.regions.1.runtime.runtime.factories.6.operating_silver_per_day": [
-      3,
-      "8b5551ea922dd24625c45051c64adb50fdff91fecdf5327a02c7b0be3933965e"
+      4,
+      "0fe39b99b379952df916ed88c169ec63757291bf0c3db2881a4e0e9bf84b1463"
     ],
     "planet.regions.1.runtime.runtime.factories.6.outputs": [
       2199,
@@ -1991,20 +2011,20 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.2": [
-      3325167,
-      "0e5cdd6a92eaf0566af2396f8d06fcbf074aaca88118efc78363c06751b187b6"
+      3325203,
+      "de7dab010a0cd8a9d8c04c9f3d2ce02b0bca293cce6a4d8af34d616c269860f6"
     ],
     "planet.regions.2.number": [
       1,
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.2.runtime": [
-      2190395,
-      "0ba796c6732fe3c5f09344104b1bd751efab857bca786771ae6e63d3eac79536"
+      2190431,
+      "ca01ebdf2b6a86e589b883a91fa7ef1bde31239815a32ee5537ede5bca268910"
     ],
     "planet.regions.2.runtime.runtime": [
-      2190371,
-      "e0a491b9cfcf58db321cd7258277fffdb5065b3d2272c286cfa5d35141e8e278"
+      2190407,
+      "74a2079e31b4e2917cc1bd6a58884550c2728089e18168280dba4db4ed3d2a83"
     ],
     "planet.regions.2.runtime.runtime.day": [
       3,
@@ -2095,12 +2115,12 @@
       "2de19d007817bb71361d161eba0b7fae1999f2251c6671621f86a9b885b18acb"
     ],
     "planet.regions.2.runtime.runtime.factories": [
-      50325,
-      "e9b5db46242e2254b8bac851cddde42fdec091bc4a06f643032827d4b9e3cb0c"
+      50361,
+      "a8c57f8112c544eca4aac168257904a619aba8e5f5b357a9d161e09a30e02c85"
     ],
     "planet.regions.2.runtime.runtime.factories.2": [
-      18236,
-      "8794697bdde1a271793e1b14f977c92b8a4d47f95d08bf6ea17d7f38c6ba6d1a"
+      18237,
+      "83c58e5a52c4abb383c986d36f4fc3efb6e7c6a1ddaa505a95bdb2a8b4f91102"
     ],
     "planet.regions.2.runtime.runtime.factories.2.brine_purification": [
       588,
@@ -2199,8 +2219,8 @@
       "ca36341f944601f29cf9f0087cd3a8f529b26b25920eb44ad5059eb78cb7fae0"
     ],
     "planet.regions.2.runtime.runtime.factories.2.operating_silver_per_day": [
-      3,
-      "eb0c9cdc0862653468dacc6a876a0c40e9d642c50f798bae1162fe27f18d482c"
+      4,
+      "ec216fb204db213fecf8a4a72363a84fc97d5d1e3ec362eaf42a69ce6a025e16"
     ],
     "planet.regions.2.runtime.runtime.factories.2.outputs": [
       2332,
@@ -2303,8 +2323,8 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.2.runtime.runtime.factories.4": [
-      13837,
-      "9fbfe11f8dede89c38d0627341bac13dffe7ea6d58fbccd48ee55f37e5d6fc12"
+      13871,
+      "d2c688e5eee1dffe52105f870d3df953aac0880624f3bc100b662b6ffc6bcc43"
     ],
     "planet.regions.2.runtime.runtime.factories.4.byproducts": [
       2,
@@ -2367,8 +2387,8 @@
       "b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569"
     ],
     "planet.regions.2.runtime.runtime.factories.4.feeds": [
-      10620,
-      "71f2685d5f712ce20717c08dfc2627a450da20a948fe050426c16d8516538c1d"
+      10654,
+      "60c5fec282b2bd44e92ea565a5b10e9259421e9a5917f8a4824b8e89e9000e9c"
     ],
     "planet.regions.2.runtime.runtime.factories.4.id": [
       1,
@@ -2380,7 +2400,7 @@
     ],
     "planet.regions.2.runtime.runtime.factories.4.operating_silver_per_day": [
       4,
-      "be1722b1d104ffb2753260682954754d9757b986013823c5df20f28e0f74e655"
+      "f0e867fbba2d89a7978e7f4d526ef539f6882c9628c0cee936a21514897c6eea"
     ],
     "planet.regions.2.runtime.runtime.factories.4.outputs": [
       1626,
@@ -2487,8 +2507,8 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.2.runtime.runtime.factories.6": [
-      18236,
-      "2bc6143faebaac2abfbce4225567e6adba95bdc37037996659784a4a38729361"
+      18237,
+      "4923bcc7bf7a965bd88bd045a63fa6c05e38c95bf6e8f3a69ca497dc7636ace8"
     ],
     "planet.regions.2.runtime.runtime.factories.6.brine_purification": [
       588,
@@ -2587,8 +2607,8 @@
       "ca36341f944601f29cf9f0087cd3a8f529b26b25920eb44ad5059eb78cb7fae0"
     ],
     "planet.regions.2.runtime.runtime.factories.6.operating_silver_per_day": [
-      3,
-      "eb0c9cdc0862653468dacc6a876a0c40e9d642c50f798bae1162fe27f18d482c"
+      4,
+      "ec216fb204db213fecf8a4a72363a84fc97d5d1e3ec362eaf42a69ce6a025e16"
     ],
     "planet.regions.2.runtime.runtime.factories.6.outputs": [
       2332,
@@ -3295,20 +3315,20 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.3": [
-      4068586,
-      "57496f38fb71557877d935828a2ddaeaa901b80ba4c82ae8b0dadbacca007a90"
+      4068610,
+      "6eb0c3c7b08c39c53d0aff9081f200bac8f633f8c5fe741bbc1053cbc5e82d86"
     ],
     "planet.regions.3.number": [
       1,
       "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
     ],
     "planet.regions.3.runtime": [
-      2906962,
-      "be2eeb539b2baddff3648dd7434a958199ae2f64d73f91fb8730e51cc49ce9d5"
+      2906986,
+      "fe31d80a3911d1d58b034b86b9f9c5bfce6e0bff3a1e75a047d9a8fcf7b852ab"
     ],
     "planet.regions.3.runtime.runtime": [
-      2906938,
-      "c6210e77888bb999f9e0e0912527e99175b2365117c5e35cbe07a92329da954e"
+      2906962,
+      "9e987048ed0af348115cd1afbccc07ed6c3fd2ddf7fea020cde6a62132fcba22"
     ],
     "planet.regions.3.runtime.runtime.day": [
       3,
@@ -3399,12 +3419,12 @@
       "9cd356775451fbe3cf5f3fd223acef8a96632e251576f881843206095625966b"
     ],
     "planet.regions.3.runtime.runtime.factories": [
-      40100,
-      "7fc404c61796f800fad840fea5d578b41098260be7af0f6b3e1baf7f3b66d4d5"
+      40124,
+      "1ebf8d258621f018b03abb4b9ac9184ebe9c3e70bd5ce8c6f8e4d2549b70319d"
     ],
     "planet.regions.3.runtime.runtime.factories.2": [
-      14720,
-      "6e6eb9aa139761405b5171e281141cbf657454c85bb2f099417e55d64871ac77"
+      14721,
+      "4b2a5a59955f504b793e45cc57daab20ccc1ea8c56504ebdc0747522cbbc0b87"
     ],
     "planet.regions.3.runtime.runtime.factories.2.brine_purification": [
       763,
@@ -3503,8 +3523,8 @@
       "ca36341f944601f29cf9f0087cd3a8f529b26b25920eb44ad5059eb78cb7fae0"
     ],
     "planet.regions.3.runtime.runtime.factories.2.operating_silver_per_day": [
-      3,
-      "f1916530dae6514fd8ba7c17eadab5ba6739cbd9190b7f967adbe8744748c539"
+      4,
+      "40367c3cc999a9f9e951a1d33211545b84b2d5a63933b0020433000c3bb410fb"
     ],
     "planet.regions.3.runtime.runtime.factories.2.outputs": [
       2260,
@@ -3607,8 +3627,8 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.3.runtime.runtime.factories.4": [
-      10644,
-      "91281e149cac6b9bbe6c4891231e4dc53ca3fc1eb5c5edf66895573d3aa4a860"
+      10666,
+      "3562f4d1224015b48cfef6fe361b15f3cf2f1ccf6027c8824c37875fd1e95e5b"
     ],
     "planet.regions.3.runtime.runtime.factories.4.byproducts": [
       2,
@@ -3671,8 +3691,8 @@
       "b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569"
     ],
     "planet.regions.3.runtime.runtime.factories.4.feeds": [
-      7358,
-      "a79e4d642fb7c834bb6043948bf2fd0b8eca6f15ae1661ee5cc034a148e903ab"
+      7380,
+      "b873749e3028aa6ba16d7077271e6027b8a9dbaeb4f0e60c75d749ab647c21d5"
     ],
     "planet.regions.3.runtime.runtime.factories.4.id": [
       1,
@@ -3684,7 +3704,7 @@
     ],
     "planet.regions.3.runtime.runtime.factories.4.operating_silver_per_day": [
       4,
-      "b6602f58690ca41488e97cd28153671356747c951c55541b6c8d8b8493eb7143"
+      "d9f0773a5c224b3148e4232100190f1269373b30e042914c9b3698cb99075e30"
     ],
     "planet.regions.3.runtime.runtime.factories.4.outputs": [
       1560,
@@ -3791,8 +3811,8 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.3.runtime.runtime.factories.6": [
-      14720,
-      "99a20b00bfcfaa23ac65036eff6f1a3ff0ccaa1f50b33062c5b0ec271b41c7d1"
+      14721,
+      "d82db3c0a55ab8a9356b928f1f2a43886b3de2e3dd48634a12cfab6dca0530f7"
     ],
     "planet.regions.3.runtime.runtime.factories.6.brine_purification": [
       763,
@@ -3891,8 +3911,8 @@
       "ca36341f944601f29cf9f0087cd3a8f529b26b25920eb44ad5059eb78cb7fae0"
     ],
     "planet.regions.3.runtime.runtime.factories.6.operating_silver_per_day": [
-      3,
-      "f1916530dae6514fd8ba7c17eadab5ba6739cbd9190b7f967adbe8744748c539"
+      4,
+      "40367c3cc999a9f9e951a1d33211545b84b2d5a63933b0020433000c3bb410fb"
     ],
     "planet.regions.3.runtime.runtime.factories.6.outputs": [
       2260,
@@ -5567,6 +5587,6 @@
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ]
   },
-  "revision": "BAL7b Stage 1 NaCl and CaCO3 reagent_prices aligned to current bases",
+  "revision": "BAL7b Stage 2b pre-industrial prices and F2 regional sulfuric acid",
   "scenario": "W4 six regions; same seed/config,33 measured days"
 }
