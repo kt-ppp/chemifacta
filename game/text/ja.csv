@@ -823,7 +823,7 @@ recovery_panel.ready.label_3,アンモニア回収の運転条件
 recovery_panel.ready.lime,消石灰: 化学量論量の {倍率} 倍
 recovery_panel.ready.temperature,温度 {温度} ℃
 recovery_panel.ready.stages,段数 {段数}
-recovery_panel.ready.steam,水蒸気 {量} kg/h
+recovery_panel.ready.steam,塔の上から出る水蒸気 {量} kg/h
 recovery_panel.ready.minutes,時間 {分} 分
 recovery_panel.ready.steam_enabled_text,水蒸気を通す
 recovery_panel.ready.label_4,アンモニアの吸収
@@ -1233,7 +1233,7 @@ research_notebook.condition_label.text_5,操作 %d ／ %s
 research_notebook.parameter_name.packing_height_m,充填の高さ
 research_notebook.parameter_name.lime_ratio,消石灰（化学量論量の倍率）
 research_notebook.parameter_name.stages,段数
-research_notebook.parameter_name.steam_ratio,水蒸気の量（供給液に対する比）
+research_notebook.parameter_name.steam_ratio,塔の上から出る水蒸気の量（供給液に対する比）
 research_notebook.parameter_name.endpoint_volume_m3,終点までの滴下量
 research_notebook.parameter_name.mass_kg,加えた質量
 research_notebook.parameter_name.power_w,加熱の出力
