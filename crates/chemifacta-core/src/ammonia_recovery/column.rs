@@ -2259,6 +2259,54 @@ pub(super) fn solve_column(
     spec: &ColumnSpec,
     mut warm: Option<&mut Option<ColumnWarmStart>>,
 ) -> Result<ColumnOutput, RecoveryError> {
+    type ColKey = ([u64; 21], u32, u32, bool, LimeStageConditions);
+    type ColVal = (ColumnOutput, Option<ColumnWarmStart>);
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::VecDeque<(ColKey, ColVal)>>,
+    > = std::sync::OnceLock::new();
+    let key: ColKey = (
+        [
+            inp.n_in.to_bits(),
+            inp.c_in.to_bits(),
+            inp.ca_aq_in.to_bits(),
+            inp.oxygen_liq_in.to_bits(),
+            inp.strong_liq_in.to_bits(),
+            inp.water_liq_kg.to_bits(),
+            inp.solid_lime_in.to_bits(),
+            inp.solid_calcite_in.to_bits(),
+            inp.milk_water_mol.to_bits(),
+            inp.milk_c_in.to_bits(),
+            inp.milk_n_in.to_bits(),
+            inp.milk_ca_in.to_bits(),
+            inp.milk_strong_in.to_bits(),
+            inp.milk_oxygen_in.to_bits(),
+            inp.water_molar_kg.to_bits(),
+            spec.preheater_eta.to_bits(),
+            spec.stripping_eta.to_bits(),
+            spec.temperature_k.to_bits(),
+            spec.g_top_target_mol.to_bits(),
+            spec.lime_kinetic_scales[0].to_bits(),
+            spec.lime_kinetic_scales[1].to_bits(),
+        ],
+        spec.preheater_stages,
+        spec.stripping_stages,
+        spec.has_dissolution,
+        spec.lime_stage,
+    );
+    if let Some((out, cached_warm)) = CACHE
+        .get_or_init(Default::default)
+        .lock()
+        .ok()
+        .and_then(|c| c.iter().find(|(k, _)| *k == key).map(|(_, v)| v.clone()))
+    {
+        if let Some(slot) = warm
+            && cached_warm.is_some()
+        {
+            *slot = cached_warm;
+        }
+        return Ok(out);
+    }
+
     let tp = ThermalProps::new(data, thermal, elements, spec.temperature_k)?;
     let mw = inp.water_molar_kg;
     let np = spec.preheater_stages as usize;
@@ -2584,17 +2632,18 @@ pub(super) fn solve_column(
     )?;
     let cooler_heat_j = (h_bot_t - h_bot_ref).max(0.0) + sol.diss.q_cool + sol.q_cool_stages;
 
+    let next_warm = ColumnWarmStart {
+        g_bot,
+        g_top_target: g_target,
+        milk_water_mol: inp.milk_water_mol,
+        u: sol.u,
+        stage_hints,
+    };
     if let Some(slot) = warm {
-        *slot = Some(ColumnWarmStart {
-            g_bot,
-            g_top_target: g_target,
-            milk_water_mol: inp.milk_water_mol,
-            u: sol.u,
-            stage_hints,
-        });
+        *slot = Some(next_warm.clone());
     }
 
-    Ok(ColumnOutput {
+    let out = ColumnOutput {
         preheater_stages,
         pre_n,
         pre_c,
@@ -2616,5 +2665,10 @@ pub(super) fn solve_column(
         precipitated_calcite_mol: sol.diss.precipitated_calcite,
         steam_boiler_j,
         cooler_heat_j,
-    })
+    };
+    if let Ok(mut cache) = CACHE.get_or_init(Default::default).lock() {
+        cache.push_front((key, (out.clone(), Some(next_warm))));
+        cache.truncate(64);
+    }
+    Ok(out)
 }

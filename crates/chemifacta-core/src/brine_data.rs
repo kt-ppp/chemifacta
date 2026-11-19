@@ -170,13 +170,25 @@ struct Document {
 
 impl BrineDatabase {
     pub fn builtin() -> Result<Self, BrineDataError> {
-        Self::from_toml(include_str!("../../../data/brine-equilibria.toml"))
+        static BUILTIN: std::sync::OnceLock<BrineDatabase> = std::sync::OnceLock::new();
+        if let Some(db) = BUILTIN.get() {
+            return Ok(db.clone());
+        }
+        let db = Self::from_toml(include_str!("../../../data/brine-equilibria.toml"))?;
+        let _ = BUILTIN.set(db.clone());
+        Ok(db)
     }
 
     /// PROC5 opt-in phases. Original M3 data and default phase selection stay
     /// unchanged; purification is at 25 C, downstream van't Hoff is estimated.
     pub fn purification() -> Result<Self, BrineDataError> {
-        Self::with_purification(include_str!("../../../data/brine-equilibria.toml"))
+        static PURIFICATION: std::sync::OnceLock<BrineDatabase> = std::sync::OnceLock::new();
+        if let Some(db) = PURIFICATION.get() {
+            return Ok(db.clone());
+        }
+        let db = Self::with_purification(include_str!("../../../data/brine-equilibria.toml"))?;
+        let _ = PURIFICATION.set(db.clone());
+        Ok(db)
     }
 
     pub fn with_purification(base: &str) -> Result<Self, BrineDataError> {

@@ -657,6 +657,9 @@ impl RegionalIndustry {
         region: &Region,
         ids: &[u64],
     ) -> Result<()> {
+        if ids.is_empty() {
+            return Ok(());
+        }
         let model = process_model()?;
         let ratings = CapacitySettings::bundled()?;
         let costs = bundled_costs()?;

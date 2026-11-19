@@ -204,6 +204,17 @@ pub(super) fn lake_brine(stock: &Stock, temperature_k: f64) -> Result<LakeBrine>
             crust: None,
         });
     }
+    type Entry = ((Stock, u64), LakeBrine);
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::VecDeque<Entry>>> =
+        std::sync::OnceLock::new();
+    let key = (stock.clone(), temperature_k.to_bits());
+    if let Some(hit) = CACHE.get_or_init(Default::default).lock().ok().and_then(|c| {
+        c.iter()
+            .find(|(k, _)| *k == key)
+            .map(|(_, v)| v.clone())
+    }) {
+        return Ok(hit);
+    }
     let model = saltworks_model()?;
     let water_kg = stock.water_mass().0 as f64 / 1e9;
     // Partition one kilogram of the node's water (the node is the same
@@ -286,10 +297,15 @@ pub(super) fn lake_brine(stock: &Stock, temperature_k: f64) -> Result<LakeBrine>
             .map_err(error)?;
     }
     crust = scaled;
-    Ok(LakeBrine {
+    let out = LakeBrine {
         liquor: Stock::new(liquor)?,
         crust: Some((crust, liquid)),
-    })
+    };
+    if let Ok(mut cache) = CACHE.get_or_init(Default::default).lock() {
+        cache.push_front((key, out.clone()));
+        cache.truncate(16);
+    }
+    Ok(out)
 }
 
 /// `liters` of a lake's drawable liquor (`LakeBrine::liquor`), each species
@@ -1330,6 +1346,9 @@ impl RegionalIndustry {
             .filter(|(_, f)| f.saltworks.is_some())
             .map(|(id, _)| *id)
             .collect();
+        if ids.is_empty() {
+            return Ok(());
+        }
         let costs = bundled_costs()?;
         let labor = crate::EconomyConfig::bundled()?.labor_per_equipment_day;
         for id in ids {

@@ -3412,11 +3412,34 @@ impl RegionalIndustry {
         external: &mut [LogisticsState],
         budget: &mut u64,
     ) -> Result<PendingStage> {
+        self.prepare_stage(region, economy)?;
+        self.begin_stage_prepared(region, economy, extra_equipment_count, external, budget)
+    }
+    /// PERF3 (1-F): independent per-region batch template refresh before the
+    /// sequential shared-budget production pass. Depends only on this region's
+    /// state and `region`, so a multi-region planet may refresh regions in
+    /// parallel and then run `begin_stage_prepared` in region number order.
+    pub fn prepare_stage(&mut self, region: &Region, economy: &Economy) -> Result<()> {
         self.check_region(region)?;
         ensure(
             economy.day() == self.day + 1,
             "regional/economy calendar mismatch",
         )?;
+        self.refresh_brine_batches(region)?;
+        self.refresh_salt_feeds(region)?;
+        self.refresh_saltworks_batches()?;
+        Ok(())
+    }
+    /// PERF3 (1-F): `begin_stage` after [`Self::prepare_stage`] has refreshed
+    /// this region's batch templates.
+    pub fn begin_stage_prepared(
+        &mut self,
+        region: &mut Region,
+        economy: &Economy,
+        extra_equipment_count: u64,
+        external: &mut [LogisticsState],
+        budget: &mut u64,
+    ) -> Result<PendingStage> {
         self.advance_physical(region, economy, extra_equipment_count, external, budget)
     }
     /// W4: the environment of the staged day (see `begin_stage`).
@@ -3487,9 +3510,6 @@ impl RegionalIndustry {
         budget: &mut u64,
     ) -> Result<PendingStage> {
         // Fixed order: world -> production -> M11 -> M13 (economy booked later).
-        self.refresh_brine_batches(region)?;
-        self.refresh_salt_feeds(region)?;
-        self.refresh_saltworks_batches()?;
         region.advance_day()?;
         let next_day = self.day + 1;
         let mut emissions = Vec::new();

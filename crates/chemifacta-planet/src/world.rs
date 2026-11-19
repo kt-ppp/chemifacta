@@ -158,6 +158,38 @@ impl PartialEq for Execution {
     }
 }
 
+/// The per-region batch refresh (`prepare_stage`) of each established region
+/// (PERF3 1-F), on one thread per region when `parallel`; results in region order.
+fn prepare_regions(
+    states: &mut [&mut RegionState],
+    economy: &Economy,
+    parallel: bool,
+) -> Vec<chemifacta_economy::regional::Result<()>> {
+    #[cfg(not(target_arch = "wasm32"))]
+    if parallel && states.len() > 1 {
+        return std::thread::scope(|scope| {
+            let handles: Vec<_> = states
+                .iter_mut()
+                .map(|state| {
+                    scope.spawn(move || state.industry.prepare_stage(&state.region, economy))
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| {
+                    h.join()
+                        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+                })
+                .collect()
+        });
+    }
+    let _ = parallel;
+    states
+        .iter_mut()
+        .map(|state| state.industry.prepare_stage(&state.region, economy))
+        .collect()
+}
+
 /// The environment part of each staged region (W4), on one thread per region
 /// when `parallel`; results in region order.
 fn run_environments(
@@ -1477,15 +1509,21 @@ impl World {
         external: &mut [LogisticsState],
         budget: &mut u64,
     ) -> Result<BTreeMap<RegionNumber, StagedDay>> {
+        let mut all_states: Vec<_> = self.regions.values_mut().collect();
+        let prep_results = prepare_regions(&mut all_states, &self.economy, self.execution.parallel);
         let mut pending = Vec::with_capacity(self.regions.len());
         let mut begin_error = None;
-        for (&number, state) in &mut self.regions {
+        for ((&number, state), prep) in self.regions.iter_mut().zip(prep_results) {
+            if let Err(e) = prep {
+                begin_error = Some(e);
+                break;
+            }
             let (people, freight): (u64, &mut [LogisticsState]) = if number == HOME_REGION {
                 (extra, &mut *external)
             } else {
                 (0, &mut [])
             };
-            match state.industry.begin_stage(
+            match state.industry.begin_stage_prepared(
                 &mut state.region,
                 &self.economy,
                 people,

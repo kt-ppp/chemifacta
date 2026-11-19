@@ -236,6 +236,9 @@ impl Liquid {
 
 struct Population {
     radii: Vec<f64>,
+    volumes: Vec<f64>,
+    r_sq3: Vec<f64>,
+    denom: Vec<f64>,
     mass: Vec<f64>,
 }
 impl Population {
@@ -266,30 +269,61 @@ impl Population {
                 .unwrap();
             mass[i] += solid * b.mass_fraction;
         }
-        Self { radii, mass }
+        let mut volumes = Vec::with_capacity(radii.len());
+        let mut r_sq3 = Vec::with_capacity(radii.len());
+        let mut denom = Vec::with_capacity(radii.len());
+        for i in 0..radii.len() {
+            let r = radii[i];
+            let r_prev = if i > 0 { radii[i - 1] } else { 0.0 };
+            let volume = r.powi(3);
+            volumes.push(volume);
+            r_sq3.push(3.0 * r * r);
+            denom.push(LIME_MOLAR_DENSITY * (volume - r_prev.powi(3)));
+        }
+        Self {
+            radii,
+            volumes,
+            r_sq3,
+            denom,
+            mass,
+        }
     }
     fn total(&self) -> f64 {
         self.mass.iter().sum()
     }
+    fn advance_into(
+        &self,
+        out: &mut [f64],
+        dt: f64,
+        ca: f64,
+        oh: f64,
+        (d, kr, ksp): (f64, f64, f64),
+    ) {
+        let mut number_in = 0.0;
+        for i in (0..self.mass.len()).rev() {
+            let volume = self.volumes[i];
+            if self.mass[i] == 0.0 && number_in == 0.0 {
+                out[i] = 0.0;
+                continue;
+            }
+            let r = self.radii[i];
+            // Film and finite surface resistances; Ca/OH fluxes are 1:2.
+            let kl = d / r;
+            let j = dissolution_flux(kl, kr, ksp, ca, oh);
+            let lambda = self.r_sq3[i] * j / self.denom[i];
+            let n = (self.mass[i] / volume + number_in) / (1.0 + dt * lambda);
+            out[i] = n * volume;
+            number_in = dt * lambda * n;
+        }
+    }
+    #[cfg(test)]
     fn advance(&self, dt: f64, ca: f64, oh: f64, t: f64, transport: f64, surface: f64) -> Vec<f64> {
         let d = transport * 1.4e-9 * (12000.0 / 8.314462618 * (1.0 / 298.15 - 1.0 / t)).exp();
         let kr = surface * 1e-3 * (13500.0 / 8.314462618 * (1.0 / 298.15 - 1.0 / t)).exp();
         let sat = lime_solubility_mol_kg(t).expect("validated lime temperature");
         let ksp = 4.0 * sat.powi(3); // apparent pure-water concentration proxy
         let mut out = vec![0.0; self.mass.len()];
-        let mut number_in = 0.0;
-        for i in (0..self.mass.len()).rev() {
-            let r = self.radii[i];
-            let r_prev = if i > 0 { self.radii[i - 1] } else { 0.0 };
-            let volume = r.powi(3);
-            // Film and finite surface resistances; Ca/OH fluxes are 1:2.
-            let kl = d / r;
-            let j = dissolution_flux(kl, kr, ksp, ca, oh);
-            let lambda = 3.0 * r * r * j / (LIME_MOLAR_DENSITY * (volume - r_prev.powi(3)));
-            let n = (self.mass[i] / volume + number_in) / (1.0 + dt * lambda);
-            out[i] = n * volume;
-            number_in = dt * lambda * n;
-        }
+        self.advance_into(&mut out, dt, ca, oh, (d, kr, ksp));
         out
     }
 }
@@ -319,6 +353,7 @@ fn dissolution_flux(kl: f64, kr: f64, ksp: f64, ca: f64, oh: f64) -> f64 {
 }
 
 #[allow(dead_code)]
+#[derive(Clone, Copy)]
 pub(super) struct TankOutcome {
     pub(super) liquid: Liquid,
     pub(super) last: Speciation,
@@ -344,6 +379,33 @@ pub(super) fn solve_tanks(
         (298.15..=373.15).contains(&temperature_k),
         "lime stage requires 25..100 C",
     )?;
+    type LimeKey = ([u64; 10], LimeStageConditions);
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::VecDeque<(LimeKey, TankOutcome)>>,
+    > = std::sync::OnceLock::new();
+    let key: LimeKey = (
+        [
+            liquid.n.to_bits(),
+            liquid.c.to_bits(),
+            liquid.ca.to_bits(),
+            liquid.oxygen.to_bits(),
+            liquid.strong.to_bits(),
+            solid_lime.to_bits(),
+            temperature_k.to_bits(),
+            transfer_number.to_bits(),
+            scales[0].to_bits(),
+            scales[1].to_bits(),
+        ],
+        *c,
+    );
+    if let Some(hit) = CACHE
+        .get_or_init(Default::default)
+        .lock()
+        .ok()
+        .and_then(|cache| cache.iter().find(|(k, _)| *k == key).map(|(_, v)| *v))
+    {
+        return Ok(hit);
+    }
     let mut population = Population::new(solid_lime, &c.particles, SIZE_CELLS);
     let mut precipitated = 0.0;
     let mut stripped = 0.0;
@@ -357,6 +419,17 @@ pub(super) fn solve_tanks(
     let theta = transfer_number / steps as f64;
     let mut last = liquid.equilibrate(&k, 0.0);
     if dt > 0.0 {
+        let d_coeff = scales[0]
+            * 1.4e-9
+            * (12000.0 / 8.314462618 * (1.0 / 298.15 - 1.0 / temperature_k)).exp();
+        let kr_coeff = scales[1]
+            * 1e-3
+            * (13500.0 / 8.314462618 * (1.0 / 298.15 - 1.0 / temperature_k)).exp();
+        let sat = lime_solubility_mol_kg(temperature_k).expect("validated lime temperature");
+        let ksp_coeff = 4.0 * sat.powi(3);
+        let rate_coeffs = (d_coeff, kr_coeff, ksp_coeff);
+        let mut mass_buf = [0.0; SIZE_CELLS + MAX_PARTICLE_BINS];
+        let n_cells = population.mass.len();
         for _ in 0..steps {
             let solid = population.total();
             let state = |dissolved: f64| {
@@ -377,15 +450,14 @@ pub(super) fn solve_tanks(
                 let d = 0.5 * (lo + hi);
                 let (l, s, _) = state(d);
                 let kg = s.water * WATER_MOLAR_KG;
-                let mass = population.advance(
+                population.advance_into(
+                    &mut mass_buf[..n_cells],
                     dt,
                     l.ca / kg,
                     s.oh / kg,
-                    temperature_k,
-                    scales[0],
-                    scales[1],
+                    rate_coeffs,
                 );
-                let consumed = solid - mass.iter().sum::<f64>();
+                let consumed = solid - mass_buf[..n_cells].iter().sum::<f64>();
                 if d > consumed {
                     hi = d;
                 } else {
@@ -395,14 +467,14 @@ pub(super) fn solve_tanks(
             let dissolved = 0.5 * (lo + hi);
             let (mut l, s, y) = state(dissolved);
             let kg = s.water * WATER_MOLAR_KG;
-            population.mass = population.advance(
+            population.advance_into(
+                &mut mass_buf[..n_cells],
                 dt,
                 l.ca / kg,
                 s.oh / kg,
-                temperature_k,
-                scales[0],
-                scales[1],
+                rate_coeffs,
             );
+            population.mass.copy_from_slice(&mass_buf[..n_cells]);
             // The scalar root and the population are reconciled at inventory
             // precision; no species or energy is removed by a utilization flag.
             let actual = solid - population.total();
@@ -423,7 +495,7 @@ pub(super) fn solve_tanks(
     } else {
         population.total()
     };
-    Ok(TankOutcome {
+    let out = TankOutcome {
         liquid,
         last,
         unreacted_lime,
@@ -435,7 +507,12 @@ pub(super) fn solve_tanks(
         precipitated_mol: precipitated,
         stripped_nh3_mol: stripped,
         reacted: dt > 0.0,
-    })
+    };
+    if let Ok(mut cache) = CACHE.get_or_init(Default::default).lock() {
+        cache.push_front((key, out));
+        cache.truncate(128);
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
