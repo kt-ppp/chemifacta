@@ -1412,8 +1412,16 @@ impl SodaSettings {
         static CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::VecDeque<Entry>>> =
             std::sync::OnceLock::new();
         let cache = CACHE.get_or_init(Default::default);
+        let key_settings = if self.ammonia_recovery_conditions.is_some() {
+            Self {
+                ammonia_recovery: 0.0,
+                ..self.clone()
+            }
+        } else {
+            self.clone()
+        };
         let key = format!(
-            "{self:?}|{route:?}|{fuel:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
+            "{key_settings:?}|{route:?}|{fuel:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
             model.parameters,
             model.elements,
             model.pitzer,
@@ -1480,17 +1488,66 @@ impl SodaSettings {
         // Only these fields can change in the anchor. The legacy scalar
         // may intentionally be NaN when physical recovery conditions replace
         // it; comparing the entire settings would then recurse forever.
+        // Only use relaxed/damping=1.0 tear seeding when physical ammonia
+        // recovery is present; scalar-recovery flowsheets keep the exact
+        // default fixed-point trajectory required by byte-level fixtures.
+        let fast_options = SolveOptions {
+            damping: 1.0,
+            max_iterations: 24,
+            ..SolveOptions::default()
+        };
+        let physical = self.ammonia_recovery_conditions.is_some();
+        let solve_with_options =
+            |initial: Option<&BTreeMap<String, _>>| -> Result<_, ProcessError> {
+                let solve = |opts| match initial {
+                    Some(streams) => graph.solve_from(model, opts, streams),
+                    None => graph.solve(model, opts),
+                };
+                if physical && route == SodaRoute::Solvay {
+                    solve(fast_options).or_else(|_| solve(SolveOptions::default()))
+                } else {
+                    solve(SolveOptions::default())
+                }
+            };
         let state = if anchor.brine_purification != self.brine_purification
             || anchor.flow_scale != self.flow_scale
         {
+            if let Some(c) = &mut anchor.ammonia_recovery_conditions
+                && c.stages > 8
+            {
+                c.stages = 8;
+            }
             match anchor.solve_with(model, route, fuel) {
-                Ok((_, seed, _)) => graph
-                    .solve_from(model, SolveOptions::default(), &seed.streams)
+                Ok((_, seed, _)) => solve_with_options(Some(&seed.streams))
                     .or_else(|_| graph.solve(model, SolveOptions::default()))?,
                 Err(_) => graph.solve(model, SolveOptions::default())?,
             }
+        } else if physical
+            && route == SodaRoute::Solvay
+            && let Some(p) = self.brine_purification.as_ref()
+        {
+            let charge = p.charge(model, 6.0 * self.flow_scale)?;
+            let mut soda = model.empty_stream();
+            soda.set_flow(
+                model.species("Na2CO3", Phase::Solid)?,
+                MolarFlow(charge.soda_mol),
+            )?;
+            let mut lime = model.empty_stream();
+            lime.set_flow(
+                model.species("Ca(OH)2", Phase::Solid)?,
+                MolarFlow(charge.lime_mol),
+            )?;
+            if let Some(c) = self.ammonia_recovery_conditions {
+                let w = c.lime_stage.milk_water_kg(charge.lime_mol) / model.molar_mass("H2O")?;
+                lime.set_flow(model.species("H2O", Phase::Liquid)?, MolarFlow(w))?;
+            }
+            let initial = BTreeMap::from([
+                ("purification-soda".into(), soda),
+                ("purification-lime".into(), lime),
+            ]);
+            solve_with_options(Some(&initial))?
         } else {
-            graph.solve(model, SolveOptions::default())?
+            solve_with_options(None)?
         };
         let metrics = metrics(model, &graph, &state, route, &SodaPrices::builtin()?)?;
         let result = (graph, state, metrics);

@@ -414,3 +414,76 @@ fn r3a_preheater_factory_is_priced_built_run_and_restored() {
     let back: RecoveryConditions = serde_json::from_value(old).unwrap();
     assert_eq!(back, base);
 }
+
+#[test]
+fn r3d_c2_migration_rebuilds_solvay_templates_and_keeps_tamper_checks() {
+    let (mut region, mut runtime, node) = fixture();
+    let mut economy = Economy::new(8141).unwrap();
+    economy.borrow("large").unwrap();
+    let mut c = RecoveryConditions::improved();
+    c.preheater_stages = 4;
+    let id = runtime
+        .build_scaled(
+            &mut region,
+            node,
+            SodaRoute::Solvay,
+            SodaSettings {
+                ammonia_recovery_conditions: Some(c),
+                ..Default::default()
+            },
+            FactorySize::Pilot,
+            0.25,
+            &mut economy,
+        )
+        .unwrap();
+    for _ in 0..4 {
+        runtime.advance_day(&mut region, &mut economy).unwrap();
+    }
+    let before_audit = runtime.conservation_audit(&region).unwrap();
+    let original = runtime.save_json().unwrap();
+    let orig_json: serde_json::Value = serde_json::from_slice(&original).unwrap();
+    assert_eq!(orig_json["version"], 3);
+
+    // Emulate a pre-R3d version-3 Solvay save whose stored hardware/settings
+    // match, while derived still capacity/daily rate/operating cost came from
+    // the older model.
+    let mut legacy = orig_json.clone();
+    let f = &mut legacy["runtime"]["factories"][id.to_string()];
+    f["product_kg_per_day"] = serde_json::json!(f["product_kg_per_day"].as_f64().unwrap() * 0.92);
+    f["operating_silver_per_day"] = serde_json::json!(123);
+    if let Some(lim) = f["capacity"]["recovery_volume_limit_kg_per_day"].as_f64() {
+        f["capacity"]["recovery_volume_limit_kg_per_day"] = serde_json::json!(lim * 0.92);
+    }
+    let legacy_bytes = serde_json::to_vec(&legacy).unwrap();
+    let mut restored = RegionalIndustry::load_json(&legacy_bytes, &region).unwrap();
+    assert_eq!(before_audit, restored.conservation_audit(&region).unwrap());
+    assert_eq!(runtime.warehouse(), restored.warehouse());
+    let rebuilt_json: serde_json::Value =
+        serde_json::from_slice(&restored.save_json().unwrap()).unwrap();
+    assert_eq!(orig_json["runtime"], rebuilt_json["runtime"]);
+
+    let mut reg_a = region.clone();
+    let mut reg_b = Region::load_json(&region.save_json().unwrap()).unwrap();
+    let mut econ_a = economy.clone();
+    let mut econ_b = economy.clone();
+    runtime.advance_day(&mut reg_a, &mut econ_a).unwrap();
+    restored.advance_day(&mut reg_b, &mut econ_b).unwrap();
+    assert_eq!(runtime.save_json().unwrap(), restored.save_json().unwrap());
+    assert_eq!(econ_a, econ_b);
+
+    // Tampered stored conditions must still be rejected.
+    let mut bad_eff = orig_json.clone();
+    bad_eff["runtime"]["factories"][id.to_string()]["ammonia_recovery_conditions"]["stage_efficiency"] =
+        serde_json::json!(0.99);
+    assert!(RegionalIndustry::load_json(&serde_json::to_vec(&bad_eff).unwrap(), &region).is_err());
+    let mut bad_settings = orig_json.clone();
+    bad_settings["runtime"]["factories"][id.to_string()]["settings"][0] = serde_json::json!(999.0);
+    assert!(
+        RegionalIndustry::load_json(&serde_json::to_vec(&bad_settings).unwrap(), &region).is_err()
+    );
+    let mut bad_equip = orig_json;
+    bad_equip["runtime"]["factories"][id.to_string()]["equipment_count"] = serde_json::json!(1);
+    assert!(
+        RegionalIndustry::load_json(&serde_json::to_vec(&bad_equip).unwrap(), &region).is_err()
+    );
+}

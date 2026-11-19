@@ -43,7 +43,16 @@ fn the_plan_reproduces_the_supplied_recovery_and_keeps_the_conditions() {
     // boiler water do not move with the recovery.
     let raw = |p: &ProcessPlan, k: &str| p.metrics.raw_materials_kg_per_t[k];
     assert!((raw(&plan, "CaCO3") - raw(&truth, "CaCO3")).abs() < 1e-9);
-    assert!((raw(&plan, "water") - raw(&truth, "water")).abs() < 1e-6);
+    // R3d B2: top steam G_top = steam_ratio * feed_water is unchanged, while
+    // boiler water G_bot = G_top + condensation rises slightly with higher NH3
+    // desorption enthalpy.
+    assert!(
+        raw(&plan, "water") >= raw(&truth, "water")
+            && (raw(&plan, "water") - raw(&truth, "water")) < 200.0,
+        "plan water {} vs truth water {}",
+        raw(&plan, "water"),
+        raw(&truth, "water"),
+    );
     // More recovered ammonia: less makeup, carried on the road.
     assert!(makeup(&plan) < makeup(&truth) - 1.0);
     assert!((demand(&plan, Material::Ammonia) - makeup(&plan)).abs() < 1e-9);

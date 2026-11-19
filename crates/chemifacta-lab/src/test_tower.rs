@@ -115,16 +115,72 @@ impl Lab {
         if inlet.value <= inlet.maximum_error {
             return Ok(());
         }
+        let packed = matches!(conditions.contactor, Some(ContactorDesign::Packed { .. }));
+        let model = AmmoniaRecoveryModel::builtin().map_err(core_error)?;
+        let water_species = self.chemistry.species("H2O", Phase::Liquid)?;
+        let steam_species = self.chemistry.species("H2O", Phase::Gas)?;
+        let nh4_species = self.chemistry.species("NH4+", Phase::Aqueous)?;
+        let nh3_species = self.chemistry.species("NH3", Phase::Aqueous)?;
+        let evaluate_inverse = |inverse_feed: &Mixture, parameter: f64| {
+            let result = if packed {
+                model.strip_with_hetp(inverse_feed, conditions, parameter)
+            } else {
+                model.strip_with_efficiency(inverse_feed, conditions, parameter)
+            }
+            .map_err(core_error)?;
+            let res_water_kg = result.residual.amount(&water_species).0 * WATER_MOLAR_KG;
+            if res_water_kg <= 0.0 {
+                return Err(LabError::Invalid(
+                    "inverse tower residual contains no liquid water".into(),
+                ));
+            }
+            let res_nh3_mol =
+                result.residual.amount(&nh4_species).0 + result.residual.amount(&nh3_species).0;
+            Ok::<_, LabError>((res_nh3_mol / res_water_kg, result))
+        };
+        let infer = |target_conc: f64, input_mol: f64, tol: f64| -> Result<Option<f64>, LabError> {
+            let inverse_feed = self.tower_inverse_feed(input_mol, initial_water_kg, conditions)?;
+            let (mut lo, mut hi) = if packed { (0.05, 20.0) } else { (0.0, 1.0) };
+            let a = evaluate_inverse(&inverse_feed, lo)?.0;
+            let z = evaluate_inverse(&inverse_feed, hi)?.0;
+            if (a - z).abs() < 1e-10 || target_conc < a.min(z) - tol || target_conc > a.max(z) + tol
+            {
+                return Ok(None);
+            }
+            let target = target_conc.clamp(a.min(z), a.max(z));
+            for _ in 0..24 {
+                let midpoint = 0.5 * (lo + hi);
+                let value = evaluate_inverse(&inverse_feed, midpoint)?.0;
+                if (value < target) == (z > a) {
+                    lo = midpoint;
+                } else {
+                    hi = midpoint;
+                }
+            }
+            Ok(Some(0.5 * (lo + hi)))
+        };
         let measured_input = inlet.value * initial_water_kg;
         let minimum_input = (inlet.value - inlet.maximum_error) * initial_water_kg;
         let maximum_input = (inlet.value + inlet.maximum_error) * initial_water_kg;
-        // Milk water is known preparation. With finite dissolution the water
-        // of basification is bounded (0..2 mol/mol charged lime), not read
-        // from the hidden residue or inferred true kinetic coefficients.
+        let inferred_mid = infer(outlet.value.max(0.0), measured_input, outlet.maximum_error)?;
+        let inverse_mid = self.tower_inverse_feed(measured_input, initial_water_kg, conditions)?;
+        let (_, mid_result) = evaluate_inverse(
+            &inverse_mid,
+            inferred_mid.unwrap_or(if packed { 1.0 } else { 0.5 }),
+        )?;
+        let condensate_kg = (mid_result.steam_feed.amount(&water_species).0
+            - mid_result.vent.amount(&steam_species).0)
+            .max(0.0)
+            * WATER_MOLAR_KG;
+
+        // Milk water and steam condensation (from the measured inlet/outlet
+        // inverse balance) enter the liquid; finite basification dissolution
+        // water stays bounded (0..2 mol/mol charged lime), with no hidden state read.
         let measured_fraction = |input_mol: f64, output_concentration: f64, conversion: f64| {
             let lime = 0.5 * input_mol * conditions.lime_stoichiometric_ratio;
             let known_water = initial_water_kg
                 + conditions.lime_stage.milk_water_kg(lime)
+                + condensate_kg
                 + conversion * 2.0 * lime * WATER_MOLAR_KG;
             (1.0 - output_concentration.max(0.0) * known_water / input_mol).clamp(0.0, 1.0)
         };
@@ -154,46 +210,18 @@ impl Lab {
             calibrated,
         ));
 
-        // Build the inverse problem from the measured inlet and the declared
-        // preparation only; no true model efficiency/HETP enters the search.
-        let packed = matches!(conditions.contactor, Some(ContactorDesign::Packed { .. }));
-        let model = AmmoniaRecoveryModel::builtin().map_err(core_error)?;
-        let infer = |target: f64, input_mol: f64| -> Result<Option<f64>, LabError> {
-            let inverse_feed = self.tower_inverse_feed(input_mol, initial_water_kg, conditions)?;
-            let (mut lo, mut hi) = if packed { (0.05, 20.0) } else { (0.0, 1.0) };
-            let evaluate = |parameter| {
-                let result = if packed {
-                    model.strip_with_hetp(&inverse_feed, conditions, parameter)
-                } else {
-                    model.strip_with_efficiency(&inverse_feed, conditions, parameter)
-                }
-                .map_err(core_error)?;
-                Ok::<_, LabError>(result.stripping_recovery_fraction)
-            };
-            let a = evaluate(lo)?;
-            let z = evaluate(hi)?;
-            if (a - z).abs() < 1e-10
-                || target < a.min(z) - fraction_bound
-                || target > a.max(z) + fraction_bound
-            {
-                return Ok(None);
-            }
-            let target = target.clamp(a.min(z), a.max(z));
-            for _ in 0..24 {
-                let midpoint = 0.5 * (lo + hi);
-                let value = evaluate(midpoint)?;
-                if (value < target) == (z > a) {
-                    lo = midpoint;
-                } else {
-                    hi = midpoint;
-                }
-            }
-            Ok(Some(0.5 * (lo + hi)))
-        };
         if let (Some(value), Some(low), Some(high)) = (
-            infer(fraction, measured_input)?,
-            infer(low_fraction, minimum_input)?,
-            infer(high_fraction, maximum_input)?,
+            inferred_mid,
+            infer(
+                outlet.value + outlet.maximum_error,
+                minimum_input,
+                2.0 * outlet.maximum_error,
+            )?,
+            infer(
+                (outlet.value - outlet.maximum_error).max(0.0),
+                maximum_input,
+                2.0 * outlet.maximum_error,
+            )?,
         ) {
             let numeric_allowance = if packed { 20.0 } else { 1.0 } / 2.0_f64.powi(24);
             let bound = (value - low).abs().max((value - high).abs()) + numeric_allowance;

@@ -232,6 +232,24 @@ pub struct HighTemperatureDatabase {
     ids: BTreeMap<String, Species>,
 }
 
+#[derive(Clone, Copy)]
+pub struct FastEnthalpy<'a> {
+    entry: &'a TemperatureEntry,
+    h_ref: f64,
+    origin_h: f64,
+}
+
+impl<'a> FastEnthalpy<'a> {
+    pub fn at(&self, temperature: Temperature) -> Result<f64, HighTemperatureError> {
+        positive(temperature.0, "temperature")?;
+        if temperature.0 == REFERENCE_TEMPERATURE_K {
+            return Ok(self.h_ref);
+        }
+        let h_increment = self.entry.raw(temperature)?.h_increment_j_per_mol - self.origin_h;
+        finite(self.h_ref + h_increment, "anchored H")
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Document {
@@ -489,6 +507,30 @@ impl HighTemperatureDatabase {
                 Classification::Evaluated
             },
             warnings,
+        })
+    }
+
+    pub fn fast_enthalpy(
+        &self,
+        species: &Species,
+    ) -> Result<FastEnthalpy<'_>, HighTemperatureError> {
+        let entry = self
+            .get(species)
+            .ok_or_else(|| HighTemperatureError::MissingSpecies(species.clone()))?;
+        let h_ref = entry
+            .reference
+            .enthalpy
+            .as_ref()
+            .ok_or_else(|| HighTemperatureError::Invalid("missing reference H".into()))?
+            .value;
+        let origin_h = entry
+            .raw(Temperature(REFERENCE_TEMPERATURE_K))
+            .ok()
+            .map_or(0.0, |v| v.h_increment_j_per_mol);
+        Ok(FastEnthalpy {
+            entry,
+            h_ref,
+            origin_h,
         })
     }
 

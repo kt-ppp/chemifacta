@@ -68,6 +68,70 @@ pub enum RecordedLimestone {
     OutsidePreheaterRange,
 }
 
+/// Bisection / safeguarded Illinois root-finder on `[low, high]` to `tol`.
+/// When `increasing` is true (`f(low) <= target <= f(high)`), maintains `f(high) >= target`
+/// and returns `high`; when `increasing` is false (`f(low) >= target >= f(high)`), maintains
+/// `f(high) <= target` and returns `high`.
+fn refine_monotone_bracket(
+    (mut low, f_low): (f64, f64),
+    (mut high, f_high): (f64, f64),
+    target: f64,
+    increasing: bool,
+    tol: f64,
+    mut eval: impl FnMut(f64) -> Result<f64, IndustryError>,
+) -> Result<f64, IndustryError> {
+    let mut g_lo = f_low - target;
+    let mut g_hi = f_high - target;
+    let mut last_side: i8 = 0;
+    for step in 0..BISECTION_STEPS {
+        let w = high - low;
+        if w <= tol {
+            break;
+        }
+        let use_midpoint = step % 4 == 3 || (g_hi - g_lo).abs() <= 1e-30;
+        let middle = if !use_midpoint {
+            let sec = low - g_lo * w / (g_hi - g_lo);
+            if sec > low + 1e-9 * w && sec < high - 1e-9 * w {
+                sec
+            } else {
+                0.5 * (low + high)
+            }
+        } else {
+            0.5 * (low + high)
+        };
+        let fm = eval(middle)?;
+        let gm = fm - target;
+        let move_low = if increasing { gm < 0.0 } else { gm > 0.0 };
+        if move_low {
+            low = middle;
+            g_lo = gm;
+            if use_midpoint {
+                last_side = 0;
+            } else {
+                if last_side == -1 {
+                    g_hi *= 0.5;
+                }
+                last_side = -1;
+            }
+        } else {
+            high = middle;
+            g_hi = gm;
+            if use_midpoint {
+                last_side = 0;
+            } else {
+                if last_side == 1 {
+                    g_lo *= 0.5;
+                }
+                last_side = 1;
+            }
+        }
+        if gm.abs() <= tol * target.abs().max(1.0) {
+            return Ok(middle);
+        }
+    }
+    Ok(high)
+}
+
 fn invalid(e: impl std::fmt::Display) -> IndustryError {
     IndustryError::Invalid(e.to_string())
 }
@@ -94,14 +158,22 @@ struct LimestoneMeter {
     product_kg_s: f64,
 }
 impl LimestoneMeter {
-    fn kg_per_t(&self, model: &ProcessModel, efficiency: f64) -> Result<f64, IndustryError> {
+    fn kg_per_t(
+        &self,
+        model: &ProcessModel,
+        preheater_eff: f64,
+        lime_section_eff: f64,
+        equivalent_conditions: impl Fn(f64) -> RecoveryConditions,
+    ) -> Result<f64, IndustryError> {
         let mut unit = self.unit.clone();
         if let ChemicalUnit::LimestoneCharge {
+            preheater,
             preheater_efficiency,
             ..
         } = &mut unit
         {
-            *preheater_efficiency = Some(efficiency);
+            *preheater = Some(Box::new(equivalent_conditions(lime_section_eff)));
+            *preheater_efficiency = Some(preheater_eff);
         }
         let result = unit.evaluate(model, &self.inputs)?;
         let limestone = result
@@ -174,20 +246,14 @@ impl ProcessPlan {
                 .map_err(invalid)?
                 .recovery_fraction)
         };
-        let (efficiency, outcome) = if recovered(1.0)? <= recovery {
+        let f_hi = recovered(1.0)?;
+        let (efficiency, outcome) = if f_hi <= recovery {
             (1.0, RecordedRecovery::AboveOperatingLimit)
         } else {
             // recovered(0+) is 0 <= recovery < recovered(1).
-            let (mut low, mut high) = (0.0_f64, 1.0_f64);
-            for _ in 0..BISECTION_STEPS {
-                let middle = 0.5 * (low + high);
-                if middle > 0.0 && recovered(middle)? < recovery {
-                    low = middle;
-                } else {
-                    high = middle;
-                }
-            }
-            (high, RecordedRecovery::Reproduced)
+            let eff =
+                refine_monotone_bracket((0.0, 0.0), (1.0, f_hi), recovery, true, 1e-12, recovered)?;
+            (eff, RecordedRecovery::Reproduced)
         };
         let solved = SodaSettings {
             ammonia_recovery_conditions: Some(equivalent(efficiency)),
@@ -301,9 +367,17 @@ impl ProcessPlan {
         };
         // 1. The tower's liquor and the calciner CO2 (no internals of the
         //    still enter them: the makeup and the limestone meter hold the
-        //    tower's NH3 and CO2 at their targets), solved with equivalent
-        //    internals only.
-        let (graph, state, metrics) = with(1.0, 0.5).solve(model, SodaRoute::Solvay)?;
+        //    tower's NH3 and CO2 at their targets), so an 8-stage probe
+        //    gives the exact limestone-meter inputs cleanly.
+        let probe = SodaSettings {
+            ammonia_recovery_conditions: Some(RecoveryConditions {
+                stages: 8,
+                ..equivalent(1.0)
+            }),
+            equivalent_preheater_efficiency: Some(0.5),
+            ..settings.clone()
+        };
+        let (graph, state, metrics) = probe.solve(model, SodaRoute::Solvay)?;
         let node = graph
             .nodes
             .iter()
@@ -355,71 +429,278 @@ impl ProcessPlan {
             caco3,
             product_kg_s,
         };
-        // 2. The pre-heater trays' efficiency: the limestone falls as the
-        //    trays drive off more CO2 and free ammonia.
-        let (preheater, limestone_outcome) = {
-            let none = meter.kg_per_t(model, 0.0)?;
-            let full = meter.kg_per_t(model, 1.0)?;
-            if limestone_kg_per_t >= none {
-                (0.0, none == limestone_kg_per_t)
-            } else if limestone_kg_per_t <= full {
-                (1.0, full == limestone_kg_per_t)
-            } else {
-                // none > limestone > full.
-                let (mut low, mut high) = (0.0_f64, 1.0_f64);
-                for _ in 0..BISECTION_STEPS {
-                    let middle = 0.5 * (low + high);
-                    if meter.kg_per_t(model, middle)? > limestone_kg_per_t {
-                        low = middle;
+        // 2-4. R3d: pre-heater and lime stripping section are coupled by the
+        // countercurrent vapour; alternate bisections on (preheater, lime_section)
+        // until both match the recorded limestone and recovery simultaneously.
+        let mut preheater = 0.5_f64;
+        let mut efficiency = 1.0_f64;
+        let mut limestone_outcome = RecordedLimestone::Reproduced;
+        let mut outcome = RecordedRecovery::Reproduced;
+        let base_recovery_model = AmmoniaRecoveryModel::builtin()
+            .map_err(invalid)?
+            .with_lime_chemistry(settings.lime_chemistry());
+
+        type FeedPair = (
+            chemifacta_core::mixture::Mixture,
+            chemifacta_core::mixture::Mixture,
+        );
+        let mut last_flow_pre = f64::NAN;
+        let mut cached_feeds: Option<FeedPair> = None;
+        for pass in 0..5 {
+            let pass_tol = if pass == 0 { 1e-4 } else { 1e-11 };
+            let delta = if pass == 1 { 2e-3 } else { 5e-5 };
+            let prev_pre = preheater;
+            let prev_eff = efficiency;
+            let (next_pre, l_ok) = {
+                let mut cur_ok = None;
+                let mut cur_val = None;
+                if pass > 0 {
+                    let cur_v = meter.kg_per_t(model, preheater, efficiency, equivalent)?;
+                    if (cur_v - limestone_kg_per_t).abs() <= 1e-11 * limestone_kg_per_t.max(1.0) {
+                        cur_ok = Some((preheater, true));
+                    } else if preheater == 0.0 && cur_v <= limestone_kg_per_t {
+                        cur_ok = Some((0.0, false));
+                    } else if preheater == 1.0 && cur_v >= limestone_kg_per_t {
+                        cur_ok = Some((1.0, false));
                     } else {
-                        high = middle;
+                        cur_val = Some(cur_v);
                     }
                 }
-                (high, true)
-            }
-        };
-        let limestone_outcome = if limestone_outcome {
-            RecordedLimestone::Reproduced
-        } else {
-            RecordedLimestone::OutsidePreheaterRange
-        };
-        // 3. The still's feeds with that pre-heater: the liquor and the lime
-        //    milk (whose lime follows the metered limestone).
-        let (_, state, _) = with(1.0, preheater).solve(model, SodaRoute::Solvay)?;
-        let stream = |id: &str| {
-            state
-                .streams
-                .get(id)
-                .map(|s| s.rates.clone())
-                .ok_or_else(|| invalid("ammonia-route flowsheet without the still's feeds"))
-        };
-        let (liquor, lime_milk) = (stream("recovery-feed")?, stream("slaked-lime")?);
-        let recovery_model = AmmoniaRecoveryModel::builtin()
-            .map_err(invalid)?
-            .with_lime_chemistry(settings.lime_chemistry())
-            .with_equivalent_preheater(Some(preheater))
-            .map_err(invalid)?;
-        let recovered = |efficiency: f64| -> Result<f64, IndustryError> {
-            Ok(recovery_model
-                .recover_with_lime_milk(&liquor, &lime_milk, &equivalent(efficiency))
-                .map_err(invalid)?
-                .recovery_fraction)
-        };
-        // 4. The lime section's equivalent internals (LOC1).
-        let (efficiency, outcome) = if recovered(1.0)? <= recovery {
-            (1.0, RecordedRecovery::AboveOperatingLimit)
-        } else {
-            let (mut low, mut high) = (0.0_f64, 1.0_f64);
-            for _ in 0..BISECTION_STEPS {
-                let middle = 0.5 * (low + high);
-                if middle > 0.0 && recovered(middle)? < recovery {
-                    low = middle;
+                if let Some(done) = cur_ok {
+                    done
                 } else {
-                    high = middle;
+                    let mut low = 0.0_f64;
+                    let mut high = 1.0_f64;
+                    let mut f_lo = None;
+                    let mut f_hi = None;
+                    if let Some(cur_v) = cur_val {
+                        if cur_v > limestone_kg_per_t {
+                            low = preheater;
+                            f_lo = Some(cur_v);
+                            let mut step = delta;
+                            for _ in 0..2 {
+                                let hi_try = (preheater + step).min(1.0);
+                                if hi_try > preheater {
+                                    let vhi =
+                                        meter.kg_per_t(model, hi_try, efficiency, equivalent)?;
+                                    if vhi < limestone_kg_per_t {
+                                        high = hi_try;
+                                        f_hi = Some(vhi);
+                                        break;
+                                    } else {
+                                        low = hi_try;
+                                        f_lo = Some(vhi);
+                                    }
+                                }
+                                if step >= 0.05 || hi_try >= 1.0 {
+                                    break;
+                                }
+                                step = 0.05;
+                            }
+                        } else {
+                            high = preheater;
+                            f_hi = Some(cur_v);
+                            let mut step = delta;
+                            for _ in 0..2 {
+                                let lo_try = (preheater - step).max(0.0);
+                                if lo_try < preheater {
+                                    let vlo =
+                                        meter.kg_per_t(model, lo_try, efficiency, equivalent)?;
+                                    if vlo > limestone_kg_per_t {
+                                        low = lo_try;
+                                        f_lo = Some(vlo);
+                                        break;
+                                    } else {
+                                        high = lo_try;
+                                        f_hi = Some(vlo);
+                                    }
+                                }
+                                if step >= 0.05 || lo_try <= 0.0 {
+                                    break;
+                                }
+                                step = 0.05;
+                            }
+                        }
+                    }
+                    let none = match f_lo {
+                        Some(v) => v,
+                        None => meter.kg_per_t(model, low, efficiency, equivalent)?,
+                    };
+                    let full = match f_hi {
+                        Some(v) => v,
+                        None => meter.kg_per_t(model, high, efficiency, equivalent)?,
+                    };
+                    if low == 0.0 && limestone_kg_per_t >= none {
+                        (0.0, none == limestone_kg_per_t)
+                    } else if high == 1.0 && limestone_kg_per_t <= full {
+                        (1.0, full == limestone_kg_per_t)
+                    } else {
+                        let solved_pre = refine_monotone_bracket(
+                            (low, none),
+                            (high, full),
+                            limestone_kg_per_t,
+                            false,
+                            pass_tol,
+                            |m| meter.kg_per_t(model, m, efficiency, equivalent),
+                        )?;
+                        (solved_pre, true)
+                    }
                 }
+            };
+            preheater = next_pre;
+            limestone_outcome = if l_ok {
+                RecordedLimestone::Reproduced
+            } else {
+                RecordedLimestone::OutsidePreheaterRange
+            };
+
+            if cached_feeds.is_none() || (preheater - last_flow_pre).abs() > 1e-8 {
+                let (_, state, _) = with(efficiency, preheater).solve(model, SodaRoute::Solvay)?;
+                let stream = |id: &str| {
+                    state
+                        .streams
+                        .get(id)
+                        .map(|s| s.rates.clone())
+                        .ok_or_else(|| invalid("ammonia-route flowsheet without the still's feeds"))
+                };
+                cached_feeds = Some((stream("recovery-feed")?, stream("slaked-lime")?));
+                last_flow_pre = preheater;
             }
-            (high, RecordedRecovery::Reproduced)
-        };
+            let (liquor, lime_milk) = cached_feeds
+                .as_ref()
+                .expect("cached_feeds initialized on pass 0");
+            let recovery_model = base_recovery_model
+                .clone()
+                .with_equivalent_preheater(Some(preheater))
+                .map_err(invalid)?;
+            let recovered = |eff: f64| -> Result<f64, IndustryError> {
+                Ok(recovery_model
+                    .recover_with_lime_milk(liquor, lime_milk, &equivalent(eff))
+                    .map_err(invalid)?
+                    .recovery_fraction)
+            };
+            let (next_eff, r_out) = {
+                if pass > 0 {
+                    let cur_r = recovered(efficiency)?;
+                    if efficiency == 1.0 && cur_r <= recovery {
+                        (1.0, RecordedRecovery::AboveOperatingLimit)
+                    } else if outcome == RecordedRecovery::Reproduced
+                        && (cur_r - recovery).abs() <= 1e-10
+                    {
+                        (efficiency, RecordedRecovery::Reproduced)
+                    } else if cur_r < recovery {
+                        let mut low = efficiency;
+                        let mut f_lo = cur_r;
+                        let mut bracket: Option<(f64, f64)> = None;
+                        let mut above = false;
+                        let mut step = delta;
+                        loop {
+                            let hi_try = (efficiency + step).min(1.0);
+                            if hi_try <= efficiency {
+                                above = true;
+                                break;
+                            }
+                            let vhi = recovered(hi_try)?;
+                            if vhi >= recovery {
+                                bracket = Some((hi_try, vhi));
+                                break;
+                            }
+                            low = hi_try;
+                            f_lo = vhi;
+                            if hi_try >= 1.0 {
+                                above = true;
+                                break;
+                            }
+                            step = if step < 0.05 { 0.05 } else { 1.0 };
+                        }
+                        if above {
+                            (1.0, RecordedRecovery::AboveOperatingLimit)
+                        } else if let Some((high, f_hi)) = bracket {
+                            let solved_eff = refine_monotone_bracket(
+                                (low, f_lo),
+                                (high, f_hi),
+                                recovery,
+                                true,
+                                pass_tol,
+                                recovered,
+                            )?;
+                            (solved_eff, RecordedRecovery::Reproduced)
+                        } else {
+                            let r_hi = recovered(1.0)?;
+                            if r_hi <= recovery {
+                                (1.0, RecordedRecovery::AboveOperatingLimit)
+                            } else {
+                                let solved_eff = refine_monotone_bracket(
+                                    (low, f_lo),
+                                    (1.0, r_hi),
+                                    recovery,
+                                    true,
+                                    pass_tol,
+                                    recovered,
+                                )?;
+                                (solved_eff, RecordedRecovery::Reproduced)
+                            }
+                        }
+                    } else {
+                        let mut high = efficiency;
+                        let mut f_hi = cur_r;
+                        let mut low = 0.0_f64;
+                        let mut f_lo = 0.0_f64;
+                        let mut step = delta;
+                        for _ in 0..2 {
+                            let lo_try = (efficiency - step).max(0.0);
+                            if lo_try > 0.0 && lo_try < efficiency {
+                                let vlo = recovered(lo_try)?;
+                                if vlo < recovery {
+                                    low = lo_try;
+                                    f_lo = vlo;
+                                    break;
+                                } else {
+                                    high = lo_try;
+                                    f_hi = vlo;
+                                }
+                            }
+                            if step >= 0.05 || lo_try <= 0.0 {
+                                break;
+                            }
+                            step = 0.05;
+                        }
+                        let solved_eff = refine_monotone_bracket(
+                            (low, f_lo),
+                            (high, f_hi),
+                            recovery,
+                            true,
+                            pass_tol,
+                            recovered,
+                        )?;
+                        (solved_eff, RecordedRecovery::Reproduced)
+                    }
+                } else {
+                    let r_hi = recovered(1.0)?;
+                    if r_hi <= recovery {
+                        (1.0, RecordedRecovery::AboveOperatingLimit)
+                    } else {
+                        let solved_eff = refine_monotone_bracket(
+                            (0.0, 0.0),
+                            (1.0, r_hi),
+                            recovery,
+                            true,
+                            pass_tol,
+                            recovered,
+                        )?;
+                        (solved_eff, RecordedRecovery::Reproduced)
+                    }
+                }
+            };
+            efficiency = next_eff;
+            outcome = r_out;
+            if pass > 0
+                && (preheater - prev_pre).abs() <= 1e-8
+                && (efficiency - prev_eff).abs() <= 1e-9
+            {
+                break;
+            }
+        }
         let mut plan = Self::solve(model, SodaRoute::Solvay, with(efficiency, preheater))?;
         plan.settings = settings;
         Ok((plan, outcome, limestone_outcome))
