@@ -110,14 +110,14 @@ func titrate_and_calculate(code: String) -> bool:
 	if not check(panel.calculate_recovery().get("ok", false), "calculate the ammonia of bottle %s from the entered end point" % code): return false
 	return check(state().bottles[code].ammonia_g_per_l is Dictionary, "the amount is a measurement with its uncertainty")
 
-## The player's procedure: 14 lime-free distillations (the gas of the first
+## The player's procedure: 11 lime-free distillations (the gas of the first
 ## through barium hydroxide), then the free bottle's titration.
 func free_run(control: bool) -> bool:
 	choose_sample("liquor")
 	panel.blank.button_pressed = control
 	panel.new_bench()
 	panel.gas_wash.button_pressed = true
-	for index in range(14):
+	for index in range(11):
 		if not check(panel.distill_without_lime().get("ok", false), "lime-free distillation %d" % (index + 1)): return false
 		panel.gas_wash.button_pressed = false
 	return await titrate_and_calculate("free")
@@ -152,11 +152,11 @@ func run() -> void:
 	await scroll_to(panel.liquor_result)
 	await capture("bench-first-distillation")
 	panel.gas_wash.button_pressed = false
-	for index in range(13):
+	for index in range(9):
 		if not check(panel.distill_without_lime().get("ok", false), "distill without lime %d" % (index + 2)): quit(1); return
 	# The gas through barium hydroxide again: the carbon dioxide is gone.
 	panel.gas_wash.button_pressed = true
-	check(panel.distill_without_lime().get("ok", false), "lime-free distillation with the gas wash after 14 runs")
+	check(panel.distill_without_lime().get("ok", false), "lime-free distillation with the gas wash after 10 runs")
 	check(panel.liquor_result.text.contains(tr("recovery_panel.preheater.observation.no_precipitate")), "no precipitate after the carbon dioxide has gone")
 	panel.gas_wash.button_pressed = false
 	check(panel.weigh_precipitate().get("ok", false), "filter and weigh the barium hydroxide bottle's precipitate")
@@ -171,10 +171,10 @@ func run() -> void:
 	check(T.has_all(panel.lab_result.text, "recovery_panel.preheater.free_result"), "the free ammonia is shown with its uncertainty")
 	# 2. After the lime: the bound ammonia in the second bottle.
 	panel.lime_amount.value = 4.0
-	for index in range(17):
+	for index in range(6):
 		if not check(panel.distill_with_lime().get("ok", false), "distill with lime %d" % (index + 1)): quit(1); return
 		check(panel.lime_amount.value == 0.0, "the lime stays in the flask: no more is added")
-	check(state().distillations_without_lime == 15 and state().distillations_with_lime == 17, "both distillations are counted")
+	check(state().distillations_without_lime == 11 and state().distillations_with_lime == 6, "both distillations are counted")
 	panel.gas_wash.button_pressed = false
 	check(panel.liquor_result.text.contains(tr("research_notebook.observation_text.gas_evolution_stopped")), "the gas stops after enough runs")
 	await scroll_to(panel.liquor_result)

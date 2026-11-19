@@ -6,9 +6,12 @@
 //! solubility product 4*s^3 is a concentration proxy, NOT a thermodynamic Ksp.
 //! Its use in electrolytes, film transport without reaction enhancement, and
 //! the kinetic defaults are explicitly unvalidated estimates (PROC4b.md).
-use super::{RecoveryError, chemistry, preheater::Constants, require};
+#[cfg(test)]
+use super::chemistry;
+use super::{RecoveryError, preheater::Constants, require};
+use crate::brine_data::BrineDatabase;
+#[cfg(test)]
 use crate::{
-    brine_data::BrineDatabase,
     element::ElementTable,
     mixture::Mixture,
     species::{Phase, Species},
@@ -173,24 +176,25 @@ pub fn lime_solubility_mol_kg(temperature_k: f64) -> Result<f64, RecoveryError> 
 }
 
 #[derive(Clone, Copy)]
-struct Liquid {
-    n: f64,
-    c: f64,
-    ca: f64,
-    oxygen: f64,
-    strong: f64,
+pub(super) struct Liquid {
+    pub(super) n: f64,
+    pub(super) c: f64,
+    pub(super) ca: f64,
+    pub(super) oxygen: f64,
+    pub(super) strong: f64,
 }
+#[allow(dead_code)]
 #[derive(Clone, Copy)]
-struct Speciation {
-    water: f64,
-    nh4: f64,
-    nh3: f64,
-    co2: f64,
-    hco3: f64,
-    co3: f64,
-    h: f64,
-    oh: f64,
-    stripped: f64,
+pub(super) struct Speciation {
+    pub(super) water: f64,
+    pub(super) nh4: f64,
+    pub(super) nh3: f64,
+    pub(super) co2: f64,
+    pub(super) hco3: f64,
+    pub(super) co3: f64,
+    pub(super) h: f64,
+    pub(super) oh: f64,
+    pub(super) stripped: f64,
 }
 impl Liquid {
     fn at_h(&self, k: &Constants, h: f64, transfer: f64) -> Speciation {
@@ -314,86 +318,38 @@ fn dissolution_flux(kl: f64, kr: f64, ksp: f64, ca: f64, oh: f64) -> f64 {
     0.5 * (lo + hi)
 }
 
-pub(super) struct Outcome {
-    pub residual: Mixture,
-    pub stripped_nh3_mol: f64,
-    pub consumed_mol: f64,
-    pub precipitated_mol: f64,
-    pub quality: LimeModelQuality,
-}
-
-pub(super) fn run(
-    input: &Mixture,
-    data: &BrineDatabase,
-    elements: &ElementTable,
-    c: &LimeStageConditions,
-    temperature_k: f64,
-    transfer_number: f64,
-    scales: [f64; 2],
-) -> Result<Outcome, RecoveryError> {
-    run_at_resolution(
-        input,
-        data,
-        elements,
-        c,
-        temperature_k,
-        transfer_number,
-        SIZE_CELLS,
-        BATCH_STEPS,
-        scales,
-    )
+#[allow(dead_code)]
+pub(super) struct TankOutcome {
+    pub(super) liquid: Liquid,
+    pub(super) last: Speciation,
+    pub(super) unreacted_lime: f64,
+    pub(super) consumed_mol: f64,
+    pub(super) precipitated_mol: f64,
+    pub(super) stripped_nh3_mol: f64,
+    pub(super) reacted: bool,
 }
 
 #[allow(clippy::too_many_arguments)]
-fn run_at_resolution(
-    input: &Mixture,
+pub(super) fn solve_tanks(
+    mut liquid: Liquid,
+    solid_lime: f64,
     data: &BrineDatabase,
-    elements: &ElementTable,
     c: &LimeStageConditions,
     temperature_k: f64,
     transfer_number: f64,
-    size_cells: usize,
-    batch_steps: usize,
     scales: [f64; 2],
-) -> Result<Outcome, RecoveryError> {
+) -> Result<TankOutcome, RecoveryError> {
     c.validate()?;
     require(
         (298.15..=373.15).contains(&temperature_k),
         "lime stage requires 25..100 C",
     )?;
-    let sp = |f, p| Species::parse(f, p, elements).map_err(chemistry);
-    let water = sp("H2O", Phase::Liquid)?;
-    let nh4 = sp("NH4+", Phase::Aqueous)?;
-    let nh3 = sp("NH3", Phase::Aqueous)?;
-    let co2 = sp("CO2", Phase::Aqueous)?;
-    let hc = sp("HCO3-", Phase::Aqueous)?;
-    let co3 = sp("CO3^2-", Phase::Aqueous)?;
-    let h = sp("H+", Phase::Aqueous)?;
-    let oh = sp("OH-", Phase::Aqueous)?;
-    let ca = sp("Ca^2+", Phase::Aqueous)?;
-    let lime = sp("Ca(OH)2", Phase::Solid)?;
-    let calcite = sp("CaCO3", Phase::Solid)?;
-    let n = |s: &Species| input.amount(s).0;
-    let acid_base = [&nh4, &nh3, &co2, &hc, &co3, &h, &oh, &ca];
-    let strong = input
-        .amounts()
-        .iter()
-        .filter(|(s, _)| s.phase() == Phase::Aqueous && !acid_base.contains(s))
-        .map(|(s, a)| f64::from(s.formula().charge_number()) * a.0)
-        .sum();
-    let mut liquid = Liquid {
-        n: n(&nh4) + n(&nh3),
-        c: n(&co2) + n(&hc) + n(&co3),
-        ca: n(&ca),
-        oxygen: n(&water) + 2.0 * n(&co2) + 3.0 * (n(&hc) + n(&co3)) + n(&oh),
-        strong,
-    };
-    let mut population = Population::new(n(&lime), &c.particles, size_cells);
+    let mut population = Population::new(solid_lime, &c.particles, SIZE_CELLS);
     let mut precipitated = 0.0;
     let mut stripped = 0.0;
     let k = Constants::at(data, temperature_k)?;
     let steps = if c.flow == LimeFlow::Batch {
-        batch_steps
+        BATCH_STEPS
     } else {
         c.tanks as usize
     };
@@ -462,26 +418,227 @@ fn run_at_resolution(
             precipitated += y;
         }
     }
+    let unreacted_lime = if dt == 0.0 {
+        solid_lime
+    } else {
+        population.total()
+    };
+    Ok(TankOutcome {
+        liquid,
+        last,
+        unreacted_lime,
+        consumed_mol: if dt == 0.0 {
+            0.0
+        } else {
+            solid_lime - unreacted_lime
+        },
+        precipitated_mol: precipitated,
+        stripped_nh3_mol: stripped,
+        reacted: dt > 0.0,
+    })
+}
+
+#[cfg(test)]
+pub(super) struct Outcome {
+    pub residual: Mixture,
+    pub stripped_nh3_mol: f64,
+    pub consumed_mol: f64,
+    pub precipitated_mol: f64,
+    pub quality: LimeModelQuality,
+}
+
+#[cfg(test)]
+pub(super) fn run(
+    input: &Mixture,
+    data: &BrineDatabase,
+    elements: &ElementTable,
+    c: &LimeStageConditions,
+    temperature_k: f64,
+    transfer_number: f64,
+    scales: [f64; 2],
+) -> Result<Outcome, RecoveryError> {
+    run_at_resolution(
+        input,
+        data,
+        elements,
+        c,
+        temperature_k,
+        transfer_number,
+        SIZE_CELLS,
+        BATCH_STEPS,
+        scales,
+    )
+}
+
+#[cfg(test)]
+#[allow(clippy::too_many_arguments)]
+fn run_at_resolution(
+    input: &Mixture,
+    data: &BrineDatabase,
+    elements: &ElementTable,
+    c: &LimeStageConditions,
+    temperature_k: f64,
+    transfer_number: f64,
+    size_cells: usize,
+    batch_steps: usize,
+    scales: [f64; 2],
+) -> Result<Outcome, RecoveryError> {
+    c.validate()?;
+    require(
+        (298.15..=373.15).contains(&temperature_k),
+        "lime stage requires 25..100 C",
+    )?;
+    let sp = |f, p| Species::parse(f, p, elements).map_err(chemistry);
+    let water = sp("H2O", Phase::Liquid)?;
+    let nh4 = sp("NH4+", Phase::Aqueous)?;
+    let nh3 = sp("NH3", Phase::Aqueous)?;
+    let co2 = sp("CO2", Phase::Aqueous)?;
+    let hc = sp("HCO3-", Phase::Aqueous)?;
+    let co3 = sp("CO3^2-", Phase::Aqueous)?;
+    let h = sp("H+", Phase::Aqueous)?;
+    let oh = sp("OH-", Phase::Aqueous)?;
+    let ca = sp("Ca^2+", Phase::Aqueous)?;
+    let lime = sp("Ca(OH)2", Phase::Solid)?;
+    let calcite = sp("CaCO3", Phase::Solid)?;
+    let n = |s: &Species| input.amount(s).0;
+    let acid_base = [&nh4, &nh3, &co2, &hc, &co3, &h, &oh, &ca];
+    let strong = input
+        .amounts()
+        .iter()
+        .filter(|(s, _)| s.phase() == Phase::Aqueous && !acid_base.contains(s))
+        .map(|(s, a)| f64::from(s.formula().charge_number()) * a.0)
+        .sum();
+    let init_liquid = Liquid {
+        n: n(&nh4) + n(&nh3),
+        c: n(&co2) + n(&hc) + n(&co3),
+        ca: n(&ca),
+        oxygen: n(&water) + 2.0 * n(&co2) + 3.0 * (n(&hc) + n(&co3)) + n(&oh),
+        strong,
+    };
+    let tank = if size_cells == SIZE_CELLS && batch_steps == BATCH_STEPS {
+        solve_tanks(
+            init_liquid,
+            n(&lime),
+            data,
+            c,
+            temperature_k,
+            transfer_number,
+            scales,
+        )?
+    } else {
+        // Explicit custom-resolution entry used by grid-refinement tests in lime::tests.
+        let mut population = Population::new(n(&lime), &c.particles, size_cells);
+        let mut liquid = init_liquid;
+        let mut precipitated = 0.0;
+        let mut stripped = 0.0;
+        let k = Constants::at(data, temperature_k)?;
+        let steps = if c.flow == LimeFlow::Batch {
+            batch_steps
+        } else {
+            c.tanks as usize
+        };
+        let dt = c.residence_time_s / steps as f64;
+        let theta = transfer_number / steps as f64;
+        let mut last = liquid.equilibrate(&k, 0.0);
+        if dt > 0.0 {
+            for _ in 0..steps {
+                let solid = population.total();
+                let state = |dissolved: f64| {
+                    let y = liquid.c.min(liquid.ca + dissolved);
+                    let trial = Liquid {
+                        ca: (liquid.ca + dissolved - y).max(0.0),
+                        c: liquid.c - y,
+                        oxygen: liquid.oxygen + 2.0 * dissolved - 3.0 * y,
+                        ..liquid
+                    };
+                    (trial, trial.equilibrate(&k, theta), y)
+                };
+                let (mut lo, mut hi) = (0.0, solid);
+                for _ in 0..64 {
+                    let d = 0.5 * (lo + hi);
+                    let (l, s, _) = state(d);
+                    let kg = s.water * WATER_MOLAR_KG;
+                    let mass = population.advance(
+                        dt,
+                        l.ca / kg,
+                        s.oh / kg,
+                        temperature_k,
+                        scales[0],
+                        scales[1],
+                    );
+                    let consumed = solid - mass.iter().sum::<f64>();
+                    if d > consumed {
+                        hi = d;
+                    } else {
+                        lo = d;
+                    }
+                }
+                let dissolved = 0.5 * (lo + hi);
+                let (mut l, s, y) = state(dissolved);
+                let kg = s.water * WATER_MOLAR_KG;
+                population.mass = population.advance(
+                    dt,
+                    l.ca / kg,
+                    s.oh / kg,
+                    temperature_k,
+                    scales[0],
+                    scales[1],
+                );
+                let actual = solid - population.total();
+                if (actual - dissolved).abs() >= 1e-9 * (1.0 + solid) {
+                    return Err(RecoveryError::Chemistry(format!(
+                        "lime population root: actual={actual}, root={dissolved}, dt={dt}, solid={solid}, T={temperature_k}"
+                    )));
+                }
+                l.n -= s.stripped;
+                liquid = l;
+                last = s;
+                stripped += s.stripped;
+                precipitated += y;
+            }
+        }
+        let unreacted_lime = if dt == 0.0 {
+            n(&lime)
+        } else {
+            population.total()
+        };
+        TankOutcome {
+            liquid,
+            last,
+            unreacted_lime,
+            consumed_mol: if dt == 0.0 {
+                0.0
+            } else {
+                n(&lime) - unreacted_lime
+            },
+            precipitated_mol: precipitated,
+            stripped_nh3_mol: stripped,
+            reacted: dt > 0.0,
+        }
+    };
+    let liquid = tank.liquid;
+    let last = tank.last;
+    let stripped = tank.stripped_nh3_mol;
+    let precipitated = tank.precipitated_mol;
     let mut residual = input.clone();
-    for (s, a) in [
-        (&water, last.water),
-        (&nh4, last.nh4),
-        (&nh3, last.nh3),
-        (&co2, last.co2),
-        (&hc, last.hco3),
-        (&co3, last.co3),
-        (&h, last.h),
-        (&oh, last.oh),
-        (&ca, liquid.ca),
-        (&lime, population.total()),
-        (&calcite, n(&calcite) + precipitated),
-    ] {
-        residual
-            .set_amount(s.clone(), AmountOfSubstance(a.max(0.0)))
-            .map_err(chemistry)?;
-    }
-    if dt == 0.0 {
-        residual = input.clone();
+    if tank.reacted {
+        for (s, a) in [
+            (&water, last.water),
+            (&nh4, last.nh4),
+            (&nh3, last.nh3),
+            (&co2, last.co2),
+            (&hc, last.hco3),
+            (&co3, last.co3),
+            (&h, last.h),
+            (&oh, last.oh),
+            (&ca, liquid.ca),
+            (&lime, tank.unreacted_lime),
+            (&calcite, n(&calcite) + precipitated),
+        ] {
+            residual
+                .set_amount(s.clone(), AmountOfSubstance(a.max(0.0)))
+                .map_err(chemistry)?;
+        }
     }
     let before = input.element_amounts().map_err(chemistry)?;
     let after = residual.element_amounts().map_err(chemistry)?;
@@ -510,11 +667,7 @@ fn run_at_resolution(
     Ok(Outcome {
         residual,
         stripped_nh3_mol: stripped,
-        consumed_mol: if dt == 0.0 {
-            0.0
-        } else {
-            n(&lime) - population.total()
-        },
+        consumed_mol: tank.consumed_mol,
         precipitated_mol: precipitated,
         quality: if electrolyte {
             LimeModelQuality::UnvalidatedElectrolyteExtrapolation

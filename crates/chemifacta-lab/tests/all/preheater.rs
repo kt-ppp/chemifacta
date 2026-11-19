@@ -82,8 +82,15 @@ fn mother_liquor_sample_is_the_works_filtrate() {
 #[test]
 fn two_stage_distillation_separates_free_and_fixed_ammonia() {
     let mut lab = mother_liquor_lab(7).unwrap();
+    // Under R3d (condensate diluting the cooled flask on every batch), slightly
+    // higher steam ratio clears carbonate in 11 passes and strips fixed NH3
+    // in 7 passes within the finite 1 kg boiler stock.
+    let free_cond = RecoveryConditions {
+        steam_ratio_kg_per_kg_water: 1.2,
+        ..conditions()
+    };
     // The first lime-free distillation, gas through barium hydroxide.
-    let first = distill_without_lime(&mut lab, ABSORBER_FREE, true, &conditions()).unwrap();
+    let first = distill_without_lime(&mut lab, ABSORBER_FREE, true, &free_cond).unwrap();
     assert!(
         first
             .observations
@@ -92,11 +99,11 @@ fn two_stage_distillation_separates_free_and_fixed_ammonia() {
     );
     let view = serde_json::to_string(&first.player_view()).unwrap();
     assert!(!view.contains("preheater_co2") && !view.contains("recovered_nh3"));
-    for _ in 0..13 {
-        distill_without_lime(&mut lab, ABSORBER_FREE, false, &conditions()).unwrap();
+    for _ in 0..9 {
+        distill_without_lime(&mut lab, ABSORBER_FREE, false, &free_cond).unwrap();
     }
     // The carbonate is gone: no precipitate any more.
-    let last = distill_without_lime(&mut lab, ABSORBER_FREE, true, &conditions()).unwrap();
+    let last = distill_without_lime(&mut lab, ABSORBER_FREE, true, &free_cond).unwrap();
     assert!(
         last.observations
             .iter()
@@ -111,7 +118,7 @@ fn two_stage_distillation_separates_free_and_fixed_ammonia() {
             .iter()
             .any(|o| o.kind == ObservationKind::NoPrecipitateFormed)
     );
-    for _ in 0..16 {
+    for _ in 0..4 {
         limed = distill_with_lime(&mut lab, ABSORBER_FIXED, false, 0.0, &conditions()).unwrap();
     }
     let _ = limed;
@@ -381,6 +388,33 @@ fn zero_trays_lab_retains_its_readings_and_replays_new_finite_physics() {
     broken.steps[0].result.heat.before_j += 1000.0;
     broken.steps[0].result.heat.after_j += 1000.0;
     assert!(Lab::replay(&broken).is_err());
+
+    // Pre-R3d (PROC4-era, without R3d warning) bench records retain their saved
+    // observations verbatim via archival validation, whereas R3d records replay
+    // strictly.
+    let mut pre_r3d = lab.record();
+    for step in &mut pre_r3d.steps {
+        for w in &mut step.result.warnings {
+            if let Warning::AmmoniaRecovery(e) = w {
+                e.warnings.retain(|x| !x.starts_with("R3d:"));
+                e.recovery_fraction = (e.recovery_fraction * 0.5).max(0.01);
+            }
+        }
+    }
+    let mut archived_r3d = Lab::replay(&pre_r3d).unwrap();
+    assert_eq!(pre_r3d, archived_r3d.record());
+    assert_eq!(
+        lab.execute(measurement.clone()).unwrap(),
+        archived_r3d.execute(measurement).unwrap(),
+    );
+    // Strict replay rejects altering a post-R3d step evaluation.
+    let mut strict = lab.record();
+    for w in &mut strict.steps[0].result.warnings {
+        if let Warning::AmmoniaRecovery(e) = w {
+            e.recovery_fraction *= 0.5;
+        }
+    }
+    assert!(Lab::replay(&strict).is_err());
 }
 
 #[test]

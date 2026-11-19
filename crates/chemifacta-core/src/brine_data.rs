@@ -415,6 +415,58 @@ impl BrineDatabase {
         }
         Ok(value)
     }
+
+    pub fn compile_constant(&self, id: &str) -> Result<CompiledConstant<'_>, BrineDataError> {
+        let row = self.constant(id)?;
+        let range = self.temperature_range(id)?;
+        let mut terms = Vec::with_capacity(row.terms.len());
+        for (source_id, multiplier) in &row.terms {
+            terms.push((&self.source_reactions[source_id], *multiplier));
+        }
+        Ok(CompiledConstant {
+            id: row.id.as_str(),
+            range,
+            terms,
+        })
+    }
+
+    pub fn compile_henry(&self, gas: &str) -> Result<CompiledConstant<'_>, BrineDataError> {
+        let id = match gas {
+            "co2" => "henry_co2",
+            "nh3" => "henry_nh3",
+            _ => return Err(BrineDataError::Missing(format!("henry_{gas}"))),
+        };
+        self.compile_constant(id)
+    }
+}
+
+#[derive(Clone)]
+pub struct CompiledConstant<'a> {
+    id: &'a str,
+    range: Range,
+    terms: Vec<(&'a SourceReaction, f64)>,
+}
+
+impl<'a> CompiledConstant<'a> {
+    pub fn log10_k(&self, temperature: Temperature) -> Result<f64, BrineDataError> {
+        let t = temperature.0;
+        if !self.range.contains(t) {
+            return Err(BrineDataError::OutsideTemperatureRange {
+                id: self.id.into(),
+                temperature_k: t,
+                min: self.range.min,
+                max: self.range.max,
+            });
+        }
+        let mut value = 0.0;
+        for (source, multiplier) in &self.terms {
+            value += multiplier * source_log10_k(source, t)?;
+        }
+        if !value.is_finite() {
+            return Err(BrineDataError::Nonfinite(self.id.into()));
+        }
+        Ok(value)
+    }
 }
 
 fn source_log10_k(row: &SourceReaction, t: f64) -> Result<f64, BrineDataError> {

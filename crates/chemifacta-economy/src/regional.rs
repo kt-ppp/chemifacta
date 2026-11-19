@@ -5650,6 +5650,10 @@ impl RegionalIndustry {
         runtime.adopt_lime_defaults(&old_lime)?;
         runtime.adopt_brine_templates(region, &old_brine)?;
         runtime.adopt_direct_heat_rule(region, &old_heat_rule)?;
+        // R3d C2 compatibility: keep schema version 3 and rebuild derived
+        // Solvay capacity/daily-rate/feed/output templates when loading a save
+        // from an earlier recovery model, after verifying the stored conditions.
+        runtime.adopt_r3d_still(region)?;
         // SALT1b-2 (decision 7) / SALT1b-4 (rule 5): salt ports of older saves
         // buy from the city merchant at the current merchant salt price.
         runtime.adopt_merchant_salt(region, prices.clone())?;
@@ -5795,6 +5799,112 @@ impl RegionalIndustry {
                 &settings,
             )?;
             f.process_cache = ProcessCache::default();
+        }
+        Ok(())
+    }
+    /// R3d (compatibility C2, no schema version bump): saves written before R3d
+    /// under schema version 3 store valid `ammonia_recovery_conditions` and
+    /// `settings`, together with `capacity`, `product_kg_per_day`, and future
+    /// `feeds`/`outputs` derived from the older cross-current/double-heat still.
+    /// Keep all tampering checks on the stored conditions (`settings`, recovery
+    /// hardware, installed equipment count) intact, and replace only the
+    /// consistency check on those derived templates by rebuilding them via
+    /// `refresh_existing_brine_templates` (same mechanism as PROC5b), leaving
+    /// warehouse inventories, in-flight transit, ledger, and past history
+    /// untouched.
+    fn adopt_r3d_still(&mut self, region: &Region) -> Result<()> {
+        let model = process_model()?;
+        let ratings = CapacitySettings::bundled()?;
+        let mut moved = Vec::new();
+        for (&id, f) in &self.factories {
+            if f.lead_chamber.is_some()
+                || f.saltworks.is_some()
+                || f.ammonia_recovery_conditions.is_none()
+            {
+                continue;
+            }
+            let route = f
+                .method
+                .soda_route()
+                .ok_or_else(|| error("ammonia recovery conditions on non-soda works"))?;
+            if route != SodaRoute::Solvay {
+                continue;
+            }
+            let settings = f.soda_settings();
+            validate_recovery_hardware(settings.ammonia_recovery_conditions.as_ref())?;
+            ensure(stored(&settings) == f.settings, "factory scale/settings")?;
+            ensure(
+                f.equipment_count
+                    == chemifacta_industry::capital::installed_equipment_count(
+                        settings.flowsheet(model, route)?.nodes.len() as u64,
+                        route,
+                        &settings,
+                    )?,
+                "factory scale/settings",
+            )?;
+            let capacity =
+                ratings.evaluate_scaled(model, route, &settings, f.size, f.capacity_factor)?;
+            let plan = f.solved()?;
+            let expected_outputs = plan
+                .loads
+                .iter()
+                .filter(|l| !l.incoming)
+                .map(|l| Ok((l.port.clone(), load_stock(l, capacity.product_kg_per_day)?)))
+                .filter(|x| {
+                    x.as_ref()
+                        .map_or(true, |(_, s)| s.total().map_or(true, |m| m.0 > 0))
+                })
+                .collect::<Result<BTreeMap<_, _>>>()?;
+            let mut feed_mismatch = false;
+            for load in plan
+                .loads
+                .iter()
+                .filter(|l| l.incoming && l.transport_required && l.mass_kg_per_t_product > 0.0)
+            {
+                let expected = load_stock(load, capacity.product_kg_per_day)?;
+                match f.feeds.iter().find(|feed| feed.port == load.port) {
+                    Some(feed) if feed.daily_stock == expected => {}
+                    _ => {
+                        feed_mismatch = true;
+                        break;
+                    }
+                }
+            }
+            if f.product_kg_per_day != capacity.product_kg_per_day
+                || f.capacity != capacity
+                || expected_outputs != f.outputs
+                || feed_mismatch
+            {
+                moved.push(id);
+            }
+        }
+        if moved.is_empty() {
+            return Ok(());
+        }
+        self.refresh_existing_brine_templates(region, &moved)?;
+        for id in &moved {
+            let f = &self.factories[id];
+            let Some(route) = f.method.soda_route() else {
+                continue;
+            };
+            let settings = f.soda_settings();
+            let Some(installed) = &f.purification_installation else {
+                continue;
+            };
+            let expected = installed.equipment.clone();
+            let construction = construction_silver(
+                model,
+                route,
+                &settings,
+                f.size,
+                f.capacity_factor,
+                Some(&expected),
+                &installed.direct_heat_equipment,
+            )?;
+            let f = self.factories.get_mut(id).expect("factory");
+            if let Some(inst) = &mut f.purification_installation {
+                inst.construction_silver = construction;
+            }
         }
         Ok(())
     }

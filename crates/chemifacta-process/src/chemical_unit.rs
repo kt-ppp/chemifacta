@@ -940,13 +940,14 @@ impl ChemicalUnit {
                 let (lime, gas) = if let Some(c) =
                     preheater.as_ref().filter(|c| c.preheater_stages > 0)
                 {
-                    // R3: the same core pre-heater on the same liquor as the
-                    // still; its CO2 returns to the tower with the still gas.
+                    // R3d: coupled countercurrent pre-heater on the liquor as in
+                    // the still; its CO2 returns to the tower with the still gas.
                     let p = AmmoniaRecoveryModel::builtin()
                         .map_err(chemistry)?
+                        .with_lime_chemistry(*lime_chemistry)
                         .with_equivalent_preheater(*preheater_efficiency)
                         .map_err(chemistry)?
-                        .preheat(&input.rates, c)
+                        .preheat_with_lime_ratio(&input.rates, *lime_ratio, c)
                         .map_err(chemistry)?;
                     (
                         lime_ratio * stoichiometric(&p.liquor)?,

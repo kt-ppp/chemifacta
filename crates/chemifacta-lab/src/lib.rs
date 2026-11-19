@@ -323,15 +323,27 @@ impl Lab {
         if record.manifest != lab.manifest {
             return Err(LabError::Replay("model manifest".into()));
         }
-        // PROC4 changes physical predictions, not historical readings. An
-        // earlier lime record has no quality marker. Validate its saved
-        // balances and retain the archived observations verbatim, rather
-        // than replaying new kinetics and substituting a new measurement.
-        // This is archival validation, not a claim of current-model replay.
-        let archived_lime = record.steps.iter().any(|s| s.result.warnings.iter().any(|w|
-            matches!(w, Warning::AmmoniaRecovery(e) if e.lime_model_quality.is_none()
-                && e.warnings.iter().any(|x| !x.starts_with("PROC4:") && x.contains("lime dissolution kinetics")))));
-        if archived_lime {
+        // PROC4 / R3d change physical recovery predictions, not historical
+        // readings. Older records lack the current `"R3d:"` model marker (or
+        // the PROC4 lime quality marker). Validate their saved balances and
+        // retain the archived observations verbatim, rather than replaying a
+        // later column solver and substituting new readings. This is archival
+        // validation, not current-model replay; post-R3d records replay
+        // strictly step-by-step.
+        let archived_recovery = record.steps.iter().any(|s| {
+            s.result.warnings.iter().any(|w| {
+                matches!(
+                    w,
+                    Warning::AmmoniaRecovery(e)
+                        if (e.lime_model_quality.is_none()
+                            && e.warnings.iter().any(|x| {
+                                !x.starts_with("PROC4:") && x.contains("lime dissolution kinetics")
+                            }))
+                            || !e.warnings.iter().any(|x| x.starts_with("R3d:"))
+                )
+            })
+        });
+        if archived_recovery {
             lab.validate(&record.final_state)?;
             let mut previous = lab.chemistry.totals(&record.initial)?;
             let mut time = record.initial.elapsed_s;

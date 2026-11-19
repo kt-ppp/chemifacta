@@ -1,21 +1,12 @@
-//! R3 (docs/core/R3a.md): the ammonia still's pre-heater. Lime-free
-//! cross-current equilibrium stages strip the free ammonia (ammonium
-//! carbonate/bicarbonate) as NH3 and CO2 before the lime is added.
-//!
-//! Data: the existing M3a constants only (pinned USGS PHREEQC phreeqc.dat /
-//! pitzer.dat analytical laws: Kw, carbonic Ka1/Ka2, NH4+ Ka, Henry NH3/CO2).
-//! Simplifications: ideal activities (gamma = 1, a_w = 1), ideal gas at
-//! 1 atm, no carbamate (NH2COO-) species, no CO2 hydration/dehydration
-//! kinetics, the same stage efficiency for NH3 and CO2, the carrier vapour
-//! treated as clean at every stage (no NH3/CO2 already in the vapour, no
-//! condensation), solvent mass constant during the stages.
+/// R3 (docs/design/r3-preheater.md, docs/core/R3a.md): acid-base equilibrium,
+/// aqueous speciation and stoichiometric lime helpers shared by the
+/// countercurrent ammonia still column (`column.rs`) and lab/process callers.
 use super::{ContactorDesign, RecoveryConditions, RecoveryError, Temperature, chemistry, require};
 use crate::{
     brine_data::BrineDatabase,
     element::ElementTable,
     mixture::Mixture,
     species::{Phase, Species},
-    units::AmountOfSubstance,
 };
 use serde::{Deserialize, Serialize};
 
@@ -77,8 +68,8 @@ pub(super) struct Constants {
     pub(super) ka1: f64,
     pub(super) ka2: f64,
     pub(super) kn: f64,
-    henry_nh3: f64,
-    henry_co2: f64,
+    pub(super) henry_nh3: f64,
+    pub(super) henry_co2: f64,
 }
 impl Constants {
     pub(super) fn at(data: &BrineDatabase, t: f64) -> Result<Self, RecoveryError> {
@@ -105,18 +96,18 @@ impl Constants {
 /// The acid-base system of a liquor: totals that the stages change, and the
 /// spectator ions' charge.
 #[derive(Debug, Clone, Copy)]
-struct System {
-    ammonia: f64,
-    carbonate: f64,
+pub(super) struct System {
+    pub(super) ammonia: f64,
+    pub(super) carbonate: f64,
     /// Net charge (mol e) of every aqueous ion outside NH4+/HCO3-/CO3^2-/H+/OH-.
-    strong: f64,
-    water_kg: f64,
+    pub(super) strong: f64,
+    pub(super) water_kg: f64,
 }
 
 /// Speciation at hydrogen-ion molality `h`, in equilibrium with a carrier of
 /// `carrier` mol (0: closed liquor). Returns (NH3 molality, CO2 molality,
 /// gas-phase moles of NH3, gas-phase moles of CO2).
-fn at_h(s: &System, k: &Constants, h: f64, carrier: f64) -> (f64, f64, f64, f64) {
+pub(super) fn at_h(s: &System, k: &Constants, h: f64, carrier: f64) -> (f64, f64, f64, f64) {
     let alpha_n = 1.0 + h / k.kn;
     let alpha_c = 1.0 + k.ka1 / h + k.ka1 * k.ka2 / (h * h);
     let liquid_n = k.henry_nh3 * s.water_kg * alpha_n;
@@ -135,23 +126,43 @@ fn at_h(s: &System, k: &Constants, h: f64, carrier: f64) -> (f64, f64, f64, f64)
             },
         )
     };
-    let (x_n, x_c) = if carrier > 0.0 {
-        // Total gas P (1 atm): P - G = x_N(P) + x_C(P). The right side is
-        // concave in P, so the difference is convex with one root above G.
+    let (x_n, x_c) = if carrier > 0.0 && (s.ammonia > 0.0 || s.carbonate > 0.0) {
+        // Total gas P (1 atm): f(P) = P - G - x_N(P) - x_C(P) = 0 is strictly
+        // increasing and convex on [G, G + ammonia + carbonate]. Safeguarded Newton
+        // hits machine precision in ~5 iterations instead of 200 bisections.
         let (mut lo, mut hi) = (carrier, carrier + s.ammonia + s.carbonate);
-        for _ in 0..200 {
-            let mid = 0.5 * (lo + hi);
-            if mid <= lo || mid >= hi {
+        let mut p = carrier + 0.5 * (s.ammonia + s.carbonate);
+        for _ in 0..24 {
+            let (fn_val, fc_val) = gas(p);
+            let fx = p - carrier - fn_val - fc_val;
+            if fx > 0.0 {
+                hi = p;
+            } else {
+                lo = p;
+            }
+            if fx.abs() <= 1e-14 * p || hi - lo <= 1e-14 * p {
                 break;
             }
-            let (a, c) = gas(mid);
-            if mid - carrier - a - c > 0.0 {
-                hi = mid;
-            } else {
-                lo = mid;
+            let dfx =
+                1.0 - if s.ammonia > 0.0 {
+                    s.ammonia * liquid_n / ((p + liquid_n) * (p + liquid_n))
+                } else {
+                    0.0
+                } - if s.carbonate > 0.0 {
+                    s.carbonate * liquid_c / ((p + liquid_c) * (p + liquid_c))
+                } else {
+                    0.0
+                };
+            if dfx > 1e-15 {
+                let next = p - fx / dfx;
+                if next > lo && next < hi {
+                    p = next;
+                    continue;
+                }
             }
+            p = 0.5 * (lo + hi);
         }
-        gas(0.5 * (lo + hi))
+        gas(p)
     } else {
         (0.0, 0.0)
     };
@@ -169,37 +180,181 @@ fn charge(s: &System, k: &Constants, h: f64, carrier: f64) -> f64 {
         - k.kw / h
 }
 
-/// Hydrogen-ion molality of the liquor (bisection in log10 h, -16..2).
-fn solve_h(s: &System, k: &Constants, carrier: f64) -> Result<f64, RecoveryError> {
-    let (mut lo, mut hi) = (-16.0_f64, 2.0_f64);
+pub(super) fn solve_h_hint(
+    s: &System,
+    k: &Constants,
+    carrier: f64,
+    hint_log_h: Option<f64>,
+) -> Result<(f64, f64), RecoveryError> {
+    let (lo_init, hi_init) = match hint_log_h {
+        Some(lh) => ((lh - 0.02).max(-18.0), (lh + 0.02).min(6.0)),
+        None => (-18.0, 6.0),
+    };
+    let (mut lo, mut hi) = (lo_init, hi_init);
+    let mut f_lo = charge(s, k, 10f64.powf(lo), carrier);
+    let mut f_hi = charge(s, k, 10f64.powf(hi), carrier);
+    if !(f_lo <= 0.0 && f_hi >= 0.0) {
+        lo = -18.0;
+        hi = 6.0;
+        f_lo = charge(s, k, 10f64.powf(lo), carrier);
+        f_hi = charge(s, k, 10f64.powf(hi), carrier);
+    }
     require(
-        charge(s, k, 10f64.powf(lo), carrier) <= 0.0
-            && charge(s, k, 10f64.powf(hi), carrier) >= 0.0,
+        f_lo <= 0.0 && f_hi >= 0.0,
         "pre-heater liquor outside the speciation range",
     )?;
-    for _ in 0..200 {
-        let mid = 0.5 * (lo + hi);
-        if mid <= lo || mid >= hi {
+    let mut last_side: i8 = 0;
+    for iter in 0..56 {
+        let mid = if iter % 4 != 3 && (hi - lo) < 6.0 && (f_hi - f_lo).abs() > 1e-30 {
+            let sec = (lo * f_hi - hi * f_lo) / (f_hi - f_lo);
+            if sec > lo + 0.01 * (hi - lo) && sec < hi - 0.01 * (hi - lo) {
+                sec
+            } else {
+                0.5 * (lo + hi)
+            }
+        } else {
+            0.5 * (lo + hi)
+        };
+        if mid <= lo || mid >= hi || (hi - lo) <= 1e-13 {
             break;
         }
-        if charge(s, k, 10f64.powf(mid), carrier) > 0.0 {
+        let fm = charge(s, k, 10f64.powf(mid), carrier);
+        if fm == 0.0 {
+            return Ok((10f64.powf(mid), mid));
+        }
+        if fm > 0.0 {
             hi = mid;
+            f_hi = fm;
+            if last_side == 1 {
+                f_lo *= 0.5;
+            }
+            last_side = 1;
         } else {
             lo = mid;
+            f_lo = fm;
+            if last_side == -1 {
+                f_hi *= 0.5;
+            }
+            last_side = -1;
         }
     }
-    Ok(10f64.powf(0.5 * (lo + hi)))
+    let log_h = 0.5 * (lo + hi);
+    Ok((10f64.powf(log_h), log_h))
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(super) struct AqueousSpeciation {
+    pub(super) water: f64,
+    pub(super) ammonium: f64,
+    pub(super) ammonia: f64,
+    pub(super) co2: f64,
+    pub(super) bicarb: f64,
+    pub(super) carbonate: f64,
+    pub(super) hydrogen: f64,
+    pub(super) hydroxide: f64,
+    pub(super) water_kg: f64,
+    pub(super) log_h: f64,
+}
+
+/// Closed acid-base equilibrium speciation from conserved elemental totals:
+/// `(N, C, strong_plus_2ca, total_oxygen, k, water_molar_kg)`.
+pub(super) fn speciate_liquor(
+    n_tot: f64,
+    c_tot: f64,
+    strong_eff: f64,
+    oxygen_mol: f64,
+    k: &Constants,
+    water_molar_kg: f64,
+) -> Result<AqueousSpeciation, RecoveryError> {
+    speciate_liquor_hint(
+        n_tot,
+        c_tot,
+        strong_eff,
+        oxygen_mol,
+        k,
+        water_molar_kg,
+        None,
+    )
+}
+
+pub(super) fn speciate_liquor_hint(
+    n_tot: f64,
+    c_tot: f64,
+    strong_eff: f64,
+    oxygen_mol: f64,
+    k: &Constants,
+    water_molar_kg: f64,
+    hint_log_h: Option<f64>,
+) -> Result<AqueousSpeciation, RecoveryError> {
+    let mut water_kg = (oxygen_mol * water_molar_kg).max(1e-12);
+    let mut out = None;
+    let mut last_log_h = hint_log_h;
+    for _ in 0..3 {
+        let sys = System {
+            ammonia: n_tot,
+            carbonate: c_tot,
+            strong: strong_eff,
+            water_kg,
+        };
+        let (h, log_h) = solve_h_hint(&sys, k, 0.0, last_log_h)?;
+        last_log_h = Some(log_h);
+        let alpha_c = 1.0 + k.ka1 / h + k.ka1 * k.ka2 / (h * h);
+        let mut co2 = c_tot / alpha_c;
+        let mut bicarb = c_tot * (k.ka1 / h) / alpha_c;
+        let mut carbonate = c_tot * (k.ka1 * k.ka2 / (h * h)) / alpha_c;
+        let rest = c_tot - co2 - bicarb - carbonate;
+        if co2 >= bicarb && co2 >= carbonate {
+            co2 += rest;
+        } else if bicarb >= carbonate {
+            bicarb += rest;
+        } else {
+            carbonate += rest;
+        }
+        let (co2, bicarb, carbonate) = (co2.max(0.0), bicarb.max(0.0), carbonate.max(0.0));
+        let needed = -strong_eff + bicarb + 2.0 * carbonate;
+        let (ammonium, ammonia, hydrogen, hydroxide) = if needed < 0.0 {
+            (0.0, n_tot, 0.0, -needed)
+        } else if needed <= n_tot {
+            (needed, n_tot - needed, 0.0, 0.0)
+        } else {
+            (n_tot, 0.0, needed - n_tot, 0.0)
+        };
+        let water = oxygen_mol - 3.0 * (bicarb + carbonate) - 2.0 * co2 - hydroxide;
+        require(
+            water.is_finite() && water > 0.0,
+            "pre-heater solvent balance",
+        )?;
+        let next_w_kg = water * water_molar_kg;
+        let converged = (next_w_kg - water_kg).abs() <= 1e-12 * water_kg;
+        water_kg = next_w_kg;
+        out = Some(AqueousSpeciation {
+            water,
+            ammonium,
+            ammonia,
+            co2,
+            bicarb,
+            carbonate,
+            hydrogen,
+            hydroxide,
+            water_kg,
+            log_h,
+        });
+        if converged {
+            break;
+        }
+    }
+    Ok(out.expect("speciate iterations >= 1"))
 }
 
 pub(super) struct Species7 {
-    water: Species,
-    ammonium: Species,
-    ammonia: Species,
-    co2: Species,
-    bicarbonate: Species,
-    carbonate: Species,
-    hydrogen: Species,
-    hydroxide: Species,
+    pub(super) water: Species,
+    pub(super) ammonium: Species,
+    pub(super) ammonia: Species,
+    pub(super) co2: Species,
+    pub(super) bicarbonate: Species,
+    pub(super) carbonate: Species,
+    pub(super) hydrogen: Species,
+    pub(super) hydroxide: Species,
 }
 impl Species7 {
     pub(super) fn new(elements: &ElementTable) -> Result<Self, RecoveryError> {
@@ -215,7 +370,7 @@ impl Species7 {
             hydroxide: s("OH-", Phase::Aqueous)?,
         })
     }
-    fn acid_base(&self, s: &Species) -> bool {
+    pub(super) fn acid_base(&self, s: &Species) -> bool {
         [
             &self.ammonium,
             &self.ammonia,
@@ -227,157 +382,6 @@ impl Species7 {
         ]
         .contains(&s)
     }
-}
-
-/// Lime-free stages on the liquid of `liquor` (solids, gases and other
-/// species are carried through unchanged). `carrier_mol` of clean vapour
-/// contacts every stage; `eta` scales each stage's equilibrium transfer.
-pub(super) fn run(
-    liquor: &Mixture,
-    data: &BrineDatabase,
-    elements: &ElementTable,
-    temperature_k: f64,
-    stages: u32,
-    eta: f64,
-    carrier_mol: f64,
-) -> Result<Preheated, RecoveryError> {
-    let sp = Species7::new(elements)?;
-    let n = |s: &Species| liquor.amount(s).0;
-    let water_mol = n(&sp.water);
-    let water_kg = water_mol
-        * sp.water
-            .formula()
-            .molar_mass(elements)
-            .map_err(chemistry)?
-            .0;
-    require(
-        water_kg.is_finite() && water_kg > 0.0,
-        "pre-heater needs liquid water",
-    )?;
-    let mut strong = 0.0;
-    for (species, amount) in liquor.amounts() {
-        if species.phase() == Phase::Aqueous && !sp.acid_base(species) {
-            strong += f64::from(species.formula().charge_number()) * amount.0;
-        }
-    }
-    let mut system = System {
-        ammonia: n(&sp.ammonium) + n(&sp.ammonia),
-        carbonate: n(&sp.co2) + n(&sp.bicarbonate) + n(&sp.carbonate),
-        strong,
-        water_kg,
-    };
-    // Oxygen held by the acid-base species and the solvent (the stages only
-    // remove CO2, i.e. 2 O per C); the solvent is recomputed from it.
-    let oxygen = water_mol
-        + 3.0 * (n(&sp.bicarbonate) + n(&sp.carbonate))
-        + 2.0 * n(&sp.co2)
-        + n(&sp.hydroxide);
-    let k = Constants::at(data, temperature_k)?;
-    let mut profile = Vec::with_capacity(stages as usize);
-    let (mut total_n, mut total_c) = (0.0, 0.0);
-    if carrier_mol > 0.0 && eta > 0.0 {
-        for _ in 0..stages {
-            let h = solve_h(&system, &k, carrier_mol)?;
-            let (_, _, x_n, x_c) = at_h(&system, &k, h, carrier_mol);
-            let x_n = (eta * x_n).min(system.ammonia).max(0.0);
-            let x_c = (eta * x_c).min(system.carbonate).max(0.0);
-            system.ammonia -= x_n;
-            system.carbonate -= x_c;
-            total_n += x_n;
-            total_c += x_c;
-            profile.push(PreheaterStage {
-                carbonate_mol: system.carbonate,
-                ammonia_mol: system.ammonia,
-                stripped_nh3_mol: x_n,
-                stripped_co2_mol: x_c,
-            });
-        }
-    } else {
-        for _ in 0..stages {
-            profile.push(PreheaterStage {
-                carbonate_mol: system.carbonate,
-                ammonia_mol: system.ammonia,
-                stripped_nh3_mol: 0.0,
-                stripped_co2_mol: 0.0,
-            });
-        }
-    }
-    // Closed liquor at the still temperature, without carbamate. H+/OH-
-    // are folded into the NH4+/NH3 split; H+ is kept only when the liquor
-    // has lost more ammonia than its fixed ammonium (acidic NH4Cl).
-    let h = solve_h(&system, &k, 0.0)?;
-    let alpha_c = 1.0 + k.ka1 / h + k.ka1 * k.ka2 / (h * h);
-    let c = system.carbonate;
-    let mut co2 = c / alpha_c;
-    let mut hco3 = c * (k.ka1 / h) / alpha_c;
-    let mut co3 = c * (k.ka1 * k.ka2 / (h * h)) / alpha_c;
-    // Exact carbon: the remainder goes to the largest species.
-    let rest = c - co2 - hco3 - co3;
-    if co2 >= hco3 && co2 >= co3 {
-        co2 += rest;
-    } else if hco3 >= co3 {
-        hco3 += rest;
-    } else {
-        co3 += rest;
-    }
-    let (co2, hco3, co3) = (co2.max(0.0), hco3.max(0.0), co3.max(0.0));
-    let needed = -system.strong + hco3 + 2.0 * co3;
-    let (ammonium, ammonia, hydrogen, hydroxide) = if needed < 0.0 {
-        (0.0, system.ammonia, 0.0, -needed)
-    } else if needed <= system.ammonia {
-        (needed, system.ammonia - needed, 0.0, 0.0)
-    } else {
-        (system.ammonia, 0.0, needed - system.ammonia, 0.0)
-    };
-    let water = oxygen - 2.0 * total_c - 3.0 * (hco3 + co3) - 2.0 * co2 - hydroxide;
-    require(
-        water.is_finite() && water > 0.0,
-        "pre-heater solvent balance",
-    )?;
-    let mut out = liquor.clone();
-    for (species, amount) in [
-        (&sp.water, water),
-        (&sp.ammonium, ammonium),
-        (&sp.ammonia, ammonia),
-        (&sp.co2, co2),
-        (&sp.bicarbonate, hco3),
-        (&sp.carbonate, co3),
-        (&sp.hydrogen, hydrogen),
-        (&sp.hydroxide, hydroxide),
-    ] {
-        out.set_amount(species.clone(), AmountOfSubstance(amount))
-            .map_err(chemistry)?;
-    }
-    // Elements and charge: liquor = out + driven-off NH3 and CO2.
-    let before = liquor.element_amounts().map_err(chemistry)?;
-    let after = out.element_amounts().map_err(chemistry)?;
-    for (element, n0) in &before {
-        let removed = match element.as_str() {
-            "N" => total_n,
-            "C" => total_c,
-            "H" => 3.0 * total_n,
-            "O" => 2.0 * total_c,
-            _ => 0.0,
-        };
-        let n1 = after.get(element).map_or(0.0, |x| x.0);
-        require(
-            (n0.0 - removed - n1).abs() <= 1e-9 * (1.0 + n0.0.abs()),
-            "pre-heater element balance",
-        )?;
-    }
-    require(
-        out.total_charge().map_err(chemistry)?.0.abs()
-            <= 1e-9 * (1.0 + system.ammonia + system.carbonate + strong.abs()),
-        "pre-heater charge balance",
-    )?;
-    Ok(Preheated {
-        liquor: out,
-        stripped_nh3_mol: total_n,
-        stripped_co2_mol: total_c,
-        stages: profile,
-        carrier_mol,
-        stage_efficiency: eta,
-    })
 }
 
 /// Free/fixed bookkeeping helper for tests and reports: total ammonia and

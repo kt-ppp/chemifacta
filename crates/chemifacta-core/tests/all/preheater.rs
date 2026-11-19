@@ -153,11 +153,14 @@ fn stages_drive_off_carbonate_and_conserve() {
             assert!(r.heat_required_j > last_heat);
         }
         last_heat = r.heat_required_j;
-        // The same steam, no extra carrier.
+        // B2: steam_ratio defines net top steam G_top leaving in vent; boiler steam G_bot adds condensation.
+        let steam = Species::parse("H2O", Phase::Gas, &elements).unwrap();
+        let top_steam_kg = r.vent.amount(&steam).0 * 0.018015;
         close(
-            r.steam_kg,
+            top_steam_kg,
             (43.45 + 2.3) * 0.018015 * c.steam_ratio_kg_per_kg_water,
         );
+        assert!(r.steam_kg > top_steam_kg);
         assert!(r.recovered_nh3_mol + r.residual_ammonia_mol + r.vent_nh3_mol - n0 < 1e-9);
     }
     // Eight trays leave a small fraction of the carbonate (stage efficiency).
@@ -275,6 +278,7 @@ fn packed_stills_use_sieve_preheater_trays_and_legacy_lime_refuses() {
 /// another efficiency drives off another amount, conserving everything.
 #[test]
 fn equivalent_pre_heater_efficiency() {
+    let elements = ElementTable::builtin().unwrap();
     let c = conditions(4);
     let base = AmmoniaRecoveryModel::builtin().unwrap();
     let liquor = mother_liquor();
@@ -298,11 +302,25 @@ fn equivalent_pre_heater_efficiency() {
             .clone()
             .with_equivalent_preheater(Some(efficiency))
             .unwrap();
-        let r = model.recover_with_lime_milk(&liquor, &milk, &c).unwrap();
-        conserves(&[&liquor, &milk], &r);
+        let p = model.preheat(&liquor, &c).unwrap();
+        let demand =
+            chemifacta_core::ammonia_recovery::lime_stoichiometric_mol(&p.liquor, &elements)
+                .unwrap()
+                * c.lime_stoichiometric_ratio;
+        let coupled_milk = mixture(&[
+            ("Ca(OH)2", Phase::Solid, demand),
+            (
+                "H2O",
+                Phase::Liquid,
+                c.lime_stage.milk_water_kg(demand) / 0.018015,
+            ),
+        ]);
+        let r = model
+            .recover_with_lime_milk(&liquor, &coupled_milk, &c)
+            .unwrap();
+        conserves(&[&liquor, &coupled_milk], &r);
         assert!(r.lime_stage_carbonate_mol < previous, "{efficiency}");
         previous = r.lime_stage_carbonate_mol;
-        let p = model.preheat(&liquor, &c).unwrap();
         close(p.stripped_co2_mol, r.preheater_co2_mol);
         if efficiency == 0.0 {
             assert_eq!(p.stripped_co2_mol, 0.0);
@@ -310,5 +328,70 @@ fn equivalent_pre_heater_efficiency() {
     }
     for bad in [-0.1, 1.1, f64::NAN] {
         assert!(base.clone().with_equivalent_preheater(Some(bad)).is_err());
+    }
+}
+
+#[test]
+fn r3d_countercurrent_convergence_stages_and_edges() {
+    let model = AmmoniaRecoveryModel::builtin().unwrap();
+    let ml = mother_liquor();
+    let milk = lime_milk(2.7);
+    let base = RecoveryConditions::improved();
+    for stages in [0_u32, 1, 32, 128] {
+        for pre in [0_u32, 4] {
+            let c = RecoveryConditions {
+                stages,
+                preheater_stages: pre,
+                ..base
+            };
+            let r = if pre > 0 {
+                model.recover_with_lime_milk(&ml, &milk, &c).unwrap()
+            } else {
+                let mut f = ml.clone();
+                for (s, n) in milk.amounts() {
+                    f.set_amount(s.clone(), AmountOfSubstance(f.amount(s).0 + n.0))
+                        .unwrap();
+                }
+                model.recover(&f, &c).unwrap()
+            };
+            conserves(&[&ml, &milk], &r);
+            assert!(r.energy_residual_j.abs() < 1e-8);
+            if stages == 0 {
+                assert_eq!(r.recovered_nh3_mol, 0.0);
+            } else {
+                assert!(r.recovery_fraction > 0.0 && r.recovery_fraction < 1.0);
+            }
+            // Deterministic across repeated runs.
+            let repeat = if pre > 0 {
+                model.recover_with_lime_milk(&ml, &milk, &c).unwrap()
+            } else {
+                let mut f = ml.clone();
+                for (s, n) in milk.amounts() {
+                    f.set_amount(s.clone(), AmountOfSubstance(f.amount(s).0 + n.0))
+                        .unwrap();
+                }
+                model.recover(&f, &c).unwrap()
+            };
+            assert_eq!(r, repeat);
+        }
+    }
+    // Temperature and steam_ratio edge envelopes (including cold 298.15 K, default 353.15 K / 0.08, high steam 2.0).
+    for (temp_k, steam) in [
+        (298.15, 0.0),
+        (298.15, 0.30),
+        (353.15, 0.08),
+        (373.15, 0.005),
+        (373.15, 2.0),
+    ] {
+        let c = RecoveryConditions {
+            temperature_k: temp_k,
+            steam_ratio_kg_per_kg_water: steam,
+            stages: 8,
+            preheater_stages: 4,
+            ..base
+        };
+        let r = model.recover_with_lime_milk(&ml, &milk, &c).unwrap();
+        conserves(&[&ml, &milk], &r);
+        assert!(r.energy_residual_j.abs() < 1e-8);
     }
 }

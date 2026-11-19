@@ -509,7 +509,14 @@ fn proc4_finite_lime_precipitates_carbonate_and_conserves_unused_solid() {
             amount(&r.residual, "CaCO3", Phase::Solid),
         );
         assert!(r.carbonate_precipitated_mol <= 0.39 + 1e-12);
-        assert!(r.recovery_fraction + 1e-10 >= previous);
+        // R3d thermal coupling: below carbonate equivalence (0..0.39), exothermic
+        // CaCO3 precipitation cuts live-steam condensation (G_bot) slightly (~1e-5);
+        // once lime exceeds carbonate, recovery rises strictly.
+        if lime > 0.39 {
+            assert!(r.recovery_fraction > previous);
+        } else {
+            assert!(r.recovery_fraction + 1e-4 >= previous);
+        }
         previous = r.recovery_fraction;
     }
 }
