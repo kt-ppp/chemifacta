@@ -1522,7 +1522,44 @@ impl SodaSettings {
                     solve(SolveOptions::default())
                 }
             };
-        let state = if anchor.brine_purification != self.brine_purification
+        // PERF3c (g): a physical-recovery train starts from the purification
+        // reagents' estimate (a function of these settings only) even when
+        // its design differs from its rounded neutral anchor (trace
+        // constituents); the anchor is solved only when that start fails.
+        // Solving the anchor took as long as the plant itself.
+        let reagent_start =
+            |p: &crate::brine_purification::BrinePurificationDesign| -> Result<_, ProcessError> {
+                let charge = p.charge(model, 6.0 * self.flow_scale)?;
+                let mut soda = model.empty_stream();
+                soda.set_flow(
+                    model.species("Na2CO3", Phase::Solid)?,
+                    MolarFlow(charge.soda_mol),
+                )?;
+                let mut lime = model.empty_stream();
+                lime.set_flow(
+                    model.species("Ca(OH)2", Phase::Solid)?,
+                    MolarFlow(charge.lime_mol),
+                )?;
+                if let Some(c) = self.ammonia_recovery_conditions {
+                    let w =
+                        c.lime_stage.milk_water_kg(charge.lime_mol) / model.molar_mass("H2O")?;
+                    lime.set_flow(model.species("H2O", Phase::Liquid)?, MolarFlow(w))?;
+                }
+                Ok(BTreeMap::from([
+                    ("purification-soda".into(), soda),
+                    ("purification-lime".into(), lime),
+                ]))
+            };
+        let reagent_started = if physical && route == SodaRoute::Solvay {
+            self.brine_purification
+                .as_ref()
+                .map(|p| reagent_start(p).and_then(|initial| solve_with_options(Some(&initial))))
+        } else {
+            None
+        };
+        let state = if let Some(Ok(state)) = reagent_started {
+            state
+        } else if anchor.brine_purification != self.brine_purification
             || anchor.flow_scale != self.flow_scale
         {
             if let Some(c) = &mut anchor.ammonia_recovery_conditions
@@ -1535,30 +1572,10 @@ impl SodaSettings {
                     .or_else(|_| graph.solve(model, SolveOptions::default()))?,
                 Err(_) => graph.solve(model, SolveOptions::default())?,
             }
-        } else if physical
-            && route == SodaRoute::Solvay
-            && let Some(p) = self.brine_purification.as_ref()
-        {
-            let charge = p.charge(model, 6.0 * self.flow_scale)?;
-            let mut soda = model.empty_stream();
-            soda.set_flow(
-                model.species("Na2CO3", Phase::Solid)?,
-                MolarFlow(charge.soda_mol),
-            )?;
-            let mut lime = model.empty_stream();
-            lime.set_flow(
-                model.species("Ca(OH)2", Phase::Solid)?,
-                MolarFlow(charge.lime_mol),
-            )?;
-            if let Some(c) = self.ammonia_recovery_conditions {
-                let w = c.lime_stage.milk_water_kg(charge.lime_mol) / model.molar_mass("H2O")?;
-                lime.set_flow(model.species("H2O", Phase::Liquid)?, MolarFlow(w))?;
-            }
-            let initial = BTreeMap::from([
-                ("purification-soda".into(), soda),
-                ("purification-lime".into(), lime),
-            ]);
-            solve_with_options(Some(&initial))?
+        } else if let Some(Err(error)) = reagent_started {
+            // A design that is its own anchor has nothing to fall back to:
+            // the reagent start was its only start (as before).
+            return Err(error);
         } else {
             solve_with_options(None)?
         };

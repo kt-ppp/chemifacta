@@ -68,68 +68,127 @@ pub enum RecordedLimestone {
     OutsidePreheaterRange,
 }
 
-/// Bisection / safeguarded Illinois root-finder on `[low, high]` to `tol`.
-/// When `increasing` is true (`f(low) <= target <= f(high)`), maintains `f(high) >= target`
-/// and returns `high`; when `increasing` is false (`f(low) >= target >= f(high)`), maintains
-/// `f(high) <= target` and returns `high`.
+/// The root of `eval(x) = target` on the bracket `[low, high]` to `tol`.
+/// When `increasing` is true (`f(low) <= target <= f(high)`) the bracket's
+/// end kept on the target's side has `f >= target`; when false
+/// (`f(low) >= target >= f(high)`) it has `f <= target`. Returns a point
+/// whose `|f - target| <= tol * max(|target|, 1)`, else that end once the
+/// bracket is at most `tol` wide.
+///
+/// PERF3c (c) [numerical method]: Brent's method (inverse quadratic or
+/// secant steps inside the bracket, a bisection when they do not shrink it
+/// fast enough, and steps of at least `tol` near the root so the bracket
+/// closes) in place of the earlier Illinois iteration: the same stopping
+/// rules in fewer evaluations of the still.
 fn refine_monotone_bracket(
-    (mut low, f_low): (f64, f64),
-    (mut high, f_high): (f64, f64),
+    (low, f_low): (f64, f64),
+    (high, f_high): (f64, f64),
     target: f64,
     increasing: bool,
     tol: f64,
     mut eval: impl FnMut(f64) -> Result<f64, IndustryError>,
 ) -> Result<f64, IndustryError> {
-    let mut g_lo = f_low - target;
-    let mut g_hi = f_high - target;
-    let mut last_side: i8 = 0;
-    for step in 0..BISECTION_STEPS {
-        let w = high - low;
-        if w <= tol {
+    let ftol = tol * target.abs().max(1.0);
+    let target_side = |g: f64| if increasing { g >= 0.0 } else { g <= 0.0 };
+    // Brent–Dekker: `b` the best estimate, `c` the other end of the bracket.
+    let (mut a, mut fa) = (low, f_low - target);
+    let (mut b, mut fb) = (high, f_high - target);
+    let (mut c, mut fc) = (a, fa);
+    let mut d = b - a;
+    let mut e = d;
+    for _ in 0..BISECTION_STEPS {
+        if (fb > 0.0 && fc > 0.0) || (fb < 0.0 && fc < 0.0) {
+            (c, fc) = (a, fa);
+            d = b - a;
+            e = d;
+        }
+        if fc.abs() < fb.abs() {
+            (a, fa) = (b, fb);
+            (b, fb) = (c, fc);
+            (c, fc) = (a, fa);
+        }
+        let tol1 = 2.0 * f64::EPSILON * b.abs() + 0.5 * tol;
+        let xm = 0.5 * (c - b);
+        if xm.abs() <= tol1 || fb == 0.0 {
             break;
         }
-        let use_midpoint = step % 4 == 3 || (g_hi - g_lo).abs() <= 1e-30;
-        let middle = if !use_midpoint {
-            let sec = low - g_lo * w / (g_hi - g_lo);
-            if sec > low + 1e-9 * w && sec < high - 1e-9 * w {
-                sec
+        if e.abs() >= tol1 && fa.abs() > fb.abs() {
+            let s = fb / fa;
+            let (mut p, mut q) = if a == c {
+                (2.0 * xm * s, 1.0 - s)
             } else {
-                0.5 * (low + high)
+                let q = fa / fc;
+                let r = fb / fc;
+                (
+                    s * (2.0 * xm * q * (q - r) - (b - a) * (r - 1.0)),
+                    (q - 1.0) * (r - 1.0) * (s - 1.0),
+                )
+            };
+            if p > 0.0 {
+                q = -q;
+            } else {
+                p = -p;
+            }
+            if 2.0 * p < (3.0 * xm * q - (tol1 * q).abs()).min((e * q).abs()) {
+                e = d;
+                d = p / q;
+            } else {
+                d = xm;
+                e = d;
             }
         } else {
-            0.5 * (low + high)
-        };
-        let fm = eval(middle)?;
-        let gm = fm - target;
-        let move_low = if increasing { gm < 0.0 } else { gm > 0.0 };
-        if move_low {
-            low = middle;
-            g_lo = gm;
-            if use_midpoint {
-                last_side = 0;
-            } else {
-                if last_side == -1 {
-                    g_hi *= 0.5;
-                }
-                last_side = -1;
-            }
-        } else {
-            high = middle;
-            g_hi = gm;
-            if use_midpoint {
-                last_side = 0;
-            } else {
-                if last_side == 1 {
-                    g_lo *= 0.5;
-                }
-                last_side = 1;
-            }
+            d = xm;
+            e = d;
         }
-        if gm.abs() <= tol * target.abs().max(1.0) {
-            return Ok(middle);
+        (a, fa) = (b, fb);
+        b += if d.abs() > tol1 { d } else { tol1.copysign(xm) };
+        fb = eval(b)? - target;
+        if fb.abs() <= ftol {
+            return Ok(b);
         }
     }
-    Ok(high)
+    Ok(if fb == 0.0 || target_side(fb) { b } else { c })
+}
+
+/// PERF3c (b): the exact inputs of a plan at recorded estimates. The plans
+/// are pure functions of these (their internal caches are exact-input
+/// memos too), so a hit returns what a recomputation would; shared by
+/// threads behind a mutex. The settings are compared as their `Debug` text,
+/// which also matches a NaN legacy scalar (as the flowsheet cache does).
+#[derive(Clone, PartialEq)]
+struct RecordedKey {
+    model: chemifacta_process::model::ModelKey,
+    settings: String,
+    recovery: u64,
+    limestone: Option<(u64, LimestoneBasis)>,
+}
+type RecordedValue = (ProcessPlan, RecordedRecovery, Option<RecordedLimestone>);
+static RECORDED_MEMO: std::sync::Mutex<std::collections::VecDeque<(RecordedKey, RecordedValue)>> =
+    std::sync::Mutex::new(std::collections::VecDeque::new());
+impl RecordedKey {
+    fn new(
+        model: &ProcessModel,
+        settings: &SodaSettings,
+        recovery: f64,
+        limestone: Option<(f64, LimestoneBasis)>,
+    ) -> Self {
+        Self {
+            model: model.cache_key(),
+            settings: format!("{settings:?}"),
+            recovery: recovery.to_bits(),
+            limestone: limestone.map(|(kg, basis)| (kg.to_bits(), basis)),
+        }
+    }
+    fn hit(key: &Self) -> Option<RecordedValue> {
+        let memo = RECORDED_MEMO.lock().ok()?;
+        memo.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone())
+    }
+    fn store(key: Self, value: RecordedValue) {
+        if let Ok(mut memo) = RECORDED_MEMO.lock() {
+            memo.push_front((key, value));
+            memo.truncate(16);
+        }
+    }
 }
 
 fn invalid(e: impl std::fmt::Display) -> IndustryError {
@@ -194,6 +253,20 @@ impl ProcessPlan {
     /// conditions the factory would be built with); its metrics, demands and
     /// balance are those of the equivalent internals (module docs).
     pub fn solve_at_recovery(
+        model: &ProcessModel,
+        settings: SodaSettings,
+        recovery: f64,
+    ) -> Result<(Self, RecordedRecovery), IndustryError> {
+        let key = RecordedKey::new(model, &settings, recovery, None);
+        if let Some((plan, recorded, _)) = RecordedKey::hit(&key) {
+            return Ok((plan, recorded));
+        }
+        let (plan, recorded) = Self::solve_at_recovery_uncached(model, settings, recovery)?;
+        RecordedKey::store(key, (plan.clone(), recorded, None));
+        Ok((plan, recorded))
+    }
+
+    fn solve_at_recovery_uncached(
         model: &ProcessModel,
         settings: SodaSettings,
         recovery: f64,
@@ -294,6 +367,33 @@ impl ProcessPlan {
     /// only (`StillOnly`, mother-liquor pilots, leaving brine purification lime
     /// additive on top of the still demand).
     pub fn solve_at_estimates_with_basis(
+        model: &ProcessModel,
+        settings: SodaSettings,
+        recovery: f64,
+        limestone_kg_per_t: f64,
+        basis: LimestoneBasis,
+    ) -> Result<(Self, RecordedRecovery, RecordedLimestone), IndustryError> {
+        let key = RecordedKey::new(
+            model,
+            &settings,
+            recovery,
+            Some((limestone_kg_per_t, basis)),
+        );
+        if let Some((plan, recorded, Some(limestone))) = RecordedKey::hit(&key) {
+            return Ok((plan, recorded, limestone));
+        }
+        let (plan, recorded, limestone) = Self::solve_at_estimates_uncached(
+            model,
+            settings,
+            recovery,
+            limestone_kg_per_t,
+            basis,
+        )?;
+        RecordedKey::store(key, (plan.clone(), recorded, Some(limestone)));
+        Ok((plan, recorded, limestone))
+    }
+
+    fn solve_at_estimates_uncached(
         model: &ProcessModel,
         settings: SodaSettings,
         recovery: f64,

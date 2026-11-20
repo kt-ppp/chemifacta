@@ -46,12 +46,20 @@ const OUTER_MAX_ITERS: usize = 24;
 /// box) moved by more than this relative share since its last full solve;
 /// in between the consumed lime is held and the box's mass and enthalpy are
 /// still balanced. A column is accepted only with a fresh full solve.
-const LIME_HOLD_TOLERANCE: f64 = 1e-5;
+/// PERF3c: 1e-4 (PERF3b 1e-5; the results moved at most 2.5e-11, 1e-3
+/// moved them 1.6e-10 and was not taken).
+const LIME_HOLD_TOLERANCE: f64 = 1e-4;
 /// PERF3 2-C [numerical method]: the Jacobian's differenced states lie a
 /// step of 1e-7 from the evaluated state, so their pH solves start from
 /// this bracket around its root (the usual one if the root is outside):
 /// the same 1e-13 in fewer steps.
 const JACOBIAN_BRACKET: f64 = 1e-5;
+/// PERF3c (e) [numerical method]: the stage Newton reuses its Jacobian while
+/// a step reduces the residual norm to at most this share of the previous
+/// one, for at most `JACOBIAN_REUSE_MAX` steps in a row (simplified Newton).
+/// The convergence test is unchanged.
+const JACOBIAN_REUSE_CONTRACTION: f64 = 0.5;
+const JACOBIAN_REUSE_MAX: usize = 8;
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct ColumnInput {
@@ -1767,6 +1775,10 @@ fn solve_at_g_bot(
         })
     };
     let mut newton_steps = 0;
+    type Blocks = Vec<[[f64; 7]; 7]>;
+    let mut jacobian: Option<(Blocks, Blocks, Blocks)> = None;
+    let mut reused_steps = 0;
+    let mut step_norm = f64::INFINITY;
     while newton_steps < NEWTON_MAX_ITERS {
         let mut fresh = true;
         if spec.has_dissolution {
@@ -1846,199 +1858,139 @@ fn solve_at_g_bot(
             lime_basis = None;
             continue;
         }
-        newton_steps += 1;
-
-        let eps = 1e-7;
-        let t_fd_step = |t_val: f64| -> f64 {
-            if t_val + eps <= spec.temperature_k {
-                eps
-            } else if t_val - eps >= REFERENCE_K {
-                -eps
-            } else {
-                eps
-            }
-        };
-        let mut a_blocks = vec![[[0.0; 7]; 7]; m];
-        let mut b_blocks = vec![[[0.0; 7]; 7]; m];
-        let mut c_blocks = vec![[[0.0; 7]; 7]; m];
-        let mut dh_l_du = vec![[0.0; 4]; m];
-        for j in 0..m {
-            let up = if j > 0 { Some(&u[j - 1]) } else { None };
-            let un = if j + 1 < m { Some(&u[j + 1]) } else { None };
-            let ev = &evals[j];
-            let base = &ev.r;
-            let crosses_diss_down = spec.has_dissolution && j == np;
-            let crosses_diss_up = spec.has_dissolution && j + 1 == np;
-            let (vn_in, vc_in) = match un {
-                Some(nx) => (nx.vn, nx.vc),
-                None => (0.0, 0.0),
-            };
-            // PERF3 2-C: V_N and L_N (V_C and L_C) perturb the same stage
-            // totals of the vapour-liquid equilibrium; the liquid columns
-            // reuse the vapour columns' equilibrium of an equal step (their
-            // only other effect, the liquid water mass, is not differenced).
-            let mut shared_eq: [Option<(f64, (f64, f64))>; 2] = [None, None];
-            for col in 0..7 {
-                let h_step = if col == 6 {
-                    t_fd_step(u[j].t)
+        // PERF3c (e): a Jacobian is reused (simplified Newton) while each step
+        // still contracts the residual by `JACOBIAN_REUSE_CONTRACTION`, at
+        // most `JACOBIAN_REUSE_MAX` steps in a row; otherwise it is assembled
+        // afresh. `newton_steps` counts the assembled Jacobians.
+        let reuse = jacobian.is_some()
+            && reused_steps < JACOBIAN_REUSE_MAX
+            && cur_norm <= JACOBIAN_REUSE_CONTRACTION * step_norm;
+        if reuse {
+            reused_steps += 1;
+        } else {
+            newton_steps += 1;
+            reused_steps = 0;
+            let eps = 1e-7;
+            let t_fd_step = |t_val: f64| -> f64 {
+                if t_val + eps <= spec.temperature_k {
+                    eps
+                } else if t_val - eps >= REFERENCE_K {
+                    -eps
                 } else {
-                    eps * scale.max(u[j].get(col).abs())
-                };
-                let pert = u[j].with(col, u[j].get(col) + h_step);
-                let rp = if !crosses_diss_down && !crosses_diss_up {
-                    let (k_p, (h_l_p, w_p), cached_eq) = if col <= 2 {
-                        let cache = if col == 2 {
-                            Some((ev.x_n, ev.x_c))
-                        } else {
-                            None
-                        };
-                        (ev.k_j, (ev.h_l_j, ev.w_j_kg), cache)
-                    } else if col == 6 {
-                        let t_p = pert.t.clamp(REFERENCE_K, spec.temperature_k);
-                        let kp = tp.constants_at(t_p)?;
-                        let (h_p, w_p, _) = tp.h_liquid_near(
-                            pert.ln,
-                            pert.lc,
-                            ev.liq_in.ca,
-                            ev.strong_spectator,
-                            pert.ox.max(1e-12 * scale),
-                            t_p,
-                            &kp,
-                            ev.liq_in.solid_lime,
-                            ev.liq_in.solid_calcite,
-                            mw,
-                            Some(ev.log_h_liq),
-                            JACOBIAN_BRACKET,
-                        )?;
-                        dh_l_du[j][3] = (h_p - ev.h_l_j) / h_step;
-                        (kp, (h_p, w_p), None)
-                    } else {
-                        let t_p = pert.t.clamp(REFERENCE_K, spec.temperature_k);
-                        let (h_p, w_p, _) = tp.h_liquid_near(
-                            pert.ln,
-                            pert.lc,
-                            ev.liq_in.ca,
-                            ev.strong_spectator,
-                            pert.ox.max(1e-12 * scale),
-                            t_p,
-                            &ev.k_j,
-                            ev.liq_in.solid_lime,
-                            ev.liq_in.solid_calcite,
-                            mw,
-                            Some(ev.log_h_liq),
-                            JACOBIAN_BRACKET,
-                        )?;
-                        dh_l_du[j][col - 3] = (h_p - ev.h_l_j) / h_step;
-                        let shared = match col {
-                            3 => shared_eq[0],
-                            4 => shared_eq[1],
-                            _ => None,
-                        };
-                        (
-                            ev.k_j,
-                            (h_p, w_p),
-                            shared.filter(|(h, _)| *h == h_step).map(|(_, eq)| eq),
-                        )
-                    };
-                    let (rp, eq) = finish_stage_residual(
-                        tp,
-                        spec,
-                        scale,
-                        p_col,
-                        mw,
-                        &ev.liq_in,
-                        ev.strong_spectator,
-                        ev.h_l_in,
-                        vn_in,
-                        vc_in,
-                        ev.g_in,
-                        ev.t_v_in,
-                        Some(ev.h_v_in_rates),
-                        &pert,
-                        &k_p,
-                        h_l_p,
-                        if col == 6 { None } else { Some(ev.h_v_j_rates) },
-                        w_p,
-                        cached_eq,
-                        Some(ev.log_h_eq),
-                        ev.cool_active,
-                    )?;
-                    if col < 2 {
-                        shared_eq[col] = Some((h_step, eq));
-                    }
-                    rp
-                } else {
-                    eval_stage_residual(
-                        tp,
-                        inp,
-                        spec,
-                        j,
-                        m,
-                        g_bot,
-                        p_col,
-                        up,
-                        &pert,
-                        un,
-                        &diss,
-                        Some(ev.h_l_in),
-                        stage_hints[j],
-                        Some(ev.cool_active),
-                    )?
-                    .0
-                };
-                for row in 0..7 {
-                    b_blocks[j][row][col] = (rp[row] - base[row]) / h_step;
+                    eps
                 }
-            }
-            if let Some(prev_s) = up {
-                if !crosses_diss_down {
-                    a_blocks[j][0][3] = -1.0;
-                    a_blocks[j][1][4] = -1.0;
-                    a_blocks[j][2][5] = -1.0;
-                    if !ev.cool_active {
-                        // Reuse d(h_l)/d(ln, lc, ox, t) computed on stage j - 1 when j - 1
-                        // used the fast path (always true unless j - 1 + 1 == np, which
-                        // sets crosses_diss_down == true on stage j = np anyway).
-                        if !spec.has_dissolution || j - 1 != np {
-                            for (idx, col) in [3, 4, 5, 6].into_iter().enumerate() {
-                                a_blocks[j][5][col] = -dh_l_du[j - 1][idx];
-                            }
+            };
+            let mut a_blocks = vec![[[0.0; 7]; 7]; m];
+            let mut b_blocks = vec![[[0.0; 7]; 7]; m];
+            let mut c_blocks = vec![[[0.0; 7]; 7]; m];
+            let mut dh_l_du = vec![[0.0; 4]; m];
+            for j in 0..m {
+                let up = if j > 0 { Some(&u[j - 1]) } else { None };
+                let un = if j + 1 < m { Some(&u[j + 1]) } else { None };
+                let ev = &evals[j];
+                let base = &ev.r;
+                let crosses_diss_down = spec.has_dissolution && j == np;
+                let crosses_diss_up = spec.has_dissolution && j + 1 == np;
+                let (vn_in, vc_in) = match un {
+                    Some(nx) => (nx.vn, nx.vc),
+                    None => (0.0, 0.0),
+                };
+                // PERF3 2-C: V_N and L_N (V_C and L_C) perturb the same stage
+                // totals of the vapour-liquid equilibrium; the liquid columns
+                // reuse the vapour columns' equilibrium of an equal step (their
+                // only other effect, the liquid water mass, is not differenced).
+                let mut shared_eq: [Option<(f64, (f64, f64))>; 2] = [None, None];
+                for col in 0..7 {
+                    let h_step = if col == 6 {
+                        t_fd_step(u[j].t)
+                    } else {
+                        eps * scale.max(u[j].get(col).abs())
+                    };
+                    let pert = u[j].with(col, u[j].get(col) + h_step);
+                    let rp = if !crosses_diss_down && !crosses_diss_up {
+                        let (k_p, (h_l_p, w_p), cached_eq) = if col <= 2 {
+                            let cache = if col == 2 {
+                                Some((ev.x_n, ev.x_c))
+                            } else {
+                                None
+                            };
+                            (ev.k_j, (ev.h_l_j, ev.w_j_kg), cache)
+                        } else if col == 6 {
+                            let t_p = pert.t.clamp(REFERENCE_K, spec.temperature_k);
+                            let kp = tp.constants_at(t_p)?;
+                            let (h_p, w_p, _) = tp.h_liquid_near(
+                                pert.ln,
+                                pert.lc,
+                                ev.liq_in.ca,
+                                ev.strong_spectator,
+                                pert.ox.max(1e-12 * scale),
+                                t_p,
+                                &kp,
+                                ev.liq_in.solid_lime,
+                                ev.liq_in.solid_calcite,
+                                mw,
+                                Some(ev.log_h_liq),
+                                JACOBIAN_BRACKET,
+                            )?;
+                            dh_l_du[j][3] = (h_p - ev.h_l_j) / h_step;
+                            (kp, (h_p, w_p), None)
                         } else {
-                            for col in [3, 4, 5, 6] {
-                                let h_step = if col == 6 {
-                                    t_fd_step(prev_s.t)
-                                } else {
-                                    eps * scale.max(prev_s.get(col).abs())
-                                };
-                                let pert = prev_s.with(col, prev_s.get(col) + h_step);
-                                let t_in_p = pert.t.clamp(REFERENCE_K, spec.temperature_k);
-                                let k_in_p = tp.constants_at(t_in_p)?;
-                                let (h_in_p, _) = tp.h_liquid(
-                                    pert.ln,
-                                    pert.lc,
-                                    ev.liq_in.ca,
-                                    ev.strong_spectator,
-                                    pert.ox.max(1e-12 * scale),
-                                    t_in_p,
-                                    &k_in_p,
-                                    ev.liq_in.solid_lime,
-                                    ev.liq_in.solid_calcite,
-                                    mw,
-                                )?;
-                                a_blocks[j][5][col] = -(h_in_p - ev.h_l_in) / h_step;
-                            }
-                        }
-                    }
-                } else {
-                    // Stage j reads liquid leaving dissolution box.
-                    for col in [3, 4, 5, 6] {
-                        let h_step = if col == 6 {
-                            t_fd_step(prev_s.t)
-                        } else {
-                            eps * scale.max(prev_s.get(col).abs())
+                            let t_p = pert.t.clamp(REFERENCE_K, spec.temperature_k);
+                            let (h_p, w_p, _) = tp.h_liquid_near(
+                                pert.ln,
+                                pert.lc,
+                                ev.liq_in.ca,
+                                ev.strong_spectator,
+                                pert.ox.max(1e-12 * scale),
+                                t_p,
+                                &ev.k_j,
+                                ev.liq_in.solid_lime,
+                                ev.liq_in.solid_calcite,
+                                mw,
+                                Some(ev.log_h_liq),
+                                JACOBIAN_BRACKET,
+                            )?;
+                            dh_l_du[j][col - 3] = (h_p - ev.h_l_j) / h_step;
+                            let shared = match col {
+                                3 => shared_eq[0],
+                                4 => shared_eq[1],
+                                _ => None,
+                            };
+                            (
+                                ev.k_j,
+                                (h_p, w_p),
+                                shared.filter(|(h, _)| *h == h_step).map(|(_, eq)| eq),
+                            )
                         };
-                        let pert = prev_s.with(col, prev_s.get(col) + h_step);
-                        let rp = eval_stage_residual(
+                        let (rp, eq) = finish_stage_residual(
+                            tp,
+                            spec,
+                            scale,
+                            p_col,
+                            mw,
+                            &ev.liq_in,
+                            ev.strong_spectator,
+                            ev.h_l_in,
+                            vn_in,
+                            vc_in,
+                            ev.g_in,
+                            ev.t_v_in,
+                            Some(ev.h_v_in_rates),
+                            &pert,
+                            &k_p,
+                            h_l_p,
+                            if col == 6 { None } else { Some(ev.h_v_j_rates) },
+                            w_p,
+                            cached_eq,
+                            Some(ev.log_h_eq),
+                            ev.cool_active,
+                        )?;
+                        if col < 2 {
+                            shared_eq[col] = Some((h_step, eq));
+                        }
+                        rp
+                    } else {
+                        eval_stage_residual(
                             tp,
                             inp,
                             spec,
@@ -2046,90 +1998,69 @@ fn solve_at_g_bot(
                             m,
                             g_bot,
                             p_col,
-                            Some(&pert),
-                            &u[j],
+                            up,
+                            &pert,
                             un,
                             &diss,
-                            None,
+                            Some(ev.h_l_in),
                             stage_hints[j],
                             Some(ev.cool_active),
                         )?
-                        .0;
-                        for row in 0..7 {
-                            a_blocks[j][row][col] = (rp[row] - base[row]) / h_step;
-                        }
+                        .0
+                    };
+                    for row in 0..7 {
+                        b_blocks[j][row][col] = (rp[row] - base[row]) / h_step;
                     }
                 }
-            }
-            if let Some(next_s) = un {
-                // Stage j only reads vapor leaving stage j+1: (vn, vc, g, t).
-                if !crosses_diss_up && !ev.cool_active && u[j].t < spec.temperature_k - 1e-5 {
-                    c_blocks[j][0][0] = -1.0;
-                    c_blocks[j][1][1] = -1.0;
-                    c_blocks[j][2][1] = -2.0;
-                    c_blocks[j][2][2] = -1.0;
-                    c_blocks[j][3][0] = -(1.0 - ev.liq_in.eta);
-                    c_blocks[j][4][1] = -(1.0 - ev.liq_in.eta);
-                    c_blocks[j][5][0] = -ev.h_v_in_rates[1];
-                    c_blocks[j][5][1] = -ev.h_v_in_rates[2];
-                    c_blocks[j][5][2] = -ev.h_v_in_rates[0];
-                    let h_step = t_fd_step(next_s.t);
-                    let t_v_p = (next_s.t + h_step).clamp(REFERENCE_K, spec.temperature_k);
-                    let h_v_in_p = tp.h_vapor(next_s.vn, next_s.vc, next_s.g, t_v_p)?;
-                    let h_v_in_0 = if next_s.g > 0.0 {
-                        next_s.g * ev.h_v_in_rates[0]
+                if let Some(prev_s) = up {
+                    if !crosses_diss_down {
+                        a_blocks[j][0][3] = -1.0;
+                        a_blocks[j][1][4] = -1.0;
+                        a_blocks[j][2][5] = -1.0;
+                        if !ev.cool_active {
+                            // Reuse d(h_l)/d(ln, lc, ox, t) computed on stage j - 1 when j - 1
+                            // used the fast path (always true unless j - 1 + 1 == np, which
+                            // sets crosses_diss_down == true on stage j = np anyway).
+                            if !spec.has_dissolution || j - 1 != np {
+                                for (idx, col) in [3, 4, 5, 6].into_iter().enumerate() {
+                                    a_blocks[j][5][col] = -dh_l_du[j - 1][idx];
+                                }
+                            } else {
+                                for col in [3, 4, 5, 6] {
+                                    let h_step = if col == 6 {
+                                        t_fd_step(prev_s.t)
+                                    } else {
+                                        eps * scale.max(prev_s.get(col).abs())
+                                    };
+                                    let pert = prev_s.with(col, prev_s.get(col) + h_step);
+                                    let t_in_p = pert.t.clamp(REFERENCE_K, spec.temperature_k);
+                                    let k_in_p = tp.constants_at(t_in_p)?;
+                                    let (h_in_p, _) = tp.h_liquid(
+                                        pert.ln,
+                                        pert.lc,
+                                        ev.liq_in.ca,
+                                        ev.strong_spectator,
+                                        pert.ox.max(1e-12 * scale),
+                                        t_in_p,
+                                        &k_in_p,
+                                        ev.liq_in.solid_lime,
+                                        ev.liq_in.solid_calcite,
+                                        mw,
+                                    )?;
+                                    a_blocks[j][5][col] = -(h_in_p - ev.h_l_in) / h_step;
+                                }
+                            }
+                        }
                     } else {
-                        0.0
-                    } + if next_s.vn > 0.0 {
-                        next_s.vn * ev.h_v_in_rates[1]
-                    } else {
-                        0.0
-                    } + if next_s.vc > 0.0 {
-                        next_s.vc * ev.h_v_in_rates[2]
-                    } else {
-                        0.0
-                    };
-                    c_blocks[j][5][6] = -(h_v_in_p - h_v_in_0) / h_step;
-                } else {
-                    for col in [0, 1, 2, 6] {
-                        let h_step = if col == 6 {
-                            t_fd_step(next_s.t)
-                        } else {
-                            eps * scale.max(next_s.get(col).abs())
-                        };
-                        let pert = next_s.with(col, next_s.get(col) + h_step);
-                        let rp = if !crosses_diss_up {
-                            let t_v_p = pert.t.clamp(REFERENCE_K, spec.temperature_k);
-                            finish_stage_residual(
-                                tp,
-                                spec,
-                                scale,
-                                p_col,
-                                mw,
-                                &ev.liq_in,
-                                ev.strong_spectator,
-                                ev.h_l_in,
-                                pert.vn,
-                                pert.vc,
-                                pert.g,
-                                t_v_p,
-                                if col == 6 {
-                                    None
-                                } else {
-                                    Some(ev.h_v_in_rates)
-                                },
-                                &u[j],
-                                &ev.k_j,
-                                ev.h_l_j,
-                                Some(ev.h_v_j_rates),
-                                ev.w_j_kg,
-                                Some((ev.x_n, ev.x_c)),
-                                Some(ev.log_h_eq),
-                                ev.cool_active,
-                            )?
-                            .0
-                        } else {
-                            eval_stage_residual(
+                        // Stage j reads liquid leaving dissolution box.
+                        for col in [3, 4, 5, 6] {
+                            let h_step = if col == 6 {
+                                t_fd_step(prev_s.t)
+                            } else {
+                                eps * scale.max(prev_s.get(col).abs())
+                            };
+                            let pert = prev_s.with(col, prev_s.get(col) + h_step);
+                            let rp = eval_stage_residual(
                                 tp,
                                 inp,
                                 spec,
@@ -2137,25 +2068,119 @@ fn solve_at_g_bot(
                                 m,
                                 g_bot,
                                 p_col,
-                                up,
-                                &u[j],
                                 Some(&pert),
+                                &u[j],
+                                un,
                                 &diss,
-                                Some(ev.h_l_in),
+                                None,
                                 stage_hints[j],
                                 Some(ev.cool_active),
                             )?
-                            .0
+                            .0;
+                            for row in 0..7 {
+                                a_blocks[j][row][col] = (rp[row] - base[row]) / h_step;
+                            }
+                        }
+                    }
+                }
+                if let Some(next_s) = un {
+                    // Stage j only reads vapor leaving stage j+1: (vn, vc, g, t).
+                    if !crosses_diss_up && !ev.cool_active && u[j].t < spec.temperature_k - 1e-5 {
+                        c_blocks[j][0][0] = -1.0;
+                        c_blocks[j][1][1] = -1.0;
+                        c_blocks[j][2][1] = -2.0;
+                        c_blocks[j][2][2] = -1.0;
+                        c_blocks[j][3][0] = -(1.0 - ev.liq_in.eta);
+                        c_blocks[j][4][1] = -(1.0 - ev.liq_in.eta);
+                        c_blocks[j][5][0] = -ev.h_v_in_rates[1];
+                        c_blocks[j][5][1] = -ev.h_v_in_rates[2];
+                        c_blocks[j][5][2] = -ev.h_v_in_rates[0];
+                        let h_step = t_fd_step(next_s.t);
+                        let t_v_p = (next_s.t + h_step).clamp(REFERENCE_K, spec.temperature_k);
+                        let h_v_in_p = tp.h_vapor(next_s.vn, next_s.vc, next_s.g, t_v_p)?;
+                        let h_v_in_0 = if next_s.g > 0.0 {
+                            next_s.g * ev.h_v_in_rates[0]
+                        } else {
+                            0.0
+                        } + if next_s.vn > 0.0 {
+                            next_s.vn * ev.h_v_in_rates[1]
+                        } else {
+                            0.0
+                        } + if next_s.vc > 0.0 {
+                            next_s.vc * ev.h_v_in_rates[2]
+                        } else {
+                            0.0
                         };
-                        for row in 0..7 {
-                            c_blocks[j][row][col] = (rp[row] - base[row]) / h_step;
+                        c_blocks[j][5][6] = -(h_v_in_p - h_v_in_0) / h_step;
+                    } else {
+                        for col in [0, 1, 2, 6] {
+                            let h_step = if col == 6 {
+                                t_fd_step(next_s.t)
+                            } else {
+                                eps * scale.max(next_s.get(col).abs())
+                            };
+                            let pert = next_s.with(col, next_s.get(col) + h_step);
+                            let rp = if !crosses_diss_up {
+                                let t_v_p = pert.t.clamp(REFERENCE_K, spec.temperature_k);
+                                finish_stage_residual(
+                                    tp,
+                                    spec,
+                                    scale,
+                                    p_col,
+                                    mw,
+                                    &ev.liq_in,
+                                    ev.strong_spectator,
+                                    ev.h_l_in,
+                                    pert.vn,
+                                    pert.vc,
+                                    pert.g,
+                                    t_v_p,
+                                    if col == 6 {
+                                        None
+                                    } else {
+                                        Some(ev.h_v_in_rates)
+                                    },
+                                    &u[j],
+                                    &ev.k_j,
+                                    ev.h_l_j,
+                                    Some(ev.h_v_j_rates),
+                                    ev.w_j_kg,
+                                    Some((ev.x_n, ev.x_c)),
+                                    Some(ev.log_h_eq),
+                                    ev.cool_active,
+                                )?
+                                .0
+                            } else {
+                                eval_stage_residual(
+                                    tp,
+                                    inp,
+                                    spec,
+                                    j,
+                                    m,
+                                    g_bot,
+                                    p_col,
+                                    up,
+                                    &u[j],
+                                    Some(&pert),
+                                    &diss,
+                                    Some(ev.h_l_in),
+                                    stage_hints[j],
+                                    Some(ev.cool_active),
+                                )?
+                                .0
+                            };
+                            for row in 0..7 {
+                                c_blocks[j][row][col] = (rp[row] - base[row]) / h_step;
+                            }
                         }
                     }
                 }
             }
+            jacobian = Some((a_blocks, b_blocks, c_blocks));
         }
-
-        let delta = thomas_block_tridiagonal(&a_blocks, &b_blocks, &c_blocks, &r_all);
+        step_norm = cur_norm;
+        let (a_blocks, b_blocks, c_blocks) = jacobian.as_ref().expect("assembled Jacobian");
+        let delta = thomas_block_tridiagonal(a_blocks, b_blocks, c_blocks, &r_all);
         let strong_max = strong_pre.max(strong_bot).max(0.0);
         let mut alpha = 1.0;
         while alpha > 0.05 {
@@ -2265,6 +2290,9 @@ fn solve_at_g_bot(
             u = cand;
             diss = cand_diss;
             q_cool_stages = qc_cand;
+        } else if reuse {
+            // A reused Jacobian found no descent: assemble it afresh here.
+            jacobian = None;
         } else {
             break;
         }
