@@ -10,7 +10,8 @@
 //! 1.1, 100 C, steam 0.3, the R2 best case at factor 1; r3d: r2 with 5
 //! pre-heater trays, as measured in docs/perf/PERF3a.md 1.2). Unset: unchanged.
 //! `REGIONAL_DAY_DAYS=<n>` measures n days instead of 10; the output counts
-//! the measured days on which any works re-solved its daily recipe.
+//! the measured days on which any works re-solved its daily recipe, and the
+//! mean `advance_day` of those days and of the other days (PERF3c).
 use chemifacta_economy::{
     Economy, LedgerCategory,
     regional::{FactorySize, RegionalIndustry},
@@ -84,12 +85,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .collect::<Vec<_>>()
     };
     let mut resolved_days = 0;
+    // PERF3c: the days with a re-solved recipe and the other days, apart.
+    let (mut resolve_ms, mut steady_ms) = (0.0, 0.0);
     let started = std::time::Instant::now();
     let mut produced = 0;
     for _ in 0..days {
         let before = recipe(&engine);
+        let day_started = std::time::Instant::now();
         let report = engine.advance_day(&mut region, &mut economy)?;
-        resolved_days += usize::from(recipe(&engine) != before);
+        let day_ms = day_started.elapsed().as_secs_f64() * 1000.0;
+        let resolved = recipe(&engine) != before;
+        resolved_days += usize::from(resolved);
+        if resolved {
+            resolve_ms += day_ms;
+        } else {
+            steady_ms += day_ms;
+        }
         if report.produced.len() < count {
             eprintln!("day {}: {:?}", report.day, report.factories);
         }
@@ -97,9 +108,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let mean = started.elapsed().as_secs_f64() * 1000.0 / f64::from(days);
     let balanced = engine.conservation_audit(&region)?.balanced;
+
     println!(
         "BAL2_PERF_JSON={}",
-        serde_json::json!({"platform":format!("{} {}",std::env::consts::OS,std::env::consts::ARCH),"factories":count,"capacity_factor":if count>1 {0.1}else{1.0},"terrain_side":region.truth().terrain().side(),"warmup_days":3,"measured_days":days,"produced_factory_days":produced,"mean_ms":mean,"build_ms":build_ms,"resolved_days":resolved_days,"recovery":recovery.as_deref().unwrap_or("scalar"),"conservation_balanced":balanced})
+        serde_json::json!({"platform":format!("{} {}",std::env::consts::OS,std::env::consts::ARCH),"factories":count,"capacity_factor":if count>1 {0.1}else{1.0},"terrain_side":region.truth().terrain().side(),"warmup_days":3,"measured_days":days,"produced_factory_days":produced,"mean_ms":mean,"build_ms":build_ms,"resolved_days":resolved_days,"resolve_day_ms":if resolved_days > 0 {resolve_ms / resolved_days as f64} else {0.0},"steady_day_ms":steady_ms / (f64::from(days) - resolved_days as f64).max(1.0),"recovery":recovery.as_deref().unwrap_or("scalar"),"conservation_balanced":balanced})
     );
     if let Some(dir) = args.get(2) {
         std::fs::create_dir_all(dir)?;
