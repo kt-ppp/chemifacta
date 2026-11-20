@@ -9,6 +9,7 @@ mod instruments;
 mod salt_operations;
 mod test_tower;
 pub use salt_operations::FLAME_ASSUMPTIONS;
+pub mod metallurgy;
 pub mod model;
 pub mod preheater;
 pub mod salt_lake;
@@ -79,6 +80,8 @@ pub struct Lab {
     brine_mode: bool,
     /// CH1c-1 apparatus: brine caloric proxy + CH1a aqueous speciation.
     sulfuric_mode: bool,
+    /// MET1b-1 apparatus: brine caloric proxy, lots, PHREEQC iron speciation.
+    metallurgy_mode: bool,
     equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
@@ -145,6 +148,7 @@ impl Lab {
             state: bench.clone(),
             brine_mode,
             sulfuric_mode,
+            metallurgy_mode: false,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
             seed,
@@ -259,6 +263,12 @@ impl Lab {
                     *expected.elements_mol.entry(element.clone()).or_default() += n;
                 }
             }
+            // MET1b-1 furnace air, off-gas, digestion gases and ignition water.
+            if let Warning::Metallurgy(e) = warning {
+                for (element, n) in e.atmosphere_exchange() {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
         }
         check_conservation(&expected, &result.after, self.brine_mode)?;
         let heat = &mut result.heat;
@@ -348,6 +358,13 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == metallurgy::MODEL_TAG)
+        {
+            Self::new_metallurgy(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|x| x == brine_purification::MODEL_TAG)
         {
             Self::new_brine_purification(record.initial.clone(), record.seed)?
@@ -410,6 +427,11 @@ impl Lab {
                         && let Some(exchange) = e.atmosphere_exchange()
                     {
                         for (element, n) in exchange {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                    if let Warning::Metallurgy(e) = w {
+                        for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
                         }
                     }
@@ -850,6 +872,57 @@ impl Lab {
                     *endpoint_volume_m3,
                 )?);
             }
+            Operation::SampleLot { from, to, mass_kg } => {
+                self.sample_lot(b, from, to, *mass_kg, r, rng)?
+            }
+            Operation::FireCrucible {
+                charge,
+                pack,
+                product,
+                pack_residue,
+                settings,
+            } => self.fire_crucible(
+                b,
+                charge,
+                pack.as_deref(),
+                product,
+                pack_residue.as_deref(),
+                settings,
+                r,
+            )?,
+            Operation::CarbonizeInRetort {
+                charge,
+                coke,
+                tar,
+                liquor,
+                gas,
+                settings,
+            } => self.carbonize_in_retort(b, charge, [coke, tar, liquor, gas], settings, r)?,
+            Operation::DigestInAcid {
+                sample,
+                acid,
+                beaker,
+                acid_m3,
+                seconds,
+            } => self.digest_in_acid(b, sample, acid, beaker, *acid_m3, *seconds, r)?,
+            Operation::IgnitePrecipitate {
+                paper,
+                crucible,
+                temperature_k,
+                seconds,
+            } => self.ignite_precipitate(b, paper, crucible, *temperature_k, *seconds, r)?,
+            Operation::CalculateIronFraction {
+                balance,
+                residue_kg,
+                sample_kg,
+            } => {
+                r.measurements.push(self.calculate_iron_fraction(
+                    b,
+                    balance,
+                    *residue_kg,
+                    *sample_kg,
+                )?);
+            }
             Operation::ConfigureEquilibrium { vessel, settings } => {
                 if !self.brine_mode {
                     return Err(LabError::Invalid(
@@ -1200,6 +1273,9 @@ impl Lab {
     }
 
     fn equilibrium(&self, b: &mut Bench, id: &str, r: &mut StepResult) -> Result<(), LabError> {
+        if self.metallurgy_mode {
+            return self.iron_equilibrium(b, id, r);
+        }
         if self.sulfuric_mode {
             return self.sulfuric_equilibrium(b, id, r, true).map(|_| ());
         }

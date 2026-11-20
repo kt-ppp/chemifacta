@@ -438,6 +438,9 @@ impl Ledger {
     pub fn sources(&self) -> impl Iterator<Item = &Source> {
         self.inner.sources.values()
     }
+    pub fn property(&self, id: &str) -> Option<&Property> {
+        self.inner.properties.get(id)
+    }
     pub fn properties(&self) -> impl Iterator<Item = &Property> {
         self.inner.properties.values()
     }

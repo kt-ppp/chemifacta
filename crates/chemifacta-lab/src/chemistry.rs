@@ -268,14 +268,31 @@ impl Chemistry {
             all.extend(vessel.inventory.clone());
         }
         let mix = self.mixture(&all)?;
+        let mut elements_mol: std::collections::BTreeMap<String, f64> = mix
+            .element_amounts()
+            .map_err(core_error)?
+            .into_iter()
+            .map(|(k, v)| (k, v.0))
+            .collect();
+        let mut charge_c = mix.total_charge().map_err(core_error)?.0;
+        // MET1b-1 lots: elements and charge, plus the mass of materials
+        // whose elements the source did not report ("unresolved:<record>",
+        // kg), conserved like an element.
+        for lot in bench.lots.values() {
+            for (e, n) in lot.element_mol(&self.elements).map_err(core_error)? {
+                *elements_mol.entry(e).or_insert(0.0) += n;
+            }
+            for (record, kg) in lot.unresolved_kg() {
+                *elements_mol
+                    .entry(format!("unresolved:{record}"))
+                    .or_insert(0.0) += kg;
+            }
+            charge_c += lot.charge(&self.elements).map_err(core_error)?
+                * chemifacta_core::units::FARADAY_CONSTANT_C_PER_MOL;
+        }
         Ok(ConservedTotals {
-            elements_mol: mix
-                .element_amounts()
-                .map_err(core_error)?
-                .into_iter()
-                .map(|(k, v)| (k, v.0))
-                .collect(),
-            charge_c: mix.total_charge().map_err(core_error)?.0,
+            elements_mol,
+            charge_c,
         })
     }
 
@@ -293,29 +310,32 @@ impl Chemistry {
     }
 }
 
+/// Canonical formula string of a species (as written by `from_mixture`).
+pub(crate) fn formula_of(species: &Species) -> String {
+    let mut formula = String::new();
+    for (symbol, count) in species.formula().composition() {
+        formula.push_str(symbol);
+        if *count != 1 {
+            formula.push_str(&count.to_string());
+        }
+    }
+    let charge = species.formula().charge_number();
+    if charge != 0 {
+        formula.push('^');
+        formula.push_str(&charge.unsigned_abs().to_string());
+        formula.push(if charge > 0 { '+' } else { '-' });
+    }
+    formula
+}
+
 pub(crate) fn from_mixture(mixture: &Mixture) -> Vec<ChemicalAmount> {
     mixture
         .amounts()
         .iter()
-        .map(|(species, n)| {
-            let mut formula = String::new();
-            for (symbol, count) in species.formula().composition() {
-                formula.push_str(symbol);
-                if *count != 1 {
-                    formula.push_str(&count.to_string());
-                }
-            }
-            let charge = species.formula().charge_number();
-            if charge != 0 {
-                formula.push('^');
-                formula.push_str(&charge.unsigned_abs().to_string());
-                formula.push(if charge > 0 { '+' } else { '-' });
-            }
-            ChemicalAmount {
-                formula,
-                phase: from_core_phase(species.phase()),
-                mol: n.0,
-            }
+        .map(|(species, n)| ChemicalAmount {
+            formula: formula_of(species),
+            phase: from_core_phase(species.phase()),
+            mol: n.0,
         })
         .collect()
 }
