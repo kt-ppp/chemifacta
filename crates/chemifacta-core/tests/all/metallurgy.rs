@@ -401,3 +401,107 @@ fn coal_lot_keeps_moisture_organic_matter_and_ash_apart() {
     assert!((a.mass_kg(&els).unwrap() - 0.25).abs() < 1e-12);
     assert!((b.mass_kg(&els).unwrap() - 0.75).abs() < 1e-12);
 }
+
+mod assay {
+    use super::*;
+    use chemifacta_core::metallurgy::assay::{Comp, Totals, digest, gravimetric_factor, model};
+
+    fn digest_solution(fe2o3_mol: f64, fe3o4_mol: f64, hcl_mol: f64) -> Totals {
+        let sample = Lot::new(
+            "material.hematite_ore",
+            "t",
+            vec![
+                Component::Phase { species: Species::Hematite, mol: fe2o3_mol },
+                Component::Phase { species: Species::Magnetite, mol: fe3o4_mol },
+                Component::Phase { species: Species::Quartz, mol: 0.003 },
+            ],
+        );
+        let d = digest(&sample, hcl_mol).unwrap();
+        assert_eq!(d.fraction_dissolved, 1.0);
+        assert_eq!(d.residue, vec![(Species::Quartz, 0.003)]);
+        let mut comps = d.dissolved.clone();
+        *comps.entry(Comp::H).or_insert(0.0) += hcl_mol;
+        *comps.entry(Comp::Cl).or_insert(0.0) += hcl_mol;
+        Totals { comps, water_mol: 1.1 + d.water_formed_mol }
+    }
+
+    fn with_ammonia(mut t: Totals, nh3_mol: f64) -> Totals {
+        *t.comps.entry(Comp::NH3).or_insert(0.0) += nh3_mol;
+        t.water_mol += 3.0;
+        t
+    }
+
+    #[test]
+    fn acid_digest_keeps_iron_dissolved_and_ammonia_precipitates_it() {
+        let m = model().unwrap();
+        let acid = digest_solution(0.005, 0.0, 0.12);
+        let s = m.speciate(&acid).unwrap();
+        assert_eq!(s.ferric_hydroxide_mol, 0.0);
+        assert!(s.ph < 1.0, "{}", s.ph);
+        assert!(s.concentrated);
+        // Excess ammonia: essentially all iron(III) comes down.
+        let s = m.speciate(&with_ammonia(acid.clone(), 0.2)).unwrap();
+        assert!(s.ph > 8.0 && s.ph < 10.5, "{}", s.ph);
+        assert!((s.ferric_hydroxide_mol - 0.01).abs() < 1e-8, "{}", s.ferric_hydroxide_mol);
+        // Too little ammonia leaves iron in an acid solution.
+        let short = m.speciate(&with_ammonia(acid.clone(), 0.1)).unwrap();
+        assert!(short.ferric_hydroxide_mol < 0.01 * 0.999, "{}", short.ferric_hydroxide_mol);
+        // Element and charge balance of the speciation.
+        let total = |s: &chemifacta_core::metallurgy::assay::Speciation, c: Comp| -> f64 {
+            s.aqueous
+                .iter()
+                .map(|(f, n)| {
+                    m.decompose(f, "aq")
+                        .unwrap()
+                        .0
+                        .iter()
+                        .filter(|(x, _)| *x == c)
+                        .map(|(_, v)| v * n)
+                        .sum::<f64>()
+                })
+                .sum::<f64>()
+                + match c {
+                    Comp::Fe3 => s.ferric_hydroxide_mol,
+                    Comp::H => -3.0 * s.ferric_hydroxide_mol,
+                    _ => 0.0,
+                }
+        };
+        let t = with_ammonia(acid, 0.2);
+        let s = m.speciate(&t).unwrap();
+        for c in [Comp::H, Comp::Fe3, Comp::Cl, Comp::NH3] {
+            let want = t.comps.get(&c).copied().unwrap_or(0.0);
+            assert!((total(&s, c) - want).abs() < 1e-12 * want.abs().max(1.0), "{c:?}");
+        }
+    }
+
+    #[test]
+    fn iron_ii_from_magnetite_is_not_thrown_down_as_iron_iii_hydroxide() {
+        let m = model().unwrap();
+        let t = with_ammonia(digest_solution(0.0, 0.003, 0.12), 0.2);
+        let s = m.speciate(&t).unwrap();
+        // 2/3 of magnetite iron is iron(III): only that precipitates.
+        assert!((s.ferric_hydroxide_mol - 0.006).abs() < 1e-8);
+        let fe2: f64 = s
+            .aqueous
+            .iter()
+            .filter(|(f, _)| f.contains("Fe") && m.decompose(f, "aq").unwrap().0.iter().any(|(c, _)| *c == Comp::Fe2))
+            .map(|(_, n)| n)
+            .sum();
+        assert!((fe2 - 0.003).abs() < 1e-9);
+    }
+
+    #[test]
+    fn gravimetric_factor_and_insufficient_acid() {
+        let f = gravimetric_factor(&elements()).unwrap();
+        assert!((f - 0.6994).abs() < 1e-4, "{f}");
+        let sample = Lot::new(
+            "x",
+            "t",
+            vec![Component::Phase { species: Species::Hematite, mol: 0.01 }],
+        );
+        let d = digest(&sample, 0.03).unwrap();
+        assert!((d.fraction_dissolved - 0.5).abs() < 1e-12);
+        assert_eq!(d.residue, vec![(Species::Hematite, 0.005)]);
+        assert!(digest(&pittsburgh(0.001), 1.0).is_err());
+    }
+}

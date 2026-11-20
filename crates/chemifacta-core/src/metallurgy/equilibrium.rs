@@ -397,7 +397,7 @@ fn interior_point(
             }
             let d = solve(m, rhs).ok_or(Error::Solve("singular barrier system"))?;
             let mut alpha: f64 = 1.0;
-            for (i, di) in d.iter().enumerate().take(ns) {
+            for di in d.iter().take(ns) {
                 if *di < 0.0 {
                     alpha = alpha.min(-0.99 / di);
                 }
@@ -465,4 +465,9 @@ fn solve(mut m: Vec<Vec<f64>>, mut rhs: Vec<f64>) -> Option<Vec<f64>> {
         x[row] = s / m[row][row];
     }
     x.iter().all(|v| v.is_finite()).then_some(x)
+}
+
+/// Dense linear solve shared by the metallurgy solvers.
+pub(crate) fn solve_dense(m: Vec<Vec<f64>>, rhs: Vec<f64>) -> Option<Vec<f64>> {
+    solve(m, rhs)
 }
