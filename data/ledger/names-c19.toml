@@ -1,0 +1,552 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c19_001"
+name = "低密度ポリエチレン（LDPE）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_002"
+name = "直鎖状低密度ポリエチレン（LLDPE）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_003"
+name = "高密度ポリエチレン（HDPE）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_004"
+name = "超高分子量ポリエチレン（UHMWPE）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_005"
+name = "ポリプロピレン（PP）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_006"
+name = "ポリブテン-1"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_007"
+name = "ポリイソブチレン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_008"
+name = "ポリスチレン（PS）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_009"
+name = "耐衝撃性ポリスチレン（HIPS）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_010"
+name = "発泡ポリスチレン（EPS）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_011"
+name = "アクリロニトリル・ブタジエン・スチレン樹脂（ABS）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_012"
+name = "アクリロニトリル・スチレン樹脂（AS）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_013"
+name = "アクリロニトリル・スチレン・アクリレート樹脂（ASA）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_014"
+name = "メタクリル樹脂（PMMA）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_015"
+name = "ポリ塩化ビニル（PVC）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_016"
+name = "塩素化ポリ塩化ビニル（CPVC）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_017"
+name = "ポリ塩化ビニリデン（PVDC）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_018"
+name = "ポリエチレンテレフタレート（PET）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_019"
+name = "ポリブチレンテレフタレート（PBT）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_020"
+name = "ポリエチレンナフタレート（PEN）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_021"
+name = "ポリトリメチレンテレフタレート（PTT）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_022"
+name = "ポリ乳酸（PLA）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_023"
+name = "ポリグリコール酸（PGA）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_024"
+name = "ポリブチレンサクシネート（PBS）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_025"
+name = "ポリヒドロキシブチレート（PHB）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_026"
+name = "ポリアミド6（PA6）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_027"
+name = "ポリアミド66（PA66）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_028"
+name = "ポリアミド11（PA11）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_029"
+name = "ポリアミド12（PA12）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_030"
+name = "ポリアミド46（PA46）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_031"
+name = "ポリアミド610（PA610）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_032"
+name = "ポリアミドMXD6"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_033"
+name = "ポリカーボネート（PC）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_034"
+name = "ポリアセタール（POM）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_035"
+name = "ポリフェニレンエーテル（PPE）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_036"
+name = "変性ポリフェニレンエーテル（m-PPE）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_037"
+name = "ポリフェニレンスルフィド（PPS）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_038"
+name = "ポリエーテルエーテルケトン（PEEK）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_039"
+name = "ポリエーテルケトンケトン（PEKK）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_040"
+name = "ポリエーテルスルホン（PES）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_041"
+name = "ポリスルホン（PSU）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_042"
+name = "ポリフェニルスルホン（PPSU）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_043"
+name = "ポリエーテルイミド（PEI）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_044"
+name = "ポリアミドイミド（PAI）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_045"
+name = "ポリイミド（PI）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_046"
+name = "液晶ポリマー（LCP）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_047"
+name = "ポリテトラフルオロエチレン（PTFE）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_048"
+name = "ポリフッ化ビニリデン（PVDF）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_049"
+name = "四フッ化エチレン・六フッ化プロピレン共重合体（FEP）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_050"
+name = "四フッ化エチレン・パーフルオロアルコキシエチレン共重合体（PFA）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_051"
+name = "エチレン・四フッ化エチレン共重合体（ETFE）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_052"
+name = "ポリクロロトリフルオロエチレン（PCTFE）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_053"
+name = "ポリビニルアルコール（PVA）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_054"
+name = "ポリ酢酸ビニル（PVAc）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_055"
+name = "ポリビニルブチラール（PVB）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_056"
+name = "ポリビニルピロリドン（PVP）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_057"
+name = "ポリアクリル酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_058"
+name = "ポリアクリルアミド"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_059"
+name = "ポリエチレンオキシド（PEO）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_060"
+name = "ポリエチレングリコール（PEG）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c19_061"
+name = "ポリプロピレングリコール（PPG）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"

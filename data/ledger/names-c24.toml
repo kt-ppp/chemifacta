@@ -1,0 +1,436 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c24_001"
+name = "酸化チタン顔料"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_002"
+name = "酸化鉄赤"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_003"
+name = "酸化鉄黄"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_004"
+name = "酸化鉄黒"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_005"
+name = "クロム酸鉛顔料"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_006"
+name = "酸化クロム緑"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_007"
+name = "コバルトブルー"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_008"
+name = "コバルトグリーン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_009"
+name = "群青"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_010"
+name = "プルシアンブルー"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_011"
+name = "カドミウムイエロー"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_012"
+name = "カドミウムレッド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_013"
+name = "ビスマスバナデート"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_014"
+name = "ニッケルチタンイエロー"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_015"
+name = "銅クロムブラック"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_016"
+name = "カーボンブラック顔料"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_017"
+name = "亜鉛華"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_018"
+name = "リトポン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_019"
+name = "硫化亜鉛白色顔料"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_020"
+name = "アルミニウム顔料"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_021"
+name = "ブロンズ粉末顔料"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_022"
+name = "パール顔料"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_023"
+name = "酸化チタン被覆雲母"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_024"
+name = "アゾ顔料"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_025"
+name = "ジスアゾ顔料"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_026"
+name = "キナクリドン顔料"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_027"
+name = "ジケトピロロピロール顔料（DPP）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_028"
+name = "フタロシアニンブルー"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_029"
+name = "フタロシアニングリーン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_030"
+name = "ペリレン顔料"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_031"
+name = "アントラキノン顔料"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_032"
+name = "ジオキサジンバイオレット"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_033"
+name = "インダンスロンブルー"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_034"
+name = "アリザリン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_035"
+name = "インジゴ"
+aliases = ["合成インジゴ"]
+kind = "family"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_036"
+name = "合成インジゴ"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "f"
+source = "project-candidates"
+duplicate_of = "candidate.c24_035"
+
+[[records]]
+id = "candidate.c24_037"
+name = "メチレンブルー"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_038"
+name = "ローダミンB"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_039"
+name = "メチルオレンジ"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_040"
+name = "クリスタルバイオレット"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_041"
+name = "マラカイトグリーン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_042"
+name = "フルオレセイン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_043"
+name = "エオシンY"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_044"
+name = "コンゴーレッド"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_045"
+name = "リアクティブブラック5"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_046"
+name = "リアクティブブルー19"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_047"
+name = "ディスパースレッド1"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c24_048"
+name = "アシッドブルー9"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f"
+source = "project-candidates"

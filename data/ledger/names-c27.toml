@@ -1,0 +1,382 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c27_001"
+name = "テトラエトキシシラン（TEOS）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_002"
+name = "トリクロロシラン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_003"
+name = "ジクロロシラン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_004"
+name = "ヘキサメチルジシラザン（HMDS）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_005"
+name = "トリメチルアルミニウム（TMA）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_006"
+name = "トリメチルガリウム（TMGa）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_007"
+name = "トリメチルインジウム（TMIn）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_008"
+name = "トリエチルガリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_009"
+name = "テトラキス(ジメチルアミド)チタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_010"
+name = "テトラキス(ジメチルアミド)ハフニウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_011"
+name = "塩化ハフニウム(IV)"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_012"
+name = "タングステンヘキサカルボニル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_013"
+name = "ヘキサカルボニルモリブデン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_014"
+name = "ジクロロエチレン系エッチング原料"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_015"
+name = "テトラメチルアンモニウムヒドロキシド（TMAH）"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "j"
+source = "project-candidates"
+duplicate_of = "candidate.c02_033"
+
+[[records]]
+id = "candidate.c27_016"
+name = "ポジ型フォトレジスト"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_017"
+name = "ネガ型フォトレジスト"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_018"
+name = "化学増幅型レジスト"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_019"
+name = "ノボラック樹脂系レジスト"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_020"
+name = "ポリヒドロキシスチレン系レジスト"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_021"
+name = "ポリメチルメタクリレート電子線レジスト"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_022"
+name = "SU-8レジスト"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_023"
+name = "ポリイミド前駆体"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_024"
+name = "スピンオンガラス（SOG）"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_025"
+name = "低誘電率絶縁膜材料"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_026"
+name = "ポーラスシリカ絶縁膜材料"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_027"
+name = "銅配線用シード層材料"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_028"
+name = "窒化チタン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_029"
+name = "窒化タンタル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_030"
+name = "ケイ化タングステン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_031"
+name = "ケイ化チタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_032"
+name = "ケイ化ニッケル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_033"
+name = "コバルトシリサイド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_034"
+name = "チタン酸バリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_035"
+name = "チタン酸ストロンチウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_036"
+name = "ジルコン酸チタン酸鉛（PZT）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_037"
+name = "ニオブ酸リチウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_038"
+name = "タンタル酸リチウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_039"
+name = "チタン酸ジルコン酸バリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_040"
+name = "銀パラジウム導電ペースト"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_041"
+name = "銀ナノ粒子インク"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c27_042"
+name = "銅ナノ粒子インク"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "j"
+source = "project-candidates"

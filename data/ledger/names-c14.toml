@@ -1,0 +1,274 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c14_001"
+name = "ジメチルエーテル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_002"
+name = "ジエチルエーテル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_003"
+name = "ジイソプロピルエーテル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_004"
+name = "メチルtert-ブチルエーテル（MTBE）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_005"
+name = "エチルtert-ブチルエーテル（ETBE）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_006"
+name = "テトラヒドロフラン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_007"
+name = "2-メチルテトラヒドロフラン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_008"
+name = "テトラヒドロピラン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_009"
+name = "1,4-ジオキサン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_010"
+name = "アニソール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_011"
+name = "フェネトール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_012"
+name = "ジフェニルエーテル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_013"
+name = "1,2-ジメトキシエタン"
+aliases = ["モノグライム"]
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_014"
+name = "ジグライム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_015"
+name = "トリグライム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_016"
+name = "モノグライム"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "f,h"
+source = "project-candidates"
+duplicate_of = "candidate.c14_013"
+
+[[records]]
+id = "candidate.c14_017"
+name = "エチレングリコールモノメチルエーテル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_018"
+name = "エチレングリコールモノエチルエーテル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_019"
+name = "エチレングリコールモノブチルエーテル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_020"
+name = "プロピレングリコールモノメチルエーテル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_021"
+name = "プロピレングリコールモノメチルエーテルアセテート（PGMEA）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_022"
+name = "ジエチレングリコールモノブチルエーテル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_023"
+name = "酸化エチレン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_024"
+name = "酸化プロピレン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_025"
+name = "1,2-エポキシブタン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_026"
+name = "エピクロロヒドリン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_027"
+name = "グリシジルメタクリレート"
+aliases = ["メタクリル酸グリシジル"]
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_028"
+name = "フェニルグリシジルエーテル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_029"
+name = "ブチルグリシジルエーテル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c14_030"
+name = "アリルグリシジルエーテル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"

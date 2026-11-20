@@ -1,0 +1,95 @@
+{
+  "profile": "dev; unchanged workspace optimization settings; shared host, no CPU affinity",
+  "load": [
+    {
+      "ms": 138.820047,
+      "peak_rss_kib": 10496,
+      "shared_1000_ms": 0.008082
+    },
+    {
+      "ms": 136.914599,
+      "peak_rss_kib": 10496,
+      "shared_1000_ms": 0.008064
+    },
+    {
+      "ms": 137.149676,
+      "peak_rss_kib": 10496,
+      "shared_1000_ms": 0.008056
+    },
+    {
+      "ms": 133.17447,
+      "peak_rss_kib": 10496,
+      "shared_1000_ms": 0.007984
+    },
+    {
+      "ms": 141.211351,
+      "peak_rss_kib": 10496,
+      "shared_1000_ms": 0.007948
+    }
+  ],
+  "daily": {
+    "1": {
+      "before": [
+        17.8330872,
+        17.4929746,
+        17.562957700000002
+      ],
+      "after": [
+        17.8838988,
+        17.7126339,
+        18.3079108
+      ]
+    },
+    "10": {
+      "before": [
+        27.763796099999997,
+        30.358396399999997,
+        25.180864600000003
+      ],
+      "after": [
+        25.9170509,
+        28.117818500000006,
+        25.7176071
+      ]
+    }
+  },
+  "snapshots": {
+    "world-1": {
+      "old_bytes": 258530,
+      "new_bytes": 258604,
+      "bytes_equal_except_ledger_header": true,
+      "baseline_sha256": "b281526bfe99f43ba30f846061e9beb1a33ebf5935d8cdd252a16c9e93753762"
+    },
+    "runtime-1": {
+      "old_bytes": 631188,
+      "new_bytes": 631262,
+      "bytes_equal_except_ledger_header": true,
+      "baseline_sha256": "61f24b81101cd27b859473d8181e7427c8fcdc46072a9cadd3d79d9caee54429"
+    },
+    "economy-1": {
+      "old_bytes": 8014,
+      "new_bytes": 8014,
+      "bytes_equal_except_ledger_header": true,
+      "baseline_sha256": "5e6162518bf4099059bdcd0615018f2d11201b2c1f8f2ecc958c13dac93d0137"
+    },
+    "world-10": {
+      "old_bytes": 259851,
+      "new_bytes": 259925,
+      "bytes_equal_except_ledger_header": true,
+      "baseline_sha256": "cee9404177cccc695eed04b9449e4484ef85a96e60bae34a3f152021b2d9aeed"
+    },
+    "runtime-10": {
+      "old_bytes": 758495,
+      "new_bytes": 758569,
+      "bytes_equal_except_ledger_header": true,
+      "baseline_sha256": "d2862f7f92555830cbf76743780eb6e647c0a61347cc9749d40cce814f27bf65"
+    },
+    "economy-10": {
+      "old_bytes": 20509,
+      "new_bytes": 20509,
+      "bytes_equal_except_ledger_header": true,
+      "baseline_sha256": "bd36e0e9b8bef9c0e71097330c4d936f114c8e534ea6db68627d80f527dd0f24"
+    }
+  },
+  "loader_output": "load_ms=138.820047 records=2027 properties=667 stamp=LedgerStamp { version: \"ledger-1\", content_hash: \"fnv1a64:acbf11eff1bd0d22\" }\npermission=Cleared inherited=false numeric_values=772\npermission=Cleared inherited=true numeric_values=432\npermission=Unconfirmed inherited=true numeric_values=1063\nshared_1000_ms=0.008082\n"
+}

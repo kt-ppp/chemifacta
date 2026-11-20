@@ -1,0 +1,426 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c35_001"
+name = "L-グルタミン酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_002"
+name = "L-リシン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_003"
+name = "L-スレオニン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_004"
+name = "L-トリプトファン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_005"
+name = "L-バリン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_006"
+name = "L-ロイシン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_007"
+name = "L-イソロイシン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_008"
+name = "L-フェニルアラニン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_009"
+name = "L-チロシン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_010"
+name = "L-メチオニン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_011"
+name = "L-アルギニン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_012"
+name = "L-ヒスチジン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_013"
+name = "L-プロリン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_014"
+name = "L-セリン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_015"
+name = "L-アラニン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_016"
+name = "L-アスパラギン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_017"
+name = "L-グルタミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_018"
+name = "グリシン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_019"
+name = "γ-アミノ酪酸（GABA）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_020"
+name = "5-アミノレブリン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_021"
+name = "コハク酸"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "i"
+source = "project-candidates"
+duplicate_of = "candidate.c12_024"
+
+[[records]]
+id = "candidate.c35_022"
+name = "乳酸"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "i"
+source = "project-candidates"
+duplicate_of = "candidate.c12_037"
+
+[[records]]
+id = "candidate.c35_023"
+name = "クエン酸"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "i"
+source = "project-candidates"
+duplicate_of = "candidate.c12_040"
+
+[[records]]
+id = "candidate.c35_024"
+name = "イタコン酸"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "i"
+source = "project-candidates"
+duplicate_of = "candidate.c12_033"
+
+[[records]]
+id = "candidate.c35_025"
+name = "グルコン酸"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "i"
+source = "project-candidates"
+duplicate_of = "candidate.c12_042"
+
+[[records]]
+id = "candidate.c35_026"
+name = "2,3-ブタンジオール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_027"
+name = "バイオエタノール"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "i"
+source = "project-candidates"
+duplicate_of = "candidate.c09_002"
+
+[[records]]
+id = "candidate.c35_028"
+name = "バイオブタノール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_029"
+name = "バイオアセトン"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "i"
+source = "project-candidates"
+duplicate_of = "candidate.c11_021"
+
+[[records]]
+id = "candidate.c35_030"
+name = "1,3-プロパンジオール"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "i"
+source = "project-candidates"
+duplicate_of = "candidate.c09_032"
+
+[[records]]
+id = "candidate.c35_031"
+name = "ポリヒドロキシアルカノエート（PHA）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_032"
+name = "ポリヒドロキシブチレート（PHB）"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "i"
+source = "project-candidates"
+duplicate_of = "candidate.c19_025"
+
+[[records]]
+id = "candidate.c35_033"
+name = "細菌セルロース"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_034"
+name = "ヒアルロン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_035"
+name = "デキストラン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_036"
+name = "プルラン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_037"
+name = "γ-ポリグルタミン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_038"
+name = "リボフラビン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_039"
+name = "チアミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_040"
+name = "ピリドキシン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_041"
+name = "シアノコバラミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_042"
+name = "ビオチン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_043"
+name = "葉酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_044"
+name = "パントテン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_045"
+name = "ナイアシン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c35_046"
+name = "補酵素Q10"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"

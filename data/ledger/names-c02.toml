@@ -1,0 +1,300 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c02_001"
+name = "硫酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_002"
+name = "発煙硫酸"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_003"
+name = "塩酸"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_004"
+name = "硝酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_005"
+name = "発煙硝酸"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_006"
+name = "リン酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_007"
+name = "ポリリン酸"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_008"
+name = "ピロリン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_009"
+name = "亜リン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_010"
+name = "次亜リン酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_011"
+name = "フッ化水素酸"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_012"
+name = "ホウ酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_013"
+name = "臭化水素酸"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_014"
+name = "ヨウ化水素酸"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_015"
+name = "過塩素酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_016"
+name = "塩素酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_017"
+name = "次亜塩素酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_018"
+name = "亜硫酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_019"
+name = "スルファミン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_020"
+name = "フルオロケイ酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_021"
+name = "テトラフルオロホウ酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_022"
+name = "ヘキサフルオロリン酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_023"
+name = "クロム酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_024"
+name = "水酸化ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_025"
+name = "水酸化カリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_026"
+name = "水酸化カルシウム"
+aliases = ["消石灰"]
+kind = "family"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_027"
+name = "水酸化マグネシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_028"
+name = "水酸化アルミニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_029"
+name = "水酸化リチウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_030"
+name = "水酸化バリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_031"
+name = "水酸化ストロンチウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_032"
+name = "アンモニア水"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c02_033"
+name = "テトラメチルアンモニウムヒドロキシド"
+aliases = ["テトラメチルアンモニウムヒドロキシド（TMAH）"]
+kind = "family"
+priority = "two"
+domain = "d,e"
+source = "project-candidates"

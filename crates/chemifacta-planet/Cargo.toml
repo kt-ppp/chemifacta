@@ -6,6 +6,7 @@ description = "Planet layer: region slots, planet knowledge, inter-region freigh
 publish = false
 
 [dependencies]
+chemifacta-core = { path = "../chemifacta-core" }
 chemifacta-world = { path = "../chemifacta-world" }
 chemifacta-logistics = { path = "../chemifacta-logistics" }
 chemifacta-environment = { path = "../chemifacta-environment" }
@@ -19,6 +20,5 @@ thiserror.workspace = true
 serde_json = { version = "1.0", features = ["float_roundtrip", "raw_value"] }
 
 [dev-dependencies]
-chemifacta-core = { path = "../chemifacta-core" }
 chemifacta-industry = { path = "../chemifacta-industry" }
 chemifacta-lab = { path = "../chemifacta-lab" }

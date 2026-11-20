@@ -37,6 +37,12 @@ struct MetadataInput {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NotebookFile {
+    #[serde(
+        default = "chemifacta_core::ledger::current_stamp",
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "chemifacta_core::ledger::deserialize_stamp"
+    )]
+    ledger: Option<chemifacta_core::ledger::LedgerStamp>,
     format: String,
     notebook: Notebook,
     associations: BTreeMap<RecordId, RecordAssociation>,
@@ -49,6 +55,7 @@ struct NotebookFile {
 impl Default for NotebookFile {
     fn default() -> Self {
         Self {
+            ledger: Some(chemifacta_core::ledger::LedgerStamp::current()),
             format: FORMAT.into(),
             notebook: Notebook::default(),
             associations: BTreeMap::new(),
@@ -701,5 +708,21 @@ fn variant(value: Value) -> Variant {
             array.to_variant()
         }
         Value::Object(_) => dictionary(value).to_variant(),
+    }
+}
+
+#[cfg(test)]
+mod ledger_metadata_tests {
+    use super::*;
+    #[test]
+    fn old_documents_receive_ledger_metadata_and_mismatches_are_rejected() {
+        let file = NotebookFile::default();
+        let mut json = serde_json::to_value(file).unwrap();
+        json.as_object_mut().unwrap().remove("ledger");
+        let restored: NotebookFile = serde_json::from_value(json.clone()).unwrap();
+        let saved = serde_json::to_value(restored).unwrap();
+        assert_eq!(saved["ledger"]["version"], "ledger-1");
+        json["ledger"] = serde_json::json!({"version":"ledger-1","content_hash":"wrong"});
+        assert!(serde_json::from_value::<NotebookFile>(json).is_err());
     }
 }

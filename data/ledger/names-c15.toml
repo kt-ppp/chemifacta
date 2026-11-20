@@ -1,0 +1,363 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c15_001"
+name = "クロロメタン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_002"
+name = "ジクロロメタン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_003"
+name = "クロロホルム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_004"
+name = "四塩化炭素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_005"
+name = "クロロエタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_006"
+name = "1,2-ジクロロエタン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_007"
+name = "1,1-ジクロロエタン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_008"
+name = "トリクロロエチレン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_009"
+name = "テトラクロロエチレン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_010"
+name = "塩化ビニル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_011"
+name = "塩化ビニリデン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_012"
+name = "塩化アリル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_013"
+name = "クロロプレン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_014"
+name = "クロロベンゼン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_015"
+name = "o-ジクロロベンゼン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_016"
+name = "p-ジクロロベンゼン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_017"
+name = "ベンジルクロリド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_018"
+name = "ベンゾイルクロリド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_019"
+name = "アセチルクロリド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_020"
+name = "塩化チオニル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_021"
+name = "塩化オキサリル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_022"
+name = "ホスゲン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_023"
+name = "フルオロベンゼン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_024"
+name = "フッ化ビニリデン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_025"
+name = "テトラフルオロエチレン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_026"
+name = "ヘキサフルオロプロピレン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_027"
+name = "クロロトリフルオロエチレン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_028"
+name = "ペンタフルオロエタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_029"
+name = "1,1,1,2-テトラフルオロエタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_030"
+name = "ジフルオロメタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_031"
+name = "フルオロメタン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_032"
+name = "2,3,3,3-テトラフルオロプロペン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_033"
+name = "1,3,3,3-テトラフルオロプロペン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_034"
+name = "トリフルオロ酢酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_035"
+name = "トリフルオロ酢酸無水物"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_036"
+name = "トリフルオロメタンスルホン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_037"
+name = "ブロモエタン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_038"
+name = "ブロモベンゼン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_039"
+name = "ヨードメタン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c15_040"
+name = "ヨードベンゼン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"

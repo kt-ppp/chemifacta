@@ -1,0 +1,463 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.a02_001"
+name = "赤鉄鉱"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_002"
+name = "磁鉄鉱"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_003"
+name = "褐鉄鉱"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_004"
+name = "黄銅鉱"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_005"
+name = "孔雀石"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_006"
+name = "方鉛鉱"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_007"
+name = "閃亜鉛鉱"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_008"
+name = "錫石"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_009"
+name = "黄鉄鉱"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_010"
+name = "辰砂"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_011"
+name = "輝安鉱"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_012"
+name = "軟マンガン鉱"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_013"
+name = "クロム鉄鉱"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_014"
+name = "輝水鉛鉱"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_015"
+name = "灰重石"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_016"
+name = "ペントランド鉱"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_017"
+name = "リシア輝石"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_018"
+name = "モナズ石"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_019"
+name = "バストネス石"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_020"
+name = "閃ウラン鉱"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_021"
+name = "カリ岩塩"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_022"
+name = "トロナ"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_023"
+name = "チリ硝石"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_024"
+name = "グアノ"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_025"
+name = "泥炭"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_026"
+name = "亜炭"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_027"
+name = "瀝青炭"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_028"
+name = "無煙炭"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_029"
+name = "原油"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_030"
+name = "天然ガス"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_031"
+name = "オイルシェール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_032"
+name = "木材"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_033"
+name = "木炭"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_034"
+name = "木タール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_035"
+name = "テレビン油"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_036"
+name = "ロジン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_037"
+name = "セルロース"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_038"
+name = "リグニン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_039"
+name = "綿"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_040"
+name = "羊毛"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_041"
+name = "絹"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_042"
+name = "デンプン"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+duplicate_of = "candidate.c34_012"
+
+[[records]]
+id = "candidate.a02_043"
+name = "動物の脂"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_044"
+name = "骨灰"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_045"
+name = "茜"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_046"
+name = "コチニール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_047"
+name = "藍"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_048"
+name = "タンニン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_049"
+name = "海水"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_050"
+name = "純水"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a02_051"
+name = "重水"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,h,i,k"
+source = "project-candidates"

@@ -6,6 +6,7 @@ description = "Display-independent deterministic regional simulation for CHEMIFA
 publish = false
 
 [dependencies]
+chemifacta-core = { path = "../chemifacta-core" }
 serde.workspace = true
 toml.workspace = true
 thiserror.workspace = true

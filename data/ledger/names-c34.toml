@@ -1,0 +1,525 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c34_001"
+name = "グルコース"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_002"
+name = "フルクトース"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_003"
+name = "スクロース"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_004"
+name = "マルトース"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_005"
+name = "ラクトース"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_006"
+name = "トレハロース"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_007"
+name = "マルトデキストリン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_008"
+name = "デキストリン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_009"
+name = "異性化糖"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_010"
+name = "果糖ブドウ糖液糖"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_011"
+name = "還元水飴"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_012"
+name = "デンプン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_013"
+name = "加工デンプン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_014"
+name = "ヒドロキシプロピルデンプン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_015"
+name = "カルボキシメチルセルロース"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_016"
+name = "メチルセルロース"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_017"
+name = "ヒドロキシプロピルメチルセルロース"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_018"
+name = "微結晶セルロース"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_019"
+name = "キサンタンガム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_020"
+name = "グアーガム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_021"
+name = "ローカストビーンガム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_022"
+name = "ジェランガム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_023"
+name = "ペクチン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_024"
+name = "カラギーナン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_025"
+name = "アルギン酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_026"
+name = "寒天"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_027"
+name = "ゼラチン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_028"
+name = "コラーゲンペプチド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_029"
+name = "カゼイン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_030"
+name = "カゼインナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_031"
+name = "ホエイタンパク質分離物"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_032"
+name = "大豆タンパク質分離物"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_033"
+name = "グルタミン酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_034"
+name = "イノシン酸二ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_035"
+name = "グアニル酸二ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_036"
+name = "L-アスコルビン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_037"
+name = "アスコルビン酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_038"
+name = "エリソルビン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_039"
+name = "エリソルビン酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_040"
+name = "ソルビン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_041"
+name = "ソルビン酸カリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_042"
+name = "安息香酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_043"
+name = "プロピオン酸カルシウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_044"
+name = "ナイシン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_045"
+name = "ε-ポリリジン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_046"
+name = "スクラロース"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_047"
+name = "アスパルテーム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_048"
+name = "アセスルファムカリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_049"
+name = "サッカリンナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_050"
+name = "ステビオール配糖体"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_051"
+name = "ネオテーム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_052"
+name = "アドバンテーム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_053"
+name = "β-カロテン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_054"
+name = "リコピン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_055"
+name = "クルクミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_056"
+name = "アナトー色素"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_057"
+name = "クロロフィル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c34_058"
+name = "銅クロロフィリンナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "i"
+source = "project-candidates"

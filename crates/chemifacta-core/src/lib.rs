@@ -17,6 +17,7 @@ pub mod equilibrium;
 pub mod formula;
 pub mod gas_solid;
 pub mod high_temperature;
+pub mod ledger;
 pub mod mixture;
 pub mod pitzer;
 pub mod provenance;

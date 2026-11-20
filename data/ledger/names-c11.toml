@@ -1,0 +1,309 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c11_001"
+name = "ホルムアルデヒド"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_002"
+name = "アセトアルデヒド"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_003"
+name = "プロピオンアルデヒド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_004"
+name = "ブチルアルデヒド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_005"
+name = "イソブチルアルデヒド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_006"
+name = "バレルアルデヒド"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_007"
+name = "グリオキサール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_008"
+name = "グルタルアルデヒド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_009"
+name = "ベンズアルデヒド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_010"
+name = "シンナムアルデヒド"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_011"
+name = "バニリン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_012"
+name = "エチルバニリン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_013"
+name = "シトラール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_014"
+name = "シトロネラール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_015"
+name = "ヘキサナール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_016"
+name = "ノナナール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_017"
+name = "フルフラール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_018"
+name = "5-ヒドロキシメチルフルフラール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_019"
+name = "アクロレイン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_020"
+name = "クロトンアルデヒド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_021"
+name = "アセトン"
+aliases = ["バイオアセトン"]
+kind = "family"
+priority = "one"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_022"
+name = "メチルエチルケトン（MEK）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_023"
+name = "メチルイソブチルケトン（MIBK）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_024"
+name = "ジイソブチルケトン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_025"
+name = "シクロヘキサノン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_026"
+name = "シクロペンタノン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_027"
+name = "アセトフェノン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_028"
+name = "ベンゾフェノン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_029"
+name = "ジアセトンアルコール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_030"
+name = "アセチルアセトン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_031"
+name = "カンファー"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_032"
+name = "イソホロン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_033"
+name = "メシチルオキシド"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c11_034"
+name = "ジアセチル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,i"
+source = "project-candidates"

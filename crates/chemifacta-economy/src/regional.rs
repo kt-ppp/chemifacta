@@ -5684,10 +5684,14 @@ impl RegionalIndustry {
     pub fn save_json(&self) -> Result<Vec<u8>> {
         #[derive(Serialize)]
         struct Save<'a> {
+            #[serde(skip_serializing_if = "Option::is_none")]
+            ledger: Option<chemifacta_core::ledger::LedgerStamp>,
             version: u32,
             runtime: &'a RegionalIndustry,
         }
         let bytes = serde_json::to_vec(&Save {
+            ledger: (!LEGACY_ENVIRONMENT.with(|flag| flag.get()))
+                .then(chemifacta_core::ledger::LedgerStamp::current),
             version: 3,
             runtime: self,
         })
@@ -5724,10 +5728,16 @@ impl RegionalIndustry {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct Save {
+            #[serde(default)]
+            ledger: Option<chemifacta_core::ledger::LedgerStamp>,
             version: u32,
             runtime: serde_json::Value,
         }
         let save: Save = serde_json::from_slice(bytes).map_err(error)?;
+        ensure(
+            save.ledger.as_ref().is_none_or(|h| h.validate().is_ok()),
+            "ledger version/content mismatch",
+        )?;
         ensure(
             save.version == 3,
             "unsupported regional save version; pre-BAL2 factory capacity/staffing requires explicit migration",

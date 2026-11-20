@@ -31,6 +31,12 @@ pub(crate) mod transport;
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct State {
+    #[serde(
+        default = "chemifacta_core::ledger::current_stamp",
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "chemifacta_core::ledger::deserialize_stamp"
+    )]
+    ledger: Option<chemifacta_core::ledger::LedgerStamp>,
     /// NAME1: presentation metadata; absent at the default to preserve old bytes.
     #[serde(default, skip_serializing_if = "InstitutionName::is_default")]
     institution_name: InstitutionName,
@@ -179,6 +185,7 @@ impl State {
     fn new(seed: u64) -> Result<Self, String> {
         Ok(Self {
             institution_name: InstitutionName::default(),
+            ledger: Some(chemifacta_core::ledger::LedgerStamp::current()),
             version: 2,
             economy: Economy::new(seed).map_err(econ_error)?,
             product: Vessel::empty(VesselSpec::beaker(1e6)),
@@ -4408,5 +4415,21 @@ mod tests {
         )
         .unwrap();
         assert!(emptied_vessel.inventory.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod ledger_metadata_tests {
+    use super::*;
+    #[test]
+    fn old_documents_receive_ledger_metadata_and_mismatches_are_rejected() {
+        let file = State::new(1).unwrap();
+        let mut json = serde_json::to_value(file).unwrap();
+        json.as_object_mut().unwrap().remove("ledger");
+        let restored: State = serde_json::from_value(json.clone()).unwrap();
+        let saved = serde_json::to_value(restored).unwrap();
+        assert_eq!(saved["ledger"]["version"], "ledger-1");
+        json["ledger"] = serde_json::json!({"version":"ledger-1","content_hash":"wrong"});
+        assert!(serde_json::from_value::<State>(json).is_err());
     }
 }

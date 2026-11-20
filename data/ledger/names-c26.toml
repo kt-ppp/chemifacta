@@ -1,0 +1,276 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c26_001"
+name = "単結晶シリコン"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "j"
+source = "project-candidates"
+duplicate_of = "candidate.c06_008"
+
+[[records]]
+id = "candidate.c26_002"
+name = "多結晶シリコン"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "j"
+source = "project-candidates"
+duplicate_of = "candidate.c06_007"
+
+[[records]]
+id = "candidate.c26_003"
+name = "アモルファスシリコン"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_004"
+name = "ゲルマニウム"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "j"
+source = "project-candidates"
+duplicate_of = "candidate.c05_037"
+
+[[records]]
+id = "candidate.c26_005"
+name = "シリコンゲルマニウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_006"
+name = "炭化ケイ素（SiC）"
+aliases = ["炭化ケイ素"]
+kind = "family"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_007"
+name = "窒化ガリウム（GaN）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_008"
+name = "ヒ化ガリウム（GaAs）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_009"
+name = "リン化インジウム（InP）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_010"
+name = "リン化ガリウム（GaP）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_011"
+name = "窒化アルミニウム（AlN）"
+aliases = ["窒化アルミニウム"]
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_012"
+name = "窒化インジウム（InN）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_013"
+name = "ヒ化インジウム（InAs）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_014"
+name = "アンチモン化インジウム（InSb）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_015"
+name = "アンチモン化ガリウム（GaSb）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_016"
+name = "リン化アルミニウム（AlP）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_017"
+name = "ヒ化アルミニウム（AlAs）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_018"
+name = "セレン化亜鉛（ZnSe）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_019"
+name = "硫化カドミウム（CdS）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_020"
+name = "テルル化カドミウム（CdTe）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_021"
+name = "テルル化水銀カドミウム（HgCdTe）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_022"
+name = "セレン化銅インジウム（CIS）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_023"
+name = "セレン化銅インジウムガリウム（CIGS）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_024"
+name = "酸化ガリウム（Ga₂O₃）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_025"
+name = "酸化インジウムスズ（ITO）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_026"
+name = "酸化インジウムガリウム亜鉛（IGZO）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_027"
+name = "酸化スズ（ITO以外の透明導電材料用）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_028"
+name = "酸化亜鉛系透明導電材料"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_029"
+name = "窒化ホウ素"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c26_030"
+name = "六方晶窒化ホウ素（h-BN）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"

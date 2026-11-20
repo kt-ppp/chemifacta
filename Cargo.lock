@@ -153,6 +153,7 @@ dependencies = [
 name = "chemifacta-world"
 version = "0.1.0"
 dependencies = [
+ "chemifacta-core",
  "serde",
  "serde_json",
  "thiserror",

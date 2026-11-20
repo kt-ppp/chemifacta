@@ -1,0 +1,336 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c03_001"
+name = "酸化カルシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_002"
+name = "酸化マグネシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_003"
+name = "酸化アルミニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_004"
+name = "酸化ケイ素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_005"
+name = "酸化チタン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_006"
+name = "酸化亜鉛"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_007"
+name = "酸化鉄(II)"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_008"
+name = "酸化鉄(III)"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_009"
+name = "四酸化三鉄"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_010"
+name = "二酸化マンガン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_011"
+name = "酸化銅(I)"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_012"
+name = "酸化銅(II)"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_013"
+name = "酸化ニッケル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_014"
+name = "酸化コバルト"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_015"
+name = "酸化スズ(IV)"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_016"
+name = "酸化ジルコニウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_017"
+name = "酸化ハフニウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_018"
+name = "酸化セリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_019"
+name = "酸化イットリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_020"
+name = "酸化ランタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_021"
+name = "酸化ネオジム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_022"
+name = "酸化ジスプロシウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_023"
+name = "酸化ホウ素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_024"
+name = "五酸化バナジウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_025"
+name = "三酸化モリブデン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_026"
+name = "三酸化タングステン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_027"
+name = "酸化クロム(III)"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_028"
+name = "酸化鉛(II)"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_029"
+name = "二酸化鉛"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_030"
+name = "酸化バリウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_031"
+name = "酸化ストロンチウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_032"
+name = "酸化リチウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_033"
+name = "過酸化水素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_034"
+name = "過酸化ナトリウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_035"
+name = "過酸化バリウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_036"
+name = "過炭酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c03_037"
+name = "過ホウ酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,j"
+source = "project-candidates"

@@ -1,0 +1,724 @@
+# USGS Bulletin 2131 selected pure-phase tables, adapted CHEMIFACTA 2026-11-20.
+# Evaluated published table values; no automatic source selection/interpolation.
+# Every H increment is T times the printed (H-H298)/T column in J/(mol K).
+schema_version = 1
+
+[[properties]]
+id = "usgs.iron.formation_enthalpy"
+record = "substance.iron"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.87, PDF p.93; iron; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "bcc alpha Fe only; truncated before Curie point 1043 K and structural transitions 1185/1667 K. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.iron.heat_capacity"
+record = "substance.iron"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.87, PDF p.93; iron; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 25.08, 300, 25.13, 400, 27.43, 500, 29.64, 600, 32.01, 700, 34.62, 800, 37.92, 900, 43.16, 1000, 54.46]
+notes = "bcc alpha Fe only; truncated before Curie point 1043 K and structural transitions 1185/1667 K. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1000 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.iron.entropy"
+record = "substance.iron"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.87, PDF p.93; iron; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 27.09, 300, 27.24, 400, 34.8, 500, 41.15, 600, 46.76, 700, 51.89, 800, 56.72, 900, 61.46, 1000, 66.5]
+notes = "bcc alpha Fe only; truncated before Curie point 1043 K and structural transitions 1185/1667 K. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1000 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.iron.enthalpy_increment"
+record = "substance.iron"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.87, PDF p.93; iron; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300, 48.0, 400, 2676.0, 500, 5530.0, 600, 8610.0, 700, 11942.0, 800, 15560.0, 900, 19584.0, 1000, 24390.0]
+notes = "bcc alpha Fe only; truncated before Curie point 1043 K and structural transitions 1185/1667 K. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1000 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.ferrous_oxide.formation_enthalpy"
+record = "substance.ferrous_oxide"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.191, PDF p.197; ferrous_oxide; column formation_enthalpy"
+permission = "cleared"
+classification = "theoretical"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-272000.0]
+notes = "FERROUS OXIDE (Fictive), stoichiometric cubic FeO; a theoretical endmember, not measured natural Fe0.947O wustite (p190). Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.ferrous_oxide.heat_capacity"
+record = "substance.ferrous_oxide"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.191, PDF p.197; ferrous_oxide; column heat_capacity"
+permission = "cleared"
+classification = "theoretical"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 47.68, 300, 47.75, 400, 50.26, 500, 51.47, 600, 52.26, 700, 52.91, 800, 53.51, 900, 54.11, 1000, 54.72, 1100, 55.34, 1200, 55.98, 1300, 56.63, 1400, 57.3, 1500, 57.98, 1600, 58.68, 1700, 59.38, 1800, 60.1]
+notes = "FERROUS OXIDE (Fictive), stoichiometric cubic FeO; a theoretical endmember, not measured natural Fe0.947O wustite (p190). Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.ferrous_oxide.entropy"
+record = "substance.ferrous_oxide"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.191, PDF p.197; ferrous_oxide; column entropy"
+permission = "cleared"
+classification = "theoretical"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 60.6, 300, 60.9, 400, 75.03, 500, 86.39, 600, 95.84, 700, 103.95, 800, 111.05, 900, 117.39, 1000, 123.12, 1100, 128.37, 1200, 133.21, 1300, 137.72, 1400, 141.94, 1500, 145.91, 1600, 149.68, 1700, 153.26, 1800, 156.67]
+notes = "FERROUS OXIDE (Fictive), stoichiometric cubic FeO; a theoretical endmember, not measured natural Fe0.947O wustite (p190). Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.ferrous_oxide.enthalpy_increment"
+record = "substance.ferrous_oxide"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.191, PDF p.197; ferrous_oxide; column enthalpy_increment"
+permission = "cleared"
+classification = "theoretical"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300, 87.0, 400, 5008.0, 500, 10100.0, 600, 15288.0, 700, 20545.0, 800, 25864.0, 900, 31248.0, 1000, 36690.0, 1100, 42196.0, 1200, 47760.0, 1300, 53391.0, 1400, 59080.00000000001, 1500, 64844.99999999999, 1600, 70688.0, 1700, 77265.0, 1800, 82566.0]
+notes = "FERROUS OXIDE (Fictive), stoichiometric cubic FeO; a theoretical endmember, not measured natural Fe0.947O wustite (p190). Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.hematite.formation_enthalpy"
+record = "species.legacy_072"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.192, PDF p.198; hematite; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-826200.0]
+notes = "Rhombohedral hematite; truncated before Neel transition 950 K. Different reference evaluation from existing NBS value, not a replacement. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.hematite.heat_capacity"
+record = "species.legacy_072"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.192, PDF p.198; hematite; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 104.05, 300, 104.32, 400, 120.29, 500, 131.72, 600, 139.33, 700, 146.52, 800, 156.12, 900, 170.22]
+notes = "Rhombohedral hematite; truncated before Neel transition 950 K. Different reference evaluation from existing NBS value, not a replacement. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 900 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.hematite.entropy"
+record = "species.legacy_072"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.192, PDF p.198; hematite; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 87.4, 300, 88.04, 400, 120.27, 500, 148.44, 600, 173.16, 700, 195.17, 800, 215.32, 900, 234.47]
+notes = "Rhombohedral hematite; truncated before Neel transition 950 K. Different reference evaluation from existing NBS value, not a replacement. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 900 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.hematite.enthalpy_increment"
+record = "species.legacy_072"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.192, PDF p.198; hematite; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300, 192.0, 400, 11436.0, 500, 24080.0, 600, 37650.0, 700, 51933.0, 800, 67032.0, 900, 83313.0]
+notes = "Rhombohedral hematite; truncated before Neel transition 950 K. Different reference evaluation from existing NBS value, not a replacement. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 900 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.magnetite.formation_enthalpy"
+record = "substance.magnetite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.193, PDF p.199; magnetite; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-1115700.0]
+notes = "Cubic ferrimagnetic magnetite only; truncated before 845.5 K magnetic transition. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.magnetite.heat_capacity"
+record = "substance.magnetite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.193, PDF p.199; magnetite; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 150.9, 300, 151.4, 400, 176.18, 500, 192.9, 600, 207.91, 700, 228.68, 800, 260.76]
+notes = "Cubic ferrimagnetic magnetite only; truncated before 845.5 K magnetic transition. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.magnetite.entropy"
+record = "substance.magnetite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.193, PDF p.199; magnetite; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 146.14, 300, 147.07, 400, 194.21, 500, 235.43, 600, 271.89, 700, 305.38, 800, 337.86]
+notes = "Cubic ferrimagnetic magnetite only; truncated before 845.5 K magnetic transition. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.magnetite.enthalpy_increment"
+record = "substance.magnetite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.193, PDF p.199; magnetite; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300, 279.0, 400, 16724.0, 500, 35225.0, 600, 55248.0, 700, 77000.0, 800, 101360.0]
+notes = "Cubic ferrimagnetic magnetite only; truncated before 845.5 K magnetic transition. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.graphite.formation_enthalpy"
+record = "species.legacy_056"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.76, PDF p.82; graphite; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "Hexagonal graphite, tabulated range ends at 1800 K; source heading range extends to 2500 K but not extrapolated. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.graphite.heat_capacity"
+record = "species.legacy_056"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.76, PDF p.82; graphite; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 8.52, 300, 8.59, 400, 11.88, 500, 14.64, 600, 16.79, 700, 18.47, 800, 19.77, 900, 20.8, 1000, 21.63, 1100, 22.29, 1200, 22.83, 1300, 23.27, 1400, 23.64, 1500, 23.95, 1600, 24.22, 1700, 24.46, 1800, 24.67]
+notes = "Hexagonal graphite, tabulated range ends at 1800 K; source heading range extends to 2500 K but not extrapolated. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.graphite.entropy"
+record = "species.legacy_056"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.76, PDF p.82; graphite; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 5.74, 300, 5.79, 400, 8.72, 500, 11.68, 600, 14.55, 700, 17.27, 800, 19.82, 900, 22.21, 1000, 24.45, 1100, 26.54, 1200, 28.51, 1300, 30.35, 1400, 32.09, 1500, 33.73, 1600, 35.29, 1700, 36.76, 1800, 38.17]
+notes = "Hexagonal graphite, tabulated range ends at 1800 K; source heading range extends to 2500 K but not extrapolated. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.graphite.enthalpy_increment"
+record = "species.legacy_056"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.76, PDF p.82; graphite; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300, 15.0, 400, 1040.0, 500, 2375.0, 600, 3948.0, 700, 5719.0, 800, 7631.999999999999, 900, 9657.0, 1000, 11780.0, 1100, 13981.000000000002, 1200, 16236.0, 1300, 18538.0, 1400, 20888.0, 1500, 23265.0, 1600, 25680.0, 1700, 28118.0, 1800, 30564.0]
+notes = "Hexagonal graphite, tabulated range ends at 1800 K; source heading range extends to 2500 K but not extrapolated. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.carbon_monoxide.formation_enthalpy"
+record = "species.legacy_052"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.180, PDF p.186; carbon_monoxide; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-110500.0]
+notes = "Ideal gas, 1 bar. Source heading extends to 2200 K; only actual tabulated rows are imported. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.carbon_monoxide.heat_capacity"
+record = "species.legacy_052"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.180, PDF p.186; carbon_monoxide; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 29.14, 300, 29.13, 400, 29.15, 500, 29.79, 600, 30.55, 700, 31.29, 800, 31.97, 900, 32.58, 1000, 33.14, 1100, 33.64, 1200, 34.09, 1300, 34.5, 1400, 34.86, 1500, 35.18, 1600, 35.47, 1700, 35.72, 1800, 35.94]
+notes = "Ideal gas, 1 bar. Source heading extends to 2200 K; only actual tabulated rows are imported. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.carbon_monoxide.entropy"
+record = "species.legacy_052"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.180, PDF p.186; carbon_monoxide; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 197.27, 300, 197.45, 400, 205.8, 500, 212.37, 600, 217.87, 700, 222.64, 800, 226.86, 900, 230.66, 1000, 234.12, 1100, 237.31, 1200, 240.25, 1300, 243.0, 1400, 245.57, 1500, 247.98, 1600, 250.26, 1700, 252.42, 1800, 254.47]
+notes = "Ideal gas, 1 bar. Source heading extends to 2200 K; only actual tabulated rows are imported. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.carbon_monoxide.enthalpy_increment"
+record = "species.legacy_052"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.180, PDF p.186; carbon_monoxide; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300, 54.0, 400, 2956.0, 500, 5905.0, 600, 8922.0, 700, 12012.0, 800, 15176.0, 900, 18405.0, 1000, 21690.0, 1100, 25025.0, 1200, 28416.0, 1300, 31850.0, 1400, 35308.0, 1500, 38820.0, 1600, 42352.0, 1700, 45917.0, 1800, 49500.0]
+notes = "Ideal gas, 1 bar. Source heading extends to 2200 K; only actual tabulated rows are imported. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.carbon_dioxide.formation_enthalpy"
+record = "species.legacy_015"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.181, PDF p.187; carbon_dioxide; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-393500.0]
+notes = "Ideal gas, 1 bar; imported tabulated range only. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.carbon_dioxide.heat_capacity"
+record = "species.legacy_015"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.181, PDF p.187; carbon_dioxide; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 37.12, 300, 37.2, 400, 41.2, 500, 44.62, 600, 47.39, 700, 49.64, 800, 51.48, 900, 53.01, 1000, 54.29, 1100, 55.38, 1200, 56.31, 1300, 57.1, 1400, 57.79, 1500, 58.38, 1600, 58.9, 1700, 59.35, 1800, 59.74]
+notes = "Ideal gas, 1 bar; imported tabulated range only. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.carbon_dioxide.entropy"
+record = "species.legacy_015"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.181, PDF p.187; carbon_dioxide; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 213.79, 300, 214.02, 400, 225.28, 500, 234.85, 600, 243.24, 700, 250.72, 800, 257.47, 900, 263.63, 1000, 269.28, 1100, 274.51, 1200, 279.37, 1300, 283.9, 1400, 288.16, 1500, 292.17, 1600, 295.95, 1700, 299.54, 1800, 302.94]
+notes = "Ideal gas, 1 bar; imported tabulated range only. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.carbon_dioxide.enthalpy_increment"
+record = "species.legacy_015"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.181, PDF p.187; carbon_dioxide; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300, 69.0, 400, 3992.0, 500, 8290.0, 600, 12893.999999999998, 700, 17752.0, 800, 22808.0, 900, 28035.0, 1000, 33400.0, 1100, 38885.0, 1200, 44472.0, 1300, 50141.0, 1400, 55888.0, 1500, 61695.00000000001, 1600, 67568.0, 1700, 73474.0, 1800, 79434.0]
+notes = "Ideal gas, 1 bar; imported tabulated range only. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.lime.formation_enthalpy"
+record = "species.legacy_024"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.182, PDF p.188; lime; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-635100.0]
+notes = "Cubic CaO. Do not use the source formation-H(T) column as sensible heat; only (H-H298)/T is converted. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.lime.heat_capacity"
+record = "species.legacy_024"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.182, PDF p.188; lime; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 42.07, 300, 42.21, 400, 46.99, 500, 49.34, 600, 50.72, 700, 51.65, 800, 52.35, 900, 52.9, 1000, 53.36, 1100, 53.77, 1200, 54.13, 1300, 54.47, 1400, 54.8, 1500, 55.1, 1600, 55.4, 1700, 55.68, 1800, 55.96]
+notes = "Cubic CaO. Do not use the source formation-H(T) column as sensible heat; only (H-H298)/T is converted. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.lime.entropy"
+record = "species.legacy_024"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.182, PDF p.188; lime; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 38.1, 300, 38.35, 400, 51.25, 500, 62.01, 600, 71.14, 700, 79.03, 800, 85.98, 900, 92.18, 1000, 97.78, 1100, 102.88, 1200, 107.58, 1300, 111.92, 1400, 115.97, 1500, 119.76, 1600, 123.33, 1700, 126.69, 1800, 129.88]
+notes = "Cubic CaO. Do not use the source formation-H(T) column as sensible heat; only (H-H298)/T is converted. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.lime.enthalpy_increment"
+record = "species.legacy_024"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.182, PDF p.188; lime; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300, 78.0, 400, 4572.0, 500, 9400.0, 600, 14406.000000000002, 700, 19530.0, 800, 24760.0, 900, 29988.0, 1000, 35310.0, 1100, 40667.0, 1200, 46056.0, 1300, 51493.0, 1400, 56952.0, 1500, 62445.00000000001, 1600, 67968.0, 1700, 73525.0, 1800, 79110.0]
+notes = "Cubic CaO. Do not use the source formation-H(T) column as sensible heat; only (H-H298)/T is converted. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.quartz.formation_enthalpy"
+record = "substance.quartz"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.214, PDF p.220; quartz; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-910700.0]
+notes = "Alpha quartz only; truncate before alpha-beta transition 844 K. Beta and liquid rows belong to other structural states. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.quartz.heat_capacity"
+record = "substance.quartz"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.214, PDF p.220; quartz; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 44.59, 300, 44.78, 400, 53.27, 500, 59.68, 600, 65.04, 700, 69.82, 800, 74.25]
+notes = "Alpha quartz only; truncate before alpha-beta transition 844 K. Beta and liquid rows belong to other structural states. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.quartz.entropy"
+record = "substance.quartz"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.214, PDF p.220; quartz; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 41.46, 300, 41.74, 400, 55.85, 500, 68.45, 600, 79.82, 700, 90.21, 800, 99.83]
+notes = "Alpha quartz only; truncate before alpha-beta transition 844 K. Beta and liquid rows belong to other structural states. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.quartz.enthalpy_increment"
+record = "substance.quartz"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.214, PDF p.220; quartz; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300, 84.00000000000001, 400, 5008.0, 500, 10670.0, 600, 16908.0, 700, 23659.999999999996, 800, 30864.0]
+notes = "Alpha quartz only; truncate before alpha-beta transition 844 K. Beta and liquid rows belong to other structural states. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 800 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.calcite.formation_enthalpy"
+record = "species.legacy_023"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.268, PDF p.274; calcite; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-1207400.0]
+notes = "Rhombohedral calcite; source phase data do not imply equilibrium stability against decomposition in every gas atmosphere. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.calcite.heat_capacity"
+record = "species.legacy_023"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.268, PDF p.274; calcite; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 83.47, 300, 83.82, 400, 97.0, 500, 104.55, 600, 109.88, 700, 114.16, 800, 117.88, 900, 121.28, 1000, 124.48, 1100, 127.55, 1200, 130.53]
+notes = "Rhombohedral calcite; source phase data do not imply equilibrium stability against decomposition in every gas atmosphere. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1200 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.calcite.entropy"
+record = "species.legacy_023"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.268, PDF p.274; calcite; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 91.71, 300, 92.23, 400, 118.36, 500, 140.88, 600, 160.43, 700, 177.7, 800, 193.19, 900, 207.28, 1000, 220.22, 1100, 232.23, 1200, 243.46]
+notes = "Rhombohedral calcite; source phase data do not imply equilibrium stability against decomposition in every gas atmosphere. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1200 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.calcite.enthalpy_increment"
+record = "species.legacy_023"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.268, PDF p.274; calcite; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300, 156.0, 400, 9272.0, 500, 19375.0, 600, 30108.0, 700, 41314.0, 800, 52920.00000000001, 900, 64881.0, 1000, 77170.0, 1100, 89771.0, 1200, 102683.99999999999]
+notes = "Rhombohedral calcite; source phase data do not imply equilibrium stability against decomposition in every gas atmosphere. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1200 }
+pressure_pa = { min = 100000.0, max = 100000.0 }

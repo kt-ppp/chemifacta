@@ -16,6 +16,12 @@ const MAX_STEPS: usize = 5000;
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReplayFile {
+    #[serde(
+        default = "chemifacta_core::ledger::current_stamp",
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "chemifacta_core::ledger::deserialize_stamp"
+    )]
+    ledger: Option<chemifacta_core::ledger::LedgerStamp>,
     format: String,
     scenario: String,
     seed: String,
@@ -110,6 +116,7 @@ impl Session {
     pub(crate) fn export(&self) -> Result<String, LabError> {
         let record = self.lab.record();
         let file = ReplayFile {
+            ledger: Some(chemifacta_core::ledger::LedgerStamp::current()),
             format: "chemifacta-m5-replay-v1".into(),
             scenario: self.scenario.id.into(),
             seed: self.seed.to_string(),
