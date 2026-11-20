@@ -1546,7 +1546,7 @@ impl EconomySession {
         response((|| {
             let inputs = self.day_inputs(&world, process, equipment_count)?;
             let outcome = background::compute_day(inputs)?;
-            self.commit_day(&mut world, outcome)
+            self.commit_day(&mut world, outcome, true)
         })())
     }
     #[func]
@@ -1904,11 +1904,12 @@ impl EconomySession {
     ) -> Result<chemifacta_logistics::Network, String> {
         let number = region_number(region)?;
         let planet = self.assembled(world)?;
-        let state = planet.region(number).map_err(planet_error)?;
-        state
-            .industry()
-            .freight_network(state.region())
-            .map_err(regional_error)
+        freight_network_of(&planet, number)
+    }
+    /// UI3: the planet the comparison's freight network and merchant salt
+    /// are read from (`comparison_transport`, off the main thread).
+    pub(crate) fn assembled_planet(&self, world: &Gd<WorldSession>) -> Result<World, String> {
+        self.assembled(world)
     }
     /// SALT1b-3 / SALT1b-4: the city merchant's salt design of region `region`
     /// from the planet (the site study's sulfate route).
@@ -1919,12 +1920,7 @@ impl EconomySession {
     ) -> Result<Option<chemifacta_process::soda::SaltFeedDesign>, String> {
         let number = region_number(region)?;
         let planet = self.assembled(world)?;
-        let prices = planet.merchant_prices(number).map_err(planet_error)?;
-        let state = planet.region(number).map_err(planet_error)?;
-        state
-            .industry()
-            .merchant_salt_feed_design_with(state.region(), Some(prices))
-            .map_err(regional_error)
+        merchant_salt_of(&planet, number)
     }
     /// T1b: region 1 as its world session holds it now (the region's freight
     /// network of today is built from it).
@@ -2691,6 +2687,47 @@ fn planet_config() -> Result<&'static chemifacta_planet::PlanetConfig, String> {
 }
 /// W1 bridge: the session's region, runtime and economy as a one-region
 /// planet. The planet layer itself is not persisted by the screens until W2.
+fn freight_network_of(
+    planet: &World,
+    number: chemifacta_planet::RegionNumber,
+) -> Result<chemifacta_logistics::Network, String> {
+    let state = planet.region(number).map_err(planet_error)?;
+    state
+        .industry()
+        .freight_network(state.region())
+        .map_err(regional_error)
+}
+
+fn merchant_salt_of(
+    planet: &World,
+    number: chemifacta_planet::RegionNumber,
+) -> Result<Option<chemifacta_process::soda::SaltFeedDesign>, String> {
+    let prices = planet.merchant_prices(number).map_err(planet_error)?;
+    let state = planet.region(number).map_err(planet_error)?;
+    state
+        .industry()
+        .merchant_salt_feed_design_with(state.region(), Some(prices))
+        .map_err(regional_error)
+}
+
+/// UI3: what `IndustrySession.synchronize_transport` sets for region
+/// `region`, from a planet assembled on the main thread
+/// (`assembled_planet`): the freight network, then the merchant's salt.
+pub(crate) fn comparison_transport(
+    planet: &World,
+    region: i64,
+) -> Result<
+    (
+        chemifacta_logistics::Network,
+        Option<chemifacta_process::soda::SaltFeedDesign>,
+    ),
+    String,
+> {
+    let number = region_number(region)?;
+    let network = freight_network_of(planet, number)?;
+    Ok((network, merchant_salt_of(planet, number)?))
+}
+
 /// `planet` (a copy of the session's) with region 1's current parts lent
 /// back in, or a planet of region 1 alone.
 pub(crate) fn assemble_planet(

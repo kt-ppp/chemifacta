@@ -87,11 +87,14 @@ impl EconomySession {
         })
     }
 
-    /// Put the calculated day back (main thread).
+    /// Put the calculated day back (main thread). `with_view`: the result
+    /// carries the player's view (`advance_regional_day`'s; the day off the
+    /// main thread leaves it out, its screen reads `get_state`).
     pub(crate) fn commit_day(
         &mut self,
         world: &mut Gd<WorldSession>,
         outcome: DayOutcome,
+        with_view: bool,
     ) -> Result<Value, String> {
         let DayOutcome {
             snapshot,
@@ -116,6 +119,9 @@ impl EconomySession {
         self.planet = Some(planet);
         self.notices = notices;
         self.market_flows = market_flows;
+        if !with_view {
+            return Ok(json!({"ok": true, "produced": produced}));
+        }
         Ok(json!({"ok":true,"produced":produced,"state":self.player_view()?}))
     }
 }
@@ -414,9 +420,9 @@ impl EconomySession {
     }
 
     /// UI3: `advance_regional_day` off the main thread. The inputs are read
-    /// now; `poll_advance_regional_day` commits the day and returns exactly
-    /// what `advance_regional_day` would have returned. Until then every
-    /// command that changes the world is refused (`refuse_while_busy`).
+    /// now; `poll_advance_regional_day` commits the same day. Until then
+    /// every command that changes the world is refused
+    /// (`refuse_while_busy`).
     #[func]
     fn start_advance_regional_day(
         &mut self,
@@ -441,7 +447,8 @@ impl EconomySession {
     }
 
     /// `{"ok": true, "pending": true}` while the day is calculated; then the
-    /// day is committed and its result returned (once).
+    /// day is committed and its result returned once: `advance_regional_day`'s
+    /// without the player's view (`state`; the screen reads `get_state`).
     #[func]
     fn poll_advance_regional_day(&mut self) -> VarDictionary {
         let Some(day) = self.advancing.as_mut() else {
@@ -461,7 +468,7 @@ impl EconomySession {
         response(
             result
                 .and_then(|r| r)
-                .and_then(|outcome| self.commit_day(&mut world, outcome)),
+                .and_then(|outcome| self.commit_day(&mut world, outcome, false)),
         )
     }
 

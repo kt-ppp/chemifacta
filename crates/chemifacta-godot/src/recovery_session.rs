@@ -220,7 +220,7 @@ pub(crate) struct RecoverySession {
     file: RecoveryFile,
     live_lab: Option<Lab>,
     /// UI3: an experiment carried out on a copy off the main thread.
-    work: Option<crate::background::Background<Result<(String, Vec<String>), String>>>,
+    work: Option<crate::background::PanelWork<String>>,
     base: Base<RefCounted>,
 }
 

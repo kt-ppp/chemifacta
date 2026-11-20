@@ -269,6 +269,22 @@ func ui3_panel() -> void:
 		await process_frame
 		worked = recovery.poll_work()
 	check(worked.get("ok", false) and str(worked.before) == before_runs and Array(worked.stages) == on_panel and recovery.export_json() == before_runs, "UI3 the copy's two days are the panel's, and the panel is unchanged")
+	# The pre-heater bench: a copy (its bench replayed from the record)
+	# continues the distillation as the panel's live bench does.
+	var conditions := JSON.stringify(panel.conditions())
+	var bench: RefCounted = ClassDB.instantiate("PreheaterSession")
+	check(bench.new_bench(false).get("ok", false) and bench.distill_without_lime(conditions, "free", false).get("ok", false), "UI3 a pre-heater bench distilled on the panel")
+	var distilled: String = bench.export_json()
+	var copied: RefCounted = ClassDB.instantiate("PreheaterSession")
+	check(copied.restore_json(distilled, notes.notebook).get("ok", false), "UI3 the same bench restored")
+	check(copied.start_work("distill_with_lime", [conditions, "fixed", false, 5.0], 1).get("ok", false), "UI3 the lime distillation started on a copy")
+	worked = {"pending": true}
+	until = Time.get_ticks_msec() + 120000
+	while worked.get("pending", false) and Time.get_ticks_msec() < until:
+		await process_frame
+		worked = copied.poll_work()
+	check(bench.distill_with_lime(conditions, "fixed", false, 5.0).get("ok", false), "UI3 the lime distillation on the panel's live bench")
+	check(worked.get("ok", false) and Array(worked.stages) == [bench.export_json()] and copied.export_json() == distilled, "UI3 the copy's distillation is the panel's")
 	sandbox.background_compute = false
 	for background: bool in [false, true]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://r1-ui3-%s.json" % str(background)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(BEFORE))

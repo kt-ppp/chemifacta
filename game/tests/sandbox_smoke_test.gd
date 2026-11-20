@@ -477,6 +477,10 @@ func ui3() -> void:
 	var bar: Node = current_scene.get_node("SandboxBar")
 	await process_frame
 	check(bar._advancing.visible and bar._advancing.text == tr("sandbox_bar.refresh.advancing"), "UI3 「日を進めています…」 beside the date")
+	var fits := true
+	for button: Control in bar.navigation_buttons.values():
+		if button.get_global_rect().end.x > 1281: fits = false
+	check(fits and bar.research_button.text == tr("research_work.bar.short") % [int(sandbox.research_state().running_count), int(sandbox.research_state().waiting_count)], "UI3 the bar keeps 1280 px (the short research status meanwhile)")
 	var notice: Node = current_scene.find_child("ResearchNotices", true, false)
 	check(notice != null and str(notice.find_child("ResearchNoticesText", true, false).text).contains(tr("RUST_ECONOMY_ERROR_ADVANCING")), "UI3 the refusal in the notice")
 	if not capture_dir.is_empty():

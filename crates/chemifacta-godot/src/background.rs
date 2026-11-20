@@ -304,6 +304,10 @@ impl Arguments {
     }
 }
 
+/// UI3: a tool panel's experiment carried out off the main thread: the
+/// panel's export before it and after each run, or the failure.
+pub(crate) type PanelWork<E> = Background<Result<(String, Vec<String>), E>>;
+
 /// UI3: a tool panel's experiment run `days` times on a copy of the panel
 /// (`run` carries one out on the copy and gives its export after it), as
 /// research_panel_work.gd's request did on the panel itself: the exports

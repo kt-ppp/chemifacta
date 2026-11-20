@@ -336,7 +336,7 @@ pub(crate) struct PreheaterSession {
     file: PreheaterFile,
     live_lab: Option<Lab>,
     /// UI3: an experiment carried out on a copy off the main thread.
-    work: Option<crate::background::Background<Result<(String, Vec<String>), Failure>>>,
+    work: Option<crate::background::PanelWork<Failure>>,
     base: Base<RefCounted>,
 }
 

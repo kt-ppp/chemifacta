@@ -700,7 +700,10 @@ func refresh() -> void:
 	if computing:
 		_changed_while_computing = true
 		return
-	if SandboxWorkspace.active:
+	# UI3: in the background the comparison synchronizes off the main thread
+	# (`start_evaluate_known_in`); the lead chamber and the saltworks do not
+	# use this session.
+	if SandboxWorkspace.active and not SandboxWorkspace.background_compute:
 		var synchronized: Dictionary = session.synchronize_world(RegionWorkspace.view_session())
 		if not synchronized.get("ok", false):
 			_show_error(synchronized)
@@ -716,7 +719,13 @@ func refresh() -> void:
 		else: _refresh_lead(started)
 		return
 	if SandboxWorkspace.background_compute:
-		var begun: Dictionary = session.start_evaluate_known(options(), NotebookWorkspace.notebook)
+		var begun: Dictionary
+		if SandboxWorkspace.active:
+			SandboxWorkspace.ensure_session()
+			RegionWorkspace.ensure_data()
+			begun = session.call("start_evaluate_known_in", options(), NotebookWorkspace.notebook, SandboxWorkspace.session, RegionWorkspace.view_session(), RegionWorkspace.session, RegionWorkspace.region)
+		else:
+			begun = session.start_evaluate_known(options(), NotebookWorkspace.notebook)
 		if not begun.get("ok", false):
 			_show_error(begun)
 			return

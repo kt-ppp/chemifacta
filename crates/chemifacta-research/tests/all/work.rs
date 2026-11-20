@@ -1132,5 +1132,31 @@ fn measure_long_standing_work() {
             reload.as_secs_f64(),
             finish.as_secs_f64()
         );
+        // UI3: the start prepared off the main thread (the plan memo), then
+        // the request made on the main thread.
+        let mut prepared_state = state();
+        let mut purse = Purse::new(1_000_000);
+        let b = prepared_state.deposit(1, specimen(2)).unwrap();
+        let ops = [
+            vec![transfer(0.1)],
+            vec![Operation::Advance { seconds: 86_400.0 }; days],
+        ]
+        .concat();
+        let d = draft(1, 1, vec![b], ops);
+        let started = std::time::Instant::now();
+        let (ahead, prepared_draft) = (prepared_state.clone(), d.clone());
+        std::thread::spawn(move || ahead.estimate(&prepared_draft).map(|_| ()))
+            .join()
+            .unwrap()
+            .unwrap();
+        let prepared = started.elapsed();
+        let started = std::time::Instant::now();
+        enqueue(&mut prepared_state, &mut purse, d);
+        let request = started.elapsed();
+        println!(
+            "MEASURE UI3 standing {days} day(s): prepared off the main thread {:.3} s, then the request on the main thread {:.3} s",
+            prepared.as_secs_f64(),
+            request.as_secs_f64()
+        );
     }
 }

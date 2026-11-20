@@ -1789,14 +1789,18 @@ fn ensure(ok: bool, message: &str) -> Result<(), String> {
     if ok { Ok(()) } else { Err(message.into()) }
 }
 
+/// UI3: a comparison's result, and the synchronized state it was made on.
+type Comparison = Result<(Option<IndustryState>, Value), String>;
+
 #[derive(GodotClass)]
 #[class(base=RefCounted)]
 pub(crate) struct IndustrySession {
     /// Shared with a comparison running off the main thread (UI3); changed
     /// only while none runs.
     state: Option<std::sync::Arc<IndustryState>>,
-    /// UI3: the comparison being calculated (`start_evaluate_known`).
-    comparison: Option<crate::background::Background<Result<Value, String>>>,
+    /// UI3: the comparison being calculated (`start_evaluate_known`), with
+    /// the state it synchronized when it did (`start_evaluate_known_in`).
+    comparison: Option<crate::background::Background<Comparison>>,
     base: Base<RefCounted>,
 }
 
@@ -1812,6 +1816,19 @@ impl IRefCounted for IndustrySession {
 }
 
 impl IndustrySession {
+    fn started_comparison(
+        &mut self,
+        work: Result<crate::background::Background<Comparison>, String>,
+    ) -> VarDictionary {
+        match work {
+            Ok(work) => {
+                self.comparison = Some(work);
+                response(Ok(json!({"ok": true})))
+            }
+            Err(e) => response(Err(e)),
+        }
+    }
+
     /// The state to change (synchronize): refused while a comparison runs.
     fn state_mut(&mut self) -> Result<&mut IndustryState, String> {
         if self.comparison.is_some() {
@@ -1990,18 +2007,68 @@ impl IndustrySession {
         let work = match prepared {
             Ok((state, options, notebook)) => {
                 crate::background::Background::spawn("comparison", move || {
-                    state.evaluate_known(&options, &notebook)
+                    Ok((None, state.evaluate_known(&options, &notebook)?))
                 })
             }
             Err(e) => Ok(crate::background::Background::ready(Err(e))),
         };
-        match work {
-            Ok(work) => {
-                self.comparison = Some(work);
-                response(Ok(json!({"ok": true})))
-            }
-            Err(e) => response(Err(e)),
+        self.started_comparison(work)
+    }
+
+    /// UI3: the sandbox screen's `synchronize_world(view_world)`,
+    /// `synchronize_transport(economy, home_world, region)` and
+    /// `evaluate_known(input, notebook)`, with only the copies on the main
+    /// thread: the region of `view_world` and the planet assembled from
+    /// `economy` and `home_world`. The freight network, the merchant's salt
+    /// and the comparison are made off the main thread (the same functions
+    /// on the same inputs); the poll keeps the synchronized state.
+    #[func]
+    fn start_evaluate_known_in(
+        &mut self,
+        input: VarDictionary,
+        notebook: Gd<NotebookSession>,
+        economy: Gd<crate::economy_session::EconomySession>,
+        view_world: Gd<crate::world_session::WorldSession>,
+        home_world: Gd<crate::world_session::WorldSession>,
+        region: i64,
+    ) -> VarDictionary {
+        if self.comparison.is_some() {
+            return response(Err(
+                crate::translation::source("RUST_PROCESS_ERROR_BUSY").into()
+            ));
         }
+        let prepared = (|| {
+            self.started()?;
+            let snapshot = view_world.bind().region_snapshot()?;
+            let planet = economy.bind().assembled_planet(&home_world)?;
+            Ok::<_, String>((
+                snapshot,
+                planet,
+                parse_options(input)?,
+                notebook.bind().notebook().clone(),
+            ))
+        })();
+        let work = match prepared {
+            Ok((snapshot, planet, options, notebook)) => {
+                crate::background::Background::spawn("comparison", move || {
+                    let (network, salt) =
+                        crate::economy_session::comparison_transport(&planet, region)?;
+                    drop(planet);
+                    let state = IndustryState {
+                        region: snapshot,
+                        demo_knowledge: None,
+                        model: ProcessModel::soda().map_err(reason)?,
+                        environment: Default::default(),
+                        merchant_salt: std::sync::OnceLock::from(salt),
+                        actual_network: Some(network),
+                    };
+                    let view = state.evaluate_known(&options, &notebook)?;
+                    Ok((Some(state), view))
+                })
+            }
+            Err(e) => Ok(crate::background::Background::ready(Err(e))),
+        };
+        self.started_comparison(work)
     }
 
     /// `{"ok": true, "pending": true}` while the comparison runs, then its
@@ -2018,7 +2085,12 @@ impl IndustrySession {
             None => response(Ok(json!({"ok": true, "pending": true}))),
             Some(result) => {
                 self.comparison = None;
-                response(result.and_then(|r| r))
+                response(result.and_then(|r| r).map(|(state, view)| {
+                    if let Some(state) = state {
+                        self.state = Some(std::sync::Arc::new(state));
+                    }
+                    view
+                }))
             }
         }
     }

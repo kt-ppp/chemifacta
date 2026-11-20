@@ -320,6 +320,15 @@ func same(a: Dictionary, b: Dictionary) -> bool:
 	return JSON.stringify(a, "", true, true) == JSON.stringify(b, "", true, true)
 
 
+## The screen's comparison made synchronously, as before UI3: the session
+## synchronized with the region and its transport on the main thread, then
+## compared.
+func synchronous_comparison(study: Control) -> Dictionary:
+	check(study.session.synchronize_world(region.view_session()).get("ok", false), "UI3 synchronous synchronize_world")
+	check(sandbox.synchronize_comparison_transport(study.session).get("ok", false), "UI3 synchronous synchronize_transport")
+	return study.session.evaluate_known(study.options(), root.get_node("NotebookWorkspace").notebook)
+
+
 ## UI3 (docs/design/ui3-background-compute.md): the site comparison, the
 ## site's construction quote and the confirmation window's quotes are
 ## calculated off the main thread; each is the synchronous result bit for
@@ -348,7 +357,7 @@ func ui3(id: int) -> void:
 		if shown.is_empty() or shown.back() != study.result: shown.append(study.result)
 		return not study.computing), "UI3 the comparison is done")
 	check(shown.size() == 2 and shown[0].is_empty(), "UI3 one result shown, none of the older conditions")
-	check(same(study.result, study.session.evaluate_known(study.options(), root.get_node("NotebookWorkspace").notebook)), "UI3 the table is the synchronous comparison of the newest conditions")
+	check(same(study.result, synchronous_comparison(study)), "UI3 the table is the synchronous comparison of the newest conditions")
 	check(is_equal_approx(study.map.modulate.a, 1.0) and study.status.text != t("location_study.refresh.computing"), "UI3 the table at full opacity again")
 	# The site's quote (its intakes and investment line).
 	study.select_candidate(id)
@@ -381,4 +390,15 @@ func ui3(id: int) -> void:
 	await frames()
 	study.capacity_factor = 1.0
 	study.intake_node = -1
+	# Conditions changed after a result: the previous table stays, at half
+	# opacity, until the new comparison replaces it.
+	study.hold_results = true
+	var previous: Dictionary = study.result
+	study.route.select(0)
+	study.refresh()
+	check(study.computing and study.result == previous and is_equal_approx(study._details_rows.modulate.a, 0.5) and is_equal_approx(study.map.modulate.a, 0.5), "UI3 the previous table kept at half opacity while it is calculated again")
+	await ui3_capture("location-recompute")
+	study.hold_results = false
+	check(await until(func() -> bool: return not study.computing), "UI3 the new comparison is done")
+	check(same(study.result, synchronous_comparison(study)), "UI3 the new table is the synchronous one")
 	sandbox.background_compute = false

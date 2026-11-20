@@ -243,7 +243,10 @@ func refresh() -> void:
 func _refresh_advancing() -> void:
 	if _advancing == null: return
 	var source := workspace(self)
-	_advancing.visible = source != null and bool(source.get("advancing_shown"))
+	var shown := source != null and bool(source.get("advancing_shown"))
+	if shown == _advancing.visible: return
+	_advancing.visible = shown
+	_refresh_research()
 
 
 ## RT1b-2: the research status and the notices of finished or unpaid work.
@@ -259,8 +262,9 @@ func _refresh_research() -> void:
 	var waiting := int(research.get("waiting_count", 0))
 	research_button.text = tr("research_work.bar.idle") if running + waiting == 0 else tr("research_work.bar.status") % [running, waiting]
 	research_button.tooltip_text = ""
-	# RT1b-3: with the arrears notice the bar keeps 1280 px with the short form.
-	if _arrears.visible:
+	# RT1b-3: with the arrears notice the bar keeps 1280 px with the short form;
+	# UI3: so too with 「日を進めています…」.
+	if _arrears.visible or (_advancing != null and _advancing.visible):
 		research_button.text = tr("research_work.bar.short") % [running, waiting]
 		research_button.tooltip_text = tr("research_work.bar.tooltip") % [running, waiting]
 	var lines: Array = source.get("research_notices")
