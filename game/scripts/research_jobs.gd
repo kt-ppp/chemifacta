@@ -112,6 +112,21 @@ static func wait_text(reason: Variant) -> String:
 
 
 ## The sentence of a refused research command.
+## UI3 (design, 追加): 「依頼の準備をしています…」 (MutedLabel) just below
+## `anchor` (the button, or the row of buttons) while a request's start is
+## prepared off the main thread. Free the label when it is done.
+static func preparing_label(anchor: Control) -> Label:
+	var label := Label.new()
+	label.name = "ResearchPreparing"
+	label.text = str(TranslationServer.translate("research_work.request.preparing"))
+	label.theme_type_variation = "MutedLabel"
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var parent := anchor.get_parent()
+	parent.add_child(label)
+	parent.move_child(label, anchor.get_index() + 1)
+	return label
+
+
 static func refusal_text(response: Dictionary) -> String:
 	var error: Dictionary = response.get("error", {})
 	var code := str(error.get("code", ""))

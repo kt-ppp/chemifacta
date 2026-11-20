@@ -28,6 +28,8 @@ var _region_numbers: Array = []
 ## RT1b-2: 「研究 %d 件作業中 ／ %d 件待ち」, opening 「研究所の作業」.
 var research_button: Button
 var _notices: PanelContainer
+## UI3: 「日を進めています…」 beside the date while a long day is calculated.
+var _advancing: Label
 
 
 static func workspace(context: Node) -> Node:
@@ -122,6 +124,11 @@ func _ready() -> void:
 	line.add_theme_constant_override("separation", 6)
 	add_child(line)
 	_day = _label(line, "SandboxDay")
+	_advancing = _label(line, "SandboxAdvancing")
+	_advancing.text = tr("sandbox_bar.refresh.advancing")
+	_advancing.add_theme_font_size_override("font_size", 11)
+	_advancing.add_theme_color_override("font_color", Color("93A1B0"))
+	_advancing.visible = false
 	research_button = _button(line, "", open_research)
 	research_button.name = "SandboxResearch"
 	research_button.add_theme_font_size_override("font_size", 11)
@@ -197,6 +204,10 @@ func _ready() -> void:
 	var source := workspace(self)
 	if source != null and source.has_signal("changed"):
 		source.connect("changed", refresh)
+	# UI3: 「日を進めています…」 and the notices of refused commands.
+	if source != null and source.has_signal("advancing_changed"):
+		source.connect("advancing_changed", _refresh_advancing)
+		source.connect("notices_changed", _refresh_research)
 	refresh()
 	if current_screen == "region" and source != null and bool(source.get("pending_guide")):
 		source.pending_guide = false
@@ -224,6 +235,18 @@ func refresh() -> void:
 		_speeds[speed].set_pressed_no_signal(speed == _speed)
 	_refresh_regions()
 	_refresh_research()
+	_refresh_advancing()
+
+
+## UI3: shown only when a day takes longer than 0.3 s (the workspace's
+## `advancing_shown`), so short days do not flicker.
+func _refresh_advancing() -> void:
+	if _advancing == null: return
+	var source := workspace(self)
+	var shown := source != null and bool(source.get("advancing_shown"))
+	if shown == _advancing.visible: return
+	_advancing.visible = shown
+	_refresh_research()
 
 
 ## RT1b-2: the research status and the notices of finished or unpaid work.
@@ -239,8 +262,9 @@ func _refresh_research() -> void:
 	var waiting := int(research.get("waiting_count", 0))
 	research_button.text = tr("research_work.bar.idle") if running + waiting == 0 else tr("research_work.bar.status") % [running, waiting]
 	research_button.tooltip_text = ""
-	# RT1b-3: with the arrears notice the bar keeps 1280 px with the short form.
-	if _arrears.visible:
+	# RT1b-3: with the arrears notice the bar keeps 1280 px with the short form;
+	# UI3: so too with 「日を進めています…」.
+	if _arrears.visible or (_advancing != null and _advancing.visible):
 		research_button.text = tr("research_work.bar.short") % [running, waiting]
 		research_button.tooltip_text = tr("research_work.bar.tooltip") % [running, waiting]
 	var lines: Array = source.get("research_notices")
@@ -251,6 +275,8 @@ func _refresh_research() -> void:
 
 func _show_notices(lines: Array) -> void:
 	if is_instance_valid(_notices):
+		# Out of the tree at once, so the new notice keeps its name.
+		if _notices.get_parent() != null: _notices.get_parent().remove_child(_notices)
 		_notices.queue_free()
 	var parent := get_parent()
 	if parent == null:

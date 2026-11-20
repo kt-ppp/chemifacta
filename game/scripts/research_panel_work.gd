@@ -43,6 +43,28 @@ static func request(target: RefCounted, key: String, run: Callable, method: Stri
 	return requested
 
 
+## UI3: `request` with the experiment carried out off the main thread on a
+## copy of the panel (`target.start_work(action, args, days)`, the same
+## experiment as `target.callv(action, args)`); the panel itself is not
+## changed, so nothing is put back. `done` receives exactly what `request`
+## returns. The caller keeps the panel locked until then.
+static func start_request(target: RefCounted, key: String, action: String, args: Array, method: String, days: int, done: Callable) -> Dictionary:
+	var refused: Dictionary = SandboxWorkspace.refuse_while_advancing()
+	if not refused.is_empty(): return refused
+	var begun: Dictionary = target.start_work(action, args, maxi(1, days))
+	if not begun.get("ok", false): return begun
+	SandboxWorkspace.watch_panel_work(target, func(worked: Dictionary) -> void:
+		if not worked.get("ok", false):
+			done.call(worked)
+			return
+		var requested := SandboxWorkspace.research_request_panel(key, str(worked.before), worked.stages, method)
+		if not requested.get("ok", false):
+			requested["error"] = requested.get("error", {})
+			requested.error["message"] = ResearchJobs.refusal_text(requested)
+		done.call(requested))
+	return {"ok": true, "pending": true}
+
+
 ## The panel's unfinished work (job view), or {}.
 static func pending(key: String) -> Dictionary:
 	if not active():

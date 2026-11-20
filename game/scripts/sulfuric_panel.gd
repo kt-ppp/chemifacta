@@ -58,6 +58,13 @@ var right_scroll: ScrollContainer
 var result: Dictionary = {}
 ## RT1b-2: the estimate above the experiment buttons, the pilot's run days.
 const Work = preload("res://scripts/research_panel_work.gd")
+## UI3: an experiment is being carried out off the main thread, and
+## 「依頼の準備をしています…」 below its button meanwhile.
+var _working := false
+var _preparing: Label
+## The button of each experiment (the label goes below it).
+const EXPERIMENT_BUTTONS := {"burn": "BurnInBellJar", "test_precipitate": "TestSulfatePrecipitate",
+	"run_pilot": "RunLeadChamberPilot", "run_absorber_test": "RunAbsorberTest"}
 var work_estimate: Label
 var work_pilot_estimate: Label
 var work_days: SpinBox
@@ -333,7 +340,7 @@ func absorber_conditions() -> Dictionary:
 
 func burn() -> Dictionary:
 	if Work.active():
-		return _work(_burn_action, "burn")
+		return _work(_burn_action, "burn", 1, ["burn", [JSON.stringify(setup()), control_check.button_pressed]])
 	return accept(_burn_action())
 
 func _burn_action() -> Dictionary:
@@ -341,7 +348,7 @@ func _burn_action() -> Dictionary:
 
 func test_precipitate() -> Dictionary:
 	if Work.active():
-		return _work(func(): return session.test_precipitate(), "test_precipitate")
+		return _work(func(): return session.test_precipitate(), "test_precipitate", 1, ["test_precipitate", []])
 	return accept(session.test_precipitate())
 
 func titrate() -> Dictionary:
@@ -356,7 +363,7 @@ func record_lab() -> Dictionary:
 
 func run_pilot() -> Dictionary:
 	if Work.active():
-		return _work(_pilot_action, "pilot", int(work_days.value))
+		return _work(_pilot_action, "pilot", int(work_days.value), ["run_pilot", [JSON.stringify(pilot_conditions()), int(NotebookWorkspace.day)]])
 	return accept(_pilot_action())
 
 func _pilot_action() -> Dictionary:
@@ -368,18 +375,40 @@ func record_pilot() -> Dictionary:
 func run_absorber_test() -> Dictionary:
 	var action := func(): return session.run_absorber_test(JSON.stringify(absorber_conditions()), int(NotebookWorkspace.day))
 	if Work.active():
-		return _work(action, "absorber_test")
+		return _work(action, "absorber_test", 1, ["run_absorber_test", [JSON.stringify(absorber_conditions()), int(NotebookWorkspace.day)]])
 	return accept(action.call())
 
 ## RT1b-2: the experiment is requested as research work; its result arrives
 ## when the work has finished (the panel stays as it was until then).
-func _work(action: Callable, method: String, days: int = 1) -> Dictionary:
+## UI3: in the background `experiment` ([method, arguments] of the session,
+## the call `action` makes) is carried out off the main thread on a copy of
+## the panel, which stays locked until the request is made.
+func _work(action: Callable, method: String, days: int = 1, experiment: Array = []) -> Dictionary:
+	if SandboxWorkspace.background_compute and not experiment.is_empty():
+		var begun := Work.start_request(session, "sulfuric", str(experiment[0]), experiment[1], method, days, func(response: Dictionary) -> void:
+			_working = false
+			if is_instance_valid(_preparing): _preparing.queue_free()
+			_preparing = null
+			if not is_inside_tree(): return
+			Work.lock(self, false, ["CloseSulfuricPanel"])
+			_worked(response))
+		if begun.get("ok", false):
+			_working = true
+			Work.lock(self, true, ["CloseSulfuricPanel"])
+			var button: Control = find_child(EXPERIMENT_BUTTONS.get(str(experiment[0]), ""), true, false)
+			if button != null: _preparing = Work.ResearchJobs.preparing_label(button)
+		else:
+			status.text = str(begun.get("error", {}).get("message", ""))
+		return begun
 	var response := Work.request(session, "sulfuric", action, method, days)
+	_worked(response)
+	return response
+
+func _worked(response: Dictionary) -> void:
 	result = {}
 	refresh()
 	if not response.get("ok", false):
 		status.text = str(response.get("error", {}).get("message", ""))
-	return response
 
 ## Lock the panel while its work is unfinished, and the estimate line.
 func _refresh_work() -> void:
@@ -392,7 +421,7 @@ func _refresh_work() -> void:
 	if not Work.active():
 		return
 	var job := Work.pending("sulfuric")
-	Work.lock(self, not job.is_empty(), ["CloseSulfuricPanel"])
+	Work.lock(self, not job.is_empty() or _working, ["CloseSulfuricPanel"])
 	if not job.is_empty():
 		status.text = Work.pending_text(job)
 		work_estimate.text = ""

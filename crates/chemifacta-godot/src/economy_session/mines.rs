@@ -283,6 +283,9 @@ impl EconomySession {
         deposit: i64,
         ore_t_per_day: f64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         mine_response((|| {
             let n = region_arg(region)?;
             let ore = ore_arg(ore_t_per_day)?;
@@ -311,6 +314,9 @@ impl EconomySession {
         mine: i64,
         ore_t_per_day: f64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         mine_response((|| {
             let n = region_arg(region)?;
             let id = id_arg(mine)?;
@@ -332,6 +338,9 @@ impl EconomySession {
     /// MINE1 「休止」 (OPS1's rule: upkeep only).
     #[func]
     fn pause_mine_in(&mut self, world: Gd<WorldSession>, region: i64, mine: i64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         mine_response((|| {
             let n = region_arg(region)?;
             let id = id_arg(mine)?;
@@ -345,6 +354,9 @@ impl EconomySession {
     /// MINE1 「再開」: `start_day` is the first day the reassembled crew digs.
     #[func]
     fn resume_mine_in(&mut self, world: Gd<WorldSession>, region: i64, mine: i64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         mine_response((|| {
             let n = region_arg(region)?;
             let id = id_arg(mine)?;
@@ -358,6 +370,9 @@ impl EconomySession {
     /// MINE1 「撤去」 (「採掘所を撤去します。建設費は戻りません。」).
     #[func]
     fn remove_mine_in(&mut self, world: Gd<WorldSession>, region: i64, mine: i64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         mine_response((|| {
             let n = region_arg(region)?;
             let id = id_arg(mine)?;

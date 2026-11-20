@@ -335,6 +335,8 @@ impl PreheaterFile {
 pub(crate) struct PreheaterSession {
     file: PreheaterFile,
     live_lab: Option<Lab>,
+    /// UI3: an experiment carried out on a copy off the main thread.
+    work: Option<crate::background::PanelWork<Failure>>,
     base: Base<RefCounted>,
 }
 
@@ -344,6 +346,7 @@ impl IRefCounted for PreheaterSession {
         Self {
             file: PreheaterFile::default(),
             live_lab: None,
+            work: None,
             base,
         }
     }
@@ -354,25 +357,108 @@ impl PreheaterSession {
         &mut self,
         step: impl FnOnce(&mut Lab) -> Result<(), E>,
     ) -> Result<Value, Failure> {
-        if self.live_lab.is_none() {
-            self.live_lab = Some(self.file.laboratory()?);
-        }
-        let experiment = self.live_lab.as_mut().ok_or("no active laboratory")?;
-        if let Err(error) = step(experiment) {
-            let failure: Failure = error.into();
-            // A refused step leaves the bench as it was, so the shelf is the
-            // stock the player still has.
-            return Err(match failure {
-                Failure::Stock { stock, .. } => Failure::Stock {
-                    stock,
-                    lime_left_g: self.file.lime_left_g(),
-                },
-                other => other,
-            });
-        }
-        self.file.experiment = Some(experiment.record());
-        Ok(self.file.state())
+        bench_step(&mut self.file, &mut self.live_lab, step)
     }
+}
+
+/// One step on the bench of `file` (the panel's, or a copy of it off the
+/// main thread, UI3, whose bench is replayed from its record: the same
+/// state).
+fn bench_step<E: Into<Failure>>(
+    file: &mut PreheaterFile,
+    live_lab: &mut Option<Lab>,
+    step: impl FnOnce(&mut Lab) -> Result<(), E>,
+) -> Result<Value, Failure> {
+    if live_lab.is_none() {
+        *live_lab = Some(file.laboratory()?);
+    }
+    let experiment = live_lab.as_mut().ok_or("no active laboratory")?;
+    if let Err(error) = step(experiment) {
+        let failure: Failure = error.into();
+        // A refused step leaves the bench as it was, so the shelf is the
+        // stock the player still has.
+        return Err(match failure {
+            Failure::Stock { stock, .. } => Failure::Stock {
+                stock,
+                lime_left_g: file.lime_left_g(),
+            },
+            other => other,
+        });
+    }
+    file.experiment = Some(experiment.record());
+    Ok(file.state())
+}
+
+fn distill_without_lime_on(
+    file: &mut PreheaterFile,
+    live_lab: &mut Option<Lab>,
+    conditions_json: &str,
+    bottle_code: &str,
+    gas_wash: bool,
+) -> Result<Value, Failure> {
+    let c = crate::recovery_session::parse_conditions(conditions_json)?;
+    let vessel = bottle(bottle_code)?;
+    bench_step(file, live_lab, |l| {
+        lab::distill_without_lime(l, vessel, gas_wash, &c).map(|_| ())
+    })
+}
+
+fn distill_with_lime_on(
+    file: &mut PreheaterFile,
+    live_lab: &mut Option<Lab>,
+    conditions_json: &str,
+    bottle_code: &str,
+    gas_wash: bool,
+    lime_g: f64,
+) -> Result<Value, Failure> {
+    let c = crate::recovery_session::parse_conditions(conditions_json)?;
+    let vessel = bottle(bottle_code)?;
+    bench_step(file, live_lab, |l| {
+        lab::distill_with_lime(l, vessel, gas_wash, lime_g / 1000.0, &c).map(|_| ())
+    })
+}
+
+fn weigh_precipitate_on(
+    file: &mut PreheaterFile,
+    live_lab: &mut Option<Lab>,
+) -> Result<Value, Failure> {
+    bench_step(file, live_lab, |l| {
+        l.execute(Operation::Filter {
+            from: lab::BARIUM.into(),
+            filtrate: lab::FILTRATE.into(),
+            paper: lab::FILTER.into(),
+        })
+        .map_err(reason)?;
+        let tare = l
+            .state()
+            .vessels
+            .get(lab::FILTER)
+            .ok_or("filter missing")?
+            .spec
+            .tare_kg;
+        l.execute(Operation::Measure {
+            vessel: lab::FILTER.into(),
+            instrument: lab::BALANCE.into(),
+            tare_kg: tare,
+        })
+        .map(|_| ())
+        .map_err(reason)
+    })
+}
+
+fn pilot_on(file: &mut PreheaterFile, conditions_json: &str, day: i64) -> Result<Value, Failure> {
+    let c = crate::recovery_session::parse_conditions(conditions_json)?;
+    let day = u64::try_from(day).map_err(reason)?;
+    let serial = file.serial.checked_add(1).ok_or("pilot ID overflow")?;
+    let artifact = lab::run_preheater_pilot(&c, 100.0, serial).map_err(reason)?;
+    file.pilots.push(PilotRun {
+        day,
+        prediction_epoch: file.prediction_epoch,
+        artifact: artifact.record().clone(),
+        record: None,
+    });
+    file.serial = serial;
+    Ok(file.state())
 }
 
 type BenchMaker = fn(u64) -> Result<Lab, chemifacta_lab::LabError>;
@@ -478,11 +564,13 @@ impl PreheaterSession {
         bottle_code: GString,
         gas_wash: bool,
     ) -> VarDictionary {
-        response((|| {
-            let c = conditions(&conditions_json)?;
-            let vessel = bottle(&bottle_code.to_string())?;
-            self.bench_step(|l| lab::distill_without_lime(l, vessel, gas_wash, &c).map(|_| ()))
-        })())
+        response(distill_without_lime_on(
+            &mut self.file,
+            &mut self.live_lab,
+            &conditions_json.to_string(),
+            &bottle_code.to_string(),
+            gas_wash,
+        ))
     }
 
     /// 「石灰を加えて蒸留を続ける」 (`lime_g` of slaked lime, may be 0 to
@@ -495,13 +583,14 @@ impl PreheaterSession {
         gas_wash: bool,
         lime_g: f64,
     ) -> VarDictionary {
-        response((|| {
-            let c = conditions(&conditions_json)?;
-            let vessel = bottle(&bottle_code.to_string())?;
-            self.bench_step(|l| {
-                lab::distill_with_lime(l, vessel, gas_wash, lime_g / 1000.0, &c).map(|_| ())
-            })
-        })())
+        response(distill_with_lime_on(
+            &mut self.file,
+            &mut self.live_lab,
+            &conditions_json.to_string(),
+            &bottle_code.to_string(),
+            gas_wash,
+            lime_g,
+        ))
     }
 
     #[func]
@@ -534,34 +623,9 @@ impl PreheaterSession {
     /// existing filter and balance).
     #[func]
     fn weigh_precipitate(&mut self) -> VarDictionary {
-        response(self.bench_step(|l| {
-            l.execute(Operation::Filter {
-                from: lab::BARIUM.into(),
-                filtrate: lab::FILTRATE.into(),
-                paper: lab::FILTER.into(),
-            })
-            .map_err(reason)?;
-            let tare = l
-                .state()
-                .vessels
-                .get(lab::FILTER)
-                .ok_or("filter missing")?
-                .spec
-                .tare_kg;
-            l.execute(Operation::Measure {
-                vessel: lab::FILTER.into(),
-                instrument: lab::BALANCE.into(),
-                tare_kg: tare,
-            })
-            .map(|_| ())
-            .map_err(reason)
-        }))
+        response(weigh_precipitate_on(&mut self.file, &mut self.live_lab))
     }
 
-    /// R3b.1: for the notebook's record details and graph, the factor from a
-    /// recorded pilot's 「予熱部で追い出した二酸化炭素」 kg/day reading to
-    /// g per kg of mother liquor (display only; the stored reading is not
-    /// changed). `ok` is false when no pilot is recorded under this ID.
     #[func]
     fn pilot_co2_scale(&self, record_id: i64) -> VarDictionary {
         response((|| {
@@ -691,20 +755,81 @@ impl PreheaterSession {
     /// chosen conditions (`preheater_stages` included).
     #[func]
     fn run_pilot(&mut self, conditions_json: GString, day: i64) -> VarDictionary {
-        response((|| {
-            let c = conditions(&conditions_json)?;
-            let day = u64::try_from(day).map_err(reason)?;
-            let serial = self.file.serial.checked_add(1).ok_or("pilot ID overflow")?;
-            let artifact = lab::run_preheater_pilot(&c, 100.0, serial).map_err(reason)?;
-            self.file.pilots.push(PilotRun {
-                day,
-                prediction_epoch: self.file.prediction_epoch,
-                artifact: artifact.record().clone(),
-                record: None,
-            });
-            self.file.serial = serial;
-            Ok(self.file.state())
-        })())
+        response(pilot_on(&mut self.file, &conditions_json.to_string(), day))
+    }
+
+    /// UI3: the panel's experiment (`distill_without_lime`,
+    /// `distill_with_lime`, `weigh_precipitate`, `run_pilot` with their
+    /// arguments in `args`) carried out `days` times on a copy of the panel
+    /// off the main thread (its bench replayed from its record); the panel
+    /// is unchanged. `poll_work` returns `{"before", "stages"}` or the first
+    /// failure, exactly as the synchronous call returns it.
+    #[func]
+    fn start_work(&mut self, action: GString, args: VarArray, days: i64) -> VarDictionary {
+        if self.work.is_some() {
+            return response(Err(Failure::Other(
+                crate::translation::source("RUST_PROCESS_ERROR_BUSY").into(),
+            )));
+        }
+        let before = serde_json::to_string(&self.file).unwrap_or_default();
+        let (mut file, mut live) = (self.file.clone(), None::<Lab>);
+        let action = action.to_string();
+        let work = match crate::background::Arguments::read(&args) {
+            Ok(args) => crate::background::Background::spawn("panel", move || {
+                crate::background::panel_runs(days, || {
+                    match action.as_str() {
+                        "distill_without_lime" => distill_without_lime_on(
+                            &mut file,
+                            &mut live,
+                            &args.text(0)?,
+                            &args.text(1)?,
+                            args.flag(2)?,
+                        ),
+                        "distill_with_lime" => distill_with_lime_on(
+                            &mut file,
+                            &mut live,
+                            &args.text(0)?,
+                            &args.text(1)?,
+                            args.flag(2)?,
+                            args.number(3)?,
+                        ),
+                        "weigh_precipitate" => weigh_precipitate_on(&mut file, &mut live),
+                        "run_pilot" => pilot_on(&mut file, &args.text(0)?, args.whole(1)?),
+                        _ => Err(Failure::Other(
+                            crate::translation::source("RUST_COMMON_ERROR_INPUT").into(),
+                        )),
+                    }?;
+                    Ok(serde_json::to_string(&file).unwrap_or_default())
+                })
+                .map(|stages| (before, stages))
+            }),
+            Err(e) => Ok(crate::background::Background::ready(Err(Failure::Other(e)))),
+        };
+        match work {
+            Ok(work) => {
+                self.work = Some(work);
+                dictionary(json!({"ok": true}))
+            }
+            Err(e) => response(Err(Failure::Other(e))),
+        }
+    }
+
+    #[func]
+    fn poll_work(&mut self) -> VarDictionary {
+        let Some(work) = self.work.as_mut() else {
+            return response(Err(Failure::Other(
+                crate::translation::source("RUST_PROCESS_ERROR_WORKER_MISSING").into(),
+            )));
+        };
+        match work.poll() {
+            None => dictionary(json!({"ok": true, "pending": true})),
+            Some(result) => {
+                self.work = None;
+                response(result.map_err(Failure::Other).and_then(|r| r).map(
+                    |(before, stages)| json!({"ok": true, "before": before, "stages": stages}),
+                ))
+            }
+        }
     }
 
     /// 「この運転を研究ノートに記録」: pilot evidence when it followed the

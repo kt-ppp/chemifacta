@@ -6,6 +6,7 @@ use chemifacta_core::{
 };
 use godot::prelude::*;
 
+mod background;
 mod challenge_session;
 mod economy_session;
 mod industry_session;
@@ -26,7 +27,15 @@ struct ChemifactaExtension;
 
 // SAFETY: registration uses godot-rust's generated entry point and lifecycle.
 #[gdextension]
-unsafe impl ExtensionLibrary for ChemifactaExtension {}
+unsafe impl ExtensionLibrary for ChemifactaExtension {
+    /// UI3: a calculation whose screen closed before it finished must end
+    /// before the cdylib is unloaded (`background`).
+    fn on_stage_deinit(stage: InitStage) {
+        if stage == InitStage::Scene {
+            background::join_abandoned();
+        }
+    }
+}
 
 #[derive(GodotClass)]
 #[class(base=RefCounted)]

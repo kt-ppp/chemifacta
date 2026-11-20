@@ -235,6 +235,7 @@ func run() -> void:
 	var unchanged: String = sandbox.session.export_json().json
 	check(not sandbox.session.run_template(template_note, 999, template_lab).ok and sandbox.session.export_json().json == unchanged, "invalid template preserves economy")
 	await research_work()
+	await ui3()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	if failures == 0: print("S SANDBOX PASS / %d checks" % checks)
 	quit(0 if failures == 0 else 1)
@@ -420,3 +421,116 @@ func ledger_open_for_thirty_one_days() -> void:
 	check(not ledger.render_entries([single] + entries.slice(merged)), "an unchanged ledger changes nothing")
 	ledger.refresh()
 	check(ledger.shown_texts() == texts_for.call(sandbox.state().ledger), "the ledger screen returns to the ledger")
+
+
+## Wait (frames) until `done` holds, at most `seconds`.
+func until(done: Callable, seconds: float = 120.0) -> bool:
+	var deadline := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while not done.call():
+		if Time.get_ticks_msec() > deadline: return false
+		await process_frame
+	return true
+
+
+func saved(path: String) -> PackedByteArray:
+	return FileAccess.get_file_as_bytes(path)
+
+
+## UI3 (docs/design/ui3-background-compute.md): the day and the bench's
+## request calculated off the main thread give the synchronous results bit
+## for bit; while a day is calculated the world does not change twice
+## (saving, loading and world-changing commands refused with the notice).
+## The site comparison's construction window: ops1.
+func ui3() -> void:
+	const BEFORE := "user://ui3-before.json"
+	const AFTER_SYNC := "user://ui3-sync.json"
+	const AFTER_ASYNC := "user://ui3-async.json"
+	sandbox.research_time = true
+	sandbox.background_compute = false
+	await navigate("region")
+	# The market check above cleared the plot's units but not its pipes and
+	# settings; such a plot does not load. An empty plot (as a new game's)
+	# for these saves.
+	var facility: Node = root.get_node("FacilityWorkspace")
+	if facility.ensure_data().layout.units.is_empty():
+		facility.data = load("res://scripts/facility_data.gd").new()
+		facility.data.set_scale("LAB")
+	check(workspace.save_workspace(BEFORE).ok, "UI3 save before the day")
+	check(sandbox.advance_days(1).ok and workspace.save_workspace(AFTER_SYNC).ok, "UI3 the synchronous day")
+	var day_after := int(sandbox.state().day)
+	check(workspace.load_workspace(BEFORE).ok, "UI3 back to the day before")
+	sandbox.background_compute = true
+	sandbox.advancing_shown_after_ms = 0
+	# Held while the checks look at the screen during the calculation.
+	sandbox.hold_day = true
+	var finished: Array = []
+	check(sandbox.request_days(1, func(result: Dictionary) -> void: finished.append(result)).get("pending", false) and sandbox.advancing, "UI3 the day is calculated off the main thread")
+	var day_before := int(sandbox.state().day)
+	check(day_before == day_after - 1, "UI3 the world is the day before while it is calculated")
+	var refused: Dictionary = workspace.save_workspace("user://ui3-refused.json")
+	check(not refused.get("ok", true) and str(refused.error.kind) == "advancing" and not FileAccess.file_exists("user://ui3-refused.json"), "UI3 saving refused while the day is calculated")
+	check(str(workspace.load_workspace(BEFORE).get("error", {}).get("kind", "")) == "advancing", "UI3 loading refused while the day is calculated")
+	var loan: Dictionary = sandbox.borrow_loan("long")
+	check(not loan.get("ok", true) and str(loan.error.kind) == "advancing" and loan.error.message == tr("RUST_ECONOMY_ERROR_ADVANCING"), "UI3 a world-changing command refused with the design's sentence")
+	var built: Dictionary = sandbox.build_factory_conditions(0, "leblanc", {}, 1.0, -1, null)
+	check(not built.get("ok", true) and str(built.error.kind) == "advancing", "UI3 building refused while the day is calculated")
+	check(not sandbox.request_days(1).get("ok", true) and not sandbox.start_new(9).get("ok", true), "UI3 more days and a new game refused meanwhile")
+	await process_frame
+	var bar: Node = current_scene.get_node("SandboxBar")
+	await process_frame
+	check(bar._advancing.visible and bar._advancing.text == tr("sandbox_bar.refresh.advancing"), "UI3 the advancing label beside the date")
+	var fits := true
+	for button: Control in bar.navigation_buttons.values():
+		if button.get_global_rect().end.x > 1281: fits = false
+	check(fits and bar.research_button.text == tr("research_work.bar.short") % [int(sandbox.research_state().running_count), int(sandbox.research_state().waiting_count)], "UI3 the bar keeps 1280 px (the short research status meanwhile)")
+	var notice: Node = current_scene.find_child("ResearchNotices", true, false)
+	check(notice != null and str(notice.find_child("ResearchNoticesText", true, false).text).contains(tr("RUST_ECONOMY_ERROR_ADVANCING")), "UI3 the refusal in the notice")
+	if not capture_dir.is_empty():
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(capture_dir.path_join("ui3-advancing.png")) == OK, "capture ui3-advancing")
+	sandbox.hold_day = false
+	check(await until(func() -> bool: return not finished.is_empty()), "UI3 the day finishes")
+	check(finished.size() == 1 and finished[0].get("ok", false) and int(sandbox.state().day) == day_after, "UI3 the day is committed once")
+	await process_frame
+	check(not bar._advancing.visible, "UI3 the label goes once the day is done")
+	check(workspace.save_workspace(AFTER_ASYNC).ok and saved(AFTER_ASYNC) == saved(AFTER_SYNC), "UI3 the same world as the synchronous day (the saves are equal)")
+	check(workspace.load_workspace(AFTER_ASYNC).ok and workspace.save_workspace(AFTER_ASYNC).ok and saved(AFTER_ASYNC) == saved(AFTER_SYNC), "UI3 saved and loaded again, unchanged")
+	sandbox.advancing_shown_after_ms = 300
+	await ui3_bench(BEFORE)
+	sandbox.background_compute = false
+	for path: String in [BEFORE, AFTER_SYNC, AFTER_ASYNC]: DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+## UI3: the bench's request with its start prepared off the main thread is
+## the synchronous request (the saves after it are equal).
+func ui3_bench(before: String) -> void:
+	const SYNC := "user://ui3-bench-sync.json"
+	const ASYNC := "user://ui3-bench-async.json"
+	var request := func(background: bool, path: String) -> void:
+		check(workspace.load_workspace(before).ok, "UI3 bench from the same save")
+		sandbox.background_compute = background
+		await navigate("lab_bench")
+		var bench: Control = current_scene
+		await frames()
+		check(bench.perform({"Observe": {"vessel": "unknown-a"}}).get("draft", false), "UI3 a draft")
+		var asked: Dictionary = bench.request_draft()
+		if background:
+			check(asked.get("pending", false) and bench.requesting and bench._request.disabled and sandbox.research_requesting, "UI3 the request button off while the start is prepared")
+			var preparing: Label = bench.find_child("ResearchPreparing", true, false)
+			check(preparing != null and preparing.text == tr("research_work.request.preparing") and preparing.theme_type_variation == "MutedLabel" and preparing.get_index() == bench._request.get_parent().get_index() + 1, "UI3 the preparing line below the request buttons")
+			if not capture_dir.is_empty():
+				sandbox.hold_requests = true
+				await RenderingServer.frame_post_draw
+				check(root.get_texture().get_image().save_png(capture_dir.path_join("ui3-bench-preparing.png")) == OK, "capture ui3-bench-preparing")
+				sandbox.hold_requests = false
+			check(await until(func() -> bool: return not bench.requesting), "UI3 the request is made")
+			await process_frame
+			check(bench.find_child("ResearchPreparing", true, false) == null, "UI3 the preparing line goes once requested")
+		check(bench.draft.is_empty() and int(sandbox.research_state().running_count) >= 1, "UI3 the work runs")
+		sandbox.elapsed_hours = 0.0
+		check(workspace.save_workspace(path).ok, "UI3 save after the request")
+	await request.call(false, SYNC)
+	await request.call(true, ASYNC)
+	sandbox.background_compute = false
+	check(saved(ASYNC) == saved(SYNC), "UI3 the request off the main thread is the synchronous one")
+	for path: String in [SYNC, ASYNC]: DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

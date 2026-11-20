@@ -656,6 +656,55 @@ fn an_estimate_matches_the_start_and_changes_nothing() {
     assert!(s.estimate(&d).unwrap().after_pending_work);
 }
 
+/// UI3: the start of a request planned before (the estimate while drafting,
+/// or on another thread before the request: the plan memo) is the start
+/// carried out afresh, bit for bit (the saved work state), and the memo is
+/// not used for another specimen's history.
+#[test]
+fn a_start_planned_before_is_the_start_carried_out() {
+    let setup = || {
+        let mut s = state();
+        let a = s.deposit(1, specimen(424_242)).unwrap();
+        (s, a)
+    };
+    let ops = vec![transfer(0.3), weigh(), transfer(0.1)];
+    // Carried out: nothing planned these inputs before (a seed of its own).
+    let (mut fresh, a) = setup();
+    let mut purse = Purse::new(1_000_000);
+    enqueue(&mut fresh, &mut purse, draft(1, 1, vec![a], ops.clone()));
+    // Planned first on another thread, then requested.
+    let (mut planned, b) = setup();
+    let ahead = planned.clone();
+    let d = draft(1, 1, vec![b], ops.clone());
+    let prepared = {
+        let d = d.clone();
+        std::thread::spawn(move || ahead.estimate(&d).map(|e| e.timing))
+            .join()
+            .unwrap()
+            .unwrap()
+    };
+    let mut purse_b = Purse::new(1_000_000);
+    let job = enqueue(&mut planned, &mut purse_b, d);
+    assert_eq!(planned.jobs()[&job].timing.as_ref(), Some(&prepared));
+    assert_eq!(
+        serde_json::to_vec(&planned).unwrap(),
+        serde_json::to_vec(&fresh).unwrap()
+    );
+    // A specimen whose history grew is planned on its new history, not from
+    // the memo's entry of its old one.
+    let (mut other, c) = setup();
+    let mut purse_c = Purse::new(1_000_000);
+    let first = enqueue(&mut other, &mut purse_c, draft(1, 1, vec![c], ops.clone()));
+    run_out(&mut other, &mut purse_c, first);
+    let grown = other.specimen_record(c).unwrap().steps.len();
+    let again = enqueue(&mut other, &mut purse_c, draft(1, 1, vec![c], ops.clone()));
+    run_out(&mut other, &mut purse_c, again);
+    assert_eq!(
+        other.specimen_record(c).unwrap().steps.len(),
+        grown + ops.len()
+    );
+}
+
 #[test]
 fn draft_limits_and_backend_operations_are_refused() {
     let mut s = state();
@@ -1001,6 +1050,171 @@ fn panel_work_is_hidden_until_it_has_physically_finished() {
     s.validate_deep().unwrap();
 }
 
+/// Panel work whose experiments write several records (a pilot of several
+/// run days: one record per day) and the record events of the notebook.
+fn several_day_pilot(days: usize) -> (chemifacta_research::work::PanelWork, usize) {
+    let runs: Vec<ExperimentRecord> = (0..days)
+        .map(|d| {
+            let mut lab = Lab::replay(&specimen(40 + d as u64)).unwrap();
+            lab.execute(weigh()).unwrap();
+            lab.record()
+        })
+        .collect();
+    let export = |n: usize| {
+        serde_json::json!({"serial": 3, "experiment": null, "pilots": runs[..n]}).to_string()
+    };
+    let operations = |n: usize| runs[..n].iter().map(|r| r.steps.len()).sum::<usize>();
+    let work = chemifacta_research::work::PanelWork {
+        panel: "recovery".into(),
+        before: export(0),
+        checkpoints: (1..=days)
+            .map(|n| chemifacta_research::work::Checkpoint {
+                operations: operations(n),
+                after: export(n),
+            })
+            .collect(),
+        action: "pilot".into(),
+    };
+    (work, operations(days))
+}
+
+fn record_events(notebook: &Notebook) -> BTreeMap<u64, u64> {
+    let value = serde_json::to_value(notebook).unwrap();
+    value["records"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(id, r)| (id.parse().unwrap(), r["event"].as_u64().unwrap()))
+        .collect()
+}
+
+/// RT1 (found with UI3): panel work that writes several records (a pilot of
+/// 2 or 3 run days writes one record per day) reserves one notebook event
+/// per record at its start, in order. The day it finishes does not stop:
+/// each record is published once at its own event, before what was written
+/// after the start; saving and reloading in the middle changes nothing.
+#[test]
+fn a_pilot_of_several_days_writes_one_record_per_day_at_its_own_event() {
+    for days in [2usize, 3] {
+        let (work, _) = several_day_pilot(days);
+        let mut s = state();
+        let mut purse = Purse::new(1_000_000);
+        let job = s.enqueue_panel(1, work, String::new()).unwrap();
+        s.start_ready(&mut purse).unwrap();
+        let mut notebook = Notebook::default();
+        s.bind_start_events(|| notebook.reserve_event()).unwrap();
+        let j = &s.jobs()[&job];
+        let events: Vec<u64> = std::iter::once(j.start_event.unwrap())
+            .chain(j.more_events.iter().copied())
+            .collect();
+        assert_eq!(
+            events,
+            (0..days as u64).map(|i| events[0] + i).collect::<Vec<_>>(),
+            "one event per day, consecutive"
+        );
+        // Binding again reserves nothing more.
+        s.bind_start_events(|| notebook.reserve_event()).unwrap();
+        assert_eq!(s.jobs()[&job].more_events.len(), days - 1);
+        // A record written meanwhile comes after all of them.
+        let mut lab = Lab::replay(&specimen(2)).unwrap();
+        lab.execute(weigh()).unwrap();
+        let meta = chemifacta_research::RecordMetadata {
+            id: chemifacta_research::RecordId(1),
+            date: chemifacta_research::GameDateTime {
+                day: 1,
+                second_of_day: 0,
+            },
+            purpose: String::new(),
+            method: "meanwhile".into(),
+            aliquot: "a".into(),
+            conditions: BTreeMap::new(),
+            notes: String::new(),
+        };
+        notebook
+            .insert_record(
+                chemifacta_research::NotebookRecord::from_lab(&lab.record(), meta).unwrap(),
+            )
+            .unwrap();
+        // Saved and reloaded in the middle.
+        let saved = serde_json::to_vec(&s).unwrap();
+        let mut s: WorkState = serde_json::from_slice(&saved).unwrap();
+        s.validate_deep().unwrap();
+        assert_eq!(serde_json::to_vec(&s).unwrap(), saved);
+        run_out(&mut s, &mut purse, job);
+        assert_eq!(s.outbox().len(), days, "one record per day");
+        let ids = s.publish(&mut notebook).unwrap();
+        notebook.validate().unwrap();
+        assert_eq!(ids.len(), days);
+        assert!(
+            s.publish(&mut notebook).unwrap().is_empty(),
+            "published once"
+        );
+        let at = record_events(&notebook);
+        assert_eq!(
+            ids.iter().map(|id| at[&id.0]).collect::<Vec<_>>(),
+            events,
+            "each record at its own event, in order"
+        );
+        assert!(
+            events.iter().all(|e| *e < at[&1]),
+            "before what was written after the start"
+        );
+        assert_eq!(s.jobs()[&job].records.len(), days);
+    }
+}
+
+/// A save made with the earlier rule: the running job holds one event, and
+/// a finished job's records wait for the same event (the day stopped
+/// there). The running job gets its other events at the next binding; the
+/// waiting records are published, the later ones at new events.
+#[test]
+fn a_save_from_one_event_per_job_carries_on() {
+    let (work, _) = several_day_pilot(2);
+    let old_rule = |s: &WorkState| {
+        let mut value = serde_json::to_value(s).unwrap();
+        for job in value["jobs"].as_object_mut().unwrap().values_mut() {
+            job.as_object_mut().unwrap().remove("more_events");
+        }
+        let first = value["outbox"][0]["start_event"].clone();
+        for o in value["outbox"].as_array_mut().unwrap() {
+            o.as_object_mut().unwrap().remove("index");
+            o["start_event"] = first.clone();
+        }
+        serde_json::from_value::<WorkState>(value).unwrap()
+    };
+    // Running.
+    let mut s = state();
+    let mut purse = Purse::new(1_000_000);
+    let job = s.enqueue_panel(1, work.clone(), String::new()).unwrap();
+    s.start_ready(&mut purse).unwrap();
+    let mut notebook = Notebook::default();
+    notebook.reserve_event().unwrap();
+    let mut old = old_rule(&s);
+    let mut value = serde_json::to_value(&old).unwrap();
+    value["jobs"][job.to_string()]["start_event"] = serde_json::json!(0);
+    old = serde_json::from_value(value).unwrap();
+    old.bind_start_events(|| notebook.reserve_event()).unwrap();
+    assert_eq!(old.jobs()[&job].more_events, vec![1]);
+    run_out(&mut old, &mut purse, job);
+    assert_eq!(old.publish(&mut notebook).unwrap().len(), 2);
+    notebook.validate().unwrap();
+    // Finished, its records waiting at one event.
+    let mut s = state();
+    let mut purse = Purse::new(1_000_000);
+    let job = s.enqueue_panel(1, work, String::new()).unwrap();
+    s.start_ready(&mut purse).unwrap();
+    let mut notebook = Notebook::default();
+    s.bind_start_events(|| notebook.reserve_event()).unwrap();
+    run_out(&mut s, &mut purse, job);
+    let mut stuck = old_rule(&s);
+    assert_eq!(stuck.outbox().len(), 2);
+    let ids = stuck.publish(&mut notebook).unwrap();
+    assert_eq!(ids.len(), 2);
+    notebook.validate().unwrap();
+    let at = record_events(&notebook);
+    assert_ne!(at[&ids[0].0], at[&ids[1].0]);
+}
+
 #[test]
 fn records_are_ordered_at_the_start_and_notices_are_given_once() {
     let mut s = state();
@@ -1082,6 +1296,32 @@ fn measure_long_standing_work() {
             start.as_secs_f64(),
             reload.as_secs_f64(),
             finish.as_secs_f64()
+        );
+        // UI3: the start prepared off the main thread (the plan memo), then
+        // the request made on the main thread.
+        let mut prepared_state = state();
+        let mut purse = Purse::new(1_000_000);
+        let b = prepared_state.deposit(1, specimen(2)).unwrap();
+        let ops = [
+            vec![transfer(0.1)],
+            vec![Operation::Advance { seconds: 86_400.0 }; days],
+        ]
+        .concat();
+        let d = draft(1, 1, vec![b], ops);
+        let started = std::time::Instant::now();
+        let (ahead, prepared_draft) = (prepared_state.clone(), d.clone());
+        std::thread::spawn(move || ahead.estimate(&prepared_draft).map(|_| ()))
+            .join()
+            .unwrap()
+            .unwrap();
+        let prepared = started.elapsed();
+        let started = std::time::Instant::now();
+        enqueue(&mut prepared_state, &mut purse, d);
+        let request = started.elapsed();
+        println!(
+            "MEASURE UI3 standing {days} day(s): prepared off the main thread {:.3} s, then the request on the main thread {:.3} s",
+            prepared.as_secs_f64(),
+            request.as_secs_f64()
         );
     }
 }

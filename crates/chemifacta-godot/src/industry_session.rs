@@ -1789,17 +1789,76 @@ fn ensure(ok: bool, message: &str) -> Result<(), String> {
     if ok { Ok(()) } else { Err(message.into()) }
 }
 
+/// UI3: a comparison's result, and the synchronized state it was made on.
+type Comparison = Result<(Option<IndustryState>, Value), String>;
+
 #[derive(GodotClass)]
 #[class(base=RefCounted)]
 pub(crate) struct IndustrySession {
-    state: Option<IndustryState>,
+    /// Shared with a comparison running off the main thread (UI3); changed
+    /// only while none runs.
+    state: Option<std::sync::Arc<IndustryState>>,
+    /// UI3: the comparison being calculated (`start_evaluate_known`), with
+    /// the state it synchronized when it did (`start_evaluate_known_in`).
+    comparison: Option<crate::background::Background<Comparison>>,
     base: Base<RefCounted>,
 }
 
 #[godot_api]
 impl IRefCounted for IndustrySession {
     fn init(base: Base<RefCounted>) -> Self {
-        Self { state: None, base }
+        Self {
+            state: None,
+            comparison: None,
+            base,
+        }
+    }
+}
+
+impl IndustrySession {
+    fn started_comparison(
+        &mut self,
+        work: Result<crate::background::Background<Comparison>, String>,
+    ) -> VarDictionary {
+        match work {
+            Ok(work) => {
+                self.comparison = Some(work);
+                response(Ok(json!({"ok": true})))
+            }
+            Err(e) => response(Err(e)),
+        }
+    }
+
+    /// The state to change (synchronize): refused while a comparison runs.
+    fn state_mut(&mut self) -> Result<&mut IndustryState, String> {
+        if self.comparison.is_some() {
+            return Err(crate::translation::source("RUST_PROCESS_ERROR_BUSY").into());
+        }
+        let state = self.state.as_mut().ok_or(crate::translation::source(
+            "RUST_INDUSTRY_ERROR_NOT_STARTED",
+        ))?;
+        std::sync::Arc::get_mut(state)
+            .ok_or_else(|| crate::translation::source("RUST_PROCESS_ERROR_BUSY").into())
+    }
+
+    fn started(&self) -> Result<&IndustryState, String> {
+        self.state
+            .as_deref()
+            .ok_or_else(|| crate::translation::source("RUST_INDUSTRY_ERROR_NOT_STARTED").into())
+    }
+
+    /// The comparison screen's opening, without a comparison (UI3: the
+    /// screen starts its own off the main thread). `options` are the
+    /// defaults `start_comparison_known`'s view states (the price field).
+    fn opened(&mut self, state: IndustryState) -> Value {
+        self.state = Some(std::sync::Arc::new(state));
+        self.comparison = None;
+        let mut options = serde_json::to_value(Options::default()).unwrap_or(Value::Null);
+        if let Some(public) = options.as_object_mut() {
+            public.remove("recovery_before");
+            public.remove("recovery_after");
+        }
+        json!({"ok": true, "options": options})
     }
 }
 
@@ -1815,9 +1874,7 @@ impl IndustrySession {
     ) -> VarDictionary {
         response((|| {
             let region = world.bind().region_snapshot()?;
-            let state = self.state.as_mut().ok_or(crate::translation::source(
-                "RUST_INDUSTRY_ERROR_NOT_STARTED",
-            ))?;
+            let state = self.state_mut()?;
             state.region = region;
             state.demo_knowledge = None;
             state.environment = Default::default();
@@ -1845,9 +1902,7 @@ impl IndustrySession {
             let network = economy.bind().region_freight_network(&world, region)?;
             // SALT1b-3: the merchant's salt from the planet's live lake.
             let salt = economy.bind().region_merchant_salt_design(&world, region)?;
-            let state = self.state.as_mut().ok_or(crate::translation::source(
-                "RUST_INDUSTRY_ERROR_NOT_STARTED",
-            ))?;
+            let state = self.state_mut()?;
             state.actual_network = Some(network);
             state.merchant_salt = std::sync::OnceLock::from(salt);
             Ok(json!({"ok":true}))
@@ -1870,7 +1925,8 @@ impl IndustrySession {
                 actual_network: None,
             };
             let view = state.evaluate_known(&Options::default(), notebook.bind().notebook())?;
-            self.state = Some(state);
+            self.state = Some(std::sync::Arc::new(state));
+            self.comparison = None;
             Ok(view)
         })())
     }
@@ -1878,13 +1934,171 @@ impl IndustrySession {
     #[func]
     fn evaluate_known(&self, input: VarDictionary, notebook: Gd<NotebookSession>) -> VarDictionary {
         response((|| {
-            self.state
-                .as_ref()
-                .ok_or(crate::translation::source(
-                    "RUST_INDUSTRY_ERROR_NOT_STARTED",
-                ))?
+            self.started()?
                 .evaluate_known(&parse_options(input)?, notebook.bind().notebook())
         })())
+    }
+
+    /// UI3: `start_comparison_known` without the comparison of the default
+    /// options (the screen calculates its own with `start_evaluate_known`).
+    #[func]
+    fn open_comparison_known(
+        &mut self,
+        world: Gd<crate::world_session::WorldSession>,
+    ) -> VarDictionary {
+        if self.comparison.is_some() {
+            return response(Err(
+                crate::translation::source("RUST_PROCESS_ERROR_BUSY").into()
+            ));
+        }
+        response((|| {
+            let state = IndustryState {
+                region: world.bind().region_snapshot()?,
+                demo_knowledge: None,
+                model: ProcessModel::soda().map_err(reason)?,
+                environment: Default::default(),
+                merchant_salt: Default::default(),
+                actual_network: None,
+            };
+            Ok(self.opened(state))
+        })())
+    }
+
+    /// UI3: `start_demo` without its comparison (the demo screen's opening).
+    #[func]
+    fn open_demo(&mut self, seed: i64) -> VarDictionary {
+        if self.comparison.is_some() {
+            return response(Err(
+                crate::translation::source("RUST_PROCESS_ERROR_BUSY").into()
+            ));
+        }
+        response((|| {
+            let state = IndustryState::generate(seed, true)?;
+            Ok(self.opened(state))
+        })())
+    }
+
+    /// UI3: `evaluate_known` off the main thread. The options and a copy of
+    /// the notebook are taken now; `poll_evaluate_known` returns exactly the
+    /// dictionary `evaluate_known` would have returned for them (an input
+    /// error too). One comparison at a time: the screen keeps the newest
+    /// conditions and starts them when this one has finished.
+    #[func]
+    fn start_evaluate_known(
+        &mut self,
+        input: VarDictionary,
+        notebook: Gd<NotebookSession>,
+    ) -> VarDictionary {
+        if self.comparison.is_some() {
+            return response(Err(
+                crate::translation::source("RUST_PROCESS_ERROR_BUSY").into()
+            ));
+        }
+        let prepared = (|| {
+            let state = self.state.clone().ok_or(crate::translation::source(
+                "RUST_INDUSTRY_ERROR_NOT_STARTED",
+            ))?;
+            Ok::<_, String>((
+                state,
+                parse_options(input)?,
+                notebook.bind().notebook().clone(),
+            ))
+        })();
+        let work = match prepared {
+            Ok((state, options, notebook)) => {
+                crate::background::Background::spawn("comparison", move || {
+                    Ok((None, state.evaluate_known(&options, &notebook)?))
+                })
+            }
+            Err(e) => Ok(crate::background::Background::ready(Err(e))),
+        };
+        self.started_comparison(work)
+    }
+
+    /// UI3: the sandbox screen's `synchronize_world(view_world)`,
+    /// `synchronize_transport(economy, home_world, region)` and
+    /// `evaluate_known(input, notebook)`, with only the copies on the main
+    /// thread: the region of `view_world` and the planet assembled from
+    /// `economy` and `home_world`. The freight network, the merchant's salt
+    /// and the comparison are made off the main thread (the same functions
+    /// on the same inputs); the poll keeps the synchronized state.
+    #[func]
+    fn start_evaluate_known_in(
+        &mut self,
+        input: VarDictionary,
+        notebook: Gd<NotebookSession>,
+        economy: Gd<crate::economy_session::EconomySession>,
+        view_world: Gd<crate::world_session::WorldSession>,
+        home_world: Gd<crate::world_session::WorldSession>,
+        region: i64,
+    ) -> VarDictionary {
+        if self.comparison.is_some() {
+            return response(Err(
+                crate::translation::source("RUST_PROCESS_ERROR_BUSY").into()
+            ));
+        }
+        let prepared = (|| {
+            self.started()?;
+            let snapshot = view_world.bind().region_snapshot()?;
+            let planet = economy.bind().assembled_planet(&home_world)?;
+            Ok::<_, String>((
+                snapshot,
+                planet,
+                parse_options(input)?,
+                notebook.bind().notebook().clone(),
+            ))
+        })();
+        let work = match prepared {
+            Ok((snapshot, planet, options, notebook)) => {
+                crate::background::Background::spawn("comparison", move || {
+                    let (network, salt) =
+                        crate::economy_session::comparison_transport(&planet, region)?;
+                    drop(planet);
+                    let state = IndustryState {
+                        region: snapshot,
+                        demo_knowledge: None,
+                        model: ProcessModel::soda().map_err(reason)?,
+                        environment: Default::default(),
+                        merchant_salt: std::sync::OnceLock::from(salt),
+                        actual_network: Some(network),
+                    };
+                    let view = state.evaluate_known(&options, &notebook)?;
+                    Ok((Some(state), view))
+                })
+            }
+            Err(e) => Ok(crate::background::Background::ready(Err(e))),
+        };
+        self.started_comparison(work)
+    }
+
+    /// `{"ok": true, "pending": true}` while the comparison runs, then its
+    /// result (once).
+    #[func]
+    fn poll_evaluate_known(&mut self) -> VarDictionary {
+        let Some(work) = self.comparison.as_mut() else {
+            return response(Err(crate::translation::source(
+                "RUST_PROCESS_ERROR_WORKER_MISSING",
+            )
+            .into()));
+        };
+        match work.poll() {
+            None => response(Ok(json!({"ok": true, "pending": true}))),
+            Some(result) => {
+                self.comparison = None;
+                response(result.and_then(|r| r).map(|(state, view)| {
+                    if let Some(state) = state {
+                        self.state = Some(std::sync::Arc::new(state));
+                    }
+                    view
+                }))
+            }
+        }
+    }
+
+    /// Whether a comparison is being calculated.
+    #[func]
+    fn evaluating(&self) -> bool {
+        self.comparison.is_some()
     }
 
     /// Explicit, isolated fully surveyed comparison scenario, never player truth.
@@ -1901,7 +2115,8 @@ impl IndustrySession {
             let seed = world.bind().region_snapshot()?.truth().seed();
             let state = IndustryState::generate(i64::from_le_bytes(seed.to_le_bytes()), true)?;
             let view = state.evaluate(&Options::default())?;
-            self.state = Some(state);
+            self.state = Some(std::sync::Arc::new(state));
+            self.comparison = None;
             Ok(view)
         })())
     }
@@ -1926,7 +2141,8 @@ impl IndustrySession {
                 actual_network: None,
             };
             let view = state.evaluate(&Options::default())?;
-            self.state = Some(state);
+            self.state = Some(std::sync::Arc::new(state));
+            self.comparison = None;
             Ok(view)
         })())
     }
@@ -1941,12 +2157,7 @@ impl IndustrySession {
     fn evaluate(&self, options: VarDictionary) -> VarDictionary {
         response((|| {
             let options = parse_options(options)?;
-            self.state
-                .as_ref()
-                .ok_or(crate::translation::source(
-                    "RUST_INDUSTRY_ERROR_NOT_STARTED",
-                ))?
-                .evaluate(&options)
+            self.started()?.evaluate(&options)
         })())
     }
 
@@ -1960,11 +2171,7 @@ impl IndustrySession {
     ) -> VarDictionary {
         response((|| {
             let options = parse_options(options)?;
-            self.state
-                .as_ref()
-                .ok_or(crate::translation::source(
-                    "RUST_INDUSTRY_ERROR_NOT_STARTED",
-                ))?
+            self.started()?
                 .evaluate_recorded(&options, notebook.bind().notebook())
         })())
     }
@@ -2069,7 +2276,8 @@ impl IndustrySession {
         response((|| {
             let state = IndustryState::generate(seed, demo)?;
             let view = state.evaluate(&Options::default())?;
-            self.state = Some(state);
+            self.state = Some(std::sync::Arc::new(state));
+            self.comparison = None;
             Ok(view)
         })())
     }
@@ -4461,6 +4669,31 @@ mod tests {
         let plateau_view = plateau_state.evaluate_known(&solvay_only, &note).unwrap();
         assert!(plateau_view["after"]["brine_analysis_day"].is_null());
         assert_eq!(plateau_view["after"]["missing_estimates"], json!(["brine"]));
+    }
+
+    /// UI3: the comparison calculated off the main thread (the screen's
+    /// `start_evaluate_known`: the session's state shared, the notebook
+    /// copied) is the synchronous one, bit for bit (serde_json writes every
+    /// f64 exactly), whichever runs first.
+    #[test]
+    fn ui3_a_comparison_off_the_main_thread_is_the_synchronous_one() {
+        let after = RecoveryConditions::improved();
+        let note = factory_records(&[(RecoveryConditions::default(), 0.2), (after, 0.9)]);
+        let options = with_conditions("both", RecoveryConditions::default(), after);
+        let state = std::sync::Arc::new(IndustryState::generate(SEED, true).unwrap());
+        let (shared, o, n) = (state.clone(), options.clone(), note.clone());
+        let there =
+            crate::background::Background::spawn("test", move || shared.evaluate_known(&o, &n))
+                .unwrap()
+                .wait()
+                .unwrap()
+                .unwrap();
+        let here = state.evaluate_known(&options, &note).unwrap();
+        assert_eq!(
+            serde_json::to_string(&here).unwrap(),
+            serde_json::to_string(&there).unwrap()
+        );
+        assert!(!here["after"]["best"].is_null());
     }
 
     /// PERF3 (decision 4): the time to make one comparison of the location

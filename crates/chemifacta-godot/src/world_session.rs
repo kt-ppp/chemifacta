@@ -186,7 +186,7 @@ impl HeldSample {
 }
 
 impl WorldState {
-    fn generate(seed: i64) -> Result<Self, String> {
+    pub(crate) fn generate(seed: i64) -> Result<Self, String> {
         let mut region =
             Region::generate(u64::from_le_bytes(seed.to_le_bytes())).map_err(reason)?;
         // Scenario placement of the existing M8/M9 pilot facility. Its position
@@ -375,7 +375,7 @@ impl WorldState {
         Ok(())
     }
 
-    fn save_json(&self) -> Result<String, String> {
+    pub(crate) fn save_json(&self) -> Result<String, String> {
         let region =
             serde_json::from_slice(&self.region.save_json().map_err(reason)?).map_err(reason)?;
         let saved = serde_json::to_string(&Save {

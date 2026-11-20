@@ -237,5 +237,28 @@ func run() -> void:
 	var saved_note: String = notes.notebook.export_json().json
 	check(notes.load_workspace("user://ch1c1-workspace.json").get("ok", false), "load the workspace")
 	check(notes.notebook.export_json().json == saved_note and notes.ensure_sulfuric().export_json() == saved, "workspace restore keeps notebook and sulfuric bytes")
+	await ui3_copy()
 	print("CH1C1 PASS %d checks" % checks if failures == 0 else "FAIL: CH1C1 %d/%d" % [failures, checks])
 	quit(0 if failures == 0 else 1)
+
+
+## UI3 (docs/design/ui3-background-compute.md): the panel's experiment
+## carried out off the main thread on a copy (its jar replayed from its
+## record) is the experiment on the panel's live jar, bit for bit; the copied
+## panel is unchanged.
+func ui3_copy() -> void:
+	var setup := JSON.stringify({"sulfur_g": 1.0, "nitre_g": 0.1, "water_ml": 50.0, "minutes": 30.0, "temperature_c": 20.0})
+	var live: RefCounted = ClassDB.instantiate("SulfuricSession")
+	check(live.burn(setup, false).get("ok", false), "UI3 a jar burned on the panel")
+	var burned: String = live.export_json()
+	var copied: RefCounted = ClassDB.instantiate("SulfuricSession")
+	check(copied.restore_json(burned, notes.notebook).get("ok", false), "UI3 the same panel restored")
+	check(copied.start_work("test_precipitate", [], 1).get("ok", false), "UI3 the precipitate test started on a copy")
+	var worked: Dictionary = {"pending": true}
+	var deadline := Time.get_ticks_msec() + 60000
+	while worked.get("pending", false) and Time.get_ticks_msec() < deadline:
+		await process_frame
+		worked = copied.poll_work()
+	check(live.test_precipitate().get("ok", false), "UI3 the precipitate test on the panel's live jar")
+	check(worked.get("ok", false) and str(worked.before) == burned and Array(worked.stages) == [live.export_json()], "UI3 the copy's test is the panel's")
+	check(copied.export_json() == burned, "UI3 the copied panel is unchanged")

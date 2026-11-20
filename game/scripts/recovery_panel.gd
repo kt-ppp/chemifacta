@@ -65,6 +65,13 @@ var _loading := false
 var distill_button: Button
 ## RT1b-2: the estimate above the experiment buttons, the pilot's run days.
 const Work = preload("res://scripts/research_panel_work.gd")
+## UI3: an experiment is being carried out off the main thread, and
+## 「依頼の準備をしています…」 below its button meanwhile.
+var _working := false
+var _preparing: Label
+## The button of each experiment (the label goes below it).
+const EXPERIMENT_BUTTONS := {"run_test_tower": "RunTestTower", "distill": "DistillAmmonia", "run_pilot": "RunRecoveryPilot",
+	"distill_without_lime": "DistillWithoutLime", "distill_with_lime": "DistillWithLime", "weigh_precipitate": "WeighPrecipitate"}
 var work_estimate: Label
 var work_days: SpinBox
 var _estimated := ""
@@ -414,7 +421,7 @@ func _design_changed() -> void:
 
 func run_test_tower() -> Dictionary:
 	if Work.active():
-		return _work("recovery", session, _test_tower_action, "test_tower")
+		return _work("recovery", session, _test_tower_action, "test_tower", 1, ["run_test_tower", [JSON.stringify(conditions()), blank.button_pressed]])
 	return accept(_test_tower_action())
 
 func _test_tower_action() -> Dictionary:
@@ -428,7 +435,7 @@ func apply_conditions() -> Dictionary:
 
 func distill() -> Dictionary:
 	if Work.active():
-		return _work("recovery", session, _distill_action, "distill")
+		return _work("recovery", session, _distill_action, "distill", 1, ["distill", [JSON.stringify(conditions()), blank.button_pressed, acid_volume.value]])
 	return accept(_distill_action())
 
 func _distill_action() -> Dictionary:
@@ -461,7 +468,7 @@ func link_evidence() -> Dictionary:
 
 func run_pilot() -> Dictionary:
 	if Work.active():
-		return _work(_work_key(), active(), _pilot_action, "pilot", int(work_days.value))
+		return _work(_work_key(), active(), _pilot_action, "pilot", int(work_days.value), ["run_pilot", [JSON.stringify(conditions()), int(NotebookWorkspace.day)]])
 	return accept(_pilot_action())
 
 func _pilot_action() -> Dictionary:
@@ -478,30 +485,55 @@ func new_bench() -> Dictionary:
 func distill_without_lime() -> Dictionary:
 	var action := func(): return preheater.distill_without_lime(JSON.stringify(conditions()), "free", gas_wash.button_pressed)
 	if Work.active():
-		return _work("preheater", preheater, action, "distill_without_lime")
+		return _work("preheater", preheater, action, "distill_without_lime", 1, ["distill_without_lime", [JSON.stringify(conditions()), "free", gas_wash.button_pressed]])
 	return accept(action.call())
 
 func distill_with_lime() -> Dictionary:
 	var action := func(): return preheater.distill_with_lime(JSON.stringify(conditions()), "fixed", gas_wash.button_pressed, lime_amount.value)
-	var response: Dictionary = _work("preheater", preheater, action, "distill_with_lime") if Work.active() else accept(action.call())
-	# The lime stays in the flask: the next distillation continues with none added.
-	if response.get("ok", false): lime_amount.value = 0
+	var response: Dictionary = _work("preheater", preheater, action, "distill_with_lime", 1, ["distill_with_lime", [JSON.stringify(conditions()), "fixed", gas_wash.button_pressed, lime_amount.value]], func(): lime_amount.value = 0) if Work.active() else accept(action.call())
+	# The lime stays in the flask: the next distillation continues with none
+	# added (`_work` sets it once the request went through).
+	if not Work.active() and response.get("ok", false): lime_amount.value = 0
 	return response
 
 func weigh_precipitate() -> Dictionary:
 	if Work.active():
-		return _work("preheater", preheater, func(): return preheater.weigh_precipitate(), "weigh_precipitate")
+		return _work("preheater", preheater, func(): return preheater.weigh_precipitate(), "weigh_precipitate", 1, ["weigh_precipitate", []])
 	return accept(preheater.weigh_precipitate())
 
 ## RT1b-2: the experiment is requested as research work; its result arrives
 ## when the work has finished (the panel stays as it was until then).
-func _work(key: String, target: RefCounted, action: Callable, method: String, days: int = 1) -> Dictionary:
+## UI3: in the background `experiment` ([method, arguments] of the session,
+## the call `action` makes) is carried out off the main thread on a copy of
+## the panel, which stays locked until the request is made; `accepted` runs
+## after a request that went through.
+func _work(key: String, target: RefCounted, action: Callable, method: String, days: int = 1, experiment: Array = [], accepted: Callable = Callable()) -> Dictionary:
+	if SandboxWorkspace.background_compute and not experiment.is_empty():
+		var begun := Work.start_request(target, key, str(experiment[0]), experiment[1], method, days, func(response: Dictionary) -> void:
+			_working = false
+			if is_instance_valid(_preparing): _preparing.queue_free()
+			_preparing = null
+			if not is_inside_tree(): return
+			Work.lock(self, false, ["CloseRecoveryPanel"])
+			_worked(response, accepted))
+		if begun.get("ok", false):
+			_working = true
+			Work.lock(self, true, ["CloseRecoveryPanel"])
+			var button: Control = find_child(EXPERIMENT_BUTTONS.get(str(experiment[0]), ""), true, false)
+			if button != null: _preparing = Work.ResearchJobs.preparing_label(button)
+		else:
+			status.text = error_text(begun.get("error", {}))
+		return begun
 	var response := Work.request(target, key, action, method, days)
+	_worked(response, accepted)
+	return response
+
+func _worked(response: Dictionary, accepted: Callable) -> void:
+	if response.get("ok", false) and accepted.is_valid(): accepted.call()
 	result = {}
 	refresh()
 	if not response.get("ok", false):
 		status.text = error_text(response.get("error", {}))
-	return response
 
 func _work_key() -> String:
 	return "preheater" if liquor() else "recovery"
@@ -514,7 +546,7 @@ func _refresh_work() -> void:
 	if not Work.active():
 		return
 	var job := Work.pending(_work_key())
-	Work.lock(self, not job.is_empty(), ["CloseRecoveryPanel"])
+	Work.lock(self, not job.is_empty() or _working, ["CloseRecoveryPanel"])
 	if not job.is_empty():
 		status.text = Work.pending_text(job)
 		work_estimate.text = ""

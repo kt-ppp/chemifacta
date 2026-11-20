@@ -154,6 +154,10 @@ func record_current(metadata: Dictionary, sample_id: int = 0) -> Dictionary:
 
 
 func save_workspace(path: String = SAVE_PATH) -> Dictionary:
+	# UI3: never while a day is being calculated (the save would be the day
+	# before, and loading would replace the world under it).
+	var refused: Dictionary = SandboxWorkspace.refuse_while_advancing()
+	if not refused.is_empty(): return refused
 	ensure_sessions()
 	if notebook == null or lab == null:
 		return failure(tr("notebook_workspace.save_workspace.error"), "notebook_workspace.save_workspace.error")
@@ -214,6 +218,8 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 
 
 func load_workspace(path: String = SAVE_PATH) -> Dictionary:
+	var refused: Dictionary = SandboxWorkspace.refuse_while_advancing()
+	if not refused.is_empty(): return refused
 	if not FileAccess.file_exists(path):
 		return failure(tr("notebook_workspace.load_workspace.error"), "notebook_workspace.load_workspace.error")
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -333,6 +339,8 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		var mirrored: Dictionary = candidate_economy.research_mirror(candidate_lab, lab_specimen)
 		if not mirrored.get("ok", false): return mirrored
 	# Commit only after every independent restore and reference check passes.
+	# UI3: requests still prepared belong to the world being replaced.
+	SandboxWorkspace.cancel_requests()
 	if candidate_facility != null:
 		FacilityWorkspace.data = candidate_facility
 	notebook = candidate_note

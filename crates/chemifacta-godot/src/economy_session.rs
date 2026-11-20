@@ -21,6 +21,7 @@ use std::collections::BTreeMap;
 use crate::world_session::SampleLedger;
 
 pub(crate) mod acid;
+pub(crate) mod background;
 pub(crate) mod limestone;
 pub(crate) mod mines;
 pub(crate) mod purification;
@@ -388,6 +389,17 @@ pub(crate) struct EconomySession {
     /// as their own freight states hold it. Display only; not saved (empty
     /// after loading, until the next day), like the regional day flows.
     market_flows: BTreeMap<u32, BTreeMap<chemifacta_logistics::LinkId, transport::MarketFlow>>,
+    /// UI3: construction quotes being calculated off the main thread.
+    quotes: crate::background::Tickets<Result<Value, String>>,
+    /// UI3: the day being calculated off the main thread; while it is, every
+    /// command that changes the world is refused (`background`).
+    advancing: Option<background::PendingDay>,
+    /// UI3: commands refused while a day was calculated (`take_refused`).
+    refused: u32,
+    /// UI3: the bench estimate being calculated off the main thread.
+    estimating: Option<crate::background::Background<Result<Value, research::ResearchFailure>>>,
+    /// UI3: a bench request whose start is being prepared, with its draft.
+    preparing: Option<(crate::background::Background<()>, GString)>,
     base: Base<RefCounted>,
 }
 #[godot_api]
@@ -401,6 +413,11 @@ impl IRefCounted for EconomySession {
             notices: Vec::new(),
             home_world: None,
             market_flows: BTreeMap::new(),
+            quotes: Default::default(),
+            advancing: None,
+            refused: 0,
+            estimating: None,
+            preparing: None,
             base,
         }
     }
@@ -409,6 +426,9 @@ impl IRefCounted for EconomySession {
 impl EconomySession {
     #[func]
     fn start(&mut self, seed: i64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             let state = State::new(u64::try_from(seed).map_err(err)?)?;
             let view = state.view()?;
@@ -424,6 +444,9 @@ impl EconomySession {
     }
     #[func]
     fn configure_transport(&mut self, mut world: Gd<WorldSession>) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             let (transport, from, to) = world.bind().sandbox_logistics()?;
             let population = world.bind().sandbox_market_population()?;
@@ -469,6 +492,9 @@ impl EconomySession {
     }
     #[func]
     fn set_institution_name(&mut self, name: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         // Parse before mutation: invalid input cannot alter the live save.
         let Ok(name) = InstitutionName::parse(&name.to_string()) else {
             return failure(
@@ -483,6 +509,9 @@ impl EconomySession {
     }
     #[func]
     fn borrow_loan(&mut self, kind: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             let loan = self
                 .live_mut()?
@@ -494,6 +523,9 @@ impl EconomySession {
     }
     #[func]
     fn repay_loan(&mut self, kind: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             let report = self
                 .live_mut()?
@@ -507,6 +539,9 @@ impl EconomySession {
     }
     #[func]
     fn accept_order(&mut self, id: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             self.live_mut()?
                 .economy
@@ -517,6 +552,9 @@ impl EconomySession {
     }
     #[func]
     fn decline_order(&mut self, id: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             self.live_mut()?
                 .economy
@@ -532,6 +570,9 @@ impl EconomySession {
         mut lab: Gd<LabSession>,
         vessel: GString,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             let mut next = self.live()?.clone();
             let warehouse = vessel == "warehouse";
@@ -626,6 +667,9 @@ impl EconomySession {
     }
     #[func]
     fn execute_lab(&mut self, mut lab: Gd<LabSession>, input: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             let input = input.to_string();
             if input.len() > 16384 || input.contains("__delivered__") {
@@ -655,6 +699,9 @@ impl EconomySession {
         id: i64,
         mut lab: Gd<LabSession>,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             let guard = notebook.bind();
             let (operations, context) = guard.template_execution(id).map_err(|_| {
@@ -677,6 +724,9 @@ impl EconomySession {
     }
     #[func]
     fn charge_survey(&mut self) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             self.live_mut()?
                 .economy
@@ -687,6 +737,9 @@ impl EconomySession {
     }
     #[func]
     fn charge_construction(&mut self, scale: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             let scale = match scale.to_string().as_str() {
                 "LAB" => chemifacta_process::Scale::Lab,
@@ -718,6 +771,9 @@ impl EconomySession {
     }
     #[func]
     fn charge_equipment_change(&mut self, before: GString, after: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             let difference = equipment_change_cost(
                 &self.live()?.economy,
@@ -743,6 +799,9 @@ impl EconomySession {
         process: Option<Gd<ProcessSession>>,
         equipment_count: i64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             let mut next = self.live()?.clone();
             let original = next.economy.clone();
@@ -825,6 +884,9 @@ impl EconomySession {
     }
     #[func]
     fn sell_market(&mut self) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             let mut next = self.live()?.clone();
             let quote = next
@@ -876,6 +938,9 @@ impl EconomySession {
     }
     #[func]
     fn bind_regional_world(&mut self, mut world: Gd<WorldSession>) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             let mut snapshot = world.bind().world_snapshot()?;
             let mut regional = self.regional.clone();
@@ -1077,6 +1142,9 @@ impl EconomySession {
         method: GString,
         recovery: f64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         self.build_factory_scaled(world, candidate, method, recovery, 1.0)
     }
     #[func]
@@ -1088,6 +1156,9 @@ impl EconomySession {
         recovery: f64,
         capacity_factor: f64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             let mut snapshot = world.bind().world_snapshot()?;
             let mut next = self.live()?.clone();
@@ -1245,22 +1316,58 @@ impl EconomySession {
         notebook: Gd<NotebookSession>,
         intake: Option<NodeId>,
     ) -> VarDictionary {
-        response((|| {
-            let mut snapshot = world.bind().world_snapshot()?;
-            let runtime = match &self.regional {
-                Some(runtime) => runtime.clone(),
-                None => RegionalIndustry::new(&mut snapshot.region).map_err(regional_error)?,
-            };
-            let (route, settings) =
-                factory_conditions(&method.to_string(), &conditions_json.to_string())?;
-            let conditions = settings
-                .ammonia_recovery_conditions
-                .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
-            let planet = self.planet_with(
-                snapshot.region.clone(),
-                runtime,
-                self.live()?.economy.clone(),
-            )?;
+        response(
+            self.home_quote_job(
+                &world,
+                candidate,
+                &method.to_string(),
+                &conditions_json.to_string(),
+                purification,
+                dissolved_salt,
+                capacity_factor,
+                &notebook,
+                intake,
+            )
+            .and_then(|job| job()),
+        )
+    }
+    /// UI3: the home region's construction quote as a job: the inputs are
+    /// read on the main thread, the quote is calculated by `job()` (here, or
+    /// off the main thread by `start_quote_*`: the same function).
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn home_quote_job(
+        &self,
+        world: &Gd<WorldSession>,
+        candidate: i64,
+        method: &str,
+        conditions_json: &str,
+        purification: Option<chemifacta_core::brine_purification::PurificationSettings>,
+        dissolved_salt: bool,
+        capacity_factor: f64,
+        notebook: &Gd<NotebookSession>,
+        intake: Option<NodeId>,
+    ) -> Result<background::Job, String> {
+        let mut snapshot = world.bind().world_snapshot()?;
+        let runtime = match &self.regional {
+            Some(runtime) => runtime.clone(),
+            None => RegionalIndustry::new(&mut snapshot.region).map_err(regional_error)?,
+        };
+        let (route, settings) = factory_conditions(method, conditions_json)?;
+        let conditions = settings
+            .ammonia_recovery_conditions
+            .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
+        let planet = self.planet_with(
+            snapshot.region.clone(),
+            runtime,
+            self.live()?.economy.clone(),
+        )?;
+        let day = self.live()?.economy.player_view().day;
+        let prediction = crate::industry_session::known_recovery_prediction(
+            notebook.bind().notebook(),
+            &conditions,
+        );
+        let region = snapshot.region;
+        Ok(Box::new(move || {
             let quote = planet
                 .quote_factory_known_with_salt(
                     chemifacta_planet::HOME_REGION,
@@ -1274,16 +1381,8 @@ impl EconomySession {
                     dissolved_salt,
                 )
                 .map_err(planet_error)?;
-            Ok(known_factory_quote(
-                &quote,
-                self.live()?.economy.player_view().day,
-                crate::industry_session::known_recovery_prediction(
-                    notebook.bind().notebook(),
-                    &conditions,
-                ),
-                &snapshot.region,
-            ))
-        })())
+            Ok(known_factory_quote(&quote, day, prediction, &region))
+        }))
     }
     #[func]
     fn build_factory_conditions(
@@ -1294,6 +1393,9 @@ impl EconomySession {
         conditions_json: GString,
         capacity_factor: f64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         self.build_conditions_intake(
             world,
             candidate,
@@ -1403,6 +1505,9 @@ impl EconomySession {
         x_m: i64,
         z_m: i64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             let mut snapshot = world.bind().world_snapshot()?;
             let mut next = self.live()?.clone();
@@ -1435,176 +1540,13 @@ impl EconomySession {
         process: Option<Gd<ProcessSession>>,
         equipment_count: i64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
-            let mut snapshot = world.bind().world_snapshot()?;
-            let mut next = self.live()?.clone();
-            let runtime = self
-                .regional
-                .clone()
-                .ok_or(crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION"))?;
-            let equipment = u64::try_from(equipment_count).map_err(err)?;
-            let production = process.map(|p| p.bind().daily_product()).transpose()?;
-            // Check the old explicit pilot boundary before reserving its labor.
-            let mut reserve = next.economy.clone();
-            let can_run = if let Some(p) = &production {
-                reserve
-                    .advance_day(equipment)
-                    .map_err(econ_error)?
-                    .labor_paid
-                    && charge_pilot(&mut reserve, p).is_ok()
-            } else {
-                false
-            };
-            let mut freight_states = Vec::new();
-            if let Some(saved) = &next.logistics_json {
-                freight_states.push(LogisticsState::load_json(saved.as_bytes()).map_err(err)?);
-            }
-            for freight in &next.regional_market_freight {
-                freight_states.push(
-                    LogisticsState::load_json(freight.logistics_json.as_bytes()).map_err(err)?,
-                );
-            }
-            // T1b: the market lots' freight entering each link today, read
-            // before today's arrivals leave their freight states.
-            let offset = usize::from(next.logistics_json.is_some());
-            let market_flows = transport::market_flows(
-                next.regional_market_freight
-                    .iter()
-                    .map(|f| f.region)
-                    .zip(&freight_states[offset..]),
-            )?;
-            // W2: every established region advances in the planet's fixed daily
-            // order (regions, one economy booking, inter-region freight,
-            // expeditions, audit), whichever region the player is looking at.
-            let mut planet =
-                self.planet_with(snapshot.region.clone(), runtime, next.economy.clone())?;
-            let day = planet
-                .advance_day_with_host(equipment, &mut freight_states)
-                .map_err(planet_error)?;
-            let report = day
-                .home_report()
-                .ok_or(crate::translation::source("RUST_COMMON_ERROR_DATA"))?;
-            let mut notices = self.notices.clone();
-            notices.extend(day.arrivals.iter().map(|a| PlanetNotice::Arrived {
-                day: day.day,
-                from: a.from,
-                to: a.to,
-                cargo: a.cargo.clone(),
-                kg: a.micrograms as f64 / 1e9,
-            }));
-            notices.extend(day.surveyed.iter().map(|&region| PlanetNotice::Surveyed {
-                day: day.day,
-                region,
-            }));
-            let excess = notices
-                .len()
-                .saturating_sub(crate::planet_view::NOTICE_LIMIT);
-            notices.drain(..excess);
-            let (region, runtime, economy) = home_parts(&planet)?;
-            snapshot.region = region;
-            next.economy = economy;
-            // This gate is essential: a quote, stopped plant or waiting day is
-            // never evidence. Readouts are acquired only for committed output.
-            let (recovery, limestone, purification_usage) =
-                measure_factory_day(&runtime, &report.produced, HOME_REGION)?;
-            next.factory_recovery_history.extend(recovery);
-            next.factory_limestone_history.extend(limestone);
-            purification::upsert_usage(&mut next.factory_purification_actual, purification_usage);
-            // W3.1: the other regions' factories are read the same way.
-            for (&n, region_day) in day.regions.iter().filter(|(n, _)| **n != HOME_REGION) {
-                let industry = planet.region(n).map_err(planet_error)?.industry();
-                let (recovery, limestone, purification_usage) =
-                    measure_factory_day(industry, &region_day.produced, n)?;
-                next.factory_recovery_history.extend(recovery);
-                next.factory_limestone_history.extend(limestone);
-                purification::upsert_usage(
-                    &mut next.factory_purification_actual,
-                    purification_usage,
-                );
-            }
-            // CH1b: the lead-chamber works' days, read the same way.
-            for (&n, region_day) in &day.regions {
-                let industry = if n == HOME_REGION {
-                    &runtime
-                } else {
-                    planet.region(n).map_err(planet_error)?.industry()
-                };
-                next.factory_acid_history.extend(acid::measure_factory_acid(
-                    industry,
-                    &region_day.produced,
-                    n,
-                )?);
-            }
-            // OPS1: keep the codes of why each factory did not produce today.
-            next.factory_days.clear();
-            for (&n, region_day) in &day.regions {
-                let regional_day = if n == HOME_REGION {
-                    runtime.day()
-                } else {
-                    planet.region(n).map_err(planet_error)?.industry().day()
-                };
-                let codes =
-                    crate::regional_view::saved_factory_days(regional_day, &region_day.factories);
-                if !codes.is_empty() {
-                    next.factory_days.insert(n, codes);
-                }
-            }
-            let mut produced = !report.produced.is_empty();
-            if can_run
-                && report.economy.labor_paid
-                && let Some(p) = &production
-            {
-                let mut paid = next.economy.clone();
-                if charge_pilot(&mut paid, p).is_ok() {
-                    merge(&mut next.product, &p.product)?;
-                    next.economy = paid;
-                    produced = true;
-                }
-            }
-            let mut freight_states = freight_states.into_iter();
-            if next.logistics_json.is_some() {
-                let freight = freight_states
-                    .next()
-                    .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
-                next.logistics_json =
-                    Some(String::from_utf8(freight.save_json().map_err(err)?).map_err(err)?);
-            }
-            for freight in &mut next.regional_market_freight {
-                let transport = freight_states
-                    .next()
-                    .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
-                freight.logistics_json =
-                    String::from_utf8(transport.save_json().map_err(err)?).map_err(err)?;
-                if transport.shipments().is_empty() {
-                    freight.material.inventory.clear();
-                }
-            }
-            snapshot.industrial_ore = runtime.industrial_ore_extracted().clone();
-            snapshot.publish_surveys()?;
-            snapshot.validate_samples()?;
-            // W3: other regions' samples report by the same rule on their due day.
-            for (&n, ledger) in &mut next.region_samples {
-                *ledger = regions::publish_region_samples(&mut planet, n, ledger)?;
-            }
-            if next.economy.player_view().day != snapshot.region.truth().day() + 1 {
-                return Err(crate::translation::source("RUST_ECONOMY_ERROR_LOGISTICS_DAY").into());
-            }
-            // Factories, freight and environment have committed into candidates.
-            // Research then consumes/publishes and starts each bench's next job.
-            next.advance_research(Some(&planet))?;
-            planet
-                .with_region(HOME_REGION, |_, _, economy| {
-                    *economy = next.economy.clone();
-                    Ok(())
-                })
-                .map_err(planet_error)?;
-            world.bind_mut().replace_world(snapshot);
-            self.state = Some(next);
-            self.regional = Some(runtime);
-            self.planet = Some(planet);
-            self.notices = notices;
-            self.market_flows = market_flows;
-            Ok(json!({"ok":true,"produced":produced,"state":self.player_view()?}))
+            let inputs = self.day_inputs(&world, process, equipment_count)?;
+            let outcome = background::compute_day(inputs)?;
+            self.commit_day(&mut world, outcome, true)
         })())
     }
     #[func]
@@ -1645,6 +1587,9 @@ impl EconomySession {
     }
     #[func]
     fn sell_market_component(&mut self, component: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         self.sell_regional_component(component, false)
     }
 
@@ -1671,6 +1616,9 @@ impl EconomySession {
 
     #[func]
     fn sell_export_component(&mut self, component: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         self.sell_regional_component(component, true)
     }
 
@@ -1750,6 +1698,9 @@ impl EconomySession {
     }
     #[func]
     fn restore_json(&mut self, input: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             let input = input.to_string();
             if input.len() > 128 * 1024 * 1024 {
@@ -1821,6 +1772,9 @@ impl EconomySession {
     /// 踏査隊を送る: pays now; the coarse report arrives on the arrival day.
     #[func]
     fn send_expedition(&mut self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         planet_response(self.planet_command(world, |planet| {
             let n = region_number(region)?;
             let e = planet
@@ -1838,6 +1792,9 @@ impl EconomySession {
         region: i64,
         kind: GString,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         planet_response(self.planet_command(world, |planet| {
             let n = region_number(region)?;
             let kind: chemifacta_planet::BaseKind =
@@ -1880,6 +1837,9 @@ impl EconomySession {
         source: GString,
         kg: f64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         planet_response(self.planet_command(world, |planet| {
             let request = ShipmentRequest::new(planet, from, to, &kind, &source, kg)?;
             let mut value = request.quote(planet)?;
@@ -1931,19 +1891,7 @@ impl EconomySession {
         runtime: RegionalIndustry,
         economy: Economy,
     ) -> Result<World, String> {
-        let Some(planet) = &self.planet else {
-            return single_region_planet(region, runtime, economy);
-        };
-        let mut planet = planet.clone();
-        planet
-            .with_region(HOME_REGION, |r, i, e| {
-                *r = region;
-                *i = runtime;
-                *e = economy;
-                Ok(())
-            })
-            .map_err(planet_error)?;
-        Ok(planet)
+        assemble_planet(self.planet.clone(), region, runtime, economy)
     }
     /// CH1c-2.1: the freight network of region `region` of today (its public
     /// map and the lines built there, less the links closed today): the
@@ -1956,11 +1904,12 @@ impl EconomySession {
     ) -> Result<chemifacta_logistics::Network, String> {
         let number = region_number(region)?;
         let planet = self.assembled(world)?;
-        let state = planet.region(number).map_err(planet_error)?;
-        state
-            .industry()
-            .freight_network(state.region())
-            .map_err(regional_error)
+        freight_network_of(&planet, number)
+    }
+    /// UI3: the planet the comparison's freight network and merchant salt
+    /// are read from (`comparison_transport`, off the main thread).
+    pub(crate) fn assembled_planet(&self, world: &Gd<WorldSession>) -> Result<World, String> {
+        self.assembled(world)
     }
     /// SALT1b-3 / SALT1b-4: the city merchant's salt design of region `region`
     /// from the planet (the site study's sulfate route).
@@ -1971,12 +1920,7 @@ impl EconomySession {
     ) -> Result<Option<chemifacta_process::soda::SaltFeedDesign>, String> {
         let number = region_number(region)?;
         let planet = self.assembled(world)?;
-        let prices = planet.merchant_prices(number).map_err(planet_error)?;
-        let state = planet.region(number).map_err(planet_error)?;
-        state
-            .industry()
-            .merchant_salt_feed_design_with(state.region(), Some(prices))
-            .map_err(regional_error)
+        merchant_salt_of(&planet, number)
     }
     /// T1b: region 1 as its world session holds it now (the region's freight
     /// network of today is built from it).
@@ -2743,6 +2687,68 @@ fn planet_config() -> Result<&'static chemifacta_planet::PlanetConfig, String> {
 }
 /// W1 bridge: the session's region, runtime and economy as a one-region
 /// planet. The planet layer itself is not persisted by the screens until W2.
+fn freight_network_of(
+    planet: &World,
+    number: chemifacta_planet::RegionNumber,
+) -> Result<chemifacta_logistics::Network, String> {
+    let state = planet.region(number).map_err(planet_error)?;
+    state
+        .industry()
+        .freight_network(state.region())
+        .map_err(regional_error)
+}
+
+fn merchant_salt_of(
+    planet: &World,
+    number: chemifacta_planet::RegionNumber,
+) -> Result<Option<chemifacta_process::soda::SaltFeedDesign>, String> {
+    let prices = planet.merchant_prices(number).map_err(planet_error)?;
+    let state = planet.region(number).map_err(planet_error)?;
+    state
+        .industry()
+        .merchant_salt_feed_design_with(state.region(), Some(prices))
+        .map_err(regional_error)
+}
+
+/// UI3: what `IndustrySession.synchronize_transport` sets for region
+/// `region`, from a planet assembled on the main thread
+/// (`assembled_planet`): the freight network, then the merchant's salt.
+pub(crate) fn comparison_transport(
+    planet: &World,
+    region: i64,
+) -> Result<
+    (
+        chemifacta_logistics::Network,
+        Option<chemifacta_process::soda::SaltFeedDesign>,
+    ),
+    String,
+> {
+    let number = region_number(region)?;
+    let network = freight_network_of(planet, number)?;
+    Ok((network, merchant_salt_of(planet, number)?))
+}
+
+/// `planet` (a copy of the session's) with region 1's current parts lent
+/// back in, or a planet of region 1 alone.
+pub(crate) fn assemble_planet(
+    planet: Option<World>,
+    region: chemifacta_world::Region,
+    runtime: RegionalIndustry,
+    economy: Economy,
+) -> Result<World, String> {
+    let Some(mut planet) = planet else {
+        return single_region_planet(region, runtime, economy);
+    };
+    planet
+        .with_region(HOME_REGION, |r, i, e| {
+            *r = region;
+            *i = runtime;
+            *e = economy;
+            Ok(())
+        })
+        .map_err(planet_error)?;
+    Ok(planet)
+}
 fn single_region_planet(
     region: chemifacta_world::Region,
     runtime: RegionalIndustry,
