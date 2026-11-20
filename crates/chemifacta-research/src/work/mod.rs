@@ -350,6 +350,45 @@ pub struct Job {
     /// earlier than the observation (RT1a 4.3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_event: Option<u64>,
+    /// The events of its other records, reserved right after `start_event`
+    /// (a job writes one record per specimen, or per experiment of panel
+    /// work: a pilot of several run days writes one per day; each record
+    /// has an event of its own).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_events: Vec<u64>,
+}
+
+impl Job {
+    /// The event of the job's `index`-th record (`None`: none reserved).
+    fn record_event(&self, index: usize) -> Option<u64> {
+        if index == 0 {
+            self.start_event
+        } else {
+            self.more_events.get(index - 1).copied()
+        }
+    }
+    /// How many records the job writes at most: one per specimen, or one
+    /// per experiment of its panel work.
+    fn record_slots(&self) -> Result<usize> {
+        match &self.panel {
+            Some(work) => Ok(panel_groups(&work.steps()?).max(1)),
+            None => Ok(self.draft.specimens.len().max(1)),
+        }
+    }
+}
+
+/// The records panel work writes: one per experiment (consecutive steps of
+/// the same experiment record), as `settle_panel` groups them.
+fn panel_groups(steps: &[panel::NewStep]) -> usize {
+    let mut groups = 0;
+    let mut last = None;
+    for s in steps {
+        if last != Some(s.record) {
+            groups += 1;
+            last = Some(s.record);
+        }
+    }
+    groups
 }
 
 /// A finished job's record waiting to be written into the notebook.
@@ -363,7 +402,15 @@ pub struct Outgoing {
     pub cancelled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_event: Option<u64>,
+    /// The record's place among its job's records (its event: the job's
+    /// `record_event(index)`).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub index: usize,
     record: NotebookRecord,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 /// The days of a published research record (「第 %d 日 開始 → 第 %d 日 完了」).
@@ -888,6 +935,7 @@ impl WorkState {
                 records: Vec::new(),
                 panel: None,
                 start_event: None,
+                more_events: Vec::new(),
             },
         );
         self.queue.push(id);
@@ -955,6 +1003,7 @@ impl WorkState {
                 records: Vec::new(),
                 panel: Some(work),
                 start_event: None,
+                more_events: Vec::new(),
             },
         );
         self.queue.push(id);
@@ -996,15 +1045,27 @@ impl WorkState {
     /// prediction).
     pub fn bind_start_events(&mut self, mut reserve: impl FnMut() -> Result<u64>) -> Result<()> {
         for j in self.jobs.values_mut() {
-            if j.started_day.is_some() && j.start_event.is_none() {
+            if j.started_day.is_none() {
+                continue;
+            }
+            if j.start_event.is_none() {
                 j.start_event = Some(reserve()?);
+            }
+            // One event per record, consecutive after the first. A job saved
+            // before records had events of their own gets the missing ones
+            // now (the earliest it can).
+            if j.status == JobStatus::Running {
+                let slots = j.record_slots()?;
+                while j.more_events.len() + 1 < slots {
+                    j.more_events.push(reserve()?);
+                }
             }
         }
         for o in &mut self.outbox {
             if o.start_event.is_none()
                 && let Some(j) = self.jobs.get(&o.job)
             {
-                o.start_event = j.start_event;
+                o.start_event = j.record_event(o.index);
             }
         }
         Ok(())
@@ -1366,7 +1427,6 @@ impl WorkState {
         let started = j.started_day.ok_or_else(|| error("start day"))?;
         let mut plan = j.plan.clone().ok_or_else(|| error("plan"))?;
         let reserved = j.reserved.totals().clone();
-        let start_event = j.start_event;
         if let Some(work) = j.panel.clone() {
             return self.settle_panel(id, &work, prefix, status, &reserved);
         }
@@ -1410,7 +1470,10 @@ impl WorkState {
             materials::subtract(&reserved, &consumed)
         };
         let day = self.day;
-        for (s, (from, record)) in draft.specimens.iter().zip(artifacts) {
+        let events: Vec<_> = (0..draft.specimens.len())
+            .map(|i| self.jobs[&id].record_event(i))
+            .collect();
+        for (index, (s, (from, record))) in draft.specimens.iter().zip(artifacts).enumerate() {
             if prefix > 0 {
                 let steps = record.steps[from..]
                     .iter()
@@ -1450,7 +1513,8 @@ impl WorkState {
                     started_day: started,
                     completed_day: day,
                     cancelled: status == JobStatus::Cancelled,
-                    start_event,
+                    start_event: events[index],
+                    index,
                     record: note,
                 });
             }
@@ -1493,7 +1557,7 @@ impl WorkState {
         let bench = job.draft.bench;
         let method = job.draft.method.clone();
         let started = job.started_day.ok_or_else(|| error("start day"))?;
-        let start_event = job.start_event;
+        let (first_event, more_events) = (job.start_event, job.more_events.clone());
         // RT1b-3: the observations reach the notebook on the day, like the
         // bench's (one record per experiment the action carried out); the
         // panel's own 「ノートに記録」 adds its study's notes.
@@ -1508,7 +1572,7 @@ impl WorkState {
                 _ => groups.push((s.record, vec![step])),
             }
         }
-        for (_, list) in groups {
+        for (index, (_, list)) in groups.into_iter().enumerate() {
             let note = NotebookRecord::from_player_steps(
                 RecordMetadata {
                     id: RecordId(0),
@@ -1530,7 +1594,12 @@ impl WorkState {
                 started_day: started,
                 completed_day: day,
                 cancelled: status == JobStatus::Cancelled,
-                start_event,
+                start_event: if index == 0 {
+                    first_event
+                } else {
+                    more_events.get(index - 1).copied()
+                },
+                index,
                 record: note,
             });
         }
@@ -1578,12 +1647,18 @@ impl WorkState {
             .max()
             .unwrap_or(0);
         let mut ids = Vec::new();
+        // Events given to the records of each job in this publication.
+        let mut taken: BTreeSet<(JobId, u64)> = BTreeSet::new();
         for o in std::mem::take(&mut self.outbox) {
             next = next.checked_add(1).ok_or_else(|| error("record ID"))?;
             let id = RecordId(next);
             let mut record = o.record;
             record.metadata.id = id;
             match o.start_event {
+                // A save from before records had events of their own holds
+                // several records of one job at its one event: the later
+                // ones take new events (the day no longer stops there).
+                Some(event) if !taken.insert((o.job, event)) => notebook.insert_record(record)?,
                 Some(event) => notebook.insert_record_at(record, event)?,
                 None => notebook.insert_record(record)?,
             }

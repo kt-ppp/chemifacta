@@ -115,6 +115,8 @@ var _request: Button
 ## UI3: the estimate and the request calculated off the main thread.
 var _estimating := false
 var requesting := false
+## 「依頼の準備をしています…」 below the buttons while the start is prepared.
+var _preparing: Label
 
 
 class VesselSketch extends Control:
@@ -1592,12 +1594,15 @@ func request_draft() -> Dictionary:
 			return begun
 		requesting = true
 		_request.disabled = true
+		_preparing = ResearchJobs.preparing_label(_request.get_parent())
 		return begun
 	return _request_finished(SandboxWorkspace.research_enqueue(_draft_payload(), session))
 
 
 func _request_finished(result: Dictionary) -> Dictionary:
 	requesting = false
+	if is_instance_valid(_preparing): _preparing.queue_free()
+	_preparing = null
 	if not is_inside_tree():
 		return result
 	_request.disabled = draft.is_empty()

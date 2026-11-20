@@ -516,7 +516,16 @@ func ui3_bench(before: String) -> void:
 		var asked: Dictionary = bench.request_draft()
 		if background:
 			check(asked.get("pending", false) and bench.requesting and bench._request.disabled and sandbox.research_requesting, "UI3 the request button off while the start is prepared")
+			var preparing: Label = bench.find_child("ResearchPreparing", true, false)
+			check(preparing != null and preparing.text == tr("research_work.request.preparing") and preparing.theme_type_variation == "MutedLabel" and preparing.get_index() == bench._request.get_parent().get_index() + 1, "UI3 the preparing line below the request buttons")
+			if not capture_dir.is_empty():
+				sandbox.hold_requests = true
+				await RenderingServer.frame_post_draw
+				check(root.get_texture().get_image().save_png(capture_dir.path_join("ui3-bench-preparing.png")) == OK, "capture ui3-bench-preparing")
+				sandbox.hold_requests = false
 			check(await until(func() -> bool: return not bench.requesting), "UI3 the request is made")
+			await process_frame
+			check(bench.find_child("ResearchPreparing", true, false) == null, "UI3 the preparing line goes once requested")
 		check(bench.draft.is_empty() and int(sandbox.research_state().running_count) >= 1, "UI3 the work runs")
 		sandbox.elapsed_hours = 0.0
 		check(workspace.save_workspace(path).ok, "UI3 save after the request")

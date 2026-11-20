@@ -37,6 +37,9 @@ var advancing_shown := false
 ## Checks and captures only: the calculated day is not taken yet (the screen
 ## stays as while it is calculated). Never set by the game.
 var hold_day := false
+## Checks and captures only: the prepared requests are not taken yet (the
+## screens stay as while they are prepared). Never set by the game.
+var hold_requests := false
 var _local_quote := 0
 var _local_quotes: Dictionary = {}
 ## UI3: a bench request whose start is prepared off the main thread, and
@@ -120,8 +123,8 @@ func _process(delta: float) -> void:
 	if not active: return
 	_notice_refusals()
 	if speed != 0: elapsed_hours += delta * speed
-	if _bench_requesting: _poll_request()
-	if not _panel_works.is_empty() and not advancing: _poll_panel_works()
+	if _bench_requesting and not hold_requests: _poll_request()
+	if not _panel_works.is_empty() and not advancing and not hold_requests: _poll_panel_works()
 	if advancing:
 		_poll_day()
 		return

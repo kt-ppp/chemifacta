@@ -58,8 +58,13 @@ var right_scroll: ScrollContainer
 var result: Dictionary = {}
 ## RT1b-2: the estimate above the experiment buttons, the pilot's run days.
 const Work = preload("res://scripts/research_panel_work.gd")
-## UI3: an experiment is being carried out off the main thread.
+## UI3: an experiment is being carried out off the main thread, and
+## 「依頼の準備をしています…」 below its button meanwhile.
 var _working := false
+var _preparing: Label
+## The button of each experiment (the label goes below it).
+const EXPERIMENT_BUTTONS := {"burn": "BurnInBellJar", "test_precipitate": "TestSulfatePrecipitate",
+	"run_pilot": "RunLeadChamberPilot", "run_absorber_test": "RunAbsorberTest"}
 var work_estimate: Label
 var work_pilot_estimate: Label
 var work_days: SpinBox
@@ -382,12 +387,16 @@ func _work(action: Callable, method: String, days: int = 1, experiment: Array = 
 	if SandboxWorkspace.background_compute and not experiment.is_empty():
 		var begun := Work.start_request(session, "sulfuric", str(experiment[0]), experiment[1], method, days, func(response: Dictionary) -> void:
 			_working = false
+			if is_instance_valid(_preparing): _preparing.queue_free()
+			_preparing = null
 			if not is_inside_tree(): return
 			Work.lock(self, false, ["CloseSulfuricPanel"])
 			_worked(response))
 		if begun.get("ok", false):
 			_working = true
 			Work.lock(self, true, ["CloseSulfuricPanel"])
+			var button: Control = find_child(EXPERIMENT_BUTTONS.get(str(experiment[0]), ""), true, false)
+			if button != null: _preparing = Work.ResearchJobs.preparing_label(button)
 		else:
 			status.text = str(begun.get("error", {}).get("message", ""))
 		return begun

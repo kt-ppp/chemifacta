@@ -2306,6 +2306,7 @@ research_work.estimate.parts,見込み：準備 %s ／ 操作 %s ／ 分析 %s �
 research_work.estimate.hidden_note,乾燥・蒸発・ろ過の時間は、試料の水分と液の量で変わります。
 research_work.draft.request,依頼する
 research_work.draft.clear,下書きを消す
+research_work.request.preparing,依頼の準備をしています…
 research_work.bench.running_until,作業中：第 %d 日に終わる見込み
 research_work.bench.clear,試料を片付ける
 research_work.bench.elsewhere,この試料は %s にあります。研究所へ運ぶと第 %d 日に届きます。

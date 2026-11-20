@@ -206,6 +206,7 @@ func run() -> void:
 	if named.size() != 1: print("R1 RT1 records ", records_before, " -> ", records.size(), " methods ", records.map(func(r): return r.metadata.method).slice(-3))
 	check(records.size() > records_before and named.size() == 1, "RT1 the panel's result is recorded in the notebook")
 	await ui3_panel()
+	await pilot_days()
 	print("R1 PASS %d checks" % checks if failures == 0 else "FAIL: R1 %d/%d" % [failures, checks])
 	quit(0 if failures == 0 else 1)
 
@@ -231,15 +232,22 @@ func ui3_panel() -> void:
 		if background:
 			check(asked.get("pending", false) and panel._working and panel.distill_button.disabled, "UI3 the panel locked while its experiment is carried out")
 			check(notes.ensure_recovery().export_json() == before, "UI3 the panel unchanged meanwhile")
+			var preparing: Label = panel.find_child("ResearchPreparing", true, false)
+			check(preparing != null and preparing.text == tr("research_work.request.preparing") and preparing.theme_type_variation == "MutedLabel" and preparing.get_index() == panel.distill_button.get_index() + 1, "UI3 the preparing line below the experiment's button")
+			if not capture_dir.is_empty():
+				sandbox.hold_requests = true
+				await RenderingServer.frame_post_draw
+				check(root.get_texture().get_image().save_png(capture_dir.path_join("ui3-panel-preparing.png")) == OK, "capture ui3-panel-preparing")
+				sandbox.hold_requests = false
 			var deadline := Time.get_ticks_msec() + 120000
 			while panel._working and Time.get_ticks_msec() < deadline: await process_frame
+			await process_frame
+			check(panel.find_child("ResearchPreparing", true, false) == null, "UI3 the preparing line goes once requested")
 		check(not panel._working and sandbox.research_panel_state("recovery").get("job") != null, "UI3 the distillation requested")
 		var day := int(sandbox.state().day)
 		var job: Dictionary = sandbox.research_panel_state("recovery").job
 		check(sandbox.advance_days(int(job.expected_day) - day).get("ok", false), "UI3 its days pass")
-		# A pilot request (one run day: a pilot of several run days records
-		# every day at the one event reserved at its start and is refused on
-		# its last day, both ways; reported with UI3, not changed here).
+		# A pilot request (one run day; several run days: pilot_days).
 		await screen("facility", "pilot")
 		panel.work_days.value = 1
 		asked = panel.run_pilot()
@@ -288,3 +296,34 @@ func ui3_panel() -> void:
 	sandbox.background_compute = false
 	for background: bool in [false, true]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://r1-ui3-%s.json" % str(background)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(BEFORE))
+
+
+## RT1 (found with UI3): a pilot of 2 and of 3 run days requested as
+## research work. Each run day writes a record at an event of its own
+## reserved at the start, so the days pass (the day no longer stops on the
+## last one), one record per run day reaches the notebook once, and a save
+## made while it runs loads and finishes the same.
+func pilot_days() -> void:
+	const RUNNING := "user://r1-pilot-running.json"
+	var notes := root.get_node("NotebookWorkspace")
+	var sandbox := root.get_node("SandboxWorkspace")
+	sandbox.background_compute = false
+	for days: int in [2, 3]:
+		await screen("facility", "pilot")
+		panel.work_days.value = days
+		check(panel.run_pilot().get("ok", false), "pilot of %d run days requested" % days)
+		var job: Dictionary = sandbox.research_panel_state("recovery").job
+		var pilot_records := func() -> int:
+			return notes.notebook.get_state().records.filter(func(r): return str(r.metadata.method) == str(job.method)).size()
+		var records_before: int = pilot_records.call()
+		check(notes.save_workspace(RUNNING).get("ok", false), "save while the %d-day pilot runs" % days)
+		var finished := {}
+		for reload: bool in [false, true]:
+			if reload: check(notes.load_workspace(RUNNING).get("ok", false), "the running pilot's save loads")
+			var passed: Dictionary = sandbox.advance_days(int(job.expected_day) - int(sandbox.state().day))
+			check(passed.get("ok", false), "the %d run days pass%s" % [days, " after loading" if reload else ""])
+			check(pilot_records.call() == records_before + days, "one record per run day (%d)" % days)
+			check(sandbox.advance_days(1).get("ok", false) and pilot_records.call() == records_before + days, "each record written once")
+			finished[reload] = [sandbox.session.export_json().json, notes.notebook.export_json().json]
+		check(finished[false] == finished[true], "the %d-day pilot finishes the same after saving and loading" % days)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(RUNNING))
