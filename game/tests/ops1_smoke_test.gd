@@ -343,7 +343,7 @@ func ui3(id: int) -> void:
 	root.add_child(study)
 	current_scene = study
 	check(study.computing and study.result.is_empty() and study.status.text == t("location_study.refresh.computing"), "UI3 the screen opens at once, its comparison calculated off the main thread")
-	check(is_equal_approx(study.map.modulate.a, 0.5) and study.build_button.disabled, "UI3 the table at half opacity, 「この場所に建てる」 off")
+	check(is_equal_approx(study.map.modulate.a, 0.5) and study.build_button.disabled, "UI3 the table at half opacity, the build button off")
 	await ui3_capture("location-computing")
 	# Conditions changed twice while it is calculated: only the newest shown.
 	study.route.select(2)
@@ -361,7 +361,7 @@ func ui3(id: int) -> void:
 	check(is_equal_approx(study.map.modulate.a, 1.0) and study.status.text != t("location_study.refresh.computing"), "UI3 the table at full opacity again")
 	# The site's quote (its intakes and investment line).
 	study.select_candidate(id)
-	check(study._intake_batch != null and study.investment.text == t("location_study.investment.computing"), "UI3 「見積もりを計算しています…」 in the site's investment line")
+	check(study._intake_batch != null and study.investment.text == t("location_study.investment.computing"), "UI3 the computing line in the site's investment line")
 	check(await until(func() -> bool: return study._intake_batch == null), "UI3 the site's quote is done")
 	check(same(study._intake_quote, study.quote_intake(id, study.capacity_factor)), "UI3 the site's quote is the synchronous quote")
 	# The confirmation window opens at once; 「建てる」 waits for its quote.
@@ -370,7 +370,7 @@ func ui3(id: int) -> void:
 	var dialog := study.find_child("FactoryConstructionConfirmation", true, false) as ConfirmationDialog
 	check(not opened.has("ok") and dialog != null and dialog.visible, "UI3 the confirmation opens at once, before its quote")
 	var line := dialog.find_child("ConstructionInitialInvestment", true, false) as Label
-	check(dialog.get_ok_button().disabled and line.text == t("location_study.investment.computing"), "UI3 「見積もりを計算しています…」 and 「建てる」 off")
+	check(dialog.get_ok_button().disabled and line.text == t("location_study.investment.computing"), "UI3 the computing line, the build button off")
 	await ui3_capture("construction-computing")
 	# Two other design factors chosen meanwhile: the last one is quoted.
 	var picker := dialog.find_child("FactoryCapacity", true, false) as OptionButton

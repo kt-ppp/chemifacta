@@ -472,11 +472,13 @@ func ui3() -> void:
 	check(str(workspace.load_workspace(BEFORE).get("error", {}).get("kind", "")) == "advancing", "UI3 loading refused while the day is calculated")
 	var loan: Dictionary = sandbox.borrow_loan("long")
 	check(not loan.get("ok", true) and str(loan.error.kind) == "advancing" and loan.error.message == tr("RUST_ECONOMY_ERROR_ADVANCING"), "UI3 a world-changing command refused with the design's sentence")
+	var built: Dictionary = sandbox.build_factory_conditions(0, "leblanc", {}, 1.0, -1, null)
+	check(not built.get("ok", true) and str(built.error.kind) == "advancing", "UI3 building refused while the day is calculated")
 	check(not sandbox.request_days(1).get("ok", true) and not sandbox.start_new(9).get("ok", true), "UI3 more days and a new game refused meanwhile")
 	await process_frame
 	var bar: Node = current_scene.get_node("SandboxBar")
 	await process_frame
-	check(bar._advancing.visible and bar._advancing.text == tr("sandbox_bar.refresh.advancing"), "UI3 「日を進めています…」 beside the date")
+	check(bar._advancing.visible and bar._advancing.text == tr("sandbox_bar.refresh.advancing"), "UI3 the advancing label beside the date")
 	var fits := true
 	for button: Control in bar.navigation_buttons.values():
 		if button.get_global_rect().end.x > 1281: fits = false
@@ -513,7 +515,7 @@ func ui3_bench(before: String) -> void:
 		check(bench.perform({"Observe": {"vessel": "unknown-a"}}).get("draft", false), "UI3 a draft")
 		var asked: Dictionary = bench.request_draft()
 		if background:
-			check(asked.get("pending", false) and bench.requesting and bench._request.disabled and sandbox.research_requesting, "UI3 「依頼する」 off while the start is prepared")
+			check(asked.get("pending", false) and bench.requesting and bench._request.disabled and sandbox.research_requesting, "UI3 the request button off while the start is prepared")
 			check(await until(func() -> bool: return not bench.requesting), "UI3 the request is made")
 		check(bench.draft.is_empty() and int(sandbox.research_state().running_count) >= 1, "UI3 the work runs")
 		sandbox.elapsed_hours = 0.0
