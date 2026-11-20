@@ -1,0 +1,968 @@
+//! MET1b-1 laboratory metallurgy on the bench: the crucible furnace (set
+//! temperature or self-heated; in air or packed in charcoal), the laboratory
+//! retort, and the wet gravimetric iron assay (digest in hydrochloric acid,
+//! precipitate with ammonia, filter, ignite, weigh, calculate).
+//!
+//! All chemistry is `chemifacta_core::metallurgy`. Ore, coal, coke and the
+//! products are composition-preserving lots held in `Bench::lots`; solutions
+//! are vessel inventories speciated with the PHREEQC iron selection. True
+//! model results stay in `Warning::Metallurgy`, which `player_view` redacts.
+//! Every operation advances the bench clock by the time it needs
+//! ([`operation_seconds`]) so that the research-time model (RT1) can use it.
+//! This crate holds no display text.
+
+use std::{collections::BTreeMap, sync::OnceLock};
+
+use chemifacta_core::{
+    element::ElementTable,
+    metallurgy::{
+        Error as MetError,
+        assay::{self, Comp, Totals},
+        lot::{Component, Lot},
+        reduction::{self, CrucibleCharge, FurnaceResult, Heating},
+        retort::{self, Carbonization, RetortSettings},
+        thermo::{Species, Thermochemistry},
+    },
+    species::Species as CoreSpecies,
+};
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    Lab, LabError,
+    chemistry::{REFERENCE_K, core_error, finite, nonnegative},
+    model::*,
+};
+
+/// Manifest tag of the MET1b-1 apparatus (replay selects it).
+pub const MODEL_TAG: &str = "MET1b-1-metallurgy-lots-USGS-B2131-PHREEQC-iron-298.15K";
+
+// Apparatus assumptions [provisional scenario settings, not sourced].
+/// Air reaching the charge of an open crucible in the furnace, mol/s.
+pub const FURNACE_AIR_MOL_PER_S: f64 = 2.0e-5;
+/// Bringing the furnace and crucible to temperature, s.
+pub const FURNACE_HEAT_UP_S: f64 = 1800.0;
+/// Cooling a crucible or the retort before weighing, s.
+pub const COOLING_S: f64 = 1800.0;
+
+// Bench IDs (opaque; display names are catalog entries).
+pub const ORE: &str = "met-ore";
+pub const COAL: &str = "met-coal";
+pub const CHARCOAL: &str = "met-charcoal";
+pub const CHARGE: &str = "met-crucible-charge";
+pub const PACK: &str = "met-crucible-pack";
+pub const PRODUCT: &str = "met-crucible-product";
+pub const PACK_RESIDUE: &str = "met-pack-residue";
+pub const RETORT_CHARGE: &str = "met-retort-charge";
+pub const COKE: &str = "met-retort-coke";
+pub const TAR: &str = "met-retort-tar";
+pub const LIQUOR: &str = "met-retort-liquor";
+pub const GAS: &str = "met-retort-gas";
+pub const ASSAY_SAMPLE: &str = "met-assay-sample";
+pub const ACID: &str = "met-hydrochloric-acid";
+pub const AMMONIA: &str = "met-ammonia";
+pub const BEAKER: &str = "met-beaker";
+pub const FILTRATE: &str = "met-filtrate";
+pub const RESIDUE_PAPER: &str = "met-residue-paper";
+pub const PRECIPITATE_PAPER: &str = "met-precipitate-paper";
+pub const WASTE: &str = "met-waste";
+pub const CRUCIBLE: &str = "met-crucible";
+pub const BALANCE: &str = "met-balance";
+pub const PH_METER: &str = "met-ph";
+/// Derived "iron in the sample" result from the player's weighings.
+pub const ANALYSIS: &str = "met-iron-analysis";
+
+/// Initial stocks of the standard bench [provisional scenario settings].
+pub const ORE_STOCK_KG: f64 = 0.05;
+pub const ORE_HEMATITE_MASS_FRACTION: f64 = 0.4;
+pub const COAL_STOCK_KG: f64 = 0.005;
+pub const CHARCOAL_STOCK_KG: f64 = 0.05;
+/// 6 mol/L hydrochloric acid, 0.2 L; 15 mol/L aqueous ammonia, 0.1 L.
+pub const ACID_MOL_PER_M3: f64 = 6000.0;
+pub const ACID_STOCK_M3: f64 = 2.0e-4;
+pub const AMMONIA_MOL_PER_M3: f64 = 15_000.0;
+pub const AMMONIA_STOCK_M3: f64 = 1.0e-4;
+/// The coal sample of the standard bench (a tabulated retort sample).
+pub const STANDARD_COAL: &str = "usbm-tp140-650";
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum FurnaceHeating {
+    /// The furnace holds this temperature; the heat it needs is the result.
+    Temperature { kelvin: f64 },
+    /// No outside heat: the charge's own carbon burns in the air reaching it
+    /// and the temperature is the result.
+    ChargeFuel,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FurnaceAtmosphere {
+    /// Open crucible in the furnace air.
+    Air,
+    /// Crucible packed in charcoal from a lot.
+    Charcoal,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FurnaceSettings {
+    pub heating: FurnaceHeating,
+    pub atmosphere: FurnaceAtmosphere,
+    /// Time at temperature, s.
+    pub hold_s: f64,
+}
+
+/// Backend truth of a metallurgy operation (redacted from the player).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum MetallurgyEvaluation {
+    Sample {
+        mass_kg: f64,
+        duration_s: f64,
+    },
+    Furnace {
+        settings: FurnaceSettings,
+        air_mol: f64,
+        result: Box<FurnaceResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    Retort {
+        result: Box<Carbonization>,
+        duration_s: f64,
+    },
+    Digestion {
+        digestion: assay::Digestion,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    Ignition {
+        ferric_hydroxide_mol: f64,
+        temperature_k: f64,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+}
+
+impl MetallurgyEvaluation {
+    /// Elements the bench took from (+) or gave to (-) the room.
+    pub fn atmosphere_exchange(&self) -> BTreeMap<String, f64> {
+        match self {
+            Self::Furnace {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::Digestion {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::Ignition {
+                atmosphere_exchange_mol,
+                ..
+            } => atmosphere_exchange_mol.clone(),
+            _ => BTreeMap::new(),
+        }
+    }
+
+    pub fn duration_s(&self) -> f64 {
+        match self {
+            Self::Sample { duration_s, .. }
+            | Self::Furnace { duration_s, .. }
+            | Self::Retort { duration_s, .. }
+            | Self::Digestion { duration_s, .. }
+            | Self::Ignition { duration_s, .. } => *duration_s,
+        }
+    }
+}
+
+/// Weighing out a sample [provisional].
+pub const SAMPLING_S: f64 = 300.0;
+
+/// Time a metallurgy operation needs on the bench, from its own inputs
+/// (heat-up, hold or program, digestion, ignition, cooling). None for other
+/// operations. The same value is added to the bench clock when it runs.
+pub fn operation_seconds(op: &Operation) -> Option<f64> {
+    Some(match op {
+        Operation::SampleLot { .. } => SAMPLING_S,
+        Operation::FireCrucible { settings, .. } => {
+            FURNACE_HEAT_UP_S + settings.hold_s.max(0.0) + COOLING_S
+        }
+        Operation::CarbonizeInRetort { settings, .. } => settings.program_seconds() + COOLING_S,
+        Operation::DigestInAcid { seconds, .. } => seconds.max(0.0),
+        Operation::IgnitePrecipitate { seconds, .. } => seconds.max(0.0) + COOLING_S,
+        Operation::CalculateIronFraction { .. } => 0.0,
+        _ => return None,
+    })
+}
+
+fn met(e: MetError) -> LabError {
+    match e {
+        MetError::Input(m) | MetError::Range(m) | MetError::Solve(m) => {
+            LabError::Invalid(m.to_owned())
+        }
+        MetError::Data(m) | MetError::Balance(m) => LabError::Chemistry(m),
+    }
+}
+
+fn thermo() -> Result<&'static Thermochemistry, LabError> {
+    static T: OnceLock<Result<Thermochemistry, String>> = OnceLock::new();
+    T.get_or_init(|| Thermochemistry::builtin().map_err(|e| e.to_string()))
+        .as_ref()
+        .map_err(|e| LabError::Chemistry(e.clone()))
+}
+
+/// FNV-1a of the metallurgy data (change detector for the replay manifest).
+pub(crate) fn data_fingerprint() -> Result<String, LabError> {
+    let model = assay::model().map_err(met)?;
+    let bytes = format!(
+        "{:?}{:?}{:?}",
+        thermo()?,
+        retort::table().map_err(met)?,
+        model
+    );
+    let hash = bytes.bytes().fold(0xcbf29ce484222325_u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x100000001b3)
+    });
+    Ok(format!("MET1b-1-data-fnv1a64:{hash:016x}"))
+}
+
+fn add(map: &mut BTreeMap<String, f64>, e: &str, n: f64) {
+    *map.entry(e.to_owned()).or_insert(0.0) += n;
+}
+
+fn amount(formula: &str, phase: Phase, mol: f64) -> ChemicalAmount {
+    ChemicalAmount {
+        formula: formula.into(),
+        phase,
+        mol,
+    }
+}
+
+fn instrument(kind: InstrumentKind, resolution: f64, random_half_width: f64) -> Instrument {
+    Instrument {
+        kind,
+        resolution,
+        random_half_width,
+        systematic_bias: 0.0,
+        calibration: Calibration::Calibrated,
+        uncalibrated_bias: 0.0,
+    }
+}
+
+/// The standard metallurgy bench: ore (hematite in quartz), a tabulated coal
+/// sample, charcoal (as carbon [simplification: no analysis yet]), 6 mol/L
+/// hydrochloric acid, 15 mol/L ammonia, glassware, filter papers, a crucible,
+/// an analytical balance and a pH meter. Nothing reacts on initialization.
+pub fn metallurgy_lab(seed: u64) -> Result<Lab, LabError> {
+    let elements = ElementTable::builtin().map_err(core_error)?;
+    let mut bench = Bench::default();
+    let hem_kg = chemifacta_core::metallurgy::lot::species_molar_mass(Species::Hematite, &elements)
+        .map_err(met)?;
+    let qtz_kg = chemifacta_core::metallurgy::lot::species_molar_mass(Species::Quartz, &elements)
+        .map_err(met)?;
+    bench.lots.insert(
+        ORE.into(),
+        Lot::new(
+            "material.hematite_ore",
+            "met1b-standard-ore",
+            vec![
+                Component::Phase {
+                    species: Species::Hematite,
+                    mol: ORE_STOCK_KG * ORE_HEMATITE_MASS_FRACTION / hem_kg,
+                },
+                Component::Phase {
+                    species: Species::Quartz,
+                    mol: ORE_STOCK_KG * (1.0 - ORE_HEMATITE_MASS_FRACTION) / qtz_kg,
+                },
+            ],
+        ),
+    );
+    let entry = retort::table()
+        .map_err(met)?
+        .iter()
+        .find(|e| e.sample == STANDARD_COAL)
+        .ok_or_else(|| LabError::Chemistry("standard coal".into()))?;
+    bench.lots.insert(
+        COAL.into(),
+        Lot::coal(&entry.analysis(retort::table_source()), COAL_STOCK_KG, &elements)
+            .map_err(met)?,
+    );
+    let c_kg = chemifacta_core::metallurgy::lot::species_molar_mass(Species::Carbon, &elements)
+        .map_err(met)?;
+    bench.lots.insert(
+        CHARCOAL.into(),
+        Lot::new(
+            "material.charcoal",
+            "met1b-standard-charcoal",
+            vec![Component::Phase {
+                species: Species::Carbon,
+                mol: CHARCOAL_STOCK_KG / c_kg,
+            }],
+        ),
+    );
+    let water = |m3: f64| amount("H2O", Phase::Liquid, m3 * 1000.0 / crate::chemistry::WATER_MOLAR_KG);
+    let mut vessel = |id: &str, kind, material, capacity_m3: f64, inventory: Vec<ChemicalAmount>| {
+        let mut spec = VesselSpec::beaker(capacity_m3);
+        spec.kind = kind;
+        spec.material = material;
+        spec.maximum_temperature_k = 373.15;
+        let mut v = Vessel::empty(spec);
+        v.inventory = inventory;
+        v.bath_k = Some(REFERENCE_K);
+        bench.vessels.insert(id.into(), v);
+    };
+    // Dilute-volume proxy: the acid's water volume is its stock volume.
+    vessel(
+        ACID,
+        VesselKind::ReagentBottle,
+        Material::Borosilicate,
+        3e-4,
+        vec![
+            water(ACID_STOCK_M3),
+            amount("H+", Phase::Aqueous, ACID_STOCK_M3 * ACID_MOL_PER_M3),
+            amount("Cl-", Phase::Aqueous, ACID_STOCK_M3 * ACID_MOL_PER_M3),
+        ],
+    );
+    vessel(
+        AMMONIA,
+        VesselKind::ReagentBottle,
+        Material::Borosilicate,
+        2e-4,
+        vec![
+            water(AMMONIA_STOCK_M3),
+            amount("NH3", Phase::Aqueous, AMMONIA_STOCK_M3 * AMMONIA_MOL_PER_M3),
+        ],
+    );
+    for id in [BEAKER, FILTRATE, WASTE] {
+        vessel(id, VesselKind::Beaker, Material::Borosilicate, 6e-4, Vec::new());
+    }
+    for id in [RESIDUE_PAPER, PRECIPITATE_PAPER] {
+        vessel(id, VesselKind::FilterPaper, Material::Paper, 1e-4, Vec::new());
+    }
+    vessel(CRUCIBLE, VesselKind::Crucible, Material::Porcelain, 3e-5, Vec::new());
+    // Scenario instrument assumptions [provisional]: 0.1 mg balance.
+    bench
+        .instruments
+        .insert(BALANCE.into(), instrument(InstrumentKind::Balance, 1e-7, 1e-7));
+    bench
+        .instruments
+        .insert(PH_METER.into(), instrument(InstrumentKind::PhMeter, 0.01, 0.0));
+    Lab::new_metallurgy(bench, seed)
+}
+
+impl Lab {
+    /// MET1b-1 apparatus: lots, furnace, retort and the iron assay. Uses the
+    /// brine caloric proxy for vessels (reaction heat of the assay solutions
+    /// is not evaluated); furnace and retort heat are reported per operation.
+    pub fn new_metallurgy(bench: Bench, seed: u64) -> Result<Self, LabError> {
+        let mut lab = Self::new_brine(bench, seed)?;
+        lab.metallurgy_mode = true;
+        lab.manifest.model_version = "chemifacta-lab/0.1.0/model-4-metallurgy".into();
+        lab.manifest.models.push(MODEL_TAG.into());
+        lab.manifest.models.push(data_fingerprint()?);
+        let elements = &lab.chemistry.elements;
+        for lot in lab.state.lots.values() {
+            lot.validate(elements).map_err(met)?;
+        }
+        Ok(lab)
+    }
+
+    fn metallurgy(&self) -> Result<(), LabError> {
+        if self.metallurgy_mode {
+            Ok(())
+        } else {
+            Err(LabError::Invalid("use Lab::new_metallurgy for metallurgy apparatus".into()))
+        }
+    }
+
+    fn take_lot(&self, b: &mut Bench, id: &str) -> Result<Lot, LabError> {
+        b.lots
+            .remove(id)
+            .ok_or_else(|| LabError::MissingVessel(id.into()))
+    }
+
+    fn put_lot(&self, b: &mut Bench, id: &str, lot: Lot) -> Result<(), LabError> {
+        if b.lots.contains_key(id) || b.vessels.contains_key(id) {
+            return Err(LabError::Invalid(format!("container {id} is not empty")));
+        }
+        b.lots.insert(id.into(), lot);
+        Ok(())
+    }
+
+    fn advance(&self, b: &mut Bench, seconds: f64) -> Result<(), LabError> {
+        b.elapsed_s += nonnegative(seconds, "operation time")?;
+        finite(b.elapsed_s, "clock").map(|_| ())
+    }
+
+    pub(crate) fn sample_lot(
+        &self,
+        b: &mut Bench,
+        from: &str,
+        to: &str,
+        mass_kg: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        self.metallurgy()?;
+        let elements = &self.chemistry.elements;
+        let source = self.take_lot(b, from)?;
+        let available = source.mass_kg(elements).map_err(met)?;
+        if !(mass_kg.is_finite() && mass_kg > 0.0) || mass_kg > available {
+            return Err(LabError::Invalid("requested mass exceeds the lot".into()));
+        }
+        let (taken, rest) = source.split(mass_kg / available).map_err(met)?;
+        if mass_kg < available {
+            b.lots.insert(from.into(), rest);
+        }
+        self.put_lot(b, to, taken)?;
+        r.warnings.push(Warning::IdealDispensing);
+        if let Some(i) = b.instruments.get(BALANCE) {
+            r.measurements.push(crate::instruments::measure(
+                mass_kg,
+                Unit::Kilogram,
+                to,
+                BALANCE,
+                b.elapsed_s,
+                i,
+                rng,
+            )?);
+        }
+        r.warnings.push(Warning::Metallurgy(Box::new(MetallurgyEvaluation::Sample {
+            mass_kg,
+            duration_s: SAMPLING_S,
+        })));
+        self.advance(b, SAMPLING_S)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn fire_crucible(
+        &self,
+        b: &mut Bench,
+        charge: &str,
+        pack: Option<&str>,
+        product: &str,
+        pack_residue: Option<&str>,
+        settings: &FurnaceSettings,
+        r: &mut StepResult,
+    ) -> Result<(), LabError> {
+        self.metallurgy()?;
+        nonnegative(settings.hold_s, "hold time")?;
+        let elements = &self.chemistry.elements;
+        let lot = self.take_lot(b, charge)?;
+        let pack_lot = match (settings.atmosphere, pack) {
+            (FurnaceAtmosphere::Charcoal, Some(id)) => Some(self.take_lot(b, id)?),
+            (FurnaceAtmosphere::Air, None) => None,
+            _ => {
+                return Err(LabError::Invalid(
+                    "packing carbon is used exactly when packed in charcoal".into(),
+                ));
+            }
+        };
+        let air_mol = FURNACE_AIR_MOL_PER_S * settings.hold_s;
+        let heating = match settings.heating {
+            FurnaceHeating::Temperature { kelvin } => Heating::Isothermal {
+                temperature_k: finite(kelvin, "furnace temperature")?,
+            },
+            FurnaceHeating::ChargeFuel => Heating::FuelFired {
+                external_heat_j: 0.0,
+            },
+        };
+        let result = reduction::fire(
+            thermo()?,
+            &CrucibleCharge {
+                charge: lot,
+                pack: pack_lot,
+                air_mol,
+                gas_mol: BTreeMap::new(),
+                pressure_pa: 101_325.0,
+            },
+            heating,
+            elements,
+        )
+        .map_err(met)?;
+        let mut exchange = BTreeMap::new();
+        add(&mut exchange, "O", 2.0 * air_mol * reduction::AIR_OXYGEN_MOLE_FRACTION);
+        add(&mut exchange, "N", 2.0 * air_mol * (1.0 - reduction::AIR_OXYGEN_MOLE_FRACTION));
+        for (s, n) in &result.off_gas_mol {
+            for (e, a) in s.composition() {
+                add(&mut exchange, e, -a * n);
+            }
+        }
+        self.put_lot(b, product, result.product.clone())?;
+        match (pack_residue, &result.pack_residue) {
+            (Some(id), Some(lot)) => self.put_lot(b, id, lot.clone())?,
+            (None, None) => {}
+            _ => return Err(LabError::Invalid("pack residue container required".into())),
+        }
+        r.warnings.push(Warning::InstantEquilibriumNoKinetics);
+        let duration_s = FURNACE_HEAT_UP_S + settings.hold_s + COOLING_S;
+        r.warnings.push(Warning::Metallurgy(Box::new(MetallurgyEvaluation::Furnace {
+            settings: *settings,
+            air_mol,
+            result: Box::new(result),
+            duration_s,
+            atmosphere_exchange_mol: exchange,
+        })));
+        self.advance(b, duration_s)
+    }
+
+    pub(crate) fn carbonize_in_retort(
+        &self,
+        b: &mut Bench,
+        charge: &str,
+        products: [&str; 4],
+        settings: &RetortSettings,
+        r: &mut StepResult,
+    ) -> Result<(), LabError> {
+        self.metallurgy()?;
+        let lot = self.take_lot(b, charge)?;
+        let result = retort::carbonize(&lot, settings, &self.chemistry.elements).map_err(met)?;
+        for (id, product) in products.iter().zip([
+            &result.coke,
+            &result.tar_and_loss,
+            &result.liquor,
+            &result.gas,
+        ]) {
+            self.put_lot(b, id, product.clone())?;
+        }
+        r.warnings.push(Warning::ReactionHeatUnevaluated);
+        let duration_s = settings.program_seconds() + COOLING_S;
+        r.warnings.push(Warning::Metallurgy(Box::new(MetallurgyEvaluation::Retort {
+            result: Box::new(result),
+            duration_s,
+        })));
+        self.advance(b, duration_s)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn digest_in_acid(
+        &self,
+        b: &mut Bench,
+        sample: &str,
+        acid: &str,
+        beaker: &str,
+        acid_m3: f64,
+        seconds: f64,
+        r: &mut StepResult,
+    ) -> Result<(), LabError> {
+        self.metallurgy()?;
+        nonnegative(seconds, "digestion time")?;
+        if !self.vessel(b, beaker)?.inventory.is_empty() {
+            return Err(LabError::Invalid("the beaker must be clean".into()));
+        }
+        let stock = self.vessel(b, acid)?.clone();
+        let volume = self.chemistry.volume(&stock.inventory)?;
+        if !(acid_m3.is_finite() && acid_m3 > 0.0) || acid_m3 > volume {
+            return Err(LabError::Invalid("acid volume exceeds the stock".into()));
+        }
+        let lot = self.take_lot(b, sample)?;
+        let f = acid_m3 / volume;
+        let mut taken = Vec::new();
+        let mut left = stock.clone();
+        left.inventory.clear();
+        for a in &stock.inventory {
+            taken.push(amount(&a.formula, a.phase, a.mol * f));
+            left.inventory.push(amount(&a.formula, a.phase, a.mol * (1.0 - f)));
+        }
+        b.vessels.insert(acid.into(), left);
+        let free_h: f64 = self
+            .chemistry
+            .mixture(&taken)?
+            .amount(&self.chemistry.species("H+", Phase::Aqueous)?)
+            .0;
+        let d = assay::digest(&lot, free_h).map_err(met)?;
+        if d.fraction_dissolved < 1.0 {
+            return Err(LabError::Invalid("acid insufficient to digest the sample".into()));
+        }
+        let mut inventory = taken;
+        for (c, n) in &d.dissolved {
+            inventory.push(amount(c.formula(), Phase::Aqueous, *n));
+        }
+        inventory.push(amount("H2O", Phase::Liquid, d.water_formed_mol));
+        for (s, n) in &d.residue {
+            inventory.push(amount(s.formula(), Phase::Solid, *n));
+        }
+        let mut v = self.vessel(b, beaker)?.clone();
+        v.inventory = self.chemistry.normalize(&self.net_components(&inventory)?)?;
+        v.equilibrium_ph = None;
+        b.vessels.insert(beaker.into(), v);
+        let mut exchange = BTreeMap::new();
+        add(&mut exchange, "H", -2.0 * d.hydrogen_mol);
+        add(&mut exchange, "C", -d.carbon_dioxide_mol);
+        add(&mut exchange, "O", -2.0 * d.carbon_dioxide_mol);
+        r.warnings.push(Warning::InstantEquilibriumNoKinetics);
+        r.warnings.push(Warning::Metallurgy(Box::new(MetallurgyEvaluation::Digestion {
+            digestion: d,
+            duration_s: seconds,
+            atmosphere_exchange_mol: exchange,
+        })));
+        self.iron_equilibrium(b, beaker, r)?;
+        self.advance(b, seconds)
+    }
+
+    /// Net H+ (negative totals become hydroxide) so the inventory holds no
+    /// negative amounts before speciation.
+    fn net_components(&self, inventory: &[ChemicalAmount]) -> Result<Vec<ChemicalAmount>, LabError> {
+        let mut h = 0.0;
+        let mut out = Vec::new();
+        for a in inventory {
+            if a.formula == "H+" && a.phase == Phase::Aqueous {
+                h += a.mol;
+            } else {
+                out.push(a.clone());
+            }
+        }
+        if h >= 0.0 {
+            out.push(amount("H+", Phase::Aqueous, h));
+        } else {
+            // H+ deficit: take water apart into OH- (charge and elements kept).
+            out.push(amount("OH-", Phase::Aqueous, -h));
+            out.push(amount("H2O", Phase::Liquid, h));
+        }
+        let mut merged: BTreeMap<(String, String), f64> = BTreeMap::new();
+        for a in out {
+            *merged
+                .entry((a.formula.clone(), format!("{:?}", a.phase)))
+                .or_insert(0.0) += a.mol;
+        }
+        let back: Vec<ChemicalAmount> = inventory
+            .iter()
+            .map(|a| (a.formula.clone(), a.phase))
+            .chain([
+                ("H+".to_owned(), Phase::Aqueous),
+                ("OH-".to_owned(), Phase::Aqueous),
+                ("H2O".to_owned(), Phase::Liquid),
+            ])
+            .filter_map(|(f, p)| merged.remove(&(f.clone(), format!("{p:?}"))).map(|n| amount(&f, p, n)))
+            .filter(|a| a.mol != 0.0)
+            .collect();
+        if back.iter().any(|a| a.mol < 0.0) {
+            return Err(LabError::Invalid("not enough water for the reaction".into()));
+        }
+        Ok(back)
+    }
+
+    pub(crate) fn ignite_precipitate(
+        &self,
+        b: &mut Bench,
+        paper: &str,
+        crucible: &str,
+        temperature_k: f64,
+        seconds: f64,
+        r: &mut StepResult,
+    ) -> Result<(), LabError> {
+        self.metallurgy()?;
+        nonnegative(seconds, "ignition time")?;
+        if finite(temperature_k, "ignition temperature")? < assay::MINIMUM_IGNITION_K {
+            return Err(LabError::Invalid("too cool to ignite to constant mass".into()));
+        }
+        let pot = self.vessel(b, crucible)?;
+        if pot.spec.kind != VesselKind::Crucible || !pot.inventory.is_empty() {
+            return Err(LabError::Invalid("ignite into a clean crucible".into()));
+        }
+        let p = self.vessel(b, paper)?.clone();
+        if p.spec.kind != VesselKind::FilterPaper {
+            return Err(LabError::Invalid("ignite the solids on a filter paper".into()));
+        }
+        let mix = self.chemistry.mixture(&p.inventory)?;
+        let mut exchange = BTreeMap::new();
+        let mut solids = Vec::new();
+        let hydroxide = self.chemistry.species("Fe(OH)3", Phase::Solid)?;
+        let mut ferric = 0.0;
+        for (s, n) in mix.amounts() {
+            if *s == hydroxide {
+                ferric += n.0;
+                continue;
+            }
+            match s.phase() {
+                chemifacta_core::species::Phase::Solid => {
+                    if *s == self.chemistry.species("C", Phase::Solid)? {
+                        // Carbon burns off with the paper.
+                        add(&mut exchange, "C", -n.0);
+                        continue;
+                    }
+                    solids.push((s.clone(), n.0));
+                }
+                _ => {
+                    // Retained liquor: water, ammonium chloride and free acid
+                    // or ammonia leave as vapour; anything else would stay.
+                    if !self.volatile(s)? {
+                        return Err(LabError::Invalid(
+                            "wash the precipitate before ignition".into(),
+                        ));
+                    }
+                    for (e, a) in s.formula().composition() {
+                        add(&mut exchange, e, -f64::from(*a) * n.0);
+                    }
+                }
+            }
+        }
+        if mix.total_charge().map_err(core_error)?.0.abs() > 1e-6 {
+            return Err(LabError::Invalid("charged residue on the paper".into()));
+        }
+        // 2 Fe(OH)3 -> Fe2O3 + 3 H2O(g)
+        add(&mut exchange, "H", -3.0 * ferric);
+        add(&mut exchange, "O", -1.5 * ferric);
+        let mut out = Vec::new();
+        for (s, n) in solids {
+            out.push(ChemicalAmount {
+                formula: crate::chemistry::formula_of(&s),
+                phase: Phase::Solid,
+                mol: n,
+            });
+        }
+        if ferric > 0.0 {
+            out.push(amount("Fe2O3", Phase::Solid, ferric / 2.0));
+        }
+        let mut cleared = p.clone();
+        cleared.inventory.clear();
+        b.vessels.insert(paper.into(), cleared);
+        let mut pot = self.vessel(b, crucible)?.clone();
+        pot.inventory = self.chemistry.normalize(&out)?;
+        b.vessels.insert(crucible.into(), pot);
+        let duration_s = seconds + COOLING_S;
+        r.warnings.push(Warning::Metallurgy(Box::new(MetallurgyEvaluation::Ignition {
+            ferric_hydroxide_mol: ferric,
+            temperature_k,
+            duration_s,
+            atmosphere_exchange_mol: exchange,
+        })));
+        self.advance(b, duration_s)
+    }
+
+    fn volatile(&self, s: &CoreSpecies) -> Result<bool, LabError> {
+        for (f, p) in [
+            ("H2O", Phase::Liquid),
+            ("H+", Phase::Aqueous),
+            ("OH-", Phase::Aqueous),
+            ("Cl-", Phase::Aqueous),
+            ("NH3", Phase::Aqueous),
+            ("NH4+", Phase::Aqueous),
+        ] {
+            if *s == self.chemistry.species(f, p)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    pub(crate) fn calculate_iron_fraction(
+        &self,
+        b: &Bench,
+        balance: &str,
+        residue_kg: f64,
+        sample_kg: f64,
+    ) -> Result<Measurement, LabError> {
+        self.metallurgy()?;
+        let i = b
+            .instruments
+            .get(balance)
+            .ok_or_else(|| LabError::MissingEquipment(balance.into()))?;
+        if i.kind != InstrumentKind::Balance {
+            return Err(LabError::Invalid("weighings need a balance".into()));
+        }
+        if !(residue_kg.is_finite() && residue_kg >= 0.0 && sample_kg.is_finite() && sample_kg > 0.0)
+        {
+            return Err(LabError::Invalid("weighings must be positive".into()));
+        }
+        let factor = assay::gravimetric_factor(&self.chemistry.elements).map_err(met)?;
+        let value = residue_kg * factor / sample_kg;
+        // Each mass is the difference of two readings (filled and tared).
+        let u = ((i.random_half_width / 3.0_f64.sqrt()).hypot(i.resolution / 12.0_f64.sqrt()))
+            .hypot(i.systematic_bias)
+            * 2.0_f64.sqrt();
+        let bound = 2.0 * (i.random_half_width + 0.5 * i.resolution + i.systematic_bias.abs());
+        let rel_u = (u / residue_kg.max(1e-300)).hypot(u / sample_kg);
+        let rel_bound = bound / residue_kg.max(1e-300) + bound / sample_kg;
+        Ok(Measurement {
+            vessel: CRUCIBLE.into(),
+            instrument: ANALYSIS.into(),
+            time_s: b.elapsed_s,
+            value,
+            unit: Unit::Fraction,
+            resolution: 0.0,
+            standard_uncertainty: value * rel_u,
+            maximum_error: value * rel_bound,
+            calibration: i.calibration,
+        })
+    }
+
+    /// Speciation of one vessel with the PHREEQC iron selection at 298.15 K.
+    pub(crate) fn iron_equilibrium(
+        &self,
+        b: &mut Bench,
+        id: &str,
+        r: &mut StepResult,
+    ) -> Result<(), LabError> {
+        let model = assay::model().map_err(met)?;
+        let mut v = self.vessel(b, id)?.clone();
+        v.equilibrium_ph = None;
+        let lookup = self.iron_species(model)?;
+        let mix = self.chemistry.mixture(&v.inventory)?;
+        let water = self.chemistry.species("H2O", Phase::Liquid)?;
+        let mut totals = Totals::default();
+        let mut inert = Vec::new();
+        let mut any_iron = false;
+        for (s, n) in mix.amounts() {
+            if *s == water {
+                totals.water_mol += n.0;
+            } else if let Some((nu, w)) = lookup.get(s) {
+                for (c, k) in nu {
+                    *totals.comps.entry(*c).or_insert(0.0) += k * n.0;
+                }
+                totals.water_mol += w * n.0;
+                any_iron = true;
+            } else if s.phase() == chemifacta_core::species::Phase::Solid {
+                inert.push(ChemicalAmount {
+                    formula: crate::chemistry::formula_of(s),
+                    phase: Phase::Solid,
+                    mol: n.0,
+                });
+            } else {
+                return Err(LabError::Invalid(format!(
+                    "{} is outside the iron assay solution model",
+                    crate::chemistry::formula_of(s)
+                )));
+            }
+        }
+        if !any_iron || totals.water_mol <= 0.0 || v.temperature_k != REFERENCE_K {
+            if v.temperature_k != REFERENCE_K {
+                r.warnings.push(Warning::EquilibriumOutsideRange {
+                    vessel: id.into(),
+                    temperature_k: v.temperature_k,
+                });
+            }
+            b.vessels.insert(id.into(), v);
+            return Ok(());
+        }
+        let s = model.speciate(&totals).map_err(met)?;
+        let mut inventory = vec![amount("H2O", Phase::Liquid, s.water_mol)];
+        for (f, n) in &s.aqueous {
+            inventory.push(amount(f, Phase::Aqueous, *n));
+        }
+        if s.ferric_hydroxide_mol > 0.0 {
+            inventory.push(amount("Fe(OH)3", Phase::Solid, s.ferric_hydroxide_mol));
+        }
+        inventory.extend(inert);
+        v.inventory = self.chemistry.normalize(&inventory)?;
+        v.equilibrium_ph = Some(s.ph);
+        b.vessels.insert(id.into(), v);
+        r.warnings.push(Warning::InstantEquilibriumNoKinetics);
+        r.warnings.push(Warning::IdealActivity);
+        if s.concentrated {
+            r.warnings.push(Warning::ConcentratedSolutionExtrapolation);
+        }
+        Ok(())
+    }
+
+    fn iron_species(
+        &self,
+        model: &assay::IronAqueousModel,
+    ) -> Result<BTreeMap<CoreSpecies, (Vec<(Comp, f64)>, f64)>, LabError> {
+        let mut out = BTreeMap::new();
+        for f in model.aqueous_formulas() {
+            let (nu, w) = model
+                .decompose(&f, "aq")
+                .ok_or_else(|| LabError::Chemistry(f.clone()))?;
+            out.insert(self.chemistry.species(&f, Phase::Aqueous)?, (nu, w));
+        }
+        let (nu, w) = model
+            .decompose("Fe(OH)3", "s")
+            .ok_or_else(|| LabError::Chemistry("Fe(OH)3".into()))?;
+        out.insert(self.chemistry.species("Fe(OH)3", Phase::Solid)?, (nu, w));
+        for f in ["OH-"] {
+            out.entry(self.chemistry.species(f, Phase::Aqueous)?)
+                .or_insert((vec![(Comp::H, -1.0)], 1.0));
+        }
+        Ok(out)
+    }
+}
+
+/// Weigh `mass_kg` of a lot into another container.
+pub fn sample(lab: &mut Lab, from: &str, to: &str, mass_kg: f64) -> Result<StepResult, LabError> {
+    lab.execute(Operation::SampleLot {
+        from: from.into(),
+        to: to.into(),
+        mass_kg,
+    })
+}
+
+/// Run the crucible furnace on the standard containers.
+pub fn fire(lab: &mut Lab, settings: FurnaceSettings) -> Result<StepResult, LabError> {
+    let packed = settings.atmosphere == FurnaceAtmosphere::Charcoal;
+    lab.execute(Operation::FireCrucible {
+        charge: CHARGE.into(),
+        pack: packed.then(|| PACK.into()),
+        product: PRODUCT.into(),
+        pack_residue: packed.then(|| PACK_RESIDUE.into()),
+        settings,
+    })
+}
+
+/// Run the retort on the standard containers.
+pub fn carbonize(lab: &mut Lab, settings: RetortSettings) -> Result<StepResult, LabError> {
+    lab.execute(Operation::CarbonizeInRetort {
+        charge: RETORT_CHARGE.into(),
+        coke: COKE.into(),
+        tar: TAR.into(),
+        liquor: LIQUOR.into(),
+        gas: GAS.into(),
+        settings,
+    })
+}
+
+/// The whole assay on the standard bench up to the ignited, weighed residue
+/// (helper for tests and scripted runs; players run the steps).
+pub fn assay_steps(acid_m3: f64, ammonia_m3: f64) -> Vec<Operation> {
+    vec![
+        Operation::DigestInAcid {
+            sample: ASSAY_SAMPLE.into(),
+            acid: ACID.into(),
+            beaker: BEAKER.into(),
+            acid_m3,
+            seconds: 3600.0,
+        },
+        Operation::Filter {
+            from: BEAKER.into(),
+            filtrate: FILTRATE.into(),
+            paper: RESIDUE_PAPER.into(),
+        },
+        Operation::Transfer {
+            from: AMMONIA.into(),
+            to: FILTRATE.into(),
+            fraction: ammonia_m3 / AMMONIA_STOCK_M3,
+            selection: Selection::Liquid,
+        },
+        Operation::Filter {
+            from: FILTRATE.into(),
+            filtrate: WASTE.into(),
+            paper: PRECIPITATE_PAPER.into(),
+        },
+        Operation::IgnitePrecipitate {
+            paper: PRECIPITATE_PAPER.into(),
+            crucible: CRUCIBLE.into(),
+            temperature_k: 1173.15,
+            seconds: 1800.0,
+        },
+        Operation::Measure {
+            vessel: CRUCIBLE.into(),
+            instrument: BALANCE.into(),
+            tare_kg: VesselSpec::beaker(3e-5).tare_kg,
+        },
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn times_follow_inputs() {
+        let op = Operation::DigestInAcid {
+            sample: "a".into(),
+            acid: "b".into(),
+            beaker: "c".into(),
+            acid_m3: 1e-5,
+            seconds: 1200.0,
+        };
+        assert_eq!(operation_seconds(&op), Some(1200.0));
+        assert_eq!(operation_seconds(&Operation::Mix { vessel: "x".into() }), None);
+    }
+}
