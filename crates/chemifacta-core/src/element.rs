@@ -37,7 +37,7 @@ pub struct ElementTable {
     pub source: String,
     pub accessed: String,
     pub license_note: String,
-    elements: BTreeMap<String, Element>,
+    elements: std::sync::Arc<BTreeMap<String, Element>>,
 }
 
 #[derive(Deserialize)]
@@ -122,13 +122,19 @@ impl ElementTable {
             source: doc.source,
             accessed: doc.accessed,
             license_note: doc.license_note,
-            elements,
+            elements: std::sync::Arc::new(elements),
         })
     }
 
     /// Embedded at build time, parsed as TOML at runtime; no network or global state.
     pub fn builtin() -> Result<Self, ElementDataError> {
-        Self::from_toml(include_str!("../../../data/elements.toml"))
+        static BUILTIN: std::sync::OnceLock<ElementTable> = std::sync::OnceLock::new();
+        if let Some(table) = BUILTIN.get() {
+            return Ok(table.clone());
+        }
+        let table = Self::from_toml(include_str!("../../../data/elements.toml"))?;
+        let _ = BUILTIN.set(table.clone());
+        Ok(table)
     }
 
     pub fn get(&self, symbol: &str) -> Option<&Element> {

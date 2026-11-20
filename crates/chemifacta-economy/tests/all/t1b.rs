@@ -228,15 +228,30 @@ fn a_flooded_road_is_avoided_and_a_late_factory_pays_what_an_early_one_pays() {
             feed(&early.runtime, a, material),
             feed(&late.runtime, b, material),
         );
-        assert_eq!(old.route.request, new.route.request, "{material:?}");
+        // PERF3 2-A: the old works keeps its daily recipe while the source
+        // stays within the recipe tolerance (0.1 % of the NaCl basis), so its
+        // lot may differ from today's new quote by that much; the trip is
+        // the same.
+        let (o, n) = (&old.route.request, &new.route.request);
+        assert_eq!(
+            (o.from, o.to, &o.cargo, o.metric),
+            (n.from, n.to, &n.cargo, n.metric),
+            "{material:?}"
+        );
+        let (a_g, b_g) = (o.amount.0 as f64, n.amount.0 as f64);
+        assert!(
+            (a_g - b_g).abs() <= 1e-3 * a_g.max(b_g),
+            "{material:?}: {a_g} g / {b_g} g"
+        );
         if old.route.request.from == old.route.request.to {
             continue;
         }
-        let (early_cost, early_links) = early.route(&old.route.request);
-        let (late_cost, late_links) = late.route(&new.route.request);
+        // Both maps route the same lot over the same links at the same fare.
+        let (early_cost, early_links) = early.route(o);
+        let (late_cost, late_links) = late.route(o);
         assert_eq!(early_cost, late_cost, "{material:?}");
         assert_eq!(early_links, late_links, "{material:?}");
-        assert_eq!(new.route.cost_microcredits, late_cost, "{material:?}");
+        assert_eq!(new.route.cost_microcredits, late.route(n).0, "{material:?}");
     }
     // The next day both order every port's lot, over the same links at the
     // same fare.

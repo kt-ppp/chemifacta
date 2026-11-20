@@ -528,15 +528,25 @@ fn evaporate_stage(
             let mut lo = 0.0;
             let mut hi = dw;
             let mut best = (state_stream.clone(), aw, ionic, warnings.clone());
-            for _ in 0..24 {
-                let mid = 0.5 * (lo + hi);
-                if let Ok((s_m, aw_m, i_m, _, w_m)) =
-                    remove_water_at(model, &state_stream, mid, climate.ambient_temperature_k)
-                {
-                    lo = mid;
-                    best = (s_m, aw_m, i_m, w_m);
-                } else {
-                    hi = mid;
+            let skip_bisect = ionic >= BRINE_IONIC_STRENGTH_CUTOFF_MOL_PER_KG - 1e-6
+                && remove_water_at(
+                    model,
+                    &state_stream,
+                    dw * 0.5_f64.powi(24),
+                    climate.ambient_temperature_k,
+                )
+                .is_err();
+            if !skip_bisect {
+                for _ in 0..24 {
+                    let mid = 0.5 * (lo + hi);
+                    if let Ok((s_m, aw_m, i_m, _, w_m)) =
+                        remove_water_at(model, &state_stream, mid, climate.ambient_temperature_k)
+                    {
+                        lo = mid;
+                        best = (s_m, aw_m, i_m, w_m);
+                    } else {
+                        hi = mid;
+                    }
                 }
             }
             if lo > 0.0 {
@@ -593,15 +603,25 @@ fn evaporate_stage(
             let mut lo = 0.0;
             let mut hi = pan_target_kg_s;
             let mut best = (s_0, aw_0, i_0, w_0);
-            for _ in 0..26 {
-                let mid = 0.5 * (lo + hi);
-                if let Ok((s_m, aw_m, i_m, _, w_m)) =
-                    remove_water_at(model, &state_stream, mid, pan_temp)
-                {
-                    lo = mid;
-                    best = (s_m, aw_m, i_m, w_m);
-                } else {
-                    hi = mid;
+            let skip_bisect = i_0 >= BRINE_IONIC_STRENGTH_CUTOFF_MOL_PER_KG - 1e-6
+                && remove_water_at(
+                    model,
+                    &state_stream,
+                    pan_target_kg_s * 0.5_f64.powi(26),
+                    pan_temp,
+                )
+                .is_err();
+            if !skip_bisect {
+                for _ in 0..26 {
+                    let mid = 0.5 * (lo + hi);
+                    if let Ok((s_m, aw_m, i_m, _, w_m)) =
+                        remove_water_at(model, &state_stream, mid, pan_temp)
+                    {
+                        lo = mid;
+                        best = (s_m, aw_m, i_m, w_m);
+                    } else {
+                        hi = mid;
+                    }
                 }
             }
             evap_pan = lo;

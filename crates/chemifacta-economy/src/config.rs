@@ -78,7 +78,13 @@ pub struct OrderDefinition {
 
 impl EconomyConfig {
     pub fn bundled() -> Result<Self, EconomyError> {
-        Self::from_toml(include_str!("../../../data/economy/config.toml"))
+        static BUNDLED: std::sync::OnceLock<EconomyConfig> = std::sync::OnceLock::new();
+        if let Some(config) = BUNDLED.get() {
+            return Ok(config.clone());
+        }
+        let config = Self::from_toml(include_str!("../../../data/economy/config.toml"))?;
+        let _ = BUNDLED.set(config.clone());
+        Ok(config)
     }
 
     pub fn from_toml(text: &str) -> Result<Self, EconomyError> {

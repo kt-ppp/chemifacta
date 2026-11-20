@@ -24,7 +24,9 @@
 use super::{
     REFERENCE_K, RecoveryError, chemistry,
     lime::{self, LimeStageConditions, Liquid},
-    preheater::{Constants, PreheaterStage, System, at_h, solve_h_hint, speciate_liquor_hint},
+    preheater::{
+        Constants, HINT_BRACKET, PreheaterStage, System, at_h, solve_h_near, speciate_liquor_near,
+    },
 };
 use crate::{
     brine_data::{BrineDatabase, CompiledConstant},
@@ -38,6 +40,18 @@ const SOLVENT_HEAT_CAP_J_PER_KG_K: f64 = 4184.0;
 const NEWTON_MAX_ITERS: usize = 24;
 const NEWTON_TOL: f64 = 1e-11;
 const OUTER_MAX_ITERS: usize = 24;
+/// PERF3 2-B [numerical method]: the stage Newton re-solves the lime tanks
+/// (`lime::solve_tanks`, most of a column's time) only when the dissolution
+/// box's inputs (the pre-heater outlet liquid and the vapour rising into the
+/// box) moved by more than this relative share since its last full solve;
+/// in between the consumed lime is held and the box's mass and enthalpy are
+/// still balanced. A column is accepted only with a fresh full solve.
+const LIME_HOLD_TOLERANCE: f64 = 1e-5;
+/// PERF3 2-C [numerical method]: the Jacobian's differenced states lie a
+/// step of 1e-7 from the evaluated state, so their pH solves start from
+/// this bracket around its root (the usual one if the root is outside):
+/// the same 1e-13 in fewer steps.
+const JACOBIAN_BRACKET: f64 = 1e-5;
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct ColumnInput {
@@ -350,7 +364,40 @@ impl<'a> ThermalProps<'a> {
         water_molar_kg: f64,
         hint_log_h: Option<f64>,
     ) -> Result<(f64, f64, f64), RecoveryError> {
-        let spec = speciate_liquor_hint(
+        self.h_liquid_near(
+            n,
+            c,
+            ca,
+            strong_spectator,
+            oxygen,
+            t_k,
+            k,
+            solid_lime,
+            solid_calcite,
+            water_molar_kg,
+            hint_log_h,
+            HINT_BRACKET,
+        )
+    }
+
+    /// [`Self::h_liquid_hint`] whose pH solves start from `hint ± width`.
+    #[allow(clippy::too_many_arguments)]
+    fn h_liquid_near(
+        &self,
+        n: f64,
+        c: f64,
+        ca: f64,
+        strong_spectator: f64,
+        oxygen: f64,
+        t_k: f64,
+        k: &Constants,
+        solid_lime: f64,
+        solid_calcite: f64,
+        water_molar_kg: f64,
+        hint_log_h: Option<f64>,
+        width: f64,
+    ) -> Result<(f64, f64, f64), RecoveryError> {
+        let spec = speciate_liquor_near(
             n,
             c,
             strong_spectator + 2.0 * ca,
@@ -358,6 +405,7 @@ impl<'a> ThermalProps<'a> {
             k,
             water_molar_kg,
             hint_log_h,
+            width,
         )?;
         let h_l = self.h_species(&self.h2o_l, t_k)?;
         let mut h = spec.water * h_l
@@ -388,6 +436,30 @@ fn stage_equilibrium_hint(
     g_mol: f64,
     hint_log_h: Option<f64>,
 ) -> Result<(f64, f64, f64), RecoveryError> {
+    stage_equilibrium_near(
+        n_tot,
+        c_tot,
+        strong_eff,
+        w_kg,
+        k,
+        g_mol,
+        hint_log_h,
+        HINT_BRACKET,
+    )
+}
+
+/// [`stage_equilibrium_hint`] whose pH solve starts from `hint ± width`.
+#[allow(clippy::too_many_arguments)]
+fn stage_equilibrium_near(
+    n_tot: f64,
+    c_tot: f64,
+    strong_eff: f64,
+    w_kg: f64,
+    k: &Constants,
+    g_mol: f64,
+    hint_log_h: Option<f64>,
+    width: f64,
+) -> Result<(f64, f64, f64), RecoveryError> {
     if g_mol <= 0.0 {
         return Ok((0.0, 0.0, -7.0));
     }
@@ -397,7 +469,7 @@ fn stage_equilibrium_hint(
         strong: strong_eff,
         water_kg: w_kg,
     };
-    let (h, log_h) = solve_h_hint(&sys, k, g_mol, hint_log_h)?;
+    let (h, log_h) = solve_h_near(&sys, k, g_mol, hint_log_h, width)?;
     let (_, _, x_n, x_c) = at_h(&sys, k, h, g_mol);
     Ok((x_n, x_c, log_h))
 }
@@ -1316,7 +1388,7 @@ fn finish_stage_residual(
     x_n_x_c: Option<(f64, f64)>,
     hint_log_h_eq: Option<f64>,
     cool_active: bool,
-) -> Result<[f64; 7], RecoveryError> {
+) -> Result<([f64; 7], (f64, f64)), RecoveryError> {
     let t_j = u_cur.t.clamp(REFERENCE_K, spec.temperature_k);
     let r_n = u_cur.ln + u_cur.vn - (liq_in.ln + vn_in);
     let r_c = u_cur.lc + u_cur.vc - (liq_in.lc + vc_in);
@@ -1324,7 +1396,7 @@ fn finish_stage_residual(
     let (x_n, x_c) = match x_n_x_c {
         Some(v) => v,
         None => {
-            let (xn, xc, _) = stage_equilibrium_hint(
+            let (xn, xc, _) = stage_equilibrium_near(
                 (u_cur.ln + u_cur.vn).max(0.0),
                 (u_cur.lc + u_cur.vc).max(0.0),
                 strong_spectator + 2.0 * liq_in.ca,
@@ -1332,6 +1404,7 @@ fn finish_stage_residual(
                 k_j,
                 u_cur.g.max(1e-14 * scale),
                 hint_log_h_eq,
+                JACOBIAN_BRACKET,
             )?;
             (xn, xc)
         }
@@ -1376,7 +1449,7 @@ fn finish_stage_residual(
     } else {
         u_cur.g
     };
-    Ok([r_n, r_c, r_o, r_vn, r_vc, r_h, r_t])
+    Ok(([r_n, r_c, r_o, r_vn, r_vc, r_h, r_t], (x_n, x_c)))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1683,16 +1756,44 @@ fn solve_at_g_bot(
     let mut best_diss = diss;
     let mut best_qc = 0.0;
     let mut best_norm = f64::INFINITY;
-    for _ in 0..NEWTON_MAX_ITERS {
+    // PERF3 2-B: the dissolution inputs of the last full lime solve.
+    let mut lime_basis: Option<[f64; 8]> = None;
+    let held = |basis: &[f64; 8], x: &[f64; 8]| {
+        basis.iter().zip(x).enumerate().all(|(i, (b, v))| {
+            // Amounts (N, C, O of the liquid; NH3, CO2, steam of the vapour)
+            // at least against a millionth of the column's water; T in K.
+            let floor = if i == 3 || i == 7 { 0.0 } else { 1e-6 * scale };
+            (v - b).abs() <= LIME_HOLD_TOLERANCE * b.abs().max(floor)
+        })
+    };
+    let mut newton_steps = 0;
+    while newton_steps < NEWTON_MAX_ITERS {
+        let mut fresh = true;
         if spec.has_dissolution {
             let (pn, pc, pox, pt) = if np > 0 {
                 (u[np - 1].ln, u[np - 1].lc, u[np - 1].ox, u[np - 1].t)
             } else {
                 (inp.n_in, inp.c_in, inp.oxygen_liq_in, REFERENCE_K)
             };
+            let x = [pn, pc, pox, pt, u[np].vn, u[np].vc, u[np].g, u[np].t];
+            fresh = !lime_basis.as_ref().is_some_and(|b| held(b, &x));
             diss = solve_dissolution(
-                tp, inp, spec, pn, pc, pox, pt, u[np].vn, u[np].vc, u[np].g, u[np].t, None,
+                tp,
+                inp,
+                spec,
+                pn,
+                pc,
+                pox,
+                pt,
+                u[np].vn,
+                u[np].vc,
+                u[np].g,
+                u[np].t,
+                (!fresh).then_some(diss.consumed_lime),
             )?;
+            if fresh {
+                lime_basis = Some(x);
+            }
         }
 
         let mut evals: Vec<StageEval> = Vec::with_capacity(m);
@@ -1736,9 +1837,16 @@ fn solve_at_g_bot(
             best_qc = q_cool_stages;
         }
         if cur_norm <= NEWTON_TOL {
-            converged = true;
-            break;
+            if fresh {
+                converged = true;
+                break;
+            }
+            // Converged on a held lime: solve the tanks at this state and
+            // test again (not a Newton step).
+            lime_basis = None;
+            continue;
         }
+        newton_steps += 1;
 
         let eps = 1e-7;
         let t_fd_step = |t_val: f64| -> f64 {
@@ -1765,6 +1873,11 @@ fn solve_at_g_bot(
                 Some(nx) => (nx.vn, nx.vc),
                 None => (0.0, 0.0),
             };
+            // PERF3 2-C: V_N and L_N (V_C and L_C) perturb the same stage
+            // totals of the vapour-liquid equilibrium; the liquid columns
+            // reuse the vapour columns' equilibrium of an equal step (their
+            // only other effect, the liquid water mass, is not differenced).
+            let mut shared_eq: [Option<(f64, (f64, f64))>; 2] = [None, None];
             for col in 0..7 {
                 let h_step = if col == 6 {
                     t_fd_step(u[j].t)
@@ -1783,7 +1896,7 @@ fn solve_at_g_bot(
                     } else if col == 6 {
                         let t_p = pert.t.clamp(REFERENCE_K, spec.temperature_k);
                         let kp = tp.constants_at(t_p)?;
-                        let (h_p, w_p, _) = tp.h_liquid_hint(
+                        let (h_p, w_p, _) = tp.h_liquid_near(
                             pert.ln,
                             pert.lc,
                             ev.liq_in.ca,
@@ -1795,12 +1908,13 @@ fn solve_at_g_bot(
                             ev.liq_in.solid_calcite,
                             mw,
                             Some(ev.log_h_liq),
+                            JACOBIAN_BRACKET,
                         )?;
                         dh_l_du[j][3] = (h_p - ev.h_l_j) / h_step;
                         (kp, (h_p, w_p), None)
                     } else {
                         let t_p = pert.t.clamp(REFERENCE_K, spec.temperature_k);
-                        let (h_p, w_p, _) = tp.h_liquid_hint(
+                        let (h_p, w_p, _) = tp.h_liquid_near(
                             pert.ln,
                             pert.lc,
                             ev.liq_in.ca,
@@ -1812,11 +1926,21 @@ fn solve_at_g_bot(
                             ev.liq_in.solid_calcite,
                             mw,
                             Some(ev.log_h_liq),
+                            JACOBIAN_BRACKET,
                         )?;
                         dh_l_du[j][col - 3] = (h_p - ev.h_l_j) / h_step;
-                        (ev.k_j, (h_p, w_p), None)
+                        let shared = match col {
+                            3 => shared_eq[0],
+                            4 => shared_eq[1],
+                            _ => None,
+                        };
+                        (
+                            ev.k_j,
+                            (h_p, w_p),
+                            shared.filter(|(h, _)| *h == h_step).map(|(_, eq)| eq),
+                        )
                     };
-                    finish_stage_residual(
+                    let (rp, eq) = finish_stage_residual(
                         tp,
                         spec,
                         scale,
@@ -1838,7 +1962,11 @@ fn solve_at_g_bot(
                         cached_eq,
                         Some(ev.log_h_eq),
                         ev.cool_active,
-                    )?
+                    )?;
+                    if col < 2 {
+                        shared_eq[col] = Some((h_step, eq));
+                    }
+                    rp
                 } else {
                     eval_stage_residual(
                         tp,
@@ -1999,6 +2127,7 @@ fn solve_at_g_bot(
                                 Some(ev.log_h_eq),
                                 ev.cool_active,
                             )?
+                            .0
                         } else {
                             eval_stage_residual(
                                 tp,

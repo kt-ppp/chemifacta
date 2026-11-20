@@ -248,6 +248,36 @@ fn design_from_stock(
             )
         })
         .collect();
+    let (charge, uncertainty, absolute_charge) = raw_charge(&raw)?;
+    let model = process_model()?;
+    // Environmental transfers quantize individual ionic masses repeatedly.
+    // Carry their measured residual only within the core's existing 2e-9
+    // relative conservation precision; reject a macroscopically charged feed.
+    ensure(
+        charge.abs() <= uncertainty + 2e-9 * absolute_charge,
+        &format!(
+            "raw brine charge exceeds constituent/boundary precision: {charge} C, bound {} C",
+            uncertainty + 2e-9 * absolute_charge
+        ),
+    )?;
+    let uncertainty = uncertainty + charge.abs();
+    let d = BrinePurificationDesign {
+        dissolved_salt: false,
+        impurities_kg_per_kg_nacl,
+        extra_components_kg_per_kg_nacl,
+        charge_uncertainty_c_per_mol_nacl: uncertainty
+            / (na as f64 / 1e9 / model.molar_mass("NaCl")?),
+        conditions,
+    };
+    d.validate()?;
+    Ok(d)
+}
+
+/// The signed boundary charge (C) of a neutral-represented raw brine stock,
+/// the ug precision of its ionic constituents (C) and its absolute ionic
+/// charge (C): `design_from_stock` accepts `|charge| <= precision + 2e-9 *
+/// absolute`.
+fn raw_charge(raw: &Stock) -> Result<(f64, f64, f64)> {
     let model = process_model()?;
     let mut uncertainty = 0.0;
     let mut charge = 0.0;
@@ -282,27 +312,7 @@ fn design_from_stock(
         .iter()
         .map(|(s, n)| s.formula().charge_number().unsigned_abs() as f64 * n.0 * 96485.33212)
         .sum::<f64>();
-    // Environmental transfers quantize individual ionic masses repeatedly.
-    // Carry their measured residual only within the core's existing 2e-9
-    // relative conservation precision; reject a macroscopically charged feed.
-    ensure(
-        charge.abs() <= uncertainty + 2e-9 * absolute_charge,
-        &format!(
-            "raw brine charge exceeds constituent/boundary precision: {charge} C, bound {} C",
-            uncertainty + 2e-9 * absolute_charge
-        ),
-    )?;
-    uncertainty += charge.abs();
-    let d = BrinePurificationDesign {
-        dissolved_salt: false,
-        impurities_kg_per_kg_nacl,
-        extra_components_kg_per_kg_nacl,
-        charge_uncertainty_c_per_mol_nacl: uncertainty
-            / (na as f64 / 1e9 / model.molar_mass("NaCl")?),
-        conditions,
-    };
-    d.validate()?;
-    Ok(d)
+    Ok((charge, uncertainty, absolute_charge))
 }
 
 /// LOC2: Brine purification design built solely from the latest dissolved-salt
@@ -593,23 +603,30 @@ impl RegionalIndustry {
             {
                 continue;
             }
+            // PERF3 2-A: a kept recipe's lot no longer carries the held
+            // stock's share of its residual charge (PROC5b.1 C1), so the
+            // charge the arriving lots carry within their ug precision builds
+            // up. Re-solve once it is half the precision the design accepts.
+            let (q, precision, absolute) = raw_charge(&neutral_brine_stock(&f.feeds[raw].stock)?)?;
+            let charge_drift = q.abs() > 0.5 * (precision + 2e-9 * absolute);
             let mut actual = design_from_stock(&f.feeds[raw].stock, current.conditions)?;
             actual.dissolved_salt = current.dissolved_salt;
             // Integer boundary inventories quantize each constituent separately.
             // Keep the current recipe while the held composition differs only
-            // by that accumulated ug rounding; all residual stock stays owned.
-            // A chemical change (including mixing legacy pure salt) is solved.
+            // by that accumulated ug rounding or, PERF3 2-A, by no more than
+            // `RECIPE_TOLERANCE` (of 1 kg per kg NaCl or of the ratio); all
+            // residual stock stays owned. A chemical change (including mixing
+            // legacy pure salt) or a surplus over one day's tolerance is solved.
             let na = mass(&f.feeds[raw].stock)? as f64;
             let rounding = 16.0 * (f.produced_days + 2) as f64 + 64.0 * f64::EPSILON * na;
+            let ratio = |m: &BTreeMap<String, f64>, k: &str| m.get(k).copied().unwrap_or(0.0);
             let chemical_change = actual.impurities_kg_per_kg_nacl.iter().any(|(k, v)| {
-                (v - current
-                    .impurities_kg_per_kg_nacl
-                    .get(k)
-                    .copied()
-                    .unwrap_or(0.0))
-                .abs()
-                    * na
-                    > rounding
+                recipe_changed(
+                    *v,
+                    ratio(&current.impurities_kg_per_kg_nacl, k),
+                    na,
+                    rounding,
+                )
             });
             let chemical_change = chemical_change
                 || actual
@@ -617,19 +634,34 @@ impl RegionalIndustry {
                     .iter()
                     .chain(current.extra_components_kg_per_kg_nacl.iter())
                     .any(|(k, _)| {
-                        (actual
-                            .extra_components_kg_per_kg_nacl
-                            .get(k)
-                            .copied()
-                            .unwrap_or(0.0)
-                            - current
-                                .extra_components_kg_per_kg_nacl
-                                .get(k)
-                                .copied()
-                                .unwrap_or(0.0))
-                        .abs()
-                            * na
-                            > rounding
+                        recipe_changed(
+                            ratio(&actual.extra_components_kg_per_kg_nacl, k),
+                            ratio(&current.extra_components_kg_per_kg_nacl, k),
+                            na,
+                            rounding,
+                        )
+                    });
+            // PERF3 2-A: the surplus the port collects beyond the recipe stays
+            // within one day's tolerance (`recipe_surplus_exceeded`).
+            let nacl = Chemical::new("NaCl", Phase::Aqueous)?;
+            let held_nacl = neutral_brine_stock(&f.feeds[raw].stock)?.mass(&nacl).0 as f64;
+            let daily_nacl = neutral_brine_stock(&f.feeds[raw].daily_stock)?
+                .mass(&nacl)
+                .0 as f64;
+            let surplus = daily_nacl > 0.0
+                && actual
+                    .impurities_kg_per_kg_nacl
+                    .keys()
+                    .chain(actual.extra_components_kg_per_kg_nacl.keys())
+                    .any(|k| {
+                        let (held, recipe) = match actual.impurities_kg_per_kg_nacl.get(k) {
+                            Some(&v) => (v, ratio(&current.impurities_kg_per_kg_nacl, k)),
+                            None => (
+                                ratio(&actual.extra_components_kg_per_kg_nacl, k),
+                                ratio(&current.extra_components_kg_per_kg_nacl, k),
+                            ),
+                        };
+                        recipe_surplus_exceeded(held, recipe, held_nacl, daily_nacl, rounding)
                     });
             // A disappearing trace constituent must never make an otherwise
             // stocked batch wait for an obsolete recipe. Re-solve its actual
@@ -642,7 +674,7 @@ impl RegionalIndustry {
             // integer-boundary residual (see `lot_overshoots_residual`).
             let overshoot =
                 lot_overshoots_residual(&f.feeds[raw].stock, &f.feeds[raw].daily_stock)?;
-            if chemical_change || trace_shortage || overshoot {
+            if chemical_change || surplus || charge_drift || trace_shortage || overshoot {
                 f.brine_purification = Some(actual);
                 changed.push(id);
             }
@@ -657,6 +689,9 @@ impl RegionalIndustry {
         region: &Region,
         ids: &[u64],
     ) -> Result<()> {
+        if ids.is_empty() {
+            return Ok(());
+        }
         let model = process_model()?;
         let ratings = CapacitySettings::bundled()?;
         let costs = bundled_costs()?;

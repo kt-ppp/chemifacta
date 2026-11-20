@@ -144,6 +144,10 @@ const HORSEPOWER_HOUR_J: f64 = 745.699_871_582_270_2 * 3600.0;
 pub const METRIC_HORSEPOWER_HOUR_J: f64 = 75.0 * 9.806_65 * 3600.0;
 impl FuelData {
     pub fn builtin() -> Result<Self, ProcessError> {
+        static BUILTIN: std::sync::OnceLock<FuelData> = std::sync::OnceLock::new();
+        if let Some(d) = BUILTIN.get() {
+            return Ok(d.clone());
+        }
         let d: Self =
             toml::from_str(include_str!("../../../data/process/fuel.toml")).map_err(chemistry)?;
         require(
@@ -153,6 +157,7 @@ impl FuelData {
             "fuel data provenance",
         )?;
         d.validate()?;
+        let _ = BUILTIN.set(d.clone());
         Ok(d)
     }
     pub fn validate(&self) -> Result<(), ProcessError> {
@@ -1408,7 +1413,16 @@ impl SodaSettings {
         // Immutable exact-input cache only. A full model/data key prevents a
         // different parameter table from reusing a result. No rounded assay,
         // regional time or previous solver guess changes the chemistry.
-        type Entry = (String, (Flowsheet, SteadyState, SodaMetrics));
+        #[derive(Clone, PartialEq)]
+        struct CacheKey {
+            head: String,
+            elements: chemifacta_core::element::ElementTable,
+            pitzer: chemifacta_core::pitzer::PitzerDatabase,
+            thermochemistry: Option<chemifacta_core::high_temperature::HighTemperatureDatabase>,
+            sulfuric: Option<String>,
+            equilibrium_data: chemifacta_core::brine_data::BrineDatabase,
+        }
+        type Entry = (CacheKey, (Flowsheet, SteadyState, SodaMetrics));
         static CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::VecDeque<Entry>>> =
             std::sync::OnceLock::new();
         let cache = CACHE.get_or_init(Default::default);
@@ -1420,15 +1434,14 @@ impl SodaSettings {
         } else {
             self.clone()
         };
-        let key = format!(
-            "{key_settings:?}|{route:?}|{fuel:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
-            model.parameters,
-            model.elements,
-            model.pitzer,
-            model.thermochemistry,
-            model.sulfuric,
-            model.equilibrium_data
-        );
+        let key = CacheKey {
+            head: format!("{key_settings:?}|{route:?}|{fuel:?}|{:?}", model.parameters),
+            elements: model.elements.clone(),
+            pitzer: model.pitzer.clone(),
+            thermochemistry: model.thermochemistry.clone(),
+            sulfuric: model.sulfuric.as_ref().map(|s| format!("{s:?}")),
+            equilibrium_data: model.equilibrium_data.clone(),
+        };
         {
             let mut entries = cache
                 .lock()
@@ -1555,7 +1568,7 @@ impl SodaSettings {
             .lock()
             .map_err(|_| ProcessError::Invalid("process cache poisoned".into()))?;
         entries.push_front((key, result.clone()));
-        entries.truncate(32);
+        entries.truncate(64);
         Ok(result)
     }
 }

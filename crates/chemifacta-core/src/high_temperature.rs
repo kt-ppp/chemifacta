@@ -285,10 +285,16 @@ struct Row {
 
 impl HighTemperatureDatabase {
     pub fn builtin() -> Result<Self, HighTemperatureError> {
-        Self::from_toml(
+        static BUILTIN: std::sync::OnceLock<HighTemperatureDatabase> = std::sync::OnceLock::new();
+        if let Some(db) = BUILTIN.get() {
+            return Ok(db.clone());
+        }
+        let db = Self::from_toml(
             include_str!("../../../data/m12a-thermo.toml"),
             &ThermoDatabase::builtin()?,
-        )
+        )?;
+        let _ = BUILTIN.set(db.clone());
+        Ok(db)
     }
 
     /// Add profiles and new species to a reference dataset without altering it.

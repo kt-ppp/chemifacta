@@ -369,7 +369,6 @@ impl AmmoniaRecoveryModel {
         // Pure deterministic memoization of recent coupled pre-heater evaluations:
         // avoids re-solving identical mother-liquor feeds across flowsheet tear
         // iterations when only downstream kiln recycle changes.
-        use std::cell::RefCell;
         type PreheatKey = (
             Mixture,
             LimeChemistry,
@@ -378,9 +377,8 @@ impl AmmoniaRecoveryModel {
             Option<u64>,
             [u64; 2],
         );
-        thread_local! {
-            static PREHEAT_CACHE: RefCell<Vec<(PreheatKey, Preheated)>> = const { RefCell::new(Vec::new()) };
-        }
+        static PREHEAT_CACHE: std::sync::Mutex<Vec<(PreheatKey, Preheated)>> =
+            std::sync::Mutex::new(Vec::new());
         let key: PreheatKey = (
             liquor.clone(),
             self.lime,
@@ -389,22 +387,20 @@ impl AmmoniaRecoveryModel {
             self.preheater_efficiency.map(f64::to_bits),
             self.lime_kinetic_scales.map(f64::to_bits),
         );
-        if let Some(hit) = PREHEAT_CACHE.with(|c| {
-            c.borrow()
-                .iter()
-                .find(|(k, _)| k == &key)
-                .map(|(_, v)| v.clone())
-        }) {
+        if let Some(hit) = PREHEAT_CACHE
+            .lock()
+            .ok()
+            .and_then(|c| c.iter().find(|(k, _)| k == &key).map(|(_, v)| v.clone()))
+        {
             return Ok(hit);
         }
         let res = self.preheat_with_lime_ratio_uncached(liquor, lime_ratio, conditions)?;
-        PREHEAT_CACHE.with(|c| {
-            let mut cache = c.borrow_mut();
-            if cache.len() >= 16 {
+        if let Ok(mut cache) = PREHEAT_CACHE.lock() {
+            if cache.len() >= 32 {
                 cache.remove(0);
             }
             cache.push((key, res.clone()));
-        });
+        }
         Ok(res)
     }
 

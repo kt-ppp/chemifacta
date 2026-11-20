@@ -1241,6 +1241,47 @@ struct Cost {
     /// made), and the wet salt the soda works drew from its warehouses.
     saltworks: Option<(f64, f64)>,
     own_salt_kg: f64,
+    /// PERF3b: measured days on which a soda works' (or own saltworks')
+    /// daily recipe changed (the re-solves), the limestone of the produced
+    /// days' lots (kg), and the produced lots' Na2CO3 and total mass (kg)
+    /// (and the own saltworks' NaCl and total salt, kg).
+    resolved_days: u64,
+    saltworks_resolved_days: u64,
+    limestone_kg: f64,
+    product_na2co3_kg: f64,
+    product_lot_kg: f64,
+    salt_nacl_kg: f64,
+    salt_lot_kg: f64,
+}
+
+type Stock = chemifacta_environment::Stock;
+
+/// PERF3b: a works' daily recipe (its rated product and every daily lot).
+fn recipe_of(world: &World, region: RegionNumber, id: u64) -> (u64, Vec<Stock>) {
+    let f = &world.region(region).unwrap().industry().factories()[&id];
+    (
+        f.product_kg_per_day.to_bits(),
+        f.feeds
+            .iter()
+            .map(|p| p.daily_stock.clone())
+            .chain(f.outputs.values().cloned())
+            .collect(),
+    )
+}
+
+/// PERF3b: the mass (kg) of `formula` (any phase) and the total mass (kg)
+/// of a stock.
+fn share_kg(stock: &Stock, formula: &str) -> (f64, f64) {
+    let canonical =
+        chemifacta_environment::Chemical::new(formula, chemifacta_environment::Phase::Solid)
+            .unwrap();
+    let part = stock
+        .entries()
+        .iter()
+        .filter(|(c, _)| c.formula() == canonical.formula())
+        .map(|(_, m)| m.0 as f64 / 1e9)
+        .sum();
+    (part, stock.total().unwrap().0 as f64 / 1e9)
 }
 
 /// SALT1b-3: `count` own saltworks (PILOT `factor`) at the shore's site of a
@@ -1547,12 +1588,37 @@ fn measure_cost(
     let mut freight = 0i64;
     for _ in 0..days {
         let held = saltworks_held(&world, region, &saltworks);
+        let recipes: Vec<_> = ids
+            .iter()
+            .map(|&id| recipe_of(&world, region, id))
+            .collect();
+        let salt_recipes: Vec<_> = saltworks
+            .iter()
+            .map(|&id| recipe_of(&world, region, id))
+            .collect();
         let report = world.advance_day().map_err(|e| e.to_string())?;
+        if ids
+            .iter()
+            .zip(&recipes)
+            .any(|(&id, r)| recipe_of(&world, region, id) != *r)
+        {
+            out.resolved_days += 1;
+        }
+        if saltworks
+            .iter()
+            .zip(&salt_recipes)
+            .any(|(&id, r)| recipe_of(&world, region, id) != *r)
+        {
+            out.saltworks_resolved_days += 1;
+        }
         let mut made = 0.0;
         for id in &saltworks {
             if report.regions[&region].produced.contains(id) {
                 let f = &world.region(region).unwrap().industry().factories()[id];
                 made += f.outputs["product-salt"].total().unwrap().0 as f64 / 1e9;
+                let (nacl, total) = share_kg(&f.outputs["product-salt"], "NaCl");
+                out.salt_nacl_kg += nacl;
+                out.salt_lot_kg += total;
             }
         }
         out.own_salt_kg += held + made - saltworks_held(&world, region, &saltworks);
@@ -1565,8 +1631,19 @@ fn measure_cost(
             }
             if report.regions[&region].produced.contains(&id) {
                 out.running += 1;
-                out.produced_kg +=
-                    world.region(region).unwrap().industry().factories()[&id].product_kg_per_day;
+                let f = &world.region(region).unwrap().industry().factories()[&id];
+                out.produced_kg += f.product_kg_per_day;
+                out.limestone_kg += f
+                    .feeds
+                    .iter()
+                    .filter(|p| p.material == Material::Limestone)
+                    .map(|p| p.daily_stock.total().unwrap().0 as f64 / 1e9)
+                    .sum::<f64>();
+                if let Some(product) = f.outputs.get("product") {
+                    let (na2co3, total) = share_kg(product, "Na2CO3");
+                    out.product_na2co3_kg += na2co3;
+                    out.product_lot_kg += total;
+                }
             }
         }
         out.plant_days += ids.len() as u64;
@@ -1613,7 +1690,7 @@ fn rank(args: &Args) {
         "# rank: seed {seed}, region {region}, {days} measured days; silver per product t; capital = (factories + lines) / 10 years"
     );
     println!(
-        "factor,count,method,transport,site,kg_day,running,total_t,materials_t,feed_freight_t,product_freight_t,disposal_t,wages_t,upkeep_t,capital_t,construction,lines,saltworks_silver_per_kg,own_salt_kg_t,allocated_total_t,note"
+        "factor,count,method,transport,site,kg_day,running,total_t,materials_t,feed_freight_t,product_freight_t,disposal_t,wages_t,upkeep_t,capital_t,construction,lines,saltworks_silver_per_kg,own_salt_kg_t,allocated_total_t,note,resolved_days,limestone_kg_t,product_purity,saltworks_resolved_days,salt_purity"
     );
     println!(
         "# SALT1b-3 `+works`: total_t holds every cost of the own saltworks; allocated_total_t takes them out (the saltworks measured alone over the same days) and charges the salt drawn at the saltworks' silver per wet kg"
@@ -1684,7 +1761,7 @@ fn rank(args: &Args) {
                                     None => (String::new(), total),
                                 };
                                 println!(
-                                    "{factor},{count},{method},{transport},{site},{:.1},{}/{},{total:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{capital:.1},{},{},{sw_per_kg},{:.1},{allocated:.1},\"{}\"",
+                                    "{factor},{count},{method},{transport},{site},{:.1},{}/{},{total:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{capital:.1},{},{},{sw_per_kg},{:.1},{allocated:.1},\"{}\",{},{:.3},{:.6},{},{:.6}",
                                     o.produced_kg / days as f64,
                                     o.running,
                                     o.plant_days,
@@ -1697,7 +1774,12 @@ fn rank(args: &Args) {
                                     o.construction,
                                     o.lines,
                                     o.own_salt_kg / t,
-                                    o.line_note.replace('"', "\"\"")
+                                    o.line_note.replace('"', "\"\""),
+                                    o.resolved_days,
+                                    o.limestone_kg / t,
+                                    o.product_na2co3_kg / o.product_lot_kg,
+                                    o.saltworks_resolved_days,
+                                    o.salt_nacl_kg / o.salt_lot_kg,
                                 );
                             }
                             Err(e) => {

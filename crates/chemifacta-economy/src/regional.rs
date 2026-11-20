@@ -55,6 +55,127 @@ use std::collections::BTreeMap;
 pub use transport::{LINE_ID_BASE, Line, LineFlow, LineKind, LineQuote};
 
 pub type Result<T> = std::result::Result<T, RegionalError>;
+
+/// PERF3 2-A [簡略化: calculation resolution of the daily batch recipe]. A
+/// works (ammonia, sulfate, saltworks) solves its daily recipe from the raw
+/// feed it holds, per kg of that feed's NaCl, and keeps the recipe while
+/// every constituent `i` stays within this share of the basis (1 kg per kg
+/// NaCl) or of its own ratio, whichever is larger:
+/// `|held_i - recipe_i| <= RECIPE_TOLERANCE * max(held_i, recipe_i, 1)`,
+/// i.e. a change of up to 1 g per kg NaCl (more for a constituent above
+/// 1 kg per kg NaCl). A lake moves about 1e-6 a day and the works' own
+/// effluent returns as traces (CaCO3, Mg(OH)2, NH3 below 1e-5 kg per kg
+/// NaCl); re-solving the flowsheet for them changes no reagent or cost
+/// noticeably (Mg 1 g per kg NaCl takes about 3 g lime per kg NaCl).
+///
+/// Nothing is made or lost (AGENTS.md 8 (7), (8)): the daily lot is always
+/// taken from the held stock, the outputs are the recipe's balanced
+/// solution, and what arrives beyond the recipe stays owned in the port. A
+/// surplus is bounded ([`recipe_surplus_exceeded`]); a lot the stock cannot
+/// supply, and (ammonia works) a lot that would overshoot the held residual
+/// charge, are re-solved the same day. The daily audit checks every day.
+const RECIPE_TOLERANCE: f64 = 1e-3;
+/// The recipes' common basis: 1 kg per kg of the raw feed's NaCl.
+const RECIPE_BASIS: f64 = 1.0;
+
+/// Whether one ratio (kg per kg NaCl) of the held feed, `held`, left the
+/// recipe's, `recipe`, by more than [`RECIPE_TOLERANCE`] (see there) and by
+/// more than the boundary's integer `rounding` (ug) of `nacl` ug of NaCl.
+fn recipe_changed(held: f64, recipe: f64, nacl: f64, rounding: f64) -> bool {
+    let d = (held - recipe).abs();
+    d * nacl > rounding && d > RECIPE_TOLERANCE * held.abs().max(recipe.abs()).max(RECIPE_BASIS)
+}
+
+/// The surplus bound of [`RECIPE_TOLERANCE`]: whether the held feed's
+/// `nacl` ug of NaCl carry more of a constituent than the recipe's share
+/// (`(held - recipe) * nacl` ug) by over the tolerance of one day's intake,
+/// `RECIPE_TOLERANCE * max(held, recipe, RECIPE_BASIS) * daily_nacl` ug (the
+/// basis's 1 g per kg of a day's NaCl, or 0.1 % of a day's amount of a
+/// constituent above the basis, such as a saltworks' water; and over
+/// `rounding`). A constituent that arrives faster than the recipe takes it
+/// would otherwise collect in the port without bound.
+fn recipe_surplus_exceeded(
+    held: f64,
+    recipe: f64,
+    nacl: f64,
+    daily_nacl: f64,
+    rounding: f64,
+) -> bool {
+    let surplus = (held - recipe) * nacl;
+    surplus > rounding
+        && surplus > RECIPE_TOLERANCE * held.abs().max(recipe.abs()).max(RECIPE_BASIS) * daily_nacl
+}
+
+#[cfg(test)]
+mod recipe_rule {
+    use super::*;
+
+    /// PERF3 2-A: a trace (below 1 g per kg NaCl) does not re-solve however
+    /// fast it grows; a constituent above it changes beyond 0.1 % of itself.
+    #[test]
+    fn the_recipe_tolerance_is_a_share_of_the_nacl_basis() {
+        let nacl = 1.5e12; // 1.5 t of NaCl held, in ug
+        let rounding = 16.0 * 30.0;
+        // CaCO3 from the works' own effluent: 1e-6 -> 9e-4 kg per kg NaCl.
+        assert!(!recipe_changed(9e-4, 1e-6, nacl, rounding));
+        assert!(recipe_changed(1.2e-3, 1e-6, nacl, rounding));
+        // MgCl2 at 0.339 kg per kg NaCl: 0.2 % (0.68 g) kept, 0.4 % re-solved.
+        assert!(!recipe_changed(0.339 * 1.002, 0.339, nacl, rounding));
+        assert!(recipe_changed(0.339 * 1.004, 0.339, nacl, rounding));
+        // Water of a salt feed (above the basis): 0.1 % of itself.
+        assert!(!recipe_changed(3.6 * 1.0009, 3.6, nacl, rounding));
+        assert!(recipe_changed(3.6 * 1.0011, 3.6, nacl, rounding));
+        // Nothing below the held stock's own ug rounding.
+        assert!(!recipe_changed(1.0, 0.0, 400.0, rounding));
+    }
+
+    /// PERF3 2-A: a surplus over the recipe re-solves once it exceeds the
+    /// tolerance of one day's intake; a shortfall is the shortage check's.
+    #[test]
+    fn a_surplus_is_bounded_by_one_days_tolerance() {
+        let (held, daily, rounding) = (2.0e12, 0.8e12, 480.0);
+        // 1 g per kg NaCl of a day's 0.8 t of NaCl: 0.8 kg (8e8 ug).
+        let at = |surplus_ug: f64| 1e-6 + surplus_ug / held;
+        assert!(!recipe_surplus_exceeded(
+            at(7.9e8),
+            1e-6,
+            held,
+            daily,
+            rounding
+        ));
+        assert!(recipe_surplus_exceeded(
+            at(8.1e8),
+            1e-6,
+            held,
+            daily,
+            rounding
+        ));
+        assert!(!recipe_surplus_exceeded(
+            1e-6,
+            at(9e8),
+            held,
+            daily,
+            rounding
+        ));
+        // Water at 3.6 kg per kg NaCl: 0.1 % of a day's water (2.88 kg).
+        let water = |surplus_ug: f64| 3.6 + surplus_ug / held;
+        assert!(!recipe_surplus_exceeded(
+            water(2.8e9),
+            3.6,
+            held,
+            daily,
+            rounding
+        ));
+        assert!(recipe_surplus_exceeded(
+            water(2.9e9),
+            3.6,
+            held,
+            daily,
+            rounding
+        ));
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum RegionalError {
     /// The factory design supports only absorber water equal to the feed water.
@@ -3412,11 +3533,34 @@ impl RegionalIndustry {
         external: &mut [LogisticsState],
         budget: &mut u64,
     ) -> Result<PendingStage> {
+        self.prepare_stage(region, economy)?;
+        self.begin_stage_prepared(region, economy, extra_equipment_count, external, budget)
+    }
+    /// PERF3 (1-F): independent per-region batch template refresh before the
+    /// sequential shared-budget production pass. Depends only on this region's
+    /// state and `region`, so a multi-region planet may refresh regions in
+    /// parallel and then run `begin_stage_prepared` in region number order.
+    pub fn prepare_stage(&mut self, region: &Region, economy: &Economy) -> Result<()> {
         self.check_region(region)?;
         ensure(
             economy.day() == self.day + 1,
             "regional/economy calendar mismatch",
         )?;
+        self.refresh_brine_batches(region)?;
+        self.refresh_salt_feeds(region)?;
+        self.refresh_saltworks_batches()?;
+        Ok(())
+    }
+    /// PERF3 (1-F): `begin_stage` after [`Self::prepare_stage`] has refreshed
+    /// this region's batch templates.
+    pub fn begin_stage_prepared(
+        &mut self,
+        region: &mut Region,
+        economy: &Economy,
+        extra_equipment_count: u64,
+        external: &mut [LogisticsState],
+        budget: &mut u64,
+    ) -> Result<PendingStage> {
         self.advance_physical(region, economy, extra_equipment_count, external, budget)
     }
     /// W4: the environment of the staged day (see `begin_stage`).
@@ -3487,9 +3631,6 @@ impl RegionalIndustry {
         budget: &mut u64,
     ) -> Result<PendingStage> {
         // Fixed order: world -> production -> M11 -> M13 (economy booked later).
-        self.refresh_brine_batches(region)?;
-        self.refresh_salt_feeds(region)?;
-        self.refresh_saltworks_batches()?;
         region.advance_day()?;
         let next_day = self.day + 1;
         let mut emissions = Vec::new();

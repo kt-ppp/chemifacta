@@ -4450,4 +4450,142 @@ mod tests {
         assert!(plateau_view["after"]["brine_analysis_day"].is_null());
         assert_eq!(plateau_view["after"]["missing_estimates"], json!(["brine"]));
     }
+
+    /// PERF3 (decision 4): the time to make one comparison of the location
+    /// screen (`evaluate_known`, the screen's boundary) at research conditions
+    /// with physical recovery: R1's improved still with 4 pre-heater trays,
+    /// costed at the works' records (recovery of both stages, limestone).
+    /// Measurement only, each case in its own process (shared caches):
+    /// `cargo test -p chemifacta-godot --release --lib perf3_ -- --ignored --nocapture --exact <name>`.
+    fn perf3_time_comparison(name: &str, after: RecoveryConditions, note: &Notebook) {
+        let state = demo();
+        let options = with_conditions("both", RecoveryConditions::default(), after);
+        let started = std::time::Instant::now();
+        let first = state.evaluate_known(&options, note).unwrap();
+        let first_s = started.elapsed().as_secs_f64();
+        let started = std::time::Instant::now();
+        let again = state.evaluate_known(&options, note).unwrap();
+        let again_s = started.elapsed().as_secs_f64();
+        assert_eq!(first, again);
+        assert!(!first["after"]["best"].is_null(), "{}", first["after"]);
+        println!("PERF3_LOCATION {name}: first {first_s:.3} s, again {again_s:.3} s");
+    }
+
+    fn perf3_after() -> RecoveryConditions {
+        RecoveryConditions {
+            preheater_stages: 4,
+            ..RecoveryConditions::improved()
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn perf3_location_comparison_works_records() {
+        let after = perf3_after();
+        let mut note = factory_records(&[(RecoveryConditions::default(), 0.2), (after, 0.9)]);
+        add_factory_limestone(&mut note, after, 1080.0);
+        perf3_time_comparison("works records (improved, 4 trays)", after, &note);
+    }
+
+    #[test]
+    #[ignore]
+    fn perf3_location_comparison_pilot_record() {
+        let after = perf3_after();
+        let mut note = factory_records(&[(RecoveryConditions::default(), 0.2)]);
+        add_liquor_pilot(&mut note, after, 3);
+        perf3_time_comparison("mother-liquor pilot (improved, 4 trays)", after, &note);
+    }
+
+    #[test]
+    #[ignore]
+    fn perf3_location_comparison_no_preheater() {
+        let after = RecoveryConditions::improved();
+        let note = factory_records(&[(RecoveryConditions::default(), 0.2), (after, 0.9)]);
+        perf3_time_comparison("works records (improved, no pre-heater)", after, &note);
+    }
+
+    /// PERF3 (decision 4): the time of the build confirmation's estimate
+    /// (`World::quote_factory_known_with_salt`, which the economy session's
+    /// confirmation calls) at the lake shore of a fully surveyed region 1.
+    #[test]
+    #[ignore]
+    fn perf3_build_confirmation_quote() {
+        use chemifacta_economy::{Economy, regional::FactorySize};
+        use chemifacta_planet::{PlanetConfig, World};
+        let seed = 8141;
+        let mut world = World::new(
+            PlanetConfig::bundled().unwrap(),
+            seed,
+            Economy::new(seed).unwrap(),
+        )
+        .unwrap();
+        let fresh = world.config().generate_region(seed, 1).unwrap();
+        // The demo's knowledge: the full survey and the lake's analysis.
+        let knowledge = demo_knowledge(&fresh).unwrap();
+        world
+            .with_region(1, |r, industry, _| {
+                for report in knowledge.reports() {
+                    industry.apply_survey(r, report.clone())?;
+                }
+                Ok(())
+            })
+            .unwrap();
+        let state = world.region(1).unwrap();
+        let scenario = chemifacta_industry::public::PublicScenario::build(
+            state.region(),
+            state.region().knowledge(),
+        )
+        .unwrap();
+        let shore = scenario
+            .terminals
+            .iter()
+            .find(|t| t.material == Material::Brine && t.known(state.region().knowledge()))
+            .map(|t| t.node)
+            .unwrap();
+        let shore = *scenario
+            .candidates
+            .iter()
+            .min_by_key(|c| {
+                let (p, at) = (
+                    scenario.network.nodes()[c].position,
+                    scenario.network.nodes()[&shore].position,
+                );
+                (
+                    u64::from(p.x_m.abs_diff(at.x_m)).pow(2)
+                        + u64::from(p.z_m.abs_diff(at.z_m)).pow(2),
+                    c.0,
+                )
+            })
+            .unwrap();
+        for (name, conditions) in [
+            ("improved", RecoveryConditions::improved()),
+            ("improved, 4 trays", perf3_after()),
+        ] {
+            let settings = SodaSettings {
+                ammonia_recovery_conditions: Some(conditions),
+                ..SodaSettings::default()
+            };
+            let started = std::time::Instant::now();
+            let quote = world
+                .quote_factory_known_with_salt(
+                    1,
+                    shore,
+                    SodaRoute::Solvay,
+                    settings,
+                    FactorySize::Pilot,
+                    1.0,
+                    None,
+                    None,
+                    false,
+                )
+                .unwrap();
+            let s = started.elapsed().as_secs_f64();
+            let chemifacta_economy::regional::KnownFactoryQuote::Estimated { quote, .. } = quote
+            else {
+                panic!("the surveyed shore's brine is analysed");
+            };
+            assert!(quote.construction_silver > 0);
+            println!("PERF3_QUOTE {name}: {s:.3} s");
+        }
+    }
 }

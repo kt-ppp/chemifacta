@@ -780,7 +780,7 @@ pub fn equilibrate(
                 (gs, 0.0)
             }
             ActivityModel::Pitzer => {
-                let activity = pitzer.evaluate(&molalities, input.temperature)?;
+                let activity = pitzer.evaluate_without_missing(&molalities, input.temperature)?;
                 let gs =
                     model
                         .solutes
@@ -791,8 +791,6 @@ pub fn equilibrate(
                             })
                         })
                         .collect::<Result<Vec<_>, _>>()?;
-                // Missing short-range parameters remain explicit model warnings.
-                warnings = activity.missing_interactions.clone();
                 (gs, activity.water_activity.log10())
             }
         };
@@ -812,6 +810,10 @@ pub fn equilibrate(
     }
     let (x, state, active, ionic, molalities) =
         final_state.ok_or(BrineError::NonConvergence("activity iteration limit"))?;
+    if options.activity_model == ActivityModel::Pitzer {
+        // Missing short-range parameters remain explicit model warnings.
+        warnings = pitzer.missing_interactions_for(&molalities)?;
+    }
     let mut inventory = Mixture::new();
     let mut activities = BTreeMap::new();
     let mut gammas = BTreeMap::new();

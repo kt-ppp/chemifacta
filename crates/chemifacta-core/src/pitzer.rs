@@ -98,8 +98,8 @@ struct Parameter {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PitzerDatabase {
-    parameters: BTreeMap<(InteractionKind, Vec<usize>), Parameter>,
-    alphas: BTreeMap<[usize; 2], [f64; 2]>,
+    parameters: std::sync::Arc<BTreeMap<(InteractionKind, Vec<usize>), Parameter>>,
+    alphas: std::sync::Arc<BTreeMap<[usize; 2], [f64; 2]>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -141,20 +141,24 @@ pub enum PitzerError {
 
 impl PitzerDatabase {
     pub fn builtin() -> Result<Self, PitzerError> {
+        static BUILTIN: std::sync::OnceLock<PitzerDatabase> = std::sync::OnceLock::new();
+        if let Some(db) = BUILTIN.get() {
+            return Ok(db.clone());
+        }
         // Raw upstream bytes contain non-UTF8 degree signs in comments.
-        Self::from_phreeqc(&String::from_utf8_lossy(include_bytes!(
+        let db = Self::from_phreeqc(&String::from_utf8_lossy(include_bytes!(
             "../../../data/pitzer.dat"
-        )))
+        )))?;
+        let _ = BUILTIN.set(db.clone());
+        Ok(db)
     }
 
     /// Read the supported subset of a PHREEQC PITZER data block. Non-target
     /// species are skipped; malformed target rows and unsupported block options
     /// are errors. Last definitions replace earlier rows, as in PHREEQC.
     pub fn from_phreeqc(input: &str) -> Result<Self, PitzerError> {
-        let mut db = Self {
-            parameters: BTreeMap::new(),
-            alphas: BTreeMap::new(),
-        };
+        let mut parameters = BTreeMap::new();
+        let mut alphas = BTreeMap::new();
         let mut active = false;
         let mut kind = None;
         let mut is_alphas = false;
@@ -235,8 +239,7 @@ impl PitzerDatabase {
                         "alphas require an opposite-charge pair and two positive values",
                     ));
                 }
-                db.alphas
-                    .insert([indices[0], indices[1]], [coefficients[0], coefficients[1]]);
+                alphas.insert([indices[0], indices[1]], [coefficients[0], coefficients[1]]);
                 continue;
             }
             let parameter_kind =
@@ -244,7 +247,7 @@ impl PitzerDatabase {
             validate_interaction(parameter_kind, &indices, line)?;
             let mut species = [0; 3];
             species[..arity].copy_from_slice(&indices);
-            db.parameters.insert(
+            parameters.insert(
                 (parameter_kind, indices),
                 Parameter {
                     kind: parameter_kind,
@@ -254,10 +257,13 @@ impl PitzerDatabase {
                 },
             );
         }
-        if db.parameters.is_empty() {
+        if parameters.is_empty() {
             return Err(invalid(0, "no supported Pitzer parameters"));
         }
-        Ok(db)
+        Ok(Self {
+            parameters: std::sync::Arc::new(parameters),
+            alphas: std::sync::Arc::new(alphas),
+        })
     }
 
     pub fn supported_species(&self) -> impl Iterator<Item = &'static str> {
@@ -312,6 +318,38 @@ impl PitzerDatabase {
         molalities: &BTreeMap<String, f64>,
         temperature: Temperature,
     ) -> Result<PitzerResult, PitzerError> {
+        self.evaluate_inner(molalities, temperature, true)
+    }
+
+    pub(crate) fn evaluate_without_missing(
+        &self,
+        molalities: &BTreeMap<String, f64>,
+        temperature: Temperature,
+    ) -> Result<PitzerResult, PitzerError> {
+        self.evaluate_inner(molalities, temperature, false)
+    }
+
+    pub(crate) fn missing_interactions_for(
+        &self,
+        molalities: &BTreeMap<String, f64>,
+    ) -> Result<Vec<String>, PitzerError> {
+        let mut m = [0.0; N];
+        let mut requested = [false; N];
+        for (name, &value) in molalities {
+            let i =
+                species_index(name).ok_or_else(|| PitzerError::UnsupportedSpecies(name.clone()))?;
+            m[i] = value;
+            requested[i] = true;
+        }
+        Ok(self.missing_interactions(&m, &requested))
+    }
+
+    fn evaluate_inner(
+        &self,
+        molalities: &BTreeMap<String, f64>,
+        temperature: Temperature,
+        compute_missing: bool,
+    ) -> Result<PitzerResult, PitzerError> {
         check_temperature(temperature)?;
         let mut m = [0.0; N];
         let mut requested = [false; N];
@@ -354,6 +392,21 @@ impl PitzerDatabase {
 
         for row in self.parameters.values() {
             let [i, j, k] = row.species;
+            match row.kind {
+                InteractionKind::Psi | InteractionKind::Zeta => {
+                    if (m[i] == 0.0 && m[j] == 0.0)
+                        || (m[i] == 0.0 && m[k] == 0.0)
+                        || (m[j] == 0.0 && m[k] == 0.0)
+                    {
+                        continue;
+                    }
+                }
+                _ => {
+                    if (m[i] == 0.0 && !requested[j]) || (m[j] == 0.0 && !requested[i]) {
+                        continue;
+                    }
+                }
+            }
             let p = row.coefficients.evaluate(temperature)?;
             match row.kind {
                 InteractionKind::Beta0 => {
@@ -456,12 +509,17 @@ impl PitzerDatabase {
             .filter(|(i, _)| requested[*i])
             .map(|(i, &(name, _))| (name.to_owned(), ln_gamma[i] / std::f64::consts::LN_10))
             .collect();
+        let missing_interactions = if compute_missing {
+            self.missing_interactions(&m, &requested)
+        } else {
+            Vec::new()
+        };
         Ok(PitzerResult {
             log10_gammas,
             water_activity,
             ionic_strength,
             osmotic_coefficient,
-            missing_interactions: self.missing_interactions(&m, &requested),
+            missing_interactions,
         })
     }
 
