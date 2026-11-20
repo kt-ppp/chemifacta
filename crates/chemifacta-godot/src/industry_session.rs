@@ -388,30 +388,42 @@ impl IndustryState {
         } else {
             self.merchant_salt()?
         };
-        let before = Stage::evaluate(
-            &self.model,
-            &evaluator,
-            &intakes,
-            &scenario.candidates,
-            options,
-            options.recovery_before,
-            options.before_conditions,
-            estimate(&predictions[0]),
-            limestone(&limestones[0]),
-            salt.as_ref(),
-        )?;
-        let after = Stage::evaluate(
-            &self.model,
-            &evaluator,
-            &intakes,
-            &scenario.candidates,
-            options,
-            options.recovery_after,
-            options.after_conditions,
-            estimate(&predictions[1]),
-            limestone(&limestones[1]),
-            salt.as_ref(),
-        )?;
+        let stage = |i: usize| {
+            let (recovery, conditions) = if i == 0 {
+                (options.recovery_before, options.before_conditions)
+            } else {
+                (options.recovery_after, options.after_conditions)
+            };
+            Stage::evaluate(
+                &self.model,
+                &evaluator,
+                &intakes,
+                &scenario.candidates,
+                options,
+                recovery,
+                conditions,
+                estimate(&predictions[i]),
+                limestone(&limestones[i]),
+                salt.as_ref(),
+            )
+        };
+        // PERF3c (a): the two stages are independent (their caches are
+        // exact-input memos); off wasm32 the after stage runs on its own
+        // thread. The before stage's error still comes first.
+        #[cfg(not(target_arch = "wasm32"))]
+        let (before, after) = std::thread::scope(|scope| {
+            let after = scope.spawn(|| stage(1));
+            let before = stage(0);
+            (
+                before,
+                after
+                    .join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
+            )
+        });
+        #[cfg(target_arch = "wasm32")]
+        let (before, after) = (stage(0), stage(1));
+        let (before, after) = (before?, after?);
         let (explanation, changes) = explain(&before, &after, &predictions);
         // P4b: each row's recovery is the stage's recorded estimate, or none
         // (「回収率：まだ測っていません」 on the screen); the model's
@@ -4468,6 +4480,11 @@ mod tests {
         let again_s = started.elapsed().as_secs_f64();
         assert_eq!(first, again);
         assert!(!first["after"]["best"].is_null(), "{}", first["after"]);
+        // PERF3c: the view, for comparing versions (`PERF3_VIEW_OUT=<dir>`).
+        if let Some(dir) = std::env::var_os("PERF3_VIEW_OUT") {
+            let path = std::path::Path::new(&dir).join(format!("{}.json", name.replace(' ', "_")));
+            std::fs::write(path, serde_json::to_vec_pretty(&first).unwrap()).unwrap();
+        }
         println!("PERF3_LOCATION {name}: first {first_s:.3} s, again {again_s:.3} s");
     }
 

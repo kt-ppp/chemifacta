@@ -80,7 +80,32 @@ pub struct ProcessModel {
     pub sulfuric: Option<SulfuricAcidModel>,
 }
 
+/// PERF3c: the identity of a model's data for exact-input memos (the
+/// fields `SodaSettings::solve_with`'s cache compares): equal keys mean the
+/// same parameters, elements, Pitzer table, thermochemistry, sulfuric-acid
+/// model and equilibrium data.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModelKey {
+    parameters: String,
+    elements: ElementTable,
+    pitzer: PitzerDatabase,
+    thermochemistry: Option<HighTemperatureDatabase>,
+    sulfuric: Option<String>,
+    equilibrium_data: BrineDatabase,
+}
+
 impl ProcessModel {
+    /// PERF3c: see [`ModelKey`].
+    pub fn cache_key(&self) -> ModelKey {
+        ModelKey {
+            parameters: format!("{:?}", self.parameters),
+            elements: self.elements.clone(),
+            pitzer: self.pitzer.clone(),
+            thermochemistry: self.thermochemistry.clone(),
+            sulfuric: self.sulfuric.as_ref().map(|s| format!("{s:?}")),
+            equilibrium_data: self.equilibrium_data.clone(),
+        }
+    }
     pub fn builtin() -> Result<Self, ProcessError> {
         Self::from_parameters(include_str!("../../../data/process/parameters.toml"))
     }
