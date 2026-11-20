@@ -119,6 +119,7 @@ func run() -> void:
 	if not check(Fixture.survey_sources(sandbox, region, study).ok, "real supply assays"): quit(1); return
 	var id := Fixture.shore_candidate(study)
 	print("OPS1: sources surveyed")
+	await ui3(id)
 
 	# 1. The intake in the location comparison and the construction dialog.
 	await screen("location_study")
@@ -297,3 +298,87 @@ func run() -> void:
 	await capture("ledger")
 	print("OPS1 PASS / %d checks" % checks if failures == 0 else "OPS1 FAIL %d / %d" % [failures, checks])
 	quit(0 if failures == 0 else 1)
+
+
+
+## Wait (frames) until `done` holds, at most `seconds`.
+func until(done: Callable, seconds: float = 120.0) -> bool:
+	var deadline := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while not done.call():
+		if Time.get_ticks_msec() > deadline: return false
+		await process_frame
+	return true
+
+
+func ui3_capture(name: String) -> void:
+	if output.is_empty(): return
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(output.path_join("ui3-" + name + ".png")) == OK, "capture ui3-" + name)
+
+
+func same(a: Dictionary, b: Dictionary) -> bool:
+	return JSON.stringify(a, "", true, true) == JSON.stringify(b, "", true, true)
+
+
+## UI3 (docs/design/ui3-background-compute.md): the site comparison, the
+## site's construction quote and the confirmation window's quotes are
+## calculated off the main thread; each is the synchronous result bit for
+## bit, and only the newest conditions' result is shown. The screen is
+## held (`hold_results`) while the checks look at it during a calculation.
+func ui3(id: int) -> void:
+	sandbox.background_compute = true
+	await screen("region")
+	var study: Control = load("res://scenes/location_study.tscn").instantiate()
+	study.hold_results = true
+	current_scene.free()
+	root.add_child(study)
+	current_scene = study
+	check(study.computing and study.result.is_empty() and study.status.text == t("location_study.refresh.computing"), "UI3 the screen opens at once, its comparison calculated off the main thread")
+	check(is_equal_approx(study.map.modulate.a, 0.5) and study.build_button.disabled, "UI3 the table at half opacity, 「この場所に建てる」 off")
+	await ui3_capture("location-computing")
+	# Conditions changed twice while it is calculated: only the newest shown.
+	study.route.select(2)
+	study.refresh()
+	study.acid.select(1)
+	study.refresh()
+	check(study.computing and study._changed_while_computing, "UI3 the newest conditions wait for the running comparison")
+	var shown: Array = []
+	study.hold_results = false
+	check(await until(func() -> bool:
+		if shown.is_empty() or shown.back() != study.result: shown.append(study.result)
+		return not study.computing), "UI3 the comparison is done")
+	check(shown.size() == 2 and shown[0].is_empty(), "UI3 one result shown, none of the older conditions")
+	check(same(study.result, study.session.evaluate_known(study.options(), root.get_node("NotebookWorkspace").notebook)), "UI3 the table is the synchronous comparison of the newest conditions")
+	check(is_equal_approx(study.map.modulate.a, 1.0) and study.status.text != t("location_study.refresh.computing"), "UI3 the table at full opacity again")
+	# The site's quote (its intakes and investment line).
+	study.select_candidate(id)
+	check(study._intake_batch != null and study.investment.text == t("location_study.investment.computing"), "UI3 「見積もりを計算しています…」 in the site's investment line")
+	check(await until(func() -> bool: return study._intake_batch == null), "UI3 the site's quote is done")
+	check(same(study._intake_quote, study.quote_intake(id, study.capacity_factor)), "UI3 the site's quote is the synchronous quote")
+	# The confirmation window opens at once; 「建てる」 waits for its quote.
+	study.hold_results = true
+	var opened: Dictionary = study.request_construction()
+	var dialog := study.find_child("FactoryConstructionConfirmation", true, false) as ConfirmationDialog
+	check(not opened.has("ok") and dialog != null and dialog.visible, "UI3 the confirmation opens at once, before its quote")
+	var line := dialog.find_child("ConstructionInitialInvestment", true, false) as Label
+	check(dialog.get_ok_button().disabled and line.text == t("location_study.investment.computing"), "UI3 「見積もりを計算しています…」 and 「建てる」 off")
+	await ui3_capture("construction-computing")
+	# Two other design factors chosen meanwhile: the last one is quoted.
+	var picker := dialog.find_child("FactoryCapacity", true, false) as OptionButton
+	picker.select(0)
+	picker.item_selected.emit(0)
+	picker.select(1)
+	picker.item_selected.emit(1)
+	study.hold_results = false
+	check(await until(func() -> bool: return not dialog.get_ok_button().disabled), "UI3 the quotes are done")
+	var factor := float(picker.get_item_metadata(picker.selected))
+	var method := str(study.selected().get("route", "solvay"))
+	var purification: Variant = study._default_purification() if method == "solvay" else null
+	check(is_equal_approx(study.capacity_factor, factor) and same(study.construction_quote, study.quote_intake(id, factor, purification)), "UI3 the window shows the last factor's quote, the synchronous one")
+	check(line.text == study.investment_text(study.construction_quote), "UI3 the investment line once quoted")
+	check(picker.get_item_text(picker.item_count - 1) != t("location_study.request_construction.scale_only") % [str(study.CAPACITY_FACTORS.back())], "UI3 the design factors with their quotes")
+	dialog.canceled.emit()
+	await frames()
+	study.capacity_factor = 1.0
+	study.intake_node = -1
+	sandbox.background_compute = false

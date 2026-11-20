@@ -205,5 +205,70 @@ func run() -> void:
 	var named := records.filter(func(r): return SavedTextScript.display(r.metadata.method) == expected)
 	if named.size() != 1: print("R1 RT1 records ", records_before, " -> ", records.size(), " methods ", records.map(func(r): return r.metadata.method).slice(-3))
 	check(records.size() > records_before and named.size() == 1, "RT1 the panel's result is recorded in the notebook")
+	await ui3_panel()
 	print("R1 PASS %d checks" % checks if failures == 0 else "FAIL: R1 %d/%d" % [failures, checks])
 	quit(0 if failures == 0 else 1)
+
+
+## UI3 (docs/design/ui3-background-compute.md): the panel's experiment
+## carried out off the main thread on a copy of the panel is the
+## synchronous request, bit for bit (the saves after the requests are
+## equal): a distillation and a pilot; and two run days on a copy are the two
+## days on the panel. The panel stays locked and unchanged until the request
+## is made.
+func ui3_panel() -> void:
+	const BEFORE := "user://r1-ui3-before.json"
+	var notes := root.get_node("NotebookWorkspace")
+	var sandbox := root.get_node("SandboxWorkspace")
+	check(notes.save_workspace(BEFORE).get("ok", false), "UI3 save before the requests")
+	var saves := {}
+	for background: bool in [false, true]:
+		check(notes.load_workspace(BEFORE).get("ok", false), "UI3 the same save")
+		sandbox.background_compute = background
+		await screen("lab_bench", "lab")
+		var before: String = notes.ensure_recovery().export_json()
+		var asked: Dictionary = panel.distill()
+		if background:
+			check(asked.get("pending", false) and panel._working and panel.distill_button.disabled, "UI3 the panel locked while its experiment is carried out")
+			check(notes.ensure_recovery().export_json() == before, "UI3 the panel unchanged meanwhile")
+			var deadline := Time.get_ticks_msec() + 120000
+			while panel._working and Time.get_ticks_msec() < deadline: await process_frame
+		check(not panel._working and sandbox.research_panel_state("recovery").get("job") != null, "UI3 the distillation requested")
+		var day := int(sandbox.state().day)
+		var job: Dictionary = sandbox.research_panel_state("recovery").job
+		check(sandbox.advance_days(int(job.expected_day) - day).get("ok", false), "UI3 its days pass")
+		# A pilot request (one run day: a pilot of several run days records
+		# every day at the one event reserved at its start and is refused on
+		# its last day, both ways; reported with UI3, not changed here).
+		await screen("facility", "pilot")
+		panel.work_days.value = 1
+		asked = panel.run_pilot()
+		if background:
+			check(asked.get("pending", false) and panel._working, "UI3 the pilot's days carried out off the main thread")
+			var deadline := Time.get_ticks_msec() + 120000
+			while panel._working and Time.get_ticks_msec() < deadline: await process_frame
+		var pilot: Variant = sandbox.research_panel_state("recovery").get("job")
+		check(not panel._working and pilot != null, "UI3 the pilot requested")
+		if pilot != null: check(sandbox.advance_days(int(pilot.expected_day) - int(sandbox.state().day)).get("ok", false), "UI3 the pilot's days pass")
+		check(notes.save_workspace("user://r1-ui3-%s.json" % str(background)).get("ok", false), "UI3 save after the requests")
+		saves[background] = FileAccess.get_file_as_bytes("user://r1-ui3-%s.json" % str(background))
+	check(saves[true] == saves[false], "UI3 the distillation and the pilot off the main thread are the synchronous ones")
+	# Two run days carried out on a copy are the two days on the panel.
+	var recovery: RefCounted = notes.ensure_recovery()
+	var args := [JSON.stringify(panel.conditions()), int(notes.day)]
+	var before_runs: String = recovery.export_json()
+	var on_panel: Array = []
+	for index in range(2):
+		check(recovery.callv("run_pilot", args).get("ok", false), "UI3 a pilot day on the panel")
+		on_panel.append(recovery.export_json())
+	check(recovery.restore_json(before_runs, notes.notebook).get("ok", false), "UI3 the panel put back")
+	check(recovery.start_work("run_pilot", args, 2).get("ok", false), "UI3 two pilot days started on a copy")
+	var worked: Dictionary = {"pending": true}
+	var until := Time.get_ticks_msec() + 120000
+	while worked.get("pending", false) and Time.get_ticks_msec() < until:
+		await process_frame
+		worked = recovery.poll_work()
+	check(worked.get("ok", false) and str(worked.before) == before_runs and Array(worked.stages) == on_panel and recovery.export_json() == before_runs, "UI3 the copy's two days are the panel's, and the panel is unchanged")
+	sandbox.background_compute = false
+	for background: bool in [false, true]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://r1-ui3-%s.json" % str(background)))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(BEFORE))

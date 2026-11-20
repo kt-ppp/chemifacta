@@ -120,6 +120,9 @@ var _intake_batch: RefCounted = null
 var _intake_purpose := ""
 ## UI3: the confirmation window's poll of its quotes (every frame).
 var _dialog_poll := Callable()
+## Checks and captures only: the results calculated are not taken yet (the
+## screen stays as while they are calculated). Never set by the game.
+var hold_results := false
 const COMPUTING_OPACITY := 0.5
 
 func _ready() -> void:
@@ -725,6 +728,7 @@ func refresh() -> void:
 ## UI3: wait for the comparison every frame. A result calculated for
 ## conditions changed since is discarded: only the newest is shown.
 func _process(_delta: float) -> void:
+	if hold_results: return
 	if _intake_batch != null: _poll_intake_quote()
 	if _dialog_poll.is_valid(): _dialog_poll.call()
 	if not computing: return
@@ -1467,7 +1471,8 @@ func request_construction() -> Dictionary:
 		if running == null or not running.poll(): return
 		jobs.batch = null
 		if jobs.again:
-			var with_scales: bool = jobs.again_scales
+			# The discarded set's design factors are asked for again with it.
+			var with_scales: bool = jobs.again_scales or jobs.scales
 			jobs.again = false
 			jobs.again_scales = false
 			start_quotes.call(with_scales, current_purification.call(), current_saltworks.call())

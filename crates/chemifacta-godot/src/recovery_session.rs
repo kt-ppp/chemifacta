@@ -219,6 +219,8 @@ pub(crate) fn lime_is_unvalidated(record: &ExperimentRecord) -> bool {
 pub(crate) struct RecoverySession {
     file: RecoveryFile,
     live_lab: Option<Lab>,
+    /// UI3: an experiment carried out on a copy off the main thread.
+    work: Option<crate::background::Background<Result<(String, Vec<String>), String>>>,
     base: Base<RefCounted>,
 }
 
@@ -231,6 +233,7 @@ impl IRefCounted for RecoverySession {
                 ..Default::default()
             },
             live_lab: None,
+            work: None,
             base,
         }
     }
@@ -258,68 +261,23 @@ impl RecoverySession {
 
     #[func]
     fn distill(&mut self, input: GString, blank: bool, solution_ml: f64) -> VarDictionary {
-        response((|| {
-            let conditions = parse_conditions(&input.to_string())?;
-            let serial = self
-                .file
-                .serial
-                .checked_add(1)
-                .ok_or("experiment ID overflow")?;
-            let mut experiment = lab::recovery_lab_with_trap(
-                serial,
-                blank,
-                conditions.absorber.temperature_k,
-                solution_ml,
-            )
-            .map_err(reason)?;
-            lab::distill(&mut experiment, &conditions).map_err(reason)?;
-            self.file.conditions = experiment
-                .record()
-                .steps
-                .iter()
-                .flat_map(|s| &s.result.warnings)
-                .find_map(|w| {
-                    if let chemifacta_lab::Warning::AmmoniaRecovery(e) = w {
-                        Some(e.conditions)
-                    } else {
-                        None
-                    }
-                })
-                .ok_or("missing recorded recovery conditions")?;
-            self.file.serial = serial;
-            self.file.experiment = Some(experiment.record());
-            self.live_lab = Some(experiment);
-            self.file.blank = blank;
-            self.file.experiment_prediction_epoch = self.file.prediction_epoch;
-            Ok(self.file.state())
-        })())
+        response(distill_on(
+            &mut self.file,
+            &mut self.live_lab,
+            &input.to_string(),
+            blank,
+            solution_ml,
+        ))
     }
 
     #[func]
     fn run_test_tower(&mut self, input: GString, blank: bool) -> VarDictionary {
-        response((|| {
-            let conditions = parse_conditions(&input.to_string())?;
-            let serial = self
-                .file
-                .serial
-                .checked_add(1)
-                .ok_or("experiment ID overflow")?;
-            let mut experiment = lab::recovery_lab_with_trap(
-                serial,
-                blank,
-                conditions.absorber.temperature_k,
-                100.0,
-            )
-            .map_err(reason)?;
-            lab::run_test_tower(&mut experiment, &conditions).map_err(reason)?;
-            self.file.serial = serial;
-            self.file.conditions = conditions;
-            self.file.experiment = Some(experiment.record());
-            self.live_lab = Some(experiment);
-            self.file.blank = blank;
-            self.file.experiment_prediction_epoch = self.file.prediction_epoch;
-            Ok(self.file.state())
-        })())
+        response(test_tower_on(
+            &mut self.file,
+            &mut self.live_lab,
+            &input.to_string(),
+            blank,
+        ))
     }
 
     #[func]
@@ -518,22 +476,76 @@ impl RecoverySession {
 
     #[func]
     fn run_pilot(&mut self, input: GString, day: i64) -> VarDictionary {
-        response((|| {
-            let conditions = parse_conditions(&input.to_string())?;
-            let day = u64::try_from(day).map_err(reason)?;
-            let serial = self.file.serial.checked_add(1).ok_or("pilot ID overflow")?;
-            let artifact = lab::run_pilot(&conditions, 100.0, serial).map_err(reason)?;
-            let actual = artifact.evaluation().map_err(reason)?.conditions;
-            self.file.pilots.push(Pilot {
-                day,
-                prediction_epoch: self.file.prediction_epoch,
-                artifact,
-                record: None,
-            });
-            self.file.serial = serial;
-            self.file.conditions = actual;
-            Ok(self.file.state())
-        })())
+        response(pilot_on(&mut self.file, &input.to_string(), day))
+    }
+
+    /// UI3: the panel's experiment (`distill`, `run_test_tower`,
+    /// `run_pilot` with their arguments in `args`) carried out `days` times on
+    /// a copy of the panel off the main thread; the panel is unchanged.
+    /// `poll_work` returns `{"before", "stages"}` (the exports before and after
+    /// each run, as the synchronous request reads them) or the first
+    /// failure, exactly as the synchronous call returns it.
+    #[func]
+    fn start_work(&mut self, action: GString, args: VarArray, days: i64) -> VarDictionary {
+        if self.work.is_some() {
+            return response(Err(
+                crate::translation::source("RUST_PROCESS_ERROR_BUSY").into()
+            ));
+        }
+        let before = serde_json::to_string(&self.file).unwrap_or_default();
+        // These experiments build a fresh apparatus and never read the live
+        // laboratory (they only replace it), so the copy needs none.
+        let (mut file, mut live) = (self.file.clone(), None::<Lab>);
+        let action = action.to_string();
+        let work = match crate::background::Arguments::read(&args) {
+            Ok(args) => crate::background::Background::spawn("panel", move || {
+                crate::background::panel_runs(days, || {
+                    match action.as_str() {
+                        "distill" => distill_on(
+                            &mut file,
+                            &mut live,
+                            &args.text(0)?,
+                            args.flag(1)?,
+                            args.number(2)?,
+                        ),
+                        "run_test_tower" => {
+                            test_tower_on(&mut file, &mut live, &args.text(0)?, args.flag(1)?)
+                        }
+                        "run_pilot" => pilot_on(&mut file, &args.text(0)?, args.whole(1)?),
+                        _ => Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into()),
+                    }?;
+                    Ok(serde_json::to_string(&file).unwrap_or_default())
+                })
+                .map(|stages| (before, stages))
+            }),
+            Err(e) => Ok(crate::background::Background::ready(Err(e))),
+        };
+        match work {
+            Ok(work) => {
+                self.work = Some(work);
+                dictionary(json!({"ok": true}))
+            }
+            Err(e) => response(Err(e)),
+        }
+    }
+
+    #[func]
+    fn poll_work(&mut self) -> VarDictionary {
+        let Some(work) = self.work.as_mut() else {
+            return response(Err(crate::translation::source(
+                "RUST_PROCESS_ERROR_WORKER_MISSING",
+            )
+            .into()));
+        };
+        match work.poll() {
+            None => dictionary(json!({"ok": true, "pending": true})),
+            Some(result) => {
+                self.work = None;
+                response(result.and_then(|r| r).map(
+                    |(before, stages)| json!({"ok": true, "before": before, "stages": stages}),
+                ))
+            }
+        }
     }
 
     #[func]
@@ -744,6 +756,85 @@ fn prediction_value(prediction: RecoveryPrediction) -> Value {
         }),
     }
 }
+/// 「蒸留」 on `file` (the panel's or a copy of it, UI3).
+fn distill_on(
+    file: &mut RecoveryFile,
+    live_lab: &mut Option<Lab>,
+    input: &str,
+    blank: bool,
+    solution_ml: f64,
+) -> Result<Value, String> {
+    let conditions = parse_conditions(input)?;
+    let serial = file.serial.checked_add(1).ok_or("experiment ID overflow")?;
+    let mut experiment = lab::recovery_lab_with_trap(
+        serial,
+        blank,
+        conditions.absorber.temperature_k,
+        solution_ml,
+    )
+    .map_err(reason)?;
+    lab::distill(&mut experiment, &conditions).map_err(reason)?;
+    file.conditions = experiment
+        .record()
+        .steps
+        .iter()
+        .flat_map(|s| &s.result.warnings)
+        .find_map(|w| {
+            if let chemifacta_lab::Warning::AmmoniaRecovery(e) = w {
+                Some(e.conditions)
+            } else {
+                None
+            }
+        })
+        .ok_or("missing recorded recovery conditions")?;
+    file.serial = serial;
+    file.experiment = Some(experiment.record());
+    *live_lab = Some(experiment);
+    file.blank = blank;
+    file.experiment_prediction_epoch = file.prediction_epoch;
+    Ok(file.state())
+}
+
+/// 「試験塔」 on `file`.
+fn test_tower_on(
+    file: &mut RecoveryFile,
+    live_lab: &mut Option<Lab>,
+    input: &str,
+    blank: bool,
+) -> Result<Value, String> {
+    let conditions = parse_conditions(input)?;
+    let serial = file.serial.checked_add(1).ok_or("experiment ID overflow")?;
+    let mut experiment =
+        lab::recovery_lab_with_trap(serial, blank, conditions.absorber.temperature_k, 100.0)
+            .map_err(reason)?;
+    lab::run_test_tower(&mut experiment, &conditions).map_err(reason)?;
+    file.serial = serial;
+    file.conditions = conditions;
+    file.experiment = Some(experiment.record());
+    *live_lab = Some(experiment);
+    file.blank = blank;
+    file.experiment_prediction_epoch = file.prediction_epoch;
+    Ok(file.state())
+}
+
+/// One pilot day on `file`.
+fn pilot_on(file: &mut RecoveryFile, input: &str, day: i64) -> Result<Value, String> {
+    let conditions = parse_conditions(input)?;
+    let day = u64::try_from(day).map_err(reason)?;
+    let serial = file.serial.checked_add(1).ok_or("pilot ID overflow")?;
+    let artifact = lab::run_pilot(&conditions, 100.0, serial).map_err(reason)?;
+    let actual = artifact.evaluation().map_err(reason)?.conditions;
+    file.pilots.push(Pilot {
+        day,
+        prediction_epoch: file.prediction_epoch,
+        artifact,
+        record: None,
+    });
+    file.serial = serial;
+    file.conditions = actual;
+    Ok(file.state())
+}
+
 fn reason(error: impl std::fmt::Display) -> String {
     error.to_string()
 }

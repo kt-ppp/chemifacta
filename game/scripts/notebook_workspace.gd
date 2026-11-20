@@ -339,6 +339,8 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		var mirrored: Dictionary = candidate_economy.research_mirror(candidate_lab, lab_specimen)
 		if not mirrored.get("ok", false): return mirrored
 	# Commit only after every independent restore and reference check passes.
+	# UI3: requests still prepared belong to the world being replaced.
+	SandboxWorkspace.cancel_requests()
 	if candidate_facility != null:
 		FacilityWorkspace.data = candidate_facility
 	notebook = candidate_note

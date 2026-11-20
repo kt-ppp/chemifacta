@@ -30,15 +30,22 @@ var advancing := false
 var _requested_days := 0
 var _requested_done := Callable()
 var _day_started_ms := 0
-## 「日を進めています…」 shows only for a day longer than this (no flicker).
-const ADVANCING_SHOWN_AFTER_MS := 300
+## 「日を進めています…」 shows only for a day longer than this (no flicker;
+## the UI3 checks and captures set 0).
+var advancing_shown_after_ms := 300
 var advancing_shown := false
+## Checks and captures only: the calculated day is not taken yet (the screen
+## stays as while it is calculated). Never set by the game.
+var hold_day := false
 var _local_quote := 0
 var _local_quotes: Dictionary = {}
 ## UI3: a bench request whose start is prepared off the main thread, and
 ## the callback for its result.
 var research_requesting := false
+var _bench_requesting := false
 var _request_done := Callable()
+## [panel session, callback] of the panels' experiments off the main thread.
+var _panel_works: Array = []
 signal advancing_changed
 ## A notice was added to `research_notices` without the world changing.
 signal notices_changed
@@ -80,6 +87,7 @@ func start_new(seed: int = 123, institution_name: Variant = null) -> Dictionary:
 	if not result.get("ok", false): return result
 	var transport: Dictionary = candidate.configure_transport(world)
 	if not transport.get("ok", false): return transport
+	cancel_requests()
 	RegionWorkspace.session = world
 	RegionWorkspace.reset_region()
 	RegionWorkspace.accept(result)
@@ -112,7 +120,8 @@ func _process(delta: float) -> void:
 	if not active: return
 	_notice_refusals()
 	if speed != 0: elapsed_hours += delta * speed
-	if research_requesting: _poll_request()
+	if _bench_requesting: _poll_request()
+	if not _panel_works.is_empty() and not advancing: _poll_panel_works()
 	if advancing:
 		_poll_day()
 		return
@@ -209,9 +218,10 @@ func _start_next_day() -> void:
 	_day_started_ms = Time.get_ticks_msec()
 
 func _poll_day() -> void:
-	var tick: Dictionary = session.call("poll_advance_regional_day")
+	# A day still calculated (or held by a check): the label after its delay.
+	var tick: Dictionary = {"pending": true} if hold_day else session.call("poll_advance_regional_day")
 	if tick.get("pending", false):
-		if not advancing_shown and Time.get_ticks_msec() - _day_started_ms > ADVANCING_SHOWN_AFTER_MS:
+		if not advancing_shown and Time.get_ticks_msec() - _day_started_ms >= advancing_shown_after_ms:
 			advancing_shown = true
 			advancing_changed.emit()
 		return
@@ -652,20 +662,56 @@ func start_research_enqueue(draft: Dictionary, lab: RefCounted, done: Callable) 
 	ensure_session()
 	var refused := refuse_while_advancing()
 	if not refused.is_empty(): return refused
-	if research_requesting: return {"ok": false}
+	if _bench_requesting: return {"ok": false}
 	var complete := _bench_draft(draft, lab)
 	if not complete.get("ok", false): return complete
 	var begun: Dictionary = session.start_research_enqueue(JSON.stringify(complete.draft))
 	if not begun.get("ok", false): return begun
+	_bench_requesting = true
 	research_requesting = true
 	_request_done = done
 	return {"ok": true, "pending": true}
 
 
+## UI3: a tool panel's experiment carried out off the main thread
+## (research_panel_work.gd `start_request`); `finish` receives the panel's
+## `poll_work` result once (never while a day is being calculated: the
+## request it makes changes the world). No day starts meanwhile.
+func watch_panel_work(target: RefCounted, finish: Callable) -> void:
+	_panel_works.append([target, finish])
+	research_requesting = true
+
+
+func _poll_panel_works() -> void:
+	for entry: Array in _panel_works.duplicate():
+		var worked: Dictionary = entry[0].poll_work()
+		if worked.get("pending", false): continue
+		_panel_works.erase(entry)
+		entry[1].call(worked)
+	research_requesting = _bench_requesting or not _panel_works.is_empty()
+
+
+## UI3: the requests still prepared off the main thread belong to the world
+## being replaced (a load or a new game): they are dropped and their screens
+## told (an empty error; the request was not made).
+func cancel_requests() -> void:
+	var dropped := {"ok": false, "error": {"message": ""}}
+	var works := _panel_works.duplicate()
+	_panel_works.clear()
+	for entry: Array in works: entry[1].call(dropped)
+	if _bench_requesting:
+		_bench_requesting = false
+		var done := _request_done
+		_request_done = Callable()
+		if done.is_valid(): done.call(dropped)
+	research_requesting = false
+
+
 func _poll_request() -> void:
 	var result: Dictionary = session.poll_research_enqueue()
 	if result.get("pending", false): return
-	research_requesting = false
+	_bench_requesting = false
+	research_requesting = not _panel_works.is_empty()
 	if result.get("ok", false):
 		research_after()
 	changed.emit()

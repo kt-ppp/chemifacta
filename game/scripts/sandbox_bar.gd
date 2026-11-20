@@ -271,6 +271,8 @@ func _refresh_research() -> void:
 
 func _show_notices(lines: Array) -> void:
 	if is_instance_valid(_notices):
+		# Out of the tree at once, so the new notice keeps its name.
+		if _notices.get_parent() != null: _notices.get_parent().remove_child(_notices)
 		_notices.queue_free()
 	var parent := get_parent()
 	if parent == null:

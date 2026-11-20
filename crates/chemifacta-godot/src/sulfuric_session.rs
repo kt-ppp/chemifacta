@@ -338,6 +338,8 @@ fn solvent_ml(inventory: &[chemifacta_lab::ChemicalAmount]) -> f64 {
 pub(crate) struct SulfuricSession {
     file: SulfuricFile,
     live_lab: Option<Lab>,
+    /// UI3: an experiment carried out on a copy off the main thread.
+    work: Option<crate::background::Background<Result<(String, Vec<String>), String>>>,
     base: Base<RefCounted>,
 }
 
@@ -347,6 +349,7 @@ impl IRefCounted for SulfuricSession {
         Self {
             file: SulfuricFile::default(),
             live_lab: None,
+            work: None,
             base,
         }
     }
@@ -357,17 +360,92 @@ impl SulfuricSession {
         &mut self,
         step: impl FnOnce(&mut Lab) -> Result<(), String>,
     ) -> Result<Value, String> {
-        if self.live_lab.is_none() {
-            self.live_lab = Some(self.file.laboratory()?);
-        }
-        let experiment = self.live_lab.as_mut().ok_or("no active laboratory")?;
-        let before = lab::stock_mol(experiment.state()).map_err(reason)?;
-        step(experiment)?;
-        let after = lab::stock_mol(experiment.state()).map_err(reason)?;
-        self.file.experiment = Some(experiment.record());
-        self.file.note_used(&before, &after);
-        Ok(self.file.state())
+        bench_step(&mut self.file, &mut self.live_lab, step)
     }
+}
+
+/// One step on the bell jar of `file` (the panel's, or a copy of it off the
+/// main thread, UI3, whose jar is replayed from its record: the same state).
+fn bench_step(
+    file: &mut SulfuricFile,
+    live_lab: &mut Option<Lab>,
+    step: impl FnOnce(&mut Lab) -> Result<(), String>,
+) -> Result<Value, String> {
+    if live_lab.is_none() {
+        *live_lab = Some(file.laboratory()?);
+    }
+    let experiment = live_lab.as_mut().ok_or("no active laboratory")?;
+    let before = lab::stock_mol(experiment.state()).map_err(reason)?;
+    step(experiment)?;
+    let after = lab::stock_mol(experiment.state()).map_err(reason)?;
+    file.experiment = Some(experiment.record());
+    file.note_used(&before, &after);
+    Ok(file.state())
+}
+
+fn burn_on(
+    file: &mut SulfuricFile,
+    live_lab: &mut Option<Lab>,
+    setup: &str,
+    control: bool,
+) -> Result<Value, String> {
+    let setup: BellJarSetup = serde_json::from_str(setup).map_err(reason)?;
+    let serial = file.serial.checked_add(1).ok_or("experiment ID overflow")?;
+    let mut experiment = lab::sulfuric_lab(serial).map_err(reason)?;
+    let before = lab::stock_mol(experiment.state()).map_err(reason)?;
+    lab::burn(&mut experiment, &setup).map_err(reason)?;
+    let after = lab::stock_mol(experiment.state()).map_err(reason)?;
+    file.serial = serial;
+    file.setup = setup;
+    file.control = control;
+    file.reagents_used.clear();
+    file.note_used(&before, &after);
+    file.experiment = Some(experiment.record());
+    *live_lab = Some(experiment);
+    file.experiment_prediction_epoch = file.prediction_epoch;
+    Ok(file.state())
+}
+
+fn test_precipitate_on(
+    file: &mut SulfuricFile,
+    live_lab: &mut Option<Lab>,
+) -> Result<Value, String> {
+    bench_step(file, live_lab, |l| {
+        lab::test_precipitate(l).map(|_| ()).map_err(reason)
+    })
+}
+
+fn pilot_on(file: &mut SulfuricFile, conditions: &str, day: i64) -> Result<Value, String> {
+    let conditions: LeadChamberPilotConditions =
+        serde_json::from_str(conditions).map_err(reason)?;
+    let day = u64::try_from(day).map_err(reason)?;
+    let serial = file.serial.checked_add(1).ok_or("pilot ID overflow")?;
+    let artifact = lab::run_pilot(&conditions, serial).map_err(reason)?;
+    file.pilots.push(PlantRun {
+        day,
+        prediction_epoch: file.prediction_epoch,
+        artifact,
+        record: None,
+    });
+    file.serial = serial;
+    file.pilot_conditions = conditions;
+    Ok(file.state())
+}
+
+fn absorber_test_on(file: &mut SulfuricFile, conditions: &str, day: i64) -> Result<Value, String> {
+    let conditions: NitrousTestConditions = serde_json::from_str(conditions).map_err(reason)?;
+    let day = u64::try_from(day).map_err(reason)?;
+    let serial = file.serial.checked_add(1).ok_or("test ID overflow")?;
+    let artifact = lab::run_absorber_test(&conditions, serial).map_err(reason)?;
+    file.absorber_tests.push(PlantRun {
+        day,
+        prediction_epoch: file.prediction_epoch,
+        artifact,
+        record: None,
+    });
+    file.serial = serial;
+    file.absorber_conditions = conditions;
+    Ok(file.state())
 }
 
 #[godot_api]
@@ -380,33 +458,80 @@ impl SulfuricSession {
     /// 「ガラス鐘の中で燃やす」 on a fresh bench (one jar per experiment).
     #[func]
     fn burn(&mut self, setup: GString, control: bool) -> VarDictionary {
-        response((|| {
-            let setup: BellJarSetup = serde_json::from_str(&setup.to_string()).map_err(reason)?;
-            let serial = self
-                .file
-                .serial
-                .checked_add(1)
-                .ok_or("experiment ID overflow")?;
-            let mut experiment = lab::sulfuric_lab(serial).map_err(reason)?;
-            let before = lab::stock_mol(experiment.state()).map_err(reason)?;
-            lab::burn(&mut experiment, &setup).map_err(reason)?;
-            let after = lab::stock_mol(experiment.state()).map_err(reason)?;
-            self.file.serial = serial;
-            self.file.setup = setup;
-            self.file.control = control;
-            self.file.reagents_used.clear();
-            self.file.note_used(&before, &after);
-            self.file.experiment = Some(experiment.record());
-            self.live_lab = Some(experiment);
-            self.file.experiment_prediction_epoch = self.file.prediction_epoch;
-            Ok(self.file.state())
-        })())
+        response(burn_on(
+            &mut self.file,
+            &mut self.live_lab,
+            &setup.to_string(),
+            control,
+        ))
     }
 
     /// 沈殿の確認：「希塩酸を加える」 (barium chloride, then dilute HCl).
     #[func]
     fn test_precipitate(&mut self) -> VarDictionary {
-        response(self.bench_step(|l| lab::test_precipitate(l).map(|_| ()).map_err(reason)))
+        response(test_precipitate_on(&mut self.file, &mut self.live_lab))
+    }
+
+    /// UI3: the panel's experiment (`burn`, `test_precipitate`,
+    /// `run_pilot`, `run_absorber_test` with their arguments in `args`)
+    /// carried out `days` times on a copy of the panel off the main thread
+    /// (its jar replayed from its record); the panel is unchanged.
+    /// `poll_work` returns `{"before", "stages"}` or the first failure,
+    /// exactly as the synchronous call returns it.
+    #[func]
+    fn start_work(&mut self, action: GString, args: VarArray, days: i64) -> VarDictionary {
+        if self.work.is_some() {
+            return response(Err(
+                crate::translation::source("RUST_PROCESS_ERROR_BUSY").into()
+            ));
+        }
+        let before = serde_json::to_string(&self.file).unwrap_or_default();
+        let (mut file, mut live) = (self.file.clone(), None::<Lab>);
+        let action = action.to_string();
+        let work = match crate::background::Arguments::read(&args) {
+            Ok(args) => crate::background::Background::spawn("panel", move || {
+                crate::background::panel_runs(days, || {
+                    match action.as_str() {
+                        "burn" => burn_on(&mut file, &mut live, &args.text(0)?, args.flag(1)?),
+                        "test_precipitate" => test_precipitate_on(&mut file, &mut live),
+                        "run_pilot" => pilot_on(&mut file, &args.text(0)?, args.whole(1)?),
+                        "run_absorber_test" => {
+                            absorber_test_on(&mut file, &args.text(0)?, args.whole(1)?)
+                        }
+                        _ => Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into()),
+                    }?;
+                    Ok(serde_json::to_string(&file).unwrap_or_default())
+                })
+                .map(|stages| (before, stages))
+            }),
+            Err(e) => Ok(crate::background::Background::ready(Err(e))),
+        };
+        match work {
+            Ok(work) => {
+                self.work = Some(work);
+                dictionary(json!({"ok": true}))
+            }
+            Err(e) => response(Err(e)),
+        }
+    }
+
+    #[func]
+    fn poll_work(&mut self) -> VarDictionary {
+        let Some(work) = self.work.as_mut() else {
+            return response(Err(crate::translation::source(
+                "RUST_PROCESS_ERROR_WORKER_MISSING",
+            )
+            .into()));
+        };
+        match work.poll() {
+            None => dictionary(json!({"ok": true, "pending": true})),
+            Some(result) => {
+                self.work = None;
+                response(result.and_then(|r| r).map(
+                    |(before, stages)| json!({"ok": true, "before": before, "stages": stages}),
+                ))
+            }
+        }
     }
 
     #[func]
@@ -529,22 +654,7 @@ impl SulfuricSession {
     /// 「パイロット運転を実行」: one pilot day under the chosen conditions.
     #[func]
     fn run_pilot(&mut self, conditions: GString, day: i64) -> VarDictionary {
-        response((|| {
-            let conditions: LeadChamberPilotConditions =
-                serde_json::from_str(&conditions.to_string()).map_err(reason)?;
-            let day = u64::try_from(day).map_err(reason)?;
-            let serial = self.file.serial.checked_add(1).ok_or("pilot ID overflow")?;
-            let artifact = lab::run_pilot(&conditions, serial).map_err(reason)?;
-            self.file.pilots.push(PlantRun {
-                day,
-                prediction_epoch: self.file.prediction_epoch,
-                artifact,
-                record: None,
-            });
-            self.file.serial = serial;
-            self.file.pilot_conditions = conditions;
-            Ok(self.file.state())
-        })())
+        response(pilot_on(&mut self.file, &conditions.to_string(), day))
     }
 
     /// 「この運転を研究ノートに記録」. A pilot that followed the current
@@ -591,22 +701,11 @@ impl SulfuricSession {
     /// 「回収塔の試験」: known test gas through the chosen internals.
     #[func]
     fn run_absorber_test(&mut self, conditions: GString, day: i64) -> VarDictionary {
-        response((|| {
-            let conditions: NitrousTestConditions =
-                serde_json::from_str(&conditions.to_string()).map_err(reason)?;
-            let day = u64::try_from(day).map_err(reason)?;
-            let serial = self.file.serial.checked_add(1).ok_or("test ID overflow")?;
-            let artifact = lab::run_absorber_test(&conditions, serial).map_err(reason)?;
-            self.file.absorber_tests.push(PlantRun {
-                day,
-                prediction_epoch: self.file.prediction_epoch,
-                artifact,
-                record: None,
-            });
-            self.file.serial = serial;
-            self.file.absorber_conditions = conditions;
-            Ok(self.file.state())
-        })())
+        response(absorber_test_on(
+            &mut self.file,
+            &conditions.to_string(),
+            day,
+        ))
     }
 
     #[func]

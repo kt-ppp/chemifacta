@@ -241,6 +241,84 @@ impl<T: Send + 'static> Tickets<T> {
     }
 }
 
+/// UI3: the arguments of a tool panel's experiment, read on the main
+/// thread from the Godot array the panel passes (the same values the
+/// synchronous call receives; a whole number given for a float is that
+/// float, as Godot converts it for the call).
+pub(crate) struct Arguments(Vec<serde_json::Value>);
+
+impl Arguments {
+    pub(crate) fn read(args: &godot::prelude::VarArray) -> Result<Self, String> {
+        use godot::prelude::*;
+        let mut values = Vec::with_capacity(args.len());
+        for value in args.iter_shared() {
+            values.push(match value.get_type() {
+                VariantType::BOOL => {
+                    serde_json::json!(value.try_to::<bool>().map_err(|e| e.to_string())?)
+                }
+                VariantType::INT => {
+                    serde_json::json!(value.try_to::<i64>().map_err(|e| e.to_string())?)
+                }
+                VariantType::FLOAT => {
+                    serde_json::json!(value.try_to::<f64>().map_err(|e| e.to_string())?)
+                }
+                VariantType::STRING => serde_json::Value::String(
+                    value
+                        .try_to::<GString>()
+                        .map_err(|e| e.to_string())?
+                        .to_string(),
+                ),
+                _ => return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into()),
+            });
+        }
+        Ok(Self(values))
+    }
+    fn get(&self, i: usize) -> Result<&serde_json::Value, String> {
+        self.0
+            .get(i)
+            .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_INPUT").into())
+    }
+    pub(crate) fn text(&self, i: usize) -> Result<String, String> {
+        self.get(i)?
+            .as_str()
+            .map(str::to_string)
+            .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_INPUT").into())
+    }
+    pub(crate) fn flag(&self, i: usize) -> Result<bool, String> {
+        self.get(i)?
+            .as_bool()
+            .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_INPUT").into())
+    }
+    pub(crate) fn number(&self, i: usize) -> Result<f64, String> {
+        let value = self.get(i)?;
+        value
+            .as_i64()
+            .map(|n| n as f64)
+            .or_else(|| value.as_f64())
+            .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_INPUT").into())
+    }
+    pub(crate) fn whole(&self, i: usize) -> Result<i64, String> {
+        self.get(i)?
+            .as_i64()
+            .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_INPUT").into())
+    }
+}
+
+/// UI3: a tool panel's experiment run `days` times on a copy of the panel
+/// (`run` carries one out on the copy and gives its export after it), as
+/// research_panel_work.gd's request did on the panel itself: the exports
+/// after each run, or the first failure (later runs are not carried out).
+pub(crate) fn panel_runs<E>(
+    days: i64,
+    mut run: impl FnMut() -> Result<String, E>,
+) -> Result<Vec<String>, E> {
+    let mut stages = Vec::new();
+    for _ in 0..days.max(1) {
+        stages.push(run()?);
+    }
+    Ok(stages)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

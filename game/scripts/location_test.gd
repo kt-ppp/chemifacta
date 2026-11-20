@@ -157,5 +157,22 @@ func run() -> void:
 	var sw_defaults: Dictionary = view.saltworks_conditions()
 	check(is_zero_approx(float(sw_defaults.solar_fraction)) and is_equal_approx(float(sw_defaults.crystallization_water_removal_fraction), 0.85) and is_equal_approx(float(sw_defaults.bittern_purge_fraction), 1.0) and is_equal_approx(float(sw_defaults.retained_liquor_fraction), 0.10) and is_zero_approx(float(sw_defaults.wash_water_per_solid_mass)) and is_zero_approx(float(sw_defaults.drying_fraction)), "saltworks condition defaults match SaltworksConditions::traditional")
 	view.free()
+	# UI3 (docs/design/ui3-background-compute.md): the demo screen opens at
+	# once and calculates its comparison off the main thread: the
+	# synchronous comparison's table, the price of the configured comparison.
+	var sandbox := root.get_node("SandboxWorkspace")
+	sandbox.background_compute = true
+	var ui3: Control = load("res://scenes/location_study.tscn").instantiate()
+	ui3.hold_results = true
+	root.add_child(ui3)
+	check(ui3.computing and ui3.result.is_empty() and ui3.status.text == str(TranslationServer.translate("location_study.refresh.computing")), "UI3 the demo opens before its comparison")
+	check(is_equal_approx(ui3.price.value, float(started.options.ammonia_price)), "UI3 the opening sets the configured ammonia price")
+	ui3.hold_results = false
+	var deadline := Time.get_ticks_msec() + 120000
+	while ui3.computing and Time.get_ticks_msec() < deadline: await process_frame
+	check(not ui3.computing and JSON.stringify(ui3.result, "", true, true) == JSON.stringify(ui3.session.evaluate_known(ui3.options(), root.get_node("NotebookWorkspace").notebook), "", true, true), "UI3 the demo's table is the synchronous comparison")
+	check(not ui3.result.is_empty() and is_equal_approx(ui3.map.modulate.a, 1.0), "UI3 the table at full opacity once calculated")
+	ui3.free()
+	sandbox.background_compute = false
 	print("M12UI PASS %d checks" % checks if failures==0 else "FAIL: M12UI %d / %d" % [failures,checks])
 	quit(0 if failures==0 else 1)
