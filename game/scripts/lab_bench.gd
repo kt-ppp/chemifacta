@@ -106,6 +106,7 @@ var _samples: SpinBox
 var _estimate_parts: Label
 var _estimate_total: Label
 var _estimate_note: Label
+var _estimate_materials: Label
 var _bench_state: Label
 var _clear_bench: Button
 var _elsewhere: Label
@@ -214,12 +215,29 @@ func _build_ui() -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# RT1b-3: with the draft column the vessel cards keep two readable columns.
 	body.add_theme_constant_override("separation", 12 if _research_layout() else 16)
+	if _research_layout():
+		# RT1b-3.1: the draft column runs the full height on the right, beside
+		# the bench and the notebook log, so its steps have room.
+		var main := HBoxContainer.new()
+		main.name = "ResearchLayout"
+		main.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		main.add_theme_constant_override("separation", 12)
+		shell.add_child(main)
+		var left := VBoxContainer.new()
+		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		left.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		main.add_child(left)
+		left.add_child(body)
+		_build_library(body)
+		_build_bench(body)
+		_build_operations(body)
+		_build_notebook(left)
+		_build_draft(main)
+		return
 	shell.add_child(body)
 	_build_library(body)
 	_build_bench(body)
 	_build_operations(body)
-	if SandboxWorkspace.active and SandboxWorkspace.research_time:
-		_build_draft(body)
 	_build_notebook(shell)
 
 
@@ -1410,6 +1428,7 @@ func _build_draft(parent: Control) -> void:
 	scroll.custom_minimum_size.y = 96
 	_draft_rows = _column(scroll)
 	_draft_rows.name = "ResearchDraftRows"
+	_draft_rows.add_theme_constant_override("separation", 2)
 	content.add_child(_label(tr("research_work.draft.samples"), "NoteLabel"))
 	_samples = SpinBox.new()
 	_samples.name = "ResearchSamples"
@@ -1423,6 +1442,9 @@ func _build_draft(parent: Control) -> void:
 	_estimate_total = _wrapped("", "MutedLabel")
 	_estimate_total.name = "ResearchEstimateTotal"
 	content.add_child(_estimate_total)
+	_estimate_materials = _wrapped("", "MutedLabel")
+	_estimate_materials.name = "ResearchEstimateMaterials"
+	content.add_child(_estimate_materials)
 	_estimate_note = _wrapped(tr("research_work.estimate.hidden_note"), "MutedLabel")
 	_estimate_note.name = "ResearchEstimateNote"
 	_estimate_note.visible = false
@@ -1466,6 +1488,8 @@ func _render_draft() -> void:
 	if _draft_rows == null:
 		return
 	for child in _draft_rows.get_children():
+		# Out of the tree at once, so the new rows keep their names.
+		_draft_rows.remove_child(child)
 		child.queue_free()
 	for index in range(draft.size()):
 		var line := HBoxContainer.new()
@@ -1516,6 +1540,7 @@ func _update_estimate() -> void:
 		return
 	_estimate_parts.text = ""
 	_estimate_total.text = ""
+	_estimate_materials.text = ""
 	_estimate_note.visible = false
 	if draft.is_empty() or not research_mode():
 		return
@@ -1527,8 +1552,10 @@ func _update_estimate() -> void:
 	var operating := float(t.physical_seconds) + float(t.handling_seconds) + float(t.startup_seconds)
 	_estimate_parts.text = tr("research_work.estimate.parts") % [ResearchJobs.time_text(float(t.prepare_seconds)), ResearchJobs.time_text(operating), ResearchJobs.time_text(float(t.analysis_seconds)), ResearchJobs.time_text(float(t.cleanup_seconds))]
 	var total := float(t.prepare_seconds) + operating + float(t.analysis_seconds) + float(t.cleanup_seconds)
-	var key := "research_work.estimate.total_minimum" if bool(estimate.get("minimum", false)) else "research_work.estimate.total"
-	_estimate_total.text = tr(key) % [ResearchJobs.time_text(total), int(estimate.result_day), SandboxBar.grouped(str(int(estimate.cost)))]
+	# RT1b-3.1: three lines (parts, total and day, reagents and fuel).
+	var key := "research_work.estimate.total_line_minimum" if bool(estimate.get("minimum", false)) else "research_work.estimate.total_line"
+	_estimate_total.text = tr(key) % [ResearchJobs.time_text(total), int(estimate.result_day)]
+	_estimate_materials.text = tr("research_work.estimate.materials") % SandboxBar.grouped(str(int(estimate.cost)))
 	_estimate_note.visible = bool(estimate.get("minimum", false))
 
 

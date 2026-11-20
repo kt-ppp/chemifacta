@@ -136,11 +136,17 @@ static func job_name(job: Dictionary) -> String:
 ## specimen (「試料 %d」).
 static func sample_name(name: Dictionary) -> String:
 	var vessel := str(name.get("sample", "")) if name.get("sample") != null else ""
-	if not vessel.is_empty() and NotebookWorkspace.lab != null:
-		var state: Dictionary = NotebookWorkspace.lab.get_player_state()
-		for item: Dictionary in state.get("vessels", []):
-			if str(item.id) == vessel:
-				return str(item.label)
+	if not vessel.is_empty():
+		# RT1b-3.1: the name the bench showing that specimen gives the vessel.
+		var shown: RefCounted = NotebookWorkspace.lab
+		for view: RefCounted in NotebookWorkspace.bench_views.values():
+			if int(view.research_specimen()) == int(name.get("specimen", 0)):
+				shown = view
+		if shown != null:
+			var state: Dictionary = shown.get_player_state()
+			for item: Dictionary in state.get("vessels", []):
+				if str(item.id) == vessel:
+					return str(item.label)
 	return str(TranslationServer.translate("saved_text.research.specimen")) % int(name.get("specimen", 0))
 
 

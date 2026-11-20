@@ -185,6 +185,10 @@ func run() -> void:
 	var records_before: int = notes.notebook.get_state().records.size()
 	panel.refresh()
 	check(not panel.work_estimate.text.is_empty(), "RT1 estimate above the experiment")
+	# RT1b-3.1: the time on one line, the materials on the next.
+	var estimate_lines: PackedStringArray = panel.work_estimate.text.split("\n")
+	check(estimate_lines.size() >= 2 and estimate_lines[1].begins_with(tr("research_work.panel.materials").split("%s")[0]), "RT1 the panel's materials on their own line")
+	await capture("research-estimate")
 	var requested: Dictionary = panel.distill()
 	check(requested.get("ok", false), "RT1 distillation requested as research work")
 	check(notes.ensure_recovery().export_json() == before_work, "RT1 the result stays hidden until the work has finished")

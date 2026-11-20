@@ -260,11 +260,20 @@ func research_work() -> void:
 				print("S RT1 card ", card.name, " ", shown.text.left(16), " w=", shown.size.x, " min=", shown.get_minimum_size().x, " end=", shown.get_global_rect().end.x, " card end=", (card as Control).get_global_rect().end.x)
 	check(fits, "RT1 vessel card numbers are not cut off")
 	var state_before: Dictionary = bench.player_state.duplicate(true)
-	for operation: Dictionary in [{"Mix": {"vessel": "unknown-a"}}, {"Evaporate": {"vessel": "unknown-a", "water_kg": 0.905}}, {"Filter": {"from": "unknown-a", "filtrate": "filtrate", "paper": "gypsum-paper"}}]:
+	for operation: Dictionary in [{"Observe": {"vessel": "unknown-a"}}, {"Mix": {"vessel": "unknown-a"}}, {"Evaporate": {"vessel": "unknown-a", "water_kg": 0.905}}, {"Filter": {"from": "unknown-a", "filtrate": "filtrate", "paper": "gypsum-paper"}}]:
 		check(bench.perform(operation).get("draft", false), "RT1 operation goes into the draft")
-	check(bench.draft.size() == 3 and bench.find_child("ResearchDraftStep_3", true, false) != null, "RT1 draft lists its steps")
+	check(bench.draft.size() == 4 and bench.find_child("ResearchDraftStep_4", true, false) != null, "RT1 draft lists its steps")
+	# RT1b-3.1: at least four steps show whole in the draft list.
+	await frames()
+	var list: Control = bench.find_child("ResearchDraftScroll", true, false)
+	var whole := true
+	for index in range(1, 5):
+		var row: Control = bench.find_child("ResearchDraftStep_%d" % index, true, false)
+		if row.get_global_rect().end.y > list.get_global_rect().end.y + 0.5: whole = false
+	check(whole, "RT1 four draft steps show whole")
 	check(bench.player_state.vessels == state_before.vessels, "RT1 a draft changes nothing on the bench")
-	check(bench._estimate_note.visible and bench._estimate_total.text.contains(tr("research_work.estimate.total_minimum").split("（")[0].split("%s")[1]), "RT1 drying and filtering leave the estimate open")
+	check(bench._estimate_note.visible and bench._estimate_total.text.contains(tr("research_work.estimate.total_line_minimum").split("（")[0].split("%s")[1]), "RT1 drying and filtering leave the estimate open")
+	check(bench._estimate_materials.text == tr("research_work.estimate.materials") % "0", "RT1 reagents and fuel on their own line")
 	bench._samples.value = 2
 	bench._update_estimate()
 	await capture("bench-draft")
@@ -285,7 +294,7 @@ func research_work() -> void:
 	var sample_label := ""
 	for vessel: Dictionary in bench.player_state.vessels:
 		if str(vessel.id) == "unknown-a": sample_label = str(vessel.label)
-	check(window.find_child("ResearchJob_%d" % int(job.id), true, false).get_child(0).get_child(0).text.begins_with(tr("research_work.job.bench_name_many") % [sample_label, 1, 3]), "RT1 the job is named by its sample and steps")
+	check(window.find_child("ResearchJob_%d" % int(job.id), true, false).get_child(0).get_child(0).text.begins_with(tr("research_work.job.bench_name_many") % [sample_label, 1, 4]), "RT1 the job is named by its sample and steps")
 	bar._arrears.visible = true
 	bar._refresh_research()
 	check(bar.research_button.text == tr("research_work.bar.short") % [1, 0] and bar.research_button.tooltip_text == tr("research_work.bar.tooltip") % [1, 0], "RT1 short research status beside the arrears")
@@ -300,13 +309,17 @@ func research_work() -> void:
 	var record: Dictionary = {}
 	for item: Dictionary in workspace.notebook.get_state().records:
 		if int(item.metadata.id) == record_id: record = item
-	check(SavedText.display(record.get("metadata", {}).get("aliquot", "")) == tr("saved_text.research.specimen") % 1 and record.steps.size() == 6, "RT1 the record holds both samples' steps")
+	check(SavedText.display(record.get("metadata", {}).get("aliquot", "")) == tr("saved_text.research.specimen") % 1 and record.steps.size() == 8, "RT1 the record holds both samples' steps")
 	check(bench.player_state.vessels != state_before.vessels, "RT1 the bench shows the finished work")
 	# RT1b-3: the second bench is usable from the screen: a bench of its own.
 	bench._bench_choice.select(1)
 	bench._show_bench()
 	check(bench.session != workspace.lab and int(bench.session.research_specimen()) == 0 and not bench.player_state.vessels.is_empty(), "RT1 the second bench shows its own bench")
+	bench.select_vessel("unknown-c")
 	check(bench.perform({"Mix": {"vessel": "unknown-c"}}).get("draft", false), "RT1 a draft on the second bench")
+	# RT1b-3.1: the sample has one name everywhere on the screen.
+	var shown_name: String = bench._vessels["unknown-c"].label
+	check(bench._selected_label.text == shown_name and str(bench.find_child("ResearchDraftStep_1", true, false).get_child(0).text).contains(shown_name), "RT1 the sample's name agrees on the bench")
 	await capture("second-bench")
 	check(bench.request_draft().get("ok", false), "RT1 work requested on the second bench")
 	var second: Dictionary = sandbox.research_state().jobs.back()

@@ -65,13 +65,14 @@ static func estimate_text(estimate: Dictionary, pilot_days: int = 0) -> String:
 	if not estimate.get("ok", false):
 		return ""
 	var t: Dictionary = estimate.timing
-	if bool(estimate.get("minimum", false)) and pilot_days == 0:
-		var shown := float(t.prepare_seconds) + float(t.startup_seconds) + float(t.physical_seconds) + float(t.handling_seconds) + float(t.analysis_seconds) + float(t.cleanup_seconds)
-		return str(TranslationServer.translate("research_work.panel.estimate_minimum")) % [ResearchJobs.time_text(shown), int(estimate.result_day), Bar.grouped(str(int(estimate.cost)))] + "\n" + str(TranslationServer.translate("research_work.estimate.hidden_note"))
+	# RT1b-3.1: the time on one line, the materials on the next.
+	var materials := str(TranslationServer.translate("research_work.panel.materials")) % Bar.grouped(str(int(estimate.cost)))
 	if pilot_days > 0:
-		return str(TranslationServer.translate("research_work.panel.pilot_estimate")) % [ResearchJobs.time_text(float(t.startup_seconds)), pilot_days, ResearchJobs.time_text(float(t.analysis_seconds)), int(estimate.result_day)]
+		return str(TranslationServer.translate("research_work.panel.pilot_estimate")) % [ResearchJobs.time_text(float(t.startup_seconds)), pilot_days, ResearchJobs.time_text(float(t.analysis_seconds)), int(estimate.result_day)] + "\n" + materials
 	var total := float(t.prepare_seconds) + float(t.startup_seconds) + float(t.physical_seconds) + float(t.handling_seconds) + float(t.analysis_seconds) + float(t.cleanup_seconds)
-	return str(TranslationServer.translate("research_work.panel.estimate")) % [ResearchJobs.time_text(total), int(estimate.result_day), Bar.grouped(str(int(estimate.cost)))]
+	if bool(estimate.get("minimum", false)):
+		return str(TranslationServer.translate("research_work.panel.estimate_time_minimum")) % [ResearchJobs.time_text(total), int(estimate.result_day)] + "\n" + materials + "\n" + str(TranslationServer.translate("research_work.estimate.hidden_note"))
+	return str(TranslationServer.translate("research_work.panel.estimate_time")) % [ResearchJobs.time_text(total), int(estimate.result_day)] + "\n" + materials
 
 
 ## Lock (or unlock) every control of the panel but `keep` (by node name).
