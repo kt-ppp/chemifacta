@@ -34,6 +34,12 @@ struct SubmissionReplay {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReplayFile {
+    #[serde(
+        default = "chemifacta_core::ledger::current_stamp",
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "chemifacta_core::ledger::deserialize_stamp"
+    )]
+    ledger: Option<chemifacta_core::ledger::LedgerStamp>,
     format: String,
     seed: String,
     definition_fingerprint: String,
@@ -124,6 +130,7 @@ impl SessionState {
 
     fn export(&self) -> Result<String, AdapterError> {
         let file = ReplayFile {
+            ledger: Some(chemifacta_core::ledger::LedgerStamp::current()),
             format: FORMAT.into(),
             seed: self.seed.to_string(),
             definition_fingerprint: self.definition_fingerprint.clone(),

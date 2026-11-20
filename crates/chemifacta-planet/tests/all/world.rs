@@ -505,6 +505,21 @@ fn hidden_regions_follow_the_same_rules_as_the_displayed_one() {
 }
 
 #[test]
+fn ledger_content_changes_load_but_future_schemas_do_not() {
+    let world = planet(SEED);
+    let bytes = world.save_json().unwrap();
+    let mut json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    json["ledger"]["content_hash"] = "previous-dataset".into();
+    let restored = World::load_json(&serde_json::to_vec(&json).unwrap()).unwrap();
+    assert_eq!(restored.save_json().unwrap(), bytes);
+    json["ledger"]["version"] = "ledger-2".into();
+    assert!(matches!(
+        World::load_json(&serde_json::to_vec(&json).unwrap()),
+        Err(PlanetError::SaveVersion)
+    ));
+}
+
+#[test]
 fn invalid_or_foreign_planet_saves_are_rejected() {
     let world = planet(SEED);
     let bytes = world.save_json().unwrap();

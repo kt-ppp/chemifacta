@@ -1,0 +1,390 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c09_001"
+name = "メタノール"
+aliases = ["合成メタノール"]
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_002"
+name = "エタノール"
+aliases = ["バイオエタノール"]
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_003"
+name = "1-プロパノール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_004"
+name = "イソプロパノール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_005"
+name = "1-ブタノール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_006"
+name = "2-ブタノール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_007"
+name = "イソブタノール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_008"
+name = "tert-ブタノール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_009"
+name = "1-ペンタノール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_010"
+name = "イソアミルアルコール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_011"
+name = "1-ヘキサノール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_012"
+name = "1-オクタノール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_013"
+name = "2-エチルヘキサノール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_014"
+name = "1-デカノール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_015"
+name = "ラウリルアルコール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_016"
+name = "ミリスチルアルコール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_017"
+name = "セチルアルコール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_018"
+name = "ステアリルアルコール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_019"
+name = "オレイルアルコール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_020"
+name = "ベンジルアルコール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_021"
+name = "フェネチルアルコール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_022"
+name = "シクロヘキサノール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_023"
+name = "アリルアルコール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_024"
+name = "プロパルギルアルコール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_025"
+name = "エチレングリコール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_026"
+name = "ジエチレングリコール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_027"
+name = "トリエチレングリコール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_028"
+name = "テトラエチレングリコール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_029"
+name = "プロピレングリコール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_030"
+name = "ジプロピレングリコール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_031"
+name = "トリプロピレングリコール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_032"
+name = "1,3-プロパンジオール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_033"
+name = "1,4-ブタンジオール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_034"
+name = "1,6-ヘキサンジオール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_035"
+name = "ネオペンチルグリコール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_036"
+name = "グリセリン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_037"
+name = "トリメチロールプロパン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_038"
+name = "ペンタエリスリトール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_039"
+name = "ジペンタエリスリトール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_040"
+name = "ソルビトール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_041"
+name = "マンニトール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_042"
+name = "キシリトール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c09_043"
+name = "エリスリトール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"

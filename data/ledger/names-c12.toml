@@ -1,0 +1,535 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c12_001"
+name = "ギ酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_002"
+name = "酢酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_003"
+name = "プロピオン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_004"
+name = "酪酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_005"
+name = "イソ酪酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_006"
+name = "吉草酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_007"
+name = "カプロン酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_008"
+name = "カプリル酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_009"
+name = "カプリン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_010"
+name = "ラウリン酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_011"
+name = "ミリスチン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_012"
+name = "パルミチン酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_013"
+name = "ステアリン酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_014"
+name = "オレイン酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_015"
+name = "リノール酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_016"
+name = "リノレン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_017"
+name = "安息香酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_018"
+name = "サリチル酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_019"
+name = "p-ヒドロキシ安息香酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_020"
+name = "フェニル酢酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_021"
+name = "ケイ皮酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_022"
+name = "シュウ酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_023"
+name = "マロン酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_024"
+name = "コハク酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_025"
+name = "グルタル酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_026"
+name = "アジピン酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_027"
+name = "ピメリン酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_028"
+name = "スベリン酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_029"
+name = "アゼライン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_030"
+name = "セバシン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_031"
+name = "マレイン酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_032"
+name = "フマル酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_033"
+name = "イタコン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_034"
+name = "アクリル酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_035"
+name = "メタクリル酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_036"
+name = "クロトン酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_037"
+name = "乳酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_038"
+name = "グリコール酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_039"
+name = "酒石酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_040"
+name = "クエン酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_041"
+name = "リンゴ酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_042"
+name = "グルコン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_043"
+name = "グルタル酸"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "c,f,h,i"
+source = "project-candidates"
+duplicate_of = "candidate.c12_025"
+
+[[records]]
+id = "candidate.c12_044"
+name = "レブリン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_045"
+name = "ピルビン酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_046"
+name = "2-エチルヘキサン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_047"
+name = "ネオデカン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_048"
+name = "ナフテン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_049"
+name = "テレフタル酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_050"
+name = "イソフタル酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_051"
+name = "フタル酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_052"
+name = "トリメリット酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_053"
+name = "ピロメリット酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_054"
+name = "酢酸無水物"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_055"
+name = "無水マレイン酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_056"
+name = "無水フタル酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_057"
+name = "無水コハク酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_058"
+name = "無水トリメリット酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c12_059"
+name = "無水ピロメリット酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c,f,h,i"
+source = "project-candidates"

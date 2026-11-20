@@ -1,0 +1,1101 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c04_001"
+name = "塩化ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_002"
+name = "塩化カリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_003"
+name = "塩化カルシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_004"
+name = "塩化マグネシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_005"
+name = "塩化アルミニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_006"
+name = "塩化鉄(II)"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_007"
+name = "塩化鉄(III)"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_008"
+name = "塩化銅(I)"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_009"
+name = "塩化銅(II)"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_010"
+name = "塩化亜鉛"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_011"
+name = "塩化スズ(II)"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_012"
+name = "塩化スズ(IV)"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_013"
+name = "塩化アンモニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_014"
+name = "塩化リチウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_015"
+name = "塩化バリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_016"
+name = "塩化ストロンチウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_017"
+name = "塩化ニッケル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_018"
+name = "塩化コバルト"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_019"
+name = "四塩化チタン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_020"
+name = "四塩化ケイ素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_021"
+name = "四塩化ジルコニウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_022"
+name = "フッ化ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_023"
+name = "フッ化カリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_024"
+name = "フッ化カルシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_025"
+name = "フッ化リチウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_026"
+name = "フッ化アルミニウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_027"
+name = "フッ化アンモニウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_028"
+name = "フッ化水素アンモニウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_029"
+name = "氷晶石"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_030"
+name = "臭化ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_031"
+name = "臭化カリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_032"
+name = "臭化リチウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_033"
+name = "臭化カルシウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_034"
+name = "ヨウ化カリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_035"
+name = "ヨウ化ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_036"
+name = "ヨウ化銅(I)"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_037"
+name = "ヨウ化銀"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_038"
+name = "炭酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_039"
+name = "炭酸水素ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_040"
+name = "炭酸カリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_041"
+name = "炭酸水素カリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_042"
+name = "炭酸カルシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_043"
+name = "炭酸マグネシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_044"
+name = "炭酸リチウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_045"
+name = "炭酸バリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_046"
+name = "炭酸ストロンチウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_047"
+name = "炭酸アンモニウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_048"
+name = "炭酸水素アンモニウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_049"
+name = "炭酸亜鉛"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_050"
+name = "硫酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_051"
+name = "硫酸カリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_052"
+name = "硫酸カルシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_053"
+name = "硫酸マグネシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_054"
+name = "硫酸アルミニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_055"
+name = "硫酸鉄(II)"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_056"
+name = "硫酸鉄(III)"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_057"
+name = "硫酸銅"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_058"
+name = "硫酸亜鉛"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_059"
+name = "硫酸ニッケル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_060"
+name = "硫酸コバルト"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_061"
+name = "硫酸アンモニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_062"
+name = "硫酸バリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_063"
+name = "硫酸マンガン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_064"
+name = "硫酸リチウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_065"
+name = "硫酸水素ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_066"
+name = "硝酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_067"
+name = "硝酸カリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_068"
+name = "硝酸カルシウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_069"
+name = "硝酸アンモニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_070"
+name = "硝酸マグネシウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_071"
+name = "硝酸銀"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_072"
+name = "硝酸銅"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_073"
+name = "硝酸ニッケル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_074"
+name = "硝酸亜鉛"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_075"
+name = "硝酸バリウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_076"
+name = "硝酸ストロンチウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_077"
+name = "リン酸一ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_078"
+name = "リン酸二ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_079"
+name = "リン酸三ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_080"
+name = "リン酸一カリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_081"
+name = "リン酸二カリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_082"
+name = "リン酸三カリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_083"
+name = "リン酸一アンモニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_084"
+name = "リン酸二アンモニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_085"
+name = "リン酸三カルシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_086"
+name = "リン酸水素カルシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_087"
+name = "リン酸二水素カルシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_088"
+name = "リン酸鉄"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_089"
+name = "リン酸アルミニウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_090"
+name = "リン酸リチウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_091"
+name = "ピロリン酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_092"
+name = "トリポリリン酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_093"
+name = "ヘキサメタリン酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_094"
+name = "ケイ酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_095"
+name = "ケイ酸カリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_096"
+name = "メタケイ酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_097"
+name = "ケイ酸カルシウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_098"
+name = "ケイ酸マグネシウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_099"
+name = "ケイ酸ジルコニウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_100"
+name = "ホウ砂"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_101"
+name = "メタホウ酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_102"
+name = "過マンガン酸カリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_103"
+name = "重クロム酸カリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_104"
+name = "重クロム酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_105"
+name = "次亜塩素酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_106"
+name = "次亜塩素酸カルシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_107"
+name = "亜塩素酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_108"
+name = "塩素酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_109"
+name = "塩素酸カリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_110"
+name = "チオ硫酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_111"
+name = "亜硫酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_112"
+name = "亜硫酸水素ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_113"
+name = "メタ重亜硫酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_114"
+name = "硫化ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_115"
+name = "硫化水素ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_116"
+name = "硫化亜鉛"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_117"
+name = "硫化バリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_118"
+name = "シアン化ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_119"
+name = "シアン化カリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_120"
+name = "フェロシアン化カリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_121"
+name = "ミョウバン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d,e"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c04_122"
+name = "ポリ塩化アルミニウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d,e"
+source = "project-candidates"

@@ -25,6 +25,8 @@ pub struct Region {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Save {
+    #[serde(default)]
+    ledger: Option<chemifacta_core::ledger::LedgerStamp>,
     version: u32,
     region: Region,
 }
@@ -459,10 +461,13 @@ impl Region {
     fn save_version(&self, version: u32) -> Result<Vec<u8>, WorldError> {
         #[derive(Serialize)]
         struct SaveOut<'a> {
+            #[serde(skip_serializing_if = "Option::is_none")]
+            ledger: Option<chemifacta_core::ledger::LedgerStamp>,
             version: u32,
             region: &'a Region,
         }
         let bytes = serde_json::to_vec(&SaveOut {
+            ledger: (version == SAVE_VERSION).then(chemifacta_core::ledger::LedgerStamp::current),
             version,
             region: self,
         })
@@ -474,6 +479,9 @@ impl Region {
         require(bytes.len() <= MAX_SAVE_BYTES, "save exceeds 32 MiB")?;
         let mut saved: Save =
             serde_json::from_slice(bytes).map_err(|e| WorldError::Invalid(e.to_string()))?;
+        if saved.ledger.as_ref().is_some_and(|h| h.validate().is_err()) {
+            return Err(WorldError::SaveVersion);
+        }
         if saved.version != SAVE_VERSION && saved.version != LEGACY_SAVE_VERSION {
             return Err(WorldError::SaveVersion);
         }

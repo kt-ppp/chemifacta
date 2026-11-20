@@ -1,0 +1,930 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c05_001"
+name = "鉄"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_002"
+name = "アルミニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_003"
+name = "銅"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_004"
+name = "亜鉛"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_005"
+name = "鉛"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_006"
+name = "スズ"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_007"
+name = "ニッケル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_008"
+name = "クロム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_009"
+name = "マンガン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_010"
+name = "コバルト"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_011"
+name = "チタン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_012"
+name = "マグネシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_013"
+name = "リチウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_014"
+name = "ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_015"
+name = "カリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_016"
+name = "カルシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_017"
+name = "バリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_018"
+name = "ストロンチウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_019"
+name = "ベリリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_020"
+name = "バナジウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_021"
+name = "モリブデン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_022"
+name = "タングステン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_023"
+name = "ニオブ"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_024"
+name = "タンタル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_025"
+name = "ジルコニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_026"
+name = "ハフニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_027"
+name = "銀"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_028"
+name = "金"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_029"
+name = "白金"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_030"
+name = "パラジウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_031"
+name = "ロジウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_032"
+name = "ルテニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_033"
+name = "イリジウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_034"
+name = "オスミウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_035"
+name = "ガリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_036"
+name = "インジウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_037"
+name = "ゲルマニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_038"
+name = "ビスマス"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_039"
+name = "アンチモン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_040"
+name = "カドミウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_041"
+name = "水銀"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_042"
+name = "セシウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_043"
+name = "ルビジウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_044"
+name = "レニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_045"
+name = "スカンジウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_046"
+name = "イットリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_047"
+name = "ランタン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_048"
+name = "セリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_049"
+name = "プラセオジム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_050"
+name = "ネオジム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_051"
+name = "サマリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_052"
+name = "ユウロピウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_053"
+name = "ガドリニウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_054"
+name = "テルビウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_055"
+name = "ジスプロシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_056"
+name = "ホルミウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_057"
+name = "エルビウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_058"
+name = "ツリウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_059"
+name = "イッテルビウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_060"
+name = "ルテチウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_061"
+name = "炭素鋼"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_062"
+name = "低合金鋼"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_063"
+name = "ステンレス鋼"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_064"
+name = "工具鋼"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_065"
+name = "高速度鋼"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_066"
+name = "ばね鋼"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_067"
+name = "耐候性鋼"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_068"
+name = "電磁鋼板"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_069"
+name = "鋳鉄"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_070"
+name = "ダクタイル鋳鉄"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_071"
+name = "フェロシリコン"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_072"
+name = "フェロマンガン"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_073"
+name = "フェロクロム"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_074"
+name = "フェロニッケル"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_075"
+name = "フェロバナジウム"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_076"
+name = "フェロモリブデン"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_077"
+name = "フェロタングステン"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_078"
+name = "黄銅"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_079"
+name = "青銅"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_080"
+name = "リン青銅"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_081"
+name = "白銅"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_082"
+name = "洋白"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_083"
+name = "アルミニウム青銅"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_084"
+name = "ジュラルミン"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_085"
+name = "超々ジュラルミン"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_086"
+name = "シルミン"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_087"
+name = "ニクロム"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_088"
+name = "インバー"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_089"
+name = "パーマロイ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_090"
+name = "インコネル"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_091"
+name = "ハステロイ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_092"
+name = "モネル"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_093"
+name = "チタン合金"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_094"
+name = "マグネシウム合金"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_095"
+name = "亜鉛ダイカスト合金"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_096"
+name = "はんだ合金"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_097"
+name = "銀ろう"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_098"
+name = "超硬合金"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_099"
+name = "アモルファス合金"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_100"
+name = "形状記憶合金"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_101"
+name = "水素吸蔵合金"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_102"
+name = "ネオジム鉄ホウ素磁石合金"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c05_103"
+name = "サマリウムコバルト磁石合金"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,e,j"
+source = "project-candidates"

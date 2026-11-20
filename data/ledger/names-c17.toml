@@ -1,0 +1,246 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c17_001"
+name = "二硫化炭素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_002"
+name = "ジメチルスルホキシド（DMSO）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_003"
+name = "ジメチルスルホン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_004"
+name = "スルホラン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_005"
+name = "メタンスルホン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_006"
+name = "p-トルエンスルホン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_007"
+name = "ベンゼンスルホン酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_008"
+name = "ドデシルベンゼンスルホン酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_009"
+name = "メタンスルホニルクロリド"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_010"
+name = "p-トルエンスルホニルクロリド"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_011"
+name = "メタンチオール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_012"
+name = "エタンチオール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_013"
+name = "1-ドデカンチオール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_014"
+name = "チオフェン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_015"
+name = "ジメチルジスルフィド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_016"
+name = "ジメチルスルフィド"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_017"
+name = "テトラヒドロチオフェン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_018"
+name = "トリフェニルホスフィン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_019"
+name = "トリブチルホスフィン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_020"
+name = "リン酸トリエチル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_021"
+name = "リン酸トリブチル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_022"
+name = "リン酸トリクレジル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_023"
+name = "亜リン酸トリフェニル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_024"
+name = "亜リン酸トリエチル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_025"
+name = "ホスホン酸ジメチル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_026"
+name = "エチドロン酸（HEDP）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c17_027"
+name = "アミノトリメチレンホスホン酸（ATMP）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h"
+source = "project-candidates"

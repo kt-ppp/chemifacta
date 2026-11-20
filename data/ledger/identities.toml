@@ -1,0 +1,4484 @@
+# Canonical model identities; old Species remains unchanged.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "species.legacy_001"
+name = "water liquid"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "H2O"
+phase = "l"
+description = "Existing model identity: H2O(l); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_002"
+name = "water vapor"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "H2O"
+phase = "g"
+description = "Existing model identity: H2O(g); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_003"
+name = "hydrogen ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "H+"
+phase = "aq"
+description = "Existing model identity: H+(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_004"
+name = "hydroxide ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "OH-"
+phase = "aq"
+description = "Existing model identity: OH-(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_005"
+name = "sodium ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Na+"
+phase = "aq"
+description = "Existing model identity: Na+(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_006"
+name = "potassium ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "K+"
+phase = "aq"
+description = "Existing model identity: K+(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_007"
+name = "calcium ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Ca^2+"
+phase = "aq"
+description = "Existing model identity: Ca2+(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_008"
+name = "magnesium ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Mg^2+"
+phase = "aq"
+description = "Existing model identity: Mg2+(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_009"
+name = "barium ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Ba^2+"
+phase = "aq"
+description = "Existing model identity: Ba2+(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_010"
+name = "silver ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Ag+"
+phase = "aq"
+description = "Existing model identity: Ag+(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_011"
+name = "chloride ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Cl-"
+phase = "aq"
+description = "Existing model identity: Cl-(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_012"
+name = "sulfate ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "SO4^2-"
+phase = "aq"
+description = "Existing model identity: SO4--(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_013"
+name = "carbonate ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CO3^2-"
+phase = "aq"
+description = "Existing model identity: CO3--(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_014"
+name = "bicarbonate ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "HCO3-"
+phase = "aq"
+description = "Existing model identity: HCO3-(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_015"
+name = "carbon dioxide gas"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CO2"
+phase = "g"
+description = "Existing model identity: CO2(g); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_016"
+name = "carbon dioxide aqueous"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CO2"
+phase = "aq"
+description = "Existing model identity: CO2(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_017"
+name = "nitrate ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "NO3-"
+phase = "aq"
+description = "Existing model identity: NO3-(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_018"
+name = "ammonia aqueous"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "NH3"
+phase = "aq"
+description = "Existing model identity: NH3(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_019"
+name = "ammonium ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "NH4+"
+phase = "aq"
+description = "Existing model identity: NH4+(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_020"
+name = "sodium chloride"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "NaCl"
+phase = "s"
+description = "Existing model identity: NaCl(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_021"
+name = "silver chloride"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "AgCl"
+phase = "s"
+description = "Existing model identity: AgCl(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_022"
+name = "barium sulfate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "BaSO4"
+phase = "s"
+description = "Existing model identity: BaSO4(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_023"
+name = "calcium carbonate calcite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CaCO3"
+phase = "s"
+description = "Existing model identity: CaCO3(calcite); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_024"
+name = "calcium oxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CaO"
+phase = "s"
+description = "Existing model identity: CaO(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_025"
+name = "calcium hydroxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Ca(OH)2"
+phase = "s"
+description = "Existing model identity: Ca(OH)2(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_026"
+name = "calcium chloride anhydrous"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CaCl2"
+phase = "s"
+description = "Existing model identity: CaCl2(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_027"
+name = "sodium carbonate anhydrous"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Na2CO3"
+phase = "s"
+description = "Existing model identity: Na2CO3(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_028"
+name = "sodium bicarbonate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "NaHCO3"
+phase = "s"
+description = "Existing model identity: NaHCO3(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_029"
+name = "magnesium hydroxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Mg(OH)2"
+phase = "s"
+description = "Existing model identity: Mg(OH)2(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_030"
+name = "ammonium chloride"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "NH4Cl"
+phase = "s"
+description = "Existing model identity: NH4Cl(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_031"
+name = "hydrogen sulfate ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "HSO4-"
+phase = "aq"
+description = "Existing model identity: HSO4-(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_032"
+name = "ammonia gas"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "NH3"
+phase = "g"
+description = "Existing model identity: NH3(g); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_033"
+name = "sylvite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "KCl"
+phase = "s"
+description = "Existing model identity: KCl(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_034"
+name = "anhydrite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CaSO4"
+phase = "s"
+description = "Existing model identity: CaSO4(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_035"
+name = "gypsum"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CaSO4·2H2O"
+phase = "s"
+description = "Existing model identity: CaSO4·2H2O(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_036"
+name = "thenardite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Na2SO4"
+phase = "s"
+description = "Existing model identity: Na2SO4(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_037"
+name = "mirabilite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Na2SO4·10H2O"
+phase = "s"
+description = "Existing model identity: Na2SO4·10H2O(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_038"
+name = "epsomite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "MgSO4·7H2O"
+phase = "s"
+description = "Existing model identity: MgSO4·7H2O(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_039"
+name = "carnallite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "KMgCl3·6H2O"
+phase = "s"
+description = "Existing model identity: KMgCl3·6H2O(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_040"
+name = "natron"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Na2CO3·10H2O"
+phase = "s"
+description = "Existing model identity: Na2CO3·10H2O(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_041"
+name = "magnesium chloride anhydrous"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "MgCl2"
+phase = "s"
+description = "Existing model identity: MgCl2(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_042"
+name = "magnesium chloride monohydrate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "MgCl2·H2O"
+phase = "s"
+description = "Existing model identity: MgCl2·H2O(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_043"
+name = "magnesium chloride dihydrate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "MgCl2·2H2O"
+phase = "s"
+description = "Existing model identity: MgCl2·2H2O(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_044"
+name = "magnesium chloride tetrahydrate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "MgCl2·4H2O"
+phase = "s"
+description = "Existing model identity: MgCl2·4H2O(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_045"
+name = "magnesium chloride hexahydrate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "MgCl2·6H2O"
+phase = "s"
+description = "Existing model identity: MgCl2·6H2O(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_046"
+name = "sodium hydrogen sulfate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "NaHSO4"
+phase = "s"
+description = "Existing model identity: NaHSO4(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_047"
+name = "sulfuric acid, pure liquid"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "H2SO4"
+phase = "l"
+description = "Existing model identity: H2SO4(l); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_048"
+name = "hydrogen chloride"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "HCl"
+phase = "g"
+description = "Existing model identity: HCl(g); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_049"
+name = "magnesium sulfate, anhydrous"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "MgSO4"
+phase = "s"
+description = "Existing model identity: MgSO4(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_050"
+name = "calcium sulfide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CaS"
+phase = "s"
+description = "Existing model identity: CaS(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_051"
+name = "ammonium hydrogen carbonate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "NH4HCO3"
+phase = "s"
+description = "Existing model identity: NH4HCO3(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_052"
+name = "carbon monoxide"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CO"
+phase = "g"
+description = "Existing model identity: CO(g); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_053"
+name = "oxygen"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "O2"
+phase = "g"
+description = "Existing model identity: O2(g); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_054"
+name = "nitrogen"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "N2"
+phase = "g"
+description = "Existing model identity: N2(g); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_055"
+name = "sulfur dioxide"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "SO2"
+phase = "g"
+description = "Existing model identity: SO2(g); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_056"
+name = "carbon, graphite reference state"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "C"
+phase = "s"
+description = "Existing model identity: C(graphite); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_057"
+name = "hydrogen chloride, aqueous analytical electrolyte reference"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "HCl"
+phase = "aq"
+description = "Existing model identity: HCl(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_058"
+name = "calcium chloride, aqueous analytical electrolyte reference"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CaCl2"
+phase = "aq"
+description = "Existing model identity: CaCl2(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_059"
+name = "ammonium chloride, aqueous analytical electrolyte reference"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "NH4Cl"
+phase = "aq"
+description = "Existing model identity: NH4Cl(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_060"
+name = "sulfuric acid, aqueous analytical electrolyte reference"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "H2SO4"
+phase = "aq"
+description = "Existing model identity: H2SO4(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_061"
+name = "magnesium monohydroxide ion, aqueous"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "MgOH+"
+phase = "aq"
+description = "Existing model identity: MgOH+(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_062"
+name = "magnesium carbonate ion pair, aqueous"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "MgCO3"
+phase = "aq"
+description = "Existing model identity: MgCO3(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_063"
+name = "sulfur, orthorhombic (rhombic)"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "S"
+phase = "s"
+description = "Existing model identity: S(rhombic); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_064"
+name = "sulfur trioxide"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "SO3"
+phase = "g"
+description = "Existing model identity: SO3(g); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_065"
+name = "nitric oxide"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "NO"
+phase = "g"
+description = "Existing model identity: NO(g); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_066"
+name = "nitrogen dioxide"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "NO2"
+phase = "g"
+description = "Existing model identity: NO2(g); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_067"
+name = "nitric acid vapour"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "HNO3"
+phase = "g"
+description = "Existing model identity: HNO3(g); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_068"
+name = "nitrous oxide (nitrogen protoxide)"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "N2O"
+phase = "g"
+description = "Existing model identity: N2O(g); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_069"
+name = "nitric acid, pure liquid"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "HNO3"
+phase = "l"
+description = "Existing model identity: HNO3(l); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_070"
+name = "sodium nitrate (soda nitre)"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "NaNO3"
+phase = "s"
+description = "Existing model identity: NaNO3(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_071"
+name = "iron disulfide, pyrite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "FeS2"
+phase = "s"
+description = "Existing model identity: FeS2(pyrite); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_072"
+name = "iron(III) oxide, hematite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe2O3"
+phase = "s"
+description = "Existing model identity: Fe2O3(hematite); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_073"
+name = "sulfur dioxide, undissociated aqueous"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "SO2"
+phase = "aq"
+description = "Existing model identity: SO2(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_074"
+name = "hydrogen sulfite ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "HSO3-"
+phase = "aq"
+description = "Existing model identity: HSO3-(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_075"
+name = "sulfite ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "SO3^2-"
+phase = "aq"
+description = "Existing model identity: SO3--(aq); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_076"
+name = "nitrosylsulfuric acid (nitrosyl hydrogen sulfate)"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "NOHSO4"
+phase = "s"
+description = "Existing model identity: NOHSO4(s); preserve legacy composition/charge/phase."
+components = []
+
+[[records]]
+id = "species.legacy_077"
+name = "acetic acid"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "C2H4O2"
+phase = "aq"
+description = "The legacy aqueous solver specifically selects acetic acid/acetate, not other isomers."
+components = []
+
+[[records]]
+id = "species.legacy_078"
+name = "acetate"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "C2H3O2-"
+phase = "aq"
+description = "The legacy aqueous solver specifically selects acetic acid/acetate, not other isomers."
+components = []
+
+[[records]]
+id = "substance.iron"
+name = "iron"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe"
+phase = "s"
+description = "bcc alpha iron"
+components = []
+
+[[records]]
+id = "substance.ferrous_oxide"
+name = "ferrous_oxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "FeO"
+phase = "s"
+description = "Fictive stoichiometric ferrous oxide, not nonstoichiometric natural wustite"
+components = []
+
+[[records]]
+id = "substance.magnetite"
+name = "magnetite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe3O4"
+phase = "s"
+description = "magnetite"
+components = []
+
+[[records]]
+id = "substance.quartz"
+name = "quartz"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "SiO2"
+phase = "s"
+description = "alpha quartz"
+components = []
+
+[[records]]
+id = "substance.copper"
+name = "copper"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Cu"
+phase = "s"
+description = "copper"
+components = []
+
+[[records]]
+id = "substance.cuprite"
+name = "cuprite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Cu2O"
+phase = "s"
+description = "cuprite"
+components = []
+
+[[records]]
+id = "substance.tenorite"
+name = "tenorite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CuO"
+phase = "s"
+description = "tenorite"
+components = []
+
+[[records]]
+id = "substance.chalcocite"
+name = "chalcocite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Cu2S"
+phase = "s"
+description = "chalcocite family; polymorph not yet selected"
+components = []
+
+[[records]]
+id = "substance.covellite"
+name = "covellite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CuS"
+phase = "s"
+description = "covellite"
+components = []
+
+[[records]]
+id = "substance.chalcopyrite"
+name = "chalcopyrite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CuFeS2"
+phase = "s"
+description = "chalcopyrite"
+components = []
+
+[[records]]
+id = "substance.malachite"
+name = "malachite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Cu2CO3(OH)2"
+phase = "s"
+description = "malachite"
+components = []
+
+[[records]]
+id = "substance.lead"
+name = "lead"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Pb"
+phase = "s"
+description = "lead"
+components = []
+
+[[records]]
+id = "substance.galena"
+name = "galena"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "PbS"
+phase = "s"
+description = "galena"
+components = []
+
+[[records]]
+id = "substance.lead_oxide"
+name = "lead_oxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "PbO"
+phase = "s"
+description = "polymorph not yet selected"
+components = []
+
+[[records]]
+id = "substance.anglesite"
+name = "anglesite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "PbSO4"
+phase = "s"
+description = "anglesite"
+components = []
+
+[[records]]
+id = "substance.cerussite"
+name = "cerussite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "PbCO3"
+phase = "s"
+description = "cerussite"
+components = []
+
+[[records]]
+id = "substance.troilite"
+name = "troilite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "FeS"
+phase = "s"
+description = "stoichiometric FeS; not all pyrrhotite compositions"
+components = []
+
+[[records]]
+id = "substance.cementite"
+name = "cementite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe3C"
+phase = "s"
+description = "cementite"
+components = []
+
+[[records]]
+id = "substance.magnesite"
+name = "magnesite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "MgCO3"
+phase = "s"
+description = "magnesite"
+components = []
+
+[[records]]
+id = "substance.magnesia"
+name = "magnesia"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "MgO"
+phase = "s"
+description = "periclase"
+components = []
+
+[[records]]
+id = "substance.alumina"
+name = "alumina"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Al2O3"
+phase = "s"
+description = "corundum"
+components = []
+
+[[records]]
+id = "substance.fayalite"
+name = "fayalite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe2SiO4"
+phase = "s"
+description = "fayalite"
+components = []
+
+[[records]]
+id = "substance.wollastonite"
+name = "wollastonite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CaSiO3"
+phase = "s"
+description = "wollastonite"
+components = []
+
+[[records]]
+id = "substance.enstatite"
+name = "enstatite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "MgSiO3"
+phase = "s"
+description = "enstatite"
+components = []
+
+[[records]]
+id = "substance.hydrogen"
+name = "hydrogen"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "H2"
+phase = "g"
+description = "hydrogen"
+components = []
+
+[[records]]
+id = "substance.methane"
+name = "methane"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CH4"
+phase = "g"
+description = "methane"
+components = []
+
+[[records]]
+id = "substance.hydrogen_sulfide"
+name = "hydrogen_sulfide"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "H2S"
+phase = "g"
+description = "hydrogen sulfide"
+components = []
+
+[[records]]
+id = "substance.benzene"
+name = "benzene"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "C6H6"
+phase = "l"
+description = "benzene structure; not other C6H6 isomers"
+components = []
+
+[[records]]
+id = "substance.toluene"
+name = "toluene"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "C7H8"
+phase = "l"
+description = "toluene"
+components = []
+
+[[records]]
+id = "substance.phenol"
+name = "phenol"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "C6H6O"
+phase = "s"
+description = "phenol; physical phase kept explicit"
+components = []
+
+[[records]]
+id = "substance.naphthalene"
+name = "naphthalene"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "C10H8"
+phase = "s"
+description = "naphthalene"
+components = []
+
+[[records]]
+id = "substance.anthracene"
+name = "anthracene"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "C14H10"
+phase = "s"
+description = "anthracene"
+components = []
+
+[[records]]
+id = "material.slag"
+name = "slag"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; component IDs are possible constituents, never a complete recipe or mass fraction. slag"
+components = ["species.legacy_024", "substance.magnesia", "substance.alumina", "substance.quartz", "substance.ferrous_oxide", "species.legacy_072"]
+
+[[records]]
+id = "material.iron_carbon_alloy"
+name = "iron_carbon_alloy"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; component IDs are possible constituents, never a complete recipe or mass fraction. iron_carbon_alloy"
+components = ["substance.iron", "species.legacy_056", "substance.cementite"]
+
+[[records]]
+id = "material.copper_matte"
+name = "copper_matte"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; component IDs are possible constituents, never a complete recipe or mass fraction. copper_matte"
+components = ["substance.chalcocite", "substance.troilite"]
+
+[[records]]
+id = "material.coal"
+name = "coal"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; component IDs are possible constituents, never a complete recipe or mass fraction. coal"
+components = ["species.legacy_056"]
+
+[[records]]
+id = "material.coke"
+name = "coke"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; component IDs are possible constituents, never a complete recipe or mass fraction. coke"
+components = ["species.legacy_056"]
+
+[[records]]
+id = "material.wood"
+name = "wood"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; component IDs are possible constituents, never a complete recipe or mass fraction. wood"
+components = []
+
+[[records]]
+id = "material.charcoal"
+name = "charcoal"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; component IDs are possible constituents, never a complete recipe or mass fraction. charcoal"
+components = ["species.legacy_056"]
+
+[[records]]
+id = "material.coal_tar"
+name = "coal_tar"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; component IDs are possible constituents, never a complete recipe or mass fraction. coal_tar"
+components = ["substance.benzene", "substance.toluene", "substance.phenol", "substance.naphthalene", "substance.anthracene"]
+
+[[records]]
+id = "material.coal_gas"
+name = "coal_gas"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; component IDs are possible constituents, never a complete recipe or mass fraction. coal_gas"
+components = ["substance.hydrogen", "substance.methane", "species.legacy_052", "species.legacy_015"]
+
+[[records]]
+id = "material.pitch"
+name = "pitch"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; component IDs are possible constituents, never a complete recipe or mass fraction. pitch"
+components = []
+
+[[records]]
+id = "material.cresols"
+name = "cresols"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; component IDs are possible constituents, never a complete recipe or mass fraction. cresols"
+components = []
+
+[[records]]
+id = "material.limonite"
+name = "limonite"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; component IDs are possible constituents, never a complete recipe or mass fraction. limonite"
+components = []
+
+[[records]]
+id = "element.h"
+name = "hydrogen"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=1; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.he"
+name = "helium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=2; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.li"
+name = "lithium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=3; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.be"
+name = "beryllium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=4; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.b"
+name = "boron"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=5; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.c"
+name = "carbon"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=6; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.n"
+name = "nitrogen"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=7; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.o"
+name = "oxygen"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=8; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.f"
+name = "fluorine"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=9; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.ne"
+name = "neon"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=10; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.na"
+name = "sodium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=11; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.mg"
+name = "magnesium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=12; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.al"
+name = "aluminium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=13; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.si"
+name = "silicon"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=14; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.p"
+name = "phosphorus"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=15; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.s"
+name = "sulfur"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=16; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.cl"
+name = "chlorine"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=17; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.ar"
+name = "argon"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=18; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.k"
+name = "potassium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=19; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.ca"
+name = "calcium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=20; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.sc"
+name = "scandium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=21; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.ti"
+name = "titanium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=22; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.v"
+name = "vanadium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=23; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.cr"
+name = "chromium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=24; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.mn"
+name = "manganese"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=25; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.fe"
+name = "iron"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=26; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.co"
+name = "cobalt"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=27; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.ni"
+name = "nickel"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=28; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.cu"
+name = "copper"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=29; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.zn"
+name = "zinc"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=30; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.ga"
+name = "gallium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=31; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.ge"
+name = "germanium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=32; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.as"
+name = "arsenic"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=33; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.se"
+name = "selenium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=34; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.br"
+name = "bromine"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=35; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.kr"
+name = "krypton"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=36; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.rb"
+name = "rubidium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=37; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.sr"
+name = "strontium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=38; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.y"
+name = "yttrium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=39; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.zr"
+name = "zirconium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=40; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.nb"
+name = "niobium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=41; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.mo"
+name = "molybdenum"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=42; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.ru"
+name = "ruthenium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=44; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.rh"
+name = "rhodium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=45; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.pd"
+name = "palladium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=46; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.ag"
+name = "silver"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=47; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.cd"
+name = "cadmium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=48; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.in"
+name = "indium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=49; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.sn"
+name = "tin"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=50; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.sb"
+name = "antimony"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=51; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.te"
+name = "tellurium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=52; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.i"
+name = "iodine"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=53; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.xe"
+name = "xenon"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=54; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.cs"
+name = "caesium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=55; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.ba"
+name = "barium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=56; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.la"
+name = "lanthanum"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=57; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.ce"
+name = "cerium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=58; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.pr"
+name = "praseodymium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=59; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.nd"
+name = "neodymium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=60; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.sm"
+name = "samarium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=62; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.eu"
+name = "europium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=63; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.gd"
+name = "gadolinium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=64; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.tb"
+name = "terbium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=65; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.dy"
+name = "dysprosium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=66; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.ho"
+name = "holmium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=67; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.er"
+name = "erbium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=68; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.tm"
+name = "thulium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=69; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.yb"
+name = "ytterbium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=70; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.lu"
+name = "lutetium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=71; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.hf"
+name = "hafnium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=72; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.ta"
+name = "tantalum"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=73; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.w"
+name = "tungsten"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=74; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.re"
+name = "rhenium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=75; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.os"
+name = "osmium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=76; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.ir"
+name = "iridium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=77; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.pt"
+name = "platinum"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=78; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.au"
+name = "gold"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=79; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.hg"
+name = "mercury"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=80; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.tl"
+name = "thallium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=81; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.pb"
+name = "lead"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=82; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.bi"
+name = "bismuth"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=83; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.th"
+name = "thorium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=90; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.pa"
+name = "protactinium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=91; no isotopic composition implied."
+components = []
+
+[[records]]
+id = "element.u"
+name = "uranium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=92; no isotopic composition implied."
+components = []
+
+[[bindings]]
+namespace = "thermo"
+key = "H2O(l)"
+record = "species.legacy_001"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_001"
+record = "species.legacy_001"
+
+[[bindings]]
+namespace = "thermo"
+key = "H2O(g)"
+record = "species.legacy_002"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_002"
+record = "species.legacy_002"
+
+[[bindings]]
+namespace = "thermo"
+key = "H+(aq)"
+record = "species.legacy_003"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_003"
+record = "species.legacy_003"
+
+[[bindings]]
+namespace = "thermo"
+key = "OH-(aq)"
+record = "species.legacy_004"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_004"
+record = "species.legacy_004"
+
+[[bindings]]
+namespace = "thermo"
+key = "Na+(aq)"
+record = "species.legacy_005"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_005"
+record = "species.legacy_005"
+
+[[bindings]]
+namespace = "thermo"
+key = "K+(aq)"
+record = "species.legacy_006"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_006"
+record = "species.legacy_006"
+
+[[bindings]]
+namespace = "thermo"
+key = "Ca2+(aq)"
+record = "species.legacy_007"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_007"
+record = "species.legacy_007"
+
+[[bindings]]
+namespace = "thermo"
+key = "Mg2+(aq)"
+record = "species.legacy_008"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_008"
+record = "species.legacy_008"
+
+[[bindings]]
+namespace = "thermo"
+key = "Ba2+(aq)"
+record = "species.legacy_009"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_009"
+record = "species.legacy_009"
+
+[[bindings]]
+namespace = "thermo"
+key = "Ag+(aq)"
+record = "species.legacy_010"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_010"
+record = "species.legacy_010"
+
+[[bindings]]
+namespace = "thermo"
+key = "Cl-(aq)"
+record = "species.legacy_011"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_011"
+record = "species.legacy_011"
+
+[[bindings]]
+namespace = "thermo"
+key = "SO4--(aq)"
+record = "species.legacy_012"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_012"
+record = "species.legacy_012"
+
+[[bindings]]
+namespace = "thermo"
+key = "CO3--(aq)"
+record = "species.legacy_013"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_013"
+record = "species.legacy_013"
+
+[[bindings]]
+namespace = "thermo"
+key = "HCO3-(aq)"
+record = "species.legacy_014"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_014"
+record = "species.legacy_014"
+
+[[bindings]]
+namespace = "thermo"
+key = "CO2(g)"
+record = "species.legacy_015"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_015"
+record = "species.legacy_015"
+
+[[bindings]]
+namespace = "thermo"
+key = "CO2(aq)"
+record = "species.legacy_016"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_016"
+record = "species.legacy_016"
+
+[[bindings]]
+namespace = "thermo"
+key = "NO3-(aq)"
+record = "species.legacy_017"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_017"
+record = "species.legacy_017"
+
+[[bindings]]
+namespace = "thermo"
+key = "NH3(aq)"
+record = "species.legacy_018"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_018"
+record = "species.legacy_018"
+
+[[bindings]]
+namespace = "thermo"
+key = "NH4+(aq)"
+record = "species.legacy_019"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_019"
+record = "species.legacy_019"
+
+[[bindings]]
+namespace = "thermo"
+key = "NaCl(s)"
+record = "species.legacy_020"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_020"
+record = "species.legacy_020"
+
+[[bindings]]
+namespace = "thermo"
+key = "AgCl(s)"
+record = "species.legacy_021"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_021"
+record = "species.legacy_021"
+
+[[bindings]]
+namespace = "thermo"
+key = "BaSO4(s)"
+record = "species.legacy_022"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_022"
+record = "species.legacy_022"
+
+[[bindings]]
+namespace = "thermo"
+key = "CaCO3(calcite)"
+record = "species.legacy_023"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_023"
+record = "species.legacy_023"
+
+[[bindings]]
+namespace = "thermo"
+key = "CaO(s)"
+record = "species.legacy_024"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_024"
+record = "species.legacy_024"
+
+[[bindings]]
+namespace = "thermo"
+key = "Ca(OH)2(s)"
+record = "species.legacy_025"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_025"
+record = "species.legacy_025"
+
+[[bindings]]
+namespace = "thermo"
+key = "CaCl2(s)"
+record = "species.legacy_026"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_026"
+record = "species.legacy_026"
+
+[[bindings]]
+namespace = "thermo"
+key = "Na2CO3(s)"
+record = "species.legacy_027"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_027"
+record = "species.legacy_027"
+
+[[bindings]]
+namespace = "thermo"
+key = "NaHCO3(s)"
+record = "species.legacy_028"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_028"
+record = "species.legacy_028"
+
+[[bindings]]
+namespace = "thermo"
+key = "Mg(OH)2(s)"
+record = "species.legacy_029"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_029"
+record = "species.legacy_029"
+
+[[bindings]]
+namespace = "thermo"
+key = "NH4Cl(s)"
+record = "species.legacy_030"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_030"
+record = "species.legacy_030"
+
+[[bindings]]
+namespace = "thermo"
+key = "HSO4-(aq)"
+record = "species.legacy_031"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_031"
+record = "species.legacy_031"
+
+[[bindings]]
+namespace = "thermo"
+key = "NH3(g)"
+record = "species.legacy_032"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_032"
+record = "species.legacy_032"
+
+[[bindings]]
+namespace = "thermo"
+key = "KCl(s)"
+record = "species.legacy_033"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_033"
+record = "species.legacy_033"
+
+[[bindings]]
+namespace = "thermo"
+key = "CaSO4(s)"
+record = "species.legacy_034"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_034"
+record = "species.legacy_034"
+
+[[bindings]]
+namespace = "thermo"
+key = "CaSO4·2H2O(s)"
+record = "species.legacy_035"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_035"
+record = "species.legacy_035"
+
+[[bindings]]
+namespace = "thermo"
+key = "Na2SO4(s)"
+record = "species.legacy_036"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_036"
+record = "species.legacy_036"
+
+[[bindings]]
+namespace = "thermo"
+key = "Na2SO4·10H2O(s)"
+record = "species.legacy_037"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_037"
+record = "species.legacy_037"
+
+[[bindings]]
+namespace = "thermo"
+key = "MgSO4·7H2O(s)"
+record = "species.legacy_038"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_038"
+record = "species.legacy_038"
+
+[[bindings]]
+namespace = "thermo"
+key = "KMgCl3·6H2O(s)"
+record = "species.legacy_039"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_039"
+record = "species.legacy_039"
+
+[[bindings]]
+namespace = "thermo"
+key = "Na2CO3·10H2O(s)"
+record = "species.legacy_040"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_040"
+record = "species.legacy_040"
+
+[[bindings]]
+namespace = "thermo"
+key = "MgCl2(s)"
+record = "species.legacy_041"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_041"
+record = "species.legacy_041"
+
+[[bindings]]
+namespace = "thermo"
+key = "MgCl2·H2O(s)"
+record = "species.legacy_042"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_042"
+record = "species.legacy_042"
+
+[[bindings]]
+namespace = "thermo"
+key = "MgCl2·2H2O(s)"
+record = "species.legacy_043"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_043"
+record = "species.legacy_043"
+
+[[bindings]]
+namespace = "thermo"
+key = "MgCl2·4H2O(s)"
+record = "species.legacy_044"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_044"
+record = "species.legacy_044"
+
+[[bindings]]
+namespace = "thermo"
+key = "MgCl2·6H2O(s)"
+record = "species.legacy_045"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_045"
+record = "species.legacy_045"
+
+[[bindings]]
+namespace = "thermo"
+key = "NaHSO4(s)"
+record = "species.legacy_046"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_046"
+record = "species.legacy_046"
+
+[[bindings]]
+namespace = "thermo"
+key = "H2SO4(l)"
+record = "species.legacy_047"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_047"
+record = "species.legacy_047"
+
+[[bindings]]
+namespace = "thermo"
+key = "HCl(g)"
+record = "species.legacy_048"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_048"
+record = "species.legacy_048"
+
+[[bindings]]
+namespace = "thermo"
+key = "MgSO4(s)"
+record = "species.legacy_049"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_049"
+record = "species.legacy_049"
+
+[[bindings]]
+namespace = "thermo"
+key = "CaS(s)"
+record = "species.legacy_050"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_050"
+record = "species.legacy_050"
+
+[[bindings]]
+namespace = "thermo"
+key = "NH4HCO3(s)"
+record = "species.legacy_051"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_051"
+record = "species.legacy_051"
+
+[[bindings]]
+namespace = "thermo"
+key = "CO(g)"
+record = "species.legacy_052"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_052"
+record = "species.legacy_052"
+
+[[bindings]]
+namespace = "thermo"
+key = "O2(g)"
+record = "species.legacy_053"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_053"
+record = "species.legacy_053"
+
+[[bindings]]
+namespace = "thermo"
+key = "N2(g)"
+record = "species.legacy_054"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_054"
+record = "species.legacy_054"
+
+[[bindings]]
+namespace = "thermo"
+key = "SO2(g)"
+record = "species.legacy_055"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_055"
+record = "species.legacy_055"
+
+[[bindings]]
+namespace = "thermo"
+key = "C(graphite)"
+record = "species.legacy_056"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_056"
+record = "species.legacy_056"
+
+[[bindings]]
+namespace = "thermo"
+key = "HCl(aq)"
+record = "species.legacy_057"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_057"
+record = "species.legacy_057"
+
+[[bindings]]
+namespace = "thermo"
+key = "CaCl2(aq)"
+record = "species.legacy_058"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_058"
+record = "species.legacy_058"
+
+[[bindings]]
+namespace = "thermo"
+key = "NH4Cl(aq)"
+record = "species.legacy_059"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_059"
+record = "species.legacy_059"
+
+[[bindings]]
+namespace = "thermo"
+key = "H2SO4(aq)"
+record = "species.legacy_060"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_060"
+record = "species.legacy_060"
+
+[[bindings]]
+namespace = "thermo"
+key = "MgOH+(aq)"
+record = "species.legacy_061"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_061"
+record = "species.legacy_061"
+
+[[bindings]]
+namespace = "thermo"
+key = "MgCO3(aq)"
+record = "species.legacy_062"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_062"
+record = "species.legacy_062"
+
+[[bindings]]
+namespace = "thermo"
+key = "S(rhombic)"
+record = "species.legacy_063"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_063"
+record = "species.legacy_063"
+
+[[bindings]]
+namespace = "thermo"
+key = "SO3(g)"
+record = "species.legacy_064"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_064"
+record = "species.legacy_064"
+
+[[bindings]]
+namespace = "thermo"
+key = "NO(g)"
+record = "species.legacy_065"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_065"
+record = "species.legacy_065"
+
+[[bindings]]
+namespace = "thermo"
+key = "NO2(g)"
+record = "species.legacy_066"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_066"
+record = "species.legacy_066"
+
+[[bindings]]
+namespace = "thermo"
+key = "HNO3(g)"
+record = "species.legacy_067"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_067"
+record = "species.legacy_067"
+
+[[bindings]]
+namespace = "thermo"
+key = "N2O(g)"
+record = "species.legacy_068"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_068"
+record = "species.legacy_068"
+
+[[bindings]]
+namespace = "thermo"
+key = "HNO3(l)"
+record = "species.legacy_069"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_069"
+record = "species.legacy_069"
+
+[[bindings]]
+namespace = "thermo"
+key = "NaNO3(s)"
+record = "species.legacy_070"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_070"
+record = "species.legacy_070"
+
+[[bindings]]
+namespace = "thermo"
+key = "FeS2(pyrite)"
+record = "species.legacy_071"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_071"
+record = "species.legacy_071"
+
+[[bindings]]
+namespace = "thermo"
+key = "Fe2O3(hematite)"
+record = "species.legacy_072"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_072"
+record = "species.legacy_072"
+
+[[bindings]]
+namespace = "thermo"
+key = "SO2(aq)"
+record = "species.legacy_073"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_073"
+record = "species.legacy_073"
+
+[[bindings]]
+namespace = "thermo"
+key = "HSO3-(aq)"
+record = "species.legacy_074"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_074"
+record = "species.legacy_074"
+
+[[bindings]]
+namespace = "thermo"
+key = "SO3--(aq)"
+record = "species.legacy_075"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_075"
+record = "species.legacy_075"
+
+[[bindings]]
+namespace = "thermo"
+key = "NOHSO4(s)"
+record = "species.legacy_076"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_076"
+record = "species.legacy_076"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_077"
+record = "species.legacy_077"
+
+[[bindings]]
+namespace = "legacy_species"
+key = "species.legacy_078"
+record = "species.legacy_078"
+
+[[bindings]]
+namespace = "aqueous"
+key = "H+"
+record = "species.legacy_003"
+
+[[bindings]]
+namespace = "aqueous"
+key = "OH-"
+record = "species.legacy_004"
+
+[[bindings]]
+namespace = "aqueous"
+key = "Na+"
+record = "species.legacy_005"
+
+[[bindings]]
+namespace = "aqueous"
+key = "K+"
+record = "species.legacy_006"
+
+[[bindings]]
+namespace = "aqueous"
+key = "Ca^2+"
+record = "species.legacy_007"
+
+[[bindings]]
+namespace = "aqueous"
+key = "Mg^2+"
+record = "species.legacy_008"
+
+[[bindings]]
+namespace = "aqueous"
+key = "Ba^2+"
+record = "species.legacy_009"
+
+[[bindings]]
+namespace = "aqueous"
+key = "Ag+"
+record = "species.legacy_010"
+
+[[bindings]]
+namespace = "aqueous"
+key = "Cl-"
+record = "species.legacy_011"
+
+[[bindings]]
+namespace = "aqueous"
+key = "NO3-"
+record = "species.legacy_017"
+
+[[bindings]]
+namespace = "aqueous"
+key = "SO4^2-"
+record = "species.legacy_012"
+
+[[bindings]]
+namespace = "aqueous"
+key = "HSO4-"
+record = "species.legacy_031"
+
+[[bindings]]
+namespace = "aqueous"
+key = "CO2"
+record = "species.legacy_016"
+
+[[bindings]]
+namespace = "aqueous"
+key = "HCO3-"
+record = "species.legacy_014"
+
+[[bindings]]
+namespace = "aqueous"
+key = "CO3^2-"
+record = "species.legacy_013"
+
+[[bindings]]
+namespace = "aqueous"
+key = "C2H4O2"
+record = "species.legacy_077"
+
+[[bindings]]
+namespace = "aqueous"
+key = "C2H3O2-"
+record = "species.legacy_078"
+
+[[bindings]]
+namespace = "aqueous"
+key = "NH3"
+record = "species.legacy_018"
+
+[[bindings]]
+namespace = "aqueous"
+key = "NH4+"
+record = "species.legacy_019"
+
+[[bindings]]
+namespace = "pitzer"
+key = "Na+"
+record = "species.legacy_005"
+
+[[bindings]]
+namespace = "pitzer"
+key = "K+"
+record = "species.legacy_006"
+
+[[bindings]]
+namespace = "pitzer"
+key = "Mg^2+"
+record = "species.legacy_008"
+
+[[bindings]]
+namespace = "pitzer"
+key = "Ca^2+"
+record = "species.legacy_007"
+
+[[bindings]]
+namespace = "pitzer"
+key = "H+"
+record = "species.legacy_003"
+
+[[bindings]]
+namespace = "pitzer"
+key = "Cl-"
+record = "species.legacy_011"
+
+[[bindings]]
+namespace = "pitzer"
+key = "SO4^2-"
+record = "species.legacy_012"
+
+[[bindings]]
+namespace = "pitzer"
+key = "OH-"
+record = "species.legacy_004"
+
+[[bindings]]
+namespace = "pitzer"
+key = "HCO3-"
+record = "species.legacy_014"
+
+[[bindings]]
+namespace = "pitzer"
+key = "CO3^2-"
+record = "species.legacy_013"
+
+[[bindings]]
+namespace = "pitzer"
+key = "NH4+"
+record = "species.legacy_019"
+
+[[bindings]]
+namespace = "pitzer"
+key = "CO2"
+record = "species.legacy_016"
+
+[[bindings]]
+namespace = "pitzer"
+key = "NH3"
+record = "species.legacy_018"
+
+[[bindings]]
+namespace = "pitzer"
+key = "HSO4-"
+record = "species.legacy_031"
+
+[[bindings]]
+namespace = "pitzer"
+key = "MgOH+"
+record = "species.legacy_061"
+
+[[bindings]]
+namespace = "pitzer"
+key = "MgCO3"
+record = "species.legacy_062"
+
+[[bindings]]
+namespace = "brine_phase"
+key = "halite"
+record = "species.legacy_020"
+
+[[bindings]]
+namespace = "brine_phase"
+key = "sylvite"
+record = "species.legacy_033"
+
+[[bindings]]
+namespace = "brine_phase"
+key = "gypsum"
+record = "species.legacy_035"
+
+[[bindings]]
+namespace = "brine_phase"
+key = "anhydrite"
+record = "species.legacy_034"
+
+[[bindings]]
+namespace = "brine_phase"
+key = "mirabilite"
+record = "species.legacy_037"
+
+[[bindings]]
+namespace = "brine_phase"
+key = "thenardite"
+record = "species.legacy_036"
+
+[[bindings]]
+namespace = "brine_phase"
+key = "epsomite"
+record = "species.legacy_038"
+
+[[bindings]]
+namespace = "brine_phase"
+key = "carnallite"
+record = "species.legacy_039"
+
+[[bindings]]
+namespace = "brine_phase"
+key = "nahcolite"
+record = "species.legacy_028"
+
+[[bindings]]
+namespace = "brine_phase"
+key = "natron"
+record = "species.legacy_040"
+
+[[bindings]]
+namespace = "brine_phase"
+key = "calcite"
+record = "species.legacy_023"
+
+[[bindings]]
+namespace = "brine_phase"
+key = "brucite"
+record = "species.legacy_029"
+
+[[bindings]]
+namespace = "brine_phase"
+key = "portlandite"
+record = "species.legacy_025"
+
+[[bindings]]
+namespace = "l1"
+key = "iron"
+record = "substance.iron"
+
+[[bindings]]
+namespace = "l1"
+key = "ferrous_oxide"
+record = "substance.ferrous_oxide"
+
+[[bindings]]
+namespace = "l1"
+key = "magnetite"
+record = "substance.magnetite"
+
+[[bindings]]
+namespace = "l1"
+key = "hematite"
+record = "species.legacy_072"
+
+[[bindings]]
+namespace = "l1"
+key = "graphite"
+record = "species.legacy_056"
+
+[[bindings]]
+namespace = "l1"
+key = "carbon_monoxide"
+record = "species.legacy_052"
+
+[[bindings]]
+namespace = "l1"
+key = "carbon_dioxide"
+record = "species.legacy_015"
+
+[[bindings]]
+namespace = "l1"
+key = "calcite"
+record = "species.legacy_023"
+
+[[bindings]]
+namespace = "l1"
+key = "lime"
+record = "species.legacy_024"
+
+[[bindings]]
+namespace = "l1"
+key = "quartz"
+record = "substance.quartz"
+
+[[bindings]]
+namespace = "l1"
+key = "copper"
+record = "substance.copper"
+
+[[bindings]]
+namespace = "l1"
+key = "cuprite"
+record = "substance.cuprite"
+
+[[bindings]]
+namespace = "l1"
+key = "tenorite"
+record = "substance.tenorite"
+
+[[bindings]]
+namespace = "l1"
+key = "chalcocite"
+record = "substance.chalcocite"
+
+[[bindings]]
+namespace = "l1"
+key = "covellite"
+record = "substance.covellite"
+
+[[bindings]]
+namespace = "l1"
+key = "chalcopyrite"
+record = "substance.chalcopyrite"
+
+[[bindings]]
+namespace = "l1"
+key = "malachite"
+record = "substance.malachite"
+
+[[bindings]]
+namespace = "l1"
+key = "lead"
+record = "substance.lead"
+
+[[bindings]]
+namespace = "l1"
+key = "galena"
+record = "substance.galena"
+
+[[bindings]]
+namespace = "l1"
+key = "lead_oxide"
+record = "substance.lead_oxide"
+
+[[bindings]]
+namespace = "l1"
+key = "anglesite"
+record = "substance.anglesite"
+
+[[bindings]]
+namespace = "l1"
+key = "cerussite"
+record = "substance.cerussite"
+
+[[bindings]]
+namespace = "l1"
+key = "troilite"
+record = "substance.troilite"
+
+[[bindings]]
+namespace = "l1"
+key = "cementite"
+record = "substance.cementite"
+
+[[bindings]]
+namespace = "l1"
+key = "magnesite"
+record = "substance.magnesite"
+
+[[bindings]]
+namespace = "l1"
+key = "magnesia"
+record = "substance.magnesia"
+
+[[bindings]]
+namespace = "l1"
+key = "alumina"
+record = "substance.alumina"
+
+[[bindings]]
+namespace = "l1"
+key = "fayalite"
+record = "substance.fayalite"
+
+[[bindings]]
+namespace = "l1"
+key = "wollastonite"
+record = "substance.wollastonite"
+
+[[bindings]]
+namespace = "l1"
+key = "enstatite"
+record = "substance.enstatite"
+
+[[bindings]]
+namespace = "l1"
+key = "hydrogen"
+record = "substance.hydrogen"
+
+[[bindings]]
+namespace = "l1"
+key = "methane"
+record = "substance.methane"
+
+[[bindings]]
+namespace = "l1"
+key = "hydrogen_sulfide"
+record = "substance.hydrogen_sulfide"
+
+[[bindings]]
+namespace = "l1"
+key = "benzene"
+record = "substance.benzene"
+
+[[bindings]]
+namespace = "l1"
+key = "toluene"
+record = "substance.toluene"
+
+[[bindings]]
+namespace = "l1"
+key = "phenol"
+record = "substance.phenol"
+
+[[bindings]]
+namespace = "l1"
+key = "naphthalene"
+record = "substance.naphthalene"
+
+[[bindings]]
+namespace = "l1"
+key = "anthracene"
+record = "substance.anthracene"
+
+[[bindings]]
+namespace = "l1"
+key = "slag"
+record = "material.slag"
+
+[[bindings]]
+namespace = "l1"
+key = "iron_carbon_alloy"
+record = "material.iron_carbon_alloy"
+
+[[bindings]]
+namespace = "l1"
+key = "copper_matte"
+record = "material.copper_matte"
+
+[[bindings]]
+namespace = "l1"
+key = "coal"
+record = "material.coal"
+
+[[bindings]]
+namespace = "l1"
+key = "coke"
+record = "material.coke"
+
+[[bindings]]
+namespace = "l1"
+key = "wood"
+record = "material.wood"
+
+[[bindings]]
+namespace = "l1"
+key = "charcoal"
+record = "material.charcoal"
+
+[[bindings]]
+namespace = "l1"
+key = "coal_tar"
+record = "material.coal_tar"
+
+[[bindings]]
+namespace = "l1"
+key = "coal_gas"
+record = "material.coal_gas"
+
+[[bindings]]
+namespace = "l1"
+key = "pitch"
+record = "material.pitch"
+
+[[bindings]]
+namespace = "l1"
+key = "cresols"
+record = "material.cresols"
+
+[[bindings]]
+namespace = "l1"
+key = "limonite"
+record = "material.limonite"
+
+[[records]]
+id = "model.equilibrium"
+name = "equilibrium"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "legacy_models"
+source = "project-candidates"
+
+[[records]]
+id = "model.brine-equilibria"
+name = "brine-equilibria"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "legacy_models"
+source = "project-candidates"
+
+[[records]]
+id = "model.brine-purification"
+name = "brine-purification"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "legacy_models"
+source = "project-candidates"
+
+[[records]]
+id = "model.pitzer"
+name = "pitzer"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "legacy_models"
+source = "project-candidates"
+
+[[records]]
+id = "material.peat"
+name = "peat"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "a"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; Ultimate/proximate analyses, moisture and ash composition must be measured; never pure C."
+components = []
+
+[[bindings]]
+namespace = "l1"
+key = "peat"
+record = "material.peat"
+
+[[records]]
+id = "material.lignite"
+name = "lignite"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "a"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; Ultimate/proximate analyses, moisture and ash composition must be measured; never pure C."
+components = []
+
+[[bindings]]
+namespace = "l1"
+key = "lignite"
+record = "material.lignite"
+
+[[records]]
+id = "material.bituminous_coal"
+name = "bituminous_coal"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "a"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; Ultimate/proximate analyses, moisture and ash composition must be measured; never pure C."
+components = []
+
+[[bindings]]
+namespace = "l1"
+key = "bituminous_coal"
+record = "material.bituminous_coal"
+
+[[records]]
+id = "material.anthracite"
+name = "anthracite"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "a"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; Ultimate/proximate analyses, moisture and ash composition must be measured; never pure C."
+components = []
+
+[[bindings]]
+namespace = "l1"
+key = "anthracite"
+record = "material.anthracite"
+
+[[records]]
+id = "material.wustite"
+name = "wustite"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "a"
+source = "project-candidates"
+[records.structure]
+description = "Variable composition; Fe(1-x)O with noninteger iron occupancy, not the fictive FeO endmember."
+components = []
+
+[[bindings]]
+namespace = "l1"
+key = "wustite"
+record = "material.wustite"
+
+[[records]]
+id = "element.tc"
+name = "technetium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=43; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.pm"
+name = "promethium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=61; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.po"
+name = "polonium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=84; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.at"
+name = "astatine"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=85; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.rn"
+name = "radon"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=86; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.fr"
+name = "francium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=87; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.ra"
+name = "radium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=88; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.ac"
+name = "actinium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=89; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.np"
+name = "neptunium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=93; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.pu"
+name = "plutonium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=94; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.am"
+name = "americium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=95; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.cm"
+name = "curium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=96; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.bk"
+name = "berkelium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=97; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.cf"
+name = "californium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=98; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.es"
+name = "einsteinium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=99; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.fm"
+name = "fermium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=100; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.md"
+name = "mendelevium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=101; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.no"
+name = "nobelium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=102; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.lr"
+name = "lawrencium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=103; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.rf"
+name = "rutherfordium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=104; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.db"
+name = "dubnium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=105; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.sg"
+name = "seaborgium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=106; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.bh"
+name = "bohrium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=107; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.hs"
+name = "hassium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=108; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.mt"
+name = "meitnerium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=109; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.ds"
+name = "darmstadtium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=110; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.rg"
+name = "roentgenium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=111; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.cn"
+name = "copernicium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=112; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.nh"
+name = "nihonium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=113; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.fl"
+name = "flerovium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=114; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.mc"
+name = "moscovium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=115; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.lv"
+name = "livermorium"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=116; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.ts"
+name = "tennessine"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=117; standard atomic weight undefined; no mass number substitution."
+components = []
+
+[[records]]
+id = "element.og"
+name = "oganesson"
+aliases = []
+kind = "element"
+priority = "two"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Element identity Z=118; standard atomic weight undefined; no mass number substitution."
+components = []

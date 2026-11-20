@@ -1,0 +1,201 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c31_001"
+name = "ソーダ石灰ガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_002"
+name = "ホウケイ酸ガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_003"
+name = "石英ガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_004"
+name = "アルミノケイ酸ガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_005"
+name = "鉛ガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_006"
+name = "無アルカリガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_007"
+name = "リン酸塩ガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_008"
+name = "フッ化物ガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_009"
+name = "カルコゲナイドガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_010"
+name = "光学クラウンガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_011"
+name = "光学フリントガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_012"
+name = "結晶化ガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_013"
+name = "透明ガラスセラミックス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_014"
+name = "低融点ガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_015"
+name = "封着ガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_016"
+name = "ガラスフリット"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_017"
+name = "光ファイバー用石英プリフォーム"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_018"
+name = "エルビウム添加光ファイバー材料"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_019"
+name = "ゲルマニウム添加シリカガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_020"
+name = "フッ素添加シリカガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_021"
+name = "ガラスビーズ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c31_022"
+name = "ガラスバブルズ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"

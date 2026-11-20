@@ -1,0 +1,237 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c10_001"
+name = "フェノール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_002"
+name = "o-クレゾール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_003"
+name = "m-クレゾール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_004"
+name = "p-クレゾール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_005"
+name = "キシレノール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_006"
+name = "カテコール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_007"
+name = "レゾルシノール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_008"
+name = "ヒドロキノン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_009"
+name = "ピロガロール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_010"
+name = "フロログルシノール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_011"
+name = "ビスフェノールA"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_012"
+name = "ビスフェノールF"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_013"
+name = "ビスフェノールS"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_014"
+name = "ノニルフェノール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_015"
+name = "オクチルフェノール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_016"
+name = "tert-ブチルフェノール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_017"
+name = "2,6-ジ-tert-ブチルフェノール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_018"
+name = "2,6-ジ-tert-ブチル-4-メチルフェノール（BHT）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_019"
+name = "ブチルヒドロキシアニソール（BHA）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_020"
+name = "チモール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_021"
+name = "オイゲノール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_022"
+name = "グアイアコール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_023"
+name = "2-ナフトール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_024"
+name = "1-ナフトール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_025"
+name = "サリチルアルデヒド"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c10_026"
+name = "p-ニトロフェノール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f"
+source = "project-candidates"

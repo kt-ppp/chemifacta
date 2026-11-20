@@ -1,0 +1,297 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c30_001"
+name = "アルミナセラミックス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_002"
+name = "ジルコニアセラミックス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_003"
+name = "イットリア安定化ジルコニア"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_004"
+name = "窒化ケイ素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_005"
+name = "炭化ケイ素"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "b,j"
+source = "project-candidates"
+duplicate_of = "candidate.c26_006"
+
+[[records]]
+id = "candidate.c30_006"
+name = "炭化ホウ素"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_007"
+name = "窒化アルミニウム"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "b,j"
+source = "project-candidates"
+duplicate_of = "candidate.c26_011"
+
+[[records]]
+id = "candidate.c30_008"
+name = "窒化ホウ素"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "b,j"
+source = "project-candidates"
+duplicate_of = "candidate.c26_029"
+
+[[records]]
+id = "candidate.c30_009"
+name = "炭化チタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_010"
+name = "窒化チタン"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "b,j"
+source = "project-candidates"
+duplicate_of = "candidate.c27_028"
+
+[[records]]
+id = "candidate.c30_011"
+name = "炭化タングステン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_012"
+name = "炭化タンタル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_013"
+name = "炭化ジルコニウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_014"
+name = "二ホウ化チタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_015"
+name = "二ホウ化ジルコニウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_016"
+name = "ムライト"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "b,j"
+source = "project-candidates"
+duplicate_of = "candidate.c06_040"
+
+[[records]]
+id = "candidate.c30_017"
+name = "コーディエライト"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_018"
+name = "ステアタイト"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_019"
+name = "フォルステライト"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_020"
+name = "ジルコン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_021"
+name = "チタン酸バリウム"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "b,j"
+source = "project-candidates"
+duplicate_of = "candidate.c27_034"
+
+[[records]]
+id = "candidate.c30_022"
+name = "チタン酸カルシウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_023"
+name = "ジルコン酸カルシウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_024"
+name = "ハイドロキシアパタイト"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_025"
+name = "β-リン酸三カルシウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_026"
+name = "バイオガラス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_027"
+name = "酸化マグネシウム耐火物"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_028"
+name = "アルミナ質耐火物"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_029"
+name = "シリカ質耐火物"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_030"
+name = "クロムマグネシア耐火物"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_031"
+name = "炭素質耐火物"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c30_032"
+name = "アルミナジルコニアシリカ質耐火物（AZS）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b,j"
+source = "project-candidates"

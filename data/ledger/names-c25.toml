@@ -1,0 +1,318 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c25_001"
+name = "ラネーニッケル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_002"
+name = "パラジウム炭素触媒"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_003"
+name = "白金炭素触媒"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_004"
+name = "ルテニウム炭素触媒"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_005"
+name = "ロジウム担持触媒"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_006"
+name = "ニッケル担持触媒"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_007"
+name = "銅亜鉛アルミナ触媒"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_008"
+name = "鉄系アンモニア合成触媒"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_009"
+name = "五酸化バナジウム系触媒"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_010"
+name = "チタンシリカライト-1（TS-1）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_011"
+name = "ZSM-5ゼオライト"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_012"
+name = "ゼオライトY"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_013"
+name = "ゼオライトA"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_014"
+name = "モルデナイト"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_015"
+name = "ベータゼオライト"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_016"
+name = "SAPO-34"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_017"
+name = "モレキュラーシーブ3A"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_018"
+name = "モレキュラーシーブ4A"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_019"
+name = "モレキュラーシーブ5A"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_020"
+name = "活性アルミナ"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_021"
+name = "シリカゲル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_022"
+name = "ヒュームドシリカ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_023"
+name = "沈降シリカ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_024"
+name = "合成ハイドロタルサイト"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_025"
+name = "炭酸カルシウムフィラー"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_026"
+name = "ガラスマイクロビーズ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_027"
+name = "中空ガラスビーズ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_028"
+name = "炭化ケイ素研磨材"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_029"
+name = "溶融アルミナ研磨材"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_030"
+name = "酸化セリウム研磨材"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_031"
+name = "コロイダルシリカ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_032"
+name = "コロイダルアルミナ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_033"
+name = "カーボンモレキュラーシーブ"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_034"
+name = "イオン交換樹脂"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c25_035"
+name = "キレート樹脂"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,j"
+source = "project-candidates"

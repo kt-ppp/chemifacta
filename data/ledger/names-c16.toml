@@ -1,0 +1,606 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c16_001"
+name = "メチルアミン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_002"
+name = "ジメチルアミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_003"
+name = "トリメチルアミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_004"
+name = "エチルアミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_005"
+name = "ジエチルアミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_006"
+name = "トリエチルアミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_007"
+name = "プロピルアミン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_008"
+name = "イソプロピルアミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_009"
+name = "ブチルアミン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_010"
+name = "tert-ブチルアミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_011"
+name = "エチレンジアミン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_012"
+name = "ジエチレントリアミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_013"
+name = "トリエチレンテトラミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_014"
+name = "テトラエチレンペンタミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_015"
+name = "ヘキサメチレンジアミン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_016"
+name = "ピペリジン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_017"
+name = "ピペラジン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_018"
+name = "モルホリン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_019"
+name = "N-メチルモルホリン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_020"
+name = "アニリン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_021"
+name = "o-トルイジン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_022"
+name = "m-トルイジン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_023"
+name = "p-トルイジン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_024"
+name = "ベンジルアミン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_025"
+name = "ジフェニルアミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_026"
+name = "フェニレンジアミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_027"
+name = "メチレンジアニリン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_028"
+name = "ジエタノールアミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_029"
+name = "トリエタノールアミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_030"
+name = "モノエタノールアミン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_031"
+name = "メチルジエタノールアミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_032"
+name = "ジメチルエタノールアミン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_033"
+name = "尿素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_034"
+name = "チオ尿素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_035"
+name = "メラミン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_036"
+name = "ビウレット"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_037"
+name = "ホルムアミド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_038"
+name = "N,N-ジメチルホルムアミド（DMF）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_039"
+name = "N,N-ジメチルアセトアミド（DMAc）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_040"
+name = "N-メチル-2-ピロリドン（NMP）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_041"
+name = "2-ピロリドン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_042"
+name = "N-エチル-2-ピロリドン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_043"
+name = "アセトアミド"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_044"
+name = "アクリルアミド"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_045"
+name = "メタクリルアミド"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_046"
+name = "アセトニトリル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_047"
+name = "プロピオニトリル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_048"
+name = "ベンゾニトリル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_049"
+name = "アクリロニトリル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_050"
+name = "メタクリロニトリル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_051"
+name = "アジポニトリル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_052"
+name = "マロノニトリル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_053"
+name = "シアナミド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_054"
+name = "ジシアンジアミド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_055"
+name = "ニトロベンゼン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_056"
+name = "ニトロメタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_057"
+name = "ニトロエタン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_058"
+name = "ニトロトルエン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_059"
+name = "ピリジン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_060"
+name = "ピコリン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_061"
+name = "ルチジン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_062"
+name = "キノリン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_063"
+name = "イミダゾール"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_064"
+name = "ベンゾイミダゾール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_065"
+name = "トリアゾール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_066"
+name = "カプロラクタム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,g,h,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c16_067"
+name = "ラウロラクタム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,g,h,i"
+source = "project-candidates"

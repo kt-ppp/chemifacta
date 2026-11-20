@@ -1,0 +1,237 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c21_001"
+name = "スチレンブタジエンゴム（SBR）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_002"
+name = "ブタジエンゴム（BR）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_003"
+name = "天然ゴム（NR）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_004"
+name = "イソプレンゴム（IR）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_005"
+name = "ニトリルゴム（NBR）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_006"
+name = "水素化ニトリルゴム（HNBR）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_007"
+name = "クロロプレンゴム（CR）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_008"
+name = "ブチルゴム（IIR）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_009"
+name = "臭素化ブチルゴム（BIIR）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_010"
+name = "塩素化ブチルゴム（CIIR）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_011"
+name = "エチレンプロピレンゴム（EPM）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_012"
+name = "エチレンプロピレンジエンゴム（EPDM）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_013"
+name = "アクリルゴム（ACM）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_014"
+name = "エチレンアクリルゴム（AEM）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_015"
+name = "シリコーンゴム（VMQ）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_016"
+name = "フッ素ゴム（FKM）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_017"
+name = "フルオロシリコーンゴム（FVMQ）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_018"
+name = "エピクロロヒドリンゴム（ECO）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_019"
+name = "ウレタンゴム（AU）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_020"
+name = "多硫化ゴム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_021"
+name = "熱可塑性ポリウレタン（TPU）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_022"
+name = "スチレン・ブタジエン・スチレンブロック共重合体（SBS）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_023"
+name = "スチレン・イソプレン・スチレンブロック共重合体（SIS）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_024"
+name = "スチレン・エチレン・ブチレン・スチレンブロック共重合体（SEBS）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_025"
+name = "オレフィン系熱可塑性エラストマー（TPO）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c21_026"
+name = "動的架橋型熱可塑性エラストマー（TPV）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"

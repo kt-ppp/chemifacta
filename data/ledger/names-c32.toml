@@ -1,0 +1,320 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c32_001"
+name = "普通ポルトランドセメント"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_002"
+name = "早強ポルトランドセメント"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_003"
+name = "中庸熱ポルトランドセメント"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_004"
+name = "低熱ポルトランドセメント"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_005"
+name = "白色ポルトランドセメント"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_006"
+name = "高炉セメント"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_007"
+name = "フライアッシュセメント"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_008"
+name = "シリカセメント"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_009"
+name = "アルミナセメント"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_010"
+name = "エコセメント"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_011"
+name = "セメントクリンカー"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_012"
+name = "ケイ酸三カルシウム（C₃S）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_013"
+name = "ケイ酸二カルシウム（C₂S）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_014"
+name = "アルミン酸三カルシウム（C₃A）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_015"
+name = "鉄アルミン酸四カルシウム（C₄AF）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_016"
+name = "高炉スラグ微粉末"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_017"
+name = "フライアッシュ"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_018"
+name = "シリカフューム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_019"
+name = "消石灰"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "b"
+source = "project-candidates"
+duplicate_of = "candidate.c02_026"
+
+[[records]]
+id = "candidate.c32_020"
+name = "石灰プラスター"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_021"
+name = "石膏プラスター"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_022"
+name = "無水石膏"
+aliases = ["硬石膏"]
+kind = "family"
+priority = "two"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_023"
+name = "硬石膏"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "b"
+source = "project-candidates"
+duplicate_of = "candidate.c32_022"
+
+[[records]]
+id = "candidate.c32_024"
+name = "石膏ボード原料"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_025"
+name = "珪酸カルシウム板"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_026"
+name = "軽量気泡コンクリート（ALC）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_027"
+name = "ロックウール"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_028"
+name = "グラスウール"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_029"
+name = "セルロース断熱材"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_030"
+name = "発泡ウレタン断熱材"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_031"
+name = "フェノールフォーム断熱材"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_032"
+name = "ジオポリマーバインダー"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_033"
+name = "人工軽量骨材"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_034"
+name = "再生骨材"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c32_035"
+name = "ポリマーセメントモルタル"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "b"
+source = "project-candidates"

@@ -1,0 +1,401 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c38_001"
+name = "リモネン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_002"
+name = "リナロール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_003"
+name = "ゲラニオール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_004"
+name = "ネロール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_005"
+name = "シトロネロール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_006"
+name = "メントール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_007"
+name = "メントン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_008"
+name = "カルボン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_009"
+name = "ピネン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_010"
+name = "テルピネオール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_011"
+name = "ボルネオール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_012"
+name = "カンフェン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_013"
+name = "ファルネソール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_014"
+name = "ネロリドール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_015"
+name = "ベンジルサリチレート"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_016"
+name = "リナリルアセテート"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_017"
+name = "ゲラニルアセテート"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_018"
+name = "シトロネリルアセテート"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_019"
+name = "イオノン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_020"
+name = "メチルイオノン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_021"
+name = "ヘディオン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_022"
+name = "クマリン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_023"
+name = "エチルマルトール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_024"
+name = "マルトール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_025"
+name = "エチルヘキシルグリセリン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_026"
+name = "フェノキシエタノール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_027"
+name = "カプリリルグリコール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_028"
+name = "ナイアシンアミド"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "c,i"
+source = "project-candidates"
+duplicate_of = "candidate.c36_029"
+
+[[records]]
+id = "candidate.c38_029"
+name = "パンテノール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_030"
+name = "アラントイン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_031"
+name = "尿素"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "c,i"
+source = "project-candidates"
+duplicate_of = "candidate.c16_033"
+
+[[records]]
+id = "candidate.c38_032"
+name = "スクワラン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_033"
+name = "スクワレン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_034"
+name = "ジメチコン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_035"
+name = "シクロペンタシロキサン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_036"
+name = "アモジメチコン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_037"
+name = "セラミドNP"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_038"
+name = "セラミドAP"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_039"
+name = "フィトスフィンゴシン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_040"
+name = "パルミチン酸レチノール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_041"
+name = "トコフェロール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_042"
+name = "酢酸トコフェロール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_043"
+name = "アスコルビルグルコシド"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c38_044"
+name = "アスコルビン酸リン酸マグネシウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "c,i"
+source = "project-candidates"

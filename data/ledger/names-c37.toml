@@ -1,0 +1,347 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c37_001"
+name = "ガソリン"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_002"
+name = "軽油"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_003"
+name = "灯油"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_004"
+name = "ジェット燃料"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_005"
+name = "A重油"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_006"
+name = "C重油"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_007"
+name = "流動パラフィン"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_008"
+name = "鉱物油"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_009"
+name = "合成炭化水素油"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_010"
+name = "ポリアルファオレフィン（PAO）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_011"
+name = "ポリアルキレングリコール油"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_012"
+name = "シリコーンオイル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_013"
+name = "フッ素系潤滑油"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_014"
+name = "リン酸エステル系作動油"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_015"
+name = "脂肪酸エステル系潤滑油"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_016"
+name = "菜種油"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_017"
+name = "大豆油"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_018"
+name = "パーム油"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_019"
+name = "パーム核油"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_020"
+name = "ヤシ油"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_021"
+name = "ヒマシ油"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_022"
+name = "亜麻仁油"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_023"
+name = "トール油"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_024"
+name = "硬化植物油"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_025"
+name = "脂肪酸メチルエステル（FAME）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_026"
+name = "バイオディーゼル"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_027"
+name = "再生可能ディーゼル（HVO）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_028"
+name = "合成ガス"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_029"
+name = "合成メタン"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "a,c,h"
+source = "project-candidates"
+duplicate_of = "candidate.c01_025"
+
+[[records]]
+id = "candidate.c37_030"
+name = "合成メタノール"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "a,c,h"
+source = "project-candidates"
+duplicate_of = "candidate.c09_001"
+
+[[records]]
+id = "candidate.c37_031"
+name = "フィッシャー・トロプシュ合成油"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_032"
+name = "パラフィンワックス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_033"
+name = "マイクロクリスタリンワックス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_034"
+name = "ポリエチレンワックス"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_035"
+name = "フィッシャー・トロプシュワックス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_036"
+name = "酸化ポリエチレンワックス"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_037"
+name = "カルナウバワックス"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,c,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c37_038"
+name = "石油スルホン酸塩"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,c,h"
+source = "project-candidates"

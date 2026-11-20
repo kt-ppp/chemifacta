@@ -1,0 +1,354 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c28_001"
+name = "コバルト酸リチウム（LCO）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_002"
+name = "マンガン酸リチウム（LMO）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_003"
+name = "ニッケル酸リチウム（LNO）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_004"
+name = "リン酸鉄リチウム（LFP）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_005"
+name = "リン酸マンガン鉄リチウム（LMFP）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_006"
+name = "ニッケルマンガンコバルト酸リチウム（NMC）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_007"
+name = "ニッケルコバルトアルミニウム酸リチウム（NCA）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_008"
+name = "チタン酸リチウム（LTO）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_009"
+name = "マンガン酸化物系正極材料"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_010"
+name = "リン酸バナジウムリチウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_011"
+name = "黒鉛負極材"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_012"
+name = "ハードカーボン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_013"
+name = "ソフトカーボン"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_014"
+name = "シリコン負極材"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_015"
+name = "酸化ケイ素負極材"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_016"
+name = "シリコン炭素複合負極材"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_017"
+name = "リチウム金属箔"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_018"
+name = "銅箔"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_019"
+name = "アルミニウム箔"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_020"
+name = "ポリエチレンセパレーター"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_021"
+name = "ポリプロピレンセパレーター"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_022"
+name = "セラミックコートセパレーター"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_023"
+name = "六フッ化リン酸リチウム（LiPF₆）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_024"
+name = "四フッ化ホウ酸リチウム（LiBF₄）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_025"
+name = "リチウムビス(フルオロスルホニル)イミド（LiFSI）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_026"
+name = "リチウムビス(トリフルオロメタンスルホニル)イミド（LiTFSI）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_027"
+name = "リチウムジフルオロオキサラトボレート（LiDFOB）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_028"
+name = "リチウムビス(オキサラト)ボレート（LiBOB）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_029"
+name = "硫化リチウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_030"
+name = "リン硫化物系固体電解質"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_031"
+name = "LLZO系固体電解質"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_032"
+name = "LATP系固体電解質"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_033"
+name = "LAGP系固体電解質"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_034"
+name = "ポリエチレンオキシド系固体電解質"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_035"
+name = "PVDF系バインダー"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_036"
+name = "カルボキシメチルセルロース系バインダー"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_037"
+name = "スチレンブタジエンゴム系バインダー"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_038"
+name = "導電助剤用アセチレンブラック"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c28_039"
+name = "導電助剤用カーボンナノチューブ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"

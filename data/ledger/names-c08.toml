@@ -1,0 +1,228 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c08_001"
+name = "ベンゼン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_002"
+name = "トルエン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_003"
+name = "o-キシレン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_004"
+name = "m-キシレン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_005"
+name = "p-キシレン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_006"
+name = "エチルベンゼン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_007"
+name = "プロピルベンゼン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_008"
+name = "クメン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_009"
+name = "プソイドクメン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_010"
+name = "メシチレン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_011"
+name = "ヘミメリテン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_012"
+name = "スチレン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_013"
+name = "α-メチルスチレン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_014"
+name = "インデン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_015"
+name = "ナフタレン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_016"
+name = "1-メチルナフタレン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_017"
+name = "2-メチルナフタレン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_018"
+name = "アントラセン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_019"
+name = "フェナントレン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_020"
+name = "フルオレン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_021"
+name = "ビフェニル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_022"
+name = "ジフェニルメタン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_023"
+name = "p-シメン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_024"
+name = "テトラリン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,f,h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c08_025"
+name = "1,2,4,5-テトラメチルベンゼン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "a,f,h"
+source = "project-candidates"

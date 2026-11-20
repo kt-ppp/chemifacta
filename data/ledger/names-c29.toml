@@ -1,0 +1,246 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c29_001"
+name = "二酸化マンガン乾電池用正極材"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_002"
+name = "亜鉛粉末"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_003"
+name = "銀酸化物"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_004"
+name = "オキシ水酸化ニッケル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_005"
+name = "水酸化ニッケル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_006"
+name = "ニッケル水素電池用水素吸蔵合金"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_007"
+name = "鉛蓄電池用二酸化鉛"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_008"
+name = "鉛蓄電池用海綿状鉛"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_009"
+name = "ナトリウムイオン電池用プルシアンホワイト"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_010"
+name = "ナトリウムイオン電池用層状遷移金属酸化物"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_011"
+name = "ナトリウムイオン電池用ハードカーボン"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_012"
+name = "β-アルミナ固体電解質"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_013"
+name = "固体酸化物燃料電池用イットリア安定化ジルコニア（YSZ）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_014"
+name = "ガドリニウムドープセリア（GDC）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_015"
+name = "ランタンストロンチウムマンガナイト（LSM）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_016"
+name = "ランタンストロンチウムコバルトフェライト（LSCF）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_017"
+name = "ニッケルYSZサーメット"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_018"
+name = "白金触媒担持カーボン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_019"
+name = "プロトン交換膜用パーフルオロスルホン酸ポリマー"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_020"
+name = "フェライト磁石材料"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_021"
+name = "マンガン亜鉛フェライト"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_022"
+name = "ニッケル亜鉛フェライト"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_023"
+name = "バリウムフェライト"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_024"
+name = "ストロンチウムフェライト"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_025"
+name = "アモルファス磁性材料"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_026"
+name = "ナノ結晶軟磁性合金"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c29_027"
+name = "電磁波吸収用カルボニル鉄粉"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "e,j"
+source = "project-candidates"

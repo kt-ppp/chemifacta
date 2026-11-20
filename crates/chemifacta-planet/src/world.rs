@@ -1694,6 +1694,8 @@ impl World {
         }
         #[derive(Serialize)]
         struct Out<'a> {
+            #[serde(skip_serializing_if = "Option::is_none")]
+            ledger: Option<chemifacta_core::ledger::LedgerStamp>,
             version: u32,
             seed: u64,
             config: &'a PlanetConfig,
@@ -1730,6 +1732,7 @@ impl World {
             })
             .collect::<Result<Vec<_>>>()?;
         let bytes = serde_json::to_vec(&Out {
+            ledger: (!legacy).then(chemifacta_core::ledger::LedgerStamp::current),
             version: SAVE_VERSION,
             seed: self.seed,
             config: &self.config,
@@ -1756,6 +1759,8 @@ impl World {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct In {
+            #[serde(default)]
+            ledger: Option<chemifacta_core::ledger::LedgerStamp>,
             version: u32,
             seed: u64,
             config: PlanetConfig,
@@ -1768,6 +1773,9 @@ impl World {
         }
         let save: In =
             serde_json::from_slice(bytes).map_err(|e| PlanetError::Invalid(e.to_string()))?;
+        if save.ledger.as_ref().is_some_and(|h| h.validate().is_err()) {
+            return Err(PlanetError::SaveVersion);
+        }
         if save.version != SAVE_VERSION {
             return Err(PlanetError::SaveVersion);
         }

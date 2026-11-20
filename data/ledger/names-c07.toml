@@ -1,0 +1,336 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c07_001"
+name = "ナフサ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_002"
+name = "ライトナフサ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_003"
+name = "ヘビーナフサ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_004"
+name = "液化石油ガス（LPG）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_005"
+name = "液化天然ガス（LNG）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_006"
+name = "石油コークス"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_007"
+name = "石油アスファルト"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_008"
+name = "ノルマルペンタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_009"
+name = "イソペンタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_010"
+name = "ネオペンタン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_011"
+name = "ノルマルヘキサン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_012"
+name = "イソヘキサン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_013"
+name = "ノルマルヘプタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_014"
+name = "ノルマルオクタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_015"
+name = "イソオクタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_016"
+name = "ノルマルデカン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_017"
+name = "ノルマルドデカン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_018"
+name = "ノルマルヘキサデカン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_019"
+name = "シクロペンタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_020"
+name = "シクロヘキサン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_021"
+name = "シクロヘプタン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_022"
+name = "シクロオクタン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_023"
+name = "デカリン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_024"
+name = "1-ブテン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_025"
+name = "cis-2-ブテン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_026"
+name = "trans-2-ブテン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_027"
+name = "イソブテン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_028"
+name = "1,3-ブタジエン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_029"
+name = "イソプレン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_030"
+name = "1-ペンテン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_031"
+name = "1-ヘキセン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_032"
+name = "1-オクテン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_033"
+name = "1-デセン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_034"
+name = "1-ドデセン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_035"
+name = "ジシクロペンタジエン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_036"
+name = "シクロヘキセン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c07_037"
+name = "1,5-シクロオクタジエン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"

@@ -1,0 +1,123 @@
+# Source manifest; unconfirmed existing data are not silently cleared.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[sources]]
+id = "project-candidates"
+citation = "Project supplied candidates and coordinator-approved LEDGER1a classification, 2026"
+url = "docs/design/phase4-chemistry-coverage.md"
+retrieved = "2026-11-20"
+revision = "docs/core/LEDGER1a-classes.md"
+sha256 = "5606007f71b34c286d1d7dd1369741a432070e4697b51dae8bad0fe1065c9599"
+permission = "cleared"
+terms_quote = "User-supplied names and project-authored selection; internal project content."
+terms_url = "AGENTS.md"
+scope = "Names/aliases only; no third-party property values."
+
+[[sources]]
+id = "legacy-thermo"
+citation = "Existing CHEMIFACTA thermochemical dataset: thermo"
+url = "data/thermo.toml"
+retrieved = "2026-11-20"
+revision = "data/thermo.toml"
+sha256 = "246508dd082dba4941624b70934b4716aaf06b5ebac0de396e2fe378000be0e1"
+permission = "unconfirmed"
+terms_quote = "All rights reserved."
+terms_url = "https://www.nist.gov/open/license"
+scope = "Existing data remain in use by coordinator decision; resolve before publication. Per-value source locator retained."
+
+[[sources]]
+id = "legacy-m12a-thermo"
+citation = "Existing CHEMIFACTA thermochemical dataset: m12a-thermo"
+url = "data/m12a-thermo.toml"
+retrieved = "2026-11-20"
+revision = "data/m12a-thermo.toml"
+sha256 = "0a407d9e4a55423b0210cba84248d38c6c4b198c01c3b52f4a4b5ffee8f3768a"
+permission = "unconfirmed"
+terms_quote = "All rights reserved."
+terms_url = "https://www.nist.gov/open/license"
+scope = "Existing data remain in use by coordinator decision; resolve before publication. Per-value source locator retained."
+
+[[sources]]
+id = "legacy-ch1a-thermo"
+citation = "Existing CHEMIFACTA thermochemical dataset: ch1a-thermo"
+url = "data/ch1a-thermo.toml"
+retrieved = "2026-11-20"
+revision = "data/ch1a-thermo.toml"
+sha256 = "ebda3c6e9de0905255023af8993d68ffea8ae841e528f26b03c843f4b9af41c9"
+permission = "unconfirmed"
+terms_quote = "All rights reserved."
+terms_url = "https://www.nist.gov/open/license"
+scope = "Existing data remain in use by coordinator decision; resolve before publication. Per-value source locator retained."
+
+[[sources]]
+id = "legacy-elements"
+citation = "CIAAW Abridged Standard Atomic Weights 2024"
+url = "https://ciaaw.org/abridged-atomic-weights.htm"
+retrieved = "2026-11-20"
+revision = "data/elements.toml"
+sha256 = "3d4eb38c76abb9c2435b085e7d8381b1fd37efd585539d5269efbb233f15bd99"
+permission = "unconfirmed"
+terms_quote = "For commercial use of this content please contact CIAAW Secretariat."
+terms_url = "https://ciaaw.org/impressum.htm"
+scope = "Existing values retained; no new CIAAW values imported."
+
+[[sources]]
+id = "legacy-brine"
+citation = "USGS PHREEQC selected equilibria, fixed upstream 875716e9163a34d00bfcfdfbe80b44145e67fa3f"
+url = "https://water.usgs.gov/water-resources/software/PHREEQC/"
+retrieved = "2026-11-20"
+revision = "data/brine-equilibria.toml"
+sha256 = "2c5506bebd82ddfd7389a71e8e6c282e5ba77dbe78c0806b596a9fbd1607b1b9"
+permission = "cleared"
+terms_quote = "use, copy, modify, or distribute this software, and any derivative works"
+terms_url = "https://water.usgs.gov/water-resources/software/PHREEQC/Phreeqc_UserRightsNotice.txt"
+scope = "Related data; retain data/PHREEQC-UserRightsNotice.txt, access to original, attribution and modification notice."
+
+[[sources]]
+id = "usgs-b2131"
+citation = "Robie, R.A. and Hemingway, B.S. (1995), USGS Bulletin 2131, DOI 10.3133/b2131"
+url = "https://pubs.usgs.gov/bul/2131/report.pdf"
+retrieved = "2026-11-20"
+revision = "1995; original PDF matching MET1a and M12a hash"
+sha256 = "ca89fc07fd110a0441f3bc01d5fe67d749a944da2e7f2537520dbaf367f49dd8"
+permission = "cleared"
+terms_quote = "USGS-authored or produced data and information are considered to be in the U.S. public domain"
+terms_url = "https://www.usgs.gov/faqs/are-usgs-reportspublications-copyrighted"
+scope = "USGS-authored evaluated tables; original literature references retained, not third-party figures. Adapted by CHEMIFACTA 2026-11-20: selected rows, SI conversion. No USGS endorsement."
+
+[[sources]]
+id = "audit-equilibrium"
+citation = "Existing CHEMIFACTA equilibrium source selection"
+url = "data/equilibrium.toml"
+retrieved = "2026-11-20"
+revision = "Existing pinned selection; see source record locators"
+sha256 = "eef4027c462b060fe0ac8e9edf115245f5376caff3629f54e757318e25cb06ca"
+permission = "unconfirmed"
+terms_quote = "use, copy, modify, or distribute this software, and any derivative works"
+terms_url = "https://water.usgs.gov/water-resources/software/PHREEQC/Phreeqc_UserRightsNotice.txt"
+scope = "Inherited numerical audit only; no new source values activated. Preserve original notice, literature references and modification history."
+
+[[sources]]
+id = "audit-brine-purification"
+citation = "Existing CHEMIFACTA brine-purification source selection"
+url = "data/brine-purification.toml"
+retrieved = "2026-11-20"
+revision = "Existing pinned selection; see source record locators"
+sha256 = "e20ce3df64e7ebde663caa6c9484646f30c208a3dc5d01c53887fcfb63612974"
+permission = "cleared"
+terms_quote = "use, copy, modify, or distribute this software, and any derivative works"
+terms_url = "https://water.usgs.gov/water-resources/software/PHREEQC/Phreeqc_UserRightsNotice.txt"
+scope = "Inherited numerical audit only; no new source values activated. Preserve original notice, literature references and modification history."
+
+[[sources]]
+id = "audit-pitzer"
+citation = "Existing CHEMIFACTA pitzer source selection"
+url = "data/pitzer.dat"
+retrieved = "2026-11-20"
+revision = "Existing pinned selection; see source record locators"
+sha256 = "3640e62aee63a118f800b115b46a2760576e63e05e1792022315a28f75dbe9bb"
+permission = "cleared"
+terms_quote = "use, copy, modify, or distribute this software, and any derivative works"
+terms_url = "https://water.usgs.gov/water-resources/software/PHREEQC/Phreeqc_UserRightsNotice.txt"
+scope = "Inherited numerical audit only; no new source values activated. Preserve original notice, literature references and modification history."

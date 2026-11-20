@@ -1,0 +1,309 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c22_001"
+name = "ポリエステル繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_002"
+name = "ナイロン6繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_003"
+name = "ナイロン66繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_004"
+name = "アクリル繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_005"
+name = "ビニロン繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_006"
+name = "ポリプロピレン繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_007"
+name = "ポリエチレン繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_008"
+name = "アラミド繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_009"
+name = "パラ系アラミド繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_010"
+name = "メタ系アラミド繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_011"
+name = "ポリイミド繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_012"
+name = "セルロースアセテート繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_013"
+name = "レーヨン"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_014"
+name = "キュプラ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_015"
+name = "リヨセル"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_016"
+name = "ビスコース"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_017"
+name = "ポリウレタン弾性繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_018"
+name = "ガラス繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_019"
+name = "炭素繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_020"
+name = "PAN系炭素繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_021"
+name = "ピッチ系炭素繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_022"
+name = "アルミナ繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_023"
+name = "シリカ繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_024"
+name = "炭化ケイ素繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_025"
+name = "玄武岩繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_026"
+name = "ボロン繊維"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_027"
+name = "炭素繊維強化プラスチック（CFRP）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_028"
+name = "ガラス繊維強化プラスチック（GFRP）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_029"
+name = "アラミド繊維強化プラスチック（AFRP）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_030"
+name = "炭素繊維強化熱可塑性樹脂（CFRTP）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_031"
+name = "ガラスクロス"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_032"
+name = "ポリエステル不織布"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_033"
+name = "メルトブロー不織布"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c22_034"
+name = "スパンボンド不織布"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h,j"
+source = "project-candidates"

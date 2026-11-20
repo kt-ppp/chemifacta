@@ -1,0 +1,319 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c18_001"
+name = "アクリル酸2-ヒドロキシエチル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_002"
+name = "メタクリル酸2-ヒドロキシエチル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_003"
+name = "アクリル酸2-ヒドロキシプロピル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_004"
+name = "メタクリル酸2-ヒドロキシプロピル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_005"
+name = "アクリル酸イソボルニル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_006"
+name = "メタクリル酸イソボルニル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_007"
+name = "アクリル酸ステアリル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_008"
+name = "メタクリル酸ラウリル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_009"
+name = "アクリル酸ベンジル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_010"
+name = "メタクリル酸グリシジル"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "h"
+source = "project-candidates"
+duplicate_of = "candidate.c14_027"
+
+[[records]]
+id = "candidate.c18_011"
+name = "N-ビニルピロリドン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_012"
+name = "N-ビニルカプロラクタム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_013"
+name = "N-ビニルホルムアミド"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_014"
+name = "N,N-ジメチルアクリルアミド"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_015"
+name = "N-イソプロピルアクリルアミド"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_016"
+name = "N-メチロールアクリルアミド"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_017"
+name = "ビニルトルエン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_018"
+name = "ジビニルベンゼン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_019"
+name = "ジアリルフタレート"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_020"
+name = "トリアリルイソシアヌレート"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_021"
+name = "トリメチロールプロパントリアクリレート"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_022"
+name = "ペンタエリスリトールトリアクリレート"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_023"
+name = "ペンタエリスリトールテトラアクリレート"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_024"
+name = "エチレングリコールジメタクリレート"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_025"
+name = "1,6-ヘキサンジオールジアクリレート"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_026"
+name = "トリエチレングリコールジメタクリレート"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_027"
+name = "ビスフェノールAジグリシジルエーテル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_028"
+name = "フェノールノボラック型エポキシ樹脂原料"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_029"
+name = "トリレンジイソシアネート（TDI）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_030"
+name = "ジフェニルメタンジイソシアネート（MDI）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_031"
+name = "ヘキサメチレンジイソシアネート（HDI）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_032"
+name = "イソホロンジイソシアネート（IPDI）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_033"
+name = "水添MDI"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_034"
+name = "キシリレンジイソシアネート（XDI）"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c18_035"
+name = "トリフェニルメタントリイソシアネート"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "h"
+source = "project-candidates"

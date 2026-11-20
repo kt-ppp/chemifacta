@@ -1,0 +1,463 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.a04_001"
+name = "黒色火薬"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_002"
+name = "ニトロセルロース"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_003"
+name = "ニトログリセリン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_004"
+name = "ピクリン酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_005"
+name = "TNT"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_006"
+name = "起爆薬"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_007"
+name = "コークス"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_008"
+name = "コールタール"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_009"
+name = "石炭ガス"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_010"
+name = "クレオソート"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_011"
+name = "クラフト法"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_012"
+name = "亜硫酸法"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_013"
+name = "二酸化塩素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_014"
+name = "クロムなめし"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_015"
+name = "植物タンニンなめし"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_016"
+name = "ボルドー液"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_017"
+name = "石灰硫黄合剤"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_018"
+name = "ヒ素系農薬"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_019"
+name = "DDT"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_020"
+name = "有機リン農薬"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_021"
+name = "ピレトリン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_022"
+name = "除草剤"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_023"
+name = "キニーネ"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_024"
+name = "モルヒネ"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_025"
+name = "加硫促進剤"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_026"
+name = "紫外線吸収剤"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_027"
+name = "難燃剤"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_028"
+name = "塩ビの安定剤"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_029"
+name = "発泡剤"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_030"
+name = "メチルクロロシラン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_031"
+name = "環状シロキサン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_032"
+name = "トリエチルアルミニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_033"
+name = "チーグラー・ナッタ触媒"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_034"
+name = "グリニャール試薬"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_035"
+name = "四エチル鉛"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_036"
+name = "セルロイド"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_037"
+name = "カゼイン"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+duplicate_of = "candidate.c34_029"
+
+[[records]]
+id = "candidate.a04_038"
+name = "塗料"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_039"
+name = "インキ"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_040"
+name = "接着剤"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_041"
+name = "酸化ウラン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_042"
+name = "六フッ化ウラン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_043"
+name = "放射性同位体"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_044"
+name = "赤泥"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_045"
+name = "リン石膏"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_046"
+name = "硫化カルシウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_047"
+name = "CFC-11"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_048"
+name = "CFC-12"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_049"
+name = "ハロン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_050"
+name = "PCB"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a04_051"
+name = "石綿"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,c,d,e,f,g,h,i,j,k"
+source = "project-candidates"
