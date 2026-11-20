@@ -200,13 +200,15 @@ func run() -> void:
 		check(not sandbox.state().warehouse_available and sandbox.state().shipments_in_transit == 1, "market parcel transfers to logistics")
 		data.layout.units.clear()
 		data.invalidate_results()
+		var wages := research_wages(sandbox.session) * int(quote.transport_days)
 		check(sandbox.advance_days(int(quote.transport_days)).ok, "advance transport days")
-		check(sandbox.state().funds == balance - int(quote.transport_cost) + int(quote.amount), "sale settles at arrival after actual freight expense")
+		check(sandbox.state().funds == balance - int(quote.transport_cost) + int(quote.amount) - wages, "sale settles at arrival after actual freight expense")
 		check(sandbox.state().shipments_in_transit == 0, "shipment arrives offscreen")
 	var idle: RefCounted = ClassDB.instantiate("EconomySession")
 	idle.start(123)
 	var labor := int(idle.get_state().labor_per_equipment_day)
-	check(labor > 0 and idle.advance_day(null, 2).ok and idle.get_state().funds == starting_funds - 2 * labor, "installed idle equipment incurs the configured daily labor")
+	var researchers := research_wages(idle)
+	check(labor > 0 and idle.advance_day(null, 2).ok and idle.get_state().funds == starting_funds - 2 * labor - researchers, "installed idle equipment incurs the configured daily labor")
 	# Re-experiments use the same purchasing boundary as manual bench actions.
 	var template_lab: RefCounted = ClassDB.instantiate("LabSession")
 	template_lab.load_scenario("salt-lake-v1", 123)
@@ -224,6 +226,14 @@ func run() -> void:
 	if failures == 0: print("S SANDBOX PASS / %d checks" % checks)
 	quit(0 if failures == 0 else 1)
 
+
+## RT1b-1: the researchers' wages of every laboratory for one day.
+func research_wages(session: RefCounted) -> int:
+	var research: Dictionary = session.research_state()
+	var total := 0
+	for laboratory in research.laboratories:
+		total += int(laboratory.researchers) * int(research.daily_wage)
+	return total
 
 ## W4.1 / TEST1b: with the ledger screen open, 31 days (crossing a month and
 ## above the ~20-day rebuild threshold) update incrementally; 60-100 row scale

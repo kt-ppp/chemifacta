@@ -1503,7 +1503,9 @@ mod tests {
             exported: false,
             region: HOME_REGION,
         });
-        assert!(!serde_json::to_string(&home).unwrap().contains("\"region\""));
+        // (RT1b-1: the research laboratories carry their own region.)
+        let receipts = serde_json::to_value(&home).unwrap()["market_receipts"].to_string();
+        assert!(!receipts.contains("\"region\""));
     }
 
     fn soda_supplied(economy: &Economy, region: u32) -> f64 {

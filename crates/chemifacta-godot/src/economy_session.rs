@@ -32,11 +32,6 @@ pub(crate) mod transport;
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct State {
-    /// RT1 uses its own versioned field; LEDGER1b owns the archive header.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    research_work: Option<chemifacta_economy::research::ResearchRuntime>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    research_note_links: BTreeMap<RecordId, RecordId>,
     /// NAME1: presentation metadata; absent at the default to preserve old bytes.
     #[serde(default, skip_serializing_if = "InstitutionName::is_default")]
     institution_name: InstitutionName,
@@ -91,6 +86,13 @@ struct State {
     /// screen builds the sentences from the catalog.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     factory_days: BTreeMap<u32, BTreeMap<u64, crate::regional_view::SavedFactoryDay>>,
+    /// RT1b-1: laboratories, specimens and the research work queue, in its
+    /// own versioned field after the others (the save keeps starting with
+    /// its version, and the ledger stamp of LEDGER1b is not touched).
+    /// Absent in a save from before RT1: `ensure_research` starts the
+    /// institute on the save's day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    research_work: Option<chemifacta_economy::research::ResearchRuntime>,
 }
 
 fn home_region() -> u32 {
@@ -191,15 +193,15 @@ fn is_false(value: &bool) -> bool {
 
 impl State {
     fn new(seed: u64) -> Result<Self, String> {
+        let economy = Economy::new(seed).map_err(econ_error)?;
         Ok(Self {
             research_work: Some(
-                chemifacta_economy::research::ResearchRuntime::new(1, seed).map_err(err)?,
+                chemifacta_economy::research::ResearchRuntime::new(economy.day()).map_err(err)?,
             ),
-            research_note_links: BTreeMap::new(),
             institution_name: InstitutionName::default(),
             ledger: Some(chemifacta_core::ledger::LedgerStamp::current()),
             version: 2,
-            economy: Economy::new(seed).map_err(econ_error)?,
+            economy,
             product: Vessel::empty(VesselSpec::beaker(1e6)),
             logistics_json: None,
             from: None,
@@ -919,6 +921,12 @@ impl EconomySession {
             } else if !self.live()?.region_samples.is_empty() {
                 return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
             }
+            // RT1b-1: research stations of a save from before RT1 get their
+            // laboratories now (none of their days is paid back).
+            let mut research = self.live()?.clone();
+            if let Some(planet) = &planet {
+                research.sync_research_laboratories(planet)?;
+            }
             self.regional_map = Some(crate::regional_view::RegionalMap::new(&snapshot.region));
             world.bind_mut().replace_world(snapshot);
             self.regional = regional;
@@ -931,6 +939,7 @@ impl EconomySession {
                 live.economy = economy;
             }
             live.version = 2;
+            live.research_work = research.research_work;
             // The planet now lives in `planet`; drop the stale archive text.
             live.planet_json = None;
             self.player_view()
@@ -1745,6 +1754,10 @@ impl EconomySession {
             })?;
             next.validate()?;
             next.ensure_research()?;
+            // Specimens and running jobs replay from their fixed inputs.
+            if let Some(research) = &next.research_work {
+                research.validate_deep(next.economy.day()).map_err(err)?;
+            }
             let view = next.view()?;
             self.state = Some(next);
             self.regional = None;

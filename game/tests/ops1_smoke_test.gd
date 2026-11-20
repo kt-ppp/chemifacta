@@ -108,6 +108,9 @@ func run() -> void:
 	Study = load("res://scripts/location_study.gd")
 	region = root.get_node("RegionWorkspace")
 	if not check(sandbox.start_new().ok, "new sandbox"): quit(1); return
+	# RT1b-1: no researchers, so the only wage line of a day is the crew's.
+	for researcher in range(2):
+		check(sandbox.session.research_command("dismiss", 1, 0, 0).get("ok", false), "central researchers dismissed")
 	var salt := Fixture.finish_salt_order(sandbox)
 	if not check(salt.get("ok", false), "real salt order"): quit(1); return
 	if not check(sandbox.borrow_loan("long").ok, "real factory loan"): quit(1); return

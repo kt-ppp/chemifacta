@@ -1,19 +1,30 @@
-//! RT1b-1: boundary functions only; no screen wiring until RT1b-2.
+//! RT1b-1: the research work queue's boundary for the screens (RT1c wires
+//! them; no GDScript calls these yet). Every command is all or nothing on a
+//! candidate state. Views carry numbers and codes only; the screens word
+//! them (docs/design/rt1c-screens.md).
 use super::*;
 use chemifacta_economy::research::ResearchRuntime;
-use chemifacta_research::work::JobDraft;
+use chemifacta_research::ResearchError;
+use chemifacta_research::work::{JobDraft, refusal_code};
 
 impl State {
+    /// A save from before RT1: its institute starts today, nothing is paid
+    /// for the days already played.
     pub(super) fn ensure_research(&mut self) -> Result<(), String> {
         if self.research_work.is_none() {
-            self.research_work =
-                Some(ResearchRuntime::migrate(self.economy.day(), 0).map_err(err)?);
+            self.research_work = Some(ResearchRuntime::migrate(self.economy.day()).map_err(err)?);
         }
         Ok(())
     }
-    pub(super) fn sync_research_laboratories(&mut self, planet: &World) -> Result<(), String> {
+    pub(super) fn research_mut(&mut self) -> Result<&mut ResearchRuntime, String> {
         self.ensure_research()?;
-        let work = &mut self.research_work.as_mut().unwrap().work;
+        self.research_work
+            .as_mut()
+            .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())
+    }
+    /// Every research station on the planet has its laboratory (idempotent).
+    pub(super) fn sync_research_laboratories(&mut self, planet: &World) -> Result<(), String> {
+        let work = &mut self.research_mut()?.work;
         for &region in planet.regions().keys() {
             for base in &planet
                 .knowledge()
@@ -21,110 +32,191 @@ impl State {
                 .map_err(planet_error)?
                 .bases
             {
-                if base.kind == chemifacta_planet::BaseKind::ResearchStation
-                    && !work
-                        .laboratories()
-                        .values()
-                        .any(|l| l.region == region && l.site == base.site)
-                {
-                    work.add_laboratory(region, base.site, false).map_err(err)?;
+                if base.kind == chemifacta_planet::BaseKind::ResearchStation {
+                    work.ensure_station(region, base.site).map_err(err)?;
                 }
             }
         }
         Ok(())
     }
+    /// The research part of the day, after the factories, freight and
+    /// environment of every region (the economy is on the new day).
     pub(super) fn advance_research(&mut self, planet: Option<&World>) -> Result<(), String> {
         if let Some(planet) = planet {
             self.sync_research_laboratories(planet)?;
         }
         self.ensure_research()?;
+        let economy = &mut self.economy;
         self.research_work
             .as_mut()
-            .unwrap()
-            .advance_day(&mut self.economy)
+            .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?
+            .advance_day(economy)
             .map_err(err)
     }
 }
 
+fn research_view(state: &State) -> Result<Value, String> {
+    let research = state
+        .research_work
+        .as_ref()
+        .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
+    let work = &research.work;
+    let jobs: Vec<_> = work.jobs().values().map(|j| j.player_view()).collect();
+    let running = jobs
+        .iter()
+        .filter(|j| j.status == chemifacta_research::work::JobStatus::Running)
+        .count();
+    Ok(json!({
+        "ok": true,
+        "day": work.day(),
+        "daily_wage": work.config().daily_wage,
+        "bench_cost": work.config().bench_cost,
+        "instruments_per_bench": work.config().instruments_per_bench,
+        "laboratories": work.laboratories().values().collect::<Vec<_>>(),
+        "jobs": jobs,
+        "queue": work.queue(),
+        "running_count": running,
+        "waiting_count": work.queue().len(),
+        "specimens": work.specimen_views(),
+        "unpublished_records": work.outbox().len(),
+    }))
+}
+
+/// A refusal the player can act on carries its code; the screen words it.
+fn research_response(r: Result<Value, ResearchFailure>) -> VarDictionary {
+    match r {
+        Ok(v) => response(Ok(v)),
+        Err(ResearchFailure::Refused(code)) => dictionary(json!({"ok": false, "error": {
+            "kind": "research", "code": code,
+            "message": crate::translation::source("RUST_COMMON_ERROR_INPUT")}})),
+        Err(ResearchFailure::Other(e)) => response(Err(e)),
+    }
+}
+
+enum ResearchFailure {
+    Refused(&'static str),
+    Other(String),
+}
+
+impl From<String> for ResearchFailure {
+    fn from(e: String) -> Self {
+        Self::Other(e)
+    }
+}
+
+impl From<&str> for ResearchFailure {
+    fn from(e: &str) -> Self {
+        Self::Other(e.into())
+    }
+}
+
+impl From<ResearchError> for ResearchFailure {
+    fn from(e: ResearchError) -> Self {
+        match refusal_code(&e) {
+            Some(code) => Self::Refused(code),
+            None => Self::Other(e.to_string()),
+        }
+    }
+}
+
+fn parse_draft(input: &GString) -> Result<JobDraft, String> {
+    let input = input.to_string();
+    if input.len() > 1024 * 1024 || input.contains("__delivered__") {
+        return Err(crate::translation::source("RUST_ECONOMY_ERROR_PROCEDURE").into());
+    }
+    serde_json::from_str(&input)
+        .map_err(|_| crate::translation::source("RUST_ECONOMY_ERROR_PROCEDURE").into())
+}
+
 #[godot_api(secondary)]
 impl EconomySession {
+    /// Laboratories, benches, researchers, jobs (views), the queue and where
+    /// each specimen is. No procedure, chemistry or future reading.
     #[func]
     fn research_state(&self) -> VarDictionary {
+        response((|| research_view(self.live()?))())
+    }
+    /// The days of every published research record, by notebook record id
+    /// (「第 %d 日 開始 → 第 %d 日 完了」, cancelled records).
+    #[func]
+    fn research_record_dates(&self) -> VarDictionary {
         response((|| {
+            let research =
+                self.live()?.research_work.as_ref().ok_or_else(|| {
+                    crate::translation::source("RUST_COMMON_ERROR_DATA").to_string()
+                })?;
+            let records: BTreeMap<_, _> = research
+                .work
+                .published()
+                .iter()
+                .map(|(id, d)| (id.0.to_string(), d))
+                .collect();
+            Ok(json!({"ok": true, "records": records}))
+        })())
+    }
+    /// Move the bench session's specimen (its complete replay) into the
+    /// central institute's storage. The session is emptied: the material is
+    /// moved, never copied.
+    #[func]
+    fn research_deposit(&mut self, mut lab: Gd<LabSession>) -> VarDictionary {
+        research_response((|| {
+            let artifact = lab
+                .bind()
+                .research_record()
+                .ok_or(crate::translation::source(
+                    "RUST_ECONOMY_ERROR_LAB_CONNECTION",
+                ))?;
+            let mut next = self.live()?.clone();
+            let id = next
+                .research_mut()?
+                .work
+                .deposit(chemifacta_research::work::CENTRAL_REGION, artifact)?;
+            next.validate()?;
+            lab.bind_mut().release_to_research();
+            self.state = Some(next);
+            Ok(json!({"ok": true, "specimen": id}))
+        })())
+    }
+    /// What a draft would take if it started now: the time by component,
+    /// the day of the result and the price of the materials to buy.
+    #[func]
+    fn research_estimate(&self, draft_json: GString) -> VarDictionary {
+        research_response((|| {
+            let draft = parse_draft(&draft_json)?;
             let state = self.live()?;
             let research = state
                 .research_work
                 .as_ref()
-                .ok_or("research state missing")?;
-            let jobs: Vec<_> = research
-                .work
-                .jobs()
-                .values()
-                .map(|j| j.player_view())
-                .collect();
+                .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
+            let (estimate, cost) = research.estimate(&draft, &state.economy)?;
             Ok(
-                json!({"ok":true,"day":research.work.day(),"laboratories":research.work.laboratories(),
-                "jobs":jobs,"queue":research.work.queue(),"daily_wage":research.work.config().daily_wage,
-                "bench_cost":research.work.config().bench_cost,"instruments_per_bench":research.work.config().instruments_per_bench}),
+                json!({"ok": true, "timing": estimate.timing, "days": estimate.days,
+                "result_day": research.work.day() + estimate.days, "cost": cost,
+                "after_pending_work": estimate.after_pending_work}),
             )
         })())
     }
-    /// Takes custody of an existing LAB session; it cannot be used twice.
-    #[func]
-    fn research_deposit(
-        &mut self,
-        mut lab: Gd<LabSession>,
-        specimen: i64,
-        region: i64,
-    ) -> VarDictionary {
-        response((|| {
-            let id = u64::try_from(specimen).map_err(err)?;
-            let region = region_number(region)?;
-            if region != HOME_REGION
-                && !self
-                    .planet
-                    .as_ref()
-                    .ok_or("missing planet")?
-                    .regions()
-                    .contains_key(&region)
-            {
-                return Err("research specimen region unavailable".into());
-            }
-            let artifact = lab.bind().research_record().ok_or("missing specimen session")?;
-            let mut next = self.live()?.clone();
-            next.ensure_research()?;
-            next.research_work
-                .as_mut()
-                .unwrap()
-                .work
-                .deposit(id, region, artifact)
-                .map_err(err)?;
-            lab.bind_mut().release_to_research();
-            self.state = Some(next);
-            Ok(json!({"ok":true,"specimen":id}))
-        })())
-    }
+    /// Queue a job (`JobDraft` JSON); it starts at once if its bench is free.
     #[func]
     fn research_enqueue(&mut self, draft_json: GString) -> VarDictionary {
-        response((|| {
-            let input = draft_json.to_string();
-            if input.len() > 1024 * 1024 {
-                return Err("research draft limit".into());
-            }
-            let draft: JobDraft = serde_json::from_str(&input).map_err(err)?;
+        research_response((|| {
+            let draft = parse_draft(&draft_json)?;
             let mut next = self.live()?.clone();
             next.ensure_research()?;
-            let id = next
+            let research = next
                 .research_work
                 .as_mut()
-                .unwrap()
-                .enqueue(draft, &mut next.economy)
-                .map_err(err)?;
+                .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
+            let id = research.enqueue(draft, &mut next.economy)?;
+            next.validate()?;
+            let view = research_view(&next)?;
             self.state = Some(next);
-            Ok(json!({"ok":true,"job":id}))
+            Ok(json!({"ok": true, "job": id, "research": view, "state": self.player_view()?}))
         })())
     }
-    /// Commands carry internal codes; RT1c supplies all user-facing wording.
+    /// `hire` / `dismiss` / `expand` (laboratory), `cancel` / `earlier` /
+    /// `later` / `reorder` (target = job, position for reorder), `clear`
+    /// (laboratory, target = bench). Then whatever can start starts.
     #[func]
     fn research_command(
         &mut self,
@@ -133,74 +225,92 @@ impl EconomySession {
         target: i64,
         position: i64,
     ) -> VarDictionary {
-        response((|| {
+        research_response((|| {
             let mut next = self.live()?.clone();
             next.ensure_research()?;
             let lab = u64::try_from(laboratory).map_err(err)?;
             let target = u64::try_from(target).map_err(err)?;
-            let research = next.research_work.as_mut().unwrap();
-            match command.to_string().as_str() {
-                "hire" => research.work.hire(lab).map_err(err)?,
-                "dismiss" => research.work.dismiss(lab).map_err(err)?,
+            let position = usize::try_from(position).map_err(err)?;
+            let command = command.to_string();
+            let research = next
+                .research_work
+                .as_mut()
+                .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
+            match command.as_str() {
                 "expand" => {
-                    research.expand(lab, &mut next.economy).map_err(err)?;
+                    research.expand(lab, &mut next.economy)?;
                 }
-                "cancel" => research.work.cancel(target).map_err(err)?,
-                "reorder" => research
-                    .work
-                    .reorder(target, usize::try_from(position).map_err(err)?)
-                    .map_err(err)?,
-                "clear" => research
-                    .work
-                    .clear_bench(lab, u32::try_from(target).map_err(err)?)
-                    .map_err(err)?,
-                _ => return Err("unknown research command".into()),
+                "hire" | "dismiss" | "cancel" | "earlier" | "later" | "reorder" | "clear" => {
+                    research.command(&mut next.economy, |w| match command.as_str() {
+                        "hire" => w.hire(lab),
+                        "dismiss" => w.dismiss(lab),
+                        "cancel" => w.cancel(target),
+                        "earlier" => w.shift(target, true),
+                        "later" => w.shift(target, false),
+                        "reorder" => w.reorder(target, position),
+                        _ => w.clear_bench(
+                            lab,
+                            u32::try_from(target)
+                                .map_err(|_| ResearchError::Missing("bench".into()))?,
+                        ),
+                    })?;
+                }
+                _ => return Err(err("research command").into()),
             }
-            research.start_ready(&mut next.economy).map_err(err)?;
+            next.validate()?;
+            let view = research_view(&next)?;
             self.state = Some(next);
-            Ok(json!({"ok":true}))
+            Ok(json!({"ok": true, "research": view, "state": self.player_view()?}))
         })())
     }
-    /// Idempotently copy only completed/cancelled observations into the shared
-    /// notebook. RT1's own notebook was already committed by the daily tick.
+    /// Send a stored specimen to `laboratory`'s region by the planet's routes
+    /// (the same days as a field sample's carriage).
     #[func]
-    fn research_publish(&mut self, mut notebook: Gd<NotebookSession>) -> VarDictionary {
-        response((|| {
+    fn research_transport(&mut self, specimen: i64, laboratory: i64) -> VarDictionary {
+        research_response((|| {
+            let id = u64::try_from(specimen).map_err(err)?;
+            let lab = u64::try_from(laboratory).map_err(err)?;
             let mut next = self.live()?.clone();
             next.ensure_research()?;
-            let mut note = notebook.bind().recovery_notebook().clone();
-            let mut serial = note.records().map(|r| r.metadata.id.0).max().unwrap_or(0);
-            let mut count = 0;
-            for record in next
+            let research = next
                 .research_work
-                .as_ref()
-                .unwrap()
+                .as_mut()
+                .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
+            let from = research
                 .work
-                .notebook()
-                .records()
-            {
-                if let Some(id) = next.research_note_links.get(&record.metadata.id) {
-                    let actual = note.record(*id).ok_or("missing imported research record")?;
-                    let mut expected = record.clone();
-                    expected.metadata.id = *id;
-                    if actual != &expected {
-                        return Err("research notebook mismatch".into());
-                    }
-                    continue;
-                }
-                serial = serial
-                    .checked_add(1)
-                    .ok_or("research notebook ID overflow")?;
-                let mut imported = record.clone();
-                imported.metadata.id = RecordId(serial);
-                note.insert_record(imported).map_err(err)?;
-                next.research_note_links
-                    .insert(record.metadata.id, RecordId(serial));
-                count += 1;
-            }
+                .specimen_view(id)
+                .ok_or_else(|| err("specimen"))?
+                .region;
+            let to = research
+                .work
+                .laboratories()
+                .get(&lab)
+                .ok_or_else(|| err("laboratory"))?
+                .region;
+            let days = planet_config()?
+                .route_days_between(from, to)
+                .ok_or_else(|| err("route"))?;
+            let arrival = research.work.day() + days.max(1);
+            research.command(&mut next.economy, |w| w.transport(id, to, arrival))?;
+            next.validate()?;
+            let view = research_view(&next)?;
+            self.state = Some(next);
+            Ok(json!({"ok": true, "arrival_day": arrival, "research": view}))
+        })())
+    }
+    /// Write the finished jobs' records into the notebook, once (call after
+    /// each day). Both are committed together or not at all.
+    #[func]
+    fn research_publish(&mut self, mut notebook: Gd<NotebookSession>) -> VarDictionary {
+        research_response((|| {
+            let mut next = self.live()?.clone();
+            let mut note = notebook.bind().recovery_notebook().clone();
+            let ids = next.research_mut()?.work.publish(&mut note)?;
+            next.validate()?;
             notebook.bind_mut().commit_recovery_notebook(note);
             self.state = Some(next);
-            Ok(json!({"ok":true,"imported_count":count}))
+            let ids: Vec<_> = ids.iter().map(|id| id.0).collect();
+            Ok(json!({"ok": true, "imported_count": ids.len(), "records": ids}))
         })())
     }
 }
@@ -210,12 +320,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn missing_research_field_migrates_today_without_retroactive_payroll() {
+    fn an_old_save_gets_its_institute_today_without_back_pay() {
         let mut state = State::new(17).unwrap();
         state.economy.advance_day(0).unwrap();
+        state.advance_research(None).unwrap();
         let mut old = serde_json::to_value(&state).unwrap();
         old.as_object_mut().unwrap().remove("research_work");
         let mut loaded: State = serde_json::from_value(old).unwrap();
+        loaded.validate().unwrap();
         let money = loaded.economy.funds();
         loaded.ensure_research().unwrap();
         assert_eq!(loaded.economy.funds(), money);
@@ -235,7 +347,21 @@ mod tests {
     }
 
     #[test]
-    fn research_runs_after_planet_and_station_census_is_idempotent() {
+    fn the_save_still_starts_with_its_version_and_keeps_research_apart() {
+        let state = State::new(3).unwrap();
+        let text = serde_json::to_string(&state).unwrap();
+        assert!(
+            text.starts_with("{\"version\":2,\"ledger\":"),
+            "{}",
+            &text[..40]
+        );
+        let value: Value = serde_json::from_str(&text).unwrap();
+        assert!(value["research_work"]["work"]["laboratories"]["1"].is_object());
+        assert!(value["ledger"].get("research").is_none());
+    }
+
+    #[test]
+    fn research_runs_after_the_planet_and_stations_join_once() {
         let mut state = State::new(18).unwrap();
         let mut region = chemifacta_world::Region::generate(8141).unwrap();
         let runtime = RegionalIndustry::new(&mut region).unwrap();
@@ -246,16 +372,8 @@ mod tests {
         state.economy = planet.economy().clone();
         state.sync_research_laboratories(&planet).unwrap();
         state.sync_research_laboratories(&planet).unwrap();
-        assert_eq!(
-            state
-                .research_work
-                .as_ref()
-                .unwrap()
-                .work
-                .laboratories()
-                .len(),
-            2
-        );
+        let work = &state.research_work.as_ref().unwrap().work;
+        assert_eq!(work.laboratories().len(), 2);
         planet.advance_day().unwrap();
         state.economy = planet.economy().clone();
         let before = state.economy.funds();
@@ -266,6 +384,99 @@ mod tests {
             planet.day() + 1
         );
         state.validate().unwrap();
+        // The same day twice is refused.
         assert!(state.advance_research(Some(&planet)).is_err());
+    }
+
+    #[test]
+    fn a_job_in_progress_survives_the_economy_document() {
+        use chemifacta_lab::{ChemicalAmount, Lab, Phase, Selection};
+        let mut state = State::new(6).unwrap();
+        let mut bench = chemifacta_lab::Bench::default();
+        let mut soda = Vessel::empty(VesselSpec::beaker(0.002));
+        soda.inventory.push(ChemicalAmount {
+            formula: "Na2CO3".into(),
+            phase: Phase::Solid,
+            mol: 0.1,
+        });
+        bench.vessels.insert("sodium-carbonate".into(), soda);
+        bench
+            .vessels
+            .insert("beaker".into(), Vessel::empty(VesselSpec::beaker(0.002)));
+        bench.heaters.insert(
+            "heater".into(),
+            chemifacta_lab::Heater {
+                maximum_power_w: 1000.0,
+                vessel: None,
+                power_w: 0.0,
+                evaporation_fraction: 0.0,
+            },
+        );
+        let record = Lab::new(bench, 1).unwrap().record();
+        let research = state.research_work.as_mut().unwrap();
+        let specimen = research.work.deposit(1, record).unwrap();
+        let mut ops = vec![Operation::Transfer {
+            from: "sodium-carbonate".into(),
+            to: "beaker".into(),
+            fraction: 0.5,
+            selection: Selection::Solid,
+        }];
+        // Two days of standing (the lab clock steps through it once).
+        ops.extend((0..2).map(|_| Operation::Advance { seconds: 86_400.0 }));
+        let draft = JobDraft {
+            laboratory: 1,
+            bench: 1,
+            specimens: vec![specimen],
+            operations: ops,
+            purpose: String::new(),
+            method: "standing".into(),
+        };
+        let job = research.enqueue(draft, &mut state.economy).unwrap();
+        state.economy.advance_day(0).unwrap();
+        state.advance_research(None).unwrap();
+        state.validate().unwrap();
+        let text = serde_json::to_string(&state).unwrap();
+        let mut restored: State = serde_json::from_str(&text).unwrap();
+        restored.validate().unwrap();
+        restored
+            .research_work
+            .as_ref()
+            .unwrap()
+            .validate_deep(restored.economy.day())
+            .unwrap();
+        for s in [&mut state, &mut restored] {
+            for _ in 0..2 {
+                s.economy.advance_day(0).unwrap();
+                s.advance_research(None).unwrap();
+            }
+        }
+        let work = &restored.research_work.as_ref().unwrap().work;
+        assert_eq!(
+            work.jobs()[&job].status,
+            chemifacta_research::work::JobStatus::Completed
+        );
+        assert_eq!(work.outbox().len(), 1);
+        assert_eq!(
+            serde_json::to_string(&restored).unwrap(),
+            serde_json::to_string(&state).unwrap()
+        );
+    }
+
+    #[test]
+    fn refusals_the_player_can_act_on_carry_codes() {
+        let mut config = chemifacta_research::work::WorkConfig::bundled().unwrap();
+        config.maximum_researchers = 2;
+        let mut research = ResearchRuntime::with_config(1, config).unwrap();
+        let e = research.work.hire(1).unwrap_err();
+        assert!(matches!(
+            ResearchFailure::from(e),
+            ResearchFailure::Refused("researcher_limit")
+        ));
+        // A missing job is a data error, not a player refusal.
+        let e = research.work.cancel(9).unwrap_err();
+        assert!(matches!(
+            ResearchFailure::from(e),
+            ResearchFailure::Other(_)
+        ));
     }
 }
