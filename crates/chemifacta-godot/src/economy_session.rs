@@ -31,16 +31,18 @@ pub(crate) mod transport;
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct State {
+    /// NAME1: presentation metadata; absent at the default to preserve old bytes.
+    #[serde(default, skip_serializing_if = "InstitutionName::is_default")]
+    institution_name: InstitutionName,
+    version: u32,
+    /// LEDGER1b: kept after `version` so every economy file still starts with
+    /// the version number, as older files and the legacy fixtures expect.
     #[serde(
         default = "chemifacta_core::ledger::current_stamp",
         skip_serializing_if = "Option::is_none",
         deserialize_with = "chemifacta_core::ledger::deserialize_stamp"
     )]
     ledger: Option<chemifacta_core::ledger::LedgerStamp>,
-    /// NAME1: presentation metadata; absent at the default to preserve old bytes.
-    #[serde(default, skip_serializing_if = "InstitutionName::is_default")]
-    institution_name: InstitutionName,
-    version: u32,
     economy: Economy,
     product: Vessel,
     logistics_json: Option<String>,
