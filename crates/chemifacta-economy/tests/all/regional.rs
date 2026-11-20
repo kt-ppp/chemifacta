@@ -294,6 +294,19 @@ fn freight_delays_production_source_depletion_waste_and_ledger() {
     assert!(runtime.conservation_audit(&region).unwrap().balanced);
 }
 #[test]
+fn ledger_content_changes_load_but_future_schemas_do_not() {
+    let (region, runtime, _, _) = setup(SodaRoute::Leblanc);
+    let bytes = runtime.save_json().unwrap();
+    let mut json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    json["ledger"]["content_hash"] = "previous-dataset".into();
+    let restored =
+        RegionalIndustry::load_json(&serde_json::to_vec(&json).unwrap(), &region).unwrap();
+    assert_eq!(restored.save_json().unwrap(), bytes);
+    json["ledger"]["version"] = "ledger-2".into();
+    assert!(RegionalIndustry::load_json(&serde_json::to_vec(&json).unwrap(), &region).is_err());
+}
+
+#[test]
 fn deterministic_full_save_restore_and_reject_corruption() {
     let (mut region, mut runtime, mut account, _) = setup(SodaRoute::Leblanc);
     for _ in 0..3 {

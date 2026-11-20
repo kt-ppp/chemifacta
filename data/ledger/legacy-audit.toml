@@ -1,0 +1,3544 @@
+schema_version = 1
+
+[[properties]]
+id = "audit.p00001"
+record = "species.legacy_047"
+quantity = "cp_j_per_mol_k"
+unit = "J/(mol K)"
+source = "legacy-m12a-thermo"
+locator = "https://janaf.nist.gov/tables/H-075.html ; JANAF 298.15 K row"
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "table"
+values = [298.15, 138.584, 300.0, 138.94, 400.0, 158.205, 500.0, 177.619, 600.0, 197.033, 700.0, 216.447, 800.0, 235.86, 900.0, 255.274, 1000.0, 274.688]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1000.0 }
+
+[[properties]]
+id = "audit.p00002"
+record = "species.legacy_047"
+quantity = "s_j_per_mol_k"
+unit = "J/(mol K)"
+source = "legacy-m12a-thermo"
+locator = "https://janaf.nist.gov/tables/H-075.html ; JANAF 298.15 K row"
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "table"
+values = [298.15, 156.895, 300.0, 157.753, 400.0, 200.356, 500.0, 237.744, 600.0, 271.844, 700.0, 303.674, 800.0, 333.844, 900.0, 362.745, 1000.0, 390.646]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1000.0 }
+
+[[properties]]
+id = "audit.p00003"
+record = "species.legacy_047"
+quantity = "h_increment_j_per_mol"
+unit = "J/mol"
+source = "legacy-m12a-thermo"
+locator = "https://janaf.nist.gov/tables/H-075.html ; JANAF 298.15 K row"
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "table"
+values = [298.15, 0.0, 300.0, 257.0, 400.0, 15112.0, 500.0, 31903.0, 600.0, 50636.0, 700.0, 71310.0, 800.0, 93925.0, 900.0, 118482.0, 1000.0, 144980.0]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1000.0 }
+
+[[properties]]
+id = "audit.p00004"
+record = "species.legacy_023"
+quantity = "cp_j_per_mol_k"
+unit = "J/(mol K)"
+source = "legacy-m12a-thermo"
+locator = "https://doi.org/10.18434/M32124 ; corrected CSV record 9452 (1-based csv.reader row), CaCO3, cr; Wagman et al. 1982 + 1989 erratum ; https://pubs.usgs.gov/bul/2131/report.pdf#page=274 ; Robie and Hemingway (1995), USGS Bulletin 2131, printed p.268, calcite 298.15–1200 K"
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "table"
+values = [298.15, 83.47, 300.0, 83.82, 400.0, 97.0, 500.0, 104.55, 600.0, 109.88, 700.0, 114.16, 800.0, 117.88, 900.0, 121.28, 1000.0, 124.48, 1100.0, 127.55, 1200.0, 130.53]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1200.0 }
+
+[[properties]]
+id = "audit.p00005"
+record = "species.legacy_023"
+quantity = "s_j_per_mol_k"
+unit = "J/(mol K)"
+source = "legacy-m12a-thermo"
+locator = "https://doi.org/10.18434/M32124 ; corrected CSV record 9452 (1-based csv.reader row), CaCO3, cr; Wagman et al. 1982 + 1989 erratum ; https://pubs.usgs.gov/bul/2131/report.pdf#page=274 ; Robie and Hemingway (1995), USGS Bulletin 2131, printed p.268, calcite 298.15–1200 K"
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "table"
+values = [298.15, 91.71, 300.0, 92.23, 400.0, 118.36, 500.0, 140.88, 600.0, 160.43, 700.0, 177.7, 800.0, 193.19, 900.0, 207.28, 1000.0, 220.22, 1100.0, 232.23, 1200.0, 243.46]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1200.0 }
+
+[[properties]]
+id = "audit.p00006"
+record = "species.legacy_023"
+quantity = "h_increment_j_per_mol"
+unit = "J/mol"
+source = "legacy-m12a-thermo"
+locator = "https://doi.org/10.18434/M32124 ; corrected CSV record 9452 (1-based csv.reader row), CaCO3, cr; Wagman et al. 1982 + 1989 erratum ; https://pubs.usgs.gov/bul/2131/report.pdf#page=274 ; Robie and Hemingway (1995), USGS Bulletin 2131, printed p.268, calcite 298.15–1200 K"
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "table"
+values = [298.15, 0.0, 300.0, 156.0, 400.0, 9272.0, 500.0, 19375.0, 600.0, 30108.0, 700.0, 41314.0, 800.0, 52920.0, 900.0, 64881.0, 1000.0, 77170.0, 1100.0, 89771.0, 1200.0, 102684.0]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1200.0 }
+
+[[properties]]
+id = "audit.p00007"
+record = "species.legacy_002"
+quantity = "cp_j_per_mol_k"
+unit = "J/(mol K)"
+source = "legacy-m12a-thermo"
+locator = "https://doi.org/10.18434/M32124 ; corrected CSV record 42 (1-based csv.reader row), H2O, g; Wagman et al. 1982 + 1989 erratum ; https://janaf.nist.gov/tables/H-064.html (native source S298 anchor) ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "table"
+values = [298.15, 33.59, 300.0, 33.596, 400.0, 34.262, 500.0, 35.226]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+temperature_k = { min = 298.15, max = 500.0 }
+
+[[properties]]
+id = "audit.p00008"
+record = "species.legacy_002"
+quantity = "s_j_per_mol_k"
+unit = "J/(mol K)"
+source = "legacy-m12a-thermo"
+locator = "https://doi.org/10.18434/M32124 ; corrected CSV record 42 (1-based csv.reader row), H2O, g; Wagman et al. 1982 + 1989 erratum ; https://janaf.nist.gov/tables/H-064.html (native source S298 anchor) ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "table"
+values = [298.15, 188.834, 300.0, 189.042, 400.0, 198.788, 500.0, 206.534]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+temperature_k = { min = 298.15, max = 500.0 }
+
+[[properties]]
+id = "audit.p00009"
+record = "species.legacy_002"
+quantity = "h_increment_j_per_mol"
+unit = "J/mol"
+source = "legacy-m12a-thermo"
+locator = "https://doi.org/10.18434/M32124 ; corrected CSV record 42 (1-based csv.reader row), H2O, g; Wagman et al. 1982 + 1989 erratum ; https://janaf.nist.gov/tables/H-064.html (native source S298 anchor) ; https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Units=SI&Mask=3 (Chase 1998 Shomate; O2/N2 January 2009 refit where stated)"
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "table"
+values = [298.15, 0.0, 300.0, 62.0, 400.0, 3452.0, 500.0, 6925.0]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+temperature_k = { min = 298.15, max = 500.0 }
+
+[[properties]]
+id = "audit.p00010"
+record = "species.legacy_056"
+quantity = "cp_j_per_mol_k"
+unit = "J/(mol K)"
+source = "legacy-m12a-thermo"
+locator = "https://janaf.nist.gov/tables/C-002.html ; JANAF 298.15 K row"
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "table"
+values = [298.15, 8.517, 300.0, 8.581, 350.0, 10.241, 400.0, 11.817, 450.0, 13.289, 500.0, 14.623, 600.0, 16.844, 700.0, 18.537, 800.0, 19.827, 900.0, 20.824, 1000.0, 21.61, 1100.0, 22.244, 1200.0, 22.766, 1300.0, 23.204, 1400.0, 23.578, 1500.0, 23.904, 1600.0, 24.191, 1700.0, 24.448, 1800.0, 24.681, 1900.0, 24.895, 2000.0, 25.094, 2100.0, 25.278, 2200.0, 25.453, 2300.0, 25.618, 2400.0, 25.775, 2500.0, 25.926, 2600.0, 26.071, 2700.0, 26.212, 2800.0, 26.348, 2900.0, 26.481, 3000.0, 26.611]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+temperature_k = { min = 298.15, max = 3000.0 }
+
+[[properties]]
+id = "audit.p00011"
+record = "species.legacy_056"
+quantity = "s_j_per_mol_k"
+unit = "J/(mol K)"
+source = "legacy-m12a-thermo"
+locator = "https://janaf.nist.gov/tables/C-002.html ; JANAF 298.15 K row"
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "table"
+values = [298.15, 5.74, 300.0, 5.793, 350.0, 7.242, 400.0, 8.713, 450.0, 10.191, 500.0, 11.662, 600.0, 14.533, 700.0, 17.263, 800.0, 19.826, 900.0, 22.221, 1000.0, 24.457, 1100.0, 26.548, 1200.0, 28.506, 1300.0, 30.346, 1400.0, 32.08, 1500.0, 33.718, 1600.0, 35.27, 1700.0, 36.744, 1800.0, 38.149, 1900.0, 39.489, 2000.0, 40.771, 2100.0, 42.0, 2200.0, 43.18, 2300.0, 44.315, 2400.0, 45.408, 2500.0, 46.464, 2600.0, 47.483, 2700.0, 48.47, 2800.0, 49.426, 2900.0, 50.353, 3000.0, 51.253]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+temperature_k = { min = 298.15, max = 3000.0 }
+
+[[properties]]
+id = "audit.p00012"
+record = "species.legacy_056"
+quantity = "h_increment_j_per_mol"
+unit = "J/mol"
+source = "legacy-m12a-thermo"
+locator = "https://janaf.nist.gov/tables/C-002.html ; JANAF 298.15 K row"
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "table"
+values = [298.15, 0.0, 300.0, 16.0, 350.0, 487.0, 400.0, 1039.0, 450.0, 1667.0, 500.0, 2365.0, 600.0, 3943.0, 700.0, 5716.0, 800.0, 7637.0, 900.0, 9672.0, 1000.0, 11795.0, 1100.0, 13989.0, 1200.0, 16239.999999999998, 1300.0, 18539.0, 1400.0, 20879.0, 1500.0, 23253.0, 1600.0, 25658.0, 1700.0, 28090.0, 1800.0, 30547.0, 1900.0, 33026.0, 2000.0, 35525.0, 2100.0, 38044.0, 2200.0, 40581.0, 2300.0, 43134.0, 2400.0, 45704.0, 2500.0, 48289.0, 2600.0, 50889.0, 2700.0, 53503.0, 2800.0, 56131.0, 2900.0, 58773.0, 3000.0, 61427.0]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+temperature_k = { min = 298.15, max = 3000.0 }
+
+[[properties]]
+id = "audit.p00013"
+record = "model.equilibrium"
+quantity = "log10_k"
+unit = "1"
+source = "audit-equilibrium"
+locator = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/minteq.v4.dat#L534-L541 ; SOLUTION_SPECIES H2O = OH- + H+; Id 3300020; log K source NIST46.4; source condition text: 0.00 25.0."
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "scalar"
+values = [-13.997]
+notes = "298.15 K. H2O(l) = H+(aq) + OH-(aq); K = a_H+ * a_OH- / a_H2O. The dilute-water approximation a_H2O=1 gives the usual ion activity product. Original log_k=-13.997, delta_h=55.81 kJ/mol. This entry has no analytical temperature expression. The original condition label and its interpretation are documented in M2.md."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+
+[[properties]]
+id = "audit.p00014"
+record = "model.equilibrium"
+quantity = "log10_k"
+unit = "1"
+source = "audit-equilibrium"
+locator = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/minteq.v4.dat#L8720-L8727 ; SOLUTION_SPECIES H+ + Acetate- = H(Acetate); Id 3309921; log K source NIST46.4; source condition text: 0.00 25.0."
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "scalar"
+values = [-4.757]
+notes = "298.15 K. CH3COOH(aq) = H+(aq) + CH3COO-(aq); K = a_H+ * a_acetate / a_acetic_acid. Reverse the original association reaction, log_k=4.757 (delta_h=0.41 kJ/mol in the source direction). Acetate-/H(Acetate) are the source identifiers."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+
+[[properties]]
+id = "audit.p00015"
+record = "model.equilibrium"
+quantity = "log10_k"
+unit = "1"
+source = "audit-equilibrium"
+locator = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/phreeqc.dat#L225-L238 ; SOLUTION_SPECIES CO3-2 + H+ = HCO3-, log_k=10.329; CO3-2 + 2 H+ = CO2 + H2O, log_k=16.681; no entry-specific log-K literature citation."
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "scalar"
+values = [-6.352]
+notes = "298.15 K, dilute water with a_H2O=1. Apparent carbonic-acid group H2CO3* denotes dissolved CO2(aq)+H2CO3(aq), not pure molecular H2CO3 and not CO2(g). K1* = a_H+ * a_HCO3- / a_H2CO3*. The source uses aqueous CO2 and the balanced overall reaction CO2(aq)+H2O(l)=H+(aq)+HCO3-(aq). Subtract the two explicit protonation log_k values: 10.329-16.681=-6.352. The grouping and hydration convention are explained in M2.md; the temperature-expression value differs slightly."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+
+[[properties]]
+id = "audit.p00016"
+record = "model.equilibrium"
+quantity = "log10_k"
+unit = "1"
+source = "audit-equilibrium"
+locator = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/phreeqc.dat#L225-L231 ; SOLUTION_SPECIES CO3-2 + H+ = HCO3-; explicit log_k=10.329; delta_h=-3.561 kcal/mol; no entry-specific log-K literature citation."
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "scalar"
+values = [-10.329]
+notes = "298.15 K. HCO3-(aq) = H+(aq) + CO3^2-(aq); K = a_H+ * a_CO3^2- / a_HCO3-. Reverse the source protonation reaction. Uses the explicit 25 degC log_k, not a recomputation of the analytical temperature expression."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+
+[[properties]]
+id = "audit.p00017"
+record = "model.equilibrium"
+quantity = "log10_k"
+unit = "1"
+source = "audit-equilibrium"
+locator = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/minteq.v4.dat#L3416-L3423 ; SOLUTION_SPECIES NH4+ = NH3 + H+; Id 3304900; log K source NIST46.3; source condition text: 0.00 25.0."
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "scalar"
+values = [-9.244]
+notes = "298.15 K. NH4+(aq) = H+(aq) + NH3(aq); K = a_H+ * a_NH3 / a_NH4+. Original log_k=-9.244, delta_h=52 kJ/mol. Chosen for its explicit NIST evaluation annotation; phreeqc.dat and wateq4f.dat instead list -9.252. Neither ammonia gas equilibrium nor volatilization is included."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+
+[[properties]]
+id = "audit.p00018"
+record = "model.equilibrium"
+quantity = "log10_k"
+unit = "1"
+source = "audit-equilibrium"
+locator = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/minteq.v4.dat#L11405-L11408 ; PHASES Cerargyrite; AgCl = Ag+ + Cl-; log_k=-9.75; delta_h=65.2 kJ/mol; no entry-specific literature citation."
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "scalar"
+values = [-9.75]
+notes = "298.15 K. AgCl(s, cerargyrite) = Ag+(aq) + Cl-(aq); Ksp = a_Ag+ * a_Cl-. Pure solid activity=1. WATEQ4F Cerargyrite 439 independently has the same explicit log_k. This is a free-ion activity product, not total dissolved silver or total chloride solubility."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+
+[[properties]]
+id = "audit.p00019"
+record = "model.equilibrium"
+quantity = "log10_k"
+unit = "1"
+source = "audit-equilibrium"
+locator = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/phreeqc.dat#L1019-L1023 ; PHASES Barite; BaSO4 = Ba+2 + SO4-2; log_k=-9.88; analytical-expression comment: Blount 1977; Templeton 1960."
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "scalar"
+values = [-9.88]
+notes = "298.15 K. BaSO4(s, barite) = Ba^2+(aq) + SO4^2-(aq); Ksp = a_Ba^2+ * a_SO4^2-. Pure solid activity=1. Uses the explicit 25 degC log_k, not the overriding analytical expression (about -9.887061 at 298.15 K). Older phreeqc.dat and current wateq4f.dat explicitly list -9.970; current minteq.v4.dat lists -9.98. These are alternate evaluations, not uncertainties; see M2.md."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+
+[[properties]]
+id = "audit.p00020"
+record = "model.equilibrium"
+quantity = "log10_k"
+unit = "1"
+source = "audit-equilibrium"
+locator = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/phreeqc.dat#L964-L968 ; PHASES Calcite; CaCO3 = CO3-2 + Ca+2; log_k=-8.45; analytical-expression comment: 0-300 degC, Ellis 1959, Plummer and Busenberg 1982."
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "scalar"
+values = [-8.45]
+notes = "298.15 K. CaCO3(s, calcite) = Ca^2+(aq) + CO3^2-(aq); Ksp = a_Ca^2+ * a_CO3^2-. Pure calcite activity=1; not aragonite or amorphous calcium carbonate. Uses the explicit 25 degC log_k; its temperature expression gives about -8.447934 at 298.15 K. Older phreeqc.dat and current minteq.v4.dat/wateq4f.dat instead list -8.480; keep the pinned source to distinguish these evaluations."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+
+[[properties]]
+id = "audit.p00021"
+record = "model.equilibrium"
+quantity = "log10_k"
+unit = "1"
+source = "audit-equilibrium"
+locator = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/minteq.v4.dat#L11109-L11112 ; PHASES Portlandite; Ca(OH)2 + 2 H+ = Ca+2 + 2 H2O; log_k=22.804; delta_h=-128.62 kJ/mol; combine with same-file H2O dissociation Id 3300020, log_k=-13.997."
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "scalar"
+values = [-5.19]
+notes = "298.15 K. Ca(OH)2(s, portlandite) = Ca^2+(aq) + 2 OH-(aq); Ksp = a_Ca^2+ * a_OH-^2. Pure solid activity=1. Algebraic reaction conversion: log10(Ksp)=22.804+2*(-13.997)=-5.190. The source's acid-dissolution constant is not itself Ksp. No entry-specific original literature or uncertainty is supplied for the solid."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+
+[[properties]]
+id = "audit.p00022"
+record = "model.equilibrium"
+quantity = "log10_k"
+unit = "1"
+source = "audit-equilibrium"
+locator = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/minteq.v4.dat#L11093-L11096 ; PHASES Brucite; Mg(OH)2 + 2 H+ = Mg+2 + 2 H2O; log_k=16.844; delta_h=-113.996 kJ/mol; combine with same-file H2O dissociation Id 3300020, log_k=-13.997."
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "scalar"
+values = [-11.15]
+notes = "298.15 K. Mg(OH)2(s, brucite) = Mg^2+(aq) + 2 OH-(aq); Ksp = a_Mg^2+ * a_OH-^2. Pure solid activity=1. Algebraic reaction conversion: log10(Ksp)=16.844+2*(-13.997)=-11.150. This is crystalline Brucite, not the distinct Mg(OH)2(active) entry. No entry-specific original literature or uncertainty is supplied for the solid."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+
+[[properties]]
+id = "audit.p00023"
+record = "model.equilibrium"
+quantity = "log10_k"
+unit = "1"
+source = "audit-equilibrium"
+locator = "https://github.com/usgs-coupled-subtrees/phreeqc3-database/blob/a7414b402658942ec706e8f751ac0878229add67/phreeqc.dat#L251-L256 ; SOLUTION_SPECIES SO4-2 + H+ = HSO4-; log_k=1.988; delta_h=3.85 kcal/mol; no entry-specific log-K literature citation."
+permission = "unconfirmed"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "scalar"
+values = [-1.988]
+notes = "298.15 K. HSO4-(aq) = H+(aq) + SO4^2-(aq); K = a_H+ * a_SO4^2- / a_HSO4-. Reverse the explicit source association constant. Its analytical temperature expression gives log10(association K)=1.987775 at 298.15 K. Covers sulfate protonation only; not the first dissociation of molecular sulfuric acid."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+
+[[properties]]
+id = "audit.p00024"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml water: source pitzer, lines 129-133"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [293.29227, 0.1360833, -10576.913, -123.73158, 0.0, -6.996455e-05]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -viscosity -2.26e-2 0.106 2.184e-2 -3.2e-3 0 0.4082 -1.634 # < 5 M Li,Na,KOH"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00025"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml carbonate_protonation: source pitzer, lines 134-139"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [10.329]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. No entry-specific original literature reference is supplied."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00026"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml carbonate_protonation: source pitzer, lines 134-139"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [107.8975, 0.03252849, -5151.79, -38.92561, 563713.9]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. No entry-specific original literature reference is supplied."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00027"
+record = "model.brine-equilibria"
+quantity = "delta_h_j_per_mol"
+unit = "J/mol"
+source = "legacy-brine"
+locator = "brine-equilibria.toml carbonate_protonation: source pitzer, lines 134-139"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-14899.224]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. No entry-specific original literature reference is supplied."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00028"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml carbonate_two_protons: source pitzer, lines 140-146"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [16.6767]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -Vm 7.235 1.245 0.433 -0.747 -1.575 # McBride 2015, Hnedkovsky 1996 | -dw 1.92e-9 -120 # TK dependence from Cadogan et al. 2014, , JCED 59, 519"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00029"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml carbonate_two_protons: source pitzer, lines 140-146"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [464.1965, 0.09344813, -26986.16, -165.75951, 2248628.9]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -Vm 7.235 1.245 0.433 -0.747 -1.575 # McBride 2015, Hnedkovsky 1996 | -dw 1.92e-9 -120 # TK dependence from Cadogan et al. 2014, , JCED 59, 519"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00030"
+record = "model.brine-equilibria"
+quantity = "delta_h_j_per_mol"
+unit = "J/mol"
+source = "legacy-brine"
+locator = "brine-equilibria.toml carbonate_two_protons: source pitzer, lines 140-146"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-24007.792]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -Vm 7.235 1.245 0.433 -0.747 -1.575 # McBride 2015, Hnedkovsky 1996 | -dw 1.92e-9 -120 # TK dependence from Cadogan et al. 2014, , JCED 59, 519"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00031"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml bisulfate_association: source pitzer, lines 147-152"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [1.988]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. No entry-specific original literature reference is supplied."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00032"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml bisulfate_association: source pitzer, lines 147-152"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-56.889, 0.006473, 2307.9, 19.8858]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. No entry-specific original literature reference is supplied."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00033"
+record = "model.brine-equilibria"
+quantity = "delta_h_j_per_mol"
+unit = "J/mol"
+source = "legacy-brine"
+locator = "brine-equilibria.toml bisulfate_association: source pitzer, lines 147-152"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [16108.4]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. No entry-specific original literature reference is supplied."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00034"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml ammonium_dissociation: source phreeqc, lines 305-311"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-9.252]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. No entry-specific original literature reference is supplied."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00035"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml ammonium_dissociation: source phreeqc, lines 305-311"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.6322, -0.001225, -2835.76]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. No entry-specific original literature reference is supplied."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00036"
+record = "model.brine-equilibria"
+quantity = "delta_h_j_per_mol"
+unit = "J/mol"
+source = "legacy-brine"
+locator = "brine-equilibria.toml ammonium_dissociation: source phreeqc, lines 305-311"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [52216.32]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. No entry-specific original literature reference is supplied."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00037"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml co2_gas: source pitzer, lines 477-483"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-1.465]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -T_c 304.2 # critical T, K | -P_c 72.8 # critical P, atm | -Omega 0.225 # acentric factor"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00038"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml co2_gas: source pitzer, lines 477-483"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [11.74, -0.027311, -4091.3, 0.0, 587500.0, 2.307e-05]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -T_c 304.2 # critical T, K | -P_c 72.8 # critical P, atm | -Omega 0.225 # acentric factor"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00039"
+record = "model.brine-equilibria"
+quantity = "delta_h_j_per_mol"
+unit = "J/mol"
+source = "legacy-brine"
+locator = "brine-equilibria.toml co2_gas: source pitzer, lines 477-483"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-20190.0]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -T_c 304.2 # critical T, K | -P_c 72.8 # critical P, atm | -Omega 0.225 # acentric factor"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00040"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml nh3_gas: source phreeqc, lines 1248-1253"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [1.7966]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: # redox-uncoupled gases"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00041"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml nh3_gas: source phreeqc, lines 1248-1253"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-18.758, 0.0003367, 2511.3, 4.8619, 39.192]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: # redox-uncoupled gases"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00042"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml mg_hydrolysis_source: source pitzer, lines 184-186"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-11.809]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. No entry-specific original literature reference is supplied."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00043"
+record = "model.brine-equilibria"
+quantity = "delta_h_j_per_mol"
+unit = "J/mol"
+source = "legacy-brine"
+locator = "brine-equilibria.toml mg_hydrolysis_source: source pitzer, lines 184-186"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [64513.096000000005]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. No entry-specific original literature reference is supplied."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00044"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml mg_carbonate_source: source pitzer, lines 187-192"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [2.928]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -Vm -.5837 -9.2067 9.3687 -2.3984 -.03 # supcrt"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00045"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml mg_carbonate_source: source pitzer, lines 187-192"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-32.225, 0.0, 1093.486, 12.72433]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -Vm -.5837 -9.2067 9.3687 -2.3984 -.03 # supcrt"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00046"
+record = "model.brine-equilibria"
+quantity = "delta_h_j_per_mol"
+unit = "J/mol"
+source = "legacy-brine"
+locator = "brine-equilibria.toml mg_carbonate_source: source pitzer, lines 187-192"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [10606.44]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -Vm -.5837 -9.2067 9.3687 -2.3984 -.03 # supcrt"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00047"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml halite: source pitzer, lines 336-340"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [1.57]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression 159.605 8.4294e-2 -3975.6 -66.857 0 -4.9364e-5 # ref. 3"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00048"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml halite: source pitzer, lines 336-340"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [159.605, 0.084294, -3975.6, -66.857, 0.0, -4.9364e-05]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression 159.605 8.4294e-2 -3975.6 -66.857 0 -4.9364e-5 # ref. 3"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00049"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml sylvite: source pitzer, lines 433-437"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.9]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression -50.571 9.8815e-2 1.3135e4 0 -1.3754e6 -7.393e-5 # ref. 3"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00050"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml sylvite: source pitzer, lines 433-437"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-50.571, 0.098815, 13135.0, 0.0, -1375400.0, -7.393e-05]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression -50.571 9.8815e-2 1.3135e4 0 -1.3754e6 -7.393e-5 # ref. 3"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00051"
+record = "model.brine-equilibria"
+quantity = "delta_h_j_per_mol"
+unit = "J/mol"
+source = "legacy-brine"
+locator = "brine-equilibria.toml sylvite: source pitzer, lines 433-437"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [8000.0]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression -50.571 9.8815e-2 1.3135e4 0 -1.3754e6 -7.393e-5 # ref. 3"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00052"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml gypsum: source pitzer, lines 331-335"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-4.58]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression 82.381 0 -3804.5 -29.9952 # ref. 3"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00053"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml gypsum: source pitzer, lines 331-335"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [82.381, 0.0, -3804.5, -29.9952]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression 82.381 0 -3804.5 -29.9952 # ref. 3"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00054"
+record = "model.brine-equilibria"
+quantity = "delta_h_j_per_mol"
+unit = "J/mol"
+source = "legacy-brine"
+locator = "brine-equilibria.toml gypsum: source pitzer, lines 331-335"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-456.056]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression 82.381 0 -3804.5 -29.9952 # ref. 3"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00055"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml anhydrite: source pitzer, lines 207-211"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-4.362]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression 5.009 -2.21e-2 -796.4 # ref. 3 | -Vm 46.1 # 136.14 / 2.95"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00056"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml anhydrite: source pitzer, lines 207-211"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [5.009, -0.0221, -796.4]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression 5.009 -2.21e-2 -796.4 # ref. 3 | -Vm 46.1 # 136.14 / 2.95"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00057"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml mirabilite: source pitzer, lines 382-385"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-301.9326, -0.16232, 0.0, 141.078]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression -301.9326 -0.16232 0 141.078 # ref. 3"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00058"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml thenardite: source pitzer, lines 447-450"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [57.185, 0.086024, 0.0, -30.8341, 0.0, -7.6905e-05]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression 57.185 8.6024e-2 0 -30.8341 0 -7.6905e-5 # ref. 3"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00059"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml epsomite: source pitzer, lines 304-308"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-1.881]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression 4.479 -6.99e-3 -1.265e3 # ref. 3"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00060"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml epsomite: source pitzer, lines 304-308"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [4.479, -0.00699, -1265.0]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression 4.479 -6.99e-3 -1.265e3 # ref. 3"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00061"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml carnallite: source pitzer, lines 268-272"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [4.35]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression 24.06 -3.11e-2 -3.09e3 # ref. 3"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00062"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml carnallite: source pitzer, lines 268-272"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [24.06, -0.0311, -3090.0]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression 24.06 -3.11e-2 -3.09e3 # ref. 3"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00063"
+record = "model.brine-equilibria"
+quantity = "delta_h_j_per_mol"
+unit = "J/mol"
+source = "legacy-brine"
+locator = "brine-equilibria.toml carnallite: source pitzer, lines 268-272"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [1170.0]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytical_expression 24.06 -3.11e-2 -3.09e3 # ref. 3"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00064"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml nahcolite: source pitzer, lines 389-392"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-10.742]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. No entry-specific original literature reference is supplied."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00065"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml natron: source pitzer, lines 393-395"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.825]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. No entry-specific original literature reference is supplied."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00066"
+record = "model.brine-equilibria"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "legacy-brine"
+locator = "brine-equilibria.toml calcite: source pitzer, lines 263-267"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-8.44]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytic -67.278 -5.0767e-2 0 29.8956 # ref. 3 with data from Ellis, 1959, Plummer and Busenberg, 1982"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00067"
+record = "model.brine-equilibria"
+quantity = "analytical"
+unit = "PHREEQC-analytic-native-coefficient-units"
+source = "legacy-brine"
+locator = "brine-equilibria.toml calcite: source pitzer, lines 263-267"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-67.278, -0.050767, 0.0, 29.8956]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytic -67.278 -5.0767e-2 0 29.8956 # ref. 3 with data from Ellis, 1959, Plummer and Busenberg, 1982"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00068"
+record = "model.brine-equilibria"
+quantity = "delta_h_j_per_mol"
+unit = "J/mol"
+source = "legacy-brine"
+locator = "brine-equilibria.toml calcite: source pitzer, lines 263-267"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-12300.96]
+notes = "Pinned USGS PHREEQC source selection; the entry does not state a numerical temperature validity interval or uncertainty. Source notes: -analytic -67.278 -5.0767e-2 0 29.8956 # ref. 3 with data from Ellis, 1959, Plummer and Busenberg, 1982"
+[properties.validity]
+
+[[properties]]
+id = "audit.p00069"
+record = "model.brine-purification"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "audit-brine-purification"
+locator = "brine-purification.toml proc5_brucite: source pitzer, lines 254-258"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-10.88]
+notes = "Crystalline Brucite. Constant-enthalpy van't Hoff estimate, 288.15..308.15 K only; not active amorphous hydroxide, not the M2 minteq value -11.150. Source supplies delta_H=4.85 kcal/mol; temperature envelope is a software assumption, not source validation."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00070"
+record = "model.brine-purification"
+quantity = "delta_h_j_per_mol"
+unit = "J/mol"
+source = "audit-brine-purification"
+locator = "brine-purification.toml proc5_brucite: source pitzer, lines 254-258"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [20292.4]
+notes = "Crystalline Brucite. Constant-enthalpy van't Hoff estimate, 288.15..308.15 K only; not active amorphous hydroxide, not the M2 minteq value -11.150. Source supplies delta_H=4.85 kcal/mol; temperature envelope is a software assumption, not source validation."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00071"
+record = "model.brine-purification"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "audit-brine-purification"
+locator = "brine-purification.toml proc5_portlandite_acid: source proc5_minteq, lines 11109-11112"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [22.804]
+notes = "M2 source selection. Constant-enthalpy van't Hoff estimate, 288.15..308.15 K only. Neutralised with SAME minteq water logK=-13.997, NOT pitzer water; Ksp conversion 22.804-27.994=-5.190. Mixed-database Ca hydroxide supplement is explicit."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00072"
+record = "model.brine-purification"
+quantity = "delta_h_j_per_mol"
+unit = "J/mol"
+source = "audit-brine-purification"
+locator = "brine-purification.toml proc5_portlandite_acid: source proc5_minteq, lines 11109-11112"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-128620.0]
+notes = "M2 source selection. Constant-enthalpy van't Hoff estimate, 288.15..308.15 K only. Neutralised with SAME minteq water logK=-13.997, NOT pitzer water; Ksp conversion 22.804-27.994=-5.190. Mixed-database Ca hydroxide supplement is explicit."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00073"
+record = "model.brine-purification"
+quantity = "explicit_log10_k_25"
+unit = "1"
+source = "audit-brine-purification"
+locator = "brine-purification.toml proc5_minteq_water: source proc5_minteq, lines 534-541"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-13.997]
+notes = "Only for algebraic conversion of minteq Portlandite. Brine solution acid-base speciation retains the original pitzer water law."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00074"
+record = "model.brine-purification"
+quantity = "delta_h_j_per_mol"
+unit = "J/mol"
+source = "audit-brine-purification"
+locator = "brine-purification.toml proc5_minteq_water: source proc5_minteq, lines 534-541"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [55810.0]
+notes = "Only for algebraic conversion of minteq Portlandite. Brine solution acid-base speciation retains the original pitzer water law."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00075"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 529; -B0; Ca+2,Cl-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.3159, 0.0, 0.0, -0.000327, 1.4e-07]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00076"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 530; -B0; Ca+2,HCO3-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.4]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00077"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 531; -B0; Ca+2,HSO4-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.2145]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00078"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 532; -B0; Ca+2,OH-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.1747]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00079"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 533; -B0; Ca+2,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00080"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 536; -B0; Cl-,H+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.1775, 0.0, 0.0, -0.0003081]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00081"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 537; -B0; Cl-,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.04808, -758.48, -4.7062, 0.010072, -3.7599e-06]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00082"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 539; -B0; Cl-,Mg+2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.351, 0.0, 0.0, -0.000932, 5.94e-07]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00083"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 541; -B0; Cl-,MgOH+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.1]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00084"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 543; -B0; Cl-,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.07534, 9598.4, 35.48, -0.058731, 1.798e-05, -500000.0]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00085"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 545; -B0; CO3-2,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.1488, 0.0, 0.0, 0.001788]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00086"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 546; -B0; CO3-2,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0399, 0.0, 0.0, 0.00179]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00087"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 549; -B0; H+,HSO4-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.2065]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00088"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 550; -B0; H+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0298]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00089"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 551; -B0; HCO3-,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0296, 0.0, 0.0, 0.000996]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00090"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 552; -B0; HCO3-,Mg+2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.329]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00091"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 553; -B0; HCO3-,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.018, 0.0, 0.0, -0.00023]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00092"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 555; -B0; HSO4-,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.0003]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00093"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 556; -B0; HSO4-,Mg+2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.4746]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00094"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 557; -B0; HSO4-,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0454]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00095"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 558; -B0; K+,OH-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.1298]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00096"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 559; -B0; K+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0317, 0.0, 0.0, 0.000928]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00097"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 562; -B0; Mg+2,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.2135, -951.0, 0.0, -0.0234, 2.28e-05]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00098"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 564; -B0; Na+,OH-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0864, 0.0, 0.0, 0.0007]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00099"
+record = "model.pitzer"
+quantity = "pitzer_b0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 565; -B0; Na+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0273, 0.0, -5.8, 0.00989, 0.0, -156300.0]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00100"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 582; -B1; Ca+2,Cl-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [1.614, 0.0, 0.0, 0.00763, -8.19e-07]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00101"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 583; -B1; Ca+2,HCO3-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [2.977]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00102"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 584; -B1; Ca+2,HSO4-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [2.53]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00103"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 585; -B1; Ca+2,OH-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.2303]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00104"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 586; -B1; Ca+2,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [3.546, 0.0, 0.0, 0.00577]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00105"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 588; -B1; Cl-,H+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.2945, 0.0, 0.0, 0.0001419]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00106"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 589; -B1; Cl-,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.2168, 0.0, -6.895, 0.02262, -9.293e-06, -100000.0]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00107"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 591; -B1; Cl-,Mg+2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [1.65, 0.0, 0.0, -0.0109, 2.6e-05]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00108"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 592; -B1; Cl-,MgOH+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [1.658]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00109"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 594; -B1; Cl-,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.2769, 13770.0, 46.8, -0.069512, 2e-05, -748230.0]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00110"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 596; -B1; CO3-2,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [1.43, 0.0, 0.0, 0.002051]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00111"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 597; -B1; CO3-2,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [1.389, 0.0, 0.0, 0.00205]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00112"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 600; -B1; H+,HSO4-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.5556]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00113"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 601; -B1; HCO3-,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.25, 0.0, 0.0, 0.001104]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00114"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 602; -B1; HCO3-,Mg+2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.6072]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00115"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 603; -B1; HCO3-,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.0101, 0.0, 0.0, 0.00172]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00116"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 604; -B1; HSO4-,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.1735]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00117"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 605; -B1; HSO4-,Mg+2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [1.729]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00118"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 606; -B1; HSO4-,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.398]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00119"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 607; -B1; K+,OH-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.32]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00120"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 608; -B1; K+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.756, -15140.0, -80.3, 0.1091]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00121"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 611; -B1; Mg+2,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [3.367, -5780.0, 0.0, -0.148, 0.0001576]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00122"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 613; -B1; Na+,OH-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.253, 0.0, 0.0, 0.000134]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00123"
+record = "model.pitzer"
+quantity = "pitzer_b1"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 614; -B1; Na+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.956, 2663.0, 0.0, 0.01158, 0.0, -319400.0]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00124"
+record = "model.pitzer"
+quantity = "pitzer_b2"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 617; -B2; Ca+2,Cl-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-1.13, 0.0, 0.0, -0.0476]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00125"
+record = "model.pitzer"
+quantity = "pitzer_b2"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 618; -B2; Ca+2,OH-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-5.72]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00126"
+record = "model.pitzer"
+quantity = "pitzer_b2"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 619; -B2; Ca+2,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-59.3, 0.0, 0.0, -0.443, -3.96e-06]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00127"
+record = "model.pitzer"
+quantity = "pitzer_b2"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 621; -B2; HCO3-,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [6.84, 0.0, 0.0, -0.00711]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00128"
+record = "model.pitzer"
+quantity = "pitzer_b2"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 622; -B2; Mg+2,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-32.45, 0.0, -3236.0, 21.812, -0.018859]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00129"
+record = "model.pitzer"
+quantity = "pitzer_c0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 636; -C0; Ca+2,Cl-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.00014, -57.0, -0.098, -0.000783, 7.18e-07]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00130"
+record = "model.pitzer"
+quantity = "pitzer_c0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 637; -C0; Ca+2,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.114]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00131"
+record = "model.pitzer"
+quantity = "pitzer_c0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 639; -C0; Cl-,H+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0008, 0.0, 0.0, 6.213e-05]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00132"
+record = "model.pitzer"
+quantity = "pitzer_c0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 640; -C0; Cl-,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.000788, 91.27, 0.58643, -0.001298, 4.9567e-07]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00133"
+record = "model.pitzer"
+quantity = "pitzer_c0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 642; -C0; Cl-,Mg+2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.00651, 0.0, 0.0, -0.00025, 2.418e-07]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00134"
+record = "model.pitzer"
+quantity = "pitzer_c0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 644; -C0; Cl-,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.00148, -120.5, -0.2081, 0.0, 1.166e-07, 11121.0]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00135"
+record = "model.pitzer"
+quantity = "pitzer_c0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 646; -C0; CO3-2,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.0015]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00136"
+record = "model.pitzer"
+quantity = "pitzer_c0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 647; -C0; CO3-2,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0044]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00137"
+record = "model.pitzer"
+quantity = "pitzer_c0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 649; -C0; H+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0438]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00138"
+record = "model.pitzer"
+quantity = "pitzer_c0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 650; -C0; HCO3-,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.008]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00139"
+record = "model.pitzer"
+quantity = "pitzer_c0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 651; -C0; K+,OH-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0041]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00140"
+record = "model.pitzer"
+quantity = "pitzer_c0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 652; -C0; K+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.00818, -625.0, -3.3, 0.00406]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00141"
+record = "model.pitzer"
+quantity = "pitzer_c0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 654; -C0; Mg+2,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.02875, 0.0, -2.084, 0.011428, -8.228e-06]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00142"
+record = "model.pitzer"
+quantity = "pitzer_c0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 656; -C0; Na+,OH-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0044, 0.0, 0.0, -0.0001894]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00143"
+record = "model.pitzer"
+quantity = "pitzer_c0"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 657; -C0; Na+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.003418, -384.0, 0.0, -0.0008451, 0.0, 51770.0]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00144"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 669; -THETA; Ca+2,H+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.092]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00145"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 670; -THETA; Ca+2,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.00535, 0.0, 0.0, 0.000308]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00146"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 671; -THETA; Ca+2,Mg+2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.007]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00147"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 672; -THETA; Ca+2,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0922, 0.0, 0.0, -0.000429, 1.21e-06]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00148"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 673; -THETA; CO3-2,Cl-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.02]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00149"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 674; -THETA; Cl-,HCO3-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0512, 0.0, 0.0, -0.000481]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00150"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 675; -THETA; Cl-,HSO4-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.006]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00151"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 676; -THETA; Cl-,OH-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.05]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00152"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 677; -THETA; Cl-,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.03]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00153"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 678; -THETA; CO3-2,OH-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.1]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00154"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 679; -THETA; CO3-2,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.02]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00155"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 680; -THETA; H+,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.005]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00156"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 681; -THETA; H+,Mg+2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.1]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00157"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 682; -THETA; H+,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.036]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00158"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 683; -THETA; CO3-2,HCO3-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.04]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00159"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 684; -THETA; HCO3-,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.01]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00160"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 685; -THETA; K+,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.012]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00161"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 686; -THETA; Mg+2,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.07]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00162"
+record = "model.pitzer"
+quantity = "pitzer_theta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 688; -THETA; OH-,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.013]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00163"
+record = "model.pitzer"
+quantity = "pitzer_lambda"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 695; -LAMBDA; CO2,Ca+2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.183]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00164"
+record = "model.pitzer"
+quantity = "pitzer_lambda"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 697; -LAMBDA; CO2,Cl-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.005]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00165"
+record = "model.pitzer"
+quantity = "pitzer_lambda"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 701; -LAMBDA; CO2,CO2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.0134, 348.0, 0.803]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00166"
+record = "model.pitzer"
+quantity = "pitzer_lambda"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 702; -LAMBDA; CO2,HSO4-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.003]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00167"
+record = "model.pitzer"
+quantity = "pitzer_lambda"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 703; -LAMBDA; CO2,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.051]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00168"
+record = "model.pitzer"
+quantity = "pitzer_lambda"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 704; -LAMBDA; CO2,Mg+2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.183]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00169"
+record = "model.pitzer"
+quantity = "pitzer_lambda"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 705; -LAMBDA; CO2,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.085]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00170"
+record = "model.pitzer"
+quantity = "pitzer_lambda"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 706; -LAMBDA; CO2,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.075]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00171"
+record = "model.pitzer"
+quantity = "pitzer_zeta"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 722; -ZETA; CO2,Na+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.015]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00172"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 736; -PSI; Ca+2,Cl-,H+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.015]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00173"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 737; -PSI; Ca+2,Cl-,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.025]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00174"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 738; -PSI; Ca+2,Cl-,Mg+2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.012]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00175"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 739; -PSI; Ca+2,Cl-,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.0148, 0.0, 0.0, -5.2e-06]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00176"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 740; -PSI; Ca+2,Cl-,OH-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.025]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00177"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 741; -PSI; Ca+2,Cl-,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.122, 0.0, 0.0, -0.00121]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00178"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 742; -PSI; Ca+2,K+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.0365]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00179"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 743; -PSI; Ca+2,Mg+2,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.024]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00180"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 744; -PSI; Ca+2,Na+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.055, 17.2]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00181"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 746; -PSI; CO3-2,Cl-,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.004]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00182"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 747; -PSI; CO3-2,Cl-,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0085]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00183"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 748; -PSI; Cl-,H+,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.011]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00184"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 749; -PSI; Cl-,H+,Mg+2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.011]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00185"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 750; -PSI; Cl-,H+,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.004]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00186"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 751; -PSI; Cl-,HCO3-,Mg+2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.096]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00187"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 752; -PSI; Cl-,HCO3-,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.00473, 0.0, 0.0, 0.000192]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00188"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 753; -PSI; Cl-,H+,HSO4-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.013]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00189"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 754; -PSI; Cl-,HSO4-,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.006]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00190"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 755; -PSI; Cl-,K+,Mg+2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.022, -14.27]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00191"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 756; -PSI; Cl-,K+,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.0015, 0.0, 0.0, 1.8e-05]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00192"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 757; -PSI; Cl-,K+,OH-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.006]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00193"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 758; -PSI; Cl-,K+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.001]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00194"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 759; -PSI; Cl-,Mg+2,MgOH+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.028]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00195"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 760; -PSI; Cl-,Mg+2,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.012, -9.51]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00196"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 761; -PSI; Cl-,Mg+2,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.008, 32.63]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00197"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 762; -PSI; Cl-,Na+,OH-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.006]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00198"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 763; -PSI; Cl-,Na+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.0]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00199"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 765; -PSI; CO3-2,HCO3-,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.012]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00200"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 766; -PSI; CO3-2,HCO3-,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.002]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00201"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 767; -PSI; CO3-2,K+,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.003]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00202"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 768; -PSI; CO3-2,K+,OH-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.01]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00203"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 769; -PSI; CO3-2,K+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.009]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00204"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 770; -PSI; CO3-2,Na+,OH-"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.017]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00205"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 771; -PSI; CO3-2,Na+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.005]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00206"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 772; -PSI; H+,HSO4-,K+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.0265]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00207"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 773; -PSI; H+,HSO4-,Mg+2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.0178]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00208"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 774; -PSI; H+,HSO4-,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.0129]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00209"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 776; -PSI; H+,K+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [0.197]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00210"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 777; -PSI; HCO3-,K+,Na+"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.003]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00211"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 778; -PSI; HCO3-,Mg+2,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.161]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00212"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 779; -PSI; HCO3-,Na+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.005]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00213"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 780; -PSI; HSO4-,K+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.0677]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00214"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 781; -PSI; HSO4-,Mg+2,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.0425]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00215"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 782; -PSI; HSO4-,Na+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.0094]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00216"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 783; -PSI; K+,Mg+2,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.048]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00217"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 784; -PSI; K+,Na+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.01]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00218"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 785; -PSI; K+,OH-,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.05]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00219"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 786; -PSI; Mg+2,Na+,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.015]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]
+
+[[properties]]
+id = "audit.p00220"
+record = "model.pitzer"
+quantity = "pitzer_psi"
+unit = "PHREEQC-Pitzer-native-coefficient-units"
+source = "audit-pitzer"
+locator = "pitzer.dat source line 787; -PSI; Na+,OH-,SO4-2"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = true
+model = "parameters"
+values = [-0.009]
+notes = "Existing model parameters retained verbatim. Coefficient-specific units and conventions remain those of the original model."
+[properties.validity]

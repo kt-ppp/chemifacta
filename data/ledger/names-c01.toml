@@ -1,0 +1,390 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c01_001"
+name = "酸素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_002"
+name = "窒素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_003"
+name = "水素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_004"
+name = "アルゴン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_005"
+name = "ヘリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_006"
+name = "ネオン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_007"
+name = "クリプトン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_008"
+name = "キセノン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_009"
+name = "二酸化炭素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_010"
+name = "一酸化炭素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_011"
+name = "アンモニア"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_012"
+name = "塩素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_013"
+name = "フッ素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_014"
+name = "オゾン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_015"
+name = "二酸化硫黄"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_016"
+name = "三酸化硫黄"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_017"
+name = "一酸化窒素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_018"
+name = "二酸化窒素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_019"
+name = "亜酸化窒素"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_020"
+name = "硫化水素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_021"
+name = "塩化水素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_022"
+name = "フッ化水素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_023"
+name = "臭化水素"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_024"
+name = "ヨウ化水素"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_025"
+name = "メタン"
+aliases = ["合成メタン"]
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_026"
+name = "エタン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_027"
+name = "プロパン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_028"
+name = "ブタン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_029"
+name = "アセチレン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_030"
+name = "エチレン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_031"
+name = "プロピレン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_032"
+name = "シラン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_033"
+name = "ジシラン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_034"
+name = "ホスフィン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_035"
+name = "アルシン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_036"
+name = "ジボラン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_037"
+name = "三フッ化ホウ素"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_038"
+name = "三塩化ホウ素"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_039"
+name = "六フッ化硫黄"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_040"
+name = "三フッ化窒素"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_041"
+name = "四フッ化炭素"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_042"
+name = "六フッ化エタン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c01_043"
+name = "六フッ化タングステン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,e,g"
+source = "project-candidates"

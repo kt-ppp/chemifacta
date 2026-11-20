@@ -1,0 +1,102 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.a03_001"
+name = "臭素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "e,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a03_002"
+name = "ヨウ素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "e,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a03_003"
+name = "ヒ素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "e,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a03_004"
+name = "セレン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "e,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a03_005"
+name = "テルル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "e,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a03_006"
+name = "タリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a03_007"
+name = "ラジウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a03_008"
+name = "トリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "e,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a03_009"
+name = "ウラン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "e,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a03_010"
+name = "プルトニウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "e,j,k"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a03_011"
+name = "ラドン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "e,j,k"
+source = "project-candidates"

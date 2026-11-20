@@ -1,0 +1,266 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c20_001"
+name = "フェノール樹脂"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_002"
+name = "レゾール樹脂"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_003"
+name = "ノボラック樹脂"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_004"
+name = "尿素樹脂"
+aliases = ["ユリア・ホルムアルデヒド樹脂"]
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_005"
+name = "メラミン樹脂"
+aliases = ["メラミン・ホルムアルデヒド樹脂"]
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_006"
+name = "メラミン・ホルムアルデヒド樹脂"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "h"
+source = "project-candidates"
+duplicate_of = "candidate.c20_005"
+
+[[records]]
+id = "candidate.c20_007"
+name = "ユリア・ホルムアルデヒド樹脂"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "h"
+source = "project-candidates"
+duplicate_of = "candidate.c20_004"
+
+[[records]]
+id = "candidate.c20_008"
+name = "不飽和ポリエステル樹脂"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_009"
+name = "ビニルエステル樹脂"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_010"
+name = "エポキシ樹脂"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_011"
+name = "ビスフェノールA型エポキシ樹脂"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_012"
+name = "ビスフェノールF型エポキシ樹脂"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_013"
+name = "グリシジルアミン型エポキシ樹脂"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_014"
+name = "ウレタン樹脂"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_015"
+name = "アクリル樹脂"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_016"
+name = "アルキド樹脂"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_017"
+name = "シリコーン樹脂"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_018"
+name = "フラン樹脂"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_019"
+name = "ポリベンゾオキサジン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_020"
+name = "シアネートエステル樹脂"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_021"
+name = "ビスマレイミド樹脂"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_022"
+name = "ジアリルフタレート樹脂"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_023"
+name = "石油樹脂"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_024"
+name = "ロジン変性フェノール樹脂"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_025"
+name = "テルペンフェノール樹脂"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_026"
+name = "エチレン・酢酸ビニル共重合体（EVA）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_027"
+name = "エチレン・アクリル酸共重合体（EAA）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_028"
+name = "エチレン・メタクリル酸共重合体（EMAA）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c20_029"
+name = "アイオノマー樹脂"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "h"
+source = "project-candidates"

@@ -1,0 +1,152 @@
+use chemifacta_core::{
+    brine_data::BrineDatabase,
+    element::ElementTable,
+    high_temperature::HighTemperatureDatabase,
+    ledger::{Kind, Ledger, LedgerStamp, Permission},
+    thermo::ThermoDatabase,
+};
+#[test]
+fn complete_names_bindings_permissions_and_unchanged_models() {
+    let a = Ledger::builtin().unwrap();
+    let b = Ledger::builtin().unwrap();
+    assert!(a.shares_storage(&b));
+    assert_eq!(
+        a.records().filter(|r| r.id.starts_with("element.")).count(),
+        118
+    );
+    assert_eq!(
+        a.records()
+            .filter(|r| r.id.starts_with("candidate."))
+            .count(),
+        1778
+    );
+    for r in a.records().filter(|r| r.id.starts_with("candidate.")) {
+        assert!(!a.has_properties(&r.id));
+        if r.kind == Kind::Alias {
+            assert!(a.resolve(&r.id).is_some());
+        }
+    }
+    let thermal = HighTemperatureDatabase::sulfuric_acid().unwrap();
+    assert_eq!(thermal.iter().count(), 76);
+    for e in thermal.iter() {
+        let r = a.binding("thermo", &e.reference.id).unwrap();
+        assert_eq!(a.legacy_species(&e.reference.species).unwrap().id, r.id);
+    }
+    for phase in BrineDatabase::builtin().unwrap().phases() {
+        assert!(a.binding("brine_phase", &phase.id).is_some());
+    }
+    for p in a.properties().filter(|p| !p.legacy) {
+        assert_eq!(p.permission, Permission::Cleared);
+        assert_eq!(p.source, "usgs-b2131");
+    }
+    let hem = a.binding("l1", "hematite").unwrap();
+    let old = ThermoDatabase::builtin().unwrap();
+    let old = old.by_id("Fe2O3(hematite)");
+    assert!(old.is_none()); // CH1a supplement owns this value.
+    let props: Vec<_> = a
+        .properties()
+        .filter(|p| p.record == hem.id && p.quantity == "formation_enthalpy")
+        .collect();
+    assert!(props.len() >= 2);
+    let els = ElementTable::builtin().unwrap();
+    let species = chemifacta_core::species::Species::parse(
+        "Fe2O3",
+        chemifacta_core::species::Phase::Solid,
+        &els,
+    )
+    .unwrap();
+    let before = thermal
+        .get(&species)
+        .unwrap()
+        .reference
+        .enthalpy
+        .as_ref()
+        .unwrap()
+        .value;
+    assert_ne!(
+        props
+            .iter()
+            .find(|p| p.source == "usgs-b2131")
+            .unwrap()
+            .values[0]
+            .to_bits(),
+        before.to_bits()
+    );
+}
+#[test]
+fn compatible_schema_accepts_different_content_but_rejects_future_and_unknown_versions() {
+    let mut stamp = LedgerStamp::current();
+    stamp.validate().unwrap();
+    stamp.content_hash.push('0');
+    stamp.validate().unwrap();
+    stamp.content_hash = LedgerStamp::current().content_hash;
+    for version in ["ledger-2", "ledger-999", "ledger-0", "unknown"] {
+        stamp.version = version.into();
+        assert!(stamp.validate().is_err(), "{version}");
+    }
+}
+
+#[test]
+fn unconfirmed_new_data_and_duplicate_ids_are_rejected() {
+    let minimal = "schema_version = 1\n[[records]]\nid='x'\nname='x'\naliases=[]\nkind='family'\npriority='one'\ndomain='x'\nsource='missing'\n";
+    assert!(Ledger::from_packs([minimal]).is_err());
+    let packs: Vec<_> =
+        std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/ledger"))
+            .unwrap()
+            .map(|p| std::fs::read_to_string(p.unwrap().path()).unwrap())
+            .collect();
+    let bad: Vec<_> = packs
+        .iter()
+        .map(|p| p.replace("permission = \"cleared\"", "permission = \"unconfirmed\""))
+        .collect();
+    assert!(Ledger::from_packs(bad.iter().map(String::as_str)).is_err());
+    let double: Vec<_> = packs
+        .iter()
+        .chain(packs.iter())
+        .map(String::as_str)
+        .collect();
+    assert!(Ledger::from_packs(double).is_err());
+}
+
+#[test]
+fn candidates_match_the_reviewed_table_and_alias_cycles_fail() {
+    let db = Ledger::builtin().unwrap();
+    for line in include_str!("../../../../docs/core/LEDGER1a-classes.md").lines() {
+        let fields: Vec<_> = line.split('|').collect();
+        if fields.len() != 7 || !fields[1].starts_with(['C', 'A']) || !fields[1].contains('-') {
+            continue;
+        }
+        let id = format!(
+            "candidate.{}",
+            fields[1].to_ascii_lowercase().replace('-', "_")
+        );
+        let r = db.get(&id).unwrap();
+        assert_eq!(r.name, fields[2]);
+        assert!(!r.domain.is_empty());
+    }
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/ledger/");
+    let packs: Vec<_> = std::fs::read_dir(path)
+        .unwrap()
+        .map(|p| std::fs::read_to_string(p.unwrap().path()).unwrap())
+        .collect();
+    // Explicit self-cycle independent of which duplicate happens to be in a pack.
+    let mut corrupt = packs.clone();
+    corrupt.push("schema_version=1\n[[records]]\nid='cycle'\nname='cycle'\naliases=[]\nkind='alias'\npriority='duplicate'\ndomain='a'\nsource='project-candidates'\nduplicate_of='cycle'\n".into());
+    assert!(Ledger::from_packs(corrupt.iter().map(String::as_str)).is_err());
+}
+
+#[test]
+fn usgs_table_samples_respect_phase_ranges_and_never_invent_interpolation() {
+    let ledger = Ledger::builtin().unwrap();
+    let prop = ledger
+        .properties()
+        .find(|p| p.id == "usgs.quartz.enthalpy_increment")
+        .unwrap();
+    let mut conditions = chemifacta_core::provenance::Conditions::standard();
+    conditions.temperature = chemifacta_core::units::Temperature(800.0);
+    assert_eq!(prop.tabulated_at(conditions).unwrap(), Some(800.0 * 38.58));
+    conditions.temperature = chemifacta_core::units::Temperature(750.0);
+    assert_eq!(prop.tabulated_at(conditions).unwrap(), None);
+    conditions.temperature = chemifacta_core::units::Temperature(900.0);
+    assert!(prop.tabulated_at(conditions).is_err());
+}

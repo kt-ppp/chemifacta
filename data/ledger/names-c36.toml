@@ -1,0 +1,346 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c36_001"
+name = "α-アミラーゼ"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_002"
+name = "グルコアミラーゼ"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_003"
+name = "プロテアーゼ"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_004"
+name = "リパーゼ"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_005"
+name = "セルラーゼ"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_006"
+name = "キシラナーゼ"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_007"
+name = "ペクチナーゼ"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_008"
+name = "ラクターゼ"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_009"
+name = "インベルターゼ"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_010"
+name = "グルコースイソメラーゼ"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_011"
+name = "カタラーゼ"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_012"
+name = "グルコースオキシダーゼ"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_013"
+name = "トランスグルタミナーゼ"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_014"
+name = "フィターゼ"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_015"
+name = "ペニシリンG"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_016"
+name = "6-アミノペニシラン酸（6-APA）"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_017"
+name = "7-アミノセファロスポラン酸（7-ACA）"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_018"
+name = "セファロスポリンC"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_019"
+name = "アモキシシリン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_020"
+name = "アンピシリン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_021"
+name = "アセチルサリチル酸"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_022"
+name = "アセトアミノフェン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_023"
+name = "イブプロフェン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_024"
+name = "ナプロキセン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_025"
+name = "p-アミノフェノール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_026"
+name = "p-ニトロフェノール"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "i"
+source = "project-candidates"
+duplicate_of = "candidate.c10_026"
+
+[[records]]
+id = "candidate.c36_027"
+name = "2-アミノ-5-ニトロチアゾール"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_028"
+name = "2-クロロニコチン酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_029"
+name = "ニコチン酸アミド"
+aliases = ["ナイアシンアミド"]
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_030"
+name = "2,6-ジクロロピリジン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_031"
+name = "2-アミノピリジン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_032"
+name = "4-ジメチルアミノピリジン（DMAP）"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_033"
+name = "N,N'-ジシクロヘキシルカルボジイミド（DCC）"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_034"
+name = "N,N'-ジイソプロピルカルボジイミド（DIC）"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_035"
+name = "1-ヒドロキシベンゾトリアゾール（HOBt）"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_036"
+name = "N-ヒドロキシスクシンイミド（NHS）"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_037"
+name = "Fmoc保護アミノ酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c36_038"
+name = "Boc保護アミノ酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "i"
+source = "project-candidates"

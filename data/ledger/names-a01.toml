@@ -1,0 +1,165 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.a01_001"
+name = "重量分析"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_002"
+name = "分光"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_003"
+name = "クロマトグラフィー"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_004"
+name = "質量分析"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_005"
+name = "X線回折"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_006"
+name = "指示薬"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_007"
+name = "EDTA"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_008"
+name = "標準物質"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_009"
+name = "計算化学"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_010"
+name = "光化学"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_011"
+name = "写真"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_012"
+name = "臭化銀"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_013"
+name = "現像"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_014"
+name = "腐食"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_015"
+name = "防食"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_016"
+name = "めっき"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_017"
+name = "排水処理"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "analysis"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.a01_018"
+name = "排ガス処理"
+aliases = []
+kind = "method"
+priority = "two"
+domain = "analysis"
+source = "project-candidates"

@@ -1,0 +1,301 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c33_001"
+name = "尿素肥料"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_002"
+name = "硫安"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_003"
+name = "硝安"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_004"
+name = "硝酸カルシウム肥料"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_005"
+name = "硝酸カリウム肥料"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_006"
+name = "リン酸一アンモニウム肥料"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_007"
+name = "リン酸二アンモニウム肥料"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_008"
+name = "過リン酸石灰"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_009"
+name = "重過リン酸石灰"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_010"
+name = "熔成リン肥"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_011"
+name = "塩化カリウム肥料"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_012"
+name = "硫酸カリウム肥料"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_013"
+name = "ケイ酸カリウム肥料"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_014"
+name = "硝酸マグネシウム"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "d,i"
+source = "project-candidates"
+duplicate_of = "candidate.c04_070"
+
+[[records]]
+id = "candidate.c33_015"
+name = "キレート鉄"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_016"
+name = "EDTA鉄"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_017"
+name = "EDTA亜鉛"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_018"
+name = "EDTAマンガン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_019"
+name = "硫酸亜鉛肥料"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_020"
+name = "ホウ酸肥料"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_021"
+name = "モリブデン酸ナトリウム肥料"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_022"
+name = "硝化抑制剤ジシアンジアミド"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_023"
+name = "硝化抑制剤DMPP"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_024"
+name = "アミノ酸液肥"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_025"
+name = "腐植酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_026"
+name = "フルボ酸"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_027"
+name = "ポリグルタミン酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_028"
+name = "植物成長調整剤ジベレリン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_029"
+name = "インドール酢酸（IAA）"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_030"
+name = "インドール酪酸（IBA）"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_031"
+name = "6-ベンジルアミノプリン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_032"
+name = "エテホン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "d,i"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c33_033"
+name = "アブシジン酸"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "d,i"
+source = "project-candidates"

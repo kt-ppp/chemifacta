@@ -20,6 +20,10 @@ use chemifacta_industry::{public::PublicScenario, scenario::fully_surveyed_knowl
 use chemifacta_process::soda::{SodaRoute, SodaSettings};
 use chemifacta_world::Region;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // LEDGER1b: opt-in startup preload; excluded from the daily timer.
+    if std::env::var_os("REGIONAL_DAY_LEDGER_PRELOAD").is_some() {
+        let _ = chemifacta_core::ledger::Ledger::builtin()?;
+    }
     let args: Vec<String> = std::env::args().collect();
     let count: usize = args.get(1).map(|s| s.parse()).transpose()?.unwrap_or(1);
     let mut region = Region::generate(0x4348454d)?;

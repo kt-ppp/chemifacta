@@ -1,0 +1,373 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c06_001"
+name = "硫黄"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_002"
+name = "リン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_003"
+name = "赤リン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_004"
+name = "白リン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_005"
+name = "ホウ素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_006"
+name = "ケイ素"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_007"
+name = "多結晶シリコン"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_008"
+name = "単結晶シリコン"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_009"
+name = "黒鉛"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_010"
+name = "人造黒鉛"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_011"
+name = "カーボンブラック"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_012"
+name = "活性炭"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_013"
+name = "炭素繊維用ピッチ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_014"
+name = "合成ダイヤモンド"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_015"
+name = "石英"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_016"
+name = "珪砂"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_017"
+name = "珪藻土"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_018"
+name = "カオリン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_019"
+name = "ベントナイト"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_020"
+name = "タルク"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_021"
+name = "長石"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_022"
+name = "雲母"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_023"
+name = "蛍石"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_024"
+name = "重晶石"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_025"
+name = "ボーキサイト"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_026"
+name = "マグネサイト"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_027"
+name = "ドロマイト"
+aliases = ["苦灰石"]
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_028"
+name = "アパタイト"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_029"
+name = "リン鉱石"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_030"
+name = "石灰石"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_031"
+name = "苦灰石"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "a,b,d"
+source = "project-candidates"
+duplicate_of = "candidate.c06_027"
+
+[[records]]
+id = "candidate.c06_032"
+name = "石膏"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_033"
+name = "ゼオライト"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_034"
+name = "パーライト"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_035"
+name = "バーミキュライト"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_036"
+name = "ジルコン砂"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_037"
+name = "ルチル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_038"
+name = "イルメナイト"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_039"
+name = "珪灰石"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_040"
+name = "ムライト"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c06_041"
+name = "工業用ガーネット"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "a,b,d"
+source = "project-candidates"

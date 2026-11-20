@@ -84,6 +84,12 @@ struct HeldSample {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Save {
+    #[serde(
+        default = "chemifacta_core::ledger::current_stamp",
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "chemifacta_core::ledger::deserialize_stamp"
+    )]
+    ledger: Option<chemifacta_core::ledger::LedgerStamp>,
     version: u32,
     // This value comes from Region::save_json and is always restored through
     // Region::load_json. Region's private serde representation is never trusted.
@@ -373,6 +379,7 @@ impl WorldState {
         let region =
             serde_json::from_slice(&self.region.save_json().map_err(reason)?).map_err(reason)?;
         let saved = serde_json::to_string(&Save {
+            ledger: Some(chemifacta_core::ledger::LedgerStamp::current()),
             version: SAVE_VERSION,
             region,
             samples: self.samples.clone(),

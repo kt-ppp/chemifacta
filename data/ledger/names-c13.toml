@@ -1,0 +1,453 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c13_001"
+name = "酢酸メチル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_002"
+name = "酢酸エチル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_003"
+name = "酢酸プロピル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_004"
+name = "酢酸イソプロピル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_005"
+name = "酢酸ブチル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_006"
+name = "酢酸イソブチル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_007"
+name = "酢酸アミル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_008"
+name = "酢酸イソアミル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_009"
+name = "酢酸ベンジル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_010"
+name = "酢酸ビニル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_011"
+name = "酢酸フェニル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_012"
+name = "ギ酸メチル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_013"
+name = "ギ酸エチル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_014"
+name = "プロピオン酸エチル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_015"
+name = "酪酸エチル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_016"
+name = "乳酸エチル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_017"
+name = "乳酸ブチル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_018"
+name = "クエン酸トリエチル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_019"
+name = "クエン酸アセチルトリブチル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_020"
+name = "アジピン酸ジオクチル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_021"
+name = "セバシン酸ジオクチル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_022"
+name = "フタル酸ジメチル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_023"
+name = "フタル酸ジエチル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_024"
+name = "フタル酸ジブチル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_025"
+name = "フタル酸ジイソノニル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_026"
+name = "フタル酸ビス(2-エチルヘキシル)"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_027"
+name = "テレフタル酸ジメチル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_028"
+name = "テレフタル酸ビス(2-ヒドロキシエチル)"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_029"
+name = "メタクリル酸メチル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_030"
+name = "アクリル酸メチル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_031"
+name = "アクリル酸エチル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_032"
+name = "アクリル酸ブチル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_033"
+name = "アクリル酸2-エチルヘキシル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_034"
+name = "安息香酸メチル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_035"
+name = "安息香酸エチル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_036"
+name = "安息香酸ベンジル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_037"
+name = "サリチル酸メチル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_038"
+name = "サリチル酸エチル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_039"
+name = "サリチル酸ベンジル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_040"
+name = "γ-ブチロラクトン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_041"
+name = "γ-バレロラクトン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_042"
+name = "ε-カプロラクトン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_043"
+name = "δ-バレロラクトン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_044"
+name = "炭酸ジメチル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_045"
+name = "炭酸ジエチル"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_046"
+name = "炭酸エチレン"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_047"
+name = "炭酸プロピレン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_048"
+name = "炭酸ビニレン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_049"
+name = "炭酸ジフェニル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c13_050"
+name = "炭酸フルオロエチレン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "f,h,j"
+source = "project-candidates"

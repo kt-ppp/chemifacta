@@ -1,0 +1,318 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c23_001"
+name = "直鎖アルキルベンゼンスルホン酸ナトリウム（LAS）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_002"
+name = "ドデシル硫酸ナトリウム（SDS）"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_003"
+name = "ラウレス硫酸ナトリウム（SLES）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_004"
+name = "α-オレフィンスルホン酸ナトリウム（AOS）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_005"
+name = "アルキルスルホコハク酸塩"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_006"
+name = "ジオクチルスルホコハク酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_007"
+name = "ラウロイルサルコシンナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_008"
+name = "ココイルグルタミン酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_009"
+name = "ココイルメチルタウリンナトリウム"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_010"
+name = "脂肪酸ナトリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_011"
+name = "脂肪酸カリウム"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_012"
+name = "ポリオキシエチレンラウリルエーテル"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_013"
+name = "ポリオキシエチレンオレイルエーテル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_014"
+name = "ポリオキシエチレンノニルフェニルエーテル"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_015"
+name = "アルキルポリグルコシド（APG）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_016"
+name = "ソルビタンモノラウレート"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_017"
+name = "ソルビタンモノオレエート"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_018"
+name = "ポリソルベート20"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_019"
+name = "ポリソルベート80"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_020"
+name = "ポリオキシエチレン硬化ヒマシ油"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_021"
+name = "レシチン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_022"
+name = "ホスファチジルコリン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_023"
+name = "ラウリルトリメチルアンモニウムクロリド"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_024"
+name = "セチルトリメチルアンモニウムブロミド（CTAB）"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_025"
+name = "ベンザルコニウム塩化物"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_026"
+name = "ジステアリルジメチルアンモニウムクロリド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_027"
+name = "ラウラミドプロピルベタイン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_028"
+name = "コカミドプロピルベタイン"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_029"
+name = "ラウリルジメチルアミンオキシド"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_030"
+name = "コカミドDEA"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_031"
+name = "ポロキサマー"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_032"
+name = "シリコーン系界面活性剤"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_033"
+name = "フッ素系界面活性剤"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_034"
+name = "ポリカルボン酸系分散剤"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "c"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c23_035"
+name = "ナフタレンスルホン酸ホルムアルデヒド縮合物"
+aliases = []
+kind = "formulation"
+priority = "formulation"
+domain = "c"
+source = "project-candidates"

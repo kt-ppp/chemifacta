@@ -1,0 +1,391 @@
+# L0 names only; source occurrence IDs must never be renumbered.
+# Generated from the documented project inputs; values never activate a solver.
+schema_version = 1
+
+[[records]]
+id = "candidate.c39_001"
+name = "グラフェン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_002"
+name = "酸化グラフェン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_003"
+name = "還元型酸化グラフェン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_004"
+name = "単層カーボンナノチューブ（SWCNT）"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_005"
+name = "多層カーボンナノチューブ（MWCNT）"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_006"
+name = "カーボンナノファイバー"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_007"
+name = "フラーレンC₆₀"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_008"
+name = "フラーレンC₇₀"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_009"
+name = "カーボンナノホーン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_010"
+name = "メソポーラスカーボン"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_011"
+name = "活性炭素繊維"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_012"
+name = "ハードカーボン"
+aliases = []
+kind = "alias"
+priority = "duplicate"
+domain = "j"
+source = "project-candidates"
+duplicate_of = "candidate.c28_012"
+
+[[records]]
+id = "candidate.c39_013"
+name = "グラッシーカーボン"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_014"
+name = "熱分解黒鉛"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_015"
+name = "高配向性熱分解黒鉛（HOPG）"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_016"
+name = "ダイヤモンドライクカーボン（DLC）"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_017"
+name = "合成ダイヤモンド薄膜"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_018"
+name = "ナノシリカ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_019"
+name = "ナノアルミナ"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_020"
+name = "ナノチタニア"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_021"
+name = "ナノ酸化亜鉛"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_022"
+name = "銀ナノ粒子"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_023"
+name = "金ナノ粒子"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_024"
+name = "量子ドット"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_025"
+name = "CdSe量子ドット"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_026"
+name = "InP量子ドット"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_027"
+name = "ペロブスカイト太陽電池用ヨウ化鉛(II)"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_028"
+name = "ヨウ化メチルアンモニウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_029"
+name = "ヨウ化ホルムアミジニウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_030"
+name = "臭化セシウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_031"
+name = "ヨウ化セシウム"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_032"
+name = "MAPbI₃"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_033"
+name = "FAPbI₃"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_034"
+name = "PEDOT:PSS"
+aliases = []
+kind = "family"
+priority = "two"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_035"
+name = "P3HT"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_036"
+name = "PCBM"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_037"
+name = "PTAA"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_038"
+name = "Spiro-OMeTAD"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_039"
+name = "銀ナノワイヤー"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_040"
+name = "セルロースナノファイバー"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_041"
+name = "セルロースナノクリスタル"
+aliases = []
+kind = "grade"
+priority = "grade"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_042"
+name = "ナノクレイ"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
+
+[[records]]
+id = "candidate.c39_043"
+name = "MXene（Ti₃C₂Tₓなど）"
+aliases = []
+kind = "family"
+priority = "three"
+domain = "j"
+source = "project-candidates"
