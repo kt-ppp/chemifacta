@@ -656,6 +656,55 @@ fn an_estimate_matches_the_start_and_changes_nothing() {
     assert!(s.estimate(&d).unwrap().after_pending_work);
 }
 
+/// UI3: the start of a request planned before (the estimate while drafting,
+/// or on another thread before the request: the plan memo) is the start
+/// carried out afresh, bit for bit (the saved work state), and the memo is
+/// not used for another specimen's history.
+#[test]
+fn a_start_planned_before_is_the_start_carried_out() {
+    let setup = || {
+        let mut s = state();
+        let a = s.deposit(1, specimen(424_242)).unwrap();
+        (s, a)
+    };
+    let ops = vec![transfer(0.3), weigh(), transfer(0.1)];
+    // Carried out: nothing planned these inputs before (a seed of its own).
+    let (mut fresh, a) = setup();
+    let mut purse = Purse::new(1_000_000);
+    enqueue(&mut fresh, &mut purse, draft(1, 1, vec![a], ops.clone()));
+    // Planned first on another thread, then requested.
+    let (mut planned, b) = setup();
+    let ahead = planned.clone();
+    let d = draft(1, 1, vec![b], ops.clone());
+    let prepared = {
+        let d = d.clone();
+        std::thread::spawn(move || ahead.estimate(&d).map(|e| e.timing))
+            .join()
+            .unwrap()
+            .unwrap()
+    };
+    let mut purse_b = Purse::new(1_000_000);
+    let job = enqueue(&mut planned, &mut purse_b, d);
+    assert_eq!(planned.jobs()[&job].timing.as_ref(), Some(&prepared));
+    assert_eq!(
+        serde_json::to_vec(&planned).unwrap(),
+        serde_json::to_vec(&fresh).unwrap()
+    );
+    // A specimen whose history grew is planned on its new history, not from
+    // the memo's entry of its old one.
+    let (mut other, c) = setup();
+    let mut purse_c = Purse::new(1_000_000);
+    let first = enqueue(&mut other, &mut purse_c, draft(1, 1, vec![c], ops.clone()));
+    run_out(&mut other, &mut purse_c, first);
+    let grown = other.specimen_record(c).unwrap().steps.len();
+    let again = enqueue(&mut other, &mut purse_c, draft(1, 1, vec![c], ops.clone()));
+    run_out(&mut other, &mut purse_c, again);
+    assert_eq!(
+        other.specimen_record(c).unwrap().steps.len(),
+        grown + ops.len()
+    );
+}
+
 #[test]
 fn draft_limits_and_backend_operations_are_refused() {
     let mut s = state();

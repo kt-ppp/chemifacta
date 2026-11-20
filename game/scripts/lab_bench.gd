@@ -112,6 +112,9 @@ var _clear_bench: Button
 var _elsewhere: Label
 var _transport: Button
 var _request: Button
+## UI3: the estimate and the request calculated off the main thread.
+var _estimating := false
+var requesting := false
 
 
 class VesselSketch extends Control:
@@ -1502,7 +1505,7 @@ func _render_draft() -> void:
 	var samples := draft_sample_choices()
 	_samples.max_value = maxf(1.0, float(samples.size()))
 	_samples.editable = samples.size() > 1
-	_request.disabled = draft.is_empty()
+	_request.disabled = draft.is_empty() or requesting
 
 
 ## Sample vessels the draft could be given to: the first sample vessel the
@@ -1543,8 +1546,26 @@ func _update_estimate() -> void:
 	_estimate_materials.text = ""
 	_estimate_note.visible = false
 	if draft.is_empty() or not research_mode():
+		_estimating = false
 		return
-	var estimate := SandboxWorkspace.research_estimate(_draft_payload(), session)
+	# UI3: off the main thread (the lines follow when it is calculated).
+	if SandboxWorkspace.background_compute:
+		var begun := SandboxWorkspace.start_research_estimate(_draft_payload(), session)
+		_estimating = begun.get("ok", false)
+		if not _estimating: _show_estimate(begun)
+		return
+	_show_estimate(SandboxWorkspace.research_estimate(_draft_payload(), session))
+
+
+func _process(_delta: float) -> void:
+	if not _estimating: return
+	var polled := SandboxWorkspace.poll_research_estimate()
+	if polled.get("pending", false): return
+	_estimating = false
+	_show_estimate(polled)
+
+
+func _show_estimate(estimate: Dictionary) -> void:
 	if not estimate.get("ok", false):
 		_estimate_total.text = ResearchJobs.refusal_text(estimate)
 		return
@@ -1560,9 +1581,26 @@ func _update_estimate() -> void:
 
 
 func request_draft() -> Dictionary:
-	if draft.is_empty():
+	if draft.is_empty() or requesting:
 		return {"ok": false}
-	var result := SandboxWorkspace.research_enqueue(_draft_payload(), session)
+	# UI3: the start (the procedure carried out) is prepared off the main
+	# thread; 「依頼する」 stays off until the request is made.
+	if SandboxWorkspace.background_compute:
+		var begun := SandboxWorkspace.start_research_enqueue(_draft_payload(), session, _request_finished)
+		if not begun.get("ok", false):
+			_show_error(ResearchJobs.refusal_text(begun))
+			return begun
+		requesting = true
+		_request.disabled = true
+		return begun
+	return _request_finished(SandboxWorkspace.research_enqueue(_draft_payload(), session))
+
+
+func _request_finished(result: Dictionary) -> Dictionary:
+	requesting = false
+	if not is_inside_tree():
+		return result
+	_request.disabled = draft.is_empty()
 	if not result.get("ok", false):
 		_show_error(ResearchJobs.refusal_text(result))
 		return result

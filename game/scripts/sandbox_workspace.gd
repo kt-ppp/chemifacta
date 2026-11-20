@@ -15,8 +15,39 @@ var research_notices: Array[String] = []
 ## the tool panels' chemistry from before RT1 at once; the game never turns
 ## it off and it is not saved.
 var research_time := true
+## UI3 (docs/design/ui3-background-compute.md): the day, the site comparison
+## and the construction quotes are calculated off the main thread, the
+## screens waiting every frame (the same calculation: the results are bit
+## for bit those of the synchronous path). Test scripts (a scripted
+## SceneTree) start with it off so their checks read results at once; the
+## UI3 checks turn it on. Not saved.
+var background_compute := true
+## A day is being calculated (`start_day`): world-changing commands are
+## refused with the notice until it is committed.
+var advancing := false
+## Days asked for by a screen (「1 日進める」) and the callback when they are
+## done (UI3); the clock's days are not counted here.
+var _requested_days := 0
+var _requested_done := Callable()
+var _day_started_ms := 0
+## 「日を進めています…」 shows only for a day longer than this (no flicker).
+const ADVANCING_SHOWN_AFTER_MS := 300
+var advancing_shown := false
+var _local_quote := 0
+var _local_quotes: Dictionary = {}
+## UI3: a bench request whose start is prepared off the main thread, and
+## the callback for its result.
+var research_requesting := false
+var _request_done := Callable()
+signal advancing_changed
+## A notice was added to `research_notices` without the world changing.
+signal notices_changed
 const ResearchJobs = preload("res://scripts/research_jobs.gd")
 const PANELS := ["recovery", "preheater", "sulfuric"]
+
+func _ready() -> void:
+	var tree := get_tree()
+	background_compute = tree == null or tree.get_script() == null
 
 func ensure_session() -> void:
 	if session == null and ClassDB.class_exists("EconomySession"):
@@ -32,6 +63,8 @@ func state() -> Dictionary:
 	return result
 
 func start_new(seed: int = 123, institution_name: Variant = null) -> Dictionary:
+	var refused := refuse_while_advancing()
+	if not refused.is_empty(): return refused
 	var candidate: RefCounted = ClassDB.instantiate("EconomySession")
 	var result: Dictionary = candidate.start(seed)
 	if not result.get("ok", false): return result
@@ -76,8 +109,24 @@ func set_speed(value: int) -> Dictionary:
 	return {"ok": true}
 
 func _process(delta: float) -> void:
-	if not active or speed == 0: return
-	elapsed_hours += delta * speed
+	if not active: return
+	_notice_refusals()
+	if speed != 0: elapsed_hours += delta * speed
+	if research_requesting: _poll_request()
+	if advancing:
+		_poll_day()
+		return
+	# The request is made on the day it was asked on.
+	if research_requesting: return
+	if background_compute:
+		# UI3: one day at a time off the main thread; the clock keeps its
+		# time while a day is calculated (the speed buttons work meanwhile).
+		if _requested_days > 0:
+			_start_next_day()
+		elif speed != 0 and elapsed_hours >= 24.0:
+			_start_next_day()
+		return
+	if speed == 0: return
 	# Bound catch-up work without dropping accumulated simulation time.
 	var count := 0
 	while elapsed_hours >= 24.0 and count < 4:
@@ -92,37 +141,121 @@ func _process(delta: float) -> void:
 
 func advance_days(days: int) -> Dictionary:
 	if days < 0 or days > 3650: return {"ok": false}
+	var refused := refuse_while_advancing()
+	if not refused.is_empty(): return refused
 	ensure_session()
 	RegionWorkspace.ensure_data()
 	for index in range(days):
-		var data: RefCounted = FacilityWorkspace.ensure_data()
-		# Re-solve after loading a layout; never substitute stale values. The
-		# same native model is used even while another screen is visible.
-		if data.process_session == null and not data.layout.units.is_empty():
-			var process: RefCounted = ClassDB.instantiate("ProcessSession")
-			var solved: Dictionary = process.solve_layout(JSON.stringify(data.layout), JSON.stringify(data.settings()))
-			if solved.get("ok", false):
-				data.accept_process(solved)
-				data.process_session = process
+		var data := _day_data()
 		# The native boundary stages world, economy, freight and environment as
 		# one transaction. Do not independently tick the same physical lake.
 		var tick: Dictionary = session.call("advance_regional_day", RegionWorkspace.session, data.process_session, data.layout.units.size())
-		if not tick.get("ok", false): return tick
-		RegionWorkspace.refresh_view()
-		NotebookWorkspace.day = int(state().day)
-		NotebookWorkspace.ensure_sessions()
-		var measured: Dictionary = session.call("record_factory_recovery", NotebookWorkspace.notebook)
-		if not measured.get("ok", false): return measured
-		# CH1b/CH1c-2: the lead-chamber works' production days, as R1's
-		# factory readouts (prediction bases, not pilot evidence).
-		var acid: Dictionary = session.call("record_factory_acid", NotebookWorkspace.notebook)
-		if not acid.get("ok", false): return acid
-		# RT1b-2: finished research work reaches the notebook, the bench and
-		# the tool panels on the day it ends.
-		var researched := research_after()
-		if not researched.get("ok", false): return researched
+		var after := _after_day(tick)
+		if not after.get("ok", false): return after
 	changed.emit()
 	return {"ok": true, "state": state()}
+
+## The facility's pilot for the day. Re-solve after loading a layout; never
+## substitute stale values. The same native model is used even while another
+## screen is visible.
+func _day_data() -> RefCounted:
+	var data: RefCounted = FacilityWorkspace.ensure_data()
+	if data.process_session == null and not data.layout.units.is_empty():
+		var process: RefCounted = ClassDB.instantiate("ProcessSession")
+		var solved: Dictionary = process.solve_layout(JSON.stringify(data.layout), JSON.stringify(data.settings()))
+		if solved.get("ok", false):
+			data.accept_process(solved)
+			data.process_session = process
+	return data
+
+## What follows a committed day (`tick`, the native day's result), whether it
+## was calculated here or off the main thread.
+func _after_day(tick: Dictionary) -> Dictionary:
+	if not tick.get("ok", false): return tick
+	RegionWorkspace.refresh_view()
+	NotebookWorkspace.day = int(state().day)
+	NotebookWorkspace.ensure_sessions()
+	var measured: Dictionary = session.call("record_factory_recovery", NotebookWorkspace.notebook)
+	if not measured.get("ok", false): return measured
+	# CH1b/CH1c-2: the lead-chamber works' production days, as R1's
+	# factory readouts (prediction bases, not pilot evidence).
+	var acid: Dictionary = session.call("record_factory_acid", NotebookWorkspace.notebook)
+	if not acid.get("ok", false): return acid
+	# RT1b-2: finished research work reaches the notebook, the bench and
+	# the tool panels on the day it ends.
+	return research_after()
+
+## UI3: advance `days` days off the main thread, one after another;
+## `done` receives the last day's result (or the first error). Refused (with
+## the notice) while a day is being calculated.
+func request_days(days: int, done: Callable = Callable()) -> Dictionary:
+	if days < 1 or days > 3650: return {"ok": false}
+	var refused := refuse_while_advancing()
+	if not refused.is_empty(): return refused
+	ensure_session()
+	RegionWorkspace.ensure_data()
+	_requested_days = days
+	_requested_done = done
+	_start_next_day()
+	return {"ok": true, "pending": true}
+
+func _start_next_day() -> void:
+	var data := _day_data()
+	var begun: Dictionary = session.call("start_advance_regional_day", RegionWorkspace.session, data.process_session, data.layout.units.size())
+	if not begun.get("ok", false):
+		_day_finished(begun)
+		return
+	advancing = true
+	_day_started_ms = Time.get_ticks_msec()
+
+func _poll_day() -> void:
+	var tick: Dictionary = session.call("poll_advance_regional_day")
+	if tick.get("pending", false):
+		if not advancing_shown and Time.get_ticks_msec() - _day_started_ms > ADVANCING_SHOWN_AFTER_MS:
+			advancing_shown = true
+			advancing_changed.emit()
+		return
+	advancing = false
+	if advancing_shown:
+		advancing_shown = false
+		advancing_changed.emit()
+	_day_finished(_after_day(tick))
+
+func _day_finished(result: Dictionary) -> void:
+	advancing = false
+	var requested := _requested_days > 0
+	if requested: _requested_days -= 1
+	elif result.get("ok", false): elapsed_hours -= 24.0
+	if not result.get("ok", false):
+		if requested:
+			_requested_days = 0
+		else:
+			last_error = str(result.get("error", {}).get("message", ""))
+			speed = 0
+	changed.emit()
+	if requested and (_requested_days == 0 or not result.get("ok", false)):
+		var done := _requested_done
+		_requested_done = Callable()
+		if done.is_valid(): done.call(result if not result.get("ok", false) else {"ok": true, "state": state()})
+
+## UI3: while a day is being calculated, a world-changing command is refused
+## with 「日を進めている間は、この操作はできません。」 in the notice (the native
+## commands refuse by themselves; this covers saving, loading, a new game
+## and the days a screen asks for). {} when the command may go on.
+func refuse_while_advancing() -> Dictionary:
+	if not advancing: return {}
+	_show_refusal()
+	return {"ok": false, "error": {"kind": "advancing", "message": str(TranslationServer.translate("RUST_ECONOMY_ERROR_ADVANCING"))}}
+
+func _notice_refusals() -> void:
+	if session == null or not session.has_method("take_refused"): return
+	if int(session.take_refused()) > 0: _show_refusal()
+
+func _show_refusal() -> void:
+	var line := str(TranslationServer.translate("RUST_ECONOMY_ERROR_ADVANCING"))
+	if not research_notices.has(line): research_notices.append(line)
+	# Only the notice changes (not `changed`: the world did not).
+	notices_changed.emit()
 
 ## A region's factories, warehouse, market and merchant (W3); -1 is the
 ## shown region (「表示中の地域」).
@@ -146,6 +279,49 @@ func build_factory_conditions(candidate: int, method: String, conditions: Dictio
 		RegionWorkspace.refresh_view()
 		changed.emit()
 	return result
+
+## UI3: a construction quote request of the shown region: `kind`
+## (factory_conditions / lead_chamber / saltworks) and the arguments of the
+## synchronous call (`quote_factory_conditions` etc.).
+func quote(request: Dictionary) -> Dictionary:
+	match str(request.get("kind", "")):
+		"factory_conditions": return callv("quote_factory_conditions", request.args)
+		"lead_chamber": return callv("quote_lead_chamber", request.args)
+		"saltworks": return callv("quote_saltworks", request.args)
+	return {"ok": false}
+
+## UI3: `quote(request)` off the main thread: a ticket for `poll_quote`.
+func start_quote(request: Dictionary) -> int:
+	ensure_session()
+	RegionWorkspace.ensure_data()
+	var args: Array = request.get("args", [])
+	var begun: Dictionary = {"ok": false}
+	match str(request.get("kind", "")):
+		"factory_conditions":
+			var purification_json := "" if args[5] == null else JSON.stringify(args[5])
+			begun = session.call("start_quote_factory_purification_in", RegionWorkspace.session, RegionWorkspace.region, args[0], args[1], JSON.stringify(args[2]), purification_json, args[3], NotebookWorkspace.notebook, args[4])
+		"lead_chamber":
+			begun = session.call("start_quote_lead_chamber_in", RegionWorkspace.session, RegionWorkspace.region, args[0], JSON.stringify(args[1]), args[2], NotebookWorkspace.notebook, args[3])
+		"saltworks":
+			begun = session.call("start_quote_saltworks_in", RegionWorkspace.session, RegionWorkspace.region, args[0], JSON.stringify(args[1]), args[2], args[3])
+	if begun.get("ok", false): return int(begun.ticket)
+	# Not started (no thread): its poll returns the failure.
+	_local_quote += 1
+	_local_quotes[-_local_quote] = begun
+	return -_local_quote
+
+func poll_quote(ticket: int) -> Dictionary:
+	if ticket < 0:
+		var failed: Dictionary = _local_quotes.get(ticket, {"ok": false})
+		_local_quotes.erase(ticket)
+		return failed
+	return session.call("poll_quote", ticket)
+
+func discard_quote(ticket: int) -> void:
+	if ticket < 0:
+		_local_quotes.erase(ticket)
+		return
+	if session != null: session.call("discard_quote", ticket)
 
 ## CH1c-2: a lead-chamber works at `candidate` of the shown region, for the
 ## pilot-basis `conditions` (CH1c-1's pilot conditions); the estimate is the
@@ -454,6 +630,48 @@ func research_estimate(draft: Dictionary, lab: RefCounted = null) -> Dictionary:
 	var complete := _bench_draft(draft, lab)
 	if not complete.get("ok", false): return complete
 	return session.research_estimate(JSON.stringify(complete.draft))
+
+
+## UI3: `research_estimate` off the main thread; `poll_research_estimate`
+## returns its result (a newer estimate replaces one still calculated).
+func start_research_estimate(draft: Dictionary, lab: RefCounted = null) -> Dictionary:
+	ensure_session()
+	var complete := _bench_draft(draft, lab)
+	if not complete.get("ok", false): return complete
+	return session.start_research_estimate(JSON.stringify(complete.draft))
+
+
+func poll_research_estimate() -> Dictionary:
+	return session.poll_research_estimate()
+
+
+## UI3: `research_enqueue` with its start prepared off the main thread;
+## `done` receives exactly `research_enqueue`'s result. Refused while a day
+## is calculated; no day starts while it is prepared.
+func start_research_enqueue(draft: Dictionary, lab: RefCounted, done: Callable) -> Dictionary:
+	ensure_session()
+	var refused := refuse_while_advancing()
+	if not refused.is_empty(): return refused
+	if research_requesting: return {"ok": false}
+	var complete := _bench_draft(draft, lab)
+	if not complete.get("ok", false): return complete
+	var begun: Dictionary = session.start_research_enqueue(JSON.stringify(complete.draft))
+	if not begun.get("ok", false): return begun
+	research_requesting = true
+	_request_done = done
+	return {"ok": true, "pending": true}
+
+
+func _poll_request() -> void:
+	var result: Dictionary = session.poll_research_enqueue()
+	if result.get("pending", false): return
+	research_requesting = false
+	if result.get("ok", false):
+		research_after()
+	changed.emit()
+	var done := _request_done
+	_request_done = Callable()
+	if done.is_valid(): done.call(result)
 
 
 func research_enqueue(draft: Dictionary, lab: RefCounted = null) -> Dictionary:

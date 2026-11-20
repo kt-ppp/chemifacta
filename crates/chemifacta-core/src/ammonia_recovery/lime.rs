@@ -422,6 +422,80 @@ fn dissolution_flux(kl: f64, kr: f64, ksp: f64, ca: f64, oh: f64) -> f64 {
     0.5 * (lo + hi)
 }
 
+/// UI3 (PERF3b 9.4 (l)): the root of `g` on [0, `solid`], where
+/// g(0) <= 0 <= g(`solid`) and g increases (the lime tanks' dissolved
+/// amount), by Brent–Dekker: inverse quadratic and secant steps inside the
+/// bracket, a halving when they would not shrink it. It stops when the
+/// bracket is within 2 ulp of the estimate (the bisection it replaces ran to
+/// the same precision or to `solid`·2⁻⁶⁴) or g is 0. The ends are the
+/// bisection's: g(d) > 0 is the upper side.
+fn dissolved_root(solid: f64, mut g: impl FnMut(f64) -> f64) -> f64 {
+    let floor = solid * 2f64.powi(-64);
+    let (mut a, mut fa) = (0.0, g(0.0));
+    if fa > 0.0 {
+        return 0.0;
+    }
+    let (mut b, mut fb) = (solid, g(solid));
+    if fb <= 0.0 {
+        return solid;
+    }
+    if fa == 0.0 {
+        return 0.0;
+    }
+    let (mut c, mut fc) = (a, fa);
+    let mut d = b - a;
+    let mut e = d;
+    for _ in 0..128 {
+        if (fb > 0.0) == (fc > 0.0) {
+            (c, fc) = (a, fa);
+            d = b - a;
+            e = d;
+        }
+        if fc.abs() < fb.abs() {
+            (a, fa) = (b, fb);
+            (b, fb) = (c, fc);
+            (c, fc) = (a, fa);
+        }
+        let tol = 2.0 * f64::EPSILON * b.abs() + 0.5 * floor;
+        let xm = 0.5 * (c - b);
+        if xm.abs() <= tol || fb == 0.0 {
+            break;
+        }
+        if e.abs() >= tol && fa.abs() > fb.abs() {
+            let s = fb / fa;
+            let (mut p, mut q) = if a == c {
+                (2.0 * xm * s, 1.0 - s)
+            } else {
+                let q = fa / fc;
+                let r = fb / fc;
+                (
+                    s * (2.0 * xm * q * (q - r) - (b - a) * (r - 1.0)),
+                    (q - 1.0) * (r - 1.0) * (s - 1.0),
+                )
+            };
+            if p > 0.0 {
+                q = -q;
+            } else {
+                p = -p;
+            }
+            if 2.0 * p < (3.0 * xm * q - (tol * q).abs()).min((e * q).abs()) {
+                e = d;
+                d = p / q;
+            } else {
+                d = xm;
+                e = d;
+            }
+        } else {
+            d = xm;
+            e = d;
+        }
+        (a, fa) = (b, fb);
+        b += if d.abs() > tol { d } else { tol.copysign(xm) };
+        fb = g(b);
+    }
+    b
+}
+
 #[allow(dead_code)]
 #[derive(Clone, Copy)]
 pub(super) struct TankOutcome {
@@ -523,13 +597,11 @@ pub(super) fn solve_tanks(
                 };
                 (trial, trial.equilibrate(&k, theta), y)
             };
-            let mut lo = 0.0;
-            let mut hi = solid;
-            for _ in 0..64 {
-                let d = 0.5 * (lo + hi);
-                if d == lo || d == hi {
-                    break; // PERF3: see `bisection_settled`.
-                }
+            // UI3 (PERF3b 9.4 (l)): the dissolved amount is the root of
+            // g(d) = d - consumed(d) on [0, solid] (consumed falls as the
+            // liquid's calcium rises), by Brent–Dekker instead of the 64
+            // halvings: the same root to the bisection's precision.
+            let dissolved = dissolved_root(solid, |d| {
                 let (l, s, _) = state(d);
                 let kg = s.water * WATER_MOLAR_KG;
                 population.advance_into(
@@ -539,14 +611,8 @@ pub(super) fn solve_tanks(
                     s.oh / kg,
                     rate_coeffs,
                 );
-                let consumed = solid - mass_buf[..n_cells].iter().sum::<f64>();
-                if d > consumed {
-                    hi = d;
-                } else {
-                    lo = d;
-                }
-            }
-            let dissolved = 0.5 * (lo + hi);
+                d - (solid - mass_buf[..n_cells].iter().sum::<f64>())
+            });
             let (mut l, s, y) = state(dissolved);
             let kg = s.water * WATER_MOLAR_KG;
             population.advance_into(

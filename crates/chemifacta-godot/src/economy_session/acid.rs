@@ -437,65 +437,18 @@ impl EconomySession {
         notebook: Gd<NotebookSession>,
         intake: i64,
     ) -> VarDictionary {
-        response((|| {
-            let n = region_arg(region)?;
-            let conditions = conditions_arg(&conditions_json)?;
-            if makes_no_acid(&conditions) {
-                return Err(no_acid());
-            }
-            let intake = (intake >= 0)
-                .then(|| u32::try_from(intake).map(NodeId))
-                .transpose()
-                .map_err(err)?;
-            let planet = self.assembled(&world)?;
-            let quote = planet
-                .quote_factory_design(
-                    n,
-                    NodeId(u32::try_from(candidate).map_err(err)?),
-                    FactoryDesign::LeadChamber(conditions),
-                    FactorySize::Pilot,
-                    capacity_factor,
-                    intake,
-                )
-                .map_err(planet_error)?;
-            let design = quote
-                .lead_chamber
-                .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
-            let state = planet.region(n).map_err(planet_error)?;
-            let prediction = notebook
-                .bind()
-                .recovery_notebook()
-                .predict_lead_chamber(&LeadChamberQuery::pilot(&conditions));
-            let sources: Vec<_> = crate::regional_view::quote_view(
-                &quote,
-                self.live()?.economy.player_view().day,
-                state.region(),
-            )["sources"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|s| json!({"material":s["material"],"x_m":s["x_m"],"z_m":s["z_m"]}))
-                .collect();
-            let nitre_price = quote
-                .feeds
-                .iter()
-                .find_map(|f| f.silver_per_kg)
-                .map_or(Value::Null, |p| json!(p));
-            // Allowlist (as known_factory_quote): no true-model product.
-            let mut view = json!({"ok":true,"region":n,"candidate_id":quote.candidate.0,
-                "x_m":quote.position.x_m,"z_m":quote.position.z_m,
-                "method_code":"lead_chamber","construction_cost":quote.construction_silver,
-                "size":quote.size,"capacity_factor":quote.capacity_factor,
-                "crew_count":quote.crew_count,"start_day":self.live()?.economy.player_view().day+1,
-                "sulfur_kg_per_day":design.sulfur_kg_per_day,
-                "chamber_volume_m3":design.chamber_volume_m3(),
-                "sources":sources,"nitre_merchant_price_per_kg":nitre_price,
-                "acid_supply":quote.acid_supply.map_or(Value::Null, |supply| acid_supply_code_with(supply, acid_merchant_price(&quote.feeds))),
-                "prediction":prediction_view(&prediction, design.sulfur_kg_per_day),
-                "economics_available":false});
-            crate::regional_view::add_intakes(&mut view, &quote);
-            Ok(view)
-        })())
+        response(
+            self.lead_chamber_quote_job(
+                &world,
+                region,
+                candidate,
+                &conditions_json,
+                capacity_factor,
+                &notebook,
+                intake,
+            )
+            .and_then(|job| job()),
+        )
     }
 
     /// CH1b: build the quoted lead-chamber works (`intake` < 0: the default).
@@ -509,6 +462,9 @@ impl EconomySession {
         capacity_factor: f64,
         intake: i64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         let inputs = (|| {
             Ok::<_, String>((
                 region_arg(region)?,
@@ -717,6 +673,9 @@ impl EconomySession {
     /// `reagents_used` change), at the reagent prices (silver/mol).
     #[func]
     fn charge_sulfuric_reagents(&mut self, used_json: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         self.charge_used(used_json, false)
     }
 
@@ -724,6 +683,9 @@ impl EconomySession {
     /// `reagents_used`) per kg at the raw-material prices.
     #[func]
     fn charge_lead_chamber_pilot(&mut self, used_json: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         self.charge_used(used_json, true)
     }
 }
@@ -751,5 +713,80 @@ impl EconomySession {
             self.state = Some(next);
             Ok(json!({"ok":true,"charged":charged,"entries":entries,"state":self.player_view()?}))
         })())
+    }
+}
+
+impl EconomySession {
+    /// UI3: `quote_lead_chamber_in` as a job (`home_quote_job`): the planet,
+    /// the day and the records' prediction are read now, the quote and its
+    /// view by `job()`.
+    #[allow(clippy::too_many_arguments)] // The factory quote inputs.
+    pub(crate) fn lead_chamber_quote_job(
+        &self,
+        world: &Gd<WorldSession>,
+        region: i64,
+        candidate: i64,
+        conditions_json: &GString,
+        capacity_factor: f64,
+        notebook: &Gd<NotebookSession>,
+        intake: i64,
+    ) -> Result<super::background::Job, String> {
+        let n = region_arg(region)?;
+        let conditions = conditions_arg(conditions_json)?;
+        if makes_no_acid(&conditions) {
+            return Err(no_acid());
+        }
+        let intake = (intake >= 0)
+            .then(|| u32::try_from(intake).map(NodeId))
+            .transpose()
+            .map_err(err)?;
+        let planet = self.assembled(world)?;
+        let day = self.live()?.economy.player_view().day;
+        let prediction = notebook
+            .bind()
+            .recovery_notebook()
+            .predict_lead_chamber(&LeadChamberQuery::pilot(&conditions));
+        Ok(Box::new(move || {
+            let quote = planet
+                .quote_factory_design(
+                    n,
+                    NodeId(u32::try_from(candidate).map_err(err)?),
+                    FactoryDesign::LeadChamber(conditions),
+                    FactorySize::Pilot,
+                    capacity_factor,
+                    intake,
+                )
+                .map_err(planet_error)?;
+            let design = quote
+                .lead_chamber
+                .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
+            let state = planet.region(n).map_err(planet_error)?;
+            let sources: Vec<_> =
+                crate::regional_view::quote_view(&quote, day, state.region())["sources"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|s| json!({"material":s["material"],"x_m":s["x_m"],"z_m":s["z_m"]}))
+                    .collect();
+            let nitre_price = quote
+                .feeds
+                .iter()
+                .find_map(|f| f.silver_per_kg)
+                .map_or(Value::Null, |p| json!(p));
+            // Allowlist (as known_factory_quote): no true-model product.
+            let mut view = json!({"ok":true,"region":n,"candidate_id":quote.candidate.0,
+                "x_m":quote.position.x_m,"z_m":quote.position.z_m,
+                "method_code":"lead_chamber","construction_cost":quote.construction_silver,
+                "size":quote.size,"capacity_factor":quote.capacity_factor,
+                "crew_count":quote.crew_count,"start_day":day+1,
+                "sulfur_kg_per_day":design.sulfur_kg_per_day,
+                "chamber_volume_m3":design.chamber_volume_m3(),
+                "sources":sources,"nitre_merchant_price_per_kg":nitre_price,
+                "acid_supply":quote.acid_supply.map_or(Value::Null, |supply| acid_supply_code_with(supply, acid_merchant_price(&quote.feeds))),
+                "prediction":prediction_view(&prediction, design.sulfur_kg_per_day),
+                "economics_available":false});
+            crate::regional_view::add_intakes(&mut view, &quote);
+            Ok(view)
+        }))
     }
 }

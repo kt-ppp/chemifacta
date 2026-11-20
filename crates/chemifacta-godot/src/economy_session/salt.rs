@@ -171,29 +171,17 @@ impl EconomySession {
         capacity_factor: f64,
         intake: i64,
     ) -> VarDictionary {
-        response((|| {
-            let n = region_arg(region)?;
-            check_build_region(self, n)?;
-            let conditions = parse_saltworks_conditions(&conditions_json.to_string())?;
-            let candidate = NodeId(u32::try_from(candidate).map_err(err)?);
-            let intake = intake_opt(intake)?;
-            let planet = self.assembled(&world)?;
-            let quote = planet
-                .quote_factory_saltworks(
-                    n,
-                    candidate,
-                    conditions,
-                    FactorySize::Pilot,
-                    capacity_factor,
-                    intake,
-                )
-                .map_err(planet_error)?;
-            let state = planet.region(n).map_err(planet_error)?;
-            let day = self.live()?.economy.player_view().day;
-            let mut value = known_factory_quote(&quote, day, Value::Null, state.region());
-            value["region"] = json!(n);
-            Ok(value)
-        })())
+        response(
+            self.saltworks_quote_job(
+                &world,
+                region,
+                candidate,
+                &conditions_json,
+                capacity_factor,
+                intake,
+            )
+            .and_then(|job| job()),
+        )
     }
 
     /// SALT1c: Construct a saltworks factory on `region`'s lake brine.
@@ -207,6 +195,9 @@ impl EconomySession {
         capacity_factor: f64,
         intake: i64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         let inputs = (|| {
             let n = region_arg(region)?;
             check_build_region(self, n)?;
@@ -245,5 +236,42 @@ impl EconomySession {
             Err(crate::planet_view::Refusal::Player(message)) => failure("sandbox", &message),
             Err(crate::planet_view::Refusal::Internal(detail)) => response(Err(detail)),
         }
+    }
+}
+
+impl EconomySession {
+    /// UI3: `quote_saltworks_in` as a job (`home_quote_job`).
+    pub(crate) fn saltworks_quote_job(
+        &self,
+        world: &Gd<WorldSession>,
+        region: i64,
+        candidate: i64,
+        conditions_json: &GString,
+        capacity_factor: f64,
+        intake: i64,
+    ) -> Result<super::background::Job, String> {
+        let n = region_arg(region)?;
+        check_build_region(self, n)?;
+        let conditions = parse_saltworks_conditions(&conditions_json.to_string())?;
+        let candidate = NodeId(u32::try_from(candidate).map_err(err)?);
+        let intake = intake_opt(intake)?;
+        let planet = self.assembled(world)?;
+        let day = self.live()?.economy.player_view().day;
+        Ok(Box::new(move || {
+            let quote = planet
+                .quote_factory_saltworks(
+                    n,
+                    candidate,
+                    conditions,
+                    FactorySize::Pilot,
+                    capacity_factor,
+                    intake,
+                )
+                .map_err(planet_error)?;
+            let state = planet.region(n).map_err(planet_error)?;
+            let mut value = known_factory_quote(&quote, day, Value::Null, state.region());
+            value["region"] = json!(n);
+            Ok(value)
+        }))
     }
 }

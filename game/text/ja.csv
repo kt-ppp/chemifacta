@@ -638,6 +638,7 @@ location_study.build_sensitivity.price,単価（銀/kg）
 location_study.build_sensitivity.label_2,紫：研究前 ／ 青緑：研究後 ／ 黄：硫酸塩法 ／ 白：選んだ単価
 location_study.refresh.text,この条件の回収率は、まだ測っていません。
 location_study.refresh.status_text,比較用の計算 ／ 実現可能 %d 件・候補 %d 件 ／ %s t/日を製品 1 t あたりに換算
+location_study.refresh.computing,比較を計算しています…（その間も条件を変えられます）
 location_study.render_stage.map_title_text,回収率 %.1f%%
 location_study.render_stage.selected_title_text,調べたの原料が足りないため、候補がありません。
 location_study.render_stage.selected_total_text,算出できません
@@ -1351,6 +1352,7 @@ sandbox_bar.invoke.message,データに問題が見つかりました。直前�
 sandbox_bar.money.text, 銀
 sandbox_bar.ready.arrears_text,返済が滞っています
 sandbox_bar.refresh.day_text,第 %d 日
+sandbox_bar.refresh.advancing,日を進めています…
 sandbox_bar.refresh.funds_text,資金 
 sandbox_bar.refresh.balance_text,本日の収支 
 sandbox_workspace.delivery_sources.label,倉庫（%s）
@@ -2126,6 +2128,7 @@ institution.name.help,あとから帳簿の画面で変えられます。
 institution.name.start,この名前で始める
 institution.name.back,戻る
 RUST_ECONOMY_ERROR_INSTITUTION_NAME,名前は 1〜20 文字で入力してください。
+RUST_ECONOMY_ERROR_ADVANCING,日を進めている間は、この操作はできません。
 institution.name.edit,名前を変える
 institution.name.confirm,決める
 institution.name.cancel,やめる
@@ -2139,6 +2142,7 @@ recovery_panel.lime_stage.guidance,消石灰の量を変えて運転し、回収
 recovery_panel.lime_stage.unvalidated,石灰の溶け方は純水の値からの推算です。濃い母液では確かめていません。
 location_study.investment.amounts,建設費 %s 銀 ／ 今の資金 %s 銀
 location_study.investment.insufficient,今の資金では建てられません。帳簿の画面で借りられます。
+location_study.investment.computing,見積もりを計算しています…
 location_study.purification.heading,鹹水の精製
 location_study.purification.method_label,精製の方法
 location_study.purification.method_lime_soda,石灰とソーダ灰で精製する

@@ -417,6 +417,7 @@ pub enum WorkNotice {
 }
 
 /// What `plan` fixes for a job.
+#[derive(Clone)]
 struct Planned {
     plan: Plan,
     timing: TimeBreakdown,
@@ -424,6 +425,79 @@ struct Planned {
     known: TimeBreakdown,
     known_need: Materials,
     minimum: bool,
+}
+
+/// UI3 (docs/design/ui3-background-compute.md): an exact-input memo of the
+/// bench work's `plan`, a pure function of the procedure, the
+/// configuration and the specimens' custody records. The procedure and the
+/// configuration are keyed as JSON (serde_json writes each f64's exact
+/// value and the sign of a zero); a custody record only grows (steps are
+/// appended when work settles, a deposit makes a new specimen), so a record
+/// equal to the kept one is that record. A hit returns the bits a
+/// recomputation would. Shared by threads behind a mutex.
+struct PlanMemo {
+    procedure: String,
+    config: String,
+}
+
+struct PlanEntry {
+    procedure: String,
+    config: String,
+    artifacts: Vec<ExperimentRecord>,
+    planned: Planned,
+}
+
+static PLANS: std::sync::Mutex<std::collections::VecDeque<PlanEntry>> =
+    std::sync::Mutex::new(std::collections::VecDeque::new());
+/// Records can be large (a day's standing keeps its warnings): few entries.
+const PLAN_ENTRIES: usize = 2;
+
+impl PlanMemo {
+    fn key(work: &WorkState, draft: &JobDraft) -> Option<Self> {
+        Some(Self {
+            procedure: serde_json::to_string(&(
+                &draft.specimens,
+                &draft.samples,
+                &draft.operations,
+            ))
+            .ok()?,
+            config: serde_json::to_string(&work.config).ok()?,
+        })
+    }
+    fn artifacts<'a>(work: &'a WorkState, draft: &JobDraft) -> Option<Vec<&'a ExperimentRecord>> {
+        draft
+            .specimens
+            .iter()
+            .map(|s| work.specimens.get(s).map(|x| &x.artifact))
+            .collect()
+    }
+    fn hit(&self, work: &WorkState, draft: &JobDraft) -> Option<Planned> {
+        let artifacts = Self::artifacts(work, draft)?;
+        let entries = PLANS.lock().ok()?;
+        entries
+            .iter()
+            .find(|e| {
+                e.procedure == self.procedure
+                    && e.config == self.config
+                    && e.artifacts.len() == artifacts.len()
+                    && e.artifacts.iter().zip(&artifacts).all(|(a, b)| a == *b)
+            })
+            .map(|e| e.planned.clone())
+    }
+    fn store(self, work: &WorkState, draft: &JobDraft, planned: &Planned) {
+        let Some(artifacts) = Self::artifacts(work, draft) else {
+            return;
+        };
+        if let Ok(mut entries) = PLANS.lock() {
+            entries.push_front(PlanEntry {
+                procedure: self.procedure,
+                config: self.config,
+                artifacts: artifacts.into_iter().cloned().collect(),
+                planned: planned.clone(),
+            });
+            entries.truncate(PLAN_ENTRIES);
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1557,6 +1631,21 @@ impl WorkState {
                 minimum: schedule.hidden || hidden_heat,
             });
         }
+        // UI3: the same bench work on the same specimens planned before
+        // (the estimate while drafting, a start prepared off the main
+        // thread) is not carried out again.
+        let memo = PlanMemo::key(self, draft);
+        if let Some(planned) = memo.as_ref().and_then(|key| key.hit(self, draft)) {
+            return Ok(planned);
+        }
+        let planned = self.plan_bench(draft)?;
+        if let Some(key) = memo {
+            key.store(self, draft, &planned);
+        }
+        Ok(planned)
+    }
+    /// `plan` of bench work, carried out.
+    fn plan_bench(&self, draft: &JobDraft) -> Result<Planned> {
         let operations = expanded(draft)?;
         let block = draft.operations.len();
         let lanes = draft.samples.len().max(1);

@@ -309,6 +309,14 @@ func survey() -> void:
 	_result(result, tr("region.survey.text") % [at.x / 1000.0, at.y / 1000.0])
 
 func advance(days: int) -> void:
+	# UI3: the days are calculated off the main thread; the message follows
+	# when they are done.
+	if SandboxWorkspace.active and SandboxWorkspace.background_compute:
+		var message := tr("region.advance.text") % days
+		var requested: Dictionary = SandboxWorkspace.request_days(days, func(result: Dictionary) -> void:
+			if is_inside_tree(): _result(RegionWorkspace.refresh_view() if result.get("ok", false) else result, message))
+		if not requested.get("ok", false): _result(requested, message)
+		return
 	_result(RegionWorkspace.advance(days),tr("region.advance.text") % days)
 
 func save_world() -> void:

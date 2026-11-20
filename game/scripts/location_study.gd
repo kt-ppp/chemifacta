@@ -9,6 +9,7 @@ const ContactorPicker = preload("res://scripts/contactor_picker.gd")
 const RecoveryPanel = preload("res://scripts/recovery_panel.gd")
 const Uncertainty = preload("res://scripts/uncertainty_text.gd")
 const Inventory = preload("res://scripts/regional_inventory.gd")
+const QuoteBatch = preload("res://scripts/quote_batch.gd")
 const DEMO_SEED := 0x4348454d
 var session: RefCounted
 var result: Dictionary = {}
@@ -103,13 +104,36 @@ var _choice_selection := -1
 const CAPACITY_FACTORS := [0.1, 0.25, 0.5, 1.0]
 ## OPS1 water body codes of the intake choices -> catalog keys.
 const INTAKE_KINDS := {"river": "factory_operation.intake.river", "lake": "factory_operation.intake.lake"}
+## UI3: a comparison is being calculated off the main thread; the conditions
+## changed meanwhile (its result is discarded and the newest conditions are
+## calculated next); when it was asked for.
+var computing := false
+var _changed_while_computing := false
+var _computing_started := 0
+## The previous result's table, shown at 0.5 opacity while computing.
+var _result_views: Array[Control] = []
+var _details_rows: VBoxContainer
+## UI3: the details panel's construction quote being calculated (a
+## QuoteBatch) and what it is for: "intakes" (the site's intake choices and
+## its investment line) or "investment" (another intake chosen).
+var _intake_batch: RefCounted = null
+var _intake_purpose := ""
+## UI3: the confirmation window's poll of its quotes (every frame).
+var _dialog_poll := Callable()
+const COMPUTING_OPACITY := 0.5
 
 func _ready() -> void:
 	session = ClassDB.instantiate("IndustrySession")
 	_build_ui()
 	SandboxWorkspace.changed.connect(schedule_refresh)
 	# Explicit isolated demo: never writes RegionWorkspace or player surveys.
-	var started: Dictionary = session.call("start_comparison_known", RegionWorkspace.view_session(), NotebookWorkspace.notebook) if SandboxWorkspace.active else session.start_demo(DEMO_SEED)
+	# UI3: in the background the screen opens at once and calculates its own
+	# comparison off the main thread (`refresh`).
+	var started: Dictionary
+	if SandboxWorkspace.background_compute:
+		started = session.call("open_comparison_known", RegionWorkspace.view_session()) if SandboxWorkspace.active else session.open_demo(DEMO_SEED)
+	else:
+		started = session.call("start_comparison_known", RegionWorkspace.view_session(), NotebookWorkspace.notebook) if SandboxWorkspace.active else session.start_demo(DEMO_SEED)
 	if not started.get("ok", false):
 		_show_error(started)
 		return
@@ -166,6 +190,7 @@ func _build_ui() -> void:
 	center.add_child(legend)
 	_build_details(body)
 	_build_sensitivity(shell)
+	_result_views = [map, legend, map_title, _details_rows, price_chart, branches]
 	_sync_route()
 	status = View.label("", "NoteLabel")
 	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -526,6 +551,7 @@ func _build_details(parent: Node) -> void:
 	var scroll := View.scrollbox(panel)
 	_show_scrollbar(scroll)
 	var rows := View.column(scroll)
+	_details_rows = rows
 	selected_title = View.label("", "", true)
 	rows.add_child(selected_title)
 	build_button = View.button(rows, tr("location_study.build_details.button"), request_construction)
@@ -667,6 +693,10 @@ func refresh() -> void:
 	if debounce != null: debounce.stop()
 	var started := Time.get_ticks_msec()
 	_refresh_preheater_prediction()
+	# UI3: one comparison at a time; the newest conditions follow it.
+	if computing:
+		_changed_while_computing = true
+		return
 	if SandboxWorkspace.active:
 		var synchronized: Dictionary = session.synchronize_world(RegionWorkspace.view_session())
 		if not synchronized.get("ok", false):
@@ -682,7 +712,43 @@ func refresh() -> void:
 		if saltworks_mode(): _refresh_saltworks(started)
 		else: _refresh_lead(started)
 		return
-	var next: Dictionary = session.evaluate_known(options(), NotebookWorkspace.notebook)
+	if SandboxWorkspace.background_compute:
+		var begun: Dictionary = session.start_evaluate_known(options(), NotebookWorkspace.notebook)
+		if not begun.get("ok", false):
+			_show_error(begun)
+			return
+		_computing_started = started
+		_set_computing(true)
+		return
+	_accept_comparison(session.evaluate_known(options(), NotebookWorkspace.notebook), started)
+
+## UI3: wait for the comparison every frame. A result calculated for
+## conditions changed since is discarded: only the newest is shown.
+func _process(_delta: float) -> void:
+	if _intake_batch != null: _poll_intake_quote()
+	if _dialog_poll.is_valid(): _dialog_poll.call()
+	if not computing: return
+	var polled: Dictionary = session.poll_evaluate_known()
+	if polled.get("pending", false): return
+	_set_computing(false)
+	if _changed_while_computing:
+		_changed_while_computing = false
+		refresh()
+		return
+	_accept_comparison(polled, _computing_started)
+
+## 「比較を計算しています…（その間も条件を変えられます）」, the previous table
+## at half opacity and 「この場所に建てる」 off while computing.
+func _set_computing(on: bool) -> void:
+	computing = on
+	for view: Control in _result_views:
+		if view != null: view.modulate.a = COMPUTING_OPACITY if on else 1.0
+	if on:
+		status.theme_type_variation = "NoteLabel"
+		status.text = tr("location_study.refresh.computing")
+	build_button.disabled = on or selected().is_empty()
+
+func _accept_comparison(next: Dictionary, started: int) -> void:
 	if not next.get("ok",false):
 		_show_error(next)
 		return
@@ -789,7 +855,7 @@ func _render_stage() -> void:
 	var estimate: Variant = stage.get("prediction", {}).get("fraction")
 	map_title.text = tr("location_study.render_stage.map_title_text") % (float(estimate)*100) if estimate != null else ""
 	var item := selected()
-	build_button.disabled = item.is_empty()
+	build_button.disabled = item.is_empty() or computing
 	_render_intakes(item)
 	_render_investment(_intake_quote)
 	_render_recovery_note(stage, item)
@@ -941,8 +1007,30 @@ func _material_name(key: String) -> String:
 func _render_intakes(item: Dictionary) -> void:
 	_intake_quote = {}
 	for control: Control in [intake_title, intake_picker, intake_note]: control.visible = false
+	_cancel_intake_quote()
 	if item.is_empty() or not SandboxWorkspace.active: return
-	var quote := quote_intake(selected_id, capacity_factor)
+	# UI3: off the main thread; the investment line says it is calculating.
+	if SandboxWorkspace.background_compute:
+		_intake_purpose = "intakes"
+		_intake_batch = quote_intake_batch(selected_id, capacity_factor)
+		return
+	_show_intakes(quote_intake(selected_id, capacity_factor))
+
+func _cancel_intake_quote() -> void:
+	if _intake_batch != null: _intake_batch.cancel()
+	_intake_batch = null
+
+func _poll_intake_quote() -> void:
+	if not _intake_batch.poll(): return
+	var quote: Dictionary = _intake_batch.chain_result
+	_intake_batch = null
+	if _intake_purpose == "intakes":
+		_show_intakes(quote)
+		_render_investment(_intake_quote)
+	else:
+		_render_investment(quote)
+
+func _show_intakes(quote: Dictionary) -> void:
 	if not quote.get("ok", false):
 		intake_title.visible = true
 		intake_note.text = str(quote.get("error", {}).get("message", ""))
@@ -970,12 +1058,29 @@ func quote_intake(candidate: int, factor: float, purification: Variant = null, s
 ## The construction quote of the shown method at `candidate` (CH1c-2: lead
 ## chamber; SALT1c: saltworks).
 func quote_at(candidate: int, factor: float, intake: int, purification: Variant = null, saltworks_cfg: Variant = null) -> Dictionary:
+	return SandboxWorkspace.quote(quote_request(candidate, factor, intake, purification, saltworks_cfg))
+
+## That quote as a request (UI3: `SandboxWorkspace.start_quote`), with the
+## conditions read now.
+func quote_request(candidate: int, factor: float, intake: int, purification: Variant = null, saltworks_cfg: Variant = null) -> Dictionary:
 	if saltworks_mode():
 		var cfg: Dictionary = saltworks_cfg if saltworks_cfg is Dictionary else saltworks_conditions()
-		return SandboxWorkspace.quote_saltworks(candidate, cfg, factor, intake)
-	if lead_mode(): return SandboxWorkspace.quote_lead_chamber(candidate, lead_conditions(), factor, intake)
+		return {"kind": "saltworks", "args": [candidate, cfg, factor, intake]}
+	if lead_mode(): return {"kind": "lead_chamber", "args": [candidate, lead_conditions(), factor, intake]}
 	var method := str(selected().get("route", "leblanc" if View.value(route) == "leblanc" else "solvay"))
-	return SandboxWorkspace.quote_factory_conditions(candidate, method, selected_conditions(), factor, intake, purification)
+	return {"kind": "factory_conditions", "args": [candidate, method, selected_conditions(), factor, intake, purification]}
+
+## UI3: `quote_intake` started off the main thread (a QuoteBatch's chain:
+## the conditions are read now).
+func quote_intake_batch(candidate: int, factor: float, purification: Variant = null, saltworks_cfg: Variant = null, requests: Array = []) -> RefCounted:
+	var defaults := quote_request(candidate, factor, -1, purification, saltworks_cfg)
+	var make := func(intake: int) -> Dictionary:
+		var request := defaults.duplicate(true)
+		request.args[3 if request.kind != "factory_conditions" else 4] = intake
+		return request
+	var batch: RefCounted = QuoteBatch.new()
+	batch.start(make, intake_node, requests)
+	return batch
 
 static func _default_purification() -> Dictionary:
 	return {
@@ -990,6 +1095,12 @@ func select_intake(index: int) -> void:
 	intake_node = int(intake_picker.get_item_metadata(index))
 	intake_note.text = intake_warning(_intake_quote, index)
 	intake_note.visible = not intake_note.text.is_empty()
+	if SandboxWorkspace.background_compute:
+		_cancel_intake_quote()
+		_intake_purpose = "investment"
+		_intake_batch = quote_intake_batch(selected_id, capacity_factor)
+		_render_investment({})
+		return
 	_render_investment(quote_intake(selected_id, capacity_factor))
 
 func investment_text(quote: Dictionary) -> String:
@@ -998,6 +1109,12 @@ func investment_text(quote: Dictionary) -> String:
 	return tr("location_study.investment.amounts") % [cost_text, whole_silver(float(Bar.read_state(self).get("funds", 0)))]
 
 func _render_investment(quote: Dictionary) -> void:
+	# UI3: 「見積もりを計算しています…」 until the quote is calculated.
+	if _intake_batch != null:
+		investment.visible = SandboxWorkspace.active
+		investment.text = tr("location_study.investment.computing")
+		investment_warning.visible = false
+		return
 	investment.visible = SandboxWorkspace.active and quote.get("ok", false)
 	var cost: Variant = quote.get("construction_cost")
 	investment_warning.visible = investment.visible and cost != null and int(cost) > int(Bar.read_state(self).get("funds", 0))
@@ -1042,17 +1159,23 @@ static func intake_warning(quote: Dictionary, index: int) -> String:
 
 func request_construction() -> Dictionary:
 	var item := selected()
-	if item.is_empty(): return {"ok": false}
+	if item.is_empty() or computing: return {"ok": false}
 	var lead := lead_mode()
 	var sw := saltworks_mode()
 	var method := str(item.get("route", "saltworks" if sw else ("leblanc" if View.value(route) == "leblanc" else "solvay")))
 	var solvay_purification := not lead and not sw and method == "solvay"
 	var adopted := saltworks_conditions() if sw else (lead_conditions() if lead else selected_conditions())
 	var initial_purification: Variant = _default_purification() if solvay_purification else null
-	construction_quote = quote_intake(selected_id, capacity_factor, initial_purification, adopted if sw else null)
-	if not construction_quote.get("ok", false):
-		_show_error(construction_quote)
-		return construction_quote
+	# UI3: in the background the window opens at once and its quotes are
+	# calculated off the main thread (「見積もりを計算しています…」).
+	var background := SandboxWorkspace.background_compute
+	if background:
+		construction_quote = {}
+	else:
+		construction_quote = quote_intake(selected_id, capacity_factor, initial_purification, adopted if sw else null)
+		if not construction_quote.get("ok", false):
+			_show_error(construction_quote)
+			return construction_quote
 	var quote := construction_quote
 	quote["prediction_text"] = recovery_value.text
 	var dialog := ConfirmationDialog.new()
@@ -1084,11 +1207,26 @@ func request_construction() -> Dictionary:
 	picker.name = "FactoryCapacity"
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(picker)
-	var refresh_scales := func(purification_cfg: Variant, sw_cfg: Variant) -> Dictionary:
+	# The quote request of a design factor (UI3: also started off the main
+	# thread).
+	var scale_request := func(factor: float, purification_cfg: Variant, sw_cfg: Variant) -> Dictionary:
+		if sw: return {"kind": "saltworks", "args": [selected_id, sw_cfg if sw_cfg is Dictionary else adopted, factor, -1]}
+		if lead: return {"kind": "lead_chamber", "args": [selected_id, adopted, factor, -1]}
+		return {"kind": "factory_conditions", "args": [selected_id, method, adopted, factor, -1, purification_cfg]}
+	# `variant_of(factor)`: the factor's quote, or null while it is calculated
+	# (the factor alone is shown).
+	var fill_scales := func(variant_of: Callable) -> Dictionary:
 		var chosen := picker.selected
 		picker.clear()
 		for factor: float in CAPACITY_FACTORS:
-			var variant: Dictionary = SandboxWorkspace.quote_saltworks(selected_id, sw_cfg if sw_cfg is Dictionary else adopted, factor) if sw else (SandboxWorkspace.quote_lead_chamber(selected_id, adopted, factor) if lead else SandboxWorkspace.quote_factory_conditions(selected_id, method, adopted, factor, -1, purification_cfg))
+			var found: Variant = variant_of.call(factor)
+			if found == null:
+				var pending := picker.item_count
+				picker.add_item(tr("location_study.request_construction.scale_only") % [str(factor)])
+				picker.set_item_metadata(pending, factor)
+				if chosen < 0 and is_equal_approx(factor, capacity_factor): picker.select(pending)
+				continue
+			var variant: Dictionary = found
 			if not variant.get("ok", false):
 				return variant
 			var index := picker.item_count
@@ -1101,11 +1239,16 @@ func request_construction() -> Dictionary:
 			if chosen < 0 and is_equal_approx(factor, capacity_factor): picker.select(index)
 		if chosen >= 0 and chosen < picker.item_count: picker.select(chosen)
 		return {"ok": true}
-	var initial_scales: Dictionary = refresh_scales.call(initial_purification, adopted)
-	if not initial_scales.get("ok", false):
-		dialog.queue_free()
-		_show_error(initial_scales)
-		return initial_scales
+	var refresh_scales := func(purification_cfg: Variant, sw_cfg: Variant) -> Dictionary:
+		return fill_scales.call(func(factor: float) -> Variant: return SandboxWorkspace.quote(scale_request.call(factor, purification_cfg, sw_cfg)))
+	if background:
+		fill_scales.call(func(_factor: float) -> Variant: return null)
+	else:
+		var initial_scales: Dictionary = refresh_scales.call(initial_purification, adopted)
+		if not initial_scales.get("ok", false):
+			dialog.queue_free()
+			_show_error(initial_scales)
+			return initial_scales
 	# OPS1: the water intake, below the scale (the quote for the chosen scale).
 	var intake_heading := View.label(tr("factory_operation.intake.heading"), "SectionTitle")
 	content.add_child(intake_heading)
@@ -1117,6 +1260,9 @@ func request_construction() -> Dictionary:
 	var intake_warning_label := View.label("", "WarningLabel", true)
 	intake_warning_label.name = "FactoryIntakeNote"
 	content.add_child(intake_warning_label)
+	# UI3: the intakes come with the first quote.
+	intake_heading.visible = not background
+	intakes.visible = not background
 	var sw_panel := {}
 	var sw_quote_label: Label = null
 	var sw_unanalysed_label: Label = null
@@ -1294,22 +1440,82 @@ func request_construction() -> Dictionary:
 		else:
 			dialog.dialog_text = _construction_text(item, construction_quote) + tr("location_study.request_construction.dialog_text") + ContactorPicker.design_text(adopted.get("contactor")) + "\n" + preheater_line() + tr("location_study.request_construction.dialog_text_2") + ContactorPicker.design_text(adopted.absorber.get("contactor"))
 			message.text = dialog.dialog_text + "\n" + recovery_value.text + "\n" + preheater_prediction.text
+	# UI3: the window's quotes off the main thread, one set at a time. Inputs
+	# changed while a set is calculated start the newest set when it is done
+	# (the older results are discarded). The first set's failure closes the
+	# window with the error, as the synchronous opening did.
+	var jobs := {"batch": null, "again": false, "again_scales": false, "first": true, "scales": false}
+	var computing_quote := func() -> void:
+		dialog.get_ok_button().disabled = true
+		initial_investment.visible = true
+		initial_investment.text = tr("location_study.investment.computing")
+		insufficient.visible = false
+	var start_quotes := func(with_scales: bool, purification_cfg: Variant, sw_cfg: Variant) -> void:
+		var running: RefCounted = jobs.batch
+		if running != null and not running.done:
+			jobs.again = true
+			jobs.again_scales = jobs.again_scales or with_scales
+			return
+		var requests: Array = []
+		if with_scales:
+			for factor: float in CAPACITY_FACTORS: requests.append(scale_request.call(factor, purification_cfg, sw_cfg))
+		jobs.scales = with_scales
+		jobs.batch = quote_intake_batch(selected_id, capacity_factor, current_purification.call(), current_saltworks.call(), requests)
+		computing_quote.call()
+	var poll_quotes := func() -> void:
+		var running: RefCounted = jobs.batch
+		if running == null or not running.poll(): return
+		jobs.batch = null
+		if jobs.again:
+			var with_scales: bool = jobs.again_scales
+			jobs.again = false
+			jobs.again_scales = false
+			start_quotes.call(with_scales, current_purification.call(), current_saltworks.call())
+			return
+		construction_quote = running.chain_result
+		if jobs.first and not construction_quote.get("ok", false):
+			_dialog_poll = Callable()
+			dialog.queue_free()
+			_show_error(construction_quote)
+			return
+		if jobs.scales:
+			var results: Array = running.results
+			var filled: Dictionary = fill_scales.call(func(factor: float) -> Variant: return results[CAPACITY_FACTORS.find(factor)])
+			if not filled.get("ok", false) and jobs.first:
+				_dialog_poll = Callable()
+				dialog.queue_free()
+				_show_error(filled)
+				return
+		jobs.first = false
+		show_quote.call()
 	var update_quote := func(index: int):
 		capacity_factor = float(picker.get_item_metadata(index))
+		if background:
+			start_quotes.call(false, null, null)
+			return
 		construction_quote = quote_intake(selected_id, capacity_factor, current_purification.call(), current_saltworks.call())
 		show_quote.call()
 	var update_intake := func(index: int):
 		intake_node = int(intakes.get_item_metadata(index))
+		if background:
+			start_quotes.call(false, null, null)
+			return
 		construction_quote = quote_intake(selected_id, capacity_factor, current_purification.call(), current_saltworks.call())
 		show_quote.call()
 	var update_purification := func() -> void:
 		sync_purification_labels.call()
 		var pur_cfg: Variant = current_purification.call()
+		if background:
+			start_quotes.call(true, pur_cfg, current_saltworks.call())
+			return
 		refresh_scales.call(pur_cfg, current_saltworks.call())
 		construction_quote = quote_intake(selected_id, capacity_factor, pur_cfg, current_saltworks.call())
 		show_quote.call()
 	update_saltworks_ref[0] = func() -> void:
 		var sw_cfg: Variant = current_saltworks.call()
+		if background:
+			start_quotes.call(true, current_purification.call(), sw_cfg)
+			return
 		refresh_scales.call(current_purification.call(), sw_cfg)
 		construction_quote = quote_intake(selected_id, capacity_factor, current_purification.call(), sw_cfg)
 		show_quote.call()
@@ -1320,7 +1526,14 @@ func request_construction() -> Dictionary:
 		purification_method.item_selected.connect(func(_index): update_purification.call())
 		for spin: SpinBox in [lime_ratio_spin, soda_ratio_spin, settling_spin]:
 			spin.value_changed.connect(func(_val): update_purification.call())
-	update_quote.call(picker.selected)
+	if background:
+		# The opening's design factors are those of the synchronous opening
+		# (the initial purification and conditions).
+		capacity_factor = float(picker.get_item_metadata(picker.selected))
+		start_quotes.call(true, initial_purification, adopted)
+		_dialog_poll = poll_quotes
+	else:
+		update_quote.call(picker.selected)
 	dialog.get_ok_button().text = tr("location_study.build_details.button")
 	dialog.get_cancel_button().text = tr("location_study.request_construction.button")
 	View.style_dialog(dialog, theme)
@@ -1333,11 +1546,22 @@ func request_construction() -> Dictionary:
 		if built.get("ok", false):
 			status.text = tr("location_study.request_construction.status_text") % [_route_name(item), int(built.get("start_day", SandboxWorkspace.state().day + 1))]
 		else: _show_error(built)
+		_close_dialog_quotes(jobs)
 		dialog.queue_free())
-	dialog.canceled.connect(dialog.queue_free)
+	dialog.canceled.connect(func():
+		_close_dialog_quotes(jobs)
+		dialog.queue_free())
 	add_child(dialog)
 	dialog.popup_centered(Vector2i(760, 680) if (lead or sw) else (Vector2i(680, 680) if solvay_purification else Vector2i(640, 600)))
 	return quote
+
+## UI3: the confirmation window closed: its quotes still calculated are
+## discarded.
+func _close_dialog_quotes(jobs: Dictionary) -> void:
+	_dialog_poll = Callable()
+	var running: RefCounted = jobs.get("batch")
+	if running != null: running.cancel()
+	jobs.batch = null
 
 func _construction_text(item: Dictionary, quote: Dictionary) -> String:
 	var sources: Dictionary = {}

@@ -361,6 +361,9 @@ impl EconomySession {
         x_m: i64,
         z_m: i64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         let n = match region_arg(region) {
             Ok(n) => n,
             Err(e) => return response(Err(e)),
@@ -474,56 +477,20 @@ impl EconomySession {
         notebook: Gd<NotebookSession>,
         intake: i64,
     ) -> VarDictionary {
-        let (n, intake) = match (region_arg(region), intake_arg(intake)) {
-            (Ok(n), Ok(intake)) => (n, intake),
-            (Err(e), _) | (_, Err(e)) => return response(Err(e)),
-        };
-        let (purification, dissolved_salt) =
-            match purification::parse_settings_and_salt(&purification_json.to_string()) {
-                Ok(parsed) => parsed,
-                Err(e) => return response(Err(e)),
-            };
-        if n == HOME_REGION {
-            return self.quote_known_with_purification_salt(
-                world,
+        response(
+            self.factory_quote_job(
+                &world,
+                region,
                 candidate,
-                method,
-                conditions_json,
-                purification,
-                dissolved_salt,
+                &method.to_string(),
+                &conditions_json.to_string(),
+                &purification_json.to_string(),
                 capacity_factor,
-                notebook,
+                &notebook,
                 intake,
-            );
-        }
-        response((|| {
-            let (route, settings) =
-                factory_conditions(&method.to_string(), &conditions_json.to_string())?;
-            let conditions = settings
-                .ammonia_recovery_conditions
-                .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
-            let (quote, region) = self.region_factory_quote(
-                n,
-                candidate,
-                route,
-                settings,
-                capacity_factor,
-                intake,
-                purification,
-                dissolved_salt,
-            )?;
-            let mut value = known_factory_quote(
-                &quote,
-                self.live()?.economy.player_view().day,
-                crate::industry_session::known_recovery_prediction(
-                    notebook.bind().notebook(),
-                    &conditions,
-                ),
-                &region,
-            );
-            value["region"] = json!(n);
-            Ok(value)
-        })())
+            )
+            .and_then(|job| job()),
+        )
     }
 
     #[func]
@@ -536,6 +503,9 @@ impl EconomySession {
         conditions_json: GString,
         capacity_factor: f64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         self.build_factory_intake_in(
             world,
             region,
@@ -561,6 +531,9 @@ impl EconomySession {
         capacity_factor: f64,
         intake: i64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         self.build_factory_purification_in(
             world,
             region,
@@ -587,6 +560,9 @@ impl EconomySession {
         capacity_factor: f64,
         intake: i64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         let (n, intake) = match (region_arg(region), intake_arg(intake)) {
             (Ok(n), Ok(intake)) => (n, intake),
             (Err(e), _) | (_, Err(e)) => return response(Err(e)),
@@ -633,6 +609,9 @@ impl EconomySession {
         region: i64,
         factory: i64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         self.factory_command(world, region, factory, false)
     }
 
@@ -645,6 +624,9 @@ impl EconomySession {
         region: i64,
         factory: i64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         self.factory_command(world, region, factory, true)
     }
 
@@ -697,6 +679,9 @@ impl EconomySession {
         recovery: f64,
         capacity_factor: f64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         let n = match region_arg(region) {
             Ok(n) => n,
             Err(e) => return response(Err(e)),
@@ -831,10 +816,16 @@ impl EconomySession {
     }
     #[func]
     fn sell_market_component_in(&mut self, region: i64, component: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         self.region_sale(region, component, false)
     }
     #[func]
     fn sell_export_component_in(&mut self, region: i64, component: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         self.region_sale(region, component, true)
     }
 
@@ -851,6 +842,9 @@ impl EconomySession {
         vessel: GString,
         region: i64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         let n = match region_arg(region) {
             Ok(n) => n,
             Err(e) => return response(Err(e)),
@@ -1039,6 +1033,9 @@ impl EconomySession {
         from: i64,
         to: i64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         self.build_line_with(world, region, kind, cargo, from, to, None)
     }
 
@@ -1054,6 +1051,9 @@ impl EconomySession {
         to: i64,
         diameter_mm: i64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         self.build_line_with(
             world,
             region,
@@ -1143,6 +1143,9 @@ impl EconomySession {
     /// way uses it.
     #[func]
     fn remove_line_in(&mut self, world: Gd<WorldSession>, region: i64, line: i64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         use super::transport::*;
         line_response((|| {
             let n = region_arg(region)?;
@@ -1292,6 +1295,70 @@ impl EconomySession {
             result["state"] = self.live()?.view()?;
             Ok(result)
         })())
+    }
+}
+
+impl EconomySession {
+    /// UI3: `quote_factory_purification_in` as a job (`home_quote_job`).
+    #[allow(clippy::too_many_arguments)] // The known quote inputs plus purification and intake.
+    pub(crate) fn factory_quote_job(
+        &self,
+        world: &Gd<WorldSession>,
+        region: i64,
+        candidate: i64,
+        method: &str,
+        conditions_json: &str,
+        purification_json: &str,
+        capacity_factor: f64,
+        notebook: &Gd<NotebookSession>,
+        intake: i64,
+    ) -> Result<super::background::Job, String> {
+        let (n, intake) = (region_arg(region)?, intake_arg(intake)?);
+        let (purification, dissolved_salt) =
+            purification::parse_settings_and_salt(purification_json)?;
+        if n == HOME_REGION {
+            return self.home_quote_job(
+                world,
+                candidate,
+                method,
+                conditions_json,
+                purification,
+                dissolved_salt,
+                capacity_factor,
+                notebook,
+                intake,
+            );
+        }
+        let (route, settings) = factory_conditions(method, conditions_json)?;
+        let conditions = settings
+            .ammonia_recovery_conditions
+            .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
+        self.factory_site(n)?;
+        let planet = self.planet_ref()?.clone();
+        let day = self.live()?.economy.player_view().day;
+        let prediction = crate::industry_session::known_recovery_prediction(
+            notebook.bind().notebook(),
+            &conditions,
+        );
+        Ok(Box::new(move || {
+            let quote = planet
+                .quote_factory_known_with_salt(
+                    n,
+                    NodeId(u32::try_from(candidate).map_err(err)?),
+                    route,
+                    settings,
+                    chemifacta_economy::regional::FactorySize::Pilot,
+                    capacity_factor,
+                    intake,
+                    purification,
+                    dissolved_salt,
+                )
+                .map_err(planet_error)?;
+            let region = planet.region(n).map_err(planet_error)?.region().clone();
+            let mut value = known_factory_quote(&quote, day, prediction, &region);
+            value["region"] = json!(n);
+            Ok(value)
+        }))
     }
 }
 

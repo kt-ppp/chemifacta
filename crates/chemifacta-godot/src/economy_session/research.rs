@@ -128,7 +128,7 @@ fn research_response(r: Result<Value, ResearchFailure>) -> VarDictionary {
     }
 }
 
-enum ResearchFailure {
+pub(crate) enum ResearchFailure {
     Refused(&'static str),
     Other(String),
 }
@@ -152,6 +152,20 @@ impl From<ResearchError> for ResearchFailure {
             None => Self::Other(e.to_string()),
         }
     }
+}
+
+/// `research_estimate`'s result on `state`.
+fn estimate_view(state: &State, draft: &JobDraft) -> Result<Value, ResearchFailure> {
+    let research = state
+        .research_work
+        .as_ref()
+        .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
+    let (estimate, cost) = research.estimate(draft, &state.economy)?;
+    Ok(
+        json!({"ok": true, "timing": estimate.timing, "days": estimate.days,
+        "result_day": research.work.day() + estimate.days, "cost": cost,
+        "after_pending_work": estimate.after_pending_work, "minimum": estimate.minimum}),
+    )
 }
 
 fn parse_draft(input: &GString) -> Result<JobDraft, String> {
@@ -194,6 +208,9 @@ impl EconomySession {
     /// moved, never copied.
     #[func]
     fn research_deposit(&mut self, mut lab: Gd<LabSession>) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         research_response((|| {
             let artifact = lab
                 .bind()
@@ -218,24 +235,116 @@ impl EconomySession {
     /// the day of the result and the price of the materials to buy.
     #[func]
     fn research_estimate(&self, draft_json: GString) -> VarDictionary {
-        research_response((|| {
-            let draft = parse_draft(&draft_json)?;
-            let state = self.live()?;
-            let research = state
-                .research_work
-                .as_ref()
-                .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
-            let (estimate, cost) = research.estimate(&draft, &state.economy)?;
-            Ok(
-                json!({"ok": true, "timing": estimate.timing, "days": estimate.days,
-                "result_day": research.work.day() + estimate.days, "cost": cost,
-                "after_pending_work": estimate.after_pending_work, "minimum": estimate.minimum}),
+        research_response((|| estimate_view(self.live()?, &parse_draft(&draft_json)?))())
+    }
+    /// UI3: `research_estimate` off the main thread. A newer draft replaces
+    /// the one still estimated (its result is discarded).
+    /// `poll_research_estimate` returns exactly what `research_estimate`
+    /// would have returned. Changes nothing.
+    #[func]
+    fn start_research_estimate(&mut self, draft_json: GString) -> VarDictionary {
+        self.estimating = None;
+        let work = match (|| {
+            Ok::<_, ResearchFailure>((self.live()?.clone(), parse_draft(&draft_json)?))
+        })() {
+            Ok((state, draft)) => crate::background::Background::spawn("estimate", move || {
+                estimate_view(&state, &draft)
+            }),
+            Err(e) => Ok(crate::background::Background::ready(Err(e))),
+        };
+        match work {
+            Ok(work) => {
+                self.estimating = Some(work);
+                dictionary(json!({"ok": true}))
+            }
+            Err(e) => response(Err(e)),
+        }
+    }
+    #[func]
+    fn poll_research_estimate(&mut self) -> VarDictionary {
+        let Some(work) = self.estimating.as_mut() else {
+            return response(Err(crate::translation::source(
+                "RUST_PROCESS_ERROR_WORKER_MISSING",
             )
-        })())
+            .into()));
+        };
+        match work.poll() {
+            None => dictionary(json!({"ok": true, "pending": true})),
+            Some(result) => {
+                self.estimating = None;
+                research_response(result.map_err(ResearchFailure::Other).and_then(|r| r))
+            }
+        }
+    }
+    /// UI3: the start of a request (`research_enqueue`) prepared off the
+    /// main thread: the procedure is carried out there on a copy (the work's
+    /// plan memo keeps it), then `poll_research_enqueue` requests it on the
+    /// institution as it is (the same plan, at once) and returns exactly what
+    /// `research_enqueue` returns. Refused while a day is calculated; the
+    /// clock starts no day while a request is prepared (`research_preparing`).
+    #[func]
+    fn start_research_enqueue(&mut self, draft_json: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        if self.preparing.is_some() {
+            return response(Err(
+                crate::translation::source("RUST_PROCESS_ERROR_BUSY").into()
+            ));
+        }
+        let copy = parse_draft(&draft_json)
+            .ok()
+            .and_then(|draft| Some((self.live().ok()?.research_work.clone()?, draft)));
+        let work = match copy {
+            Some((research, draft)) => crate::background::Background::spawn("request", move || {
+                // Only the plan is wanted (kept by the memo); the refusals
+                // come from the request itself.
+                let _ = research.work.estimate(&draft);
+            }),
+            None => Ok(crate::background::Background::ready(())),
+        };
+        match work {
+            Ok(work) => {
+                self.preparing = Some((work, draft_json));
+                dictionary(json!({"ok": true}))
+            }
+            Err(e) => response(Err(e)),
+        }
+    }
+    /// Pending while the start is prepared (and while a day is calculated);
+    /// then the request's result (once).
+    #[func]
+    fn poll_research_enqueue(&mut self) -> VarDictionary {
+        let Some((work, _)) = self.preparing.as_mut() else {
+            return response(Err(crate::translation::source(
+                "RUST_PROCESS_ERROR_WORKER_MISSING",
+            )
+            .into()));
+        };
+        if !work.is_finished() || self.advancing.is_some() {
+            return dictionary(json!({"ok": true, "pending": true}));
+        }
+        let Some((mut work, draft_json)) = self.preparing.take() else {
+            return response(Err(
+                crate::translation::source("RUST_COMMON_ERROR_DATA").into()
+            ));
+        };
+        if let Some(Err(e)) = work.poll() {
+            return response(Err(e));
+        }
+        self.research_enqueue(draft_json)
+    }
+    /// Whether a request's start is being prepared (the clock waits).
+    #[func]
+    fn research_preparing(&self) -> bool {
+        self.preparing.is_some()
     }
     /// Queue a job (`JobDraft` JSON); it starts at once if its bench is free.
     #[func]
     fn research_enqueue(&mut self, draft_json: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         research_response((|| {
             let draft = parse_draft(&draft_json)?;
             let mut next = self.live()?.clone();
@@ -262,6 +371,9 @@ impl EconomySession {
         target: i64,
         position: i64,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         research_response((|| {
             let mut next = self.live()?.clone();
             next.ensure_research()?;
@@ -330,6 +442,9 @@ impl EconomySession {
     }
     #[func]
     fn research_transport(&mut self, specimen: i64, laboratory: i64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         research_response((|| {
             let id = u64::try_from(specimen).map_err(err)?;
             let lab = u64::try_from(laboratory).map_err(err)?;
@@ -451,6 +566,9 @@ impl EconomySession {
     /// session is material again (to deliver an order from it).
     #[func]
     fn research_checkout(&mut self, mut lab: Gd<LabSession>) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         research_response((|| {
             let Some(id) = lab.bind().view_of() else {
                 return Ok(json!({"ok": true, "specimen": 0}));
@@ -504,6 +622,9 @@ impl EconomySession {
         afters_json: GString,
         action: GString,
     ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         research_response((|| {
             let lab = u64::try_from(laboratory).map_err(err)?;
             let work = panel_work(&panel, &before, &afters_json, &action)?;
@@ -567,6 +688,9 @@ impl EconomySession {
     /// delivered `after`, or `before` when nothing was done).
     #[func]
     fn research_confirm_delivery(&mut self, job: i64, current: GString) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         research_response((|| {
             let job = u64::try_from(job).map_err(err)?;
             let mut next = self.live()?.clone();
@@ -591,6 +715,9 @@ impl EconomySession {
     /// for), with the laboratory and bench to name. Not saved.
     #[func]
     fn research_notices(&mut self) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         response((|| {
             let notices = self.live_mut()?.research_mut()?.work.take_notices();
             Ok(json!({"ok": true, "notices": notices}))
@@ -600,6 +727,9 @@ impl EconomySession {
     /// each day). Both are committed together or not at all.
     #[func]
     fn research_publish(&mut self, mut notebook: Gd<NotebookSession>) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
         research_response((|| {
             let mut next = self.live()?.clone();
             let mut note = notebook.bind().recovery_notebook().clone();
