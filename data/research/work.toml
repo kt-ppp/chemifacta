@@ -1,0 +1,39 @@
+# RT1 D1-D7, 2026-11-20. Provisional game settings, not historical wages.
+schema = 1
+classification = "game_simplification"
+source = "docs/research/RT1a.md section 1, coordinator decisions D1-D7"
+central_benches = 2
+central_researchers = 2
+station_benches = 1
+station_researchers = 1
+daily_wage = 100
+bench_cost = 3000
+instruments_per_bench = 7
+maximum_benches = 64
+maximum_researchers = 128
+maximum_jobs = 1024
+maximum_operations = 5000
+
+[material_prices]
+# Provisional research-only missing reagent price, silver per mol; not an
+# assertion about historical lime prices. All other prices use EconomyConfig.
+"Ca(OH)2" = 1.0
+"Ba(OH)2" = 50.0
+# Coal-equivalent proxy, J of delivered heat per kg, including efficiency.
+fuel_effective_j_per_kg = 20000000.0
+
+[time]
+classification = "provisional"
+source = "docs/research/RT1a.md section 4.1; uncalibrated handling and throughput estimates"
+prepare_seconds = 1800.0
+cleanup_seconds = 1200.0
+handling_seconds = 60.0
+analysis_seconds = 900.0
+filter_setup_seconds = 300.0
+filter_kg_per_second = 0.001
+effective_power_w = 500.0
+drying_confirmation_seconds = 3600.0
+# First-order, well-mixed single-volume response: 3 tau ~= 95% approach.
+# Not a validated response model for an arbitrary flowsheet.
+pilot_response_coefficient = 3.0
+pilot_response_source = "first-order single well-mixed volume; coefficient 3 is provisional; RT1a section 4.1"

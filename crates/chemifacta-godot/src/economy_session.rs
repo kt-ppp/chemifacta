@@ -25,12 +25,18 @@ pub(crate) mod limestone;
 pub(crate) mod mines;
 pub(crate) mod purification;
 pub(crate) mod regions;
+pub(crate) mod research;
 pub(crate) mod salt;
 pub(crate) mod transport;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct State {
+    /// RT1 uses its own versioned field; LEDGER1b owns the archive header.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    research_work: Option<chemifacta_economy::research::ResearchRuntime>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    research_note_links: BTreeMap<RecordId, RecordId>,
     /// NAME1: presentation metadata; absent at the default to preserve old bytes.
     #[serde(default, skip_serializing_if = "InstitutionName::is_default")]
     institution_name: InstitutionName,
@@ -178,6 +184,10 @@ fn is_false(value: &bool) -> bool {
 impl State {
     fn new(seed: u64) -> Result<Self, String> {
         Ok(Self {
+            research_work: Some(
+                chemifacta_economy::research::ResearchRuntime::new(1, seed).map_err(err)?,
+            ),
+            research_note_links: BTreeMap::new(),
             institution_name: InstitutionName::default(),
             version: 2,
             economy: Economy::new(seed).map_err(econ_error)?,
@@ -280,6 +290,9 @@ impl State {
         }
         self.economy.validate().map_err(econ_error)?;
         let current_day = self.economy.player_view().day;
+        if let Some(research) = &self.research_work {
+            research.validate(current_day).map_err(err)?;
+        }
         // OPS1: reason codes describe a simulated day of a planet region.
         if self.factory_days.iter().any(|(&n, days)| {
             n == 0
@@ -762,6 +775,7 @@ impl EconomySession {
                 next.logistics_json =
                     Some(String::from_utf8(transport.save_json().map_err(err)?).map_err(err)?);
             }
+            next.advance_research(None)?;
             let result = json!({"ok":true,"produced":produced,"state":next.view()?});
             self.state = Some(next);
             Ok(result)
@@ -1551,6 +1565,15 @@ impl EconomySession {
             if next.economy.player_view().day != snapshot.region.truth().day() + 1 {
                 return Err(crate::translation::source("RUST_ECONOMY_ERROR_LOGISTICS_DAY").into());
             }
+            // Factories, freight and environment have committed into candidates.
+            // Research then consumes/publishes and starts each bench's next job.
+            next.advance_research(Some(&planet))?;
+            planet
+                .with_region(HOME_REGION, |_, _, economy| {
+                    *economy = next.economy.clone();
+                    Ok(())
+                })
+                .map_err(planet_error)?;
             world.bind_mut().replace_world(snapshot);
             self.state = Some(next);
             self.regional = Some(runtime);
@@ -1708,10 +1731,11 @@ impl EconomySession {
             if input.len() > 128 * 1024 * 1024 {
                 return Err(crate::translation::source("RUST_COMMON_ERROR_SAVE_LIMIT").into());
             }
-            let next: State = serde_json::from_str(&input).map_err(|_| {
+            let mut next: State = serde_json::from_str(&input).map_err(|_| {
                 crate::translation::source("RUST_ECONOMY_ERROR_SAVE_FORMAT").to_string()
             })?;
             next.validate()?;
+            next.ensure_research()?;
             let view = next.view()?;
             self.state = Some(next);
             self.regional = None;
@@ -1958,6 +1982,7 @@ impl EconomySession {
         snapshot.region = region;
         snapshot.validate_samples()?;
         next.economy = economy;
+        next.sync_research_laboratories(&planet)?;
         next.validate()?;
         world.bind_mut().replace_world(snapshot);
         self.state = Some(next);
@@ -3045,6 +3070,9 @@ mod tests {
             .id;
         let runtime = RegionalIndustry::new(&mut region).unwrap();
         let mut state = State::new(9).unwrap();
+        // Legacy component fixture advances only its regional domain. RT1
+        // integration and migration are covered in research::tests.
+        state.research_work = None;
         state
             .economy
             .credit(LedgerCategory::Sale, 100_000_000, "OPS1 test capital")
@@ -3215,6 +3243,9 @@ mod tests {
             .id;
         let mut runtime = RegionalIndustry::new(&mut region).unwrap();
         let mut state = State::new(9).unwrap();
+        // Legacy component fixture advances only its regional domain. RT1
+        // integration and migration are covered in research::tests.
+        state.research_work = None;
         state
             .economy
             .credit(LedgerCategory::Sale, 100_000_000, "instrument test capital")
@@ -3782,6 +3813,9 @@ mod tests {
             .id;
 
         let mut state = State::new(9).unwrap();
+        // Legacy component fixture advances only its regional domain. RT1
+        // integration and migration are covered in research::tests.
+        state.research_work = None;
         state
             .economy
             .credit(LedgerCategory::Sale, 200_000_000, "PROC5c test capital")

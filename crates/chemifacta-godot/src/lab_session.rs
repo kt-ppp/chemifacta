@@ -496,6 +496,17 @@ impl LabSession {
         self.session.as_ref().map(Session::player_record)
     }
 
+    /// Unlike the notebook projection, physical custody requires the complete
+    /// replay, including setup and delivered-material conservation accounts.
+    pub(crate) fn research_record(&self) -> Option<ExperimentRecord> {
+        self.session.as_ref().map(|session| session.lab.record())
+    }
+
+    /// Move physical custody to RT1 after its complete candidate validates.
+    pub(crate) fn release_to_research(&mut self) {
+        self.session = None;
+    }
+
     pub(crate) fn live_session(&self) -> Option<&Session> {
         self.session.as_ref()
     }

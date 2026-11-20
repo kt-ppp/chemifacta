@@ -1304,6 +1304,8 @@ mod tests {
     /// A funded planet whose port (region 2) has a factory site.
     fn port_planet() -> (World, State) {
         let mut state = State::new(123).unwrap();
+        // Pre-RT1 save fixture: this helper advances the planet alone.
+        state.research_work = None;
         state
             .economy
             .credit(LedgerCategory::Sale, 100_000_000, "W3 test capital")

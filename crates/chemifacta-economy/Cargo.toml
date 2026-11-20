@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 chemifacta-core = { path = "../chemifacta-core" }
 chemifacta-lab = { path = "../chemifacta-lab" }
+chemifacta-research = { path = "../chemifacta-research" }
 chemifacta-challenge = { path = "../chemifacta-challenge" }
 chemifacta-process = { path = "../chemifacta-process" }
 chemifacta-world = { path = "../chemifacta-world" }
