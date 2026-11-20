@@ -484,7 +484,11 @@ impl Reaction {
     }
 
     /// Standard equilibrium constant (1 bar standard state).
-    pub fn equilibrium_constant(&self, thermo: &Thermochemistry, kelvin: f64) -> Result<f64, Error> {
+    pub fn equilibrium_constant(
+        &self,
+        thermo: &Thermochemistry,
+        kelvin: f64,
+    ) -> Result<f64, Error> {
         Ok((-self.delta_g(thermo, kelvin)? / (R * kelvin)).exp())
     }
 }
@@ -503,7 +507,12 @@ pub fn reaction_set() -> Vec<Reaction> {
     vec![
         Reaction {
             id: "hematite_to_magnetite_by_co",
-            terms: vec![(Hematite, -3.0), (CarbonMonoxide, -1.0), (Magnetite, 2.0), (CarbonDioxide, 1.0)],
+            terms: vec![
+                (Hematite, -3.0),
+                (CarbonMonoxide, -1.0),
+                (Magnetite, 2.0),
+                (CarbonDioxide, 1.0),
+            ],
         },
         Reaction {
             id: "magnetite_to_wustite_by_co",
@@ -516,7 +525,12 @@ pub fn reaction_set() -> Vec<Reaction> {
         },
         Reaction {
             id: "wustite_to_iron_by_co",
-            terms: vec![(Wustite, -1.0), (CarbonMonoxide, -1.0), (Iron, 0.947), (CarbonDioxide, 1.0)],
+            terms: vec![
+                (Wustite, -1.0),
+                (CarbonMonoxide, -1.0),
+                (Iron, 0.947),
+                (CarbonDioxide, 1.0),
+            ],
         },
         Reaction {
             id: "boudouard",
@@ -524,7 +538,12 @@ pub fn reaction_set() -> Vec<Reaction> {
         },
         Reaction {
             id: "wustite_to_iron_by_carbon",
-            terms: vec![(Wustite, -1.0), (Carbon, -1.0), (Iron, 0.947), (CarbonMonoxide, 1.0)],
+            terms: vec![
+                (Wustite, -1.0),
+                (Carbon, -1.0),
+                (Iron, 0.947),
+                (CarbonMonoxide, 1.0),
+            ],
         },
         Reaction {
             id: "calcite_decomposition",
@@ -544,11 +563,21 @@ pub fn reaction_set() -> Vec<Reaction> {
         },
         Reaction {
             id: "water_gas",
-            terms: vec![(Carbon, -1.0), (Steam, -1.0), (CarbonMonoxide, 1.0), (Hydrogen, 1.0)],
+            terms: vec![
+                (Carbon, -1.0),
+                (Steam, -1.0),
+                (CarbonMonoxide, 1.0),
+                (Hydrogen, 1.0),
+            ],
         },
         Reaction {
             id: "water_gas_shift",
-            terms: vec![(CarbonMonoxide, -1.0), (Steam, -1.0), (CarbonDioxide, 1.0), (Hydrogen, 1.0)],
+            terms: vec![
+                (CarbonMonoxide, -1.0),
+                (Steam, -1.0),
+                (CarbonDioxide, 1.0),
+                (Hydrogen, 1.0),
+            ],
         },
     ]
 }
@@ -560,15 +589,30 @@ pub fn fictive_ferrous_oxide_reactions() -> Vec<Reaction> {
     vec![
         Reaction {
             id: "magnetite_to_fictive_feo_by_co",
-            terms: vec![(Magnetite, -1.0), (CarbonMonoxide, -1.0), (FerrousOxide, 3.0), (CarbonDioxide, 1.0)],
+            terms: vec![
+                (Magnetite, -1.0),
+                (CarbonMonoxide, -1.0),
+                (FerrousOxide, 3.0),
+                (CarbonDioxide, 1.0),
+            ],
         },
         Reaction {
             id: "fictive_feo_to_iron_by_co",
-            terms: vec![(FerrousOxide, -1.0), (CarbonMonoxide, -1.0), (Iron, 1.0), (CarbonDioxide, 1.0)],
+            terms: vec![
+                (FerrousOxide, -1.0),
+                (CarbonMonoxide, -1.0),
+                (Iron, 1.0),
+                (CarbonDioxide, 1.0),
+            ],
         },
         Reaction {
             id: "fictive_feo_to_iron_by_carbon",
-            terms: vec![(FerrousOxide, -1.0), (Carbon, -1.0), (Iron, 1.0), (CarbonMonoxide, 1.0)],
+            terms: vec![
+                (FerrousOxide, -1.0),
+                (Carbon, -1.0),
+                (Iron, 1.0),
+                (CarbonMonoxide, 1.0),
+            ],
         },
     ]
 }

@@ -33,6 +33,9 @@ use crate::{
     model::*,
 };
 
+/// Component stoichiometry of an aqueous species: (components, water).
+type Stoichiometry = (Vec<(Comp, f64)>, f64);
+
 /// Manifest tag of the MET1b-1 apparatus (replay selects it).
 pub const MODEL_TAG: &str = "MET1b-1-metallurgy-lots-USGS-B2131-PHREEQC-iron-298.15K";
 
@@ -281,8 +284,12 @@ pub fn metallurgy_lab(seed: u64) -> Result<Lab, LabError> {
         .ok_or_else(|| LabError::Chemistry("standard coal".into()))?;
     bench.lots.insert(
         COAL.into(),
-        Lot::coal(&entry.analysis(retort::table_source()), COAL_STOCK_KG, &elements)
-            .map_err(met)?,
+        Lot::coal(
+            &entry.analysis(retort::table_source()),
+            COAL_STOCK_KG,
+            &elements,
+        )
+        .map_err(met)?,
     );
     let c_kg = chemifacta_core::metallurgy::lot::species_molar_mass(Species::Carbon, &elements)
         .map_err(met)?;
@@ -297,17 +304,24 @@ pub fn metallurgy_lab(seed: u64) -> Result<Lab, LabError> {
             }],
         ),
     );
-    let water = |m3: f64| amount("H2O", Phase::Liquid, m3 * 1000.0 / crate::chemistry::WATER_MOLAR_KG);
-    let mut vessel = |id: &str, kind, material, capacity_m3: f64, inventory: Vec<ChemicalAmount>| {
-        let mut spec = VesselSpec::beaker(capacity_m3);
-        spec.kind = kind;
-        spec.material = material;
-        spec.maximum_temperature_k = 373.15;
-        let mut v = Vessel::empty(spec);
-        v.inventory = inventory;
-        v.bath_k = Some(REFERENCE_K);
-        bench.vessels.insert(id.into(), v);
+    let water = |m3: f64| {
+        amount(
+            "H2O",
+            Phase::Liquid,
+            m3 * 1000.0 / crate::chemistry::WATER_MOLAR_KG,
+        )
     };
+    let mut vessel =
+        |id: &str, kind, material, capacity_m3: f64, inventory: Vec<ChemicalAmount>| {
+            let mut spec = VesselSpec::beaker(capacity_m3);
+            spec.kind = kind;
+            spec.material = material;
+            spec.maximum_temperature_k = 373.15;
+            let mut v = Vessel::empty(spec);
+            v.inventory = inventory;
+            v.bath_k = Some(REFERENCE_K);
+            bench.vessels.insert(id.into(), v);
+        };
     // Dilute-volume proxy: the acid's water volume is its stock volume.
     vessel(
         ACID,
@@ -331,19 +345,39 @@ pub fn metallurgy_lab(seed: u64) -> Result<Lab, LabError> {
         ],
     );
     for id in [BEAKER, FILTRATE, WASTE] {
-        vessel(id, VesselKind::Beaker, Material::Borosilicate, 6e-4, Vec::new());
+        vessel(
+            id,
+            VesselKind::Beaker,
+            Material::Borosilicate,
+            6e-4,
+            Vec::new(),
+        );
     }
     for id in [RESIDUE_PAPER, PRECIPITATE_PAPER] {
-        vessel(id, VesselKind::FilterPaper, Material::Paper, 1e-4, Vec::new());
+        vessel(
+            id,
+            VesselKind::FilterPaper,
+            Material::Paper,
+            1e-4,
+            Vec::new(),
+        );
     }
-    vessel(CRUCIBLE, VesselKind::Crucible, Material::Porcelain, 3e-5, Vec::new());
+    vessel(
+        CRUCIBLE,
+        VesselKind::Crucible,
+        Material::Porcelain,
+        3e-5,
+        Vec::new(),
+    );
     // Scenario instrument assumptions [provisional]: 0.1 mg balance.
-    bench
-        .instruments
-        .insert(BALANCE.into(), instrument(InstrumentKind::Balance, 1e-7, 1e-7));
-    bench
-        .instruments
-        .insert(PH_METER.into(), instrument(InstrumentKind::PhMeter, 0.01, 0.0));
+    bench.instruments.insert(
+        BALANCE.into(),
+        instrument(InstrumentKind::Balance, 1e-7, 1e-7),
+    );
+    bench.instruments.insert(
+        PH_METER.into(),
+        instrument(InstrumentKind::PhMeter, 0.01, 0.0),
+    );
     Lab::new_metallurgy(bench, seed)
 }
 
@@ -368,7 +402,9 @@ impl Lab {
         if self.metallurgy_mode {
             Ok(())
         } else {
-            Err(LabError::Invalid("use Lab::new_metallurgy for metallurgy apparatus".into()))
+            Err(LabError::Invalid(
+                "use Lab::new_metallurgy for metallurgy apparatus".into(),
+            ))
         }
     }
 
@@ -424,10 +460,12 @@ impl Lab {
                 rng,
             )?);
         }
-        r.warnings.push(Warning::Metallurgy(Box::new(MetallurgyEvaluation::Sample {
-            mass_kg,
-            duration_s: SAMPLING_S,
-        })));
+        r.warnings.push(Warning::Metallurgy(Box::new(
+            MetallurgyEvaluation::Sample {
+                mass_kg,
+                duration_s: SAMPLING_S,
+            },
+        )));
         self.advance(b, SAMPLING_S)
     }
 
@@ -478,8 +516,16 @@ impl Lab {
         )
         .map_err(met)?;
         let mut exchange = BTreeMap::new();
-        add(&mut exchange, "O", 2.0 * air_mol * reduction::AIR_OXYGEN_MOLE_FRACTION);
-        add(&mut exchange, "N", 2.0 * air_mol * (1.0 - reduction::AIR_OXYGEN_MOLE_FRACTION));
+        add(
+            &mut exchange,
+            "O",
+            2.0 * air_mol * reduction::AIR_OXYGEN_MOLE_FRACTION,
+        );
+        add(
+            &mut exchange,
+            "N",
+            2.0 * air_mol * (1.0 - reduction::AIR_OXYGEN_MOLE_FRACTION),
+        );
         for (s, n) in &result.off_gas_mol {
             for (e, a) in s.composition() {
                 add(&mut exchange, e, -a * n);
@@ -493,13 +539,15 @@ impl Lab {
         }
         r.warnings.push(Warning::InstantEquilibriumNoKinetics);
         let duration_s = FURNACE_HEAT_UP_S + settings.hold_s + COOLING_S;
-        r.warnings.push(Warning::Metallurgy(Box::new(MetallurgyEvaluation::Furnace {
-            settings: *settings,
-            air_mol,
-            result: Box::new(result),
-            duration_s,
-            atmosphere_exchange_mol: exchange,
-        })));
+        r.warnings.push(Warning::Metallurgy(Box::new(
+            MetallurgyEvaluation::Furnace {
+                settings: *settings,
+                air_mol,
+                result: Box::new(result),
+                duration_s,
+                atmosphere_exchange_mol: exchange,
+            },
+        )));
         self.advance(b, duration_s)
     }
 
@@ -524,10 +572,12 @@ impl Lab {
         }
         r.warnings.push(Warning::ReactionHeatUnevaluated);
         let duration_s = settings.program_seconds() + COOLING_S;
-        r.warnings.push(Warning::Metallurgy(Box::new(MetallurgyEvaluation::Retort {
-            result: Box::new(result),
-            duration_s,
-        })));
+        r.warnings.push(Warning::Metallurgy(Box::new(
+            MetallurgyEvaluation::Retort {
+                result: Box::new(result),
+                duration_s,
+            },
+        )));
         self.advance(b, duration_s)
     }
 
@@ -559,7 +609,8 @@ impl Lab {
         left.inventory.clear();
         for a in &stock.inventory {
             taken.push(amount(&a.formula, a.phase, a.mol * f));
-            left.inventory.push(amount(&a.formula, a.phase, a.mol * (1.0 - f)));
+            left.inventory
+                .push(amount(&a.formula, a.phase, a.mol * (1.0 - f)));
         }
         b.vessels.insert(acid.into(), left);
         let free_h: f64 = self
@@ -569,7 +620,9 @@ impl Lab {
             .0;
         let d = assay::digest(&lot, free_h).map_err(met)?;
         if d.fraction_dissolved < 1.0 {
-            return Err(LabError::Invalid("acid insufficient to digest the sample".into()));
+            return Err(LabError::Invalid(
+                "acid insufficient to digest the sample".into(),
+            ));
         }
         let mut inventory = taken;
         for (c, n) in &d.dissolved {
@@ -580,7 +633,9 @@ impl Lab {
             inventory.push(amount(s.formula(), Phase::Solid, *n));
         }
         let mut v = self.vessel(b, beaker)?.clone();
-        v.inventory = self.chemistry.normalize(&self.net_components(&inventory)?)?;
+        v.inventory = self
+            .chemistry
+            .normalize(&self.net_components(&inventory)?)?;
         v.equilibrium_ph = None;
         b.vessels.insert(beaker.into(), v);
         let mut exchange = BTreeMap::new();
@@ -588,18 +643,23 @@ impl Lab {
         add(&mut exchange, "C", -d.carbon_dioxide_mol);
         add(&mut exchange, "O", -2.0 * d.carbon_dioxide_mol);
         r.warnings.push(Warning::InstantEquilibriumNoKinetics);
-        r.warnings.push(Warning::Metallurgy(Box::new(MetallurgyEvaluation::Digestion {
-            digestion: d,
-            duration_s: seconds,
-            atmosphere_exchange_mol: exchange,
-        })));
+        r.warnings.push(Warning::Metallurgy(Box::new(
+            MetallurgyEvaluation::Digestion {
+                digestion: d,
+                duration_s: seconds,
+                atmosphere_exchange_mol: exchange,
+            },
+        )));
         self.iron_equilibrium(b, beaker, r)?;
         self.advance(b, seconds)
     }
 
     /// Net H+ (negative totals become hydroxide) so the inventory holds no
     /// negative amounts before speciation.
-    fn net_components(&self, inventory: &[ChemicalAmount]) -> Result<Vec<ChemicalAmount>, LabError> {
+    fn net_components(
+        &self,
+        inventory: &[ChemicalAmount],
+    ) -> Result<Vec<ChemicalAmount>, LabError> {
         let mut h = 0.0;
         let mut out = Vec::new();
         for a in inventory {
@@ -630,11 +690,17 @@ impl Lab {
                 ("OH-".to_owned(), Phase::Aqueous),
                 ("H2O".to_owned(), Phase::Liquid),
             ])
-            .filter_map(|(f, p)| merged.remove(&(f.clone(), format!("{p:?}"))).map(|n| amount(&f, p, n)))
+            .filter_map(|(f, p)| {
+                merged
+                    .remove(&(f.clone(), format!("{p:?}")))
+                    .map(|n| amount(&f, p, n))
+            })
             .filter(|a| a.mol != 0.0)
             .collect();
         if back.iter().any(|a| a.mol < 0.0) {
-            return Err(LabError::Invalid("not enough water for the reaction".into()));
+            return Err(LabError::Invalid(
+                "not enough water for the reaction".into(),
+            ));
         }
         Ok(back)
     }
@@ -651,7 +717,9 @@ impl Lab {
         self.metallurgy()?;
         nonnegative(seconds, "ignition time")?;
         if finite(temperature_k, "ignition temperature")? < assay::MINIMUM_IGNITION_K {
-            return Err(LabError::Invalid("too cool to ignite to constant mass".into()));
+            return Err(LabError::Invalid(
+                "too cool to ignite to constant mass".into(),
+            ));
         }
         let pot = self.vessel(b, crucible)?;
         if pot.spec.kind != VesselKind::Crucible || !pot.inventory.is_empty() {
@@ -659,7 +727,9 @@ impl Lab {
         }
         let p = self.vessel(b, paper)?.clone();
         if p.spec.kind != VesselKind::FilterPaper {
-            return Err(LabError::Invalid("ignite the solids on a filter paper".into()));
+            return Err(LabError::Invalid(
+                "ignite the solids on a filter paper".into(),
+            ));
         }
         let mix = self.chemistry.mixture(&p.inventory)?;
         let mut exchange = BTreeMap::new();
@@ -718,12 +788,14 @@ impl Lab {
         pot.inventory = self.chemistry.normalize(&out)?;
         b.vessels.insert(crucible.into(), pot);
         let duration_s = seconds + COOLING_S;
-        r.warnings.push(Warning::Metallurgy(Box::new(MetallurgyEvaluation::Ignition {
-            ferric_hydroxide_mol: ferric,
-            temperature_k,
-            duration_s,
-            atmosphere_exchange_mol: exchange,
-        })));
+        r.warnings.push(Warning::Metallurgy(Box::new(
+            MetallurgyEvaluation::Ignition {
+                ferric_hydroxide_mol: ferric,
+                temperature_k,
+                duration_s,
+                atmosphere_exchange_mol: exchange,
+            },
+        )));
         self.advance(b, duration_s)
     }
 
@@ -758,7 +830,10 @@ impl Lab {
         if i.kind != InstrumentKind::Balance {
             return Err(LabError::Invalid("weighings need a balance".into()));
         }
-        if !(residue_kg.is_finite() && residue_kg >= 0.0 && sample_kg.is_finite() && sample_kg > 0.0)
+        if !(residue_kg.is_finite()
+            && residue_kg >= 0.0
+            && sample_kg.is_finite()
+            && sample_kg > 0.0)
         {
             return Err(LabError::Invalid("weighings must be positive".into()));
         }
@@ -855,7 +930,7 @@ impl Lab {
     fn iron_species(
         &self,
         model: &assay::IronAqueousModel,
-    ) -> Result<BTreeMap<CoreSpecies, (Vec<(Comp, f64)>, f64)>, LabError> {
+    ) -> Result<BTreeMap<CoreSpecies, Stoichiometry>, LabError> {
         let mut out = BTreeMap::new();
         for f in model.aqueous_formulas() {
             let (nu, w) = model
@@ -867,10 +942,8 @@ impl Lab {
             .decompose("Fe(OH)3", "s")
             .ok_or_else(|| LabError::Chemistry("Fe(OH)3".into()))?;
         out.insert(self.chemistry.species("Fe(OH)3", Phase::Solid)?, (nu, w));
-        for f in ["OH-"] {
-            out.entry(self.chemistry.species(f, Phase::Aqueous)?)
-                .or_insert((vec![(Comp::H, -1.0)], 1.0));
-        }
+        out.entry(self.chemistry.species("OH-", Phase::Aqueous)?)
+            .or_insert((vec![(Comp::H, -1.0)], 1.0));
         Ok(out)
     }
 }
@@ -963,6 +1036,9 @@ mod tests {
             seconds: 1200.0,
         };
         assert_eq!(operation_seconds(&op), Some(1200.0));
-        assert_eq!(operation_seconds(&Operation::Mix { vessel: "x".into() }), None);
+        assert_eq!(
+            operation_seconds(&Operation::Mix { vessel: "x".into() }),
+            None
+        );
     }
 }

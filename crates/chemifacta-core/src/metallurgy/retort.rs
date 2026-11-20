@@ -206,13 +206,15 @@ pub fn carbonize(
 ) -> Result<Carbonization, Error> {
     settings.validate()?;
     lot.validate(elements)?;
-    let analysis = lot
-        .coal_analysis
-        .as_ref()
-        .ok_or(Error::Range("no carbonization table entry for this material"))?;
+    let analysis = lot.coal_analysis.as_ref().ok_or(Error::Range(
+        "no carbonization table entry for this material",
+    ))?;
     let entry = table()?
         .iter()
-        .find(|e| e.analysis(table_source()).matches(analysis, SAMPLE_TOLERANCE))
+        .find(|e| {
+            e.analysis(table_source())
+                .matches(analysis, SAMPLE_TOLERANCE)
+        })
         .ok_or(Error::Range("no carbonization table entry for this coal"))?;
     let c = &entry.conditions;
     let source_rate = (c.final_temperature_k - REFERENCE_K) / c.heat_up_minutes;
@@ -222,7 +224,9 @@ pub fn carbonize(
         || settings.pressure_pa < c.pressure_pa_min * 0.5
         || settings.pressure_pa > c.pressure_pa_max
     {
-        return Err(Error::Range("no carbonization table entry for this program"));
+        return Err(Error::Range(
+            "no carbonization table entry for this program",
+        ));
     }
     let mass_kg = lot.mass_kg(elements)?;
     if !(CHARGE_RANGE_KG[0]..=CHARGE_RANGE_KG[1]).contains(&mass_kg) {
@@ -234,7 +238,9 @@ pub fn carbonize(
     let actual = lot.element_mol(elements)?;
     for (e, n) in &same {
         if (actual.get(e).copied().unwrap_or(0.0) - n).abs() > 1e-9 * n.max(1e-12) + 1e-15 {
-            return Err(Error::Range("lot composition differs from its reported analysis"));
+            return Err(Error::Range(
+                "lot composition differs from its reported analysis",
+            ));
         }
     }
     let basis = mass_kg / 0.1; // per 100 g air-dried coal
@@ -263,7 +269,11 @@ pub fn carbonize(
         ("substance.hydrogen", "H2", vol(g.hydrogen)),
         ("substance.methane", "CH4", vol(g.paraffins) * (2.0 - n)),
         ("substance.ethane", "C2H6", vol(g.paraffins) * (n - 1.0)),
-        ("substance.ethylene", "C2H4", vol(g.unsaturated_hydrocarbons)),
+        (
+            "substance.ethylene",
+            "C2H4",
+            vol(g.unsaturated_hydrocarbons),
+        ),
         ("species.legacy_032", "NH3", lump * x_nh3),
         ("substance.hydrogen_sulfide", "H2S", lump * (1.0 - x_nh3)),
     ];
@@ -280,8 +290,7 @@ pub fn carbonize(
             .collect(),
     );
     let water_kg_per_mol = super::lot::molar_mass("H2O", elements)?;
-    let mut water_mol =
-        (a.moisture + r.water_of_decomposition) * 1e-3 * basis / water_kg_per_mol;
+    let mut water_mol = (a.moisture + r.water_of_decomposition) * 1e-3 * basis / water_kg_per_mol;
     let residue_kg = (100.0 - a.moisture - r.total_volatile_without_moisture) * 1e-3 * basis;
     let ash_kg = a.ash * 1e-3 * basis;
     let coke_carbon_mol = (residue_kg - ash_kg) / atomic("C")?;
@@ -331,7 +340,9 @@ pub fn carbonize(
     let mut tar_kg = 0.0;
     for (e, v) in &remainder {
         if *v < -1e-12 * scale {
-            return Err(Error::Balance(format!("{e} would be negative in tar and loss")));
+            return Err(Error::Balance(format!(
+                "{e} would be negative in tar and loss"
+            )));
         }
         let kg = v.max(0.0) * atomic(e)?;
         tar_kg += kg;

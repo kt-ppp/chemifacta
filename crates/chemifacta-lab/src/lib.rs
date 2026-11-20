@@ -868,8 +868,12 @@ impl Lab {
                 residue_kg,
                 sample_kg,
             } => {
-                r.measurements
-                    .push(self.calculate_iron_fraction(b, balance, *residue_kg, *sample_kg)?);
+                r.measurements.push(self.calculate_iron_fraction(
+                    b,
+                    balance,
+                    *residue_kg,
+                    *sample_kg,
+                )?);
             }
             Operation::ConfigureEquilibrium { vessel, settings } => {
                 if !self.brine_mode {

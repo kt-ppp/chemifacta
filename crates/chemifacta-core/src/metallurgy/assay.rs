@@ -151,7 +151,12 @@ pub fn model() -> Result<&'static IronAqueousModel, Error> {
                 if (charge - f64::from(s.charge)).abs() > 1e-12 {
                     return Err(format!("{}: charge", s.id));
                 }
-                provenance.push((s.id.clone(), s.first_line, s.last_line, s.source_reaction.clone()));
+                provenance.push((
+                    s.id.clone(),
+                    s.first_line,
+                    s.last_line,
+                    s.source_reaction.clone(),
+                ));
                 products.push(Product {
                     formula: s.formula.clone(),
                     charge,
@@ -166,7 +171,12 @@ pub fn model() -> Result<&'static IronAqueousModel, Error> {
                 .find(|p| p.id == "ferric_hydroxide_amorphous" && p.formula == "Fe(OH)3")
                 .ok_or("Fe(OH)3(a) missing")?;
             for p in &d.phases {
-                provenance.push((p.id.clone(), p.first_line, p.last_line, p.source_reaction.clone()));
+                provenance.push((
+                    p.id.clone(),
+                    p.first_line,
+                    p.last_line,
+                    p.source_reaction.clone(),
+                ));
             }
             Ok(IronAqueousModel {
                 products,
@@ -479,7 +489,11 @@ pub fn digest(sample: &Lot, acid_h_mol: f64) -> Result<Digestion, Error> {
             }
         }
     }
-    let fraction = if demand > acid_h_mol { acid_h_mol / demand } else { 1.0 };
+    let fraction = if demand > acid_h_mol {
+        acid_h_mol / demand
+    } else {
+        1.0
+    };
     let mut out = Digestion {
         dissolved: BTreeMap::new(),
         water_formed_mol: 0.0,

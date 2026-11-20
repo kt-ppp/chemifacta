@@ -76,7 +76,10 @@ pub fn equilibrate_excluding(
     pressure_pa: f64,
     excluded: &[Species],
 ) -> Result<Equilibrium, Error> {
-    if excluded.iter().any(|s| initial.get(s).copied().unwrap_or(0.0) > 0.0) {
+    if excluded
+        .iter()
+        .any(|s| initial.get(s).copied().unwrap_or(0.0) > 0.0)
+    {
         return Err(Error::Input("an excluded species is in the charge"));
     }
     if !(kelvin.is_finite() && kelvin > 0.0) || !(pressure_pa.is_finite() && pressure_pa > 0.0) {
@@ -171,8 +174,8 @@ pub fn equilibrate_excluding(
             rhs[e] += b[e] - present;
         }
         if has_gas {
-            for e in 0..ne {
-                m[ne][e] = gases.iter().map(|g| a(*g, e) * n[g]).sum();
+            for (e, cell) in m[ne].iter_mut().enumerate().take(ne) {
+                *cell = gases.iter().map(|g| a(*g, e) * n[g]).sum();
             }
             rhs[ne] = gases.iter().map(|g| n[g] * phi[g]).sum();
         }
@@ -392,9 +395,7 @@ fn interior_point(
                 }
             }
             let r = residual(&x);
-            for e in 0..ne {
-                rhs[ns + e] = r[e];
-            }
+            rhs[ns..ns + ne].copy_from_slice(&r);
             let d = solve(m, rhs).ok_or(Error::Solve("singular barrier system"))?;
             let mut alpha: f64 = 1.0;
             for di in d.iter().take(ns) {
@@ -403,9 +404,8 @@ fn interior_point(
                 }
             }
             let feasible = r.iter().map(|v| v.abs()).sum::<f64>() < 1e-12 * scale;
-            let step = |alpha: f64| -> Vec<f64> {
-                (0..ns).map(|i| x[i] * (1.0 + alpha * d[i])).collect()
-            };
+            let step =
+                |alpha: f64| -> Vec<f64> { (0..ns).map(|i| x[i] * (1.0 + alpha * d[i])).collect() };
             let mut next = step(alpha);
             if feasible {
                 let f0 = objective(&x, mu);
@@ -445,15 +445,17 @@ fn solve(mut m: Vec<Vec<f64>>, mut rhs: Vec<f64>) -> Option<Vec<f64>> {
         }
         m.swap(col, pivot);
         rhs.swap(col, pivot);
-        for row in col + 1..n {
-            let f = m[row][col] / m[col][col];
+        let (top, bottom) = m.split_at_mut(col + 1);
+        let pivot_row = &top[col];
+        for (offset, row) in bottom.iter_mut().enumerate() {
+            let f = row[col] / pivot_row[col];
             if f == 0.0 {
                 continue;
             }
-            for k in col..n {
-                m[row][k] -= f * m[col][k];
+            for (cell, p) in row.iter_mut().zip(pivot_row).skip(col) {
+                *cell -= f * p;
             }
-            rhs[row] -= f * rhs[col];
+            rhs[col + 1 + offset] -= f * rhs[col];
         }
     }
     let mut x = vec![0.0; n];

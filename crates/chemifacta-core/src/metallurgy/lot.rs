@@ -79,7 +79,9 @@ impl CoalAnalysis {
         let ultimate =
             self.carbon + self.hydrogen + self.oxygen + self.nitrogen + self.sulfur + self.ash;
         if (proximate - 1.0).abs() > 0.002 || (ultimate - 1.0).abs() > 0.002 {
-            return Err(Error::Input("proximate and ultimate analyses must each sum to 1"));
+            return Err(Error::Input(
+                "proximate and ultimate analyses must each sum to 1",
+            ));
         }
         Ok(())
     }
@@ -146,7 +148,10 @@ impl Lot {
         let water_mol = analysis.moisture * mass_kg / water_kg_per_mol;
         let organic: BTreeMap<String, f64> = [
             ("C", analysis.carbon * mass_kg),
-            ("H", analysis.hydrogen * mass_kg - 2.0 * water_mol * h_kg_per_mol),
+            (
+                "H",
+                analysis.hydrogen * mass_kg - 2.0 * water_mol * h_kg_per_mol,
+            ),
             ("O", analysis.oxygen * mass_kg - water_mol * o_kg_per_mol),
             ("N", analysis.nitrogen * mass_kg),
             ("S", analysis.sulfur * mass_kg),
@@ -204,7 +209,9 @@ impl Lot {
                         || mass_fractions.values().any(|x| !nonnegative(*x))
                         || (*mass_kg > 0.0 && (sum - 1.0).abs() > 1e-9)
                     {
-                        return Err(Error::Input("matrix fractions must be nonnegative and sum to 1"));
+                        return Err(Error::Input(
+                            "matrix fractions must be nonnegative and sum to 1",
+                        ));
                     }
                     for e in mass_fractions.keys() {
                         atomic(elements, e)?;
@@ -246,8 +253,7 @@ impl Lot {
                     ..
                 } => {
                     for (e, x) in mass_fractions {
-                        *out.entry(e.clone()).or_insert(0.0) +=
-                            x * mass_kg / atomic(elements, e)?;
+                        *out.entry(e.clone()).or_insert(0.0) += x * mass_kg / atomic(elements, e)?;
                     }
                 }
                 Component::Unresolved { .. } => {}
@@ -260,7 +266,8 @@ impl Lot {
         let mut q = 0.0;
         for c in &self.components {
             if let Component::Chemical { formula, mol, .. } = c {
-                let f = Formula::parse(formula, elements).map_err(|e| Error::Data(e.to_string()))?;
+                let f =
+                    Formula::parse(formula, elements).map_err(|e| Error::Data(e.to_string()))?;
                 q += f64::from(f.charge_number()) * mol;
             }
         }
@@ -326,8 +333,10 @@ impl Lot {
                 ) => *mol = (m0 - m1).max(0.0),
                 (
                     Component::Matrix { mass_kg, .. } | Component::Unresolved { mass_kg, .. },
-                    Component::Matrix { mass_kg: m0, .. } | Component::Unresolved { mass_kg: m0, .. },
-                    Component::Matrix { mass_kg: m1, .. } | Component::Unresolved { mass_kg: m1, .. },
+                    Component::Matrix { mass_kg: m0, .. }
+                    | Component::Unresolved { mass_kg: m0, .. },
+                    Component::Matrix { mass_kg: m1, .. }
+                    | Component::Unresolved { mass_kg: m1, .. },
                 ) => *mass_kg = (m0 - m1).max(0.0),
                 _ => return Err(Error::Input("component kinds differ")),
             }

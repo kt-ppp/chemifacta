@@ -31,11 +31,14 @@ fn evaluation(r: &chemifacta_lab::StepResult) -> &MetallurgyEvaluation {
 fn gravimetric_iron_assay_recovers_the_ore_iron() {
     let mut lab = met::metallurgy_lab(7).unwrap();
     let sample_kg = 0.0005;
-    let r = run(&mut lab, Operation::SampleLot {
-        from: met::ORE.into(),
-        to: met::ASSAY_SAMPLE.into(),
-        mass_kg: sample_kg,
-    });
+    let r = run(
+        &mut lab,
+        Operation::SampleLot {
+            from: met::ORE.into(),
+            to: met::ASSAY_SAMPLE.into(),
+            mass_kg: sample_kg,
+        },
+    );
     let weighed = r.measurements[0].value;
     let mut last = None;
     for op in met::assay_steps(1e-5, 6e-6) {
@@ -47,14 +50,22 @@ fn gravimetric_iron_assay_recovers_the_ore_iron() {
     let tare = chemifacta_lab::VesselSpec::beaker(3e-5).tare_kg;
     let residue = reading.value;
     assert!((residue - 0.0002).abs() < 5e-7, "{residue} tare {tare}");
-    let r = run(&mut lab, Operation::CalculateIronFraction {
-        balance: met::BALANCE.into(),
-        residue_kg: residue,
-        sample_kg: weighed,
-    });
+    let r = run(
+        &mut lab,
+        Operation::CalculateIronFraction {
+            balance: met::BALANCE.into(),
+            residue_kg: residue,
+            sample_kg: weighed,
+        },
+    );
     let fe = &r.measurements[0];
     let truth = 0.4 * 2.0 * 55.845 / 159.687;
-    assert!((fe.value - truth).abs() <= fe.maximum_error + 1e-4, "{} {}", fe.value, truth);
+    assert!(
+        (fe.value - truth).abs() <= fe.maximum_error + 1e-4,
+        "{} {}",
+        fe.value,
+        truth
+    );
     assert!(fe.standard_uncertainty > 0.0);
     // The quartz stayed on the first paper.
     let paper = &lab.state().vessels[met::RESIDUE_PAPER];
@@ -67,11 +78,14 @@ fn gravimetric_iron_assay_recovers_the_ore_iron() {
 #[test]
 fn too_little_ammonia_loses_iron() {
     let mut lab = met::metallurgy_lab(1).unwrap();
-    run(&mut lab, Operation::SampleLot {
-        from: met::ORE.into(),
-        to: met::ASSAY_SAMPLE.into(),
-        mass_kg: 0.0005,
-    });
+    run(
+        &mut lab,
+        Operation::SampleLot {
+            from: met::ORE.into(),
+            to: met::ASSAY_SAMPLE.into(),
+            mass_kg: 0.0005,
+        },
+    );
     let steps = met::assay_steps(1e-5, 2e-6);
     for op in steps.into_iter().take(3) {
         run(&mut lab, op);
@@ -90,28 +104,40 @@ fn too_little_ammonia_loses_iron() {
 #[test]
 fn crucible_furnace_reduces_ore_in_charcoal_and_reports_heat_and_time() {
     let mut lab = met::metallurgy_lab(3).unwrap();
-    run(&mut lab, Operation::SampleLot {
-        from: met::ORE.into(),
-        to: met::CHARGE.into(),
-        mass_kg: 0.002,
-    });
-    run(&mut lab, Operation::SampleLot {
-        from: met::CHARCOAL.into(),
-        to: met::PACK.into(),
-        mass_kg: 0.01,
-    });
+    run(
+        &mut lab,
+        Operation::SampleLot {
+            from: met::ORE.into(),
+            to: met::CHARGE.into(),
+            mass_kg: 0.002,
+        },
+    );
+    run(
+        &mut lab,
+        Operation::SampleLot {
+            from: met::CHARCOAL.into(),
+            to: met::PACK.into(),
+            mass_kg: 0.01,
+        },
+    );
     let settings = FurnaceSettings {
         heating: FurnaceHeating::Temperature { kelvin: 1300.0 },
         atmosphere: FurnaceAtmosphere::Charcoal,
         hold_s: 3600.0,
     };
     let r = met::fire(&mut lab, settings).unwrap();
-    let MetallurgyEvaluation::Furnace { result, duration_s, .. } = evaluation(&r) else {
+    let MetallurgyEvaluation::Furnace {
+        result, duration_s, ..
+    } = evaluation(&r)
+    else {
         panic!()
     };
     assert!(result.equilibrium_bound);
     assert!(result.external_heat_j > 0.0);
-    assert_eq!(*duration_s, operation_seconds(&met_fire_op(settings)).unwrap());
+    assert_eq!(
+        *duration_s,
+        operation_seconds(&met_fire_op(settings)).unwrap()
+    );
     let product = &lab.state().lots[met::PRODUCT];
     assert!(product.phase_mol(Species::Iron) > 0.0);
     assert_eq!(product.phase_mol(Species::Hematite), 0.0);
@@ -136,11 +162,14 @@ fn met_fire_op(settings: FurnaceSettings) -> Operation {
 #[test]
 fn retort_catches_coke_tar_liquor_and_gas() {
     let mut lab = met::metallurgy_lab(5).unwrap();
-    run(&mut lab, Operation::SampleLot {
-        from: met::COAL.into(),
-        to: met::RETORT_CHARGE.into(),
-        mass_kg: 0.001,
-    });
+    run(
+        &mut lab,
+        Operation::SampleLot {
+            from: met::COAL.into(),
+            to: met::RETORT_CHARGE.into(),
+            mass_kg: 0.001,
+        },
+    );
     let settings = RetortSettings {
         heating_rate_k_per_min: (1323.15 - 298.15) / 60.0,
         final_temperature_k: 1323.15,
@@ -155,13 +184,19 @@ fn retort_catches_coke_tar_liquor_and_gas() {
     }
     // A program outside the table is refused and nothing changes.
     let mut lab = met::metallurgy_lab(5).unwrap();
-    run(&mut lab, Operation::SampleLot {
-        from: met::COAL.into(),
-        to: met::RETORT_CHARGE.into(),
-        mass_kg: 0.001,
-    });
+    run(
+        &mut lab,
+        Operation::SampleLot {
+            from: met::COAL.into(),
+            to: met::RETORT_CHARGE.into(),
+            mass_kg: 0.001,
+        },
+    );
     let state = lab.state().clone();
-    let hot = RetortSettings { final_temperature_k: 900.0, ..settings };
+    let hot = RetortSettings {
+        final_temperature_k: 900.0,
+        ..settings
+    };
     assert!(met::carbonize(&mut lab, hot).is_err());
     assert_eq!(lab.state(), &state);
 }

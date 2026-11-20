@@ -45,8 +45,14 @@ fn printed_rows_transitions_and_ranges() {
     assert_eq!(tr[0].to_record, "phase.iron_gamma");
     assert!((tr[0].latent_heat_j_per_mol - 1185.0 * (29.10 - 28.33)).abs() < 1e-6);
     assert!((tr[1].latent_heat_j_per_mol - 1667.0 * (31.60 - 31.09)).abs() < 1e-6);
-    assert_eq!(t.at(Species::Iron, 1185.0).unwrap().phase_record, "phase.iron_gamma");
-    assert_eq!(t.low_side_at(Species::Iron, 1185.0).unwrap().phase_record, "substance.iron");
+    assert_eq!(
+        t.at(Species::Iron, 1185.0).unwrap().phase_record,
+        "phase.iron_gamma"
+    );
+    assert_eq!(
+        t.low_side_at(Species::Iron, 1185.0).unwrap().phase_record,
+        "substance.iron"
+    );
     // Magnetite's magnetic transition is continuous; hematite's is not.
     let mag = t.transitions(Species::Magnetite);
     assert!(mag[0].latent_heat_j_per_mol.abs() < 1e-6);
@@ -64,7 +70,10 @@ fn printed_rows_transitions_and_ranges() {
         (Species::Quartz, 1750.0),
         (Species::Carbon, 290.0),
     ] {
-        assert_eq!(t.at(s, k), Err(Error::Range("temperature outside the printed USGS rows")));
+        assert_eq!(
+            t.at(s, k),
+            Err(Error::Range("temperature outside the printed USGS rows"))
+        );
     }
     assert!(t.at(Species::Iron, f64::NAN).is_err());
 }
@@ -88,7 +97,10 @@ fn corrected_lime_rows_and_kept_legacy_values() {
 
 #[test]
 fn every_declared_reaction_balances_elements() {
-    for r in reaction_set().into_iter().chain(fictive_ferrous_oxide_reactions()) {
+    for r in reaction_set()
+        .into_iter()
+        .chain(fictive_ferrous_oxide_reactions())
+    {
         for (e, v) in r.element_imbalance() {
             assert!(v.abs() < 1e-12, "{} {e} {v}", r.id);
         }
@@ -104,7 +116,9 @@ fn wustite_iron_boundary_comes_from_the_printed_thermochemistry() {
     let printed = (-395.9 + 199.9 + 199.0) * 1000.0;
     assert!((step.delta_g(&t, 1000.0).unwrap() - printed).abs() < 400.0);
     let mut last = f64::INFINITY;
-    for k in [900.0, 1000.0, 1100.0, 1200.0, 1300.0, 1400.0, 1500.0, 1600.0] {
+    for k in [
+        900.0, 1000.0, 1100.0, 1200.0, 1300.0, 1400.0, 1500.0, 1600.0,
+    ] {
         // pCO2/pCO at the boundary falls with temperature (exothermic step):
         // hotter needs a more reducing gas to make iron.
         let ratio = co2_to_co_ratio(&t, &step, k).unwrap();
@@ -129,16 +143,25 @@ fn wustite_iron_boundary_comes_from_the_printed_thermochemistry() {
     };
     assert!(fictive(600.0) > 0.0);
     // CO always takes hematite to magnetite (K >> 1).
-    assert!(reaction("hematite_to_magnetite_by_co").equilibrium_constant(&t, 900.0).unwrap() > 1e3);
+    assert!(
+        reaction("hematite_to_magnetite_by_co")
+            .equilibrium_constant(&t, 900.0)
+            .unwrap()
+            > 1e3
+    );
 }
 
 #[test]
 fn limestone_decomposition_temperature() {
     let t = thermo();
-    let one_bar = calcite_decomposition_temperature(&t, 100_000.0).unwrap().unwrap();
+    let one_bar = calcite_decomposition_temperature(&t, 100_000.0)
+        .unwrap()
+        .unwrap();
     // Printed 1200 K row gives K = exp(5.6 kJ/RT) ~ 1.75 > 1, 1100 K < 1.
     assert!((1100.0..1200.0).contains(&one_bar), "{one_bar}");
-    let lean = calcite_decomposition_temperature(&t, 1_000.0).unwrap().unwrap();
+    let lean = calcite_decomposition_temperature(&t, 1_000.0)
+        .unwrap()
+        .unwrap();
     assert!(lean < one_bar - 100.0);
     // Outside the printed range there is no answer.
     assert_eq!(calcite_decomposition_temperature(&t, 1e7).unwrap(), None);
@@ -177,8 +200,14 @@ fn ore(fe2o3_mol: f64, sio2_mol: f64) -> Lot {
         "material.hematite_ore",
         "test-ore",
         vec![
-            Component::Phase { species: Species::Hematite, mol: fe2o3_mol },
-            Component::Phase { species: Species::Quartz, mol: sio2_mol },
+            Component::Phase {
+                species: Species::Hematite,
+                mol: fe2o3_mol,
+            },
+            Component::Phase {
+                species: Species::Quartz,
+                mol: sio2_mol,
+            },
         ],
     )
 }
@@ -187,7 +216,10 @@ fn charcoal(mol: f64) -> Lot {
     Lot::new(
         "material.charcoal",
         "test-charcoal",
-        vec![Component::Phase { species: Species::Carbon, mol }],
+        vec![Component::Phase {
+            species: Species::Carbon,
+            mol,
+        }],
     )
 }
 
@@ -202,7 +234,15 @@ fn crucible_in_charcoal_and_in_air() {
         gas_mol: BTreeMap::new(),
         pressure_pa: 101_325.0,
     };
-    let r = fire(&t, &packed, Heating::Isothermal { temperature_k: 1300.0 }, &els).unwrap();
+    let r = fire(
+        &t,
+        &packed,
+        Heating::Isothermal {
+            temperature_k: 1300.0,
+        },
+        &els,
+    )
+    .unwrap();
     assert!((r.product.phase_mol(Species::Iron) - 0.1).abs() < 1e-9);
     assert_eq!(r.product.phase_mol(Species::Hematite), 0.0);
     assert!(r.equilibrium_bound);
@@ -231,18 +271,36 @@ fn crucible_in_charcoal_and_in_air() {
         charge: Lot::new(
             "material.crucible_product",
             "test",
-            vec![Component::Phase { species: Species::Magnetite, mol: 0.01 }],
+            vec![Component::Phase {
+                species: Species::Magnetite,
+                mol: 0.01,
+            }],
         ),
         pack: None,
         air_mol: 1.0,
         gas_mol: BTreeMap::new(),
         pressure_pa: 101_325.0,
     };
-    let r = fire(&t, &air, Heating::Isothermal { temperature_k: 1100.0 }, &els).unwrap();
+    let r = fire(
+        &t,
+        &air,
+        Heating::Isothermal {
+            temperature_k: 1100.0,
+        },
+        &els,
+    )
+    .unwrap();
     assert!((r.product.phase_mol(Species::Hematite) - 0.015).abs() < 1e-9);
     // Iron-oxygen above the printed wustite rows is refused, not guessed.
     assert!(matches!(
-        fire(&t, &packed, Heating::Isothermal { temperature_k: 1650.0 }, &els),
+        fire(
+            &t,
+            &packed,
+            Heating::Isothermal {
+                temperature_k: 1650.0
+            },
+            &els
+        ),
         Err(Error::Range(_))
     ));
     // Organic matter and wet charges are refused.
@@ -260,7 +318,14 @@ fn crucible_in_charcoal_and_in_air() {
         ..air.clone()
     };
     assert!(matches!(
-        fire(&t, &wet, Heating::Isothermal { temperature_k: 1100.0 }, &els),
+        fire(
+            &t,
+            &wet,
+            Heating::Isothermal {
+                temperature_k: 1100.0
+            },
+            &els
+        ),
         Err(Error::Input(_))
     ));
 }
@@ -273,17 +338,36 @@ fn limestone_flux_calcines_and_fuel_fired_tests_solve_temperature() {
         charge: Lot::new(
             "material.crucible_product",
             "t",
-            vec![Component::Phase { species: Species::Calcite, mol: 0.1 }],
+            vec![Component::Phase {
+                species: Species::Calcite,
+                mol: 0.1,
+            }],
         ),
         pack: None,
         air_mol: 0.2,
         gas_mol: BTreeMap::new(),
         pressure_pa: 101_325.0,
     };
-    let cold = fire(&t, &charge, Heating::Isothermal { temperature_k: 900.0 }, &els).unwrap();
+    let cold = fire(
+        &t,
+        &charge,
+        Heating::Isothermal {
+            temperature_k: 900.0,
+        },
+        &els,
+    )
+    .unwrap();
     assert!(cold.product.phase_mol(Species::Lime) < 0.1);
     // Above the printed calcite range the lime side is certain at 1 atm.
-    let hot = fire(&t, &charge, Heating::Isothermal { temperature_k: 1400.0 }, &els).unwrap();
+    let hot = fire(
+        &t,
+        &charge,
+        Heating::Isothermal {
+            temperature_k: 1400.0,
+        },
+        &els,
+    )
+    .unwrap();
     assert!((hot.product.phase_mol(Species::Lime) - 0.1).abs() < 1e-12);
     assert!(hot.external_heat_j > 0.1 * 150_000.0);
     // Fuel-fired: carbon burnt with excess air and a quartz heat sink finds
@@ -293,8 +377,14 @@ fn limestone_flux_calcines_and_fuel_fired_tests_solve_temperature() {
             "material.crucible_product",
             "t",
             vec![
-                Component::Phase { species: Species::Carbon, mol: 0.05 },
-                Component::Phase { species: Species::Quartz, mol: 2.0 },
+                Component::Phase {
+                    species: Species::Carbon,
+                    mol: 0.05,
+                },
+                Component::Phase {
+                    species: Species::Quartz,
+                    mol: 2.0,
+                },
             ],
         ),
         pack: None,
@@ -302,8 +392,20 @@ fn limestone_flux_calcines_and_fuel_fired_tests_solve_temperature() {
         gas_mol: BTreeMap::new(),
         pressure_pa: 101_325.0,
     };
-    let r = fire(&t, &fuel, Heating::FuelFired { external_heat_j: 0.0 }, &els).unwrap();
-    assert!(r.temperature_k > 400.0 && r.temperature_k < 1700.0, "{}", r.temperature_k);
+    let r = fire(
+        &t,
+        &fuel,
+        Heating::FuelFired {
+            external_heat_j: 0.0,
+        },
+        &els,
+    )
+    .unwrap();
+    assert!(
+        r.temperature_k > 400.0 && r.temperature_k < 1700.0,
+        "{}",
+        r.temperature_k
+    );
     assert!(r.external_heat_j.abs() < 1e-3 * r.enthalpy_in_j.abs());
     // Without the heat sink the adiabatic temperature leaves the data range.
     let hot = CrucibleCharge {
@@ -312,7 +414,14 @@ fn limestone_flux_calcines_and_fuel_fired_tests_solve_temperature() {
         ..fuel
     };
     assert!(matches!(
-        fire(&t, &hot, Heating::FuelFired { external_heat_j: 0.0 }, &els),
+        fire(
+            &t,
+            &hot,
+            Heating::FuelFired {
+                external_heat_j: 0.0
+            },
+            &els
+        ),
         Err(Error::Range(_))
     ));
 }
@@ -348,7 +457,11 @@ fn carbonization_distributes_every_element_from_the_table() {
     assert!(r.water_adjustment_kg > 0.0);
     assert!(r.tar_and_loss_kg.1 > r.tar_and_loss_kg.0);
     // The model's gas weight and the printed one agree within 10 %.
-    assert!((r.gas_kg.1 / r.gas_kg.0 - 1.0).abs() < 0.1, "{:?}", r.gas_kg);
+    assert!(
+        (r.gas_kg.1 / r.gas_kg.0 - 1.0).abs() < 0.1,
+        "{:?}",
+        r.gas_kg
+    );
     assert!(!r.heat_evaluated);
     assert!((r.program_seconds - 3600.0).abs() < 1e-6);
     // Every tabulated coal closes its balance.
@@ -366,12 +479,27 @@ fn carbonization_outside_the_table_has_no_result() {
     let els = elements();
     let lot = pittsburgh(0.001);
     for settings in [
-        RetortSettings { final_temperature_k: 1100.0, ..tp140_program() },
-        RetortSettings { heating_rate_k_per_min: 5.0, ..tp140_program() },
-        RetortSettings { hold_minutes: 60.0, ..tp140_program() },
-        RetortSettings { pressure_pa: 101_325.0, ..tp140_program() },
+        RetortSettings {
+            final_temperature_k: 1100.0,
+            ..tp140_program()
+        },
+        RetortSettings {
+            heating_rate_k_per_min: 5.0,
+            ..tp140_program()
+        },
+        RetortSettings {
+            hold_minutes: 60.0,
+            ..tp140_program()
+        },
+        RetortSettings {
+            pressure_pa: 101_325.0,
+            ..tp140_program()
+        },
     ] {
-        assert!(matches!(carbonize(&lot, &settings, &els), Err(Error::Range(_))));
+        assert!(matches!(
+            carbonize(&lot, &settings, &els),
+            Err(Error::Range(_))
+        ));
     }
     // A larger charge than the source scale.
     assert!(matches!(
@@ -383,10 +511,16 @@ fn carbonization_outside_the_table_has_no_result() {
     other.carbon -= 0.01;
     other.oxygen += 0.01;
     let lot = Lot::coal(&other, 0.001, &els).unwrap();
-    assert!(matches!(carbonize(&lot, &tp140_program(), &els), Err(Error::Range(_))));
+    assert!(matches!(
+        carbonize(&lot, &tp140_program(), &els),
+        Err(Error::Range(_))
+    ));
     // Wood has no table entry yet.
     let wood = Lot::new("material.wood", "w", vec![]);
-    assert!(matches!(carbonize(&wood, &tp140_program(), &els), Err(Error::Range(_))));
+    assert!(matches!(
+        carbonize(&wood, &tp140_program(), &els),
+        Err(Error::Range(_))
+    ));
 }
 
 #[test]
@@ -411,9 +545,18 @@ mod assay {
             "material.hematite_ore",
             "t",
             vec![
-                Component::Phase { species: Species::Hematite, mol: fe2o3_mol },
-                Component::Phase { species: Species::Magnetite, mol: fe3o4_mol },
-                Component::Phase { species: Species::Quartz, mol: 0.003 },
+                Component::Phase {
+                    species: Species::Hematite,
+                    mol: fe2o3_mol,
+                },
+                Component::Phase {
+                    species: Species::Magnetite,
+                    mol: fe3o4_mol,
+                },
+                Component::Phase {
+                    species: Species::Quartz,
+                    mol: 0.003,
+                },
             ],
         );
         let d = digest(&sample, hcl_mol).unwrap();
@@ -422,7 +565,10 @@ mod assay {
         let mut comps = d.dissolved.clone();
         *comps.entry(Comp::H).or_insert(0.0) += hcl_mol;
         *comps.entry(Comp::Cl).or_insert(0.0) += hcl_mol;
-        Totals { comps, water_mol: 1.1 + d.water_formed_mol }
+        Totals {
+            comps,
+            water_mol: 1.1 + d.water_formed_mol,
+        }
     }
 
     fn with_ammonia(mut t: Totals, nh3_mol: f64) -> Totals {
@@ -442,10 +588,18 @@ mod assay {
         // Excess ammonia: essentially all iron(III) comes down.
         let s = m.speciate(&with_ammonia(acid.clone(), 0.2)).unwrap();
         assert!(s.ph > 8.0 && s.ph < 10.5, "{}", s.ph);
-        assert!((s.ferric_hydroxide_mol - 0.01).abs() < 1e-8, "{}", s.ferric_hydroxide_mol);
+        assert!(
+            (s.ferric_hydroxide_mol - 0.01).abs() < 1e-8,
+            "{}",
+            s.ferric_hydroxide_mol
+        );
         // Too little ammonia leaves iron in an acid solution.
         let short = m.speciate(&with_ammonia(acid.clone(), 0.1)).unwrap();
-        assert!(short.ferric_hydroxide_mol < 0.01 * 0.999, "{}", short.ferric_hydroxide_mol);
+        assert!(
+            short.ferric_hydroxide_mol < 0.01 * 0.999,
+            "{}",
+            short.ferric_hydroxide_mol
+        );
         // Element and charge balance of the speciation.
         let total = |s: &chemifacta_core::metallurgy::assay::Speciation, c: Comp| -> f64 {
             s.aqueous
@@ -470,7 +624,10 @@ mod assay {
         let s = m.speciate(&t).unwrap();
         for c in [Comp::H, Comp::Fe3, Comp::Cl, Comp::NH3] {
             let want = t.comps.get(&c).copied().unwrap_or(0.0);
-            assert!((total(&s, c) - want).abs() < 1e-12 * want.abs().max(1.0), "{c:?}");
+            assert!(
+                (total(&s, c) - want).abs() < 1e-12 * want.abs().max(1.0),
+                "{c:?}"
+            );
         }
     }
 
@@ -484,7 +641,14 @@ mod assay {
         let fe2: f64 = s
             .aqueous
             .iter()
-            .filter(|(f, _)| f.contains("Fe") && m.decompose(f, "aq").unwrap().0.iter().any(|(c, _)| *c == Comp::Fe2))
+            .filter(|(f, _)| {
+                f.contains("Fe")
+                    && m.decompose(f, "aq")
+                        .unwrap()
+                        .0
+                        .iter()
+                        .any(|(c, _)| *c == Comp::Fe2)
+            })
             .map(|(_, n)| n)
             .sum();
         assert!((fe2 - 0.003).abs() < 1e-9);
@@ -497,11 +661,68 @@ mod assay {
         let sample = Lot::new(
             "x",
             "t",
-            vec![Component::Phase { species: Species::Hematite, mol: 0.01 }],
+            vec![Component::Phase {
+                species: Species::Hematite,
+                mol: 0.01,
+            }],
         );
         let d = digest(&sample, 0.03).unwrap();
         assert!((d.fraction_dissolved - 0.5).abs() < 1e-12);
         assert_eq!(d.residue, vec![(Species::Hematite, 0.005)]);
         assert!(digest(&pittsburgh(0.001), 1.0).is_err());
+    }
+}
+
+#[test]
+#[ignore = "MET1b-1 report numbers; run with --ignored --nocapture"]
+fn report_numbers() {
+    let t = thermo();
+    let step = reaction("wustite_to_iron_by_co");
+    for k in [
+        900.0, 1000.0, 1100.0, 1200.0, 1300.0, 1400.0, 1500.0, 1600.0,
+    ] {
+        let r = co2_to_co_ratio(&t, &step, k).unwrap();
+        let m = co2_to_co_ratio(&t, &reaction("magnetite_to_wustite_by_co"), k).unwrap();
+        println!(
+            "{k} K: wustite/Fe CO fraction {:.3}; magnetite/wustite CO fraction {:.3}",
+            1.0 / (1.0 + r),
+            1.0 / (1.0 + m)
+        );
+    }
+    for (p, label) in [(100_000.0, "1 bar"), (1_000.0, "0.01 bar")] {
+        println!(
+            "calcite at {label}: {:?}",
+            calcite_decomposition_temperature(&t, p).unwrap()
+        );
+    }
+    let els = elements();
+    for e in table().unwrap() {
+        let lot = Lot::coal(&e.analysis("usbm-tp140"), 0.001, &els).unwrap();
+        let r = carbonize(&lot, &tp140_program(), &els).unwrap();
+        println!(
+            "{}: water adj {:.4} g; tar&loss {:?} g; gas {:?} g",
+            e.sample,
+            r.water_adjustment_kg * 1e3,
+            (r.tar_and_loss_kg.0 * 1e3, r.tar_and_loss_kg.1 * 1e3),
+            (r.gas_kg.0 * 1e3, r.gas_kg.1 * 1e3)
+        );
+    }
+    let packed = CrucibleCharge {
+        charge: ore(0.05, 0.05),
+        pack: Some(charcoal(1.0)),
+        air_mol: 0.5,
+        gas_mol: BTreeMap::new(),
+        pressure_pa: 101_325.0,
+    };
+    for k in [900.0, 1000.0, 1100.0, 1300.0] {
+        let r = fire(&t, &packed, Heating::Isothermal { temperature_k: k }, &els).unwrap();
+        println!(
+            "packed {k} K: Fe {:.4} Fe3O4 {:.4} wus {:.4} Q {:.0} J gas {:?}",
+            r.product.phase_mol(Species::Iron),
+            r.product.phase_mol(Species::Magnetite),
+            r.product.phase_mol(Species::Wustite),
+            r.external_heat_j,
+            r.off_gas_mol
+        );
     }
 }

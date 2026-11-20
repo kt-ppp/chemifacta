@@ -10,6 +10,7 @@ mod challenge_session;
 mod economy_session;
 mod industry_session;
 mod lab_session;
+mod metallurgy_session;
 mod notebook_session;
 mod planet_view;
 mod preheater_session;

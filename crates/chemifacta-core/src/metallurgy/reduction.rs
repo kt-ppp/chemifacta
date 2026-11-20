@@ -142,7 +142,11 @@ fn equilibrium_at(
     if kelvin > calcite_max && element_totals(amounts).get("Ca").copied().unwrap_or(0.0) > 0.0 {
         let decomposition = Reaction {
             id: "calcite_decomposition",
-            terms: vec![(Species::Calcite, -1.0), (Species::Lime, 1.0), (Species::CarbonDioxide, 1.0)],
+            terms: vec![
+                (Species::Calcite, -1.0),
+                (Species::Lime, 1.0),
+                (Species::CarbonDioxide, 1.0),
+            ],
         };
         let k = decomposition.equilibrium_constant(thermo, calcite_max)?;
         let dh = decomposition.delta_h(thermo, calcite_max)?;
@@ -175,7 +179,9 @@ pub fn fire(
     if !super::nonnegative(charge.air_mol)
         || !(charge.pressure_pa.is_finite() && charge.pressure_pa > 0.0)
     {
-        return Err(Error::Input("air and pressure must be finite and nonnegative"));
+        return Err(Error::Input(
+            "air and pressure must be finite and nonnegative",
+        ));
     }
     charge.charge.validate(elements)?;
     let mut amounts = BTreeMap::new();
@@ -193,7 +199,9 @@ pub fn fire(
     }
     for (s, n) in &charge.gas_mol {
         if !s.is_gas() || !super::nonnegative(*n) {
-            return Err(Error::Input("supplied gas must be gas species in nonnegative amounts"));
+            return Err(Error::Input(
+                "supplied gas must be gas species in nonnegative amounts",
+            ));
         }
         *amounts.entry(*s).or_insert(0.0) += n;
     }
@@ -223,9 +231,9 @@ pub fn fire(
             let species: Vec<Species> = Species::EQUILIBRIUM
                 .into_iter()
                 .filter(|s| {
-                    s.composition()
-                        .iter()
-                        .all(|(e, _)| element_totals(&amounts).get(*e).copied().unwrap_or(0.0) > 0.0)
+                    s.composition().iter().all(|(e, _)| {
+                        element_totals(&amounts).get(*e).copied().unwrap_or(0.0) > 0.0
+                    })
                 })
                 .filter(|s| *s != Species::Calcite)
                 .collect();
@@ -233,10 +241,14 @@ pub fn fire(
             let mut low = REFERENCE_K;
             let f = |k: f64| state(k).map(|(_, h, _)| h - target);
             if f(low)? > 0.0 {
-                return Err(Error::Range("heat input too small for any equilibrium state"));
+                return Err(Error::Range(
+                    "heat input too small for any equilibrium state",
+                ));
             }
             if f(high)? < 0.0 {
-                return Err(Error::Range("temperature would exceed the printed data range"));
+                return Err(Error::Range(
+                    "temperature would exceed the printed data range",
+                ));
             }
             for _ in 0..80 {
                 let mid = 0.5 * (low + high);
@@ -283,7 +295,11 @@ pub fn fire(
         .filter(|(s, n)| !s.is_gas() && **n > 0.0)
         .map(|(s, n)| Component::Phase {
             species: *s,
-            mol: if *s == Species::Carbon { n - pack_left } else { *n },
+            mol: if *s == Species::Carbon {
+                n - pack_left
+            } else {
+                *n
+            },
         })
         .filter(|c| !matches!(c, Component::Phase { mol, .. } if *mol <= 0.0))
         .collect();
@@ -304,7 +320,11 @@ pub fn fire(
         components.extend(pack_inert);
         Lot::new(&pack.material, &pack.origin, components)
     });
-    let product = Lot::new("material.crucible_product", &charge.charge.origin, product_components);
+    let product = Lot::new(
+        "material.crucible_product",
+        &charge.charge.origin,
+        product_components,
+    );
     let mut inert_kg = BTreeMap::new();
     for c in &inert {
         if let Component::Unresolved { record, mass_kg } = c {
@@ -372,7 +392,11 @@ pub fn calcite_decomposition_temperature(
 ) -> Result<Option<f64>, Error> {
     let r = Reaction {
         id: "calcite_decomposition",
-        terms: vec![(Species::Calcite, -1.0), (Species::Lime, 1.0), (Species::CarbonDioxide, 1.0)],
+        terms: vec![
+            (Species::Calcite, -1.0),
+            (Species::Lime, 1.0),
+            (Species::CarbonDioxide, 1.0),
+        ],
     };
     let target = co2_pa / STANDARD_PA;
     let (mut low, mut high) = thermo.range(Species::Calcite);
