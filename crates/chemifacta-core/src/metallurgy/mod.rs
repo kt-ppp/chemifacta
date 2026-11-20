@@ -1,7 +1,12 @@
-//! MET1b laboratory models. Named lot components are distinct from phases
-//! and from measured analyses (e.g. coal fixed carbon is not elemental C).
+//! MET1b-1 laboratory metallurgy: phase-resolved USGS thermochemistry, the
+//! equilibrium bound of the iron/carbon/lime reaction set (MET1a case A),
+//! composition-preserving lots, the carbonization distribution table and the
+//! wet gravimetric iron assay. See docs/process/MET1b-1.md.
+//!
+//! Named lot components are distinct from phases and from measured analyses:
+//! coal fixed carbon is a test result, not elemental C.
 
-pub mod assay;
+pub mod equilibrium;
 pub mod lot;
 pub mod reduction;
 pub mod retort;
@@ -18,19 +23,11 @@ pub enum Error {
     #[error("metallurgy source data: {0}")]
     Data(String),
     #[error("metallurgy balance did not close: {0}")]
-    Balance(&'static str),
+    Balance(String),
     #[error("metallurgy solve did not converge: {0}")]
     Solve(&'static str),
 }
 
-fn nonnegative(value: f64) -> bool {
+pub(crate) fn nonnegative(value: f64) -> bool {
     value.is_finite() && value >= 0.0
-}
-
-fn positive(value: f64) -> bool {
-    value.is_finite() && value > 0.0
-}
-
-fn close(actual: f64, expected: f64) -> bool {
-    (actual - expected).abs() <= 2e-10 * expected.abs().max(actual.abs()) + 1e-12
 }

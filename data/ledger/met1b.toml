@@ -1,0 +1,468 @@
+# MET1b-1 ledger records (2026-11-21): phases, gases, aqueous iron species and lot materials.
+# Records carry no values; data are in usgs-b2131.toml and data/metallurgy/*.toml.
+schema_version = 1
+
+[[records]]
+id = "phase.iron_gamma"
+name = "gamma iron"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe"
+phase = "s"
+description = "Face-centred cubic iron, stable 1185-1667 K at 1 bar (USGS B2131 p.87)."
+components = []
+
+[[records]]
+id = "phase.iron_delta"
+name = "delta iron"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe"
+phase = "s"
+description = "Body-centred cubic iron above 1667 K up to melting at 1809 K (USGS B2131 p.87)."
+components = []
+
+[[records]]
+id = "phase.hematite_high"
+name = "hematite above 950 K"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe2O3"
+phase = "s"
+description = "Hematite above the 950 K transition (USGS B2131 p.192)."
+components = []
+
+[[records]]
+id = "phase.magnetite_high"
+name = "magnetite above 845.5 K"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe3O4"
+phase = "s"
+description = "Paramagnetic magnetite above the 845.5 K magnetic transition (USGS B2131 p.193)."
+components = []
+
+[[records]]
+id = "phase.quartz_beta"
+name = "beta quartz"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "SiO2"
+phase = "s"
+description = "Beta quartz, 844 K to the source-estimated melting point 1700 K (USGS B2131 p.214)."
+components = []
+
+[[records]]
+id = "phase.iron_hydroxide_amorphous"
+name = "amorphous iron(III) hydroxide"
+aliases = []
+kind = "amorphous"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe(OH)3"
+phase = "s"
+description = "PHREEQC phase Fe(OH)3(a): freshly precipitated ferric hydroxide; not goethite or hematite."
+components = []
+
+[[records]]
+id = "substance.ethane"
+name = "ethane"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "C2H6"
+phase = "g"
+description = "Ethane gas."
+components = []
+
+[[records]]
+id = "substance.ethylene"
+name = "ethylene"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "C2H4"
+phase = "g"
+description = "Ethylene gas."
+components = []
+
+[[records]]
+id = "aqueous.fe_2plus"
+name = "iron(II) ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe^2+"
+phase = "aq"
+description = "iron(II) ion; aqueous species of the PHREEQC iron selection (data/metallurgy/iron-aqueous.toml)."
+components = []
+
+[[records]]
+id = "aqueous.fe_3plus"
+name = "iron(III) ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe^3+"
+phase = "aq"
+description = "iron(III) ion; aqueous species of the PHREEQC iron selection (data/metallurgy/iron-aqueous.toml)."
+components = []
+
+[[records]]
+id = "aqueous.feoh_plus"
+name = "iron(II) monohydroxide ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "FeOH+"
+phase = "aq"
+description = "iron(II) monohydroxide ion; aqueous species of the PHREEQC iron selection (data/metallurgy/iron-aqueous.toml)."
+components = []
+
+[[records]]
+id = "aqueous.feoh3_minus"
+name = "iron(II) trihydroxide ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe(OH)3-"
+phase = "aq"
+description = "iron(II) trihydroxide ion; aqueous species of the PHREEQC iron selection (data/metallurgy/iron-aqueous.toml)."
+components = []
+
+[[records]]
+id = "aqueous.feoh2_aq"
+name = "iron(II) hydroxide, aqueous"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe(OH)2"
+phase = "aq"
+description = "iron(II) hydroxide, aqueous; aqueous species of the PHREEQC iron selection (data/metallurgy/iron-aqueous.toml)."
+components = []
+
+[[records]]
+id = "aqueous.fecl_plus"
+name = "iron(II) monochloride ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "FeCl+"
+phase = "aq"
+description = "iron(II) monochloride ion; aqueous species of the PHREEQC iron selection (data/metallurgy/iron-aqueous.toml)."
+components = []
+
+[[records]]
+id = "aqueous.feoh_2plus"
+name = "iron(III) monohydroxide ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "FeOH^2+"
+phase = "aq"
+description = "iron(III) monohydroxide ion; aqueous species of the PHREEQC iron selection (data/metallurgy/iron-aqueous.toml)."
+components = []
+
+[[records]]
+id = "aqueous.feoh2_plus"
+name = "iron(III) dihydroxide ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe(OH)2+"
+phase = "aq"
+description = "iron(III) dihydroxide ion; aqueous species of the PHREEQC iron selection (data/metallurgy/iron-aqueous.toml)."
+components = []
+
+[[records]]
+id = "aqueous.feoh3_aq"
+name = "iron(III) hydroxide, aqueous"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe(OH)3"
+phase = "aq"
+description = "iron(III) hydroxide, aqueous; aqueous species of the PHREEQC iron selection (data/metallurgy/iron-aqueous.toml)."
+components = []
+
+[[records]]
+id = "aqueous.feoh4_minus"
+name = "iron(III) tetrahydroxide ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe(OH)4-"
+phase = "aq"
+description = "iron(III) tetrahydroxide ion; aqueous species of the PHREEQC iron selection (data/metallurgy/iron-aqueous.toml)."
+components = []
+
+[[records]]
+id = "aqueous.fe2oh2_4plus"
+name = "diiron(III) dihydroxide ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe2(OH)2^4+"
+phase = "aq"
+description = "diiron(III) dihydroxide ion; aqueous species of the PHREEQC iron selection (data/metallurgy/iron-aqueous.toml)."
+components = []
+
+[[records]]
+id = "aqueous.fe3oh4_5plus"
+name = "triiron(III) tetrahydroxide ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe3(OH)4^5+"
+phase = "aq"
+description = "triiron(III) tetrahydroxide ion; aqueous species of the PHREEQC iron selection (data/metallurgy/iron-aqueous.toml)."
+components = []
+
+[[records]]
+id = "aqueous.fecl_2plus"
+name = "iron(III) monochloride ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "FeCl^2+"
+phase = "aq"
+description = "iron(III) monochloride ion; aqueous species of the PHREEQC iron selection (data/metallurgy/iron-aqueous.toml)."
+components = []
+
+[[records]]
+id = "aqueous.fecl2_plus"
+name = "iron(III) dichloride ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "FeCl2+"
+phase = "aq"
+description = "iron(III) dichloride ion; aqueous species of the PHREEQC iron selection (data/metallurgy/iron-aqueous.toml)."
+components = []
+
+[[records]]
+id = "aqueous.fecl3_aq"
+name = "iron(III) trichloride, aqueous"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "FeCl3"
+phase = "aq"
+description = "iron(III) trichloride, aqueous; aqueous species of the PHREEQC iron selection (data/metallurgy/iron-aqueous.toml)."
+components = []
+
+[[records]]
+id = "material.hematite_ore"
+name = "hematite ore"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Ore lot: hematite with gangue. The lot carries its own component amounts; this record lists possible constituents only."
+components = ["species.legacy_072", "substance.quartz", "species.legacy_001"]
+
+[[records]]
+id = "material.coal_organic_matter"
+name = "coal organic matter"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Organic (dry, ash-free) part of a coal, defined by its ultimate analysis (C, H, O, N, S). Not a molecule; fixed carbon and volatile matter are test results, not components."
+components = []
+
+[[records]]
+id = "material.coal_ash"
+name = "coal ash, composition not analysed"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Ash of a coal sample whose oxide composition was not reported by the source. Its mass is conserved; its elements are unresolved and it takes no part in modelled reactions."
+components = []
+
+[[records]]
+id = "material.wood_organic_matter"
+name = "wood organic matter"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Organic (dry, ash-free) part of wood, defined by its ultimate analysis."
+components = []
+
+[[records]]
+id = "material.wood_ash"
+name = "wood ash, composition not analysed"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Ash of a wood sample without a reported oxide composition; mass conserved, elements unresolved."
+components = []
+
+[[records]]
+id = "material.tar_and_loss"
+name = "tar and loss"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Carbonization product obtained by difference in the source test (tar plus unrecovered matter). Its elements are the remainder of the element balance."
+components = []
+
+[[records]]
+id = "material.retort_liquor"
+name = "retort liquor"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Aqueous condensate of a carbonization test: moisture and water of decomposition with the ammonia caught in it."
+components = ["species.legacy_001", "species.legacy_018"]
+
+[[records]]
+id = "material.retort_gas"
+name = "retort gas"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Permanent gas of a carbonization test, as analysed components."
+components = ["substance.hydrogen", "substance.methane", "substance.ethane", "substance.ethylene", "species.legacy_052", "species.legacy_015", "substance.hydrogen_sulfide", "species.legacy_032"]
+
+[[records]]
+id = "material.crucible_product"
+name = "crucible product"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Solid contents of a crucible after a furnace test (metal, oxides, gangue, carbon, lime)."
+components = ["substance.iron", "substance.ferrous_oxide", "substance.magnetite", "species.legacy_072", "species.legacy_056", "species.legacy_024", "species.legacy_023", "substance.quartz"]
+[[records]]
+id = "phase.wustite"
+name = "wustite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Natural wustite of composition Fe0.947O as tabulated by USGS B2131 p.190. Nonstoichiometric: no integer formula is assigned."
+components = []
+
+[[sources]]
+id = "usbm-tp140"
+citation = "Taylor, G.B. and Porter, H.C. (1916), The primary volatile products of the carbonization of coal, US Bureau of Mines Technical Paper 140"
+url = "https://archive.org/download/pub_usgov-bmines-technical-paper_0140/pub_usgov-bmines-technical-paper_0140.pdf"
+retrieved = "2026-11-21"
+revision = "Internet Archive item pub_usgov-bmines-technical-paper_0140 (scan of HathiTrust njp.32101054990401, Google-digitized); transcription in data/metallurgy/carbonization-tp140.toml"
+sha256 = "c7142cfea40af33a5ef30330054ead37819d541d4f2b093c4b923114158c9b5c"
+permission = "cleared"
+terms_quote = "Public Domain, Google-digitized"
+terms_url = "http://www.hathitrust.org/access_use#pd-google"
+scope = "Work of US Bureau of Mines employees published 1916 (US federal government work, and published before 1929). Only facts (numerical results) are transcribed; the scan is not redistributed. The Google-digitized request concerns the digital files, not the data."
+
+[[sources]]
+id = "usgs-phreeqc-iron"
+citation = "USGS PHREEQC phreeqc.dat, fixed upstream 875716e9163a34d00bfcfdfbe80b44145e67fa3f; iron species and Fe(OH)3(a) selected by CHEMIFACTA (MET1b-1)"
+url = "https://raw.githubusercontent.com/phreeqc-dev/phreeqc3/875716e9163a34d00bfcfdfbe80b44145e67fa3f/database/phreeqc.dat"
+retrieved = "2026-11-21"
+revision = "data/brine-phreeqc.dat"
+sha256 = "df235e45a50080ee94beccaa7c6b927de23cb8cc192373e4348edf69645e95e2"
+permission = "cleared"
+terms_quote = "use, copy, modify, or distribute this software, and any derivative works"
+terms_url = "https://water.usgs.gov/water-resources/software/PHREEQC/Phreeqc_UserRightsNotice.txt"
+scope = "Related data; retain data/PHREEQC-UserRightsNotice.txt, access to original, attribution and modification notice. Selection with original line numbers in data/metallurgy/iron-aqueous.toml."
