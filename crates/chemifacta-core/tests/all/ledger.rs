@@ -74,11 +74,20 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
     );
 }
 #[test]
-fn version_content_and_unconfirmed_new_data_are_rejected() {
+fn compatible_schema_accepts_different_content_but_rejects_future_and_unknown_versions() {
     let mut stamp = LedgerStamp::current();
     stamp.validate().unwrap();
     stamp.content_hash.push('0');
-    assert!(stamp.validate().is_err());
+    stamp.validate().unwrap();
+    stamp.content_hash = LedgerStamp::current().content_hash;
+    for version in ["ledger-2", "ledger-999", "ledger-0", "unknown"] {
+        stamp.version = version.into();
+        assert!(stamp.validate().is_err(), "{version}");
+    }
+}
+
+#[test]
+fn unconfirmed_new_data_and_duplicate_ids_are_rejected() {
     let minimal = "schema_version = 1\n[[records]]\nid='x'\nname='x'\naliases=[]\nkind='family'\npriority='one'\ndomain='x'\nsource='missing'\n";
     assert!(Ledger::from_packs([minimal]).is_err());
     let packs: Vec<_> =

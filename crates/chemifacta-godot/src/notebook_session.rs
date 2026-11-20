@@ -715,7 +715,7 @@ fn variant(value: Value) -> Variant {
 mod ledger_metadata_tests {
     use super::*;
     #[test]
-    fn old_documents_receive_ledger_metadata_and_mismatches_are_rejected() {
+    fn old_documents_receive_current_metadata_and_only_unsupported_schemas_are_rejected() {
         let file = NotebookFile::default();
         let mut json = serde_json::to_value(file).unwrap();
         json.as_object_mut().unwrap().remove("ledger");
@@ -723,6 +723,10 @@ mod ledger_metadata_tests {
         let saved = serde_json::to_value(restored).unwrap();
         assert_eq!(saved["ledger"]["version"], "ledger-1");
         json["ledger"] = serde_json::json!({"version":"ledger-1","content_hash":"wrong"});
+        let restored: NotebookFile = serde_json::from_value(json.clone()).unwrap();
+        let upgraded = serde_json::to_value(restored).unwrap();
+        assert_eq!(upgraded, saved);
+        json["ledger"]["version"] = "ledger-2".into();
         assert!(serde_json::from_value::<NotebookFile>(json).is_err());
     }
 }

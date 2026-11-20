@@ -5736,7 +5736,7 @@ impl RegionalIndustry {
         let save: Save = serde_json::from_slice(bytes).map_err(error)?;
         ensure(
             save.ledger.as_ref().is_none_or(|h| h.validate().is_ok()),
-            "ledger version/content mismatch",
+            "unsupported ledger schema",
         )?;
         ensure(
             save.version == 3,

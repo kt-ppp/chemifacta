@@ -176,9 +176,26 @@ impl LedgerStamp {
             })
             .clone()
     }
+    /// Schema compatibility is independent of dataset identity: stable IDs may
+    /// be added without invalidating existing saves. Only ledger-1 exists so far.
     pub fn validate(&self) -> Result<(), LedgerError> {
-        if *self != Self::current() {
-            return Err(invalid("ledger version/content mismatch"));
+        let current = Self::current();
+        let compatible = self.version == current.version;
+        if *self != current {
+            eprintln!(
+                "ledger save compatibility: saved version={:?}, content_hash={:?}; current version={:?}, content_hash={:?}; {}",
+                self.version,
+                self.content_hash,
+                current.version,
+                current.content_hash,
+                if compatible { "accepted" } else { "rejected" }
+            );
+        }
+        if !compatible {
+            return Err(invalid(format!(
+                "unsupported ledger schema {:?}; supported schema {:?}",
+                self.version, current.version
+            )));
         }
         Ok(())
     }
@@ -427,6 +444,20 @@ impl Ledger {
     pub fn get(&self, id: &str) -> Option<&Record> {
         self.inner.records.get(id)
     }
+    /// Check IDs actually used by a save, never all IDs from its old dataset.
+    /// Current saves still use legacy species; future ID-based loaders must call
+    /// this after validating the stamp, even when the content hashes match.
+    pub fn validate_references<'a>(
+        &self,
+        ids: impl IntoIterator<Item = &'a str>,
+    ) -> Result<(), LedgerError> {
+        for id in ids {
+            if self.get(id).is_none() {
+                return Err(invalid(format!("unknown saved ledger ID {id:?}")));
+            }
+        }
+        Ok(())
+    }
     pub fn resolve(&self, id: &str) -> Option<&Record> {
         let mut r = self.get(id)?;
         while let Some(next) = &r.duplicate_of {
@@ -460,7 +491,9 @@ impl Ledger {
 }
 
 /// Missing application headers are upgraded through serde(current_stamp); an explicitly present header
-/// must match. The registry is not loaded, copied, or recomputed on daily ticks.
+/// must use a supported schema; a different content hash is logged and accepted.
+/// Subsequent saves record the current dataset. The registry is not loaded,
+/// copied, or recomputed on daily ticks.
 pub fn deserialize_stamp<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<LedgerStamp>, D::Error> {
@@ -468,7 +501,7 @@ pub fn deserialize_stamp<'de, D: serde::Deserializer<'de>>(
     if let Some(value) = &stamp {
         value.validate().map_err(serde::de::Error::custom)?;
     }
-    Ok(stamp.or_else(current_stamp))
+    Ok(current_stamp())
 }
 
 /// Upgrade a headerless application archive on its next save.
