@@ -1,0 +1,176 @@
+# MET1b-1 carbonization distribution table (2026-11-21).
+# Source: Taylor, G.B. and Porter, H.C. (1916), The primary volatile products of
+# the carbonization of coal, US Bureau of Mines Technical Paper 140.
+# Coal analyses: printed p.8 (air-dried, as used). Results: Table 9, printed
+# p.24, "Products of heating coal to 1,050 C" (vacuum distillation, 20-25 mm,
+# about 45 min to 600 C then 15 min to 1,050 C, printed p.23).
+# All values are per 100 g of air-dried coal, transcribed from the page image.
+# The gas component volumes of each column sum exactly to the printed total;
+# tar and loss + water of decomposition + total gas equals the total volatile
+# within the printed rounding (Wyoming: 40.4 against 40.5).
+# Terms: see the usbm-tp140 source in data/ledger/met1b.toml.
+#
+# Source statements used by the model (printed p.11-12):
+#  - n of CnH2n+2: "If it be assumed that only CH4 and C2H6 are present, then
+#    the value of n greater than unity is the proportion of C2H6".
+#  - nitrogen is omitted from the gas yields (allowed for in the gas weight).
+#  - water of decomposition is high: P2O5 also absorbed ammonia, phenols and
+#    nitrogen bases, with no correction.
+schema_version = 1
+source = "usbm-tp140"
+
+[[entries]]
+sample = "usbm-tp140-650"
+description = "Pittsburgh bed, Keystone Shaft mine, Westmoreland County, Pa. (lab. No. 650)"
+experiment = 92
+coal_g = 1.000
+analysis_locator = "TP 140, printed p.8 (PDF p.7), table of analyses, air-dried (as used)"
+results_locator = "TP 140, Table 9, printed p.24 (PDF p.23), experiment 92"
+[entries.analysis_percent]
+moisture = 0.93
+volatile_matter = 33.02
+fixed_carbon = 56.98
+ash = 9.07
+sulfur = 1.81
+carbon = 76.73
+hydrogen = 5.0
+oxygen = 5.86
+nitrogen = 1.53
+calorific_value_cal_per_g = 7601.0
+[entries.conditions]
+final_temperature_k = 1323.15
+heat_up_minutes = 60.0
+hold_minutes = 0.0
+pressure_pa_min = 2666.4
+pressure_pa_max = 3333.0
+[entries.results_percent]
+total_volatile_without_moisture = 33.7
+tar_and_loss = 18.9
+water_of_decomposition = 5.5
+total_gas = 9.3
+[entries.gas_cc_per_100_g]
+total = 27750.0
+ammonia_and_hydrogen_sulfide = 425.0
+carbon_dioxide = 425.0
+carbon_monoxide = 1375.0
+unsaturated_hydrocarbons = 510.0
+paraffins = 5565.0
+hydrogen = 19450.0
+paraffin_n = 1.2
+
+[[entries]]
+sample = "usbm-tp140-674"
+description = "Sewell bed, Sun mine, Fayette County, W. Va. (New River; lab. No. 674)"
+experiment = 94
+coal_g = 1.000
+analysis_locator = "TP 140, printed p.8 (PDF p.7), table of analyses, air-dried (as used)"
+results_locator = "TP 140, Table 9, printed p.24 (PDF p.23), experiment 94"
+[entries.analysis_percent]
+moisture = 0.6
+volatile_matter = 21.6
+fixed_carbon = 74.57
+ash = 3.23
+sulfur = 0.68
+carbon = 85.92
+hydrogen = 4.76
+oxygen = 3.96
+nitrogen = 1.45
+calorific_value_cal_per_g = 8412.0
+[entries.conditions]
+final_temperature_k = 1323.15
+heat_up_minutes = 60.0
+hold_minutes = 0.0
+pressure_pa_min = 2666.4
+pressure_pa_max = 3333.0
+[entries.results_percent]
+total_volatile_without_moisture = 21.7
+tar_and_loss = 9.0
+water_of_decomposition = 3.4
+total_gas = 9.3
+[entries.gas_cc_per_100_g]
+total = 35935.0
+ammonia_and_hydrogen_sulfide = 145.0
+carbon_dioxide = 490.0
+carbon_monoxide = 1265.0
+unsaturated_hydrocarbons = 415.0
+paraffins = 6130.0
+hydrogen = 27490.0
+paraffin_n = 1.15
+
+[[entries]]
+sample = "usbm-tp140-48"
+description = "Dering No. 11 mine, West Frankfort, Franklin County, Ill. (lab. No. 48)"
+experiment = 93
+coal_g = 1.000
+analysis_locator = "TP 140, printed p.8 (PDF p.7), table of analyses, air-dried (as used)"
+results_locator = "TP 140, Table 9, printed p.24 (PDF p.23), experiment 93"
+[entries.analysis_percent]
+moisture = 2.07
+volatile_matter = 35.21
+fixed_carbon = 53.55
+ash = 9.17
+sulfur = 1.17
+carbon = 71.8
+hydrogen = 4.79
+oxygen = 11.52
+nitrogen = 1.55
+calorific_value_cal_per_g = 6980.0
+[entries.conditions]
+final_temperature_k = 1323.15
+heat_up_minutes = 60.0
+hold_minutes = 0.0
+pressure_pa_min = 2666.4
+pressure_pa_max = 3333.0
+[entries.results_percent]
+total_volatile_without_moisture = 32.0
+tar_and_loss = 12.2
+water_of_decomposition = 8.2
+total_gas = 11.6
+[entries.gas_cc_per_100_g]
+total = 30515.0
+ammonia_and_hydrogen_sulfide = 280.0
+carbon_dioxide = 990.0
+carbon_monoxide = 2998.0
+unsaturated_hydrocarbons = 510.0
+paraffins = 5217.0
+hydrogen = 20520.0
+paraffin_n = 1.19
+
+[[entries]]
+sample = "usbm-tp140-43"
+description = "Bed No. 2, Dietz No. 2 mine, Sheridan County, Wyo. (lab. No. 43)"
+experiment = 95
+coal_g = 0.500
+analysis_locator = "TP 140, printed p.8 (PDF p.7), table of analyses, air-dried (as used)"
+results_locator = "TP 140, Table 9, printed p.24 (PDF p.23), experiment 95"
+[entries.analysis_percent]
+moisture = 5.98
+volatile_matter = 41.47
+fixed_carbon = 46.09
+ash = 6.46
+sulfur = 1.02
+carbon = 65.63
+hydrogen = 5.27
+oxygen = 20.13
+nitrogen = 1.49
+calorific_value_cal_per_g = 6410.0
+[entries.conditions]
+final_temperature_k = 1323.15
+heat_up_minutes = 60.0
+hold_minutes = 0.0
+pressure_pa_min = 2666.4
+pressure_pa_max = 3333.0
+[entries.results_percent]
+total_volatile_without_moisture = 40.5
+tar_and_loss = 10.5
+water_of_decomposition = 14.3
+total_gas = 15.6
+[entries.gas_cc_per_100_g]
+total = 30583.0
+ammonia_and_hydrogen_sulfide = 177.0
+carbon_dioxide = 2963.0
+carbon_monoxide = 5355.0
+unsaturated_hydrocarbons = 463.0
+paraffins = 3745.0
+hydrogen = 17880.0
+paraffin_n = 1.17

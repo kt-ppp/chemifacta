@@ -9,6 +9,7 @@ mod conservation;
 mod foundations;
 mod high_temperature;
 mod ledger;
+mod metallurgy;
 mod pitzer;
 mod preheater;
 mod sulfuric_acid;

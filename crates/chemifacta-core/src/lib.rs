@@ -18,6 +18,7 @@ pub mod formula;
 pub mod gas_solid;
 pub mod high_temperature;
 pub mod ledger;
+pub mod metallurgy;
 pub mod mixture;
 pub mod pitzer;
 pub mod provenance;

@@ -1,0 +1,34 @@
+//! MET1b-1 laboratory metallurgy: phase-resolved USGS thermochemistry, the
+//! equilibrium bound of the iron/carbon/lime reaction set (MET1a case A),
+//! composition-preserving lots, the carbonization distribution table and the
+//! wet gravimetric iron assay. See docs/process/MET1b-1.md.
+//!
+//! Named lot components are distinct from phases and from measured analyses:
+//! coal fixed carbon is a test result, not elemental C.
+
+pub mod assay;
+pub mod equilibrium;
+pub mod lot;
+pub mod reduction;
+pub mod retort;
+pub mod thermo;
+
+use thiserror::Error;
+
+#[derive(Debug, Clone, PartialEq, Error)]
+pub enum Error {
+    #[error("invalid metallurgy input: {0}")]
+    Input(&'static str),
+    #[error("metallurgy model outside supported conditions: {0}")]
+    Range(&'static str),
+    #[error("metallurgy source data: {0}")]
+    Data(String),
+    #[error("metallurgy balance did not close: {0}")]
+    Balance(String),
+    #[error("metallurgy solve did not converge: {0}")]
+    Solve(&'static str),
+}
+
+pub(crate) fn nonnegative(value: f64) -> bool {
+    value.is_finite() && value >= 0.0
+}

@@ -1,0 +1,194 @@
+# MET1b-1 aqueous iron selection for the gravimetric iron assay (298.15 K).
+# Selected from the pinned USGS PHREEQC phreeqc.dat (data/brine-phreeqc.dat,
+# upstream 875716e9163a34d00bfcfdfbe80b44145e67fa3f); line numbers refer to
+# that file. Each species is written as a product of the components
+# H+, Fe+3, Fe+2, Cl-, NH3, Ca+2 and H2O with log10 beta at 25 C (the source
+# log_k of the written reaction, reversed where the source writes the
+# dissociation). No temperature correction: the model runs at 298.15 K only.
+# Fe(II)/Fe(III) are kept apart (no redox coupling). Activity: Davies for
+# every ion (the source's -gamma parameters are not used) [simplification].
+# Modified selection; not the original database. See PHREEQC-UserRightsNotice.txt.
+schema_version = 1
+source = "usgs-phreeqc-iron"
+temperature_k = 298.15
+
+[[species]]
+id = "hydroxide"
+first_line = 202
+last_line = 207
+source_reaction = "H2O = OH- + H+"
+formula = "OH-"
+charge = -1
+components = { H = -1 }
+water = 1
+log10_beta = -14.0
+
+[[species]]
+id = "ammonium"
+first_line = 305
+last_line = 311
+source_reaction = "NH4+ = NH3 + H+"
+formula = "NH4+"
+charge = 1
+components = { NH3 = 1, H = 1 }
+water = 0
+log10_beta = 9.252
+
+[[species]]
+id = "feoh_2plus"
+first_line = 532
+last_line = 535
+source_reaction = "Fe+3 + H2O = FeOH+2 + H+"
+formula = "FeOH^2+"
+charge = 2
+components = { Fe3 = 1, H = -1 }
+water = 1
+log10_beta = -2.19
+
+[[species]]
+id = "feoh2_plus"
+first_line = 536
+last_line = 539
+source_reaction = "Fe+3 + 2 H2O = Fe(OH)2+ + 2 H+"
+formula = "Fe(OH)2+"
+charge = 1
+components = { Fe3 = 1, H = -2 }
+water = 2
+log10_beta = -5.67
+
+[[species]]
+id = "feoh3_aq"
+first_line = 540
+last_line = 542
+source_reaction = "Fe+3 + 3 H2O = Fe(OH)3 + 3 H+"
+formula = "Fe(OH)3"
+charge = 0
+components = { Fe3 = 1, H = -3 }
+water = 3
+log10_beta = -12.56
+
+[[species]]
+id = "feoh4_minus"
+first_line = 543
+last_line = 546
+source_reaction = "Fe+3 + 4 H2O = Fe(OH)4- + 4 H+"
+formula = "Fe(OH)4-"
+charge = -1
+components = { Fe3 = 1, H = -4 }
+water = 4
+log10_beta = -21.6
+
+[[species]]
+id = "fe2oh2_4plus"
+first_line = 550
+last_line = 552
+source_reaction = "2 Fe+3 + 2 H2O = Fe2(OH)2+4 + 2 H+"
+formula = "Fe2(OH)2^4+"
+charge = 4
+components = { Fe3 = 2, H = -2 }
+water = 2
+log10_beta = -2.95
+
+[[species]]
+id = "fe3oh4_5plus"
+first_line = 553
+last_line = 555
+source_reaction = "3 Fe+3 + 4 H2O = Fe3(OH)4+5 + 4 H+"
+formula = "Fe3(OH)4^5+"
+charge = 5
+components = { Fe3 = 3, H = -4 }
+water = 4
+log10_beta = -6.3
+
+[[species]]
+id = "fecl_2plus"
+first_line = 556
+last_line = 559
+source_reaction = "Fe+3 + Cl- = FeCl+2"
+formula = "FeCl^2+"
+charge = 2
+components = { Fe3 = 1, Cl = 1 }
+water = 0
+log10_beta = 1.48
+
+[[species]]
+id = "fecl2_plus"
+first_line = 560
+last_line = 562
+source_reaction = "Fe+3 + 2 Cl- = FeCl2+"
+formula = "FeCl2+"
+charge = 1
+components = { Fe3 = 1, Cl = 2 }
+water = 0
+log10_beta = 2.13
+
+[[species]]
+id = "fecl3_aq"
+first_line = 563
+last_line = 564
+source_reaction = "Fe+3 + 3 Cl- = FeCl3"
+formula = "FeCl3"
+charge = 0
+components = { Fe3 = 1, Cl = 3 }
+water = 0
+log10_beta = 1.13
+
+[[species]]
+id = "feoh_plus"
+first_line = 498
+last_line = 501
+source_reaction = "Fe+2 + H2O = FeOH+ + H+"
+formula = "FeOH+"
+charge = 1
+components = { Fe2 = 1, H = -1 }
+water = 1
+log10_beta = -9.5
+
+[[species]]
+id = "feoh2_aq"
+first_line = 547
+last_line = 549
+source_reaction = "Fe+2 + 2 H2O = Fe(OH)2 + 2 H+"
+formula = "Fe(OH)2"
+charge = 0
+components = { Fe2 = 1, H = -2 }
+water = 2
+log10_beta = -20.57
+
+[[species]]
+id = "feoh3_minus"
+first_line = 502
+last_line = 505
+source_reaction = "Fe+2 + 3 H2O = Fe(OH)3- + 3 H+"
+formula = "Fe(OH)3-"
+charge = -1
+components = { Fe2 = 1, H = -3 }
+water = 3
+log10_beta = -31.0
+
+[[species]]
+id = "fecl_plus"
+first_line = 506
+last_line = 507
+source_reaction = "Fe+2 + Cl- = FeCl+"
+formula = "FeCl+"
+charge = 1
+components = { Fe2 = 1, Cl = 1 }
+water = 0
+log10_beta = 0.14
+
+[[phases]]
+id = "ferric_hydroxide_amorphous"
+first_line = 1160
+last_line = 1162
+source_reaction = "Fe(OH)3 + 3 H+ = Fe+3 + 3 H2O"
+formula = "Fe(OH)3"
+log10_k = 4.891
+
+[[phases]]
+id = "hematite"
+first_line = 1150
+last_line = 1154
+source_reaction = "Fe2O3 + 6 H+ = 2 Fe+3 + 3 H2O"
+formula = "Fe2O3"
+log10_k = -4.008

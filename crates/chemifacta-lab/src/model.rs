@@ -31,6 +31,8 @@ pub enum VesselKind {
     FilterPaper,
     GraduatedCylinder,
     ReagentBottle,
+    /// MET1b-1: porcelain crucible for igniting precipitates.
+    Crucible,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -139,6 +141,11 @@ pub struct Bench {
     pub escaped: Vec<ChemicalAmount>,
     /// Enthalpy of escaped steam at each emission temperature, not ambient T.
     pub escaped_enthalpy_j: f64,
+    /// MET1b-1 composition-preserving lots (ore, coal, coke, products) held
+    /// on the bench at room temperature, by container ID. Absent in older
+    /// benches; never serialized when empty, so their records are unchanged.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lots: BTreeMap<String, chemifacta_core::metallurgy::lot::Lot>,
 }
 
 impl Default for Bench {
@@ -151,6 +158,7 @@ impl Default for Bench {
             elapsed_s: 0.0,
             escaped: Vec::new(),
             escaped_enthalpy_j: 0.0,
+            lots: BTreeMap::new(),
         }
     }
 }
@@ -292,6 +300,58 @@ pub enum Operation {
         titrant_mol_per_m3: f64,
         endpoint_tolerance_mol: f64,
         endpoint_volume_m3: f64,
+    },
+    /// MET1b-1: weigh part of a lot into another lot container (ideal,
+    /// proportional sample). Use Measure-like readings from the operation's
+    /// own balance reading.
+    SampleLot {
+        from: String,
+        to: String,
+        mass_kg: f64,
+    },
+    /// MET1b-1 crucible furnace test: equilibrium upper bound of the charge
+    /// (and packing carbon) with the air reaching it, at a set temperature
+    /// or self-heated by the charge's own carbon.
+    FireCrucible {
+        charge: String,
+        pack: Option<String>,
+        product: String,
+        pack_residue: Option<String>,
+        settings: crate::metallurgy::FurnaceSettings,
+    },
+    /// MET1b-1 laboratory retort: coal carbonized by a tabulated program;
+    /// products caught as separate lots.
+    CarbonizeInRetort {
+        charge: String,
+        coke: String,
+        tar: String,
+        liquor: String,
+        gas: String,
+        settings: chemifacta_core::metallurgy::retort::RetortSettings,
+    },
+    /// MET1b-1: digest a sample lot in hydrochloric acid from a finite stock.
+    DigestInAcid {
+        sample: String,
+        acid: String,
+        beaker: String,
+        acid_m3: f64,
+        seconds: f64,
+    },
+    /// MET1b-1: ignite the solids on a filter paper in a crucible (paper
+    /// burnt off; iron(III) hydroxide to Fe2O3, water to the room). The
+    /// crucible is cooled before weighing.
+    IgnitePrecipitate {
+        paper: String,
+        crucible: String,
+        temperature_k: f64,
+        seconds: f64,
+    },
+    /// MET1b-1: iron mass fraction from the player's weighings only (ignited
+    /// Fe2O3 and sample masses), never from the inventory.
+    CalculateIronFraction {
+        balance: String,
+        residue_kg: f64,
+        sample_kg: f64,
     },
     /// Per-vessel selection for the opt-in M3c adapter. Recorded and replayed.
     ConfigureEquilibrium {
@@ -473,6 +533,8 @@ pub enum Warning {
     EquilibriumEvaluation(crate::EquilibriumEvaluation),
     /// CH1c-1 backend truth (bell jar, pilot, absorber test); redacted.
     SulfuricAcid(Box<crate::sulfuric_acid::SulfuricEvaluation>),
+    /// MET1b-1 backend truth (furnace, retort, digestion, ignition); redacted.
+    Metallurgy(Box<crate::metallurgy::MetallurgyEvaluation>),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
     UncalibratedBrineCaloricProxy {
         missing_species: Vec<String>,
