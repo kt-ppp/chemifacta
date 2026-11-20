@@ -4482,3 +4482,159 @@ source = "project-candidates"
 [records.structure]
 description = "Element identity Z=118; standard atomic weight undefined; no mass number substitution."
 components = []
+
+[[records]]
+id = "phase.iron_gamma"
+name = "gamma iron"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe"
+phase = "s"
+description = "gamma iron; MET1b identity."
+components = []
+
+[[records]]
+id = "phase.iron_delta"
+name = "delta iron"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe"
+phase = "s"
+description = "delta iron; MET1b identity."
+components = []
+
+[[records]]
+id = "phase.hematite_high"
+name = "high temperature hematite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe2O3"
+phase = "s"
+description = "high temperature hematite; MET1b identity."
+components = []
+
+[[records]]
+id = "phase.magnetite_high"
+name = "paramagnetic magnetite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Fe3O4"
+phase = "s"
+description = "paramagnetic magnetite; MET1b identity."
+components = []
+
+[[records]]
+id = "phase.quartz_beta"
+name = "beta quartz"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "SiO2"
+phase = "s"
+description = "beta quartz; MET1b identity."
+components = []
+
+[[records]]
+id = "phase.silica_liquid"
+name = "liquid silicon dioxide"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "SiO2"
+phase = "l"
+description = "liquid silicon dioxide; MET1b identity."
+components = []
+
+[[records]]
+id = "material.hematite_ore"
+name = "hematite ore"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "hematite ore; MET1b identity."
+components = ["species.legacy_072", "substance.quartz"]
+
+[[records]]
+id = "material.wood_tar"
+name = "wood tar"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "wood tar; MET1b identity."
+components = []
+
+[[records]]
+id = "material.wood_gas"
+name = "wood pyrolysis gas"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "wood pyrolysis gas; MET1b identity."
+components = []
+
+[[records]]
+id = "material.retort_condensate"
+name = "retort aqueous condensate"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "retort aqueous condensate; MET1b identity."
+components = ["species.legacy_001"]
+
+[[records]]
+id = "material.raw_coal_organic"
+name = "coal organic matrix"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "coal organic matrix; MET1b identity."
+components = []
+
+[[records]]
+id = "material.wood_organic"
+name = "wood organic matrix"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "wood organic matrix; MET1b identity."
+components = []

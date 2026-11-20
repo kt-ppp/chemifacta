@@ -16,7 +16,7 @@ evaluated = true
 legacy = false
 model = "scalar"
 values = [0.0]
-notes = "bcc alpha Fe only; truncated before Curie point 1043 K and structural transitions 1185/1667 K. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+notes = "Alpha Fe (bcc); Curie anomaly at 1043 K; terminal row is the low-temperature side at 1185 K."
 [properties.validity]
 temperature_k = { min = 298.15, max = 298.15 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
@@ -33,10 +33,10 @@ classification = "unspecified"
 evaluated = true
 legacy = false
 model = "table"
-values = [298.15, 25.08, 300, 25.13, 400, 27.43, 500, 29.64, 600, 32.01, 700, 34.62, 800, 37.92, 900, 43.16, 1000, 54.46]
-notes = "bcc alpha Fe only; truncated before Curie point 1043 K and structural transitions 1185/1667 K. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+values = [298.15, 25.08, 300.0, 25.13, 400.0, 27.43, 500.0, 29.64, 600.0, 32.01, 700.0, 34.62, 800.0, 37.92, 900.0, 43.16, 1000.0, 54.46, 1043.0, 83.77, 1100.0, 44.35, 1185.0, 40.0]
+notes = "Alpha Fe (bcc); Curie anomaly at 1043 K; terminal row is the low-temperature side at 1185 K."
 [properties.validity]
-temperature_k = { min = 298.15, max = 1000 }
+temperature_k = { min = 298.15, max = 1185.0 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
 
 [[properties]]
@@ -51,10 +51,10 @@ classification = "unspecified"
 evaluated = true
 legacy = false
 model = "table"
-values = [298.15, 27.09, 300, 27.24, 400, 34.8, 500, 41.15, 600, 46.76, 700, 51.89, 800, 56.72, 900, 61.46, 1000, 66.5]
-notes = "bcc alpha Fe only; truncated before Curie point 1043 K and structural transitions 1185/1667 K. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+values = [298.15, 27.09, 300.0, 27.24, 400.0, 34.8, 500.0, 41.15, 600.0, 46.76, 700.0, 51.89, 800.0, 56.72, 900.0, 61.46, 1000.0, 66.5, 1043.0, 69.14, 1100.0, 71.91, 1185.0, 75.01]
+notes = "Alpha Fe (bcc); Curie anomaly at 1043 K; terminal row is the low-temperature side at 1185 K."
 [properties.validity]
-temperature_k = { min = 298.15, max = 1000 }
+temperature_k = { min = 298.15, max = 1185.0 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
 
 [[properties]]
@@ -69,10 +69,10 @@ classification = "unspecified"
 evaluated = true
 legacy = false
 model = "table"
-values = [298.15, 0.0, 300, 48.0, 400, 2676.0, 500, 5530.0, 600, 8610.0, 700, 11942.0, 800, 15560.0, 900, 19584.0, 1000, 24390.0]
-notes = "bcc alpha Fe only; truncated before Curie point 1043 K and structural transitions 1185/1667 K. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+values = [298.15, 0.0, 300.0, 48.0, 400.0, 2676.0, 500.0, 5530.0, 600.0, 8610.0, 700.0, 11942.0, 800.0, 15560.0, 900.0, 19584.0, 1000.0, 24390.0, 1043.0, 27086.71, 1100.0, 30041.0, 1185.0, 33571.05]
+notes = "Alpha Fe (bcc); Curie anomaly at 1043 K; terminal row is the low-temperature side at 1185 K."
 [properties.validity]
-temperature_k = { min = 298.15, max = 1000 }
+temperature_k = { min = 298.15, max = 1185.0 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
 
 [[properties]]
@@ -88,7 +88,7 @@ evaluated = true
 legacy = false
 model = "scalar"
 values = [-272000.0]
-notes = "FERROUS OXIDE (Fictive), stoichiometric cubic FeO; a theoretical endmember, not measured natural Fe0.947O wustite (p190). Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+notes = "FERROUS OXIDE (Fictive), theoretical stoichiometric FeO. Distinct from natural Fe0.947O wustite (p.190). Corrects the 1700 K H increment using the printed 45.05 J/(mol K)."
 [properties.validity]
 temperature_k = { min = 298.15, max = 298.15 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
@@ -105,10 +105,10 @@ classification = "theoretical"
 evaluated = true
 legacy = false
 model = "table"
-values = [298.15, 47.68, 300, 47.75, 400, 50.26, 500, 51.47, 600, 52.26, 700, 52.91, 800, 53.51, 900, 54.11, 1000, 54.72, 1100, 55.34, 1200, 55.98, 1300, 56.63, 1400, 57.3, 1500, 57.98, 1600, 58.68, 1700, 59.38, 1800, 60.1]
-notes = "FERROUS OXIDE (Fictive), stoichiometric cubic FeO; a theoretical endmember, not measured natural Fe0.947O wustite (p190). Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+values = [298.15, 47.68, 300.0, 47.75, 400.0, 50.26, 500.0, 51.47, 600.0, 52.26, 700.0, 52.91, 800.0, 53.51, 900.0, 54.11, 1000.0, 54.72, 1100.0, 55.34, 1200.0, 55.98, 1300.0, 56.63, 1400.0, 57.3, 1500.0, 57.98, 1600.0, 58.68, 1700.0, 59.38, 1800.0, 60.1]
+notes = "FERROUS OXIDE (Fictive), theoretical stoichiometric FeO. Distinct from natural Fe0.947O wustite (p.190). Corrects the 1700 K H increment using the printed 45.05 J/(mol K)."
 [properties.validity]
-temperature_k = { min = 298.15, max = 1800 }
+temperature_k = { min = 298.15, max = 1800.0 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
 
 [[properties]]
@@ -123,10 +123,10 @@ classification = "theoretical"
 evaluated = true
 legacy = false
 model = "table"
-values = [298.15, 60.6, 300, 60.9, 400, 75.03, 500, 86.39, 600, 95.84, 700, 103.95, 800, 111.05, 900, 117.39, 1000, 123.12, 1100, 128.37, 1200, 133.21, 1300, 137.72, 1400, 141.94, 1500, 145.91, 1600, 149.68, 1700, 153.26, 1800, 156.67]
-notes = "FERROUS OXIDE (Fictive), stoichiometric cubic FeO; a theoretical endmember, not measured natural Fe0.947O wustite (p190). Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+values = [298.15, 60.6, 300.0, 60.9, 400.0, 75.03, 500.0, 86.39, 600.0, 95.84, 700.0, 103.95, 800.0, 111.05, 900.0, 117.39, 1000.0, 123.12, 1100.0, 128.37, 1200.0, 133.21, 1300.0, 137.72, 1400.0, 141.94, 1500.0, 145.91, 1600.0, 149.68, 1700.0, 153.26, 1800.0, 156.67]
+notes = "FERROUS OXIDE (Fictive), theoretical stoichiometric FeO. Distinct from natural Fe0.947O wustite (p.190). Corrects the 1700 K H increment using the printed 45.05 J/(mol K)."
 [properties.validity]
-temperature_k = { min = 298.15, max = 1800 }
+temperature_k = { min = 298.15, max = 1800.0 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
 
 [[properties]]
@@ -141,10 +141,10 @@ classification = "theoretical"
 evaluated = true
 legacy = false
 model = "table"
-values = [298.15, 0.0, 300, 87.0, 400, 5008.0, 500, 10100.0, 600, 15288.0, 700, 20545.0, 800, 25864.0, 900, 31248.0, 1000, 36690.0, 1100, 42196.0, 1200, 47760.0, 1300, 53391.0, 1400, 59080.00000000001, 1500, 64844.99999999999, 1600, 70688.0, 1700, 77265.0, 1800, 82566.0]
-notes = "FERROUS OXIDE (Fictive), stoichiometric cubic FeO; a theoretical endmember, not measured natural Fe0.947O wustite (p190). Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+values = [298.15, 0.0, 300.0, 87.0, 400.0, 5008.0, 500.0, 10100.0, 600.0, 15288.0, 700.0, 20545.0, 800.0, 25864.0, 900.0, 31248.0, 1000.0, 36690.0, 1100.0, 42196.0, 1200.0, 47760.0, 1300.0, 53391.0, 1400.0, 59080.0, 1500.0, 64845.0, 1600.0, 70688.0, 1700.0, 76585.0, 1800.0, 82566.0]
+notes = "FERROUS OXIDE (Fictive), theoretical stoichiometric FeO. Distinct from natural Fe0.947O wustite (p.190). Corrects the 1700 K H increment using the printed 45.05 J/(mol K)."
 [properties.validity]
-temperature_k = { min = 298.15, max = 1800 }
+temperature_k = { min = 298.15, max = 1800.0 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
 
 [[properties]]
@@ -160,7 +160,7 @@ evaluated = true
 legacy = false
 model = "scalar"
 values = [-826200.0]
-notes = "Rhombohedral hematite; truncated before Neel transition 950 K. Different reference evaluation from existing NBS value, not a replacement. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+notes = "Low-temperature hematite; lower side of the two rows at 950 K. USGS formation enthalpy differs from the preserved NBS evaluation."
 [properties.validity]
 temperature_k = { min = 298.15, max = 298.15 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
@@ -177,10 +177,10 @@ classification = "unspecified"
 evaluated = true
 legacy = false
 model = "table"
-values = [298.15, 104.05, 300, 104.32, 400, 120.29, 500, 131.72, 600, 139.33, 700, 146.52, 800, 156.12, 900, 170.22]
-notes = "Rhombohedral hematite; truncated before Neel transition 950 K. Different reference evaluation from existing NBS value, not a replacement. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+values = [298.15, 104.05, 300.0, 104.32, 400.0, 120.29, 500.0, 131.72, 600.0, 139.33, 700.0, 146.52, 800.0, 156.12, 900.0, 170.22, 950.0, 179.45]
+notes = "Low-temperature hematite; lower side of the two rows at 950 K. USGS formation enthalpy differs from the preserved NBS evaluation."
 [properties.validity]
-temperature_k = { min = 298.15, max = 900 }
+temperature_k = { min = 298.15, max = 950.0 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
 
 [[properties]]
@@ -195,10 +195,10 @@ classification = "unspecified"
 evaluated = true
 legacy = false
 model = "table"
-values = [298.15, 87.4, 300, 88.04, 400, 120.27, 500, 148.44, 600, 173.16, 700, 195.17, 800, 215.32, 900, 234.47]
-notes = "Rhombohedral hematite; truncated before Neel transition 950 K. Different reference evaluation from existing NBS value, not a replacement. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+values = [298.15, 87.4, 300.0, 88.04, 400.0, 120.27, 500.0, 148.44, 600.0, 173.16, 700.0, 195.17, 800.0, 215.32, 900.0, 234.47, 950.0, 243.91]
+notes = "Low-temperature hematite; lower side of the two rows at 950 K. USGS formation enthalpy differs from the preserved NBS evaluation."
 [properties.validity]
-temperature_k = { min = 298.15, max = 900 }
+temperature_k = { min = 298.15, max = 950.0 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
 
 [[properties]]
@@ -213,10 +213,10 @@ classification = "unspecified"
 evaluated = true
 legacy = false
 model = "table"
-values = [298.15, 0.0, 300, 192.0, 400, 11436.0, 500, 24080.0, 600, 37650.0, 700, 51933.0, 800, 67032.0, 900, 83313.0]
-notes = "Rhombohedral hematite; truncated before Neel transition 950 K. Different reference evaluation from existing NBS value, not a replacement. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+values = [298.15, 0.0, 300.0, 192.0, 400.0, 11436.0, 500.0, 24080.0, 600.0, 37650.0, 700.0, 51933.0, 800.0, 67032.0, 900.0, 83313.0, 950.0, 92045.5]
+notes = "Low-temperature hematite; lower side of the two rows at 950 K. USGS formation enthalpy differs from the preserved NBS evaluation."
 [properties.validity]
-temperature_k = { min = 298.15, max = 900 }
+temperature_k = { min = 298.15, max = 950.0 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
 
 [[properties]]
@@ -232,7 +232,7 @@ evaluated = true
 legacy = false
 model = "scalar"
 values = [-1115700.0]
-notes = "Cubic ferrimagnetic magnetite only; truncated before 845.5 K magnetic transition. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+notes = "Ferrimagnetic branch; the common endpoint at 845.5 K is continuous in H and S."
 [properties.validity]
 temperature_k = { min = 298.15, max = 298.15 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
@@ -249,10 +249,10 @@ classification = "unspecified"
 evaluated = true
 legacy = false
 model = "table"
-values = [298.15, 150.9, 300, 151.4, 400, 176.18, 500, 192.9, 600, 207.91, 700, 228.68, 800, 260.76]
-notes = "Cubic ferrimagnetic magnetite only; truncated before 845.5 K magnetic transition. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+values = [298.15, 150.9, 300.0, 151.4, 400.0, 176.18, 500.0, 192.9, 600.0, 207.91, 700.0, 228.68, 800.0, 260.76, 845.5, 330.5]
+notes = "Ferrimagnetic branch; the common endpoint at 845.5 K is continuous in H and S."
 [properties.validity]
-temperature_k = { min = 298.15, max = 800 }
+temperature_k = { min = 298.15, max = 845.5 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
 
 [[properties]]
@@ -267,10 +267,10 @@ classification = "unspecified"
 evaluated = true
 legacy = false
 model = "table"
-values = [298.15, 146.14, 300, 147.07, 400, 194.21, 500, 235.43, 600, 271.89, 700, 305.38, 800, 337.86]
-notes = "Cubic ferrimagnetic magnetite only; truncated before 845.5 K magnetic transition. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+values = [298.15, 146.14, 300.0, 147.07, 400.0, 194.21, 500.0, 235.43, 600.0, 271.89, 700.0, 305.38, 800.0, 337.86, 845.5, 354.0]
+notes = "Ferrimagnetic branch; the common endpoint at 845.5 K is continuous in H and S."
 [properties.validity]
-temperature_k = { min = 298.15, max = 800 }
+temperature_k = { min = 298.15, max = 845.5 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
 
 [[properties]]
@@ -285,10 +285,10 @@ classification = "unspecified"
 evaluated = true
 legacy = false
 model = "table"
-values = [298.15, 0.0, 300, 279.0, 400, 16724.0, 500, 35225.0, 600, 55248.0, 700, 77000.0, 800, 101360.0]
-notes = "Cubic ferrimagnetic magnetite only; truncated before 845.5 K magnetic transition. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+values = [298.15, 0.0, 300.0, 279.0, 400.0, 16724.0, 500.0, 35225.0, 600.0, 55248.0, 700.0, 77000.0, 800.0, 101360.0, 845.5, 114700.53]
+notes = "Ferrimagnetic branch; the common endpoint at 845.5 K is continuous in H and S."
 [properties.validity]
-temperature_k = { min = 298.15, max = 800 }
+temperature_k = { min = 298.15, max = 845.5 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
 
 [[properties]]
@@ -592,7 +592,7 @@ evaluated = true
 legacy = false
 model = "scalar"
 values = [-910700.0]
-notes = "Alpha quartz only; truncate before alpha-beta transition 844 K. Beta and liquid rows belong to other structural states. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+notes = "Alpha quartz. The 844 K endpoint is estimated by integrating this branch of the p.49 Cp equation from the p.214 800 K row."
 [properties.validity]
 temperature_k = { min = 298.15, max = 298.15 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
@@ -609,10 +609,10 @@ classification = "unspecified"
 evaluated = true
 legacy = false
 model = "table"
-values = [298.15, 44.59, 300, 44.78, 400, 53.27, 500, 59.68, 600, 65.04, 700, 69.82, 800, 74.25]
-notes = "Alpha quartz only; truncate before alpha-beta transition 844 K. Beta and liquid rows belong to other structural states. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+values = [298.15, 44.59, 300.0, 44.78, 400.0, 53.27, 500.0, 59.68, 600.0, 65.04, 700.0, 69.82, 800.0, 74.25, 844.0, 76.12675329]
+notes = "Alpha quartz. The 844 K endpoint is estimated by integrating this branch of the p.49 Cp equation from the p.214 800 K row."
 [properties.validity]
-temperature_k = { min = 298.15, max = 800 }
+temperature_k = { min = 298.15, max = 844.0 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
 
 [[properties]]
@@ -627,10 +627,10 @@ classification = "unspecified"
 evaluated = true
 legacy = false
 model = "table"
-values = [298.15, 41.46, 300, 41.74, 400, 55.85, 500, 68.45, 600, 79.82, 700, 90.21, 800, 99.83]
-notes = "Alpha quartz only; truncate before alpha-beta transition 844 K. Beta and liquid rows belong to other structural states. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+values = [298.15, 41.46, 300.0, 41.74, 400.0, 55.85, 500.0, 68.45, 600.0, 79.82, 700.0, 90.21, 800.0, 99.83, 844.0, 103.85536471]
+notes = "Alpha quartz. The 844 K endpoint is estimated by integrating this branch of the p.49 Cp equation from the p.214 800 K row."
 [properties.validity]
-temperature_k = { min = 298.15, max = 800 }
+temperature_k = { min = 298.15, max = 844.0 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
 
 [[properties]]
@@ -645,10 +645,10 @@ classification = "unspecified"
 evaluated = true
 legacy = false
 model = "table"
-values = [298.15, 0.0, 300, 84.00000000000001, 400, 5008.0, 500, 10670.0, 600, 16908.0, 700, 23659.999999999996, 800, 30864.0]
-notes = "Alpha quartz only; truncate before alpha-beta transition 844 K. Beta and liquid rows belong to other structural states. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
+values = [298.15, 0.0, 300.0, 84.0, 400.0, 5008.0, 500.0, 10670.0, 600.0, 16908.0, 700.0, 23660.0, 800.0, 30864.0, 844.0, 34172.42792792]
+notes = "Alpha quartz. The 844 K endpoint is estimated by integrating this branch of the p.49 Cp equation from the p.214 800 K row."
 [properties.validity]
-temperature_k = { min = 298.15, max = 800 }
+temperature_k = { min = 298.15, max = 844.0 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
 
 [[properties]]
@@ -721,4 +721,544 @@ values = [298.15, 0.0, 300, 156.0, 400, 9272.0, 500, 19375.0, 600, 30108.0, 700,
 notes = "Rhombohedral calcite; source phase data do not imply equilibrium stability against decomposition in every gas atmosphere. Between-point interpolation, if a caller opts in, is an estimate, not a measured datum. Uncertainty not stated in this phase table."
 [properties.validity]
 temperature_k = { min = 298.15, max = 1200 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.iron_gamma.heat_capacity"
+record = "phase.iron_gamma"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.87, PDF p.93; iron_gamma; heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1185.0, 33.78, 1200.0, 33.9, 1300.0, 34.81, 1400.0, 35.75, 1500.0, 36.69, 1600.0, 37.63, 1667.0, 38.26]
+notes = "Gamma Fe (fcc); rows at 1185 and 1667 K select this phase only."
+[properties.validity]
+temperature_k = { min = 1185.0, max = 1667.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.iron_gamma.entropy"
+record = "phase.iron_gamma"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.87, PDF p.93; iron_gamma; entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1185.0, 75.77, 1200.0, 76.19, 1300.0, 78.94, 1400.0, 81.56, 1500.0, 84.06, 1600.0, 86.45, 1667.0, 88.01]
+notes = "Gamma Fe (fcc); rows at 1185 and 1667 K select this phase only."
+[properties.validity]
+temperature_k = { min = 1185.0, max = 1667.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.iron_gamma.enthalpy_increment"
+record = "phase.iron_gamma"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.87, PDF p.93; iron_gamma; enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1185.0, 34483.5, 1200.0, 34992.0, 1300.0, 38428.0, 1400.0, 41958.0, 1500.0, 45570.0, 1600.0, 49296.0, 1667.0, 51827.03]
+notes = "Gamma Fe (fcc); rows at 1185 and 1667 K select this phase only."
+[properties.validity]
+temperature_k = { min = 1185.0, max = 1667.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.iron_delta.heat_capacity"
+record = "phase.iron_delta"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.87, PDF p.93; iron_delta; heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1667.0, 40.4, 1700.0, 41.45, 1800.0, 44.65]
+notes = "Delta Fe (bcc); starts at the high-temperature side at 1667 K."
+[properties.validity]
+temperature_k = { min = 1667.0, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.iron_delta.entropy"
+record = "phase.iron_delta"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.87, PDF p.93; iron_delta; entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1667.0, 88.52, 1700.0, 89.32, 1800.0, 91.78]
+notes = "Delta Fe (bcc); starts at the high-temperature side at 1667 K."
+[properties.validity]
+temperature_k = { min = 1667.0, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.iron_delta.enthalpy_increment"
+record = "phase.iron_delta"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.87, PDF p.93; iron_delta; enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1667.0, 52677.2, 1700.0, 54026.0, 1800.0, 58338.0]
+notes = "Delta Fe (bcc); starts at the high-temperature side at 1667 K."
+[properties.validity]
+temperature_k = { min = 1667.0, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.hematite_high.heat_capacity"
+record = "phase.hematite_high"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.192, PDF p.198; hematite_high; heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [950.0, 151.69, 1000.0, 148.49, 1100.0, 143.55, 1200.0, 140.74, 1300.0, 140.07, 1400.0, 141.42, 1500.0, 144.64, 1600.0, 149.58, 1700.0, 156.06, 1800.0, 163.95]
+notes = "High-temperature hematite; starts at the upper side of the 950 K transition."
+[properties.validity]
+temperature_k = { min = 950.0, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.hematite_high.entropy"
+record = "phase.hematite_high"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.192, PDF p.198; hematite_high; entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [950.0, 244.58, 1000.0, 252.27, 1100.0, 266.18, 1200.0, 278.53, 1300.0, 289.76, 1400.0, 300.18, 1500.0, 310.03, 1600.0, 319.52, 1700.0, 328.77, 1800.0, 337.91]
+notes = "High-temperature hematite; starts at the upper side of the 950 K transition."
+[properties.validity]
+temperature_k = { min = 950.0, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.hematite_high.enthalpy_increment"
+record = "phase.hematite_high"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.192, PDF p.198; hematite_high; enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [950.0, 92663.0, 1000.0, 100160.0, 1100.0, 114752.0, 1200.0, 128940.0, 1300.0, 142974.0, 1400.0, 157024.0, 1500.0, 171315.0, 1600.0, 186016.0, 1700.0, 201280.0, 1800.0, 217278.0]
+notes = "High-temperature hematite; starts at the upper side of the 950 K transition."
+[properties.validity]
+temperature_k = { min = 950.0, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.magnetite_high.heat_capacity"
+record = "phase.magnetite_high"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.193, PDF p.199; magnetite_high; heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [845.5, 330.5, 900.0, 213.93, 1000.0, 205.97, 1100.0, 201.45, 1200.0, 199.28, 1300.0, 198.76, 1400.0, 199.43, 1500.0, 201.0, 1600.0, 203.23, 1700.0, 205.99, 1800.0, 209.15]
+notes = "Paramagnetic branch; the common endpoint at 845.5 K is continuous in H and S."
+[properties.validity]
+temperature_k = { min = 845.5, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.magnetite_high.entropy"
+record = "phase.magnetite_high"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.193, PDF p.199; magnetite_high; entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [845.5, 354.0, 900.0, 369.13, 1000.0, 391.22, 1100.0, 410.62, 1200.0, 428.04, 1300.0, 443.96, 1400.0, 458.71, 1500.0, 472.52, 1600.0, 485.56, 1700.0, 497.96, 1800.0, 509.82]
+notes = "Paramagnetic branch; the common endpoint at 845.5 K is continuous in H and S."
+[properties.validity]
+temperature_k = { min = 845.5, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.magnetite_high.enthalpy_increment"
+record = "phase.magnetite_high"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.193, PDF p.199; magnetite_high; enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [845.5, 114700.53, 900.0, 127845.0, 1000.0, 148810.0, 1100.0, 169158.0, 1200.0, 189180.0, 1300.0, 209066.0, 1400.0, 228970.0, 1500.0, 248985.0, 1600.0, 269184.0, 1700.0, 289646.0, 1800.0, 310410.0]
+notes = "Paramagnetic branch; the common endpoint at 845.5 K is continuous in H and S."
+[properties.validity]
+temperature_k = { min = 845.5, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.quartz_beta.heat_capacity"
+record = "phase.quartz_beta"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.214, PDF p.220; quartz_beta; heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [844.0, 68.41055154, 900.0, 68.62, 1000.0, 69.12, 1100.0, 69.74, 1200.0, 70.43, 1300.0, 71.17, 1400.0, 71.96, 1500.0, 72.77, 1600.0, 73.6, 1700.0, 74.45]
+notes = "Beta quartz. The 844 K endpoint is estimated by integrating this branch of the p.49 Cp equation from the p.214 900 K row. No interpolation to the liquid row."
+[properties.validity]
+temperature_k = { min = 844.0, max = 1700.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.quartz_beta.entropy"
+record = "phase.quartz_beta"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.214, PDF p.220; quartz_beta; entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [844.0, 104.59873839, 900.0, 109.0, 1000.0, 116.25, 1100.0, 122.87, 1200.0, 128.96, 1300.0, 134.63, 1400.0, 139.93, 1500.0, 144.92, 1600.0, 149.65, 1700.0, 154.14]
+notes = "Beta quartz. The 844 K endpoint is estimated by integrating this branch of the p.49 Cp equation from the p.214 900 K row. No interpolation to the liquid row."
+[properties.validity]
+temperature_k = { min = 844.0, max = 1700.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.quartz_beta.enthalpy_increment"
+record = "phase.quartz_beta"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.214, PDF p.220; quartz_beta; enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [844.0, 34800.35571278, 900.0, 38637.0, 1000.0, 45520.0, 1100.0, 52459.0, 1200.0, 59472.0, 1300.0, 66547.0, 1400.0, 73710.0, 1500.0, 80940.0, 1600.0, 88256.0, 1700.0, 95659.0]
+notes = "Beta quartz. The 844 K endpoint is estimated by integrating this branch of the p.49 Cp equation from the p.214 900 K row. No interpolation to the liquid row."
+[properties.validity]
+temperature_k = { min = 844.0, max = 1700.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silica_liquid.heat_capacity"
+record = "phase.silica_liquid"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.214, PDF p.220; silica_liquid; heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [81.37]
+notes = "Only the 1800 K liquid row is used. The source does not report separate liquid and solid rows at 1700 K."
+[properties.validity]
+temperature_k = { min = 1800.0, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silica_liquid.entropy"
+record = "phase.silica_liquid"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.214, PDF p.220; silica_liquid; entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [164.31]
+notes = "Only the 1800 K liquid row is used. The source does not report separate liquid and solid rows at 1700 K."
+[properties.validity]
+temperature_k = { min = 1800.0, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silica_liquid.enthalpy_increment"
+record = "phase.silica_liquid"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.214, PDF p.220; silica_liquid; enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [113202.0]
+notes = "Only the 1800 K liquid row is used. The source does not report separate liquid and solid rows at 1700 K."
+[properties.validity]
+temperature_k = { min = 1800.0, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.nitrogen.formation_enthalpy"
+record = "species.legacy_054"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.97, PDF p.103; nitrogen; formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "Ideal gas standard state at 1 bar. Restricted to the transcribed table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.nitrogen.heat_capacity"
+record = "species.legacy_054"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.97, PDF p.103; nitrogen; heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 29.13, 300.0, 29.13, 400.0, 29.24, 500.0, 29.7, 600.0, 30.26, 700.0, 30.86, 800.0, 31.45, 900.0, 32.03, 1000.0, 32.58, 1100.0, 33.1, 1200.0, 33.58, 1300.0, 34.03, 1400.0, 34.45, 1500.0, 34.82, 1600.0, 35.16, 1700.0, 35.45, 1800.0, 35.71]
+notes = "Ideal gas standard state at 1 bar. Restricted to the transcribed table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.nitrogen.entropy"
+record = "species.legacy_054"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.97, PDF p.103; nitrogen; entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 191.61, 300.0, 191.79, 400.0, 200.17, 500.0, 206.74, 600.0, 212.21, 700.0, 216.91, 800.0, 221.07, 900.0, 224.81, 1000.0, 228.22, 1100.0, 231.35, 1200.0, 234.25, 1300.0, 236.95, 1400.0, 239.49, 1500.0, 241.88, 1600.0, 244.14, 1700.0, 246.28, 1800.0, 248.31]
+notes = "Ideal gas standard state at 1 bar. Restricted to the transcribed table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.nitrogen.enthalpy_increment"
+record = "species.legacy_054"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.97, PDF p.103; nitrogen; enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 54.0, 400.0, 2968.0, 500.0, 5915.0, 600.0, 8910.0, 700.0, 11963.0, 800.0, 15080.0, 900.0, 18261.0, 1000.0, 21490.0, 1100.0, 24772.0, 1200.0, 28104.0, 1300.0, 31486.0, 1400.0, 34916.0, 1500.0, 38370.0, 1600.0, 41872.0, 1700.0, 45407.0, 1800.0, 48960.0]
+notes = "Ideal gas standard state at 1 bar. Restricted to the transcribed table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.oxygen.formation_enthalpy"
+record = "species.legacy_053"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.100, PDF p.106; oxygen; formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "Ideal gas standard state at 1 bar. Restricted to the transcribed table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.oxygen.heat_capacity"
+record = "species.legacy_053"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.100, PDF p.106; oxygen; heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 29.35, 300.0, 29.35, 400.0, 30.04, 500.0, 31.12, 600.0, 32.14, 700.0, 33.0, 800.0, 33.72, 900.0, 34.33, 1000.0, 34.85, 1100.0, 35.29, 1200.0, 35.67, 1300.0, 36.0, 1400.0, 36.31, 1500.0, 36.58, 1600.0, 36.84, 1700.0, 37.08, 1800.0, 37.32]
+notes = "Ideal gas standard state at 1 bar. Restricted to the transcribed table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.oxygen.entropy"
+record = "species.legacy_053"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.100, PDF p.106; oxygen; entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 205.15, 300.0, 205.33, 400.0, 213.85, 500.0, 220.67, 600.0, 226.43, 700.0, 231.45, 800.0, 235.91, 900.0, 239.92, 1000.0, 243.56, 1100.0, 246.9, 1200.0, 249.99, 1300.0, 252.86, 1400.0, 255.54, 1500.0, 258.05, 1600.0, 260.42, 1700.0, 262.66, 1800.0, 264.79]
+notes = "Ideal gas standard state at 1 bar. Restricted to the transcribed table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.oxygen.enthalpy_increment"
+record = "species.legacy_053"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.100, PDF p.106; oxygen; enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 54.0, 400.0, 3016.0, 500.0, 6075.0, 600.0, 9240.0, 700.0, 12495.0, 800.0, 15832.0, 900.0, 19233.0, 1000.0, 22700.0, 1100.0, 26202.0, 1200.0, 29748.0, 1300.0, 33332.0, 1400.0, 36946.0, 1500.0, 40590.0, 1600.0, 44272.0, 1700.0, 47957.0, 1800.0, 51678.0]
+notes = "Ideal gas standard state at 1 bar. Restricted to the transcribed table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.steam.formation_enthalpy"
+record = "species.legacy_002"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.194, PDF p.200; steam; formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-241800.0]
+notes = "Ideal gas standard state at 1 bar. Restricted to the transcribed table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.steam.heat_capacity"
+record = "species.legacy_002"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.194, PDF p.200; steam; heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 33.59, 300.0, 33.59, 400.0, 34.04, 500.0, 35.09, 600.0, 36.34, 700.0, 37.66, 800.0, 38.97, 900.0, 40.27, 1000.0, 41.53, 1100.0, 42.76, 1200.0, 43.94, 1300.0, 45.07, 1400.0, 46.15, 1500.0, 47.19, 1600.0, 48.18, 1700.0, 49.12, 1800.0, 50.01]
+notes = "Ideal gas standard state at 1 bar. Restricted to the transcribed table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.steam.entropy"
+record = "species.legacy_002"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.194, PDF p.200; steam; entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 188.84, 300.0, 189.05, 400.0, 198.75, 500.0, 206.45, 600.0, 212.96, 700.0, 218.66, 800.0, 223.77, 900.0, 228.44, 1000.0, 232.75, 1100.0, 236.76, 1200.0, 240.53, 1300.0, 244.1, 1400.0, 247.48, 1500.0, 250.7, 1600.0, 253.77, 1700.0, 256.72, 1800.0, 259.56]
+notes = "Ideal gas standard state at 1 bar. Restricted to the transcribed table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.steam.enthalpy_increment"
+record = "species.legacy_002"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.194, PDF p.200; steam; enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 63.0, 400.0, 3436.0, 500.0, 6890.0, 600.0, 10458.0, 700.0, 14161.0, 800.0, 17992.0, 900.0, 21951.0, 1000.0, 26040.0, 1100.0, 30261.0, 1200.0, 34596.0, 1300.0, 39039.0, 1400.0, 43610.0, 1500.0, 48270.0, 1600.0, 53040.0, 1700.0, 57902.0, 1800.0, 62874.0]
+notes = "Ideal gas standard state at 1 bar. Restricted to the transcribed table."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
