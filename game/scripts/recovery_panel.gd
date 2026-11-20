@@ -63,6 +63,11 @@ var left_scroll: ScrollContainer
 ## True while a whole set of conditions is loaded: no prediction in between.
 var _loading := false
 var distill_button: Button
+## RT1b-2: the estimate above the experiment buttons, the pilot's run days.
+const Work = preload("res://scripts/research_panel_work.gd")
+var work_estimate: Label
+var work_days: SpinBox
+var _estimated := ""
 
 ## P4a: placed under the screen heading over a dimmed screen (overlay_panel.gd).
 static func open(parent: Node, context: String = "lab") -> Control:
@@ -90,7 +95,7 @@ func _ready() -> void:
 	View.button(header, tr("recovery_panel.ready.button"), func():
 		var owner_screen := get_parent().get_parent()
 		if owner_screen.has_method("refresh"): owner_screen.refresh()
-		get_parent().queue_free())
+		get_parent().queue_free()).name = "CloseRecoveryPanel"
 
 	var body := View.row(shell)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -182,6 +187,9 @@ func _ready() -> void:
 	blank.text = tr("recovery_panel.ready.blank_text")
 	center.add_child(blank)
 	blank.visible = mode != "pilot"
+	work_estimate = View.label("", "MutedLabel", true)
+	work_estimate.name = "ResearchEstimate"
+	center.add_child(work_estimate)
 	if mode == "tower":
 		View.button(center, tr("recovery_panel.ready.label"), run_test_tower).name = "RunTestTower"
 	tower_result = View.label("", "MonoLabel", true)
@@ -257,6 +265,9 @@ func _ready() -> void:
 	study_result = View.label("", "", true)
 	right.add_child(study_result)
 	right.add_child(HSeparator.new())
+	work_days = Work.run_days(center)
+	work_days.get_parent().visible = Work.active() and mode == "pilot"
+	work_days.value_changed.connect(func(_days: float): _refresh_estimate(true))
 	var pilot_button := View.button(center, tr("recovery_panel.ready.run_pilot"), run_pilot)
 	pilot_button.name = "RunRecoveryPilot"
 	pilot_button.visible = mode == "pilot"
@@ -402,7 +413,12 @@ func _design_changed() -> void:
 	_refresh_prediction()
 
 func run_test_tower() -> Dictionary:
-	return accept(session.run_test_tower(JSON.stringify(conditions()), blank.button_pressed))
+	if Work.active():
+		return _work("recovery", session, _test_tower_action, tr("recovery_panel.ready.label"))
+	return accept(_test_tower_action())
+
+func _test_tower_action() -> Dictionary:
+	return session.run_test_tower(JSON.stringify(conditions()), blank.button_pressed)
 
 func record_test_tower() -> Dictionary:
 	return accept(session.record_lab(NotebookWorkspace.notebook, int(NotebookWorkspace.day)))
@@ -411,7 +427,12 @@ func apply_conditions() -> Dictionary:
 	return accept(session.set_conditions(JSON.stringify(conditions())))
 
 func distill() -> Dictionary:
-	return accept(session.distill(JSON.stringify(conditions()), blank.button_pressed, acid_volume.value))
+	if Work.active():
+		return _work("recovery", session, _distill_action, tr("recovery_panel.ready.button_3"))
+	return accept(_distill_action())
+
+func _distill_action() -> Dictionary:
+	return session.distill(JSON.stringify(conditions()), blank.button_pressed, acid_volume.value)
 
 func titrate() -> Dictionary:
 	if liquor(): return accept(preheater.titrate(selected_bottle(), dose.value))
@@ -439,7 +460,12 @@ func link_evidence() -> Dictionary:
 	return accept(active().link_evidence(NotebookWorkspace.notebook, chosen))
 
 func run_pilot() -> Dictionary:
-	return accept(active().run_pilot(JSON.stringify(conditions()), int(NotebookWorkspace.day)))
+	if Work.active():
+		return _work(_work_key(), active(), _pilot_action, tr("recovery_panel.ready.run_pilot"), int(work_days.value))
+	return accept(_pilot_action())
+
+func _pilot_action() -> Dictionary:
+	return active().run_pilot(JSON.stringify(conditions()), int(NotebookWorkspace.day))
 
 func record_pilot() -> Dictionary:
 	return accept(active().record_pilot(NotebookWorkspace.notebook))
@@ -450,16 +476,70 @@ func new_bench() -> Dictionary:
 	return accept(preheater.new_bench(blank.button_pressed))
 
 func distill_without_lime() -> Dictionary:
-	return accept(preheater.distill_without_lime(JSON.stringify(conditions()), "free", gas_wash.button_pressed))
+	var action := func(): return preheater.distill_without_lime(JSON.stringify(conditions()), "free", gas_wash.button_pressed)
+	if Work.active():
+		return _work("preheater", preheater, action, tr("recovery_panel.preheater.distill_without_lime"))
+	return accept(action.call())
 
 func distill_with_lime() -> Dictionary:
-	var response: Dictionary = preheater.distill_with_lime(JSON.stringify(conditions()), "fixed", gas_wash.button_pressed, lime_amount.value)
+	var action := func(): return preheater.distill_with_lime(JSON.stringify(conditions()), "fixed", gas_wash.button_pressed, lime_amount.value)
+	var response: Dictionary = _work("preheater", preheater, action, tr("recovery_panel.preheater.distill_with_lime")) if Work.active() else accept(action.call())
 	# The lime stays in the flask: the next distillation continues with none added.
 	if response.get("ok", false): lime_amount.value = 0
-	return accept(response)
+	return response
 
 func weigh_precipitate() -> Dictionary:
+	if Work.active():
+		return _work("preheater", preheater, func(): return preheater.weigh_precipitate(), tr("recovery_panel.preheater.weigh_precipitate"))
 	return accept(preheater.weigh_precipitate())
+
+## RT1b-2: the experiment is requested as research work; its result arrives
+## when the work has finished (the panel stays as it was until then).
+func _work(key: String, target: RefCounted, action: Callable, method: String, days: int = 1) -> Dictionary:
+	var response := Work.request(target, key, action, method, days)
+	result = {}
+	refresh()
+	if not response.get("ok", false):
+		status.text = error_text(response.get("error", {}))
+	return response
+
+func _work_key() -> String:
+	return "preheater" if liquor() else "recovery"
+
+## Lock the panel while its work is unfinished, and the estimate line.
+func _refresh_work() -> void:
+	if work_estimate == null:
+		return
+	work_estimate.visible = Work.active()
+	if not Work.active():
+		return
+	var job := Work.pending(_work_key())
+	Work.lock(self, not job.is_empty(), ["CloseRecoveryPanel"])
+	if not job.is_empty():
+		status.text = Work.pending_text(job)
+		work_estimate.text = ""
+		_estimated = ""
+		return
+	_refresh_estimate(false)
+
+## The estimate of the mode's experiment (recomputed when its inputs change).
+func _refresh_estimate(force: bool) -> void:
+	if work_estimate == null or not Work.active() or not Work.pending(_work_key()).is_empty():
+		return
+	var key := JSON.stringify([mode, _work_key(), conditions(), blank.button_pressed if blank != null else false, int(work_days.value) if work_days != null else 1])
+	if key == _estimated and not force:
+		return
+	_estimated = key
+	var estimate: Dictionary = {}
+	if mode == "pilot":
+		estimate = Work.request(active(), _work_key(), _pilot_action, "", int(work_days.value), true)
+		work_estimate.text = Work.estimate_text(estimate, int(work_days.value))
+	elif mode == "tower":
+		work_estimate.text = Work.estimate_text(Work.request(session, "recovery", _test_tower_action, "", 1, true))
+	elif not liquor():
+		work_estimate.text = Work.estimate_text(Work.request(session, "recovery", _distill_action, "", 1, true))
+	else:
+		work_estimate.text = ""
 
 func selected_bottle() -> String:
 	return str(View.value(bottle_picker))
@@ -618,6 +698,7 @@ static func error_text(error: Dictionary) -> String:
 	return str(error.get("message", ""))
 
 func refresh() -> void:
+	_refresh_work()
 	var state: Dictionary = session.get_state()
 	lab_result.text = str(state.get("lab_text", ""))
 	pilot_result.text = str(state.get("pilot_text", ""))

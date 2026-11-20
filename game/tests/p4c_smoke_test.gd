@@ -78,6 +78,8 @@ func run() -> void:
 	Inventory = load("res://scripts/regional_inventory.gd")
 	View = load("res://scripts/research_notebook.gd")
 	if not check(sandbox.start_new().get("ok", false), "new sandbox"): finish(); return
+	# RT1b-2: the panels' chemistry at once (research work is covered in r1).
+	sandbox.research_time = false
 	check(sandbox.borrow_loan("long").get("ok", false), "construction finance")
 	var study := Fixture.comparison(region)
 	check(Fixture.survey_sources(sandbox, region, study).get("ok", false), "regional surveys")

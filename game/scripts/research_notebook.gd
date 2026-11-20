@@ -32,6 +32,8 @@ static var UNITS: Dictionary:
 		return Graph.UNITS
 var notebook: RefCounted
 var state: Dictionary = {}
+## RT1b-2: start and finish days of research work records, by record id.
+var research_dates: Dictionary = {}
 var selected_records: Array = []
 ## W3 「現地の記録」: expedition reports (codes from the planet), listed by
 ## day with the experiment records. Not observations: never evidence.
@@ -68,6 +70,9 @@ func _ready() -> void:
 	notebook = NotebookWorkspace.notebook
 	_build_ui()
 	refresh()
+	if NotebookWorkspace.focus_record > 0:
+		select_record(NotebookWorkspace.focus_record)
+		NotebookWorkspace.focus_record = 0
 
 
 func _build_ui() -> void:
@@ -178,6 +183,10 @@ func refresh() -> void:
 	if not state.get("ok", false):
 		_result(state)
 		return
+	research_dates = {}
+	if SandboxWorkspace.active and SandboxWorkspace.session != null and SandboxWorkspace.session.has_method("research_record_dates"):
+		var dates: Dictionary = SandboxWorkspace.session.research_record_dates()
+		research_dates = dates.get("records", {}) if dates.get("ok", false) else {}
 	clear(_sample_rows)
 	for sample: Dictionary in state.samples:
 		_sample_rows.add_child(label(str(sample.label) + tr("research_notebook.refresh.label"), "AccentLabel"))
@@ -244,7 +253,11 @@ func _render_records() -> void:
 			update_graph())
 		line.add_child(include)
 		var date: Dictionary = meta.date
-		var entry := button(line, tr("research_notebook.render_records.entry") % [int(meta.id), int(date.day), int(date.second_of_day) / 3600, (int(date.second_of_day) % 3600) / 60, SavedText.display(meta.purpose), sample_label(meta, record), record.steps.size()], select_record.bind(int(meta.id)))
+		var entry_text: String = tr("research_notebook.render_records.entry") % [int(meta.id), int(date.day), int(date.second_of_day) / 3600, (int(date.second_of_day) % 3600) / 60, SavedText.display(meta.purpose), sample_label(meta, record), record.steps.size()]
+		var worked: Variant = research_dates.get(str(int(meta.id)))
+		if worked is Dictionary:
+			entry_text = tr("research_work.notebook.entry") % [int(meta.id), tr("research_work.notebook.dates") % [int(worked.started_day), int(worked.completed_day)], SavedText.display(meta.purpose), sample_label(meta, record), record.steps.size()]
+		var entry := button(line, entry_text, select_record.bind(int(meta.id)))
 		entry.name = "Record_%d" % int(meta.id)
 		entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -319,6 +332,15 @@ func _render_detail() -> void:
 		return
 	var meta: Dictionary = record.metadata
 	_detail_rows.add_child(label("#%03d  %s" % [int(meta.id), SavedText.display(meta.purpose)], "AccentLabel", true))
+	var worked: Variant = research_dates.get(str(int(meta.id)))
+	if worked is Dictionary:
+		var dates := label(tr("research_work.notebook.dates") % [int(worked.started_day), int(worked.completed_day)], "NoteLabel", true)
+		dates.name = "ResearchRecordDates"
+		_detail_rows.add_child(dates)
+		if bool(worked.get("cancelled", false)):
+			var cancelled := label(tr("research_work.notebook.cancelled"), "NoteLabel", true)
+			cancelled.name = "ResearchRecordCancelled"
+			_detail_rows.add_child(cancelled)
 	_detail_rows.add_child(label(method_line(meta, sample_label(meta, record)), "NoteLabel", true))
 	if not str(meta.notes).is_empty():
 		_detail_rows.add_child(label(SavedText.display_lines(meta.notes), "NoteLabel", true))
@@ -690,6 +712,10 @@ func sample_label(metadata: Dictionary, record: Dictionary = {}) -> String:
 	var code := sample_code(record)
 	if not code.is_empty():
 		return panel_sample_name(code)
+	# RT1b-2: a research job's specimen, stored as 「試料 {番号}」.
+	var aliquot := str(metadata.get("aliquot", ""))
+	if aliquot.begins_with(SavedText.WORK_SPECIMEN) and aliquot.trim_prefix(SavedText.WORK_SPECIMEN).is_valid_int():
+		return SavedText.display(aliquot)
 	return tr("research_notebook.sample_label.text")
 
 

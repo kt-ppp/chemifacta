@@ -17,6 +17,8 @@ var record_links: Dictionary = {}
 var active_template := 0
 var active_sample := 0
 var day := 1
+## RT1b-2: a record the notebook screen opens on (from the research window).
+var focus_record := 0
 
 
 func ensure_sessions() -> void:
@@ -150,7 +152,7 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var preheater_json: String = ensure_preheater().export_json()
 	if preheater_json.is_empty() or preheater_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
-	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json, "preheater_json": preheater_json,
+	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "lab_specimen": int(lab.research_specimen()) if lab.has_method("research_specimen") else 0, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json, "preheater_json": preheater_json,
 		"economy_json": economy.json, "world_json": RegionWorkspace.session.save_json(),
 		"sandbox_active": SandboxWorkspace.active, "speed": SandboxWorkspace.speed, "elapsed_hours": SandboxWorkspace.elapsed_hours,
 		"challenge_json": quest.json, "intro_page": intro_page, "hints_closed": hints_closed,
@@ -287,6 +289,14 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		if not payload.preheater_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
 		var preheater_restored: Dictionary = candidate_preheater.restore_json(payload.preheater_json, candidate_note)
 		if not preheater_restored.get("ok", false): return preheater_restored
+		# RT1b-2: the bench shows a specimen in research custody: mark the
+	# restored session as its mirror again (never live material).
+	var lab_specimen := _read_id(payload.get("lab_specimen", 0))
+	if lab_specimen < 0: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
+	if lab_specimen > 0:
+		if candidate_economy == null or not candidate_economy.has_method("research_mirror"): return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
+		var mirrored: Dictionary = candidate_economy.research_mirror(candidate_lab, lab_specimen)
+		if not mirrored.get("ok", false): return mirrored
 	# Commit only after every independent restore and reference check passes.
 	if candidate_facility != null:
 		FacilityWorkspace.data = candidate_facility

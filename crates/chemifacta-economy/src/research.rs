@@ -5,7 +5,8 @@
 use chemifacta_research::{
     ResearchError,
     work::{
-        Estimate, JobDraft, JobId, LaboratoryId, Materials, WorkAccount, WorkConfig, WorkState,
+        Estimate, JobDraft, JobId, LaboratoryId, Materials, PanelWork, WorkAccount, WorkConfig,
+        WorkState,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -77,6 +78,32 @@ impl ResearchRuntime {
             Ok(value)
         })
     }
+    /// Queue panel work (see the research crate's PanelWork) and
+    /// start it at once if a bench is free.
+    pub fn enqueue_panel(
+        &mut self,
+        laboratory: LaboratoryId,
+        work: PanelWork,
+        method: String,
+        economy: &mut Economy,
+    ) -> Result<JobId> {
+        self.transaction(economy, |state, account| {
+            let id = state.enqueue_panel(laboratory, work, String::new(), method)?;
+            state.start_ready(account)?;
+            Ok(id)
+        })
+    }
+    /// What panel work would take and cost if it started now.
+    pub fn estimate_panel(
+        &self,
+        laboratory: LaboratoryId,
+        work: &PanelWork,
+        economy: &Economy,
+    ) -> Result<(Estimate, u64)> {
+        let estimate = self.work.estimate_panel(laboratory, work)?;
+        let cost = quote(economy, &self.work, &estimate.purchase)?;
+        Ok((estimate, cost))
+    }
     /// What a draft would take and cost if it started now.
     pub fn estimate(&self, draft: &JobDraft, economy: &Economy) -> Result<(Estimate, u64)> {
         let estimate = self.work.estimate(draft)?;
@@ -131,9 +158,9 @@ impl Account<'_> {
         }
         if amount > 0 {
             let description = if category == LedgerCategory::Labor {
-                crate::saved::LEDGER_LABOR
+                crate::saved::LEDGER_RESEARCHER_WAGES
             } else {
-                crate::saved::LEDGER_CONSTRUCTION
+                crate::saved::LEDGER_BENCH_APPARATUS
             };
             self.economy
                 .expense_in(category, amount, description, ledger_region(region))

@@ -1751,6 +1751,9 @@ saved_text.recovery.prediction_hetp,等価段の高さ {center} m（±{half}）
 saved_text.recovery.prediction_efficiency,段効率 {center}（±{half}）
 saved_text.ledger.survey,調査
 saved_text.ledger.labor,人件費
+saved_text.ledger.researcher_wages,研究員の給与
+saved_text.ledger.bench_apparatus,実験台の器具
+saved_text.research.specimen,試料 %d
 saved_text.ledger.upkeep,維持費
 saved_text.ledger.disposal,処分
 saved_text.ledger.method_sulfate,硫酸塩法
@@ -2237,3 +2240,81 @@ regional_inventory.saltworks.salt_per_day,食塩 %s/日（水分を含む量）
 regional_inventory.saltworks.bittern_per_day,にがり %s/日
 regional_inventory.saltworks.gypsum_per_day,石膏の泥 %s/日
 regional_inventory.saltworks.pond_area,塩田の面積 %s m²
+research_work.time.minutes,%d 分
+research_work.time.hours,%.1f 時間
+research_work.time.days,%d 日 %d 時間
+research_work.lab.station,研究支所（%s）
+research_work.bench_name,%s 実験台 %d
+research_work.status.queued,待ち
+research_work.status.running,作業中
+research_work.status.completed,終わりました
+research_work.status.cancelled,取り消しました
+research_work.wait.bench,空いている実験台を待っています
+research_work.wait.sample_in_transit,試料が届くのを待っています
+research_work.wait.funds,資金が足りません
+research_work.wait.researchers,空いている研究員を待っています
+research_work.wait.sample_elsewhere,試料が別の場所にあります
+research_work.wait.conditions,この試料では、この手順を行えません
+research_work.notice.no_funds,資金が足りないため、この作業を始められません。
+research_work.notice.finished,%s の作業が終わりました。結果を研究ノートに記録しました。
+research_work.bar.status,研究 %d 件作業中 ／ %d 件待ち
+research_work.bar.idle,研究 作業なし
+research_work.window.title,研究所の作業
+research_work.window.lab_line,%s　実験台 %d 台　研究員 %d 人（日給 %s 銀）
+research_work.window.expand,実験台を増やす（%s 銀）
+research_work.window.hire,研究員を雇う
+research_work.window.dismiss,研究員を解雇する
+research_work.confirm.expand,実験台を 1 台増やしますか？器具の費用は %s 銀です。
+research_work.confirm.hire,研究員を 1 人雇いますか？日給 %s 銀を毎日払います。
+research_work.confirm.dismiss,研究員を 1 人解雇しますか？
+research_work.job.line,%s　%s
+research_work.job.detail,実験台 %d　第 %d 日に開始　第 %d 日に終わる見込み
+research_work.job.detail_waiting,実験台 %d　%s
+research_work.job.earlier,先にする
+research_work.job.later,後にする
+research_work.job.cancel,取り消す
+research_work.confirm.cancel_waiting,この作業を取り消しますか？まだ始まっていないので、費用はかかりません。
+research_work.confirm.cancel_running,この作業を取り消しますか？使った試薬と燃料は戻りません。ここまでの観察は研究ノートに残ります。
+research_work.refusal.researcher_working,作業中の研究員は解雇できません。
+research_work.refusal.researcher_limit,これ以上、研究員を雇えません。
+research_work.refusal.bench_limit,これ以上、実験台を増やせません。
+research_work.refusal.bench_running,作業中の実験台は片付けられません。
+research_work.refusal.queue_limit,この実験台の待ちの作業がいっぱいです。
+research_work.refusal.queue_order,入れ替える作業がありません。
+research_work.refusal.already_stopping,この作業は取り消しの途中です。
+research_work.refusal.job_settled,この作業はもう終わっています。
+research_work.refusal.specimen_limit,保管できる試料の数がいっぱいです。
+research_work.refusal.transport,この試料は運べません。
+research_work.refusal.batch,同じ手順を行う試料の指定が正しくありません。器具の数を超えているか、同じ試料が 2 回入っています。
+research_work.refusal.procedure,この手順は依頼できません。手順を見直してください。
+research_work.refusal.description,作業の内容が正しくありません。手順を見直してください。
+research_work.refusal.funds,実験台を増やす資金が足りません。
+research_work.bench.laboratory,研究所
+research_work.bench.bench,実験台
+research_work.bench.free,実験台 %d（空き）
+research_work.bench.running,実験台 %d（作業中）
+research_work.bench.occupied,実験台 %d（試料あり）
+research_work.draft.title,下書きの手順
+research_work.draft.number,%d.
+research_work.draft.remove,×
+research_work.draft.samples,同じ手順を行う試料の数
+research_work.estimate.parts,見込み：準備 %s ／ 操作 %s ／ 分析 %s ／ 片付け %s
+research_work.estimate.total,合計 %s（第 %d 日に結果）　試薬と燃料 約 %s 銀
+research_work.estimate.total_minimum,合計 %s 以上（第 %d 日以降に結果）　試薬と燃料 約 %s 銀
+research_work.estimate.hidden_note,乾燥・蒸発・ろ過の時間は、試料の水分と液の量で変わります。
+research_work.draft.request,依頼する
+research_work.draft.clear,下書きを消す
+research_work.bench.running_until,作業中：第 %d 日に終わる見込み
+research_work.bench.clear,試料を片付ける
+research_work.bench.elsewhere,この試料は %s にあります。研究所へ運ぶと第 %d 日に届きます。
+research_work.bench.transport,運ぶ
+research_work.panel.arrives,結果は第 %d 日に届きます
+research_work.panel.estimate,見込み：%s（第 %d 日に結果）　材料 約 %s 銀
+research_work.panel.run_days,運転の日数
+research_work.panel.run_days_suffix,日
+research_work.panel.pilot_estimate,見込み：始動 %s ＋ 運転 %d 日 ＋ 分析 %s（第 %d 日に結果）
+research_work.notebook.dates,第 %d 日 開始 → 第 %d 日 完了
+research_work.notebook.cancelled,途中で取り消しました（ここまでの観察）
+research_work.notebook.entry,"#%03d  %s
+%s
+%s ／ 操作 %d 回"

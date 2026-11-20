@@ -132,6 +132,8 @@ func run() -> void:
 	notes = root.get_node("NotebookWorkspace")
 	sandbox = root.get_node("SandboxWorkspace")
 	if not check(sandbox.start_new().get("ok", false), "new sandbox"): quit(1); return
+	# RT1b-2: the panels' chemistry at once (research work is covered in r1).
+	sandbox.research_time = false
 	await screen("lab_bench", "lab")
 	# R1's standard sample is unchanged and stays the default.
 	check(panel.sample_picker.item_count == 2 and panel.sample_picker.get_item_text(0) == tr("recovery_panel.preheater.sample_standard") and panel.sample_picker.get_item_text(1) == tr("recovery_panel.preheater.sample_liquor"), "the sample picker offers the standard and the mother liquor")

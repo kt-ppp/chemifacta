@@ -171,6 +171,24 @@ impl IRefCounted for NotebookSession {
 
 #[godot_api]
 impl NotebookSession {
+    /// RT1b-2: a template's procedure as bench operations (the sandbox
+    /// bench turns it into a draft instead of carrying it out).
+    #[func]
+    fn template_operations(&self, id: i64) -> VarDictionary {
+        match self.template_execution(id) {
+            Ok((operations, _)) => match serde_json::to_value(&operations) {
+                Ok(value) => crate::lab_session::dictionary(
+                    serde_json::json!({"ok": true, "operations": value}),
+                ),
+                Err(_) => crate::lab_session::failure(
+                    "notebook",
+                    crate::translation::source("RUST_COMMON_ERROR_DATA"),
+                ),
+            },
+            Err(error) => crate::lab_session::failure("notebook", error.message),
+        }
+    }
+
     /// Public calculated notes only; never fabricate calibrated measurements or
     /// automatically promote an industrial claim from a deterministic solve.
     #[func]

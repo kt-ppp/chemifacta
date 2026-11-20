@@ -14,10 +14,11 @@ central_researchers = 2
 station_benches = 1
 station_researchers = 1
 
-# D3 [暫定]: 100 silver per researcher and day until the coordinator decides
-# from the historical salaries in docs/research/RT1b-1.md section 4.
-daily_wage = 100
-wage_source = "[暫定] RT1a D3: 100 silver/researcher/day (the labour rate per equipment-day); historical salaries at 1 pound = 800 silver in docs/research/RT1b-1.md section 4"
+# D3 [暫定], decided 2026-11-21 (RT1b-1 report, plan 1): a researcher is a
+# trained chemist, paid as Davy's first Royal Institution post (1801: 100
+# guineas a year = 105 pounds x 800 silver / 365 days = 230 silver a day).
+daily_wage = 230
+wage_source = "[暫定] coordinator 2026-11-21: Davy 1801, assistant lecturer, 100 guineas/year (Paris 1831 vol.1 p.119) at 1 pound = 800 silver; docs/research/RT1b-1.md section 4"
 
 # [暫定] apparatus of one more bench: the price of a research station (3,000
 # silver, data/planet) as the order of magnitude; not a priced glassware list.

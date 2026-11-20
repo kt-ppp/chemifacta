@@ -145,6 +145,38 @@ impl Notebook {
         Ok(())
     }
 
+    /// RT1b-2: keep the event of an observation that starts now and is
+    /// recorded later (research work in progress). A prediction registered
+    /// in between gets a later event, so it never counts as made before.
+    pub fn reserve_event(&mut self) -> Result<u64, ResearchError> {
+        let event = self.data.next_event;
+        self.data.next_event = self.next_event()?;
+        Ok(event)
+    }
+
+    /// Insert a record at an event reserved with `reserve_event`.
+    pub fn insert_record_at(
+        &mut self,
+        record: NotebookRecord,
+        event: u64,
+    ) -> Result<(), ResearchError> {
+        record.validate()?;
+        let id = record.metadata.id;
+        require_absent(&self.data.records, &id, "record")?;
+        require(
+            event < self.data.next_event
+                && !self.data.records.values().any(|r| r.event == event)
+                && !self
+                    .data
+                    .claims
+                    .values()
+                    .any(|c| c.predictions.values().any(|p| p.event == event)),
+            "reserved record event",
+        )?;
+        self.data.records.insert(id, StoredRecord { record, event });
+        Ok(())
+    }
+
     pub fn set_sample(&mut self, sample: UnknownSample) -> Result<(), ResearchError> {
         require(!sample.label.trim().is_empty(), "sample label is empty")?;
         require(

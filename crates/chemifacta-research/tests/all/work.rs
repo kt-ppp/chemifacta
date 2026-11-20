@@ -130,6 +130,7 @@ fn draft(lab: LaboratoryId, bench: u32, specimens: Vec<u64>, ops: Vec<Operation>
         laboratory: lab,
         bench,
         specimens,
+        samples: Vec::new(),
         operations: ops,
         purpose: "comparison".into(),
         method: "dilution".into(),
@@ -352,7 +353,7 @@ fn same_bookings_and_days_give_the_same_world_through_save_and_reload() {
         s.publish(&mut notebook).unwrap();
         let mine: Vec<_> = notebook
             .records()
-            .filter(|r| r.metadata.aliquot != "specimen-3")
+            .filter(|r| r.metadata.aliquot != "試料 3")
             .map(|r| serde_json::to_string(&r.steps).unwrap())
             .collect();
         (
@@ -606,8 +607,8 @@ fn a_station_out_of_view_works_and_receives_transported_specimens() {
     assert_eq!(s.specimen_view(a).unwrap().region, 2);
     assert_eq!(s.jobs()[&job].started_day, Some(2));
     // Both laboratories are paid every day, each in its region.
-    assert!(purse.wages.contains(&(station, 2, 100)));
-    assert!(purse.wages.contains(&(1, 1, 200)));
+    assert!(purse.wages.contains(&(station, 2, 230)));
+    assert!(purse.wages.contains(&(1, 1, 460)));
     day(&mut s, &mut purse);
     assert_eq!(s.jobs()[&job].completed_day, Some(3));
     assert_eq!(s.outbox().len(), 1);
@@ -778,9 +779,18 @@ fn heat_and_filtration_set_the_duration_of_untimed_operations() {
         .heat
         .external_evaporation_j;
     assert!(heat > 1e5);
-    let t = s.estimate(&draft(1, 1, vec![a], ops)).unwrap().timing;
+    // The estimate leaves the heat-limited time out ("at least")...
+    let estimate = s.estimate(&draft(1, 1, vec![a], ops.clone())).unwrap();
+    assert!(estimate.minimum);
+    assert_eq!(estimate.timing.physical_seconds, 0.0);
+    assert!(!estimate.purchase.contains_key("raw:fuel"));
+    // ...the job started on the specimen counts it.
+    let mut purse = Purse::new(1_000_000);
+    let job = enqueue(&mut s, &mut purse, draft(1, 1, vec![a], ops));
+    let t = s.jobs()[&job].timing.clone().unwrap();
     assert!((t.physical_seconds - heat / c.effective_power_w).abs() < 1e-6);
     assert!(t.provenance.iter().any(|p| p.classification == "estimate"));
+    assert!(s.jobs()[&job].reserved()["raw:fuel"] > 0.0);
     // Filtering the 0.1 L sample through paper: liquid mass / rate + setup.
     let mut b = Bench::default();
     let mut sample = Vessel::empty(VesselSpec::beaker(0.002));
@@ -804,10 +814,13 @@ fn heat_and_filtration_set_the_duration_of_untimed_operations() {
         filtrate: "filtrate".into(),
         paper: "paper".into(),
     };
-    let t = s
-        .estimate(&draft(1, 2, vec![f], vec![filter]))
-        .unwrap()
-        .timing;
+    let estimate = s
+        .estimate(&draft(1, 2, vec![f], vec![filter.clone()]))
+        .unwrap();
+    assert!(estimate.minimum);
+    assert_eq!(estimate.timing.physical_seconds, 0.0);
+    let job = enqueue(&mut s, &mut purse, draft(1, 2, vec![f], vec![filter]));
+    let t = s.jobs()[&job].timing.clone().unwrap();
     assert!((t.physical_seconds - 0.1 / c.filter_kg_per_second).abs() < 1e-6);
     assert_eq!(
         t.handling_seconds,
@@ -834,4 +847,222 @@ fn clearing_a_bench_returns_its_specimens_to_storage() {
     assert_eq!(s.jobs()[&other].status, JobStatus::Running);
     assert_eq!(s.specimen_view(a).unwrap().bench, Some(2));
     s.validate_deep().unwrap();
+}
+
+/// Two sample vessels with the same salt water.
+fn two_samples(seed: u64) -> ExperimentRecord {
+    let mut record = specimen(seed);
+    let mut b = record.initial.clone();
+    for name in ["unknown-a", "unknown-b"] {
+        b.vessels.insert(name.into(), b.vessels["sample"].clone());
+    }
+    record = Lab::new(b, seed).unwrap().record();
+    record
+}
+
+#[test]
+fn the_same_procedure_on_sample_vessels_shares_the_bench_time() {
+    let mut s = slow();
+    let mut purse = Purse::new(1_000_000);
+    let a = s.deposit(1, two_samples(4)).unwrap();
+    let block = vec![
+        Operation::Mix {
+            vessel: "unknown-a".into(),
+        },
+        Operation::Evaporate {
+            vessel: "unknown-a".into(),
+            water_kg: 0.03,
+        },
+        Operation::Measure {
+            vessel: "unknown-a".into(),
+            instrument: "balance".into(),
+            tare_kg: 0.0,
+        },
+    ];
+    let mut d = draft(1, 1, vec![a], block.clone());
+    d.samples = vec!["unknown-a".into(), "unknown-b".into()];
+    let mut one = draft(1, 1, vec![a], block.clone());
+    one.samples = vec!["unknown-a".into()];
+    let single = s.estimate(&one).unwrap();
+    let job = enqueue(&mut s, &mut purse, d.clone());
+    let t = s.jobs()[&job].timing.clone().unwrap();
+    let c = s.config().time.clone();
+    // Each sample is handled; the evaporation of the two overlaps.
+    assert_eq!(t.handling_seconds, 2.0 * 3.0 * c.handling_seconds);
+    assert_eq!(t.analysis_seconds, 2.0 * c.reading_seconds);
+    assert!(t.physical_seconds > 0.0);
+    assert_eq!(single.timing.handling_seconds, 3.0 * c.handling_seconds);
+    run_out(&mut s, &mut purse, job);
+    let record = s.specimen_record(a).unwrap();
+    // Both samples went through the procedure, in turn.
+    let evaporated: Vec<_> = record
+        .steps
+        .iter()
+        .filter_map(|st| match &st.operation {
+            Operation::Evaporate { vessel, .. } => Some(vessel.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(evaporated, vec!["unknown-a", "unknown-b"]);
+    assert_eq!(s.jobs()[&job].completed_operations, 6);
+    s.validate_deep().unwrap();
+    // A step on the whole bench cannot be repeated per sample.
+    d.operations.push(Operation::Advance { seconds: 60.0 });
+    assert!(s.enqueue(d).is_err());
+}
+
+/// A panel's export: its experiment record under a key, as the panels save.
+fn panel_export(record: &ExperimentRecord) -> String {
+    serde_json::json!({"serial": 3, "experiment": record, "pilots": []}).to_string()
+}
+
+#[test]
+fn panel_work_is_hidden_until_it_has_physically_finished() {
+    let mut s = slow();
+    let mut purse = Purse::new(1_000_000);
+    let mut lab = Lab::replay(&specimen(6)).unwrap();
+    lab.execute(transfer(0.1)).unwrap();
+    let before = panel_export(&lab.record());
+    lab.execute(boil(0.05)).unwrap();
+    let middle = panel_export(&lab.record());
+    lab.execute(weigh()).unwrap();
+    let after = panel_export(&lab.record());
+    let work = chemifacta_research::work::PanelWork {
+        panel: "recovery".into(),
+        before: before.clone(),
+        checkpoints: vec![
+            chemifacta_research::work::Checkpoint {
+                operations: 1,
+                after: middle.clone(),
+            },
+            chemifacta_research::work::Checkpoint {
+                operations: 2,
+                after: after.clone(),
+            },
+        ],
+    };
+    let estimate = s.estimate_panel(1, &work).unwrap();
+    assert!(estimate.minimum); // the evaporation's time is not known before
+    let job = s
+        .enqueue_panel(1, work.clone(), String::new(), "distill".into())
+        .unwrap();
+    s.start_ready(&mut purse).unwrap();
+    s.validate().unwrap();
+    assert_eq!(s.jobs()[&job].status, JobStatus::Running);
+    assert_eq!(s.jobs()[&job].player_view().bench, 1);
+    assert_eq!(s.panel_pending("recovery"), Some(job));
+    // One unfinished panel job at a time.
+    assert!(
+        s.enqueue_panel(1, work.clone(), String::new(), "again".into())
+            .is_err()
+    );
+    let t = s.jobs()[&job].timing.clone().unwrap();
+    assert!(t.physical_seconds > 86_400.0);
+    assert!(s.delivery("recovery").is_none());
+    let saved = serde_json::to_vec(&s).unwrap();
+    let mut s: WorkState = serde_json::from_slice(&saved).unwrap();
+    s.validate_deep().unwrap();
+    run_out(&mut s, &mut purse, job);
+    let delivery = s.delivery("recovery").unwrap().clone();
+    assert_eq!(delivery.after.as_deref(), Some(after.as_str()));
+    assert_eq!(delivery.before, before);
+    assert!(!delivery.cancelled);
+    s.validate_deep().unwrap();
+    s.confirm_delivery(job).unwrap();
+    assert!(s.panel_pending("recovery").is_none());
+    // Cancelled before it begins: nothing to hand back, materials stored.
+    let next = s
+        .enqueue_panel(1, work, String::new(), "distill".into())
+        .unwrap();
+    s.start_ready(&mut purse).unwrap();
+    s.cancel(next).unwrap();
+    let delivery = s.delivery("recovery").unwrap().clone();
+    assert!(delivery.after.is_none() && delivery.cancelled);
+    assert!(s.laboratories()[&1].store.contains_key("raw:fuel"));
+    s.validate_deep().unwrap();
+}
+
+#[test]
+fn records_are_ordered_at_the_start_and_notices_are_given_once() {
+    let mut s = state();
+    let mut purse = Purse::new(1_000_000);
+    let a = s.deposit(1, specimen(1)).unwrap();
+    let job = enqueue(&mut s, &mut purse, draft(1, 1, vec![a], vec![weigh()]));
+    let mut notebook = Notebook::default();
+    s.bind_start_events(|| notebook.reserve_event()).unwrap();
+    let event = s.jobs()[&job].start_event.unwrap();
+    // A record written meanwhile comes after the job's start.
+    let mut lab = Lab::replay(&specimen(2)).unwrap();
+    lab.execute(weigh()).unwrap();
+    let meta = chemifacta_research::RecordMetadata {
+        id: chemifacta_research::RecordId(1),
+        date: chemifacta_research::GameDateTime {
+            day: 1,
+            second_of_day: 0,
+        },
+        purpose: String::new(),
+        method: "meanwhile".into(),
+        aliquot: "a".into(),
+        conditions: BTreeMap::new(),
+        notes: String::new(),
+    };
+    let meanwhile =
+        chemifacta_research::NotebookRecord::from_lab(&lab.record(), meta.clone()).unwrap();
+    notebook.insert_record(meanwhile.clone()).unwrap();
+    // The reserved event cannot be taken twice.
+    let mut twice = meanwhile.clone();
+    twice.metadata.id = chemifacta_research::RecordId(9);
+    assert!(notebook.insert_record_at(twice, event + 1).is_err());
+    assert!(s.take_notices().is_empty());
+    day(&mut s, &mut purse);
+    let notices = s.take_notices();
+    assert_eq!(notices.len(), 1);
+    assert!(s.take_notices().is_empty());
+    s.publish(&mut notebook).unwrap();
+    notebook.validate().unwrap();
+    assert_eq!(notebook.records().count(), 2);
+    // A job that cannot be paid for tells it once, not every day.
+    purse.silver = 0;
+    let b = s.deposit(1, specimen(3)).unwrap();
+    enqueue(
+        &mut s,
+        &mut purse,
+        draft(1, 2, vec![b], vec![transfer(0.5)]),
+    );
+    assert_eq!(s.take_notices().len(), 1);
+    day(&mut s, &mut purse);
+    assert!(s.take_notices().is_empty());
+}
+
+/// RT1b-2 decision 11: the cost of starting, reloading and finishing work
+/// with long standing steps (run in release: `cargo test --release -p
+/// chemifacta-research --test all work::measure -- --ignored --nocapture`).
+#[test]
+#[ignore]
+fn measure_long_standing_work() {
+    for days in [1usize, 3] {
+        let mut s = state();
+        let mut purse = Purse::new(1_000_000);
+        let a = s.deposit(1, specimen(1)).unwrap();
+        let ops = [
+            vec![transfer(0.1)],
+            vec![Operation::Advance { seconds: 86_400.0 }; days],
+        ]
+        .concat();
+        let started = std::time::Instant::now();
+        let job = enqueue(&mut s, &mut purse, draft(1, 1, vec![a], ops));
+        let start = started.elapsed();
+        let started = std::time::Instant::now();
+        s.validate_deep().unwrap();
+        let reload = started.elapsed();
+        let started = std::time::Instant::now();
+        run_out(&mut s, &mut purse, job);
+        let finish = started.elapsed();
+        println!(
+            "MEASURE standing {days} day(s): start {:.3} s, reload check {:.3} s, finish {:.3} s",
+            start.as_secs_f64(),
+            reload.as_secs_f64(),
+            finish.as_secs_f64()
+        );
+    }
 }

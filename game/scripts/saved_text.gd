@@ -28,6 +28,7 @@ const CHALLENGE_PROCEDURE_TITLE := "塩の精製 / 工程 v"
 const PROCESS_PURPOSE_PREFIX := "塩精製 / "
 const PROCESS_PURPOSE_SUFFIX := " 運転比較"
 const PROCESS_METHOD := "工程定常計算（近似・未校正）"
+const WORK_SPECIMEN := "試料 "
 const PROCESS_NOTES := "プレイヤーが表示した工程計算結果。実測ではない。"
 ## Written by the Rust adapter as its own line of process-record notes.
 const PROCESS_ESTIMATE_NOTE := "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。"
@@ -74,6 +75,8 @@ const EXACT := {
 const LEDGER_EXACT := {
 	"調査": "saved_text.ledger.survey",
 	"人件費": "saved_text.ledger.labor",
+	"研究員の給与": "saved_text.ledger.researcher_wages",
+	"実験台の器具": "saved_text.ledger.bench_apparatus",
 	"維持費": "saved_text.ledger.upkeep",
 	"処分": "saved_text.ledger.disposal",
 	"小口": "ledger.loan_names.small",
@@ -170,6 +173,8 @@ const AFFIXED := [
 	[CHALLENGE_PROCEDURE_PURPOSE, "", "saved_text.challenge.procedure_purpose", true],
 	[CHALLENGE_PROCEDURE_TITLE, "", "saved_text.challenge.procedure_title", true],
 	[PROCESS_PURPOSE_PREFIX, PROCESS_PURPOSE_SUFFIX, "saved_text.process.purpose", false],
+	## RT1b-2: the specimen of a research job's record (research saved.rs).
+	[WORK_SPECIMEN, "", "saved_text.research.specimen", true],
 ]
 
 

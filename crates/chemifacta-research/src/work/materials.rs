@@ -48,6 +48,20 @@ pub(super) struct Run<'a> {
 /// from a stock bottle count when they happen: pouring back into a bottle
 /// later does not erase an earlier use.
 pub(super) fn usage(runs: &[Run<'_>], config: &MaterialConfig) -> Result<Materials> {
+    usage_with(runs, config, true)
+}
+
+/// `usage` leaving out the heat that depends on the specimen's true water
+/// or liquid (evaporation, bath): what an estimate may show (RT1c).
+pub(super) fn known_usage(runs: &[Run<'_>], config: &MaterialConfig) -> Result<(Materials, bool)> {
+    let all = usage_with(runs, config, true)?;
+    let known = usage_with(runs, config, false)?;
+    let hidden =
+        all.get("raw:fuel").copied().unwrap_or(0.0) > known.get("raw:fuel").copied().unwrap_or(0.0);
+    Ok((known, hidden))
+}
+
+fn usage_with(runs: &[Run<'_>], config: &MaterialConfig, hidden_heat: bool) -> Result<Materials> {
     let elements = ElementTable::builtin().map_err(error)?;
     let mut used = Materials::new();
     let mut add = |key: String, n: f64| -> Result<()> {
@@ -81,8 +95,10 @@ pub(super) fn usage(runs: &[Run<'_>], config: &MaterialConfig) -> Result<Materia
         let mut heat = 0.0;
         for step in run.steps {
             let h = &step.result.heat;
-            let mut step_heat =
-                h.heater_j.max(0.0) + h.external_evaporation_j.max(0.0) + h.bath_j.max(0.0);
+            let mut step_heat = h.heater_j.max(0.0);
+            if hidden_heat {
+                step_heat += h.external_evaporation_j.max(0.0) + h.bath_j.max(0.0);
+            }
             for warning in &step.result.warnings {
                 match warning {
                     // Another description of the same heat input, not a

@@ -55,6 +55,8 @@ func run() -> void:
 	region = root.get_node("RegionWorkspace")
 	print("R2 start")
 	if not check(sandbox.start_new().get("ok", false), "new sandbox"): quit(1); return
+	# RT1b-2: the panels' chemistry at once (research work is covered in r1).
+	sandbox.research_time = false
 	var native: RefCounted = notes.ensure_recovery()
 	await screen("location_study")
 	var view: Control = current_scene

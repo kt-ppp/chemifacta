@@ -5,6 +5,8 @@ const SAVE_PATH := "user://lab-experiment.json"
 const SCENARIO := "free-bench-v1"
 const SEED := 12345
 const NotebookBench = preload("res://scripts/notebook_bench.gd")
+const ResearchJobs = preload("res://scripts/research_jobs.gd")
+const SandboxBar = preload("res://scripts/sandbox_bar.gd")
 const COLORS := {
 	"White": "#E4EAF1", "Colorless": "#93A1B0", "Unspecified": "#93A1B0",
 	"Red": "#E3564C", "Orange": "#ED9247", "YellowOrange": "#F0B44A",
@@ -95,6 +97,20 @@ var _hint_band: HBoxContainer
 var _actions: Array[Button] = []
 var _ready_for_operations := false
 var _notebook_forms: Node
+## RT1b-2: the research draft (sandbox) and its controls.
+var draft: Array = []
+var _lab_choice: OptionButton
+var _bench_choice: OptionButton
+var _draft_rows: VBoxContainer
+var _samples: SpinBox
+var _estimate_parts: Label
+var _estimate_total: Label
+var _estimate_note: Label
+var _bench_state: Label
+var _clear_bench: Button
+var _elsewhere: Label
+var _transport: Button
+var _request: Button
 
 
 class VesselSketch extends Control:
@@ -158,6 +174,9 @@ func _ready() -> void:
 	add_child(_notebook_forms)
 	_ready_for_operations = true
 	_set_actions_enabled(true)
+	if research_mode():
+		SandboxWorkspace.session.research_sync_view(session)
+		SandboxWorkspace.changed.connect(refresh_state)
 	_accept_state(session.get_player_state())
 	_set_status(tr("lab_bench.ready.text") if NotebookWorkspace.is_challenge() else tr("lab_bench.ready.text_2"))
 
@@ -198,6 +217,8 @@ func _build_ui() -> void:
 	_build_library(body)
 	_build_bench(body)
 	_build_operations(body)
+	if SandboxWorkspace.active and SandboxWorkspace.research_time:
+		_build_draft(body)
 	_build_notebook(shell)
 
 
@@ -205,6 +226,8 @@ func _build_header(parent: Control) -> void:
 	var row := HBoxContainer.new()
 	parent.add_child(row)
 	NotebookBench.View.screen_title(row, tr("lab_bench.build_header.label"))
+	if SandboxWorkspace.active and SandboxWorkspace.research_time:
+		_build_research_header(row)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
@@ -474,6 +497,8 @@ func _build_notebook(parent: Control) -> void:
 func perform(operation: Dictionary) -> Dictionary:
 	if session == null or not _ready_for_operations:
 		return _failure(tr("lab_bench.perform.error"))
+	if research_mode():
+		return add_draft(operation)
 	last_result = SandboxWorkspace.perform_lab(operation)
 	if not last_result.get("ok", false):
 		_show_result_error(last_result)
@@ -498,6 +523,8 @@ func _scroll_log_to_end() -> void:
 func refresh_state() -> void:
 	if session == null:
 		return
+	if research_mode():
+		SandboxWorkspace.session.research_sync_view(session)
 	var response: Dictionary = session.get_player_state()
 	if not response.get("ok", false):
 		_show_result_error(response)
@@ -607,6 +634,7 @@ func _accept_state(response: Dictionary) -> void:
 	_render_selection()
 	_render_log()
 	_time_label.text = "t = %.0f s" % float(state.get("elapsed_s", 0))
+	_render_research()
 
 
 func _render_library() -> void:
@@ -1326,3 +1354,257 @@ func _clear(parent: Node) -> void:
 	for child in parent.get_children():
 		parent.remove_child(child)
 		child.queue_free()
+
+
+# --- RT1b-2 research drafts (docs/design/rt1c-screens.md 「実験台」) --------
+# In the sandbox the operation buttons write a draft; 「依頼する」 sends it to
+# the research queue, which carries it out on the bench's specimen from the
+# day the work starts. The bench shows the specimen as the last finished
+# work left it (never a prediction).
+
+func research_mode() -> bool:
+	return SandboxWorkspace.active and SandboxWorkspace.research_time and session != null and session.has_method("research_specimen")
+
+
+func _build_research_header(row: HBoxContainer) -> void:
+	row.add_child(_label(tr("research_work.bench.laboratory"), "NoteLabel"))
+	_lab_choice = OptionButton.new()
+	_lab_choice.name = "ResearchLaboratory"
+	_lab_choice.item_selected.connect(func(_index: int): _render_research())
+	row.add_child(_lab_choice)
+	row.add_child(_label(tr("research_work.bench.bench"), "NoteLabel"))
+	_bench_choice = OptionButton.new()
+	_bench_choice.name = "ResearchBench"
+	_bench_choice.item_selected.connect(func(_index: int): _render_research(); _update_estimate())
+	row.add_child(_bench_choice)
+
+
+func _build_draft(parent: Control) -> void:
+	var content := _panel(parent, tr("research_work.draft.title"), 300)
+	content.name = "ResearchDraft"
+	content.add_theme_constant_override("separation", 4)
+	_bench_state = _wrapped("", "NoteLabel")
+	_bench_state.name = "ResearchBenchState"
+	content.add_child(_bench_state)
+	var bench_actions := HBoxContainer.new()
+	content.add_child(bench_actions)
+	_clear_bench = _button(bench_actions, tr("research_work.bench.clear"), _clear_research_bench, false, "ResearchClearBench")
+	_compact(_clear_bench)
+	_elsewhere = _wrapped("", "NoteLabel")
+	_elsewhere.name = "ResearchElsewhere"
+	content.add_child(_elsewhere)
+	_transport = _button(content, tr("research_work.bench.transport"), _transport_specimen, false, "ResearchTransport")
+	_compact(_transport)
+	_elsewhere.visible = false
+	_transport.visible = false
+	_bench_state.visible = false
+	var scroll := _scroll(content)
+	scroll.name = "ResearchDraftScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size.y = 96
+	_draft_rows = _column(scroll)
+	_draft_rows.name = "ResearchDraftRows"
+	content.add_child(_label(tr("research_work.draft.samples"), "NoteLabel"))
+	_samples = SpinBox.new()
+	_samples.name = "ResearchSamples"
+	_samples.min_value = 1
+	_samples.max_value = 1
+	_samples.value_changed.connect(func(_value: float): _update_estimate())
+	content.add_child(_samples)
+	_estimate_parts = _wrapped("", "MutedLabel")
+	_estimate_parts.name = "ResearchEstimateParts"
+	content.add_child(_estimate_parts)
+	_estimate_total = _wrapped("", "MutedLabel")
+	_estimate_total.name = "ResearchEstimateTotal"
+	content.add_child(_estimate_total)
+	_estimate_note = _wrapped(tr("research_work.estimate.hidden_note"), "MutedLabel")
+	_estimate_note.name = "ResearchEstimateNote"
+	_estimate_note.visible = false
+	content.add_child(_estimate_note)
+	var buttons := HBoxContainer.new()
+	content.add_child(buttons)
+	_request = _button(buttons, tr("research_work.draft.request"), request_draft, true, "ResearchRequest")
+	_compact(_request)
+	_compact(_button(buttons, tr("research_work.draft.clear"), clear_draft, false, "ResearchClearDraft"))
+
+
+## The operation goes into the draft (nothing is carried out yet).
+func add_draft(operation: Dictionary) -> Dictionary:
+	draft.append(operation.duplicate(true))
+	_render_draft()
+	_update_estimate()
+	return {"ok": true, "draft": true}
+
+
+## Replace the draft (e.g. a template's procedure, 「条件を 1 つ変えて再実験」).
+func set_draft(operations: Array) -> void:
+	draft = operations.duplicate(true)
+	_render_draft()
+	_update_estimate()
+
+
+func clear_draft() -> void:
+	draft.clear()
+	_render_draft()
+	_update_estimate()
+
+
+func remove_draft(index: int) -> void:
+	if index >= 0 and index < draft.size():
+		draft.remove_at(index)
+	_render_draft()
+	_update_estimate()
+
+
+func _render_draft() -> void:
+	if _draft_rows == null:
+		return
+	for child in _draft_rows.get_children():
+		child.queue_free()
+	for index in range(draft.size()):
+		var line := HBoxContainer.new()
+		line.name = "ResearchDraftStep_%d" % (index + 1)
+		_draft_rows.add_child(line)
+		var text := _wrapped(tr("research_work.draft.number") % (index + 1) + " " + _operation_text(draft[index]), "MonoLabel")
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(text)
+		_compact(_button(line, tr("research_work.draft.remove"), remove_draft.bind(index), false, "ResearchDraftRemove_%d" % (index + 1)))
+	var samples := draft_sample_choices()
+	_samples.max_value = maxf(1.0, float(samples.size()))
+	_samples.editable = samples.size() > 1
+	_request.disabled = draft.is_empty()
+
+
+## Sample vessels the draft could be given to: the first sample vessel the
+## draft names, then the following ones, up to the bench's glassware.
+func draft_sample_choices() -> Array:
+	var ids: Array = []
+	for vessel: Dictionary in player_state.get("vessels", []):
+		if str(vessel.id).begins_with("unknown-"):
+			ids.append(str(vessel.id))
+	var text := JSON.stringify(draft)
+	var first := -1
+	for index in range(ids.size()):
+		if text.contains('"%s"' % ids[index]):
+			first = index
+			break
+	if first < 0:
+		return []
+	var research := SandboxWorkspace.research_state()
+	var limit := int(research.get("instruments_per_bench", 1))
+	return ids.slice(first, mini(ids.size(), first + limit))
+
+
+func _draft_payload() -> Dictionary:
+	var samples: Array = draft_sample_choices().slice(0, int(_samples.value)) if _samples != null else []
+	return {"laboratory": selected_laboratory(), "bench": selected_bench(), "samples": samples if samples.size() > 1 else [],
+		"operations": draft, "purpose": "", "method": _operation_text(draft[0]) if not draft.is_empty() else ""}
+
+
+func _update_estimate() -> void:
+	if _estimate_parts == null:
+		return
+	_estimate_parts.text = ""
+	_estimate_total.text = ""
+	_estimate_note.visible = false
+	if draft.is_empty() or not research_mode():
+		return
+	var estimate := SandboxWorkspace.research_estimate(_draft_payload())
+	if not estimate.get("ok", false):
+		_estimate_total.text = ResearchJobs.refusal_text(estimate)
+		return
+	var t: Dictionary = estimate.timing
+	var operating := float(t.physical_seconds) + float(t.handling_seconds) + float(t.startup_seconds)
+	_estimate_parts.text = tr("research_work.estimate.parts") % [ResearchJobs.time_text(float(t.prepare_seconds)), ResearchJobs.time_text(operating), ResearchJobs.time_text(float(t.analysis_seconds)), ResearchJobs.time_text(float(t.cleanup_seconds))]
+	var total := float(t.prepare_seconds) + operating + float(t.analysis_seconds) + float(t.cleanup_seconds)
+	var key := "research_work.estimate.total_minimum" if bool(estimate.get("minimum", false)) else "research_work.estimate.total"
+	_estimate_total.text = tr(key) % [ResearchJobs.time_text(total), int(estimate.result_day), SandboxBar.grouped(str(int(estimate.cost)))]
+	_estimate_note.visible = bool(estimate.get("minimum", false))
+
+
+func request_draft() -> Dictionary:
+	if draft.is_empty():
+		return {"ok": false}
+	var result := SandboxWorkspace.research_enqueue(_draft_payload())
+	if not result.get("ok", false):
+		_show_error(ResearchJobs.refusal_text(result))
+		return result
+	draft.clear()
+	_render_draft()
+	_update_estimate()
+	refresh_state()
+	return result
+
+
+func selected_laboratory() -> int:
+	if _lab_choice == null or _lab_choice.selected < 0:
+		return 1
+	return _lab_choice.get_item_id(_lab_choice.selected)
+
+
+func selected_bench() -> int:
+	if _bench_choice == null or _bench_choice.selected < 0:
+		return 1
+	return _bench_choice.get_item_id(_bench_choice.selected)
+
+
+## Laboratory and bench choices, the selected bench's state and where the
+## bench's specimen is.
+func _render_research() -> void:
+	if _lab_choice == null or not research_mode():
+		return
+	var research := SandboxWorkspace.research_state()
+	if not research.get("ok", false):
+		return
+	var lab_id := selected_laboratory()
+	var bench_id := selected_bench()
+	_lab_choice.clear()
+	for lab: Dictionary in research.laboratories:
+		_lab_choice.add_item(ResearchJobs.lab_name(lab), int(lab.id))
+	var lab_index := _lab_choice.get_item_index(lab_id)
+	_lab_choice.select(lab_index if lab_index >= 0 else 0)
+	var lab := ResearchJobs.laboratory(research, selected_laboratory())
+	_bench_choice.clear()
+	for bench: Dictionary in lab.get("benches", {}).values():
+		var key := "research_work.bench.free"
+		if bench.running != null:
+			key = "research_work.bench.running"
+		elif not bench.specimens.is_empty():
+			key = "research_work.bench.occupied"
+		_bench_choice.add_item(tr(key) % int(bench.id), int(bench.id))
+	var bench_index := _bench_choice.get_item_index(bench_id)
+	_bench_choice.select(bench_index if bench_index >= 0 else 0)
+	var selected: Dictionary = lab.get("benches", {}).get(str(selected_bench()), {})
+	_bench_state.text = ""
+	if selected.get("running") != null:
+		for job: Dictionary in research.jobs:
+			if int(job.id) == int(selected.running):
+				_bench_state.text = tr("research_work.bench.running_until") % int(job.expected_day)
+	_bench_state.visible = not _bench_state.text.is_empty()
+	_clear_bench.visible = selected.get("running") == null and not selected.get("specimens", []).is_empty()
+	var specimen := int(session.research_specimen())
+	var where: Dictionary = {}
+	for view: Dictionary in research.get("specimens", []):
+		if int(view.id) == specimen:
+			where = view
+	var away: bool = not where.is_empty() and where.get("transit_to") == null and int(where.region) != int(lab.get("region", 1))
+	_elsewhere.visible = away
+	_transport.visible = away
+	if away:
+		var quote: Dictionary = SandboxWorkspace.session.research_transport_quote(specimen, selected_laboratory())
+		_elsewhere.text = tr("research_work.bench.elsewhere") % [RegionWorkspace.region_name(int(where.region)), int(quote.get("arrival_day", 0))]
+
+
+func _clear_research_bench() -> void:
+	var result := SandboxWorkspace.research_command("clear", selected_laboratory(), selected_bench())
+	if not result.get("ok", false):
+		_show_error(ResearchJobs.refusal_text(result))
+	_render_research()
+
+
+func _transport_specimen() -> void:
+	var result: Dictionary = SandboxWorkspace.session.research_transport(int(session.research_specimen()), selected_laboratory())
+	if not result.get("ok", false):
+		_show_error(ResearchJobs.refusal_text(result))
+	SandboxWorkspace.changed.emit()
+	_render_research()

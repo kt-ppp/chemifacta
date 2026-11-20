@@ -146,6 +146,8 @@ func run() -> void:
 	sandbox = root.get_node("SandboxWorkspace")
 	region = root.get_node("RegionWorkspace")
 	if not check(sandbox.start_new().get("ok", false), "new sandbox"): quit(1); return
+	# RT1b-2: the panels' chemistry at once (research work is covered in r1).
+	sandbox.research_time = false
 
 	# 4. The decimals of a ± (the function alone).
 	check(Uncertainty.decimals(0.02) == 2 and Uncertainty.decimals(0.5) == 2 and Uncertainty.decimals(12.0) == 2 and Uncertainty.decimals(0.01) == 2, "an uncertainty of 0.01 or more has two decimals")

@@ -1,0 +1,250 @@
+//! RT1b-2: research work done through a tool panel (ammonia recovery,
+//! pre-heater and lime, sulfuric acid). The panel computes its action at the
+//! request (its apparatus is built fresh from the player's conditions, so the
+//! result does not depend on any later state); the result stays hidden in
+//! the job and is handed back to the panel when the job has physically
+//! finished. Durations and materials come from the experiment records the
+//! action added, with the same work model as the bench.
+use chemifacta_lab::{Bench, ExperimentRecord, Lab, ModelManifest, RecordedStep};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use super::{Result, error, materials, time};
+use crate::require;
+
+/// Panels whose sessions can be deferred (their export JSON is opaque here).
+pub const PANELS: [&str; 3] = ["recovery", "preheater", "sulfuric"];
+/// Largest panel export kept in a job (the panels' own save limit).
+pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
+
+/// The panel's state after the first `operations` new operations of the job.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Checkpoint {
+    pub operations: usize,
+    pub after: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PanelWork {
+    pub panel: String,
+    /// The panel's export when the work was requested (it is shown until the
+    /// result arrives, and must still be the panel's state then).
+    pub before: String,
+    /// Boundaries where the work can stop; the last is the whole work.
+    pub checkpoints: Vec<Checkpoint>,
+}
+
+/// A finished (or stopped) panel job's result waiting to be handed back.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Delivery {
+    pub job: crate::work::JobId,
+    pub panel: String,
+    pub before: String,
+    /// `None`: stopped before anything was done (the panel stays as it was).
+    pub after: Option<String>,
+    pub completed_day: u64,
+    pub cancelled: bool,
+}
+
+/// One operation the action added.
+pub(super) struct NewStep {
+    pub before: Bench,
+    pub after: Bench,
+    pub step: RecordedStep,
+    pub manifest: ModelManifest,
+    /// Index of the record it belongs to (in order of appearance).
+    pub record: usize,
+}
+
+fn records(value: &Value, out: &mut Vec<ExperimentRecord>) -> Result<()> {
+    match value {
+        Value::Object(map) => {
+            let keys = ["initial", "seed", "manifest", "steps", "final_state"];
+            if map.len() == keys.len() && keys.iter().all(|k| map.contains_key(*k)) {
+                out.push(serde_json::from_value(value.clone()).map_err(error)?);
+                return Ok(());
+            }
+            for v in map.values() {
+                records(v, out)?;
+            }
+        }
+        Value::Array(items) => {
+            for v in items {
+                records(v, out)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn parse(json: &str) -> Result<Vec<ExperimentRecord>> {
+    require(json.len() <= MAXIMUM_PANEL_BYTES, "panel export too large")?;
+    let value: Value = serde_json::from_str(json).map_err(error)?;
+    let mut out = Vec::new();
+    records(&value, &mut out)?;
+    Ok(out)
+}
+
+/// The operations in `after` that are not in `before`, in order, each with
+/// the bench before and after it (re-executed and compared step by step).
+pub(super) fn new_steps(before: &str, after: &str) -> Result<Vec<NewStep>> {
+    let old = parse(before)?;
+    let new = parse(after)?;
+    let mut steps = Vec::new();
+    for (index, record) in new.iter().enumerate() {
+        let from = old
+            .iter()
+            .filter(|o| {
+                o.seed == record.seed
+                    && o.initial == record.initial
+                    && o.manifest == record.manifest
+                    && o.steps.len() <= record.steps.len()
+                    && o.steps[..] == record.steps[..o.steps.len()]
+            })
+            .map(|o| o.steps.len())
+            .max()
+            .unwrap_or(0);
+        if from == record.steps.len() {
+            continue;
+        }
+        let mut lab = Lab::replay_prefix(record, from).map_err(error)?;
+        for step in &record.steps[from..] {
+            let before = lab.state().clone();
+            let result = lab.execute(step.operation.clone()).map_err(error)?;
+            require(result == step.result, "panel record does not replay")?;
+            steps.push(NewStep {
+                before,
+                after: lab.state().clone(),
+                step: step.clone(),
+                manifest: lab.manifest().clone(),
+                record: index,
+            });
+        }
+    }
+    Ok(steps)
+}
+
+impl PanelWork {
+    pub(super) fn validate(&self) -> Result<()> {
+        require(
+            PANELS.contains(&self.panel.as_str())
+                && self.before.len() <= MAXIMUM_PANEL_BYTES
+                && !self.checkpoints.is_empty()
+                && self.checkpoints.len() <= 64
+                && self
+                    .checkpoints
+                    .windows(2)
+                    .all(|w| w[0].operations < w[1].operations)
+                && self.checkpoints[0].operations > 0
+                && self
+                    .checkpoints
+                    .iter()
+                    .all(|c| c.after.len() <= MAXIMUM_PANEL_BYTES),
+            "panel work",
+        )
+    }
+    /// Every new operation of the whole work (the last checkpoint), checking
+    /// that each checkpoint is the stated prefix.
+    pub(super) fn steps(&self) -> Result<Vec<NewStep>> {
+        self.validate()?;
+        let last = self.checkpoints.last().ok_or_else(|| error("panel work"))?;
+        let steps = new_steps(&self.before, &last.after)?;
+        require(
+            steps.len() == last.operations && steps.len() <= 5000,
+            "panel checkpoint count",
+        )?;
+        for c in &self.checkpoints[..self.checkpoints.len() - 1] {
+            require(
+                new_steps(&self.before, &c.after)?.len() == c.operations,
+                "panel checkpoint count",
+            )?;
+        }
+        Ok(steps)
+    }
+    /// The checkpoint reached after `operations` operations (`None`: none).
+    pub(super) fn reached(&self, operations: usize) -> Option<&Checkpoint> {
+        self.checkpoints
+            .iter()
+            .rev()
+            .find(|c| c.operations <= operations)
+    }
+}
+
+/// Times and materials of the first `prefix` new steps (all of them: the
+/// whole work).
+pub(super) fn plan_steps(
+    steps: &[NewStep],
+    config: &super::WorkConfig,
+) -> Result<(Vec<time::OperationTime>, Materials2)> {
+    let mut parts = Vec::with_capacity(steps.len());
+    for s in steps {
+        parts.push(time::operation_time(
+            &s.step.operation,
+            &s.before,
+            &s.manifest,
+            &s.step.result,
+            &config.time,
+        )?);
+    }
+    Ok((parts, usage(steps, steps.len(), config)?))
+}
+
+pub(super) type Materials2 = (materials::Materials, materials::Materials, bool);
+
+/// (all materials, known-only materials, some heat hidden) of the first
+/// `prefix` steps.
+pub(super) fn usage(
+    steps: &[NewStep],
+    prefix: usize,
+    config: &super::WorkConfig,
+) -> Result<Materials2> {
+    let steps = &steps[..prefix.min(steps.len())];
+    let mut groups: Vec<(usize, Vec<Bench>, Vec<RecordedStep>, Bench)> = Vec::new();
+    for s in steps {
+        match groups.last_mut() {
+            Some(g) if g.0 == s.record => {
+                g.1.push(s.after.clone());
+                g.2.push(s.step.clone());
+            }
+            _ => groups.push((
+                s.record,
+                vec![s.after.clone()],
+                vec![s.step.clone()],
+                s.before.clone(),
+            )),
+        }
+    }
+    let runs: Vec<_> = groups
+        .iter()
+        .map(|(_, stages, recorded, before)| materials::Run {
+            before,
+            stages,
+            steps: recorded,
+        })
+        .collect();
+    let all = materials::usage(&runs, &config.materials)?;
+    let (known, hidden) = materials::known_usage(&runs, &config.materials)?;
+    Ok((all, known, hidden))
+}
+
+/// The checkpoints of panel work from the panel's export before the work and
+/// after each stage of it (in order; the last is the whole work).
+pub fn checkpoints(before: &str, afters: Vec<String>) -> Result<Vec<Checkpoint>> {
+    require(
+        !afters.is_empty() && afters.len() <= 64,
+        "panel checkpoints",
+    )?;
+    afters
+        .into_iter()
+        .map(|after| {
+            Ok(Checkpoint {
+                operations: new_steps(before, &after)?.len(),
+                after,
+            })
+        })
+        .collect()
+}

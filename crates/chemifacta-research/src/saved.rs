@@ -6,6 +6,10 @@
 //! through `game/scripts/saved_text.gd`, which maps every original and
 //! template below to catalog wording. Do not change these values.
 
+/// RT1b-2: the specimen of a research job's record, 「試料 {番号}」 (the
+/// number follows the prefix).
+pub const WORK_SPECIMEN: &str = "試料 ";
+
 pub const RATIONALE_TOWER: &str = "試験塔の入口と出口の濃度から性能を求めた";
 pub const RATIONALE_TITRATION: &str = "吸収液を逆滴定して回収率を測った";
 pub const RATIONALE_INDEPENDENT_SAMPLE: &str = "事前の予測と、別の試料で測った値を比べた";

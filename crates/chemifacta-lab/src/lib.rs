@@ -295,6 +295,54 @@ impl Lab {
 
     /// Replay compares every result and final state; serializer must preserve f64
     /// round trips. Same build/CPU is the scope of bit reproducibility.
+    /// RT1b-2: the laboratory after the first `steps` recorded operations,
+    /// re-executed and compared one by one (no final-state check). Archived
+    /// recovery records, which do not replay step by step, are refused.
+    pub fn replay_prefix(record: &ExperimentRecord, steps: usize) -> Result<Self, LabError> {
+        let mut lab = Self::for_record(record)?;
+        if steps > record.steps.len() {
+            return Err(LabError::Replay("prefix length".into()));
+        }
+        for (index, step) in record.steps[..steps].iter().enumerate() {
+            let actual = lab.execute(step.operation.clone())?;
+            if actual != step.result {
+                return Err(LabError::Replay(format!("step {index}")));
+            }
+        }
+        Ok(lab)
+    }
+
+    fn for_record(record: &ExperimentRecord) -> Result<Self, LabError> {
+        let lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == brine_purification::MODEL_TAG)
+        {
+            Self::new_brine_purification(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|m| m == SULFURIC_MODEL_TAG)
+        {
+            Self::new_sulfuric(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|m| m == "M3c-brine-caloric-proxy")
+        {
+            Self::new_brine(record.initial.clone(), record.seed)?
+        } else {
+            Self::new(record.initial.clone(), record.seed)?
+        };
+        if record.manifest != lab.manifest {
+            return Err(LabError::Replay("model manifest".into()));
+        }
+        Ok(lab)
+    }
+
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
         let mut lab = if record
             .manifest

@@ -77,9 +77,42 @@ fn research_view(state: &State) -> Result<Value, String> {
         "queue": work.queue(),
         "running_count": running,
         "waiting_count": work.queue().len(),
-        "specimens": work.specimen_views(),
+                "specimens": work.specimen_views(),
         "unpublished_records": work.outbox().len(),
+        "panels": chemifacta_research::work::PANELS
+            .iter()
+            .map(|p| (p.to_string(), json!(work.panel_pending(p))))
+            .collect::<serde_json::Map<String, Value>>(),
+        "deliveries": work
+            .deliveries()
+            .iter()
+            .map(|d| json!({"job": d.job, "panel": d.panel, "cancelled": d.cancelled,
+                "completed_day": d.completed_day, "has_result": d.after.is_some()}))
+            .collect::<Vec<_>>(),
     }))
+}
+
+/// A JSON array of strings (the panel's exports after each stage).
+fn parse_exports(input: &GString) -> Result<Vec<String>, String> {
+    let input = input.to_string();
+    if input.len() > 64 * chemifacta_research::work::MAXIMUM_PANEL_BYTES {
+        return Err(crate::translation::source("RUST_COMMON_ERROR_SAVE_LIMIT").into());
+    }
+    serde_json::from_str(&input).map_err(err)
+}
+
+fn panel_work(
+    panel: &GString,
+    before: &GString,
+    afters: &GString,
+) -> Result<chemifacta_research::work::PanelWork, ResearchFailure> {
+    let before = before.to_string();
+    let checkpoints = chemifacta_research::work::checkpoints(&before, parse_exports(afters)?)?;
+    Ok(chemifacta_research::work::PanelWork {
+        panel: panel.to_string(),
+        before,
+        checkpoints,
+    })
 }
 
 /// A refusal the player can act on carries its code; the screen words it.
@@ -172,7 +205,7 @@ impl EconomySession {
                 .work
                 .deposit(chemifacta_research::work::CENTRAL_REGION, artifact)?;
             next.validate()?;
-            lab.bind_mut().release_to_research();
+            lab.bind_mut().release_to_research(id);
             self.state = Some(next);
             Ok(json!({"ok": true, "specimen": id}))
         })())
@@ -192,7 +225,7 @@ impl EconomySession {
             Ok(
                 json!({"ok": true, "timing": estimate.timing, "days": estimate.days,
                 "result_day": research.work.day() + estimate.days, "cost": cost,
-                "after_pending_work": estimate.after_pending_work}),
+                "after_pending_work": estimate.after_pending_work, "minimum": estimate.minimum}),
             )
         })())
     }
@@ -266,6 +299,32 @@ impl EconomySession {
     /// Send a stored specimen to `laboratory`'s region by the planet's routes
     /// (the same days as a field sample's carriage).
     #[func]
+    fn research_transport_quote(&self, specimen: i64, laboratory: i64) -> VarDictionary {
+        research_response((|| {
+            let id = u64::try_from(specimen).map_err(err)?;
+            let lab = u64::try_from(laboratory).map_err(err)?;
+            let research =
+                self.live()?.research_work.as_ref().ok_or_else(|| {
+                    crate::translation::source("RUST_COMMON_ERROR_DATA").to_string()
+                })?;
+            let from = research
+                .work
+                .specimen_view(id)
+                .ok_or_else(|| err("specimen"))?
+                .region;
+            let to = research
+                .work
+                .laboratories()
+                .get(&lab)
+                .ok_or_else(|| err("laboratory"))?
+                .region;
+            let days = planet_config()?
+                .route_days_between(from, to)
+                .ok_or_else(|| err("route"))?;
+            Ok(json!({"ok": true, "arrival_day": research.work.day() + days.max(1)}))
+        })())
+    }
+    #[func]
     fn research_transport(&mut self, specimen: i64, laboratory: i64) -> VarDictionary {
         research_response((|| {
             let id = u64::try_from(specimen).map_err(err)?;
@@ -298,6 +357,218 @@ impl EconomySession {
             Ok(json!({"ok": true, "arrival_day": arrival, "research": view}))
         })())
     }
+    /// The specimen a bench session mirrors (0: the session is live material),
+    /// and where it is.
+    #[func]
+    fn research_bench(&self, lab: Gd<LabSession>) -> VarDictionary {
+        response((|| {
+            let Some(id) = lab.bind().view_of() else {
+                return Ok(json!({"ok": true, "specimen": 0}));
+            };
+            let research =
+                self.live()?.research_work.as_ref().ok_or_else(|| {
+                    crate::translation::source("RUST_COMMON_ERROR_DATA").to_string()
+                })?;
+            Ok(json!({"ok": true, "specimen": id, "view": research.work.specimen_view(id)}))
+        })())
+    }
+    /// Mark a bench session (restored from a save) as the mirror of the
+    /// specimen it was saved as (its record must be the specimen's).
+    #[func]
+    fn research_mirror(&self, mut lab: Gd<LabSession>, specimen: i64) -> VarDictionary {
+        response((|| {
+            let id = u64::try_from(specimen).map_err(err)?;
+            let research =
+                self.live()?.research_work.as_ref().ok_or_else(|| {
+                    crate::translation::source("RUST_COMMON_ERROR_DATA").to_string()
+                })?;
+            let record = research
+                .work
+                .specimen_record(id)
+                .ok_or_else(|| err("specimen"))?
+                .clone();
+            let mut guard = lab.bind_mut();
+            let mirrored = guard.mirror_record().ok_or_else(|| err("mirror"))?;
+            if record.steps.len() < mirrored.steps.len()
+                || record.steps[..mirrored.steps.len()] != mirrored.steps[..]
+            {
+                return Err(err("mirror and specimen differ"));
+            }
+            guard.release_to_research(id);
+            guard.advance_mirror(&record)?;
+            Ok(json!({"ok": true, "specimen": id}))
+        })())
+    }
+    /// After work on the mirrored specimen finished: show its new state
+    /// (the same operations carried out on the mirror and checked).
+    #[func]
+    fn research_sync_view(&self, mut lab: Gd<LabSession>) -> VarDictionary {
+        response((|| {
+            let Some(id) = lab.bind().view_of() else {
+                return Ok(json!({"ok": true, "specimen": 0}));
+            };
+            let research =
+                self.live()?.research_work.as_ref().ok_or_else(|| {
+                    crate::translation::source("RUST_COMMON_ERROR_DATA").to_string()
+                })?;
+            let record = research
+                .work
+                .specimen_record(id)
+                .ok_or_else(|| err("specimen"))?
+                .clone();
+            lab.bind_mut().advance_mirror(&record)?;
+            Ok(json!({"ok": true, "specimen": id}))
+        })())
+    }
+    /// Take the mirrored specimen back out of research custody, so the bench
+    /// session is material again (to deliver an order from it).
+    #[func]
+    fn research_checkout(&mut self, mut lab: Gd<LabSession>) -> VarDictionary {
+        research_response((|| {
+            let Some(id) = lab.bind().view_of() else {
+                return Ok(json!({"ok": true, "specimen": 0}));
+            };
+            let mut next = self.live()?.clone();
+            let record = next.research_mut()?.work.withdraw(id)?;
+            if lab.bind().mirror_record().as_ref() != Some(&record) {
+                return Err(err("mirror and specimen differ").into());
+            }
+            next.validate()?;
+            lab.bind_mut().take_back();
+            self.state = Some(next);
+            Ok(json!({"ok": true, "specimen": id}))
+        })())
+    }
+    /// What panel work would take: `afters_json` is the JSON array of the
+    /// panel's exports after each stage of the work, `before` its export
+    /// before the work (the caller puts the panel back to `before`).
+    #[func]
+    fn research_estimate_panel(
+        &self,
+        panel: GString,
+        laboratory: i64,
+        before: GString,
+        afters_json: GString,
+    ) -> VarDictionary {
+        research_response((|| {
+            let lab = u64::try_from(laboratory).map_err(err)?;
+            let work = panel_work(&panel, &before, &afters_json)?;
+            let state = self.live()?;
+            let research = state
+                .research_work
+                .as_ref()
+                .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
+            let (estimate, cost) = research.estimate_panel(lab, &work, &state.economy)?;
+            Ok(
+                json!({"ok": true, "timing": estimate.timing, "days": estimate.days,
+                "result_day": research.work.day() + estimate.days, "cost": cost,
+                "minimum": estimate.minimum}),
+            )
+        })())
+    }
+    /// Request panel work (see `research_estimate_panel`). The result is held
+    /// until the work has physically finished; the panel shows `before`.
+    #[func]
+    fn research_request_panel(
+        &mut self,
+        panel: GString,
+        laboratory: i64,
+        before: GString,
+        afters_json: GString,
+        method: GString,
+    ) -> VarDictionary {
+        research_response((|| {
+            let lab = u64::try_from(laboratory).map_err(err)?;
+            let work = panel_work(&panel, &before, &afters_json)?;
+            let mut next = self.live()?.clone();
+            next.ensure_research()?;
+            let research = next
+                .research_work
+                .as_mut()
+                .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
+            let id = research.enqueue_panel(lab, work, method.to_string(), &mut next.economy)?;
+            next.validate()?;
+            let view = research_view(&next)?;
+            let job = next
+                .research_work
+                .as_ref()
+                .and_then(|r| r.work.jobs().get(&id))
+                .map(|j| j.player_view());
+            self.state = Some(next);
+            Ok(
+                json!({"ok": true, "job": id, "view": job, "research": view, "state": self.player_view()?}),
+            )
+        })())
+    }
+    /// The panel's unfinished work (job view) and whether its result arrived.
+    #[func]
+    fn research_panel_state(&self, panel: GString) -> VarDictionary {
+        response((|| {
+            let research =
+                self.live()?.research_work.as_ref().ok_or_else(|| {
+                    crate::translation::source("RUST_COMMON_ERROR_DATA").to_string()
+                })?;
+            let work = &research.work;
+            let panel = panel.to_string();
+            let job = work
+                .panel_pending(&panel)
+                .and_then(|id| work.jobs().get(&id))
+                .map(|j| j.player_view());
+            let delivery = work.delivery(&panel).map(|d| {
+                json!({"job": d.job, "cancelled": d.cancelled, "has_result": d.after.is_some()})
+            });
+            Ok(json!({"ok": true, "job": job, "delivery": delivery}))
+        })())
+    }
+    /// The panel's arrived result: the export to restore (`after`, null when
+    /// it stopped before anything was done) and the export it replaces.
+    #[func]
+    fn research_delivery(&self, panel: GString) -> VarDictionary {
+        response((|| {
+            let research =
+                self.live()?.research_work.as_ref().ok_or_else(|| {
+                    crate::translation::source("RUST_COMMON_ERROR_DATA").to_string()
+                })?;
+            match research.work.delivery(&panel.to_string()) {
+                None => Ok(json!({"ok": true, "job": 0})),
+                Some(d) => Ok(json!({"ok": true, "job": d.job, "before": d.before,
+                    "after": d.after, "cancelled": d.cancelled})),
+            }
+        })())
+    }
+    /// The result is in the panel: `current` is the panel's export now (the
+    /// delivered `after`, or `before` when nothing was done).
+    #[func]
+    fn research_confirm_delivery(&mut self, job: i64, current: GString) -> VarDictionary {
+        research_response((|| {
+            let job = u64::try_from(job).map_err(err)?;
+            let mut next = self.live()?.clone();
+            let research = next.research_mut()?;
+            let d = research
+                .work
+                .deliveries()
+                .iter()
+                .find(|d| d.job == job)
+                .ok_or_else(|| err("delivery"))?;
+            let expected = d.after.as_deref().unwrap_or(&d.before);
+            if current != expected {
+                return Err(err("panel state").into());
+            }
+            research.work.confirm_delivery(job)?;
+            next.validate()?;
+            self.state = Some(next);
+            Ok(json!({"ok": true}))
+        })())
+    }
+    /// Notices since the last call (finished work, work that cannot be paid
+    /// for), with the laboratory and bench to name. Not saved.
+    #[func]
+    fn research_notices(&mut self) -> VarDictionary {
+        response((|| {
+            let notices = self.live_mut()?.research_mut()?.work.take_notices();
+            Ok(json!({"ok": true, "notices": notices}))
+        })())
+    }
     /// Write the finished jobs' records into the notebook, once (call after
     /// each day). Both are committed together or not at all.
     #[func]
@@ -305,7 +576,10 @@ impl EconomySession {
         research_response((|| {
             let mut next = self.live()?.clone();
             let mut note = notebook.bind().recovery_notebook().clone();
-            let ids = next.research_mut()?.work.publish(&mut note)?;
+            let work = &mut next.research_mut()?.work;
+            // Started work keeps its place among the notebook's events.
+            work.bind_start_events(|| note.reserve_event())?;
+            let ids = work.publish(&mut note)?;
             next.validate()?;
             notebook.bind_mut().commit_recovery_notebook(note);
             self.state = Some(next);
@@ -338,7 +612,14 @@ mod tests {
         assert_eq!(work.laboratories()[&1].researchers, 2);
         loaded.economy.advance_day(0).unwrap();
         loaded.advance_research(None).unwrap();
-        assert_eq!(loaded.economy.funds(), money - 200);
+        let wage = loaded
+            .research_work
+            .as_ref()
+            .unwrap()
+            .work
+            .config()
+            .daily_wage;
+        assert_eq!(loaded.economy.funds(), money - 2 * wage);
         loaded.validate().unwrap();
         let restored: State =
             serde_json::from_slice(&serde_json::to_vec(&loaded).unwrap()).unwrap();
@@ -378,7 +659,14 @@ mod tests {
         state.economy = planet.economy().clone();
         let before = state.economy.funds();
         state.advance_research(Some(&planet)).unwrap();
-        assert_eq!(state.economy.funds(), before - 300);
+        let wage = state
+            .research_work
+            .as_ref()
+            .unwrap()
+            .work
+            .config()
+            .daily_wage;
+        assert_eq!(state.economy.funds(), before - 3 * wage);
         assert_eq!(
             state.research_work.as_ref().unwrap().work.day(),
             planet.day() + 1
@@ -427,6 +715,7 @@ mod tests {
             laboratory: 1,
             bench: 1,
             specimens: vec![specimen],
+            samples: Vec::new(),
             operations: ops,
             purpose: String::new(),
             method: "standing".into(),

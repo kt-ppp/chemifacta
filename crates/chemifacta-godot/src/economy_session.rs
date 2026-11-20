@@ -572,6 +572,12 @@ impl EconomySession {
                 None
             } else {
                 let guard = lab.bind();
+                // RT1b-2: a mirror of a specimen in research is not material.
+                if guard.view_of().is_some() {
+                    return Err(
+                        crate::translation::source("RUST_ECONOMY_ERROR_LAB_CONNECTION").into(),
+                    );
+                }
                 let session = guard.live_session().ok_or(crate::translation::source(
                     "RUST_ECONOMY_ERROR_LAB_CONNECTION",
                 ))?;

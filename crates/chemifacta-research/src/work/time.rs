@@ -149,6 +149,10 @@ pub(super) struct OperationTime {
     pub physical_seconds: f64,
     pub handling_seconds: f64,
     pub analysis_seconds: f64,
+    /// The part of `physical_seconds` that depends on what the player cannot
+    /// know before the work (the specimen's true water and liquid: drying,
+    /// evaporating, bath heating, filtering). Estimates leave it out (RT1c).
+    pub hidden_seconds: f64,
     /// Residence time of a pilot apparatus (its start-up is counted once per
     /// job, before the first pilot operation).
     pub pilot_residence_seconds: Option<f64>,
@@ -179,6 +183,7 @@ pub(super) fn operation_time(
         physical_seconds: clock,
         handling_seconds: 0.0,
         analysis_seconds: 0.0,
+        hidden_seconds: 0.0,
         pilot_residence_seconds: None,
         sources: Vec::new(),
     };
@@ -199,7 +204,9 @@ pub(super) fn operation_time(
             // Lower bound: delivered heat / effective power. Heat and mass
             // transfer limits are not modelled, so this is not a time to
             // constant weight.
-            t.physical_seconds += result.heat.external_evaporation_j.max(0.0) / c.effective_power_w;
+            let heat = result.heat.external_evaporation_j.max(0.0) / c.effective_power_w;
+            t.physical_seconds += heat;
+            t.hidden_seconds += heat;
             t.sources.push(source(
                 ESTIMATE,
                 "LAB heat ledger / effective burner power; heat and mass transfer limits not modelled",
@@ -211,7 +218,9 @@ pub(super) fn operation_time(
         }
         Operation::SetBath { .. } => {
             t.handling_seconds = c.handling_seconds;
-            t.physical_seconds += result.heat.bath_j.abs() / c.effective_power_w;
+            let heat = result.heat.bath_j.abs() / c.effective_power_w;
+            t.physical_seconds += heat;
+            t.hidden_seconds += heat;
             t.sources.push(provisional());
             t.sources.push(source(
                 ESTIMATE,
@@ -226,6 +235,7 @@ pub(super) fn operation_time(
             let liquid = liquid_kg(&v.inventory)?;
             t.handling_seconds = c.handling_seconds + c.filter_setup_seconds;
             t.physical_seconds += liquid / c.filter_kg_per_second;
+            t.hidden_seconds += liquid / c.filter_kg_per_second;
             t.sources.push(provisional());
         }
         Operation::WashCrystals { wash_water_kg, .. } => {
@@ -302,12 +312,35 @@ pub(super) struct Schedule {
     /// When each operation begins (after any pilot start-up before it).
     pub starts: Vec<f64>,
     pub timing: TimeBreakdown,
+    /// The same without the hidden parts (what an estimate may show).
+    pub known: TimeBreakdown,
+    /// Some hidden part was left out of `known`.
+    pub hidden: bool,
 }
 
 /// `samples[s][k]` = operation k on specimen s. Specimens share the bench:
 /// the physical part of an operation overlaps (counted once, the longest),
 /// handling and analysis are done specimen by specimen.
 pub(super) fn schedule(samples: &[Vec<OperationTime>], c: &TimeConfig) -> Result<Schedule> {
+    let (ends, starts, timing) = schedule_with(samples, c, false)?;
+    let (_, _, known) = schedule_with(samples, c, true)?;
+    let hidden = samples.iter().flatten().any(|o| o.hidden_seconds > 0.0);
+    Ok(Schedule {
+        ends,
+        starts,
+        timing,
+        known,
+        hidden,
+    })
+}
+
+type Timeline = (Vec<f64>, Vec<f64>, TimeBreakdown);
+
+fn schedule_with(
+    samples: &[Vec<OperationTime>],
+    c: &TimeConfig,
+    known_only: bool,
+) -> Result<Timeline> {
     let n = samples.first().map_or(0, Vec::len);
     require(
         n > 0 && samples.iter().all(|s| s.len() == n),
@@ -336,6 +369,7 @@ pub(super) fn schedule(samples: &[Vec<OperationTime>], c: &TimeConfig) -> Result
             [o.physical_seconds, o.handling_seconds, o.analysis_seconds]
                 .iter()
                 .chain(o.pilot_residence_seconds.iter())
+                .chain(std::iter::once(&o.hidden_seconds))
                 .all(|x| x.is_finite() && *x >= 0.0)
         }),
         "operation duration",
@@ -357,7 +391,13 @@ pub(super) fn schedule(samples: &[Vec<OperationTime>], c: &TimeConfig) -> Result
         starts.push(t);
         let physical = samples
             .iter()
-            .map(|s| s[k].physical_seconds)
+            .map(|s| {
+                if known_only {
+                    (s[k].physical_seconds - s[k].hidden_seconds).max(0.0)
+                } else {
+                    s[k].physical_seconds
+                }
+            })
             .fold(0.0_f64, f64::max);
         let handling: f64 = samples.iter().map(|s| s[k].handling_seconds).sum();
         let analysis: f64 = samples.iter().map(|s| s[k].analysis_seconds).sum();
@@ -374,11 +414,7 @@ pub(super) fn schedule(samples: &[Vec<OperationTime>], c: &TimeConfig) -> Result
         }
     }
     timing.validate()?;
-    Ok(Schedule {
-        ends,
-        starts,
-        timing,
-    })
+    Ok((ends, starts, timing))
 }
 
 #[cfg(test)]
@@ -393,6 +429,7 @@ mod tests {
             physical_seconds: physical,
             handling_seconds: 60.0,
             analysis_seconds: 0.0,
+            hidden_seconds: 0.0,
             pilot_residence_seconds: residence,
             sources: Vec::new(),
         }

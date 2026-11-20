@@ -25,6 +25,7 @@ fn dose(lab: u64, bench: u32, specimens: Vec<u64>, fraction: f64) -> JobDraft {
         laboratory: lab,
         bench,
         specimens,
+        samples: Vec::new(),
         operations: vec![Operation::Transfer {
             from: "sodium-carbonate".into(),
             to: "beaker".into(),
@@ -62,14 +63,14 @@ fn wages_are_booked_every_day_in_each_laboratorys_region() {
     assert_eq!(
         labor,
         vec![
-            (-200, "人件費".to_string(), LedgerRegion::HOME),
-            (-100, "人件費".to_string(), LedgerRegion::region(2)),
+            (-460, "研究員の給与".to_string(), LedgerRegion::HOME),
+            (-230, "研究員の給与".to_string(), LedgerRegion::region(2)),
         ]
     );
-    assert_eq!(e.funds(), funds - 300);
+    assert_eq!(e.funds(), funds - 690);
     r.work.hire(1).unwrap();
     day(&mut r, &mut e);
-    assert_eq!(entries(&e, LedgerCategory::Labor)[2].0, -300);
+    assert_eq!(entries(&e, LedgerCategory::Labor)[2].0, -690);
 }
 
 #[test]
@@ -124,7 +125,7 @@ fn a_refused_command_changes_neither_the_work_nor_the_ledger() {
     assert_eq!(e.funds(), funds - r.work.config().bench_cost);
     assert_eq!(
         entries(&e, LedgerCategory::Construction),
-        vec![(-3000, "建設".to_string(), LedgerRegion::HOME)]
+        vec![(-3000, "実験台の器具".to_string(), LedgerRegion::HOME)]
     );
     e.expense(LedgerCategory::Construction, e.funds() - 10, "fixture")
         .unwrap();
@@ -148,7 +149,7 @@ fn an_old_save_starts_its_institute_today_without_back_pay() {
     assert_eq!((central.benches.len(), central.researchers), (2, 2));
     assert_eq!(e.funds(), funds);
     day(&mut r, &mut e);
-    assert_eq!(e.funds(), funds - 200);
+    assert_eq!(e.funds(), funds - 460);
 }
 
 #[test]
