@@ -22,6 +22,7 @@ mod export;
 pub use export::{ExportProduct, ExportSettings, ExportView};
 mod market;
 pub mod regional;
+pub mod research;
 pub mod saved;
 use market::MarketState;
 pub use market::{CityMarketSettings, DemandMultiplier, MarketSettings, MarketView, ProductDemand};

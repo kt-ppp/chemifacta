@@ -76,6 +76,8 @@ func run() -> void:
 	region = root.get_node("RegionWorkspace")
 	View = load("res://scripts/research_notebook.gd")
 	if not check(sandbox.start_new().get("ok", false), "new sandbox"): finish(); return
+	# RT1b-2: the panels' chemistry at once (research work is covered in r1).
+	sandbox.research_time = false
 	for loan in ["small", "medium", "long"]:
 		check(sandbox.borrow_loan(loan).get("ok", false), loan + " loan")
 	var study := Fixture.comparison(region)

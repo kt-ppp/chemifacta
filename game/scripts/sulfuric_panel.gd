@@ -56,6 +56,12 @@ var role: OptionButton
 var study_result: Label
 var right_scroll: ScrollContainer
 var result: Dictionary = {}
+## RT1b-2: the estimate above the experiment buttons, the pilot's run days.
+const Work = preload("res://scripts/research_panel_work.gd")
+var work_estimate: Label
+var work_pilot_estimate: Label
+var work_days: SpinBox
+var _estimated := ""
 
 ## P4a: placed under the screen heading over a dimmed screen (overlay_panel.gd).
 static func open(parent: Node, context: String = "lab") -> Control:
@@ -128,6 +134,9 @@ func _build_bench(page: HBoxContainer) -> void:
 	bench_scroll = View.scrollbox(page)
 	var center := View.column(bench_scroll)
 	center.custom_minimum_size.x = 330
+	work_estimate = View.label("", "MutedLabel", true)
+	work_estimate.name = "ResearchEstimate"
+	center.add_child(work_estimate)
 	View.button(center, tr("sulfuric_panel.burn"), burn).name = "BurnInBellJar"
 	observation_result = View.label("", "MonoLabel", true)
 	observation_result.name = "BellJarObservations"
@@ -184,6 +193,11 @@ func _build_pilot(page: HBoxContainer) -> void:
 	prediction_text = View.label(tr("sulfuric_panel.prediction_unmeasured"), "NoteLabel", true)
 	prediction_text.name = "LeadChamberKnowledgePrediction"
 	center.add_child(prediction_text)
+	work_pilot_estimate = View.label("", "MutedLabel", true)
+	work_pilot_estimate.name = "ResearchPilotEstimate"
+	center.add_child(work_pilot_estimate)
+	work_days = Work.run_days(center)
+	work_days.value_changed.connect(func(_days: float): _estimated = ""; refresh())
 	View.button(center, tr("recovery_panel.ready.run_pilot"), run_pilot).name = "RunLeadChamberPilot"
 	pilot_result = View.label("", "MonoLabel", true)
 	pilot_result.name = "PilotResult"
@@ -318,9 +332,16 @@ func absorber_conditions() -> Dictionary:
 		"temperature_k": test_temperature.value + 273.15, "blank": test_blank.button_pressed}
 
 func burn() -> Dictionary:
-	return accept(session.burn(JSON.stringify(setup()), control_check.button_pressed))
+	if Work.active():
+		return _work(_burn_action, "burn")
+	return accept(_burn_action())
+
+func _burn_action() -> Dictionary:
+	return session.burn(JSON.stringify(setup()), control_check.button_pressed)
 
 func test_precipitate() -> Dictionary:
+	if Work.active():
+		return _work(func(): return session.test_precipitate(), "test_precipitate")
 	return accept(session.test_precipitate())
 
 func titrate() -> Dictionary:
@@ -334,13 +355,56 @@ func record_lab() -> Dictionary:
 	return accept(session.record_lab(NotebookWorkspace.notebook, int(NotebookWorkspace.day)))
 
 func run_pilot() -> Dictionary:
-	return accept(session.run_pilot(JSON.stringify(pilot_conditions()), int(NotebookWorkspace.day)))
+	if Work.active():
+		return _work(_pilot_action, "pilot", int(work_days.value))
+	return accept(_pilot_action())
+
+func _pilot_action() -> Dictionary:
+	return session.run_pilot(JSON.stringify(pilot_conditions()), int(NotebookWorkspace.day))
 
 func record_pilot() -> Dictionary:
 	return accept(session.record_pilot(NotebookWorkspace.notebook))
 
 func run_absorber_test() -> Dictionary:
-	return accept(session.run_absorber_test(JSON.stringify(absorber_conditions()), int(NotebookWorkspace.day)))
+	var action := func(): return session.run_absorber_test(JSON.stringify(absorber_conditions()), int(NotebookWorkspace.day))
+	if Work.active():
+		return _work(action, "absorber_test")
+	return accept(action.call())
+
+## RT1b-2: the experiment is requested as research work; its result arrives
+## when the work has finished (the panel stays as it was until then).
+func _work(action: Callable, method: String, days: int = 1) -> Dictionary:
+	var response := Work.request(session, "sulfuric", action, method, days)
+	result = {}
+	refresh()
+	if not response.get("ok", false):
+		status.text = str(response.get("error", {}).get("message", ""))
+	return response
+
+## Lock the panel while its work is unfinished, and the estimate line.
+func _refresh_work() -> void:
+	if work_estimate == null:
+		return
+		work_estimate.visible = Work.active()
+	work_pilot_estimate.visible = Work.active()
+	if work_days != null:
+		work_days.get_parent().visible = Work.active()
+	if not Work.active():
+		return
+	var job := Work.pending("sulfuric")
+	Work.lock(self, not job.is_empty(), ["CloseSulfuricPanel"])
+	if not job.is_empty():
+		status.text = Work.pending_text(job)
+		work_estimate.text = ""
+		work_pilot_estimate.text = ""
+		_estimated = ""
+		return
+	var key := JSON.stringify([setup(), control_check.button_pressed, pilot_conditions(), int(work_days.value)])
+	if key == _estimated:
+		return
+	_estimated = key
+	work_estimate.text = Work.estimate_text(Work.request(session, "sulfuric", _burn_action, "", 1, true))
+	work_pilot_estimate.text = Work.estimate_text(Work.request(session, "sulfuric", _pilot_action, "", int(work_days.value), true), int(work_days.value))
 
 func record_absorber_test() -> Dictionary:
 	return accept(session.record_absorber_test(NotebookWorkspace.notebook))
@@ -370,6 +434,7 @@ func _reading_line(key: String, reading: Variant, scale: float, digits: int) -> 
 	return tr(key) % [format % (float(reading.value) * scale), Uncertainty.number(float(reading.standard_uncertainty) * scale, digits + 1)]
 
 func refresh() -> void:
+	_refresh_work()
 	var state: Dictionary = session.get_state()
 	_render_shelf(state.get("shelf", []))
 	var codes: Array = state.get("observations", [])

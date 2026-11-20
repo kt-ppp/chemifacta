@@ -769,3 +769,57 @@ fn apparatus_material_limit_is_independent_of_model_temperature_limit() {
         Err(LabError::Temperature { .. })
     ));
 }
+
+/// RT1b-3: skipping the computation of idle vessels in a long Advance gives
+/// the same bench, bit for bit, as computing every 1-s step (separate 1-s
+/// operations compute each step in full).
+#[test]
+fn idle_vessels_in_a_long_advance_end_bit_for_bit_the_same() {
+    let mut b = bench();
+    b.vessels.insert(
+        "salt".into(),
+        solution(0.05, &[("Na+", 0.001), ("Cl-", 0.001)]),
+    );
+    b.vessels.insert("idle".into(), solution(0.02, &[]));
+    let mut bath = solution(0.03, &[("Na+", 0.0005), ("Cl-", 0.0005)]);
+    bath.bath_k = Some(303.15);
+    bath.temperature_k = 303.15;
+    b.vessels.insert("bath".into(), bath);
+    let heat = |lab: &mut Lab| {
+        lab.execute(Operation::SetHeater {
+            heater: "heater".into(),
+            vessel: "salt".into(),
+            power_w: 2.0,
+            evaporation_fraction: 0.5,
+        })
+        .unwrap();
+    };
+    let mut long = Lab::new(b.clone(), 9).unwrap();
+    heat(&mut long);
+    let one = long.execute(Operation::Advance { seconds: 600.0 }).unwrap();
+    let mut short = Lab::new(b, 9).unwrap();
+    heat(&mut short);
+    // An operation's own warnings come first, then each step's.
+    let base = Lab::replay(&short.record())
+        .unwrap()
+        .execute(Operation::Advance { seconds: 0.0 })
+        .unwrap()
+        .warnings;
+    let mut warnings = base.clone();
+    for _ in 0..600 {
+        let step = short
+            .execute(Operation::Advance { seconds: 1.0 })
+            .unwrap()
+            .warnings;
+        assert_eq!(step[..base.len()], base[..]);
+        warnings.extend_from_slice(&step[base.len()..]);
+    }
+    assert_eq!(
+        serde_json::to_string(long.state()).unwrap(),
+        serde_json::to_string(short.state()).unwrap()
+    );
+    assert_eq!(one.warnings, warnings);
+    // The skipped steps' warnings are those a computed step gives.
+    let replayed = Lab::replay(&long.record()).unwrap();
+    assert_eq!(replayed.record(), long.record());
+}

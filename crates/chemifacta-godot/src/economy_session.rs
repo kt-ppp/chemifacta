@@ -25,6 +25,7 @@ pub(crate) mod limestone;
 pub(crate) mod mines;
 pub(crate) mod purification;
 pub(crate) mod regions;
+pub(crate) mod research;
 pub(crate) mod salt;
 pub(crate) mod transport;
 
@@ -85,6 +86,13 @@ struct State {
     /// screen builds the sentences from the catalog.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     factory_days: BTreeMap<u32, BTreeMap<u64, crate::regional_view::SavedFactoryDay>>,
+    /// RT1b-1: laboratories, specimens and the research work queue, in its
+    /// own versioned field after the others (the save keeps starting with
+    /// its version, and the ledger stamp of LEDGER1b is not touched).
+    /// Absent in a save from before RT1: `ensure_research` starts the
+    /// institute on the save's day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    research_work: Option<chemifacta_economy::research::ResearchRuntime>,
 }
 
 fn home_region() -> u32 {
@@ -185,11 +193,15 @@ fn is_false(value: &bool) -> bool {
 
 impl State {
     fn new(seed: u64) -> Result<Self, String> {
+        let economy = Economy::new(seed).map_err(econ_error)?;
         Ok(Self {
+            research_work: Some(
+                chemifacta_economy::research::ResearchRuntime::new(economy.day()).map_err(err)?,
+            ),
             institution_name: InstitutionName::default(),
             ledger: Some(chemifacta_core::ledger::LedgerStamp::current()),
             version: 2,
-            economy: Economy::new(seed).map_err(econ_error)?,
+            economy,
             product: Vessel::empty(VesselSpec::beaker(1e6)),
             logistics_json: None,
             from: None,
@@ -289,6 +301,9 @@ impl State {
         }
         self.economy.validate().map_err(econ_error)?;
         let current_day = self.economy.player_view().day;
+        if let Some(research) = &self.research_work {
+            research.validate(current_day).map_err(err)?;
+        }
         // OPS1: reason codes describe a simulated day of a planet region.
         if self.factory_days.iter().any(|(&n, days)| {
             n == 0
@@ -557,6 +572,12 @@ impl EconomySession {
                 None
             } else {
                 let guard = lab.bind();
+                // RT1b-2: a mirror of a specimen in research is not material.
+                if guard.view_of().is_some() {
+                    return Err(
+                        crate::translation::source("RUST_ECONOMY_ERROR_LAB_CONNECTION").into(),
+                    );
+                }
                 let session = guard.live_session().ok_or(crate::translation::source(
                     "RUST_ECONOMY_ERROR_LAB_CONNECTION",
                 ))?;
@@ -771,6 +792,7 @@ impl EconomySession {
                 next.logistics_json =
                     Some(String::from_utf8(transport.save_json().map_err(err)?).map_err(err)?);
             }
+            next.advance_research(None)?;
             let result = json!({"ok":true,"produced":produced,"state":next.view()?});
             self.state = Some(next);
             Ok(result)
@@ -905,6 +927,12 @@ impl EconomySession {
             } else if !self.live()?.region_samples.is_empty() {
                 return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into());
             }
+            // RT1b-1: research stations of a save from before RT1 get their
+            // laboratories now (none of their days is paid back).
+            let mut research = self.live()?.clone();
+            if let Some(planet) = &planet {
+                research.sync_research_laboratories(planet)?;
+            }
             self.regional_map = Some(crate::regional_view::RegionalMap::new(&snapshot.region));
             world.bind_mut().replace_world(snapshot);
             self.regional = regional;
@@ -917,6 +945,7 @@ impl EconomySession {
                 live.economy = economy;
             }
             live.version = 2;
+            live.research_work = research.research_work;
             // The planet now lives in `planet`; drop the stale archive text.
             live.planet_json = None;
             self.player_view()
@@ -1560,6 +1589,15 @@ impl EconomySession {
             if next.economy.player_view().day != snapshot.region.truth().day() + 1 {
                 return Err(crate::translation::source("RUST_ECONOMY_ERROR_LOGISTICS_DAY").into());
             }
+            // Factories, freight and environment have committed into candidates.
+            // Research then consumes/publishes and starts each bench's next job.
+            next.advance_research(Some(&planet))?;
+            planet
+                .with_region(HOME_REGION, |_, _, economy| {
+                    *economy = next.economy.clone();
+                    Ok(())
+                })
+                .map_err(planet_error)?;
             world.bind_mut().replace_world(snapshot);
             self.state = Some(next);
             self.regional = Some(runtime);
@@ -1717,10 +1755,15 @@ impl EconomySession {
             if input.len() > 128 * 1024 * 1024 {
                 return Err(crate::translation::source("RUST_COMMON_ERROR_SAVE_LIMIT").into());
             }
-            let next: State = serde_json::from_str(&input).map_err(|_| {
+            let mut next: State = serde_json::from_str(&input).map_err(|_| {
                 crate::translation::source("RUST_ECONOMY_ERROR_SAVE_FORMAT").to_string()
             })?;
             next.validate()?;
+            next.ensure_research()?;
+            // Specimens and running jobs replay from their fixed inputs.
+            if let Some(research) = &next.research_work {
+                research.validate_deep(next.economy.day()).map_err(err)?;
+            }
             let view = next.view()?;
             self.state = Some(next);
             self.regional = None;
@@ -1967,6 +2010,7 @@ impl EconomySession {
         snapshot.region = region;
         snapshot.validate_samples()?;
         next.economy = economy;
+        next.sync_research_laboratories(&planet)?;
         next.validate()?;
         world.bind_mut().replace_world(snapshot);
         self.state = Some(next);
@@ -3054,6 +3098,9 @@ mod tests {
             .id;
         let runtime = RegionalIndustry::new(&mut region).unwrap();
         let mut state = State::new(9).unwrap();
+        // Legacy component fixture advances only its regional domain. RT1
+        // integration and migration are covered in research::tests.
+        state.research_work = None;
         state
             .economy
             .credit(LedgerCategory::Sale, 100_000_000, "OPS1 test capital")
@@ -3224,6 +3271,9 @@ mod tests {
             .id;
         let mut runtime = RegionalIndustry::new(&mut region).unwrap();
         let mut state = State::new(9).unwrap();
+        // Legacy component fixture advances only its regional domain. RT1
+        // integration and migration are covered in research::tests.
+        state.research_work = None;
         state
             .economy
             .credit(LedgerCategory::Sale, 100_000_000, "instrument test capital")
@@ -3791,6 +3841,9 @@ mod tests {
             .id;
 
         let mut state = State::new(9).unwrap();
+        // Legacy component fixture advances only its regional domain. RT1
+        // integration and migration are covered in research::tests.
+        state.research_work = None;
         state
             .economy
             .credit(LedgerCategory::Sale, 200_000_000, "PROC5c test capital")

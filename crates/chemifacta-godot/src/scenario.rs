@@ -5,6 +5,7 @@ pub const SCENARIO_ID: &str = "free-bench-v1";
 pub const SALT_LAKE_ID: &str = "salt-lake-v1";
 pub const SANDBOX_LAB_ID: &str = "sandbox-lab-v1";
 
+#[derive(Clone)]
 pub struct ContainerDefinition {
     pub id: &'static str,
     pub label: &'static str,
@@ -12,6 +13,7 @@ pub struct ContainerDefinition {
     pub vessel: Vessel,
 }
 
+#[derive(Clone)]
 pub struct Scenario {
     pub id: &'static str,
     pub containers: Vec<ContainerDefinition>,

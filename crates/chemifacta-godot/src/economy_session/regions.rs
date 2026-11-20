@@ -1304,6 +1304,8 @@ mod tests {
     /// A funded planet whose port (region 2) has a factory site.
     fn port_planet() -> (World, State) {
         let mut state = State::new(123).unwrap();
+        // Pre-RT1 save fixture: this helper advances the planet alone.
+        state.research_work = None;
         state
             .economy
             .credit(LedgerCategory::Sale, 100_000_000, "W3 test capital")
@@ -1501,7 +1503,9 @@ mod tests {
             exported: false,
             region: HOME_REGION,
         });
-        assert!(!serde_json::to_string(&home).unwrap().contains("\"region\""));
+        // (RT1b-1: the research laboratories carry their own region.)
+        let receipts = serde_json::to_value(&home).unwrap()["market_receipts"].to_string();
+        assert!(!receipts.contains("\"region\""));
     }
 
     fn soda_supplied(economy: &Economy, region: u32) -> f64 {

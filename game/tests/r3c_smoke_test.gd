@@ -75,6 +75,8 @@ func run() -> void:
 	notes = root.get_node("NotebookWorkspace")
 	sandbox = root.get_node("SandboxWorkspace")
 	if not check(sandbox.start_new().get("ok", false), "new sandbox"): quit(1); return
+	# RT1b-2: the panels' chemistry at once (research work is covered in r1).
+	sandbox.research_time = false
 	# 1. The mother-liquor pilot with four pre-heater stages: four results.
 	await screen("facility", "pilot")
 	panel.sample_picker.select(1)

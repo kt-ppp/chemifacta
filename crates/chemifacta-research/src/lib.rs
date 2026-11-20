@@ -13,6 +13,7 @@ mod recovery_prediction;
 pub mod saved;
 mod study;
 pub mod sulfuric_acid;
+pub mod work;
 
 pub use evidence::*;
 pub use notebook::*;

@@ -25,6 +25,9 @@ var _flash: Tween
 var _speed := 0
 var region_choice: OptionButton
 var _region_numbers: Array = []
+## RT1b-2: 「研究 %d 件作業中 ／ %d 件待ち」, opening 「研究所の作業」.
+var research_button: Button
+var _notices: PanelContainer
 
 
 static func workspace(context: Node) -> Node:
@@ -115,9 +118,13 @@ func _ready() -> void:
 	panel.content_margin_bottom = 4
 	add_theme_stylebox_override("panel", panel)
 	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 8)
+	# RT1b-2: 6 px (was 8) leaves room for the research status at 1280 px.
+	line.add_theme_constant_override("separation", 6)
 	add_child(line)
 	_day = _label(line, "SandboxDay")
+	research_button = _button(line, "", open_research)
+	research_button.name = "SandboxResearch"
+	research_button.add_theme_font_size_override("font_size", 11)
 	line.add_child(VSeparator.new())
 	_funds = _label(line, "SandboxFunds")
 	_arrears = _label(line, "SandboxArrears")
@@ -216,6 +223,66 @@ func refresh() -> void:
 	for speed: int in _speeds:
 		_speeds[speed].set_pressed_no_signal(speed == _speed)
 	_refresh_regions()
+	_refresh_research()
+
+
+## RT1b-2: the research status and the notices of finished or unpaid work.
+func _refresh_research() -> void:
+	var source := workspace(self)
+	if research_button == null or source == null or not source.has_method("research_state"):
+		return
+	var research: Dictionary = source.call("research_state")
+	research_button.visible = bool(source.get("active")) and research.get("ok", false)
+	if not research_button.visible:
+		return
+	var running := int(research.get("running_count", 0))
+	var waiting := int(research.get("waiting_count", 0))
+	research_button.text = tr("research_work.bar.idle") if running + waiting == 0 else tr("research_work.bar.status") % [running, waiting]
+	research_button.tooltip_text = ""
+	# RT1b-3: with the arrears notice the bar keeps 1280 px with the short form.
+	if _arrears.visible:
+		research_button.text = tr("research_work.bar.short") % [running, waiting]
+		research_button.tooltip_text = tr("research_work.bar.tooltip") % [running, waiting]
+	var lines: Array = source.get("research_notices")
+	if lines != null and not lines.is_empty():
+		_show_notices(lines.duplicate())
+		lines.clear()
+
+
+func _show_notices(lines: Array) -> void:
+	if is_instance_valid(_notices):
+		_notices.queue_free()
+	var parent := get_parent()
+	if parent == null:
+		return
+	_notices = PanelContainer.new()
+	_notices.name = "ResearchNotices"
+	_notices.theme = preload("res://themes/instrument.tres")
+	var text := Label.new()
+	text.name = "ResearchNoticesText"
+	text.text = "\n".join(lines)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size.x = 360
+	_notices.add_child(text)
+	parent.add_child(_notices)
+	# Anchored at the bottom right corner, growing up and left to its text.
+	_notices.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_notices.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_notices.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_notices.offset_left = -12
+	_notices.offset_top = -12
+	_notices.offset_right = -12
+	_notices.offset_bottom = -12
+	var timer := get_tree().create_timer(8.0)
+	var shown := _notices
+	timer.timeout.connect(func(): if is_instance_valid(shown): shown.queue_free())
+
+
+func open_research() -> void:
+	var parent := get_parent()
+	if parent == null or not is_inside_tree():
+		return
+	load("res://scripts/research_jobs.gd").open(parent)
 
 
 ## Regions with a base, the shown one selected.
@@ -296,8 +363,9 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 	control.custom_minimum_size.y = 28
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var style: StyleBox = get_theme_stylebox(state, "Button").duplicate()
-		style.content_margin_left = 6
-		style.content_margin_right = 6
+		# RT1b-2: 4 px sides keep the research status inside 1280 px.
+		style.content_margin_left = 4
+		style.content_margin_right = 4
 		style.content_margin_top = 2
 		style.content_margin_bottom = 2
 		control.add_theme_stylebox_override(state, style)

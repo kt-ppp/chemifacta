@@ -28,6 +28,28 @@ const CHALLENGE_PROCEDURE_TITLE := "塩の精製 / 工程 v"
 const PROCESS_PURPOSE_PREFIX := "塩精製 / "
 const PROCESS_PURPOSE_SUFFIX := " 運転比較"
 const PROCESS_METHOD := "工程定常計算（近似・未校正）"
+const WORK_SPECIMEN := "試料 "
+## RT1b-3: research work names (crates/chemifacta-research/src/saved.rs).
+const WORK_BENCH_NAME := "{sample} の実験（{operations} 操作）"
+const WORK_BENCH_NAME_MANY := "{sample} ほか {others} 試料の実験（{operations} 操作）"
+const WORK_PANEL_NAME := "{panel}：{action}"
+## Tool panels and their experiment buttons, by the keys research work stores.
+const WORK_PANELS := {
+	"recovery": "facility.build_ui.button",
+	"preheater": "facility.build_ui.button",
+	"sulfuric": "sulfuric_panel.title",
+}
+const WORK_ACTIONS := {
+	"distill": "recovery_panel.ready.button_3",
+	"test_tower": "recovery_panel.ready.label",
+	"pilot": "recovery_panel.ready.run_pilot",
+	"distill_without_lime": "recovery_panel.preheater.distill_without_lime",
+	"distill_with_lime": "recovery_panel.preheater.distill_with_lime",
+	"weigh_precipitate": "recovery_panel.preheater.weigh_precipitate",
+	"burn": "sulfuric_panel.burn",
+	"test_precipitate": "sulfuric_panel.add_acid",
+	"absorber_test": "sulfuric_panel.tab_absorber",
+}
 const PROCESS_NOTES := "プレイヤーが表示した工程計算結果。実測ではない。"
 ## Written by the Rust adapter as its own line of process-record notes.
 const PROCESS_ESTIMATE_NOTE := "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。"
@@ -74,6 +96,8 @@ const EXACT := {
 const LEDGER_EXACT := {
 	"調査": "saved_text.ledger.survey",
 	"人件費": "saved_text.ledger.labor",
+	"研究員の給与": "saved_text.ledger.researcher_wages",
+	"実験台の器具": "saved_text.ledger.bench_apparatus",
 	"維持費": "saved_text.ledger.upkeep",
 	"処分": "saved_text.ledger.disposal",
 	"小口": "ledger.loan_names.small",
@@ -151,6 +175,9 @@ const TEMPLATES := [
 	["段効率 {center}（±{half}）", "saved_text.recovery.prediction_efficiency", {}],
 	["母液の遊離のアンモニア {center} g/L（±{half}）", "saved_text.preheater.prediction_free_ammonia", {}],
 	["製品 1 t あたりの石灰石 {center} kg（±{half}）", "saved_text.preheater.prediction_limestone", {}],
+	[WORK_BENCH_NAME_MANY, "saved_text.research.bench_name_many", {"sample": "specimen", "others": "integer", "operations": "integer"}],
+	[WORK_BENCH_NAME, "saved_text.research.bench_name", {"sample": "specimen", "operations": "integer"}],
+	[WORK_PANEL_NAME, "saved_text.research.panel_name", {"panel": "work_panel", "action": "work_action"}],
 ]
 
 ## Generated special orders (crates/chemifacta-economy/src/saved.rs).
@@ -170,6 +197,8 @@ const AFFIXED := [
 	[CHALLENGE_PROCEDURE_PURPOSE, "", "saved_text.challenge.procedure_purpose", true],
 	[CHALLENGE_PROCEDURE_TITLE, "", "saved_text.challenge.procedure_title", true],
 	[PROCESS_PURPOSE_PREFIX, PROCESS_PURPOSE_SUFFIX, "saved_text.process.purpose", false],
+	## RT1b-2: the specimen of a research job's record (research saved.rs).
+	[WORK_SPECIMEN, "", "saved_text.research.specimen", true],
 ]
 
 
@@ -221,6 +250,15 @@ static func display(stored: Variant) -> String:
 		if shown != null:
 			return shown
 	return text
+
+
+## RT1b-3: a tool panel's and an experiment button's name by their keys.
+static func panel_name(key: String) -> String:
+	return _tr(WORK_PANELS.get(key, ""))
+
+
+static func action_name(key: String) -> String:
+	return _tr(WORK_ACTIONS.get(key, ""))
 
 
 ## A ledger description: economy originals, order titles, then display().
@@ -311,6 +349,13 @@ static func _value(value: String, kind: String) -> Variant:
 			return Bar.grouped(amount) + " kg" if amount != value and amount.is_valid_int() else null
 		"integer":
 			return value if value.is_valid_int() else null
+		"specimen":
+			var number := value.trim_prefix(WORK_SPECIMEN)
+			return _tr("saved_text.research.specimen") % int(number) if value.begins_with(WORK_SPECIMEN) and number.is_valid_int() else null
+		"work_panel":
+			return panel_name(value) if WORK_PANELS.has(value) else null
+		"work_action":
+			return action_name(value) if WORK_ACTIONS.has(value) else null
 		"whole_percent":
 			# Stored "N%" -> 「97%」.
 			var percent := value.trim_suffix("%")

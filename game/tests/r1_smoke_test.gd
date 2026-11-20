@@ -1,4 +1,5 @@
 extends SceneTree
+const SavedTextScript = preload("res://scripts/saved_text.gd")
 const T = preload("res://tests/text_check.gd")
 const Fixture = preload("res://tests/m14_fixture.gd")
 var checks := 0
@@ -72,6 +73,8 @@ func run() -> void:
 	sandbox = root.get_node("SandboxWorkspace")
 	region = root.get_node("RegionWorkspace")
 	if not check(sandbox.start_new().get("ok", false), "new sandbox"): quit(1); return
+	# RT1b-2: the panel's chemistry at once first; research work is checked last.
+	sandbox.research_time = false
 	await screen("lab_bench", "lab")
 	print("R1: sandbox and laboratory ready")
 	var native: RefCounted = notes.ensure_recovery()
@@ -175,5 +178,32 @@ func run() -> void:
 	check(notes.load_workspace("user://r1-workspace.json").get("ok",false), "restore integrated research and factory")
 	check(sandbox.session.export_json().json == saved_economy and notes.notebook.export_json().json == saved_note, "integrated restore preserves factory and notebook bytes")
 	check(notes.ensure_recovery().study_state(notes.notebook).stage == "IndustrialEstablished", "restored factory still refers to established study")
+		# RT1b-2 (rt1c-screens.md): the distillation as research work.
+	sandbox.research_time = true
+	await screen("lab_bench", "lab")
+	var before_work: String = notes.ensure_recovery().export_json()
+	var records_before: int = notes.notebook.get_state().records.size()
+	panel.refresh()
+	check(not panel.work_estimate.text.is_empty(), "RT1 estimate above the experiment")
+	# RT1b-3.1: the time on one line, the materials on the next.
+	var estimate_lines: PackedStringArray = panel.work_estimate.text.split("\n")
+	check(estimate_lines.size() >= 2 and estimate_lines[1].begins_with(tr("research_work.panel.materials").split("%s")[0]), "RT1 the panel's materials on their own line")
+	await capture("research-estimate")
+	var requested: Dictionary = panel.distill()
+	check(requested.get("ok", false), "RT1 distillation requested as research work")
+	check(notes.ensure_recovery().export_json() == before_work, "RT1 the result stays hidden until the work has finished")
+	var pending: Dictionary = sandbox.research_panel_state("recovery").job
+	check(panel.status.text == tr("research_work.panel.arrives") % int(pending.expected_day), "RT1 panel tells the day of the result")
+	check(panel.distill_button.disabled, "RT1 panel locked while its work is unfinished")
+	await capture("research-pending")
+	check(sandbox.advance_days(int(pending.expected_day) - int(sandbox.state().day)).get("ok", false), "RT1 days pass")
+	panel.refresh()
+	check(notes.ensure_recovery().export_json() != before_work and not panel.distill_button.disabled, "RT1 the result arrives on its day and the panel is free")
+	# RT1b-3: the result is written into the notebook by itself.
+	var records: Array = notes.notebook.get_state().records
+	var expected: String = tr("research_work.job.panel_name") % [tr("facility.build_ui.button"), tr("recovery_panel.ready.button_3")]
+	var named := records.filter(func(r): return SavedTextScript.display(r.metadata.method) == expected)
+	if named.size() != 1: print("R1 RT1 records ", records_before, " -> ", records.size(), " methods ", records.map(func(r): return r.metadata.method).slice(-3))
+	check(records.size() > records_before and named.size() == 1, "RT1 the panel's result is recorded in the notebook")
 	print("R1 PASS %d checks" % checks if failures == 0 else "FAIL: R1 %d/%d" % [failures, checks])
 	quit(0 if failures == 0 else 1)

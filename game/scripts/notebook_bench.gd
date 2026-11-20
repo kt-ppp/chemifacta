@@ -128,6 +128,17 @@ func derive_dialog() -> void:
 		if not derived.get("ok", false):
 			_dialog_error(dialog, str(derived.error.message))
 			return
+				# RT1b-2: in the sandbox the procedure becomes the bench's draft
+		# (requested as research work), never carried out at once.
+		if SandboxWorkspace.active and bench.research_mode():
+			var procedure: Dictionary = notebook.template_operations(template_id)
+			if not procedure.get("ok", false):
+				_dialog_error(dialog, str(procedure.error.message))
+				return
+			NotebookWorkspace.active_template = template_id
+			bench.set_draft(procedure.operations)
+			dialog.queue_free()
+			return
 		var rerun: Dictionary = SandboxWorkspace.session.run_template(notebook, template_id, bench.session) if SandboxWorkspace.active else notebook.run_template(template_id, bench.session)
 		if SandboxWorkspace.active: SandboxWorkspace.changed.emit()
 		if not rerun.get("ok", false):

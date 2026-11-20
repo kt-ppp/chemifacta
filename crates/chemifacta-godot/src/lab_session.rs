@@ -54,6 +54,48 @@ impl Session {
         })
     }
 
+    /// RT1b-3: what a research specimen keeps of this bench, to be shown
+    /// again on any bench (`from_specimen`).
+    pub(crate) fn host(&self) -> String {
+        serde_json::json!({"scenario": self.scenario.id, "seed": self.seed,
+            "setup_steps": self.setup_steps, "transfer_volumes_ml": self.transfer_volumes_ml})
+        .to_string()
+    }
+
+    /// The bench of a research specimen, rebuilt from its record and `host`
+    /// (every step re-executed and compared; the transfer volumes the player
+    /// sees are measured again for the steps the research work added).
+    pub(crate) fn from_specimen(host: &str, record: &ExperimentRecord) -> Result<Self, LabError> {
+        #[derive(Deserialize)]
+        struct Host {
+            scenario: String,
+            seed: u64,
+            setup_steps: usize,
+            transfer_volumes_ml: Vec<Option<f64>>,
+        }
+        let host: Host =
+            serde_json::from_str(host).map_err(|_| LabError::Invalid("specimen host".into()))?;
+        let scenario = scenario::load(&host.scenario)?;
+        let known = host.setup_steps + host.transfer_volumes_ml.len();
+        if known > record.steps.len() || host.seed != record.seed {
+            return Err(LabError::Invalid("specimen host".into()));
+        }
+        let mut session = Self {
+            lab: Lab::replay_prefix(record, known)?,
+            seed: host.seed,
+            scenario,
+            transfer_volumes_ml: host.transfer_volumes_ml,
+            setup_steps: host.setup_steps,
+        };
+        for step in &record.steps[known..] {
+            session.execute(step.operation.clone())?;
+        }
+        if session.lab.record() != *record {
+            return Err(LabError::Replay("specimen bench".into()));
+        }
+        Ok(session)
+    }
+
     fn replay(file: ReplayFile) -> Result<Self, LabError> {
         if file.format != "chemifacta-m5-replay-v1"
             || file.operations.len() > MAX_STEPS
@@ -366,6 +408,9 @@ impl TemplateContext {
 #[class(base=RefCounted)]
 pub(crate) struct LabSession {
     session: Option<Session>,
+    /// RT1b-2: the specimen (research custody) this session mirrors for the
+    /// screen. A mirror is never executed, delivered or saved as material.
+    view_of: Option<u64>,
     base: Base<RefCounted>,
 }
 
@@ -374,6 +419,7 @@ impl IRefCounted for LabSession {
     fn init(base: Base<RefCounted>) -> Self {
         Self {
             session: None,
+            view_of: None,
             base,
         }
     }
@@ -396,10 +442,17 @@ impl LabSession {
         match Session::new(&id.to_string(), seed as u64) {
             Ok(session) => {
                 self.session = Some(session);
+                self.view_of = None;
                 self.state_response()
             }
             Err(error) => lab_failure(&error),
         }
+    }
+
+    /// RT1b-2: the research specimen this session mirrors (0: live material).
+    #[func]
+    fn research_specimen(&self) -> i64 {
+        self.view_of.map_or(0, |id| i64::try_from(id).unwrap_or(0))
     }
 
     #[func]
@@ -415,6 +468,12 @@ impl LabSession {
 
     #[func]
     fn execute_json(&mut self, input: GString) -> VarDictionary {
+        if self.view_of.is_some() {
+            return failure(
+                "lab",
+                crate::translation::source("RUST_ECONOMY_ERROR_LAB_CONNECTION"),
+            );
+        }
         let Some(session) = &mut self.session else {
             return no_session();
         };
@@ -490,6 +549,7 @@ impl LabSession {
         match Session::replay(file) {
             Ok(session) => {
                 self.session = Some(session);
+                self.view_of = None;
                 self.state_response()
             }
             Err(error) => lab_failure(&error),
@@ -503,11 +563,83 @@ impl LabSession {
         self.session.as_ref().map(Session::player_record)
     }
 
+    /// Unlike the notebook projection, physical custody requires the complete
+    /// replay, including setup and delivered-material conservation accounts.
+    pub(crate) fn research_record(&self) -> Option<ExperimentRecord> {
+        if self.view_of.is_some() {
+            return None;
+        }
+        self.session.as_ref().map(|session| session.lab.record())
+    }
+
+    /// Move physical custody to RT1 after its complete candidate validates:
+    /// the session stays only as the screen's mirror of the specimen.
+    /// The session's description of its bench, for research custody.
+    pub(crate) fn research_host(&self) -> Option<String> {
+        self.session.as_ref().map(Session::host)
+    }
+
+    /// Show a research specimen's bench (a read-only copy).
+    pub(crate) fn show_specimen(&mut self, specimen: u64, session: Session) {
+        self.session = Some(session);
+        self.view_of = Some(specimen);
+    }
+
+    pub(crate) fn release_to_research(&mut self, specimen: u64) {
+        self.view_of = Some(specimen);
+    }
+
+    pub(crate) fn view_of(&self) -> Option<u64> {
+        self.view_of
+    }
+
+    /// The specimen came back from research custody (its record must be
+    /// this mirror's): the session is live material again.
+    pub(crate) fn take_back(&mut self) {
+        self.view_of = None;
+    }
+
+    /// The mirror's complete record (to compare with the specimen).
+    pub(crate) fn mirror_record(&self) -> Option<ExperimentRecord> {
+        self.session.as_ref().map(|session| session.lab.record())
+    }
+
+    /// Bring the mirror up to the specimen's state by carrying out the
+    /// operations the research work did (the same replay, so the same
+    /// readings; checked against the specimen's record).
+    pub(crate) fn advance_mirror(&mut self, record: &ExperimentRecord) -> Result<(), String> {
+        let session = self.session.as_mut().ok_or("no mirror")?;
+        let done = session.lab.record().steps.len();
+        if record.steps.len() < done || record.steps[..done] != session.lab.record().steps[..] {
+            return Err("mirror and specimen differ".into());
+        }
+        let mut next_session = Session {
+            lab: Lab::replay(&session.lab.record()).map_err(|e| e.to_string())?,
+            seed: session.seed,
+            scenario: session.scenario.clone(),
+            transfer_volumes_ml: session.transfer_volumes_ml.clone(),
+            setup_steps: session.setup_steps,
+        };
+        for step in &record.steps[done..] {
+            next_session
+                .execute(step.operation.clone())
+                .map_err(|e| e.to_string())?;
+        }
+        if &next_session.lab.record() != record {
+            return Err("mirror and specimen differ".into());
+        }
+        *session = next_session;
+        Ok(())
+    }
+
     pub(crate) fn live_session(&self) -> Option<&Session> {
         self.session.as_ref()
     }
 
     pub(crate) fn live_session_mut(&mut self) -> Option<&mut Session> {
+        if self.view_of.is_some() {
+            return None;
+        }
         self.session.as_mut()
     }
 
@@ -531,6 +663,11 @@ impl LabSession {
         &self,
         context: Option<&TemplateContext>,
     ) -> Result<Session, LabError> {
+        if self.view_of.is_some() {
+            return Err(LabError::Invalid(
+                "the bench shows a specimen in research".into(),
+            ));
+        }
         let seed = self.session.as_ref().map_or(0, |s| s.seed);
         let scenario = context.map_or_else(
             || self.session.as_ref().map_or(SCENARIO_ID, |s| s.scenario.id),

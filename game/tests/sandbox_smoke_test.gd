@@ -9,6 +9,8 @@ var checks := 0
 var failures := 0
 var sandbox: Node
 var workspace: Node
+## RT1b-2: screenshots of research work, only when an output folder is given.
+var capture_dir := ""
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -22,6 +24,12 @@ func check(condition: bool, message: String) -> void:
 func frames() -> void:
 	for index in range(5): await process_frame
 
+func capture(name: String) -> void:
+	if capture_dir.is_empty(): return
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_dir.path_join("rt1b2-" + name + ".png")) == OK, "capture " + name)
+
 func navigate(scene: String) -> void:
 	check(change_scene_to_file("res://scenes/" + scene + ".tscn") == OK, "navigate " + scene)
 	await frames()
@@ -33,6 +41,8 @@ func navigate(scene: String) -> void:
 
 func run() -> void:
 	root.size = Vector2i(1280, 720)
+	var arguments := OS.get_cmdline_user_args()
+	if not arguments.is_empty(): capture_dir = arguments[0]
 	sandbox = root.get_node("SandboxWorkspace")
 	workspace = root.get_node("NotebookWorkspace")
 	var reference: RefCounted = ClassDB.instantiate("EconomySession")
@@ -45,6 +55,8 @@ func run() -> void:
 	await frames()
 	check(current_scene.scene_file_path == "res://scenes/region.tscn", "named new game goes to region")
 	check(sandbox.active and sandbox.state().funds == starting_funds and sandbox.state().day == 1, "free start funds and first day")
+	# RT1b-2: the bench's chemistry at once first; research work is checked last.
+	sandbox.research_time = false
 	check(root.get_node("FacilityWorkspace").data.layout.units.is_empty(), "free start owns an empty plot")
 	check(sandbox.state().orders.size() == 2 and sandbox.state().orders[0].state == "offered", "two optional offers")
 	check(sandbox.state().market[0].population == root.get_node("RegionWorkspace").dto.cities[0].population, "market demand uses the real trading city population")
@@ -200,13 +212,15 @@ func run() -> void:
 		check(not sandbox.state().warehouse_available and sandbox.state().shipments_in_transit == 1, "market parcel transfers to logistics")
 		data.layout.units.clear()
 		data.invalidate_results()
+		var wages := research_wages(sandbox.session) * int(quote.transport_days)
 		check(sandbox.advance_days(int(quote.transport_days)).ok, "advance transport days")
-		check(sandbox.state().funds == balance - int(quote.transport_cost) + int(quote.amount), "sale settles at arrival after actual freight expense")
+		check(sandbox.state().funds == balance - int(quote.transport_cost) + int(quote.amount) - wages, "sale settles at arrival after actual freight expense")
 		check(sandbox.state().shipments_in_transit == 0, "shipment arrives offscreen")
 	var idle: RefCounted = ClassDB.instantiate("EconomySession")
 	idle.start(123)
 	var labor := int(idle.get_state().labor_per_equipment_day)
-	check(labor > 0 and idle.advance_day(null, 2).ok and idle.get_state().funds == starting_funds - 2 * labor, "installed idle equipment incurs the configured daily labor")
+	var researchers := research_wages(idle)
+	check(labor > 0 and idle.advance_day(null, 2).ok and idle.get_state().funds == starting_funds - 2 * labor - researchers, "installed idle equipment incurs the configured daily labor")
 	# Re-experiments use the same purchasing boundary as manual bench actions.
 	var template_lab: RefCounted = ClassDB.instantiate("LabSession")
 	template_lab.load_scenario("salt-lake-v1", 123)
@@ -220,10 +234,122 @@ func run() -> void:
 	check(reagent_entry.category == "reagent" and int(reagent_entry.amount) < 0 and sandbox.state().funds == balance_before + int(reagent_entry.amount), "template replay pays actual reagent charge")
 	var unchanged: String = sandbox.session.export_json().json
 	check(not sandbox.session.run_template(template_note, 999, template_lab).ok and sandbox.session.export_json().json == unchanged, "invalid template preserves economy")
+	await research_work()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	if failures == 0: print("S SANDBOX PASS / %d checks" % checks)
 	quit(0 if failures == 0 else 1)
 
+
+## RT1b-2 (rt1c-screens.md): the bench drafts and requests research work, the
+## research window shows it, its result reaches the notebook on its day, the
+## ledger shows the researchers' wages apart and the bar tells what finished.
+func research_work() -> void:
+	sandbox.research_time = true
+	await navigate("lab_bench")
+	var bench: Control = current_scene
+	bench._reset_experiment()
+	await frames()
+	check(bench.find_child("ResearchDraft", true, false) != null and bench.find_child("ResearchBench", true, false) != null, "RT1 bench has the draft and the bench choice")
+	# RT1b-3: the vessel cards' numbers fit in their cards beside the draft.
+	var fits := true
+	for card: Node in bench._cards.get_children():
+		for label: Node in card.find_children("*", "Label", true, false):
+			var shown := label as Label
+			if shown.size.x + 0.5 < shown.get_minimum_size().x or shown.get_global_rect().end.x > (card as Control).get_global_rect().end.x + 0.5:
+				fits = false
+				print("S RT1 card ", card.name, " ", shown.text.left(16), " w=", shown.size.x, " min=", shown.get_minimum_size().x, " end=", shown.get_global_rect().end.x, " card end=", (card as Control).get_global_rect().end.x)
+	check(fits, "RT1 vessel card numbers are not cut off")
+	var state_before: Dictionary = bench.player_state.duplicate(true)
+	for operation: Dictionary in [{"Observe": {"vessel": "unknown-a"}}, {"Mix": {"vessel": "unknown-a"}}, {"Evaporate": {"vessel": "unknown-a", "water_kg": 0.905}}, {"Filter": {"from": "unknown-a", "filtrate": "filtrate", "paper": "gypsum-paper"}}]:
+		check(bench.perform(operation).get("draft", false), "RT1 operation goes into the draft")
+	check(bench.draft.size() == 4 and bench.find_child("ResearchDraftStep_4", true, false) != null, "RT1 draft lists its steps")
+	# RT1b-3.1: at least four steps show whole in the draft list.
+	await frames()
+	var list: Control = bench.find_child("ResearchDraftScroll", true, false)
+	var whole := true
+	for index in range(1, 5):
+		var row: Control = bench.find_child("ResearchDraftStep_%d" % index, true, false)
+		if row.get_global_rect().end.y > list.get_global_rect().end.y + 0.5: whole = false
+	check(whole, "RT1 four draft steps show whole")
+	check(bench.player_state.vessels == state_before.vessels, "RT1 a draft changes nothing on the bench")
+	check(bench._estimate_note.visible and bench._estimate_total.text.contains(tr("research_work.estimate.total_line_minimum").split("（")[0].split("%s")[1]), "RT1 drying and filtering leave the estimate open")
+	check(bench._estimate_materials.text == tr("research_work.estimate.materials") % "0", "RT1 reagents and fuel on their own line")
+	bench._samples.value = 2
+	bench._update_estimate()
+	await capture("bench-draft")
+	var requested: Dictionary = bench.request_draft()
+	check(requested.get("ok", false) and bench.draft.is_empty(), "RT1 draft requested")
+	var research: Dictionary = sandbox.research_state()
+	check(int(research.running_count) == 1, "RT1 the work runs")
+	var job: Dictionary = research.jobs.back()
+	check(int(job.sample_count) == 2 and bench._bench_state.text == tr("research_work.bench.running_until") % int(job.expected_day), "RT1 bench shows when the work ends")
+	var bar: Node = current_scene.get_node("SandboxBar")
+	check(bar.research_button.text == tr("research_work.bar.status") % [1, 0], "RT1 bar shows the work")
+	bar.open_research()
+	await frames()
+	await capture("research-window")
+	var window: Node = current_scene.get_node_or_null("ResearchJobsLayer")
+	check(window != null and window.find_child("ResearchJob_%d" % int(job.id), true, false) != null, "RT1 research window lists the job")
+	check(window.find_child("ResearchLab_1", true, false).text.contains("230"), "RT1 research window shows the daily wage")
+	var sample_label := ""
+	for vessel: Dictionary in bench.player_state.vessels:
+		if str(vessel.id) == "unknown-a": sample_label = str(vessel.label)
+	check(window.find_child("ResearchJob_%d" % int(job.id), true, false).get_child(0).get_child(0).text.begins_with(tr("research_work.job.bench_name_many") % [sample_label, 1, 4]), "RT1 the job is named by its sample and steps")
+	bar._arrears.visible = true
+	bar._refresh_research()
+	check(bar.research_button.text == tr("research_work.bar.short") % [1, 0] and bar.research_button.tooltip_text == tr("research_work.bar.tooltip") % [1, 0], "RT1 short research status beside the arrears")
+	bar._arrears.visible = false
+	bar._refresh_research()
+	window.close()
+	var day := int(sandbox.state().day)
+	check(sandbox.advance_days(int(job.expected_day) - day).get("ok", false), "RT1 days pass")
+	var dates: Dictionary = sandbox.session.research_record_dates()
+	check(dates.get("ok", false) and dates.records.size() == 1, "RT1 the result is written into the notebook once")
+	var record_id := int(dates.records.keys()[0])
+	var record: Dictionary = {}
+	for item: Dictionary in workspace.notebook.get_state().records:
+		if int(item.metadata.id) == record_id: record = item
+	check(SavedText.display(record.get("metadata", {}).get("aliquot", "")) == tr("saved_text.research.specimen") % 1 and record.steps.size() == 8, "RT1 the record holds both samples' steps")
+	check(bench.player_state.vessels != state_before.vessels, "RT1 the bench shows the finished work")
+	# RT1b-3: the second bench is usable from the screen: a bench of its own.
+	bench._bench_choice.select(1)
+	bench._show_bench()
+	check(bench.session != workspace.lab and int(bench.session.research_specimen()) == 0 and not bench.player_state.vessels.is_empty(), "RT1 the second bench shows its own bench")
+	bench.select_vessel("unknown-c")
+	check(bench.perform({"Mix": {"vessel": "unknown-c"}}).get("draft", false), "RT1 a draft on the second bench")
+	# RT1b-3.1: the sample has one name everywhere on the screen.
+	var shown_name: String = bench._vessels["unknown-c"].label
+	check(bench._selected_label.text == shown_name and str(bench.find_child("ResearchDraftStep_1", true, false).get_child(0).text).contains(shown_name), "RT1 the sample's name agrees on the bench")
+	await capture("second-bench")
+	check(bench.request_draft().get("ok", false), "RT1 work requested on the second bench")
+	var second: Dictionary = sandbox.research_state().jobs.back()
+	check(int(second.bench) == 2 and str(second.status) == "running", "RT1 the second bench works at the same time")
+	bench._bench_choice.select(0)
+	bench._show_bench()
+	check(bench.session == workspace.lab, "RT1 back to the first bench")
+	var wages := false
+	for entry: Dictionary in sandbox.state().ledger:
+		if SavedText.ledger(entry.description) == tr("saved_text.ledger.researcher_wages"): wages = true
+	check(wages, "RT1 researchers' wages have their own ledger line")
+	await frames()
+	await capture("finished-notice")
+	var notices: Node = current_scene.find_child("ResearchNotices", true, false)
+	check(notices != null and str(notices.find_child("ResearchNoticesText", true, false).text).contains(tr("research_work.notice.finished").split("%s")[1]), "RT1 the bar tells the work finished")
+	await navigate("research_notebook")
+	current_scene.select_record(record_id)
+	await frames()
+	check(current_scene.find_child("ResearchRecordDates", true, false) != null, "RT1 notebook shows start and finish days")
+	check(str(current_scene.find_child("Record_%d" % record_id, true, false).text).contains(tr("saved_text.research.specimen") % 1), "RT1 notebook names the specimen")
+	await capture("notebook-record")
+
+
+## RT1b-1: the researchers' wages of every laboratory for one day.
+func research_wages(session: RefCounted) -> int:
+	var research: Dictionary = session.research_state()
+	var total := 0
+	for laboratory in research.laboratories:
+		total += int(laboratory.researchers) * int(research.daily_wage)
+	return total
 
 ## W4.1 / TEST1b: with the ledger screen open, 31 days (crossing a month and
 ## above the ~20-day rebuild threshold) update incrementally; 60-100 row scale

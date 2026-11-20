@@ -106,6 +106,8 @@ func run() -> void:
 	sandbox = root.get_node("SandboxWorkspace")
 	region = root.get_node("RegionWorkspace")
 	if not check(sandbox.start_new().get("ok", false), "new sandbox"): quit(1); return
+	# RT1b-2: the panels' chemistry at once (research work is covered in r1).
+	sandbox.research_time = false
 	await screen("lab")
 	inputs()
 	check(panel.lime.value == 1.0, "standard laboratory keeps lime ratio one")

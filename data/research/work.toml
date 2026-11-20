@@ -1,0 +1,77 @@
+# RT1b-1 research laboratories, work queue and duration model.
+# Decisions: docs/research/RT1a.md section 1 (D1-D7). Implementation and the
+# provenance of every value: docs/research/RT1b-1.md.
+# Every number here is a provisional game setting ([暫定]) unless its source
+# says otherwise. A save keeps the configuration it started with.
+schema = 1
+classification = "provisional"
+source = "docs/research/RT1a.md section 1 (D1, D3); docs/research/RT1b-1.md section 3"
+
+# D3 [暫定]: the central institute starts with 2 benches and 2 researchers,
+# a research station with 1 and 1.
+central_benches = 2
+central_researchers = 2
+station_benches = 1
+station_researchers = 1
+
+# D3 [暫定], decided 2026-11-21 (RT1b-1 report, plan 1): a researcher is a
+# trained chemist, paid as Davy's first Royal Institution post (1801: 100
+# guineas a year = 105 pounds x 800 silver / 365 days = 230 silver a day).
+daily_wage = 230
+wage_source = "[暫定] coordinator 2026-11-21: Davy 1801, assistant lecturer, 100 guineas/year (Paris 1831 vol.1 p.119) at 1 pound = 800 silver; docs/research/RT1b-1.md section 4"
+
+# [暫定] apparatus of one more bench: the price of a research station (3,000
+# silver, data/planet) as the order of magnitude; not a priced glassware list.
+bench_cost = 3000
+bench_cost_source = "[暫定] same order as a research station (3,000 silver); not a historical apparatus price"
+
+# D1 [暫定]: sets of glassware per bench = specimens one job can treat (the
+# salt order's 7 specimens fit one job).
+instruments_per_bench = 7
+
+maximum_benches = 64
+maximum_researchers = 128
+maximum_laboratories = 1024
+maximum_specimens = 4096
+maximum_jobs = 1024
+maximum_history = 64
+maximum_operations = 5000
+
+[materials]
+# [暫定] standard coal equivalent 29.3 MJ/kg x about 0.7 delivered to the
+# vessel. The economy's "fuel" price is a coal-equivalent proxy.
+fuel_effective_j_per_kg = 20000000.0
+fuel_source = "[暫定] coal equivalent 29.3 MJ/kg x 0.7 delivered; uncalibrated bench burner efficiency"
+reagent_price_source = "[暫定] reagents without an economy price; derivations in docs/research/RT1b-1.md section 3.3"
+
+[materials.reagent_prices]
+# Slaked lime: (1.785 kg limestone x 0.08 + 0.2 kg fuel x 0.22) silver per kg
+# CaO, x 0.757 kg CaO per kg Ca(OH)2, x 0.07409 kg/mol, x 5 (BAL2 reagent rule).
+"Ca(OH)2" = 0.053
+# Barium hydroxide: BaCl2's reagent price per mol of barium.
+"Ba(OH)2" = 50.0
+
+[time]
+classification = "provisional"
+source = "[暫定] RT1a section 4.1 work model (prepare/cleanup per sample group, handling per operation and specimen); not historical standard times"
+# Per job (one sample group on one bench).
+prepare_seconds = 1800.0
+cleanup_seconds = 1200.0
+# Per operation and specimen.
+handling_seconds = 60.0
+# Per instrument reading (weighing, pH, temperature, calibration, readings of
+# a run). RT1a: 秤量一式 10 分.
+reading_seconds = 600.0
+# Per qualitative check (indicator, flame, look). RT1a: 5 分.
+check_seconds = 300.0
+# Per filtration and specimen, and the liquid a paper filter passes.
+filter_setup_seconds = 300.0
+filter_kg_per_second = 0.001
+# Heat a bench burner or bath delivers to the vessel.
+effective_power_w = 500.0
+# After a dry: cool in a desiccator, weigh, reheat once (1 h), reweigh.
+drying_confirmation_seconds = 5400.0
+drying_source = "structure: Fresenius 1871 p.571 (dry, cool in a desiccator, weigh, reheat 1 h, reweigh); 1.5 h is [暫定], not a time to constant weight"
+# First-order single well-mixed volume: 3 residence times = 95 % approach.
+pilot_response_coefficient = 3.0
+pilot_response_source = "[暫定] start-up = 3 x residence time (first-order, single well-mixed volume, 95 % approach); not validated for an arbitrary flowsheet"

@@ -295,6 +295,54 @@ impl Lab {
 
     /// Replay compares every result and final state; serializer must preserve f64
     /// round trips. Same build/CPU is the scope of bit reproducibility.
+    /// RT1b-2: the laboratory after the first `steps` recorded operations,
+    /// re-executed and compared one by one (no final-state check). Archived
+    /// recovery records, which do not replay step by step, are refused.
+    pub fn replay_prefix(record: &ExperimentRecord, steps: usize) -> Result<Self, LabError> {
+        let mut lab = Self::for_record(record)?;
+        if steps > record.steps.len() {
+            return Err(LabError::Replay("prefix length".into()));
+        }
+        for (index, step) in record.steps[..steps].iter().enumerate() {
+            let actual = lab.execute(step.operation.clone())?;
+            if actual != step.result {
+                return Err(LabError::Replay(format!("step {index}")));
+            }
+        }
+        Ok(lab)
+    }
+
+    fn for_record(record: &ExperimentRecord) -> Result<Self, LabError> {
+        let lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == brine_purification::MODEL_TAG)
+        {
+            Self::new_brine_purification(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|m| m == SULFURIC_MODEL_TAG)
+        {
+            Self::new_sulfuric(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|m| m == "M3c-brine-caloric-proxy")
+        {
+            Self::new_brine(record.initial.clone(), record.seed)?
+        } else {
+            Self::new(record.initial.clone(), record.seed)?
+        };
+        if record.manifest != lab.manifest {
+            return Err(LabError::Replay("model manifest".into()));
+        }
+        Ok(lab)
+    }
+
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
         let mut lab = if record
             .manifest
@@ -900,9 +948,16 @@ impl Lab {
                     ));
                 }
                 let mut remaining = *seconds;
+                // RT1b-3: a vessel whose full 1-s step returned its state bit
+                // for bit and booked no heat is a fixed point: each later 1-s
+                // step of this operation would compute exactly the same, so
+                // it only appends the same warnings (results are unchanged
+                // to the bit; nothing is approximated).
+                let mut idle: std::collections::BTreeMap<String, Vec<Warning>> =
+                    std::collections::BTreeMap::new();
                 while remaining > 0.0 {
                     let dt = remaining.min(1.0);
-                    self.tick(b, dt, r)?;
+                    self.tick(b, dt, r, (dt == 1.0).then_some(&mut idle))?;
                     b.elapsed_s += dt;
                     finite(b.elapsed_s, "clock")?;
                     remaining -= dt;
@@ -1546,9 +1601,32 @@ impl Lab {
         Ok(latent)
     }
 
-    fn tick(&self, b: &mut Bench, dt: f64, r: &mut StepResult) -> Result<(), LabError> {
+    fn tick(
+        &self,
+        b: &mut Bench,
+        dt: f64,
+        r: &mut StepResult,
+        mut idle: Option<&mut std::collections::BTreeMap<String, Vec<Warning>>>,
+    ) -> Result<(), LabError> {
         let ids: Vec<_> = b.vessels.keys().cloned().collect();
         for id in ids {
+            if let Some(warnings) = idle.as_deref().and_then(|m| m.get(&id)) {
+                r.warnings.extend(warnings.iter().cloned());
+                continue;
+            }
+            let watched = match idle {
+                Some(_) => Some((
+                    self.vessel(b, &id)?.clone(),
+                    heat_bits(&r.heat),
+                    r.warnings.len(),
+                    r.measurements.len(),
+                    r.observations.len(),
+                    r.indicator.is_some(),
+                    b.escaped.clone(),
+                    b.escaped_enthalpy_j.to_bits(),
+                )),
+                None => None,
+            };
             let mut heater_power = 0.0;
             let mut latent_power = 0.0;
             for h in b
@@ -1603,6 +1681,29 @@ impl Lab {
             self.temperature_range(&id, t, v.spec.maximum_temperature_k)?;
             b.vessels.insert(id.clone(), v);
             self.equilibrium(b, &id, r)?;
+            if let (
+                Some(memo),
+                Some((
+                    old,
+                    heat,
+                    warnings,
+                    measurements,
+                    observations,
+                    indicator,
+                    escaped,
+                    escaped_h,
+                )),
+            ) = (idle.as_deref_mut(), watched)
+                && same_bits(&old, self.vessel(b, &id)?)
+                && heat_bits(&r.heat) == heat
+                && r.measurements.len() == measurements
+                && r.observations.len() == observations
+                && r.indicator.is_some() == indicator
+                && b.escaped == escaped
+                && b.escaped_enthalpy_j.to_bits() == escaped_h
+            {
+                memo.insert(id.clone(), r.warnings[warnings..].to_vec());
+            }
         }
         Ok(())
     }
@@ -1622,6 +1723,34 @@ impl Lab {
         }
         thermal_range(id, t, maximum)
     }
+}
+
+/// Every heat-ledger term, bit for bit.
+fn heat_bits(h: &HeatLedger) -> [u64; 9] {
+    [
+        h.before_j.to_bits(),
+        h.after_j.to_bits(),
+        h.heater_j.to_bits(),
+        h.ambient_j.to_bits(),
+        h.bath_j.to_bits(),
+        h.external_evaporation_j.to_bits(),
+        h.latent_j.to_bits(),
+        h.reaction_release_j.to_bits(),
+        h.residual_j.to_bits(),
+    ]
+}
+
+/// The same vessel state bit for bit (signed zeros and all).
+fn same_bits(a: &Vessel, b: &Vessel) -> bool {
+    a.spec == b.spec
+        && a.mixed == b.mixed
+        && a.temperature_k.to_bits() == b.temperature_k.to_bits()
+        && a.bath_k.map(f64::to_bits) == b.bath_k.map(f64::to_bits)
+        && a.equilibrium_ph.map(f64::to_bits) == b.equilibrium_ph.map(f64::to_bits)
+        && a.inventory.len() == b.inventory.len()
+        && a.inventory.iter().zip(&b.inventory).all(|(x, y)| {
+            x.formula == y.formula && x.phase == y.phase && x.mol.to_bits() == y.mol.to_bits()
+        })
 }
 
 fn selected(phase: Phase, selection: Selection) -> bool {

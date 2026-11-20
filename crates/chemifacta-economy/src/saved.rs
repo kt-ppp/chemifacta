@@ -20,6 +20,10 @@ pub const LEDGER_DISPOSAL: &str = "処分";
 pub const LEDGER_CONSTRUCTION: &str = "建設";
 /// OPS1: the daily upkeep of a region's factories.
 pub const LEDGER_UPKEEP: &str = "維持費";
+/// RT1b-2 (rt1c-screens.md 追加): researchers' wages, apart from factory labour.
+pub const LEDGER_RESEARCHER_WAGES: &str = "研究員の給与";
+/// RT1b-2: the apparatus of one more laboratory bench.
+pub const LEDGER_BENCH_APPARATUS: &str = "実験台の器具";
 
 /// Ledger description of a loan's borrowing and repayments.
 pub(crate) fn loan_name(kind: crate::loan::LoanKind) -> &'static str {

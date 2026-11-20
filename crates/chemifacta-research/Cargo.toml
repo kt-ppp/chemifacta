@@ -9,6 +9,8 @@ publish = false
 chemifacta-core = { path = "../chemifacta-core" }
 chemifacta-lab = { path = "../chemifacta-lab" }
 serde.workspace = true
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
+toml.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
