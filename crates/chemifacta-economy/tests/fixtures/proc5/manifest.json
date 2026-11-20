@@ -1,44 +1,44 @@
 {
   "world-1.json": {
     "original_bytes": 258530,
-    "packed_bytes": 200657,
-    "sha256": "40cd907c3abc1052cfa0dd0ffe766565236576a67c3d50e9840572f0e1a5e1f0",
+    "packed_bytes": 200656,
+    "sha256": "b281526bfe99f43ba30f846061e9beb1a33ebf5935d8cdd252a16c9e93753762",
     "base": null
   },
   "world-10.json": {
     "original_bytes": 259851,
-    "packed_bytes": 198318,
-    "sha256": "7a9034f10a10bf3f1461ebaf55a6c0fa1598a6cd65eff66052929e9c0a2c748b",
+    "packed_bytes": 198277,
+    "sha256": "cee9404177cccc695eed04b9449e4484ef85a96e60bae34a3f152021b2d9aeed",
     "base": "world-1.json"
   },
   "runtime-1.json": {
-    "original_bytes": 631737,
-    "packed_bytes": 389083,
-    "sha256": "109f230c6225264e330ee54b1e30625bab1f425354589fa012a02c1857978d1d",
+    "original_bytes": 631188,
+    "packed_bytes": 388572,
+    "sha256": "61f24b81101cd27b859473d8181e7427c8fcdc46072a9cadd3d79d9caee54429",
     "base": null
   },
   "runtime-10.json": {
-    "original_bytes": 760814,
-    "packed_bytes": 370746,
-    "sha256": "b0fa2c44001f4a10ce7a71cc06b0bafd417b856d2a2ecc87c8cff959f1fc32d1",
+    "original_bytes": 758495,
+    "packed_bytes": 369551,
+    "sha256": "d2862f7f92555830cbf76743780eb6e647c0a61347cc9749d40cce814f27bf65",
     "base": "runtime-1.json"
   },
   "economy-1.json": {
-    "original_bytes": 8042,
-    "packed_bytes": 3724,
-    "sha256": "b3cd7906855a13975334e589feea526f0d31314c3551de87f80d4cde80688490",
+    "original_bytes": 8014,
+    "packed_bytes": 3675,
+    "sha256": "5e6162518bf4099059bdcd0615018f2d11201b2c1f8f2ecc958c13dac93d0137",
     "base": null
   },
   "economy-10.json": {
-    "original_bytes": 20970,
-    "packed_bytes": 2988,
-    "sha256": "09eeaa7cc0337a7d54234458b0219e10a902b3f121ca392a281a2ce680240d1a",
+    "original_bytes": 20509,
+    "packed_bytes": 2748,
+    "sha256": "bd36e0e9b8bef9c0e71097330c4d936f114c8e534ea6db68627d80f527dd0f24",
     "base": "economy-1.json"
   },
   "economy-legacy-10.json": {
-    "original_bytes": 689766,
-    "packed_bytes": 97522,
-    "sha256": "c971695677dae64e611f9aec755e9ee7c080b9dc13b27b80eab9f32033789c14",
+    "original_bytes": 671266,
+    "packed_bytes": 95842,
+    "sha256": "a26bbe3d6fbe2858b12b14678d43924511fb626846aec088a016a1f86421b21f",
     "base": null
   }
 }

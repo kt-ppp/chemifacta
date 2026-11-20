@@ -387,11 +387,11 @@ impl AmmoniaRecoveryModel {
             self.preheater_efficiency.map(f64::to_bits),
             self.lime_kinetic_scales.map(f64::to_bits),
         );
-        if let Some(hit) = PREHEAT_CACHE.lock().ok().and_then(|c| {
-            c.iter()
-                .find(|(k, _)| k == &key)
-                .map(|(_, v)| v.clone())
-        }) {
+        if let Some(hit) = PREHEAT_CACHE
+            .lock()
+            .ok()
+            .and_then(|c| c.iter().find(|(k, _)| k == &key).map(|(_, v)| v.clone()))
+        {
             return Ok(hit);
         }
         let res = self.preheat_with_lime_ratio_uncached(liquor, lime_ratio, conditions)?;

@@ -208,11 +208,12 @@ pub(super) fn lake_brine(stock: &Stock, temperature_k: f64) -> Result<LakeBrine>
     static CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::VecDeque<Entry>>> =
         std::sync::OnceLock::new();
     let key = (stock.clone(), temperature_k.to_bits());
-    if let Some(hit) = CACHE.get_or_init(Default::default).lock().ok().and_then(|c| {
-        c.iter()
-            .find(|(k, _)| *k == key)
-            .map(|(_, v)| v.clone())
-    }) {
+    if let Some(hit) = CACHE
+        .get_or_init(Default::default)
+        .lock()
+        .ok()
+        .and_then(|c| c.iter().find(|(k, _)| *k == key).map(|(_, v)| v.clone()))
+    {
         return Ok(hit);
     }
     let model = saltworks_model()?;
@@ -1329,16 +1330,51 @@ impl RegionalIndustry {
     }
 }
 
-/// [Provisional numerical rule] A saltworks keeps its daily recipe while
-/// every species of its held brine (per tonne of its water) is within this
-/// share of the recipe's; the difference stays owned in the port.
-const RECIPE_TOLERANCE: f64 = 0.01;
+/// PERF3 2-A: whether a saltworks' held brine (`held`, a day's lot `daily`;
+/// per tonne of water `actual`) left its recipe `recipe` (per tonne of
+/// water) by more than `RECIPE_TOLERANCE`, on the basis of every works: each
+/// species (water included) per kg of the brine's NaCl, after the ions are
+/// counted as their neutral salts; or holds a surplus over one day's
+/// tolerance (`recipe_surplus_exceeded`). `rounding` is the held stock's
+/// accumulated ug rounding. A brine without NaCl changes on any difference.
+fn saltworks_recipe_changed(
+    held: &Stock,
+    daily: &Stock,
+    actual: &Stock,
+    recipe: &Stock,
+    rounding: f64,
+) -> Result<bool> {
+    let nacl = Chemical::new("NaCl", Phase::Aqueous)?;
+    let (actual, recipe) = (
+        super::brine::neutral_brine_stock(actual)?,
+        super::brine::neutral_brine_stock(recipe)?,
+    );
+    let (a_nacl, r_nacl) = (actual.mass(&nacl).0 as f64, recipe.mass(&nacl).0 as f64);
+    let held_nacl = super::brine::neutral_brine_stock(held)?.mass(&nacl).0 as f64;
+    let daily_nacl = super::brine::neutral_brine_stock(daily)?.mass(&nacl).0 as f64;
+    if a_nacl == 0.0 || r_nacl == 0.0 {
+        return Ok(actual != recipe);
+    }
+    Ok(actual
+        .entries()
+        .keys()
+        .chain(recipe.entries().keys())
+        .any(|c| {
+            let a = actual.mass(c).0 as f64 / a_nacl;
+            let r = recipe.mass(c).0 as f64 / r_nacl;
+            recipe_changed(a, r, held_nacl, rounding)
+                || (daily_nacl > 0.0
+                    && recipe_surplus_exceeded(a, r, held_nacl, daily_nacl, rounding))
+        }))
+}
 
 impl RegionalIndustry {
     /// SALT1b-2: a saltworks re-solves its daily recipe from its held brine
     /// when the held composition (a lake changes daily) has left the recipe
-    /// by more than `RECIPE_TOLERANCE`, or when it holds a day's water but
-    /// not a day's lot. The installation stays as bought.
+    /// by more than `RECIPE_TOLERANCE` (PERF3 2-A: the rule of every works,
+    /// per kg of the brine's NaCl, `saltworks_recipe_changed`), or when it
+    /// holds a day's water but not a day's lot. The installation stays as
+    /// bought.
     pub(super) fn refresh_saltworks_batches(&mut self) -> Result<()> {
         let ids: Vec<u64> = self
             .factories
@@ -1368,15 +1404,13 @@ impl RegionalIndustry {
             }
             let actual = brine_per_tonne_water(held)?;
             let shortage = !contains(held, daily);
-            let changed = actual
-                .entries()
-                .keys()
-                .chain(design.brine.entries().keys())
-                .any(|c| {
-                    let a = actual.mass(c).0 as f64;
-                    let d = design.brine.mass(c).0 as f64;
-                    (a - d).abs() > RECIPE_TOLERANCE * a.max(d)
-                });
+            let changed = saltworks_recipe_changed(
+                held,
+                daily,
+                &actual,
+                &design.brine,
+                16.0 * (f.produced_days + 2) as f64,
+            )?;
             if !(shortage || changed) {
                 continue;
             }
@@ -2047,7 +2081,14 @@ impl RegionalIndustry {
                 continue;
             };
             let rounding = 16.0 * (f.produced_days + 2) as f64 + 64.0 * f64::EPSILON * nacl as f64;
-            let off = |a: f64, b: f64| (a - b).abs() * nacl as f64 > rounding;
+            // PERF3 2-A: the shared `RECIPE_TOLERANCE` over the ug rounding,
+            // and its bound on the port's surplus (per kg of the salt's NaCl).
+            let daily_nacl = feed.daily_stock.mass(&halite).0 as f64;
+            let off = |a: f64, b: f64| {
+                recipe_changed(a, b, nacl as f64, rounding)
+                    || (daily_nacl > 0.0
+                        && recipe_surplus_exceeded(a, b, nacl as f64, daily_nacl, rounding))
+            };
             let chemical_change = off(actual.water_kg_per_kg_nacl, current.water_kg_per_kg_nacl)
                 || chemifacta_process::soda::SALT_FEED_IMPURITIES
                     .iter()

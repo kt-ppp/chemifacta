@@ -1435,10 +1435,7 @@ impl SodaSettings {
             self.clone()
         };
         let key = CacheKey {
-            head: format!(
-                "{key_settings:?}|{route:?}|{fuel:?}|{:?}",
-                model.parameters
-            ),
+            head: format!("{key_settings:?}|{route:?}|{fuel:?}|{:?}", model.parameters),
             elements: model.elements.clone(),
             pitzer: model.pitzer.clone(),
             thermochemistry: model.thermochemistry.clone(),

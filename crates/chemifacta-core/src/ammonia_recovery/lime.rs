@@ -222,6 +222,9 @@ impl Liquid {
         let mut hi = 2.0_f64;
         for _ in 0..64 {
             let mid = 0.5 * (lo + hi);
+            if mid == lo || mid == hi {
+                break; // PERF3: see `bisection_settled`.
+            }
             let s = self.at_h(k, 10f64.powf(mid), transfer);
             let charge = self.strong + 2.0 * self.ca + s.nh4 + s.h - s.oh - s.hco3 - 2.0 * s.co3;
             if charge > 0.0 {
@@ -299,6 +302,25 @@ impl Population {
         oh: f64,
         (d, kr, ksp): (f64, f64, f64),
     ) {
+        // PERF3 (1-D): a cell's flux depends only on its radius and the
+        // shared liquid, so the fluxes of every cell that can hold particles
+        // (the largest cell with mass and all smaller ones) are found first,
+        // several abreast with the same operations (`dissolution_fluxes`).
+        let cells = self
+            .mass
+            .iter()
+            .rposition(|&m| m != 0.0)
+            .map_or(0, |i| i + 1);
+        let mut stack = [0.0; SIZE_CELLS + MAX_PARTICLE_BINS];
+        let mut heap = Vec::new();
+        let flux = if cells <= stack.len() {
+            &mut stack[..cells]
+        } else {
+            heap.resize(cells, 0.0);
+            &mut heap[..]
+        };
+        // Film and finite surface resistances; Ca/OH fluxes are 1:2.
+        dissolution_fluxes(d, &self.radii[..cells], kr, ksp, ca, oh, flux);
         let mut number_in = 0.0;
         for i in (0..self.mass.len()).rev() {
             let volume = self.volumes[i];
@@ -306,10 +328,7 @@ impl Population {
                 out[i] = 0.0;
                 continue;
             }
-            let r = self.radii[i];
-            // Film and finite surface resistances; Ca/OH fluxes are 1:2.
-            let kl = d / r;
-            let j = dissolution_flux(kl, kr, ksp, ca, oh);
+            let j = flux[i];
             let lambda = self.r_sq3[i] * j / self.denom[i];
             let n = (self.mass[i] / volume + number_in) / (1.0 + dt * lambda);
             out[i] = n * volume;
@@ -327,6 +346,54 @@ impl Population {
         out
     }
 }
+/// PERF3 (1-D): the flux of each cell of radius `radii[i]` (film
+/// coefficient `d / r`) into `out[i]`, eight cells abreast. Every lane runs
+/// exactly the operations of the scalar flux (all 48 steps: a settled
+/// bisection keeps its midpoint, see `bisection_settled`), so each flux is
+/// bit-identical; only the steps of independent cells overlap.
+fn dissolution_fluxes(d: f64, radii: &[f64], kr: f64, ksp: f64, ca: f64, oh: f64, out: &mut [f64]) {
+    const LANES: usize = 8;
+    let saturated = ca * oh * oh >= ksp;
+    let driving = (ksp - ca * oh * oh) / ksp;
+    for (r, out) in radii.chunks(LANES).zip(out.chunks_mut(LANES)) {
+        let mut zero = [true; LANES];
+        let (mut c1, mut c2, mut c3) = ([1.0; LANES], [0.0; LANES], [0.0; LANES]);
+        let (mut lo, mut hi) = ([0.0; LANES], [0.0; LANES]);
+        for (l, r) in r.iter().enumerate() {
+            let kl = d / r;
+            if kl == 0.0 || saturated {
+                continue;
+            }
+            zero[l] = false;
+            let a = 1000.0 * kl;
+            c1[l] = 1.0 / kr + (4.0 * ca * oh + oh * oh) / (a * ksp);
+            c2[l] = (4.0 * ca + 4.0 * oh) / (a * a * ksp);
+            c3[l] = 4.0 / (a * a * a * ksp);
+            hi[l] = (driving / c1[l]).min(kr);
+        }
+        for _ in 0..48 {
+            for l in 0..LANES {
+                let j = 0.5 * (lo[l] + hi[l]);
+                if ((c3[l] * j + c2[l]) * j + c1[l]) * j > driving {
+                    hi[l] = j;
+                } else {
+                    lo[l] = j;
+                }
+            }
+        }
+        for (l, out) in out.iter_mut().enumerate() {
+            *out = if zero[l] { 0.0 } else { 0.5 * (lo[l] + hi[l]) };
+        }
+    }
+}
+
+/// PERF3 (`bisection_settled`): the bisections of this module stop once the
+/// midpoint equals an end of the bracket. Every later step would keep the
+/// bracket or collapse it onto that end, so the final midpoint is the same
+/// value: the early stop is bit-identical to running all the steps.
+///
+/// The scalar flux of one cell: the reference of [`dissolution_fluxes`].
+#[cfg(test)]
 fn dissolution_flux(kl: f64, kr: f64, ksp: f64, ca: f64, oh: f64) -> f64 {
     if kl == 0.0 || ca * oh * oh >= ksp {
         return 0.0;
@@ -343,6 +410,9 @@ fn dissolution_flux(kl: f64, kr: f64, ksp: f64, ca: f64, oh: f64) -> f64 {
     let mut hi = (driving / c1).min(kr);
     for _ in 0..48 {
         let j = 0.5 * (lo + hi);
+        if j == lo || j == hi {
+            break; // PERF3: see `bisection_settled`.
+        }
         if ((c3 * j + c2) * j + c1) * j > driving {
             hi = j;
         } else {
@@ -379,7 +449,12 @@ pub(super) fn solve_tanks(
         (298.15..=373.15).contains(&temperature_k),
         "lime stage requires 25..100 C",
     )?;
-    type LimeKey = ([u64; 10], LimeStageConditions);
+    // PERF3 (1-D): exact-input memo of this pure function. The key holds
+    // every input bit, the data only through the constants it gives at
+    // `temperature_k` (the one place `data` is read), so a hit returns the
+    // bits a recomputation would; shared by threads behind a mutex.
+    let k = Constants::at(data, temperature_k)?;
+    type LimeKey = ([u64; 16], LimeStageConditions);
     static CACHE: std::sync::OnceLock<
         std::sync::Mutex<std::collections::VecDeque<(LimeKey, TankOutcome)>>,
     > = std::sync::OnceLock::new();
@@ -395,6 +470,12 @@ pub(super) fn solve_tanks(
             transfer_number.to_bits(),
             scales[0].to_bits(),
             scales[1].to_bits(),
+            k.kw.to_bits(),
+            k.ka1.to_bits(),
+            k.ka2.to_bits(),
+            k.kn.to_bits(),
+            k.henry_nh3.to_bits(),
+            k.henry_co2.to_bits(),
         ],
         *c,
     );
@@ -409,7 +490,6 @@ pub(super) fn solve_tanks(
     let mut population = Population::new(solid_lime, &c.particles, SIZE_CELLS);
     let mut precipitated = 0.0;
     let mut stripped = 0.0;
-    let k = Constants::at(data, temperature_k)?;
     let steps = if c.flow == LimeFlow::Batch {
         BATCH_STEPS
     } else {
@@ -422,9 +502,8 @@ pub(super) fn solve_tanks(
         let d_coeff = scales[0]
             * 1.4e-9
             * (12000.0 / 8.314462618 * (1.0 / 298.15 - 1.0 / temperature_k)).exp();
-        let kr_coeff = scales[1]
-            * 1e-3
-            * (13500.0 / 8.314462618 * (1.0 / 298.15 - 1.0 / temperature_k)).exp();
+        let kr_coeff =
+            scales[1] * 1e-3 * (13500.0 / 8.314462618 * (1.0 / 298.15 - 1.0 / temperature_k)).exp();
         let sat = lime_solubility_mol_kg(temperature_k).expect("validated lime temperature");
         let ksp_coeff = 4.0 * sat.powi(3);
         let rate_coeffs = (d_coeff, kr_coeff, ksp_coeff);
@@ -448,6 +527,9 @@ pub(super) fn solve_tanks(
             let mut hi = solid;
             for _ in 0..64 {
                 let d = 0.5 * (lo + hi);
+                if d == lo || d == hi {
+                    break; // PERF3: see `bisection_settled`.
+                }
                 let (l, s, _) = state(d);
                 let kg = s.water * WATER_MOLAR_KG;
                 population.advance_into(
@@ -757,6 +839,91 @@ fn run_at_resolution(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// PERF3: the batched fluxes are the scalar fluxes, bit for bit, for
+    /// every chunk length, zero films, saturated and undersaturated liquids.
+    #[test]
+    fn batched_fluxes_are_the_scalar_fluxes_bit_for_bit() {
+        let sat = lime_solubility_mol_kg(353.15).unwrap();
+        let ksp = 4.0 * sat.powi(3);
+        let radii: Vec<f64> = (0..37).map(|i| 3e-8 * 1.37f64.powi(i)).collect();
+        for (ca, oh) in [
+            (0.0, 0.0),
+            (1e-4, 3e-3),
+            (0.3 * sat, 0.6 * sat),
+            (0.999 * sat, 2.0 * sat),
+            (sat, 2.0 * sat),
+            (2.0 * sat, 4.0 * sat),
+        ] {
+            for (d, kr) in [
+                (0.0, 1e-3),
+                (1.4e-9, 1e-6),
+                (1.4e-9, 1e-3),
+                (7.7e-9, 2.7e-2),
+            ] {
+                for n in 0..=radii.len() {
+                    let mut out = vec![f64::NAN; n];
+                    dissolution_fluxes(d, &radii[..n], kr, ksp, ca, oh, &mut out);
+                    for (r, j) in radii[..n].iter().zip(&out) {
+                        assert_eq!(
+                            j.to_bits(),
+                            dissolution_flux(d / r, kr, ksp, ca, oh).to_bits(),
+                            "r {r} d {d} kr {kr} ca {ca} oh {oh} n {n}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// PERF3: the pH bisection's early stop gives the bits of all 64 steps.
+    #[test]
+    fn settled_ph_bisection_is_the_full_bisection() {
+        let data = BrineDatabase::builtin().unwrap();
+        for t in [298.15, 333.15, 373.15] {
+            let k = Constants::at(&data, t).unwrap();
+            for (n, c, ca, strong) in [
+                (0.0, 0.0, 0.0, 0.0),
+                (1.2, 0.4, 0.0, -1.1),
+                (2.5, 1.9, 0.01, -2.4),
+                (0.3, 0.0, 0.6, -1.4),
+                (1e-9, 1e-9, 0.0, 0.0),
+            ] {
+                for transfer in [0.0, 0.7] {
+                    let liquid = Liquid {
+                        n,
+                        c,
+                        ca,
+                        oxygen: 55.5 + 3.0 * c,
+                        strong,
+                    };
+                    let full = {
+                        let (mut lo, mut hi) = (-18.0_f64, 2.0_f64);
+                        for _ in 0..64 {
+                            let mid = 0.5 * (lo + hi);
+                            let s = liquid.at_h(&k, 10f64.powf(mid), transfer);
+                            let charge = liquid.strong + 2.0 * liquid.ca + s.nh4 + s.h
+                                - s.oh
+                                - s.hco3
+                                - 2.0 * s.co3;
+                            if charge > 0.0 {
+                                hi = mid;
+                            } else {
+                                lo = mid;
+                            }
+                        }
+                        liquid.at_h(&k, 10f64.powf(0.5 * (lo + hi)), transfer)
+                    };
+                    let early = liquid.equilibrate(&k, transfer);
+                    assert_eq!(early.h.to_bits(), full.h.to_bits());
+                    assert_eq!(early.oh.to_bits(), full.oh.to_bits());
+                    assert_eq!(early.nh3.to_bits(), full.nh3.to_bits());
+                    assert_eq!(early.co3.to_bits(), full.co3.to_bits());
+                    assert_eq!(early.stripped.to_bits(), full.stripped.to_bits());
+                }
+            }
+        }
+    }
     fn reference_feed(carbon: bool, lime: f64) -> Mixture {
         let e = ElementTable::builtin().unwrap();
         let mut m = Mixture::new();

@@ -180,19 +180,31 @@ fn charge(s: &System, k: &Constants, h: f64, carrier: f64) -> f64 {
         - k.kw / h
 }
 
-pub(super) fn solve_h_hint(
+/// The log10 h bracket around a hint of [`solve_h_near`].
+pub(super) const HINT_BRACKET: f64 = 0.02;
+
+/// PERF3 2-C: the pH solve starts from the bracket `hint ± width`
+/// (`HINT_BRACKET` before PERF3); when that bracket holds no root, from the
+/// usual bracket, then the full range. A narrow width serves a state a small
+/// step from the hint's (the column Jacobian's differences): the root is
+/// found to the same 1e-13 in fewer steps.
+pub(super) fn solve_h_near(
     s: &System,
     k: &Constants,
     carrier: f64,
     hint_log_h: Option<f64>,
+    width: f64,
 ) -> Result<(f64, f64), RecoveryError> {
     let (lo_init, hi_init) = match hint_log_h {
-        Some(lh) => ((lh - 0.02).max(-18.0), (lh + 0.02).min(6.0)),
+        Some(lh) => ((lh - width).max(-18.0), (lh + width).min(6.0)),
         None => (-18.0, 6.0),
     };
     let (mut lo, mut hi) = (lo_init, hi_init);
     let mut f_lo = charge(s, k, 10f64.powf(lo), carrier);
     let mut f_hi = charge(s, k, 10f64.powf(hi), carrier);
+    if !(f_lo <= 0.0 && f_hi >= 0.0) && width < HINT_BRACKET {
+        return solve_h_near(s, k, carrier, hint_log_h, HINT_BRACKET);
+    }
     if !(f_lo <= 0.0 && f_hi >= 0.0) {
         lo = -18.0;
         hi = 6.0;
@@ -286,6 +298,31 @@ pub(super) fn speciate_liquor_hint(
     water_molar_kg: f64,
     hint_log_h: Option<f64>,
 ) -> Result<AqueousSpeciation, RecoveryError> {
+    speciate_liquor_near(
+        n_tot,
+        c_tot,
+        strong_eff,
+        oxygen_mol,
+        k,
+        water_molar_kg,
+        hint_log_h,
+        HINT_BRACKET,
+    )
+}
+
+/// PERF3 2-C: [`speciate_liquor_hint`] whose pH solves start from the
+/// bracket `hint ± width` ([`solve_h_near`]).
+#[allow(clippy::too_many_arguments)]
+pub(super) fn speciate_liquor_near(
+    n_tot: f64,
+    c_tot: f64,
+    strong_eff: f64,
+    oxygen_mol: f64,
+    k: &Constants,
+    water_molar_kg: f64,
+    hint_log_h: Option<f64>,
+    width: f64,
+) -> Result<AqueousSpeciation, RecoveryError> {
     let mut water_kg = (oxygen_mol * water_molar_kg).max(1e-12);
     let mut out = None;
     let mut last_log_h = hint_log_h;
@@ -296,7 +333,7 @@ pub(super) fn speciate_liquor_hint(
             strong: strong_eff,
             water_kg,
         };
-        let (h, log_h) = solve_h_hint(&sys, k, 0.0, last_log_h)?;
+        let (h, log_h) = solve_h_near(&sys, k, 0.0, last_log_h, width)?;
         last_log_h = Some(log_h);
         let alpha_c = 1.0 + k.ka1 / h + k.ka1 * k.ka2 / (h * h);
         let mut co2 = c_tot / alpha_c;
