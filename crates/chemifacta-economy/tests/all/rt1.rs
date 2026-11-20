@@ -26,6 +26,7 @@ fn dose(lab: u64, bench: u32, specimens: Vec<u64>, fraction: f64) -> JobDraft {
         bench,
         specimens,
         samples: Vec::new(),
+        sample: None,
         operations: vec![Operation::Transfer {
             from: "sodium-carbonate".into(),
             to: "beaker".into(),

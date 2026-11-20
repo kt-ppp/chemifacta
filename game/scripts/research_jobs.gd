@@ -32,6 +32,8 @@ const REFUSALS := {
 	"procedure": "research_work.refusal.procedure",
 	"description": "research_work.refusal.description",
 	"funds": "research_work.refusal.funds",
+	"panel_busy": "research_work.refusal.panel_busy",
+	"specimen_busy": "research_work.refusal.specimen_busy",
 }
 const STATUSES := {
 	"queued": "research_work.status.queued",
@@ -118,9 +120,28 @@ static func refusal_text(response: Dictionary) -> String:
 	return str(error.get("message", ""))
 
 
-## A job's name: the stored method shown through the saved-text catalog.
+## A job's name from its keys and numbers (rt1c-screens.md 追加 2):
+## 「%s の実験（%d 操作）」「%s ほか %d 試料の実験（%d 操作）」「%s：%s」.
 static func job_name(job: Dictionary) -> String:
-	return SavedText.display(job.get("method", ""))
+	var name: Dictionary = job.get("name", {})
+	if str(name.get("kind", "")) == "panel":
+		return str(TranslationServer.translate("research_work.job.panel_name")) % [SavedText.panel_name(str(name.panel)), SavedText.action_name(str(name.action))]
+	var sample := sample_name(name)
+	if int(name.get("samples", 1)) > 1:
+		return str(TranslationServer.translate("research_work.job.bench_name_many")) % [sample, int(name.samples) - 1, int(name.get("operations", 0))]
+	return str(TranslationServer.translate("research_work.job.bench_name")) % [sample, int(name.get("operations", 0))]
+
+
+## The sample a bench job names: its vessel as the bench shows it, else the
+## specimen (「試料 %d」).
+static func sample_name(name: Dictionary) -> String:
+	var vessel := str(name.get("sample", "")) if name.get("sample") != null else ""
+	if not vessel.is_empty() and NotebookWorkspace.lab != null:
+		var state: Dictionary = NotebookWorkspace.lab.get_player_state()
+		for item: Dictionary in state.get("vessels", []):
+			if str(item.id) == vessel:
+				return str(item.label)
+	return str(TranslationServer.translate("saved_text.research.specimen")) % int(name.get("specimen", 0))
 
 
 static func job_detail(job: Dictionary) -> String:

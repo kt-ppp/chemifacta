@@ -105,6 +105,7 @@ fn panel_work(
     panel: &GString,
     before: &GString,
     afters: &GString,
+    action: &GString,
 ) -> Result<chemifacta_research::work::PanelWork, ResearchFailure> {
     let before = before.to_string();
     let checkpoints = chemifacta_research::work::checkpoints(&before, parse_exports(afters)?)?;
@@ -112,6 +113,7 @@ fn panel_work(
         panel: panel.to_string(),
         before,
         checkpoints,
+        action: action.to_string(),
     })
 }
 
@@ -199,11 +201,13 @@ impl EconomySession {
                 .ok_or(crate::translation::source(
                     "RUST_ECONOMY_ERROR_LAB_CONNECTION",
                 ))?;
+            let host = lab.bind().research_host();
             let mut next = self.live()?.clone();
-            let id = next
-                .research_mut()?
-                .work
-                .deposit(chemifacta_research::work::CENTRAL_REGION, artifact)?;
+            let id = next.research_mut()?.work.deposit_hosted(
+                chemifacta_research::work::CENTRAL_REGION,
+                artifact,
+                host,
+            )?;
             next.validate()?;
             lab.bind_mut().release_to_research(id);
             self.state = Some(next);
@@ -399,6 +403,29 @@ impl EconomySession {
             Ok(json!({"ok": true, "specimen": id}))
         })())
     }
+    /// RT1b-3: show a research specimen's bench in `lab` (a read-only copy,
+    /// for the bench screen's other benches).
+    #[func]
+    fn research_view_into(&self, mut lab: Gd<LabSession>, specimen: i64) -> VarDictionary {
+        response((|| {
+            let id = u64::try_from(specimen).map_err(err)?;
+            let research =
+                self.live()?.research_work.as_ref().ok_or_else(|| {
+                    crate::translation::source("RUST_COMMON_ERROR_DATA").to_string()
+                })?;
+            let record = research
+                .work
+                .specimen_record(id)
+                .ok_or_else(|| err("specimen"))?;
+            let host = research
+                .work
+                .specimen_host(id)
+                .ok_or_else(|| err("specimen host"))?;
+            let session = crate::lab_session::Session::from_specimen(host, record).map_err(err)?;
+            lab.bind_mut().show_specimen(id, session);
+            Ok(json!({"ok": true, "specimen": id}))
+        })())
+    }
     /// After work on the mirrored specimen finished: show its new state
     /// (the same operations carried out on the mirror and checked).
     #[func]
@@ -452,7 +479,7 @@ impl EconomySession {
     ) -> VarDictionary {
         research_response((|| {
             let lab = u64::try_from(laboratory).map_err(err)?;
-            let work = panel_work(&panel, &before, &afters_json)?;
+            let work = panel_work(&panel, &before, &afters_json, &GString::from("estimate"))?;
             let state = self.live()?;
             let research = state
                 .research_work
@@ -475,18 +502,18 @@ impl EconomySession {
         laboratory: i64,
         before: GString,
         afters_json: GString,
-        method: GString,
+        action: GString,
     ) -> VarDictionary {
         research_response((|| {
             let lab = u64::try_from(laboratory).map_err(err)?;
-            let work = panel_work(&panel, &before, &afters_json)?;
+            let work = panel_work(&panel, &before, &afters_json, &action)?;
             let mut next = self.live()?.clone();
             next.ensure_research()?;
             let research = next
                 .research_work
                 .as_mut()
                 .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
-            let id = research.enqueue_panel(lab, work, method.to_string(), &mut next.economy)?;
+            let id = research.enqueue_panel(lab, work, &mut next.economy)?;
             next.validate()?;
             let view = research_view(&next)?;
             let job = next
@@ -716,6 +743,7 @@ mod tests {
             bench: 1,
             specimens: vec![specimen],
             samples: Vec::new(),
+            sample: None,
             operations: ops,
             purpose: String::new(),
             method: "standing".into(),

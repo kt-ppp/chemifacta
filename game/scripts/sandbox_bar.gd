@@ -238,6 +238,11 @@ func _refresh_research() -> void:
 	var running := int(research.get("running_count", 0))
 	var waiting := int(research.get("waiting_count", 0))
 	research_button.text = tr("research_work.bar.idle") if running + waiting == 0 else tr("research_work.bar.status") % [running, waiting]
+	research_button.tooltip_text = ""
+	# RT1b-3: with the arrears notice the bar keeps 1280 px with the short form.
+	if _arrears.visible:
+		research_button.text = tr("research_work.bar.short") % [running, waiting]
+		research_button.tooltip_text = tr("research_work.bar.tooltip") % [running, waiting]
 	var lines: Array = source.get("research_notices")
 	if lines != null and not lines.is_empty():
 		_show_notices(lines.duplicate())

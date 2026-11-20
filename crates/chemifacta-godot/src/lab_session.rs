@@ -54,6 +54,48 @@ impl Session {
         })
     }
 
+    /// RT1b-3: what a research specimen keeps of this bench, to be shown
+    /// again on any bench (`from_specimen`).
+    pub(crate) fn host(&self) -> String {
+        serde_json::json!({"scenario": self.scenario.id, "seed": self.seed,
+            "setup_steps": self.setup_steps, "transfer_volumes_ml": self.transfer_volumes_ml})
+        .to_string()
+    }
+
+    /// The bench of a research specimen, rebuilt from its record and `host`
+    /// (every step re-executed and compared; the transfer volumes the player
+    /// sees are measured again for the steps the research work added).
+    pub(crate) fn from_specimen(host: &str, record: &ExperimentRecord) -> Result<Self, LabError> {
+        #[derive(Deserialize)]
+        struct Host {
+            scenario: String,
+            seed: u64,
+            setup_steps: usize,
+            transfer_volumes_ml: Vec<Option<f64>>,
+        }
+        let host: Host =
+            serde_json::from_str(host).map_err(|_| LabError::Invalid("specimen host".into()))?;
+        let scenario = scenario::load(&host.scenario)?;
+        let known = host.setup_steps + host.transfer_volumes_ml.len();
+        if known > record.steps.len() || host.seed != record.seed {
+            return Err(LabError::Invalid("specimen host".into()));
+        }
+        let mut session = Self {
+            lab: Lab::replay_prefix(record, known)?,
+            seed: host.seed,
+            scenario,
+            transfer_volumes_ml: host.transfer_volumes_ml,
+            setup_steps: host.setup_steps,
+        };
+        for step in &record.steps[known..] {
+            session.execute(step.operation.clone())?;
+        }
+        if session.lab.record() != *record {
+            return Err(LabError::Replay("specimen bench".into()));
+        }
+        Ok(session)
+    }
+
     fn replay(file: ReplayFile) -> Result<Self, LabError> {
         if file.format != "chemifacta-m5-replay-v1"
             || file.operations.len() > MAX_STEPS
@@ -532,6 +574,17 @@ impl LabSession {
 
     /// Move physical custody to RT1 after its complete candidate validates:
     /// the session stays only as the screen's mirror of the specimen.
+    /// The session's description of its bench, for research custody.
+    pub(crate) fn research_host(&self) -> Option<String> {
+        self.session.as_ref().map(Session::host)
+    }
+
+    /// Show a research specimen's bench (a read-only copy).
+    pub(crate) fn show_specimen(&mut self, specimen: u64, session: Session) {
+        self.session = Some(session);
+        self.view_of = Some(specimen);
+    }
+
     pub(crate) fn release_to_research(&mut self, specimen: u64) {
         self.view_of = Some(specimen);
     }

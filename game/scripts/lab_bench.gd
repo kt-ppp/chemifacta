@@ -212,7 +212,8 @@ func _build_ui() -> void:
 	status_row.add_child(error_label)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 16)
+	# RT1b-3: with the draft column the vessel cards keep two readable columns.
+	body.add_theme_constant_override("separation", 12 if _research_layout() else 16)
 	shell.add_child(body)
 	_build_library(body)
 	_build_bench(body)
@@ -260,7 +261,7 @@ func _build_header(parent: Control) -> void:
 
 
 func _build_library(parent: Control) -> void:
-	var content := _panel(parent, tr("lab_bench.build_library.content"), 232)
+	var content := _panel(parent, tr("lab_bench.build_library.content"), 210 if _research_layout() else 232)
 	content.add_child(_label(tr("lab_bench.build_library.label"), "NoteLabel"))
 	var scroll := _scroll(content)
 	scroll.name = "ReagentShelfScroll"
@@ -306,7 +307,7 @@ func _build_bench(parent: Control) -> void:
 
 
 func _build_operations(parent: Control) -> void:
-	var content := _panel(parent, tr("lab_bench.build_operations.content"), 344)
+	var content := _panel(parent, tr("lab_bench.build_operations.content"), 330 if _research_layout() else 344)
 	content.add_theme_constant_override("separation", 4)
 	var heading: Label = content.get_child(0)
 	_selected_label = heading
@@ -703,7 +704,7 @@ func _render_cards() -> void:
 		header.add_child(title)
 		var sketch := VesselSketch.new()
 		sketch.data = vessel
-		sketch.custom_minimum_size = Vector2(80, 60)
+		sketch.custom_minimum_size = Vector2(64 if _research_layout() else 80, 60)
 		sketch.solid_color = _color(str(vessel.get("appearance_color", "Unspecified")))
 		var middle := HBoxContainer.new()
 		rows.add_child(middle)
@@ -719,7 +720,7 @@ func _render_cards() -> void:
 		if vessel.get("bath_k") != null:
 			bath = tr("lab_bench.render_cards.bath_2") % (float(vessel.bath_k) - 273.15)
 		var heating := _label("%s ／ %.0f W" % [bath, _clean_zero(float(vessel.get("heater_w", 0)))], "MonoLabel")
-		heating.add_theme_font_size_override("font_size", 12)
+		heating.add_theme_font_size_override("font_size", 11 if _research_layout() else 12)
 		values.add_child(heating)
 		var appearance_text := str(vessel.get("appearance", tr("lab_bench.render_cards.appearance_text")))
 		var appearance_color := str(vessel.get("appearance_color", "Unspecified"))
@@ -1362,6 +1363,11 @@ func _clear(parent: Node) -> void:
 # day the work starts. The bench shows the specimen as the last finished
 # work left it (never a prediction).
 
+## The research layout (draft column) of the sandbox bench.
+func _research_layout() -> bool:
+	return SandboxWorkspace.active and SandboxWorkspace.research_time
+
+
 func research_mode() -> bool:
 	return SandboxWorkspace.active and SandboxWorkspace.research_time and session != null and session.has_method("research_specimen")
 
@@ -1370,17 +1376,17 @@ func _build_research_header(row: HBoxContainer) -> void:
 	row.add_child(_label(tr("research_work.bench.laboratory"), "NoteLabel"))
 	_lab_choice = OptionButton.new()
 	_lab_choice.name = "ResearchLaboratory"
-	_lab_choice.item_selected.connect(func(_index: int): _render_research())
+	_lab_choice.item_selected.connect(func(_index: int): _show_bench())
 	row.add_child(_lab_choice)
 	row.add_child(_label(tr("research_work.bench.bench"), "NoteLabel"))
 	_bench_choice = OptionButton.new()
 	_bench_choice.name = "ResearchBench"
-	_bench_choice.item_selected.connect(func(_index: int): _render_research(); _update_estimate())
+	_bench_choice.item_selected.connect(func(_index: int): _show_bench())
 	row.add_child(_bench_choice)
 
 
 func _build_draft(parent: Control) -> void:
-	var content := _panel(parent, tr("research_work.draft.title"), 300)
+	var content := _panel(parent, tr("research_work.draft.title"), 240)
 	content.name = "ResearchDraft"
 	content.add_theme_constant_override("separation", 4)
 	_bench_state = _wrapped("", "NoteLabel")
@@ -1497,8 +1503,12 @@ func draft_sample_choices() -> Array:
 
 func _draft_payload() -> Dictionary:
 	var samples: Array = draft_sample_choices().slice(0, int(_samples.value)) if _samples != null else []
-	return {"laboratory": selected_laboratory(), "bench": selected_bench(), "samples": samples if samples.size() > 1 else [],
-		"operations": draft, "purpose": "", "method": _operation_text(draft[0]) if not draft.is_empty() else ""}
+	var choices := draft_sample_choices()
+	var payload := {"laboratory": selected_laboratory(), "bench": selected_bench(), "samples": samples if samples.size() > 1 else [],
+		"operations": draft, "purpose": "", "method": ""}
+	if samples.size() <= 1 and not choices.is_empty():
+		payload["sample"] = choices[0]
+	return payload
 
 
 func _update_estimate() -> void:
@@ -1509,7 +1519,7 @@ func _update_estimate() -> void:
 	_estimate_note.visible = false
 	if draft.is_empty() or not research_mode():
 		return
-	var estimate := SandboxWorkspace.research_estimate(_draft_payload())
+	var estimate := SandboxWorkspace.research_estimate(_draft_payload(), session)
 	if not estimate.get("ok", false):
 		_estimate_total.text = ResearchJobs.refusal_text(estimate)
 		return
@@ -1525,7 +1535,7 @@ func _update_estimate() -> void:
 func request_draft() -> Dictionary:
 	if draft.is_empty():
 		return {"ok": false}
-	var result := SandboxWorkspace.research_enqueue(_draft_payload())
+	var result := SandboxWorkspace.research_enqueue(_draft_payload(), session)
 	if not result.get("ok", false):
 		_show_error(ResearchJobs.refusal_text(result))
 		return result
@@ -1600,6 +1610,21 @@ func _clear_research_bench() -> void:
 	if not result.get("ok", false):
 		_show_error(ResearchJobs.refusal_text(result))
 	_render_research()
+
+
+## RT1b-3: show the chosen bench: its specimen (a read-only copy), or the
+## bench session still holding material, or a fresh bench for an empty one.
+func _show_bench() -> void:
+	if not research_mode():
+		return
+	var chosen := NotebookWorkspace.bench_session(selected_laboratory(), selected_bench())
+	if chosen != null and chosen != session:
+		session = chosen
+		draft.clear()
+		_render_draft()
+		_expanded_log.clear()
+	refresh_state()
+	_update_estimate()
 
 
 func _transport_specimen() -> void:

@@ -9,6 +9,38 @@
 /// RT1b-2: the specimen of a research job's record, 「試料 {番号}」 (the
 /// number follows the prefix).
 pub const WORK_SPECIMEN: &str = "試料 ";
+/// RT1b-3 (rt1c-screens.md 追加 2): the names of research work, stored as
+/// these originals (specimen, counts, panel and action keys), never as the
+/// shown sentence. `{sample}` is a `WORK_SPECIMEN` name.
+pub const WORK_BENCH_NAME: &str = "{sample} の実験（{operations} 操作）";
+pub const WORK_BENCH_NAME_MANY: &str = "{sample} ほか {others} 試料の実験（{operations} 操作）";
+/// `{panel}` and `{action}` are keys (e.g. `recovery`, `distill`).
+pub const WORK_PANEL_NAME: &str = "{panel}：{action}";
+
+/// The stored name of bench work on `specimen` with `samples` sample vessels.
+pub fn work_bench_name(specimen: u64, samples: usize, operations: usize) -> String {
+    let sample = format!("{WORK_SPECIMEN}{specimen}");
+    if samples > 1 {
+        chemifacta_core::saved_text::fill(
+            WORK_BENCH_NAME_MANY,
+            &[
+                ("sample", &sample),
+                ("others", &(samples - 1).to_string()),
+                ("operations", &operations.to_string()),
+            ],
+        )
+    } else {
+        chemifacta_core::saved_text::fill(
+            WORK_BENCH_NAME,
+            &[("sample", &sample), ("operations", &operations.to_string())],
+        )
+    }
+}
+
+/// The stored name of tool-panel work.
+pub fn work_panel_name(panel: &str, action: &str) -> String {
+    chemifacta_core::saved_text::fill(WORK_PANEL_NAME, &[("panel", panel), ("action", action)])
+}
 
 pub const RATIONALE_TOWER: &str = "試験塔の入口と出口の濃度から性能を求めた";
 pub const RATIONALE_TITRATION: &str = "吸収液を逆滴定して回収率を測った";

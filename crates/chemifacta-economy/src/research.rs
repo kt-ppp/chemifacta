@@ -84,11 +84,10 @@ impl ResearchRuntime {
         &mut self,
         laboratory: LaboratoryId,
         work: PanelWork,
-        method: String,
         economy: &mut Economy,
     ) -> Result<JobId> {
         self.transaction(economy, |state, account| {
-            let id = state.enqueue_panel(laboratory, work, String::new(), method)?;
+            let id = state.enqueue_panel(laboratory, work, String::new())?;
             state.start_ready(account)?;
             Ok(id)
         })

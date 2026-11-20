@@ -34,6 +34,9 @@ pub struct PanelWork {
     pub before: String,
     /// Boundaries where the work can stop; the last is the whole work.
     pub checkpoints: Vec<Checkpoint>,
+    /// The action's key (e.g. `distill`), for the work's name.
+    #[serde(default)]
+    pub action: String,
 }
 
 /// A finished (or stopped) panel job's result waiting to be handed back.
@@ -132,6 +135,11 @@ impl PanelWork {
     pub(super) fn validate(&self) -> Result<()> {
         require(
             PANELS.contains(&self.panel.as_str())
+                && self.action.len() <= 32
+                && self
+                    .action
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c == '_')
                 && self.before.len() <= MAXIMUM_PANEL_BYTES
                 && !self.checkpoints.is_empty()
                 && self.checkpoints.len() <= 64

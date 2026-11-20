@@ -333,7 +333,7 @@ func absorber_conditions() -> Dictionary:
 
 func burn() -> Dictionary:
 	if Work.active():
-		return _work(_burn_action, tr("sulfuric_panel.burn"))
+		return _work(_burn_action, "burn")
 	return accept(_burn_action())
 
 func _burn_action() -> Dictionary:
@@ -341,7 +341,7 @@ func _burn_action() -> Dictionary:
 
 func test_precipitate() -> Dictionary:
 	if Work.active():
-		return _work(func(): return session.test_precipitate(), tr("sulfuric_panel.add_acid"))
+		return _work(func(): return session.test_precipitate(), "test_precipitate")
 	return accept(session.test_precipitate())
 
 func titrate() -> Dictionary:
@@ -356,7 +356,7 @@ func record_lab() -> Dictionary:
 
 func run_pilot() -> Dictionary:
 	if Work.active():
-		return _work(_pilot_action, tr("recovery_panel.ready.run_pilot"), int(work_days.value))
+		return _work(_pilot_action, "pilot", int(work_days.value))
 	return accept(_pilot_action())
 
 func _pilot_action() -> Dictionary:
@@ -368,7 +368,7 @@ func record_pilot() -> Dictionary:
 func run_absorber_test() -> Dictionary:
 	var action := func(): return session.run_absorber_test(JSON.stringify(absorber_conditions()), int(NotebookWorkspace.day))
 	if Work.active():
-		return _work(action, tr("sulfuric_panel.tab_absorber"))
+		return _work(action, "absorber_test")
 	return accept(action.call())
 
 ## RT1b-2: the experiment is requested as research work; its result arrives

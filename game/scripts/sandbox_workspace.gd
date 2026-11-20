@@ -431,9 +431,9 @@ func research_command(command: String, laboratory: int, target: int, position: i
 
 
 ## The bench's specimen in research custody (moving it there first).
-func research_specimen() -> Dictionary:
+func research_specimen(lab: RefCounted = null) -> Dictionary:
 	NotebookWorkspace.ensure_sessions()
-	var lab: RefCounted = NotebookWorkspace.lab
+	if lab == null: lab = NotebookWorkspace.lab
 	if lab == null: return {"ok": false}
 	var current := int(lab.research_specimen())
 	if current > 0: return {"ok": true, "specimen": current}
@@ -441,24 +441,24 @@ func research_specimen() -> Dictionary:
 
 
 ## The draft with the bench's specimen (sample vessels given in `samples`).
-func _bench_draft(draft: Dictionary) -> Dictionary:
-	var specimen := research_specimen()
+func _bench_draft(draft: Dictionary, lab: RefCounted = null) -> Dictionary:
+	var specimen := research_specimen(lab)
 	if not specimen.get("ok", false): return specimen
 	var complete := draft.duplicate(true)
 	complete["specimens"] = [int(specimen.specimen)]
 	return {"ok": true, "draft": complete}
 
 
-func research_estimate(draft: Dictionary) -> Dictionary:
+func research_estimate(draft: Dictionary, lab: RefCounted = null) -> Dictionary:
 	ensure_session()
-	var complete := _bench_draft(draft)
+	var complete := _bench_draft(draft, lab)
 	if not complete.get("ok", false): return complete
 	return session.research_estimate(JSON.stringify(complete.draft))
 
 
-func research_enqueue(draft: Dictionary) -> Dictionary:
+func research_enqueue(draft: Dictionary, lab: RefCounted = null) -> Dictionary:
 	ensure_session()
-	var complete := _bench_draft(draft)
+	var complete := _bench_draft(draft, lab)
 	if not complete.get("ok", false): return complete
 	var result: Dictionary = session.research_enqueue(JSON.stringify(complete.draft))
 	if result.get("ok", false):
@@ -493,9 +493,9 @@ func research_estimate_panel(panel: String, before: String, stages: Array) -> Di
 	return session.research_estimate_panel(panel, 1, before, JSON.stringify(stages))
 
 
-func research_request_panel(panel: String, before: String, stages: Array, method: String) -> Dictionary:
+func research_request_panel(panel: String, before: String, stages: Array, action: String) -> Dictionary:
 	ensure_session()
-	var result: Dictionary = session.research_request_panel(panel, 1, before, JSON.stringify(stages), method)
+	var result: Dictionary = session.research_request_panel(panel, 1, before, JSON.stringify(stages), action)
 	if result.get("ok", false):
 		research_after()
 	changed.emit()
@@ -518,6 +518,12 @@ func research_after() -> Dictionary:
 	if not published.get("ok", false): return published
 	var synced: Dictionary = session.research_sync_view(NotebookWorkspace.lab)
 	if not synced.get("ok", false): return synced
+	# RT1b-3: the other benches' copies show their finished work too.
+	for key: String in NotebookWorkspace.bench_views.keys():
+		var view: RefCounted = NotebookWorkspace.bench_views[key]
+		if int(view.research_specimen()) > 0:
+			var shown: Dictionary = session.research_sync_view(view)
+			if not shown.get("ok", false): NotebookWorkspace.bench_views.erase(key)
 	for panel: String in PANELS:
 		var delivery: Dictionary = session.research_delivery(panel)
 		if int(delivery.get("job", 0)) == 0: continue

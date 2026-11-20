@@ -19,6 +19,10 @@ var active_sample := 0
 var day := 1
 ## RT1b-2: a record the notebook screen opens on (from the research window).
 var focus_record := 0
+## RT1b-3: the bench screen's sessions of the other benches ("lab:bench" ->
+## LabSession): read-only copies of their specimens, or a fresh bench for an
+## empty one. Not saved (rebuilt from research custody).
+var bench_views: Dictionary = {}
 
 
 func ensure_sessions() -> void:
@@ -89,6 +93,37 @@ func start_free() -> void:
 	active_sample = 0
 	day = 1
 	ensure_sessions()
+
+
+## The session the bench screen shows for `laboratory`'s bench `bench`.
+func bench_session(laboratory: int, bench: int) -> RefCounted:
+	ensure_sessions()
+	var research: Dictionary = SandboxWorkspace.research_state()
+	if not research.get("ok", false):
+		return lab
+	var specimen := 0
+	for item: Dictionary in research.get("laboratories", []):
+		if int(item.id) == laboratory:
+			var listed: Array = item.benches.get(str(bench), {}).get("specimens", [])
+			specimen = int(listed[0]) if not listed.is_empty() else 0
+	var main := int(lab.research_specimen())
+	if specimen > 0 and specimen == main:
+		return lab
+	if specimen == 0 and main == 0 and laboratory == 1 and bench == 1:
+		return lab
+	var key := "%d:%d" % [laboratory, bench]
+	var cached: RefCounted = bench_views.get(key)
+	if cached != null and int(cached.research_specimen()) == specimen and (specimen > 0 or cached.get_player_state().get("ok", true)):
+		return cached
+	var view: RefCounted = ClassDB.instantiate("LabSession")
+	if specimen > 0:
+		var shown: Dictionary = SandboxWorkspace.session.research_view_into(view, specimen)
+		if not shown.get("ok", false):
+			return lab
+	else:
+		view.load_scenario("sandbox-lab-v1", 12345)
+	bench_views[key] = view
+	return view
 
 
 func is_challenge() -> bool:

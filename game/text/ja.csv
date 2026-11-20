@@ -2318,3 +2318,14 @@ research_work.notebook.cancelled,途中で取り消しました（ここまで�
 research_work.notebook.entry,"#%03d  %s
 %s
 %s ／ 操作 %d 回"
+research_work.job.bench_name,%s の実験（%d 操作）
+research_work.job.bench_name_many,%s ほか %d 試料の実験（%d 操作）
+research_work.job.panel_name,%s：%s
+research_work.refusal.panel_busy,この画面の作業が終わるまで、次の実験は依頼できません。
+research_work.refusal.specimen_busy,作業に使っている試料は片付けられません。
+research_work.panel.estimate_minimum,見込み：%s 以上（第 %d 日以降に結果）　材料 約 %s 銀
+research_work.bar.short,研究 %d／%d
+research_work.bar.tooltip,作業中 %d 件、待ち %d 件。押すと研究所の作業を開きます。
+saved_text.research.bench_name,{sample} の実験（{operations} 操作）
+saved_text.research.bench_name_many,{sample} ほか {others} 試料の実験（{operations} 操作）
+saved_text.research.panel_name,{panel}：{action}

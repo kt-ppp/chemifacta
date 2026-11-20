@@ -414,7 +414,7 @@ func _design_changed() -> void:
 
 func run_test_tower() -> Dictionary:
 	if Work.active():
-		return _work("recovery", session, _test_tower_action, tr("recovery_panel.ready.label"))
+		return _work("recovery", session, _test_tower_action, "test_tower")
 	return accept(_test_tower_action())
 
 func _test_tower_action() -> Dictionary:
@@ -428,7 +428,7 @@ func apply_conditions() -> Dictionary:
 
 func distill() -> Dictionary:
 	if Work.active():
-		return _work("recovery", session, _distill_action, tr("recovery_panel.ready.button_3"))
+		return _work("recovery", session, _distill_action, "distill")
 	return accept(_distill_action())
 
 func _distill_action() -> Dictionary:
@@ -461,7 +461,7 @@ func link_evidence() -> Dictionary:
 
 func run_pilot() -> Dictionary:
 	if Work.active():
-		return _work(_work_key(), active(), _pilot_action, tr("recovery_panel.ready.run_pilot"), int(work_days.value))
+		return _work(_work_key(), active(), _pilot_action, "pilot", int(work_days.value))
 	return accept(_pilot_action())
 
 func _pilot_action() -> Dictionary:
@@ -478,19 +478,19 @@ func new_bench() -> Dictionary:
 func distill_without_lime() -> Dictionary:
 	var action := func(): return preheater.distill_without_lime(JSON.stringify(conditions()), "free", gas_wash.button_pressed)
 	if Work.active():
-		return _work("preheater", preheater, action, tr("recovery_panel.preheater.distill_without_lime"))
+		return _work("preheater", preheater, action, "distill_without_lime")
 	return accept(action.call())
 
 func distill_with_lime() -> Dictionary:
 	var action := func(): return preheater.distill_with_lime(JSON.stringify(conditions()), "fixed", gas_wash.button_pressed, lime_amount.value)
-	var response: Dictionary = _work("preheater", preheater, action, tr("recovery_panel.preheater.distill_with_lime")) if Work.active() else accept(action.call())
+	var response: Dictionary = _work("preheater", preheater, action, "distill_with_lime") if Work.active() else accept(action.call())
 	# The lime stays in the flask: the next distillation continues with none added.
 	if response.get("ok", false): lime_amount.value = 0
 	return response
 
 func weigh_precipitate() -> Dictionary:
 	if Work.active():
-		return _work("preheater", preheater, func(): return preheater.weigh_precipitate(), tr("recovery_panel.preheater.weigh_precipitate"))
+		return _work("preheater", preheater, func(): return preheater.weigh_precipitate(), "weigh_precipitate")
 	return accept(preheater.weigh_precipitate())
 
 ## RT1b-2: the experiment is requested as research work; its result arrives

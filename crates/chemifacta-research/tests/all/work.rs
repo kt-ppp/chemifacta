@@ -131,6 +131,7 @@ fn draft(lab: LaboratoryId, bench: u32, specimens: Vec<u64>, ops: Vec<Operation>
         bench,
         specimens,
         samples: Vec::new(),
+        sample: None,
         operations: ops,
         purpose: "comparison".into(),
         method: "dilution".into(),
@@ -681,9 +682,9 @@ fn draft_limits_and_backend_operations_are_refused() {
     ] {
         assert!(s.enqueue(bad).is_err());
     }
-    let mut unnamed = draft(1, 1, vec![a], vec![weigh()]);
-    unnamed.method = " ".into();
-    assert!(s.enqueue(unnamed).is_err());
+    let mut long = draft(1, 1, vec![a], vec![weigh()]);
+    long.method = "x".repeat(1025);
+    assert!(s.enqueue(long).is_err());
     assert!(s.jobs().is_empty());
 }
 
@@ -881,6 +882,8 @@ fn the_same_procedure_on_sample_vessels_shares_the_bench_time() {
     ];
     let mut d = draft(1, 1, vec![a], block.clone());
     d.samples = vec!["unknown-a".into(), "unknown-b".into()];
+    // No method of its own: the record is named by the stored original.
+    d.method = String::new();
     let mut one = draft(1, 1, vec![a], block.clone());
     one.samples = vec!["unknown-a".into()];
     let single = s.estimate(&one).unwrap();
@@ -905,6 +908,17 @@ fn the_same_procedure_on_sample_vessels_shares_the_bench_time() {
         .collect();
     assert_eq!(evaporated, vec!["unknown-a", "unknown-b"]);
     assert_eq!(s.jobs()[&job].completed_operations, 6);
+    assert_eq!(
+        serde_json::to_value(s.jobs()[&job].player_view().name).unwrap(),
+        serde_json::json!({"kind": "bench", "specimen": a, "sample": "unknown-a",
+            "samples": 2, "operations": 3})
+    );
+    let mut notebook = Notebook::default();
+    let ids = s.publish(&mut notebook).unwrap();
+    assert_eq!(
+        notebook.record(ids[0]).unwrap().metadata.method,
+        format!("試料 {a} ほか 1 試料の実験（3 操作）")
+    );
     s.validate_deep().unwrap();
     // A step on the whole bench cannot be repeated per sample.
     d.operations.push(Operation::Advance { seconds: 60.0 });
@@ -940,22 +954,18 @@ fn panel_work_is_hidden_until_it_has_physically_finished() {
                 after: after.clone(),
             },
         ],
+        action: "distill".into(),
     };
     let estimate = s.estimate_panel(1, &work).unwrap();
     assert!(estimate.minimum); // the evaporation's time is not known before
-    let job = s
-        .enqueue_panel(1, work.clone(), String::new(), "distill".into())
-        .unwrap();
+    let job = s.enqueue_panel(1, work.clone(), String::new()).unwrap();
     s.start_ready(&mut purse).unwrap();
     s.validate().unwrap();
     assert_eq!(s.jobs()[&job].status, JobStatus::Running);
     assert_eq!(s.jobs()[&job].player_view().bench, 1);
     assert_eq!(s.panel_pending("recovery"), Some(job));
     // One unfinished panel job at a time.
-    assert!(
-        s.enqueue_panel(1, work.clone(), String::new(), "again".into())
-            .is_err()
-    );
+    assert!(s.enqueue_panel(1, work.clone(), String::new()).is_err());
     let t = s.jobs()[&job].timing.clone().unwrap();
     assert!(t.physical_seconds > 86_400.0);
     assert!(s.delivery("recovery").is_none());
@@ -968,12 +978,21 @@ fn panel_work_is_hidden_until_it_has_physically_finished() {
     assert_eq!(delivery.before, before);
     assert!(!delivery.cancelled);
     s.validate_deep().unwrap();
+    // The observations reach the notebook by themselves, named by keys.
+    assert_eq!(s.outbox().len(), 1);
+    let mut notebook = Notebook::default();
+    let ids = s.publish(&mut notebook).unwrap();
+    let record = notebook.record(ids[0]).unwrap();
+    assert_eq!(record.metadata.method, "recovery：distill");
+    assert_eq!(record.steps.len(), 2);
+    assert_eq!(
+        serde_json::to_value(s.jobs()[&job].player_view().name).unwrap(),
+        serde_json::json!({"kind": "panel", "panel": "recovery", "action": "distill"})
+    );
     s.confirm_delivery(job).unwrap();
     assert!(s.panel_pending("recovery").is_none());
     // Cancelled before it begins: nothing to hand back, materials stored.
-    let next = s
-        .enqueue_panel(1, work, String::new(), "distill".into())
-        .unwrap();
+    let next = s.enqueue_panel(1, work, String::new()).unwrap();
     s.start_ready(&mut purse).unwrap();
     s.cancel(next).unwrap();
     let delivery = s.delivery("recovery").unwrap().clone();

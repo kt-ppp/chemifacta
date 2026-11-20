@@ -250,6 +250,15 @@ func research_work() -> void:
 	bench._reset_experiment()
 	await frames()
 	check(bench.find_child("ResearchDraft", true, false) != null and bench.find_child("ResearchBench", true, false) != null, "RT1 bench has the draft and the bench choice")
+	# RT1b-3: the vessel cards' numbers fit in their cards beside the draft.
+	var fits := true
+	for card: Node in bench._cards.get_children():
+		for label: Node in card.find_children("*", "Label", true, false):
+			var shown := label as Label
+			if shown.size.x + 0.5 < shown.get_minimum_size().x or shown.get_global_rect().end.x > (card as Control).get_global_rect().end.x + 0.5:
+				fits = false
+				print("S RT1 card ", card.name, " ", shown.text.left(16), " w=", shown.size.x, " min=", shown.get_minimum_size().x, " end=", shown.get_global_rect().end.x, " card end=", (card as Control).get_global_rect().end.x)
+	check(fits, "RT1 vessel card numbers are not cut off")
 	var state_before: Dictionary = bench.player_state.duplicate(true)
 	for operation: Dictionary in [{"Mix": {"vessel": "unknown-a"}}, {"Evaporate": {"vessel": "unknown-a", "water_kg": 0.905}}, {"Filter": {"from": "unknown-a", "filtrate": "filtrate", "paper": "gypsum-paper"}}]:
 		check(bench.perform(operation).get("draft", false), "RT1 operation goes into the draft")
@@ -273,6 +282,15 @@ func research_work() -> void:
 	var window: Node = current_scene.get_node_or_null("ResearchJobsLayer")
 	check(window != null and window.find_child("ResearchJob_%d" % int(job.id), true, false) != null, "RT1 research window lists the job")
 	check(window.find_child("ResearchLab_1", true, false).text.contains("230"), "RT1 research window shows the daily wage")
+	var sample_label := ""
+	for vessel: Dictionary in bench.player_state.vessels:
+		if str(vessel.id) == "unknown-a": sample_label = str(vessel.label)
+	check(window.find_child("ResearchJob_%d" % int(job.id), true, false).get_child(0).get_child(0).text.begins_with(tr("research_work.job.bench_name_many") % [sample_label, 1, 3]), "RT1 the job is named by its sample and steps")
+	bar._arrears.visible = true
+	bar._refresh_research()
+	check(bar.research_button.text == tr("research_work.bar.short") % [1, 0] and bar.research_button.tooltip_text == tr("research_work.bar.tooltip") % [1, 0], "RT1 short research status beside the arrears")
+	bar._arrears.visible = false
+	bar._refresh_research()
 	window.close()
 	var day := int(sandbox.state().day)
 	check(sandbox.advance_days(int(job.expected_day) - day).get("ok", false), "RT1 days pass")
@@ -284,6 +302,18 @@ func research_work() -> void:
 		if int(item.metadata.id) == record_id: record = item
 	check(SavedText.display(record.get("metadata", {}).get("aliquot", "")) == tr("saved_text.research.specimen") % 1 and record.steps.size() == 6, "RT1 the record holds both samples' steps")
 	check(bench.player_state.vessels != state_before.vessels, "RT1 the bench shows the finished work")
+	# RT1b-3: the second bench is usable from the screen: a bench of its own.
+	bench._bench_choice.select(1)
+	bench._show_bench()
+	check(bench.session != workspace.lab and int(bench.session.research_specimen()) == 0 and not bench.player_state.vessels.is_empty(), "RT1 the second bench shows its own bench")
+	check(bench.perform({"Mix": {"vessel": "unknown-c"}}).get("draft", false), "RT1 a draft on the second bench")
+	await capture("second-bench")
+	check(bench.request_draft().get("ok", false), "RT1 work requested on the second bench")
+	var second: Dictionary = sandbox.research_state().jobs.back()
+	check(int(second.bench) == 2 and str(second.status) == "running", "RT1 the second bench works at the same time")
+	bench._bench_choice.select(0)
+	bench._show_bench()
+	check(bench.session == workspace.lab, "RT1 back to the first bench")
 	var wages := false
 	for entry: Dictionary in sandbox.state().ledger:
 		if SavedText.ledger(entry.description) == tr("saved_text.ledger.researcher_wages"): wages = true

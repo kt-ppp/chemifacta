@@ -264,6 +264,10 @@ struct Specimen {
     /// The complete replay (custody). While a job runs this stays the state
     /// at its start; it advances only when the job settles.
     artifact: ExperimentRecord,
+    /// RT1b-3: the host's description of the bench the specimen came from
+    /// (opaque here), to show it again on any bench.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    host: Option<String>,
 }
 
 /// Where a specimen is (no chemistry).
@@ -293,6 +297,9 @@ pub struct JobDraft {
     /// each other gets it with the first's name replaced by its own.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub samples: Vec<String>,
+    /// The sample vessel a one-sample procedure is written for (its name).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample: Option<String>,
     pub operations: Vec<Operation>,
     pub purpose: String,
     pub method: String,
@@ -514,6 +521,10 @@ impl WorkState {
             .filter_map(|&id| self.specimen_view(id))
             .collect()
     }
+    /// The host's description of the specimen's bench (see `Specimen`).
+    pub fn specimen_host(&self, id: SpecimenId) -> Option<&str> {
+        self.specimens.get(&id).and_then(|s| s.host.as_deref())
+    }
     /// Backend only (custody artifact with hidden chemistry).
     pub fn specimen_record(&self, id: SpecimenId) -> Option<&ExperimentRecord> {
         self.specimens.get(&id).map(|s| &s.artifact)
@@ -607,6 +618,19 @@ impl WorkState {
     /// Take custody of a specimen (its complete replay) stored in `region`.
     /// The caller moves, never copies, the material.
     pub fn deposit(&mut self, region: u32, artifact: ExperimentRecord) -> Result<SpecimenId> {
+        self.deposit_hosted(region, artifact, None)
+    }
+    /// `deposit` with the host's description of the bench (see `Specimen`).
+    pub fn deposit_hosted(
+        &mut self,
+        region: u32,
+        artifact: ExperimentRecord,
+        host: Option<String>,
+    ) -> Result<SpecimenId> {
+        require(
+            host.as_ref().is_none_or(|h| h.len() <= 1 << 20),
+            "specimen host description",
+        )?;
         require(
             region > 0 && self.specimens.len() < self.config.maximum_specimens,
             refusal::SPECIMEN_LIMIT,
@@ -621,6 +645,7 @@ impl WorkState {
                 bench: None,
                 transit: None,
                 artifact,
+                host,
             },
         );
         Ok(id)
@@ -744,10 +769,14 @@ impl WorkState {
                 && draft.operations.len() <= self.config.maximum_operations,
             refusal::PROCEDURE,
         )?;
+        // An empty method: the work's stored name (WORK_BENCH_NAME).
         require(
-            !draft.method.trim().is_empty()
-                && draft.method.len() <= 1024
-                && draft.purpose.len() <= 4096,
+            draft.method.len() <= 1024
+                && draft.purpose.len() <= 4096
+                && draft
+                    .sample
+                    .as_ref()
+                    .is_none_or(|s| !s.is_empty() && s.len() <= 64),
             refusal::DESCRIPTION,
         )
     }
@@ -797,16 +826,16 @@ impl WorkState {
         laboratory: LaboratoryId,
         work: PanelWork,
         purpose: String,
-        method: String,
     ) -> Result<JobId> {
         require(
             self.laboratories.contains_key(&laboratory),
             "missing laboratory",
         )?;
         require(
-            !method.trim().is_empty() && method.len() <= 1024 && purpose.len() <= 4096,
+            !work.action.is_empty() && purpose.len() <= 4096,
             refusal::DESCRIPTION,
         )?;
+        let method = crate::saved::work_panel_name(&work.panel, &work.action);
         require(
             self.panel_pending(&work.panel).is_none(),
             refusal::PANEL_BUSY,
@@ -817,6 +846,7 @@ impl WorkState {
             bench: 0,
             specimens: Vec::new(),
             samples: Vec::new(),
+            sample: None,
             operations: Vec::new(),
             purpose,
             method,
@@ -892,7 +922,7 @@ impl WorkState {
     /// prediction).
     pub fn bind_start_events(&mut self, mut reserve: impl FnMut() -> Result<u64>) -> Result<()> {
         for j in self.jobs.values_mut() {
-            if j.started_day.is_some() && j.start_event.is_none() && j.panel.is_none() {
+            if j.started_day.is_some() && j.start_event.is_none() {
                 j.start_event = Some(reserve()?);
             }
         }
@@ -1101,6 +1131,7 @@ impl WorkState {
             bench: 0,
             specimens: Vec::new(),
             samples: Vec::new(),
+            sample: None,
             operations: Vec::new(),
             purpose: String::new(),
             method: "estimate".into(),
@@ -1323,7 +1354,15 @@ impl WorkState {
                             second_of_day: 0,
                         },
                         purpose: draft.purpose.clone(),
-                        method: draft.method.clone(),
+                        method: if draft.method.trim().is_empty() {
+                            crate::saved::work_bench_name(
+                                *s,
+                                draft.samples.len().max(1),
+                                draft.operations.len(),
+                            )
+                        } else {
+                            draft.method.clone()
+                        },
                         // Stored original 「試料 {specimen}」 (saved_text.gd).
                         aliquot: format!("{}{s}", crate::saved::WORK_SPECIMEN),
                         conditions: BTreeMap::new(),
@@ -1375,8 +1414,52 @@ impl WorkState {
         let (consumed, _, _) = panel::usage(&steps, prefix, &self.config)?;
         let returned = materials::subtract(reserved, &consumed);
         let day = self.day;
-        let lab = self.jobs[&id].draft.laboratory;
-        let bench = self.jobs[&id].draft.bench;
+        let job = &self.jobs[&id];
+        let lab = job.draft.laboratory;
+        let bench = job.draft.bench;
+        let method = job.draft.method.clone();
+        let started = job.started_day.ok_or_else(|| error("start day"))?;
+        let start_event = job.start_event;
+        // RT1b-3: the observations reach the notebook on the day, like the
+        // bench's (one record per experiment the action carried out); the
+        // panel's own 「ノートに記録」 adds its study's notes.
+        let mut groups: Vec<(usize, Vec<NotebookStep>)> = Vec::new();
+        for s in &steps[..prefix.min(steps.len())] {
+            let step = NotebookStep {
+                operation: PlayerOperation::from(&s.step.operation),
+                report: s.step.result.player_view(),
+            };
+            match groups.last_mut() {
+                Some((record, list)) if *record == s.record => list.push(step),
+                _ => groups.push((s.record, vec![step])),
+            }
+        }
+        for (_, list) in groups {
+            let note = NotebookRecord::from_player_steps(
+                RecordMetadata {
+                    id: RecordId(0),
+                    date: GameDateTime {
+                        day: started,
+                        second_of_day: 0,
+                    },
+                    purpose: String::new(),
+                    method: method.clone(),
+                    aliquot: method.clone(),
+                    conditions: BTreeMap::new(),
+                    notes: String::new(),
+                },
+                list,
+            )?;
+            self.outbox.push(Outgoing {
+                job: id,
+                specimen: 0,
+                started_day: started,
+                completed_day: day,
+                cancelled: status == JobStatus::Cancelled,
+                start_event,
+                record: note,
+            });
+        }
         self.deliveries.push(Delivery {
             job: id,
             panel: work.panel.clone(),
@@ -1659,7 +1742,6 @@ impl WorkState {
             require(
                 o.job > 0
                     && o.job < self.next_job
-                    && o.specimen > 0
                     && o.specimen < self.next_specimen
                     && o.started_day > 0
                     && o.started_day <= o.completed_day
@@ -1733,7 +1815,6 @@ impl WorkState {
             id == j.id
                 && bench_ok
                 && n <= self.config.maximum_operations * self.config.instruments_per_bench as usize
-                && !d.method.trim().is_empty()
                 && d.method.len() <= 1024
                 && d.purpose.len() <= 4096
                 && j.queued_day > 0
@@ -1921,6 +2002,25 @@ pub struct JobView {
     /// The tool panel of panel work.
     pub panel: Option<String>,
     pub sample_count: usize,
+    /// What the screen names the work from (keys and numbers only).
+    pub name: JobName,
+}
+
+/// The parts of a work's name (rt1c-screens.md 追加 2); the screen words it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum JobName {
+    Bench {
+        specimen: SpecimenId,
+        /// The first sample vessel's name, if the procedure names one.
+        sample: Option<String>,
+        samples: usize,
+        operations: usize,
+    },
+    Panel {
+        panel: String,
+        action: String,
+    },
 }
 
 impl Job {
@@ -1946,6 +2046,23 @@ impl Job {
             records: self.records.clone(),
             panel: self.panel.as_ref().map(|w| w.panel.clone()),
             sample_count: self.draft.samples.len().max(1) * self.draft.specimens.len().max(1),
+            name: match &self.panel {
+                Some(w) => JobName::Panel {
+                    panel: w.panel.clone(),
+                    action: w.action.clone(),
+                },
+                None => JobName::Bench {
+                    specimen: self.draft.specimens.first().copied().unwrap_or(0),
+                    sample: self
+                        .draft
+                        .samples
+                        .first()
+                        .or(self.draft.sample.as_ref())
+                        .cloned(),
+                    samples: self.draft.samples.len().max(1),
+                    operations: self.draft.operations.len(),
+                },
+            },
         }
     }
     /// The materials set aside at the start (backend accounting).

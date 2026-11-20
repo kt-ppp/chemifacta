@@ -1,4 +1,5 @@
 extends SceneTree
+const SavedTextScript = preload("res://scripts/saved_text.gd")
 const T = preload("res://tests/text_check.gd")
 const Fixture = preload("res://tests/m14_fixture.gd")
 var checks := 0
@@ -181,6 +182,7 @@ func run() -> void:
 	sandbox.research_time = true
 	await screen("lab_bench", "lab")
 	var before_work: String = notes.ensure_recovery().export_json()
+	var records_before: int = notes.notebook.get_state().records.size()
 	panel.refresh()
 	check(not panel.work_estimate.text.is_empty(), "RT1 estimate above the experiment")
 	var requested: Dictionary = panel.distill()
@@ -193,5 +195,11 @@ func run() -> void:
 	check(sandbox.advance_days(int(pending.expected_day) - int(sandbox.state().day)).get("ok", false), "RT1 days pass")
 	panel.refresh()
 	check(notes.ensure_recovery().export_json() != before_work and not panel.distill_button.disabled, "RT1 the result arrives on its day and the panel is free")
+	# RT1b-3: the result is written into the notebook by itself.
+	var records: Array = notes.notebook.get_state().records
+	var expected: String = tr("research_work.job.panel_name") % [tr("facility.build_ui.button"), tr("recovery_panel.ready.button_3")]
+	var named := records.filter(func(r): return SavedTextScript.display(r.metadata.method) == expected)
+	if named.size() != 1: print("R1 RT1 records ", records_before, " -> ", records.size(), " methods ", records.map(func(r): return r.metadata.method).slice(-3))
+	check(records.size() > records_before and named.size() == 1, "RT1 the panel's result is recorded in the notebook")
 	print("R1 PASS %d checks" % checks if failures == 0 else "FAIL: R1 %d/%d" % [failures, checks])
 	quit(0 if failures == 0 else 1)
