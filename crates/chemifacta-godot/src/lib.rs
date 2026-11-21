@@ -9,6 +9,7 @@ use godot::prelude::*;
 mod background;
 mod challenge_session;
 mod economy_session;
+mod glass_session;
 mod industry_session;
 mod lab_session;
 mod metallurgy_session;

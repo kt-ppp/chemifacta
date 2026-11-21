@@ -344,6 +344,37 @@ pub enum Operation {
         water: String,
         water_kg: f64,
     },
+    /// CER1b-1: weigh part of a stock lot (sand, soda ash, limestone,
+    /// cullet) into the glass batch; the batch is made when empty.
+    AddToBatch {
+        from: String,
+        batch: String,
+        mass_kg: f64,
+    },
+    /// CER1b-1: melt the batch (or remelt a glass) in a crucible at a set
+    /// furnace temperature for a hold; CO2 and steam leave to the room.
+    MeltBatch {
+        batch: String,
+        melt: String,
+        settings: chemifacta_core::glass::model::MeltSettings,
+    },
+    /// CER1b-1: work the hot melt at a temperature (after cooling it from
+    /// the furnace); the piece goes to `piece`.
+    FormGlass {
+        melt: String,
+        piece: String,
+        temperature_k: f64,
+    },
+    /// CER1b-1: cool a hot melt or piece, annealed or in the open air.
+    AnnealGlass {
+        piece: String,
+        cooling: chemifacta_core::glass::model::Cooling,
+    },
+    /// CER1b-1: look at a melt or glass (state, colour, grains, bubbles,
+    /// shape, cracks); no composition.
+    ObserveGlass {
+        lot: String,
+    },
     /// MET1b-1 laboratory retort: coal carbonized by a tabulated program;
     /// products caught as separate lots.
     CarbonizeInRetort {
@@ -558,6 +589,8 @@ pub enum ObservationKind {
         color: Color,
         magnetic: bool,
     },
+    /// CER1b-1: what is seen of a melt or glass (no composition).
+    Glass(chemifacta_core::glass::model::Appearance),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -571,6 +604,8 @@ pub enum Warning {
     SulfuricAcid(Box<crate::sulfuric_acid::SulfuricEvaluation>),
     /// MET1b-1 backend truth (furnace, retort, digestion, ignition); redacted.
     Metallurgy(Box<crate::metallurgy::MetallurgyEvaluation>),
+    /// CER1b-1 backend truth (batch, melt, forming, annealing); redacted.
+    Glass(Box<crate::glass::GlassEvaluation>),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
     UncalibratedBrineCaloricProxy {
         missing_species: Vec<String>,

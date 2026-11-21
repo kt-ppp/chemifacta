@@ -7,6 +7,7 @@ mod brine_equilibrium;
 mod brine_partition;
 mod brine_purification;
 mod carbonization;
+mod cer1b1_glass;
 mod conservation;
 mod foundations;
 mod high_temperature;

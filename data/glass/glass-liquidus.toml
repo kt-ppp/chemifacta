@@ -1,0 +1,394 @@
+# CER1b-1 soda-lime glass liquidus (docs/process/CER1b-1.md, CER1a 3 and
+# decision 4, docs/design/cer1-ceramics.md decision 2).
+# Liquidus points of the system Na2O-CaO-SiO2; the liquidus between them is
+# interpolated linearly, triangle by triangle, only inside one primary-phase
+# field (as the slag liquidus of MET1d-2b). Outside every triangle, or with
+# too much of the other oxides, the batch is outside the measured range and
+# no value is made up.
+#
+# Source (ledger, data/ledger/met1d2b.toml): usgs-pp440l, Morey, G.W. (1964),
+# USGS Professional Paper 440-L. Table 3 p.L9 (Na2O-SiO2), Table 8 p.L16
+# (CaO-SiO2), Table 13 p.L33 (Na2O-CaO-SiO2, from Morey and Bowen 1925 and
+# Segnit 1953), Table 2 p.L2 and text p.L2-L3 (forms of silica), text p.L32
+# (the liquidus of a mixture of devitrite's composition), text p.L35-L36 (S
+# is where pseudowollastonite inverts to wollastonite; the boundary UTQP).
+#
+# `reading` says where a number comes from:
+# - "table": the printed table row (temperature and liquid composition).
+# - "text": a printed temperature, the composition from the compound's
+#   formula (atomic weights of the project's element table, rounded 0.01 %).
+# - "figure": the temperature is a printed transition temperature (the
+#   liquidus along a polymorph boundary equals the transition temperature);
+#   the composition is read from figure 20 (p.L32, a USGS drawing based on
+#   Morey and Bowen 1925 and Segnit 1953) on the page image at 300 dpi,
+#   calibrated on the triangle's edges and checked on the circles of
+#   Na2O.3CaO.6SiO2 and Na2O.2CaO.3SiO2 (within 5 px, about 0.25 wt %).
+#   [estimate: reading error about +/- 0.3 wt %]. The figure is not copied.
+#
+# Compositions are mass % of the liquid (Na2O, CaO, SiO2); temperatures are
+# printed degrees C (K = C + 273.15). Field codes: qz = quartz, tr =
+# tridymite, cr = cristobalite (the three silica fields), dev = devitrite
+# Na2O.3CaO.6SiO2, cs = CaO.SiO2 (pseudowollastonite above 1125 C,
+# wollastonite below), ns2 = Na2O.2SiO2, nc2s3 = Na2O.2CaO.3SiO2 (only its
+# part on the silica side of the join Na2O.2SiO2-Na2O.2CaO.3SiO2). A point
+# on a field boundary belongs to every field it bounds. Boundaries between
+# the points are straight [simplification: the printed boundaries curve].
+#
+# Not included: the fields of Na2O.SiO2, 2Na2O.CaO.3SiO2, Na2O.2CaO.2SiO2,
+# 3CaO.2SiO2 and the rest of Na2O.2CaO.3SiO2 (silica-poor or soda-rich
+# melts that are not glass batches), and the two-liquid region near the
+# CaO-SiO2 side (less than 2 % Na2O makes the two liquids miscible, p.L32;
+# its monotectic points are kept as liquidus points of the cristobalite
+# field [simplification]).
+#
+# The triangles are generated from the points by
+# tools/glass-liquidus-triangles.py (Delaunay triangulation of each field's
+# points in the ternary plane, kept where the centroid lies inside the
+# field's boundary polygon) and checked to cover each polygon exactly.
+schema_version = 1
+classification = "measured"
+
+[[sources]]
+id = "usgs-pp440l"
+
+# Binary Na2O-SiO2, PP440-L Table 3.
+[[points]]
+id = "bin_ns_ns2"
+locator = "Table 3 p.L9: Na2O.SiO2 + Na2O.2SiO2 = L"
+reading = "table"
+composition = [37.9, 0.0, 62.1]
+celsius = 837.0
+fields = ["ns2"]
+[[points]]
+id = "bin_ns2"
+locator = "Table 3 p.L9: Na2O.2SiO2 = L (congruent)"
+reading = "table"
+composition = [34.04, 0.0, 65.96]
+celsius = 874.0
+fields = ["ns2"]
+[[points]]
+id = "bin_ns2_qz"
+locator = "Table 3 p.L9: Na2O.2SiO2 + SiO2 (quartz) = L"
+reading = "table"
+composition = [25.8, 0.0, 74.2]
+celsius = 789.0
+fields = ["ns2", "qz"]
+
+# Binary CaO-SiO2, PP440-L Table 8.
+[[points]]
+id = "bin_cs_c3s2"
+locator = "Table 8 p.L16: 3CaO.2SiO2 + alpha-CaO.SiO2 = L"
+reading = "table"
+composition = [0.0, 54.5, 45.5]
+celsius = 1455.0
+fields = ["cs"]
+[[points]]
+id = "bin_cs"
+locator = "Table 8 p.L16: CaO.SiO2 = L (congruent)"
+reading = "table"
+composition = [0.0, 48.27, 51.73]
+celsius = 1544.0
+fields = ["cs"]
+[[points]]
+id = "U"
+locator = "Table 8 p.L16: alpha-CaO.SiO2 + SiO2 (tridymite) = L; point U of figure 20"
+reading = "table"
+composition = [0.0, 36.1, 63.9]
+celsius = 1436.0
+fields = ["cs", "tr"]
+[[points]]
+id = "bin_cr_l1"
+locator = "Table 8 p.L16: SiO2 (cristobalite) + L1 = L2, L1"
+reading = "table"
+composition = [0.0, 27.5, 72.5]
+celsius = 1698.0
+fields = ["cr"]
+[[points]]
+id = "bin_cr_l2"
+locator = "Table 8 p.L16: SiO2 (cristobalite) + L1 = L2, L2"
+reading = "table"
+composition = [0.0, 0.6, 99.4]
+celsius = 1698.0
+fields = ["cr"]
+
+# Silica, PP440-L Table 2 and text p.L3: cristobalite is stable from 1470 C
+# to its melting point 1713 C (Geophysical Laboratory scale of 1912, the
+# scale of the tables above; 1723 C on the international scale).
+[[points]]
+id = "sio2"
+locator = "Table 2 p.L2 and text p.L3: melting point of cristobalite"
+reading = "table"
+composition = [0.0, 0.0, 100.0]
+celsius = 1713.0
+fields = ["cr"]
+
+# Ternary invariant points, PP440-L Table 13 (figure 20).
+[[points]]
+id = "P"
+locator = "Table 13 p.L33 point P: SiO2 (quartz) = SiO2 (tridymite)"
+reading = "table"
+composition = [18.8, 7.0, 74.2]
+celsius = 867.0
+fields = ["dev", "qz", "tr"]
+[[points]]
+id = "Q"
+locator = "Table 13 p.L33 point Q: Na2O.3CaO.6SiO2 + SiO2 = CaO.SiO2 + L"
+reading = "table"
+composition = [13.6, 12.7, 73.7]
+celsius = 1030.0
+fields = ["dev", "tr", "cs"]
+[[points]]
+id = "O"
+locator = "Table 13 p.L33 point O: Na2O.2SiO2 + Na2O.3CaO.6SiO2 + SiO2 = L (ternary eutectic)"
+reading = "table"
+composition = [21.9, 5.0, 73.1]
+celsius = 725.0
+fields = ["ns2", "dev", "qz"]
+[[points]]
+id = "N"
+locator = "Table 13 p.L33 point N: Na2O.2SiO2 + Na2O.3CaO.6SiO2 = Na2O.2CaO.3SiO2 + L"
+reading = "table"
+composition = [25.0, 5.0, 70.0]
+celsius = 760.0
+fields = ["ns2", "dev", "nc2s3"]
+[[points]]
+id = "h"
+locator = "Table 13 p.L33 point h: Na2O.3CaO.6SiO2 = CaO.SiO2 + L (devitrite melts incongruently)"
+reading = "table"
+composition = [17.6, 15.0, 67.4]
+celsius = 1060.0
+fields = ["dev", "cs"]
+[[points]]
+id = "R"
+locator = "Table 13 p.L33 point R: Na2O.2CaO.3SiO2 + Na2O.3CaO.6SiO2 = CaO.SiO2 + L"
+reading = "table"
+composition = [18.8, 15.1, 66.1]
+celsius = 1060.0
+fields = ["dev", "cs", "nc2s3"]
+[[points]]
+id = "m"
+locator = "Table 13 p.L33 point m: Na2O.2SiO2 + Na2O.2CaO.3SiO2 = L"
+reading = "table"
+composition = [32.5, 3.0, 64.5]
+celsius = 862.0
+fields = ["ns2", "nc2s3"]
+[[points]]
+id = "L"
+locator = "Table 13 p.L33 point L: Na2O.2SiO2 + 2Na2O.CaO.3SiO2 = Na2O.2CaO.3SiO2 + L"
+reading = "table"
+composition = [36.6, 2.0, 61.4]
+celsius = 827.0
+fields = ["ns2"]
+[[points]]
+id = "K"
+locator = "Table 13 p.L33 point K: Na2O.SiO2 + 2Na2O.CaO.3SiO2 + Na2O.2SiO2 = L"
+reading = "table"
+composition = [37.5, 1.8, 60.7]
+celsius = 821.0
+fields = ["ns2"]
+[[points]]
+id = "c"
+locator = "Table 13 p.L33 point c: Na2O.2CaO.3SiO2 + CaO.SiO2 = L"
+reading = "table"
+composition = [16.1, 33.0, 50.9]
+celsius = 1282.0
+fields = ["cs", "nc2s3"]
+[[points]]
+id = "nc2s3"
+locator = "Table 13 p.L33: Na2O.2CaO.3SiO2 = L (congruent). SiO2 printed 60.86, a misprint for 50.86 (the formula; the printed row sums to 110 %)"
+reading = "table"
+composition = [17.49, 31.65, 50.86]
+celsius = 1284.0
+fields = ["nc2s3"]
+[[points]]
+id = "C"
+locator = "Table 13 p.L33 point C: Na2O.2CaO.3SiO2 + CaO.SiO2 + Na2O.2CaO.2SiO2 = L"
+reading = "table"
+composition = [12.5, 39.5, 48.0]
+celsius = 1255.0
+fields = ["cs"]
+[[points]]
+id = "B"
+locator = "Table 13 p.L33 point B: 3CaO.2SiO2 + CaO.SiO2 + Na2O.2CaO.2SiO2 = L"
+reading = "table"
+composition = [8.2, 44.5, 47.3]
+celsius = 1270.0
+fields = ["cs"]
+
+# Text p.L32: "a mixture of its [devitrite's] composition has a liquidus of
+# 1325 C in the field of CaO.SiO2". Composition Na2O.3CaO.6SiO2.
+[[points]]
+id = "devitrite"
+locator = "Text p.L32: liquidus of a mixture of Na2O.3CaO.6SiO2 composition, CaO.SiO2 field"
+reading = "text"
+composition = [10.49, 28.48, 61.03]
+celsius = 1325.0
+fields = ["cs"]
+
+# Figure 20 readings (see the header): temperatures of the polymorph
+# transitions, compositions read from the figure [estimate].
+[[points]]
+id = "S"
+locator = "Figure 20 p.L32 point S (text p.L35: pseudowollastonite inverts to wollastonite; Table 8 p.L16: 1125 C), on the boundary NRSC"
+reading = "figure"
+composition = [17.1, 20.11, 62.79]
+celsius = 1125.0
+fields = ["cs", "nc2s3"]
+[[points]]
+id = "T"
+locator = "Figure 20 p.L32 point T (end of the inversion line S-T on the boundary UTQP; Table 8 p.L16: 1125 C)"
+reading = "figure"
+composition = [10.08, 17.21, 72.71]
+celsius = 1125.0
+fields = ["cs", "tr"]
+[[points]]
+id = "qz_tr_base"
+locator = "Figure 20 p.L32: the quartz-tridymite boundary from P meets the Na2O-SiO2 side (Table 2 p.L2 and Table 13 P: 867 C)"
+reading = "figure"
+composition = [22.94, 0.0, 77.06]
+celsius = 867.0
+fields = ["qz", "tr"]
+[[points]]
+id = "tr_cr_base"
+locator = "Figure 20 p.L32: the tridymite-cristobalite boundary meets the Na2O-SiO2 side (Table 2 p.L2: 1470 C)"
+reading = "figure"
+composition = [11.16, 0.0, 88.84]
+celsius = 1470.0
+fields = ["tr", "cr"]
+[[points]]
+id = "tr_cr_edge"
+locator = "Figure 20 p.L32: the tridymite-cristobalite boundary meets the CaO-SiO2 side next to U (Table 2 p.L2: 1470 C)"
+reading = "figure"
+composition = [0.0, 34.87, 65.13]
+celsius = 1470.0
+fields = ["tr", "cr"]
+
+# Primary-phase fields: boundary polygons (points in order).
+[[fields]]
+code = "qz"
+boundary = ["bin_ns2_qz", "O", "P", "qz_tr_base"]
+[[fields]]
+code = "tr"
+boundary = ["qz_tr_base", "P", "Q", "T", "U", "tr_cr_edge", "tr_cr_base"]
+[[fields]]
+code = "cr"
+boundary = ["tr_cr_base", "tr_cr_edge", "bin_cr_l1", "bin_cr_l2", "sio2"]
+[[fields]]
+code = "dev"
+boundary = ["N", "R", "h", "Q", "P", "O"]
+[[fields]]
+code = "cs"
+boundary = ["U", "T", "Q", "h", "R", "S", "c", "C", "B", "bin_cs_c3s2", "bin_cs"]
+[[fields]]
+code = "ns2"
+boundary = ["bin_ns_ns2", "K", "L", "m", "N", "O", "bin_ns2_qz", "bin_ns2"]
+[[fields]]
+code = "nc2s3"
+boundary = ["R", "N", "m", "nc2s3", "c", "S"]
+
+# Triangles: tools/glass-liquidus-triangles.py
+[[triangles]]
+field = "qz"
+points = ["O", "bin_ns2_qz", "qz_tr_base"]
+[[triangles]]
+field = "qz"
+points = ["P", "O", "qz_tr_base"]
+[[triangles]]
+field = "tr"
+points = ["P", "qz_tr_base", "tr_cr_base"]
+[[triangles]]
+field = "tr"
+points = ["Q", "P", "tr_cr_base"]
+[[triangles]]
+field = "tr"
+points = ["T", "Q", "tr_cr_base"]
+[[triangles]]
+field = "tr"
+points = ["T", "tr_cr_base", "tr_cr_edge"]
+[[triangles]]
+field = "tr"
+points = ["U", "T", "tr_cr_edge"]
+[[triangles]]
+field = "cr"
+points = ["bin_cr_l2", "bin_cr_l1", "tr_cr_base"]
+[[triangles]]
+field = "cr"
+points = ["sio2", "bin_cr_l2", "tr_cr_base"]
+[[triangles]]
+field = "cr"
+points = ["tr_cr_base", "bin_cr_l1", "tr_cr_edge"]
+[[triangles]]
+field = "dev"
+points = ["N", "O", "P"]
+[[triangles]]
+field = "dev"
+points = ["N", "P", "h"]
+[[triangles]]
+field = "dev"
+points = ["P", "Q", "h"]
+[[triangles]]
+field = "dev"
+points = ["R", "N", "h"]
+[[triangles]]
+field = "cs"
+points = ["B", "C", "U"]
+[[triangles]]
+field = "cs"
+points = ["B", "U", "bin_cs"]
+[[triangles]]
+field = "cs"
+points = ["B", "bin_cs", "bin_cs_c3s2"]
+[[triangles]]
+field = "cs"
+points = ["C", "c", "devitrite"]
+[[triangles]]
+field = "cs"
+points = ["Q", "T", "h"]
+[[triangles]]
+field = "cs"
+points = ["S", "R", "h"]
+[[triangles]]
+field = "cs"
+points = ["S", "T", "devitrite"]
+[[triangles]]
+field = "cs"
+points = ["T", "S", "h"]
+[[triangles]]
+field = "cs"
+points = ["T", "U", "devitrite"]
+[[triangles]]
+field = "cs"
+points = ["U", "C", "devitrite"]
+[[triangles]]
+field = "cs"
+points = ["c", "S", "devitrite"]
+[[triangles]]
+field = "ns2"
+points = ["L", "K", "bin_ns_ns2"]
+[[triangles]]
+field = "ns2"
+points = ["L", "bin_ns2", "m"]
+[[triangles]]
+field = "ns2"
+points = ["N", "bin_ns2", "bin_ns2_qz"]
+[[triangles]]
+field = "ns2"
+points = ["O", "N", "bin_ns2_qz"]
+[[triangles]]
+field = "ns2"
+points = ["bin_ns2", "L", "bin_ns_ns2"]
+[[triangles]]
+field = "ns2"
+points = ["bin_ns2", "N", "m"]
+[[triangles]]
+field = "nc2s3"
+points = ["N", "R", "m"]
+[[triangles]]
+field = "nc2s3"
+points = ["R", "S", "m"]
+[[triangles]]
+field = "nc2s3"
+points = ["S", "c", "nc2s3"]
+[[triangles]]
+field = "nc2s3"
+points = ["m", "S", "nc2s3"]

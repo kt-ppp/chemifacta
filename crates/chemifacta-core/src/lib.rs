@@ -16,6 +16,7 @@ pub mod energy;
 pub mod equilibrium;
 pub mod formula;
 pub mod gas_solid;
+pub mod glass;
 pub mod high_temperature;
 pub mod ledger;
 pub mod metallurgy;

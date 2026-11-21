@@ -4,6 +4,7 @@ pub mod ammonia_recovery;
 mod brine_adapter;
 pub mod brine_purification;
 mod chemistry;
+pub mod glass;
 pub use brine_adapter::*;
 mod instruments;
 mod salt_operations;
@@ -82,6 +83,8 @@ pub struct Lab {
     sulfuric_mode: bool,
     /// MET1b-1 apparatus: brine caloric proxy, lots, PHREEQC iron speciation.
     metallurgy_mode: bool,
+    /// CER1b-1 glass bench (lots as the metallurgy bench, glass operations).
+    glass_mode: bool,
     equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
@@ -149,6 +152,7 @@ impl Lab {
             brine_mode,
             sulfuric_mode,
             metallurgy_mode: false,
+            glass_mode: false,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
             seed,
@@ -269,6 +273,12 @@ impl Lab {
                     *expected.elements_mol.entry(element.clone()).or_default() += n;
                 }
             }
+            // CER1b-1 melt: CO2 and steam leave to the room.
+            if let Warning::Glass(e) = warning {
+                for (element, n) in e.atmosphere_exchange() {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
         }
         check_conservation(&expected, &result.after, self.brine_mode)?;
         let heat = &mut result.heat;
@@ -325,7 +335,9 @@ impl Lab {
     fn for_record(record: &ExperimentRecord) -> Result<Self, LabError> {
         // MET1c: the metallurgy bench too (as `replay`), so research work can
         // replay a prefix of its record.
-        let lab = if record
+        let lab = if record.manifest.models.iter().any(|x| x == glass::MODEL_TAG) {
+            Self::new_glass(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()
@@ -363,7 +375,9 @@ impl Lab {
     }
 
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
-        let mut lab = if record
+        let mut lab = if record.manifest.models.iter().any(|x| x == glass::MODEL_TAG) {
+            Self::new_glass(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()
@@ -440,6 +454,11 @@ impl Lab {
                         }
                     }
                     if let Warning::Metallurgy(e) = w {
+                        for (element, n) in e.atmosphere_exchange() {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                    if let Warning::Glass(e) = w {
                         for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
                         }
@@ -905,6 +924,25 @@ impl Lab {
             Operation::WeighLot { lot, instrument } => {
                 self.weigh_lot(b, lot, instrument, r, rng)?
             }
+            Operation::AddToBatch {
+                from,
+                batch,
+                mass_kg,
+            } => self.add_to_batch(b, from, batch, *mass_kg, r, rng)?,
+            Operation::MeltBatch {
+                batch,
+                melt,
+                settings,
+            } => self.melt_batch(b, batch, melt, settings, r)?,
+            Operation::FormGlass {
+                melt,
+                piece,
+                temperature_k,
+            } => self.form_glass(b, melt, piece, *temperature_k, r)?,
+            Operation::AnnealGlass { piece, cooling } => {
+                self.anneal_glass(b, piece, *cooling, r)?
+            }
+            Operation::ObserveGlass { lot } => self.observe_glass(b, lot, r)?,
             Operation::WashGlassware {
                 vessels,
                 water,

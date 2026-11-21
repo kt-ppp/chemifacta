@@ -1,0 +1,75 @@
+# CER1b-1 ledger records (2026-11-21): the lots of the glass bench and the sources of the glass viscosity.
+# Records carry no values; the liquidus points are data/glass/glass-liquidus.toml, the viscosity factors data/glass/glass-viscosity.toml, the provisional settings data/glass/glass.toml, the heats usgs-b2131.toml.
+schema_version = 1
+
+[[records]]
+id = "material.river_sand"
+name = "river sand"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "Sand as dug or sampled: quartz with clay (kaolinite) and iron oxide in a lot's stated amounts (CER1b-1). Grain size and other minerals are not modelled. Survey samples of river-sand deposits and the glass bench's stock."
+components = ["substance.quartz", "substance.kaolinite", "species.legacy_072"]
+
+[[records]]
+id = "material.soda_ash"
+name = "soda ash"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "Soda ash as traded: sodium carbonate and whatever else a lot states (CER1b-1). The warehouse item counts its Na2CO3 only, so the glass bench's stock is that component."
+components = ["species.legacy_027"]
+
+[[records]]
+id = "material.glass_batch"
+name = "glass batch"
+aliases = []
+kind = "formulation"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "The weighed mixture of sand, soda ash, limestone and cullet before (or after an incomplete) melt (CER1b-1). Its components are those of the lots weighed into it."
+components = []
+
+[[records]]
+id = "material.soda_lime_glass"
+name = "soda-lime-silica glass"
+aliases = []
+kind = "amorphous"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "A melt and the glass made from it (CER1b-1), with its components on the oxide basis (phase code `glass`; no free Na2O is implied). Its melting, forming and annealing history travels with the lot. Cullet is this material."
+components = ["substance.quartz", "substance.sodium_oxide", "species.legacy_024"]
+
+[[sources]]
+id = "nbs-lyon-1974"
+citation = "Lyon, K.C. (1974), Prediction of the viscosities of \"soda-lime\" silica glasses, Journal of Research of the National Bureau of Standards 78A(4), 497-504"
+url = "https://nvlpubs.nist.gov/nistpubs/jres/78A/jresv78An4p497_A1b.pdf"
+retrieved = "2026-11-21"
+revision = "Original NIST PDF (8 pages); Table 1 p.499 (PDF p.3), Table 2 p.501, Table 3 p.501 and Appendix B p.503 read from the page images"
+sha256 = "6e0f4073a4cbdd98d819b088f3f0d23f876cbf4388657bd7e504213162314237"
+permission = "cleared"
+terms_quote = "Works authored by NIST employees are not subject to Copyright protection within the United States; foreign rights are reserved. To the extent NIST may assert rights outside of the United States, the public is granted the non-exclusive, perpetual, paid-up, royalty-free, worldwide right to reprint works in all formats including print, electronically, and online, and in all subsequent editions, and derivative works."
+terms_url = "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+scope = "The published regression factors (Table 1), the suggested composition limits (Table 3) and the Fulcher fitting method (Appendix B) only, as numbers with their table and page; no text or figures copied. Used under CER1a decision 4 (NBS reports such as Lyon 1974 may be used once the original's terms are checked) and docs/design/cer1-ceramics.md decision 2. Note: the author was a Research Associate of the Glass Container Manufacturers Institute at NBS (1972-73), not an NBS employee; the NIST statement quoted covers works of NIST employees. Flagged for the coordinator in docs/process/CER1b-1.md. No NIST endorsement."
+
+[[sources]]
+id = "nbs-710-1964"
+citation = "Napolitano, A. and Hawkins, E.G. (1964), Viscosity of a standard soda-lime-silica glass, Journal of Research of the National Bureau of Standards 68A(5), 439-448"
+url = "https://nvlpubs.nist.gov/nistpubs/jres/68A/jresv68An5p439_A1b.pdf"
+retrieved = "2026-11-21"
+revision = "Original NIST PDF (10 pages); composition p.440, Tables 4, 6, 8 and 9 pp.444-446, the combined Fulcher equation p.446 and Table 10 p.447 read from the text and page images"
+sha256 = "a6f45242af062cb5e50edc8b082095d7ec7dd217510b7d54cf687704d38b54f8"
+permission = "cleared"
+terms_quote = "Works authored by NIST employees are not subject to Copyright protection within the United States; foreign rights are reserved. To the extent NIST may assert rights outside of the United States, the public is granted the non-exclusive, perpetual, paid-up, royalty-free, worldwide right to reprint works in all formats including print, electronically, and online, and in all subsequent editions, and derivative works."
+terms_url = "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+scope = "NBS employees' report on Standard Sample No. 710: its batch composition, the Fulcher constants of the combined data (560-1450 C) and the softening, annealing and strain points, as numbers with their page. The certificate of the standard sample itself is not used and no sample was bought. No NIST endorsement."

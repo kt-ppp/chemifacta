@@ -1986,3 +1986,39 @@ notes = "SILICON reference state, liquid 1685-1800 K (same table as the crystal 
 [properties.validity]
 temperature_k = { min = 1685.0, max = 1800.0 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.disodium_monoxide.formation_enthalpy"
+record = "substance.sodium_oxide"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.206, PDF p.212; DISODIUM MONOXIDE Na2O, 298.15 K row; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-414800.0]
+notes = "DISODIUM MONOXIDE Na2O, cubic crystals (rows 298.15-1000 K printed; melting point 1193 K). CER1b-1: the soda of a glass counted on the oxide basis; the heat of the soda-ash reaction is Na2CO3 -> Na2O + CO2 at 298.15 K [simplification: the heat of forming the silicate glass from the oxides is not counted]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.sodium_carbonate.formation_enthalpy"
+record = "species.legacy_027"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.26, PDF p.32; SODIUM CARBONATE Na2CO3, carbonate and nitrate minerals at 298.15 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-1129200.0]
+notes = "SODIUM CARBONATE Na2CO3 at 298.15 K only (no high-temperature table is printed; S = 135.0 J/(mol K), uncertainty of the enthalpy 0.3 kJ/mol). CER1b-1: soda ash of the glass batch. The legacy CH1a value of the same record is kept separately and is not changed."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }

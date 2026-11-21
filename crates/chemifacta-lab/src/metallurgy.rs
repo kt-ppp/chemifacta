@@ -571,13 +571,13 @@ impl Lab {
         }
     }
 
-    fn take_lot(&self, b: &mut Bench, id: &str) -> Result<Lot, LabError> {
+    pub(crate) fn take_lot(&self, b: &mut Bench, id: &str) -> Result<Lot, LabError> {
         b.lots
             .remove(id)
             .ok_or_else(|| LabError::MissingVessel(id.into()))
     }
 
-    fn put_lot(&self, b: &mut Bench, id: &str, lot: Lot) -> Result<(), LabError> {
+    pub(crate) fn put_lot(&self, b: &mut Bench, id: &str, lot: Lot) -> Result<(), LabError> {
         if b.lots.contains_key(id) || b.vessels.contains_key(id) {
             return Err(LabError::Invalid(format!("container {id} is not empty")));
         }
@@ -585,7 +585,7 @@ impl Lab {
         Ok(())
     }
 
-    fn advance(&self, b: &mut Bench, seconds: f64) -> Result<(), LabError> {
+    pub(crate) fn advance(&self, b: &mut Bench, seconds: f64) -> Result<(), LabError> {
         b.elapsed_s += nonnegative(seconds, "operation time")?;
         finite(b.elapsed_s, "clock").map(|_| ())
     }

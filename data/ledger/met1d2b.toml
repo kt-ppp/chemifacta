@@ -41,7 +41,7 @@ source = "project-candidates"
 [records.structure]
 formula = "Na2O"
 phase = "s"
-description = "Na2O as reported in an ash analysis (oxide basis); no heat data imported."
+description = "Na2O on the oxide basis: as reported in an ash analysis (MET1d-2b) and as the soda of a glass (CER1b-1). Only its formation enthalpy at 298.15 K is imported (USGS B2131 p.206)."
 components = []
 
 [[records]]
