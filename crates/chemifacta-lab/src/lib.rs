@@ -525,10 +525,10 @@ impl Lab {
                         }
                     }
                     if let Warning::Soap(e) = w {
-                for (element, n) in e.atmosphere_exchange() {
-                    *expected.elements_mol.entry(element.clone()).or_default() += n;
-                }
-            }
+                        for (element, n) in e.atmosphere_exchange() {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
                     if let Warning::Fertilizer(e) = w {
                         for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
