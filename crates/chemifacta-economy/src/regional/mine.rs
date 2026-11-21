@@ -253,7 +253,13 @@ pub fn ore_lot(
             .coal_analysis(deposit, &elements)?
             .ok_or_else(|| error("coal deposit without analysis"))?;
         let reported = a.carbon + a.hydrogen + a.oxygen + a.nitrogen + a.sulfur + a.ash;
-        return Lot::coal(&a, kg / reported, &elements).map_err(error);
+        let ash = region.coal_ash(deposit, &elements)?;
+        return Ok(chemifacta_world::coal_lot(
+            &a,
+            ash.as_ref(),
+            kg / reported,
+            &elements,
+        )?);
     }
     let material = match mineral {
         Mineral::Hematite => "material.hematite_ore",
@@ -273,6 +279,7 @@ pub fn ore_lot(
         components.push(match substance {
             chemifacta_world::Substance::Fe2O3 => phase(Species::Hematite)?,
             chemifacta_world::Substance::SiO2 => phase(Species::Quartz)?,
+            chemifacta_world::Substance::Kaolinite => phase(Species::Kaolinite)?,
             chemifacta_world::Substance::CaCO3 => phase(Species::Calcite)?,
             chemifacta_world::Substance::FeS2 => Component::Chemical {
                 record: "species.legacy_071".into(),
@@ -302,7 +309,6 @@ pub fn seam_lots(
     mineral: Mineral,
     raw: &Stock,
 ) -> Result<Vec<(String, Stock, chemifacta_core::metallurgy::lot::Lot)>> {
-    use chemifacta_core::metallurgy::lot::Lot;
     if mineral != Mineral::Coal {
         return Ok(Vec::new());
     }
@@ -327,7 +333,12 @@ pub fn seam_lots(
         }
         let a = seam.analysis(&elements)?;
         let reported = a.carbon + a.hydrogen + a.oxygen + a.nitrogen + a.sulfur + a.ash;
-        let lot = Lot::coal(&a, kg / reported, &elements).map_err(error)?;
+        let lot = chemifacta_world::coal_lot(
+            &a,
+            seam.ash_analysis()?.as_ref(),
+            kg / reported,
+            &elements,
+        )?;
         out.push((seam.seam.clone(), share, lot));
     }
     Ok(out)

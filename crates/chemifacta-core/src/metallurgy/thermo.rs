@@ -55,13 +55,23 @@ pub enum Species {
     /// MET1d-2: pseudowollastonite CaSiO3, the thermal stand-in of the
     /// CaO-SiO2 part of blast-furnace slag (with its printed heat of fusion).
     Pseudowollastonite,
+    /// MET1d-2b: corundum Al2O3 (burden clay and fuel ash alumina).
+    Corundum,
+    /// MET1d-2b: periclase MgO (fuel ash magnesia).
+    Periclase,
+    /// MET1d-2b: kaolinite Al2Si2O5(OH)4, the clay of the hematite ore
+    /// gangue (printed rows 298.15-800 K).
+    Kaolinite,
+    /// MET1d-2b: cristobalite SiO2, the free silica of the slag at a hearth
+    /// above 1700 K (the last printed quartz row). Not an equilibrium phase.
+    Cristobalite,
 }
 
 /// (element, atoms) per formula unit.
 type Composition = &'static [(&'static str, f64)];
 
 impl Species {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 21] = [
         Self::Iron,
         Self::FerrousOxide,
         Self::Wustite,
@@ -79,6 +89,10 @@ impl Species {
         Self::Quartz,
         Self::Silicon,
         Self::Pseudowollastonite,
+        Self::Corundum,
+        Self::Periclase,
+        Self::Kaolinite,
+        Self::Cristobalite,
     ];
 
     /// The species the equilibrium may form. The stoichiometric FeO (Fictive)
@@ -121,6 +135,10 @@ impl Species {
             Self::Quartz => "SiO2",
             Self::Silicon => "Si",
             Self::Pseudowollastonite => "CaSiO3",
+            Self::Corundum => "Al2O3",
+            Self::Periclase => "MgO",
+            Self::Kaolinite => "Al2Si2O9H4",
+            Self::Cristobalite => "SiO2",
         }
     }
 
@@ -155,6 +173,10 @@ impl Species {
             Self::Quartz => &[("Si", 1.0), ("O", 2.0)],
             Self::Silicon => &[("Si", 1.0)],
             Self::Pseudowollastonite => &[("Ca", 1.0), ("Si", 1.0), ("O", 3.0)],
+            Self::Corundum => &[("Al", 2.0), ("O", 3.0)],
+            Self::Periclase => &[("Mg", 1.0), ("O", 1.0)],
+            Self::Kaolinite => &[("Al", 2.0), ("Si", 2.0), ("O", 9.0), ("H", 4.0)],
+            Self::Cristobalite => &[("Si", 1.0), ("O", 2.0)],
         }
     }
 
@@ -185,6 +207,10 @@ impl Species {
             Self::Quartz => "substance.quartz",
             Self::Silicon => "substance.silicon",
             Self::Pseudowollastonite => "phase.pseudowollastonite",
+            Self::Corundum => "substance.alumina",
+            Self::Periclase => "substance.magnesia",
+            Self::Kaolinite => "substance.kaolinite",
+            Self::Cristobalite => "phase.cristobalite",
         }
     }
 
@@ -206,8 +232,12 @@ impl Species {
             Self::Lime => &["lime"],
             Self::Calcite => &["calcite"],
             Self::Quartz => &["quartz", "quartz_beta"],
-            Self::Silicon => &["silicon"],
+            Self::Silicon => &["silicon", "silicon_liquid"],
             Self::Pseudowollastonite => &["pseudowollastonite"],
+            Self::Corundum => &["corundum"],
+            Self::Periclase => &["periclase"],
+            Self::Kaolinite => &["kaolinite"],
+            Self::Cristobalite => &["cristobalite"],
         }
     }
 }

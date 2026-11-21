@@ -192,6 +192,17 @@ struct DepositRule {
     gangue: Substance,
     /// Only cells on a mapped river channel may host it (W1.2 river sand).
     on_channel: bool,
+    /// MET1d-2b: share of the gangue that is kaolinite clay, ppm (the rest
+    /// stays the gangue substance; the gram remainder too).
+    clay_ppm_of_gangue: u64,
+}
+
+/// MET1d-2b rule with part of its quartz gangue as kaolinite clay.
+const fn with_clay(rule: DepositRule, clay_ppm_of_gangue: u64) -> DepositRule {
+    DepositRule {
+        clay_ppm_of_gangue,
+        ..rule
+    }
 }
 
 /// W1.2 rule with an explicit gangue and an optional channel restriction.
@@ -222,6 +233,7 @@ const fn deposit(
         grade_span_ppm: grade.1,
         gangue: Substance::SiO2,
         on_channel: false,
+        clay_ppm_of_gangue: 0,
     }
 }
 
@@ -255,6 +267,10 @@ const SALT_LAKE_DEPOSITS: [DepositRule; 3] = [
 
 /// W1 coal-and-iron hills (provisional): thick, shallow coal; hematite ironstone
 /// in the northern red sandstones; pyrite in the coal measures.
+/// MET1d-2b (SLAG1a decision 3, provisional): 12 % of the ironstone's quartz
+/// gangue is kaolinite, after the low side of the alumina of ordinary
+/// Clinton-type ores (USGS Bulletin 400 pp.27, 34); applies to newly
+/// generated worlds (saved deposits keep their composition).
 const COAL_HILLS_DEPOSITS: [DepositRule; 4] = [
     deposit(
         Mineral::Limestone,
@@ -272,13 +288,16 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 4] = [
         (3_000_000_000_000, 5_000_000_000_000),
         (650_000, 200_000),
     ),
-    deposit(
-        Mineral::Hematite,
-        5_000,
-        90,
-        (19000, 9000),
-        (500_000_000_000, 1_500_000_000_000),
-        (350_000, 250_000),
+    with_clay(
+        deposit(
+            Mineral::Hematite,
+            5_000,
+            90,
+            (19000, 9000),
+            (500_000_000_000, 1_500_000_000_000),
+            (350_000, 250_000),
+        ),
+        HEMATITE_CLAY_PPM_OF_GANGUE,
     ),
     deposit(
         Mineral::Pyrite,
@@ -289,6 +308,9 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 4] = [
         (150_000, 200_000),
     ),
 ];
+
+/// MET1d-2b: kaolinite share of the region 3 ironstone's gangue, ppm.
+pub const HEMATITE_CLAY_PPM_OF_GANGUE: u64 = 120_000;
 
 /// W1 coastal port (provisional): limestone cliffs on the eastern coast and a
 /// small, thinner inland coal measure.
@@ -975,10 +997,21 @@ fn finish(
             MassInventory::new(parts)?
         } else {
             let principal = mass * ppm / 1_000_000;
-            MassInventory::new([
-                (mineral.principal_component(), Grams(principal)),
-                (rule.gangue, Grams(mass - principal)),
-            ])?
+            let gangue = mass - principal;
+            if rule.clay_ppm_of_gangue > 0 {
+                // The floor remainder stays in the quartz; no random draw.
+                let clay = gangue * rule.clay_ppm_of_gangue / 1_000_000;
+                MassInventory::new([
+                    (mineral.principal_component(), Grams(principal)),
+                    (rule.gangue, Grams(gangue - clay)),
+                    (Substance::Kaolinite, Grams(clay)),
+                ])?
+            } else {
+                MassInventory::new([
+                    (mineral.principal_component(), Grams(principal)),
+                    (rule.gangue, Grams(gangue)),
+                ])?
+            }
         };
         deposits.push(Deposit {
             id: DepositId(i as u64 + 1),

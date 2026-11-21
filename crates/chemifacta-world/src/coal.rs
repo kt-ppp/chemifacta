@@ -21,7 +21,10 @@ use std::{collections::BTreeMap, sync::OnceLock};
 use chemifacta_core::{
     element::ElementTable,
     formula::Formula,
-    metallurgy::{carbonization, lot::CoalAnalysis},
+    metallurgy::{
+        ash, carbonization,
+        lot::{AshAnalysis, CoalAnalysis, Lot},
+    },
 };
 use serde::Deserialize;
 
@@ -131,6 +134,13 @@ impl CoalSeam {
             SeamSource::CoalQual(row) => &row.sample_id,
             SeamSource::Pilot(sample) => sample,
         }
+    }
+
+    /// MET1d-2b: the oxide analysis of the seam's ash (the COALQUAL row's
+    /// Oxides report, or the provisional stand-in of B510 coal No. 390); None
+    /// when no analysis was decided.
+    pub fn ash_analysis(&self) -> Result<Option<AshAnalysis>, WorldError> {
+        ash::for_sample(self.sample_id()).map_err(|e| WorldError::Invalid(e.to_string()))
     }
 
     /// The seam's analysis in the USBM convention (H and O include the
@@ -340,5 +350,44 @@ impl Region {
             .validate()
             .map_err(|e| WorldError::Invalid(e.to_string()))?;
         Ok(Some(mixed))
+    }
+
+    /// MET1d-2b: the ash analysis of a coal deposit's run-of-mine coal: one
+    /// seam's own, or the seams' analyses weighted by each seam's ash mass
+    /// (share x ash fraction); a seam without one adds to the unknown
+    /// remainder. Derived like the coal analysis (nothing saved).
+    pub fn coal_ash(
+        &self,
+        deposit: DepositId,
+        elements: &ElementTable,
+    ) -> Result<Option<AshAnalysis>, WorldError> {
+        let seams = self.coal_seams(deposit)?;
+        if seams.len() == 1 {
+            return seams[0].ash_analysis();
+        }
+        let mut parts = Vec::new();
+        for s in &seams {
+            let w = f64::from(s.share_ppm) / 1e6 * s.analysis(elements)?.ash;
+            parts.push((w, s.ash_analysis()?));
+        }
+        let refs: Vec<(f64, Option<&AshAnalysis>)> =
+            parts.iter().map(|(w, a)| (*w, a.as_ref())).collect();
+        Ok(AshAnalysis::mixed(&refs))
+    }
+}
+
+/// MET1d-2b: a coal lot of nominal `mass_kg` with its ash split by `ash`
+/// (the whole ash unresolved when None).
+pub fn coal_lot(
+    analysis: &CoalAnalysis,
+    ash: Option<&AshAnalysis>,
+    mass_kg: f64,
+    elements: &ElementTable,
+) -> Result<Lot, WorldError> {
+    let invalid = |e: chemifacta_core::metallurgy::Error| WorldError::Invalid(e.to_string());
+    let lot = Lot::coal(analysis, mass_kg, elements).map_err(invalid)?;
+    match ash {
+        Some(a) => lot.with_ash(a, elements).map_err(invalid),
+        None => Ok(lot),
     }
 }

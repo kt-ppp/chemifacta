@@ -3,8 +3,8 @@
   "economy": "legacy archive schema2",
   "parts": {
     "planet": [
-      24605604,
-      "076c6267a01eccbf814b897404fdc3905bb0c2bf22535f7f21c79f5f33a997a4"
+      24605652,
+      "02464cf84cfa2999dd4fecbc1a9a2073393966f75a7463c0b77549961c544ffa"
     ],
     "planet.config": [
       6197,
@@ -1147,8 +1147,8 @@
       "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
     ],
     "planet.regions": [
-      22880935,
-      "1791eaa5127aa34d482bb9d26d23e823068c0b2912989f1b754661cc21edd4ed"
+      22880983,
+      "d1d3ec2ebca1c9af4b1c0a67d27dad0c3c0b55ca81ec3c8e5f7ffd23c7a3348b"
     ],
     "planet.regions.1": [
       3993813,
@@ -3479,8 +3479,8 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.3": [
-      4069752,
-      "a5ab7aa57aba7a0d1341a7e61471f4d318598464f0aac3c0f3b7216728a8829a"
+      4069800,
+      "f1abf711119fa459ec24e87a60f35fe513b7af0128a98467f71a1d61cde87f61"
     ],
     "planet.regions.3.number": [
       1,
@@ -4427,12 +4427,12 @@
       "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
     ],
     "planet.regions.3.world": [
-      1161592,
-      "29f01c9e3f7a075aa112287f2219522e54d47ae9b859395f146a23bbf1d1032d"
+      1161640,
+      "31c7c23b0606b6f3e0d8a39a231d448c0b07a93ebbc254cb900a4e3eaa23847d"
     ],
     "planet.regions.3.world.region": [
-      1161569,
-      "d43f8418c5498ac15da7751f63f34676d59561024807965d1cdc0639fbe6bd55"
+      1161617,
+      "4a7ac2b57d0063230e36cd3709fe8ac3d66060cf9204db16950928fc7791a2c0"
     ],
     "planet.regions.3.world.region.delegated_initial_water": [
       10,
@@ -4451,8 +4451,8 @@
       "fd486964e6091110cab2d57ee18a4e6569229c0a2eec183206d7a59e76f46dd9"
     ],
     "planet.regions.3.world.region.truth": [
-      1160184,
-      "6e93684182bdaaf0c61a932ab1e8d3f8255e069c4475fc3668327baa76a60707"
+      1160232,
+      "5368a77ad33af17f9b723b908b0ebaffd612685fa2410fc35860f70387e299a2"
     ],
     "planet.regions.3.world.region.truth.cities": [
       121,
@@ -4483,8 +4483,8 @@
       "c75de23d89df36ba921287616ee8edb4c986e328a78e033e57c1e5e2b59c838e"
     ],
     "planet.regions.3.world.region.truth.deposits": [
-      1041,
-      "af911597a4fb86a7fd912f3b003989f1b946fb4e4ace750b87c69ea4469ca294"
+      1089,
+      "4d50941421d3586891d3bcd88e30cf31d9bd55bb7226873b149a1feb2029b446"
     ],
     "planet.regions.3.world.region.truth.facilities": [
       166,

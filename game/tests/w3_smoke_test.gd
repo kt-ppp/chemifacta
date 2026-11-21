@@ -1033,6 +1033,7 @@ func hills_furnace() -> void:
 	for code: String in ["ore_out_of_range", "furnace_out_of_range"]:
 		check(works_script.reason_lines({"status": "stopped", "reason": code, "kind": "blast_furnace"}, 3) == [[tr("works.reason." + code), "WarningLabel"]], "MET1d-2 the refusal " + code)
 	check(works_script.reason_lines({"status": "running", "kind": "blast_furnace", "last": {"furnace": {"slag_stiff": true, "heat_short": true}}}, 3) == [[tr("works.furnace.slag_stiff"), "MutedLabel"], [tr("works.furnace.heat_short"), "MutedLabel"]], "MET1d-2 the stiff slag and short heat lines")
+	check(works_script.reason_lines({"status": "running", "kind": "blast_furnace", "last": {"furnace": {"slag_out_of_range": true}}}, 3) == [[tr("works.furnace.slag_out_of_range"), "MutedLabel"]], "MET1d-2b the slag outside the measured range")
 	check(sandbox.advance_days(1).get("ok", false), "MET1d-2 a day of the furnace")
 	for index in range(6): await process_frame
 	var inventory: VBoxContainer = view.inventory
@@ -1051,7 +1052,7 @@ func hills_furnace() -> void:
 	check(_text_of(inventory, "WorksFuel_%d" % furnace) == tr("works.furnace.fuel_line") % [_t(float(f.fuel_t)), "%.2f" % float(f.fuel_t_per_t_pig)], "MET1d-2 the fuel row " + _text_of(inventory, "WorksFuel_%d" % furnace))
 	check(_text_of(inventory, "WorksLimestone_%d" % furnace) == tr("works.furnace.limestone_line") % _t(float(f.limestone_t)), "MET1d-2 the limestone row")
 	check(_text_of(inventory, "WorksTopGas_%d" % furnace) == tr("works.furnace.top_gas") % [Bar.grouped("%d" % roundi(float(f.top_gas_m3))), "0"], "MET1d-2 the top gas row (no stove)")
-	for pair: Array in [["WorksNote_%d" % furnace, "works.furnace.note_model"], ["WorksNote_%d_1" % furnace, "works.furnace.note_slag"], ["WorksNote_%d_2" % furnace, "works.furnace.note_alumina"]]:
+	for pair: Array in [["WorksNote_%d" % furnace, "works.furnace.note_model"], ["WorksNote_%d_1" % furnace, "works.furnace.note_liquidus"]]:
 		var note := inventory.find_child(str(pair[0]), true, false) as Label
 		check(note != null and note.text == tr(str(pair[1])) and note.theme_type_variation == "MutedLabel", "MET1d-2 the note " + str(pair[1]))
 	var cold_note := inventory.find_child("WorksFurnace_%dColdBlast" % furnace, true, false) as Label
@@ -1059,6 +1060,9 @@ func hills_furnace() -> void:
 	var stove_button := inventory.find_child("WorksStove_%d" % furnace, true, false) as Button
 	check(stove_button != null and stove_button.text == tr("works.furnace.stove_button"), "MET1d-2 the stove's button")
 	await capture(inventory.find_child("WorksTopGas_%d" % furnace, true, false), "met1d2-furnace.png")
+	# MET1d-2b.1: the liquidus note is the second and last note.
+	check(inventory.find_child("WorksNote_%d_2" % furnace, true, false) == null, "MET1d-2b.1 two notes only (the composition-window note is gone)")
+	await capture(inventory.find_child("WorksNote_%d_1" % furnace, true, false), "met1d2b-notes.png")
 	# The warehouse: pig iron (sold at the city market) and slag.
 	check(_text_of(inventory, "WarehouseWorks_pig_iron").begins_with(tr("works.item.pig_iron") + "  ") and _text_of(inventory, "WarehouseWorks_slag").begins_with(tr("works.item.slag") + "  "), "MET1d-2 the pig iron and slag in the warehouse")
 	var market: Dictionary = read.get("pig_iron_market", {})
@@ -1079,6 +1083,17 @@ func hills_furnace() -> void:
 		dialog.confirmed.emit()
 		for index in range(6): await process_frame
 		check(inventory.find_child("WarehouseWorks_pig_iron", true, false) == null and inventory.status.text == tr("regional_inventory.refresh.status_text") % [tr("works.item.pig_iron"), Bar.mass_text(float(quote.mass_kg)), Bar.money(int(quote.amount))], "MET1d-2 the pig iron is sold " + inventory.status.text)
+	# MET1d-2b 「スラグを処分する（%s 銀）」 under the warehouse's slag row.
+	var slag_silver := int(read.get("slag_disposal_silver", 0))
+	var dispose_slag := inventory.find_child("WarehouseDispose_slag", true, false) as Button
+	if check(dispose_slag != null and dispose_slag.text == tr("works.slag.dispose") % Bar.grouped(str(slag_silver)) and slag_silver > 0, "MET1d-2b the slag's disposal button " + (dispose_slag.text if dispose_slag != null else "")):
+		await capture(dispose_slag, "met1d2b-slag.png")
+		var before := float(sandbox.state().funds)
+		dispose_slag.pressed.emit()
+		for index in range(6): await process_frame
+		check(inventory.status.text == tr("works.result.slag_disposed") % Bar.grouped(str(slag_silver)), "MET1d-2b the slag is disposed of " + inventory.status.text)
+		check(inventory.find_child("WarehouseWorks_slag", true, false) == null and inventory.find_child("WarehouseDispose_slag", true, false) == null, "MET1d-2b the slag row is gone")
+		check(is_equal_approx(float(sandbox.state().funds), before - float(slag_silver)), "MET1d-2b the disposal is paid")
 	# 「熱風炉をつける」 on the built furnace.
 	inventory.select_factory(furnace)
 	for index in range(6): await process_frame

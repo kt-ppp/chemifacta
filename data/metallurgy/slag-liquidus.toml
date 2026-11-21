@@ -1,0 +1,1378 @@
+# MET1d-2b slag liquidus (docs/process/MET1d-2b.md, SLAG1a decision 4).
+# Measured liquidus points of the CaO-Al2O3-SiO2 system and of its plane
+# at 10 mass % MgO; the liquidus between them is interpolated linearly,
+# triangle by triangle, only inside one primary-phase field. Outside every
+# triangle, above 10 % MgO, or with too much of the other oxides the slag is
+# outside the measured range (no value is invented). The other oxides (all
+# but CaO, Al2O3, SiO2 and MgO) may make up 10 % of the slag [provisional,
+# MET1d-2b.1]; up to that share the ternary value is used as it is. FeO, MnO,
+# the alkalis and the like usually lower the liquidus, so this errs on the
+# side of a slag judged not to flow (a conservative judgement). MgO up to
+# 10 % (of CaO + Al2O3 + SiO2 + MgO) likewise takes the ternary value
+# (MET1d-2b.2: MgO mostly lowers the liquidus of blast-furnace slags); where
+# the 10 % plane has a triangle of the same field and lies higher (the
+# melilite field near the CaSiO3 boundary, up to 77 C), the value
+# interpolated toward that plane is used instead.
+#
+# Sources (ledger, data/ledger/met1d2b.toml):
+# - usgs-pp440l: Morey, G.W. (1964), Phase-equilibrium relations of the
+#   common rock-forming oxides except water, USGS Professional Paper 440-L.
+#   Table 8 p.L16 (CaO-SiO2), Table 26 p.L71 (CaO-Al2O3-SiO2), Table 31 and
+#   figure 94 p.L125 (10 percent MgO plane). The congruent melting of
+#   gehlenite 1590 C is from the text p.L71; its composition is the formula
+#   2CaO.Al2O3.SiO2 [estimate: stoichiometric].
+# - rankin-wright-1915: Rankin, G.A. and Wright, F.E. (1915), The ternary
+#   system CaO-Al2O3-SiO2, American Journal of Science 4th ser. 39, 1-79.
+#   Tables II, III, IV p.29-30 and VII p.31: means of many quenchings or
+#   heating curves within one field (+/- 5 C, p.28).
+#
+# Compositions are mass % of the liquid as printed (CaO, Al2O3, SiO2, and
+# MgO on the 10 % plane); temperatures are printed degrees C (K = C + 273.15).
+# Field codes: cs = alpha-CaSiO3 (pseudowollastonite), an = anorthite,
+# geh = gehlenite (melilite on the 10 % MgO plane), c3s2 = 3CaO.2SiO2
+# (rankinite), c2s = 2CaO.SiO2. A point on a field boundary belongs to every
+# field it bounds. The boundaries between the points are taken as straight
+# [simplification: the printed boundaries are curved].
+#
+# Point E: Table 26 prints the reaction 3CaO.2SiO2 + CaO.Al2O3.2SiO2 =
+# CaO.SiO2 + L, while figure 43 places E where the CaO.SiO2, 3CaO.2SiO2 and
+# gehlenite fields meet (Rankin and Wright's point 6). Only its temperature
+# and composition are used (SLAG1a 4), with the fields of figure 43.
+# Point I (Table 26 footnote: in error) and the fields of tridymite,
+# cristobalite, mullite, corundum, CaO.Al2O3 and the calcium aluminates are
+# not included: no slag of this game reaches them, and most of their
+# temperatures were too high or the melts too viscous to measure.
+#
+# The triangles are generated from the points by
+# tools/slag-liquidus-triangles.py (Delaunay triangulation of each field's
+# points in the ternary plane, kept where the centroid lies inside the
+# field's boundary polygon) and checked to cover each polygon exactly.
+schema_version = 1
+classification = "measured"
+# Highest share of MgO in CaO + Al2O3 + SiO2 + MgO that the data reach.
+mgo_plane_percent = 10.0
+
+[[sources]]
+id = "usgs-pp440l"
+[[sources]]
+id = "rankin-wright-1915"
+
+# Binary CaO-SiO2, PP440-L Table 8.
+[[points]]
+id = "bin_cs_tr"
+source = "usgs-pp440l"
+locator = "Table 8 p.L16: alpha-CaO.SiO2 + SiO2 (tridymite) = L"
+plane = 0
+composition = [36.1, 0.0, 63.9]
+celsius = 1436.0
+fields = ["cs"]
+[[points]]
+id = "bin_cs"
+source = "usgs-pp440l"
+locator = "Table 8 p.L16: CaO.SiO2 = L (congruent)"
+plane = 0
+composition = [48.27, 0.0, 51.73]
+celsius = 1544.0
+fields = ["cs"]
+[[points]]
+id = "bin_cs_c3s2"
+source = "usgs-pp440l"
+locator = "Table 8 p.L16: 3CaO.2SiO2 + alpha-CaO.SiO2 = L"
+plane = 0
+composition = [54.5, 0.0, 45.5]
+celsius = 1455.0
+fields = ["cs", "c3s2"]
+[[points]]
+id = "bin_c3s2"
+source = "usgs-pp440l"
+locator = "Table 8 p.L16: 3CaO.2SiO2 = alpha-2CaO.SiO2 + L"
+plane = 0
+composition = [55.5, 0.0, 44.5]
+celsius = 1464.0
+fields = ["c3s2", "c2s"]
+[[points]]
+id = "bin_c2s"
+source = "usgs-pp440l"
+locator = "Table 8 p.L16: alpha-2CaO.SiO2 = L (congruent)"
+plane = 0
+composition = [65.11, 0.0, 34.89]
+celsius = 2130.0
+fields = ["c2s"]
+[[points]]
+id = "bin_c3s_c2s"
+source = "usgs-pp440l"
+locator = "Table 8 p.L16: 3CaO.SiO2 + alpha-2CaO.SiO2 = L"
+plane = 0
+composition = [69.5, 0.0, 30.5]
+celsius = 2050.0
+fields = ["c2s"]
+
+# Ternary invariant and boundary points, PP440-L Table 26 (figure 43).
+[[points]]
+id = "B"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point B: CaO.SiO2 + SiO2 + CaO.Al2O3.2SiO2 = L"
+plane = 0
+composition = [23.25, 14.75, 62.0]
+celsius = 1165.0
+fields = ["cs", "an"]
+[[points]]
+id = "A"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point A: CaO.Al2O3.2SiO2 + SiO2 + 3Al2O3.2SiO2 = L"
+plane = 0
+composition = [9.8, 18.6, 71.6]
+celsius = 1345.0
+fields = ["an"]
+[[points]]
+id = "a"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point a: CaO.Al2O3.2SiO2 + SiO2 = L"
+plane = 0
+composition = [10.2, 18.5, 71.3]
+celsius = 1368.0
+fields = ["an"]
+[[points]]
+id = "C"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point C: CaO.Al2O3.2SiO2 + 3Al2O3.2SiO2 = Al2O3 + L"
+plane = 0
+composition = [15.6, 36.5, 47.9]
+celsius = 1512.0
+fields = ["an"]
+[[points]]
+id = "b"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point b: CaO.SiO2 + CaO.Al2O3.2SiO2 = L"
+plane = 0
+composition = [34.8, 17.6, 47.6]
+celsius = 1307.0
+fields = ["cs", "an"]
+[[points]]
+id = "an_melt"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 (no letter): CaO.Al2O3.2SiO2 = L"
+plane = 0
+composition = [20.16, 36.65, 43.19]
+celsius = 1553.0
+fields = ["an"]
+[[points]]
+id = "D"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point D: CaO.SiO2 + CaO.Al2O3.2SiO2 + 2CaO.Al2O3.SiO2 = L"
+plane = 0
+composition = [38.0, 20.0, 42.0]
+celsius = 1265.0
+fields = ["cs", "an", "geh"]
+[[points]]
+id = "E"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point E (figure 43: CaO.SiO2, 3CaO.2SiO2 and gehlenite fields)"
+plane = 0
+composition = [47.2, 11.8, 41.0]
+celsius = 1310.0
+fields = ["cs", "c3s2", "geh"]
+[[points]]
+id = "F"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point F: 3CaO.2SiO2 + 2CaO.Al2O3.SiO2 = 2CaO.SiO2 + L"
+plane = 0
+composition = [48.3, 11.8, 39.9]
+celsius = 1335.0
+fields = ["c3s2", "geh", "c2s"]
+[[points]]
+id = "c"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point c: 2CaO.Al2O3.SiO2 + CaO.Al2O3.2SiO2 = L"
+plane = 0
+composition = [30.2, 36.8, 33.0]
+celsius = 1387.0
+fields = ["an", "geh"]
+[[points]]
+id = "G"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point G: 2CaO.Al2O3.SiO2 + CaO.Al2O3.2SiO2 + Al2O3 = L"
+plane = 0
+composition = [29.2, 39.0, 31.8]
+celsius = 1380.0
+fields = ["an", "geh"]
+[[points]]
+id = "d"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point d: 2CaO.SiO2 + 2CaO.Al2O3.SiO2 = L"
+plane = 0
+composition = [49.6, 23.7, 26.7]
+celsius = 1545.0
+fields = ["geh", "c2s"]
+[[points]]
+id = "H"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point H: 2CaO.Al2O3.SiO2 + Al2O3 = CaO.2Al2O3 + L"
+plane = 0
+composition = [31.2, 44.5, 24.3]
+celsius = 1475.0
+fields = ["geh"]
+[[points]]
+id = "e"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point e: 2CaO.Al2O3.SiO2 + CaO.2Al2O3 = L"
+plane = 0
+composition = [35.0, 50.8, 14.2]
+celsius = 1552.0
+fields = ["geh"]
+[[points]]
+id = "L"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point L: 2CaO.SiO2 + CaO.Al2O3 = 2CaO.Al2O3.SiO2 + L"
+plane = 0
+composition = [48.3, 42.0, 9.7]
+celsius = 1380.0
+fields = ["geh", "c2s"]
+[[points]]
+id = "K"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point K: CaO.Al2O3 + 2CaO.Al2O3.SiO2 + CaO.2Al2O3 = L"
+plane = 0
+composition = [37.5, 53.25, 9.25]
+celsius = 1505.0
+fields = ["geh"]
+[[points]]
+id = "M"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point M: 2CaO.SiO2 + 3CaO.Al2O3 = 3CaO.SiO2 + L"
+plane = 0
+composition = [58.3, 33.0, 8.7]
+celsius = 1455.0
+fields = ["c2s"]
+[[points]]
+id = "O"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point O: 5CaO.3Al2O3 + 2CaO.SiO2 + CaO.Al2O3 = L"
+plane = 0
+composition = [49.5, 43.7, 6.8]
+celsius = 1335.0
+fields = ["c2s"]
+[[points]]
+id = "P"
+source = "usgs-pp440l"
+locator = "Table 26 p.L71 point P: 3CaO.Al2O3 + 2CaO.SiO2 + 5CaO.3Al2O3 = L"
+plane = 0
+composition = [52.0, 41.2, 6.8]
+celsius = 1335.0
+fields = ["c2s"]
+[[points]]
+id = "geh_melt"
+source = "usgs-pp440l"
+locator = "text p.L71: gehlenite 2CaO.Al2O3.SiO2 melts congruently at 1590 C; composition of the formula [estimate]"
+plane = 0
+composition = [40.90, 37.18, 21.92]
+celsius = 1590.0
+fields = ["geh"]
+
+# Rankin and Wright (1915) Table II, p.29: field of alpha-CaSiO3.
+[[points]]
+id = "rw2_1"
+source = "rankin-wright-1915"
+locator = "Table II p.29 column 1"
+plane = 0
+composition = [35.0, 5.0, 60.0]
+celsius = 1408.0
+fields = ["cs"]
+[[points]]
+id = "rw2_2"
+source = "rankin-wright-1915"
+locator = "Table II p.29 column 2"
+plane = 0
+composition = [30.0, 10.0, 60.0]
+celsius = 1322.0
+fields = ["cs"]
+[[points]]
+id = "rw2_3"
+source = "rankin-wright-1915"
+locator = "Table II p.29 column 3"
+plane = 0
+composition = [40.0, 5.0, 55.0]
+celsius = 1449.0
+fields = ["cs"]
+[[points]]
+id = "rw2_4"
+source = "rankin-wright-1915"
+locator = "Table II p.29 column 4"
+plane = 0
+composition = [35.0, 10.0, 55.0]
+celsius = 1374.0
+fields = ["cs"]
+[[points]]
+id = "rw2_5"
+source = "rankin-wright-1915"
+locator = "Table II p.29 column 5"
+plane = 0
+composition = [45.0, 5.0, 50.0]
+celsius = 1481.0
+fields = ["cs"]
+[[points]]
+id = "rw2_6"
+source = "rankin-wright-1915"
+locator = "Table II p.29 column 6"
+plane = 0
+composition = [40.0, 10.0, 50.0]
+celsius = 1416.0
+fields = ["cs"]
+[[points]]
+id = "rw2_7"
+source = "rankin-wright-1915"
+locator = "Table II p.29 column 7"
+plane = 0
+composition = [35.0, 15.0, 50.0]
+celsius = 1330.0
+fields = ["cs"]
+[[points]]
+id = "rw2_8"
+source = "rankin-wright-1915"
+locator = "Table II p.29 column 8"
+plane = 0
+composition = [45.0, 10.0, 45.0]
+celsius = 1402.0
+fields = ["cs"]
+[[points]]
+id = "rw2_9"
+source = "rankin-wright-1915"
+locator = "Table II p.29 column 9"
+plane = 0
+composition = [40.0, 15.0, 45.0]
+celsius = 1345.0
+fields = ["cs"]
+
+# Rankin and Wright (1915) Table III, p.29: field of CaO.Al2O3.2SiO2.
+[[points]]
+id = "rw3_1"
+source = "rankin-wright-1915"
+locator = "Table III p.29 column 1"
+plane = 0
+composition = [15.0, 20.0, 65.0]
+celsius = 1384.0
+fields = ["an"]
+[[points]]
+id = "rw3_2"
+source = "rankin-wright-1915"
+locator = "Table III p.29 column 2"
+plane = 0
+composition = [18.0, 21.0, 61.0]
+celsius = 1358.0
+fields = ["an"]
+[[points]]
+id = "rw3_3"
+source = "rankin-wright-1915"
+locator = "Table III p.29 column 3"
+plane = 0
+composition = [15.0, 25.0, 60.0]
+celsius = 1447.0
+fields = ["an"]
+[[points]]
+id = "rw3_4"
+source = "rankin-wright-1915"
+locator = "Table III p.29 column 4"
+plane = 0
+composition = [20.0, 25.0, 55.0]
+celsius = 1468.0
+fields = ["an"]
+[[points]]
+id = "rw3_5"
+source = "rankin-wright-1915"
+locator = "Table III p.29 column 5"
+plane = 0
+composition = [25.0, 25.0, 50.0]
+celsius = 1466.0
+fields = ["an"]
+[[points]]
+id = "rw3_6"
+source = "rankin-wright-1915"
+locator = "Table III p.29 column 6"
+plane = 0
+composition = [20.0, 30.0, 50.0]
+celsius = 1522.0
+fields = ["an"]
+[[points]]
+id = "rw3_7"
+source = "rankin-wright-1915"
+locator = "Table III p.29 column 7"
+plane = 0
+composition = [30.0, 25.0, 45.0]
+celsius = 1433.0
+fields = ["an"]
+[[points]]
+id = "rw3_8"
+source = "rankin-wright-1915"
+locator = "Table III p.29 column 8"
+plane = 0
+composition = [25.0, 30.0, 45.0]
+celsius = 1514.0
+fields = ["an"]
+[[points]]
+id = "rw3_9"
+source = "rankin-wright-1915"
+locator = "Table III p.29 column 9"
+plane = 0
+composition = [20.0, 35.0, 45.0]
+celsius = 1545.0
+fields = ["an"]
+[[points]]
+id = "rw3_10"
+source = "rankin-wright-1915"
+locator = "Table III p.29 column 10"
+plane = 0
+composition = [30.0, 30.0, 40.0]
+celsius = 1445.0
+fields = ["an"]
+[[points]]
+id = "rw3_11"
+source = "rankin-wright-1915"
+locator = "Table III p.29 column 11"
+plane = 0
+composition = [25.0, 35.0, 40.0]
+celsius = 1523.0
+fields = ["an"]
+[[points]]
+id = "rw3_12"
+source = "rankin-wright-1915"
+locator = "Table III p.29 column 12"
+plane = 0
+composition = [30.0, 35.0, 35.0]
+celsius = 1415.0
+fields = ["an"]
+
+# Rankin and Wright (1915) Table IV, p.30: field of 2CaO.Al2O3.SiO2.
+[[points]]
+id = "rw4_1"
+source = "rankin-wright-1915"
+locator = "Table IV p.30 column 1"
+plane = 0
+composition = [40.0, 25.0, 35.0]
+celsius = 1475.0
+fields = ["geh"]
+[[points]]
+id = "rw4_2"
+source = "rankin-wright-1915"
+locator = "Table IV p.30 column 2"
+plane = 0
+composition = [35.0, 30.0, 35.0]
+celsius = 1430.0
+fields = ["geh"]
+[[points]]
+id = "rw4_3"
+source = "rankin-wright-1915"
+locator = "Table IV p.30 column 3"
+plane = 0
+composition = [45.0, 25.0, 30.0]
+celsius = 1554.0
+fields = ["geh"]
+[[points]]
+id = "rw4_4"
+source = "rankin-wright-1915"
+locator = "Table IV p.30 column 4"
+plane = 0
+composition = [40.0, 30.0, 30.0]
+celsius = 1558.0
+fields = ["geh"]
+[[points]]
+id = "rw4_5"
+source = "rankin-wright-1915"
+locator = "Table IV p.30 column 5"
+plane = 0
+composition = [35.0, 35.0, 30.0]
+celsius = 1503.0
+fields = ["geh"]
+[[points]]
+id = "rw4_6"
+source = "rankin-wright-1915"
+locator = "Table IV p.30 column 6"
+plane = 0
+composition = [30.0, 40.0, 30.0]
+celsius = 1394.0
+fields = ["geh"]
+[[points]]
+id = "rw4_7"
+source = "rankin-wright-1915"
+locator = "Table IV p.30 column 7"
+plane = 0
+composition = [31.0, 41.5, 27.5]
+celsius = 1450.0
+fields = ["geh"]
+[[points]]
+id = "rw4_8"
+source = "rankin-wright-1915"
+locator = "Table IV p.30 column 8"
+plane = 0
+composition = [45.0, 30.0, 25.0]
+celsius = 1575.0
+fields = ["geh"]
+[[points]]
+id = "rw4_9"
+source = "rankin-wright-1915"
+locator = "Table IV p.30 column 9"
+plane = 0
+composition = [35.0, 40.0, 25.0]
+celsius = 1537.0
+fields = ["geh"]
+[[points]]
+id = "rw4_10"
+source = "rankin-wright-1915"
+locator = "Table IV (continued) p.30 column 1"
+plane = 0
+composition = [46.3, 33.7, 20.0]
+celsius = 1548.0
+fields = ["geh"]
+[[points]]
+id = "rw4_11"
+source = "rankin-wright-1915"
+locator = "Table IV (continued) p.30 column 2"
+plane = 0
+composition = [45.0, 35.0, 20.0]
+celsius = 1569.0
+fields = ["geh"]
+[[points]]
+id = "rw4_12"
+source = "rankin-wright-1915"
+locator = "Table IV (continued) p.30 column 3"
+plane = 0
+composition = [36.0, 46.0, 18.0]
+celsius = 1571.0
+fields = ["geh"]
+[[points]]
+id = "rw4_13"
+source = "rankin-wright-1915"
+locator = "Table IV (continued) p.30 column 4 (just outside the straight d-L boundary: taken as a vertex of it)"
+plane = 0
+composition = [48.8, 35.6, 15.6]
+celsius = 1490.0
+fields = ["geh", "c2s"]
+[[points]]
+id = "rw4_14"
+source = "rankin-wright-1915"
+locator = "Table IV (continued) p.30 column 5"
+plane = 0
+composition = [45.0, 40.0, 15.0]
+celsius = 1529.0
+fields = ["geh"]
+[[points]]
+id = "rw4_15"
+source = "rankin-wright-1915"
+locator = "Table IV (continued) p.30 column 6"
+plane = 0
+composition = [40.0, 45.0, 15.0]
+celsius = 1564.0
+fields = ["geh"]
+[[points]]
+id = "rw4_16"
+source = "rankin-wright-1915"
+locator = "Table IV (continued) p.30 column 7"
+plane = 0
+composition = [47.6, 38.0, 14.4]
+celsius = 1495.0
+fields = ["geh"]
+[[points]]
+id = "rw4_17"
+source = "rankin-wright-1915"
+locator = "Table IV (continued) p.30 column 8"
+plane = 0
+composition = [47.0, 39.4, 13.6]
+celsius = 1490.0
+fields = ["geh"]
+[[points]]
+id = "rw4_18"
+source = "rankin-wright-1915"
+locator = "Table IV (continued) p.30 column 9"
+plane = 0
+composition = [40.0, 50.0, 10.0]
+celsius = 1537.0
+fields = ["geh"]
+
+# Rankin and Wright (1915) Table VII, p.31: field of 2CaO.SiO2.
+[[points]]
+id = "rw7_1"
+source = "rankin-wright-1915"
+locator = "Table VII p.31 column 1"
+plane = 0
+composition = [55.0, 5.0, 40.0]
+celsius = 1625.0
+fields = ["c2s"]
+[[points]]
+id = "rw7_2"
+source = "rankin-wright-1915"
+locator = "Table VII p.31 column 2"
+plane = 0
+composition = [50.0, 10.0, 40.0]
+celsius = 1400.0
+fields = ["c2s"]
+[[points]]
+id = "rw7_3"
+source = "rankin-wright-1915"
+locator = "Table VII p.31 column 3"
+plane = 0
+composition = [50.0, 15.0, 35.0]
+celsius = 1500.0
+fields = ["c2s"]
+[[points]]
+id = "rw7_4"
+source = "rankin-wright-1915"
+locator = "Table VII p.31 column 4"
+plane = 0
+composition = [50.0, 17.5, 32.5]
+celsius = 1550.0
+fields = ["c2s"]
+[[points]]
+id = "rw7_5"
+source = "rankin-wright-1915"
+locator = "Table VII p.31 column 5"
+plane = 0
+composition = [50.7, 22.0, 27.3]
+celsius = 1625.0
+fields = ["c2s"]
+[[points]]
+id = "rw7_6"
+source = "rankin-wright-1915"
+locator = "Table VII p.31 column 6"
+plane = 0
+composition = [51.3, 29.7, 19.0]
+celsius = 1590.0
+fields = ["c2s"]
+[[points]]
+id = "rw7_7"
+source = "rankin-wright-1915"
+locator = "Table VII p.31 column 7"
+plane = 0
+composition = [50.9, 30.9, 18.2]
+celsius = 1570.0
+fields = ["c2s"]
+[[points]]
+id = "rw7_8"
+source = "rankin-wright-1915"
+locator = "Table VII (continued) p.31 column 1"
+plane = 0
+composition = [50.0, 32.8, 17.2]
+celsius = 1535.0
+fields = ["c2s"]
+[[points]]
+id = "rw7_9"
+source = "rankin-wright-1915"
+locator = "Table VII (continued) p.31 column 2"
+plane = 0
+composition = [57.0, 30.0, 13.0]
+celsius = 1580.0
+fields = ["c2s"]
+[[points]]
+id = "rw7_10"
+source = "rankin-wright-1915"
+locator = "Table VII (continued) p.31 column 3"
+plane = 0
+composition = [60.0, 27.5, 12.5]
+celsius = 1600.0
+fields = ["c2s"]
+[[points]]
+id = "rw7_11"
+source = "rankin-wright-1915"
+locator = "Table VII (continued) p.31 column 4"
+plane = 0
+composition = [52.0, 38.0, 10.0]
+celsius = 1460.0
+fields = ["c2s"]
+[[points]]
+id = "rw7_12"
+source = "rankin-wright-1915"
+locator = "Table VII (continued) p.31 column 5"
+plane = 0
+composition = [50.0, 40.0, 10.0]
+celsius = 1420.0
+fields = ["c2s"]
+[[points]]
+id = "rw7_13"
+source = "rankin-wright-1915"
+locator = "Table VII (continued) p.31 column 6"
+plane = 0
+composition = [49.0, 42.0, 9.0]
+celsius = 1390.0
+fields = ["c2s"]
+[[points]]
+id = "rw7_14"
+source = "rankin-wright-1915"
+locator = "Table VII (continued) p.31 column 7"
+plane = 0
+composition = [50.0, 42.0, 8.0]
+celsius = 1375.0
+fields = ["c2s"]
+
+# PP440-L Table 31 and figure 94, p.L125: piercing points of the 10 percent
+# MgO plane (+/- 5 C). Composition here: CaO, Al2O3, SiO2 of the liquid with
+# MgO 10 (the four sum to 100). Melilite is the gehlenite field's continuation.
+[[points]]
+id = "m10_A"
+source = "usgs-pp440l"
+locator = "Table 31 p.L125 point A: tridymite, diopside, anorthite"
+plane = 10
+composition = [10.0, 18.0, 62.0]
+celsius = 1230.0
+fields = ["an"]
+[[points]]
+id = "m10_B"
+source = "usgs-pp440l"
+locator = "Table 31 p.L125 point B: tridymite, cordierite, anorthite"
+plane = 10
+composition = [8.5, 18.5, 63.0]
+celsius = 1245.0
+fields = ["an"]
+[[points]]
+id = "m10_C"
+source = "usgs-pp440l"
+locator = "Table 31 p.L125 point C: melilite, pseudowollastonite, wollastonite ss"
+plane = 10
+composition = [35.5, 4.5, 50.0]
+celsius = 1330.0
+fields = ["geh"]
+[[points]]
+id = "m10_D"
+source = "usgs-pp440l"
+locator = "Table 31 p.L125 point D: melilite, diopside, anorthite"
+plane = 10
+composition = [29.0, 17.0, 44.0]
+celsius = 1235.0
+fields = ["an", "geh"]
+[[points]]
+id = "m10_E"
+source = "usgs-pp440l"
+locator = "Table 31 p.L125 point E: melilite, anorthite, spinel"
+plane = 10
+composition = [29.0, 19.0, 42.0]
+celsius = 1250.0
+fields = ["an", "geh"]
+[[points]]
+id = "m10_F"
+source = "usgs-pp440l"
+locator = "Table 31 p.L125 point F: anorthite, cordierite, spinel"
+plane = 10
+composition = [9.0, 28.0, 53.0]
+celsius = 1345.0
+fields = ["an"]
+[[points]]
+id = "m10_J"
+source = "usgs-pp440l"
+locator = "Table 31 p.L125 point J: 2CaO.SiO2, merwinite, melilite"
+plane = 10
+composition = [43.0, 19.5, 27.5]
+celsius = 1425.0
+fields = ["geh"]
+[[points]]
+id = "m10_K"
+source = "usgs-pp440l"
+locator = "Table 31 p.L125 point K: 2CaO.SiO2, melilite, spinel"
+plane = 10
+composition = [43.0, 23.5, 23.5]
+celsius = 1410.0
+fields = ["geh"]
+
+# Boundary polygons of the fields (point ids in order around the field).
+[[fields]]
+code = "cs"
+plane = 0
+boundary = ["bin_cs_tr", "B", "b", "D", "E", "bin_cs_c3s2", "bin_cs"]
+[[fields]]
+code = "an"
+plane = 0
+boundary = ["A", "a", "B", "b", "D", "c", "G", "C"]
+[[fields]]
+code = "geh"
+plane = 0
+boundary = ["D", "E", "F", "d", "rw4_13", "L", "K", "e", "H", "G", "c"]
+[[fields]]
+code = "c3s2"
+plane = 0
+boundary = ["E", "F", "bin_c3s2", "bin_cs_c3s2"]
+[[fields]]
+code = "c2s"
+plane = 0
+boundary = ["bin_c3s2", "F", "d", "rw4_13", "L", "O", "P", "M", "bin_c3s_c2s", "bin_c2s"]
+[[fields]]
+code = "an"
+plane = 10
+boundary = ["m10_A", "m10_B", "m10_F", "m10_E", "m10_D"]
+[[fields]]
+code = "geh"
+plane = 10
+boundary = ["m10_C", "m10_D", "m10_E", "m10_K", "m10_J"]
+
+# Generated by tools/slag-liquidus-triangles.py (do not edit by hand).
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["B", "b", "rw2_7"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["D", "E", "rw2_9"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["E", "bin_cs_c3s2", "rw2_8"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["E", "rw2_8", "rw2_9"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["b", "D", "rw2_9"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["bin_cs", "bin_cs_tr", "rw2_3"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["bin_cs", "rw2_3", "rw2_5"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["bin_cs_c3s2", "bin_cs", "rw2_5"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["bin_cs_c3s2", "rw2_5", "rw2_8"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["bin_cs_tr", "B", "rw2_2"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["bin_cs_tr", "rw2_1", "rw2_3"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["rw2_1", "bin_cs_tr", "rw2_2"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["rw2_1", "rw2_2", "rw2_4"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["rw2_2", "B", "rw2_7"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["rw2_3", "rw2_1", "rw2_4"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["rw2_3", "rw2_4", "rw2_6"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["rw2_4", "rw2_2", "rw2_7"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["rw2_5", "rw2_3", "rw2_6"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["rw2_5", "rw2_6", "rw2_8"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["rw2_6", "rw2_4", "rw2_7"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["rw2_6", "rw2_7", "rw2_9"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["rw2_7", "b", "rw2_9"]
+[[triangles]]
+plane = 0
+field = "cs"
+points = ["rw2_8", "rw2_6", "rw2_9"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["A", "C", "rw3_3"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["B", "a", "rw3_1"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["B", "rw3_1", "rw3_2"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["B", "rw3_2", "rw3_4"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["B", "rw3_4", "rw3_5"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["C", "G", "an_melt"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["C", "an_melt", "rw3_9"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["D", "b", "rw3_7"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["D", "rw3_10", "rw3_12"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["G", "c", "rw3_12"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["a", "A", "rw3_1"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["an_melt", "G", "rw3_11"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["an_melt", "rw3_11", "rw3_9"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["b", "B", "rw3_5"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["b", "rw3_5", "rw3_7"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["c", "D", "rw3_12"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["rw3_1", "A", "rw3_3"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["rw3_10", "D", "rw3_7"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["rw3_10", "rw3_11", "rw3_12"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["rw3_10", "rw3_7", "rw3_8"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["rw3_11", "G", "rw3_12"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["rw3_11", "rw3_10", "rw3_8"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["rw3_11", "rw3_8", "rw3_9"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["rw3_2", "rw3_1", "rw3_3"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["rw3_2", "rw3_3", "rw3_4"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["rw3_3", "C", "rw3_6"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["rw3_4", "rw3_3", "rw3_6"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["rw3_5", "rw3_4", "rw3_6"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["rw3_5", "rw3_6", "rw3_8"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["rw3_6", "C", "rw3_9"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["rw3_7", "rw3_5", "rw3_8"]
+[[triangles]]
+plane = 0
+field = "an"
+points = ["rw3_8", "rw3_6", "rw3_9"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["D", "c", "rw4_2"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["E", "D", "rw4_1"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["F", "E", "rw4_1"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["F", "rw4_1", "rw4_3"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["G", "H", "rw4_6"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["H", "e", "rw4_12"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["H", "rw4_12", "rw4_9"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["K", "L", "rw4_18"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["L", "rw4_13", "rw4_16"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["L", "rw4_14", "rw4_15"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["L", "rw4_15", "rw4_18"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["L", "rw4_16", "rw4_17"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["c", "G", "rw4_6"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["d", "F", "rw4_3"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["d", "rw4_10", "rw4_13"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["d", "rw4_3", "rw4_8"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["e", "K", "rw4_18"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["geh_melt", "rw4_11", "rw4_8"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["geh_melt", "rw4_12", "rw4_15"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["geh_melt", "rw4_4", "rw4_5"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["geh_melt", "rw4_5", "rw4_9"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_1", "D", "rw4_2"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_1", "rw4_2", "rw4_4"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_10", "d", "rw4_8"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_10", "rw4_11", "rw4_13"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_11", "geh_melt", "rw4_14"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_11", "rw4_10", "rw4_8"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_11", "rw4_14", "rw4_16"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_12", "e", "rw4_15"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_12", "geh_melt", "rw4_9"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_13", "rw4_11", "rw4_16"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_14", "L", "rw4_17"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_14", "geh_melt", "rw4_15"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_15", "e", "rw4_18"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_16", "rw4_14", "rw4_17"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_2", "c", "rw4_5"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_3", "rw4_1", "rw4_4"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_3", "rw4_4", "rw4_8"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_4", "geh_melt", "rw4_8"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_4", "rw4_2", "rw4_5"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_5", "c", "rw4_6"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_5", "rw4_6", "rw4_7"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_5", "rw4_7", "rw4_9"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_6", "H", "rw4_7"]
+[[triangles]]
+plane = 0
+field = "geh"
+points = ["rw4_7", "H", "rw4_9"]
+[[triangles]]
+plane = 0
+field = "c3s2"
+points = ["E", "F", "bin_cs_c3s2"]
+[[triangles]]
+plane = 0
+field = "c3s2"
+points = ["F", "bin_c3s2", "bin_cs_c3s2"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["F", "d", "rw7_4"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["L", "O", "rw7_13"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["M", "bin_c3s_c2s", "rw7_10"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["M", "rw7_10", "rw7_9"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["O", "P", "rw7_14"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["P", "M", "rw7_11"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["P", "rw7_11", "rw7_12"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["P", "rw7_12", "rw7_14"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["bin_c2s", "bin_c3s2", "rw7_1"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["bin_c2s", "rw7_1", "rw7_3"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["bin_c2s", "rw7_3", "rw7_4"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["bin_c3s2", "F", "rw7_2"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["bin_c3s_c2s", "bin_c2s", "rw7_4"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["bin_c3s_c2s", "rw7_4", "rw7_5"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["d", "rw4_13", "rw7_8"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw4_13", "L", "rw7_12"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw4_13", "rw7_11", "rw7_8"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_1", "bin_c3s2", "rw7_2"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_1", "rw7_2", "rw7_3"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_10", "bin_c3s_c2s", "rw7_5"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_10", "rw7_5", "rw7_6"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_10", "rw7_6", "rw7_9"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_11", "M", "rw7_9"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_11", "rw4_13", "rw7_12"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_12", "L", "rw7_13"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_12", "rw7_13", "rw7_14"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_13", "O", "rw7_14"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_2", "F", "rw7_3"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_3", "F", "rw7_4"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_4", "d", "rw7_5"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_5", "d", "rw7_6"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_6", "d", "rw7_7"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_6", "rw7_7", "rw7_9"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_7", "d", "rw7_8"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_7", "rw7_8", "rw7_9"]
+[[triangles]]
+plane = 0
+field = "c2s"
+points = ["rw7_8", "rw7_11", "rw7_9"]
+[[triangles]]
+plane = 10
+field = "an"
+points = ["m10_A", "m10_B", "m10_F"]
+[[triangles]]
+plane = 10
+field = "an"
+points = ["m10_D", "m10_A", "m10_F"]
+[[triangles]]
+plane = 10
+field = "an"
+points = ["m10_E", "m10_D", "m10_F"]
+[[triangles]]
+plane = 10
+field = "geh"
+points = ["m10_C", "m10_D", "m10_J"]
+[[triangles]]
+plane = 10
+field = "geh"
+points = ["m10_D", "m10_E", "m10_J"]
+[[triangles]]
+plane = 10
+field = "geh"
+points = ["m10_J", "m10_E", "m10_K"]

@@ -148,13 +148,21 @@ pub fn wood_analysis(sample: &str) -> Result<WoodAnalysis, WorldError> {
 impl WoodHarvest {
     /// MET1d: the cut wood as a composition-preserving lot (dry wood, the
     /// tabulated analysis of its earth-analogue sample).
+    /// MET1d-2b: the ash is split by the sample's ash analysis where one was
+    /// decided (pine: the provisional stand-in of Gutierrez et al. 2022);
+    /// poplar keeps its whole ash unresolved.
     pub fn lot(&self, elements: &ElementTable) -> Result<Lot, WorldError> {
-        Lot::wood(
+        let invalid = |e: chemifacta_core::metallurgy::Error| WorldError::Invalid(e.to_string());
+        let lot = Lot::wood(
             &wood_analysis(&self.wood_sample)?,
             self.dry_wood.0 as f64 / 1000.0,
             elements,
         )
-        .map_err(|e| WorldError::Invalid(e.to_string()))
+        .map_err(invalid)?;
+        match chemifacta_core::metallurgy::ash::for_sample(&self.wood_sample).map_err(invalid)? {
+            Some(a) => lot.with_ash(&a, elements).map_err(invalid),
+            None => Ok(lot),
+        }
     }
 }
 

@@ -774,16 +774,7 @@ fn check_coal_lot(lot: &Lot, a: &CoalAnalysis, elements: &ElementTable) -> Resul
     let reported = a.carbon + a.hydrogen + a.oxygen + a.nitrogen + a.sulfur + a.ash;
     let mass = lot.mass_kg(elements)? / reported;
     let reference = Lot::coal(a, mass, elements)?;
-    let same = reference.element_mol(elements)?;
-    let actual = lot.element_mol(elements)?;
-    for (e, n) in &same {
-        if (actual.get(e).copied().unwrap_or(0.0) - n).abs() > 1e-9 * n.max(1e-12) + 1e-15 {
-            return Err(Error::Range(
-                "lot composition differs from its reported analysis",
-            ));
-        }
-    }
-    if actual.keys().any(|e| !same.contains_key(e)) {
+    if !same_organic_and_ash(&reference, lot, elements)? {
         return Err(Error::Range(
             "lot composition differs from its reported analysis",
         ));
@@ -791,10 +782,30 @@ fn check_coal_lot(lot: &Lot, a: &CoalAnalysis, elements: &ElementTable) -> Resul
     Ok(mass)
 }
 
+/// The same organic matter, free water and ash mass (MET1d-2b: the ash may
+/// be split into analysed oxides or not, and a merged lot may hold both).
+fn same_organic_and_ash(
+    reference: &Lot,
+    lot: &Lot,
+    elements: &ElementTable,
+) -> Result<bool, Error> {
+    let (o1, w1, a1) = coal_parts(reference, elements)?;
+    let (o2, w2, a2) = coal_parts(lot, elements)?;
+    let close = |x: f64, y: f64| (x - y).abs() <= 1e-9 * x.abs().max(y.abs()) + 1e-15;
+    Ok(o1.iter().zip(&o2).all(|(x, y)| close(*x, *y))
+        && close(w1, w2)
+        && close(ash_kg(&a1, elements)?, ash_kg(&a2, elements)?))
+}
+
+/// Mass of ash components, kg.
+fn ash_kg(ash: &[Component], elements: &ElementTable) -> Result<f64, Error> {
+    Lot::new("material.coal_ash", "", ash.to_vec()).mass_kg(elements)
+}
+
 /// Organic elements of a coal lot (mol, ELEMENTS order), its free water
-/// (mol) and its unresolved materials (ash).
-/// Organic element mol, free water mol and unresolved kg of a lot.
-type CoalParts = ([f64; 5], f64, BTreeMap<String, f64>);
+/// (mol) and its ash components (unresolved materials and, MET1d-2b, the
+/// analysed ash oxides), which carbonization passes to the solid product.
+type CoalParts = ([f64; 5], f64, Vec<Component>);
 
 fn coal_parts(lot: &Lot, elements: &ElementTable) -> Result<CoalParts, Error> {
     let mut organic = [0.0; 5];
@@ -816,20 +827,20 @@ fn coal_parts(lot: &Lot, elements: &ElementTable) -> Result<CoalParts, Error> {
                 }
             }
             Component::Unresolved { .. } => {}
+            Component::Chemical { phase, .. } if phase == "s" => {}
             _ => return Err(Error::Range("not a coal lot")),
         }
     }
-    Ok((organic, water, lot.unresolved_kg()))
-}
-
-fn unresolved(map: &BTreeMap<String, f64>) -> Vec<Component> {
-    map.iter()
-        .filter(|(_, kg)| **kg > 0.0)
-        .map(|(record, kg)| Component::Unresolved {
-            record: record.clone(),
-            mass_kg: *kg,
+    let ash = lot
+        .ash_components()
+        .into_iter()
+        .filter(|c| match c {
+            Component::Unresolved { mass_kg, .. } => *mass_kg > 0.0,
+            Component::Chemical { mol, .. } => *mol > 0.0,
+            _ => false,
         })
-        .collect()
+        .collect();
+    Ok((organic, water, ash))
 }
 
 fn limit_check(residuals: &[Residual], limit: f64, message: &'static str) -> Result<f64, Error> {
@@ -1015,8 +1026,9 @@ pub fn carbonize_assay(
     let mut char_components: Vec<Component> = matrix("material.char", &s.remainder, &atomic)
         .into_iter()
         .collect();
-    char_components.extend(unresolved(&ash));
-    let char_lot = Lot::new("material.char", &a.sample, char_components);
+    char_components.extend(ash);
+    let mut char_lot = Lot::new("material.char", &a.sample, char_components);
+    char_lot.ash_analysis = lot.ash_analysis.clone();
     let tar_lot = Lot::new(
         "material.tar_and_light_oil",
         &a.sample,
@@ -1119,7 +1131,7 @@ pub fn carbonize_pilot(
     }
     let atomic = atomic_kg(elements)?;
     let (organic, water_mol, ash) = coal_parts(lot, elements)?;
-    let ash_kg: f64 = ash.values().sum();
+    let ash_kg = ash_kg(&ash, elements)?;
     let mut input = organic;
     let h2o = species_column("H2O", "H2O", elements)?;
     for (i, v) in input.iter_mut().enumerate() {
@@ -1324,8 +1336,9 @@ pub fn carbonize_pilot(
     let mut coke_components: Vec<Component> = matrix("material.coke", &coke_mol, &atomic)
         .into_iter()
         .collect();
-    coke_components.extend(unresolved(&ash));
-    let coke = Lot::new("material.coke", &entry.sample, coke_components);
+    coke_components.extend(ash);
+    let mut coke = Lot::new("material.coke", &entry.sample, coke_components);
+    coke.ash_analysis = lot.ash_analysis.clone();
     let mut tar_components: Vec<Component> = Vec::new();
     tar_components.extend(matrix("material.coal_tar", &tar_mol, &atomic));
     tar_components.extend(chemical("substance.benzene", "C6H6", "l", x[light_oil]));
@@ -1474,18 +1487,7 @@ pub fn carbonize_wood(
     let reference = Lot::wood(&entry.analysis(), mass, elements)?;
     // The same wood within rounding (MET1d-1.1: a lot split from a larger
     // lot is not bit-identical to the reference; the coal check's 1e-9).
-    let same = |a: &BTreeMap<String, f64>, b: &BTreeMap<String, f64>| {
-        a.len() == b.len()
-            && a.iter().all(|(k, x)| {
-                b.get(k)
-                    .is_some_and(|y| (x - y).abs() <= 1e-9 * x.abs().max(y.abs()) + 1e-15)
-            })
-    };
-    if !same(
-        &reference.element_mol(elements)?,
-        &lot.element_mol(elements)?,
-    ) || !same(&reference.unresolved_kg(), &lot.unresolved_kg())
-    {
+    if !same_organic_and_ash(&reference, lot, elements)? {
         return Err(Error::Range(
             "lot composition differs from its reported analysis",
         ));
@@ -1508,7 +1510,7 @@ pub fn carbonize_wood(
         .ok_or(Error::Range("no wood carbonization data for this program"))?;
     let atomic = atomic_kg(elements)?;
     let (organic, _, ash) = coal_parts(lot, elements)?;
-    let ash_kg: f64 = ash.values().sum();
+    let ash_kg = ash_kg(&ash, elements)?;
     let char_daf_kg = row.yield_percent / 100.0 * mass - ash_kg;
     if char_daf_kg <= 0.0 {
         return Err(Error::Range("char yield below the ash of the wood"));
@@ -1534,8 +1536,9 @@ pub fn carbonize_wood(
     let mut char_components: Vec<Component> = matrix("material.charcoal", &char_mol, &atomic)
         .into_iter()
         .collect();
-    char_components.extend(unresolved(&ash));
-    let charcoal = Lot::new("material.charcoal", &entry.sample, char_components);
+    char_components.extend(ash);
+    let mut charcoal = Lot::new("material.charcoal", &entry.sample, char_components);
+    charcoal.ash_analysis = lot.ash_analysis.clone();
     let volatiles = Lot::new(
         "material.wood_volatiles",
         &entry.sample,

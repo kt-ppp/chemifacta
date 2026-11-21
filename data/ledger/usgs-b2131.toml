@@ -1642,3 +1642,347 @@ notes = "Heat of fusion of iron at its melting point 1809 K as printed (13.81 kJ
 [properties.validity]
 temperature_k = { min = 1809.0, max = 1809.0 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
+
+# MET1d-2b (2026-11-21): corundum, periclase and kaolinite for the burden clay and the fuel ash, liquid silicon and cristobalite for a hearth up to 1800 K (coordinator's decision on SLAG1a 5, case B-2).
+
+[[properties]]
+id = "usgs.corundum.formation_enthalpy"
+record = "substance.alumina"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.174, PDF p.180; CORUNDUM Al2O3; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-1675700.0]
+notes = "CORUNDUM Al2O3 (rhombohedral crystals 298.15-1800 K), per formula unit. MET1d-2b: alumina of the burden (clay) and of the fuel ash, a solid oxide in the slag at the hearth [simplification: no heat of solution or fusion]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.corundum.heat_capacity"
+record = "substance.alumina"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.174, PDF p.180; CORUNDUM Al2O3; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 79.1, 300.0, 79.53, 400.0, 96.45, 500.0, 106.04, 600.0, 112.31, 700.0, 116.79, 800.0, 120.19, 900.0, 122.88, 1000.0, 125.08, 1100.0, 126.93, 1200.0, 128.52, 1300.0, 129.91, 1400.0, 131.13, 1500.0, 132.23, 1600.0, 133.23, 1700.0, 134.14, 1800.0, 134.99]
+notes = "CORUNDUM Al2O3 (rhombohedral crystals 298.15-1800 K), per formula unit. MET1d-2b: alumina of the burden (clay) and of the fuel ash, a solid oxide in the slag at the hearth [simplification: no heat of solution or fusion]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.corundum.entropy"
+record = "substance.alumina"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.174, PDF p.180; CORUNDUM Al2O3; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 50.92, 300.0, 51.41, 400.0, 76.87, 500.0, 99.51, 600.0, 119.43, 700.0, 137.1, 800.0, 152.93, 900.0, 167.24, 1000.0, 180.31, 1100.0, 192.32, 1200.0, 203.43, 1300.0, 213.78, 1400.0, 223.45, 1500.0, 232.53, 1600.0, 241.1, 1700.0, 249.21, 1800.0, 256.9]
+notes = "CORUNDUM Al2O3 (rhombohedral crystals 298.15-1800 K), per formula unit. MET1d-2b: alumina of the burden (clay) and of the fuel ash, a solid oxide in the slag at the hearth [simplification: no heat of solution or fusion]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.corundum.enthalpy_increment"
+record = "substance.alumina"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.174, PDF p.180; CORUNDUM Al2O3; column enthalpy_increment (T times the printed (H-H298)/T)"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 147.0, 400.0, 9040.0, 500.0, 19200.0, 600.0, 30138.0, 700.0, 41601.0, 800.0, 53456.0, 900.0, 65619.0, 1000.0, 78020.0, 1100.0, 90618.0, 1200.0, 103392.0, 1300.0, 116324.0, 1400.0, 129374.0, 1500.0, 142545.0, 1600.0, 155824.0, 1700.0, 169184.0, 1800.0, 182646.0]
+notes = "CORUNDUM Al2O3 (rhombohedral crystals 298.15-1800 K), per formula unit. MET1d-2b: alumina of the burden (clay) and of the fuel ash, a solid oxide in the slag at the hearth [simplification: no heat of solution or fusion]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.periclase.formation_enthalpy"
+record = "substance.magnesia"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.197, PDF p.203; PERICLASE MgO; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-601600.0]
+notes = "PERICLASE MgO (cubic crystals 298.15-1800 K), per formula unit. MET1d-2b: magnesia of the fuel ash, a solid oxide in the slag at the hearth [simplification: no heat of solution or fusion]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.periclase.heat_capacity"
+record = "substance.magnesia"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.197, PDF p.203; PERICLASE MgO; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 37.26, 300.0, 37.4, 400.0, 42.7, 500.0, 45.57, 600.0, 47.37, 700.0, 48.61, 800.0, 49.53, 900.0, 50.26, 1000.0, 50.87, 1100.0, 51.4, 1200.0, 51.9, 1300.0, 52.36, 1400.0, 52.82, 1500.0, 53.28, 1600.0, 53.76, 1700.0, 54.25, 1800.0, 54.76]
+notes = "PERICLASE MgO (cubic crystals 298.15-1800 K), per formula unit. MET1d-2b: magnesia of the fuel ash, a solid oxide in the slag at the hearth [simplification: no heat of solution or fusion]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.periclase.entropy"
+record = "substance.magnesia"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.197, PDF p.203; PERICLASE MgO; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 26.9, 300.0, 27.13, 400.0, 38.7, 500.0, 48.57, 600.0, 57.05, 700.0, 64.45, 800.0, 71.0, 900.0, 76.88, 1000.0, 82.21, 1100.0, 87.08, 1200.0, 91.57, 1300.0, 95.75, 1400.0, 99.64, 1500.0, 103.3, 1600.0, 106.76, 1700.0, 110.03, 1800.0, 113.15]
+notes = "PERICLASE MgO (cubic crystals 298.15-1800 K), per formula unit. MET1d-2b: magnesia of the fuel ash, a solid oxide in the slag at the hearth [simplification: no heat of solution or fusion]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.periclase.enthalpy_increment"
+record = "substance.magnesia"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.197, PDF p.203; PERICLASE MgO; column enthalpy_increment (T times the printed (H-H298)/T)"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 69.0, 400.0, 4104.0, 500.0, 8530.0, 600.0, 13182.0, 700.0, 17983.0, 800.0, 22896.0, 900.0, 27882.0, 1000.0, 32940.0, 1100.0, 38060.0, 1200.0, 43224.0, 1300.0, 48438.0, 1400.0, 53690.0, 1500.0, 58995.0, 1600.0, 64352.0, 1700.0, 69751.0, 1800.0, 75204.0]
+notes = "PERICLASE MgO (cubic crystals 298.15-1800 K), per formula unit. MET1d-2b: magnesia of the fuel ash, a solid oxide in the slag at the hearth [simplification: no heat of solution or fusion]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.kaolinite.formation_enthalpy"
+record = "substance.kaolinite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.382, PDF p.388; KAOLINITE Al2Si2O5(OH)4; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-4119000.0]
+notes = "KAOLINITE Al2Si2O5(OH)4 (triclinic crystals 298.15-800 K; the page heading prints (OH)2, the formula weight 258.160 is that of (OH)4), per formula unit. MET1d-2b: the clay of the hematite ore gangue; it enters the blast furnace at 298.15 K and leaves as alumina, silica and steam [simplification: metakaolin and mullite not modelled]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.kaolinite.heat_capacity"
+record = "substance.kaolinite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.382, PDF p.388; KAOLINITE Al2Si2O5(OH)4; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 243.37, 300.0, 244.4, 400.0, 289.53, 500.0, 317.0, 600.0, 333.5, 700.0, 344.03, 800.0, 351.92]
+notes = "KAOLINITE Al2Si2O5(OH)4 (triclinic crystals 298.15-800 K; the page heading prints (OH)2, the formula weight 258.160 is that of (OH)4), per formula unit. MET1d-2b: the clay of the hematite ore gangue; it enters the blast furnace at 298.15 K and leaves as alumina, silica and steam [simplification: metakaolin and mullite not modelled]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.kaolinite.entropy"
+record = "substance.kaolinite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.382, PDF p.388; KAOLINITE Al2Si2O5(OH)4; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 200.4, 300.0, 201.91, 400.0, 278.9, 500.0, 346.72, 600.0, 406.1, 700.0, 458.35, 800.0, 504.82]
+notes = "KAOLINITE Al2Si2O5(OH)4 (triclinic crystals 298.15-800 K; the page heading prints (OH)2, the formula weight 258.160 is that of (OH)4), per formula unit. MET1d-2b: the clay of the hematite ore gangue; it enters the blast furnace at 298.15 K and leaves as alumina, silica and steam [simplification: metakaolin and mullite not modelled]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.kaolinite.enthalpy_increment"
+record = "substance.kaolinite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.382, PDF p.388; KAOLINITE Al2Si2O5(OH)4; column enthalpy_increment (T times the printed (H-H298)/T)"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 450.0, 400.0, 27324.0, 500.0, 57765.0, 600.0, 90360.0, 700.0, 124271.0, 800.0, 159080.0]
+notes = "KAOLINITE Al2Si2O5(OH)4 (triclinic crystals 298.15-800 K; the page heading prints (OH)2, the formula weight 258.160 is that of (OH)4), per formula unit. MET1d-2b: the clay of the hematite ore gangue; it enters the blast furnace at 298.15 K and leaves as alumina, silica and steam [simplification: metakaolin and mullite not modelled]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cristobalite.formation_enthalpy"
+record = "phase.cristobalite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.215, PDF p.221; CRISTOBALITE SiO2; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-908400.0]
+notes = "CRISTOBALITE SiO2 (tetragonal alpha 298.15-523 K, cubic beta 523-1800 K; the alpha-beta transition lies between the printed 500 and 600 K rows), per formula unit. MET1d-2b uses it only above 1700 K (the last printed row of quartz) for the free silica of the slag at the hearth, up to 1800 K [simplification]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cristobalite.heat_capacity"
+record = "phase.cristobalite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.215, PDF p.221; CRISTOBALITE SiO2; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 44.95, 300.0, 45.15, 400.0, 50.73, 500.0, 68.59, 600.0, 62.06, 700.0, 65.23, 800.0, 67.34, 900.0, 68.82, 1000.0, 69.92, 1100.0, 70.77, 1200.0, 71.44, 1300.0, 72.0, 1400.0, 72.47, 1500.0, 72.87, 1600.0, 73.22, 1700.0, 73.53, 1800.0, 73.82]
+notes = "CRISTOBALITE SiO2 (tetragonal alpha 298.15-523 K, cubic beta 523-1800 K; the alpha-beta transition lies between the printed 500 and 600 K rows), per formula unit. MET1d-2b uses it only above 1700 K (the last printed row of quartz) for the free silica of the slag at the hearth, up to 1800 K [simplification]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cristobalite.entropy"
+record = "phase.cristobalite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.215, PDF p.221; CRISTOBALITE SiO2; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 43.4, 300.0, 43.7, 400.0, 57.93, 500.0, 70.56, 600.0, 84.6, 700.0, 94.42, 800.0, 103.28, 900.0, 111.3, 1000.0, 118.61, 1100.0, 125.32, 1200.0, 131.5, 1300.0, 137.24, 1400.0, 142.6, 1500.0, 147.61, 1600.0, 152.32, 1700.0, 156.77, 1800.0, 160.98]
+notes = "CRISTOBALITE SiO2 (tetragonal alpha 298.15-523 K, cubic beta 523-1800 K; the alpha-beta transition lies between the printed 500 and 600 K rows), per formula unit. MET1d-2b uses it only above 1700 K (the last printed row of quartz) for the free silica of the slag at the hearth, up to 1800 K [simplification]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cristobalite.enthalpy_increment"
+record = "phase.cristobalite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.215, PDF p.221; CRISTOBALITE SiO2; column enthalpy_increment (T times the printed (H-H298)/T)"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 84.0, 400.0, 5052.0, 500.0, 10740.0, 600.0, 17976.0, 700.0, 24346.0, 800.0, 30984.0, 900.0, 37791.0, 1000.0, 44740.0, 1100.0, 51777.0, 1200.0, 58884.0, 1300.0, 66053.0, 1400.0, 73276.0, 1500.0, 80550.0, 1600.0, 87856.0, 1700.0, 95183.0, 1800.0, 102564.0]
+notes = "CRISTOBALITE SiO2 (tetragonal alpha 298.15-523 K, cubic beta 523-1800 K; the alpha-beta transition lies between the printed 500 and 600 K rows), per formula unit. MET1d-2b uses it only above 1700 K (the last printed row of quartz) for the free silica of the slag at the hearth, up to 1800 K [simplification]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silicon_liquid.heat_capacity"
+record = "substance.silicon"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.108, PDF p.114; SILICON (REFERENCE STATE) liquid; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1685.0, 27.2, 1700.0, 27.2, 1800.0, 27.2]
+notes = "SILICON reference state, liquid 1685-1800 K (same table as the crystal rows; the two printed 1685 K rows differ by the heat of fusion 50.2 kJ). MET1d-2b: silicon reduced into pig iron above 1685 K [simplification: no heat of solution in iron]."
+[properties.validity]
+temperature_k = { min = 1685.0, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silicon_liquid.entropy"
+record = "substance.silicon"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.108, PDF p.114; SILICON (REFERENCE STATE) liquid; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1685.0, 91.55, 1700.0, 91.79, 1800.0, 93.35]
+notes = "SILICON reference state, liquid 1685-1800 K (same table as the crystal rows; the two printed 1685 K rows differ by the heat of fusion 50.2 kJ). MET1d-2b: silicon reduced into pig iron above 1685 K [simplification: no heat of solution in iron]."
+[properties.validity]
+temperature_k = { min = 1685.0, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silicon_liquid.enthalpy_increment"
+record = "substance.silicon"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.108, PDF p.114; SILICON (REFERENCE STATE) liquid; column enthalpy_increment (T times the printed (H-H298)/T)"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1685.0, 86187.75, 1700.0, 86598.0, 1800.0, 89316.0]
+notes = "SILICON reference state, liquid 1685-1800 K (same table as the crystal rows; the two printed 1685 K rows differ by the heat of fusion 50.2 kJ). MET1d-2b: silicon reduced into pig iron above 1685 K [simplification: no heat of solution in iron]."
+[properties.validity]
+temperature_k = { min = 1685.0, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
