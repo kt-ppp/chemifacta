@@ -171,7 +171,7 @@ pub enum StrengthReading {
 /// value, the lowest and highest of the same series (the point's own
 /// briquettes when the table prints them, as Sabin's; else the lowest and
 /// highest of the series' points, as NBS T308 prints one value per age)
-/// [design decision], and the printed resolution (Sabin's whole pounds,
+/// [provisional, adopted by the coordinator], and the printed resolution (Sabin's whole pounds,
 /// NBS's tenths of a psi) [estimate: from the printed digits].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Spread {
