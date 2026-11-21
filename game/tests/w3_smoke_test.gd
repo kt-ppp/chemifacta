@@ -1055,13 +1055,13 @@ func hills_furnace() -> void:
 	for pair: Array in [["WorksNote_%d" % furnace, "works.furnace.note_model"], ["WorksNote_%d_1" % furnace, "works.furnace.note_slag"], ["WorksNote_%d_2" % furnace, "works.furnace.note_liquidus"]]:
 		var note := inventory.find_child(str(pair[0]), true, false) as Label
 		check(note != null and note.text == tr(str(pair[1])) and note.theme_type_variation == "MutedLabel", "MET1d-2 the note " + str(pair[1]))
-	# MET1d-2b: the third note (the liquidus) in place of the alumina one.
-	await capture(inventory.find_child("WorksNote_%d_2" % furnace, true, false), "met1d2b-notes.png")
 	var cold_note := inventory.find_child("WorksFurnace_%dColdBlast" % furnace, true, false) as Label
 	check(cold_note != null and cold_note.visible and cold_note.text == tr("works.furnace.cold_blast"), "MET1d-2 the cold blast's note in the details")
 	var stove_button := inventory.find_child("WorksStove_%d" % furnace, true, false) as Button
 	check(stove_button != null and stove_button.text == tr("works.furnace.stove_button"), "MET1d-2 the stove's button")
 	await capture(inventory.find_child("WorksTopGas_%d" % furnace, true, false), "met1d2-furnace.png")
+	# MET1d-2b: the third note (the liquidus) in place of the alumina one.
+	await capture(inventory.find_child("WorksNote_%d_2" % furnace, true, false), "met1d2b-notes.png")
 	# The warehouse: pig iron (sold at the city market) and slag.
 	check(_text_of(inventory, "WarehouseWorks_pig_iron").begins_with(tr("works.item.pig_iron") + "  ") and _text_of(inventory, "WarehouseWorks_slag").begins_with(tr("works.item.slag") + "  "), "MET1d-2 the pig iron and slag in the warehouse")
 	var market: Dictionary = read.get("pig_iron_market", {})
