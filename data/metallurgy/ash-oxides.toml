@@ -1,0 +1,192 @@
+# MET1d-2b ash oxide analyses (docs/process/MET1d-2b.md; SLAG1a decisions 1-2).
+# Mass % of the ash, as printed. A lot made from a sample listed here splits
+# its ash into these oxides (their mass = ash mass x percent / 100); the rest
+# of the ash stays an unresolved material of the same mass. SO3 is listed
+# where printed but never becomes a component: its sulfur is already in the
+# coal's ultimate analysis (no double counting), so it stays in the
+# remainder. Blank (B, missing) values are not listed.
+#
+# COALQUAL v3 (usgs-coalqual-v3, US public domain): "Search and Download
+# Data", report Oxides (ddlReport=2), XML LoadData.aspx with the queries of
+# data/world/coal-coalqual.toml, retrieved 2026-11-21 by SLAG1a (64 / 926 /
+# 505 rows). Ash made at 525 C; the proximate ash of the coal rows is made at
+# 750 C, so ash mass x 525 C fractions is a stand-in [simplification]. The
+# qualifier "o" marks an oxide computed from the element value, "s" an SO3
+# reported from the ash sulfur. Internal ids are COALQUAL's result row ids.
+#
+# usbm-b510-390 (the main seam of region 3) has no reported ash composition:
+# the ash of the incoming blast-furnace coke IC of Wu et al. (2022, Table 2,
+# CC BY 4.0) is its provisional stand-in (SLAG1a decision 1); 11.47 % of that
+# ash is unknown. The pine wood (USGS SIR 2004-5292) takes the chips CH of
+# Gutierrez et al. (2022, Table 2, CC BY 4.0, ashed at 950 C, loss on
+# ignition excluded) as its provisional stand-in; the charcoal made from it
+# keeps the wood's ash (conservation), and the char column CH-BC is kept
+# only for comparison (coordinator's answer, MET1d-2b). Poplar has no
+# stand-in: its ash stays unresolved.
+schema_version = 1
+
+[extraction_sha256]
+"r1-ox.xml" = "19dd14cf3aea72abf45f23a21dc63b8df41da591f514dd2c688bbec2eea4d3ad"
+"r2-ox.xml" = "29c2c01edafaa2f7d5bf73c8cb75a2c394e62227a7a243a15173eb8e2d13e671"
+"r3-ox.xml" = "8c0e862c04d0b73ab83f05bd559a3850562b8c256379405a72e28a1f25488e54"
+
+[[ash]]
+sample = "D209942"
+material = "coal"
+source = "usgs-coalqual-v3"
+locator = "COALQUAL Oxides, internal id 14 (r1-ox.xml), sample D209942"
+analysed = "D209942"
+proxy = false
+basis = "525 C ash"
+percent = { SiO2 = 38.5, Al2O3 = 20.8, CaO = 8.68, MgO = 2.87, MnO = 0.124, Na2O = 0.122, K2O = 0.24, Fe2O3 = 7.01, TiO2 = 0.936 }
+qualifiers = { SiO2 = "o", Al2O3 = "o", CaO = "o", MgO = "o", Na2O = "o", K2O = "o", Fe2O3 = "o", TiO2 = "o" }
+
+[[ash]]
+sample = "D209944"
+material = "coal"
+source = "usgs-coalqual-v3"
+locator = "COALQUAL Oxides, internal id 16 (r1-ox.xml), sample D209944"
+analysed = "D209944"
+proxy = false
+basis = "525 C ash"
+percent = { SiO2 = 36.4, Al2O3 = 20.8, CaO = 10.4, MgO = 3.98, MnO = 0.148, Na2O = 0.243, K2O = 0.252, Fe2O3 = 6.15, TiO2 = 0.702 }
+qualifiers = { SiO2 = "o", Al2O3 = "o", CaO = "o", MgO = "o", Na2O = "o", K2O = "o", Fe2O3 = "o", TiO2 = "o" }
+
+[[ash]]
+sample = "D209950"
+material = "coal"
+source = "usgs-coalqual-v3"
+locator = "COALQUAL Oxides, internal id 17 (r1-ox.xml), sample D209950"
+analysed = "D209950"
+proxy = false
+basis = "525 C ash"
+percent = { SiO2 = 40.7, Al2O3 = 16.8, CaO = 5.46, MgO = 2.01, MnO = 0.0109, Na2O = 4.97, K2O = 1.68, Fe2O3 = 8.87, TiO2 = 0.719 }
+qualifiers = { SiO2 = "o", Al2O3 = "o", CaO = "o", MgO = "o", Na2O = "o", K2O = "o", Fe2O3 = "o", TiO2 = "o" }
+
+[[ash]]
+sample = "W191501"
+material = "coal"
+source = "usgs-coalqual-v3"
+locator = "COALQUAL Oxides, internal id 56 (r1-ox.xml), sample W191501"
+analysed = "W191501"
+proxy = false
+basis = "525 C ash"
+percent = { SiO2 = 40.8, Al2O3 = 20.4, CaO = 11.7, MnO = 7.22e-6, K2O = 0.2, Fe2O3 = 2.7, TiO2 = 0.9, SO3 = 14.9 }
+qualifiers = { MnO = "o" }
+
+[[ash]]
+sample = "D200642"
+material = "coal"
+source = "usgs-coalqual-v3"
+locator = "COALQUAL Oxides, internal id 100 (r2-ox.xml), sample D200642"
+analysed = "D200642"
+proxy = false
+basis = "525 C ash"
+percent = { SiO2 = 50.3, Al2O3 = 30.2, CaO = 6.16, MgO = 1.05, MnO = 0.012, Na2O = 0.648, K2O = 0.325, Fe2O3 = 4.58, TiO2 = 1.32, SO3 = 1.27 }
+qualifiers = { SiO2 = "o", Al2O3 = "o", CaO = "o", MgO = "o", Na2O = "o", K2O = "o", Fe2O3 = "o", TiO2 = "o", SO3 = "s" }
+
+[[ash]]
+sample = "D200645"
+material = "coal"
+source = "usgs-coalqual-v3"
+locator = "COALQUAL Oxides, internal id 102 (r2-ox.xml), sample D200645"
+analysed = "D200645"
+proxy = false
+basis = "525 C ash"
+percent = { SiO2 = 56.1, Al2O3 = 24.6, CaO = 4.2, MgO = 0.83, MnO = 0.012, Na2O = 0.324, K2O = 0.12, Fe2O3 = 7.15, TiO2 = 1.66, SO3 = 1.5 }
+qualifiers = { SiO2 = "o", Al2O3 = "o", CaO = "o", MgO = "o", Na2O = "o", K2O = "o", Fe2O3 = "o", TiO2 = "o", SO3 = "s" }
+
+[[ash]]
+sample = "D221595"
+material = "coal"
+source = "usgs-coalqual-v3"
+locator = "COALQUAL Oxides, internal id 124 (r2-ox.xml), sample D221595"
+analysed = "D221595"
+proxy = false
+basis = "525 C ash"
+percent = { SiO2 = 57.8, Al2O3 = 34.0, CaO = 0.462, MgO = 0.398, MnO = 0.0047, Na2O = 0.162, K2O = 0.313, Fe2O3 = 1.2, TiO2 = 1.84 }
+qualifiers = { SiO2 = "o", Al2O3 = "o", CaO = "o", MgO = "o", Na2O = "o", K2O = "o", Fe2O3 = "o", TiO2 = "o" }
+
+[[ash]]
+sample = "D224580"
+material = "coal"
+source = "usgs-coalqual-v3"
+locator = "COALQUAL Oxides, internal id 125 (r2-ox.xml), sample D224580"
+analysed = "D224580"
+proxy = false
+basis = "525 C ash"
+percent = { SiO2 = 55.6, Al2O3 = 30.2, CaO = 1.68, MgO = 0.149, MnO = 0.0037, Na2O = 0.527, K2O = 0.276, Fe2O3 = 2.72, TiO2 = 1.2 }
+qualifiers = { SiO2 = "o", Al2O3 = "o", CaO = "o", MgO = "o", Na2O = "o", K2O = "o", Fe2O3 = "o", TiO2 = "o" }
+
+[[ash]]
+sample = "W193857"
+material = "coal"
+source = "usgs-coalqual-v3"
+locator = "COALQUAL Oxides, internal id 114 (r3-ox.xml), sample W193857"
+analysed = "W193857"
+proxy = false
+basis = "525 C ash"
+percent = { SiO2 = 32.7, Al2O3 = 15.8, CaO = 1.7, MgO = 0.365, MnO = 0.0034, Na2O = 1.62, K2O = 0.85, Fe2O3 = 40.4, TiO2 = 1.0, SO3 = 2.6 }
+qualifiers = { MgO = "o", Na2O = "o" }
+
+[[ash]]
+sample = "W195135"
+material = "coal"
+source = "usgs-coalqual-v3"
+locator = "COALQUAL Oxides, internal id 131 (r3-ox.xml), sample W195135"
+analysed = "W195135"
+proxy = false
+basis = "525 C ash"
+percent = { SiO2 = 13.9, Al2O3 = 6.2, CaO = 17.6, MgO = 2.16, MnO = 0.043, Na2O = 0.149, K2O = 0.81, Fe2O3 = 28.3, TiO2 = 0.37, SO3 = 14.1 }
+qualifiers = { MgO = "o", Na2O = "o" }
+
+[[ash]]
+sample = "W199978"
+material = "coal"
+source = "usgs-coalqual-v3"
+locator = "COALQUAL Oxides, internal id 160 (r3-ox.xml), sample W199978"
+analysed = "W199978"
+proxy = false
+basis = "525 C ash"
+percent = { SiO2 = 14.3, Al2O3 = 7.3, CaO = 2.22, MgO = 0.531, MnO = 0.016, Na2O = 0.0729, K2O = 0.56, Fe2O3 = 70.1, TiO2 = 0.3, SO3 = 3.46 }
+qualifiers = { MgO = "o", Na2O = "o" }
+
+[[ash]]
+sample = "W214796"
+material = "coal"
+source = "usgs-coalqual-v3"
+locator = "COALQUAL Oxides, internal id 263 (r3-ox.xml), sample W214796"
+analysed = "W214796"
+proxy = false
+basis = "525 C ash"
+percent = { SiO2 = 43.4, Al2O3 = 21.6, CaO = 1.32, MgO = 0.448, MnO = 0.002, Na2O = 0.243, K2O = 1.5, Fe2O3 = 27.2, TiO2 = 1.4, SO3 = 1.3 }
+qualifiers = { SiO2 = "o", Al2O3 = "o", CaO = "o", MgO = "o", Na2O = "o", K2O = "o", Fe2O3 = "o", TiO2 = "o", SO3 = "s" }
+
+[[ash]]
+sample = "usbm-b510-390"
+material = "coal"
+source = "wu-2022-coatings"
+locator = "Wu et al. (2022) Table 2, incoming coke IC, mass % of the ash (transcribed in docs/process/SLAG1a.md 1)"
+analysed = "Wu et al. (2022) incoming blast-furnace coke IC"
+proxy = true
+basis = "ash of a blast-furnace coke (dry coke ash 12.70 %)"
+percent = { SiO2 = 39.76, Al2O3 = 34.17, CaO = 11.30, MgO = 1.82, K2O = 0.63, Na2O = 0.85 }
+qualifiers = {}
+
+[[ash]]
+sample = "usgs-sir2004-5292-pine"
+material = "wood"
+source = "gutierrez-2022-maderas"
+locator = "Gutierrez et al. (2022) Table 2 p.5, chips CH (transcribed in docs/process/SLAG1a.md 2)"
+analysed = "Gutierrez et al. (2022) Pinus patula chips CH"
+proxy = true
+basis = "950 C ash, loss on ignition excluded"
+percent = { CaO = 46.13, MgO = 16.97, P2O5 = 15.31, K2O = 0.97, SiO2 = 3.74, Al2O3 = 1.25 }
+qualifiers = {}
+
+# Comparison only (no lot takes it): the char from the same chips, CH-BC.
+[[comparison]]
+sample = "gutierrez-2022-ch-bc"
+source = "gutierrez-2022-maderas"
+locator = "Gutierrez et al. (2022) Table 2 p.5, gasification char CH-BC (transcribed in docs/process/SLAG1a.md 2)"
+percent = { CaO = 55.53, MgO = 16.70, P2O5 = 9.52, K2O = 2.98, SiO2 = 2.60, Al2O3 = 2.03 }

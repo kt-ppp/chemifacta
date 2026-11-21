@@ -1226,6 +1226,13 @@ impl World {
             Ok(industry.dispose_works_byproducts(region, economy, ledger_region(number))?)
         })
     }
+    /// MET1d-2b 「スラグを処分する」 in region `number`: returns the silver
+    /// paid.
+    pub fn dispose_works_slag(&mut self, number: RegionNumber) -> Result<u64> {
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.dispose_works_slag(region, economy, ledger_region(number))?)
+        })
+    }
 
     /// The W3 market settings of `number`'s city: the slot's provisional
     /// multipliers and merchant terms (the bundled slot's for planet saves

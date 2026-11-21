@@ -147,6 +147,103 @@ impl WoodAnalysis {
     }
 }
 
+/// Oxide analysis of an ash (MET1d-2b): mass % of the ash as the source
+/// printed it. A lot with this analysis carries the listed oxides as
+/// components (mass = ash mass x percent / 100) and the rest of its ash as
+/// an unresolved remainder. SO3 may be listed but never becomes a component:
+/// its sulfur is already in the coal's ultimate analysis.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AshAnalysis {
+    /// The sample whose lots take this analysis.
+    pub sample: String,
+    /// The sample actually analysed (another sample when a stand-in).
+    pub analysed: String,
+    /// Ledger source.
+    pub source: String,
+    /// True when the analysis is another sample's [provisional stand-in].
+    pub proxy: bool,
+    /// Oxide formula -> mass % of the ash.
+    pub percent: BTreeMap<String, f64>,
+}
+
+/// Oxides an ash analysis may turn into lot components, with their ledger
+/// records. SO3 is not among them (see [`AshAnalysis`]).
+pub const ASH_COMPONENT_OXIDES: [(&str, &str); 10] = [
+    ("SiO2", "substance.quartz"),
+    ("Al2O3", "substance.alumina"),
+    ("Fe2O3", "species.legacy_072"),
+    ("CaO", "species.legacy_024"),
+    ("MgO", "substance.magnesia"),
+    ("MnO", "substance.manganese_oxide"),
+    ("Na2O", "substance.sodium_oxide"),
+    ("K2O", "substance.potassium_oxide"),
+    ("TiO2", "substance.titania"),
+    ("P2O5", "substance.phosphorus_pentoxide"),
+];
+
+impl AshAnalysis {
+    pub fn validate(&self) -> Result<(), Error> {
+        let known = |f: &str| f == "SO3" || ASH_COMPONENT_OXIDES.iter().any(|(x, _)| *x == f);
+        let sum: f64 = self.percent.values().sum();
+        if self.percent.is_empty()
+            || self
+                .percent
+                .iter()
+                .any(|(f, x)| !known(f) || !(x.is_finite() && *x >= 0.0))
+            || sum > 100.0 + 1e-9
+        {
+            return Err(Error::Input(
+                "ash analysis: known oxides, nonnegative, at most 100 %",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Mass % of the ash that becomes components (the listed oxides but SO3).
+    pub fn component_percent(&self) -> f64 {
+        self.percent
+            .iter()
+            .filter(|(f, _)| f.as_str() != "SO3")
+            .map(|(_, x)| x)
+            .sum()
+    }
+
+    /// The ash of a mixture: `parts` are (ash mass weight, analysis); a part
+    /// without an analysis adds only to the unknown remainder. None when no
+    /// part has an analysis.
+    pub fn mixed(parts: &[(f64, Option<&AshAnalysis>)]) -> Option<AshAnalysis> {
+        let total: f64 = parts.iter().map(|(w, _)| w).sum();
+        if !(total.is_finite() && total > 0.0) || parts.iter().all(|(_, a)| a.is_none()) {
+            return None;
+        }
+        let mut percent: BTreeMap<String, f64> = BTreeMap::new();
+        let (mut samples, mut analysed, mut sources) = (Vec::new(), Vec::new(), Vec::new());
+        let mut proxy = false;
+        for (w, a) in parts {
+            let Some(a) = a else {
+                samples.push("unanalysed".to_owned());
+                continue;
+            };
+            for (f, x) in &a.percent {
+                *percent.entry(f.clone()).or_default() += x * w / total;
+            }
+            samples.push(a.sample.clone());
+            analysed.push(a.analysed.clone());
+            if !sources.contains(&a.source) {
+                sources.push(a.source.clone());
+            }
+            proxy |= a.proxy;
+        }
+        Some(AshAnalysis {
+            sample: samples.join("+"),
+            analysed: analysed.join("+"),
+            source: sources.join("+"),
+            proxy,
+            percent,
+        })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Lot {
     /// Ledger material record (e.g. `material.hematite_ore`).
@@ -160,6 +257,10 @@ pub struct Lot {
     /// lots saved before MET1b-2 keep their bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wood_analysis: Option<WoodAnalysis>,
+    /// Oxide analysis of the ash (MET1d-2b). Omitted when absent, so lots
+    /// saved before MET1d-2b keep their bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ash_analysis: Option<AshAnalysis>,
 }
 
 pub const WATER_RECORD: &str = "species.legacy_001";
@@ -167,6 +268,9 @@ pub const COAL_ORGANIC_RECORD: &str = "material.coal_organic_matter";
 pub const COAL_ASH_RECORD: &str = "material.coal_ash";
 pub const WOOD_ORGANIC_RECORD: &str = "material.wood_organic_matter";
 pub const WOOD_ASH_RECORD: &str = "material.wood_ash";
+/// MET1d-2b: the part of an analysed ash not reported as a listed oxide.
+pub const COAL_ASH_REMAINDER_RECORD: &str = "material.coal_ash_remainder";
+pub const WOOD_ASH_REMAINDER_RECORD: &str = "material.wood_ash_remainder";
 
 impl Lot {
     pub fn new(material: &str, origin: &str, components: Vec<Component>) -> Self {
@@ -176,6 +280,7 @@ impl Lot {
             origin: origin.into(),
             coal_analysis: None,
             wood_analysis: None,
+            ash_analysis: None,
         }
     }
 
@@ -239,6 +344,7 @@ impl Lot {
             origin: analysis.sample.clone(),
             coal_analysis: Some(analysis.clone()),
             wood_analysis: None,
+            ash_analysis: None,
         })
     }
 
@@ -280,7 +386,76 @@ impl Lot {
             origin: analysis.sample.clone(),
             coal_analysis: None,
             wood_analysis: Some(analysis.clone()),
+            ash_analysis: None,
         })
+    }
+
+    /// The same lot with its unanalysed ash (coal or wood ash) split by an
+    /// oxide analysis (MET1d-2b): the listed oxides become components and
+    /// the rest stays an unresolved remainder of the same total mass.
+    pub fn with_ash(mut self, ash: &AshAnalysis, elements: &ElementTable) -> Result<Self, Error> {
+        ash.validate()?;
+        let index = self
+            .components
+            .iter()
+            .position(|c| {
+                matches!(c, Component::Unresolved { record, .. }
+                    if record == COAL_ASH_RECORD || record == WOOD_ASH_RECORD)
+            })
+            .ok_or(Error::Input("the lot has no unanalysed ash"))?;
+        let Component::Unresolved { record, mass_kg } = self.components[index].clone() else {
+            unreachable!()
+        };
+        let remainder_record = if record == COAL_ASH_RECORD {
+            COAL_ASH_REMAINDER_RECORD
+        } else {
+            WOOD_ASH_REMAINDER_RECORD
+        };
+        let mut parts = Vec::new();
+        let mut assigned = 0.0;
+        for (formula, oxide_record) in ASH_COMPONENT_OXIDES {
+            let Some(percent) = ash.percent.get(formula) else {
+                continue;
+            };
+            let kg = mass_kg * percent / 100.0;
+            if kg > 0.0 {
+                assigned += kg;
+                parts.push(Component::Chemical {
+                    record: oxide_record.into(),
+                    formula: formula.into(),
+                    phase: "s".into(),
+                    mol: kg / molar_mass(formula, elements)?,
+                });
+            }
+        }
+        let rest = mass_kg - assigned;
+        if rest < -1e-12 * mass_kg.max(1.0) {
+            return Err(Error::Input("ash oxides exceed the ash"));
+        }
+        if rest > 0.0 {
+            parts.push(Component::Unresolved {
+                record: remainder_record.into(),
+                mass_kg: rest,
+            });
+        }
+        self.components.splice(index..=index, parts);
+        self.ash_analysis = Some(ash.clone());
+        Ok(self)
+    }
+
+    /// Components that are ash: unresolved materials and solid chemicals
+    /// other than free water (the oxides of an analysed ash). Carbonization
+    /// passes them to the solid product unchanged (MET1d-2b).
+    pub fn ash_components(&self) -> Vec<Component> {
+        self.components
+            .iter()
+            .filter(|c| match c {
+                Component::Unresolved { .. } => true,
+                Component::Chemical { record, phase, .. } => record != WATER_RECORD && phase == "s",
+                _ => false,
+            })
+            .cloned()
+            .collect()
     }
 
     pub fn validate(&self, elements: &ElementTable) -> Result<(), Error> {
@@ -513,6 +688,9 @@ impl Lot {
         }
         if out.wood_analysis != other.wood_analysis {
             out.wood_analysis = None;
+        }
+        if out.ash_analysis != other.ash_analysis {
+            out.ash_analysis = None;
         }
         Ok(out)
     }

@@ -305,7 +305,8 @@ impl FieldSample {
             SurveyTarget::Deposit(id) => {
                 if let Some(a) = region.coal_analysis(id, &elements)? {
                     let reported = a.carbon + a.hydrogen + a.oxygen + a.nitrogen + a.sulfur + a.ash;
-                    return Lot::coal(&a, kg / reported, &elements).map_err(invalid);
+                    let ash = region.coal_ash(id, &elements)?;
+                    return crate::coal::coal_lot(&a, ash.as_ref(), kg / reported, &elements);
                 }
                 region
                     .truth
@@ -342,6 +343,7 @@ impl FieldSample {
             components.push(match substance {
                 Substance::Fe2O3 => phase(Species::Hematite)?,
                 Substance::SiO2 => phase(Species::Quartz)?,
+                Substance::Kaolinite => phase(Species::Kaolinite)?,
                 Substance::CaCO3 => phase(Species::Calcite)?,
                 Substance::C => phase(Species::Carbon)?,
                 Substance::FeS2 => chemical("species.legacy_071", "FeS2")?,

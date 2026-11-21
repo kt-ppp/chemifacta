@@ -12,7 +12,7 @@
 //!   only up to the wustite/iron equilibrium (the USGS reaction
 //!   `wustite_to_iron_by_co`, Rist's W point), times the gas utilization ω
 //!   that Bell (1872) measured for furnaces of the same height [history].
-//! - **Reduction-and-melting zone** (down to the hearth at `hearth_k`):
+//! - **Reduction-and-melting zone** (down to the hearth):
 //!   the rest of the wustite is reduced by carbon, the iron takes up carbon
 //!   and silicon [simplification, provisional], the tuyeres burn carbon to
 //!   CO with the blast, and the pig iron and slag leave at the hearth
@@ -22,6 +22,19 @@
 //!   fusion, and the rest of the lime or silica stays a solid oxide
 //!   [coordinator's decision Q1 A]. No superheat above `hearth_k`, no heat
 //!   of solution of C or Si in iron, no heat of the ash, S or P.
+//!
+//! MET1d-2b (docs/process/MET1d-2b.md): the burden may carry kaolinite (it
+//! leaves as alumina, silica and steam) and the fuel the oxides of its ash
+//! (lime, silica, alumina, magnesia and iron oxide in the balances; P2O5
+//! reduced to the pig iron's phosphorus with carbon, its heat taken as that of
+//! its reduction products [simplification]; MnO, Na2O, K2O, TiO2 and the
+//! unresolved remainder go to the slag without heat data). The hearth follows
+//! the slag (coordinator's answer on SLAG1a 5, case B-2; Turner p.229): its
+//! temperature is max(`hearth_k`, liquidus + `slag_superheat_k`) up to
+//! `hearth_max_k`, and the heat balance counts the pig iron and slag at that
+//! temperature. The free silica above the last printed quartz row (1700 K) is
+//! cristobalite, the silicon above 1685 K liquid. Whether the slag flows is
+//! the liquidus judgement of [`super::slag`].
 //!
 //! Heat lost through the walls and in the tuyere water is Bell's measured
 //! loss of the Wear furnace scaled to the furnace's make by geometric
@@ -43,8 +56,9 @@ use crate::element::ElementTable;
 
 use super::{
     Error,
-    lot::{Component, Lot, species_molar_mass},
+    lot::{ASH_COMPONENT_OXIDES, Component, Lot, species_molar_mass},
     reduction::{AIR_OXYGEN_MOLE_FRACTION, calcite_decomposition_temperature},
+    slag::{self, Judgement},
     thermo::{REFERENCE_K, Species, Thermochemistry, reaction_set},
 };
 
@@ -56,14 +70,19 @@ const PHOSPHORUS_RECORD: &str = "element.p";
 const SHAFT_PA: f64 = 101_325.0;
 const FEET_M: f64 = 0.3048;
 /// Mineral phases a burden lot (ore, flux) may carry.
-const BURDEN_PHASES: [Species; 6] = [
+const BURDEN_PHASES: [Species; 9] = [
     Species::Hematite,
     Species::Magnetite,
     Species::Wustite,
     Species::Quartz,
     Species::Calcite,
     Species::Lime,
+    Species::Kaolinite,
+    Species::Corundum,
+    Species::Periclase,
 ];
+/// Ash oxides that go to the slag without heat data [simplification].
+const MINOR_OXIDES: [&str; 4] = ["MnO", "Na2O", "K2O", "TiO2"];
 const BISECTION_STEPS: u32 = 80;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -80,7 +99,14 @@ pub struct FurnaceData {
 pub struct ModelSettings {
     pub classification: String,
     pub reserve_zone_k: f64,
+    /// Lowest hearth temperature (MET1d-2 decision Q1 A), K.
     pub hearth_k: f64,
+    /// Highest hearth temperature: the top of the printed rows of every
+    /// hearth phase (MET1d-2b, case B-2), K.
+    pub hearth_max_k: f64,
+    /// Superheat of the slag above its liquidus at the hearth, K
+    /// [provisional, no source].
+    pub slag_superheat_k: f64,
     pub top_gas_min_k: f64,
     pub pig_carbon_mass_fraction: f64,
     pub pig_silicon_mass_fraction: f64,
@@ -143,6 +169,9 @@ impl FurnaceData {
             && m.classification == "provisional"
             && REFERENCE_K < m.reserve_zone_k
             && m.reserve_zone_k < m.hearth_k
+            && m.hearth_k < m.hearth_max_k
+            && m.slag_superheat_k.is_finite()
+            && m.slag_superheat_k >= 0.0
             && REFERENCE_K < m.top_gas_min_k
             && m.top_gas_min_k < m.reserve_zone_k
             && fraction(m.pig_carbon_mass_fraction)
@@ -307,7 +336,9 @@ pub struct Operation {
     pub scale: Scale,
 }
 
-/// The slag's four-oxide composition and the window (decision Q2 A).
+/// The slag's four-oxide composition and IRON1a's window (MET1d-2 decision
+/// Q2 A). Since MET1d-2b the window no longer decides whether the slag flows
+/// (the liquidus does); it is kept for the comparison with the sources.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct SlagWindow {
     pub cao: f64,
@@ -315,7 +346,7 @@ pub struct SlagWindow {
     pub al2o3: f64,
     pub feo: f64,
     pub basicity: f64,
-    pub flows: bool,
+    pub in_window: bool,
 }
 
 /// Which balance set the fuel.
@@ -331,7 +362,7 @@ pub enum Limit {
 pub struct Smelt {
     pub pig_iron: Lot,
     pub slag: Lot,
-    /// Dry top gas, mol (CO, CO2, N2, H2).
+    /// Top gas, mol (CO, CO2, N2, H2 and the steam of the clay).
     pub top_gas_mol: BTreeMap<Species, f64>,
     pub top_gas_k: f64,
     /// Air blown, mol (O2 and N2 of the blast).
@@ -346,6 +377,10 @@ pub struct Smelt {
     pub indirect_share: f64,
     pub tuyere_carbon_mol: f64,
     pub limit: Limit,
+    /// The liquidus judgement of the day's slag and the hearth temperature
+    /// the balance used (MET1d-2b).
+    pub judgement: Judgement,
+    /// IRON1a's four-oxide window, for comparison only.
     pub slag_window: SlagWindow,
     pub enthalpy_in_j: f64,
     pub enthalpy_out_j: f64,
@@ -355,7 +390,7 @@ pub struct Smelt {
     pub lower_zone_surplus_j: f64,
     pub scale: Scale,
     pub estimated_data: bool,
-    /// Ash and other materials without heat data, kg (into the slag).
+    /// Ash remainder and oxides without heat data, kg (into the slag).
     pub inert_without_heat_data_kg: BTreeMap<String, f64>,
 }
 
@@ -367,15 +402,25 @@ struct Amounts {
     cao: f64,
     calcite: f64,
     sio2: f64,
+    al2o3: f64,
+    mgo: f64,
+    /// Steam of the burden's clay (kaolinite).
+    h2o: f64,
+    /// Ash P2O5, mol.
+    p2o5: f64,
     fixed_c: f64,
     volatile_co: f64,
     h2: f64,
     n2: f64,
     s: f64,
     p: f64,
-    /// Fuel organic matter's enthalpy by definition (its volatiles as CO).
+    /// Fuel enthalpy at 298.15 K: the organic matter by definition (its
+    /// volatiles as CO) and the ash oxides.
     fuel_h298: f64,
+    /// Ash remainder and oxides without heat data, kg by record.
     ash: BTreeMap<String, f64>,
+    /// Oxides without heat data, mol by formula.
+    minor: BTreeMap<String, f64>,
 }
 
 impl Amounts {
@@ -385,12 +430,20 @@ impl Amounts {
         for (record, kg) in &other.ash {
             *ash.entry(record.clone()).or_default() += kg * factor;
         }
+        let mut minor = self.minor.clone();
+        for (formula, mol) in &other.minor {
+            *minor.entry(formula.clone()).or_default() += mol * factor;
+        }
         Self {
             fe: self.fe + factor * other.fe,
             oxide_o: self.oxide_o + factor * other.oxide_o,
             cao: self.cao + factor * other.cao,
             calcite: self.calcite + factor * other.calcite,
             sio2: self.sio2 + factor * other.sio2,
+            al2o3: self.al2o3 + factor * other.al2o3,
+            mgo: self.mgo + factor * other.mgo,
+            h2o: self.h2o + factor * other.h2o,
+            p2o5: self.p2o5 + factor * other.p2o5,
             fixed_c: self.fixed_c + factor * other.fixed_c,
             volatile_co: self.volatile_co + factor * other.volatile_co,
             h2: self.h2 + factor * other.h2,
@@ -399,8 +452,67 @@ impl Amounts {
             p: self.p + factor * other.p,
             fuel_h298: self.fuel_h298 + factor * other.fuel_h298,
             ash,
+            minor,
         }
     }
+}
+
+/// Enthalpy given to P2O5 at every temperature: that of its reduction
+/// products 2 P + 5 CO - 5 C at 298.15 K, so that its reduction carries no
+/// heat [simplification: no P2O5 heat data]. J/mol.
+fn p2o5_enthalpy(thermo: &Thermochemistry) -> Result<f64, Error> {
+    Ok(5.0
+        * (thermo
+            .at(Species::CarbonMonoxide, REFERENCE_K)?
+            .enthalpy_j_per_mol
+            - thermo.at(Species::Carbon, REFERENCE_K)?.enthalpy_j_per_mol))
+}
+
+/// An ash oxide component (a solid chemical of an analysed ash) into the
+/// amounts; returns its enthalpy at 298.15 K, None when it is not one.
+fn ash_oxide(
+    formula: &str,
+    mol: f64,
+    a: &mut Amounts,
+    thermo: &Thermochemistry,
+) -> Result<Option<f64>, Error> {
+    let h = |s: Species| {
+        thermo
+            .at(s, REFERENCE_K)
+            .map(|p| mol * p.enthalpy_j_per_mol)
+    };
+    Ok(Some(match formula {
+        "SiO2" => {
+            a.sio2 += mol;
+            h(Species::Quartz)?
+        }
+        "Al2O3" => {
+            a.al2o3 += mol;
+            h(Species::Corundum)?
+        }
+        "Fe2O3" => {
+            a.fe += 2.0 * mol;
+            a.oxide_o += 3.0 * mol;
+            h(Species::Hematite)?
+        }
+        "CaO" => {
+            a.cao += mol;
+            h(Species::Lime)?
+        }
+        "MgO" => {
+            a.mgo += mol;
+            h(Species::Periclase)?
+        }
+        "P2O5" => {
+            a.p2o5 += mol;
+            mol * p2o5_enthalpy(thermo)?
+        }
+        f if MINOR_OXIDES.contains(&f) => {
+            *a.minor.entry(f.to_owned()).or_default() += mol;
+            0.0
+        }
+        _ => return Ok(None),
+    }))
 }
 
 fn burden_lot(lot: &Lot, a: &mut Amounts, thermo: &Thermochemistry) -> Result<f64, Error> {
@@ -428,9 +540,30 @@ fn burden_lot(lot: &Lot, a: &mut Amounts, thermo: &Thermochemistry) -> Result<f6
                         a.cao += mol;
                     }
                     Species::Lime => a.cao += mol,
+                    // The clay dehydrates in the preheating zone.
+                    Species::Kaolinite => {
+                        a.al2o3 += mol;
+                        a.sio2 += 2.0 * mol;
+                        a.h2o += 2.0 * mol;
+                    }
+                    Species::Corundum => a.al2o3 += mol,
+                    Species::Periclase => a.mgo += mol,
                     _ => unreachable!(),
                 }
             }
+            Component::Chemical {
+                formula,
+                phase,
+                mol,
+                ..
+            } if phase == "s" => match ash_oxide(formula, *mol, a, thermo)? {
+                Some(x) => h += x,
+                None => {
+                    return Err(Error::Range(
+                        "burden component outside the blast furnace model",
+                    ));
+                }
+            },
             Component::Unresolved { record, mass_kg } => {
                 *a.ash.entry(record.clone()).or_default() += mass_kg;
             }
@@ -450,6 +583,7 @@ fn fuel_lot(
     thermo: &Thermochemistry,
     elements: &ElementTable,
 ) -> Result<(), Error> {
+    let mut volatile_co = 0.0;
     for c in &lot.components {
         match c {
             Component::Phase {
@@ -476,19 +610,29 @@ fn fuel_lot(
                     return Err(Error::Range("fuel with more oxygen than carbon"));
                 }
                 a.fixed_c += get("C") - get("O");
-                a.volatile_co += get("O");
+                volatile_co += get("O");
                 a.h2 += get("H") / 2.0;
                 a.n2 += get("N") / 2.0;
                 a.s += get("S");
                 a.p += get("P");
             }
+            Component::Chemical {
+                formula,
+                phase,
+                mol,
+                ..
+            } if phase == "s" => match ash_oxide(formula, *mol, a, thermo)? {
+                Some(x) => a.fuel_h298 += x,
+                None => return Err(Error::Range("fuel component outside the model")),
+            },
             Component::Unresolved { record, mass_kg } => {
                 *a.ash.entry(record.clone()).or_default() += mass_kg;
             }
             _ => return Err(Error::Range("fuel component outside the model")),
         }
     }
-    a.fuel_h298 = a.volatile_co
+    a.volatile_co += volatile_co;
+    a.fuel_h298 += volatile_co
         * thermo
             .at(Species::CarbonMonoxide, REFERENCE_K)?
             .enthalpy_j_per_mol;
@@ -500,18 +644,16 @@ struct States {
     w_r: f64,
     cao_r: f64,
     sio2_r: f64,
+    al2o3_r: f64,
+    mgo_r: f64,
     c_r: f64,
     co_r: f64,
     co2_r: f64,
     n2_r: f64,
     o2_b: f64,
     n2_b: f64,
-    fe_h: f64,
-    c_h: f64,
-    si_h: f64,
-    pw_h: f64,
-    cao_h: f64,
-    sio2_h: f64,
+    /// P2O5 at any temperature (see [`p2o5_enthalpy`]).
+    p2o5: f64,
     x_w: f64,
     estimated: bool,
     /// Molar masses, kg/mol.
@@ -522,15 +664,33 @@ struct States {
     p_kg: f64,
     cao_kg: f64,
     sio2_kg: f64,
-    /// CO, CO2, N2, H2 at the lowest top-gas temperature, J/mol.
-    gas_min: [f64; 4],
+    al2o3_kg: f64,
+    mgo_kg: f64,
+    p2o5_kg: f64,
+    minor_kg: BTreeMap<&'static str, f64>,
+    /// CO, CO2, N2, H2, steam at the lowest top-gas temperature, J/mol.
+    gas_min: [f64; 5],
 }
 
-const TOP_GAS: [Species; 4] = [
+/// Enthalpies of the pig iron and slag phases at one hearth temperature.
+struct Hearth {
+    fe: f64,
+    c: f64,
+    si: f64,
+    pw: f64,
+    cao: f64,
+    sio2: f64,
+    al2o3: f64,
+    mgo: f64,
+    estimated: bool,
+}
+
+const TOP_GAS: [Species; 5] = [
     Species::CarbonMonoxide,
     Species::CarbonDioxide,
     Species::Nitrogen,
     Species::Hydrogen,
+    Species::Steam,
 ];
 
 fn states(
@@ -540,14 +700,61 @@ fn states(
 ) -> Result<States, Error> {
     let m = &data()?.model;
     let kg = |s: Species| species_molar_mass(s, elements);
-    let mut gas_min = [0.0; 4];
+    let formula_kg = |f: &str| super::lot::species_molar_mass_formula(f, elements);
+    let mut gas_min = [0.0; 5];
     for (h, s) in gas_min.iter_mut().zip(TOP_GAS) {
         *h = thermo.at(s, m.top_gas_min_k)?.enthalpy_j_per_mol;
     }
-    let (r, h) = (m.reserve_zone_k, m.hearth_k);
+    let r = m.reserve_zone_k;
     let mut estimated = false;
     let mut at = |s: Species, k: f64| -> Result<f64, Error> {
         let p = thermo.at(s, k)?;
+        estimated |= p.estimated;
+        Ok(p.enthalpy_j_per_mol)
+    };
+    let mut minor_kg = BTreeMap::new();
+    for f in MINOR_OXIDES {
+        minor_kg.insert(f, formula_kg(f)?);
+    }
+    Ok(States {
+        w_r: at(Species::Wustite, r)?,
+        cao_r: at(Species::Lime, r)?,
+        sio2_r: at(Species::Quartz, r)?,
+        al2o3_r: at(Species::Corundum, r)?,
+        mgo_r: at(Species::Periclase, r)?,
+        c_r: at(Species::Carbon, r)?,
+        co_r: at(Species::CarbonMonoxide, r)?,
+        co2_r: at(Species::CarbonDioxide, r)?,
+        n2_r: at(Species::Nitrogen, r)?,
+        o2_b: at(Species::Oxygen, blast_k)?,
+        n2_b: at(Species::Nitrogen, blast_k)?,
+        p2o5: p2o5_enthalpy(thermo)?,
+        x_w: wustite_iron_oxidation(thermo, r)?,
+        estimated,
+        fe_kg: kg(Species::Iron)?,
+        c_kg: kg(Species::Carbon)?,
+        si_kg: kg(Species::Silicon)?,
+        s_kg: formula_kg("S")?,
+        p_kg: formula_kg("P")?,
+        cao_kg: kg(Species::Lime)?,
+        sio2_kg: kg(Species::Quartz)?,
+        al2o3_kg: kg(Species::Corundum)?,
+        mgo_kg: kg(Species::Periclase)?,
+        p2o5_kg: formula_kg("P2O5")?,
+        minor_kg,
+        gas_min,
+    })
+}
+
+/// The hearth's phases at `kelvin`: liquid iron (delta iron plus the
+/// printed heat of fusion), graphite, silicon (liquid above 1685 K), the
+/// slag's pseudowollastonite plus its heat of fusion, and the solid oxides
+/// (the free silica as quartz up to its last printed row, cristobalite
+/// above).
+fn hearth(thermo: &Thermochemistry, kelvin: f64) -> Result<Hearth, Error> {
+    let mut estimated = false;
+    let mut at = |s: Species| -> Result<f64, Error> {
+        let p = thermo.at(s, kelvin)?;
         estimated |= p.estimated;
         Ok(p.enthalpy_j_per_mol)
     };
@@ -559,36 +766,25 @@ fn states(
         .fusion(Species::Pseudowollastonite)
         .ok_or(Error::Data("missing pseudowollastonite fusion".into()))?
         .0;
-    Ok(States {
-        w_r: at(Species::Wustite, r)?,
-        cao_r: at(Species::Lime, r)?,
-        sio2_r: at(Species::Quartz, r)?,
-        c_r: at(Species::Carbon, r)?,
-        co_r: at(Species::CarbonMonoxide, r)?,
-        co2_r: at(Species::CarbonDioxide, r)?,
-        n2_r: at(Species::Nitrogen, r)?,
-        o2_b: at(Species::Oxygen, blast_k)?,
-        n2_b: at(Species::Nitrogen, blast_k)?,
-        fe_h: at(Species::Iron, h)? + fe_fusion,
-        c_h: at(Species::Carbon, h)?,
-        si_h: at(Species::Silicon, h)?,
-        pw_h: at(Species::Pseudowollastonite, h)? + pw_fusion,
-        cao_h: at(Species::Lime, h)?,
-        sio2_h: at(Species::Quartz, h)?,
-        x_w: wustite_iron_oxidation(thermo, r)?,
+    let silica = if kelvin <= thermo.range(Species::Quartz).1 {
+        Species::Quartz
+    } else {
+        Species::Cristobalite
+    };
+    Ok(Hearth {
+        fe: at(Species::Iron)? + fe_fusion,
+        c: at(Species::Carbon)?,
+        si: at(Species::Silicon)?,
+        pw: at(Species::Pseudowollastonite)? + pw_fusion,
+        cao: at(Species::Lime)?,
+        sio2: at(silica)?,
+        al2o3: at(Species::Corundum)?,
+        mgo: at(Species::Periclase)?,
         estimated,
-        fe_kg: kg(Species::Iron)?,
-        c_kg: kg(Species::Carbon)?,
-        si_kg: kg(Species::Silicon)?,
-        s_kg: super::lot::species_molar_mass_formula("S", elements)?,
-        p_kg: super::lot::species_molar_mass_formula("P", elements)?,
-        cao_kg: kg(Species::Lime)?,
-        sio2_kg: kg(Species::Quartz)?,
-        gas_min,
     })
 }
 
-/// The products of a charge (no fuel dependence).
+/// The products of a charge (no fuel dependence but through the ash).
 struct Products {
     n_fe: f64,
     n_c: f64,
@@ -597,19 +793,43 @@ struct Products {
     s_slag: f64,
     p_pig: f64,
     p_slag: f64,
+    /// Ash P2O5 left in the slag, and the carbon its reduced part takes, mol.
+    p2o5_slag: f64,
+    p2o5_carbon: f64,
     sio2_slag: f64,
-    pig_h: f64,
-    slag_h: f64,
 }
 
-fn products(a: &Amounts, st: &States) -> Result<Products, Error> {
+/// The slag's masses for the liquidus: lime, alumina, silica, magnesia and
+/// everything else, kg.
+struct SlagMasses {
+    cao: f64,
+    al2o3: f64,
+    sio2: f64,
+    mgo: f64,
+    other: f64,
+}
+
+fn composition(a: &Amounts, st: &States) -> Result<Products, Error> {
     let m = &data()?.model;
     let (fe_kg, c_kg, si_kg, s_kg, p_kg) = (st.fe_kg, st.c_kg, st.si_kg, st.s_kg, st.p_kg);
     let m_fe = a.fe * fe_kg;
-    let p_pig = a.p * m.phosphorus_to_metal;
+    // Phosphorus: the share of the fuel's P and of the ash P2O5 that goes
+    // into the pig iron [provisional]; P2O5 is reduced by carbon to CO.
+    let p2o5_reduced = a.p2o5 * m.phosphorus_to_metal;
+    let p_pig = a.p * m.phosphorus_to_metal + 2.0 * p2o5_reduced;
     // Sulfur: (S in slag, %) = L (S in pig, %), with the slag and pig masses
     // before the sulfur itself [simplification].
-    let slag0 = a.cao * st.cao_kg + a.sio2 * st.sio2_kg + a.ash.values().sum::<f64>();
+    let minor_kg: f64 = a
+        .minor
+        .iter()
+        .map(|(f, n)| n * st.minor_kg.get(f.as_str()).copied().unwrap_or(0.0))
+        .sum();
+    let slag0 = a.cao * st.cao_kg
+        + a.sio2 * st.sio2_kg
+        + a.al2o3 * st.al2o3_kg
+        + a.mgo * st.mgo_kg
+        + minor_kg
+        + a.ash.values().sum::<f64>();
     let pig0 = m_fe / (1.0 - m.pig_carbon_mass_fraction - m.pig_silicon_mass_fraction);
     let s_pig = a.s / (1.0 + m.sulfur_slag_metal_ratio * slag0 / pig0.max(1e-300));
     let base = m_fe + s_pig * s_kg + p_pig * p_kg;
@@ -621,8 +841,6 @@ fn products(a: &Amounts, st: &States) -> Result<Products, Error> {
     }
     let pig_kg = (base + n_si * si_kg) / (1.0 - m.pig_carbon_mass_fraction);
     let n_c = m.pig_carbon_mass_fraction * pig_kg / c_kg;
-    let sio2_slag = a.sio2 - n_si;
-    let pw = a.cao.min(sio2_slag);
     Ok(Products {
         n_fe: a.fe,
         n_c,
@@ -630,11 +848,56 @@ fn products(a: &Amounts, st: &States) -> Result<Products, Error> {
         s_pig,
         s_slag: a.s - s_pig,
         p_pig,
-        p_slag: a.p - p_pig,
-        sio2_slag,
-        pig_h: a.fe * st.fe_h + n_c * st.c_h + n_si * st.si_h,
-        slag_h: pw * st.pw_h + (a.cao - pw) * st.cao_h + (sio2_slag - pw) * st.sio2_h,
+        p_slag: a.p - a.p * m.phosphorus_to_metal,
+        p2o5_slag: a.p2o5 - p2o5_reduced,
+        p2o5_carbon: 5.0 * p2o5_reduced,
+        sio2_slag: a.sio2 - n_si,
     })
+}
+
+fn slag_masses(a: &Amounts, p: &Products, st: &States) -> SlagMasses {
+    let minor_kg: f64 = a
+        .minor
+        .iter()
+        .map(|(f, n)| n * st.minor_kg.get(f.as_str()).copied().unwrap_or(0.0))
+        .sum();
+    SlagMasses {
+        cao: a.cao * st.cao_kg,
+        al2o3: a.al2o3 * st.al2o3_kg,
+        sio2: p.sio2_slag * st.sio2_kg,
+        mgo: a.mgo * st.mgo_kg,
+        other: minor_kg
+            + p.p2o5_slag * st.p2o5_kg
+            + p.s_slag * st.s_kg
+            + p.p_slag * st.p_kg
+            + a.ash.values().sum::<f64>(),
+    }
+}
+
+/// The liquidus judgement of a slag's masses (the furnace's hearth rule).
+fn judgement_of(s: &SlagMasses) -> Result<Judgement, Error> {
+    let m = &data()?.model;
+    let liquidus = slag::liquidus(s.cao, s.al2o3, s.sio2, s.mgo, s.other)?;
+    Ok(slag::judge(
+        liquidus,
+        m.hearth_k,
+        m.hearth_max_k,
+        m.slag_superheat_k,
+    ))
+}
+
+/// Enthalpies of the pig iron and slag at the hearth.
+fn product_enthalpy(a: &Amounts, p: &Products, st: &States, h: &Hearth) -> (f64, f64) {
+    let pw = a.cao.min(p.sio2_slag);
+    (
+        p.n_fe * h.fe + p.n_c * h.c + p.n_si * h.si,
+        pw * h.pw
+            + (a.cao - pw) * h.cao
+            + (p.sio2_slag - pw) * h.sio2
+            + a.al2o3 * h.al2o3
+            + a.mgo * h.mgo
+            + p.p2o5_slag * st.p2o5,
+    )
 }
 
 /// One state of the furnace for a given tuyere carbon (mol).
@@ -651,24 +914,36 @@ struct Balance {
     blast_n2: f64,
 }
 
-fn balance(c_t: f64, a: &Amounts, p: &Products, st: &States, op: &Operation) -> Balance {
+#[allow(clippy::too_many_arguments)] // The states of one balance.
+fn balance(
+    c_t: f64,
+    a: &Amounts,
+    p: &Products,
+    st: &States,
+    op: &Operation,
+    pig_h: f64,
+    slag_h: f64,
+) -> Balance {
     let wustite = a.fe / 0.947;
     let k = op.scale.gas_utilization * st.x_w;
     let gas = c_t + wustite + 2.0 * p.n_si;
     let indirect = (k * gas / (1.0 + k)).min(wustite);
     let direct = wustite - indirect;
-    let carbon = c_t + direct + p.n_c + 2.0 * p.n_si;
+    let carbon = c_t + direct + p.n_c + 2.0 * p.n_si + p.p2o5_carbon;
     let blast_o2 = c_t / 2.0;
     let blast_n2 = blast_o2 * (1.0 - AIR_OXYGEN_MOLE_FRACTION) / AIR_OXYGEN_MOLE_FRACTION;
-    let co = c_t + direct + 2.0 * p.n_si - indirect;
+    let co = c_t + direct + 2.0 * p.n_si - indirect + p.p2o5_carbon;
     let co2 = indirect;
     let h_in = wustite * st.w_r
         + a.cao * st.cao_r
         + a.sio2 * st.sio2_r
+        + a.al2o3 * st.al2o3_r
+        + a.mgo * st.mgo_r
+        + a.p2o5 * st.p2o5
         + carbon * st.c_r
         + blast_o2 * st.o2_b
         + blast_n2 * st.n2_b;
-    let h_out = p.pig_h + p.slag_h + co * st.co_r + co2 * st.co2_r + blast_n2 * st.n2_r;
+    let h_out = pig_h + slag_h + co * st.co_r + co2 * st.co2_r + blast_n2 * st.n2_r;
     Balance {
         indirect,
         carbon,
@@ -681,15 +956,15 @@ fn balance(c_t: f64, a: &Amounts, p: &Products, st: &States, op: &Operation) -> 
 }
 
 /// Tuyere carbon for a given fixed carbon, in closed form: the carbon
-/// equation c_t + direct + n_C + 2 n_Si = fixed is linear in c_t on each side
-/// of the point where the gas reduces all the wustite. 0 when the fixed
-/// carbon does not even cover the reductions (the caller sees the shortfall
-/// in `Balance::carbon`).
+/// equation c_t + direct + n_C + 2 n_Si + C(P2O5) = fixed is linear in c_t on
+/// each side of the point where the gas reduces all the wustite. 0 when the
+/// fixed carbon does not even cover the reductions (the caller sees the
+/// shortfall in `Balance::carbon`).
 fn tuyere_carbon(fixed_c: f64, a: &Amounts, p: &Products, st: &States, op: &Operation) -> f64 {
     let wustite = a.fe / 0.947;
     let k = op.scale.gas_utilization * st.x_w;
     let share = k / (1.0 + k);
-    let rest = fixed_c - p.n_c - 2.0 * p.n_si;
+    let rest = fixed_c - p.n_c - 2.0 * p.n_si - p.p2o5_carbon;
     // Some wustite left for carbon: c_t (1 - share) = rest - w + share (w + 2 n_Si).
     let partial = (rest - wustite + share * (wustite + 2.0 * p.n_si)) / (1.0 - share);
     let c_t = if share * (partial + wustite + 2.0 * p.n_si) < wustite {
@@ -701,8 +976,8 @@ fn tuyere_carbon(fixed_c: f64, a: &Amounts, p: &Products, st: &States, op: &Oper
     c_t.max(0.0)
 }
 
-/// The top gas for a state (CO, CO2, N2, H2), mol; None when the gas cannot
-/// carry the preheating zone's reductions.
+/// The top gas for a state (CO, CO2, N2, H2, steam), mol; None when the gas
+/// cannot carry the preheating zone's reductions.
 fn top_gas(b: &Balance, a: &Amounts) -> Option<BTreeMap<Species, f64>> {
     let up = a.oxide_o - a.fe / 0.947;
     let co = b.co - up + a.volatile_co;
@@ -715,6 +990,7 @@ fn top_gas(b: &Balance, a: &Amounts) -> Option<BTreeMap<Species, f64>> {
             (Species::CarbonDioxide, b.co2 + up + a.calcite),
             (Species::Nitrogen, b.blast_n2 + a.n2),
             (Species::Hydrogen, a.h2),
+            (Species::Steam, a.h2o),
         ]
         .into_iter()
         .filter(|(_, n)| *n > 0.0)
@@ -732,23 +1008,6 @@ fn gas_enthalpy(
         h += n * thermo.at(*s, kelvin)?.enthalpy_j_per_mol;
     }
     Ok(h)
-}
-
-/// Whole-furnace surplus with the top gas at `kelvin`.
-fn overall_surplus(
-    thermo: &Thermochemistry,
-    h_in: f64,
-    p: &Products,
-    gas: &BTreeMap<Species, f64>,
-    kelvin: f64,
-    op: &Operation,
-) -> Result<f64, Error> {
-    Ok(h_in
-        - p.pig_h
-        - p.slag_h
-        - gas_enthalpy(thermo, gas, kelvin)?
-        - op.scale.loss_lower_j_per_day
-        - op.scale.loss_upper_j_per_day)
 }
 
 struct Charge {
@@ -781,12 +1040,43 @@ fn gather(
     })
 }
 
+/// Products, their judgement and their enthalpies at the hearth the slag
+/// sets.
+struct Outcome {
+    p: Products,
+    judgement: Judgement,
+    hearth: Hearth,
+    pig_h: f64,
+    slag_h: f64,
+}
+
+fn outcome(a: &Amounts, st: &States, thermo: &Thermochemistry) -> Result<Outcome, Error> {
+    let p = composition(a, st)?;
+    let judgement = judgement_of(&slag_masses(a, &p, st))?;
+    let hearth = hearth(thermo, judgement.hearth_k)?;
+    let (pig_h, slag_h) = product_enthalpy(a, &p, st, &hearth);
+    Ok(Outcome {
+        p,
+        judgement,
+        hearth,
+        pig_h,
+        slag_h,
+    })
+}
+
 /// Whether the charge with this fuel closes both balances (lower zone and
 /// whole furnace with the top gas at its lowest temperature).
-fn feasible(a: &Amounts, burden_h298: f64, st: &States, op: &Operation) -> Result<bool, Error> {
-    let p = &products(a, st)?;
+fn feasible(
+    a: &Amounts,
+    burden_h298: f64,
+    st: &States,
+    op: &Operation,
+    thermo: &Thermochemistry,
+) -> Result<bool, Error> {
+    let o = outcome(a, st, thermo)?;
+    let p = &o.p;
     let c_t = tuyere_carbon(a.fixed_c, a, p, st, op);
-    let b = balance(c_t, a, p, st, op);
+    let b = balance(c_t, a, p, st, op, o.pig_h, o.slag_h);
     if b.carbon > a.fixed_c * (1.0 + 1e-12) + 1e-12 || b.lower_surplus < 0.0 {
         return Ok(false);
     }
@@ -800,10 +1090,12 @@ fn feasible(a: &Amounts, burden_h298: f64, st: &States, op: &Operation) -> Resul
         .map(|(s, h)| gas.get(s).copied().unwrap_or(0.0) * h)
         .sum();
     let loss = op.scale.loss_lower_j_per_day + op.scale.loss_upper_j_per_day;
-    Ok(h_in - p.pig_h - p.slag_h - gas_h - loss >= 0.0)
+    Ok(h_in - o.pig_h - o.slag_h - gas_h - loss >= 0.0)
 }
 
-/// The slag window on the four-oxide sum (decision Q2 A).
+/// IRON1a's window on the four-oxide sum (MET1d-2 decision Q2 A), for
+/// comparison: CaO 25-47 %, SiO2 33-56 %, Al2O3 11-23 % are not checked, only
+/// FeO, B2 = CaO/SiO2 and SiO2 > 0 as in MET1d-2.
 pub fn slag_window(
     cao_kg: f64,
     sio2_kg: f64,
@@ -818,7 +1110,7 @@ pub fn slag_window(
     } else {
         f64::INFINITY
     };
-    let flows = sio2_kg > 0.0
+    let in_window = sio2_kg > 0.0
         && share(feo_kg) <= m.slag_feo_max
         && (m.slag_basicity_min..=m.slag_basicity_max).contains(&basicity);
     Ok(SlagWindow {
@@ -827,7 +1119,7 @@ pub fn slag_window(
         al2o3: share(al2o3_kg),
         feo: share(feo_kg),
         basicity,
-        flows,
+        in_window,
     })
 }
 
@@ -859,6 +1151,7 @@ pub fn fuel_needed(
             base.burden_h298,
             &st,
             op,
+            thermo,
         )
     };
     // Bracket: from the iron's mass upwards (the fuel of any real furnace is
@@ -914,21 +1207,25 @@ pub fn smelt(
     let st = states(thermo, op.blast_k, elements)?;
     let charge = gather(thermo, ore, flux, fuel, elements)?;
     let a = &charge.amounts;
-    let p = products(a, &st)?;
-    let c_t = tuyere_carbon(a.fixed_c, a, &p, &st, op);
-    let b = balance(c_t, a, &p, &st, op);
+    let o = outcome(a, &st, thermo)?;
+    let p = &o.p;
+    let c_t = tuyere_carbon(a.fixed_c, a, p, &st, op);
+    let b = balance(c_t, a, p, &st, op, o.pig_h, o.slag_h);
     let scale = a.fixed_c.max(1.0);
     if (b.carbon - a.fixed_c).abs() > 1e-9 * scale {
         return Err(Error::Range("fuel too small for the reduction"));
     }
-    let heat_scale = p.pig_h.abs().max(p.slag_h.abs()).max(1.0);
+    let heat_scale = o.pig_h.abs().max(o.slag_h.abs()).max(1.0);
     if b.lower_surplus < -1e-9 * heat_scale {
         return Err(Error::Range("the hearth is short of heat"));
     }
     let gas = top_gas(&b, a).ok_or(Error::Range("the gas cannot reduce the ore"))?;
     let blast_h = b.blast_o2 * st.o2_b + b.blast_n2 * st.n2_b;
     let h_in = charge.burden_h298 + a.fuel_h298 + blast_h;
-    let f = |k: f64| overall_surplus(thermo, h_in, &p, &gas, k, op);
+    let loss = op.scale.loss_lower_j_per_day + op.scale.loss_upper_j_per_day;
+    let f = |k: f64| -> Result<f64, Error> {
+        Ok(h_in - o.pig_h - o.slag_h - gas_enthalpy(thermo, &gas, k)? - loss)
+    };
     let (mut low, mut high) = (m.top_gas_min_k, m.reserve_zone_k);
     if f(low)? < -1e-9 * heat_scale {
         return Err(Error::Range("the top gas cannot preheat the burden"));
@@ -960,8 +1257,7 @@ pub fn smelt(
         }
     }
     let top_k = 0.5 * (low + high);
-    let h_out = p.pig_h + p.slag_h + gas_enthalpy(thermo, &gas, top_k)?;
-    let loss = op.scale.loss_lower_j_per_day + op.scale.loss_upper_j_per_day;
+    let h_out = o.pig_h + o.slag_h + gas_enthalpy(thermo, &gas, top_k)?;
     let residual = h_in - h_out - loss;
     if residual.abs() > 1e-6 * h_in.abs().max(h_out.abs()).max(1.0) {
         return Err(Error::Balance(format!("enthalpy residual {residual} J")));
@@ -988,16 +1284,23 @@ pub fn smelt(
     } else {
         (0.0, 0.0)
     };
-    let pig_iron = pig_lot(&p, &ore.origin);
-    let slag = slag_lot(a, &p, &ore.origin);
+    let pig_iron = pig_lot(p, &ore.origin);
+    let slag = slag_lot(a, p, &ore.origin);
     check_elements(ore, flux, fuel, &b, &pig_iron, &slag, &gas, elements)?;
     let kg = |s: Species, n: f64| species_molar_mass(s, elements).map(|m| m * n);
     let window = slag_window(
         kg(Species::Lime, a.cao)?,
         kg(Species::Quartz, p.sio2_slag)?,
-        0.0,
+        kg(Species::Corundum, a.al2o3)?,
         0.0,
     )?;
+    let mut inert = a.ash.clone();
+    for (formula, record) in ASH_COMPONENT_OXIDES {
+        if let Some(n) = a.minor.get(formula) {
+            *inert.entry(record.to_owned()).or_default() +=
+                n * st.minor_kg.get(formula).copied().unwrap_or(0.0);
+        }
+    }
     Ok(Smelt {
         pig_iron,
         slag,
@@ -1015,6 +1318,7 @@ pub fn smelt(
         } else {
             Limit::Upper
         },
+        judgement: o.judgement,
         slag_window: window,
         enthalpy_in_j: h_in,
         enthalpy_out_j: h_out,
@@ -1022,9 +1326,29 @@ pub fn smelt(
         residual_j: residual,
         lower_zone_surplus_j: b.lower_surplus,
         scale: op.scale,
-        estimated_data: st.estimated,
-        inert_without_heat_data_kg: a.ash.clone(),
+        estimated_data: st.estimated || o.hearth.estimated,
+        inert_without_heat_data_kg: inert,
     })
+}
+
+/// The pig iron and slag a charge makes with `fuel` (its ash included),
+/// without the heat balance: the pig iron's mass sets the furnace's rated
+/// make, the slag's composition the liquidus judgement before the day's
+/// charge is decided.
+pub fn charge_products(
+    thermo: &Thermochemistry,
+    ore: &Lot,
+    flux: Option<&Lot>,
+    fuel: &Lot,
+    elements: &ElementTable,
+) -> Result<(Lot, Lot), Error> {
+    let st = states(thermo, REFERENCE_K, elements)?;
+    let charge = gather(thermo, ore, flux, fuel, elements)?;
+    let p = composition(&charge.amounts, &st)?;
+    Ok((
+        pig_lot(&p, &ore.origin),
+        slag_lot(&charge.amounts, &p, &ore.origin),
+    ))
 }
 
 /// Pig iron a charge makes, kg (sets the furnace's rated make).
@@ -1034,32 +1358,45 @@ pub fn pig_iron_kg(
     flux: Option<&Lot>,
     elements: &ElementTable,
 ) -> Result<f64, Error> {
-    let st = states(thermo, REFERENCE_K, elements)?;
     let empty = Lot::new("material.coke", "", Vec::new());
-    let charge = gather(thermo, ore, flux, &empty, elements)?;
-    let p = products(&charge.amounts, &st)?;
-    pig_lot(&p, "").mass_kg(elements)
+    charge_products(thermo, ore, flux, &empty, elements)?
+        .0
+        .mass_kg(elements)
 }
 
-/// The four-oxide slag window of a charge before smelting (the same rule as
-/// the result's): lime and the silica left after the pig iron's silicon.
-pub fn charge_slag_window(
-    thermo: &Thermochemistry,
-    ore: &Lot,
-    flux: Option<&Lot>,
-    elements: &ElementTable,
-) -> Result<SlagWindow, Error> {
-    let st = states(thermo, REFERENCE_K, elements)?;
-    let empty = Lot::new("material.coke", "", Vec::new());
-    let charge = gather(thermo, ore, flux, &empty, elements)?;
-    let p = products(&charge.amounts, &st)?;
-    let kg = |s: Species, n: f64| species_molar_mass(s, elements).map(|m| m * n);
-    slag_window(
-        kg(Species::Lime, charge.amounts.cao)?,
-        kg(Species::Quartz, p.sio2_slag)?,
-        0.0,
-        0.0,
-    )
+/// The liquidus judgement of a slag lot (e.g. the day's slag with the slag
+/// held in the hearth): lime, alumina, silica and magnesia against the
+/// measured liquidus; every other component counts as the other oxides.
+pub fn slag_judgement(slag: &Lot, elements: &ElementTable) -> Result<Judgement, Error> {
+    let (mut cao, mut al2o3, mut sio2, mut mgo, mut other) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for c in &slag.components {
+        let kg = match c {
+            Component::Phase { species, mol } => species_molar_mass(*species, elements)? * mol,
+            Component::Chemical { formula, mol, .. } => {
+                super::lot::species_molar_mass_formula(formula, elements)? * mol
+            }
+            Component::Matrix { mass_kg, .. } | Component::Unresolved { mass_kg, .. } => *mass_kg,
+        };
+        let formula = match c {
+            Component::Phase { species, .. } => species.formula(),
+            Component::Chemical { formula, .. } => formula.as_str(),
+            _ => "",
+        };
+        match formula {
+            "CaO" => cao += kg,
+            "Al2O3" => al2o3 += kg,
+            "SiO2" => sio2 += kg,
+            "MgO" => mgo += kg,
+            _ => other += kg,
+        }
+    }
+    judgement_of(&SlagMasses {
+        cao,
+        al2o3,
+        sio2,
+        mgo,
+        other,
+    })
 }
 
 fn pig_lot(p: &Products, origin: &str) -> Lot {
@@ -1086,17 +1423,30 @@ fn pig_lot(p: &Products, origin: &str) -> Lot {
 
 fn slag_lot(a: &Amounts, p: &Products, origin: &str) -> Lot {
     let mut c = Vec::new();
-    if a.cao > 0.0 {
-        c.push(Component::Phase {
-            species: Species::Lime,
-            mol: a.cao,
-        });
+    for (species, mol) in [
+        (Species::Lime, a.cao),
+        (Species::Quartz, p.sio2_slag),
+        (Species::Corundum, a.al2o3),
+        (Species::Periclase, a.mgo),
+    ] {
+        if mol > 0.0 {
+            c.push(Component::Phase { species, mol });
+        }
     }
-    if p.sio2_slag > 0.0 {
-        c.push(Component::Phase {
-            species: Species::Quartz,
-            mol: p.sio2_slag,
-        });
+    for (formula, record) in ASH_COMPONENT_OXIDES {
+        let mol = if formula == "P2O5" {
+            p.p2o5_slag
+        } else {
+            a.minor.get(formula).copied().unwrap_or(0.0)
+        };
+        if mol > 0.0 {
+            c.push(Component::Chemical {
+                record: record.into(),
+                formula: formula.into(),
+                phase: "s".into(),
+                mol,
+            });
+        }
     }
     push_element(&mut c, SULFUR_RECORD, "S", p.s_slag);
     push_element(&mut c, PHOSPHORUS_RECORD, "P", p.p_slag);

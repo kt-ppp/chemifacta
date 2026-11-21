@@ -174,6 +174,8 @@ fn record_view(w: &Works) -> Value {
             "blast_c": f.blast_k - 273.15,
             "charge_share": f.charge_share,
             "slag_stiff": f.slag_stiff,
+            // MET1d-2b: 「このスラグの組成は、判定に使う測定の範囲の外です。」
+            "slag_out_of_range": f.slag_out_of_range,
             "heat_short": f.heat_short,
         })),
     })
@@ -496,6 +498,22 @@ impl EconomySession {
         })())
     }
 
+    /// MET1d-2b 「スラグを処分する（%s 銀）」: `silver` paid (ledger original
+    /// 「廃棄物の処分」).
+    #[func]
+    fn dispose_slag_in(&mut self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            self.mine_command(world, |planet| {
+                let silver = planet.dispose_works_slag(n).map_err(works_refusal)?;
+                Ok(json!({"region": n, "silver": silver}))
+            })
+        })())
+    }
+
     /// MET1d-1: every works of region `region` (state and reason codes,
     /// daily amount, pending change, crew, the last day's products, a camp's
     /// forest, a kiln's temperatures), the works' items in the warehouse
@@ -517,6 +535,8 @@ impl EconomySession {
                     .collect::<Vec<_>>(),
                 "store": store_view(industry)?,
                 "disposal_silver": industry.byproduct_disposal_silver().map_err(err)?,
+                // MET1d-2b 「スラグを処分する（%s 銀）」.
+                "slag_disposal_silver": industry.slag_disposal_silver().map_err(err)?,
                 "byproducts_kg": works::BYPRODUCTS.iter()
                     .map(|i| industry.works_item_kg(i).unwrap_or(0.0)).sum::<f64>(),
                 "reassembly_days": OperationSettings::bundled().map_err(err)?.crew_reassembly_days,

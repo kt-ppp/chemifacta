@@ -1,19 +1,22 @@
 //! MET1d-2: the blast furnace (MET1a case A), Bell (1872) parameters, the
 //! slag window and the IRON1a section 5 comparison (reported, not fitted).
+//! MET1d-2b: the burden's clay, the fuels' ash oxides, the liquidus
+//! judgement and the hearth that follows the slag.
 
 use std::collections::BTreeMap;
 
 use chemifacta_core::{
     element::ElementTable,
     metallurgy::{
-        Error,
+        Error, ash,
         blast_furnace::{
-            self as bf, Limit, Operation, Scale, charge_slag_window, data, fuel_needed,
-            pig_iron_kg, plan, scale, slag_window, smelt,
+            self as bf, Limit, Operation, Scale, charge_products, data, fuel_needed, pig_iron_kg,
+            plan, scale, slag_judgement, slag_window, smelt,
         },
         carbonization::{self, carbonize_pilot, carbonize_wood},
         lot::{Component, Lot, species_molar_mass},
         retort::RetortSettings,
+        slag::Liquidus,
         thermo::{Species, Thermochemistry},
     },
 };
@@ -26,8 +29,19 @@ fn thermo() -> Thermochemistry {
     Thermochemistry::builtin().unwrap()
 }
 
-/// Coke of the B510 No.390 coal at 900 C (the MET1d-1 oven program).
+/// Coke of the B510 No.390 coal at 900 C (the MET1d-1 oven program), its
+/// ash unresolved (MET1d-2).
 fn coke(kg: f64) -> Lot {
+    coke_of(kg, false)
+}
+
+/// The same coke with the ash split by the provisional stand-in analysis
+/// (MET1d-2b, Wu et al. 2022).
+fn coke_with_ash(kg: f64) -> Lot {
+    coke_of(kg, true)
+}
+
+fn coke_of(kg: f64, with_ash: bool) -> Lot {
     let e = els();
     let entry = carbonization::pilot()
         .unwrap()
@@ -35,7 +49,11 @@ fn coke(kg: f64) -> Lot {
         .iter()
         .find(|x| x.sample == "usbm-b510-390")
         .unwrap();
-    let coal = Lot::coal(&entry.analysis(), 50.0, &e).unwrap();
+    let mut coal = Lot::coal(&entry.analysis(), 50.0, &e).unwrap();
+    if with_ash {
+        let a = ash::for_sample("usbm-b510-390").unwrap().unwrap();
+        coal = coal.with_ash(&a, &e).unwrap();
+    }
     let program = RetortSettings {
         heating_rate_k_per_min: 2.430_555_6,
         final_temperature_k: 1173.15,
@@ -47,8 +65,19 @@ fn coke(kg: f64) -> Lot {
     coke.scaled(kg / total)
 }
 
-/// Charcoal of the USGS pine at `final_c` (the MET1d-1 kiln program).
+/// Charcoal of the USGS pine at `final_c` (the MET1d-1 kiln program), its
+/// ash unresolved (MET1d-2).
 fn charcoal(kg: f64, final_c: f64) -> Lot {
+    charcoal_of(kg, final_c, false)
+}
+
+/// The same charcoal with the pine's ash split by the provisional stand-in
+/// analysis (MET1d-2b, Gutierrez et al. 2022 chips CH).
+fn charcoal_with_ash(kg: f64, final_c: f64) -> Lot {
+    charcoal_of(kg, final_c, true)
+}
+
+fn charcoal_of(kg: f64, final_c: f64, with_ash: bool) -> Lot {
     let e = els();
     let wood = carbonization::wood_data()
         .unwrap()
@@ -57,7 +86,11 @@ fn charcoal(kg: f64, final_c: f64) -> Lot {
         .find(|w| w.sample.contains("pine"))
         .unwrap()
         .analysis();
-    let charge = Lot::wood(&wood, 0.02, &e).unwrap();
+    let mut charge = Lot::wood(&wood, 0.02, &e).unwrap();
+    if with_ash {
+        let a = ash::for_sample(&wood.sample).unwrap().unwrap();
+        charge = charge.with_ash(&a, &e).unwrap();
+    }
     let program = RetortSettings {
         heating_rate_k_per_min: 20.0,
         final_temperature_k: final_c + 273.15,
@@ -128,20 +161,50 @@ struct Case {
 
 /// One day of a furnace of `make` t/day charged with `ore_kg` (fuel solved).
 fn run(ore_kg: f64, fe2o3: f64, b2: f64, fuel: &Lot, blast_c: f64, make: f64) -> Case {
-    let (t, e) = (thermo(), els());
     let o = ore(ore_kg, fe2o3);
     let l = limestone(ore_kg * limestone_for(fe2o3, b2));
+    run_with(&o, Some(&l), fuel, blast_c, make)
+}
+
+/// One day of a furnace of `make` t/day charged with `o` and `l`.
+fn run_with(o: &Lot, l: Option<&Lot>, fuel: &Lot, blast_c: f64, make: f64) -> Case {
+    let (t, e) = (thermo(), els());
     let operation = op(make, blast_c);
-    let kg = fuel_needed(&t, &o, Some(&l), fuel, &operation, &e)
+    let kg = fuel_needed(&t, o, l, fuel, &operation, &e)
         .unwrap()
         .expect("fuel closes the balances");
     let unit = fuel.mass_kg(&e).unwrap();
-    let s = smelt(&t, &o, Some(&l), &fuel.scaled(kg / unit), &operation, &e).unwrap();
+    let s = smelt(&t, o, l, &fuel.scaled(kg / unit), &operation, &e).unwrap();
     let pig = s.pig_iron.mass_kg(&e).unwrap();
     Case {
         fuel_per_t: kg / pig,
         smelt: s,
     }
+}
+
+/// MET1d-2b: the silica mass fraction of kaolinite Al2Si2O5(OH)4.
+const CLAY_SIO2: f64 = 2.0 * 60.0843 / 258.1604;
+/// New region 3 worlds: 12 % of the quartz gangue is kaolinite.
+const CLAY: f64 = 0.12;
+
+/// Ore of `kg` with `fe2o3`; `clay` of the gangue kaolinite, the rest quartz.
+fn clay_ore(kg: f64, fe2o3: f64, clay: f64) -> Lot {
+    let parts: Vec<(Species, f64)> = [
+        (Species::Hematite, kg * fe2o3),
+        (Species::Quartz, kg * (1.0 - fe2o3) * (1.0 - clay)),
+        (Species::Kaolinite, kg * (1.0 - fe2o3) * clay),
+    ]
+    .into_iter()
+    .filter(|(_, m)| *m > 0.0)
+    .collect();
+    mineral_lot("material.hematite_ore", &parts)
+}
+
+/// Limestone (90 % CaCO3) per kg of a clay ore for CaO/SiO2 = `b2`.
+fn limestone_for_clay(fe2o3: f64, clay: f64, b2: f64) -> f64 {
+    let cao_per_caco3 = 56.077 / 100.087;
+    let silica = (1.0 - fe2o3) * ((1.0 - clay) + clay * CLAY_SIO2);
+    b2 * silica / (0.9 * cao_per_caco3 - 0.1 * b2)
 }
 
 /// Ore per day for a furnace whose make is `make` t/day.
@@ -222,7 +285,7 @@ fn conserves_elements_and_energy_and_closes_the_hearth() {
     assert_eq!(s.inert_without_heat_data_kg.values().sum::<f64>(), ash_out);
     // A cold-blast furnace has no stove.
     assert_eq!(s.stove_gas_share, 0.0);
-    assert!(s.slag_window.flows && (s.slag_window.basicity - 1.0).abs() < 0.05);
+    assert!(s.slag_window.in_window && (s.slag_window.basicity - 1.0).abs() < 0.05);
     // The fuel is the least: 1 % less does not close the balances.
     let (t, e) = (thermo(), els());
     let o = ore(30_000.0, 0.6);
@@ -328,25 +391,28 @@ fn slag_window_on_the_four_oxides() {
         (41.26, 39.40, 13.30, 0.95),
         (42.88, 34.58, 14.67, 1.23),
     ] {
-        assert!(slag_window(cao, sio2, al2o3, feo).unwrap().flows);
+        assert!(slag_window(cao, sio2, al2o3, feo).unwrap().in_window);
     }
     // Boundaries of B2 and FeO; no silica.
-    assert!(!slag_window(51.0, 100.0, 0.0, 0.0).unwrap().flows);
-    assert!(slag_window(52.0, 100.0, 0.0, 0.0).unwrap().flows);
-    assert!(slag_window(136.0, 100.0, 0.0, 0.0).unwrap().flows);
-    assert!(!slag_window(137.0, 100.0, 0.0, 0.0).unwrap().flows);
+    assert!(!slag_window(51.0, 100.0, 0.0, 0.0).unwrap().in_window);
+    assert!(slag_window(52.0, 100.0, 0.0, 0.0).unwrap().in_window);
+    assert!(slag_window(136.0, 100.0, 0.0, 0.0).unwrap().in_window);
+    assert!(!slag_window(137.0, 100.0, 0.0, 0.0).unwrap().in_window);
     assert!(
         slag_window(50.0, 50.0, 0.0, 9.0 / 91.0 * 100.0 - 1e-6)
             .unwrap()
-            .flows
+            .in_window
     );
-    assert!(!slag_window(50.0, 50.0, 0.0, 11.0).unwrap().flows);
-    assert!(!slag_window(50.0, 0.0, 0.0, 0.0).unwrap().flows);
-    // A charge without limestone gives an acid slag outside the window, the
-    // same composition enough heat cannot change.
+    assert!(!slag_window(50.0, 50.0, 0.0, 11.0).unwrap().in_window);
+    assert!(!slag_window(50.0, 0.0, 0.0, 0.0).unwrap().in_window);
+    // A charge without limestone gives an acid slag outside the window and
+    // outside the measured liquidus (MET1d-2b), the same composition enough
+    // heat cannot change.
     let (t, e) = (thermo(), els());
-    let w = charge_slag_window(&t, &ore(1000.0, 0.6), None, &e).unwrap();
-    assert!(!w.flows && w.basicity == 0.0);
+    let empty = Lot::new("material.coke", "", Vec::new());
+    let (_, slag) = charge_products(&t, &ore(1000.0, 0.6), None, &empty, &e).unwrap();
+    let j = slag_judgement(&slag, &e).unwrap();
+    assert!(!j.flows && j.liquidus.kelvin().is_none());
     let fuel = coke(1000.0);
     let o = ore(1000.0, 0.6);
     let need = fuel_needed(&t, &o, None, &fuel, &op(5.0, 15.0), &e)
@@ -362,7 +428,7 @@ fn slag_window_on_the_four_oxides() {
     );
     // More fuel than needed only heats the top gas (or is refused).
     if let Ok(s) = s {
-        assert!(!s.slag_window.flows);
+        assert!(!s.slag_window.in_window && !s.judgement.flows);
     }
 }
 
@@ -565,5 +631,272 @@ fn report_comparison_table() {
     out.push(format!("{totals:?}"));
     let unused: Option<Scale> = None;
     let _ = unused;
+    println!("{}", out.join("\n"));
+}
+
+// ---------------------------------------------------------------- MET1d-2b
+
+/// Slag masses (kg) of a smelt by formula: lime, alumina, silica, the rest.
+fn slag_oxides(s: &bf::Smelt) -> (f64, f64, f64, f64) {
+    let e = els();
+    let kg = |sp: Species| s.slag.phase_mol(sp) * species_molar_mass(sp, &e).unwrap();
+    let total = s.slag.mass_kg(&e).unwrap();
+    let (c, a, q) = (
+        kg(Species::Lime),
+        kg(Species::Corundum),
+        kg(Species::Quartz),
+    );
+    (c, a, q, total - c - a - q)
+}
+
+#[test]
+fn clay_and_ash_close_the_balances_and_the_clay_water_leaves_as_steam() {
+    let e = els();
+    let o = clay_ore(20_000.0, 0.45, CLAY);
+    let l = limestone(20_000.0 * limestone_for_clay(0.45, CLAY, 0.6));
+    let fuel = coke_with_ash(1000.0);
+    let c = run_with(&o, Some(&l), &fuel, 15.0, 5.0);
+    let s = &c.smelt;
+    assert!(s.residual_j.abs() < 1e-6 * s.enthalpy_in_j.abs());
+    // The clay's water leaves with the top gas as steam (2 H2O per formula).
+    let clay_mol = o.phase_mol(Species::Kaolinite);
+    assert!((s.top_gas_mol[&Species::Steam] - 2.0 * clay_mol).abs() < 1e-9 * clay_mol);
+    // Alumina of the clay and of the coke ash ends in the slag as corundum.
+    let unit = fuel.mass_kg(&e).unwrap();
+    let pig = s.pig_iron.mass_kg(&e).unwrap();
+    let charged = fuel.scaled(c.fuel_per_t * pig / unit);
+    let ash_al2o3: f64 = charged
+        .components
+        .iter()
+        .filter_map(|x| match x {
+            Component::Chemical { formula, mol, .. } if formula == "Al2O3" => Some(*mol),
+            _ => None,
+        })
+        .sum();
+    assert!(ash_al2o3 > 0.0);
+    let al = s.slag.phase_mol(Species::Corundum);
+    assert!((al - clay_mol - ash_al2o3).abs() < 1e-9 * al);
+    // The unknown part of the stand-in ash stays unresolved in the slag; the
+    // oxides without heat data are reported.
+    let rest_in = charged.unresolved_kg()["material.coal_ash_remainder"];
+    assert!(
+        (s.slag.unresolved_kg()["material.coal_ash_remainder"] - rest_in).abs() < 1e-9 * rest_in
+    );
+    assert!(
+        s.inert_without_heat_data_kg
+            .contains_key("substance.potassium_oxide")
+    );
+    // In the measured range: a liquidus, and the hearth at or above it.
+    let k = s.judgement.liquidus.kelvin().expect("measured range");
+    assert!(s.judgement.hearth_k >= k - 1e-9 && s.judgement.hearth_k >= 1600.0);
+    assert!(s.judgement.flows);
+}
+
+#[test]
+fn charcoal_ash_phosphorus_goes_to_the_pig_iron() {
+    let e = els();
+    let o = clay_ore(10_000.0, 0.6, CLAY);
+    let l = limestone(10_000.0 * limestone_for_clay(0.6, CLAY, 0.6));
+    let fuel = charcoal_with_ash(1000.0, 400.0);
+    let c = run_with(&o, Some(&l), &fuel, 15.0, 3.0);
+    let s = &c.smelt;
+    let unit = fuel.mass_kg(&e).unwrap();
+    let pig = s.pig_iron.mass_kg(&e).unwrap();
+    let charged = fuel.scaled(c.fuel_per_t * pig / unit);
+    let p2o5_in: f64 = charged
+        .components
+        .iter()
+        .filter_map(|x| match x {
+            Component::Chemical { formula, mol, .. } if formula == "P2O5" => Some(*mol),
+            _ => None,
+        })
+        .sum();
+    assert!(p2o5_in > 0.0);
+    let p_pig = s.pig_iron.element_mol(&e).unwrap()["P"];
+    assert!((p_pig - 0.95 * 2.0 * p2o5_in).abs() < 1e-9 * p_pig);
+    let p_slag = s.slag.element_mol(&e).unwrap()["P"];
+    assert!((p_slag - 0.05 * 2.0 * p2o5_in).abs() < 1e-9 * p_slag);
+    assert!(s.residual_j.abs() < 1e-6 * s.enthalpy_in_j.abs());
+}
+
+#[test]
+fn the_hearth_follows_the_slag() {
+    let e = els();
+    let m = &data().unwrap().model;
+    // Much clay: a slag near the CaO.SiO2-anorthite boundary (b, 1307 C)
+    // melts below 1600 K, so the hearth stays at its floor.
+    let o = clay_ore(10_000.0, 0.5, 0.6);
+    let l = limestone(10_000.0 * limestone_for_clay(0.5, 0.6, 0.7));
+    let low = run_with(&o, Some(&l), &coke_with_ash(1000.0), 15.0, 3.0);
+    let k = low.smelt.judgement.liquidus.kelvin().unwrap();
+    assert!(k < m.hearth_k, "{k}");
+    assert_eq!(low.smelt.judgement.hearth_k, m.hearth_k);
+    assert!(low.smelt.judgement.flows);
+    // The region 3 ore: little alumina, a CaO-SiO2-like slag that melts
+    // above 1600 K; the hearth is its liquidus.
+    let o = clay_ore(10_000.0, 0.45, CLAY);
+    let l = limestone(10_000.0 * limestone_for_clay(0.45, CLAY, 0.6));
+    let mid = run_with(&o, Some(&l), &coke_with_ash(1000.0), 15.0, 3.0);
+    let k = mid.smelt.judgement.liquidus.kelvin().unwrap();
+    assert!(k > m.hearth_k && k < m.hearth_max_k, "{k}");
+    assert!((mid.smelt.judgement.hearth_k - k).abs() < 1e-9);
+    assert!(mid.smelt.judgement.flows);
+    // Too basic: the 2CaO.SiO2 field melts above the data (1800 K); the
+    // hearth is taken at the top and the slag does not flow.
+    let l = limestone(10_000.0 * limestone_for_clay(0.45, CLAY, 1.6));
+    let high = run_with(&o, Some(&l), &coke_with_ash(1000.0), 15.0, 3.0);
+    let j = &high.smelt.judgement;
+    assert!(j.liquidus.kelvin().unwrap() > m.hearth_max_k);
+    assert!(!j.flows && j.hearth_k == m.hearth_max_k);
+    // No limestone: silica-rich, outside the measured range; the hearth at
+    // its floor, not flowing.
+    let none = run_with(&o, None, &coke_with_ash(1000.0), 15.0, 3.0);
+    let j = &none.smelt.judgement;
+    assert!(matches!(j.liquidus, Liquidus::Outside(_)));
+    assert!(!j.flows && j.hearth_k == m.hearth_k);
+    // The judgement of a lot gives the same as the smelt's.
+    let again = slag_judgement(&mid.smelt.slag, &e).unwrap();
+    assert_eq!(again, mid.smelt.judgement);
+}
+
+fn row2(label: &str, c: &Case, make: f64) -> String {
+    let e = els();
+    let s = &c.smelt;
+    let pig = s.pig_iron.mass_kg(&e).unwrap();
+    let (cao, al, si, rest) = slag_oxides(s);
+    let sum = cao + al + si + rest;
+    let j = &s.judgement;
+    format!(
+        "| {label} | {make:.2} | {:.0} | {:.2} | {:.2} | {:.1} | {:.2} | {} | {:.0} | {} | {} | {:?} |",
+        s.blast_k - 273.15,
+        c.fuel_per_t,
+        sum / pig,
+        100.0 * al / sum,
+        cao / si,
+        match &j.liquidus {
+            Liquidus::Within { kelvin, field, .. } => format!("{:.0} ({field})", kelvin - 273.15),
+            Liquidus::Outside(r) => format!("out {r:?}"),
+        },
+        j.hearth_k - 273.15,
+        if j.flows { "flows" } else { "held" },
+        if s.slag_window.in_window { "in" } else { "out" },
+        s.limit,
+    )
+}
+
+/// MET1d-2b: the MET1d-2 comparison redone with the clay ore (12 % of the
+/// gangue) and the ash-bearing fuels, and the region 3 limestone sweep.
+/// Printed for docs/process/MET1d-2b.md; not fitted.
+#[test]
+#[ignore]
+fn report_met1d2b_table() {
+    let coke = coke_with_ash(1000.0);
+    let charcoal = charcoal_with_ash(1000.0, 400.0);
+    let mut out = vec![
+        "| case | make t/d | blast C | fuel t/t | slag t/t | Al2O3 % | CaO/SiO2 | liquidus C (field) | hearth C | slag | IRON1a window | limit |".to_owned(),
+    ];
+    let ten_m = 48.770_25 * (10.0 / 0.3048 / 80.0f64).powi(3);
+    let make_ore = |make: f64, fe: f64, b2: f64| -> (Lot, Lot) {
+        let (t, e) = (thermo(), els());
+        let per_kg = pig_iron_kg(
+            &t,
+            &clay_ore(1000.0, fe, CLAY),
+            Some(&limestone(1000.0 * limestone_for_clay(fe, CLAY, b2))),
+            &e,
+        )
+        .unwrap()
+            / 1000.0;
+        let kg = make * 1000.0 / per_kg;
+        (
+            clay_ore(kg, fe, CLAY),
+            limestone(kg * limestone_for_clay(fe, CLAY, b2)),
+        )
+    };
+    let mut case = |label: String, make: f64, fe: f64, b2: f64, fuel: &Lot, blast: f64| {
+        let (o, l) = make_ore(make, fe, b2);
+        out.push(row2(
+            &label,
+            &run_with(&o, Some(&l), fuel, blast, make),
+            make,
+        ));
+    };
+    for fe in [0.6, 0.95] {
+        case(
+            format!("charcoal cold, Fe2O3 {fe}"),
+            ten_m,
+            fe,
+            1.0,
+            &charcoal,
+            15.0,
+        );
+    }
+    for fe in [0.6, 0.95] {
+        case(
+            format!("Clyde coke cold, Fe2O3 {fe}"),
+            5.36,
+            fe,
+            1.0,
+            &coke,
+            15.0,
+        );
+        case(
+            format!("Clyde coke 149 C, Fe2O3 {fe}"),
+            5.36,
+            fe,
+            1.0,
+            &coke,
+            149.0,
+        );
+    }
+    for fe in [0.6, 0.95] {
+        for blast in [200.0, 500.0] {
+            case(
+                format!("Neuberg charcoal {blast} C, Fe2O3 {fe}"),
+                13.9,
+                fe,
+                1.0,
+                &charcoal,
+                blast,
+            );
+        }
+    }
+    for fe in [0.6, 0.95] {
+        for (label, make, blast) in [
+            ("Lowmoor cold", 50.8, 15.0),
+            ("Eston hot 704 C", 145.0, 704.0),
+            ("Dowlais 704 C", 203.0, 704.0),
+        ] {
+            case(format!("{label}, Fe2O3 {fe}"), make, fe, 1.0, &coke, blast);
+        }
+    }
+    for b2 in [0.6, 1.0, 1.3] {
+        case(
+            format!("coke cold B2 {b2}, Fe2O3 0.6"),
+            10.0,
+            0.6,
+            b2,
+            &coke,
+            15.0,
+        );
+    }
+    out.push(String::new());
+    out.push(
+        "region 3: ore 4 t/d, coke, cold blast, limestone (90 % CaCO3) per t of ore".to_owned(),
+    );
+    out.push("| Fe2O3 | limestone t/t ore | fuel t/t | slag t/t | Al2O3 % | CaO/SiO2 | liquidus C (field) | hearth C | slag | IRON1a window | limit |".to_owned());
+    let (t, e) = (thermo(), els());
+    for fe in [0.38, 0.45, 0.6] {
+        for tenth in 1..=12 {
+            let per_t = f64::from(tenth) / 10.0;
+            let o = clay_ore(4000.0, fe, CLAY);
+            let l = limestone(4000.0 * per_t);
+            let make = pig_iron_kg(&t, &o, Some(&l), &e).unwrap() / 1000.0;
+            let c = run_with(&o, Some(&l), &coke, 15.0, make);
+            let r = row2(&format!("{fe}"), &c, make);
+            // Drop the make and blast columns for this table.
+            let cells: Vec<&str> = r.split(" | ").collect();
+            out.push(format!("| {fe} | {per_t:.1} | {}", cells[3..].join(" | ")));
+        }
+    }
     println!("{}", out.join("\n"));
 }

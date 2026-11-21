@@ -475,7 +475,10 @@ pub fn digest(sample: &Lot, acid_h_mol: f64) -> Result<Digestion, Error> {
                         Species::Wustite => 2.0,
                         Species::Iron => 2.0,
                         Species::Lime | Species::Calcite => 2.0,
-                        Species::Quartz | Species::Carbon => {
+                        // MET1d-2b: the ore's clay stays with the insoluble
+                        // residue [simplification: hot acid attacks kaolinite
+                        // a little].
+                        Species::Quartz | Species::Carbon | Species::Kaolinite => {
                             residue.push((*species, *mol));
                             0.0
                         }

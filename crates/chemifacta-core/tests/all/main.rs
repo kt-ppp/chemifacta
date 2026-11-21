@@ -14,5 +14,6 @@ mod ledger;
 mod metallurgy;
 mod pitzer;
 mod preheater;
+mod slag_liquidus;
 mod sulfuric_acid;
 mod thermochemistry;

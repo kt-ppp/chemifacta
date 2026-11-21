@@ -350,7 +350,10 @@ fn missing_inputs_stiff_slag_and_the_hold_up() {
     let w = &industry.works()[&id];
     assert_eq!(w.reason, None);
     let f = w.last.as_ref().unwrap().furnace.as_ref().unwrap();
-    assert!(f.slag_stiff);
+    // MET1d-2b: the acid slag lies outside the measured liquidus (the
+    // tridymite side): treated as not flowing, with its own state.
+    assert!(f.slag_out_of_range && !f.slag_stiff && f.liquidus_k.is_none());
+    assert_eq!(f.hearth_k, Some(1600.0));
     assert!((f.charge_share - 0.5).abs() < 1e-12);
     assert!((w.last.as_ref().unwrap().input_kg - 1000.0).abs() < 1e-3);
     let held = w
@@ -370,6 +373,11 @@ fn missing_inputs_stiff_slag_and_the_hold_up() {
     world.advance_day().unwrap();
     assert_eq!(reason(&world), Some(WorksReason::NoLimestone));
     // Limestone in: the slag flows and the hearth's slag is tapped with it.
+    // MET1d-2b: the day's slag is judged with the acid slag held in the
+    // hearth, so the first day takes more limestone (the form's maximum).
+    world
+        .set_furnace(3, id, FurnaceFuel::Coke, 2000, None)
+        .unwrap();
     let lime = world
         .build_mine(3, deposit(&world, Mineral::Limestone), 12_000_000)
         .unwrap();
@@ -388,7 +396,10 @@ fn missing_inputs_stiff_slag_and_the_hold_up() {
     assert_eq!(w.reason, None);
     let last = w.last.as_ref().unwrap();
     let f = last.furnace.as_ref().unwrap();
-    assert!(!f.slag_stiff);
+    assert!(!f.slag_stiff && !f.slag_out_of_range);
+    // The hearth follows the slag judged with the hearth's held slag.
+    let liquidus = f.liquidus_k.unwrap();
+    assert!(f.hearth_k.unwrap() >= 1600.0 && liquidus <= 1800.0);
     assert!(w.furnace.as_ref().unwrap().hold_up.is_none());
     let e = ElementTable::builtin().unwrap();
     let tapped = last.outputs_kg[works::SLAG];
@@ -471,4 +482,178 @@ fn a_stove_heats_the_blast_and_saves_fuel_by_the_balance() {
         World::load_json(&bytes).unwrap().save_json().unwrap(),
         bytes
     );
+}
+
+// ---------------------------------------------------------------- MET1d-2b
+
+/// MET1d-2b (SLAG1a decision 3): a new world's region 3 ironstone has 12 %
+/// of its quartz gangue as kaolinite (whole grams, the remainder in the
+/// quartz); an old save keeps the deposit it saved, and its ore stays
+/// clay-free.
+#[test]
+fn new_ironstone_carries_clay_and_an_old_save_keeps_its_deposit() {
+    use chemifacta_world::{Grams, Substance};
+    let world = planet();
+    let truth = world.region(3).unwrap().region().truth().clone();
+    let d = truth
+        .deposits()
+        .iter()
+        .find(|d| d.mineral == Mineral::Hematite)
+        .unwrap();
+    for stock in [&d.initial_stock, &d.stock] {
+        let (q, k) = (
+            stock.amount(Substance::SiO2).0,
+            stock.amount(Substance::Kaolinite).0,
+        );
+        assert!(k > 0);
+        assert_eq!(k, (q + k) * 120_000 / 1_000_000);
+        let fe = stock.amount(Substance::Fe2O3).0;
+        let grade = fe as f64 / (fe + q + k) as f64;
+        assert!((0.35..=0.60).contains(&grade), "{grade}");
+    }
+    // An old save: the same deposit as MET1d-2 generated it (all quartz).
+    let mut v: serde_json::Value = serde_json::from_slice(&world.save_json().unwrap()).unwrap();
+    let mut edited = 0;
+    fn visit(v: &mut serde_json::Value, edited: &mut u32) {
+        match v {
+            serde_json::Value::Object(map) => {
+                if map.get("mineral").and_then(|m| m.as_str()) == Some("Hematite") {
+                    for key in ["stock", "initial_stock"] {
+                        let s = map[key].as_object_mut().unwrap();
+                        let k = s.remove("Kaolinite").unwrap().as_u64().unwrap();
+                        let q = s["SiO2"].as_u64().unwrap();
+                        s.insert("SiO2".into(), (q + k).into());
+                    }
+                    *edited += 1;
+                }
+                for x in map.values_mut() {
+                    visit(x, edited);
+                }
+            }
+            serde_json::Value::Array(xs) => xs.iter_mut().for_each(|x| visit(x, edited)),
+            _ => {}
+        }
+    }
+    visit(&mut v, &mut edited);
+    assert!(edited >= 1);
+    let old_bytes = serde_json::to_vec(&v).unwrap();
+    let mut old = World::load_json(&old_bytes).unwrap();
+    let saved = old.save_json().unwrap();
+    assert_eq!(
+        World::load_json(&saved).unwrap().save_json().unwrap(),
+        saved
+    );
+    let od = old.region(3).unwrap().region().truth().deposits()[d.id.0 as usize - 1].clone();
+    assert_eq!(od.initial_stock.amount(Substance::Kaolinite), Grams(0));
+    assert_eq!(
+        od.initial_stock.total().unwrap(),
+        d.initial_stock.total().unwrap()
+    );
+    // Its ore lots are clay-free; the new world's carry the clay.
+    let mine = old.build_mine(3, od.id, 2_000_000).unwrap();
+    old.advance_day().unwrap();
+    let lot = &old
+        .region(3)
+        .unwrap()
+        .industry()
+        .mine_yard(mine)
+        .unwrap()
+        .lot;
+    assert_eq!(lot.phase_mol(Species::Kaolinite), 0.0);
+    let mut new = world.clone();
+    let mine = new.build_mine(3, d.id, 2_000_000).unwrap();
+    new.advance_day().unwrap();
+    let lot = &new
+        .region(3)
+        .unwrap()
+        .industry()
+        .mine_yard(mine)
+        .unwrap()
+        .lot;
+    assert!(lot.phase_mol(Species::Kaolinite) > 0.0);
+}
+
+/// MET1d-2b: region 3's coal and coke carry the ash analyses (the main
+/// seam the provisional stand-in, the pyritic seam its COALQUAL row); the
+/// furnace's slag gets the ash's alumina; the slag judged by the liquidus.
+#[test]
+fn coal_and_coke_carry_their_ash_into_the_slag() {
+    let (mut world, mines) = supplied(3);
+    let industry = world.region(3).unwrap().industry();
+    let coal = mines[2];
+    let seams = &industry.depot_seam_lots()[&coal];
+    let main = &seams["main"].lot;
+    let a = main.ash_analysis.as_ref().unwrap();
+    assert!(a.proxy && a.sample == "usbm-b510-390");
+    assert!(
+        main.unresolved_kg()
+            .contains_key("material.coal_ash_remainder")
+    );
+    let pyritic = &seams["pyritic_bench"].lot;
+    assert!(!pyritic.ash_analysis.as_ref().unwrap().proxy);
+    let coke = &industry.works_store()[works::COKE];
+    let has = |lot: &chemifacta_core::metallurgy::lot::Lot, f: &str| {
+        lot.components.iter().any(|c| {
+            matches!(c, chemifacta_core::metallurgy::lot::Component::Chemical { formula, .. } if formula == f)
+        })
+    };
+    assert!(has(coke, "Al2O3") && has(coke, "SiO2"));
+    audits(&world);
+    let id = build_furnace(&mut world, 4_000_000, furnace_input(1000, false, None));
+    for _ in 0..2 {
+        move_yards(&mut world, &mines);
+        world.advance_day().unwrap();
+    }
+    audits(&world);
+    let industry = world.region(3).unwrap().industry();
+    let w = &industry.works()[&id];
+    let f = w.last.as_ref().unwrap().furnace.as_ref().unwrap();
+    assert!(!f.slag_stiff && !f.slag_out_of_range, "{f:?}");
+    let liquidus = f.liquidus_k.unwrap();
+    // A CaO-SiO2-like slag (little alumina): above 1600 K, so the hearth is
+    // its liquidus.
+    assert!(liquidus > 1600.0 && liquidus < 1800.0, "{liquidus}");
+    assert!((f.hearth_k.unwrap() - liquidus).abs() < 30.0);
+    let slag = &industry.works_store()[works::SLAG];
+    assert!(slag.phase_mol(Species::Corundum) > 0.0);
+}
+
+/// MET1d-2b 「スラグを処分する（%s 銀）」: paid at the solid-waste price,
+/// the slag is released on the ground at the warehouse, refused when there
+/// is none; the hearth's slag is not touched; save and load.
+#[test]
+fn slag_disposal_pays_and_releases_the_warehouse_slag() {
+    let (mut world, mines) = supplied(3);
+    let id = build_furnace(&mut world, 4_000_000, furnace_input(1000, false, None));
+    assert!(world.dispose_works_slag(3).is_err(), "no slag yet");
+    for _ in 0..2 {
+        move_yards(&mut world, &mines);
+        world.advance_day().unwrap();
+    }
+    let industry = world.region(3).unwrap().industry();
+    let kg = industry.works_item_kg(works::SLAG).unwrap();
+    assert!(kg > 0.0);
+    let cost = industry.slag_disposal_silver().unwrap();
+    assert_eq!(cost, (kg * 0.015).ceil() as u64);
+    let funds = world.economy().funds();
+    assert_eq!(world.dispose_works_slag(3).unwrap(), cost);
+    assert_eq!(world.economy().funds(), funds - cost);
+    let industry = world.region(3).unwrap().industry();
+    assert_eq!(industry.works_item_kg(works::SLAG).unwrap(), 0.0);
+    assert!(industry.works_released().contains_key("0:disposal-slag"));
+    assert!(industry.works().contains_key(&id));
+    audits(&world);
+    assert!(matches!(
+        world.dispose_works_slag(3),
+        Err(PlanetError::Regional(RegionalError::Works(
+            WorksRefusal::NoSlag
+        )))
+    ));
+    let bytes = world.save_json().unwrap();
+    let mut loaded = World::load_json(&bytes).unwrap();
+    assert_eq!(loaded.save_json().unwrap(), bytes);
+    world.advance_day().unwrap();
+    loaded.advance_day().unwrap();
+    assert_eq!(loaded.save_json().unwrap(), world.save_json().unwrap());
+    audits(&world);
 }

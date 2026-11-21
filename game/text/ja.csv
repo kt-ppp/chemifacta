@@ -2519,7 +2519,10 @@ works.furnace.slag_stiff,スラグが流れにくく、炉の働きが落ちて�
 works.furnace.heat_short,炉の熱が足りず、生産が落ちています。
 works.furnace.note_model,高炉は、反応が平衡に近づく上限と熱の収支から計算しています。炉の中の詳しい流れは計算していません。
 works.furnace.note_slag,スラグが流れるかどうかは、組成の範囲で判定しています（暫定）。
-works.furnace.note_alumina,スラグにアルミナ（Al₂O₃）がないため、実際には固まるはずの組成でも、流れるものとして扱っています（簡略化。次の段階で直します）。
+works.furnace.note_liquidus,スラグが流れるかどうかは、組成から液になる温度を補間して判定しています。粘りけは数えていません。
+works.furnace.slag_out_of_range,このスラグの組成は、判定に使う測定の範囲の外です。
+works.slag.dispose,スラグを処分する（%s 銀）
+works.result.slag_disposed,スラグを処分しました（%s 銀）。
 works.reason.no_ore,倉庫に鉱石がないため、止まっています。
 works.reason.no_fuel,倉庫に燃料がないため、止まっています。
 works.reason.no_limestone,倉庫に石灰石がないため、止まっています。

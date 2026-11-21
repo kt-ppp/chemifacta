@@ -274,6 +274,10 @@ func refresh() -> void:
 			var sell_iron := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_pig_iron)
 			sell_iron.name = "WarehouseSell_pig_iron"
 			pig_iron_market_rows(works_read)
+		# MET1d-2b 「スラグを処分する（%s 銀）」 under the slag row.
+		if str(item.item) == "slag":
+			var dispose_slag := View.button(warehouse_rows, tr("works.slag.dispose") % Bar.grouped(str(int(works_read.get("slag_disposal_silver", 0)))), dispose_works_slag)
+			dispose_slag.name = "WarehouseDispose_slag"
 	pig_iron_market_rows(works_read)
 	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
@@ -384,6 +388,18 @@ func sell_pig_iron() -> Dictionary:
 	add_child(dialog)
 	dialog.popup_centered(Vector2i(640, 200))
 	return quote
+
+
+## MET1d-2b 「スラグを処分する」: the warehouse's slag is dumped (paid at the
+## solid-waste price), 「スラグを処分しました（%s 銀）。」.
+func dispose_works_slag() -> Dictionary:
+	var done: Dictionary = SandboxWorkspace.session.call("dispose_slag_in", RegionWorkspace.session, shown_region())
+	if done.get("ok", false):
+		status.text = tr("works.result.slag_disposed") % Bar.grouped(str(int(done.get("silver", 0))))
+	else:
+		status.text = WorksPanel.error_text(done)
+	SandboxWorkspace.changed.emit()
+	return done
 
 
 ## ECON1b: the merchant's price of a lot is the mean remote price over the

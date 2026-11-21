@@ -10,10 +10,22 @@ classification = "provisional"
 # Temperature of the thermal and chemical reserve zone between the
 # preheating zone and the reduction-and-melting zone, K [provisional].
 reserve_zone_k = 1173.15
-# Temperature at which the pig iron and slag leave the hearth: the highest
-# temperature at which every solid phase of the zone has printed USGS rows
-# (wustite ends at 1600 K) [coordinator's decision Q1 A, provisional].
+# Lowest temperature at which the pig iron and slag leave the hearth
+# (MET1d-2: the highest temperature at which every solid phase of the zone
+# has printed USGS rows, wustite ending at 1600 K) [coordinator's decision
+# Q1 A, provisional]. MET1d-2b (coordinator's answer on SLAG1a 5, case B-2;
+# Turner, Metallurgy of Iron, 3rd ed., p.229: the furnace cannot be kept
+# much hotter than the temperature at which its slag forms): the hearth
+# follows the slag, max(hearth_k, liquidus + slag_superheat_k), up to
+# hearth_max_k, the top of the printed rows of every hearth phase (iron,
+# graphite, liquid silicon, lime, pseudowollastonite, corundum, periclase,
+# cristobalite: 1800 K). A slag whose liquidus lies above hearth_max_k does
+# not flow.
 hearth_k = 1600.0
+hearth_max_k = 1800.0
+# Superheat of the slag above its liquidus [provisional: no source; with 0
+# the fuel comes out on the low side].
+slag_superheat_k = 0.0
 # Lowest top-gas temperature: the burden's water leaves as vapour [design].
 top_gas_min_k = 373.15
 # Pig iron composition [simplification]: carbon 3.5-4.5 % taken at the
@@ -24,8 +36,9 @@ pig_silicon_mass_fraction = 0.010
 # share of the burden's phosphorus that goes into the pig iron.
 sulfur_slag_metal_ratio = 20.0
 phosphorus_to_metal = 0.95
-# Slag window on the four-oxide sum (IRON1a), coordinator's decision Q2 A:
-# while no material carries Al, only FeO, B2 = CaO/SiO2 and SiO2 > 0 decide.
+# Slag window on the four-oxide sum (IRON1a), coordinator's decision Q2 A.
+# MET1d-2b: the liquidus decides whether the slag flows; the window is kept
+# only for the comparison with the sources.
 slag_feo_max = 0.09
 slag_basicity_min = 0.52
 slag_basicity_max = 1.36

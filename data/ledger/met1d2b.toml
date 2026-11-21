@@ -1,0 +1,173 @@
+# MET1d-2b ledger records (2026-11-21): ash oxides, clay of the ore, the hearth's high-temperature silica, and the sources of the ash analyses and the slag liquidus.
+# Records carry no values; thermochemistry is in usgs-b2131.toml, ash analyses in data/metallurgy/ash-oxides.toml, liquidus points in data/metallurgy/slag-liquidus.toml.
+schema_version = 1
+
+[[records]]
+id = "substance.kaolinite"
+name = "kaolinite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Al2Si2O9H4"
+phase = "s"
+description = "Kaolinite Al2Si2O5(OH)4 (USGS B2131 p.382). The clay of the hematite ore gangue in new worlds of region 3 (MET1d-2b, provisional share)."
+components = []
+
+[[records]]
+id = "phase.cristobalite"
+name = "cristobalite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "SiO2"
+phase = "s"
+description = "High-temperature SiO2 polymorph (USGS B2131 p.215). Thermal stand-in for the free silica of blast-furnace slag above 1700 K in MET1d-2b."
+components = []
+
+[[records]]
+id = "substance.sodium_oxide"
+name = "sodium oxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Na2O"
+phase = "s"
+description = "Na2O as reported in an ash analysis (oxide basis); no heat data imported."
+components = []
+
+[[records]]
+id = "substance.potassium_oxide"
+name = "potassium oxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "K2O"
+phase = "s"
+description = "K2O as reported in an ash analysis (oxide basis); no heat data imported."
+components = []
+
+[[records]]
+id = "substance.titania"
+name = "titanium dioxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "TiO2"
+phase = "s"
+description = "TiO2 as reported in an ash analysis (oxide basis); no heat data imported."
+components = []
+
+[[records]]
+id = "substance.manganese_oxide"
+name = "manganese(II) oxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "MnO"
+phase = "s"
+description = "MnO as reported in an ash analysis (oxide basis); no heat data imported."
+components = []
+
+[[records]]
+id = "substance.phosphorus_pentoxide"
+name = "phosphorus pentoxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "P2O5"
+phase = "s"
+description = "P2O5 as reported in an ash analysis (oxide basis); no heat data imported."
+components = []
+
+[[records]]
+id = "material.coal_ash_remainder"
+name = "coal ash, part not reported as oxides"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "The part of an analysed coal ash that the source did not report as one of the listed oxides (including SO3, whose sulfur is already in the coal's ultimate analysis). Its mass is conserved; its elements are unresolved."
+components = []
+
+[[records]]
+id = "material.wood_ash_remainder"
+name = "wood ash, part not reported as oxides"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "The part of an analysed wood ash that the source did not report as one of the listed oxides. Its mass is conserved; its elements are unresolved."
+components = []
+
+[[sources]]
+id = "usgs-pp440l"
+citation = "Morey, G.W. (1964), Phase-equilibrium relations of the common rock-forming oxides except water, USGS Professional Paper 440-L (Data of Geochemistry, 6th ed., chapter L)"
+url = "https://pubs.usgs.gov/pp/0440l/report.pdf"
+retrieved = "2026-11-21"
+revision = "Original USGS PDF (173 pages) retrieved by SLAG1a; Table 8 p.L16, Table 26 p.L71 (PDF p.82), Table 31 and figure 94 p.L125 (PDF p.136) read from the page images"
+sha256 = "6e9967175b2e75bd24d6d0c1031da87b8634c38a2d530db6006a74b840dff728"
+permission = "cleared"
+terms_quote = "USGS-authored or produced data and information are considered to be in the U.S. public domain"
+terms_url = "https://www.usgs.gov/faqs/are-usgs-reportspublications-copyrighted"
+scope = "USGS-authored compilation: invariant points and piercing points (temperatures and liquid compositions) only, with their table and page. Figures reproduced from other publishers are not copied. No USGS endorsement."
+
+[[sources]]
+id = "rankin-wright-1915"
+citation = "Rankin, G.A. and Wright, F.E. (1915), The ternary system CaO-Al2O3-SiO2, American Journal of Science, 4th series, 39 (229), 1-79"
+url = "https://ajsonline.org/article/135274.pdf"
+retrieved = "2026-11-21"
+revision = "Scanned PDF without a text layer (79 pages, retrieved by SLAG1a); Tables II, III, IV (p.29-30) and VII (p.31) transcribed from the page images"
+sha256 = "42024da5b86ca3212f2d8b12f14766897f28e37eaccef282161735ed6e83f6f3"
+permission = "cleared"
+terms_quote = "Published in 1915: in the public domain in the United States"
+terms_url = "https://www.copyright.gov/help/faq/faq-duration.html"
+scope = "Measured melting (liquidus) temperatures of compositions within the fields of CaSiO3, anorthite, gehlenite and 2CaO.SiO2 (numbers only)."
+
+[[sources]]
+id = "wu-2022-coatings"
+citation = "Wu, H., Yu, L., Chang, S., Zhang, Y. and Yang, J. (2022), Microstructure and melting loss behavior of blast furnace incoming coke and radial tuyere coke, Coatings 12 (8), 1172, DOI 10.3390/coatings12081172"
+url = "https://doi.org/10.3390/coatings12081172"
+retrieved = "2026-11-21"
+revision = "docs/process/SLAG1a.md"
+sha256 = "2d662cbdd77516f5d4925394dca04890abc95a394193f7f3f22ce0e36a8741fe"
+permission = "cleared"
+terms_quote = "Creative Commons Attribution (CC BY 4.0), confirmed by SLAG1a; OpenAlex lists the licence cc-by"
+terms_url = "https://creativecommons.org/licenses/by/4.0/"
+scope = "Table 2, ash of the incoming coke IC (mass % of the ash), as transcribed in docs/process/SLAG1a.md (the revision and hash are those of that transcription: the publisher refused this environment, HTTP 403, during MET1d-2b, so the table was not re-read). Six oxides of one coke ash used as a provisional stand-in for the ash of USBM B510 coal No. 390 (whose ash composition is not reported). Attribution to the authors is kept with the data."
+
+[[sources]]
+id = "gutierrez-2022-maderas"
+citation = "Gutierrez, J., Rubio-Clemente, A. and Perez, J.F. (2022), Analysis of biochars produced from the gasification of Pinus patula pellets and chips as soil amendments, Maderas. Ciencia y tecnologia 24, 49, DOI 10.4067/s0718-221x2022000100449"
+url = "https://revistas.ubiobio.cl/index.php/MCT/article/view/5521"
+retrieved = "2026-11-21"
+revision = "docs/process/SLAG1a.md"
+sha256 = "2d662cbdd77516f5d4925394dca04890abc95a394193f7f3f22ce0e36a8741fe"
+permission = "cleared"
+terms_quote = "Creative Commons Attribution (CC BY 4.0), confirmed on the publisher's page by SLAG1a (decision 2)"
+terms_url = "https://creativecommons.org/licenses/by/4.0/"
+scope = "Table 2 p.5, chips CH and gasification char CH-BC (mass % of the ash at 950 C, loss on ignition excluded), as transcribed in docs/process/SLAG1a.md (the revision and hash are those of that transcription: the publisher, SciELO and the university repository refused this environment during MET1d-2b, so the table was not re-read; the oxides SLAG1a did not transcribe, Na2O, Fe2O3, TiO2 and SO3, stay unknown). Six oxides of the pine chip ash used as a provisional stand-in for the ash of the game's pine wood and of the charcoal made from it; the char column only for comparison. Attribution to the authors is kept with the data."

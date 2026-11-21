@@ -13,7 +13,7 @@ mod model;
 mod sampling;
 mod simulation;
 
-pub use coal::{COALQUAL_SOURCE, CoalQualRow, CoalSeam, SeamSource};
+pub use coal::{COALQUAL_SOURCE, CoalQualRow, CoalSeam, SeamSource, coal_lot};
 pub use forest::{ForestAudit, ForestCell, ForestCut, WoodHarvest, wood_analysis};
 pub use generation::{GenerationConfig, hot_spring_water, seawater_mg_per_kg_water};
 pub use knowledge::*;

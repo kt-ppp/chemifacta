@@ -40,6 +40,7 @@ use chemifacta_core::{
         carbonization::{self, AIR_OXYGEN_FRACTION, PilotEntry},
         lot::{Component, Lot, WOOD_ASH_RECORD, WoodAnalysis},
         retort::{Carbonization, RetortSettings, SAMPLE_TOLERANCE},
+        slag::Liquidus,
         thermo::{Species, Thermochemistry},
     },
 };
@@ -428,8 +429,20 @@ pub struct FurnaceRecord {
     pub blast_k: f64,
     /// Share of the set charge that went in (1: the whole).
     pub charge_share: f64,
-    /// 「スラグが流れにくく、炉の働きが落ちています。…」
+    /// 「スラグが流れにくく、炉の働きが落ちています。…」 (MET1d-2b: the
+    /// slag's liquidus lies above the hottest hearth the data reach).
     pub slag_stiff: bool,
+    /// MET1d-2b: 「このスラグの組成は、判定に使う測定の範囲の外です。」 (the
+    /// slag is treated as not flowing).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub slag_out_of_range: bool,
+    /// MET1d-2b: the liquidus of the slag judged today (the day's slag with
+    /// the slag held in the hearth), K; None outside the measured range.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub liquidus_k: Option<f64>,
+    /// MET1d-2b: the hearth temperature the heat balance used, K.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hearth_k: Option<f64>,
     /// 「炉の熱が足りず、生産が落ちています。」 (the fuel did not cover the
     /// whole charge).
     pub heat_short: bool,
@@ -666,6 +679,8 @@ pub enum WorksRefusal {
     InvalidFurnace,
     /// MET1d-2: no pig iron in the warehouse.
     NoPigIron,
+    /// MET1d-2b: no slag in the warehouse to dispose of.
+    NoSlag,
 }
 impl WorksRefusal {
     pub fn code(self) -> &'static str {
@@ -676,6 +691,7 @@ impl WorksRefusal {
             Self::InvalidTemperature => "invalid_temperature",
             Self::UnknownWorks => "unknown_works",
             Self::NoByproducts => "no_byproducts",
+            Self::NoSlag => "no_slag",
             Self::InvalidLimestone => "invalid_limestone",
             Self::InvalidBlast => "invalid_blast",
             Self::InvalidFurnace => "invalid_furnace",
@@ -822,17 +838,40 @@ fn lot_elements(lot: &Lot) -> Result<BTreeMap<String, f64>> {
     lot.element_mol(elements()?).map_err(error)
 }
 
-/// A lot with only its unresolved materials (ash).
+/// A lot with only its ash: the unresolved materials and (MET1d-2b) the
+/// analysed ash oxides.
 fn ash_of(lot: &Lot, material: &str) -> Lot {
     Lot::new(
         material,
         &lot.origin,
-        lot.components
-            .iter()
-            .filter(|c| matches!(c, Component::Unresolved { mass_kg, .. } if *mass_kg > 0.0))
-            .cloned()
+        lot.ash_components()
+            .into_iter()
+            .filter(|c| match c {
+                Component::Unresolved { mass_kg, .. } => *mass_kg > 0.0,
+                Component::Chemical { mol, .. } => *mol > 0.0,
+                _ => false,
+            })
             .collect(),
     )
+}
+
+/// The lot without its ash (the organic matter and free water).
+fn without_ash(lot: &Lot) -> Lot {
+    let ash = lot.ash_components();
+    let mut out = lot.clone();
+    out.components.retain(|c| !ash.contains(c));
+    out
+}
+
+/// A carbonization product scaled from the reference charge, with the ash
+/// of the actual charge in place of the reference's (all ash stays in the
+/// solid product; MET1d-2b: the actual lot may carry analysed ash oxides).
+fn with_ash_of(product: Lot, charge: &Lot) -> Lot {
+    let mut out = without_ash(&product);
+    out.components
+        .extend(ash_of(charge, &product.material).components);
+    out.ash_analysis = charge.ash_analysis.clone();
+    out
 }
 
 /// The definite chemicals of a lot as an integer environmental stock.
@@ -903,6 +942,11 @@ impl RegionalIndustry {
             .map(|i| self.works_item_kg(i))
             .sum::<Result<f64>>()?;
         charge_value(kg * bundled_costs()?.solid_waste_per_kg)
+    }
+    /// MET1d-2b 「スラグを処分する（%s 銀）」: the warehouse's slag at the
+    /// solid-waste unit price (the byproducts' price [provisional]).
+    pub fn slag_disposal_silver(&self) -> Result<u64> {
+        charge_value(self.works_item_kg(SLAG)? * bundled_costs()?.solid_waste_per_kg)
     }
     fn works_mut(&mut self, id: u64) -> Result<&mut Works> {
         self.works
@@ -1306,6 +1350,48 @@ impl RegionalIndustry {
         Ok(cost)
     }
 
+    /// MET1d-2b 「スラグを処分する」: the warehouse's slag is dumped on the
+    /// ground at the warehouse (a released lot, as the disposed tar) and the
+    /// cost is paid (ledger 「廃棄物の処分」). The slag held in a hearth is
+    /// not touched.
+    pub fn dispose_works_slag(
+        &mut self,
+        region: &Region,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let cost = self.slag_disposal_silver()?;
+        if !self.works_store.contains_key(SLAG) {
+            return Err(refusal(WorksRefusal::NoSlag));
+        }
+        let warehouse = self.warehouse_node(region)?;
+        let position = self
+            .logistics
+            .network()
+            .nodes()
+            .get(&warehouse)
+            .map(|n| n.position)
+            .ok_or_else(|| error("warehouse position"))?;
+        let mut next = self.clone();
+        let mut account = economy.clone();
+        if cost > 0 {
+            account.expense_in(
+                LedgerCategory::Disposal,
+                cost,
+                crate::saved::LEDGER_DISPOSAL,
+                ledger_region,
+            )?;
+        }
+        let day = next.day + 1;
+        if let Some(slag) = next.works_store.remove(SLAG) {
+            next.release_lot(0, "disposal-slag", ReleaseTo::Land, position, slag, day)?;
+        }
+        next.validate(region)?;
+        *self = next;
+        *economy = account;
+        Ok(cost)
+    }
+
     fn store_add(&mut self, item: &str, lot: Lot) -> Result<()> {
         if lot.components.is_empty() {
             return Ok(());
@@ -1604,12 +1690,12 @@ impl RegionalIndustry {
             .map_err(error)?;
         let (reference_charge, result) = kiln_reference(settings, &analysis, final_c)?;
         let factor = lot_kg(&charge)? / lot_kg(&reference_charge)?;
-        let charcoal = result.coke.scaled(factor);
+        let charcoal = with_ash_of(result.coke.scaled(factor), &charge);
         let volatiles = result.tar_and_loss.scaled(factor);
         let charcoal_kg = lot_kg(&charcoal)?;
         // The burned wood: its organic elements to the flue gas, its ash left
         // at the kiln.
-        let (flue, air) = combustion(&lot_elements(&fuel)?)?;
+        let (flue, air) = combustion(&lot_elements(&without_ash(&fuel))?)?;
         self.works_account.inputs.add_elements(&air);
         self.emit_flue(works, "kiln-flue", flue, day, emissions)?;
         self.release_lot(
@@ -1676,17 +1762,25 @@ impl RegionalIndustry {
             let factor = lot_kg(&coal)? / lot_kg(&reference_charge)?;
             // The taken coal must be the coal as analysed (the lots of one
             // seam keep its analysis; merged lots of other coals drop it).
-            let actual = lot_elements(&coal)?;
-            for (e, n) in lot_elements(&reference_charge)? {
+            // MET1d-2b: the organic part element by element, the ash by mass
+            // (it may be split into analysed oxides).
+            let actual = lot_elements(&without_ash(&coal))?;
+            for (e, n) in lot_elements(&without_ash(&reference_charge))? {
                 let a = actual.get(&e).copied().unwrap_or(0.0);
                 ensure(
                     (a - n * factor).abs() <= 1e-9 * (n * factor).abs().max(1e-12),
                     "oven coal differs from its analysis",
                 )?;
             }
+            let ash_ref = lot_kg(&ash_of(&reference_charge, "material.coal_ash"))? * factor;
+            ensure(
+                (lot_kg(&ash_of(&coal, "material.coal_ash"))? - ash_ref).abs()
+                    <= 1e-9 * ash_ref.max(1e-12),
+                "oven coal differs from its analysis",
+            )?;
             self.works_account.inputs.add_lot(&coal)?;
             let coal_kg = lot_kg(&coal)?;
-            let coke = result.coke.scaled(factor);
+            let coke = with_ash_of(result.coke.scaled(factor), &coal);
             let liquor = result.liquor.scaled(factor);
             let gas = result.gas.scaled(factor);
             // Tar: the condensed tar and the light oil; the test's
@@ -1908,6 +2002,10 @@ fn furnace_ore(lot: &Lot) -> bool {
                     | Species::Quartz
                     | Species::Calcite
                     | Species::Lime
+                    // MET1d-2b: the clay of new region 3 ores.
+                    | Species::Kaolinite
+                    | Species::Corundum
+                    | Species::Periclase
             ),
             Component::Unresolved { .. } => true,
             _ => false,
@@ -2049,20 +2147,11 @@ impl RegionalIndustry {
             chemifacta_core::metallurgy::Error::Range(_) => Ok(WorksReason::FurnaceOutOfRange),
             other => Err(error(other)),
         };
-        let window = match blast_furnace::charge_slag_window(t, &ore_lot, flux_lot.as_ref(), e) {
-            Ok(w) => w,
+        // The furnace's size: the make of its set charge.
+        let make = match blast_furnace::pig_iron_kg(t, &ore_lot, flux_lot.as_ref(), e) {
+            Ok(kg) => kg * rate_kg / ore.kg / 1000.0,
             Err(r) => return Ok(Err(range(r)?)),
         };
-        let stiff_share = if window.flows {
-            1.0
-        } else {
-            settings.furnace.stiff_slag_charge_share
-        };
-        // The furnace's size: the make of its set charge.
-        let make = blast_furnace::pig_iron_kg(t, &ore_lot, flux_lot.as_ref(), e).map_err(error)?
-            * rate_kg
-            / ore.kg
-            / 1000.0;
         let op = Operation {
             blast_k: state.blast_k(),
             stove: state.stove,
@@ -2073,17 +2162,62 @@ impl RegionalIndustry {
             .get(state.fuel.item())
             .cloned()
             .ok_or_else(|| error("furnace fuel"))?;
-        let planned = blast_furnace::plan(
-            t,
-            &ore_lot.scaled(stiff_share),
-            flux_lot.map(|l| l.scaled(stiff_share)).as_ref(),
-            &fuel_held,
-            &op,
-            e,
-        );
-        let planned = match planned {
+        let fuel_held_kg = lot_kg(&fuel_held)?;
+        let plan = |share: f64| {
+            blast_furnace::plan(
+                t,
+                &ore_lot.scaled(share),
+                flux_lot.as_ref().map(|l| l.scaled(share)).as_ref(),
+                &fuel_held,
+                &op,
+                e,
+            )
+        };
+        let full = match plan(1.0) {
             Ok(p) => p,
             Err(r) => return Ok(Err(range(r)?)),
+        };
+        // MET1d-2b: whether the slag flows is judged on the slag the planned
+        // charge makes (its fuel's ash included) together with the slag held
+        // in the hearth (SLAG1a 5.3); on a day it does not flow the charge is
+        // cut and the slag stays in the hearth.
+        let judged = match full {
+            Some((share, fuel_kg)) => {
+                let day_slag = blast_furnace::charge_products(
+                    t,
+                    &ore_lot.scaled(share),
+                    flux_lot.as_ref().map(|l| l.scaled(share)).as_ref(),
+                    &fuel_held.scaled(fuel_kg / fuel_held_kg),
+                    e,
+                );
+                let day_slag = match day_slag {
+                    Ok((_, slag)) => slag,
+                    Err(r) => return Ok(Err(range(r)?)),
+                };
+                let in_hearth = match &state.hold_up {
+                    Some(held) => held.merged(&day_slag).map_err(error)?,
+                    None => day_slag,
+                };
+                Some(blast_furnace::slag_judgement(&in_hearth, e).map_err(error)?)
+            }
+            None => None,
+        };
+        let flows = judged.as_ref().is_some_and(|j| j.flows);
+        let out_of_range = judged
+            .as_ref()
+            .is_some_and(|j| matches!(j.liquidus, Liquidus::Outside(_)));
+        let stiff_share = if flows || judged.is_none() {
+            1.0
+        } else {
+            settings.furnace.stiff_slag_charge_share
+        };
+        let planned = if stiff_share < 1.0 {
+            match plan(stiff_share) {
+                Ok(p) => p,
+                Err(r) => return Ok(Err(range(r)?)),
+            }
+        } else {
+            full
         };
         let mut record = WorksRecord {
             day,
@@ -2101,7 +2235,10 @@ impl RegionalIndustry {
                 top_gas_k: 0.0,
                 blast_k: op.blast_k,
                 charge_share: 0.0,
-                slag_stiff: !window.flows,
+                slag_stiff: judged.is_some() && !flows && !out_of_range,
+                slag_out_of_range: out_of_range,
+                liquidus_k: judged.as_ref().and_then(|j| j.liquidus.kelvin()),
+                hearth_k: None,
                 heat_short: true,
                 indirect_share: 0.0,
                 gas_utilization: op.scale.gas_utilization,
@@ -2149,7 +2286,7 @@ impl RegionalIndustry {
             .as_mut()
             .ok_or_else(|| error("blast furnace without its settings"))?;
         let mut tapped = 0.0;
-        if window.flows {
+        if flows {
             if let Some(held) = furnace.hold_up.take() {
                 tapped += lot_kg(&held)?;
                 self.store_add(SLAG, held)?;
@@ -2190,7 +2327,10 @@ impl RegionalIndustry {
             top_gas_k: smelt.top_gas_k,
             blast_k: smelt.blast_k,
             charge_share: charge,
-            slag_stiff: !window.flows,
+            slag_stiff: !flows && !out_of_range,
+            slag_out_of_range: out_of_range,
+            liquidus_k: judged.as_ref().and_then(|j| j.liquidus.kelvin()),
+            hearth_k: Some(smelt.judgement.hearth_k),
             heat_short: share < 1.0,
             indirect_share: smelt.indirect_share,
             gas_utilization: smelt.scale.gas_utilization,
