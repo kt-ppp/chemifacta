@@ -2,9 +2,12 @@
 //! give a caustic soda lye and a mud of calcium carbonate,
 //! Na2CO3 + Ca(OH)2 = 2 NaOH + CaCO3. The pot is solved with the existing
 //! aqueous equilibrium (Pitzer activities; calcite, portlandite and halite
-//! as the solids) inside the temperature range of its portlandite constant;
-//! the mud keeps a provisional share of the liquor. Equilibrium is taken as
-//! reached in the stirring time (no rate) [simplification].
+//! as the solids). FAT1b.1: portlandite's solubility product is the pinned
+//! USGS PHREEQC llnl.dat analytic law (data/fat/causticizing-equilibria.toml),
+//! so the pot is evaluated up to boiling (100 C); calcite keeps pitzer.dat's
+//! analytic law. The mud keeps a provisional share of the liquor.
+//! Equilibrium is taken as reached in the stirring time (no rate)
+//! [simplification].
 
 use std::{collections::BTreeMap, sync::OnceLock};
 
@@ -52,11 +55,21 @@ pub struct CausticizeResult {
     pub warnings: Vec<String>,
 }
 
+/// The bundled equilibria (calcite, halite, water, carbonate) and the
+/// FAT1b.1 supplement (portlandite from llnl.dat).
+const BASE_EQUILIBRIA: &str = include_str!("../../../../data/brine-equilibria.toml");
+pub const CAUSTICIZING_EQUILIBRIA: &str =
+    include_str!("../../../../data/fat/causticizing-equilibria.toml");
+
+/// The phase of slaked lime in the pot (its constant is the llnl.dat law).
+pub const PORTLANDITE_PHASE: &str = "portlandite_llnl";
+
 pub(crate) fn databases() -> Result<&'static (BrineDatabase, PitzerDatabase), Error> {
     static D: OnceLock<Result<(BrineDatabase, PitzerDatabase), Error>> = OnceLock::new();
     D.get_or_init(|| {
         Ok((
-            BrineDatabase::purification().map_err(|e| Error::Data(e.to_string()))?,
+            BrineDatabase::from_toml(&format!("{BASE_EQUILIBRIA}\n{CAUSTICIZING_EQUILIBRIA}"))
+                .map_err(|e| Error::Data(e.to_string()))?,
             PitzerDatabase::builtin().map_err(|e| Error::Data(e.to_string()))?,
         ))
     })
@@ -145,7 +158,7 @@ pub(crate) fn from_mixture(m: &Mixture, e: &ElementTable) -> Result<Amounts, Err
 }
 
 /// Solve a liquor and its solids at `temperature_k` with the existing
-/// equilibrium (calcite, portlandite, halite).
+/// equilibrium (calcite, portlandite of llnl.dat, halite).
 pub(crate) fn equilibrate(
     a: &Amounts,
     temperature_k: f64,
@@ -164,7 +177,7 @@ pub(crate) fn equilibrate(
         pitzer,
         e,
         &BrineOptions {
-            enabled_solids: ["calcite", "portlandite", "halite"]
+            enabled_solids: ["calcite", PORTLANDITE_PHASE, "halite"]
                 .map(str::to_owned)
                 .to_vec(),
             tolerance: 1e-13,

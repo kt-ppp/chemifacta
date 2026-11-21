@@ -8,14 +8,16 @@ schema_version = 1
 classification = "provisional"
 
 # Causticizing: soda ash and slaked lime in water, solved with the existing
-# Na-Ca-CO3-OH equilibrium (Pitzer; calcite and portlandite). Portlandite's
-# constant is bundled for 288.15-308.15 K only (data/brine-purification.toml),
-# so the pot is evaluated there and refused outside: the historical boiling
-# causticizing is not evaluated (FAT1a 4: a 25 C Ksp is not extrapolated to
-# boiling or strong liquors).
+# Na-Ca-CO3-OH equilibrium (Pitzer; calcite and portlandite). FAT1b.1:
+# portlandite's solubility product is the analytic law of the pinned USGS
+# PHREEQC llnl.dat (data/fat/causticizing-equilibria.toml; the source's range
+# 0-300 C, the software's 273.15-373.15 K), so the historical boiling
+# causticizing is evaluated up to 100 C (FAT1a 4: the temperature law is the
+# source's, not a 25 C Ksp extrapolated). Below 15 C the carbonate bound
+# below is not under soda ash's solubility, so the pot stays above it.
 [causticize]
 minimum_k = 288.15
-maximum_k = 308.15
+maximum_k = 373.15
 # Carbonate per kg of water at most [design decision]: below the solubility
 # of soda ash at the bottom of the range, which the bundled data do not give
 # outside 298.15 K (natron is evaluated only at 298.15 K), and the dilute

@@ -279,13 +279,13 @@ fn refusals_leave_the_bench_unchanged() {
     weigh(&mut lab, soap::WATER, soap::POT, 400.0);
     weigh(&mut lab, soap::TALLOW, soap::KETTLE, 50.0);
     for op in [
-        // Boiling causticizing: outside the portlandite constant's range.
+        // Above boiling: outside the constants' range (FAT1b.1: to 100 C).
         Operation::CausticizeLye {
             pot: soap::POT.into(),
             lye: soap::LYE.into(),
             mud: soap::MUD.into(),
             settings: CausticizeSettings {
-                temperature_k: 363.15,
+                temperature_k: 383.15,
                 stir_s: 3600.0,
             },
         },
@@ -377,8 +377,9 @@ fn acid_value_and_the_soap_kept_whole() {
             pot: soap::POT.into(),
             lye: soap::LYE.into(),
             mud: soap::MUD.into(),
+            // FAT1b.1: the historical boiling causticizing.
             settings: CausticizeSettings {
-                temperature_k: 293.15,
+                temperature_k: 373.15,
                 stir_s: 1800.0,
             },
         },

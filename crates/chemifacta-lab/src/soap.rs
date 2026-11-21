@@ -179,6 +179,7 @@ pub(crate) fn data_fingerprint() -> String {
         soap::params::SOURCE,
         soap::data::COMPOSITION_SOURCE,
         soap::data::CLARK_SOURCE,
+        soap::causticize::CAUSTICIZING_EQUILIBRIA,
     ]
     .concat();
     let hash = bytes.bytes().fold(0xcbf29ce484222325_u64, |h, b| {

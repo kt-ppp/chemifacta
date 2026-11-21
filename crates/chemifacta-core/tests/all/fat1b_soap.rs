@@ -262,11 +262,23 @@ fn causticizing_with_the_existing_equilibrium() {
     // A weaker liquor converts more (the direction FAT1a 4 gives).
     let dilute = caustic(10.0, 8.0, 500.0, 25.0).unwrap();
     assert!(dilute.calcite_formed_mol / dilute.carbonate_mol > conversion);
-    // Inside the portlandite constant's range only; boiling is refused.
-    for c in [15.0, 35.0] {
-        assert!(caustic(50.0, 40.0, 500.0, c).is_ok(), "{c}");
+    // FAT1b.1: 15 C to boiling (portlandite of llnl.dat, calcite of
+    // pitzer.dat); outside is refused. The conversion falls a little with the
+    // temperature (the constants' direction), and stays near 97 % at 100 C.
+    let mut last = 1.0;
+    for c in [15.0, 35.0, 50.0, 75.0] {
+        let r = caustic(50.0, 40.0, 500.0, c).unwrap();
+        let conversion = r.calcite_formed_mol / r.carbonate_mol;
+        assert!(conversion < last, "{c}");
+        last = conversion;
     }
-    for c in [14.0, 36.0, 100.0] {
+    let boiling = caustic(50.0, 40.0, 500.0, 100.0).unwrap();
+    let hot = boiling.calcite_formed_mol / boiling.carbonate_mol;
+    assert!(
+        (0.97..0.975).contains(&hot) && (hot - last).abs() < 1e-3,
+        "{hot}"
+    );
+    for c in [14.0, 101.0] {
         assert!(
             matches!(caustic(50.0, 40.0, 500.0, c), Err(Error::Range(_))),
             "{c}"
@@ -313,6 +325,32 @@ fn causticizing_with_the_existing_equilibrium() {
         )
         .is_err()
     );
+}
+
+#[test]
+fn causticizing_constants_of_the_pinned_phreeqc_files() {
+    use chemifacta_core::{brine_data::BrineDatabase, units::Temperature};
+    // FAT1b.1: llnl.dat portlandite (acid dissolution plus twice llnl.dat
+    // water) and pitzer.dat calcite, both analytic laws, over 15-100 C.
+    let db = BrineDatabase::from_toml(&format!(
+        "{}\n{}",
+        include_str!("../../../../data/brine-equilibria.toml"),
+        chemifacta_core::soap::causticize::CAUSTICIZING_EQUILIBRIA
+    ))
+    .unwrap();
+    let k = |id: &str, t: f64| db.log10_k(id, Temperature(t)).unwrap();
+    assert!((k("portlandite_llnl", 298.15) + 5.4856).abs() < 1e-4);
+    assert!((k("portlandite_llnl", 373.15) + 6.4202).abs() < 1e-4);
+    // Retrograde: less soluble when hot.
+    assert!(k("portlandite_llnl", 373.15) < k("portlandite_llnl", 288.15));
+    let range = db.temperature_range("portlandite_llnl").unwrap();
+    assert!(range.min <= 288.15 && range.max >= 373.15);
+    let calcite = db.temperature_range("calcite").unwrap();
+    assert!(calcite.min <= 288.15 && calcite.max >= 373.15);
+    // The PROC5 constant is unchanged (minteq, 288.15-308.15 K).
+    let proc5 = BrineDatabase::purification().unwrap();
+    assert!((proc5.log10_k("portlandite", Temperature(298.15)).unwrap() + 5.19).abs() < 1e-3);
+    assert!(proc5.log10_k("portlandite", Temperature(373.15)).is_err());
 }
 
 fn boil(kettle: &Lot, c: f64, hours: f64) -> Result<kettle::SaponifyResult, Error> {
@@ -567,9 +605,9 @@ fn report_numbers() {
             sv(&lot)
         );
     }
-    println!("== causticizing at 25 C, soda ash g / slaked lime g / water g");
+    println!("== causticizing, soda ash g / slaked lime g / water g");
     for (s, l, w) in [(10.0, 8.0, 500.0), (25.0, 20.0, 500.0), (50.0, 40.0, 500.0)] {
-        for c in [15.0, 25.0, 35.0] {
+        for c in [15.0, 25.0, 35.0, 50.0, 75.0, 100.0] {
             let r = caustic(s, l, w, c).unwrap();
             println!(
                 "{s}/{l}/{w} {c} C: conversion {:.4} causticity {:.4} pH {:.2} I {:.3} mud liquor {:.3} lye g {:.1}",

@@ -435,7 +435,7 @@ mod tests {
                 },
             );
         }
-        // Boiling causticizing is outside the equilibrium data.
+        // Above boiling is outside the equilibrium data (FAT1b.1: to 100 C).
         assert_eq!(
             code(
                 &mut lab,
@@ -444,7 +444,7 @@ mod tests {
                     lye: soap::LYE.into(),
                     mud: soap::MUD.into(),
                     settings: CausticizeSettings {
-                        temperature_k: 100.0 + CELSIUS_ZERO_K,
+                        temperature_k: 110.0 + CELSIUS_ZERO_K,
                         stir_s: 3600.0,
                     },
                 },
