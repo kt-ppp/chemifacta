@@ -1,0 +1,67 @@
+# MET1d-2 ledger records (2026-11-21): hearth phases, blast-furnace materials and the Bell (1872) source.
+# Records carry no values; thermochemistry is in usgs-b2131.toml, Bell's furnace data in data/metallurgy/blast-furnace-bell1872.toml.
+schema_version = 1
+
+[[records]]
+id = "phase.pseudowollastonite"
+name = "pseudowollastonite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "CaSiO3"
+phase = "s"
+description = "High-temperature CaSiO3 polymorph, triclinic, stable to its melting point 1821 K (USGS B2131 p.343). Thermal stand-in for the CaO-SiO2 part of blast-furnace slag in MET1d-2."
+components = []
+
+[[records]]
+id = "substance.silicon"
+name = "silicon (crystal)"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Si"
+phase = "s"
+description = "Crystalline silicon, the reference state below 1685 K (USGS B2131 p.108)."
+components = []
+
+[[records]]
+id = "material.pig_iron"
+name = "pig iron"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Blast-furnace iron: Fe with carbon, silicon and the sulfur and phosphorus the burden brought (MET1d-2 lot)."
+components = ["substance.iron", "species.legacy_056", "substance.silicon"]
+
+[[records]]
+id = "material.blast_furnace_slag"
+name = "blast-furnace slag"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Slag tapped from a blast furnace: lime, silica, iron oxide, the fuel ash and sulfur (MET1d-2 lot)."
+components = ["species.legacy_024", "substance.quartz", "phase.wustite"]
+
+[[sources]]
+id = "bell-1872"
+citation = "Bell, I. Lowthian (1872), Chemical Phenomena of Iron Smelting: An Experimental and Practical Examination of the Circumstances which Determine the Capacity of the Blast Furnace, the Temperature of the Air, and the Proper Condition of the Materials to be Operated upon, London: George Routledge and Sons"
+url = "https://archive.org/details/chemicalphenome00bellgoog"
+retrieved = "2026-11-21"
+revision = "Internet Archive item chemicalphenome00bellgoog (Google-digitized scan, PDF without a text layer; printed page = PDF page - 31); transcription in data/metallurgy/blast-furnace-bell1872.toml"
+sha256 = "9cfcc77efb61747d5130c8a76833455b50a414e893e7aadeb221eef12c138c2a"
+permission = "cleared"
+terms_quote = "Public Domain, Google-digitized"
+terms_url = "https://archive.org/details/chemicalphenome00bellgoog"
+scope = "Book published 1872 in London; the author died in 1904, so the work is in the public domain. Only measured facts (gas weights per ton of iron, heat flux through the walls, tuyere water) are transcribed and checked against the page images; the scan is not redistributed."

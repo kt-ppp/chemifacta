@@ -332,6 +332,12 @@ pub fn seam_lots(
     }
     Ok(out)
 }
+/// MET1d-2 (coordinator's decision Q3 A): minerals that are mined only as
+/// whole-ore lots for the new processes (no principal-component cargo):
+/// hematite ironstone for the blast furnace.
+pub fn lots_only(mineral: Mineral) -> bool {
+    mineral == Mineral::Hematite
+}
 /// The feed material (and freight cargo) of a mineral's principal
 /// component; None for minerals no process takes.
 pub fn mineral_material(mineral: Mineral) -> Option<Material> {
@@ -349,7 +355,9 @@ pub fn mineral_material(mineral: Mineral) -> Option<Material> {
 pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
     match mineral {
         Mineral::Coal | Mineral::Pyrite | Mineral::NativeSulfur => Some(MiningMethod::Underground),
-        Mineral::Limestone | Mineral::Nitratine => Some(MiningMethod::Open),
+        // MET1d-2: the shallow (5 m) hematite ironstone is quarried
+        // [provisional].
+        Mineral::Limestone | Mineral::Nitratine | Mineral::Hematite => Some(MiningMethod::Open),
         _ => None,
     }
 }
@@ -495,7 +503,9 @@ impl MineRefusal {
 pub struct MineQuote {
     pub deposit: DepositId,
     pub mineral: Mineral,
-    pub material: Material,
+    /// The principal component's material; None for a lots-only mine
+    /// (MET1d-2: hematite).
+    pub material: Option<Material>,
     pub method: MiningMethod,
     pub depth_mm: u32,
     pub site: NodeId,
@@ -577,8 +587,28 @@ impl RegionalIndustry {
                 let dz = i64::from(d.position.z_m) - i64::from(position.z_m);
                 dx * dx + dz * dz <= i64::from(d.surface_radius_m).pow(2)
             })
-            .find(|d| self.mine_terminal(region, d.id).is_ok())
+            .find(|d| self.mine_site(region, d.id, d.mineral).is_ok())
             .map(|d| d.id)
+    }
+    /// Where a mine of `deposit` stands on the freight network. A lots-only
+    /// mine (MET1d-2: hematite) sends nothing by road, so it needs no
+    /// deposit terminal: the player must have assayed the deposit's mineral,
+    /// and the warehouse's node stands for it [simplification].
+    fn mine_site(&self, region: &Region, deposit: DepositId, mineral: Mineral) -> Result<NodeId> {
+        if !lots_only(mineral) {
+            return self.mine_terminal(region, deposit);
+        }
+        let known = region
+            .knowledge()
+            .estimate(
+                SurveyTarget::Deposit(deposit),
+                Property::MassFractionPpm(mineral.principal_component()),
+            )
+            .is_some_and(|e| e.value > 0);
+        if !known {
+            return Err(refusal(MineRefusal::NotSurveyed));
+        }
+        self.warehouse_node(region)
     }
     /// 「採掘所を建てる」の見積り (read only).
     pub fn quote_mine(
@@ -596,8 +626,10 @@ impl RegionalIndustry {
             .iter()
             .find(|d| d.id == deposit)
             .ok_or_else(|| refusal(MineRefusal::NotSurveyed))?;
-        let material = mineral_material(truth.mineral)
-            .ok_or_else(|| refusal(MineRefusal::UnsupportedMineral))?;
+        let material = mineral_material(truth.mineral);
+        if material.is_none() && !lots_only(truth.mineral) {
+            return Err(refusal(MineRefusal::UnsupportedMineral));
+        }
         let method =
             mining_method(truth.mineral).ok_or_else(|| refusal(MineRefusal::UnsupportedMineral))?;
         // The deposit's point exists only once the lead-chamber cargo is
@@ -610,7 +642,7 @@ impl RegionalIndustry {
             }
             None => self,
         };
-        let site = this.mine_terminal(region, deposit)?;
+        let site = this.mine_site(region, deposit, truth.mineral)?;
         ensure(
             !self.mines.values().any(|m| m.deposit == deposit),
             "already mined",
@@ -628,8 +660,14 @@ impl RegionalIndustry {
                 Property::MassFractionPpm(substance),
             )
             .map_or(0, |e| e.value.min(1_000_000));
-        let product = u64::try_from(u128::from(ore_grams_per_day) * u128::from(grade) / 1_000_000)
-            .map_err(error)?;
+        // A lots-only mine keeps the whole ore at its yard: nothing goes to
+        // the warehouse, nothing is disposed of.
+        let product = if material.is_some() {
+            u64::try_from(u128::from(ore_grams_per_day) * u128::from(grade) / 1_000_000)
+                .map_err(error)?
+        } else {
+            0
+        };
         let costs = bundled_costs()?;
         let (freight, freight_days) = if site == warehouse || product == 0 {
             (0, 0)
@@ -638,7 +676,7 @@ impl RegionalIndustry {
             let request = FreightRequest {
                 from: site,
                 to: warehouse,
-                cargo: material.cargo().into(),
+                cargo: material.map(|m| m.cargo()).unwrap_or_default().into(),
                 amount: FreightGrams(product),
                 metric: RouteMetric::Cost,
             };
@@ -654,7 +692,11 @@ impl RegionalIndustry {
         let construction =
             settings.construction_silver(method, truth.depth_mm, ore_grams_per_day)?;
         let crew = settings.crew(truth.mineral, ore_grams_per_day)?;
-        let residue = ore_grams_per_day - product;
+        let residue = if material.is_some() {
+            ore_grams_per_day - product
+        } else {
+            0
+        };
         Ok(MineQuote {
             deposit,
             mineral: truth.mineral,
@@ -662,15 +704,19 @@ impl RegionalIndustry {
             method,
             depth_mm: truth.depth_mm,
             site,
-            position: this.logistics.network().nodes().get(&site).map_or_else(
-                || {
-                    this.public_topology(region)
-                        .ok()
-                        .and_then(|t| t.network.nodes().get(&site).map(|n| n.position))
-                        .unwrap_or(truth.position)
-                },
-                |n| n.position,
-            ),
+            position: if material.is_none() {
+                truth.position
+            } else {
+                this.logistics.network().nodes().get(&site).map_or_else(
+                    || {
+                        this.public_topology(region)
+                            .ok()
+                            .and_then(|t| t.network.nodes().get(&site).map(|n| n.position))
+                            .unwrap_or(truth.position)
+                    },
+                    |n| n.position,
+                )
+            },
             warehouse,
             ore_grams_per_day,
             construction_silver: construction,
@@ -729,7 +775,11 @@ impl RegionalIndustry {
                 rate_change: None,
                 mined_grams: 0,
                 reason: None,
-                output: MineOutput::Separated,
+                output: if lots_only(quote.mineral) {
+                    MineOutput::Lots
+                } else {
+                    MineOutput::Separated
+                },
             },
         );
         next.validate(region)?;
@@ -780,7 +830,9 @@ impl RegionalIndustry {
     /// whole-ore lots at its yard. Applies from the next day's digging.
     pub fn set_mine_output(&mut self, id: u64, output: MineOutput) -> Result<()> {
         let mine = self.mine_mut(id)?;
-        if output == MineOutput::Lots && !lot_supported(mine.mineral) {
+        if (output == MineOutput::Lots && !lot_supported(mine.mineral))
+            || (output == MineOutput::Separated && lots_only(mine.mineral))
+        {
             return Err(refusal(MineRefusal::UnsupportedMineral));
         }
         mine.output = output;
@@ -1140,7 +1192,10 @@ impl RegionalIndustry {
                 logistics: None,
                 shipment: None,
                 freight: 0,
-                cargo: mine.material()?.cargo().into(),
+                cargo: mineral_material(mine.mineral)
+                    .map(|m| m.cargo())
+                    .unwrap_or_default()
+                    .into(),
                 yard: lot,
                 yard_seams: seams,
             }));
@@ -1345,7 +1400,8 @@ impl RegionalIndustry {
                     && deposit.mineral == m.mineral
                     && deposit.depth_mm == m.depth_mm
                     && mining_method(m.mineral) == Some(m.method)
-                    && mineral_material(m.mineral).is_some()
+                    && (mineral_material(m.mineral).is_some()
+                        || (lots_only(m.mineral) && m.output == MineOutput::Lots))
                     && m.ore_grams_per_day > 0
                     && m.ore_grams_per_day <= settings.max_ore_grams_per_day
                     && m.crew_count == settings.crew(m.mineral, m.ore_grams_per_day)?

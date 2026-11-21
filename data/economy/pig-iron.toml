@@ -1,0 +1,26 @@
+# MET1d-2 (docs/design/met1d-iron-industry.md decision 5, docs/process/IRON1a.md
+# decision): pig iron as a new product of ECON1b's model A in every city
+# market. Captured into a save by one replayed command when its first blast
+# furnace is built (Economy::ensure_pig_iron_market); later changes here do
+# not alter a save that already has it. All values are [provisional] game
+# settings from IRON1a, never set from a profit target.
+schema_version = 1
+# IRON1a 2: P0, from the 1794 Tintern charcoal pig (6.30-6.50 silver/kg).
+reference_price_per_kg = 6.40
+# IRON1a 1: D0 = population x 6 kg/person/year / 365 (sensitivity 3 and 12);
+# no regional multiplier for pig iron yet (1) [provisional].
+kg_per_person_year = 6.0
+# IRON1a 1: |ε| 0.5 (sensitivity 0.25 and 1.0).
+elasticity = 0.5
+# IRON1a 3, two-band version: the city's local charcoal furnaces and the
+# arriving imports, each city its own (no capacity shared between cities).
+[[bands]]
+name = "local_charcoal_furnaces"
+capacity_ratio = 1.5
+cost_low_ratio = 0.65
+cost_high_ratio = 1.35
+[[bands]]
+name = "imports"
+capacity_ratio = 0.5
+cost_low_ratio = 0.80
+cost_high_ratio = 1.20

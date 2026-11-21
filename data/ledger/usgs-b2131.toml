@@ -1460,3 +1460,185 @@ notes = "WUSTITE Fe0.947O (natural, rhombohedral), per formula unit Fe0.947O; pr
 [properties.validity]
 temperature_k = { min = 298.15, max = 1600.0 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
+
+# MET1d-2 (2026-11-21): pseudowollastonite and crystalline silicon for the blast furnace hearth, and the printed heat of fusion of iron.
+
+[[properties]]
+id = "usgs.pseudowollastonite.formation_enthalpy"
+record = "phase.pseudowollastonite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.343, PDF p.349; PSEUDOWOLLASTONITE CaSiO3; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-1627600.0]
+notes = "PSEUDOWOLLASTONITE CaSiO3 (triclinic crystals 298.15 K to the melting point 1821 K), per formula unit; printed rows 298.15-1800 K. MET1d-2 counts the blast-furnace slag's CaO + SiO2 (the smaller amount) as this phase plus its printed heat of fusion [simplification]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.pseudowollastonite.heat_capacity"
+record = "phase.pseudowollastonite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.343, PDF p.349; PSEUDOWOLLASTONITE CaSiO3; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 87.92, 300.0, 88.2, 400.0, 99.53, 500.0, 106.55, 600.0, 111.43, 700.0, 115.06, 800.0, 117.89, 900.0, 120.17, 1000.0, 122.06, 1100.0, 123.65, 1200.0, 125.01, 1300.0, 126.19, 1400.0, 127.23, 1500.0, 128.14, 1600.0, 128.95, 1700.0, 129.68, 1800.0, 130.34]
+notes = "PSEUDOWOLLASTONITE CaSiO3 (triclinic crystals 298.15 K to the melting point 1821 K), per formula unit; printed rows 298.15-1800 K. MET1d-2 counts the blast-furnace slag's CaO + SiO2 (the smaller amount) as this phase plus its printed heat of fusion [simplification]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.pseudowollastonite.entropy"
+record = "phase.pseudowollastonite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.343, PDF p.349; PSEUDOWOLLASTONITE CaSiO3; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 87.2, 300.0, 87.74, 400.0, 114.82, 500.0, 137.84, 600.0, 157.72, 700.0, 175.18, 800.0, 190.74, 900.0, 204.76, 1000.0, 217.52, 1100.0, 229.23, 1200.0, 240.05, 1300.0, 250.1, 1400.0, 259.49, 1500.0, 268.3, 1600.0, 276.6, 1700.0, 284.44, 1800.0, 291.87]
+notes = "PSEUDOWOLLASTONITE CaSiO3 (triclinic crystals 298.15 K to the melting point 1821 K), per formula unit; printed rows 298.15-1800 K. MET1d-2 counts the blast-furnace slag's CaO + SiO2 (the smaller amount) as this phase plus its printed heat of fusion [simplification]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.pseudowollastonite.enthalpy_increment"
+record = "phase.pseudowollastonite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.343, PDF p.349; PSEUDOWOLLASTONITE CaSiO3; column enthalpy_increment (T times the printed (H-H298)/T)"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 162.0, 400.0, 9600.0, 500.0, 19930.0, 600.0, 30840.0, 700.0, 42175.0, 800.0, 53824.0, 900.0, 65736.0, 1000.0, 77850.0, 1100.0, 90134.0, 1200.0, 102576.0, 1300.0, 115128.0, 1400.0, 127806.0, 1500.0, 140580.0, 1600.0, 153424.0, 1700.0, 166362.0, 1800.0, 179370.0]
+notes = "PSEUDOWOLLASTONITE CaSiO3 (triclinic crystals 298.15 K to the melting point 1821 K), per formula unit; printed rows 298.15-1800 K. MET1d-2 counts the blast-furnace slag's CaO + SiO2 (the smaller amount) as this phase plus its printed heat of fusion [simplification]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.pseudowollastonite.fusion_enthalpy"
+record = "phase.pseudowollastonite"
+quantity = "fusion_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.343, PDF p.349; PSEUDOWOLLASTONITE CaSiO3; column fusion_enthalpy (footer, melting point)"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [57300.0]
+notes = "PSEUDOWOLLASTONITE CaSiO3 (triclinic crystals 298.15 K to the melting point 1821 K), per formula unit; printed rows 298.15-1800 K. MET1d-2 counts the blast-furnace slag's CaO + SiO2 (the smaller amount) as this phase plus its printed heat of fusion [simplification]."
+[properties.validity]
+temperature_k = { min = 1821.0, max = 1821.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silicon.formation_enthalpy"
+record = "substance.silicon"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.108, PDF p.114; SILICON (REFERENCE STATE); column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "SILICON reference state, cubic crystals 298.15 K to the melting point 1685 K (the liquid rows 1685-1800 K are not imported). MET1d-2 uses the crystal for the silicon reduced into pig iron [simplification: no heat of solution in iron]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silicon.heat_capacity"
+record = "substance.silicon"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.108, PDF p.114; SILICON (REFERENCE STATE); column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 20.0, 300.0, 20.06, 400.0, 22.14, 500.0, 23.33, 600.0, 24.16, 700.0, 24.81, 800.0, 25.36, 900.0, 25.86, 1000.0, 26.33, 1100.0, 26.78, 1200.0, 27.21, 1300.0, 27.63, 1400.0, 28.05, 1500.0, 28.47, 1600.0, 28.88, 1685.0, 29.22]
+notes = "SILICON reference state, cubic crystals 298.15 K to the melting point 1685 K (the liquid rows 1685-1800 K are not imported). MET1d-2 uses the crystal for the silicon reduced into pig iron [simplification: no heat of solution in iron]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1685.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silicon.entropy"
+record = "substance.silicon"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.108, PDF p.114; SILICON (REFERENCE STATE); column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 18.81, 300.0, 18.93, 400.0, 25.02, 500.0, 30.1, 600.0, 34.43, 700.0, 38.21, 800.0, 41.56, 900.0, 44.57, 1000.0, 47.32, 1100.0, 49.85, 1200.0, 52.2, 1300.0, 54.4, 1400.0, 56.46, 1500.0, 58.41, 1600.0, 60.26, 1685.0, 61.75]
+notes = "SILICON reference state, cubic crystals 298.15 K to the melting point 1685 K (the liquid rows 1685-1800 K are not imported). MET1d-2 uses the crystal for the silicon reduced into pig iron [simplification: no heat of solution in iron]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1685.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silicon.enthalpy_increment"
+record = "substance.silicon"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.108, PDF p.114; SILICON (REFERENCE STATE); column enthalpy_increment (T times the printed (H-H298)/T)"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 36.0, 400.0, 2160.0, 500.0, 4435.0, 600.0, 6816.0, 700.0, 9261.0, 800.0, 11768.0, 900.0, 14337.0, 1000.0, 16940.0, 1100.0, 19602.0, 1200.0, 22296.0, 1300.0, 25038.0, 1400.0, 27818.0, 1500.0, 30645.0, 1600.0, 33520.0, 1685.0, 35974.75]
+notes = "SILICON reference state, cubic crystals 298.15 K to the melting point 1685 K (the liquid rows 1685-1800 K are not imported). MET1d-2 uses the crystal for the silicon reduced into pig iron [simplification: no heat of solution in iron]."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1685.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.iron.fusion_enthalpy"
+record = "substance.iron"
+quantity = "fusion_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.87, PDF p.93; iron; footer, melting T 1809 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [13810.0]
+notes = "Heat of fusion of iron at its melting point 1809 K as printed (13.81 kJ). MET1d-2 adds it to delta iron at the hearth temperature for liquid pig iron [simplification: no Kirchhoff correction below 1809 K, no heat of solution of carbon]."
+[properties.validity]
+temperature_k = { min = 1809.0, max = 1809.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }

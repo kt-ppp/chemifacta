@@ -76,7 +76,7 @@ fn quotes_follow_the_mining_method_and_the_sources() {
         .quote_mine(&region, &account, lime, 10_000_000)
         .unwrap();
     assert_eq!(q.method, MiningMethod::Open);
-    assert_eq!(q.material, Material::Limestone);
+    assert_eq!(q.material, Some(Material::Limestone));
     assert_eq!(q.crew_count, 2);
     assert_eq!(
         q.construction_silver,

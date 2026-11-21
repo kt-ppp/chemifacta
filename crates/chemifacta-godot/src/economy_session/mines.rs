@@ -93,7 +93,7 @@ fn quote_view(q: &MineQuote, n: RegionNumber) -> Value {
         "region": n,
         "deposit_id": q.deposit.0,
         "mineral": mineral_code(q.mineral),
-        "cargo": q.material.cargo(),
+        "cargo": q.material.map(|m| m.cargo()).unwrap_or_default(),
         "component": q.mineral.principal_component().formula(),
         "method": q.method.code(),
         "depth_m": q.depth_mm as f64 / 1000.0,
@@ -264,7 +264,9 @@ fn deposit_view(region: &Region, industry: &RegionalIndustry, deposit: DepositId
     json!({
         "deposit_id": deposit.0,
         "mineral": mineral.map(mineral_code),
-        "minable": mineral.is_some_and(|m| mineral_material(m).is_some()),
+        "minable": mineral.is_some_and(|m| {
+            mineral_material(m).is_some() || chemifacta_economy::regional::mine::lots_only(m)
+        }),
         "method": mineral.and_then(mining_method).map(|m| m.code()),
         "mine_id": industry.mines().values().find(|m| m.deposit == deposit).map(|m| m.id),
     })

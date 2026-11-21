@@ -62,3 +62,26 @@ underfiring_gj_per_t_coke = 4.05
 heating_rate_k_per_min = 2.430_555_6
 hold_minutes = 120.0
 reference_charge_kg = 50.0
+
+# MET1d-2 (docs/process/MET1d-2.md): the blast furnace. Crews and
+# construction take the same provisional form (P, no source looked up). The
+# furnace's chemistry and heat are in data/metallurgy/blast-furnace.toml.
+[blast_furnace]
+# Tonnes of ore one person charges and taps a day (P).
+t_per_person_day = 1.0
+# Construction per tonne of ore a day: the stack, hearth, blowing engine
+# and casting house (P).
+plant_silver_per_t_per_day = 40000
+
+[furnace]
+# Construction of a hot-blast stove per tonne of ore a day (P).
+stove_plant_silver_per_t_per_day = 15000
+# Limestone per tonne of ore the form accepts, kg (P).
+max_limestone_kg_per_t = 2000
+# Blast temperatures a stove can be set to, C (P: the model's upper limit,
+# 800 C, is in blast-furnace.toml), and where a new stove starts (P).
+min_hot_blast_c = 100
+default_hot_blast_c = 200
+# Share of the day's charge on a day the slag is outside its window
+# (coordinator's default, P); that slag stays in the hearth.
+stiff_slag_charge_share = 0.5

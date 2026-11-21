@@ -227,7 +227,7 @@ impl EconomySession {
             let at = position_arg(x_m, z_m)?;
             let planet = self.assembled(&world)?;
             let quote = planet
-                .quote_works(n, kind, at, grams, temperature_arg(temperature_c))
+                .quote_works(n, kind, at, grams, temperature_arg(temperature_c), None)
                 .map_err(works_refusal)?;
             let mut v = quote_view(&quote, n);
             v["ok"] = json!(true);
@@ -259,7 +259,7 @@ impl EconomySession {
             let at = position_arg(x_m, z_m)?;
             self.mine_command(world, |planet| {
                 let id = planet
-                    .build_works(n, kind, at, grams, temperature_arg(temperature_c))
+                    .build_works(n, kind, at, grams, temperature_arg(temperature_c), None)
                     .map_err(works_refusal)?;
                 let state = planet.region(n).map_err(crate::planet_view::refusal)?;
                 let industry = state.industry();
@@ -468,6 +468,7 @@ mod tests {
                 at,
                 1_000_000,
                 None,
+                None,
             )
             .unwrap();
         let v = quote_view(&quote, 1);
@@ -481,6 +482,7 @@ mod tests {
                 at,
                 1_000_000,
                 None,
+                None,
                 &mut economy,
                 chemifacta_economy::LedgerRegion::HOME,
             )
@@ -492,6 +494,7 @@ mod tests {
                 at,
                 1_000_000,
                 Some(400),
+                None,
                 &mut economy,
                 chemifacta_economy::LedgerRegion::HOME,
             )

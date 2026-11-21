@@ -55,9 +55,9 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
             .ok_or("forest")?
             .cell;
         let at = region.truth().terrain().position(cell).ok_or("cell")?;
-        world.build_works(3, WorksKind::LoggingCamp, at, 2_000_000, None)?;
-        world.build_works(3, WorksKind::CharcoalKiln, at, 1_000_000, Some(400))?;
-        world.build_works(3, WorksKind::CokeOvens, at, 1_000_000, None)?;
+        world.build_works(3, WorksKind::LoggingCamp, at, 2_000_000, None, None)?;
+        world.build_works(3, WorksKind::CharcoalKiln, at, 1_000_000, Some(400), None)?;
+        world.build_works(3, WorksKind::CokeOvens, at, 1_000_000, None, None)?;
     }
     // Warm-up: three days, the yard moved to the warehouse each day.
     let mut timed = 0.0;

@@ -1107,6 +1107,7 @@ impl World {
         position: Position,
         grams_per_day: u64,
         temperature_c: Option<u32>,
+        furnace: Option<chemifacta_economy::regional::works::FurnaceInput>,
     ) -> Result<chemifacta_economy::regional::works::WorksQuote> {
         self.factory_allowed(number)?;
         let state = self.region(number)?;
@@ -1117,6 +1118,7 @@ impl World {
             position,
             grams_per_day,
             temperature_c,
+            furnace,
         )?)
     }
     /// MET1d-1 「建設する」: build a works in region `number`.
@@ -1127,6 +1129,7 @@ impl World {
         position: Position,
         grams_per_day: u64,
         temperature_c: Option<u32>,
+        furnace: Option<chemifacta_economy::regional::works::FurnaceInput>,
     ) -> Result<u64> {
         self.factory_allowed(number)?;
         self.with_region(number, |region, industry, economy| {
@@ -1136,9 +1139,50 @@ impl World {
                 position,
                 grams_per_day,
                 temperature_c,
+                furnace,
                 economy,
                 ledger_region(number),
             )?)
+        })
+    }
+    /// MET1d-2: a blast furnace's fuel, limestone and blast temperature
+    /// (from the next day).
+    pub fn set_furnace(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        fuel: chemifacta_economy::regional::works::FurnaceFuel,
+        limestone_kg_per_t: u32,
+        blast_c: Option<u32>,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_furnace(works, fuel, limestone_kg_per_t, blast_c)?)
+        })
+    }
+    /// MET1d-2 「熱風炉をつける」 on a built furnace: returns the silver paid.
+    pub fn add_stove(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_stove(works, economy, ledger_region(number))?)
+        })
+    }
+    /// MET1d-2 「市場で売る」 the region's pig iron (all of it) at its city:
+    /// the quote, read only.
+    pub fn quote_pig_iron(&self, number: RegionNumber) -> Result<chemifacta_economy::MarketQuote> {
+        let state = self.region(number)?;
+        let kg = state.industry.pig_iron_kg()?;
+        Ok(self.economy.pig_iron_quote_in(number, kg)?)
+    }
+    /// MET1d-2: sell the region's pig iron at its city (paid on arrival;
+    /// carried there without freight or days [simplification]).
+    pub fn sell_pig_iron(
+        &mut self,
+        number: RegionNumber,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
+        self.with_region(number, |_, industry, economy| {
+            let kg = industry.pig_iron_kg()?;
+            let sale = economy.sell_pig_iron_in(number, kg, 0)?;
+            industry.take_pig_iron_for_sale()?;
+            Ok(sale)
         })
     }
     /// MET1d-1: change a works' daily amount; returns its first day.
