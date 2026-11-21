@@ -148,6 +148,12 @@ pub enum MetallurgyEvaluation {
         mass_kg: f64,
         received_mol: BTreeMap<String, f64>,
     },
+    /// MET1c-2: glassware washed; `discarded_mol` are the elements that went
+    /// to the drain (vessel contents and wash water).
+    Washed {
+        discarded_mol: BTreeMap<String, f64>,
+        duration_s: f64,
+    },
 }
 
 impl MetallurgyEvaluation {
@@ -167,6 +173,9 @@ impl MetallurgyEvaluation {
                 ..
             } => atmosphere_exchange_mol.clone(),
             Self::Received { received_mol, .. } => received_mol.clone(),
+            Self::Washed { discarded_mol, .. } => {
+                discarded_mol.iter().map(|(e, n)| (e.clone(), -n)).collect()
+            }
             _ => BTreeMap::new(),
         }
     }
@@ -179,8 +188,88 @@ impl MetallurgyEvaluation {
             | Self::Digestion { duration_s, .. }
             | Self::Ignition { duration_s, .. } => *duration_s,
             Self::Received { .. } => 0.0,
+            Self::Washed { duration_s, .. } => *duration_s,
         }
     }
+}
+
+/// MET1c-2: washing one piece of glassware (rinse, scrub, rinse, drain)
+/// [provisional].
+pub const GLASS_WASH_S: f64 = 100.0;
+/// MET1c-2: wash water per piece of glassware [provisional].
+pub const GLASS_WASH_WATER_KG: f64 = 0.02;
+
+/// MET1c-2: what can be seen of a solid lot: its colour, and whether it
+/// sticks to a magnet (metallic iron or magnetite above 1 % of its mass).
+/// Colour by mass fractions, strongest pigment first: black (magnetite,
+/// wustite, carbon, coal or tar matter) at 5 %, red-brown (hematite) at 5 %,
+/// grey (metallic iron) at 5 %, brass yellow (pyrite) at 5 %, else white.
+/// Metallic iron above half the mass is grey; coke is silver-grey
+/// [simplification: from the phases only; grain size and lustre are not
+/// modelled]. `None` for lots that are not solids (tar, liquor, gas).
+pub fn appearance(lot: &Lot, elements: &ElementTable) -> Option<(Color, bool)> {
+    const SOLIDS: [&str; 10] = [
+        "material.crucible_product",
+        "material.charcoal",
+        "material.coke",
+        "material.char",
+        "material.coal",
+        "material.hematite_ore",
+        "material.pyrite_ore",
+        "material.limestone_ore",
+        "material.pyrite_cinder",
+        "material.field_sample",
+    ];
+    if !SOLIDS.contains(&lot.material.as_str()) {
+        return None;
+    }
+    let total = lot.mass_kg(elements).ok()?;
+    if !total.is_finite() || total <= 0.0 {
+        return None;
+    }
+    let kg = |species: Species| {
+        chemifacta_core::metallurgy::lot::species_molar_mass(species, elements)
+            .map(|m| lot.phase_mol(species) * m / total)
+            .unwrap_or(0.0)
+    };
+    let iron = kg(Species::Iron);
+    let magnetite = kg(Species::Magnetite);
+    let hematite = kg(Species::Hematite);
+    let mut black = magnetite + kg(Species::Wustite) + kg(Species::Carbon);
+    let mut pyrite = 0.0;
+    for c in &lot.components {
+        match c {
+            Component::Matrix { mass_kg, .. } => black += mass_kg / total,
+            Component::Chemical {
+                formula,
+                phase,
+                mol,
+                ..
+            } if formula == "FeS2" && phase == "s" => {
+                pyrite +=
+                    chemifacta_core::metallurgy::lot::species_molar_mass_formula(formula, elements)
+                        .map(|m| mol * m / total)
+                        .unwrap_or(0.0);
+            }
+            _ => {}
+        }
+    }
+    let color = if iron >= 0.5 {
+        Color::Grey
+    } else if lot.material == "material.coke" {
+        Color::SilverGrey
+    } else if black >= 0.05 {
+        Color::Black
+    } else if hematite >= 0.05 {
+        Color::RedBrown
+    } else if iron >= 0.05 {
+        Color::Grey
+    } else if pyrite >= 0.05 {
+        Color::Yellow
+    } else {
+        Color::White
+    };
+    Some((color, iron + magnetite >= 0.01))
 }
 
 /// MET1c: dissolved salts left on an ignited paper below this mass (1 % of
@@ -205,6 +294,7 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         Operation::IgnitePrecipitate { seconds, .. } => seconds.max(0.0) + COOLING_S,
         Operation::CalculateIronFraction { .. } => 0.0,
         Operation::WeighLot { .. } => 0.0,
+        Operation::WashGlassware { vessels, .. } => GLASS_WASH_S * vessels.len() as f64,
         _ => return None,
     })
 }
@@ -277,7 +367,7 @@ pub fn metallurgy_lab(seed: u64) -> Result<Lab, LabError> {
 pub const ASSAY_SETS: usize = 8;
 /// MET1c: distilled water for washing precipitates on the panel's bench.
 pub const WASH_WATER: &str = "met-wash-water";
-pub const WASH_WATER_STOCK_M3: f64 = 5.0e-4;
+pub const WASH_WATER_STOCK_M3: f64 = 2.0e-3;
 
 /// The assay glassware of set `n` (1-based; set 1 is the standard IDs).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -410,7 +500,7 @@ fn standard_bench(sets: usize, wash_water: bool) -> Result<Bench, LabError> {
             WASH_WATER,
             VesselKind::ReagentBottle,
             Material::Borosilicate,
-            6e-4,
+            2.5e-3,
             vec![water(WASH_WATER_STOCK_M3)],
         );
     }
@@ -608,7 +698,84 @@ impl Lab {
             i,
             rng,
         )?);
+        // MET1c-2: a solid product is looked at and tried with a magnet.
+        if let Some((color, magnetic)) = appearance(&b.lots[lot], &self.chemistry.elements) {
+            r.observations.push(Observation {
+                vessel: lot.into(),
+                kind: ObservationKind::LotAppearance { color, magnetic },
+            });
+        }
         Ok(())
+    }
+
+    /// MET1c-2: wash glassware: contents and wash water to the drain, papers
+    /// replaced, vessels back at room temperature. The heat they held is
+    /// counted as escaped (the bench's heat ledger stays closed).
+    pub(crate) fn wash_glassware(
+        &self,
+        b: &mut Bench,
+        vessels: &[String],
+        water: &str,
+        water_kg: f64,
+        r: &mut StepResult,
+    ) -> Result<(), LabError> {
+        self.metallurgy()?;
+        if vessels.is_empty() || vessels.iter().any(|v| v == water) {
+            return Err(LabError::Invalid("wash some glassware".into()));
+        }
+        let elements = &self.chemistry.elements;
+        let before = self.chemistry.bench_enthalpy(b)?;
+        let mut discarded = BTreeMap::new();
+        let count = |inventory: &[ChemicalAmount], map: &mut BTreeMap<String, f64>| {
+            for a in inventory {
+                let f = chemifacta_core::formula::Formula::parse(&a.formula, elements)
+                    .map_err(core_error)?;
+                for (e, n) in f.composition() {
+                    add(map, e, f64::from(*n) * a.mol);
+                }
+            }
+            Ok::<(), LabError>(())
+        };
+        // The water: from the stock bottle, all to the drain.
+        let mut stock = self.vessel(b, water)?.clone();
+        let needed = nonnegative(water_kg, "wash water")? / crate::chemistry::WATER_MOLAR_KG;
+        let held: f64 = stock
+            .inventory
+            .iter()
+            .filter(|a| a.formula == "H2O" && a.phase == Phase::Liquid)
+            .map(|a| a.mol)
+            .sum();
+        if needed > held {
+            return Err(LabError::Invalid("not enough wash water".into()));
+        }
+        let used = vec![amount("H2O", Phase::Liquid, needed)];
+        count(&used, &mut discarded)?;
+        for a in &mut stock.inventory {
+            if a.formula == "H2O" && a.phase == Phase::Liquid {
+                let take = a.mol.min(needed);
+                a.mol -= take;
+            }
+        }
+        stock.inventory.retain(|a| a.mol > 0.0);
+        b.vessels.insert(water.into(), stock);
+        for id in vessels {
+            let mut v = self.vessel(b, id)?.clone();
+            count(&v.inventory, &mut discarded)?;
+            v.inventory.clear();
+            v.temperature_k = REFERENCE_K;
+            v.equilibrium_ph = None;
+            v.mixed = false;
+            b.vessels.insert(id.clone(), v);
+        }
+        b.escaped_enthalpy_j += before - self.chemistry.bench_enthalpy(b)?;
+        let duration_s = GLASS_WASH_S * vessels.len() as f64;
+        r.warnings.push(Warning::Metallurgy(Box::new(
+            MetallurgyEvaluation::Washed {
+                discarded_mol: discarded,
+                duration_s,
+            },
+        )));
+        self.advance(b, duration_s)
     }
 
     #[allow(clippy::too_many_arguments)]

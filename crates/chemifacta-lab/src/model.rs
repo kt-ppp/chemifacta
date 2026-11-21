@@ -336,6 +336,14 @@ pub enum Operation {
         lot: String,
         instrument: String,
     },
+    /// MET1c-2: wash used glassware with water from a stock: the vessels'
+    /// contents and the water go to the drain (they leave the bench, as an
+    /// exchange recorded with the step); used filter papers are replaced.
+    WashGlassware {
+        vessels: Vec<String>,
+        water: String,
+        water_kg: f64,
+    },
     /// MET1b-1 laboratory retort: coal carbonized by a tabulated program;
     /// products caught as separate lots.
     CarbonizeInRetort {
@@ -486,6 +494,11 @@ pub enum Color {
     RedViolet,
     Violet,
     OrangeRed,
+    /// MET1c-2 metallurgy lots (hematite, iron oxides, carbon, iron).
+    RedBrown,
+    Black,
+    Grey,
+    SilverGrey,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -539,6 +552,12 @@ pub enum ObservationKind {
     /// / 「沈殿はできなかった」.
     WhitePrecipitateFormed,
     NoPrecipitateFormed,
+    /// MET1c-2: a solid lot seen and tried with a magnet when it is weighed
+    /// (from its phases: only what can be seen).
+    LotAppearance {
+        color: Color,
+        magnetic: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

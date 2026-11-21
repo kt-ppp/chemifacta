@@ -68,10 +68,10 @@ func finish() -> void:
 	print("P4C PASS %d checks" % checks if failures == 0 else "FAIL: P4C %d/%d" % [failures, checks])
 	quit(0 if failures == 0 else 1)
 
-## MET1c: 「焼鉱を倉庫に残す」 only for a pyrite-fired works. Region 1 has no
-## pyrite deposit to build one at, so the part the detail adds for such a
-## works is put into the sulfur works' detail (its wording and layout); the
-## native session refuses it for the sulfur works, and the screen says so.
+## MET1c: 「焼鉱を倉庫に残す」 only for a pyrite-fired works (the hills'
+## pyrite works is checked in w3). Here: the part the detail adds for such a
+## works, put into the sulfur works' detail; the native session refuses it
+## for the sulfur works, and the screen says so.
 func met1c_cinder(_sulfur_site: int) -> void:
 	var inventory: VBoxContainer = current_scene.inventory
 	var works := -1
@@ -86,11 +86,6 @@ func met1c_cinder(_sulfur_site: int) -> void:
 	var note := inventory.find_child("FactoryKeepCinderNote_%d" % works, true, false) as Label
 	check(keep.text == tr("factory_operation.keep_cinder") and note != null and note.text == tr("factory_operation.keep_cinder_note") and note.theme_type_variation == "MutedLabel", "MET1c the keep-cinder wording")
 	clean(inventory, "MET1c keep cinder")
-	if not output.is_empty():
-		await scroll_to(note)
-		await settle()
-		await RenderingServer.frame_post_draw
-		check(root.get_texture().get_image().save_png(output.path_join("met1c-lead-chamber-cinder.png")) == OK, "save met1c-lead-chamber-cinder.png")
 	var refused: Dictionary = inventory.set_keep_cinder(true, works)
 	check(not refused.get("ok", true) and not inventory.status.text.is_empty(), "MET1c a sulfur works cannot keep cinder")
 

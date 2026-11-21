@@ -905,6 +905,11 @@ impl Lab {
             Operation::WeighLot { lot, instrument } => {
                 self.weigh_lot(b, lot, instrument, r, rng)?
             }
+            Operation::WashGlassware {
+                vessels,
+                water,
+                water_kg,
+            } => self.wash_glassware(b, vessels, water, *water_kg, r)?,
             Operation::CarbonizeInRetort {
                 charge,
                 coke,

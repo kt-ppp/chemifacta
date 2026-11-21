@@ -2377,7 +2377,7 @@ metallurgy_panel.assay.wash,沈殿を洗う
 metallurgy_panel.assay.ignite,強熱する
 metallurgy_panel.assay.weigh,量る
 metallurgy_panel.assay.calculate,鉄の割合を計算する
-metallurgy_panel.assay.result,鉄の割合 %.2f %%（強熱した酸化鉄(III) %s g から）
+metallurgy_panel.assay.result,鉄の割合 %.2f%%（強熱した酸化鉄(III) %s g から）
 metallurgy_panel.product,%s　%s g
 metallurgy_panel.gas_volume,%s L（0 ℃・1 気圧）
 metallurgy_panel.atmosphere.air,空気中
@@ -2428,3 +2428,23 @@ mine.output.yard,置き場の鉱石 %s t
 mine.output.issue,置き場から払い出す
 factory_operation.keep_cinder,焼鉱を倉庫に残す
 factory_operation.keep_cinder_note,黄鉄鉱を焼いた後に残る焼鉱（酸化鉄）を、捨てずに倉庫に残します。製鉄の原料に使えます。
+metallurgy_panel.refusal.glassware,分析の器具がすべて使用中です。使った器具を洗ってから使ってください。
+metallurgy_panel.refusal.order,この手順はまだ行えません。前の手順を先に行ってください。
+metallurgy_panel.refusal.ammonia_short,アンモニア水の在庫が足りません。
+metallurgy_panel.refusal.input,入力した数が正しくありません。範囲の中の数を入れてください。
+metallurgy_panel.assay.clean,器具を洗う
+metallurgy_panel.item_received,%s（受け取った試料、%s g）
+metallurgy_panel.item_standard,%s（標準の試料、%s g）
+metallurgy_panel.item_lot,%s（%s g）
+metallurgy_panel.observation,%s：%s。%s。
+metallurgy_panel.magnetic,磁石に付きます
+metallurgy_panel.not_magnetic,磁石に付きません
+metallurgy_panel.predict_iron,予測する鉄の割合 %.1f%%
+metallurgy_panel.fuel_note,炉の燃料は数えていません。
+research_notebook.color_name.red_brown,赤褐色
+research_notebook.color_name.black,黒色
+research_notebook.color_name.grey,灰色
+research_notebook.color_name.silver_grey,銀灰色
+saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
+saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
+saved_text.metallurgy.rationale_retort,乾留の試験

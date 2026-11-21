@@ -231,6 +231,11 @@ pub enum PlayerOperation {
         lot: String,
         instrument: String,
     },
+    WashGlassware {
+        vessels: Vec<String>,
+        water: String,
+        water_kg: f64,
+    },
     CarbonizeInRetort {
         charge: String,
         coke: String,
@@ -586,6 +591,15 @@ impl From<&Operation> for PlayerOperation {
             Operation::WeighLot { lot, instrument } => Self::WeighLot {
                 lot: lot.clone(),
                 instrument: instrument.clone(),
+            },
+            Operation::WashGlassware {
+                vessels,
+                water,
+                water_kg,
+            } => Self::WashGlassware {
+                vessels: vessels.clone(),
+                water: water.clone(),
+                water_kg: *water_kg,
             },
             Operation::CarbonizeInRetort {
                 charge,
@@ -1002,6 +1016,15 @@ impl PlayerOperation {
             Self::WeighLot { lot, instrument } => Operation::WeighLot {
                 lot: lot.clone(),
                 instrument: instrument.clone(),
+            },
+            Self::WashGlassware {
+                vessels,
+                water,
+                water_kg,
+            } => Operation::WashGlassware {
+                vessels: vessels.clone(),
+                water: water.clone(),
+                water_kg: *water_kg,
             },
             Self::CarbonizeInRetort {
                 charge,

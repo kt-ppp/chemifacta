@@ -117,6 +117,39 @@ fn panel_work(
     })
 }
 
+/// What panel work would take (`research_estimate_panel`).
+fn panel_estimate_view(
+    state: &State,
+    panel: &str,
+    laboratory: i64,
+    before: &str,
+    afters_json: &str,
+) -> Result<Value, ResearchFailure> {
+    let lab = u64::try_from(laboratory).map_err(err)?;
+    if afters_json.len() > 64 * chemifacta_research::work::MAXIMUM_PANEL_BYTES {
+        return Err(crate::translation::source("RUST_COMMON_ERROR_SAVE_LIMIT")
+            .to_string()
+            .into());
+    }
+    let afters: Vec<String> = serde_json::from_str(afters_json).map_err(err)?;
+    let work = chemifacta_research::work::PanelWork {
+        panel: panel.into(),
+        before: before.into(),
+        checkpoints: chemifacta_research::work::checkpoints(before, afters)?,
+        action: "estimate".into(),
+    };
+    let research = state
+        .research_work
+        .as_ref()
+        .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
+    let (estimate, cost) = research.estimate_panel(lab, &work, &state.economy)?;
+    Ok(
+        json!({"ok": true, "timing": estimate.timing, "days": estimate.days,
+        "result_day": research.work.day() + estimate.days, "cost": cost,
+        "minimum": estimate.minimum}),
+    )
+}
+
 /// A refusal the player can act on carries its code; the screen words it.
 fn research_response(r: Result<Value, ResearchFailure>) -> VarDictionary {
     match r {
@@ -596,20 +629,58 @@ impl EconomySession {
         afters_json: GString,
     ) -> VarDictionary {
         research_response((|| {
-            let lab = u64::try_from(laboratory).map_err(err)?;
-            let work = panel_work(&panel, &before, &afters_json, &GString::from("estimate"))?;
-            let state = self.live()?;
-            let research = state
-                .research_work
-                .as_ref()
-                .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
-            let (estimate, cost) = research.estimate_panel(lab, &work, &state.economy)?;
-            Ok(
-                json!({"ok": true, "timing": estimate.timing, "days": estimate.days,
-                "result_day": research.work.day() + estimate.days, "cost": cost,
-                "minimum": estimate.minimum}),
+            panel_estimate_view(
+                self.live()?,
+                &panel.to_string(),
+                laboratory,
+                &before.to_string(),
+                &afters_json.to_string(),
             )
         })())
+    }
+    /// MET1c-2: `research_estimate_panel` off the main thread (it replays
+    /// the panel's records): a ticket for `poll_research_estimate_panel`.
+    #[func]
+    fn start_research_estimate_panel(
+        &mut self,
+        panel: GString,
+        laboratory: i64,
+        before: GString,
+        afters_json: GString,
+    ) -> VarDictionary {
+        let state = match self.live() {
+            Ok(state) => state.clone(),
+            Err(e) => return response(Err(e)),
+        };
+        let (panel, before, afters) = (
+            panel.to_string(),
+            before.to_string(),
+            afters_json.to_string(),
+        );
+        let work = crate::background::Background::spawn("estimate", move || {
+            panel_estimate_view(&state, &panel, laboratory, &before, &afters)
+        });
+        match work {
+            Ok(work) => {
+                dictionary(json!({"ok": true, "ticket": self.panel_estimates.insert(work)}))
+            }
+            Err(e) => response(Err(e)),
+        }
+    }
+    /// The estimate of `start_research_estimate_panel` (`pending` until it
+    /// is done; then what `research_estimate_panel` returns, once).
+    #[func]
+    fn poll_research_estimate_panel(&mut self, ticket: i64) -> VarDictionary {
+        match self.panel_estimates.poll(ticket) {
+            None => dictionary(json!({"ok": true, "pending": true})),
+            Some(result) => {
+                research_response(result.map_err(ResearchFailure::Other).and_then(|r| r))
+            }
+        }
+    }
+    #[func]
+    fn discard_research_estimate_panel(&mut self, ticket: i64) {
+        self.panel_estimates.discard(ticket);
     }
     /// Request panel work (see `research_estimate_panel`). The result is held
     /// until the work has physically finished; the panel shows `before`.

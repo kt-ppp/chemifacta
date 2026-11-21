@@ -62,11 +62,18 @@ const WORK_ACTIONS := {
 	"weigh": "metallurgy_panel.assay.weigh",
 	"calculate_iron": "metallurgy_panel.assay.calculate",
 	"iron_assay": "metallurgy_panel.assay.title",
+	"clean_glassware": "metallurgy_panel.assay.clean",
 }
 ## MET1c: the methods of metallurgy records (crates/chemifacta-research/src/saved.rs).
 const METALLURGY_CRUCIBLE := "るつぼ炉（{temperature} ℃、{atmosphere}、{minutes} 分）"
 const METALLURGY_RETORT := "乾留（最終 {temperature} ℃、{rate} ℃/分）"
 const METALLURGY_ASSAY := "重量分析（鉄）"
+## MET1c-2: the 「研究ノート」 column of 「冶金の実験」: the prediction's
+## statement ({value}: the predicted iron fraction, %, one decimal) and the
+## evidence rationales (the assay's is METALLURGY_ASSAY).
+const METALLURGY_PREDICTION := "予測する鉄の割合 {value}%"
+const METALLURGY_RATIONALE_CRUCIBLE := "るつぼ炉の試験"
+const METALLURGY_RATIONALE_RETORT := "乾留の試験"
 const PROCESS_NOTES := "プレイヤーが表示した工程計算結果。実測ではない。"
 ## Written by the Rust adapter as its own line of process-record notes.
 const PROCESS_ESTIMATE_NOTE := "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。"
@@ -176,6 +183,8 @@ const QUALITY_FINDINGS := {
 	"湿気を吸って固まりやすい": "saved_text.challenge.finding_hygroscopic",
 	"水に溶かすと濁る": "saved_text.challenge.finding_cloudy",
 	METALLURGY_ASSAY: "saved_text.metallurgy.assay",
+	METALLURGY_RATIONALE_CRUCIBLE: "saved_text.metallurgy.rationale_crucible",
+	METALLURGY_RATIONALE_RETORT: "saved_text.metallurgy.rationale_retort",
 }
 
 ## [stored template, catalog key, {placeholder: how its value is shown}].
@@ -198,6 +207,7 @@ const TEMPLATES := [
 	[WORK_PANEL_NAME, "saved_text.research.panel_name", {"panel": "work_panel", "action": "work_action"}],
 	[METALLURGY_CRUCIBLE, "saved_text.metallurgy.crucible", {"temperature": "integer", "atmosphere": "atmosphere", "minutes": "integer"}],
 	[METALLURGY_RETORT, "saved_text.metallurgy.retort", {"temperature": "integer"}],
+	[METALLURGY_PREDICTION, "saved_text.metallurgy.prediction", {}],
 ]
 
 ## Generated special orders (crates/chemifacta-economy/src/saved.rs).
@@ -232,6 +242,11 @@ static func challenge_procedure_purpose(attempt: int) -> String:
 
 static func challenge_procedure_title(attempt: int) -> String:
 	return CHALLENGE_PROCEDURE_TITLE + str(attempt)
+
+
+## MET1c-2: the stored statement of an iron-fraction prediction (%).
+static func metallurgy_prediction(percent: float) -> String:
+	return METALLURGY_PREDICTION.format({"value": "%.1f" % percent})
 
 
 static func process_purpose(scale: String) -> String:

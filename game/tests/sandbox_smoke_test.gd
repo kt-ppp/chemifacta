@@ -624,100 +624,150 @@ func metallurgy() -> void:
 	check(received.get("ok", false), "MET1c the survey's land sample is received " + panel.status.text)
 	if received.get("ok", false):
 		check(not panel.receive().get("ok", true), "MET1c a received sample is not listed again")
-		check(str(panel._source().get("kind", "")) == "bench" and sources.get_item_text(sources.selected) == tr("metallurgy_panel.name.field_sample"), "MET1c the received sample is on the bench as a ground sample")
-	# The bench's ore: weighed as research work.
+		check(str(panel._source().get("kind", "")) == "bench" and sources.get_item_text(sources.selected).begins_with(tr("metallurgy_panel.name.field_sample")), "MET1c the received sample is on the bench as a ground sample")
+	# MET1c-2 the items: a received sample and the standard bench's stock
+	# with their grams.
+	var received_text := sources.get_item_text(sources.selected)
+	check(received_text == tr("metallurgy_panel.item_received") % [tr("metallurgy_panel.name.field_sample"), "1,000"], "MET1c-2 the received sample's item: " + received_text)
 	var ore_index := -1
 	for index in sources.item_count:
-		if sources.get_item_text(index) == tr("metallurgy_panel.name.ore"): ore_index = index
-	check(ore_index >= 0, "MET1c the bench's ore is listed")
+		if sources.get_item_text(index) == tr("metallurgy_panel.item_standard") % [tr("metallurgy_panel.name.ore"), "50"]: ore_index = index
+	check(ore_index >= 0, "MET1c-2 the bench's ore is listed with its grams")
+	# The weighing and the furnace in one draft, requested as one work.
 	sources.select(ore_index)
 	panel._render_source()
 	panel.grams.value = 2.0
+	check(panel.weigh().get("draft", false) and panel.find_child("DraftStep_1", true, false) != null, "MET1c-2 the weighing goes into the draft")
+	panel.atmosphere.select(1)
+	panel.refresh()
+	check(panel.pack.visible, "MET1c the packing carbon input when packed in charcoal")
+	check(panel.fire().get("draft", false) and panel.draft.size() == 2, "MET1c-2 with a draft open the furnace goes after the weighing")
 	await frames()
-	check(panel.weigh_estimate.visible and panel.weigh_estimate.text.begins_with(tr("research_work.panel.estimate_time").split("%s")[0]), "MET1c the weighing has its estimate")
+	check(panel.draft_estimate.visible and panel.draft_estimate.text.begins_with(tr("research_work.panel.estimate_time").split("%s")[0]), "MET1c-2 the draft has its estimate")
+	check(not panel.fire_estimate.visible, "MET1c-2 no separate furnace estimate while a draft is open")
+	met1c_clean(panel, "with the furnace draft")
 	await met1c_capture("panel")
-	var weighed: Dictionary = panel.weigh()
-	check(weighed.get("ok", false), "MET1c the weighing is requested")
+	check(panel.request_draft().get("ok", false) and panel.draft.is_empty(), "MET1c-2 the draft is requested")
 	await frames()
 	var job: Dictionary = PanelWork.pending("metallurgy")
 	check(panel.pending_line.text == tr("research_work.panel.arrives") % int(job.get("expected_day", 0)), "MET1c the result day is shown")
 	check((panel.find_child("FireCrucible", true, false) as Button).disabled, "MET1c the panel waits for its work")
-	var research: Dictionary = sandbox.research_state()
 	var named := false
-	for item: Dictionary in research.get("jobs", []):
-		if PanelWork.ResearchJobs.job_name(item) == tr("research_work.job.panel_name") % [tr("metallurgy_panel.title"), tr("metallurgy_panel.weigh")]: named = true
-	check(named, "MET1c the work is named by the panel and its button")
+	for item: Dictionary in sandbox.research_state().get("jobs", []):
+		if PanelWork.ResearchJobs.job_name(item) == tr("research_work.job.panel_name") % [tr("metallurgy_panel.title"), tr("metallurgy_panel.crucible.fire")]: named = true
+	check(named, "MET1c-2 the weighing and furnace work is named by the furnace")
 	await met1c_capture("requested")
-	await met1c_deliver(panel)
-	check(panel.weighed_line.visible and panel.weighed_line.text.begins_with(tr("metallurgy_panel.name.weighed")), "MET1c the weighed sample with its weighing")
-	# The crucible furnace in charcoal.
-	panel.atmosphere.select(1)
-	panel.refresh()
-	check(panel.pack.visible, "MET1c the packing carbon input when packed in charcoal")
-	check(panel.fire().get("ok", false), "MET1c the furnace is requested")
 	await met1c_deliver(panel)
 	var products: Array = panel.results.get_children().filter(func(n): return str(n.name).begins_with("MetallurgyProduct_"))
 	check(products.size() == 2 and str(products[0].text).begins_with(tr("metallurgy_panel.name.crucible")) and str(products[1].text).begins_with(tr("metallurgy_panel.name.pack_residue")), "MET1c the furnace's products are weighed")
-	check(met1c_text(panel.results).contains(tr("metallurgy_panel.crucible.note")), "MET1c the equilibrium bound is said under the result")
+	var seen_product := panel.find_child("MetallurgyAppearance_1", true, false) as Label
+	var seen_residue := panel.find_child("MetallurgyAppearance_2", true, false) as Label
+	check(seen_product != null and seen_product.text == tr("metallurgy_panel.observation") % [tr("metallurgy_panel.name.crucible"), tr("research_notebook.color_name.grey"), tr("metallurgy_panel.magnetic")], "MET1c-2 the reduced iron is grey and magnetic")
+	check(seen_residue != null and seen_residue.text == tr("metallurgy_panel.observation") % [tr("metallurgy_panel.name.pack_residue"), tr("research_notebook.color_name.black"), tr("metallurgy_panel.not_magnetic")], "MET1c-2 the charcoal left is black and not magnetic")
+	check(met1c_text(panel.results).contains(tr("metallurgy_panel.crucible.note")) and met1c_text(panel.results).contains(tr("metallurgy_panel.fuel_note")), "MET1c-2 the equilibrium bound and the fuel are said under the result")
 	met1c_clean(panel, "after the furnace")
 	await met1c_capture("furnace-result")
-	# The notebook has the run, named by its conditions.
+	# The notebook has the run, named by its conditions, and what was seen.
 	var crucible_method := tr("saved_text.metallurgy.crucible").format({"temperature": "1000", "atmosphere": tr("metallurgy_panel.crucible.charcoal"), "minutes": "60"})
 	var recorded := false
+	var observed := false
 	for item: Dictionary in workspace.notebook.get_state().records:
-		if SavedText.display(item.metadata.method) == crucible_method: recorded = true
+		if SavedText.display(item.metadata.method) == crucible_method:
+			recorded = true
+			for step: Dictionary in item.steps:
+				for observation: Dictionary in step.report.get("observations", []):
+					if load("res://scripts/research_notebook.gd").observation_text(observation.kind, str(observation.get("vessel", ""))) == seen_product.text: observed = true
 	check(recorded, "MET1c the record's method names the furnace run")
+	check(observed, "MET1c-2 the notebook keeps what was seen of the product")
 	check(met1c_text(panel.records).contains(crucible_method) and met1c_text(panel.records).contains(tr("research_work.notebook.dates").split("%d")[0]), "MET1c the notebook column lists the record with its days")
-	# The iron assay as one work (weigh first).
+	# The notebook column: a claim and a prospective prediction before the
+	# assay; the assay's reading as evidence after it.
+	panel.claim.text = "iron in the ore"
+	check(panel.create_claim().get("ok", false) and panel._claim_id() > 0, "MET1c-2 the panel's claim")
+	panel.predicted.value = 28.0
+	panel.tolerance.value = 1.0
+	check(panel.predicted_label.text == tr("metallurgy_panel.predict_iron") % 28.0, "MET1c-2 the prediction's input")
+	check(panel.predict().get("ok", false), "MET1c-2 the prediction is registered " + panel.status.text)
+	# The iron assay as one work: the weighing and every step drafted.
 	sources.select(ore_index)
+	for index in sources.item_count:
+		if sources.get_item_text(index).begins_with(tr("metallurgy_panel.name.ore")): sources.select(index)
 	panel._render_source()
 	panel.grams.value = 0.5
-	check(panel.weigh().get("ok", false), "MET1c the assay sample is requested")
-	await met1c_deliver(panel)
+	panel.weigh()
 	for step in ["digest", "filter", "wash", "ammonia", "filter", "wash", "ignite", "weigh"]:
 		panel.add_step(step)
 	panel.calculate()
 	await frames()
-	check(panel.draft.size() == 9 and panel.find_child("AssayDraftStep_9", true, false) != null, "MET1c the assay steps go into the draft")
+	check(panel.draft.size() == 10 and panel.find_child("DraftStep_10", true, false) != null, "MET1c-2 the weighing and the assay steps go into the draft")
+	check(SavedText.WORK_ACTIONS.has(panel.draft_action(panel._draft_steps())) and panel.draft_action(panel._draft_steps()) == "iron_assay", "MET1c-2 the assay work is named by the assay")
 	check(panel.draft_estimate.visible and not panel.draft_estimate.text.is_empty(), "MET1c the draft has its estimate")
 	met1c_clean(panel, "with the draft")
-	panel.find_child("MetallurgyOperationsScroll", true, false).scroll_vertical = 100000
+	var left: ScrollContainer = panel.find_child("MetallurgySamplesScroll", true, false)
+	for index in range(3): await process_frame
+	left.scroll_vertical = int(left.get_v_scroll_bar().max_value)
 	await met1c_capture("assay-draft")
 	check(panel.request_draft().get("ok", false) and panel.draft.is_empty(), "MET1c the assay is requested")
 	await met1c_deliver(panel)
-	check(panel.iron_line.visible and panel.iron_line.text.begins_with(tr("metallurgy_panel.assay.result").split("%.2f")[0]), "MET1c the iron fraction line from the assay")
+	check(panel.iron_line.visible and panel.iron_line.text.begins_with(tr("metallurgy_panel.assay.result").split("%.2f")[0]) and panel.iron_line.text.contains("%（"), "MET1c-2 the iron fraction line, no space before %")
 	var assay: Dictionary = panel.session.get_state().assay
 	check(absf(float(assay.iron.value) - 0.4 * 2.0 * 55.845 / 159.687) < 0.003, "MET1c the iron fraction is the ore's within the weighing error")
 	var assayed := false
 	for item: Dictionary in workspace.notebook.get_state().records:
 		if SavedText.display(item.metadata.method) == tr("saved_text.metallurgy.assay"): assayed = true
 	check(assayed, "MET1c the assay record names the gravimetric assay")
+	var source: Dictionary = panel.evidence_source()
+	check(str(source.get("rationale", "")) == SavedText.METALLURGY_ASSAY, "MET1c-2 the evidence is the assay's iron fraction")
+	check(panel.link_evidence().get("ok", false), "MET1c-2 the assay is linked as evidence " + panel.status.text)
+	var claim_state: Dictionary = panel._claim()
+	var rationale_shown := false
+	for linked: Dictionary in claim_state.get("evidence", {}).values():
+		if SavedText.display(linked.rationale) == tr("saved_text.metallurgy.assay"): rationale_shown = true
+	check(rationale_shown and panel.study_line.visible and panel.study_line.text.contains("iron in the ore"), "MET1c-2 the claim with its evidence and stage")
+	var stated := false
+	for registered: Dictionary in claim_state.get("predictions", {}).values():
+		if SavedText.display(registered.prediction.statement) == tr("saved_text.metallurgy.prediction").format({"value": "28.0"}): stated = true
+	check(stated, "MET1c-2 the prediction's statement")
 	await met1c_capture("assay-result")
-	# Refusals: the bench's 5 g of coal is below the 500 ℃ assay's scale;
-	# coal is not a crucible charge; an assay without a weighed sample.
+	# 「器具を洗う」: the used glassware comes back.
+	check(int(panel.session.get_state().sets_left) == 8 - 1, "MET1c-2 one glassware set is in use")
+	panel.find_child("AssayClean", true, false).pressed.emit()
+	check(panel.draft.size() == 1 and panel.request_draft().get("ok", false), "MET1c-2 the washing is requested")
+	await met1c_deliver(panel)
+	check(int(panel.session.get_state().sets_left) == 8, "MET1c-2 the glassware is washed and back")
+	# Refusals: an assay step without a weighed sample, a step out of order,
+	# the retort outside its data, 900 C at bench scale, coal in the crucible.
 	panel.add_step("digest")
 	check(not panel.request_draft().get("ok", false) and panel.status.text == tr("metallurgy_panel.refusal.sample_short"), "MET1c a step without a weighed sample is refused")
 	panel.clear_draft()
+	panel.add_step("filter")
+	check(not panel.request_draft().get("ok", false) and panel.status.text == tr("metallurgy_panel.refusal.order"), "MET1c-2 a step out of order is refused")
+	panel.clear_draft()
 	var coal_index := -1
 	for index in sources.item_count:
-		if sources.get_item_text(index) == tr("metallurgy_panel.name.coal"): coal_index = index
+		if sources.get_item_text(index).begins_with(tr("metallurgy_panel.name.coal")): coal_index = index
 	sources.select(coal_index)
 	panel._render_source()
 	panel.grams.value = 5.0
-	check(panel.weigh().get("ok", false), "MET1c the coal is weighed")
+	panel.weigh()
+	check(panel.request_draft().get("ok", false), "MET1c the coal is weighed")
 	await met1c_deliver(panel)
 	check(not panel.carbonize().get("ok", false) and panel.status.text == tr("metallurgy_panel.refusal.retort_range"), "MET1c the retort refuses outside its data")
 	panel.final_temperature.value = 900
 	check(not panel.carbonize().get("ok", false) and panel.status.text == tr("metallurgy_panel.refusal.no_pilot"), "MET1c 900 C at bench scale has no pilot test")
 	check(not panel.fire().get("ok", false) and panel.status.text == tr("metallurgy_panel.refusal.unsupported"), "MET1c coal is not a crucible charge")
 	await met1c_capture("refusal")
-	# UI3: the request is prepared off the main thread; the panel waits.
+	# UI3: the estimate and the request are worked out off the main thread.
 	sandbox.background_compute = true
 	for index in sources.item_count:
-		if sources.get_item_text(index) == tr("metallurgy_panel.name.ore"): sources.select(index)
+		if sources.get_item_text(index).begins_with(tr("metallurgy_panel.name.ore")): sources.select(index)
 	panel._render_source()
 	panel.grams.value = 0.5
-	var begun: Dictionary = panel.weigh()
+	panel.weigh()
+	check(not panel._estimating.is_empty() and not panel.draft_estimate.visible, "MET1c-2 UI3 the estimate is worked out off the main thread")
+	check(await until(func(): return panel._estimating.is_empty()), "MET1c-2 UI3 the estimate arrives")
+	check(panel.draft_estimate.visible and panel.draft_estimate.text.begins_with(tr("research_work.panel.estimate_time").split("%s")[0]), "MET1c-2 UI3 the estimate is shown")
+	var begun: Dictionary = panel.request_draft()
 	check(begun.get("pending", false) and panel._working and (panel.find_child("FireCrucible", true, false) as Button).disabled, "MET1c UI3 the request is prepared off the main thread")
 	check(await until(func(): return not panel._working), "MET1c UI3 the request is made")
 	check(not PanelWork.pending("metallurgy").is_empty() and panel.status.text == panel.pending_line.text, "MET1c UI3 the work waits and the status says when")

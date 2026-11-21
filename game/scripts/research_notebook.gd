@@ -360,7 +360,7 @@ func _render_detail() -> void:
 			add_option(_datum, "%02d %s" % [index + 1, reading_text], {"record": meta.id, "step": index, "datum": {"Measurement": datum_index}})
 		for datum_index in range(report.observations.size()):
 			var observation: Dictionary = report.observations[datum_index]
-			var observed := observation_text(observation.kind)
+			var observed := observation_text(observation.kind, str(observation.get("vessel", "")))
 			details.append(observed)
 			add_option(_datum, "%02d %s" % [index + 1, observed], {"record": meta.id, "step": index, "datum": {"Observation": datum_index}})
 		if report.get("indicator") is Dictionary:
@@ -971,11 +971,14 @@ static func _vessel_or_default(data: Dictionary, field: String) -> String:
 	return vessel_name(str(data[field])) if data.has(field) else str(TranslationServer.translate("research_notebook.operation_text.text_7"))
 
 
-static func observation_text(kind: Variant) -> String:
+static func observation_text(kind: Variant, vessel: String = "") -> String:
 	var name := str(kind)
 	var color := ""
 	if kind is Dictionary and not kind.is_empty():
 		name = str(kind.keys()[0])
+		# MET1c-2: a metallurgy lot seen when weighed: 「%s：%s。%s。」.
+		if name == "LotAppearance" and kind[name] is Dictionary:
+			return lot_appearance_text(vessel_name(vessel), kind[name])
 		if kind[name] is Dictionary and kind[name].has("color"):
 			color = "（" + color_name(str(kind[name].color)) + "）"
 	return str({"WhitePrecipitateFormed": str(TranslationServer.translate("recovery_panel.preheater.observation.white_precipitate")), "NoPrecipitateFormed": str(TranslationServer.translate("recovery_panel.preheater.observation.no_precipitate")), "PungentGasEvolving": str(TranslationServer.translate("research_notebook.observation_text.pungent_gas_evolving")), "GasEvolutionStopped": str(TranslationServer.translate("research_notebook.observation_text.gas_evolution_stopped")), "PrecipitateAppeared": str(TranslationServer.translate("research_notebook.observation_text.precipitate_appeared")), "SolidPresent": str(TranslationServer.translate("research_notebook.observation_text.solid_present")), "Turbid": str(TranslationServer.translate("research_notebook.observation_text.turbid")), "SolidDisappeared": str(TranslationServer.translate("research_notebook.observation_text.solid_disappeared")), "NoVisibleChange": str(TranslationServer.translate("research_notebook.prediction_dialog.text_4")), "SolventLevelFell": str(TranslationServer.translate("research_notebook.observation_text.solvent_level_fell")), "FlameColor": str(TranslationServer.translate("research_notebook.observation_text.flame_color")), "FlameMasked": str(TranslationServer.translate("research_notebook.observation_text.flame_masked")),
@@ -985,8 +988,14 @@ static func observation_text(kind: Variant) -> String:
 		"PrecipitateRemainedInAcid": str(TranslationServer.translate("sulfuric_panel.observation.precipitate_remained")), "ChamberCrystals": str(TranslationServer.translate("sulfuric_panel.water_short"))}.get(name, str(TranslationServer.translate("research_notebook.observation_text.text")))) + color
 
 
+## MET1c-2 「%s：%s。%s。」 (name: colour. what a magnet does.).
+static func lot_appearance_text(name: String, seen: Dictionary) -> String:
+	var magnet := str(TranslationServer.translate("metallurgy_panel.magnetic" if bool(seen.get("magnetic", false)) else "metallurgy_panel.not_magnetic"))
+	return str(TranslationServer.translate("metallurgy_panel.observation")) % [name, color_name(str(seen.get("color", ""))), magnet]
+
+
 static func color_name(color: String) -> String:
-	return str({"White": str(TranslationServer.translate("research_notebook.color_name.white")), "Colorless": str(TranslationServer.translate("research_notebook.color_name.colorless")), "Red": str(TranslationServer.translate("research_notebook.color_name.red")), "Orange": str(TranslationServer.translate("research_notebook.color_name.orange")), "YellowOrange": str(TranslationServer.translate("research_notebook.color_name.yellow_orange")), "Yellow": str(TranslationServer.translate("research_notebook.color_name.yellow")), "Green": str(TranslationServer.translate("research_notebook.color_name.green")), "Blue": str(TranslationServer.translate("research_notebook.color_name.blue")), "RedViolet": str(TranslationServer.translate("research_notebook.color_name.red_violet")), "Violet": str(TranslationServer.translate("research_notebook.color_name.violet")), "OrangeRed": str(TranslationServer.translate("research_notebook.color_name.orange_red"))}.get(color, str(TranslationServer.translate("research_notebook.color_name.text"))))
+	return str({"RedBrown": str(TranslationServer.translate("research_notebook.color_name.red_brown")), "Black": str(TranslationServer.translate("research_notebook.color_name.black")), "Grey": str(TranslationServer.translate("research_notebook.color_name.grey")), "SilverGrey": str(TranslationServer.translate("research_notebook.color_name.silver_grey")),"White": str(TranslationServer.translate("research_notebook.color_name.white")), "Colorless": str(TranslationServer.translate("research_notebook.color_name.colorless")), "Red": str(TranslationServer.translate("research_notebook.color_name.red")), "Orange": str(TranslationServer.translate("research_notebook.color_name.orange")), "YellowOrange": str(TranslationServer.translate("research_notebook.color_name.yellow_orange")), "Yellow": str(TranslationServer.translate("research_notebook.color_name.yellow")), "Green": str(TranslationServer.translate("research_notebook.color_name.green")), "Blue": str(TranslationServer.translate("research_notebook.color_name.blue")), "RedViolet": str(TranslationServer.translate("research_notebook.color_name.red_violet")), "Violet": str(TranslationServer.translate("research_notebook.color_name.violet")), "OrangeRed": str(TranslationServer.translate("research_notebook.color_name.orange_red"))}.get(color, str(TranslationServer.translate("research_notebook.color_name.text"))))
 
 
 ## UI1: a works' daily readout vessel (`factory-2-day-5`, `limestone-factory-…`,
@@ -1040,6 +1049,10 @@ static func metallurgy_vessel(id: String) -> String:
 	var tail := id.get_slice("-", id.get_slice_count("-") - 1)
 	if tail.is_valid_int(): base = id.trim_suffix("-" + tail)
 	match base:
+		# MET1c-2: the lots by their containers' roles (as the panel names them).
+		"met-product": return str(TranslationServer.translate("metallurgy_panel.name.crucible"))
+		"met-residue": return str(TranslationServer.translate("metallurgy_panel.name.pack_residue"))
+		"met-coke": return str(TranslationServer.translate("metallurgy_panel.name.coke"))
 		"met-ammonia": return str(TranslationServer.translate("metallurgy_panel.vessel.ammonia"))
 		"met-hydrochloric-acid": return str(TranslationServer.translate("RUST_LAB_REAGENT_ACID"))
 		"met-wash-water": return str(TranslationServer.translate("RUST_LAB_REAGENT_WATER"))
