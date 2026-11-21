@@ -74,7 +74,11 @@ var iron_limestone: SpinBox
 var iron_hot_c := 200.0
 var iron_ambient_c := 25.0
 var iron_limits: Dictionary = {}
+## MET1d-3.1: 「この場所に高炉を建てる」 (the map's 「施設を建てる」).
+var iron_build_button: Button
 var _iron_ticket := -1
+## Set while the blast input is set for a stage (its range moves the value).
+var _syncing_blast := false
 
 const SALTWORKS_TRADITIONAL := {
 	"solar_fraction": 0.0,
@@ -441,7 +445,7 @@ func _build_iron_controls(parent: Node) -> void:
 	iron_limestone = WorksPanel.value_row(iron_controls, "works.furnace.limestone", "LocationIronLimestone", "%s", 0.0, 2.0, 0.05)
 	iron_limestone.value = WorksPanel.LIMESTONE_DEFAULT
 	iron_blast.value_changed.connect(func(value: float):
-		if stage_key == "after":
+		if stage_key == "after" and not _syncing_blast:
 			iron_hot_c = value
 			schedule_refresh())
 	iron_limestone.value_changed.connect(func(_value): schedule_refresh())
@@ -452,6 +456,8 @@ func _sync_iron_blast() -> void:
 	if iron_blast == null: return
 	var hot := stage_key != "before"
 	iron_blast.editable = hot
+	# Moving the range may move the value: the hot blast is kept as chosen.
+	_syncing_blast = true
 	if hot:
 		iron_blast.min_value = float(iron_limits.get("min_blast_c", 100))
 		iron_blast.max_value = float(iron_limits.get("max_blast_c", 800))
@@ -459,6 +465,7 @@ func _sync_iron_blast() -> void:
 	else:
 		iron_blast.min_value = -50.0
 		iron_blast.set_value_no_signal(roundf(iron_ambient_c))
+	_syncing_blast = false
 
 func iron_conditions() -> Dictionary:
 	return {"fuel": "charcoal" if View.value(route) == "iron_charcoal" else "coke", "limestone_t_per_t": iron_limestone.value, "blast_c": roundi(iron_hot_c)}
@@ -537,6 +544,7 @@ func _sync_route() -> void:
 	if iron_controls != null: iron_controls.visible = iron
 	if soda_controls != null: soda_controls.visible = not special
 	if build_button != null: build_button.visible = not iron
+	if iron_build_button != null: iron_build_button.visible = iron
 	if stage_row != null:
 		for key in stage_buttons: stage_buttons[key].visible = not (lead or sw)
 	if route_filter != null: route_filter.visible = not special
@@ -612,6 +620,9 @@ func _build_details(parent: Node) -> void:
 	selected_title = View.label("", "", true)
 	rows.add_child(selected_title)
 	build_button = View.button(rows, tr("location_study.build_details.button"), request_construction)
+	iron_build_button = View.button(rows, tr("location_study.build_details.iron_button"), request_iron_build)
+	iron_build_button.name = "LocationIronBuild"
+	iron_build_button.visible = false
 	build_button.name = "BuildRegionalFactory"
 	build_button.visible = SandboxWorkspace.active
 	build_button.theme_type_variation = "AccentButton"
@@ -820,6 +831,7 @@ func _set_computing(on: bool) -> void:
 		status.theme_type_variation = "NoteLabel"
 		status.text = tr("location_study.refresh.computing")
 	build_button.disabled = on or selected().is_empty()
+	if iron_build_button != null: iron_build_button.disabled = on or selected().is_empty()
 
 func _accept_comparison(next: Dictionary, started: int) -> void:
 	if not next.get("ok",false):
@@ -898,6 +910,19 @@ func _refresh_saltworks(started: int) -> void:
 	_render_stage()
 	explanation.text = tr("RUST_INDUSTRY_SALTWORKS_BRINE_UNESTIMATED") if bool(stage.get("unestimated", false)) else ""
 	print("location_study: saltworks comparison computed in %d ms" % (Time.get_ticks_msec() - started))
+
+## MET1d-3.1 (design 「MET1d-3 の文言とデザイン」2): 「この場所に高炉を建てる」
+## opens the map's 「施設を建てる」 on the chosen point with 「高炉」 and this
+## comparison's fuel, limestone and blast (研究後: the hot blast and its stove;
+## 研究前: the outside air).
+func request_iron_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not iron_mode(): return {}
+	var request := {"kind": "blast_furnace", "fuel": str(iron_conditions().fuel), "limestone_t_per_t": iron_limestone.value, "stove": stage_key == "after", "blast_c": roundi(iron_hot_c)}
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
 
 ## MET1d-3: start the iron comparison off the main thread (UI3). The
 ## laboratory's carbonized woods count as analysed fuel.
@@ -1020,6 +1045,7 @@ func _render_stage() -> void:
 	map_title.text = tr("location_study.render_stage.map_title_text") % (float(estimate)*100) if estimate != null else ""
 	var item := selected()
 	build_button.disabled = item.is_empty() or computing
+	iron_build_button.disabled = item.is_empty() or computing
 	_render_intakes(item)
 	_render_investment(_intake_quote)
 	_render_recovery_note(stage, item)

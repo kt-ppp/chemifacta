@@ -160,7 +160,14 @@ fn mine_view(m: &Mine, industry: &RegionalIndustry, settings: &MineSettings) -> 
 /// for the metallurgy panel and the warehouse list: key (`mine:<id>`,
 /// MET1d's seam lots `mine:<id>:<seam>` with `seam`, or `cinder`), material
 /// record, kg. No composition.
-fn warehouse_lots_view(industry: &RegionalIndustry, with_works: bool) -> Result<Value, String> {
+fn warehouse_lots_view(
+    industry: &RegionalIndustry,
+    region: &chemifacta_world::Region,
+    with_works: bool,
+) -> Result<Value, String> {
+    // MET1d-3.1 (design 「MET1d-3 の文言とデザイン」5): where each lot lies
+    // (its mine, or the city), for the lots of the same name.
+    let city = industry.warehouse_position(region).ok();
     let kg = |y: &chemifacta_economy::regional::mine::MineYard| {
         y.stock.entries().values().map(|g| g.0 as f64).sum::<f64>() / 1e9
     };
@@ -178,6 +185,10 @@ fn warehouse_lots_view(industry: &RegionalIndustry, with_works: bool) -> Result<
             LotKey::Mine(_) => None,
         };
         let mut row = json!({"key": key.code(), "material": held.lot.material, "kg": kg(held)});
+        if let Some(at) = held.place.or(city) {
+            row["x_m"] = json!(at.x_m);
+            row["z_m"] = json!(at.z_m);
+        }
         if let Some(seam) = seam {
             row["seam"] = json!(seam);
         }
@@ -465,7 +476,7 @@ impl EconomySession {
                     .map(|m| mine_view(m, industry, settings)).collect::<Vec<_>>(),
                 "reassembly_days": OperationSettings::bundled().map_err(err)?.crew_reassembly_days,
                 "warehouse": warehouse_view(industry),
-                "warehouse_lots": warehouse_lots_view(industry, false)?,
+                "warehouse_lots": warehouse_lots_view(industry, state.region(), false)?,
             }))
         })())
     }
@@ -539,7 +550,7 @@ impl EconomySession {
             let planet = self.assembled(&world)?;
             let state = planet.region(n).map_err(crate::planet_view::refusal)?;
             Ok(
-                json!({"ok": true, "region": n, "lots": warehouse_lots_view(state.industry(), true)?}),
+                json!({"ok": true, "region": n, "lots": warehouse_lots_view(state.industry(), state.region(), true)?}),
             )
         })())
     }

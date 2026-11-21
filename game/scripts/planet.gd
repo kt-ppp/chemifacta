@@ -522,6 +522,9 @@ func open_send_dialog(from: int) -> ConfirmationDialog:
 		var text := str(source.label)
 		if int(labels[text]) > 1 and source.get("factory") != null:
 			text += tr("planet.ship.factory_suffix") % int(source.factory)
+		# MET1d-3.1 (design 「MET1d-3 の文言とデザイン」5): a lot by its place.
+		elif int(labels[text]) > 1 and source.has("x_m"):
+			text = tr("works.lot_place") % [text, "%.2f" % (float(source.x_m) / 1000.0), "%.2f" % (float(source.z_m) / 1000.0)]
 		cargo.add_item(text)
 		cargo.set_item_metadata(cargo.item_count - 1, source)
 	var amount := SpinBox.new()

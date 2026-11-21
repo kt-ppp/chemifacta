@@ -211,7 +211,11 @@ fn source_label(source: &ShipmentSource, cargo: &str) -> &'static str {
     cargo_label(cargo)
 }
 
-fn source_rows(industry: &RegionalIndustry) -> Result<Vec<Value>, String> {
+fn source_rows(
+    industry: &RegionalIndustry,
+    region: &chemifacta_world::Region,
+) -> Result<Vec<Value>, String> {
+    let city = industry.warehouse_position(region).ok();
     shipment_sources(industry)?
         .into_iter()
         .map(|(source, cargo, total)| {
@@ -223,11 +227,21 @@ fn source_rows(industry: &RegionalIndustry) -> Result<Vec<Value>, String> {
                 | ShipmentSource::DepotLot { .. }
                 | ShipmentSource::WorksItem { .. } => None,
             };
-            Ok(json!({
+            let mut row = json!({
                 "source": serde_json::to_string(&source).map_err(|e| e.to_string())?,
                 "cargo": cargo, "label": source_label(&source, &cargo), "factory": factory,
                 "kg": kg(total),
-            }))
+            });
+            // MET1d-3.1 (design 「MET1d-3 の文言とデザイン」5): where a lot lies.
+            if let ShipmentSource::DepotLot { key } = &source
+                && let Some(k) = chemifacta_economy::regional::works::LotKey::from_code(key)
+                && let Some(y) = industry.warehouse_lot(&k)
+                && let Some(at) = y.place.or(city)
+            {
+                row["x_m"] = json!(at.x_m);
+                row["z_m"] = json!(at.z_m);
+            }
+            Ok(row)
         })
         .collect()
 }
@@ -301,7 +315,7 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
         let (warehouse, sources) = match world.regions().get(&n) {
             Some(state) => (
                 warehouse_rows(state.industry())?,
-                source_rows(state.industry())?,
+                source_rows(state.industry(), state.region())?,
             ),
             None => (Vec::new(), Vec::new()),
         };

@@ -1084,13 +1084,20 @@ func hills_furnace() -> void:
 	sell.pressed.emit()
 	for index in range(6): await process_frame
 	var dialog := inventory.find_child("PigIronSaleConfirmation", true, false) as ConfirmationDialog
-	if check(dialog != null and dialog.dialog_text == tr("works.pig_iron.sell_dialog") % [Bar.mass_text(float(quote.mass_kg)), region.city_name(3), Bar.grouped(str(int(quote.amount))), str(snappedf(float(quote.price_per_kg), 0.001)).trim_suffix(".0")], "MET1d-2 the pig iron sale's confirmation " + (dialog.dialog_text if dialog != null else "")):
+	if check(dialog != null and _text_of(dialog, "PigIronSaleText") == tr("works.pig_iron.sell_dialog") % [Bar.mass_text(float(quote.mass_kg)), region.city_name(3), Bar.grouped(str(int(quote.amount))), str(snappedf(float(quote.price_per_kg), 0.001)).trim_suffix(".0")], "MET1d-2 the pig iron sale's confirmation " + (_text_of(dialog, "PigIronSaleText") if dialog != null else "")):
+		# MET1d-3.1 (design 「MET1d-3 の文言とデザイン」3): the freight from the
+		# furnace to the city, out of the receipt.
+		var freight := int(quote.get("freight_silver", 0))
+		var freight_line := dialog.find_child("PigIronSaleFreight", true, false) as Label
+		check(freight > 0 and freight_line != null and freight_line.text == tr("works.pig_iron.sell_freight") % Bar.grouped(str(freight)) and freight_line.theme_type_variation == "MutedLabel", "MET1d-3.1 the freight line of the sale " + (freight_line.text if freight_line != null else ""))
 		if not output.is_empty():
 			await RenderingServer.frame_post_draw
 			check(root.get_texture().get_image().save_png(output.path_join("met1d2-sale.png")) == OK, "save met1d2-sale.png")
+		var funds_before := float(sandbox.state().funds)
 		dialog.confirmed.emit()
 		for index in range(6): await process_frame
 		check(inventory.find_child("WarehouseWorks_pig_iron", true, false) == null and inventory.status.text == tr("regional_inventory.refresh.status_text") % [tr("works.item.pig_iron"), Bar.mass_text(float(quote.mass_kg)), Bar.money(int(quote.amount))], "MET1d-2 the pig iron is sold " + inventory.status.text)
+		check(is_equal_approx(float(sandbox.state().funds), funds_before + float(quote.amount) - float(freight)), "MET1d-3.1 the receipt less the freight")
 	# MET1d-2b 「スラグを処分する（%s 銀）」 under the warehouse's slag row.
 	var slag_silver := int(read.get("slag_disposal_silver", 0))
 	var dispose_slag := inventory.find_child("WarehouseDispose_slag", true, false) as Button
@@ -1142,6 +1149,7 @@ func iron_unestimated() -> void:
 	for index in range(6): await process_frame
 	check(view.notice.text == tr("location_study.build_ui.notice_iron"), "MET1d-3 the unit note (pig iron)")
 	check(view.iron_controls.visible and not view.soda_controls.visible and not view.build_button.visible, "MET1d-3 the iron conditions, no soda controls, no build button")
+	check(view.iron_build_button.visible and view.iron_build_button.text == tr("location_study.build_details.iron_button"), "MET1d-3.1 the furnace's build button")
 	var blast_text: PackedStringArray = tr("works.furnace.blast").split("%d")
 	var limestone_text: PackedStringArray = tr("works.furnace.limestone").split("%s")
 	check((view.iron_blast.get_parent().get_parent().get_child(0) as Label).text == blast_text[0].strip_edges() and view.iron_blast.suffix == blast_text[1].strip_edges(), "MET1d-3 the blast temperature input")
@@ -1192,6 +1200,24 @@ func hills_location() -> void:
 	item = view.selected()
 	check(item.has("total_cost_per_t") and view.flow_details.text.contains(tr("works.item.charcoal")), "MET1d-3 the hills' charcoal (the kiln carbonized its wood)")
 	await capture(view.recovery_note, "met1d3-location-charcoal.png")
+	# MET1d-3.1 (design 「MET1d-3 の文言とデザイン」2): 「この場所に高炉を建てる」
+	# opens the map's 「施設を建てる」 on the point with the conditions.
+	var chosen: Dictionary = view.selected()
+	view.iron_build_button.pressed.emit()
+	for index in range(12): await process_frame
+	var map_view: Control = current_scene
+	var works: VBoxContainer = map_view.get("works_panel") if map_view != null else null
+	if check(works != null and works.visible, "MET1d-3.1 the map's build section opens"):
+		check(region.selected == Vector2(float(chosen.x_m), float(chosen.z_m)), "MET1d-3.1 at the candidate's point")
+		check(works.current_kind() == "blast_furnace" and str(works.furnace.fuel.get_item_metadata(works.furnace.fuel.selected)) == "charcoal" and works.furnace.limestone.value == 1.0, "MET1d-3.1 the furnace with the comparison's fuel and limestone")
+		check(works.furnace.stove.button_pressed and works.furnace.blast.editable and works.furnace.blast.value == 200.0, "MET1d-3.1 after research: the hot blast with its stove (200 C kept after before) %s %s %s" % [works.furnace.stove.button_pressed, works.furnace.blast.editable, works.furnace.blast.value])
+		check(region.pending_works.is_empty(), "MET1d-3.1 the request is taken once")
+		await capture(works.build_button, "met1d3-build-from-study.png")
+	# MET1d-3.1 (design 5): lots of one name with their places.
+	var inventory_script: GDScript = load("res://scripts/regional_inventory.gd")
+	var lots := [{"key": "mine:1", "material": "material.hematite_ore", "kg": 1.0, "x_m": 21250, "z_m": 7500}, {"key": "received:3:mine:2", "material": "material.hematite_ore", "kg": 2.0, "x_m": 20000, "z_m": 30000}, {"key": "mine:3", "material": "material.limestone_ore", "kg": 1.0, "x_m": 28250, "z_m": 25500}]
+	var named: Array = inventory_script.lot_names_with_places(lots)
+	check(named[0] == tr("works.lot_place") % [tr("metallurgy_panel.name.ore"), "21.25", "7.50"] and named[1] == tr("works.lot_place") % [tr("metallurgy_panel.name.ore"), "20.00", "30.00"] and named[2] == tr("metallurgy_panel.name.limestone_ore"), "MET1d-3.1 lots of the same name with their places " + str(named))
 	# MET1d-3 (decision 2): the warehouse's lots and fuel go to other regions.
 	var planet: Dictionary = sandbox.planet_state()
 	var hills := W2.region(planet, 3)

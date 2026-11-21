@@ -336,6 +336,19 @@ func requote() -> void:
 	_render_quote()
 
 
+## MET1d-3.1 (design 「MET1d-3 の文言とデザイン」2): choose 「高炉」 with the
+## location comparison's fuel, limestone and blast (a hot blast with its
+## stove), then estimate.
+func apply_request(request: Dictionary) -> void:
+	View.choose(kind_choice, str(request.get("kind", "blast_furnace")))
+	View.choose(furnace.fuel, str(request.get("fuel", "coke")))
+	(furnace.limestone as SpinBox).set_value_no_signal(float(request.get("limestone_t_per_t", LIMESTONE_DEFAULT)))
+	var stove := bool(request.get("stove", false))
+	(furnace.stove as CheckBox).set_pressed_no_signal(stove)
+	show_blast(furnace, stove, float(site.get("ambient_c", 0.0)), site.get("furnace_limits", {}), request.get("blast_c") if stove else null)
+	_render()
+	requote()
+
 ## The furnace form's arguments: fuel, limestone (t per t of ore), stove,
 ## blast temperature (-1 without a stove).
 func _furnace_args() -> Array:

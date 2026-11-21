@@ -1180,8 +1180,10 @@ impl World {
     }
     /// MET1d-2: sell the region's pig iron at its city (paid on arrival).
     /// MET1d-3 (Q1 B): the freight from the places it lies at to the city
-    /// is paid now (ledger 「輸送」); the days on the road are not counted
-    /// [simplification].
+    /// is paid (ledger 「輸送」); the days on the road are not counted
+    /// [simplification]. MET1d-3.1 (design 「MET1d-3 の文言とデザイン」3,
+    /// 「都市までの運賃 %s 銀（代金から引きます）」): the freight is booked
+    /// after the sale's receipt, out of it.
     pub fn sell_pig_iron(
         &mut self,
         number: RegionNumber,
@@ -1189,6 +1191,7 @@ impl World {
         self.with_region(number, |region, industry, economy| {
             let kg = industry.pig_iron_kg()?;
             let freight = industry.pig_iron_sale_freight(region)?;
+            let sale = economy.sell_pig_iron_in(number, kg, 0)?;
             if freight > 0 {
                 economy.expense_in(
                     LedgerCategory::Transport,
@@ -1197,7 +1200,6 @@ impl World {
                     ledger_region(number),
                 )?;
             }
-            let sale = economy.sell_pig_iron_in(number, kg, 0)?;
             industry.take_pig_iron_for_sale()?;
             Ok(sale)
         })

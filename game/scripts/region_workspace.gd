@@ -14,6 +14,10 @@ var selected := DEFAULT_SELECTED
 var region := 1
 var view: WorldSession
 var _selected_by_region: Dictionary = {}
+## MET1d-3.1 (design 「MET1d-3 の文言とデザイン」2): 「この場所に高炉を建てる」
+## of the location comparison: the map's 「施設を建てる」 opens on the point with
+## 「高炉」 and the comparison's conditions. Taken once by the map; never saved.
+var pending_works: Dictionary = {}
 
 func ensure_data() -> Dictionary:
 	if session == null:

@@ -56,6 +56,13 @@ func _ready() -> void:
 	SandboxWorkspace.changed.connect(_sandbox_changed)
 	set_display(show_map)
 	refresh()
+	# MET1d-3.1: 「この場所に高炉を建てる」 of the location comparison.
+	if show_map and not RegionWorkspace.pending_works.is_empty():
+		var request: Dictionary = RegionWorkspace.pending_works
+		RegionWorkspace.pending_works = {}
+		set_mode("resources")
+		select_position(RegionWorkspace.selected)
+		works_panel.apply_request(request)
 
 func _build_ui() -> void:
 	var margin := MarginContainer.new()
