@@ -68,6 +68,9 @@ impl ExportSettings {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ExportView {
     pub component: String,
+    /// The remote market's price now: the merchant's reference price, or
+    /// under ECON1b model A its marginal price after today's supply of every
+    /// port.
     pub remote_price_per_kg: f64,
     pub remote_freight_per_kg: f64,
     pub merchant_margin_per_kg: f64,
@@ -76,6 +79,10 @@ pub struct ExportView {
     pub committed_this_month_kg: f64,
     pub remaining_kg: f64,
     pub month_start_day: u64,
+    /// ECON1b model A: what every port's merchant sold to the shared remote
+    /// market today (kg of the pure component). Absent: P7.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote_supplied_today_kg: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -97,31 +104,92 @@ impl ExportState {
     }
 }
 
-fn product_views(state: &ExportState, month_start_day: u64) -> Vec<ExportView> {
+/// One merchant product's view: the price now at the remote market (P7: the
+/// fixed reference price, the same expression as before ECON1b).
+fn product_view(data: &SaveData, p: &ExportProduct, used: f64, month_start_day: u64) -> ExportView {
+    let remote = crate::market::remote_view(data, &p.component);
+    let (remote_price_per_kg, export_price_per_kg) = match &remote {
+        Some(r) => {
+            let price = p.remote_price_per_kg * r.price_coefficient;
+            (
+                price,
+                price - p.remote_freight_per_kg - p.merchant_margin_per_kg,
+            )
+        }
+        None => (p.remote_price_per_kg, p.price_per_kg()),
+    };
+    ExportView {
+        component: p.component.clone(),
+        remote_price_per_kg,
+        remote_freight_per_kg: p.remote_freight_per_kg,
+        merchant_margin_per_kg: p.merchant_margin_per_kg,
+        export_price_per_kg,
+        monthly_cap_kg: p.monthly_cap_kg,
+        committed_this_month_kg: used,
+        remaining_kg: (p.monthly_cap_kg - used).max(0.0),
+        month_start_day,
+        remote_supplied_today_kg: remote.map(|r| r.supplied_today_kg),
+    }
+}
+
+fn product_views(data: &SaveData, state: &ExportState, month_start_day: u64) -> Vec<ExportView> {
     state
         .settings
         .products
         .iter()
         .map(|p| {
             let used = state.committed.get(&p.component).copied().unwrap_or(0.0);
-            ExportView {
-                component: p.component.clone(),
-                remote_price_per_kg: p.remote_price_per_kg,
-                remote_freight_per_kg: p.remote_freight_per_kg,
-                merchant_margin_per_kg: p.merchant_margin_per_kg,
-                export_price_per_kg: p.price_per_kg(),
-                monthly_cap_kg: p.monthly_cap_kg,
-                committed_this_month_kg: used,
-                remaining_kg: (p.monthly_cap_kg - used).max(0.0),
-                month_start_day,
-            }
+            product_view(data, p, used, month_start_day)
         })
         .collect()
+}
+
+/// The merchant's mean price per kg for a lot of `quantity` kg (`product`:
+/// the merchant's terms). P7: the fixed price. Model A: the mean remote
+/// price over the lot after today's sales of every port, less freight and
+/// margin; refused when the remote price at the lot's end no longer covers
+/// them (the merchant would buy that part at a loss).
+pub(crate) fn lot_price(
+    data: &SaveData,
+    product: &ExportProduct,
+    quantity: f64,
+) -> Result<f64, EconomyError> {
+    let Some((mean, end)) = crate::market::remote_lot(data, &product.component, quantity)? else {
+        return Ok(product.price_per_kg());
+    };
+    let costs = product.remote_freight_per_kg + product.merchant_margin_per_kg;
+    let last = product.remote_price_per_kg * end - costs;
+    if last <= 0.0 {
+        return Err(EconomyError::ExportNotBought {
+            component: product.component.clone(),
+            export_price_per_kg: last,
+        });
+    }
+    Ok(product.remote_price_per_kg * mean - costs)
+}
+
+/// The merchant's terms for `component` (region None: the founding region's
+/// merchant, captured or bundled; Some: a city's).
+pub(crate) fn product(
+    data: &SaveData,
+    region: Option<u32>,
+    component: &str,
+) -> Result<ExportProduct, EconomyError> {
+    let settings = match region {
+        None => settings(data),
+        Some(n) => crate::market::city(data, n)?.exports.settings.clone(),
+    };
+    settings
+        .products
+        .into_iter()
+        .find(|p| p.component == component)
+        .ok_or_else(|| EconomyError::UnknownPrice(component.into()))
 }
 
 /// The merchant of `region`'s city (W3); capacity is that city's own.
 pub(crate) fn city_views(data: &SaveData, region: u32) -> Result<Vec<ExportView>, EconomyError> {
     Ok(product_views(
+        data,
         &crate::market::city(data, region)?.exports,
         month_start(data),
     ))
@@ -152,7 +220,7 @@ pub(crate) fn city_reserve(
         .get_mut(&region)
         .ok_or_else(|| EconomyError::Invalid(format!("no city market in region {region}")))?;
     *city.exports.committed.entry(component.into()).or_default() += quantity;
-    Ok(())
+    crate::market::record_remote(data, component, quantity)
 }
 
 pub(crate) fn settings(data: &SaveData) -> ExportSettings {
@@ -179,17 +247,7 @@ pub(crate) fn views(data: &SaveData) -> Vec<ExportView> {
                 .and_then(|s| s.committed.get(&p.component))
                 .copied()
                 .unwrap_or(0.0);
-            ExportView {
-                component: p.component.clone(),
-                remote_price_per_kg: p.remote_price_per_kg,
-                remote_freight_per_kg: p.remote_freight_per_kg,
-                merchant_margin_per_kg: p.merchant_margin_per_kg,
-                export_price_per_kg: p.price_per_kg(),
-                monthly_cap_kg: p.monthly_cap_kg,
-                committed_this_month_kg: used,
-                remaining_kg: (p.monthly_cap_kg - used).max(0.0),
-                month_start_day: month_start(data),
-            }
+            product_view(data, p, used, month_start(data))
         })
         .collect()
 }
@@ -240,7 +298,7 @@ pub(crate) fn reserve(
         .as_mut()
         .expect("export settings captured by command");
     *state.committed.entry(component.into()).or_default() += quantity;
-    Ok(())
+    crate::market::record_remote(data, component, quantity)
 }
 
 pub(crate) fn check_capacity(v: &ExportView, quantity: f64) -> Result<(), EconomyError> {

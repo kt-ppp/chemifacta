@@ -61,6 +61,9 @@ fn legacy(count: usize, days: u64) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
     let mut region = Region::load_json(&fixture("world", count)).unwrap();
     let mut runtime = RegionalIndustry::load_json(&fixture("runtime", count), &region).unwrap();
     let mut account: Economy = serde_json::from_slice(&fixture("economy", count)).unwrap();
+    // ECON1b: the planet's first day starts the soda-ash model in a save
+    // that began with P7, before the day's region work.
+    assert!(account.ensure_residual_market().unwrap());
     for _ in 0..days {
         runtime.advance_day(&mut region, &mut account).unwrap();
         assert!(runtime.conservation_audit(&region).unwrap().balanced);

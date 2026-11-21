@@ -596,7 +596,10 @@ func far_regions() -> void:
 ## dispatch, in-transit save and restore, settlement, wording and ledger).
 func port_merchant_sale(inventory: Node) -> bool:
 	var merchant: Dictionary = sandbox.quote_sale("Na2CO3", true)
-	check(merchant.get("ok", false) and is_equal_approx(float(merchant.base_price_per_kg), 68.54), "merchant quote at 68.54 silver/kg")
+	# ECON1b: the lot's mean remote price at the shared remote market, below
+	# the first kilogram's 68.54 (70.74 - 1.2 - 1).
+	check(is_equal_approx(float(W3.merchant(sandbox.regional_state(2)).export_price_per_kg), 68.54), "port merchant's first kilogram at 68.54 silver/kg")
+	check(merchant.get("ok", false) and float(merchant.base_price_per_kg) > 0.0 and float(merchant.base_price_per_kg) < 68.54, "merchant quote: the lot's mean remote price, below 68.54 silver/kg")
 	inventory.refresh()
 	var button := inventory.find_child("WarehouseExport_Na2CO3", true, false) as Button
 	if not check(button != null and not button.disabled and button.text == tr("regional_inventory.refresh.button_2"), "port export merchant action"): return false
@@ -606,7 +609,7 @@ func port_merchant_sale(inventory: Node) -> bool:
 	for index in range(2): await process_frame
 	var export_dialog := inventory.find_child("WarehouseExportConfirmation", true, false) as ConfirmationDialog
 	if not check(export_dialog != null, "export confirmation"): return false
-	check(export_dialog.dialog_text == tr("regional_inventory.sell_export.dialog_dialog_text") % [inventory.Formula.format_formula("Na2CO3", 0), inventory.quantity(float(merchant.mass_kg.value)), "68.54"], "merchant wording at 68.54 silver/kg")
+	check(export_dialog.dialog_text == tr("regional_inventory.sell_export.dialog_dialog_text") % [inventory.Formula.format_formula("Na2CO3", 0), inventory.quantity(float(merchant.mass_kg.value)), inventory.export_price_text(float(merchant.base_price_per_kg))], "merchant wording at the lot's price")
 	check(float(merchant.base_price_per_kg) < 70.74 and int(sandbox.state().funds) == money and W3.warehouse_kg(sandbox, 2) == mass, "lower export price and read-only confirmation")
 	await shot("export-confirmation", "sx1")
 	export_dialog.confirmed.emit()

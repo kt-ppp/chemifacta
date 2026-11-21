@@ -3182,6 +3182,9 @@ fn audit(args: &Args) {
 
     let mut daily_cats: Vec<[i64; 14]> = Vec::new();
     let mut cash_series: Vec<i64> = Vec::new();
+    // ECON1b: the planet day of every cash value, and the first soda works.
+    let mut day_series: Vec<u64> = Vec::new();
+    let mut first_soda: Option<(u64, usize)> = None;
     let mut loan_left_series: Vec<u64> = Vec::new();
     let mut arrears_series: Vec<u64> = Vec::new();
     let mut paid_off_day: Option<u64> = None;
@@ -3455,6 +3458,7 @@ fn audit(args: &Args) {
                     println!(
                         "# day {today}: build Soda#{id}({route:?}) R{region} {site} f={factor} cost+lines={spent} real_cash {real_before}->{real_after} prod={daily_product_kg:.1} kg/d",
                     );
+                    first_soda.get_or_insert((today, cash_series.len()));
                     factories.push(AuditFactory {
                         region: *region,
                         id,
@@ -3660,6 +3664,7 @@ fn audit(args: &Args) {
         }
         daily_cats.push(row);
         cash_series.push(view.funds as i64 - capital as i64);
+        day_series.push(today);
         let lp: u64 = view.loans.iter().map(|l| l.remaining_principal).sum();
         loan_left_series.push(lp);
         arrears_series.push(view.arrears_total);
@@ -3744,6 +3749,24 @@ fn audit(args: &Args) {
         );
     }
 
+    // ECON1b: the first soda works' day and the lowest cash from that day on.
+    if let Some((day, index)) = first_soda {
+        let (low_index, low) = cash_series[index..]
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, v)| **v)
+            .map(|(i, v)| (index + i, *v))
+            .unwrap();
+        let avg_export = if soda_export_kg > 0.0 {
+            soda_export_silver as f64 / soda_export_kg
+        } else {
+            0.0
+        };
+        println!(
+            "SODA_SUMMARY,{scenario},first_soda_day={day},min_cash_from_soda={low},min_day_from_soda={},avg_soda_market={avg_soda_market_p:.4},avg_soda_export={avg_export:.4}",
+            day_series[low_index]
+        );
+    }
     println!(
         "SCENARIO_HEADER,scenario,days,real_affordable,min_real_cash_after_build,cash_d1,cash_d30,cash_d90,cash_d180,cash_d365,cash_d540,cash_d730,cash_end,min_cash,min_day,first_negative,loan_borrowed,loan_principal_paid,loan_interest_paid,loan_principal_left,arrears_left,loan_paid_off_day,market_silver,export_silver,orders_silver,build_silver,materials_silver,wages_silver,reagent_silver,survey_silver,freight_silver,disposal_silver,upkeep_silver,soda_prod_kg,soda_market_kg,soda_market_silver,soda_export_kg,soda_export_silver,salt_market_kg,salt_market_silver,acid_market_kg,acid_market_silver,avg_soda_market_price,r1_soda_marginal_end,r2_soda_marginal_end"
     );

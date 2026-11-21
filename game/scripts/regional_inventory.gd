@@ -270,6 +270,12 @@ func _merchant_refuses(state: Dictionary, component: String) -> bool:
 			return float(item.get("export_price_per_kg", 0.0)) <= 0.0
 	return false
 
+## ECON1b: the merchant's price of a lot is the mean remote price over the
+## lot, so it is shown to 0.001 silver (the reference prices 59.714 and 68.54
+## read as before).
+static func export_price_text(price: float) -> String:
+	return str(snappedf(price, 0.001)).trim_suffix(".0")
+
 func not_bought_text(component: String) -> String:
 	return tr("RUST_ECONOMY_ERROR_EXPORT_NOT_BOUGHT") % [RegionWorkspace.city_name(shown_region()), Formula.format_formula(component, 0)]
 
@@ -284,7 +290,7 @@ func sell_export(component: String) -> Dictionary:
 	dialog.title = tr("regional_inventory.refresh.button_2")
 	dialog.dialog_autowrap = true
 	dialog.max_size = Vector2i(760, 480)
-	dialog.dialog_text = tr("regional_inventory.sell_export.dialog_dialog_text") % [Formula.format_formula(str(quote.component), 0), quantity(float(quote.mass_kg.value)), str(float(quote.base_price_per_kg)).trim_suffix(".0")]
+	dialog.dialog_text = tr("regional_inventory.sell_export.dialog_dialog_text") % [Formula.format_formula(str(quote.component), 0), quantity(float(quote.mass_kg.value)), export_price_text(float(quote.base_price_per_kg))]
 	dialog.get_ok_button().text = tr("regional_inventory.refresh.button_2")
 	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
 	View.style_dialog(dialog, preload("res://themes/instrument.tres"))

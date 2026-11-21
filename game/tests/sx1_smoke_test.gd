@@ -143,10 +143,16 @@ func run() -> void:
 	var ledger := JSON.stringify(sandbox.state().ledger)
 	var merchant_month := JSON.stringify(sandbox.state().exports)
 	var quote: Dictionary = inventory.sell_export("Na2CO3")
-	if not check(quote.get("ok", false) and is_equal_approx(float(quote.base_price_per_kg), 70.74 - 10.026 - 1.0), "export quote at 59.714 silver/kg"): return
+	# ECON1b: the lot is paid the mean remote price over its own quantity at
+	# the remote market every port shares, below the first kilogram's 59.714.
+	var first_kg := 0.0
+	for item: Dictionary in sandbox.state().get("exports", []):
+		if str(item.get("component", "")) == "Na2CO3": first_kg = float(item.export_price_per_kg)
+	check(is_equal_approx(first_kg, 70.74 - 10.026 - 1.0), "merchant's first kilogram at 59.714 silver/kg")
+	if not check(quote.get("ok", false) and float(quote.base_price_per_kg) > 0.0 and float(quote.base_price_per_kg) < 70.74 - 10.026 - 1.0, "export quote: the lot's mean remote price, below 59.714 silver/kg"): return
 	var export_dialog := inventory.find_child("WarehouseExportConfirmation", true, false) as ConfirmationDialog
 	if not check(export_dialog != null, "export confirmation"): return
-	check(export_dialog.dialog_text == tr("regional_inventory.sell_export.dialog_dialog_text") % [inventory.Formula.format_formula("Na2CO3", 0), inventory.quantity(float(quote.mass_kg.value)), "59.714"], "merchant wording at 59.714 silver/kg")
+	check(export_dialog.dialog_text == tr("regional_inventory.sell_export.dialog_dialog_text") % [inventory.Formula.format_formula("Na2CO3", 0), inventory.quantity(float(quote.mass_kg.value)), inventory.export_price_text(float(quote.base_price_per_kg))], "merchant wording at the lot's price")
 	check(int(sandbox.state().funds) == money and Fixture.warehouse_mass(sandbox) == mass, "read-only quote before confirming")
 	check(JSON.stringify(sandbox.state().ledger) == ledger and JSON.stringify(sandbox.state().exports) == merchant_month, "quote changes no ledger and no merchant month")
 	export_dialog.canceled.emit()

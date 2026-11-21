@@ -56,22 +56,38 @@ fn price_is_remote_less_freight_and_margin_without_regional_price_pressure() {
         Err(EconomyError::ExportNotBought { .. })
     ));
     assert_eq!(serde_json::to_vec(&e).unwrap(), before);
-    // A port city's merchant buys at 70.74 - 1.2 - 1.
+    // A port city's merchant buys at 70.74 - 1.2 - 1 before any export today.
     e.set_export_settings(port_merchant()).unwrap();
     let v = e.export_view().remove(0);
     assert!((v.export_price_per_kg - (70.74 - 1.2 - 1.0)).abs() < 1e-12);
+    assert_eq!(v.remote_supplied_today_kg, Some(0.0));
+    // ECON1b: the lot is paid the mean remote price over its own quantity at
+    // the shared remote market, a little below the first kilogram's.
     let q = e.export_quote("Na2CO3", &lot).unwrap();
-    assert_eq!(q.base_price_per_kg, v.export_price_per_kg);
+    assert!(
+        q.base_price_per_kg < v.export_price_per_kg
+            && q.base_price_per_kg > v.export_price_per_kg - 1.0,
+        "{q:?}"
+    );
     assert_eq!(q.demand_price_coefficient, 1.0);
     assert_eq!(
         q.amount,
-        (v.export_price_per_kg * q.mass_kg.value * q.quality_coefficient).floor() as u64
+        (q.base_price_per_kg * q.mass_kg.value * q.quality_coefficient).floor() as u64
     );
     let local = e.market_view();
     e.sell_to_export_with_transport_days("Na2CO3", &lot, 2)
         .unwrap();
+    // The city's own market is not the remote one.
     assert_eq!(e.market_view(), local);
-    assert_eq!(e.export_quote("Na2CO3", &lot).unwrap(), q);
+    // The remote market took the lot: the next lot of the day is paid less,
+    // and the next day starts from the reference price again.
+    let quantity = q.mass_kg.value * q.quality_coefficient;
+    let after = e.export_view().remove(0);
+    assert_eq!(after.remote_supplied_today_kg, Some(quantity));
+    assert!(after.remote_price_per_kg < 70.74);
+    assert!(e.export_quote("Na2CO3", &lot).unwrap().base_price_per_kg < q.base_price_per_kg);
+    e.advance_day(0).unwrap();
+    assert!((e.export_view()[0].export_price_per_kg - (70.74 - 1.2 - 1.0)).abs() < 1e-12);
 }
 
 #[test]
@@ -148,7 +164,10 @@ fn configurable_assumptions_preserve_committed_cap_and_pending_price() {
     settings.products[0].remote_freight_per_kg = 3.0;
     e.set_export_settings(settings.clone()).unwrap();
     assert_eq!(e.export_view()[0].committed_this_month_kg, used);
-    assert!((e.export_view()[0].export_price_per_kg - (70.74 - 3.0 - 1.0)).abs() < 1e-12);
+    // ECON1b: the remote price after today's lot, less the new freight.
+    let v = e.export_view().remove(0);
+    assert!(v.remote_price_per_kg < 70.74);
+    assert!((v.export_price_per_kg - (v.remote_price_per_kg - 3.0 - 1.0)).abs() < 1e-12);
     settings.products[0].monthly_cap_kg = used / 2.0;
     let before = serde_json::to_vec(&e).unwrap();
     assert!(e.set_export_settings(settings).is_err());

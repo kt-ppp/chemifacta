@@ -3,8 +3,8 @@
   "economy": "legacy archive schema2",
   "parts": {
     "planet": [
-      24604694,
-      "ba0368b252c10f41082ca5c2c4cd653c380d6b08dffecded6c680797de9ba916"
+      24605604,
+      "076c6267a01eccbf814b897404fdc3905bb0c2bf22535f7f21c79f5f33a997a4"
     ],
     "planet.config": [
       6197,
@@ -75,16 +75,16 @@
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ],
     "planet.economy": [
-      1715854,
-      "2a99a459257484e2f72532c9b22bb2e641ee48ca26b31b2f4b5f3202393bd0d1"
+      1716764,
+      "b4da9d6fc3853b629d627402445fa5c854a62993166b88bad07edcbb5c26483f"
     ],
     "planet.economy.commands": [
       812322,
       "769a2518388a4a29f8601212dbf0b1b910c415c2087cfd2b160ab102cb423d16"
     ],
     "planet.economy.config": [
-      1855,
-      "0d569c1b56c80b97d82d41fa818e3faf67a2b54f5314abc2be1ac173be6e7a08"
+      2037,
+      "13e7be1d6263c7e1e2e9fd3663620f9cd3d894a8261719ec75da055e808512fd"
     ],
     "planet.economy.config.days_per_month": [
       2,
@@ -99,8 +99,8 @@
       "ad57366865126e55649ecb23ae1d48887544976efea46a48eb5d85a6eeb4d306"
     ],
     "planet.economy.config.market": [
-      329,
-      "4f3a654735a1f44fd666e1e85eaff7b9fd3324ccedb0c6501b532a1f06cd41c9"
+      511,
+      "a6141f0dd1881cf6c236a9409b90b8bfc7d1fefae33fee2660abc5a42ba65a87"
     ],
     "planet.economy.config.market.days_per_year": [
       3,
@@ -129,6 +129,34 @@
     "planet.economy.config.market.products": [
       144,
       "33271fb980eb3165e84ba4ea53bd9d5639d5cf2fa97f05b5e9ce30c12bbc21cd"
+    ],
+    "planet.economy.config.market.residual": [
+      170,
+      "a6ceccaee9db1d5102a07982b98bedaf6ca63e01058357f01c35ed45898f76ab"
+    ],
+    "planet.economy.config.market.residual.component": [
+      8,
+      "b614832083ee302e1b8bac4b9d4a520dab80432cc83f18d61580e85c735eec46"
+    ],
+    "planet.economy.config.market.residual.elasticity": [
+      3,
+      "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84"
+    ],
+    "planet.economy.config.market.residual.incumbent_capacity_ratio": [
+      3,
+      "d84bdb34d4eeef4034d77e5403f850e35bc4a51b1143e3a83510e1aaad839748"
+    ],
+    "planet.economy.config.market.residual.incumbent_cost_high_ratio": [
+      3,
+      "1a948f1b4374f4e3f02501c7feb43784021718a93c1ed5f9f19adf357bb2d20e"
+    ],
+    "planet.economy.config.market.residual.incumbent_cost_low_ratio": [
+      3,
+      "b4af4e0d40391d3a00179d935c63b7e15ba8cd3dfa29f218dedc270bd3eb3e79"
+    ],
+    "planet.economy.config.market.residual.remote_demand_kg_per_year": [
+      8,
+      "31169cc3c218ea1fd41d6448d2db756c34114d359390fef922d60118b4cc30dc"
     ],
     "planet.economy.config.market.steady_reference_price": [
       4,
@@ -179,8 +207,8 @@
       "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918"
     ],
     "planet.economy.state": [
-      900540,
-      "eb67d1b7e95fd13fe9d5d08f01d3ac512b93e82e27665eed77a6b1760eb501ba"
+      901268,
+      "642ed87991c0b92fe7a3c5ceb962d772bcf99671a25180d8ff364e8a11c83b2c"
     ],
     "planet.economy.state.cities": [
       3880,
@@ -679,12 +707,148 @@
       "9c65791010b2672016fdc2b8015fe54d5042ededa135511bcc24395b0db215ea"
     ],
     "planet.economy.state.market": [
-      172,
-      "a9f668de2f6308fac4006441c9661e75a7666ff543db4e099cf96dad37e5d883"
+      900,
+      "642ecfb1fbf2e05e49747bc1d7bd5a27ff675a6c4a9711a29ee0f2bb056642f9"
     ],
     "planet.economy.state.market.population": [
       5,
       "0812a4ef4ea9e800e2cb87a311317fdb06f80ab8700c7185b35588b3d6953739"
+    ],
+    "planet.economy.state.market.residual": [
+      716,
+      "511ebcdbd45e050df61fb16121240637186d1fa278f116ed83fa486f6f097a30"
+    ],
+    "planet.economy.state.market.residual.adopted_day": [
+      1,
+      "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+    ],
+    "planet.economy.state.market.residual.markets": [
+      391,
+      "ab98d917e031f1a69f5c223e6e63e33825d4d78a62c61c0a251285daaf0ee665"
+    ],
+    "planet.economy.state.market.residual.markets.1": [
+      60,
+      "8f77597cbb0cac80d5dc107df01a87ce3f43f88459f5eec662bfaed721c9b3a5"
+    ],
+    "planet.economy.state.market.residual.markets.1.consumed_kg": [
+      3,
+      "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7"
+    ],
+    "planet.economy.state.market.residual.markets.1.incumbent_utilization_previous_day": [
+      3,
+      "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84"
+    ],
+    "planet.economy.state.market.residual.markets.2": [
+      60,
+      "8f77597cbb0cac80d5dc107df01a87ce3f43f88459f5eec662bfaed721c9b3a5"
+    ],
+    "planet.economy.state.market.residual.markets.2.consumed_kg": [
+      3,
+      "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7"
+    ],
+    "planet.economy.state.market.residual.markets.2.incumbent_utilization_previous_day": [
+      3,
+      "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84"
+    ],
+    "planet.economy.state.market.residual.markets.3": [
+      60,
+      "8f77597cbb0cac80d5dc107df01a87ce3f43f88459f5eec662bfaed721c9b3a5"
+    ],
+    "planet.economy.state.market.residual.markets.3.consumed_kg": [
+      3,
+      "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7"
+    ],
+    "planet.economy.state.market.residual.markets.3.incumbent_utilization_previous_day": [
+      3,
+      "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84"
+    ],
+    "planet.economy.state.market.residual.markets.4": [
+      60,
+      "8f77597cbb0cac80d5dc107df01a87ce3f43f88459f5eec662bfaed721c9b3a5"
+    ],
+    "planet.economy.state.market.residual.markets.4.consumed_kg": [
+      3,
+      "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7"
+    ],
+    "planet.economy.state.market.residual.markets.4.incumbent_utilization_previous_day": [
+      3,
+      "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84"
+    ],
+    "planet.economy.state.market.residual.markets.5": [
+      60,
+      "8f77597cbb0cac80d5dc107df01a87ce3f43f88459f5eec662bfaed721c9b3a5"
+    ],
+    "planet.economy.state.market.residual.markets.5.consumed_kg": [
+      3,
+      "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7"
+    ],
+    "planet.economy.state.market.residual.markets.5.incumbent_utilization_previous_day": [
+      3,
+      "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84"
+    ],
+    "planet.economy.state.market.residual.markets.6": [
+      60,
+      "8f77597cbb0cac80d5dc107df01a87ce3f43f88459f5eec662bfaed721c9b3a5"
+    ],
+    "planet.economy.state.market.residual.markets.6.consumed_kg": [
+      3,
+      "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7"
+    ],
+    "planet.economy.state.market.residual.markets.6.incumbent_utilization_previous_day": [
+      3,
+      "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84"
+    ],
+    "planet.economy.state.market.residual.remote": [
+      105,
+      "724a1e4f063bca13fe313554251c97c49e0ebc914ac29521b09e4467f602366b"
+    ],
+    "planet.economy.state.market.residual.remote.day": [
+      60,
+      "8f77597cbb0cac80d5dc107df01a87ce3f43f88459f5eec662bfaed721c9b3a5"
+    ],
+    "planet.economy.state.market.residual.remote.day.consumed_kg": [
+      3,
+      "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7"
+    ],
+    "planet.economy.state.market.residual.remote.day.incumbent_utilization_previous_day": [
+      3,
+      "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84"
+    ],
+    "planet.economy.state.market.residual.remote.previous_day_kg": [
+      3,
+      "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7"
+    ],
+    "planet.economy.state.market.residual.remote.today_kg": [
+      3,
+      "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7"
+    ],
+    "planet.economy.state.market.residual.settings": [
+      170,
+      "a6ceccaee9db1d5102a07982b98bedaf6ca63e01058357f01c35ed45898f76ab"
+    ],
+    "planet.economy.state.market.residual.settings.component": [
+      8,
+      "b614832083ee302e1b8bac4b9d4a520dab80432cc83f18d61580e85c735eec46"
+    ],
+    "planet.economy.state.market.residual.settings.elasticity": [
+      3,
+      "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84"
+    ],
+    "planet.economy.state.market.residual.settings.incumbent_capacity_ratio": [
+      3,
+      "d84bdb34d4eeef4034d77e5403f850e35bc4a51b1143e3a83510e1aaad839748"
+    ],
+    "planet.economy.state.market.residual.settings.incumbent_cost_high_ratio": [
+      3,
+      "1a948f1b4374f4e3f02501c7feb43784021718a93c1ed5f9f19adf357bb2d20e"
+    ],
+    "planet.economy.state.market.residual.settings.incumbent_cost_low_ratio": [
+      3,
+      "b4af4e0d40391d3a00179d935c63b7e15ba8cd3dfa29f218dedc270bd3eb3e79"
+    ],
+    "planet.economy.state.market.residual.settings.remote_demand_kg_per_year": [
+      8,
+      "31169cc3c218ea1fd41d6448d2db756c34114d359390fef922d60118b4cc30dc"
     ],
     "planet.economy.state.market.supply": [
       142,

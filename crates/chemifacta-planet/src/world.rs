@@ -1180,8 +1180,10 @@ impl World {
         })
     }
     /// Open the city market of every established region beyond the founding
-    /// one that has none yet (planet saves from before W3). Returns whether
-    /// anything opened. New regions open theirs in `establish`.
+    /// one that has none yet (planet saves from before W3), then (ECON1b)
+    /// start the soda-ash residual market in a save that began with P7.
+    /// Returns whether anything changed. New regions open theirs in
+    /// `establish`; a new game starts with the residual market.
     pub fn ensure_city_markets(&mut self) -> Result<bool> {
         let missing: Vec<RegionNumber> = self
             .regions
@@ -1189,13 +1191,15 @@ impl World {
             .copied()
             .filter(|&n| n != HOME_REGION && !self.economy.has_city_market(n))
             .collect();
-        if missing.is_empty() {
+        let adopt = self.economy.residual_market_pending();
+        if missing.is_empty() && !adopt {
             return Ok(false);
         }
         let mut economy = self.economy.clone();
         for n in missing {
             economy.open_city_market(n, self.city_market_settings(n)?)?;
         }
+        economy.ensure_residual_market()?;
         self.economy = economy;
         Ok(true)
     }

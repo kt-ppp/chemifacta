@@ -184,6 +184,42 @@ fn planet_saves_from_before_w3_open_their_markets_on_the_next_day() {
     }
     let economy = &mut save["economy"];
     economy["state"].as_object_mut().unwrap().remove("cities");
+    // Nor the ECON1b soda-ash model (a W2 save priced everything by P7).
+    economy["config"]["market"]
+        .as_object_mut()
+        .unwrap()
+        .remove("residual");
+    for state in ["state", "base"] {
+        if let Some(market) = economy
+            .get_mut(state)
+            .and_then(|s| s.get_mut("market"))
+            .and_then(Value::as_object_mut)
+        {
+            market.remove("residual");
+        }
+    }
+    // A snapshot market now equal to the current one is written as shared.
+    let current = economy["state"]["market"].clone();
+    if let Some(base) = economy.get_mut("base").and_then(Value::as_object_mut)
+        && base.get("market") == Some(&current)
+    {
+        base.remove("market");
+        let order = [
+            "generator",
+            "pending_sales",
+            "market",
+            "exports",
+            "loans",
+            "cities",
+        ];
+        let same = base
+            .entry("same")
+            .or_insert_with(|| Value::Array(vec![]))
+            .as_array_mut()
+            .unwrap();
+        same.push(Value::from("market"));
+        same.sort_by_key(|f| order.iter().position(|o| f == o));
+    }
     economy["commands"]
         .as_array_mut()
         .unwrap()
@@ -192,9 +228,17 @@ fn planet_saves_from_before_w3_open_their_markets_on_the_next_day() {
     let mut loaded = World::load_json(&old).unwrap();
     assert!(!loaded.economy().has_city_market(2));
     assert!(loaded.config().slot(2).unwrap().market.is_none());
-    // The bundled slot values open the port's market on the next day.
+    assert!(loaded.economy().residual_market_pending());
+    // The bundled slot values open the port's market on the next day, and
+    // the soda-ash model starts with it (ECON1b).
     loaded.advance_day().unwrap();
     assert!(loaded.economy().has_city_market(2));
+    assert!(!loaded.economy().residual_market_pending());
+    assert!(
+        soda(&loaded.economy().market_view_in(2).unwrap())
+            .incumbent_supply_previous_day_kg
+            .is_some()
+    );
     // (BAL7b / BAL6 P9: at the routes' freight, 70.74 - 1.2 - 1.)
     assert!(
         (loaded.economy().export_view_in(2).unwrap()[0].export_price_per_kg - 68.54).abs() < 1e-12

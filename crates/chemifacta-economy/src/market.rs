@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     ChallengeSession, EconomyError, Order, OrderDefinition, OrderState, SaveData, require,
+    residual::{RemoteMarket, ResidualDay, ResidualMarkets, ResidualSettings},
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -25,6 +26,13 @@ pub struct MarketSettings {
     /// zero supply, as before.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub steady_reference_price: bool,
+    /// ECON1b model A (residual demand against incumbent producers) for one
+    /// component, soda ash, in every city market and the shared remote
+    /// market. A new game starts with it; a save whose settings lack it
+    /// keeps P7 until `Economy::ensure_residual_market` captures these
+    /// settings in its log. Absent: P7 for every product.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub residual: Option<ResidualSettings>,
 }
 
 impl MarketSettings {
@@ -86,7 +94,11 @@ impl MarketSettings {
                         && (0.001..=1000.0).contains(&p.kg_per_person_year)
                 }),
             "invalid or duplicate product demand",
-        )
+        )?;
+        if let Some(residual) = &self.residual {
+            residual.validate(self)?;
+        }
+        Ok(())
     }
 }
 
@@ -102,6 +114,9 @@ pub(crate) struct Supply {
 pub(crate) struct MarketState {
     pub population: u64,
     supply: BTreeMap<String, Supply>,
+    /// ECON1b model A of every market (absent: P7, saves before ECON1b).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) residual: Option<ResidualMarkets>,
 }
 
 impl MarketState {
@@ -113,6 +128,71 @@ impl MarketState {
                 .iter()
                 .map(|p| (p.component.clone(), Supply::default()))
                 .collect(),
+            residual: settings.residual.as_ref().map(|r| {
+                let curve = r.curve();
+                ResidualMarkets {
+                    settings: r.clone(),
+                    adopted_day: 1,
+                    markets: BTreeMap::from([(1, ResidualDay::opened(&curve, 0.0))]),
+                    remote: RemoteMarket {
+                        today_kg: 0.0,
+                        previous_day_kg: 0.0,
+                        day: ResidualDay::opened(&curve, 0.0),
+                    },
+                }
+            }),
+        }
+    }
+}
+
+/// Model A of `component`, if this save prices it so.
+fn residual_of<'a>(data: &'a SaveData, component: &str) -> Option<&'a ResidualMarkets> {
+    data.state
+        .market
+        .as_ref()?
+        .residual
+        .as_ref()
+        .filter(|r| r.settings.component == component)
+}
+
+fn residual_mut<'a>(data: &'a mut SaveData, component: &str) -> Option<&'a mut ResidualMarkets> {
+    data.state
+        .market
+        .as_mut()?
+        .residual
+        .as_mut()
+        .filter(|r| r.settings.component == component)
+}
+
+/// The model's previous-day incumbent output of a city market (region 1:
+/// the founding city), kg/day of the pure component.
+fn incumbent_previous_day_kg(
+    data: &SaveData,
+    region: u32,
+    component: &str,
+    demand: f64,
+) -> Option<f64> {
+    let r = residual_of(data, component)?;
+    let day = r.markets.get(&region)?;
+    Some(day.incumbent_utilization_previous_day * r.settings.incumbent_capacity_ratio * demand)
+}
+
+/// The marginal price after `supply` of the day at reference price `base`:
+/// P7's curve (its expression as before ECON1b), or model A for its
+/// component.
+fn marginal_price(
+    data: &SaveData,
+    settings: &MarketSettings,
+    component: &str,
+    base: f64,
+    supply: &Supply,
+    demand: f64,
+) -> f64 {
+    match residual_of(data, component) {
+        Some(r) => base * r.settings.curve().price(supply.today_kg / demand),
+        None => {
+            base * settings.price_scale()
+                / (1.0 + settings.elasticity * (supply.today_kg + supply.previous_day_kg) / demand)
         }
     }
 }
@@ -254,6 +334,11 @@ pub(crate) fn open_city(
             exports,
         },
     );
+    // ECON1b: a city opened under model A starts at its equilibrium.
+    if let Some(r) = data.state.market.as_mut().and_then(|m| m.residual.as_mut()) {
+        let curve = r.settings.curve();
+        r.markets.insert(region, ResidualDay::opened(&curve, 0.0));
+    }
     Ok(())
 }
 
@@ -299,10 +384,23 @@ pub(crate) fn city_views(data: &SaveData, region: u32) -> Result<Vec<MarketView>
                 supplied_today_kg: supply.today_kg,
                 supplied_previous_day_kg: supply.previous_day_kg,
                 unmet_previous_day_kg: (demand - supply.previous_day_kg).max(0.0),
-                marginal_price_per_kg: base * settings.price_scale()
-                    / (1.0
-                        + settings.elasticity * (supply.today_kg + supply.previous_day_kg)
-                            / demand),
+                marginal_price_per_kg: marginal_price(
+                    data,
+                    settings,
+                    &p.component,
+                    base,
+                    supply,
+                    demand,
+                ),
+                incumbent_supply_previous_day_kg: incumbent_previous_day_kg(
+                    data,
+                    region,
+                    &p.component,
+                    demand,
+                ),
+                consumed_kg: residual_of(data, &p.component)
+                    .and_then(|r| r.markets.get(&region))
+                    .map(|d| d.consumed_kg),
             }
         })
         .collect())
@@ -326,6 +424,12 @@ pub(crate) fn city_price_coefficient(
         .supply
         .get(component)
         .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?;
+    if let Some(r) = residual_of(data, component) {
+        return r
+            .settings
+            .curve()
+            .lot_coefficient(supply.today_kg, quantity, demand);
+    }
     let pressure = 1.0 + settings.elasticity * (supply.today_kg + supply.previous_day_kg) / demand;
     let x = settings.elasticity * quantity / demand / pressure;
     let scale = settings.price_scale();
@@ -364,7 +468,30 @@ pub(crate) fn record_city_supply(
     let total = supply.today_kg + quantity;
     require(total.is_finite(), "market supply overflow")?;
     supply.today_kg = total;
+    record_consumed(data, region, component, quantity);
     Ok(())
+}
+
+/// ECON1b: what the player supplies to a model-A market, its buyers consume.
+fn record_consumed(data: &mut SaveData, region: u32, component: &str, quantity: f64) {
+    if let Some(day) = residual_mut(data, component).and_then(|r| r.markets.get_mut(&region)) {
+        day.consumed_kg += quantity;
+    }
+}
+
+/// ECON1b: the incumbents' utilization at a market's last price of the day
+/// (before the day's supply rolls over).
+fn close_residual_day(data: &mut SaveData, region: u32, today: &BTreeMap<String, (f64, f64)>) {
+    let Some(r) = data.state.market.as_mut().and_then(|m| m.residual.as_mut()) else {
+        return;
+    };
+    let Some(&(today_kg, demand)) = today.get(&r.settings.component) else {
+        return;
+    };
+    let curve = r.settings.curve();
+    if let Some(day) = r.markets.get_mut(&region) {
+        day.incumbent_utilization_previous_day = curve.utilization(curve.price(today_kg / demand));
+    }
 }
 
 /// Daily city step, after the founding market: roll supply, then raise a
@@ -372,6 +499,8 @@ pub(crate) fn record_city_supply(
 pub(crate) fn advance_cities(data: &mut SaveData) -> Result<(), EconomyError> {
     let regions: Vec<u32> = data.state.cities.keys().copied().collect();
     for region in regions {
+        let today = city_today(data, region)?;
+        close_residual_day(data, region, &today);
         let city = data.state.cities.get_mut(&region).expect("listed city");
         for supply in city.supply.values_mut() {
             supply.previous_day_kg = supply.today_kg;
@@ -381,6 +510,21 @@ pub(crate) fn advance_cities(data: &mut SaveData) -> Result<(), EconomyError> {
         generate_order(data, Some(region), views)?;
     }
     Ok(())
+}
+
+/// Today's supply and reference demand of every product of a city.
+fn city_today(data: &SaveData, region: u32) -> Result<BTreeMap<String, (f64, f64)>, EconomyError> {
+    let settings = data
+        .config
+        .market
+        .as_ref()
+        .ok_or_else(|| EconomyError::Invalid("city markets need the demand model".into()))?;
+    let city = city(data, region)?;
+    Ok(city
+        .supply
+        .iter()
+        .map(|(c, s)| (c.clone(), (s.today_kg, city_demand(settings, city, c))))
+        .collect())
 }
 
 /// Public demand/pricing information only; no true material composition or RNG.
@@ -393,6 +537,14 @@ pub struct MarketView {
     pub supplied_previous_day_kg: f64,
     pub unmet_previous_day_kg: f64,
     pub marginal_price_per_kg: f64,
+    /// ECON1b model A: the incumbent producers' output of the previous day
+    /// (kg/day of the pure component). Absent for P7 products.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub incumbent_supply_previous_day_kg: Option<f64>,
+    /// ECON1b model A: measured pure kg the player supplied since the model
+    /// started, all consumed by the city's buyers. Absent for P7 products.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub consumed_kg: Option<f64>,
 }
 
 pub(crate) fn views(data: &SaveData) -> Vec<MarketView> {
@@ -420,10 +572,23 @@ pub(crate) fn views(data: &SaveData) -> Vec<MarketView> {
                 supplied_today_kg: supply.today_kg,
                 supplied_previous_day_kg: supply.previous_day_kg,
                 unmet_previous_day_kg: (demand - supply.previous_day_kg).max(0.0),
-                marginal_price_per_kg: base * settings.price_scale()
-                    / (1.0
-                        + settings.elasticity * (supply.today_kg + supply.previous_day_kg)
-                            / demand),
+                marginal_price_per_kg: marginal_price(
+                    data,
+                    settings,
+                    &p.component,
+                    base,
+                    supply,
+                    demand,
+                ),
+                incumbent_supply_previous_day_kg: incumbent_previous_day_kg(
+                    data,
+                    1,
+                    &p.component,
+                    demand,
+                ),
+                consumed_kg: residual_of(data, &p.component)
+                    .and_then(|r| r.markets.get(&1))
+                    .map(|d| d.consumed_kg),
             }
         })
         .collect()
@@ -453,6 +618,12 @@ pub(crate) fn price_coefficient(
     };
     let demand = daily_demand(settings, state, component);
     let supply = &state.supply[component];
+    if let Some(r) = residual_of(data, component) {
+        return r
+            .settings
+            .curve()
+            .lot_coefficient(supply.today_kg, quantity, demand);
+    }
     let pressure = 1.0 + settings.elasticity * (supply.today_kg + supply.previous_day_kg) / demand;
     let x = settings.elasticity * quantity / demand / pressure;
     let scale = settings.price_scale();
@@ -486,11 +657,21 @@ pub(crate) fn record_supply(
         let total = supply.today_kg + quantity;
         require(total.is_finite(), "market supply overflow")?;
         supply.today_kg = total;
+        record_consumed(data, 1, component, quantity);
     }
     Ok(())
 }
 
 pub(crate) fn advance(data: &mut SaveData) -> Result<(), EconomyError> {
+    let (Some(settings), Some(state)) = (&data.config.market, &data.state.market) else {
+        return Ok(());
+    };
+    let today: BTreeMap<String, (f64, f64)> = state
+        .supply
+        .iter()
+        .map(|(c, s)| (c.clone(), (s.today_kg, daily_demand(settings, state, c))))
+        .collect();
+    close_residual_day(data, 1, &today);
     let Some(state) = &mut data.state.market else {
         return Ok(());
     };
@@ -702,6 +883,152 @@ fn generated_definition(
     };
     definition.validate()?;
     Ok(definition)
+}
+
+/// ECON1b: the shared remote market (the foreign node every port's merchant
+/// sells to; ECON1a decision 1). Prices are per each merchant's reference
+/// remote price (`ExportProduct::remote_price_per_kg`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RemoteMarketView {
+    pub component: String,
+    pub demand_kg_per_day: f64,
+    pub supplied_today_kg: f64,
+    pub supplied_previous_day_kg: f64,
+    /// The marginal price now per the reference remote price.
+    pub price_coefficient: f64,
+    pub incumbent_supply_previous_day_kg: f64,
+    /// Measured pure kg the merchants bought since the model started, all
+    /// consumed by the remote buyers.
+    pub consumed_kg: f64,
+}
+
+/// The remote market's reference daily demand.
+fn remote_demand(data: &SaveData, r: &ResidualMarkets) -> f64 {
+    let days = data.config.market.as_ref().map_or(365, |m| m.days_per_year);
+    r.settings.remote_demand_kg_per_year / days as f64
+}
+
+pub(crate) fn remote_view(data: &SaveData, component: &str) -> Option<RemoteMarketView> {
+    let r = residual_of(data, component)?;
+    let demand = remote_demand(data, r);
+    Some(RemoteMarketView {
+        component: component.into(),
+        demand_kg_per_day: demand,
+        supplied_today_kg: r.remote.today_kg,
+        supplied_previous_day_kg: r.remote.previous_day_kg,
+        price_coefficient: r.settings.curve().price(r.remote.today_kg / demand),
+        incumbent_supply_previous_day_kg: r.remote.day.incumbent_utilization_previous_day
+            * r.settings.incumbent_capacity_ratio
+            * demand,
+        consumed_kg: r.remote.day.consumed_kg,
+    })
+}
+
+/// A lot of `quantity` kg at the remote market after today's: the mean and
+/// the last marginal price coefficient. None: P7 (the merchant's fixed price).
+pub(crate) fn remote_lot(
+    data: &SaveData,
+    component: &str,
+    quantity: f64,
+) -> Result<Option<(f64, f64)>, EconomyError> {
+    let Some(r) = residual_of(data, component) else {
+        return Ok(None);
+    };
+    let demand = remote_demand(data, r);
+    let curve = r.settings.curve();
+    let mean = curve.lot_coefficient(r.remote.today_kg, quantity, demand)?;
+    let end = curve.price((r.remote.today_kg + quantity) / demand);
+    Ok(Some((mean, end)))
+}
+
+/// A merchant's purchase reaches the remote market (consumed there).
+pub(crate) fn record_remote(
+    data: &mut SaveData,
+    component: &str,
+    quantity: f64,
+) -> Result<(), EconomyError> {
+    if let Some(r) = residual_mut(data, component) {
+        require(
+            quantity.is_finite() && quantity >= 0.0,
+            "invalid remote market supply",
+        )?;
+        let total = r.remote.today_kg + quantity;
+        require(total.is_finite(), "remote market supply overflow")?;
+        r.remote.today_kg = total;
+        r.remote.day.consumed_kg += quantity;
+    }
+    Ok(())
+}
+
+/// Daily step of the remote market, after the cities'.
+pub(crate) fn advance_remote(data: &mut SaveData) {
+    let Some(r) = data.state.market.as_ref().and_then(|m| m.residual.as_ref()) else {
+        return;
+    };
+    let demand = remote_demand(data, r);
+    let r = data
+        .state
+        .market
+        .as_mut()
+        .and_then(|m| m.residual.as_mut())
+        .expect("checked above");
+    let curve = r.settings.curve();
+    r.remote.day.incumbent_utilization_previous_day =
+        curve.utilization(curve.price(r.remote.today_kg / demand));
+    r.remote.previous_day_kg = r.remote.today_kg;
+    r.remote.today_kg = 0.0;
+}
+
+/// ECON1b: start model A in a save that began with P7, from its P7 state on
+/// this day. Every city's supply of today and of the previous day carries
+/// over; the incumbents' previous day follows the previous day's supply on
+/// the new curve; the remote market starts without supply (P7 had none).
+pub(crate) fn adopt_residual(
+    data: &mut SaveData,
+    settings: ResidualSettings,
+) -> Result<(), EconomyError> {
+    let market = data.config.market.as_ref().ok_or_else(|| {
+        EconomyError::Invalid("the residual market needs the demand model".into())
+    })?;
+    let state = data.state.market.as_ref().ok_or_else(|| {
+        EconomyError::Invalid("the residual market needs the demand model".into())
+    })?;
+    require(state.residual.is_none(), "the residual market has started")?;
+    settings.validate(market)?;
+    let curve = settings.curve();
+    let component = &settings.component;
+    let mut markets = BTreeMap::new();
+    let home = &state.supply[component];
+    markets.insert(
+        1,
+        ResidualDay::opened(
+            &curve,
+            home.previous_day_kg / daily_demand(market, state, component),
+        ),
+    );
+    for (&region, city) in &data.state.cities {
+        let supply = &city.supply[component];
+        markets.insert(
+            region,
+            ResidualDay::opened(
+                &curve,
+                supply.previous_day_kg / city_demand(market, city, component),
+            ),
+        );
+    }
+    let residual = ResidualMarkets {
+        adopted_day: data.state.day,
+        markets,
+        remote: RemoteMarket {
+            today_kg: 0.0,
+            previous_day_kg: 0.0,
+            day: ResidualDay::opened(&curve, 0.0),
+        },
+        settings,
+    };
+    data.state.market.as_mut().expect("checked above").residual = Some(residual);
+    Ok(())
 }
 
 /// SplitMix64 finalizer: fixed wrapping integer operations, no ambient RNG.
