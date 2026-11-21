@@ -3,9 +3,10 @@
 //! limestone and cullet; the decomposition of its carbonates (CO2; heat from
 //! USGS B2131); whether it melts (the Na2O-CaO-SiO2 liquidus of USGS PP440-L,
 //! interpolated between its points; outside them not judged); the viscosity
-//! (the NBS Standard Sample 710 curve for its composition; Lyon 1974 on hold
-//! until its terms are confirmed, CER1b-1.1); forming, annealing and what
-//! can be seen of the glass.
+//! (CER1b-1.2, GLASSVISC1a: the NBS Standard Sample 710 curve, Bornhoeft and
+//! Brueckner's CaO series and the high-temperature triangles with Jin's
+//! glasses; Lyon 1974 is on hold and not in the build); forming, annealing
+//! and what can be seen of the glass.
 //!
 //! Lots are the metallurgy lots (`metallurgy::lot::Lot`); a melt or a glass
 //! carries its history in `Lot::glass`. True compositions and model results
@@ -13,6 +14,7 @@
 
 pub mod liquidus;
 pub mod lots;
+pub mod lyon;
 pub mod model;
 pub mod params;
 pub mod viscosity;

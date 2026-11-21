@@ -1,5 +1,6 @@
-//! CER1b-1: soda-lime glass liquidus (USGS PP440-L), viscosity (NBS: Lyon
-//! 1974, Standard Sample 710), melting, forming and annealing.
+//! CER1b-1: soda-lime glass liquidus (USGS PP440-L), viscosity (CER1b-1.2:
+//! NBS 710, the Bornhoeft-Brueckner series, triangles with Jin; Lyon 1974 on
+//! hold, from the test fixture only), melting, forming and annealing.
 
 use chemifacta_core::{
     element::ElementTable,
@@ -7,8 +8,9 @@ use chemifacta_core::{
         Oxides,
         liquidus::{self, Liquidus, OutOfRange},
         lots,
+        lyon::Lyon,
         model::{self, Cooling, GlassColor, Level, MeltSettings, MeltState, Shape},
-        viscosity::{self, Fulcher, Model, Viscosity},
+        viscosity::{self, Fulcher, Model, TriangleValue, Viscosity},
     },
     metallurgy::{
         Error,
@@ -23,6 +25,11 @@ fn k(c: f64) -> f64 {
 
 fn elements() -> ElementTable {
     ElementTable::builtin().unwrap()
+}
+
+/// Lyon (1974), on hold: read from the test fixture only (CER1b-1.2).
+fn lyon() -> Lyon {
+    Lyon::from_toml(include_str!("../fixtures/glass/lyon-1974-on-hold.toml")).unwrap()
 }
 
 fn within(l: &Liquidus) -> (f64, String) {
@@ -116,7 +123,7 @@ fn historical_glasses_and_the_range() {
 fn lyon_factors_reproduce_his_appendix_b() {
     // Appendix B: the component values printed (3 decimals) times the 900 C
     // factors sum to the printed 5.0407 (checks the transcription).
-    let d = viscosity::data().unwrap();
+    let d = lyon();
     let f = &d.factors;
     let m = &d.minor;
     let i = 3;
@@ -164,7 +171,7 @@ fn lyon_factors_reproduce_his_appendix_b() {
         (6, 2.8745),
         (7, 2.4382),
     ] {
-        let ours = viscosity::lyon_at_node(&c, index).unwrap();
+        let ours = d.at_node(&c, index).unwrap();
         assert!((ours - value).abs() < 0.002, "{index}: {ours}");
     }
     // His three-point Fulcher fit (printed: T0 280.3, A -1.594, B 4111.7).
@@ -183,7 +190,9 @@ fn nbs_710_checks_lyon_and_takes_its_own_curve() {
     assert!((nbs.log10_poise(600.0) - d.nbs710_check_600[0]).abs() < d.nbs710_check_600[1]);
     // The measured softening point 724 C lies at 10^7.6 on the curve.
     assert!((nbs.log10_poise(d.nbs710_points_c[0]) - 7.6).abs() < 0.05);
-    // Lyon's own Table 2 prediction for glass 710 (his "Predict." column).
+    // Lyon's own Table 2 prediction for glass 710 (his "Predict." column),
+    // from the on-hold fixture.
+    let lyon = lyon();
     let g710 = Oxides {
         sio2: 70.5,
         na2o: 8.7,
@@ -202,18 +211,16 @@ fn nbs_710_checks_lyon_and_takes_its_own_curve() {
         (6, 2.933),
         (7, 2.484),
     ] {
-        let ours = viscosity::lyon_at_node(&g710, index).unwrap();
+        let ours = lyon.at_node(&g710, index).unwrap();
         assert!((ours - printed).abs() < 0.002, "{index}: {ours}");
         // Lyon against the measured curve: within 0.1 (0.3 at 600 C).
-        let t = d.temperatures_c[index];
+        let t = lyon.temperatures_c[index];
         let gap = (ours - nbs.log10_poise(t)).abs();
         assert!(gap < if index == 0 { 0.3 } else { 0.1 }, "{t}: {gap}");
     }
     // A glass of 710's analysis takes the measured curve (560-1450 C).
     match viscosity::viscosity(&g710, k(1400.0)).unwrap() {
-        Viscosity::Within {
-            model, log10_poise, ..
-        } => {
+        Viscosity::Within { model, log10_poise } => {
             assert_eq!(model, Model::Nbs710);
             assert!((log10_poise - nbs.log10_poise(1400.0)).abs() < 1e-12);
         }
@@ -225,58 +232,57 @@ fn nbs_710_checks_lyon_and_takes_its_own_curve() {
     );
 }
 
-/// CER1b-1.1: Lyon 1974 is on hold in the ledger, so the game's viscosity
-/// never uses his factors; only the NBS 710 curve gives values.
+/// CER1b-1.2: Lyon 1974 is on hold in the ledger and none of his numbers
+/// are in the game's data or build; the fixture states the same permission.
 #[test]
-fn lyon_on_hold_is_not_used_by_the_game() {
+fn lyon_on_hold_is_not_in_the_data_or_the_game() {
     let ledger = chemifacta_core::ledger::Ledger::builtin().unwrap();
-    let lyon = ledger.sources().find(|s| s.id == "nbs-lyon-1974").unwrap();
-    assert_eq!(lyon.permission, chemifacta_core::ledger::Permission::OnHold);
-    assert!(!viscosity::lyon_cleared().unwrap());
+    let source = ledger.sources().find(|s| s.id == "nbs-lyon-1974").unwrap();
+    assert_eq!(
+        source.permission,
+        chemifacta_core::ledger::Permission::OnHold
+    );
+    assert_eq!(
+        lyon().permission,
+        chemifacta_core::ledger::Permission::OnHold
+    );
+    // Neither the viscosity data nor the settings hold Lyon's factors.
+    for (name, text) in [
+        ("viscosity", viscosity::SOURCE),
+        ("settings", chemifacta_core::glass::params::SOURCE),
+    ] {
+        for factor in ["11.7404", "8.9040", "-1.4149", "3.4391", "nbs-lyon-1974"] {
+            assert!(!text.contains(factor), "{name}: {factor}");
+        }
+    }
+    // A glass inside Lyon's limits takes the series, not Lyon.
     let census = Oxides {
         sio2: 74.0,
         na2o: 13.0,
         cao: 13.0,
         ..Oxides::default()
     };
-    // Inside Lyon's limits and temperatures, his factors evaluate (raw) ...
-    assert!(viscosity::within_lyon(&census).unwrap());
-    assert!(viscosity::lyon_fulcher(&census).is_ok());
-    // ... but the game's viscosity gives no value at any temperature.
-    for c in [600.0, 700.0, 1000.0, 1300.0] {
-        assert_eq!(
-            viscosity::viscosity(&census, k(c)).unwrap(),
-            Viscosity::Outside(viscosity::OutOfRange::Composition),
-            "{c}"
-        );
-    }
-    // A glass just outside 710's composition (0.4 % more soda) has none.
-    let near = Oxides {
-        sio2: 70.1,
-        na2o: 9.1,
-        k2o: 7.7,
-        cao: 11.6,
-        other: 1.5,
-        ..Oxides::default()
-    };
+    assert!(lyon().within(&census).unwrap());
     assert!(matches!(
-        viscosity::viscosity(&near, k(1000.0)).unwrap(),
-        Viscosity::Outside(_)
+        viscosity::viscosity(&census, k(1000.0)).unwrap(),
+        Viscosity::Within {
+            model: Model::Series,
+            ..
+        }
     ));
 }
 
-/// Lyon's factors as transcribed, for when his source is cleared: the
-/// working and softening points of the census glass and his limits (raw
-/// functions, not the game's path).
+/// Lyon's factors as transcribed (fixture), for if his source is cleared.
 #[test]
 fn lyon_raw_range_and_working_points() {
+    let lyon = lyon();
     let census = Oxides {
         sio2: 74.0,
         na2o: 13.0,
         cao: 13.0,
         ..Oxides::default()
     };
-    let fulcher = viscosity::lyon_fulcher(&census).unwrap();
+    let fulcher = lyon.fulcher(&census).unwrap();
     let (v700, v1000, v1300) = (
         fulcher.log10_poise(700.0),
         fulcher.log10_poise(1000.0),
@@ -287,8 +293,7 @@ fn lyon_raw_range_and_working_points() {
     let softening = fulcher.celsius_at(7.6);
     assert!(working > 980.0 && working < 1060.0, "{working}");
     assert!(softening > 700.0 && softening < 780.0, "{softening}");
-    // Table 3: too little soda, too much lime, too much uncovered iron.
-    let within = |c: Oxides| viscosity::within_lyon(&c).unwrap();
+    let within = |c: Oxides| lyon.within(&c).unwrap();
     assert!(!within(Oxides {
         sio2: 79.0,
         na2o: 9.0,
@@ -308,7 +313,6 @@ fn lyon_raw_range_and_working_points() {
         fe2o3: 2.0,
         ..Oxides::default()
     }));
-    // A little iron (counted as silica) is inside.
     assert!(within(Oxides {
         sio2: 73.8,
         na2o: 13.0,
@@ -316,6 +320,224 @@ fn lyon_raw_range_and_working_points() {
         fe2o3: 0.2,
         ..Oxides::default()
     }));
+}
+
+/// Case 1 (GLASSVISC1a decision): each Bornhoeft-Brueckner curve returns
+/// its fixed points; the interpolation in CaO returns the curves at their
+/// own compositions, falls with temperature, and a curve left out is
+/// recovered from its neighbours within the stated residuals.
+#[test]
+fn the_series_reproduces_its_glasses_and_fixed_points() {
+    let d = viscosity::data().unwrap();
+    assert_eq!(d.series.len(), 6);
+    for g in &d.series {
+        // Tg (the curves' lowest fitted point) about 10^12, TL 10^6.6 Pa s.
+        let at_tg = g.vft.at(g.tg_c);
+        let at_tl = g.vft.at(g.tl_c);
+        assert!((11.95..=12.35).contains(&at_tg), "{}: {at_tg}", g.id);
+        assert!((at_tl - 6.6).abs() < 0.08, "{}: {at_tl}", g.id);
+        assert_eq!(g.range_c, [g.tg_c, 1350.0]);
+        // The interpolation at the glass's own CaO is its curve.
+        for c in [g.tg_c, 800.0, 1000.0, 1350.0] {
+            let v = viscosity::series_value(g.mol[1], c).unwrap().unwrap();
+            assert!((v - g.vft.at(c)).abs() < 1e-12, "{} {c}", g.id);
+        }
+        // mol % to mass % (Table 1 to the GLASSVISC1a ranges).
+        assert!(g.mass[2] > 73.3 && g.mass[2] < 74.6, "{:?}", g.mass);
+    }
+    // Falls with temperature everywhere on the series.
+    for x in [0.0, 2.0, 5.5, 8.5, 11.5, 14.5, 16.0] {
+        let mut last = f64::INFINITY;
+        let mut c = 610.0;
+        while c <= 1350.0 {
+            let v = viscosity::series_value(x, c).unwrap().unwrap();
+            assert!(v < last, "{x} {c}");
+            last = v;
+            c += 10.0;
+        }
+        // No value above 1350 C or below the pair's higher Tg.
+        assert!(viscosity::series_value(x, 1360.0).unwrap().is_none());
+        assert!(viscosity::series_value(x, 470.0).unwrap().is_none());
+    }
+    // Leave one out (inner four): residuals as GLASSVISC1a reports
+    // (at most 0.175 at 800 C, 0.022 at 1300 C).
+    for (c, limit) in [(800.0, 0.18), (1000.0, 0.10), (1300.0, 0.025)] {
+        for k in 1..5 {
+            let (a, g, b) = (&d.series[k - 1], &d.series[k], &d.series[k + 1]);
+            let w = (g.mol[1] - a.mol[1]) / (b.mol[1] - a.mol[1]);
+            let guess = a.vft.at(c) + w * (b.vft.at(c) - a.vft.at(c));
+            assert!((guess - g.vft.at(c)).abs() <= limit, "{} {c}", g.id);
+        }
+    }
+}
+
+/// Case 2 and the data's consistency: Jin's values are log10 Pa s (the
+/// paper's axis and methods); the triangles cover their hull without
+/// overlap; Karlsson's Al0 (not used by the game) checks case 2.
+#[test]
+fn the_triangles_jin_and_karlsson_agree() {
+    let d = viscosity::data().unwrap();
+    // Jin's endpoints: inside the rotating cylinder's 1150-1950 K and the
+    // 10^4 Pa s ceiling of its range.
+    for g in &d.jin {
+        let [lo, hi] = g.range_c();
+        assert!(lo + 273.15 >= 1150.0 && hi + 273.15 <= 1950.0, "{}", g.id);
+        assert!(g.points.iter().all(|(_, l)| *l < 4.0));
+    }
+    let si70 = d.jin.iter().find(|g| g.id == "Si70").unwrap();
+    let si65 = d.jin.iter().find(|g| g.id == "Si65").unwrap();
+    assert!((si70.range_c()[0] - 1017.5).abs() < 0.2);
+    assert!((si65.range_c()[0] - 1126.85).abs() < 0.2);
+    // The printed points are returned at their temperatures.
+    for (c, l) in &si70.points {
+        assert!((si70.log10_pa_s(*c).unwrap() - l).abs() < 1e-12);
+    }
+    // Unit: as Pa s, Si70 lies 0.3-0.5 below the series' line at its Na/Ca
+    // (it has 4.6 mol % less SiO2); as dPa s it would lie 1.3-1.5 below.
+    let x = 26.0 * si70.mol[1] / (si70.mol[0] + si70.mol[1]);
+    for (c, l) in &si70.points {
+        if let Some(line) = viscosity::series_value(x, *c).unwrap() {
+            assert!((0.25..0.55).contains(&(line - l)), "{c}: {}", line - l);
+        }
+    }
+    // The triangles: no two overlap and together they are the hull.
+    let tris = d.triangles();
+    let xy = |m: [f64; 3]| {
+        let t = m[0] + m[1] + m[2];
+        (
+            100.0 * m[2] / t + 50.0 * m[1] / t,
+            100.0 * m[1] / t * 0.75f64.sqrt(),
+        )
+    };
+    let area = |a: (f64, f64), b: (f64, f64), c: (f64, f64)| {
+        0.5 * ((b.0 - a.0) * (c.1 - a.1) - (c.0 - a.0) * (b.1 - a.1)).abs()
+    };
+    let total: f64 = tris
+        .iter()
+        .map(|(_, m)| area(xy(m[0]), xy(m[1]), xy(m[2])))
+        .sum();
+    let mut hull_pts: Vec<(f64, f64)> = d
+        .series
+        .iter()
+        .map(|g| xy(g.mass))
+        .chain(d.jin.iter().map(|g| xy(g.mass)))
+        .collect();
+    hull_pts.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    let cross = |o: (f64, f64), a: (f64, f64), b: (f64, f64)| {
+        (a.0 - o.0) * (b.1 - o.1) - (a.1 - o.1) * (b.0 - o.0)
+    };
+    let mut hull: Vec<(f64, f64)> = Vec::new();
+    for pass in 0..2 {
+        let start = hull.len();
+        let pts: Vec<_> = if pass == 0 {
+            hull_pts.clone()
+        } else {
+            hull_pts.iter().rev().copied().collect()
+        };
+        for p in pts {
+            while hull.len() >= start + 2
+                && cross(hull[hull.len() - 2], hull[hull.len() - 1], p) <= 0.0
+            {
+                hull.pop();
+            }
+            hull.push(p);
+        }
+        hull.pop();
+    }
+    let hull_area: f64 = (1..hull.len() - 1)
+        .map(|i| area(hull[0], hull[i], hull[i + 1]))
+        .sum();
+    assert!(
+        (total - hull_area).abs() < 1e-9 * hull_area,
+        "{total} {hull_area}"
+    );
+    // Karlsson Al0 (inside the hull): case 2 against his calibrated points
+    // where the triangle has support; the series' line nearby.
+    let al0 = &d.karlsson_al0;
+    let mut checked = 0;
+    for (c, l) in &al0.points {
+        if let TriangleValue::Value(v) = viscosity::triangle_value(al0.mass, *c).unwrap() {
+            assert!((v - l).abs() < 0.25, "{c}: {v} vs {l}");
+            checked += 1;
+        }
+        let x = 26.0 * al0.mol[1] / (al0.mol[0] + al0.mol[1]);
+        if let Some(line) = viscosity::series_value(x, *c).unwrap() {
+            assert!((line - l).abs() < 0.2, "{c}: line {line} vs {l}");
+        }
+    }
+    assert!(checked >= 5, "{checked}");
+}
+
+/// Ordinary soda-lime glasses get a forming judgement (CER1b-1.2).
+#[test]
+fn ordinary_glasses_are_judged_for_forming() {
+    let e = elements();
+    let melt_of = |na: f64, ca: f64, si: f64| {
+        model::melt(
+            &pure_batch(0.1, na, ca, si, &e),
+            MeltSettings {
+                temperature_k: k(1450.0),
+                hold_s: 86_400.0,
+            },
+            &e,
+        )
+        .unwrap()
+        .product
+    };
+    let shape = |m: &Lot, c: f64| model::form(m, k(c), &e).map(|(_, r)| (r.shape, r.viscosity));
+    // 74/13/13 (SiO2/Na2O/CaO mass %, 73.6 mol % SiO2): on the series.
+    let census = melt_of(0.13, 0.13, 0.74);
+    for (c, expected) in [
+        (650.0, Shape::TooStiff),
+        (850.0, Shape::Formed),
+        (1000.0, Shape::Formed),
+        (1250.0, Shape::TooFluid),
+    ] {
+        let (s, v) = shape(&census, c).unwrap();
+        assert_eq!(s, expected, "{c}");
+        assert!(matches!(
+            v,
+            Viscosity::Within {
+                model: Model::Series,
+                ..
+            }
+        ));
+    }
+    // 72/16/12 and 70/20/10: off the series; the triangles judge them at
+    // high temperature (Jin's Si65 range, 1127-1327 C): too fluid there.
+    for (na, ca, si) in [(0.16, 0.12, 0.72), (0.20, 0.10, 0.70)] {
+        let m = melt_of(na, ca, si);
+        let (s, v) = shape(&m, 1200.0).unwrap();
+        assert_eq!(s, Shape::TooFluid, "{si}");
+        assert!(matches!(
+            v,
+            Viscosity::Within {
+                model: Model::Triangles,
+                ..
+            }
+        ));
+        // Below Jin's measured range there is no value: refused.
+        assert!(matches!(shape(&m, 1000.0), Err(Error::Range(_))), "{si}");
+    }
+    // The standard bench's glass (alumina and iron as silica) is formed.
+    let [sand, soda, lime, _] = lots::standard_stocks(&e).unwrap();
+    let mut b = None;
+    for (lot, kg) in [(sand, 0.077), (soda, 0.0222), (lime, 0.0244)] {
+        let total = lot.mass_kg(&e).unwrap();
+        let (part, _) = lot.split(kg / total).unwrap();
+        b = Some(lots::add_to_batch(b, part).unwrap());
+    }
+    let bench = model::melt(
+        &b.unwrap(),
+        MeltSettings {
+            temperature_k: k(1450.0),
+            hold_s: 86_400.0,
+        },
+        &e,
+    )
+    .unwrap()
+    .product;
+    assert_eq!(shape(&bench, 950.0).unwrap().0, Shape::Formed);
 }
 
 #[test]
@@ -518,14 +740,18 @@ fn forming_and_annealing() {
     )
     .unwrap()
     .product;
-    // The game's path (CER1b-1.1): the census glass has no viscosity while
-    // Lyon is on hold, so forming it is refused at any temperature.
-    for c in [650.0, 1000.0, 1250.0] {
+    // CER1b-1.2: the census glass is on the series (Tg of its pair 604 C to
+    // 1350 C); outside that range forming is refused.
+    for c in [500.0, 1400.0] {
         assert!(
             matches!(model::form(&melt, k(c), &e), Err(Error::Range(_))),
             "{c}"
         );
     }
+    assert_eq!(
+        model::form(&melt, k(1000.0), &e).unwrap().1.shape,
+        Shape::Formed
+    );
     assert!(matches!(
         model::form(&melt, k(1500.0), &e),
         Err(Error::Input(_))
@@ -731,9 +957,20 @@ fn report_numbers() {
             cao: ca,
             ..Oxides::default()
         };
-        // Lyon raw (on hold: not the game's value).
-        let range = if viscosity::within_lyon(&c).unwrap() {
-            let fulcher = viscosity::lyon_fulcher(&c).unwrap();
+        // Lyon raw from the fixture (on hold: not the game's value).
+        let lyon = lyon();
+        let game: Vec<String> = [650.0, 800.0, 1000.0, 1100.0, 1200.0, 1300.0]
+            .iter()
+            .map(|t| match viscosity::viscosity(&c, k(*t)).unwrap() {
+                Viscosity::Within { log10_poise, model } => {
+                    format!("{t}: {:.2} Pa s ({model:?})", log10_poise - 1.0)
+                }
+                Viscosity::Outside(r) => format!("{t}: none ({r:?})"),
+            })
+            .collect();
+        println!("  game viscosity {game:?}");
+        let range = if lyon.within(&c).unwrap() {
+            let fulcher = lyon.fulcher(&c).unwrap();
             format!(
                 "Lyon (on hold) working {:.0} C softening {:.0} C 10^2.5 {:.0} C",
                 fulcher.celsius_at(4.0),
@@ -781,4 +1018,38 @@ fn report_numbers() {
         );
     }
     println!("reaction temperature {:.1} K", model::reaction_k().unwrap());
+    // Case 1, leave one out: log10 eta interpolated (the model) against the
+    // VFT coefficients interpolated (GLASSVISC1a's comparison).
+    let d = viscosity::data().unwrap();
+    for c in [700.0, 800.0, 1000.0, 1300.0] {
+        let mut row = Vec::new();
+        for k in 1..5 {
+            let (a, g, b) = (&d.series[k - 1], &d.series[k], &d.series[k + 1]);
+            let w = (g.mol[1] - a.mol[1]) / (b.mol[1] - a.mol[1]);
+            let lerp = |x: f64, y: f64| x + w * (y - x);
+            let by_eta = lerp(a.vft.at(c), b.vft.at(c));
+            let by_coef = Fulcher {
+                a: lerp(a.vft.a, b.vft.a),
+                b: lerp(a.vft.b, b.vft.b),
+                t0_c: lerp(a.vft.t0_c, b.vft.t0_c),
+            }
+            .at(c);
+            row.push(format!(
+                "{} eta {:+.3} coef {:+.3}",
+                g.id,
+                by_eta - g.vft.at(c),
+                by_coef - g.vft.at(c)
+            ));
+        }
+        println!("leave-one-out {c} C: {row:?}");
+    }
+    let al0 = &d.karlsson_al0;
+    let x = 26.0 * al0.mol[1] / (al0.mol[0] + al0.mol[1]);
+    for (c, l) in &al0.points {
+        println!(
+            "Al0 {c} C measured {l:.2} triangles {:?} series line {:?}",
+            viscosity::triangle_value(al0.mass, *c).unwrap(),
+            viscosity::series_value(x, *c).unwrap()
+        );
+    }
 }

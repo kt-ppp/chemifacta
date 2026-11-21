@@ -365,9 +365,8 @@ pub fn add(lab: &mut Lab, from: &str, grams: f64) -> Result<StepResult, LabError
 
 /// The whole round on the standard containers (helper for tests and
 /// scripted runs; players run the steps): melt, form (when a forming
-/// temperature is given; CER1b-1.1: the game's glasses have no viscosity
-/// while Lyon 1974 is on hold, so forming them is refused), anneal or
-/// air-cool, observe. Without forming the melt is cooled in its crucible.
+/// temperature is given), anneal or air-cool, observe. Without forming the
+/// melt is cooled in its crucible.
 pub fn round_steps(
     melt_k: f64,
     hold_s: f64,

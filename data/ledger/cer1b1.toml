@@ -73,3 +73,54 @@ permission = "cleared"
 terms_quote = "Works authored by NIST employees are not subject to Copyright protection within the United States; foreign rights are reserved. To the extent NIST may assert rights outside of the United States, the public is granted the non-exclusive, perpetual, paid-up, royalty-free, worldwide right to reprint works in all formats including print, electronically, and online, and in all subsequent editions, and derivative works."
 terms_url = "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
 scope = "NBS employees' report on Standard Sample No. 710: its batch composition, the Fulcher constants of the combined data (560-1450 C) and the softening, annealing and strain points, as numbers with their page. The certificate of the standard sample itself is not used and no sample was bought. No NIST endorsement."
+
+# CER1b-1.2 (GLASSVISC1a decisions): the CC BY viscosity sources. Their
+# attribution, licence and the changes made (conversions, fits) are below;
+# the game's credits must carry the attribution (docs/process/CER1b-1.md 12).
+[[sources]]
+id = "bornhoft-bruckner-1999"
+citation = "Bornhoeft, H. and Brueckner, R. (1999), Elastic and inelastic properties of soda lime silicate glass melts, Glastechnische Berichte - Glass Science and Technology 72(10), 315-328 (TIB open access edition)"
+url = "https://oa.tib.eu/renate/handle/123456789/14137"
+retrieved = "2026-11-21"
+revision = "TIB PDF (14 pages); Table 1 p.319, Table 2 p.320, sections 3.1-3.2 p.319 read from the page images"
+sha256 = "546c01504c0d8336942d12f6df27b2f7abbc0d1976b4b14e7fc263f8abe21d2f"
+permission = "cleared"
+terms_quote = "Creative Commons Attribution 3.0 Germany (CC BY 3.0 DE), as registered by TIB for this edition"
+terms_url = "https://creativecommons.org/licenses/by/3.0/de/"
+scope = "Attribution: H. Bornhoeft and R. Brueckner, Glastech. Ber. Glass Sci. Technol. 72 (1999) 315-328, CC BY 3.0 DE (https://creativecommons.org/licenses/by/3.0/de/). Used: the six nominal compositions (26-x)Na2O.xCaO.74SiO2 mol % (Table 1), their VFT parameters A, B, T0 for eta in Pa s, Tg and the Littleton point (Table 2), the 750-1350 C measuring range (section 3.1) and the fit basis (Tg, TL, rotation viscometry below 1e5 Pa s, section 3.2). Changes by CHEMIFACTA 2026-11-21: compositions converted to mass % with the project's molar masses; log10 eta interpolated linearly in CaO mol % between neighbouring compositions (case 1) and barycentrically in triangles with Jin et al.'s glasses (case 2); each curve used from its Tg to 1350 C [design decision]; Pa s converted to poise (+1) where the game compares with poise. No endorsement by the authors or TIB."
+
+[[sources]]
+id = "jin-2025"
+citation = "Jin, Z. et al. (2025), From window panes to bone regeneration: structure, viscosity and bioactivity of soda lime silicate glasses, Journal of Materials Chemistry B 13, 3448-3459, DOI 10.1039/D4TB02414A"
+url = "https://doi.org/10.1039/D4TB02414A"
+retrieved = "2026-11-21"
+revision = "Publisher PDF (12 pages) from the db-thueringen.de repository copy; Table 1 p.3448, Fig. 5 p.3451, methods p.3456"
+sha256 = "a1c4e9e476935fd097e151c09021c023afe1eb91519049a46742451b8095ab52"
+permission = "cleared"
+terms_quote = "Open access article licensed under a Creative Commons Attribution 3.0 Unported Licence (Crossref licence record http://creativecommons.org/licenses/by/3.0/)"
+terms_url = "https://creativecommons.org/licenses/by/3.0/"
+scope = "Attribution: Z. Jin et al., J. Mater. Chem. B 13 (2025) 3448-3459, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Used: the analysed compositions of Si65 and Si70 (Table 1), the axis unit of Fig. 5 (log Pa s) and the measuring ranges of the methods (creep 1e8-1e13 Pa s, rotating cylinder 1150-1950 K, no data 1e4-1e8 Pa s). These establish that the data set's values are log10 Pa s (see jin-2025-data). No endorsement by the authors or the publisher."
+
+[[sources]]
+id = "jin-2025-data"
+citation = "Jin, Z. et al. (2025), From window panes to bone regeneration: Structure, viscosity and bioactivity of soda lime silicate glasses (dataset), Zenodo, DOI 10.5281/zenodo.14767351, version 1, file viscosity.csv"
+url = "https://doi.org/10.5281/zenodo.14767351"
+retrieved = "2026-11-21"
+revision = "Zenodo v1 viscosity.csv (1649 bytes, md5 decefb63df14fdeb83dfdb460fd536e5)"
+sha256 = "56326e2916044ce0e5bc692966aac3c5d5cb5622a4298f3599913cdb97b57be4"
+permission = "cleared"
+terms_quote = "cc-by-4.0 (Zenodo record licence); CC BY 4.0: share and adapt for any purpose, even commercially, with attribution"
+terms_url = "https://creativecommons.org/licenses/by/4.0/"
+scope = "Attribution: Z. Jin et al., dataset 10.5281/zenodo.14767351 v1, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Used: the low-viscosity (rotating cylinder) rows of columns Si65 and Si70 (file lines 16-24 and 17-24) as printed. Changes by CHEMIFACTA 2026-11-21: the CSV heads the columns log(dPa s), but the paper plots the same points on a log Pa s axis and states the creep range 1e8-1e13 Pa s, which the low-temperature values match only in Pa s, so the values are taken as log10 Pa s (not converted); temperature T [K] = 10000 / (10000/T); log viscosity linear in 1/T between neighbouring points, no value outside a glass's first and last point; used as vertices of the high-temperature triangles (case 2). No endorsement by the authors."
+
+[[sources]]
+id = "karlsson-2021"
+citation = "Karlsson, S. (2021), Dataset: Viscosity of alumina doped soda lime silicate glasses, Swedish National Data Service, DOI 10.5878/e0r5-d487, version 1; and Karlsson, S. (2021), J. Non-Cryst. Solids 573, 121149, DOI 10.1016/j.jnoncrysol.2021.121149"
+url = "https://doi.org/10.5878/e0r5-d487"
+retrieved = "2026-11-21"
+revision = "SND v1 data/ALN1.txt and documentation/Dataset readme.pdf (sha256.txt of the package); paper PDF (DiVA) Table 1"
+sha256 = "17b1c1af319f5c0ea80b783a0eebeeeaf68731c270e33718428ae6dc3596bbc4"
+permission = "cleared"
+terms_quote = "Creative Commons Attribution 4.0 International (CC BY 4.0) (catalogue); the paper is an open access article under the CC BY license (http://creativecommons.org/licenses/by/4.0/)"
+terms_url = "https://creativecommons.org/licenses/by/4.0/"
+scope = "Attribution: S. Karlsson, dataset 10.5878/e0r5-d487 v1 and J. Non-Cryst. Solids 573 (2021) 121149, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Used: ALN1.txt (= Al0, README key code), columns logEta (log10 eta in dPa s) and corr C (temperature after calibration, C), and the nominal composition 72 SiO2 / 16 Na2O / 12 CaO mol % (paper Table 1; the paper PDF SHA-256 5bfeb32ab2353d1bac706dd368e1739ac32b940c225784378b833a68e1b7e610). Changes by CHEMIFACTA 2026-11-21: log10 Pa s = logEta - 1; composition converted to mass %. Not used by the game: the independent check of the high-temperature triangles (case 2). No endorsement by the author or RISE."

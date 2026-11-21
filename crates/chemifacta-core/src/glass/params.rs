@@ -26,7 +26,8 @@ struct File {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Viscosity {
-    pub unmodelled_max_percent: f64,
+    pub other_oxides_max_percent: f64,
+    pub series_band_mol: f64,
     pub nbs710_match_percent: f64,
 }
 
@@ -149,8 +150,10 @@ pub fn params() -> Result<&'static Params, Error> {
             return Err(bad("levels"));
         }
         let v = &f.viscosity;
-        if !(v.unmodelled_max_percent >= 0.0
-            && v.unmodelled_max_percent < 100.0
+        if !(v.other_oxides_max_percent >= 0.0
+            && v.other_oxides_max_percent < 100.0
+            && v.series_band_mol >= 0.0
+            && v.series_band_mol < 26.0
             && v.nbs710_match_percent > 0.0
             && v.nbs710_match_percent < 100.0)
         {

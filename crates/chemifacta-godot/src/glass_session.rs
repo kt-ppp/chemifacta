@@ -1,8 +1,8 @@
 //! CER1b-1 orchestration boundary: the glass bench (weigh a batch of sand,
 //! soda ash, limestone and cullet; melt it in a crucible; form; anneal or
-//! air-cool; observe; docs/process/CER1b-1.md). CER1b-1.1: forming the
-//! game's glasses is refused (`viscosity_outside`) while Lyon 1974 is on
-//! hold. Returns numbers, codes and
+//! air-cool; observe; docs/process/CER1b-1.md). Forming outside the
+//! viscosity data is refused (`viscosity_outside`). Returns numbers, codes
+//! and
 //! container IDs only, and for every operation the time it needs (for the
 //! RT1 research time model). No panel uses it yet (CER1c). The complete
 //! laboratory record stays in this backend archive and is replay-validated
@@ -376,8 +376,8 @@ mod tests {
             .unwrap_err();
         assert!(matches!(classify(err), Fail::Code("not_melted")));
         assert_eq!(lab.state(), &before);
-        // CER1b-1.1: a melted glass of the game has no viscosity while Lyon
-        // 1974 is on hold; forming it gives the screen's code.
+        // CER1b-1.2: a melted glass of the game is formed at 1000 C; below
+        // the data's temperatures forming gives the screen's code.
         for (from, grams) in [
             (glass::SAND, 77.0),
             (glass::SODA_ASH, 22.2),
@@ -407,10 +407,18 @@ mod tests {
             .execute(Operation::FormGlass {
                 melt: "cer-melt-2".into(),
                 piece: glass::PIECE.into(),
-                temperature_k: 1273.15,
+                temperature_k: 773.15,
             })
             .unwrap_err();
         assert!(matches!(classify(err), Fail::Code("viscosity_outside")));
+        run(
+            &mut lab,
+            Operation::FormGlass {
+                melt: "cer-melt-2".into(),
+                piece: glass::PIECE.into(),
+                temperature_k: 1273.15,
+            },
+        );
         // The archive replays; the operation's time parses from JSON.
         let file = GlassFile {
             serial: 1,
