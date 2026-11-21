@@ -144,7 +144,16 @@
 
 ### 5.1 結果
 
-（下に追記）
+| 確認 | 結果 |
+|---|---|
+| `tools/test-rust.sh` | 単体＋結合 988 成功・0 失敗・8 無視、文書 5 成功（合計 993） |
+| `cargo clippy --workspace --all-targets -- -D warnings` | 警告なし |
+| `cargo fmt --all -- --check` | 差なし |
+| `python3 tools/check-ui-text.py` | UI TEXT PASS（2,215 キー） |
+| `python3 tools/check-ledger.py` | LEDGER PASS |
+| `tools/test-godot.sh --only sx1,w3` | SX1 PASS 72 checks、W3 PASS 205 checks |
+
+Godot の全スイートは流していない（TESTING 2 章：マージ時にコーディネーターが流す）。
 
 ### 5.2 性能（`regional_day`、release）
 
