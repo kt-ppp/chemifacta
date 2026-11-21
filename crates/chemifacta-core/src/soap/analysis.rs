@@ -102,8 +102,12 @@ pub fn titrate_seconds(method: Method) -> Result<f64, Error> {
     })
 }
 
-fn koh_mg_per_mol(elements: &ElementTable) -> Result<f64, Error> {
+pub fn koh_mg_per_mol(elements: &ElementTable) -> Result<f64, Error> {
     Ok(molar("KOH", elements)? * 1e6)
+}
+
+pub fn naoh_kg_per_mol(elements: &ElementTable) -> Result<f64, Error> {
+    molar("NaOH", elements)
 }
 
 /// Saponification value from the readings: (blank - titre) of the back

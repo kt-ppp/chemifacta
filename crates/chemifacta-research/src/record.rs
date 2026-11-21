@@ -31,6 +31,8 @@ pub enum QuantityUnit {
     Pascal,
     /// CER1c-2: a testing machine's breaking load, N.
     Newton,
+    /// FAT1c: saponification or acid value, mg KOH per g.
+    MilligramKohPerGram,
 }
 
 impl From<Unit> for QuantityUnit {
@@ -48,6 +50,7 @@ impl From<Unit> for QuantityUnit {
             Unit::Ph => Self::Ph,
             Unit::Newton => Self::Newton,
             Unit::Pascal => Self::Pascal,
+            Unit::MilligramKohPerGram => Self::MilligramKohPerGram,
         }
     }
 }

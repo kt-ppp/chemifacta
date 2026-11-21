@@ -239,6 +239,7 @@ func run() -> void:
 	await research_work()
 	await metallurgy()
 	await ceramics()
+	await fat1c()
 	await ui3()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	if failures == 0: print("S SANDBOX PASS / %d checks" % checks)
@@ -1136,3 +1137,239 @@ func ceramics() -> void:
 func View_line(parts: Array, name: String = "") -> String:
 	var pieces := tr("ceramics_panel.glass.observation").split("%s")
 	return pieces[0] + (name if not name.is_empty() else tr("metallurgy_panel.name.crucible")) + pieces[1] + pieces[2].join(PackedStringArray(parts)) + pieces[pieces.size() - 1]
+
+
+## FAT1c (docs/design/fat1c-screens.md): 「油脂の実験」 from the bench header,
+## all 10 standard stocks, draft & RT1 work/estimates, causticizing/saponifying/
+## salting out/taking out/Clark hardness test/titration, refusals, notes
+## (15-100 C), notebook methods, prospective SV prediction -> Verified, and save.
+func fat1c_capture(name: String) -> void:
+	if capture_dir.is_empty(): return
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_dir.path_join("fat1c-" + name + ".png")) == OK, "capture fat1c " + name)
+
+
+func fat1c_clean(panel: Node, where: String) -> void:
+	var text := met1c_text(panel)
+	for token in ["TODO", "soap-", "soap_panel.", "metallurgy_panel.", "ceramics_panel.", "RUST_", "%s", "%d", "{"]:
+		check(not text.contains(token), "FAT1c " + where + " shows no internal text " + token)
+
+
+func fat1c_deliver(panel: Control) -> void:
+	var job: Dictionary = PanelWork.pending("soap")
+	check(not job.is_empty() and job.get("expected_day") != null, "FAT1c the work is pending with its day")
+	if job.is_empty(): return
+	var day := int(sandbox.state().day)
+	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "FAT1c days pass")
+	panel.refresh()
+	await frames()
+	check(PanelWork.pending("soap").is_empty(), "FAT1c the work has arrived")
+
+
+func fat1c_request(panel: Control, what: String) -> bool:
+	var response: Dictionary = panel.request_draft()
+	check(response.get("ok", false), "FAT1c " + what + " is requested " + panel.status.text)
+	return response.get("ok", false)
+
+
+func fat1c_choose(panel: Control, prefix: String) -> bool:
+	for i in panel.source_choice.item_count:
+		if panel.source_choice.get_item_text(i).begins_with(prefix):
+			panel.source_choice.select(i)
+			panel.source_choice.item_selected.emit(i)
+			return true
+	return false
+
+
+func fat1c() -> void:
+	sandbox.research_time = true
+	sandbox.background_compute = false
+	await navigate("lab_bench")
+	var bench: Control = current_scene
+	var open_button: Button = bench.find_child("OpenSoap", true, false)
+	check(open_button != null and open_button.text == tr("soap_panel.title"), "FAT1c the bench header has the soap button")
+	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "FAT1c the header button is on the screen")
+	var last_button: Control = bench.find_child("ResetExperiment", true, false)
+	check(last_button != null and last_button.get_global_rect().end.x <= 1281, "FAT1c the header's last button stays on the screen")
+	await fat1c_capture("header")
+	open_button.pressed.emit()
+	await frames()
+	var panel: Control = bench.find_child("SoapPanel", true, false)
+	check(panel != null, "FAT1c the panel opens")
+	if panel == null: return
+	for column in ["SoapSamplesScroll", "SoapOperationsScroll", "SoapNotebookScroll"]:
+		var scroll: Control = panel.find_child(column, true, false)
+		check(scroll != null and scroll.get_global_rect().end.x <= 1281, "FAT1c three columns on the screen: " + column)
+	# 10 standard stocks listed in order.
+	var expected_stocks := [
+		tr("soap_panel.name.tallow"), tr("soap_panel.name.olive_oil"), tr("soap_panel.name.coconut_oil"),
+		tr("ceramics_panel.name.soda_ash"), tr("ceramics_panel.name.slaked_lime"), tr("soap_panel.name.salt"),
+		tr("ceramics_panel.name.water"), tr("soap_panel.name.hard_water"), tr("soap_panel.name.magnesia_water"),
+		tr("soap_panel.name.soap_test"),
+	]
+	for index in expected_stocks.size():
+		check(index < panel.source_choice.item_count and panel.source_choice.get_item_text(index).begins_with(expected_stocks[index]), "FAT1c standard stock order %d: %s" % [index, panel.source_choice.get_item_text(index) if index < panel.source_choice.item_count else ""])
+	# Weigh soda ash, slaked lime and water into causticizing pot -> estimate + screenshot.
+	panel.into_container.select(0)
+	check(fat1c_choose(panel, tr("ceramics_panel.name.soda_ash")), "FAT1c choose soda ash")
+	panel.weigh_grams.value = 40
+	panel.weigh_into()
+	check(fat1c_choose(panel, tr("ceramics_panel.name.slaked_lime")), "FAT1c choose slaked lime")
+	panel.weigh_grams.value = 32
+	panel.weigh_into()
+	check(fat1c_choose(panel, tr("ceramics_panel.name.water")), "FAT1c choose water")
+	panel.weigh_grams.value = 400
+	panel.weigh_into()
+	await frames()
+	check(panel.draft_estimate.visible and panel.draft_estimate.text.begins_with(tr("research_work.panel.estimate_time").split("%s")[0]), "FAT1c draft shows estimate: " + panel.draft_estimate.text)
+	panel._left_scroll.scroll_vertical = int(panel._left_scroll.get_v_scroll_bar().max_value)
+	fat1c_clean(panel, "before causticize request")
+	await fat1c_capture("weigh")
+	# Causticize at 25 C for 60 min + observe.
+	panel.causticize_temperature.value = 25
+	panel.causticize_stir.value = 60
+	(panel.find_child("Causticize", true, false) as Button).pressed.emit()
+	(panel.find_child("ObserveSoap", true, false) as Button).pressed.emit()
+	check(panel.draft_action(panel._draft_steps()) == "causticize", "FAT1c draft action named by causticize")
+	if fat1c_request(panel, "causticize"):
+		await frames()
+		var job: Dictionary = PanelWork.pending("soap")
+		check(panel.pending_line.text == tr("research_work.panel.arrives") % int(job.get("expected_day", 0)), "FAT1c pending day shown")
+		var job_named := false
+		for item: Dictionary in sandbox.research_state().get("jobs", []):
+			if PanelWork.ResearchJobs.job_name(item) == tr("research_work.job.panel_name") % [tr("soap_panel.title"), tr("soap_panel.causticize")]:
+				job_named = true
+		check(job_named, "FAT1c job named soap:causticize")
+		check((panel.find_child("Causticize", true, false) as Button).disabled and not (panel.find_child("CloseSoapPanel", true, false) as Button).disabled, "FAT1c locked while waiting")
+		await fat1c_deliver(panel)
+	check(met1c_text(panel.records).contains(tr("saved_text.soap.causticize").format({"temperature": "25", "minutes": "60"})), "FAT1c causticize record method in notebook")
+	check(met1c_text(panel.results).contains(tr("soap_panel.note.causticize")) and tr("soap_panel.note.causticize").contains("15〜100 ℃"), "FAT1c causticize note with 15-100 C shown")
+	fat1c_clean(panel, "after causticize")
+	await fat1c_capture("causticize")
+	# Partial saponification (50 g tallow + 50 g caustic lye) so SV of the soap stays measurable.
+	panel.into_container.select(1)
+	check(fat1c_choose(panel, tr("soap_panel.name.tallow")), "FAT1c choose tallow")
+	panel.weigh_grams.value = 50
+	panel.weigh_into()
+	check(fat1c_choose(panel, tr("soap_panel.name.lye")), "FAT1c choose lye")
+	panel.weigh_grams.value = 50
+	panel.weigh_into()
+	panel.saponify_temperature.value = 90
+	panel.saponify_hold.value = 60
+	(panel.find_child("Saponify", true, false) as Button).pressed.emit()
+	(panel.find_child("ObserveSoap", true, false) as Button).pressed.emit()
+	if fat1c_request(panel, "saponify"): await fat1c_deliver(panel)
+	check(met1c_text(panel.records).contains(tr("saved_text.soap.saponify").format({"temperature": "90", "minutes": "60"})), "FAT1c saponify record method")
+	fat1c_clean(panel, "after saponify")
+	await fat1c_capture("saponify")
+	# Salt out + take out + observe + titrate (SV baseline).
+	panel.salt_grams.value = 30
+	panel.salt_rest.value = 1440
+	(panel.find_child("SaltOut", true, false) as Button).pressed.emit()
+	(panel.find_child("TakeOut", true, false) as Button).pressed.emit()
+	(panel.find_child("ObserveSoap", true, false) as Button).pressed.emit()
+	panel.titrate_method.select(0)
+	panel.titrate_grams.value = 2.0
+	(panel.find_child("Titrate", true, false) as Button).pressed.emit()
+	if fat1c_request(panel, "salt out and take out"): await fat1c_deliver(panel)
+	var seen_lbl := panel.find_child("SoapObservation", true, false) as Label
+	check(seen_lbl != null and seen_lbl.text.begins_with(tr("soap_panel.name.soap")) and seen_lbl.text.contains(tr("soap_panel.obs.soap")), "FAT1c soap observed after take out: " + (seen_lbl.text if seen_lbl != null else ""))
+	check(met1c_text(panel.records).contains(tr("saved_text.soap.salt_out").format({"grams": "30"})), "FAT1c salt out record method: " + met1c_text(panel.records))
+	var sv_lbl := panel.find_child("SoapTitrationSV", true, false) as Label
+	check(sv_lbl != null and sv_lbl.text.contains("mg KOH/g"), "FAT1c saponification value reading shown: " + (sv_lbl.text if sv_lbl != null else ""))
+	fat1c_clean(panel, "after salt out")
+	await fat1c_capture("salted")
+	# Notebook: claim + baseline evidence + prospective SV prediction + validation -> Verified.
+	panel.claim.text = "fat1c soap SV claim"
+	check(panel.create_claim().get("ok", false), "FAT1c claim created")
+	check(panel.link_evidence().get("ok", false), "FAT1c SV baseline linked: " + panel.status.text)
+	var measured_sv := float(panel._bench().get("titration", {}).get("sv", {}).get("value", 100.0))
+	panel.predicted.value = snappedf(measured_sv, 0.1)
+	panel.tolerance.value = 5.0
+	check(panel.predicted_label.text == tr("soap_panel.predict_sv") % ("%.1f" % panel.predicted.value), "FAT1c prediction label matches spec")
+	check(panel.predict().get("ok", false), "FAT1c SV prediction registered")
+	# Second titration on auto-selected soap lot (method: 滴定（saponification）).
+	check(panel.source_choice.get_item_text(panel.source_choice.selected).begins_with(tr("soap_panel.name.soap")), "FAT1c soap lot auto-selected for follow-up titration")
+	panel._source_chosen()
+	panel.titrate_method.select(0)
+	panel.titrate_grams.value = 2.0
+	(panel.find_child("Titrate", true, false) as Button).pressed.emit()
+	if fat1c_request(panel, "follow-up titration"): await fat1c_deliver(panel)
+	check(met1c_text(panel.records).contains(tr("saved_text.soap.titrate").format({"method": tr("soap_panel.method.saponification")})), "FAT1c titration record method")
+	panel.role.select(1)
+	check(panel.link_evidence().get("ok", false), "FAT1c SV validation linked: " + panel.status.text)
+	var cid: int = panel._claim_id()
+	check(workspace.notebook.set_hypothesis(cid, "partial soap retains consistent SV").get("ok", false), "FAT1c hypothesis set")
+	var assessed: Dictionary = workspace.notebook.assess_claim(cid).get("assessment", {})
+	check(str(assessed.get("stage", "")) == "Verified", "FAT1c SV claim verified: " + JSON.stringify(assessed))
+	panel.role.select(0)
+	panel.refresh()
+	await frames()
+	check(panel.study_line.text.begins_with(str(panel.View.STAGES.get("Verified", "?"))), "FAT1c stage shows Verified")
+	fat1c_clean(panel, "after verification")
+	await fat1c_capture("titration")
+	# Hard water test (50 g hard water + 50 g water -> 17.5 mL soap test = 8 Clark degrees).
+	panel.into_container.select(2)
+	check(fat1c_choose(panel, tr("soap_panel.name.hard_water")), "FAT1c choose hard water")
+	panel.weigh_grams.value = 50
+	panel.weigh_into()
+	check(fat1c_choose(panel, tr("ceramics_panel.name.water")), "FAT1c choose water for hardness dilution")
+	panel.weigh_grams.value = 50
+	panel.weigh_into()
+	panel.dose_ml.value = 17.5
+	(panel.find_child("DoseSoap", true, false) as Button).pressed.emit()
+	if fat1c_request(panel, "hardness test"): await fat1c_deliver(panel)
+	var hard_obs := panel.find_child("SoapHardnessObs", true, false) as Label
+	var hard_clark := panel.find_child("SoapHardnessClark", true, false) as Label
+	var hard_bur := panel.find_child("SoapHardnessBurette", true, false) as Label
+	check(hard_obs != null and hard_obs.text.contains(tr("soap_panel.obs.lather_persists")) and hard_obs.text.contains(tr("soap_panel.obs.hard_curd")), "FAT1c hardness lather & curd observed: " + (hard_obs.text if hard_obs != null else ""))
+	check(hard_clark != null and hard_clark.text.contains(tr("soap_panel.reading.clark").split("%s")[1]) and hard_clark.text.contains("8."), "FAT1c Clark degrees read: " + (hard_clark.text if hard_clark != null else ""))
+	check(hard_bur != null and hard_bur.text.begins_with(tr("soap_panel.reading.burette").split("%s")[0]) and (hard_bur.text.contains("17.50") or hard_bur.text.contains("17.55") or hard_bur.text.contains("17.45")), "FAT1c hardness burette reading: " + (hard_bur.text if hard_bur != null else ""))
+	check(met1c_text(panel.records).contains(tr("saved_text.soap.hardness")), "FAT1c hardness record method")
+	await panel._scroll_to_results()
+	fat1c_clean(panel, "after hardness")
+	await fat1c_capture("hardness")
+	# Refusal (causticize 110 C includes 15-100 C, bench unchanged) & all 18 refusal codes.
+	var exported: String = panel.session.export_json()
+	panel.into_container.select(0)
+	fat1c_choose(panel, tr("ceramics_panel.name.soda_ash"))
+	panel.weigh_grams.value = 20
+	panel.weigh_into()
+	fat1c_choose(panel, tr("ceramics_panel.name.slaked_lime"))
+	panel.weigh_grams.value = 16
+	panel.weigh_into()
+	fat1c_choose(panel, tr("ceramics_panel.name.water"))
+	panel.weigh_grams.value = 200
+	panel.weigh_into()
+	panel.causticize_temperature.value = 110
+	(panel.find_child("Causticize", true, false) as Button).pressed.emit()
+	check(not panel.request_draft().get("ok", false) and panel.status.text == (tr("soap_panel.refusal.causticize_temperature") % [15, 100]), "FAT1c causticize refusal with 15-100 C: " + panel.status.text)
+	check(panel.session.export_json() == exported, "FAT1c refusal leaves bench unchanged")
+	await fat1c_capture("refusal")
+	panel.clear_draft()
+	for code in panel.REFUSALS:
+		if code == "input": continue
+		check(panel.refusal_text({"error": {"kind": "soap", "code": code, "low_c": 15, "high_c": 100}}) != panel.refusal_text({"error": {"kind": "soap", "code": "input"}}), "FAT1c refusal text for " + code)
+	# UI3 off-main-thread estimate.
+	sandbox.background_compute = true
+	fat1c_choose(panel, tr("soap_panel.name.olive_oil"))
+	panel._source_chosen()
+	(panel.find_child("ObserveSoap", true, false) as Button).pressed.emit()
+	check(not panel._estimating.is_empty() and not panel.draft_estimate.visible, "FAT1c UI3 estimate runs off main thread")
+	check(await until(func(): return panel._estimating.is_empty()), "FAT1c UI3 estimate arrives")
+	check(panel.draft_estimate.visible, "FAT1c UI3 estimate is shown")
+	sandbox.background_compute = false
+	panel.clear_draft()
+	# Workspace save and reload preserves SoapSession.
+	var facility: Node = root.get_node("FacilityWorkspace")
+	if facility.ensure_data().layout.units.is_empty():
+		facility.data = load("res://scripts/facility_data.gd").new()
+		facility.data.set_scale("LAB")
+	exported = panel.session.export_json()
+	check(workspace.save_workspace(SAVE).get("ok", false), "FAT1c workspace saves")
+	var loaded: Dictionary = workspace.load_workspace(SAVE)
+	check(loaded.get("ok", false), "FAT1c workspace loads " + JSON.stringify(loaded.get("error", {})))
+	check(workspace.ensure_soap().export_json() == exported, "FAT1c soap bench identical after reload")
+	panel.get_parent().queue_free()
+	await frames()
