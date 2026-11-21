@@ -24,6 +24,11 @@ pub const LEDGER_UPKEEP: &str = "維持費";
 pub const LEDGER_RESEARCHER_WAGES: &str = "研究員の給与";
 /// RT1b-2: the apparatus of one more laboratory bench.
 pub const LEDGER_BENCH_APPARATUS: &str = "実験台の器具";
+/// FAT1d: feedstock purchases and soap sales / works construction.
+pub const LEDGER_TALLOW: &str = "獣脂";
+pub const LEDGER_COCONUT_OIL: &str = "ヤシ油";
+pub const LEDGER_SOAP: &str = "石けん";
+pub const LEDGER_SOAP_WORKS: &str = "石けん工場";
 
 /// Ledger description of a loan's borrowing and repayments.
 pub(crate) fn loan_name(kind: crate::loan::LoanKind) -> &'static str {

@@ -118,6 +118,10 @@ pub fn water_indicators(stock: &Stock) -> Result<WaterIndicators> {
             .any(|f| c.is(f))
         {
             0.5 * f64::from(parsed.charge_number()).powi(2)
+        } else if c.is("C3H8O3") {
+            // Glycerol does not appreciably ionize in river water (pKa ~ 14):
+            // include dissolved glycerol without blocking aqueous pH [simplification].
+            0.0
         } else {
             ph_supported = false;
             0.0
@@ -196,9 +200,54 @@ pub fn water_indicators(stock: &Stock) -> Result<WaterIndicators> {
     Ok(report)
 }
 
+/// FAT1d: dissolved calcium and magnesium molality `(Ca, Mg)` in mol / kg water.
+pub fn water_hardness_mol_per_kg(stock: &Stock) -> Result<Option<(f64, f64)>> {
+    let water_kg = stock.water_mass().0 as f64 / 1e9;
+    if water_kg <= 0.0 {
+        return Ok(None);
+    }
+    let (mut ca_mol, mut mg_mol) = (0.0_f64, 0.0_f64);
+    for (c, m) in stock.entries() {
+        if c.phase() == Phase::Solid {
+            continue;
+        }
+        let parsed = c.parsed();
+        let comp = parsed.composition();
+        let ca = comp.get("Ca").copied().unwrap_or(0);
+        let mg = comp.get("Mg").copied().unwrap_or(0);
+        if ca == 0 && mg == 0 {
+            continue;
+        }
+        let mol = (m.0 as f64 / 1e9) / c.molar_mass_kg();
+        ca_mol += mol * f64::from(ca);
+        mg_mol += mol * f64::from(mg);
+    }
+    Ok(Some((ca_mol / water_kg, mg_mol / water_kg)))
+}
+
+/// FAT1d: water hardness expressed as mg CaCO3 per L (per kg solvent H2O).
+pub fn water_hardness_caco3_mg_l(stock: &Stock) -> Result<Option<f64>> {
+    let Some((ca, mg)) = water_hardness_mol_per_kg(stock)? else {
+        return Ok(None);
+    };
+    let caco3_kg_per_mol = crate::material::Chemical::new("CaCO3", Phase::Solid)?.molar_mass_kg();
+    // 1 mol CaCO3 = caco3_kg_per_mol * 1e6 mg -> mol/kg * caco3_kg_per_mol * 1e6 = mg/L.
+    Ok(Some((ca + mg) * caco3_kg_per_mol * 1e6))
+}
+
 impl Environment {
     pub fn water_indicators(&self, id: u32) -> Result<WaterIndicators> {
         water_indicators(
+            &self
+                .nodes
+                .get(&id)
+                .ok_or_else(|| Error::Invalid("missing water indicator node".into()))?
+                .stock,
+        )
+    }
+    /// FAT1d: hardness as mg CaCO3 / L (per kg solvent H2O) at water node `id`.
+    pub fn water_hardness_caco3_mg_l(&self, id: u32) -> Result<Option<f64>> {
+        water_hardness_caco3_mg_l(
             &self
                 .nodes
                 .get(&id)

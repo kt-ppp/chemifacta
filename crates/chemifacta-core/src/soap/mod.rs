@@ -20,6 +20,7 @@ pub mod kettle;
 pub mod lots;
 pub mod params;
 pub mod view;
+pub mod works;
 
 use std::collections::BTreeMap;
 

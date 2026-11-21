@@ -113,3 +113,9 @@ plant_silver_per_t_per_day = 10000
 regenerative_plant_silver_per_t_per_day = 150000
 # The most of one batch part per tonne of batch the form accepts, kg (P).
 max_part_kg_per_t = 2000
+
+[soap_works]
+# 4 crews at 1.36 t fat per 4-day batch (= 0.340 t fat / op-day; SOAPMKT1a).
+t_per_person_day = 0.0851
+# Kettle pans, masonry setting, causticizers and lye vats (P).
+plant_silver_per_t_per_day = 150000

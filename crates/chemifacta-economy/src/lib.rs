@@ -31,6 +31,10 @@ mod ceramics_market;
 pub use ceramics_market::{
     GLASS, GlassGrade, GlassGradeSettings, LIME, Ware, WareSettings, WareView,
 };
+mod soap_market;
+pub use soap_market::{
+    FeedBuyOutcome, Feedstock, FeedstockDelivery, SoapMarketSettings, SoapMarketView, SoapQuote,
+};
 pub mod saved;
 use market::MarketState;
 pub use market::{
@@ -326,6 +330,8 @@ pub struct DayReport {
     pub expired_orders: Vec<String>,
     #[serde(default)]
     pub loan_payments: Vec<LoanRepaymentReport>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub feedstock_deliveries: Vec<FeedstockDelivery>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -442,6 +448,8 @@ enum Command {
     OpenCityMarket {
         region: u32,
         settings: CityMarketSettings,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        soap_hardness_mg_l: Option<f64>,
     },
     /// ECON1b: a save that began with P7 starts model A (soda ash) today.
     AdoptResidualMarket {
@@ -473,6 +481,30 @@ enum Command {
         grades: BTreeMap<String, f64>,
         transport_days: u64,
     },
+    /// FAT1d: start the wash-based soap market and feedstock supply pools.
+    AdoptSoapMarket {
+        settings: SoapMarketSettings,
+        region_hardness_mg_l: Vec<(u32, f64)>,
+    },
+    /// FAT1d: configure daily buying rate (kg/day) of tallow or coconut oil.
+    SetSoapFeedOrder {
+        region: u32,
+        feedstock: Feedstock,
+        kg_per_day: f64,
+    },
+    /// FAT1d: sync city river water hardness (Ca + Mg as CaCO3 mg/L).
+    UpdateSoapHardness {
+        hardness_mg_l: Vec<(u32, f64)>,
+    },
+    /// FAT1d: sell soap (by weight, active fraction and chain molar mass).
+    SellSoap {
+        region: u32,
+        kg: f64,
+        active_fraction: f64,
+        mean_soap_kg_per_mol: f64,
+        free_alkali_oh_mol_per_kg: f64,
+        transport_days: u64,
+    },
     Accept {
         id: String,
     },
@@ -488,6 +520,10 @@ enum Command {
     },
     AdvanceDay {
         equipment_count: u64,
+    },
+    AdvanceDayReserved {
+        equipment_count: u64,
+        reserved_silver: u64,
     },
     Post {
         category: LedgerCategory,
@@ -740,7 +776,20 @@ impl Economy {
         region: u32,
         settings: CityMarketSettings,
     ) -> Result<(), EconomyError> {
-        self.commit(Command::OpenCityMarket { region, settings })?;
+        self.open_city_market_with_hardness(region, settings, None)
+    }
+
+    pub fn open_city_market_with_hardness(
+        &mut self,
+        region: u32,
+        settings: CityMarketSettings,
+        soap_hardness_mg_l: Option<f64>,
+    ) -> Result<(), EconomyError> {
+        self.commit(Command::OpenCityMarket {
+            region,
+            settings,
+            soap_hardness_mg_l,
+        })?;
         Ok(())
     }
 
@@ -824,6 +873,105 @@ impl Economy {
             region,
             kg,
             grades: grades.clone(),
+            transport_days,
+        })? {
+            ResultData::Sale(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
+    /// FAT1d: start the soap market and feedstock supply pools across open cities.
+    pub fn ensure_soap_market(
+        &mut self,
+        region_hardness_mg_l: BTreeMap<u32, f64>,
+    ) -> Result<bool, EconomyError> {
+        if self.data.state.market.is_none() || soap_market::adopted(&self.data) {
+            return Ok(false);
+        }
+        self.commit(Command::AdoptSoapMarket {
+            settings: SoapMarketSettings::bundled()?,
+            region_hardness_mg_l: region_hardness_mg_l.into_iter().collect(),
+        })?;
+        Ok(true)
+    }
+
+    /// FAT1d: whether the soap market has started.
+    pub fn soap_market_started(&self) -> bool {
+        soap_market::adopted(&self.data)
+    }
+
+    /// FAT1d: read-only soap & feedstock view of a region's city.
+    pub fn soap_market_view(
+        &self,
+        region: u32,
+        current_hardness_mg_l: f64,
+    ) -> Result<Option<SoapMarketView>, EconomyError> {
+        soap_market::view(&self.data, region, current_hardness_mg_l)
+    }
+
+    /// FAT1d: configure daily purchase target (kg/day, 0 stops) of tallow or coconut oil.
+    pub fn set_soap_feed_order(
+        &mut self,
+        region: u32,
+        feedstock: Feedstock,
+        kg_per_day: f64,
+    ) -> Result<(), EconomyError> {
+        self.commit(Command::SetSoapFeedOrder {
+            region,
+            feedstock,
+            kg_per_day,
+        })?;
+        Ok(())
+    }
+
+    /// FAT1d: sync city river water hardness (mg/L as CaCO3).
+    pub fn update_soap_hardness(
+        &mut self,
+        hardness_mg_l: BTreeMap<u32, f64>,
+    ) -> Result<(), EconomyError> {
+        if self.soap_market_started() {
+            self.commit(Command::UpdateSoapHardness {
+                hardness_mg_l: hardness_mg_l.into_iter().collect(),
+            })?;
+        }
+        Ok(())
+    }
+
+    /// FAT1d: quote selling `kg` of soap at a region's city.
+    pub fn soap_quote_in(
+        &self,
+        region: u32,
+        kg: f64,
+        active_fraction: f64,
+        mean_soap_kg_per_mol: f64,
+        free_alkali_oh_mol_per_kg: f64,
+    ) -> Result<SoapQuote, EconomyError> {
+        soap_market::quote(
+            &self.data,
+            region,
+            kg,
+            active_fraction,
+            mean_soap_kg_per_mol,
+            free_alkali_oh_mol_per_kg,
+        )
+    }
+
+    /// FAT1d: sell soap at a region's city; paid upon transport arrival.
+    pub fn sell_soap_in(
+        &mut self,
+        region: u32,
+        kg: f64,
+        active_fraction: f64,
+        mean_soap_kg_per_mol: f64,
+        free_alkali_oh_mol_per_kg: f64,
+        transport_days: u64,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        match self.commit(Command::SellSoap {
+            region,
+            kg,
+            active_fraction,
+            mean_soap_kg_per_mol,
+            free_alkali_oh_mol_per_kg,
             transport_days,
         })? {
             ResultData::Sale(v) => Ok(v),
@@ -1019,7 +1167,25 @@ impl Economy {
     }
 
     pub fn advance_day(&mut self, equipment_count: u64) -> Result<DayReport, EconomyError> {
-        match self.commit(Command::AdvanceDay { equipment_count })? {
+        self.advance_day_reserving(equipment_count, 0)
+    }
+
+    /// Advance day while reserving `reserved_silver` for regional day charges
+    /// booked immediately after in `RegionalIndustry::book_days`.
+    pub fn advance_day_reserving(
+        &mut self,
+        equipment_count: u64,
+        reserved_silver: u64,
+    ) -> Result<DayReport, EconomyError> {
+        let cmd = if reserved_silver == 0 {
+            Command::AdvanceDay { equipment_count }
+        } else {
+            Command::AdvanceDayReserved {
+                equipment_count,
+                reserved_silver,
+            }
+        };
+        match self.commit(cmd)? {
             ResultData::Day(v) => Ok(v),
             _ => unreachable!(),
         }
@@ -1282,7 +1448,8 @@ impl Economy {
         require(
             replay == *self,
             "saved economy state differs from deterministic replay",
-        )
+        )?;
+        soap_market::validate(&self.data)
     }
 
     /// The log replayed from `base` (or the initial state). Snapshots are
@@ -1363,7 +1530,10 @@ impl Economy {
         // grows with the ledger or the log.
         let mut next = self.data.clone();
         let result = apply(&mut next, &command)?;
-        let day_update = matches!(command, Command::AdvanceDay { .. });
+        let day_update = matches!(
+            command,
+            Command::AdvanceDay { .. } | Command::AdvanceDayReserved { .. }
+        );
         next.commands.push(command);
         if snapshots && day_update && next.schema_version == SCHEMA && snapshot_day(next.state.day)
         {
@@ -1444,8 +1614,12 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             )?;
             settle_sale(data, quote, LedgerCategory::Export)
         }
-        Command::OpenCityMarket { region, settings } => {
-            market::open_city(data, *region, settings.clone())?;
+        Command::OpenCityMarket {
+            region,
+            settings,
+            soap_hardness_mg_l,
+        } => {
+            market::open_city(data, *region, settings.clone(), *soap_hardness_mg_l)?;
             Ok(ResultData::Updated)
         }
         Command::AdoptResidualMarket { settings } => {
@@ -1480,6 +1654,61 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             let mut quote = ware_quote(data, *ware, *region, *kg, grades)?;
             quote.transport_days = *transport_days;
             ceramics_market::record_sale(data, *ware, *region, *kg)?;
+            settle_sale(data, quote, LedgerCategory::Sale)
+        }
+        Command::AdoptSoapMarket {
+            settings,
+            region_hardness_mg_l,
+        } => {
+            soap_market::adopt(data, settings.clone(), region_hardness_mg_l)?;
+            Ok(ResultData::Updated)
+        }
+        Command::SetSoapFeedOrder {
+            region,
+            feedstock,
+            kg_per_day,
+        } => {
+            soap_market::set_feed_order(data, *region, *feedstock, *kg_per_day)?;
+            Ok(ResultData::Updated)
+        }
+        Command::UpdateSoapHardness { hardness_mg_l } => {
+            for &(region, h) in hardness_mg_l {
+                soap_market::set_hardness(data, region, h)?;
+            }
+            Ok(ResultData::Updated)
+        }
+        Command::SellSoap {
+            region,
+            kg,
+            active_fraction,
+            mean_soap_kg_per_mol,
+            free_alkali_oh_mol_per_kg,
+            transport_days,
+        } => {
+            let sq = soap_market::sell(
+                data,
+                *region,
+                *kg,
+                *active_fraction,
+                *mean_soap_kg_per_mol,
+                *free_alkali_oh_mol_per_kg,
+            )?;
+            let exact = |value: f64| InspectionValue {
+                value,
+                resolution: 0.0,
+                standard_uncertainty: 0.0,
+                maximum_error: 0.0,
+            };
+            let quote = MarketQuote {
+                component: saved::LEDGER_SOAP.into(),
+                mass_kg: exact(sq.kg),
+                purity: exact(sq.active_fraction),
+                quality_coefficient: 1.0,
+                base_price_per_kg: sq.effective_price_per_kg,
+                demand_price_coefficient: 1.0,
+                amount: sq.silver,
+                transport_days: *transport_days,
+            };
             settle_sale(data, quote, LedgerCategory::Sale)
         }
         Command::Export {
@@ -1613,72 +1842,11 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
                 *region,
             )?))
         }
-        Command::AdvanceDay { equipment_count } => {
-            let day = data
-                .state
-                .day
-                .checked_add(1)
-                .ok_or(EconomyError::Overflow)?;
-            let labor_cost = equipment_count
-                .checked_mul(data.config.labor_per_equipment_day)
-                .filter(|v| *v <= MAX_MONEY)
-                .ok_or(EconomyError::Overflow)?;
-            data.state.day = day;
-            let mut still_pending = Vec::new();
-            for sale in std::mem::take(&mut data.state.pending_sales) {
-                if sale.arrival_day <= day {
-                    post(
-                        &mut data.state,
-                        sale.category,
-                        sale.amount,
-                        &sale.component,
-                        true,
-                    )?;
-                } else {
-                    still_pending.push(sale);
-                }
-            }
-            data.state.pending_sales = still_pending;
-            let loan_payments = loan::advance(data)?;
-            let labor_paid = labor_cost <= data.state.funds;
-            if labor_paid && labor_cost > 0 {
-                post(
-                    &mut data.state,
-                    LedgerCategory::Labor,
-                    labor_cost,
-                    saved::LEDGER_LABOR,
-                    false,
-                )?;
-            }
-            let mut expired_orders = vec![];
-            for order in &mut data.state.orders {
-                if order.state == OrderState::Accepted
-                    && order.deadline_day.is_some_and(|d| day > d)
-                {
-                    order.state = OrderState::Expired;
-                    expired_orders.push(order.definition.id.clone());
-                }
-            }
-            market::advance(data)?;
-            market::advance_cities(data)?;
-            market::advance_remote(data);
-            export::advance(data);
-            data.state.generator.last_processed_day = day;
-            if data.schema_version == SCHEMA {
-                // W4: entries older than DETAIL_DAYS join their month's row.
-                data.state
-                    .ledger
-                    .summarize_through(ledger::summary_cutoff(day), data.config.days_per_month)?;
-            }
-            Ok(ResultData::Day(DayReport {
-                day,
-                labor_cost,
-                labor_paid,
-                total_funds: data.state.funds,
-                expired_orders,
-                loan_payments,
-            }))
-        }
+        Command::AdvanceDay { equipment_count } => apply_advance_day(data, *equipment_count, 0),
+        Command::AdvanceDayReserved {
+            equipment_count,
+            reserved_silver,
+        } => apply_advance_day(data, *equipment_count, *reserved_silver),
         Command::Sell {
             component,
             inventory,
@@ -1715,6 +1883,95 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             settle_sale(data, quote, LedgerCategory::Sale)
         }
     }
+}
+
+fn apply_advance_day(
+    data: &mut SaveData,
+    equipment_count: u64,
+    reserved_silver: u64,
+) -> Result<ResultData, EconomyError> {
+    let day = data
+        .state
+        .day
+        .checked_add(1)
+        .ok_or(EconomyError::Overflow)?;
+    let labor_cost = equipment_count
+        .checked_mul(data.config.labor_per_equipment_day)
+        .filter(|v| *v <= MAX_MONEY)
+        .ok_or(EconomyError::Overflow)?;
+    data.state.day = day;
+    let mut still_pending = Vec::new();
+    for sale in std::mem::take(&mut data.state.pending_sales) {
+        if sale.arrival_day <= day {
+            post(
+                &mut data.state,
+                sale.category,
+                sale.amount,
+                &sale.component,
+                true,
+            )?;
+        } else {
+            still_pending.push(sale);
+        }
+    }
+    data.state.pending_sales = still_pending;
+    let loan_payments = loan::advance(data)?;
+    let labor_paid = labor_cost <= data.state.funds;
+    if labor_paid && labor_cost > 0 {
+        post(
+            &mut data.state,
+            LedgerCategory::Labor,
+            labor_cost,
+            saved::LEDGER_LABOR,
+            false,
+        )?;
+    }
+    let mut expired_orders = vec![];
+    for order in &mut data.state.orders {
+        if order.state == OrderState::Accepted && order.deadline_day.is_some_and(|d| day > d) {
+            order.state = OrderState::Expired;
+            expired_orders.push(order.definition.id.clone());
+        }
+    }
+    market::advance(data)?;
+    market::advance_cities(data)?;
+    market::advance_remote(data);
+    export::advance(data);
+    let feedstock_deliveries = soap_market::advance_day(data, reserved_silver)?;
+    for delivery in &feedstock_deliveries {
+        let desc = match delivery.feedstock {
+            Feedstock::Tallow => saved::LEDGER_TALLOW,
+            Feedstock::CoconutOil => saved::LEDGER_COCONUT_OIL,
+        };
+        let region = LedgerRegion {
+            region: delivery.region,
+            destination: None,
+        };
+        post_in(
+            &mut data.state,
+            LedgerCategory::FuelAndRawMaterial,
+            delivery.spent_silver,
+            desc,
+            false,
+            region,
+        )?;
+    }
+    data.state.generator.last_processed_day = day;
+    if data.schema_version == SCHEMA {
+        // W4: entries older than DETAIL_DAYS join their month's row.
+        data.state
+            .ledger
+            .summarize_through(ledger::summary_cutoff(day), data.config.days_per_month)?;
+    }
+    Ok(ResultData::Day(DayReport {
+        day,
+        labor_cost,
+        labor_paid,
+        total_funds: data.state.funds,
+        expired_orders,
+        loan_payments,
+        feedstock_deliveries,
+    }))
 }
 
 fn settle_sale(

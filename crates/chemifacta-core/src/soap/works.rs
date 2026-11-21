@@ -1,0 +1,400 @@
+//! FAT1d: soap works 4-day batch chemistry and provisional kettle thermal
+//! balance built directly on the FAT1b core (`causticize`, `saponify`,
+//! `salt_out`, `take_out`).
+
+use std::{collections::BTreeMap, sync::OnceLock};
+
+use serde::{Deserialize, Serialize};
+
+use super::{
+    Amounts, Error, FAT_ASH_RECORD, Lot, MATERIAL_MIX, MATERIAL_SOAP,
+    causticize::{CausticizeSettings, causticize},
+    check_conserved,
+    kettle::{SaltSettings, SaponifySettings, salt_out, saponify, take_out},
+};
+use crate::{
+    element::ElementTable,
+    kiln::Fuel,
+    metallurgy::lot::{Component, species_molar_mass_formula},
+};
+
+const CELSIUS_K: f64 = 273.15;
+
+/// Unresolved mud-and-scum material holding causticizing mud, hard-water soap
+/// curds, leftover spent-lye soap, and fat ash/unsaponifiable residue.
+pub const MATERIAL_MUD_SCUM: &str = "material.soap_mud_scum";
+
+/// Bundled factory formulation and provisional thermal parameters.
+pub const WORKS_SOURCE: &str = include_str!("../../../../data/fat/soap-works.toml");
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WorksSection {
+    pub batch_days: u64,
+    pub reference_fat_kg_per_batch: f64,
+    pub causticizer_volume_m3: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FormulationSection {
+    pub soda_ash_per_fat_kg: f64,
+    pub quicklime_per_fat_kg: f64,
+    pub causticize_water_per_fat_kg: f64,
+    pub kettle_water_per_fat_kg: f64,
+    pub salt_per_fat_kg: f64,
+    pub evap_steam_per_fat_kg: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CausticizeSection {
+    pub temperature_c: f64,
+    pub stir_hours: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct KettleSection {
+    pub boil_temperature_c: f64,
+    pub hold_hours: f64,
+    pub salt_rest_hours: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ThermalSection {
+    pub reference_surface_area_m2: f64,
+    pub area_exponent: f64,
+    pub surface_loss_w_per_m2_k: f64,
+    pub heating_hours_per_batch: f64,
+    pub flue_exit_c: f64,
+    pub fat_cp_j_per_kg_k: f64,
+    pub water_cp_j_per_kg_k: f64,
+    pub solids_cp_j_per_kg_k: f64,
+    pub water_latent_j_per_kg: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SoapWorksSettings {
+    pub schema_version: u32,
+    pub classification: String,
+    pub works: WorksSection,
+    pub formulation: FormulationSection,
+    pub causticize: CausticizeSection,
+    pub kettle: KettleSection,
+    pub thermal: ThermalSection,
+}
+
+impl SoapWorksSettings {
+    pub fn from_toml(toml_str: &str) -> Result<Self, Error> {
+        let s: Self = toml::from_str(toml_str).map_err(|e| Error::Data(e.to_string()))?;
+        let pos = |x: f64| x.is_finite() && x > 0.0;
+        let nn = |x: f64| x.is_finite() && x >= 0.0;
+        let ok = s.schema_version == 1
+            && s.classification == "provisional"
+            && s.works.batch_days == 4
+            && pos(s.works.reference_fat_kg_per_batch)
+            && pos(s.works.causticizer_volume_m3)
+            && pos(s.formulation.soda_ash_per_fat_kg)
+            && pos(s.formulation.quicklime_per_fat_kg)
+            && pos(s.formulation.causticize_water_per_fat_kg)
+            && nn(s.formulation.kettle_water_per_fat_kg)
+            && pos(s.formulation.salt_per_fat_kg)
+            && nn(s.formulation.evap_steam_per_fat_kg)
+            && pos(s.causticize.temperature_c)
+            && nn(s.causticize.stir_hours)
+            && pos(s.kettle.boil_temperature_c)
+            && nn(s.kettle.hold_hours)
+            && nn(s.kettle.salt_rest_hours)
+            && pos(s.thermal.reference_surface_area_m2)
+            && pos(s.thermal.area_exponent)
+            && s.thermal.area_exponent <= 1.0
+            && nn(s.thermal.surface_loss_w_per_m2_k)
+            && pos(s.thermal.heating_hours_per_batch)
+            && s.thermal.flue_exit_c > s.kettle.boil_temperature_c
+            && pos(s.thermal.fat_cp_j_per_kg_k)
+            && pos(s.thermal.water_cp_j_per_kg_k)
+            && pos(s.thermal.solids_cp_j_per_kg_k)
+            && pos(s.thermal.water_latent_j_per_kg);
+        if !ok {
+            return Err(Error::Data("invalid soap works settings".into()));
+        }
+        Ok(s)
+    }
+}
+
+pub fn works_settings() -> Result<&'static SoapWorksSettings, Error> {
+    static S: OnceLock<Result<SoapWorksSettings, Error>> = OnceLock::new();
+    S.get_or_init(|| SoapWorksSettings::from_toml(WORKS_SOURCE))
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct SoapBatchInput<'a> {
+    pub fat: &'a Lot,
+    pub soda_ash: &'a Lot,
+    pub quicklime: &'a Lot,
+    pub salt: &'a Lot,
+    pub water_causticize: &'a Lot,
+    pub water_kettle: &'a Lot,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct SoapBatchHeat {
+    pub sensible_j: f64,
+    pub evap_j: f64,
+    pub wall_j: f64,
+    pub total_j: f64,
+    pub exit_k: f64,
+    pub reaction_heat_evaluated: bool,
+}
+
+impl SoapBatchHeat {
+    pub fn fuel_kg(&self, fuel: &Fuel) -> Result<f64, Error> {
+        let net = fuel
+            .net_j_per_kg(self.exit_k)
+            .map_err(|e| Error::Data(e.to_string()))?;
+        if !(net.is_finite() && net > 0.0) {
+            return Err(Error::Range("fuel flue gas consumes all combustion heat"));
+        }
+        Ok(self.total_j / net)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct SoapBatchOutput {
+    pub soap: Lot,
+    pub mud_scum: Lot,
+    pub effluent_aq: Amounts,
+    pub off_gas_mol: BTreeMap<String, f64>,
+    pub causticizers: u64,
+    pub causticize_causticity: f64,
+    pub active_fraction: f64,
+    pub mean_soap_molar_mass_kg_per_mol: f64,
+    pub free_alkali_oh_mol_per_kg: f64,
+    pub hardness_loss_soap_kg: f64,
+    pub heat: SoapBatchHeat,
+}
+
+fn mix_lots(lots: &[&Lot]) -> Lot {
+    let origin = lots
+        .first()
+        .map(|l| l.origin.as_str())
+        .unwrap_or("soap-works");
+    let mut parts = Vec::new();
+    for l in lots {
+        parts.extend(l.components.iter().cloned());
+    }
+    Lot::new(MATERIAL_MIX, origin, parts)
+}
+
+/// Run one 4-day soap factory batch on the given charges.
+pub fn run_batch(
+    input: SoapBatchInput<'_>,
+    elements: &ElementTable,
+) -> Result<SoapBatchOutput, Error> {
+    let settings = works_settings()?;
+    let fat_kg = input.fat.mass_kg(elements).map_err(|e| Error::Data(e.to_string()))?;
+    if !(fat_kg.is_finite() && fat_kg > 0.0) {
+        return Err(Error::Input("fat mass must be positive"));
+    }
+    let soda_kg = input
+        .soda_ash
+        .mass_kg(elements)
+        .map_err(|e| Error::Data(e.to_string()))?;
+    let lime_kg = input
+        .quicklime
+        .mass_kg(elements)
+        .map_err(|e| Error::Data(e.to_string()))?;
+    let salt_kg = input
+        .salt
+        .mass_kg(elements)
+        .map_err(|e| Error::Data(e.to_string()))?;
+    let caust_water_kg = input
+        .water_causticize
+        .mass_kg(elements)
+        .map_err(|e| Error::Data(e.to_string()))?;
+    let kettle_water_kg = input
+        .water_kettle
+        .mass_kg(elements)
+        .map_err(|e| Error::Data(e.to_string()))?;
+
+    // 1. Causticizing tank (3 m^3 vessels)
+    let caust_pot = mix_lots(&[input.soda_ash, input.quicklime, input.water_causticize]);
+    let caust_res = causticize(
+        &caust_pot,
+        CausticizeSettings {
+            temperature_k: CELSIUS_K + settings.causticize.temperature_c,
+            stir_s: settings.causticize.stir_hours * 3600.0,
+        },
+        elements,
+    )?;
+    let caust_liquor_kg = caust_pot.mass_kg(elements).map_err(|e| Error::Data(e.to_string()))?;
+    let causticizers =
+        (caust_liquor_kg / 1000.0 / settings.works.causticizer_volume_m3).ceil().max(1.0) as u64;
+
+    // 2. Boil & saponify (with kettle wash water bringing hardness into contact with soap)
+    let boil_charge = mix_lots(&[input.fat, &caust_res.lye, input.water_kettle]);
+    let sap = saponify(
+        &boil_charge,
+        SaponifySettings {
+            temperature_k: CELSIUS_K + settings.kettle.boil_temperature_c,
+            hold_s: settings.kettle.hold_hours * 3600.0,
+        },
+        elements,
+    )?;
+
+    // 3. Open-kettle boiling steam evaporation prior to salting out
+    let mut off_gas_mol = sap.off_gas_mol.clone();
+    let mut boil_amt = Amounts::of(&sap.product, elements)?;
+    let h2o_mm = species_molar_mass_formula("H2O", elements)
+        .map_err(|e| Error::Data(e.to_string()))?;
+    let target_evap_mol = (settings.formulation.evap_steam_per_fat_kg * fat_kg) / h2o_mm;
+    let evap_mol = target_evap_mol.min(boil_amt.water * 0.45).max(0.0);
+    boil_amt.water -= evap_mol;
+    if evap_mol > 0.0 {
+        *off_gas_mol.entry("H2O".into()).or_default() += evap_mol;
+    }
+    let evap_steam_kg = evap_mol * h2o_mm;
+    let concentrated = boil_amt.lot(MATERIAL_MIX, &input.fat.origin);
+
+    // 4. Salt out & take out curd + spent lye
+    let salted = salt_out(
+        &concentrated,
+        input.salt,
+        SaltSettings {
+            rest_s: settings.kettle.salt_rest_hours * 3600.0,
+        },
+        elements,
+    )?;
+    let taken = take_out(&salted.boil.product, elements)?;
+
+    // 5. Partition per FAT1d Decision 2:
+    //    - curd sodium soap stays in `soap`;
+    //    - hardness soap curds (calcium_soap, magnesium_soap), fat ash, spent-lye
+    //      soap/solids/inerts, and causticizing mud combine into `mud_scum`;
+    //    - aqueous river effluent keeps ONLY water, dissolved ions, and glycerol.
+    let mut curd_amt = Amounts::of(&taken.soap, elements)?;
+    let mut scum_amt = Amounts::default();
+
+    let mut hardness_loss_soap_kg = 0.0_f64;
+    for (chain, mol) in std::mem::take(&mut curd_amt.calcium_soap) {
+        let mm = species_molar_mass_formula(&chain.soap_formula(), elements)
+            .map_err(|e| Error::Data(e.to_string()))?;
+        hardness_loss_soap_kg += mol * 2.0 * mm;
+        *scum_amt.calcium_soap.entry(chain).or_default() += mol;
+    }
+    for (chain, mol) in std::mem::take(&mut curd_amt.magnesium_soap) {
+        let mm = species_molar_mass_formula(&chain.soap_formula(), elements)
+            .map_err(|e| Error::Data(e.to_string()))?;
+        hardness_loss_soap_kg += mol * 2.0 * mm;
+        *scum_amt.magnesium_soap.entry(chain).or_default() += mol;
+    }
+    for (slot, dst) in curd_amt.solids.iter_mut().zip(scum_amt.solids.iter_mut()) {
+        *dst += *slot;
+        *slot = 0.0;
+    }
+    let mut kept_inert = Vec::new();
+    for c in curd_amt.inert.drain(..) {
+        if matches!(&c, Component::Unresolved { record, .. } if record == FAT_ASH_RECORD) {
+            scum_amt.inert.push(c);
+        } else {
+            kept_inert.push(c);
+        }
+    }
+    curd_amt.inert = kept_inert;
+
+    let mut effluent_aq = Amounts::default();
+    if let Some(spent) = &taken.spent_lye {
+        let s_amt = Amounts::of(spent, elements)?;
+        effluent_aq = s_amt.liquor();
+        scum_amt = scum_amt.plus(&s_amt.without_liquor());
+    }
+    if let Some(mud) = &caust_res.mud {
+        scum_amt = scum_amt.plus(&Amounts::of(mud, elements)?);
+    }
+
+    let soap_lot = curd_amt.lot(MATERIAL_SOAP, &input.fat.origin);
+    let mud_scum_lot = scum_amt.lot(MATERIAL_MUD_SCUM, &input.fat.origin);
+    let eff_lot = effluent_aq.lot(super::MATERIAL_SPENT_LYE, &input.fat.origin);
+    let gone = super::element_mol_of(&off_gas_mol, elements)?;
+    check_conserved(
+        &[
+            input.fat,
+            input.soda_ash,
+            input.quicklime,
+            input.salt,
+            input.water_causticize,
+            input.water_kettle,
+        ],
+        &[&soap_lot, &mud_scum_lot, &eff_lot],
+        &gone,
+        "soap_works",
+        elements,
+    )?;
+
+    let total_soap_mol: f64 = curd_amt.soap.values().sum();
+    let pure_soap_kg = curd_amt.soap_kg(elements)?;
+    let soap_lot_kg = soap_lot.mass_kg(elements).map_err(|e| Error::Data(e.to_string()))?;
+    let active_fraction = if soap_lot_kg > 0.0 {
+        pure_soap_kg / soap_lot_kg
+    } else {
+        0.0
+    };
+    let mean_soap_molar_mass_kg_per_mol = if total_soap_mol > 0.0 {
+        pure_soap_kg / total_soap_mol
+    } else {
+        species_molar_mass_formula(&super::Chain::new(18, 1)?.soap_formula(), elements)
+            .map_err(|e| Error::Data(e.to_string()))?
+    };
+    let free_alkali_oh_mol_per_kg = if soap_lot_kg > 0.0 {
+        curd_amt.phenolphthalein_base() / soap_lot_kg
+    } else {
+        0.0
+    };
+
+    // 6. Provisional kettle & causticizer heat balance
+    let th = &settings.thermal;
+    let ambient_c = 25.0_f64;
+    let dt_caust = (settings.causticize.temperature_c - ambient_c).max(0.0);
+    let dt_boil = (settings.kettle.boil_temperature_c - ambient_c).max(0.0);
+    let dt_reheat = (settings.kettle.boil_temperature_c - settings.causticize.temperature_c).max(0.0);
+    let lye_kg = caust_res
+        .lye
+        .mass_kg(elements)
+        .map_err(|e| Error::Data(e.to_string()))?;
+    let sensible_j = (caust_water_kg * th.water_cp_j_per_kg_k
+        + (soda_kg + lime_kg) * th.solids_cp_j_per_kg_k)
+        * dt_caust
+        + lye_kg * th.water_cp_j_per_kg_k * dt_reheat
+        + (fat_kg * th.fat_cp_j_per_kg_k
+            + kettle_water_kg * th.water_cp_j_per_kg_k
+            + salt_kg * th.solids_cp_j_per_kg_k)
+            * dt_boil;
+    let evap_j = evap_steam_kg * th.water_latent_j_per_kg;
+    let area_m2 = th.reference_surface_area_m2
+        * (fat_kg / settings.works.reference_fat_kg_per_batch).powf(th.area_exponent);
+    let wall_j = area_m2
+        * th.surface_loss_w_per_m2_k
+        * dt_boil
+        * (th.heating_hours_per_batch * 3600.0);
+    let total_j = sensible_j + evap_j + wall_j;
+
+    Ok(SoapBatchOutput {
+        soap: soap_lot,
+        mud_scum: mud_scum_lot,
+        effluent_aq,
+        off_gas_mol,
+        causticizers,
+        causticize_causticity: caust_res.causticity,
+        active_fraction,
+        mean_soap_molar_mass_kg_per_mol,
+        free_alkali_oh_mol_per_kg,
+        hardness_loss_soap_kg,
+        heat: SoapBatchHeat {
+            sensible_j,
+            evap_j,
+            wall_j,
+            total_j,
+            exit_k: CELSIUS_K + th.flue_exit_c,
+            reaction_heat_evaluated: false,
+        },
+    })
+}

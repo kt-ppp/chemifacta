@@ -1,0 +1,748 @@
+//! FAT1d (docs/design/fat1-soap.md decisions 1-4, 7-10, 12): a soap
+//! works' 4-day batch cycle.
+//!
+//! At batch start (day 1 of a 4-day cycle), full batch raw materials are drawn:
+//! tallow and coconut oil from `works_store` (`tallow`, `coconut_oil`), soda ash
+//! from local soda works / depot, quicklime from `works_store` (`quicklime`),
+//! salt from local saltworks / depot, and river water from the facility cell's
+//! own water node (`water_node_at(works.position)`). Causticizing (3 m^3
+//! vessels), saponification (with hard-water 1:2 soap precipitation), boiling
+//! evaporation, salting out, and separation are solved by `chemifacta_core::soap::works::run_batch`.
+//!
+//! While the batch is in the kettle (days 1..3), its contents remain inside
+//! `Works.soapworks.in_batch` so element/mass conservation (`works_audit`) holds
+//! every day. Fuel is burned day by day (1/4 of batch heat net requirement per
+//! running day); if fuel runs out mid-batch, the factory stops and resumes on the
+//! day fuel returns. At completion (day 4), `soap` and `mud_scum` enter
+//! `works_store`, boil off-gas (`CO2` + `H2O`) enters air, and aqueous effluent
+//! (water + dissolved ions + conservative glycerol `C3H8O3`) enters the river at
+//! the works cell's water node.
+
+use super::*;
+use chemifacta_core::{
+    kiln::{self, Fuel},
+    metallurgy::lot::{Component, species_molar_mass_formula},
+    soap::{
+        self, Amounts, IONS, Ion, MATERIAL_WATER, SALT_RECORD,
+        works::{SoapBatchInput, run_batch, works_settings},
+    },
+};
+use chemifacta_environment::Micrograms;
+
+const SALT_CARGO: &str = "salt";
+const SALT_FORMULA: &str = "NaCl";
+
+/// Check batch size and blend input constraints.
+pub(super) fn checked_soap(settings: &WorksSettings, input: SoapInput) -> Result<SoapInput> {
+    let max_batch_g = settings.max_grams_per_day.saturating_mul(4);
+    if input.tallow_percent > 100
+        || input.batch_fat_grams < 100_000
+        || input.batch_fat_grams > max_batch_g
+    {
+        return Err(refusal(WorksRefusal::InvalidSoap));
+    }
+    Ok(input)
+}
+
+fn salt_lot(stock: &Stock) -> Result<Lot> {
+    let e = elements()?;
+    let nacl = Chemical::new(SALT_FORMULA, Phase::Solid)?;
+    let h2o = Chemical::new("H2O", Phase::Liquid)?;
+    let mut components = Vec::new();
+    for (c, m) in stock.entries() {
+        let kg = m.0 as f64 / 1e9;
+        if kg <= 0.0 {
+            continue;
+        }
+        if *c == nacl {
+            components.push(Component::Chemical {
+                record: SALT_RECORD.into(),
+                formula: SALT_FORMULA.into(),
+                phase: "s".into(),
+                mol: kg / species_molar_mass_formula(SALT_FORMULA, e).map_err(error)?,
+            });
+        } else if *c == h2o {
+            components.push(Component::Chemical {
+                record: MATERIAL_WATER.into(),
+                formula: "H2O".into(),
+                phase: "l".into(),
+                mol: kg / species_molar_mass_formula("H2O", e).map_err(error)?,
+            });
+        } else {
+            components.push(Component::Unresolved {
+                record: format!("salt:{}", c.formula()),
+                mass_kg: kg,
+            });
+        }
+    }
+    Ok(Lot::new("material.salt", "salt", components))
+}
+
+/// Convert drawn river `water_stock` into causticizing water `Lot`, kettle
+/// wash water `Lot` (`caust_share` / `1 - caust_share`), and any non-FAT1b
+/// bystander solutes (passed straight through to river effluent).
+pub fn river_water_parts(
+    water_stock: &Stock,
+    caust_share: f64,
+    e: &chemifacta_core::element::ElementTable,
+) -> Result<(Lot, Lot, Stock)> {
+    let mut amt = Amounts::default();
+    let mut bystander = Stock::default();
+    let mm = |f: &str| species_molar_mass_formula(f, e).map_err(error);
+    let ion_map: BTreeMap<&str, Ion> = IONS.iter().map(|(i, _, f)| (*f, *i)).collect();
+
+    for (c, m) in water_stock.entries() {
+        let kg = m.0 as f64 / 1e9;
+        if kg <= 0.0 {
+            continue;
+        }
+        let formula = c.formula();
+        match formula {
+            "H2O" => amt.water += kg / mm("H2O")?,
+            "C3H8O3" => amt.glycerol += kg / mm("C3H8O3")?,
+            "NaCl" => {
+                let mol = kg / mm("NaCl")?;
+                *amt.ion_mut(Ion::Sodium) += mol;
+                *amt.ion_mut(Ion::Chloride) += mol;
+            }
+            "CaCl2" => {
+                let mol = kg / mm("CaCl2")?;
+                *amt.ion_mut(Ion::Calcium) += mol;
+                *amt.ion_mut(Ion::Chloride) += 2.0 * mol;
+            }
+            "MgCl2" => {
+                let mol = kg / mm("MgCl2")?;
+                *amt.ion_mut(Ion::Magnesium) += mol;
+                *amt.ion_mut(Ion::Chloride) += 2.0 * mol;
+            }
+            "HCl" => {
+                let mol = kg / mm("HCl")?;
+                *amt.ion_mut(Ion::Hydrogen) += mol;
+                *amt.ion_mut(Ion::Chloride) += mol;
+            }
+            "NaOH" => {
+                let mol = kg / mm("NaOH")?;
+                *amt.ion_mut(Ion::Sodium) += mol;
+                *amt.ion_mut(Ion::Hydroxide) += mol;
+            }
+            _ => {
+                if let Some(&ion) = ion_map.get(formula) {
+                    *amt.ion_mut(ion) += kg / mm(formula)?;
+                } else {
+                    let s = Stock::new([(c.clone(), *m)])?;
+                    super::super::merge(&mut bystander, &s)?;
+                }
+            }
+        }
+    }
+    let s = caust_share.clamp(0.0, 1.0);
+    let w_caust = amt.scaled(s).lot(MATERIAL_WATER, "river");
+    let w_kettle = amt.scaled(1.0 - s).lot(MATERIAL_WATER, "river");
+    Ok((w_caust, w_kettle, bystander))
+}
+
+fn effluent_stock(
+    eff_aq: &Amounts,
+    bystander: &Stock,
+    e: &chemifacta_core::element::ElementTable,
+) -> Result<Stock> {
+    let mm = |f: &str| species_molar_mass_formula(f, e).map_err(error);
+    let mut pairs: Vec<(Chemical, Micrograms)> = Vec::new();
+    let add_mol = |pairs: &mut Vec<(Chemical, Micrograms)>,
+                   formula: &str,
+                   phase: Phase,
+                   mol: f64|
+     -> Result<()> {
+        if mol <= 0.0 {
+            return Ok(());
+        }
+        let ug = (mol * mm(formula)? * 1e9).round() as u128;
+        if ug > 0 {
+            pairs.push((Chemical::new(formula, phase)?, Micrograms(ug)));
+        }
+        Ok(())
+    };
+    add_mol(&mut pairs, "H2O", Phase::Liquid, eff_aq.water)?;
+    add_mol(&mut pairs, "C3H8O3", Phase::Aqueous, eff_aq.glycerol)?;
+    for (ion, _, formula) in IONS {
+        let mol = eff_aq.ion(ion);
+        add_mol(&mut pairs, formula, Phase::Aqueous, mol)?;
+    }
+    let mut stock = Stock::new(pairs)?;
+    super::super::merge(&mut stock, bystander)?;
+    Ok(stock)
+}
+
+fn gas_lot_from_map(off_gas: &BTreeMap<String, f64>) -> Lot {
+    let mut parts = Vec::new();
+    for (formula, &mol) in off_gas {
+        if mol > 0.0 {
+            parts.push(Component::Chemical {
+                record: format!("gas.{formula}"),
+                formula: formula.clone(),
+                phase: "g".into(),
+                mol,
+            });
+        }
+    }
+    Lot::new(soap::MATERIAL_MIX, "soap-gas", parts)
+}
+
+pub(super) fn batch_held_tally(batch: &SoapKettleBatch, tally: &mut Tally) -> Result<()> {
+    tally.add_lot(&batch.soap)?;
+    tally.add_lot(&batch.mud_scum)?;
+    tally.add_stock(&batch.effluent_stock)?;
+    tally.add_lot(&gas_lot_from_map(&batch.off_gas_mol))?;
+    Ok(())
+}
+
+impl RegionalIndustry {
+    fn salt_stocks(&self) -> Result<Vec<(super::kilns::SodaSource, Option<Position>, &Stock)>> {
+        self.product_depot_stocks(super::super::FactoryProduct::Salt, SALT_CARGO)
+    }
+
+    pub fn soapworks_salt_kg(&self) -> Result<f64> {
+        let mut ug = 0u128;
+        for (_, _, s) in self.salt_stocks()? {
+            ug += mass(s)?;
+        }
+        Ok(ug as f64 / 1e9)
+    }
+
+    fn salt_draw(
+        &self,
+        kg: f64,
+        road: &mut Haul,
+        region: &Region,
+        to: Position,
+    ) -> Result<super::kilns::SodaDraw> {
+        self.product_depot_draw(
+            super::super::FactoryProduct::Salt,
+            SALT_CARGO,
+            salt_lot,
+            kg,
+            road,
+            region,
+            to,
+        )
+    }
+
+    fn take_salt(&mut self, draw: &super::kilns::SodaDraw, share: f64) -> Result<Option<Lot>> {
+        self.take_product_depot(SALT_CARGO, salt_lot, draw, share)
+    }
+
+    fn mix_fats(tallow: Option<Lot>, coconut: Option<Lot>) -> Result<Lot> {
+        let mut components = Vec::new();
+        for lot in [tallow, coconut].into_iter().flatten() {
+            components.extend(lot.components);
+        }
+        Ok(Lot::new(soap::MATERIAL_MIX, "soap-works", components))
+    }
+
+    fn water_node_at_works(&self, pos: Position) -> Result<u32> {
+        self.environment
+            .world_grid()
+            .and_then(|g| g.water_node_at(pos))
+            .ok_or_else(|| error("soap works cell has no water node"))
+    }
+
+    pub(super) fn soap_works_ready(
+        &self,
+        works: &Works,
+        _region: &Region,
+    ) -> Result<std::result::Result<(), WorksReason>> {
+        let state = works
+            .soapworks
+            .as_ref()
+            .ok_or_else(|| error("soap works without state"))?;
+        if !self.kiln_fuel_held(state.input.fuel)? {
+            return Ok(Err(WorksReason::NoFuel));
+        }
+        if state.in_batch.is_some() {
+            return Ok(Ok(()));
+        }
+        let s = works_settings().map_err(error)?;
+        let f = &s.formulation;
+        let fat_kg = state.input.batch_fat_grams as f64 / 1000.0;
+        let need_tallow = fat_kg * f64::from(state.input.tallow_percent) / 100.0;
+        let need_coco = fat_kg - need_tallow;
+        let have_tallow = self.works_item_kg(TALLOW)?;
+        let have_coco = self.works_item_kg(COCONUT_OIL)?;
+        let tallow_ok = need_tallow <= 1e-9 || have_tallow >= need_tallow - 1e-6;
+        let coco_ok = need_coco <= 1e-9 || have_coco >= need_coco - 1e-6;
+        if !tallow_ok || !coco_ok {
+            if have_tallow <= 1e-9 && have_coco <= 1e-9 {
+                return Ok(Err(WorksReason::NoFat));
+            }
+            if !tallow_ok && (!coco_ok && have_tallow <= 1e-9 && have_coco <= 1e-9) {
+                return Ok(Err(WorksReason::NoFat));
+            }
+            if !tallow_ok {
+                return Ok(Err(WorksReason::NoTallow));
+            }
+            return Ok(Err(WorksReason::NoCoconutOil));
+        }
+        let need_soda = fat_kg * f.soda_ash_per_fat_kg;
+        if self.glassworks_soda_ash_kg()? < need_soda - 1e-6 {
+            return Ok(Err(WorksReason::NoSodaAsh));
+        }
+        let need_lime = fat_kg * f.quicklime_per_fat_kg;
+        if self.works_item_kg(QUICKLIME)? < need_lime - 1e-6 {
+            return Ok(Err(WorksReason::NoQuicklime));
+        }
+        let need_salt = fat_kg * f.salt_per_fat_kg;
+        if self.soapworks_salt_kg()? < need_salt - 1e-6 {
+            return Ok(Err(WorksReason::NoSalt));
+        }
+        let water_node = self.water_node_at_works(works.position)?;
+        let need_water_kg =
+            fat_kg * (f.causticize_water_per_fat_kg + f.kettle_water_per_fat_kg);
+        let need_liters = need_water_kg.ceil() as u64;
+        let have_water_ug = self
+            .environment
+            .water_nodes()
+            .get(&water_node)
+            .map_or(0, |n| n.stock.water_mass().0);
+        if have_water_ug < u128::from(need_liters) * 1_000_000_000 {
+            return Ok(Err(WorksReason::NoWater));
+        }
+        Ok(Ok(()))
+    }
+
+    pub(super) fn step_soap_works(
+        &mut self,
+        works: &mut Works,
+        day: u64,
+        emissions: &mut Vec<chemifacta_environment::Emission>,
+        at: Today<'_>,
+    ) -> Result<std::result::Result<(WorksRecord, u64), WorksReason>> {
+        let e = elements()?;
+        let core_settings = works_settings().map_err(error)?;
+        let f = &core_settings.formulation;
+        let state = works
+            .soapworks
+            .clone()
+            .ok_or_else(|| error("soap works without state"))?;
+        let pos = works.position;
+        let fuel_kind = state.input.fuel;
+
+        let Some((fuel_lot, fuel_reach)) =
+            self.fuel_reach(fuel_kind, at.road, at.region, pos)?
+        else {
+            return Ok(Err(WorksReason::NoFuel));
+        };
+        let fuel: Fuel = kiln::fuel(&fuel_lot, e).map_err(|err| error(err))?;
+
+        // Either continue an active kettle batch (days 2..=4) or begin a fresh one.
+        let mut active = state.in_batch;
+        let mut start_plans = None;
+
+        if active.is_none() {
+            let fat_kg = state.input.batch_fat_grams as f64 / 1000.0;
+            let req_tallow = fat_kg * f64::from(state.input.tallow_percent) / 100.0;
+            let req_coco = fat_kg - req_tallow;
+            let tallow_plan = if req_tallow > 1e-9 {
+                let p = self.plan_item(at.road, at.region, TALLOW, req_tallow, pos)?;
+                if p.kg < req_tallow - 1e-6 {
+                    return Ok(Err(WorksReason::NoTallow));
+                }
+                Some(p)
+            } else {
+                None
+            };
+            let coco_plan = if req_coco > 1e-9 {
+                let p = self.plan_item(at.road, at.region, COCONUT_OIL, req_coco, pos)?;
+                if p.kg < req_coco - 1e-6 {
+                    return Ok(Err(WorksReason::NoCoconutOil));
+                }
+                Some(p)
+            } else {
+                None
+            };
+            let req_soda = fat_kg * f.soda_ash_per_fat_kg;
+            let soda_plan = self.soda_draw(req_soda, at.road, at.region, pos)?;
+            if soda_plan.kg < req_soda - 1e-6 {
+                return Ok(Err(WorksReason::NoSodaAsh));
+            }
+            let req_lime = fat_kg * f.quicklime_per_fat_kg;
+            let lime_plan = self.plan_item(at.road, at.region, QUICKLIME, req_lime, pos)?;
+            if lime_plan.kg < req_lime - 1e-6 {
+                return Ok(Err(WorksReason::NoQuicklime));
+            }
+            let req_salt = fat_kg * f.salt_per_fat_kg;
+            let salt_plan = self.salt_draw(req_salt, at.road, at.region, pos)?;
+            if salt_plan.kg < req_salt - 1e-6 {
+                return Ok(Err(WorksReason::NoSalt));
+            }
+            let water_node = self.water_node_at_works(pos)?;
+            let total_w = f.causticize_water_per_fat_kg + f.kettle_water_per_fat_kg;
+            let water_liters = (fat_kg * total_w).ceil() as u64;
+            let have_w = self
+                .environment
+                .water_nodes()
+                .get(&water_node)
+                .map_or(0, |n| n.stock.water_mass().0);
+            if have_w < u128::from(water_liters) * 1_000_000_000 {
+                return Ok(Err(WorksReason::NoWater));
+            }
+            let preview_batch_fuel = {
+                // Estimate batch fuel using exact planned compositions on a trial read
+                let fat_l = {
+                    let t = if let Some(tp) = &tallow_plan {
+                        self.works_store
+                            .get(TALLOW)
+                            .map(|l| l.scaled((tp.kg / lot_kg(l).unwrap_or(1.0)).min(1.0)))
+                    } else {
+                        None
+                    };
+                    let c = if let Some(cp) = &coco_plan {
+                        self.works_store
+                            .get(COCONUT_OIL)
+                            .map(|l| l.scaled((cp.kg / lot_kg(l).unwrap_or(1.0)).min(1.0)))
+                    } else {
+                        None
+                    };
+                    Self::mix_fats(t, c)?
+                };
+                let soda_l = soda_plan.lot.as_ref().expect("checked");
+                let lime_l = {
+                    let full = self.works_store.get(QUICKLIME).expect("checked");
+                    full.scaled((lime_plan.kg / lot_kg(full)?).min(1.0))
+                };
+                let salt_l = salt_plan.lot.as_ref().expect("checked");
+                let sample_stock = &self.environment.water_nodes()[&water_node].stock;
+                let w_parcel = super::super::portion(
+                    sample_stock,
+                    u128::from(water_liters) * 1_000_000_000,
+                    sample_stock.water_mass().0,
+                )?;
+                let (w_c, w_k, _) = river_water_parts(
+                    &w_parcel,
+                    f.causticize_water_per_fat_kg / total_w,
+                    e,
+                )?;
+                let out = run_batch(
+                    SoapBatchInput {
+                        fat: &fat_l,
+                        soda_ash: soda_l,
+                        quicklime: &lime_l,
+                        salt: salt_l,
+                        water_causticize: &w_c,
+                        water_kettle: &w_k,
+                    },
+                    e,
+                )
+                .map_err(error)?;
+                out.heat.fuel_kg(&fuel).map_err(error)?
+            };
+            let day1_fuel_kg = preview_batch_fuel / core_settings.works.batch_days as f64;
+            if fuel_reach + 1e-6 < day1_fuel_kg {
+                return Ok(Err(WorksReason::NoFuel));
+            }
+            let fuel_take = self.fuel_take(fuel_kind, day1_fuel_kg, at.road, at.region, pos)?;
+            let mat_freight = tallow_plan.as_ref().map_or(0.0, |p| p.freight)
+                + coco_plan.as_ref().map_or(0.0, |p| p.freight)
+                + soda_plan.freight(1.0)
+                + lime_plan.freight
+                + salt_plan.freight(1.0)
+                + fuel_take.freight();
+            let freight = charge_value(mat_freight)?;
+            if freight > at.available {
+                return Ok(Err(WorksReason::OperatingFunds));
+            }
+            start_plans = Some((
+                tallow_plan,
+                coco_plan,
+                soda_plan,
+                lime_plan,
+                salt_plan,
+                fuel_take,
+                freight,
+                water_node,
+                water_liters,
+                total_w,
+            ));
+        }
+
+        let (batch, fuel_taken, freight_paid, is_day_one) = if let Some((
+            tallow_plan,
+            coco_plan,
+            soda_plan,
+            lime_plan,
+            salt_plan,
+            fuel_take,
+            freight,
+            water_node,
+            water_liters,
+            total_w,
+        )) = start_plans
+        {
+            let t_lot = match &tallow_plan {
+                Some(p) => self.store_take_parts(TALLOW, &p.parts)?,
+                None => None,
+            };
+            let c_lot = match &coco_plan {
+                Some(p) => self.store_take_parts(COCONUT_OIL, &p.parts)?,
+                None => None,
+            };
+            let fat_taken = Self::mix_fats(t_lot, c_lot)?;
+            let soda_taken = self
+                .take_soda(&soda_plan, 1.0)?
+                .ok_or_else(|| error("soap soda ash"))?;
+            self.works_account.inputs.add_lot(&soda_taken)?;
+            let lime_taken = self
+                .store_take_parts(QUICKLIME, &lime_plan.parts)?
+                .ok_or_else(|| error("soap quicklime"))?;
+            let salt_taken = self
+                .take_salt(&salt_plan, 1.0)?
+                .ok_or_else(|| error("soap salt"))?;
+            self.works_account.inputs.add_lot(&salt_taken)?;
+            let water_stock = self.environment.extract_water(water_node, water_liters)?;
+            self.works_account.inputs.add_stock(&water_stock)?;
+            super::super::merge(&mut self.internal_water, &water_stock)?;
+
+            let (w_c, w_k, bystander) = river_water_parts(
+                &water_stock,
+                f.causticize_water_per_fat_kg / total_w,
+                e,
+            )?;
+            let out = run_batch(
+                SoapBatchInput {
+                    fat: &fat_taken,
+                    soda_ash: &soda_taken,
+                    quicklime: &lime_taken,
+                    salt: &salt_taken,
+                    water_causticize: &w_c,
+                    water_kettle: &w_k,
+                },
+                e,
+            )
+            .map_err(error)?;
+            let eff_stock = effluent_stock(&out.effluent_aq, &bystander, e)?;
+            let batch_fuel_kg = out.heat.fuel_kg(&fuel).map_err(error)?;
+            let fuel_taken = self
+                .take_fuel(&fuel_take)?
+                .ok_or_else(|| error("soap works fuel"))?;
+            let batch = SoapKettleBatch {
+                fat_kg: state.input.batch_fat_grams as f64 / 1000.0,
+                tallow_percent: state.input.tallow_percent,
+                days_done: 1,
+                days_total: core_settings.works.batch_days,
+                water_node,
+                soap: out.soap,
+                mud_scum: out.mud_scum,
+                effluent_stock: eff_stock,
+                off_gas_mol: out.off_gas_mol,
+                heat: out.heat,
+                causticizers: out.causticizers,
+                active_fraction: out.active_fraction,
+                mean_soap_molar_mass_kg_per_mol: out.mean_soap_molar_mass_kg_per_mol,
+                free_alkali_oh_mol_per_kg: out.free_alkali_oh_mol_per_kg,
+                hardness_loss_soap_kg: out.hardness_loss_soap_kg,
+                fuel_burned_kg: lot_kg(&fuel_taken)?,
+                batch_fuel_kg,
+            };
+            (batch, fuel_taken, freight, true)
+        } else {
+            let mut batch = active.take().expect("checked");
+            let day_fuel_kg =
+                batch.heat.fuel_kg(&fuel).map_err(error)? / batch.days_total as f64;
+            if fuel_reach + 1e-6 < day_fuel_kg {
+                if let Some(st) = works.soapworks.as_mut() {
+                    st.in_batch = Some(batch);
+                }
+                return Ok(Err(WorksReason::NoFuel));
+            }
+            let fuel_take = self.fuel_take(fuel_kind, day_fuel_kg, at.road, at.region, pos)?;
+            let freight = charge_value(fuel_take.freight())?;
+            if freight > at.available {
+                if let Some(st) = works.soapworks.as_mut() {
+                    st.in_batch = Some(batch);
+                }
+                return Ok(Err(WorksReason::OperatingFunds));
+            }
+            let fuel_taken = self
+                .take_fuel(&fuel_take)?
+                .ok_or_else(|| error("soap works day fuel"))?;
+            batch.days_done += 1;
+            batch.fuel_burned_kg += lot_kg(&fuel_taken)?;
+            (batch, fuel_taken, freight, false)
+        };
+
+        // Burn today's fuel (flue gas to air, ash to land).
+        let fuel_today_kg = lot_kg(&fuel_taken)?;
+        self.burn_fuel(works, fuel_kind, &fuel_taken, day, emissions)?;
+
+        let complete = batch.days_done >= batch.days_total;
+        let soap_kg = lot_kg(&batch.soap)?;
+        let mud_kg = lot_kg(&batch.mud_scum)?;
+        let record_fat_kg = if is_day_one { batch.fat_kg } else { 0.0 };
+        let mut outputs_kg = BTreeMap::new();
+        let soap_rec = SoapRecord {
+            fuel: fuel_kind,
+            fuel_kg: fuel_today_kg,
+            batch_fat_kg: batch.fat_kg,
+            tallow_percent: batch.tallow_percent,
+            days_done: batch.days_done,
+            days_total: batch.days_total,
+            batch_complete: complete,
+            soap_kg,
+            active_fraction: batch.active_fraction,
+            mud_scum_kg: mud_kg,
+            hardness_loss_soap_kg: batch.hardness_loss_soap_kg,
+            causticizers: batch.causticizers,
+            heat_total_j: batch.heat.total_j,
+            exit_k: batch.heat.exit_k,
+        };
+
+        if complete {
+            let water_node = batch.water_node;
+            self.emit_flue(
+                works,
+                "soap-boil-gas",
+                super::kilns::gas_list(&batch.off_gas_mol)?,
+                day,
+                emissions,
+            )?;
+            self.emit_water(
+                works,
+                water_node,
+                "soap-spent-lye",
+                batch.effluent_stock,
+                day,
+                emissions,
+            )?;
+            self.store_add_at(SOAP, batch.soap, Some(pos))?;
+            self.store_add_at(MUD_SCUM, batch.mud_scum, Some(pos))?;
+            outputs_kg.insert(SOAP.to_owned(), soap_kg);
+            outputs_kg.insert(MUD_SCUM.to_owned(), mud_kg);
+            if let Some(st) = works.soapworks.as_mut() {
+                st.in_batch = None;
+            }
+        } else if let Some(st) = works.soapworks.as_mut() {
+            st.in_batch = Some(batch);
+        }
+
+        Ok(Ok((
+            WorksRecord {
+                day,
+                input_kg: record_fat_kg,
+                outputs_kg,
+                gas_m3: None,
+                heating_gas_m3: None,
+                furnace: None,
+                kiln: None,
+                soap: Some(soap_rec),
+                haul_silver: 0,
+                wages_silver: 0,
+            },
+            freight_paid,
+        )))
+    }
+
+    /// FAT1d: update a soap works' next batch size, tallow share, and fuel.
+    /// Applies from the next batch; an in-progress batch finishes unchanged.
+    pub fn set_soapworks(&mut self, id: u64, input: SoapInput) -> Result<()> {
+        let settings = WorksSettings::bundled()?;
+        let input = checked_soap(settings, input)?;
+        let rate_g = input.batch_fat_grams.div_ceil(4);
+        let crew = settings.crew(WorksKind::SoapWorks, rate_g)?;
+        let from_day = self.day + 1;
+        let works = self.works_mut(id)?;
+        let st = works
+            .soapworks
+            .as_mut()
+            .ok_or_else(|| refusal(WorksRefusal::InvalidSoap))?;
+        st.input = input;
+        if rate_g != works.grams_per_day {
+            works.rate_change = Some(WorksRateChange {
+                grams_per_day: rate_g,
+                crew_count: crew,
+                from_day,
+            });
+        } else {
+            works.rate_change = None;
+        }
+        Ok(())
+    }
+
+    /// FAT1d: receive daily bought tallow or coconut oil into city warehouse (`None`).
+    pub fn receive_feedstock(
+        &mut self,
+        feedstock: crate::soap_market::Feedstock,
+        micrograms: u128,
+        day: u64,
+    ) -> Result<()> {
+        if micrograms == 0 {
+            return Ok(());
+        }
+        let e = elements()?;
+        let kg = micrograms as f64 / 1e9;
+        let (item, fat_id) = match feedstock {
+            crate::soap_market::Feedstock::Tallow => (TALLOW, "tallow"),
+            crate::soap_market::Feedstock::CoconutOil => (COCONUT_OIL, "coconut_oil"),
+        };
+        let (lot, _) = soap::lots::fat(
+            fat_id,
+            kg,
+            0.0,
+            &format!("market-day-{day}"),
+            e,
+        )
+        .map_err(error)?;
+        self.works_account.inputs.add_lot(&lot)?;
+        self.store_add_at(item, lot, None)
+    }
+
+    pub fn mud_scum_disposal_silver(&self) -> Result<u64> {
+        charge_value(self.works_item_kg(MUD_SCUM)? * bundled_costs()?.solid_waste_per_kg)
+    }
+
+    pub fn dispose_works_mud_scum(
+        &mut self,
+        region: &Region,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        self.dispose_works_solid_item(MUD_SCUM, WorksRefusal::NoMudScum, region, economy, ledger_region)
+    }
+
+    /// Read-only weighted properties of all soap currently held in `works_store[SOAP]`:
+    /// `(kg, active_fraction, mean_soap_kg_per_mol, free_alkali_oh_mol_per_kg)`.
+    pub fn soap_sale_properties(&self) -> Result<(f64, f64, f64, f64)> {
+        let Some(lot) = self.works_store.get(SOAP) else {
+            return Ok((0.0, 0.0, 0.0, 0.0));
+        };
+        let e = elements()?;
+        let kg = lot_kg(lot)?;
+        if kg <= 0.0 {
+            return Ok((0.0, 0.0, 0.0, 0.0));
+        }
+        let amt = Amounts::of(lot, e).map_err(error)?;
+        let pure_kg = amt.soap_kg(e).map_err(error)?;
+        let total_mol: f64 = amt.soap.values().sum();
+        let active_fraction = (pure_kg / kg).clamp(0.0, 1.0);
+        let mean_mm = if total_mol > 0.0 {
+            pure_kg / total_mol
+        } else {
+            crate::soap_market::REFERENCE_SOAP_KG_PER_MOL
+        };
+        let free_alkali = amt.phenolphthalein_base() / kg;
+        Ok((kg, active_fraction, mean_mm, free_alkali))
+    }
+
+    /// Take all warehouse soap for sale (`works_account.sold` + removes `SOAP`).
+    pub fn take_soap_for_sale(&mut self) -> Result<(Lot, f64, f64, f64)> {
+        let (kg, active, mean_mm, free_alkali) = self.soap_sale_properties()?;
+        if kg <= 0.0 {
+            return Err(refusal(WorksRefusal::NoSoap));
+        }
+        let lot = self
+            .works_store
+            .remove(SOAP)
+            .ok_or_else(|| refusal(WorksRefusal::NoSoap))?;
+        self.works_places.remove(SOAP);
+        self.works_account.sold.add_lot(&lot)?;
+        Ok((lot, active, mean_mm, free_alkali))
+    }
+}

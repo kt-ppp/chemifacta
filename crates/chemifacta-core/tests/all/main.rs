@@ -13,6 +13,7 @@ mod cer1b2_lime;
 mod cer1d_kilns;
 mod conservation;
 mod fat1b_soap;
+mod fat1d_works;
 mod foundations;
 mod high_temperature;
 mod ledger;

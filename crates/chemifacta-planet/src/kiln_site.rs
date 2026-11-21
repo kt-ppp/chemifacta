@@ -125,20 +125,20 @@ pub struct KilnComparison {
 }
 
 #[derive(Debug, Clone)]
-struct Source {
-    source: IronSource,
-    grade_ppm: u64,
+pub(crate) struct Source {
+    pub(crate) source: IronSource,
+    pub(crate) grade_ppm: u64,
     /// The fuel kind's index (fuels only).
-    fuel: Option<usize>,
+    pub(crate) fuel: Option<usize>,
 }
 
 #[derive(Debug, Clone)]
-struct FuelKind {
-    kind: KilnFuel,
+pub(crate) struct FuelKind {
+    pub(crate) kind: KilnFuel,
     /// 1 kg of the fuel and its heat.
-    heat: kiln::Fuel,
+    pub(crate) heat: kiln::Fuel,
     /// Charcoal: dry wood cut and carbonized per kg.
-    wood_per_kg: f64,
+    pub(crate) wood_per_kg: f64,
 }
 
 /// One works day for a set of compositions.
@@ -151,11 +151,11 @@ struct Day {
     product_kg: f64,
 }
 
-fn invalid(e: impl std::fmt::Display) -> PlanetError {
+pub(crate) fn invalid(e: impl std::fmt::Display) -> PlanetError {
     PlanetError::Invalid(e.to_string())
 }
 
-fn elements() -> Result<&'static chemifacta_core::element::ElementTable> {
+pub(crate) fn elements() -> Result<&'static chemifacta_core::element::ElementTable> {
     static E: std::sync::OnceLock<
         std::result::Result<chemifacta_core::element::ElementTable, String>,
     > = std::sync::OnceLock::new();
@@ -164,7 +164,7 @@ fn elements() -> Result<&'static chemifacta_core::element::ElementTable> {
         .map_err(|e| PlanetError::Invalid(e.clone()))
 }
 
-fn surveyed(
+pub(crate) fn surveyed(
     region: &Region,
     id: chemifacta_world::DepositId,
     substance: Substance,
@@ -186,8 +186,170 @@ fn surveyed(
     Some((value, at))
 }
 
-fn grams(kg: f64) -> u64 {
+pub(crate) fn grams(kg: f64) -> u64 {
     (kg * 1000.0).round().max(1.0) as u64
+}
+
+pub(crate) struct CollectedSources {
+    pub(crate) sands: Vec<Source>,
+    pub(crate) limes: Vec<Source>,
+    pub(crate) fuels: Vec<Source>,
+    pub(crate) kinds: Vec<FuelKind>,
+}
+
+pub(crate) fn collect_kiln_sources(
+    world: &World,
+    include_sand_and_lime: bool,
+    carbonized: &BTreeSet<String>,
+) -> Result<CollectedSources> {
+    let e = elements()?;
+    let mut sands = Vec::new();
+    let mut limes = Vec::new();
+    let mut fuels: Vec<Source> = Vec::new();
+    let mut kinds: Vec<FuelKind> = Vec::new();
+    for (&n, s) in world.regions() {
+        let region = s.region();
+        for d in region.truth().deposits() {
+            let at = |p: Position| IronSource {
+                region: n,
+                position: p,
+                deposit: Some(d.id),
+            };
+            if include_sand_and_lime
+                && d.mineral == Mineral::RiverSand
+                && let Some((ppm, p)) = surveyed(region, d.id, Substance::SiO2)
+            {
+                sands.push(Source {
+                    source: at(p),
+                    grade_ppm: ppm,
+                    fuel: None,
+                });
+            }
+            if include_sand_and_lime
+                && d.mineral == Mineral::Limestone
+                && let Some((ppm, p)) = surveyed(region, d.id, Substance::CaCO3)
+            {
+                limes.push(Source {
+                    source: at(p),
+                    grade_ppm: ppm,
+                    fuel: None,
+                });
+            }
+            if d.mineral == Mineral::Coal
+                && let Some((_, p)) = surveyed(region, d.id, Substance::C)
+                && let Some(a) = region.coal_analysis(d.id, e).map_err(invalid)?
+            {
+                let ash = region.coal_ash(d.id, e).map_err(invalid)?;
+                let reported = a.carbon + a.hydrogen + a.oxygen + a.nitrogen + a.sulfur + a.ash;
+                let lot = chemifacta_world::coal_lot(&a, ash.as_ref(), 1.0 / reported, e)
+                    .map_err(invalid)?;
+                let heat = kiln::fuel(&lot, e).map_err(invalid)?;
+                kinds.push(FuelKind {
+                    kind: KilnFuel::Coal,
+                    heat,
+                    wood_per_kg: 0.0,
+                });
+                fuels.push(Source {
+                    source: at(p),
+                    grade_ppm: 0,
+                    fuel: Some(kinds.len() - 1),
+                });
+            }
+        }
+        // Wood and (carbonized) charcoal of the region's forest, at the
+        // map's grid points with woodland [simplification].
+        let sample = region.forest_wood_sample().map_err(invalid)?;
+        let analysis = chemifacta_world::wood_analysis(&sample).map_err(invalid)?;
+        let wood_lot = Lot::wood(&analysis, 1.0, e).map_err(invalid)?;
+        let mut forest_kinds = vec![kinds.len()];
+        kinds.push(FuelKind {
+            kind: KilnFuel::Wood,
+            heat: kiln::fuel(&wood_lot, e).map_err(invalid)?,
+            wood_per_kg: 1.0,
+        });
+        if carbonized.contains(&format!("wood:{sample}")) {
+            let (lot, wood_per_kg) =
+                works::charcoal_estimate(&sample, CHARCOAL_C).map_err(invalid)?;
+            forest_kinds.push(kinds.len());
+            kinds.push(FuelKind {
+                kind: KilnFuel::Charcoal,
+                heat: kiln::fuel(&lot, e).map_err(invalid)?,
+                wood_per_kg,
+            });
+        }
+        let terrain = region.truth().terrain();
+        for z in (0..terrain.side()).step_by(40) {
+            for x in (0..terrain.side()).step_by(40) {
+                let cell = chemifacta_world::Cell { x, z };
+                if region.forest_cell(cell).map_err(invalid)?.woodland_m2 == 0 {
+                    continue;
+                }
+                let Some(p) = terrain.position(cell) else {
+                    continue;
+                };
+                for &k in &forest_kinds {
+                    fuels.push(Source {
+                        source: IronSource {
+                            region: n,
+                            position: p,
+                            deposit: None,
+                        },
+                        grade_ppm: 0,
+                        fuel: Some(k),
+                    });
+                }
+            }
+        }
+    }
+    Ok(CollectedSources {
+        sands,
+        limes,
+        fuels,
+        kinds,
+    })
+}
+
+pub(crate) fn mine_unit_cost(
+    world: &World,
+    economy: &chemifacta_economy::Economy,
+    src: &IronSource,
+    kg: f64,
+) -> Result<f64> {
+    let s = world.region(src.region)?;
+    let deposit = src.deposit.ok_or(PlanetError::Missing("deposit"))?;
+    Ok(s.industry()
+        .mine_day_cost(s.region(), economy, deposit, grams(kg))
+        .map_err(invalid)?
+        .total()
+        / kg)
+}
+
+pub(crate) fn fuel_unit_cost(
+    world: &World,
+    economy: &chemifacta_economy::Economy,
+    src: &IronSource,
+    kind: &FuelKind,
+    kg: f64,
+) -> Result<f64> {
+    Ok(match kind.kind {
+        KilnFuel::Coal => mine_unit_cost(world, economy, src, kg)?,
+        KilnFuel::Wood => {
+            works::works_day_cost(economy, WorksKind::LoggingCamp, grams(kg), false)
+                .map_err(invalid)?
+                .total()
+                / kg
+        }
+        KilnFuel::Charcoal => {
+            let wood = grams(kg * kind.wood_per_kg);
+            (works::works_day_cost(economy, WorksKind::LoggingCamp, wood, false)
+                .map_err(invalid)?
+                .total()
+                + works::works_day_cost(economy, WorksKind::CharcoalKiln, wood, false)
+                    .map_err(invalid)?
+                    .total())
+                / kg
+        }
+    })
 }
 
 /// The day of a glassworks melting the default batch of these grades with
@@ -290,7 +452,6 @@ impl World {
         product: KilnProduct,
         lab_carbonized: &BTreeSet<String>,
     ) -> Result<KilnComparison> {
-        let e = elements()?;
         let shown = self.region(number)?;
         let candidates = shown.industry().site_candidates(shown.region())?;
         let mut carbonized: BTreeSet<String> = lab_carbonized.clone();
@@ -299,103 +460,11 @@ impl World {
         }
         let glass = product == KilnProduct::Glass;
         // The known sources.
-        let mut sands = Vec::new();
-        let mut limes = Vec::new();
-        let mut fuels: Vec<Source> = Vec::new();
-        let mut kinds: Vec<FuelKind> = Vec::new();
-        for (&n, s) in self.regions() {
-            let region = s.region();
-            for d in region.truth().deposits() {
-                let at = |p: Position| IronSource {
-                    region: n,
-                    position: p,
-                    deposit: Some(d.id),
-                };
-                if glass
-                    && d.mineral == Mineral::RiverSand
-                    && let Some((ppm, p)) = surveyed(region, d.id, Substance::SiO2)
-                {
-                    sands.push(Source {
-                        source: at(p),
-                        grade_ppm: ppm,
-                        fuel: None,
-                    });
-                }
-                if d.mineral == Mineral::Limestone
-                    && let Some((ppm, p)) = surveyed(region, d.id, Substance::CaCO3)
-                {
-                    limes.push(Source {
-                        source: at(p),
-                        grade_ppm: ppm,
-                        fuel: None,
-                    });
-                }
-                if d.mineral == Mineral::Coal
-                    && let Some((_, p)) = surveyed(region, d.id, Substance::C)
-                    && let Some(a) = region.coal_analysis(d.id, e).map_err(invalid)?
-                {
-                    let ash = region.coal_ash(d.id, e).map_err(invalid)?;
-                    let reported = a.carbon + a.hydrogen + a.oxygen + a.nitrogen + a.sulfur + a.ash;
-                    let lot = chemifacta_world::coal_lot(&a, ash.as_ref(), 1.0 / reported, e)
-                        .map_err(invalid)?;
-                    let heat = kiln::fuel(&lot, e).map_err(invalid)?;
-                    kinds.push(FuelKind {
-                        kind: KilnFuel::Coal,
-                        heat,
-                        wood_per_kg: 0.0,
-                    });
-                    fuels.push(Source {
-                        source: at(p),
-                        grade_ppm: 0,
-                        fuel: Some(kinds.len() - 1),
-                    });
-                }
-            }
-            // Wood and (carbonized) charcoal of the region's forest, at the
-            // map's grid points with woodland [simplification].
-            let sample = region.forest_wood_sample().map_err(invalid)?;
-            let analysis = chemifacta_world::wood_analysis(&sample).map_err(invalid)?;
-            let wood_lot = Lot::wood(&analysis, 1.0, e).map_err(invalid)?;
-            let mut forest_kinds = vec![kinds.len()];
-            kinds.push(FuelKind {
-                kind: KilnFuel::Wood,
-                heat: kiln::fuel(&wood_lot, e).map_err(invalid)?,
-                wood_per_kg: 1.0,
-            });
-            if carbonized.contains(&format!("wood:{sample}")) {
-                let (lot, wood_per_kg) =
-                    works::charcoal_estimate(&sample, CHARCOAL_C).map_err(invalid)?;
-                forest_kinds.push(kinds.len());
-                kinds.push(FuelKind {
-                    kind: KilnFuel::Charcoal,
-                    heat: kiln::fuel(&lot, e).map_err(invalid)?,
-                    wood_per_kg,
-                });
-            }
-            let terrain = region.truth().terrain();
-            for z in (0..terrain.side()).step_by(40) {
-                for x in (0..terrain.side()).step_by(40) {
-                    let cell = chemifacta_world::Cell { x, z };
-                    if region.forest_cell(cell).map_err(invalid)?.woodland_m2 == 0 {
-                        continue;
-                    }
-                    let Some(p) = terrain.position(cell) else {
-                        continue;
-                    };
-                    for &k in &forest_kinds {
-                        fuels.push(Source {
-                            source: IronSource {
-                                region: n,
-                                position: p,
-                                deposit: None,
-                            },
-                            grade_ppm: 0,
-                            fuel: Some(k),
-                        });
-                    }
-                }
-            }
-        }
+        let collected = collect_kiln_sources(self, true, &carbonized)?;
+        let sands = if glass { collected.sands } else { Vec::new() };
+        let limes = collected.limes;
+        let fuels = collected.fuels;
+        let kinds = collected.kinds;
         // The shown region's soda ash: its soda factories and its city.
         let city_position = shown.industry().warehouse_position(shown.region())?;
         let mut sodas = vec![IronSource {
@@ -532,36 +601,9 @@ impl World {
             .map_err(invalid)?
             .washing
             .sand_quartz_recovery;
-        let mine_cost = |src: &IronSource, kg: f64| -> Result<f64> {
-            let s = self.region(src.region)?;
-            let deposit = src.deposit.ok_or(PlanetError::Missing("deposit"))?;
-            Ok(s.industry()
-                .mine_day_cost(s.region(), economy, deposit, grams(kg))
-                .map_err(invalid)?
-                .total()
-                / kg)
-        };
-        let fuel_cost = |src: &IronSource, kind: &FuelKind, kg: f64| -> Result<f64> {
-            Ok(match kind.kind {
-                KilnFuel::Coal => mine_cost(src, kg)?,
-                KilnFuel::Wood => {
-                    works::works_day_cost(economy, WorksKind::LoggingCamp, grams(kg), false)
-                        .map_err(invalid)?
-                        .total()
-                        / kg
-                }
-                KilnFuel::Charcoal => {
-                    let wood = grams(kg * kind.wood_per_kg);
-                    (works::works_day_cost(economy, WorksKind::LoggingCamp, wood, false)
-                        .map_err(invalid)?
-                        .total()
-                        + works::works_day_cost(economy, WorksKind::CharcoalKiln, wood, false)
-                            .map_err(invalid)?
-                            .total())
-                        / kg
-                }
-            })
-        };
+        let mine_cost = |src: &IronSource, kg: f64| mine_unit_cost(self, economy, src, kg);
+        let fuel_cost =
+            |src: &IronSource, kind: &FuelKind, kg: f64| fuel_unit_cost(self, economy, src, kind, kg);
         let shown_road = roads
             .get_mut(&number)
             .ok_or(PlanetError::Missing("region road"))?;

@@ -1307,7 +1307,15 @@ pub struct LotDispatch {
 }
 /// MET1d-3: the works items that may go to another region (fuel and pig
 /// iron; decision 2).
-pub const SHIPPABLE_WORKS_ITEMS: [&str; 3] = [works::CHARCOAL, works::COKE, works::PIG_IRON];
+pub const SHIPPABLE_WORKS_ITEMS: [&str; 7] = [
+    works::CHARCOAL,
+    works::COKE,
+    works::PIG_IRON,
+    works::TALLOW,
+    works::COCONUT_OIL,
+    works::SOAP,
+    works::QUICKLIME,
+];
 /// MET1d-3: the shipment cargo of a warehouse lot's material (None: not
 /// shipped).
 pub fn lot_cargo(material: &str) -> Option<&'static str> {
@@ -3815,7 +3823,7 @@ impl RegionalIndustry {
         };
         // Regional crew totals and the host's existing LAB equipment charge
         // share the wage API; only regional trains change staffing semantics.
-        let mut account_report = economy.advance_day(labor_people)?;
+        let mut account_report = economy.advance_day_reserving(labor_people, charge_sum)?;
         for (region, day) in staged {
             for (category, amount, description) in &day.charges {
                 if *amount > 0 {
