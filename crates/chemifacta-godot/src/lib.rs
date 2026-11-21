@@ -12,6 +12,7 @@ mod economy_session;
 mod glass_session;
 mod industry_session;
 mod lab_session;
+mod lime_session;
 mod metallurgy_session;
 mod notebook_session;
 mod planet_view;

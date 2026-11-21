@@ -2022,3 +2022,75 @@ notes = "SODIUM CARBONATE Na2CO3 at 298.15 K only (no high-temperature table is 
 [properties.validity]
 temperature_k = { min = 298.15, max = 298.15 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.portlandite.formation_enthalpy"
+record = "species.legacy_025"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.16 (oxides and hydroxides at 298.15 K, PDF p.22) and p.183 (PORTLANDITE, PDF p.189); 298.15 K row; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-986100.0]
+notes = "PORTLANDITE Ca(OH)2, hexagonal crystals (rows 298.15-700 K printed; uncertainty of the enthalpy 1.3 kJ/mol). CER1b-2: slaked lime; the slaking heat CaO + H2O(l) -> Ca(OH)2 at 298.15 K (-65.2 kJ/mol) and the carbonation heat Ca(OH)2 + CO2 -> CaCO3 + H2O(l). The legacy CH1a value of the same record is kept separately and is not changed."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.water.formation_enthalpy"
+record = "species.legacy_001"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.16 (oxides and hydroxides at 298.15 K, PDF p.22); WATER H2O (LIQUID); column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-285800.0]
+notes = "WATER H2O, liquid, at 298.15 K only (no high-temperature table for the liquid; uncertainty 0.1 kJ/mol). CER1b-2: the water of slaking, mixing and carbonation in the lime heats at 298.15 K. The legacy value of the same record is kept separately and is not changed."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.larnite.formation_enthalpy"
+record = "substance.larnite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.324, PDF p.330; LARNITE beta-Ca2SiO4, 298.15 K row; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-2306700.0]
+notes = "LARNITE beta-Ca2SiO4 (monoclinic 298.15-1000 K; bredigite is stable 970-1710 K). CER1b-2: the dicalcium silicate (belite) of a hydraulic lime; its heat of formation from CaO and quartz at 298.15 K is -125.8 kJ/mol. Only the 298.15 K row is used."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.gehlenite.formation_enthalpy"
+record = "substance.gehlenite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.314, PDF p.320; GEHLENITE Ca2Al2SiO7, 298.15 K row; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-3985000.0]
+notes = "GEHLENITE Ca2Al2SiO7 (tetragonal crystals 298.15 K to the incongruent melting point 1866 K). CER1b-2: the representative aluminous phase of a burnt clayey limestone; its heat of formation from CaO, corundum and quartz at 298.15 K is -128.4 kJ/mol. Only the 298.15 K row is used."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }

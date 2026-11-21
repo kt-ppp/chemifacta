@@ -375,6 +375,56 @@ pub enum Operation {
     ObserveGlass {
         lot: String,
     },
+    /// CER1b-2: burn a charge (limestone, clayey limestone, a survey
+    /// sample, a lime) in a crucible at a set temperature for a hold, open
+    /// to the furnace air or lidded; CO2 and steam leave to the room.
+    CalcineLot {
+        charge: String,
+        product: String,
+        settings: chemifacta_core::lime::calcine::CalcineSettings,
+    },
+    /// CER1b-2: slake a burnt lime with `water_kg` from a water stock and
+    /// wait.
+    SlakeLime {
+        lime: String,
+        water: String,
+        water_kg: f64,
+        product: String,
+        settings: chemifacta_core::lime::slake::SlakeSettings,
+    },
+    /// CER1b-2: weigh part of a lot (slaked lime, sand, water) into the
+    /// mortar; the mortar is made when empty.
+    AddToMortar {
+        from: String,
+        mortar: String,
+        mass_kg: f64,
+    },
+    /// CER1b-2: mould `count` specimens (`<prefix>-1`, ...) from the
+    /// mortar, demoulded after `demould_s`; what is left stays.
+    MouldSpecimens {
+        mortar: String,
+        shape: chemifacta_core::lime::mortar::Shape,
+        count: u32,
+        demould_s: f64,
+        prefix: String,
+    },
+    /// CER1b-2: keep the specimens in room air, a moist cabinet, sealed or
+    /// under water, and let `days` pass (every specimen cures where it is).
+    CureSpecimens {
+        specimens: Vec<String>,
+        curing: chemifacta_core::lime::mortar::Curing,
+        days: f64,
+    },
+    /// CER1b-2: look at a burnt lot, a slaked lime or a specimen.
+    ObserveLime {
+        lot: String,
+    },
+    /// CER1b-2: break a specimen in tension or compression; the indicator
+    /// shows the front on the broken face.
+    TestStrength {
+        specimen: String,
+        mode: chemifacta_core::lime::strength::StrengthMode,
+    },
     /// MET1b-1 laboratory retort: coal carbonized by a tabulated program;
     /// products caught as separate lots.
     CarbonizeInRetort {
@@ -591,6 +641,8 @@ pub enum ObservationKind {
     },
     /// CER1b-1: what is seen of a melt or glass (no composition).
     Glass(chemifacta_core::glass::model::Appearance),
+    /// CER1b-2: what is seen of a lime lot or a broken specimen.
+    Lime(crate::lime::LimeObservation),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -606,6 +658,9 @@ pub enum Warning {
     Metallurgy(Box<crate::metallurgy::MetallurgyEvaluation>),
     /// CER1b-1 backend truth (batch, melt, forming, annealing); redacted.
     Glass(Box<crate::glass::GlassEvaluation>),
+    /// CER1b-2 backend truth (burn, slaking, mortar, curing, tests);
+    /// redacted.
+    Lime(Box<crate::lime::LimeEvaluation>),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
     UncalibratedBrineCaloricProxy {
         missing_species: Vec<String>,

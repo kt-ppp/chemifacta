@@ -5,6 +5,7 @@ mod brine_adapter;
 pub mod brine_purification;
 mod chemistry;
 pub mod glass;
+pub mod lime;
 pub use brine_adapter::*;
 mod instruments;
 mod salt_operations;
@@ -85,6 +86,9 @@ pub struct Lab {
     metallurgy_mode: bool,
     /// CER1b-1 glass bench (lots as the metallurgy bench, glass operations).
     glass_mode: bool,
+    /// CER1b-2 lime bench (lots as the metallurgy bench, lime operations;
+    /// specimens cure with the clock).
+    lime_mode: bool,
     equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
@@ -153,6 +157,7 @@ impl Lab {
             sulfuric_mode,
             metallurgy_mode: false,
             glass_mode: false,
+            lime_mode: false,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
             seed,
@@ -248,6 +253,7 @@ impl Lab {
             }
         }
         self.apply(&mut next, &operation, &mut result, &mut rng)?;
+        self.cure_to_clock(&mut next, &mut result)?;
         self.validate(&next)?;
         result.after = self.chemistry.totals(&next)?;
         let mut expected = result.before.clone();
@@ -275,6 +281,12 @@ impl Lab {
             }
             // CER1b-1 melt: CO2 and steam leave to the room.
             if let Warning::Glass(e) = warning {
+                for (element, n) in e.atmosphere_exchange() {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
+            // CER1b-2 burn and curing: CO2 and water with the room and bath.
+            if let Warning::Lime(e) = warning {
                 for (element, n) in e.atmosphere_exchange() {
                     *expected.elements_mol.entry(element.clone()).or_default() += n;
                 }
@@ -335,7 +347,9 @@ impl Lab {
     fn for_record(record: &ExperimentRecord) -> Result<Self, LabError> {
         // MET1c: the metallurgy bench too (as `replay`), so research work can
         // replay a prefix of its record.
-        let lab = if record.manifest.models.iter().any(|x| x == glass::MODEL_TAG) {
+        let lab = if record.manifest.models.iter().any(|x| x == lime::MODEL_TAG) {
+            Self::new_lime(record.initial.clone(), record.seed)?
+        } else if record.manifest.models.iter().any(|x| x == glass::MODEL_TAG) {
             Self::new_glass(record.initial.clone(), record.seed)?
         } else if record
             .manifest
@@ -375,7 +389,9 @@ impl Lab {
     }
 
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
-        let mut lab = if record.manifest.models.iter().any(|x| x == glass::MODEL_TAG) {
+        let mut lab = if record.manifest.models.iter().any(|x| x == lime::MODEL_TAG) {
+            Self::new_lime(record.initial.clone(), record.seed)?
+        } else if record.manifest.models.iter().any(|x| x == glass::MODEL_TAG) {
             Self::new_glass(record.initial.clone(), record.seed)?
         } else if record
             .manifest
@@ -459,6 +475,11 @@ impl Lab {
                         }
                     }
                     if let Warning::Glass(e) = w {
+                        for (element, n) in e.atmosphere_exchange() {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                    if let Warning::Lime(e) = w {
                         for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
                         }
@@ -943,6 +964,39 @@ impl Lab {
                 self.anneal_glass(b, piece, *cooling, r)?
             }
             Operation::ObserveGlass { lot } => self.observe_glass(b, lot, r)?,
+            Operation::CalcineLot {
+                charge,
+                product,
+                settings,
+            } => self.calcine_lot(b, charge, product, settings, r)?,
+            Operation::SlakeLime {
+                lime,
+                water,
+                water_kg,
+                product,
+                settings,
+            } => self.slake_lime(b, lime, water, *water_kg, product, settings, r)?,
+            Operation::AddToMortar {
+                from,
+                mortar,
+                mass_kg,
+            } => self.add_to_mortar(b, from, mortar, *mass_kg, r, rng)?,
+            Operation::MouldSpecimens {
+                mortar,
+                shape,
+                count,
+                demould_s,
+                prefix,
+            } => self.mould_specimens(b, mortar, shape, *count, *demould_s, prefix, r)?,
+            Operation::CureSpecimens {
+                specimens,
+                curing,
+                days,
+            } => self.cure_specimens_op(b, specimens, curing, *days, r)?,
+            Operation::ObserveLime { lot } => self.observe_lime(b, lot, r)?,
+            Operation::TestStrength { specimen, mode } => {
+                self.test_strength(b, specimen, *mode, r)?
+            }
             Operation::WashGlassware {
                 vessels,
                 water,

@@ -19,6 +19,7 @@ pub mod gas_solid;
 pub mod glass;
 pub mod high_temperature;
 pub mod ledger;
+pub mod lime;
 pub mod metallurgy;
 pub mod mixture;
 pub mod pitzer;

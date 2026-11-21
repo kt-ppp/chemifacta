@@ -1,0 +1,389 @@
+# CER1b-2 strength of lime mortars: series transcribed from public-domain
+# original tables (LIME1a decision 2). A test returns a series' value only
+# when the specimen matches the series in binder, mix, specimen, curing,
+# test and age (the tolerances are data/lime/lime.toml [provisional]);
+# outside every usable series the strength is not evaluated (never zero).
+# Series with usable = false are kept for comparison with their reason.
+# Units as printed: lbf (a load) or lb/in2 (psi); converted in the code
+# (1 lbf = 4.4482216152605 N, 1 psi = 0.006894757 MPa).
+schema_version = 1
+
+# Sabin 1896, Series 72 Table 1 (p.2839), standard sand, rows 1-5 (28 days)
+# and 7-11 (3 months). Lime paste: 40 lb quicklime + 120 lb water, after a
+# few days the excess water (about 40 lb) poured off, passed through a
+# No. 10 sieve (note under the table). "Lime contained" (b) is the
+# quicklime in the paste; f = parts sand to 1 of paste, g = sand to lime in
+# the paste, both by weight; h = water added (cm3). Tensile breaking load
+# (Lbs.) of briquettes: mean, highest, lowest, number averaged; stored in
+# dry air; time in molds (p, hours as in the series' other tables).
+# Cross-check: Eckel (1905) Table 42 reprints every value (as lb/in2).
+[[series]]
+id = "sabin-1896-series72-standard-sand"
+source = "usace-1896-sabin"
+cross_check = "eckel-1905"
+locator = "Annual Report of the Chief of Engineers 1896, Part 5, Appendix LL, p.2839, Series 72 Table 1, rows 1-5 and 7-11; Eckel (1905) p.123 Table 42"
+usable = true
+reason = ""
+binder = "lime_paste"
+sand = "standard"
+specimen = "briquette"
+test = "tension"
+quantity = "load_lbf"
+curing = "mould_then_air"
+[[series.points]]
+row = 1
+paste_g = 700.0
+lime_g = 238.0
+paste_water_g = 462.0
+sand_g = 700.0
+added_water_cm3 = 0.0
+sand_per_lime = 3.0
+mould_hours = 55.0
+age_days = 28.0
+mean = 46.0
+highest = 58.0
+lowest = 26.0
+count = 5
+[[series.points]]
+row = 2
+paste_g = 550.0
+lime_g = 187.0
+paste_water_g = 363.0
+sand_g = 1100.0
+added_water_cm3 = 0.0
+sand_per_lime = 6.0
+mould_hours = 50.0
+age_days = 28.0
+mean = 62.0
+highest = 69.0
+lowest = 50.0
+count = 5
+[[series.points]]
+row = 3
+paste_g = 400.0
+lime_g = 136.0
+paste_water_g = 264.0
+sand_g = 1200.0
+added_water_cm3 = 24.0
+sand_per_lime = 8.8
+mould_hours = 39.0
+age_days = 28.0
+mean = 47.0
+highest = 62.0
+lowest = 37.0
+count = 5
+[[series.points]]
+row = 4
+paste_g = 325.0
+lime_g = 110.0
+paste_water_g = 215.0
+sand_g = 1300.0
+added_water_cm3 = 36.0
+sand_per_lime = 11.8
+mould_hours = 48.0
+age_days = 28.0
+mean = 39.0
+highest = 54.0
+lowest = 30.0
+count = 5
+[[series.points]]
+row = 5
+paste_g = 230.0
+lime_g = 78.0
+paste_water_g = 152.0
+sand_g = 1380.0
+added_water_cm3 = 54.0
+sand_per_lime = 17.7
+mould_hours = 46.0
+age_days = 28.0
+mean = 20.0
+highest = 32.0
+lowest = 8.0
+count = 5
+# "3 mos": taken as 91 days [estimate].
+[[series.points]]
+row = 7
+paste_g = 700.0
+lime_g = 238.0
+paste_water_g = 462.0
+sand_g = 700.0
+added_water_cm3 = 0.0
+sand_per_lime = 3.0
+mould_hours = 55.0
+age_days = 91.0
+months = true
+mean = 47.0
+highest = 52.0
+lowest = 42.0
+count = 5
+[[series.points]]
+row = 8
+paste_g = 550.0
+lime_g = 187.0
+paste_water_g = 363.0
+sand_g = 1100.0
+added_water_cm3 = 0.0
+sand_per_lime = 6.0
+mould_hours = 50.0
+age_days = 91.0
+months = true
+mean = 47.0
+highest = 59.0
+lowest = 40.0
+count = 5
+[[series.points]]
+row = 9
+paste_g = 400.0
+lime_g = 136.0
+paste_water_g = 264.0
+sand_g = 1200.0
+added_water_cm3 = 24.0
+sand_per_lime = 8.8
+mould_hours = 39.0
+age_days = 91.0
+months = true
+mean = 52.0
+highest = 60.0
+lowest = 46.0
+count = 5
+[[series.points]]
+row = 10
+paste_g = 325.0
+lime_g = 110.0
+paste_water_g = 215.0
+sand_g = 1300.0
+added_water_cm3 = 36.0
+sand_per_lime = 11.8
+mould_hours = 48.0
+age_days = 91.0
+months = true
+mean = 47.0
+highest = 63.0
+lowest = 39.0
+count = 4
+[[series.points]]
+row = 11
+paste_g = 230.0
+lime_g = 78.0
+paste_water_g = 152.0
+sand_g = 1380.0
+added_water_cm3 = 54.0
+sand_per_lime = 17.7
+mould_hours = 46.0
+age_days = 91.0
+months = true
+mean = 36.0
+highest = 40.0
+lowest = 34.0
+count = 4
+
+# Johnson 1926 (NBS T308) p.260: the greatest tensile strength of any
+# lime-sand mortar at each age and the mix that gave it (each point is a
+# different mix; not one curve). High-calcium dry hydrated lime and
+# Potomac River sand by dry weight, wetted to a half-inch slump (the water
+# is not printed); standard briquets, out of the molds after 24 hours, on
+# laboratory shelves; six briquets per age (pp.243-244).
+[[series]]
+id = "nbs-t308-1926-greatest"
+source = "nbs-t308-1926"
+cross_check = ""
+locator = "Technologic Papers of the Bureau of Standards No. 308, p.260 (PDF p.22); method pp.243-244"
+usable = true
+reason = ""
+binder = "dry_hydrate"
+sand = "river"
+specimen = "briquette"
+test = "tension"
+quantity = "stress_psi"
+curing = "mould_then_air"
+[[series.points]]
+row = 1
+lime_percent = 15.0
+sand_percent = 85.0
+mould_hours = 24.0
+age_days = 7.0
+mean = 30.6
+count = 6
+[[series.points]]
+row = 2
+lime_percent = 20.0
+sand_percent = 80.0
+mould_hours = 24.0
+age_days = 28.0
+mean = 33.0
+count = 6
+[[series.points]]
+row = 3
+lime_percent = 30.0
+sand_percent = 70.0
+mould_hours = 24.0
+age_days = 90.0
+mean = 33.5
+count = 6
+
+# Schoch's averages quoted by Eckel (1905) Table 77, p.183: hydraulic-lime
+# mortars of 1 lime to 3 sand, 72 hours in moist air after molding, then
+# under water. Not used: the basis of 1:3 (weight or volume), the water,
+# the specimens and the lime are not stated where it is reprinted.
+[[series]]
+id = "schoch-eckel-1905-table77"
+source = "eckel-1905"
+cross_check = ""
+locator = "Eckel (1905) p.183 (PDF p.229) Table 77, after Schoch, Die moderne Aufbereitung und Wertung der Moertel-Materialien, p.74"
+usable = false
+reason = "mix basis, water and specimen not stated"
+binder = "hydraulic_lime"
+sand = "unknown"
+specimen = "unknown"
+test = "tension"
+quantity = "stress_psi"
+curing = "moist_then_water"
+[[series.points]]
+row = 1
+age_days = 7.0
+mean = 64.0
+[[series.points]]
+row = 2
+age_days = 28.0
+mean = 100.0
+[[series.points]]
+row = 3
+age_days = 365.0
+mean = 299.0
+[[series]]
+id = "schoch-eckel-1905-table77-compression"
+source = "eckel-1905"
+cross_check = ""
+locator = "Eckel (1905) p.183 (PDF p.229) Table 77"
+usable = false
+reason = "mix basis, water and specimen not stated"
+binder = "hydraulic_lime"
+sand = "unknown"
+specimen = "unknown"
+test = "compression"
+quantity = "stress_psi"
+curing = "moist_then_water"
+[[series.points]]
+row = 1
+age_days = 7.0
+mean = 356.0
+[[series.points]]
+row = 2
+age_days = 28.0
+mean = 683.0
+[[series.points]]
+row = 3
+age_days = 365.0
+mean = 1920.0
+
+# Beckwith (1873) p.18 Tables II and III (M. Pascal): Teil hydraulic lime,
+# mortars immersed in the sea. Not used: the bench has no sea water.
+# Table II ages are times of immersion; months taken as 30.44 days.
+[[series]]
+id = "beckwith-1873-table2-tension"
+source = "beckwith-1873"
+cross_check = "eckel-1905"
+locator = "Beckwith (1873) p.18 (PDF p.26) Table II; 3 parts Teil lime to 5 of sand by volume"
+usable = false
+reason = "sea-water immersion"
+binder = "hydraulic_lime"
+sand = "unknown"
+specimen = "unknown"
+test = "tension"
+quantity = "stress_psi"
+curing = "sea_water"
+[[series.points]]
+row = 1
+age_days = 91.3
+mean = 57.59
+[[series.points]]
+row = 2
+age_days = 182.6
+mean = 86.03
+[[series.points]]
+row = 3
+age_days = 669.7
+mean = 121.30
+[[series]]
+id = "beckwith-1873-table2-crushing"
+source = "beckwith-1873"
+cross_check = "eckel-1905"
+locator = "Beckwith (1873) p.18 (PDF p.26) Table II"
+usable = false
+reason = "sea-water immersion"
+binder = "hydraulic_lime"
+sand = "unknown"
+specimen = "unknown"
+test = "compression"
+quantity = "stress_psi"
+curing = "sea_water"
+[[series.points]]
+row = 1
+age_days = 15.0
+mean = 121.70
+[[series.points]]
+row = 2
+age_days = 30.0
+mean = 184.29
+[[series.points]]
+row = 3
+age_days = 45.0
+mean = 266.77
+[[series]]
+id = "beckwith-1873-table3-tension"
+source = "beckwith-1873"
+cross_check = "eckel-1905"
+locator = "Beckwith (1873) p.18 (PDF p.26) Table III; 564 1/2 lb Teil lime per cubic yard of sand with 33 % voids"
+usable = false
+reason = "sea-water immersion"
+binder = "hydraulic_lime"
+sand = "unknown"
+specimen = "unknown"
+test = "tension"
+quantity = "stress_psi"
+curing = "sea_water"
+[[series.points]]
+row = 1
+age_days = 45.0
+mean = 38.42
+[[series.points]]
+row = 2
+age_days = 90.0
+mean = 83.77
+[[series.points]]
+row = 3
+age_days = 180.0
+mean = 94.86
+[[series.points]]
+row = 4
+age_days = 365.0
+mean = 120.94
+[[series]]
+id = "beckwith-1873-table3-crushing"
+source = "beckwith-1873"
+cross_check = "eckel-1905"
+locator = "Beckwith (1873) p.18 (PDF p.26) Table III"
+usable = false
+reason = "sea-water immersion"
+binder = "hydraulic_lime"
+sand = "unknown"
+specimen = "unknown"
+test = "compression"
+quantity = "stress_psi"
+curing = "sea_water"
+[[series.points]]
+row = 1
+age_days = 45.0
+mean = 205.04
+[[series.points]]
+row = 2
+age_days = 90.0
+mean = 259.15
+[[series.points]]
+row = 3
+age_days = 180.0
+mean = 504.24
+[[series.points]]
+row = 4
+age_days = 365.0
+mean = 588.99

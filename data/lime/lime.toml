@@ -1,0 +1,144 @@
+# CER1b-2 lime binders: the provisional and simplified settings of the model
+# (docs/process/CER1b-2.md). Every number here is a [provisional] game
+# setting, an [estimate] from a cited measurement, or a cited convention;
+# the measured data are lime-strength.toml (public-domain tables),
+# lime-carbonation.toml (Oliveira et al. 2021, CC BY 4.0) and the USGS
+# B2131 heats in the ledger.
+schema_version = 1
+classification = "provisional"
+
+[calcine]
+# Highest furnace temperature: the last printed USGS B2131 rows of CaO and
+# CO2 (1800 K). Above it nothing is evaluated.
+maximum_k = 1800.0
+# Kaolinite gives up its water from about 550 C (CER1a 3, an experimental
+# example) [provisional]; below it the clay stays kaolinite.
+clay_dehydroxylation_k = 823.15
+# Air reaching the charge of an open crucible in the furnace, mol/s (the
+# MET1b-1 furnace setting) [provisional].
+furnace_air_mol_per_s = 2.0e-5
+# Bringing the furnace up and cooling the crucible before weighing, s (as
+# MET1b-1) [provisional].
+heat_up_s = 1800.0
+cooling_s = 1800.0
+
+# Hydraulic phases of a burnt siliceous or clayey limestone
+# [provisional allocation inside the stoichiometric bound, LIME1a decision
+# 4: no source calibrates it]. The share of the bound formed rises linearly
+# from onset_k (850 C, the low end of the test burns CER1a 2.2 cites) to
+# plateau_k (1000 C) and is formed_share there, times 1 - exp(-hold /
+# hold_scale_s). formed_share 0.6 is of the order of the K-feldspar +
+# limestone test (1000 C, 3 h; C2S 60-70 % of its bound, LIME1a 1; a
+# comparison, not a calibration). Above maximum_k (1200 C, the top of the
+# cited test range) a charge with silica or clay is refused: how much
+# reactive belite survives is not evaluated.
+[hydraulic]
+onset_k = 1123.15
+plateau_k = 1273.15
+maximum_k = 1473.15
+formed_share = 0.6
+hold_scale_s = 3600.0
+
+# Slaking: free lime slakes as 1 - exp(-t / tau) with tau = reference_s *
+# exp((burn - reference_k) / scale_k) [provisional]. reference_s: lime burnt
+# at 1200 C for 48 h approached its full heat in about 4 h at 20 C (Kang et
+# al. 2019 as read in LIME1a 2; tau = 4 h / 3); scale_k: the mean reactivity
+# t60 of high-calcium limes burnt at 1050 and 1150 C, 1.2 and 4.0 min (Vola
+# et al. 2023 as read in LIME1a 2; 100 K / ln(4.0/1.2)). Neither paper could
+# be fetched again here, so both are provisional settings guided by the
+# survey, not data. The burn's hold is not counted [simplification].
+[slaking]
+reference_k = 1473.15
+reference_s = 4800.0
+scale_k = 83.0
+handling_s = 300.0
+# Share of the burnt lime's CaO left unslaked above which a residue is seen
+# as "many", below which "none" (between: "a few").
+many_above = 0.1
+none_below = 0.001
+# A slaked lime is a putty from this share of free water up; a dry hydrate
+# below dry_below.
+putty_from = 0.05
+dry_below = 0.01
+
+# Hydration of dicalcium silicate where liquid water reaches (in the mould,
+# sealed, moist, under water): 1 - exp(-t / time_constant) [provisional; no
+# time constant from the sources, LIME1a 5.3]. A specimen holds its shape
+# under water when hydrated larnite reaches firm_hydrated_share of its
+# binder, or when it carries a carbonated rim of firm_front_m. These were
+# set so that binders of about 10, 30 and 50 % larnite set in about 19, 6
+# and 4 days, inside Vicat's classes (15-20, 6-8, 2-4 days); not a check
+# against the sources. Lime that slakes after moulding (overburnt or short
+# slaking) cracks the specimen beyond crack_slaked_share of the binder.
+[hydration]
+time_constant_days = 180.0
+firm_hydrated_share = 0.01
+firm_front_m = 0.001
+crack_slaked_share = 0.005
+
+# The bench room: the standard environment of the carbonation series
+# (20 C, RH 60 %, CO2 0.035 %). Air curing is accepted within the bands
+# (and with no more CO2 than co2_maximum_fraction: no accelerated curing);
+# outside them it is refused. A moist cabinet has at least this humidity.
+[room]
+temperature_k = 293.15
+relative_humidity = 0.60
+co2_fraction = 3.5e-4
+temperature_band_k = 5.0
+humidity_band = 0.1
+co2_maximum_fraction = 1.0e-3
+moist_minimum_humidity = 0.9
+
+[mortar]
+# Fresh mortar density, kg/m3: Oliveira et al. (2021) report 1800-2000
+# for their mixes [estimate].
+fresh_density_kg_per_m3 = 1900.0
+# The standard tensile briquette taken as a prism of 1 x 1 x 3 in (25.4 x
+# 25.4 x 76.2 mm) [simplification: the waist and the wider ends are not
+# modelled].
+briquette_m = [0.0254, 0.0254, 0.0762]
+minimum_dimension_m = 0.005
+maximum_dimension_m = 0.3
+maximum_specimens = 12
+mould_s = 600.0
+observe_s = 300.0
+test_s = 600.0
+
+# Tolerances of a specimen to a strength series [provisional].
+[matching]
+sand_ratio_relative = 0.05
+paste_lime_share_band = 0.02
+water_relative = 0.10
+hydrate_percent_band = 1.0
+# Johnson's mortars were wetted to a half-inch slump; the water is not
+# printed. A water to dry mass ratio inside this band is taken as such a
+# mortar [provisional].
+dry_mix_water_minimum = 0.10
+dry_mix_water_maximum = 0.30
+mould_hours_band = 6.0
+age_days_band = 0.5
+month_age_days_band = 1.5
+# An air lime binder: hydraulic phases at most this share of its solids,
+# unslaked lime at most unslaked_maximum.
+hydraulic_maximum = 0.05
+unslaked_maximum = 0.01
+
+# Initial stocks of the standard lime bench, kg, and their composition,
+# mass fractions [provisional scenario settings]. The limestone is 99 %
+# calcite and 1 % quartz. The clayey limestone
+# burns to CaO 72.6, SiO2 22.7, Al2O3 3.1, Fe2O3 1.6 % (inside Eckel's
+# analyses of Teil lime before slaking, 1905 Table 73; a comparison).
+# The quicklime was burnt at 1050 C (a soft burn) [provisional].
+[bench]
+limestone_kg = 1.0
+limestone_calcite = 0.99
+clayey_kg = 1.0
+clayey_calcite = 0.82
+clayey_quartz = 0.12
+clayey_kaolinite = 0.05
+clayey_hematite = 0.01
+quicklime_kg = 0.5
+quicklime_burn_k = 1323.15
+hydrate_kg = 1.0
+sand_kg = 5.0
+water_kg = 5.0
