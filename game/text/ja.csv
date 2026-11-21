@@ -1057,7 +1057,8 @@ regional_inventory.refresh.status_text_2,%s %s を輸出商に %s 銀で売り�
 regional_inventory.sell_export.dialog_dialog_text,%s %s を輸出商に売ります。買い取り価格は %s 銀/kg。
 regional_inventory.sell_export.market_comparison,同じロットを地域の市場で売ると %s 銀（1 kg あたり %s 銀）
 regional_inventory.sell_export.lot_too_large,この量では、運賃が遠くの市場での値段を上回ります。量を減らせば買い取れます。
-regional_inventory.soda_market.incumbents_title,在来の生産者
+regional_inventory.soda_market.incumbents_title,在来の生産者（ソーダ灰）
+regional_inventory.pig_iron_market.incumbents_title,在来の生産者（銑鉄）
 regional_inventory.soda_market.incumbents,前日の在来の生産 %s kg（能力の %d%%）
 regional_inventory.soda_market.note_day,同じ日にたくさん売るほど、1 kg あたりの代金は下がります。値段は日がたつと戻ります。
 regional_inventory.soda_market.note_incumbents,値段が下がると、費用の高い在来の生産者から作るのをやめます。
@@ -2457,7 +2458,7 @@ saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
-works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉を建てます。炭焼き窯とコークス炉は、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉を建てます。炭焼き窯・コークス炉・高炉は、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
 works.name.logging_camp,伐採所
 works.name.charcoal_kiln,炭焼き窯
 works.name.coke_ovens,コークス炉

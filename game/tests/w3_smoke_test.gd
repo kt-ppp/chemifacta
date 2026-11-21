@@ -1062,7 +1062,8 @@ func hills_furnace() -> void:
 	# The warehouse: pig iron (sold at the city market) and slag.
 	check(_text_of(inventory, "WarehouseWorks_pig_iron").begins_with(tr("works.item.pig_iron") + "  ") and _text_of(inventory, "WarehouseWorks_slag").begins_with(tr("works.item.slag") + "  "), "MET1d-2 the pig iron and slag in the warehouse")
 	var market: Dictionary = read.get("pig_iron_market", {})
-	check(_text_of(inventory, "PigIronIncumbentsTitle") == tr("regional_inventory.soda_market.incumbents_title"), "MET1d-2 the pig iron incumbents' heading")
+	check(_text_of(inventory, "PigIronIncumbentsTitle") == tr("regional_inventory.pig_iron_market.incumbents_title"), "MET1d-2 the pig iron incumbents' heading names the product")
+	check(tr("regional_inventory.pig_iron_market.incumbents_title") != tr("regional_inventory.soda_market.incumbents_title"), "MET1d-2 the two incumbents' headings differ")
 	check(_text_of(inventory, "PigIronIncumbents") == tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(market.get("incumbent_supply_previous_day_kg", 0.0))), roundi(float(market.get("incumbent_utilization_previous_day", 0.0)) * 100.0)], "MET1d-2 the pig iron incumbents' row " + _text_of(inventory, "PigIronIncumbents"))
 	var sell := inventory.find_child("WarehouseSell_pig_iron", true, false) as Button
 	if not check(sell != null and sell.text == tr("regional_inventory.refresh.button"), "MET1d-2 the sell button for pig iron"): return

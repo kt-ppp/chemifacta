@@ -343,7 +343,7 @@ func pig_iron_market_rows(works_read: Dictionary) -> void:
 	if warehouse_rows.find_child("PigIronIncumbentsTitle", false, false) != null: return
 	var market: Variant = works_read.get("pig_iron_market")
 	if not market is Dictionary: return
-	var title := View.label(tr("regional_inventory.soda_market.incumbents_title"), "SectionTitle")
+	var title := View.label(tr("regional_inventory.pig_iron_market.incumbents_title"), "SectionTitle")
 	title.name = "PigIronIncumbentsTitle"
 	warehouse_rows.add_child(title)
 	var share := roundi(float(market.get("incumbent_utilization_previous_day", 0.0)) * 100.0)
