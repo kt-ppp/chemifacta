@@ -511,6 +511,102 @@ pub enum Operation {
         residue_kg: f64,
         sample_kg: f64,
     },
+    /// ACID2b: heat common salt with sulfuric acid to generate HCl off-gas
+    /// and a salt-cake residue.
+    GenerateHclGas {
+        salt: String,
+        salt_kg: f64,
+        acid: String,
+        acid_kg: f64,
+        residue: String,
+        off_gas: String,
+        settings: chemifacta_core::fertilizer::hcl::HclGeneratorSettings,
+    },
+    /// ACID2b: pass an HCl gas stream through an absorbent lot (water or
+    /// dilute hydrochloric acid) in a cooled absorption tower.
+    AbsorbHclGas {
+        gas: String,
+        absorbent: String,
+        absorbent_kg: f64,
+        recovered_acid: String,
+        residual_gas: String,
+        settings: chemifacta_core::fertilizer::hcl::HclAbsorptionSettings,
+    },
+    /// ACID2b: mix bone ash or phosphate rock with sulfuric acid and let the
+    /// mass solidify in the den into superphosphate.
+    MixSuperphosphate {
+        phosphate: String,
+        phosphate_kg: f64,
+        acid: String,
+        acid_kg: f64,
+        product: String,
+    },
+    /// ACID2b: cure a superphosphate lot for `days`.
+    CureSuperphosphate {
+        lot: String,
+        days: f64,
+    },
+    /// ACID2b: weigh part of an ammonia liquor or mother liquor lot into
+    /// another ammonia feed container to recycle mother liquor.
+    CombineAmmoniaFeeds {
+        from: String,
+        into: String,
+        mass_kg: f64,
+    },
+    /// ACID2b: neutralize ammonia liquor (or mother liquor) with sulfuric
+    /// acid, evaporate water and crystallize ammonium sulfate, separating the
+    /// crystals from the mother liquor.
+    CrystallizeAmmoniumSulfate {
+        liquor: String,
+        liquor_kg: f64,
+        acid: String,
+        acid_kg: f64,
+        crystals: String,
+        mother_liquor: String,
+        settings: chemifacta_core::fertilizer::ammonium_sulfate::AmmoniumSulfateSettings,
+    },
+    /// ACID2b: extract or digest a phosphate/fertilizer sample for
+    /// gravimetric phosphorus determination (water-soluble, citrate-soluble
+    /// or total acid digestion).
+    ExtractPhosphorus {
+        sample: String,
+        sample_kg: f64,
+        extract: String,
+        mode: chemifacta_core::fertilizer::analysis::ExtractionMode,
+    },
+    /// ACID2b: precipitate dissolved phosphate from an analytical extract
+    /// with magnesia mixture as `MgNH4PO4·6H2O`.
+    PrecipitatePhosphorus {
+        extract: String,
+        precipitate: String,
+        magnesia_mg_mol: f64,
+        ammonia_nh3_mol: f64,
+    },
+    /// ACID2b: ignite a `MgNH4PO4·6H2O` precipitate in a crucible above
+    /// 873.15 K to anhydrous `Mg2P2O7`.
+    IgnitePyrophosphate {
+        precipitate: String,
+        ignited: String,
+        temperature_k: f64,
+    },
+    /// ACID2b: calculate P2O5 (or elemental P) mass fraction solely from the
+    /// weighed `Mg2P2O7` and sample masses read on the balance.
+    CalculatePhosphorusFraction {
+        pyrophosphate_kg: f64,
+        sample_kg: f64,
+        as_p2o5: bool,
+    },
+    /// ACID2b: titrate an acid, superphosphate (free acid) or mother-liquor
+    /// sample with standardized NaOH.
+    TitrateFertilizerAcid {
+        lot: String,
+        sample_kg: f64,
+    },
+    /// ACID2b: observe the physical state, fuming or odour of a lot on the
+    /// acid and fertilizer bench (no composition).
+    ObserveFertilizer {
+        lot: String,
+    },
     /// Per-vessel selection for the opt-in M3c adapter. Recorded and replayed.
     ConfigureEquilibrium {
         vessel: String,
@@ -697,6 +793,8 @@ pub enum ObservationKind {
     Lime(crate::lime::LimeObservation),
     /// FAT1b: what is seen at the soap bench.
     Soap(crate::soap::SoapObservation),
+    /// ACID2b: what is seen of an acid or fertilizer lot (no composition).
+    Fertilizer(crate::fertilizer::FertilizerObservation),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -718,6 +816,9 @@ pub enum Warning {
     /// FAT1b backend truth (causticizing, kettle, soap test, titrations);
     /// redacted.
     Soap(Box<crate::soap::SoapEvaluation>),
+    /// ACID2b backend truth (HCl absorption, superphosphate, ammonium
+    /// sulfate, phosphorus gravimetric assay, acid titration); redacted.
+    Fertilizer(Box<crate::fertilizer::FertilizerEvaluation>),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
     UncalibratedBrineCaloricProxy {
         missing_species: Vec<String>,

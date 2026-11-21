@@ -14,6 +14,7 @@ pub mod brine_thermal;
 pub mod element;
 pub mod energy;
 pub mod equilibrium;
+pub mod fertilizer;
 pub mod formula;
 pub mod gas_solid;
 pub mod glass;

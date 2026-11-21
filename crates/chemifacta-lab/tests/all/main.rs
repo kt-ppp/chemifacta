@@ -1,3 +1,4 @@
+mod acid2b_fertilizer;
 mod ammonia_recovery;
 mod brine_laboratory;
 mod brine_purification;

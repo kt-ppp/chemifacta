@@ -10,6 +10,7 @@ mod background;
 mod ceramics_session;
 mod challenge_session;
 mod economy_session;
+mod fertilizer_session;
 mod glass_session;
 mod industry_session;
 mod lab_session;
