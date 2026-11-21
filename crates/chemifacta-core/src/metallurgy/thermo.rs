@@ -50,13 +50,18 @@ pub enum Species {
     Lime,
     Calcite,
     Quartz,
+    /// MET1d-2: crystalline silicon (reduced into pig iron).
+    Silicon,
+    /// MET1d-2: pseudowollastonite CaSiO3, the thermal stand-in of the
+    /// CaO-SiO2 part of blast-furnace slag (with its printed heat of fusion).
+    Pseudowollastonite,
 }
 
 /// (element, atoms) per formula unit.
 type Composition = &'static [(&'static str, f64)];
 
 impl Species {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 17] = [
         Self::Iron,
         Self::FerrousOxide,
         Self::Wustite,
@@ -72,6 +77,8 @@ impl Species {
         Self::Lime,
         Self::Calcite,
         Self::Quartz,
+        Self::Silicon,
+        Self::Pseudowollastonite,
     ];
 
     /// The species the equilibrium may form. The stoichiometric FeO (Fictive)
@@ -112,6 +119,8 @@ impl Species {
             Self::Lime => "CaO",
             Self::Calcite => "CaCO3",
             Self::Quartz => "SiO2",
+            Self::Silicon => "Si",
+            Self::Pseudowollastonite => "CaSiO3",
         }
     }
 
@@ -144,6 +153,8 @@ impl Species {
             Self::Lime => &[("Ca", 1.0), ("O", 1.0)],
             Self::Calcite => &[("Ca", 1.0), ("C", 1.0), ("O", 3.0)],
             Self::Quartz => &[("Si", 1.0), ("O", 2.0)],
+            Self::Silicon => &[("Si", 1.0)],
+            Self::Pseudowollastonite => &[("Ca", 1.0), ("Si", 1.0), ("O", 3.0)],
         }
     }
 
@@ -172,6 +183,8 @@ impl Species {
             Self::Lime => "species.legacy_024",
             Self::Calcite => "species.legacy_023",
             Self::Quartz => "substance.quartz",
+            Self::Silicon => "substance.silicon",
+            Self::Pseudowollastonite => "phase.pseudowollastonite",
         }
     }
 
@@ -193,6 +206,8 @@ impl Species {
             Self::Lime => &["lime"],
             Self::Calcite => &["calcite"],
             Self::Quartz => &["quartz", "quartz_beta"],
+            Self::Silicon => &["silicon"],
+            Self::Pseudowollastonite => &["pseudowollastonite"],
         }
     }
 }
@@ -245,6 +260,8 @@ impl Branch {
 struct Data {
     formation_h: f64,
     branches: Vec<Branch>,
+    /// Printed heat of fusion at the melting point (K, J/mol), if imported.
+    fusion: Option<(f64, f64)>,
 }
 
 /// A structural or magnetic transition between printed branches.
@@ -344,11 +361,21 @@ impl Thermochemistry {
                     return Err(Error::Data(format!("{species:?}: branches do not meet")));
                 }
             }
+            let fusion = ledger
+                .property(&format!("usgs.{}.fusion_enthalpy", keys[0]))
+                .map(|p| {
+                    let k = p.validity.temperature_k.map(|r| r.min).ok_or_else(|| {
+                        Error::Data(format!("{}: fusion without its temperature", keys[0]))
+                    })?;
+                    Ok::<_, Error>((k, p.values[0]))
+                })
+                .transpose()?;
             data.insert(
                 species,
                 Data {
                     formation_h: formation.values[0],
                     branches,
+                    fusion,
                 },
             );
         }
@@ -367,6 +394,13 @@ impl Thermochemistry {
             .into_iter()
             .map(|s| self.range(s).1)
             .fold(f64::INFINITY, f64::min)
+    }
+
+    /// The printed heat of fusion and its melting point (J/mol, K), where
+    /// the source prints one and the ledger imports it (MET1d-2: iron,
+    /// pseudowollastonite).
+    pub fn fusion(&self, species: Species) -> Option<(f64, f64)> {
+        self.data[&species].fusion.map(|(k, h)| (h, k))
     }
 
     /// At a transition temperature returns the high-temperature branch.

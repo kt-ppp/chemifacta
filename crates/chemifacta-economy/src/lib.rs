@@ -25,6 +25,8 @@ pub mod regional;
 pub mod research;
 mod residual;
 pub use residual::ResidualSettings;
+mod iron_market;
+pub use iron_market::{COMPONENT as PIG_IRON, IncumbentBand, PigIronSettings, PigIronView};
 pub mod saved;
 use market::MarketState;
 pub use market::{
@@ -440,6 +442,16 @@ enum Command {
     AdoptResidualMarket {
         settings: ResidualSettings,
     },
+    /// MET1d-2: pig iron joins model A (at a save's first blast furnace).
+    AdoptPigIronMarket {
+        settings: PigIronSettings,
+    },
+    /// MET1d-2: sell pig iron by weight at a region's city market.
+    SellPigIron {
+        region: u32,
+        kg: f64,
+        transport_days: u64,
+    },
     Accept {
         id: String,
     },
@@ -724,6 +736,48 @@ impl Economy {
             settings: ResidualSettings::bundled()?,
         })?;
         Ok(true)
+    }
+
+    /// MET1d-2: start the pig iron market (model A in every city market open
+    /// today; later cities join when they open), with the bundled settings
+    /// captured in the replayed command. Returns whether it started.
+    pub fn ensure_pig_iron_market(&mut self) -> Result<bool, EconomyError> {
+        if self.data.state.market.is_none() || iron_market::adopted(&self.data) {
+            return Ok(false);
+        }
+        self.commit(Command::AdoptPigIronMarket {
+            settings: PigIronSettings::bundled()?,
+        })?;
+        Ok(true)
+    }
+
+    /// MET1d-2: the pig iron market of a region's city (None before the
+    /// market started or without a city).
+    pub fn pig_iron_view(&self, region: u32) -> Result<Option<PigIronView>, EconomyError> {
+        iron_market::view(&self.data, region)
+    }
+
+    /// MET1d-2: the quote for selling `kg` of pig iron at a region's city
+    /// (by weight; read only).
+    pub fn pig_iron_quote_in(&self, region: u32, kg: f64) -> Result<MarketQuote, EconomyError> {
+        pig_iron_quote(&self.data, region, kg)
+    }
+
+    /// MET1d-2: sell `kg` of pig iron at a region's city; paid on arrival.
+    pub fn sell_pig_iron_in(
+        &mut self,
+        region: u32,
+        kg: f64,
+        transport_days: u64,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        match self.commit(Command::SellPigIron {
+            region,
+            kg,
+            transport_days,
+        })? {
+            ResultData::Sale(v) => Ok(v),
+            _ => unreachable!(),
+        }
     }
 
     /// ECON1b: whether `ensure_residual_market` would start model A (a save
@@ -1317,6 +1371,20 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
         Command::AdoptResidualMarket { settings } => {
             market::adopt_residual(data, settings.clone())?;
             Ok(ResultData::Updated)
+        }
+        Command::AdoptPigIronMarket { settings } => {
+            iron_market::adopt(data, settings.clone())?;
+            Ok(ResultData::Updated)
+        }
+        Command::SellPigIron {
+            region,
+            kg,
+            transport_days,
+        } => {
+            let mut quote = pig_iron_quote(data, *region, *kg)?;
+            quote.transport_days = *transport_days;
+            iron_market::record_sale(data, *region, *kg)?;
+            settle_sale(data, quote, LedgerCategory::Sale)
         }
         Command::Export {
             component,
@@ -1927,6 +1995,32 @@ fn city_quote(
         demand_price_coefficient,
         amount: value.floor() as u64,
         transport_days: data.config.market_transport_days,
+    })
+}
+
+/// MET1d-2: pig iron by weight (no assay: the lot's mass is what is sold).
+fn pig_iron_quote(data: &SaveData, region: u32, kg: f64) -> Result<MarketQuote, EconomyError> {
+    let (base_price_per_kg, demand_price_coefficient) = iron_market::quote(data, region, kg)?;
+    let value = base_price_per_kg * kg * demand_price_coefficient;
+    require(
+        value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,
+        "invalid market valuation",
+    )?;
+    let exact = |value: f64| InspectionValue {
+        value,
+        resolution: 0.0,
+        standard_uncertainty: 0.0,
+        maximum_error: 0.0,
+    };
+    Ok(MarketQuote {
+        component: iron_market::COMPONENT.into(),
+        mass_kg: exact(kg),
+        purity: exact(1.0),
+        quality_coefficient: 1.0,
+        base_price_per_kg,
+        demand_price_coefficient,
+        amount: value.floor() as u64,
+        transport_days: 0,
     })
 }
 

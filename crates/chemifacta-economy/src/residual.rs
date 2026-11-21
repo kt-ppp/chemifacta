@@ -97,7 +97,7 @@ impl ResidualSettings {
 }
 
 /// x^(−ε), with exact operations for ε = 0.25, 0.5, 1.
-fn pow_neg(x: f64, elasticity: f64) -> f64 {
+pub(crate) fn pow_neg(x: f64, elasticity: f64) -> f64 {
     if elasticity == 0.5 {
         1.0 / x.sqrt()
     } else if elasticity == 0.25 {
@@ -110,7 +110,7 @@ fn pow_neg(x: f64, elasticity: f64) -> f64 {
 }
 
 /// u^(−1/ε), the inverse of `pow_neg`.
-fn root_neg(u: f64, elasticity: f64) -> f64 {
+pub(crate) fn root_neg(u: f64, elasticity: f64) -> f64 {
     if elasticity == 0.5 {
         1.0 / (u * u)
     } else if elasticity == 0.25 {
@@ -124,7 +124,7 @@ fn root_neg(u: f64, elasticity: f64) -> f64 {
 }
 
 /// ∫ x^(−ε) dx.
-fn demand_primitive(x: f64, elasticity: f64) -> f64 {
+pub(crate) fn demand_primitive(x: f64, elasticity: f64) -> f64 {
     if elasticity == 0.5 {
         2.0 * x.sqrt()
     } else if elasticity == 0.25 {

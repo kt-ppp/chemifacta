@@ -117,6 +117,10 @@ pub(crate) struct MarketState {
     /// ECON1b model A of every market (absent: P7, saves before ECON1b).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) residual: Option<ResidualMarkets>,
+    /// MET1d-2: pig iron in model A (absent until a save's first blast
+    /// furnace).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) pig_iron: Option<crate::iron_market::PigIronMarkets>,
 }
 
 impl MarketState {
@@ -141,6 +145,7 @@ impl MarketState {
                     },
                 }
             }),
+            pig_iron: None,
         }
     }
 }
@@ -345,6 +350,7 @@ pub(crate) fn open_city(
         let curve = r.settings.curve();
         r.markets.insert(region, ResidualDay::opened(&curve, 0.0));
     }
+    crate::iron_market::open_city(data, region);
     Ok(())
 }
 
@@ -512,6 +518,7 @@ pub(crate) fn advance_cities(data: &mut SaveData) -> Result<(), EconomyError> {
     for region in regions {
         let today = city_today(data, region)?;
         close_residual_day(data, region, &today);
+        crate::iron_market::close_day(data, region)?;
         let city = data.state.cities.get_mut(&region).expect("listed city");
         for supply in city.supply.values_mut() {
             supply.previous_day_kg = supply.today_kg;
@@ -688,6 +695,7 @@ pub(crate) fn advance(data: &mut SaveData) -> Result<(), EconomyError> {
         .map(|(c, s)| (c.clone(), (s.today_kg, daily_demand(settings, state, c))))
         .collect();
     close_residual_day(data, 1, &today);
+    crate::iron_market::close_day(data, 1)?;
     let Some(state) = &mut data.state.market else {
         return Ok(());
     };

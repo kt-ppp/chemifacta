@@ -4,6 +4,7 @@ mod config;
 mod markets;
 mod met1b2_lots;
 mod met1d1_works;
+mod met1d2_furnace;
 mod migration;
 mod mine1;
 mod ops1;

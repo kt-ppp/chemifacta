@@ -36,9 +36,11 @@ use chemifacta_core::{
     element::ElementTable,
     formula::Formula,
     metallurgy::{
+        blast_furnace::{self, Operation},
         carbonization::{self, AIR_OXYGEN_FRACTION, PilotEntry},
         lot::{Component, Lot, WOOD_ASH_RECORD, WoodAnalysis},
         retort::{Carbonization, RetortSettings, SAMPLE_TOLERANCE},
+        thermo::{Species, Thermochemistry},
     },
 };
 use chemifacta_world::{Cell, Grams, Region};
@@ -57,7 +59,16 @@ pub const CHARCOAL: &str = "charcoal";
 pub const COKE: &str = "coke";
 pub const TAR: &str = "tar";
 pub const LIQUOR: &str = "ammonia_liquor";
-pub const ITEMS: [&str; 5] = [WOOD, CHARCOAL, COKE, TAR, LIQUOR];
+/// MET1d-2: the blast furnace's products.
+pub const PIG_IRON: &str = "pig_iron";
+pub const SLAG: &str = "slag";
+pub const ITEMS: [&str; 7] = [WOOD, CHARCOAL, COKE, TAR, LIQUOR, PIG_IRON, SLAG];
+/// Ore and limestone lots the blast furnace takes from the warehouse.
+pub const ORE_MATERIAL: &str = "material.hematite_ore";
+pub const LIMESTONE_MATERIAL: &str = "material.limestone_ore";
+/// 298.15 K: the first printed USGS row; colder air is taken at it
+/// [simplification, decision Q4].
+const COLD_BLAST_K: f64 = 298.15;
 /// Items the metallurgy bench may take from the warehouse (design 「追加 2」9).
 pub const BENCH_ITEMS: [&str; 3] = [WOOD, CHARCOAL, COKE];
 /// The byproducts the player disposes of (「副産物を処分する」).
@@ -77,6 +88,14 @@ const ACCOUNT_TOLERANCE: f64 = 1e-9;
 type ElementMol = BTreeMap<String, f64>;
 /// A warehouse coal lot: its mine and, for a seam lot, its seam.
 type CoalLotKey = (u64, Option<String>);
+
+fn thermo() -> Result<&'static Thermochemistry> {
+    static TABLE: OnceLock<std::result::Result<Thermochemistry, String>> = OnceLock::new();
+    TABLE
+        .get_or_init(|| Thermochemistry::builtin().map_err(|e| e.to_string()))
+        .as_ref()
+        .map_err(|e| error(e.clone()))
+}
 
 fn elements() -> Result<&'static ElementTable> {
     static TABLE: OnceLock<std::result::Result<ElementTable, String>> = OnceLock::new();
@@ -101,6 +120,23 @@ pub struct WorksSettings {
     pub coke_ovens: KindSettings,
     pub kiln: KilnSettings,
     pub ovens: OvenSettings,
+    /// MET1d-2.
+    pub blast_furnace: KindSettings,
+    pub furnace: FurnaceSettings,
+}
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FurnaceSettings {
+    /// Construction of a hot-blast stove per tonne of ore a day.
+    pub stove_plant_silver_per_t_per_day: u64,
+    /// Limestone per tonne of ore the form accepts, kg.
+    pub max_limestone_kg_per_t: u32,
+    /// Blast temperatures a stove can be set to, C.
+    pub min_hot_blast_c: u32,
+    /// The blast temperature a stove starts at (also after a retrofit), C.
+    pub default_hot_blast_c: u32,
+    /// Share of the day's charge when the slag is outside its window.
+    pub stiff_slag_charge_share: f64,
 }
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -167,7 +203,15 @@ impl WorksSettings {
                 && positive(self.ovens.underfiring_gj_per_t_coke)
                 && positive(self.ovens.heating_rate_k_per_min)
                 && positive(self.ovens.reference_charge_kg)
-                && self.ovens.hold_minutes >= 0.0,
+                && self.ovens.hold_minutes >= 0.0
+                && positive(self.blast_furnace.t_per_person_day)
+                && self.furnace.max_limestone_kg_per_t > 0
+                && self.furnace.min_hot_blast_c > 25
+                && self.furnace.min_hot_blast_c <= self.furnace.default_hot_blast_c
+                && f64::from(self.furnace.default_hot_blast_c) + 273.15
+                    <= self.max_hot_blast_k().unwrap_or(0.0)
+                && self.furnace.stiff_slag_charge_share > 0.0
+                && self.furnace.stiff_slag_charge_share <= 1.0,
             "invalid works settings",
         )
     }
@@ -176,7 +220,27 @@ impl WorksSettings {
             WorksKind::LoggingCamp => &self.logging_camp,
             WorksKind::CharcoalKiln => &self.charcoal_kiln,
             WorksKind::CokeOvens => &self.coke_ovens,
+            WorksKind::BlastFurnace => &self.blast_furnace,
         }
+    }
+    /// The stove's highest blast temperature, K (the furnace model's).
+    pub fn max_hot_blast_k(&self) -> Result<f64> {
+        Ok(blast_furnace::data()
+            .map_err(error)?
+            .model
+            .stove_max_blast_k)
+    }
+    /// 「熱風炉をつける（建設費 {銀} 銀）」 for a furnace of `grams_per_day` ore.
+    pub fn stove_silver(&self, grams_per_day: u64) -> Result<u64> {
+        let plant = u128::from(grams_per_day)
+            * u128::from(self.furnace.stove_plant_silver_per_t_per_day)
+            / 1_000_000;
+        u64::try_from(plant).map_err(error)
+    }
+    /// A blast temperature a stove can give, C.
+    pub fn hot_blast_ok(&self, blast_c: u32) -> Result<bool> {
+        Ok(blast_c >= self.furnace.min_hot_blast_c
+            && f64::from(blast_c) + 273.15 <= self.max_hot_blast_k()?)
     }
     /// The crew of a works handling `grams_per_day`: whole persons, at least
     /// one.
@@ -226,14 +290,22 @@ pub enum WorksKind {
     CharcoalKiln,
     /// 「コークス炉」
     CokeOvens,
+    /// MET1d-2 「高炉」
+    BlastFurnace,
 }
 impl WorksKind {
-    pub const ALL: [Self; 3] = [Self::LoggingCamp, Self::CharcoalKiln, Self::CokeOvens];
+    pub const ALL: [Self; 4] = [
+        Self::LoggingCamp,
+        Self::CharcoalKiln,
+        Self::CokeOvens,
+        Self::BlastFurnace,
+    ];
     pub fn code(self) -> &'static str {
         match self {
             Self::LoggingCamp => "logging_camp",
             Self::CharcoalKiln => "charcoal_kiln",
             Self::CokeOvens => "coke_ovens",
+            Self::BlastFurnace => "blast_furnace",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -254,6 +326,18 @@ pub enum WorksReason {
     CoalOutOfRange,
     /// The silver left today did not cover the day's wages.
     OperatingFunds,
+    /// MET1d-2 「倉庫に鉱石がないため、止まっています。」
+    NoOre,
+    /// 「この鉱石は、高炉で計算できる範囲の外です。」: the warehouse holds
+    /// iron ore only outside the model (pyrites cinder with FeS2).
+    OreOutOfRange,
+    /// 「倉庫に燃料がないため、止まっています。」
+    NoFuel,
+    /// 「倉庫に石灰石がないため、止まっています。」
+    NoLimestone,
+    /// The furnace model refused the day's charge for another reason (e.g.
+    /// limestone that does not calcine above the reserve zone).
+    FurnaceOutOfRange,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -262,8 +346,96 @@ impl WorksReason {
             Self::NoMaterial => "no_material",
             Self::CoalOutOfRange => "coal_out_of_range",
             Self::OperatingFunds => "operating_funds",
+            Self::NoOre => "no_ore",
+            Self::OreOutOfRange => "ore_out_of_range",
+            Self::NoFuel => "no_fuel",
+            Self::NoLimestone => "no_limestone",
+            Self::FurnaceOutOfRange => "furnace_out_of_range",
         }
     }
+}
+/// MET1d-2: the blast furnace's fuel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FurnaceFuel {
+    Charcoal,
+    Coke,
+}
+impl FurnaceFuel {
+    pub fn code(self) -> &'static str {
+        self.item()
+    }
+    pub fn item(self) -> &'static str {
+        match self {
+            Self::Charcoal => CHARCOAL,
+            Self::Coke => COKE,
+        }
+    }
+    pub fn from_code(code: &str) -> Option<Self> {
+        [Self::Charcoal, Self::Coke]
+            .into_iter()
+            .find(|f| f.code() == code)
+    }
+}
+/// MET1d-2: the furnace's form (「燃料」「石灰石（鉱石 1 t あたり）」
+/// 「送風の温度」「熱風炉をつける」).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FurnaceInput {
+    pub fuel: FurnaceFuel,
+    pub limestone_kg_per_t: u32,
+    pub stove: bool,
+    /// With a stove, C (None: the stove's default).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blast_c: Option<u32>,
+}
+/// MET1d-2: a blast furnace's settings and the slag it holds.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FurnaceState {
+    pub fuel: FurnaceFuel,
+    pub limestone_kg_per_t: u32,
+    pub stove: bool,
+    /// The stove's blast temperature, C (Some iff `stove`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blast_c: Option<u32>,
+    /// Slag kept in the hearth on days it did not flow; tapped with the
+    /// next flowing day's slag (IRON1a 5: 「出滓が減った分は炉内残留側の収支へ」).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hold_up: Option<Lot>,
+}
+impl FurnaceState {
+    pub fn blast_k(&self) -> f64 {
+        match (self.stove, self.blast_c) {
+            (true, Some(c)) => f64::from(c) + 273.15,
+            _ => COLD_BLAST_K,
+        }
+    }
+}
+/// MET1d-2: what a blast furnace did on its last working day.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FurnaceRecord {
+    pub fuel_kg: f64,
+    pub limestone_kg: f64,
+    pub pig_iron_kg: f64,
+    /// Slag made today (kept in the hearth when it did not flow).
+    pub slag_made_kg: f64,
+    /// Dry top gas at 0 C and 1 atm, and the part the stove burned.
+    pub top_gas_m3: f64,
+    pub stove_gas_m3: f64,
+    pub top_gas_k: f64,
+    pub blast_k: f64,
+    /// Share of the set charge that went in (1: the whole).
+    pub charge_share: f64,
+    /// 「スラグが流れにくく、炉の働きが落ちています。…」
+    pub slag_stiff: bool,
+    /// 「炉の熱が足りず、生産が落ちています。」 (the fuel did not cover the
+    /// whole charge).
+    pub heat_short: bool,
+    pub indirect_share: f64,
+    pub gas_utilization: f64,
+    pub height_m: f64,
 }
 /// The state shown for a works (OPS1's states).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -307,6 +479,9 @@ pub struct WorksRecord {
     pub gas_m3: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heating_gas_m3: Option<f64>,
+    /// MET1d-2: a blast furnace's day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub furnace: Option<FurnaceRecord>,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -336,6 +511,9 @@ pub struct Works {
     pub processed_grams: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last: Option<WorksRecord>,
+    /// MET1d-2: a blast furnace's settings and hold-up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub furnace: Option<FurnaceState>,
 }
 impl Works {
     pub fn status(&self, today: u64) -> WorksStatus {
@@ -435,6 +613,9 @@ pub struct WorksAccount {
     /// coke). Omitted when empty.
     #[serde(default, skip_serializing_if = "Tally::is_empty")]
     pub issued: Tally,
+    /// MET1d-2: pig iron sold at the city market. Omitted when empty.
+    #[serde(default, skip_serializing_if = "Tally::is_empty")]
+    pub sold: Tally,
 }
 impl WorksAccount {
     pub fn is_empty(&self) -> bool {
@@ -476,6 +657,15 @@ pub enum WorksRefusal {
     UnknownWorks,
     /// Nothing to dispose of.
     NoByproducts,
+    /// MET1d-2: limestone per tonne of ore outside the form's range.
+    InvalidLimestone,
+    /// MET1d-2: a blast temperature without a stove or outside its range.
+    InvalidBlast,
+    /// MET1d-2: the blast furnace's settings are missing or belong to
+    /// another kind; or the stove is already there.
+    InvalidFurnace,
+    /// MET1d-2: no pig iron in the warehouse.
+    NoPigIron,
 }
 impl WorksRefusal {
     pub fn code(self) -> &'static str {
@@ -486,6 +676,10 @@ impl WorksRefusal {
             Self::InvalidTemperature => "invalid_temperature",
             Self::UnknownWorks => "unknown_works",
             Self::NoByproducts => "no_byproducts",
+            Self::InvalidLimestone => "invalid_limestone",
+            Self::InvalidBlast => "invalid_blast",
+            Self::InvalidFurnace => "invalid_furnace",
+            Self::NoPigIron => "no_pig_iron",
         }
     }
 }
@@ -504,6 +698,11 @@ pub struct WorksQuote {
     pub crew_count: u64,
     pub wages_per_day: u64,
     pub upkeep_per_day: u64,
+    /// MET1d-2: the furnace's form, and the cost of a stove for it (shown
+    /// whether or not it is chosen; included in `construction_silver` when
+    /// it is).
+    pub furnace: Option<FurnaceInput>,
+    pub stove_silver: Option<u64>,
 }
 impl WorksQuote {
     /// 「1 日の費用 … 銀」.
@@ -733,6 +932,7 @@ impl RegionalIndustry {
         position: Position,
         grams_per_day: u64,
         temperature_c: Option<u32>,
+        furnace: Option<FurnaceInput>,
     ) -> Result<WorksQuote> {
         self.check_region(region)?;
         let settings = WorksSettings::bundled()?;
@@ -773,7 +973,23 @@ impl RegionalIndustry {
             }
             _ => None,
         };
-        let construction = settings.construction_silver(kind, grams_per_day)?;
+        let furnace = match kind {
+            WorksKind::BlastFurnace => {
+                let f = furnace.ok_or_else(|| refusal(WorksRefusal::InvalidFurnace))?;
+                Some(checked_furnace(settings, f)?)
+            }
+            _ => None,
+        };
+        let stove_silver = match kind {
+            WorksKind::BlastFurnace => Some(settings.stove_silver(grams_per_day)?),
+            _ => None,
+        };
+        let mut construction = settings.construction_silver(kind, grams_per_day)?;
+        if furnace.is_some_and(|f| f.stove) {
+            construction = construction
+                .checked_add(stove_silver.unwrap_or(0))
+                .ok_or_else(|| error("construction overflow"))?;
+        }
         let crew = settings.crew(kind, grams_per_day)?;
         Ok(WorksQuote {
             kind,
@@ -785,6 +1001,8 @@ impl RegionalIndustry {
             crew_count: crew,
             wages_per_day: economy.labor_quote(crew)?,
             upkeep_per_day: settings.upkeep_per_day(construction)?,
+            furnace,
+            stove_silver,
         })
     }
 
@@ -797,6 +1015,7 @@ impl RegionalIndustry {
         position: Position,
         grams_per_day: u64,
         temperature_c: Option<u32>,
+        furnace: Option<FurnaceInput>,
         economy: &mut crate::Economy,
         ledger_region: crate::LedgerRegion,
     ) -> Result<u64> {
@@ -807,6 +1026,7 @@ impl RegionalIndustry {
             position,
             grams_per_day,
             temperature_c,
+            furnace,
         )?;
         let mut next = self.clone();
         let mut account = economy.clone();
@@ -816,6 +1036,10 @@ impl RegionalIndustry {
             crate::saved::LEDGER_CONSTRUCTION,
             ledger_region,
         )?;
+        // MET1d-2: the city markets buy pig iron from the first furnace on.
+        if kind == WorksKind::BlastFurnace {
+            account.ensure_pig_iron_market()?;
+        }
         let id = next.next_works_id()?;
         next.works.insert(
             id,
@@ -835,12 +1059,102 @@ impl RegionalIndustry {
                 reason: None,
                 processed_grams: 0,
                 last: None,
+                furnace: quote.furnace.map(|f| FurnaceState {
+                    fuel: f.fuel,
+                    limestone_kg_per_t: f.limestone_kg_per_t,
+                    stove: f.stove,
+                    blast_c: f.blast_c,
+                    hold_up: None,
+                }),
             },
         );
         next.validate(region)?;
         *self = next;
         *economy = account;
         Ok(id)
+    }
+
+    /// MET1d-2: a furnace's fuel, limestone and (with a stove) blast
+    /// temperature, from the next day.
+    pub fn set_furnace(
+        &mut self,
+        id: u64,
+        fuel: FurnaceFuel,
+        limestone_kg_per_t: u32,
+        blast_c: Option<u32>,
+    ) -> Result<()> {
+        let settings = WorksSettings::bundled()?;
+        let works = self.works_mut(id)?;
+        let state = works
+            .furnace
+            .as_mut()
+            .ok_or_else(|| refusal(WorksRefusal::InvalidFurnace))?;
+        let input = checked_furnace(
+            settings,
+            FurnaceInput {
+                fuel,
+                limestone_kg_per_t,
+                stove: state.stove,
+                blast_c: if state.stove {
+                    blast_c.or(state.blast_c)
+                } else {
+                    blast_c
+                },
+            },
+        )?;
+        state.fuel = input.fuel;
+        state.limestone_kg_per_t = input.limestone_kg_per_t;
+        state.blast_c = input.blast_c;
+        Ok(())
+    }
+    /// MET1d-2 「熱風炉をつける」: retrofit a stove (its cost is booked now);
+    /// the blast starts at the stove's default temperature.
+    pub fn add_stove(
+        &mut self,
+        id: u64,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let settings = WorksSettings::bundled()?;
+        let mut next = self.clone();
+        let works = next.works_mut(id)?;
+        let grams = works.grams_per_day;
+        let state = works
+            .furnace
+            .as_mut()
+            .filter(|f| !f.stove)
+            .ok_or_else(|| refusal(WorksRefusal::InvalidFurnace))?;
+        state.stove = true;
+        state.blast_c = Some(settings.furnace.default_hot_blast_c);
+        let cost = settings.stove_silver(grams)?;
+        works.construction_silver = works
+            .construction_silver
+            .checked_add(cost)
+            .ok_or_else(|| error("construction overflow"))?;
+        let mut account = economy.clone();
+        account.expense_in(
+            LedgerCategory::Construction,
+            cost,
+            crate::saved::LEDGER_CONSTRUCTION,
+            ledger_region,
+        )?;
+        *self = next;
+        *economy = account;
+        Ok(cost)
+    }
+    /// MET1d-2: kg of pig iron in the warehouse.
+    pub fn pig_iron_kg(&self) -> Result<f64> {
+        self.works_item_kg(PIG_IRON)
+    }
+    /// MET1d-2 「市場で売る」: the warehouse's whole pig iron leaves as sold
+    /// (the economy is credited by the caller in the same operation).
+    pub fn take_pig_iron_for_sale(&mut self) -> Result<Lot> {
+        let lot = self
+            .works_store
+            .remove(PIG_IRON)
+            .ok_or_else(|| refusal(WorksRefusal::NoPigIron))?;
+        self.works_account.sold.add_lot(&lot)?;
+        Ok(lot)
     }
 
     /// Change a works' daily amount from the next day (MET1d-1.1, design
@@ -925,10 +1239,16 @@ impl RegionalIndustry {
     /// Remove a works (its construction cost is not returned). Its released
     /// lots stay in the record.
     pub fn remove_works(&mut self, id: u64) -> Result<()> {
-        self.works
+        let works = self
+            .works
             .remove(&id)
-            .map(|_| ())
-            .ok_or_else(|| refusal(WorksRefusal::UnknownWorks))
+            .ok_or_else(|| refusal(WorksRefusal::UnknownWorks))?;
+        // MET1d-2: a furnace's slag still in the hearth is dug out into the
+        // warehouse's slag.
+        if let Some(hold_up) = works.furnace.and_then(|f| f.hold_up) {
+            self.store_add(SLAG, hold_up)?;
+        }
+        Ok(())
     }
     /// 「副産物を処分する」: pay the disposal of the tar and ammonia liquor in
     /// the warehouse and release them at the warehouse: the liquor (water
@@ -1134,6 +1454,7 @@ impl RegionalIndustry {
                     WorksKind::LoggingCamp => self.camp_ready(region, &works)?,
                     WorksKind::CharcoalKiln => self.kiln_ready()?,
                     WorksKind::CokeOvens => self.ovens_ready()?,
+                    WorksKind::BlastFurnace => self.furnace_ready(&works)?,
                 };
                 match ready {
                     Err(reason) => works.reason = Some(reason),
@@ -1151,6 +1472,16 @@ impl RegionalIndustry {
                             }
                             WorksKind::CokeOvens => {
                                 self.make_coke(settings, &works, next_day, emissions)?
+                            }
+                            WorksKind::BlastFurnace => {
+                                match self.smelt_iron(settings, &mut works, next_day, emissions)? {
+                                    Ok(record) => record,
+                                    Err(reason) => {
+                                        works.reason = Some(reason);
+                                        self.works.insert(id, works);
+                                        continue;
+                                    }
+                                }
                             }
                         };
                         works.processed_grams = works
@@ -1245,6 +1576,7 @@ impl RegionalIndustry {
             outputs_kg: [(WOOD.to_owned(), kg)].into_iter().collect(),
             gas_m3: None,
             heating_gas_m3: None,
+            furnace: None,
         })
     }
 
@@ -1303,6 +1635,7 @@ impl RegionalIndustry {
             outputs_kg: [(CHARCOAL.to_owned(), charcoal_kg)].into_iter().collect(),
             gas_m3: None,
             heating_gas_m3: None,
+            furnace: None,
         })
     }
 
@@ -1321,6 +1654,7 @@ impl RegionalIndustry {
             outputs_kg: BTreeMap::new(),
             gas_m3: Some(0.0),
             heating_gas_m3: Some(0.0),
+            furnace: None,
         };
         for (mine, seam) in usable {
             if left == 0 {
@@ -1426,6 +1760,13 @@ impl RegionalIndustry {
         for lot in self.works_store.values() {
             held.add_lot(lot)?;
         }
+        for hold_up in self
+            .works
+            .values()
+            .filter_map(|w| w.furnace.as_ref()?.hold_up.as_ref())
+        {
+            held.add_lot(hold_up)?;
+        }
         let mut released = Tally::default();
         for r in self.works_released.values() {
             released.add_lot(&r.lot)?;
@@ -1435,7 +1776,8 @@ impl RegionalIndustry {
         let outputs = held
             .plus(&released)
             .plus(&emitted)
-            .plus(&self.works_account.issued);
+            .plus(&self.works_account.issued)
+            .plus(&self.works_account.sold);
         let mut max = 0.0_f64;
         let keys: std::collections::BTreeSet<&String> = inputs
             .element_mol
@@ -1488,6 +1830,19 @@ impl RegionalIndustry {
                     && w.crew_count == settings.crew(w.kind, w.grams_per_day)?
                     && (w.kind == WorksKind::LoggingCamp) == w.cell.is_some()
                     && (w.kind == WorksKind::CharcoalKiln) == w.temperature_c.is_some()
+                    && (w.kind == WorksKind::BlastFurnace) == w.furnace.is_some()
+                    && w.furnace.as_ref().is_none_or(|f| {
+                        checked_furnace(
+                            settings,
+                            FurnaceInput {
+                                fuel: f.fuel,
+                                limestone_kg_per_t: f.limestone_kg_per_t,
+                                stove: f.stove,
+                                blast_c: f.blast_c,
+                            },
+                        )
+                        .is_ok_and(|c| c.blast_c == f.blast_c)
+                    })
                     && w.rate_change.is_none_or(|c| {
                         c.grams_per_day > 0
                             && c.grams_per_day <= settings.max_grams_per_day
@@ -1500,6 +1855,9 @@ impl RegionalIndustry {
             if let Some(cell) = w.cell {
                 ensure(region.forest_cell(cell).is_ok(), "logging camp cell")?;
             }
+            if let Some(hold_up) = w.furnace.as_ref().and_then(|f| f.hold_up.as_ref()) {
+                hold_up.validate(e).map_err(error)?;
+            }
         }
         for (item, lot) in &self.works_store {
             ensure(ITEMS.contains(&item.as_str()), "works item")?;
@@ -1510,5 +1868,334 @@ impl RegionalIndustry {
             r.lot.validate(e).map_err(error)?;
         }
         ensure(self.works_audit()?.balanced, "works element account")
+    }
+}
+
+/// MET1d-2: the furnace form within the settings (the stove's default
+/// blast temperature filled in).
+fn checked_furnace(settings: &WorksSettings, input: FurnaceInput) -> Result<FurnaceInput> {
+    if input.limestone_kg_per_t > settings.furnace.max_limestone_kg_per_t {
+        return Err(refusal(WorksRefusal::InvalidLimestone));
+    }
+    let blast_c = if input.stove {
+        let c = input
+            .blast_c
+            .unwrap_or(settings.furnace.default_hot_blast_c);
+        if !settings.hot_blast_ok(c)? {
+            return Err(refusal(WorksRefusal::InvalidBlast));
+        }
+        Some(c)
+    } else {
+        if input.blast_c.is_some() {
+            return Err(refusal(WorksRefusal::InvalidBlast));
+        }
+        None
+    };
+    Ok(FurnaceInput { blast_c, ..input })
+}
+
+/// Whether the furnace model can take a lot as its ore (iron oxides and
+/// minerals of the model only).
+fn furnace_ore(lot: &Lot) -> bool {
+    lot.material == ORE_MATERIAL
+        && lot.phase_mol(Species::Hematite) + lot.phase_mol(Species::Magnetite) > 0.0
+        && lot.components.iter().all(|c| match c {
+            Component::Phase { species, .. } => matches!(
+                species,
+                Species::Hematite
+                    | Species::Magnetite
+                    | Species::Wustite
+                    | Species::Quartz
+                    | Species::Calcite
+                    | Species::Lime
+            ),
+            Component::Unresolved { .. } => true,
+            _ => false,
+        })
+}
+
+/// A share of the warehouse's lots of one kind taken in a fixed order.
+struct Draw {
+    /// (mine id, µg to take).
+    parts: Vec<(u64, u128)>,
+    /// The same share of the lots' compositions (for the plan).
+    lot: Option<Lot>,
+    kg: f64,
+}
+
+impl RegionalIndustry {
+    /// Ore (or limestone) lots of the warehouse, by mine id.
+    fn furnace_lots(&self, material: &str) -> Vec<(u64, &MineYard)> {
+        self.depot_lots
+            .iter()
+            .filter(|(_, y)| {
+                y.lot.material == material && (material != ORE_MATERIAL || furnace_ore(&y.lot))
+            })
+            .map(|(id, y)| (*id, y))
+            .collect()
+    }
+    /// Up to `kg` of the warehouse lots of `material`, in mine-id order.
+    fn draw(&self, material: &str, kg: f64) -> Result<Draw> {
+        let mut left = (kg.max(0.0) * 1e9).floor() as u128;
+        let mut draw = Draw {
+            parts: Vec::new(),
+            lot: None,
+            kg: 0.0,
+        };
+        for (id, yard) in self.furnace_lots(material) {
+            if left == 0 {
+                break;
+            }
+            let total = mass(&yard.stock)?;
+            let take = left.min(total);
+            if take == 0 {
+                continue;
+            }
+            left -= take;
+            let part = yard.lot.scaled(take as f64 / total as f64);
+            draw.kg += take as f64 / 1e9;
+            draw.lot = Some(match draw.lot {
+                Some(lot) => lot.merged(&part).map_err(error)?,
+                None => part,
+            });
+            draw.parts.push((id, take));
+        }
+        Ok(draw)
+    }
+    /// Take `share` of a draw from the warehouse (whole µg, never more).
+    fn take_draw(&mut self, draw: &Draw, share: f64) -> Result<Option<Lot>> {
+        let mut out: Option<Lot> = None;
+        for (id, ug) in &draw.parts {
+            let take = ((*ug as f64) * share).floor() as u128;
+            if take == 0 {
+                continue;
+            }
+            let lot = self.issue_depot_lot(*id, take.min(*ug))?;
+            out = Some(match out {
+                Some(held) => held.merged(&lot).map_err(error)?,
+                None => lot,
+            });
+        }
+        Ok(out)
+    }
+
+    fn furnace_ready(&self, works: &Works) -> Result<std::result::Result<(), WorksReason>> {
+        let state = works
+            .furnace
+            .as_ref()
+            .ok_or_else(|| error("blast furnace without its settings"))?;
+        if self.furnace_lots(ORE_MATERIAL).is_empty() {
+            let e = elements()?;
+            let other_iron = self.cinder_micrograms()? > 0
+                || self.depot_lots.values().any(|y| {
+                    y.lot.material != LIMESTONE_MATERIAL
+                        && y.lot.material != "material.coal"
+                        && y.lot
+                            .element_mol(e)
+                            .is_ok_and(|m| m.get("Fe").is_some_and(|n| *n > 0.0))
+                });
+            return Ok(Err(if other_iron {
+                WorksReason::OreOutOfRange
+            } else {
+                WorksReason::NoOre
+            }));
+        }
+        match self.works_store.get(state.fuel.item()) {
+            Some(lot) if lot_kg(lot)? > 0.0 => {}
+            _ => return Ok(Err(WorksReason::NoFuel)),
+        }
+        if state.limestone_kg_per_t > 0 && self.furnace_lots(LIMESTONE_MATERIAL).is_empty() {
+            return Ok(Err(WorksReason::NoLimestone));
+        }
+        Ok(Ok(()))
+    }
+
+    /// One day of a blast furnace (MET1d-2): the set ore and its limestone
+    /// from the warehouse, the fuel the heat balance needs (or the share of
+    /// the charge the warehouse's fuel can keep hot), the pig iron and slag
+    /// to the warehouse (the slag kept in the hearth while it does not
+    /// flow), the top gas burned (in the stove, the rest at the throat).
+    fn smelt_iron(
+        &mut self,
+        settings: &WorksSettings,
+        works: &mut Works,
+        day: u64,
+        emissions: &mut Vec<chemifacta_environment::Emission>,
+    ) -> Result<std::result::Result<WorksRecord, WorksReason>> {
+        let (t, e) = (thermo()?, elements()?);
+        let state = works
+            .furnace
+            .clone()
+            .ok_or_else(|| error("blast furnace without its settings"))?;
+        let rate_kg = works.grams_per_day as f64 / 1000.0;
+        let ore = self.draw(ORE_MATERIAL, rate_kg)?;
+        let Some(ore_lot) = ore.lot.clone() else {
+            return Ok(Err(WorksReason::NoOre));
+        };
+        let flux = if state.limestone_kg_per_t > 0 {
+            let d = self.draw(
+                LIMESTONE_MATERIAL,
+                ore.kg * f64::from(state.limestone_kg_per_t) / 1000.0,
+            )?;
+            if d.lot.is_none() {
+                return Ok(Err(WorksReason::NoLimestone));
+            }
+            Some(d)
+        } else {
+            None
+        };
+        let flux_lot = flux.as_ref().and_then(|d| d.lot.clone());
+        let range = |r: chemifacta_core::metallurgy::Error| match r {
+            chemifacta_core::metallurgy::Error::Range(_) => Ok(WorksReason::FurnaceOutOfRange),
+            other => Err(error(other)),
+        };
+        let window = match blast_furnace::charge_slag_window(t, &ore_lot, flux_lot.as_ref(), e) {
+            Ok(w) => w,
+            Err(r) => return Ok(Err(range(r)?)),
+        };
+        let stiff_share = if window.flows {
+            1.0
+        } else {
+            settings.furnace.stiff_slag_charge_share
+        };
+        // The furnace's size: the make of its set charge.
+        let make = blast_furnace::pig_iron_kg(t, &ore_lot, flux_lot.as_ref(), e).map_err(error)?
+            * rate_kg
+            / ore.kg
+            / 1000.0;
+        let op = Operation {
+            blast_k: state.blast_k(),
+            stove: state.stove,
+            scale: blast_furnace::scale(t, make).map_err(error)?,
+        };
+        let fuel_held = self
+            .works_store
+            .get(state.fuel.item())
+            .cloned()
+            .ok_or_else(|| error("furnace fuel"))?;
+        let planned = blast_furnace::plan(
+            t,
+            &ore_lot.scaled(stiff_share),
+            flux_lot.map(|l| l.scaled(stiff_share)).as_ref(),
+            &fuel_held,
+            &op,
+            e,
+        );
+        let planned = match planned {
+            Ok(p) => p,
+            Err(r) => return Ok(Err(range(r)?)),
+        };
+        let mut record = WorksRecord {
+            day,
+            input_kg: 0.0,
+            outputs_kg: BTreeMap::new(),
+            gas_m3: None,
+            heating_gas_m3: None,
+            furnace: Some(FurnaceRecord {
+                fuel_kg: 0.0,
+                limestone_kg: 0.0,
+                pig_iron_kg: 0.0,
+                slag_made_kg: 0.0,
+                top_gas_m3: 0.0,
+                stove_gas_m3: 0.0,
+                top_gas_k: 0.0,
+                blast_k: op.blast_k,
+                charge_share: 0.0,
+                slag_stiff: !window.flows,
+                heat_short: true,
+                indirect_share: 0.0,
+                gas_utilization: op.scale.gas_utilization,
+                height_m: op.scale.height_m,
+            }),
+        };
+        // The warehouse's fuel cannot keep even a hundredth of the charge
+        // hot: nothing goes in today.
+        let Some((share, fuel_kg)) = planned else {
+            return Ok(Ok(record));
+        };
+        let charge = share * stiff_share;
+        let ore_taken = self
+            .take_draw(&ore, charge)?
+            .ok_or_else(|| error("furnace ore"))?;
+        let flux_taken = match &flux {
+            Some(d) => self.take_draw(d, charge)?,
+            None => None,
+        };
+        let fuel = self
+            .store_take(state.fuel.item(), fuel_kg)?
+            .ok_or_else(|| error("furnace fuel"))?;
+        let smelt = blast_furnace::smelt(t, &ore_taken, flux_taken.as_ref(), &fuel, &op, e)
+            .map_err(error)?;
+        // Accounts: the ore and limestone left the regional account as
+        // issued lots and enter the works'; the fuel was already held; the
+        // blast is drawn from the air.
+        self.works_account.inputs.add_lot(&ore_taken)?;
+        if let Some(l) = &flux_taken {
+            self.works_account.inputs.add_lot(l)?;
+        }
+        self.works_account.inputs.add_elements(
+            &[
+                ("O".to_owned(), 2.0 * smelt.blast_o2_mol),
+                ("N".to_owned(), 2.0 * smelt.blast_n2_mol),
+            ]
+            .into_iter()
+            .collect(),
+        );
+        let pig_kg = lot_kg(&smelt.pig_iron)?;
+        let slag_kg = lot_kg(&smelt.slag)?;
+        self.store_add(PIG_IRON, smelt.pig_iron.clone())?;
+        let furnace = works
+            .furnace
+            .as_mut()
+            .ok_or_else(|| error("blast furnace without its settings"))?;
+        let mut tapped = 0.0;
+        if window.flows {
+            if let Some(held) = furnace.hold_up.take() {
+                tapped += lot_kg(&held)?;
+                self.store_add(SLAG, held)?;
+            }
+            tapped += slag_kg;
+            self.store_add(SLAG, smelt.slag.clone())?;
+        } else {
+            furnace.hold_up = Some(match furnace.hold_up.take() {
+                Some(held) => held.merged(&smelt.slag).map_err(error)?,
+                None => smelt.slag.clone(),
+            });
+        }
+        // The top gas is burned: the stove's share heats the blast, the rest
+        // burns at the throat [simplification: complete combustion].
+        let mut gas: BTreeMap<String, f64> = BTreeMap::new();
+        let mut gas_mol = 0.0;
+        for (s, n) in &smelt.top_gas_mol {
+            gas_mol += n;
+            for (el, x) in s.composition() {
+                *gas.entry((*el).to_owned()).or_default() += x * n;
+            }
+        }
+        let (flue, air) = combustion(&gas)?;
+        self.works_account.inputs.add_elements(&air);
+        self.emit_flue(works, "furnace-flue", flue, day, emissions)?;
+        let m3 = gas_mol * MOLAR_VOLUME_M3;
+        record.input_kg = lot_kg(&ore_taken)?;
+        record.outputs_kg = [(PIG_IRON.to_owned(), pig_kg), (SLAG.to_owned(), tapped)]
+            .into_iter()
+            .collect();
+        record.furnace = Some(FurnaceRecord {
+            fuel_kg: lot_kg(&fuel)?,
+            limestone_kg: flux_taken.as_ref().map_or(Ok(0.0), lot_kg)?,
+            pig_iron_kg: pig_kg,
+            slag_made_kg: slag_kg,
+            top_gas_m3: m3,
+            stove_gas_m3: m3 * smelt.stove_gas_share,
+            top_gas_k: smelt.top_gas_k,
+            blast_k: smelt.blast_k,
+            charge_share: charge,
+            slag_stiff: !window.flows,
+            heat_short: share < 1.0,
+            indirect_share: smelt.indirect_share,
+            gas_utilization: smelt.scale.gas_utilization,
+            height_m: smelt.scale.height_m,
+        });
+        Ok(Ok(record))
     }
 }

@@ -1,0 +1,120 @@
+# MET1d-2 blast furnace, MET1a case A (docs/process/MET1d-2.md).
+# [model] holds the provisional and design settings of the model; [bell1872]
+# the facts transcribed from Bell (1872), from which the code derives the
+# gas utilization and the heat lost through the walls and tuyere water
+# (never fitted to a fuel rate). Ledger source: bell-1872.
+schema_version = 1
+
+[model]
+classification = "provisional"
+# Temperature of the thermal and chemical reserve zone between the
+# preheating zone and the reduction-and-melting zone, K [provisional].
+reserve_zone_k = 1173.15
+# Temperature at which the pig iron and slag leave the hearth: the highest
+# temperature at which every solid phase of the zone has printed USGS rows
+# (wustite ends at 1600 K) [coordinator's decision Q1 A, provisional].
+hearth_k = 1600.0
+# Lowest top-gas temperature: the burden's water leaves as vapour [design].
+top_gas_min_k = 373.15
+# Pig iron composition [simplification]: carbon 3.5-4.5 % taken at the
+# middle; silicon fixed [provisional] (limited by the silica present).
+pig_carbon_mass_fraction = 0.040
+pig_silicon_mass_fraction = 0.010
+# Distribution [provisional]: (S in slag, %) / (S in pig iron, %), and the
+# share of the burden's phosphorus that goes into the pig iron.
+sulfur_slag_metal_ratio = 20.0
+phosphorus_to_metal = 0.95
+# Slag window on the four-oxide sum (IRON1a), coordinator's decision Q2 A:
+# while no material carries Al, only FeO, B2 = CaO/SiO2 and SiO2 > 0 decide.
+slag_feo_max = 0.09
+slag_basicity_min = 0.52
+slag_basicity_max = 1.36
+# Hot-blast stove [provisional]: share of the burned top gas's heat
+# (lower heating value at 298.15 K) that reaches the blast, and the highest
+# blast temperature, K.
+stove_efficiency = 0.6
+stove_max_blast_k = 1073.15
+# Share of Bell's main-stack wall loss counted in the lower zone; the bosh
+# and hearth bands and the tuyere water are all lower zone [simplification].
+stack_loss_lower_share = 0.5
+
+[bell1872]
+# Bell (1872), printed page = PDF page - 31 of the Internet Archive scan.
+# 1 kilogramme unit = 1 kg of water raised 1 C; converted with 4.1868 kJ.
+kilojoule_per_kcal = 4.1868
+long_ton_kg = 1016.0469088
+cwt_kg = 50.80234544
+# p.171-172: Wear furnace (80 ft high, p.135), fire brick held by iron hoops;
+# measured heat flux of the casing, kilogramme units per square foot per hour,
+# while the furnace made 2 tons of iron an hour (p.172).
+wall_reference_height_ft = 80.0
+wall_reference_make_tons_per_hour = 2.0
+# [square feet, kilogramme units per square foot per hour], stack first.
+wall_bands = [[4900.0, 55.4], [450.0, 118.0], [321.0, 151.25]]
+wall_printed_total_kcal_per_hour = 373111.0
+# p.174: five tuyeres and the tymp, 20,250 litres (397 cwt) an hour raised
+# 9.16 C; the make taken at 2 tons. The printed "3,436 cwt. units" does not
+# equal 397 x 9.16 = 3,636; the per-ton figure 1,818 agrees with 3,636.
+tuyere_water_cwt_per_hour = 397.0
+tuyere_water_rise_k = 9.16
+# p.153-160 (Section XXVIII): gas weights per ton (20 cwt) of iron as Bell
+# computed them from his gas analyses, cwt; Fe 18.6 cwt per ton (p.153).
+# The Clarence pair smelted the same calcined Cleveland stone with blast at
+# 485 C and defines the height dependence; the others are the spread.
+iron_fe_cwt = 18.6
+height_pair = ["clarence-80", "clarence-48"]
+
+[[bell1872.furnaces]]
+id = "clarence-80"
+locator = "p.153-156, (A.) 80 ft furnace, Clarence Works, Exp. 512"
+height_ft = 80.0
+blast_c = 485.0
+gas_c = 332.0
+coke_cwt = 22.32
+carbon_dioxide_cwt = 23.89
+carbon_monoxide_cwt = 34.81
+limestone_carbon_cwt = 1.64
+
+[[bell1872.furnaces]]
+id = "clarence-48"
+locator = "p.156-157, (B.) furnace 48 feet high, 6,000 cubic feet, Clarence Works"
+height_ft = 48.0
+blast_c = 485.0
+gas_c = 462.0
+coke_cwt = 28.92
+carbon_dioxide_cwt = 20.05
+carbon_monoxide_cwt = 51.82
+limestone_carbon_cwt = 1.92
+
+[[bell1872.furnaces]]
+id = "ormesby-76"
+locator = "p.157-158, (C.) two Ormesby furnaces, 76 feet high, 20,642 cubic feet, Exp. 514"
+height_ft = 76.0
+blast_c = 780.0
+gas_c = 412.0
+coke_cwt = 22.0
+carbon_dioxide_cwt = 20.00
+carbon_monoxide_cwt = 36.90
+limestone_carbon_cwt = 1.50
+
+[[bell1872.furnaces]]
+id = "consett-55a"
+locator = "p.158-159, (D.) Consett furnace, 55 feet high, 9,400 cubic feet, Exp. 515"
+height_ft = 55.0
+blast_c = 454.5
+gas_c = 477.0
+coke_cwt = 22.75
+carbon_dioxide_cwt = 18.71
+carbon_monoxide_cwt = 37.31
+limestone_carbon_cwt = 0.99
+
+[[bell1872.furnaces]]
+id = "consett-55b"
+locator = "p.160, (E.) Consett furnace, 55 feet high, 10,300 cubic feet, Exp. 516"
+height_ft = 55.0
+blast_c = 718.0
+gas_c = 248.0
+coke_cwt = 18.00
+carbon_dioxide_cwt = 17.43
+carbon_monoxide_cwt = 28.00
+limestone_carbon_cwt = 0.97

@@ -14,13 +14,18 @@ const MinePanel = preload("res://scripts/mine_panel.gd")
 const RATE_MIN := 0.1
 const RATE_MAX := 500.0
 const RATE_DEFAULT := 1.0
-const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens"]
-const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens"}
+const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace"]
+const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace"}
 ## The daily amount of each works: 「伐る量 %s t/日（乾いた木の量）」, 「1 日に焼く木の量
 ## %s t」, 「1 日に乾留する原炭の量 %s t」 (the input's label and unit around %s).
-const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.kiln.rate", "coke_ovens": "works.ovens.rate"}
+const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.kiln.rate", "coke_ovens": "works.ovens.rate", "blast_furnace": "works.furnace.rate"}
 ## The works' warehouse items (`works_in` store) -> catalog names.
-const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor"}
+const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag"}
+## MET1d-2: the furnace's fuels (their warehouse item names) and form defaults.
+const FUELS := ["charcoal", "coke"]
+const LIMESTONE_DEFAULT := 1.0
+## A furnace's reasons (design 「画面（MET1d-2）」 and the coordinator's T3).
+const FURNACE_REASON_KEYS := {"no_ore": "works.reason.no_ore", "no_fuel": "works.reason.no_fuel", "no_limestone": "works.reason.no_limestone", "ore_out_of_range": "works.reason.ore_out_of_range", "furnace_out_of_range": "works.reason.furnace_out_of_range"}
 ## Seam lots of region 3's coal in the warehouse (decision Q1 A).
 const SEAM_KEYS := {"main": "works.seam.main", "pyritic_bench": "works.seam.pyritic_bench"}
 const KILN_DEFAULT_C := 400
@@ -34,6 +39,9 @@ var no_forest: Label
 var form: VBoxContainer
 var rate_spin: SpinBox
 var temperature_choice: OptionButton
+## MET1d-2: the blast furnace's inputs (fuel, limestone, stove, blast).
+var furnace_box: VBoxContainer
+var furnace: Dictionary = {}
 var quote_lines: Array[Label] = []
 var quote_error: Label
 var build_button: Button
@@ -85,6 +93,17 @@ func _init() -> void:
 	temperature_choice.custom_minimum_size = Vector2(100, 28)
 	temperature_choice.item_selected.connect(func(_index: int): requote())
 	form.add_child(temperature_choice)
+	furnace_box = VBoxContainer.new()
+	furnace_box.name = "WorksFormFurnace"
+	furnace_box.add_theme_constant_override("separation", 6)
+	form.add_child(furnace_box)
+	furnace = furnace_inputs(furnace_box, "WorksFormFurnace", {}, 0.0, true)
+	(furnace.fuel as OptionButton).item_selected.connect(func(_index: int): requote())
+	(furnace.limestone as SpinBox).value_changed.connect(func(_value: float): requote())
+	(furnace.stove as CheckBox).toggled.connect(func(_on: bool):
+		_render()
+		requote())
+	(furnace.blast as SpinBox).value_changed.connect(func(_value: float): requote())
 	for index in range(3):
 		var line := View.label("", "", true)
 		line.name = "WorksQuoteLine%d" % index
@@ -137,6 +156,72 @@ static func fill_temperatures(choice: OptionButton, temperatures: Array, chosen:
 	View.choose(choice, chosen)
 
 
+## MET1d-2: an input whose catalog text holds `placeholder` (「送風の温度 %d ℃」):
+## the label before it, the field with the unit after it (as `rate_row`).
+static func value_row(parent: Control, key: String, node_name: String, placeholder: String, low: float, high: float, step: float) -> SpinBox:
+	var text := str(TranslationServer.translate(key))
+	var parts := text.split(placeholder, true, 1)
+	var box := VBoxContainer.new()
+	box.name = node_name + "Box"
+	box.add_theme_constant_override("separation", 2)
+	parent.add_child(box)
+	box.add_child(View.label(parts[0].strip_edges(), "", true))
+	var row := View.row(box)
+	row.name = node_name + "Row"
+	row.add_theme_constant_override("separation", 8)
+	var spin := SpinBox.new()
+	spin.name = node_name
+	spin.min_value = low
+	spin.max_value = high
+	spin.step = step
+	spin.suffix = parts[1].strip_edges() if parts.size() > 1 else ""
+	spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spin.custom_minimum_size = Vector2(120, 28)
+	row.add_child(spin)
+	return spin
+
+
+## MET1d-2: the furnace inputs (design 「画面（MET1d-2）」): 「燃料」 (「木炭」
+## 「コークス」), 「石灰石（鉱石 1 t あたり）%s t」, 「熱風炉をつける（建設費 %s 銀）」
+## (the build form only) and 「送風の温度 %d ℃」, which without a stove shows the
+## outside air and cannot be changed (with the MutedLabel under it).
+static func furnace_inputs(parent: Control, prefix: String, limits: Dictionary, ambient_c: float, with_stove_check: bool) -> Dictionary:
+	var fuel := View.option(parent, str(TranslationServer.translate("works.furnace.fuel")))
+	fuel.name = prefix + "Fuel"
+	for item in FUELS: View.add_option(fuel, item_name(item), item)
+	View.choose(fuel, "coke")
+	var limestone := value_row(parent, "works.furnace.limestone", prefix + "Limestone", "%s", 0.0, float(limits.get("max_limestone_t_per_t", 2.0)), 0.05)
+	limestone.value = LIMESTONE_DEFAULT
+	var stove: CheckBox = null
+	if with_stove_check:
+		stove = CheckBox.new()
+		stove.name = prefix + "Stove"
+		stove.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		stove.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		parent.add_child(stove)
+	var blast := value_row(parent, "works.furnace.blast", prefix + "Blast", "%d", -50.0, float(limits.get("max_blast_c", 800)), 1.0)
+	blast.rounded = true
+	blast.value = roundf(ambient_c)
+	var cold := View.label(str(TranslationServer.translate("works.furnace.cold_blast")), "MutedLabel", true)
+	cold.name = prefix + "ColdBlast"
+	parent.add_child(cold)
+	return {"fuel": fuel, "limestone": limestone, "stove": stove, "blast": blast, "cold": cold}
+
+
+## Show the blast input for a furnace with or without a stove.
+static func show_blast(inputs: Dictionary, stove: bool, ambient_c: float, limits: Dictionary, blast_c: Variant) -> void:
+	var blast: SpinBox = inputs.blast
+	blast.editable = stove
+	(inputs.cold as Label).visible = not stove
+	if stove:
+		blast.min_value = float(limits.get("min_blast_c", 100))
+		blast.max_value = float(limits.get("max_blast_c", 800))
+		blast.set_value_no_signal(float(blast_c) if blast_c != null else float(limits.get("default_blast_c", 200)))
+	else:
+		blast.min_value = -50.0
+		blast.set_value_no_signal(roundf(ambient_c))
+
+
 ## Tonnes in a works row: whole tonnes from 100 t, then 3 significant figures
 ## down to 0.001 t (a day's tar of a small battery is tens of kilograms).
 static func tonnes(t: float) -> String:
@@ -173,9 +258,12 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 			var low := int(temperatures.min()) if not temperatures.is_empty() else 0
 			var high := int(temperatures.max()) if not temperatures.is_empty() else 0
 			return str(TranslationServer.translate("works.error.temperature")) % [low, high]
+		"invalid_blast":
+			var limits: Dictionary = refused.get("limits", {})
+			return str(TranslationServer.translate("works.error.temperature")) % [int(limits.get("min_blast_c", 0)), int(limits.get("max_blast_c", 0))]
 		"funds": return str(TranslationServer.translate("mine.error.funds")) % Bar.grouped(str(int(error.get("required", 0))))
 		"factory_site": return str(TranslationServer.translate("mine.error.factory_site"))
-		"invalid_rate", "unknown_works", "no_byproducts": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
+		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
 	return str(error.get("message", TranslationServer.translate("region.result.text")))
 
 
@@ -203,6 +291,8 @@ func refresh() -> void:
 	if not site.get("ok", false): site = {}
 	var chosen := int(View.value(temperature_choice)) if temperature_choice.item_count > 0 else KILN_DEFAULT_C
 	fill_temperatures(temperature_choice, site.get("temperatures", []), chosen)
+	var limits: Dictionary = site.get("furnace_limits", {})
+	(furnace.limestone as SpinBox).max_value = float(limits.get("max_limestone_t_per_t", 2.0))
 	_render()
 	requote()
 
@@ -215,6 +305,11 @@ func _render() -> void:
 	for item in _rate_rows:
 		(_rate_rows[item] as SpinBox).get_parent().get_parent().visible = item == kind
 	temperature_choice.visible = kind == "charcoal_kiln"
+	furnace_box.visible = kind == "blast_furnace"
+	var stove := (furnace.stove as CheckBox).button_pressed
+	var blast: SpinBox = furnace.blast
+	if stove != blast.editable or (not stove and blast.value != roundf(float(site.get("ambient_c", 0.0)))):
+		show_blast(furnace, stove, float(site.get("ambient_c", 0.0)), site.get("furnace_limits", {}), null)
 	result.visible = not result.text.is_empty()
 
 
@@ -226,12 +321,26 @@ func requote() -> void:
 		return
 	var kind := current_kind()
 	var at: Vector2 = RegionWorkspace.selected
-	var read: Dictionary = session().call("quote_works_in", RegionWorkspace.session, RegionWorkspace.region, kind, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value, _temperature(kind))
+	var read: Dictionary
+	if kind == "blast_furnace":
+		read = session().callv("quote_furnace_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + _furnace_args())
+	else:
+		read = session().call("quote_works_in", RegionWorkspace.session, RegionWorkspace.region, kind, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value, _temperature(kind))
 	if read.get("ok", false):
 		quote = read
+		if read.get("stove_silver") != null:
+			(furnace.stove as CheckBox).text = tr("works.furnace.stove_check") % Bar.grouped(str(int(read.stove_silver)))
 	else:
+		read["limits"] = site.get("furnace_limits", {})
 		quote_error.text = error_text(read, site.get("temperatures", []))
 	_render_quote()
+
+
+## The furnace form's arguments: fuel, limestone (t per t of ore), stove,
+## blast temperature (-1 without a stove).
+func _furnace_args() -> Array:
+	var stove := (furnace.stove as CheckBox).button_pressed
+	return [str(View.value(furnace.fuel)), (furnace.limestone as SpinBox).value, stove, roundi((furnace.blast as SpinBox).value) if stove else -1]
 
 
 func _temperature(kind: String) -> int:
@@ -254,7 +363,11 @@ func build() -> Dictionary:
 	if quote.is_empty(): return {"ok": false}
 	var kind := current_kind()
 	var at: Vector2 = RegionWorkspace.selected
-	var built: Dictionary = session().call("build_works_in", RegionWorkspace.session, RegionWorkspace.region, kind, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value, _temperature(kind))
+	var built: Dictionary
+	if kind == "blast_furnace":
+		built = session().callv("build_furnace_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + _furnace_args())
+	else:
+		built = session().call("build_works_in", RegionWorkspace.session, RegionWorkspace.region, kind, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value, _temperature(kind))
 	if not built.get("ok", false):
 		quote_error.text = error_text(built, site.get("temperatures", []))
 		_render_quote()
@@ -319,7 +432,20 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 		"no_material":
 			var key := "works.reason.no_coal" if str(item.get("kind", "")) == "coke_ovens" else "works.reason.no_wood"
 			return [[str(TranslationServer.translate(key)), "MutedLabel"]]
-	return []
+		"no_ore", "no_fuel", "no_limestone":
+			return [[str(TranslationServer.translate(FURNACE_REASON_KEYS[str(item.reason)])), "MutedLabel"]]
+		"ore_out_of_range", "furnace_out_of_range":
+			return [[str(TranslationServer.translate(FURNACE_REASON_KEYS[str(item.reason)])), "WarningLabel"]]
+	# MET1d-2: a working furnace's states (MutedLabel).
+	var lines: Array = []
+	var last: Variant = item.get("last")
+	var f: Variant = (last as Dictionary).get("furnace") if last is Dictionary else null
+	if code == "running" and f is Dictionary:
+		if bool(f.get("slag_stiff", false)):
+			lines.append([str(TranslationServer.translate("works.furnace.slag_stiff")), "MutedLabel"])
+		if bool(f.get("heat_short", false)):
+			lines.append([str(TranslationServer.translate("works.furnace.heat_short")), "MutedLabel"])
+	return lines
 
 
 ## The details of a works (design 「画面（MET1d-1）」): its place, its daily
@@ -354,6 +480,16 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 				lines = [["WorksCharcoal_%d", "works.kiln.charcoal", [tonnes(float(outputs.get("charcoal", 0.0)))]],
 					["WorksWood_%d", "works.kiln.wood", [tonnes(input_t)]],
 					["WorksYield_%d", "works.kiln.yield", [float((last as Dictionary).get("yield_percent", 0.0))]]]
+		"blast_furnace":
+			add_furnace_settings(details, works, read, region)
+			var f: Variant = (last as Dictionary).get("furnace") if last is Dictionary else null
+			if f is Dictionary:
+				var per_t: Variant = f.get("fuel_t_per_t_pig")
+				lines = [["WorksPigIron_%d", "works.furnace.pig_iron", [tonnes(float(outputs.get("pig_iron", 0.0)))]],
+					["WorksSlag_%d", "works.furnace.slag", [tonnes(float(outputs.get("slag", 0.0)))]],
+					["WorksFuel_%d", "works.furnace.fuel_line", [tonnes(float(f.get("fuel_t", 0.0))), "%.2f" % float(per_t) if per_t != null else "—"]],
+					["WorksLimestone_%d", "works.furnace.limestone_line", [tonnes(float(f.get("limestone_t", 0.0)))]],
+					["WorksTopGas_%d", "works.furnace.top_gas", [Bar.grouped("%d" % roundi(float(f.get("top_gas_m3", 0.0)))), Bar.grouped("%d" % roundi(float(f.get("stove_gas_m3", 0.0))))]]]
 		"coke_ovens":
 			if last is Dictionary:
 				lines = [["WorksCoke_%d", "works.ovens.coke", [tonnes(float(outputs.get("coke", 0.0)))]],
@@ -376,14 +512,59 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	# 「撤去する」 with its confirmation (move = remove and build elsewhere).
 	var remove := View.button(details, str(TranslationServer.translate("works.button.remove")), func(): confirm_remove(details, id, kind, region))
 	remove.name = "WorksRemove_%d" % id
-	# The simplifications of the works (design 「追加 2」7).
-	var simplified := View.label(str(TranslationServer.translate("works.note.simplified")), "MutedLabel", true)
-	simplified.name = "WorksNote_%d" % id
-	details.add_child(simplified)
+	# The simplifications of the works (design 「追加 2」7; MET1d-2 the furnace's,
+	# with the coordinator's note on the slag without alumina).
+	var notes: Array = ["works.furnace.note_model", "works.furnace.note_slag", "works.furnace.note_alumina"] if kind == "blast_furnace" else ["works.note.simplified"]
+	for index in notes.size():
+		var simplified := View.label(str(TranslationServer.translate(str(notes[index]))), "MutedLabel", true)
+		simplified.name = ("WorksNote_%d" % id) + ("" if index == 0 else "_%d" % index)
+		details.add_child(simplified)
 	if int(notice.get("id", -1)) == id and not str(notice.get("text", "")).is_empty():
 		var said := View.label(str(notice.text), "MutedLabel", true)
 		said.name = "WorksNotice_%d" % id
 		details.add_child(said)
+
+
+## MET1d-2: a furnace's fuel, limestone and blast (「変更する」 from the next
+## day), and 「熱風炉をつける」 while it has none.
+static func add_furnace_settings(details: VBoxContainer, works: Dictionary, read: Dictionary, region: int) -> void:
+	var id := int(works.works_id)
+	var state: Dictionary = works.get("furnace", {})
+	var limits: Dictionary = read.get("furnace_limits", {})
+	var ambient := float(state.get("ambient_c", read.get("ambient_c", 0.0)))
+	var inputs := furnace_inputs(details, "WorksFurnace_%d" % id, limits, ambient, false)
+	View.choose(inputs.fuel, str(state.get("fuel", "coke")))
+	(inputs.limestone as SpinBox).set_value_no_signal(float(state.get("limestone_t_per_t", LIMESTONE_DEFAULT)))
+	var stove := bool(state.get("stove", false))
+	show_blast(inputs, stove, ambient, limits, state.get("blast_c"))
+	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
+		_command("set_furnace_in", [id, str(View.value(inputs.fuel)), (inputs.limestone as SpinBox).value, roundi((inputs.blast as SpinBox).value) if stove else -1], region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
+	apply.name = "WorksFurnaceApply_%d" % id
+	if not stove:
+		var silver := int(state.get("stove_silver", 0))
+		var add := View.button(details, str(TranslationServer.translate("works.furnace.stove_button")), func(): confirm_stove(details, id, silver, region))
+		add.name = "WorksStove_%d" % id
+
+
+## 「熱風炉をつけます。建設費 %s 銀。よろしいですか？」, then
+## 「熱風炉をつけました（%s 銀）。送風の温度は %d ℃ から始めます。」.
+static func confirm_stove(parent: Node, id: int, silver: int, region: int) -> ConfirmationDialog:
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "WorksStoveConfirmation"
+	dialog.title = str(TranslationServer.translate("works.furnace.stove_button"))
+	dialog.dialog_autowrap = true
+	dialog.max_size = Vector2i(760, 480)
+	dialog.dialog_text = str(TranslationServer.translate("works.furnace.stove_confirm")) % Bar.grouped(str(silver))
+	dialog.get_ok_button().text = str(TranslationServer.translate("works.furnace.stove_button"))
+	dialog.get_cancel_button().text = str(TranslationServer.translate("mine.panel.cancel"))
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(func():
+		dialog.queue_free()
+		_command("add_stove_in", [id], region, func(done: Dictionary): return str(TranslationServer.translate("works.result.stove")) % [Bar.grouped(str(int(done.get("silver", 0)))), int(done.get("blast_c", 0))]))
+	dialog.canceled.connect(dialog.queue_free)
+	parent.add_child(dialog)
+	dialog.popup_centered(Vector2i(520, 160))
+	return dialog
 
 
 ## 「撤去する」: 「%sを撤去します。建設費は戻りません。よろしいですか？」.

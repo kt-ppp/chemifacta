@@ -8,6 +8,7 @@
 
 pub mod assay;
 pub mod balance;
+pub mod blast_furnace;
 pub mod carbonization;
 pub mod equilibrium;
 pub mod lot;

@@ -1057,7 +1057,8 @@ regional_inventory.refresh.status_text_2,%s %s を輸出商に %s 銀で売り�
 regional_inventory.sell_export.dialog_dialog_text,%s %s を輸出商に売ります。買い取り価格は %s 銀/kg。
 regional_inventory.sell_export.market_comparison,同じロットを地域の市場で売ると %s 銀（1 kg あたり %s 銀）
 regional_inventory.sell_export.lot_too_large,この量では、運賃が遠くの市場での値段を上回ります。量を減らせば買い取れます。
-regional_inventory.soda_market.incumbents_title,在来の生産者
+regional_inventory.soda_market.incumbents_title,在来の生産者（ソーダ灰）
+regional_inventory.pig_iron_market.incumbents_title,在来の生産者（銑鉄）
 regional_inventory.soda_market.incumbents,前日の在来の生産 %s kg（能力の %d%%）
 regional_inventory.soda_market.note_day,同じ日にたくさん売るほど、1 kg あたりの代金は下がります。値段は日がたつと戻ります。
 regional_inventory.soda_market.note_incumbents,値段が下がると、費用の高い在来の生産者から作るのをやめます。
@@ -2457,7 +2458,7 @@ saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
-works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉を建てます。炭焼き窯とコークス炉は、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉を建てます。炭焼き窯・コークス炉・高炉は、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
 works.name.logging_camp,伐採所
 works.name.charcoal_kiln,炭焼き窯
 works.name.coke_ovens,コークス炉
@@ -2497,6 +2498,34 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運ぶ日数と運賃はまだ数えていません。
 works.result.disposed,副産物を処分しました（%s 銀）。
+works.name.blast_furnace,高炉
+works.furnace.rate,1 日に装入する鉱石の量 %s t
+works.furnace.fuel,燃料
+works.furnace.limestone,石灰石（鉱石 1 t あたり）%s t
+works.furnace.blast,送風の温度 %d ℃
+works.furnace.stove_check,熱風炉をつける（建設費 %s 銀）
+works.furnace.stove_button,熱風炉をつける
+works.furnace.stove_confirm,熱風炉をつけます。建設費 %s 銀。よろしいですか？
+works.furnace.cold_blast,熱風炉がないので、送風は外気の温度です。
+works.furnace.pig_iron,銑鉄 %s t/日
+works.furnace.slag,スラグ %s t/日
+works.furnace.fuel_line,燃料 %s t/日（銑鉄 1 t あたり %s t）
+works.furnace.limestone_line,石灰石 %s t/日
+works.furnace.top_gas,炉頂ガス %s m³/日（うち熱風炉で燃やす %s m³）
+works.furnace.slag_stiff,スラグが流れにくく、炉の働きが落ちています。石灰石の量を見直してください。
+works.furnace.heat_short,炉の熱が足りず、生産が落ちています。
+works.furnace.note_model,高炉は、反応が平衡に近づく上限と熱の収支から計算しています。炉の中の詳しい流れは計算していません。
+works.furnace.note_slag,スラグが流れるかどうかは、組成の範囲で判定しています（暫定）。
+works.furnace.note_alumina,スラグにアルミナ（Al₂O₃）がないため、実際には固まるはずの組成でも、流れるものとして扱っています（簡略化。次の段階で直します）。
+works.reason.no_ore,倉庫に鉱石がないため、止まっています。
+works.reason.no_fuel,倉庫に燃料がないため、止まっています。
+works.reason.no_limestone,倉庫に石灰石がないため、止まっています。
+works.reason.ore_out_of_range,この鉱石は、高炉で計算できる範囲の外です。
+works.reason.furnace_out_of_range,この装入は、高炉で計算できる範囲の外です。
+works.result.stove,熱風炉をつけました（%s 銀）。送風の温度は %d ℃ から始めます。
+works.item.pig_iron,銑鉄
+works.item.slag,スラグ
+works.pig_iron.sell_dialog,銑鉄 %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。

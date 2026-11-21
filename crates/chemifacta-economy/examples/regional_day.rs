@@ -89,6 +89,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 at,
                 grams,
                 temperature,
+                None,
                 &mut economy,
                 chemifacta_economy::LedgerRegion::HOME,
             )?;

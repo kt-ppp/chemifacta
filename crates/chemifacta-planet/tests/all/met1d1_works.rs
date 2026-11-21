@@ -167,7 +167,7 @@ fn forest_to_charcoal_and_coal_to_coke_keep_every_element() {
     // A camp where there is no forest is refused (the city has none).
     let city = world.region(3).unwrap().region().truth().cities()[0].position;
     assert!(matches!(
-        world.quote_works(3, WorksKind::LoggingCamp, city, 1_000_000, None),
+        world.quote_works(3, WorksKind::LoggingCamp, city, 1_000_000, None, None),
         Err(PlanetError::Regional(
             chemifacta_economy::regional::RegionalError::Works(works::WorksRefusal::NoForest)
         ))
@@ -175,22 +175,22 @@ fn forest_to_charcoal_and_coal_to_coke_keep_every_element() {
     // A kiln temperature outside the USGS table is refused.
     assert!(
         world
-            .quote_works(3, WorksKind::CharcoalKiln, at, 1_000_000, Some(450))
+            .quote_works(3, WorksKind::CharcoalKiln, at, 1_000_000, Some(450), None)
             .is_err()
     );
     let quote = world
-        .quote_works(3, WorksKind::LoggingCamp, at, 2_000_000, None)
+        .quote_works(3, WorksKind::LoggingCamp, at, 2_000_000, None, None)
         .unwrap();
     assert_eq!(quote.crew_count, 1);
     assert!(quote.construction_silver > 0 && quote.daily_silver() >= quote.wages_per_day);
     let camp = world
-        .build_works(3, WorksKind::LoggingCamp, at, 2_000_000, None)
+        .build_works(3, WorksKind::LoggingCamp, at, 2_000_000, None, None)
         .unwrap();
     let kiln = world
-        .build_works(3, WorksKind::CharcoalKiln, at, 1_000_000, Some(400))
+        .build_works(3, WorksKind::CharcoalKiln, at, 1_000_000, Some(400), None)
         .unwrap();
     let ovens = world
-        .build_works(3, WorksKind::CokeOvens, at, 1_000_000, None)
+        .build_works(3, WorksKind::CokeOvens, at, 1_000_000, None, None)
         .unwrap();
     world.advance_day().unwrap();
     audits(&world);
@@ -287,14 +287,14 @@ fn works_stop_for_their_reasons_and_resume_after_the_crew() {
     // Coke ovens with no coal and a kiln with no wood stop; a camp cutting
     // more than the cell holds stops as exhausted.
     let ovens = world
-        .build_works(3, WorksKind::CokeOvens, at, 1_000_000, None)
+        .build_works(3, WorksKind::CokeOvens, at, 1_000_000, None, None)
         .unwrap();
     let kiln = world
-        .build_works(3, WorksKind::CharcoalKiln, at, 1_000_000, Some(350))
+        .build_works(3, WorksKind::CharcoalKiln, at, 1_000_000, Some(350), None)
         .unwrap();
     let big = (stock + 1).min(500_000_000);
     let camp = world
-        .build_works(3, WorksKind::LoggingCamp, at, big, None)
+        .build_works(3, WorksKind::LoggingCamp, at, big, None, None)
         .unwrap();
     world.advance_day().unwrap();
     let industry = world.region(3).unwrap().industry();
@@ -383,10 +383,10 @@ fn warehouse_wood_charcoal_and_coke_go_to_the_bench() {
     let mut world = planet();
     let (_, at) = forest(&world);
     world
-        .build_works(3, WorksKind::LoggingCamp, at, 2_000_000, None)
+        .build_works(3, WorksKind::LoggingCamp, at, 2_000_000, None, None)
         .unwrap();
     world
-        .build_works(3, WorksKind::CharcoalKiln, at, 1_000_000, Some(400))
+        .build_works(3, WorksKind::CharcoalKiln, at, 1_000_000, Some(400), None)
         .unwrap();
     world.advance_day().unwrap();
     let (wood, charcoal) = world
@@ -490,7 +490,7 @@ fn an_old_run_of_mine_yard_keeps_its_analysis_and_new_coal_is_dug_by_seam() {
     audits(&world);
     let (_, at) = forest(&world);
     let ovens = world
-        .build_works(3, WorksKind::CokeOvens, at, 1_000_000, None)
+        .build_works(3, WorksKind::CokeOvens, at, 1_000_000, None, None)
         .unwrap();
     world
         .with_region(3, |_, industry, _| {

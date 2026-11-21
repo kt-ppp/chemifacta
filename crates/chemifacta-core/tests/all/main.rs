@@ -1,6 +1,7 @@
 mod alkali;
 mod ammonia_recovery;
 mod aqueous_equilibrium;
+mod blast_furnace;
 mod brine_data;
 mod brine_equilibrium;
 mod brine_partition;
