@@ -1,6 +1,8 @@
 //! CER1b-1 orchestration boundary: the glass bench (weigh a batch of sand,
 //! soda ash, limestone and cullet; melt it in a crucible; form; anneal or
-//! air-cool; observe; docs/process/CER1b-1.md). Returns numbers, codes and
+//! air-cool; observe; docs/process/CER1b-1.md). CER1b-1.1: forming the
+//! game's glasses is refused (`viscosity_outside`) while Lyon 1974 is on
+//! hold. Returns numbers, codes and
 //! container IDs only, and for every operation the time it needs (for the
 //! RT1 research time model). No panel uses it yet (CER1c). The complete
 //! laboratory record stays in this backend archive and is replay-validated
@@ -374,6 +376,41 @@ mod tests {
             .unwrap_err();
         assert!(matches!(classify(err), Fail::Code("not_melted")));
         assert_eq!(lab.state(), &before);
+        // CER1b-1.1: a melted glass of the game has no viscosity while Lyon
+        // 1974 is on hold; forming it gives the screen's code.
+        for (from, grams) in [
+            (glass::SAND, 77.0),
+            (glass::SODA_ASH, 22.2),
+            (glass::LIMESTONE, 24.4),
+        ] {
+            run(
+                &mut lab,
+                Operation::AddToBatch {
+                    from: from.into(),
+                    batch: "cer-batch-2".into(),
+                    mass_kg: grams * 1e-3,
+                },
+            );
+        }
+        run(
+            &mut lab,
+            Operation::MeltBatch {
+                batch: "cer-batch-2".into(),
+                melt: "cer-melt-2".into(),
+                settings: MeltSettings {
+                    temperature_k: 1723.15,
+                    hold_s: 3600.0,
+                },
+            },
+        );
+        let err = lab
+            .execute(Operation::FormGlass {
+                melt: "cer-melt-2".into(),
+                piece: glass::PIECE.into(),
+                temperature_k: 1273.15,
+            })
+            .unwrap_err();
+        assert!(matches!(classify(err), Fail::Code("viscosity_outside")));
         // The archive replays; the operation's time parses from JSON.
         let file = GlassFile {
             serial: 1,

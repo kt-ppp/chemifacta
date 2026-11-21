@@ -225,75 +225,97 @@ fn nbs_710_checks_lyon_and_takes_its_own_curve() {
     );
 }
 
+/// CER1b-1.1: Lyon 1974 is on hold in the ledger, so the game's viscosity
+/// never uses his factors; only the NBS 710 curve gives values.
 #[test]
-fn viscosity_inside_lyon_only() {
+fn lyon_on_hold_is_not_used_by_the_game() {
+    let ledger = chemifacta_core::ledger::Ledger::builtin().unwrap();
+    let lyon = ledger.sources().find(|s| s.id == "nbs-lyon-1974").unwrap();
+    assert_eq!(lyon.permission, chemifacta_core::ledger::Permission::OnHold);
+    assert!(!viscosity::lyon_cleared().unwrap());
     let census = Oxides {
         sio2: 74.0,
         na2o: 13.0,
         cao: 13.0,
         ..Oxides::default()
     };
-    let at = |c: &Oxides, celsius: f64| viscosity::viscosity(c, k(celsius)).unwrap();
-    let log = |v: Viscosity| v.log10_poise().unwrap();
-    // Falls with temperature; the working point near 1000 C, the softening
-    // point near 740 C.
+    // Inside Lyon's limits and temperatures, his factors evaluate (raw) ...
+    assert!(viscosity::within_lyon(&census).unwrap());
+    assert!(viscosity::lyon_fulcher(&census).is_ok());
+    // ... but the game's viscosity gives no value at any temperature.
+    for c in [600.0, 700.0, 1000.0, 1300.0] {
+        assert_eq!(
+            viscosity::viscosity(&census, k(c)).unwrap(),
+            Viscosity::Outside(viscosity::OutOfRange::Composition),
+            "{c}"
+        );
+    }
+    // A glass just outside 710's composition (0.4 % more soda) has none.
+    let near = Oxides {
+        sio2: 70.1,
+        na2o: 9.1,
+        k2o: 7.7,
+        cao: 11.6,
+        other: 1.5,
+        ..Oxides::default()
+    };
+    assert!(matches!(
+        viscosity::viscosity(&near, k(1000.0)).unwrap(),
+        Viscosity::Outside(_)
+    ));
+}
+
+/// Lyon's factors as transcribed, for when his source is cleared: the
+/// working and softening points of the census glass and his limits (raw
+/// functions, not the game's path).
+#[test]
+fn lyon_raw_range_and_working_points() {
+    let census = Oxides {
+        sio2: 74.0,
+        na2o: 13.0,
+        cao: 13.0,
+        ..Oxides::default()
+    };
+    let fulcher = viscosity::lyon_fulcher(&census).unwrap();
     let (v700, v1000, v1300) = (
-        log(at(&census, 700.0)),
-        log(at(&census, 1000.0)),
-        log(at(&census, 1300.0)),
+        fulcher.log10_poise(700.0),
+        fulcher.log10_poise(1000.0),
+        fulcher.log10_poise(1300.0),
     );
     assert!(v700 > v1000 && v1000 > v1300);
-    let Viscosity::Within { fulcher, model, .. } = at(&census, 1000.0) else {
-        panic!()
-    };
-    assert_eq!(model, Model::Lyon1974);
     let working = fulcher.celsius_at(4.0);
     let softening = fulcher.celsius_at(7.6);
     assert!(working > 980.0 && working < 1060.0, "{working}");
     assert!(softening > 700.0 && softening < 780.0, "{softening}");
-    // Outside: temperature, too little soda, too much lime, too much iron.
-    let out = |v: Viscosity| matches!(v, Viscosity::Outside(_));
-    assert!(out(at(&census, 1400.0)));
-    assert!(out(at(&census, 550.0)));
-    assert!(out(at(
-        &Oxides {
-            sio2: 79.0,
-            na2o: 9.0,
-            cao: 12.0,
-            ..Oxides::default()
-        },
-        1000.0
-    )));
-    assert!(out(at(
-        &Oxides {
-            sio2: 70.0,
-            na2o: 14.0,
-            cao: 16.0,
-            ..Oxides::default()
-        },
-        1000.0
-    )));
-    assert!(out(at(
-        &Oxides {
-            sio2: 72.0,
-            na2o: 13.0,
-            cao: 13.0,
-            fe2o3: 2.0,
-            ..Oxides::default()
-        },
-        1000.0
-    )));
+    // Table 3: too little soda, too much lime, too much uncovered iron.
+    let within = |c: Oxides| viscosity::within_lyon(&c).unwrap();
+    assert!(!within(Oxides {
+        sio2: 79.0,
+        na2o: 9.0,
+        cao: 12.0,
+        ..Oxides::default()
+    }));
+    assert!(!within(Oxides {
+        sio2: 70.0,
+        na2o: 14.0,
+        cao: 16.0,
+        ..Oxides::default()
+    }));
+    assert!(!within(Oxides {
+        sio2: 72.0,
+        na2o: 13.0,
+        cao: 13.0,
+        fe2o3: 2.0,
+        ..Oxides::default()
+    }));
     // A little iron (counted as silica) is inside.
-    assert!(!out(at(
-        &Oxides {
-            sio2: 73.8,
-            na2o: 13.0,
-            cao: 13.0,
-            fe2o3: 0.2,
-            ..Oxides::default()
-        },
-        1000.0
-    )));
+    assert!(within(Oxides {
+        sio2: 73.8,
+        na2o: 13.0,
+        cao: 13.0,
+        fe2o3: 0.2,
+        ..Oxides::default()
+    }));
 }
 
 #[test]
@@ -458,6 +480,30 @@ fn iron_greens_the_glass_and_clay_gives_steam() {
     }
 }
 
+/// A melt of NBS 710's analysis carrying `melted`'s history (the furnace at
+/// `furnace_k`). It cannot be made on the bench now: its K2O puts it outside
+/// the liquidus data. It exercises forming on the one cleared curve.
+fn nbs710_melt(melted: &Lot, furnace_k: f64, e: &ElementTable) -> Lot {
+    let mut lot = lots::glass(
+        0.1,
+        &[
+            ("SiO2", 0.705),
+            ("Na2O", 0.087),
+            ("K2O", 0.077),
+            ("CaO", 0.116),
+            // Sb2O3, SO3 and R2O3 (1.5 %) as one other oxide.
+            ("Al2O3", 0.015),
+        ],
+        "test-710",
+        e,
+    )
+    .unwrap();
+    let mut state = melted.glass.clone().unwrap();
+    state.melt.temperature_k = furnace_k;
+    lot.glass = Some(state);
+    lot
+}
+
 #[test]
 fn forming_and_annealing() {
     let e = elements();
@@ -472,28 +518,64 @@ fn forming_and_annealing() {
     )
     .unwrap()
     .product;
-    let shape = |c: f64| model::form(&melt, k(c), &e).map(|(_, r)| r.shape);
-    assert_eq!(shape(1000.0).unwrap(), Shape::Formed);
-    assert_eq!(shape(1250.0).unwrap(), Shape::TooFluid);
-    assert_eq!(shape(650.0).unwrap(), Shape::TooStiff);
-    // Viscosity outside Lyon's 600-1300 C, or above the furnace: refused.
-    assert!(matches!(
-        model::form(&melt, k(1400.0), &e),
-        Err(Error::Range(_))
-    ));
+    // The game's path (CER1b-1.1): the census glass has no viscosity while
+    // Lyon is on hold, so forming it is refused at any temperature.
+    for c in [650.0, 1000.0, 1250.0] {
+        assert!(
+            matches!(model::form(&melt, k(c), &e), Err(Error::Range(_))),
+            "{c}"
+        );
+    }
     assert!(matches!(
         model::form(&melt, k(1500.0), &e),
         Err(Error::Input(_))
     ));
-    let (piece, _) = model::form(&melt, k(1000.0), &e).unwrap();
-    assert!(model::form(&piece, k(900.0), &e).is_err());
-    // Cooled in the air: cracks, seen only once cooled.
-    let before = model::appearance(&piece).unwrap();
-    assert!(!before.cracked && !before.cooled);
-    let (aired, r) = model::anneal(&piece, Cooling::InAir, &e).unwrap();
-    assert!(r.cracked && model::appearance(&aired).unwrap().cracked);
-    // Annealed below 600 C: no viscosity evaluated, no crack, no slump.
+    // The melt left in the crucible: annealed it does not crack (no
+    // viscosity at the hold, no slump); cooled in the air it cracks, seen
+    // only once cooled.
+    assert!(!model::appearance(&melt).unwrap().cooled);
     let (annealed, r) = model::anneal(
+        &melt,
+        Cooling::Annealed {
+            hold_k: k(540.0),
+            hold_s: 3600.0,
+        },
+        &e,
+    )
+    .unwrap();
+    assert!(!r.cracked && !r.slumped);
+    assert!(matches!(r.hold_viscosity, Some(Viscosity::Outside(_))));
+    let a = model::appearance(&annealed).unwrap();
+    assert_eq!(a.shape, Shape::Lump);
+    assert!(a.cooled && !a.cracked);
+    let (aired, r) = model::anneal(&melt, Cooling::InAir, &e).unwrap();
+    assert!(r.cracked && model::appearance(&aired).unwrap().cracked);
+    assert!(model::anneal(&annealed, Cooling::InAir, &e).is_err());
+    // Forming on the 710 curve: formed, too fluid, too stiff; outside the
+    // curve's 560-1450 C refused; above the furnace refused.
+    let g710 = nbs710_melt(&melt, 1800.0, &e);
+    let shape = |c: f64| model::form(&g710, k(c), &e).map(|(_, r)| r.shape);
+    assert_eq!(shape(1000.0).unwrap(), Shape::Formed);
+    assert_eq!(shape(1300.0).unwrap(), Shape::TooFluid);
+    assert_eq!(shape(650.0).unwrap(), Shape::TooStiff);
+    assert!(matches!(shape(1500.0), Err(Error::Range(_))));
+    assert!(matches!(shape(550.0), Err(Error::Range(_))));
+    assert!(matches!(
+        model::form(&nbs710_melt(&melt, k(1200.0), &e), k(1300.0), &e),
+        Err(Error::Input(_))
+    ));
+    let (piece, r) = model::form(&g710, k(1000.0), &e).unwrap();
+    assert!(matches!(
+        r.viscosity,
+        Viscosity::Within {
+            model: Model::Nbs710,
+            ..
+        }
+    ));
+    assert!(model::form(&piece, k(900.0), &e).is_err());
+    // Annealed below the curve's 560 C: no slump; held at 800 C, where 710
+    // is softer than its softening point, it slumps.
+    let (_, r) = model::anneal(
         &piece,
         Cooling::Annealed {
             hold_k: k(540.0),
@@ -502,11 +584,7 @@ fn forming_and_annealing() {
         &e,
     )
     .unwrap();
-    assert!(!r.cracked && !r.slumped && r.hold_viscosity.is_some());
-    let a = model::appearance(&annealed).unwrap();
-    assert_eq!(a.shape, Shape::Formed);
-    assert!(a.cooled && !a.cracked);
-    // Held where it is softer than its softening point: it slumps.
+    assert!(!r.cracked && !r.slumped);
     let (_, r) = model::anneal(
         &piece,
         Cooling::Annealed {
@@ -517,7 +595,6 @@ fn forming_and_annealing() {
     )
     .unwrap();
     assert!(r.slumped);
-    assert!(model::anneal(&annealed, Cooling::InAir, &e).is_err());
     // Times: hold plus cooling at the provisional rate.
     let s = model::anneal_seconds(Cooling::Annealed {
         hold_k: k(540.0),
@@ -559,6 +636,21 @@ fn forming_and_annealing() {
         model::form(&unjudged, k(1000.0), &e),
         Err(Error::Range(_))
     ));
+    // 710's own melt is not judged either (its K2O is an "other" oxide).
+    let b710 = lots::add_to_batch(None, nbs710_melt(&melt, 1800.0, &e)).unwrap();
+    let r = model::melt(
+        &b710,
+        MeltSettings {
+            temperature_k: k(1450.0),
+            hold_s: 3600.0,
+        },
+        &e,
+    )
+    .unwrap();
+    assert_eq!(
+        r.product.glass.as_ref().unwrap().melt.state,
+        MeltState::Unjudged
+    );
 }
 
 #[test]
@@ -633,24 +725,23 @@ fn report_numbers() {
         ("75/10/15", 10.0, 15.0, 75.0),
     ] {
         let l = liquidus::liquidus(na, ca, si, 0.0).unwrap();
-        let v = viscosity::viscosity(
-            &Oxides {
-                sio2: si,
-                na2o: na,
-                cao: ca,
-                ..Oxides::default()
-            },
-            k(1000.0),
-        )
-        .unwrap();
-        let range = match &v {
-            Viscosity::Within { fulcher, .. } => format!(
-                "working {:.0} C softening {:.0} C 10^2.5 {:.0} C",
+        let c = Oxides {
+            sio2: si,
+            na2o: na,
+            cao: ca,
+            ..Oxides::default()
+        };
+        // Lyon raw (on hold: not the game's value).
+        let range = if viscosity::within_lyon(&c).unwrap() {
+            let fulcher = viscosity::lyon_fulcher(&c).unwrap();
+            format!(
+                "Lyon (on hold) working {:.0} C softening {:.0} C 10^2.5 {:.0} C",
                 fulcher.celsius_at(4.0),
                 fulcher.celsius_at(7.6),
                 fulcher.celsius_at(2.5)
-            ),
-            Viscosity::Outside(r) => format!("viscosity outside ({r:?})"),
+            )
+        } else {
+            "outside Lyon's limits".to_owned()
         };
         println!("{name}: liquidus {l:?}; {range}");
     }

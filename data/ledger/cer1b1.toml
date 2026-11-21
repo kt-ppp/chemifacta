@@ -57,10 +57,10 @@ url = "https://nvlpubs.nist.gov/nistpubs/jres/78A/jresv78An4p497_A1b.pdf"
 retrieved = "2026-11-21"
 revision = "Original NIST PDF (8 pages); Table 1 p.499 (PDF p.3), Table 2 p.501, Table 3 p.501 and Appendix B p.503 read from the page images"
 sha256 = "6e0f4073a4cbdd98d819b088f3f0d23f876cbf4388657bd7e504213162314237"
-permission = "cleared"
+permission = "on_hold"
 terms_quote = "Works authored by NIST employees are not subject to Copyright protection within the United States; foreign rights are reserved. To the extent NIST may assert rights outside of the United States, the public is granted the non-exclusive, perpetual, paid-up, royalty-free, worldwide right to reprint works in all formats including print, electronically, and online, and in all subsequent editions, and derivative works."
 terms_url = "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
-scope = "The published regression factors (Table 1), the suggested composition limits (Table 3) and the Fulcher fitting method (Appendix B) only, as numbers with their table and page; no text or figures copied. Used under CER1a decision 4 (NBS reports such as Lyon 1974 may be used once the original's terms are checked) and docs/design/cer1-ceramics.md decision 2. Note: the author was a Research Associate of the Glass Container Manufacturers Institute at NBS (1972-73), not an NBS employee; the NIST statement quoted covers works of NIST employees. Flagged for the coordinator in docs/process/CER1b-1.md. No NIST endorsement."
+scope = "ON HOLD (CER1b-1.1, coordinator 2026-11-21): the author was a Research Associate of the Glass Container Manufacturers Institute at NBS (1972-73), not an NBS employee, and the NIST statement quoted covers works of NIST employees only; the terms of use could not be confirmed. Following the rule that new data is used only when its permission is confirmed, the regression factors (Table 1), suggested limits (Table 3) and the Fulcher method (Appendix B) are kept on hold: data/glass/glass-viscosity.toml marks them on_hold, and the game uses them only when this source is cleared (now never). Transcription and reproduction tests are kept for that case. No text or figures copied. No NIST endorsement."
 
 [[sources]]
 id = "nbs-710-1964"

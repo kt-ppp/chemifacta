@@ -364,26 +364,38 @@ pub fn add(lab: &mut Lab, from: &str, grams: f64) -> Result<StepResult, LabError
 }
 
 /// The whole round on the standard containers (helper for tests and
-/// scripted runs; players run the steps): melt, form, anneal, observe.
-pub fn round_steps(melt_k: f64, hold_s: f64, form_k: f64, cooling: Cooling) -> Vec<Operation> {
-    vec![
-        Operation::MeltBatch {
-            batch: BATCH.into(),
-            melt: MELT.into(),
-            settings: MeltSettings {
-                temperature_k: melt_k,
-                hold_s,
-            },
+/// scripted runs; players run the steps): melt, form (when a forming
+/// temperature is given; CER1b-1.1: the game's glasses have no viscosity
+/// while Lyon 1974 is on hold, so forming them is refused), anneal or
+/// air-cool, observe. Without forming the melt is cooled in its crucible.
+pub fn round_steps(
+    melt_k: f64,
+    hold_s: f64,
+    form_k: Option<f64>,
+    cooling: Cooling,
+) -> Vec<Operation> {
+    let mut ops = vec![Operation::MeltBatch {
+        batch: BATCH.into(),
+        melt: MELT.into(),
+        settings: MeltSettings {
+            temperature_k: melt_k,
+            hold_s,
         },
-        Operation::FormGlass {
+    }];
+    let last = if let Some(temperature_k) = form_k {
+        ops.push(Operation::FormGlass {
             melt: MELT.into(),
             piece: PIECE.into(),
-            temperature_k: form_k,
-        },
-        Operation::AnnealGlass {
-            piece: PIECE.into(),
-            cooling,
-        },
-        Operation::ObserveGlass { lot: PIECE.into() },
-    ]
+            temperature_k,
+        });
+        PIECE
+    } else {
+        MELT
+    };
+    ops.push(Operation::AnnealGlass {
+        piece: last.into(),
+        cooling,
+    });
+    ops.push(Operation::ObserveGlass { lot: last.into() });
+    ops
 }

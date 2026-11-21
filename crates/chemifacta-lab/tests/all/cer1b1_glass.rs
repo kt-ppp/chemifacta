@@ -66,11 +66,32 @@ fn a_round_on_the_standard_bench() {
     let elements = chemifacta_core::element::ElementTable::builtin().unwrap();
     let batch_kg = lab.state().lots[glass::BATCH].mass_kg(&elements).unwrap();
     assert!((batch_kg - 0.1336).abs() < 1e-12, "{batch_kg}");
+    // CER1b-1.1: the game's glass has no viscosity (Lyon 1974 on hold), so
+    // forming it is refused and the bench is unchanged.
+    let mut melted = glass::glass_lab(7).unwrap();
+    for step in &lab.record().steps {
+        melted.execute(step.operation.clone()).unwrap();
+    }
+    run(
+        &mut melted,
+        glass::round_steps(k(1450.0), 24.0 * 3600.0, None, Cooling::InAir)[0].clone(),
+    );
+    let before = melted.state().clone();
+    let refused = melted.execute(Operation::FormGlass {
+        melt: glass::MELT.into(),
+        piece: glass::PIECE.into(),
+        temperature_k: k(1000.0),
+    });
+    assert!(
+        matches!(&refused, Err(chemifacta_lab::LabError::Invalid(m)) if m.contains("viscosity outside the data")),
+        "{refused:?}"
+    );
+    assert_eq!(melted.state(), &before);
     let mut last = None;
     for op in glass::round_steps(
         k(1450.0),
         24.0 * 3600.0,
-        k(1000.0),
+        None,
         Cooling::Annealed {
             hold_k: k(540.0),
             hold_s: 3600.0,
@@ -91,7 +112,7 @@ fn a_round_on_the_standard_bench() {
     }
     let a = seen(last.as_ref().unwrap());
     assert_eq!(a.state, MeltState::Melted);
-    assert_eq!(a.shape, Shape::Formed);
+    assert_eq!(a.shape, Shape::Lump);
     assert_eq!(a.color, Some(GlassColor::PaleGreen));
     assert_eq!(a.stones, Some(Level::None));
     assert!(a.cooled && !a.cracked && !a.slumped);
@@ -151,7 +172,8 @@ fn air_cooling_cracks_and_refusals_change_nothing() {
     );
     assert_eq!(seen(&r).state, MeltState::PartlyMelted);
     assert_eq!(seen(&r).stones, Some(Level::Many));
-    // Remelted hotter, formed, then left to cool in the air: it cracks.
+    // Remelted hotter, then left in its crucible to cool in the air (it
+    // cannot be formed while Lyon 1974 is on hold): it cracks.
     for op in [
         Operation::MeltBatch {
             batch: glass::MELT.into(),
@@ -161,13 +183,8 @@ fn air_cooling_cracks_and_refusals_change_nothing() {
                 hold_s: 12.0 * 3600.0,
             },
         },
-        Operation::FormGlass {
-            melt: "cer-melt-2".into(),
-            piece: glass::PIECE.into(),
-            temperature_k: k(1000.0),
-        },
         Operation::AnnealGlass {
-            piece: glass::PIECE.into(),
+            piece: "cer-melt-2".into(),
             cooling: Cooling::InAir,
         },
     ] {
@@ -176,15 +193,16 @@ fn air_cooling_cracks_and_refusals_change_nothing() {
     let r = run(
         &mut lab,
         Operation::ObserveGlass {
-            lot: glass::PIECE.into(),
+            lot: "cer-melt-2".into(),
         },
     );
     let a = seen(&r);
     assert!(a.cracked && a.cooled);
+    assert_eq!(a.shape, Shape::Lump);
     // Weighing the glass on the balance works as for any lot.
     let r = lab
         .execute(Operation::WeighLot {
-            lot: glass::PIECE.into(),
+            lot: "cer-melt-2".into(),
             instrument: glass::BALANCE.into(),
         })
         .unwrap();
@@ -264,7 +282,7 @@ fn a_received_sand_sample_makes_colourless_glass() {
         );
     }
     let mut last = None;
-    for op in glass::round_steps(k(1450.0), 48.0 * 3600.0, k(1000.0), Cooling::InAir) {
+    for op in glass::round_steps(k(1450.0), 48.0 * 3600.0, None, Cooling::InAir) {
         last = Some(run(&mut lab, op));
     }
     let a = seen(last.as_ref().unwrap());

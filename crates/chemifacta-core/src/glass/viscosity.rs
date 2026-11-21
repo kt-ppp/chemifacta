@@ -1,14 +1,19 @@
 //! CER1b-1: the viscosity of a soda-lime-silica glass (CER1a 3.1, docs/
 //! design/cer1-ceramics.md decision 2; data/glass/glass-viscosity.toml).
 //!
-//! Lyon (1974, NBS): log10 viscosity (poise) at 700, 900 and 1300 C from the
+//! The game's viscosity (CER1b-1.1): a glass of NBS Standard Sample 710's
+//! composition takes NBS's measured curve (Napolitano and Hawkins 1964,
+//! 560-1450 C); every other glass has no value. Lyon (1974, NBS) is on hold
+//! in the ledger (its author was not an NBS employee; the terms could not be
+//! confirmed): his factors are used only when the ledger clears his source.
+//! Then: log10 viscosity (poise) at 700, 900 and 1300 C from the
 //! composition (Table 1), joined by the Fulcher equation through those three
-//! values as his Appendix B does; used from 600 to 1300 C and only for
-//! compositions inside his suggested limits (Table 3). The oxides his factors
-//! do not cover may make up a provisional share (they then count as the
-//! silica his components replace). A glass of Standard Sample 710's
-//! composition takes NBS's measured curve instead (Napolitano and Hawkins
-//! 1964, 560-1450 C). Outside these ranges no value is returned.
+//! values as his Appendix B does; used from 600 to 1300 C and only inside
+//! his suggested limits (Table 3); the oxides his factors do not cover may
+//! make up a provisional share (they count as the silica his components
+//! replace). The raw functions ([`lyon_at_node`], [`lyon_fulcher`],
+//! [`within_lyon`]) stay for the transcription tests. Outside these ranges
+//! no value is returned.
 
 use std::sync::OnceLock;
 
@@ -35,6 +40,7 @@ struct SourceRef {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LyonRow {
+    permission: String,
     locator: String,
     temperatures_c: Vec<f64>,
     standard_error: Vec<f64>,
@@ -224,9 +230,18 @@ pub struct Data {
     /// equimolecular Na2O.K2O term.
     pub na2o_kg_per_mol: f64,
     pub k2o_kg_per_mol: f64,
+    /// True only when the ledger clears `nbs-lyon-1974` (CER1b-1.1: on hold).
+    pub lyon_cleared: bool,
 }
 
 pub const SOURCE: &str = include_str!("../../../../data/glass/glass-viscosity.toml");
+pub const LYON_SOURCE: &str = "nbs-lyon-1974";
+pub const NBS710_SOURCE: &str = "nbs-710-1964";
+
+/// Whether the game may use Lyon's factors (the ledger clears his source).
+pub fn lyon_cleared() -> Result<bool, Error> {
+    Ok(data()?.lyon_cleared)
+}
 
 pub fn data() -> Result<&'static Data, Error> {
     static D: OnceLock<Result<Data, Error>> = OnceLock::new();
@@ -236,15 +251,31 @@ pub fn data() -> Result<&'static Data, Error> {
         if f.schema_version != 1 || f.classification != "empirical" {
             return Err(bad("header"));
         }
+        use crate::ledger::Permission;
         let ledger = crate::ledger::Ledger::builtin().map_err(|e| Error::Data(e.to_string()))?;
-        for s in &f.sources {
-            if !ledger
-                .sources()
-                .any(|x| x.id == s.id && x.permission == crate::ledger::Permission::Cleared)
-            {
-                return Err(bad("source not cleared"));
-            }
+        let permission = |id: &str| ledger.sources().find(|x| x.id == id).map(|x| x.permission);
+        if f.sources.len() != 2
+            || !f.sources.iter().any(|s| s.id == LYON_SOURCE)
+            || !f.sources.iter().any(|s| s.id == NBS710_SOURCE)
+        {
+            return Err(bad("sources"));
         }
+        // The measured 710 curve must be cleared; Lyon's factors carry the
+        // ledger's permission of their source and are used only if cleared.
+        if permission(NBS710_SOURCE) != Some(Permission::Cleared) {
+            return Err(bad("NBS 710 source not cleared"));
+        }
+        let lyon_permission = permission(LYON_SOURCE).ok_or_else(|| bad("Lyon source"))?;
+        let stated = match f.lyon.permission.as_str() {
+            "cleared" => Permission::Cleared,
+            "on_hold" => Permission::OnHold,
+            "unconfirmed" => Permission::Unconfirmed,
+            _ => return Err(bad("Lyon permission")),
+        };
+        if stated != lyon_permission {
+            return Err(bad("Lyon permission differs from the ledger"));
+        }
+        let lyon_cleared = lyon_permission == Permission::Cleared;
         let l = &f.lyon;
         let n = l.temperatures_c.len();
         let fa = &l.factors;
@@ -328,6 +359,7 @@ pub fn data() -> Result<&'static Data, Error> {
             nbs710_points_c: [v.softening_c, v.annealing_c, v.strain_c],
             na2o_kg_per_mol,
             k2o_kg_per_mol,
+            lyon_cleared,
         })
     })
     .as_ref()
@@ -440,7 +472,8 @@ pub fn is_nbs710(c: &Oxides) -> Result<bool, Error> {
     Ok(pairs.iter().all(|(a, b)| (a - b).abs() <= tol + 1e-9))
 }
 
-/// The viscosity of a glass of composition `c` (any mass unit) at `kelvin`.
+/// The viscosity of a glass of composition `c` (any mass unit) at `kelvin`:
+/// the 710 curve for 710's composition, Lyon only while cleared, else none.
 pub fn viscosity(c: &Oxides, kelvin: f64) -> Result<Viscosity, Error> {
     if !kelvin.is_finite() {
         return Err(Error::Input("temperature must be finite"));
@@ -459,7 +492,8 @@ pub fn viscosity(c: &Oxides, kelvin: f64) -> Result<Viscosity, Error> {
             fulcher: d.nbs710,
         });
     }
-    if !within_lyon(&p)? {
+    // CER1b-1.1: Lyon's factors only when his source is cleared.
+    if !d.lyon_cleared || !within_lyon(&p)? {
         return Ok(Viscosity::Outside(OutOfRange::Composition));
     }
     let (lo, hi) = (

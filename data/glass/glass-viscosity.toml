@@ -3,6 +3,11 @@
 #
 # 1. Lyon, K.C. (1974), Prediction of the viscosities of "soda-lime" silica
 #    glasses, J. Res. NBS 78A(4), 497-504 (ledger `nbs-lyon-1974`).
+#    ON HOLD (CER1b-1.1): the author was not an NBS employee and the terms of
+#    use could not be confirmed, so these numbers carry the ledger source's
+#    permission (`permission` below must equal it) and the game uses them
+#    only when the source is cleared; until then they serve the
+#    transcription tests alone.
 #    Table 1 p.499: log10 viscosity (poise) at 600, 700, ..., 1300 C as
 #      b1 + b2 Na2O + b3 K2O + b4 CaO + b5 MgO + b6 Al2O3 + b7 sqrt(NK)
 #      + b8 Na2O.CaO + b9 Na2O.MgO + b10 K2O.CaO + b11 K2O.MgO
@@ -27,6 +32,9 @@
 #    (Table 8, "Gen. eq (2)"); Table 6 the values at 1300 and 600 C with
 #    their standard deviations; Table 10 the softening, annealing and strain
 #    points (averages of the laboratories).
+# The game's viscosity: the 710 curve for a glass of 710's composition
+# (data/glass/glass.toml, +/- 0.3 %), 560-1450 C; Lyon's factors only while
+# nbs-lyon-1974 is cleared (now never); otherwise no value.
 # 1 poise = 0.1 Pa s.
 schema_version = 1
 classification = "empirical"
@@ -37,6 +45,8 @@ id = "nbs-lyon-1974"
 id = "nbs-710-1964"
 
 [lyon]
+# The ledger permission of nbs-lyon-1974 (checked on load).
+permission = "on_hold"
 locator = "Table 1 p.499 (PDF p.3), Table 3 p.501 (PDF p.5), Appendix B p.503 (PDF p.7)"
 temperatures_c = [600.0, 700.0, 800.0, 900.0, 1000.0, 1100.0, 1200.0, 1300.0]
 standard_error = [0.1627, 0.0568, 0.0462, 0.0417, 0.0370, 0.0327, 0.0308, 0.0315]

@@ -38,7 +38,8 @@ none_below = 0.001
 
 # Viscosity (glass-viscosity.toml): the oxides that Lyon's factors do not
 # cover (Fe2O3, Sb2O3, SO3, ...) may make up this share of the glass; they
-# are then counted as silica, which Lyon's components replace [provisional].
+# are then counted as silica, which Lyon's components replace [provisional;
+# used only when Lyon's source is cleared, CER1b-1.1: on hold].
 # A glass within nbs710_match_percent of Standard Sample 710 in every oxide
 # of its analysis takes the measured 710 curve instead [design decision].
 [viscosity]
