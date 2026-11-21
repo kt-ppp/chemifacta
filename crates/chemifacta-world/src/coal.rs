@@ -9,10 +9,20 @@
 //! seed and the bundled data, so saves from before MET1b-2 keep their bytes
 //! and read the same coal. The legacy C + SiO2 stock of the deposit remains
 //! the bookkeeping of the existing plants' purchases (MET1a decision 1).
+//!
+//! MET1d decision 2: a seam may instead be the coal of a measured 900 C
+//! pilot carbonization (`pilot_sample`, USBM B510): region 3's main seam is
+//! B510 coal No. 390, so that its coal can be coked. A seam's analysis is
+//! still derived (old saves read the new seam: the coordinator's decision);
+//! lots already dug keep the analysis they were dug with.
 
 use std::{collections::BTreeMap, sync::OnceLock};
 
-use chemifacta_core::{element::ElementTable, formula::Formula, metallurgy::lot::CoalAnalysis};
+use chemifacta_core::{
+    element::ElementTable,
+    formula::Formula,
+    metallurgy::{carbonization, lot::CoalAnalysis},
+};
 use serde::Deserialize;
 
 use crate::{DepositId, Mineral, Region, RegionKind, WorldError, generation::mix};
@@ -37,10 +47,18 @@ struct SeamSet {
     seam: String,
     share_ppm: u32,
     selection: String,
+    /// MET1d: the seam is this USBM B510 coal (no COALQUAL rows).
+    #[serde(default)]
+    pilot_sample: Option<String>,
+    #[serde(default)]
     query: String,
+    #[serde(default)]
     criterion: String,
+    #[serde(default)]
     eligible_rows: u32,
+    #[serde(default)]
     extraction: Vec<String>,
+    #[serde(default)]
     rows: Vec<CoalQualRow>,
 }
 
@@ -80,13 +98,63 @@ pub struct CoalQualRow {
     pub btu_per_lb: Option<f64>,
 }
 
+/// Where a seam's analysis comes from.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SeamSource {
+    /// One measured COALQUAL v3.0 row (MET1b-2).
+    CoalQual(CoalQualRow),
+    /// The coal of a USBM B510 900 C pilot test, by its sample id (MET1d).
+    Pilot(String),
+}
+
 /// A seam of a coal deposit with its share of the deposit's coal.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CoalSeam {
     /// Stable code ("main", "pyritic_bench").
     pub seam: String,
     pub share_ppm: u32,
-    pub row: CoalQualRow,
+    pub source: SeamSource,
+}
+
+impl CoalSeam {
+    /// The COALQUAL row of the seam (None for a B510 pilot coal).
+    pub fn row(&self) -> Option<&CoalQualRow> {
+        match &self.source {
+            SeamSource::CoalQual(row) => Some(row),
+            SeamSource::Pilot(_) => None,
+        }
+    }
+
+    /// Sample id of the seam's analysis.
+    pub fn sample_id(&self) -> &str {
+        match &self.source {
+            SeamSource::CoalQual(row) => &row.sample_id,
+            SeamSource::Pilot(sample) => sample,
+        }
+    }
+
+    /// The seam's analysis in the USBM convention (H and O include the
+    /// moisture). A pilot coal's analysis is the B510 entry's own, so a lot of
+    /// it matches the 900 C pilot test exactly.
+    pub fn analysis(&self, elements: &ElementTable) -> Result<CoalAnalysis, WorldError> {
+        match &self.source {
+            SeamSource::CoalQual(row) => row.analysis(elements),
+            SeamSource::Pilot(sample) => pilot_analysis(sample),
+        }
+    }
+}
+
+fn pilot_analysis(sample: &str) -> Result<CoalAnalysis, WorldError> {
+    let entry = carbonization::pilot()
+        .map_err(|e| WorldError::Invalid(e.to_string()))?
+        .entries
+        .iter()
+        .find(|e| e.sample == sample && e.usable)
+        .ok_or_else(|| WorldError::Invalid(format!("pilot coal {sample}")))?;
+    let a = entry.analysis();
+    a.validate()
+        .map_err(|e| WorldError::Invalid(e.to_string()))?;
+    Ok(a)
 }
 
 fn data() -> Result<&'static CoalData, WorldError> {
@@ -104,6 +172,16 @@ fn data() -> Result<&'static CoalData, WorldError> {
                 return Err(format!("coal seam shares of {}", kind.code()));
             }
             for s in sets {
+                if let Some(sample) = &s.pilot_sample {
+                    if s.mineral != "coal"
+                        || !s.rows.is_empty()
+                        || s.selection.is_empty()
+                        || pilot_analysis(sample).is_err()
+                    {
+                        return Err(format!("coal seam set {} {}", kind.code(), s.seam));
+                    }
+                    continue;
+                }
                 if s.mineral != "coal"
                     || s.rows.is_empty()
                     || s.query.is_empty()
@@ -178,12 +256,21 @@ impl Region {
             .filter(|s| s.region_kind == kind)
             .enumerate()
         {
-            let pick = mix(self.truth.seed ^ 0x434f_414c_5345_414d ^ (deposit.0 << 8) ^ i as u64)
-                % s.rows.len() as u64;
+            // The index counts every seam set of the kind, so a pilot seam
+            // leaves the picks of the other seams as they were.
+            let source = match &s.pilot_sample {
+                Some(sample) => SeamSource::Pilot(sample.clone()),
+                None => {
+                    let pick =
+                        mix(self.truth.seed ^ 0x434f_414c_5345_414d ^ (deposit.0 << 8) ^ i as u64)
+                            % s.rows.len() as u64;
+                    SeamSource::CoalQual(s.rows[pick as usize].clone())
+                }
+            };
             out.push(CoalSeam {
                 seam: s.seam.clone(),
                 share_ppm: s.share_ppm,
-                row: s.rows[pick as usize].clone(),
+                source,
             });
         }
         Ok(out)
@@ -201,14 +288,14 @@ impl Region {
             return Ok(None);
         }
         if seams.len() == 1 {
-            return seams[0].row.analysis(elements).map(Some);
+            return seams[0].analysis(elements).map(Some);
         }
         let mut mixed = CoalAnalysis {
             sample: format!(
                 "coalqual:{}",
                 seams
                     .iter()
-                    .map(|s| s.row.sample_id.as_str())
+                    .map(|s| s.sample_id())
                     .collect::<Vec<_>>()
                     .join("+")
             ),
@@ -226,13 +313,13 @@ impl Region {
                 "{COALQUAL_SOURCE}: seam mixture {}",
                 seams
                     .iter()
-                    .map(|s| format!("{} {} ppm", s.row.sample_id, s.share_ppm))
+                    .map(|s| format!("{} {} ppm", s.sample_id(), s.share_ppm))
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
         };
         for s in &seams {
-            let a = s.row.analysis(elements)?;
+            let a = s.analysis(elements)?;
             let w = f64::from(s.share_ppm) / 1e6;
             mixed.moisture += w * a.moisture;
             mixed.volatile_matter += w * a.volatile_matter;

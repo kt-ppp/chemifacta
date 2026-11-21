@@ -15,7 +15,7 @@ use chemifacta_economy::regional::{
 use chemifacta_planet::{PlanetError, RegionNumber};
 use chemifacta_world::{DepositId, Mineral, Position, Region};
 
-pub(super) enum MineRefusal {
+pub(crate) enum MineRefusal {
     Code(Value),
     Other(Refusal),
 }
@@ -148,21 +148,35 @@ fn mine_view(m: &Mine, industry: &RegionalIndustry, settings: &MineSettings) -> 
         "lot_supported": chemifacta_economy::regional::mine::lot_supported(m.mineral),
         "yard_t": industry.mine_yard(m.id).map_or(0.0, |y| {
             y.stock.entries().values().map(|g| g.0 as f64).sum::<f64>() / 1e12
+        }) + industry.mine_seam_yard(m.id).map_or(0.0, |seams| {
+            seams.values().flat_map(|y| y.stock.entries().values())
+                .map(|g| g.0 as f64).sum::<f64>() / 1e12
         }),
     })
 }
 /// MET1c: the whole-ore lots in a region's warehouse and its kept cinder,
-/// for the metallurgy panel and the warehouse list: key (`mine:<id>` or
-/// `cinder`), material record, kg. No composition.
+/// for the metallurgy panel and the warehouse list: key (`mine:<id>`,
+/// MET1d's seam lots `mine:<id>:<seam>` with `seam`, or `cinder`), material
+/// record, kg. No composition.
 fn warehouse_lots_view(industry: &RegionalIndustry) -> Result<Value, String> {
+    let kg = |y: &chemifacta_economy::regional::mine::MineYard| {
+        y.stock.entries().values().map(|g| g.0 as f64).sum::<f64>() / 1e9
+    };
     let mut out: Vec<Value> = industry
         .depot_lots()
         .iter()
         .map(|(id, held)| {
-            json!({"key": format!("mine:{id}"), "material": held.lot.material,
-                "kg": held.stock.entries().values().map(|g| g.0 as f64).sum::<f64>() / 1e9})
+            json!({"key": format!("mine:{id}"), "material": held.lot.material, "kg": kg(held)})
         })
         .collect();
+    for (id, seams) in industry.depot_seam_lots() {
+        for (seam, held) in seams {
+            out.push(
+                json!({"key": format!("mine:{id}:{seam}"), "material": held.lot.material,
+                "seam": seam, "kg": kg(held)}),
+            );
+        }
+    }
     let cinder = industry.cinder_micrograms().map_err(err)?;
     if cinder > 0 {
         out.push(
@@ -591,20 +605,28 @@ impl EconomySession {
             return Err(crate::translation::source("RUST_ECONOMY_ERROR_ADVANCING").into());
         }
         let n = region_arg(region)?;
+        // `mine:<id>`, MET1d's `mine:<id>:<seam>`, or `cinder`.
         let mine = match key {
             "cinder" => None,
-            other => Some(
-                other
+            other => {
+                let rest = other
                     .strip_prefix("mine:")
-                    .and_then(|id| id.parse::<u64>().ok())
-                    .ok_or_else(|| err("warehouse lot"))?,
-            ),
+                    .ok_or_else(|| err("warehouse lot"))?;
+                let (id, seam) = match rest.split_once(':') {
+                    Some((id, seam)) => (id, Some(seam.to_owned())),
+                    None => (rest, None),
+                };
+                Some((id.parse::<u64>().map_err(|_| err("warehouse lot"))?, seam))
+            }
         };
         self.planet_command(world, |planet| {
             let lot = planet
                 .with_region(n, |_, industry, _| {
-                    Ok(match mine {
-                        Some(id) => industry.issue_depot_lot(id, micrograms)?,
+                    Ok(match &mine {
+                        Some((id, None)) => industry.issue_depot_lot(*id, micrograms)?,
+                        Some((id, Some(seam))) => {
+                            industry.issue_depot_seam_lot(*id, seam, micrograms)?
+                        }
                         None => industry.issue_cinder_micrograms(micrograms)?,
                     })
                 })
@@ -619,7 +641,7 @@ impl EconomySession {
     }
 
     /// `planet_command` keeping the mine refusal codes.
-    fn mine_command(
+    pub(super) fn mine_command(
         &mut self,
         world: Gd<WorldSession>,
         f: impl FnOnce(&mut World) -> Result<Value, MineRefusal>,

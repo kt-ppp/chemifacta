@@ -16,6 +16,13 @@ use std::{
     sync::OnceLock,
 };
 
+use chemifacta_core::{
+    element::ElementTable,
+    metallurgy::{
+        carbonization,
+        lot::{Lot, WoodAnalysis},
+    },
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{Cell, Geology, Grams, Region, RegionKind, WorldError, require};
@@ -27,8 +34,20 @@ struct ForestData {
     classification: String,
     source: String,
     dry_ratio_per_mille: u32,
+    wood: WoodRule,
     geology_woodland_ppm: BTreeMap<String, u32>,
     kinds: BTreeMap<String, KindForest>,
+}
+
+/// MET1d decision 1 [provisional]: the wood of the cells from the climate.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WoodRule {
+    /// Precipitation / open-water evaporation (per mille) from which the
+    /// moist-site wood grows.
+    moist_ratio_per_mille: u32,
+    moist: String,
+    dry: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -36,7 +55,6 @@ struct ForestData {
 struct KindForest {
     stock_kg_per_ha: u64,
     growth_kg_per_ha_per_year: u64,
-    wood: String,
 }
 
 fn data() -> Result<&'static ForestData, WorldError> {
@@ -51,6 +69,9 @@ fn data() -> Result<&'static ForestData, WorldError> {
             || RegionKind::ALL
                 .iter()
                 .any(|k| !d.kinds.contains_key(k.code()))
+            || [&d.wood.moist, &d.wood.dry]
+                .iter()
+                .any(|w| wood_analysis(w).is_err())
         {
             return Err("forest data".into());
         }
@@ -113,6 +134,30 @@ pub struct ForestAudit {
     pub balanced: bool,
 }
 
+/// The analysis of a tabulated wood sample (USGS SIR 2004-5292).
+pub fn wood_analysis(sample: &str) -> Result<WoodAnalysis, WorldError> {
+    carbonization::wood_data()
+        .map_err(|e| WorldError::Invalid(e.to_string()))?
+        .woods
+        .iter()
+        .find(|w| w.sample == sample)
+        .map(|w| w.analysis())
+        .ok_or_else(|| WorldError::Invalid(format!("wood sample {sample}")))
+}
+
+impl WoodHarvest {
+    /// MET1d: the cut wood as a composition-preserving lot (dry wood, the
+    /// tabulated analysis of its earth-analogue sample).
+    pub fn lot(&self, elements: &ElementTable) -> Result<Lot, WorldError> {
+        Lot::wood(
+            &wood_analysis(&self.wood_sample)?,
+            self.dry_wood.0 as f64 / 1000.0,
+            elements,
+        )
+        .map_err(|e| WorldError::Invalid(e.to_string()))
+    }
+}
+
 fn stock_on(capacity: u64, growth: u64, cut: Option<&ForestCut>, day: u64) -> u64 {
     match cut {
         None => capacity,
@@ -124,9 +169,16 @@ fn stock_on(capacity: u64, growth: u64, cut: Option<&ForestCut>, day: u64) -> u6
 }
 
 impl Region {
-    /// Earth-analogue wood sample of this region kind's forests.
+    /// Earth-analogue wood sample of this region's forests, from its climate
+    /// (MET1d decision 1 [provisional]: precipitation / open-water
+    /// evaporation at least `moist_ratio_per_mille` gives the moist-site
+    /// wood).
     pub fn forest_wood_sample(&self) -> Result<String, WorldError> {
-        Ok(data()?.kinds[self.truth.kind.code()].wood.clone())
+        let rule = &data()?.wood;
+        let climate = &self.truth.climate;
+        let moist = u64::from(climate.annual_precipitation_mm) * 1000
+            >= u64::from(climate.annual_evaporation_mm) * u64::from(rule.moist_ratio_per_mille);
+        Ok(if moist { &rule.moist } else { &rule.dry }.clone())
     }
 
     fn forest_context(&self) -> Result<(u32, BTreeSet<Cell>, Cell, bool), WorldError> {

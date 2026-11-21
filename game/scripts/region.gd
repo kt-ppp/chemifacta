@@ -6,6 +6,7 @@ const Map = preload("res://scripts/region_map.gd")
 const Inventory = preload("res://scripts/regional_inventory.gd")
 const TransportPanel = preload("res://scripts/transport_panel.gd")
 const MinePanel = preload("res://scripts/mine_panel.gd")
+const WorksPanel = preload("res://scripts/works_panel.gd")
 static var MODES: Dictionary:
 	get:
 		return {"terrain":str(TranslationServer.translate("region.modes.terrain")),"geology":str(TranslationServer.translate("region.modes.geology")),"water":str(TranslationServer.translate("region.modes.water")),"resources":str(TranslationServer.translate("region.modes.resources")),"cities":str(TranslationServer.translate("region.modes.cities")),"environment":str(TranslationServer.translate("region.modes.environment")),"transport":str(TranslationServer.translate("region.modes.transport"))}
@@ -43,6 +44,9 @@ var transport_rule: HSeparator
 ## MINE1b: 「採掘所」 under 「地点と調査」 (the 資源の調査 mode of the map).
 var mine_panel: VBoxContainer
 var mine_rule: HSeparator
+## MET1d-1: 「施設を建てる」 under the mines' section (the same map mode).
+var works_panel: VBoxContainer
+var works_rule: HSeparator
 var title_label: Label
 var subtitle: Label
 
@@ -158,6 +162,10 @@ func _build_ui() -> void:
 	rows.add_child(mine_rule)
 	mine_panel = MinePanel.new()
 	rows.add_child(mine_panel)
+	works_rule = HSeparator.new()
+	rows.add_child(works_rule)
+	works_panel = WorksPanel.new()
+	rows.add_child(works_panel)
 	# T1b: the 「交通」 section under 「地点と調査」.
 	transport_rule = HSeparator.new()
 	rows.add_child(transport_rule)
@@ -240,6 +248,9 @@ func refresh() -> void:
 	mine_panel.visible = mines_shown
 	mine_rule.visible = mines_shown
 	if mines_shown: mine_panel.refresh()
+	works_panel.visible = mines_shown
+	works_rule.visible = mines_shown
+	if mines_shown: works_panel.refresh()
 	var transport_shown: bool = show_map and map.mode == "transport" and SandboxWorkspace.active
 	transport.visible = transport_shown
 	transport_rule.visible = transport_shown

@@ -7,12 +7,22 @@
 # generated lake level) and the city cell have none; in the dry basins
 # (precipitation/evaporation below 0.3) only cells on or next to a mapped
 # channel carry woodland (riparian woods).
-# Wood composition: the earth-analogue wood of USGS SIR 2004-5292 (dry
-# ash-free C, H, O and ash) named per region kind [provisional choice].
+# Wood composition (MET1d decision 1, provisional): the cells carry one of the
+# two earth-analogue woods of USGS SIR 2004-5292 (dry ash-free C, H, O and
+# ash), the only woods with a tabulated carbonization. The choice follows the
+# region's climate: the broadleaf poplar where precipitation / open-water
+# evaporation is at least [wood].moist_ratio_per_mille / 1000, the pine (a
+# conifer of drier sites) elsewhere [provisional rule; it gives the MET1b-2
+# assignment: poplar in regions 2 and 5, pine in 1, 3, 4 and 6].
 schema_version = 1
 classification = "provisional"
 source = "docs/process/MET1b-2a.md section 5 (scenario inputs)"
 dry_ratio_per_mille = 300
+
+[wood]
+moist_ratio_per_mille = 650
+moist = "usgs-sir2004-5292-poplar"
+dry = "usgs-sir2004-5292-pine"
 
 [geology_woodland_ppm]
 evaporite = 0
@@ -25,29 +35,23 @@ volcanic = 200000
 [kinds.salt_lake_basin]
 stock_kg_per_ha = 40000
 growth_kg_per_ha_per_year = 300
-wood = "usgs-sir2004-5292-pine"
 
 [kinds.coastal_port]
 stock_kg_per_ha = 160000
 growth_kg_per_ha_per_year = 2000
-wood = "usgs-sir2004-5292-poplar"
 
 [kinds.coal_iron_hills]
 stock_kg_per_ha = 80000
 growth_kg_per_ha_per_year = 1000
-wood = "usgs-sir2004-5292-pine"
 
 [kinds.volcanic_field]
 stock_kg_per_ha = 100000
 growth_kg_per_ha_per_year = 1400
-wood = "usgs-sir2004-5292-pine"
 
 [kinds.alluvial_plain]
 stock_kg_per_ha = 160000
 growth_kg_per_ha_per_year = 2500
-wood = "usgs-sir2004-5292-poplar"
 
 [kinds.arid_plateau]
 stock_kg_per_ha = 20000
 growth_kg_per_ha_per_year = 100
-wood = "usgs-sir2004-5292-pine"

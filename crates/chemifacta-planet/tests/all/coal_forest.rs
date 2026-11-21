@@ -47,18 +47,26 @@ fn coal_regions_carry_measured_coalqual_seams() {
                 seams.iter().map(|s| u64::from(s.share_ppm)).sum::<u64>(),
                 1_000_000
             );
-            let rank = &seams[0].row.apparent_rank;
             match region.truth().kind() {
-                RegionKind::SaltLakeBasin => assert_eq!(rank, "Subbituminous B"),
-                RegionKind::CoastalPort => assert_eq!(rank, "High volatile B bituminous"),
+                RegionKind::SaltLakeBasin => {
+                    assert_eq!(seams[0].row().unwrap().apparent_rank, "Subbituminous B")
+                }
+                RegionKind::CoastalPort => assert_eq!(
+                    seams[0].row().unwrap().apparent_rank,
+                    "High volatile B bituminous"
+                ),
                 RegionKind::CoalIronHills => {
-                    assert_eq!(rank, "Medium volatile bituminous");
-                    assert!(seams[1].row.pyritic_sulfur.unwrap() >= 1.9);
+                    // MET1d decision 2: the main seam is B510 coal No. 390.
+                    assert_eq!(seams[0].sample_id(), "usbm-b510-390");
+                    assert!(seams[0].row().is_none());
+                    let bench = seams[1].row().unwrap();
+                    assert_eq!(bench.apparent_rank, "Medium volatile bituminous");
+                    assert!(bench.pyritic_sulfur.unwrap() >= 1.9);
                 }
                 _ => unreachable!(),
             }
-            for s in &seams {
-                assert!(s.row.collector.starts_with("USGS"));
+            for s in seams.iter().filter_map(|s| s.row()) {
+                assert!(s.collector.starts_with("USGS"));
             }
             let a = region.coal_analysis(id, &e).unwrap().unwrap();
             a.validate().unwrap();

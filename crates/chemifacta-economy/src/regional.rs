@@ -14,6 +14,7 @@ pub mod capacity;
 pub mod mine;
 pub mod operation;
 pub mod transport;
+pub mod works;
 use crate::{Economy, EconomyError, LedgerCategory};
 pub use capacity::{CapacityEvaluation, CapacitySettings, FactorySize};
 use chemifacta_core::ammonia_recovery::{
@@ -218,6 +219,9 @@ pub enum RegionalError {
     /// MINE1: a mine cannot be built or changed (`MineRefusal::code`).
     #[error("mine refused: {}", .0.code())]
     Mine(MineRefusal),
+    /// MET1d-1: a works cannot be built or changed (`WorksRefusal::code`).
+    #[error("works refused: {}", .0.code())]
+    Works(works::WorksRefusal),
     #[error(transparent)]
     Economy(#[from] EconomyError),
     #[error(transparent)]
@@ -1217,6 +1221,29 @@ pub struct RegionalIndustry {
     /// are mixed into one. Omitted when there is none.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     depot_lots: BTreeMap<u64, mine::MineYard>,
+    /// MET1d (decision Q1 A): the seam lots of a deposit of several coal
+    /// seams, at the mine's yard and in the warehouse, by mine id and seam.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    mine_seam_yards: BTreeMap<u64, BTreeMap<String, mine::MineYard>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    depot_seam_lots: BTreeMap<u64, BTreeMap<String, mine::MineYard>>,
+    /// MET1d-1: logging camps, charcoal kilns and coke ovens, by id (above
+    /// `works::WORKS_ID_BASE`); their items in the warehouse, the lots they
+    /// released, the releases waiting for the next day, their element
+    /// account and their emissions into the environment (a boundary input
+    /// of the regional mass account). All omitted when empty.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    works: BTreeMap<u64, works::Works>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    works_store: BTreeMap<String, chemifacta_core::metallurgy::lot::Lot>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    works_released: BTreeMap<String, works::ReleasedLot>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    works_pending: Vec<works::PendingRelease>,
+    #[serde(default, skip_serializing_if = "works::WorksAccount::is_empty")]
+    works_account: works::WorksAccount,
+    #[serde(default, skip_serializing_if = "is_empty_stock")]
+    works_emitted: Stock,
     /// T1 display: freight on each link on the last advanced day. Never
     /// saved, never read by the simulation, ignored by equality.
     #[serde(skip)]
@@ -1569,6 +1596,14 @@ impl RegionalIndustry {
             mine_yards: BTreeMap::new(),
             lots_issued: Stock::default(),
             depot_lots: BTreeMap::new(),
+            mine_seam_yards: BTreeMap::new(),
+            depot_seam_lots: BTreeMap::new(),
+            works: BTreeMap::new(),
+            works_store: BTreeMap::new(),
+            works_released: BTreeMap::new(),
+            works_pending: Vec::new(),
+            works_account: works::WorksAccount::default(),
+            works_emitted: Stock::default(),
             day_flows: transport::DayFlows::default(),
             public_cache: transport::PublicCache::default(),
         };
@@ -3770,6 +3805,10 @@ impl RegionalIndustry {
         upkeep = upkeep
             .checked_add(self.mine_upkeep()?)
             .ok_or_else(|| error("upkeep overflow"))?;
+        // MET1d-1: the works pay their upkeep on the same line.
+        upkeep = upkeep
+            .checked_add(self.works_upkeep()?)
+            .ok_or_else(|| error("upkeep overflow"))?;
         let upkeep = upkeep.min(funds);
         if upkeep > 0 {
             funds -= upkeep;
@@ -4216,6 +4255,15 @@ impl RegionalIndustry {
             &mut emissions,
             &mut crews,
             &closed,
+        )?;
+        // MET1d-1: the works after the mines (camps, kilns, ovens).
+        self.run_works(
+            region,
+            next_day,
+            labor_rate,
+            &mut funds,
+            &mut emissions,
+            &mut crews,
         )?;
         // T1 display: the freight entering each link today, before today's
         // arrivals leave the books.
@@ -5411,6 +5459,15 @@ impl RegionalIndustry {
         for y in self.mine_yards.values().chain(self.depot_lots.values()) {
             present = checked(present, mass(&y.stock)?)?;
         }
+        for seams in self
+            .mine_seam_yards
+            .values()
+            .chain(self.depot_seam_lots.values())
+        {
+            for y in seams.values() {
+                present = checked(present, mass(&y.stock)?)?;
+            }
+        }
         for s in self.warehouse.values() {
             present = checked(present, mass(s)?)?;
         }
@@ -5426,6 +5483,9 @@ impl RegionalIndustry {
         let inputs = checked(mass(&env.natural_inputs)?, mass(&self.external_inputs)?)?;
         let inputs = checked(inputs, mass(&self.interregion_in)?)?;
         let inputs = checked(inputs, mass(&self.ocean_inputs)?)?;
+        // MET1d-1: the works' emissions into the environment (their mass
+        // came from the forest and from lots already issued).
+        let inputs = checked(inputs, mass(&self.works_emitted)?)?;
         let mut lhs = checked(self.initial_mass.0, inputs)?;
         let mut rhs = checked(present, exported)?;
         if self.process_rounding_ug >= 0 {
@@ -5796,6 +5856,7 @@ impl RegionalIndustry {
         }
         self.validate_lines(region)?;
         self.validate_mines(region)?;
+        self.validate_works(region)?;
         ensure(
             self.conservation_audit(region)?.balanced,
             "integrated material conservation",

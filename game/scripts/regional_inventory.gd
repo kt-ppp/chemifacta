@@ -6,6 +6,7 @@ const Formula = preload("res://scripts/formula_display.gd")
 const ContactorPicker = preload("res://scripts/contactor_picker.gd")
 const MinePanel = preload("res://scripts/mine_panel.gd")
 const MetallurgyPanel = preload("res://scripts/metallurgy_panel.gd")
+const WorksPanel = preload("res://scripts/works_panel.gd")
 ## Factory status codes from the regional view -> catalog keys (OPS1:
 ## "stopped" is a stop for lack of silver; paused/reassembling are the
 ## player's 「休止」 and the crew reassembled after 「再開」).
@@ -213,11 +214,18 @@ func refresh() -> void:
 			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_8") + ContactorPicker.design_text(conditions.absorber.get("contactor")), "NoteLabel", true))
 		if factory.get("operating_cost_per_day") != null:
 			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_9") % Bar.money(int(factory.get("operating_cost_per_day", 0))), "MonoLabel", true))
+	# MET1d-1: the logging camps, charcoal kilns and coke ovens of the region.
+	var works_read: Dictionary = SandboxWorkspace.session.call("works_in", RegionWorkspace.session, shown_region()) if SandboxWorkspace.active and SandboxWorkspace.session != null else {}
+	if not works_read.get("ok", false): works_read = {}
+	if selected_factory < 0 and factories.is_empty() and not works_read.get("works", []).is_empty():
+		selected_factory = int(works_read.works[0].works_id)
+	WorksPanel.add_works_rows(factory_rows, factory_details, works_read, selected_factory, select_factory, shown_region())
 	var lots: Array = state.get("warehouse", [])
 	# MINE1b: the main components a mine brought and goods from other regions
 	# wait in the same warehouse (items by their catalog names).
 	var stock: Array = ore_stock(SandboxWorkspace.session.call("mines_in", RegionWorkspace.session, shown_region()) if SandboxWorkspace.active and SandboxWorkspace.session != null else {})
-	if lots.is_empty() and stock.is_empty():
+	var works_store: Array = works_read.get("store", [])
+	if lots.is_empty() and stock.is_empty() and works_store.is_empty():
 		warehouse_rows.add_child(View.label(tr("regional_inventory.refresh.label_11"), "MutedLabel"))
 	else:
 		warehouse_rows.add_child(View.label(tr("regional_inventory.refresh.label_12"), "MutedLabel"))
@@ -252,9 +260,14 @@ func refresh() -> void:
 		warehouse_rows.add_child(ore_row)
 	# MET1c: whole-ore lots moved from a mine's yard (the cinder is above).
 	for lot: Dictionary in ore_lots(SandboxWorkspace.session.call("mines_in", RegionWorkspace.session, shown_region()) if SandboxWorkspace.active and SandboxWorkspace.session != null else {}):
-		var lot_row := View.label("%s  %s" % [MetallurgyPanel.lot_name("", lot.material), quantity(float(lot.kg))], "MonoLabel", true)
+		var lot_row := View.label("%s  %s" % [MetallurgyPanel.warehouse_lot_name(lot), quantity(float(lot.kg))], "MonoLabel", true)
 		lot_row.name = "WarehouseLot_" + str(lot.key).replace(":", "_")
 		warehouse_rows.add_child(lot_row)
+	# MET1d-1: wood, charcoal, coke, tar and ammonia liquor of the works.
+	for item: Dictionary in works_store:
+		var item_row := View.label("%s  %s" % [WorksPanel.item_name(str(item.item)), quantity(float(item.kg))], "MonoLabel", true)
+		item_row.name = "WarehouseWorks_" + str(item.item)
+		warehouse_rows.add_child(item_row)
 	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)

@@ -29,6 +29,7 @@ pub(crate) mod regions;
 pub(crate) mod research;
 pub(crate) mod salt;
 pub(crate) mod transport;
+pub(crate) mod works;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
