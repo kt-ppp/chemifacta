@@ -1053,6 +1053,9 @@ static func metallurgy_vessel(id: String) -> String:
 		"met-product": return str(TranslationServer.translate("metallurgy_panel.name.crucible"))
 		"met-residue": return str(TranslationServer.translate("metallurgy_panel.name.pack_residue"))
 		"met-coke": return str(TranslationServer.translate("metallurgy_panel.name.coke"))
+		# MET1d-1: the 500 ℃ assay's solid is semicoke, wood's is charcoal.
+		"met-semicoke": return str(TranslationServer.translate("metallurgy_panel.name.char"))
+		"met-woodchar": return str(TranslationServer.translate("metallurgy_panel.name.charcoal"))
 		"met-ammonia": return str(TranslationServer.translate("metallurgy_panel.vessel.ammonia"))
 		"met-hydrochloric-acid": return str(TranslationServer.translate("RUST_LAB_REAGENT_ACID"))
 		"met-wash-water": return str(TranslationServer.translate("RUST_LAB_REAGENT_WATER"))

@@ -44,9 +44,9 @@ fn planet() -> World {
     world
 }
 
-fn deposit(world: &World, mineral: Mineral) -> DepositId {
+fn deposit_in(world: &World, n: RegionNumber, mineral: Mineral) -> DepositId {
     world
-        .region(3)
+        .region(n)
         .unwrap()
         .region()
         .truth()
@@ -72,11 +72,24 @@ fn city(world: &World) -> NodeId {
 
 #[test]
 fn a_coal_mine_keeps_whole_ore_lots_with_the_measured_coal() {
+    // MET1d: region 3's coal is dug seam by seam now (met1d1_works); the
+    // single run-of-mine lot is region 1's (one seam).
+    const N: RegionNumber = 1;
     let e = ElementTable::builtin().unwrap();
     let mut world = planet();
-    let coal = deposit(&world, Mineral::Coal);
+    let fresh = world.config().generate_region(world.seed(), N).unwrap();
+    let knowledge = fully_surveyed_knowledge(&fresh).unwrap();
+    world
+        .with_region(N, |r, industry, _| {
+            for report in knowledge.reports() {
+                industry.apply_survey(r, report.clone())?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    let coal = deposit_in(&world, N, Mineral::Coal);
     let remaining = |w: &World| {
-        w.region(3)
+        w.region(N)
             .unwrap()
             .region()
             .truth()
@@ -89,9 +102,9 @@ fn a_coal_mine_keeps_whole_ore_lots_with_the_measured_coal() {
             .0
     };
     let before = remaining(&world);
-    let mine = world.build_mine(3, coal, 2_000_000).unwrap();
+    let mine = world.build_mine(N, coal, 2_000_000).unwrap();
     world
-        .with_region(3, |_, industry, _| {
+        .with_region(N, |_, industry, _| {
             industry.set_mine_output(mine, MineOutput::Lots)?;
             Ok(())
         })
@@ -99,7 +112,7 @@ fn a_coal_mine_keeps_whole_ore_lots_with_the_measured_coal() {
     for _ in 0..3 {
         world.advance_day().unwrap();
     }
-    let industry = world.region(3).unwrap().industry();
+    let industry = world.region(N).unwrap().industry();
     let mined = industry.mines()[&mine].mined_grams;
     assert!(mined > 0);
     assert_eq!(
@@ -114,7 +127,7 @@ fn a_coal_mine_keeps_whole_ore_lots_with_the_measured_coal() {
     // Nothing went to the depot as separated carbon.
     assert!(industry.depot().get(Material::FuelCarbon.cargo()).is_none());
     let analysis = world
-        .region(3)
+        .region(N)
         .unwrap()
         .region()
         .coal_analysis(coal, &e)
@@ -128,7 +141,7 @@ fn a_coal_mine_keeps_whole_ore_lots_with_the_measured_coal() {
     assert_eq!(loaded.save_json().unwrap(), bytes);
     // Issue a bench sample: it carbonizes in the 500 C assay.
     let sample = world
-        .with_region(3, |_, industry, _| Ok(industry.issue_mine_lot(mine, 50)?))
+        .with_region(N, |_, industry, _| Ok(industry.issue_mine_lot(mine, 50)?))
         .unwrap();
     assert!((sample.mass_kg(&e).unwrap() - 0.05).abs() < 1e-9);
     let program = RetortSettings {
@@ -143,14 +156,14 @@ fn a_coal_mine_keeps_whole_ore_lots_with_the_measured_coal() {
     // lot (the place changes, not the account); a second move mixes into
     // the same lot; the bench takes grams from it (they leave the account).
     let yard_ug = |w: &World| {
-        w.region(3)
+        w.region(N)
             .unwrap()
             .industry()
             .mine_yard(mine)
             .map_or(0, |y| y.stock.entries().values().map(|m| m.0).sum::<u128>())
     };
     let moved = world
-        .with_region(3, |_, industry, _| {
+        .with_region(N, |_, industry, _| {
             Ok(industry.move_mine_yard_to_depot(mine)?)
         })
         .unwrap();
@@ -160,11 +173,11 @@ fn a_coal_mine_keeps_whole_ore_lots_with_the_measured_coal() {
     let second = yard_ug(&world);
     assert!(second > 0, "the mine kept digging into its yard");
     world
-        .with_region(3, |_, industry, _| {
+        .with_region(N, |_, industry, _| {
             Ok(industry.move_mine_yard_to_depot(mine)?)
         })
         .unwrap();
-    let held = &world.region(3).unwrap().industry().depot_lots()[&mine];
+    let held = &world.region(N).unwrap().industry().depot_lots()[&mine];
     let held_ug: u128 = held.stock.entries().values().map(|m| m.0).sum();
     assert_eq!(held_ug, moved + second);
     assert!(
@@ -178,7 +191,7 @@ fn a_coal_mine_keeps_whole_ore_lots_with_the_measured_coal() {
         bytes
     );
     let bench = world
-        .with_region(3, |_, industry, _| {
+        .with_region(N, |_, industry, _| {
             Ok(industry.issue_depot_lot(mine, 25_500_000)?)
         })
         .unwrap();
@@ -186,7 +199,7 @@ fn a_coal_mine_keeps_whole_ore_lots_with_the_measured_coal() {
     assert!(world.conservation_audit().unwrap().balanced);
     assert!(
         world
-            .with_region(3, |_, industry, _| Ok(industry
+            .with_region(N, |_, industry, _| Ok(industry
                 .issue_depot_lot(mine, held_ug)
                 .is_err()))
             .unwrap(),
@@ -195,7 +208,7 @@ fn a_coal_mine_keeps_whole_ore_lots_with_the_measured_coal() {
     // An unknown mine is refused.
     assert!(
         world
-            .with_region(3, |_, industry, _| Ok(industry
+            .with_region(N, |_, industry, _| Ok(industry
                 .set_mine_output(mine + 1000, MineOutput::Lots)
                 .is_err()))
             .unwrap()

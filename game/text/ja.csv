@@ -2456,3 +2456,47 @@ research_notebook.color_name.silver_grey,銀灰色
 saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
+works.panel.heading,施設を建てる
+works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉を建てます。炭焼き窯とコークス炉は、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.name.logging_camp,伐採所
+works.name.charcoal_kiln,炭焼き窯
+works.name.coke_ovens,コークス炉
+works.error.no_forest,この地点には森林がありません。
+works.camp.rate,伐る量 %s t/日（乾いた木の量）
+works.camp.stock,森林の残り %s t
+works.camp.growth,年の成長 %s t
+works.reason.exhausted,この区画の木は伐り尽くしました。森林が戻るまで待つか、別の区画に移してください。
+works.kiln.temperature,最終の温度 %d ℃
+works.kiln.rate,1 日に焼く木の量 %s t
+works.kiln.charcoal,木炭 %s t/日
+works.kiln.wood,木 %s t/日
+works.kiln.yield,炭の収率 %.1f%%
+works.ovens.rate,1 日に乾留する原炭の量 %s t
+works.ovens.coke,コークス %s t/日
+works.ovens.coal,原炭 %s t/日
+works.ovens.tar,タール %s t/日
+works.ovens.liquor,アンモニア水 %s t/日
+works.ovens.gas,ガス %s m³/日（うち炉の加熱に %s m³、残りは燃やして捨てています）
+works.ovens.note,副産物は倉庫にたまります。まだ売り先がありません。
+works.ovens.dispose,副産物を処分する（%s 銀）
+works.reason.coal_out_of_range,この石炭は、コークス炉で計算できる範囲の外です（900 ℃ の試験のデータがありません）。
+works.item.wood,木材
+works.item.charcoal,木炭
+works.item.coke,コークス
+works.item.tar,タール
+works.item.liquor,アンモニア水
+works.seam.main,石炭（主層）
+works.seam.pyritic_bench,石炭（黄鉄鉱を含む層）
+metallurgy_panel.refusal.water_short,洗う水が足りません。
+works.result.built,%sを建てました（%s）。
+works.result.place,東 %s km・南 %s km
+works.result.rate_changed,次の日から新しい量で動かします。
+works.reason.no_wood,倉庫に木材がないため、止まっています。
+works.reason.no_coal,倉庫にコークスに向く石炭がないため、止まっています。
+works.error.not_land,この地点には建てられません（陸ではありません）。
+works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
+works.button.remove,撤去する
+works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉
+works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運ぶ日数と運賃はまだ数えていません。
+works.result.disposed,副産物を処分しました（%s 銀）。

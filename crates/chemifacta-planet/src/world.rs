@@ -23,7 +23,7 @@ use chemifacta_economy::{
 use chemifacta_environment::{Chemical, Micrograms, Stock};
 use chemifacta_logistics::{LogisticsState, NodeId};
 use chemifacta_process::soda::{SodaRoute, SodaSettings};
-use chemifacta_world::{Mineral, Region, RegionKind, Site, SiteId};
+use chemifacta_world::{Mineral, Position, Region, RegionKind, Site, SiteId};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
@@ -1097,6 +1097,90 @@ impl World {
     /// MINE1 「撤去」 of a mine.
     pub fn remove_mine(&mut self, number: RegionNumber, mine: u64) -> Result<()> {
         self.with_region(number, |_, industry, _| Ok(industry.remove_mine(mine)?))
+    }
+
+    /// MET1d-1 「施設を建てる」の見積り of a works in region `number`.
+    pub fn quote_works(
+        &self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::works::WorksKind,
+        position: Position,
+        grams_per_day: u64,
+        temperature_c: Option<u32>,
+    ) -> Result<chemifacta_economy::regional::works::WorksQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state.industry.quote_works(
+            &state.region,
+            &self.economy,
+            kind,
+            position,
+            grams_per_day,
+            temperature_c,
+        )?)
+    }
+    /// MET1d-1 「建設する」: build a works in region `number`.
+    pub fn build_works(
+        &mut self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::works::WorksKind,
+        position: Position,
+        grams_per_day: u64,
+        temperature_c: Option<u32>,
+    ) -> Result<u64> {
+        self.factory_allowed(number)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_works_in(
+                region,
+                kind,
+                position,
+                grams_per_day,
+                temperature_c,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// MET1d-1: change a works' daily amount; returns its first day.
+    pub fn set_works_rate(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        grams_per_day: u64,
+    ) -> Result<u64> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_works_rate(works, grams_per_day)?)
+        })
+    }
+    /// MET1d-1: a kiln's final temperature.
+    pub fn set_kiln_temperature(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        temperature_c: u32,
+    ) -> Result<()> {
+        self.with_region(number, |region, industry, _| {
+            Ok(industry.set_kiln_temperature(region, works, temperature_c)?)
+        })
+    }
+    /// MET1d-1 「休止」 of a works.
+    pub fn pause_works(&mut self, number: RegionNumber, works: u64) -> Result<()> {
+        self.with_region(number, |_, industry, _| Ok(industry.pause_works(works)?))
+    }
+    /// MET1d-1 「再開」 of a works: returns the first working day.
+    pub fn resume_works(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, _| Ok(industry.resume_works(works)?))
+    }
+    /// MET1d-1.1 「撤去する」 of a works (its construction cost is not
+    /// returned).
+    pub fn remove_works(&mut self, number: RegionNumber, works: u64) -> Result<()> {
+        self.with_region(number, |_, industry, _| Ok(industry.remove_works(works)?))
+    }
+    /// MET1d-1 「副産物を処分する」 in region `number`: returns the silver paid.
+    pub fn dispose_works_byproducts(&mut self, number: RegionNumber) -> Result<u64> {
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.dispose_works_byproducts(region, economy, ledger_region(number))?)
+        })
     }
 
     /// The W3 market settings of `number`'s city: the slot's provisional

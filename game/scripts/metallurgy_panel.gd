@@ -43,6 +43,8 @@ const REFUSALS := {
 	"order": "metallurgy_panel.refusal.order",
 	"ammonia_short": "metallurgy_panel.refusal.ammonia_short",
 	"input": "metallurgy_panel.refusal.input",
+	# MET1d-1 (MET1c's leftover): the wash water ran out.
+	"water_short": "metallurgy_panel.refusal.water_short",
 }
 ## Ledger material records -> lot names (met1c-screens.md ロットと材料の名前).
 const MATERIALS := {
@@ -63,6 +65,10 @@ const MATERIALS := {
 	"material.retort_gas": "metallurgy_panel.name.gas",
 	"material.crucible_product": "metallurgy_panel.name.crucible",
 }
+## MET1d-1 (decision Q1 A): region 3's coal seams kept apart in the warehouse.
+const SEAMS := {"main": "works.seam.main", "pyritic_bench": "works.seam.pyritic_bench"}
+## MET1d-1.1 (design 「追加 2」9): the works' items the bench may take.
+const WORKS_ITEMS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke"}
 ## Containers named by their role, whatever their material.
 const TAGS := {
 	"field": "metallurgy_panel.name.field_sample",
@@ -155,6 +161,17 @@ static func lot_name(tag: String, material: Variant) -> String:
 	if TAGS.has(tag): return str(TranslationServer.translate(TAGS[tag]))
 	var key := str(MATERIALS.get(str(material), ""))
 	return str(TranslationServer.translate(key)) if not key.is_empty() else ""
+
+
+## MET1d-1: the name of a warehouse lot (`warehouse_lots_in`): a coal seam's
+## lot by its seam (「石炭（主層）」), else by its material.
+static func warehouse_lot_name(lot: Dictionary) -> String:
+	var seam := str(lot.get("seam", ""))
+	if SEAMS.has(seam): return str(TranslationServer.translate(SEAMS[seam]))
+	# MET1d-1.1: the works' wood, charcoal and coke by their warehouse names.
+	var item := str(lot.get("item", ""))
+	if WORKS_ITEMS.has(item): return str(TranslationServer.translate(WORKS_ITEMS[item]))
+	return lot_name("", lot.get("material"))
 
 
 ## The sentence of a refused metallurgy or research command.
@@ -414,7 +431,7 @@ func _source_items() -> Array:
 		var stored: Dictionary = SandboxWorkspace.session.warehouse_lots_in(world, HOME_REGION)
 		for lot: Dictionary in stored.get("lots", []):
 			items.append({"kind": "warehouse", "key": str(lot.key), "kg": float(lot.kg),
-				"text": tr("metallurgy_panel.sample_warehouse") % [lot_name("", lot.material), _kg_text(float(lot.kg))]})
+				"text": tr("metallurgy_panel.sample_warehouse") % [warehouse_lot_name(lot), _kg_text(float(lot.kg))]})
 	var state: Dictionary = session.get_state()
 	var bench: Variant = state.get("bench")
 	if bench is Dictionary:

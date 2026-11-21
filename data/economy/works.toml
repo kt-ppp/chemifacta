@@ -1,0 +1,64 @@
+# MET1d-1 (docs/design/met1d-iron-industry.md, docs/process/MET1d-1.md):
+# logging camps, charcoal kilns and coke ovens. Rules, not saved state: every
+# works (old saves too) uses them. The crews and the construction costs take
+# the mines' form (data/economy/mines.toml) with provisional values: no
+# source was looked up for them in MET1d-1 (P = provisional, no source;
+# D = calculated from sourced values; S = from a source, as cited).
+schema_version = 1
+classification = "provisional"
+source = "Crews and construction: provisional (no source, MET1d-1). Kiln fuel share: provisional, from MET1b-2a section 6.2. Oven underfiring: US Bureau of Mines (1975), Energy Use Patterns in Metallurgical and Nonmetallic Mineral Processing, Table A-2 (by-product ovens), as converted in docs/process/MET1b-2a.md section 6.1 (the original table was not re-read in MET1d-1). Programs: USGS SIR 2004-5292 (wood, 1 h in a preheated furnace) and USBM Bulletin 510 (900 C, 13-inch BM-AGA)."
+limitations = "One labour rate and one construction cost per tonne of input a day for each works, any size. No transport between the forest, the works and the warehouse (no freight, no days). The laboratory and pilot yields are used at the works' scale as they are (the same wood or coal and the same temperature). Combustion is complete with stoichiometric air (no CO, NOx or soot). The wood is dry (no moisture)."
+
+# Daily input a works may be set to, at most (P: the mines' game limit).
+# Grams a day.
+max_grams_per_day = 500_000_000
+
+# Upkeep, per mille of the construction cost a year (P: the mines' 2 %).
+upkeep_per_mille_per_year = 20
+
+[logging_camp]
+# Tonnes of dry wood one person fells, cuts and stacks a day (P).
+t_per_person_day = 2.0
+# Construction per tonne of dry wood a day: tools, sheds and a track (P).
+plant_silver_per_t_per_day = 5000
+
+[charcoal_kiln]
+# Tonnes of wood one person sets, burns and draws a day (P).
+t_per_person_day = 2.0
+# Construction per tonne of wood a day: brick kilns (P).
+plant_silver_per_t_per_day = 20000
+
+[coke_ovens]
+# Tonnes of coal one person charges, burns and pushes a day (P).
+t_per_person_day = 2.5
+# Construction per tonne of coal a day: an oven battery with its condensers
+# for the tar and the ammonia liquor (P).
+plant_silver_per_t_per_day = 60000
+
+[kiln]
+# Share of the dry wood burned in the kiln for its heat (P, MET1b-2a 6.2):
+# the whole-kiln yield 0.25 on dry wood (burned wood included) against the
+# 0.30-0.33 of the charged wood alone gives 1 - 0.25/0.30..0.33 = 0.17-0.24;
+# the middle, 0.20, is used. The model's whole-kiln yield is then 0.8 x the
+# USGS laboratory yield (e.g. pine at 400 C: 0.8 x 0.225 = 0.18), below 0.25:
+# docs/process/MET1d-1.md.
+fuel_wood_fraction = 0.20
+# The program of the USGS 1-hour rows the yields belong to: a preheated
+# furnace (at least 10 K/min accepted; 20 K/min used), 60 min at the final
+# temperature; the reference charge (20 g, inside the 5-40 g of the source).
+heating_rate_k_per_min = 20.0
+hold_minutes = 60.0
+reference_charge_kg = 0.02
+
+[ovens]
+# Heat of the oven firing, GJ per tonne of coke (S: USBM 1975 Table A-2 via
+# MET1b-2a 6.1: coke-oven gas 4.05 GJ, about 217 m3, per tonne of coke). The
+# gas made is the B510 test's (Table 10, Btu per pound of coal); the share
+# burned to heat the ovens is this heat over the gas's.
+underfiring_gj_per_t_coke = 4.05
+# The B510 program (900 C wall, 6.6-9.7 h; accepted 6-10 h): 875 K at
+# 2.4306 K/min (6 h) and 120 min at 900 C, 8 h in all; reference charge 50 kg
+# (inside the 30-90 kg of the 13-inch retort).
+heating_rate_k_per_min = 2.430_555_6
+hold_minutes = 120.0
+reference_charge_kg = 50.0

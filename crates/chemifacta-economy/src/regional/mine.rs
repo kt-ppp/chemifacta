@@ -292,6 +292,46 @@ pub fn ore_lot(
         components,
     ))
 }
+/// MET1d (decision Q1 A): the dug coal of a deposit of several seams, seam
+/// by seam: the mass bookkeeping `raw` split by the seams' shares (the last
+/// seam takes the rounding) and each share as a lot of its seam's own
+/// analysis. Empty for other deposits (one lot of the run-of-mine analysis).
+pub fn seam_lots(
+    region: &Region,
+    deposit: DepositId,
+    mineral: Mineral,
+    raw: &Stock,
+) -> Result<Vec<(String, Stock, chemifacta_core::metallurgy::lot::Lot)>> {
+    use chemifacta_core::metallurgy::lot::Lot;
+    if mineral != Mineral::Coal {
+        return Ok(Vec::new());
+    }
+    let seams = region.coal_seams(deposit)?;
+    if seams.len() < 2 {
+        return Ok(Vec::new());
+    }
+    let elements = chemifacta_core::element::ElementTable::builtin().map_err(error)?;
+    let mut rest = raw.clone();
+    let mut out = Vec::new();
+    for (i, seam) in seams.iter().enumerate() {
+        let share = if i + 1 == seams.len() {
+            rest.clone()
+        } else {
+            let part = super::portion(raw, u128::from(seam.share_ppm), 1_000_000)?;
+            subtract(&mut rest, &part)?;
+            part
+        };
+        let kg = mass(&share)? as f64 / 1e9;
+        if kg <= 0.0 {
+            continue;
+        }
+        let a = seam.analysis(&elements)?;
+        let reported = a.carbon + a.hydrogen + a.oxygen + a.nitrogen + a.sulfur + a.ash;
+        let lot = Lot::coal(&a, kg / reported, &elements).map_err(error)?;
+        out.push((seam.seam.clone(), share, lot));
+    }
+    Ok(out)
+}
 /// The feed material (and freight cargo) of a mineral's principal
 /// component; None for minerals no process takes.
 pub fn mineral_material(mineral: Mineral) -> Option<Material> {
@@ -759,21 +799,75 @@ impl RegionalIndustry {
     /// the lot already there from the same mine. Returns the µg moved. Only
     /// the place changes: the regional account is the same.
     pub fn move_mine_yard_to_depot(&mut self, id: u64) -> Result<u128> {
-        let yard = self
-            .mine_yards
-            .remove(&id)
-            .ok_or_else(|| error("mine yard is empty"))?;
-        let moved = mass(&yard.stock)?;
-        let lot = match self.depot_lots.remove(&id) {
-            Some(mut held) => {
-                merge(&mut held.stock, &yard.stock)?;
-                held.lot = held.lot.merged(&yard.lot).map_err(error)?;
-                held
-            }
-            None => yard,
-        };
-        self.depot_lots.insert(id, lot);
+        let yard = self.mine_yards.remove(&id);
+        let seams = self.mine_seam_yards.remove(&id).unwrap_or_default();
+        ensure(yard.is_some() || !seams.is_empty(), "mine yard is empty")?;
+        let mut moved = 0u128;
+        if let Some(yard) = yard {
+            moved += mass(&yard.stock)?;
+            let lot = match self.depot_lots.remove(&id) {
+                Some(mut held) => {
+                    merge(&mut held.stock, &yard.stock)?;
+                    held.lot = held.lot.merged(&yard.lot).map_err(error)?;
+                    held
+                }
+                None => yard,
+            };
+            self.depot_lots.insert(id, lot);
+        }
+        // MET1d: each seam's lot joins the same seam's lot in the warehouse.
+        for (seam, yard) in seams {
+            moved += mass(&yard.stock)?;
+            let held = self.depot_seam_lots.entry(id).or_default();
+            let lot = match held.remove(&seam) {
+                Some(mut h) => {
+                    merge(&mut h.stock, &yard.stock)?;
+                    h.lot = h.lot.merged(&yard.lot).map_err(error)?;
+                    h
+                }
+                None => yard,
+            };
+            held.insert(seam, lot);
+        }
         Ok(moved)
+    }
+    /// MET1d: the seam lots in the regional warehouse, by mine id and seam.
+    pub fn depot_seam_lots(&self) -> &BTreeMap<u64, BTreeMap<String, MineYard>> {
+        &self.depot_seam_lots
+    }
+    /// MET1d: the seam lots kept at a mine's yard.
+    pub fn mine_seam_yard(&self, id: u64) -> Option<&BTreeMap<String, MineYard>> {
+        self.mine_seam_yards.get(&id)
+    }
+    /// MET1d: issue `take` µg of the warehouse lot of seam `seam` of mine
+    /// `id` (it leaves the regional account as an issued lot).
+    pub fn issue_depot_seam_lot(
+        &mut self,
+        id: u64,
+        seam: &str,
+        take: u128,
+    ) -> Result<chemifacta_core::metallurgy::lot::Lot> {
+        let held = self
+            .depot_seam_lots
+            .get(&id)
+            .and_then(|m| m.get(seam))
+            .ok_or_else(|| error("no such warehouse lot"))?
+            .clone();
+        let (lot, rest) = issue_part(&held, take)?;
+        merge(&mut self.lots_issued, &lot.0)?;
+        let seams = self.depot_seam_lots.get_mut(&id).expect("held seam lots");
+        match rest {
+            Some(rest) => {
+                seams.insert(seam.to_owned(), rest);
+            }
+            None => {
+                seams.remove(seam);
+                if seams.is_empty() {
+                    self.depot_seam_lots.remove(&id);
+                }
+            }
+        }
+        Ok(lot.1)
     }
     /// MET1c: issue `take` µg of the warehouse lot of mine `id` as a
     /// composition-preserving lot (it leaves the regional account as an
@@ -1029,7 +1123,14 @@ impl RegionalIndustry {
         if mine.output == MineOutput::Lots {
             // The whole ore stays at the mine yard: no separation, no
             // residue, no freight (the new processes take it there).
-            let lot = ore_lot(region, mine.deposit, mine.mineral, &ore)?;
+            // MET1d (decision Q1 A): a coal deposit of several seams is dug
+            // seam by seam, each seam's share kept as its own lot.
+            let seams = seam_lots(region, mine.deposit, mine.mineral, &raw)?;
+            let lot = if seams.is_empty() {
+                Some(ore_lot(region, mine.deposit, mine.mineral, &ore)?)
+            } else {
+                None
+            };
             return Ok(Ok(Dug {
                 world,
                 ore,
@@ -1040,7 +1141,8 @@ impl RegionalIndustry {
                 shipment: None,
                 freight: 0,
                 cargo: mine.material()?.cargo().into(),
-                yard: Some(lot),
+                yard: lot,
+                yard_seams: seams,
             }));
         }
         let formula = Chemical::new(substance.formula(), Phase::Solid)?;
@@ -1092,6 +1194,7 @@ impl RegionalIndustry {
             freight,
             cargo: material.cargo().into(),
             yard: None,
+            yard_seams: Vec::new(),
         }))
     }
     fn commit_dig(
@@ -1118,6 +1221,25 @@ impl RegionalIndustry {
                 dug.residue,
                 day,
             )?);
+        }
+        if !dug.yard_seams.is_empty() {
+            let held = self.mine_seam_yards.entry(mine.id).or_default();
+            for (seam, stock, lot) in dug.yard_seams {
+                let yard = match held.remove(&seam) {
+                    Some(mut y) => {
+                        merge(&mut y.stock, &stock)?;
+                        y.lot = y.lot.merged(&lot).map_err(error)?;
+                        y
+                    }
+                    None => MineYard { stock, lot },
+                };
+                held.insert(seam, yard);
+            }
+            mine.mined_grams = mine
+                .mined_grams
+                .checked_add(dug.ore_grams)
+                .ok_or_else(|| error("mined overflow"))?;
+            return Ok(());
         }
         if let Some(lot) = dug.yard {
             let yard = match self.mine_yards.remove(&mine.id) {
@@ -1242,6 +1364,13 @@ impl RegionalIndustry {
             ensure(*id > MINE_ID_BASE && mass(&y.stock)? > 0, "mine yard")?;
             y.lot.validate(&elements).map_err(error)?;
         }
+        for (id, seams) in self.mine_seam_yards.iter().chain(&self.depot_seam_lots) {
+            ensure(*id > MINE_ID_BASE && !seams.is_empty(), "mine seam yard")?;
+            for y in seams.values() {
+                ensure(mass(&y.stock)? > 0, "mine seam yard")?;
+                y.lot.validate(&elements).map_err(error)?;
+            }
+        }
         for (id, t) in &self.mine_transit {
             let shipment = self
                 .logistics
@@ -1258,6 +1387,29 @@ impl RegionalIndustry {
         Ok(())
     }
 }
+/// `take` µg of a held lot: (the issued mass bookkeeping and lot, the rest
+/// or None when nothing is left). Proportional in both views.
+#[allow(clippy::type_complexity)] // The two views of one lot and its rest.
+pub(super) fn issue_part(
+    held: &MineYard,
+    take: u128,
+) -> Result<(
+    (Stock, chemifacta_core::metallurgy::lot::Lot),
+    Option<MineYard>,
+)> {
+    let total = mass(&held.stock)?;
+    ensure(take > 0 && take <= total, "issue exceeds the warehouse lot")?;
+    let portion = super::portion(&held.stock, take, total)?;
+    let fraction = mass(&portion)? as f64 / total as f64;
+    let (lot, rest_lot) = held.lot.split(fraction).map_err(error)?;
+    let mut rest = held.stock.clone();
+    subtract(&mut rest, &portion)?;
+    let rest = (mass(&rest)? > 0).then_some(MineYard {
+        stock: rest,
+        lot: rest_lot,
+    });
+    Ok(((portion, lot), rest))
+}
 /// One day's digging prepared on copies (`dig`), committed by `commit_dig`.
 pub(super) struct Dug {
     world: Region,
@@ -1271,4 +1423,7 @@ pub(super) struct Dug {
     cargo: String,
     /// MET1b-2: the whole ore kept as a composition-preserving lot.
     yard: Option<chemifacta_core::metallurgy::lot::Lot>,
+    /// MET1d: the ore of a deposit of several coal seams, seam by seam
+    /// (seam code, mass bookkeeping, lot).
+    yard_seams: Vec<(String, Stock, chemifacta_core::metallurgy::lot::Lot)>,
 }

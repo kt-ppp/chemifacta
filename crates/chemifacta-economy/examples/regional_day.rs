@@ -64,6 +64,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &mut economy,
         )?;
     }
+    let works = std::env::var_os("REGIONAL_DAY_WORKS").is_some();
+    if works {
+        use chemifacta_economy::regional::works::WorksKind;
+        let cell = region
+            .forest_cells()?
+            .into_iter()
+            .max_by_key(|c| (c.capacity_g, c.cell))
+            .ok_or("forest")?
+            .cell;
+        let at = region
+            .truth()
+            .terrain()
+            .position(cell)
+            .ok_or("forest cell")?;
+        for (kind, grams, temperature) in [
+            (WorksKind::LoggingCamp, 2_000_000, None),
+            (WorksKind::CharcoalKiln, 1_000_000, Some(400)),
+            (WorksKind::CokeOvens, 1_000_000, None),
+        ] {
+            engine.build_works_in(
+                &region,
+                kind,
+                at,
+                grams,
+                temperature,
+                &mut economy,
+                chemifacta_economy::LedgerRegion::HOME,
+            )?;
+        }
+    }
     let build_ms = build_started.elapsed().as_secs_f64() * 1000.0;
     for _ in 0..3 {
         engine.advance_day(&mut region, &mut economy)?;
@@ -115,7 +145,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!(
         "BAL2_PERF_JSON={}",
-        serde_json::json!({"platform":format!("{} {}",std::env::consts::OS,std::env::consts::ARCH),"factories":count,"capacity_factor":if count>1 {0.1}else{1.0},"terrain_side":region.truth().terrain().side(),"warmup_days":3,"measured_days":days,"produced_factory_days":produced,"mean_ms":mean,"build_ms":build_ms,"resolved_days":resolved_days,"resolve_day_ms":if resolved_days > 0 {resolve_ms / resolved_days as f64} else {0.0},"steady_day_ms":steady_ms / (f64::from(days) - resolved_days as f64).max(1.0),"recovery":recovery.as_deref().unwrap_or("scalar"),"conservation_balanced":balanced})
+        serde_json::json!({"platform":format!("{} {}",std::env::consts::OS,std::env::consts::ARCH),"factories":count,"capacity_factor":if count>1 {0.1}else{1.0},"terrain_side":region.truth().terrain().side(),"warmup_days":3,"measured_days":days,"produced_factory_days":produced,"mean_ms":mean,"build_ms":build_ms,"resolved_days":resolved_days,"resolve_day_ms":if resolved_days > 0 {resolve_ms / resolved_days as f64} else {0.0},"steady_day_ms":steady_ms / (f64::from(days) - resolved_days as f64).max(1.0),"recovery":recovery.as_deref().unwrap_or("scalar"),"works":works,"works_balanced":engine.works_audit()?.balanced,"conservation_balanced":balanced})
     );
     if let Some(dir) = args.get(2) {
         std::fs::create_dir_all(dir)?;
@@ -137,6 +167,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "stopped factories cannot count as a fast benchmark"
     );
     assert!(balanced);
+    assert!(engine.works_audit()?.balanced);
     Ok(())
 }
 

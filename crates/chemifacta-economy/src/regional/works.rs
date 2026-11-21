@@ -1,0 +1,1514 @@
+//! MET1d-1 (docs/design/met1d-iron-industry.md decisions 1, 2 and 6;
+//! docs/process/MET1d-1.md): the works that turn forests and coal into the
+//! fuels of ironmaking. A **logging camp** cuts dry wood from the forest of
+//! one terrain cell (MET1b-2 forests) and puts it in the regional warehouse
+//! as a composition-preserving lot of the cell's wood (USGS SIR 2004-5292). A
+//! **charcoal kiln** takes wood from the warehouse, burns a share of it for
+//! its heat [provisional] and carbonizes the rest by the USGS wood branch
+//! (the laboratory yields used as they are [simplification]). A **coke
+//! oven** battery takes warehouse coal whose analysis is a B510 pilot coal
+//! and carbonizes it by the 900 C pilot branch (the pilot yields used as they
+//! are [simplification]); its gas heats the ovens (USBM 1975 underfiring)
+//! and the rest is burned [coordinator's decision Q4]. Byproducts (tar,
+//! ammonia liquor) stay in the warehouse until the player disposes of them.
+//!
+//! Works follow the OPS1 rules of the mines (upkeep every day, wages while
+//! working or reassembling, pause, resume after the crew is reassembled). The
+//! values are in data/economy/works.toml [provisional].
+//!
+//! Accounts. The products are lots (element amounts and unresolved ash), so
+//! the works keep an element account of their own: what entered (wood cut,
+//! coal taken from the warehouse, air) equals what is held (the warehouse
+//! lots), released as lots (wood volatiles, the unrecovered loss of the coke
+//! test, ash, disposed tar: recorded with their composition, place and days,
+//! but not taken by the environment's dispersion and deposition models
+//! [simplification, decision Q5]) and emitted into the environment (the
+//! definite chemicals: combustion gases, disposed ammonia liquor). The
+//! regional mass account counts the works' emissions into the environment as
+//! a boundary input (their mass came from the forest and from lots that had
+//! already left the regional account as issued lots).
+use super::{
+    Chemical, LedgerCategory, OperationSettings, Phase, Position, RegionalError, RegionalIndustry,
+    Result, Stock, bundled_costs, charge_value, ensure, error, kg_stock, mass, merge,
+    mine::MineYard,
+};
+use chemifacta_core::{
+    element::ElementTable,
+    formula::Formula,
+    metallurgy::{
+        carbonization::{self, AIR_OXYGEN_FRACTION, PilotEntry},
+        lot::{Component, Lot, WOOD_ASH_RECORD, WoodAnalysis},
+        retort::{Carbonization, RetortSettings, SAMPLE_TOLERANCE},
+    },
+};
+use chemifacta_world::{Cell, Grams, Region};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::BTreeMap,
+    sync::{Mutex, OnceLock},
+};
+
+/// Works ids live apart from factory and mine ids (environmental releases
+/// are keyed by id).
+pub const WORKS_ID_BASE: u64 = 3_000_000_000;
+/// Warehouse items of the works (keys of `works_store`), in screen order.
+pub const WOOD: &str = "wood";
+pub const CHARCOAL: &str = "charcoal";
+pub const COKE: &str = "coke";
+pub const TAR: &str = "tar";
+pub const LIQUOR: &str = "ammonia_liquor";
+pub const ITEMS: [&str; 5] = [WOOD, CHARCOAL, COKE, TAR, LIQUOR];
+/// Items the metallurgy bench may take from the warehouse (design 「追加 2」9).
+pub const BENCH_ITEMS: [&str; 3] = [WOOD, CHARCOAL, COKE];
+/// The byproducts the player disposes of (「副産物を処分する」).
+pub const BYPRODUCTS: [&str; 2] = [TAR, LIQUOR];
+/// Ideal-gas molar volume at 0 C and 1 atm, m3/mol (R x 273.15 K /
+/// 101,325 Pa), for the gas line of the coke ovens.
+pub const MOLAR_VOLUME_M3: f64 = carbonization::MOLAR_GAS_CONSTANT * 273.15 / 101_325.0;
+/// 1 Btu/lb (International Table) in J/kg.
+const BTU_PER_LB_J_PER_KG: f64 = 2326.0;
+/// Ambient pressure of the kilns and ovens.
+const AMBIENT_PA: f64 = 101_325.0;
+/// Relative tolerance of the element account (f64 lots; the emitted
+/// chemicals are counted from their integer micrograms).
+const ACCOUNT_TOLERANCE: f64 = 1e-9;
+
+/// Element amounts, mol, by symbol.
+type ElementMol = BTreeMap<String, f64>;
+/// A warehouse coal lot: its mine and, for a seam lot, its seam.
+type CoalLotKey = (u64, Option<String>);
+
+fn elements() -> Result<&'static ElementTable> {
+    static TABLE: OnceLock<std::result::Result<ElementTable, String>> = OnceLock::new();
+    TABLE
+        .get_or_init(|| ElementTable::builtin().map_err(|e| e.to_string()))
+        .as_ref()
+        .map_err(|e| error(e.clone()))
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorksSettings {
+    pub schema_version: u32,
+    pub classification: String,
+    pub source: String,
+    pub limitations: String,
+    /// Largest daily rate of any works, g (a game limit, as the mines').
+    pub max_grams_per_day: u64,
+    pub upkeep_per_mille_per_year: u64,
+    pub logging_camp: KindSettings,
+    pub charcoal_kiln: KindSettings,
+    pub coke_ovens: KindSettings,
+    pub kiln: KilnSettings,
+    pub ovens: OvenSettings,
+}
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KindSettings {
+    /// Tonnes of the works' input one person handles a day (dry wood cut,
+    /// wood burned in the kilns, coal charged to the ovens).
+    pub t_per_person_day: f64,
+    /// Construction per tonne of input a day.
+    pub plant_silver_per_t_per_day: u64,
+}
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KilnSettings {
+    /// Share of the dry wood burned in the kiln for its heat.
+    pub fuel_wood_fraction: f64,
+    /// The laboratory program the USGS yields belong to (preheated
+    /// furnace, one hour) and its reference charge, kg.
+    pub heating_rate_k_per_min: f64,
+    pub hold_minutes: f64,
+    pub reference_charge_kg: f64,
+}
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OvenSettings {
+    /// Heat of the oven firing per tonne of coke, GJ (gross).
+    pub underfiring_gj_per_t_coke: f64,
+    /// The B510 pilot program (900 C, 6-10 h) and reference charge, kg.
+    pub heating_rate_k_per_min: f64,
+    pub hold_minutes: f64,
+    pub reference_charge_kg: f64,
+}
+impl WorksSettings {
+    pub fn from_toml(text: &str) -> Result<Self> {
+        let settings: Self = toml::from_str(text).map_err(error)?;
+        settings.validate()?;
+        Ok(settings)
+    }
+    pub fn bundled() -> Result<&'static Self> {
+        static SETTINGS: OnceLock<std::result::Result<WorksSettings, String>> = OnceLock::new();
+        SETTINGS
+            .get_or_init(|| {
+                Self::from_toml(include_str!("../../../../data/economy/works.toml"))
+                    .map_err(|e| e.to_string())
+            })
+            .as_ref()
+            .map_err(|e| error(e.clone()))
+    }
+    pub fn validate(&self) -> Result<()> {
+        let positive = |x: f64| x.is_finite() && x > 0.0;
+        ensure(
+            self.schema_version == 1
+                && self.classification == "provisional"
+                && !self.source.trim().is_empty()
+                && !self.limitations.trim().is_empty()
+                && (1..=10_000_000_000).contains(&self.max_grams_per_day)
+                && self.upkeep_per_mille_per_year <= 1000
+                && [&self.logging_camp, &self.charcoal_kiln, &self.coke_ovens]
+                    .iter()
+                    .all(|k| positive(k.t_per_person_day))
+                && (0.0..1.0).contains(&self.kiln.fuel_wood_fraction)
+                && positive(self.kiln.heating_rate_k_per_min)
+                && positive(self.kiln.reference_charge_kg)
+                && self.kiln.hold_minutes >= 0.0
+                && positive(self.ovens.underfiring_gj_per_t_coke)
+                && positive(self.ovens.heating_rate_k_per_min)
+                && positive(self.ovens.reference_charge_kg)
+                && self.ovens.hold_minutes >= 0.0,
+            "invalid works settings",
+        )
+    }
+    pub fn kind(&self, kind: WorksKind) -> &KindSettings {
+        match kind {
+            WorksKind::LoggingCamp => &self.logging_camp,
+            WorksKind::CharcoalKiln => &self.charcoal_kiln,
+            WorksKind::CokeOvens => &self.coke_ovens,
+        }
+    }
+    /// The crew of a works handling `grams_per_day`: whole persons, at least
+    /// one.
+    pub fn crew(&self, kind: WorksKind, grams_per_day: u64) -> Result<u64> {
+        let crew = (grams_per_day as f64 / 1e6 / self.kind(kind).t_per_person_day)
+            .ceil()
+            .max(1.0);
+        ensure(crew.is_finite() && crew < 1e12, "works crew overflow")?;
+        Ok(crew as u64)
+    }
+    pub fn construction_silver(&self, kind: WorksKind, grams_per_day: u64) -> Result<u64> {
+        let plant = u128::from(grams_per_day)
+            * u128::from(self.kind(kind).plant_silver_per_t_per_day)
+            / 1_000_000;
+        u64::try_from(plant).map_err(error)
+    }
+    pub fn upkeep_per_day(&self, construction_silver: u64) -> Result<u64> {
+        let days = OperationSettings::bundled()?.days_per_year;
+        let year = u128::from(construction_silver) * u128::from(self.upkeep_per_mille_per_year);
+        Ok((year / (1000 * u128::from(days))) as u64)
+    }
+    fn kiln_program(&self, final_c: u32) -> RetortSettings {
+        RetortSettings {
+            heating_rate_k_per_min: self.kiln.heating_rate_k_per_min,
+            final_temperature_k: f64::from(final_c) + 273.15,
+            hold_minutes: self.kiln.hold_minutes,
+            pressure_pa: AMBIENT_PA,
+        }
+    }
+    fn oven_program(&self) -> Result<RetortSettings> {
+        Ok(RetortSettings {
+            heating_rate_k_per_min: self.ovens.heating_rate_k_per_min,
+            final_temperature_k: carbonization::pilot().map_err(error)?.wall_temperature_k,
+            hold_minutes: self.ovens.hold_minutes,
+            pressure_pa: AMBIENT_PA,
+        })
+    }
+}
+
+/// What a works does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorksKind {
+    /// 「伐採所」
+    LoggingCamp,
+    /// 「炭焼き窯」
+    CharcoalKiln,
+    /// 「コークス炉」
+    CokeOvens,
+}
+impl WorksKind {
+    pub const ALL: [Self; 3] = [Self::LoggingCamp, Self::CharcoalKiln, Self::CokeOvens];
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::LoggingCamp => "logging_camp",
+            Self::CharcoalKiln => "charcoal_kiln",
+            Self::CokeOvens => "coke_ovens",
+        }
+    }
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|k| k.code() == code)
+    }
+}
+/// Why a works did not work on its last day.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorksReason {
+    /// 「この区画の木は伐り尽くしました。…」: the cell holds less than one
+    /// day's cut.
+    Exhausted,
+    /// No wood (kiln) or coal (ovens) in the warehouse.
+    NoMaterial,
+    /// 「この石炭は、コークス炉で計算できる範囲の外です（…）。」: the
+    /// warehouse coal has no 900 C pilot test.
+    CoalOutOfRange,
+    /// The silver left today did not cover the day's wages.
+    OperatingFunds,
+}
+impl WorksReason {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Exhausted => "exhausted",
+            Self::NoMaterial => "no_material",
+            Self::CoalOutOfRange => "coal_out_of_range",
+            Self::OperatingFunds => "operating_funds",
+        }
+    }
+}
+/// The state shown for a works (OPS1's states).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorksStatus {
+    Running,
+    Paused,
+    Reassembling,
+    Stopped(WorksReason),
+}
+impl WorksStatus {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Running => "running",
+            Self::Paused => "paused",
+            Self::Reassembling => "reassembling",
+            Self::Stopped(WorksReason::OperatingFunds) => "stopped_funds",
+            Self::Stopped(_) => "stopped",
+        }
+    }
+}
+/// A rate change waiting for the crew to be re-formed (as the mines').
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorksRateChange {
+    pub grams_per_day: u64,
+    pub crew_count: u64,
+    pub from_day: u64,
+}
+/// What a works made on its last working day (for the screen; kg, m3).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorksRecord {
+    pub day: u64,
+    /// Dry wood cut, wood burned or coal charged, kg.
+    pub input_kg: f64,
+    /// Warehouse items made, kg.
+    pub outputs_kg: BTreeMap<String, f64>,
+    /// Coke ovens: the gas made and the part burned to heat the ovens (0 C,
+    /// 1 atm); the rest is burned to waste.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gas_m3: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heating_gas_m3: Option<f64>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Works {
+    pub id: u64,
+    pub kind: WorksKind,
+    pub position: Position,
+    /// A logging camp's forest cell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cell: Option<Cell>,
+    /// Dry wood cut, wood burned or coal charged a day, g.
+    pub grams_per_day: u64,
+    /// A kiln's final temperature, C (a temperature of the USGS table).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temperature_c: Option<u32>,
+    pub crew_count: u64,
+    pub construction_silver: u64,
+    pub start_day: u64,
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crew_ready_day: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate_change: Option<WorksRateChange>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<WorksReason>,
+    /// Input handled so far, g.
+    pub processed_grams: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last: Option<WorksRecord>,
+}
+impl Works {
+    pub fn status(&self, today: u64) -> WorksStatus {
+        if !self.enabled {
+            WorksStatus::Paused
+        } else if self.crew_ready_day.is_some_and(|d| today < d) {
+            WorksStatus::Reassembling
+        } else if let Some(reason) = self.reason {
+            WorksStatus::Stopped(reason)
+        } else {
+            WorksStatus::Running
+        }
+    }
+}
+/// Where a released lot went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReleaseTo {
+    Air,
+    Land,
+}
+/// A lot released by the works, with its composition, place and days
+/// (decision Q5): `works` is the releasing works, or 0 for the warehouse's
+/// disposals.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReleasedLot {
+    pub works: u64,
+    pub port: String,
+    pub release: ReleaseTo,
+    pub position: Position,
+    pub lot: Lot,
+    pub first_day: u64,
+    pub last_day: u64,
+}
+/// Element amounts (mol) and unresolved materials (kg).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tally {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub element_mol: BTreeMap<String, f64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub unresolved_kg: BTreeMap<String, f64>,
+}
+impl Tally {
+    pub fn is_empty(&self) -> bool {
+        self.element_mol.is_empty() && self.unresolved_kg.is_empty()
+    }
+    pub fn add_lot(&mut self, lot: &Lot) -> Result<()> {
+        for (e, n) in lot.element_mol(elements()?).map_err(error)? {
+            *self.element_mol.entry(e).or_default() += n;
+        }
+        for (r, kg) in lot.unresolved_kg() {
+            *self.unresolved_kg.entry(r).or_default() += kg;
+        }
+        Ok(())
+    }
+    fn add_elements(&mut self, mol: &BTreeMap<String, f64>) {
+        for (e, n) in mol {
+            *self.element_mol.entry(e.clone()).or_default() += n;
+        }
+    }
+    /// The elements of an integer environmental stock.
+    pub fn add_stock(&mut self, stock: &Stock) -> Result<()> {
+        let e = elements()?;
+        for (c, m) in stock.entries() {
+            let f = Formula::parse(c.formula(), e).map_err(error)?;
+            let kg_per_mol = f.molar_mass(e).map_err(error)?.0;
+            let mol = m.0 as f64 / 1e9 / kg_per_mol;
+            for (el, a) in f.composition() {
+                *self.element_mol.entry(el.clone()).or_default() += f64::from(*a) * mol;
+            }
+        }
+        Ok(())
+    }
+    fn plus(&self, other: &Self) -> Self {
+        let mut out = self.clone();
+        out.add_elements(&other.element_mol);
+        for (r, kg) in &other.unresolved_kg {
+            *out.unresolved_kg.entry(r.clone()).or_default() += kg;
+        }
+        out
+    }
+}
+/// The works' element account (see the module notes).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorksAccount {
+    /// Dry wood the camps cut, g (the forest's `wood_harvested_g` side).
+    pub wood_cut_g: u64,
+    /// Wood cut, coal taken from the warehouse and air drawn in.
+    pub inputs: Tally,
+    /// Definite chemicals released into the environment (or waiting to be,
+    /// in `works_pending`), from their integer micrograms.
+    pub emitted: Tally,
+    /// MET1d-1.1: lots issued to the metallurgy bench (wood, charcoal,
+    /// coke). Omitted when empty.
+    #[serde(default, skip_serializing_if = "Tally::is_empty")]
+    pub issued: Tally,
+}
+impl WorksAccount {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+/// A release into the environment waiting for the next staged day (the
+/// player's disposal of the ammonia liquor).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PendingRelease {
+    pub works: u64,
+    pub port: String,
+    pub position: Position,
+    pub stock: Stock,
+}
+/// The works' element audit.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorksAudit {
+    pub inputs: Tally,
+    pub held: Tally,
+    pub released: Tally,
+    pub emitted: Tally,
+    /// Largest |inputs - outputs| / max(inputs, 1e-9) over the elements and
+    /// unresolved materials.
+    pub max_relative_error: f64,
+    pub balanced: bool,
+}
+/// Why a works cannot be built or changed (codes for the screen).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorksRefusal {
+    /// 「この地点には森林がありません。」 (a logging camp).
+    NoForest,
+    /// The point is not on the region's land.
+    NotLand,
+    InvalidRate,
+    /// A kiln temperature outside the USGS table.
+    InvalidTemperature,
+    UnknownWorks,
+    /// Nothing to dispose of.
+    NoByproducts,
+}
+impl WorksRefusal {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::NoForest => "no_forest",
+            Self::NotLand => "not_land",
+            Self::InvalidRate => "invalid_rate",
+            Self::InvalidTemperature => "invalid_temperature",
+            Self::UnknownWorks => "unknown_works",
+            Self::NoByproducts => "no_byproducts",
+        }
+    }
+}
+fn refusal(r: WorksRefusal) -> RegionalError {
+    RegionalError::Works(r)
+}
+/// The estimate shown before a works is built (the mines' quote lines).
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorksQuote {
+    pub kind: WorksKind,
+    pub position: Position,
+    pub cell: Option<Cell>,
+    pub grams_per_day: u64,
+    pub temperature_c: Option<u32>,
+    pub construction_silver: u64,
+    pub crew_count: u64,
+    pub wages_per_day: u64,
+    pub upkeep_per_day: u64,
+}
+impl WorksQuote {
+    /// 「1 日の費用 … 銀」.
+    pub fn daily_silver(&self) -> u64 {
+        self.wages_per_day.saturating_add(self.upkeep_per_day)
+    }
+}
+
+/// The kiln temperatures of a wood (the USGS 1-hour rows), C.
+pub fn kiln_temperatures(wood_sample: &str) -> Result<Vec<u32>> {
+    Ok(carbonization::wood_data()
+        .map_err(error)?
+        .chars
+        .iter()
+        .filter(|c| c.wood == wood_sample)
+        .map(|c| c.temperature_c.round() as u32)
+        .collect())
+}
+
+/// The usable B510 pilot coal whose analysis a lot carries, if any.
+pub fn pilot_entry_for(lot: &Lot) -> Result<Option<&'static PilotEntry>> {
+    let Some(a) = lot.coal_analysis.as_ref() else {
+        return Ok(None);
+    };
+    Ok(carbonization::pilot()
+        .map_err(error)?
+        .entries
+        .iter()
+        .find(|e| e.usable && e.analysis().matches(a, SAMPLE_TOLERANCE)))
+}
+
+/// Reference carbonizations, computed once per program (deterministic).
+fn reference(key: String, f: impl FnOnce() -> Result<Carbonization>) -> Result<Carbonization> {
+    static CACHE: OnceLock<Mutex<BTreeMap<String, Carbonization>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(BTreeMap::new()));
+    if let Some(hit) = cache.lock().map_err(error)?.get(&key) {
+        return Ok(hit.clone());
+    }
+    let value = f()?;
+    cache.lock().map_err(error)?.insert(key, value.clone());
+    Ok(value)
+}
+
+/// The kiln's laboratory carbonization of 1 reference charge of `wood`.
+fn kiln_reference(
+    settings: &WorksSettings,
+    wood: &WoodAnalysis,
+    final_c: u32,
+) -> Result<(Lot, Carbonization)> {
+    let e = elements()?;
+    let charge = Lot::wood(wood, settings.kiln.reference_charge_kg, e).map_err(error)?;
+    let program = settings.kiln_program(final_c);
+    let result = reference(format!("wood:{}:{final_c}", wood.sample), || {
+        carbonization::carbonize_wood(&charge, &program, e).map_err(error)
+    })?;
+    Ok((charge, result))
+}
+
+/// The ovens' pilot carbonization of 1 reference charge of `entry`'s coal.
+fn oven_reference(settings: &WorksSettings, entry: &PilotEntry) -> Result<(Lot, Carbonization)> {
+    let e = elements()?;
+    let charge =
+        Lot::coal(&entry.analysis(), settings.ovens.reference_charge_kg, e).map_err(error)?;
+    let program = settings.oven_program()?;
+    let result = reference(format!("pilot:{}", entry.sample), || {
+        carbonization::carbonize_pilot(&charge, &program, e).map_err(error)
+    })?;
+    Ok((charge, result))
+}
+
+/// Complete combustion of element amounts with dry air [simplification:
+/// stoichiometric air, C to CO2, H to H2O, S to SO2, N to N2; no CO, NOx or
+/// soot]: (the flue gas chemicals in kg, the air's element mol).
+fn combustion(mol: &BTreeMap<String, f64>) -> Result<(Vec<(Chemical, f64)>, ElementMol)> {
+    let get = |e: &str| mol.get(e).copied().unwrap_or(0.0).max(0.0);
+    ensure(
+        mol.keys()
+            .all(|e| matches!(e.as_str(), "C" | "H" | "O" | "N" | "S")),
+        "combustion of an element other than C, H, O, N, S",
+    )?;
+    let (c, h, o, n, s) = (get("C"), get("H"), get("O"), get("N"), get("S"));
+    let o2 = c + h / 4.0 + s - o / 2.0;
+    let (air_o2, excess_o2) = if o2 >= 0.0 { (o2, 0.0) } else { (0.0, -o2) };
+    let air_n2 = air_o2 * (1.0 - AIR_OXYGEN_FRACTION) / AIR_OXYGEN_FRACTION;
+    let e = elements()?;
+    let kg = |f: &str, n: f64| -> Result<f64> {
+        Ok(n * Formula::parse(f, e)
+            .map_err(error)?
+            .molar_mass(e)
+            .map_err(error)?
+            .0)
+    };
+    let mut flue = Vec::new();
+    for (f, n) in [
+        ("CO2", c),
+        ("H2O", h / 2.0),
+        ("SO2", s),
+        ("N2", n / 2.0 + air_n2),
+        ("O2", excess_o2),
+    ] {
+        if n > 0.0 {
+            flue.push((Chemical::new(f, Phase::Gas)?, kg(f, n)?));
+        }
+    }
+    let air: BTreeMap<String, f64> = [
+        ("O".to_owned(), 2.0 * air_o2),
+        ("N".to_owned(), 2.0 * air_n2),
+    ]
+    .into_iter()
+    .filter(|(_, n)| *n > 0.0)
+    .collect();
+    Ok((flue, air))
+}
+
+/// The organic element mol of a lot (matrices and chemicals; no ash).
+fn lot_elements(lot: &Lot) -> Result<BTreeMap<String, f64>> {
+    lot.element_mol(elements()?).map_err(error)
+}
+
+/// A lot with only its unresolved materials (ash).
+fn ash_of(lot: &Lot, material: &str) -> Lot {
+    Lot::new(
+        material,
+        &lot.origin,
+        lot.components
+            .iter()
+            .filter(|c| matches!(c, Component::Unresolved { mass_kg, .. } if *mass_kg > 0.0))
+            .cloned()
+            .collect(),
+    )
+}
+
+/// The definite chemicals of a lot as an integer environmental stock.
+fn chemical_stock(lot: &Lot) -> Result<Stock> {
+    let e = elements()?;
+    let mut entries = Vec::new();
+    for c in &lot.components {
+        match c {
+            Component::Chemical {
+                formula,
+                phase,
+                mol,
+                ..
+            } => {
+                let phase = match phase.as_str() {
+                    "g" => Phase::Gas,
+                    "l" => Phase::Liquid,
+                    "aq" => Phase::Aqueous,
+                    "s" => Phase::Solid,
+                    _ => return Err(error("lot chemical phase")),
+                };
+                let kg = mol
+                    * Formula::parse(formula, e)
+                        .map_err(error)?
+                        .molar_mass(e)
+                        .map_err(error)?
+                        .0;
+                entries.push((Chemical::new(formula, phase)?, kg));
+            }
+            Component::Phase { .. } => {
+                return Err(error("lot species without an environmental chemical"));
+            }
+            _ => return Err(error("lot material without a formula")),
+        }
+    }
+    kg_stock(entries)
+}
+
+fn lot_kg(lot: &Lot) -> Result<f64> {
+    lot.mass_kg(elements()?).map_err(error)
+}
+
+impl RegionalIndustry {
+    pub fn works(&self) -> &BTreeMap<u64, Works> {
+        &self.works
+    }
+    /// MET1d: the works' items in the regional warehouse (wood, charcoal,
+    /// coke, tar, ammonia liquor) as composition-preserving lots.
+    pub fn works_store(&self) -> &BTreeMap<String, Lot> {
+        &self.works_store
+    }
+    /// MET1d: the lots the works released (composition, place, days).
+    pub fn works_released(&self) -> &BTreeMap<String, ReleasedLot> {
+        &self.works_released
+    }
+    pub fn works_account(&self) -> &WorksAccount {
+        &self.works_account
+    }
+    /// kg of a works item in the warehouse.
+    pub fn works_item_kg(&self, item: &str) -> Result<f64> {
+        self.works_store.get(item).map_or(Ok(0.0), lot_kg)
+    }
+    /// 「副産物を処分する（{銀} 銀）」: the disposal cost of the byproducts in
+    /// the warehouse (the bundled solid-waste price per kg [provisional]).
+    pub fn byproduct_disposal_silver(&self) -> Result<u64> {
+        let kg: f64 = BYPRODUCTS
+            .iter()
+            .map(|i| self.works_item_kg(i))
+            .sum::<Result<f64>>()?;
+        charge_value(kg * bundled_costs()?.solid_waste_per_kg)
+    }
+    fn works_mut(&mut self, id: u64) -> Result<&mut Works> {
+        self.works
+            .get_mut(&id)
+            .ok_or_else(|| refusal(WorksRefusal::UnknownWorks))
+    }
+    fn next_works_id(&self) -> Result<u64> {
+        self.works
+            .keys()
+            .copied()
+            .chain(self.works_released.values().map(|r| r.works))
+            .chain(self.works_pending.iter().map(|r| r.works))
+            .filter(|id| *id > WORKS_ID_BASE)
+            .max()
+            .unwrap_or(WORKS_ID_BASE)
+            .checked_add(1)
+            .ok_or_else(|| error("works id overflow"))
+    }
+
+    /// 「施設を建てる」の見積り (read only).
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
+    pub fn quote_works(
+        &self,
+        region: &Region,
+        economy: &crate::Economy,
+        kind: WorksKind,
+        position: Position,
+        grams_per_day: u64,
+        temperature_c: Option<u32>,
+    ) -> Result<WorksQuote> {
+        self.check_region(region)?;
+        let settings = WorksSettings::bundled()?;
+        if grams_per_day == 0 || grams_per_day > settings.max_grams_per_day {
+            return Err(refusal(WorksRefusal::InvalidRate));
+        }
+        let cell = region
+            .truth()
+            .terrain()
+            .cell_at(position)
+            .ok_or_else(|| refusal(WorksRefusal::NotLand))?;
+        let land = self
+            .environment
+            .world_grid()
+            .and_then(|g| g.land_cell_at(position))
+            .is_some();
+        let camp_cell = match kind {
+            WorksKind::LoggingCamp => {
+                if region.forest_cell(cell)?.woodland_m2 == 0 {
+                    return Err(refusal(WorksRefusal::NoForest));
+                }
+                Some(cell)
+            }
+            _ => {
+                if !land {
+                    return Err(refusal(WorksRefusal::NotLand));
+                }
+                None
+            }
+        };
+        let temperature = match kind {
+            WorksKind::CharcoalKiln => {
+                let t = temperature_c.ok_or_else(|| refusal(WorksRefusal::InvalidTemperature))?;
+                if !kiln_temperatures(&region.forest_wood_sample()?)?.contains(&t) {
+                    return Err(refusal(WorksRefusal::InvalidTemperature));
+                }
+                Some(t)
+            }
+            _ => None,
+        };
+        let construction = settings.construction_silver(kind, grams_per_day)?;
+        let crew = settings.crew(kind, grams_per_day)?;
+        Ok(WorksQuote {
+            kind,
+            position,
+            cell: camp_cell,
+            grams_per_day,
+            temperature_c: temperature,
+            construction_silver: construction,
+            crew_count: crew,
+            wages_per_day: economy.labor_quote(crew)?,
+            upkeep_per_day: settings.upkeep_per_day(construction)?,
+        })
+    }
+
+    /// 「建設する」: build a works (its construction cost is booked now).
+    #[allow(clippy::too_many_arguments)] // The form's inputs and the accounts.
+    pub fn build_works_in(
+        &mut self,
+        region: &Region,
+        kind: WorksKind,
+        position: Position,
+        grams_per_day: u64,
+        temperature_c: Option<u32>,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let quote = self.quote_works(
+            region,
+            economy,
+            kind,
+            position,
+            grams_per_day,
+            temperature_c,
+        )?;
+        let mut next = self.clone();
+        let mut account = economy.clone();
+        account.expense_in(
+            LedgerCategory::Construction,
+            quote.construction_silver,
+            crate::saved::LEDGER_CONSTRUCTION,
+            ledger_region,
+        )?;
+        let id = next.next_works_id()?;
+        next.works.insert(
+            id,
+            Works {
+                id,
+                kind,
+                position,
+                cell: quote.cell,
+                grams_per_day,
+                temperature_c: quote.temperature_c,
+                crew_count: quote.crew_count,
+                construction_silver: quote.construction_silver,
+                start_day: account.day() + 1,
+                enabled: true,
+                crew_ready_day: None,
+                rate_change: None,
+                reason: None,
+                processed_grams: 0,
+                last: None,
+            },
+        );
+        next.validate(region)?;
+        *self = next;
+        *economy = account;
+        Ok(id)
+    }
+
+    /// Change a works' daily amount from the next day (MET1d-1.1, design
+    /// 「追加 2」2: 「次の日から新しい量で動かします。」; unlike a mine's, the
+    /// works' crew is re-formed by the next day [simplification]). Returns
+    /// the first day of the new amount.
+    pub fn set_works_rate(&mut self, id: u64, grams_per_day: u64) -> Result<u64> {
+        let settings = WorksSettings::bundled()?;
+        if grams_per_day == 0 || grams_per_day > settings.max_grams_per_day {
+            return Err(refusal(WorksRefusal::InvalidRate));
+        }
+        let today = self.day + 1;
+        let works = self.works_mut(id)?;
+        let crew = settings.crew(works.kind, grams_per_day)?;
+        if grams_per_day == works.grams_per_day {
+            works.rate_change = None;
+            return Ok(today);
+        }
+        works.rate_change = Some(WorksRateChange {
+            grams_per_day,
+            crew_count: crew,
+            from_day: today,
+        });
+        Ok(today)
+    }
+    /// MET1d-1.1 (design 「追加 2」9): issue `micrograms` of the warehouse's
+    /// wood, charcoal or coke to the metallurgy bench as a
+    /// composition-preserving lot (it leaves the works' account as issued).
+    pub fn issue_works_item(&mut self, item: &str, micrograms: u128) -> Result<Lot> {
+        ensure(BENCH_ITEMS.contains(&item), "not a bench item")?;
+        let total_kg = self.works_item_kg(item)?;
+        let kg = micrograms as f64 / 1e9;
+        ensure(
+            micrograms > 0 && kg <= total_kg * (1.0 + 1e-12),
+            "issue exceeds the warehouse lot",
+        )?;
+        let lot = self
+            .store_take(item, kg)?
+            .ok_or_else(|| error("no such warehouse lot"))?;
+        self.works_account.issued.add_lot(&lot)?;
+        Ok(lot)
+    }
+    /// A kiln's final temperature (from the next day).
+    pub fn set_kiln_temperature(
+        &mut self,
+        region: &Region,
+        id: u64,
+        temperature_c: u32,
+    ) -> Result<()> {
+        let allowed = kiln_temperatures(&region.forest_wood_sample()?)?;
+        let works = self.works_mut(id)?;
+        ensure(works.kind == WorksKind::CharcoalKiln, "not a kiln")
+            .map_err(|_| refusal(WorksRefusal::UnknownWorks))?;
+        if !allowed.contains(&temperature_c) {
+            return Err(refusal(WorksRefusal::InvalidTemperature));
+        }
+        works.temperature_c = Some(temperature_c);
+        Ok(())
+    }
+    /// 「休止」: the crew is disbanded; upkeep only.
+    pub fn pause_works(&mut self, id: u64) -> Result<()> {
+        let works = self.works_mut(id)?;
+        works.enabled = false;
+        works.crew_ready_day = None;
+        works.reason = None;
+        Ok(())
+    }
+    /// 「再開」: the crew is reassembled (OPS1); returns the first working day.
+    pub fn resume_works(&mut self, id: u64) -> Result<u64> {
+        let today = self.day + 1;
+        let days = OperationSettings::bundled()?.crew_reassembly_days;
+        let works = self.works_mut(id)?;
+        if works.enabled {
+            return Ok(works.crew_ready_day.unwrap_or(today).max(today));
+        }
+        let ready = today + days;
+        works.enabled = true;
+        works.reason = None;
+        works.crew_ready_day = (days > 0).then_some(ready);
+        Ok(ready)
+    }
+    /// Remove a works (its construction cost is not returned). Its released
+    /// lots stay in the record.
+    pub fn remove_works(&mut self, id: u64) -> Result<()> {
+        self.works
+            .remove(&id)
+            .map(|_| ())
+            .ok_or_else(|| refusal(WorksRefusal::UnknownWorks))
+    }
+    /// 「副産物を処分する」: pay the disposal of the tar and ammonia liquor in
+    /// the warehouse and release them at the warehouse: the liquor (water
+    /// and ammonia) into the environment on the next day, the tar as a
+    /// released lot on the land [simplification, decision Q5]. Returns the
+    /// silver paid.
+    pub fn dispose_works_byproducts(
+        &mut self,
+        region: &Region,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let cost = self.byproduct_disposal_silver()?;
+        if BYPRODUCTS
+            .iter()
+            .all(|i| !self.works_store.contains_key(*i))
+        {
+            return Err(refusal(WorksRefusal::NoByproducts));
+        }
+        let warehouse = self.warehouse_node(region)?;
+        let position = self
+            .logistics
+            .network()
+            .nodes()
+            .get(&warehouse)
+            .map(|n| n.position)
+            .ok_or_else(|| error("warehouse position"))?;
+        let mut next = self.clone();
+        let mut account = economy.clone();
+        if cost > 0 {
+            account.expense_in(
+                LedgerCategory::Disposal,
+                cost,
+                crate::saved::LEDGER_DISPOSAL,
+                ledger_region,
+            )?;
+        }
+        let day = next.day + 1;
+        if let Some(tar) = next.works_store.remove(TAR) {
+            next.release_lot(0, "disposal-tar", ReleaseTo::Land, position, tar, day)?;
+        }
+        if let Some(liquor) = next.works_store.remove(LIQUOR) {
+            let stock = chemical_stock(&liquor)?;
+            next.works_account.emitted.add_stock(&stock)?;
+            next.works_pending.push(PendingRelease {
+                works: 0,
+                port: "disposal-liquor".into(),
+                position,
+                stock,
+            });
+        }
+        next.validate(region)?;
+        *self = next;
+        *economy = account;
+        Ok(cost)
+    }
+
+    fn store_add(&mut self, item: &str, lot: Lot) -> Result<()> {
+        if lot.components.is_empty() {
+            return Ok(());
+        }
+        let next = match self.works_store.remove(item) {
+            Some(held) => held.merged(&lot).map_err(error)?,
+            None => lot,
+        };
+        self.works_store.insert(item.to_owned(), next);
+        Ok(())
+    }
+    /// Take up to `kg` of a warehouse item (proportional split). None when
+    /// the item is not held.
+    fn store_take(&mut self, item: &str, kg: f64) -> Result<Option<Lot>> {
+        let Some(held) = self.works_store.get(item) else {
+            return Ok(None);
+        };
+        let total = lot_kg(held)?;
+        if total <= 0.0 {
+            self.works_store.remove(item);
+            return Ok(None);
+        }
+        if kg >= total {
+            return Ok(self.works_store.remove(item));
+        }
+        let (taken, rest) = held.split(kg / total).map_err(error)?;
+        self.works_store.insert(item.to_owned(), rest);
+        Ok(Some(taken))
+    }
+    fn release_lot(
+        &mut self,
+        works: u64,
+        port: &str,
+        release: ReleaseTo,
+        position: Position,
+        lot: Lot,
+        day: u64,
+    ) -> Result<()> {
+        if lot.components.is_empty() {
+            return Ok(());
+        }
+        let key = format!("{works}:{port}");
+        let next = match self.works_released.remove(&key) {
+            Some(mut held) => {
+                held.lot = held.lot.merged(&lot).map_err(error)?;
+                held.last_day = day;
+                held
+            }
+            None => ReleasedLot {
+                works,
+                port: port.into(),
+                release,
+                position,
+                lot,
+                first_day: day,
+                last_day: day,
+            },
+        };
+        self.works_released.insert(key, next);
+        Ok(())
+    }
+    fn emit_flue(
+        &mut self,
+        works: &Works,
+        port: &str,
+        flue: Vec<(Chemical, f64)>,
+        day: u64,
+        emissions: &mut Vec<chemifacta_environment::Emission>,
+    ) -> Result<()> {
+        let stock = kg_stock(flue)?;
+        if mass(&stock)? == 0 {
+            return Ok(());
+        }
+        self.works_account.emitted.add_stock(&stock)?;
+        merge(&mut self.works_emitted, &stock)?;
+        emissions.push(self.emission_at(works.id, works.position, port, stock, day)?);
+        Ok(())
+    }
+
+    /// The upkeep of every works today.
+    pub(super) fn works_upkeep(&self) -> Result<u64> {
+        let settings = WorksSettings::bundled()?;
+        self.works.values().try_fold(0u64, |sum, w| {
+            sum.checked_add(settings.upkeep_per_day(w.construction_silver)?)
+                .ok_or_else(|| error("upkeep overflow"))
+        })
+    }
+
+    /// One day of every works, after the mines: the disposals waiting for
+    /// the day enter the environment, then the camps, the kilns and the
+    /// ovens work in that order (each in id order).
+    pub(super) fn run_works(
+        &mut self,
+        region: &mut Region,
+        next_day: u64,
+        labor_rate: u64,
+        funds: &mut u64,
+        emissions: &mut Vec<chemifacta_environment::Emission>,
+        crews: &mut u64,
+    ) -> Result<()> {
+        for pending in std::mem::take(&mut self.works_pending) {
+            merge(&mut self.works_emitted, &pending.stock)?;
+            emissions.push(self.emission_at(
+                pending.works,
+                pending.position,
+                &pending.port,
+                pending.stock,
+                next_day,
+            )?);
+        }
+        if self.works.is_empty() {
+            return Ok(());
+        }
+        let settings = WorksSettings::bundled()?;
+        let mut ids: Vec<(WorksKind, u64)> = self.works.values().map(|w| (w.kind, w.id)).collect();
+        ids.sort();
+        for (_, id) in ids {
+            let mut works = self.works[&id].clone();
+            if let Some(change) = works.rate_change
+                && next_day >= change.from_day
+            {
+                works.grams_per_day = change.grams_per_day;
+                works.crew_count = change.crew_count;
+                works.rate_change = None;
+            }
+            let reassembling = works.crew_ready_day.is_some_and(|d| next_day < d);
+            if !reassembling {
+                works.crew_ready_day = None;
+            }
+            let wages = works
+                .crew_count
+                .checked_mul(labor_rate)
+                .ok_or_else(|| error("labor overflow"))?;
+            if !works.enabled {
+                works.reason = None;
+            } else if reassembling {
+                works.reason = None;
+                if wages <= *funds {
+                    *funds -= wages;
+                    *crews += works.crew_count;
+                } else {
+                    works.reason = Some(WorksReason::OperatingFunds);
+                }
+            } else {
+                let ready = match works.kind {
+                    WorksKind::LoggingCamp => self.camp_ready(region, &works)?,
+                    WorksKind::CharcoalKiln => self.kiln_ready()?,
+                    WorksKind::CokeOvens => self.ovens_ready()?,
+                };
+                match ready {
+                    Err(reason) => works.reason = Some(reason),
+                    Ok(()) if wages > *funds => {
+                        works.reason = Some(WorksReason::OperatingFunds);
+                    }
+                    Ok(()) => {
+                        *funds -= wages;
+                        *crews += works.crew_count;
+                        works.reason = None;
+                        let record = match works.kind {
+                            WorksKind::LoggingCamp => self.cut_wood(region, &works, next_day)?,
+                            WorksKind::CharcoalKiln => {
+                                self.burn_charcoal(settings, &works, next_day, emissions)?
+                            }
+                            WorksKind::CokeOvens => {
+                                self.make_coke(settings, &works, next_day, emissions)?
+                            }
+                        };
+                        works.processed_grams = works
+                            .processed_grams
+                            .checked_add((record.input_kg * 1000.0).round() as u64)
+                            .ok_or_else(|| error("processed overflow"))?;
+                        works.last = Some(record);
+                    }
+                }
+            }
+            self.works.insert(id, works);
+        }
+        Ok(())
+    }
+
+    fn camp_ready(
+        &self,
+        region: &Region,
+        works: &Works,
+    ) -> Result<std::result::Result<(), WorksReason>> {
+        let cell = works
+            .cell
+            .ok_or_else(|| error("logging camp without a cell"))?;
+        Ok(if region.forest_cell(cell)?.stock_g < works.grams_per_day {
+            Err(WorksReason::Exhausted)
+        } else {
+            Ok(())
+        })
+    }
+    fn kiln_ready(&self) -> Result<std::result::Result<(), WorksReason>> {
+        let wood = self.works_store.get(WOOD);
+        Ok(match wood {
+            Some(lot) if lot.wood_analysis.is_some() && lot_kg(lot)? > 0.0 => Ok(()),
+            _ => Err(WorksReason::NoMaterial),
+        })
+    }
+    /// The warehouse coal lots the ovens can carbonize, in a fixed order
+    /// (whole-ore lots by mine id, then seam lots by mine id and seam), and
+    /// whether the warehouse holds any coal at all.
+    fn oven_coal(&self) -> Result<(Vec<CoalLotKey>, bool)> {
+        let mut usable = Vec::new();
+        let mut any = false;
+        let coal = |y: &MineYard| y.lot.material == "material.coal";
+        for (id, y) in &self.depot_lots {
+            if coal(y) {
+                any = true;
+                if pilot_entry_for(&y.lot)?.is_some() {
+                    usable.push((*id, None));
+                }
+            }
+        }
+        for (id, seams) in &self.depot_seam_lots {
+            for (seam, y) in seams {
+                if coal(y) {
+                    any = true;
+                    if pilot_entry_for(&y.lot)?.is_some() {
+                        usable.push((*id, Some(seam.clone())));
+                    }
+                }
+            }
+        }
+        Ok((usable, any))
+    }
+    fn ovens_ready(&self) -> Result<std::result::Result<(), WorksReason>> {
+        let (usable, any) = self.oven_coal()?;
+        Ok(if !usable.is_empty() {
+            Ok(())
+        } else if any {
+            Err(WorksReason::CoalOutOfRange)
+        } else {
+            Err(WorksReason::NoMaterial)
+        })
+    }
+
+    fn cut_wood(&mut self, region: &mut Region, works: &Works, day: u64) -> Result<WorksRecord> {
+        let cell = works
+            .cell
+            .ok_or_else(|| error("logging camp without a cell"))?;
+        let harvest = region.harvest_wood(cell, Grams(works.grams_per_day))?;
+        let lot = harvest.lot(elements()?)?;
+        self.works_account.inputs.add_lot(&lot)?;
+        self.works_account.wood_cut_g = self
+            .works_account
+            .wood_cut_g
+            .checked_add(works.grams_per_day)
+            .ok_or_else(|| error("wood cut overflow"))?;
+        let kg = works.grams_per_day as f64 / 1000.0;
+        self.store_add(WOOD, lot)?;
+        Ok(WorksRecord {
+            day,
+            input_kg: kg,
+            outputs_kg: [(WOOD.to_owned(), kg)].into_iter().collect(),
+            gas_m3: None,
+            heating_gas_m3: None,
+        })
+    }
+
+    fn burn_charcoal(
+        &mut self,
+        settings: &WorksSettings,
+        works: &Works,
+        day: u64,
+        emissions: &mut Vec<chemifacta_environment::Emission>,
+    ) -> Result<WorksRecord> {
+        let final_c = works
+            .temperature_c
+            .ok_or_else(|| error("kiln without a temperature"))?;
+        let wood = self
+            .store_take(WOOD, works.grams_per_day as f64 / 1000.0)?
+            .ok_or_else(|| error("kiln without wood"))?;
+        let analysis = wood
+            .wood_analysis
+            .clone()
+            .ok_or_else(|| error("kiln wood without its analysis"))?;
+        let wood_kg = lot_kg(&wood)?;
+        // [provisional] a share of the wood is burned for the kiln's heat.
+        let (fuel, charge) = wood
+            .split(settings.kiln.fuel_wood_fraction)
+            .map_err(error)?;
+        let (reference_charge, result) = kiln_reference(settings, &analysis, final_c)?;
+        let factor = lot_kg(&charge)? / lot_kg(&reference_charge)?;
+        let charcoal = result.coke.scaled(factor);
+        let volatiles = result.tar_and_loss.scaled(factor);
+        let charcoal_kg = lot_kg(&charcoal)?;
+        // The burned wood: its organic elements to the flue gas, its ash left
+        // at the kiln.
+        let (flue, air) = combustion(&lot_elements(&fuel)?)?;
+        self.works_account.inputs.add_elements(&air);
+        self.emit_flue(works, "kiln-flue", flue, day, emissions)?;
+        self.release_lot(
+            works.id,
+            "fuel-ash",
+            ReleaseTo::Land,
+            works.position,
+            ash_of(&fuel, WOOD_ASH_RECORD),
+            day,
+        )?;
+        self.release_lot(
+            works.id,
+            "wood-volatiles",
+            ReleaseTo::Air,
+            works.position,
+            volatiles,
+            day,
+        )?;
+        self.store_add(CHARCOAL, charcoal)?;
+        Ok(WorksRecord {
+            day,
+            input_kg: wood_kg,
+            outputs_kg: [(CHARCOAL.to_owned(), charcoal_kg)].into_iter().collect(),
+            gas_m3: None,
+            heating_gas_m3: None,
+        })
+    }
+
+    fn make_coke(
+        &mut self,
+        settings: &WorksSettings,
+        works: &Works,
+        day: u64,
+        emissions: &mut Vec<chemifacta_environment::Emission>,
+    ) -> Result<WorksRecord> {
+        let (usable, _) = self.oven_coal()?;
+        let mut left = u128::from(works.grams_per_day) * 1_000_000;
+        let mut record = WorksRecord {
+            day,
+            input_kg: 0.0,
+            outputs_kg: BTreeMap::new(),
+            gas_m3: Some(0.0),
+            heating_gas_m3: Some(0.0),
+        };
+        for (mine, seam) in usable {
+            if left == 0 {
+                break;
+            }
+            let held = match &seam {
+                None => self.depot_lots.get(&mine),
+                Some(s) => self.depot_seam_lots.get(&mine).and_then(|m| m.get(s)),
+            }
+            .ok_or_else(|| error("oven coal lot"))?;
+            let take = left.min(mass(&held.stock)?);
+            let coal = match &seam {
+                None => self.issue_depot_lot(mine, take)?,
+                Some(s) => self.issue_depot_seam_lot(mine, s, take)?,
+            };
+            left -= take;
+            let entry = pilot_entry_for(&coal)?.ok_or_else(|| error("oven coal without data"))?;
+            let (reference_charge, result) = oven_reference(settings, entry)?;
+            let factor = lot_kg(&coal)? / lot_kg(&reference_charge)?;
+            // The taken coal must be the coal as analysed (the lots of one
+            // seam keep its analysis; merged lots of other coals drop it).
+            let actual = lot_elements(&coal)?;
+            for (e, n) in lot_elements(&reference_charge)? {
+                let a = actual.get(&e).copied().unwrap_or(0.0);
+                ensure(
+                    (a - n * factor).abs() <= 1e-9 * (n * factor).abs().max(1e-12),
+                    "oven coal differs from its analysis",
+                )?;
+            }
+            self.works_account.inputs.add_lot(&coal)?;
+            let coal_kg = lot_kg(&coal)?;
+            let coke = result.coke.scaled(factor);
+            let liquor = result.liquor.scaled(factor);
+            let gas = result.gas.scaled(factor);
+            // Tar: the condensed tar and the light oil; the test's
+            // unrecovered loss is released at the ovens [simplification].
+            let (tar_parts, loss_parts): (Vec<Component>, Vec<Component>) = result
+                .tar_and_loss
+                .scaled(factor)
+                .components
+                .into_iter()
+                .partition(|c| {
+                    !matches!(c, Component::Matrix { record, .. } if record == "material.carbonization_loss")
+                });
+            let tar = Lot::new("material.coal_tar", &coal.origin, tar_parts);
+            let loss = Lot::new("material.carbonization_loss", &coal.origin, loss_parts);
+            // Air drawn into the retort in the test (its N2 is in the gas).
+            let fit = result.fit.as_ref().ok_or_else(|| error("pilot fit"))?;
+            self.works_account.inputs.add_elements(
+                &carbonization::air_elements(fit.air_mol * factor)
+                    .iter()
+                    .zip(chemifacta_core::metallurgy::balance::ELEMENTS)
+                    .filter(|(n, _)| **n > 0.0)
+                    .map(|(n, e)| (e.to_owned(), *n))
+                    .collect(),
+            );
+            // The gas heats the ovens (USBM 1975 underfiring) and the rest is
+            // burned to waste (decision Q4): all of it is burned.
+            let gas_mol: f64 = gas
+                .components
+                .iter()
+                .map(|c| match c {
+                    Component::Chemical { mol, .. } => *mol,
+                    _ => 0.0,
+                })
+                .sum();
+            let nominal_coal_kg = settings.ovens.reference_charge_kg * factor;
+            let gas_heat_j =
+                entry.gas.btu_per_pound_of_coal * BTU_PER_LB_J_PER_KG * nominal_coal_kg;
+            let coke_kg = lot_kg(&coke)?;
+            let heating_share = if gas_heat_j > 0.0 {
+                (settings.ovens.underfiring_gj_per_t_coke * 1e9 * coke_kg / 1000.0 / gas_heat_j)
+                    .min(1.0)
+            } else {
+                1.0
+            };
+            let (flue, air) = combustion(&lot_elements(&gas)?)?;
+            self.works_account.inputs.add_elements(&air);
+            self.emit_flue(works, "oven-flue", flue, day, emissions)?;
+            self.release_lot(
+                works.id,
+                "unrecovered",
+                ReleaseTo::Air,
+                works.position,
+                loss,
+                day,
+            )?;
+            record.input_kg += coal_kg;
+            for (item, lot) in [(COKE, coke), (TAR, tar), (LIQUOR, liquor)] {
+                *record.outputs_kg.entry(item.to_owned()).or_default() += lot_kg(&lot)?;
+                self.store_add(item, lot)?;
+            }
+            let m3 = gas_mol * MOLAR_VOLUME_M3;
+            *record.gas_m3.get_or_insert(0.0) += m3;
+            *record.heating_gas_m3.get_or_insert(0.0) += m3 * heating_share;
+        }
+        Ok(record)
+    }
+
+    /// The works' element account (see the module notes).
+    pub fn works_audit(&self) -> Result<WorksAudit> {
+        let mut held = Tally::default();
+        for lot in self.works_store.values() {
+            held.add_lot(lot)?;
+        }
+        let mut released = Tally::default();
+        for r in self.works_released.values() {
+            released.add_lot(&r.lot)?;
+        }
+        let inputs = self.works_account.inputs.clone();
+        let emitted = self.works_account.emitted.clone();
+        let outputs = held
+            .plus(&released)
+            .plus(&emitted)
+            .plus(&self.works_account.issued);
+        let mut max = 0.0_f64;
+        let keys: std::collections::BTreeSet<&String> = inputs
+            .element_mol
+            .keys()
+            .chain(outputs.element_mol.keys())
+            .collect();
+        let scale = inputs.element_mol.values().fold(0.0_f64, |a, b| a.max(*b));
+        for k in keys {
+            let a = inputs.element_mol.get(k).copied().unwrap_or(0.0);
+            let b = outputs.element_mol.get(k).copied().unwrap_or(0.0);
+            max = max.max((a - b).abs() / scale.max(1e-9));
+        }
+        let ukeys: std::collections::BTreeSet<&String> = inputs
+            .unresolved_kg
+            .keys()
+            .chain(outputs.unresolved_kg.keys())
+            .collect();
+        for k in ukeys {
+            let a = inputs.unresolved_kg.get(k).copied().unwrap_or(0.0);
+            let b = outputs.unresolved_kg.get(k).copied().unwrap_or(0.0);
+            max = max.max((a - b).abs() / a.max(b).max(1e-9));
+        }
+        Ok(WorksAudit {
+            inputs,
+            held,
+            released,
+            emitted,
+            max_relative_error: max,
+            balanced: max <= ACCOUNT_TOLERANCE,
+        })
+    }
+
+    pub(super) fn validate_works(&self, region: &Region) -> Result<()> {
+        if self.works.is_empty()
+            && self.works_store.is_empty()
+            && self.works_released.is_empty()
+            && self.works_pending.is_empty()
+            && self.works_account.is_empty()
+        {
+            return Ok(());
+        }
+        let settings = WorksSettings::bundled()?;
+        let e = elements()?;
+        for (id, w) in &self.works {
+            ensure(
+                *id == w.id
+                    && *id > WORKS_ID_BASE
+                    && w.grams_per_day > 0
+                    && w.grams_per_day <= settings.max_grams_per_day
+                    && w.crew_count == settings.crew(w.kind, w.grams_per_day)?
+                    && (w.kind == WorksKind::LoggingCamp) == w.cell.is_some()
+                    && (w.kind == WorksKind::CharcoalKiln) == w.temperature_c.is_some()
+                    && w.rate_change.is_none_or(|c| {
+                        c.grams_per_day > 0
+                            && c.grams_per_day <= settings.max_grams_per_day
+                            && settings
+                                .crew(w.kind, c.grams_per_day)
+                                .is_ok_and(|n| n == c.crew_count)
+                    }),
+                "works state",
+            )?;
+            if let Some(cell) = w.cell {
+                ensure(region.forest_cell(cell).is_ok(), "logging camp cell")?;
+            }
+        }
+        for (item, lot) in &self.works_store {
+            ensure(ITEMS.contains(&item.as_str()), "works item")?;
+            lot.validate(e).map_err(error)?;
+        }
+        for r in self.works_released.values() {
+            ensure(r.works == 0 || r.works > WORKS_ID_BASE, "released lot")?;
+            r.lot.validate(e).map_err(error)?;
+        }
+        ensure(self.works_audit()?.balanced, "works element account")
+    }
+}

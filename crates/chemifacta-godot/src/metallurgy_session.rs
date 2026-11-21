@@ -12,7 +12,7 @@
 //! sample (from a survey or the warehouse) and calculating the iron fraction
 //! from recorded weighings are immediate (no bench time).
 use chemifacta_core::metallurgy::{
-    carbonization::Branch,
+    carbonization::{self, Branch},
     lot::{Component, Lot},
     retort::RetortSettings,
     thermo::{Species, Thermochemistry},
@@ -275,6 +275,19 @@ fn steps(file: &MetallurgyFile) -> &[chemifacta_lab::RecordedStep] {
 }
 
 /// A new lot container: tag and the step it is made in (never reused).
+/// MET1d-1 (MET1c's leftover): the retort's solid is named by what it is in
+/// the notebook (its container's id `met-<tag>-<n>`): charcoal from wood,
+/// semicoke from the 500 C assay, else coke.
+fn solid_tag(charge: Option<&Lot>, final_c: f64) -> &'static str {
+    if charge.is_some_and(|lot| lot.wood_analysis.is_some()) {
+        "woodchar"
+    } else if (final_c - 500.0).abs() <= carbonization::ASSAY_FINAL_TOLERANCE_K {
+        "semicoke"
+    } else {
+        "coke"
+    }
+}
+
 fn new_id(file: &MetallurgyFile, tag: &str) -> String {
     format!("met-{tag}-{}", steps(file).len() + 1)
 }
@@ -632,7 +645,8 @@ fn run_step(file: &mut MetallurgyFile, live: &mut Option<Lab>, step: &Step) -> R
             }
             let lab = lab_of(file, live)?;
             let charge = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
-            let ids = ["coke", "tar", "liquor", "gas"].map(|t| new_id(file, t));
+            let solid = solid_tag(lab.state().lots.get(&charge), *final_c);
+            let ids = [solid, "tar", "liquor", "gas"].map(|t| new_id(file, t));
             execute(
                 file,
                 live,
@@ -1510,6 +1524,15 @@ mod tests {
             ),
             "ignition_cool"
         );
+        // MET1d-1: the retort's solid is named by what it is (the notebook
+        // reads its container's id): semicoke at 500 ℃, charcoal from wood.
+        let e = elements();
+        let wood = carbonization::wood_data().unwrap().woods[0].analysis();
+        let wood = Lot::wood(&wood, 0.02, e).unwrap();
+        assert_eq!(solid_tag(None, 500.0), "semicoke");
+        assert_eq!(solid_tag(None, 900.0), "coke");
+        assert_eq!(solid_tag(Some(&wood), 500.0), "woodchar");
+        assert_eq!(tag_of("met-semicoke-3"), "semicoke");
         // Retort: the standard coal (5 g) at 500 ℃ is below the assay scale,
         // and 900 ℃ at bench scale has no pilot test.
         assert_eq!(

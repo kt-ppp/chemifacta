@@ -18,6 +18,15 @@ const W2 = preload("res://tests/w2_fixture.gd")
 const W3 = preload("res://tests/w3_fixture.gd")
 ## MET1c-2: where the hills' (region 3) pyrite deposit lies (test only).
 const HILLS_PYRITE := Vector2(7000, 25000)
+## MET1d-1 (test only): the hills' coal deposit, its richest forest cell and
+## the city (no forest) of the sandbox planet (seed 8141).
+const HILLS_COAL := Vector2(12500, 30000)
+const HILLS_FOREST := Vector2(30750, 29000)
+const HILLS_CITY := Vector2(20000, 30000)
+## MET1d-1.1 (test only): the kiln and the ovens apart from the camp, so their
+## marks show side by side on the map.
+const HILLS_KILN := Vector2(30750, 26500)
+const HILLS_OVENS := Vector2(15000, 30000)
 const SavedText = preload("res://scripts/saved_text.gd")
 const SAVE := "user://w3-test.json"
 var failures := 0
@@ -145,6 +154,7 @@ func run() -> void:
 	save_and_load()
 	await far_regions()
 	await hills_cinder()
+	await hills_works()
 	finish()
 
 
@@ -738,3 +748,195 @@ func hills_cinder() -> void:
 		for index in range(6): await process_frame
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png(output.path_join("met1c-lead-chamber-cinder.png")) == OK, "save met1c-lead-chamber-cinder.png")
+
+
+
+## Bring `node` into its scroll's view and save a screenshot (capture runs).
+func capture(node: Control, file: String) -> void:
+	if output.is_empty() or node == null: return
+	var scroll: Node = node.get_parent()
+	while scroll != null and not scroll is ScrollContainer: scroll = scroll.get_parent()
+	if scroll != null: (scroll as ScrollContainer).ensure_control_visible(node)
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(output.path_join(file)) == OK, "save " + file)
+
+
+## works_panel.gd's tonnes in a works row (the test cannot preload the panel).
+func _t(t: float) -> String:
+	# Rounded first, so 0.9999 t reads 1.00 (not 1.000).
+	t = snappedf(t, 0.001)
+	if t >= 100.0: return Bar.grouped("%d" % roundi(t))
+	if t >= 10.0: return "%.1f" % t
+	if t >= 1.0: return "%.2f" % t
+	return "%.3f" % t
+
+
+func _choose(control: OptionButton, data: Variant) -> void:
+	for index in range(control.item_count):
+		if control.get_item_metadata(index) == data:
+			control.select(index)
+			return
+
+
+func _text_of(view: Node, node_name: String) -> String:
+	var node := view.find_child(node_name, true, false)
+	return str(node.text) if node is Label or node is Button else ""
+
+
+## MET1d-1 (docs/design/met1d-iron-industry.md 「画面（MET1d-1）」): in the hills
+## (region 3, its factory site from hills_cinder) the coal is dug seam by seam
+## and moved to the warehouse; 「施設を建てる」 builds a logging camp, a charcoal
+## kiln and coke ovens; their details, the warehouse items and the disposal of
+## the byproducts.
+func hills_works() -> void:
+	check(region.set_region(3).get("ok", false), "MET1d-1 show region 3")
+	# The coal mine's shafts: a small loan on top of the medium and long ones.
+	check(sandbox.borrow_loan("small").get("ok", false), "MET1d-1 a small loan for the coal mine")
+	check(region.survey(HILLS_COAL).get("ok", false), "MET1d-1 the coal is surveyed")
+	check(sandbox.advance_days(3).get("ok", false), "MET1d-1 the report arrives")
+	var session: RefCounted = sandbox.session
+	var site: Dictionary = session.call("mine_site_in", region.session, 3, int(HILLS_COAL.x), int(HILLS_COAL.y))
+	if not check(site.get("ok", false), "MET1d-1 the coal deposit " + JSON.stringify(site.get("error", {}))): return
+	var mine: Dictionary = session.call("build_mine_in", region.session, 3, int(site.deposit_id), 2.0)
+	if not check(mine.get("ok", false), "MET1d-1 a coal mine " + JSON.stringify(mine.get("error", {}))): return
+	var mine_id := int(mine.mine_id)
+	check(session.call("set_mine_output_in", region.session, 3, mine_id, "lots").get("ok", false), "MET1d-1 the coal is kept as lots")
+	check(sandbox.advance_days(1).get("ok", false), "MET1d-1 a day of digging")
+	check(session.call("move_mine_yard_in", region.session, 3, mine_id).get("ok", false), "MET1d-1 the seams go to the warehouse")
+	await screen("region_map")
+	var view: Control = current_scene
+	view.set_mode("resources")
+	view.select_position(HILLS_CITY)
+	for index in range(6): await process_frame
+	var panel: VBoxContainer = view.works_panel
+	if not check(panel != null and panel.visible, "MET1d-1 the build section in the resources mode"): return
+	check(panel.heading.text == tr("works.panel.heading") and panel.description.text == tr("works.panel.description") and panel.description.theme_type_variation == "MutedLabel", "MET1d-1 the section's wording")
+	var names: Array = []
+	for index in range(panel.kind_choice.item_count): names.append(panel.kind_choice.get_item_text(index))
+	check(names == [tr("works.name.logging_camp"), tr("works.name.charcoal_kiln"), tr("works.name.coke_ovens")], "MET1d-1 the three facility names " + str(names))
+	_choose(panel.kind_choice, "logging_camp")
+	panel._render()
+	panel.requote()
+	check(panel.no_forest.visible and panel.no_forest.text == tr("works.error.no_forest") and not panel.form.visible, "MET1d-1 no forest at the city")
+	view.select_position(HILLS_FOREST)
+	for index in range(6): await process_frame
+	check(not panel.no_forest.visible and panel.form.visible and panel.quote_lines[0].visible and not panel.build_button.disabled, "MET1d-1 a camp's estimate at the forest " + panel.quote_error.text)
+	check(panel.quote_lines[1].text == tr("mine.quote.crew") % 1, "MET1d-1 the camp's crew (mines' sentence)")
+	var camp_rate := panel.find_child("WorksFormRate_logging_camp", true, false) as SpinBox
+	var rate_box := camp_rate.get_parent().get_parent()
+	var rate_text := tr("works.camp.rate").split("%s")
+	check((rate_box.get_child(0) as Label).text == rate_text[0].strip_edges() and camp_rate.suffix == rate_text[1].strip_edges(), "MET1d-1 the camp's amount as an input (label and unit around the number)")
+	camp_rate.value = 2.0
+	var built: Dictionary = panel.build()
+	if not check(built.get("ok", false), "MET1d-1 a logging camp " + JSON.stringify(built.get("error", {}))): return
+	var camp := int(built.works_id)
+	# MET1d-1.1 (design 「追加 2」1): 「%sを建てました（%s）。」 with the place.
+	check(panel.result.visible and panel.result.text == tr("works.result.built") % [tr("works.name.logging_camp"), tr("works.result.place") % ["30.75", "29.00"]] and panel.result.theme_type_variation == "MutedLabel", "MET1d-1.1 the built sentence: " + panel.result.text)
+	var works_script: GDScript = panel.get_script()
+	check(works_script.error_text({"error": {"kind": "works", "code": "not_land"}}) == tr("works.error.not_land"), "MET1d-1.1 the not-land refusal")
+	check(works_script.error_text({"error": {"kind": "works", "code": "invalid_temperature"}}, [250, 300, 400, 500]) == tr("works.error.temperature") % [250, 500], "MET1d-1.1 the temperature refusal with its range")
+	check(works_script.reason_lines({"status": "stopped", "reason": "no_material", "kind": "charcoal_kiln"}, 3) == [[tr("works.reason.no_wood"), "MutedLabel"]] and works_script.reason_lines({"status": "stopped", "reason": "no_material", "kind": "coke_ovens"}, 3) == [[tr("works.reason.no_coal"), "MutedLabel"]], "MET1d-1.1 the no-material lines")
+	view.select_position(HILLS_KILN)
+	for index in range(6): await process_frame
+	check(panel.result.text.is_empty(), "MET1d-1.1 the built sentence goes at another point")
+	_choose(panel.kind_choice, "charcoal_kiln")
+	panel._render()
+	panel.requote()
+	check(panel.temperature_choice.visible and panel.temperature_choice.get_item_text(panel.temperature_choice.selected) == tr("works.kiln.temperature") % 400, "MET1d-1 the kiln at 400 C")
+	await capture(panel.build_button, "met1d1-build.png")
+	built = panel.build()
+	if not check(built.get("ok", false), "MET1d-1 a charcoal kiln " + JSON.stringify(built.get("error", {}))): return
+	var kiln := int(built.works_id)
+	view.select_position(HILLS_OVENS)
+	for index in range(6): await process_frame
+	_choose(panel.kind_choice, "coke_ovens")
+	panel._render()
+	panel.requote()
+	built = panel.build()
+	if not check(built.get("ok", false), "MET1d-1 coke ovens " + JSON.stringify(built.get("error", {}))): return
+	var ovens := int(built.works_id)
+	# MET1d-1.1 (design 「追加 2」6): the marks △ □ ◆ and the legend's line.
+	for index in range(6): await process_frame
+	var marks: Array = view.map._data.get("works", [])
+	check(marks.map(func(w): return str(w.kind)) == ["logging_camp", "charcoal_kiln", "coke_ovens"], "MET1d-1.1 the works' marks on the map")
+	check(view.legend.text.contains(tr("works.legend")), "MET1d-1.1 the legend's line")
+	# An empty point, so the selection's ring covers no mark in the shots.
+	view.select_position(Vector2(25000, 15000))
+	for index in range(6): await process_frame
+	await capture(view.legend, "met1d1-map.png")
+	check(sandbox.advance_days(1).get("ok", false), "MET1d-1 a day of the works")
+	for index in range(6): await process_frame
+	var inventory: VBoxContainer = view.inventory
+	var read: Dictionary = session.call("works_in", region.session, 3)
+	var by_id := {}
+	for item: Dictionary in read.get("works", []): by_id[int(item.works_id)] = item
+	# The camp: the cell's forest after a day's cut.
+	inventory.select_factory(camp)
+	for index in range(6): await process_frame
+	var camp_view: Dictionary = by_id[camp]
+	check(_text_of(inventory, "RegionalWorks_%d" % camp) == "%s · %s" % [tr("works.name.logging_camp"), tr("regional_inventory.refresh.running")], "MET1d-1 the camp's row")
+	check(_text_of(inventory, "WorksForestStock_%d" % camp) == tr("works.camp.stock") % _t(float(camp_view.forest_stock_t)) and _text_of(inventory, "WorksForestGrowth_%d" % camp) == tr("works.camp.growth") % _t(float(camp_view.forest_growth_t_per_year)), "MET1d-1 the forest stock and growth rows")
+	var simplified := inventory.find_child("WorksNote_%d" % camp, true, false) as Label
+	check(simplified != null and simplified.text == tr("works.note.simplified") and simplified.theme_type_variation == "MutedLabel", "MET1d-1.1 the simplifications' note")
+	# 「変更する」: 「次の日から新しい量で動かします。」
+	var camp_spin := inventory.find_child("WorksRate_%d" % camp, true, false) as SpinBox
+	camp_spin.value = 1.5
+	(inventory.find_child("WorksRateApply_%d" % camp, true, false) as Button).pressed.emit()
+	for index in range(6): await process_frame
+	check(_text_of(inventory, "WorksNotice_%d" % camp) == tr("works.result.rate_changed"), "MET1d-1.1 the rate-change sentence")
+	await capture(inventory.find_child("WorksNotice_%d" % camp, true, false), "met1d1-camp.png")
+	# The kiln: charcoal at 0.8 of the USGS pine yield at 400 C (22.5 %).
+	inventory.select_factory(kiln)
+	for index in range(6): await process_frame
+	check(_text_of(inventory, "WorksYield_%d" % kiln) == tr("works.kiln.yield") % 18.0, "MET1d-1 the charcoal yield 18.0 percent " + _text_of(inventory, "WorksYield_%d" % kiln))
+	check(_text_of(inventory, "WorksWood_%d" % kiln) == tr("works.kiln.wood") % "1.00" and _text_of(inventory, "WorksCharcoal_%d" % kiln) == tr("works.kiln.charcoal") % "0.180", "MET1d-1 the wood 1.00 t and charcoal 0.180 t rows")
+	await capture(inventory.find_child("WorksYield_%d" % kiln, true, false), "met1d1-kiln.png")
+	# The ovens: B510 No. 390 at 900 C.
+	inventory.select_factory(ovens)
+	for index in range(6): await process_frame
+	var last: Dictionary = by_id[ovens].last
+	check(_text_of(inventory, "WorksCoke_%d" % ovens) == tr("works.ovens.coke") % _t(float(last.outputs_t.coke)) and float(last.outputs_t.coke) > 0.7, "MET1d-1 the coke row")
+	check(_text_of(inventory, "WorksTar_%d" % ovens) == tr("works.ovens.tar") % _t(float(last.outputs_t.tar)) and _text_of(inventory, "WorksLiquor_%d" % ovens) == tr("works.ovens.liquor") % _t(float(last.outputs_t.ammonia_liquor)) and _text_of(inventory, "WorksCoal_%d" % ovens) == tr("works.ovens.coal") % "1.00", "MET1d-1 the tar, liquor and coal rows")
+	check(_text_of(inventory, "WorksGas_%d" % ovens) == tr("works.ovens.gas") % [Bar.grouped("%d" % roundi(float(last.gas_m3))), Bar.grouped("%d" % roundi(float(last.heating_gas_m3)))], "MET1d-1 the gas row")
+	var note := inventory.find_child("WorksByproductNote_%d" % ovens, true, false) as Label
+	check(note != null and note.text == tr("works.ovens.note") and note.theme_type_variation == "MutedLabel", "MET1d-1 the byproducts' note")
+	var dispose := inventory.find_child("WorksDispose_%d" % ovens, true, false) as Button
+	check(dispose != null and not dispose.disabled and dispose.text == tr("works.ovens.dispose") % Bar.grouped(str(int(read.disposal_silver))), "MET1d-1 the disposal button with its cost")
+	await capture(dispose, "met1d1-ovens.png")
+	# The warehouse: the works' items and the two seams of the coal.
+	for item in ["wood", "charcoal", "coke", "tar", "ammonia_liquor"]:
+		check(inventory.find_child("WarehouseWorks_" + item, true, false) != null, "MET1d-1 warehouse row " + item)
+	check(_text_of(inventory, "WarehouseWorks_wood").begins_with(tr("works.item.wood") + "  ") and _text_of(inventory, "WarehouseWorks_ammonia_liquor").begins_with(tr("works.item.liquor") + "  "), "MET1d-1 the items' names")
+	check(_text_of(inventory, "WarehouseLot_mine_%d_main" % mine_id).begins_with(tr("works.seam.main") + "  ") and _text_of(inventory, "WarehouseLot_mine_%d_pyritic_bench" % mine_id).begins_with(tr("works.seam.pyritic_bench") + "  "), "MET1d-1 the two coal seams by name")
+	await capture(inventory.find_child("WarehouseWorks_ammonia_liquor", true, false), "met1d1-warehouse.png")
+	var funds := float(sandbox.state().funds)
+	dispose.pressed.emit()
+	for index in range(6): await process_frame
+	check(inventory.find_child("WarehouseWorks_tar", true, false) == null and inventory.find_child("WarehouseWorks_ammonia_liquor", true, false) == null, "MET1d-1 the byproducts are disposed of")
+	check(is_equal_approx(float(sandbox.state().funds), funds - float(read.disposal_silver)), "MET1d-1 the disposal is paid")
+	check(_text_of(inventory, "WorksNotice_%d" % ovens) == tr("works.result.disposed") % Bar.grouped(str(int(read.disposal_silver))), "MET1d-1.1 the disposal sentence")
+	# 「休止」 of the kiln: the row's button.
+	inventory.select_factory(kiln)
+	for index in range(3): await process_frame
+	var pause := inventory.find_child("WorksPause_%d" % kiln, true, false) as Button
+	if check(pause != null, "MET1d-1 the kiln's pause button"):
+		pause.pressed.emit()
+		for index in range(6): await process_frame
+		check(inventory.find_child("WorksResume_%d" % kiln, true, false) != null and _text_of(inventory, "RegionalWorks_%d" % kiln).ends_with(tr("factory_operation.status.paused")), "MET1d-1 the kiln is paused")
+	# MET1d-1.1 (design 「追加 2」5): 「撤去する」 with its confirmation.
+	inventory.select_factory(kiln)
+	for index in range(3): await process_frame
+	var remove := inventory.find_child("WorksRemove_%d" % kiln, true, false) as Button
+	if check(remove != null and remove.text == tr("works.button.remove"), "MET1d-1.1 the remove button"):
+		remove.pressed.emit()
+		for index in range(3): await process_frame
+		var dialog := inventory.find_child("WorksRemoveConfirmation", true, false) as ConfirmationDialog
+		if check(dialog != null and dialog.dialog_text == tr("works.confirm.remove") % tr("works.name.charcoal_kiln"), "MET1d-1.1 the removal's confirmation"):
+			if not output.is_empty():
+				for index in range(6): await process_frame
+				await RenderingServer.frame_post_draw
+				check(root.get_texture().get_image().save_png(output.path_join("met1d1-remove.png")) == OK, "save met1d1-remove.png")
+			dialog.confirmed.emit()
+			for index in range(6): await process_frame
+			check(inventory.find_child("RegionalWorks_%d" % kiln, true, false) == null and not session.call("works_in", region.session, 3).works.any(func(w): return int(w.works_id) == kiln), "MET1d-1.1 the kiln is removed")
