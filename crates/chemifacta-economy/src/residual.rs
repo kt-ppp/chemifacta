@@ -1,0 +1,409 @@
+//! ECON1b model A (docs/economy/ECON1a.md decisions 1, 3, 4; ECON1b.md): the
+//! daily residual demand of a soda-ash market against its incumbent producers.
+//! Provisional game settings, not historical prices.
+//!
+//! In units of the market's reference price P0 and reference daily demand D0
+//! (x = p / P0, u = q / D0):
+//! - buyers: D(x) = x^(−ε) (no use-capacity cap H yet: decision 4 leaves H
+//!   and its adjustment time τ to a later stage);
+//! - incumbents: S(x) = k · clamp((x − a) / (b − a), 0, 1), k = K / D0, their
+//!   reachable variable costs spread evenly over [a, b] (a = 0.60, b = 1.40);
+//! - the player's supply of the day meets the residual R(x) = D(x) − S(x), so
+//!   the marginal price after u is x(u) = R⁻¹(u), and a lot from u to u + Δu
+//!   is paid P0 · D0 · ∫ x(s) ds over [u, u + Δu] (decision 3).
+//!
+//! The integral is F(u) = u · x(u) + G(x(0)) − G(x(u)) with G = ∫ R dx in
+//! closed form, so a day's lots telescope: splitting the same total in the
+//! same order changes only the floating and whole-silver rounding. x(u) is a
+//! bisection with a fixed number of steps, and the exponents 0.25, 0.5 and 1
+//! use square roots and division only (IEEE exact operations), so the result
+//! does not depend on a platform's `pow`.
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::{EconomyError, require};
+
+/// Bisection steps of x(u): the bracket is within [0.6, 2.8] at the
+/// configured values, so 64 halvings reach adjacent floats.
+pub(crate) const SEARCH_STEPS: u32 = 64;
+
+/// Model A of one component (ECON1a decision 4: [provisional] initial values
+/// set from supply-and-demand and cost assumptions, never from a profit
+/// target). Captured in the save when the model starts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResidualSettings {
+    /// The market component (ECON1b: `Na2CO3` only).
+    pub component: String,
+    /// |ε|, the buyers' price elasticity of demand.
+    pub elasticity: f64,
+    /// K / D0: the incumbent producers' capacity per reference daily demand.
+    pub incumbent_capacity_ratio: f64,
+    /// Lowest and highest reachable variable cost of the incumbents, per P0.
+    pub incumbent_cost_low_ratio: f64,
+    pub incumbent_cost_high_ratio: f64,
+    /// D0 of the remote market (the foreign node shared by every port), pure
+    /// component kg per year.
+    pub remote_demand_kg_per_year: f64,
+}
+
+impl ResidualSettings {
+    /// The settings of the bundled configuration.
+    pub fn bundled() -> Result<Self, EconomyError> {
+        crate::EconomyConfig::bundled()?
+            .market
+            .and_then(|m| m.residual)
+            .ok_or_else(|| EconomyError::Invalid("bundled market has no residual model".into()))
+    }
+
+    pub(crate) fn validate(&self, market: &crate::MarketSettings) -> Result<(), EconomyError> {
+        let a = self.incumbent_cost_low_ratio;
+        let b = self.incumbent_cost_high_ratio;
+        require(
+            self.component == "Na2CO3"
+                && market
+                    .products
+                    .iter()
+                    .any(|p| p.component == self.component)
+                && self.elasticity.is_finite()
+                && (0.05..=5.0).contains(&self.elasticity)
+                && self.incumbent_capacity_ratio.is_finite()
+                && (0.01..=100.0).contains(&self.incumbent_capacity_ratio)
+                && a.is_finite()
+                && b.is_finite()
+                && 0.01 <= a
+                && a + 0.01 <= b
+                && b <= 100.0
+                && self.remote_demand_kg_per_year.is_finite()
+                && (1.0..=1e12).contains(&self.remote_demand_kg_per_year),
+            "invalid residual market settings",
+        )
+    }
+
+    pub(crate) fn curve(&self) -> Curve {
+        let low = self.incumbent_cost_low_ratio;
+        let high = self.incumbent_cost_high_ratio;
+        Curve {
+            elasticity: self.elasticity,
+            capacity: self.incumbent_capacity_ratio,
+            // The band as its centre and width: at the configured 0.6 and
+            // 1.4 the centre is exactly 1, so the market clears at P0
+            // (S(P0) = D0) without a rounding residue.
+            center: 0.5 * (low + high),
+            width: high - low,
+        }
+    }
+}
+
+/// x^(−ε), with exact operations for ε = 0.25, 0.5, 1.
+fn pow_neg(x: f64, elasticity: f64) -> f64 {
+    if elasticity == 0.5 {
+        1.0 / x.sqrt()
+    } else if elasticity == 0.25 {
+        1.0 / x.sqrt().sqrt()
+    } else if elasticity == 1.0 {
+        1.0 / x
+    } else {
+        x.powf(-elasticity)
+    }
+}
+
+/// u^(−1/ε), the inverse of `pow_neg`.
+fn root_neg(u: f64, elasticity: f64) -> f64 {
+    if elasticity == 0.5 {
+        1.0 / (u * u)
+    } else if elasticity == 0.25 {
+        let s = u * u;
+        1.0 / (s * s)
+    } else if elasticity == 1.0 {
+        1.0 / u
+    } else {
+        u.powf(-1.0 / elasticity)
+    }
+}
+
+/// ∫ x^(−ε) dx.
+fn demand_primitive(x: f64, elasticity: f64) -> f64 {
+    if elasticity == 0.5 {
+        2.0 * x.sqrt()
+    } else if elasticity == 0.25 {
+        let s = x.sqrt();
+        s * s.sqrt() / 0.75
+    } else if elasticity == 1.0 {
+        x.ln()
+    } else {
+        x.powf(1.0 - elasticity) / (1.0 - elasticity)
+    }
+}
+
+/// The dimensionless residual demand of one market (see the module notes).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Curve {
+    elasticity: f64,
+    capacity: f64,
+    center: f64,
+    width: f64,
+}
+
+impl Curve {
+    /// The unclamped position in the incumbents' cost band (0 at a, 1 at b).
+    fn band(&self, x: f64) -> f64 {
+        0.5 + (x - self.center) / self.width
+    }
+
+    /// Share of the incumbents' capacity that runs at price x.
+    pub(crate) fn utilization(&self, x: f64) -> f64 {
+        self.band(x).clamp(0.0, 1.0)
+    }
+
+    /// Incumbent output at price x, per D0.
+    pub(crate) fn incumbent_supply(&self, x: f64) -> f64 {
+        self.capacity * self.utilization(x)
+    }
+
+    fn residual(&self, x: f64) -> f64 {
+        pow_neg(x, self.elasticity) - self.incumbent_supply(x)
+    }
+
+    fn floor(&self) -> f64 {
+        self.center - 0.5 * self.width
+    }
+
+    /// x(u): the marginal price (per P0) after the player's supply u (per D0)
+    /// of the day. Nonincreasing in u; u ≥ 0.
+    pub(crate) fn price(&self, u: f64) -> f64 {
+        let floor = self.floor();
+        if u >= pow_neg(floor, self.elasticity) {
+            // Below every incumbent's cost: buyers alone.
+            return root_neg(u, self.elasticity);
+        }
+        let top = floor + self.width;
+        let mut lo = floor;
+        let mut hi = 2.0 * top.max(root_neg(self.capacity, self.elasticity));
+        for _ in 0..SEARCH_STEPS {
+            let mid = 0.5 * (lo + hi);
+            if self.residual(mid) > u {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        hi
+    }
+
+    /// ∫ R dx (an antiderivative; only differences are used).
+    fn primitive_of_residual(&self, x: f64) -> f64 {
+        let g = self.band(x);
+        let incumbents = if g <= 0.0 {
+            0.0
+        } else if g < 1.0 {
+            0.5 * self.width * g * g
+        } else {
+            self.width * (g - 0.5)
+        };
+        demand_primitive(x, self.elasticity) - self.capacity * incumbents
+    }
+
+    /// F(u) = ∫ x(s) ds over [0, u].
+    fn revenue(&self, u: f64, g0: f64) -> f64 {
+        if u == 0.0 {
+            return 0.0;
+        }
+        let x = self.price(u);
+        u * x + (g0 - self.primitive_of_residual(x))
+    }
+
+    /// The mean of x over a lot of `quantity` kg after `before` kg of the day
+    /// in a market of reference demand `demand` kg/day: the lot is paid
+    /// P0 × quantity × this. Zero quantity: the marginal price.
+    pub(crate) fn lot_coefficient(
+        &self,
+        before: f64,
+        quantity: f64,
+        demand: f64,
+    ) -> Result<f64, EconomyError> {
+        require(
+            before.is_finite()
+                && before >= 0.0
+                && quantity.is_finite()
+                && quantity >= 0.0
+                && demand.is_finite()
+                && demand > 0.0,
+            "invalid residual market quantity",
+        )?;
+        let u1 = before / demand;
+        let after = before + quantity;
+        let u2 = after / demand;
+        let start = self.price(u1);
+        if quantity == 0.0 || u2 == u1 {
+            return Ok(start);
+        }
+        let g0 = self.primitive_of_residual(self.price(0.0));
+        let end = self.price(u2);
+        require(
+            start.is_finite() && end.is_finite(),
+            "invalid residual market price",
+        )?;
+        let mean = (self.revenue(u2, g0) - self.revenue(u1, g0)) * demand / quantity;
+        // Within the lot's first and last marginal prices (ordered, since the
+        // two branches of `price` may meet an ulp apart).
+        let mean = mean.clamp(end.min(start), end.max(start));
+        require(
+            mean.is_finite() && mean >= 0.0,
+            "invalid residual market price",
+        )?;
+        Ok(mean)
+    }
+}
+
+/// The incumbents' operating state of one market, and what its buyers took
+/// from the player.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ResidualDay {
+    /// Share of the incumbents' capacity that ran on the previous day (at the
+    /// day's last price).
+    pub(crate) incumbent_utilization_previous_day: f64,
+    /// Measured pure kg the player supplied (sales, exports, deliveries)
+    /// since the model started: the buyers consume all of it (the market
+    /// keeps no stock).
+    pub(crate) consumed_kg: f64,
+}
+
+impl ResidualDay {
+    pub(crate) fn opened(curve: &Curve, previous_day_u: f64) -> Self {
+        Self {
+            incumbent_utilization_previous_day: curve.utilization(curve.price(previous_day_u)),
+            consumed_kg: 0.0,
+        }
+    }
+}
+
+/// The foreign node every port's merchant sells to (ECON1a decision 1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RemoteMarket {
+    pub(crate) today_kg: f64,
+    pub(crate) previous_day_kg: f64,
+    pub(crate) day: ResidualDay,
+}
+
+/// Model A state of a save (inside the founding market's state).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ResidualMarkets {
+    pub(crate) settings: ResidualSettings,
+    /// The first day priced by the model (1 for a new game; the update day
+    /// for a save that began with P7).
+    pub(crate) adopted_day: u64,
+    /// City markets by planet region (1 = the founding city).
+    pub(crate) markets: BTreeMap<u32, ResidualDay>,
+    pub(crate) remote: RemoteMarket,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn settings(elasticity: f64) -> ResidualSettings {
+        ResidualSettings {
+            component: "Na2CO3".into(),
+            elasticity,
+            incumbent_capacity_ratio: 2.0,
+            incumbent_cost_low_ratio: 0.6,
+            incumbent_cost_high_ratio: 1.4,
+            remote_demand_kg_per_year: 500_000.0,
+        }
+    }
+
+    /// ECON1a 5: q / D0 = x^(−ε) − 2 clamp((x − 0.6) / 0.8, 0, 1).
+    fn residual_reference(x: f64, e: f64) -> f64 {
+        x.powf(-e) - 2.0 * ((x - 0.6) / 0.8).clamp(0.0, 1.0)
+    }
+
+    #[test]
+    fn the_market_clears_at_the_reference_price_without_player_supply() {
+        for e in [0.25, 0.5, 1.0, 0.7] {
+            let c = settings(e).curve();
+            assert_eq!(c.price(0.0), 1.0, "ε = {e}");
+            assert_eq!(c.incumbent_supply(1.0), 1.0);
+        }
+    }
+
+    #[test]
+    fn the_inverse_matches_the_econ1a_steady_prices() {
+        // ECON1a 5.2: 1,000 t a year, remote D0 500 t: 17.69 at ε = 0.5,
+        // 4.42 at 0.25, 35.37 at 1.0; R1's city (17.91 t a year): 0.0227.
+        let p0 = 70.74;
+        let cases = [
+            (0.5, 2.0, 17.69),
+            (0.25, 2.0, 4.42),
+            (1.0, 2.0, 35.37),
+            (0.5, 1000.0 / 17.91, 0.0227),
+            (0.5, 1000.0 / 1000.0, 48.37),
+        ];
+        for (e, u, expected) in cases {
+            let p = p0 * settings(e).curve().price(u);
+            assert!((p - expected).abs() < 0.006, "ε {e}, u {u}: {p}");
+        }
+        for e in [0.25, 0.5, 1.0, 0.7] {
+            let c = settings(e).curve();
+            let mut previous = c.price(0.0);
+            for i in 1..400 {
+                let u = f64::from(i) * 0.01;
+                let x = c.price(u);
+                assert!(x <= previous);
+                assert!((residual_reference(x, e) - u).abs() < 1e-9, "ε {e}, u {u}");
+                previous = x;
+            }
+        }
+    }
+
+    #[test]
+    fn a_lot_is_paid_the_integral_of_the_marginal_price() {
+        for e in [0.25, 0.5, 1.0, 0.7] {
+            let c = settings(e).curve();
+            for (before, quantity) in [(0.0, 10.0), (30.0, 25.0), (100.0, 1.0), (0.0, 400.0)] {
+                let mean = c.lot_coefficient(before, quantity, 49.06).unwrap();
+                // Midpoint rule over many slices.
+                let n = 20_000;
+                let h = quantity / f64::from(n) / 49.06;
+                let numeric: f64 = (0..n)
+                    .map(|i| c.price(before / 49.06 + (f64::from(i) + 0.5) * h))
+                    .sum::<f64>()
+                    / f64::from(n);
+                assert!((mean - numeric).abs() < 1e-6 * numeric.max(1e-3), "ε {e}");
+                assert!(
+                    mean <= c.price(before / 49.06) && mean >= c.price((before + quantity) / 49.06)
+                );
+            }
+            assert_eq!(
+                c.lot_coefficient(7.0, 0.0, 49.06).unwrap(),
+                c.price(7.0 / 49.06)
+            );
+        }
+    }
+
+    #[test]
+    fn splitting_a_day_in_the_same_order_keeps_the_amount() {
+        let c = settings(0.5).curve();
+        let (p0, d0) = (70.74, 49.06);
+        let total = 137.0;
+        let single = (p0 * total * c.lot_coefficient(0.0, total, d0).unwrap()).floor();
+        for parts in [2u32, 3, 7, 50] {
+            let mut q = 0.0;
+            let mut sum = 0.0;
+            for _ in 0..parts {
+                let lot = total / f64::from(parts);
+                sum += (p0 * lot * c.lot_coefficient(q, lot, d0).unwrap()).floor();
+                q += lot;
+            }
+            // Only the whole-silver floor of each lot differs.
+            assert!(
+                sum <= single + 1.0 && sum >= single - f64::from(parts),
+                "{parts}: {sum} vs {single}"
+            );
+        }
+    }
+}

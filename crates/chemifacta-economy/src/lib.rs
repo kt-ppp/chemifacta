@@ -23,9 +23,14 @@ pub use export::{ExportProduct, ExportSettings, ExportView};
 mod market;
 pub mod regional;
 pub mod research;
+mod residual;
+pub use residual::ResidualSettings;
 pub mod saved;
 use market::MarketState;
-pub use market::{CityMarketSettings, DemandMultiplier, MarketSettings, MarketView, ProductDemand};
+pub use market::{
+    CityMarketSettings, DemandMultiplier, MarketSettings, MarketView, ProductDemand,
+    RemoteMarketView,
+};
 
 use chemifacta_challenge::{ChallengeSession, InspectionReport, InspectionValue};
 use chemifacta_lab::{ChemicalAmount, Phase, Vessel, VesselSpec};
@@ -431,6 +436,10 @@ enum Command {
         region: u32,
         settings: CityMarketSettings,
     },
+    /// ECON1b: a save that began with P7 starts model A (soda ash) today.
+    AdoptResidualMarket {
+        settings: ResidualSettings,
+    },
     Accept {
         id: String,
     },
@@ -700,6 +709,37 @@ impl Economy {
     ) -> Result<(), EconomyError> {
         self.commit(Command::OpenCityMarket { region, settings })?;
         Ok(())
+    }
+
+    /// ECON1b: start model A (soda ash in every city market and the shared
+    /// remote market) in a save that began with P7, with the bundled
+    /// settings, from its state today (one replayed command). Returns whether
+    /// it started; a new game, a save that already has it, or one without the
+    /// demand model is unchanged.
+    pub fn ensure_residual_market(&mut self) -> Result<bool, EconomyError> {
+        if !self.residual_market_pending() {
+            return Ok(false);
+        }
+        self.commit(Command::AdoptResidualMarket {
+            settings: ResidualSettings::bundled()?,
+        })?;
+        Ok(true)
+    }
+
+    /// ECON1b: whether `ensure_residual_market` would start model A (a save
+    /// with the demand model that began with P7).
+    pub fn residual_market_pending(&self) -> bool {
+        self.data
+            .state
+            .market
+            .as_ref()
+            .is_some_and(|m| m.residual.is_none())
+    }
+
+    /// ECON1b: the shared remote market of `component` (None: P7, where each
+    /// merchant pays its fixed price).
+    pub fn remote_market_view(&self, component: &str) -> Option<RemoteMarketView> {
+        market::remote_view(&self.data, component)
     }
 
     /// Whether `region` has a market: the founding region always does.
@@ -1274,6 +1314,10 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             market::open_city(data, *region, settings.clone())?;
             Ok(ResultData::Updated)
         }
+        Command::AdoptResidualMarket { settings } => {
+            market::adopt_residual(data, settings.clone())?;
+            Ok(ResultData::Updated)
+        }
         Command::Export {
             component,
             inventory,
@@ -1453,6 +1497,7 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             }
             market::advance(data)?;
             market::advance_cities(data)?;
+            market::advance_remote(data);
             export::advance(data);
             data.state.generator.last_processed_day = day;
             if data.schema_version == SCHEMA {
@@ -1839,7 +1884,9 @@ fn export_quote(
     let mut quote = quote(data, component, inventory)?;
     let quantity = quote.mass_kg.value.max(0.0) * quote.quality_coefficient;
     export::check_capacity(&view, quantity)?;
-    quote.base_price_per_kg = view.export_price_per_kg;
+    // ECON1b: the mean price over the lot at the shared remote market.
+    quote.base_price_per_kg =
+        export::lot_price(data, &export::product(data, None, component)?, quantity)?;
     quote.demand_price_coefficient = 1.0;
     let value = quote.base_price_per_kg * quote.mass_kg.value.max(0.0) * quote.quality_coefficient;
     require(
@@ -1894,7 +1941,11 @@ fn city_export_quote(
     let mut quote = city_quote(data, region, component, inventory)?;
     let quantity = quote.mass_kg.value.max(0.0) * quote.quality_coefficient;
     export::check_capacity(&view, quantity)?;
-    quote.base_price_per_kg = view.export_price_per_kg;
+    quote.base_price_per_kg = export::lot_price(
+        data,
+        &export::product(data, Some(region), component)?,
+        quantity,
+    )?;
     quote.demand_price_coefficient = 1.0;
     let value = quote.base_price_per_kg * quote.mass_kg.value.max(0.0) * quote.quality_coefficient;
     require(

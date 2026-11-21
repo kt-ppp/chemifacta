@@ -1536,12 +1536,13 @@ mod tests {
         let map = crate::regional_view::RegionalMap::new(&port);
         let quote = regional_quote(&state, &runtime, &port, &map, 2, "Na2CO3", true).unwrap();
         // BAL7b / BAL6 P9: 70.74 (remote price) - 1.2 (1,000 km of sea beyond
-        // the port at 0.72 silver/kg per 600 km) - 1 (margin) = 68.54 silver/kg.
+        // the port at 0.72 silver/kg per 600 km) - 1 (margin) = 68.54 silver/kg
+        // for the first kilogram; ECON1b: the lot is paid the mean remote
+        // price over its own quantity at the shared remote market.
+        let first = state.economy.export_view_in(2).unwrap()[0].export_price_per_kg;
+        assert!((first - (70.74 - 0.72 / 600.0 * 1000.0 - 1.0)).abs() < 1e-9);
         let price = quote["base_price_per_kg"].as_f64().unwrap();
-        assert!(
-            (price - (70.74 - 0.72 / 600.0 * 1000.0 - 1.0)).abs() < 1e-9,
-            "{price}"
-        );
+        assert!(price < first && price > 0.9 * first, "{price}");
         let (runtime, sale) =
             regional_sale(&mut state, runtime, &port, &map, 2, "Na2CO3", false).unwrap();
         assert_eq!(sale["region"], json!(2));

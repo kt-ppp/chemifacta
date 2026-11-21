@@ -137,16 +137,42 @@ func run() -> void:
 	check(inventory.not_bought_text("Na2CO3") == refusal and inventory._merchant_refuses({"exports": [{"component": "Na2CO3", "export_price_per_kg": -1.0}]}, "Na2CO3"), "export refusal wording helper intact")
 	check(button != null and button.text == str(TranslationServer.translate("regional_inventory.refresh.button_2")), "export merchant action")
 	check(button != null and not button.disabled, "the founding merchant action is enabled under BAL7b")
-	await reveal(inventory.warehouse_rows)
+	# ECON1 screens 2–3 made the warehouse taller than the view: reveal the
+	# merchant action (the soda-ash market rows follow it).
+	await reveal(button)
 	var money := int(sandbox.state().funds)
 	var mass := Fixture.warehouse_mass(sandbox)
 	var ledger := JSON.stringify(sandbox.state().ledger)
 	var merchant_month := JSON.stringify(sandbox.state().exports)
 	var quote: Dictionary = inventory.sell_export("Na2CO3")
-	if not check(quote.get("ok", false) and is_equal_approx(float(quote.base_price_per_kg), 70.74 - 10.026 - 1.0), "export quote at 59.714 silver/kg"): return
+	# ECON1b: the lot is paid the mean remote price over its own quantity at
+	# the remote market every port shares, below the first kilogram's 59.714.
+	var first_kg := 0.0
+	for item: Dictionary in sandbox.state().get("exports", []):
+		if str(item.get("component", "")) == "Na2CO3": first_kg = float(item.export_price_per_kg)
+	check(is_equal_approx(first_kg, 70.74 - 10.026 - 1.0), "merchant's first kilogram at 59.714 silver/kg")
+	if not check(quote.get("ok", false) and float(quote.base_price_per_kg) > 0.0 and float(quote.base_price_per_kg) < 70.74 - 10.026 - 1.0, "export quote: the lot's mean remote price, below 59.714 silver/kg"): return
 	var export_dialog := inventory.find_child("WarehouseExportConfirmation", true, false) as ConfirmationDialog
 	if not check(export_dialog != null, "export confirmation"): return
-	check(export_dialog.dialog_text == tr("regional_inventory.sell_export.dialog_dialog_text") % [inventory.Formula.format_formula("Na2CO3", 0), inventory.quantity(float(quote.mass_kg.value)), "59.714"], "merchant wording at 59.714 silver/kg")
+	# ECON1 screens 1: the sentence without the old comparison, and the same
+	# lot's amount at the region's market on a muted line.
+	var export_text := export_dialog.find_child("ExportText", true, false) as Label
+	check(export_text != null and export_text.text == tr("regional_inventory.sell_export.dialog_dialog_text") % [inventory.Formula.format_formula("Na2CO3", 0), inventory.quantity(float(quote.mass_kg.value)), inventory.export_price_text(float(quote.base_price_per_kg))], "merchant wording at the lot's price")
+	check(export_text != null and not export_text.text.contains("（"), "no parenthetical comparison in the merchant sentence")
+	var market_quote: Dictionary = sandbox.quote_sale("Na2CO3", false)
+	var comparison := export_dialog.find_child("ExportMarketComparison", true, false) as Label
+	check(market_quote.get("ok", false) and comparison != null and comparison.theme_type_variation == "MutedLabel" and comparison.text == tr("regional_inventory.sell_export.market_comparison") % [inventory.Bar.grouped(str(int(market_quote.amount))), inventory.export_price_text(float(market_quote.base_price_per_kg) * float(market_quote.demand_price_coefficient))], "the same lot at the region's market, total and per kg, on a muted line")
+	# The per-kg figure is the lot's amount over its measured component (to the whole silver of the amount).
+	var measured := float(market_quote.mass_kg.value) * float(market_quote.quality_coefficient)
+	check(measured > 0.0 and absf(inventory.market_price_per_kg(market_quote) * measured - float(market_quote.amount)) < 1.0, "market per-kg price matches the lot's amount")
+	# ECON1 screens 4: a refused lot while the merchant buys smaller ones.
+	check(inventory.export_refusal_text({"code": "export_not_bought"}, "Na2CO3") == tr("regional_inventory.sell_export.lot_too_large") and inventory.export_refusal_text({"code": "other", "message": "x"}, "Na2CO3") == "x", "oversized lot wording")
+	# ECON1 screens 2–3: the soda-ash market under the warehouse's soda-ash row.
+	var soda_market: Dictionary = {}
+	for item: Dictionary in sandbox.regional_state(1).get("market", []):
+		if str(item.component) == "Na2CO3": soda_market = item
+	var incumbents := inventory.find_child("SodaIncumbents", true, false) as Label
+	check(inventory.find_child("SodaIncumbentsTitle", true, false) != null and incumbents != null and incumbents.text == tr("regional_inventory.soda_market.incumbents") % [inventory.Bar.mass_number(float(soda_market.incumbent_supply_previous_day_kg)), roundi(float(soda_market.incumbent_utilization_previous_day) * 100.0)], "incumbent producers of the founding city")
 	check(int(sandbox.state().funds) == money and Fixture.warehouse_mass(sandbox) == mass, "read-only quote before confirming")
 	check(JSON.stringify(sandbox.state().ledger) == ledger and JSON.stringify(sandbox.state().exports) == merchant_month, "quote changes no ledger and no merchant month")
 	export_dialog.canceled.emit()

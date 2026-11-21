@@ -93,12 +93,24 @@ fn a_city_has_its_own_demand_price_pressure_and_merchant() {
     assert!((e.export_view()[0].export_price_per_kg - (70.74 - 10.026 - 1.0)).abs() < 1e-12);
     let home_exports = e.export_view();
     let sale = e.sell_to_export_in(2, "Na2CO3", &product, 2).unwrap();
-    assert_eq!(sale.quote.base_price_per_kg, merchant.export_price_per_kg);
-    assert_eq!(e.export_view(), home_exports);
+    // ECON1b: the mean remote price over the lot, below the first kilogram's.
+    assert!(sale.quote.base_price_per_kg < merchant.export_price_per_kg);
+    let sold = sale.quote.mass_kg.value * sale.quote.quality_coefficient;
     assert_eq!(
         e.export_view_in(2).unwrap()[0].committed_this_month_kg,
-        sale.quote.mass_kg.value * sale.quote.quality_coefficient
+        sold
     );
+    // Every port sells to the same remote market: the founding merchant's
+    // price fell by the same remote price; its month is its own.
+    let home_after = e.export_view().remove(0);
+    let port_after = e.export_view_in(2).unwrap().remove(0);
+    assert_eq!(
+        home_after.remote_price_per_kg,
+        port_after.remote_price_per_kg
+    );
+    assert!(home_after.export_price_per_kg < home_exports[0].export_price_per_kg);
+    assert_eq!(home_after.committed_this_month_kg, 0.0);
+    assert_eq!(home_after.remote_supplied_today_kg, Some(sold));
     // Without a market, a region cannot be sold to.
     assert!(e.market_quote_in(3, "Na2CO3", &product).is_err());
 }
