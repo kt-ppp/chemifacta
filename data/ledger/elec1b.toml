@@ -1,0 +1,1065 @@
+# ELEC1b ledger records (2026-11-22): electrochemical electrode metals, aqueous ions, sulfate salts,
+# bench stock/product lot types, 298.15 K thermochemistry from USGS B2131, and source manifest.
+schema_version = 1
+
+# === Electrodes & Solids ===
+
+[[records]]
+id = "substance.zinc"
+name = "zinc"
+aliases = ["metallic zinc", "spelter"]
+kind = "element"
+priority = "one"
+domain = "b,e"
+source = "project-candidates"
+[records.structure]
+formula = "Zn"
+phase = "s"
+description = "Metallic zinc Zn(s) reference state (USGS B2131 printed p.10, PDF p.16). Used as the dissolving anode in Daniell cells and for overpotential comparison."
+components = []
+
+[[records]]
+id = "substance.platinum"
+name = "platinum"
+aliases = ["metallic platinum"]
+kind = "element"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Pt"
+phase = "s"
+description = "Metallic platinum Pt(s) reference state (USGS B2131 printed p.8, PDF p.14). Chemically inert low-overpotential electrode for water electrolysis and oxygen/hydrogen evolution."
+components = []
+
+[[records]]
+id = "substance.chalcocyanite"
+name = "chalcocyanite"
+aliases = ["anhydrous copper(II) sulfate"]
+kind = "crystal"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+formula = "CuSO4"
+phase = "s"
+description = "Anhydrous copper(II) sulfate CuSO4(s) (USGS B2131 printed p.28, PDF p.34)."
+components = []
+
+[[records]]
+id = "substance.chalcanthite"
+name = "chalcanthite"
+aliases = ["blue vitriol", "copper(II) sulfate pentahydrate"]
+kind = "crystal"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+formula = "CuSO4·5H2O"
+phase = "s"
+description = "Crystalline copper(II) sulfate pentahydrate CuSO4·5H2O(s) (USGS B2131 printed p.28, PDF p.34; blue vitriol)."
+components = []
+
+[[records]]
+id = "substance.zinkosite"
+name = "zinkosite"
+aliases = ["anhydrous zinc sulfate"]
+kind = "crystal"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+formula = "ZnSO4"
+phase = "s"
+description = "Anhydrous zinc sulfate ZnSO4(s) (USGS B2131 printed p.29, PDF p.35)."
+components = []
+
+[[records]]
+id = "substance.goslarite"
+name = "goslarite"
+aliases = ["white vitriol", "zinc sulfate heptahydrate"]
+kind = "crystal"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+formula = "ZnSO4·7H2O"
+phase = "s"
+description = "Crystalline zinc sulfate heptahydrate ZnSO4·7H2O(s) (USGS B2131 printed p.29, PDF p.35; white vitriol)."
+components = []
+
+# === Aqueous Ions ===
+
+[[records]]
+id = "aqueous.cu_plus"
+name = "copper(I) ion"
+aliases = ["cuprous ion"]
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Cu+"
+phase = "aq"
+description = "Aqueous copper(I) ion Cu+(aq), standard state m = 1 (USGS B2131 printed p.6, PDF p.12)."
+components = []
+
+[[records]]
+id = "aqueous.cu_2plus"
+name = "copper(II) ion"
+aliases = ["cupric ion"]
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Cu^2+"
+phase = "aq"
+description = "Aqueous copper(II) ion Cu2+(aq), standard state m = 1 (USGS B2131 printed p.6, PDF p.12)."
+components = []
+
+[[records]]
+id = "aqueous.zn_2plus"
+name = "zinc ion"
+aliases = ["zinc(II) ion"]
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Zn^2+"
+phase = "aq"
+description = "Aqueous zinc(II) ion Zn2+(aq), standard state m = 1 (USGS B2131 printed p.10, PDF p.16)."
+components = []
+
+# === Bench Electrochemistry Lots ===
+
+[[records]]
+id = "material.zinc_electrode"
+name = "zinc electrode plate"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Weighed metallic zinc electrode plate Zn(s) for electrochemical cells (ELEC1b)."
+components = ["substance.zinc"]
+
+[[records]]
+id = "material.copper_electrode"
+name = "copper electrode plate"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Weighed metallic copper electrode plate Cu(s) used as Daniell cathode, copper coulometer cathode, or soluble anode (ELEC1b)."
+components = ["substance.copper"]
+
+[[records]]
+id = "material.platinum_electrode"
+name = "platinum electrode strip"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Inert metallic platinum electrode Pt(s) for water electrolysis and copper electrowinning (ELEC1b)."
+components = ["substance.platinum"]
+
+[[records]]
+id = "material.graphite_electrode"
+name = "graphite electrode rod"
+aliases = ["carbon electrode"]
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Conductive graphite carbon electrode C(s) [simplification: non-eroding inert conductor under ELEC1b aqueous conditions]."
+components = ["species.legacy_056"]
+
+[[records]]
+id = "material.copper_sulfate_solution"
+name = "aqueous copper(II) sulfate solution"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Aqueous electrolyte lot containing Cu2+(aq), SO4^2-(aq), optional H+(aq), and H2O(l) (ELEC1b)."
+components = ["species.legacy_001", "aqueous.cu_2plus", "species.legacy_012", "species.legacy_003", "species.legacy_004"]
+
+[[records]]
+id = "material.zinc_sulfate_solution"
+name = "aqueous zinc sulfate solution"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Aqueous electrolyte lot containing Zn2+(aq), SO4^2-(aq), optional H+(aq), and H2O(l) (ELEC1b)."
+components = ["species.legacy_001", "aqueous.zn_2plus", "species.legacy_012", "species.legacy_003", "species.legacy_004"]
+
+[[records]]
+id = "material.dilute_sulfuric_acid"
+name = "dilute sulfuric acid electrolyte"
+aliases = ["acidulated water"]
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Aqueous sulfuric acid electrolyte represented in ionic basis H+(aq), SO4^2-(aq), and H2O(l) (ELEC1b; bisulfate/sulfate speciation resolved internally by the conductivity solver)."
+components = ["species.legacy_001", "species.legacy_003", "species.legacy_012"]
+
+[[records]]
+id = "material.sodium_sulfate_solution"
+name = "aqueous sodium sulfate solution"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Neutral aqueous sodium sulfate supporting electrolyte containing Na+(aq), SO4^2-(aq), and H2O(l) (ELEC1b)."
+components = ["species.legacy_001", "species.legacy_005", "species.legacy_012", "species.legacy_003", "species.legacy_004"]
+
+[[records]]
+id = "material.potassium_sulfate_solution"
+name = "aqueous potassium sulfate solution"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Neutral aqueous potassium sulfate supporting electrolyte containing K+(aq), SO4^2-(aq), and H2O(l) (ELEC1b)."
+components = ["species.legacy_001", "species.legacy_006", "species.legacy_012", "species.legacy_003", "species.legacy_004"]
+
+[[records]]
+id = "material.potassium_chloride_solution"
+name = "aqueous potassium chloride standard solution"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Aqueous potassium chloride conductivity reference solution containing K+(aq), Cl-(aq), and H2O(l) (ELEC1b)."
+components = ["species.legacy_001", "species.legacy_006", "species.legacy_011", "species.legacy_003", "species.legacy_004"]
+
+[[records]]
+id = "material.electrolysis_gas"
+name = "collected electrolytic gas"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Dry-basis electrolytic gas collected at anode or cathode: H2(g), O2(g), and optional water vapor H2O(g) (ELEC1b)."
+components = ["substance.hydrogen", "species.legacy_053", "species.legacy_002"]
+
+# === Cleared Sources ===
+
+[[sources]]
+id = "usgs-phreeqc-dat"
+citation = "USGS PHREEQC database phreeqc.dat (version 3.8+ / Appelo, C.A.J., Parkhurst, D.L., and Post, V.E.A., 2014, Geochim. Cosmochim. Acta 125, 49-67; Appelo, C.A.J., 2017, Cem. Concr. Res. 101, 102-113)"
+url = "https://water.usgs.gov/water-resources/software/PHREEQC/"
+retrieved = "2026-11-22"
+revision = "data/brine-phreeqc.dat"
+sha256 = "df235e45a50080ee94beccaa7c6b927de23cb8cc192373e4348edf69645e95e2"
+permission = "cleared"
+terms_quote = "use, copy, modify, or distribute this software, and any derivative works"
+terms_url = "https://water.usgs.gov/water-resources/software/PHREEQC/Phreeqc_UserRightsNotice.txt"
+scope = "Related data of USGS PHREEQC distributed with repository (data/brine-phreeqc.dat; User Rights Notice retained at data/PHREEQC-UserRightsNotice.txt). Used: extracted -dw, -viscosity, -Vm, -gamma, -log_k, and -delta_h constants in data/elec/phreeqc-conductivity.toml and public-domain PHREEQC calc_SC / viscosity / calc_dielectrics / viscosity_0 equations. No USGS endorsement."
+
+[[sources]]
+id = "daniell-1836"
+citation = "Daniell, J.F. (1836), On Voltaic Combinations, In a Letter addressed to Michael Faraday, D.C.L. F.R.S. &c., Philosophical Transactions of the Royal Society of London 126, 107-124"
+url = "https://knowledge.electrochem.org/estir/hist/hist-18-Daniell-1.pdf"
+retrieved = "2026-11-22"
+revision = "ESTIR archival PDF (57 pages); Copper sulfate and dilute sulfuric acid constant-battery cell experiments read for historical benchmark (~1.10 V/cell open-circuit, Cu deposition vs gas evolution, series banks)"
+sha256 = "fbf179d4de3674bcac2f17f952e54fb47ad35ca255a2e2fe811ccf4bb7f0358b"
+permission = "cleared"
+terms_quote = "Published in 1836 (author died 1845); public domain worldwide"
+terms_url = "https://knowledge.electrochem.org/estir/hist/"
+scope = "Public-domain 1836 primary paper used for historical physics verification only; zero parameters fitted to it."
+
+[[sources]]
+id = "nicholson-1800"
+citation = "Nicholson, W., Carlisle, A., and Cruickshank, W. (1800), Account of the new Electrical or Galvanic Apparatus of Sig. Alex. Volta, and Experiments performed with the same, Journal of Natural Philosophy, Chemistry, and the Arts 4, 179-187"
+url = "https://knowledge.electrochem.org/estir/hist/hist-38-Nicholson-dl.pdf"
+retrieved = "2026-11-22"
+revision = "ESTIR archival PDF (2 pages excerpt); historical gas evolution observations at ~2:1 hydrogen-to-oxygen volume ratio"
+sha256 = "c2b0f4d674cacaa5bd7537e03104e671972602ced77f0dbff1293b24569c93e5"
+permission = "cleared"
+terms_quote = "Published in 1800 (authors died in 1815-1840); public domain worldwide"
+terms_url = "https://knowledge.electrochem.org/estir/hist/"
+scope = "Public-domain 1800 primary paper used for historical qualitative and 2:1 gas volume ratio comparison only; zero parameters fitted."
+
+# === USGS Bulletin 2131 Thermochemistry (298.15 K, 1 bar) ===
+# Visually verified against rendered page images from /tmp/met1a-research/usgs2131.pdf.
+
+# --- Copper reference state Cu(s) ---
+[[properties]]
+id = "usgs.copper.formation_enthalpy"
+record = "substance.copper"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.6 (PDF p.12); COPPER (REFERENCE STATE) Cu; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "Cu(s) reference state at 298.15 K."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.copper.gibbs_formation_energy"
+record = "substance.copper"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.6 (PDF p.12); COPPER (REFERENCE STATE) Cu; column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "Cu(s) reference state at 298.15 K."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.copper.entropy"
+record = "substance.copper"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.6 (PDF p.12); COPPER (REFERENCE STATE) Cu; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.03
+legacy = false
+model = "scalar"
+values = [33.14]
+notes = "Cu(s) standard molar entropy at 298.15 K (uncertainty 0.03 J/(mol K))."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+# --- Cu+(aq) ---
+[[properties]]
+id = "usgs.cu_plus_ion.formation_enthalpy"
+record = "aqueous.cu_plus"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.6 (PDF p.12); Cu+ (AQUEOUS ION, std. state m = 1); column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 100.0
+legacy = false
+model = "scalar"
+values = [71700.0]
+notes = "Cu+(aq) standard state m = 1 at 298.15 K (uncertainty 0.1 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cu_plus_ion.gibbs_formation_energy"
+record = "aqueous.cu_plus"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.6 (PDF p.12); Cu+ (AQUEOUS ION, std. state m = 1); column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 100.0
+legacy = false
+model = "scalar"
+values = [50000.0]
+notes = "Cu+(aq) standard state m = 1 at 298.15 K (uncertainty 0.1 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cu_plus_ion.entropy"
+record = "aqueous.cu_plus"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.6 (PDF p.12); Cu+ (AQUEOUS ION, std. state m = 1); column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.40
+legacy = false
+model = "scalar"
+values = [40.60]
+notes = "Cu+(aq) standard molar entropy at 298.15 K (uncertainty 0.40 J/(mol K))."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+# --- Cu2+(aq) ---
+[[properties]]
+id = "usgs.cu_2plus_ion.formation_enthalpy"
+record = "aqueous.cu_2plus"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.6 (PDF p.12); Cu2+ (AQUEOUS ION, std. state m = 1); column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 1000.0
+legacy = false
+model = "scalar"
+values = [64900.0]
+notes = "Cu2+(aq) standard state m = 1 at 298.15 K (uncertainty 1.0 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cu_2plus_ion.gibbs_formation_energy"
+record = "aqueous.cu_2plus"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.6 (PDF p.12); Cu2+ (AQUEOUS ION, std. state m = 1); column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 100.0
+legacy = false
+model = "scalar"
+values = [65100.0]
+notes = "Cu2+(aq) standard state m = 1 at 298.15 K (uncertainty 0.1 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cu_2plus_ion.entropy"
+record = "aqueous.cu_2plus"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.6 (PDF p.12); Cu2+ (AQUEOUS ION, std. state m = 1); column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 4.0
+legacy = false
+model = "scalar"
+values = [-98.0]
+notes = "Cu2+(aq) standard molar entropy at 298.15 K (uncertainty 4.0 J/(mol K))."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+# --- Zinc reference state Zn(s) ---
+[[properties]]
+id = "usgs.zinc.formation_enthalpy"
+record = "substance.zinc"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.10 (PDF p.16); ZINC (REFERENCE STATE) Zn; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "Zn(s) reference state at 298.15 K."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zinc.gibbs_formation_energy"
+record = "substance.zinc"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.10 (PDF p.16); ZINC (REFERENCE STATE) Zn; column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "Zn(s) reference state at 298.15 K."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zinc.entropy"
+record = "substance.zinc"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.10 (PDF p.16); ZINC (REFERENCE STATE) Zn; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.15
+legacy = false
+model = "scalar"
+values = [41.63]
+notes = "Zn(s) standard molar entropy at 298.15 K (uncertainty 0.15 J/(mol K))."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+# --- Zn2+(aq) ---
+[[properties]]
+id = "usgs.zn_2plus_ion.formation_enthalpy"
+record = "aqueous.zn_2plus"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.10 (PDF p.16); Zn2+ (AQUEOUS ION, std. state m = 1); column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 200.0
+legacy = false
+model = "scalar"
+values = [-153400.0]
+notes = "Zn2+(aq) standard state m = 1 at 298.15 K (uncertainty 0.2 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zn_2plus_ion.gibbs_formation_energy"
+record = "aqueous.zn_2plus"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.10 (PDF p.16); Zn2+ (AQUEOUS ION, std. state m = 1); column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 200.0
+legacy = false
+model = "scalar"
+values = [-147300.0]
+notes = "Zn2+(aq) standard state m = 1 at 298.15 K (uncertainty 0.2 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zn_2plus_ion.entropy"
+record = "aqueous.zn_2plus"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.10 (PDF p.16); Zn2+ (AQUEOUS ION, std. state m = 1); column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.5
+legacy = false
+model = "scalar"
+values = [-109.8]
+notes = "Zn2+(aq) standard molar entropy at 298.15 K (uncertainty 0.5 J/(mol K))."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+# --- Platinum reference state Pt(s) ---
+[[properties]]
+id = "usgs.platinum.formation_enthalpy"
+record = "substance.platinum"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.8 (PDF p.14); PLATINUM (REFERENCE STATE) Pt; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "Pt(s) reference state at 298.15 K."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.platinum.gibbs_formation_energy"
+record = "substance.platinum"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.8 (PDF p.14); PLATINUM (REFERENCE STATE) Pt; column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "Pt(s) reference state at 298.15 K."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.platinum.entropy"
+record = "substance.platinum"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.8 (PDF p.14); PLATINUM (REFERENCE STATE) Pt; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.21
+legacy = false
+model = "scalar"
+values = [41.63]
+notes = "Pt(s) standard molar entropy at 298.15 K (uncertainty 0.21 J/(mol K))."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+# --- H+(aq), OH-(aq), H2O(l), H2(g), O2(g), SO4^2-(aq), Cl-(aq), Na+(aq), K+(aq) ---
+[[properties]]
+id = "usgs.hydrogen_ion.formation_enthalpy"
+record = "species.legacy_003"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.7 (PDF p.13); H+ (AQUEOUS ION, std. state m = 1); column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "H+(aq) SHE conventional zero reference state at 298.15 K."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.hydrogen_ion.gibbs_formation_energy"
+record = "species.legacy_003"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.7 (PDF p.13); H+ (AQUEOUS ION, std. state m = 1); column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "H+(aq) SHE conventional zero reference state at 298.15 K."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.hydrogen_ion.entropy"
+record = "species.legacy_003"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.7 (PDF p.13); H+ (AQUEOUS ION, std. state m = 1); column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "H+(aq) SHE conventional zero entropy at 298.15 K."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.hydrogen.gibbs_formation_energy"
+record = "substance.hydrogen"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.7 (PDF p.13); HYDROGEN (REFERENCE STATE) H2 (IDEAL GAS); column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "H2(g) reference state at 298.15 K."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.oxygen.gibbs_formation_energy"
+record = "species.legacy_053"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.8 (PDF p.14); OXYGEN (REFERENCE STATE) O2 (IDEAL GAS); column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "O2(g) reference state at 298.15 K."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.water.gibbs_formation_energy"
+record = "species.legacy_001"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.16 (PDF p.22); WATER H2O (LIQUID); column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 100.0
+legacy = false
+model = "scalar"
+values = [-237100.0]
+notes = "H2O(l) at 298.15 K (uncertainty 0.1 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.water.entropy"
+record = "species.legacy_001"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.16 (PDF p.22); WATER H2O (LIQUID); column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.1
+legacy = false
+model = "scalar"
+values = [70.0]
+notes = "H2O(l) standard molar entropy at 298.15 K (uncertainty 0.1 J/(mol K))."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.hydroxide_ion.formation_enthalpy"
+record = "species.legacy_004"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.16 (PDF p.22); OH- (AQUEOUS ION, std. state m = 1); column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 100.0
+legacy = false
+model = "scalar"
+values = [-230000.0]
+notes = "OH-(aq) standard state m = 1 at 298.15 K (uncertainty 0.1 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.hydroxide_ion.gibbs_formation_energy"
+record = "species.legacy_004"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.16 (PDF p.22); OH- (AQUEOUS ION, std. state m = 1); column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 100.0
+legacy = false
+model = "scalar"
+values = [-157300.0]
+notes = "OH-(aq) standard state m = 1 at 298.15 K (uncertainty 0.1 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.hydroxide_ion.entropy"
+record = "species.legacy_004"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.16 (PDF p.22); OH- (AQUEOUS ION, std. state m = 1); column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.2
+legacy = false
+model = "scalar"
+values = [-10.7]
+notes = "OH-(aq) standard molar entropy at 298.15 K (uncertainty 0.2 J/(mol K))."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.sulfate_ion.gibbs_formation_energy"
+record = "species.legacy_012"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.18 (PDF p.24); SO4-- (AQUEOUS ION, std. state m = 1); column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 400.0
+legacy = false
+model = "scalar"
+values = [-744000.0]
+notes = "SO4^2-(aq) standard state m = 1 at 298.15 K (uncertainty 0.4 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.sulfate_ion.entropy"
+record = "species.legacy_012"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.18 (PDF p.24); SO4-- (AQUEOUS ION, std. state m = 1); column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.4
+legacy = false
+model = "scalar"
+values = [18.5]
+notes = "SO4^2-(aq) standard molar entropy at 298.15 K (uncertainty 0.4 J/(mol K))."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chloride_ion.gibbs_formation_energy"
+record = "species.legacy_011"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.6 (PDF p.12); Cl- (AQUEOUS ION, std. state m = 1); column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 100.0
+legacy = false
+model = "scalar"
+values = [-131200.0]
+notes = "Cl-(aq) standard state m = 1 at 298.15 K (uncertainty 0.1 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chloride_ion.entropy"
+record = "species.legacy_011"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.6 (PDF p.12); Cl- (AQUEOUS ION, std. state m = 1); column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.20
+legacy = false
+model = "scalar"
+values = [56.60]
+notes = "Cl-(aq) standard molar entropy at 298.15 K (uncertainty 0.20 J/(mol K))."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+# --- Hydrated and anhydrous copper & zinc sulfate solids ---
+[[properties]]
+id = "usgs.chalcocyanite.formation_enthalpy"
+record = "substance.chalcocyanite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.28 (PDF p.34); CHALCOCYANITE CuSO4; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 1300.0
+legacy = false
+model = "scalar"
+values = [-771400.0]
+notes = "CuSO4(s) at 298.15 K (uncertainty 1.3 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chalcocyanite.gibbs_formation_energy"
+record = "substance.chalcocyanite"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.28 (PDF p.34); CHALCOCYANITE CuSO4; column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 1400.0
+legacy = false
+model = "scalar"
+values = [-662300.0]
+notes = "CuSO4(s) at 298.15 K (uncertainty 1.4 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chalcanthite.formation_enthalpy"
+record = "substance.chalcanthite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.28 (PDF p.34); CHALCANTHITE CuSO4.5H2O; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 3400.0
+legacy = false
+model = "scalar"
+values = [-2279700.0]
+notes = "CuSO4·5H2O(s) at 298.15 K (uncertainty 3.4 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chalcanthite.gibbs_formation_energy"
+record = "substance.chalcanthite"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.28 (PDF p.34); CHALCANTHITE CuSO4.5H2O; column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 3600.0
+legacy = false
+model = "scalar"
+values = [-1880000.0]
+notes = "CuSO4·5H2O(s) at 298.15 K (uncertainty 3.6 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zinkosite.formation_enthalpy"
+record = "substance.zinkosite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.29 (PDF p.35); ZINKOSITE ZnSO4; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 800.0
+legacy = false
+model = "scalar"
+values = [-980100.0]
+notes = "ZnSO4(s) at 298.15 K (uncertainty 0.8 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zinkosite.gibbs_formation_energy"
+record = "substance.zinkosite"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.29 (PDF p.35); ZINKOSITE ZnSO4; column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 900.0
+legacy = false
+model = "scalar"
+values = [-868700.0]
+notes = "ZnSO4(s) at 298.15 K (uncertainty 0.9 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.goslarite.formation_enthalpy"
+record = "substance.goslarite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.29 (PDF p.35); GOSLARITE ZnSO4.7H2O; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 100.0
+legacy = false
+model = "scalar"
+values = [-3077500.0]
+notes = "ZnSO4·7H2O(s) at 298.15 K (uncertainty 0.1 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.goslarite.gibbs_formation_energy"
+record = "substance.goslarite"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.29 (PDF p.35); GOSLARITE ZnSO4.7H2O; column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 100.0
+legacy = false
+model = "scalar"
+values = [-2562300.0]
+notes = "ZnSO4·7H2O(s) at 298.15 K (uncertainty 0.1 kJ/mol)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }

@@ -33,6 +33,12 @@ pub enum QuantityUnit {
     Newton,
     /// FAT1c: saponification or acid value, mg KOH per g.
     MilligramKohPerGram,
+    /// ELEC1b electrochemical meter units.
+    Volt,
+    Ampere,
+    Coulomb,
+    Joule,
+    Ohm,
 }
 
 impl From<Unit> for QuantityUnit {
@@ -51,6 +57,11 @@ impl From<Unit> for QuantityUnit {
             Unit::Newton => Self::Newton,
             Unit::Pascal => Self::Pascal,
             Unit::MilligramKohPerGram => Self::MilligramKohPerGram,
+            Unit::Volt => Self::Volt,
+            Unit::Ampere => Self::Ampere,
+            Unit::Coulomb => Self::Coulomb,
+            Unit::Joule => Self::Joule,
+            Unit::Ohm => Self::Ohm,
         }
     }
 }

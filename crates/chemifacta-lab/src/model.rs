@@ -102,6 +102,9 @@ pub enum InstrumentKind {
     Thermometer,
     PhMeter,
     Volume,
+    /// ELEC1b voltage and current meters.
+    Voltmeter,
+    Ammeter,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,6 +149,9 @@ pub struct Bench {
     /// benches; never serialized when empty, so their records are unchanged.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub lots: BTreeMap<String, chemifacta_core::metallurgy::lot::Lot>,
+    /// ELEC1b assembled galvanic and electrolytic cells keyed by container ID.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub electro_cells: BTreeMap<String, crate::electro::ElectroCellSlot>,
 }
 
 impl Default for Bench {
@@ -159,6 +165,7 @@ impl Default for Bench {
             escaped: Vec::new(),
             escaped_enthalpy_j: 0.0,
             lots: BTreeMap::new(),
+            electro_cells: BTreeMap::new(),
         }
     }
 }
@@ -607,6 +614,95 @@ pub enum Operation {
     ObserveFertilizer {
         lot: String,
     },
+    /// ELEC1b: dissolve crystalline sulfate salt in water/electrolyte lot.
+    PrepareElectroSolution {
+        solvent: String,
+        solvent_kg: f64,
+        salt: String,
+        salt_kg: f64,
+        into: String,
+    },
+    /// ELEC1b: assemble a Daniell cell (`Zn | ZnSO4 || CuSO4 | Cu`).
+    AssembleDaniellCell {
+        id: String,
+        zinc_stock: String,
+        zinc_kg: f64,
+        copper_stock: String,
+        copper_kg: f64,
+        anolyte_stock: String,
+        anolyte_kg: f64,
+        catholyte_stock: String,
+        catholyte_kg: f64,
+        area_m2: f64,
+        gap_m: f64,
+        diaphragm_ohm: f64,
+        thermal_mode: chemifacta_core::electro::cell::ThermalMode,
+    },
+    /// ELEC1b: assemble an aqueous electrolysis or copper deposition cell.
+    AssembleElectrolysisCell {
+        id: String,
+        anode_stock: String,
+        anode_kg: f64,
+        cathode_stock: String,
+        cathode_kg: f64,
+        bath_stock: String,
+        bath_kg: f64,
+        area_m2: f64,
+        gap_m: f64,
+        stirred: bool,
+        thermal_mode: chemifacta_core::electro::cell::ThermalMode,
+    },
+    /// ELEC1b: measure open-circuit voltage of one Daniell cell or series/parallel bank.
+    MeasureOpenCircuitVoltage {
+        strings: Vec<Vec<String>>,
+        wiring_ohm: f64,
+    },
+    /// ELEC1b: discharge a Daniell battery bank across a resistor or constant current.
+    DischargeDaniellBattery {
+        strings: Vec<Vec<String>>,
+        wiring_ohm: f64,
+        load_mode: chemifacta_core::electro::cell::BatteryLoadMode,
+        duration_s: f64,
+    },
+    /// ELEC1b: drive an electrolysis cell from a series/parallel Daniell bank.
+    ElectrolyzeWithBattery {
+        cell: String,
+        strings: Vec<Vec<String>>,
+        wiring_ohm: f64,
+        duration_s: f64,
+        h2_collector: Option<String>,
+        o2_collector: Option<String>,
+    },
+    /// ELEC1b: drive an electrolysis cell with constant current or voltage supply.
+    ElectrolyzeWithPowerSupply {
+        cell: String,
+        drive: chemifacta_core::electro::cell::ElectrolysisDriveMode,
+        duration_s: f64,
+        h2_collector: Option<String>,
+        o2_collector: Option<String>,
+    },
+    /// ELEC1b: weigh the anode or cathode plate inside an assembled cell.
+    WeighElectroElectrode {
+        cell: String,
+        side: crate::electro::ElectrodeSide,
+    },
+    /// ELEC1b: measure dry or wet gas volume of a collected electrolytic gas lot.
+    MeasureElectroGasVolume {
+        gas_lot: String,
+        wet_over_water: bool,
+    },
+    /// ELEC1b: disassemble an electrochemical cell back into bench lots.
+    DisassembleElectroCell {
+        cell: String,
+        anode_out: String,
+        cathode_out: String,
+        anolyte_out: String,
+        catholyte_out: Option<String>,
+    },
+    /// ELEC1b: qualitatively observe an electrochemistry lot or live cell.
+    ObserveElectro {
+        target: String,
+    },
     /// Per-vessel selection for the opt-in M3c adapter. Recorded and replayed.
     ConfigureEquilibrium {
         vessel: String,
@@ -795,6 +891,8 @@ pub enum ObservationKind {
     Soap(crate::soap::SoapObservation),
     /// ACID2b: what is seen of an acid or fertilizer lot (no composition).
     Fertilizer(crate::fertilizer::FertilizerObservation),
+    /// ELEC1b: qualitative visual observation of a lot or cell (no composition).
+    Electro(crate::electro::ElectroObservation),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -819,6 +917,8 @@ pub enum Warning {
     /// ACID2b backend truth (HCl absorption, superphosphate, ammonium
     /// sulfate, phosphorus gravimetric assay, acid titration); redacted.
     Fertilizer(Box<crate::fertilizer::FertilizerEvaluation>),
+    /// ELEC1b backend truth (voltages, currents, efficiencies, heat balance); redacted.
+    Electro(Box<crate::electro::ElectroEvaluation>),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
     UncalibratedBrineCaloricProxy {
         missing_species: Vec<String>,
@@ -881,6 +981,12 @@ pub enum Unit {
     Pascal,
     /// FAT1c: saponification or acid value, mg KOH per g.
     MilligramKohPerGram,
+    /// ELEC1b electrochemical meter units.
+    Volt,
+    Ampere,
+    Coulomb,
+    Joule,
+    Ohm,
 }
 
 /// No true value or species identity is included in a measurement.
