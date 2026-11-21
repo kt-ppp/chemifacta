@@ -53,6 +53,9 @@ use std::{
     sync::{Mutex, OnceLock},
 };
 
+mod kilns;
+pub use kilns::grade_code;
+
 /// Works ids live apart from factory and mine ids (environmental releases
 /// are keyed by id).
 pub const WORKS_ID_BASE: u64 = 3_000_000_000;
@@ -65,7 +68,14 @@ pub const LIQUOR: &str = "ammonia_liquor";
 /// MET1d-2: the blast furnace's products.
 pub const PIG_IRON: &str = "pig_iron";
 pub const SLAG: &str = "slag";
-pub const ITEMS: [&str; 7] = [WOOD, CHARCOAL, COKE, TAR, LIQUOR, PIG_IRON, SLAG];
+/// CER1d: the glassworks' and lime kilns' products.
+pub const GLASS: &str = "glass";
+pub const QUICKLIME: &str = "quicklime";
+pub const ITEMS: [&str; 9] = [
+    WOOD, CHARCOAL, COKE, TAR, LIQUOR, PIG_IRON, SLAG, GLASS, QUICKLIME,
+];
+/// CER1d: the sand lots the glassworks take from the warehouse.
+pub const SAND_MATERIAL: &str = "material.river_sand";
 /// Ore and limestone lots the blast furnace takes from the warehouse.
 pub const ORE_MATERIAL: &str = "material.hematite_ore";
 pub const LIMESTONE_MATERIAL: &str = "material.limestone_ore";
@@ -153,6 +163,20 @@ pub struct WorksSettings {
     /// MET1d-2.
     pub blast_furnace: KindSettings,
     pub furnace: FurnaceSettings,
+    /// CER1d.
+    pub glassworks: KindSettings,
+    pub lime_kiln: KindSettings,
+    pub glass: GlassworksSettings,
+}
+/// CER1d: the glassworks' form limits and the regenerative retrofit.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GlassworksSettings {
+    /// Construction of a regenerative furnace in place of the crucible
+    /// furnace, per tonne of batch a day.
+    pub regenerative_plant_silver_per_t_per_day: u64,
+    /// The most of one batch part per tonne of batch the form accepts, kg.
+    pub max_part_kg_per_t: u32,
 }
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -223,9 +247,16 @@ impl WorksSettings {
                 && !self.limitations.trim().is_empty()
                 && (1..=10_000_000_000).contains(&self.max_grams_per_day)
                 && self.upkeep_per_mille_per_year <= 1000
-                && [&self.logging_camp, &self.charcoal_kiln, &self.coke_ovens]
-                    .iter()
-                    .all(|k| positive(k.t_per_person_day))
+                && [
+                    &self.logging_camp,
+                    &self.charcoal_kiln,
+                    &self.coke_ovens,
+                    &self.glassworks,
+                    &self.lime_kiln,
+                ]
+                .iter()
+                .all(|k| positive(k.t_per_person_day))
+                && self.glass.max_part_kg_per_t > 0
                 && (0.0..1.0).contains(&self.kiln.fuel_wood_fraction)
                 && positive(self.kiln.heating_rate_k_per_min)
                 && positive(self.kiln.reference_charge_kg)
@@ -251,7 +282,17 @@ impl WorksSettings {
             WorksKind::CharcoalKiln => &self.charcoal_kiln,
             WorksKind::CokeOvens => &self.coke_ovens,
             WorksKind::BlastFurnace => &self.blast_furnace,
+            WorksKind::Glassworks => &self.glassworks,
+            WorksKind::LimeKiln => &self.lime_kiln,
         }
+    }
+    /// CER1d 「蓄熱式の窯にする（建設費 {銀} 銀）」 for a glassworks of
+    /// `grams_per_day` of batch.
+    pub fn regenerative_silver(&self, grams_per_day: u64) -> Result<u64> {
+        let plant = u128::from(grams_per_day)
+            * u128::from(self.glass.regenerative_plant_silver_per_t_per_day)
+            / 1_000_000;
+        u64::try_from(plant).map_err(error)
     }
     /// The stove's highest blast temperature, K (the furnace model's).
     pub fn max_hot_blast_k(&self) -> Result<f64> {
@@ -322,13 +363,19 @@ pub enum WorksKind {
     CokeOvens,
     /// MET1d-2 「高炉」
     BlastFurnace,
+    /// CER1d 「ガラス工房」
+    Glassworks,
+    /// CER1d 「石灰窯」
+    LimeKiln,
 }
 impl WorksKind {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 6] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
         Self::BlastFurnace,
+        Self::Glassworks,
+        Self::LimeKiln,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -336,6 +383,8 @@ impl WorksKind {
             Self::CharcoalKiln => "charcoal_kiln",
             Self::CokeOvens => "coke_ovens",
             Self::BlastFurnace => "blast_furnace",
+            Self::Glassworks => "glassworks",
+            Self::LimeKiln => "lime_kiln",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -368,6 +417,14 @@ pub enum WorksReason {
     /// The furnace model refused the day's charge for another reason (e.g.
     /// limestone that does not calcine above the reserve zone).
     FurnaceOutOfRange,
+    /// CER1d 「倉庫に砂がないため、止まっています。」
+    NoSand,
+    /// CER1d 「倉庫にソーダ灰がないため、止まっています。」
+    NoSodaAsh,
+    /// CER1d 「この配合は溶けきりません。配合を見直すか、蓄熱式の窯にして
+    /// ください。」 (the batch does not melt at the furnace's temperature, or
+    /// lies outside the liquidus data).
+    NotMelting,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -381,6 +438,9 @@ impl WorksReason {
             Self::NoFuel => "no_fuel",
             Self::NoLimestone => "no_limestone",
             Self::FurnaceOutOfRange => "furnace_out_of_range",
+            Self::NoSand => "no_sand",
+            Self::NoSodaAsh => "no_soda_ash",
+            Self::NotMelting => "not_melting",
         }
     }
 }
@@ -406,6 +466,90 @@ impl FurnaceFuel {
             .into_iter()
             .find(|f| f.code() == code)
     }
+}
+/// CER1d: the fuel of a glassworks or lime kiln (「燃料」：「石炭」「木炭」
+/// 「木材」).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KilnFuel {
+    Coal,
+    Charcoal,
+    Wood,
+}
+impl KilnFuel {
+    pub const ALL: [Self; 3] = [Self::Coal, Self::Charcoal, Self::Wood];
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Coal => "coal",
+            Self::Charcoal => CHARCOAL,
+            Self::Wood => WOOD,
+        }
+    }
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.code() == code)
+    }
+    /// The works item it is (None: coal, a warehouse lot).
+    pub fn item(self) -> Option<&'static str> {
+        match self {
+            Self::Coal => None,
+            Self::Charcoal => Some(CHARCOAL),
+            Self::Wood => Some(WOOD),
+        }
+    }
+}
+/// CER1d: the glassworks' batch per tonne (「砂（配合 1 t あたり）」…) and
+/// fuel. The parts are proportions of the day's batch (normalized by their
+/// sum).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GlassInput {
+    pub sand_kg_per_t: u32,
+    pub soda_ash_kg_per_t: u32,
+    pub limestone_kg_per_t: u32,
+    pub cullet_kg_per_t: u32,
+    pub fuel: KilnFuel,
+}
+impl GlassInput {
+    pub fn parts_kg_per_t(&self) -> u32 {
+        self.sand_kg_per_t + self.soda_ash_kg_per_t + self.limestone_kg_per_t + self.cullet_kg_per_t
+    }
+}
+/// CER1d: a glassworks' furnace and batch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GlassworksState {
+    pub furnace: chemifacta_core::kiln::GlassFurnace,
+    pub input: GlassInput,
+}
+/// CER1d: a glassworks' or lime kiln's form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KilnForm {
+    Glass(GlassInput),
+    Lime(KilnFuel),
+}
+/// CER1d: what a glassworks or lime kiln did on its last working day.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KilnRecord {
+    pub fuel: KilnFuel,
+    pub fuel_kg: f64,
+    /// Glass or quicklime made, kg.
+    pub product_kg: f64,
+    /// Share of the set charge that went in (1: the whole).
+    pub charge_share: f64,
+    /// CER1d.1: the fuel could not heat the whole charge (the share was cut
+    /// by the heat, not by the batch's materials).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub heat_short: bool,
+    /// Glass: the furnace and the grade code (`colour/stones/bubbles`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub furnace: Option<chemifacta_core::kiln::GlassFurnace>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grade: Option<String>,
+    /// The day's heat (J): process, wall loss; and the flue gas exit, K.
+    pub process_j: f64,
+    pub wall_j: f64,
+    pub exit_k: f64,
 }
 /// MET1d-2: the furnace's form (「燃料」「石灰石（鉱石 1 t あたり）」
 /// 「送風の温度」「熱風炉をつける」).
@@ -524,6 +668,9 @@ pub struct WorksRecord {
     /// MET1d-2: a blast furnace's day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub furnace: Option<FurnaceRecord>,
+    /// CER1d: a glassworks' or lime kiln's day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kiln: Option<KilnRecord>,
     /// MET1d-3: the day's freight of the materials (silver) and the crew's
     /// wages (for 「1 日の費用」). Omitted when 0 (records from before).
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -565,6 +712,12 @@ pub struct Works {
     /// MET1d-2: a blast furnace's settings and hold-up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub furnace: Option<FurnaceState>,
+    /// CER1d: a glassworks' furnace and batch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glassworks: Option<GlassworksState>,
+    /// CER1d: a lime kiln's fuel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lime_fuel: Option<KilnFuel>,
 }
 impl Works {
     pub fn status(&self, today: u64) -> WorksStatus {
@@ -725,6 +878,14 @@ pub enum WorksRefusal {
     NoPigIron,
     /// MET1d-2b: no slag in the warehouse to dispose of.
     NoSlag,
+    /// CER1d: a batch outside the form (no part, a part above the limit).
+    InvalidBatch,
+    /// CER1d: the glassworks' or lime kiln's settings are missing or belong
+    /// to another kind; or the furnace is already regenerative.
+    InvalidKiln,
+    /// CER1d: no glass or quicklime in the warehouse to sell.
+    NoGlass,
+    NoQuicklime,
 }
 impl WorksRefusal {
     pub fn code(self) -> &'static str {
@@ -740,6 +901,10 @@ impl WorksRefusal {
             Self::InvalidBlast => "invalid_blast",
             Self::InvalidFurnace => "invalid_furnace",
             Self::NoPigIron => "no_pig_iron",
+            Self::InvalidBatch => "invalid_batch",
+            Self::InvalidKiln => "invalid_kiln",
+            Self::NoGlass => "no_glass",
+            Self::NoQuicklime => "no_quicklime",
         }
     }
 }
@@ -763,6 +928,10 @@ pub struct WorksQuote {
     /// it is).
     pub furnace: Option<FurnaceInput>,
     pub stove_silver: Option<u64>,
+    /// CER1d: the glassworks' or lime kiln's form, and the cost of a
+    /// regenerative furnace for a glassworks (shown on its detail).
+    pub kiln: Option<KilnForm>,
+    pub regenerative_silver: Option<u64>,
 }
 impl WorksQuote {
     /// 「1 日の費用 … 銀」.
@@ -826,6 +995,10 @@ pub fn works_day_cost(
     let mut construction = settings.construction_silver(kind, grams)?;
     if stove && kind == WorksKind::BlastFurnace {
         construction = construction.saturating_add(settings.stove_silver(grams)?);
+    }
+    // CER1d: a glassworks after research (`stove`): its regenerative furnace.
+    if stove && kind == WorksKind::Glassworks {
+        construction = construction.saturating_add(settings.regenerative_silver(grams)?);
     }
     let crew = settings.crew(kind, grams)?;
     Ok(DayCost {
@@ -1160,6 +1333,7 @@ impl RegionalIndustry {
         grams_per_day: u64,
         temperature_c: Option<u32>,
         furnace: Option<FurnaceInput>,
+        kiln: Option<KilnForm>,
     ) -> Result<WorksQuote> {
         self.check_region(region)?;
         let settings = WorksSettings::bundled()?;
@@ -1211,6 +1385,22 @@ impl RegionalIndustry {
             WorksKind::BlastFurnace => Some(settings.stove_silver(grams_per_day)?),
             _ => None,
         };
+        // CER1d: the glassworks' batch and fuel, the lime kiln's fuel.
+        let kiln = match (kind, kiln) {
+            (WorksKind::Glassworks, Some(KilnForm::Glass(g))) => {
+                Some(KilnForm::Glass(checked_batch(settings, g)?))
+            }
+            (WorksKind::LimeKiln, Some(KilnForm::Lime(f))) => Some(KilnForm::Lime(f)),
+            (WorksKind::Glassworks | WorksKind::LimeKiln, _) => {
+                return Err(refusal(WorksRefusal::InvalidKiln));
+            }
+            (_, None) => None,
+            (_, Some(_)) => return Err(refusal(WorksRefusal::InvalidKiln)),
+        };
+        let regenerative_silver = match kind {
+            WorksKind::Glassworks => Some(settings.regenerative_silver(grams_per_day)?),
+            _ => None,
+        };
         let mut construction = settings.construction_silver(kind, grams_per_day)?;
         if furnace.is_some_and(|f| f.stove) {
             construction = construction
@@ -1230,6 +1420,8 @@ impl RegionalIndustry {
             upkeep_per_day: settings.upkeep_per_day(construction)?,
             furnace,
             stove_silver,
+            kiln,
+            regenerative_silver,
         })
     }
 
@@ -1243,6 +1435,7 @@ impl RegionalIndustry {
         grams_per_day: u64,
         temperature_c: Option<u32>,
         furnace: Option<FurnaceInput>,
+        kiln: Option<KilnForm>,
         economy: &mut crate::Economy,
         ledger_region: crate::LedgerRegion,
     ) -> Result<u64> {
@@ -1254,6 +1447,7 @@ impl RegionalIndustry {
             grams_per_day,
             temperature_c,
             furnace,
+            kiln,
         )?;
         let mut next = self.clone();
         let mut account = economy.clone();
@@ -1266,6 +1460,16 @@ impl RegionalIndustry {
         // MET1d-2: the city markets buy pig iron from the first furnace on.
         if kind == WorksKind::BlastFurnace {
             account.ensure_pig_iron_market()?;
+        }
+        // CER1d: glass and lime from the first glassworks / lime kiln on.
+        match kind {
+            WorksKind::Glassworks => {
+                account.ensure_ware_market(crate::Ware::Glass)?;
+            }
+            WorksKind::LimeKiln => {
+                account.ensure_ware_market(crate::Ware::Lime)?;
+            }
+            _ => {}
         }
         let id = next.next_works_id()?;
         next.works.insert(
@@ -1293,6 +1497,17 @@ impl RegionalIndustry {
                     blast_c: f.blast_c,
                     hold_up: None,
                 }),
+                glassworks: match quote.kiln {
+                    Some(KilnForm::Glass(input)) => Some(GlassworksState {
+                        furnace: chemifacta_core::kiln::GlassFurnace::Crucible,
+                        input,
+                    }),
+                    _ => None,
+                },
+                lime_fuel: match quote.kiln {
+                    Some(KilnForm::Lime(f)) => Some(f),
+                    _ => None,
+                },
             },
         );
         next.validate(region)?;
@@ -1937,6 +2152,8 @@ impl RegionalIndustry {
                     WorksKind::CharcoalKiln => self.kiln_ready()?,
                     WorksKind::CokeOvens => self.ovens_ready()?,
                     WorksKind::BlastFurnace => self.furnace_ready(&works)?,
+                    WorksKind::Glassworks => self.glassworks_ready(&works)?,
+                    WorksKind::LimeKiln => self.lime_kiln_ready(&works)?,
                 };
                 match ready {
                     Err(reason) => works.reason = Some(reason),
@@ -1968,6 +2185,12 @@ impl RegionalIndustry {
                                         .burn_charcoal(settings, &works, next_day, emissions, at)?,
                                     WorksKind::CokeOvens => {
                                         self.make_coke(settings, &works, next_day, emissions, at)?
+                                    }
+                                    WorksKind::Glassworks => {
+                                        self.melt_glass(&works, next_day, emissions, at)?
+                                    }
+                                    WorksKind::LimeKiln => {
+                                        self.burn_lime(&works, next_day, emissions, at)?
                                     }
                                     _ => self.smelt_iron(
                                         settings, &mut works, next_day, emissions, at,
@@ -2130,6 +2353,7 @@ impl RegionalIndustry {
             gas_m3: None,
             heating_gas_m3: None,
             furnace: None,
+            kiln: None,
             haul_silver: 0,
             wages_silver: 0,
         })
@@ -2209,6 +2433,7 @@ impl RegionalIndustry {
                 gas_m3: None,
                 heating_gas_m3: None,
                 furnace: None,
+                kiln: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },
@@ -2259,6 +2484,7 @@ impl RegionalIndustry {
             gas_m3: Some(0.0),
             heating_gas_m3: Some(0.0),
             furnace: None,
+            kiln: None,
             haul_silver: 0,
             wages_silver: 0,
         };
@@ -2457,6 +2683,10 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::LoggingCamp) == w.cell.is_some()
                     && (w.kind == WorksKind::CharcoalKiln) == w.temperature_c.is_some()
                     && (w.kind == WorksKind::BlastFurnace) == w.furnace.is_some()
+                    && (w.kind == WorksKind::Glassworks) == w.glassworks.is_some()
+                    && (w.kind == WorksKind::LimeKiln) == w.lime_fuel.is_some()
+                    && w.glassworks
+                        .is_none_or(|g| checked_batch(settings, g.input).is_ok())
                     && w.furnace.as_ref().is_none_or(|f| {
                         checked_furnace(
                             settings,
@@ -2510,8 +2740,27 @@ impl RegionalIndustry {
             ensure(r.works == 0 || r.works > WORKS_ID_BASE, "released lot")?;
             r.lot.validate(e).map_err(error)?;
         }
+        self.validate_glass_grades()?;
         ensure(self.works_audit()?.balanced, "works element account")
     }
+}
+
+/// CER1d: a batch within the form: some part, none above the limit.
+pub(super) fn checked_batch(settings: &WorksSettings, input: GlassInput) -> Result<GlassInput> {
+    let max = settings.glass.max_part_kg_per_t;
+    if input.parts_kg_per_t() == 0
+        || [
+            input.sand_kg_per_t,
+            input.soda_ash_kg_per_t,
+            input.limestone_kg_per_t,
+            input.cullet_kg_per_t,
+        ]
+        .iter()
+        .any(|p| *p > max)
+    {
+        return Err(refusal(WorksRefusal::InvalidBatch));
+    }
+    Ok(input)
 }
 
 /// MET1d-2: the furnace form within the settings (the stove's default
@@ -2854,6 +3103,7 @@ impl RegionalIndustry {
                 gas_utilization: op.scale.gas_utilization,
                 height_m: op.scale.height_m,
             }),
+            kiln: None,
             haul_silver: 0,
             wages_silver: 0,
         };

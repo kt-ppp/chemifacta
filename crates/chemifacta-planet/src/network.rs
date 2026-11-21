@@ -43,7 +43,7 @@ fn is_zero(n: &u64) -> bool {
 /// their own.
 pub fn physical_cargo(cargo: &str) -> &str {
     match cargo {
-        "hematite_ore" | "charcoal" | "coke" | "pig_iron" | "wood" => "coal",
+        "hematite_ore" | "charcoal" | "coke" | "pig_iron" | "wood" | "river_sand" => "coal",
         other => other,
     }
 }

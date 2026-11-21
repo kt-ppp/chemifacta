@@ -216,6 +216,7 @@ fn a_feed_with_no_open_route_names_the_flooded_road() {
                 },
                 arrival_day: None,
                 acid_supply: None,
+                bypassed: Vec::new(),
             },
             FeedDay {
                 port: "brine".into(),
@@ -227,6 +228,7 @@ fn a_feed_with_no_open_route_names_the_flooded_road() {
                 },
                 arrival_day: None,
                 acid_supply: None,
+                bypassed: Vec::new(),
             },
         ],
         wages_paid: true,

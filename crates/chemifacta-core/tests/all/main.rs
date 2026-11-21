@@ -9,6 +9,7 @@ mod brine_purification;
 mod carbonization;
 mod cer1b1_glass;
 mod cer1b2_lime;
+mod cer1d_kilns;
 mod conservation;
 mod foundations;
 mod high_temperature;

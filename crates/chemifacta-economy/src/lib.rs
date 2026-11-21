@@ -27,6 +27,10 @@ mod residual;
 pub use residual::ResidualSettings;
 mod iron_market;
 pub use iron_market::{COMPONENT as PIG_IRON, IncumbentBand, PigIronSettings, PigIronView};
+mod ceramics_market;
+pub use ceramics_market::{
+    GLASS, GlassGrade, GlassGradeSettings, LIME, Ware, WareSettings, WareView,
+};
 pub mod saved;
 use market::MarketState;
 pub use market::{
@@ -38,6 +42,7 @@ use chemifacta_challenge::{ChallengeSession, InspectionReport, InspectionValue};
 use chemifacta_lab::{ChemicalAmount, Phase, Vessel, VesselSpec};
 use chemifacta_process::{Dimensions, ProcessModel};
 use serde::{Deserialize, Deserializer, Serialize, de::Error};
+use std::collections::BTreeMap;
 use thiserror::Error;
 
 // Also bounds lifetime gross credits/debits so every public signed total fits.
@@ -452,6 +457,22 @@ enum Command {
         kg: f64,
         transport_days: u64,
     },
+    /// CER1d: glass or lime joins model A (at a save's first glassworks or
+    /// lime kiln).
+    AdoptWareMarket {
+        ware: Ware,
+        settings: WareSettings,
+    },
+    /// CER1d: sell glass (by weight, its grades: code → kg) or quicklime (by
+    /// weight, no grades) at a region's city market.
+    SellWare {
+        ware: Ware,
+        region: u32,
+        kg: f64,
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        grades: BTreeMap<String, f64>,
+        transport_days: u64,
+    },
     Accept {
         id: String,
     },
@@ -749,6 +770,65 @@ impl Economy {
             settings: PigIronSettings::bundled()?,
         })?;
         Ok(true)
+    }
+
+    /// CER1d: start the glass or lime market (model A in every city market
+    /// open today; later cities join when they open), with the bundled
+    /// settings captured in the replayed command. Returns whether it
+    /// started.
+    pub fn ensure_ware_market(&mut self, ware: Ware) -> Result<bool, EconomyError> {
+        if self.data.state.market.is_none() || ceramics_market::adopted(&self.data, ware) {
+            return Ok(false);
+        }
+        self.commit(Command::AdoptWareMarket {
+            ware,
+            settings: WareSettings::bundled(ware)?,
+        })?;
+        Ok(true)
+    }
+
+    /// CER1d: whether the glass or lime market has started.
+    pub fn ware_market_started(&self, ware: Ware) -> bool {
+        ceramics_market::adopted(&self.data, ware)
+    }
+
+    /// CER1d: the glass or lime market of a region's city (None before the
+    /// market started or without a city).
+    pub fn ware_view(&self, ware: Ware, region: u32) -> Result<Option<WareView>, EconomyError> {
+        ceramics_market::view(&self.data, ware, region)
+    }
+
+    /// CER1d: the quote for selling `kg` of glass (with its grades, code →
+    /// kg) or quicklime at a region's city (by weight; read only).
+    pub fn ware_quote_in(
+        &self,
+        ware: Ware,
+        region: u32,
+        kg: f64,
+        grades: &BTreeMap<String, f64>,
+    ) -> Result<MarketQuote, EconomyError> {
+        ware_quote(&self.data, ware, region, kg, grades)
+    }
+
+    /// CER1d: sell glass or quicklime at a region's city; paid on arrival.
+    pub fn sell_ware_in(
+        &mut self,
+        ware: Ware,
+        region: u32,
+        kg: f64,
+        grades: &BTreeMap<String, f64>,
+        transport_days: u64,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        match self.commit(Command::SellWare {
+            ware,
+            region,
+            kg,
+            grades: grades.clone(),
+            transport_days,
+        })? {
+            ResultData::Sale(v) => Ok(v),
+            _ => unreachable!(),
+        }
     }
 
     /// MET1d-2: the pig iron market of a region's city (None before the
@@ -1386,6 +1466,22 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             iron_market::record_sale(data, *region, *kg)?;
             settle_sale(data, quote, LedgerCategory::Sale)
         }
+        Command::AdoptWareMarket { ware, settings } => {
+            ceramics_market::adopt(data, *ware, settings.clone())?;
+            Ok(ResultData::Updated)
+        }
+        Command::SellWare {
+            ware,
+            region,
+            kg,
+            grades,
+            transport_days,
+        } => {
+            let mut quote = ware_quote(data, *ware, *region, *kg, grades)?;
+            quote.transport_days = *transport_days;
+            ceramics_market::record_sale(data, *ware, *region, *kg)?;
+            settle_sale(data, quote, LedgerCategory::Sale)
+        }
         Command::Export {
             component,
             inventory,
@@ -1995,6 +2091,47 @@ fn city_quote(
         demand_price_coefficient,
         amount: value.floor() as u64,
         transport_days: data.config.market_transport_days,
+    })
+}
+
+/// CER1d: glass or quicklime by weight (no assay); glass also by its grade
+/// coefficient (the pool's mass-weighted mean, captured settings).
+fn ware_quote(
+    data: &SaveData,
+    ware: Ware,
+    region: u32,
+    kg: f64,
+    grades: &BTreeMap<String, f64>,
+) -> Result<MarketQuote, EconomyError> {
+    let (base_price_per_kg, demand_price_coefficient) =
+        ceramics_market::quote(data, ware, region, kg)?;
+    let quality_coefficient = match ware {
+        Ware::Glass => ceramics_market::glass_grade_coefficient(data, grades)?,
+        Ware::Lime => {
+            require(grades.is_empty(), "quicklime has no grades")?;
+            1.0
+        }
+    };
+    let value = base_price_per_kg * kg * demand_price_coefficient * quality_coefficient;
+    require(
+        value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,
+        "invalid market valuation",
+    )?;
+    let exact = |value: f64| InspectionValue {
+        value,
+        resolution: 0.0,
+        standard_uncertainty: 0.0,
+        maximum_error: 0.0,
+    };
+    Ok(MarketQuote {
+        component: ware.code().into(),
+        mass_kg: exact(kg),
+        purity: exact(1.0),
+        quality_coefficient,
+        base_price_per_kg,
+        demand_price_coefficient,
+        amount: value.floor() as u64,
+        transport_days: 0,
     })
 }
 

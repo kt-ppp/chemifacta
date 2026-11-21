@@ -32,6 +32,10 @@ const HILLS_OVENS := Vector2(15000, 30000)
 const HILLS_HEMATITE := Vector2(21250, 7500)
 const HILLS_LIMESTONE := Vector2(28250, 25500)
 const HILLS_FURNACE := Vector2(17500, 30000)
+## CER1d (test only): the lime kiln by the hills' limestone and a glassworks
+## at the city's edge (the hills have no river sand).
+const HILLS_LIME_KILN := Vector2(27500, 25500)
+const HILLS_GLASSWORKS := Vector2(20000, 27500)
 const SavedText = preload("res://scripts/saved_text.gd")
 const SAVE := "user://w3-test.json"
 var failures := 0
@@ -163,6 +167,7 @@ func run() -> void:
 	await hills_works()
 	await hills_furnace()
 	await hills_location()
+	await hills_kilns()
 	finish()
 
 
@@ -822,7 +827,7 @@ func hills_works() -> void:
 	check(panel.heading.text == tr("works.panel.heading") and panel.description.text == tr("works.panel.description") and panel.description.theme_type_variation == "MutedLabel", "MET1d-1 the section's wording")
 	var names: Array = []
 	for index in range(panel.kind_choice.item_count): names.append(panel.kind_choice.get_item_text(index))
-	check(names == [tr("works.name.logging_camp"), tr("works.name.charcoal_kiln"), tr("works.name.coke_ovens"), tr("works.name.blast_furnace")], "MET1d-1 the facility names (MET1d-2: and the blast furnace) " + str(names))
+	check(names == [tr("works.name.logging_camp"), tr("works.name.charcoal_kiln"), tr("works.name.coke_ovens"), tr("works.name.blast_furnace"), tr("works.name.glassworks"), tr("works.name.lime_kiln")], "MET1d-1 the facility names (MET1d-2: and the blast furnace; CER1d: the glassworks and lime kiln) " + str(names))
 	_choose(panel.kind_choice, "logging_camp")
 	panel._render()
 	panel.requote()
@@ -1023,7 +1028,7 @@ func hills_furnace() -> void:
 	for index in range(6): await process_frame
 	var marks: Array = view.map._data.get("works", [])
 	check(marks.any(func(w): return str(w.kind) == "blast_furnace"), "MET1d-2 the furnace's mark on the map")
-	check(tr("works.legend").ends_with("▲ " + tr("works.name.blast_furnace")) and view.legend.text.contains(tr("works.legend")), "MET1d-2 the legend's ▲")
+	check(tr("works.legend").contains("▲ " + tr("works.name.blast_furnace")) and view.legend.text.contains(tr("works.legend")), "MET1d-2 the legend's ▲")
 	view.select_position(Vector2(25000, 15000))
 	for index in range(6): await process_frame
 	await capture(view.legend, "met1d2-map.png")
@@ -1226,3 +1231,219 @@ func hills_location() -> void:
 	for source: Dictionary in hills.get("sources", []):
 		if str(source.cargo) == "hematite_ore": check(str(source.label) == tr("metallurgy_panel.name.ore"), "MET1d-3 the ore's name in the send dialog")
 		if str(source.cargo) == "coke": check(str(source.label) == tr("works.item.coke"), "MET1d-3 the coke's name in the send dialog")
+
+
+## CER1d (docs/design/cer1-ceramics.md 「CER1d の設計」画面): in the hills a
+## lime kiln burns the quarry's limestone with coal (its details, the
+## warehouse's quicklime, the lime market's incumbents and the sale), a
+## glassworks waits for sand (its batch, its fuel, 「蓄熱式の窯にする」 and its
+## confirmation), the marks ◎ ▽ and the legend, and the location
+## comparison's 「ガラス」「石灰」.
+func hills_kilns() -> void:
+	var session: RefCounted = sandbox.session
+	check(region.set_region(3).get("ok", false), "CER1d show region 3")
+	check(sandbox.borrow_loan("large").get("ok", false), "CER1d a large loan for the kilns")
+	for m: Dictionary in session.call("mines_in", region.session, 3).get("mines", []):
+		if float(m.get("yard_t", 0.0)) > 0.0: session.call("move_mine_yard_in", region.session, 3, int(m.mine_id))
+	await screen("region_map")
+	var view: Control = current_scene
+	view.set_mode("resources")
+	view.select_position(HILLS_LIME_KILN)
+	for index in range(6): await process_frame
+	var panel: VBoxContainer = view.works_panel
+	_choose(panel.kind_choice, "lime_kiln")
+	panel.kind_choice.item_selected.emit(panel.kind_choice.selected)
+	for index in range(6): await process_frame
+	check(panel.lime_box.visible and not panel.glass_box.visible and not panel.furnace_box.visible, "CER1d the lime kiln's inputs")
+	# CER1d.1 (design 「CER1d の文言」2): the section's description names the kilns.
+	check(panel.description.text == tr("works.panel.description") and tr("works.panel.description").contains(tr("works.name.glassworks")) and tr("works.panel.description").contains(tr("works.name.lime_kiln")), "CER1d.1 the build section's description")
+	await capture(panel.description, "cer1d-build-description.png")
+	var rate: SpinBox = panel._rate_rows["lime_kiln"]
+	var rate_text: PackedStringArray = tr("works.lime.rate").split("%s")
+	check((rate.get_parent().get_parent().get_child(0) as Label).text == rate_text[0].strip_edges() and rate.suffix == rate_text[1].strip_edges() and rate.value == 4.0, "CER1d the limestone amount's label, unit and 4 t")
+	var fuel: OptionButton = panel.lime.fuel
+	var fuels: Array = []
+	for index in range(fuel.item_count): fuels.append(fuel.get_item_text(index))
+	check(fuels == [tr("works.kiln_fuel.coal"), tr("works.item.charcoal"), tr("works.item.wood")] and str(fuel.get_item_metadata(fuel.selected)) == "coal", "CER1d the kiln fuels " + str(fuels))
+	check(panel.quote_lines[0].visible and not panel.build_button.disabled, "CER1d the lime kiln's estimate " + panel.quote_error.text)
+	await capture(panel.build_button, "cer1d-build-lime.png")
+	# A small kiln the test's funds keep running (1 t of limestone a day).
+	rate.value = 1.0
+	for index in range(6): await process_frame
+	var built: Dictionary = panel.build()
+	if not check(built.get("ok", false), "CER1d a lime kiln " + JSON.stringify(built.get("error", {}))): return
+	var kiln := int(built.works_id)
+	check(panel.result.text == tr("works.result.built") % [tr("works.name.lime_kiln"), tr("works.result.place") % ["27.50", "25.50"]], "CER1d the built sentence " + panel.result.text)
+	view.select_position(HILLS_GLASSWORKS)
+	for index in range(6): await process_frame
+	_choose(panel.kind_choice, "glassworks")
+	panel.kind_choice.item_selected.emit(panel.kind_choice.selected)
+	for index in range(6): await process_frame
+	check(panel.glass_box.visible and not panel.lime_box.visible, "CER1d the glassworks' inputs")
+	var glass_rate: SpinBox = panel._rate_rows["glassworks"]
+	var glass_text: PackedStringArray = tr("works.glass.rate").split("%s")
+	check((glass_rate.get_parent().get_parent().get_child(0) as Label).text == glass_text[0].strip_edges() and glass_rate.suffix == glass_text[1].strip_edges() and glass_rate.value == 0.5, "CER1d the batch amount's label, unit and 0.5 t")
+	for entry: Array in [["sand", "works.glass.sand", 0.62], ["soda_ash", "works.glass.soda_ash", 0.19], ["limestone", "works.glass.limestone", 0.19], ["cullet", "works.glass.cullet", 0.0]]:
+		var part: SpinBox = panel.glass.parts[str(entry[0])]
+		var part_text: PackedStringArray = tr(str(entry[1])).split("%s")
+		check((part.get_parent().get_parent().get_child(0) as Label).text == part_text[0].strip_edges() and part.suffix == part_text[1].strip_edges() and is_equal_approx(part.value, float(entry[2])), "CER1d the batch part " + str(entry[0]))
+	check(panel.quote_lines[0].visible and not panel.build_button.disabled, "CER1d the glassworks' estimate " + panel.quote_error.text)
+	await capture(panel.build_button, "cer1d-build-glassworks.png")
+	# A small glassworks the test's funds pay for (0.1 t of batch a day).
+	glass_rate.value = 0.1
+	for index in range(6): await process_frame
+	built = panel.build()
+	if not check(built.get("ok", false), "CER1d a glassworks " + JSON.stringify(built.get("error", {}))): return
+	var glassworks := int(built.works_id)
+	for index in range(6): await process_frame
+	var marks: Array = view.map._data.get("works", [])
+	check(marks.any(func(w): return str(w.kind) == "glassworks") and marks.any(func(w): return str(w.kind) == "lime_kiln"), "CER1d the marks on the map")
+	check(tr("works.legend").ends_with("◎ " + tr("works.name.glassworks") + "　▽ " + tr("works.name.lime_kiln")) and view.legend.text.contains(tr("works.legend")), "CER1d the legend's ◎ ▽")
+	view.select_position(Vector2(25000, 15000))
+	for index in range(6): await process_frame
+	await capture(view.legend, "cer1d-map.png")
+	# The reasons from their codes.
+	var works_script: GDScript = panel.get_script()
+	for code: String in ["no_sand", "no_soda_ash"]:
+		check(works_script.reason_lines({"status": "stopped", "reason": code, "kind": "glassworks"}, 3) == [[tr("works.reason." + code), "MutedLabel"]], "CER1d the reason " + code)
+	check(works_script.reason_lines({"status": "stopped", "reason": "not_melting", "kind": "glassworks"}, 3) == [[tr("works.reason.not_melting"), "WarningLabel"]], "CER1d the batch that does not melt")
+	# CER1d.1 (design 「CER1d の文言」5, 1): a kiln short of heat; 「濃い緑」.
+	check(works_script.reason_lines({"status": "running", "kind": "lime_kiln", "last": {"kiln": {"heat_short": true}}}, 3) == [[tr("works.kiln.heat_short"), "MutedLabel"]] and works_script.reason_lines({"status": "running", "kind": "lime_kiln", "last": {"kiln": {"heat_short": false}}}, 3) == [], "CER1d.1 the kiln short of heat")
+	check(works_script.glass_color_name("dark_green") == tr("ceramics_panel.glass.color.dark_green") and works_script.glass_color_name("green") == tr("lab_bench.color_names.green"), "CER1d.1 the dark green glass's name")
+	check(sandbox.advance_days(1).get("ok", false), "CER1d a day of the kilns")
+	for index in range(6): await process_frame
+	var inventory: VBoxContainer = view.inventory
+	inventory.select_factory(kiln)
+	for index in range(6): await process_frame
+	var read: Dictionary = session.call("works_in", region.session, 3)
+	var item: Dictionary = {}
+	for w: Dictionary in read.get("works", []):
+		if int(w.works_id) == kiln: item = w
+	if not check(item.get("last") is Dictionary and item.last.get("kiln") is Dictionary, "CER1d the lime kiln worked %s (funds %s)" % [str(item.get("reason")), str(sandbox.state().funds)]): return
+	var k: Dictionary = item.last.kiln
+	check(_text_of(inventory, "RegionalWorks_%d" % kiln).begins_with(tr("works.name.lime_kiln") + " · "), "CER1d the lime kiln's row")
+	check(_text_of(inventory, "WorksQuicklime_%d" % kiln) == tr("works.lime.quicklime") % _t(float(item.last.outputs_t.quicklime)) and float(item.last.outputs_t.quicklime) > 0.0, "CER1d the quicklime row")
+	check(_text_of(inventory, "WorksKilnFuel_%d" % kiln) == tr("works.lime.fuel_line") % [_t(float(k.fuel_t)), "%.2f" % float(k.fuel_t_per_t)], "CER1d the fuel row " + _text_of(inventory, "WorksKilnFuel_%d" % kiln))
+	for pair: Array in [["WorksNote_%d" % kiln, "works.kiln.note_heat"], ["WorksNote_%d_1" % kiln, "works.lime.note_burn"]]:
+		var note := inventory.find_child(str(pair[0]), true, false) as Label
+		check(note != null and note.text == tr(str(pair[1])) and note.theme_type_variation == "MutedLabel", "CER1d the note " + str(pair[1]))
+	check(inventory.find_child("WorksKiln_%dFuel" % kiln, true, false) != null and inventory.find_child("WorksKilnApply_%d" % kiln, true, false) != null, "CER1d the kiln's fuel and its apply button")
+	await capture(inventory.find_child("WorksNote_%d_1" % kiln, true, false), "cer1d-lime-kiln.png")
+	# The warehouse's quicklime, the lime market's incumbents and the sale.
+	check(_text_of(inventory, "WarehouseWorks_quicklime").begins_with(tr("works.item.quicklime") + "  "), "CER1d the quicklime in the warehouse")
+	check(_text_of(inventory, "LimeIncumbentsTitle") == tr("regional_inventory.lime_market.incumbents_title") and _text_of(inventory, "GlassIncumbentsTitle") == tr("regional_inventory.glass_market.incumbents_title"), "CER1d the glass and lime incumbents' headings")
+	var lime_market: Dictionary = read.get("lime_market", {})
+	check(_text_of(inventory, "LimeIncumbents") == tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(lime_market.get("incumbent_supply_previous_day_kg", 0.0))), roundi(float(lime_market.get("incumbent_utilization_previous_day", 0.0)) * 100.0)], "CER1d the lime incumbents' row " + _text_of(inventory, "LimeIncumbents"))
+	var sell := inventory.find_child("WarehouseSell_quicklime", true, false) as Button
+	if check(sell != null and sell.text == tr("regional_inventory.refresh.button"), "CER1d the sell button for quicklime"):
+		await capture(inventory.find_child("LimeMarketNote_note_incumbents", true, false), "cer1d-warehouse.png")
+		var quote: Dictionary = session.call("quote_ware_in", region.session, 3, "lime")
+		sell.pressed.emit()
+		for index in range(6): await process_frame
+		var dialog := inventory.find_child("WareSaleConfirmation", true, false) as ConfirmationDialog
+		if check(dialog != null and _text_of(dialog, "WareSaleText") == tr("works.lime.sell_dialog") % [Bar.mass_text(float(quote.mass_kg)), region.city_name(3), Bar.grouped(str(int(quote.amount))), str(snappedf(float(quote.price_per_kg), 0.001)).trim_suffix(".0")], "CER1d the quicklime sale's confirmation " + (_text_of(dialog, "WareSaleText") if dialog != null else "")):
+			var freight := int(quote.get("freight_silver", 0))
+			check(_text_of(dialog, "WareSaleFreight") == tr("works.pig_iron.sell_freight") % Bar.grouped(str(freight)) and dialog.find_child("WareSaleGrade", true, false) == null, "CER1d the freight line, no grade for lime")
+			if not output.is_empty():
+				await RenderingServer.frame_post_draw
+				check(root.get_texture().get_image().save_png(output.path_join("cer1d-lime-sale.png")) == OK, "save cer1d-lime-sale.png")
+			var funds_before := float(sandbox.state().funds)
+			dialog.confirmed.emit()
+			for index in range(6): await process_frame
+			check(inventory.find_child("WarehouseWorks_quicklime", true, false) == null and inventory.status.text == tr("regional_inventory.refresh.status_text") % [tr("works.item.quicklime"), Bar.mass_text(float(quote.mass_kg)), Bar.money(int(quote.amount))], "CER1d the quicklime is sold " + inventory.status.text)
+			check(is_equal_approx(float(sandbox.state().funds), funds_before + float(quote.amount) - float(freight)), "CER1d the receipt less the freight")
+	# CER1d.1: the glass sale's window, laid out from a test quote (the hills
+	# have no sand, so no glass): its 「品位の係数」 line.
+	var glass_quote := {"mass_kg": 120.0, "amount": 2040, "price_per_kg": 17.0, "quality_coefficient": 0.85, "freight_silver": 35}
+	var glass_dialog: ConfirmationDialog = inventory.ware_sale_dialog("glass", glass_quote)
+	for index in range(6): await process_frame
+	check(_text_of(glass_dialog, "WareSaleText") == tr("works.glass.sell_dialog") % [Bar.mass_text(120.0), region.city_name(3), Bar.grouped("2040"), "17"] and _text_of(glass_dialog, "WareSaleGrade") == tr("works.glass.grade") % "0.85" and _text_of(glass_dialog, "WareSaleFreight") == tr("works.pig_iron.sell_freight") % Bar.grouped("35"), "CER1d.1 the glass sale's window " + _text_of(glass_dialog, "WareSaleText"))
+	if not output.is_empty():
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(output.path_join("cer1d-glass-sale.png")) == OK, "save cer1d-glass-sale.png")
+	glass_dialog.canceled.emit()
+	for index in range(3): await process_frame
+	# The glassworks waits for sand; its batch, fuel and the retrofit.
+	inventory.select_factory(glassworks)
+	for index in range(6): await process_frame
+	read = session.call("works_in", region.session, 3)
+	item = {}
+	for w: Dictionary in read.get("works", []):
+		if int(w.works_id) == glassworks: item = w
+	check(str(item.get("reason", "")) == "no_sand", "CER1d the hills have no sand " + str(item.get("reason")))
+	var reasons := inventory.find_child("WorksReasons_%d" % glassworks, true, false)
+	check(reasons != null and _texts(reasons).contains(tr("works.reason.no_sand")), "CER1d the no-sand line under the glassworks")
+	for part: String in ["sand", "soda_ash", "limestone", "cullet"]:
+		check(inventory.find_child("WorksKiln_%dPart_%s" % [glassworks, part], true, false) != null, "CER1d the detail's batch part " + part)
+	var note := inventory.find_child("WorksNote_%d" % glassworks, true, false) as Label
+	check(note != null and note.text == tr("works.kiln.note_heat") and inventory.find_child("WorksNote_%d_1" % glassworks, true, false) == null, "CER1d the glassworks' note")
+	var silver := int(item.get("glassworks", {}).get("regenerative_silver", 0))
+	var rebuild := inventory.find_child("WorksRegenerative_%d" % glassworks, true, false) as Button
+	if not check(rebuild != null and rebuild.text == tr("works.glass.regenerative_button") % Bar.grouped(str(silver)) and silver > 0, "CER1d the retrofit's button " + (rebuild.text if rebuild != null else "")): return
+	await capture(rebuild, "cer1d-glassworks.png")
+	var funds := float(sandbox.state().funds)
+	rebuild.pressed.emit()
+	for index in range(6): await process_frame
+	var confirm := inventory.find_child("WorksRegenerativeConfirmation", true, false) as ConfirmationDialog
+	if check(confirm != null and confirm.dialog_text == tr("works.glass.regenerative_confirm") % Bar.grouped(str(silver)), "CER1d the retrofit's confirmation"):
+		check(confirm.get_ok_button().text == tr("works.glass.regenerative_ok"), "CER1d.1 the retrofit's OK button " + confirm.get_ok_button().text)
+		if not output.is_empty():
+			await RenderingServer.frame_post_draw
+			check(root.get_texture().get_image().save_png(output.path_join("cer1d-regenerative.png")) == OK, "save cer1d-regenerative.png")
+		confirm.confirmed.emit()
+		for index in range(6): await process_frame
+		check(_text_of(inventory, "WorksNotice_%d" % glassworks) == tr("works.result.regenerative") % Bar.grouped(str(silver)), "CER1d the retrofit's sentence " + _text_of(inventory, "WorksNotice_%d" % glassworks))
+		check(is_equal_approx(float(sandbox.state().funds), funds - float(silver)), "CER1d the retrofit is paid")
+		check(inventory.find_child("WorksRegenerative_%d" % glassworks, true, false) == null, "CER1d no retrofit button after it")
+	# The location comparison's 「ガラス」 and 「石灰」.
+	await screen("location_study")
+	var study: Control = current_scene
+	for index in range(6): await process_frame
+	_choose(study.route, "lime")
+	study.route.item_selected.emit(study.route.selected)
+	study.refresh()
+	for index in range(6): await process_frame
+	check(study.notice.text == tr("location_study.build_ui.notice_lime") and not study.kiln_controls.visible and not study.build_button.visible and not study.iron_build_button.visible, "CER1d the lime comparison's unit note and controls")
+	var lime_item: Dictionary = study.selected()
+	if check(lime_item.has("total_cost_per_t"), "CER1d the hills' lime estimated " + JSON.stringify(study.result.get("after", {})).left(300)):
+		check(study.selected_total.text == tr("location_study.render_stage.selected_total_text_2") % study.whole_silver(float(lime_item.total_cost_per_t)) and study.flow_details.text.contains(tr("location_study.material_name.limestone")) and study.flow_details.text.contains(tr("works.item.quicklime")), "CER1d the lime's cost and its lines " + study.flow_details.text)
+		# CER1d.1 (design 「CER1d の文言」3, 4): the note and the build button.
+		# CER1d.2: the lime's note names the limestone only.
+		check(study.energy.text.is_empty() and study.recovery_note.text == tr("location_study.kiln.quartz_note_lime") and study.recovery_note.visible, "CER1d.2 the lime estimate's note " + study.recovery_note.text)
+		check(study.kiln_note({"route": "glass"}) == tr("location_study.kiln.quartz_note"), "CER1d.2 the glass estimate's note")
+		check(study.kiln_build_button.visible and not study.kiln_build_button.disabled and study.kiln_build_button.text == tr("location_study.build_details.lime_button"), "CER1d.1 the build-a-lime-kiln-here button")
+		await capture(study.kiln_build_button, "cer1d-location-lime.png")
+		await capture(study.flow_details, "cer1d-location-lime-flows.png")
+	_choose(study.route, "glass")
+	study.route.item_selected.emit(study.route.selected)
+	study.refresh()
+	for index in range(6): await process_frame
+	check(study.notice.text == tr("location_study.build_ui.notice_glass") and study.kiln_controls.visible, "CER1d the glass comparison's unit note and kiln line")
+	check(study.kiln_label.text == tr("location_study.glass.kiln_regenerative"), "CER1d after research: the regenerative furnace")
+	study.set_stage("before")
+	for index in range(6): await process_frame
+	check(study.kiln_label.text == tr("location_study.glass.kiln_crucible"), "CER1d before research: the crucible furnace")
+	# No sand is surveyed in the regions the hills know: not estimated.
+	check(bool(study.result.get("before", {}).get("unestimated", false)) and study.selected_total.text == tr("location_study.render_stage.selected_total_text_2") % "？", "CER1d glass without surveyed sand: not estimated")
+	check(study.recovery_note.text == tr("location_study.kiln.unestimated_glass") and study.legend.text == tr("location_study.kiln.unestimated_glass"), "CER1d.1 why glass is not estimated " + study.recovery_note.text)
+	check(study.kiln_build_button.visible and study.kiln_build_button.text == tr("location_study.build_details.glass_button"), "CER1d.1 the build-a-glassworks-here button")
+	check(study.kiln_unestimated_text({"route": "lime"}) == tr("location_study.kiln.unestimated_lime"), "CER1d.1 why lime is not estimated")
+	check(not study.intake_title.visible and not study.intake_note.visible and not study.investment.visible, "CER1d no water intake or investment lines for the kilns")
+	await capture(study.kiln_label, "cer1d-location-glass.png")
+	# CER1d.1 (design 「CER1d の文言」4): 「この場所に石灰窯を建てる」 opens the
+	# map's 「施設を建てる」 on the point with 「石灰窯」 and the estimate's fuel.
+	_choose(study.route, "lime")
+	study.route.item_selected.emit(study.route.selected)
+	study.refresh()
+	for index in range(6): await process_frame
+	var chosen: Dictionary = study.selected()
+	if not check(chosen.has("fuel"), "CER1d.1 the lime estimate's fuel " + JSON.stringify(chosen).left(200)): return
+	study.kiln_build_button.pressed.emit()
+	for index in range(12): await process_frame
+	var map_view: Control = current_scene
+	var works: VBoxContainer = map_view.get("works_panel") if map_view != null else null
+	if check(works != null and works.visible, "CER1d.1 the map's build section opens"):
+		check(region.selected == Vector2(float(chosen.x_m), float(chosen.z_m)), "CER1d.1 at the candidate's point")
+		check(works.current_kind() == "lime_kiln" and str(works.lime.fuel.get_item_metadata(works.lime.fuel.selected)) == str(chosen.fuel) and works.lime_box.visible, "CER1d.1 the lime kiln with the comparison's fuel " + str(chosen.fuel))
+		check(region.pending_works.is_empty(), "CER1d.1 the request is taken once")
+		await capture(works.build_button, "cer1d-build-from-study.png")

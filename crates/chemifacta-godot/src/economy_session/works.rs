@@ -10,7 +10,10 @@ use crate::economy_session::mines::MineRefusal;
 use crate::planet_view::Refusal;
 use chemifacta_economy::regional::{
     OperationSettings, RegionalError, RegionalIndustry,
-    works::{self, FurnaceFuel, FurnaceInput, Works, WorksKind, WorksQuote, WorksSettings},
+    works::{
+        self, FurnaceFuel, FurnaceInput, GlassInput, KilnForm, KilnFuel, Works, WorksKind,
+        WorksQuote, WorksSettings,
+    },
 };
 use chemifacta_planet::{PlanetError, RegionNumber};
 use chemifacta_world::{Position, Region};
@@ -92,6 +95,81 @@ fn furnace_arg(
         },
     })
 }
+/// CER1d: a kiln fuel code from the screen (`coal`, `charcoal`, `wood`).
+fn kiln_fuel_arg(fuel: &GString) -> Result<KilnFuel, MineRefusal> {
+    kiln_fuel_code(&fuel.to_string())
+}
+fn kiln_fuel_code(fuel: &str) -> Result<KilnFuel, MineRefusal> {
+    KilnFuel::from_code(fuel).ok_or_else(|| MineRefusal::Other(Refusal::from(err("kiln fuel"))))
+}
+/// CER1d: the glassworks' batch from the screen (each part in tonnes per
+/// tonne of batch) and fuel.
+fn glass_arg(
+    sand: f64,
+    soda_ash: f64,
+    limestone: f64,
+    cullet: f64,
+    fuel: &GString,
+) -> Result<GlassInput, MineRefusal> {
+    glass_input(sand, soda_ash, limestone, cullet, &fuel.to_string())
+}
+fn glass_input(
+    sand: f64,
+    soda_ash: f64,
+    limestone: f64,
+    cullet: f64,
+    fuel: &str,
+) -> Result<GlassInput, MineRefusal> {
+    let part = |t: f64| -> Result<u32, MineRefusal> {
+        if !t.is_finite() || !(0.0..=1000.0).contains(&t) {
+            return Err(MineRefusal::Code(json!({"code": "invalid_batch"})));
+        }
+        Ok((t * 1000.0).round() as u32)
+    };
+    Ok(GlassInput {
+        sand_kg_per_t: part(sand)?,
+        soda_ash_kg_per_t: part(soda_ash)?,
+        limestone_kg_per_t: part(limestone)?,
+        cullet_kg_per_t: part(cullet)?,
+        fuel: kiln_fuel_code(fuel)?,
+    })
+}
+fn glass_view(g: &GlassInput) -> Value {
+    json!({
+        "sand_t_per_t": f64::from(g.sand_kg_per_t) / 1000.0,
+        "soda_ash_t_per_t": f64::from(g.soda_ash_kg_per_t) / 1000.0,
+        "limestone_t_per_t": f64::from(g.limestone_kg_per_t) / 1000.0,
+        "cullet_t_per_t": f64::from(g.cullet_kg_per_t) / 1000.0,
+        "fuel": g.fuel.code(),
+    })
+}
+/// CER1d: a ware code from the screen (`glass`, `lime`).
+fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
+    match ware.to_string().as_str() {
+        "glass" => Ok(chemifacta_economy::Ware::Glass),
+        "lime" => Ok(chemifacta_economy::Ware::Lime),
+        _ => Err(MineRefusal::Other(Refusal::from(err("ware")))),
+    }
+}
+fn ware_view(
+    economy: &chemifacta_economy::Economy,
+    ware: chemifacta_economy::Ware,
+    n: RegionNumber,
+) -> Value {
+    match economy.ware_view(ware, n) {
+        Ok(Some(v)) => json!({
+            "reference_price_per_kg": v.reference_price_per_kg,
+            "marginal_price_per_kg": v.marginal_price_per_kg,
+            "demand_kg_per_day": v.demand_kg_per_day,
+            "supplied_today_kg": v.supplied_today_kg,
+            "incumbent_supply_previous_day_kg": v.incumbent_supply_previous_day_kg,
+            "incumbent_utilization_previous_day": v.incumbent_utilization_previous_day,
+            "incumbent_capacity_kg_per_day": v.incumbent_capacity_kg_per_day,
+            "consumed_kg": v.consumed_kg,
+        }),
+        _ => Value::Null,
+    }
+}
 /// The region's mean air temperature, C (「送風の温度」 of a cold blast,
 /// decision Q4: shown as the outside air, counted at 25 C).
 fn ambient_c(region: &Region) -> f64 {
@@ -138,6 +216,10 @@ fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
             "stove": f.stove,
             "blast_c": f.blast_c,
         })),
+        // CER1d: the glassworks' batch and fuel, or the lime kiln's fuel.
+        "glass": match &q.kiln { Some(KilnForm::Glass(g)) => glass_view(g), _ => Value::Null },
+        "lime_fuel": match &q.kiln { Some(KilnForm::Lime(f)) => json!(f.code()), _ => Value::Null },
+        "regenerative_silver": q.regenerative_silver,
     })
 }
 fn record_view(w: &Works) -> Value {
@@ -180,6 +262,19 @@ fn record_view(w: &Works) -> Value {
             // MET1d-2b: 「このスラグの組成は、判定に使う測定の範囲の外です。」
             "slag_out_of_range": f.slag_out_of_range,
             "heat_short": f.heat_short,
+        })),
+        // CER1d: a glassworks' or lime kiln's day (no composition): the fuel,
+        // the product, the glass's colour code.
+        "kiln": r.kiln.as_ref().map(|k| json!({
+            "fuel": k.fuel.code(),
+            "fuel_t": k.fuel_kg / 1000.0,
+            "fuel_t_per_t": if k.product_kg > 0.0 { json!(k.fuel_kg / k.product_kg) } else { Value::Null },
+            "product_t": k.product_kg / 1000.0,
+            "charge_share": k.charge_share,
+            // CER1d.1: 「窯の熱が足りず、生産が落ちています。」
+            "heat_short": k.heat_short,
+            "furnace": k.furnace.map(|f| f.code()),
+            "color": k.grade.as_deref().and_then(|g| g.split('/').next()),
         })),
     })
 }
@@ -231,6 +326,16 @@ fn works_view(
                 .map_or(0.0, |kg| kg / 1000.0),
             "stove_silver": settings.stove_silver(w.grams_per_day).unwrap_or(0),
         });
+    }
+    if let Some(g) = &w.glassworks {
+        v["glassworks"] = json!({
+            "furnace": g.furnace.code(),
+            "batch": glass_view(&g.input),
+            "regenerative_silver": settings.regenerative_silver(w.grams_per_day).unwrap_or(0),
+        });
+    }
+    if let Some(f) = w.lime_fuel {
+        v["lime_fuel"] = json!(f.code());
     }
     if w.kind == WorksKind::CharcoalKiln {
         v["temperatures"] = json!(
@@ -546,6 +651,10 @@ impl EconomySession {
                 "ambient_c": ambient_c(state.region()),
                 "furnace_limits": furnace_limits(settings),
                 "pig_iron_market": pig_iron_view(planet.economy(), n),
+                // CER1d: the glass and lime markets, the form's limit.
+                "glass_market": ware_view(planet.economy(), chemifacta_economy::Ware::Glass, n),
+                "lime_market": ware_view(planet.economy(), chemifacta_economy::Ware::Lime, n),
+                "max_part_t_per_t": f64::from(settings.glass.max_part_kg_per_t) / 1000.0,
             }))
         })())
     }
@@ -707,6 +816,291 @@ impl EconomySession {
     }
 }
 
+#[godot_api(secondary)]
+impl EconomySession {
+    /// CER1d 「施設を建てる」の見積り of a glassworks: batch `t_per_day`, its
+    /// parts per tonne (sand, soda ash, limestone, cullet) and `fuel`
+    /// (`coal`, `charcoal`, `wood`). Read only.
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
+    fn quote_glassworks_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        t_per_day: f64,
+        sand: f64,
+        soda_ash: f64,
+        limestone: f64,
+        cullet: f64,
+        fuel: GString,
+    ) -> VarDictionary {
+        works_response((|| {
+            let n = region_arg(region)?;
+            let grams = grams_arg(t_per_day)?;
+            let at = position_arg(x_m, z_m)?;
+            let input = glass_arg(sand, soda_ash, limestone, cullet, &fuel)?;
+            let planet = self.assembled(&world)?;
+            let quote = planet
+                .quote_kiln_works(
+                    n,
+                    WorksKind::Glassworks,
+                    at,
+                    grams,
+                    None,
+                    None,
+                    Some(KilnForm::Glass(input)),
+                )
+                .map_err(works_refusal)?;
+            let mut v = quote_view(&quote, n);
+            v["ok"] = json!(true);
+            Ok(v)
+        })())
+    }
+
+    /// CER1d 「建設する」 of a glassworks (the crucible furnace).
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
+    fn build_glassworks_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        t_per_day: f64,
+        sand: f64,
+        soda_ash: f64,
+        limestone: f64,
+        cullet: f64,
+        fuel: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let grams = grams_arg(t_per_day)?;
+            let at = position_arg(x_m, z_m)?;
+            let input = glass_arg(sand, soda_ash, limestone, cullet, &fuel)?;
+            self.mine_command(world, |planet| {
+                let id = planet
+                    .build_kiln_works(
+                        n,
+                        WorksKind::Glassworks,
+                        at,
+                        grams,
+                        None,
+                        None,
+                        Some(KilnForm::Glass(input)),
+                    )
+                    .map_err(works_refusal)?;
+                let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+                let industry = state.industry();
+                Ok(json!({"works_id": id, "region": n,
+                    "works": works_view(&industry.works()[&id], industry, state.region(),
+                        WorksSettings::bundled().map_err(err)?)}))
+            })
+        })())
+    }
+
+    /// CER1d 「施設を建てる」の見積り of a lime kiln: limestone `t_per_day` and
+    /// `fuel`. Read only.
+    #[func]
+    fn quote_lime_kiln_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        t_per_day: f64,
+        fuel: GString,
+    ) -> VarDictionary {
+        works_response((|| {
+            let n = region_arg(region)?;
+            let grams = grams_arg(t_per_day)?;
+            let at = position_arg(x_m, z_m)?;
+            let fuel = kiln_fuel_arg(&fuel)?;
+            let planet = self.assembled(&world)?;
+            let quote = planet
+                .quote_kiln_works(
+                    n,
+                    WorksKind::LimeKiln,
+                    at,
+                    grams,
+                    None,
+                    None,
+                    Some(KilnForm::Lime(fuel)),
+                )
+                .map_err(works_refusal)?;
+            let mut v = quote_view(&quote, n);
+            v["ok"] = json!(true);
+            Ok(v)
+        })())
+    }
+
+    /// CER1d 「建設する」 of a lime kiln.
+    #[func]
+    fn build_lime_kiln_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        t_per_day: f64,
+        fuel: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let grams = grams_arg(t_per_day)?;
+            let at = position_arg(x_m, z_m)?;
+            let fuel = kiln_fuel_arg(&fuel)?;
+            self.mine_command(world, |planet| {
+                let id = planet
+                    .build_kiln_works(
+                        n,
+                        WorksKind::LimeKiln,
+                        at,
+                        grams,
+                        None,
+                        None,
+                        Some(KilnForm::Lime(fuel)),
+                    )
+                    .map_err(works_refusal)?;
+                let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+                let industry = state.industry();
+                Ok(json!({"works_id": id, "region": n,
+                    "works": works_view(&industry.works()[&id], industry, state.region(),
+                        WorksSettings::bundled().map_err(err)?)}))
+            })
+        })())
+    }
+
+    /// CER1d: a glassworks' batch and fuel, from the next day
+    /// (「次の日から新しい量で動かします。」).
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
+    fn set_glassworks_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+        sand: f64,
+        soda_ash: f64,
+        limestone: f64,
+        cullet: f64,
+        fuel: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            let input = glass_arg(sand, soda_ash, limestone, cullet, &fuel)?;
+            self.mine_command(world, |planet| {
+                planet.set_glassworks(n, id, input).map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n}))
+            })
+        })())
+    }
+
+    /// CER1d: a lime kiln's fuel, from the next day.
+    #[func]
+    fn set_lime_kiln_fuel_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+        fuel: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            let fuel = kiln_fuel_arg(&fuel)?;
+            self.mine_command(world, |planet| {
+                planet
+                    .set_lime_kiln_fuel(n, id, fuel)
+                    .map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n}))
+            })
+        })())
+    }
+
+    /// CER1d 「蓄熱式の窯にする」 on a built glassworks: `silver` paid (ledger
+    /// original 「建設」).
+    #[func]
+    fn make_regenerative_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            self.mine_command(world, |planet| {
+                let silver = planet.make_regenerative(n, id).map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n, "silver": silver}))
+            })
+        })())
+    }
+
+    /// CER1d 「市場で売る」 of the region's glass or quicklime (`ware`:
+    /// `glass`, `lime`): the quote (all of it, by weight; glass with its
+    /// grade coefficient). Read only.
+    #[func]
+    fn quote_ware_in(&self, world: Gd<WorldSession>, region: i64, ware: GString) -> VarDictionary {
+        works_response((|| {
+            let n = region_arg(region)?;
+            let ware = ware_arg(&ware)?;
+            let planet = self.assembled(&world)?;
+            let quote = planet.quote_ware(n, ware).map_err(works_refusal)?;
+            let freight = planet.ware_sale_freight(n, ware).map_err(works_refusal)?;
+            Ok(json!({"ok": true, "region": n, "ware": ware.code(),
+                "mass_kg": quote.mass_kg.value, "amount": quote.amount,
+                "freight_silver": freight,
+                "quality_coefficient": quote.quality_coefficient,
+                "price_per_kg": quote.base_price_per_kg * quote.demand_price_coefficient
+                    * quote.quality_coefficient}))
+        })())
+    }
+
+    /// CER1d: sell the region's glass or quicklime at its city (paid on
+    /// arrival; the freight is booked out of the receipt).
+    #[func]
+    fn sell_ware_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        ware: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let ware = ware_arg(&ware)?;
+            self.mine_command(world, |planet| {
+                let sale = planet.sell_ware(n, ware).map_err(works_refusal)?;
+                Ok(
+                    json!({"region": n, "ware": ware.code(), "mass_kg": sale.quote.mass_kg.value,
+                    "amount": sale.quote.amount, "settlement_day": sale.settlement_day}),
+                )
+            })
+        })())
+    }
+}
+
 /// MET1d-3: the iron comparison's conditions from the screen
 /// (`{"fuel": "charcoal"|"coke", "limestone_t_per_t": t, "blast_c": C}`).
 fn iron_conditions(json_text: &str) -> Result<chemifacta_planet::IronConditions, String> {
@@ -824,6 +1218,99 @@ impl EconomySession {
     }
 }
 
+/// CER1d: a stage of the glass or lime comparison, in the iron comparison's
+/// form (the screen's iron rendering), with the product's haul to the city
+/// as an outgoing leg.
+fn kiln_stage_view(stage: &chemifacta_planet::KilnStage) -> Value {
+    let sites: Vec<Value> = stage
+        .sites
+        .iter()
+        .map(|s| match &s.estimate {
+            None => json!({"candidate_id": s.site.0, "x_m": s.position.x_m, "z_m": s.position.z_m,
+                "unestimated": true}),
+            Some(e) => {
+                let group = |prefix: &str| -> f64 {
+                    e.costs
+                        .iter()
+                        .filter(|(k, _)| k.split(':').next() == Some(prefix))
+                        .map(|(_, v)| *v)
+                        .sum()
+                };
+                json!({"candidate_id": s.site.0, "x_m": s.position.x_m, "z_m": s.position.z_m,
+                    "unestimated": false,
+                    "total_cost_per_t": e.total_cost_per_t,
+                    "costs": e.costs,
+                    "iron_groups": {
+                        "raw": group("raw"), "fuel": group("fuel"), "waste": group("waste"),
+                        "transport": group("transport"), "wages": group("wages"),
+                        "upkeep": group("upkeep"), "capital": group("capital"),
+                    },
+                    "fuel": e.fuel.code(),
+                    "fuel_t_per_t": e.fuel_t_per_t,
+                    "product_t_per_day": e.product_t_per_day,
+                    "transport": e.legs.iter().map(|l| json!({
+                        "material": l.material, "kg_per_t": l.kg_per_t,
+                        "distance_km": l.km, "cost_per_t": l.cost_per_t,
+                        "outgoing": l.outgoing,
+                        "source_region": l.source.region,
+                        "source_x_m": l.source.position.x_m, "source_z_m": l.source.position.z_m,
+                    })).collect::<Vec<_>>(),
+                })
+            }
+        })
+        .collect();
+    json!({"furnace": stage.furnace.map(|f| f.code()), "sites": sites})
+}
+
+#[godot_api(secondary)]
+impl EconomySession {
+    /// CER1d (decision 3): the glassworks' (`product` `glass`) or lime
+    /// kiln's (`lime`) location comparison of region `region` off the main
+    /// thread (UI3): returns a `ticket` for `poll_quote`. `lab_samples` gives
+    /// the woods the laboratory retort carbonized.
+    #[func]
+    fn start_compare_kiln_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        product: GString,
+        lab_samples: PackedStringArray,
+    ) -> VarDictionary {
+        let job = (|| -> Result<super::background::Job, String> {
+            let n = region_arg(region)?;
+            let product = chemifacta_planet::KilnProduct::from_code(&product.to_string())
+                .ok_or_else(|| err("kiln product"))?;
+            let lab: std::collections::BTreeSet<String> = lab_samples
+                .as_slice()
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+            let planet = self.assembled(&world)?;
+            Ok(Box::new(move || {
+                let c = planet
+                    .compare_kiln_sites(n, product, &lab)
+                    .map_err(planet_error)?;
+                Ok(json!({
+                    "ok": true,
+                    "region": n,
+                    "route": c.product.code(),
+                    "unestimated": c.unestimated,
+                    "before": kiln_stage_view(&c.before),
+                    "after": kiln_stage_view(&c.after),
+                }))
+            }))
+        })();
+        let work = match job {
+            Ok(job) => crate::background::Background::spawn("kiln", job),
+            Err(e) => Ok(crate::background::Background::ready(Err(e))),
+        };
+        match work {
+            Ok(work) => dictionary(json!({"ok": true, "ticket": self.quotes.insert(work)})),
+            Err(e) => response(Err(e)),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -858,6 +1345,7 @@ mod tests {
                 1_000_000,
                 None,
                 None,
+                None,
             )
             .unwrap();
         let v = quote_view(&quote, 1);
@@ -872,6 +1360,7 @@ mod tests {
                 1_000_000,
                 None,
                 None,
+                None,
                 &mut economy,
                 chemifacta_economy::LedgerRegion::HOME,
             )
@@ -883,6 +1372,7 @@ mod tests {
                 at,
                 1_000_000,
                 Some(400),
+                None,
                 None,
                 &mut economy,
                 chemifacta_economy::LedgerRegion::HOME,
@@ -920,6 +1410,7 @@ mod tests {
                 2_000_000,
                 None,
                 Some(input),
+                None,
             )
             .unwrap();
         let q = quote_view(&quote, 1);
@@ -934,6 +1425,7 @@ mod tests {
                 2_000_000,
                 None,
                 Some(input),
+                None,
                 &mut economy,
                 chemifacta_economy::LedgerRegion::HOME,
             )
@@ -949,6 +1441,117 @@ mod tests {
         assert!(!v.to_string().contains("element") && !v.to_string().contains("mol"));
         // The pig iron market started with the furnace.
         assert!(pig_iron_view(&economy, 1).is_object());
+    }
+
+    #[test]
+    fn cer1d_glassworks_and_lime_kiln_views_are_numbers_and_codes() {
+        let mut region = Region::generate(0x4348454d).unwrap();
+        let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+        let mut economy = chemifacta_economy::Economy::new(3).unwrap();
+        economy
+            .credit(
+                chemifacta_economy::LedgerCategory::Sale,
+                50_000_000,
+                "test capital",
+            )
+            .unwrap();
+        let at = region.truth().cities()[0].position;
+        let Ok(input) = glass_input(0.62, 0.19, 0.19, 0.0, "wood") else {
+            panic!("batch");
+        };
+        assert_eq!(input.sand_kg_per_t, 620);
+        assert!(glass_input(-1.0, 0.19, 0.19, 0.0, "wood").is_err());
+        assert!(kiln_fuel_code("coke").is_err());
+        let quote = runtime
+            .quote_works(
+                &region,
+                &economy,
+                WorksKind::Glassworks,
+                at,
+                500_000,
+                None,
+                None,
+                Some(KilnForm::Glass(input)),
+            )
+            .unwrap();
+        let q = quote_view(&quote, 1);
+        assert_eq!(q["glass"]["sand_t_per_t"], 0.62);
+        assert_eq!(q["glass"]["fuel"], "wood");
+        assert!(q["regenerative_silver"].as_u64().unwrap() > 0);
+        // 0.5 t of batch at 0.06 t a person-day: 9 persons.
+        assert_eq!(q["crew"], 9);
+        let id = runtime
+            .build_works_in(
+                &region,
+                WorksKind::Glassworks,
+                at,
+                500_000,
+                None,
+                None,
+                Some(KilnForm::Glass(input)),
+                &mut economy,
+                chemifacta_economy::LedgerRegion::HOME,
+            )
+            .unwrap();
+        let kiln = runtime
+            .build_works_in(
+                &region,
+                WorksKind::LimeKiln,
+                at,
+                4_000_000,
+                None,
+                None,
+                Some(KilnForm::Lime(KilnFuel::Coal)),
+                &mut economy,
+                chemifacta_economy::LedgerRegion::HOME,
+            )
+            .unwrap();
+        runtime.advance_day(&mut region, &mut economy).unwrap();
+        let settings = WorksSettings::bundled().unwrap();
+        let v = works_view(&runtime.works()[&id], &runtime, &region, settings);
+        assert_eq!(v["kind"], "glassworks");
+        // Region 1 has no river sand.
+        assert_eq!(v["reason"], "no_sand");
+        assert_eq!(v["glassworks"]["furnace"], "crucible");
+        assert_eq!(v["glassworks"]["batch"]["soda_ash_t_per_t"], 0.19);
+        assert!(v["glassworks"]["regenerative_silver"].as_u64().unwrap() > 0);
+        let v = works_view(&runtime.works()[&kiln], &runtime, &region, settings);
+        assert_eq!(v["kind"], "lime_kiln");
+        assert_eq!(v["lime_fuel"], "coal");
+        assert_eq!(v["reason"], "no_limestone");
+        // CER1d.1: a fuel-short day's flag (「窯の熱が足りず…」).
+        let mut short = runtime.works()[&kiln].clone();
+        short.last = Some(chemifacta_economy::regional::works::WorksRecord {
+            day: 1,
+            input_kg: 600.0,
+            outputs_kg: [("quicklime".to_owned(), 340.0)].into_iter().collect(),
+            gas_m3: None,
+            heating_gas_m3: None,
+            furnace: None,
+            kiln: Some(chemifacta_economy::regional::works::KilnRecord {
+                fuel: KilnFuel::Coal,
+                fuel_kg: 900.0,
+                product_kg: 340.0,
+                charge_share: 0.15,
+                heat_short: true,
+                furnace: None,
+                grade: None,
+                process_j: 1.0e9,
+                wall_j: 2.0e10,
+                exit_k: 573.15,
+            }),
+            haul_silver: 0,
+            wages_silver: 0,
+        });
+        let s = works_view(&short, &runtime, &region, settings);
+        assert_eq!(s["last"]["kiln"]["heat_short"], true);
+        assert_eq!(s["last"]["kiln"]["charge_share"], 0.15);
+        for text in [v.to_string(), q.to_string()] {
+            assert!(!text.contains("mol") && !text.contains("element") && !text.contains("SiO2"));
+        }
+        // Both markets started with their first works.
+        assert!(ware_view(&economy, chemifacta_economy::Ware::Glass, 1).is_object());
+        assert!(ware_view(&economy, chemifacta_economy::Ware::Lime, 1).is_object());
     }
 
     #[test]

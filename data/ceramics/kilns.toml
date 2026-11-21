@@ -1,0 +1,71 @@
+# CER1d industrial kilns: the glass furnace (crucible furnace, regenerative
+# tank) and the lime kiln (docs/process/CER1d.md; docs/design/cer1-ceramics.md
+# CER1d decision 1; the coordinator's answer Q1 case A).
+#
+# The fuel of a kiln comes from its heat balance:
+#   fuel x (heat of combustion - heat of the flue gas at its exit)
+#     = process heat (the core's decomposition and off-gas heats) + wall loss.
+# The heat of combustion and the flue gas come from the fuel lot's elements
+# with USGS B2131 enthalpies (the blast furnace's convention, MET1d-2: the
+# organic oxygen counted as CO, stoichiometric dry air; sulfur's heat and the
+# SO2 sensible heat are not counted [simplification]).
+#
+# The wall loss W is [provisional: calibrated on one historical point]: the
+# heat the reference kiln's historical fuel leaves after its process heat and
+# flue gas, by the same balance; other sizes scale it by the daily throughput
+# to the 2/3 power (geometric similarity, as MET1d-2's Bell furnace) and by the
+# inside-to-outside temperature difference. The calibration points are not
+# used as checks (docs/process/CER1d.md lists the independent ones).
+schema_version = 1
+classification = "provisional"
+
+[glass]
+# Furnace temperatures, C [provisional, coordinator's answer Q1-2]: the
+# regenerative furnace (preheated air) reaches a hotter melt. The melt is held
+# for 24 hours (the glass core's stones and bubbles use this hold).
+crucible_c = 1400.0
+regenerative_c = 1500.0
+hold_hours = 24.0
+# The direct-fired crucible furnace sends its flue gas out at the furnace
+# temperature. The regenerative furnace's flue gas leaves the regenerators at
+# this temperature [provisional; no source was found: a round value below the
+# preheated air].
+regenerator_exit_c = 500.0
+wall_exponent = 0.6666666666666666
+
+# Calibration of the wall loss: Marson, Glass and Glass Manufacture (1919),
+# ch. VIII pp.43-48 (GLMKT1a 3): an old English coal-fired furnace of twelve
+# pots melting 7-8 long tons a week on 40 long tons of the best coal a week.
+# The coal of the calibration is the B510 No.390 coal (a game coal of known
+# analysis; the historical coal's analysis is not given). The batch is the
+# 1880 census plate glass (SiO2 74, Na2O 13, CaO 13 mass %) from pure quartz,
+# soda ash and calcite without cullet (CER1a 6.1).
+[glass.calibration]
+source = "Marson 1919, ch. VIII pp.43-48 (GLMKT1a 3)"
+melt_long_tons_per_week = [7.0, 8.0]
+coal_long_tons_per_week = 40.0
+long_ton_kg = 1016.0469088
+reference_coal = "usbm-b510-390"
+reference_glass = { sio2 = 0.74, na2o = 0.13, cao = 0.13 }
+
+[lime]
+# The kiln's burning zone, C [provisional, coordinator's answer Q1-2]; above
+# calcite's 1 bar point (888 C) the whole stone burns (no rate is modelled).
+kiln_c = 1000.0
+hold_hours = 24.0
+# A shaft kiln's gas leaves at its top after warming the stone; the burnt lime
+# leaves cool at its foot [provisional; no source: the NBS heat balances were
+# not transcribed]. The lime's sensible heat is not counted [simplification].
+exit_gas_c = 300.0
+wall_exponent = 0.6666666666666666
+
+# Calibration: NBS Technologic Paper T16 (Emley 1913) p.66, Summary of Heat
+# Balances, the natural-draft externally fired shaft kiln: 2.92 lb of lime per
+# lb of coal equivalent at 11.7 short tons a day (GLMKT1a 4). The coal is the
+# B510 No.390 coal; the stone is pure calcite.
+[lime.calibration]
+source = "NBS T16 (Emley 1913) p.66 (GLMKT1a 4)"
+lime_lb_per_lb_coal = 2.92
+short_tons_per_day = 11.7
+short_ton_kg = 907.18474
+reference_coal = "usbm-b510-390"

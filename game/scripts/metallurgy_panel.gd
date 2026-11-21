@@ -52,6 +52,8 @@ const MATERIALS := {
 	"material.hematite_ore": "metallurgy_panel.name.ore",
 	"material.pyrite_ore": "metallurgy_panel.name.pyrite_ore",
 	"material.limestone_ore": "metallurgy_panel.name.limestone_ore",
+	# CER1d: the washed sand of a sand pit (the warehouse's 「砂」).
+	"material.river_sand": "works.item.sand",
 	"material.pyrite_cinder": "metallurgy_panel.name.cinder",
 	"material.field_sample": "metallurgy_panel.name.field_sample",
 	"material.charcoal": "metallurgy_panel.name.charcoal",

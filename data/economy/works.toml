@@ -85,3 +85,31 @@ default_hot_blast_c = 200
 # Share of the day's charge on a day the slag is outside its window
 # (coordinator's default, P); that slag stays in the hearth.
 stiff_slag_charge_share = 0.5
+
+# CER1d (docs/process/CER1d.md): the glassworks and the lime kiln. Their fuel
+# comes from the heat balance of data/ceramics/kilns.toml.
+[glassworks]
+# Tonnes of batch one person handles a day (D: GLMKT1a 2, the small works'
+# 8 person-days for 0.40 t of glass, a team at the pots with the firing, the
+# mixing and the carrying; 0.40 t of glass is 0.478 t of the pure batch of
+# CER1a 6.1, 0.0597 t a person-day).
+t_per_person_day = 0.06
+# Construction per tonne of batch a day: the crucible furnace with its pots,
+# the pot arch and the annealing ovens (P).
+plant_silver_per_t_per_day = 100000
+
+[lime_kiln]
+# Tonnes of limestone one person charges, fires and draws a day (D: GLMKT1a
+# 4, 2-4 person-days for 2.5 t of quicklime; the middle, 3, is 0.833 t of
+# lime or 1.49 t of pure limestone a person-day).
+t_per_person_day = 1.5
+# Construction per tonne of limestone a day: a shaft kiln with its draw
+# hole (P).
+plant_silver_per_t_per_day = 10000
+
+[glass]
+# The regenerative (Siemens) furnace in place of the crucible furnace, per
+# tonne of batch a day: regenerators, gas flues and the tank (P).
+regenerative_plant_silver_per_t_per_day = 150000
+# The most of one batch part per tonne of batch the form accepts, kg (P).
+max_part_kg_per_t = 2000

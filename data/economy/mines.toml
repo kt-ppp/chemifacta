@@ -74,3 +74,14 @@ winding_efficiency = 0.75
 # The fuel heat of the engine house is bought as external heat (CH1b's way);
 # steam per indicated joule and the boiler efficiency are PROC1's (fuel.toml
 # [engine] and [ammonia] boiler_efficiency).
+
+# CER1d (docs/process/CER1d.md; the coordinator's answer to question 2, case
+# A): a river-sand pit always washes its sand [simplification: no choice;
+# the water is not counted]. The clay fines (kaolinite) washed out and the
+# quartz kept (E: CER1a 6.1's assumption of a 90 % quartz recovery in the
+# sorting; 95 % of the fines out is a provisional value, no source). The
+# fines and the lost quartz are released at the pit as a separating mine's
+# residue.
+[washing]
+sand_kaolinite_removed = 0.95
+sand_quartz_recovery = 0.90

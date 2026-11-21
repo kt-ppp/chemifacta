@@ -2458,7 +2458,7 @@ saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
-works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉を建てます。炭焼き窯・コークス炉・高炉は、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
 works.name.logging_camp,伐採所
 works.name.charcoal_kiln,炭焼き窯
 works.name.coke_ovens,コークス炉
@@ -2498,7 +2498,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.result.disposed,副産物を処分しました（%s 銀）。
 works.name.blast_furnace,高炉
@@ -2550,6 +2550,44 @@ RUST_PLANET_CARGO_PIG_IRON,銑鉄
 works.lot_place,%s（東 %s km・南 %s km）
 works.pig_iron.sell_freight,都市までの運賃 %s 銀（代金から引きます）
 location_study.build_details.iron_button,この場所に高炉を建てる
+works.name.glassworks,ガラス工房
+works.name.lime_kiln,石灰窯
+works.glass.rate,1 日に溶かす配合の量 %s t
+works.glass.sand,砂（配合 1 t あたり）%s t
+works.glass.soda_ash,ソーダ灰（同）%s t
+works.glass.limestone,石灰石（同）%s t
+works.glass.cullet,カレット（同）%s t
+works.kiln_fuel.coal,石炭
+works.glass.glass,ガラス %s t/日
+works.glass.fuel_line,燃料 %s t/日（ガラス 1 t あたり %s t）
+works.glass.color,ガラスの色：%s
+works.glass.regenerative_button,蓄熱式の窯にする（建設費 %s 銀）
+works.glass.regenerative_confirm,蓄熱式の窯に改造します。建設費 %s 銀。よろしいですか？
+works.result.regenerative,蓄熱式の窯にしました（%s 銀）。
+works.lime.rate,1 日に焼く石灰石の量 %s t
+works.lime.quicklime,生石灰 %s t/日
+works.lime.fuel_line,燃料 %s t/日（生石灰 1 t あたり %s t）
+works.reason.no_sand,倉庫に砂がないため、止まっています。
+works.reason.no_soda_ash,倉庫にソーダ灰がないため、止まっています。
+works.reason.not_melting,この配合は溶けきりません。配合を見直すか、蓄熱式の窯にしてください。
+works.item.glass,ガラス
+works.item.quicklime,生石灰
+works.item.sand,砂
+works.kiln.note_heat,窯の燃料は熱の収支から出しています。窯の壁からの熱の逃げは史料の値を使った暫定です。
+works.lime.note_burn,窯の中で石灰石はすべて焼けるとしています（速さは数えていません）。
+works.glass.sell_dialog,ガラス %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。
+works.lime.sell_dialog,生石灰 %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。
+works.glass.grade,品位の係数 %s（色・粒・泡から）
+mine.note.sand_washing,砂は採掘所で洗って、粘土の細かい粒を除いています（暫定）。洗いの水は数えていません。
+regional_inventory.glass_market.incumbents_title,在来の生産者（ガラス）
+regional_inventory.lime_market.incumbents_title,在来の生産者（石灰）
+location_study.build_controls.glass,ガラス
+location_study.build_controls.lime,石灰
+location_study.build_ui.notice_glass,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ ガラス 1 t あたり
+location_study.build_ui.notice_lime,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 生石灰 1 t あたり
+location_study.glass.kiln_crucible,窯：るつぼ窯
+location_study.glass.kiln_regenerative,窯：蓄熱式
+RUST_PLANET_CARGO_RIVER_SAND,砂
 ceramics_panel.title,窯業の実験
 ceramics_panel.tab.glass,ガラス
 ceramics_panel.tab.lime,石灰と結合材
@@ -2711,3 +2749,11 @@ saved_text.ceramics.rationale_calcine,焼成の試験
 saved_text.ceramics.rationale_strength,強度の試験
 ceramics_panel.name.mortar,モルタル
 ceramics_panel.lime.front,壊した面にフェノールフタレインを吹くと、表面から %s mm は色が変わりません（炭酸化した部分）。
+works.kiln.heat_short,窯の熱が足りず、生産が落ちています。
+works.glass.regenerative_ok,改造する
+location_study.kiln.unestimated_glass,ガラスの費用は、砂・石灰石・燃料を分析するまで見積もれません。
+location_study.kiln.unestimated_lime,石灰の費用は、石灰石を分析するまで見積もれません。
+location_study.kiln.quartz_note,砂と石灰石は、調査で測った主な成分のほかを石英として計算しています。ソーダ灰は都市の基準の値段で数えています。
+location_study.kiln.quartz_note_lime,石灰石は、調査で測った主な成分のほかを石英として計算しています。
+location_study.build_details.glass_button,この場所にガラス工房を建てる
+location_study.build_details.lime_button,この場所に石灰窯を建てる

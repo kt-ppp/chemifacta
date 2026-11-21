@@ -92,6 +92,8 @@ impl ResidualSettings {
             // (S(P0) = D0) without a rounding residue.
             center: 0.5 * (low + high),
             width: high - low,
+            elastic: 1.0,
+            fixed: 0.0,
         }
     }
 }
@@ -144,9 +146,28 @@ pub(crate) struct Curve {
     capacity: f64,
     center: f64,
     width: f64,
+    /// CER1d (GLMKT1a 2): the buyers' demand is `elastic` x^(−ε) + `fixed`:
+    /// the elastic share of D0 and the incumbent glassworks' firm purchases
+    /// per D0 (1 and 0 before the glass market starts: the curve is then the
+    /// same, bit for bit, as every operation below reduces to the old one).
+    elastic: f64,
+    fixed: f64,
 }
 
 impl Curve {
+    /// CER1d: the soda-ash curve with the glass market's link.
+    pub(crate) fn linked(self, elastic: f64, fixed: f64) -> Self {
+        Self {
+            elastic,
+            fixed,
+            ..self
+        }
+    }
+
+    fn demand(&self, x: f64) -> f64 {
+        self.elastic * pow_neg(x, self.elasticity) + self.fixed
+    }
+
     /// The unclamped position in the incumbents' cost band (0 at a, 1 at b).
     fn band(&self, x: f64) -> f64 {
         0.5 + (x - self.center) / self.width
@@ -163,7 +184,7 @@ impl Curve {
     }
 
     fn residual(&self, x: f64) -> f64 {
-        pow_neg(x, self.elasticity) - self.incumbent_supply(x)
+        self.demand(x) - self.incumbent_supply(x)
     }
 
     fn floor(&self) -> f64 {
@@ -174,13 +195,22 @@ impl Curve {
     /// of the day. Nonincreasing in u; u ≥ 0.
     pub(crate) fn price(&self, u: f64) -> f64 {
         let floor = self.floor();
-        if u >= pow_neg(floor, self.elasticity) {
+        if u >= self.demand(floor) {
             // Below every incumbent's cost: buyers alone.
-            return root_neg(u, self.elasticity);
+            return root_neg((u - self.fixed) / self.elastic, self.elasticity);
         }
         let top = floor + self.width;
         let mut lo = floor;
         let mut hi = 2.0 * top.max(root_neg(self.capacity, self.elasticity));
+        // CER1d: the firm purchases may hold the residual above u at the
+        // bracket (never without them: the bracket is the one before).
+        if self.fixed > 0.0 {
+            let mut widen = 0;
+            while self.residual(hi) > u && widen < 64 {
+                hi *= 2.0;
+                widen += 1;
+            }
+        }
         for _ in 0..SEARCH_STEPS {
             let mid = 0.5 * (lo + hi);
             if self.residual(mid) > u {
@@ -202,7 +232,8 @@ impl Curve {
         } else {
             self.width * (g - 0.5)
         };
-        demand_primitive(x, self.elasticity) - self.capacity * incumbents
+        self.elastic * demand_primitive(x, self.elasticity) + self.fixed * x
+            - self.capacity * incumbents
     }
 
     /// F(u) = ∫ x(s) ds over [0, u].
@@ -383,6 +414,57 @@ mod tests {
                 c.price(7.0 / 49.06)
             );
         }
+    }
+
+    /// CER1d: the glass market's link leaves the curve bit for bit when it
+    /// is (1, 0), and with firm purchases the inverse and the lot integral
+    /// stay exact.
+    #[test]
+    fn the_glass_link_keeps_the_curve_and_its_integral() {
+        for e in [0.25, 0.5, 1.0, 0.7] {
+            let c = settings(e).curve();
+            let same = c.linked(1.0, 0.0);
+            for i in 0..300 {
+                let u = f64::from(i) * 0.013;
+                assert_eq!(c.price(u).to_bits(), same.price(u).to_bits(), "ε {e} u {u}");
+                assert_eq!(
+                    c.lot_coefficient(u * 49.06, 3.0, 49.06).unwrap().to_bits(),
+                    same.lot_coefficient(u * 49.06, 3.0, 49.06)
+                        .unwrap()
+                        .to_bits()
+                );
+            }
+        }
+        // GLMKT1a: 0.1992 of 0.41 kg/person/year is glass; at the
+        // equilibrium the incumbents buy it all (fixed = 1 − elastic).
+        let share = 0.1992 / 0.41;
+        for (elastic, fixed) in [(1.0 - share, share), (1.0 - share, 0.3 * share), (0.3, 0.9)] {
+            let c = settings(0.5).curve().linked(elastic, fixed);
+            let mut previous = f64::INFINITY;
+            for i in 0..400 {
+                let u = f64::from(i) * 0.01;
+                let x = c.price(u);
+                assert!(x <= previous && x.is_finite());
+                assert!((c.residual(x) - u).abs() < 1e-9, "{elastic} {fixed} u {u}");
+                previous = x;
+            }
+            for (before, quantity) in [(0.0, 10.0), (30.0, 25.0), (0.0, 200.0)] {
+                let mean = c.lot_coefficient(before, quantity, 49.06).unwrap();
+                let n = 20_000;
+                let h = quantity / f64::from(n) / 49.06;
+                let numeric: f64 = (0..n)
+                    .map(|i| c.price(before / 49.06 + (f64::from(i) + 0.5) * h))
+                    .sum::<f64>()
+                    / f64::from(n);
+                assert!((mean - numeric).abs() < 1e-6 * numeric.max(1e-3));
+            }
+        }
+        // At the equilibrium the market still clears at P0.
+        let c = settings(0.5).curve().linked(1.0 - share, share);
+        assert!((c.price(0.0) - 1.0).abs() < 1e-12);
+        // Fewer incumbent glassworks buy less soda ash: a lower price.
+        let fewer = settings(0.5).curve().linked(1.0 - share, 0.5 * share);
+        assert!(fewer.price(0.0) < 1.0 && fewer.price(0.5) < c.price(0.5));
     }
 
     #[test]

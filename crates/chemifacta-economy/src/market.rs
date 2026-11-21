@@ -121,6 +121,12 @@ pub(crate) struct MarketState {
     /// furnace).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) pig_iron: Option<crate::iron_market::PigIronMarkets>,
+    /// CER1d: glass and lime in model A (absent until a save's first
+    /// glassworks / lime kiln).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) glass: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) lime: Option<crate::ceramics_market::WareMarkets>,
 }
 
 impl MarketState {
@@ -146,6 +152,8 @@ impl MarketState {
                 }
             }),
             pig_iron: None,
+            glass: None,
+            lime: None,
         }
     }
 }
@@ -188,19 +196,41 @@ fn incumbent_utilization(data: &SaveData, region: u32, component: &str) -> Optio
     Some(r.markets.get(&region)?.incumbent_utilization_previous_day)
 }
 
+/// CER1d: model A's curve of a city market (region 1: the founding city)
+/// with the glass market's link into its soda-ash demand (GLMKT1a 2; none
+/// before the glass market starts, so the curve is the ECON1b one).
+fn city_curve(
+    data: &SaveData,
+    r: &ResidualMarkets,
+    region: u32,
+    demand: f64,
+) -> Result<crate::residual::Curve, EconomyError> {
+    let curve = r.settings.curve();
+    Ok(
+        match crate::ceramics_market::soda_link(data, region, demand)? {
+            Some((elastic, fixed)) => curve.linked(elastic, fixed),
+            None => curve,
+        },
+    )
+}
+
 /// The marginal price after `supply` of the day at reference price `base`:
 /// P7's curve (its expression as before ECON1b), or model A for its
 /// component.
 fn marginal_price(
     data: &SaveData,
     settings: &MarketSettings,
+    region: u32,
     component: &str,
     base: f64,
     supply: &Supply,
     demand: f64,
 ) -> f64 {
     match residual_of(data, component) {
-        Some(r) => base * r.settings.curve().price(supply.today_kg / demand),
+        Some(r) => {
+            let curve = city_curve(data, r, region, demand).unwrap_or_else(|_| r.settings.curve());
+            base * curve.price(supply.today_kg / demand)
+        }
         None => {
             base * settings.price_scale()
                 / (1.0 + settings.elasticity * (supply.today_kg + supply.previous_day_kg) / demand)
@@ -351,6 +381,7 @@ pub(crate) fn open_city(
         r.markets.insert(region, ResidualDay::opened(&curve, 0.0));
     }
     crate::iron_market::open_city(data, region);
+    crate::ceramics_market::open_city(data, region);
     Ok(())
 }
 
@@ -399,6 +430,7 @@ pub(crate) fn city_views(data: &SaveData, region: u32) -> Result<Vec<MarketView>
                 marginal_price_per_kg: marginal_price(
                     data,
                     settings,
+                    region,
                     &p.component,
                     base,
                     supply,
@@ -442,10 +474,11 @@ pub(crate) fn city_price_coefficient(
         .get(component)
         .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?;
     if let Some(r) = residual_of(data, component) {
-        return r
-            .settings
-            .curve()
-            .lot_coefficient(supply.today_kg, quantity, demand);
+        return city_curve(data, r, region, demand)?.lot_coefficient(
+            supply.today_kg,
+            quantity,
+            demand,
+        );
     }
     let pressure = 1.0 + settings.elasticity * (supply.today_kg + supply.previous_day_kg) / demand;
     let x = settings.elasticity * quantity / demand / pressure;
@@ -499,13 +532,17 @@ fn record_consumed(data: &mut SaveData, region: u32, component: &str, quantity: 
 /// ECON1b: the incumbents' utilization at a market's last price of the day
 /// (before the day's supply rolls over).
 fn close_residual_day(data: &mut SaveData, region: u32, today: &BTreeMap<String, (f64, f64)>) {
-    let Some(r) = data.state.market.as_mut().and_then(|m| m.residual.as_mut()) else {
+    let Some(r) = data.state.market.as_ref().and_then(|m| m.residual.as_ref()) else {
         return;
     };
     let Some(&(today_kg, demand)) = today.get(&r.settings.component) else {
         return;
     };
-    let curve = r.settings.curve();
+    // CER1d: the day's curve (the glass incumbents of the previous day).
+    let curve = city_curve(data, r, region, demand).unwrap_or_else(|_| r.settings.curve());
+    let Some(r) = data.state.market.as_mut().and_then(|m| m.residual.as_mut()) else {
+        return;
+    };
     if let Some(day) = r.markets.get_mut(&region) {
         day.incumbent_utilization_previous_day = curve.utilization(curve.price(today_kg / demand));
     }
@@ -519,6 +556,7 @@ pub(crate) fn advance_cities(data: &mut SaveData) -> Result<(), EconomyError> {
         let today = city_today(data, region)?;
         close_residual_day(data, region, &today);
         crate::iron_market::close_day(data, region)?;
+        crate::ceramics_market::close_day(data, region)?;
         let city = data.state.cities.get_mut(&region).expect("listed city");
         for supply in city.supply.values_mut() {
             supply.previous_day_kg = supply.today_kg;
@@ -597,6 +635,7 @@ pub(crate) fn views(data: &SaveData) -> Vec<MarketView> {
                 marginal_price_per_kg: marginal_price(
                     data,
                     settings,
+                    1,
                     &p.component,
                     base,
                     supply,
@@ -642,10 +681,7 @@ pub(crate) fn price_coefficient(
     let demand = daily_demand(settings, state, component);
     let supply = &state.supply[component];
     if let Some(r) = residual_of(data, component) {
-        return r
-            .settings
-            .curve()
-            .lot_coefficient(supply.today_kg, quantity, demand);
+        return city_curve(data, r, 1, demand)?.lot_coefficient(supply.today_kg, quantity, demand);
     }
     let pressure = 1.0 + settings.elasticity * (supply.today_kg + supply.previous_day_kg) / demand;
     let x = settings.elasticity * quantity / demand / pressure;
@@ -696,6 +732,7 @@ pub(crate) fn advance(data: &mut SaveData) -> Result<(), EconomyError> {
         .collect();
     close_residual_day(data, 1, &today);
     crate::iron_market::close_day(data, 1)?;
+    crate::ceramics_market::close_day(data, 1)?;
     let Some(state) = &mut data.state.market else {
         return Ok(());
     };

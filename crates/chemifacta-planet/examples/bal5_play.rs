@@ -4351,6 +4351,463 @@ fn iron_compare(args: &Args) {
     }
 }
 
+// ---------------------------------------------------------------- glass
+
+/// CER1d (decision 3): a planet with regions 2 and 5 established and fully
+/// surveyed (the glass and lime rank's start).
+fn kiln_world(seed: u64) -> World {
+    let mut economy = Economy::new(seed).unwrap();
+    economy
+        .credit(LedgerCategory::Sale, 500_000_000, CAPITAL_TEXT)
+        .unwrap();
+    let mut world = World::new(PlanetConfig::bundled().unwrap(), seed, economy).unwrap();
+    for n in [2, 5] {
+        world.send_expedition(n).unwrap();
+    }
+    while [2, 5]
+        .iter()
+        .any(|n| world.knowledge().region(*n).unwrap().report.is_none())
+    {
+        world.advance_day().unwrap();
+    }
+    for n in [2, 5] {
+        world.establish(n, BaseKind::FactorySite).unwrap();
+        let fresh = world.config().generate_region(world.seed(), n).unwrap();
+        let knowledge = fully_surveyed_knowledge(&fresh).unwrap();
+        world
+            .with_region(n, |r, industry, _| {
+                for report in knowledge.reports() {
+                    industry.apply_survey(r, report.clone())?;
+                }
+                Ok(())
+            })
+            .unwrap();
+    }
+    world
+}
+
+struct KilnRun {
+    product_kg: f64,
+    fuel_kg: f64,
+    days: u64,
+    running: u64,
+    by_category: BTreeMap<String, f64>,
+    capital: f64,
+    sale_haul: f64,
+    note: String,
+}
+
+/// One row of the glass rank (CER1d decision 3): the glassworks of region
+/// `n` at `site` (`city`, `sand`, `forest`, `coal`, `limestone`) with its
+/// chain (region 2's soda factory, limestone and coal; region 5's sand pit;
+/// a logging camp in the works' region for wood), the region's missing
+/// inputs sent by sea every day; `days` measured days after a warm-up; the
+/// ledger's costs of the window per tonne of glass (every facility's: the
+/// soda factory's are alike in every row; its construction is left out of
+/// the capital, the mines' and works' is in).
+fn glass_run(
+    seed: u64,
+    n: RegionNumber,
+    site: &str,
+    fuel: chemifacta_economy::regional::works::KilnFuel,
+    regenerative: bool,
+    days: u64,
+) -> std::result::Result<KilnRun, String> {
+    use chemifacta_economy::regional::{
+        mine::MineOutput,
+        works::{self, GlassInput, KilnForm, KilnFuel, WorksKind},
+    };
+    use chemifacta_world::Mineral;
+    let mut world = kiln_world(seed);
+    let e = |x: PlanetError| x.to_string();
+    let g = |t: f64| (t * 1e6).ceil() as u64;
+    let node = world
+        .region(2)
+        .unwrap()
+        .industry()
+        .site_candidates(world.region(2).unwrap().region())
+        .map_err(|x| x.to_string())?
+        .into_iter()
+        .find(|(_, p)| *p == world.region(2).unwrap().region().truth().cities()[0].position)
+        .map(|(id, _)| id)
+        .ok_or("no city node")?;
+    let factory = world
+        .build_factory(
+            2,
+            node,
+            SodaRoute::Solvay,
+            SodaSettings::default(),
+            FactorySize::Pilot,
+            1.0,
+        )
+        .map_err(e)?;
+    let lots = |world: &mut World, r: RegionNumber, mineral: Mineral, t: f64| {
+        let (id, _) = iron_deposit(world, r, mineral).ok_or("no deposit")?;
+        let mine = world.build_mine(r, id, g(t)).map_err(e)?;
+        world
+            .with_region(r, |_, industry, _| {
+                if !chemifacta_economy::regional::mine::lots_only(mineral) {
+                    industry.set_mine_output(mine, MineOutput::Lots)?;
+                }
+                Ok(())
+            })
+            .map_err(e)?;
+        Ok::<_, String>((r, mine))
+    };
+    let mut mines = vec![
+        lots(&mut world, 2, Mineral::Limestone, 0.1)?,
+        lots(&mut world, 5, Mineral::RiverSand, 0.3)?,
+    ];
+    if fuel == KilnFuel::Coal {
+        mines.push(lots(&mut world, 2, Mineral::Coal, 4.0)?);
+    } else {
+        let forest = iron_forest(&world, n);
+        world
+            .build_works(n, WorksKind::LoggingCamp, forest, g(4.0), None, None)
+            .map_err(e)?;
+    }
+    let city = world.region(n).unwrap().region().truth().cities()[0].position;
+    let at = match site {
+        "city" => city,
+        "forest" => iron_forest(&world, n),
+        "sand" => {
+            iron_deposit(&world, n, Mineral::RiverSand)
+                .ok_or("no sand")?
+                .1
+        }
+        "coal" => iron_deposit(&world, n, Mineral::Coal).ok_or("no coal")?.1,
+        "limestone" => {
+            iron_deposit(&world, n, Mineral::Limestone)
+                .ok_or("no limestone")?
+                .1
+        }
+        s => return Err(format!("site {s}")),
+    };
+    let glassworks = world
+        .build_kiln_works(
+            n,
+            WorksKind::Glassworks,
+            at,
+            200_000,
+            None,
+            None,
+            Some(KilnForm::Glass(GlassInput {
+                sand_kg_per_t: 620,
+                soda_ash_kg_per_t: 190,
+                limestone_kg_per_t: 190,
+                cullet_kg_per_t: 0,
+                fuel,
+            })),
+        )
+        .map_err(e)?;
+    if regenerative {
+        world.make_regenerative(n, glassworks).map_err(e)?;
+    }
+    let construction: u64 = world
+        .regions()
+        .values()
+        .map(|s| {
+            s.industry()
+                .mines()
+                .values()
+                .map(|m| m.construction_silver)
+                .sum::<u64>()
+                + s.industry()
+                    .works()
+                    .values()
+                    .map(|w| w.construction_silver)
+                    .sum::<u64>()
+        })
+        .sum();
+    // Each day: the yards to the warehouse; the works' region receives what
+    // it has not by sea.
+    let day = |world: &mut World| -> std::result::Result<(), String> {
+        for (r, id) in &mines {
+            world
+                .with_region(*r, |_, industry, _| {
+                    if industry.mine_yard(*id).is_some() || industry.mine_seam_yard(*id).is_some() {
+                        industry.move_mine_yard_to_depot(*id)?;
+                    }
+                    Ok(())
+                })
+                .map_err(e)?;
+        }
+        let from = if n == 5 { 2 } else { 5 };
+        let industry = world.region(from).unwrap().industry();
+        let mut sources: Vec<ShipmentSource> = industry
+            .warehouse_lots()
+            .iter()
+            .filter(|(_, y)| {
+                if n == 5 {
+                    y.lot.material == works::LIMESTONE_MATERIAL || y.lot.material == "material.coal"
+                } else {
+                    y.lot.material == works::SAND_MATERIAL
+                }
+            })
+            .map(|(k, _)| ShipmentSource::DepotLot { key: k.code() })
+            .collect();
+        if n == 5
+            && industry
+                .warehouse()
+                .get(&factory)
+                .is_some_and(|s| s.total().is_ok_and(|m| m.0 > 1_000_000_000))
+        {
+            sources.push(ShipmentSource::Warehouse { factory });
+        }
+        for source in sources {
+            world
+                .send(from, n, RouteKind::Sea, source, 1e12)
+                .map_err(e)?;
+        }
+        world.advance_day().map_err(e)?;
+        Ok(())
+    };
+    for _ in 0..12 {
+        day(&mut world)?;
+    }
+    let start = world.economy().player_view().day;
+    let mut run = KilnRun {
+        product_kg: 0.0,
+        fuel_kg: 0.0,
+        days,
+        running: 0,
+        by_category: BTreeMap::new(),
+        capital: construction as f64 / 3650.0 * days as f64,
+        sale_haul: 0.0,
+        note: String::new(),
+    };
+    let mut seen = 0;
+    let mut reasons = BTreeMap::<String, u64>::new();
+    for _ in 0..days {
+        day(&mut world)?;
+        let w = &world.region(n).unwrap().industry().works()[&glassworks];
+        if let Some(r) = w.reason {
+            *reasons.entry(r.code().to_string()).or_default() += 1;
+        }
+        if let Some(last) = &w.last
+            && last.day > seen
+            && let Some(k) = &last.kiln
+        {
+            seen = last.day;
+            if k.product_kg > 0.0 {
+                run.running += 1;
+            }
+            run.product_kg += k.product_kg;
+            run.fuel_kg += k.fuel_kg;
+        }
+    }
+    assert!(world.conservation_audit().unwrap().balanced, "planet audit");
+    let end = world.economy().player_view().day;
+    for entry in world.economy().player_view().ledger {
+        if entry.day > start
+            && entry.day <= end
+            && entry.amount < 0
+            && entry.category != LedgerCategory::Construction
+        {
+            *run.by_category
+                .entry(format!("{:?}", entry.category))
+                .or_default() += -(entry.amount as f64);
+        }
+    }
+    let state = world.region(n).unwrap();
+    let held = state
+        .industry()
+        .works_item_kg(works::GLASS)
+        .map_err(|x| x.to_string())?;
+    if held > 0.0 {
+        run.sale_haul = state
+            .industry()
+            .item_sale_freight(state.region(), works::GLASS)
+            .map_err(|x| x.to_string())? as f64
+            / held;
+    }
+    run.note = reasons
+        .iter()
+        .map(|(k, v)| format!("{k}:{v}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    Ok(run)
+}
+
+/// CER1d (decision 3): `bal5_play glass days=<n>`: the rank of the
+/// glassworks' sites in regions 5 (sand) and 2 (coal, limestone, soda ash),
+/// wood and coal, crucible and regenerative furnaces, in actual operation;
+/// with the comparison's best estimate of the nearest candidate.
+fn glass(args: &Args) {
+    use chemifacta_economy::regional::works::KilnFuel;
+    let seed: u64 = num(args, "seed", SEED as f64) as u64;
+    let days = num(args, "days", 20.0) as u64;
+    let only_region: Option<RegionNumber> = args.get("region").map(|r| r.parse().unwrap());
+    println!(
+        "# glass rank: seed {seed}, {days} measured days; silver per tonne of glass (every facility of the chain, the soda factory's included); capital = construction / 10 years"
+    );
+    println!(
+        "region,fuel,furnace,site,x_km,z_km,glass_t_day,running_days,total_t,fuel_t_t,labor_t,upkeep_t,transport_t,fuel_raw_t,sale_haul_t,capital_t,estimate_total_t,estimate_fuel,note"
+    );
+    let base = kiln_world(seed);
+    let none = std::collections::BTreeSet::new();
+    for n in [5u32, 2] {
+        if only_region.is_some_and(|r| r != n) {
+            continue;
+        }
+        let sites: &[&str] = if n == 5 {
+            &["city", "sand", "forest"]
+        } else {
+            &["city", "coal", "limestone"]
+        };
+        let c = base
+            .compare_kiln_sites(n, KilnProduct::Glass, &none)
+            .unwrap();
+        for fuel in [KilnFuel::Wood, KilnFuel::Coal] {
+            for regenerative in [false, true] {
+                let stage = if regenerative { &c.after } else { &c.before };
+                for site in sites {
+                    let at = match *site {
+                        "city" => base.region(n).unwrap().region().truth().cities()[0].position,
+                        "forest" => iron_forest(&base, n),
+                        "sand" => {
+                            iron_deposit(&base, n, chemifacta_world::Mineral::RiverSand)
+                                .unwrap()
+                                .1
+                        }
+                        "coal" => {
+                            iron_deposit(&base, n, chemifacta_world::Mineral::Coal)
+                                .unwrap()
+                                .1
+                        }
+                        _ => {
+                            iron_deposit(&base, n, chemifacta_world::Mineral::Limestone)
+                                .unwrap()
+                                .1
+                        }
+                    };
+                    let near = stage
+                        .sites
+                        .iter()
+                        .filter(|s| s.estimate.is_some())
+                        .min_by_key(|s| {
+                            let dx = i64::from(s.position.x_m) - i64::from(at.x_m);
+                            let dz = i64::from(s.position.z_m) - i64::from(at.z_m);
+                            (dx * dx + dz * dz, s.site)
+                        })
+                        .and_then(|s| s.estimate.clone());
+                    let furnace = if regenerative {
+                        "regenerative"
+                    } else {
+                        "crucible"
+                    };
+                    match glass_run(seed, n, site, fuel, regenerative, days) {
+                        Ok(r) if r.product_kg > 0.0 => {
+                            let t = r.product_kg / 1000.0;
+                            let cat = |k: &str| r.by_category.get(k).copied().unwrap_or(0.0) / t;
+                            let total: f64 = r.by_category.values().sum::<f64>() / t
+                                + r.capital / t
+                                + r.sale_haul * 1000.0;
+                            println!(
+                                "{n},{},{furnace},{site},{:.2},{:.2},{:.3},{}/{},{total:.0},{:.2},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{},{},\"{}\"",
+                                fuel.code(),
+                                at.x_m as f64 / 1000.0,
+                                at.z_m as f64 / 1000.0,
+                                t / r.days as f64,
+                                r.running,
+                                r.days,
+                                r.fuel_kg / r.product_kg,
+                                cat("Labor"),
+                                cat("Upkeep"),
+                                cat("Transport"),
+                                cat("FuelAndRawMaterial"),
+                                r.sale_haul * 1000.0,
+                                r.capital / t,
+                                near.as_ref()
+                                    .map_or("".into(), |e| format!("{:.0}", e.total_cost_per_t)),
+                                near.as_ref()
+                                    .map_or("".into(), |e| e.fuel.code().to_string()),
+                                r.note,
+                            );
+                        }
+                        Ok(r) => println!(
+                            "{n},{},{furnace},{site},,,error,no glass {}",
+                            fuel.code(),
+                            r.note
+                        ),
+                        Err(err) => println!("{n},{},{furnace},{site},,,error,{err}", fuel.code()),
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// CER1d: `bal5_play kiln_compare`: the comparison's own order (the three
+/// cheapest candidates of glass in regions 5 and 2 before and after
+/// research, and of lime in region 2), with the time it took.
+fn kiln_compare(args: &Args) {
+    let seed: u64 = num(args, "seed", SEED as f64) as u64;
+    let world = kiln_world(seed);
+    let none = std::collections::BTreeSet::new();
+    println!(
+        "product,region,stage,rank,candidate,x_km,z_km,total_t,raw_t,fuel_t,transport_t,fixed_t,fuel,fuel_t_t,ms"
+    );
+    for (product, n) in [
+        (KilnProduct::Glass, 5u32),
+        (KilnProduct::Glass, 2),
+        (KilnProduct::Lime, 2),
+        (KilnProduct::Lime, 5),
+    ] {
+        let started = std::time::Instant::now();
+        let c = world.compare_kiln_sites(n, product, &none).unwrap();
+        let ms = started.elapsed().as_secs_f64() * 1000.0;
+        for (stage, name) in [(&c.before, "before"), (&c.after, "after")] {
+            for (i, s) in stage
+                .sites
+                .iter()
+                .filter(|s| s.estimate.is_some())
+                .take(3)
+                .enumerate()
+            {
+                let e = s.estimate.as_ref().unwrap();
+                let g = |p: &str| {
+                    e.costs
+                        .iter()
+                        .filter(|(k, _)| k.split(':').next() == Some(p))
+                        .map(|(_, v)| v)
+                        .sum::<f64>()
+                };
+                println!(
+                    "{},{n},{name},{},{},{:.2},{:.2},{:.0},{:.0},{:.0},{:.0},{:.0},{},{:.2},{ms:.1}",
+                    product.code(),
+                    i + 1,
+                    s.site.0,
+                    s.position.x_m as f64 / 1000.0,
+                    s.position.z_m as f64 / 1000.0,
+                    e.total_cost_per_t,
+                    g("raw"),
+                    g("fuel"),
+                    g("transport"),
+                    g("wages") + g("upkeep") + g("capital"),
+                    e.fuel.code(),
+                    e.fuel_t_per_t,
+                );
+                if args.contains_key("legs") {
+                    for l in &e.legs {
+                        println!(
+                            "#   {} {:.0} kg/t from region {} ({:.2}, {:.2}) {:.1} km {:.0}/t{}",
+                            l.material,
+                            l.kg_per_t,
+                            l.source.region,
+                            l.source.position.x_m as f64 / 1000.0,
+                            l.source.position.z_m as f64 / 1000.0,
+                            l.km,
+                            l.cost_per_t,
+                            if l.outgoing { " (out)" } else { "" }
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn main() {
     let mut argv = std::env::args().skip(1);
     let mode = argv.next().unwrap_or_else(|| "prices".into());
@@ -4369,6 +4826,8 @@ fn main() {
         "audit" => audit(&args),
         "iron" => iron(&args),
         "iron_compare" => iron_compare(&args),
+        "glass" => glass(&args),
+        "kiln_compare" => kiln_compare(&args),
         m => panic!("mode {m}: prices or play"),
     }
 }

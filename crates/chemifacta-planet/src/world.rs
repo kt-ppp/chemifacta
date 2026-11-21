@@ -1109,6 +1109,28 @@ impl World {
         temperature_c: Option<u32>,
         furnace: Option<chemifacta_economy::regional::works::FurnaceInput>,
     ) -> Result<chemifacta_economy::regional::works::WorksQuote> {
+        self.quote_kiln_works(
+            number,
+            kind,
+            position,
+            grams_per_day,
+            temperature_c,
+            furnace,
+            None,
+        )
+    }
+    /// CER1d: 「施設を建てる」の見積り with a glassworks' or lime kiln's form.
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
+    pub fn quote_kiln_works(
+        &self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::works::WorksKind,
+        position: Position,
+        grams_per_day: u64,
+        temperature_c: Option<u32>,
+        furnace: Option<chemifacta_economy::regional::works::FurnaceInput>,
+        kiln: Option<chemifacta_economy::regional::works::KilnForm>,
+    ) -> Result<chemifacta_economy::regional::works::WorksQuote> {
         self.factory_allowed(number)?;
         let state = self.region(number)?;
         Ok(state.industry.quote_works(
@@ -1119,6 +1141,7 @@ impl World {
             grams_per_day,
             temperature_c,
             furnace,
+            kiln,
         )?)
     }
     /// MET1d-1 「建設する」: build a works in region `number`.
@@ -1131,6 +1154,28 @@ impl World {
         temperature_c: Option<u32>,
         furnace: Option<chemifacta_economy::regional::works::FurnaceInput>,
     ) -> Result<u64> {
+        self.build_kiln_works(
+            number,
+            kind,
+            position,
+            grams_per_day,
+            temperature_c,
+            furnace,
+            None,
+        )
+    }
+    /// CER1d 「建設する」 with a glassworks' or lime kiln's form.
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
+    pub fn build_kiln_works(
+        &mut self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::works::WorksKind,
+        position: Position,
+        grams_per_day: u64,
+        temperature_c: Option<u32>,
+        furnace: Option<chemifacta_economy::regional::works::FurnaceInput>,
+        kiln: Option<chemifacta_economy::regional::works::KilnForm>,
+    ) -> Result<u64> {
         self.factory_allowed(number)?;
         self.with_region(number, |region, industry, economy| {
             Ok(industry.build_works_in(
@@ -1140,9 +1185,107 @@ impl World {
                 grams_per_day,
                 temperature_c,
                 furnace,
+                kiln,
                 economy,
                 ledger_region(number),
             )?)
+        })
+    }
+    /// CER1d: a glassworks' batch and fuel (from the next day).
+    pub fn set_glassworks(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        input: chemifacta_economy::regional::works::GlassInput,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_glassworks(works, input)?)
+        })
+    }
+    /// CER1d: a lime kiln's fuel (from the next day).
+    pub fn set_lime_kiln_fuel(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        fuel: chemifacta_economy::regional::works::KilnFuel,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_lime_kiln_fuel(works, fuel)?)
+        })
+    }
+    /// CER1d 「蓄熱式の窯にする」 on a built glassworks: returns the silver
+    /// paid.
+    pub fn make_regenerative(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.make_regenerative(works, economy, ledger_region(number))?)
+        })
+    }
+    /// CER1d 「市場で売る」 the region's glass or quicklime (all of it) at its
+    /// city: the quote, read only.
+    pub fn quote_ware(
+        &self,
+        number: RegionNumber,
+        ware: chemifacta_economy::Ware,
+    ) -> Result<chemifacta_economy::MarketQuote> {
+        use chemifacta_economy::regional::works::{GLASS, QUICKLIME};
+        let state = self.region(number)?;
+        let (kg, grades) = match ware {
+            chemifacta_economy::Ware::Glass => (
+                state.industry.works_item_kg(GLASS)?,
+                state.industry.glass_grades().clone(),
+            ),
+            chemifacta_economy::Ware::Lime => (
+                state.industry.works_item_kg(QUICKLIME)?,
+                std::collections::BTreeMap::new(),
+            ),
+        };
+        Ok(self.economy.ware_quote_in(ware, number, kg, &grades)?)
+    }
+    /// CER1d: the freight of the region's glass or quicklime to its city.
+    pub fn ware_sale_freight(
+        &self,
+        number: RegionNumber,
+        ware: chemifacta_economy::Ware,
+    ) -> Result<u64> {
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .item_sale_freight(&state.region, ware_item(ware))?)
+    }
+    /// CER1d: sell the region's glass or quicklime at its city (paid on
+    /// arrival); the freight from its places is booked after the receipt,
+    /// out of it (「都市までの運賃 %s 銀（代金から引きます）」, as pig iron).
+    pub fn sell_ware(
+        &mut self,
+        number: RegionNumber,
+        ware: chemifacta_economy::Ware,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
+        self.with_region(number, |region, industry, economy| {
+            let item = ware_item(ware);
+            let kg = industry.works_item_kg(item)?;
+            let freight = industry.item_sale_freight(region, item)?;
+            let grades = match ware {
+                chemifacta_economy::Ware::Glass => industry.glass_grades().clone(),
+                chemifacta_economy::Ware::Lime => std::collections::BTreeMap::new(),
+            };
+            let sale = economy.sell_ware_in(ware, number, kg, &grades, 0)?;
+            if freight > 0 {
+                economy.expense_in(
+                    LedgerCategory::Transport,
+                    freight,
+                    saved::LEDGER_TRANSPORT,
+                    ledger_region(number),
+                )?;
+            }
+            match ware {
+                chemifacta_economy::Ware::Glass => {
+                    industry.take_glass_for_sale()?;
+                }
+                chemifacta_economy::Ware::Lime => {
+                    industry.take_quicklime_for_sale()?;
+                }
+            }
+            Ok(sale)
         })
     }
     /// MET1d-2: a blast furnace's fuel, limestone and blast temperature
@@ -2055,6 +2198,14 @@ impl World {
         };
         world.validate()?;
         Ok(world)
+    }
+}
+
+/// CER1d: the warehouse item of a ware.
+fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
+    match ware {
+        chemifacta_economy::Ware::Glass => chemifacta_economy::regional::works::GLASS,
+        chemifacta_economy::Ware::Lime => chemifacta_economy::regional::works::QUICKLIME,
     }
 }
 

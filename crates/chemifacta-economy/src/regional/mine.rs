@@ -42,6 +42,19 @@ pub struct MineSettings {
     pub labour: MineLabour,
     pub construction: MineConstruction,
     pub power: MinePower,
+    /// CER1d: the sand pit's washing.
+    pub washing: MineWashing,
+}
+/// CER1d (coordinator's answer to question 2, case A): a river-sand pit
+/// always washes its sand [simplification: no choice; the water is not
+/// counted]. Shares of the dug sand [provisional].
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MineWashing {
+    /// Share of the clay fines (kaolinite) washed out.
+    pub sand_kaolinite_removed: f64,
+    /// Share of the quartz kept (the rest leaves with the fines).
+    pub sand_quartz_recovery: f64,
 }
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -84,6 +97,13 @@ impl MineSettings {
         let fraction = |x: f64| positive(x) && x <= 1.0;
         let l = &self.labour;
         let p = &self.power;
+        let w = &self.washing;
+        ensure(
+            (0.0..=1.0).contains(&w.sand_kaolinite_removed)
+                && w.sand_quartz_recovery > 0.0
+                && w.sand_quartz_recovery <= 1.0,
+            "invalid mine washing settings",
+        )?;
         ensure(
             self.schema_version == 1
                 && self.classification == "historical_back_calculation"
@@ -234,7 +254,11 @@ pub struct MineYard {
 pub fn lot_supported(mineral: Mineral) -> bool {
     matches!(
         mineral,
-        Mineral::Coal | Mineral::Hematite | Mineral::Pyrite | Mineral::Limestone
+        Mineral::Coal
+            | Mineral::Hematite
+            | Mineral::Pyrite
+            | Mineral::Limestone
+            | Mineral::RiverSand
     )
 }
 /// The dug ore as a composition-preserving lot. Coal takes the deposit's
@@ -271,6 +295,9 @@ pub fn ore_lot(
         Mineral::Hematite => "material.hematite_ore",
         Mineral::Pyrite => "material.pyrite_ore",
         Mineral::Limestone => "material.limestone_ore",
+        // CER1d: river sand as dug (its quartz and kaolinite fines; washing
+        // and sorting are not modelled).
+        Mineral::RiverSand => "material.river_sand",
         _ => return Err(error("no composition-preserving lot for this mineral")),
     };
     let mut components = Vec::new();
@@ -301,6 +328,74 @@ pub fn ore_lot(
     }
     Ok(Lot::new(
         material,
+        &format!("deposit-{}", deposit.0),
+        components,
+    ))
+}
+/// CER1d: the dug river sand split into the washed sand and the fines
+/// washed out (data/economy/mines.toml [washing], whole µg).
+fn washed_sand(raw: &Stock) -> Result<(Stock, Stock)> {
+    let w = &MineSettings::bundled()?.washing;
+    // The stock's chemicals carry normalized formulas.
+    let kaolinite = Chemical::new(
+        chemifacta_world::Substance::Kaolinite.formula(),
+        Phase::Solid,
+    )?;
+    let silica = Chemical::new(chemifacta_world::Substance::SiO2.formula(), Phase::Solid)?;
+    let (kaolinite, silica) = (kaolinite.formula(), silica.formula());
+    let mut fines = Vec::new();
+    for (c, m) in raw.entries() {
+        let share = if c.formula() == kaolinite {
+            w.sand_kaolinite_removed
+        } else if c.formula() == silica {
+            1.0 - w.sand_quartz_recovery
+        } else {
+            0.0
+        };
+        let take = ((m.0 as f64) * share).floor() as u128;
+        if take > 0 {
+            fines.push((c.clone(), chemifacta_environment::Micrograms(take.min(m.0))));
+        }
+    }
+    let fines = Stock::new(fines)?;
+    let mut washed = raw.clone();
+    subtract(&mut washed, &fines)?;
+    Ok((washed, fines))
+}
+/// CER1d: a washed sand stock as a lot (quartz and the kaolinite left).
+fn sand_lot(stock: &Stock, deposit: DepositId) -> Result<chemifacta_core::metallurgy::lot::Lot> {
+    use chemifacta_core::metallurgy::{
+        lot::{Component, Lot, species_molar_mass},
+        thermo::Species,
+    };
+    let elements = chemifacta_core::element::ElementTable::builtin().map_err(error)?;
+    let kaolinite = Chemical::new(
+        chemifacta_world::Substance::Kaolinite.formula(),
+        Phase::Solid,
+    )?;
+    let silica = Chemical::new(chemifacta_world::Substance::SiO2.formula(), Phase::Solid)?;
+    let (kaolinite, silica) = (kaolinite.formula(), silica.formula());
+    let mut components = Vec::new();
+    for (c, m) in stock.entries() {
+        let kg = m.0 as f64 / 1e9;
+        if kg <= 0.0 {
+            continue;
+        }
+        let species = if c.formula() == silica {
+            Species::Quartz
+        } else if c.formula() == kaolinite {
+            Species::Kaolinite
+        } else {
+            return Err(error("sand component without a lot mapping"));
+        };
+        components.push(Component::Phase {
+            species,
+            mol: kg / species_molar_mass(species, &elements).map_err(error)?,
+        });
+    }
+    ensure(!components.is_empty(), "empty sand lot")?;
+    Ok(Lot::new(
+        "material.river_sand",
         &format!("deposit-{}", deposit.0),
         components,
     ))
@@ -351,9 +446,10 @@ pub fn seam_lots(
 }
 /// MET1d-2 (coordinator's decision Q3 A): minerals that are mined only as
 /// whole-ore lots for the new processes (no principal-component cargo):
-/// hematite ironstone for the blast furnace.
+/// hematite ironstone for the blast furnace; CER1d (coordinator's answer Q3
+/// f): river sand for the glassworks, its grade the deposit's composition.
 pub fn lots_only(mineral: Mineral) -> bool {
-    mineral == Mineral::Hematite
+    matches!(mineral, Mineral::Hematite | Mineral::RiverSand)
 }
 /// The feed material (and freight cargo) of a mineral's principal
 /// component; None for minerals no process takes.
@@ -374,7 +470,11 @@ pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
         Mineral::Coal | Mineral::Pyrite | Mineral::NativeSulfur => Some(MiningMethod::Underground),
         // MET1d-2: the shallow (5 m) hematite ironstone is quarried
         // [provisional].
-        Mineral::Limestone | Mineral::Nitratine | Mineral::Hematite => Some(MiningMethod::Open),
+        // CER1d: the channel sand lies at the surface (depth 0) and is dug
+        // open [provisional: the quarry labour rate by analogy].
+        Mineral::Limestone | Mineral::Nitratine | Mineral::Hematite | Mineral::RiverSand => {
+            Some(MiningMethod::Open)
+        }
         _ => None,
     }
 }
@@ -1225,6 +1325,25 @@ impl RegionalIndustry {
         let mut world = region.clone();
         let ore = world.extract_ore(mine.deposit, Grams(grams))?;
         let raw = world_stock(&ore, Phase::Solid)?;
+        if mine.output == MineOutput::Lots && mine.mineral == Mineral::RiverSand {
+            // CER1d: the pit washes its sand: the clay fines and some quartz
+            // are released at the pit (as a separating mine's residue); the
+            // washed sand stays at the yard.
+            let (washed, fines) = washed_sand(&raw)?;
+            return Ok(Ok(Dug {
+                world,
+                ore,
+                ore_grams: grams,
+                yard: Some(sand_lot(&washed, mine.deposit)?),
+                lot: washed,
+                residue: fines,
+                logistics: None,
+                shipment: None,
+                freight: 0,
+                cargo: String::new(),
+                yard_seams: Vec::new(),
+            }));
+        }
         if mine.output == MineOutput::Lots {
             // The whole ore stays at the mine yard: no separation, no
             // residue, no freight (the new processes take it there).
