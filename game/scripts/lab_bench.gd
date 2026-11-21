@@ -248,6 +248,7 @@ func _build_ui() -> void:
 
 func _build_header(parent: Control) -> void:
 	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
 	parent.add_child(row)
 	NotebookBench.View.screen_title(row, tr("lab_bench.build_header.label"))
 	if SandboxWorkspace.active and SandboxWorkspace.research_time:
@@ -261,7 +262,9 @@ func _build_header(parent: Control) -> void:
 	_button(row, tr("metallurgy_panel.title"), func(): load("res://scripts/metallurgy_panel.gd").open(self, "lab"), false, "OpenMetallurgy")
 	# CER1c: 「窯業の実験」 beside 「冶金の実験」.
 	_button(row, tr("ceramics_panel.title"), func(): load("res://scripts/ceramics_panel.gd").open(self, "lab"), false, "OpenCeramics")
-	# ACID2c: 「酸と肥料の実験」 beside 「窯業の実験」.
+	# FAT1c: 「油脂の実験」 beside 「窯業の実験」.
+	_button(row, tr("soap_panel.title"), func(): load("res://scripts/soap_panel.gd").open(self, "lab"), false, "OpenSoap")
+	# ACID2c: 「酸と肥料の実験」 beside 「油脂の実験」.
 	_button(row, tr("fertilizer_panel.title"), func(): load("res://scripts/fertilizer_panel.gd").open(self, "lab"), false, "OpenFertilizer")
 	var navigation := _button(row, tr("lab_bench.build_header.button_2"), func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
 	_actions.erase(navigation)
@@ -287,9 +290,8 @@ func _build_header(parent: Control) -> void:
 		else:
 			load_experiment(), false, "LoadExperiment")
 	_button(row, tr("lab_bench.build_header.button_5"), _reset_experiment, false, "ResetExperiment")
-	# CER1c / ACID2c: with 「窯業の実験」 and 「酸と肥料の実験」 the header's
-	# buttons fit 1280 px with compact side margins and font size; no text is cut.
-	row.add_theme_constant_override("separation", 3)
+	# CER1c / FAT1c / ACID2c: with 「窯業の実験」「油脂の実験」「酸と肥料の実験」,
+	# keep compact side margins (2 px) and font size so the header fits 1280 px.
 	for child in row.get_children():
 		if child is Button and not child is OptionButton: _narrow(child)
 
@@ -299,8 +301,8 @@ func _narrow(control: Button) -> void:
 	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
 		if theme == null or not theme.has_stylebox(state, "Button"): continue
 		var style: StyleBox = theme.get_stylebox(state, "Button").duplicate()
-		style.content_margin_left = 3
-		style.content_margin_right = 3
+		style.content_margin_left = 2
+		style.content_margin_right = 2
 		control.add_theme_stylebox_override(state, style)
 
 

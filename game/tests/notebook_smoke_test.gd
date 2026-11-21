@@ -278,6 +278,9 @@ func _test_ui() -> void:
 	for frame in range(4):
 		await process_frame
 	check(view.graph.points == fixture.series.points and view.graph.x_unit == "CubicMetre" and view.graph.y_unit == "Ph", "Comparison UI plots the exact three measured GraphPoints")
+	check(Graph.UNITS.get("MilligramKohPerGram", "") == "mg KOH/g", "Graph unit catalog includes saponification value unit")
+	check(view.get_script().operation_text({"CausticizeLye": {}}) == str(TranslationServer.translate("soap_panel.causticize")) and view.get_script().operation_text({"TitrateLot": {}}) == str(TranslationServer.translate("soap_panel.titrate")), "Notebook names FAT1c bench operations")
+	check(view.get_script().reading_name("soap-saponification-value", false) == str(TranslationServer.translate("soap_panel.method.saponification")) and view.get_script().reading_name("soap-burette", false) == str(TranslationServer.translate("soap_panel.instrument.burette")), "Notebook names FAT1c soap titration readings")
 	check(view._legend.get_child_count() == 3, "Each compared record has a legend entry")
 	check(view.graph.display_value(1e-6, "CubicMetre") == 1.0 and view.graph.display_value(7.0, "Ph") == 7.0, "Graph converts m³ to mL for display and keeps pH unchanged")
 	check(T.has_all(view.graph._get_tooltip(Vector2(-1, -1)), "notebook_graph.get_tooltip.text_2"), "Graph describes its error-bar convention")

@@ -147,6 +147,11 @@ func _check_upstream_saved_text() -> void:
 		check(SavedText.order(typed) == typed and SavedText.ledger(typed) == typed, "Data order text is shown as written: " + typed)
 	# Fingerprinted data note of the salt-lake challenge.
 	check(SavedText.display(SavedText.EXACT.find_key("saved_text.challenge.provisional_note")) == _t("saved_text.challenge.provisional_note"), "Salt-lake note shows its catalog wording")
+	# FAT1c soap saved-text methods, prediction and rationales.
+	check(SavedText.display(SavedText.SOAP_CAUSTICIZE.format({"temperature": 25, "minutes": 60})) == _t("saved_text.soap.causticize").format({"temperature": "25", "minutes": "60"}), "Soap causticize method uses catalog wording")
+	check(SavedText.display(SavedText.SOAP_TITRATE.format({"method": "saponification"})) == _t("saved_text.soap.titrate").format({"method": _t("soap_panel.method.saponification")}), "Soap titration method translates method key")
+	check(SavedText.display(SavedText.soap_prediction_sv(195.0)) == _t("saved_text.soap.prediction_sv").format({"value": "195.0"}), "Soap SV prediction uses catalog wording")
+	check(SavedText.display(SavedText.SOAP_HARDNESS) == _t("saved_text.soap.hardness") and SavedText.display(SavedText.SOAP_RATIONALE_SV) == _t("saved_text.soap.rationale_sv") and SavedText.display(SavedText.SOAP_RATIONALE_HARDNESS) == _t("saved_text.soap.rationale_hardness"), "Soap exact methods and rationales translate")
 	# tools/check-ui-text.py checks that the mapped note equals the data file.
 
 

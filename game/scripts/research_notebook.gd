@@ -990,6 +990,15 @@ static func operation_text(operation: Variant) -> String:
 		"CalculatePhosphorusFraction": return str(TranslationServer.translate("fertilizer_panel.analysis.calculate"))
 		"TitrateFertilizerAcid": return str(TranslationServer.translate("fertilizer_panel.titrate"))
 		"ObserveFertilizer": return str(TranslationServer.translate("fertilizer_panel.observe"))
+		# FAT1c 「油脂の実験」: the panel's buttons.
+		"AddToSoapPot": return str(TranslationServer.translate("metallurgy_panel.assay.weigh"))
+		"CausticizeLye": return str(TranslationServer.translate("soap_panel.causticize"))
+		"SaponifyKettle": return str(TranslationServer.translate("soap_panel.saponify"))
+		"SaltOutSoap": return str(TranslationServer.translate("soap_panel.salt_out"))
+		"TakeOutSoap": return str(TranslationServer.translate("soap_panel.take_out"))
+		"DoseSoapSolution": return str(TranslationServer.translate("soap_panel.dose"))
+		"TitrateLot": return str(TranslationServer.translate("soap_panel.titrate"))
+		"ObserveSoap": return str(TranslationServer.translate("ceramics_panel.observe"))
 	return str(TranslationServer.translate("research_notebook.operation_text.text_26"))
 
 
@@ -1012,6 +1021,9 @@ static func observation_text(kind: Variant, vessel: String = "") -> String:
 			return lime_observation_text(vessel_name(vessel), kind[name])
 		if name == "Fertilizer":
 			return fertilizer_observation_text(vessel_name(vessel), kind[name])
+		# FAT1c: what is seen on the soap bench (lot, hardness test, endpoint at once).
+		if name == "Soap" and kind[name] is Dictionary:
+			return soap_observation_text(vessel_name(vessel), kind[name])
 		if kind[name] is Dictionary and kind[name].has("color"):
 			color = "（" + color_name(str(kind[name].color)) + "）"
 	return str({"WhitePrecipitateFormed": str(TranslationServer.translate("recovery_panel.preheater.observation.white_precipitate")), "NoPrecipitateFormed": str(TranslationServer.translate("recovery_panel.preheater.observation.no_precipitate")), "PungentGasEvolving": str(TranslationServer.translate("research_notebook.observation_text.pungent_gas_evolving")), "GasEvolutionStopped": str(TranslationServer.translate("research_notebook.observation_text.gas_evolution_stopped")), "PrecipitateAppeared": str(TranslationServer.translate("research_notebook.observation_text.precipitate_appeared")), "SolidPresent": str(TranslationServer.translate("research_notebook.observation_text.solid_present")), "Turbid": str(TranslationServer.translate("research_notebook.observation_text.turbid")), "SolidDisappeared": str(TranslationServer.translate("research_notebook.observation_text.solid_disappeared")), "NoVisibleChange": str(TranslationServer.translate("research_notebook.prediction_dialog.text_4")), "SolventLevelFell": str(TranslationServer.translate("research_notebook.observation_text.solvent_level_fell")), "FlameColor": str(TranslationServer.translate("research_notebook.observation_text.flame_color")), "FlameMasked": str(TranslationServer.translate("research_notebook.observation_text.flame_masked")),
@@ -1102,6 +1114,39 @@ static func lime_observation_text(name: String, seen: Dictionary) -> String:
 		"Strength":
 			var front := front_text(data)
 			return strength_text(name, data) + ("" if front.is_empty() else "\n" + front)
+	return ceramics_line("metallurgy_panel.observation", name, parts.filter(func(p): return not str(p).is_empty()))
+
+
+const SOAP_OIL := {"None": "soap_panel.obs.oil_none", "Few": "soap_panel.obs.oil_few", "Many": "soap_panel.obs.oil_many"}
+const SOAP_LATHER := {"None": "soap_panel.obs.lather_none", "Breaks": "soap_panel.obs.lather_breaks", "Persists": "soap_panel.obs.lather_persists"}
+const SOAP_AT_ONCE := {"Saponification": "soap_panel.obs.at_once_saponification", "Acid": "soap_panel.obs.at_once_acid", "FreeAlkali": "soap_panel.obs.at_once_free_alkali"}
+
+
+## FAT1c: 「%s：%s。%s。」 for Lot, Lather or TitratedAtOnce.
+static func soap_observation_text(name: String, seen: Dictionary) -> String:
+	if seen.is_empty(): return ""
+	var kind := str(seen.keys()[0])
+	var data: Variant = seen[kind]
+	var parts: Array = []
+	var say := func(key: String): parts.append(str(TranslationServer.translate(key)))
+	match kind:
+		"Lot":
+			if data is Dictionary:
+				var oil := _seen(SOAP_OIL, data.get("oil"))
+				if not oil.is_empty(): parts.append(oil)
+				if bool(data.get("soap", false)): say.call("soap_panel.obs.soap")
+				if bool(data.get("two_layers", false)): say.call("soap_panel.obs.two_layers")
+				if bool(data.get("curd", false)): say.call("soap_panel.obs.curd")
+				if bool(data.get("sediment", false)): say.call("soap_panel.obs.sediment")
+		"Lather":
+			if data is Dictionary:
+				var lather := _seen(SOAP_LATHER, data.get("lather"))
+				if not lather.is_empty(): parts.append(lather)
+				if bool(data.get("curd", false)): say.call("soap_panel.obs.hard_curd")
+		"TitratedAtOnce":
+			if data is Dictionary:
+				var at_once := _seen(SOAP_AT_ONCE, data.get("method"))
+				if not at_once.is_empty(): parts.append(at_once)
 	return ceramics_line("metallurgy_panel.observation", name, parts.filter(func(p): return not str(p).is_empty()))
 
 
@@ -1309,6 +1354,35 @@ static func fertilizer_vessel(id: String) -> String:
 	return ""
 
 
+## FAT1c: the soap bench's stocks and containers (`soap-pot-1`,
+## `soap-soap-8` ...), named as the panel names them.
+static func soap_vessel(id: String) -> String:
+	if not id.begins_with("soap-"): return ""
+	var stocks := {"soap-tallow": "soap_panel.name.tallow", "soap-olive-oil": "soap_panel.name.olive_oil",
+		"soap-coconut-oil": "soap_panel.name.coconut_oil", "soap-soda-ash": "ceramics_panel.name.soda_ash",
+		"soap-slaked-lime": "ceramics_panel.name.slaked_lime", "soap-salt": "soap_panel.name.salt",
+		"soap-water": "ceramics_panel.name.water", "soap-hard-water": "soap_panel.name.hard_water",
+		"soap-magnesia-water": "soap_panel.name.magnesia_water", "soap-soap-test": "soap_panel.name.soap_test",
+		"soap-pot": "soap_panel.into.pot", "soap-lye": "soap_panel.name.lye",
+		"soap-mud": "soap_panel.name.mud", "soap-kettle": "soap_panel.into.kettle",
+		"soap-soap": "soap_panel.name.soap", "soap-spent-lye": "soap_panel.name.spent",
+		"soap-bottle": "soap_panel.into.bottle", "soap-solution": "soap_panel.name.solution",
+		"soap-titration": "soap_panel.instrument.titration_sample", "soap-blank": "soap_panel.instrument.blank"}
+	if stocks.has(id): return str(TranslationServer.translate(stocks[id]))
+	var parts := id.split("-")
+	if parts.size() < 3: return ""
+	match parts[1]:
+		"pot": return str(TranslationServer.translate("soap_panel.into.pot"))
+		"lye": return str(TranslationServer.translate("soap_panel.name.lye"))
+		"mud": return str(TranslationServer.translate("soap_panel.name.mud"))
+		"kettle": return str(TranslationServer.translate("soap_panel.into.kettle"))
+		"soap": return str(TranslationServer.translate("soap_panel.name.soap"))
+		"spent": return str(TranslationServer.translate("soap_panel.name.spent"))
+		"bottle": return str(TranslationServer.translate("soap_panel.into.bottle"))
+		"received": return str(TranslationServer.translate("metallurgy_panel.name.weighed"))
+	return ""
+
+
 static func vessel_name(id: String) -> String:
 	var metallurgy := metallurgy_vessel(id)
 	if not metallurgy.is_empty(): return metallurgy
@@ -1316,6 +1390,8 @@ static func vessel_name(id: String) -> String:
 	if not ceramics.is_empty(): return ceramics
 	var fertilizer := fertilizer_vessel(id)
 	if not fertilizer.is_empty(): return fertilizer
+	var soap := soap_vessel(id)
+	if not soap.is_empty(): return soap
 	# CH1c-2: a lead-chamber works' daily readout (「鉛室」).
 	if id.begins_with("acid-factory-") or (id.begins_with("region-") and id.contains("-acid-factory-")):
 		return str(TranslationServer.translate("sulfuric_panel.lead_chamber"))
@@ -1373,7 +1449,11 @@ static func instrument_name(id: String) -> String:
 		"fert-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
 		"fert-burette": str(TranslationServer.translate("research_notebook.instrument_name.recovery_volume")),
 		"fert-thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")),
-		"fert-phosphorus-analysis": str(TranslationServer.translate("saved_text.fertilizer.rationale_phosphorus"))}.get(id, id))
+		"fert-phosphorus-analysis": str(TranslationServer.translate("saved_text.fertilizer.rationale_phosphorus")),
+		# FAT1c: the soap bench's balance, burette and analytical titration values.
+		"soap-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "soap-burette": str(TranslationServer.translate("soap_panel.instrument.burette")),
+		"soap-saponification-value": str(TranslationServer.translate("soap_panel.method.saponification")), "soap-acid-value": str(TranslationServer.translate("soap_panel.method.acid")),
+		"soap-free-alkali": str(TranslationServer.translate("soap_panel.method.free_alkali"))}.get(id, id))
 
 
 static func notice_text(notices: Array) -> String:

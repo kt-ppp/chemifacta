@@ -16,6 +16,8 @@ var metallurgy: RefCounted
 var ceramics: RefCounted
 ## ACID2c: the acids and fertilizer panel's bench (「酸と肥料の実験」).
 var fertilizer: RefCounted
+## FAT1c: the soap panel's bench (「油脂の実験」).
+var soap: RefCounted
 var challenge: RefCounted
 var intro_page := 0
 var hints_closed := false
@@ -81,6 +83,13 @@ func ensure_fertilizer() -> RefCounted:
 	return fertilizer
 
 
+func ensure_soap() -> RefCounted:
+	ensure_sessions()
+	if soap == null:
+		soap = ClassDB.instantiate("SoapSession")
+	return soap
+
+
 func start_challenge(seed: int = 12345) -> Dictionary:
 	var candidate_lab: RefCounted = ClassDB.instantiate("LabSession")
 	var candidate_challenge: RefCounted = ClassDB.instantiate("ChallengeSession")
@@ -99,6 +108,8 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 	metallurgy = null
 	ceramics = null
 	fertilizer = null
+	soap = null
+	challenge = null
 	record_links = {}
 	active_template = 0
 	active_sample = 0
@@ -120,6 +131,7 @@ func start_free() -> void:
 	metallurgy = null
 	ceramics = null
 	fertilizer = null
+	soap = null
 	challenge = null
 	record_links = {}
 	active_template = 0
@@ -233,7 +245,10 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var fertilizer_json: String = ensure_fertilizer().export_json()
 	if fertilizer_json.is_empty() or fertilizer_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
-	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "lab_specimen": int(lab.research_specimen()) if lab.has_method("research_specimen") else 0, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json, "preheater_json": preheater_json, "metallurgy_json": metallurgy_json, "ceramics_json": ceramics_json, "fertilizer_json": fertilizer_json,
+	var soap_json: String = ensure_soap().export_json()
+	if soap_json.is_empty() or soap_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
+		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
+	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "lab_specimen": int(lab.research_specimen()) if lab.has_method("research_specimen") else 0, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json, "preheater_json": preheater_json, "metallurgy_json": metallurgy_json, "ceramics_json": ceramics_json, "fertilizer_json": fertilizer_json, "soap_json": soap_json,
 		"economy_json": economy.json, "world_json": RegionWorkspace.session.save_json(),
 		"sandbox_active": SandboxWorkspace.active, "speed": SandboxWorkspace.speed, "elapsed_hours": SandboxWorkspace.elapsed_hours,
 		"challenge_json": quest.json, "intro_page": intro_page, "hints_closed": hints_closed,
@@ -387,7 +402,12 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		if not payload.fertilizer_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
 		var fertilizer_restored: Dictionary = candidate_fertilizer.restore_json(payload.fertilizer_json, candidate_note)
 		if not fertilizer_restored.get("ok", false): return fertilizer_restored
-		# RT1b-2: the bench shows a specimen in research custody: mark the
+	var candidate_soap: RefCounted = ClassDB.instantiate("SoapSession")
+	if payload.has("soap_json"):
+		if not payload.soap_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
+		var soap_restored: Dictionary = candidate_soap.restore_json(payload.soap_json, candidate_note)
+		if not soap_restored.get("ok", false): return soap_restored
+	# RT1b-2: the bench shows a specimen in research custody: mark the
 	# restored session as its mirror again (never live material).
 	var lab_specimen := _read_id(payload.get("lab_specimen", 0))
 	if lab_specimen < 0: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
@@ -407,6 +427,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	metallurgy = candidate_metallurgy
 	ceramics = candidate_ceramics
 	fertilizer = candidate_fertilizer
+	soap = candidate_soap
 	lab = candidate_lab
 	challenge = candidate_challenge
 	intro_page = saved_intro

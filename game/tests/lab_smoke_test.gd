@@ -216,6 +216,8 @@ func _test_ui() -> void:
 	check(not view.error_label.text.is_empty(), "UI displays error feedback")
 	for frame in range(3):
 		await process_frame
+	var soap_button := view.find_child("OpenSoap", true, false) as Button
+	check(soap_button != null and soap_button.text == str(TranslationServer.translate("soap_panel.title")), "Bench header exposes soap panel button")
 	_check_layout(view)
 	var visible_rows := 0
 	for row: Control in view._log_rows.get_children():

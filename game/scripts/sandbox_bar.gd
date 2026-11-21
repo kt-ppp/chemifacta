@@ -299,8 +299,12 @@ func _show_notices(lines: Array) -> void:
 	_notices.offset_top = -12
 	_notices.offset_right = -12
 	_notices.offset_bottom = -12
-	var timer := get_tree().create_timer(8.0)
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.wait_time = 8.0
+	timer.autostart = true
 	timer.timeout.connect(_notices.queue_free)
+	_notices.add_child(timer)
 
 
 func open_research() -> void:

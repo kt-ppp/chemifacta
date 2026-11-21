@@ -41,6 +41,7 @@ const WORK_PANELS := {
 	"metallurgy": "metallurgy_panel.title",
 	"ceramics": "ceramics_panel.title",
 	"fertilizer": "fertilizer_panel.title",
+	"soap": "soap_panel.title",
 }
 const WORK_ACTIONS := {
 	"distill": "recovery_panel.ready.button_3",
@@ -92,6 +93,13 @@ const WORK_ACTIONS := {
 	"titrate_acid": "fertilizer_panel.titrate",
 	"observe_fertilizer": "fertilizer_panel.observe",
 	"weigh_fertilizer": "fertilizer_panel.weigh",
+	# FAT1c 「油脂の実験」.
+	"causticize": "soap_panel.causticize",
+	"saponify": "soap_panel.saponify",
+	"salt_out": "soap_panel.salt_out",
+	"take_out": "soap_panel.take_out",
+	"dose": "soap_panel.dose",
+	"titrate": "soap_panel.titrate",
 }
 ## MET1c: the methods of metallurgy records (crates/chemifacta-research/src/saved.rs).
 const METALLURGY_CRUCIBLE := "るつぼ炉（{temperature} ℃、{atmosphere}、{minutes} 分）"
@@ -142,6 +150,16 @@ const FERTILIZER_MODES := {
 	"citrate": "fertilizer_panel.reading.from.citrate",
 	"acid": "fertilizer_panel.reading.from.acid",
 }
+## FAT1c: the methods, prediction and rationales of soap records.
+const SOAP_CAUSTICIZE := "苛性化（{temperature} ℃、{minutes} 分）"
+const SOAP_SAPONIFY := "けん化（{temperature} ℃、{minutes} 分）"
+const SOAP_SALT_OUT := "塩析（食塩 {grams} g）"
+const SOAP_HARDNESS := "硬度の試験（Clark）"
+const SOAP_TITRATE := "滴定（{method}）"
+const SOAP_PREDICTION_SV := "予測するけん化価 {value} mg KOH/g"
+const SOAP_RATIONALE_SV := "けん化価の滴定"
+const SOAP_RATIONALE_HARDNESS := "硬度の試験"
+const SOAP_METHODS := {"saponification": "soap_panel.method.saponification", "acid": "soap_panel.method.acid", "free_alkali": "soap_panel.method.free_alkali"}
 const PROCESS_NOTES := "プレイヤーが表示した工程計算結果。実測ではない。"
 ## Written by the Rust adapter as its own line of process-record notes.
 const PROCESS_ESTIMATE_NOTE := "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。"
@@ -191,6 +209,10 @@ const EXACT := {
 	FERTILIZER_AMMONIUM_SULFATE: "saved_text.fertilizer.ammonium_sulfate",
 	FERTILIZER_TITRATION: "saved_text.fertilizer.titration",
 	FERTILIZER_RATIONALE_PHOSPHORUS: "saved_text.fertilizer.rationale_phosphorus",
+	# FAT1c.
+	SOAP_HARDNESS: "saved_text.soap.hardness",
+	SOAP_RATIONALE_SV: "saved_text.soap.rationale_sv",
+	SOAP_RATIONALE_HARDNESS: "saved_text.soap.rationale_hardness",
 	PROCESS_ESTIMATE_NOTE: "saved_text.process.estimate_note",
 }
 
@@ -300,6 +322,11 @@ const TEMPLATES := [
 	[FERTILIZER_SSP_CURE, "saved_text.fertilizer.ssp_cure", {"days": "integer"}],
 	[FERTILIZER_PHOSPHORUS_ASSAY, "saved_text.fertilizer.phosphorus_assay", {"mode": "phosphorus_mode"}],
 	[FERTILIZER_PREDICTION_P2O5, "saved_text.fertilizer.prediction_p2o5", {}],
+	[SOAP_CAUSTICIZE, "saved_text.soap.causticize", {"temperature": "integer", "minutes": "integer"}],
+	[SOAP_SAPONIFY, "saved_text.soap.saponify", {"temperature": "integer", "minutes": "integer"}],
+	[SOAP_SALT_OUT, "saved_text.soap.salt_out", {}],
+	[SOAP_TITRATE, "saved_text.soap.titrate", {"method": "soap_method"}],
+	[SOAP_PREDICTION_SV, "saved_text.soap.prediction_sv", {}],
 ]
 
 ## Generated special orders (crates/chemifacta-economy/src/saved.rs).
@@ -353,6 +380,11 @@ static func ceramics_prediction_strength(megapascals: float) -> String:
 ## ACID2c: the stored statement of the acids and fertilizer panel's P2O5 prediction.
 static func fertilizer_prediction_p2o5(percent: float) -> String:
 	return FERTILIZER_PREDICTION_P2O5.format({"value": "%.1f" % percent})
+
+
+## FAT1c: the stored statement of a saponification value prediction (mg KOH/g).
+static func soap_prediction_sv(mg_koh_per_g: float) -> String:
+	return SOAP_PREDICTION_SV.format({"value": "%.1f" % mg_koh_per_g})
 
 
 static func process_purpose(scale: String) -> String:
@@ -517,6 +549,8 @@ static func _value(value: String, kind: String) -> Variant:
 			return _tr(CERAMICS_MODES[value]) if CERAMICS_MODES.has(value) else null
 		"phosphorus_mode":
 			return _tr(FERTILIZER_MODES[value]) if FERTILIZER_MODES.has(value) else null
+		"soap_method":
+			return _tr(SOAP_METHODS[value]) if SOAP_METHODS.has(value) else null
 		"whole_percent":
 			# Stored "N%" -> 「97%」.
 			var percent := value.trim_suffix("%")

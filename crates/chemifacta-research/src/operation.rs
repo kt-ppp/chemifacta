@@ -395,6 +395,47 @@ pub enum PlayerOperation {
     ObserveFertilizer {
         lot: String,
     },
+    /// FAT1b soap bench: weigh into pot/kettle/bottle, causticize, saponify,
+    /// salt out, take out soap, Clark's hardness dose, titrate, observe.
+    AddToSoapPot {
+        from: String,
+        pot: String,
+        mass_kg: f64,
+    },
+    CausticizeLye {
+        pot: String,
+        lye: String,
+        mud: String,
+        settings: chemifacta_core::soap::causticize::CausticizeSettings,
+    },
+    SaponifyKettle {
+        kettle: String,
+        settings: chemifacta_core::soap::kettle::SaponifySettings,
+    },
+    SaltOutSoap {
+        kettle: String,
+        salt: String,
+        salt_kg: f64,
+        settings: chemifacta_core::soap::kettle::SaltSettings,
+    },
+    TakeOutSoap {
+        kettle: String,
+        soap: String,
+        spent_lye: String,
+    },
+    DoseSoapSolution {
+        bottle: String,
+        solution: String,
+        mass_kg: f64,
+    },
+    TitrateLot {
+        lot: String,
+        sample_kg: f64,
+        method: chemifacta_core::soap::analysis::Method,
+    },
+    ObserveSoap {
+        lot: String,
+    },
     /// Redacted placeholder, preserving step indices without backend parameters.
     /// An application may hide it in the displayed action history.
     ModelConfiguration,
@@ -992,6 +1033,65 @@ impl From<&Operation> for PlayerOperation {
                 sample_kg: *sample_kg,
             },
             Operation::ObserveFertilizer { lot } => Self::ObserveFertilizer { lot: lot.clone() },
+            Operation::AddToSoapPot { from, pot, mass_kg } => Self::AddToSoapPot {
+                from: from.clone(),
+                pot: pot.clone(),
+                mass_kg: *mass_kg,
+            },
+            Operation::CausticizeLye {
+                pot,
+                lye,
+                mud,
+                settings,
+            } => Self::CausticizeLye {
+                pot: pot.clone(),
+                lye: lye.clone(),
+                mud: mud.clone(),
+                settings: *settings,
+            },
+            Operation::SaponifyKettle { kettle, settings } => Self::SaponifyKettle {
+                kettle: kettle.clone(),
+                settings: *settings,
+            },
+            Operation::SaltOutSoap {
+                kettle,
+                salt,
+                salt_kg,
+                settings,
+            } => Self::SaltOutSoap {
+                kettle: kettle.clone(),
+                salt: salt.clone(),
+                salt_kg: *salt_kg,
+                settings: *settings,
+            },
+            Operation::TakeOutSoap {
+                kettle,
+                soap,
+                spent_lye,
+            } => Self::TakeOutSoap {
+                kettle: kettle.clone(),
+                soap: soap.clone(),
+                spent_lye: spent_lye.clone(),
+            },
+            Operation::DoseSoapSolution {
+                bottle,
+                solution,
+                mass_kg,
+            } => Self::DoseSoapSolution {
+                bottle: bottle.clone(),
+                solution: solution.clone(),
+                mass_kg: *mass_kg,
+            },
+            Operation::TitrateLot {
+                lot,
+                sample_kg,
+                method,
+            } => Self::TitrateLot {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+                method: *method,
+            },
+            Operation::ObserveSoap { lot } => Self::ObserveSoap { lot: lot.clone() },
             // New backend operations are redacted until explicitly reviewed.
             _ => Self::ModelConfiguration,
         }
@@ -1627,6 +1727,65 @@ impl PlayerOperation {
                 sample_kg: *sample_kg,
             },
             Self::ObserveFertilizer { lot } => Operation::ObserveFertilizer { lot: lot.clone() },
+            Self::AddToSoapPot { from, pot, mass_kg } => Operation::AddToSoapPot {
+                from: from.clone(),
+                pot: pot.clone(),
+                mass_kg: *mass_kg,
+            },
+            Self::CausticizeLye {
+                pot,
+                lye,
+                mud,
+                settings,
+            } => Operation::CausticizeLye {
+                pot: pot.clone(),
+                lye: lye.clone(),
+                mud: mud.clone(),
+                settings: *settings,
+            },
+            Self::SaponifyKettle { kettle, settings } => Operation::SaponifyKettle {
+                kettle: kettle.clone(),
+                settings: *settings,
+            },
+            Self::SaltOutSoap {
+                kettle,
+                salt,
+                salt_kg,
+                settings,
+            } => Operation::SaltOutSoap {
+                kettle: kettle.clone(),
+                salt: salt.clone(),
+                salt_kg: *salt_kg,
+                settings: *settings,
+            },
+            Self::TakeOutSoap {
+                kettle,
+                soap,
+                spent_lye,
+            } => Operation::TakeOutSoap {
+                kettle: kettle.clone(),
+                soap: soap.clone(),
+                spent_lye: spent_lye.clone(),
+            },
+            Self::DoseSoapSolution {
+                bottle,
+                solution,
+                mass_kg,
+            } => Operation::DoseSoapSolution {
+                bottle: bottle.clone(),
+                solution: solution.clone(),
+                mass_kg: *mass_kg,
+            },
+            Self::TitrateLot {
+                lot,
+                sample_kg,
+                method,
+            } => Operation::TitrateLot {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+                method: *method,
+            },
+            Self::ObserveSoap { lot } => Operation::ObserveSoap { lot: lot.clone() },
             Self::ReceiveLot { .. } => {
                 return Err(ResearchError::Invalid(
                     "a received lot comes from outside the bench".into(),

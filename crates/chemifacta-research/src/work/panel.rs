@@ -13,13 +13,14 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 6] = [
+pub const PANELS: [&str; 7] = [
     "recovery",
     "preheater",
     "sulfuric",
     "metallurgy",
     "ceramics",
     "fertilizer",
+    "soap",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
@@ -274,6 +275,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation]) -> Option<String> {
     if panel == "fertilizer" {
         return fertilizer_method(ops);
     }
+    if panel == "soap" {
+        return soap_method(ops);
+    }
     if panel != "metallurgy" {
         return None;
     }
@@ -400,6 +404,33 @@ fn fertilizer_method(ops: &[&Operation]) -> Option<String> {
             }))
         }
         Operation::TitrateFertilizerAcid { .. } => Some(saved::FERTILIZER_TITRATION.to_owned()),
+        _ => None,
+    })
+}
+
+/// FAT1c: the stored method of a soap record: its first causticizing,
+/// saponification, salting out, Clark's hardness test or titration; `None`
+/// (the work's name) for weighing, taking out or looking only.
+fn soap_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    use chemifacta_core::soap::analysis::Method;
+    const C: f64 = 273.15;
+    ops.iter().find_map(|op| match op {
+        Operation::CausticizeLye { settings, .. } => Some(saved::soap_causticize(
+            settings.temperature_k - C,
+            settings.stir_s / 60.0,
+        )),
+        Operation::SaponifyKettle { settings, .. } => Some(saved::soap_saponify(
+            settings.temperature_k - C,
+            settings.hold_s / 60.0,
+        )),
+        Operation::SaltOutSoap { salt_kg, .. } => Some(saved::soap_salt_out(*salt_kg * 1e3)),
+        Operation::DoseSoapSolution { .. } => Some(saved::SOAP_HARDNESS.to_owned()),
+        Operation::TitrateLot { method, .. } => Some(saved::soap_titrate(match method {
+            Method::Saponification => "saponification",
+            Method::Acid => "acid",
+            Method::FreeAlkali => "free_alkali",
+        })),
         _ => None,
     })
 }
