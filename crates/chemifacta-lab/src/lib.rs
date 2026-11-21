@@ -16,6 +16,7 @@ pub mod model;
 pub mod preheater;
 pub mod salt_lake;
 pub mod samples;
+pub mod soap;
 pub mod sulfuric_acid;
 
 use chemifacta_core::{
@@ -89,6 +90,8 @@ pub struct Lab {
     /// CER1b-2 lime bench (lots as the metallurgy bench, lime operations;
     /// specimens cure with the clock).
     lime_mode: bool,
+    /// FAT1b soap bench (lots as the metallurgy bench, soap operations).
+    soap_mode: bool,
     equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
@@ -158,6 +161,7 @@ impl Lab {
             metallurgy_mode: false,
             glass_mode: false,
             lime_mode: false,
+            soap_mode: false,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
             seed,
@@ -291,6 +295,12 @@ impl Lab {
                     *expected.elements_mol.entry(element.clone()).or_default() += n;
                 }
             }
+            // FAT1b: CO2 off the kettle, titration samples to the drain.
+            if let Warning::Soap(e) = warning {
+                for (element, n) in e.atmosphere_exchange() {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
         }
         check_conservation(&expected, &result.after, self.brine_mode)?;
         let heat = &mut result.heat;
@@ -347,7 +357,9 @@ impl Lab {
     fn for_record(record: &ExperimentRecord) -> Result<Self, LabError> {
         // MET1c: the metallurgy bench too (as `replay`), so research work can
         // replay a prefix of its record.
-        let lab = if record.manifest.models.iter().any(|x| x == lime::MODEL_TAG) {
+        let lab = if record.manifest.models.iter().any(|x| x == soap::MODEL_TAG) {
+            Self::new_soap(record.initial.clone(), record.seed)?
+        } else if record.manifest.models.iter().any(|x| x == lime::MODEL_TAG) {
             Self::new_lime(record.initial.clone(), record.seed)?
         } else if record.manifest.models.iter().any(|x| x == glass::MODEL_TAG) {
             Self::new_glass(record.initial.clone(), record.seed)?
@@ -389,7 +401,9 @@ impl Lab {
     }
 
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
-        let mut lab = if record.manifest.models.iter().any(|x| x == lime::MODEL_TAG) {
+        let mut lab = if record.manifest.models.iter().any(|x| x == soap::MODEL_TAG) {
+            Self::new_soap(record.initial.clone(), record.seed)?
+        } else if record.manifest.models.iter().any(|x| x == lime::MODEL_TAG) {
             Self::new_lime(record.initial.clone(), record.seed)?
         } else if record.manifest.models.iter().any(|x| x == glass::MODEL_TAG) {
             Self::new_glass(record.initial.clone(), record.seed)?
@@ -480,6 +494,11 @@ impl Lab {
                         }
                     }
                     if let Warning::Lime(e) = w {
+                        for (element, n) in e.atmosphere_exchange() {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                    if let Warning::Soap(e) = w {
                         for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
                         }
@@ -997,6 +1016,40 @@ impl Lab {
             Operation::TestStrength { specimen, mode } => {
                 self.test_strength(b, specimen, *mode, r)?
             }
+            Operation::AddToSoapPot { from, pot, mass_kg } => {
+                self.add_to_soap_pot(b, from, pot, *mass_kg, r, rng)?
+            }
+            Operation::CausticizeLye {
+                pot,
+                lye,
+                mud,
+                settings,
+            } => self.causticize_lye(b, pot, lye, mud, settings, r)?,
+            Operation::SaponifyKettle { kettle, settings } => {
+                self.saponify_kettle(b, kettle, settings, r)?
+            }
+            Operation::SaltOutSoap {
+                kettle,
+                salt,
+                salt_kg,
+                settings,
+            } => self.salt_out_soap(b, kettle, salt, *salt_kg, settings, r, rng)?,
+            Operation::TakeOutSoap {
+                kettle,
+                soap,
+                spent_lye,
+            } => self.take_out_soap(b, kettle, soap, spent_lye, r)?,
+            Operation::DoseSoapSolution {
+                bottle,
+                solution,
+                mass_kg,
+            } => self.dose_soap_solution(b, bottle, solution, *mass_kg, r, rng)?,
+            Operation::TitrateLot {
+                lot,
+                sample_kg,
+                method,
+            } => self.titrate_lot(b, lot, *sample_kg, *method, r, rng)?,
+            Operation::ObserveSoap { lot } => self.observe_soap(b, lot, r)?,
             Operation::WashGlassware {
                 vessels,
                 water,

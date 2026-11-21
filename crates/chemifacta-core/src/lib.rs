@@ -27,6 +27,7 @@ pub mod pitzer;
 pub mod provenance;
 pub mod reaction;
 pub mod saved_text;
+pub mod soap;
 pub mod species;
 pub mod sulfuric_acid;
 pub mod thermo;

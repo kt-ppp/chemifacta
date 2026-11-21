@@ -1,0 +1,121 @@
+# FAT1b fats and soap: the provisional and simplified settings of the model
+# (docs/process/FAT1b.md). Every number here is a [provisional] game setting,
+# an [estimate] from a cited record, or a cited convention; the measured data
+# are fat-composition.toml (USDA FoodData Central, CC0), clark-1847.toml
+# (Clark's soap test, public domain) and the existing aqueous equilibrium
+# (data/brine-equilibria.toml with data/brine-purification.toml, pitzer.dat).
+schema_version = 1
+classification = "provisional"
+
+# Causticizing: soda ash and slaked lime in water, solved with the existing
+# Na-Ca-CO3-OH equilibrium (Pitzer; calcite and portlandite). Portlandite's
+# constant is bundled for 288.15-308.15 K only (data/brine-purification.toml),
+# so the pot is evaluated there and refused outside: the historical boiling
+# causticizing is not evaluated (FAT1a 4: a 25 C Ksp is not extrapolated to
+# boiling or strong liquors).
+[causticize]
+minimum_k = 288.15
+maximum_k = 308.15
+# Carbonate per kg of water at most [design decision]: below the solubility
+# of soda ash at the bottom of the range, which the bundled data do not give
+# outside 298.15 K (natron is evaluated only at 298.15 K), and the dilute
+# liquors the sources describe.
+maximum_carbonate_mol_per_kg = 1.0
+# The settled mud keeps this much liquor per kg of dry solid [provisional];
+# the rest is drawn off as the clear lye.
+mud_liquor_per_solid = 1.5
+# Letting the mud settle before the lye is drawn off, s [provisional].
+settle_s = 3600.0
+
+# Saponification: the stoichiometric bound only (FAT1 decision 3). The rate
+# series of Soodoo et al. (2025, CC BY 4.0) could not be read from the
+# original (MDPI refuses automated retrieval) and is a KOH series; the bench's
+# soda lye is outside it, so every boil is the bound [simplification].
+[saponify]
+minimum_k = 293.15
+maximum_k = 373.15
+# Bringing the kettle up to temperature, s [provisional].
+heat_up_s = 1800.0
+
+# Salting out [provisional partition, FAT1 decision 4; no cleared source].
+# The soap grains (separates as a curd over the lye) when the sodium of the
+# lye, mol per kg of its water, reaches the soap's threshold: the mean of the
+# chains' thresholds weighted by their moles. Shorter chains need more salt
+# (FAT1a 2.1: coconut and palm-kernel soaps take more salt than tallow
+# soaps); only the direction is from the sources, the numbers are set.
+[salting]
+grain_short_mol_per_kg = 2.5
+grain_long_mol_per_kg = 0.8
+# Chains of up to this many carbons count as short.
+short_chain_maximum_carbons = 14
+# Water the curd holds per kg of soap; that water carries the lye's dissolved
+# matter at the lower layer's composition [simplification]. 0.5046 is the
+# water of Arnavon's shipped white soap over its fatty anhydride and combined
+# soda (33.2 / 65.8, Figuier via FAT1a 2.1) [estimate: a finished soap, not a
+# measured curd].
+curd_water_per_soap = 0.5046
+# Share of the soap left dissolved in the lye when it grains [provisional].
+soap_left_in_lye = 0.01
+# Boiling with the salt, s [provisional]; the rest is the player's.
+boil_s = 1800.0
+# Drawing off the lye and ladling out the soap, s [provisional].
+take_out_s = 1800.0
+
+# Clark's soap test: the lather "will remain all over the surface for five
+# minutes" when the soap left dissolved (not taken by calcium and magnesium)
+# reaches the lather point derived from clark-1847.toml. Below it a lather
+# that breaks is seen from this share of the point [provisional].
+[hardness]
+lather_breaks_from = 0.5
+# One dose: shaking and watching the lather five minutes (Clark p.1), s.
+dose_s = 360.0
+# Water in a test bottle, kg [provisional bounds of the bottle].
+minimum_water_kg = 0.01
+maximum_water_kg = 1.0
+
+# Titrations [provisional reagents]. Saponification value (Koettstorfer
+# 1879): the sample boiled with a measured excess of alcoholic potash, the
+# excess titrated back with acid to phenolphthalein, beside a blank. Acid
+# value: the free acid titrated with alkali to phenolphthalein. Free alkali:
+# titrated with acid. The reagents are standardized and do not enter the
+# bench's stocks [simplification]; the sample leaves the bench.
+[analysis]
+potash_mol_per_m3 = 500.0
+potash_m3 = 25.0e-6
+back_acid_mol_per_m3 = 500.0
+acid_value_alkali_mol_per_m3 = 100.0
+free_alkali_acid_mol_per_m3 = 100.0
+minimum_sample_kg = 1.0e-4
+maximum_sample_kg = 0.01
+reflux_s = 1800.0
+titration_s = 900.0
+# Burette: division and reading half-width, m3 [provisional].
+burette_resolution_m3 = 5.0e-8
+burette_half_width_m3 = 2.0e-8
+
+[observe]
+observe_s = 300.0
+# Unsaponified fat (bound and free chains over all chains) is seen as oil
+# above none_below and as much oil above many_above [provisional].
+oil_none_below = 0.005
+oil_many_above = 0.1
+
+# The standard soap bench [provisional stocks].
+[bench]
+tallow_kg = 1.0
+olive_oil_kg = 1.0
+coconut_oil_kg = 1.0
+# Free fatty acid as a share of each fat's chains [provisional: the USDA
+# records have no free-acid column].
+tallow_free_share = 0.01
+olive_oil_free_share = 0.005
+coconut_oil_free_share = 0.001
+soda_ash_kg = 0.5
+slaked_lime_kg = 0.5
+salt_kg = 1.0
+water_kg = 10.0
+# Standard hard waters of 16 Clark degrees (calcium chloride and magnesium
+# chloride in water) and Clark's soap test.
+hard_water_kg = 2.0
+hard_water_degrees = 16.0
+soap_test_kg = 0.5

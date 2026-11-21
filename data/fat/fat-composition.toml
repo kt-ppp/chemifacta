@@ -1,0 +1,125 @@
+# FAT1b: fatty acid composition of the three representative fats (docs/process/FAT1b.md),
+# transcribed by script from the USDA FoodData Central API responses (SR Legacy),
+# retrieved 2026-11-22. CC0 1.0 (source `usda-fdc-sr-legacy` in data/ledger/fat1b.toml).
+# Values are g (or mg) per 100 g of food as USDA reports them: each fatty acid
+# as the acid. Every individual fatty acid column with a nonzero amount is kept
+# (the undifferentiated 16:1, 18:1, 18:2 and 18:3 columns, not their c/t
+# sub-columns, so nothing is counted twice). Food values are representative
+# foods, not measurements of historical lots or of the planet's fats.
+schema_version = 1
+source = "usda-fdc-sr-legacy"
+retrieved = "2026-11-22"
+
+[[fats]]
+id = "tallow"
+material = "material.tallow"
+fdc_id = 171400
+ndb_number = "4001"
+description = "Fat, beef tallow"
+data_type = "SR Legacy"
+publication_date = "4/1/2019"
+response_sha256 = "5c017245e3b4796ed0118ebe00103be228b2531895d55c5d3d48dfd108450ecd"
+total_lipid_g = 100.0  # nutrient 1004 (204), data points 0
+water_g = 0.0  # nutrient 1051 (255), data points 0
+ash_g = 0.0  # nutrient 1007 (207), data points 0
+# Group totals (SFA 1258, MUFA 1292, PUFA 1293), a comparison only.
+group_totals_g = [49.8, 41.8, 4.0]
+# [nutrient id, carbons, double bonds, g per 100 g]
+acids = [
+  [1263, 12, 0, 0.9],  # SFA 12:0
+  [1264, 14, 0, 3.7],  # SFA 14:0
+  [1265, 16, 0, 24.9],  # SFA 16:0
+  [1275, 16, 1, 4.2],  # MUFA 16:1
+  [1266, 18, 0, 18.9],  # SFA 18:0
+  [1268, 18, 1, 36.0],  # MUFA 18:1
+  [1269, 18, 2, 3.1],  # PUFA 18:2
+  [1270, 18, 3, 0.6],  # PUFA 18:3
+  [1277, 20, 1, 0.3],  # MUFA 20:1
+]
+# Reported unsaponifiable matter: [nutrient id, mg per 100 g] (sterols and
+# tocopherols; other unsaponifiable matter is not reported).
+unsaponifiable_mg = [
+  [1253, 109.0],  # Cholesterol
+  [1109, 2.7],  # Vitamin E (alpha-tocopherol)
+]
+
+[[fats]]
+id = "olive_oil"
+material = "material.olive_oil"
+fdc_id = 171413
+ndb_number = "4053"
+description = "Oil, olive, salad or cooking"
+data_type = "SR Legacy"
+publication_date = "4/1/2019"
+response_sha256 = "e2507aa9164e584e6fcb517ce5b7499d47351a3fff46de6abbea42c627a86f3d"
+total_lipid_g = 100.0  # nutrient 1004 (204), data points 0
+water_g = 0.0  # nutrient 1051 (255), data points 4
+ash_g = 0.0  # nutrient 1007 (207), data points 4
+# Group totals (SFA 1258, MUFA 1292, PUFA 1293), a comparison only.
+group_totals_g = [13.808, 72.961, 10.523]
+# [nutrient id, carbons, double bonds, g per 100 g]
+acids = [
+  [1265, 16, 0, 11.29],  # SFA 16:0
+  [1275, 16, 1, 1.255],  # MUFA 16:1
+  [1300, 17, 0, 0.022],  # SFA 17:0
+  [1323, 17, 1, 0.125],  # MUFA 17:1
+  [1266, 18, 0, 1.953],  # SFA 18:0
+  [1268, 18, 1, 71.269],  # MUFA 18:1
+  [1269, 18, 2, 9.762],  # PUFA 18:2
+  [1270, 18, 3, 0.761],  # PUFA 18:3
+  [1267, 20, 0, 0.414],  # SFA 20:0
+  [1277, 20, 1, 0.311],  # MUFA 20:1
+  [1273, 22, 0, 0.129],  # SFA 22:0
+]
+# Reported unsaponifiable matter: [nutrient id, mg per 100 g] (sterols and
+# tocopherols; other unsaponifiable matter is not reported).
+unsaponifiable_mg = [
+  [1283, 221.0],  # Phytosterols
+  [1109, 14.35],  # Vitamin E (alpha-tocopherol)
+  [1125, 0.11],  # Tocopherol, beta
+  [1126, 0.83],  # Tocopherol, gamma
+]
+
+[[fats]]
+id = "coconut_oil"
+material = "material.coconut_oil"
+fdc_id = 171412
+ndb_number = "4047"
+description = "Oil, coconut"
+data_type = "SR Legacy"
+publication_date = "4/1/2019"
+response_sha256 = "972bbb8d7bfca0837d20de9e069a7c8f7265c23f11fa75512a2166090d637223"
+total_lipid_g = 99.06  # nutrient 1004 (204), data points 6
+water_g = 0.03  # nutrient 1051 (255), data points 6
+ash_g = 0.03  # nutrient 1007 (207), data points 6
+# Group totals (SFA 1258, MUFA 1292, PUFA 1293), a comparison only.
+group_totals_g = [82.475, 6.332, 1.702]
+# [nutrient id, carbons, double bonds, g per 100 g]
+acids = [
+  [1259, 4, 0, 0.009],  # SFA 4:0
+  [1260, 6, 0, 0.477],  # SFA 6:0
+  [1261, 8, 0, 6.802],  # SFA 8:0
+  [1262, 10, 0, 5.39],  # SFA 10:0
+  [1263, 12, 0, 41.84],  # SFA 12:0
+  [1264, 14, 0, 16.653],  # SFA 14:0
+  [1299, 15, 0, 0.015],  # SFA 15:0
+  [1265, 16, 0, 8.636],  # SFA 16:0
+  [1275, 16, 1, 0.016],  # MUFA 16:1
+  [1300, 17, 0, 0.009],  # SFA 17:0
+  [1266, 18, 0, 2.516],  # SFA 18:0
+  [1268, 18, 1, 6.274],  # MUFA 18:1
+  [1269, 18, 2, 1.683],  # PUFA 18:2
+  [1270, 18, 3, 0.019],  # PUFA 18:3
+  [1267, 20, 0, 0.076],  # SFA 20:0
+  [1277, 20, 1, 0.041],  # MUFA 20:1
+  [1273, 22, 0, 0.019],  # SFA 22:0
+  [1301, 24, 0, 0.031],  # SFA 24:0
+]
+# Reported unsaponifiable matter: [nutrient id, mg per 100 g] (sterols and
+# tocopherols; other unsaponifiable matter is not reported).
+unsaponifiable_mg = [
+  [1283, 86.0],  # Phytosterols
+  [1109, 0.11],  # Vitamin E (alpha-tocopherol)
+  [1125, 0.6],  # Tocopherol, beta
+  [1127, 0.18],  # Tocopherol, delta
+]
