@@ -434,6 +434,63 @@ impl PublicScenario {
     }
 }
 
+impl PublicScenario {
+    /// MET1d-3 (decision Q1 B): `network` (a public map of `region`, with the
+    /// lines built) with each of `points` hung off the public grid by cart
+    /// roads to its two nearest grid points, as a surveyed resource point is
+    /// joined to the grid. A point whose cell is already a node keeps that
+    /// node. Returns the network and each point's node (None: the point is
+    /// under the day's water or off the map). A point whose roads cannot be
+    /// built keeps its node without links (no route) [provisional: the cart
+    /// road model's grade limit].
+    pub fn hang_points(
+        region: &Region,
+        catalog: &Catalog,
+        network: &Network,
+        points: &[chemifacta_world::Position],
+    ) -> Result<(Network, Vec<Option<NodeId>>), String> {
+        let terrain = region.truth().terrain();
+        let level = lake_level(region)?;
+        let node_id = |cell: Cell| NodeId(cell.z * terrain.side() + cell.x);
+        let mut grid = BTreeMap::new();
+        for z in (0..terrain.side()).step_by(STRIDE as usize) {
+            for x in (0..terrain.side()).step_by(STRIDE as usize) {
+                let cell = Cell { x, z };
+                if network.nodes().contains_key(&node_id(cell)) {
+                    grid.insert(node_id(cell), cell);
+                }
+            }
+        }
+        let mut out = network.clone();
+        let mut nodes = Vec::with_capacity(points.len());
+        let mut pairs = BTreeSet::new();
+        for &at in points {
+            let Some(cell) = terrain.cell_at(at) else {
+                nodes.push(None);
+                continue;
+            };
+            if !terrain.elevation_mm(cell).is_some_and(|h| h >= level) {
+                nodes.push(None);
+                continue;
+            }
+            let id = node_id(cell);
+            if !out.nodes().contains_key(&id) {
+                out.add_node(Node {
+                    id,
+                    position: terrain.position(cell).ok_or("invalid route position")?,
+                })
+                .map_err(reason)?;
+                if !grid.is_empty() {
+                    connect_to_grid(terrain, cell, &grid, &mut pairs);
+                }
+            }
+            nodes.push(Some(id));
+        }
+        add_roads(region, catalog, &mut out, &pairs, level)?;
+        Ok((out, nodes))
+    }
+}
+
 /// T1b.1: the shore sites (site cell -> its shore cell) that are a point of
 /// their own: not the shore itself, not a grid point and not a city or an
 /// intake.

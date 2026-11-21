@@ -336,6 +336,19 @@ func requote() -> void:
 	_render_quote()
 
 
+## MET1d-3.1 (design 「MET1d-3 の文言とデザイン」2): choose 「高炉」 with the
+## location comparison's fuel, limestone and blast (a hot blast with its
+## stove), then estimate.
+func apply_request(request: Dictionary) -> void:
+	View.choose(kind_choice, str(request.get("kind", "blast_furnace")))
+	View.choose(furnace.fuel, str(request.get("fuel", "coke")))
+	(furnace.limestone as SpinBox).set_value_no_signal(float(request.get("limestone_t_per_t", LIMESTONE_DEFAULT)))
+	var stove := bool(request.get("stove", false))
+	(furnace.stove as CheckBox).set_pressed_no_signal(stove)
+	show_blast(furnace, stove, float(site.get("ambient_c", 0.0)), site.get("furnace_limits", {}), request.get("blast_c") if stove else null)
+	_render()
+	requote()
+
 ## The furnace form's arguments: fuel, limestone (t per t of ore), stove,
 ## blast temperature (-1 without a stove).
 func _furnace_args() -> Array:
@@ -505,6 +518,12 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 		var line := View.label(text % entry[2], "MonoLabel", true)
 		line.name = str(entry[0]) % id
 		details.add_child(line)
+	# MET1d-3: the last working day's cost, the haul of its materials included.
+	if last is Dictionary:
+		var daily := int((last as Dictionary).get("wages_silver", 0)) + int(works.get("upkeep_per_day", 0)) + int((last as Dictionary).get("haul_silver", 0))
+		var cost := View.label(str(TranslationServer.translate("works.detail.daily")) % Bar.grouped(str(daily)), "MonoLabel", true)
+		cost.name = "WorksDaily_%d" % id
+		details.add_child(cost)
 	if kind == "coke_ovens":
 		var note := View.label(str(TranslationServer.translate("works.ovens.note")), "MutedLabel", true)
 		note.name = "WorksByproductNote_%d" % id

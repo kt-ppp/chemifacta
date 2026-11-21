@@ -2499,7 +2499,7 @@ works.error.temperature,この温度では計算できません。%d〜%d ℃ �
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
 works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉
-works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運ぶ日数と運賃はまだ数えていません。
+works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.result.disposed,副産物を処分しました（%s 銀）。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -2531,3 +2531,22 @@ works.result.stove,熱風炉をつけました（%s 銀）。送風の温度は 
 works.item.pig_iron,銑鉄
 works.item.slag,スラグ
 works.pig_iron.sell_dialog,銑鉄 %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。
+location_study.build_controls.iron_charcoal,製鉄（木炭）
+location_study.build_controls.iron_coke,製鉄（コークス）
+location_study.build_ui.notice_iron,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 銑鉄 1 t あたり
+location_study.iron.slag,スラグ %s t（銑鉄 1 t あたり）
+location_study.iron.unestimated,製鉄の費用は、鉱石と燃料を分析するまで見積もれません。
+location_study.iron.quartz_note,鉱石と石灰石は、調査で測った主な成分のほかを石英として計算しています。
+location_study.iron.capital,建設費
+works.detail.daily,1 日の費用 %s 銀（人件費・維持費・運搬）
+RUST_PLANET_CARGO_HEMATITE_ORE,鉱石
+RUST_PLANET_CARGO_LIMESTONE_ORE,石灰石（採ったまま）
+RUST_PLANET_CARGO_COAL,石炭
+RUST_PLANET_CARGO_COAL_MAIN,石炭（主層）
+RUST_PLANET_CARGO_COAL_PYRITIC,石炭（黄鉄鉱を含む層）
+RUST_PLANET_CARGO_CHARCOAL,木炭
+RUST_PLANET_CARGO_COKE,コークス
+RUST_PLANET_CARGO_PIG_IRON,銑鉄
+works.lot_place,%s（東 %s km・南 %s km）
+works.pig_iron.sell_freight,都市までの運賃 %s 銀（代金から引きます）
+location_study.build_details.iron_button,この場所に高炉を建てる

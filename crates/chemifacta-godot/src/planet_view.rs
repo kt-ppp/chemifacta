@@ -49,6 +49,13 @@ pub(crate) fn cargo_label(cargo: &str) -> &'static str {
             crate::translation::source("RUST_REGIONAL_MATERIAL_RECOVERED_ACID")
         }
         "salt" => crate::translation::source("RUST_REGIONAL_MATERIAL_SALT"),
+        // MET1d-3 (Q5 b): the warehouse's own item names.
+        "hematite_ore" => crate::translation::source("RUST_PLANET_CARGO_HEMATITE_ORE"),
+        "limestone" => crate::translation::source("RUST_PLANET_CARGO_LIMESTONE_ORE"),
+        "coal" => crate::translation::source("RUST_PLANET_CARGO_COAL"),
+        "charcoal" => crate::translation::source("RUST_PLANET_CARGO_CHARCOAL"),
+        "coke" => crate::translation::source("RUST_PLANET_CARGO_COKE"),
+        "pig_iron" => crate::translation::source("RUST_PLANET_CARGO_PIG_IRON"),
         // Only the factory products / depot lots above can enter inter-region
         // freight.
         _ => crate::translation::source("RUST_PLANET_CARGO_OTHER"),
@@ -165,12 +172,22 @@ pub(crate) fn shipment_sources(
             cargo: cargo.clone(),
         });
     }
+    // MET1d-3 (decision 2): ore, limestone and coal lots, fuel and pig iron.
+    for (key, y) in industry.warehouse_lots() {
+        if chemifacta_economy::regional::lot_cargo(&y.lot.material).is_some() {
+            candidates.push(ShipmentSource::DepotLot { key: key.code() });
+        }
+    }
+    for item in chemifacta_economy::regional::SHIPPABLE_WORKS_ITEMS {
+        candidates.push(ShipmentSource::WorksItem {
+            item: item.to_owned(),
+        });
+    }
     let mut rows = Vec::new();
     for source in candidates {
-        let Ok((cargo, stock)) = industry.shipment_stock(&source) else {
+        let Ok((cargo, total)) = industry.shipment_micrograms(&source) else {
             continue;
         };
-        let total = stock.total().map_err(|e| e.to_string())?.0;
         if total > 0 {
             rows.push((source, cargo, total));
         }
@@ -178,7 +195,27 @@ pub(crate) fn shipment_sources(
     Ok(rows)
 }
 
-fn source_rows(industry: &RegionalIndustry) -> Result<Vec<Value>, String> {
+/// MET1d-3 (Q5 b): a source's name as the warehouse lists it (a coal seam
+/// lot by its seam).
+fn source_label(source: &ShipmentSource, cargo: &str) -> &'static str {
+    if let ShipmentSource::DepotLot { key } = source
+        && cargo == "coal"
+    {
+        if key.ends_with(":main") {
+            return crate::translation::source("RUST_PLANET_CARGO_COAL_MAIN");
+        }
+        if key.ends_with(":pyritic_bench") {
+            return crate::translation::source("RUST_PLANET_CARGO_COAL_PYRITIC");
+        }
+    }
+    cargo_label(cargo)
+}
+
+fn source_rows(
+    industry: &RegionalIndustry,
+    region: &chemifacta_world::Region,
+) -> Result<Vec<Value>, String> {
+    let city = industry.warehouse_position(region).ok();
     shipment_sources(industry)?
         .into_iter()
         .map(|(source, cargo, total)| {
@@ -186,13 +223,25 @@ fn source_rows(industry: &RegionalIndustry) -> Result<Vec<Value>, String> {
                 ShipmentSource::Warehouse { factory } | ShipmentSource::Byproduct { factory } => {
                     Some(*factory)
                 }
-                ShipmentSource::Depot { .. } => None,
+                ShipmentSource::Depot { .. }
+                | ShipmentSource::DepotLot { .. }
+                | ShipmentSource::WorksItem { .. } => None,
             };
-            Ok(json!({
+            let mut row = json!({
                 "source": serde_json::to_string(&source).map_err(|e| e.to_string())?,
-                "cargo": cargo, "label": cargo_label(&cargo), "factory": factory,
+                "cargo": cargo, "label": source_label(&source, &cargo), "factory": factory,
                 "kg": kg(total),
-            }))
+            });
+            // MET1d-3.1 (design 「MET1d-3 の文言とデザイン」5): where a lot lies.
+            if let ShipmentSource::DepotLot { key } = &source
+                && let Some(k) = chemifacta_economy::regional::works::LotKey::from_code(key)
+                && let Some(y) = industry.warehouse_lot(&k)
+                && let Some(at) = y.place.or(city)
+            {
+                row["x_m"] = json!(at.x_m);
+                row["z_m"] = json!(at.z_m);
+            }
+            Ok(row)
         })
         .collect()
 }
@@ -266,7 +315,7 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
         let (warehouse, sources) = match world.regions().get(&n) {
             Some(state) => (
                 warehouse_rows(state.industry())?,
-                source_rows(state.industry())?,
+                source_rows(state.industry(), state.region())?,
             ),
             None => (Vec::new(), Vec::new()),
         };

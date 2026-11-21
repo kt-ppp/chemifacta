@@ -259,8 +259,11 @@ func refresh() -> void:
 		ore_row.name = "WarehouseOre_" + str(item.cargo)
 		warehouse_rows.add_child(ore_row)
 	# MET1c: whole-ore lots moved from a mine's yard (the cinder is above).
-	for lot: Dictionary in ore_lots(SandboxWorkspace.session.call("mines_in", RegionWorkspace.session, shown_region()) if SandboxWorkspace.active and SandboxWorkspace.session != null else {}):
-		var lot_row := View.label("%s  %s" % [MetallurgyPanel.warehouse_lot_name(lot), quantity(float(lot.kg))], "MonoLabel", true)
+	var ore_lot_rows := ore_lots(SandboxWorkspace.session.call("mines_in", RegionWorkspace.session, shown_region()) if SandboxWorkspace.active and SandboxWorkspace.session != null else {})
+	var lot_names := lot_names_with_places(ore_lot_rows)
+	for index in ore_lot_rows.size():
+		var lot: Dictionary = ore_lot_rows[index]
+		var lot_row := View.label("%s  %s" % [lot_names[index], quantity(float(lot.kg))], "MonoLabel", true)
 		lot_row.name = "WarehouseLot_" + str(lot.key).replace(":", "_")
 		warehouse_rows.add_child(lot_row)
 	# MET1d-1: wood, charcoal, coke, tar and ammonia liquor of the works.
@@ -370,9 +373,21 @@ func sell_pig_iron() -> Dictionary:
 	var dialog := ConfirmationDialog.new()
 	dialog.name = "PigIronSaleConfirmation"
 	dialog.title = tr("regional_inventory.refresh.button")
-	dialog.dialog_autowrap = true
 	dialog.max_size = Vector2i(760, 480)
-	dialog.dialog_text = tr("works.pig_iron.sell_dialog") % [quantity(float(quote.mass_kg)), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.price_per_kg))]
+	# MET1d-3.1 (design 「MET1d-3 の文言とデザイン」3): the sentence and the
+	# freight to the city (muted) as one column.
+	var content := VBoxContainer.new()
+	content.name = "PigIronSaleContent"
+	content.add_theme_constant_override("separation", 8)
+	dialog.add_child(content)
+	var text := View.label(tr("works.pig_iron.sell_dialog") % [quantity(float(quote.mass_kg)), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.price_per_kg))], "", true)
+	text.name = "PigIronSaleText"
+	text.custom_minimum_size.x = 600
+	content.add_child(text)
+	var freight := View.label(tr("works.pig_iron.sell_freight") % Bar.grouped(str(int(quote.get("freight_silver", 0)))), "MutedLabel", true)
+	freight.name = "PigIronSaleFreight"
+	freight.custom_minimum_size.x = 600
+	content.add_child(freight)
 	dialog.get_ok_button().text = tr("regional_inventory.refresh.button")
 	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
 	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
@@ -576,6 +591,23 @@ static func ore_lots(read: Dictionary) -> Array:
 		if str(lot.get("key", "")) != "cinder" and float(lot.get("kg", 0)) > 0.0: items.append(lot)
 	return items
 
+
+## MET1d-3.1 (design 「MET1d-3 の文言とデザイン」5): the warehouse lots'
+## names; a name two lots share gets the place each lies at,
+## 「%s（東 %s km・南 %s km）」.
+static func lot_names_with_places(lots: Array) -> Array:
+	var labels: Array = lots.map(func(lot): return MetallurgyPanel.warehouse_lot_name(lot))
+	var counts := {}
+	for label: String in labels: counts[label] = int(counts.get(label, 0)) + 1
+	for index in labels.size():
+		var lot: Dictionary = lots[index]
+		if int(counts[labels[index]]) > 1 and lot.has("x_m"):
+			labels[index] = place_name(str(labels[index]), lot)
+	return labels
+
+## 「%s（東 %s km・南 %s km）」 of a lot or source with its point.
+static func place_name(label: String, at: Dictionary) -> String:
+	return str(TranslationServer.translate("works.lot_place")) % [label, "%.2f" % (float(at.x_m) / 1000.0), "%.2f" % (float(at.z_m) / 1000.0)]
 
 ## MET1c: 「焼鉱を倉庫に残す」 and its note in the works' detail.
 func add_keep_cinder(factory: Dictionary, id: int) -> CheckBox:

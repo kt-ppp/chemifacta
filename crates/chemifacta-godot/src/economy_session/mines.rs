@@ -160,24 +160,39 @@ fn mine_view(m: &Mine, industry: &RegionalIndustry, settings: &MineSettings) -> 
 /// for the metallurgy panel and the warehouse list: key (`mine:<id>`,
 /// MET1d's seam lots `mine:<id>:<seam>` with `seam`, or `cinder`), material
 /// record, kg. No composition.
-fn warehouse_lots_view(industry: &RegionalIndustry, with_works: bool) -> Result<Value, String> {
+fn warehouse_lots_view(
+    industry: &RegionalIndustry,
+    region: &chemifacta_world::Region,
+    with_works: bool,
+) -> Result<Value, String> {
+    // MET1d-3.1 (design 「MET1d-3 の文言とデザイン」5): where each lot lies
+    // (its mine, or the city), for the lots of the same name.
+    let city = industry.warehouse_position(region).ok();
     let kg = |y: &chemifacta_economy::regional::mine::MineYard| {
         y.stock.entries().values().map(|g| g.0 as f64).sum::<f64>() / 1e9
     };
-    let mut out: Vec<Value> = industry
-        .depot_lots()
-        .iter()
-        .map(|(id, held)| {
-            json!({"key": format!("mine:{id}"), "material": held.lot.material, "kg": kg(held)})
-        })
-        .collect();
-    for (id, seams) in industry.depot_seam_lots() {
-        for (seam, held) in seams {
-            out.push(
-                json!({"key": format!("mine:{id}:{seam}"), "material": held.lot.material,
-                "seam": seam, "kg": kg(held)}),
-            );
+    use chemifacta_economy::regional::works::LotKey;
+    // MET1d-3: the lots received from other regions too (`received:<key>`;
+    // a coal seam's lot keeps its seam).
+    let mut out: Vec<Value> = Vec::new();
+    for (key, held) in industry.warehouse_lots() {
+        let seam = match &key {
+            LotKey::Seam(_, seam) => Some(seam.clone()),
+            LotKey::Received(k) => ["main", "pyritic_bench"]
+                .into_iter()
+                .find(|s| k.ends_with(&format!(":{s}")))
+                .map(str::to_owned),
+            LotKey::Mine(_) => None,
+        };
+        let mut row = json!({"key": key.code(), "material": held.lot.material, "kg": kg(held)});
+        if let Some(at) = held.place.or(city) {
+            row["x_m"] = json!(at.x_m);
+            row["z_m"] = json!(at.z_m);
         }
+        if let Some(seam) = seam {
+            row["seam"] = json!(seam);
+        }
+        out.push(row);
     }
     // MET1d-1.1 (design 「追加 2」9): the bench's list also has the works'
     // wood, charcoal and coke (`works:<item>`, with `item`).
@@ -461,7 +476,7 @@ impl EconomySession {
                     .map(|m| mine_view(m, industry, settings)).collect::<Vec<_>>(),
                 "reassembly_days": OperationSettings::bundled().map_err(err)?.crew_reassembly_days,
                 "warehouse": warehouse_view(industry),
-                "warehouse_lots": warehouse_lots_view(industry, false)?,
+                "warehouse_lots": warehouse_lots_view(industry, state.region(), false)?,
             }))
         })())
     }
@@ -535,7 +550,7 @@ impl EconomySession {
             let planet = self.assembled(&world)?;
             let state = planet.region(n).map_err(crate::planet_view::refusal)?;
             Ok(
-                json!({"ok": true, "region": n, "lots": warehouse_lots_view(state.industry(), true)?}),
+                json!({"ok": true, "region": n, "lots": warehouse_lots_view(state.industry(), state.region(), true)?}),
             )
         })())
     }
@@ -644,27 +659,19 @@ impl EconomySession {
                     Refusal::Player(m) | Refusal::Internal(m) => m,
                 });
         }
-        let mine = match key {
+        // MET1d-3: `received:<key>` too (lots from other regions).
+        let lot_key = match key {
             "cinder" => None,
-            other => {
-                let rest = other
-                    .strip_prefix("mine:")
-                    .ok_or_else(|| err("warehouse lot"))?;
-                let (id, seam) = match rest.split_once(':') {
-                    Some((id, seam)) => (id, Some(seam.to_owned())),
-                    None => (rest, None),
-                };
-                Some((id.parse::<u64>().map_err(|_| err("warehouse lot"))?, seam))
-            }
+            other => Some(
+                chemifacta_economy::regional::works::LotKey::from_code(other)
+                    .ok_or_else(|| err("warehouse lot"))?,
+            ),
         };
         self.planet_command(world, |planet| {
             let lot = planet
                 .with_region(n, |_, industry, _| {
-                    Ok(match &mine {
-                        Some((id, None)) => industry.issue_depot_lot(*id, micrograms)?,
-                        Some((id, Some(seam))) => {
-                            industry.issue_depot_seam_lot(*id, seam, micrograms)?
-                        }
+                    Ok(match &lot_key {
+                        Some(k) => industry.issue_warehouse_lot(k, micrograms)?,
                         None => industry.issue_cinder_micrograms(micrograms)?,
                     })
                 })

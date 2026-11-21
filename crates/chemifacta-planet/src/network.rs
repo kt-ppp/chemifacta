@@ -28,6 +28,24 @@ pub struct ShipmentQuote {
     pub cost_silver: u64,
     pub departure_day: u64,
     pub arrival_day: u64,
+    /// MET1d-3: the part of `cost_silver` that hauls a warehouse lot or a
+    /// works item from the places it lies at to the city. Omitted when 0.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub haul_silver: u64,
+}
+fn is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
+/// MET1d-3: the M11 cargo a shipment cargo id is carried as. The ore, fuel
+/// and pig iron of the works go by the bulk-solid rules of the existing
+/// cargo `coal` (load factor 1, no residue) [simplification]; the others are
+/// their own.
+pub fn physical_cargo(cargo: &str) -> &str {
+    match cargo {
+        "hematite_ore" | "charcoal" | "coke" | "pig_iron" | "wood" => "coal",
+        other => other,
+    }
 }
 
 /// A physical lot travelling between regions. It belongs to no region's
@@ -39,6 +57,29 @@ pub struct InterRegionShipment {
     pub quote: ShipmentQuote,
     pub source: ShipmentSource,
     pub lot: Stock,
+    /// MET1d-3: the composition-preserving lot of a warehouse lot or works
+    /// item (for a works item `lot` is empty: it is not in a regional mass
+    /// account). Omitted for the other shipments.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metal_lot: Option<chemifacta_core::metallurgy::lot::Lot>,
+}
+impl InterRegionShipment {
+    /// The lot's mass, µg (a works item's from its lot).
+    pub fn micrograms(&self) -> Result<u128> {
+        match (&self.source, &self.metal_lot) {
+            (ShipmentSource::WorksItem { .. }, Some(lot)) => Ok(works_lot_micrograms(lot)?),
+            _ => Ok(self.lot.total()?.0),
+        }
+    }
+}
+/// MET1d-3: a works item's µg (its lot's mass, rounded).
+pub fn works_lot_micrograms(lot: &chemifacta_core::metallurgy::lot::Lot) -> Result<u128> {
+    let elements = chemifacta_core::element::ElementTable::builtin()
+        .map_err(|e| PlanetError::Invalid(e.to_string()))?;
+    let kg = lot
+        .mass_kg(&elements)
+        .map_err(|e| PlanetError::Invalid(e.to_string()))?;
+    Ok((kg * 1e9).round() as u128)
 }
 
 /// Recent arrival, for the day report (「{地域名} から {品目} {量} kg が届きました」).
@@ -109,6 +150,17 @@ impl InterRegionNetwork {
         to: RegionNumber,
     ) -> Result<SaltFreight> {
         Self::cargo_freight(config, catalog, from, to, "sulfuric_acid")
+    }
+    /// MET1d-3 (decision 3): cheapest inter-region freight of 1 t of a bulk
+    /// solid (the M11 rules of `coal`: ore, limestone, fuel, pig iron) from
+    /// `from` to `to` (ties by region number). Pure.
+    pub fn bulk_freight(
+        config: &PlanetConfig,
+        catalog: &Catalog,
+        from: RegionNumber,
+        to: RegionNumber,
+    ) -> Result<SaltFreight> {
+        Self::cargo_freight(config, catalog, from, to, "coal")
     }
     fn cargo_freight(
         config: &PlanetConfig,
@@ -274,7 +326,7 @@ impl InterRegionNetwork {
             .min_by_key(|r| r.id)
             .ok_or(PlanetError::NoRoute { from, to, kind })?;
         let kind_definition = config.route_kind(kind)?;
-        let definition = catalog.cargo(cargo)?;
+        let definition = catalog.cargo(physical_cargo(cargo))?;
         if let Some(reason) = catalog.incompatibility(definition, kind_definition.m11_mode) {
             return Err(PlanetError::IncompatibleCargo {
                 cargo: cargo.into(),
@@ -336,6 +388,7 @@ impl InterRegionNetwork {
             arrival_day: departure_day
                 .checked_add(days)
                 .ok_or(PlanetError::Overflow)?,
+            haul_silver: 0,
         })
     }
     pub(crate) fn insert(
@@ -343,6 +396,7 @@ impl InterRegionNetwork {
         quote: ShipmentQuote,
         source: ShipmentSource,
         lot: Stock,
+        metal_lot: Option<chemifacta_core::metallurgy::lot::Lot>,
     ) -> Result<u64> {
         let id = self.next_id.checked_add(1).ok_or(PlanetError::Overflow)?;
         self.next_id = id;
@@ -353,6 +407,7 @@ impl InterRegionNetwork {
                 quote,
                 source,
                 lot,
+                metal_lot,
             },
         );
         Ok(id)
@@ -382,8 +437,20 @@ impl InterRegionNetwork {
                         .routes
                         .iter()
                         .any(|r| r.id == q.route && r.kind == q.kind && r.joins(q.from, q.to))
-                    && u128::from(q.amount_grams) == s.lot.total()?.0.div_ceil(1_000_000)
-                    && s.lot.total()?.0 > 0,
+                    && u128::from(q.amount_grams) == s.micrograms()?.div_ceil(1_000_000)
+                    && s.micrograms()? > 0
+                    && matches!(
+                        (&s.source, &s.metal_lot),
+                        (
+                            ShipmentSource::DepotLot { .. } | ShipmentSource::WorksItem { .. },
+                            Some(_)
+                        ) | (
+                            ShipmentSource::Warehouse { .. }
+                                | ShipmentSource::Byproduct { .. }
+                                | ShipmentSource::Depot { .. },
+                            None
+                        )
+                    ),
                 "inter-region shipment",
             )?;
         }

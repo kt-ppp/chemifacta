@@ -446,6 +446,82 @@ impl Network {
         legs.reverse();
         RouteQuote::from_legs(request.clone(), legs)
     }
+    /// MET1d-3: the cost (µcredits) of `amount` of `cargo` from `from` to
+    /// every node it reaches, and the length (mm) of that cheapest way, by
+    /// the weights `route` uses with `RouteMetric::Cost` (no link usage, no
+    /// closed links): the cost `route` quotes for each pair. For comparisons
+    /// that need one point's freight to many points.
+    pub fn costs_from(
+        &self,
+        catalog: &Catalog,
+        from: NodeId,
+        cargo: &str,
+        amount: Grams,
+    ) -> Result<BTreeMap<NodeId, (u64, u64)>, LogisticsError> {
+        require(
+            amount.0 > 0 && amount.0 <= 1_000_000_000_000_000,
+            "shipment mass range",
+        )?;
+        require(self.nodes.contains_key(&from), "route endpoints")?;
+        catalog.cargo(cargo)?;
+        let request = FreightRequest {
+            from,
+            to: from,
+            cargo: cargo.into(),
+            amount,
+            metric: RouteMetric::Cost,
+        };
+        let index = self.routing_index.get_or_init(|| RoutingIndex::new(self));
+        let start = index.node_ids.binary_search(&from).expect("validated node");
+        let mut best = vec![u64::MAX; index.node_ids.len()];
+        let mut length = vec![0_u64; index.node_ids.len()];
+        let mut reached = vec![false; index.node_ids.len()];
+        best[start] = 0;
+        reached[start] = true;
+        let costs = index.costs(catalog, &request);
+        let mut queue = BinaryHeap::from([Reverse((0_u64, start))]);
+        while let Some(Reverse((weight, node))) = queue.pop() {
+            if best[node] != weight {
+                continue;
+            }
+            for &(link_index, destination) in
+                &index.edges[index.offsets[node]..index.offsets[node + 1]]
+            {
+                let link = &index.links[link_index];
+                if let Some(error) = costs.errors.get(&link_index) {
+                    return Err(error.clone());
+                }
+                let mut chosen: Option<u64> = None;
+                for i in costs.offsets[link_index]..costs.offsets[link_index + 1] {
+                    let leg = costs.values[i];
+                    if u128::from(leg.load_grams) > u128::from(link.capacity_grams_per_day) {
+                        continue;
+                    }
+                    let w = leg.weight(RouteMetric::Cost, link.length_mm);
+                    if chosen.is_none_or(|old| w < old) {
+                        chosen = Some(w);
+                    }
+                }
+                let Some(w) = chosen else {
+                    continue;
+                };
+                let total = add(weight, w)?;
+                if !reached[destination] || total < best[destination] {
+                    best[destination] = total;
+                    length[destination] = add(length[node], link.length_mm)?;
+                    reached[destination] = true;
+                    queue.push(Reverse((total, destination)));
+                }
+            }
+        }
+        Ok(index
+            .node_ids
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| reached[*i])
+            .map(|(i, id)| (*id, (best[i], length[i])))
+            .collect())
+    }
     /// T1: the quote of `request` along exactly these legs (link, from, to,
     /// container), with M11's per-leg values. Used to check saved shipments,
     /// whose route may be a detour around a full link rather than the

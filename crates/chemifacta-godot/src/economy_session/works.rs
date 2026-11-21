@@ -156,6 +156,9 @@ fn record_view(w: &Works) -> Value {
         "outputs_t": outputs,
         "gas_m3": r.gas_m3,
         "heating_gas_m3": r.heating_gas_m3,
+        // MET1d-3: 「1 日の費用」 of the last day (wages, freight).
+        "wages_silver": r.wages_silver,
+        "haul_silver": r.haul_silver,
         // 「炭の収率 %.1f%%」: charcoal over the wood taken (burned wood included).
         "yield_percent": if r.input_kg > 0.0 && w.kind == WorksKind::CharcoalKiln {
             json!(charcoal / r.input_kg * 100.0)
@@ -677,9 +680,11 @@ impl EconomySession {
             let n = region_arg(region)?;
             let planet = self.assembled(&world)?;
             let quote = planet.quote_pig_iron(n).map_err(works_refusal)?;
+            // MET1d-3: the freight from where the pig iron lies to the city.
+            let freight = planet.pig_iron_sale_freight(n).map_err(works_refusal)?;
             Ok(
                 json!({"ok": true, "region": n, "mass_kg": quote.mass_kg.value,
-                "amount": quote.amount,
+                "amount": quote.amount, "freight_silver": freight,
                 "price_per_kg": quote.base_price_per_kg * quote.demand_price_coefficient}),
             )
         })())
@@ -699,6 +704,123 @@ impl EconomySession {
                     "amount": sale.quote.amount, "settlement_day": sale.settlement_day}))
             })
         })())
+    }
+}
+
+/// MET1d-3: the iron comparison's conditions from the screen
+/// (`{"fuel": "charcoal"|"coke", "limestone_t_per_t": t, "blast_c": C}`).
+fn iron_conditions(json_text: &str) -> Result<chemifacta_planet::IronConditions, String> {
+    let v: Value = serde_json::from_str(json_text).map_err(err)?;
+    let fuel = v["fuel"]
+        .as_str()
+        .and_then(works::FurnaceFuel::from_code)
+        .ok_or_else(|| err("fuel"))?;
+    let limestone = v["limestone_t_per_t"]
+        .as_f64()
+        .ok_or_else(|| err("limestone"))?;
+    let blast = v["blast_c"].as_f64().ok_or_else(|| err("blast"))?;
+    if !(limestone.is_finite() && limestone >= 0.0 && blast.is_finite() && blast >= 0.0) {
+        return Err(err("iron conditions"));
+    }
+    Ok(chemifacta_planet::IronConditions {
+        fuel,
+        limestone_kg_per_t: (limestone * 1000.0).round() as u32,
+        hot_blast_c: blast.round() as u32,
+    })
+}
+
+fn iron_stage_view(stage: &chemifacta_planet::IronStage) -> Value {
+    let sites: Vec<Value> = stage
+        .sites
+        .iter()
+        .map(|s| match &s.estimate {
+            None => json!({"candidate_id": s.site.0, "x_m": s.position.x_m, "z_m": s.position.z_m,
+                "unestimated": true}),
+            Some(e) => {
+                let group = |prefix: &str| -> f64 {
+                    e.costs
+                        .iter()
+                        .filter(|(k, _)| k.split(':').next() == Some(prefix))
+                        .map(|(_, v)| *v)
+                        .sum()
+                };
+                json!({"candidate_id": s.site.0, "x_m": s.position.x_m, "z_m": s.position.z_m,
+                    "unestimated": false,
+                    "total_cost_per_t": e.total_cost_per_t,
+                    "costs": e.costs,
+                    // The breakdown's rows (the existing names, design 3).
+                    "iron_groups": {
+                        "raw": group("raw"), "fuel": group("fuel"), "waste": group("waste"),
+                        "transport": group("transport"), "wages": group("wages"),
+                        "upkeep": group("upkeep"), "capital": group("capital"),
+                    },
+                    "slag_t_per_t": e.slag_t_per_t,
+                    "fuel_t_per_t": e.fuel_t_per_t,
+                    "ore_t_per_t": e.ore_t_per_t,
+                    "limestone_t_per_t": e.limestone_t_per_t,
+                    "pig_iron_t_per_day": e.pig_iron_t_per_day,
+                    "charge_share": e.charge_share,
+                    "slag_flows": e.slag_flows,
+                    "transport": e.legs.iter().map(|l| json!({
+                        "material": l.material, "kg_per_t": l.kg_per_t,
+                        "distance_km": l.km, "cost_per_t": l.cost_per_t,
+                        "source_region": l.source.region,
+                        "source_x_m": l.source.position.x_m, "source_z_m": l.source.position.z_m,
+                    })).collect::<Vec<_>>(),
+                })
+            }
+        })
+        .collect();
+    json!({"blast_c": stage.blast_c, "stove": stage.stove, "sites": sites})
+}
+
+#[godot_api(secondary)]
+impl EconomySession {
+    /// MET1d-3 (decision 3): the ironmaking location comparison of region
+    /// `region` off the main thread (UI3): returns a `ticket` for
+    /// `poll_quote`. `metallurgy` (may be null) gives the woods the
+    /// laboratory retort carbonized.
+    #[func]
+    fn start_compare_iron_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        conditions_json: GString,
+        lab_samples: PackedStringArray,
+    ) -> VarDictionary {
+        let job = (|| -> Result<super::background::Job, String> {
+            let n = region_arg(region)?;
+            let conditions = iron_conditions(&conditions_json.to_string())?;
+            let lab: std::collections::BTreeSet<String> = lab_samples
+                .as_slice()
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+            let planet = self.assembled(&world)?;
+            Ok(Box::new(move || {
+                let c = planet
+                    .compare_iron_sites(n, conditions, &lab)
+                    .map_err(planet_error)?;
+                let settings = WorksSettings::bundled().map_err(err)?;
+                Ok(json!({
+                    "ok": true,
+                    "region": n,
+                    "limits": furnace_limits(settings),
+                    "route": format!("iron_{}", c.fuel.code()),
+                    "unestimated": c.unestimated,
+                    "before": iron_stage_view(&c.before),
+                    "after": iron_stage_view(&c.after),
+                }))
+            }))
+        })();
+        let work = match job {
+            Ok(job) => crate::background::Background::spawn("iron", job),
+            Err(e) => Ok(crate::background::Background::ready(Err(e))),
+        };
+        match work {
+            Ok(work) => dictionary(json!({"ok": true, "ticket": self.quotes.insert(work)})),
+            Err(e) => response(Err(e)),
+        }
     }
 }
 
@@ -827,5 +949,70 @@ mod tests {
         assert!(!v.to_string().contains("element") && !v.to_string().contains("mol"));
         // The pig iron market started with the furnace.
         assert!(pig_iron_view(&economy, 1).is_object());
+    }
+
+    #[test]
+    fn met1d3_iron_conditions_and_stage_views_are_numbers_and_codes() {
+        let c = iron_conditions(r#"{"fuel": "coke", "limestone_t_per_t": 1.0, "blast_c": 400}"#)
+            .unwrap();
+        assert_eq!(c.fuel, works::FurnaceFuel::Coke);
+        assert_eq!((c.limestone_kg_per_t, c.hot_blast_c), (1000, 400));
+        assert!(
+            iron_conditions(r#"{"fuel": "wood", "limestone_t_per_t": 1, "blast_c": 400}"#).is_err()
+        );
+        assert!(
+            iron_conditions(r#"{"fuel": "coke", "limestone_t_per_t": -1, "blast_c": 400}"#)
+                .is_err()
+        );
+        let mut costs = std::collections::BTreeMap::new();
+        for (k, v) in [
+            ("raw:ore", 10.0),
+            ("raw:limestone", 2.0),
+            ("fuel:coke", 30.0),
+            ("transport:ore", 5.0),
+            ("waste:slag", 1.0),
+            ("wages", 4.0),
+            ("upkeep", 1.0),
+            ("capital", 3.0),
+        ] {
+            costs.insert(k.to_string(), v);
+        }
+        let stage = chemifacta_planet::IronStage {
+            blast_c: 12.0,
+            stove: false,
+            sites: vec![
+                chemifacta_planet::IronSite {
+                    site: chemifacta_logistics::NodeId(7),
+                    position: Position {
+                        x_m: 1000,
+                        z_m: 2000,
+                    },
+                    estimate: Some(chemifacta_planet::IronEstimate {
+                        total_cost_per_t: 56.0,
+                        costs,
+                        ore_t_per_t: 2.0,
+                        fuel_t_per_t: 1.5,
+                        limestone_t_per_t: 2.0,
+                        slag_t_per_t: 1.2,
+                        pig_iron_t_per_day: 0.5,
+                        charge_share: 1.0,
+                        slag_flows: true,
+                        legs: Vec::new(),
+                    }),
+                },
+                chemifacta_planet::IronSite {
+                    site: chemifacta_logistics::NodeId(8),
+                    position: Position { x_m: 0, z_m: 0 },
+                    estimate: None,
+                },
+            ],
+        };
+        let v = iron_stage_view(&stage);
+        let groups = &v["sites"][0]["iron_groups"];
+        assert_eq!(groups["raw"], 12.0);
+        assert_eq!(groups["transport"], 5.0);
+        assert_eq!(groups["capital"], 3.0);
+        assert_eq!(v["sites"][1]["unestimated"], true);
+        assert!(!v.to_string().contains("mol") && !v.to_string().contains("Fe2O3"));
     }
 }

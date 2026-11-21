@@ -265,7 +265,14 @@ fn forest_to_charcoal_and_coal_to_coke_keep_every_element() {
     let industry = world.region(3).unwrap().industry();
     assert_eq!(industry.works_item_kg(works::TAR).unwrap(), 0.0);
     assert_eq!(industry.works_item_kg(works::LIQUOR).unwrap(), 0.0);
-    assert!(industry.works_released().contains_key("0:disposal-tar"));
+    // MET1d-3 (Q1 B): the tar lay at the ovens and is released there.
+    let at_ovens = industry.works()[&ovens].position;
+    let tar = industry
+        .works_released()
+        .values()
+        .find(|r| r.works == 0 && r.port.starts_with("disposal-tar"))
+        .expect("disposed tar");
+    assert_eq!(tar.position, at_ovens);
     audits(&world);
     assert!(world.dispose_works_byproducts(3).is_err(), "nothing left");
     world.advance_day().unwrap();
