@@ -351,12 +351,83 @@ fn works_stop_for_their_reasons_and_resume_after_the_crew() {
     );
     let start = world.resume_works(3, kiln).unwrap();
     assert!(start > world.region(3).unwrap().industry().day() + 1);
-    // A rate change waits for the crew too.
-    let from = world.set_works_rate(3, kiln, 5_000_000).unwrap();
-    assert!(from > world.region(3).unwrap().industry().day() + 1);
+    // MET1d-1.1: a rate change applies from the next day (「次の日から新しい
+    // 量で動かします。」), crew and all.
+    let next = world.region(3).unwrap().industry().day() + 1;
+    let from = world.set_works_rate(3, camp, 1_000_000).unwrap();
+    assert_eq!(from, next);
+    world.advance_day().unwrap();
+    let w = &world.region(3).unwrap().industry().works()[&camp];
+    assert_eq!((w.grams_per_day, w.rate_change), (1_000_000, None));
     world.set_kiln_temperature(3, kiln, 500).unwrap();
     assert!(world.set_kiln_temperature(3, kiln, 450).is_err());
+    // 「撤去する」: the works is gone; its released lots stay in the record.
+    world.remove_works(3, ovens).unwrap();
+    assert!(
+        !world
+            .region(3)
+            .unwrap()
+            .industry()
+            .works()
+            .contains_key(&ovens)
+    );
+    assert!(world.remove_works(3, ovens).is_err());
     audits(&world);
+}
+
+/// MET1d-1.1 (design 「追加 2」9): the warehouse's wood, charcoal and coke go
+/// to the metallurgy bench in grams; they leave the works' account as issued.
+#[test]
+fn warehouse_wood_charcoal_and_coke_go_to_the_bench() {
+    let e = ElementTable::builtin().unwrap();
+    let mut world = planet();
+    let (_, at) = forest(&world);
+    world
+        .build_works(3, WorksKind::LoggingCamp, at, 2_000_000, None)
+        .unwrap();
+    world
+        .build_works(3, WorksKind::CharcoalKiln, at, 1_000_000, Some(400))
+        .unwrap();
+    world.advance_day().unwrap();
+    let (wood, charcoal) = world
+        .with_region(3, |_, industry, _| {
+            Ok((
+                industry.issue_works_item(works::WOOD, 20_000_000)?,
+                industry.issue_works_item(works::CHARCOAL, 5_000_000)?,
+            ))
+        })
+        .unwrap();
+    assert!((wood.mass_kg(&e).unwrap() - 0.02).abs() < 1e-12);
+    assert!(wood.wood_analysis.is_some());
+    assert!((charcoal.mass_kg(&e).unwrap() - 0.005).abs() < 1e-12);
+    // The wood at the bench carbonizes by the USGS branch.
+    let program = chemifacta_core::metallurgy::retort::RetortSettings {
+        heating_rate_k_per_min: 20.0,
+        final_temperature_k: 673.15,
+        hold_minutes: 60.0,
+        pressure_pa: 101_325.0,
+    };
+    assert!(chemifacta_core::metallurgy::retort::carbonize(&wood, &program, &e).is_ok());
+    audits(&world);
+    let industry = world.region(3).unwrap().industry();
+    assert!(!industry.works_account().issued.element_mol.is_empty());
+    // Not tar, and not more than the warehouse holds.
+    let held = (industry.works_item_kg(works::WOOD).unwrap() * 1e9) as u128;
+    assert!(
+        world
+            .with_region(3, |_, industry, _| Ok(industry
+                .issue_works_item(works::TAR, 1)
+                .is_err()
+                && industry
+                    .issue_works_item(works::WOOD, held + 1_000)
+                    .is_err()))
+            .unwrap()
+    );
+    let bytes = world.save_json().unwrap();
+    assert_eq!(
+        World::load_json(&bytes).unwrap().save_json().unwrap(),
+        bytes
+    );
 }
 
 /// Old saves (decision Q2 A): the seams are derived, so a save from before

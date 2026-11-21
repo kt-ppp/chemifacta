@@ -158,7 +158,7 @@ fn mine_view(m: &Mine, industry: &RegionalIndustry, settings: &MineSettings) -> 
 /// for the metallurgy panel and the warehouse list: key (`mine:<id>`,
 /// MET1d's seam lots `mine:<id>:<seam>` with `seam`, or `cinder`), material
 /// record, kg. No composition.
-fn warehouse_lots_view(industry: &RegionalIndustry) -> Result<Value, String> {
+fn warehouse_lots_view(industry: &RegionalIndustry, with_works: bool) -> Result<Value, String> {
     let kg = |y: &chemifacta_economy::regional::mine::MineYard| {
         y.stock.entries().values().map(|g| g.0 as f64).sum::<f64>() / 1e9
     };
@@ -175,6 +175,21 @@ fn warehouse_lots_view(industry: &RegionalIndustry) -> Result<Value, String> {
                 json!({"key": format!("mine:{id}:{seam}"), "material": held.lot.material,
                 "seam": seam, "kg": kg(held)}),
             );
+        }
+    }
+    // MET1d-1.1 (design 「追加 2」9): the bench's list also has the works'
+    // wood, charcoal and coke (`works:<item>`, with `item`).
+    if with_works {
+        for item in chemifacta_economy::regional::works::BENCH_ITEMS {
+            if let Some(lot) = industry.works_store().get(item) {
+                let kg = industry.works_item_kg(item).map_err(err)?;
+                if kg > 0.0 {
+                    out.push(
+                        json!({"key": format!("works:{item}"), "material": lot.material,
+                        "item": item, "kg": kg}),
+                    );
+                }
+            }
         }
     }
     let cinder = industry.cinder_micrograms().map_err(err)?;
@@ -442,7 +457,7 @@ impl EconomySession {
                     .map(|m| mine_view(m, industry, settings)).collect::<Vec<_>>(),
                 "reassembly_days": OperationSettings::bundled().map_err(err)?.crew_reassembly_days,
                 "warehouse": warehouse_view(industry),
-                "warehouse_lots": warehouse_lots_view(industry)?,
+                "warehouse_lots": warehouse_lots_view(industry, false)?,
             }))
         })())
     }
@@ -515,7 +530,9 @@ impl EconomySession {
             let n = region_arg(region)?;
             let planet = self.assembled(&world)?;
             let state = planet.region(n).map_err(crate::planet_view::refusal)?;
-            Ok(json!({"ok": true, "region": n, "lots": warehouse_lots_view(state.industry())?}))
+            Ok(
+                json!({"ok": true, "region": n, "lots": warehouse_lots_view(state.industry(), true)?}),
+            )
         })())
     }
 
@@ -605,7 +622,24 @@ impl EconomySession {
             return Err(crate::translation::source("RUST_ECONOMY_ERROR_ADVANCING").into());
         }
         let n = region_arg(region)?;
-        // `mine:<id>`, MET1d's `mine:<id>:<seam>`, or `cinder`.
+        // `mine:<id>`, MET1d's `mine:<id>:<seam>`, `works:<item>` or `cinder`.
+        if let Some(item) = key.strip_prefix("works:") {
+            let item = item.to_owned();
+            return self
+                .planet_command(world, |planet| {
+                    let lot = planet
+                        .with_region(n, |_, industry, _| {
+                            Ok(industry.issue_works_item(&item, micrograms)?)
+                        })
+                        .map_err(crate::planet_view::refusal)?;
+                    take(lot).map_err(Refusal::from)?;
+                    Ok(json!({}))
+                })
+                .map(|_| ())
+                .map_err(|r| match r {
+                    Refusal::Player(m) | Refusal::Internal(m) => m,
+                });
+        }
         let mine = match key {
             "cinder" => None,
             other => {

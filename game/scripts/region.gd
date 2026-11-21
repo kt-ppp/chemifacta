@@ -220,9 +220,13 @@ func refresh() -> void:
 	# MINE1b: the mines' points (◇ with a green frame) in the 資源の調査 mode.
 	dto["mines"] = []
 	var mines_shown: bool = SandboxWorkspace.active and show_map and map.mode == "resources"
+	# MET1d-1.1: the works' marks (△ 伐採所, □ 炭焼き窯, ◆ コークス炉) in the same mode.
+	dto["works"] = []
 	if mines_shown:
 		var mines_read: Dictionary = SandboxWorkspace.session.call("mines_in", RegionWorkspace.session, RegionWorkspace.region)
 		if mines_read.get("ok", false): dto["mines"] = mines_read.get("mines", [])
+		var works_read: Dictionary = SandboxWorkspace.session.call("works_in", RegionWorkspace.session, RegionWorkspace.region)
+		if works_read.get("ok", false): dto["works"] = works_read.get("works", [])
 	if not world.chunks.is_empty(): world.update_public_state(dto)
 	day_label.text = tr("region.refresh.day_label_text") % int(dto.day)
 	var sandbox := get_node_or_null("/root/SandboxWorkspace")

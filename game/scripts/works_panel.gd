@@ -37,6 +37,12 @@ var temperature_choice: OptionButton
 var quote_lines: Array[Label] = []
 var quote_error: Label
 var build_button: Button
+## MET1d-1.1: 「%sを建てました（%s）。」 after 「建設する」 (cleared at another point).
+var result: Label
+var _shown_at := Vector2.INF
+## MET1d-1.1: the last command's sentence in a works' details (「次の日から新しい量で
+## 動かします。」, 「副産物を処分しました（%s 銀）。」): {"id": works id, "text": …}.
+static var notice := {}
 ## The forest and land at the selected point (`works_site_in`) and the estimate.
 var site: Dictionary = {}
 var quote: Dictionary = {}
@@ -90,6 +96,9 @@ func _init() -> void:
 	build_button = View.button(form, tr("mine.panel.build"), build)
 	build_button.name = "WorksBuild"
 	build_button.theme_type_variation = "AccentButton"
+	result = View.label("", "MutedLabel", true)
+	result.name = "WorksResult"
+	add_child(result)
 
 
 ## An amount input from a catalog text with one %s: the text before %s is the
@@ -152,15 +161,27 @@ static func seam_name(seam: String) -> String:
 	return str(TranslationServer.translate(SEAM_KEYS[seam])) if SEAM_KEYS.has(seam) else ""
 
 
-## The catalog sentence of a refusal `{"error": {"kind": "works", "code": …}}`.
-static func error_text(refused: Dictionary) -> String:
+## The catalog sentence of a refusal `{"error": {"kind": "works", "code": …}}`
+## (`temperatures`: the region's kiln temperatures, for the range of the
+## temperature refusal).
+static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 	var error: Dictionary = refused.get("error", {})
 	match str(error.get("code", "")) if str(error.get("kind", "")) == "works" else "":
 		"no_forest": return str(TranslationServer.translate("works.error.no_forest"))
+		"not_land": return str(TranslationServer.translate("works.error.not_land"))
+		"invalid_temperature":
+			var low := int(temperatures.min()) if not temperatures.is_empty() else 0
+			var high := int(temperatures.max()) if not temperatures.is_empty() else 0
+			return str(TranslationServer.translate("works.error.temperature")) % [low, high]
 		"funds": return str(TranslationServer.translate("mine.error.funds")) % Bar.grouped(str(int(error.get("required", 0))))
 		"factory_site": return str(TranslationServer.translate("mine.error.factory_site"))
-		"invalid_rate", "invalid_temperature", "not_land", "unknown_works", "no_byproducts": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
+		"invalid_rate", "unknown_works", "no_byproducts": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
 	return str(error.get("message", TranslationServer.translate("region.result.text")))
+
+
+## 「東 %s km・南 %s km」 of a point (m).
+static func place_text(x_m: float, z_m: float) -> String:
+	return str(TranslationServer.translate("works.result.place")) % ["%.2f" % (x_m / 1000.0), "%.2f" % (z_m / 1000.0)]
 
 
 func session() -> RefCounted:
@@ -175,6 +196,9 @@ func current_kind() -> String:
 func refresh() -> void:
 	if session() == null or not SandboxWorkspace.active: return
 	var at: Vector2 = RegionWorkspace.selected
+	if at != _shown_at:
+		_shown_at = at
+		result.text = ""
 	site = session().call("works_site_in", RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y))
 	if not site.get("ok", false): site = {}
 	var chosen := int(View.value(temperature_choice)) if temperature_choice.item_count > 0 else KILN_DEFAULT_C
@@ -191,6 +215,7 @@ func _render() -> void:
 	for item in _rate_rows:
 		(_rate_rows[item] as SpinBox).get_parent().get_parent().visible = item == kind
 	temperature_choice.visible = kind == "charcoal_kiln"
+	result.visible = not result.text.is_empty()
 
 
 func requote() -> void:
@@ -205,7 +230,7 @@ func requote() -> void:
 	if read.get("ok", false):
 		quote = read
 	else:
-		quote_error.text = error_text(read)
+		quote_error.text = error_text(read, site.get("temperatures", []))
 	_render_quote()
 
 
@@ -231,9 +256,11 @@ func build() -> Dictionary:
 	var at: Vector2 = RegionWorkspace.selected
 	var built: Dictionary = session().call("build_works_in", RegionWorkspace.session, RegionWorkspace.region, kind, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value, _temperature(kind))
 	if not built.get("ok", false):
-		quote_error.text = error_text(built)
+		quote_error.text = error_text(built, site.get("temperatures", []))
 		_render_quote()
 		return built
+	# 「%sを建てました（%s）。」 (the name and 「東 %s km・南 %s km」).
+	result.text = tr("works.result.built") % [kind_name(kind), place_text(float(built.works.x_m), float(built.works.z_m))]
 	RegionWorkspace.refresh_view()
 	SandboxWorkspace.changed.emit()
 	changed.emit()
@@ -277,9 +304,8 @@ static func add_works_rows(rows: VBoxContainer, details: VBoxContainer, read: Di
 			add_details(details, works, read, region)
 
 
-## OPS1's lines under a works' state, [text, theme variation] each. A kiln or
-## ovens without material in the warehouse shows its state only (no sentence
-## has been decided for it).
+## OPS1's lines under a works' state, [text, theme variation] each; a kiln or
+## ovens without material in the warehouse (MutedLabel, design 「追加 2」3).
 static func reason_lines(item: Dictionary, days: int) -> Array:
 	var code := str(item.get("status", ""))
 	if code == "paused":
@@ -290,6 +316,9 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 		"exhausted": return [[str(TranslationServer.translate("works.reason.exhausted")), "WarningLabel"]]
 		"coal_out_of_range": return [[str(TranslationServer.translate("works.reason.coal_out_of_range")), "WarningLabel"]]
 		"operating_funds": return [[str(TranslationServer.translate("factory_operation.reason.operating_funds")), "WarningLabel"]]
+		"no_material":
+			var key := "works.reason.no_coal" if str(item.get("kind", "")) == "coke_ovens" else "works.reason.no_wood"
+			return [[str(TranslationServer.translate(key)), "MutedLabel"]]
 	return []
 
 
@@ -303,7 +332,7 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	var spin := rate_row(details, str(RATE_KEYS.get(kind, "")), "WorksRate_%d" % id)
 	var change: Variant = works.get("rate_change")
 	spin.set_value_no_signal(float((change as Dictionary).t_per_day) if change is Dictionary else float(works.get("t_per_day", RATE_DEFAULT)))
-	var apply := View.button(spin.get_parent(), str(TranslationServer.translate("mine.rate.apply")), func(): _command("set_works_rate_in", [id, spin.value], region))
+	var apply := View.button(spin.get_parent(), str(TranslationServer.translate("mine.rate.apply")), func(): _command("set_works_rate_in", [id, spin.value], region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
 	apply.name = "WorksRateApply_%d" % id
 	var last: Variant = works.get("last")
 	var outputs: Dictionary = (last as Dictionary).get("outputs_t", {}) if last is Dictionary else {}
@@ -341,15 +370,49 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 		var note := View.label(str(TranslationServer.translate("works.ovens.note")), "MutedLabel", true)
 		note.name = "WorksByproductNote_%d" % id
 		details.add_child(note)
-		var dispose := View.button(details, str(TranslationServer.translate("works.ovens.dispose")) % Bar.grouped(str(int(read.get("disposal_silver", 0)))), func(): _command("dispose_byproducts_in", [], region))
+		var dispose := View.button(details, str(TranslationServer.translate("works.ovens.dispose")) % Bar.grouped(str(int(read.get("disposal_silver", 0)))), func(): _command("dispose_byproducts_in", [], region, func(done: Dictionary): return str(TranslationServer.translate("works.result.disposed")) % Bar.grouped(str(int(done.get("silver", 0)))), id))
 		dispose.name = "WorksDispose_%d" % id
 		dispose.disabled = float(read.get("byproducts_kg", 0.0)) <= 0.0
+	# 「撤去する」 with its confirmation (move = remove and build elsewhere).
+	var remove := View.button(details, str(TranslationServer.translate("works.button.remove")), func(): confirm_remove(details, id, kind, region))
+	remove.name = "WorksRemove_%d" % id
+	# The simplifications of the works (design 「追加 2」7).
+	var simplified := View.label(str(TranslationServer.translate("works.note.simplified")), "MutedLabel", true)
+	simplified.name = "WorksNote_%d" % id
+	details.add_child(simplified)
+	if int(notice.get("id", -1)) == id and not str(notice.get("text", "")).is_empty():
+		var said := View.label(str(notice.text), "MutedLabel", true)
+		said.name = "WorksNotice_%d" % id
+		details.add_child(said)
 
 
-## A works command of the shown region; the screens are redrawn after it.
-static func _command(method: String, args: Array, region: int) -> Dictionary:
-	var result: Dictionary = SandboxWorkspace.session.callv(method, [RegionWorkspace.session, region] + args)
-	if result.get("ok", false):
+## 「撤去する」: 「%sを撤去します。建設費は戻りません。よろしいですか？」.
+static func confirm_remove(parent: Node, id: int, kind: String, region: int) -> ConfirmationDialog:
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "WorksRemoveConfirmation"
+	dialog.title = str(TranslationServer.translate("works.button.remove"))
+	dialog.dialog_autowrap = true
+	dialog.max_size = Vector2i(760, 480)
+	dialog.dialog_text = str(TranslationServer.translate("works.confirm.remove")) % kind_name(kind)
+	dialog.get_ok_button().text = str(TranslationServer.translate("works.button.remove"))
+	dialog.get_cancel_button().text = str(TranslationServer.translate("mine.panel.cancel"))
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(func():
+		dialog.queue_free()
+		_command("remove_works_in", [id], region))
+	dialog.canceled.connect(dialog.queue_free)
+	parent.add_child(dialog)
+	dialog.popup_centered(Vector2i(520, 160))
+	return dialog
+
+
+## A works command of the shown region; the screens are redrawn after it. A
+## `message` callable makes the sentence shown in the works' details.
+static func _command(method: String, args: Array, region: int, message: Callable = Callable(), owner: int = -1) -> Dictionary:
+	var done: Dictionary = SandboxWorkspace.session.callv(method, [RegionWorkspace.session, region] + args)
+	if done.get("ok", false):
+		var id := owner if owner >= 0 else (int(args[0]) if not args.is_empty() else -1)
+		notice = {"id": id, "text": str(message.call(done)) if message.is_valid() else ""}
 		RegionWorkspace.refresh_view()
 		SandboxWorkspace.changed.emit()
-	return result
+	return done

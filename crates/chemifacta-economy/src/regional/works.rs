@@ -58,6 +58,8 @@ pub const COKE: &str = "coke";
 pub const TAR: &str = "tar";
 pub const LIQUOR: &str = "ammonia_liquor";
 pub const ITEMS: [&str; 5] = [WOOD, CHARCOAL, COKE, TAR, LIQUOR];
+/// Items the metallurgy bench may take from the warehouse (design 「追加 2」9).
+pub const BENCH_ITEMS: [&str; 3] = [WOOD, CHARCOAL, COKE];
 /// The byproducts the player disposes of (「副産物を処分する」).
 pub const BYPRODUCTS: [&str; 2] = [TAR, LIQUOR];
 /// Ideal-gas molar volume at 0 C and 1 atm, m3/mol (R x 273.15 K /
@@ -379,6 +381,9 @@ pub struct Tally {
     pub unresolved_kg: BTreeMap<String, f64>,
 }
 impl Tally {
+    pub fn is_empty(&self) -> bool {
+        self.element_mol.is_empty() && self.unresolved_kg.is_empty()
+    }
     pub fn add_lot(&mut self, lot: &Lot) -> Result<()> {
         for (e, n) in lot.element_mol(elements()?).map_err(error)? {
             *self.element_mol.entry(e).or_default() += n;
@@ -426,6 +431,10 @@ pub struct WorksAccount {
     /// Definite chemicals released into the environment (or waiting to be,
     /// in `works_pending`), from their integer micrograms.
     pub emitted: Tally,
+    /// MET1d-1.1: lots issued to the metallurgy bench (wood, charcoal,
+    /// coke). Omitted when empty.
+    #[serde(default, skip_serializing_if = "Tally::is_empty")]
+    pub issued: Tally,
 }
 impl WorksAccount {
     pub fn is_empty(&self) -> bool {
@@ -834,8 +843,9 @@ impl RegionalIndustry {
         Ok(id)
     }
 
-    /// Change a works' daily amount: the crew is re-formed for OPS1's
-    /// reassembly days; the works keeps the old amount until then. Returns
+    /// Change a works' daily amount from the next day (MET1d-1.1, design
+    /// 「追加 2」2: 「次の日から新しい量で動かします。」; unlike a mine's, the
+    /// works' crew is re-formed by the next day [simplification]). Returns
     /// the first day of the new amount.
     pub fn set_works_rate(&mut self, id: u64, grams_per_day: u64) -> Result<u64> {
         let settings = WorksSettings::bundled()?;
@@ -843,7 +853,6 @@ impl RegionalIndustry {
             return Err(refusal(WorksRefusal::InvalidRate));
         }
         let today = self.day + 1;
-        let days = OperationSettings::bundled()?.crew_reassembly_days;
         let works = self.works_mut(id)?;
         let crew = settings.crew(works.kind, grams_per_day)?;
         if grams_per_day == works.grams_per_day {
@@ -853,9 +862,26 @@ impl RegionalIndustry {
         works.rate_change = Some(WorksRateChange {
             grams_per_day,
             crew_count: crew,
-            from_day: today + days,
+            from_day: today,
         });
-        Ok(today + days)
+        Ok(today)
+    }
+    /// MET1d-1.1 (design 「追加 2」9): issue `micrograms` of the warehouse's
+    /// wood, charcoal or coke to the metallurgy bench as a
+    /// composition-preserving lot (it leaves the works' account as issued).
+    pub fn issue_works_item(&mut self, item: &str, micrograms: u128) -> Result<Lot> {
+        ensure(BENCH_ITEMS.contains(&item), "not a bench item")?;
+        let total_kg = self.works_item_kg(item)?;
+        let kg = micrograms as f64 / 1e9;
+        ensure(
+            micrograms > 0 && kg <= total_kg * (1.0 + 1e-12),
+            "issue exceeds the warehouse lot",
+        )?;
+        let lot = self
+            .store_take(item, kg)?
+            .ok_or_else(|| error("no such warehouse lot"))?;
+        self.works_account.issued.add_lot(&lot)?;
+        Ok(lot)
     }
     /// A kiln's final temperature (from the next day).
     pub fn set_kiln_temperature(
@@ -1406,7 +1432,10 @@ impl RegionalIndustry {
         }
         let inputs = self.works_account.inputs.clone();
         let emitted = self.works_account.emitted.clone();
-        let outputs = held.plus(&released).plus(&emitted);
+        let outputs = held
+            .plus(&released)
+            .plus(&emitted)
+            .plus(&self.works_account.issued);
         let mut max = 0.0_f64;
         let keys: std::collections::BTreeSet<&String> = inputs
             .element_mol

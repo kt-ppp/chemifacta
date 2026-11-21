@@ -369,6 +369,27 @@ impl EconomySession {
         })())
     }
 
+    /// MET1d-1.1 「撤去する」 (「%sを撤去します。建設費は戻りません。…」).
+    #[func]
+    fn remove_works_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            self.mine_command(world, |planet| {
+                planet.remove_works(n, id).map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n}))
+            })
+        })())
+    }
+
     /// MET1d-1 「副産物を処分する（%s 銀）」: `silver` paid (ledger original
     /// 「廃棄物の処分」).
     #[func]

@@ -23,6 +23,10 @@ const HILLS_PYRITE := Vector2(7000, 25000)
 const HILLS_COAL := Vector2(12500, 30000)
 const HILLS_FOREST := Vector2(30750, 29000)
 const HILLS_CITY := Vector2(20000, 30000)
+## MET1d-1.1 (test only): the kiln and the ovens apart from the camp, so their
+## marks show side by side on the map.
+const HILLS_KILN := Vector2(30750, 26500)
+const HILLS_OVENS := Vector2(15000, 30000)
 const SavedText = preload("res://scripts/saved_text.gd")
 const SAVE := "user://w3-test.json"
 var failures := 0
@@ -827,6 +831,15 @@ func hills_works() -> void:
 	var built: Dictionary = panel.build()
 	if not check(built.get("ok", false), "MET1d-1 a logging camp " + JSON.stringify(built.get("error", {}))): return
 	var camp := int(built.works_id)
+	# MET1d-1.1 (design 「追加 2」1): 「%sを建てました（%s）。」 with the place.
+	check(panel.result.visible and panel.result.text == tr("works.result.built") % [tr("works.name.logging_camp"), tr("works.result.place") % ["30.75", "29.00"]] and panel.result.theme_type_variation == "MutedLabel", "MET1d-1.1 the built sentence: " + panel.result.text)
+	var works_script: GDScript = panel.get_script()
+	check(works_script.error_text({"error": {"kind": "works", "code": "not_land"}}) == tr("works.error.not_land"), "MET1d-1.1 the not-land refusal")
+	check(works_script.error_text({"error": {"kind": "works", "code": "invalid_temperature"}}, [250, 300, 400, 500]) == tr("works.error.temperature") % [250, 500], "MET1d-1.1 the temperature refusal with its range")
+	check(works_script.reason_lines({"status": "stopped", "reason": "no_material", "kind": "charcoal_kiln"}, 3) == [[tr("works.reason.no_wood"), "MutedLabel"]] and works_script.reason_lines({"status": "stopped", "reason": "no_material", "kind": "coke_ovens"}, 3) == [[tr("works.reason.no_coal"), "MutedLabel"]], "MET1d-1.1 the no-material lines")
+	view.select_position(HILLS_KILN)
+	for index in range(6): await process_frame
+	check(panel.result.text.is_empty(), "MET1d-1.1 the built sentence goes at another point")
 	_choose(panel.kind_choice, "charcoal_kiln")
 	panel._render()
 	panel.requote()
@@ -835,12 +848,23 @@ func hills_works() -> void:
 	built = panel.build()
 	if not check(built.get("ok", false), "MET1d-1 a charcoal kiln " + JSON.stringify(built.get("error", {}))): return
 	var kiln := int(built.works_id)
+	view.select_position(HILLS_OVENS)
+	for index in range(6): await process_frame
 	_choose(panel.kind_choice, "coke_ovens")
 	panel._render()
 	panel.requote()
 	built = panel.build()
 	if not check(built.get("ok", false), "MET1d-1 coke ovens " + JSON.stringify(built.get("error", {}))): return
 	var ovens := int(built.works_id)
+	# MET1d-1.1 (design 「追加 2」6): the marks △ □ ◆ and the legend's line.
+	for index in range(6): await process_frame
+	var marks: Array = view.map._data.get("works", [])
+	check(marks.map(func(w): return str(w.kind)) == ["logging_camp", "charcoal_kiln", "coke_ovens"], "MET1d-1.1 the works' marks on the map")
+	check(view.legend.text.contains(tr("works.legend")), "MET1d-1.1 the legend's line")
+	# An empty point, so the selection's ring covers no mark in the shots.
+	view.select_position(Vector2(25000, 15000))
+	for index in range(6): await process_frame
+	await capture(view.legend, "met1d1-map.png")
 	check(sandbox.advance_days(1).get("ok", false), "MET1d-1 a day of the works")
 	for index in range(6): await process_frame
 	var inventory: VBoxContainer = view.inventory
@@ -853,7 +877,15 @@ func hills_works() -> void:
 	var camp_view: Dictionary = by_id[camp]
 	check(_text_of(inventory, "RegionalWorks_%d" % camp) == "%s · %s" % [tr("works.name.logging_camp"), tr("regional_inventory.refresh.running")], "MET1d-1 the camp's row")
 	check(_text_of(inventory, "WorksForestStock_%d" % camp) == tr("works.camp.stock") % _t(float(camp_view.forest_stock_t)) and _text_of(inventory, "WorksForestGrowth_%d" % camp) == tr("works.camp.growth") % _t(float(camp_view.forest_growth_t_per_year)), "MET1d-1 the forest stock and growth rows")
-	await capture(inventory.find_child("WorksForestGrowth_%d" % camp, true, false), "met1d1-camp.png")
+	var simplified := inventory.find_child("WorksNote_%d" % camp, true, false) as Label
+	check(simplified != null and simplified.text == tr("works.note.simplified") and simplified.theme_type_variation == "MutedLabel", "MET1d-1.1 the simplifications' note")
+	# 「変更する」: 「次の日から新しい量で動かします。」
+	var camp_spin := inventory.find_child("WorksRate_%d" % camp, true, false) as SpinBox
+	camp_spin.value = 1.5
+	(inventory.find_child("WorksRateApply_%d" % camp, true, false) as Button).pressed.emit()
+	for index in range(6): await process_frame
+	check(_text_of(inventory, "WorksNotice_%d" % camp) == tr("works.result.rate_changed"), "MET1d-1.1 the rate-change sentence")
+	await capture(inventory.find_child("WorksNotice_%d" % camp, true, false), "met1d1-camp.png")
 	# The kiln: charcoal at 0.8 of the USGS pine yield at 400 C (22.5 %).
 	inventory.select_factory(kiln)
 	for index in range(6): await process_frame
@@ -883,6 +915,7 @@ func hills_works() -> void:
 	for index in range(6): await process_frame
 	check(inventory.find_child("WarehouseWorks_tar", true, false) == null and inventory.find_child("WarehouseWorks_ammonia_liquor", true, false) == null, "MET1d-1 the byproducts are disposed of")
 	check(is_equal_approx(float(sandbox.state().funds), funds - float(read.disposal_silver)), "MET1d-1 the disposal is paid")
+	check(_text_of(inventory, "WorksNotice_%d" % ovens) == tr("works.result.disposed") % Bar.grouped(str(int(read.disposal_silver))), "MET1d-1.1 the disposal sentence")
 	# 「休止」 of the kiln: the row's button.
 	inventory.select_factory(kiln)
 	for index in range(3): await process_frame
@@ -891,3 +924,19 @@ func hills_works() -> void:
 		pause.pressed.emit()
 		for index in range(6): await process_frame
 		check(inventory.find_child("WorksResume_%d" % kiln, true, false) != null and _text_of(inventory, "RegionalWorks_%d" % kiln).ends_with(tr("factory_operation.status.paused")), "MET1d-1 the kiln is paused")
+	# MET1d-1.1 (design 「追加 2」5): 「撤去する」 with its confirmation.
+	inventory.select_factory(kiln)
+	for index in range(3): await process_frame
+	var remove := inventory.find_child("WorksRemove_%d" % kiln, true, false) as Button
+	if check(remove != null and remove.text == tr("works.button.remove"), "MET1d-1.1 the remove button"):
+		remove.pressed.emit()
+		for index in range(3): await process_frame
+		var dialog := inventory.find_child("WorksRemoveConfirmation", true, false) as ConfirmationDialog
+		if check(dialog != null and dialog.dialog_text == tr("works.confirm.remove") % tr("works.name.charcoal_kiln"), "MET1d-1.1 the removal's confirmation"):
+			if not output.is_empty():
+				for index in range(6): await process_frame
+				await RenderingServer.frame_post_draw
+				check(root.get_texture().get_image().save_png(output.path_join("met1d1-remove.png")) == OK, "save met1d1-remove.png")
+			dialog.confirmed.emit()
+			for index in range(6): await process_frame
+			check(inventory.find_child("RegionalWorks_%d" % kiln, true, false) == null and not session.call("works_in", region.session, 3).works.any(func(w): return int(w.works_id) == kiln), "MET1d-1.1 the kiln is removed")

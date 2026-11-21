@@ -154,7 +154,8 @@ func legend_text() -> String:
 		"water":
 			return tr("region_map.legend_text.text_3")
 		"resources":
-			return tr("region_map.legend_text.text_4")
+			# MET1d-1.1: 「△ 伐採所　□ 炭焼き窯　◆ コークス炉」.
+			return tr("region_map.legend_text.text_4") + "\n" + tr("works.legend")
 		"cities":
 			return tr("region_map.legend_text.text_5")
 		"transport":
@@ -504,6 +505,30 @@ func _draw_reports() -> void:
 			var center := _screen(pos)
 			draw_colored_polygon(PackedVector2Array([center + Vector2(0, -8), center + Vector2(8, 0), center + Vector2(0, 8), center + Vector2(-8, 0)]), Color("11151B"))
 			_draw_diamond(center, ACCENT)
+	for works: Variant in _data.get("works", []):
+		var pos := _position(works)
+		if _on_map(pos):
+			_draw_works_mark(_screen(pos), str((works as Dictionary).get("kind", "")))
+
+
+## MET1d-1.1: a works' mark beside the mines' ◇: △ logging camp, □ charcoal
+## kiln, ◆ coke ovens (accent colour, dark edge as the ◇).
+func _draw_works_mark(center: Vector2, kind: String) -> void:
+	var points: PackedVector2Array
+	match kind:
+		"logging_camp":
+			points = PackedVector2Array([center + Vector2(0, -7), center + Vector2(7, 5), center + Vector2(-7, 5), center + Vector2(0, -7)])
+		"charcoal_kiln":
+			points = PackedVector2Array([center + Vector2(-6, -6), center + Vector2(6, -6), center + Vector2(6, 6), center + Vector2(-6, 6), center + Vector2(-6, -6)])
+		_:
+			points = PackedVector2Array([center + Vector2(0, -7), center + Vector2(7, 0), center + Vector2(0, 7), center + Vector2(-7, 0), center + Vector2(0, -7)])
+	if kind == "coke_ovens":
+		# A filled ◆ on a dark backing (an outline over the fill would read ◈).
+		draw_colored_polygon(PackedVector2Array([center + Vector2(0, -9), center + Vector2(9, 0), center + Vector2(0, 9), center + Vector2(-9, 0)]), Color("11151B"))
+		draw_colored_polygon(points.slice(0, 4), ACCENT)
+		return
+	draw_polyline(points, Color("11151B"), 5.0, true)
+	draw_polyline(points, ACCENT, 2.0, true)
 
 
 func _draw_diamond(center: Vector2, color: Color) -> void:

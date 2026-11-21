@@ -67,6 +67,8 @@ const MATERIALS := {
 }
 ## MET1d-1 (decision Q1 A): region 3's coal seams kept apart in the warehouse.
 const SEAMS := {"main": "works.seam.main", "pyritic_bench": "works.seam.pyritic_bench"}
+## MET1d-1.1 (design 「追加 2」9): the works' items the bench may take.
+const WORKS_ITEMS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke"}
 ## Containers named by their role, whatever their material.
 const TAGS := {
 	"field": "metallurgy_panel.name.field_sample",
@@ -166,6 +168,9 @@ static func lot_name(tag: String, material: Variant) -> String:
 static func warehouse_lot_name(lot: Dictionary) -> String:
 	var seam := str(lot.get("seam", ""))
 	if SEAMS.has(seam): return str(TranslationServer.translate(SEAMS[seam]))
+	# MET1d-1.1: the works' wood, charcoal and coke by their warehouse names.
+	var item := str(lot.get("item", ""))
+	if WORKS_ITEMS.has(item): return str(TranslationServer.translate(WORKS_ITEMS[item]))
 	return lot_name("", lot.get("material"))
 
 

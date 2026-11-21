@@ -1171,6 +1171,11 @@ impl World {
     pub fn resume_works(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
         self.with_region(number, |_, industry, _| Ok(industry.resume_works(works)?))
     }
+    /// MET1d-1.1 「撤去する」 of a works (its construction cost is not
+    /// returned).
+    pub fn remove_works(&mut self, number: RegionNumber, works: u64) -> Result<()> {
+        self.with_region(number, |_, industry, _| Ok(industry.remove_works(works)?))
+    }
     /// MET1d-1 「副産物を処分する」 in region `number`: returns the silver paid.
     pub fn dispose_works_byproducts(&mut self, number: RegionNumber) -> Result<u64> {
         self.with_region(number, |region, industry, economy| {

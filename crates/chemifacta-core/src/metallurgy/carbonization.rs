@@ -1472,8 +1472,19 @@ pub fn carbonize_wood(
         .ok_or(Error::Range("no carbonization data for this wood"))?;
     let mass = lot.mass_kg(elements)?;
     let reference = Lot::wood(&entry.analysis(), mass, elements)?;
-    if reference.element_mol(elements)? != lot.element_mol(elements)?
-        || reference.unresolved_kg() != lot.unresolved_kg()
+    // The same wood within rounding (MET1d-1.1: a lot split from a larger
+    // lot is not bit-identical to the reference; the coal check's 1e-9).
+    let same = |a: &BTreeMap<String, f64>, b: &BTreeMap<String, f64>| {
+        a.len() == b.len()
+            && a.iter().all(|(k, x)| {
+                b.get(k)
+                    .is_some_and(|y| (x - y).abs() <= 1e-9 * x.abs().max(y.abs()) + 1e-15)
+            })
+    };
+    if !same(
+        &reference.element_mol(elements)?,
+        &lot.element_mol(elements)?,
+    ) || !same(&reference.unresolved_kg(), &lot.unresolved_kg())
     {
         return Err(Error::Range(
             "lot composition differs from its reported analysis",

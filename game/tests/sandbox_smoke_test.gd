@@ -609,8 +609,25 @@ func metallurgy() -> void:
 	check(panel.receive_button.visible, "MET1c the receive button for a survey sample")
 	var early: Dictionary = panel.receive()
 	check(not early.get("ok", false) and panel.status.text == tr("metallurgy_panel.refusal.not_reported"), "MET1c a sample without its report is refused")
+	# MET1d-1.1 (design 「追加 2」9): a logging camp in region 1 puts wood in the
+	# warehouse during the same days; the bench lists it and takes grams of it.
+	var camp: Dictionary = sandbox.session.call("build_works_in", regions.session, 1, "logging_camp", 33500, 19500, 0.5, -1)
+	check(camp.get("ok", false), "MET1d-1.1 a logging camp in region 1 " + JSON.stringify(camp.get("error", {})))
 	check(sandbox.advance_days(2).get("ok", false), "MET1c the report arrives")
 	panel.refresh()
+	var wood_index := -1
+	for index in sources.item_count:
+		if str(panel._sources[index].get("key", "")) == "works:wood": wood_index = index
+	check(wood_index >= 0 and sources.get_item_text(wood_index).begins_with(tr("works.item.wood")), "MET1d-1.1 the warehouse's wood in the bench's list")
+	if wood_index >= 0:
+		sources.select(wood_index)
+		panel._render_source()
+		panel.grams.value = 10.0
+		var taken: Dictionary = panel.weigh()
+		check(taken.get("ok", false) and taken.get("draft", false), "MET1d-1.1 grams of the warehouse's wood go to the bench " + panel.status.text)
+		panel.clear_draft()
+	if camp.get("ok", false):
+		check(sandbox.session.call("remove_works_in", regions.session, 1, int(camp.works_id)).get("ok", false), "MET1d-1.1 the camp is removed")
 	survey_index = -1
 	for index in sources.item_count:
 		if str(panel._sources[index].kind) == "survey": survey_index = index
