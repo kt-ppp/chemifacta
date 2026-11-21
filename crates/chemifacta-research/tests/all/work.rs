@@ -1657,7 +1657,13 @@ fn a_predicted_strength_reading_validates_the_claim() {
             .unwrap();
         s.start_ready(purse).unwrap();
         s.bind_start_events(|| notebook.reserve_event()).unwrap();
-        run_out(s, purse, job);
+        for _ in 0..25 {
+            if s.jobs()[&job].status != JobStatus::Running {
+                break;
+            }
+            day(s, purse);
+        }
+        assert_eq!(s.jobs()[&job].status, JobStatus::Completed);
         let ids = s.publish(notebook).unwrap();
         s.confirm_delivery(job).unwrap();
         ids[0]
@@ -1775,6 +1781,348 @@ fn a_predicted_strength_reading_validates_the_claim() {
         .unwrap();
     assert!(validation.limitations.is_empty(), "{validation:?}");
     assert_eq!(assessed.stage, KnowledgeStage::Verified);
+    s.validate_deep().unwrap();
+}
+
+/// ACID2c: the acids and fertilizer panel (`fertilizer`) names its records by
+/// their runs (`塩化水素の発生（…）`, `塩酸の吸収`, `過リン酸石灰の混合`,
+/// `熟成（…）`, `硫安の晶析`, `リンの重量分析（…）`, `酸の滴定`), counts curing
+/// days as research time, and validates a claim from a prospective P2O5
+/// prediction (`予測する可給態の P₂O₅ …`).
+#[test]
+fn fertilizer_panel_work_names_its_records_and_validates_p2o5_prediction() {
+    use chemifacta_core::fertilizer::{
+        ammonium_sulfate::AmmoniumSulfateSettings,
+        analysis::ExtractionMode,
+        hcl::{HclAbsorptionSettings, HclGeneratorSettings},
+    };
+    use chemifacta_lab::fertilizer;
+    use chemifacta_research::{
+        ClaimId, DatumRef, Evidence, EvidenceId, EvidenceRef, EvidenceRole, ExpectedOutcome,
+        KnowledgeStage, PlayerOperation, Prediction, PredictionId, Quantity, QuantityUnit, Stance,
+    };
+    let export =
+        |f: &ExperimentRecord| serde_json::json!({"serial": 1, "fertilizer": f}).to_string();
+    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut purse = Purse::new(1_000_000);
+    let mut notebook = Notebook::default();
+    let mut f = fertilizer::fertilizer_lab(7).unwrap();
+    let run_panel = |s: &mut WorkState,
+                     notebook: &mut Notebook,
+                     purse: &mut Purse,
+                     f: &mut Lab,
+                     ops: Vec<Operation>,
+                     action: &str| {
+        let before = export(&f.record());
+        for op in ops {
+            f.execute(op).unwrap();
+        }
+        let after = export(&f.record());
+        let job = s
+            .enqueue_panel(
+                1,
+                chemifacta_research::work::PanelWork {
+                    panel: "fertilizer".into(),
+                    before: before.clone(),
+                    checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
+                        .unwrap(),
+                    action: action.into(),
+                },
+                String::new(),
+            )
+            .unwrap();
+        s.start_ready(purse).unwrap();
+        s.bind_start_events(|| notebook.reserve_event()).unwrap();
+        for _ in 0..25 {
+            if s.jobs()[&job].status != JobStatus::Running {
+                break;
+            }
+            day(s, purse);
+        }
+        assert_eq!(s.jobs()[&job].status, JobStatus::Completed);
+        let ids = s.publish(notebook).unwrap();
+        s.confirm_delivery(job).unwrap();
+        ids[0]
+    };
+
+    // 1. HCl generation and absorption, then acid titration.
+    let gen_id = run_panel(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut f,
+        vec![Operation::GenerateHclGas {
+            salt: fertilizer::SALT.into(),
+            salt_kg: 0.120,
+            acid: fertilizer::STRONG_ACID.into(),
+            acid_kg: 0.130,
+            residue: "fert-salt-cake-1".into(),
+            off_gas: "fert-hcl-gas-2".into(),
+            settings: HclGeneratorSettings {
+                temperature_k: 823.15,
+                hold_s: 3600.0,
+            },
+        }],
+        "generate_hcl",
+    );
+    assert_eq!(
+        notebook.record(gen_id).unwrap().metadata.method,
+        "塩化水素の発生（550 ℃）"
+    );
+    let abs_id = run_panel(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut f,
+        vec![Operation::AbsorbHclGas {
+            gas: "fert-hcl-gas-2".into(),
+            absorbent: fertilizer::WATER.into(),
+            absorbent_kg: 0.200,
+            recovered_acid: "fert-hydrochloric-acid-3".into(),
+            residual_gas: "fert-tail-gas-4".into(),
+            settings: HclAbsorptionSettings {
+                inlet_temperature_k: 293.15,
+                cooling_conductance_w_per_k: 100.0,
+                contact_ntu: 5.0,
+            },
+        }],
+        "absorb_hcl",
+    );
+    assert_eq!(
+        notebook.record(abs_id).unwrap().metadata.method,
+        "塩酸の吸収"
+    );
+    let titr_id = run_panel(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut f,
+        vec![Operation::TitrateFertilizerAcid {
+            lot: "fert-hydrochloric-acid-3".into(),
+            sample_kg: 0.005,
+        }],
+        "titrate_acid",
+    );
+    assert_eq!(
+        notebook.record(titr_id).unwrap().metadata.method,
+        "酸の滴定"
+    );
+
+    // 2. Superphosphate mixing and 14-day curing, then gravimetric P2O5 assay.
+    let mix_id = run_panel(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut f,
+        vec![Operation::MixSuperphosphate {
+            phosphate: fertilizer::FL_PHOSPHATE_ROCK.into(),
+            phosphate_kg: 0.250,
+            acid: fertilizer::CHAMBER_ACID.into(),
+            acid_kg: 0.250,
+            product: "fert-superphosphate-5".into(),
+        }],
+        "mix_superphosphate",
+    );
+    assert_eq!(
+        notebook.record(mix_id).unwrap().metadata.method,
+        "過リン酸石灰の混合"
+    );
+
+    let assay = |f: &mut Lab, lot: &str, mode: ExtractionMode, idx: u32| -> Vec<Operation> {
+        let ext = format!("fert-extract-{idx}");
+        let ppt = format!("fert-precipitate-{idx}");
+        let ign = format!("fert-ignited-{idx}");
+        let mut trial = Lab::replay(&f.record()).unwrap();
+        let s1 = trial
+            .execute(Operation::ExtractPhosphorus {
+                sample: lot.into(),
+                sample_kg: 0.010,
+                extract: ext.clone(),
+                mode,
+            })
+            .unwrap();
+        let sample_kg = s1.measurements[0].value;
+        trial
+            .execute(Operation::PrecipitatePhosphorus {
+                extract: ext.clone(),
+                precipitate: ppt.clone(),
+                magnesia_mg_mol: 0.05,
+                ammonia_nh3_mol: 0.10,
+            })
+            .unwrap();
+        let s3 = trial
+            .execute(Operation::IgnitePyrophosphate {
+                precipitate: ppt.clone(),
+                ignited: ign.clone(),
+                temperature_k: 973.15,
+            })
+            .unwrap();
+        let pyro_kg = s3.measurements[0].value;
+        vec![
+            Operation::ExtractPhosphorus {
+                sample: lot.into(),
+                sample_kg: 0.010,
+                extract: ext,
+                mode,
+            },
+            Operation::PrecipitatePhosphorus {
+                extract: format!("fert-extract-{idx}"),
+                precipitate: ppt,
+                magnesia_mg_mol: 0.05,
+                ammonia_nh3_mol: 0.10,
+            },
+            Operation::IgnitePyrophosphate {
+                precipitate: format!("fert-precipitate-{idx}"),
+                ignited: ign,
+                temperature_k: 973.15,
+            },
+            Operation::CalculatePhosphorusFraction {
+                pyrophosphate_kg: pyro_kg,
+                sample_kg,
+                as_p2o5: true,
+            },
+        ]
+    };
+
+    let mut cure_and_assay = vec![Operation::CureSuperphosphate {
+        lot: "fert-superphosphate-5".into(),
+        days: 14.0,
+    }];
+    let mut trial = Lab::replay(&f.record()).unwrap();
+    trial.execute(cure_and_assay[0].clone()).unwrap();
+    cure_and_assay.extend(assay(
+        &mut trial,
+        "fert-superphosphate-5",
+        ExtractionMode::Citrate,
+        1,
+    ));
+    let cure_id = run_panel(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut f,
+        cure_and_assay,
+        "cure_superphosphate",
+    );
+    assert_eq!(
+        notebook.record(cure_id).unwrap().metadata.method,
+        "熟成（14 日）"
+    );
+
+    let step_of = |notebook: &Notebook, id| {
+        notebook
+            .record(id)
+            .unwrap()
+            .steps
+            .iter()
+            .position(|st| {
+                matches!(
+                    st.operation,
+                    PlayerOperation::CalculatePhosphorusFraction { .. }
+                )
+            })
+            .unwrap()
+    };
+    let claim = ClaimId(1);
+    notebook
+        .add_claim(claim, "superphosphate available P2O5".into())
+        .unwrap();
+    notebook
+        .set_hypothesis(
+            claim,
+            Some("curing Florida rock superphosphate yields ~17% available P2O5".into()),
+        )
+        .unwrap();
+    let source = |record, step| EvidenceRef {
+        record,
+        step,
+        datum: DatumRef::Measurement(0),
+    };
+    notebook
+        .link_evidence(
+            claim,
+            Evidence {
+                id: EvidenceId(1),
+                source: source(cure_id, step_of(&notebook, cure_id)),
+                stance: Stance::Supports,
+                rationale: "リンの重量分析".into(),
+                role: EvidenceRole::Observation,
+            },
+        )
+        .unwrap();
+    notebook
+        .register_prediction(
+            claim,
+            Prediction {
+                id: PredictionId(1),
+                statement: "予測する可給態の P₂O₅ 17.0 %".into(),
+                expected: ExpectedOutcome::Measurement(Quantity {
+                    value: 0.17,
+                    unit: QuantityUnit::Fraction,
+                    standard_uncertainty: 0.0,
+                    maximum_error: 0.02,
+                }),
+            },
+        )
+        .unwrap();
+
+    let second_ops = assay(&mut f, "fert-superphosphate-5", ExtractionMode::Citrate, 2);
+    let assay_id = run_panel(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut f,
+        second_ops,
+        "extract_phosphorus",
+    );
+    assert_eq!(
+        notebook.record(assay_id).unwrap().metadata.method,
+        "リンの重量分析（citrate）"
+    );
+    notebook
+        .link_evidence(
+            claim,
+            Evidence {
+                id: EvidenceId(2),
+                source: source(assay_id, step_of(&notebook, assay_id)),
+                stance: Stance::Supports,
+                rationale: "リンの重量分析".into(),
+                role: EvidenceRole::Validation {
+                    prediction: PredictionId(1),
+                    baseline: EvidenceId(1),
+                    control: None,
+                },
+            },
+        )
+        .unwrap();
+    let assessed = notebook.assess_claim(claim).unwrap();
+    assert_eq!(assessed.stage, KnowledgeStage::Verified);
+
+    // 3. Ammonium sulfate crystallization.
+    let as_id = run_panel(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut f,
+        vec![Operation::CrystallizeAmmoniumSulfate {
+            liquor: fertilizer::AMMONIA_LIQUOR.into(),
+            liquor_kg: 0.800,
+            acid: fertilizer::CHAMBER_ACID.into(),
+            acid_kg: 0.095,
+            crystals: "fert-ammonium-sulfate-9".into(),
+            mother_liquor: "fert-mother-liquor-10".into(),
+            settings: AmmoniumSulfateSettings {
+                evaporate_water_share: 0.90,
+                crystallization_temperature_k: 293.15,
+                contact_ntu: 5.0,
+            },
+        }],
+        "crystallize_ammonium_sulfate",
+    );
+    assert_eq!(
+        notebook.record(as_id).unwrap().metadata.method,
+        "硫安の晶析"
+    );
     s.validate_deep().unwrap();
 }
 

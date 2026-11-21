@@ -1,4 +1,4 @@
-//! ACID2b Godot orchestration boundary (`FertilizerSession`):
+//! ACID2b / ACID2c Godot orchestration boundary (`FertilizerSession`):
 //! - Generate HCl off-gas from salt and sulfuric acid and absorb it in a
 //!   water absorption tower;
 //! - Mix bone ash or phosphate rock with sulfuric acid and cure the resulting
@@ -7,34 +7,121 @@
 //! - Run gravimetric phosphorus analysis (water extract, citrate extract or
 //!   acid digestion -> magnesia-mixture precipitation -> ignition to
 //!   `Mg2P2O7` -> calculation from balance readings only) and acid titration;
-//! - Observe physical state and weigh lots.
+//! - Observe physical state and weigh lots;
+//! - Draft step execution (`work_now`, `start_work`, `poll_work`,
+//!   `start_estimate`, `poll_estimate`, `discard_estimate`), warehouse lot and
+//!   survey sample transfer, and notebook claim binding for the ACID2c screen
+//!   「酸と肥料の実験」.
 //!
 //! Returns numbers, codes and container IDs only, plus the operation duration
-//! (`seconds`) for the RT1 research-time model. No UI display text is added
-//! here (deferred to ACID2c). The complete laboratory record stays in the
-//! backend archive and is replay-validated on restore; lot compositions and
-//! backend evaluations are never returned.
+//! (`seconds`) for the RT1 research-time model. The complete laboratory record
+//! stays in the backend archive and is replay-validated on restore; lot
+//! compositions and backend evaluations are never returned.
 
-use chemifacta_core::fertilizer::{
-    ammonium_sulfate::AmmoniumSulfateSettings,
-    analysis::ExtractionMode,
-    hcl::{HclAbsorptionSettings, HclGeneratorSettings},
+use std::sync::OnceLock;
+
+use chemifacta_core::{
+    element::ElementTable,
+    fertilizer::{
+        ammonium_sulfate::AmmoniumSulfateSettings,
+        analysis::{self, ExtractionMode},
+        hcl::{HclAbsorptionSettings, HclGeneratorSettings},
+    },
 };
 use chemifacta_lab::{
-    ExperimentRecord, Lab, LabError, Operation,
-    fertilizer::{self, operation_seconds},
+    ExperimentRecord, Lab, LabError, Measurement, ObservationKind, Operation, RecordedStep,
+    fertilizer::{self, FertilizerObservation, operation_seconds},
 };
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::background::{Background, Tickets};
+
+type Work = Background<Result<(String, Vec<String>), Fail>>;
+
 const CELSIUS_ZERO_K: f64 = 273.15;
+const PREFIX: &str = "fert";
+const DEFAULT_ACID_DIGESTION_H_MOL: f64 = 0.25;
+const DEFAULT_MAGNESIA_MG_MOL: f64 = 0.05;
+const DEFAULT_AMMONIA_NH3_MOL: f64 = 0.10;
+const DEFAULT_COOLING_W_PER_K: f64 = 100.0;
+const DEFAULT_GENERATOR_HOLD_S: f64 = 3600.0;
+const DEFAULT_AMMONIUM_SULFATE_NTU: f64 = 5.0;
+
+fn elements() -> &'static ElementTable {
+    static TABLE: OnceLock<ElementTable> = OnceLock::new();
+    TABLE.get_or_init(|| ElementTable::builtin().expect("bundled element table"))
+}
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FertilizerFile {
     serial: u64,
-    experiment: Option<ExperimentRecord>,
+    #[serde(default, alias = "experiment")]
+    fertilizer: Option<ExperimentRecord>,
+    #[serde(default)]
+    claim: Option<u64>,
+}
+
+/// One step in an ACID2c draft (`work_now`, `start_work`, `start_estimate`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum Step {
+    GenerateHcl {
+        salt: String,
+        salt_grams: f64,
+        acid: String,
+        acid_grams: f64,
+        temperature_c: f64,
+    },
+    AbsorbHcl {
+        absorbent: String,
+        water_grams: f64,
+        inlet_temperature_c: f64,
+        contact_ntu: f64,
+    },
+    MixSuperphosphate {
+        phosphate: String,
+        phosphate_grams: f64,
+        acid: String,
+        acid_grams: f64,
+    },
+    CureSuperphosphate {
+        days: f64,
+    },
+    CombineAmmonia {
+        into: String,
+        grams: f64,
+    },
+    CrystallizeAmmoniumSulfate {
+        liquor: String,
+        liquor_grams: f64,
+        acid: String,
+        acid_grams: f64,
+        evaporate_percent: f64,
+        temperature_c: f64,
+    },
+    ExtractPhosphorus {
+        sample: String,
+        sample_grams: f64,
+        mode: String,
+    },
+    PrecipitatePhosphorus,
+    IgnitePyrophosphate {
+        temperature_c: f64,
+    },
+    CalculatePhosphorus,
+    TitrateAcid {
+        lot: String,
+        grams: f64,
+    },
+    Observe {
+        lot: String,
+    },
+    Weigh {
+        lot: String,
+    },
 }
 
 #[derive(Debug)]
@@ -54,6 +141,8 @@ impl From<String> for Fail {
 pub(crate) struct FertilizerSession {
     file: FertilizerFile,
     live_lab: Option<Lab>,
+    work: Option<Work>,
+    estimates: Tickets<Result<(String, Vec<String>), Fail>>,
     base: Base<RefCounted>,
 }
 
@@ -63,6 +152,8 @@ impl IRefCounted for FertilizerSession {
         Self {
             file: FertilizerFile::default(),
             live_lab: None,
+            work: None,
+            estimates: Tickets::default(),
             base,
         }
     }
@@ -169,22 +260,761 @@ pub(crate) fn extraction_mode(code: &str, acid_h_mol: f64) -> Option<ExtractionM
     }
 }
 
-/// Containers on the bench: IDs and material records only (never amounts or
-/// compositions).
-fn public_state(lab: Option<&Lab>) -> Value {
-    let Some(lab) = lab else {
-        return json!({"ok": true, "bench": null});
-    };
-    let state = lab.state();
-    let lots: Vec<Value> = state
+fn mode_code(mode: &ExtractionMode) -> &'static str {
+    match mode {
+        ExtractionMode::Water => "water",
+        ExtractionMode::Citrate => "citrate",
+        ExtractionMode::AcidDigestion { .. } => "acid",
+    }
+}
+
+fn ensure_lab<'a>(
+    file: &mut FertilizerFile,
+    live_lab: &'a mut Option<Lab>,
+) -> Result<&'a mut Lab, Fail> {
+    if live_lab.is_none() {
+        let lab = match &file.fertilizer {
+            Some(record) => Lab::replay(record).map_err(reason)?,
+            None => {
+                let lab = fertilizer::fertilizer_lab(1).map_err(reason)?;
+                file.fertilizer = Some(lab.record());
+                lab
+            }
+        };
+        *live_lab = Some(lab);
+    }
+    live_lab
+        .as_mut()
+        .ok_or_else(|| Fail::Other("no fertilizer bench".into()))
+}
+
+fn execute_on(
+    file: &mut FertilizerFile,
+    live_lab: &mut Option<Lab>,
+    op: Operation,
+) -> Result<(), Fail> {
+    let lab = ensure_lab(file, live_lab)?;
+    lab.execute(op).map_err(classify)?;
+    file.fertilizer = Some(lab.record());
+    if matches!(
+        file.fertilizer.as_ref().and_then(|r| r.steps.last()),
+        Some(s) if matches!(
+            s.operation,
+            Operation::GenerateHclGas { .. }
+                | Operation::AbsorbHclGas { .. }
+                | Operation::MixSuperphosphate { .. }
+                | Operation::CrystallizeAmmoniumSulfate { .. }
+                | Operation::ExtractPhosphorus { .. }
+                | Operation::PrecipitatePhosphorus { .. }
+                | Operation::IgnitePyrophosphate { .. }
+                | Operation::ReceiveLot { .. }
+                | Operation::SampleLot { .. }
+        )
+    ) {
+        file.serial += 1;
+    }
+    Ok(())
+}
+
+fn new_id(file: &FertilizerFile, tag: &str) -> String {
+    format!("{PREFIX}-{tag}-{}", file.serial + 1)
+}
+
+fn steps(file: &FertilizerFile) -> &[RecordedStep] {
+    file.fertilizer.as_ref().map_or(&[], |r| &r.steps)
+}
+
+fn lot_kg(lab: &Lab, id: &str) -> Option<f64> {
+    let lot = lab.state().lots.get(id)?;
+    lot.mass_kg(elements()).ok()
+}
+
+/// Tag of a bench container ID (`fert-salt` -> `"salt"`,
+/// `fert-superphosphate-5` -> `"superphosphate"`).
+fn tag_of(id: &str) -> &str {
+    match id {
+        fertilizer::SALT => "salt",
+        fertilizer::CHAMBER_ACID => "chamber_acid",
+        fertilizer::STRONG_ACID => "strong_acid",
+        fertilizer::WATER => "water",
+        fertilizer::BONE_ASH => "bone_ash",
+        fertilizer::SC_PHOSPHATE_ROCK => "sc_phosphate_rock",
+        fertilizer::FL_PHOSPHATE_ROCK => "fl_phosphate_rock",
+        fertilizer::AMMONIA_LIQUOR => "ammonia_liquor",
+        fertilizer::SALT_CAKE => "salt_cake",
+        fertilizer::HCL_GAS => "hcl_gas",
+        fertilizer::HYDROCHLORIC_ACID => "hydrochloric_acid",
+        fertilizer::TAIL_GAS => "tail_gas",
+        fertilizer::SUPERPHOSPHATE => "superphosphate",
+        fertilizer::AMMONIUM_SULFATE => "ammonium_sulfate",
+        fertilizer::MOTHER_LIQUOR => "mother_liquor",
+        fertilizer::EXTRACT => "extract",
+        fertilizer::PRECIPITATE => "precipitate",
+        fertilizer::IGNITED => "ignited",
+        _ => {
+            let mut parts = id.split('-');
+            if parts.next() == Some(PREFIX) {
+                parts.next().unwrap_or("")
+            } else {
+                ""
+            }
+        }
+    }
+}
+
+fn serial_of(id: &str) -> u64 {
+    id.rsplit('-')
+        .next()
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(0)
+}
+
+/// Newest non-empty lot on the bench whose tag is in `tags`.
+fn newest(lab: &Lab, tags: &[&str]) -> Option<String> {
+    lab.state()
+        .lots
+        .keys()
+        .filter(|id| tags.contains(&tag_of(id)) && lot_kg(lab, id).is_some_and(|kg| kg > 0.0))
+        .max_by_key(|id| {
+            let pos = tags
+                .iter()
+                .position(|t| *t == tag_of(id))
+                .map_or(0, |i| tags.len() - i);
+            (serial_of(id), pos)
+        })
+        .cloned()
+}
+
+fn resolve_target(lab: &Lab, lot: &str, for_titration: bool) -> Result<String, Fail> {
+    match lot {
+        "auto:hcl" => newest(
+            lab,
+            if for_titration {
+                &["hydrochloric_acid"]
+            } else {
+                &["hydrochloric_acid", "tail_gas", "hcl_gas", "salt_cake"]
+            },
+        )
+        .ok_or(Fail::Code(if for_titration {
+            "not_sulfuric_acid"
+        } else {
+            "short"
+        })),
+        "auto:superphosphate" => {
+            newest(lab, &["superphosphate"]).ok_or(Fail::Code("not_superphosphate"))
+        }
+        "auto:ammonium_sulfate" => newest(
+            lab,
+            if for_titration {
+                &["mother_liquor"]
+            } else {
+                &["ammonium_sulfate", "mother_liquor"]
+            },
+        )
+        .ok_or(Fail::Code(if for_titration {
+            "not_ammonia_liquor"
+        } else {
+            "short"
+        })),
+        "auto:analysis" => newest(
+            lab,
+            if for_titration {
+                &["superphosphate"]
+            } else {
+                &["ignited", "precipitate", "extract", "superphosphate"]
+            },
+        )
+        .ok_or(Fail::Code("short")),
+        other => {
+            if lot_kg(lab, other).is_some_and(|kg| kg > 0.0) {
+                Ok(other.to_string())
+            } else {
+                Err(Fail::Code("short"))
+            }
+        }
+    }
+}
+
+fn positive(x: f64) -> bool {
+    x.is_finite() && x > 0.0
+}
+
+fn require_lot_grams(lab: &Lab, id: &str, grams: f64) -> Result<f64, Fail> {
+    if !positive(grams) {
+        return Err(Fail::Code("input"));
+    }
+    let available = lot_kg(lab, id).ok_or(Fail::Code("short"))?;
+    let kg = grams * 1e-3;
+    if kg > available * (1.0 + 1e-9) {
+        return Err(Fail::Code("short"));
+    }
+    Ok(kg.min(available))
+}
+
+fn latest_phosphorus_readings(file: &FertilizerFile) -> Option<(f64, f64, &'static str)> {
+    let all = steps(file);
+    let (ext_idx, sample_kg, mode) = all.iter().enumerate().rev().find_map(|(idx, s)| match &s
+        .operation
+    {
+        Operation::ExtractPhosphorus { mode, .. } => {
+            let m = s.result.measurements.first()?;
+            Some((idx, m.value, mode_code(mode)))
+        }
+        _ => None,
+    })?;
+    let pyro_kg = all[ext_idx + 1..]
+        .iter()
+        .rev()
+        .find_map(|s| match &s.operation {
+            Operation::IgnitePyrophosphate { .. } => Some(s.result.measurements.first()?.value),
+            _ => None,
+        })?;
+    Some((pyro_kg, sample_kg, mode))
+}
+
+fn run_step(
+    file: &mut FertilizerFile,
+    live_lab: &mut Option<Lab>,
+    step: &Step,
+) -> Result<(), Fail> {
+    ensure_lab(file, live_lab)?;
+    match step {
+        Step::GenerateHcl {
+            salt,
+            salt_grams,
+            acid,
+            acid_grams,
+            temperature_c,
+        } => {
+            if !temperature_c.is_finite() {
+                return Err(Fail::Code("input"));
+            }
+            let lab = ensure_lab(file, live_lab)?;
+            let salt_kg = require_lot_grams(lab, salt, *salt_grams)?;
+            let acid_kg = require_lot_grams(lab, acid, *acid_grams)?;
+            let base_serial = file.serial + 1;
+            let residue = format!("{PREFIX}-salt_cake-{base_serial}");
+            let off_gas = format!("{PREFIX}-hcl_gas-{base_serial}");
+            execute_on(
+                file,
+                live_lab,
+                Operation::GenerateHclGas {
+                    salt: salt.clone(),
+                    salt_kg,
+                    acid: acid.clone(),
+                    acid_kg,
+                    residue,
+                    off_gas,
+                    settings: HclGeneratorSettings {
+                        temperature_k: temperature_c + CELSIUS_ZERO_K,
+                        hold_s: DEFAULT_GENERATOR_HOLD_S,
+                    },
+                },
+            )?;
+        }
+        Step::AbsorbHcl {
+            absorbent,
+            water_grams,
+            inlet_temperature_c,
+            contact_ntu,
+        } => {
+            if !inlet_temperature_c.is_finite() || !contact_ntu.is_finite() {
+                return Err(Fail::Code("input"));
+            }
+            if *contact_ntu <= 0.0 {
+                return Err(Fail::Code("invalid_ntu"));
+            }
+            let lab = ensure_lab(file, live_lab)?;
+            let gas = newest(lab, &["hcl_gas"]).ok_or(Fail::Code("no_hcl_gas"))?;
+            let absorbent_kg = require_lot_grams(lab, absorbent, *water_grams)?;
+            let base_serial = file.serial + 1;
+            let recovered_acid = format!("{PREFIX}-hydrochloric_acid-{base_serial}");
+            let residual_gas = format!("{PREFIX}-tail_gas-{base_serial}");
+            execute_on(
+                file,
+                live_lab,
+                Operation::AbsorbHclGas {
+                    gas,
+                    absorbent: absorbent.clone(),
+                    absorbent_kg,
+                    recovered_acid,
+                    residual_gas,
+                    settings: HclAbsorptionSettings {
+                        inlet_temperature_k: inlet_temperature_c + CELSIUS_ZERO_K,
+                        cooling_conductance_w_per_k: DEFAULT_COOLING_W_PER_K,
+                        contact_ntu: *contact_ntu,
+                    },
+                },
+            )?;
+        }
+        Step::MixSuperphosphate {
+            phosphate,
+            phosphate_grams,
+            acid,
+            acid_grams,
+        } => {
+            let lab = ensure_lab(file, live_lab)?;
+            let phosphate_kg = require_lot_grams(lab, phosphate, *phosphate_grams)?;
+            let acid_kg = require_lot_grams(lab, acid, *acid_grams)?;
+            let product = new_id(file, "superphosphate");
+            execute_on(
+                file,
+                live_lab,
+                Operation::MixSuperphosphate {
+                    phosphate: phosphate.clone(),
+                    phosphate_kg,
+                    acid: acid.clone(),
+                    acid_kg,
+                    product,
+                },
+            )?;
+        }
+        Step::CureSuperphosphate { days } => {
+            if !days.is_finite() {
+                return Err(Fail::Code("input"));
+            }
+            let lab = ensure_lab(file, live_lab)?;
+            let lot = newest(lab, &["superphosphate"]).ok_or(Fail::Code("not_superphosphate"))?;
+            execute_on(
+                file,
+                live_lab,
+                Operation::CureSuperphosphate { lot, days: *days },
+            )?;
+        }
+        Step::CombineAmmonia { into, grams } => {
+            let lab = ensure_lab(file, live_lab)?;
+            let from = newest(lab, &["mother_liquor"]).ok_or(Fail::Code("not_ammonia_liquor"))?;
+            let mass_kg = require_lot_grams(lab, &from, *grams)?;
+            execute_on(
+                file,
+                live_lab,
+                Operation::CombineAmmoniaFeeds {
+                    from,
+                    into: into.clone(),
+                    mass_kg,
+                },
+            )?;
+        }
+        Step::CrystallizeAmmoniumSulfate {
+            liquor,
+            liquor_grams,
+            acid,
+            acid_grams,
+            evaporate_percent,
+            temperature_c,
+        } => {
+            if !evaporate_percent.is_finite() || !temperature_c.is_finite() {
+                return Err(Fail::Code("input"));
+            }
+            let lab = ensure_lab(file, live_lab)?;
+            let liquor_kg = require_lot_grams(lab, liquor, *liquor_grams)?;
+            let acid_kg = require_lot_grams(lab, acid, *acid_grams)?;
+            let base_serial = file.serial + 1;
+            let crystals = format!("{PREFIX}-ammonium_sulfate-{base_serial}");
+            let mother_liquor = format!("{PREFIX}-mother_liquor-{base_serial}");
+            execute_on(
+                file,
+                live_lab,
+                Operation::CrystallizeAmmoniumSulfate {
+                    liquor: liquor.clone(),
+                    liquor_kg,
+                    acid: acid.clone(),
+                    acid_kg,
+                    crystals,
+                    mother_liquor,
+                    settings: AmmoniumSulfateSettings {
+                        evaporate_water_share: evaporate_percent / 100.0,
+                        crystallization_temperature_k: temperature_c + CELSIUS_ZERO_K,
+                        contact_ntu: DEFAULT_AMMONIUM_SULFATE_NTU,
+                    },
+                },
+            )?;
+        }
+        Step::ExtractPhosphorus {
+            sample,
+            sample_grams,
+            mode,
+        } => {
+            let mode =
+                extraction_mode(mode, DEFAULT_ACID_DIGESTION_H_MOL).ok_or(Fail::Code("input"))?;
+            if !(0.1..=50.0).contains(sample_grams) {
+                return Err(Fail::Code("sample_measure"));
+            }
+            let lab = ensure_lab(file, live_lab)?;
+            let target = resolve_target(lab, sample, false)?;
+            let sample_kg = require_lot_grams(lab, &target, *sample_grams)?;
+            let extract = new_id(file, "extract");
+            execute_on(
+                file,
+                live_lab,
+                Operation::ExtractPhosphorus {
+                    sample: target,
+                    sample_kg,
+                    extract,
+                    mode,
+                },
+            )?;
+        }
+        Step::PrecipitatePhosphorus => {
+            let lab = ensure_lab(file, live_lab)?;
+            let extract = newest(lab, &["extract"]).ok_or(Fail::Code("not_phosphate_extract"))?;
+            let precipitate = new_id(file, "precipitate");
+            execute_on(
+                file,
+                live_lab,
+                Operation::PrecipitatePhosphorus {
+                    extract,
+                    precipitate,
+                    magnesia_mg_mol: DEFAULT_MAGNESIA_MG_MOL,
+                    ammonia_nh3_mol: DEFAULT_AMMONIA_NH3_MOL,
+                },
+            )?;
+        }
+        Step::IgnitePyrophosphate { temperature_c } => {
+            if !temperature_c.is_finite() {
+                return Err(Fail::Code("input"));
+            }
+            let lab = ensure_lab(file, live_lab)?;
+            let precipitate = newest(lab, &["precipitate"]).ok_or(Fail::Code("not_precipitate"))?;
+            let ignited = new_id(file, "ignited");
+            execute_on(
+                file,
+                live_lab,
+                Operation::IgnitePyrophosphate {
+                    precipitate,
+                    ignited,
+                    temperature_k: temperature_c + CELSIUS_ZERO_K,
+                },
+            )?;
+        }
+        Step::CalculatePhosphorus => {
+            let (pyrophosphate_kg, sample_kg, _) =
+                latest_phosphorus_readings(file).ok_or(Fail::Code("not_precipitate"))?;
+            execute_on(
+                file,
+                live_lab,
+                Operation::CalculatePhosphorusFraction {
+                    pyrophosphate_kg,
+                    sample_kg,
+                    as_p2o5: true,
+                },
+            )?;
+        }
+        Step::TitrateAcid { lot, grams } => {
+            if !(0.1..=50.0).contains(grams) {
+                return Err(Fail::Code("sample_measure"));
+            }
+            let lab = ensure_lab(file, live_lab)?;
+            let target = resolve_target(lab, lot, true)?;
+            let sample_kg = require_lot_grams(lab, &target, *grams)?;
+            execute_on(
+                file,
+                live_lab,
+                Operation::TitrateFertilizerAcid {
+                    lot: target,
+                    sample_kg,
+                },
+            )?;
+        }
+        Step::Observe { lot } => {
+            let lab = ensure_lab(file, live_lab)?;
+            let target = resolve_target(lab, lot, false)?;
+            execute_on(file, live_lab, Operation::ObserveFertilizer { lot: target })?;
+        }
+        Step::Weigh { lot } => {
+            let lab = ensure_lab(file, live_lab)?;
+            let target = resolve_target(lab, lot, false)?;
+            execute_on(
+                file,
+                live_lab,
+                Operation::WeighLot {
+                    lot: target,
+                    instrument: fertilizer::BALANCE.into(),
+                },
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn reading_json(m: &Measurement) -> Value {
+    json!({
+        "value": m.value,
+        "standard_uncertainty": m.standard_uncertainty,
+        "maximum_error": m.maximum_error,
+        "resolution": m.resolution,
+    })
+}
+
+fn lots_view(lab: &Lab) -> Vec<Value> {
+    lab.state()
         .lots
         .iter()
-        .map(|(id, lot)| json!({"id": id, "material": lot.material}))
-        .collect();
-    json!({"ok": true, "bench": {"elapsed_s": state.elapsed_s, "lots": lots}})
+        .filter(|(id, _)| lot_kg(lab, id).is_some_and(|kg| kg > 0.0))
+        .map(|(id, lot)| {
+            let tag = tag_of(id);
+            json!({
+                "id": id,
+                "tag": tag,
+                "kg": lot_kg(lab, id),
+                "material": if tag == "field" { Value::Null } else { json!(lot.material) },
+            })
+        })
+        .collect()
+}
+
+fn seen_view(file: &FertilizerFile) -> Vec<Value> {
+    let mut out = Vec::new();
+    for s in steps(file).iter().rev() {
+        if let Operation::ObserveFertilizer { lot } = &s.operation
+            && let Some(o) = s.result.observations.first()
+            && let ObservationKind::Fertilizer(FertilizerObservation::Lot(view)) = &o.kind
+        {
+            let tag = tag_of(lot);
+            if !out.iter().any(|v: &Value| v["tag"] == tag) {
+                out.push(json!({"id": lot, "tag": tag, "view": view}));
+            }
+        }
+    }
+    out
+}
+
+fn weighed_view(file: &FertilizerFile) -> Vec<Value> {
+    let mut out = Vec::new();
+    for s in steps(file).iter().rev() {
+        match &s.operation {
+            Operation::WeighLot { lot, .. } => {
+                if let Some(m) = s.result.measurements.first() {
+                    let tag = tag_of(lot);
+                    if !out.iter().any(|v: &Value| v["tag"] == tag) {
+                        out.push(json!({"id": lot, "tag": tag, "reading": reading_json(m)}));
+                    }
+                }
+            }
+            Operation::GenerateHclGas { residue, .. } => {
+                if let Some(m) = s.result.measurements.get(2)
+                    && !out.iter().any(|v: &Value| v["tag"] == "salt_cake")
+                {
+                    out.push(
+                        json!({"id": residue, "tag": "salt_cake", "reading": reading_json(m)}),
+                    );
+                }
+            }
+            Operation::AbsorbHclGas { recovered_acid, .. } => {
+                if let Some(m) = s.result.measurements.get(1)
+                    && !out.iter().any(|v: &Value| v["tag"] == "hydrochloric_acid")
+                {
+                    out.push(json!({"id": recovered_acid, "tag": "hydrochloric_acid", "reading": reading_json(m)}));
+                }
+            }
+            Operation::MixSuperphosphate { product, .. } => {
+                if let Some(m) = s.result.measurements.get(2)
+                    && !out.iter().any(|v: &Value| v["tag"] == "superphosphate")
+                {
+                    out.push(
+                        json!({"id": product, "tag": "superphosphate", "reading": reading_json(m)}),
+                    );
+                }
+            }
+            Operation::CrystallizeAmmoniumSulfate { crystals, .. } => {
+                if let Some(m) = s.result.measurements.get(2)
+                    && !out.iter().any(|v: &Value| v["tag"] == "ammonium_sulfate")
+                {
+                    out.push(json!({"id": crystals, "tag": "ammonium_sulfate", "reading": reading_json(m)}));
+                }
+            }
+            Operation::IgnitePyrophosphate { ignited, .. } => {
+                if let Some(m) = s.result.measurements.first()
+                    && !out.iter().any(|v: &Value| v["tag"] == "ignited")
+                {
+                    out.push(json!({"id": ignited, "tag": "ignited", "reading": reading_json(m)}));
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn titration_view(file: &FertilizerFile) -> Value {
+    for s in steps(file).iter().rev() {
+        if let Operation::TitrateFertilizerAcid { lot, .. } = &s.operation
+            && let (Some(sample_m), Some(burette_m)) =
+                (s.result.measurements.first(), s.result.measurements.get(1))
+        {
+            let tag = tag_of(lot);
+            let at_once = s.result.observations.iter().any(|o| {
+                matches!(
+                    o.kind,
+                    ObservationKind::Fertilizer(FertilizerObservation::TitratedAtOnce)
+                )
+            });
+            let hcl_percent = if tag == "hydrochloric_acid" && sample_m.value > 0.0 {
+                analysis::hcl_mass_fraction_from_readings(
+                    sample_m.value,
+                    burette_m.value,
+                    1.0,
+                    elements(),
+                )
+                .map_or(Value::Null, |f| Value::from(f * 100.0))
+            } else {
+                Value::Null
+            };
+            return json!({
+                "lot": lot,
+                "tag": tag,
+                "sample": reading_json(sample_m),
+                "burette": reading_json(burette_m),
+                "at_once": at_once,
+                "hcl_percent": hcl_percent,
+            });
+        }
+    }
+    Value::Null
+}
+
+fn phosphorus_view(file: &FertilizerFile) -> Value {
+    let mut latest_calc = None;
+    for s in steps(file).iter().rev() {
+        if let Operation::CalculatePhosphorusFraction {
+            pyrophosphate_kg,
+            sample_kg,
+            ..
+        } = &s.operation
+            && let Some(m) = s.result.measurements.first()
+        {
+            let p2o5 =
+                analysis::p2o5_fraction_from_readings(*pyrophosphate_kg, *sample_kg, elements())
+                    .unwrap_or(m.value);
+            let p = analysis::phosphorus_fraction_from_readings(
+                *pyrophosphate_kg,
+                *sample_kg,
+                elements(),
+            )
+            .unwrap_or(0.0);
+            latest_calc = Some((reading_json(m), p2o5 * 100.0, p * 100.0));
+            break;
+        }
+    }
+    let mode = steps(file)
+        .iter()
+        .rev()
+        .find_map(|s| match &s.operation {
+            Operation::ExtractPhosphorus { mode, .. } => Some(mode_code(mode)),
+            _ => None,
+        })
+        .unwrap_or("citrate");
+    let sample_reading = steps(file).iter().rev().find_map(|s| match &s.operation {
+        Operation::ExtractPhosphorus { .. } => s.result.measurements.first().map(reading_json),
+        _ => None,
+    });
+    let ignited_reading = steps(file).iter().rev().find_map(|s| match &s.operation {
+        Operation::IgnitePyrophosphate { .. } => s.result.measurements.first().map(reading_json),
+        _ => None,
+    });
+    let precipitated = steps(file)
+        .iter()
+        .rev()
+        .any(|s| matches!(s.operation, Operation::PrecipitatePhosphorus { .. }));
+    match latest_calc {
+        Some((reading, p2o5_percent, p_percent)) => json!({
+            "mode": mode,
+            "reading": reading,
+            "p2o5_percent": p2o5_percent,
+            "p_percent": p_percent,
+            "sample": sample_reading,
+            "ignited": ignited_reading,
+            "precipitated": precipitated,
+        }),
+        None => json!({
+            "mode": mode,
+            "reading": Value::Null,
+            "p2o5_percent": Value::Null,
+            "p_percent": Value::Null,
+            "sample": sample_reading,
+            "ignited": ignited_reading,
+            "precipitated": precipitated,
+        }),
+    }
+}
+
+fn ammonium_sulfate_view(file: &FertilizerFile) -> Value {
+    for s in steps(file).iter().rev() {
+        if let Operation::CrystallizeAmmoniumSulfate {
+            crystals,
+            mother_liquor,
+            ..
+        } = &s.operation
+        {
+            let undersaturated = s.result.observations.iter().any(|o| {
+                matches!(
+                    o.kind,
+                    ObservationKind::Fertilizer(FertilizerObservation::UndersaturatedMotherLiquor)
+                )
+            });
+            let crystal_reading = s.result.measurements.get(2).map(reading_json);
+            return json!({
+                "crystals": crystals,
+                "mother_liquor": mother_liquor,
+                "undersaturated": undersaturated,
+                "crystal_reading": crystal_reading,
+            });
+        }
+    }
+    Value::Null
+}
+
+/// Containers on the bench: IDs and material records only (never amounts or
+/// compositions), plus the latest readings and observations.
+fn public_state(file: &FertilizerFile, lab: Option<&Lab>) -> Value {
+    let Some(lab) = lab else {
+        return json!({"ok": true, "bench": null, "claim": file.claim});
+    };
+    let state = lab.state();
+    let lots = lots_view(lab);
+    json!({
+        "ok": true,
+        "claim": file.claim,
+        "bench": {
+            "elapsed_s": state.elapsed_s,
+            "lots": lots,
+            "seen": seen_view(file),
+            "weighed": weighed_view(file),
+            "titration": titration_view(file),
+            "phosphorus": phosphorus_view(file),
+            "ammonium_sulfate": ammonium_sulfate_view(file),
+        }
+    })
+}
+
+fn parse_steps(input: &str) -> Result<Vec<Step>, Fail> {
+    if input.len() > 64 * 1024 {
+        return Err(Fail::Code("input"));
+    }
+    let parsed: Vec<Step> = serde_json::from_str(input).map_err(|_| Fail::Code("input"))?;
+    if parsed.is_empty() || parsed.len() > 32 {
+        return Err(Fail::Code("input"));
+    }
+    Ok(parsed)
+}
+
+fn work_on(mut file: FertilizerFile, steps: &[Step]) -> Result<(String, Vec<String>), Fail> {
+    let before = serde_json::to_string(&file).map_err(reason)?;
+    let mut live_lab = None;
+    let mut stages = Vec::with_capacity(steps.len());
+    for step in steps {
+        run_step(&mut file, &mut live_lab, step)?;
+        stages.push(serde_json::to_string(&file).map_err(reason)?);
+    }
+    Ok((before, stages))
 }
 
 impl FertilizerSession {
+    fn ensure(&mut self) -> Result<(), Fail> {
+        ensure_lab(&mut self.file, &mut self.live_lab)?;
+        Ok(())
+    }
+
     fn fresh_bench(&mut self) -> Result<(), Fail> {
         let serial = self
             .file
@@ -193,7 +1023,7 @@ impl FertilizerSession {
             .ok_or_else(|| "experiment ID overflow".to_string())?;
         let lab = fertilizer::fertilizer_lab(serial).map_err(reason)?;
         self.file.serial = serial;
-        self.file.experiment = Some(lab.record());
+        self.file.fertilizer = Some(lab.record());
         self.live_lab = Some(lab);
         Ok(())
     }
@@ -206,13 +1036,30 @@ impl FertilizerSession {
             .live_lab
             .as_mut()
             .ok_or_else(|| "no active laboratory".to_string())?;
-        let out = step(lab, op)?;
-        self.file.experiment = Some(lab.record());
+        let out = step(&self.file, lab, op)?;
+        self.file.fertilizer = Some(lab.record());
         Ok(out)
+    }
+
+    fn receive(
+        &mut self,
+        tag: &str,
+        lot: chemifacta_core::metallurgy::lot::Lot,
+    ) -> Result<String, Fail> {
+        let to = new_id(&self.file, tag);
+        execute_on(
+            &mut self.file,
+            &mut self.live_lab,
+            Operation::ReceiveLot {
+                to: to.clone(),
+                lot,
+            },
+        )?;
+        Ok(to)
     }
 }
 
-fn step(lab: &mut Lab, op: Operation) -> Result<Value, Fail> {
+fn step(file: &FertilizerFile, lab: &mut Lab, op: Operation) -> Result<Value, Fail> {
     let seconds = operation_seconds(&op);
     let result = lab.execute(op).map_err(classify)?;
     let view = result.player_view();
@@ -225,7 +1072,9 @@ fn step(lab: &mut Lab, op: Operation) -> Result<Value, Fail> {
                 "maximum_error": m.maximum_error, "resolution": m.resolution})
         })
         .collect();
-    let mut out = public_state(Some(lab));
+    let mut updated = file.clone();
+    updated.fertilizer = Some(lab.record());
+    let mut out = public_state(&updated, Some(lab));
     out["seconds"] = json!(seconds);
     out["measurements"] = json!(measurements);
     out["notices"] = json!(view.notices);
@@ -237,15 +1086,201 @@ fn step(lab: &mut Lab, op: Operation) -> Result<Value, Fail> {
 impl FertilizerSession {
     #[func]
     fn get_state(&self) -> VarDictionary {
-        dictionary(public_state(self.live_lab.as_ref()))
+        dictionary(public_state(&self.file, self.live_lab.as_ref()))
+    }
+
+    #[func]
+    fn open_bench(&mut self) -> VarDictionary {
+        respond(
+            self.ensure()
+                .map(|()| public_state(&self.file, self.live_lab.as_ref())),
+        )
     }
 
     #[func]
     fn new_bench(&mut self) -> VarDictionary {
         respond(
             self.fresh_bench()
-                .map(|()| public_state(self.live_lab.as_ref())),
+                .map(|()| public_state(&self.file, self.live_lab.as_ref())),
         )
+    }
+
+    /// RT1: carry out `steps_json` on a copy of the bench: `{"before", "stages"}`
+    /// for the research queue, or the first refusal. The bench itself is unchanged.
+    #[func]
+    fn work_now(&mut self, steps_json: GString) -> VarDictionary {
+        respond((|| {
+            self.ensure()?;
+            let steps = parse_steps(&steps_json.to_string())?;
+            let (before, stages) = work_on(self.file.clone(), &steps)?;
+            Ok(json!({"ok": true, "before": before, "stages": stages}))
+        })())
+    }
+
+    /// UI3: `work_now` off the main thread (`action` is `steps`, `args` the
+    /// steps' JSON). `poll_work` returns what `work_now` returns.
+    #[func]
+    fn start_work(&mut self, action: GString, args: VarArray, _days: i64) -> VarDictionary {
+        if self.work.is_some() {
+            return respond(Err(Fail::Other(
+                crate::translation::source("RUST_PROCESS_ERROR_BUSY").into(),
+            )));
+        }
+        let steps = (|| {
+            if action != "steps" {
+                return Err(Fail::Code("input"));
+            }
+            self.ensure()?;
+            let args = crate::background::Arguments::read(&args)?;
+            parse_steps(&args.text(0)?)
+        })();
+        let steps = match steps {
+            Ok(steps) => steps,
+            Err(e) => return respond(Err(e)),
+        };
+        let file = self.file.clone();
+        match Work::spawn("panel", move || work_on(file, &steps)) {
+            Ok(work) => {
+                self.work = Some(work);
+                dictionary(json!({"ok": true}))
+            }
+            Err(e) => respond(Err(Fail::Other(e))),
+        }
+    }
+
+    #[func]
+    fn poll_work(&mut self) -> VarDictionary {
+        let Some(work) = self.work.as_mut() else {
+            return respond(Err(Fail::Other(
+                crate::translation::source("RUST_PROCESS_ERROR_WORKER_MISSING").into(),
+            )));
+        };
+        match work.poll() {
+            None => dictionary(json!({"ok": true, "pending": true})),
+            Some(result) => {
+                self.work = None;
+                respond(result.map_err(Fail::Other).and_then(|r| r).map(
+                    |(before, stages)| json!({"ok": true, "before": before, "stages": stages}),
+                ))
+            }
+        }
+    }
+
+    /// `work_now` for an estimate, off the main thread.
+    #[func]
+    fn start_estimate(&mut self, steps_json: GString) -> VarDictionary {
+        let steps = match self
+            .ensure()
+            .and_then(|()| parse_steps(&steps_json.to_string()))
+        {
+            Ok(steps) => steps,
+            Err(e) => return respond(Err(e)),
+        };
+        let file = self.file.clone();
+        match Work::spawn("estimate", move || work_on(file, &steps)) {
+            Ok(work) => dictionary(json!({"ok": true, "ticket": self.estimates.insert(work)})),
+            Err(e) => respond(Err(Fail::Other(e))),
+        }
+    }
+
+    #[func]
+    fn poll_estimate(&mut self, ticket: i64) -> VarDictionary {
+        match self.estimates.poll(ticket) {
+            None => dictionary(json!({"ok": true, "pending": true})),
+            Some(result) => {
+                respond(result.map_err(Fail::Other).and_then(|r| r).map(
+                    |(before, stages)| json!({"ok": true, "before": before, "stages": stages}),
+                ))
+            }
+        }
+    }
+
+    #[func]
+    fn discard_estimate(&mut self, ticket: i64) {
+        self.estimates.discard(ticket);
+    }
+
+    /// 「調査の試料を受け取る」: survey `survey_id` of `world` onto the bench.
+    #[func]
+    fn receive_survey_sample(
+        &mut self,
+        mut world: Gd<crate::world_session::WorldSession>,
+        survey_id: i64,
+    ) -> VarDictionary {
+        respond((|| {
+            let id = u64::try_from(survey_id).map_err(|_| Fail::Code("not_reported"))?;
+            let lot = world.bind().bench_sample_lot(id).map_err(Fail::Code)?;
+            self.ensure()?;
+            let to = self.receive("field", lot)?;
+            world.bind_mut().mark_sample_transferred(id)?;
+            let mut out = public_state(&self.file, self.live_lab.as_ref());
+            out["lot"] = json!(to);
+            Ok(out)
+        })())
+    }
+
+    /// `grams` of the warehouse lot `key` of region `region` onto the bench.
+    #[func]
+    fn receive_warehouse_lot(
+        &mut self,
+        mut economy: Gd<crate::economy_session::EconomySession>,
+        world: Gd<crate::world_session::WorldSession>,
+        region: i64,
+        key: GString,
+        grams: f64,
+    ) -> VarDictionary {
+        respond((|| {
+            if !(grams.is_finite() && grams > 0.0 && grams < 1e9) {
+                return Err(Fail::Code("input"));
+            }
+            self.ensure()?;
+            let micrograms = (grams * 1e6).round() as u128;
+            let to = new_id(&self.file, "received");
+            let (file, live_lab) = (&mut self.file, &mut self.live_lab);
+            let mut refused = None;
+            let issued = economy.bind_mut().issue_warehouse_lot(
+                world,
+                region,
+                &key.to_string(),
+                micrograms,
+                |lot| match execute_on(
+                    file,
+                    live_lab,
+                    Operation::ReceiveLot {
+                        to: to.clone(),
+                        lot,
+                    },
+                ) {
+                    Ok(()) => Ok(()),
+                    Err(e) => {
+                        refused = Some(e);
+                        Err("bench refused the lot".into())
+                    }
+                },
+            );
+            if let Some(e) = refused {
+                return Err(e);
+            }
+            issued.map_err(|m| {
+                if m.contains("exceeds") || m.contains("no such") {
+                    Fail::Code("short")
+                } else {
+                    Fail::Other(m)
+                }
+            })?;
+            let mut out = public_state(&self.file, self.live_lab.as_ref());
+            out["lot"] = json!(to);
+            Ok(out)
+        })())
+    }
+
+    #[func]
+    fn set_claim(&mut self, id: i64) -> VarDictionary {
+        respond((|| {
+            let id = u64::try_from(id).map_err(|_| Fail::Code("input"))?;
+            self.file.claim = (id > 0).then_some(id);
+            Ok(public_state(&self.file, self.live_lab.as_ref()))
+        })())
     }
 
     #[func]
@@ -384,8 +1419,8 @@ impl FertilizerSession {
         acid_h_mol: f64,
     ) -> VarDictionary {
         respond((|| {
-            let mode = extraction_mode(&mode_code.to_string(), acid_h_mol)
-                .ok_or(Fail::Code("unknown_mode"))?;
+            let mode =
+                extraction_mode(&mode_code.to_string(), acid_h_mol).ok_or(Fail::Code("input"))?;
             self.step(Operation::ExtractPhosphorus {
                 sample: sample.to_string(),
                 sample_kg: sample_grams * 1e-3,
@@ -468,7 +1503,11 @@ impl FertilizerSession {
     }
 
     #[func]
-    fn restore_json(&mut self, input: GString) -> VarDictionary {
+    fn restore_json(
+        &mut self,
+        input: GString,
+        _notebook: Gd<crate::notebook_session::NotebookSession>,
+    ) -> VarDictionary {
         respond(self.restore(&input.to_string()))
     }
 }
@@ -476,9 +1515,11 @@ impl FertilizerSession {
 impl FertilizerSession {
     fn restore(&mut self, input: &str) -> Result<Value, Fail> {
         let (file, lab) = restore(input)?;
+        self.work = None;
+        self.estimates = Tickets::default();
         self.live_lab = lab;
         self.file = file;
-        Ok(public_state(self.live_lab.as_ref()))
+        Ok(public_state(&self.file, self.live_lab.as_ref()))
     }
 }
 
@@ -491,7 +1532,7 @@ fn restore(input: &str) -> Result<(FertilizerFile, Option<Lab>), Fail> {
         return Err("invalid fertilizer archive".to_string().into());
     }
     let lab = file
-        .experiment
+        .fertilizer
         .as_ref()
         .map(Lab::replay)
         .transpose()
@@ -506,7 +1547,7 @@ fn respond(value: Result<Value, Fail>) -> VarDictionary {
             "code": code,
             "message": crate::translation::source("RUST_COMMON_ERROR_INPUT")}})),
         Err(Fail::Other(error)) => {
-            godot_warn!("ACID2b diagnostic: {error}");
+            godot_warn!("ACID2c diagnostic: {error}");
             dictionary(json!({"ok": false, "error": {"kind": "Fertilizer",
                 "message": crate::translation::source("RUST_COMMON_ERROR_INPUT")}}))
         }
@@ -521,13 +1562,13 @@ fn dictionary(value: Value) -> VarDictionary {
 mod tests {
     use super::*;
 
-    fn run(lab: &mut Lab, op: Operation) -> Value {
-        step(lab, op).unwrap()
+    fn run(file: &FertilizerFile, lab: &mut Lab, op: Operation) -> Value {
+        step(file, lab, op).unwrap()
     }
 
-    fn code(lab: &mut Lab, op: Operation) -> &'static str {
+    fn code(file: &FertilizerFile, lab: &mut Lab, op: Operation) -> &'static str {
         let before = lab.state().clone();
-        match step(lab, op) {
+        match step(file, lab, op) {
             Err(Fail::Code(c)) => {
                 assert_eq!(lab.state(), &before, "a refusal leaves the bench unchanged");
                 c
@@ -540,10 +1581,12 @@ mod tests {
     #[test]
     fn public_state_holds_no_composition_codes_refusals_and_restores() {
         let mut lab = fertilizer::fertilizer_lab(11).unwrap();
+        let file = FertilizerFile::default();
 
         // Out-of-range generator temperature -> refusal code, bench unchanged.
         assert_eq!(
             code(
+                &file,
                 &mut lab,
                 Operation::GenerateHclGas {
                     salt: fertilizer::SALT.into(),
@@ -563,6 +1606,7 @@ mod tests {
 
         // Run valid HCl generation and absorption.
         run(
+            &file,
             &mut lab,
             Operation::GenerateHclGas {
                 salt: fertilizer::SALT.into(),
@@ -578,6 +1622,7 @@ mod tests {
             },
         );
         let abs_out = run(
+            &file,
             &mut lab,
             Operation::AbsorbHclGas {
                 gas: fertilizer::HCL_GAS.into(),
@@ -604,6 +1649,7 @@ mod tests {
         // Superphosphate mixing and curing refusal vs success.
         assert_eq!(
             code(
+                &file,
                 &mut lab,
                 Operation::MixSuperphosphate {
                     phosphate: fertilizer::SALT.into(),
@@ -616,6 +1662,7 @@ mod tests {
             "not_phosphate_feed"
         );
         run(
+            &file,
             &mut lab,
             Operation::MixSuperphosphate {
                 phosphate: fertilizer::FL_PHOSPHATE_ROCK.into(),
@@ -627,6 +1674,7 @@ mod tests {
         );
         assert_eq!(
             code(
+                &file,
                 &mut lab,
                 Operation::CureSuperphosphate {
                     lot: fertilizer::SUPERPHOSPHATE.into(),
@@ -636,6 +1684,7 @@ mod tests {
             "curing_days"
         );
         run(
+            &file,
             &mut lab,
             Operation::CureSuperphosphate {
                 lot: fertilizer::SUPERPHOSPHATE.into(),
@@ -645,6 +1694,7 @@ mod tests {
 
         // Gravimetric phosphorus analysis and ignition temperature check.
         run(
+            &file,
             &mut lab,
             Operation::ExtractPhosphorus {
                 sample: fertilizer::SUPERPHOSPHATE.into(),
@@ -654,6 +1704,7 @@ mod tests {
             },
         );
         run(
+            &file,
             &mut lab,
             Operation::PrecipitatePhosphorus {
                 extract: fertilizer::EXTRACT.into(),
@@ -664,6 +1715,7 @@ mod tests {
         );
         assert_eq!(
             code(
+                &file,
                 &mut lab,
                 Operation::IgnitePyrophosphate {
                     precipitate: fertilizer::PRECIPITATE.into(),
@@ -674,6 +1726,7 @@ mod tests {
             "ignition_temperature"
         );
         run(
+            &file,
             &mut lab,
             Operation::IgnitePyrophosphate {
                 precipitate: fertilizer::PRECIPITATE.into(),
@@ -685,10 +1738,83 @@ mod tests {
         // Archive round-trip and replay verification.
         let file = FertilizerFile {
             serial: 1,
-            experiment: Some(lab.record()),
+            fertilizer: Some(lab.record()),
+            claim: Some(3),
         };
         let encoded = serde_json::to_string(&file).unwrap();
-        let (_, restored) = restore(&encoded).unwrap();
+        let (decoded, restored) = restore(&encoded).unwrap();
+        assert_eq!(decoded.claim, Some(3));
         assert_eq!(restored.unwrap().state(), lab.state());
+    }
+
+    #[test]
+    fn draft_work_steps_run_all_four_tabs_and_restore() {
+        let mut file = FertilizerFile::default();
+        let mut live = None;
+        ensure_lab(&mut file, &mut live).unwrap();
+        let draft = serde_json::to_string(&vec![
+            Step::GenerateHcl {
+                salt: fertilizer::SALT.into(),
+                salt_grams: 120.0,
+                acid: fertilizer::STRONG_ACID.into(),
+                acid_grams: 130.0,
+                temperature_c: 550.0,
+            },
+            Step::AbsorbHcl {
+                absorbent: fertilizer::WATER.into(),
+                water_grams: 200.0,
+                inlet_temperature_c: 20.0,
+                contact_ntu: 5.0,
+            },
+            Step::TitrateAcid {
+                lot: "auto:hcl".into(),
+                grams: 5.0,
+            },
+            Step::MixSuperphosphate {
+                phosphate: fertilizer::FL_PHOSPHATE_ROCK.into(),
+                phosphate_grams: 250.0,
+                acid: fertilizer::CHAMBER_ACID.into(),
+                acid_grams: 250.0,
+            },
+            Step::CureSuperphosphate { days: 14.0 },
+            Step::Observe {
+                lot: "auto:superphosphate".into(),
+            },
+            Step::ExtractPhosphorus {
+                sample: "auto:superphosphate".into(),
+                sample_grams: 10.0,
+                mode: "citrate".into(),
+            },
+            Step::PrecipitatePhosphorus,
+            Step::IgnitePyrophosphate {
+                temperature_c: 700.0,
+            },
+            Step::CalculatePhosphorus,
+            Step::CrystallizeAmmoniumSulfate {
+                liquor: fertilizer::AMMONIA_LIQUOR.into(),
+                liquor_grams: 800.0,
+                acid: fertilizer::CHAMBER_ACID.into(),
+                acid_grams: 95.0,
+                evaporate_percent: 90.0,
+                temperature_c: 20.0,
+            },
+            Step::CombineAmmonia {
+                into: fertilizer::AMMONIA_LIQUOR.into(),
+                grams: 20.0,
+            },
+        ])
+        .unwrap();
+        let steps = parse_steps(&draft).unwrap();
+        let (_, stages) = work_on(file, &steps).unwrap();
+        assert_eq!(stages.len(), steps.len());
+        let (final_file, final_lab) = restore(stages.last().unwrap()).unwrap();
+        let view = public_state(&final_file, final_lab.as_ref());
+        assert!(
+            view["bench"]["phosphorus"]["p2o5_percent"]
+                .as_f64()
+                .unwrap()
+                > 15.0
+        );
+        assert!(view["bench"]["titration"]["hcl_percent"].as_f64().unwrap() > 15.0);
     }
 }
