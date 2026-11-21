@@ -76,6 +76,8 @@ var iron_ambient_c := 25.0
 var iron_limits: Dictionary = {}
 ## MET1d-3.1: 「この場所に高炉を建てる」 (the map's 「施設を建てる」).
 var iron_build_button: Button
+## CER1d.1: 「この場所にガラス工房を建てる」「この場所に石灰窯を建てる」.
+var kiln_build_button: Button
 var _iron_ticket := -1
 ## CER1d: 「ガラス」「石灰」: the left column's 「窯：るつぼ窯」/「窯：蓄熱式」 (glass).
 var kiln_controls: VBoxContainer
@@ -571,6 +573,9 @@ func _sync_route() -> void:
 	if soda_controls != null: soda_controls.visible = not special
 	if build_button != null: build_button.visible = not (iron or kiln)
 	if iron_build_button != null: iron_build_button.visible = iron
+	if kiln_build_button != null:
+		kiln_build_button.visible = kiln
+		kiln_build_button.text = tr("location_study.build_details.glass_button") if str(View.value(route)) == "glass" else tr("location_study.build_details.lime_button")
 	if stage_row != null:
 		for key in stage_buttons: stage_buttons[key].visible = not (lead or sw)
 	if route_filter != null: route_filter.visible = not special
@@ -651,6 +656,9 @@ func _build_details(parent: Node) -> void:
 	iron_build_button = View.button(rows, tr("location_study.build_details.iron_button"), request_iron_build)
 	iron_build_button.name = "LocationIronBuild"
 	iron_build_button.visible = false
+	kiln_build_button = View.button(rows, tr("location_study.build_details.glass_button"), request_kiln_build)
+	kiln_build_button.name = "LocationKilnBuild"
+	kiln_build_button.visible = false
 	build_button.name = "BuildRegionalFactory"
 	build_button.visible = SandboxWorkspace.active
 	build_button.theme_type_variation = "AccentButton"
@@ -860,6 +868,7 @@ func _set_computing(on: bool) -> void:
 		status.text = tr("location_study.refresh.computing")
 	build_button.disabled = on or selected().is_empty()
 	if iron_build_button != null: iron_build_button.disabled = on or selected().is_empty()
+	if kiln_build_button != null: kiln_build_button.disabled = on or selected().is_empty()
 
 func _accept_comparison(next: Dictionary, started: int) -> void:
 	if not next.get("ok",false):
@@ -952,6 +961,22 @@ func request_iron_build() -> Dictionary:
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
 	return request
 
+## CER1d.1 (design 「CER1d の文言」4): as the blast furnace's, the map's
+## 「施設を建てる」 on the chosen point with 「ガラス工房」 or 「石灰窯」 and the
+## fuel of this comparison's estimate there (its batch and size are the
+## form's defaults, as the comparison's; a glassworks is built with the
+## crucible furnace and retrofitted on its details).
+func request_kiln_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not kiln_mode(): return {}
+	var kind := "glassworks" if str(View.value(route)) == "glass" else "lime_kiln"
+	var request := {"kind": kind}
+	if str(item.get("fuel", "")) != "": request["fuel"] = str(item.fuel)
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
 ## MET1d-3: start the iron comparison off the main thread (UI3). The
 ## laboratory's carbonized woods count as analysed fuel.
 func _start_iron(started: int) -> void:
@@ -1023,6 +1048,13 @@ func _accept_iron(compared: Dictionary, started: int) -> void:
 	print("location_study: iron comparison computed in %d ms (%d of %d sites)" % [Time.get_ticks_msec() - started, costed, stage.candidates.size()])
 
 ## MET1d-3: a stage of the iron comparison as this screen's stage.
+## CER1d.1: 「ガラスの費用は、砂を分析するまで見積もれません。」 or
+## 「石灰の費用は、石灰石を分析するまで見積もれません。」.
+static func kiln_unestimated_text(item: Dictionary) -> String:
+	var key := "location_study.kiln.unestimated_glass" if str(item.get("route", "")) == "glass" else "location_study.kiln.unestimated_lime"
+	return str(TranslationServer.translate(key))
+
+
 static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dictionary:
 	var candidates := []
 	var best: Variant = null
@@ -1035,6 +1067,8 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 			item["total_cost_per_t"] = float(site.total_cost_per_t)
 			item["iron_groups"] = site.get("iron_groups", {})
 			item["slag_t_per_t"] = float(site.get("slag_t_per_t", 0.0))
+			# CER1d.1: the kiln's cheapest fuel there (its build request).
+			if site.has("fuel"): item["fuel"] = str(site.fuel)
 			var flows := []
 			for leg: Dictionary in site.get("transport", []):
 				# CER1d: the product's haul to the city is an outgoing leg.
@@ -1082,6 +1116,7 @@ func _render_stage() -> void:
 	var item := selected()
 	build_button.disabled = item.is_empty() or computing
 	iron_build_button.disabled = item.is_empty() or computing
+	kiln_build_button.disabled = item.is_empty() or computing
 	_render_intakes(item)
 	_render_investment(_intake_quote)
 	_render_recovery_note(stage, item)
@@ -1111,9 +1146,9 @@ func _render_stage() -> void:
 			# CH1c-2: a lead chamber without a recorded conversion; SALT1c: saltworks without analysed brine.
 			if lead: legend.text = lead_prediction_text(stage.get("prediction", {}))
 			elif sw: legend.text = tr("RUST_INDUSTRY_SALTWORKS_BRINE_UNESTIMATED")
-			# MET1d-3: the ore or the fuel not analysed (CER1d: TODO, a text
-			# for glass and lime; the 「？」 alone for now).
-			elif iron: legend.text = "" if bool(stage.get("kiln", false)) else tr("location_study.iron.unestimated")
+			# MET1d-3: the ore or the fuel not analysed; CER1d.1: the sand
+			# (glass) or the limestone (lime).
+			elif iron: legend.text = kiln_unestimated_text(item) if bool(stage.get("kiln", false)) else tr("location_study.iron.unestimated")
 			else: legend.text = _unestimated_legend(stage, tr("location_study.render_stage.legend_unestimated"))
 		return
 	selected_title.text = tr("location_study.render_stage.selected_title_text_3") % [int(item.id),_route_name(item),tr("location_study.render_stage.text") if int(item.id)==_best_id(stage) else "",float(item.x_m)/1000,float(item.z_m)/1000]
@@ -1153,9 +1188,11 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 	var lead := bool(stage.get("lead", false))
 	var sw := bool(stage.get("saltworks", false))
 	if bool(stage.get("iron", false)):
-		# MET1d-3: why there is no cost, or what the estimate assumes (CER1d:
-		# TODO, the glass and lime notes are not decided; none shown).
-		if not item.is_empty() and not bool(stage.get("kiln", false)):
+		# MET1d-3: why there is no cost, or what the estimate assumes;
+		# CER1d.1: the glass and lime comparisons' texts.
+		if not item.is_empty() and bool(stage.get("kiln", false)):
+			recovery_note.text = kiln_unestimated_text(item) if item.get("unestimated", false) else tr("location_study.kiln.quartz_note")
+		elif not item.is_empty():
 			recovery_note.text = tr("location_study.iron.unestimated") if item.get("unestimated", false) else tr("location_study.iron.quartz_note")
 		recovery_note.visible = not recovery_note.text.is_empty()
 		return

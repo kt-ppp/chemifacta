@@ -537,6 +537,10 @@ pub struct KilnRecord {
     pub product_kg: f64,
     /// Share of the set charge that went in (1: the whole).
     pub charge_share: f64,
+    /// CER1d.1: the fuel could not heat the whole charge (the share was cut
+    /// by the heat, not by the batch's materials).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub heat_short: bool,
     /// Glass: the furnace and the grade code (`colour/stones/bubbles`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub furnace: Option<chemifacta_core::kiln::GlassFurnace>,

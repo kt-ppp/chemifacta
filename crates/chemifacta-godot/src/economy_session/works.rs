@@ -271,6 +271,8 @@ fn record_view(w: &Works) -> Value {
             "fuel_t_per_t": if k.product_kg > 0.0 { json!(k.fuel_kg / k.product_kg) } else { Value::Null },
             "product_t": k.product_kg / 1000.0,
             "charge_share": k.charge_share,
+            // CER1d.1: 「窯の熱が足りず、生産が落ちています。」
+            "heat_short": k.heat_short,
             "furnace": k.furnace.map(|f| f.code()),
             "color": k.grade.as_deref().and_then(|g| g.split('/').next()),
         })),
@@ -1517,6 +1519,33 @@ mod tests {
         assert_eq!(v["kind"], "lime_kiln");
         assert_eq!(v["lime_fuel"], "coal");
         assert_eq!(v["reason"], "no_limestone");
+        // CER1d.1: a fuel-short day's flag (「窯の熱が足りず…」).
+        let mut short = runtime.works()[&kiln].clone();
+        short.last = Some(chemifacta_economy::regional::works::WorksRecord {
+            day: 1,
+            input_kg: 600.0,
+            outputs_kg: [("quicklime".to_owned(), 340.0)].into_iter().collect(),
+            gas_m3: None,
+            heating_gas_m3: None,
+            furnace: None,
+            kiln: Some(chemifacta_economy::regional::works::KilnRecord {
+                fuel: KilnFuel::Coal,
+                fuel_kg: 900.0,
+                product_kg: 340.0,
+                charge_share: 0.15,
+                heat_short: true,
+                furnace: None,
+                grade: None,
+                process_j: 1.0e9,
+                wall_j: 2.0e10,
+                exit_k: 573.15,
+            }),
+            haul_silver: 0,
+            wages_silver: 0,
+        });
+        let s = works_view(&short, &runtime, &region, settings);
+        assert_eq!(s["last"]["kiln"]["heat_short"], true);
+        assert_eq!(s["last"]["kiln"]["charge_share"], 0.15);
         for text in [v.to_string(), q.to_string()] {
             assert!(!text.contains("mol") && !text.contains("element") && !text.contains("SiO2"));
         }

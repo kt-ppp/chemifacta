@@ -400,6 +400,13 @@ func sell_ware(ware: String) -> Dictionary:
 	if not quote.get("ok", false):
 		status.text = WorksPanel.error_text(quote)
 		return quote
+	ware_sale_dialog(ware, quote)
+	return quote
+
+
+## CER1d: the sale's confirmation for a quote of 「ガラス」 or 「生石灰」 (its
+## 「品位の係数」 line for glass), opened over the inventory.
+func ware_sale_dialog(ware: String, quote: Dictionary) -> ConfirmationDialog:
 	var item := "glass" if ware == "glass" else "quicklime"
 	var dialog := ConfirmationDialog.new()
 	dialog.name = "WareSaleConfirmation"
@@ -437,7 +444,7 @@ func sell_ware(ware: String) -> Dictionary:
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
 	dialog.popup_centered(Vector2i(640, 220))
-	return quote
+	return dialog
 
 
 ## MET1d-2 「市場で売る」 of the region's pig iron (all of it, by weight):

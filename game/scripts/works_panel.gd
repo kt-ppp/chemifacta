@@ -29,7 +29,7 @@ const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal"
 const KILN_FUELS := ["coal", "charcoal", "wood"]
 const KILN_FUEL_KEYS := {"coal": "works.kiln_fuel.coal", "charcoal": "works.item.charcoal", "wood": "works.item.wood"}
 const BATCH_PARTS := [["sand", "works.glass.sand", 0.62], ["soda_ash", "works.glass.soda_ash", 0.19], ["limestone", "works.glass.limestone", 0.19], ["cullet", "works.glass.cullet", 0.0]]
-const GLASS_COLOR_KEYS := {"colorless": "lab_bench.color_names.colorless", "pale_green": "lab_bench.color_names.pale_green", "green": "lab_bench.color_names.green", "dark_green": "lab_bench.color_names.green"}
+const GLASS_COLOR_KEYS := {"colorless": "lab_bench.color_names.colorless", "pale_green": "lab_bench.color_names.pale_green", "green": "lab_bench.color_names.green", "dark_green": "ceramics_panel.glass.color.dark_green"}
 ## CER1d: the glassworks' reasons (MutedLabel; 「溶けきりません」 a WarningLabel).
 const KILN_REASON_KEYS := {"no_sand": "works.reason.no_sand", "no_soda_ash": "works.reason.no_soda_ash"}
 ## MET1d-2: the furnace's fuels (their warehouse item names) and form defaults.
@@ -412,7 +412,17 @@ func requote() -> void:
 ## location comparison's fuel, limestone and blast (a hot blast with its
 ## stove), then estimate.
 func apply_request(request: Dictionary) -> void:
-	View.choose(kind_choice, str(request.get("kind", "blast_furnace")))
+	var kind := str(request.get("kind", "blast_furnace"))
+	# CER1d.1 (design 「CER1d の文言」4): 「ガラス工房」 or 「石灰窯」 with the
+	# comparison's fuel; the batch and the size keep the form's defaults.
+	if kind in ["glassworks", "lime_kiln"]:
+		View.choose(kind_choice, kind)
+		var inputs: Dictionary = glass if kind == "glassworks" else lime
+		if request.has("fuel") and str(request.fuel) in KILN_FUELS: View.choose(inputs.fuel, str(request.fuel))
+		_render()
+		requote()
+		return
+	View.choose(kind_choice, kind)
 	View.choose(furnace.fuel, str(request.get("fuel", "coke")))
 	(furnace.limestone as SpinBox).set_value_no_signal(float(request.get("limestone_t_per_t", LIMESTONE_DEFAULT)))
 	var stove := bool(request.get("stove", false))
@@ -541,6 +551,11 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 			lines.append([str(TranslationServer.translate("works.furnace.slag_out_of_range")), "MutedLabel"])
 		if bool(f.get("heat_short", false)):
 			lines.append([str(TranslationServer.translate("works.furnace.heat_short")), "MutedLabel"])
+	# CER1d.1: a kiln whose fuel heated only part of its charge (no fuel at
+	# all keeps 「倉庫に燃料がないため…」).
+	var k: Variant = (last as Dictionary).get("kiln") if last is Dictionary else null
+	if code == "running" and k is Dictionary and bool(k.get("heat_short", false)):
+		lines.append([str(TranslationServer.translate("works.kiln.heat_short")), "MutedLabel"])
 	return lines
 
 
@@ -696,7 +711,7 @@ static func confirm_regenerative(parent: Node, id: int, silver: int, region: int
 	dialog.dialog_autowrap = true
 	dialog.max_size = Vector2i(760, 480)
 	dialog.dialog_text = str(TranslationServer.translate("works.glass.regenerative_confirm")) % Bar.grouped(str(silver))
-	dialog.get_ok_button().text = str(TranslationServer.translate("works.glass.regenerative_button")) % Bar.grouped(str(silver))
+	dialog.get_ok_button().text = str(TranslationServer.translate("works.glass.regenerative_ok"))
 	dialog.get_cancel_button().text = str(TranslationServer.translate("mine.panel.cancel"))
 	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
 	dialog.confirmed.connect(func():

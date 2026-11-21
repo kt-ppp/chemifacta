@@ -190,6 +190,12 @@ fn a_lime_kiln_burns_limestone_by_its_heat_balance() {
     // Whole stone burned: quicklime of the stone's CaO and quartz.
     assert!((last.input_kg - 3000.0).abs() < 1e-6, "{}", last.input_kg);
     assert!(
+        (k.charge_share - 1.0).abs() < 1e-12 && !k.heat_short,
+        "enough coal: no heat short {} {}",
+        k.charge_share,
+        k.heat_short
+    );
+    assert!(
         k.product_kg > 1500.0 && k.product_kg < 1900.0,
         "{}",
         k.product_kg
@@ -804,4 +810,68 @@ fn a_saltworks_on_a_lake_with_a_kilns_so2_goes_on() {
     // is not established here (docs/process/CER1d.md 9 章).
     println!("saltworks: up to {seen} ug of SO2(aq) in its brine port");
     assert!(world.region(1).unwrap().industry().factories()[&works].produced_days > 20);
+}
+
+/// CER1d.1 (design 「CER1d の文言」5): a lime kiln whose coal covers its wall
+/// loss but not its whole charge burns part of it and records the heat
+/// short (「窯の熱が足りず、生産が落ちています。」); with enough coal it does not.
+#[test]
+fn a_lime_kiln_short_of_coal_burns_part_of_its_charge() {
+    let mut world = planet(&[2]);
+    let lime = world
+        .build_mine(2, deposit(&world, 2, Mineral::Limestone), 20_000_000)
+        .unwrap();
+    let coal = world
+        .build_mine(2, deposit(&world, 2, Mineral::Coal), 1_800_000)
+        .unwrap();
+    world
+        .with_region(2, |_, industry, _| {
+            industry.set_mine_output(lime, MineOutput::Lots)?;
+            industry.set_mine_output(coal, MineOutput::Lots)?;
+            Ok(())
+        })
+        .unwrap();
+    let at = deposit_point(&world, 2, Mineral::Limestone);
+    let kiln = world
+        .build_kiln_works(
+            2,
+            WorksKind::LimeKiln,
+            at,
+            10_000_000,
+            None,
+            None,
+            Some(KilnForm::Lime(KilnFuel::Coal)),
+        )
+        .unwrap();
+    let mut short_days = 0;
+    let mut full_days = 0;
+    for _ in 0..12 {
+        move_yards(&mut world, 2, &[lime, coal]);
+        world.advance_day().unwrap();
+        audits(&world);
+        if let Some(record) = works_of(&world, 2, kiln).last
+            && let Some(k) = record.kiln
+            && record.day + 1 == world.economy().day()
+        {
+            println!(
+                "day {}: share {:.3} heat_short {} quicklime {:.0} kg",
+                record.day, k.charge_share, k.heat_short, k.product_kg
+            );
+            if k.heat_short {
+                assert!(k.charge_share > 0.0 && k.charge_share < 1.0);
+                assert!(k.product_kg > 0.0);
+                short_days += 1;
+            } else {
+                full_days += 1;
+            }
+        }
+    }
+    assert!(short_days > 0, "the coal heats only part of the charge");
+    assert_eq!(
+        full_days, 0,
+        "1.8 t of coal a day never heats 10 t of stone"
+    );
+    // The flag is saved only when set (old records read without it).
+    let saved = serde_json::to_string(&works_of(&world, 2, kiln).last.unwrap()).unwrap();
+    assert!(saved.contains("\"heat_short\":true"), "{saved}");
 }

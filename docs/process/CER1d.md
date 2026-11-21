@@ -164,9 +164,9 @@
 | 採掘所 | 川砂の採掘所は「採掘したものの扱い」を出さない（ロットだけ）。注記「砂は採掘所で洗って、粘土の細かい粒を除いています（暫定）。洗いの水は数えていません。」 |
 | 立地の比較 | 「製法」に「ガラス」「石灰」（砂場だけ）。上の注記の単位「ガラス 1 t あたり」「生石灰 1 t あたり」。左の欄「窯：るつぼ窯」（研究前）・「窯：蓄熱式」（研究後）、ガラスのときだけ。内訳は製鉄と同じ 7 行（処分は 0）、調達の行に入力と製品（都市まで）。取水口と投資の行は出さない |
 
-撮影（`docs/godot/screenshots/`、撮影つきの W3）：`cer1d-build-glassworks.png`、`cer1d-build-lime.png`、`cer1d-map.png`（◎ ▽ と凡例）、`cer1d-lime-kiln.png`、`cer1d-warehouse.png`、`cer1d-lime-sale.png`、`cer1d-glassworks.png`（改造の釦と注記）、`cer1d-regenerative.png`（確認）、`cer1d-location-lime.png`、`cer1d-location-glass.png`。撮った画面を見て直したこと：「ガラス」の比較で右の欄に取水口の見出しとデータの誤りの文が出ていた（製鉄と同じく取水口・投資の行を出さないようにした）。文字の切れ・重なりはない（地図の ▽ が報告の札に一部重なるのは既存の札の置き方）。
+撮影（`docs/godot/`、撮影つきの W3。CER1d.1 で `docs/godot/screenshots/` から移し、撮り直した。11 章）：`cer1d-build-glassworks.png`、`cer1d-build-lime.png`、`cer1d-map.png`（◎ ▽ と凡例）、`cer1d-lime-kiln.png`、`cer1d-warehouse.png`、`cer1d-lime-sale.png`、`cer1d-glassworks.png`（改造の釦と注記）、`cer1d-regenerative.png`（確認）、`cer1d-location-lime.png`、`cer1d-location-glass.png`。撮った画面を見て直したこと：「ガラス」の比較で右の欄に取水口の見出しとデータの誤りの文が出ていた（製鉄と同じく取水口・投資の行を出さないようにした）。文字の切れ・重なりはない（地図の ▽ が報告の札に一部重なるのは既存の札の置き方）。
 
-### 6.1 文言の TODO（コーディネーターが決める）
+### 6.1 文言の TODO（CER1d.1 で決まり、実装した：11 章）
 
 1. ガラスの色「濃い緑」の名前：既存の色の名前に無いので、いまは「緑色」を出している（世界の川砂には鉄が無く、いまは無色しか出ない）。
 2. 「施設を建てる」の説明（MutedLabel）は「伐採所・炭焼き窯・コークス炉・高炉を建てます。…」のまま。ガラス工房・石灰窯を含む文が要る。
@@ -220,7 +220,8 @@
 
 ## 10. 残り
 
-- 6.1 の文言の TODO。
+- 世界の川砂に鉄を含める（いまはガラスが無色だけ。「濃い緑」などはまだ出ない）。
+- 石灰窯の通風・燃料の違い（3 章：強制通風・発生炉ガスの 2〜3 割の差がこのモデルでは出ない）。
 - **SO2(aq) の熱化学**（質問 3 の案 C）：ソーダの工程の高温の熱化学に出典つきで入れれば、上流へ戻さず工程で扱える。塩田（かん水を丸ごと取る港）は、この試験の範囲では SO2 が届かず、SO2(aq) を工程が扱えるかは確かめていない（取水の規則は生のかん水の港だけに入れた）。
 - 窯の熱：配合・融液・石灰の顕熱と融解熱（ガラスと液体の熱容量の許諾の確かな値が要る）、蓄熱室の出口・石灰窯の上の温度の出典、通風と過剰空気、間欠の窯の再加熱、発生炉ガス。
 - 成形の判定（粘度のある組成だけ）と割れ・失透を工房に入れること。カリ・硫酸塩のガラス。燃料の灰がガラス・石灰に入ること。
@@ -229,3 +230,55 @@
 - 大きな蓄熱式の窯（ガラス 12 t/日より大きい）の rank：CER1a 7 の「石炭の港から砂の産地へ」の入れ替わりが起きるか（5.4）。
 - 立地の比較：ソーダ灰を他の地域のソーダ工場から運ぶ費用（いまは都市の基準価格）、森林の持続できる伐採量。
 - ガラスと石灰の需要の地域の倍率、用途の容量 H（ECON1a 決定 4）。
+
+## 11. CER1d.1 — 文言の TODO 6 件（2026-11-22）
+
+コーディネーターの決定は [CER1 設計](../design/cer1-ceramics.md) の末尾「CER1d の文言」。同じブランチで main（`9d79deb`、CER1c の窯業の実験の画面を含む）を取り込んでから実装した。取り込みの衝突は `game/text/ja.csv` の末尾（両方が足した行。重なるキーはない）だけで、両方を残し、`ja.ja.translation` は Godot の取り込みで作り直した。
+
+| 項目 | 決定 | 実装 |
+|---|---|---|
+| 1 | 色の名前に「濃い緑」 | 施設の詳細の「ガラスの色：%s」で、濃い緑の色の名前に CER1c の窯業の実験の画面と同じキー（`ceramics_panel.glass.color.dark_green`「濃い緑」）を使う。無色・淡緑色・緑色は今のまま（`lab_bench.color_names`） |
+| 2 | 「施設を建てる」の説明 | `works.panel.description` を「選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。」に |
+| 3 | 立地の比較の見積もれない文と注記 | 見積もれない候補：「ガラスの費用は、砂を分析するまで見積もれません。」「石灰の費用は、石灰石を分析するまで見積もれません。」（製鉄と同じく、右の欄の合計の下と地図の下）。見積もった候補：注記「砂と石灰石は、調査で測った主な成分のほかを石英として計算しています。ソーダ灰は都市の基準の値段で数えています。」（ガラス・石灰の両方） |
+| 4 | 「この場所にガラス工房を建てる」「この場所に石灰窯を建てる」 | 高炉と同じ流れ：釦（`LocationKilnBuild`、製法で文が変わる）→ 地図の「施設を建てる」をその地点で開き、施設（ガラス工房・石灰窯）と、その候補の見積もりの燃料（石炭・木炭・木材）を選んだ状態で見積もる。配合と大きさは比較と同じ既定（配合 0.5 t/日・砂 0.62・ソーダ灰 0.19・石灰石 0.19、石灰石 4 t/日）。研究後（蓄熱式）の比較から押しても、建てるのはるつぼ窯で、改造は施設の詳細から（建設で蓄熱式を選ぶ入力は無い） |
+| 5 | 燃料が足りず装入が減った日 | 「窯の熱が足りず、生産が落ちています。」（MutedLabel、施設の状態の下）。窯の日の記録に `heat_short`（燃料の熱で装入を減らした日。原料の不足で減った日は立てない）を足した。立っているときだけ保存に書く（旧保存はそのまま読める）。燃料がまったく無い日は今の「倉庫に燃料がないため、止まっています。」 |
+| 6 | 改造の確認の OK の釦 | 「改造する」 |
+
+**新しい文のキー**（`game/text/ja.csv`）：`works.kiln.heat_short`、`works.glass.regenerative_ok`、`location_study.kiln.unestimated_glass`、`location_study.kiln.unestimated_lime`、`location_study.kiln.quartz_note`、`location_study.build_details.glass_button`、`location_study.build_details.lime_button`。変えた文：`works.panel.description`。
+
+**気づいたこと（文は決定のまま）**：
+
+- 石灰の比較の注記に、石灰で使わない砂とソーダ灰が出る（決定の 1 文をガラス・石灰の両方に出したため）。石灰だけの注記が要るなら文が要る。
+- ガラスの比較が見積もれないのは、砂だけでなく、石灰石か燃料を知らないときもある（`kiln_site.rs`：燃料・石灰石・砂のどれかが無いとき）。そのときも文は「砂を分析するまで」になる。
+
+**撮り直し**（`docs/godot/`、撮影つきの W3）：
+
+| 画面 | ファイル |
+|---|---|
+| 施設を建てる（説明・石灰窯・ガラス工房） | `cer1d-build-description.png`（新）、`cer1d-build-lime.png`、`cer1d-build-glassworks.png` |
+| 施設の詳細 | `cer1d-lime-kiln.png`、`cer1d-glassworks.png`、`cer1d-regenerative.png`（OK の釦「改造する」） |
+| 立地の比較 | `cer1d-location-lime.png`（「この場所に石灰窯を建てる」と注記）、`cer1d-location-lime-flows.png`（新：調達と出荷の線）、`cer1d-location-glass.png`（見積もれない文と「この場所にガラス工房を建てる」）、`cer1d-build-from-study.png`（新：釦から開いた地図の「施設を建てる」、石灰窯・木材） |
+| 売る窓 | `cer1d-lime-sale.png`（生石灰、実際の見積り）、`cer1d-glass-sale.png`（新：ガラス。丘陵には砂が無くガラスを作れないので、**試験の値で組んだ窓**で並びだけを確かめた：120 kg・17 銀/kg・品位の係数 0.85・運賃 35 銀）。窓を組む部分を `regional_inventory.gd` の `ware_sale_dialog` に分けた（中身は同じ） |
+| 地図・倉庫 | `cer1d-map.png`、`cer1d-warehouse.png` |
+
+撮った画面を見て、文字の切れ・重なりはない。説明の文は長くなり、「施設を建てる」の欄は下へ伸びる（欄はスクロールする）。
+
+**試験**（CER1d.1 で足したもの）：
+
+| 試験 | 確かめること |
+|---|---|
+| planet `cer1d_glassworks::a_lime_kiln_short_of_coal_burns_part_of_its_charge`（新） | 石炭 1.8 t/日で石灰石 10 t/日の石灰窯：壁の熱損失を払って装入の 7.5 % を焼き、毎日 `heat_short`、生石灰は出る。監査。保存に `heat_short` が書かれる |
+| planet `cer1d_glassworks::a_lime_kiln_burns_limestone_by_its_heat_balance`（追記） | 石炭が足りる日は装入の全部で `heat_short` なし |
+| godot `cer1d_glassworks_and_lime_kiln_views_are_numbers_and_codes`（追記） | 窯の日の表示に `heat_short` と装入の割合 |
+| Godot `w3`（追記） | 説明の文、燃料不足の行（立つ日だけ）、濃い緑の名前、改造の OK の釦、石灰の注記と釦、ガラスの見積もれない文（欄と地図の下）と釦、石灰の見積もれない文、釦から地図の「施設を建てる」（地点・石灰窯・比較の燃料、依頼は 1 回だけ）、ガラスの売る窓（文・品位の係数・運賃） |
+
+**全体の確認**（main を取り込んだ後）：
+
+| 確認 | 結果 |
+|---|---|
+| `tools/test-rust.sh` | 単体＋統合 1,086 成功・0 失敗・13 無視、文書 5 成功。この実行の後に足した試験だけの変更（planet の新しい試験 1 件と追記、godot の試験の追記）は、それぞれ絞って流して成功（planet `cer1d_glassworks::` 8 件、godot `cer1d` 1 件） |
+| `cargo clippy --workspace --all-targets -- -D warnings` | 警告なし |
+| `cargo fmt --all -- --check` | 差なし |
+| `python3 tools/check-ui-text.py` | UI TEXT PASS：2,635 キー、目録にない日本語 0 |
+| `python3 tools/check-ledger.py` | LEDGER PASS（台帳は変えていない） |
+| Godot（`tools/test-godot.sh --only`、拡張を作り直して） | check-ui-text、text（T1 TEXT PASS 2,635）、region（M10G 92）、location（M12UI 805）、sandbox（763、CER1c の窯業の実験の画面を含む）、sx1（77）、ops1（121）、mine1b（176）、w2（88）、w3（454、撮影つきの実行では 511）すべて PASS、スクリプトの誤り 0 |

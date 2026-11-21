@@ -2458,7 +2458,7 @@ saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
-works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉を建てます。炭焼き窯・コークス炉・高炉は、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
 works.name.logging_camp,伐採所
 works.name.charcoal_kiln,炭焼き窯
 works.name.coke_ovens,コークス炉
@@ -2749,3 +2749,10 @@ saved_text.ceramics.rationale_calcine,焼成の試験
 saved_text.ceramics.rationale_strength,強度の試験
 ceramics_panel.name.mortar,モルタル
 ceramics_panel.lime.front,壊した面にフェノールフタレインを吹くと、表面から %s mm は色が変わりません（炭酸化した部分）。
+works.kiln.heat_short,窯の熱が足りず、生産が落ちています。
+works.glass.regenerative_ok,改造する
+location_study.kiln.unestimated_glass,ガラスの費用は、砂を分析するまで見積もれません。
+location_study.kiln.unestimated_lime,石灰の費用は、石灰石を分析するまで見積もれません。
+location_study.kiln.quartz_note,砂と石灰石は、調査で測った主な成分のほかを石英として計算しています。ソーダ灰は都市の基準の値段で数えています。
+location_study.build_details.glass_button,この場所にガラス工房を建てる
+location_study.build_details.lime_button,この場所に石灰窯を建てる
