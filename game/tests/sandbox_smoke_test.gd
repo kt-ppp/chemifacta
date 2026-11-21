@@ -4,6 +4,7 @@ const SavedText = preload("res://scripts/saved_text.gd")
 const T = preload("res://tests/text_check.gd")
 const Archive = preload("res://scripts/workspace_archive.gd")
 const Fixture = preload("res://tests/challenge_fixture.gd")
+const BenchMenu = preload("res://tests/bench_menu.gd")
 ## MET1c: research_panel_work.gd (loaded at run time: it names the autoloads).
 var PanelWork: GDScript
 const SAVE := "user://s-test.json"
@@ -13,6 +14,8 @@ var sandbox: Node
 var workspace: Node
 ## RT1b-2: screenshots of research work, only when an output folder is given.
 var capture_dir := ""
+## UI4: the parts to run (empty = all).
+var only_parts: PackedStringArray = []
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -25,6 +28,9 @@ func check(condition: bool, message: String) -> void:
 
 func frames() -> void:
 	for index in range(5): await process_frame
+
+func part(name: String) -> bool:
+	return only_parts.is_empty() or only_parts.has(name)
 
 func capture(name: String) -> void:
 	if capture_dir.is_empty(): return
@@ -45,6 +51,7 @@ func run() -> void:
 	root.size = Vector2i(1280, 720)
 	var arguments := OS.get_cmdline_user_args()
 	if not arguments.is_empty(): capture_dir = arguments[0]
+	if arguments.size() > 1: only_parts = arguments[1].split(",", false)
 	sandbox = root.get_node("SandboxWorkspace")
 	workspace = root.get_node("NotebookWorkspace")
 	var reference: RefCounted = ClassDB.instantiate("EconomySession")
@@ -236,12 +243,15 @@ func run() -> void:
 	check(reagent_entry.category == "reagent" and int(reagent_entry.amount) < 0 and sandbox.state().funds == balance_before + int(reagent_entry.amount), "template replay pays actual reagent charge")
 	var unchanged: String = sandbox.session.export_json().json
 	check(not sandbox.session.run_template(template_note, 999, template_lab).ok and sandbox.session.export_json().json == unchanged, "invalid template preserves economy")
-	await research_work()
-	await metallurgy()
-	await ceramics()
-	await fertilizer()
-	await fat1c()
-	await ui3()
+	# UI4: a second argument (a comma list such as "ui4") runs only those
+	# parts after the common start, for screenshots; the suite runs them all.
+	if part("research_work"): await research_work()
+	if part("metallurgy"): await metallurgy()
+	if part("ceramics"): await ceramics()
+	if part("fertilizer"): await fertilizer()
+	if part("fat1c"): await fat1c()
+	if part("ui4"): await ui4()
+	if part("ui3"): await ui3()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	if failures == 0: print("S SANDBOX PASS / %d checks" % checks)
 	quit(0 if failures == 0 else 1)
@@ -590,10 +600,11 @@ func metallurgy() -> void:
 	check(surveyed.get("ok", false), "MET1c a survey sample is taken")
 	await navigate("lab_bench")
 	var bench: Control = current_scene
-	var open_button: Button = bench.find_child("OpenMetallurgy", true, false)
-	check(open_button != null and open_button.text == tr("metallurgy_panel.title"), "MET1c the bench header has the metallurgy button")
-	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "MET1c the header button is on the screen")
-	open_button.pressed.emit()
+	# UI4: the screen is chosen from the header's 「実験の画面 ▾」 menu.
+	var open_button: MenuButton = BenchMenu.menu(bench)
+	check(BenchMenu.text(bench, "OpenMetallurgy") == tr("metallurgy_panel.title"), "MET1c the bench's experiment menu lists the metallurgy screen")
+	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "MET1c the header's experiment menu is on the screen")
+	check(BenchMenu.choose(bench, "OpenMetallurgy"), "MET1c the metallurgy screen is chosen from the menu")
 	await frames()
 	var panel: Control = bench.find_child("MetallurgyPanel", true, false)
 	check(panel != null, "MET1c the panel opens")
@@ -885,12 +896,13 @@ func ceramics() -> void:
 	check(regions.survey(Vector2(28600, 25100)).get("ok", false), "CER1c a survey sample is taken")
 	await navigate("lab_bench")
 	var bench: Control = current_scene
-	var open_button: Button = bench.find_child("OpenCeramics", true, false)
-	check(open_button != null and open_button.text == tr("ceramics_panel.title"), "CER1c the bench header has the ceramics button")
-	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "CER1c the header button is on the screen")
+	# UI4: the screen is chosen from the header's 「実験の画面 ▾」 menu.
+	var open_button: MenuButton = BenchMenu.menu(bench)
+	check(BenchMenu.text(bench, "OpenCeramics") == tr("ceramics_panel.title"), "CER1c the bench's experiment menu lists the ceramics screen")
+	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "CER1c the header's experiment menu is on the screen")
 	var last_button: Control = bench.find_child("ResetExperiment", true, false)
 	check(last_button != null and last_button.get_global_rect().end.x <= 1281, "CER1c the header's last button is on the screen too")
-	open_button.pressed.emit()
+	check(BenchMenu.choose(bench, "OpenCeramics"), "CER1c the ceramics screen is chosen from the menu")
 	await frames()
 	var panel: Control = bench.find_child("CeramicsPanel", true, false)
 	check(panel != null, "CER1c the panel opens")
@@ -1177,12 +1189,13 @@ func fertilizer() -> void:
 	sandbox.background_compute = false
 	await navigate("lab_bench")
 	var bench: Control = current_scene
-	var open_button: Button = bench.find_child("OpenFertilizer", true, false)
-	check(open_button != null and open_button.text == tr("fertilizer_panel.title"), "ACID2c the bench header has the fertilizer button")
-	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "ACID2c the header button is on the screen")
+	# UI4: the screen is chosen from the header's 「実験の画面 ▾」 menu.
+	var open_button: MenuButton = BenchMenu.menu(bench)
+	check(BenchMenu.text(bench, "OpenFertilizer") == tr("fertilizer_panel.title"), "ACID2c the bench's experiment menu lists the fertilizer screen")
+	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "ACID2c the header's experiment menu is on the screen")
 	var last_button: Control = bench.find_child("ResetExperiment", true, false)
 	check(last_button != null and last_button.get_global_rect().end.x <= 1281, "ACID2c the header's last button is on the screen too")
-	open_button.pressed.emit()
+	check(BenchMenu.choose(bench, "OpenFertilizer"), "ACID2c the fertilizer screen is chosen from the menu")
 	await frames()
 	var panel: Control = bench.find_child("FertilizerPanel", true, false)
 	check(panel != null, "ACID2c the panel opens")
@@ -1371,13 +1384,14 @@ func fat1c() -> void:
 	sandbox.background_compute = false
 	await navigate("lab_bench")
 	var bench: Control = current_scene
-	var open_button: Button = bench.find_child("OpenSoap", true, false)
-	check(open_button != null and open_button.text == tr("soap_panel.title"), "FAT1c the bench header has the soap button")
-	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "FAT1c the header button is on the screen")
+	# UI4: the screen is chosen from the header's 「実験の画面 ▾」 menu.
+	var open_button: MenuButton = BenchMenu.menu(bench)
+	check(BenchMenu.text(bench, "OpenSoap") == tr("soap_panel.title"), "FAT1c the bench's experiment menu lists the soap screen")
+	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "FAT1c the header's experiment menu is on the screen")
 	var last_button: Control = bench.find_child("ResetExperiment", true, false)
 	check(last_button != null and last_button.get_global_rect().end.x <= 1281, "FAT1c the header's last button stays on the screen")
 	await fat1c_capture("header")
-	open_button.pressed.emit()
+	check(BenchMenu.choose(bench, "OpenSoap"), "FAT1c the soap screen is chosen from the menu")
 	await frames()
 	var panel: Control = bench.find_child("SoapPanel", true, false)
 	check(panel != null, "FAT1c the panel opens")
@@ -1559,3 +1573,87 @@ func fat1c() -> void:
 	check(workspace.ensure_soap().export_json() == exported, "FAT1c soap bench identical after reload")
 	panel.get_parent().queue_free()
 	await frames()
+
+
+## UI4 (ui4-bench-header.md): the bench header is 「CHEMIFACTA／実験台」, the
+## laboratory and bench choices, one 「実験の画面 ▾」 menu and 保存・読込・初期化;
+## nothing overlaps, nothing is cut at 1280 px, the menu lists the screens in
+## the former buttons' order and opens with the mouse or the keyboard.
+func ui4() -> void:
+	sandbox.research_time = true
+	await navigate("lab_bench")
+	var bench: Control = current_scene
+	var row: Control = bench.find_child("BenchHeader", true, false)
+	check(row != null, "UI4 the bench header row")
+	if row == null: return
+	var menu: MenuButton = BenchMenu.menu(bench)
+	check(menu != null and menu.text == tr("lab_bench.build_header.experiment_screens"), "UI4 the header has the experiment menu")
+	if menu == null: return
+	check(row.find_child("ResearchLaboratory", true, false) != null and row.find_child("ResearchBench", true, false) != null, "UI4 the laboratory and bench choices are in the header")
+	var popup := menu.get_popup()
+	var expected := ["lab_bench.build_header.button", "sulfuric_panel.title", "metallurgy_panel.title", "ceramics_panel.title", "soap_panel.title", "fertilizer_panel.title", "lab_bench.build_header.button_2"]
+	check(popup.item_count == expected.size(), "UI4 the menu has %d screens (%d)" % [expected.size(), popup.item_count])
+	for index in range(mini(popup.item_count, expected.size())):
+		check(popup.get_item_text(index) == tr(expected[index]) and not popup.is_item_disabled(index), "UI4 menu item %d is %s" % [index, expected[index]])
+	for name in ["OpenAmmoniaRecovery", "OpenSulfuricAcid", "OpenMetallurgy", "OpenCeramics", "OpenSoap", "OpenFertilizer"]:
+		check(row.find_child(name, true, false) == null, "UI4 no separate header button " + name)
+	for name in ["SaveExperiment", "LoadExperiment", "ResetExperiment"]:
+		check(row.find_child(name, true, false) is Button, "UI4 the header keeps the button " + name)
+	# Left to right: each control starts after the previous one ends, at its
+	# full minimum width, inside 1280 px, below the shared bar.
+	var bar := bench.get_node_or_null("SandboxBar") as Control
+	var previous := -1.0
+	for child in row.get_children():
+		var control := child as Control
+		if control == null or not control.visible: continue
+		var rect := control.get_global_rect()
+		check(rect.position.x >= previous + 1.0, "UI4 %s does not overlap its left neighbour (%.1f < %.1f)" % [control.name, rect.position.x, previous])
+		check(rect.size.x + 0.5 >= control.get_combined_minimum_size().x and rect.position.x >= 0 and rect.end.x <= 1280, "UI4 %s is whole and on the screen" % control.name)
+		check(bar == null or rect.position.y >= bar.get_global_rect().end.y, "UI4 %s is below the shared bar" % control.name)
+		previous = rect.end.x
+	var heading: Control = row.find_child("ScreenHeading", true, false)
+	var laboratory: Label = null
+	for child in row.get_children():
+		if child is Label and laboratory == null: laboratory = child
+	check(heading != null and laboratory != null and laboratory.text == tr("research_work.bench.laboratory") and laboratory.get_global_rect().position.x - heading.get_global_rect().end.x >= 12, "UI4 the laboratory label keeps a gap after the title")
+	await ui4_capture("header")
+	# Mouse: the menu opens under its button, inside the screen.
+	menu.show_popup()
+	await frames()
+	check(popup.visible and Rect2(0, 0, 1280, 720).encloses(Rect2(popup.position, popup.size)), "UI4 the open menu is on the screen")
+	await ui4_capture("menu")
+	popup.hide()
+	await frames()
+	# Keyboard: focus the menu, Enter opens it, Down and Enter choose 「硫酸の製造」.
+	menu.grab_focus()
+	await ui4_key(KEY_ENTER)
+	check(popup.visible, "UI4 Enter opens the focused menu")
+	await ui4_key(KEY_DOWN)
+	if popup.get_focused_item() < 1: await ui4_key(KEY_DOWN)
+	check(popup.get_focused_item() == 1, "UI4 the arrow keys move in the menu (%d)" % popup.get_focused_item())
+	await ui4_key(KEY_ENTER)
+	await frames()
+	var layer := bench.get_node_or_null("ToolPanelLayer")
+	check(layer != null and not popup.visible, "UI4 Enter on an item opens its screen")
+	check(menu.disabled, "UI4 the menu is disabled while a screen is open")
+	if layer != null: layer.queue_free()
+	await frames()
+	check(not menu.disabled, "UI4 the menu comes back when the screen closes")
+
+
+func ui4_key(key: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await process_frame
+	await process_frame
+
+
+func ui4_capture(name: String) -> void:
+	if capture_dir.is_empty(): return
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_dir.path_join("ui4-" + name + ".png")) == OK, "capture ui4 " + name)

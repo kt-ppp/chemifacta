@@ -328,6 +328,7 @@ lab_bench.build_header.text,✓ 課題・実験・研究ノートを保存しま
 lab_bench.build_header.button_4,読込
 lab_bench.build_header.text_2,✓ 課題・実験・研究ノートを読み込みました
 lab_bench.build_header.button_5,初期化
+lab_bench.build_header.experiment_screens,実験の画面 ▾
 lab_bench.build_library.content,試薬・器具
 lab_bench.build_library.label,試薬を選ぶと、状態を確認できます
 lab_bench.build_library.label_2,試薬棚
@@ -591,7 +592,7 @@ location_map.draw.fuel_carbon,燃料
 location_map.draw.reducing_carbon,還元炭素
 location_map.draw.sulfur,硫黄
 location_map.draw.sulfuric_acid,硫酸
-location_map.draw.legend,比較に使える、調べたの供給源がありません
+location_map.draw.legend,比較に使える、調べた供給源がありません
 location_map.get_tooltip.text,"候補 #%d
 東 %.2f km ／ 南 %.2f km"
 location_map.get_tooltip.text_2,"候補 #%d ／ %s

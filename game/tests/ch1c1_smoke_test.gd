@@ -3,6 +3,7 @@ extends SceneTree
 ## the real panel and the shared workspace. With a directory argument it also
 ## saves the ch1c1-*.png screenshots (1280x720).
 const T = preload("res://tests/text_check.gd")
+const BenchMenu = preload("res://tests/bench_menu.gd")
 var checks := 0
 var failures := 0
 var notes: Node
@@ -122,7 +123,7 @@ func run() -> void:
 	# RT1b-2: the panels' chemistry at once (research work is covered in r1).
 	sandbox.research_time = false
 	await screen("lab_bench", "lab")
-	check(current_scene.find_child("OpenSulfuricAcid", true, false) != null, "bench has the sulfuric-acid panel entry")
+	check(BenchMenu.index(current_scene, "OpenSulfuricAcid") >= 0, "bench has the sulfuric-acid panel entry (UI4: in the experiment menu)")
 	check(panel.tabs.get_tab_count() == 3, "three tabs")
 	check(T.has_all(visible_text(panel), "sulfuric_panel.reagent_nitre") and T.has_all(visible_text(panel), "sulfuric_panel.apparatus_spoon"), "shelf shows the new reagents and apparatus")
 	# 1. Sulfur alone: sulfurous acid, the barium precipitate dissolves.

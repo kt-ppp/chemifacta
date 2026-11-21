@@ -770,7 +770,7 @@ T1 は現在の文言を移しただけで、文章の書き直し・レイア�
 | `location_map.draw.reducing_carbon` | 還元炭素 | `game/scripts/location_map.gd:62` | 表示文（`_draw`） | なし |
 | `location_map.draw.sulfur` | 硫黄 | `game/scripts/location_map.gd:62` | 表示文（`_draw`） | なし |
 | `location_map.draw.sulfuric_acid` | 硫酸 | `game/scripts/location_map.gd:62` | 表示文（`_draw`） | なし |
-| `location_map.draw.legend` | 比較に使える、調べたの供給源がありません | `game/scripts/location_map.gd:127` | 表示文（`_draw`） | なし |
+| `location_map.draw.legend` | 比較に使える、調べた供給源がありません | `game/scripts/location_map.gd:127` | 表示文（`_draw`） | なし |
 | `location_map.get_tooltip.text` | 候補 #%d<br>東 %.2f km ／ 南 %.2f km | `game/scripts/location_map.gd:143` | 表示文（`_get_tooltip`） | `%d`, `%.2f`, `%.2f` ← `[int(item.id), float(item.x_m)/1000.0, float(item.z_m)/1000.0]` |
 | `location_map.get_tooltip.text_2` | 候補 #%d ／ %s<br>%s 銀/t-Na₂CO₃<br>東 %.2f km ／ 南 %.2f km<br>△ 仮の値（ゲーム上の簡略化） | `game/scripts/location_map.gd:144` | 表示文（`_get_tooltip`） | `%d`, `%s`, `%s`, `%.2f`, `%.2f` ← `[int(item.id), tr("location_map.get_tooltip.text_3") if item.route == "leblanc" else tr("location_map.get_tooltip.text_4"),Bar.grouped(str(roundi(float(item.total_cost_per_t)))),float(item.x_m)/1000.0,float(item.z_m)/1000.0]` |
 | `location_map.get_tooltip.text_3` | 硫酸塩法 | `game/scripts/location_map.gd:144` | 表示文（`_get_tooltip`） | なし |
