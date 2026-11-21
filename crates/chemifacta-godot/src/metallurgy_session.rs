@@ -1072,8 +1072,38 @@ impl MetallurgySession {
     }
 }
 
+/// MET1d-3 (Q2 b): the woods the panel's retort has carbonized
+/// (`wood:<sample>`, the USGS sample of the wood branch), for the location
+/// comparison's charcoal.
+fn carbonized_woods(file: &MetallurgyFile) -> std::collections::BTreeSet<String> {
+    steps(file)
+        .iter()
+        .filter_map(|s| match (&s.operation, evaluation(&s.result)) {
+            (
+                Operation::CarbonizeInRetort { .. },
+                Some(MetallurgyEvaluation::Retort { result, .. }),
+            ) if result
+                .fit
+                .as_ref()
+                .is_some_and(|f| f.branch == Branch::Wood) =>
+            {
+                result.entry.split(':').next().map(|w| format!("wood:{w}"))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 #[godot_api]
 impl MetallurgySession {
+    /// MET1d-3: `carbonized_woods` of this panel's record.
+    #[func]
+    fn carbonized_samples(&self) -> PackedStringArray {
+        carbonized_woods(&self.file)
+            .iter()
+            .map(|s| GString::from(s.as_str()))
+            .collect()
+    }
     #[func]
     fn get_state(&self) -> VarDictionary {
         dictionary(self.state_value())

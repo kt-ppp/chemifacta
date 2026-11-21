@@ -11,6 +11,7 @@ pub use salt::{
     sulfate_salt_design,
 };
 pub mod capacity;
+pub mod haul;
 pub mod mine;
 pub mod operation;
 pub mod transport;
@@ -1244,6 +1245,20 @@ pub struct RegionalIndustry {
     works_account: works::WorksAccount,
     #[serde(default, skip_serializing_if = "is_empty_stock")]
     works_emitted: Stock,
+    /// MET1d-3 (decision 1, Q1 B): where the works' items lie, kg by place;
+    /// an item without an entry lies at the warehouse's point (the city:
+    /// saves from before MET1d-3). Omitted when empty.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    works_places: BTreeMap<String, Vec<haul::HeldAt>>,
+    /// MET1d-3 (decision 2): ore, limestone and coal lots received from
+    /// other regions (at the city), by key; the same key's lots are mixed.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    received_lots: BTreeMap<String, mine::MineYard>,
+    /// MET1d-3 (Q2 b): the analysed samples of the woods and coals the kilns
+    /// and ovens of this region have carbonized (the location comparison's
+    /// fuels). Omitted when empty.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    carbonized: std::collections::BTreeSet<String>,
     /// T1 display: freight on each link on the last advanced day. Never
     /// saved, never read by the simulation, ignored by equality.
     #[serde(skip)]
@@ -1267,6 +1282,36 @@ pub enum ShipmentSource {
     Byproduct { factory: u64 },
     /// The regional depot of goods received from other regions.
     Depot { cargo: String },
+    /// MET1d-3 (decision 2): a warehouse lot of ore, limestone or coal (its
+    /// `works::LotKey` code), from the place it lies at.
+    DepotLot { key: String },
+    /// MET1d-3 (decision 2): a works item (charcoal, coke, pig iron), from
+    /// the places it lies at.
+    WorksItem { item: String },
+}
+/// MET1d-3: what leaves a region for another on a lot shipment: the M11
+/// cargo id the route sees, the regional mass account's part (empty for a
+/// works item, which is not in it), the composition-preserving lot, and the
+/// freight from the places it lay at to the city (silver).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LotDispatch {
+    pub cargo: String,
+    pub stock: Stock,
+    pub lot: chemifacta_core::metallurgy::lot::Lot,
+    pub haul_silver: u64,
+}
+/// MET1d-3: the works items that may go to another region (fuel and pig
+/// iron; decision 2).
+pub const SHIPPABLE_WORKS_ITEMS: [&str; 3] = [works::CHARCOAL, works::COKE, works::PIG_IRON];
+/// MET1d-3: the shipment cargo of a warehouse lot's material (None: not
+/// shipped).
+pub fn lot_cargo(material: &str) -> Option<&'static str> {
+    match material {
+        "material.hematite_ore" => Some("hematite_ore"),
+        "material.limestone_ore" => Some("limestone"),
+        "material.coal" => Some("coal"),
+        _ => None,
+    }
 }
 /// Physical results of one regional day before the shared economy books it.
 /// The planet World books every region's staged day in one economy day.
@@ -1604,6 +1649,9 @@ impl RegionalIndustry {
             works_pending: Vec::new(),
             works_account: works::WorksAccount::default(),
             works_emitted: Stock::default(),
+            works_places: BTreeMap::new(),
+            received_lots: BTreeMap::new(),
+            carbonized: Default::default(),
             day_flows: transport::DayFlows::default(),
             public_cache: transport::PublicCache::default(),
         };
@@ -4262,6 +4310,7 @@ impl RegionalIndustry {
             next_day,
             labor_rate,
             &mut funds,
+            &mut charges,
             &mut emissions,
             &mut crews,
         )?;
@@ -5250,7 +5299,136 @@ impl RegionalIndustry {
                 cargo.clone(),
                 self.depot.get(cargo).cloned().unwrap_or_default(),
             )),
+            ShipmentSource::DepotLot { key } => {
+                let k = works::LotKey::from_code(key).ok_or_else(|| error("lot key"))?;
+                let y = self
+                    .warehouse_lot(&k)
+                    .ok_or_else(|| error("missing warehouse lot"))?;
+                let cargo = lot_cargo(&y.lot.material).ok_or_else(|| error("lot cargo"))?;
+                Ok((cargo.into(), y.stock.clone()))
+            }
+            // A works item is not in the regional mass account.
+            ShipmentSource::WorksItem { item } => {
+                ensure(
+                    SHIPPABLE_WORKS_ITEMS.contains(&item.as_str()),
+                    "works item not shipped",
+                )?;
+                Ok((item.clone(), Stock::default()))
+            }
         }
+    }
+    /// MET1d-3: the cargo and µg a shipment source holds (a works item by
+    /// its lot's mass).
+    pub fn shipment_micrograms(&self, source: &ShipmentSource) -> Result<(String, u128)> {
+        let (cargo, stock) = self.shipment_stock(source)?;
+        if let ShipmentSource::WorksItem { item } = source {
+            let kg = self.works_item_kg(item)?;
+            return Ok((cargo, (kg * 1e9).floor() as u128));
+        }
+        Ok((cargo, mass(&stock)?))
+    }
+    /// MET1d-3: the freight (silver) of `micrograms` of a lot source from
+    /// the places it lies at to the city (0 for the other sources, which lie
+    /// at the city).
+    pub fn shipment_haul(
+        &self,
+        region: &Region,
+        source: &ShipmentSource,
+        micrograms: u128,
+    ) -> Result<u64> {
+        match source {
+            ShipmentSource::DepotLot { key } => {
+                let k = works::LotKey::from_code(key).ok_or_else(|| error("lot key"))?;
+                let y = self
+                    .warehouse_lot(&k)
+                    .ok_or_else(|| error("missing warehouse lot"))?;
+                let mut road = self.haul(region)?;
+                let city = road.city;
+                let rate = road.per_kg(region, road.at(y.place), city)?.ok_or(
+                    RegionalError::Logistics(chemifacta_logistics::LogisticsError::NoRoute),
+                )?;
+                charge_value(micrograms as f64 / 1e9 * rate)
+            }
+            ShipmentSource::WorksItem { item } => charge_value(
+                self.item_to_city(region, item, micrograms as f64 / 1e9)?
+                    .freight,
+            ),
+            _ => Ok(0),
+        }
+    }
+    /// MET1d-3 (decision 2): debit at most `max_micrograms` of a warehouse
+    /// lot or works item for an inter-region shipment. A lot's mass leaves
+    /// the regional account through the inter-region boundary (as other
+    /// shipments); a works item leaves the works' account as shipped.
+    pub fn dispatch_interregion_lot(
+        &mut self,
+        region: &Region,
+        source: &ShipmentSource,
+        max_micrograms: u128,
+    ) -> Result<LotDispatch> {
+        let (cargo, total) = self.shipment_micrograms(source)?;
+        let amount = max_micrograms.min(total);
+        ensure(amount > 0, "empty inter-region shipment")?;
+        let haul_silver = self.shipment_haul(region, source, amount)?;
+        match source {
+            ShipmentSource::DepotLot { key } => {
+                let k = works::LotKey::from_code(key).ok_or_else(|| error("lot key"))?;
+                let held = self
+                    .warehouse_lot(&k)
+                    .ok_or_else(|| error("missing warehouse lot"))?
+                    .clone();
+                let ((stock, lot), rest) = mine::issue_part(&held, amount)?;
+                self.set_warehouse_lot(&k, rest);
+                let mut out = self.interregion_out.clone();
+                merge(&mut out, &stock)?;
+                self.interregion_out = out;
+                Ok(LotDispatch {
+                    cargo,
+                    stock,
+                    lot,
+                    haul_silver,
+                })
+            }
+            ShipmentSource::WorksItem { item } => {
+                let lot = self.ship_works_item(region, item, amount as f64 / 1e9)?;
+                Ok(LotDispatch {
+                    cargo,
+                    stock: Stock::default(),
+                    lot,
+                    haul_silver,
+                })
+            }
+            _ => Err(error("not a lot shipment")),
+        }
+    }
+    /// MET1d-3: an arrived warehouse lot from region `from` (its source key
+    /// `key`) joins the lot of the same origin received before, at the city.
+    pub fn receive_interregion_lot(
+        &mut self,
+        from: u32,
+        key: &str,
+        stock: &Stock,
+        lot: &chemifacta_core::metallurgy::lot::Lot,
+    ) -> Result<()> {
+        ensure(mass(stock)? > 0, "empty inter-region arrival")?;
+        let k = format!("{from}:{key}");
+        let next = match self.received_lots.remove(&k) {
+            Some(mut held) => {
+                merge(&mut held.stock, stock)?;
+                held.lot = held.lot.merged(lot).map_err(error)?;
+                held
+            }
+            None => mine::MineYard {
+                stock: stock.clone(),
+                lot: lot.clone(),
+                place: None,
+            },
+        };
+        self.received_lots.insert(k, next);
+        let mut received = self.interregion_in.clone();
+        merge(&mut received, stock)?;
+        self.interregion_in = received;
+        Ok(())
     }
     /// Debit a proportional lot of at most `max_micrograms` for an inter-region
     /// shipment (W1). The lot leaves this region's material balance through
@@ -5260,6 +5438,14 @@ impl RegionalIndustry {
         source: &ShipmentSource,
         max_micrograms: u128,
     ) -> Result<(String, Stock)> {
+        // MET1d-3: lot sources go by `dispatch_interregion_lot`.
+        ensure(
+            !matches!(
+                source,
+                ShipmentSource::DepotLot { .. } | ShipmentSource::WorksItem { .. }
+            ),
+            "a lot shipment",
+        )?;
         let (cargo, available) = self.shipment_stock(source)?;
         let total = mass(&available)?;
         let amount = max_micrograms.min(total);
@@ -5290,6 +5476,9 @@ impl RegionalIndustry {
                 } else {
                     self.depot.insert(cargo.clone(), remaining);
                 }
+            }
+            ShipmentSource::DepotLot { .. } | ShipmentSource::WorksItem { .. } => {
+                return Err(error("a lot shipment"));
             }
         }
         self.interregion_out = out;
@@ -5456,7 +5645,12 @@ impl RegionalIndustry {
         for t in self.mine_transit.values() {
             present = checked(present, mass(&t.stock)?)?;
         }
-        for y in self.mine_yards.values().chain(self.depot_lots.values()) {
+        for y in self
+            .mine_yards
+            .values()
+            .chain(self.depot_lots.values())
+            .chain(self.received_lots.values())
+        {
             present = checked(present, mass(&y.stock)?)?;
         }
         for seams in self

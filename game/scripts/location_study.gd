@@ -10,6 +10,7 @@ const RecoveryPanel = preload("res://scripts/recovery_panel.gd")
 const Uncertainty = preload("res://scripts/uncertainty_text.gd")
 const Inventory = preload("res://scripts/regional_inventory.gd")
 const QuoteBatch = preload("res://scripts/quote_batch.gd")
+const WorksPanel = preload("res://scripts/works_panel.gd")
 const DEMO_SEED := 0x4348454d
 var session: RefCounted
 var result: Dictionary = {}
@@ -63,6 +64,17 @@ var soda_controls: VBoxContainer
 var lead_controls: VBoxContainer
 var saltworks_controls: VBoxContainer
 var saltworks_panel: Dictionary = {}
+## MET1d-3 「製鉄（木炭）」「製鉄（コークス）」: 「送風の温度 %d ℃」 (研究前 the
+## outside air, 研究後 the hot blast) and 「石灰石（鉱石 1 t あたり）%s t」;
+## the comparison runs off the main thread (UI3, the economy session's
+## ticket).
+var iron_controls: VBoxContainer
+var iron_blast: SpinBox
+var iron_limestone: SpinBox
+var iron_hot_c := 200.0
+var iron_ambient_c := 25.0
+var iron_limits: Dictionary = {}
+var _iron_ticket := -1
 
 const SALTWORKS_TRADITIONAL := {
 	"solar_fraction": 0.0,
@@ -217,8 +229,11 @@ func _build_controls(parent: Node) -> void:
 	if SandboxWorkspace.active:
 		View.add_option(route, tr("location_study.build_controls.lead_chamber"), "lead_chamber")
 		View.add_option(route, tr("location_study.build_controls.saltworks"), "saltworks")
+		View.add_option(route, tr("location_study.build_controls.iron_charcoal"), "iron_charcoal")
+		View.add_option(route, tr("location_study.build_controls.iron_coke"), "iron_coke")
 	_build_lead_controls(rows)
 	_build_saltworks_controls(rows)
+	_build_iron_controls(rows)
 	soda_controls = View.column(rows)
 	soda_controls.name = "LocationSodaControls"
 	rows = soda_controls
@@ -413,6 +428,41 @@ func lead_mode() -> bool:
 func saltworks_mode() -> bool:
 	return route != null and View.value(route) == "saltworks"
 
+## MET1d-3: 「製鉄（木炭）」 or 「製鉄（コークス）」.
+func iron_mode() -> bool:
+	return route != null and str(View.value(route)).begins_with("iron_")
+
+func _build_iron_controls(parent: Node) -> void:
+	iron_controls = View.column(parent)
+	iron_controls.name = "LocationIronControls"
+	iron_blast = WorksPanel.value_row(iron_controls, "works.furnace.blast", "LocationIronBlast", "%d", 100.0, 800.0, 1.0)
+	iron_blast.rounded = true
+	iron_blast.value = iron_hot_c
+	iron_limestone = WorksPanel.value_row(iron_controls, "works.furnace.limestone", "LocationIronLimestone", "%s", 0.0, 2.0, 0.05)
+	iron_limestone.value = WorksPanel.LIMESTONE_DEFAULT
+	iron_blast.value_changed.connect(func(value: float):
+		if stage_key == "after":
+			iron_hot_c = value
+			schedule_refresh())
+	iron_limestone.value_changed.connect(func(_value): schedule_refresh())
+	iron_controls.visible = false
+
+## 「送風の温度」: 研究前 the outside air (not editable), 研究後 the hot blast.
+func _sync_iron_blast() -> void:
+	if iron_blast == null: return
+	var hot := stage_key != "before"
+	iron_blast.editable = hot
+	if hot:
+		iron_blast.min_value = float(iron_limits.get("min_blast_c", 100))
+		iron_blast.max_value = float(iron_limits.get("max_blast_c", 800))
+		iron_blast.set_value_no_signal(iron_hot_c)
+	else:
+		iron_blast.min_value = -50.0
+		iron_blast.set_value_no_signal(roundf(iron_ambient_c))
+
+func iron_conditions() -> Dictionary:
+	return {"fuel": "charcoal" if View.value(route) == "iron_charcoal" else "coke", "limestone_t_per_t": iron_limestone.value, "blast_c": roundi(iron_hot_c)}
+
 static func _build_saltworks_condition_panel(parent: Node, prefix: String, initial: Dictionary, on_change: Callable) -> Dictionary:
 	var box := View.column(parent)
 	box.name = prefix + "Section"
@@ -480,22 +530,26 @@ func saltworks_conditions() -> Dictionary:
 func _sync_route() -> void:
 	var lead := lead_mode()
 	var sw := saltworks_mode()
-	var special := lead or sw
+	var iron := iron_mode()
+	var special := lead or sw or iron
 	if lead_controls != null: lead_controls.visible = lead
 	if saltworks_controls != null: saltworks_controls.visible = sw
+	if iron_controls != null: iron_controls.visible = iron
 	if soda_controls != null: soda_controls.visible = not special
+	if build_button != null: build_button.visible = not iron
 	if stage_row != null:
-		for key in stage_buttons: stage_buttons[key].visible = not special
+		for key in stage_buttons: stage_buttons[key].visible = not (lead or sw)
 	if route_filter != null: route_filter.visible = not special
 	# P4c: the route filter is hidden for the lead chamber and saltworks; all their lines show.
 	if special and map != null: map.set_flow_filter("all")
 	elif not special and map != null and route_filter != null: map.set_flow_filter(str(View.value(route_filter)))
 	if notice != null:
-		notice.text = tr("location_study.build_ui.notice_saltworks") if sw else (tr("location_study.build_ui.notice_acid") if lead else tr("location_study.build_ui.notice"))
-	if comparison != null: comparison.visible = not special
+		notice.text = tr("location_study.build_ui.notice_iron") if iron else (tr("location_study.build_ui.notice_saltworks") if sw else (tr("location_study.build_ui.notice_acid") if lead else tr("location_study.build_ui.notice")))
+	if comparison != null: comparison.visible = not (lead or sw)
 	if lead: stage_key = "lead"
 	elif sw: stage_key = "saltworks"
 	elif stage_key in ["lead", "saltworks"]: stage_key = "after"
+	_sync_iron_blast()
 
 ## 「あなたの記録からの推定：硫酸になる割合 …」 or why there is none.
 static func lead_prediction_text(prediction: Dictionary) -> String:
@@ -718,6 +772,9 @@ func refresh() -> void:
 		if saltworks_mode(): _refresh_saltworks(started)
 		else: _refresh_lead(started)
 		return
+	if iron_mode() and not map_data.is_empty():
+		_start_iron(started)
+		return
 	if SandboxWorkspace.background_compute:
 		var begun: Dictionary
 		if SandboxWorkspace.active:
@@ -740,6 +797,9 @@ func _process(_delta: float) -> void:
 	if hold_results: return
 	if _intake_batch != null: _poll_intake_quote()
 	if _dialog_poll.is_valid(): _dialog_poll.call()
+	if _iron_ticket >= 0:
+		_poll_iron()
+		return
 	if not computing: return
 	var polled: Dictionary = session.poll_evaluate_known()
 	if polled.get("pending", false): return
@@ -766,6 +826,9 @@ func _accept_comparison(next: Dictionary, started: int) -> void:
 		_show_error(next)
 		return
 	map_data = next.get("map", {})
+	if iron_mode():
+		_start_iron(started)
+		return
 	if saltworks_mode():
 		_refresh_saltworks(started)
 		return
@@ -836,6 +899,93 @@ func _refresh_saltworks(started: int) -> void:
 	explanation.text = tr("RUST_INDUSTRY_SALTWORKS_BRINE_UNESTIMATED") if bool(stage.get("unestimated", false)) else ""
 	print("location_study: saltworks comparison computed in %d ms" % (Time.get_ticks_msec() - started))
 
+## MET1d-3: start the iron comparison off the main thread (UI3). The
+## laboratory's carbonized woods count as analysed fuel.
+func _start_iron(started: int) -> void:
+	map.set_data(map_data)
+	var lab := PackedStringArray()
+	if NotebookWorkspace.metallurgy != null: lab = NotebookWorkspace.metallurgy.carbonized_samples()
+	var begun: Dictionary = SandboxWorkspace.session.call("start_compare_iron_in", RegionWorkspace.session, RegionWorkspace.region, JSON.stringify(iron_conditions()), lab)
+	if not begun.get("ok", false):
+		_show_error(begun)
+		return
+	_iron_ticket = int(begun.ticket)
+	_computing_started = started
+	_set_computing(true)
+	# Checks run without a background frame loop: wait here.
+	if not SandboxWorkspace.background_compute:
+		while _iron_ticket >= 0:
+			_poll_iron()
+			if _iron_ticket >= 0: OS.delay_msec(2)
+
+## MET1d-3: a comparison still running when the screen closes is discarded
+## (its ticket is freed).
+func _exit_tree() -> void:
+	if _iron_ticket >= 0:
+		SandboxWorkspace.discard_quote(_iron_ticket)
+		_iron_ticket = -1
+
+func _poll_iron() -> void:
+	var polled: Dictionary = SandboxWorkspace.session.poll_quote(_iron_ticket)
+	if polled.get("pending", false): return
+	_iron_ticket = -1
+	_set_computing(false)
+	if _changed_while_computing:
+		_changed_while_computing = false
+		refresh()
+		return
+	_accept_iron(polled, _computing_started)
+
+func _accept_iron(compared: Dictionary, started: int) -> void:
+	if not compared.get("ok", false):
+		result = {"ok": true, "map": map_data, "before": {"candidates": []}, "after": {"candidates": []}}
+		selected_id = -1
+		_render_stage()
+		_show_error(compared)
+		return
+	status.theme_type_variation = "NoteLabel"
+	var code := str(compared.get("route", View.value(route)))
+	var unestimated := bool(compared.get("unestimated", false))
+	var limits: Variant = compared.get("limits")
+	if limits is Dictionary: iron_limits = limits
+	iron_ambient_c = float(compared.get("before", {}).get("blast_c", iron_ambient_c))
+	result = {"ok": true, "map": map_data, "before": iron_stage(compared.get("before", {}), code, unestimated), "after": iron_stage(compared.get("after", {}), code, unestimated), "economics_available": true}
+	if stage_key not in ["before", "after"]: stage_key = "after"
+	_sync_iron_blast()
+	var stage: Dictionary = result.get(stage_key, {})
+	if not _has_candidate(stage, selected_id): selected_id = _best_id(stage)
+	_render_stage()
+	_render_comparison()
+	explanation.text = ""
+	var costed := 0
+	for item: Dictionary in stage.candidates:
+		if item.has("total_cost_per_t"): costed += 1
+	status.text = ""
+	print("location_study: iron comparison computed in %d ms (%d of %d sites)" % [Time.get_ticks_msec() - started, costed, stage.candidates.size()])
+
+## MET1d-3: a stage of the iron comparison as this screen's stage.
+static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dictionary:
+	var candidates := []
+	var best: Variant = null
+	var best_item := {}
+	for site: Dictionary in view.get("sites", []):
+		var item := {"id": int(site.candidate_id), "x_m": float(site.x_m), "z_m": float(site.z_m), "route": code}
+		if site.get("unestimated", true):
+			item["unestimated"] = true
+		else:
+			item["total_cost_per_t"] = float(site.total_cost_per_t)
+			item["iron_groups"] = site.get("iron_groups", {})
+			item["slag_t_per_t"] = float(site.get("slag_t_per_t", 0.0))
+			var flows := []
+			for leg: Dictionary in site.get("transport", []):
+				flows.append({"material": str(leg.material), "kg_per_t": float(leg.kg_per_t), "distance_km": float(leg.distance_km), "cost_per_t": float(leg.cost_per_t), "direction": "incoming", "points": []})
+			item["flows"] = flows
+			if best == null:
+				best = item.id
+				best_item = item
+		candidates.append(item)
+	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
+
 func _best_id(stage: Dictionary) -> int:
 	return int(stage.best_id) if stage.get("best_id") != null else (int(stage.candidates[0].id) if not stage.get("candidates", []).is_empty() else -1)
 
@@ -846,6 +996,7 @@ func _has_candidate(stage: Dictionary, id: int) -> bool:
 
 func set_stage(key: String) -> void:
 	stage_key = key
+	_sync_iron_blast()
 	selected_id = _best_id(result.get(key,{}))
 	recovery_value.text = str(result.get(stage_key, {}).get("prediction", {}).get("text", result.get(stage_key, {}).get("prediction", {}).get("message", tr("location_study.refresh.text"))))
 	_render_stage()
@@ -874,6 +1025,7 @@ func _render_stage() -> void:
 	_render_recovery_note(stage, item)
 	var lead: bool = stage.get("lead", false)
 	var sw: bool = stage.get("saltworks", false)
+	var iron: bool = stage.get("iron", false)
 	if item.is_empty():
 		selected_title.text = tr("location_study.render_stage.selected_title_text")
 		selected_total.text = tr("location_study.render_stage.selected_total_text")
@@ -897,6 +1049,8 @@ func _render_stage() -> void:
 			# CH1c-2: a lead chamber without a recorded conversion; SALT1c: saltworks without analysed brine.
 			if lead: legend.text = lead_prediction_text(stage.get("prediction", {}))
 			elif sw: legend.text = tr("RUST_INDUSTRY_SALTWORKS_BRINE_UNESTIMATED")
+			# MET1d-3: the ore or the fuel not analysed.
+			elif iron: legend.text = tr("location_study.iron.unestimated")
 			else: legend.text = _unestimated_legend(stage, tr("location_study.render_stage.legend_unestimated"))
 		return
 	selected_title.text = tr("location_study.render_stage.selected_title_text_3") % [int(item.id),_route_name(item),tr("location_study.render_stage.text") if int(item.id)==_best_id(stage) else "",float(item.x_m)/1000,float(item.z_m)/1000]
@@ -904,7 +1058,9 @@ func _render_stage() -> void:
 	chart.visible = true
 	chart.set_costs(item)
 	# The lead chamber's comparison has no energy ledger; saltworks shows its pond area.
-	if sw: energy.text = tr("location_study.saltworks.pond_area") % Bar.area_text(float(item.get("pond_area_m2", 0.0)))
+	# MET1d-3: ironmaking shows its slag.
+	if iron: energy.text = tr("location_study.iron.slag") % ("%.2f" % float(item.get("slag_t_per_t", 0.0)))
+	elif sw: energy.text = tr("location_study.saltworks.pond_area") % Bar.area_text(float(item.get("pond_area_m2", 0.0)))
 	elif lead: energy.text = ""
 	else: energy.text = tr("location_study.render_stage.energy_text_2") % [float(item.energy_gj_per_t),float(item.co2_kg_per_t)]
 	var lines := PackedStringArray()
@@ -933,6 +1089,12 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 	var estimate: Variant = stage.get("recovery_estimate_text")
 	var lead := bool(stage.get("lead", false))
 	var sw := bool(stage.get("saltworks", false))
+	if bool(stage.get("iron", false)):
+		# MET1d-3: why there is no cost, or what the estimate assumes.
+		if not item.is_empty():
+			recovery_note.text = tr("location_study.iron.unestimated") if item.get("unestimated", false) else tr("location_study.iron.quartz_note")
+		recovery_note.visible = not recovery_note.text.is_empty()
+		return
 	if lead:
 		# CH1c-2: the estimate the lead chamber's costs use, or why none.
 		if not item.is_empty():
@@ -978,6 +1140,8 @@ static func whole_silver(value: float, signed: bool = false) -> String:
 func _route_name(item: Dictionary) -> String:
 	var code: Variant = item.get("route", View.value(route))
 	if code == "saltworks": return tr("RUST_INDUSTRY_ROUTE_SALTWORKS")
+	if code == "iron_charcoal": return tr("location_study.build_controls.iron_charcoal")
+	if code == "iron_coke": return tr("location_study.build_controls.iron_coke")
 	if code == "lead_chamber": return tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER")
 	return tr("location_study.build_controls.text_2") if code == "leblanc" else tr("location_study.build_controls.text_3")
 
@@ -1013,7 +1177,9 @@ func _show_error(value: Dictionary) -> void:
 	status.theme_type_variation = "DangerLabel"
 
 func _material_name(key: String) -> String:
-	return str({"salt":tr("location_study.material_name.salt"),"brine":tr("location_study.material_name.brine"),"limestone":tr("location_study.material_name.limestone"),"fuel_carbon":tr("location_study.material_name.fuel_carbon"),"reducing_carbon":tr("location_study.material_name.reducing_carbon"),"sulfur":tr("location_study.material_name.sulfur"),"ammonia":tr("location_study.material_name.ammonia"),"water":tr("location_study.material_name.water"),"product":tr("location_study.material_name.product"),"sulfuric_acid":tr("location_study.material_name.sulfuric_acid"),"solid_waste":tr("location_study.material_name.solid_waste"),"liquid_waste":tr("location_study.material_name.liquid_waste"),"recovered_acid":tr("location_study.material_name.recovered_acid"),"carbon_dioxide":"CO₂"}.get(key,key))
+	return str({"salt":tr("location_study.material_name.salt"),"brine":tr("location_study.material_name.brine"),"limestone":tr("location_study.material_name.limestone"),"fuel_carbon":tr("location_study.material_name.fuel_carbon"),"reducing_carbon":tr("location_study.material_name.reducing_carbon"),"sulfur":tr("location_study.material_name.sulfur"),"ammonia":tr("location_study.material_name.ammonia"),"water":tr("location_study.material_name.water"),"product":tr("location_study.material_name.product"),"sulfuric_acid":tr("location_study.material_name.sulfuric_acid"),"solid_waste":tr("location_study.material_name.solid_waste"),"liquid_waste":tr("location_study.material_name.liquid_waste"),"recovered_acid":tr("location_study.material_name.recovered_acid"),"carbon_dioxide":"CO₂",
+		# MET1d-3: the furnace's inputs (the warehouse names).
+		"ore":tr("metallurgy_panel.name.ore"),"charcoal":tr("works.item.charcoal"),"coke":tr("works.item.coke")}.get(key,key))
 
 ## OPS1: the selected site's water intake choices, quoted for the shown
 ## method, conditions and design factor.
@@ -1021,7 +1187,7 @@ func _render_intakes(item: Dictionary) -> void:
 	_intake_quote = {}
 	for control: Control in [intake_title, intake_picker, intake_note]: control.visible = false
 	_cancel_intake_quote()
-	if item.is_empty() or not SandboxWorkspace.active: return
+	if item.is_empty() or not SandboxWorkspace.active or iron_mode(): return
 	# UI3: off the main thread; the investment line says it is calculating.
 	if SandboxWorkspace.background_compute:
 		_intake_purpose = "intakes"
@@ -1128,7 +1294,7 @@ func _render_investment(quote: Dictionary) -> void:
 		investment.text = tr("location_study.investment.computing")
 		investment_warning.visible = false
 		return
-	investment.visible = SandboxWorkspace.active and quote.get("ok", false)
+	investment.visible = SandboxWorkspace.active and quote.get("ok", false) and not iron_mode()
 	var cost: Variant = quote.get("construction_cost")
 	investment_warning.visible = investment.visible and cost != null and int(cost) > int(Bar.read_state(self).get("funds", 0))
 	investment.text = investment_text(quote) if investment.visible else ""

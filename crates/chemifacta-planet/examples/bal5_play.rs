@@ -3801,6 +3801,556 @@ fn audit(args: &Args) {
     );
 }
 
+// ---------------------------------------------------------------- iron
+
+/// MET1d-3 (decision 4): a planet with regions 2 and 3 established and
+/// fully surveyed (the iron rank's start).
+fn iron_world(seed: u64) -> World {
+    let mut economy = Economy::new(seed).unwrap();
+    economy
+        .credit(LedgerCategory::Sale, 500_000_000, CAPITAL_TEXT)
+        .unwrap();
+    let mut world = World::new(PlanetConfig::bundled().unwrap(), seed, economy).unwrap();
+    for n in [2, 3] {
+        world.send_expedition(n).unwrap();
+    }
+    while [2, 3]
+        .iter()
+        .any(|n| world.knowledge().region(*n).unwrap().report.is_none())
+    {
+        world.advance_day().unwrap();
+    }
+    for n in [2, 3] {
+        world.establish(n, BaseKind::FactorySite).unwrap();
+        let fresh = world.config().generate_region(world.seed(), n).unwrap();
+        let knowledge = fully_surveyed_knowledge(&fresh).unwrap();
+        world
+            .with_region(n, |r, industry, _| {
+                for report in knowledge.reports() {
+                    industry.apply_survey(r, report.clone())?;
+                }
+                Ok(())
+            })
+            .unwrap();
+    }
+    world
+}
+
+fn iron_deposit(
+    world: &World,
+    n: RegionNumber,
+    mineral: chemifacta_world::Mineral,
+) -> Option<(chemifacta_world::DepositId, chemifacta_world::Position)> {
+    world
+        .region(n)
+        .unwrap()
+        .region()
+        .truth()
+        .deposits()
+        .iter()
+        .find(|d| d.mineral == mineral)
+        .map(|d| (d.id, d.position))
+}
+
+/// The forest cell with the most standing wood, and its point.
+fn iron_forest(world: &World, n: RegionNumber) -> chemifacta_world::Position {
+    let region = world.region(n).unwrap().region();
+    let best = region
+        .forest_cells()
+        .unwrap()
+        .into_iter()
+        .max_by_key(|f| (f.stock_g, std::cmp::Reverse((f.cell.z, f.cell.x))))
+        .unwrap();
+    region.truth().terrain().position(best.cell).unwrap()
+}
+
+struct IronRun {
+    pig_kg: f64,
+    fuel_kg: f64,
+    ore_kg: f64,
+    limestone_kg: f64,
+    slag_kg: f64,
+    days: u64,
+    running: u64,
+    by_category: BTreeMap<String, f64>,
+    capital: f64,
+    note: String,
+}
+
+/// One row of the iron rank: the furnace of region `n` at `at` with its
+/// own chain (region 3's ore, limestone and coal; the fuel's works at its
+/// source; region 2 receives what it has not by the inter-region road
+/// every day), run `days` days after a warm-up; the ledger's costs of the
+/// window per tonne of pig iron.
+#[allow(clippy::too_many_arguments)]
+fn iron_run(
+    seed: u64,
+    n: RegionNumber,
+    site: &str,
+    fuel: chemifacta_economy::regional::works::FurnaceFuel,
+    hot_c: Option<u32>,
+    days: u64,
+    sizes: (f64, f64, f64),
+) -> std::result::Result<IronRun, String> {
+    use chemifacta_economy::regional::works::{self, FurnaceFuel, FurnaceInput, WorksKind};
+    use chemifacta_world::Mineral;
+    let mut world = iron_world(seed);
+    let e = |x: PlanetError| x.to_string();
+    let (ore_t, lime_t, fuel_t) = sizes;
+    let g = |t: f64| (t * 1e6).ceil() as u64;
+    let (ore_id, ore_at) = iron_deposit(&world, 3, Mineral::Hematite).ok_or("no hematite")?;
+    let lime_region = if iron_deposit(&world, n, Mineral::Limestone).is_some() {
+        n
+    } else {
+        3
+    };
+    let (lime_id, lime_at) =
+        iron_deposit(&world, lime_region, Mineral::Limestone).ok_or("no limestone")?;
+    let mut region3_mines = vec![world.build_mine(3, ore_id, g(ore_t)).map_err(e)?];
+    let lime_mine = world
+        .build_mine(lime_region, lime_id, g(lime_t))
+        .map_err(e)?;
+    world
+        .with_region(lime_region, |_, industry, _| {
+            industry.set_mine_output(
+                lime_mine,
+                chemifacta_economy::regional::mine::MineOutput::Lots,
+            )?;
+            Ok(())
+        })
+        .map_err(e)?;
+    let lime_mines = vec![(lime_region, lime_mine)];
+    let (coal_id, coal_at) = iron_deposit(&world, 3, Mineral::Coal).ok_or("no coal")?;
+    match fuel {
+        FurnaceFuel::Coke => {
+            // Coke of the main seam (85 % of the dug coal), 76.7 % yield.
+            let coal = world
+                .build_mine(3, coal_id, g(fuel_t / 0.767 / 0.85))
+                .map_err(e)?;
+            world
+                .with_region(3, |_, industry, _| {
+                    industry.set_mine_output(
+                        coal,
+                        chemifacta_economy::regional::mine::MineOutput::Lots,
+                    )?;
+                    Ok(())
+                })
+                .map_err(e)?;
+            region3_mines.push(coal);
+            world
+                .build_works(
+                    3,
+                    WorksKind::CokeOvens,
+                    coal_at,
+                    g(fuel_t / 0.767),
+                    None,
+                    None,
+                )
+                .map_err(e)?;
+        }
+        FurnaceFuel::Charcoal => {
+            let forest = iron_forest(&world, n);
+            let sample = world
+                .region(n)
+                .unwrap()
+                .region()
+                .forest_wood_sample()
+                .unwrap();
+            let (_, wood_per_kg) =
+                works::charcoal_estimate(&sample, 400).map_err(|x| x.to_string())?;
+            let wood = g(fuel_t * wood_per_kg);
+            world
+                .build_works(n, WorksKind::LoggingCamp, forest, wood, None, None)
+                .map_err(e)?;
+            world
+                .build_works(n, WorksKind::CharcoalKiln, forest, wood, Some(400), None)
+                .map_err(e)?;
+        }
+    }
+    let at = match site {
+        "city" => world.region(n).unwrap().region().truth().cities()[0].position,
+        "ore" => ore_at,
+        "coal" => coal_at,
+        "limestone" => lime_at,
+        "forest" => iron_forest(&world, n),
+        s => return Err(format!("site {s}")),
+    };
+    let furnace = world
+        .build_works(
+            n,
+            WorksKind::BlastFurnace,
+            at,
+            1_000_000,
+            None,
+            Some(FurnaceInput {
+                fuel,
+                limestone_kg_per_t: 1000,
+                stove: hot_c.is_some(),
+                blast_c: hot_c,
+            }),
+        )
+        .map_err(e)?;
+    let construction: u64 = world
+        .regions()
+        .values()
+        .map(|s| {
+            s.industry()
+                .mines()
+                .values()
+                .map(|m| m.construction_silver)
+                .sum::<u64>()
+                + s.industry()
+                    .works()
+                    .values()
+                    .map(|w| w.construction_silver)
+                    .sum::<u64>()
+        })
+        .sum();
+    // Each day: the yards to the warehouse; region 2's inputs sent from 3.
+    let day = |world: &mut World| -> std::result::Result<(), String> {
+        for id in &region3_mines {
+            world
+                .with_region(3, |_, industry, _| {
+                    if industry.mine_yard(*id).is_some() || industry.mine_seam_yard(*id).is_some() {
+                        industry.move_mine_yard_to_depot(*id)?;
+                    }
+                    Ok(())
+                })
+                .map_err(e)?;
+        }
+        for (r, id) in &lime_mines {
+            world
+                .with_region(*r, |_, industry, _| {
+                    if industry.mine_yard(*id).is_some() {
+                        industry.move_mine_yard_to_depot(*id)?;
+                    }
+                    Ok(())
+                })
+                .map_err(e)?;
+        }
+        if n != 3 {
+            let industry = world.region(3).unwrap().industry();
+            let mut sources: Vec<ShipmentSource> = industry
+                .warehouse_lots()
+                .iter()
+                .filter(|(_, y)| {
+                    y.lot.material == works::ORE_MATERIAL
+                        || (lime_region == 3 && y.lot.material == works::LIMESTONE_MATERIAL)
+                })
+                .map(|(k, _)| ShipmentSource::DepotLot { key: k.code() })
+                .collect();
+            if fuel == FurnaceFuel::Coke && industry.works_item_kg(works::COKE).unwrap() > 0.0 {
+                sources.push(ShipmentSource::WorksItem {
+                    item: works::COKE.into(),
+                });
+            }
+            for source in sources {
+                world.send(3, n, RouteKind::Road, source, 1e12).map_err(e)?;
+            }
+        }
+        world.advance_day().map_err(e)?;
+        Ok(())
+    };
+    let warm = if n == 3 { 3 } else { 30 };
+    for _ in 0..warm {
+        day(&mut world)?;
+    }
+    let start = world.economy().player_view().day;
+    let mut run = IronRun {
+        pig_kg: 0.0,
+        fuel_kg: 0.0,
+        ore_kg: 0.0,
+        limestone_kg: 0.0,
+        slag_kg: 0.0,
+        days,
+        running: 0,
+        by_category: BTreeMap::new(),
+        capital: construction as f64 / 3650.0 * days as f64,
+        note: String::new(),
+    };
+    let mut seen = 0;
+    let mut reasons = BTreeMap::<String, u64>::new();
+    for _ in 0..days {
+        day(&mut world)?;
+        let w = &world.region(n).unwrap().industry().works()[&furnace];
+        if let Some(r) = w.reason {
+            *reasons.entry(r.code().to_string()).or_default() += 1;
+        }
+        if let Some(last) = &w.last
+            && last.day > seen
+            && let Some(f) = &last.furnace
+        {
+            seen = last.day;
+            if f.pig_iron_kg > 0.0 {
+                run.running += 1;
+            }
+            run.pig_kg += f.pig_iron_kg;
+            run.fuel_kg += f.fuel_kg;
+            run.ore_kg += last.input_kg;
+            run.limestone_kg += f.limestone_kg;
+            run.slag_kg += f.slag_made_kg;
+        }
+    }
+    assert!(world.conservation_audit().unwrap().balanced, "planet audit");
+    let end = world.economy().player_view().day;
+    for entry in world.economy().player_view().ledger {
+        if entry.day > start
+            && entry.day <= end
+            && entry.amount < 0
+            && entry.category != LedgerCategory::Construction
+        {
+            *run.by_category
+                .entry(format!("{:?}", entry.category))
+                .or_default() += -(entry.amount as f64);
+        }
+    }
+    *run.by_category.entry("SlagDisposal".into()).or_default() +=
+        run.slag_kg * works::slag_price_per_kg().map_err(|x| x.to_string())?;
+    run.note = reasons
+        .iter()
+        .map(|(k, v)| format!("{k}:{v}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    Ok(run)
+}
+
+/// MET1d-3 (decision 4): `bal5_play iron days=<n> hot=<C>`: the rank of the
+/// furnace's sites in regions 3 and 2, charcoal and coke, cold and hot
+/// blast, in actual operation; with the location comparison's estimate of
+/// the same site for reference.
+fn iron(args: &Args) {
+    use chemifacta_economy::regional::works::FurnaceFuel;
+    let seed: u64 = num(args, "seed", SEED as f64) as u64;
+    let days = num(args, "days", 20.0) as u64;
+    let hot = num(args, "hot", 400.0) as u32;
+    let only_region: Option<RegionNumber> = args.get("region").map(|r| r.parse().unwrap());
+    println!(
+        "# iron rank: seed {seed}, {days} measured days, hot blast {hot} C; silver per tonne of pig iron; capital = construction / 10 years"
+    );
+    println!(
+        "region,fuel,blast,site,x_km,z_km,pig_t_day,running_days,total_t,fuel_t_t,ore_t_t,limestone_t_t,slag_t_t,labor_t,upkeep_t,transport_t,power_t,disposal_t,capital_t,estimate_total_t,estimate_fuel_t_t,note"
+    );
+    let base = iron_world(seed);
+    for n in [3u32, 2] {
+        if only_region.is_some_and(|r| r != n) {
+            continue;
+        }
+        let sites: &[&str] = if n == 3 {
+            &["city", "ore", "coal", "limestone", "forest"]
+        } else {
+            &["city", "forest"]
+        };
+        for fuel in [FurnaceFuel::Charcoal, FurnaceFuel::Coke] {
+            // The comparison (all fuels carbonized, as after the player's
+            // kilns and ovens ran): the chain's sizes and the reference.
+            let mut lab = std::collections::BTreeSet::new();
+            for r in [2, 3] {
+                lab.insert(format!(
+                    "wood:{}",
+                    base.region(r)
+                        .unwrap()
+                        .region()
+                        .forest_wood_sample()
+                        .unwrap()
+                ));
+            }
+            lab.insert("coal:usbm-b510-390".to_string());
+            let c = base
+                .compare_iron_sites(
+                    n,
+                    IronConditions {
+                        fuel,
+                        limestone_kg_per_t: 1000,
+                        hot_blast_c: hot,
+                    },
+                    &lab,
+                )
+                .unwrap();
+            for blast in [None, Some(hot)] {
+                let stage = if blast.is_some() { &c.after } else { &c.before };
+                for site in sites {
+                    let at = match *site {
+                        "city" => base.region(n).unwrap().region().truth().cities()[0].position,
+                        "forest" => iron_forest(&base, n),
+                        "ore" => {
+                            iron_deposit(&base, 3, chemifacta_world::Mineral::Hematite)
+                                .unwrap()
+                                .1
+                        }
+                        "coal" => {
+                            iron_deposit(&base, 3, chemifacta_world::Mineral::Coal)
+                                .unwrap()
+                                .1
+                        }
+                        _ => iron_deposit(&base, n, chemifacta_world::Mineral::Limestone)
+                            .map_or(chemifacta_world::Position { x_m: 0, z_m: 0 }, |d| d.1),
+                    };
+                    // The comparison's nearest candidate (its estimate).
+                    let near = stage
+                        .sites
+                        .iter()
+                        .filter(|s| s.estimate.is_some())
+                        .min_by_key(|s| {
+                            let dx = i64::from(s.position.x_m) - i64::from(at.x_m);
+                            let dz = i64::from(s.position.z_m) - i64::from(at.z_m);
+                            (dx * dx + dz * dz, s.site)
+                        })
+                        .and_then(|s| s.estimate.clone());
+                    let Some(est) = near else {
+                        println!(
+                            "{n},{},{},{site},,,error,no estimate",
+                            fuel.code(),
+                            blast.map_or("cold".into(), |b| format!("{b}C"))
+                        );
+                        continue;
+                    };
+                    let pig_t = est.pig_iron_t_per_day;
+                    let sizes = (
+                        est.ore_t_per_t * pig_t * 1.05,
+                        (est.limestone_t_per_t * pig_t * 1.05).max(0.01),
+                        est.fuel_t_per_t * pig_t * 1.05,
+                    );
+                    match iron_run(seed, n, site, fuel, blast, days, sizes) {
+                        Ok(r) if r.pig_kg > 0.0 => {
+                            let t = r.pig_kg / 1000.0;
+                            let cat = |k: &str| r.by_category.get(k).copied().unwrap_or(0.0) / t;
+                            let total: f64 =
+                                r.by_category.values().sum::<f64>() / t + r.capital / t;
+                            println!(
+                                "{n},{},{},{site},{:.2},{:.2},{:.3},{}/{},{total:.0},{:.2},{:.2},{:.2},{:.2},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.2},\"{}\"",
+                                fuel.code(),
+                                blast.map_or("cold".into(), |b| format!("{b}C")),
+                                at.x_m as f64 / 1000.0,
+                                at.z_m as f64 / 1000.0,
+                                t / r.days as f64,
+                                r.running,
+                                r.days,
+                                r.fuel_kg / r.pig_kg,
+                                r.ore_kg / r.pig_kg,
+                                r.limestone_kg / r.pig_kg,
+                                r.slag_kg / r.pig_kg,
+                                cat("Labor"),
+                                cat("Upkeep"),
+                                cat("Transport"),
+                                cat("FuelAndRawMaterial"),
+                                cat("SlagDisposal") + cat("Disposal"),
+                                r.capital / t,
+                                est.total_cost_per_t,
+                                est.fuel_t_per_t,
+                                r.note,
+                            );
+                        }
+                        Ok(r) => println!(
+                            "{n},{},{},{site},,,error,no pig iron {}",
+                            fuel.code(),
+                            blast.map_or("cold".into(), |b| format!("{b}C")),
+                            r.note
+                        ),
+                        Err(err) => println!(
+                            "{n},{},{},{site},,,error,{err}",
+                            fuel.code(),
+                            blast.map_or("cold".into(), |b| format!("{b}C"))
+                        ),
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// MET1d-3: `bal5_play iron_compare hot=<C>`: the location comparison's own
+/// order (the three cheapest candidates of each region, fuel and blast,
+/// every fuel carbonized), with the time it took.
+fn iron_compare(args: &Args) {
+    use chemifacta_economy::regional::works::FurnaceFuel;
+    let seed: u64 = num(args, "seed", SEED as f64) as u64;
+    let hot = num(args, "hot", 400.0) as u32;
+    let world = iron_world(seed);
+    let mut lab = std::collections::BTreeSet::new();
+    for r in [2, 3] {
+        lab.insert(format!(
+            "wood:{}",
+            world
+                .region(r)
+                .unwrap()
+                .region()
+                .forest_wood_sample()
+                .unwrap()
+        ));
+    }
+    lab.insert("coal:usbm-b510-390".to_string());
+    println!(
+        "region,fuel,blast,rank,candidate,x_km,z_km,total_t,raw_t,fuel_t,transport_t,fixed_t,fuel_t_t,slag_t_t,ms"
+    );
+    for n in [3u32, 2] {
+        for fuel in [FurnaceFuel::Charcoal, FurnaceFuel::Coke] {
+            let started = std::time::Instant::now();
+            let c = world
+                .compare_iron_sites(
+                    n,
+                    IronConditions {
+                        fuel,
+                        limestone_kg_per_t: 1000,
+                        hot_blast_c: hot,
+                    },
+                    &lab,
+                )
+                .unwrap();
+            let ms = started.elapsed().as_secs_f64() * 1000.0;
+            for (stage, blast) in [
+                (&c.before, "cold".to_string()),
+                (&c.after, format!("{hot}C")),
+            ] {
+                for (i, s) in stage
+                    .sites
+                    .iter()
+                    .filter(|s| s.estimate.is_some())
+                    .take(3)
+                    .enumerate()
+                {
+                    let e = s.estimate.as_ref().unwrap();
+                    let g = |p: &str| {
+                        e.costs
+                            .iter()
+                            .filter(|(k, _)| k.split(':').next() == Some(p))
+                            .map(|(_, v)| v)
+                            .sum::<f64>()
+                    };
+                    println!(
+                        "{n},{},{blast},{},{},{:.2},{:.2},{:.0},{:.0},{:.0},{:.0},{:.0},{:.2},{:.2},{ms:.1}",
+                        fuel.code(),
+                        i + 1,
+                        s.site.0,
+                        s.position.x_m as f64 / 1000.0,
+                        s.position.z_m as f64 / 1000.0,
+                        e.total_cost_per_t,
+                        g("raw"),
+                        g("fuel"),
+                        g("transport"),
+                        g("wages") + g("upkeep") + g("capital") + g("waste"),
+                        e.fuel_t_per_t,
+                        e.slag_t_per_t,
+                    );
+                    if args.contains_key("legs") {
+                        for l in &e.legs {
+                            println!(
+                                "#   {} {:.0} kg/t from region {} ({:.2}, {:.2}) {:.1} km {:.0}/t",
+                                l.material,
+                                l.kg_per_t,
+                                l.source.region,
+                                l.source.position.x_m as f64 / 1000.0,
+                                l.source.position.z_m as f64 / 1000.0,
+                                l.km,
+                                l.cost_per_t
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn main() {
     let mut argv = std::env::args().skip(1);
     let mode = argv.next().unwrap_or_else(|| "prices".into());
@@ -3817,6 +4367,8 @@ fn main() {
         "inputs" => inputs(&args),
         "quotes" => quotes(&args),
         "audit" => audit(&args),
+        "iron" => iron(&args),
+        "iron_compare" => iron_compare(&args),
         m => panic!("mode {m}: prices or play"),
     }
 }

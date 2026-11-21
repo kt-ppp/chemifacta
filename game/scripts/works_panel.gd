@@ -505,6 +505,12 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 		var line := View.label(text % entry[2], "MonoLabel", true)
 		line.name = str(entry[0]) % id
 		details.add_child(line)
+	# MET1d-3: the last working day's cost, the haul of its materials included.
+	if last is Dictionary:
+		var daily := int((last as Dictionary).get("wages_silver", 0)) + int(works.get("upkeep_per_day", 0)) + int((last as Dictionary).get("haul_silver", 0))
+		var cost := View.label(str(TranslationServer.translate("works.detail.daily")) % Bar.grouped(str(daily)), "MonoLabel", true)
+		cost.name = "WorksDaily_%d" % id
+		details.add_child(cost)
 	if kind == "coke_ovens":
 		var note := View.label(str(TranslationServer.translate("works.ovens.note")), "MutedLabel", true)
 		note.name = "WorksByproductNote_%d" % id

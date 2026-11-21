@@ -223,6 +223,12 @@ impl MineOutput {
 pub struct MineYard {
     pub stock: Stock,
     pub lot: chemifacta_core::metallurgy::lot::Lot,
+    /// MET1d-3 (Q1 B): where a warehouse lot lies (the mine it was moved
+    /// from); None is the warehouse's point (the city: lots received from
+    /// other regions, and saves from before MET1d-3). A yard's lot lies at
+    /// its mine and keeps None.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Position>,
 }
 /// Whether a mineral's ore can be kept as a composition-preserving lot.
 pub fn lot_supported(mineral: Mineral) -> bool {
@@ -745,6 +751,37 @@ impl RegionalIndustry {
             freight_days,
         })
     }
+    /// MET1d-3 (decision 3): the day's cost of a lots-only working of
+    /// `deposit` digging `ore_grams_per_day` (wages, upkeep, construction /
+    /// 10 years, engine-house fuel), as `quote_mine` counts them; no
+    /// freight and no residue (the whole ore is kept as lots).
+    pub fn mine_day_cost(
+        &self,
+        region: &Region,
+        economy: &crate::Economy,
+        deposit: DepositId,
+        ore_grams_per_day: u64,
+    ) -> Result<super::works::DayCost> {
+        let settings = MineSettings::bundled()?;
+        let truth = region
+            .truth()
+            .deposits()
+            .iter()
+            .find(|d| d.id == deposit)
+            .ok_or_else(|| refusal(MineRefusal::NotSurveyed))?;
+        let method =
+            mining_method(truth.mineral).ok_or_else(|| refusal(MineRefusal::UnsupportedMineral))?;
+        let grams = ore_grams_per_day.clamp(1, settings.max_ore_grams_per_day);
+        let construction = settings.construction_silver(method, truth.depth_mm, grams)?;
+        let crew = settings.crew(truth.mineral, grams)?;
+        Ok(super::works::DayCost {
+            wages: economy.labor_quote(crew)? as f64,
+            upkeep: settings.upkeep_per_day(construction)? as f64,
+            capital: construction as f64 / super::works::CAPITAL_DAYS,
+            power: settings.power_heat_gj(method, truth.depth_mm, grams)?
+                * bundled_costs()?.external_heat_per_gj,
+        })
+    }
     /// 「建設する」: build a mine (its construction cost is booked now).
     pub fn build_mine_in(
         &mut self,
@@ -862,7 +899,9 @@ impl RegionalIndustry {
     /// the lot already there from the same mine. Returns the µg moved. Only
     /// the place changes: the regional account is the same.
     pub fn move_mine_yard_to_depot(&mut self, id: u64) -> Result<u128> {
-        let yard = self.mine_yards.remove(&id);
+        // MET1d-3 (Q1 B): the lots stay where they lie, at the mine.
+        let place = self.mines.get(&id).map(|m| m.position);
+        let yard = self.mine_yards.remove(&id).map(|y| MineYard { place, ..y });
         let seams = self.mine_seam_yards.remove(&id).unwrap_or_default();
         ensure(yard.is_some() || !seams.is_empty(), "mine yard is empty")?;
         let mut moved = 0u128;
@@ -880,6 +919,7 @@ impl RegionalIndustry {
         }
         // MET1d: each seam's lot joins the same seam's lot in the warehouse.
         for (seam, yard) in seams {
+            let yard = MineYard { place, ..yard };
             moved += mass(&yard.stock)?;
             let held = self.depot_seam_lots.entry(id).or_default();
             let lot = match held.remove(&seam) {
@@ -961,6 +1001,7 @@ impl RegionalIndustry {
                 MineYard {
                     stock: rest,
                     lot: rest_lot,
+                    place: held.place,
                 },
             );
         }
@@ -996,6 +1037,7 @@ impl RegionalIndustry {
                 MineYard {
                     stock: rest,
                     lot: rest_lot,
+                    place: None,
                 },
             );
         }
@@ -1297,7 +1339,11 @@ impl RegionalIndustry {
                         y.lot = y.lot.merged(&lot).map_err(error)?;
                         y
                     }
-                    None => MineYard { stock, lot },
+                    None => MineYard {
+                        stock,
+                        lot,
+                        place: None,
+                    },
                 };
                 held.insert(seam, yard);
             }
@@ -1317,6 +1363,7 @@ impl RegionalIndustry {
                 None => MineYard {
                     stock: dug.lot,
                     lot,
+                    place: None,
                 },
             };
             self.mine_yards.insert(mine.id, yard);
@@ -1474,6 +1521,7 @@ pub(super) fn issue_part(
     let rest = (mass(&rest)? > 0).then_some(MineYard {
         stock: rest,
         lot: rest_lot,
+        place: held.place,
     });
     Ok(((portion, lot), rest))
 }

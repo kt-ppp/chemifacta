@@ -29,7 +29,9 @@
 //! already left the regional account as issued lots).
 use super::{
     Chemical, LedgerCategory, OperationSettings, Phase, Position, RegionalError, RegionalIndustry,
-    Result, Stock, bundled_costs, charge_value, ensure, error, kg_stock, mass, merge,
+    Result, Stock, bundled_costs, charge_value, ensure, error,
+    haul::{self, Haul, HeldAt},
+    kg_stock, mass, merge,
     mine::MineYard,
 };
 use chemifacta_core::{
@@ -87,8 +89,35 @@ const ACCOUNT_TOLERANCE: f64 = 1e-9;
 
 /// Element amounts, mol, by symbol.
 type ElementMol = BTreeMap<String, f64>;
-/// A warehouse coal lot: its mine and, for a seam lot, its seam.
-type CoalLotKey = (u64, Option<String>);
+/// A warehouse lot of whole ore (MET1c), a seam lot (MET1d) or a lot
+/// received from another region (MET1d-3).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum LotKey {
+    Mine(u64),
+    Seam(u64, String),
+    Received(String),
+}
+impl LotKey {
+    /// The key as the screen and the shipments name it: `mine:<id>`,
+    /// `mine:<id>:<seam>` or `received:<key>`.
+    pub fn code(&self) -> String {
+        match self {
+            Self::Mine(id) => format!("mine:{id}"),
+            Self::Seam(id, seam) => format!("mine:{id}:{seam}"),
+            Self::Received(k) => format!("received:{k}"),
+        }
+    }
+    pub fn from_code(code: &str) -> Option<Self> {
+        if let Some(k) = code.strip_prefix("received:") {
+            return Some(Self::Received(k.to_owned()));
+        }
+        let rest = code.strip_prefix("mine:")?;
+        match rest.split_once(':') {
+            Some((id, seam)) => Some(Self::Seam(id.parse().ok()?, seam.to_owned())),
+            None => Some(Self::Mine(rest.parse().ok()?)),
+        }
+    }
+}
 
 fn thermo() -> Result<&'static Thermochemistry> {
     static TABLE: OnceLock<std::result::Result<Thermochemistry, String>> = OnceLock::new();
@@ -495,6 +524,15 @@ pub struct WorksRecord {
     /// MET1d-2: a blast furnace's day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub furnace: Option<FurnaceRecord>,
+    /// MET1d-3: the day's freight of the materials (silver) and the crew's
+    /// wages (for 「1 日の費用」). Omitted when 0 (records from before).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub haul_silver: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub wages_silver: u64,
+}
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -602,7 +640,7 @@ impl Tally {
         }
         Ok(())
     }
-    fn plus(&self, other: &Self) -> Self {
+    pub fn plus(&self, other: &Self) -> Self {
         let mut out = self.clone();
         out.add_elements(&other.element_mol);
         for (r, kg) in &other.unresolved_kg {
@@ -629,6 +667,12 @@ pub struct WorksAccount {
     /// MET1d-2: pig iron sold at the city market. Omitted when empty.
     #[serde(default, skip_serializing_if = "Tally::is_empty")]
     pub sold: Tally,
+    /// MET1d-3 (decision 2): items sent to other regions, and items
+    /// received from them (an input of this account). Omitted when empty.
+    #[serde(default, skip_serializing_if = "Tally::is_empty")]
+    pub shipped: Tally,
+    #[serde(default, skip_serializing_if = "Tally::is_empty")]
+    pub received: Tally,
 }
 impl WorksAccount {
     pub fn is_empty(&self) -> bool {
@@ -736,6 +780,136 @@ pub fn kiln_temperatures(wood_sample: &str) -> Result<Vec<u32>> {
         .filter(|c| c.wood == wood_sample)
         .map(|c| c.temperature_c.round() as u32)
         .collect())
+}
+
+/// MET1d-3 (decision 3): a facility's cost of one day (silver): the crew's
+/// wages, the upkeep, the construction spread over 10 years (3,650 days),
+/// and an engine house's fuel.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct DayCost {
+    pub wages: f64,
+    pub upkeep: f64,
+    pub capital: f64,
+    pub power: f64,
+}
+impl DayCost {
+    pub fn total(&self) -> f64 {
+        self.wages + self.upkeep + self.capital + self.power
+    }
+    pub fn plus(&self, o: &Self) -> Self {
+        Self {
+            wages: self.wages + o.wages,
+            upkeep: self.upkeep + o.upkeep,
+            capital: self.capital + o.capital,
+            power: self.power + o.power,
+        }
+    }
+}
+/// MET1d-3: the slag's disposal price, silver per kg (the solid-waste
+/// price the warehouse's slag disposal pays [provisional]).
+pub fn slag_price_per_kg() -> Result<f64> {
+    Ok(bundled_costs()?.solid_waste_per_kg)
+}
+/// The days a construction is spread over in the comparisons (10 years).
+pub const CAPITAL_DAYS: f64 = 3650.0;
+
+/// MET1d-3: the day's cost of a works of `kind` handling `grams_per_day`
+/// (with a furnace's stove when `stove`), by the works settings.
+pub fn works_day_cost(
+    economy: &crate::Economy,
+    kind: WorksKind,
+    grams_per_day: u64,
+    stove: bool,
+) -> Result<DayCost> {
+    let settings = WorksSettings::bundled()?;
+    let grams = grams_per_day.clamp(1, settings.max_grams_per_day);
+    let mut construction = settings.construction_silver(kind, grams)?;
+    if stove && kind == WorksKind::BlastFurnace {
+        construction = construction.saturating_add(settings.stove_silver(grams)?);
+    }
+    let crew = settings.crew(kind, grams)?;
+    Ok(DayCost {
+        wages: economy.labor_quote(crew)? as f64,
+        upkeep: settings.upkeep_per_day(construction)? as f64,
+        capital: construction as f64 / CAPITAL_DAYS,
+        power: 0.0,
+    })
+}
+
+/// MET1d-3 (Q2 b): the charcoal a kiln makes of dry wood of `wood_sample`
+/// at `final_c` (the kiln's own rule: a share burned for its heat, the rest
+/// carbonized at the laboratory yield), as a lot of 1 kg; and the dry wood
+/// cut per kg of charcoal.
+pub fn charcoal_estimate(wood_sample: &str, final_c: u32) -> Result<(Lot, f64)> {
+    let settings = WorksSettings::bundled()?;
+    let e = elements()?;
+    let analysis = chemifacta_world::wood_analysis(wood_sample)?;
+    let mut wood = Lot::wood(&analysis, 1.0, e).map_err(error)?;
+    if let Some(a) = chemifacta_core::metallurgy::ash::for_sample(wood_sample).map_err(error)? {
+        wood = wood.with_ash(&a, e).map_err(error)?;
+    }
+    let (_, charge) = wood
+        .split(settings.kiln.fuel_wood_fraction)
+        .map_err(error)?;
+    let (reference_charge, result) = kiln_reference(settings, &analysis, final_c)?;
+    let factor = lot_kg(&charge)? / lot_kg(&reference_charge)?;
+    let charcoal = with_ash_of(result.coke.scaled(factor), &charge);
+    let kg = lot_kg(&charcoal)?;
+    ensure(kg > 0.0, "kiln makes no charcoal")?;
+    Ok((charcoal.scaled(1.0 / kg), lot_kg(&wood)? / kg))
+}
+
+/// MET1d-3 (Q2 b): the coke the ovens make of a coal deposit's usable seam
+/// (a B510 pilot coal): the coke as a lot of 1 kg, the deposit's coal dug
+/// per kg of coke (the seam's share of the dug coal), the seam's coal per kg
+/// of coke, and the pilot sample. None when no seam is a pilot coal.
+pub fn coke_estimate(
+    region: &Region,
+    deposit: chemifacta_world::DepositId,
+) -> Result<Option<(Lot, f64, f64, String)>> {
+    let settings = WorksSettings::bundled()?;
+    let e = elements()?;
+    for seam in region.coal_seams(deposit)? {
+        let analysis = seam.analysis(e)?;
+        let ash = seam.ash_analysis()?;
+        let coal = chemifacta_world::coal_lot(&analysis, ash.as_ref(), 1.0, e)?;
+        let Some(entry) = pilot_entry_for(&coal)? else {
+            continue;
+        };
+        let (reference_charge, result) = oven_reference(settings, entry)?;
+        let factor = lot_kg(&coal)? / lot_kg(&reference_charge)?;
+        let coke = with_ash_of(result.coke.scaled(factor), &coal);
+        let coke_kg = lot_kg(&coke)?;
+        let coal_kg = lot_kg(&coal)?;
+        let share = seam.share_ppm as f64 / 1e6;
+        ensure(coke_kg > 0.0 && share > 0.0, "ovens make no coke")?;
+        return Ok(Some((
+            coke.scaled(1.0 / coke_kg),
+            coal_kg / coke_kg / share,
+            coal_kg / coke_kg,
+            entry.sample.clone(),
+        )));
+    }
+    Ok(None)
+}
+
+/// MET1d-3 (Q2 a): an ore or limestone lot of `kg` from a survey's grade of
+/// its principal component (`ppm`); the rest, not measured, as quartz
+/// [provisional, simplification].
+pub fn surveyed_lot(material: &str, principal: Species, ppm: u64, kg: f64) -> Result<Lot> {
+    use chemifacta_core::metallurgy::lot::species_molar_mass;
+    let e = elements()?;
+    let share = (ppm.min(1_000_000) as f64) / 1e6;
+    let mut components = Vec::new();
+    for (species, part) in [(principal, share), (Species::Quartz, 1.0 - share)] {
+        if part > 0.0 {
+            components.push(Component::Phase {
+                species,
+                mol: kg * part / species_molar_mass(species, e).map_err(error)?,
+            });
+        }
+    }
+    Ok(Lot::new(material, "survey-estimate", components))
 }
 
 /// The usable B510 pilot coal whose analysis a lot carries, if any.
@@ -908,6 +1082,15 @@ fn chemical_stock(lot: &Lot) -> Result<Stock> {
         }
     }
     kg_stock(entries)
+}
+
+/// MET1d-3: a disposal's released-lot port and point: the city's keeps the
+/// old port name; another place's carries its point.
+fn place_port(port: &str, place: Option<Position>, city: Position) -> (String, Position) {
+    match place {
+        Some(p) if p != city => (format!("{port}@{},{}", p.x_m, p.z_m), p),
+        _ => (port.to_owned(), city),
+    }
 }
 
 fn lot_kg(lot: &Lot) -> Result<f64> {
@@ -1197,8 +1380,80 @@ impl RegionalIndustry {
             .works_store
             .remove(PIG_IRON)
             .ok_or_else(|| refusal(WorksRefusal::NoPigIron))?;
+        self.works_places.remove(PIG_IRON);
         self.works_account.sold.add_lot(&lot)?;
         Ok(lot)
+    }
+    /// MET1d-3 (Q1 B): the freight, silver, of up to `kg` of an item from
+    /// its places to the city (the places of the cheapest haul first), and
+    /// the parts. Refused when a place holding the item has no road.
+    pub fn item_to_city(&self, region: &Region, item: &str, kg: f64) -> Result<ItemPlan> {
+        let mut road = self.haul(region)?;
+        let city = road.city;
+        let held = self.works_item_kg(item)?;
+        let plan = self.plan_item(&mut road, region, item, kg.min(held), city)?;
+        ensure(
+            plan.kg >= kg.min(held) * (1.0 - 1e-12),
+            "a place of the item has no road to the city",
+        )?;
+        Ok(plan)
+    }
+    /// MET1d-3 (decision 2): take up to `kg` of a shippable works item for
+    /// another region, from the places of the cheapest haul to the city.
+    pub(super) fn ship_works_item(&mut self, region: &Region, item: &str, kg: f64) -> Result<Lot> {
+        let plan = self.item_to_city(region, item, kg)?;
+        let lot = self
+            .store_take_parts(item, &plan.parts)?
+            .ok_or_else(|| error("no such warehouse item"))?;
+        self.works_account.shipped.add_lot(&lot)?;
+        Ok(lot)
+    }
+    /// MET1d-3 (decision 2): a works item arrived from another region, at
+    /// the city.
+    pub fn receive_works_item(&mut self, item: &str, lot: &Lot) -> Result<()> {
+        ensure(ITEMS.contains(&item), "works item")?;
+        self.works_account.received.add_lot(lot)?;
+        self.store_add_at(item, lot.clone(), None)
+    }
+    /// MET1d-3: replace (or, None, remove) a warehouse lot.
+    pub(super) fn set_warehouse_lot(&mut self, key: &LotKey, lot: Option<MineYard>) {
+        match (key, lot) {
+            (LotKey::Mine(id), Some(y)) => {
+                self.depot_lots.insert(*id, y);
+            }
+            (LotKey::Mine(id), None) => {
+                self.depot_lots.remove(id);
+            }
+            (LotKey::Seam(id, seam), Some(y)) => {
+                self.depot_seam_lots
+                    .entry(*id)
+                    .or_default()
+                    .insert(seam.clone(), y);
+            }
+            (LotKey::Seam(id, seam), None) => {
+                if let Some(m) = self.depot_seam_lots.get_mut(id) {
+                    m.remove(seam);
+                    if m.is_empty() {
+                        self.depot_seam_lots.remove(id);
+                    }
+                }
+            }
+            (LotKey::Received(k), Some(y)) => {
+                self.received_lots.insert(k.clone(), y);
+            }
+            (LotKey::Received(k), None) => {
+                self.received_lots.remove(k);
+            }
+        }
+    }
+    /// MET1d-3: the silver of the freight of the whole pig iron to the city
+    /// market.
+    pub fn pig_iron_sale_freight(&self, region: &Region) -> Result<u64> {
+        let kg = self.pig_iron_kg()?;
+        if kg <= 0.0 {
+            return Ok(0);
+        }
+        charge_value(self.item_to_city(region, PIG_IRON, kg)?.freight)
     }
 
     /// Change a works' daily amount from the next day (MET1d-1.1, design
@@ -1236,7 +1491,7 @@ impl RegionalIndustry {
             "issue exceeds the warehouse lot",
         )?;
         let lot = self
-            .store_take(item, kg)?
+            .store_take_even(item, kg)?
             .ok_or_else(|| error("no such warehouse lot"))?;
         self.works_account.issued.add_lot(&lot)?;
         Ok(lot)
@@ -1290,7 +1545,7 @@ impl RegionalIndustry {
         // MET1d-2: a furnace's slag still in the hearth is dug out into the
         // warehouse's slag.
         if let Some(hold_up) = works.furnace.and_then(|f| f.hold_up) {
-            self.store_add(SLAG, hold_up)?;
+            self.store_add_at(SLAG, hold_up, Some(works.position))?;
         }
         Ok(())
     }
@@ -1331,16 +1586,19 @@ impl RegionalIndustry {
             )?;
         }
         let day = next.day + 1;
-        if let Some(tar) = next.works_store.remove(TAR) {
-            next.release_lot(0, "disposal-tar", ReleaseTo::Land, position, tar, day)?;
+        // MET1d-3: each place's share is released where it lies (the city's
+        // under the old port names).
+        for (place, tar) in next.split_by_place(TAR)? {
+            let (port, at) = place_port("disposal-tar", place, position);
+            next.release_lot(0, &port, ReleaseTo::Land, at, tar, day)?;
         }
-        if let Some(liquor) = next.works_store.remove(LIQUOR) {
+        for (place, liquor) in next.split_by_place(LIQUOR)? {
             let stock = chemical_stock(&liquor)?;
             next.works_account.emitted.add_stock(&stock)?;
             next.works_pending.push(PendingRelease {
                 works: 0,
                 port: "disposal-liquor".into(),
-                position,
+                position: place.unwrap_or(position),
                 stock,
             });
         }
@@ -1383,8 +1641,9 @@ impl RegionalIndustry {
             )?;
         }
         let day = next.day + 1;
-        if let Some(slag) = next.works_store.remove(SLAG) {
-            next.release_lot(0, "disposal-slag", ReleaseTo::Land, position, slag, day)?;
+        for (place, slag) in next.split_by_place(SLAG)? {
+            let (port, at) = place_port("disposal-slag", place, position);
+            next.release_lot(0, &port, ReleaseTo::Land, at, slag, day)?;
         }
         next.validate(region)?;
         *self = next;
@@ -1392,19 +1651,144 @@ impl RegionalIndustry {
         Ok(cost)
     }
 
-    fn store_add(&mut self, item: &str, lot: Lot) -> Result<()> {
+    /// Add `lot` to a warehouse item, lying at `place` (None: the city).
+    pub(super) fn store_add_at(
+        &mut self,
+        item: &str,
+        lot: Lot,
+        place: Option<Position>,
+    ) -> Result<()> {
         if lot.components.is_empty() {
             return Ok(());
         }
+        let kg = lot_kg(&lot)?;
+        let places = self.item_places(item)?;
         let next = match self.works_store.remove(item) {
             Some(held) => held.merged(&lot).map_err(error)?,
             None => lot,
         };
+        let total = lot_kg(&next)?;
         self.works_store.insert(item.to_owned(), next);
+        self.set_places(
+            item,
+            haul::normalized(&haul::with_part(&places, place, kg), total),
+        );
         Ok(())
     }
+    /// MET1d-3: where a warehouse item lies (kg by place, summing to the
+    /// item's mass); empty when the item is not held.
+    pub fn item_places(&self, item: &str) -> Result<Vec<HeldAt>> {
+        let Some(lot) = self.works_store.get(item) else {
+            return Ok(Vec::new());
+        };
+        let total = lot_kg(lot)?;
+        Ok(haul::normalized(
+            self.works_places.get(item).map_or(&[][..], Vec::as_slice),
+            total,
+        ))
+    }
+    /// Remove a whole item from the warehouse, split by the places it lies
+    /// at (in the places' order; the last place takes the rest).
+    fn split_by_place(&mut self, item: &str) -> Result<Vec<(Option<Position>, Lot)>> {
+        let places = self.item_places(item)?;
+        let Some(mut lot) = self.works_store.remove(item) else {
+            return Ok(Vec::new());
+        };
+        self.works_places.remove(item);
+        let mut out = Vec::new();
+        let mut left: f64 = places.iter().map(|p| p.kg).sum();
+        for (i, p) in places.iter().enumerate() {
+            if i + 1 == places.len() || left <= 0.0 {
+                out.push((p.position, lot));
+                return Ok(out);
+            }
+            let (part, rest) = lot.split(p.kg / left).map_err(error)?;
+            left -= p.kg;
+            out.push((p.position, part));
+            lot = rest;
+        }
+        out.push((None, lot));
+        Ok(out)
+    }
+    /// Record an item's places; an item all at the city has no entry (the
+    /// form of saves from before MET1d-3).
+    fn set_places(&mut self, item: &str, places: Vec<HeldAt>) {
+        if places.iter().all(|p| p.position.is_none()) {
+            self.works_places.remove(item);
+        } else {
+            self.works_places.insert(item.to_owned(), places);
+        }
+    }
+    /// Take the planned parts of an item (each part from its place).
+    fn store_take_parts(
+        &mut self,
+        item: &str,
+        parts: &[(Option<Position>, f64)],
+    ) -> Result<Option<Lot>> {
+        let kg: f64 = parts.iter().map(|p| p.1).sum();
+        let places = self.item_places(item)?;
+        let taken = self.store_take(item, kg)?;
+        match self.works_store.get(item) {
+            Some(rest) => {
+                let total = lot_kg(rest)?;
+                self.set_places(
+                    item,
+                    haul::normalized(&haul::without_parts(&places, parts), total),
+                );
+            }
+            None => {
+                self.works_places.remove(item);
+            }
+        }
+        Ok(taken)
+    }
+    /// Take up to `kg` of an item evenly from every place (the bench's
+    /// grams [simplification: no freight for a laboratory sample]).
+    fn store_take_even(&mut self, item: &str, kg: f64) -> Result<Option<Lot>> {
+        let places = self.item_places(item)?;
+        let taken = self.store_take(item, kg)?;
+        match self.works_store.get(item) {
+            Some(rest) => {
+                let total = lot_kg(rest)?;
+                self.set_places(item, haul::normalized(&places, total));
+            }
+            None => {
+                self.works_places.remove(item);
+            }
+        }
+        Ok(taken)
+    }
+    /// The parts of up to `kg` of an item to bring to `to`: from the places
+    /// of the cheapest haul first (places without a road left out), with
+    /// the freight in silver.
+    pub(super) fn plan_item(
+        &self,
+        haul: &mut Haul,
+        region: &Region,
+        item: &str,
+        kg: f64,
+        to: Position,
+    ) -> Result<ItemPlan> {
+        let places = self.item_places(item)?;
+        let mut plan = ItemPlan::default();
+        let mut left = kg.max(0.0);
+        for (p, rate) in haul::by_freight(haul, region, &places, to)? {
+            if left <= 0.0 {
+                break;
+            }
+            let take = left.min(p.kg);
+            if take <= 0.0 {
+                continue;
+            }
+            left -= take;
+            plan.kg += take;
+            plan.freight += take * rate;
+            plan.parts.push((p.position, take));
+        }
+        Ok(plan)
+    }
     /// Take up to `kg` of a warehouse item (proportional split). None when
-    /// the item is not held.
+    /// the item is not held. The places are the caller's.
     fn store_take(&mut self, item: &str, kg: f64) -> Result<Option<Lot>> {
         let Some(held) = self.works_store.get(item) else {
             return Ok(None);
@@ -1483,12 +1867,14 @@ impl RegionalIndustry {
     /// One day of every works, after the mines: the disposals waiting for
     /// the day enter the environment, then the camps, the kilns and the
     /// ovens work in that order (each in id order).
+    #[allow(clippy::too_many_arguments)] // One day's shared accounts.
     pub(super) fn run_works(
         &mut self,
         region: &mut Region,
         next_day: u64,
         labor_rate: u64,
         funds: &mut u64,
+        charges: &mut Vec<(LedgerCategory, u64, String)>,
         emissions: &mut Vec<chemifacta_environment::Emission>,
         crews: &mut u64,
     ) -> Result<()> {
@@ -1508,6 +1894,16 @@ impl RegionalIndustry {
         let settings = WorksSettings::bundled()?;
         let mut ids: Vec<(WorksKind, u64)> = self.works.values().map(|w| (w.kind, w.id)).collect();
         ids.sort();
+        // MET1d-3: today's road, for the works that take materials.
+        let mut road = if self
+            .works
+            .values()
+            .any(|w| w.kind != WorksKind::LoggingCamp && w.enabled)
+        {
+            Some(self.haul(region)?)
+        } else {
+            None
+        };
         for (_, id) in ids {
             let mut works = self.works[&id].clone();
             if let Some(change) = works.rate_change
@@ -1551,25 +1947,56 @@ impl RegionalIndustry {
                         *funds -= wages;
                         *crews += works.crew_count;
                         works.reason = None;
-                        let record = match works.kind {
-                            WorksKind::LoggingCamp => self.cut_wood(region, &works, next_day)?,
-                            WorksKind::CharcoalKiln => {
-                                self.burn_charcoal(settings, &works, next_day, emissions)?
+                        // MET1d-3: the materials' freight is paid from what
+                        // is left after the wages; a works that cannot pay
+                        // it does not work (its crew is paid, as on the
+                        // furnace's other idle days).
+                        let available = *funds;
+                        let done = match works.kind {
+                            WorksKind::LoggingCamp => {
+                                Ok((self.cut_wood(region, &works, next_day)?, 0))
                             }
-                            WorksKind::CokeOvens => {
-                                self.make_coke(settings, &works, next_day, emissions)?
-                            }
-                            WorksKind::BlastFurnace => {
-                                match self.smelt_iron(settings, &mut works, next_day, emissions)? {
-                                    Ok(record) => record,
-                                    Err(reason) => {
-                                        works.reason = Some(reason);
-                                        self.works.insert(id, works);
-                                        continue;
+                            kind => {
+                                let road = road.as_mut().ok_or_else(|| error("works road"))?;
+                                let at = Today {
+                                    region: &*region,
+                                    road,
+                                    available,
+                                };
+                                match kind {
+                                    WorksKind::CharcoalKiln => self
+                                        .burn_charcoal(settings, &works, next_day, emissions, at)?,
+                                    WorksKind::CokeOvens => {
+                                        self.make_coke(settings, &works, next_day, emissions, at)?
                                     }
+                                    _ => self.smelt_iron(
+                                        settings, &mut works, next_day, emissions, at,
+                                    )?,
                                 }
                             }
                         };
+                        let mut record = match done {
+                            Ok((record, freight)) => {
+                                *funds -= freight;
+                                if freight > 0 {
+                                    charges.push((
+                                        LedgerCategory::Transport,
+                                        freight,
+                                        crate::saved::LEDGER_TRANSPORT.into(),
+                                    ));
+                                }
+                                WorksRecord {
+                                    haul_silver: freight,
+                                    ..record
+                                }
+                            }
+                            Err(reason) => {
+                                works.reason = Some(reason);
+                                self.works.insert(id, works);
+                                continue;
+                            }
+                        };
+                        record.wages_silver = wages;
                         works.processed_grams = works
                             .processed_grams
                             .checked_add((record.input_kg * 1000.0).round() as u64)
@@ -1607,29 +2034,69 @@ impl RegionalIndustry {
     /// The warehouse coal lots the ovens can carbonize, in a fixed order
     /// (whole-ore lots by mine id, then seam lots by mine id and seam), and
     /// whether the warehouse holds any coal at all.
-    fn oven_coal(&self) -> Result<(Vec<CoalLotKey>, bool)> {
+    fn oven_coal(&self) -> Result<(Vec<LotKey>, bool)> {
         let mut usable = Vec::new();
         let mut any = false;
-        let coal = |y: &MineYard| y.lot.material == "material.coal";
-        for (id, y) in &self.depot_lots {
-            if coal(y) {
+        for (key, y) in self.warehouse_lots() {
+            if y.lot.material == "material.coal" {
                 any = true;
                 if pilot_entry_for(&y.lot)?.is_some() {
-                    usable.push((*id, None));
-                }
-            }
-        }
-        for (id, seams) in &self.depot_seam_lots {
-            for (seam, y) in seams {
-                if coal(y) {
-                    any = true;
-                    if pilot_entry_for(&y.lot)?.is_some() {
-                        usable.push((*id, Some(seam.clone())));
-                    }
+                    usable.push(key);
                 }
             }
         }
         Ok((usable, any))
+    }
+    /// Every warehouse lot (whole ore by mine id, then seam lots by mine id
+    /// and seam, then lots received from other regions by key).
+    pub fn warehouse_lots(&self) -> Vec<(LotKey, &MineYard)> {
+        let mut out: Vec<(LotKey, &MineYard)> = self
+            .depot_lots
+            .iter()
+            .map(|(id, y)| (LotKey::Mine(*id), y))
+            .collect();
+        for (id, seams) in &self.depot_seam_lots {
+            for (seam, y) in seams {
+                out.push((LotKey::Seam(*id, seam.clone()), y));
+            }
+        }
+        for (k, y) in &self.received_lots {
+            out.push((LotKey::Received(k.clone()), y));
+        }
+        out
+    }
+    pub fn warehouse_lot(&self, key: &LotKey) -> Option<&MineYard> {
+        match key {
+            LotKey::Mine(id) => self.depot_lots.get(id),
+            LotKey::Seam(id, seam) => self.depot_seam_lots.get(id).and_then(|m| m.get(seam)),
+            LotKey::Received(k) => self.received_lots.get(k),
+        }
+    }
+    /// Issue `take` µg of a warehouse lot (it leaves the regional account as
+    /// an issued lot).
+    pub fn issue_warehouse_lot(&mut self, key: &LotKey, take: u128) -> Result<Lot> {
+        match key {
+            LotKey::Mine(id) => self.issue_depot_lot(*id, take),
+            LotKey::Seam(id, seam) => self.issue_depot_seam_lot(*id, seam, take),
+            LotKey::Received(k) => {
+                let held = self
+                    .received_lots
+                    .get(k)
+                    .ok_or_else(|| error("no such warehouse lot"))?
+                    .clone();
+                let (lot, rest) = super::mine::issue_part(&held, take)?;
+                merge(&mut self.lots_issued, &lot.0)?;
+                match rest {
+                    Some(rest) => {
+                        self.received_lots.insert(k.clone(), rest);
+                    }
+                    None => {
+                        self.received_lots.remove(k);
+                    }
+                }
+                Ok(lot.1)
+            }
+        }
     }
     fn ovens_ready(&self) -> Result<std::result::Result<(), WorksReason>> {
         let (usable, any) = self.oven_coal()?;
@@ -1655,7 +2122,7 @@ impl RegionalIndustry {
             .checked_add(works.grams_per_day)
             .ok_or_else(|| error("wood cut overflow"))?;
         let kg = works.grams_per_day as f64 / 1000.0;
-        self.store_add(WOOD, lot)?;
+        self.store_add_at(WOOD, lot, Some(works.position))?;
         Ok(WorksRecord {
             day,
             input_kg: kg,
@@ -1663,6 +2130,8 @@ impl RegionalIndustry {
             gas_m3: None,
             heating_gas_m3: None,
             furnace: None,
+            haul_silver: 0,
+            wages_silver: 0,
         })
     }
 
@@ -1672,12 +2141,28 @@ impl RegionalIndustry {
         works: &Works,
         day: u64,
         emissions: &mut Vec<chemifacta_environment::Emission>,
-    ) -> Result<WorksRecord> {
+        at: Today<'_>,
+    ) -> Result<std::result::Result<(WorksRecord, u64), WorksReason>> {
         let final_c = works
             .temperature_c
             .ok_or_else(|| error("kiln without a temperature"))?;
+        // MET1d-3: the wood of the cheapest haul first, its freight paid.
+        let plan = self.plan_item(
+            at.road,
+            at.region,
+            WOOD,
+            works.grams_per_day as f64 / 1000.0,
+            works.position,
+        )?;
+        if plan.parts.is_empty() {
+            return Ok(Err(WorksReason::NoMaterial));
+        }
+        let freight = charge_value(plan.freight)?;
+        if freight > at.available {
+            return Ok(Err(WorksReason::OperatingFunds));
+        }
         let wood = self
-            .store_take(WOOD, works.grams_per_day as f64 / 1000.0)?
+            .store_take_parts(WOOD, &plan.parts)?
             .ok_or_else(|| error("kiln without wood"))?;
         let analysis = wood
             .wood_analysis
@@ -1714,15 +2199,21 @@ impl RegionalIndustry {
             volatiles,
             day,
         )?;
-        self.store_add(CHARCOAL, charcoal)?;
-        Ok(WorksRecord {
-            day,
-            input_kg: wood_kg,
-            outputs_kg: [(CHARCOAL.to_owned(), charcoal_kg)].into_iter().collect(),
-            gas_m3: None,
-            heating_gas_m3: None,
-            furnace: None,
-        })
+        self.store_add_at(CHARCOAL, charcoal, Some(works.position))?;
+        self.carbonized.insert(format!("wood:{}", analysis.sample));
+        Ok(Ok((
+            WorksRecord {
+                day,
+                input_kg: wood_kg,
+                outputs_kg: [(CHARCOAL.to_owned(), charcoal_kg)].into_iter().collect(),
+                gas_m3: None,
+                heating_gas_m3: None,
+                furnace: None,
+                haul_silver: 0,
+                wages_silver: 0,
+            },
+            freight,
+        )))
     }
 
     fn make_coke(
@@ -1731,9 +2222,36 @@ impl RegionalIndustry {
         works: &Works,
         day: u64,
         emissions: &mut Vec<chemifacta_environment::Emission>,
-    ) -> Result<WorksRecord> {
+        at: Today<'_>,
+    ) -> Result<std::result::Result<(WorksRecord, u64), WorksReason>> {
         let (usable, _) = self.oven_coal()?;
+        // MET1d-3: the coal of the cheapest haul first, its freight paid.
+        let ordered = self.lots_by_freight(&usable, at.road, at.region, works.position)?;
         let mut left = u128::from(works.grams_per_day) * 1_000_000;
+        let mut parts = Vec::new();
+        let mut freight_silver = 0.0;
+        for (key, rate) in ordered {
+            if left == 0 {
+                break;
+            }
+            let held = self
+                .warehouse_lot(&key)
+                .ok_or_else(|| error("oven coal lot"))?;
+            let take = left.min(mass(&held.stock)?);
+            if take == 0 {
+                continue;
+            }
+            left -= take;
+            freight_silver += take as f64 / 1e9 * rate;
+            parts.push((key, take));
+        }
+        if parts.is_empty() {
+            return Ok(Err(WorksReason::NoMaterial));
+        }
+        let freight = charge_value(freight_silver)?;
+        if freight > at.available {
+            return Ok(Err(WorksReason::OperatingFunds));
+        }
         let mut record = WorksRecord {
             day,
             input_kg: 0.0,
@@ -1741,23 +2259,13 @@ impl RegionalIndustry {
             gas_m3: Some(0.0),
             heating_gas_m3: Some(0.0),
             furnace: None,
+            haul_silver: 0,
+            wages_silver: 0,
         };
-        for (mine, seam) in usable {
-            if left == 0 {
-                break;
-            }
-            let held = match &seam {
-                None => self.depot_lots.get(&mine),
-                Some(s) => self.depot_seam_lots.get(&mine).and_then(|m| m.get(s)),
-            }
-            .ok_or_else(|| error("oven coal lot"))?;
-            let take = left.min(mass(&held.stock)?);
-            let coal = match &seam {
-                None => self.issue_depot_lot(mine, take)?,
-                Some(s) => self.issue_depot_seam_lot(mine, s, take)?,
-            };
-            left -= take;
+        for (key, take) in parts {
+            let coal = self.issue_warehouse_lot(&key, take)?;
             let entry = pilot_entry_for(&coal)?.ok_or_else(|| error("oven coal without data"))?;
+            self.carbonized.insert(format!("coal:{}", entry.sample));
             let (reference_charge, result) = oven_reference(settings, entry)?;
             let factor = lot_kg(&coal)? / lot_kg(&reference_charge)?;
             // The taken coal must be the coal as analysed (the lots of one
@@ -1839,13 +2347,35 @@ impl RegionalIndustry {
             record.input_kg += coal_kg;
             for (item, lot) in [(COKE, coke), (TAR, tar), (LIQUOR, liquor)] {
                 *record.outputs_kg.entry(item.to_owned()).or_default() += lot_kg(&lot)?;
-                self.store_add(item, lot)?;
+                self.store_add_at(item, lot, Some(works.position))?;
             }
             let m3 = gas_mol * MOLAR_VOLUME_M3;
             *record.gas_m3.get_or_insert(0.0) += m3;
             *record.heating_gas_m3.get_or_insert(0.0) += m3 * heating_share;
         }
-        Ok(record)
+        Ok(Ok((record, freight)))
+    }
+    /// MET1d-3: warehouse lots in the order of their haul to `to` (cheapest
+    /// first, then the key), with the silver per kg; lots without a road
+    /// are left out.
+    fn lots_by_freight(
+        &self,
+        keys: &[LotKey],
+        road: &mut Haul,
+        region: &Region,
+        to: Position,
+    ) -> Result<Vec<(LotKey, f64)>> {
+        let mut out = Vec::new();
+        for key in keys {
+            let Some(y) = self.warehouse_lot(key) else {
+                continue;
+            };
+            if let Some(rate) = road.per_kg(region, road.at(y.place), to)? {
+                out.push((key.clone(), rate));
+            }
+        }
+        out.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+        Ok(out)
     }
 
     /// The works' element account (see the module notes).
@@ -1865,13 +2395,14 @@ impl RegionalIndustry {
         for r in self.works_released.values() {
             released.add_lot(&r.lot)?;
         }
-        let inputs = self.works_account.inputs.clone();
+        let inputs = self.works_account.inputs.plus(&self.works_account.received);
         let emitted = self.works_account.emitted.clone();
         let outputs = held
             .plus(&released)
             .plus(&emitted)
             .plus(&self.works_account.issued)
-            .plus(&self.works_account.sold);
+            .plus(&self.works_account.sold)
+            .plus(&self.works_account.shipped);
         let mut max = 0.0_f64;
         let keys: std::collections::BTreeSet<&String> = inputs
             .element_mol
@@ -1910,6 +2441,7 @@ impl RegionalIndustry {
             && self.works_released.is_empty()
             && self.works_pending.is_empty()
             && self.works_account.is_empty()
+            && self.received_lots.is_empty()
         {
             return Ok(());
         }
@@ -1956,6 +2488,23 @@ impl RegionalIndustry {
         for (item, lot) in &self.works_store {
             ensure(ITEMS.contains(&item.as_str()), "works item")?;
             lot.validate(e).map_err(error)?;
+        }
+        // MET1d-3: an item's places hold the item's mass.
+        for (item, places) in &self.works_places {
+            let lot = self
+                .works_store
+                .get(item)
+                .ok_or_else(|| error("places of an item not held"))?;
+            let total = lot_kg(lot)?;
+            let sum: f64 = places.iter().map(|p| p.kg).sum();
+            ensure(
+                places.iter().all(|p| p.kg.is_finite() && p.kg > 0.0)
+                    && (sum - total).abs() <= 1e-9 * total.max(1e-9),
+                "places of a works item",
+            )?;
+        }
+        for y in self.received_lots.values() {
+            y.lot.validate(e).map_err(error)?;
         }
         for r in self.works_released.values() {
             ensure(r.works == 0 || r.works > WORKS_ID_BASE, "released lot")?;
@@ -2012,38 +2561,82 @@ fn furnace_ore(lot: &Lot) -> bool {
         })
 }
 
-/// A share of the warehouse's lots of one kind taken in a fixed order.
+/// A share of the warehouse's lots of one kind, taken from the lots of the
+/// cheapest haul first (MET1d-3; before, in mine-id order).
 struct Draw {
-    /// (mine id, µg to take).
-    parts: Vec<(u64, u128)>,
+    /// (lot, µg to take, freight silver per kg of the lot's place).
+    parts: Vec<(LotKey, u128, f64)>,
     /// The same share of the lots' compositions (for the plan).
     lot: Option<Lot>,
     kg: f64,
 }
+impl Draw {
+    /// Silver of the freight of `share` of the draw.
+    fn freight(&self, share: f64) -> f64 {
+        self.parts
+            .iter()
+            .map(|(_, ug, rate)| ((*ug as f64) * share).floor() / 1e9 * rate)
+            .sum()
+    }
+}
+/// MET1d-3: what a works' day reads besides the warehouse: the region, the
+/// road and the silver left for the freight.
+pub(super) struct Today<'a> {
+    pub region: &'a Region,
+    pub road: &'a mut Haul,
+    pub available: u64,
+}
+/// MET1d-3: the parts of a warehouse item to bring to a works.
+#[derive(Debug, Clone, Default)]
+pub struct ItemPlan {
+    /// (place, kg).
+    pub parts: Vec<(Option<Position>, f64)>,
+    pub kg: f64,
+    /// Silver.
+    pub freight: f64,
+}
 
 impl RegionalIndustry {
-    /// Ore (or limestone) lots of the warehouse, by mine id.
-    fn furnace_lots(&self, material: &str) -> Vec<(u64, &MineYard)> {
-        self.depot_lots
-            .iter()
-            .filter(|(_, y)| {
-                y.lot.material == material && (material != ORE_MATERIAL || furnace_ore(&y.lot))
+    /// Ore (or limestone) lots of the warehouse (whole-ore lots by mine id,
+    /// then lots received from other regions).
+    fn furnace_lots(&self, material: &str) -> Vec<(LotKey, &MineYard)> {
+        self.warehouse_lots()
+            .into_iter()
+            .filter(|(k, y)| {
+                !matches!(k, LotKey::Seam(..))
+                    && y.lot.material == material
+                    && (material != ORE_MATERIAL || furnace_ore(&y.lot))
             })
-            .map(|(id, y)| (*id, y))
             .collect()
     }
-    /// Up to `kg` of the warehouse lots of `material`, in mine-id order.
-    fn draw(&self, material: &str, kg: f64) -> Result<Draw> {
+    /// Up to `kg` of the warehouse lots of `material`, from the lots of the
+    /// cheapest haul to the furnace at `to` first (MET1d-3).
+    fn draw(
+        &self,
+        material: &str,
+        kg: f64,
+        road: &mut Haul,
+        region: &Region,
+        to: Position,
+    ) -> Result<Draw> {
         let mut left = (kg.max(0.0) * 1e9).floor() as u128;
         let mut draw = Draw {
             parts: Vec::new(),
             lot: None,
             kg: 0.0,
         };
-        for (id, yard) in self.furnace_lots(material) {
+        let keys: Vec<LotKey> = self
+            .furnace_lots(material)
+            .into_iter()
+            .map(|(k, _)| k)
+            .collect();
+        for (key, rate) in self.lots_by_freight(&keys, road, region, to)? {
             if left == 0 {
                 break;
             }
+            let yard = self
+                .warehouse_lot(&key)
+                .ok_or_else(|| error("furnace lot"))?;
             let total = mass(&yard.stock)?;
             let take = left.min(total);
             if take == 0 {
@@ -2056,19 +2649,19 @@ impl RegionalIndustry {
                 Some(lot) => lot.merged(&part).map_err(error)?,
                 None => part,
             });
-            draw.parts.push((id, take));
+            draw.parts.push((key, take, rate));
         }
         Ok(draw)
     }
     /// Take `share` of a draw from the warehouse (whole µg, never more).
     fn take_draw(&mut self, draw: &Draw, share: f64) -> Result<Option<Lot>> {
         let mut out: Option<Lot> = None;
-        for (id, ug) in &draw.parts {
+        for (key, ug, _) in &draw.parts {
             let take = ((*ug as f64) * share).floor() as u128;
             if take == 0 {
                 continue;
             }
-            let lot = self.issue_depot_lot(*id, take.min(*ug))?;
+            let lot = self.issue_warehouse_lot(key, take.min(*ug))?;
             out = Some(match out {
                 Some(held) => held.merged(&lot).map_err(error)?,
                 None => lot,
@@ -2085,7 +2678,7 @@ impl RegionalIndustry {
         if self.furnace_lots(ORE_MATERIAL).is_empty() {
             let e = elements()?;
             let other_iron = self.cinder_micrograms()? > 0
-                || self.depot_lots.values().any(|y| {
+                || self.warehouse_lots().into_iter().map(|(_, y)| y).any(|y| {
                     y.lot.material != LIMESTONE_MATERIAL
                         && y.lot.material != "material.coal"
                         && y.lot
@@ -2119,14 +2712,15 @@ impl RegionalIndustry {
         works: &mut Works,
         day: u64,
         emissions: &mut Vec<chemifacta_environment::Emission>,
-    ) -> Result<std::result::Result<WorksRecord, WorksReason>> {
+        at: Today<'_>,
+    ) -> Result<std::result::Result<(WorksRecord, u64), WorksReason>> {
         let (t, e) = (thermo()?, elements()?);
         let state = works
             .furnace
             .clone()
             .ok_or_else(|| error("blast furnace without its settings"))?;
         let rate_kg = works.grams_per_day as f64 / 1000.0;
-        let ore = self.draw(ORE_MATERIAL, rate_kg)?;
+        let ore = self.draw(ORE_MATERIAL, rate_kg, at.road, at.region, works.position)?;
         let Some(ore_lot) = ore.lot.clone() else {
             return Ok(Err(WorksReason::NoOre));
         };
@@ -2134,6 +2728,9 @@ impl RegionalIndustry {
             let d = self.draw(
                 LIMESTONE_MATERIAL,
                 ore.kg * f64::from(state.limestone_kg_per_t) / 1000.0,
+                at.road,
+                at.region,
+                works.position,
             )?;
             if d.lot.is_none() {
                 return Ok(Err(WorksReason::NoLimestone));
@@ -2157,11 +2754,24 @@ impl RegionalIndustry {
             stove: state.stove,
             scale: blast_furnace::scale(t, make).map_err(error)?,
         };
-        let fuel_held = self
+        // MET1d-3: the fuel the furnace can reach by road (all of it but
+        // the places without a road), in the order of the cheapest haul.
+        let fuel_store = self
             .works_store
             .get(state.fuel.item())
             .cloned()
             .ok_or_else(|| error("furnace fuel"))?;
+        let reach = self.plan_item(
+            at.road,
+            at.region,
+            state.fuel.item(),
+            f64::INFINITY,
+            works.position,
+        )?;
+        if reach.parts.is_empty() {
+            return Ok(Err(WorksReason::NoFuel));
+        }
+        let fuel_held = fuel_store.scaled(reach.kg / lot_kg(&fuel_store)?);
         let fuel_held_kg = lot_kg(&fuel_held)?;
         let plan = |share: f64| {
             blast_furnace::plan(
@@ -2244,13 +2854,32 @@ impl RegionalIndustry {
                 gas_utilization: op.scale.gas_utilization,
                 height_m: op.scale.height_m,
             }),
+            haul_silver: 0,
+            wages_silver: 0,
         };
         // The warehouse's fuel cannot keep even a hundredth of the charge
         // hot: nothing goes in today.
         let Some((share, fuel_kg)) = planned else {
-            return Ok(Ok(record));
+            return Ok(Ok((record, 0)));
         };
         let charge = share * stiff_share;
+        // MET1d-3: the day's freight (ore, limestone, fuel) before anything
+        // is taken.
+        let fuel_plan = self.plan_item(
+            at.road,
+            at.region,
+            state.fuel.item(),
+            fuel_kg,
+            works.position,
+        )?;
+        let freight = charge_value(
+            ore.freight(charge)
+                + flux.as_ref().map_or(0.0, |d| d.freight(charge))
+                + fuel_plan.freight,
+        )?;
+        if freight > at.available {
+            return Ok(Err(WorksReason::OperatingFunds));
+        }
         let ore_taken = self
             .take_draw(&ore, charge)?
             .ok_or_else(|| error("furnace ore"))?;
@@ -2259,7 +2888,7 @@ impl RegionalIndustry {
             None => None,
         };
         let fuel = self
-            .store_take(state.fuel.item(), fuel_kg)?
+            .store_take_parts(state.fuel.item(), &fuel_plan.parts)?
             .ok_or_else(|| error("furnace fuel"))?;
         let smelt = blast_furnace::smelt(t, &ore_taken, flux_taken.as_ref(), &fuel, &op, e)
             .map_err(error)?;
@@ -2280,7 +2909,7 @@ impl RegionalIndustry {
         );
         let pig_kg = lot_kg(&smelt.pig_iron)?;
         let slag_kg = lot_kg(&smelt.slag)?;
-        self.store_add(PIG_IRON, smelt.pig_iron.clone())?;
+        self.store_add_at(PIG_IRON, smelt.pig_iron.clone(), Some(works.position))?;
         let furnace = works
             .furnace
             .as_mut()
@@ -2289,10 +2918,10 @@ impl RegionalIndustry {
         if flows {
             if let Some(held) = furnace.hold_up.take() {
                 tapped += lot_kg(&held)?;
-                self.store_add(SLAG, held)?;
+                self.store_add_at(SLAG, held, Some(works.position))?;
             }
             tapped += slag_kg;
-            self.store_add(SLAG, smelt.slag.clone())?;
+            self.store_add_at(SLAG, smelt.slag.clone(), Some(works.position))?;
         } else {
             furnace.hold_up = Some(match furnace.hold_up.take() {
                 Some(held) => held.merged(&smelt.slag).map_err(error)?,
@@ -2336,6 +2965,6 @@ impl RegionalIndustry {
             gas_utilization: smelt.scale.gas_utilization,
             height_m: smelt.scale.height_m,
         });
-        Ok(Ok(record))
+        Ok(Ok((record, freight)))
     }
 }

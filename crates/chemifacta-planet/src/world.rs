@@ -1172,14 +1172,31 @@ impl World {
         let kg = state.industry.pig_iron_kg()?;
         Ok(self.economy.pig_iron_quote_in(number, kg)?)
     }
-    /// MET1d-2: sell the region's pig iron at its city (paid on arrival;
-    /// carried there without freight or days [simplification]).
+    /// MET1d-3: the freight of the region's pig iron from its places to the
+    /// city market (silver).
+    pub fn pig_iron_sale_freight(&self, number: RegionNumber) -> Result<u64> {
+        let state = self.region(number)?;
+        Ok(state.industry.pig_iron_sale_freight(&state.region)?)
+    }
+    /// MET1d-2: sell the region's pig iron at its city (paid on arrival).
+    /// MET1d-3 (Q1 B): the freight from the places it lies at to the city
+    /// is paid now (ledger 「輸送」); the days on the road are not counted
+    /// [simplification].
     pub fn sell_pig_iron(
         &mut self,
         number: RegionNumber,
     ) -> Result<chemifacta_economy::MarketSaleReport> {
-        self.with_region(number, |_, industry, economy| {
+        self.with_region(number, |region, industry, economy| {
             let kg = industry.pig_iron_kg()?;
+            let freight = industry.pig_iron_sale_freight(region)?;
+            if freight > 0 {
+                economy.expense_in(
+                    LedgerCategory::Transport,
+                    freight,
+                    saved::LEDGER_TRANSPORT,
+                    ledger_region(number),
+                )?;
+            }
             let sale = economy.sell_pig_iron_in(number, kg, 0)?;
             industry.take_pig_iron_for_sale()?;
             Ok(sale)
@@ -1463,10 +1480,18 @@ impl World {
     }
 
     fn lot_size(&self, from: RegionNumber, source: &ShipmentSource, max_kg: f64) -> Result<u128> {
-        let (_, stock) = self.region(from)?.industry.shipment_stock(source)?;
-        let amount = kg_micrograms(max_kg)?.min(total(&stock)?);
+        let (_, held) = self.region(from)?.industry.shipment_micrograms(source)?;
+        let amount = kg_micrograms(max_kg)?.min(held);
         ensure(amount > 0, "nothing to ship")?;
         Ok(amount)
+    }
+    /// MET1d-3: whether a source is a warehouse lot or a works item (sent
+    /// with its composition-preserving lot, hauled to the city first).
+    fn lot_source(source: &ShipmentSource) -> bool {
+        matches!(
+            source,
+            ShipmentSource::DepotLot { .. } | ShipmentSource::WorksItem { .. }
+        )
     }
     fn quote_lot(
         &self,
@@ -1501,8 +1526,21 @@ impl World {
         max_kg: f64,
     ) -> Result<ShipmentQuote> {
         let amount = self.lot_size(from, source, max_kg)?;
-        let (cargo, _) = self.region(from)?.industry.shipment_stock(source)?;
-        self.quote_lot(from, to, kind, &cargo, amount)
+        let state = self.region(from)?;
+        let (cargo, _) = state.industry.shipment_stock(source)?;
+        let mut quote = self.quote_lot(from, to, kind, &cargo, amount)?;
+        // MET1d-3: a lot or works item is hauled to the city first.
+        if Self::lot_source(source) {
+            let haul = state
+                .industry
+                .shipment_haul(&state.region, source, amount)?;
+            quote.haul_silver = haul;
+            quote.cost_silver = quote
+                .cost_silver
+                .checked_add(haul)
+                .ok_or(PlanetError::Overflow)?;
+        }
+        Ok(quote)
     }
     /// 別の地域へ送る: the lot leaves the source warehouse today, travels
     /// `days`, and enters the destination region's depot on its arrival day.
@@ -1517,8 +1555,23 @@ impl World {
     ) -> Result<u64> {
         let amount = self.lot_size(from, &source, max_kg)?;
         let mut industry = self.region(from)?.industry.clone();
-        let (cargo, lot) = industry.dispatch_interregion(&source, amount)?;
-        let quote = self.quote_lot(from, to, kind, &cargo, total(&lot)?)?;
+        let (lot, metal_lot, quote) = if Self::lot_source(&source) {
+            // MET1d-3 (decision 2): hauled from its places to the city, then
+            // by the inter-region route; one charge.
+            let region = &self.region(from)?.region;
+            let d = industry.dispatch_interregion_lot(region, &source, amount)?;
+            let mut quote = self.quote_lot(from, to, kind, &d.cargo, amount)?;
+            quote.haul_silver = d.haul_silver;
+            quote.cost_silver = quote
+                .cost_silver
+                .checked_add(d.haul_silver)
+                .ok_or(PlanetError::Overflow)?;
+            (d.stock, Some(d.lot), quote)
+        } else {
+            let (cargo, lot) = industry.dispatch_interregion(&source, amount)?;
+            let quote = self.quote_lot(from, to, kind, &cargo, total(&lot)?)?;
+            (lot, None, quote)
+        };
         let mut economy = self.economy.clone();
         if quote.cost_silver > 0 {
             economy.expense_in(
@@ -1529,7 +1582,7 @@ impl World {
             )?;
         }
         let mut network = self.network.clone();
-        let id = network.insert(quote, source, lot)?;
+        let id = network.insert(quote, source, lot, metal_lot)?;
         self.regions
             .get_mut(&from)
             .ok_or(PlanetError::Missing("source region"))?
@@ -1574,17 +1627,28 @@ impl World {
         let mut arrivals = Vec::new();
         for shipment in self.network.take_arrivals(today) {
             let q = &shipment.quote;
-            self.regions
+            let micrograms = shipment.micrograms()?;
+            let industry = &mut self
+                .regions
                 .get_mut(&q.to)
                 .ok_or(PlanetError::Missing("destination region"))?
-                .industry
-                .receive_interregion(&q.cargo, &shipment.lot)?;
+                .industry;
+            // MET1d-3: lots and works items keep their composition.
+            match (&shipment.source, &shipment.metal_lot) {
+                (ShipmentSource::DepotLot { key }, Some(lot)) => {
+                    industry.receive_interregion_lot(q.from, key, &shipment.lot, lot)?
+                }
+                (ShipmentSource::WorksItem { item }, Some(lot)) => {
+                    industry.receive_works_item(item, lot)?
+                }
+                _ => industry.receive_interregion(&q.cargo, &shipment.lot)?,
+            }
             arrivals.push(Arrival {
                 shipment: shipment.id,
                 from: q.from,
                 to: q.to,
                 cargo: q.cargo.clone(),
-                micrograms: total(&shipment.lot)?,
+                micrograms,
             });
         }
         let mut surveyed = Vec::new();
@@ -1735,7 +1799,8 @@ impl World {
         }
         let arrived_or_moving = sum_stock(&received, &transit)?;
         let by_chemical = |s: &Stock| -> BTreeMap<Chemical, Micrograms> { s.entries().clone() };
-        let transit_closed = by_chemical(&sent) == by_chemical(&arrived_or_moving);
+        let transit_closed =
+            by_chemical(&sent) == by_chemical(&arrived_or_moving) && self.works_transit_closed()?;
         let in_transit = total(&transit)?;
         let present = add(present, in_transit)?;
         let (mut lhs, mut rhs) = (add(initial, inputs)?, add(present, exported)?);
@@ -1757,6 +1822,45 @@ impl World {
             exported: Micrograms(exported),
             process_rounding_ug: rounding,
         })
+    }
+
+    /// MET1d-3: the works items sent between regions: Σ shipped = Σ
+    /// received + Σ on the way, element by element (relative 1e-9; the
+    /// works' accounts are f64 lots).
+    fn works_transit_closed(&self) -> Result<bool> {
+        use chemifacta_economy::regional::works::Tally;
+        let (mut shipped, mut received) = (Tally::default(), Tally::default());
+        for s in self.regions.values() {
+            let a = s.industry.works_account();
+            shipped = shipped.plus(&a.shipped);
+            received = received.plus(&a.received);
+        }
+        for s in self.network.shipments().values() {
+            if let (ShipmentSource::WorksItem { .. }, Some(lot)) = (&s.source, &s.metal_lot) {
+                received
+                    .add_lot(lot)
+                    .map_err(|e| PlanetError::Invalid(e.to_string()))?;
+            }
+        }
+        let scale = shipped
+            .element_mol
+            .values()
+            .chain(received.element_mol.values())
+            .fold(0.0_f64, |a, b| a.max(*b));
+        let keys: std::collections::BTreeSet<&String> = shipped
+            .element_mol
+            .keys()
+            .chain(received.element_mol.keys())
+            .chain(shipped.unresolved_kg.keys())
+            .chain(received.unresolved_kg.keys())
+            .collect();
+        Ok(keys.into_iter().all(|k| {
+            let a = shipped.element_mol.get(k).copied().unwrap_or(0.0)
+                + shipped.unresolved_kg.get(k).copied().unwrap_or(0.0);
+            let b = received.element_mol.get(k).copied().unwrap_or(0.0)
+                + received.unresolved_kg.get(k).copied().unwrap_or(0.0);
+            (a - b).abs() <= 1e-9 * scale.max(1e-9)
+        }))
     }
 
     /// Full validation (archives): configuration, every region archive,
