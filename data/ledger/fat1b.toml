@@ -1,0 +1,316 @@
+# FAT1b ledger records (2026-11-22): the lots and chain roles of the soap bench and the sources of its data.
+# Records carry no values; the fat compositions are data/fat/fat-composition.toml (USDA, CC0), Clark's soap test table data/fat/clark-1847.toml (public domain), the provisional settings data/fat/fat.toml.
+schema_version = 1
+
+[[records]]
+id = "material.tallow"
+name = "tallow"
+aliases = ["beef tallow", "rendered animal fat"]
+kind = "natural_feed"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "Rendered beef fat (FAT1b), a lot of the animal fat name slot (candidate.a02_043): its fatty acid chains bound in triglycerides or free, the glycerol backbone, water, the reported unsaponifiable matter and the unidentified rest of its lipid. The representative composition is USDA FoodData Central SR Legacy food 171400."
+components = ["material.fat_acyl", "material.fat_glyceryl", "material.fatty_acid", "material.fat_unsaponifiable", "material.fat_unidentified"]
+
+[[records]]
+id = "material.olive_oil"
+name = "olive oil"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "An oleic-rich vegetable oil (FAT1b): chains bound or free, backbone, water and reported unsaponifiable matter. The representative composition is USDA FoodData Central SR Legacy food 171413; its measured acids exceed the stated total lipid, so no unidentified rest is carried."
+components = ["material.fat_acyl", "material.fat_glyceryl", "material.fatty_acid", "material.fat_unsaponifiable"]
+
+[[records]]
+id = "material.coconut_oil"
+name = "coconut oil"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "A lauric-rich vegetable oil (FAT1b), a lot of the coconut oil name slot (candidate.c37_020): chains bound or free, backbone, water, ash, reported unsaponifiable matter and the unidentified rest of its lipid. The representative composition is USDA FoodData Central SR Legacy food 171412."
+components = ["material.fat_acyl", "material.fat_glyceryl", "material.fatty_acid", "material.fat_unsaponifiable", "material.fat_unidentified", "material.fat_ash"]
+
+[[records]]
+id = "material.fat_acyl"
+name = "acyl chains of glycerides"
+aliases = ["bound fatty acid"]
+kind = "family"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "A fatty acid chain bound in a glyceride as its acyl group RCO (FAT1b). Each lot component carries its own formula CnH(2n-1-2d)O for n carbons and d double bonds; with the backbone C3H5O3, three of them make a triglyceride. Di- and monoglycerides are not resolved."
+components = []
+
+[[records]]
+id = "material.fat_glyceryl"
+name = "glyceride backbone"
+aliases = ["glyceryl"]
+kind = "family"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The glycerol backbone of a triglyceride, counted as C3H5O3 (FAT1b): with three acyl groups it is the triglyceride; saponified, it takes three hydrogens and becomes glycerol."
+components = ["substance.glycerol"]
+
+[[records]]
+id = "material.fatty_acid"
+name = "free fatty acid"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "A free fatty acid RCOOH of a fat (FAT1b), carried per chain with its formula CnH(2n-2d)O2. The lauric, palmitic, stearic, oleic and other acid name slots (candidate.c12_010 to candidate.c12_016) are members."
+components = []
+
+[[records]]
+id = "material.sodium_soap"
+name = "sodium soap"
+aliases = ["sodium fatty acid salt"]
+kind = "family"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "Sodium salts of fatty acids, RCOONa (FAT1b), carried per chain with its formula CnH(2n-1-2d)NaO2: the soap of the sodium fatty acid salt name slot (candidate.c23_010). Potassium soap (candidate.c23_011) is not made on the bench yet."
+components = ["species.legacy_005"]
+
+[[records]]
+id = "material.calcium_soap"
+name = "calcium soap"
+aliases = ["lime soap", "soap curd"]
+kind = "family"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The insoluble calcium salt of two fatty acid chains, Ca(RCOO)2, formed when soap meets the calcium of hard water (FAT1b; taken 1:2 as a stoichiometric precipitate, without a solubility product). Carried as the salt of two like chains with its formula."
+components = ["species.legacy_007"]
+
+[[records]]
+id = "material.magnesium_soap"
+name = "magnesium soap"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The insoluble magnesium salt of two fatty acid chains, Mg(RCOO)2, as the calcium soap (FAT1b)."
+components = ["species.legacy_008"]
+
+[[records]]
+id = "substance.glycerol"
+name = "glycerol"
+aliases = ["glycerin", "glycerine"]
+kind = "molecule"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+formula = "C3H8O3"
+phase = "l"
+description = "Propane-1,2,3-triol (FAT1b), of the glycerin name slot (candidate.c09_036). Freed by saponification into the lye (lots carry it dissolved, phase aq); its physical properties are not in the ledger (FAT1a 3.3: the evaluated sources are not cleared)."
+components = []
+
+[[records]]
+id = "material.fat_unsaponifiable"
+name = "unsaponifiable matter of a fat"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The sterols and tocopherols a fat's record reports (FAT1b), carried by mass: their elements are not resolved and they take part in no reaction; they go with the soap. Other unsaponifiable matter the record does not report is not included."
+components = []
+
+[[records]]
+id = "material.fat_unidentified"
+name = "unidentified lipid"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The stated total lipid of a fat's record less the lipid its measured fatty acids and reported unsaponifiable matter account for (FAT1b), carried by mass when positive: unreported fatty acids and rounding. It takes part in no reaction."
+components = []
+
+[[records]]
+id = "material.fat_ash"
+name = "ash of a fat"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The ash a fat's record reports (FAT1b), carried by mass; its composition is not reported."
+components = []
+
+[[records]]
+id = "material.soap_bench_mix"
+name = "soap bench mixture"
+aliases = []
+kind = "formulation"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "Whatever is weighed together in a pot, kettle or test bottle of the soap bench (FAT1b): fat, lye, salt, water, soap. Its components are those weighed in, changed by the operations."
+components = []
+
+[[records]]
+id = "material.caustic_lye"
+name = "caustic lye"
+aliases = ["caustic soda liquor"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The clear liquor drawn off a causticized pot (FAT1b): sodium hydroxide with the carbonate left, as their ions in water, at the equilibrium of the pot."
+components = ["species.legacy_005", "species.legacy_004", "species.legacy_013", "species.legacy_001"]
+
+[[records]]
+id = "material.lime_mud"
+name = "lime mud"
+aliases = ["causticizing mud"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The settled solids of a causticized pot (FAT1b): calcium carbonate formed, slaked lime left, inert minerals, and the share of the liquor the mud keeps."
+components = ["species.legacy_023", "species.legacy_025"]
+
+[[records]]
+id = "material.salted_soap_batch"
+name = "salted soap batch"
+aliases = ["grained soap"]
+kind = "formulation"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "A soap kettle boiled with salt and left to rest (FAT1b): if its liquor holds enough sodium, the soap has grained into a curd over the lye and can be parted."
+components = []
+
+[[records]]
+id = "material.soap"
+name = "soap"
+aliases = []
+kind = "formulation"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "Soap taken out of the kettle (FAT1b): sodium soap with its water, and whatever went with it (fat left, glycerol, salt, free alkali, lime soap, unsaponifiable matter)."
+components = ["material.sodium_soap", "species.legacy_001"]
+
+[[records]]
+id = "material.spent_lye"
+name = "spent lye"
+aliases = ["lower lye"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The lye drawn off from under a grained soap (FAT1b): water with the salt, glycerol and alkali left, a little soap and what settled."
+components = ["substance.glycerol", "species.legacy_001"]
+
+[[records]]
+id = "material.test_water"
+name = "test water"
+aliases = ["standard hard water"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "A water with calcium and magnesium chlorides dissolved (FAT1b), for the hardness test; Clark's standards were calcium chloride."
+components = ["species.legacy_001", "species.legacy_007", "species.legacy_008", "species.legacy_011"]
+
+[[records]]
+id = "material.soap_solution"
+name = "soap solution"
+aliases = ["soap test"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "Soap dissolved in water for the hardness test (FAT1b). The bench's standard is Clark's soap test taken as sodium oleate in water, at the strength standardized from Clark's table; the alcohol of the original is not modelled."
+components = ["material.sodium_soap", "species.legacy_001"]
+
+[[sources]]
+id = "usda-fdc-sr-legacy"
+citation = "U.S. Department of Agriculture, Agricultural Research Service, FoodData Central, SR Legacy foods 171400 (Fat, beef tallow), 171412 (Oil, coconut) and 171413 (Oil, olive, salad or cooking), publication date 2019-04-01, fdc.nal.usda.gov"
+url = "https://fdc.nal.usda.gov/"
+retrieved = "2026-11-22"
+revision = "FDC API v1 /food/{fdcId} responses retrieved 2026-11-22; the SHA-256 is that of the 171400 response (each response's own is in data/fat/fat-composition.toml); nutrient IDs and data points recorded per value"
+sha256 = "5c017245e3b4796ed0118ebe00103be228b2531895d55c5d3d48dfd108450ecd"
+permission = "cleared"
+terms_quote = "USDA FoodData Central data are in the public domain and they are not copyrighted. They are published under CC0 1.0 Universal (CC0 1.0) No permission is needed for their use, but we request that users list FoodData Central as the source of the data"
+terms_url = "https://fdc.nal.usda.gov/api-guide/"
+scope = "Used: total lipid (1004), water (1051), ash (1007), every individual fatty acid column with a nonzero amount (the undifferentiated 16:1, 18:1, 18:2 and 18:3, not their cis/trans sub-columns), cholesterol (1253), phytosterols (1283) and tocopherols (1109, 1125, 1126, 1127), g or mg per 100 g of food, for three representative fats; group totals (1258, 1292, 1293) as a comparison. Food records are representative foods, not historical lots. FoodData Central is listed as the source in the game's credits (TODO with the screens)."
+
+[[sources]]
+id = "clark-1847"
+citation = "Clark, T. (1847), Note on the examination of water for towns, for its hardness, and for the encrustation it deposits on boiling (private circular, Rothesay, 20 February 1847)"
+url = "https://archive.org/details/b30375770"
+retrieved = "2026-11-22"
+revision = "Internet Archive item b30375770 (Wellcome Library), PDF of 4 pages via Wikimedia Commons; the table of p.2 read from the page image (rendered at 200 dpi) and checked against the text layer"
+sha256 = "d40e43750ea5663dc3334affefa8e932e34f0f19b3ac551e0088142b43a02eed"
+permission = "cleared"
+terms_quote = "This work is available under the Creative Commons, Public Domain Mark"
+terms_url = "http://creativecommons.org/publicdomain/mark/1.0/"
+scope = "Printed 1847; the author died in 1867. Used: the Table of the Soap Test Measures corresponding to 100 Test Measures of each Standard Solution (p.2; 0 to 16 degrees), the degree as one grain of chalk per gallon with the trial on 1000 grains, the 70th of a gallon (pp.2-3), calcium in any salt and equivalent magnesium salts alike (p.2), and the end point, a lather all over the surface for five minutes (p.1). Only numbers and the method are taken; the scan is not distributed."
+
+# FAT1b.2 (2026-11-22, coordinator's decision): the soap bench's portlandite
+# solubility product from 15 C to boiling. The values are an estimate made from
+# the PROC5 constant at 298.15 K and the change with temperature of two
+# analytic laws of the pinned USGS PHREEQC llnl.dat; the law itself is in
+# data/fat/causticizing-equilibria.toml, this table records its values.
+[[sources]]
+id = "usgs-phreeqc-llnl"
+citation = "USGS PHREEQC database llnl.dat (LLNL thermo.com.V8.R6.230 converted to PHREEQC format), usgs-coupled-subtrees/phreeqc3-database, fixed commit a7414b402658942ec706e8f751ac0878229add67"
+url = "https://raw.githubusercontent.com/usgs-coupled-subtrees/phreeqc3-database/a7414b402658942ec706e8f751ac0878229add67/llnl.dat"
+retrieved = "2026-11-22"
+revision = "Fixed commit a7414b40, 702,804 bytes (the copy CH1a records); lines 6437-6443 (H2O = OH- + H+) and 14875-14881 (Portlandite) read with their -analytic laws and -Range comments"
+sha256 = "1324b807f0f864806fc42df308f6ca7c5e8ce2ed8060d76351452f76beeb819b"
+permission = "cleared"
+terms_quote = "use, copy, modify, or distribute this software, and any derivative works"
+terms_url = "https://water.usgs.gov/water-resources/software/PHREEQC/Phreeqc_UserRightsNotice.txt"
+scope = "Related data of USGS PHREEQC; retain data/PHREEQC-UserRightsNotice.txt, access to the original, attribution (USGS, LLNL) and the modification notice (data/fat/causticizing-equilibria.toml states the selection, the conversion, the author and the date). Used: the temperature change of portlandite's solubility product (acid dissolution plus twice water), not its 298.15 K value. No USGS endorsement."
+
+[[properties]]
+id = "fat1b.portlandite.log10_solubility_product"
+record = "species.legacy_025"
+quantity = "log10_solubility_product"
+unit = "1"
+source = "usgs-phreeqc-llnl"
+locator = "llnl.dat lines 14875-14881 and 6437-6443 (analytic laws); the 298.15 K value is the PROC5 constant of data/brine-purification.toml (minteq.v4.dat 22.804 - 2 x 13.997 = -5.190, the log_k of pitzer.dat); data/fat/causticizing-equilibria.toml constant portlandite_anchored"
+permission = "cleared"
+classification = "estimated"
+evaluated = false
+legacy = false
+model = "table"
+values = [288.15, -5.0854, 298.15, -5.19, 323.15, -5.4668, 348.15, -5.7757, 373.15, -6.1246]
+notes = "CHEMIFACTA estimate (FAT1b.2): Ca(OH)2(s) = Ca2+ + 2 OH-, log10 K(T) = -5.190 + L(T) - L(298.15 K) with L the llnl.dat acid dissolution plus twice the llnl.dat water. One portlandite constant in the world at 298.15 K (PROC5's); llnl.dat's own value there is -5.486 (not used). Within 0.011 of PROC5's constant-enthalpy law over 288.15-308.15 K. Pure solid, activities on the molal scale (used with the pitzer.dat Pitzer model). Rounded to 4 decimals; the game evaluates the law."
+[properties.validity]
+temperature_k = { min = 288.15, max = 373.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }

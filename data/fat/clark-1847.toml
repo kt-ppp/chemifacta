@@ -1,0 +1,44 @@
+# FAT1b: Clark's soap test for the hardness of water (docs/process/FAT1b.md).
+# Clark, T. (1847), Note on the examination of water for towns, for its
+# hardness, and for the encrustation it deposits on boiling (private
+# circular, dated 20 February 1847), p.2: "Table of the Soap Test Measures,
+# corresponding to 100 Test Measures of each Standard Solution". Read from the
+# page image of the Internet Archive copy (b30375770, Wellcome Library; Public
+# Domain Mark); source `clark-1847` in data/ledger/fat1b.toml.
+#
+# A degree of hardness is one grain of chalk per gallon, the trial being made
+# on 1000 grains of water, "the 70th of a gallon" (pp.2-3): one part of chalk
+# in 70,000 of water by weight. Calcium in any salt and an equivalent soluble
+# magnesium salt count alike (p.2). The lather is the one that "will remain
+# all over the surface of the water for five minutes" (p.1).
+schema_version = 1
+source = "clark-1847"
+# Test measures of water in each trial.
+water_measures = 100.0
+# Parts of water by weight per part of chalk for one degree (70,000 grains a
+# gallon).
+water_parts_per_degree = 70000.0
+# [degree of hardness, soap test measures]; 0 is distilled water.
+points = [
+  [0.0, 1.4],
+  [1.0, 3.2],
+  [2.0, 5.4],
+  [3.0, 7.6],
+  [4.0, 9.6],
+  [5.0, 11.6],
+  [6.0, 13.6],
+  [7.0, 15.6],
+  [8.0, 17.5],
+  [9.0, 19.4],
+  [10.0, 21.3],
+  [11.0, 23.1],
+  [12.0, 24.9],
+  [13.0, 26.7],
+  [14.0, 28.5],
+  [15.0, 30.3],
+  [16.0, 32.0],
+]
+# The bench's soap test is standardized as Clark's was: its strength and the
+# lather point are set from these two rows (distilled water and the 16-degree
+# standard) [estimate]; the other fifteen rows are a comparison, not fitted.
+reagent_degrees = [0.0, 16.0]

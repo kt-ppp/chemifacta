@@ -425,6 +425,58 @@ pub enum Operation {
         specimen: String,
         mode: chemifacta_core::lime::strength::StrengthMode,
     },
+    /// FAT1b: weigh part of a lot (fat, soda ash, slaked lime, salt, water,
+    /// lye, soap, a soap solution) into a pot, kettle, bottle or flask; mixed
+    /// with what is there.
+    AddToSoapPot {
+        from: String,
+        pot: String,
+        mass_kg: f64,
+    },
+    /// FAT1b: stir a pot of soda ash, slaked lime and water at a temperature,
+    /// let the mud settle and draw off the lye (`mud` stays empty when
+    /// nothing settles).
+    CausticizeLye {
+        pot: String,
+        lye: String,
+        mud: String,
+        settings: chemifacta_core::soap::causticize::CausticizeSettings,
+    },
+    /// FAT1b: boil the kettle (fat and lye) at a temperature for a hold.
+    SaponifyKettle {
+        kettle: String,
+        settings: chemifacta_core::soap::kettle::SaponifySettings,
+    },
+    /// FAT1b: boil the kettle with `salt_kg` of salt from a stock, then rest.
+    SaltOutSoap {
+        kettle: String,
+        salt: String,
+        salt_kg: f64,
+        settings: chemifacta_core::soap::kettle::SaltSettings,
+    },
+    /// FAT1b: take the soap out of the kettle (and the lye under a grained
+    /// curd into `spent_lye`).
+    TakeOutSoap {
+        kettle: String,
+        soap: String,
+        spent_lye: String,
+    },
+    /// FAT1b: add `mass_kg` of a soap solution to a test bottle and shake.
+    DoseSoapSolution {
+        bottle: String,
+        solution: String,
+        mass_kg: f64,
+    },
+    /// FAT1b: titrate `sample_kg` of a lot (used up).
+    TitrateLot {
+        lot: String,
+        sample_kg: f64,
+        method: chemifacta_core::soap::analysis::Method,
+    },
+    /// FAT1b: look at a soap-bench lot.
+    ObserveSoap {
+        lot: String,
+    },
     /// MET1b-1 laboratory retort: coal carbonized by a tabulated program;
     /// products caught as separate lots.
     CarbonizeInRetort {
@@ -643,6 +695,8 @@ pub enum ObservationKind {
     Glass(chemifacta_core::glass::model::Appearance),
     /// CER1b-2: what is seen of a lime lot or a broken specimen.
     Lime(crate::lime::LimeObservation),
+    /// FAT1b: what is seen at the soap bench.
+    Soap(crate::soap::SoapObservation),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -661,6 +715,9 @@ pub enum Warning {
     /// CER1b-2 backend truth (burn, slaking, mortar, curing, tests);
     /// redacted.
     Lime(Box<crate::lime::LimeEvaluation>),
+    /// FAT1b backend truth (causticizing, kettle, soap test, titrations);
+    /// redacted.
+    Soap(Box<crate::soap::SoapEvaluation>),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
     UncalibratedBrineCaloricProxy {
         missing_species: Vec<String>,

@@ -22,6 +22,7 @@ mod process_session;
 mod recovery_session;
 mod regional_view;
 mod scenario;
+mod soap_session;
 mod sulfuric_session;
 mod translation;
 mod world_session;

@@ -35,9 +35,15 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
     for phase in BrineDatabase::builtin().unwrap().phases() {
         assert!(a.binding("brine_phase", &phase.id).is_some());
     }
+    // New values come only from reviewed, cleared sources: the USGS B2131
+    // tables and (FAT1b.2) the PHREEQC llnl.dat estimate of portlandite.
     for p in a.properties().filter(|p| !p.legacy) {
         assert_eq!(p.permission, Permission::Cleared);
-        assert_eq!(p.source, "usgs-b2131");
+        assert!(
+            ["usgs-b2131", "usgs-phreeqc-llnl"].contains(&p.source.as_str()),
+            "{}",
+            p.id
+        );
     }
     let hem = a.binding("l1", "hematite").unwrap();
     let old = ThermoDatabase::builtin().unwrap();
