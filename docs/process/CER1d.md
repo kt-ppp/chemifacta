@@ -246,9 +246,9 @@
 
 **新しい文のキー**（`game/text/ja.csv`）：`works.kiln.heat_short`、`works.glass.regenerative_ok`、`location_study.kiln.unestimated_glass`、`location_study.kiln.unestimated_lime`、`location_study.kiln.quartz_note`、`location_study.build_details.glass_button`、`location_study.build_details.lime_button`。変えた文：`works.panel.description`。
 
-**気づいたこと（文は決定のまま）**：
+**気づいたこと（文は決定のまま）**：次の 2 点は CER1d.2（12 章）で決まり、直した。
 
-- 石灰の比較の注記に、石灰で使わない砂とソーダ灰が出る（決定の 1 文をガラス・石灰の両方に出したため）。石灰だけの注記が要るなら文が要る。
+- 石灰の比較の注記に、石灰で使わない砂とソーダ灰が出る（決定の 1 文をガラス・石灰の両方に出したため）。
 - ガラスの比較が見積もれないのは、砂だけでなく、石灰石か燃料を知らないときもある（`kiln_site.rs`：燃料・石灰石・砂のどれかが無いとき）。そのときも文は「砂を分析するまで」になる。
 
 **撮り直し**（`docs/godot/`、撮影つきの W3）：
@@ -282,3 +282,16 @@
 | `python3 tools/check-ui-text.py` | UI TEXT PASS：2,635 キー、目録にない日本語 0 |
 | `python3 tools/check-ledger.py` | LEDGER PASS（台帳は変えていない） |
 | Godot（`tools/test-godot.sh --only`、拡張を作り直して） | check-ui-text、text（T1 TEXT PASS 2,635）、region（M10G 92）、location（M12UI 805）、sandbox（763、CER1c の窯業の実験の画面を含む）、sx1（77）、ops1（121）、mine1b（176）、w2（88）、w3（454、撮影つきの実行では 511）すべて PASS、スクリプトの誤り 0 |
+
+## 12. CER1d.2 — 立地の比較の 2 つの文（2026-11-22）
+
+コーディネーターの決定（11 章の気づいた 2 点への答え）。設計書 [CER1 設計](../design/cer1-ceramics.md) の「CER1d の文言」3 も同じ文に直した。
+
+| 項目 | 決定と実装 |
+|---|---|
+| 石灰の注記 | 「石灰石は、調査で測った主な成分のほかを石英として計算しています。」だけ（新しいキー `location_study.kiln.quartz_note_lime`）。ガラスの注記は今のまま（`location_study.kiln.quartz_note`）。`location_study.gd` の `kiln_note` が製法で選ぶ |
+| ガラスの見積もれない文 | 「ガラスの費用は、砂・石灰石・燃料を分析するまで見積もれません。」（`location_study.kiln.unestimated_glass` の文を変えた。足りないものに関係なく同じ文） |
+
+撮り直し：`docs/godot/cer1d-location-lime.png`（石灰の注記）、`docs/godot/cer1d-location-glass.png`（見積もれない文、欄と地図の下）。文字の切れ・重なりはない。
+
+確認：`python3 tools/check-ui-text.py`（UI TEXT PASS 2,636 キー）、Godot `tools/test-godot.sh --only check-ui-text,text,w3,location`（T1 TEXT PASS 2,636、M12UI 805、W3 455、撮影つきの W3 512）すべて PASS、スクリプトの誤り 0。Rust は変えていない。

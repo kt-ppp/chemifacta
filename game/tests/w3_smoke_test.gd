@@ -1408,7 +1408,9 @@ func hills_kilns() -> void:
 	if check(lime_item.has("total_cost_per_t"), "CER1d the hills' lime estimated " + JSON.stringify(study.result.get("after", {})).left(300)):
 		check(study.selected_total.text == tr("location_study.render_stage.selected_total_text_2") % study.whole_silver(float(lime_item.total_cost_per_t)) and study.flow_details.text.contains(tr("location_study.material_name.limestone")) and study.flow_details.text.contains(tr("works.item.quicklime")), "CER1d the lime's cost and its lines " + study.flow_details.text)
 		# CER1d.1 (design 「CER1d の文言」3, 4): the note and the build button.
-		check(study.energy.text.is_empty() and study.recovery_note.text == tr("location_study.kiln.quartz_note") and study.recovery_note.visible, "CER1d.1 the lime estimate's note " + study.recovery_note.text)
+		# CER1d.2: the lime's note names the limestone only.
+		check(study.energy.text.is_empty() and study.recovery_note.text == tr("location_study.kiln.quartz_note_lime") and study.recovery_note.visible, "CER1d.2 the lime estimate's note " + study.recovery_note.text)
+		check(study.kiln_note({"route": "glass"}) == tr("location_study.kiln.quartz_note"), "CER1d.2 the glass estimate's note")
 		check(study.kiln_build_button.visible and not study.kiln_build_button.disabled and study.kiln_build_button.text == tr("location_study.build_details.lime_button"), "CER1d.1 the build-a-lime-kiln-here button")
 		await capture(study.kiln_build_button, "cer1d-location-lime.png")
 		await capture(study.flow_details, "cer1d-location-lime-flows.png")

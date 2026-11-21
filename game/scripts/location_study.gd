@@ -1047,14 +1047,21 @@ func _accept_iron(compared: Dictionary, started: int) -> void:
 	status.text = ""
 	print("location_study: iron comparison computed in %d ms (%d of %d sites)" % [Time.get_ticks_msec() - started, costed, stage.candidates.size()])
 
-## MET1d-3: a stage of the iron comparison as this screen's stage.
-## CER1d.1: 「ガラスの費用は、砂を分析するまで見積もれません。」 or
+## CER1d.1, CER1d.2: 「ガラスの費用は、砂・石灰石・燃料を分析するまで見積もれません。」 or
 ## 「石灰の費用は、石灰石を分析するまで見積もれません。」.
 static func kiln_unestimated_text(item: Dictionary) -> String:
 	var key := "location_study.kiln.unestimated_glass" if str(item.get("route", "")) == "glass" else "location_study.kiln.unestimated_lime"
 	return str(TranslationServer.translate(key))
 
 
+## CER1d.2: the estimate's note, glass (sand, limestone, soda ash) or lime
+## (limestone).
+static func kiln_note(item: Dictionary) -> String:
+	var key := "location_study.kiln.quartz_note" if str(item.get("route", "")) == "glass" else "location_study.kiln.quartz_note_lime"
+	return str(TranslationServer.translate(key))
+
+
+## MET1d-3: a stage of the iron comparison as this screen's stage.
 static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dictionary:
 	var candidates := []
 	var best: Variant = null
@@ -1191,7 +1198,7 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 		# MET1d-3: why there is no cost, or what the estimate assumes;
 		# CER1d.1: the glass and lime comparisons' texts.
 		if not item.is_empty() and bool(stage.get("kiln", false)):
-			recovery_note.text = kiln_unestimated_text(item) if item.get("unestimated", false) else tr("location_study.kiln.quartz_note")
+			recovery_note.text = kiln_unestimated_text(item) if item.get("unestimated", false) else kiln_note(item)
 		elif not item.is_empty():
 			recovery_note.text = tr("location_study.iron.unestimated") if item.get("unestimated", false) else tr("location_study.iron.quartz_note")
 		recovery_note.visible = not recovery_note.text.is_empty()

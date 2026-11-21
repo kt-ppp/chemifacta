@@ -2751,8 +2751,9 @@ ceramics_panel.name.mortar,モルタル
 ceramics_panel.lime.front,壊した面にフェノールフタレインを吹くと、表面から %s mm は色が変わりません（炭酸化した部分）。
 works.kiln.heat_short,窯の熱が足りず、生産が落ちています。
 works.glass.regenerative_ok,改造する
-location_study.kiln.unestimated_glass,ガラスの費用は、砂を分析するまで見積もれません。
+location_study.kiln.unestimated_glass,ガラスの費用は、砂・石灰石・燃料を分析するまで見積もれません。
 location_study.kiln.unestimated_lime,石灰の費用は、石灰石を分析するまで見積もれません。
 location_study.kiln.quartz_note,砂と石灰石は、調査で測った主な成分のほかを石英として計算しています。ソーダ灰は都市の基準の値段で数えています。
+location_study.kiln.quartz_note_lime,石灰石は、調査で測った主な成分のほかを石英として計算しています。
 location_study.build_details.glass_button,この場所にガラス工房を建てる
 location_study.build_details.lime_button,この場所に石灰窯を建てる
