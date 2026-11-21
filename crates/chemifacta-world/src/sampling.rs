@@ -271,3 +271,87 @@ fn river_contains(terrain: &Terrain, river: &River, position: Position) -> bool 
         }
     })
 }
+
+impl FieldSample {
+    /// MET1b-2: a land sample as a composition-preserving metallurgy lot.
+    /// A coal deposit's sample carries the deposit's measured seam mixture;
+    /// other samples keep their minerals (hematite, quartz, calcite, pyrite,
+    /// carbon, sulfur). Water samples and other substances are refused.
+    pub fn lot(
+        &self,
+        region: &Region,
+    ) -> Result<chemifacta_core::metallurgy::lot::Lot, WorldError> {
+        use chemifacta_core::{
+            element::ElementTable,
+            metallurgy::{
+                lot::{Component, Lot, species_molar_mass, species_molar_mass_formula},
+                thermo::Species,
+            },
+        };
+        let ore = self
+            .ore
+            .as_ref()
+            .ok_or_else(|| WorldError::Invalid("not a land sample".into()))?;
+        let elements = ElementTable::builtin().map_err(|e| WorldError::Invalid(e.to_string()))?;
+        let invalid = |e: chemifacta_core::metallurgy::Error| WorldError::Invalid(e.to_string());
+        let kg = ore.total()?.0 as f64 / 1000.0;
+        require(kg > 0.0, "empty sample")?;
+        let mineral = match self.target {
+            SurveyTarget::Deposit(id) => {
+                if let Some(a) = region.coal_analysis(id, &elements)? {
+                    let reported = a.carbon + a.hydrogen + a.oxygen + a.nitrogen + a.sulfur + a.ash;
+                    return Lot::coal(&a, kg / reported, &elements).map_err(invalid);
+                }
+                region
+                    .truth
+                    .deposits
+                    .iter()
+                    .find(|d| d.id == id)
+                    .map(|d| d.mineral)
+            }
+            _ => None,
+        };
+        let material = match mineral {
+            Some(Mineral::Hematite) => "material.hematite_ore",
+            Some(Mineral::Pyrite) => "material.pyrite_ore",
+            Some(Mineral::Limestone) => "material.limestone_ore",
+            _ => "material.field_sample",
+        };
+        let mut components = Vec::new();
+        for (substance, grams) in ore.components() {
+            let kg = grams.0 as f64 / 1000.0;
+            let phase = |species: Species| -> Result<Component, WorldError> {
+                Ok(Component::Phase {
+                    species,
+                    mol: kg / species_molar_mass(species, &elements).map_err(invalid)?,
+                })
+            };
+            let chemical = |record: &str, formula: &str| -> Result<Component, WorldError> {
+                Ok(Component::Chemical {
+                    record: record.into(),
+                    formula: formula.into(),
+                    phase: "s".into(),
+                    mol: kg / species_molar_mass_formula(formula, &elements).map_err(invalid)?,
+                })
+            };
+            components.push(match substance {
+                Substance::Fe2O3 => phase(Species::Hematite)?,
+                Substance::SiO2 => phase(Species::Quartz)?,
+                Substance::CaCO3 => phase(Species::Calcite)?,
+                Substance::C => phase(Species::Carbon)?,
+                Substance::FeS2 => chemical("species.legacy_071", "FeS2")?,
+                Substance::S => chemical("species.legacy_063", "S")?,
+                _ => {
+                    return Err(WorldError::Invalid(
+                        "sample component without a metallurgy lot mapping".into(),
+                    ));
+                }
+            });
+        }
+        Ok(Lot::new(
+            material,
+            &format!("field-sample-day-{}", self.day),
+            components,
+        ))
+    }
+}

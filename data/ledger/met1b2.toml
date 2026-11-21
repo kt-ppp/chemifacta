@@ -109,3 +109,51 @@ permission = "cleared"
 terms_quote = "USGS-authored or produced data and information are considered to be in the U.S. public domain"
 terms_url = "https://www.usgs.gov/faqs/are-usgs-reportspublications-copyrighted"
 scope = "Only rows collected by USGS staff and analysed by USGS or the US Bureau of Mines (federal) are used; 16 rows transcribed with sample IDs. The sha256 field is the first extraction file (r1_pu.csv); every file hash is listed in the data file."
+
+[[records]]
+id = "material.pyrite_ore"
+name = "pyrite ore"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Ore lot: pyrite with gangue, as dug (MET1b-2 composition-preserving mine lot)."
+components = ["species.legacy_071", "substance.quartz"]
+
+[[records]]
+id = "material.limestone_ore"
+name = "limestone, as quarried"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Quarry lot: calcite with gangue, as dug (MET1b-2 composition-preserving mine lot)."
+components = ["species.legacy_023", "substance.quartz"]
+
+[[records]]
+id = "material.pyrite_cinder"
+name = "pyrites cinder"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Roasted pyrite residue of a lead-chamber burner (iron(III) oxide with unburnt pyrite), kept apart from the nitre cake for ironmaking (MET1a decision 1)."
+components = ["species.legacy_072", "species.legacy_071"]
+
+[[records]]
+id = "material.field_sample"
+name = "field sample of ground"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Land sample taken by a survey outside a deposit (MET1b-2: brought to the metallurgy bench); its components are those of the regional ground model."
+components = []

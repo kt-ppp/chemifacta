@@ -436,6 +436,87 @@ impl Lot {
         Ok((taken, rest))
     }
 
+    /// The two lots together (same material): equal components are added,
+    /// matrices of one record are combined by mass. Composition-preserving.
+    pub fn merged(&self, other: &Self) -> Result<Self, Error> {
+        if self.material != other.material {
+            return Err(Error::Input("lots of different materials"));
+        }
+        let mut out = self.clone();
+        for c in &other.components {
+            let slot = out.components.iter_mut().find(|x| match (x, c) {
+                (Component::Phase { species: a, .. }, Component::Phase { species: b, .. }) => {
+                    a == b
+                }
+                (
+                    Component::Chemical {
+                        record: r1,
+                        formula: f1,
+                        phase: p1,
+                        ..
+                    },
+                    Component::Chemical {
+                        record: r2,
+                        formula: f2,
+                        phase: p2,
+                        ..
+                    },
+                ) => r1 == r2 && f1 == f2 && p1 == p2,
+                (Component::Matrix { record: a, .. }, Component::Matrix { record: b, .. })
+                | (
+                    Component::Unresolved { record: a, .. },
+                    Component::Unresolved { record: b, .. },
+                ) => a == b,
+                _ => false,
+            });
+            match (slot, c) {
+                (
+                    Some(Component::Phase { mol, .. } | Component::Chemical { mol, .. }),
+                    Component::Phase { mol: m, .. } | Component::Chemical { mol: m, .. },
+                ) => *mol += m,
+                (
+                    Some(Component::Unresolved { mass_kg, .. }),
+                    Component::Unresolved { mass_kg: m, .. },
+                ) => *mass_kg += m,
+                (
+                    Some(Component::Matrix {
+                        mass_kg,
+                        mass_fractions,
+                        ..
+                    }),
+                    Component::Matrix {
+                        mass_kg: m,
+                        mass_fractions: f,
+                        ..
+                    },
+                ) => {
+                    let total = *mass_kg + m;
+                    if total > 0.0 {
+                        let keys: std::collections::BTreeSet<String> =
+                            mass_fractions.keys().chain(f.keys()).cloned().collect();
+                        let mut next = BTreeMap::new();
+                        for k in keys {
+                            let a = mass_fractions.get(&k).copied().unwrap_or(0.0) * *mass_kg;
+                            let b = f.get(&k).copied().unwrap_or(0.0) * m;
+                            next.insert(k, (a + b) / total);
+                        }
+                        *mass_fractions = next;
+                    }
+                    *mass_kg = total;
+                }
+                (None, c) => out.components.push(c.clone()),
+                _ => return Err(Error::Input("component kinds differ")),
+            }
+        }
+        if out.coal_analysis != other.coal_analysis {
+            out.coal_analysis = None;
+        }
+        if out.wood_analysis != other.wood_analysis {
+            out.wood_analysis = None;
+        }
+        Ok(out)
+    }
+
     /// Amount of one metallurgy species in the lot (mol).
     pub fn phase_mol(&self, species: Species) -> f64 {
         self.components
@@ -450,6 +531,11 @@ impl Lot {
 
 fn atomic(elements: &ElementTable, symbol: &str) -> Result<f64, Error> {
     molar_mass(symbol, elements)
+}
+
+/// kg/mol of a formula (for callers outside the metallurgy module).
+pub fn species_molar_mass_formula(formula: &str, elements: &ElementTable) -> Result<f64, Error> {
+    molar_mass(formula, elements)
 }
 
 pub(crate) fn molar_mass(formula: &str, elements: &ElementTable) -> Result<f64, Error> {

@@ -309,6 +309,13 @@ pub enum Operation {
         to: String,
         mass_kg: f64,
     },
+    /// MET1b-2: a lot brought to the bench from outside (a survey's land
+    /// sample, a mine lot), recorded with its composition so the record
+    /// replays. The container must be empty.
+    ReceiveLot {
+        to: String,
+        lot: chemifacta_core::metallurgy::lot::Lot,
+    },
     /// MET1b-1 crucible furnace test: equilibrium upper bound of the charge
     /// (and packing carbon) with the air reaching it, at a set temperature
     /// or self-heated by the charge's own carbon.

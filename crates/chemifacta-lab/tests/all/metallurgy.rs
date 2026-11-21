@@ -200,3 +200,55 @@ fn retort_catches_coke_tar_liquor_and_gas() {
     assert!(met::carbonize(&mut lab, hot).is_err());
     assert_eq!(lab.state(), &state);
 }
+
+/// MET1b-2: a coal lot received from outside (a survey's 1 kg land sample)
+/// is sampled and assayed at 500 C in the same retort; the record replays.
+#[test]
+fn received_coal_is_assayed_at_500_c() {
+    use chemifacta_core::{
+        element::ElementTable,
+        metallurgy::{lot::Lot, retort::table},
+    };
+    let e = ElementTable::builtin().unwrap();
+    let a = table().unwrap()[0].analysis("usbm-tp140");
+    let mut lab = met::metallurgy_lab(7).unwrap();
+    let r = run(
+        &mut lab,
+        Operation::ReceiveLot {
+            to: "met-field-sample".into(),
+            lot: Lot::coal(&a, 1.0, &e).unwrap(),
+        },
+    );
+    assert!(matches!(
+        evaluation(&r),
+        MetallurgyEvaluation::Received { mass_kg, .. } if (mass_kg - 1.0).abs() < 1e-9
+    ));
+    // The container must be empty.
+    assert!(
+        lab.execute(Operation::ReceiveLot {
+            to: "met-field-sample".into(),
+            lot: Lot::coal(&a, 1.0, &e).unwrap(),
+        })
+        .is_err()
+    );
+    run(
+        &mut lab,
+        Operation::SampleLot {
+            from: "met-field-sample".into(),
+            to: met::RETORT_CHARGE.into(),
+            mass_kg: 0.05,
+        },
+    );
+    let assay = RetortSettings {
+        heating_rate_k_per_min: (773.15 - 298.15) / 50.0,
+        final_temperature_k: 773.15,
+        hold_minutes: 120.0,
+        pressure_pa: 101_325.0,
+    };
+    met::carbonize(&mut lab, assay).unwrap();
+    for id in [met::COKE, met::TAR, met::LIQUOR, met::GAS] {
+        assert!(lab.state().lots.contains_key(id), "{id}");
+    }
+    let replayed = Lab::replay(&lab.record()).unwrap();
+    assert_eq!(replayed.state(), lab.state());
+}

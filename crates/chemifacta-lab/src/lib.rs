@@ -875,6 +875,7 @@ impl Lab {
             Operation::SampleLot { from, to, mass_kg } => {
                 self.sample_lot(b, from, to, *mass_kg, r, rng)?
             }
+            Operation::ReceiveLot { to, lot } => self.receive_lot(b, to, lot, r)?,
             Operation::FireCrucible {
                 charge,
                 pack,

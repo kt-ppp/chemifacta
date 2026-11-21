@@ -142,6 +142,12 @@ pub enum MetallurgyEvaluation {
         duration_s: f64,
         atmosphere_exchange_mol: BTreeMap<String, f64>,
     },
+    /// MET1b-2: a lot received from outside the bench; `received_mol` are
+    /// its elements (and `unresolved:<record>` masses, kg) brought in.
+    Received {
+        mass_kg: f64,
+        received_mol: BTreeMap<String, f64>,
+    },
 }
 
 impl MetallurgyEvaluation {
@@ -160,6 +166,7 @@ impl MetallurgyEvaluation {
                 atmosphere_exchange_mol,
                 ..
             } => atmosphere_exchange_mol.clone(),
+            Self::Received { received_mol, .. } => received_mol.clone(),
             _ => BTreeMap::new(),
         }
     }
@@ -171,6 +178,7 @@ impl MetallurgyEvaluation {
             | Self::Retort { duration_s, .. }
             | Self::Digestion { duration_s, .. }
             | Self::Ignition { duration_s, .. } => *duration_s,
+            Self::Received { .. } => 0.0,
         }
     }
 }
@@ -184,6 +192,7 @@ pub const SAMPLING_S: f64 = 300.0;
 pub fn operation_seconds(op: &Operation) -> Option<f64> {
     Some(match op {
         Operation::SampleLot { .. } => SAMPLING_S,
+        Operation::ReceiveLot { .. } => 0.0,
         Operation::FireCrucible { settings, .. } => {
             FURNACE_HEAT_UP_S + settings.hold_s.max(0.0) + COOLING_S
         }
@@ -425,6 +434,37 @@ impl Lab {
     fn advance(&self, b: &mut Bench, seconds: f64) -> Result<(), LabError> {
         b.elapsed_s += nonnegative(seconds, "operation time")?;
         finite(b.elapsed_s, "clock").map(|_| ())
+    }
+
+    /// MET1b-2: place an outside lot (validated) in an empty container.
+    pub(crate) fn receive_lot(
+        &self,
+        b: &mut Bench,
+        to: &str,
+        lot: &Lot,
+        r: &mut StepResult,
+    ) -> Result<(), LabError> {
+        self.metallurgy()?;
+        lot.validate(&self.chemistry.elements).map_err(met)?;
+        let mass_kg = lot.mass_kg(&self.chemistry.elements).map_err(met)?;
+        if !(mass_kg.is_finite() && mass_kg > 0.0) {
+            return Err(LabError::Invalid("an empty lot cannot be received".into()));
+        }
+        let mut received_mol: BTreeMap<String, f64> =
+            lot.element_mol(&self.chemistry.elements).map_err(met)?;
+        for (record, kg) in lot.unresolved_kg() {
+            *received_mol
+                .entry(format!("unresolved:{record}"))
+                .or_insert(0.0) += kg;
+        }
+        self.put_lot(b, to, lot.clone())?;
+        r.warnings.push(Warning::Metallurgy(Box::new(
+            MetallurgyEvaluation::Received {
+                mass_kg,
+                received_mol,
+            },
+        )));
+        Ok(())
     }
 
     pub(crate) fn sample_lot(
