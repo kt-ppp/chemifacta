@@ -717,6 +717,10 @@ pub enum Unit {
     Kelvin,
     CubicMetre,
     Ph,
+    /// CER1c-2: a testing machine's breaking load.
+    Newton,
+    /// CER1c-2: a testing machine's breaking stress.
+    Pascal,
 }
 
 /// No true value or species identity is included in a measurement.

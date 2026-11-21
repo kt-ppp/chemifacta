@@ -2550,3 +2550,164 @@ RUST_PLANET_CARGO_PIG_IRON,銑鉄
 works.lot_place,%s（東 %s km・南 %s km）
 works.pig_iron.sell_freight,都市までの運賃 %s 銀（代金から引きます）
 location_study.build_details.iron_button,この場所に高炉を建てる
+ceramics_panel.title,窯業の実験
+ceramics_panel.tab.glass,ガラス
+ceramics_panel.tab.lime,石灰と結合材
+ceramics_panel.column.samples,試料と配合
+ceramics_panel.observe,観察する
+ceramics_panel.form,成形する
+ceramics_panel.refusal.short,材料が足りません。
+ceramics_panel.name.sand,川砂
+ceramics_panel.name.soda_ash,ソーダ灰
+ceramics_panel.name.limestone,石灰石
+ceramics_panel.name.cullet,カレット
+ceramics_panel.name.clayey_limestone,粘土質の石灰石
+ceramics_panel.name.quicklime,生石灰
+ceramics_panel.name.slaked_lime,消石灰
+ceramics_panel.name.lime_sand,砂
+ceramics_panel.name.water,水
+ceramics_panel.name.burnt,焼いたもの
+ceramics_panel.name.slaked,消化したもの
+ceramics_panel.name.specimen,試験体
+ceramics_panel.name.specimen_number,試験体 %d
+ceramics_panel.glass.batch,配合
+ceramics_panel.glass.sand,川砂 %s g
+ceramics_panel.glass.soda_ash,ソーダ灰 %s g
+ceramics_panel.glass.limestone,石灰石 %s g
+ceramics_panel.glass.cullet,カレット %s g
+ceramics_panel.glass.weigh_batch,配合を量る
+ceramics_panel.glass.batch_guide,配合 %s g（炭酸塩が分解すると、ガラスは約 %s g）
+ceramics_panel.glass.melt,るつぼで溶かす
+ceramics_panel.glass.form_temperature,成形の温度 %d ℃
+ceramics_panel.glass.anneal,徐冷する
+ceramics_panel.glass.anneal_temperature,保持の温度 %d ℃
+ceramics_panel.glass.cool_in_air,空気中で冷ます
+ceramics_panel.glass.observation,%s：%s。%s。%s。
+ceramics_panel.glass.state.not_reacted,粉のまま
+ceramics_panel.glass.state.partly_melted,溶け切っていない
+ceramics_panel.glass.state.melted,溶けた
+ceramics_panel.glass.state.unjudged,判定できない組成
+ceramics_panel.glass.color.colorless,無色
+ceramics_panel.glass.color.pale_green,淡い緑
+ceramics_panel.glass.color.green,緑
+ceramics_panel.glass.color.dark_green,濃い緑
+ceramics_panel.glass.stones.none,粒はない
+ceramics_panel.glass.stones.few,粒が少しある
+ceramics_panel.glass.stones.many,粒が多い
+ceramics_panel.glass.bubbles.none,泡はない
+ceramics_panel.glass.bubbles.few,泡が少しある
+ceramics_panel.glass.bubbles.many,泡が多い
+ceramics_panel.glass.shape.lump,るつぼの中で固まった塊
+ceramics_panel.glass.shape.formed,形になった
+ceramics_panel.glass.shape.too_fluid,流れて形にならない
+ceramics_panel.glass.shape.too_stiff,硬くて形にならない
+ceramics_panel.glass.cooling.cooled,冷えた
+ceramics_panel.glass.cooling.cracked,割れた
+ceramics_panel.glass.cooling.slumped,垂れた
+ceramics_panel.glass.refusal.not_melted,まだ溶けていません。先にるつぼで溶かしてください。
+ceramics_panel.glass.refusal.not_judged,この組成は、溶けるかの判定に使う測定の範囲の外です。
+ceramics_panel.glass.refusal.viscosity_outside,この組成と温度の粘りけは、測定の範囲の外です。成形できるかは判定できません。
+ceramics_panel.glass.refusal.furnace_range,この温度は、炉で出せる範囲の外です（1527 ℃まで）。
+ceramics_panel.glass.refusal.above_furnace,成形の温度は、溶かした温度より低くしてください。
+ceramics_panel.glass.refusal.already_worked,もう成形しています。
+ceramics_panel.glass.refusal.already_cooled,もう冷ましています。
+ceramics_panel.glass.refusal.anneal_range,この徐冷の温度と時間は、扱える範囲の外です。
+ceramics_panel.glass.refusal.unsupported,この材料の成分は、ガラスの計算で扱えません。
+ceramics_panel.glass.refusal.not_a_melt,るつぼの中に溶けたガラスがありません。
+ceramics_panel.glass.refusal.occupied,るつぼが使用中です。
+ceramics_panel.glass.note.liquidus,溶けたかどうかは、ソーダ・石灰・ケイ酸の測定点の補間で判定しています。ほかの成分は 5% まで数えていません（暫定）。
+ceramics_panel.glass.note.stones,粒と泡の量は、暫定の計算です。
+ceramics_panel.glass.note.heat,熱は、炭酸塩の分解と出るガスの分だけを数えています。
+ceramics_panel.glass.note.crack,割れは急に冷ましたときだけ判定しています（膨張は数えていません）。
+ceramics_panel.glass.note.color,色は、鉄の量だけから決めています。
+ceramics_panel.glass.predict,予測するガラスの重さ %s g
+ceramics_panel.lime.calcine,焼く
+ceramics_panel.lime.covered,蓋をして
+ceramics_panel.lime.furnace_air,炉の空気の中で
+ceramics_panel.lime.slake,消化する
+ceramics_panel.lime.water,水 %s g
+ceramics_panel.lime.wait,待つ時間 %d 分
+ceramics_panel.lime.mortar,練る
+ceramics_panel.lime.binder,消石灰 %s g
+ceramics_panel.lime.sand,砂 %s g
+ceramics_panel.lime.shape.briquette,ブリケット
+ceramics_panel.lime.shape.prism,角柱
+ceramics_panel.lime.shape.cylinder,円柱
+ceramics_panel.lime.shape.slab_one,板（片面）
+ceramics_panel.lime.shape.slab_two,板（両面）
+ceramics_panel.lime.count,本数 %d
+ceramics_panel.lime.demould,型から外すまで %d 時間
+ceramics_panel.lime.cure,養生する
+ceramics_panel.lime.place.air,部屋の空気
+ceramics_panel.lime.place.moist,湿った箱
+ceramics_panel.lime.place.sealed,封をして
+ceramics_panel.lime.place.water,水中
+ceramics_panel.lime.days,日数 %d 日
+ceramics_panel.lime.test,強度を試す
+ceramics_panel.lime.mode.tension,引っ張る
+ceramics_panel.lime.mode.compression,押しつぶす
+ceramics_panel.lime.unburnt.none,焼け残りはない
+ceramics_panel.lime.unburnt.few,焼け残りが少しある
+ceramics_panel.lime.unburnt.many,焼け残りが多い
+ceramics_panel.lime.unslaked.none,消化していない塊はない
+ceramics_panel.lime.unslaked.few,消化していない塊が少しある
+ceramics_panel.lime.unslaked.many,消化していない塊が多い
+ceramics_panel.lime.grit,砂粒が混じる
+ceramics_panel.lime.form.dry,乾いた粉
+ceramics_panel.lime.form.damp,湿った粉
+ceramics_panel.lime.form.putty,パテ
+ceramics_panel.lime.heated,熱を出した
+ceramics_panel.lime.specimen.firm,固まった
+ceramics_panel.lime.specimen.cracked,割れた
+ceramics_panel.lime.specimen.swollen,ふくれた
+ceramics_panel.lime.specimen.in_mould,型の中
+ceramics_panel.lime.specimen.under_water,水の中
+ceramics_panel.lime.specimen.dry,乾いた
+ceramics_panel.lime.specimen.broken,壊れた
+ceramics_panel.lime.strength.tension_mpa,引張の強さ %s MPa
+ceramics_panel.lime.strength.compression_mpa,圧縮の強さ %s MPa
+ceramics_panel.lime.strength.tension_n,引張の破断の荷重 %s N
+ceramics_panel.lime.strength.unevaluated,強さは評価できません（%s）。
+ceramics_panel.lime.reason.no_series,使える測定の系列がありません
+ceramics_panel.lime.reason.binder,この結合材の系列がありません
+ceramics_panel.lime.reason.cracked,試験体が割れています
+ceramics_panel.lime.reason.curing,養生の条件が系列と違います
+ceramics_panel.lime.reason.outside_series,配合か材齢が系列の外です
+ceramics_panel.lime.refusal.furnace_range,この温度は、炉で出せる範囲の外です。
+ceramics_panel.lime.refusal.siliceous_too_hot,石英や粘土を含む石は、1200 ℃より高い温度では焼けません（この計算の範囲の外です）。
+ceramics_panel.lime.refusal.not_dry,乾いていない材料は焼けません。
+ceramics_panel.lime.refusal.not_quicklime,消化できるのは生石灰だけです。
+ceramics_panel.lime.refusal.not_water,消化に使えるのは水だけです。
+ceramics_panel.lime.refusal.slake_first,先に消化してください。
+ceramics_panel.lime.refusal.not_ingredient,この材料は練る材料に使えません。
+ceramics_panel.lime.refusal.no_binder,結合材（消石灰）が入っていません。
+ceramics_panel.lime.refusal.not_mortar,成形できるのは練ったモルタルだけです。
+ceramics_panel.lime.refusal.not_enough_mortar,この型と本数には、モルタルが足りません。
+ceramics_panel.lime.refusal.curing_range,この養生の条件は、扱える範囲の外です。
+ceramics_panel.lime.refusal.broken,この試験体はもう壊れています。
+ceramics_panel.lime.refusal.in_mould,まだ型の中です。型から外してから試してください。
+ceramics_panel.lime.refusal.not_specimen,強度を試せるのは試験体だけです。
+ceramics_panel.lime.refusal.nothing_to_observe,観察するものがありません。
+ceramics_panel.lime.refusal.unsupported,この材料の成分は、石灰の計算で扱えません。
+ceramics_panel.lime.refusal.occupied,この器具は使用中です。
+ceramics_panel.lime.note.decomposition,分解は、炉の気体が運び出せる量を上限にしています。反応の速さは数えていません。
+ceramics_panel.lime.note.hydraulic,水で固まる成分の量は、暫定の配分です。
+ceramics_panel.lime.note.slaking,消化の温度は数えていません。乾燥はすぐ終わるとしています。
+ceramics_panel.lime.note.carbonation,空気で固まる速さは、Oliveira（2021）の測定から計算しています。
+ceramics_panel.lime.note.strength,強さは、Sabin（1896）と NBS（1926）の測定の範囲の中だけで出します。範囲の外は評価できません（ゼロではありません）。水で固まる石灰の強さは、まだ評価できません。
+ceramics_panel.lime.predict,予測する強さ %s MPa
+saved_text.ceramics.glass_melt,ガラスの溶融（{temperature} ℃、{minutes} 分）
+saved_text.ceramics.glass_form,成形（{temperature} ℃）
+saved_text.ceramics.glass_anneal,徐冷（{temperature} ℃、{minutes} 分）
+saved_text.ceramics.lime_calcine,石灰の焼成（{temperature} ℃、{minutes} 分、{ventilation}）
+saved_text.ceramics.lime_slake,消化
+saved_text.ceramics.lime_mould,モルタルの成形（{shape}、{count} 本）
+saved_text.ceramics.lime_cure,養生（{place}、{days} 日）
+saved_text.ceramics.lime_test,強度の試験（{mode}）
+saved_text.ceramics.prediction_glass_mass,予測するガラスの重さ {value} g
+saved_text.ceramics.prediction_strength,予測する強さ {value} MPa
+saved_text.ceramics.rationale_glass_mass,ガラスの重さの測定
+saved_text.ceramics.rationale_calcine,焼成の試験
+saved_text.ceramics.rationale_strength,強度の試験
+ceramics_panel.name.mortar,モルタル
+ceramics_panel.lime.front,壊した面にフェノールフタレインを吹くと、表面から %s mm は色が変わりません（炭酸化した部分）。

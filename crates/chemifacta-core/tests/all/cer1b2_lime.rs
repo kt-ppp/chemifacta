@@ -396,6 +396,18 @@ fn sabin_and_nbs_series_are_read_only_where_they_apply() {
         }
         other => panic!("{other:?}"),
     }
+    // CER1c-2: NBS prints one value per age, so the machine's spread is the
+    // series' lowest and highest (30.6 and 33.5 psi), in Pa, read to 0.1 psi.
+    let s = strength::spread(&t.reading).unwrap().unwrap();
+    assert!(!s.load);
+    assert!((s.value - 30.6 * PSI_MPA * 1e6).abs() < 1e-6);
+    assert!((s.lowest - 30.6 * PSI_MPA * 1e6).abs() < 1e-6);
+    assert!((s.highest - 33.5 * PSI_MPA * 1e6).abs() < 1e-6);
+    assert!((s.resolution - 0.1 * PSI_MPA * 1e6).abs() < 1e-6);
+    assert_eq!(
+        strength::spread(&StrengthReading::Unevaluated(Unevaluated::NoSeries)).unwrap(),
+        None
+    );
     // The same mortar at 28 days is outside (NBS's 28-day maximum was 20:80).
     let t = tension(&cure(&b3[1], room, 28.0), 28.0);
     assert_eq!(
