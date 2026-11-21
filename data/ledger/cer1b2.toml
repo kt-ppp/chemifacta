@@ -1,0 +1,151 @@
+# CER1b-2 ledger records (2026-11-21): the lots and phases of the lime bench and the sources of its hardening data.
+# Records carry no values; the strength series are data/lime/lime-strength.toml, the carbonation front data/lime/lime-carbonation.toml, the provisional settings data/lime/lime.toml, the heats usgs-b2131.toml.
+schema_version = 1
+
+[[records]]
+id = "material.argillaceous_limestone"
+name = "clayey limestone"
+aliases = ["siliceous limestone", "hydraulic limestone"]
+kind = "natural_feed"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "Limestone with silica, clay and iron oxide (CER1b-2): calcite, quartz (fine silica), kaolinite and hematite in a lot's stated amounts. Burnt, its silica and clay can form dicalcium silicate and gehlenite (a hydraulic lime). Grain size and other minerals are not modelled."
+components = ["species.legacy_023", "substance.quartz", "substance.kaolinite", "species.legacy_072"]
+
+[[records]]
+id = "material.quicklime"
+name = "quicklime"
+aliases = ["burnt lime"]
+kind = "material"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "A burnt limestone (CER1b-2): lime with whatever the kiln left (unburnt calcite, quartz, dehydrated clay, dicalcium silicate, gehlenite, iron oxide) in the lot's stated amounts. Its burn (temperature and hold) travels with the lot and decides how fast it slakes."
+components = ["species.legacy_024", "species.legacy_023", "substance.larnite", "substance.gehlenite"]
+
+[[records]]
+id = "material.slaked_lime"
+name = "slaked lime"
+aliases = ["hydrated lime", "lime putty"]
+kind = "material"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "A slaked lime (CER1b-2): calcium hydroxide with the rest of the quicklime (unslaked lime, unburnt calcite, silicates) and, as a putty, its free water. Dry hydrate and putty are this material with and without free water."
+components = ["species.legacy_025", "species.legacy_001"]
+
+[[records]]
+id = "material.lime_mortar"
+name = "lime mortar"
+aliases = []
+kind = "formulation"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "The weighed mix of slaked lime, sand and water and the specimens moulded from it (CER1b-2). Its components are those of the lots weighed into it, changed by drying, carbonation and hydration; its recipe, shape and curing history travel with the lot."
+components = []
+
+[[records]]
+id = "substance.larnite"
+name = "larnite"
+aliases = ["beta-dicalcium silicate", "belite"]
+kind = "crystal"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+formula = "Ca2SiO4"
+phase = "s"
+description = "beta-Ca2SiO4 (USGS B2131 LARNITE). CER1b-2: the dicalcium silicate a burnt siliceous limestone forms; it hydrates slowly under water."
+components = []
+
+[[records]]
+id = "substance.gehlenite"
+name = "gehlenite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+formula = "Ca2Al2SiO7"
+phase = "s"
+description = "Ca2Al2SiO7 (USGS B2131 GEHLENITE). CER1b-2: the representative aluminous phase of a burnt clayey limestone; taken as not hydrating [simplification]."
+components = []
+
+[[records]]
+id = "material.calcium_silicate_hydrate"
+name = "calcium silicate hydrate"
+aliases = ["C-S-H"]
+kind = "amorphous"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "The hydrate of dicalcium silicate (CER1b-2). Its composition varies; lots carry it as the representative 3CaO.2SiO2.3H2O (Ca3Si2O10H6) of 2 Ca2SiO4 + 4 H2O -> 3CaO.2SiO2.3H2O + Ca(OH)2, an element-balance simplification, not its formula."
+components = ["species.legacy_024", "substance.quartz", "species.legacy_001"]
+
+[[sources]]
+id = "nbs-t308-1926"
+citation = "Johnson, H.V. (1926), Cement-lime mortars, Technologic Papers of the Bureau of Standards No. 308 (Vol. 20), Washington: Government Printing Office"
+url = "https://nvlpubs.nist.gov/nistpubs/nbstechnologic/nbstechnologicpaperT308.pdf"
+retrieved = "2026-11-21"
+revision = "Original NIST PDF; materials and methods pp.243-244 (PDF pp.5-6) and the table of the greatest lime-sand tensile strengths p.260 (PDF p.22) read from the text and the page image"
+sha256 = "58fe9b0f318b10e6ecf73eb380352cb038fabc53196c05a6adf42a8e368c1093"
+permission = "cleared"
+terms_quote = "Works authored by NIST employees are not subject to Copyright protection within the United States; foreign rights are reserved. To the extent NIST may assert rights outside of the United States, the public is granted the non-exclusive, perpetual, paid-up, royalty-free, worldwide right to reprint works in all formats including print, electronically, and online, and in all subsequent editions, and derivative works."
+terms_url = "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+scope = "H.V. Johnson, Junior Chemist of the Bureau of Standards (title page). Used: the greatest tensile strength of any lime-sand mortar at 7, 28 and 90 days and the mix that gave it (p.260: 15:85, 20:80, 30:70 high-calcium hydrated lime to Potomac River sand by dry weight; 30.6, 33.0, 33.5 lb/in2), with the method (p.244: standard briquets, out of the molds after 24 hours, on laboratory shelves; six briquets per age; mixes proportioned by weight, wetted to a half-inch slump, p.243). Converted by CHEMIFACTA to MPa (x 0.006894757). The isoline figures (Figs. 8-10) are not used. Republished courtesy of the National Institute of Standards and Technology. No NIST endorsement."
+
+[[sources]]
+id = "usace-1896-sabin"
+citation = "Sabin, L.C., in Report of Lieut. Col. G.J. Lydecker, Appendix LL, Annual Report of the Chief of Engineers, U.S. Army, for 1896, Part 5, Washington: Government Printing Office, 1896, pp.2796, 2799, 2839"
+url = "https://books.google.co.jp/books?id=cEUtAAAAIAAJ&pg=PA2839"
+retrieved = "2026-11-21"
+revision = "Page images of pp.2796, 2799, 2837 and 2839 (Google digitization) read row by row; the SHA-256 is that of the p.2839 page image; cross-checked against the reprint in Eckel (1905) Table 42"
+sha256 = "a9cc7452eaa8ff4a691f6b42ea69f15a2495a67eeda999ff52a59e620c4cf03e"
+permission = "cleared"
+terms_quote = "Copyright protection under this title is not available for any work of the United States Government"
+terms_url = "https://www.copyright.gov/title17/92chap1.html#105"
+scope = "A work of the U.S. Army Corps of Engineers (p.2796: tests by Assistant Engineer L.C. Sabin), published 1896 (also before 1931). Used: Series 72 Table 1 (p.2839), rows 1-5 and 7-11, standard sand: lime paste of 40 lb quicklime slaked with 120 lb water, the excess (about 40 lb) poured off and the paste passed through a No. 10 sieve (note under the table); grams of paste, lime and water contained, sand, added water; parts of sand to lime by weight; mean, highest and lowest tensile breaking load (Lbs.) of five briquettes at 28 days and 3 months; stored in dry air. The column is a load: a stress needs the briquette section, not confirmed here, so the game returns the load (converted to newtons, x 4.4482216). Only numbers are transcribed; the scans are not distributed. No endorsement."
+
+[[sources]]
+id = "eckel-1905"
+citation = "Eckel, E.C. (1905), Cements, limes, and plasters: their materials, manufacture, and properties, New York: J. Wiley & Sons"
+url = "https://archive.org/details/cementslimesplas00eckeuoft"
+retrieved = "2026-11-21"
+revision = "1905 edition, Internet Archive PDF; Table 42 p.123 (PDF p.169), pp.169-173, Tables 73-74 p.179, Tables 77-79 pp.183-184 and Table 84 p.188 read from the text and page images"
+sha256 = "e473f4bc54b4bc01b5b420bc28174c33e80227973e45c5d8fa5db1525478e09e"
+permission = "cleared"
+terms_quote = "NOT_IN_COPYRIGHT"
+terms_url = "https://field.biodiversitylibrary.org/item/58306"
+scope = "Published 1905 in the United States: in the public domain there (Copyright Office Circular 15A, terms of 95 years at most); the Biodiversity Heritage Library rights field of this edition reads NOT_IN_COPYRIGHT. Used: Table 42 (Sabin's Series 72 reprinted, a cross-check of the transcription of the original table); Table 73 (analyses of Teil hydraulic lime before slaking, a comparison for the bench's clayey limestone); Table 77 (Schoch's average tension and compression of hydraulic-lime mortars 1:3, 72 hours in moist air then under water, at 7 days, 28 days and 1 year) kept as a comparison series: whether its 1:3 is by weight or by volume is not stated, so the game does not use it. The experimenters and editions are named per table; the scans are not distributed."
+
+[[sources]]
+id = "beckwith-1873"
+citation = "Beckwith, L.F. (1873), Report on hydraulic lime of Teil: its fabrication and use, New York: H. Champin and Gillet"
+url = "https://archive.org/details/reportonhydrauli00beck"
+retrieved = "2026-11-21"
+revision = "Internet Archive PDF; Tables II and III p.18 (PDF p.26) read from the page image"
+sha256 = "6077413c5a5d23f78df2a62c0bc0c6397a1d25893bd61cfa4f798cf527b795e1"
+permission = "cleared"
+terms_quote = "Entered according to Act of Congress, in the year 1873"
+terms_url = "https://www.copyright.gov/circs/circ15a.pdf"
+scope = "Published 1873 in New York: in the public domain in the United States (Copyright Office Circular 15A). Used: M. Pascal's Teil hydraulic-lime mortars, Table II (3 parts lime to 5 of sand by volume; tension after 3, 6 and 22 months, crushing after 15, 30 and 45 days of immersion) and Table III (564 1/2 lb of Teil lime to a cubic yard of sand; tension and crushing at 45, 90 and 180 days and 1 year), in lb/in2, kept as comparison series: the mortars were immersed in the sea (Eckel 1905 p.183 on the related averages), which the bench does not have. No figures copied."
+
+[[sources]]
+id = "oliveira-2021"
+citation = "Oliveira, M.A.N., Azenha, M.A.D., Lourenco, P.J.B.B. and Souza, J.V.B. (2021), Evolucao do processo de carbonatacao em argamassas de cal aerea, Materia (Rio de Janeiro) 26(3), e13016, DOI 10.1590/S1517-707620210003.13016"
+url = "https://www.scielo.br/j/rmat/a/3bNhJSTvhxs7FGsN44ZTmRz/?format=html&lang=pt"
+retrieved = "2026-11-21"
+revision = "SciELO HTML of the article; sections 2.2-3, Tabela 2 and Tabela 4 (HTML tables) and Figura 5 read on 2026-11-21; the SHA-256 is that of the HTML retrieved"
+sha256 = "b04610a3bdbfaf3f2ff2d78336cb41a6427d2541e3ddabc686ab5e151a3034c1"
+permission = "cleared"
+terms_quote = "Este e um artigo publicado em acesso aberto (Open Access) sob a licenca Creative Commons Attribution, que permite uso, distribuicao e reproducao em qualquer meio, sem restricoes desde que o trabalho original seja corretamente citado."
+terms_url = "https://creativecommons.org/licenses/by/4.0/"
+scope = "Attribution: M.A.N. Oliveira, M.A.D. Azenha, P.J.B.B. Lourenco, J.V.B. Souza, Materia (Rio J.) 26(3) e13016 (2021), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Used: the phenolphthalein carbonation depths of the cylinders S.A-S.E (diameters 36-150 mm, height twice the diameter) at 10, 21 and 90 days (Tabela 2), their curing (3 days sealed in the molds, then 20 C, RH 60 %, ambient CO2; section 2.4) and the greatest unnormalised carbonated percentage of the standard environment (76.49 % at 21 days, Tabela 4). Changes by CHEMIFACTA 2026-11-21: depths interpolated linearly in the square root of the time in air and in the specimen size; beyond 87 days in air extrapolated as the square root of time [provisional]; the 76.49 % taken as the share of the calcium hydroxide carbonated behind the front [estimate]. No endorsement by the authors or the journal."

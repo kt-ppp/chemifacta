@@ -1,0 +1,75 @@
+# CER1b-2 carbonation front of an air-lime mortar: Oliveira et al. (2021),
+# Materia (Rio J.) 26(3) e13016, CC BY 4.0 (ledger `oliveira-2021`).
+# Cylinders of height twice the diameter, mortar 1:1.3:3 (lime:water:
+# aggregate by volume; 1:1.53:6.14 by weight), 3 days sealed in the molds,
+# then 20 C, RH 60 %, ambient CO2 (section 2.4). Phenolphthalein depth on a
+# freshly broken face, mm (Tabela 2; the S.E cylinder at 10 days was
+# damaged). Ages are from molding.
+schema_version = 1
+source = "oliveira-2021"
+locator = "Oliveira et al. (2021) Tabela 2; curing section 2.4; Tabela 4 (standard environment)"
+sealed_days = 3.0
+# The greatest unnormalised carbonated percentage of the standard
+# environment (20 C, RH 60 %, CO2 0.035 %), discs 8 mm thick sampled in the
+# first 2 mm, 21 days (Tabela 4). Taken as the share of the calcium
+# hydroxide carbonated behind the front [estimate: the front depth and the
+# local degree of reaction are different measurements].
+carbonated_share_behind_front = 0.7649
+
+[[points]]
+age_days = 10.0
+diameter_mm = 36.0
+depth_mm = 3.9
+[[points]]
+age_days = 10.0
+diameter_mm = 60.0
+depth_mm = 2.7
+[[points]]
+age_days = 10.0
+diameter_mm = 71.0
+depth_mm = 2.4
+[[points]]
+age_days = 10.0
+diameter_mm = 86.0
+depth_mm = 1.8
+[[points]]
+age_days = 21.0
+diameter_mm = 37.0
+depth_mm = 6.0
+[[points]]
+age_days = 21.0
+diameter_mm = 60.0
+depth_mm = 5.9
+[[points]]
+age_days = 21.0
+diameter_mm = 72.0
+depth_mm = 5.8
+[[points]]
+age_days = 21.0
+diameter_mm = 87.0
+depth_mm = 5.9
+[[points]]
+age_days = 21.0
+diameter_mm = 150.0
+depth_mm = 6.0
+[[points]]
+age_days = 90.0
+diameter_mm = 36.0
+depth_mm = 12.3
+[[points]]
+age_days = 90.0
+diameter_mm = 60.0
+depth_mm = 12.1
+[[points]]
+age_days = 90.0
+diameter_mm = 72.0
+depth_mm = 11.9
+[[points]]
+age_days = 90.0
+diameter_mm = 87.0
+depth_mm = 12.1
+[[points]]
+age_days = 90.0
+diameter_mm = 150.0
+depth_mm = 12.0
+

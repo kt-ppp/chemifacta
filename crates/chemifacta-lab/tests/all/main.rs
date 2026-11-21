@@ -2,6 +2,7 @@ mod ammonia_recovery;
 mod brine_laboratory;
 mod brine_purification;
 mod cer1b1_glass;
+mod cer1b2_lime;
 mod laboratory;
 mod metallurgy;
 mod preheater;
