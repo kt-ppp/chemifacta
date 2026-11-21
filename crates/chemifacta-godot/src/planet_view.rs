@@ -51,6 +51,7 @@ pub(crate) fn cargo_label(cargo: &str) -> &'static str {
         "salt" => crate::translation::source("RUST_REGIONAL_MATERIAL_SALT"),
         // MET1d-3 (Q5 b): the warehouse's own item names.
         "hematite_ore" => crate::translation::source("RUST_PLANET_CARGO_HEMATITE_ORE"),
+        "river_sand" => crate::translation::source("RUST_PLANET_CARGO_RIVER_SAND"),
         "limestone" => crate::translation::source("RUST_PLANET_CARGO_LIMESTONE_ORE"),
         "coal" => crate::translation::source("RUST_PLANET_CARGO_COAL"),
         "charcoal" => crate::translation::source("RUST_PLANET_CARGO_CHARCOAL"),

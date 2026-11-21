@@ -1259,6 +1259,11 @@ pub struct RegionalIndustry {
     /// fuels). Omitted when empty.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     carbonized: std::collections::BTreeSet<String>,
+    /// CER1d: the grades of the warehouse's glass (code
+    /// `colour/stones/bubbles` → kg; their sum is the glass item's mass).
+    /// Omitted when empty.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    glass_grades: BTreeMap<String, f64>,
     /// T1 display: freight on each link on the last advanced day. Never
     /// saved, never read by the simulation, ignored by equality.
     #[serde(skip)]
@@ -1310,6 +1315,8 @@ pub fn lot_cargo(material: &str) -> Option<&'static str> {
         "material.hematite_ore" => Some("hematite_ore"),
         "material.limestone_ore" => Some("limestone"),
         "material.coal" => Some("coal"),
+        // CER1d: river sand for the glassworks of other regions.
+        "material.river_sand" => Some("river_sand"),
         _ => None,
     }
 }
@@ -1652,6 +1659,7 @@ impl RegionalIndustry {
             works_places: BTreeMap::new(),
             received_lots: BTreeMap::new(),
             carbonized: Default::default(),
+            glass_grades: BTreeMap::new(),
             day_flows: transport::DayFlows::default(),
             public_cache: transport::PublicCache::default(),
         };

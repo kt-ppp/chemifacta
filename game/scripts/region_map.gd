@@ -154,7 +154,8 @@ func legend_text() -> String:
 		"water":
 			return tr("region_map.legend_text.text_3")
 		"resources":
-			# MET1d-1.1 / MET1d-2: 「△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉」.
+			# MET1d-1.1 / MET1d-2 / CER1d: 「△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉
+			# ◎ ガラス工房　▽ 石灰窯」.
 			return tr("region_map.legend_text.text_4") + "\n" + tr("works.legend")
 		"cities":
 			return tr("region_map.legend_text.text_5")
@@ -521,8 +522,17 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			points = PackedVector2Array([center + Vector2(0, -7), center + Vector2(7, 5), center + Vector2(-7, 5), center + Vector2(0, -7)])
 		"charcoal_kiln":
 			points = PackedVector2Array([center + Vector2(-6, -6), center + Vector2(6, -6), center + Vector2(6, 6), center + Vector2(-6, 6), center + Vector2(-6, -6)])
+		"lime_kiln":
+			# CER1d: ▽ lime kiln (as the camp's △, upside down).
+			points = PackedVector2Array([center + Vector2(0, 7), center + Vector2(7, -5), center + Vector2(-7, -5), center + Vector2(0, 7)])
 		_:
 			points = PackedVector2Array([center + Vector2(0, -7), center + Vector2(7, 0), center + Vector2(0, 7), center + Vector2(-7, 0), center + Vector2(0, -7)])
+	if kind == "glassworks":
+		# CER1d: ◎ glassworks (two rings, dark edge as the ◇).
+		for radius: float in [7.0, 3.0]:
+			draw_arc(center, radius, 0.0, TAU, 24, Color("11151B"), 4.0, true)
+			draw_arc(center, radius, 0.0, TAU, 24, ACCENT, 1.6, true)
+		return
 	if kind == "blast_furnace":
 		# MET1d-2: a filled ▲ on a dark backing (as the ◆).
 		draw_colored_polygon(PackedVector2Array([center + Vector2(0, -10), center + Vector2(9, 7), center + Vector2(-9, 7)]), Color("11151B"))

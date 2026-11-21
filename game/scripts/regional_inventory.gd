@@ -277,11 +277,19 @@ func refresh() -> void:
 			var sell_iron := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_pig_iron)
 			sell_iron.name = "WarehouseSell_pig_iron"
 			pig_iron_market_rows(works_read)
+		# CER1d: glass and quicklime sell at the city market (by weight; glass
+		# with its grade), their incumbent producers under the row.
+		if str(item.item) in ["glass", "quicklime"]:
+			var ware := "glass" if str(item.item) == "glass" else "lime"
+			var sell_ware_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_ware.bind(ware))
+			sell_ware_button.name = "WarehouseSell_" + str(item.item)
+			ware_market_rows(works_read, ware)
 		# MET1d-2b 「スラグを処分する（%s 銀）」 under the slag row.
 		if str(item.item) == "slag":
 			var dispose_slag := View.button(warehouse_rows, tr("works.slag.dispose") % Bar.grouped(str(int(works_read.get("slag_disposal_silver", 0)))), dispose_works_slag)
 			dispose_slag.name = "WarehouseDispose_slag"
 	pig_iron_market_rows(works_read)
+	for ware in ["glass", "lime"]: ware_market_rows(works_read, ware)
 	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)
@@ -361,6 +369,75 @@ func pig_iron_market_rows(works_read: Dictionary) -> void:
 		var note := View.label(tr(key), "MutedLabel", true)
 		note.name = "PigIronMarketNote_" + key.get_slice(".", 2)
 		warehouse_rows.add_child(note)
+
+
+## CER1d (design 「CER1d の設計」画面): the glass or lime market's incumbent
+## producers once the market has started (its first glassworks or lime kiln):
+## 「在来の生産者（ガラス）」「在来の生産者（石灰）」.
+func ware_market_rows(works_read: Dictionary, ware: String) -> void:
+	var prefix := "Glass" if ware == "glass" else "Lime"
+	if warehouse_rows.find_child(prefix + "IncumbentsTitle", false, false) != null: return
+	var market: Variant = works_read.get(ware + "_market")
+	if not market is Dictionary: return
+	var title := View.label(tr("regional_inventory.glass_market.incumbents_title") if ware == "glass" else tr("regional_inventory.lime_market.incumbents_title"), "SectionTitle")
+	title.name = prefix + "IncumbentsTitle"
+	warehouse_rows.add_child(title)
+	var share := roundi(float(market.get("incumbent_utilization_previous_day", 0.0)) * 100.0)
+	var row := View.label(tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(market.get("incumbent_supply_previous_day_kg", 0.0))), share], "MonoLabel", true)
+	row.name = prefix + "Incumbents"
+	warehouse_rows.add_child(row)
+	for key: String in ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents"]:
+		var note := View.label(tr(key), "MutedLabel", true)
+		note.name = prefix + "MarketNote_" + key.get_slice(".", 2)
+		warehouse_rows.add_child(note)
+
+
+## CER1d 「市場で売る」 of the region's glass or quicklime (all of it, by
+## weight): 「ガラス %s を %s の市場で売ります。…」 with 「品位の係数 %s（色・粒・泡
+## から）」 for glass, and 「都市までの運賃 %s 銀（代金から引きます）」.
+func sell_ware(ware: String) -> Dictionary:
+	var quote: Dictionary = SandboxWorkspace.session.call("quote_ware_in", RegionWorkspace.session, shown_region(), ware)
+	if not quote.get("ok", false):
+		status.text = WorksPanel.error_text(quote)
+		return quote
+	var item := "glass" if ware == "glass" else "quicklime"
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "WareSaleConfirmation"
+	dialog.title = tr("regional_inventory.refresh.button")
+	dialog.max_size = Vector2i(760, 480)
+	var content := VBoxContainer.new()
+	content.name = "WareSaleContent"
+	content.add_theme_constant_override("separation", 8)
+	dialog.add_child(content)
+	var key := "works.glass.sell_dialog" if ware == "glass" else "works.lime.sell_dialog"
+	var text := View.label(tr(key) % [quantity(float(quote.mass_kg)), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.price_per_kg))], "", true)
+	text.name = "WareSaleText"
+	text.custom_minimum_size.x = 600
+	content.add_child(text)
+	if ware == "glass":
+		var grade := View.label(tr("works.glass.grade") % ("%.2f" % float(quote.get("quality_coefficient", 1.0))), "MutedLabel", true)
+		grade.name = "WareSaleGrade"
+		grade.custom_minimum_size.x = 600
+		content.add_child(grade)
+	var freight := View.label(tr("works.pig_iron.sell_freight") % Bar.grouped(str(int(quote.get("freight_silver", 0)))), "MutedLabel", true)
+	freight.name = "WareSaleFreight"
+	freight.custom_minimum_size.x = 600
+	content.add_child(freight)
+	dialog.get_ok_button().text = tr("regional_inventory.refresh.button")
+	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(func():
+		var sale: Dictionary = SandboxWorkspace.session.call("sell_ware_in", RegionWorkspace.session, shown_region(), ware)
+		if sale.get("ok", false):
+			status.text = tr("regional_inventory.refresh.status_text") % [WorksPanel.item_name(item), quantity(float(sale.mass_kg)), Bar.money(int(sale.amount))]
+		else:
+			status.text = WorksPanel.error_text(sale)
+		SandboxWorkspace.changed.emit()
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640, 220))
+	return quote
 
 
 ## MET1d-2 「市場で売る」 of the region's pig iron (all of it, by weight):

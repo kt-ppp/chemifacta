@@ -1,0 +1,574 @@
+//! CER1d: glass and lime in ECON1b's model A (docs/design/cer1-ceramics.md
+//! CER1d decision 2, docs/process/GLMKT1a.md decision, docs/process/CER1d.md).
+//! Every city market buys glass and quicklime by weight at a price set each
+//! day by the residual demand against its incumbent producers (one band each,
+//! capacity 2 D0), as pig iron (`iron_market`). A lot of glass is also paid
+//! its grade coefficient (colour, stones and bubbles) [provisional].
+//!
+//! The settings are captured by `AdoptGlassMarket` / `AdoptLimeMarket`
+//! (replayed) at a save's first glassworks / lime kiln, so a save never reads
+//! new defaults. No market keeps stock; the buyers consume all.
+//!
+//! Glass and soda ash are linked by the material (GLMKT1a 2): from the glass
+//! market's start, a city's soda-ash demand is the elastic rest of its
+//! reference demand (D0 − population x 0.1992 kg/year) and the incumbent
+//! glassworks' firm purchases of the day (their glass of the previous day x
+//! 0.1992 / 1.60 kg/kg, not price-elastic). At the equilibrium the two make
+//! the old D0; when the player's glass displaces the incumbents, they buy
+//! less soda ash (`soda_link`).
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    EconomyError, SaveData,
+    iron_market::{Curve, IncumbentBand},
+    require,
+};
+
+pub const GLASS: &str = "glass";
+pub const LIME: &str = "lime";
+
+/// The two wares.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ware {
+    Glass,
+    Lime,
+}
+
+impl Ware {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Glass => GLASS,
+            Self::Lime => LIME,
+        }
+    }
+}
+
+/// CER1d decision 4: the grade coefficient of a glass from what is seen of
+/// it [provisional]; the product of the three factors.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GlassGradeSettings {
+    pub colorless: f64,
+    pub pale_green: f64,
+    pub green: f64,
+    pub dark_green: f64,
+    pub stones_none: f64,
+    pub stones_few: f64,
+    pub stones_many: f64,
+    pub bubbles_none: f64,
+    pub bubbles_few: f64,
+    pub bubbles_many: f64,
+}
+
+impl GlassGradeSettings {
+    fn all(&self) -> [f64; 10] {
+        [
+            self.colorless,
+            self.pale_green,
+            self.green,
+            self.dark_green,
+            self.stones_none,
+            self.stones_few,
+            self.stones_many,
+            self.bubbles_none,
+            self.bubbles_few,
+            self.bubbles_many,
+        ]
+    }
+
+    /// The coefficient of a grade code `<colour>/<stones>/<bubbles>` (the
+    /// codes of `GlassGrade`).
+    pub fn coefficient(&self, code: &str) -> Result<f64, EconomyError> {
+        let grade = GlassGrade::from_code(code)
+            .ok_or_else(|| EconomyError::Invalid(format!("glass grade {code}")))?;
+        let color = match grade.color.as_str() {
+            "colorless" => self.colorless,
+            "pale_green" => self.pale_green,
+            "green" => self.green,
+            "dark_green" => self.dark_green,
+            _ => return Err(EconomyError::Invalid(format!("glass colour {code}"))),
+        };
+        let level = |s: &str, none: f64, few: f64, many: f64| match s {
+            "none" => Ok(none),
+            "few" => Ok(few),
+            "many" => Ok(many),
+            _ => Err(EconomyError::Invalid(format!("glass grade {code}"))),
+        };
+        Ok(color
+            * level(
+                &grade.stones,
+                self.stones_none,
+                self.stones_few,
+                self.stones_many,
+            )?
+            * level(
+                &grade.bubbles,
+                self.bubbles_none,
+                self.bubbles_few,
+                self.bubbles_many,
+            )?)
+    }
+
+    /// The mass-weighted coefficient of a pool of grades (code → kg).
+    pub fn pool_coefficient(&self, grades: &BTreeMap<String, f64>) -> Result<f64, EconomyError> {
+        let total: f64 = grades.values().sum();
+        require(
+            total.is_finite() && total > 0.0 && grades.values().all(|kg| *kg >= 0.0),
+            "invalid glass grades",
+        )?;
+        let mut sum = 0.0;
+        for (code, kg) in grades {
+            sum += kg * self.coefficient(code)?;
+        }
+        Ok(sum / total)
+    }
+}
+
+/// What can be seen of a glass (the grade of the glass core's observation):
+/// codes `colorless`/`pale_green`/`green`/`dark_green` and
+/// `none`/`few`/`many`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct GlassGrade {
+    pub color: String,
+    pub stones: String,
+    pub bubbles: String,
+}
+
+impl GlassGrade {
+    pub fn code(&self) -> String {
+        format!("{}/{}/{}", self.color, self.stones, self.bubbles)
+    }
+    pub fn from_code(code: &str) -> Option<Self> {
+        let mut parts = code.split('/');
+        let (c, s, b) = (parts.next()?, parts.next()?, parts.next()?);
+        if parts.next().is_some() {
+            return None;
+        }
+        Some(Self {
+            color: c.into(),
+            stones: s.into(),
+            bubbles: b.into(),
+        })
+    }
+}
+
+/// One ware's model-A settings.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WareSettings {
+    pub reference_price_per_kg: f64,
+    pub kg_per_person_year: f64,
+    pub elasticity: f64,
+    pub bands: Vec<IncumbentBand>,
+    /// Glass: the soda ash of the incumbents' glass in the city's soda-ash
+    /// demand, kg/person/year.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub soda_ash_kg_per_person_year: Option<f64>,
+    /// Glass: the grade coefficients.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grade: Option<GlassGradeSettings>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SettingsFile {
+    schema_version: u32,
+    glass: WareSettings,
+    lime: WareSettings,
+}
+
+impl WareSettings {
+    pub fn bundled(ware: Ware) -> Result<Self, EconomyError> {
+        let file: SettingsFile =
+            toml::from_str(include_str!("../../../data/economy/glass-lime.toml"))
+                .map_err(|e| EconomyError::Invalid(e.to_string()))?;
+        require(file.schema_version == 1, "glass and lime settings schema")?;
+        let settings = match ware {
+            Ware::Glass => file.glass,
+            Ware::Lime => file.lime,
+        };
+        settings.validate(ware)?;
+        Ok(settings)
+    }
+
+    pub(crate) fn validate(&self, ware: Ware) -> Result<(), EconomyError> {
+        let grade_ok = match (ware, &self.grade) {
+            (Ware::Glass, Some(g)) => g
+                .all()
+                .iter()
+                .all(|x| x.is_finite() && (0.0..=1.0).contains(x) && *x > 0.0),
+            (Ware::Lime, None) => true,
+            _ => false,
+        };
+        let soda_ok = match (ware, self.soda_ash_kg_per_person_year) {
+            (Ware::Glass, Some(s)) => s.is_finite() && s > 0.0 && s < self.kg_per_person_year,
+            (Ware::Lime, None) => true,
+            _ => false,
+        };
+        require(
+            self.reference_price_per_kg.is_finite()
+                && (0.001..=10_000.0).contains(&self.reference_price_per_kg)
+                && self.kg_per_person_year.is_finite()
+                && (0.001..=1000.0).contains(&self.kg_per_person_year)
+                && self.elasticity.is_finite()
+                && (0.05..=5.0).contains(&self.elasticity)
+                && (1..=4).contains(&self.bands.len())
+                && self.bands.iter().all(|b| {
+                    b.capacity_ratio.is_finite()
+                        && (0.01..=100.0).contains(&b.capacity_ratio)
+                        && b.cost_low_ratio.is_finite()
+                        && b.cost_high_ratio.is_finite()
+                        && 0.01 <= b.cost_low_ratio
+                        && b.cost_low_ratio + 0.01 <= b.cost_high_ratio
+                        && b.cost_high_ratio <= 100.0
+                })
+                && grade_ok
+                && soda_ok,
+            "invalid glass or lime market settings",
+        )
+    }
+
+    pub(crate) fn curve(&self) -> Curve {
+        Curve::of(self.elasticity, &self.bands)
+    }
+
+    /// Σ K / D0.
+    pub fn capacity_ratio(&self) -> f64 {
+        self.bands.iter().map(|b| b.capacity_ratio).sum()
+    }
+}
+
+/// One city's day of a ware.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct WareDay {
+    pub(crate) today_kg: f64,
+    pub(crate) previous_day_kg: f64,
+    pub(crate) incumbent_utilization_previous_day: f64,
+    /// What the player sold since the market started (all consumed).
+    pub(crate) consumed_kg: f64,
+}
+
+impl WareDay {
+    fn opened(curve: &Curve) -> Self {
+        Self {
+            today_kg: 0.0,
+            previous_day_kg: 0.0,
+            incumbent_utilization_previous_day: curve.utilization(curve.price(0.0)),
+            consumed_kg: 0.0,
+        }
+    }
+}
+
+/// Model A of one ware in a save (inside the founding market's state).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct WareMarkets {
+    pub(crate) settings: WareSettings,
+    pub(crate) adopted_day: u64,
+    /// City markets by planet region (1 = the founding city).
+    pub(crate) markets: BTreeMap<u32, WareDay>,
+}
+
+/// What a city's glass or lime market shows (public numbers only).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WareView {
+    pub ware: String,
+    pub region: u32,
+    pub population: u64,
+    pub reference_price_per_kg: f64,
+    pub demand_kg_per_day: f64,
+    pub supplied_today_kg: f64,
+    pub marginal_price_per_kg: f64,
+    pub incumbent_capacity_kg_per_day: f64,
+    pub incumbent_supply_previous_day_kg: f64,
+    pub incumbent_utilization_previous_day: f64,
+    pub consumed_kg: f64,
+}
+
+fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
+    let m = data.state.market.as_ref()?;
+    match ware {
+        Ware::Glass => m.glass.as_ref(),
+        Ware::Lime => m.lime.as_ref(),
+    }
+}
+
+fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
+    let m = data.state.market.as_mut()?;
+    match ware {
+        Ware::Glass => m.glass.as_mut(),
+        Ware::Lime => m.lime.as_mut(),
+    }
+}
+
+fn population(data: &SaveData, region: u32) -> Option<u64> {
+    if region == 1 {
+        data.state.market.as_ref().map(|m| m.population)
+    } else {
+        data.state
+            .cities
+            .get(&region)
+            .map(|c| c.settings.population)
+    }
+}
+
+fn days_per_year(data: &SaveData) -> Result<f64, EconomyError> {
+    Ok(data
+        .config
+        .market
+        .as_ref()
+        .ok_or_else(|| {
+            EconomyError::Invalid("the glass and lime markets need the demand model".into())
+        })?
+        .days_per_year as f64)
+}
+
+fn demand(data: &SaveData, settings: &WareSettings, region: u32) -> Result<f64, EconomyError> {
+    let people = population(data, region)
+        .ok_or_else(|| EconomyError::Invalid(format!("no city market in region {region}")))?;
+    Ok(people as f64 * settings.kg_per_person_year / days_per_year(data)?)
+}
+
+pub(crate) fn adopted(data: &SaveData, ware: Ware) -> bool {
+    slot(data, ware).is_some()
+}
+
+/// Start a ware's model in every city market open today (one replayed
+/// command).
+pub(crate) fn adopt(
+    data: &mut SaveData,
+    ware: Ware,
+    settings: WareSettings,
+) -> Result<(), EconomyError> {
+    settings.validate(ware)?;
+    require(
+        data.config.market.is_some(),
+        "the glass and lime markets need the demand model",
+    )?;
+    require(!adopted(data, ware), "the market has started")?;
+    let curve = settings.curve();
+    let mut days = BTreeMap::from([(1, WareDay::opened(&curve))]);
+    for region in data.state.cities.keys() {
+        days.insert(*region, WareDay::opened(&curve));
+    }
+    let day = data.state.day;
+    let state = data.state.market.as_mut().ok_or_else(|| {
+        EconomyError::Invalid("the glass and lime markets need the demand model".into())
+    })?;
+    let markets = Some(WareMarkets {
+        settings,
+        adopted_day: day + 1,
+        markets: days,
+    });
+    match ware {
+        Ware::Glass => state.glass = markets,
+        Ware::Lime => state.lime = markets,
+    }
+    Ok(())
+}
+
+/// A newly opened city joins at its equilibrium.
+pub(crate) fn open_city(data: &mut SaveData, region: u32) {
+    for ware in [Ware::Glass, Ware::Lime] {
+        if let Some(m) = slot_mut(data, ware) {
+            let curve = m.settings.curve();
+            m.markets
+                .entry(region)
+                .or_insert_with(|| WareDay::opened(&curve));
+        }
+    }
+}
+
+pub(crate) fn view(
+    data: &SaveData,
+    ware: Ware,
+    region: u32,
+) -> Result<Option<WareView>, EconomyError> {
+    let Some(m) = slot(data, ware) else {
+        return Ok(None);
+    };
+    let Some(day) = m.markets.get(&region) else {
+        return Ok(None);
+    };
+    let d0 = demand(data, &m.settings, region)?;
+    let curve = m.settings.curve();
+    let capacity = m.settings.capacity_ratio() * d0;
+    Ok(Some(WareView {
+        ware: ware.code().into(),
+        region,
+        population: population(data, region).unwrap_or(0),
+        reference_price_per_kg: m.settings.reference_price_per_kg,
+        demand_kg_per_day: d0,
+        supplied_today_kg: day.today_kg,
+        marginal_price_per_kg: m.settings.reference_price_per_kg * curve.price(day.today_kg / d0),
+        incumbent_capacity_kg_per_day: capacity,
+        incumbent_supply_previous_day_kg: day.incumbent_utilization_previous_day * capacity,
+        incumbent_utilization_previous_day: day.incumbent_utilization_previous_day,
+        consumed_kg: day.consumed_kg,
+    }))
+}
+
+/// (P0, the lot's mean demand coefficient) of selling `kg` today.
+pub(crate) fn quote(
+    data: &SaveData,
+    ware: Ware,
+    region: u32,
+    kg: f64,
+) -> Result<(f64, f64), EconomyError> {
+    let m = slot(data, ware)
+        .ok_or_else(|| EconomyError::Invalid("the market has not started".into()))?;
+    let day = m
+        .markets
+        .get(&region)
+        .ok_or_else(|| EconomyError::Invalid(format!("no city market in region {region}")))?;
+    require(kg.is_finite() && kg > 0.0, "invalid sale quantity")?;
+    let d0 = demand(data, &m.settings, region)?;
+    let coefficient = m.settings.curve().lot_coefficient(day.today_kg, kg, d0)?;
+    Ok((m.settings.reference_price_per_kg, coefficient))
+}
+
+/// The grade coefficient of a pool of glass (code → kg) under the captured
+/// settings.
+pub(crate) fn glass_grade_coefficient(
+    data: &SaveData,
+    grades: &BTreeMap<String, f64>,
+) -> Result<f64, EconomyError> {
+    let m = slot(data, Ware::Glass)
+        .ok_or_else(|| EconomyError::Invalid("the glass market has not started".into()))?;
+    m.settings
+        .grade
+        .as_ref()
+        .ok_or_else(|| EconomyError::Invalid("glass grade settings".into()))?
+        .pool_coefficient(grades)
+}
+
+pub(crate) fn record_sale(
+    data: &mut SaveData,
+    ware: Ware,
+    region: u32,
+    kg: f64,
+) -> Result<(), EconomyError> {
+    let day = slot_mut(data, ware)
+        .and_then(|m| m.markets.get_mut(&region))
+        .ok_or_else(|| EconomyError::Invalid("the market has not started".into()))?;
+    day.today_kg += kg;
+    day.consumed_kg += kg;
+    require(day.today_kg.is_finite(), "ware supply overflow")
+}
+
+/// End of a city's day for both wares: the incumbents' run at the day's last
+/// price, then a new day. After the soda-ash market's close (its curve read
+/// the glass incumbents of the previous day).
+pub(crate) fn close_day(data: &mut SaveData, region: u32) -> Result<(), EconomyError> {
+    for ware in [Ware::Glass, Ware::Lime] {
+        let Some(m) = slot(data, ware) else {
+            continue;
+        };
+        if !m.markets.contains_key(&region) {
+            continue;
+        }
+        let d0 = demand(data, &m.settings, region)?;
+        let curve = m.settings.curve();
+        let day = slot_mut(data, ware)
+            .and_then(|m| m.markets.get_mut(&region))
+            .expect("checked above");
+        day.incumbent_utilization_previous_day = curve.utilization(curve.price(day.today_kg / d0));
+        day.previous_day_kg = day.today_kg;
+        day.today_kg = 0.0;
+    }
+    Ok(())
+}
+
+/// The glass market's link into a city's soda-ash demand of reference
+/// `soda_demand` kg/day: (the elastic share of D0, the incumbent
+/// glassworks' firm purchases per D0). None before the glass market started
+/// (the soda-ash curve as before, bit for bit).
+pub(crate) fn soda_link(
+    data: &SaveData,
+    region: u32,
+    soda_demand: f64,
+) -> Result<Option<(f64, f64)>, EconomyError> {
+    let Some(m) = slot(data, Ware::Glass) else {
+        return Ok(None);
+    };
+    let Some(day) = m.markets.get(&region) else {
+        return Ok(None);
+    };
+    let soda_per_person = m
+        .settings
+        .soda_ash_kg_per_person_year
+        .ok_or_else(|| EconomyError::Invalid("glass soda-ash link".into()))?;
+    let people = population(data, region)
+        .ok_or_else(|| EconomyError::Invalid(format!("no city market in region {region}")))?;
+    let days = days_per_year(data)?;
+    require(
+        soda_demand.is_finite() && soda_demand > 0.0,
+        "invalid soda-ash demand",
+    )?;
+    // The glass share of the city's soda ash; at most 99 % of it (only a
+    // city whose soda-ash multiplier is below 0.49 would reach it).
+    let glass_part = (people as f64 * soda_per_person / days).min(0.99 * soda_demand);
+    let glass_demand = demand(data, &m.settings, region)?;
+    let incumbent_glass =
+        day.incumbent_utilization_previous_day * m.settings.capacity_ratio() * glass_demand;
+    let firm = incumbent_glass * soda_per_person / m.settings.kg_per_person_year;
+    Ok(Some((
+        (soda_demand - glass_part) / soda_demand,
+        firm / soda_demand,
+    )))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn glass_and_lime_clear_at_their_reference_prices() {
+        for (ware, p0, d0, low) in [
+            (Ware::Glass, 20.0, 1.60, 0.65),
+            (Ware::Lime, 0.65, 10.0, 0.70),
+        ] {
+            let s = WareSettings::bundled(ware).unwrap();
+            assert_eq!(s.reference_price_per_kg, p0);
+            assert_eq!(s.kg_per_person_year, d0);
+            assert_eq!(s.capacity_ratio(), 2.0);
+            let c = s.curve();
+            // GLMKT1a 1: S(P0) = D0, the incumbents half running.
+            assert_eq!(c.price(0.0), 1.0);
+            assert_eq!(c.utilization(1.0), 0.5);
+            assert!(c.incumbent_supply(low - 1e-9) == 0.0);
+            let mut previous = 1.0;
+            for i in 1..200 {
+                let x = c.price(f64::from(i) * 0.02);
+                assert!(x <= previous);
+                previous = x;
+            }
+        }
+    }
+
+    #[test]
+    fn the_glass_grade_is_the_product_of_its_parts() {
+        let g = WareSettings::bundled(Ware::Glass).unwrap().grade.unwrap();
+        assert_eq!(g.coefficient("colorless/none/none").unwrap(), 1.0);
+        assert!((g.coefficient("pale_green/few/many").unwrap() - 0.9 * 0.85 * 0.5).abs() < 1e-12);
+        assert!(g.coefficient("purple/none/none").is_err());
+        assert!(g.coefficient("colorless/none").is_err());
+        let pool: BTreeMap<String, f64> = [
+            ("colorless/none/none".to_string(), 3.0),
+            ("dark_green/many/many".to_string(), 1.0),
+        ]
+        .into_iter()
+        .collect();
+        let expected = (3.0 * 1.0 + 0.5 * 0.5 * 0.5) / 4.0;
+        assert!((g.pool_coefficient(&pool).unwrap() - expected).abs() < 1e-12);
+        let code = GlassGrade::from_code("green/few/none").unwrap();
+        assert_eq!(code.code(), "green/few/none");
+        // The lime has neither grades nor the soda-ash link.
+        let lime = WareSettings::bundled(Ware::Lime).unwrap();
+        assert!(lime.grade.is_none() && lime.soda_ash_kg_per_person_year.is_none());
+    }
+}

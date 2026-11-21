@@ -18,6 +18,7 @@ pub mod formula;
 pub mod gas_solid;
 pub mod glass;
 pub mod high_temperature;
+pub mod kiln;
 pub mod ledger;
 pub mod lime;
 pub mod metallurgy;

@@ -52,6 +52,8 @@ var output_box: VBoxContainer
 var output_choice: OptionButton
 var yard_line: Label
 var yard_button: Button
+## CER1d: a sand pit's washing note (the coordinator's answer to question 2).
+var wash_note: Label
 var pause_button: Button
 var remove_button: Button
 var result: Label
@@ -133,6 +135,9 @@ func _init() -> void:
 	output_box.add_child(yard_line)
 	yard_button = View.button(output_box, tr("mine.output.issue"), move_yard)
 	yard_button.name = "MineYardIssue"
+	wash_note = View.label(tr("mine.note.sand_washing"), "MutedLabel", true)
+	wash_note.name = "MineWashNote"
+	output_box.add_child(wash_note)
 	var buttons := View.row(mine_box)
 	pause_button = View.button(buttons, "", toggle_pause)
 	pause_button.name = "MinePause"
@@ -306,6 +311,7 @@ func _render_mine() -> void:
 	yard_line.text = tr("mine.output.yard") % Map._tonnes(yard)
 	yard_line.visible = yard > 0.0 or str(mine.get("output", "")) == "lots"
 	yard_button.visible = yard > 0.0
+	wash_note.visible = str(mine.get("mineral", "")) == "river_sand"
 	var paused := code == "paused"
 	pause_button.text = tr("factory_operation.button.resume") if paused else tr("factory_operation.button.pause")
 	pause_button.name = "MineResume" if paused else "MinePause"

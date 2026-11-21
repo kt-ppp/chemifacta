@@ -5,12 +5,14 @@
 
 mod config;
 mod iron_site;
+mod kiln_site;
 mod knowledge;
 mod network;
 mod world;
 
 pub use config::*;
 pub use iron_site::*;
+pub use kiln_site::*;
 pub use knowledge::*;
 pub use network::*;
 pub use world::*;

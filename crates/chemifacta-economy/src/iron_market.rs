@@ -86,20 +86,7 @@ impl PigIronSettings {
     }
 
     pub(crate) fn curve(&self) -> Curve {
-        Curve {
-            elasticity: self.elasticity,
-            bands: self
-                .bands
-                .iter()
-                .map(|b| Band {
-                    capacity: b.capacity_ratio,
-                    // As soda ash: centre and width, so that bands centred on
-                    // 1 clear the market at P0 without a rounding residue.
-                    center: 0.5 * (b.cost_low_ratio + b.cost_high_ratio),
-                    width: b.cost_high_ratio - b.cost_low_ratio,
-                })
-                .collect(),
-        }
+        Curve::of(self.elasticity, &self.bands)
     }
 
     /// Σ K / D0.
@@ -135,6 +122,24 @@ pub(crate) struct Curve {
 }
 
 impl Curve {
+    /// CER1d: the curve of any model-A item with incumbent bands (pig iron,
+    /// glass, lime).
+    pub(crate) fn of(elasticity: f64, bands: &[IncumbentBand]) -> Self {
+        Self {
+            elasticity,
+            bands: bands
+                .iter()
+                .map(|b| Band {
+                    capacity: b.capacity_ratio,
+                    // As soda ash: centre and width, so that bands centred on
+                    // 1 clear the market at P0 without a rounding residue.
+                    center: 0.5 * (b.cost_low_ratio + b.cost_high_ratio),
+                    width: b.cost_high_ratio - b.cost_low_ratio,
+                })
+                .collect(),
+        }
+    }
+
     /// Incumbent output at price x, per D0.
     pub(crate) fn incumbent_supply(&self, x: f64) -> f64 {
         self.bands

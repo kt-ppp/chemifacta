@@ -1,0 +1,59 @@
+# CER1d (docs/design/cer1-ceramics.md CER1d decision 2, docs/process/GLMKT1a.md
+# decision): glass and lime as products of ECON1b's model A in every city
+# market. Each is captured into a save by one replayed command when its first
+# works is built (Economy::ensure_glass_market at the first glassworks,
+# Economy::ensure_lime_market at the first lime kiln); later changes here do
+# not alter a save that already has it. All values are [provisional] game
+# settings from GLMKT1a, never set from a profit target.
+schema_version = 1
+
+[glass]
+# GLMKT1a 1: P0 20 silver/kg at the city (the 1845 untaxed window glass
+# estimate rounded), D0 1.60 kg/person/year (window 0.50, bottle 0.90,
+# common tableware 0.20). No regional multiplier (1) [provisional].
+reference_price_per_kg = 20.0
+kg_per_person_year = 1.60
+elasticity = 0.5
+# GLMKT1a 2: the soda ash of the glass in the city's existing soda-ash demand,
+# 0.1992 kg/person/year (about 49 % of 0.41). From the market's start it is
+# taken out of the city's soda-ash demand and replaced by the incumbent
+# glassworks' firm purchases: their glass of the previous day x 0.1992 / 1.60
+# kg of soda ash per kg (the same at the equilibrium).
+soda_ash_kg_per_person_year = 0.1992
+# GLMKT1a 1: the incumbent glassworks, capacity 2 D0, costs 0.65-1.35 P0
+# (13-27 silver/kg), evenly spread.
+[[glass.bands]]
+name = "local_glassworks"
+capacity_ratio = 2.0
+cost_low_ratio = 0.65
+cost_high_ratio = 1.35
+# CER1d decision 4: the grade coefficient of the player's glass from what can
+# be seen of it [provisional; no source]. P0 is the price of the best common
+# glass (1.0 for colourless, clear glass); a dark green glass is the bottle
+# glass of GLMKT1a's comparison (10 against 20 silver/kg: 0.5). Undissolved
+# grains (stones) and bubbles (seeds) lower it. The coefficient is the
+# product of the three.
+[glass.grade]
+colorless = 1.0
+pale_green = 0.9
+green = 0.75
+dark_green = 0.5
+stones_none = 1.0
+stones_few = 0.85
+stones_many = 0.5
+bubbles_none = 1.0
+bubbles_few = 0.85
+bubbles_many = 0.5
+
+[lime]
+# GLMKT1a 1: P0 0.65 silver/kg (Sussex 1792-93, 30 kg/bushel), D0 10.0
+# kg/person/year (building 6, farming 3, industry 1) of dry high-calcium
+# quicklime by weight. No regional multiplier (1) [provisional].
+reference_price_per_kg = 0.65
+kg_per_person_year = 10.0
+elasticity = 0.5
+[[lime.bands]]
+name = "local_lime_kilns"
+capacity_ratio = 2.0
+cost_low_ratio = 0.70
+cost_high_ratio = 1.30
