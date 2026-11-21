@@ -63,3 +63,11 @@ USGS B400（1910）p.27 の Birmingham の硬質・半硬質赤鉄鉱石は鉱�
 4. **保存と fixture。** 旧保存の鉱床（初期量・残量）、既存鉱石・灰・滞留の成分は保存時の値を維持する。新規世界だけに鉱床の組成規則を適用し、旧ロットの欠測は読み込み時も欠測。任意項目は既定値を省略し、台帳ハッシュと生成規則の版を追跡する。旧 fixture は読み込み・往復・再生を検証する資料として保持し、新規世界の組成差は別の fixture に記録する。検証は二元系の 1600 K、三元 E・F の両側、Mg/Fe の適用外、硫黄の重複と灰・構造水・Fe/O の収支、窓外の滞留と回復、旧保存と同じ種での再現性。 [ロットの保存形式](../../crates/chemifacta-core/src/metallurgy/lot.rs) [MET1b-2 の保存と fixture](MET1b-2.md) [LEDGER1b の監査](../core/LEDGER1b.md#許諾の監査規模)
 
 この調査では出典・試料 ID・単位を照合し、実装用データの採用や炉の稼働試験は次段階とした。
+
+## 決定
+
+1. **石炭・コークスの灰。** 地域1〜3の COALQUAL 試料は、第1章で Sample ID を完全一致させた行の USGS の酸化物分析値（米国公有）を使う。B510 No.390 は灰の内訳が未確認のため、Wu ほか（2022）表2の高炉投入コークス IC の灰を [暫定] の代理組成に使う。実装時に代理であること、原表、著者への帰属、CC BY 4.0 を記録する。B510 の灰軟化温度は液相線の判定に使わない。 [USGS COALQUAL](https://ncrdspublic.er.usgs.gov/coalqual/) [Wu ほか、表2](https://doi.org/10.3390/coatings12081172) [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+2. **木材・木炭の灰。** 出版元で Gutiérrez ほか（2022）の CC BY 4.0 を確認した。表2の *Pinus patula* のチップとそのガス化炭を、松材と木炭それぞれの灰の代理組成に使う。USDA FPL E-2 はカリの比較に使う。SRNL の表は収録対象から外す。 [Gutiérrez ほか、出版元と利用条件](https://revistas.ubiobio.cl/index.php/MCT/article/view/5521) [USDA FPL E-2](https://www.fpl.fs.usda.gov/documnts/fpltn/fpltn-e002.pdf)
+3. **赤鉄鉱の脈石。** 新規生成する地域3では、石英脈石の質量の12%をカオリナイトに割り当てる [暫定]。USGS B400 が示す通常鉱石の Al₂O₃ の低い側を目安とする。旧保存の鉱床と既存ロットには保存時の組成を使う。 [USGS B400 pp.27・34](https://pubs.usgs.gov/bul/0400/report.pdf)
+4. **液相線。** PP440-L と Rankin・Wright（1915）の米国公有データを用い、同じ初晶域内の三角形ごとに線形補間する。MgO は10 mass% の断面の点まで扱う。FeO が多い組成と補間範囲外は判定対象外として記録する。粘度が未校正の間は、全液を出滓可とする [簡略化]。CC BY-NC-ND の論文データは収録対象から外す。 [PP440-L 表26・31](https://pubs.usgs.gov/pp/0440l/report.pdf) [Rankin・Wright 1915](https://ajsonline.org/article/135274.pdf)
+5. **炉床温度は実装時に要決定。** 1600 K は約1327 ℃で、液相線が1300〜1400 ℃前後の実炉スラグの多くが出滓不可と判定されるおそれがある。MET1d-2b の担当は、熱収支に使う温度と出滓判定に使う温度の関係を案にまとめ、採用前にコーディネーターに判断を求める。
