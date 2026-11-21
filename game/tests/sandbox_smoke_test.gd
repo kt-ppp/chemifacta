@@ -1220,6 +1220,8 @@ func fat1c() -> void:
 	panel.weigh_into()
 	check(fat1c_choose(panel, tr("ceramics_panel.name.water")), "FAT1c choose water")
 	panel.weigh_grams.value = 400
+	var weigh_label := panel.weigh_grams.get_parent().get_child(panel.weigh_grams.get_index() - 1) as Label
+	check(weigh_label != null and weigh_label.text == tr("soap_panel.weigh_amount") % "400", "FAT1c weigh input label: " + (weigh_label.text if weigh_label != null else ""))
 	panel.weigh_into()
 	await frames()
 	check(panel.draft_estimate.visible and panel.draft_estimate.text.begins_with(tr("research_work.panel.estimate_time").split("%s")[0]), "FAT1c draft shows estimate: " + panel.draft_estimate.text)

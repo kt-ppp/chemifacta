@@ -278,7 +278,7 @@ func _build_samples(left: VBoxContainer) -> void:
 	source_choice.custom_minimum_size = Vector2(100, 28)
 	source_choice.item_selected.connect(func(_index: int): _source_chosen())
 	left.add_child(source_choice)
-	weigh_grams = _number(left, "soap_panel.grams", 0.01, 2000, 0.01, 100, "SoapWeighGrams")
+	weigh_grams = _number(left, "soap_panel.weigh_amount", 0.01, 2000, 0.01, 100, "SoapWeighGrams")
 	left.add_child(View.label(tr("soap_panel.into"), "NoteLabel"))
 	into_container = _choice(left, INTO_CONTAINERS, "SoapIntoContainer")
 	View.button(left, tr("metallurgy_panel.assay.weigh"), func(): weigh_into()).name = "WeighInto"

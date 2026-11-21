@@ -2775,6 +2775,7 @@ soap_panel.into,入れる容器
 soap_panel.into.pot,苛性化の釜
 soap_panel.into.kettle,石けん釜
 soap_panel.into.bottle,試験の瓶
+soap_panel.weigh_amount,量る量 %s g
 soap_panel.grams,%s g
 soap_panel.causticize,苛性化する
 soap_panel.stir_minutes,かき混ぜる時間 %d 分
